@@ -872,35 +872,35 @@ export const CalorieMapScreen = memo(function CalorieMapScreen({
                     aria-expanded={isActive}
                     aria-label={`View calorie breakdown for ${steps} steps`}
                   >
-                    <div className="flex items-start justify-between gap-1 mb-2">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <p className="text-muted text-sm">Steps</p>
-                          {isTarget && (
-                            <span className="text-xs font-semibold px-1.5 py-0.5 rounded-full border border-accent-blue/25 bg-accent-blue/10 text-accent-blue leading-none">
-                              Active
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-foreground font-bold text-lg tabular-nums truncate">
+                    <div className="flex items-start justify-between gap-1.5 mb-2">
+                      <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                        <p className="text-foreground font-bold text-lg tabular-nums leading-tight truncate">
                           {steps}
+                          <span className="text-muted text-sm font-normal ml-1">
+                            steps
+                          </span>
                         </p>
+                        {isTarget && (
+                          <span className="text-xs font-semibold px-1.5 py-0.5 rounded-full border border-accent-blue/25 bg-accent-blue/10 text-accent-blue leading-none">
+                            Active
+                          </span>
+                        )}
                       </div>
                       <Info
-                        size={18}
+                        size={16}
                         aria-hidden="true"
-                        className={`mt-1 shrink-0 ${
+                        className={`shrink-0 ${
                           isActive
                             ? 'text-accent-blue/80'
                             : 'text-muted md:group-hover:text-accent-blue/80'
                         }`}
                       />
                     </div>
-                    <div className="bg-primary rounded-lg p-3 mb-2 text-center">
-                      <p className="text-primary-foreground text-2xl font-bold tabular-nums">
+                    <div className="bg-primary rounded-lg px-3 py-2 mb-2 text-center">
+                      <p className="text-primary-foreground text-2xl font-bold tabular-nums leading-tight">
                         {units.energy.value(targetCalories)}
                       </p>
-                      <p className="text-primary-foreground/90 text-xs font-medium">
+                      <p className="text-primary-foreground/90 text-xs font-medium leading-tight">
                         {units.energy.unit}
                       </p>
                     </div>
