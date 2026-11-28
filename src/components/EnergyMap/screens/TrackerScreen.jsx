@@ -853,7 +853,7 @@ export const TrackerScreen = memo(function TrackerScreen({
                         setInternalSelectedDate(weekDate.key);
                       }
                     }}
-                    className={`relative flex flex-col items-center justify-center rounded-md border py-1.5 text-[15px] font-semibold transition-all active:scale-95 focus-ring shadow-xs ${
+                    className={`relative flex flex-col items-center justify-center rounded-md border py-2 text-[15px] font-semibold transition-all active:scale-95 focus-ring shadow-xs ${
                       isSelected
                         ? 'bg-primary border-accent-blue text-primary-foreground'
                         : 'bg-surface-highlight/60 border-border/50 text-foreground/80 md:hover:bg-surface-highlight/70'
@@ -869,6 +869,17 @@ export const TrackerScreen = memo(function TrackerScreen({
                         }
                       />
                     )}
+                    {hasEntries && (
+                      <span
+                        aria-hidden="true"
+                        data-testid="tracker-week-entry-dot"
+                        className={`absolute top-1.5 right-1.5 h-1 w-1 rounded-full ${
+                          isSelected
+                            ? 'bg-primary-foreground'
+                            : 'bg-white light-theme:bg-accent-blue'
+                        }`}
+                      />
+                    )}
                     <span
                       className={`text-[10px] ${isSunday && !isSelected ? 'text-accent-red' : ''}`}
                     >
@@ -877,11 +888,6 @@ export const TrackerScreen = memo(function TrackerScreen({
                     <span className="text-[13px] font-semibold">
                       {weekDate.day}
                     </span>
-                    <span
-                      className={`absolute bottom-1 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full ${
-                        hasEntries ? 'bg-accent-emerald' : 'bg-transparent'
-                      }`}
-                    />
                   </button>
                 );
               })}
@@ -894,33 +900,35 @@ export const TrackerScreen = memo(function TrackerScreen({
           out and back in together; each figure's own fade is keyed on the day,
           so it only plays when the same day's numbers change. */}
       <div className="bg-surface rounded-2xl p-6 border border-border shadow-lg">
-        {/* The two sides mirror each other line for line (same size and line
-            height), so title/intake and day/range align. The intake block drops
-            to its own line when it cannot sit beside the title (large text,
-            narrow screens). */}
+        {/* The intake block drops to its own line when it cannot sit beside
+            the title (large text, narrow screens). */}
         <div
           className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-4"
           data-day-swap=""
         >
           <div className="flex items-center gap-3">
             <Flame className="shrink-0 text-accent-blue" size={24} />
-            <div>
+            <div className="flex flex-col items-start">
               <h2 className="text-foreground text-lg font-extrabold leading-tight">
                 Total {units.energy.noun}
               </h2>
-              <p
-                className="mt-0.5 flex items-center gap-1.5 text-sm text-muted whitespace-nowrap"
+              <span
+                className={`mt-1 inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${
+                  isViewingToday
+                    ? 'border-accent-blue/20 bg-accent-blue/10 text-accent-blue'
+                    : 'border-border/60 bg-surface-highlight/60 text-muted'
+                }`}
                 data-testid="tracker-intake-day"
               >
-                {isViewingToday ? 'Today’s intake' : shownDayLabel}
                 {isViewingToday && (
                   <span
                     aria-hidden="true"
                     data-testid="tracker-today-dot"
-                    className="h-1.5 w-1.5 rounded-full bg-accent-blue"
+                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent-blue animate-pulse"
                   />
                 )}
-              </p>
+                {isViewingToday ? 'Today’s intake' : shownDayLabel}
+              </span>
             </div>
           </div>
           <div className="ml-auto text-right">

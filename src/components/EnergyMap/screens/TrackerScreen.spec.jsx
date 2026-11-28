@@ -163,17 +163,31 @@ describe('TrackerScreen card header day', () => {
     vi.useRealTimers();
   });
 
-  it("reads Today's intake, with the dot, on today", () => {
+  it("reads Today's intake in a blue badge with a pulsating dot on today", () => {
     renderScreen(dayProps('2026-11-27'));
 
     expect(subtitle()).toHaveTextContent('Today’s intake');
+    expect(subtitle()).toHaveClass(
+      'rounded-full',
+      'border-accent-blue/20',
+      'bg-accent-blue/10',
+      'text-accent-blue'
+    );
     expect(todayDot()).toBeInTheDocument();
+    expect(todayDot()).toHaveClass('bg-accent-blue', 'animate-pulse');
   });
 
-  it('names the date, without the dot, on any other day', () => {
+  it('names the date in a muted badge, without the dot, on any other day', () => {
     renderScreen(dayProps('2026-11-24'));
 
     expect(subtitle()).toHaveTextContent(/^Tue, Nov 24$/);
+    expect(subtitle()).toHaveClass(
+      'rounded-full',
+      'border-border/60',
+      'bg-surface-highlight/60',
+      'text-muted'
+    );
+    expect(subtitle()).not.toHaveClass('text-accent-blue');
     expect(todayDot()).toBeNull();
   });
 
@@ -183,7 +197,7 @@ describe('TrackerScreen card header day', () => {
     expect(subtitle()).toHaveTextContent(/^Mon, Nov 24, 2025$/);
   });
 
-  it('swaps the subtitle when the selected day changes', async () => {
+  it('swaps the badge text and tone when the selected day changes', async () => {
     const view = renderScreen(dayProps('2026-11-27'));
 
     view.rerender(
@@ -191,7 +205,70 @@ describe('TrackerScreen card header day', () => {
     );
 
     await waitFor(() => expect(subtitle()).toHaveTextContent(/^Sat, Nov 28$/));
+    expect(subtitle()).toHaveClass('text-muted');
+    expect(subtitle()).not.toHaveClass('text-accent-blue');
     expect(todayDot()).toBeNull();
+  });
+});
+
+describe('TrackerScreen week strip', () => {
+  const dateButton = (weekday) => screen.getByText(weekday).closest('button');
+
+  it('places the entry indicator dot in the top right only on days with entries', () => {
+    renderScreen({
+      selectedDate: '2026-11-27',
+      onSelectedDateChange: vi.fn(),
+      nutritionData: {
+        '2026-11-24': {
+          lunch: [
+            {
+              id: 1,
+              name: 'Test meal',
+              calories: 600,
+              protein: 0,
+              carbs: 0,
+              fats: 0,
+            },
+          ],
+        },
+        '2026-11-27': {
+          lunch: [
+            {
+              id: 2,
+              name: 'Today meal',
+              calories: 500,
+              protein: 0,
+              carbs: 0,
+              fats: 0,
+            },
+          ],
+        },
+      },
+    });
+
+    const tueBtn = dateButton('Tue');
+    const wedBtn = dateButton('Wed');
+    const friBtn = dateButton('Fri');
+    const tueDot = tueBtn.querySelector(
+      '[data-testid="tracker-week-entry-dot"]'
+    );
+    const friDot = friBtn.querySelector(
+      '[data-testid="tracker-week-entry-dot"]'
+    );
+
+    expect(tueBtn).toHaveClass('py-2');
+    expect(tueDot).not.toBeNull();
+    expect(tueDot).toHaveClass(
+      'top-1.5',
+      'right-1.5',
+      'bg-white',
+      'light-theme:bg-accent-blue'
+    );
+    expect(friDot).not.toBeNull();
+    expect(friDot).toHaveClass('top-1.5', 'right-1.5', 'bg-primary-foreground');
+    expect(
+      wedBtn.querySelector('[data-testid="tracker-week-entry-dot"]')
+    ).toBeNull();
   });
 });
 

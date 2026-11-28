@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant light-theme (&:is(.theme-light *, .theme-dawn *));
 
 /*
   `inline` is load-bearing here, not cosmetic.
