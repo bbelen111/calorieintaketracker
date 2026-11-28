@@ -258,12 +258,7 @@ describe('TrackerScreen week strip', () => {
 
     expect(tueBtn).toHaveClass('py-2');
     expect(tueDot).not.toBeNull();
-    expect(tueDot).toHaveClass(
-      'top-1.5',
-      'right-1.5',
-      'bg-white',
-      'light-theme:bg-accent-blue'
-    );
+    expect(tueDot).toHaveClass('top-1.5', 'right-1.5', 'bg-accent-blue');
     expect(friDot).not.toBeNull();
     expect(friDot).toHaveClass('top-1.5', 'right-1.5', 'bg-primary-foreground');
     expect(

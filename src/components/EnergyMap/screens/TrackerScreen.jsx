@@ -876,7 +876,7 @@ export const TrackerScreen = memo(function TrackerScreen({
                         className={`absolute top-1.5 right-1.5 h-1 w-1 rounded-full ${
                           isSelected
                             ? 'bg-primary-foreground'
-                            : 'bg-white light-theme:bg-accent-blue'
+                            : 'bg-accent-blue'
                         }`}
                       />
                     )}
