@@ -1,0 +1,268 @@
+import React from 'react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { CalorieMapScreen } from './CalorieMapScreen';
+import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
+import { HealthConnectStatus } from '../../../constants/health/healthSources';
+import { DEFAULT_STEP_RANGES } from '../../../utils/calculations/steps';
+
+const BASE_USER_DATA = {
+  weight: 75,
+  height: 175,
+  age: 30,
+  gender: 'male',
+  stepGoal: 10000,
+  stepRanges: DEFAULT_STEP_RANGES,
+  stepEntries: [],
+  cardioSessions: [],
+  trainingSessions: [],
+  unitPreferences: {
+    energy: 'kcal',
+    bodyWeight: 'kg',
+    height: 'cm',
+    distance: 'km',
+    foodWeight: 'g',
+  },
+};
+
+let initialStoreState;
+
+beforeEach(() => {
+  initialStoreState = useEnergyMapStore.getState();
+  useEnergyMapStore.setState({
+    ...initialStoreState,
+    stepGoal: BASE_USER_DATA.stepGoal,
+    stepEntries: [],
+    userData: {
+      ...initialStoreState.userData,
+      ...BASE_USER_DATA,
+    },
+  });
+});
+
+afterEach(() => {
+  useEnergyMapStore.setState(initialStoreState, true);
+});
+
+const renderScreen = (props = {}) =>
+  render(
+    <CalorieMapScreen
+      selectedGoal="cutting"
+      selectedDay="training"
+      activeStepRange="10k"
+      onManageStepRanges={vi.fn()}
+      onOpenBreakdown={vi.fn()}
+      isSelectedRange={() => false}
+      healthConnectStatus={HealthConnectStatus.UNAVAILABLE}
+      onOpenStepTracker={vi.fn()}
+      {...props}
+    />
+  );
+
+describe('CalorieMapScreen', () => {
+  it('hides Today Steps and promotes Step Estimator into the hero slot when Health Connect is unavailable', () => {
+    renderScreen({ stepRanges: ['10k'] });
+
+    expect(screen.queryByText("Today's Steps")).not.toBeInTheDocument();
+    const estimators = screen.getAllByRole('region', {
+      name: 'Step Estimator',
+    });
+    expect(estimators).toHaveLength(1);
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+    expect(screen.queryByText(/\bcal\b/i)).not.toBeInTheDocument();
+  });
+
+  it('shows LiveStepsCard in the hero slot and Step Estimator below when Health Connect is connected with live data', () => {
+    const liveStepData = {
+      stepCount: 9200,
+      targetCalories: 2350,
+      breakdown: { total: 2650 },
+      difference: -300,
+      lastSynced: new Date(),
+      tefContext: { mode: 'target' },
+    };
+
+    renderScreen({
+      stepRanges: ['10k'],
+      healthConnectStatus: HealthConnectStatus.CONNECTED,
+      liveStepData,
+    });
+
+    expect(screen.getByText("Today's Steps")).toBeInTheDocument();
+    expect(screen.getByText('9,200')).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: 'Step Estimator' })
+    ).toBeInTheDocument();
+    expect(screen.getByText('At 9,200 live steps')).toBeInTheDocument();
+  });
+
+  it('renders an actionable empty state when 0 step ranges exist and restores defaults', async () => {
+    const user = userEvent.setup();
+    const onManageStepRanges = vi.fn();
+
+    useEnergyMapStore.setState((state) => ({
+      ...state,
+      userData: { ...state.userData, stepRanges: [] },
+    }));
+
+    renderScreen({ stepRanges: [], onManageStepRanges });
+
+    expect(screen.getByText('No step ranges configured')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Manage ranges/i }));
+    expect(onManageStepRanges).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: /Restore defaults/i }));
+    expect(useEnergyMapStore.getState().userData.stepRanges).toEqual(
+      DEFAULT_STEP_RANGES
+    );
+  });
+
+  it('renders a featured full-width readout for 1 step range with Active target pill and kcal units', async () => {
+    const user = userEvent.setup();
+    const onOpenBreakdown = vi.fn();
+
+    renderScreen({
+      stepRanges: ['10k'],
+      activeStepRange: '10k',
+      onOpenBreakdown,
+    });
+
+    expect(screen.getByText('Active target')).toBeInTheDocument();
+    expect(screen.getByText('Breakdown')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Add step range or load a preset/i })
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'View calorie breakdown for 10k steps',
+      })
+    );
+    expect(onOpenBreakdown).toHaveBeenCalledWith('10k');
+  });
+
+  it('renders full-width horizontal rows for 2–3 step ranges without grid orphan gaps', () => {
+    const { container } = renderScreen({
+      stepRanges: ['8k', '10k', '12k'],
+      activeStepRange: '10k',
+    });
+
+    expect(
+      screen.getByRole('button', {
+        name: 'View calorie breakdown for 8k steps',
+      })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {
+        name: 'View calorie breakdown for 10k steps',
+      })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {
+        name: 'View calorie breakdown for 12k steps',
+      })
+    ).toBeInTheDocument();
+    expect(screen.getByText('Active')).toBeInTheDocument();
+    expect(container.querySelector('.md\\:grid-cols-4')).toBeNull();
+  });
+
+  it('uses the dense tile grid when 4 or more step ranges exist', () => {
+    const { container } = renderScreen({
+      stepRanges: ['8k', '10k', '12k', '14k'],
+      activeStepRange: '10k',
+    });
+
+    expect(container.querySelector('.md\\:grid-cols-4')).not.toBeNull();
+  });
+
+  it('supports swipe-safe Step Estimator ±1k steppers, wheel picker, breakdown trigger, and Save range', async () => {
+    const user = userEvent.setup();
+    const onOpenBreakdown = vi.fn();
+
+    useEnergyMapStore.setState((state) => ({
+      ...state,
+      userData: { ...state.userData, stepRanges: ['10k'] },
+    }));
+
+    renderScreen({
+      stepRanges: ['10k'],
+      onOpenBreakdown,
+    });
+
+    const estimator = screen.getByRole('region', { name: 'Step Estimator' });
+
+    // No slider or preset strip
+    expect(within(estimator).queryByRole('slider')).not.toBeInTheDocument();
+    expect(
+      within(estimator).queryByRole('group', { name: 'Quick step presets' })
+    ).not.toBeInTheDocument();
+
+    // Starts at 10k (already saved)
+    expect(within(estimator).getByText('Saved 10k')).toBeInTheDocument();
+
+    // Nudge +1k to 11,000 and save 11k into store
+    await user.click(
+      within(estimator).getByRole('button', {
+        name: 'Increase estimated steps',
+      })
+    );
+
+    const saveBtn = await within(estimator).findByRole('button', {
+      name: /Save 11k/i,
+    });
+    await user.click(saveBtn);
+    expect(useEnergyMapStore.getState().userData.stepRanges).toContain('11k');
+
+    // Open breakdown at 11,000
+    await user.click(
+      within(estimator).getByRole('button', {
+        name: /View calorie breakdown for 11,000 estimated steps/i,
+      })
+    );
+    expect(onOpenBreakdown).toHaveBeenCalledWith(
+      expect.objectContaining({ steps: 11000 })
+    );
+
+    // Open vertical wheel picker
+    await user.click(
+      within(estimator).getByRole('button', {
+        name: /Choose estimated steps, currently 11,000/i,
+      })
+    );
+    expect(screen.getByText('Estimated Steps')).toBeInTheDocument();
+  });
+
+  it('renders Target Comparison across all 5 goals using kcal and expands row details on tap', async () => {
+    const user = userEvent.setup();
+
+    renderScreen({
+      stepRanges: ['10k'],
+      selectedGoal: 'cutting',
+      selectedDay: 'training',
+    });
+
+    const comparison = screen.getByRole('region', {
+      name: 'Target Comparison',
+    });
+    expect(within(comparison).getByText('At 10k steps')).toBeInTheDocument();
+
+    const goalsList = within(comparison).getByRole('list', {
+      name: 'Calorie targets across goals',
+    });
+    expect(within(goalsList).getAllByRole('listitem')).toHaveLength(5);
+    expect(within(goalsList).getByText('Current')).toBeInTheDocument();
+    expect(within(goalsList).getAllByText('kcal')).toHaveLength(5);
+
+    const maintenanceRow = within(goalsList).getByRole('button', {
+      name: /Maintenance/i,
+    });
+    await user.click(maintenanceRow);
+    expect(maintenanceRow).toHaveAttribute('aria-expanded', 'true');
+    await waitFor(() => {
+      expect(within(goalsList).getByText('Hold steady')).toBeInTheDocument();
+    });
+  });
+});

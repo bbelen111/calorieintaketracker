@@ -1,13 +1,17 @@
-import React, { memo } from 'react';
+import React, { memo, useCallback, useMemo } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Info,
-  ListChecks,
-  Map,
-  RefreshCw,
-  Link2,
-  Loader2,
   AlertCircle,
+  ChevronRight,
   Footprints,
+  Info,
+  Link2,
+  ListChecks,
+  Loader2,
+  Map,
+  Plus,
+  RefreshCw,
+  RotateCcw,
 } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
 import { goals as baseGoals } from '../../../constants/goals/goals';
@@ -17,6 +21,20 @@ import {
 } from '../../../constants/health/healthSources.js';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
 import { useUnits } from '../../../hooks/useUnits';
+import { useReducedMotionPreference } from '../../../hooks/useMotionMode';
+import { KM_PER_MILE } from '../../../utils/units/unitFormatter';
+import {
+  DEFAULT_STEP_RANGES,
+  formatStepRangeEstimate,
+  getStepDetails,
+} from '../../../utils/calculations/steps';
+import { SmoothHeight } from '../common/SmoothHeight';
+import {
+  GoalComparisonCard,
+  StepEstimatorCard,
+} from '../common/CalorieMapCompanionCards';
+
+const RANGE_EASE = [0.32, 0.72, 0, 1];
 
 // Module-scope static map (hoisted out of the component body so the screen's
 // render does not rebuild the literal per render).
@@ -40,8 +58,32 @@ const formatLastSynced = (date) => {
   return date.toLocaleDateString();
 };
 
+const isStepCardVisible = ({
+  healthConnectStatus,
+  liveStepData,
+  healthConnectLoading,
+}) => {
+  if (
+    healthConnectStatus === HealthConnectStatus.UNAVAILABLE ||
+    healthConnectStatus === undefined
+  ) {
+    return false;
+  }
+
+  return Boolean(
+    healthConnectStatus === HealthConnectStatus.NOT_INSTALLED ||
+    healthConnectStatus === HealthConnectStatus.DISCONNECTED ||
+    healthConnectStatus === HealthConnectStatus.ERROR ||
+    healthConnectStatus === HealthConnectStatus.CONNECTING ||
+    (healthConnectStatus === HealthConnectStatus.CONNECTED && liveStepData) ||
+    healthConnectLoading
+  );
+};
+
 /**
- * Live Steps Hero Card - shows current step data from Health Connect
+ * Live Steps Hero Card — shows current step data from Health Connect / Apple
+ * Health, and returns null when no platform step tracker is available so
+ * StepEstimatorCard can take the hero slot cleanly.
  */
 const LiveStepsCard = ({
   liveStepData,
@@ -69,7 +111,8 @@ const LiveStepsCard = ({
   // brand name (constants/health/healthSources.js), so the copy cannot drift.
   const healthSourceName = getHealthSourceName();
 
-  // Don't show anything if Health Connect is unavailable (web platform)
+  // Hidden when no platform step tracker is available (StepEstimatorCard takes
+  // the hero slot instead).
   if (isUnavailable) {
     return null;
   }
@@ -82,15 +125,15 @@ const LiveStepsCard = ({
             <AlertCircle className="text-accent-amber" size={24} />
           </div>
           <div>
-            <h3 className="text-foreground font-semibold">
+            <h2 className="text-foreground font-semibold text-base">
               Health Connect Required
-            </h3>
+            </h2>
             <p className="text-muted text-sm">
               Install Health Connect to track your steps
             </p>
           </div>
         </div>
-        <p className="text-muted text-xs mb-3">
+        <p className="text-muted text-sm mb-3">
           Health Connect syncs steps from your phone, smartwatch, and fitness
           apps like Garmin, Fitbit, Samsung Health, and more.
         </p>
@@ -116,19 +159,21 @@ const LiveStepsCard = ({
             <Footprints className="text-accent-blue" size={24} />
           </div>
           <div className="flex-1">
-            <h3 className="text-foreground font-semibold">Track Your Steps</h3>
+            <h2 className="text-foreground font-semibold text-base">
+              Track Your Steps
+            </h2>
             <p className="text-muted text-sm">
               Connect to see your real step count
             </p>
           </div>
         </div>
         {hasError && healthConnectError && (
-          <p className="text-accent-red text-xs mb-3 flex items-center gap-1">
-            <AlertCircle size={12} />
+          <p className="text-accent-red text-sm mb-3 flex items-center gap-1.5">
+            <AlertCircle size={14} />
             {healthConnectError}
           </p>
         )}
-        <p className="text-muted text-xs mb-3">
+        <p className="text-muted text-sm mb-3">
           {`Sync steps from your phone, wearables and fitness apps via ${healthSourceName}.`}
         </p>
         <button
@@ -167,21 +212,27 @@ const LiveStepsCard = ({
     const { stepCount, targetCalories, breakdown, difference, lastSynced } =
       liveStepData;
 
-    const handleCardClick = () => {
-      onOpenStepTracker?.();
+    const handleCardKeyDown = (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        onOpenStepTracker?.();
+      }
     };
 
     return (
       <div
-        onClick={handleCardClick}
+        role="button"
+        tabIndex={0}
+        onClick={() => onOpenStepTracker?.()}
+        onKeyDown={handleCardKeyDown}
         className="w-full bg-surface-highlight/60 rounded-2xl p-4 border border-border/50 mb-4 text-left md:hover:border-accent-blue/40 transition-all focus-ring cursor-pointer active:scale-[0.99]"
       >
         <div className="flex items-start justify-between mb-3">
           <div>
-            <h3 className="text-foreground font-bold text-lg">
+            <h2 className="text-foreground font-bold text-lg">
               Today&apos;s Steps
-            </h3>
-            <p className="text-muted text-xs flex items-center gap-1.5 mt-0.5">
+            </h2>
+            <p className="text-muted text-sm flex items-center gap-1.5 mt-0.5">
               <span className="w-1.5 h-1.5 bg-accent-blue rounded-full animate-pulse" />
               Synced {formatLastSynced(lastSynced)}
             </p>
@@ -206,13 +257,13 @@ const LiveStepsCard = ({
           {/* Step Count */}
           <div className="bg-surface/80 rounded-xl p-4 text-center">
             <p
-              className={`font-bold text-2xl ${
+              className={`font-bold text-2xl tabular-nums ${
                 stepCount >= stepGoal ? 'text-accent-green' : 'text-accent-blue'
               }`}
             >
               {stepCount.toLocaleString()}
             </p>
-            <p className="text-muted text-xs">Steps</p>
+            <p className="text-muted text-sm">Steps</p>
           </div>
 
           {/* Target Calories */}
@@ -228,15 +279,14 @@ const LiveStepsCard = ({
             className="bg-primary rounded-xl p-4 text-center relative pressable-card focus-ring md:hover:brightness-110 transition-all"
           >
             <Info
-              size={12}
-              className="absolute top-2 right-2 text-primary-foreground/70"
+              size={14}
+              className="absolute top-2.5 right-2.5 text-primary-foreground/75"
+              aria-hidden="true"
             />
-            <p className="text-primary-foreground font-bold text-2xl">
+            <p className="text-primary-foreground font-bold text-2xl tabular-nums">
               {energy.value(targetCalories)}
             </p>
-            <p className="text-primary-foreground/90 text-xs">
-              {energy.longUnit}
-            </p>
+            <p className="text-primary-foreground/90 text-sm">{energy.unit}</p>
           </button>
         </div>
 
@@ -244,11 +294,11 @@ const LiveStepsCard = ({
         {stepGoal > 0 && (
           <div className="mt-3">
             <div className="flex items-center justify-between mb-1">
-              <p className="text-muted text-xs">
+              <p className="text-muted text-sm tabular-nums">
                 Goal: {stepGoal.toLocaleString()} steps
               </p>
               <p
-                className={`text-xs font-semibold ${
+                className={`text-sm font-semibold tabular-nums ${
                   stepCount >= stepGoal
                     ? 'text-accent-green'
                     : 'text-accent-blue'
@@ -270,17 +320,17 @@ const LiveStepsCard = ({
           </div>
         )}
 
-        <div className="flex items-center justify-between mt-2 pt-3 border-t border-border/50">
-          <p className="text-muted text-xs">
-            TDEE: {energy.value(breakdown.total)} {energy.shortUnit}
+        <div className="flex items-center justify-between mt-2 pt-3 border-t border-border/50 gap-2">
+          <p className="text-muted text-sm tabular-nums">
+            TDEE: {energy.value(breakdown.total)} {energy.unit}
             {difference !== 0 && (
-              <span className={`ml-1 font-semibold text-muted`}>
-                {energy.value(difference, { signed: true })} {energy.shortUnit}
+              <span className="ml-1 font-semibold text-muted">
+                {energy.value(difference, { signed: true })} {energy.unit}
               </span>
             )}
           </p>
-          <p className="text-accent-blue/80 text-xs tracking-wide">
-            Tap to open step tracker
+          <p className="text-accent-blue/80 text-sm tracking-wide shrink-0">
+            Step tracker
           </p>
         </div>
       </div>
@@ -312,6 +362,9 @@ export const CalorieMapScreen = memo(function CalorieMapScreen({
   selectedGoal,
   selectedDay,
   goals,
+  activeStepRange = null,
+  quickEstimateTefContext,
+  adaptiveThermogenesisMode = 'off',
   onManageStepRanges,
   onOpenBreakdown,
   // Map<steps, details> — the orchestrator's memoized per-range goal-seeded
@@ -331,14 +384,29 @@ export const CalorieMapScreen = memo(function CalorieMapScreen({
   stepGoal,
 }) {
   const units = useUnits();
+  const reduceMotion = useReducedMotionPreference();
   const store = useEnergyMapStore(
     (state) => ({
       stepRanges: state.userData.stepRanges ?? [],
       stepGoal: state.stepGoal ?? 10000,
+      userData: state.userData,
+      bmr: state.bmr,
+      cardioTypes: state.cardioTypes,
+      trainingTypes: state.trainingTypes,
+      heartRateProfile: state.heartRateProfile,
+      isGoalLockedByActivePhase: state.isGoalLockedByActivePhase,
+      activePhaseId: state.activePhaseId,
+      calculateTargetForGoal: state.calculateTargetForGoal,
+      addStepRange: state.addStepRange,
+      setStepRanges: state.setStepRanges,
     }),
     shallow
   );
-  const resolvedStepRanges = stepRanges ?? store.stepRanges;
+
+  const resolvedStepRanges = useMemo(
+    () => (Array.isArray(stepRanges) ? stepRanges : store.stepRanges),
+    [stepRanges, store.stepRanges]
+  );
   const resolvedStepGoal = stepGoal ?? store.stepGoal;
   const resolvedGoals = goals ?? baseGoals;
   const goalTextClass =
@@ -349,13 +417,139 @@ export const CalorieMapScreen = memo(function CalorieMapScreen({
     ? 'text-accent-blue'
     : 'text-accent-indigo';
 
+  const userProfile = useMemo(
+    () => ({
+      weight: store.userData?.weight,
+      height: store.userData?.height,
+      gender: store.userData?.gender,
+    }),
+    [store.userData?.weight, store.userData?.height, store.userData?.gender]
+  );
+
+  // Reactive dependency token for companion cards that call store's
+  // calculateTargetForGoal (which reads store state via get()).
+  const calcDeps = useMemo(
+    () => ({
+      userData: store.userData,
+      bmr: store.bmr,
+      cardioTypes: store.cardioTypes,
+      trainingTypes: store.trainingTypes,
+      heartRateProfile: store.heartRateProfile,
+      isGoalLockedByActivePhase: store.isGoalLockedByActivePhase,
+      activePhaseId: store.activePhaseId,
+    }),
+    [
+      store.userData,
+      store.bmr,
+      store.cardioTypes,
+      store.trainingTypes,
+      store.heartRateProfile,
+      store.isGoalLockedByActivePhase,
+      store.activePhaseId,
+    ]
+  );
+
+  const calculateTargetForGoal = store.calculateTargetForGoal;
+
+  // Fallback range details only when a caller omits rangeDetailsBySteps
+  // (in production EnergyMapCalculator always passes the memoized map).
+  const resolvedRangeDetailsBySteps = useMemo(() => {
+    if (rangeDetailsBySteps) {
+      return rangeDetailsBySteps;
+    }
+    const map = {};
+    resolvedStepRanges.forEach((range) => {
+      map[range] = calculateTargetForGoal(range, isTrainingDay, selectedGoal, {
+        tefContext: quickEstimateTefContext,
+        adaptiveThermogenesisContext: { mode: adaptiveThermogenesisMode },
+      });
+    });
+    return map;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    adaptiveThermogenesisMode,
+    calcDeps,
+    calculateTargetForGoal,
+    isTrainingDay,
+    quickEstimateTefContext,
+    rangeDetailsBySteps,
+    resolvedStepRanges,
+    selectedGoal,
+  ]);
+
+  // Per-range step metadata (estimated steps, distance, step burn) for rich
+  // 1-range and 2–3-range layouts.
+  const stepMetaByRange = useMemo(() => {
+    const map = {};
+    resolvedStepRanges.forEach((range) => {
+      const details = getStepDetails(range, userProfile);
+      map[range] = {
+        ...details,
+        estimateLabel: formatStepRangeEstimate(
+          details.parsedRange,
+          details.estimatedSteps
+        ),
+      };
+    });
+    return map;
+  }, [resolvedStepRanges, userProfile]);
+
+  const referenceStepTarget = useMemo(() => {
+    if (liveStepData?.stepCount != null) {
+      return { value: liveStepData.stepCount, suffix: 'live steps' };
+    }
+    if (activeStepRange && resolvedStepRanges.includes(activeStepRange)) {
+      return { value: activeStepRange };
+    }
+    if (resolvedStepRanges.length > 0) {
+      return { value: resolvedStepRanges[0] };
+    }
+    return { value: resolvedStepGoal || 10000, suffix: 'step goal' };
+  }, [activeStepRange, liveStepData, resolvedStepGoal, resolvedStepRanges]);
+
+  const setStepRanges = store.setStepRanges;
+  const handleRestoreDefaults = useCallback(() => {
+    setStepRanges(DEFAULT_STEP_RANGES);
+  }, [setStepRanges]);
+
+  const showLiveStepCard = isStepCardVisible({
+    healthConnectStatus,
+    liveStepData,
+    healthConnectLoading,
+  });
+
+  const rangeCount = resolvedStepRanges.length;
+  const rangeLayoutMode =
+    rangeCount === 0
+      ? 'empty'
+      : rangeCount === 1
+        ? 'single'
+        : rangeCount <= 3
+          ? 'rows'
+          : 'grid';
+  const milesToUnit = KM_PER_MILE / units.distance.kmPerUnit;
+
+  const rowItemMotion = reduceMotion
+    ? {
+        initial: false,
+        animate: { opacity: 1, y: 0 },
+        exit: undefined,
+        transition: { duration: 0 },
+      }
+    : {
+        initial: { opacity: 0, y: 6 },
+        animate: { opacity: 1, y: 0 },
+        exit: { opacity: 0, y: -4 },
+        transition: { duration: 0.2, ease: RANGE_EASE },
+      };
+
   return (
     <div className="space-y-6 pb-10">
       <div className="bg-surface rounded-2xl p-6 border border-border shadow-lg">
         <div className="flex items-start justify-between mb-4">
           <div>
             <div className="flex items-center gap-3">
-              <Map className="text-accent-blue" size={32} />
+              <Map className="text-accent-blue" size={32} aria-hidden="true" />
               <div>
                 <h1 className="text-2xl md:text-3xl font-black text-foreground">
                   Calorie Map
@@ -364,7 +558,7 @@ export const CalorieMapScreen = memo(function CalorieMapScreen({
                   <span
                     className={`${goalTextClass} text-sm tracking-widest font-semibold uppercase`}
                   >
-                    {resolvedGoals[selectedGoal].label}
+                    {resolvedGoals[selectedGoal]?.label ?? 'Maintenance'}
                   </span>
                   <span className="text-muted text-base font-normal mx-2">
                     •
@@ -380,92 +574,392 @@ export const CalorieMapScreen = memo(function CalorieMapScreen({
             <button
               type="button"
               onClick={onManageStepRanges}
+              aria-label="Manage Step Ranges"
               className="px-4 py-2 bg-primary text-primary-foreground rounded-lg font-semibold transition-all flex items-center gap-2 press-feedback focus-ring md:hover:brightness-110"
             >
-              <ListChecks size={20} />
+              <ListChecks size={20} aria-hidden="true" />
               <span className="hidden sm:inline">Manage Step Ranges</span>
             </button>
           </div>
         </div>
 
-        {/* Live Steps Hero Card */}
-        <LiveStepsCard
-          liveStepData={liveStepData}
-          healthConnectStatus={healthConnectStatus}
-          healthConnectLoading={healthConnectLoading}
-          healthConnectError={healthConnectError}
-          onConnectHealth={onConnectHealth}
-          onRefreshSteps={onRefreshSteps}
-          onOpenBreakdown={onOpenBreakdown}
-          onOpenStepTracker={onOpenStepTracker}
-          stepGoal={resolvedStepGoal}
-        />
+        {/* Hero Slot: Live Steps Card when platform tracker exists, otherwise Step Estimator */}
+        {showLiveStepCard ? (
+          <LiveStepsCard
+            liveStepData={liveStepData}
+            healthConnectStatus={healthConnectStatus}
+            healthConnectLoading={healthConnectLoading}
+            healthConnectError={healthConnectError}
+            onConnectHealth={onConnectHealth}
+            onRefreshSteps={onRefreshSteps}
+            onOpenBreakdown={onOpenBreakdown}
+            onOpenStepTracker={onOpenStepTracker}
+            stepGoal={resolvedStepGoal}
+          />
+        ) : (
+          <StepEstimatorCard
+            variant="hero"
+            selectedGoal={selectedGoal}
+            selectedDay={selectedDay}
+            stepGoal={resolvedStepGoal}
+            stepRanges={resolvedStepRanges}
+            tefContext={quickEstimateTefContext}
+            adaptiveThermogenesisMode={adaptiveThermogenesisMode}
+            calculateTargetForGoal={calculateTargetForGoal}
+            calcDeps={calcDeps}
+            onOpenBreakdown={onOpenBreakdown}
+            onAddStepRange={store.addStepRange}
+          />
+        )}
 
         {/* Step Range Section Header */}
-        {healthConnectStatus === HealthConnectStatus.CONNECTED && (
+        {rangeCount > 0 && (
           <div className="flex items-center gap-2 mb-3">
             <div className="h-px flex-1 bg-surface-highlight" />
-            <span className="text-muted text-xs font-medium uppercase tracking-wider">
+            <span className="text-muted text-xs font-semibold uppercase tracking-wider">
               Quick Estimates
             </span>
             <div className="h-px flex-1 bg-surface-highlight" />
           </div>
         )}
 
-        {/* Step Range Grid */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {resolvedStepRanges.map((steps) => {
-            const rangeDetails = rangeDetailsBySteps?.[steps];
-            const breakdown = rangeDetails?.breakdown ?? { total: 0 };
-            const targetCalories = rangeDetails?.targetCalories ?? 0;
-            const difference = rangeDetails?.difference ?? 0;
-            const isActive = isSelectedRange(steps);
+        {/* Adaptive Step Ranges Layout: 0 empty / 1 featured / 2-3 rows / 4+ grid */}
+        <SmoothHeight swapKey={rangeLayoutMode}>
+          {rangeCount === 0 ? (
+            <div className="rounded-xl border border-dashed border-border bg-surface-highlight/30 px-5 py-7 text-center">
+              <Footprints
+                size={26}
+                className="text-muted mx-auto mb-2"
+                aria-hidden="true"
+              />
+              <p className="text-foreground text-base font-semibold">
+                No step ranges configured
+              </p>
+              <p className="text-muted text-sm mt-1 max-w-[34ch] mx-auto leading-relaxed">
+                Add a step count or restore the default ladder to compare
+                calorie targets at a glance.
+              </p>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleRestoreDefaults}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-all focus-ring press-feedback md:hover:brightness-110"
+                >
+                  <RotateCcw size={15} aria-hidden="true" />
+                  Restore defaults
+                </button>
+                <button
+                  type="button"
+                  onClick={onManageStepRanges}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-highlight px-4 py-2 text-sm font-semibold text-foreground transition-colors focus-ring press-feedback md:hover:bg-border/60"
+                >
+                  <ListChecks size={15} aria-hidden="true" />
+                  Manage ranges
+                </button>
+              </div>
+            </div>
+          ) : rangeCount === 1 ? (
+            (() => {
+              const steps = resolvedStepRanges[0];
+              const rangeDetails = resolvedRangeDetailsBySteps?.[steps];
+              const breakdown = rangeDetails?.breakdown ?? { total: 0 };
+              const targetCalories = rangeDetails?.targetCalories ?? 0;
+              const difference = rangeDetails?.difference ?? 0;
+              const isActive = isSelectedRange?.(steps);
+              const isTarget = activeStepRange === steps;
+              const meta = stepMetaByRange[steps];
+              const stepBurn = Math.round(
+                Number(breakdown.stepCalories ?? meta?.calories) || 0
+              );
+              const distanceVal =
+                (Number(meta?.distanceMiles) || 0) * milesToUnit;
 
-            return (
+              return (
+                <div className="space-y-3">
+                  <button
+                    type="button"
+                    onClick={() => onOpenBreakdown?.(steps)}
+                    className={`group w-full text-left bg-surface-highlight/50 rounded-xl p-4 md:p-5 transition-all border pressable-card focus-ring ${
+                      isActive
+                        ? 'ring-2 ring-accent-blue border-accent-blue/50 bg-surface-highlight/90'
+                        : isTarget
+                          ? 'border-accent-blue/40 md:hover:bg-border/60'
+                          : 'border-border/50 md:hover:bg-border/60'
+                    }`}
+                    aria-expanded={isActive}
+                    aria-label={`View calorie breakdown for ${steps} steps`}
+                  >
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className="text-foreground font-bold text-xl tabular-nums">
+                            {steps}
+                            <span className="text-muted text-sm font-normal ml-1.5">
+                              steps
+                            </span>
+                          </p>
+                          {isTarget && (
+                            <span className="text-xs font-semibold px-2 py-0.5 rounded-full border border-accent-blue/25 bg-accent-blue/10 text-accent-blue">
+                              Active target
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-muted text-sm tabular-nums mt-1">
+                          {meta?.estimateLabel ?? steps}
+                          {distanceVal > 0 &&
+                            ` · ${distanceVal.toFixed(1)} ${units.distance.unit}`}
+                          {' · '}
+                          <span className="text-accent-green font-semibold">
+                            {units.energy.format(stepBurn, { signed: true })}
+                          </span>
+                        </p>
+                      </div>
+
+                      <div className="bg-primary rounded-xl px-4 py-2.5 text-center shrink-0 min-w-[6.75rem]">
+                        <p className="text-primary-foreground text-2xl font-bold tabular-nums leading-tight">
+                          {units.energy.value(targetCalories)}
+                        </p>
+                        <p className="text-primary-foreground/90 text-xs font-medium leading-tight mt-0.5">
+                          {units.energy.unit}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 pt-3 border-t border-border/50 flex items-center justify-between gap-2 text-sm">
+                      <p className="text-muted tabular-nums">
+                        TDEE: {units.energy.value(breakdown.total)}{' '}
+                        {units.energy.unit}
+                        {difference !== 0 && (
+                          <span className="ml-1 font-semibold text-muted">
+                            {units.energy.value(difference, { signed: true })}{' '}
+                            {units.energy.unit}
+                          </span>
+                        )}
+                      </p>
+                      <span className="inline-flex items-center gap-0.5 text-accent-blue/80 font-medium shrink-0">
+                        <span>Breakdown</span>
+                        <ChevronRight size={15} aria-hidden="true" />
+                      </span>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={onManageStepRanges}
+                    className="w-full rounded-xl border border-dashed border-border bg-surface-highlight/25 px-4 py-2.5 text-sm font-semibold text-muted flex items-center justify-center gap-1.5 transition-colors focus-ring pressable-inline md:hover:text-foreground md:hover:border-accent-blue/40"
+                  >
+                    <Plus size={15} aria-hidden="true" />
+                    <span>Add step range or load a preset</span>
+                  </button>
+                </div>
+              );
+            })()
+          ) : rangeCount <= 3 ? (
+            <div className="space-y-2.5">
+              <AnimatePresence initial={false}>
+                {resolvedStepRanges.map((steps) => {
+                  const rangeDetails = resolvedRangeDetailsBySteps?.[steps];
+                  const breakdown = rangeDetails?.breakdown ?? { total: 0 };
+                  const targetCalories = rangeDetails?.targetCalories ?? 0;
+                  const difference = rangeDetails?.difference ?? 0;
+                  const isActive = isSelectedRange?.(steps);
+                  const isTarget = activeStepRange === steps;
+                  const meta = stepMetaByRange[steps];
+                  const stepBurn = Math.round(
+                    Number(breakdown.stepCalories ?? meta?.calories) || 0
+                  );
+
+                  return (
+                    <motion.div
+                      key={steps}
+                      layout={reduceMotion ? false : 'position'}
+                      initial={rowItemMotion.initial}
+                      animate={rowItemMotion.animate}
+                      exit={rowItemMotion.exit}
+                      transition={rowItemMotion.transition}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onOpenBreakdown?.(steps)}
+                        className={`group w-full text-left bg-surface-highlight/50 rounded-xl p-3.5 md:p-4 transition-all border pressable-card focus-ring flex items-center justify-between gap-3 ${
+                          isActive
+                            ? 'ring-2 ring-accent-blue border-accent-blue/50 bg-surface-highlight/90'
+                            : isTarget
+                              ? 'border-accent-blue/40 md:hover:bg-border/60'
+                              : 'border-border/50 md:hover:bg-border/60'
+                        }`}
+                        aria-expanded={isActive}
+                        aria-label={`View calorie breakdown for ${steps} steps`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <p className="text-foreground font-bold text-xl tabular-nums truncate">
+                              {steps}
+                            </p>
+                            {isTarget && (
+                              <span className="shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full border border-accent-blue/25 bg-accent-blue/10 text-accent-blue">
+                                Active
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-muted text-sm tabular-nums mt-0.5 flex flex-wrap items-center gap-x-1.5">
+                            <span>{meta?.estimateLabel ?? steps}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="text-accent-green font-semibold">
+                              {units.energy.format(stepBurn, { signed: true })}
+                            </span>
+                          </p>
+                          <p className="text-muted text-sm tabular-nums mt-0.5">
+                            TDEE: {units.energy.value(breakdown.total)}{' '}
+                            {units.energy.unit}
+                            {difference !== 0 && (
+                              <span className="ml-1 font-semibold text-muted">
+                                {units.energy.value(difference, {
+                                  signed: true,
+                                })}{' '}
+                                {units.energy.unit}
+                              </span>
+                            )}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          <div className="bg-primary rounded-lg px-3.5 py-2 text-center min-w-[6.25rem]">
+                            <p className="text-primary-foreground text-2xl font-bold tabular-nums leading-tight">
+                              {units.energy.value(targetCalories)}
+                            </p>
+                            <p className="text-primary-foreground/90 text-xs font-medium leading-tight mt-0.5">
+                              {units.energy.unit}
+                            </p>
+                          </div>
+                          <Info
+                            size={17}
+                            aria-hidden="true"
+                            className={
+                              isActive
+                                ? 'text-accent-blue/80'
+                                : 'text-muted md:group-hover:text-accent-blue/80'
+                            }
+                          />
+                        </div>
+                      </button>
+                    </motion.div>
+                  );
+                })}
+              </AnimatePresence>
+
               <button
-                key={steps}
                 type="button"
-                onClick={() => onOpenBreakdown(steps)}
-                className={`group relative w-full text-left bg-surface-highlight/50 rounded-xl p-4 transition-all border border-border/50 active:scale-[0.99] pressable-card focus-ring ${
-                  isActive
-                    ? 'ring-2 ring-accent-blue bg-surface-highlight/90'
-                    : 'md:hover:bg-border'
-                }`}
-                aria-expanded={isActive}
-                aria-label={`View calorie breakdown for ${steps} steps`}
+                onClick={onManageStepRanges}
+                className="w-full rounded-xl border border-dashed border-border bg-surface-highlight/25 px-4 py-2.5 text-sm font-semibold text-muted flex items-center justify-center gap-1.5 transition-colors focus-ring pressable-inline md:hover:text-foreground md:hover:border-accent-blue/40"
               >
-                <div className="flex items-start justify-between mb-2">
-                  <div>
-                    <p className="text-muted text-sm">Steps</p>
-                    <p className="text-foreground font-bold text-lg">{steps}</p>
-                  </div>
-                  <Info
-                    size={18}
-                    className={`mt-1 ${isActive ? 'text-accent-blue/80' : 'text-muted md:group-hover:text-accent-blue/80'}`}
-                  />
-                </div>
-                <div className="bg-primary rounded-lg p-3 mb-2 text-center">
-                  <p className="text-primary-foreground text-2xl font-bold">
-                    {units.energy.value(targetCalories)}
-                  </p>
-                  <p className="text-primary-foreground/90 text-xs">
-                    {units.energy.longUnit}
-                  </p>
-                </div>
-                <p className="text-muted text-xs">
-                  TDEE: {units.energy.value(breakdown.total)}
-                  {difference !== 0 && (
-                    <span className={`ml-1 font-semibold text-muted`}>
-                      {units.energy.value(difference, { signed: true })}{' '}
-                      {units.energy.shortUnit}
-                    </span>
-                  )}
-                </p>
+                <Plus size={15} aria-hidden="true" />
+                <span>Add step range or load a preset</span>
               </button>
-            );
-          })}
-        </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              {resolvedStepRanges.map((steps) => {
+                const rangeDetails = resolvedRangeDetailsBySteps?.[steps];
+                const breakdown = rangeDetails?.breakdown ?? { total: 0 };
+                const targetCalories = rangeDetails?.targetCalories ?? 0;
+                const difference = rangeDetails?.difference ?? 0;
+                const isActive = isSelectedRange?.(steps);
+                const isTarget = activeStepRange === steps;
+
+                return (
+                  <button
+                    key={steps}
+                    type="button"
+                    onClick={() => onOpenBreakdown?.(steps)}
+                    className={`group relative w-full text-left bg-surface-highlight/50 rounded-xl p-4 transition-all border active:scale-[0.99] pressable-card focus-ring ${
+                      isActive
+                        ? 'ring-2 ring-accent-blue border-accent-blue/50 bg-surface-highlight/90'
+                        : isTarget
+                          ? 'border-accent-blue/40 md:hover:bg-border'
+                          : 'border-border/50 md:hover:bg-border'
+                    }`}
+                    aria-expanded={isActive}
+                    aria-label={`View calorie breakdown for ${steps} steps`}
+                  >
+                    <div className="flex items-start justify-between gap-1 mb-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <p className="text-muted text-sm">Steps</p>
+                          {isTarget && (
+                            <span className="text-xs font-semibold px-1.5 py-0.5 rounded-full border border-accent-blue/25 bg-accent-blue/10 text-accent-blue leading-none">
+                              Active
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-foreground font-bold text-lg tabular-nums truncate">
+                          {steps}
+                        </p>
+                      </div>
+                      <Info
+                        size={18}
+                        aria-hidden="true"
+                        className={`mt-1 shrink-0 ${
+                          isActive
+                            ? 'text-accent-blue/80'
+                            : 'text-muted md:group-hover:text-accent-blue/80'
+                        }`}
+                      />
+                    </div>
+                    <div className="bg-primary rounded-lg p-3 mb-2 text-center">
+                      <p className="text-primary-foreground text-2xl font-bold tabular-nums">
+                        {units.energy.value(targetCalories)}
+                      </p>
+                      <p className="text-primary-foreground/90 text-xs font-medium">
+                        {units.energy.unit}
+                      </p>
+                    </div>
+                    <p className="text-muted text-sm tabular-nums">
+                      TDEE: {units.energy.value(breakdown.total)}
+                      {difference !== 0 && (
+                        <span className="ml-1 font-semibold text-muted">
+                          {units.energy.value(difference, { signed: true })}{' '}
+                          {units.energy.unit}
+                        </span>
+                      )}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </SmoothHeight>
       </div>
+
+      {/* When LiveStepsCard occupies the hero slot, render StepEstimatorCard below */}
+      {showLiveStepCard && (
+        <StepEstimatorCard
+          variant="card"
+          selectedGoal={selectedGoal}
+          selectedDay={selectedDay}
+          stepGoal={resolvedStepGoal}
+          stepRanges={resolvedStepRanges}
+          tefContext={quickEstimateTefContext}
+          adaptiveThermogenesisMode={adaptiveThermogenesisMode}
+          calculateTargetForGoal={calculateTargetForGoal}
+          calcDeps={calcDeps}
+          onOpenBreakdown={onOpenBreakdown}
+          onAddStepRange={store.addStepRange}
+        />
+      )}
+
+      {/* Option C: Compact Across-Goals Target Comparison */}
+      <GoalComparisonCard
+        selectedGoal={selectedGoal}
+        selectedDay={selectedDay}
+        goals={resolvedGoals}
+        referenceStepTarget={referenceStepTarget}
+        tefContext={quickEstimateTefContext}
+        adaptiveThermogenesisMode={adaptiveThermogenesisMode}
+        calculateTargetForGoal={calculateTargetForGoal}
+        calcDeps={calcDeps}
+        onOpenBreakdown={onOpenBreakdown}
+      />
     </div>
   );
 });

@@ -5061,6 +5061,13 @@ export const EnergyMapCalculator = () => {
         selectedGoal={selectedGoal}
         selectedDay={selectedDay}
         goals={goals}
+        activeStepRange={
+          selectedCalorieTargetType === 'step_range'
+            ? effectiveTrackerStepRange
+            : null
+        }
+        quickEstimateTefContext={quickEstimateTefContext}
+        adaptiveThermogenesisMode={defaultAdaptiveThermogenesisMode}
         onManageStepRanges={stepRangesModal.open}
         onOpenBreakdown={openCalorieBreakdown}
         rangeDetailsBySteps={stepRangeDetailsBySteps}
