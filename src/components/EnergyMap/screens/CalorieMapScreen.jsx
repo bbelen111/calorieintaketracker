@@ -318,8 +318,8 @@ const LiveStepsCard = ({
           </div>
         )}
 
-        <div className="flex items-center justify-between mt-2 pt-3 border-t border-border/50 gap-2">
-          <p className="text-muted text-sm tabular-nums">
+        <div className="flex flex-wrap items-center justify-between mt-2 pt-3 border-t border-border/50 gap-2">
+          <p className="text-muted text-xs tabular-nums">
             TDEE: {energy.value(breakdown.total)} {energy.unit}
             {difference !== 0 && (
               <span className="ml-1 font-semibold text-muted">
@@ -327,8 +327,9 @@ const LiveStepsCard = ({
               </span>
             )}
           </p>
-          <p className="text-accent-blue/80 text-sm tracking-wide shrink-0">
-            Step tracker
+          <p className="inline-flex items-center gap-1 text-accent-blue/80 text-xs tracking-wide shrink-0">
+            <span>Tap to open step tracker</span>
+            <ChevronRight size={14} className="text-muted" aria-hidden="true" />
           </p>
         </div>
       </div>
@@ -896,11 +897,11 @@ export const CalorieMapScreen = memo(function CalorieMapScreen({
                         }`}
                       />
                     </div>
-                    <div className="bg-primary rounded-lg px-3 py-2 mb-2 text-center">
-                      <p className="text-primary-foreground text-2xl font-bold tabular-nums leading-tight">
+                    <div className="bg-primary rounded-lg p-3 mb-2 text-center">
+                      <p className="text-primary-foreground text-2xl font-bold tabular-nums">
                         {units.energy.value(targetCalories)}
                       </p>
-                      <p className="text-primary-foreground/90 text-xs font-medium leading-tight">
+                      <p className="text-primary-foreground/90 text-xs font-medium">
                         {units.energy.unit}
                       </p>
                     </div>
