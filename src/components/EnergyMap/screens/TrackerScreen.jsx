@@ -15,6 +15,7 @@ import {
   ChevronRight,
   Calendar,
   CalendarDays,
+  ChartColumnBig,
   Settings2,
   PieChart,
   Lock,
@@ -157,6 +158,7 @@ export const TrackerScreen = memo(function TrackerScreen({
   macroRecommendationSplit,
   macroLocks,
   calendarModal,
+  onOpenCalorieStats,
   selectedDate: selectedDateProp,
   onSelectedDateChange,
   calorieTargetLabel = '',
@@ -767,20 +769,55 @@ export const TrackerScreen = memo(function TrackerScreen({
     <div ref={daySwapRef} className="space-y-6 pb-10">
       {/* Header */}
       <div className="bg-surface rounded-2xl p-6 border border-border shadow-lg">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-3">
-            <Target className="text-accent-blue" size={32} />
+        <div className="flex items-center justify-between gap-3 mb-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <Target className="shrink-0 text-accent-blue" size={32} />
             <h1 className="text-2xl md:text-3xl font-black text-foreground">
               Calorie Tracker
             </h1>
           </div>
-          <button
-            onClick={() => calendarModal?.open()}
-            className="px-4 py-2 bg-primary text-primary-foreground rounded-lg font-semibold transition-all active:scale-95 flex items-center gap-2 press-feedback focus-ring md:hover:brightness-110"
+          <div
+            role="group"
+            aria-label="Tracker actions"
+            className="inline-flex shrink-0 items-center rounded-xl bg-primary text-primary-foreground"
           >
-            <CalendarDays size={20} />
-            <span className="hidden md:inline">Calendar</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => onOpenCalorieStats?.()}
+              aria-label="Stats"
+              title="Stats"
+              className="group/btn flex items-center justify-center gap-2 rounded-l-xl px-3.5 py-2.5 font-semibold transition-colors active:bg-white/15 focus-ring md:hover:bg-white/10"
+            >
+              <ChartColumnBig
+                size={20}
+                aria-hidden="true"
+                className="transition-transform group-active/btn:scale-90"
+              />
+              <span className="hidden md:inline transition-transform group-active/btn:scale-95">
+                Stats
+              </span>
+            </button>
+            <span
+              aria-hidden="true"
+              className="h-5 w-[1.5px] shrink-0 rounded-full bg-black/35"
+            />
+            <button
+              type="button"
+              onClick={() => calendarModal?.open()}
+              aria-label="Calendar"
+              title="Calendar"
+              className="group/btn flex items-center justify-center gap-2 rounded-r-xl px-3.5 py-2.5 font-semibold transition-colors active:bg-white/15 focus-ring md:hover:bg-white/10"
+            >
+              <CalendarDays
+                size={20}
+                aria-hidden="true"
+                className="transition-transform group-active/btn:scale-90"
+              />
+              <span className="hidden md:inline transition-transform group-active/btn:scale-95">
+                Calendar
+              </span>
+            </button>
+          </div>
         </div>
         <div className="p-0">
           <div className="flex items-center justify-between mt-5 mb-2 border border-border/50 rounded-md px-1 py-1.5 bg-surface-highlight/50 shadow-xs">

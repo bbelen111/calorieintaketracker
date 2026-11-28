@@ -372,6 +372,29 @@ describe('TrackerScreen calendar openers', () => {
 
     expect(open).toHaveBeenCalledTimes(1);
   });
+
+  it('opens calorie stats from the left half of the header action pill', () => {
+    const onOpenCalorieStats = vi.fn();
+    const openCalendar = vi.fn();
+    renderScreen({
+      selectedDate: '2026-11-27',
+      onSelectedDateChange: vi.fn(),
+      calendarModal: { open: openCalendar },
+      onOpenCalorieStats,
+    });
+
+    const statsButton = screen.getByRole('button', { name: 'Stats' });
+    const calendarButton = screen.getByRole('button', { name: 'Calendar' });
+    expect([...statsButton.parentElement.querySelectorAll('button')]).toEqual([
+      statsButton,
+      calendarButton,
+    ]);
+
+    fireEvent.click(statsButton);
+
+    expect(onOpenCalorieStats).toHaveBeenCalledTimes(1);
+    expect(openCalendar).not.toHaveBeenCalled();
+  });
 });
 
 describe('TrackerScreen day change', () => {

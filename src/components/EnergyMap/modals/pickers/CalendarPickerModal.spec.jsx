@@ -203,4 +203,20 @@ describe('CalendarPickerModal on-target indicators', () => {
     expect(day1Cell.className).not.toContain('bg-accent-red');
     expect(day1Cell.className).not.toContain('bg-accent-green');
   });
+
+  it('renders the Stats button left of Today and triggers onOpenStats', () => {
+    const onOpenStats = vi.fn();
+    renderModal({ onOpenStats });
+
+    const statsButton = screen.getByRole('button', { name: 'Stats' });
+    const todayButton = screen.getByRole('button', { name: 'Select today' });
+    expect([...statsButton.parentElement.querySelectorAll('button')]).toEqual([
+      statsButton,
+      todayButton,
+    ]);
+
+    fireEvent.click(statsButton);
+
+    expect(onOpenStats).toHaveBeenCalledTimes(1);
+  });
 });

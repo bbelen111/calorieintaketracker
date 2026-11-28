@@ -168,6 +168,11 @@ const StepTrackerModal = lazy(() =>
     default: module.StepTrackerModal,
   }))
 );
+const CalorieStatsTrackerModal = lazy(() =>
+  import('./modals/fullscreen/CalorieStatsTrackerModal').then((module) => ({
+    default: module.CalorieStatsTrackerModal,
+  }))
+);
 const SettingsModal = lazy(() =>
   import('./modals/fullscreen/SettingsModal').then((module) => ({
     default: module.SettingsModal,
@@ -949,6 +954,7 @@ export const EnergyMapCalculator = () => {
   const templatePickerModal = useAnimatedModal();
   const dailyLogModal = useAnimatedModal();
   const calendarPickerModal = useAnimatedModal();
+  const calorieStatsTrackerModal = useAnimatedModal();
   const dayLedgerListModal = useAnimatedModal();
   const dayLedgerModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
   const foodEntryModal = useAnimatedModal();
@@ -1078,6 +1084,7 @@ export const EnergyMapCalculator = () => {
     foodNutrientPickerModal,
     foodSearchModal,
     mealTypePickerModal,
+    calorieStatsTrackerModal,
     calendarPickerModal,
     dayLedgerListModal,
     dayLedgerModal,
@@ -1152,6 +1159,7 @@ export const EnergyMapCalculator = () => {
       foodNutrientPickerModal,
       foodSearchModal,
       mealTypePickerModal,
+      calorieStatsTrackerModal,
       calendarPickerModal,
       dailyLogModal,
       templatePickerModal,
@@ -1216,6 +1224,7 @@ export const EnergyMapCalculator = () => {
     bodyFatEntryModal,
     bodyFatTrackerModal,
     calorieBreakdownModal,
+    calorieStatsTrackerModal,
     calendarPickerModal,
     calorieTargetModal,
     cardioFavouriteEditorModal,
@@ -3003,6 +3012,11 @@ export const EnergyMapCalculator = () => {
   const openStepTracker = useCallback(() => {
     stepTrackerModal.open();
   }, [stepTrackerModal]);
+
+  const { open: openCalorieStatsTrackerModal } = calorieStatsTrackerModal;
+  const openCalorieStatsTracker = useCallback(() => {
+    openCalorieStatsTrackerModal();
+  }, [openCalorieStatsTrackerModal]);
 
   const openStepGoalPicker = useCallback(() => {
     stepGoalPickerModal.open();
@@ -5016,6 +5030,7 @@ export const EnergyMapCalculator = () => {
         macroRecommendationSplit={userData.macroRecommendationSplit}
         macroLocks={userData.macroLocks}
         calendarModal={calendarPickerModal}
+        onOpenCalorieStats={openCalorieStatsTracker}
         selectedDate={trackerSelectedDate}
         onSelectedDateChange={setTrackerSelectedDate}
         calorieTargetLabel={selectedCalorieTargetData.label}
@@ -5972,6 +5987,7 @@ export const EnergyMapCalculator = () => {
             isClosing={calendarPickerModal.isClosing}
             onClose={calendarPickerModal.requestClose}
             onSelectDate={setTrackerSelectedDate}
+            onOpenStats={openCalorieStatsTracker}
             nutritionData={nutritionData}
             dailySnapshots={userData.dailySnapshots ?? {}}
             onTargetTolerance={userData.onTargetToleranceKcal}
@@ -5983,6 +5999,17 @@ export const EnergyMapCalculator = () => {
               setCalendarMonth(month);
               setCalendarYear(year);
             }}
+          />
+        </Suspense>
+      )}
+
+      {(calorieStatsTrackerModal.isOpen ||
+        calorieStatsTrackerModal.isClosing) && (
+        <Suspense fallback={null}>
+          <CalorieStatsTrackerModal
+            isOpen={calorieStatsTrackerModal.isOpen}
+            isClosing={calorieStatsTrackerModal.isClosing}
+            onClose={calorieStatsTrackerModal.requestClose}
           />
         </Suspense>
       )}

@@ -52,7 +52,7 @@ main.jsx
             │   ├─ CalorieMapScreen
             │   └─ InsightsScreen
             ├─ PhaseDetailScreen (drill-down, not in carousel)
-                └─ 54 top-level useAnimatedModal instances → 76 modal-related files (68 modals + 8 panels)
+                └─ 55 top-level useAnimatedModal instances → 77 modal-related files (69 modals + 8 panels)
                  └─ 36 additional child-level modal instances inside modal/common/screen components
 ```
 
@@ -172,10 +172,10 @@ Removed from the codebase. **Do not reintroduce** full-store spread wrappers; us
 
 ### Modal Count
 
-- **54 top-level `useAnimatedModal()` instances** in `EnergyMapCalculator.jsx` (top-level orchestrator)
+- **55 top-level `useAnimatedModal()` instances** in `EnergyMapCalculator.jsx` (top-level orchestrator)
 - **36 additional child-level modal instances** declared inside modal, common, and screen components (e.g., delete confirmations, sub-pickers including `StepRangesModal`'s wheel picker, the workout import list, the recipe ingredient picker + its portion sheet)
-- **68 modal component files** organised into 6 subfolders inside `src/components/EnergyMap/modals/`, plus 8 supporting panel components under `fullscreen/panels/`:
-  - `fullscreen/` — WeightTrackerModal, BodyFatTrackerModal, StepTrackerModal, SettingsModal, FoodSearchModal, AdaptiveThermogenesisModal, RollingEnergyBalanceModal, **HeartRateTrackerModal**, **LiveHeartRateSessionModal**, **RecipeIngredientPickerModal** (the recipe builder's "Add ingredient" page: a child of `AddCustomFoodModal`, lazy-loaded, same fullscreen chrome as Food Search)
+- **69 modal component files** organised into 6 subfolders inside `src/components/EnergyMap/modals/`, plus 8 supporting panel components under `fullscreen/panels/`:
+  - `fullscreen/` — WeightTrackerModal, BodyFatTrackerModal, StepTrackerModal, **CalorieStatsTrackerModal**, SettingsModal, FoodSearchModal, AdaptiveThermogenesisModal, RollingEnergyBalanceModal, **HeartRateTrackerModal**, **LiveHeartRateSessionModal**, **RecipeIngredientPickerModal** (the recipe builder's "Add ingredient" page: a child of `AddCustomFoodModal`, lazy-loaded, same fullscreen chrome as Food Search)
   - heart-rate additions elsewhere: `forms/` **RestingHeartRateEntryModal**, `info/` **HeartRateZonesInfoModal**, `lists/` **HealthWorkoutImportModal** (child of the cardio/training forms) and **HeartRateSensorPairingModal**
   - `pickers/` — AgePickerModal, CalendarPickerModal, **CaloriesPerHourPickerModal**, DatePickerModal, **DualWheelModal**, DurationPickerModal, **EnergyPickerModal**, EpocWindowPickerModal, FoodPortionModal, HeartRatePickerModal, HeightPickerModal, **MacroPickerModal**, MealTypePickerModal, MetValuePickerModal, **NumericValuePickerModal**, StepGoalPickerModal, TemplatePickerModal, TimePickerModal
   - `info/` — AdaptiveThermogenesisInfoModal, **AddCustomFoodInfoModal** (child of `AddCustomFoodModal`), BmiInfoModal, BmrInfoModal, BodyFatTrendInfoModal, CalorieBreakdownModal, CaloriesPerHourGuideModal, DayLedgerModal, EpocInfoModal, FfmiInfoModal, TefInfoModal, WeightTrendInfoModal
@@ -183,7 +183,7 @@ Removed from the codebase. **Do not reintroduce** full-store spread wrappers; us
   - `lists/` — CardioFavouritesModal, CardioTypeListModal, CalorieTargetModal, DayLedgerListModal
   - `common/` — ConfirmActionModal
   - `forms/RecipeIngredientsSection.jsx` is a **section component, not a modal** (the Recipe half of `AddCustomFoodModal`); it owns one `NumericValuePickerModal`
-- Total across codebase: 90 modal hook instances (`useAnimatedModal`)
+- Total across codebase: 91 modal hook instances (`useAnimatedModal`)
 
 ### Settings Modal Navigation
 

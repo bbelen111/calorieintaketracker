@@ -1340,4 +1340,54 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       get().recipes.some((recipe) => recipe.name === 'Power Beef Bowl')
     ).toBe(true);
   });
+
+  it('opens Calorie Stats from both TrackerScreen and Tracker Calendar and stacks back cleanly', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await hydrateStore();
+    await findTabBar();
+
+    // Navigate to Tracker and open Calorie Stats directly from the split pill.
+    await tapTab(user, 'Tracker');
+    await user.click(screen.getByRole('button', { name: 'Stats' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Calorie Stats' })
+    ).toBeInTheDocument();
+
+    // Closing returns to Tracker.
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('heading', { name: 'Calorie Stats' })
+      ).toBeNull()
+    );
+
+    // Open Tracker Calendar, then open Calorie Stats from its Stats button.
+    await user.click(screen.getByRole('button', { name: 'Calendar' }));
+    const calendarHeading = await screen.findByRole('heading', {
+      name: 'Tracker Calendar',
+    });
+    const calendarDialog = calendarHeading.closest('[role="dialog"]');
+    await user.click(
+      within(calendarDialog).getByRole('button', { name: 'Stats' })
+    );
+
+    const statsHeading = await screen.findByRole('heading', {
+      name: 'Calorie Stats',
+    });
+    const statsDialog = statsHeading.closest('[role="dialog"]');
+    expect(statsDialog).toBeInTheDocument();
+
+    // Closing Calorie Stats returns to Tracker Calendar underneath.
+    await user.click(within(statsDialog).getByRole('button', { name: 'Back' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('heading', { name: 'Calorie Stats' })
+      ).toBeNull()
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Tracker Calendar' })
+    ).toBeInTheDocument();
+  });
 });

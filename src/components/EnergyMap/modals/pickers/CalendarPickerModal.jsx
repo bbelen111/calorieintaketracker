@@ -4,6 +4,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Calendar as CalendarIcon,
+  ChartColumnBig,
   Flame,
   Beef,
   Cookie,
@@ -294,6 +295,7 @@ export const CalendarPickerModal = ({
   isClosing,
   onClose,
   onSelectDate,
+  onOpenStats,
   nutritionData = {},
   dailySnapshots = {},
   onTargetTolerance,
@@ -667,22 +669,39 @@ export const CalendarPickerModal = ({
         contentClassName="w-full max-w-lg"
       >
         <div className="p-6 relative transition-all duration-300 ease-in-out">
-          <div className="flex items-center justify-between mb-6 gap-2">
+          <div className="flex flex-wrap items-center justify-between mb-6 gap-2">
             <h3 className="text-foreground font-black text-2xl flex items-center gap-2">
               Tracker Calendar
             </h3>
 
-            <motion.button
-              type="button"
-              onClick={handleTodayClick}
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              aria-label="Select today"
-              className="px-3 py-2 bg-primary md:hover:brightness-110 text-primary-foreground rounded-lg font-semibold transition-colors flex items-center justify-center gap-2 text-sm"
-            >
-              <CalendarIcon size={16} />
-              Today
-            </motion.button>
+            <div className="ml-auto flex items-center gap-2 shrink-0">
+              <motion.button
+                type="button"
+                onClick={() => onOpenStats?.()}
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                className="px-3 py-2 bg-surface-highlight md:hover:bg-surface-highlight/80 text-foreground rounded-lg font-semibold transition-colors flex items-center justify-center gap-1.5 text-sm border border-border/60 focus-ring"
+              >
+                <ChartColumnBig
+                  size={16}
+                  className="text-accent-blue"
+                  aria-hidden="true"
+                />
+                Stats
+              </motion.button>
+
+              <motion.button
+                type="button"
+                onClick={handleTodayClick}
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                aria-label="Select today"
+                className="px-3 py-2 bg-primary md:hover:brightness-110 text-primary-foreground rounded-lg font-semibold transition-colors flex items-center justify-center gap-2 text-sm border border-transparent focus-ring"
+              >
+                <CalendarIcon size={16} />
+                Today
+              </motion.button>
+            </div>
           </div>
 
           {/* Compact Month/Year Header with Navigation (month/year overlays
