@@ -64,6 +64,7 @@ const createIdleGesture = () => ({
   startY: null,
   isActive: false,
   hasDirection: false,
+  interruptedSettle: false,
   lockedAxis: null,
 });
 
@@ -243,6 +244,21 @@ export const useSwipeableScreens = (
           slideFadeRef.current[index] = { left, right };
         }
 
+        // Drop the full-height alpha mask on the active resting slide (both
+        // ramps at 0, so alpha is 1.0 everywhere) to prevent mobile WebViews
+        // from re-rasterizing a full-screen mask texture during in-screen
+        // height animations (e.g. accordions). Restored before any drag/settle.
+        const shouldHideIdleMask =
+          !animate &&
+          !gestureRef.current.hasDirection &&
+          left === 0 &&
+          right === 0;
+        if (shouldHideIdleMask) {
+          element.dataset.maskIdle = 'true';
+        } else {
+          delete element.dataset.maskIdle;
+        }
+
         slideOffsetsRef.current[index] = offset;
       }
     },
@@ -277,21 +293,19 @@ export const useSwipeableScreens = (
           loop,
         });
         const strengths = resolveSlideFadeStrengths(offsets[index]);
+        const left = quantizeFade(strengths.left);
+        const right = quantizeFade(strengths.right);
         node.style.transition = 'none';
         node.style.transform = buildSlideTransform(offsets[index], index);
-        node.style.setProperty(
-          SLIDE_FADE_LEFT_VAR,
-          String(quantizeFade(strengths.left))
-        );
-        node.style.setProperty(
-          SLIDE_FADE_RIGHT_VAR,
-          String(quantizeFade(strengths.right))
-        );
+        node.style.setProperty(SLIDE_FADE_LEFT_VAR, String(left));
+        node.style.setProperty(SLIDE_FADE_RIGHT_VAR, String(right));
+        if (left === 0 && right === 0) {
+          node.dataset.maskIdle = 'true';
+        } else {
+          delete node.dataset.maskIdle;
+        }
         slideOffsetsRef.current[index] = offsets[index];
-        slideFadeRef.current[index] = {
-          left: quantizeFade(strengths.left),
-          right: quantizeFade(strengths.right),
-        };
+        slideFadeRef.current[index] = { left, right };
       }),
     [loop, screenCount]
   );
@@ -591,8 +605,10 @@ export const useSwipeableScreens = (
     (clientX, clientY) => {
       // Take over any in-flight settle from the position it is actually showing
       // (derived from the settle's own clock, so no DOM measurement), then freeze
-      // it with an instant write. Every write pairs its transition with its
-      // transform, so nothing can be stranded for the next navigation.
+      // it with an instant write. When the carousel is already resting quietly,
+      // skip rewriting all five slide styles on plain button taps so in-screen
+      // interactions (e.g. accordions) don't invalidate GPU layers or blur bars.
+      const wasSettling = settleStateRef.current != null;
       const livePosition = resolveInterruptedPosition();
       cancelPendingDragFrame();
       cancelSettleAnimation();
@@ -602,13 +618,16 @@ export const useSwipeableScreens = (
         setViewportWidth(width);
       }
 
-      commitPosition(livePosition, { animate: false });
+      if (wasSettling) {
+        commitPosition(livePosition, { animate: false });
+      }
 
       gestureRef.current = {
         startX: clientX,
         startY: clientY,
         isActive: true,
         hasDirection: false,
+        interruptedSettle: wasSettling,
         lockedAxis: null,
       };
       // Drag math runs on the finger's own track, before any end resistance.
@@ -669,15 +688,18 @@ export const useSwipeableScreens = (
 
       if (gesture.lockedAxis === 'y') {
         // Vertical scrolling wins: abandon the gesture and glide the carousel
-        // back to its rest screen (which also completes a settle this touch
-        // interrupted). Instant when the carousel is already at rest.
+        // back to its rest screen if this touch interrupted an in-flight settle.
+        const needsSettle = gesture.interruptedSettle;
         gesture.isActive = false;
         gesture.hasDirection = false;
+        gesture.interruptedSettle = false;
         gesture.startX = null;
         gesture.startY = null;
         setIsSwiping(false);
         cancelPendingDragFrame();
-        settleTo(restPositionRef.current);
+        if (needsSettle) {
+          settleTo(restPositionRef.current);
+        }
         return;
       }
 
@@ -721,12 +743,21 @@ export const useSwipeableScreens = (
     }
 
     const hadDirection = gesture.hasDirection;
+    const interruptedSettle = gesture.interruptedSettle;
     gesture.isActive = false;
     gesture.hasDirection = false;
+    gesture.interruptedSettle = false;
     gesture.lockedAxis = null;
     gesture.startX = null;
     gesture.startY = null;
     setIsSwiping(false);
+
+    // Plain tap while already at rest: nothing dragged and no settle was
+    // interrupted, so leave slide transforms and drag-linked chrome untouched.
+    if (!hadDirection && !interruptedSettle) {
+      cancelPendingDragFrame();
+      return;
+    }
 
     // Decide the target screen, then settle from the live dragged position —
     // accepted swipes glide on, rejected swipes glide back, and drags of a full

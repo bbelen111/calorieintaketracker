@@ -580,6 +580,16 @@
       calc(var(--slide-fade-right) * -20px) 0;
   }
 
+  /* When the active slide is resting at offset 0 (both edge fades are 0, so the
+     mask is 100% opaque), drop the mask layer altogether so dynamic height
+     changes inside the screen (e.g. accordions) never force mobile WebViews to
+     re-rasterize a full-height alpha mask texture on every frame. Restored at
+     fade=0 (pixel-identical) before any drag or settle starts. */
+  .carousel-slide[data-mask-idle='true'] {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
   /*
   Header glanceable stat line swap: a short fade/rise-in when the screen changes
   (the element is re-keyed, so no exit animation and no unmount gap that would
@@ -893,7 +903,7 @@
     background-image: linear-gradient(
       to bottom,
       rgb(var(--card-sheen)),
-      rgb(255 255 255 / 0) 45%
+      rgb(255 255 255 / 0) 160px
     );
   }
 
@@ -1223,16 +1233,21 @@
     }
   }
 
-  /* Modal content animations only - overlay wrapper has no animation */
+  /* Modal content animations only - overlay wrapper has no animation.
+     Entrance intentionally omits `forwards` and permanent `will-change` /
+     `backface-visibility: hidden`: once the 200ms slide finishes at its natural
+     resting state (`opacity: 1; transform: none`), releasing the composited
+     backing texture prevents mobile WebView GPU tile-reallocation flicker when
+     accordions or dynamic fields resize a scrolling modal sheet. `.closing`
+     keeps `forwards` so the sheet stays invisible until unmounted. */
   .modal-content {
-    animation: modalSlideUp 0.2s cubic-bezier(0.32, 0.72, 0, 1) forwards;
-    will-change: transform, opacity;
-    backface-visibility: hidden;
+    animation: modalSlideUp 0.2s cubic-bezier(0.32, 0.72, 0, 1);
     transform-origin: center center;
   }
 
   .modal-content.closing {
     animation: modalSlideDown 0.15s cubic-bezier(0.32, 0, 0.67, 0) forwards;
+    will-change: transform, opacity;
     pointer-events: none;
   }
 
@@ -1263,11 +1278,12 @@
   }
 
   .modal-content.modal-content-fade {
-    animation: modalFadeIn 0.2s ease-out forwards;
+    animation: modalFadeIn 0.2s ease-out;
   }
 
   .modal-content.modal-content-fade.closing {
     animation: modalFadeOut 0.15s ease-in forwards;
+    will-change: opacity;
   }
 
   /* Food Portion modal: everything below the shared-element card rises in,

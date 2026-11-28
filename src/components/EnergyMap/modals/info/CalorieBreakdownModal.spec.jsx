@@ -1,5 +1,6 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CalorieBreakdownModal } from './CalorieBreakdownModal';
@@ -105,5 +106,27 @@ describe('CalorieBreakdownModal', () => {
     expect(
       screen.getByText(/Walking and steps are counted separately below/i)
     ).toBeInTheDocument();
+  });
+
+  it('toggles breakdown dropdowns cleanly with aria-expanded and aria-hidden sync', async () => {
+    const user = userEvent.setup();
+    renderModal();
+
+    const bmrButton = screen.getByRole('button', { name: /BMR/i });
+    const neatButton = screen.getByRole('button', { name: /NEAT/i });
+
+    expect(bmrButton).toHaveAttribute('aria-expanded', 'false');
+    expect(neatButton).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(bmrButton);
+    expect(bmrButton).toHaveAttribute('aria-expanded', 'true');
+    expect(neatButton).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(neatButton);
+    expect(bmrButton).toHaveAttribute('aria-expanded', 'false');
+    expect(neatButton).toHaveAttribute('aria-expanded', 'true');
+
+    await user.click(neatButton);
+    expect(neatButton).toHaveAttribute('aria-expanded', 'false');
   });
 });

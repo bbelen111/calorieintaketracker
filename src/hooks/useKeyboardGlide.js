@@ -103,11 +103,20 @@ export const useKeyboardGlide = ({ enabled, contentRef }) => {
 
     // The sheet can change size (a section expands) and so move without any
     // viewport change; keep the baseline honest so a later keyboard resize is
-    // measured from where the sheet actually is.
+    // measured from where the sheet actually is. Debounced so accordion height
+    // transitions inside a modal don't force a synchronous `offsetTop` layout
+    // read on every animation frame.
+    let settleBaselineTimer = null;
     const observer =
       typeof ResizeObserver === 'function'
         ? new ResizeObserver(() => {
-            layoutTop = content.offsetTop;
+            if (settleBaselineTimer != null) {
+              window.clearTimeout(settleBaselineTimer);
+            }
+            settleBaselineTimer = window.setTimeout(() => {
+              settleBaselineTimer = null;
+              layoutTop = content.offsetTop;
+            }, 150);
           })
         : null;
     observer?.observe(content);
@@ -117,6 +126,9 @@ export const useKeyboardGlide = ({ enabled, contentRef }) => {
     return () => {
       window.removeEventListener('resize', handleResize);
       observer?.disconnect();
+      if (settleBaselineTimer != null) {
+        window.clearTimeout(settleBaselineTimer);
+      }
       glide?.cancel();
     };
   }, [enabled, contentRef]);

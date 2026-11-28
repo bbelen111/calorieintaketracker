@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, ChevronDown, CalendarDays } from 'lucide-react';
 import { ModalShell } from '../../common/ModalShell';
+import { CollapsibleSection } from '../../common/CollapsibleSection';
 import { goals as baseGoals } from '../../../../constants/goals/goals';
 import { getTodayDateKey } from '../../../../utils/data/dateKeys';
 import { formatDateLabel } from '../../../../utils/measurements/weight';
@@ -259,7 +260,7 @@ export const CalorieBreakdownModal = ({
             })}
         </div>
 
-        <div className="space-y-3 text-sm">
+        <div className="space-y-3 text-sm" style={{ overflowAnchor: 'none' }}>
           <BreakdownItem
             label="BMR"
             value={breakdown.bmr}
@@ -698,7 +699,8 @@ const BreakdownItem = ({
       <button
         type="button"
         onClick={onToggle}
-        className="w-full flex items-center justify-between px-4 py-3 md:hover:bg-surface-highlight/60 transition-colors text-left active:scale-[0.99] focus-ring"
+        aria-expanded={expanded}
+        className="w-full flex items-center justify-between px-4 py-3 md:hover:bg-surface-highlight/60 active:bg-surface-highlight/70 active:scale-100! transition-colors text-left focus-ring"
       >
         <span className="text-muted flex items-center gap-2">
           {dotClass && (
@@ -708,34 +710,23 @@ const BreakdownItem = ({
           )}
           {label}
           <span
-            className={`text-foreground transition-transform duration-300 ${
+            className={`text-foreground transition-transform duration-200 ease-out ${
               expanded ? 'rotate-180' : 'rotate-0'
             }`}
           >
             <ChevronDown size={16} />
           </span>
         </span>
-        <span className="text-foreground font-semibold flex items-center gap-3">
+        <span className="text-foreground font-semibold flex items-center gap-3 tabular-nums">
           <span className="text-muted text-xs">{percentage}%</span>
           {displayValue} {energy.unit}
         </span>
       </button>
-      {/* Animate the real content height (0fr -> 1fr) instead of a max-height
-          cap: a cap far above the content height makes collapse sit idle while
-          the text fades, then snap shut, and it clips tall sections. */}
-      <div
-        aria-hidden={!expanded}
-        inert={expanded ? undefined : ''}
-        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
-          expanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
-        }`}
-      >
-        <div className="min-h-0 overflow-hidden">
-          <div className="px-4 pb-3 pt-1 border-t border-border/50 space-y-2">
-            {children}
-          </div>
+      <CollapsibleSection expanded={expanded}>
+        <div className="px-4 pb-3 pt-1 border-t border-border/50 space-y-2">
+          {children}
         </div>
-      </div>
+      </CollapsibleSection>
     </div>
   );
 };

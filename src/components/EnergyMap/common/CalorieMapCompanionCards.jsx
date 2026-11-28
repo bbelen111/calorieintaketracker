@@ -25,6 +25,7 @@ import {
 import { useUnits } from '../../../hooks/useUnits';
 import { useAnimatedModal } from '../../../hooks/useAnimatedModal';
 import { useReducedMotionPreference } from '../../../hooks/useMotionMode';
+import { CollapsibleSection } from './CollapsibleSection';
 import { NumericValuePickerModal } from '../modals/pickers/NumericValuePickerModal';
 import { KM_PER_MILE } from '../../../utils/units/unitFormatter';
 import {
@@ -41,7 +42,6 @@ const ESTIMATOR_MAX_STEPS = STEP_RANGE_MAX_STEPS;
 
 const INSTRUMENT_EASE = [0.32, 0.72, 0, 1];
 const NUMBER_SPRING = { stiffness: 340, damping: 32, mass: 0.55 };
-const PILL_SPRING = { type: 'spring', stiffness: 440, damping: 36 };
 
 const clampEstimatorSteps = (value) => {
   const numeric = Number(value);
@@ -536,23 +536,6 @@ export const GoalComparisonCard = memo(function GoalComparisonCard({
 
   const activeHighlightKey = expandedGoalKey ?? selectedGoal;
 
-  const drawerMotion = reduceMotion
-    ? {
-        initial: false,
-        animate: { height: 'auto', opacity: 1 },
-        exit: undefined,
-        transition: { duration: 0 },
-      }
-    : {
-        initial: { height: 0, opacity: 0 },
-        animate: { height: 'auto', opacity: 1 },
-        exit: { height: 0, opacity: 0 },
-        transition: {
-          height: { duration: 0.22, ease: INSTRUMENT_EASE },
-          opacity: { duration: 0.16, ease: 'easeOut' },
-        },
-      };
-
   return (
     <section
       aria-label="Target Comparison"
@@ -595,7 +578,11 @@ export const GoalComparisonCard = memo(function GoalComparisonCard({
         </motion.button>
       </div>
 
-      <ul className="space-y-1.5" aria-label="Calorie targets across goals">
+      <ul
+        className="space-y-1.5"
+        style={{ overflowAnchor: 'none' }}
+        aria-label="Calorie targets across goals"
+      >
         {goalRows.map((row) => {
           const isExpanded = expandedGoalKey === row.goalKey;
           const isHighlighted = activeHighlightKey === row.goalKey;
@@ -605,16 +592,14 @@ export const GoalComparisonCard = memo(function GoalComparisonCard({
           const weeklyRate = formatWeeklyRate(row.difference, units.bodyWeight);
 
           return (
-            <li key={row.goalKey} className="relative">
-              {isHighlighted && (
-                <motion.div
-                  layoutId="calorie-map-goal-highlight"
-                  transition={reduceMotion ? { duration: 0 } : PILL_SPRING}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 rounded-xl border border-accent-blue/40 bg-surface-highlight/70"
-                />
-              )}
-
+            <li
+              key={row.goalKey}
+              className={`rounded-xl border transition-colors duration-200 overflow-hidden ${
+                isHighlighted
+                  ? 'border-accent-blue/40 bg-surface-highlight/70'
+                  : 'border-border/35 bg-surface-highlight/25 md:hover:bg-surface-highlight/45'
+              }`}
+            >
               <button
                 type="button"
                 aria-expanded={isExpanded}
@@ -623,11 +608,7 @@ export const GoalComparisonCard = memo(function GoalComparisonCard({
                     prev === row.goalKey ? null : row.goalKey
                   )
                 }
-                className={`relative z-10 w-full text-left rounded-xl px-3 py-2 border transition-colors focus-ring ${
-                  isHighlighted
-                    ? 'border-transparent'
-                    : 'border-border/35 bg-surface-highlight/25 md:hover:bg-surface-highlight/45'
-                }`}
+                className="w-full text-left px-3 py-2 active:bg-surface-highlight/60 active:scale-100! transition-colors focus-ring"
               >
                 <div className="flex items-center justify-between gap-2.5">
                   <div className="flex items-center gap-2 min-w-0">
@@ -660,45 +641,30 @@ export const GoalComparisonCard = memo(function GoalComparisonCard({
                         {units.energy.unit}
                       </span>
                     </span>
-                    <motion.span
-                      animate={{ rotate: isExpanded ? 180 : 0 }}
-                      transition={
-                        reduceMotion
-                          ? { duration: 0 }
-                          : { duration: 0.2, ease: INSTRUMENT_EASE }
-                      }
-                      className="text-muted/70 flex items-center"
+                    <span
+                      className={`text-muted/70 flex items-center transition-transform duration-200 ease-out ${
+                        isExpanded ? 'rotate-180' : 'rotate-0'
+                      }`}
                       aria-hidden="true"
                     >
                       <ChevronDown size={15} />
-                    </motion.span>
+                    </span>
                   </div>
                 </div>
-
-                <AnimatePresence initial={false}>
-                  {isExpanded && (
-                    <motion.div
-                      key="goal-row-detail"
-                      initial={drawerMotion.initial}
-                      animate={drawerMotion.animate}
-                      exit={drawerMotion.exit}
-                      transition={drawerMotion.transition}
-                      style={{ overflow: 'hidden' }}
-                    >
-                      <div className="mt-2 pt-2 border-t border-border/40 flex flex-wrap items-center justify-between gap-2 text-sm text-muted tabular-nums">
-                        <span>{weeklyRate}</span>
-                        <span>
-                          {row.isCurrent
-                            ? 'Active goal'
-                            : deltaVsCurrent === 0
-                              ? 'Same as current'
-                              : `${units.energy.format(deltaVsCurrent, { signed: true })}/day vs current`}
-                        </span>
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
               </button>
+
+              <CollapsibleSection expanded={isExpanded}>
+                <div className="mx-3 mb-2 pt-2 border-t border-border/40 flex flex-wrap items-center justify-between gap-2 text-sm text-muted tabular-nums">
+                  <span>{weeklyRate}</span>
+                  <span>
+                    {row.isCurrent
+                      ? 'Active goal'
+                      : deltaVsCurrent === 0
+                        ? 'Same as current'
+                        : `${units.energy.format(deltaVsCurrent, { signed: true })}/day vs current`}
+                  </span>
+                </div>
+              </CollapsibleSection>
             </li>
           );
         })}

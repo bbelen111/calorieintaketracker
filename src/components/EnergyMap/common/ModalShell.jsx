@@ -333,7 +333,6 @@ export const ModalShell = ({
         ]
           .filter(Boolean)
           .join(', '),
-        willChange: 'background-color',
         paddingBottom: centeredOverlayPadding,
       }}
       className={`${sanitizedOverlayClassName} modal-overlay-wrapper fixed inset-0 mt-0! bg-transparent flex justify-center ${

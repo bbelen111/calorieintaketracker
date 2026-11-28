@@ -266,8 +266,10 @@ const TRACKER_CROSSFADE_MS = 220;
 const DEFAULT_TRAINING_INTENSITY = 'moderate';
 const FALLBACK_TRAINING_TYPE = 'trainingtype_1';
 // Static promotion hint: toggling it with the drag state demoted the slide
-// layers exactly when a settle started.
-const SLIDE_STYLE = { willChange: 'transform', backfaceVisibility: 'hidden' };
+// layers exactly when a settle started. `backfaceVisibility: 'hidden'` is
+// omitted: slides only translate in 2D and backface flattening triggers GPU
+// tile flicker on mobile WebViews when content inside a slide resizes.
+const SLIDE_STYLE = { willChange: 'transform' };
 
 const defaultCardioSession = {
   date: '',
