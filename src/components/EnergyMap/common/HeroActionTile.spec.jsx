@@ -56,7 +56,7 @@ describe('HeroActionTile', () => {
     expect(container.innerHTML).not.toMatch(/#[0-9a-fA-F]{3}/);
   });
 
-  it('draws a progress rim and track in the text colour for a goal', () => {
+  it('draws a blue progress rim and track for a goal', () => {
     const { container } = render(
       <HeroActionTile
         model={buildHeroActionModel({
@@ -67,15 +67,15 @@ describe('HeroActionTile', () => {
       />
     );
 
-    // `--foreground`: white on the dark themes, ink on Light / Dawn.
+    // `--accent-blue` on the neutral tile surface across every theme.
     const rect = container.querySelector('rect[data-part="progress"]');
-    expect(attrValue(rect, 'stroke')).toBe('rgb(var(--foreground) / 1)');
+    expect(attrValue(rect, 'stroke')).toBe('rgb(var(--accent-blue) / 1)');
     expect(attrValue(rect, 'stroke-opacity')).toBe('1');
     expect(attrValue(rect, 'stroke-dasharray')).toBe('50 100');
     expect(attrValue(rect, 'pathlength')).toBe('100');
 
     const track = container.querySelector('rect[data-part="track"]');
-    expect(attrValue(track, 'stroke')).toBe('rgb(var(--foreground) / 0.2)');
+    expect(attrValue(track, 'stroke')).toBe('rgb(var(--accent-blue) / 0.2)');
     expect(attrValue(track, 'stroke-opacity')).toBe('1');
 
     // Glow not clipped.

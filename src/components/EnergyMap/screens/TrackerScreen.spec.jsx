@@ -342,16 +342,13 @@ describe('TrackerScreen saved day targets', () => {
     expect(target().tagName).toBe('BUTTON');
   });
 
-  it('outlines each date in white, filled against its own target', () => {
+  it('outlines each date in blue, filled against its own target', () => {
     renderDay('2026-11-27');
 
-    // 2,200 of the saved 2,200; the text colour is white on the dark themes.
-    expect(rim('Tue')).toEqual(['100 100', 'rgb(var(--foreground) / 1)']);
-    // 1,000 of the live 2,500; selected, so on the blue fill.
-    expect(rim('Fri')).toEqual([
-      '40 100',
-      'rgb(var(--primary-foreground) / 1)',
-    ]);
+    // 2,200 of the saved 2,200; unselected on the neutral surface.
+    expect(rim('Tue')).toEqual(['100 100', 'rgb(var(--accent-blue) / 1)']);
+    // 1,000 of the live 2,500; selected on the solid primary fill.
+    expect(rim('Fri')).toEqual(['40 100', 'rgb(var(--accent-blue-light) / 1)']);
     // Eaten but no saved target, nothing eaten, and a future day.
     expect(rim('Wed')).toBeNull();
     expect(rim('Thu')).toBeNull();

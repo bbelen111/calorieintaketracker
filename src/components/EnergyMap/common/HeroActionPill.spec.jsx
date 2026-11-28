@@ -61,22 +61,22 @@ describe('HeroActionPill', () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
-  it('draws a white progress rim with a soft glow over its track', () => {
+  it('draws a pale-blue progress rim with a soft glow over its track', () => {
     const { container } = render(
       <HeroActionPill model={caloriesModel(1000, 2000)} />
     );
 
     const progress = getProgressRect(container);
-    // The fill's own text colour: white on every theme.
+    // Pale ice-blue token so it contrasts against the solid primary fill.
     expect(attrValue(progress, 'stroke')).toBe(
-      'rgb(var(--primary-foreground) / 1)'
+      'rgb(var(--accent-blue-light) / 1)'
     );
     expect(attrValue(progress, 'stroke-opacity')).toBe('1');
     expect(attrValue(progress, 'stroke-linecap')).toBe('round');
     expect(attrValue(progress, 'pathlength')).toBe('100');
     expect(attrValue(progress, 'stroke-dasharray')).toBe('50 100');
     expect(progress.getAttribute('style')).toContain(
-      'drop-shadow(0 0 2px rgb(var(--primary-foreground) / 0.3))'
+      'drop-shadow(0 0 2px rgb(var(--accent-blue-light) / 0.3))'
     );
     expect(progress.getAttribute('style')).toContain(
       'transition: stroke-dasharray'
@@ -84,7 +84,7 @@ describe('HeroActionPill', () => {
 
     const track = getTrackRect(container);
     expect(attrValue(track, 'stroke')).toBe(
-      'rgb(var(--primary-foreground) / 0.2)'
+      'rgb(var(--accent-blue-light) / 0.2)'
     );
     expect(attrValue(track, 'stroke-opacity')).toBe('1');
     expect(attrValue(track, 'stroke-dasharray')).toBeNull();

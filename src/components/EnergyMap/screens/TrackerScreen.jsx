@@ -865,7 +865,7 @@ export const TrackerScreen = memo(function TrackerScreen({
                         radius={DATE_RIM_RADIUS_PX}
                         strokeWidth={DATE_RIM_STROKE_PX}
                         colorVar={
-                          isSelected ? '--primary-foreground' : '--foreground'
+                          isSelected ? '--accent-blue-light' : '--accent-blue'
                         }
                       />
                     )}
@@ -907,7 +907,7 @@ export const TrackerScreen = memo(function TrackerScreen({
           data-day-swap=""
         >
           <div className="flex items-center gap-3">
-            <Flame className="shrink-0 text-accent-blue" size={24} />
+            <Flame className="shrink-0 text-accent-blue" size={28} />
             <div className="flex flex-col items-start">
               <h2 className="text-foreground text-lg font-extrabold leading-tight">
                 Total {units.energy.noun}

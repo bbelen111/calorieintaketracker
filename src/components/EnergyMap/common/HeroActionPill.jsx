@@ -33,8 +33,9 @@ const OUTLINE_RADIUS_PX = 5.5; // concentric inside `rounded-lg`
  * instead of clipping. `shrink-0` matters: the hero title row must wrap the pill
  * rather than squeeze it.
  *
- * The outline (`HeroProgressOutline`, shared with the tiles) is drawn in the
- * fill's own text colour, so it is white on every theme.
+ * The outline (`HeroProgressOutline`, shared with the tiles) is drawn in a
+ * bright pale ice-blue (`--accent-blue-light`) so it reads as blue while still
+ * contrasting clearly against the solid `bg-primary` fill on every theme.
  */
 export const HeroActionPill = ({
   model,
@@ -54,7 +55,7 @@ export const HeroActionPill = ({
       <HeroProgressOutline
         progress={model?.progress}
         radius={OUTLINE_RADIUS_PX}
-        colorVar="--primary-foreground"
+        colorVar="--accent-blue-light"
       />
       <Icon size={20} className="shrink-0" aria-hidden="true" />
       <span className="tabular-nums leading-none md:leading-normal">

@@ -11,7 +11,7 @@ import React from 'react';
 // passes the px radius that runs concentric with its own corner.
 const OUTLINE_STROKE_PX = 3;
 const TRACK_ALPHA = 0.2;
-// White reads far brighter than a hue at the same alpha, so keep this low.
+// Keep the halo subtle so bright pale-blue rims over solid fills do not bloom.
 const GLOW_ALPHA = 0.3;
 
 /**
@@ -19,15 +19,15 @@ const GLOW_ALPHA = 0.3;
  * @param {number|null} props.progress 0-100; `null`/invalid draws nothing (the
  *   metric has no goal), 0 draws the empty track
  * @param {number} props.radius corner radius of the rim (px)
- * @param {string} [props.colorVar] theme variable the rim is drawn in. It must
- *   contrast with the host's fill: the default text colour is white on the dark
- *   themes and ink on Light / Dawn, where white would vanish into a tile
+ * @param {string} [props.colorVar] theme variable the rim is drawn in. Defaults
+ *   to `--accent-blue` for neutral surfaces; solid `bg-primary` hosts pass
+ *   `--accent-blue-light` so the rim contrasts cleanly with the primary fill
  * @param {number} [props.strokeWidth] rim thickness (px); thinner on small hosts
  */
 export const HeroProgressOutline = ({
   progress,
   radius,
-  colorVar = '--foreground',
+  colorVar = '--accent-blue',
   strokeWidth = OUTLINE_STROKE_PX,
 }) => {
   // Half a stroke in, so the rim's outer edge sits on the host's inner edge.
