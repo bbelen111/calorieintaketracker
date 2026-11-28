@@ -22,10 +22,8 @@ import {
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
 import { useUnits } from '../../../hooks/useUnits';
 import { useReducedMotionPreference } from '../../../hooks/useMotionMode';
-import { KM_PER_MILE } from '../../../utils/units/unitFormatter';
 import {
   DEFAULT_STEP_RANGES,
-  formatStepRangeEstimate,
   getStepDetails,
 } from '../../../utils/calculations/steps';
 import { SmoothHeight } from '../common/SmoothHeight';
@@ -477,19 +475,11 @@ export const CalorieMapScreen = memo(function CalorieMapScreen({
     selectedGoal,
   ]);
 
-  // Per-range step metadata (estimated steps, distance, step burn) for rich
-  // 1-range and 2–3-range layouts.
+  // Per-range step metadata (step burn) for 1-range and 2–3-range layouts.
   const stepMetaByRange = useMemo(() => {
     const map = {};
     resolvedStepRanges.forEach((range) => {
-      const details = getStepDetails(range, userProfile);
-      map[range] = {
-        ...details,
-        estimateLabel: formatStepRangeEstimate(
-          details.parsedRange,
-          details.estimatedSteps
-        ),
-      };
+      map[range] = getStepDetails(range, userProfile);
     });
     return map;
   }, [resolvedStepRanges, userProfile]);
@@ -527,7 +517,6 @@ export const CalorieMapScreen = memo(function CalorieMapScreen({
         : rangeCount <= 3
           ? 'rows'
           : 'grid';
-  const milesToUnit = KM_PER_MILE / units.distance.kmPerUnit;
 
   const rowItemMotion = reduceMotion
     ? {
@@ -671,8 +660,6 @@ export const CalorieMapScreen = memo(function CalorieMapScreen({
               const stepBurn = Math.round(
                 Number(breakdown.stepCalories ?? meta?.calories) || 0
               );
-              const distanceVal =
-                (Number(meta?.distanceMiles) || 0) * milesToUnit;
 
               return (
                 <div className="space-y-3">
@@ -689,7 +676,7 @@ export const CalorieMapScreen = memo(function CalorieMapScreen({
                     aria-expanded={isActive}
                     aria-label={`View calorie breakdown for ${steps} steps`}
                   >
-                    <div className="flex items-center justify-between gap-4">
+                    <div className="flex items-stretch justify-between gap-4">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
                           <p className="text-foreground font-bold text-xl tabular-nums">
@@ -705,23 +692,29 @@ export const CalorieMapScreen = memo(function CalorieMapScreen({
                           )}
                         </div>
                         <p className="text-muted text-sm tabular-nums mt-1">
-                          {meta?.estimateLabel ?? steps}
-                          {distanceVal > 0 &&
-                            ` · ${distanceVal.toFixed(1)} ${units.distance.unit}`}
-                          {' · '}
+                          Estimated step burn:{' '}
                           <span className="text-accent-green font-semibold">
                             {units.energy.format(stepBurn, { signed: true })}
                           </span>
                         </p>
                       </div>
 
-                      <div className="bg-primary rounded-xl px-4 py-2.5 text-center shrink-0 min-w-[6.75rem]">
-                        <p className="text-primary-foreground text-2xl font-bold tabular-nums leading-tight">
+                      <div className="flex flex-col items-end justify-between shrink-0 gap-1.5">
+                        <p className="text-foreground text-2xl font-bold tabular-nums leading-none whitespace-nowrap">
                           {units.energy.value(targetCalories)}
+                          <span className="text-sm font-medium text-muted ml-1">
+                            {units.energy.unit}
+                          </span>
                         </p>
-                        <p className="text-primary-foreground/90 text-xs font-medium leading-tight mt-0.5">
-                          {units.energy.unit}
-                        </p>
+                        <Info
+                          size={16}
+                          aria-hidden="true"
+                          className={
+                            isActive
+                              ? 'text-accent-blue/80'
+                              : 'text-muted md:group-hover:text-accent-blue/80'
+                          }
+                        />
                       </div>
                     </div>
 
@@ -781,7 +774,7 @@ export const CalorieMapScreen = memo(function CalorieMapScreen({
                       <button
                         type="button"
                         onClick={() => onOpenBreakdown?.(steps)}
-                        className={`group w-full text-left bg-surface-highlight/50 rounded-xl p-3.5 md:p-4 transition-all border pressable-card focus-ring flex items-center justify-between gap-3 ${
+                        className={`group w-full text-left bg-surface-highlight/50 rounded-xl p-3.5 md:p-4 transition-all border pressable-card focus-ring flex items-stretch justify-between gap-3 ${
                           isActive
                             ? 'ring-2 ring-accent-blue border-accent-blue/50 bg-surface-highlight/90'
                             : isTarget
@@ -802,9 +795,8 @@ export const CalorieMapScreen = memo(function CalorieMapScreen({
                               </span>
                             )}
                           </div>
-                          <p className="text-muted text-sm tabular-nums mt-0.5 flex flex-wrap items-center gap-x-1.5">
-                            <span>{meta?.estimateLabel ?? steps}</span>
-                            <span aria-hidden="true">·</span>
+                          <p className="text-muted text-sm tabular-nums mt-0.5">
+                            Estimated step burn:{' '}
                             <span className="text-accent-green font-semibold">
                               {units.energy.format(stepBurn, { signed: true })}
                             </span>
@@ -823,17 +815,15 @@ export const CalorieMapScreen = memo(function CalorieMapScreen({
                           </p>
                         </div>
 
-                        <div className="flex items-center gap-2.5 shrink-0">
-                          <div className="bg-primary rounded-lg px-3.5 py-2 text-center min-w-[6.25rem]">
-                            <p className="text-primary-foreground text-2xl font-bold tabular-nums leading-tight">
-                              {units.energy.value(targetCalories)}
-                            </p>
-                            <p className="text-primary-foreground/90 text-xs font-medium leading-tight mt-0.5">
+                        <div className="flex flex-col items-end justify-between shrink-0 gap-2">
+                          <p className="text-foreground text-2xl font-bold tabular-nums leading-none whitespace-nowrap">
+                            {units.energy.value(targetCalories)}
+                            <span className="text-sm font-medium text-muted ml-1">
                               {units.energy.unit}
-                            </p>
-                          </div>
+                            </span>
+                          </p>
                           <Info
-                            size={17}
+                            size={16}
                             aria-hidden="true"
                             className={
                               isActive
