@@ -984,9 +984,10 @@ export const HeartRateTrackerModal = ({
                         </div>
                       </div>
                     </div>
+                    <div className="pointer-events-none absolute right-0 -mr-1 top-0 h-full w-3 bg-linear-to-l from-surface/90 to-transparent" />
                   </div>
 
-                  <div className="rounded-r-lg w-12 shrink-0 relative">
+                  <div className="rounded-r-lg w-16 shrink-0 relative">
                     <div
                       className="absolute inset-x-0 px-1"
                       style={{
@@ -1008,13 +1009,19 @@ export const HeartRateTrackerModal = ({
                       ))}
                       {showCurrentPill && (
                         <div
-                          className="absolute right-0.5 px-2.5 py-1 rounded-lg text-[12px] font-bold text-primary-foreground bg-accent-red shadow-md flex items-center justify-center leading-none"
+                          className="absolute right-0.5 px-2 py-1 rounded-lg text-[12px] font-bold text-primary-foreground bg-accent-red shadow-md flex items-center justify-center leading-none whitespace-nowrap"
                           style={{
                             top: `${chart.latestReal.y}px`,
                             transform: 'translateY(-50%)',
                           }}
                         >
-                          {chart.latestReal.value}
+                          <span>
+                            {chart.latestReal.value}
+                            <span className="text-[10px] font-semibold opacity-90">
+                              {' '}
+                              bpm
+                            </span>
+                          </span>
                         </div>
                       )}
                     </div>

@@ -187,4 +187,32 @@ describe('HeartRateTrackerModal', () => {
     expect(onAddReading).toHaveBeenCalledWith(getTodayDateKey());
     expect(onEditReading).not.toHaveBeenCalled();
   });
+
+  it('fades the right edge of the chart and appends bpm only to the current y-axis highlight', async () => {
+    const user = userEvent.setup();
+    seedReadings();
+    const { baseElement } = renderModal();
+
+    // Right-edge fade matches the other tracker modals
+    const fadeOverlay = baseElement.querySelector(
+      '.pointer-events-none.bg-linear-to-l'
+    );
+    expect(fadeOverlay).toBeInTheDocument();
+
+    // Current y-axis highlight pill includes bpm; regular y-axis ticks do not
+    const yAxisColumn = baseElement.querySelector('.rounded-r-lg');
+    expect(yAxisColumn).toBeInTheDocument();
+    const pill = yAxisColumn.querySelector('.bg-accent-red');
+    expect(pill).toHaveTextContent('55 bpm');
+
+    const regularTicks = [...yAxisColumn.querySelectorAll('.text-right')];
+    expect(regularTicks.length).toBeGreaterThan(0);
+    regularTicks.forEach((tick) => {
+      expect(tick.textContent).toMatch(/^\d+$/);
+    });
+
+    // 12 months view omits the current highlight pill
+    await user.click(screen.getByRole('button', { name: '12 months' }));
+    expect(yAxisColumn.querySelector('.bg-accent-red')).toBeNull();
+  });
 });
