@@ -68,6 +68,19 @@ describe('SmoothHeight', () => {
 
     fireEvent.transitionEnd(frame, { propertyName: 'height' });
     expect(frame.style.clipPath).toBe('');
+
+    // Cancelled transitions also release clipPath so it cannot stay stranded.
+    contentHeight = 220;
+    notifyResize();
+    expect(frame.style.clipPath).toContain('inset');
+
+    fireEvent(
+      frame,
+      Object.assign(new window.Event('transitioncancel', { bubbles: true }), {
+        propertyName: 'height',
+      })
+    );
+    expect(frame.style.clipPath).toBe('');
   });
 
   it('fades new content in only after the mode changes', () => {

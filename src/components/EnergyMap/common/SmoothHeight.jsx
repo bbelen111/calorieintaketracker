@@ -45,8 +45,16 @@ export const SmoothHeight = ({ swapKey, children }) => {
     });
     observer.observe(content);
 
+    const clearClipOnCancel = (event) => {
+      if (event.target === frame && event.propertyName === 'height') {
+        frame.style.clipPath = '';
+      }
+    };
+    frame.addEventListener('transitioncancel', clearClipOnCancel);
+
     return () => {
       observer.disconnect();
+      frame.removeEventListener('transitioncancel', clearClipOnCancel);
       frame.style.height = '';
       frame.style.clipPath = '';
     };

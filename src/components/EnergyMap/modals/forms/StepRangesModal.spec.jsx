@@ -238,6 +238,20 @@ describe('StepRangesModal', () => {
     expect(onReplaceRanges).toHaveBeenCalledWith(bandedPreset.ranges);
     expect(onSelectActiveRange).toHaveBeenCalledWith('12k-15k');
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
+
+    // Switching back to Presets and applying another preset renders cleanly
+    // without re-mounting a fade-in swap wrapper (`header-stat-in`) over the list.
+    await user.click(screen.getByRole('button', { name: 'Presets' }));
+    const highVolumePreset = STEP_RANGE_PRESETS.find(
+      (p) => p.id === 'high_volume'
+    );
+    await user.click(screen.getByRole('button', { name: /High Volume/ }));
+    expect(onReplaceRanges).toHaveBeenLastCalledWith(highVolumePreset.ranges);
+    expect(
+      screen
+        .getByRole('list', { name: 'Configured step ranges' })
+        .closest('.header-stat-in')
+    ).toBeNull();
   });
 
   it('prunes stale pinnedCalorieTargets when removing or replacing step ranges in the store', async () => {

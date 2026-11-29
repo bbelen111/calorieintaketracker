@@ -1,7 +1,9 @@
-import React, { useLayoutEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { useReducedMotionPreference } from '../../../hooks/useMotionMode';
 
-const HEIGHT_TRANSITION = 'height 220ms cubic-bezier(0.32, 0.72, 0, 1)';
+const COLLAPSE_DURATION_MS = 220;
+const COLLAPSE_EASING = 'cubic-bezier(0.32, 0.72, 0, 1)';
+const HEIGHT_TRANSITION = `height ${COLLAPSE_DURATION_MS}ms ${COLLAPSE_EASING}`;
 
 /**
  * Flicker-free collapsible drawer for mobile WebViews (iOS WKWebView & Android
@@ -12,16 +14,28 @@ const HEIGHT_TRANSITION = 'height 220ms cubic-bezier(0.32, 0.72, 0, 1)';
  * nested `opacity` GPU layer spawn/destroy mid-resize, and no `layoutId` FLIP
  * conflict when an accordion swaps from one open row to another.
  *
- * Interruptible mid-flight (measures current rendered height before starting a
- * new transition), settles back to `height: auto` when open so dynamic text
- * scaling still flows, and snaps instantly under reduced/off motion.
+ * Uses the Web Animations API when available so sibling rows closing and
+ * opening in the same commit share one `DocumentTimeline` start timestamp
+ * without forcing synchronous `offsetHeight` reflows mid-commit; falls back to
+ * a CSS `height` transition where WAAPI is unavailable (e.g. jsdom).
  */
 export const CollapsibleSection = ({ expanded, children, className = '' }) => {
   const reduceMotion = useReducedMotionPreference();
   const outerRef = useRef(null);
   const innerRef = useRef(null);
+  const animationRef = useRef(null);
   const isFirstRenderRef = useRef(true);
   const expandedRef = useRef(expanded);
+
+  useEffect(
+    () => () => {
+      if (animationRef.current) {
+        animationRef.current.cancel();
+        animationRef.current = null;
+      }
+    },
+    []
+  );
 
   useLayoutEffect(() => {
     expandedRef.current = expanded;
@@ -47,6 +61,14 @@ export const CollapsibleSection = ({ expanded, children, className = '' }) => {
       return;
     }
 
+    // Capture the live rendered height BEFORE cancelling any in-flight
+    // animation so mid-flight interruptions resume smoothly from where they are.
+    const currentHeight = outer.getBoundingClientRect().height;
+    if (animationRef.current) {
+      animationRef.current.cancel();
+      animationRef.current = null;
+    }
+
     if (reduceMotion) {
       outer.style.transition = '';
       if (expanded) {
@@ -61,13 +83,13 @@ export const CollapsibleSection = ({ expanded, children, className = '' }) => {
       return;
     }
 
-    // Measure current rendered height (handles mid-flight interruptions smoothly).
-    const currentHeight = outer.getBoundingClientRect().height;
+    const supportsWaapi = typeof outer.animate === 'function';
 
     if (expanded) {
       outer.style.visibility = '';
       outer.style.overflow = 'hidden';
-      const targetHeight = inner.scrollHeight;
+      const targetHeight =
+        inner.getBoundingClientRect().height || inner.scrollHeight;
 
       if (Math.abs(targetHeight - currentHeight) < 0.5) {
         outer.style.transition = '';
@@ -76,12 +98,30 @@ export const CollapsibleSection = ({ expanded, children, className = '' }) => {
         return;
       }
 
-      outer.style.transition = 'none';
-      outer.style.height = `${currentHeight}px`;
-      // Commit start height before engaging transition.
-      void outer.offsetHeight;
-      outer.style.transition = HEIGHT_TRANSITION;
-      outer.style.height = `${targetHeight}px`;
+      if (supportsWaapi) {
+        outer.style.transition = '';
+        outer.style.height = `${targetHeight}px`;
+        const animation = outer.animate(
+          [{ height: `${currentHeight}px` }, { height: `${targetHeight}px` }],
+          { duration: COLLAPSE_DURATION_MS, easing: COLLAPSE_EASING }
+        );
+        animationRef.current = animation;
+        animation.onfinish = () => {
+          if (animationRef.current !== animation) {
+            return;
+          }
+          animationRef.current = null;
+          outer.style.height = 'auto';
+          outer.style.overflow = '';
+        };
+      } else {
+        outer.style.transition = 'none';
+        outer.style.height = `${currentHeight}px`;
+        // Commit start height before engaging transition.
+        void outer.offsetHeight;
+        outer.style.transition = HEIGHT_TRANSITION;
+        outer.style.height = `${targetHeight}px`;
+      }
     } else {
       if (currentHeight < 0.5) {
         outer.style.transition = '';
@@ -91,13 +131,33 @@ export const CollapsibleSection = ({ expanded, children, className = '' }) => {
         return;
       }
 
-      outer.style.transition = 'none';
-      outer.style.overflow = 'hidden';
-      outer.style.height = `${currentHeight}px`;
-      // Commit start height before engaging transition.
-      void outer.offsetHeight;
-      outer.style.transition = HEIGHT_TRANSITION;
-      outer.style.height = '0px';
+      if (supportsWaapi) {
+        outer.style.transition = '';
+        outer.style.overflow = 'hidden';
+        outer.style.height = '0px';
+        const animation = outer.animate(
+          [{ height: `${currentHeight}px` }, { height: '0px' }],
+          { duration: COLLAPSE_DURATION_MS, easing: COLLAPSE_EASING }
+        );
+        animationRef.current = animation;
+        animation.onfinish = () => {
+          if (animationRef.current !== animation) {
+            return;
+          }
+          animationRef.current = null;
+          outer.style.height = '0px';
+          outer.style.overflow = 'hidden';
+          outer.style.visibility = 'hidden';
+        };
+      } else {
+        outer.style.transition = 'none';
+        outer.style.overflow = 'hidden';
+        outer.style.height = `${currentHeight}px`;
+        // Commit start height before engaging transition.
+        void outer.offsetHeight;
+        outer.style.transition = HEIGHT_TRANSITION;
+        outer.style.height = '0px';
+      }
     }
   }, [expanded, reduceMotion]);
 

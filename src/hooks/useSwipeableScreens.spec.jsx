@@ -334,4 +334,49 @@ describe('useSwipeableScreens', () => {
       unregisterSink();
     }
   );
+
+  it('promotes slide GPU layers only while dragging or settling and releases them at rest', () => {
+    const { view } = mountCarousel({ initialScreen: 2 });
+    const viewport = view.getByTestId('viewport');
+    const activeSlide = view.getByTestId('slide-2');
+    const neighbourSlide = view.getByTestId('slide-3');
+    const offscreenSlide = view.getByTestId('slide-0');
+
+    // Resting on screen 2: no permanent will-change, active & off-screen slides
+    // drop their alpha masks, peeking neighbours keep theirs.
+    expect(activeSlide.style.willChange).toBe('');
+    expect(neighbourSlide.style.willChange).toBe('');
+    expect(activeSlide.dataset.maskIdle).toBe('true');
+    expect(offscreenSlide.dataset.maskIdle).toBe('true');
+    expect(neighbourSlide.dataset.maskIdle).toBeUndefined();
+
+    // Plain tap at rest leaves resting GPU / mask state untouched.
+    act(() => {
+      fireEvent.mouseDown(viewport, { button: 0, clientX: 200, clientY: 100 });
+      fireEvent.mouseUp(viewport);
+    });
+    expect(activeSlide.style.willChange).toBe('');
+    expect(activeSlide.dataset.maskIdle).toBe('true');
+
+    // Horizontal drag promotes slides and restores masks.
+    drag(viewport, 300, 160);
+    expect(activeSlide.style.willChange).toBe('transform');
+    expect(neighbourSlide.style.willChange).toBe('transform');
+    expect(activeSlide.dataset.maskIdle).toBeUndefined();
+
+    // Releasing keeps slides promoted throughout the settle animation.
+    act(() => {
+      fireEvent.mouseUp(viewport);
+    });
+    expect(activeSlide.style.willChange).toBe('transform');
+    expect(neighbourSlide.style.willChange).toBe('transform');
+
+    // Landing the settle releases will-change and re-applies idle mask flags.
+    act(() => {
+      vi.advanceTimersByTime(CAROUSEL_SETTLE_MS + 50);
+    });
+    expect(activeSlide.style.willChange).toBe('');
+    expect(neighbourSlide.style.willChange).toBe('');
+    expect(neighbourSlide.dataset.maskIdle).toBe('true');
+  });
 });

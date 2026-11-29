@@ -608,7 +608,7 @@ export const GoalComparisonCard = memo(function GoalComparisonCard({
                     prev === row.goalKey ? null : row.goalKey
                   )
                 }
-                className="w-full text-left px-3 py-2 active:bg-surface-highlight/60 active:scale-100! transition-colors focus-ring"
+                className="w-full text-left px-3 py-2 active:scale-100! transition-colors focus-ring"
               >
                 <div className="flex items-center justify-between gap-2.5">
                   <div className="flex items-center gap-2 min-w-0">
@@ -642,9 +642,11 @@ export const GoalComparisonCard = memo(function GoalComparisonCard({
                       </span>
                     </span>
                     <span
-                      className={`text-muted/70 flex items-center transition-transform duration-200 ease-out ${
-                        isExpanded ? 'rotate-180' : 'rotate-0'
-                      }`}
+                      className={`text-muted/70 flex items-center ${
+                        reduceMotion
+                          ? ''
+                          : 'transition-transform duration-200 ease-out'
+                      } ${isExpanded ? 'rotate-180' : 'rotate-0'}`}
                       aria-hidden="true"
                     >
                       <ChevronDown size={15} />

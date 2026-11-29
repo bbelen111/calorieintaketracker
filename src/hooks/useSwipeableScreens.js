@@ -204,6 +204,10 @@ export const useSwipeableScreens = (
     (position, { animate = false } = {}) => {
       const offsets = resolveSlideOffsets(position, screenCount, { loop });
       const transition = animate ? SLIDE_SETTLE_TRANSITION_SET : 'none';
+      const isCarouselMoving =
+        animate ||
+        gestureRef.current.hasDirection ||
+        gestureRef.current.interruptedSettle;
 
       for (let index = 0; index < screenCount; index += 1) {
         const element = slideElementsRef.current[index];
@@ -225,6 +229,13 @@ export const useSwipeableScreens = (
         // strand a `transition: none` (which used to make the next tab tap
         // snap). A slide that is teleporting to the other side of the ring is
         // written without a transition so it can never sweep across the screen.
+        //
+        // Promote slides onto GPU layers ONLY while the carousel is actively
+        // moving (dragging or settling) and release `will-change` at rest: a
+        // permanent `will-change: transform` on tall slides forces mobile
+        // WebViews to reallocate/re-rasterize full-screen GPU backing tiles on
+        // every frame of in-screen height animations (accordions, presets).
+        element.style.willChange = isCarouselMoving ? 'transform' : '';
         element.style.transition = teleport ? 'none' : transition;
         element.style.transform = buildSlideTransform(offset, index);
 
@@ -244,15 +255,14 @@ export const useSwipeableScreens = (
           slideFadeRef.current[index] = { left, right };
         }
 
-        // Drop the full-height alpha mask on the active resting slide (both
-        // ramps at 0, so alpha is 1.0 everywhere) to prevent mobile WebViews
-        // from re-rasterizing a full-screen mask texture during in-screen
-        // height animations (e.g. accordions). Restored before any drag/settle.
+        // Drop full-height alpha masks at rest on both the active slide (alpha
+        // is 1.0 everywhere) and completely off-screen slides (`|offset| > 1.5`,
+        // clipped out of view) so mobile WebViews never hold or re-rasterize
+        // unnecessary mask textures during in-screen height animations.
+        // Restored before any drag or settle starts (`isCarouselMoving === true`).
         const shouldHideIdleMask =
-          !animate &&
-          !gestureRef.current.hasDirection &&
-          left === 0 &&
-          right === 0;
+          !isCarouselMoving &&
+          ((left === 0 && right === 0) || Math.abs(offset) > 1.5);
         if (shouldHideIdleMask) {
           element.dataset.maskIdle = 'true';
         } else {
@@ -295,11 +305,12 @@ export const useSwipeableScreens = (
         const strengths = resolveSlideFadeStrengths(offsets[index]);
         const left = quantizeFade(strengths.left);
         const right = quantizeFade(strengths.right);
+        node.style.willChange = '';
         node.style.transition = 'none';
         node.style.transform = buildSlideTransform(offsets[index], index);
         node.style.setProperty(SLIDE_FADE_LEFT_VAR, String(left));
         node.style.setProperty(SLIDE_FADE_RIGHT_VAR, String(right));
-        if (left === 0 && right === 0) {
+        if ((left === 0 && right === 0) || Math.abs(offsets[index]) > 1.5) {
           node.dataset.maskIdle = 'true';
         } else {
           delete node.dataset.maskIdle;
@@ -552,7 +563,19 @@ export const useSwipeableScreens = (
       });
     };
 
-    const observer = new ResizeObserver(queueSyncViewportWidth);
+    const observer = new ResizeObserver((entries) => {
+      // Ignore vertical-only resizes (e.g. accordions or cards growing/shrinking)
+      // so in-screen height animations don't schedule per-frame rAF width reads.
+      const inlineSize = entries?.[0]?.contentBoxSize?.[0]?.inlineSize;
+      if (
+        Number.isFinite(inlineSize) &&
+        inlineSize > 0 &&
+        Math.round(inlineSize) === viewportWidthRef.current
+      ) {
+        return;
+      }
+      queueSyncViewportWidth();
+    });
     observer.observe(element);
 
     return () => {
@@ -618,10 +641,6 @@ export const useSwipeableScreens = (
         setViewportWidth(width);
       }
 
-      if (wasSettling) {
-        commitPosition(livePosition, { animate: false });
-      }
-
       gestureRef.current = {
         startX: clientX,
         startY: clientY,
@@ -630,6 +649,10 @@ export const useSwipeableScreens = (
         interruptedSettle: wasSettling,
         lockedAxis: null,
       };
+
+      if (wasSettling) {
+        commitPosition(livePosition, { animate: false });
+      }
       // Drag math runs on the finger's own track, before any end resistance.
       dragStartPositionRef.current = loop
         ? livePosition

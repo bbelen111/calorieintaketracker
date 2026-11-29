@@ -270,11 +270,6 @@ const MODAL_CLOSE_DELAY = 180; // Match CSS animation duration (150ms) + buffer
 const TRACKER_CROSSFADE_MS = 220;
 const DEFAULT_TRAINING_INTENSITY = 'moderate';
 const FALLBACK_TRAINING_TYPE = 'trainingtype_1';
-// Static promotion hint: toggling it with the drag state demoted the slide
-// layers exactly when a settle started. `backfaceVisibility: 'hidden'` is
-// omitted: slides only translate in 2D and backface flattening triggers GPU
-// tile flicker on mobile WebViews when content inside a slide resizes.
-const SLIDE_STYLE = { willChange: 'transform' };
 
 const defaultCardioSession = {
   date: '',
@@ -5205,14 +5200,15 @@ export const EnergyMapCalculator = () => {
             {/* Pure layout row: each slide positions itself with its own wrapped
                 transform (written imperatively by useSwipeableScreens), so the
                 row is never transformed and its height still tracks the tallest
-                screen while the carousel loops in both directions. */}
-            <div className="flex w-full">
+                screen while the carousel loops in both directions. `items-start`
+                keeps each slide at its own height instead of stretching sibling
+                slides (and their peek masks) whenever the active screen grows. */}
+            <div className="flex items-start w-full">
               {screenOrder.map((screenKey, index) => (
                 <div
                   key={screenKey}
                   {...getSlideProps(index)}
                   className="carousel-slide shrink-0 px-2 sm:px-4 md:px-6"
-                  style={SLIDE_STYLE}
                 >
                   {screenContent[screenKey]}
                 </div>

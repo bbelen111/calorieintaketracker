@@ -47,6 +47,10 @@ import {
 } from '../../../../utils/calculations/steps';
 
 const ROW_EASE = [0.32, 0.72, 0, 1];
+const ROW_ANIMATE = { height: 'auto', opacity: 1 };
+const EMPTY_ANIMATE = { opacity: 1 };
+const SECTION_LIST_HEIGHT_CLASS =
+  'h-[clamp(16.5rem,42vh,26rem)] md:h-[clamp(19rem,46vh,26rem)] overflow-y-auto pr-0.5 scrollbar-thin scrollbar-thumb-[rgb(var(--border)/0.7)] scrollbar-track-transparent';
 
 const BUILDER_MODES = [
   { id: 'exact', label: 'Exact' },
@@ -94,6 +98,8 @@ export const StepRangesModal = ({
   const reduceMotion = useReducedMotionPreference();
   const stepWheelModal = useAnimatedModal(false, 220);
   const highlightTimerRef = useRef(null);
+  const scrollFrameRef = useRef(null);
+  const listScrollRef = useRef(null);
   const rowRefs = useRef(new Map());
 
   const store = useEnergyMapStore(
@@ -173,26 +179,61 @@ export const StepRangesModal = ({
       if (highlightTimerRef.current) {
         clearTimeout(highlightTimerRef.current);
       }
+      if (scrollFrameRef.current != null) {
+        cancelAnimationFrame(scrollFrameRef.current);
+        scrollFrameRef.current = null;
+      }
     },
     []
   );
 
-  const flashRangeRow = useCallback((rangeLabel) => {
-    setHighlightedRange(rangeLabel);
-    if (highlightTimerRef.current) {
-      clearTimeout(highlightTimerRef.current);
-    }
-    highlightTimerRef.current = setTimeout(() => {
-      setHighlightedRange(null);
-    }, 1600);
-
-    requestAnimationFrame(() => {
-      const node = rowRefs.current.get(rangeLabel);
-      if (node && typeof node.scrollIntoView === 'function') {
-        node.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  const flashRangeRow = useCallback(
+    (rangeLabel) => {
+      setHighlightedRange(rangeLabel);
+      if (highlightTimerRef.current) {
+        clearTimeout(highlightTimerRef.current);
       }
-    });
-  }, []);
+      highlightTimerRef.current = setTimeout(() => {
+        setHighlightedRange(null);
+      }, 1600);
+
+      if (scrollFrameRef.current != null) {
+        cancelAnimationFrame(scrollFrameRef.current);
+      }
+      scrollFrameRef.current = requestAnimationFrame(() => {
+        scrollFrameRef.current = null;
+        const container = listScrollRef.current;
+        const node = rowRefs.current.get(rangeLabel);
+        if (!container || !node || typeof container.scrollTo !== 'function') {
+          return;
+        }
+        // Scroll ONLY the inner list viewport (never `scrollIntoView`, which
+        // can nudge the outer ModalShell or document behind the modal).
+        const containerRect = container.getBoundingClientRect();
+        const nodeRect = node.getBoundingClientRect();
+        const relativeTop =
+          nodeRect.top - containerRect.top + container.scrollTop;
+        const relativeBottom = relativeTop + nodeRect.height;
+        const viewTop = container.scrollTop;
+        const viewBottom = viewTop + container.clientHeight;
+
+        let targetTop = null;
+        if (relativeTop < viewTop) {
+          targetTop = relativeTop;
+        } else if (relativeBottom > viewBottom) {
+          targetTop = relativeBottom - container.clientHeight;
+        }
+
+        if (targetTop != null) {
+          container.scrollTo({
+            top: Math.max(0, targetTop),
+            behavior: reduceMotion ? 'auto' : 'smooth',
+          });
+        }
+      });
+    },
+    [reduceMotion]
+  );
 
   const rangeRows = useMemo(
     () =>
@@ -447,12 +488,11 @@ export const StepRangesModal = ({
         transition: { duration: 0 },
       }
     : {
-        initial: { height: 0, opacity: 0, scale: 0.98 },
-        exit: { height: 0, opacity: 0, scale: 0.98 },
+        initial: { height: 0, opacity: 0 },
+        exit: { height: 0, opacity: 0 },
         transition: {
-          height: { duration: 0.24, ease: ROW_EASE },
-          opacity: { duration: 0.18, ease: 'easeOut' },
-          scale: { duration: 0.2, ease: ROW_EASE },
+          height: { duration: 0.22, ease: ROW_EASE },
+          opacity: { duration: 0.16, ease: 'easeOut' },
         },
       };
 
@@ -463,9 +503,9 @@ export const StepRangesModal = ({
         transition: { duration: 0 },
       }
     : {
-        initial: { opacity: 0, scale: 0.98 },
-        exit: { opacity: 0, scale: 0.98 },
-        transition: { duration: 0.18, ease: 'easeOut' },
+        initial: { opacity: 0 },
+        exit: { opacity: 0 },
+        transition: { duration: 0.16, ease: 'easeOut' },
       };
 
   const singlePrefix = SINGLE_PREFIX_BY_MODE[builderMode] ?? '';
@@ -666,168 +706,173 @@ export const StepRangesModal = ({
           </button>
         </div>
 
-        <SmoothHeight swapKey={activeView}>
-          {activeView === 'presets' ? (
-            <div className="space-y-2.5 min-h-[16.5rem] max-h-[42vh] md:min-h-[19rem] md:max-h-[46vh] overflow-y-auto pr-0.5 scrollbar-thin scrollbar-thumb-[rgb(var(--border)/0.7)] scrollbar-track-transparent">
-              {STEP_RANGE_PRESETS.map((preset) => {
-                const isActive = activePresetId === preset.id;
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => handleApplyPreset(preset)}
-                    className={`w-full rounded-xl border p-3.5 text-left transition-colors focus-ring pressable-card ${
-                      isActive
-                        ? 'border-accent-blue/60 bg-accent-blue/10'
-                        : 'border-border/50 bg-surface-highlight/50 md:hover:border-accent-blue/40'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-foreground font-semibold text-sm">
-                        {preset.label}
+        {/* Fixed-height scroll viewport keeps the modal sheet stationary and
+            avoids `SmoothHeight`'s `clip-path` + `opacity: 0` swap flash when
+            toggling between Presets and Active Ranges repeatedly. */}
+        {activeView === 'presets' ? (
+          <div className={`space-y-2.5 ${SECTION_LIST_HEIGHT_CLASS}`}>
+            {STEP_RANGE_PRESETS.map((preset) => {
+              const isActive = activePresetId === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => handleApplyPreset(preset)}
+                  className={`w-full rounded-xl border p-3.5 text-left transition-colors focus-ring pressable-card ${
+                    isActive
+                      ? 'border-accent-blue/60 bg-accent-blue/10'
+                      : 'border-border/50 bg-surface-highlight/50 md:hover:border-accent-blue/40'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-foreground font-semibold text-sm">
+                      {preset.label}
+                    </span>
+                    {isActive ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent-blue">
+                        <Check size={13} aria-hidden="true" />
+                        Active
                       </span>
-                      {isActive ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent-blue">
-                          <Check size={13} aria-hidden="true" />
-                          Active
-                        </span>
-                      ) : (
-                        <span className="text-[11px] text-muted tabular-nums">
-                          {preset.ranges.length} ranges
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-muted text-xs mt-0.5">
-                      {preset.description}
-                    </p>
-                    <p className="text-foreground/75 text-[11px] tabular-nums mt-1.5 leading-relaxed">
-                      {preset.ranges.join(' · ')}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="min-h-[16.5rem] max-h-[42vh] md:min-h-[19rem] md:max-h-[46vh] overflow-y-auto pr-0.5 scrollbar-thin scrollbar-thumb-[rgb(var(--border)/0.7)] scrollbar-track-transparent flex flex-col">
-              {/* Rows expand in / collapse out as ranges are added or removed;
-                  each row carries its own bottom gap inside the collapsing
-                  wrapper so the list glides cleanly without jumping. */}
-              <ul aria-label="Configured step ranges">
-                <AnimatePresence initial={false}>
-                  {rangeRows.map(
-                    ({ range, details, estimateLabel, isActiveGoal }) => {
-                      const isHighlighted = highlightedRange === range;
-                      return (
-                        <motion.li
-                          key={range}
-                          initial={rowMotion.initial}
-                          animate={{ height: 'auto', opacity: 1, scale: 1 }}
-                          exit={rowMotion.exit}
-                          transition={rowMotion.transition}
-                          style={{ overflow: 'hidden' }}
-                          ref={(node) => {
-                            if (node) {
-                              rowRefs.current.set(range, node);
-                            } else {
-                              rowRefs.current.delete(range);
-                            }
-                          }}
-                        >
-                          <div className="pb-2">
-                            <div
-                              className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 transition-colors ${
-                                isHighlighted
-                                  ? 'border-accent-blue/60 bg-accent-blue/10'
-                                  : isActiveGoal
-                                    ? 'border-accent-blue/40 bg-surface-highlight/50'
-                                    : 'border-border/50 bg-surface-highlight/50'
-                              }`}
-                            >
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-2 min-w-0">
-                                  <span className="text-foreground font-bold text-base tabular-nums truncate">
-                                    {range}
-                                  </span>
-                                  {isActiveGoal && (
-                                    <span className="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full border border-accent-blue/25 bg-accent-blue/10 text-accent-blue">
-                                      Active goal
-                                    </span>
-                                  )}
-                                </div>
-                                <p className="text-muted text-xs tabular-nums mt-0.5">
-                                  {estimateLabel}
-                                </p>
-                              </div>
-
-                              <div className="flex items-center gap-2.5 shrink-0">
-                                <span className="text-accent-green font-semibold text-xs tabular-nums whitespace-nowrap">
-                                  {units.energy.format(details.calories, {
-                                    signed: true,
-                                  })}
+                    ) : (
+                      <span className="text-[11px] text-muted tabular-nums">
+                        {preset.ranges.length} ranges
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-muted text-xs mt-0.5">
+                    {preset.description}
+                  </p>
+                  <p className="text-foreground/75 text-[11px] tabular-nums mt-1.5 leading-relaxed">
+                    {preset.ranges.join(' · ')}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div
+            ref={listScrollRef}
+            className={`${SECTION_LIST_HEIGHT_CLASS} flex flex-col`}
+            style={{ overflowAnchor: 'none' }}
+          >
+            {/* Rows expand in / collapse out as ranges are added or removed;
+                each row carries its own bottom gap inside the collapsing
+                wrapper so the list glides cleanly without jumping. */}
+            <ul aria-label="Configured step ranges">
+              <AnimatePresence initial={false}>
+                {rangeRows.map(
+                  ({ range, details, estimateLabel, isActiveGoal }) => {
+                    const isHighlighted = highlightedRange === range;
+                    return (
+                      <motion.li
+                        key={range}
+                        initial={rowMotion.initial}
+                        animate={ROW_ANIMATE}
+                        exit={rowMotion.exit}
+                        transition={rowMotion.transition}
+                        style={{ overflow: 'hidden' }}
+                        ref={(node) => {
+                          if (node) {
+                            rowRefs.current.set(range, node);
+                          } else {
+                            rowRefs.current.delete(range);
+                          }
+                        }}
+                      >
+                        <div className="pb-2">
+                          <div
+                            className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 transition-colors ${
+                              isHighlighted
+                                ? 'border-accent-blue/60 bg-accent-blue/10'
+                                : isActiveGoal
+                                  ? 'border-accent-blue/40 bg-surface-highlight/50'
+                                  : 'border-border/50 bg-surface-highlight/50'
+                            }`}
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="text-foreground font-bold text-base tabular-nums truncate">
+                                  {range}
                                 </span>
-                                {isActiveGoal ? (
-                                  <span
-                                    title="Switch active target to remove"
-                                    aria-label={`${range} is the active goal and cannot be removed`}
-                                    className="h-9 w-9 rounded-lg text-accent-blue/75 bg-accent-blue/10 flex items-center justify-center"
-                                  >
-                                    <Lock size={14} aria-hidden="true" />
+                                {isActiveGoal && (
+                                  <span className="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full border border-accent-blue/25 bg-accent-blue/10 text-accent-blue">
+                                    Active goal
                                   </span>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleRemove(range)}
-                                    aria-label={`Remove ${range} step range`}
-                                    className="h-9 w-9 rounded-lg text-muted md:hover:text-accent-red md:hover:bg-accent-red/10 active:text-accent-red active:bg-accent-red/10 flex items-center justify-center transition-colors focus-ring pressable-inline"
-                                  >
-                                    <Trash2 size={15} aria-hidden="true" />
-                                  </button>
                                 )}
                               </div>
+                              <p className="text-muted text-xs tabular-nums mt-0.5">
+                                {estimateLabel}
+                              </p>
+                            </div>
+
+                            <div className="flex items-center gap-2.5 shrink-0">
+                              <span className="text-accent-green font-semibold text-xs tabular-nums whitespace-nowrap">
+                                {units.energy.format(details.calories, {
+                                  signed: true,
+                                })}
+                              </span>
+                              {isActiveGoal ? (
+                                <span
+                                  title="Switch active target to remove"
+                                  aria-label={`${range} is the active goal and cannot be removed`}
+                                  className="h-9 w-9 rounded-lg text-accent-blue/75 bg-accent-blue/10 flex items-center justify-center"
+                                >
+                                  <Lock size={14} aria-hidden="true" />
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemove(range)}
+                                  aria-label={`Remove ${range} step range`}
+                                  className="h-9 w-9 rounded-lg text-muted md:hover:text-accent-red md:hover:bg-accent-red/10 active:text-accent-red active:bg-accent-red/10 flex items-center justify-center transition-colors focus-ring pressable-inline"
+                                >
+                                  <Trash2 size={15} aria-hidden="true" />
+                                </button>
+                              )}
                             </div>
                           </div>
-                        </motion.li>
-                      );
-                    }
-                  )}
-                </AnimatePresence>
-              </ul>
-
-              <AnimatePresence initial={false}>
-                {rangeRows.length === 0 && (
-                  <motion.div
-                    key="step-ranges-empty"
-                    initial={emptyStateMotion.initial}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={emptyStateMotion.exit}
-                    transition={emptyStateMotion.transition}
-                    className="flex-1 flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-surface-highlight/30 px-4 py-6 text-center"
-                  >
-                    <Footprints
-                      size={22}
-                      className="text-muted mb-2"
-                      aria-hidden="true"
-                    />
-                    <p className="text-foreground text-sm font-semibold">
-                      No step ranges yet
-                    </p>
-                    <p className="text-muted text-xs mt-1 max-w-[24ch]">
-                      Build a custom range below, or restore the default ladder.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={handleRestoreDefaults}
-                      className="mt-3.5 inline-flex items-center gap-1.5 rounded-lg bg-accent-blue/15 px-3.5 py-2 text-xs font-semibold text-accent-blue md:hover:bg-accent-blue/25 focus-ring pressable-inline"
-                    >
-                      <RotateCcw size={14} aria-hidden="true" />
-                      Restore defaults
-                    </button>
-                  </motion.div>
+                        </div>
+                      </motion.li>
+                    );
+                  }
                 )}
               </AnimatePresence>
-            </div>
-          )}
-        </SmoothHeight>
+            </ul>
+
+            <AnimatePresence initial={false}>
+              {rangeRows.length === 0 && (
+                <motion.div
+                  key="step-ranges-empty"
+                  initial={emptyStateMotion.initial}
+                  animate={EMPTY_ANIMATE}
+                  exit={emptyStateMotion.exit}
+                  transition={emptyStateMotion.transition}
+                  className="flex-1 flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-surface-highlight/30 px-4 py-6 text-center"
+                >
+                  <Footprints
+                    size={22}
+                    className="text-muted mb-2"
+                    aria-hidden="true"
+                  />
+                  <p className="text-foreground text-sm font-semibold">
+                    No step ranges yet
+                  </p>
+                  <p className="text-muted text-xs mt-1 max-w-[24ch]">
+                    Build a custom range below, or restore the default ladder.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleRestoreDefaults}
+                    className="mt-3.5 inline-flex items-center gap-1.5 rounded-lg bg-accent-blue/15 px-3.5 py-2 text-xs font-semibold text-accent-blue md:hover:bg-accent-blue/25 focus-ring pressable-inline"
+                  >
+                    <RotateCcw size={14} aria-hidden="true" />
+                    Restore defaults
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        )}
       </div>
 
       {/* Section 2: Structured Add Range Builder */}
