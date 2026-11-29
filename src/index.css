@@ -1259,6 +1259,41 @@
     pointer-events: none;
   }
 
+  /* Fullscreen sheet entrance/exit: pure 2D translation + opacity without
+     `scale(0.96)`, avoiding full-viewport GPU texture resampling of dense SVG
+     charts during the 200ms open/close animation. */
+  @keyframes modalFullscreenEnter {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 16px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  @keyframes modalFullscreenExit {
+    from {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+    to {
+      opacity: 0;
+      transform: translate3d(0, 16px, 0);
+    }
+  }
+
+  .modal-content.modal-content-fullscreen {
+    animation: modalFullscreenEnter 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  .modal-content.modal-content-fullscreen.closing {
+    animation: modalFullscreenExit 0.15s cubic-bezier(0.32, 0, 0.67, 0) forwards;
+    will-change: transform, opacity;
+    pointer-events: none;
+  }
+
   /*
     Fade-only sheet (opt-in via `modal-content-fade`). The default entrance
     translates and scales the sheet, which moves everything inside it while it
@@ -1321,105 +1356,41 @@
     animation-delay: 210ms;
   }
 
-  /* Tracker graph animations (weight/body-fat/steps) */
+  /* Tracker graph transitions (weight/body-fat/steps/heart-rate/rolling).
+     Pure GPU-composited container fade/rise (opacity + translate3d only).
+     Per-node SVG animations (`stroke-dashoffset` across full-history Bezier
+     paths, per-circle scale, and per-bar scaleY) ran on the CPU/main thread
+     for hundreds of SVG nodes at once and caused severe frame drops on mobile. */
   @keyframes trackerGraphEnter {
     from {
       opacity: 0;
-      transform: translateY(8px) scale(0.992);
+      transform: translate3d(0, 6px, 0);
     }
 
     to {
       opacity: 1;
-      transform: translateY(0) scale(1);
+      transform: translate3d(0, 0, 0);
     }
   }
 
   @keyframes trackerGraphSwitch {
     from {
       opacity: 0.35;
-      transform: translateY(6px);
+      transform: translate3d(0, 4px, 0);
     }
 
     to {
       opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  @keyframes trackerPathDraw {
-    from {
-      stroke-dashoffset: 1;
-    }
-
-    to {
-      stroke-dashoffset: 0;
-    }
-  }
-
-  @keyframes trackerFillIn {
-    from {
-      opacity: 0.2;
-    }
-
-    to {
-      opacity: 1;
-    }
-  }
-
-  @keyframes trackerPointIn {
-    from {
-      opacity: 0;
-      transform: scale(0.82);
-    }
-
-    to {
-      opacity: 1;
-      transform: scale(1);
-    }
-  }
-
-  @keyframes trackerBarIn {
-    from {
-      opacity: 0.25;
-      transform: scaleY(0.18);
-    }
-
-    to {
-      opacity: 1;
-      transform: scaleY(1);
+      transform: translate3d(0, 0, 0);
     }
   }
 
   .tracker-graph-enter {
-    animation: trackerGraphEnter 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+    animation: trackerGraphEnter 0.22s cubic-bezier(0.32, 0.72, 0, 1);
   }
 
   .tracker-graph-switch {
-    animation: trackerGraphSwitch 0.22s ease-out;
-  }
-
-  .tracker-graph-enter .tracker-graph-path,
-  .tracker-graph-switch .tracker-graph-path {
-    stroke-dasharray: 1;
-    stroke-dashoffset: 1;
-    animation: trackerPathDraw 0.3s cubic-bezier(0.32, 0.72, 0, 1) forwards;
-  }
-
-  .tracker-graph-enter .tracker-graph-fill,
-  .tracker-graph-switch .tracker-graph-fill {
-    animation: trackerFillIn 0.24s ease-out;
-  }
-
-  .tracker-graph-enter .tracker-graph-point,
-  .tracker-graph-switch .tracker-graph-point {
-    transform-origin: center;
-    animation: trackerPointIn 0.22s ease-out;
-  }
-
-  .tracker-graph-enter .tracker-bar-animated,
-  .tracker-graph-switch .tracker-bar-animated {
-    transform-origin: center bottom;
-    animation: trackerBarIn 0.24s cubic-bezier(0.32, 0.72, 0, 1);
+    animation: trackerGraphSwitch 0.18s cubic-bezier(0.32, 0.72, 0, 1);
   }
 
   /*
@@ -1438,10 +1409,6 @@
     :is(
       .tracker-graph-enter,
       .tracker-graph-switch,
-      .tracker-graph-path,
-      .tracker-graph-fill,
-      .tracker-graph-point,
-      .tracker-bar-animated,
       .header-stat-in,
       .day-ledger-in,
       .day-ledger-in-right,
@@ -1457,12 +1424,15 @@
   }
 
   /* The modal sheet's slide/scale becomes a plain fade. */
-  :root:is([data-motion='reduced'], [data-motion='off']) .modal-content {
+  :root:is([data-motion='reduced'], [data-motion='off']) .modal-content,
+  :root:is([data-motion='reduced'], [data-motion='off'])
+    .modal-content.modal-content-fullscreen {
     animation-name: modalFadeIn;
   }
 
+  :root:is([data-motion='reduced'], [data-motion='off']) .modal-content.closing,
   :root:is([data-motion='reduced'], [data-motion='off'])
-    .modal-content.closing {
+    .modal-content.modal-content-fullscreen.closing {
     animation-name: modalFadeOut;
   }
 

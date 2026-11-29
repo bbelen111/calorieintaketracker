@@ -103,8 +103,10 @@ export const TrackerSelectionCard = ({
       aria-hidden={!isOpen}
       className={`absolute ${
         className || 'inset-x-2'
-      } z-20 flex justify-center pointer-events-none transition-[opacity,transform] duration-150 ease-out ${
-        isOpen ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-1'
+      } z-20 flex justify-center pointer-events-none transition-[opacity,transform,visibility] duration-150 ease-out ${
+        isOpen
+          ? 'opacity-100 translate-y-0 visible'
+          : 'opacity-0 -translate-y-1 invisible'
       }`}
       style={{ top: topPx }}
     >

@@ -69,8 +69,7 @@ const MIN_VISIBLE_WEIGHT_RANGE = 6;
 const MIN_RANGE_PADDING = 0.5;
 const BASELINE_Y_OFFSET = 0;
 const SCROLL_SETTLE_DELAY_MS = 140;
-const GRAPH_ENTER_DURATION_MS = 280;
-const GRAPH_SWITCH_DURATION_MS = 220;
+const GRAPH_SWITCH_DURATION_MS = 180;
 
 // Per-mode point sizing
 const MODE_POINT = {
@@ -116,22 +115,33 @@ const getBaselineY = (defaultY) => defaultY - BASELINE_Y_OFFSET;
 const useIsomorphicLayoutEffect =
   typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
+const SHORT_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+const MONTH_LONG_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+const MONTH_SHORT_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  timeZone: 'UTC',
+});
+
 const formatTimelineLabel = (dateStr) => {
-  const date = new Date(dateStr + 'T00:00:00Z');
-  return date.toLocaleDateString('en-US', {
-    month: 'numeric',
-    day: 'numeric',
-  });
+  if (!dateStr || dateStr.length < 10) return '';
+  return `${Number(dateStr.slice(5, 7))}/${Number(dateStr.slice(8, 10))}`;
 };
 
 const formatShortDate = (dateStr) => {
   if (!dateStr) return '';
   const date = new Date(dateStr + 'T00:00:00Z');
-  const parts = date.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
+  const parts = SHORT_DATE_FORMATTER.format(date);
   return parts.replace(/^[A-Za-z]{3}/, (m) => m.toUpperCase());
 };
 
@@ -139,24 +149,15 @@ const formatShortDate = (dateStr) => {
 const formatMonthLabel = (monthGroup) => {
   if (!monthGroup) return '';
   const date = new Date(Date.UTC(monthGroup.year, monthGroup.month, 1));
-  return date.toLocaleDateString('en-US', {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
+  return MONTH_LONG_FORMATTER.format(date);
 };
 
 // formatPanelDate is now imported from utils/trackerHelpers
 
-const getWeekday = (dateStr) => {
-  const date = new Date(dateStr + 'T00:00:00Z');
-  return date.toLocaleDateString('en-US', { weekday: 'short' });
-};
+const isSundayUtc = (dateStr) =>
+  new Date(dateStr + 'T00:00:00Z').getUTCDay() === 0;
 
-const isFirstDayOfYearUtc = (dateStr) => {
-  const date = new Date(dateStr + 'T00:00:00Z');
-  return date.getUTCMonth() === 0 && date.getUTCDate() === 1;
-};
+const isFirstDayOfYearUtc = (dateStr) => dateStr.slice(5) === '01-01';
 
 const getDaysInMonthUtc = (year, monthIndex) =>
   new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
@@ -241,7 +242,6 @@ export const WeightTrackerModal = ({
 
   // --- State ---
   const [viewMode, setViewMode] = useState('7d'); // '7d' | '30d' | '12m'
-  const [, setActivePageIndex] = useState(-1); // -1 = auto-last
   const [settledPageIndex, setSettledPageIndex] = useState(-1);
   const [selectedDate, setSelectedDate] = useState(null);
   const [graphViewportWidth, setGraphViewportWidth] = useState(0);
@@ -251,7 +251,7 @@ export const WeightTrackerModal = ({
   const carouselRef = useRef(null);
   const headerSettleTimeoutRef = useRef(null);
   const graphAnimationTimeoutRef = useRef(null);
-  const wasOpenRef = useRef(false);
+  const programmaticScrollRef = useRef(false);
   const prevEntriesLengthRef = useRef(resolvedEntries?.length ?? 0);
 
   // --- Selection retention ---
@@ -267,6 +267,8 @@ export const WeightTrackerModal = ({
       setLastSelectedDate(null);
       setSelectionSource(null);
     }
+    if (graphAnimationPhase !== 'idle') setGraphAnimationPhase('idle');
+    if (settledPageIndex !== -1) setSettledPageIndex(-1);
   } else if (selectedDate !== selectionSource) {
     setSelectionSource(selectedDate);
     if (selectedDate) setLastSelectedDate(selectedDate);
@@ -292,12 +294,10 @@ export const WeightTrackerModal = ({
       clearGraphAnimationTimeout();
       setGraphAnimationPhase(phase);
 
-      const duration =
-        phase === 'enter' ? GRAPH_ENTER_DURATION_MS : GRAPH_SWITCH_DURATION_MS;
       graphAnimationTimeoutRef.current = setTimeout(() => {
         setGraphAnimationPhase('idle');
         graphAnimationTimeoutRef.current = null;
-      }, duration);
+      }, GRAPH_SWITCH_DURATION_MS);
     },
     [clearGraphAnimationTimeout, prefersReducedMotion]
   );
@@ -378,10 +378,7 @@ export const WeightTrackerModal = ({
       } else {
         filled.push({
           key,
-          label: d.toLocaleDateString('en-US', {
-            month: 'short',
-            timeZone: 'UTC',
-          }),
+          label: MONTH_SHORT_FORMATTER.format(d),
           year: d.getUTCFullYear(),
           month: d.getUTCMonth(),
           entries: [],
@@ -401,9 +398,18 @@ export const WeightTrackerModal = ({
     const node = carouselRef.current;
     if (!node) return undefined;
 
+    const applyDimensions = (rawWidth, rawHeight) => {
+      const width = Math.round(rawWidth);
+      const height = Math.round(rawHeight);
+      if (width > 0) {
+        setGraphViewportWidth((prev) => (prev === width ? prev : width));
+      }
+      if (height > 0) {
+        setGraphViewportHeight((prev) => (prev === height ? prev : height));
+      }
+    };
     const updateDimensions = () => {
-      setGraphViewportWidth(node.clientWidth);
-      setGraphViewportHeight(node.clientHeight);
+      applyDimensions(node.clientWidth, node.clientHeight);
     };
     updateDimensions();
 
@@ -415,8 +421,7 @@ export const WeightTrackerModal = ({
     const observer = new ResizeObserver((resizeEntries) => {
       const entry = resizeEntries[0];
       if (entry) {
-        setGraphViewportWidth(entry.contentRect.width);
-        setGraphViewportHeight(entry.contentRect.height);
+        applyDimensions(entry.contentRect.width, entry.contentRect.height);
       }
     });
     observer.observe(node);
@@ -431,29 +436,34 @@ export const WeightTrackerModal = ({
     [graphViewportHeight]
   );
 
-  // --- Scroll to last page on open ---
-  useEffect(() => {
-    if (!isOpen) return;
-    setActivePageIndex(-1); // auto-last
-    setSettledPageIndex(-1);
+  // --- Scroll to latest data on open, mode switch, or viewport measure ---
+  // Runs synchronously in layout effect before first paint so the user never
+  // sees the chart flash at the oldest date or trigger duplicate open scrolls.
+  useIsomorphicLayoutEffect(() => {
+    if (!isOpen) return undefined;
+    setSettledPageIndex((prev) => (prev === -1 ? prev : -1));
+    const node = carouselRef.current;
+    if (!node) return undefined;
+    const targetLeft = Math.max(0, node.scrollWidth - node.clientWidth);
+    if (Math.abs(node.scrollLeft - targetLeft) < 1) {
+      return undefined;
+    }
+    programmaticScrollRef.current = true;
+    node.scrollLeft = targetLeft;
     const frame = requestAnimationFrame(() => {
-      const node = carouselRef.current;
-      if (node) {
-        node.scrollTo({
-          left: node.scrollWidth - node.clientWidth,
-          behavior: 'instant',
-        });
-      }
+      programmaticScrollRef.current = false;
     });
-    return () => cancelAnimationFrame(frame);
-  }, [isOpen]);
+    return () => {
+      cancelAnimationFrame(frame);
+      programmaticScrollRef.current = false;
+    };
+  }, [isOpen, viewMode, graphViewportWidth]);
 
   // Scroll to last page when new entry is added
   useEffect(() => {
     const currentLen = resolvedEntries?.length ?? 0;
     const prevLen = prevEntriesLengthRef.current;
     if (isOpen && currentLen > prevLen && currentLen > 0) {
-      setActivePageIndex(-1);
       setSettledPageIndex(-1);
       const timeout = setTimeout(() => {
         const node = carouselRef.current;
@@ -469,23 +479,6 @@ export const WeightTrackerModal = ({
     prevEntriesLengthRef.current = currentLen;
   }, [isOpen, resolvedEntries?.length]);
 
-  // Scroll to last page on view mode change
-  useEffect(() => {
-    if (!isOpen) return;
-    setActivePageIndex(-1);
-    setSettledPageIndex(-1);
-    const timeout = setTimeout(() => {
-      const node = carouselRef.current;
-      if (node) {
-        node.scrollTo({
-          left: node.scrollWidth - node.clientWidth,
-          behavior: 'instant',
-        });
-      }
-    }, 50);
-    return () => clearTimeout(timeout);
-  }, [viewMode, isOpen]);
-
   const windowSize30d = getWindowSize30d(graphViewportWidth || 300);
 
   // --- Snap detection via scroll ---
@@ -499,18 +492,22 @@ export const WeightTrackerModal = ({
   const handleCarouselScroll = useCallback(() => {
     setSelectedDate((current) => (current === null ? current : null));
 
+    if (programmaticScrollRef.current) {
+      programmaticScrollRef.current = false;
+      return;
+    }
+
     const node = carouselRef.current;
     if (!node || !node.clientWidth) return;
     const windowSize =
       viewMode === '7d' ? 7 : viewMode === '30d' ? windowSize30d : 12;
     const step = node.clientWidth / windowSize;
     const idx = Math.round(node.scrollLeft / step);
-    setActivePageIndex(idx);
     if (headerSettleTimeoutRef.current) {
       clearTimeout(headerSettleTimeoutRef.current);
     }
     headerSettleTimeoutRef.current = setTimeout(() => {
-      setSettledPageIndex(idx);
+      setSettledPageIndex((prev) => (prev === idx ? prev : idx));
       headerSettleTimeoutRef.current = null;
     }, SCROLL_SETTLE_DELAY_MS);
   }, [viewMode, windowSize30d]);
@@ -608,10 +605,7 @@ export const WeightTrackerModal = ({
       const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
       months.push({
         key,
-        label: d.toLocaleDateString('en-US', {
-          month: 'short',
-          timeZone: 'UTC',
-        }),
+        label: MONTH_SHORT_FORMATTER.format(d),
         year: d.getUTCFullYear(),
         month: d.getUTCMonth(),
         entries: [],
@@ -1007,6 +1001,7 @@ export const WeightTrackerModal = ({
       }
 
       dismissSelection();
+      setSettledPageIndex(-1);
       setViewMode(nextMode);
       triggerGraphAnimation('switch');
     },
@@ -1021,17 +1016,10 @@ export const WeightTrackerModal = ({
   );
 
   useEffect(() => {
-    if (isOpen && !wasOpenRef.current) {
-      triggerGraphAnimation('enter');
-    }
-
     if (!isOpen) {
       clearGraphAnimationTimeout();
-      setGraphAnimationPhase('idle');
     }
-
-    wasOpenRef.current = isOpen;
-  }, [clearGraphAnimationTimeout, isOpen, triggerGraphAnimation]);
+  }, [clearGraphAnimationTimeout, isOpen]);
 
   useEffect(
     () => () => {
@@ -1291,7 +1279,6 @@ export const WeightTrackerModal = ({
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       strokeDasharray={run.dashArray ?? 'none'}
-                      pathLength={run.dashArray ? undefined : 1}
                       className="tracker-graph-path"
                     />
                   )}
@@ -1329,7 +1316,7 @@ export const WeightTrackerModal = ({
                         isSelected ? 'rgb(var(--surface))' : trendVisual.color
                       }
                       strokeWidth={isSelected ? 3 : 2}
-                      className="transition-all tracker-graph-point"
+                      className="tracker-graph-point"
                     />
                   </g>
                 );
@@ -1343,16 +1330,10 @@ export const WeightTrackerModal = ({
     );
   };
 
-  // --- Render 7d continuous chart ---
-  const render7dContinuous = () => {
-    if (!globalChartData || !allPoints7d.length) {
-      return (
-        <div className="flex-1 flex items-center justify-center">
-          <p className="text-muted text-lg">No weight data yet.</p>
-        </div>
-      );
-    }
-
+  // Memoized timeline label strips so selection taps or scroll settles never
+  // rebuild hundreds of timeline DOM nodes.
+  const timelineSlots7d = useMemo(() => {
+    if (viewMode !== '7d' || !timeline7d.days.length) return [];
     const STEP = chartWidth / 7;
     const firstRenderedDateByYear = new Map();
     timeline7d.days.forEach((slot) => {
@@ -1361,9 +1342,10 @@ export const WeightTrackerModal = ({
         firstRenderedDateByYear.set(yearKey, slot.date);
       }
     });
-    const timelineSlots = timeline7d.days.map((s) => {
+    return timeline7d.days.map((s) => {
       const hasEntry = !!s.entry;
       const isEmpty = !hasEntry;
+      const sunday = isSundayUtc(s.date);
       const yearKey = s.date.slice(0, 4);
       const showYear =
         isFirstDayOfYearUtc(s.date) ||
@@ -1388,12 +1370,12 @@ export const WeightTrackerModal = ({
                   <span
                     className={`text-[13px] font-semibold ${
                       isEmpty
-                        ? getWeekday(s.date) === 'Sun'
+                        ? sunday
                           ? 'text-accent-red/40'
                           : 'text-muted/30'
                         : s.date === latestDate
                           ? 'text-accent-blue'
-                          : getWeekday(s.date) === 'Sun'
+                          : sunday
                             ? 'text-accent-red'
                             : 'text-muted'
                     }`}
@@ -1414,27 +1396,10 @@ export const WeightTrackerModal = ({
         </div>
       );
     });
+  }, [chartWidth, handleLabelClick, latestDate, timeline7d.days, viewMode]);
 
-    return renderContinuousChart(
-      allPoints7d,
-      timelineSlots,
-      7,
-      '7d-cont',
-      '3',
-      chartRunsGeometry7d
-    );
-  };
-
-  // --- Render 30d continuous chart ---
-  const render30dContinuous = () => {
-    if (!globalChartData || !allPoints30d.length) {
-      return (
-        <div className="flex-1 flex items-center justify-center">
-          <p className="text-muted text-lg">No weight data yet.</p>
-        </div>
-      );
-    }
-
+  const timelineSlots30d = useMemo(() => {
+    if (viewMode !== '30d' || !timeline30d.days.length) return [];
     const STEP = chartWidth / windowSize30d;
     const firstRenderedDateByYear = new Map();
     timeline30d.days.forEach((slot, index) => {
@@ -1444,7 +1409,7 @@ export const WeightTrackerModal = ({
         firstRenderedDateByYear.set(yearKey, slot.date);
       }
     });
-    const timelineSlots = timeline30d.days.map((s, i) => {
+    return timeline30d.days.map((s, i) => {
       const showLabel = i % 2 === 0;
       const hasEntry = !!s.entry;
       const yearKey = s.date.slice(0, 4);
@@ -1496,29 +1461,19 @@ export const WeightTrackerModal = ({
         </div>
       );
     });
+  }, [
+    chartWidth,
+    handleLabelClick,
+    latestDate,
+    timeline30d.days,
+    viewMode,
+    windowSize30d,
+  ]);
 
-    return renderContinuousChart(
-      allPoints30d,
-      timelineSlots,
-      windowSize30d,
-      '30d-cont',
-      '2',
-      chartRunsGeometry30d
-    );
-  };
-
-  // --- Render 12m continuous chart ---
-  const render12mContinuous = () => {
-    if (!globalChartData || !allPoints12m.length) {
-      return (
-        <div className="flex-1 flex items-center justify-center">
-          <p className="text-muted text-lg">No weight data yet.</p>
-        </div>
-      );
-    }
-
+  const timelineSlots12m = useMemo(() => {
+    if (viewMode !== '12m' || !timeline12m.months.length) return [];
     const STEP = chartWidth / 12;
-    const timelineSlots = timeline12m.months.map((m) => (
+    return timeline12m.months.map((m) => (
       <div
         key={m.key}
         className="shrink-0 flex flex-col justify-end"
@@ -1555,10 +1510,61 @@ export const WeightTrackerModal = ({
         </div>
       </div>
     ));
+  }, [chartWidth, handleLabelClick, timeline12m.months, viewMode]);
+
+  // --- Render 7d continuous chart ---
+  const render7dContinuous = () => {
+    if (!globalChartData || !allPoints7d.length) {
+      return (
+        <div className="flex-1 flex items-center justify-center">
+          <p className="text-muted text-lg">No weight data yet.</p>
+        </div>
+      );
+    }
+
+    return renderContinuousChart(
+      allPoints7d,
+      timelineSlots7d,
+      7,
+      '7d-cont',
+      '3',
+      chartRunsGeometry7d
+    );
+  };
+
+  // --- Render 30d continuous chart ---
+  const render30dContinuous = () => {
+    if (!globalChartData || !allPoints30d.length) {
+      return (
+        <div className="flex-1 flex items-center justify-center">
+          <p className="text-muted text-lg">No weight data yet.</p>
+        </div>
+      );
+    }
+
+    return renderContinuousChart(
+      allPoints30d,
+      timelineSlots30d,
+      windowSize30d,
+      '30d-cont',
+      '2',
+      chartRunsGeometry30d
+    );
+  };
+
+  // --- Render 12m continuous chart ---
+  const render12mContinuous = () => {
+    if (!globalChartData || !allPoints12m.length) {
+      return (
+        <div className="flex-1 flex items-center justify-center">
+          <p className="text-muted text-lg">No weight data yet.</p>
+        </div>
+      );
+    }
 
     return renderContinuousChart(
       allPoints12m,
-      timelineSlots,
+      timelineSlots12m,
       12,
       '12m-cont',
       '3',
@@ -1566,15 +1572,18 @@ export const WeightTrackerModal = ({
     );
   };
 
+  const viewModeIndex = viewMode === '7d' ? 0 : viewMode === '30d' ? 1 : 2;
+
   return (
     <>
       <ModalShell
         isOpen={isOpen}
         isClosing={isClosing}
         onClose={onClose}
+        fullHeight
         overlayClassName="fixed inset-0 bg-surface/70 p-0! flex-none! items-stretch! justify-stretch! z-1000"
-        contentClassName={`fixed inset-0 w-screen h-screen p-0 bg-background rounded-none border-none max-h-none! flex flex-col pt-[env(safe-area-inset-top)] keyboard-bottom-inset pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] z-1001${
-          fadeIn ? ' modal-content-fade' : ''
+        contentClassName={`fixed inset-0 w-screen h-screen p-0 bg-background rounded-none border-none max-h-none! flex flex-col pt-[env(safe-area-inset-top)] keyboard-bottom-inset pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] z-1001 ${
+          fadeIn ? 'modal-content-fade' : 'modal-content-fullscreen'
         }`}
       >
         {/* Header bar */}
@@ -1640,15 +1649,11 @@ export const WeightTrackerModal = ({
                   <div
                     className="absolute inset-y-1 rounded-md shadow-md bg-accent-blue"
                     style={{
+                      left: '4px',
                       width: 'calc((100% - 24px) / 3)',
-                      left:
-                        viewMode === '7d'
-                          ? '4px'
-                          : viewMode === '30d'
-                            ? 'calc((100% - 24px) / 3 + 12px)'
-                            : 'calc((100% - 24px) / 3 * 2 + 20px)',
+                      transform: `translate3d(calc(${viewModeIndex * 100}% + ${viewModeIndex * 8}px), 0, 0)`,
                       transition:
-                        'left 0.28s cubic-bezier(0.32, 0.72, 0, 1), background-color 0.28s ease-out, box-shadow 0.28s ease-out',
+                        'transform 0.24s cubic-bezier(0.32, 0.72, 0, 1)',
                     }}
                   />
                   {VIEW_MODES.map((mode) => (
@@ -2003,7 +2008,6 @@ export const WeightTrackerModal = ({
                               style={{
                                 top: `${lineY}px`,
                                 transform: 'translateY(-50%)',
-                                transition: 'top 0.3s ease-out',
                               }}
                             >
                               {bodyWeight.formatTick(weight)}
@@ -2021,7 +2025,6 @@ export const WeightTrackerModal = ({
                             style={{
                               top: `${currentWeightTick.yPx}px`,
                               transform: 'translateY(-50%)',
-                              transition: 'top 0.3s ease-out',
                               backgroundColor: trendVisual.color,
                               borderColor: trendVisual.color,
                               borderWidth: '1px',

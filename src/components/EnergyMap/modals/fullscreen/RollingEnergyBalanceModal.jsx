@@ -1,4 +1,4 @@
-﻿import React, {
+import React, {
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -87,8 +87,7 @@ const KIND_META = {
 const TIMELINE_TRACK_HEIGHT = 36;
 const Y_TICK_COUNT = 5;
 const SCROLL_SETTLE_DELAY_MS = 140;
-const GRAPH_ENTER_DURATION_MS = 280;
-const GRAPH_SWITCH_DURATION_MS = 220;
+const GRAPH_SWITCH_DURATION_MS = 180;
 /**
  * Max span (inclusive calendar days) for a pinned cross-navigation analysis
  * range. The Smart thermogenesis signal is exactly 28 calendar days; ranges
@@ -150,12 +149,15 @@ const formatAxisKcal = (value, energy) => {
   return energy.value(numeric, { signed: true });
 };
 
+const RANGE_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+});
+
 const formatTimelineLabel = (dateStr) => {
-  const date = new Date(dateStr + 'T00:00:00Z');
-  return date.toLocaleDateString('en-US', {
-    month: 'numeric',
-    day: 'numeric',
-  });
+  if (!dateStr || dateStr.length < 10) return '';
+  return `${Number(dateStr.slice(5, 7))}/${Number(dateStr.slice(8, 10))}`;
 };
 
 // Compact range label for the pinned Smart-signal chip ("Jul 26 – Aug 22").
@@ -165,18 +167,14 @@ const formatRangeLabel = (startKey, endKey) => {
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
     return '';
   }
-  const options = { month: 'short', day: 'numeric', timeZone: 'UTC' };
-  const startLabel = start.toLocaleDateString('en-US', options);
-  const endLabel = end.toLocaleDateString('en-US', options);
+  const startLabel = RANGE_DATE_FORMATTER.format(start);
+  const endLabel = RANGE_DATE_FORMATTER.format(end);
   return startLabel === endLabel ? startLabel : `${startLabel} – ${endLabel}`;
 };
 
 const toDateKey = (d) => formatDateKeyUtc(d);
 
-const isFirstDayOfYear = (dateStr) => {
-  const date = new Date(dateStr + 'T00:00:00Z');
-  return date.getUTCMonth() === 0 && date.getUTCDate() === 1;
-};
+const isFirstDayOfYear = (dateStr) => dateStr.slice(5) === '01-01';
 
 const addDays = (dateStr, delta) => {
   const d = new Date(dateStr + 'T12:00:00Z');
@@ -282,10 +280,19 @@ export const RollingEnergyBalanceModal = ({
     shallow
   );
 
-  // --- Selection state ---
+  // --- Selection + carousel state ---
   const [selectedDate, setSelectedDate] = useState(null);
   const [lastSelectedDate, setLastSelectedDate] = useState(null);
   const [selectionSource, setSelectionSource] = useState(null);
+  const [settledPageIndex, setSettledPageIndex] = useState(-1);
+  const [graphViewportWidth, setGraphViewportWidth] = useState(0);
+  const [graphViewportHeight, setGraphViewportHeight] = useState(0);
+  const [graphAnimationPhase, setGraphAnimationPhase] = useState('idle');
+  const [prevSnapshots, setPrevSnapshots] = useState(store.dailySnapshots);
+  const [prevTarget, setPrevTarget] = useState(store.goalDailyBalanceTarget);
+  const [prevAnalysisContext, setPrevAnalysisContext] =
+    useState(analysisContext);
+
   // Render-phase retention (same contract as CalendarPickerModal /
   // DayLedgerListModal): the retained date keeps the selection card's content
   // after a deselect so the card cannot blank mid-fade, and no ref is read
@@ -296,30 +303,28 @@ export const RollingEnergyBalanceModal = ({
       setLastSelectedDate(null);
       setSelectionSource(null);
     }
+    if (graphAnimationPhase !== 'idle') setGraphAnimationPhase('idle');
+    if (settledPageIndex !== -1) setSettledPageIndex(-1);
   } else if (selectedDate !== selectionSource) {
     setSelectionSource(selectedDate);
     if (selectedDate) setLastSelectedDate(selectedDate);
   }
+  if (
+    prevSnapshots !== store.dailySnapshots ||
+    prevTarget !== store.goalDailyBalanceTarget ||
+    prevAnalysisContext !== analysisContext
+  ) {
+    setPrevSnapshots(store.dailySnapshots);
+    setPrevTarget(store.goalDailyBalanceTarget);
+    setPrevAnalysisContext(analysisContext);
+    if (settledPageIndex !== -1) setSettledPageIndex(-1);
+  }
   const panelDate = selectedDate ?? lastSelectedDate;
-
-  // --- Carousel + animation state (mirrors the tracker modals) ---
-  // activePageIndex tracks live scroll position (used only as a setter).
-  const [, setActivePageIndex] = useState(-1);
-  const [settledPageIndex, setSettledPageIndex] = useState(-1);
-  const [graphViewportWidth, setGraphViewportWidth] = useState(0);
-  const [graphViewportHeight, setGraphViewportHeight] = useState(0);
-  const [graphAnimationPhase, setGraphAnimationPhase] = useState('idle');
-  const [settledWindowData, setSettledWindowData] = useState(null);
 
   const carouselRef = useRef(null);
   const headerSettleTimeoutRef = useRef(null);
   const graphAnimationTimeoutRef = useRef(null);
-  const wasOpenRef = useRef(false);
-  const prevSnapshotRef = useRef(null);
-
-  // --- Persisted selection: moving the scroll position re-anchors the window
-  // header stats to whatever page the carousel has settled on. ---
-  const settledAsOfRef = useRef(null);
+  const programmaticScrollRef = useRef(false);
 
   const prefersReducedMotion = useReducedMotionPreference();
 
@@ -338,12 +343,10 @@ export const RollingEnergyBalanceModal = ({
       }
       clearGraphAnimationTimeout();
       setGraphAnimationPhase(phase);
-      const duration =
-        phase === 'enter' ? GRAPH_ENTER_DURATION_MS : GRAPH_SWITCH_DURATION_MS;
       graphAnimationTimeoutRef.current = setTimeout(() => {
         setGraphAnimationPhase('idle');
         graphAnimationTimeoutRef.current = null;
-      }, duration);
+      }, GRAPH_SWITCH_DURATION_MS);
     },
     [clearGraphAnimationTimeout, prefersReducedMotion]
   );
@@ -419,6 +422,30 @@ export const RollingEnergyBalanceModal = ({
     return index;
   }, [analysisRange, timelineSlots]);
 
+  // Re-anchor header stats to the settled carousel page without an extra
+  // effect-driven state commit.
+  const settledWindowData = useMemo(() => {
+    if (settledPageIndex < 0 || timelineSlots.length === 0) return null;
+    const endIndex = Math.min(
+      settledPageIndex + windowDays - 1,
+      timelineSlots.length - 1
+    );
+    const asOfDate = timelineSlots[endIndex]?.date;
+    if (!asOfDate) return null;
+    return calculateRollingEnergyBalance({
+      snapshots: store.dailySnapshots,
+      windowDays,
+      asOfDate,
+      goalDailyBalanceTarget: store.goalDailyBalanceTarget,
+    });
+  }, [
+    settledPageIndex,
+    windowDays,
+    timelineSlots,
+    store.dailySnapshots,
+    store.goalDailyBalanceTarget,
+  ]);
+
   // Header stats reflect the pinned Smart range while active, otherwise the
   // currently settled carousel page (if scrolled).
   const data =
@@ -465,9 +492,18 @@ export const RollingEnergyBalanceModal = ({
   useLayoutEffect(() => {
     const node = carouselRef.current;
     if (!node) return undefined;
+    const applyDimensions = (rawWidth, rawHeight) => {
+      const width = Math.round(rawWidth);
+      const height = Math.round(rawHeight);
+      if (width > 0) {
+        setGraphViewportWidth((prev) => (prev === width ? prev : width));
+      }
+      if (height > 0) {
+        setGraphViewportHeight((prev) => (prev === height ? prev : height));
+      }
+    };
     const updateDimensions = () => {
-      setGraphViewportWidth(node.clientWidth);
-      setGraphViewportHeight(node.clientHeight);
+      applyDimensions(node.clientWidth, node.clientHeight);
     };
     updateDimensions();
     if (typeof ResizeObserver === 'undefined') {
@@ -477,49 +513,39 @@ export const RollingEnergyBalanceModal = ({
     const observer = new ResizeObserver((entries) => {
       const entry = entries[0];
       if (entry) {
-        setGraphViewportWidth(entry.contentRect.width);
-        setGraphViewportHeight(entry.contentRect.height);
+        applyDimensions(entry.contentRect.width, entry.contentRect.height);
       }
     });
     observer.observe(node);
     return () => observer.disconnect();
   }, [isOpen]);
 
-  // Scroll on open and when the window mode changes: to the pinned
-  // Smart-range end while the analysis view is active, otherwise to latest.
-  useEffect(() => {
-    if (!isOpen) return;
+  // Scroll synchronously before first paint on open, window mode change,
+  // viewport measurement, or pinned Smart-range change.
+  useLayoutEffect(() => {
+    if (!isOpen) return undefined;
+    const node = carouselRef.current;
+    if (!node) return undefined;
+    const step = node.clientWidth / windowDays;
+    const targetLeft = Math.max(
+      0,
+      analysisEndSlotIndex >= 0
+        ? (analysisEndSlotIndex + 1) * step - node.clientWidth
+        : node.scrollWidth - node.clientWidth
+    );
+    if (Math.abs(node.scrollLeft - targetLeft) < 1) {
+      return undefined;
+    }
+    programmaticScrollRef.current = true;
+    node.scrollLeft = targetLeft;
     const frame = requestAnimationFrame(() => {
-      setActivePageIndex(-1);
-      setSettledPageIndex(-1);
-      const node = carouselRef.current;
-      if (!node) return;
-      const step = node.clientWidth / windowDays;
-      const targetLeft =
-        analysisEndSlotIndex >= 0
-          ? Math.max(0, (analysisEndSlotIndex + 1) * step - node.clientWidth)
-          : node.scrollWidth - node.clientWidth;
-      node.scrollTo({ left: targetLeft, behavior: 'instant' });
+      programmaticScrollRef.current = false;
     });
-    return () => cancelAnimationFrame(frame);
-  }, [isOpen, analysisEndSlotIndex, windowDays]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const timeout = setTimeout(() => {
-      setActivePageIndex(-1);
-      setSettledPageIndex(-1);
-      const node = carouselRef.current;
-      if (!node) return;
-      const step = node.clientWidth / windowDays;
-      const targetLeft =
-        analysisEndSlotIndex >= 0
-          ? Math.max(0, (analysisEndSlotIndex + 1) * step - node.clientWidth)
-          : node.scrollWidth - node.clientWidth;
-      node.scrollTo({ left: targetLeft, behavior: 'instant' });
-    }, 50);
-    return () => clearTimeout(timeout);
-  }, [windowDays, isOpen, analysisEndSlotIndex]);
+    return () => {
+      cancelAnimationFrame(frame);
+      programmaticScrollRef.current = false;
+    };
+  }, [isOpen, analysisEndSlotIndex, windowDays, graphViewportWidth]);
 
   // --- Chart geometry ---
   const chartWidth = graphViewportWidth || 300;
@@ -656,82 +682,37 @@ export const RollingEnergyBalanceModal = ({
 
   // --- Snap detection (auto-lock), mirrors WeightTrackerModal ---
   const handleCarouselScroll = useCallback(() => {
+    if (programmaticScrollRef.current) {
+      programmaticScrollRef.current = false;
+      return;
+    }
     const node = carouselRef.current;
     if (!node || !node.clientWidth) return;
     const stepPx = node.clientWidth / windowDays;
     const idx = Math.round(node.scrollLeft / stepPx);
-    setActivePageIndex(idx);
     if (headerSettleTimeoutRef.current) {
       clearTimeout(headerSettleTimeoutRef.current);
     }
     headerSettleTimeoutRef.current = setTimeout(() => {
-      setSettledPageIndex(idx);
+      setSettledPageIndex((prev) => (prev === idx ? prev : idx));
       headerSettleTimeoutRef.current = null;
     }, SCROLL_SETTLE_DELAY_MS);
   }, [windowDays]);
 
-  // Re-anchor header stats to the settled page.
   useEffect(() => {
-    if (settledPageIndex < 0 || totalSlots === 0) return;
-    const endIndex = Math.min(
-      settledPageIndex + windowDays - 1,
-      totalSlots - 1
-    );
-    const asOfDate = timelineSlots[endIndex]?.date;
-    if (!asOfDate || asOfDate === settledAsOfRef.current) return;
-    settledAsOfRef.current = asOfDate;
-    setSettledWindowData(
-      calculateRollingEnergyBalance({
-        snapshots: store.dailySnapshots,
-        windowDays,
-        asOfDate,
-        goalDailyBalanceTarget: store.goalDailyBalanceTarget,
-      })
-    );
-  }, [
-    settledPageIndex,
-    totalSlots,
-    windowDays,
-    timelineSlots,
-    store.dailySnapshots,
-    store.goalDailyBalanceTarget,
-  ]);
-
-  // Reset the settled offset when data is replaced so the header returns to
-  // the latest window.
-  useEffect(() => {
-    const sig = JSON.stringify({
-      dailySnapshots: store.dailySnapshots,
-      goalDailyBalanceTarget: store.goalDailyBalanceTarget,
-    });
-    if (prevSnapshotRef.current !== sig) {
-      prevSnapshotRef.current = sig;
-      setSettledPageIndex(-1);
-      setSettledWindowData(null);
-      settledAsOfRef.current = null;
-    }
-  }, [store.dailySnapshots, store.goalDailyBalanceTarget]);
-
-  useEffect(() => {
-    if (isOpen && !wasOpenRef.current) {
-      triggerGraphAnimation('enter');
-    }
     if (!isOpen) {
       clearGraphAnimationTimeout();
-      const frame = requestAnimationFrame(() => setGraphAnimationPhase('idle'));
-      return () => cancelAnimationFrame(frame);
     }
-    wasOpenRef.current = isOpen;
-    return undefined;
-  }, [clearGraphAnimationTimeout, isOpen, triggerGraphAnimation]);
+  }, [clearGraphAnimationTimeout, isOpen]);
 
   useEffect(
     () => () => {
+      clearGraphAnimationTimeout();
       if (headerSettleTimeoutRef.current) {
         clearTimeout(headerSettleTimeoutRef.current);
       }
     },
-    []
+    [clearGraphAnimationTimeout]
   );
 
   const handleWindowChange = useCallback(
@@ -745,8 +726,6 @@ export const RollingEnergyBalanceModal = ({
         if (next !== windowDays) {
           setWindowDays(next);
           setSettledPageIndex(-1);
-          setSettledWindowData(null);
-          settledAsOfRef.current = null;
         }
         return;
       }
@@ -754,8 +733,6 @@ export const RollingEnergyBalanceModal = ({
       dismissSelection();
       setWindowDays(next);
       setSettledPageIndex(-1);
-      setSettledWindowData(null);
-      settledAsOfRef.current = null;
       triggerGraphAnimation('switch');
     },
     [
@@ -779,12 +756,12 @@ export const RollingEnergyBalanceModal = ({
       return undefined;
     }
     const frame = requestAnimationFrame(() => {
-      setActivePageIndex(-1);
       setSettledPageIndex(-1);
-      carouselRef.current?.scrollTo({
-        left: carouselRef.current.scrollWidth - carouselRef.current.clientWidth,
-        behavior: 'instant',
-      });
+      const node = carouselRef.current;
+      if (node) {
+        programmaticScrollRef.current = true;
+        node.scrollLeft = Math.max(0, node.scrollWidth - node.clientWidth);
+      }
     });
     return () => cancelAnimationFrame(frame);
   }, [analysisActive, isOpen]);
@@ -818,12 +795,6 @@ export const RollingEnergyBalanceModal = ({
     const barW = BAR_WIDTH_BY_WINDOW[windowDays] ?? 24;
     const barR = BAR_RADIUS_BY_WINDOW[windowDays] ?? 6;
     const barColor = KIND_META[bar.kind].fill;
-    const glow =
-      bar.kind === 'deficit'
-        ? 'drop-shadow(0 0 4px rgb(var(--accent-red) / 0.5))'
-        : bar.kind === 'surplus'
-          ? 'drop-shadow(0 0 4px rgb(var(--accent-green) / 0.5))'
-          : 'drop-shadow(0 0 4px rgb(var(--accent-slate) / 0.5))';
     return (
       <g
         key={bar.date}
@@ -868,14 +839,6 @@ export const RollingEnergyBalanceModal = ({
                   ? 'md:hover:opacity-90'
                   : 'opacity-25'
             }`}
-            style={{
-              filter: glow,
-              // The shared trackerBarIn keyframe animates upward growth (transform-origin: center bottom).
-              // Balance bars grow from the midline: surplus bars (display-positive) grow UP and keep the
-              // center bottom origin; deficit bars (display-negative) hang DOWN and animate from their top
-              transformOrigin:
-                bar.balance >= 0 ? 'center bottom' : 'center top',
-            }}
           />
         )}
         {isSelected && bar.hasData && (
@@ -895,82 +858,87 @@ export const RollingEnergyBalanceModal = ({
     );
   };
 
-  // Adaptive x-axis label density per window.
-  const labelStep = windowDays > 21 ? 4 : windowDays > 10 ? 2 : 1;
-  const firstRenderedDateByYear = new Map();
-  timelineSlots.forEach((slot, index) => {
-    if (index % labelStep !== 0) return;
-    const yearKey = slot.date.slice(0, 4);
-    if (yearKey && !firstRenderedDateByYear.has(yearKey)) {
-      firstRenderedDateByYear.set(yearKey, slot.date);
-    }
-  });
+  // Adaptive x-axis label density per window, memoized so bar taps never
+  // rebuild the timeline DOM strip.
+  const timelineTrack = useMemo(() => {
+    const labelStep = windowDays > 21 ? 4 : windowDays > 10 ? 2 : 1;
+    const firstRenderedDateByYear = new Map();
+    timelineSlots.forEach((slot, index) => {
+      if (index % labelStep !== 0) return;
+      const yearKey = slot.date.slice(0, 4);
+      if (yearKey && !firstRenderedDateByYear.has(yearKey)) {
+        firstRenderedDateByYear.set(yearKey, slot.date);
+      }
+    });
 
-  const timelineTrack = timelineSlots.map((slot, index) => {
-    const showLabel = index % labelStep === 0 || slot.date === todayKey;
-    const yearKey = slot.date.slice(0, 4);
-    const showYear =
-      showLabel &&
-      (isFirstDayOfYear(slot.date) ||
-        firstRenderedDateByYear.get(yearKey) === slot.date);
-    const hasData = !!slot.day;
-    const isEmpty = !hasData;
-    return (
-      <div
-        key={slot.date}
-        className="shrink-0 flex flex-col justify-end"
-        style={{ width: `${STEP}px`, scrollSnapAlign: 'start' }}
-      >
-        <div className="pb-2">
-          <div
-            className="relative"
-            style={{ height: `${TIMELINE_TRACK_HEIGHT}px` }}
-          >
-            {showLabel && (
-              <div
-                className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 cursor-pointer"
-                style={{ left: `${STEP / 2}px` }}
-                onClick={(e) => handleLabelClick(slot.date, e)}
-              >
-                <div className="flex flex-col items-center leading-none">
-                  <span
-                    className={`text-[11px] font-semibold whitespace-nowrap ${
-                      isEmpty
-                        ? 'text-muted/30'
-                        : slot.date === todayKey
-                          ? 'text-accent-blue'
-                          : 'text-muted'
-                    }`}
-                  >
-                    {formatTimelineLabel(slot.date)}
-                  </span>
-                  {showYear && (
+    return timelineSlots.map((slot, index) => {
+      const showLabel = index % labelStep === 0 || slot.date === todayKey;
+      const yearKey = slot.date.slice(0, 4);
+      const showYear =
+        showLabel &&
+        (isFirstDayOfYear(slot.date) ||
+          firstRenderedDateByYear.get(yearKey) === slot.date);
+      const hasData = !!slot.day;
+      const isEmpty = !hasData;
+      return (
+        <div
+          key={slot.date}
+          className="shrink-0 flex flex-col justify-end"
+          style={{ width: `${STEP}px`, scrollSnapAlign: 'start' }}
+        >
+          <div className="pb-2">
+            <div
+              className="relative"
+              style={{ height: `${TIMELINE_TRACK_HEIGHT}px` }}
+            >
+              {showLabel && (
+                <div
+                  className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 cursor-pointer"
+                  style={{ left: `${STEP / 2}px` }}
+                  onClick={(e) => handleLabelClick(slot.date, e)}
+                >
+                  <div className="flex flex-col items-center leading-none">
                     <span
-                      className={`mt-0.5 text-[9px] font-medium ${
-                        isEmpty ? 'text-muted/30' : 'text-muted/70'
+                      className={`text-[11px] font-semibold whitespace-nowrap ${
+                        isEmpty
+                          ? 'text-muted/30'
+                          : slot.date === todayKey
+                            ? 'text-accent-blue'
+                            : 'text-muted'
                       }`}
                     >
-                      {yearKey}
+                      {formatTimelineLabel(slot.date)}
                     </span>
-                  )}
+                    {showYear && (
+                      <span
+                        className={`mt-0.5 text-[9px] font-medium ${
+                          isEmpty ? 'text-muted/30' : 'text-muted/70'
+                        }`}
+                      >
+                        {yearKey}
+                      </span>
+                    )}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </div>
-      </div>
-    );
-  });
+      );
+    });
+  }, [STEP, handleLabelClick, timelineSlots, todayKey, windowDays]);
 
   const hasAnyData = dayMap.size > 0;
+  const windowIndex = Math.max(0, ROLLING_BALANCE_WINDOWS.indexOf(windowDays));
 
   return (
     <>
       <ModalShell
         isOpen={isOpen}
         isClosing={isClosing}
+        fullHeight
         overlayClassName="fixed inset-0 bg-surface/70 p-0! flex-none! items-stretch! justify-stretch! z-1000"
-        contentClassName="fixed inset-0 w-screen h-screen p-0 bg-background rounded-none border-none max-h-none! flex flex-col pt-[env(safe-area-inset-top)] keyboard-bottom-inset pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] z-1001"
+        contentClassName="fixed inset-0 w-screen h-screen p-0 bg-background rounded-none border-none max-h-none! flex flex-col pt-[env(safe-area-inset-top)] keyboard-bottom-inset pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] z-1001 modal-content-fullscreen"
       >
         {/* Header bar */}
         <div className="flex items-center justify-between px-4 py-3 fullscreen-header bg-background border-b border-border shrink-0">
@@ -1018,10 +986,11 @@ export const RollingEnergyBalanceModal = ({
               <div
                 className="absolute inset-y-1 rounded-md shadow-md bg-accent-blue"
                 style={{
+                  left: '4px',
                   width: `calc((100% - 20px) / ${ROLLING_BALANCE_WINDOWS.length})`,
-                  left: `calc(${ROLLING_BALANCE_WINDOWS.indexOf(windowDays)} * ((100% - 20px) / ${ROLLING_BALANCE_WINDOWS.length}) + ${4 + ROLLING_BALANCE_WINDOWS.indexOf(windowDays) * 4}px)`,
+                  transform: `translate3d(calc(${windowIndex * 100}% + ${windowIndex * 4}px), 0, 0)`,
                   transition:
-                    'left 0.28s cubic-bezier(0.32, 0.72, 0, 1), background-color 0.28s ease-out, box-shadow 0.28s ease-out, opacity 0.2s ease-out',
+                    'transform 0.24s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease-out',
                   opacity: analysisActive ? 0 : 1,
                 }}
               />
@@ -1286,7 +1255,6 @@ export const RollingEnergyBalanceModal = ({
                           style={{
                             top: `${y}px`,
                             transform: 'translateY(-50%)',
-                            transition: 'top 0.3s ease-out',
                           }}
                         >
                           {formatAxisKcal(value, units.energy)}
@@ -1298,7 +1266,6 @@ export const RollingEnergyBalanceModal = ({
                           style={{
                             top: `${avgY}px`,
                             transform: 'translateY(-50%)',
-                            transition: 'top 0.3s ease-out',
                             backgroundColor: 'rgb(var(--accent-blue))',
                           }}
                         >

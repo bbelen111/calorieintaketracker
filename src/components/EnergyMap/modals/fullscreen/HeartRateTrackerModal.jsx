@@ -99,18 +99,27 @@ const buildLastMonthKeys = (todayKey, count) => {
   return keys;
 };
 
+const MONTH_SHORT_FORMATTER = new Intl.DateTimeFormat(undefined, {
+  month: 'short',
+  timeZone: 'UTC',
+});
+
+const MONTH_LABEL_FORMATTER = new Intl.DateTimeFormat(undefined, {
+  month: 'short',
+  year: '2-digit',
+  timeZone: 'UTC',
+});
+
 const formatMonthShort = (monthKey) =>
-  new Date(`${monthKey}-01T00:00:00Z`).toLocaleDateString(undefined, {
-    month: 'short',
-    timeZone: 'UTC',
-  });
+  MONTH_SHORT_FORMATTER.format(new Date(`${monthKey}-01T00:00:00Z`));
 
 const formatMonthLabel = (monthKey) =>
-  new Date(`${monthKey}-01T00:00:00Z`).toLocaleDateString(undefined, {
-    month: 'short',
-    year: '2-digit',
-    timeZone: 'UTC',
-  });
+  MONTH_LABEL_FORMATTER.format(new Date(`${monthKey}-01T00:00:00Z`));
+
+const formatTimelineDay = (dateKey) => {
+  if (!dateKey || dateKey.length < 10) return '';
+  return `${Number(dateKey.slice(5, 7))}/${Number(dateKey.slice(8, 10))}`;
+};
 
 /**
  * Resting heart-rate tracker (fullscreen, lazy). Mirrors the Weight tracker
@@ -138,6 +147,7 @@ export const HeartRateTrackerModal = ({
   const todayKey = getTodayDateKey();
 
   const [viewMode, setViewMode] = useState('30d');
+  const [hasSwitchedViewMode, setHasSwitchedViewMode] = useState(false);
   const [zonesOpen, setZonesOpen] = useState(false);
   const [selectedKey, setSelectedKey] = useState(null);
   const [lastSelectedKey, setLastSelectedKey] = useState(null);
@@ -403,7 +413,13 @@ export const HeartRateTrackerModal = ({
   );
 
   const handleViewModeChange = useCallback((nextMode) => {
-    setViewMode(nextMode);
+    setViewMode((current) => {
+      if (current === nextMode) {
+        return current;
+      }
+      setHasSwitchedViewMode(true);
+      return nextMode;
+    });
     setSelectedKey(null);
   }, []);
 
@@ -492,9 +508,11 @@ export const HeartRateTrackerModal = ({
 
   // Timeline labels under the plot (same grammar as the Weight tracker: a
   // label every N days counted back from today, year tucked under the first
-  // label of each year, dimmed where there is no reading).
-  const timelineLabels = [];
-  if (chart) {
+  // label of each year, dimmed where there is no reading). Memoized so point
+  // taps and zones toggles never rebuild the timeline strip.
+  const timelineLabels = useMemo(() => {
+    if (!chart) return [];
+    const labels = [];
     let previousYear = null;
     slots.forEach((slot, index) => {
       if ((slots.length - 1 - index) % labelEvery !== 0) {
@@ -504,7 +522,7 @@ export const HeartRateTrackerModal = ({
       const showYear = year !== previousYear;
       previousYear = year;
       const hasEntry = Boolean(slot.entry);
-      timelineLabels.push(
+      labels.push(
         <div
           key={slot.date}
           className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 cursor-pointer"
@@ -528,10 +546,7 @@ export const HeartRateTrackerModal = ({
             >
               {isMonthMode
                 ? formatMonthShort(slot.date)
-                : formatDateLabel(slot.date, {
-                    month: 'numeric',
-                    day: 'numeric',
-                  })}
+                : formatTimelineDay(slot.date)}
             </span>
             {showYear && (
               <span
@@ -546,15 +561,25 @@ export const HeartRateTrackerModal = ({
         </div>
       );
     });
-  }
+    return labels;
+  }, [
+    chart,
+    handleSlotTap,
+    isMonthMode,
+    labelEvery,
+    latestRealDate,
+    slots,
+    step,
+  ]);
 
   return (
     <ModalShell
       isOpen={isOpen}
       isClosing={isClosing}
       onClose={onClose}
+      fullHeight
       overlayClassName="fixed inset-0 bg-surface/70 p-0! flex-none! items-stretch! justify-stretch!"
-      contentClassName="fixed inset-0 w-screen h-screen p-0 bg-background rounded-none border-none max-h-none! flex flex-col pt-[env(safe-area-inset-top)] keyboard-bottom-inset pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
+      contentClassName="fixed inset-0 w-screen h-screen p-0 bg-background rounded-none border-none max-h-none! flex flex-col pt-[env(safe-area-inset-top)] keyboard-bottom-inset pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] modal-content-fullscreen"
     >
       <div className="flex items-center justify-between px-4 py-3 fullscreen-header bg-background border-b border-border shrink-0">
         <div className="flex items-center gap-3">
@@ -620,9 +645,11 @@ export const HeartRateTrackerModal = ({
                 <div
                   className="absolute inset-y-1 rounded-md shadow-md bg-accent-blue"
                   style={{
+                    left: '4px',
                     width: 'calc((100% - 24px) / 3)',
-                    left: `calc((100% - 24px) / 3 * ${modeIndex} + ${4 + modeIndex * 8}px)`,
-                    transition: 'left 0.28s cubic-bezier(0.32, 0.72, 0, 1)',
+                    transform: `translate3d(calc(${modeIndex * 100}% + ${modeIndex * 8}px), 0, 0)`,
+                    transition:
+                      'transform 0.24s cubic-bezier(0.32, 0.72, 0, 1)',
                   }}
                 />
                 {VIEW_MODES.map((item) => (
@@ -742,10 +769,10 @@ export const HeartRateTrackerModal = ({
                 </button>
                 <div
                   id="heart-rate-zones-list"
-                  className={`absolute inset-x-2 top-full mt-1 rounded-xl border border-border/40 bg-surface/85 supports-[backdrop-filter]:bg-surface/55 backdrop-blur-2xl backdrop-saturate-150 shadow-2xl shadow-background/40 transition-[opacity,transform] duration-200 ease-out ${
+                  className={`absolute inset-x-2 top-full mt-1 rounded-xl border border-border/40 bg-surface/85 supports-[backdrop-filter]:bg-surface/55 backdrop-blur-2xl backdrop-saturate-150 shadow-2xl shadow-background/40 transition-[opacity,transform,visibility] duration-200 ease-out ${
                     zonesOpen
-                      ? 'opacity-100 translate-y-0'
-                      : 'pointer-events-none opacity-0 -translate-y-1'
+                      ? 'opacity-100 translate-y-0 visible'
+                      : 'pointer-events-none opacity-0 -translate-y-1 invisible'
                   }`}
                   aria-hidden={!zonesOpen}
                   inert={zonesOpen ? undefined : ''}
@@ -795,7 +822,9 @@ export const HeartRateTrackerModal = ({
                   >
                     <div
                       key={viewMode}
-                      className="absolute inset-0 tracker-graph-switch"
+                      className={`absolute inset-0${
+                        hasSwitchedViewMode ? ' tracker-graph-switch' : ''
+                      }`}
                     >
                       <div
                         ref={scrollRef}
@@ -891,7 +920,6 @@ export const HeartRateTrackerModal = ({
                                     stroke="rgb(var(--accent-red) / 1)"
                                     strokeWidth={isMonthMode ? 3 : 2}
                                     strokeDasharray={run.dashArray ?? 'none'}
-                                    pathLength={run.dashArray ? undefined : 1}
                                     strokeLinecap="round"
                                     strokeLinejoin="round"
                                     className="tracker-graph-path"
@@ -923,7 +951,7 @@ export const HeartRateTrackerModal = ({
                                   strokeWidth={
                                     selectedKey === slot.date ? 3 : 2
                                   }
-                                  className="transition-all tracker-graph-point"
+                                  className="tracker-graph-point"
                                 />
                               ) : null
                             )}
@@ -973,7 +1001,6 @@ export const HeartRateTrackerModal = ({
                           style={{
                             top: `${tick.y}px`,
                             transform: 'translateY(-50%)',
-                            transition: 'top 0.3s ease-out',
                           }}
                         >
                           {tick.value}
@@ -985,7 +1012,6 @@ export const HeartRateTrackerModal = ({
                           style={{
                             top: `${chart.latestReal.y}px`,
                             transform: 'translateY(-50%)',
-                            transition: 'top 0.3s ease-out',
                           }}
                         >
                           {chart.latestReal.value}

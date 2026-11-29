@@ -1,4 +1,4 @@
-﻿import React, {
+import React, {
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -36,6 +36,24 @@ const calculateNDayStepAverage = (sortedEntries, n) => {
   return Math.round(sum / slice.length);
 };
 
+const SHORT_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+const MONTH_LONG_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+const MONTH_SHORT_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  timeZone: 'UTC',
+});
+
 const groupStepEntriesByMonth = (sortedEntries) => {
   if (!sortedEntries.length) return [];
   const buckets = new Map();
@@ -47,10 +65,7 @@ const groupStepEntriesByMonth = (sortedEntries) => {
     if (!buckets.has(key)) {
       buckets.set(key, {
         key,
-        label: d.toLocaleDateString('en-US', {
-          month: 'short',
-          timeZone: 'UTC',
-        }),
+        label: MONTH_SHORT_FORMATTER.format(d),
         year,
         month,
         entries: [],
@@ -84,8 +99,7 @@ const BAR_RADIUS_12M = 4;
 const WEEK_BRACKET_HEIGHT = 32;
 const WEEK_BRACKET_TOP_PADDING = 8;
 const SCROLL_SETTLE_DELAY_MS = 140;
-const GRAPH_ENTER_DURATION_MS = 280;
-const GRAPH_SWITCH_DURATION_MS = 220;
+const GRAPH_SWITCH_DURATION_MS = 180;
 
 const VIEW_MODES = [
   { key: '7d', label: '7 Days' },
@@ -105,21 +119,14 @@ const useIsomorphicLayoutEffect =
   typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 const formatTimelineLabel = (dateStr) => {
-  const date = new Date(dateStr + 'T00:00:00Z');
-  return date.toLocaleDateString('en-US', {
-    month: 'numeric',
-    day: 'numeric',
-  });
+  if (!dateStr || dateStr.length < 10) return '';
+  return `${Number(dateStr.slice(5, 7))}/${Number(dateStr.slice(8, 10))}`;
 };
 
 const formatShortDate = (dateStr) => {
   if (!dateStr) return '';
   const date = new Date(dateStr + 'T00:00:00Z');
-  const parts = date.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
+  const parts = SHORT_DATE_FORMATTER.format(date);
   return parts.replace(/^[A-Za-z]{3}/, (m) => m.toUpperCase());
 };
 
@@ -130,22 +137,13 @@ const formatShortDate = (dateStr) => {
 const formatMonthLabel = (monthGroup) => {
   if (!monthGroup) return '';
   const date = new Date(Date.UTC(monthGroup.year, monthGroup.month, 1));
-  return date.toLocaleDateString('en-US', {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
+  return MONTH_LONG_FORMATTER.format(date);
 };
 
-const getWeekday = (dateStr) => {
-  const date = new Date(dateStr + 'T00:00:00Z');
-  return date.toLocaleDateString('en-US', { weekday: 'short' });
-};
+const isSundayUtc = (dateStr) =>
+  new Date(dateStr + 'T00:00:00Z').getUTCDay() === 0;
 
-const isFirstDayOfYearUtc = (dateStr) => {
-  const date = new Date(dateStr + 'T00:00:00Z');
-  return date.getUTCMonth() === 0 && date.getUTCDate() === 1;
-};
+const isFirstDayOfYearUtc = (dateStr) => dateStr.slice(5) === '01-01';
 
 const formatStepCount = (steps) => {
   if (steps >= 1000) {
@@ -160,13 +158,6 @@ const toDateKey = (d) => formatDateKeyUtc(d);
 const getBarColor = (steps, goal) => {
   if (steps >= goal) return 'rgb(var(--accent-green) / 1)';
   return 'rgb(var(--accent-blue) / 1)';
-};
-
-const getBarGlow = (steps, goal) => {
-  if (steps >= goal) {
-    return 'drop-shadow(0 0 4px rgb(var(--accent-green) / 0.5))';
-  }
-  return 'drop-shadow(0 0 4px rgb(var(--accent-blue) / 0.5))';
 };
 
 // ---------------------------------------------------------------------------
@@ -221,7 +212,6 @@ export const StepTrackerModal = ({
 
   // --- State ---
   const [viewMode, setViewMode] = useState('7d');
-  const [, setActivePageIndex] = useState(-1);
   const [settledPageIndex, setSettledPageIndex] = useState(-1);
   const [selectedDate, setSelectedDate] = useState(null);
   const [graphViewportWidth, setGraphViewportWidth] = useState(0);
@@ -231,7 +221,7 @@ export const StepTrackerModal = ({
   const carouselRef = useRef(null);
   const headerSettleTimeoutRef = useRef(null);
   const graphAnimationTimeoutRef = useRef(null);
-  const wasOpenRef = useRef(false);
+  const programmaticScrollRef = useRef(false);
   const prevEntriesLengthRef = useRef(resolvedEntries?.length ?? 0);
 
   // --- Selection retention ---
@@ -247,6 +237,8 @@ export const StepTrackerModal = ({
       setLastSelectedDate(null);
       setSelectionSource(null);
     }
+    if (graphAnimationPhase !== 'idle') setGraphAnimationPhase('idle');
+    if (settledPageIndex !== -1) setSettledPageIndex(-1);
   } else if (selectedDate !== selectionSource) {
     setSelectionSource(selectedDate);
     if (selectedDate) setLastSelectedDate(selectedDate);
@@ -273,12 +265,10 @@ export const StepTrackerModal = ({
       clearGraphAnimationTimeout();
       setGraphAnimationPhase(phase);
 
-      const duration =
-        phase === 'enter' ? GRAPH_ENTER_DURATION_MS : GRAPH_SWITCH_DURATION_MS;
       graphAnimationTimeoutRef.current = setTimeout(() => {
         setGraphAnimationPhase('idle');
         graphAnimationTimeoutRef.current = null;
-      }, duration);
+      }, GRAPH_SWITCH_DURATION_MS);
     },
     [clearGraphAnimationTimeout, prefersReducedMotion]
   );
@@ -324,10 +314,7 @@ export const StepTrackerModal = ({
       } else {
         filled.push({
           key,
-          label: d.toLocaleDateString('en-US', {
-            month: 'short',
-            timeZone: 'UTC',
-          }),
+          label: MONTH_SHORT_FORMATTER.format(d),
           year: d.getUTCFullYear(),
           month: d.getUTCMonth(),
           entries: [],
@@ -347,9 +334,18 @@ export const StepTrackerModal = ({
     const node = carouselRef.current;
     if (!node) return undefined;
 
+    const applyDimensions = (rawWidth, rawHeight) => {
+      const width = Math.round(rawWidth);
+      const height = Math.round(rawHeight);
+      if (width > 0) {
+        setGraphViewportWidth((prev) => (prev === width ? prev : width));
+      }
+      if (height > 0) {
+        setGraphViewportHeight((prev) => (prev === height ? prev : height));
+      }
+    };
     const updateDimensions = () => {
-      setGraphViewportWidth(node.clientWidth);
-      setGraphViewportHeight(node.clientHeight);
+      applyDimensions(node.clientWidth, node.clientHeight);
     };
     updateDimensions();
 
@@ -361,37 +357,41 @@ export const StepTrackerModal = ({
     const observer = new ResizeObserver((resizeEntries) => {
       const entry = resizeEntries[0];
       if (entry) {
-        setGraphViewportWidth(entry.contentRect.width);
-        setGraphViewportHeight(entry.contentRect.height);
+        applyDimensions(entry.contentRect.width, entry.contentRect.height);
       }
     });
     observer.observe(node);
     return () => observer.disconnect();
   }, [isOpen]);
 
-  // --- Scroll to last page on open ---
-  useEffect(() => {
-    if (!isOpen) return;
-    setActivePageIndex(-1);
-    setSettledPageIndex(-1);
+  // --- Scroll to latest data on open, mode switch, or viewport measure ---
+  // Runs synchronously in layout effect before first paint so the user never
+  // sees the chart flash at the oldest date or trigger duplicate open scrolls.
+  useIsomorphicLayoutEffect(() => {
+    if (!isOpen) return undefined;
+    setSettledPageIndex((prev) => (prev === -1 ? prev : -1));
+    const node = carouselRef.current;
+    if (!node) return undefined;
+    const targetLeft = Math.max(0, node.scrollWidth - node.clientWidth);
+    if (Math.abs(node.scrollLeft - targetLeft) < 1) {
+      return undefined;
+    }
+    programmaticScrollRef.current = true;
+    node.scrollLeft = targetLeft;
     const frame = requestAnimationFrame(() => {
-      const node = carouselRef.current;
-      if (node) {
-        node.scrollTo({
-          left: node.scrollWidth - node.clientWidth,
-          behavior: 'instant',
-        });
-      }
+      programmaticScrollRef.current = false;
     });
-    return () => cancelAnimationFrame(frame);
-  }, [isOpen]);
+    return () => {
+      cancelAnimationFrame(frame);
+      programmaticScrollRef.current = false;
+    };
+  }, [isOpen, viewMode, graphViewportWidth]);
 
   // Scroll to last page when new entry is added
   useEffect(() => {
     const currentLen = resolvedEntries?.length ?? 0;
     const prevLen = prevEntriesLengthRef.current;
     if (isOpen && currentLen > prevLen && currentLen > 0) {
-      setActivePageIndex(-1);
       setSettledPageIndex(-1);
       const timeout = setTimeout(() => {
         const node = carouselRef.current;
@@ -407,23 +407,6 @@ export const StepTrackerModal = ({
     prevEntriesLengthRef.current = currentLen;
   }, [isOpen, resolvedEntries?.length]);
 
-  // Scroll to last page on view mode change
-  useEffect(() => {
-    if (!isOpen) return;
-    setActivePageIndex(-1);
-    setSettledPageIndex(-1);
-    const timeout = setTimeout(() => {
-      const node = carouselRef.current;
-      if (node) {
-        node.scrollTo({
-          left: node.scrollWidth - node.clientWidth,
-          behavior: 'instant',
-        });
-      }
-    }, 50);
-    return () => clearTimeout(timeout);
-  }, [viewMode, isOpen]);
-
   // --- Snap detection via scroll ---
   // Panning the plot dismisses the card: a swipe means "let me read the plot".
   // Deliberately the first statement — ahead of the geometry guard — so it also
@@ -433,17 +416,21 @@ export const StepTrackerModal = ({
   const handleCarouselScroll = useCallback(() => {
     setSelectedDate((current) => (current === null ? current : null));
 
+    if (programmaticScrollRef.current) {
+      programmaticScrollRef.current = false;
+      return;
+    }
+
     const node = carouselRef.current;
     if (!node || !node.clientWidth) return;
     const windowSize = viewMode === '7d' ? 7 : viewMode === '30d' ? 30 : 12;
     const step = node.clientWidth / windowSize;
     const idx = Math.round(node.scrollLeft / step);
-    setActivePageIndex(idx);
     if (headerSettleTimeoutRef.current) {
       clearTimeout(headerSettleTimeoutRef.current);
     }
     headerSettleTimeoutRef.current = setTimeout(() => {
-      setSettledPageIndex(idx);
+      setSettledPageIndex((prev) => (prev === idx ? prev : idx));
       headerSettleTimeoutRef.current = null;
     }, SCROLL_SETTLE_DELAY_MS);
   }, [viewMode]);
@@ -526,10 +513,7 @@ export const StepTrackerModal = ({
       const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
       months.push({
         key,
-        label: d.toLocaleDateString('en-US', {
-          month: 'short',
-          timeZone: 'UTC',
-        }),
+        label: MONTH_SHORT_FORMATTER.format(d),
         year: d.getUTCFullYear(),
         month: d.getUTCMonth(),
         entries: [],
@@ -1034,6 +1018,7 @@ export const StepTrackerModal = ({
       }
 
       dismissSelection();
+      setSettledPageIndex(-1);
       setViewMode(nextMode);
       triggerGraphAnimation('switch');
     },
@@ -1048,17 +1033,10 @@ export const StepTrackerModal = ({
   );
 
   useEffect(() => {
-    if (isOpen && !wasOpenRef.current) {
-      triggerGraphAnimation('enter');
-    }
-
     if (!isOpen) {
       clearGraphAnimationTimeout();
-      setGraphAnimationPhase('idle');
     }
-
-    wasOpenRef.current = isOpen;
-  }, [clearGraphAnimationTimeout, isOpen, triggerGraphAnimation]);
+  }, [clearGraphAnimationTimeout, isOpen]);
 
   useEffect(
     () => () => {
@@ -1171,7 +1149,6 @@ export const StepTrackerModal = ({
             ry={barR}
             fill={barColor}
             className={`transition-opacity tracker-bar-animated ${isSelected ? 'opacity-100' : 'md:hover:opacity-90'}`}
-            style={{ filter: getBarGlow(bar.steps, resolvedStepGoal) }}
           />
         )}
         {isSelected && bar.steps > 0 && (
@@ -1261,19 +1238,10 @@ export const StepTrackerModal = ({
     );
   };
 
-  // --- Render 30d continuous chart ---
-  const render30dContinuous = () => {
-    if (!globalChartData || !allBars30d.length) {
-      return (
-        <div className="flex-1 flex items-center justify-center">
-          <div className="text-center">
-            <Footprints size={48} className="text-muted mx-auto mb-3" />
-            <p className="text-muted text-lg">No step data yet</p>
-          </div>
-        </div>
-      );
-    }
-
+  // Memoized timeline label strips so selection taps or scroll settles never
+  // rebuild hundreds of timeline DOM nodes.
+  const timelineSlots30d = useMemo(() => {
+    if (viewMode !== '30d' || !timeline30d.days.length) return [];
     const STEP = chartWidth / 30;
     const firstRenderedDateByYear = new Map();
     timeline30d.days.forEach((slot, index) => {
@@ -1283,7 +1251,7 @@ export const StepTrackerModal = ({
         firstRenderedDateByYear.set(yearKey, slot.date);
       }
     });
-    const timelineSlots = timeline30d.days.map((s, i) => {
+    return timeline30d.days.map((s, i) => {
       const showLabel = i % 5 === 0;
       const hasEntry = !!s.entry;
       const yearKey = s.date.slice(0, 4);
@@ -1335,31 +1303,12 @@ export const StepTrackerModal = ({
         </div>
       );
     });
+  }, [chartWidth, handleLabelClick, latestDate, timeline30d.days, viewMode]);
 
-    return renderContinuousBarChart(
-      allBars30d,
-      timelineSlots,
-      30,
-      BAR_WIDTH_30D,
-      BAR_RADIUS_30D
-    );
-  };
-
-  // --- Render 12m continuous chart ---
-  const render12mContinuous = () => {
-    if (!globalChartData || !allBars12m.length) {
-      return (
-        <div className="flex-1 flex items-center justify-center">
-          <div className="text-center">
-            <Footprints size={48} className="text-muted mx-auto mb-3" />
-            <p className="text-muted text-lg">No step data yet</p>
-          </div>
-        </div>
-      );
-    }
-
+  const timelineSlots12m = useMemo(() => {
+    if (viewMode !== '12m' || !timeline12m.months.length) return [];
     const STEP = chartWidth / 12;
-    const timelineSlots = timeline12m.months.map((m) => (
+    return timeline12m.months.map((m) => (
       <div
         key={m.key}
         className="shrink-0 flex flex-col justify-end"
@@ -1396,10 +1345,112 @@ export const StepTrackerModal = ({
         </div>
       </div>
     ));
+  }, [chartWidth, handleLabelClick, timeline12m.months, viewMode]);
+
+  const timelineSlots7d = useMemo(() => {
+    if (viewMode !== '7d' || !timeline7d.days.length) return [];
+    const STEP = chartWidth / 7;
+    const firstRenderedDateByYear = new Map();
+    timeline7d.days.forEach((slot) => {
+      const yearKey = slot.date?.slice?.(0, 4);
+      if (yearKey && !firstRenderedDateByYear.has(yearKey)) {
+        firstRenderedDateByYear.set(yearKey, slot.date);
+      }
+    });
+    return timeline7d.days.map((s) => {
+      const hasEntry = !!s.entry;
+      const isEmpty = !hasEntry;
+      const sunday = isSundayUtc(s.date);
+      const yearKey = s.date.slice(0, 4);
+      const showYear =
+        isFirstDayOfYearUtc(s.date) ||
+        firstRenderedDateByYear.get(yearKey) === s.date;
+      return (
+        <div
+          key={s.date}
+          className="shrink-0 flex flex-col justify-end"
+          style={{ width: `${STEP}px`, scrollSnapAlign: 'start' }}
+        >
+          <div className="pb-2">
+            <div
+              className="relative"
+              style={{ height: `${TIMELINE_TRACK_HEIGHT}px` }}
+            >
+              <div
+                className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 cursor-pointer"
+                style={{ left: `${STEP / 2}px` }}
+                onClick={(e) => handleLabelClick(s.date, e)}
+              >
+                <div className="flex flex-col items-center leading-none">
+                  <span
+                    className={`text-[13px] font-semibold ${
+                      isEmpty
+                        ? sunday
+                          ? 'text-accent-red/40'
+                          : 'text-muted/30'
+                        : s.date === latestDate
+                          ? 'text-accent-blue'
+                          : sunday
+                            ? 'text-accent-red'
+                            : 'text-muted'
+                    }`}
+                  >
+                    {formatTimelineLabel(s.date)}
+                  </span>
+                  {showYear && (
+                    <span
+                      className={`mt-0.5 text-[9px] font-medium ${isEmpty ? 'text-muted/30' : 'text-muted/70'}`}
+                    >
+                      {yearKey}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    });
+  }, [chartWidth, handleLabelClick, latestDate, timeline7d.days, viewMode]);
+
+  // --- Render 30d continuous chart ---
+  const render30dContinuous = () => {
+    if (!globalChartData || !allBars30d.length) {
+      return (
+        <div className="flex-1 flex items-center justify-center">
+          <div className="text-center">
+            <Footprints size={48} className="text-muted mx-auto mb-3" />
+            <p className="text-muted text-lg">No step data yet</p>
+          </div>
+        </div>
+      );
+    }
+
+    return renderContinuousBarChart(
+      allBars30d,
+      timelineSlots30d,
+      30,
+      BAR_WIDTH_30D,
+      BAR_RADIUS_30D
+    );
+  };
+
+  // --- Render 12m continuous chart ---
+  const render12mContinuous = () => {
+    if (!globalChartData || !allBars12m.length) {
+      return (
+        <div className="flex-1 flex items-center justify-center">
+          <div className="text-center">
+            <Footprints size={48} className="text-muted mx-auto mb-3" />
+            <p className="text-muted text-lg">No step data yet</p>
+          </div>
+        </div>
+      );
+    }
 
     return renderContinuousBarChart(
       allBars12m,
-      timelineSlots,
+      timelineSlots12m,
       12,
       BAR_WIDTH_12M,
       BAR_RADIUS_12M
@@ -1419,13 +1470,6 @@ export const StepTrackerModal = ({
     const STEP = chartWidth / 7;
     const totalSlots = timeline7d.totalSlots;
     const totalWidth = totalSlots * STEP;
-    const firstRenderedDateByYear = new Map();
-    timeline7d.days.forEach((slot) => {
-      const yearKey = slot.date?.slice?.(0, 4);
-      if (yearKey && !firstRenderedDateByYear.has(yearKey)) {
-        firstRenderedDateByYear.set(yearKey, slot.date);
-      }
-    });
     return (
       <div
         style={{
@@ -1578,72 +1622,21 @@ export const StepTrackerModal = ({
             )}
           </svg>
         </div>
-        <div className="flex h-full">
-          {timeline7d.days.map((s) => {
-            const hasEntry = !!s.entry;
-            const isEmpty = !hasEntry;
-            const yearKey = s.date.slice(0, 4);
-            const showYear =
-              isFirstDayOfYearUtc(s.date) ||
-              firstRenderedDateByYear.get(yearKey) === s.date;
-            return (
-              <div
-                key={s.date}
-                className="shrink-0 flex flex-col justify-end"
-                style={{ width: `${STEP}px`, scrollSnapAlign: 'start' }}
-              >
-                <div className="pb-2">
-                  <div
-                    className="relative"
-                    style={{ height: `${TIMELINE_TRACK_HEIGHT}px` }}
-                  >
-                    <div
-                      className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 cursor-pointer"
-                      style={{ left: `${STEP / 2}px` }}
-                      onClick={(e) => handleLabelClick(s.date, e)}
-                    >
-                      <div className="flex flex-col items-center leading-none">
-                        <span
-                          className={`text-[13px] font-semibold ${
-                            isEmpty
-                              ? getWeekday(s.date) === 'Sun'
-                                ? 'text-accent-red/40'
-                                : 'text-muted/30'
-                              : s.date === latestDate
-                                ? 'text-accent-blue'
-                                : getWeekday(s.date) === 'Sun'
-                                  ? 'text-accent-red'
-                                  : 'text-muted'
-                          }`}
-                        >
-                          {formatTimelineLabel(s.date)}
-                        </span>
-                        {showYear && (
-                          <span
-                            className={`mt-0.5 text-[9px] font-medium ${isEmpty ? 'text-muted/30' : 'text-muted/70'}`}
-                          >
-                            {yearKey}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        <div className="flex h-full">{timelineSlots7d}</div>
       </div>
     );
   };
+
+  const viewModeIndex = viewMode === '7d' ? 0 : viewMode === '30d' ? 1 : 2;
 
   return (
     <>
       <ModalShell
         isOpen={isOpen}
         isClosing={isClosing}
+        fullHeight
         overlayClassName="fixed inset-0 bg-surface/70 p-0! flex-none! items-stretch! justify-stretch! z-1000"
-        contentClassName="fixed inset-0 w-screen h-screen p-0 bg-background rounded-none border-none max-h-none! flex flex-col pt-[env(safe-area-inset-top)] keyboard-bottom-inset pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] z-1001"
+        contentClassName="fixed inset-0 w-screen h-screen p-0 bg-background rounded-none border-none max-h-none! flex flex-col pt-[env(safe-area-inset-top)] keyboard-bottom-inset pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] z-1001 modal-content-fullscreen"
       >
         {/* Header bar */}
         <div className="flex items-center justify-between px-4 py-3 fullscreen-header bg-background border-b border-border shrink-0">
@@ -1677,15 +1670,10 @@ export const StepTrackerModal = ({
               <div
                 className="absolute inset-y-1 rounded-md shadow-md bg-accent-blue"
                 style={{
+                  left: '4px',
                   width: 'calc((100% - 24px) / 3)',
-                  left:
-                    viewMode === '7d'
-                      ? '4px'
-                      : viewMode === '30d'
-                        ? 'calc((100% - 24px) / 3 + 12px)'
-                        : 'calc((100% - 24px) / 3 * 2 + 20px)',
-                  transition:
-                    'left 0.28s cubic-bezier(0.32, 0.72, 0, 1), background-color 0.28s ease-out, box-shadow 0.28s ease-out',
+                  transform: `translate3d(calc(${viewModeIndex * 100}% + ${viewModeIndex * 8}px), 0, 0)`,
+                  transition: 'transform 0.24s cubic-bezier(0.32, 0.72, 0, 1)',
                 }}
               />
               {VIEW_MODES.map((mode) => (
@@ -1898,7 +1886,6 @@ export const StepTrackerModal = ({
                           style={{
                             top: `${lineY}px`,
                             transform: 'translateY(-50%)',
-                            transition: 'top 0.3s ease-out',
                           }}
                         >
                           {formatStepCount(Math.round(value))}
@@ -1912,7 +1899,6 @@ export const StepTrackerModal = ({
                       style={{
                         top: `${goalLineY}px`,
                         transform: 'translateY(-50%)',
-                        transition: 'top 0.3s ease-out',
                       }}
                     >
                       {formatStepCount(resolvedStepGoal)}
@@ -1925,7 +1911,6 @@ export const StepTrackerModal = ({
                         style={{
                           top: `${currentStepsTick.yPx}px`,
                           transform: 'translateY(-50%)',
-                          transition: 'top 0.3s ease-out',
                           backgroundColor: getBarColor(
                             currentStepsTick.steps,
                             resolvedStepGoal
