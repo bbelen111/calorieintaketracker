@@ -206,8 +206,18 @@ const LiveStepsCard = ({
 
   // Connected with live data
   if (isConnected && liveStepData) {
-    const { stepCount, targetCalories, breakdown, difference, lastSynced } =
-      liveStepData;
+    const {
+      stepCount,
+      flightsClimbed,
+      targetCalories,
+      breakdown,
+      difference,
+      lastSynced,
+    } = liveStepData;
+    const floorsClimbed =
+      Number.isFinite(Number(flightsClimbed)) && Number(flightsClimbed) > 0
+        ? Math.round(Number(flightsClimbed))
+        : 0;
 
     const handleCardKeyDown = (event) => {
       if (event.key === 'Enter' || event.key === ' ') {
@@ -251,16 +261,53 @@ const LiveStepsCard = ({
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          {/* Step Count */}
-          <div className="bg-surface/80 rounded-xl p-4 text-center">
-            <p
-              className={`font-bold text-2xl tabular-nums ${
-                stepCount >= stepGoal ? 'text-accent-green' : 'text-accent-blue'
-              }`}
-            >
-              {stepCount.toLocaleString()}
-            </p>
-            <p className="text-muted text-sm">Steps</p>
+          {/* Step Count (+ Floors when synced) */}
+          <div className="bg-surface/80 rounded-xl px-3 py-4 text-center flex items-center justify-center">
+            {floorsClimbed > 0 ? (
+              <div className="flex items-center justify-center gap-2.5 min-w-0">
+                <div className="min-w-0">
+                  <p
+                    className={`font-bold text-2xl tabular-nums leading-tight ${
+                      stepCount >= stepGoal
+                        ? 'text-accent-green'
+                        : 'text-accent-blue'
+                    }`}
+                  >
+                    {stepCount.toLocaleString()}
+                  </p>
+                  <p className="text-muted text-sm leading-tight mt-0.5">
+                    Steps
+                  </p>
+                </div>
+                <span
+                  aria-hidden="true"
+                  className="text-muted/70 text-lg font-bold leading-none select-none shrink-0"
+                >
+                  ·
+                </span>
+                <div className="min-w-0">
+                  <p className="font-bold text-2xl tabular-nums leading-tight text-foreground">
+                    {floorsClimbed.toLocaleString()}
+                  </p>
+                  <p className="text-muted text-sm leading-tight mt-0.5">
+                    {floorsClimbed === 1 ? 'Floor' : 'Floors'}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <p
+                  className={`font-bold text-2xl tabular-nums leading-tight ${
+                    stepCount >= stepGoal
+                      ? 'text-accent-green'
+                      : 'text-accent-blue'
+                  }`}
+                >
+                  {stepCount.toLocaleString()}
+                </p>
+                <p className="text-muted text-sm leading-tight mt-0.5">Steps</p>
+              </div>
+            )}
           </div>
 
           {/* Target Calories */}
@@ -270,10 +317,14 @@ const LiveStepsCard = ({
               e.stopPropagation();
               onOpenBreakdown?.({
                 steps: stepCount,
+                stepMetrics: {
+                  distanceMeters: liveStepData.distanceMeters ?? null,
+                  flightsClimbed: liveStepData.flightsClimbed ?? null,
+                },
                 tefContext: liveStepData.tefContext,
               });
             }}
-            className="bg-primary rounded-xl p-4 text-center relative pressable-card focus-ring md:hover:brightness-110 transition-all"
+            className="bg-primary rounded-xl p-4 text-center flex flex-col items-center justify-center relative pressable-card focus-ring md:hover:brightness-110 transition-all"
           >
             <Info
               size={14}
@@ -420,8 +471,16 @@ export const CalorieMapScreen = memo(function CalorieMapScreen({
       weight: store.userData?.weight,
       height: store.userData?.height,
       gender: store.userData?.gender,
+      stepPace: store.userData?.stepPace,
+      customStepLengthCm: store.userData?.customStepLengthCm,
     }),
-    [store.userData?.weight, store.userData?.height, store.userData?.gender]
+    [
+      store.userData?.weight,
+      store.userData?.height,
+      store.userData?.gender,
+      store.userData?.stepPace,
+      store.userData?.customStepLengthCm,
+    ]
   );
 
   // Reactive dependency token for companion cards that call store's
@@ -458,6 +517,7 @@ export const CalorieMapScreen = memo(function CalorieMapScreen({
     const map = {};
     resolvedStepRanges.forEach((range) => {
       map[range] = calculateTargetForGoal(range, isTrainingDay, selectedGoal, {
+        stepMetrics: null,
         tefContext: quickEstimateTefContext,
         adaptiveThermogenesisContext: { mode: adaptiveThermogenesisMode },
       });

@@ -18,6 +18,7 @@ import {
   DEFAULT_ACTIVITY_MULTIPLIERS,
   getCustomActivityPercent,
 } from '../../constants/activity/activityPresets';
+import { estimateAutoStepLengthCm } from '../../constants/activity/stepBurn';
 import {
   runResumeDayTurnoverCatchUp,
   setupEnergyMapStore,
@@ -959,6 +960,7 @@ export const EnergyMapCalculator = () => {
   const foodPortionModal = useAnimatedModal();
   const stepTrackerModal = useAnimatedModal();
   const stepGoalPickerModal = useAnimatedModal();
+  const stepLengthPickerModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
   const macroPickerModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
   const calorieTargetModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
   // --- Heart rate (see AGENTS.md "Heart Rate") ---
@@ -1102,6 +1104,7 @@ export const EnergyMapCalculator = () => {
     stepRangesModal,
     stepTrackerModal,
     stepGoalPickerModal,
+    stepLengthPickerModal,
     macroPickerModal,
     calorieTargetModal,
     dailyActivityCustomModal,
@@ -1175,6 +1178,7 @@ export const EnergyMapCalculator = () => {
       stepRangesModal,
       stepTrackerModal,
       stepGoalPickerModal,
+      stepLengthPickerModal,
       macroPickerModal,
       calorieTargetModal,
       dailyActivityCustomModal,
@@ -1247,6 +1251,7 @@ export const EnergyMapCalculator = () => {
     phaseCreationModal,
     settingsModal,
     stepGoalPickerModal,
+    stepLengthPickerModal,
     stepRangesModal,
     stepTrackerModal,
     tefInfoModal,
@@ -2665,6 +2670,8 @@ export const EnergyMapCalculator = () => {
             }
           : {
               steps: requestOrSteps,
+              stepMetrics:
+                typeof requestOrSteps === 'string' ? null : undefined,
               tefContext: quickEstimateTefContext,
               adaptiveThermogenesisContext: {
                 mode: defaultAdaptiveThermogenesisMode,
@@ -2687,8 +2694,21 @@ export const EnergyMapCalculator = () => {
       (entry) => entry?.date === todayKey
     );
     const steps = Number(todayEntry?.steps) || 0;
-    openCalorieBreakdown({ steps });
-  }, [openCalorieBreakdown, userData]);
+    openCalorieBreakdown({
+      steps,
+      stepMetrics: {
+        distanceMeters:
+          todayEntry?.distanceMeters ?? healthConnect.distanceMeters ?? null,
+        flightsClimbed:
+          todayEntry?.flightsClimbed ?? healthConnect.flightsClimbed ?? null,
+      },
+    });
+  }, [
+    healthConnect.distanceMeters,
+    healthConnect.flightsClimbed,
+    openCalorieBreakdown,
+    userData,
+  ]);
 
   // Open the calorie breakdown recomputed for a historical ledger day:
   // that date's steps/sessions/nutrition totals with current formulas.
@@ -2715,6 +2735,10 @@ export const EnergyMapCalculator = () => {
         });
       openCalorieBreakdown({
         steps: Number(stepEntry?.steps) || 0,
+        stepMetrics: {
+          distanceMeters: stepEntry?.distanceMeters ?? null,
+          flightsClimbed: stepEntry?.flightsClimbed ?? null,
+        },
         tefContext,
         adaptiveThermogenesisContext,
         dateKey: normalized,
@@ -2763,6 +2787,7 @@ export const EnergyMapCalculator = () => {
         : selectedDay === 'training',
       isHistoricalBreakdownRequest ? historicalSnapshotGoal : selectedGoal,
       {
+        stepMetrics: selectedBreakdownRequest?.stepMetrics,
         tefContext: selectedBreakdownRequest?.tefContext,
         adaptiveThermogenesisContext:
           selectedBreakdownRequest?.adaptiveThermogenesisContext,
@@ -2785,6 +2810,7 @@ export const EnergyMapCalculator = () => {
   const getRangeDetails = useCallback(
     (steps) =>
       calculateTargetForGoal(steps, selectedDay === 'training', selectedGoal, {
+        stepMetrics: null,
         tefContext: quickEstimateTefContext,
         adaptiveThermogenesisContext: {
           mode: defaultAdaptiveThermogenesisMode,
@@ -2822,16 +2848,23 @@ export const EnergyMapCalculator = () => {
     }
 
     const stepCount = healthConnect.steps;
+    const distanceMeters = healthConnect.distanceMeters ?? null;
+    const flightsClimbed = healthConnect.flightsClimbed ?? null;
     const tefContext = liveCardTefContext;
     const details = calculateTargetForGoal(
       stepCount, // Pass raw step count instead of range string
       selectedDay === 'training',
       selectedGoal,
-      { tefContext }
+      {
+        stepMetrics: { distanceMeters, flightsClimbed },
+        tefContext,
+      }
     );
 
     return {
       stepCount,
+      distanceMeters,
+      flightsClimbed,
       breakdown: details.breakdown,
       targetCalories: details.targetCalories,
       difference: details.difference,
@@ -2841,6 +2874,8 @@ export const EnergyMapCalculator = () => {
   }, [
     healthConnect.status,
     healthConnect.steps,
+    healthConnect.distanceMeters,
+    healthConnect.flightsClimbed,
     healthConnect.lastSynced,
     calculateTargetForGoal,
     liveCardTefContext,
@@ -2999,10 +3034,18 @@ export const EnergyMapCalculator = () => {
       saveStepEntry({
         date: todayKey,
         steps: healthConnect.steps,
+        distanceMeters: healthConnect.distanceMeters,
+        flightsClimbed: healthConnect.flightsClimbed,
         source: 'healthConnect',
       });
     }
-  }, [healthConnect.status, healthConnect.steps, saveStepEntry]);
+  }, [
+    healthConnect.status,
+    healthConnect.steps,
+    healthConnect.distanceMeters,
+    healthConnect.flightsClimbed,
+    saveStepEntry,
+  ]);
 
   const openStepTracker = useCallback(() => {
     stepTrackerModal.open();
@@ -5396,6 +5439,8 @@ export const EnergyMapCalculator = () => {
             isClosing={stepTrackerModal.isClosing}
             entries={stepEntries}
             todaySteps={healthConnect.steps}
+            todayDistanceMeters={healthConnect.distanceMeters}
+            todayFlightsClimbed={healthConnect.flightsClimbed}
             stepGoal={stepGoal}
             onClose={stepTrackerModal.requestClose}
             onSetGoal={openStepGoalPicker}
@@ -5409,6 +5454,33 @@ export const EnergyMapCalculator = () => {
         value={stepGoal}
         onCancel={stepGoalPickerModal.requestClose}
         onSave={handleStepGoalSave}
+      />
+
+      <NumericValuePickerModal
+        isOpen={stepLengthPickerModal.isOpen}
+        isClosing={stepLengthPickerModal.isClosing}
+        title="Step length"
+        value={units.stepLength.toPicker(
+          userData.customStepLengthCm ??
+            estimateAutoStepLengthCm({
+              height: userData.height,
+              gender: userData.gender,
+              stepPace: userData.stepPace,
+            })
+        )}
+        min={units.stepLength.pickerRange.min}
+        max={units.stepLength.pickerRange.max}
+        step={units.stepLength.pickerStep}
+        unitLabel={units.stepLength.unit}
+        onCancel={stepLengthPickerModal.requestClose}
+        onSave={(picked) => {
+          const nextCm = units.stepLength.fromPicker(
+            picked,
+            userData.customStepLengthCm
+          );
+          handleUserDataChange('customStepLengthCm', nextCm);
+          stepLengthPickerModal.requestClose();
+        }}
       />
 
       {(macroPickerModal.isOpen || macroPickerModal.isClosing) && (
@@ -5553,6 +5625,7 @@ export const EnergyMapCalculator = () => {
                 dailyActivity: openDailyActivityEditor,
                 epocWindowPicker: openEpocWindowPickerModal,
                 stepGoalPicker: openStepGoalPicker,
+                stepLengthPicker: stepLengthPickerModal.open,
                 stepRanges: stepRangesModal.open,
                 macroPicker: openMacroPickerModal,
                 clearCachedFoods: handleClearCachedFoods,

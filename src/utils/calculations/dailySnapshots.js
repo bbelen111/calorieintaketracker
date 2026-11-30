@@ -172,7 +172,7 @@ export const getPreviousDateKey = (dateKey) => {
   return toDateKeyFromDate(date);
 };
 
-const getStepCountForDate = (userData, dateKey) => {
+const getStepEntryForDate = (userData, dateKey) => {
   const entries = Array.isArray(userData?.stepEntries)
     ? userData.stepEntries
     : [];
@@ -180,10 +180,15 @@ const getStepCountForDate = (userData, dateKey) => {
     (item) => normalizeDateKey(item?.date) === dateKey
   );
   const numericSteps = Number(entry?.steps);
-  if (!Number.isFinite(numericSteps) || numericSteps < 0) {
-    return 0;
-  }
-  return Math.round(numericSteps);
+  const steps =
+    Number.isFinite(numericSteps) && numericSteps >= 0
+      ? Math.round(numericSteps)
+      : 0;
+  return {
+    steps,
+    distanceMeters: entry?.distanceMeters ?? null,
+    flightsClimbed: entry?.flightsClimbed ?? null,
+  };
 };
 
 const hasTrainingSessionsForDate = (userData, dateKey) => {
@@ -293,7 +298,8 @@ export const buildDailySnapshot = ({
     userData?.nutritionData ?? {},
     normalizedDateKey
   );
-  const stepCount = getStepCountForDate(userData, normalizedDateKey);
+  const stepEntryForDate = getStepEntryForDate(userData, normalizedDateKey);
+  const stepCount = stepEntryForDate.steps;
   const isTrainingDay = hasTrainingSessionsForDate(userData, normalizedDateKey);
   const resolvedBmr = Number.isFinite(Number(bmr))
     ? Math.round(Number(bmr))
@@ -306,6 +312,10 @@ export const buildDailySnapshot = ({
 
   const breakdown = calculateGoalSeededBreakdown({
     steps: stepCount,
+    stepMetrics: {
+      distanceMeters: stepEntryForDate.distanceMeters,
+      flightsClimbed: stepEntryForDate.flightsClimbed,
+    },
     isTrainingDay,
     userData,
     bmr: resolvedBmr,

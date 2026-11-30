@@ -7,17 +7,26 @@ import {
   getHealthSourceName,
 } from '../constants/health/healthSources.js';
 import {
-  aggregateStepsBySource,
+  aggregateQuantityBySourceDetailed,
   buildHealthConnectFallbackReadWindow,
   buildHealthConnectStepReadWindow,
+  resolveQuantityForPreferredSource,
 } from '../utils/healthConnectWindow.js';
+import {
+  normalizeFlightsClimbed,
+  normalizeSyncedDistanceMeters,
+} from '../constants/activity/stepBurn.js';
 import { resolveHealthAvailability } from '../services/healthBridge.js';
+
+const STEP_READ_TYPES = ['steps', 'distance', 'flightsClimbed'];
 
 /**
  * The plugin's read/write scope request for the current platform.
  *
- * Android asks for read + write: Health Connect reports real write denials, and
- * the connect flow has always requested both.
+ * Android asks for read (steps + optional distance & flights climbed) + write
+ * steps: Health Connect reports real denials per permission, and the connect
+ * flow has always requested write steps for the debug helper. Missing distance
+ * or flights never disconnects step sync.
  *
  * iOS is READ-ONLY. `NSHealthUpdateUsageDescription` is deliberately absent from
  * `Info.plist` (least privilege) and nothing in the app writes health data on
@@ -26,10 +35,24 @@ import { resolveHealthAvailability } from '../services/healthBridge.js';
  * array to `[]` for both `requestAuthorization` and `checkAuthorization`.
  */
 const buildPermissionRequest = () =>
-  isAndroid() ? { read: ['steps'], write: ['steps'] } : { read: ['steps'] };
+  isAndroid()
+    ? { read: [...STEP_READ_TYPES], write: ['steps'] }
+    : { read: [...STEP_READ_TYPES] };
+
+const parseAuthorizationFlags = (result) => {
+  const readAuthorized = Array.isArray(result?.readAuthorized)
+    ? result.readAuthorized
+    : [];
+  return {
+    steps: readAuthorized.includes('steps'),
+    distance: readAuthorized.includes('distance'),
+    flightsClimbed: readAuthorized.includes('flightsClimbed'),
+  };
+};
 
 /**
- * Hook for reading step data from the platform health store.
+ * Hook for reading step, walking distance, and flights-climbed data from the
+ * platform health store.
  *
  * Android → Health Connect (`@capgo/capacitor-health`).
  * iOS     → HealthKit, through the same plugin. Read-only on iOS.
@@ -37,6 +60,10 @@ const buildPermissionRequest = () =>
  * @returns {{
  *   status: string,
  *   steps: number | null,
+ *   distanceMeters: number | null,
+ *   flightsClimbed: number | null,
+ *   hasDistanceAccess: boolean,
+ *   hasFlightsAccess: boolean,
  *   lastSynced: Date | null,
  *   isLoading: boolean,
  *   error: string | null,
@@ -48,11 +75,21 @@ const buildPermissionRequest = () =>
 export const useHealthConnect = () => {
   const [status, setStatus] = useState(HealthConnectStatus.UNAVAILABLE);
   const [steps, setSteps] = useState(null);
+  const [distanceMeters, setDistanceMeters] = useState(null);
+  const [flightsClimbed, setFlightsClimbed] = useState(null);
+  const [authorizedMetrics, setAuthorizedMetrics] = useState({
+    distance: false,
+    flightsClimbed: false,
+  });
   const [lastSynced, setLastSynced] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
 
   const isInitializedRef = useRef(false);
+  const authorizedMetricsRef = useRef({
+    distance: false,
+    flightsClimbed: false,
+  });
 
   /**
    * Check if a usable health store exists on this device.
@@ -95,24 +132,25 @@ export const useHealthConnect = () => {
   const checkAuthorization = useCallback(async () => {
     try {
       const result = await Health.checkAuthorization(buildPermissionRequest());
-
-      // Check if steps is in readAuthorized array
-      const isAuthorized = result?.readAuthorized?.includes('steps') ?? false;
-      return isAuthorized;
+      return parseAuthorizationFlags(result);
     } catch (err) {
       console.warn('[HealthConnect] Authorization check failed:', err);
-      return false;
+      return { steps: false, distance: false, flightsClimbed: false };
     }
   }, []);
 
   /**
-   * Fetch steps from Health Connect for today
+   * Fetch steps (plus optional walking distance and flights climbed) from the
+   * platform health store for today.
    *
    * The primary read uses the today-scoped window (local midnight -> now)
    * instead of the plugin's native default (rolling 24 hours), so steps from
    * previous days are never included in today's live count.
+   *
+   * Distance and flights are strictly optional enrichments: if denied or
+   * unavailable they resolve to `null` and step sync still succeeds.
    */
-  const fetchSteps = useCallback(async () => {
+  const fetchStepMetrics = useCallback(async (authFlags = null) => {
     const stepReadWindow = buildHealthConnectStepReadWindow();
     const fallbackReadWindow = buildHealthConnectFallbackReadWindow();
 
@@ -120,9 +158,9 @@ export const useHealthConnect = () => {
       throw new Error('Failed to build Health Connect step read window');
     }
 
-    const readSteps = async (window = null) =>
+    const readMetric = async (dataType, window = null) =>
       Health.readSamples({
-        dataType: 'steps',
+        dataType,
         ...(window
           ? {
               startDate: window.startDate,
@@ -133,13 +171,80 @@ export const useHealthConnect = () => {
         ascending: false,
       });
 
+    const readOptionalMetrics = async (usedWindow, preferredSourceKey) => {
+      const flags = authFlags ?? authorizedMetricsRef.current;
+      let resolvedDistanceMeters = null;
+      let resolvedFlightsClimbed = null;
+
+      const tasks = [];
+      if (flags?.distance) {
+        tasks.push(
+          readMetric('distance', usedWindow)
+            .then((res) => {
+              const raw = resolveQuantityForPreferredSource(
+                res,
+                preferredSourceKey
+              );
+              resolvedDistanceMeters = normalizeSyncedDistanceMeters(raw);
+            })
+            .catch((err) => {
+              console.info(
+                '[HealthConnect] Optional distance read skipped:',
+                err?.message || err
+              );
+            })
+        );
+      }
+
+      if (flags?.flightsClimbed) {
+        tasks.push(
+          readMetric('flightsClimbed', usedWindow)
+            .then((res) => {
+              const raw = resolveQuantityForPreferredSource(
+                res,
+                preferredSourceKey
+              );
+              resolvedFlightsClimbed = normalizeFlightsClimbed(raw);
+            })
+            .catch((err) => {
+              console.info(
+                '[HealthConnect] Optional flights read skipped:',
+                err?.message || err
+              );
+            })
+        );
+      }
+
+      if (tasks.length > 0) {
+        await Promise.all(tasks);
+      }
+
+      return {
+        distanceMeters: resolvedDistanceMeters,
+        flightsClimbed: resolvedFlightsClimbed,
+      };
+    };
+
+    const buildMetricsPayload = async (stepResult, usedWindow) => {
+      const detailed = aggregateQuantityBySourceDetailed(stepResult);
+      const optional = await readOptionalMetrics(
+        usedWindow,
+        detailed.sourceKey
+      );
+      return {
+        steps: Math.round(detailed.total),
+        distanceMeters: optional.distanceMeters,
+        flightsClimbed: optional.flightsClimbed,
+      };
+    };
+
     // Primary path: today-scoped window (local midnight -> now) so steps from
     // previous days are never included in today's live count.
     let primaryError = null;
     try {
-      const result = await readSteps(stepReadWindow);
+      const result = await readMetric('steps', stepReadWindow);
       // Group by source to prevent double counting from multiple apps (e.g. Samsung Health + Google Fit)
-      return Math.round(aggregateStepsBySource(result));
+      return await buildMetricsPayload(result, stepReadWindow);
     } catch (err) {
       primaryError = err;
       console.warn('[HealthConnect] Today-scoped step read failed:', {
@@ -152,8 +257,8 @@ export const useHealthConnect = () => {
     // Degraded path: native default range (rolling 24h). Only used when the
     // explicit today window fails; logged so overcount risk stays visible.
     try {
-      const result = await readSteps(null);
-      return Math.round(aggregateStepsBySource(result));
+      const result = await readMetric('steps', null);
+      return await buildMetricsPayload(result, null);
     } catch (nativeErr) {
       console.warn('[HealthConnect] Native default step read failed:', {
         error: nativeErr,
@@ -171,8 +276,8 @@ export const useHealthConnect = () => {
 
     if (shouldRetryWithFallback && fallbackReadWindow) {
       try {
-        const fallbackResult = await readSteps(fallbackReadWindow);
-        return Math.round(aggregateStepsBySource(fallbackResult));
+        const fallbackResult = await readMetric('steps', fallbackReadWindow);
+        return await buildMetricsPayload(fallbackResult, fallbackReadWindow);
       } catch {
         console.info('[HealthConnect] Fallback step read unavailable:', {
           startDate: fallbackReadWindow?.startDate ?? null,
@@ -210,12 +315,21 @@ export const useHealthConnect = () => {
         return;
       }
 
-      const isAuthorized = await checkAuthorization();
-      if (isAuthorized) {
+      const authFlags = await checkAuthorization();
+      const nextOptional = {
+        distance: authFlags.distance,
+        flightsClimbed: authFlags.flightsClimbed,
+      };
+      authorizedMetricsRef.current = nextOptional;
+      setAuthorizedMetrics(nextOptional);
+
+      if (authFlags.steps) {
         setStatus(HealthConnectStatus.CONNECTED);
-        const stepCount = await fetchSteps();
-        if (stepCount !== null) {
-          setSteps(stepCount);
+        const metrics = await fetchStepMetrics(authFlags);
+        if (metrics !== null) {
+          setSteps(metrics.steps);
+          setDistanceMeters(metrics.distanceMeters);
+          setFlightsClimbed(metrics.flightsClimbed);
           setLastSynced(new Date());
         }
       } else {
@@ -228,7 +342,7 @@ export const useHealthConnect = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [checkAvailability, checkAuthorization, fetchSteps]);
+  }, [checkAvailability, checkAuthorization, fetchStepMetrics]);
 
   /**
    * Request authorization and connect to the platform health store
@@ -243,15 +357,22 @@ export const useHealthConnect = () => {
         buildPermissionRequest()
       );
 
-      // Check if steps is in readAuthorized array
-      const authorized = result?.readAuthorized?.includes('steps') ?? false;
+      const authFlags = parseAuthorizationFlags(result);
+      const nextOptional = {
+        distance: authFlags.distance,
+        flightsClimbed: authFlags.flightsClimbed,
+      };
+      authorizedMetricsRef.current = nextOptional;
+      setAuthorizedMetrics(nextOptional);
 
-      if (authorized) {
+      if (authFlags.steps) {
         setStatus(HealthConnectStatus.CONNECTED);
-        // Fetch steps after authorization
-        const stepCount = await fetchSteps();
-        if (stepCount !== null) {
-          setSteps(stepCount);
+        // Fetch steps + optional metrics after authorization
+        const metrics = await fetchStepMetrics(authFlags);
+        if (metrics !== null) {
+          setSteps(metrics.steps);
+          setDistanceMeters(metrics.distanceMeters);
+          setFlightsClimbed(metrics.flightsClimbed);
           setLastSynced(new Date());
         }
       } else {
@@ -267,7 +388,7 @@ export const useHealthConnect = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [fetchSteps]);
+  }, [fetchStepMetrics]);
 
   /**
    * Refresh step data from Health Connect
@@ -281,9 +402,11 @@ export const useHealthConnect = () => {
     setError(null);
 
     try {
-      const stepCount = await fetchSteps();
-      if (stepCount !== null) {
-        setSteps(stepCount);
+      const metrics = await fetchStepMetrics();
+      if (metrics !== null) {
+        setSteps(metrics.steps);
+        setDistanceMeters(metrics.distanceMeters);
+        setFlightsClimbed(metrics.flightsClimbed);
         setLastSynced(new Date());
       }
     } catch (err) {
@@ -292,13 +415,17 @@ export const useHealthConnect = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [status, fetchSteps]);
+  }, [status, fetchStepMetrics]);
 
   /**
    * Disconnect (clear local state, user must revoke in Health Connect app)
    */
   const disconnect = useCallback(() => {
     setSteps(null);
+    setDistanceMeters(null);
+    setFlightsClimbed(null);
+    authorizedMetricsRef.current = { distance: false, flightsClimbed: false };
+    setAuthorizedMetrics({ distance: false, flightsClimbed: false });
     setLastSynced(null);
     setStatus(HealthConnectStatus.DISCONNECTED);
     setError(null);
@@ -414,6 +541,10 @@ export const useHealthConnect = () => {
   return {
     status,
     steps,
+    distanceMeters,
+    flightsClimbed,
+    hasDistanceAccess: authorizedMetrics.distance,
+    hasFlightsAccess: authorizedMetrics.flightsClimbed,
     lastSynced,
     isLoading,
     error,

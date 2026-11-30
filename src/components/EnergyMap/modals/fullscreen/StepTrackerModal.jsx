@@ -18,7 +18,7 @@ import {
 import { formatPanelDate } from '../../../../utils/visuals/trackerHelpers';
 import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
-import { getStepCaloriesDetails } from '../../../../utils/calculations/steps';
+import { resolveStepDetailsForDay } from '../../../../utils/calculations/steps';
 import {
   formatDateKeyUtc,
   getTodayDateKey,
@@ -193,6 +193,8 @@ export const StepTrackerModal = ({
   isClosing,
   entries,
   todaySteps,
+  todayDistanceMeters = null,
+  todayFlightsClimbed = null,
   stepGoal,
   onClose,
   onSetGoal,
@@ -203,12 +205,13 @@ export const StepTrackerModal = ({
       stepEntries: state.stepEntries ?? [],
       stepGoal: state.stepGoal ?? 10000,
       userData: state.userData ?? {},
+      cardioTypes: state.cardioTypes ?? {},
     }),
     shallow
   );
   const resolvedEntries = entries ?? store.stepEntries;
   const resolvedStepGoal = stepGoal ?? store.stepGoal;
-  const { weight, height, gender } = store.userData;
+  const { weight, height } = store.userData;
 
   // --- State ---
   const [viewMode, setViewMode] = useState('7d');
@@ -856,14 +859,62 @@ export const StepTrackerModal = ({
 
   const todayStepDetails = useMemo(() => {
     if (!currentStepsValue || !weight || !height) {
-      return { distanceKm: 0, calories: 0 };
+      return { distanceKm: 0, calories: 0, floors: 0 };
     }
-    return getStepCaloriesDetails(currentStepsValue, {
-      weight,
-      height,
-      gender: gender || 'male',
+    const todayKey = getTodayDateKey();
+    const todayEntry = entriesMap[todayKey] ?? null;
+    const latestEntry = sortedEntries.length
+      ? sortedEntries[sortedEntries.length - 1]
+      : null;
+
+    if (todaySteps != null) {
+      const resolvedFlights =
+        todayFlightsClimbed ?? todayEntry?.flightsClimbed ?? null;
+      const details = resolveStepDetailsForDay({
+        steps: todaySteps,
+        stepMetrics: {
+          distanceMeters:
+            todayDistanceMeters ?? todayEntry?.distanceMeters ?? null,
+          flightsClimbed: resolvedFlights,
+        },
+        dateKey: todayKey,
+        userData: store.userData,
+        cardioTypes: store.cardioTypes,
+      });
+      return {
+        ...details,
+        floors:
+          Number(resolvedFlights) > 0 ? Math.round(Number(resolvedFlights)) : 0,
+      };
+    }
+
+    const details = resolveStepDetailsForDay({
+      steps: currentStepsValue,
+      stepEntry: latestEntry,
+      dateKey: latestEntry?.date ?? todayKey,
+      userData: store.userData,
+      cardioTypes: store.cardioTypes,
     });
-  }, [currentStepsValue, weight, height, gender]);
+    const latestFlights = Number(latestEntry?.flightsClimbed);
+    return {
+      ...details,
+      floors:
+        Number.isFinite(latestFlights) && latestFlights > 0
+          ? Math.round(latestFlights)
+          : 0,
+    };
+  }, [
+    currentStepsValue,
+    weight,
+    height,
+    entriesMap,
+    sortedEntries,
+    todaySteps,
+    todayDistanceMeters,
+    todayFlightsClimbed,
+    store.userData,
+    store.cardioTypes,
+  ]);
 
   // Per-window dynamic stat for 30d and 12m
   const pageAverage = useMemo(() => {
@@ -935,14 +986,15 @@ export const StepTrackerModal = ({
     return '';
   }, [viewMode, timeline30d, timeline12m, settledPageIndex]);
 
-  // Aggregated distance & calories for 30d/12m windows
+  // Aggregated distance, floors & calories for 30d/12m windows
   const pageStepDetails = useMemo(() => {
     if (!weight || !height)
-      return { distanceKm: 0, calories: 0, totalSteps: 0 };
+      return { distanceKm: 0, calories: 0, totalSteps: 0, totalFloors: 0 };
     let allEntries = [];
     if (viewMode === '30d') {
       const { days } = timeline30d;
-      if (!days.length) return { distanceKm: 0, calories: 0, totalSteps: 0 };
+      if (!days.length)
+        return { distanceKm: 0, calories: 0, totalSteps: 0, totalFloors: 0 };
       const startIdx = Math.max(
         0,
         Math.min(
@@ -954,7 +1006,8 @@ export const StepTrackerModal = ({
       allEntries = windowDays.filter((d) => d.entry).map((d) => d.entry);
     } else if (viewMode === '12m') {
       const { months } = timeline12m;
-      if (!months.length) return { distanceKm: 0, calories: 0, totalSteps: 0 };
+      if (!months.length)
+        return { distanceKm: 0, calories: 0, totalSteps: 0, totalFloors: 0 };
       const startIdx = Math.max(
         0,
         Math.min(
@@ -968,18 +1021,29 @@ export const StepTrackerModal = ({
     let totalSteps = 0;
     let totalDistance = 0;
     let totalCalories = 0;
+    let totalFloors = 0;
     for (const e of allEntries) {
       const steps = e.steps || 0;
       totalSteps += steps;
-      const details = getStepCaloriesDetails(steps, {
-        weight,
-        height,
-        gender: gender || 'male',
+      const entryFloors = Number(e.flightsClimbed);
+      if (Number.isFinite(entryFloors) && entryFloors > 0) {
+        totalFloors += Math.round(entryFloors);
+      }
+      const details = resolveStepDetailsForDay({
+        stepEntry: e,
+        dateKey: e.date,
+        userData: store.userData,
+        cardioTypes: store.cardioTypes,
       });
       totalDistance += details.distanceKm;
       totalCalories += details.calories;
     }
-    return { distanceKm: totalDistance, calories: totalCalories, totalSteps };
+    return {
+      distanceKm: totalDistance,
+      calories: totalCalories,
+      totalSteps,
+      totalFloors,
+    };
   }, [
     viewMode,
     timeline30d,
@@ -987,7 +1051,8 @@ export const StepTrackerModal = ({
     settledPageIndex,
     weight,
     height,
-    gender,
+    store.userData,
+    store.cardioTypes,
   ]);
 
   // --- Selected slot (drives the selection card + the chart guide line) ---
@@ -1074,14 +1139,60 @@ export const StepTrackerModal = ({
   const panelStepsCount = isMonthSelection
     ? (panelMonth?.entries ?? []).reduce((sum, e) => sum + (e.steps || 0), 0)
     : (panelEntry?.steps ?? 0);
-  const panelStepDetails =
-    weight && height && panelStepsCount > 0
-      ? getStepCaloriesDetails(panelStepsCount, {
-          weight,
-          height,
-          gender: gender || 'male',
-        })
-      : null;
+  const panelStepDetails = useMemo(() => {
+    if (!weight || !height || panelStepsCount <= 0) {
+      return null;
+    }
+    if (isMonthSelection) {
+      let totalDistance = 0;
+      let totalCalories = 0;
+      let totalFloors = 0;
+      for (const e of panelMonth?.entries ?? []) {
+        const entryFloors = Number(e.flightsClimbed);
+        if (Number.isFinite(entryFloors) && entryFloors > 0) {
+          totalFloors += Math.round(entryFloors);
+        }
+        const details = resolveStepDetailsForDay({
+          stepEntry: e,
+          dateKey: e.date,
+          userData: store.userData,
+          cardioTypes: store.cardioTypes,
+        });
+        totalDistance += details.distanceKm;
+        totalCalories += details.calories;
+      }
+      return {
+        distanceKm: totalDistance,
+        calories: totalCalories,
+        floors: totalFloors,
+      };
+    }
+    const details = resolveStepDetailsForDay({
+      stepEntry: panelEntry,
+      steps: panelStepsCount,
+      dateKey: panelEntry?.date ?? panelDate,
+      userData: store.userData,
+      cardioTypes: store.cardioTypes,
+    });
+    const entryFloors = Number(panelEntry?.flightsClimbed);
+    return {
+      ...details,
+      floors:
+        Number.isFinite(entryFloors) && entryFloors > 0
+          ? Math.round(entryFloors)
+          : 0,
+    };
+  }, [
+    weight,
+    height,
+    panelStepsCount,
+    isMonthSelection,
+    panelMonth,
+    panelEntry,
+    panelDate,
+    store.userData,
+    store.cardioTypes,
+  ]);
 
   const graphAnimationClass =
     graphAnimationPhase === 'enter'
@@ -1706,8 +1817,17 @@ export const StepTrackerModal = ({
                   <p className="text-muted text-xs uppercase tracking-wide mb-1">
                     {todaySteps != null ? "Today's Steps" : 'Latest'}
                   </p>
-                  <p className="text-foreground text-2xl font-bold">
-                    {currentStepsDisplay}
+                  <p className="text-foreground text-2xl font-bold flex items-baseline flex-wrap gap-x-1.5">
+                    <span>{currentStepsDisplay}</span>
+                    {todayStepDetails.floors > 0 && (
+                      <span className="text-muted text-base font-medium inline-flex items-baseline gap-1.5">
+                        <span aria-hidden="true">·</span>
+                        <span>
+                          {todayStepDetails.floors.toLocaleString()}{' '}
+                          {todayStepDetails.floors === 1 ? 'floor' : 'floors'}
+                        </span>
+                      </span>
+                    )}
                   </p>
                   <p className="text-muted text-[11px] mt-1">
                     {todaySteps != null
@@ -1819,6 +1939,8 @@ export const StepTrackerModal = ({
                     {pageStepDetails.calories > 0
                       ? `${units.energy.value(pageStepDetails.calories, { grouping: false })} ${units.energy.unit}`
                       : 'from steps'}
+                    {pageStepDetails.totalFloors > 0 &&
+                      ` · ${pageStepDetails.totalFloors.toLocaleString()} ${pageStepDetails.totalFloors === 1 ? 'floor' : 'floors'}`}
                   </p>
                 </div>
               </>
@@ -1952,14 +2074,29 @@ export const StepTrackerModal = ({
                     : ''}
               </p>
               <div className="flex items-end justify-between gap-2 flex-wrap mt-0.5">
-                <p className="text-foreground text-xl font-bold leading-tight">
-                  {isMonthSelection
-                    ? panelMonth?.avg != null
-                      ? `${formatStepCount(panelMonth.avg)} /day`
-                      : 'No entries'
-                    : panelEntry
-                      ? `${panelEntry.steps.toLocaleString()} steps`
-                      : 'No entry'}
+                <p className="text-foreground text-xl font-bold leading-tight flex items-baseline flex-wrap gap-x-1.5">
+                  {isMonthSelection ? (
+                    <span>
+                      {panelMonth?.avg != null
+                        ? `${formatStepCount(panelMonth.avg)} /day`
+                        : 'No entries'}
+                    </span>
+                  ) : panelEntry ? (
+                    <>
+                      <span>{panelEntry.steps.toLocaleString()} steps</span>
+                      {panelStepDetails?.floors > 0 && (
+                        <span className="text-muted text-base font-medium inline-flex items-baseline gap-1.5">
+                          <span aria-hidden="true">·</span>
+                          <span>
+                            {panelStepDetails.floors.toLocaleString()}{' '}
+                            {panelStepDetails.floors === 1 ? 'floor' : 'floors'}
+                          </span>
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <span>No entry</span>
+                  )}
                 </p>
                 <span className="flex items-center gap-2 flex-wrap pb-0.5">
                   {isMonthSelection && panelMonth?.avg != null && (
@@ -1977,6 +2114,12 @@ export const StepTrackerModal = ({
                           { digits: isMonthSelection ? 1 : 2 }
                         )}
                       />
+                      {isMonthSelection && panelStepDetails.floors > 0 && (
+                        <TrackerCardMetric
+                          label="Floors"
+                          value={panelStepDetails.floors.toLocaleString()}
+                        />
+                      )}
                       <TrackerCardMetric
                         label="Burned"
                         value={`${units.energy.value(panelStepDetails.calories, { grouping: false })} ${units.energy.unit}`}

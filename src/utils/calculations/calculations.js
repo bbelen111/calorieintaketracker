@@ -6,11 +6,11 @@ import {
   GOAL_DEFINITIONS,
   isGoalKey,
 } from '../../constants/goals/goalDefinitions.js';
+import { resolveStepDetailsForDay } from './steps.js';
 import {
-  getStepCaloriesDetails,
-  getStepDetails,
-  getStepOverlapFromCardioSessions,
-} from './steps.js';
+  normalizeCustomStepLengthCm,
+  normalizeStepPace,
+} from '../../constants/activity/stepBurn.js';
 import {
   computeAdaptiveThermogenesis,
   resolveAdaptiveThermogenesisMode,
@@ -136,6 +136,8 @@ const normalizeCalculationProfile = (userData = {}) => ({
     DEFAULT_CALCULATION_PROFILE.height
   ),
   gender: userData?.gender === 'female' ? 'female' : 'male',
+  stepPace: normalizeStepPace(userData?.stepPace),
+  customStepLengthCm: normalizeCustomStepLengthCm(userData?.customStepLengthCm),
   bodyFatEntries: Array.isArray(userData?.bodyFatEntries)
     ? userData.bodyFatEntries
     : [],
@@ -646,36 +648,20 @@ const getTotalTrainingBurnFromSessions = (
 
 const resolveStepDetailsForBreakdown = ({
   steps,
+  stepMetrics,
+  dateKey,
   normalizedUserData,
   cardioSessions,
   cardioTypes,
-}) => {
-  const baseStepDetails = getStepDetails(steps, normalizedUserData);
-  const stepOverlap = getStepOverlapFromCardioSessions({
-    estimatedSteps: baseStepDetails.estimatedSteps,
+}) =>
+  resolveStepDetailsForDay({
+    steps,
+    stepMetrics,
+    dateKey,
+    userData: normalizedUserData,
     cardioSessions,
     cardioTypes,
   });
-  const adjustedStepCalorieDetails = getStepCaloriesDetails(
-    stepOverlap.remainingEstimatedSteps,
-    normalizedUserData
-  );
-
-  return {
-    ...baseStepDetails,
-    ...adjustedStepCalorieDetails,
-    calories: Math.round(adjustedStepCalorieDetails.calories),
-    estimatedSteps: stepOverlap.remainingEstimatedSteps,
-    originalEstimatedSteps: stepOverlap.originalEstimatedSteps,
-    deductedSteps: stepOverlap.deductedSteps,
-    rawDeductedSteps: stepOverlap.rawDeductedSteps,
-    remainingEstimatedSteps: stepOverlap.remainingEstimatedSteps,
-    stepOverlapSessionsCount: stepOverlap.stepOverlapSessionsCount,
-    stepOverlapApplicableSessionsCount:
-      stepOverlap.stepOverlapApplicableSessionsCount,
-    stepOverlapSessions: stepOverlap.sessionDetails,
-  };
-};
 
 const resolveCardioDetails = ({
   cardioSessions,
@@ -936,6 +922,7 @@ const resolveEpocDetails = ({
 
 export const calculateCalorieBreakdown = ({
   steps,
+  stepMetrics,
   isTrainingDay,
   userData,
   bmr,
@@ -972,6 +959,8 @@ export const calculateCalorieBreakdown = ({
   );
   const stepDetails = resolveStepDetailsForBreakdown({
     steps,
+    stepMetrics,
+    dateKey: resolvedDateKey,
     normalizedUserData,
     cardioSessions,
     cardioTypes,
@@ -1229,6 +1218,7 @@ export const buildDisplayTefContext = (userData, options = {}) =>
  */
 export const calculateGoalSeededBreakdown = ({
   steps,
+  stepMetrics,
   isTrainingDay,
   userData,
   bmr,
@@ -1242,6 +1232,7 @@ export const calculateGoalSeededBreakdown = ({
 }) => {
   let breakdown = calculateCalorieBreakdown({
     steps,
+    stepMetrics,
     isTrainingDay,
     userData,
     bmr,
@@ -1266,6 +1257,7 @@ export const calculateGoalSeededBreakdown = ({
 
       breakdown = calculateCalorieBreakdown({
         steps,
+        stepMetrics,
         isTrainingDay,
         userData,
         bmr,

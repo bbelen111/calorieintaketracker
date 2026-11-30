@@ -33,8 +33,8 @@ const ALLOWED = {
   'src/components/EnergyMap/modals/info/FfmiInfoModal.jsx': [
     'FFMI = lean mass (kg) ÷ height (m)²',
   ],
-  // The last one is the stride length shown to miles users.
-  [SI_BREAKDOWN]: ['kcal (', 'kcal', 'kg', 'kg', 'ft'],
+  // Equations defined in kcal and kg; converted values are appended.
+  [SI_BREAKDOWN]: ['kcal (', 'kcal', 'kg', 'kg'],
   // The ounce food unit itself, offered whatever the preference.
   'src/components/EnergyMap/modals/pickers/FoodPortionModal.jsx': ['oz'],
   // The kcal field and its label; kJ users get their own picker.

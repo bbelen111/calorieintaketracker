@@ -108,6 +108,8 @@ export const StepRangesModal = ({
       weight: state.userData?.weight,
       height: state.userData?.height,
       gender: state.userData?.gender,
+      stepPace: state.userData?.stepPace,
+      customStepLengthCm: state.userData?.customStepLengthCm,
       addStepRange: state.addStepRange,
       removeStepRange: state.removeStepRange,
       setStepRanges: state.setStepRanges,
@@ -139,8 +141,16 @@ export const StepRangesModal = ({
       weight: store.weight,
       height: store.height,
       gender: store.gender,
+      stepPace: store.stepPace,
+      customStepLengthCm: store.customStepLengthCm,
     }),
-    [store.weight, store.height, store.gender]
+    [
+      store.weight,
+      store.height,
+      store.gender,
+      store.stepPace,
+      store.customStepLengthCm,
+    ]
   );
 
   const [activeView, setActiveView] = useState('ranges');

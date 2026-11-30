@@ -551,7 +551,7 @@ describe('useHealthConnect', () => {
   });
 
   describe('permission scope request', () => {
-    it('keeps read + write scope on Android (unchanged behaviour)', async () => {
+    it('requests steps, distance, and flights read plus steps write on Android', async () => {
       const { result } = renderHealth();
       await waitFor(() =>
         expect(result.current.status).toBe(HealthConnectStatus.CONNECTED)
@@ -565,11 +565,11 @@ describe('useHealthConnect', () => {
       });
 
       expect(HealthMock.requestAuthorization).toHaveBeenCalledWith({
-        read: ['steps'],
+        read: ['steps', 'distance', 'flightsClimbed'],
         write: ['steps'],
       });
       expect(HealthMock.checkAuthorization).toHaveBeenCalledWith({
-        read: ['steps'],
+        read: ['steps', 'distance', 'flightsClimbed'],
         write: ['steps'],
       });
     });
@@ -589,11 +589,92 @@ describe('useHealthConnect', () => {
       // A write scope on iOS would demand NSHealthUpdateUsageDescription plus the
       // HealthKit share entitlement, neither of which the app ships.
       expect(HealthMock.requestAuthorization).toHaveBeenCalledWith({
-        read: ['steps'],
+        read: ['steps', 'distance', 'flightsClimbed'],
       });
       expect(HealthMock.checkAuthorization).toHaveBeenCalledWith({
-        read: ['steps'],
+        read: ['steps', 'distance', 'flightsClimbed'],
       });
+    });
+  });
+
+  describe('optional walking distance and flights climbed sync', () => {
+    it('syncs source-aligned distance and flights alongside steps when authorized', async () => {
+      HealthMock.checkAuthorization.mockResolvedValue({
+        readAuthorized: ['steps', 'distance', 'flightsClimbed'],
+        writeAuthorized: ['steps'],
+      });
+      HealthMock.readSamples.mockImplementation(async ({ dataType }) => {
+        if (dataType === 'steps') {
+          return {
+            samples: [
+              { sourceId: 'watch', value: 8000 },
+              { sourceId: 'phone', value: 3000 },
+            ],
+          };
+        }
+        if (dataType === 'distance') {
+          return {
+            samples: [
+              { sourceId: 'watch', value: 5800 },
+              { sourceId: 'phone', value: 9000 },
+            ],
+          };
+        }
+        if (dataType === 'flightsClimbed') {
+          return {
+            samples: [{ sourceId: 'watch', value: 14 }],
+          };
+        }
+        return { samples: [] };
+      });
+
+      const { result } = renderHealth();
+
+      await waitFor(() => expect(result.current.steps).toBe(8000));
+      expect(result.current.distanceMeters).toBe(5800);
+      expect(result.current.flightsClimbed).toBe(14);
+      expect(result.current.hasDistanceAccess).toBe(true);
+      expect(result.current.hasFlightsAccess).toBe(true);
+    });
+
+    it('stays connected and skips optional reads when only steps is granted', async () => {
+      HealthMock.checkAuthorization.mockResolvedValue({
+        readAuthorized: ['steps'],
+        writeAuthorized: [],
+      });
+      HealthMock.readSamples.mockResolvedValue({
+        samples: [{ sourceId: 'phone', value: 4500 }],
+      });
+
+      const { result } = renderHealth();
+
+      await waitFor(() => expect(result.current.steps).toBe(4500));
+      expect(result.current.status).toBe(HealthConnectStatus.CONNECTED);
+      expect(result.current.distanceMeters).toBeNull();
+      expect(result.current.flightsClimbed).toBeNull();
+      expect(result.current.hasDistanceAccess).toBe(false);
+      expect(result.current.hasFlightsAccess).toBe(false);
+      expect(HealthMock.readSamples).toHaveBeenCalledTimes(1);
+    });
+
+    it('degrades optional distance and flights errors to null without breaking steps', async () => {
+      HealthMock.checkAuthorization.mockResolvedValue({
+        readAuthorized: ['steps', 'distance', 'flightsClimbed'],
+        writeAuthorized: [],
+      });
+      HealthMock.readSamples.mockImplementation(async ({ dataType }) => {
+        if (dataType === 'steps') {
+          return { samples: [{ sourceId: 'phone', value: 6200 }] };
+        }
+        throw new Error(`${dataType} unavailable`);
+      });
+
+      const { result } = renderHealth();
+
+      await waitFor(() => expect(result.current.steps).toBe(6200));
+      expect(result.current.status).toBe(HealthConnectStatus.CONNECTED);
+      expect(result.current.distanceMeters).toBeNull();
+      expect(result.current.flightsClimbed).toBeNull();
     });
   });
 

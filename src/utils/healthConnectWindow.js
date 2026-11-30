@@ -101,6 +101,80 @@ export const toLocalDateKey = (value) => {
 };
 
 /**
+ * Aggregate Health Connect / HealthKit quantity samples by source, picking the
+ * single source with the highest total so overlapping apps (e.g. Samsung Health
+ * + Google Fit, or iPhone + Apple Watch) are never double-counted.
+ *
+ * @param {{ samples?: Array<{ value?: number|string, count?: number|string, sourceId?: string, sourceName?: string }> }} result
+ * @returns {{ total: number, sourceKey: string | null, bySource: Record<string, number>, hasSamples: boolean }}
+ */
+export const aggregateQuantityBySourceDetailed = (result) => {
+  if (!result?.samples || !Array.isArray(result.samples)) {
+    return { total: 0, sourceKey: null, bySource: {}, hasSamples: false };
+  }
+
+  const bySource = {};
+  let hasSamples = false;
+
+  result.samples.forEach((sample) => {
+    const rawValue =
+      sample?.value !== undefined && sample?.value !== null
+        ? Number(sample.value)
+        : Number(sample?.count);
+    if (!Number.isFinite(rawValue) || rawValue < 0) {
+      return;
+    }
+
+    hasSamples = true;
+    const sourceKey = sample.sourceId || sample.sourceName || 'unknown';
+    bySource[sourceKey] = (bySource[sourceKey] || 0) + rawValue;
+  });
+
+  let bestSourceKey = null;
+  let bestTotal = 0;
+  Object.entries(bySource).forEach(([sourceKey, total]) => {
+    if (bestSourceKey === null || total > bestTotal) {
+      bestSourceKey = sourceKey;
+      bestTotal = total;
+    }
+  });
+
+  return {
+    total: bestTotal,
+    sourceKey: bestSourceKey,
+    bySource,
+    hasSamples,
+  };
+};
+
+/**
+ * Resolve a quantity total (e.g. distance or flights climbed), preferring the
+ * same recording source that won for steps so watch steps are not paired with
+ * phone-only distance when watch distance exists. Returns `null` when no
+ * samples are present.
+ */
+export const resolveQuantityForPreferredSource = (
+  result,
+  preferredSourceKey = null
+) => {
+  const { total, bySource, hasSamples } =
+    aggregateQuantityBySourceDetailed(result);
+  if (!hasSamples) {
+    return null;
+  }
+
+  if (
+    preferredSourceKey &&
+    Number.isFinite(bySource[preferredSourceKey]) &&
+    bySource[preferredSourceKey] > 0
+  ) {
+    return bySource[preferredSourceKey];
+  }
+
+  return total;
+};
+
+/**
  * Aggregate Health Connect step samples, deduping across multiple sources.
  *
  * Health Connect may return overlapping records from several apps
@@ -110,25 +184,5 @@ export const toLocalDateKey = (value) => {
  * @param {{ samples?: Array<{ value?: number|string, count?: number|string, sourceId?: string, sourceName?: string }> }} result
  * @returns {number} The max step total from a single source (0 if none).
  */
-export const aggregateStepsBySource = (result) => {
-  if (!result?.samples || !Array.isArray(result.samples)) {
-    return 0;
-  }
-
-  const stepsBySource = {};
-
-  result.samples.forEach((sample) => {
-    // Health Connect may return steps in 'value' or 'count' field
-    const stepValue = Number(sample.value) || Number(sample.count) || 0;
-    // Use sourceId (package name) or sourceName as the grouping key, fallback to 'unknown'
-    const sourceKey = sample.sourceId || sample.sourceName || 'unknown';
-
-    if (!stepsBySource[sourceKey]) {
-      stepsBySource[sourceKey] = 0;
-    }
-    stepsBySource[sourceKey] += stepValue;
-  });
-
-  // Take the maximum steps from any single source
-  return Math.max(0, ...Object.values(stepsBySource));
-};
+export const aggregateStepsBySource = (result) =>
+  aggregateQuantityBySourceDetailed(result).total;

@@ -129,4 +129,46 @@ describe('CalorieBreakdownModal', () => {
     await user.click(neatButton);
     expect(neatButton).toHaveAttribute('aria-expanded', 'false');
   });
+
+  it('displays net step burn, Step length, synced distance, and floors breakdown', async () => {
+    const user = userEvent.setup();
+    renderModal({
+      breakdown: {
+        ...BREAKDOWN_FIXTURE,
+        estimatedSteps: 10000,
+        stepCalories: 288,
+        stepDetails: {
+          estimatedSteps: 10000,
+          weightKg: 75,
+          stepLengthMeters: 0.65,
+          stepLengthSource: 'synced',
+          stepPace: 'normal',
+          stepPaceLabel: 'Normal',
+          distanceSource: 'synced',
+          distanceKm: 6.5,
+          distanceMiles: 6.5 / 1.609344,
+          stepsPerKm: 1538.46,
+          stepsPerMile: 2475.9,
+          caloriesPerKm: 39.75,
+          caloriesPerMile: 63.97,
+          walkingCalories: 258.4,
+          flightsClimbed: 17,
+          elevationCalories: 29.3,
+          calories: 288,
+        },
+      },
+    });
+
+    await user.click(screen.getByRole('button', { name: /^Steps \(/i }));
+
+    expect(
+      screen.getByText(/Net calories burned above resting metabolism/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Synced distance: 6\.50 km/)).toBeInTheDocument();
+    expect(screen.getByText(/Floors: 17 floors/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Step length: 0\.65 m \(from distance\)/)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Stride length/i)).toBeNull();
+  });
 });

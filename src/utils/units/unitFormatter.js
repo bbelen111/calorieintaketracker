@@ -12,6 +12,10 @@ import {
   DEFAULT_UNIT_PREFERENCES,
   normalizeUnitPreferences,
 } from '../../constants/units/units.js';
+import {
+  STEP_LENGTH_MAX_CM,
+  STEP_LENGTH_MIN_CM,
+} from '../../constants/activity/stepBurn.js';
 import { formatOne } from '../formatting/format.js';
 import { MAX_WEIGHT_KG, MIN_WEIGHT_KG } from '../measurements/weight.js';
 import { HEIGHT_MAX, HEIGHT_MIN } from '../measurements/profile.js';
@@ -20,6 +24,7 @@ export const KG_PER_LB = 0.45359237;
 export const LB_PER_STONE = 14;
 export const CM_PER_INCH = 2.54;
 export const INCHES_PER_FOOT = 12;
+export const FEET_PER_METRE = 3.28084;
 export const KM_PER_MILE = 1.609344;
 export const GRAMS_PER_OUNCE = 28.349523125;
 export const KJ_PER_KCAL = 4.184;
@@ -252,6 +257,7 @@ const createHeight = (unit) => {
 
 const createDistance = (unit) => {
   const kmPerUnit = unit === 'mi' ? KM_PER_MILE : 1;
+  const speedUnit = unit === 'mi' ? 'mph' : 'km/h';
 
   const toNumber = (km) => {
     const numeric = toFinite(km);
@@ -260,6 +266,7 @@ const createDistance = (unit) => {
 
   return {
     unit,
+    speedUnit,
     kmPerUnit,
     toNumber,
     format: (km, { digits = 1, fallback = DASH } = {}) => {
@@ -268,6 +275,94 @@ const createDistance = (unit) => {
         ? fallback
         : `${converted.toFixed(digits)} ${unit}`;
     },
+    formatSpeed: (kmh, { digits = 1, fallback = DASH } = {}) => {
+      const converted = toNumber(kmh);
+      return converted == null
+        ? fallback
+        : `${converted.toFixed(digits)} ${speedUnit}`;
+    },
+  };
+};
+
+// --- Step length -------------------------------------------------------------
+
+const createStepLength = (distanceUnit) => {
+  const isImperial = distanceUnit === 'mi';
+  const unit = isImperial ? 'in' : 'cm';
+  const pickerStep = isImperial ? 0.5 : 1;
+
+  const toNumber = (cm) => {
+    const numeric = toFinite(cm);
+    return numeric == null
+      ? null
+      : isImperial
+        ? numeric / CM_PER_INCH
+        : numeric;
+  };
+
+  const toPicker = (cm) => {
+    const converted = toNumber(cm);
+    if (converted == null) {
+      return null;
+    }
+    return isImperial ? Math.round(converted * 2) / 2 : Math.round(converted);
+  };
+
+  const fromPicker = (picked, originalCm = null) => {
+    const numeric = toFinite(picked);
+    const original = toFinite(originalCm);
+    if (numeric == null) {
+      return original;
+    }
+    if (original != null && toPicker(original) === numeric) {
+      return original;
+    }
+    const cm = isImperial ? numeric * CM_PER_INCH : numeric;
+    return roundTo(
+      Math.min(Math.max(cm, STEP_LENGTH_MIN_CM), STEP_LENGTH_MAX_CM),
+      1
+    );
+  };
+
+  const format = (cm, { fallback = DASH } = {}) => {
+    const converted = toNumber(cm);
+    if (converted == null) {
+      return fallback;
+    }
+    const text = isImperial
+      ? trimOne(converted)
+      : String(Math.round(converted));
+    return `${text} ${unit}`;
+  };
+
+  /** Compact length from metres for equation footers (`0.73 m` vs `2.38 ft`). */
+  const formatMeters = (meters, { digits = 2, fallback = DASH } = {}) => {
+    const numeric = toFinite(meters);
+    if (numeric == null) {
+      return fallback;
+    }
+    return isImperial
+      ? `${(numeric * FEET_PER_METRE).toFixed(digits)} ft`
+      : `${numeric.toFixed(digits)} m`;
+  };
+
+  return {
+    unit,
+    isImperial,
+    pickerStep,
+    pickerRange: {
+      min: isImperial
+        ? Math.ceil((STEP_LENGTH_MIN_CM / CM_PER_INCH) * 2) / 2
+        : STEP_LENGTH_MIN_CM,
+      max: isImperial
+        ? Math.floor((STEP_LENGTH_MAX_CM / CM_PER_INCH) * 2) / 2
+        : STEP_LENGTH_MAX_CM,
+    },
+    toNumber,
+    toPicker,
+    fromPicker,
+    format,
+    formatMeters,
   };
 };
 
@@ -446,6 +541,7 @@ const build = (preferences) =>
     bodyWeight: createBodyWeight(preferences.bodyWeight),
     height: createHeight(preferences.height),
     distance: createDistance(preferences.distance),
+    stepLength: createStepLength(preferences.distance),
     food: createFoodUnit(preferences.foodWeight),
     energy: createEnergy(preferences.energy),
   });

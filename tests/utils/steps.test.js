@@ -7,6 +7,7 @@ import {
   areStepRangesEquivalent,
   buildStepRangeLabel,
   compareStepRanges,
+  estimateSessionStepsFromCardio,
   findActiveStepRangePreset,
   findMatchingStepRange,
   formatCompactStepCount,
@@ -18,8 +19,17 @@ import {
   isStepBasedCardioType,
   isStepGoalMatchedByRange,
   resolveClosestStepRange,
+  resolveStepDetailsForDay,
   sortAndDedupeStepRanges,
 } from '../../src/utils/calculations/steps.js';
+import {
+  DEFAULT_STEP_PACE,
+  estimateAutoStepLengthCm,
+  normalizeCustomStepLengthCm,
+  normalizeFlightsClimbed,
+  normalizeStepPace,
+  normalizeSyncedDistanceMeters,
+} from '../../src/constants/activity/stepBurn.js';
 import { getDefaultEnergyMapData } from '../../src/utils/data/storage.js';
 
 test('getStepDetails keeps rounded calories value', () => {
@@ -263,4 +273,172 @@ test('resolveClosestStepRange preserves exact/equivalent matches and remaps clea
   // Empty / missing fallbacks
   assert.equal(resolveClosestStepRange([], '12k'), null);
   assert.equal(resolveClosestStepRange(everyday, ''), '<6k');
+});
+
+test('net walking model scales sensibly across casual, normal, and brisk paces', () => {
+  const base = { weight: 75, height: 175, gender: 'male' };
+  const casual = getStepCaloriesDetails(10000, { ...base, stepPace: 'casual' });
+  const normal = getStepCaloriesDetails(10000, { ...base, stepPace: 'normal' });
+  const brisk = getStepCaloriesDetails(10000, { ...base, stepPace: 'brisk' });
+
+  assert.equal(normal.burnModel, 'net');
+  assert.equal(normal.stepPace, DEFAULT_STEP_PACE);
+  assert.ok(casual.calories < normal.calories);
+  assert.ok(normal.calories < brisk.calories);
+  assert.ok(casual.stepLengthMeters < normal.stepLengthMeters);
+  assert.ok(normal.stepLengthMeters < brisk.stepLengthMeters);
+  // Net burn for 75 kg / 175 cm at 10k normal steps sits near ~289 kcal (not ~425 gross).
+  assert.ok(normal.calories > 270 && normal.calories < 310);
+});
+
+test('customStepLengthCm overrides auto step length and invalid values fall back to auto', () => {
+  const auto = getStepCaloriesDetails(10000, {
+    weight: 75,
+    height: 175,
+    gender: 'male',
+    stepPace: 'normal',
+  });
+  const custom = getStepCaloriesDetails(10000, {
+    weight: 75,
+    height: 175,
+    gender: 'male',
+    stepPace: 'normal',
+    customStepLengthCm: 80,
+  });
+
+  assert.equal(auto.stepLengthSource, 'estimated');
+  assert.equal(custom.stepLengthSource, 'custom');
+  assert.equal(custom.stepLengthMeters, 0.8);
+  assert.equal(custom.distanceKm, 8);
+  assert.ok(custom.calories > auto.calories);
+
+  assert.equal(normalizeCustomStepLengthCm(30), null);
+  assert.equal(normalizeCustomStepLengthCm(150), null);
+  assert.equal(normalizeCustomStepLengthCm(72.44), 72.4);
+  assert.equal(normalizeStepPace('BRISK'), 'brisk');
+  assert.equal(normalizeStepPace('unknown'), DEFAULT_STEP_PACE);
+  assert.ok(estimateAutoStepLengthCm({ height: 175, gender: 'male' }) > 70);
+});
+
+test('synced distance overrides estimated distance when plausible and rejects polluted records', () => {
+  const profile = { weight: 75, height: 175, gender: 'male' };
+
+  // Valid ambulatory distance: 6.4 km for 10,000 steps (0.64 m/step, inside [0.44, 1.225] m).
+  const validSynced = getStepCaloriesDetails(10000, profile, {
+    distanceMeters: 6400,
+  });
+  assert.equal(validSynced.distanceSource, 'synced');
+  assert.equal(validSynced.stepLengthSource, 'synced');
+  assert.equal(validSynced.syncedDistanceRejected, false);
+  assert.equal(validSynced.distanceKm, 6.4);
+  assert.equal(validSynced.stepLengthMeters, 0.64);
+
+  // Polluted DistanceRecord (e.g. 40 km bike ride with 2,000 steps -> 20 m/step).
+  const polluted = getStepCaloriesDetails(2000, profile, {
+    distanceMeters: 40000,
+  });
+  assert.equal(polluted.distanceSource, 'estimated');
+  assert.equal(polluted.syncedDistanceRejected, true);
+  assert.ok(polluted.distanceKm < 2);
+
+  assert.equal(normalizeSyncedDistanceMeters(-5), null);
+  assert.equal(normalizeSyncedDistanceMeters(500_000), null);
+});
+
+test('flights climbed adds net vertical elevation calories and zeros out at zero steps', () => {
+  const profile = { weight: 80, height: 180, gender: 'male' };
+  const flat = getStepCaloriesDetails(8000, profile);
+  const hilly = getStepCaloriesDetails(8000, profile, { flightsClimbed: 20 });
+  const zeroSteps = getStepCaloriesDetails(0, profile, { flightsClimbed: 20 });
+
+  assert.equal(hilly.flightsClimbed, 20);
+  assert.ok(hilly.elevationCalories > 30 && hilly.elevationCalories < 45);
+  assert.equal(hilly.calories, hilly.walkingCalories + hilly.elevationCalories);
+  assert.ok(hilly.calories > flat.calories);
+  assert.equal(zeroSteps.calories, 0);
+  assert.equal(zeroSteps.elevationCalories, 0);
+  assert.equal(normalizeFlightsClimbed(9999), 500);
+});
+
+test('HR cardio overlap scales cadence from the user HR profile rather than hardcoded 140 bpm', () => {
+  const types = {
+    road_run: { label: 'Road Running', ambulatory: true, cadence: 164 },
+  };
+  const session = {
+    id: 'run-1',
+    date: '2026-03-10',
+    type: 'road_run',
+    duration: 30,
+    effortType: 'heartRate',
+    averageHeartRate: 150,
+    stepOverlapEnabled: true,
+  };
+
+  // Older runner (age 60, max ~160): 150 bpm is very hard -> higher cadence multiplier.
+  const olderSteps = estimateSessionStepsFromCardio(session, types, {
+    age: 60,
+    heartRateEntries: [],
+  });
+  // Young runner (age 20, max ~200): 150 bpm is moderate -> lower cadence multiplier.
+  const youngerSteps = estimateSessionStepsFromCardio(session, types, {
+    age: 20,
+    heartRateEntries: [],
+  });
+
+  assert.ok(olderSteps > youngerSteps);
+});
+
+test('resolveStepDetailsForDay scales synced metrics on overlap and ignores them when stepMetrics is null', () => {
+  const userData = {
+    age: 30,
+    weight: 75,
+    height: 175,
+    gender: 'male',
+    stepPace: 'normal',
+    stepEntries: [
+      {
+        date: '2026-03-10',
+        steps: 10000,
+        source: 'healthConnect',
+        distanceMeters: 6500,
+        flightsClimbed: 20,
+      },
+    ],
+    cardioSessions: [
+      {
+        id: 'c1',
+        date: '2026-03-10',
+        type: 'treadmill_walk',
+        duration: 30,
+        intensity: 'moderate',
+        effortType: 'intensity',
+        stepOverlapEnabled: true,
+      },
+    ],
+  };
+  const cardioTypes = {
+    treadmill_walk: { label: 'Treadmill Walk', ambulatory: true, cadence: 118 },
+  };
+
+  const dayActual = resolveStepDetailsForDay({
+    steps: 10000,
+    dateKey: '2026-03-10',
+    userData,
+    cardioTypes,
+  });
+  assert.equal(dayActual.distanceSource, 'synced');
+  assert.ok(dayActual.deductedSteps > 0);
+  assert.ok(dayActual.flightsClimbed > 0 && dayActual.flightsClimbed < 20);
+  assert.ok(dayActual.distanceKm < 6.5);
+
+  // Hypothetical estimator (`stepMetrics: null`) must NOT borrow today's synced distance or flights.
+  const hypothetical = resolveStepDetailsForDay({
+    steps: 10000,
+    stepMetrics: null,
+    dateKey: '2026-03-10',
+    userData,
+    cardioTypes,
+  });
+  assert.equal(hypothetical.distanceSource, 'estimated');
+  assert.equal(hypothetical.flightsClimbed, 0);
 });

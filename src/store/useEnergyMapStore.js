@@ -20,6 +20,12 @@ import {
 } from '../utils/calculations/steps.js';
 import { clampCustomActivityMultiplier } from '../constants/activity/activityPresets.js';
 import {
+  normalizeCustomStepLengthCm,
+  normalizeFlightsClimbed,
+  normalizeStepPace,
+  normalizeSyncedDistanceMeters,
+} from '../constants/activity/stepBurn.js';
+import {
   getDefaultEnergyMapData,
   loadEnergyMapData,
   replaceEnergyMapData,
@@ -823,6 +829,18 @@ export const useEnergyMapStore = createWithEqualityFn(
             : { ...prev, vo2MaxCustom: next };
         }
 
+        if (field === 'stepPace') {
+          const next = normalizeStepPace(value);
+          return next === prev.stepPace ? prev : { ...prev, stepPace: next };
+        }
+
+        if (field === 'customStepLengthCm') {
+          const next = normalizeCustomStepLengthCm(value);
+          return next === prev.customStepLengthCm
+            ? prev
+            : { ...prev, customStepLengthCm: next };
+        }
+
         // Home hero: the pill and the two tiles never show the same metric.
         // Picking a metric another slot already shows swaps the two; Body Fat
         // and Resting HR are refused while their tracking is off. The slots are
@@ -872,9 +890,14 @@ export const useEnergyMapStore = createWithEqualityFn(
         return { ...prev, [field]: value };
       });
 
-      // Max HR / VO2 max reprice today's HR sessions + EPOC; keep today's
-      // snapshot (header TDEE, ledger) in step.
-      if (field === 'maxHeartRateCustom' || field === 'vo2MaxCustom') {
+      // Max HR / VO2 max reprice today's HR sessions + EPOC; step pace / custom
+      // step length reprice today's step burn. Keep today's snapshot in step.
+      if (
+        field === 'maxHeartRateCustom' ||
+        field === 'vo2MaxCustom' ||
+        field === 'stepPace' ||
+        field === 'customStepLengthCm'
+      ) {
         get().upsertDailySnapshot(getTodayDateKey());
       }
     },
@@ -1290,6 +1313,7 @@ export const useEnergyMapStore = createWithEqualityFn(
       const { userData, bmr, cardioTypes, trainingTypes } = get();
       return calculateCalorieBreakdown({
         steps,
+        stepMetrics: options?.stepMetrics,
         isTrainingDay,
         userData,
         bmr,
@@ -1310,6 +1334,7 @@ export const useEnergyMapStore = createWithEqualityFn(
       // so the recorded snapshot TDEE and the live target breakdown cannot drift.
       const breakdown = calculateGoalSeededBreakdown({
         steps,
+        stepMetrics: options?.stepMetrics,
         isTrainingDay,
         userData,
         bmr,
@@ -1560,7 +1585,13 @@ export const useEnergyMapStore = createWithEqualityFn(
       });
     },
 
-    saveStepEntry: ({ date, steps, source = 'healthConnect' }) => {
+    saveStepEntry: ({
+      date,
+      steps,
+      source = 'healthConnect',
+      distanceMeters,
+      flightsClimbed,
+    }) => {
       const normalizedDate = normalizeDateKey(date);
       const sanitizedSteps =
         Number.isFinite(steps) && steps >= 0 ? Math.round(steps) : 0;
@@ -1569,20 +1600,49 @@ export const useEnergyMapStore = createWithEqualityFn(
         return;
       }
 
+      const sanitizedDistance = normalizeSyncedDistanceMeters(distanceMeters);
+      const sanitizedFlights = normalizeFlightsClimbed(flightsClimbed);
+
+      const nextEntry = {
+        date: normalizedDate,
+        steps: sanitizedSteps,
+        source,
+      };
+      if (sanitizedDistance != null) {
+        nextEntry.distanceMeters = sanitizedDistance;
+      }
+      if (sanitizedFlights != null && sanitizedFlights > 0) {
+        nextEntry.flightsClimbed = sanitizedFlights;
+      }
+
+      let changed = false;
       updateUserData(set, get, (prev) => {
         const existingEntries = Array.isArray(prev.stepEntries)
           ? prev.stepEntries
           : [];
 
+        const existingForDate = existingEntries.find(
+          (entry) => normalizeDateKey(entry?.date) === normalizedDate
+        );
+        if (
+          existingForDate &&
+          existingForDate.steps === nextEntry.steps &&
+          existingForDate.source === nextEntry.source &&
+          (existingForDate.distanceMeters ?? null) ===
+            (nextEntry.distanceMeters ?? null) &&
+          (existingForDate.flightsClimbed ?? null) ===
+            (nextEntry.flightsClimbed ?? null)
+        ) {
+          return prev;
+        }
+
+        changed = true;
         // Remove any existing entry for the same date
         const filtered = existingEntries.filter(
           (entry) => normalizeDateKey(entry?.date) !== normalizedDate
         );
 
-        const nextEntries = sortStepEntries([
-          ...filtered,
-          { date: normalizedDate, steps: sanitizedSteps, source },
-        ]);
+        const nextEntries = sortStepEntries([...filtered, nextEntry]);
 
         return {
           ...prev,
@@ -1590,7 +1650,9 @@ export const useEnergyMapStore = createWithEqualityFn(
         };
       });
 
-      get().upsertDailySnapshot(normalizedDate);
+      if (changed) {
+        get().upsertDailySnapshot(normalizedDate);
+      }
     },
 
     setStepGoal: (goal) => {

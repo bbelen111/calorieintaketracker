@@ -151,4 +151,27 @@ describe('StepTrackerModal selection card', () => {
     expect(within(card).queryByText('vs prev')).toBeNull();
     expect(within(card).queryByText('vs 7d avg')).toBeNull();
   });
+
+  it('shows floors inline in the Today/Latest headline and day selection card only when > 0', async () => {
+    const user = userEvent.setup();
+    const entriesWithFloors = [
+      { date: '2026-01-01', steps: 9000 },
+      { date: '2026-01-02', steps: 8000, flightsClimbed: 0 },
+      { date: '2026-01-03', steps: 12500, flightsClimbed: 14 },
+    ];
+    const { baseElement } = renderModal({ entries: entriesWithFloors });
+
+    expect(screen.getByText('14 floors')).toBeInTheDocument();
+
+    const bars = baseElement.querySelectorAll('svg g.cursor-pointer');
+    // Tap the day with 14 floors -> headline shows "12,500 steps · 14 floors"
+    await user.click(bars[bars.length - 1]);
+    const card = screen.getByRole('status', { name: 'Selected day steps' });
+    expect(within(card).getByText('12,500 steps')).toBeInTheDocument();
+    expect(within(card).getByText('14 floors')).toBeInTheDocument();
+
+    // Tap a day without floors -> no floor text in the selection card
+    await user.click(bars[bars.length - 2]);
+    expect(within(card).queryByText(/floor/i)).toBeNull();
+  });
 });

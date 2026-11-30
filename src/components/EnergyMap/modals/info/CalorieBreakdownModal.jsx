@@ -8,8 +8,6 @@ import { formatDateLabel } from '../../../../utils/measurements/weight';
 import { useUnits } from '../../../../hooks/useUnits';
 import { KM_PER_MILE } from '../../../../utils/units/unitFormatter';
 
-const FEET_PER_METRE = 3.28084;
-
 export const CalorieBreakdownModal = ({
   isOpen,
   isClosing,
@@ -65,11 +63,17 @@ export const CalorieBreakdownModal = ({
   };
   const stepDetails = breakdown.stepDetails ?? {};
   // Step math is linear, so it converts whole into the chosen distance unit.
-  const { distance, bodyWeight } = units;
+  const { distance, bodyWeight, stepLength } = units;
   const milesToUnit = KM_PER_MILE / distance.kmPerUnit;
-  const stepDistance = stepDetails.distanceMiles * milesToUnit;
-  const stepsPerUnit = stepDetails.stepsPerMile / milesToUnit;
-  const caloriesPerUnit = stepDetails.caloriesPerMile / milesToUnit;
+  const stepDistance = Number.isFinite(stepDetails.distanceKm)
+    ? distance.toNumber(stepDetails.distanceKm)
+    : stepDetails.distanceMiles * milesToUnit;
+  const stepsPerUnit = Number.isFinite(stepDetails.stepsPerKm)
+    ? stepDetails.stepsPerKm * distance.kmPerUnit
+    : stepDetails.stepsPerMile / milesToUnit;
+  const caloriesPerUnit = Number.isFinite(stepDetails.caloriesPerKm)
+    ? stepDetails.caloriesPerKm * distance.kmPerUnit
+    : stepDetails.caloriesPerMile / milesToUnit;
   const { energy } = units;
   const kcalText = (value) => `${energy.value(value)} ${energy.unit}`;
   const roundedText = (value) =>
@@ -81,10 +85,22 @@ export const CalorieBreakdownModal = ({
     energy.isKj
       ? `${value.toLocaleString()} kcal (${energy.format(value)})`
       : `${value.toLocaleString()} kcal`;
-  const strideText =
-    distance.unit === 'mi'
-      ? `${formatNumber(stepDetails.strideLengthMeters * FEET_PER_METRE, 2)} ft`
-      : `${formatNumber(stepDetails.strideLengthMeters, 2)} m`;
+  const stepLengthMeters =
+    stepDetails.stepLengthMeters ?? stepDetails.strideLengthMeters;
+  const stepLengthText = stepLength.formatMeters(stepLengthMeters);
+  const stepLengthSourceLabel =
+    stepDetails.stepLengthSource === 'synced'
+      ? 'from distance'
+      : stepDetails.stepLengthSource === 'custom'
+        ? 'custom'
+        : 'auto';
+  const stepPaceLabel = stepDetails.stepPaceLabel ?? 'Normal';
+  const stepFlightsClimbed = Number(stepDetails.flightsClimbed) || 0;
+  const stepElevationCalories = Number(stepDetails.elevationCalories) || 0;
+  const hasStepElevation = stepFlightsClimbed > 0 && stepElevationCalories > 0;
+  const stepWalkingCalories = Number.isFinite(stepDetails.walkingCalories)
+    ? stepDetails.walkingCalories
+    : breakdown.stepCalories;
   // The BMR and MET equations are defined in kg and cm; say what those are in
   // the user's units when they differ.
   const convertedWeight = (kg) =>
@@ -345,21 +361,45 @@ export const CalorieBreakdownModal = ({
             onToggle={() => toggleExpanded('steps')}
           >
             <p className="text-muted text-xs">
-              Calories from walking/running in your step range.
+              Net calories burned above resting metabolism (BMR) from daily
+              steps.
             </p>
             <p className="text-muted text-xs mt-2">
               <strong>Calculation:</strong>
               <br />
-              {breakdown.estimatedSteps.toLocaleString()} steps ÷{' '}
-              {formatWhole(stepsPerUnit)} steps/{distance.unit} ={' '}
-              {formatNumber(stepDistance, 2)} {distance.unit}
+              {stepDetails.distanceSource === 'synced' ? (
+                <>
+                  Synced distance: {formatNumber(stepDistance, 2)}{' '}
+                  {distance.unit} (from{' '}
+                  {breakdown.estimatedSteps.toLocaleString()} steps)
+                </>
+              ) : (
+                <>
+                  {breakdown.estimatedSteps.toLocaleString()} steps ÷{' '}
+                  {formatWhole(stepsPerUnit)} steps/{distance.unit} ={' '}
+                  {formatNumber(stepDistance, 2)} {distance.unit}
+                </>
+              )}
               <br />
               {formatNumber(stepDistance, 2)} {distance.unit} ×{' '}
-              {detailText(caloriesPerUnit)} {energy.unit}/{distance.unit} ={' '}
-              {kcalText(breakdown.stepCalories)}
+              {detailText(caloriesPerUnit)} {energy.unit}/{distance.unit} (
+              {stepPaceLabel} net) ={' '}
+              {hasStepElevation
+                ? roundedText(stepWalkingCalories)
+                : kcalText(breakdown.stepCalories)}
+              {hasStepElevation && (
+                <>
+                  <br />
+                  Floors: {formatWhole(stepFlightsClimbed)}{' '}
+                  {stepFlightsClimbed === 1 ? 'floor' : 'floors'} = +
+                  {roundedText(stepElevationCalories)} →{' '}
+                  {kcalText(breakdown.stepCalories)}
+                </>
+              )}
             </p>
             <p className="text-muted text-xs mt-2">
-              Stride length: {strideText} • Weight used:{' '}
+              Step length: {stepLengthText} ({stepLengthSourceLabel}) • Pace:{' '}
+              {stepPaceLabel} • Weight used:{' '}
               {bodyWeight.format(stepDetails.weightKg, { fixed: 1 })}
             </p>
             {hasStepOverlapDeduction && (

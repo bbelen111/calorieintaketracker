@@ -159,6 +159,7 @@ export const StepEstimatorCard = memo(function StepEstimatorCard({
       return null;
     }
     return calculateTargetForGoal(estimatedSteps, isTrainingDay, selectedGoal, {
+      stepMetrics: null,
       tefContext,
       adaptiveThermogenesisContext: { mode: adaptiveThermogenesisMode },
     });
@@ -411,6 +412,7 @@ export const StepEstimatorCard = memo(function StepEstimatorCard({
           onClick={() =>
             onOpenBreakdown?.({
               steps: estimatedSteps,
+              stepMetrics: null,
               tefContext,
               adaptiveThermogenesisContext: {
                 mode: adaptiveThermogenesisMode,

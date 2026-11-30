@@ -77,6 +77,7 @@ describe('CalorieMapScreen', () => {
   it('shows LiveStepsCard in the hero slot and Step Estimator below when Health Connect is connected with live data', () => {
     const liveStepData = {
       stepCount: 9200,
+      flightsClimbed: 12,
       targetCalories: 2350,
       breakdown: { total: 2650 },
       difference: -300,
@@ -92,6 +93,8 @@ describe('CalorieMapScreen', () => {
 
     expect(screen.getByText("Today's Steps")).toBeInTheDocument();
     expect(screen.getByText('9,200')).toBeInTheDocument();
+    expect(screen.getByText('12')).toBeInTheDocument();
+    expect(screen.getByText('Floors')).toBeInTheDocument();
     expect(
       screen.getByRole('region', { name: 'Step Estimator' })
     ).toBeInTheDocument();

@@ -172,7 +172,7 @@ Removed from the codebase. **Do not reintroduce** full-store spread wrappers; us
 
 ### Modal Count
 
-- **55 top-level `useAnimatedModal()` instances** in `EnergyMapCalculator.jsx` (top-level orchestrator)
+- **56 top-level `useAnimatedModal()` instances** in `EnergyMapCalculator.jsx` (top-level orchestrator)
 - **36 additional child-level modal instances** declared inside modal, common, and screen components (e.g., delete confirmations, sub-pickers including `StepRangesModal`'s wheel picker, the workout import list, the recipe ingredient picker + its portion sheet)
 - **69 modal component files** organised into 6 subfolders inside `src/components/EnergyMap/modals/`, plus 8 supporting panel components under `fullscreen/panels/`:
   - `fullscreen/` — WeightTrackerModal, BodyFatTrackerModal, StepTrackerModal, **CalorieStatsTrackerModal**, SettingsModal, FoodSearchModal, AdaptiveThermogenesisModal, RollingEnergyBalanceModal, **HeartRateTrackerModal**, **LiveHeartRateSessionModal**, **RecipeIngredientPickerModal** (the recipe builder's "Add ingredient" page: a child of `AddCustomFoodModal`, lazy-loaded, same fullscreen chrome as Food Search)
@@ -183,7 +183,7 @@ Removed from the codebase. **Do not reintroduce** full-store spread wrappers; us
   - `lists/` — CardioFavouritesModal, CardioTypeListModal, CalorieTargetModal, DayLedgerListModal
   - `common/` — ConfirmActionModal
   - `forms/RecipeIngredientsSection.jsx` is a **section component, not a modal** (the Recipe half of `AddCustomFoodModal`); it owns one `NumericValuePickerModal`
-- Total across codebase: 91 modal hook instances (`useAnimatedModal`)
+- Total across codebase: 92 modal hook instances (`useAnimatedModal`)
 
 ### Settings Modal Navigation
 
@@ -813,7 +813,7 @@ All calorie formulas are centralized. **Never duplicate or inline calculations.*
 | Calculation | Function | Details |
 |------------|----------|---------|
 | BMR | `calculateBMR(userData)` | Mifflin-St Jeor; auto-upgrades to Katch-McArdle when `bodyFatTrackingEnabled` with valid entries |
-| Step calories | `getStepDetails(steps, userData)` | **Lives in `utils/steps.js`**, not calculations.js. Stride length heuristic: height × 0.415 (male) / 0.413 (female). In full breakdown mode, step calories are computed from **remaining steps** after ambulatory-cardio overlap deduction. |
+| Step calories | `getStepDetails(steps, userData, options)` / `resolveStepDetailsForDay(...)` | **Lives in `utils/calculations/steps.js` + `constants/activity/stepBurn.js`**, not calculations.js. **Net** walking model above BMR (`0.48` Casual / `0.53` Normal / `0.62` Brisk kcal/kg/km) + net elevation work for synced flights climbed (`0.023` kcal/kg/flight). Prefers OS-synced walking distance when within height-relative ambulatory bounds (`[0.25, 0.70] × height`), else custom step length (`customStepLengthCm`, 40–120 cm) or pace×gender auto step length. `resolveStepDetailsForDay` is shared by `calculateCalorieBreakdown` and `StepTrackerModal`, applying profile-aware HR/intensity cardio-overlap deductions (scaling synced distance and flights proportionally). |
 | Cardio (single) | `calculateCardioCalories(session, userData, cardioTypes)` | MET-based (`effortType: 'intensity'`) or heart rate formula (`effortType: 'heartRate'`: Keytel, or Keytel's VO2-max equation when a VO2 max exists as of the session date) |
 | Training (single) | `calculateTrainingSessionCalories(session, userData, trainingTypes)` | kcal/hr × intensity multiplier; HR sessions with `hrBurnModel: 'intensity'` let HR pick the level (`resolveTrainingHeartRateIntensity`), legacy HR sessions use Keytel |
 | Cardio (total) | `getTotalCardioBurn(userData, cardioTypes)` | Sums `calculateCardioCalories` for **today's date** only |
@@ -1052,6 +1052,8 @@ Migration behavior is now intentionally minimal:
   cardioFavourites: [],
   customCardioTypes: {},
   stepGoal: 10000,
+  stepPace: 'normal',               // 'casual' | 'normal' | 'brisk' (net walking cost + auto step length)
+  customStepLengthCm: null,         // cm (40-120) or null = auto from height/gender/pace
   bodyFatTrackingEnabled: true,
   smartTefEnabled: false,          // Explicit macro-based TEF replaces implicit 10% in NEAT
   smartTefFoodTefBurnEnabled: true,
@@ -1364,7 +1366,7 @@ Native step data sync via `@capgo/capacitor-health` on **both** native platforms
 
 **Status lifecycle:** `'unavailable'` → `'not_installed'` → `'disconnected'` → `'connecting'` → `'connected'` | `'error'`
 
-Returns `{ status, steps, lastSynced, isLoading, error, connect, refresh, disconnect, openSettings, writeTestData }`.
+Returns `{ status, steps, distanceMeters, flightsClimbed, hasDistanceAccess, hasFlightsAccess, lastSynced, isLoading, error, connect, refresh, disconnect, openSettings, writeTestData }`.
 
 - Status vocabulary and the brand name are canonical in `src/constants/health/healthSources.js` (`HealthConnectStatus`, `getHealthSourceName()` → `'Apple Health'` on iOS, `'Health Connect'` elsewhere). Both the hook and `CalorieMapScreen` read them from there — the screen used to keep an inline copy that could drift. Do not re-declare either.
 - `openSettings()` — Opens Health Connect settings on Android; on iOS it is an explicit no-op with an info log (the plugin documents the method as Android-only and Capacitor exposes no API for launching the Health app).
@@ -1377,7 +1379,7 @@ Returns `{ status, steps, lastSynced, isLoading, error, connect, refresh, discon
 
 **Platform differences that are load-bearing:**
 
-- **Scope request:** `buildPermissionRequest()` asks for `{ read: ['steps'], write: ['steps'] }` on Android and `{ read: ['steps'] }` on iOS. iOS is deliberately **read-only** — no `NSHealthUpdateUsageDescription` in `Info.plist` and no HealthKit share entitlement — so a write scope would prompt for a capability the app cannot use. Omitting `write` is safe: the plugin's Swift side defaults a missing array to `[]` for both `requestAuthorization` and `checkAuthorization`.
+- **Scope request:** `buildPermissionRequest()` asks for `{ read: ['steps', 'distance', 'flightsClimbed'], write: ['steps'] }` on Android and `{ read: ['steps', 'distance', 'flightsClimbed'] }` on iOS. `distance` and `flightsClimbed` are strictly optional enrichments: missing access never disconnects step sync, and reads prefer the winning step source (`resolveQuantityForPreferredSource`). iOS is deliberately **read-only** — no `NSHealthUpdateUsageDescription` in `Info.plist` and no HealthKit share entitlement — so a write scope would prompt for a capability the app cannot use. Omitting `write` is safe: the plugin's Swift side defaults a missing array to `[]` for both `requestAuthorization` and `checkAuthorization`.
 - **Availability:** `NOT_INSTALLED` is Android-only (Health Connect is a separate Play Store app). On iOS `isAvailable() === false` means HealthKit does not exist on the device (iPad, or restricted) and must map to `UNAVAILABLE`, because there is nothing the user could install.
 - **Authorization semantics (iOS):** HealthKit never reveals whether READ access was granted (deliberate Apple privacy design). The plugin maps `getRequestStatusForAuthorization` (`unnecessary` → authorized), so `checkAuthorization()` answers *"has the user already been asked?"* — exactly what `initialize()` needs to avoid re-prompting on every launch. A user who denied access still reads back as authorized and simply gets zero samples; that is a HealthKit limitation, not an app bug to paper over.
 - **Entitlement:** HealthKit requires `ios/App/App/App.entitlements` (`com.apple.developer.healthkit`), wired through `CODE_SIGN_ENTITLEMENTS` in both App build configs. When it is absent (e.g. an unsigned build) the plugin fails with `Missing com.apple.developer.healthkit entitlement` and the hook degrades to `UNAVAILABLE` — this path must never crash the app.
@@ -1453,8 +1455,8 @@ The master **Heart rate** switch (Settings → Profile & Health, profile scope, 
 
 ### Platform
 
-- **Android** (`android/app/src/main/AndroidManifest.xml`): exactly READ_STEPS / WRITE_STEPS / READ_HEART_RATE / READ_RESTING_HEART_RATE / READ_VO2_MAX / READ_EXERCISE / READ_HEALTH_DATA_IN_BACKGROUND; every other plugin-merged health permission is `tools:node="remove"`d (keep the Play Console Health Connect declaration in sync). Privacy policy = the plugin's `PermissionsRationaleActivity` + alias loading `public/privacypolicy.html` — never re-declare those intent filters elsewhere. BLE: `BLUETOOTH_SCAN` (`neverForLocation`) + `BLUETOOTH_CONNECT`; location only ≤ API 30. Camera declared for the barcode scanner, AI chat meal photos + camera pulse.
-- **iOS** (`Info.plist`): `NSHealthShareUsageDescription` names steps, heart rate, resting HR, VO2 max and workouts (still no update description: read-only); `NSBluetoothAlwaysUsageDescription`; camera string covers barcodes, AI chat meal photos and the pulse reading. No background modes: live recording is foreground + keep-awake, gaps are excluded and shown as coverage.
+- **Android** (`android/app/src/main/AndroidManifest.xml`): exactly READ_STEPS / WRITE_STEPS / READ_DISTANCE / READ_FLOORS_CLIMBED / READ_HEART_RATE / READ_RESTING_HEART_RATE / READ_VO2_MAX / READ_EXERCISE / READ_HEALTH_DATA_IN_BACKGROUND; every other plugin-merged health permission is `tools:node="remove"`d (keep the Play Console Health Connect declaration in sync). Privacy policy = the plugin's `PermissionsRationaleActivity` + alias loading `public/privacypolicy.html` — never re-declare those intent filters elsewhere. BLE: `BLUETOOTH_SCAN` (`neverForLocation`) + `BLUETOOTH_CONNECT`; location only ≤ API 30. Camera declared for the barcode scanner, AI chat meal photos + camera pulse.
+- **iOS** (`Info.plist`): `NSHealthShareUsageDescription` names steps, walking distance, floors climbed, heart rate, resting HR, VO2 max and workouts (still no update description: read-only); `NSBluetoothAlwaysUsageDescription`; camera string covers barcodes, AI chat meal photos and the pulse reading. No background modes: live recording is foreground + keep-awake, gaps are excluded and shown as coverage.
 - **Bundle:** both community plugins are dynamically imported by `services/heartRateSensor.js`; `vite.config.js` keeps `@capacitor-community/*` out of `chunk-capacitor`.
 
 ## Notification Subsystem (Layer 1 Local + Layer 2 Remote Push)

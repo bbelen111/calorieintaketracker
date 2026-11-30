@@ -185,9 +185,33 @@ test('whole inches round-trip through integer centimetres', () => {
   assert.equal(height.fromParts(6, 0, 182), 182);
 });
 
-test('distance converts to miles', () => {
+test('distance converts to miles and speeds convert to mph', () => {
   const { distance } = units({ distance: 'mi' });
   assert.equal(distance.format(5.2), '3.2 mi');
+  assert.equal(distance.formatSpeed(4.7), '2.9 mph');
+  assert.equal(METRIC_UNITS.distance.formatSpeed(4.7), '4.7 km/h');
+});
+
+test('step length formats in cm/m or in/ft and round-trips through picker values', () => {
+  const imperial = units({ distance: 'mi' });
+  assert.equal(METRIC_UNITS.stepLength.format(72.6), '73 cm');
+  assert.equal(METRIC_UNITS.stepLength.formatMeters(0.726), '0.73 m');
+  assert.equal(imperial.stepLength.format(72.4), '28.5 in');
+  assert.equal(imperial.stepLength.formatMeters(0.726), '2.38 ft');
+
+  for (
+    let inches = imperial.stepLength.pickerRange.min;
+    inches <= imperial.stepLength.pickerRange.max;
+    inches += imperial.stepLength.pickerStep
+  ) {
+    const cm = imperial.stepLength.fromPicker(inches);
+    assert.equal(imperial.stepLength.toPicker(cm), inches, `${inches} in`);
+  }
+  // Untouched cm value is preserved when picker value didn't change.
+  assert.equal(
+    imperial.stepLength.fromPicker(imperial.stepLength.toPicker(72.6), 72.6),
+    72.6
+  );
 });
 
 test('every 0.1 oz food weight round-trips, and untouched grams stay', () => {

@@ -74,9 +74,10 @@
 	<!-- @capgo/capacitor-health reads through HealthKit (read-only: the app
 	     never writes health data on iOS, so NSHealthUpdateUsageDescription is
 	     deliberately absent to keep the permission prompt minimal). Steps,
-	     heart rate, resting heart rate, VO2 max and workouts. -->
+	     walking distance, floors climbed, heart rate, resting heart rate,
+	     VO2 max and workouts. -->
 	<key>NSHealthShareUsageDescription</key>
-	<string>Energy Map reads your steps, heart rate, resting heart rate, VO2 max and workouts from Apple Health to estimate your daily calorie burn and your training zones. The data stays on your device.</string>
+	<string>Energy Map reads your steps, walking distance, floors climbed, heart rate, resting heart rate, VO2 max and workouts from Apple Health to estimate your daily calorie burn and your training zones. The data stays on your device.</string>
 	<!-- @capacitor-community/bluetooth-le: live heart-rate sensors
 	     (Heart Rate Service 0x180D). Foreground only, no background mode. -->
 	<key>NSBluetoothAlwaysUsageDescription</key>

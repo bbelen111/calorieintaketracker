@@ -60,6 +60,14 @@ import {
   DEFAULT_ACTIVITY_MULTIPLIERS,
   getActivityPresetByKey,
 } from '../../../../constants/activity/activityPresets';
+import {
+  STEP_PACE_PRESETS,
+  estimateAutoStepLengthCm,
+  getStepPaceOption,
+  normalizeCustomStepLengthCm,
+  normalizeStepPace,
+} from '../../../../constants/activity/stepBurn';
+import { getStepCaloriesDetails } from '../../../../utils/calculations/steps';
 import { ModalShell } from '../../common/ModalShell';
 import {
   formatDateLabel,
@@ -319,6 +327,7 @@ export const SettingsModal = ({
   onOpenEpocInfo,
   onEpocWindowPickerClick,
   onStepGoalPickerClick,
+  onStepLengthPickerClick,
   onStepRangesClick,
   onMacroPickerClick,
   onClearCachedFoodsClick,
@@ -355,6 +364,7 @@ export const SettingsModal = ({
         dailyActivity: onDailyActivityClick,
         epocWindowPicker: onEpocWindowPickerClick,
         stepGoalPicker: onStepGoalPickerClick,
+        stepLengthPicker: onStepLengthPickerClick,
         stepRanges: onStepRangesClick,
         macroPicker: onMacroPickerClick,
         clearCachedFoods: onClearCachedFoodsClick,
@@ -396,6 +406,7 @@ export const SettingsModal = ({
       onNavigate,
       onRequestBack,
       onStepGoalPickerClick,
+      onStepLengthPickerClick,
       onStepRangesClick,
     ]
   );
@@ -588,6 +599,7 @@ export const SettingsModal = ({
           onDailyActivityClick={resolvedActions.openers.dailyActivity}
           onOpenEpocWindowPicker={resolvedActions.openers.epocWindowPicker}
           onOpenStepGoalPicker={resolvedActions.openers.stepGoalPicker}
+          onOpenStepLengthPicker={resolvedActions.openers.stepLengthPicker}
           onOpenStepRanges={resolvedActions.openers.stepRanges}
           onOpenMacroPicker={resolvedActions.openers.macroPicker}
           onClearCachedFoods={resolvedActions.openers.clearCachedFoods}
@@ -681,6 +693,7 @@ const SettingsPageContent = ({
   onDailyActivityClick,
   onOpenEpocWindowPicker,
   onOpenStepGoalPicker,
+  onOpenStepLengthPicker,
   onOpenStepRanges,
   onOpenMacroPicker,
   onClearCachedFoods,
@@ -794,8 +807,10 @@ const SettingsPageContent = ({
         <DailyActivitySection
           userData={userData}
           bmr={bmr}
+          onFieldChange={onFieldChange}
           onDailyActivityClick={onDailyActivityClick}
           onOpenStepGoalPicker={onOpenStepGoalPicker}
+          onOpenStepLengthPicker={onOpenStepLengthPicker}
           onOpenStepRanges={onOpenStepRanges}
         />
       )}
@@ -1511,6 +1526,19 @@ const IntegrationsSection = ({ userData, stepSync, openers }) => {
                   />
                   Sync now
                 </button>
+                {android &&
+                  stepsConnected &&
+                  (stepSync?.hasDistanceAccess === false ||
+                    stepSync?.hasFlightsAccess === false) && (
+                    <button
+                      type="button"
+                      onClick={() => stepSync?.connect?.()}
+                      disabled={stepStatus === HealthConnectStatus.CONNECTING}
+                      className={INTEGRATION_SECONDARY_ACTION_CLASS}
+                    >
+                      Allow distance &amp; floors
+                    </button>
+                  )}
                 {android && (
                   <button
                     type="button"
@@ -1529,8 +1557,10 @@ const IntegrationsSection = ({ userData, stepSync, openers }) => {
             </div>
             <p className="mt-2 text-xs text-muted">
               Energy Map only reads this data to fill in your{' '}
-              {heartRateTracked ? 'steps and heart rate' : 'steps'}; it never
-              changes anything in {healthSourceName}.{' '}
+              {heartRateTracked
+                ? 'steps, distance, floors and heart rate'
+                : 'steps, distance and floors'}
+              ; it never changes anything in {healthSourceName}.{' '}
               {android
                 ? 'Revoke access any time from Manage permissions.'
                 : 'Manage access in the Health app under Profile → Privacy → Apps.'}
@@ -2180,15 +2210,38 @@ const NeatDayCard = ({
 const DailyActivitySection = ({
   userData,
   bmr,
+  onFieldChange,
   onDailyActivityClick,
   onOpenStepGoalPicker,
+  onOpenStepLengthPicker,
   onOpenStepRanges,
 }) => {
-  const { energy } = useUnits();
+  const { energy, distance, stepLength } = useUnits();
   const stepGoal = Number(userData.stepGoal);
   const stepRanges = Array.isArray(userData.stepRanges)
     ? userData.stepRanges
     : [];
+  const stepPace = normalizeStepPace(userData.stepPace);
+  const selectedPace = getStepPaceOption(stepPace);
+  const customStepLengthCm = normalizeCustomStepLengthCm(
+    userData.customStepLengthCm
+  );
+  const hasCustomStepLength = customStepLengthCm != null;
+  const autoStepLengthCm = estimateAutoStepLengthCm({
+    height: userData.height,
+    gender: userData.gender,
+    stepPace,
+  });
+  const effectiveStepLengthCm = customStepLengthCm ?? autoStepLengthCm;
+  const burnPer1k = Math.round(
+    getStepCaloriesDetails(1000, {
+      weight: userData.weight,
+      height: userData.height,
+      gender: userData.gender,
+      stepPace,
+      customStepLengthCm,
+    }).calories
+  );
 
   const presets = userData.activityPresets ?? defaultPresetKeys;
   const multipliers =
@@ -2268,6 +2321,60 @@ const DailyActivitySection = ({
             </span>
           )}
         </PickerButton>
+      </div>
+
+      <div className="border-t border-border/70 pt-6 space-y-5">
+        <div>
+          <SettingLabel>Walking pace</SettingLabel>
+          <div
+            role="group"
+            aria-label="Walking pace"
+            className="grid grid-cols-3 gap-2"
+          >
+            {STEP_PACE_PRESETS.map((preset) => (
+              <SegmentedButton
+                key={preset.id}
+                active={stepPace === preset.id}
+                activeClassName={BUTTON_ACTIVE_PRIMARY_CLASS}
+                aria-pressed={stepPace === preset.id}
+                onClick={() => onFieldChange?.('stepPace', preset.id)}
+              >
+                <span className="text-sm">{preset.label}</span>
+                <span className="text-xs opacity-80 font-normal">
+                  {distance.formatSpeed(preset.speedKmh)}
+                </span>
+              </SegmentedButton>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-muted">
+            {selectedPace.description} About {energy.format(burnPer1k)} per
+            1,000 steps net (above BMR).
+          </p>
+        </div>
+
+        <div>
+          <SettingLabel>Step length</SettingLabel>
+          <PickerButton
+            onClick={() => onOpenStepLengthPicker?.()}
+            ariaLabel="Set step length"
+          >
+            {stepLength.format(effectiveStepLengthCm)} ·{' '}
+            {hasCustomStepLength ? 'custom' : 'auto'}
+          </PickerButton>
+          {hasCustomStepLength && (
+            <button
+              type="button"
+              onClick={() => onFieldChange?.('customStepLengthCm', null)}
+              className="mt-1.5 text-xs font-medium text-accent-blue focus-ring rounded px-1 pressable-inline"
+            >
+              Use automatic estimate
+            </button>
+          )}
+          <p className="mt-1.5 text-xs text-muted">
+            Synced walking distance from your health app is used automatically
+            when available; step length applies to estimated and manual steps.
+          </p>
+        </div>
       </div>
     </div>
   );

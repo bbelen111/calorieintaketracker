@@ -3,6 +3,13 @@ import {
   clampCustomActivityMultiplier,
   DEFAULT_ACTIVITY_MULTIPLIERS,
 } from '../../constants/activity/activityPresets.js';
+import {
+  DEFAULT_STEP_PACE,
+  normalizeCustomStepLengthCm,
+  normalizeFlightsClimbed,
+  normalizeStepPace,
+  normalizeSyncedDistanceMeters,
+} from '../../constants/activity/stepBurn.js';
 import { cardioTypes as baseCardioTypes } from '../../constants/cardio/cardioTypes.js';
 import {
   DEFAULT_FONT_SCALE_KEY,
@@ -256,20 +263,18 @@ const SHARDED_HISTORY_FIELD_CONFIG = {
         })
         .filter(Boolean);
     },
-    toPayload: ({ key, source }) => ({
-      date: key,
-      steps: Math.round(Number(source?.steps)),
-      source: source?.source ?? 'manual',
-    }),
+    toPayload: ({ key, source }) => buildStepEntryRecord(key, source),
     fromDocuments: (documents) =>
       documents
-        .map(({ payload }) => payload)
-        .filter(
-          (entry) =>
-            normalizeDateKey(entry?.date) &&
-            Number.isFinite(Number(entry?.steps)) &&
-            Number(entry?.steps) >= 0
-        ),
+        .map(({ payload }) => {
+          const dateKey = normalizeDateKey(payload?.date);
+          const numericSteps = Number(payload?.steps);
+          if (!dateKey || !Number.isFinite(numericSteps) || numericSteps < 0) {
+            return null;
+          }
+          return buildStepEntryRecord(dateKey, payload);
+        })
+        .filter(Boolean),
   },
   cardioSessions: {
     prefix: 'cardioSessions:',
@@ -1485,8 +1490,10 @@ export const getDefaultEnergyMapData = () => ({
   height: 168,
   weightEntries: [],
   bodyFatEntries: [],
-  stepEntries: [], // { date: 'YYYY-MM-DD', steps: number, source: 'manual' | 'healthConnect' }
+  stepEntries: [], // { date: 'YYYY-MM-DD', steps: number, source: 'manual' | 'healthConnect', distanceMeters?, flightsClimbed? }
   stepGoal: 10000, // Daily step goal
+  stepPace: DEFAULT_STEP_PACE, // 'casual' | 'normal' | 'brisk' (net walking burn & auto step length)
+  customStepLengthCm: null, // cm (40-120) or null = auto from height/gender/pace
   bodyFatTrackingEnabled: true,
   gender: 'male',
   theme: 'auto', // 'auto' | 'dark' | 'light' | 'amoled_dark' | 'forest' | 'dawn' | 'dusk' | 'midnight'
@@ -1875,8 +1882,26 @@ function mergeWithDefaults(data) {
       normalizedInput.bodyFatEntries ?? defaults.bodyFatEntries
     ),
     stepEntries: Array.isArray(normalizedInput.stepEntries)
-      ? normalizedInput.stepEntries.sort((a, b) => a.date.localeCompare(b.date))
+      ? normalizedInput.stepEntries
+          .map((entry) => {
+            const dateKey = normalizeDateKey(entry?.date);
+            const numericSteps = Number(entry?.steps);
+            if (
+              !dateKey ||
+              !Number.isFinite(numericSteps) ||
+              numericSteps < 0
+            ) {
+              return null;
+            }
+            return buildStepEntryRecord(dateKey, entry);
+          })
+          .filter(Boolean)
+          .sort((a, b) => a.date.localeCompare(b.date))
       : defaults.stepEntries,
+    stepPace: normalizeStepPace(normalizedInput.stepPace),
+    customStepLengthCm: normalizeCustomStepLengthCm(
+      normalizedInput.customStepLengthCm
+    ),
     bodyFatTrackingEnabled:
       normalizedInput.bodyFatTrackingEnabled ?? defaults.bodyFatTrackingEnabled,
     smartTefEnabled:
@@ -1986,6 +2011,23 @@ function mergeWithDefaults(data) {
     heartRateSensor: normalizeHeartRateSensor(normalizedInput.heartRateSensor),
     notifications: normalizeNotificationSettings(normalizedInput.notifications),
   };
+}
+
+function buildStepEntryRecord(dateKey, source) {
+  const entry = {
+    date: dateKey,
+    steps: Math.round(Number(source?.steps)),
+    source: source?.source ?? 'manual',
+  };
+  const distanceMeters = normalizeSyncedDistanceMeters(source?.distanceMeters);
+  if (distanceMeters != null) {
+    entry.distanceMeters = distanceMeters;
+  }
+  const flightsClimbed = normalizeFlightsClimbed(source?.flightsClimbed);
+  if (flightsClimbed != null && flightsClimbed > 0) {
+    entry.flightsClimbed = flightsClimbed;
+  }
+  return entry;
 }
 
 function normalizeHeartRateSensor(value) {

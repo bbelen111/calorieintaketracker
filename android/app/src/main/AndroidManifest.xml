@@ -69,12 +69,15 @@
          experimental camera pulse reading. -->
     <uses-permission android:name="android.permission.CAMERA" />
 
-    <!-- Health Connect: exactly what the app reads (steps; heart rate,
-         resting heart rate, VO2 max and workouts for the heart-rate features)
-         plus WRITE_STEPS for the Android debug test-data helper. Each one must
-         match the Play Console Health Connect declaration. -->
+    <!-- Health Connect: exactly what the app reads (steps, walking distance,
+         floors climbed; heart rate, resting heart rate, VO2 max and workouts
+         for the heart-rate features) plus WRITE_STEPS for the Android debug
+         test-data helper. Each one must match the Play Console Health Connect
+         declaration. -->
     <uses-permission android:name="android.permission.health.READ_STEPS" />
     <uses-permission android:name="android.permission.health.WRITE_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_DISTANCE" />
+    <uses-permission android:name="android.permission.health.READ_FLOORS_CLIMBED" />
     <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
     <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
     <uses-permission android:name="android.permission.health.READ_VO2_MAX" />
@@ -86,7 +89,6 @@
          supports. Unused health permissions are a Play review rejection risk
          (and a broader prompt than the app needs), so strip them. -->
     <uses-permission android:name="android.permission.health.WRITE_DISTANCE" tools:node="remove" />
-    <uses-permission android:name="android.permission.health.READ_DISTANCE" tools:node="remove" />
     <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" tools:node="remove" />
     <uses-permission android:name="android.permission.health.WRITE_ACTIVE_CALORIES_BURNED" tools:node="remove" />
     <uses-permission android:name="android.permission.health.WRITE_HEART_RATE" tools:node="remove" />
@@ -110,7 +112,6 @@
     <uses-permission android:name="android.permission.health.WRITE_BODY_TEMPERATURE" tools:node="remove" />
     <uses-permission android:name="android.permission.health.READ_HEIGHT" tools:node="remove" />
     <uses-permission android:name="android.permission.health.WRITE_HEIGHT" tools:node="remove" />
-    <uses-permission android:name="android.permission.health.READ_FLOORS_CLIMBED" tools:node="remove" />
     <uses-permission android:name="android.permission.health.WRITE_FLOORS_CLIMBED" tools:node="remove" />
     <uses-permission android:name="android.permission.health.READ_BODY_FAT" tools:node="remove" />
     <uses-permission android:name="android.permission.health.WRITE_BODY_FAT" tools:node="remove" />

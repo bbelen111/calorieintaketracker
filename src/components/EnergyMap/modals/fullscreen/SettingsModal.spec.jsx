@@ -910,7 +910,45 @@ describe('SettingsModal Integrations page', () => {
         name: 'Pair a Bluetooth heart-rate sensor',
       })
     ).toBeNull();
-    expect(screen.getByText(/fill in your steps;/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/fill in your steps, distance and floors;/)
+    ).toBeInTheDocument();
+  });
+
+  it('configures walking pace and step length in Activity & Steps', async () => {
+    const user = userEvent.setup();
+    const onFieldChange = vi.fn();
+    const stepLengthPicker = vi.fn();
+    render(
+      <SettingsHarness
+        onFieldChange={onFieldChange}
+        openers={{ stepLengthPicker }}
+        userData={createUserData({
+          stepPace: 'normal',
+          customStepLengthCm: 76,
+        })}
+      />
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Open Activity & Steps' })
+    );
+
+    const paceGroup = screen.getByRole('group', { name: 'Walking pace' });
+    await user.click(within(paceGroup).getByRole('button', { name: /Brisk/ }));
+    expect(onFieldChange).toHaveBeenCalledWith('stepPace', 'brisk');
+
+    const stepLengthButton = screen.getByRole('button', {
+      name: 'Set step length',
+    });
+    expect(stepLengthButton).toHaveTextContent(/76 cm · custom/);
+    await user.click(stepLengthButton);
+    expect(stepLengthPicker).toHaveBeenCalledTimes(1);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Use automatic estimate' })
+    );
+    expect(onFieldChange).toHaveBeenCalledWith('customStepLengthCm', null);
   });
 
   it('says so when no health store exists instead of rendering an empty group', async () => {

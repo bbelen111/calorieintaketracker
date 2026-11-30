@@ -1,4 +1,21 @@
 import { normalizeSessionHeartRate } from '../../constants/health/heartRate.js';
+import {
+  FLIGHT_ELEVATION_NET_KCAL_PER_KG,
+  SYNCED_DISTANCE_MAX_STEP_LENGTH_RATIO,
+  SYNCED_DISTANCE_MIN_STEP_LENGTH_RATIO,
+  getStepPaceOption,
+  normalizeCustomStepLengthCm,
+  normalizeFlightsClimbed,
+  normalizeSyncedDistanceMeters,
+} from '../../constants/activity/stepBurn.js';
+import {
+  resolveHeartRateIntensity,
+  resolveHeartRateProfile,
+} from './heartRate.js';
+
+const KM_PER_MILE = 1.609344;
+const LBS_PER_KG = 2.20462;
+const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
 const DEFAULT_RESULT = { min: 0, max: null, operator: 'exact' };
 const INTENSITY_CADENCE_MULTIPLIER = {
@@ -24,16 +41,31 @@ const resolveCadenceFromCardioType = (cardioType) => {
   return Math.round(clamp(80 + moderateMet * 9, 0, 220));
 };
 
-const getHeartRateCadenceMultiplier = (heartRate) => {
+const getHeartRateCadenceMultiplier = (heartRate, heartRateProfile = null) => {
   // Out-of-range averages are typos (see constants/health/heartRate.js); they
-  // stay neutral instead of pinning the cadence to its 1.25 ceiling.
+  // stay neutral instead of pinning the cadence to its ceiling.
   const safeHeartRate = normalizeSessionHeartRate(heartRate);
   if (safeHeartRate == null) {
     return 1;
   }
 
-  // Baseline around 140 bpm, bounded to avoid unrealistic spikes.
-  return clamp(safeHeartRate / 140, 0.85, 1.25);
+  if (heartRateProfile) {
+    const hrIntensity = resolveHeartRateIntensity({
+      heartRate: safeHeartRate,
+      profile: heartRateProfile,
+    });
+    if (hrIntensity?.model === 'hrr') {
+      // Personal %HRR: 30% -> 0.90x, 50% -> 1.00x, 70% -> 1.10x, capped [0.85, 1.20].
+      return clamp(1 + ((hrIntensity.percent - 50) / 100) * 0.5, 0.85, 1.2);
+    }
+    if (hrIntensity?.model === 'legacy') {
+      // %HRmax: 62.5% -> 0.90x, 77.5% -> 1.00x, 92.5% -> 1.10x, capped [0.85, 1.20].
+      return clamp(1 + ((hrIntensity.percent - 77.5) / 75) * 0.5, 0.85, 1.2);
+    }
+  }
+
+  // Fallback when no user HR profile is available.
+  return clamp(safeHeartRate / 140, 0.85, 1.2);
 };
 
 export const isStepBasedCardioType = (typeKey, cardioType) => {
@@ -43,7 +75,11 @@ export const isStepBasedCardioType = (typeKey, cardioType) => {
   return Boolean(cardioType.ambulatory);
 };
 
-export const estimateSessionStepsFromCardio = (session, cardioTypes = {}) => {
+export const estimateSessionStepsFromCardio = (
+  session,
+  cardioTypes = {},
+  userData = null
+) => {
   if (!session || typeof session !== 'object') {
     return 0;
   }
@@ -70,8 +106,13 @@ export const estimateSessionStepsFromCardio = (session, cardioTypes = {}) => {
     ? 1
     : (INTENSITY_CADENCE_MULTIPLIER[session.intensity ?? 'moderate'] ?? 1);
 
+  const heartRateProfile =
+    isHeartRateSession && userData
+      ? resolveHeartRateProfile(userData, session?.date)
+      : null;
+
   const heartRateMultiplier = isHeartRateSession
-    ? getHeartRateCadenceMultiplier(session.averageHeartRate)
+    ? getHeartRateCadenceMultiplier(session.averageHeartRate, heartRateProfile)
     : 1;
 
   const cadence = baseCadence * intensityMultiplier * heartRateMultiplier;
@@ -82,6 +123,7 @@ export const getStepOverlapFromCardioSessions = ({
   estimatedSteps,
   cardioSessions,
   cardioTypes,
+  userData = null,
 }) => {
   const safeEstimatedSteps = Number.isFinite(estimatedSteps)
     ? Math.max(0, Math.round(estimatedSteps))
@@ -101,7 +143,8 @@ export const getStepOverlapFromCardioSessions = ({
     const enabled = session?.stepOverlapEnabled ?? true;
     const estimatedSessionSteps = estimateSessionStepsFromCardio(
       session,
-      cardioTypes
+      cardioTypes,
+      userData
     );
 
     sessionDetails.push({
@@ -238,55 +281,143 @@ export const estimateStepsFromRange = (rangeDetails) => {
 
 export const getStepCaloriesDetails = (
   stepCount,
-  { weight, height, gender }
+  profile = {},
+  options = {}
 ) => {
-  const safeSteps = Number.isFinite(stepCount) ? stepCount : 0;
-  const weightKg = weight > 0 ? weight : 70;
-  const heightCm = height > 0 ? height : 175;
+  const { weight, height, gender, stepPace, customStepLengthCm } =
+    profile ?? {};
+  const safeSteps =
+    Number.isFinite(Number(stepCount)) && Number(stepCount) > 0
+      ? Number(stepCount)
+      : 0;
+  const weightKg = Number(weight) > 0 ? Number(weight) : 70;
+  const heightCm = Number(height) > 0 ? Number(height) : 175;
   const heightMeters = heightCm / 100;
-  const strideLengthMeters =
+  const resolvedGender = gender === 'female' ? 'female' : 'male';
+  const paceOption = getStepPaceOption(stepPace);
+  const normalizedCustomStepLengthCm =
+    normalizeCustomStepLengthCm(customStepLengthCm);
+
+  const autoStepLengthMeters =
     heightMeters > 0
-      ? heightMeters * (gender === 'female' ? 0.413 : 0.415)
-      : 0.75;
-  const effectiveStride = strideLengthMeters > 0 ? strideLengthMeters : 0.75;
-  const stepsPerMile = 1609.34 / effectiveStride;
-  const distanceMiles = stepsPerMile > 0 ? safeSteps / stepsPerMile : 0;
-  const distanceKm = distanceMiles * 1.60934;
-  const weightLbs = weightKg * 2.20462;
-  const caloriesPerMile = 0.57 * weightLbs;
-  const calories = distanceMiles * caloriesPerMile;
+      ? heightMeters * paceOption.stepLengthFactor[resolvedGender]
+      : 0.72;
+  const configuredStepLengthMeters =
+    normalizedCustomStepLengthCm != null
+      ? normalizedCustomStepLengthCm / 100
+      : autoStepLengthMeters > 0
+        ? autoStepLengthMeters
+        : 0.72;
+
+  const rawSyncedDistanceMeters = normalizeSyncedDistanceMeters(
+    options?.distanceMeters
+  );
+  let distanceSource = 'estimated';
+  let syncedDistanceRejected = false;
+  let effectiveStepLengthMeters = configuredStepLengthMeters;
+  let distanceKm = 0;
+
+  if (safeSteps > 0) {
+    if (rawSyncedDistanceMeters != null) {
+      const impliedStepLength = rawSyncedDistanceMeters / safeSteps;
+      const minStepLength =
+        heightMeters * SYNCED_DISTANCE_MIN_STEP_LENGTH_RATIO;
+      const maxStepLength =
+        heightMeters * SYNCED_DISTANCE_MAX_STEP_LENGTH_RATIO;
+
+      if (
+        impliedStepLength >= minStepLength &&
+        impliedStepLength <= maxStepLength
+      ) {
+        distanceSource = 'synced';
+        effectiveStepLengthMeters = impliedStepLength;
+        distanceKm = rawSyncedDistanceMeters / 1000;
+      } else {
+        syncedDistanceRejected = true;
+        distanceKm = (safeSteps * configuredStepLengthMeters) / 1000;
+      }
+    } else {
+      distanceKm = (safeSteps * configuredStepLengthMeters) / 1000;
+    }
+  }
+
+  const distanceMiles = distanceKm / KM_PER_MILE;
+  const stepsPerKm =
+    effectiveStepLengthMeters > 0 ? 1000 / effectiveStepLengthMeters : 0;
+  const stepsPerMile =
+    effectiveStepLengthMeters > 0
+      ? (KM_PER_MILE * 1000) / effectiveStepLengthMeters
+      : 0;
+  const weightLbs = weightKg * LBS_PER_KG;
+  const netKcalPerKgKm = paceOption.netKcalPerKgKm;
+  const caloriesPerKm = weightKg * netKcalPerKgKm;
+  const caloriesPerMile = caloriesPerKm * KM_PER_MILE;
+  const walkingCalories = distanceKm * caloriesPerKm;
+
+  const safeFlightsClimbed =
+    safeSteps > 0 ? (normalizeFlightsClimbed(options?.flightsClimbed) ?? 0) : 0;
+  const elevationCalories =
+    safeFlightsClimbed > 0
+      ? safeFlightsClimbed * weightKg * FLIGHT_ELEVATION_NET_KCAL_PER_KG
+      : 0;
+  const calories = walkingCalories + elevationCalories;
 
   return {
     stepCount: safeSteps,
     weightKg,
     heightCm,
-    gender,
-    strideLengthMeters,
+    gender: resolvedGender,
+    stepPace: paceOption.id,
+    stepPaceLabel: paceOption.label,
+    netKcalPerKgKm,
+    stepLengthMeters: effectiveStepLengthMeters,
+    // Backwards-compatible alias kept for callers/tests reading the legacy key.
+    strideLengthMeters: effectiveStepLengthMeters,
+    stepLengthSource:
+      distanceSource === 'synced'
+        ? 'synced'
+        : normalizedCustomStepLengthCm != null
+          ? 'custom'
+          : 'estimated',
+    customStepLengthCm: normalizedCustomStepLengthCm,
+    stepsPerKm,
     stepsPerMile,
     distanceMiles,
     distanceKm,
+    distanceSource,
+    syncedDistanceRejected,
     weightLbs,
+    caloriesPerKm,
     caloriesPerMile,
+    walkingCalories,
+    flightsClimbed: safeFlightsClimbed,
+    elevationCalories,
     calories,
+    burnModel: 'net',
   };
 };
 
 export const calculateCaloriesFromSteps = (
   stepCount,
-  { weight, height, gender }
+  profile = {},
+  options = {}
 ) => {
   if (!stepCount || stepCount <= 0) {
     return 0;
   }
 
-  const details = getStepCaloriesDetails(stepCount, { weight, height, gender });
+  const details = getStepCaloriesDetails(stepCount, profile, options);
   return details.calories;
 };
 
-export const getStepDetails = (stepRange, userData) => {
+export const getStepDetails = (stepRange, userData = {}, options = {}) => {
   const parsedRange = parseStepRange(stepRange);
   const estimatedSteps = estimateStepsFromRange(parsedRange);
-  const calorieDetails = getStepCaloriesDetails(estimatedSteps, userData);
+  const calorieDetails = getStepCaloriesDetails(
+    estimatedSteps,
+    userData,
+    options
+  );
   const calories = Math.round(calorieDetails.calories);
 
   return {
@@ -294,6 +425,141 @@ export const getStepDetails = (stepRange, userData) => {
     estimatedSteps,
     ...calorieDetails,
     calories,
+  };
+};
+
+const normalizeSimpleDateKey = (value) => {
+  if (typeof value !== 'string') {
+    return null;
+  }
+  const trimmed = value.trim();
+  return DATE_KEY_REGEX.test(trimmed) ? trimmed : null;
+};
+
+/**
+ * Canonical day-scoped step burn resolver shared by `calculateCalorieBreakdown`
+ * and `StepTrackerModal` so step calories, synced distance/stairs, and
+ * ambulatory-cardio overlap deductions always agree across every surface.
+ *
+ * Pass `stepMetrics: null` for hypothetical/planning step counts (Step Estimator,
+ * step range rows) so they never borrow today's synced distance or flights.
+ */
+export const resolveStepDetailsForDay = ({
+  steps,
+  stepEntry = null,
+  stepMetrics,
+  dateKey = null,
+  userData = {},
+  cardioSessions = null,
+  cardioTypes = {},
+} = {}) => {
+  const normalizedDateKey = normalizeSimpleDateKey(dateKey ?? stepEntry?.date);
+  const resolvedStepInput =
+    steps !== undefined && steps !== null ? steps : (stepEntry?.steps ?? 0);
+
+  const parsedRange = parseStepRange(resolvedStepInput);
+  const rawEstimatedSteps = estimateStepsFromRange(parsedRange);
+
+  let rawDistanceMeters = null;
+  let rawFlightsClimbed = null;
+
+  if (stepMetrics !== null) {
+    if (stepMetrics && typeof stepMetrics === 'object') {
+      rawDistanceMeters = normalizeSyncedDistanceMeters(
+        stepMetrics.distanceMeters
+      );
+      rawFlightsClimbed = normalizeFlightsClimbed(stepMetrics.flightsClimbed);
+    } else {
+      const candidateEntry =
+        stepEntry && typeof stepEntry === 'object'
+          ? stepEntry
+          : normalizedDateKey && typeof resolvedStepInput === 'number'
+            ? Array.isArray(userData?.stepEntries)
+              ? userData.stepEntries.find(
+                  (entry) =>
+                    normalizeSimpleDateKey(entry?.date) === normalizedDateKey
+                )
+              : null
+            : null;
+
+      if (
+        candidateEntry &&
+        Math.round(Number(candidateEntry.steps)) === rawEstimatedSteps
+      ) {
+        rawDistanceMeters = normalizeSyncedDistanceMeters(
+          candidateEntry.distanceMeters
+        );
+        rawFlightsClimbed = normalizeFlightsClimbed(
+          candidateEntry.flightsClimbed
+        );
+      }
+    }
+  }
+
+  const sessionsForDay = Array.isArray(cardioSessions)
+    ? cardioSessions
+    : normalizedDateKey && Array.isArray(userData?.cardioSessions)
+      ? userData.cardioSessions.filter(
+          (session) =>
+            normalizeSimpleDateKey(session?.date) === normalizedDateKey
+        )
+      : [];
+
+  const baseStepDetails = getStepDetails(resolvedStepInput, userData, {
+    distanceMeters: rawDistanceMeters,
+    flightsClimbed: rawFlightsClimbed,
+  });
+
+  const stepOverlap = getStepOverlapFromCardioSessions({
+    estimatedSteps: baseStepDetails.estimatedSteps,
+    cardioSessions: sessionsForDay,
+    cardioTypes,
+    userData,
+  });
+
+  const remainingFraction =
+    stepOverlap.originalEstimatedSteps > 0
+      ? stepOverlap.remainingEstimatedSteps / stepOverlap.originalEstimatedSteps
+      : 0;
+
+  const adjustedDistanceMeters =
+    rawDistanceMeters != null && stepOverlap.originalEstimatedSteps > 0
+      ? stepOverlap.deductedSteps > 0
+        ? rawDistanceMeters * remainingFraction
+        : rawDistanceMeters
+      : null;
+
+  const adjustedFlightsClimbed =
+    rawFlightsClimbed != null && stepOverlap.originalEstimatedSteps > 0
+      ? stepOverlap.deductedSteps > 0
+        ? Math.round(rawFlightsClimbed * remainingFraction)
+        : rawFlightsClimbed
+      : null;
+
+  const adjustedStepCalorieDetails = getStepCaloriesDetails(
+    stepOverlap.remainingEstimatedSteps,
+    userData,
+    {
+      distanceMeters: adjustedDistanceMeters,
+      flightsClimbed: adjustedFlightsClimbed,
+    }
+  );
+
+  return {
+    ...baseStepDetails,
+    ...adjustedStepCalorieDetails,
+    calories: Math.round(adjustedStepCalorieDetails.calories),
+    estimatedSteps: stepOverlap.remainingEstimatedSteps,
+    originalEstimatedSteps: stepOverlap.originalEstimatedSteps,
+    deductedSteps: stepOverlap.deductedSteps,
+    rawDeductedSteps: stepOverlap.rawDeductedSteps,
+    remainingEstimatedSteps: stepOverlap.remainingEstimatedSteps,
+    originalDistanceMeters: rawDistanceMeters,
+    originalFlightsClimbed: rawFlightsClimbed,
+    stepOverlapSessionsCount: stepOverlap.stepOverlapSessionsCount,
+    stepOverlapApplicableSessionsCount:
+      stepOverlap.stepOverlapApplicableSessionsCount,
+    stepOverlapSessions: stepOverlap.sessionDetails,
   };
 };
 
