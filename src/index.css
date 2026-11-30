@@ -772,6 +772,41 @@
     animation: settingsSelectPop 220ms cubic-bezier(0.32, 0.72, 0, 1);
   }
 
+  /* StepRangesModal view swap (Active Ranges <-> Presets): single-layer,
+     compositor-only fade + 8px directional nudge inside a fixed-height scroll
+     viewport. Enter-only (no exit overlap, no layout reflow, and `backwards`
+     fill releases `transform` once settled so child press feedback stays crisp). */
+  @keyframes stepRangesViewForward {
+    from {
+      opacity: 0;
+      transform: translateX(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  @keyframes stepRangesViewBack {
+    from {
+      opacity: 0;
+      transform: translateX(-8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  .step-ranges-view-forward {
+    animation: stepRangesViewForward 180ms cubic-bezier(0.32, 0.72, 0, 1)
+      backwards;
+  }
+
+  .step-ranges-view-back {
+    animation: stepRangesViewBack 180ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  }
+
   /* Theme change cross-fade (View Transition API; see App.jsx). Unsupported
      engines simply switch instantly. */
   ::view-transition-old(root),
@@ -1417,6 +1452,8 @@
       .settings-page-back > * > *,
       .settings-hub-enter > *,
       .settings-select-pop,
+      .step-ranges-view-forward,
+      .step-ranges-view-back,
       .portion-enter > *:nth-child(n + 2)
     ) {
     animation: none !important;

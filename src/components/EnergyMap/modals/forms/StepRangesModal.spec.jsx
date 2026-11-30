@@ -6,6 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StepRangesModal } from './StepRangesModal';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
 import {
+  resetMotionMode,
+  setMotionMode,
+} from '../../../../utils/visuals/motionPreference';
+import {
   DEFAULT_STEP_RANGES,
   STEP_RANGE_PRESETS,
   getStepDetails,
@@ -41,6 +45,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  resetMotionMode();
   useEnergyMapStore.setState(initialStoreState, true);
 });
 
@@ -218,7 +223,7 @@ describe('StepRangesModal', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
-  it('lets the user switch to a preset ladder and remaps active goal when missing', async () => {
+  it('confirms before switching to a preset ladder and remaps active goal when missing', async () => {
     const user = userEvent.setup();
     const onReplaceRanges = vi.fn();
     const onSelectActiveRange = vi.fn();
@@ -235,6 +240,17 @@ describe('StepRangesModal', () => {
     const bandedPreset = STEP_RANGE_PRESETS.find((p) => p.id === 'banded');
     await user.click(screen.getByRole('button', { name: /Banded/ }));
 
+    expect(onReplaceRanges).not.toHaveBeenCalled();
+    expect(onSelectActiveRange).not.toHaveBeenCalled();
+    expect(screen.getByText('Apply Banded preset?')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /override your current step ranges with Banded.*active goal \(14k\) will switch to 12k-15k/i
+      )
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
+
     expect(onReplaceRanges).toHaveBeenCalledWith(bandedPreset.ranges);
     expect(onSelectActiveRange).toHaveBeenCalledWith('12k-15k');
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
@@ -246,12 +262,86 @@ describe('StepRangesModal', () => {
       (p) => p.id === 'high_volume'
     );
     await user.click(screen.getByRole('button', { name: /High Volume/ }));
+    expect(screen.getByText('Apply High Volume preset?')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
     expect(onReplaceRanges).toHaveBeenLastCalledWith(highVolumePreset.ranges);
     expect(
       screen
         .getByRole('list', { name: 'Configured step ranges' })
         .closest('.header-stat-in')
     ).toBeNull();
+  });
+
+  it('keeps existing ranges and stays on Presets when cancelling the preset confirmation', async () => {
+    const user = userEvent.setup();
+    const onReplaceRanges = vi.fn();
+    const onSelectActiveRange = vi.fn();
+
+    renderModal({
+      activeStepRange: '12k',
+      onReplaceRanges,
+      onSelectActiveRange,
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Presets' }));
+    await user.click(screen.getByRole('button', { name: /Everyday/ }));
+
+    expect(screen.getByText('Apply Everyday preset?')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /override your current step ranges with Everyday\. Any custom ranges will be replaced\./i
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/will switch to/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(onReplaceRanges).not.toHaveBeenCalled();
+    expect(onSelectActiveRange).not.toHaveBeenCalled();
+    expect(screen.getByText('Step Ladders')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        screen.queryByText('Apply Everyday preset?')
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  it('skips confirmation when tapping the already-active preset or applying over an empty list', async () => {
+    const user = userEvent.setup();
+    const onReplaceRanges = vi.fn();
+
+    const { rerender } = renderModal({ onReplaceRanges });
+
+    await user.click(screen.getByRole('button', { name: 'Presets' }));
+    await user.click(screen.getByRole('button', { name: /Standard \(2k\)/ }));
+
+    expect(screen.queryByText(/Apply .* preset\?/)).not.toBeInTheDocument();
+    expect(onReplaceRanges).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('list', { name: 'Configured step ranges' })
+    ).toBeInTheDocument();
+
+    rerender(
+      <StepRangesModal
+        isOpen
+        isClosing={false}
+        stepRanges={[]}
+        activeStepRange={null}
+        onSelectActiveRange={vi.fn()}
+        onOpenCalorieTargetModal={vi.fn()}
+        onAddRange={vi.fn()}
+        onRemoveRange={vi.fn()}
+        onReplaceRanges={onReplaceRanges}
+        onClose={vi.fn()}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Presets' }));
+    const bandedPreset = STEP_RANGE_PRESETS.find((p) => p.id === 'banded');
+    await user.click(screen.getByRole('button', { name: /Banded/ }));
+
+    expect(screen.queryByText('Apply Banded preset?')).not.toBeInTheDocument();
+    expect(onReplaceRanges).toHaveBeenCalledWith(bandedPreset.ranges);
   });
 
   it('prunes stale pinnedCalorieTargets when removing or replacing step ranges in the store', async () => {
@@ -355,5 +445,61 @@ describe('StepRangesModal', () => {
     await waitFor(() => {
       expect(within(list).queryByText('15k')).not.toBeInTheDocument();
     });
+  });
+
+  it('applies subtle directional CSS transitions between Active Ranges and Presets and honors reduced motion', async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderModal();
+
+    // No swap animation on initial modal open.
+    const initialPanel = screen.getByTestId('step-ranges-view-panel');
+    expect(initialPanel).not.toHaveClass('step-ranges-view-forward');
+    expect(initialPanel).not.toHaveClass('step-ranges-view-back');
+
+    // Switching to Presets animates forward.
+    await user.click(screen.getByRole('button', { name: 'Presets' }));
+    const presetsPanel = screen.getByTestId('step-ranges-view-panel');
+    expect(presetsPanel).toHaveClass('step-ranges-view-forward');
+    expect(presetsPanel).not.toHaveClass('step-ranges-view-back');
+
+    // Switching back to Active Ranges animates back.
+    await user.click(screen.getByRole('button', { name: 'Back to list' }));
+    const rangesPanel = screen.getByTestId('step-ranges-view-panel');
+    expect(rangesPanel).toHaveClass('step-ranges-view-back');
+    expect(rangesPanel).not.toHaveClass('step-ranges-view-forward');
+
+    // Reduced motion disables the swap animation classes.
+    setMotionMode('reduced');
+    await user.click(screen.getByRole('button', { name: 'Presets' }));
+    expect(screen.getByTestId('step-ranges-view-panel')).not.toHaveClass(
+      'step-ranges-view-forward'
+    );
+    expect(screen.getByTestId('step-ranges-view-panel')).not.toHaveClass(
+      'step-ranges-view-back'
+    );
+
+    // Reopening the modal resets back to Active Ranges with no swap animation.
+    resetMotionMode();
+    rerender(
+      <StepRangesModal
+        isOpen={false}
+        isClosing={false}
+        stepRanges={DEFAULT_STEP_RANGES}
+        activeStepRange="12k"
+        onClose={vi.fn()}
+      />
+    );
+    rerender(
+      <StepRangesModal
+        isOpen
+        isClosing={false}
+        stepRanges={DEFAULT_STEP_RANGES}
+        activeStepRange="12k"
+        onClose={vi.fn()}
+      />
+    );
+    const reopenedPanel = screen.getByTestId('step-ranges-view-panel');
+    expect(reopenedPanel).not.toHaveClass('step-ranges-view-forward');
+    expect(reopenedPanel).not.toHaveClass('step-ranges-view-back');
   });
 });

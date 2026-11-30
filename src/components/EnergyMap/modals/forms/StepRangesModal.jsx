@@ -25,6 +25,7 @@ import { shallow } from 'zustand/shallow';
 import { ModalShell } from '../../common/ModalShell';
 import { SegmentedToggle } from '../../common/SegmentedToggle';
 import { SmoothHeight } from '../../common/SmoothHeight';
+import { ConfirmActionModal } from '../common/ConfirmActionModal';
 import { NumericValuePickerModal } from '../pickers/NumericValuePickerModal';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
 import { useUnits } from '../../../../hooks/useUnits';
@@ -50,7 +51,7 @@ const ROW_EASE = [0.32, 0.72, 0, 1];
 const ROW_ANIMATE = { height: 'auto', opacity: 1 };
 const EMPTY_ANIMATE = { opacity: 1 };
 const SECTION_LIST_HEIGHT_CLASS =
-  'h-[clamp(16.5rem,42vh,26rem)] md:h-[clamp(19rem,46vh,26rem)] overflow-y-auto pr-0.5 scrollbar-thin scrollbar-thumb-[rgb(var(--border)/0.7)] scrollbar-track-transparent';
+  'h-[clamp(16.5rem,42vh,26rem)] md:h-[clamp(19rem,46vh,26rem)] overflow-y-auto overflow-x-hidden pr-0.5 scrollbar-thin scrollbar-thumb-[rgb(var(--border)/0.7)] scrollbar-track-transparent';
 
 const BUILDER_MODES = [
   { id: 'exact', label: 'Exact' },
@@ -97,6 +98,9 @@ export const StepRangesModal = ({
   const units = useUnits();
   const reduceMotion = useReducedMotionPreference();
   const stepWheelModal = useAnimatedModal(false, 220);
+  const presetConfirmModal = useAnimatedModal(false);
+  const { forceClose: forceCloseStepWheel } = stepWheelModal;
+  const { forceClose: forceClosePresetConfirm } = presetConfirmModal;
   const highlightTimerRef = useRef(null);
   const scrollFrameRef = useRef(null);
   const listScrollRef = useRef(null);
@@ -154,6 +158,7 @@ export const StepRangesModal = ({
   );
 
   const [activeView, setActiveView] = useState('ranges');
+  const [viewSwapDirection, setViewSwapDirection] = useState(null);
   const [isInfoOpen, setIsInfoOpen] = useState(false);
   const [builderMode, setBuilderMode] = useState('exact');
   const [singleSteps, setSingleSteps] = useState(() =>
@@ -163,26 +168,38 @@ export const StepRangesModal = ({
   const [rangeToSteps, setRangeToSteps] = useState(12000);
   const [wheelTarget, setWheelTarget] = useState('single');
   const [highlightedRange, setHighlightedRange] = useState(null);
+  const [pendingPresetConfirm, setPendingPresetConfirm] = useState(null);
 
   const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
   if (prevIsOpen !== isOpen) {
     setPrevIsOpen(isOpen);
     if (isOpen) {
       setActiveView('ranges');
+      setViewSwapDirection(null);
       setIsInfoOpen(false);
       setHighlightedRange(null);
+      setPendingPresetConfirm(null);
       setBuilderMode('exact');
       setSingleSteps(getNextSuggestedStepCount(resolvedStepRanges));
-    } else if (isInfoOpen) {
-      setIsInfoOpen(false);
+    } else {
+      if (viewSwapDirection) {
+        setViewSwapDirection(null);
+      }
+      if (isInfoOpen) {
+        setIsInfoOpen(false);
+      }
+      if (pendingPresetConfirm) {
+        setPendingPresetConfirm(null);
+      }
     }
   }
 
   useEffect(() => {
     if (!isOpen) {
-      stepWheelModal.forceClose();
+      forceCloseStepWheel();
+      forceClosePresetConfirm();
     }
-  }, [isOpen, stepWheelModal]);
+  }, [forceClosePresetConfirm, forceCloseStepWheel, isOpen]);
 
   useEffect(
     () => () => {
@@ -371,13 +388,21 @@ export const StepRangesModal = ({
     stepWheelModal.requestClose();
   };
 
+  const transitionToView = (nextView) => {
+    if (nextView === activeView) {
+      return;
+    }
+    setViewSwapDirection(nextView === 'presets' ? 'forward' : 'back');
+    setActiveView(nextView);
+  };
+
   const handleAdd = () => {
     if (!canAdd || !candidateLabel) {
       return;
     }
     resolvedAddRange?.(candidateLabel);
     if (activeView !== 'ranges') {
-      setActiveView('ranges');
+      transitionToView('ranges');
     }
     flashRangeRow(candidateLabel);
   };
@@ -389,14 +414,7 @@ export const StepRangesModal = ({
     resolvedRemoveRange?.(range);
   };
 
-  const handleApplyPreset = (preset) => {
-    if (!preset) {
-      return;
-    }
-    if (activePresetId === preset.id) {
-      setActiveView('ranges');
-      return;
-    }
+  const resolvePresetTransition = (preset) => {
     const previousActiveRange = resolvedActiveStepRange;
     const nextActiveRange = previousActiveRange
       ? resolveClosestStepRange(preset.ranges, previousActiveRange)
@@ -407,16 +425,76 @@ export const StepRangesModal = ({
       nextActiveRange !== previousActiveRange
     );
 
+    return {
+      previousActiveRange,
+      nextActiveRange,
+      activeGoalChanged,
+    };
+  };
+
+  const applyPreset = (preset) => {
+    if (!preset) {
+      return;
+    }
+    const { nextActiveRange, activeGoalChanged } =
+      resolvePresetTransition(preset);
+
     resolvedReplaceRanges?.(preset.ranges);
     if (activeGoalChanged) {
       onSelectActiveRange?.(nextActiveRange);
     }
-    setActiveView('ranges');
+    transitionToView('ranges');
 
     if (activeGoalChanged && nextActiveRange) {
       flashRangeRow(nextActiveRange);
     }
   };
+
+  const handleApplyPreset = (preset) => {
+    if (!preset) {
+      return;
+    }
+    if (activePresetId === preset.id) {
+      transitionToView('ranges');
+      return;
+    }
+    if (resolvedStepRanges.length === 0) {
+      applyPreset(preset);
+      return;
+    }
+
+    setIsInfoOpen(false);
+    setPendingPresetConfirm({
+      preset,
+      ...resolvePresetTransition(preset),
+    });
+    presetConfirmModal.open();
+  };
+
+  const handleConfirmApplyPreset = () => {
+    if (!pendingPresetConfirm || presetConfirmModal.isClosing) {
+      return;
+    }
+    applyPreset(pendingPresetConfirm.preset);
+    presetConfirmModal.requestClose();
+  };
+
+  const handleCancelApplyPreset = () => {
+    presetConfirmModal.requestClose();
+  };
+
+  const presetConfirmDescription = useMemo(() => {
+    if (!pendingPresetConfirm) {
+      return '';
+    }
+    const { preset, previousActiveRange, nextActiveRange, activeGoalChanged } =
+      pendingPresetConfirm;
+    const baseMessage = `This will override your current step ranges with ${preset.label}. Any custom ranges will be replaced.`;
+    if (activeGoalChanged && previousActiveRange && nextActiveRange) {
+      return `${baseMessage} Your active goal (${previousActiveRange}) will switch to ${nextActiveRange}.`;
+    }
+    return baseMessage;
+  }, [pendingPresetConfirm]);
 
   const handleRestoreDefaults = () => {
     const nextActiveRange = resolvedActiveStepRange
@@ -430,7 +508,7 @@ export const StepRangesModal = ({
     ) {
       onSelectActiveRange?.(nextActiveRange);
     }
-    setActiveView('ranges');
+    transitionToView('ranges');
   };
 
   const wheelConfig = useMemo(() => {
@@ -523,6 +601,12 @@ export const StepRangesModal = ({
     duplicateMatch && candidateLabel && duplicateMatch !== candidateLabel
       ? `Covered by ${duplicateMatch}`
       : 'Already added';
+  const viewTransitionClass =
+    !reduceMotion && viewSwapDirection === 'forward'
+      ? 'step-ranges-view-forward'
+      : !reduceMotion && viewSwapDirection === 'back'
+        ? 'step-ranges-view-back'
+        : '';
 
   return (
     <ModalShell
@@ -692,7 +776,10 @@ export const StepRangesModal = ({
       {/* Section 1: Active Ranges or Presets */}
       <div>
         <div className="flex items-center justify-between gap-2 mb-2.5">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-muted tabular-nums">
+          <span
+            key={activeView}
+            className={`inline-block text-[11px] font-semibold uppercase tracking-wide text-muted tabular-nums ${viewTransitionClass}`}
+          >
             {activeView === 'presets'
               ? 'Step Ladders'
               : `Active Ranges · ${resolvedStepRanges.length}`}
@@ -700,9 +787,7 @@ export const StepRangesModal = ({
           <button
             type="button"
             onClick={() =>
-              setActiveView((prev) =>
-                prev === 'presets' ? 'ranges' : 'presets'
-              )
+              transitionToView(activeView === 'presets' ? 'ranges' : 'presets')
             }
             aria-pressed={activeView === 'presets'}
             className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors focus-ring pressable-inline ${
@@ -717,58 +802,68 @@ export const StepRangesModal = ({
         </div>
 
         {/* Fixed-height scroll viewport keeps the modal sheet stationary and
-            avoids `SmoothHeight`'s `clip-path` + `opacity: 0` swap flash when
-            toggling between Presets and Active Ranges repeatedly. */}
+            avoids `SmoothHeight`'s `clip-path` + `opacity: 0` swap flash; the
+            inner panel plays a single-layer directional CSS fade/nudge. */}
         {activeView === 'presets' ? (
-          <div className={`space-y-2.5 ${SECTION_LIST_HEIGHT_CLASS}`}>
-            {STEP_RANGE_PRESETS.map((preset) => {
-              const isActive = activePresetId === preset.id;
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => handleApplyPreset(preset)}
-                  className={`w-full rounded-xl border p-3.5 text-left transition-colors focus-ring pressable-card ${
-                    isActive
-                      ? 'border-accent-blue/60 bg-accent-blue/10'
-                      : 'border-border/50 bg-surface-highlight/50 md:hover:border-accent-blue/40'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-foreground font-semibold text-sm">
-                      {preset.label}
-                    </span>
-                    {isActive ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent-blue">
-                        <Check size={13} aria-hidden="true" />
-                        Active
+          <div key="presets-scroll" className={SECTION_LIST_HEIGHT_CLASS}>
+            <div
+              data-testid="step-ranges-view-panel"
+              className={`space-y-2.5 ${viewTransitionClass}`}
+            >
+              {STEP_RANGE_PRESETS.map((preset) => {
+                const isActive = activePresetId === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => handleApplyPreset(preset)}
+                    className={`w-full rounded-xl border p-3.5 text-left transition-colors focus-ring pressable-card ${
+                      isActive
+                        ? 'border-accent-blue/60 bg-accent-blue/10'
+                        : 'border-border/50 bg-surface-highlight/50 md:hover:border-accent-blue/40'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-foreground font-semibold text-sm">
+                        {preset.label}
                       </span>
-                    ) : (
-                      <span className="text-[11px] text-muted tabular-nums">
-                        {preset.ranges.length} ranges
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-muted text-xs mt-0.5">
-                    {preset.description}
-                  </p>
-                  <p className="text-foreground/75 text-[11px] tabular-nums mt-1.5 leading-relaxed">
-                    {preset.ranges.join(' · ')}
-                  </p>
-                </button>
-              );
-            })}
+                      {isActive ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent-blue">
+                          <Check size={13} aria-hidden="true" />
+                          Active
+                        </span>
+                      ) : (
+                        <span className="text-[11px] text-muted tabular-nums">
+                          {preset.ranges.length} ranges
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-muted text-xs mt-0.5">
+                      {preset.description}
+                    </p>
+                    <p className="text-foreground/75 text-[11px] tabular-nums mt-1.5 leading-relaxed">
+                      {preset.ranges.join(' · ')}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         ) : (
           <div
+            key="ranges-scroll"
             ref={listScrollRef}
             className={`${SECTION_LIST_HEIGHT_CLASS} flex flex-col`}
             style={{ overflowAnchor: 'none' }}
           >
-            {/* Rows expand in / collapse out as ranges are added or removed;
-                each row carries its own bottom gap inside the collapsing
-                wrapper so the list glides cleanly without jumping. */}
-            <ul aria-label="Configured step ranges">
+            <div
+              data-testid="step-ranges-view-panel"
+              className={`min-h-full shrink-0 flex flex-col ${viewTransitionClass}`}
+            >
+              {/* Rows expand in / collapse out as ranges are added or removed;
+                  each row carries its own bottom gap inside the collapsing
+                  wrapper so the list glides cleanly without jumping. */}
+              <ul aria-label="Configured step ranges">
               <AnimatePresence initial={false}>
                 {rangeRows.map(
                   ({ range, details, estimateLabel, isActiveGoal }) => {
@@ -881,6 +976,7 @@ export const StepRangesModal = ({
                 </motion.div>
               )}
             </AnimatePresence>
+            </div>
           </div>
         )}
       </div>
@@ -1060,6 +1156,22 @@ export const StepRangesModal = ({
         formatOption={formatWheelSteps}
         onCancel={stepWheelModal.requestClose}
         onSave={handleWheelSave}
+      />
+
+      <ConfirmActionModal
+        isOpen={presetConfirmModal.isOpen}
+        isClosing={presetConfirmModal.isClosing}
+        title={
+          pendingPresetConfirm
+            ? `Apply ${pendingPresetConfirm.preset.label} preset?`
+            : 'Apply preset?'
+        }
+        description={presetConfirmDescription}
+        confirmLabel="Apply"
+        cancelLabel="Cancel"
+        tone="default"
+        onConfirm={handleConfirmApplyPreset}
+        onCancel={handleCancelApplyPreset}
       />
     </ModalShell>
   );
