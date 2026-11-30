@@ -136,15 +136,18 @@ describe('CalorieMapScreen', () => {
 
     expect(screen.getByText('Active target')).toBeInTheDocument();
     expect(screen.getByText('Breakdown')).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: /Add step range or load a preset/i })
-    ).toBeInTheDocument();
+    const addRangeButton = screen.getByRole('button', {
+      name: /Add step range or load a preset/i,
+    });
+    expect(addRangeButton).toBeInTheDocument();
+    expect(addRangeButton).toHaveTextContent('');
 
-    await user.click(
-      screen.getByRole('button', {
-        name: 'View calorie breakdown for 10k steps',
-      })
-    );
+    const breakdownButton = screen.getByRole('button', {
+      name: 'View calorie breakdown for 10k steps',
+    });
+    expect(within(breakdownButton).getByText('Target')).toBeInTheDocument();
+
+    await user.click(breakdownButton);
     expect(onOpenBreakdown).toHaveBeenCalledWith('10k');
   });
 
@@ -154,21 +157,22 @@ describe('CalorieMapScreen', () => {
       activeStepRange: '10k',
     });
 
-    expect(
+    const rowButtons = ['8k', '10k', '12k'].map((steps) =>
       screen.getByRole('button', {
-        name: 'View calorie breakdown for 8k steps',
+        name: `View calorie breakdown for ${steps} steps`,
       })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', {
-        name: 'View calorie breakdown for 10k steps',
-      })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', {
-        name: 'View calorie breakdown for 12k steps',
-      })
-    ).toBeInTheDocument();
+    );
+    rowButtons.forEach((button) => {
+      expect(button).toBeInTheDocument();
+      const targetLabel = within(button).getByText('Target');
+      expect(targetLabel).toBeInTheDocument();
+      expect(targetLabel.previousElementSibling).toHaveTextContent(/kcal$/);
+    });
+    const addRangeButton = screen.getByRole('button', {
+      name: /Add step range or load a preset/i,
+    });
+    expect(addRangeButton).toBeInTheDocument();
+    expect(addRangeButton).toHaveTextContent('');
     expect(screen.getByText('Active')).toBeInTheDocument();
     expect(container.querySelector('.md\\:grid-cols-4')).toBeNull();
   });
@@ -180,6 +184,19 @@ describe('CalorieMapScreen', () => {
     });
 
     expect(container.querySelector('.md\\:grid-cols-4')).not.toBeNull();
+    ['8k', '10k', '12k', '14k'].forEach((steps) => {
+      const tileButton = screen.getByRole('button', {
+        name: `View calorie breakdown for ${steps} steps`,
+      });
+      const targetLabel = within(tileButton).getByText('Target');
+      expect(targetLabel).toHaveClass('text-xs');
+      expect(targetLabel.parentElement).toHaveClass('py-4');
+      const valueLine = targetLabel.previousElementSibling;
+      expect(valueLine).toHaveClass('text-2xl');
+      expect(valueLine).toHaveTextContent(/[\d,]+kcal$/);
+      const unitSpan = within(valueLine).getByText('kcal');
+      expect(unitSpan).toHaveClass('text-sm');
+    });
   });
 
   it('supports swipe-safe Step Estimator ±1k steppers, wheel picker, breakdown trigger, and Save range', async () => {

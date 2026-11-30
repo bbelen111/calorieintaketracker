@@ -784,12 +784,17 @@ export const CalorieMapScreen = memo(function CalorieMapScreen({
                     </div>
 
                     <div className="flex flex-col items-end justify-between shrink-0 gap-1.5">
-                      <p className="text-foreground text-2xl font-bold tabular-nums leading-none whitespace-nowrap">
-                        {units.energy.value(targetCalories)}
-                        <span className="text-sm font-medium text-muted ml-1">
-                          {units.energy.unit}
-                        </span>
-                      </p>
+                      <div className="text-right">
+                        <p className="text-foreground text-2xl font-bold tabular-nums leading-none whitespace-nowrap">
+                          {units.energy.value(targetCalories)}
+                          <span className="text-sm font-medium text-muted ml-1">
+                            {units.energy.unit}
+                          </span>
+                        </p>
+                        <p className="text-muted text-xs font-medium mt-1">
+                          Target
+                        </p>
+                      </div>
                       <Info
                         size={16}
                         aria-hidden="true"
@@ -823,10 +828,11 @@ export const CalorieMapScreen = memo(function CalorieMapScreen({
                 <button
                   type="button"
                   onClick={onManageStepRanges}
-                  className="w-full rounded-xl border border-dashed border-border bg-surface-highlight/25 px-4 py-2.5 text-sm font-semibold text-muted flex items-center justify-center gap-1.5 transition-colors focus-ring pressable-inline md:hover:text-foreground md:hover:border-accent-blue/40"
+                  aria-label="Add step range or load a preset"
+                  title="Add step range or load a preset"
+                  className="w-full rounded-xl border border-dashed border-border bg-surface-highlight/25 px-4 py-2.5 text-muted flex items-center justify-center transition-colors focus-ring pressable-inline md:hover:text-foreground md:hover:border-accent-blue/40"
                 >
-                  <Plus size={15} aria-hidden="true" />
-                  <span>Add step range or load a preset</span>
+                  <Plus size={18} aria-hidden="true" />
                 </button>
               </div>
             );
@@ -900,12 +906,17 @@ export const CalorieMapScreen = memo(function CalorieMapScreen({
                       </div>
 
                       <div className="flex flex-col items-end justify-between shrink-0 gap-2">
-                        <p className="text-foreground text-2xl font-bold tabular-nums leading-none whitespace-nowrap">
-                          {units.energy.value(targetCalories)}
-                          <span className="text-sm font-medium text-muted ml-1">
-                            {units.energy.unit}
-                          </span>
-                        </p>
+                        <div className="text-right">
+                          <p className="text-foreground text-2xl font-bold tabular-nums leading-none whitespace-nowrap">
+                            {units.energy.value(targetCalories)}
+                            <span className="text-sm font-medium text-muted ml-1">
+                              {units.energy.unit}
+                            </span>
+                          </p>
+                          <p className="text-muted text-xs font-medium mt-1">
+                            Target
+                          </p>
+                        </div>
                         <Info
                           size={16}
                           aria-hidden="true"
@@ -925,10 +936,11 @@ export const CalorieMapScreen = memo(function CalorieMapScreen({
             <button
               type="button"
               onClick={onManageStepRanges}
-              className="w-full rounded-xl border border-dashed border-border bg-surface-highlight/25 px-4 py-2.5 text-sm font-semibold text-muted flex items-center justify-center gap-1.5 transition-colors focus-ring pressable-inline md:hover:text-foreground md:hover:border-accent-blue/40"
+              aria-label="Add step range or load a preset"
+              title="Add step range or load a preset"
+              className="w-full rounded-xl border border-dashed border-border bg-surface-highlight/25 px-4 py-2.5 text-muted flex items-center justify-center transition-colors focus-ring pressable-inline md:hover:text-foreground md:hover:border-accent-blue/40"
             >
-              <Plus size={15} aria-hidden="true" />
-              <span>Add step range or load a preset</span>
+              <Plus size={18} aria-hidden="true" />
             </button>
           </div>
         ) : (
@@ -980,12 +992,15 @@ export const CalorieMapScreen = memo(function CalorieMapScreen({
                       }`}
                     />
                   </div>
-                  <div className="bg-primary rounded-lg p-3 mb-2 text-center">
-                    <p className="text-primary-foreground text-2xl font-bold tabular-nums">
+                  <div className="bg-primary rounded-lg px-3 py-4 mb-2 text-center">
+                    <p className="text-primary-foreground text-2xl font-bold tabular-nums leading-tight">
                       {units.energy.value(targetCalories)}
+                      <span className="text-sm font-medium text-primary-foreground/90 ml-1">
+                        {units.energy.unit}
+                      </span>
                     </p>
-                    <p className="text-primary-foreground/90 text-xs font-medium">
-                      {units.energy.unit}
+                    <p className="text-primary-foreground/90 text-xs font-medium mt-0.5">
+                      Target
                     </p>
                   </div>
                   <p className="text-muted text-sm tabular-nums">
