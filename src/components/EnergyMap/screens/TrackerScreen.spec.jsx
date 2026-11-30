@@ -326,6 +326,7 @@ describe('TrackerScreen saved day targets', () => {
 
     expect(rangeLine()).toHaveTextContent('of 2,100 – 2,300 kcal');
     expect(calorieBar()).toHaveClass('bg-accent-green');
+    expect(target()).toHaveTextContent(/^Target/);
     expect(target()).toHaveTextContent('(Saved that day)');
     expect(target().tagName).toBe('DIV');
   });
@@ -338,6 +339,7 @@ describe('TrackerScreen saved day targets', () => {
     renderDay(selectedDate);
 
     expect(rangeLine()).toHaveTextContent('of 2,400 – 2,600 kcal');
+    expect(target()).toHaveTextContent(/^Active target/);
     expect(target()).toHaveTextContent('(Maintenance)');
     expect(target().tagName).toBe('BUTTON');
   });

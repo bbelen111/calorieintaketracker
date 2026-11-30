@@ -1390,4 +1390,22 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       screen.getByRole('heading', { name: 'Tracker Calendar' })
     ).toBeInTheDocument();
   });
+
+  it('opens Calorie Target from the Calorie Map segmented header pill', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await hydrateStore();
+    await findTabBar();
+
+    await tapTab(user, 'Calorie Map');
+    const actions = screen.getByRole('group', { name: 'Calorie map actions' });
+    await user.click(
+      within(actions).getByRole('button', { name: 'Calorie Target' })
+    );
+
+    const heading = await screen.findByRole('heading', {
+      name: 'Calorie Target',
+    });
+    expect(heading).toBeInTheDocument();
+  });
 });

@@ -1015,7 +1015,9 @@ export const TrackerScreen = memo(function TrackerScreen({
             }`}
           >
             <div className="flex-1 min-w-0">
-              <p className="text-muted text-xs mb-0.5">Target</p>
+              <p className="text-muted text-xs mb-0.5">
+                {isSavedTarget ? 'Target' : 'Active target'}
+              </p>
               <div className="relative h-6">
                 <AnimatePresence key={shownDate} mode="wait" initial={false}>
                   <motion.p

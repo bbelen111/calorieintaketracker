@@ -5123,6 +5123,7 @@ export const EnergyMapCalculator = () => {
         }
         quickEstimateTefContext={quickEstimateTefContext}
         adaptiveThermogenesisMode={defaultAdaptiveThermogenesisMode}
+        onOpenCalorieTargetModal={openCalorieTargetPicker}
         onManageStepRanges={stepRangesModal.open}
         onOpenBreakdown={openCalorieBreakdown}
         rangeDetailsBySteps={stepRangeDetailsBySteps}

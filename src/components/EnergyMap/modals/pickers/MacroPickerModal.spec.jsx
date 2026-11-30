@@ -71,3 +71,15 @@ describe('MacroPickerModal one-lock slider direction', () => {
     }
   );
 });
+
+describe('MacroPickerModal calorie target row', () => {
+  it('labels the live calorie target selector as Active target', () => {
+    render(<Harness locks={{}} />);
+
+    const targetButton = screen.getByRole('button', {
+      name: 'Change calorie target',
+    });
+    expect(targetButton).toHaveTextContent(/^Active target/);
+    expect(targetButton).toHaveTextContent('2500 kcal(Maintenance)');
+  });
+});

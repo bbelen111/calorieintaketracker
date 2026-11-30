@@ -728,7 +728,7 @@ export const MacroPickerModal = ({
           title="Change calorie target"
         >
           <div className="flex-1 min-w-0">
-            <p className="text-muted text-xs mb-0.5">Target</p>
+            <p className="text-muted text-xs mb-0.5">Active target</p>
             <p className="text-foreground text-sm font-semibold truncate">
               {units.energy.value(targetCalories || 0, { grouping: false })}{' '}
               {units.energy.unit}

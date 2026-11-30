@@ -52,6 +52,7 @@ const renderScreen = (props = {}) =>
       selectedGoal="cutting"
       selectedDay="training"
       activeStepRange="10k"
+      onOpenCalorieTargetModal={vi.fn()}
       onManageStepRanges={vi.fn()}
       onOpenBreakdown={vi.fn()}
       isSelectedRange={() => false}
@@ -267,5 +268,34 @@ describe('CalorieMapScreen', () => {
     await waitFor(() => {
       expect(within(goalsList).getByText('Hold steady')).toBeInTheDocument();
     });
+  });
+
+  it('opens Calorie Target and Step Ranges from the segmented header action pill', async () => {
+    const user = userEvent.setup();
+    const onOpenCalorieTargetModal = vi.fn();
+    const onManageStepRanges = vi.fn();
+
+    renderScreen({ onOpenCalorieTargetModal, onManageStepRanges });
+
+    const group = screen.getByRole('group', { name: 'Calorie map actions' });
+    const targetButton = within(group).getByRole('button', {
+      name: 'Calorie Target',
+    });
+    const rangesButton = within(group).getByRole('button', {
+      name: 'Manage Step Ranges',
+    });
+
+    expect([...group.querySelectorAll('button')]).toEqual([
+      targetButton,
+      rangesButton,
+    ]);
+
+    await user.click(targetButton);
+    expect(onOpenCalorieTargetModal).toHaveBeenCalledTimes(1);
+    expect(onManageStepRanges).not.toHaveBeenCalled();
+
+    await user.click(rangesButton);
+    expect(onManageStepRanges).toHaveBeenCalledTimes(1);
+    expect(onOpenCalorieTargetModal).toHaveBeenCalledTimes(1);
   });
 });

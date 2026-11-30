@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
   ChevronRight,
+  Flame,
   Footprints,
   Info,
   Link2,
@@ -414,6 +415,7 @@ export const CalorieMapScreen = memo(function CalorieMapScreen({
   activeStepRange = null,
   quickEstimateTefContext,
   adaptiveThermogenesisMode = 'off',
+  onOpenCalorieTargetModal,
   onManageStepRanges,
   onOpenBreakdown,
   // Map<steps, details> — the orchestrator's memoized per-range goal-seeded
@@ -587,39 +589,70 @@ export const CalorieMapScreen = memo(function CalorieMapScreen({
   return (
     <div className="space-y-6 pb-10">
       <div className="bg-surface rounded-2xl p-6 border border-border shadow-lg">
-        <div className="flex items-start justify-between mb-4">
-          <div>
-            <div className="flex items-center gap-3">
-              <Map className="text-accent-blue" size={32} aria-hidden="true" />
+        <div className="flex items-start justify-between gap-3 mb-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <Map
+              className="shrink-0 text-accent-blue"
+              size={32}
+              aria-hidden="true"
+            />
+            <div className="min-w-0">
+              <h1 className="text-2xl md:text-3xl font-black text-foreground">
+                Calorie Map
+              </h1>
               <div>
-                <h1 className="text-2xl md:text-3xl font-black text-foreground">
-                  Calorie Map
-                </h1>
-                <div>
-                  <span
-                    className={`${goalTextClass} text-sm tracking-widest font-semibold uppercase`}
-                  >
-                    {resolvedGoals[selectedGoal]?.label ?? 'Maintenance'}
-                  </span>
-                  <span className="text-muted text-base font-normal mx-2">
-                    •
-                  </span>
-                  <span className={`${dayTextClass} text-base font-semibold`}>
-                    {dayLabel}
-                  </span>
-                </div>
+                <span
+                  className={`${goalTextClass} text-sm tracking-widest font-semibold uppercase`}
+                >
+                  {resolvedGoals[selectedGoal]?.label ?? 'Maintenance'}
+                </span>
+                <span className="text-muted text-base font-normal mx-2">•</span>
+                <span className={`${dayTextClass} text-base font-semibold`}>
+                  {dayLabel}
+                </span>
               </div>
             </div>
           </div>
-          <div className="flex-1 flex justify-end items-start">
+          <div
+            role="group"
+            aria-label="Calorie map actions"
+            className="inline-flex shrink-0 items-center rounded-xl bg-primary text-primary-foreground"
+          >
             <button
               type="button"
-              onClick={onManageStepRanges}
-              aria-label="Manage Step Ranges"
-              className="px-4 py-2 bg-primary text-primary-foreground rounded-lg font-semibold transition-all flex items-center gap-2 press-feedback focus-ring md:hover:brightness-110"
+              onClick={() => onOpenCalorieTargetModal?.()}
+              aria-label="Calorie Target"
+              title="Calorie Target"
+              className="group/btn flex items-center justify-center gap-2 rounded-l-xl px-3.5 py-2.5 font-semibold transition-colors active:bg-white/15 focus-ring md:hover:bg-white/10"
             >
-              <ListChecks size={20} aria-hidden="true" />
-              <span className="hidden sm:inline">Manage Step Ranges</span>
+              <Flame
+                size={20}
+                aria-hidden="true"
+                className="transition-transform group-active/btn:scale-90"
+              />
+              <span className="hidden md:inline transition-transform group-active/btn:scale-95">
+                Target
+              </span>
+            </button>
+            <span
+              aria-hidden="true"
+              className="h-5 w-[1.5px] shrink-0 rounded-full bg-black/35"
+            />
+            <button
+              type="button"
+              onClick={() => onManageStepRanges?.()}
+              aria-label="Manage Step Ranges"
+              title="Manage Step Ranges"
+              className="group/btn flex items-center justify-center gap-2 rounded-r-xl px-3.5 py-2.5 font-semibold transition-colors active:bg-white/15 focus-ring md:hover:bg-white/10"
+            >
+              <ListChecks
+                size={20}
+                aria-hidden="true"
+                className="transition-transform group-active/btn:scale-90"
+              />
+              <span className="hidden md:inline transition-transform group-active/btn:scale-95">
+                Ranges
+              </span>
             </button>
           </div>
         </div>
