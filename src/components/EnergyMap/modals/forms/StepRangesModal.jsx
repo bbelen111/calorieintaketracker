@@ -864,118 +864,118 @@ export const StepRangesModal = ({
                   each row carries its own bottom gap inside the collapsing
                   wrapper so the list glides cleanly without jumping. */}
               <ul aria-label="Configured step ranges">
-              <AnimatePresence initial={false}>
-                {rangeRows.map(
-                  ({ range, details, estimateLabel, isActiveGoal }) => {
-                    const isHighlighted = highlightedRange === range;
-                    return (
-                      <motion.li
-                        key={range}
-                        initial={rowMotion.initial}
-                        animate={ROW_ANIMATE}
-                        exit={rowMotion.exit}
-                        transition={rowMotion.transition}
-                        style={{ overflow: 'hidden' }}
-                        ref={(node) => {
-                          if (node) {
-                            rowRefs.current.set(range, node);
-                          } else {
-                            rowRefs.current.delete(range);
-                          }
-                        }}
-                      >
-                        <div className="pb-2">
-                          <div
-                            className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 transition-colors ${
-                              isHighlighted
-                                ? 'border-accent-blue/60 bg-accent-blue/10'
-                                : isActiveGoal
-                                  ? 'border-accent-blue/40 bg-surface-highlight/50'
-                                  : 'border-border/50 bg-surface-highlight/50'
-                            }`}
-                          >
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-2 min-w-0">
-                                <span className="text-foreground font-bold text-base tabular-nums truncate">
-                                  {range}
-                                </span>
-                                {isActiveGoal && (
-                                  <span className="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full border border-accent-blue/25 bg-accent-blue/10 text-accent-blue">
-                                    Active goal
+                <AnimatePresence initial={false}>
+                  {rangeRows.map(
+                    ({ range, details, estimateLabel, isActiveGoal }) => {
+                      const isHighlighted = highlightedRange === range;
+                      return (
+                        <motion.li
+                          key={range}
+                          initial={rowMotion.initial}
+                          animate={ROW_ANIMATE}
+                          exit={rowMotion.exit}
+                          transition={rowMotion.transition}
+                          style={{ overflow: 'hidden' }}
+                          ref={(node) => {
+                            if (node) {
+                              rowRefs.current.set(range, node);
+                            } else {
+                              rowRefs.current.delete(range);
+                            }
+                          }}
+                        >
+                          <div className="pb-2">
+                            <div
+                              className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 transition-colors ${
+                                isHighlighted
+                                  ? 'border-accent-blue/60 bg-accent-blue/10'
+                                  : isActiveGoal
+                                    ? 'border-accent-blue/40 bg-surface-highlight/50'
+                                    : 'border-border/50 bg-surface-highlight/50'
+                              }`}
+                            >
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span className="text-foreground font-bold text-base tabular-nums truncate">
+                                    {range}
                                   </span>
+                                  {isActiveGoal && (
+                                    <span className="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full border border-accent-blue/25 bg-accent-blue/10 text-accent-blue">
+                                      Active goal
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-muted text-xs tabular-nums mt-0.5">
+                                  {estimateLabel}
+                                </p>
+                              </div>
+
+                              <div className="flex items-center gap-2.5 shrink-0">
+                                <span className="text-accent-green font-semibold text-xs tabular-nums whitespace-nowrap">
+                                  {units.energy.format(details.calories, {
+                                    signed: true,
+                                  })}
+                                </span>
+                                {isActiveGoal ? (
+                                  <span
+                                    title="Switch active target to remove"
+                                    aria-label={`${range} is the active goal and cannot be removed`}
+                                    className="h-9 w-9 rounded-lg text-accent-blue/75 bg-accent-blue/10 flex items-center justify-center"
+                                  >
+                                    <Lock size={14} aria-hidden="true" />
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemove(range)}
+                                    aria-label={`Remove ${range} step range`}
+                                    className="h-9 w-9 rounded-lg text-muted md:hover:text-accent-red md:hover:bg-accent-red/10 active:text-accent-red active:bg-accent-red/10 flex items-center justify-center transition-colors focus-ring pressable-inline"
+                                  >
+                                    <Trash2 size={15} aria-hidden="true" />
+                                  </button>
                                 )}
                               </div>
-                              <p className="text-muted text-xs tabular-nums mt-0.5">
-                                {estimateLabel}
-                              </p>
-                            </div>
-
-                            <div className="flex items-center gap-2.5 shrink-0">
-                              <span className="text-accent-green font-semibold text-xs tabular-nums whitespace-nowrap">
-                                {units.energy.format(details.calories, {
-                                  signed: true,
-                                })}
-                              </span>
-                              {isActiveGoal ? (
-                                <span
-                                  title="Switch active target to remove"
-                                  aria-label={`${range} is the active goal and cannot be removed`}
-                                  className="h-9 w-9 rounded-lg text-accent-blue/75 bg-accent-blue/10 flex items-center justify-center"
-                                >
-                                  <Lock size={14} aria-hidden="true" />
-                                </span>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => handleRemove(range)}
-                                  aria-label={`Remove ${range} step range`}
-                                  className="h-9 w-9 rounded-lg text-muted md:hover:text-accent-red md:hover:bg-accent-red/10 active:text-accent-red active:bg-accent-red/10 flex items-center justify-center transition-colors focus-ring pressable-inline"
-                                >
-                                  <Trash2 size={15} aria-hidden="true" />
-                                </button>
-                              )}
                             </div>
                           </div>
-                        </div>
-                      </motion.li>
-                    );
-                  }
+                        </motion.li>
+                      );
+                    }
+                  )}
+                </AnimatePresence>
+              </ul>
+
+              <AnimatePresence initial={false}>
+                {rangeRows.length === 0 && (
+                  <motion.div
+                    key="step-ranges-empty"
+                    initial={emptyStateMotion.initial}
+                    animate={EMPTY_ANIMATE}
+                    exit={emptyStateMotion.exit}
+                    transition={emptyStateMotion.transition}
+                    className="flex-1 flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-surface-highlight/30 px-4 py-6 text-center"
+                  >
+                    <Footprints
+                      size={22}
+                      className="text-muted mb-2"
+                      aria-hidden="true"
+                    />
+                    <p className="text-foreground text-sm font-semibold">
+                      No step ranges yet
+                    </p>
+                    <p className="text-muted text-xs mt-1 max-w-[24ch]">
+                      Build a custom range below, or restore the default ladder.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleRestoreDefaults}
+                      className="mt-3.5 inline-flex items-center gap-1.5 rounded-lg bg-accent-blue/15 px-3.5 py-2 text-xs font-semibold text-accent-blue md:hover:bg-accent-blue/25 focus-ring pressable-inline"
+                    >
+                      <RotateCcw size={14} aria-hidden="true" />
+                      Restore defaults
+                    </button>
+                  </motion.div>
                 )}
               </AnimatePresence>
-            </ul>
-
-            <AnimatePresence initial={false}>
-              {rangeRows.length === 0 && (
-                <motion.div
-                  key="step-ranges-empty"
-                  initial={emptyStateMotion.initial}
-                  animate={EMPTY_ANIMATE}
-                  exit={emptyStateMotion.exit}
-                  transition={emptyStateMotion.transition}
-                  className="flex-1 flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-surface-highlight/30 px-4 py-6 text-center"
-                >
-                  <Footprints
-                    size={22}
-                    className="text-muted mb-2"
-                    aria-hidden="true"
-                  />
-                  <p className="text-foreground text-sm font-semibold">
-                    No step ranges yet
-                  </p>
-                  <p className="text-muted text-xs mt-1 max-w-[24ch]">
-                    Build a custom range below, or restore the default ladder.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={handleRestoreDefaults}
-                    className="mt-3.5 inline-flex items-center gap-1.5 rounded-lg bg-accent-blue/15 px-3.5 py-2 text-xs font-semibold text-accent-blue md:hover:bg-accent-blue/25 focus-ring pressable-inline"
-                  >
-                    <RotateCcw size={14} aria-hidden="true" />
-                    Restore defaults
-                  </button>
-                </motion.div>
-              )}
-            </AnimatePresence>
             </div>
           </div>
         )}

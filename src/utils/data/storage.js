@@ -58,7 +58,11 @@ import {
   normalizeVo2Max,
 } from '../../constants/health/heartRate.js';
 import { sanitizeAge, sanitizeHeight } from '../measurements/profile.js';
-import { isStepBasedCardioType } from '../calculations/steps.js';
+import {
+  DEFAULT_CALORIE_TARGET_SELECTION,
+  isStepBasedCardioType,
+  normalizeCalorieTargetSelection,
+} from '../calculations/steps.js';
 import {
   deriveSessionTimestamps,
   getTimeOfDayFromEpochMs,
@@ -1536,6 +1540,7 @@ export const getDefaultEnergyMapData = () => ({
   selectedTrainingType: 'trainingtype_1',
   trainingDuration: 2,
   stepRanges: ['<10k', '10k', '12k', '14k', '16k', '18k', '20k', '>20k'],
+  calorieTargetSelection: { ...DEFAULT_CALORIE_TARGET_SELECTION },
   cardioSessions: [],
   trainingSessions: [],
   lastSelectedCardioType: 'treadmill_walk',
@@ -1979,6 +1984,10 @@ function mergeWithDefaults(data) {
     pinnedCalorieTargets: normalizeStringArray(
       normalizedInput.pinnedCalorieTargets,
       defaults.pinnedCalorieTargets
+    ),
+    calorieTargetSelection: normalizeCalorieTargetSelection(
+      normalizedInput.calorieTargetSelection,
+      defaults.calorieTargetSelection
     ),
     pinnedCardioTypes: normalizeStringArray(
       normalizedInput.pinnedCardioTypes,

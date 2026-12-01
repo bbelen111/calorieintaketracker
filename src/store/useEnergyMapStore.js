@@ -16,6 +16,8 @@ import {
 import { deriveTargetCreationModePayload } from '../utils/calculations/phaseTargetPlanning.js';
 import {
   compareStepRanges,
+  normalizeCalorieTargetSelection,
+  resolveClosestStepRange,
   sortAndDedupeStepRanges,
 } from '../utils/calculations/steps.js';
 import { clampCustomActivityMultiplier } from '../constants/activity/activityPresets.js';
@@ -974,11 +976,24 @@ export const useEnergyMapStore = createWithEqualityFn(
           ? prev.pinnedCalorieTargets
           : [];
         const nextPins = currentPins.filter((id) => id !== removedPinId);
+        const currentSelection = normalizeCalorieTargetSelection(
+          prev.calorieTargetSelection
+        );
+        const nextStepRange =
+          nextRanges.length > 0 &&
+          !nextRanges.includes(currentSelection.stepRange)
+            ? resolveClosestStepRange(nextRanges, currentSelection.stepRange)
+            : currentSelection.stepRange;
+        const nextSelection =
+          nextStepRange && nextStepRange !== currentSelection.stepRange
+            ? { ...currentSelection, stepRange: nextStepRange }
+            : prev.calorieTargetSelection;
         return {
           ...prev,
           stepRanges: nextRanges,
           pinnedCalorieTargets:
             nextPins.length === currentPins.length ? currentPins : nextPins,
+          calorieTargetSelection: nextSelection,
         };
       });
     },
@@ -996,17 +1011,51 @@ export const useEnergyMapStore = createWithEqualityFn(
             !String(id).startsWith('step_range:') ||
             allowedRangeSet.has(String(id).slice('step_range:'.length))
         );
+        const currentSelection = normalizeCalorieTargetSelection(
+          prev.calorieTargetSelection
+        );
+        const remappedStepRange =
+          normalized.length > 0 &&
+          !allowedRangeSet.has(currentSelection.stepRange)
+            ? resolveClosestStepRange(normalized, currentSelection.stepRange)
+            : currentSelection.stepRange;
+        const selectionChanged =
+          Boolean(remappedStepRange) &&
+          remappedStepRange !== currentSelection.stepRange;
         const rangesUnchanged =
           current.length === normalized.length &&
           current.every((range, index) => range === normalized[index]);
         const pinsUnchanged = nextPins.length === currentPins.length;
-        if (rangesUnchanged && pinsUnchanged) {
+        if (rangesUnchanged && pinsUnchanged && !selectionChanged) {
           return prev;
         }
         return {
           ...prev,
           stepRanges: normalized,
           pinnedCalorieTargets: pinsUnchanged ? currentPins : nextPins,
+          calorieTargetSelection: selectionChanged
+            ? { ...currentSelection, stepRange: remappedStepRange }
+            : prev.calorieTargetSelection,
+        };
+      });
+    },
+
+    setCalorieTargetSelection: (selection) => {
+      updateUserData(set, get, (prev) => {
+        const current = normalizeCalorieTargetSelection(
+          prev.calorieTargetSelection
+        );
+        const next = normalizeCalorieTargetSelection(selection, current);
+        if (
+          current.type === next.type &&
+          current.stepRange === next.stepRange &&
+          current.averageWindow === next.averageWindow
+        ) {
+          return prev;
+        }
+        return {
+          ...prev,
+          calorieTargetSelection: next,
         };
       });
     },

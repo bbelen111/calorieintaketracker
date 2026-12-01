@@ -45,6 +45,9 @@ const SettingsHarness = ({
   onDailyActivityClick = vi.fn(),
   openers = {},
   stepSync = null,
+  calorieTargetCalories = 2500,
+  calorieTargetLabel = '12k steps',
+  isGoalLocked = false,
   userData = createUserData(),
 }) => {
   const [activePage, setActivePage] = useState('home');
@@ -68,6 +71,9 @@ const SettingsHarness = ({
       bmr={1800}
       weightEntries={[]}
       bodyFatEntries={[]}
+      calorieTargetCalories={calorieTargetCalories}
+      calorieTargetLabel={calorieTargetLabel}
+      isGoalLocked={isGoalLocked}
       stepSync={stepSync}
       actions={{
         onFieldChange,
@@ -80,6 +86,8 @@ const SettingsHarness = ({
           epocWindowPicker: vi.fn(),
           stepGoalPicker: vi.fn(),
           stepRanges: vi.fn(),
+          goalPicker: vi.fn(),
+          calorieTargetPicker: vi.fn(),
           macroPicker: vi.fn(),
           clearCachedFoods: vi.fn(),
           ...openers,
@@ -777,6 +785,68 @@ describe('SettingsModal segmented navigation', () => {
         screen.getByRole('group', { name: 'Food search default view' })
       ).getByRole('button', { name: 'Search · Local' })
     ).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('opens Goal and Calorie Target pickers from Food & Macros and respects active phase lock', async () => {
+    const user = userEvent.setup();
+    const goalPicker = vi.fn();
+    const calorieTargetPicker = vi.fn();
+    const { unmount } = render(
+      <SettingsHarness
+        openers={{ goalPicker, calorieTargetPicker }}
+        calorieTargetCalories={2850}
+        calorieTargetLabel="10,000 steps · daily target"
+        userData={createUserData({ selectedGoal: 'bulking' })}
+      />
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Open Food & Macros' })
+    );
+
+    const goalButton = screen.getByRole('button', { name: 'Open goal picker' });
+    expect(goalButton).toBeEnabled();
+    expect(goalButton).toHaveClass('bg-accent-green', 'border-accent-green');
+    expect(goalButton).toHaveTextContent('Lean Bulk');
+    expect(goalButton).toHaveTextContent('+300 kcal surplus');
+    expect(goalButton).toHaveTextContent('Tap to change');
+    await user.click(goalButton);
+    expect(goalPicker).toHaveBeenCalledTimes(1);
+
+    const targetButton = screen.getByRole('button', {
+      name: 'Open calorie target picker',
+    });
+    expect(targetButton).toHaveTextContent('Active target');
+    expect(targetButton).toHaveTextContent('2,750 – 2,950 kcal');
+    expect(targetButton).toHaveTextContent('(10,000 steps · daily target)');
+    await user.click(targetButton);
+    expect(calorieTargetPicker).toHaveBeenCalledTimes(1);
+    unmount();
+
+    // When locked by an active phase, the mini goal tile is disabled with a Phase lock badge.
+    render(
+      <SettingsHarness
+        openers={{ goalPicker }}
+        isGoalLocked
+        userData={createUserData({ selectedGoal: 'cutting' })}
+      />
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Open Food & Macros' })
+    );
+
+    const lockedGoalButton = screen.getByRole('button', {
+      name: 'Open goal picker',
+    });
+    expect(lockedGoalButton).toBeDisabled();
+    expect(lockedGoalButton).toHaveClass(
+      'bg-accent-yellow',
+      'border-accent-yellow'
+    );
+    expect(lockedGoalButton).toHaveTextContent('Phase');
+    expect(
+      screen.getByText(/Locked by your active phase/i)
+    ).toBeInTheDocument();
   });
 
   it('returns to the hub on Escape from a subpage and closes from the hub', async () => {

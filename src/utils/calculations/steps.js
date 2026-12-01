@@ -907,6 +907,65 @@ export const AVERAGE_STEP_WINDOWS = [
   { key: '12m', label: '12-Month Avg', days: 365 },
 ];
 
+export const CALORIE_TARGET_TYPES = [
+  'step_range',
+  'live_steps',
+  'step_goal',
+  'average_steps',
+];
+
+export const DEFAULT_CALORIE_TARGET_SELECTION = {
+  type: 'step_range',
+  stepRange: '12k',
+  averageWindow: '7d',
+};
+
+const VALID_AVERAGE_WINDOW_KEYS = new Set(
+  AVERAGE_STEP_WINDOWS.map((windowDef) => windowDef.key)
+);
+
+export const normalizeCalorieTargetSelection = (
+  value,
+  fallback = DEFAULT_CALORIE_TARGET_SELECTION
+) => {
+  const safeFallback =
+    fallback && typeof fallback === 'object'
+      ? {
+          type: CALORIE_TARGET_TYPES.includes(fallback.type)
+            ? fallback.type
+            : DEFAULT_CALORIE_TARGET_SELECTION.type,
+          stepRange:
+            typeof fallback.stepRange === 'string' && fallback.stepRange.trim()
+              ? fallback.stepRange.trim()
+              : DEFAULT_CALORIE_TARGET_SELECTION.stepRange,
+          averageWindow: VALID_AVERAGE_WINDOW_KEYS.has(fallback.averageWindow)
+            ? fallback.averageWindow
+            : DEFAULT_CALORIE_TARGET_SELECTION.averageWindow,
+        }
+      : DEFAULT_CALORIE_TARGET_SELECTION;
+
+  if (!value || typeof value !== 'object') {
+    return { ...safeFallback };
+  }
+
+  const rawType = typeof value.type === 'string' ? value.type.trim() : '';
+  const type = CALORIE_TARGET_TYPES.includes(rawType)
+    ? rawType
+    : safeFallback.type;
+
+  const rawRange =
+    typeof value.stepRange === 'string' ? value.stepRange.trim() : '';
+  const stepRange = rawRange || safeFallback.stepRange;
+
+  const rawWindow =
+    typeof value.averageWindow === 'string' ? value.averageWindow.trim() : '';
+  const averageWindow = VALID_AVERAGE_WINDOW_KEYS.has(rawWindow)
+    ? rawWindow
+    : safeFallback.averageWindow;
+
+  return { type, stepRange, averageWindow };
+};
+
 /**
  * Compute daily average step counts across rolling calendar windows ending at
  * `referenceDateKey` (7d, 30d, 12m). Deduplicates entries by date (latest

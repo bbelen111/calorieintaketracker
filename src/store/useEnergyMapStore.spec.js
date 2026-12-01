@@ -647,3 +647,42 @@ describe('store - togglePinnedFood', () => {
     expect(get().userData.pinnedFoods).toEqual(['b', 'a']);
   });
 });
+
+describe('store - calorieTargetSelection', () => {
+  it('updates selection, preserves untouched fields, and short-circuits no-ops', () => {
+    get().setCalorieTargetSelection({ type: 'step_range', stepRange: '16k' });
+    expect(get().userData.calorieTargetSelection).toEqual({
+      type: 'step_range',
+      stepRange: '16k',
+      averageWindow: '7d',
+    });
+
+    get().setCalorieTargetSelection({
+      type: 'average_steps',
+      averageWindow: '30d',
+    });
+    expect(get().userData.calorieTargetSelection).toEqual({
+      type: 'average_steps',
+      stepRange: '16k',
+      averageWindow: '30d',
+    });
+
+    const beforeNoop = get().userData;
+    get().setCalorieTargetSelection({
+      type: 'average_steps',
+      averageWindow: '30d',
+    });
+    expect(get().userData).toBe(beforeNoop);
+  });
+
+  it('remaps stored stepRange when removing or replacing step ranges', () => {
+    get().setCalorieTargetSelection({ type: 'step_range', stepRange: '14k' });
+    get().removeStepRange('14k');
+    expect(get().userData.calorieTargetSelection.stepRange).not.toBe('14k');
+
+    get().setStepRanges(['<6k', '6k-8k', '10k-12k', '>15k']);
+    expect(['<6k', '6k-8k', '10k-12k', '>15k']).toContain(
+      get().userData.calorieTargetSelection.stepRange
+    );
+  });
+});

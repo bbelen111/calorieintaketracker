@@ -46,6 +46,7 @@ import {
 import { saveLastSelectedCardioType } from '../../utils/data/storage';
 import {
   calculateStepAverages,
+  normalizeCalorieTargetSelection,
   resolveClosestStepRange,
 } from '../../utils/calculations/steps';
 import { getSettingsParentPage } from '../../utils/settings/settingsNavigation';
@@ -532,6 +533,7 @@ export const EnergyMapCalculator = () => {
     addStepRange,
     removeStepRange,
     setStepRanges,
+    setCalorieTargetSelection,
     addCardioSession,
     removeCardioSession,
     updateCardioSession,
@@ -605,6 +607,7 @@ export const EnergyMapCalculator = () => {
       addStepRange: state.addStepRange,
       removeStepRange: state.removeStepRange,
       setStepRanges: state.setStepRanges,
+      setCalorieTargetSelection: state.setCalorieTargetSelection,
       addCardioSession: state.addCardioSession,
       removeCardioSession: state.removeCardioSession,
       updateCardioSession: state.updateCardioSession,
@@ -847,11 +850,6 @@ export const EnergyMapCalculator = () => {
   const [selectedFoodForPortion, setSelectedFoodForPortion] = useState(null);
   const [editingPortionEntry, setEditingPortionEntry] = useState(null);
   const [portionInitialGrams, setPortionInitialGrams] = useState(null);
-  const [trackerStepRange, setTrackerStepRange] = useState('12k');
-  const [selectedAverageStepWindow, setSelectedAverageStepWindow] =
-    useState('7d');
-  const [selectedCalorieTargetType, setSelectedCalorieTargetType] =
-    useState('step_range');
   const [tempMacroRecommendationSplit, setTempMacroRecommendationSplit] =
     useState(() =>
       normalizeMacroRecommendationSplit(userData.macroRecommendationSplit)
@@ -2893,20 +2891,18 @@ export const EnergyMapCalculator = () => {
     [userData.stepRanges]
   );
 
+  const calorieTargetSelection = useMemo(
+    () => normalizeCalorieTargetSelection(userData.calorieTargetSelection),
+    [userData.calorieTargetSelection]
+  );
+  const selectedCalorieTargetType = calorieTargetSelection.type;
+  const trackerStepRange = calorieTargetSelection.stepRange;
+  const selectedAverageStepWindow = calorieTargetSelection.averageWindow;
+
   const effectiveTrackerStepRange = useMemo(
     () => resolveClosestStepRange(normalizedStepRanges, trackerStepRange),
     [normalizedStepRanges, trackerStepRange]
   );
-
-  useEffect(() => {
-    if (!effectiveTrackerStepRange) {
-      return;
-    }
-
-    if (effectiveTrackerStepRange !== trackerStepRange) {
-      setTrackerStepRange(effectiveTrackerStepRange);
-    }
-  }, [effectiveTrackerStepRange, trackerStepRange]);
 
   const averageStepTargets = useMemo(() => {
     const averages = calculateStepAverages(stepEntries, todayDateKey);
@@ -2962,16 +2958,6 @@ export const EnergyMapCalculator = () => {
     selectedAverageStepWindow,
     selectedCalorieTargetType,
   ]);
-
-  useEffect(() => {
-    if (
-      selectedCalorieTargetType === 'live_steps' &&
-      (healthConnect.status !== HealthConnectStatus.CONNECTED ||
-        liveStepData == null)
-    ) {
-      setSelectedCalorieTargetType('step_range');
-    }
-  }, [healthConnect.status, liveStepData, selectedCalorieTargetType]);
 
   const effectiveCalorieTargetType =
     selectedCalorieTargetType === 'live_steps' && liveStepData
@@ -3776,48 +3762,58 @@ export const EnergyMapCalculator = () => {
     calorieTargetModal.open();
   }, [calorieTargetModal]);
 
-  const handleCalorieTargetSelect = useCallback((option) => {
-    if (!option) {
-      return;
-    }
-
-    if (option.type === 'live_steps') {
-      setSelectedCalorieTargetType('live_steps');
-      return;
-    }
-
-    if (option.type === 'step_goal') {
-      setSelectedCalorieTargetType('step_goal');
-      return;
-    }
-
-    if (option.type === 'average_steps') {
-      const nextWindow =
-        option.windowKey ??
-        String(option.key ?? option.id ?? '').replace(/^average_steps:/, '');
-      if (nextWindow) {
-        setSelectedAverageStepWindow(nextWindow);
+  const handleCalorieTargetSelect = useCallback(
+    (option) => {
+      if (!option) {
+        return;
       }
-      setSelectedCalorieTargetType('average_steps');
-      return;
-    }
 
-    const optionSteps = String(option.steps ?? '').trim();
-    if (!optionSteps) {
-      return;
-    }
-    setTrackerStepRange(optionSteps);
-    setSelectedCalorieTargetType('step_range');
-  }, []);
+      if (option.type === 'live_steps') {
+        setCalorieTargetSelection({ type: 'live_steps' });
+        return;
+      }
 
-  const handleSelectActiveStepRange = useCallback((nextRange) => {
-    const trimmed = String(nextRange ?? '').trim();
-    if (!trimmed) {
-      return;
-    }
-    setTrackerStepRange(trimmed);
-    setSelectedCalorieTargetType('step_range');
-  }, []);
+      if (option.type === 'step_goal') {
+        setCalorieTargetSelection({ type: 'step_goal' });
+        return;
+      }
+
+      if (option.type === 'average_steps') {
+        const nextWindow =
+          option.windowKey ??
+          String(option.key ?? option.id ?? '').replace(/^average_steps:/, '');
+        setCalorieTargetSelection({
+          type: 'average_steps',
+          ...(nextWindow ? { averageWindow: nextWindow } : {}),
+        });
+        return;
+      }
+
+      const optionSteps = String(option.steps ?? '').trim();
+      if (!optionSteps) {
+        return;
+      }
+      setCalorieTargetSelection({
+        type: 'step_range',
+        stepRange: optionSteps,
+      });
+    },
+    [setCalorieTargetSelection]
+  );
+
+  const handleSelectActiveStepRange = useCallback(
+    (nextRange) => {
+      const trimmed = String(nextRange ?? '').trim();
+      if (!trimmed) {
+        return;
+      }
+      setCalorieTargetSelection({
+        type: 'step_range',
+        stepRange: trimmed,
+      });
+    },
+    [setCalorieTargetSelection]
+  );
 
   const handleOpenCalorieTargetFromStepRanges = useCallback(() => {
     if (calorieTargetModal.isOpen && !calorieTargetModal.isClosing) {
@@ -5742,6 +5738,8 @@ export const EnergyMapCalculator = () => {
             bodyFatEntries={bodyFatEntries}
             bodyFatTrackingEnabled={userData.bodyFatTrackingEnabled}
             calorieTargetCalories={selectedCalorieTargetData?.targetCalories}
+            calorieTargetLabel={selectedCalorieTargetData?.label}
+            isGoalLocked={isGoalLockedByActivePhase}
             bmr={bmr}
             stepSync={healthConnect}
             actions={{
@@ -5756,6 +5754,8 @@ export const EnergyMapCalculator = () => {
                 stepGoalPicker: openStepGoalPicker,
                 stepLengthPicker: stepLengthPickerModal.open,
                 stepRanges: stepRangesModal.open,
+                goalPicker: openGoalModal,
+                calorieTargetPicker: openCalorieTargetPicker,
                 macroPicker: openMacroPickerModal,
                 clearCachedFoods: handleClearCachedFoods,
                 importData: handleImportData,

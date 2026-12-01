@@ -1408,4 +1408,59 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     });
     expect(heading).toBeInTheDocument();
   });
+
+  it('opens Goal and Calorie Target pickers from Settings Food & Macros and persists the saved target', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await hydrateStore();
+    await findTabBar();
+    await setSwipeHintSeen(true);
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Open settings' })
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'Open Food & Macros' })
+    );
+
+    // Open Goal picker on top of Settings, pick Lean Bulk, and save.
+    await user.click(screen.getByRole('button', { name: 'Open goal picker' }));
+    const goalHeading = await screen.findByRole('heading', {
+      name: 'Select Goal',
+    });
+    const goalDialog = goalHeading.closest('[role="dialog"]');
+    await user.click(
+      within(goalDialog).getByRole('button', { name: /Lean Bulk/ })
+    );
+    await user.click(within(goalDialog).getByRole('button', { name: /Close/ }));
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: 'Select Goal' })).toBeNull()
+    );
+    expect(get().userData.selectedGoal).toBe('bulking');
+
+    // Open Calorie Target picker on top of Settings, pick Daily Step Target, and save.
+    await user.click(
+      screen.getByRole('button', { name: 'Open calorie target picker' })
+    );
+    const targetHeading = await screen.findByRole('heading', {
+      name: 'Calorie Target',
+    });
+    const targetDialog = targetHeading.closest('[role="dialog"]');
+    await user.click(
+      within(targetDialog).getByRole('button', { name: /Daily Step Target/i })
+    );
+    await user.click(
+      within(targetDialog).getByRole('button', { name: 'Save' })
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('heading', { name: 'Calorie Target' })
+      ).toBeNull()
+    );
+
+    expect(get().userData.calorieTargetSelection.type).toBe('step_goal');
+    expect(
+      screen.getByRole('button', { name: 'Open calorie target picker' })
+    ).toHaveTextContent('10,000 steps · daily target');
+  });
 });

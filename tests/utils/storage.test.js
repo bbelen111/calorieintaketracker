@@ -579,6 +579,50 @@ test('save/loadEnergyMapData persists pinnedCalorieTargets and pinnedCardioTypes
   });
 });
 
+test('save/loadEnergyMapData persists calorieTargetSelection in profile scope and repairs invalid payloads', async () => {
+  await withWindowStorage(async () => {
+    await Preferences.remove({ key: PROFILE_KEY });
+    await clearDexieHistory();
+
+    const payload = {
+      ...getDefaultEnergyMapData(),
+      calorieTargetSelection: {
+        type: 'average_steps',
+        stepRange: '16k',
+        averageWindow: '30d',
+      },
+    };
+
+    await saveEnergyMapData(payload);
+
+    const loaded = await loadEnergyMapData();
+    assert.deepEqual(loaded.calorieTargetSelection, {
+      type: 'average_steps',
+      stepRange: '16k',
+      averageWindow: '30d',
+    });
+
+    await Preferences.set({
+      key: PROFILE_KEY,
+      value: JSON.stringify({
+        ...payload,
+        calorieTargetSelection: {
+          type: 'bogus',
+          stepRange: '',
+          averageWindow: '99d',
+        },
+      }),
+    });
+
+    const repaired = await loadEnergyMapData();
+    assert.deepEqual(repaired.calorieTargetSelection, {
+      type: 'step_range',
+      stepRange: '12k',
+      averageWindow: '7d',
+    });
+  });
+});
+
 test('save/loadEnergyMapData persists adaptive thermogenesis profile fields', async () => {
   await withWindowStorage(async () => {
     await Preferences.remove({ key: PROFILE_KEY });

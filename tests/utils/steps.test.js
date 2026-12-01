@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import {
   AVERAGE_STEP_WINDOWS,
+  DEFAULT_CALORIE_TARGET_SELECTION,
   DEFAULT_STEP_RANGES,
   STEP_RANGE_PRESETS,
   areStepRangesEquivalent,
@@ -20,6 +21,7 @@ import {
   getStepOverlapFromCardioSessions,
   isStepBasedCardioType,
   isStepGoalMatchedByRange,
+  normalizeCalorieTargetSelection,
   resolveClosestStepRange,
   resolveStepDetailsForDay,
   sortAndDedupeStepRanges,
@@ -513,5 +515,37 @@ test('calculateStepAverages omits empty windows, deduplicates by date, and ignor
       { windowKey: '30d', averageSteps: 10000, dayCount: 2 },
       { windowKey: '12m', averageSteps: 10000, dayCount: 2 },
     ]
+  );
+});
+
+test('normalizeCalorieTargetSelection preserves valid fields and repairs corrupt values', () => {
+  assert.deepEqual(
+    normalizeCalorieTargetSelection(null),
+    DEFAULT_CALORIE_TARGET_SELECTION
+  );
+  assert.deepEqual(
+    normalizeCalorieTargetSelection({
+      type: 'average_steps',
+      stepRange: '16k',
+      averageWindow: '30d',
+    }),
+    { type: 'average_steps', stepRange: '16k', averageWindow: '30d' }
+  );
+  // Partial update preserves fallback fields
+  assert.deepEqual(
+    normalizeCalorieTargetSelection(
+      { type: 'step_goal' },
+      { type: 'step_range', stepRange: '14k', averageWindow: '12m' }
+    ),
+    { type: 'step_goal', stepRange: '14k', averageWindow: '12m' }
+  );
+  // Corrupt fields fall back individually
+  assert.deepEqual(
+    normalizeCalorieTargetSelection({
+      type: 'unknown',
+      stepRange: '   ',
+      averageWindow: '99d',
+    }),
+    DEFAULT_CALORIE_TARGET_SELECTION
   );
 });

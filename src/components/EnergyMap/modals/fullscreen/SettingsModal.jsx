@@ -40,6 +40,8 @@ import {
   Bell,
   Ruler,
   PanelBottom,
+  Settings2,
+  Lock,
 } from 'lucide-react';
 import { NavigationSettingsSection } from './NavigationSettingsSection';
 import { UnitsSettingsSection } from './UnitsSettingsSection';
@@ -95,6 +97,12 @@ import {
   ON_TARGET_TOLERANCE_OPTIONS,
   normalizeOnTargetTolerance,
 } from '../../../../constants/goals/onTarget';
+import { goals as GOAL_DEFINITIONS } from '../../../../constants/goals/goals';
+import { describeActiveGoalTarget } from '../../../../utils/units/goalDescription';
+import {
+  formatIntakeRange,
+  judgeIntakeAgainstTarget,
+} from '../../../../utils/calculations/dayLedgerPresentation';
 import { getAdaptiveThermogenesisSmartModeDataStatus } from '../../../../utils/calculations/adaptiveThermogenesis';
 import { SettingsReveal } from './SettingsReveal';
 import {
@@ -322,6 +330,8 @@ export const SettingsModal = ({
   bodyFatEntries,
   bodyFatTrackingEnabled,
   calorieTargetCalories,
+  calorieTargetLabel,
+  isGoalLocked,
   onOpenTefInfo,
   onOpenAdaptiveThermogenesisInfo,
   onOpenEpocInfo,
@@ -329,6 +339,8 @@ export const SettingsModal = ({
   onStepGoalPickerClick,
   onStepLengthPickerClick,
   onStepRangesClick,
+  onGoalPickerClick,
+  onCalorieTargetPickerClick,
   onMacroPickerClick,
   onClearCachedFoodsClick,
   onCancel,
@@ -342,6 +354,9 @@ export const SettingsModal = ({
       weightEntries: state.weightEntries ?? [],
       bodyFatEntries: state.bodyFatEntries ?? [],
       dailySnapshots: state.dailySnapshots ?? {},
+      isGoalLockedByActivePhase: state.isGoalLockedByActivePhase,
+      goalDailyBalanceTarget: state.goalDailyBalanceTarget,
+      goalDurationDays: state.goalDurationDays,
     }),
     shallow
   );
@@ -352,6 +367,15 @@ export const SettingsModal = ({
   const resolvedBodyFatEntriesSource = bodyFatEntries ?? store.bodyFatEntries;
   const resolvedDailySnapshotsSource =
     resolvedUserDataSource?.dailySnapshots ?? store.dailySnapshots;
+  const resolvedIsGoalLocked =
+    typeof isGoalLocked === 'boolean'
+      ? isGoalLocked
+      : Boolean(store.isGoalLockedByActivePhase);
+  const resolvedGoalDailyBalanceTarget = resolvedIsGoalLocked
+    ? Number.isFinite(Number(resolvedUserDataSource?.phaseGoalCalorieDelta))
+      ? -Math.round(Number(resolvedUserDataSource.phaseGoalCalorieDelta))
+      : store.goalDailyBalanceTarget
+    : null;
 
   const resolvedActions = useMemo(
     () => ({
@@ -366,6 +390,8 @@ export const SettingsModal = ({
         stepGoalPicker: onStepGoalPickerClick,
         stepLengthPicker: onStepLengthPickerClick,
         stepRanges: onStepRangesClick,
+        goalPicker: onGoalPickerClick,
+        calorieTargetPicker: onCalorieTargetPickerClick,
         macroPicker: onMacroPickerClick,
         clearCachedFoods: onClearCachedFoodsClick,
       },
@@ -391,11 +417,13 @@ export const SettingsModal = ({
       actions?.openers,
       activePage,
       onAgePickerClick,
+      onCalorieTargetPickerClick,
       onCancel,
       onChange,
       onDailyActivityClick,
       onEpocWindowPickerClick,
       onClearCachedFoodsClick,
+      onGoalPickerClick,
       onHeightPickerClick,
       onMacroPickerClick,
       onManageBodyFatClick,
@@ -585,6 +613,10 @@ export const SettingsModal = ({
           weightEntries={resolvedWeightEntries}
           bodyFatEntries={resolvedBodyFatEntries}
           calorieTargetCalories={calorieTargetCalories}
+          calorieTargetLabel={calorieTargetLabel}
+          isGoalLocked={resolvedIsGoalLocked}
+          goalDailyBalanceTarget={resolvedGoalDailyBalanceTarget}
+          goalDurationDays={store.goalDurationDays}
           displayedWeight={displayedWeight}
           lastLoggedLabel={lastLoggedLabel}
           displayedBodyFat={displayedBodyFat}
@@ -601,6 +633,10 @@ export const SettingsModal = ({
           onOpenStepGoalPicker={resolvedActions.openers.stepGoalPicker}
           onOpenStepLengthPicker={resolvedActions.openers.stepLengthPicker}
           onOpenStepRanges={resolvedActions.openers.stepRanges}
+          onOpenGoalPicker={resolvedActions.openers.goalPicker}
+          onOpenCalorieTargetPicker={
+            resolvedActions.openers.calorieTargetPicker
+          }
           onOpenMacroPicker={resolvedActions.openers.macroPicker}
           onClearCachedFoods={resolvedActions.openers.clearCachedFoods}
           onOpenTefInfo={resolvedActions.info.tef}
@@ -679,6 +715,10 @@ const SettingsPageContent = ({
   weightEntries,
   bodyFatEntries,
   calorieTargetCalories,
+  calorieTargetLabel,
+  isGoalLocked,
+  goalDailyBalanceTarget,
+  goalDurationDays,
   displayedWeight,
   lastLoggedLabel,
   displayedBodyFat,
@@ -695,6 +735,8 @@ const SettingsPageContent = ({
   onOpenStepGoalPicker,
   onOpenStepLengthPicker,
   onOpenStepRanges,
+  onOpenGoalPicker,
+  onOpenCalorieTargetPicker,
   onOpenMacroPicker,
   onClearCachedFoods,
   onOpenTefInfo,
@@ -818,7 +860,14 @@ const SettingsPageContent = ({
       {page === 'food' && (
         <FoodNutritionSection
           userData={userData}
+          calorieTargetCalories={calorieTargetCalories}
+          calorieTargetLabel={calorieTargetLabel}
+          isGoalLocked={isGoalLocked}
+          goalDailyBalanceTarget={goalDailyBalanceTarget}
+          goalDurationDays={goalDurationDays}
           onFieldChange={onFieldChange}
+          onOpenGoalPicker={onOpenGoalPicker}
+          onOpenCalorieTargetPicker={onOpenCalorieTargetPicker}
           onOpenMacroPicker={onOpenMacroPicker}
           onClearCachedFoods={onClearCachedFoods}
         />
@@ -2380,13 +2429,57 @@ const DailyActivitySection = ({
   );
 };
 
+const GOAL_BORDER_CLASS_BY_BG = {
+  'bg-accent-purple': 'border-accent-purple',
+  'bg-accent-green': 'border-accent-green',
+  'bg-accent-blue': 'border-accent-blue',
+  'bg-accent-yellow': 'border-accent-yellow',
+  'bg-accent-orange': 'border-accent-orange',
+};
+
 const FoodNutritionSection = ({
   userData,
+  calorieTargetCalories,
+  calorieTargetLabel,
+  isGoalLocked = false,
+  goalDailyBalanceTarget = null,
+  goalDurationDays = null,
   onFieldChange,
+  onOpenGoalPicker,
+  onOpenCalorieTargetPicker,
   onOpenMacroPicker,
   onClearCachedFoods,
 }) => {
-  const { energy } = useUnits();
+  const units = useUnits();
+  const { energy } = units;
+  const resolvedGoalKey =
+    userData.selectedGoal && GOAL_DEFINITIONS[userData.selectedGoal]
+      ? userData.selectedGoal
+      : 'maintenance';
+  const selectedGoalMeta =
+    GOAL_DEFINITIONS[resolvedGoalKey] ?? GOAL_DEFINITIONS.maintenance;
+  const GoalIcon = selectedGoalMeta.icon;
+  const goalBorderClass =
+    GOAL_BORDER_CLASS_BY_BG[selectedGoalMeta.color] ??
+    'border-primary-foreground';
+  const goalDescription = describeActiveGoalTarget(
+    resolvedGoalKey,
+    selectedGoalMeta,
+    units,
+    goalDailyBalanceTarget
+  );
+  const dayInGoal =
+    !isGoalLocked &&
+    goalDurationDays != null &&
+    Number.isFinite(Number(goalDurationDays)) &&
+    Number(goalDurationDays) >= 0
+      ? Math.floor(Number(goalDurationDays)) + 1
+      : null;
+
+  const resolvedCalorieTarget = Number(calorieTargetCalories);
+  const hasCalorieTarget =
+    Number.isFinite(resolvedCalorieTarget) && resolvedCalorieTarget > 0;
+
   const defaultEntry = normalizeFoodSearchDefaultEntry(
     userData.foodSearchDefaultEntry
   );
@@ -2414,32 +2507,104 @@ const FoodNutritionSection = ({
       (option) => option.value === onTargetTolerance
     ) ?? ON_TARGET_TOLERANCE_OPTIONS[0];
 
+  const { range: calorieTargetRange } = judgeIntakeAgainstTarget({
+    targetCalories: hasCalorieTarget ? Math.round(resolvedCalorieTarget) : 0,
+    tolerance: onTargetTolerance,
+  });
+  const calorieTargetRangeText = hasCalorieTarget
+    ? calorieTargetRange
+      ? formatIntakeRange(calorieTargetRange, units)
+      : energy.value(Math.round(resolvedCalorieTarget))
+    : null;
+
   const toPercent = (ratio) => `${Math.round((Number(ratio) || 0) * 100)}%`;
 
   return (
     <div className="space-y-6">
       <div>
-        <SettingLabel>Food search opens in</SettingLabel>
-        <div
-          role="group"
-          aria-label="Food search default view"
-          className="grid grid-cols-2 gap-2"
+        <SettingLabel>Goal</SettingLabel>
+        <button
+          type="button"
+          onClick={isGoalLocked ? undefined : () => onOpenGoalPicker?.()}
+          disabled={isGoalLocked}
+          aria-label="Open goal picker"
+          className={`w-full rounded-xl border-2 px-4 py-3 text-left text-primary-foreground shadow-md transition-all flex items-center justify-between gap-3 ${selectedGoalMeta.color} ${goalBorderClass} ${
+            isGoalLocked
+              ? 'cursor-default opacity-90'
+              : 'pressable-card focus-ring md:hover:brightness-105 active:scale-[0.99]'
+          }`}
         >
-          {FOOD_SEARCH_DEFAULT_ENTRY_OPTIONS.map(({ id, label }) => (
-            <SegmentedButton
-              key={id}
-              active={defaultEntry === id}
-              activeClassName={BUTTON_ACTIVE_PRIMARY_CLASS}
-              aria-pressed={defaultEntry === id}
-              onClick={() => onFieldChange?.('foodSearchDefaultEntry', id)}
-            >
-              <span className="text-sm">{label}</span>
-            </SegmentedButton>
-          ))}
-        </div>
-        <p className="mt-2 text-xs text-muted">
-          {defaultEntryOption.description}
-        </p>
+          <div className="flex items-center gap-3 min-w-0">
+            <GoalIcon size={26} className="shrink-0" aria-hidden="true" />
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <p className="font-bold text-base leading-tight truncate">
+                  {selectedGoalMeta.label}
+                </p>
+                {dayInGoal != null && (
+                  <span className="shrink-0 rounded-full bg-background/25 px-2 py-0.5 text-[11px] font-semibold tabular-nums">
+                    Day {dayInGoal}
+                  </span>
+                )}
+              </div>
+              {goalDescription && (
+                <p className="text-xs opacity-90 mt-0.5 truncate">
+                  {goalDescription}
+                </p>
+              )}
+            </div>
+          </div>
+          {isGoalLocked ? (
+            <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-background/25 px-2.5 py-1 text-[11px] font-semibold">
+              <Lock size={12} aria-hidden="true" />
+              Phase
+            </span>
+          ) : (
+            <span className="shrink-0 inline-flex items-center gap-0.5 text-xs font-medium opacity-85">
+              <span>Tap to change</span>
+              <ChevronRight size={14} aria-hidden="true" />
+            </span>
+          )}
+        </button>
+        {isGoalLocked && (
+          <p className="mt-1.5 text-xs text-muted">
+            Locked by your active phase. End or edit the phase in Logbook to
+            change your goal.
+          </p>
+        )}
+      </div>
+
+      <div>
+        <SettingLabel>Calorie target</SettingLabel>
+        <button
+          type="button"
+          onClick={() => onOpenCalorieTargetPicker?.()}
+          aria-label="Open calorie target picker"
+          className="w-full bg-surface-highlight/50 border border-border/50 rounded-lg px-3 py-2 text-left flex items-center justify-between gap-2 shadow-xs md:hover:bg-surface-highlight transition-all pressable-card focus-ring"
+        >
+          <div className="flex-1 min-w-0">
+            <p className="text-muted text-xs mb-0.5">Active target</p>
+            <p className="text-foreground text-sm font-semibold truncate tabular-nums">
+              {calorieTargetRangeText ? (
+                <>
+                  {calorieTargetRangeText} {energy.unit}
+                  {calorieTargetLabel && (
+                    <span className="text-muted font-normal ml-2">
+                      ({calorieTargetLabel})
+                    </span>
+                  )}
+                </>
+              ) : (
+                'Choose target'
+              )}
+            </p>
+          </div>
+          <Settings2
+            size={20}
+            className="text-muted shrink-0"
+            aria-hidden="true"
+          />
+        </button>
       </div>
 
       <div>
@@ -2492,6 +2657,30 @@ const FoodNutritionSection = ({
           lands within {energy.format(onTargetOption.value)} of your goal&apos;s
           daily target. Used by the Daily Ledger and the Tracker&apos;s calorie
           target range.
+        </p>
+      </div>
+
+      <div>
+        <SettingLabel>Food search opens in</SettingLabel>
+        <div
+          role="group"
+          aria-label="Food search default view"
+          className="grid grid-cols-2 gap-2"
+        >
+          {FOOD_SEARCH_DEFAULT_ENTRY_OPTIONS.map(({ id, label }) => (
+            <SegmentedButton
+              key={id}
+              active={defaultEntry === id}
+              activeClassName={BUTTON_ACTIVE_PRIMARY_CLASS}
+              aria-pressed={defaultEntry === id}
+              onClick={() => onFieldChange?.('foodSearchDefaultEntry', id)}
+            >
+              <span className="text-sm">{label}</span>
+            </SegmentedButton>
+          ))}
+        </div>
+        <p className="mt-2 text-xs text-muted">
+          {defaultEntryOption.description}
         </p>
       </div>
 
