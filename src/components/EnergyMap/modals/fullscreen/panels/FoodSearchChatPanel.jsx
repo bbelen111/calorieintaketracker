@@ -90,8 +90,8 @@ const SkeletonEntryCard = () => (
   </div>
 );
 
-// Quick-start tiles for the empty state — same prompts/handlers as before,
-// restyled as icon-forward tiles instead of plain text rows.
+// Quick-start tiles for the empty state. Text tiles prefill sample prompts;
+// the image tile opens the inline camera directly.
 const QUICK_START_ITEMS = [
   {
     icon: Search,
@@ -101,7 +101,7 @@ const QUICK_START_ITEMS = [
   {
     icon: Camera,
     label: 'Parse text + image',
-    prompt: 'Burger from a local diner (I will attach an image)',
+    opensCamera: true,
   },
   {
     icon: MessageSquareReply,
@@ -191,11 +191,11 @@ export const FoodSearchChatPanel = ({
     cameraInputRef.current?.click();
   };
 
-  const toggleCamera = () => {
-    if (isCameraOpen) {
-      closeCamera();
-      return;
-    }
+  const isCameraDisabled =
+    isSendingChat || chatAttachments.length >= maxImageCount;
+
+  const openCamera = () => {
+    if (isCameraDisabled || isCameraOpen) return;
     if (!isCameraCaptureSupported()) {
       openSystemCamera();
       return;
@@ -204,6 +204,14 @@ export const FoodSearchChatPanel = ({
     chatTextareaRef.current?.blur();
     setCameraSession((session) => session + 1);
     onCameraOpenChange(true);
+  };
+
+  const toggleCamera = () => {
+    if (isCameraOpen) {
+      closeCamera();
+      return;
+    }
+    openCamera();
   };
 
   const handleCameraCapture = (photo) => {
@@ -244,31 +252,53 @@ export const FoodSearchChatPanel = ({
   };
 
   // The composer floats over the message list (so the glass has something to
-  // blur), so the list pads itself by the footer's live height: it grows with a
-  // multi-line draft and with error banners. Written straight to the element to
-  // avoid a re-render per resize.
+  // blur), so the list pads itself by the footer's live height and the inline
+  // camera viewfinder bounds itself to the remaining chat area. Written
+  // straight to the element to avoid a re-render per resize.
   const messageAreaRef = useRef(null);
   const footerRef = useRef(null);
+  const composerRowRef = useRef(null);
+  const footerBannersRef = useRef(null);
 
   useLayoutEffect(() => {
     const area = messageAreaRef.current;
     const footer = footerRef.current;
+    const composerRow = composerRowRef.current;
+    const banners = footerBannersRef.current;
     if (!area || !footer) return undefined;
 
-    const publishFooterHeight = () => {
+    const publishLayoutMetrics = () => {
       if (footer.offsetHeight > 0) {
         area.style.setProperty(
           '--chat-footer-height',
           `${footer.offsetHeight}px`
         );
       }
+      if (area.clientHeight > 0) {
+        area.style.setProperty('--chat-area-height', `${area.clientHeight}px`);
+      }
+      if (composerRow && composerRow.offsetHeight > 0) {
+        area.style.setProperty(
+          '--chat-composer-row-height',
+          `${composerRow.offsetHeight}px`
+        );
+      }
+      if (banners) {
+        area.style.setProperty(
+          '--chat-banners-height',
+          `${banners.offsetHeight}px`
+        );
+      }
     };
 
-    publishFooterHeight();
+    publishLayoutMetrics();
     if (typeof ResizeObserver === 'undefined') return undefined;
 
-    const observer = new ResizeObserver(publishFooterHeight);
+    const observer = new ResizeObserver(publishLayoutMetrics);
     observer.observe(footer);
+    observer.observe(area);
+    if (composerRow) observer.observe(composerRow);
+    if (banners) observer.observe(banners);
     return () => observer.disconnect();
   }, []);
 
@@ -315,21 +345,31 @@ export const FoodSearchChatPanel = ({
               </div>
 
               <div className="w-full grid grid-cols-2 gap-2.5">
-                {QUICK_START_ITEMS.map(({ icon: Icon, label, prompt }) => (
-                  <button
-                    key={label}
-                    type="button"
-                    onClick={() => setChatInput(prompt)}
-                    className="flex flex-col items-start gap-2.5 px-3.5 py-3.5 bg-surface-highlight border border-border/70 rounded-2xl text-left transition-all pressable-inline focus-ring md:hover:border-accent-blue/40 md:hover:bg-accent-blue/5 md:hover:-translate-y-0.5"
-                  >
-                    <div className="w-8 h-8 rounded-full bg-accent-blue/12 flex items-center justify-center shrink-0">
-                      <Icon size={15} className="text-accent-blue" />
-                    </div>
-                    <span className="text-[12.5px] font-medium text-foreground leading-tight">
-                      {label}
-                    </span>
-                  </button>
-                ))}
+                {QUICK_START_ITEMS.map(
+                  ({ icon: Icon, label, prompt, opensCamera }) => (
+                    <button
+                      key={label}
+                      type="button"
+                      disabled={opensCamera && isCameraDisabled}
+                      onClick={() => {
+                        if (opensCamera) {
+                          openCamera();
+                          return;
+                        }
+                        closeCamera();
+                        setChatInput(prompt);
+                      }}
+                      className="flex flex-col items-start gap-2.5 px-3.5 py-3.5 bg-surface-highlight border border-border/70 rounded-2xl text-left transition-all pressable-inline focus-ring md:hover:border-accent-blue/40 md:hover:bg-accent-blue/5 md:hover:-translate-y-0.5 disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      <div className="w-8 h-8 rounded-full bg-accent-blue/12 flex items-center justify-center shrink-0">
+                        <Icon size={15} className="text-accent-blue" />
+                      </div>
+                      <span className="text-[12.5px] font-medium text-foreground leading-tight">
+                        {label}
+                      </span>
+                    </button>
+                  )
+                )}
               </div>
 
               <p className="text-muted text-[11px] text-center max-w-[260px] leading-relaxed">
@@ -738,46 +778,48 @@ export const FoodSearchChatPanel = ({
           ref={footerRef}
           className="pointer-events-none absolute inset-x-0 bottom-0 z-10"
         >
-          {chatError && (
-            <div className="pointer-events-auto mx-4 mb-1 rounded-xl bg-surface">
-              <div className="bg-accent-red/10 border border-accent-red/30 rounded-xl px-3 py-2 text-accent-red text-xs flex items-start gap-2">
-                <AlertCircle size={13} className="mt-0.5 shrink-0" />
-                <span>{chatError}</span>
-              </div>
-            </div>
-          )}
-
-          {Array.isArray(chatAttachmentErrors) &&
-            chatAttachmentErrors.length > 0 && (
-              <div className="pointer-events-auto mx-4 mb-1 space-y-1">
-                {chatAttachmentErrors.map((attachmentError) => (
-                  <div
-                    key={attachmentError.id}
-                    className="rounded-xl bg-surface"
-                  >
-                    <div className="bg-accent-amber/10 border border-accent-amber/30 rounded-xl px-3 py-2 text-accent-amber text-xs flex items-start gap-2">
-                      <AlertCircle size={13} className="mt-0.5 shrink-0" />
-                      <div className="flex-1 min-w-0">
-                        <p className="font-semibold truncate">
-                          {attachmentError.name}
-                        </p>
-                        <p>{attachmentError.message}</p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          removeAttachmentError?.(attachmentError.id)
-                        }
-                        className="text-accent-amber/80 md:hover:text-accent-amber pressable-inline focus-ring"
-                        aria-label="Dismiss attachment error"
-                      >
-                        <X size={12} />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+          <div ref={footerBannersRef}>
+            {chatError && (
+              <div className="pointer-events-auto mx-4 mb-1 rounded-xl bg-surface">
+                <div className="bg-accent-red/10 border border-accent-red/30 rounded-xl px-3 py-2 text-accent-red text-xs flex items-start gap-2">
+                  <AlertCircle size={13} className="mt-0.5 shrink-0" />
+                  <span>{chatError}</span>
+                </div>
               </div>
             )}
+
+            {Array.isArray(chatAttachmentErrors) &&
+              chatAttachmentErrors.length > 0 && (
+                <div className="pointer-events-auto mx-4 mb-1 space-y-1">
+                  {chatAttachmentErrors.map((attachmentError) => (
+                    <div
+                      key={attachmentError.id}
+                      className="rounded-xl bg-surface"
+                    >
+                      <div className="bg-accent-amber/10 border border-accent-amber/30 rounded-xl px-3 py-2 text-accent-amber text-xs flex items-start gap-2">
+                        <AlertCircle size={13} className="mt-0.5 shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <p className="font-semibold truncate">
+                            {attachmentError.name}
+                          </p>
+                          <p>{attachmentError.message}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            removeAttachmentError?.(attachmentError.id)
+                          }
+                          className="text-accent-amber/80 md:hover:text-accent-amber pressable-inline focus-ring"
+                          aria-label="Dismiss attachment error"
+                        >
+                          <X size={12} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+          </div>
 
           <div className="px-4 pb-3 pt-2">
             <div className="relative">
@@ -839,7 +881,13 @@ export const FoodSearchChatPanel = ({
                       }}
                       className="overflow-hidden"
                     >
-                      <div className="px-1.5 pt-1.5">
+                      <div
+                        className="px-1.5 pt-1.5"
+                        style={{
+                          '--chat-attachments-clearance':
+                            chatAttachments.length > 0 ? '4.25rem' : '0px',
+                        }}
+                      >
                         <FoodSearchCameraViewfinder
                           onCapture={handleCameraCapture}
                           onClose={dismissCamera}
@@ -850,7 +898,10 @@ export const FoodSearchChatPanel = ({
                   )}
                 </AnimatePresence>
 
-                <div className="flex items-center gap-1.5 pl-1.5 pr-1.5 py-1.5 min-h-[56px]">
+                <div
+                  ref={composerRowRef}
+                  className="flex items-center gap-1.5 pl-1.5 pr-1.5 py-1.5 min-h-[56px]"
+                >
                   <div className="flex items-center gap-0.5 shrink-0">
                     <button
                       type="button"
@@ -868,9 +919,7 @@ export const FoodSearchChatPanel = ({
                       ref={cameraButtonRef}
                       type="button"
                       onClick={toggleCamera}
-                      disabled={
-                        isSendingChat || chatAttachments.length >= maxImageCount
-                      }
+                      disabled={isCameraDisabled}
                       className={`w-10 h-10 rounded-full flex items-center justify-center transition-all pressable-inline focus-ring disabled:opacity-40 ${
                         isCameraOpen
                           ? 'bg-accent-blue/15 text-accent-blue'

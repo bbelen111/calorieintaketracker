@@ -15,7 +15,12 @@ vi.mock('../../../../../services/cameraCapture', async (importOriginal) => ({
 const photo = new File(['x'], 'meal-photo-1.jpg', { type: 'image/jpeg' });
 const noop = () => {};
 
-const Harness = ({ attachments = [], onAddFiles, onSend = noop }) => {
+const Harness = ({
+  attachments = [],
+  onAddFiles,
+  onSend = noop,
+  onSetChatInput = noop,
+}) => {
   const [isCameraOpen, setIsCameraOpen] = useState(false);
   const chatScrollRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -36,7 +41,7 @@ const Harness = ({ attachments = [], onAddFiles, onSend = noop }) => {
       chatTextareaRef={chatTextareaRef}
       chatPlaceholder="Describe food + portion..."
       chatInput="eggs"
-      setChatInput={noop}
+      setChatInput={onSetChatInput}
       handleChatInputKeyDown={noop}
       handleChatInputPaste={noop}
       sendChat={onSend}
@@ -133,5 +138,48 @@ describe('FoodSearchChatPanel inline camera', () => {
     render(<Harness attachments={attachments} onAddFiles={vi.fn()} />);
 
     expect(cameraButton()).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Parse text + image' })
+    ).toBeDisabled();
+  });
+
+  it('opens the camera from the Parse text + image quick-start tile without overwriting input', async () => {
+    const user = userEvent.setup();
+    const onSetChatInput = vi.fn();
+    render(<Harness onAddFiles={vi.fn()} onSetChatInput={onSetChatInput} />);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Parse text + image' })
+    );
+
+    expect(viewfinder()).toBeInTheDocument();
+    expect(cameraButton()).toHaveAttribute('aria-expanded', 'true');
+    expect(onSetChatInput).not.toHaveBeenCalled();
+  });
+
+  it('reserves extra top clearance for the viewfinder when photo attachments exist', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <Harness attachments={[]} onAddFiles={vi.fn()} />
+    );
+
+    await user.click(cameraButton());
+    expect(
+      viewfinder().parentElement.style.getPropertyValue(
+        '--chat-attachments-clearance'
+      )
+    ).toBe('0px');
+
+    rerender(
+      <Harness
+        attachments={[{ id: 1, previewUrl: 'blob:1' }]}
+        onAddFiles={vi.fn()}
+      />
+    );
+    expect(
+      viewfinder().parentElement.style.getPropertyValue(
+        '--chat-attachments-clearance'
+      )
+    ).toBe('4.25rem');
   });
 });

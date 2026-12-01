@@ -4,7 +4,10 @@ import userEvent from '@testing-library/user-event';
 import { AnimatePresence, motion } from 'framer-motion';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { FoodSearchCameraViewfinder } from './FoodSearchCameraViewfinder';
+import {
+  CAMERA_VIEWFINDER_HEIGHT,
+  FoodSearchCameraViewfinder,
+} from './FoodSearchCameraViewfinder';
 import { captureMealPhoto } from '../../../../../services/cameraCapture';
 import {
   createFakeStream,
@@ -214,5 +217,14 @@ describe('FoodSearchCameraViewfinder', () => {
     // Still mounted while the exit animation runs, yet the hardware is released.
     expect(screen.getByRole('group', { name: 'Camera' })).toBeInTheDocument();
     expect(camera.streams[0].track.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses the portrait-proportioned, container-bounded viewfinder height', () => {
+    renderViewfinder();
+
+    const group = screen.getByRole('group', { name: 'Camera' });
+    expect(group.style.height).toBe(CAMERA_VIEWFINDER_HEIGHT);
+    expect(CAMERA_VIEWFINDER_HEIGHT).toContain('58dvh');
+    expect(CAMERA_VIEWFINDER_HEIGHT).toContain('--chat-area-height');
   });
 });

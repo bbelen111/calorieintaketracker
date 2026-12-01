@@ -20,10 +20,16 @@ const CAMERA_ERROR_MESSAGES = {
 const CONTROL_CLASS =
   'w-10 h-10 rounded-full flex items-center justify-center border border-border/50 bg-surface/60 text-foreground backdrop-blur-md pressable-inline focus-ring';
 
+// Portrait-proportioned inline preview (~58% of screen height on phones),
+// bounded by the live chat area so the top controls, error banners, and any
+// floating attachment thumbnails never clip on compact or landscape screens.
+export const CAMERA_VIEWFINDER_HEIGHT =
+  'min(58dvh, 560px, max(140px, calc(var(--chat-area-height, 100dvh) - var(--chat-composer-row-height, 56px) - max(var(--chat-banners-height, 0px), var(--chat-attachments-clearance, 0px)) - 2.5rem)))';
+
 /**
- * Compact live camera preview that sits inside the AI chat composer. The camera
- * stops as soon as the viewfinder begins leaving (or unmounts), so switching to
- * the barcode scanner or reopening never contends for hardware.
+ * Live camera preview that sits inside the AI chat composer. The camera stops
+ * as soon as the viewfinder begins leaving (or unmounts), so switching to the
+ * barcode scanner or reopening never contends for hardware.
  */
 export const FoodSearchCameraViewfinder = ({
   onCapture,
@@ -97,7 +103,7 @@ export const FoodSearchCameraViewfinder = ({
       className={`relative overflow-hidden rounded-[22px] bg-background ${
         isPresent ? '' : 'pointer-events-none'
       }`}
-      style={{ height: 'min(17rem, 38dvh)' }}
+      style={{ height: CAMERA_VIEWFINDER_HEIGHT }}
     >
       <video
         ref={videoRef}
@@ -152,7 +158,7 @@ export const FoodSearchCameraViewfinder = ({
       <button
         type="button"
         onClick={onClose}
-        className={`absolute top-2 left-2 ${CONTROL_CLASS}`}
+        className={`absolute top-2.5 left-2.5 ${CONTROL_CLASS}`}
         aria-label="Close camera"
       >
         <X size={18} />
@@ -162,7 +168,7 @@ export const FoodSearchCameraViewfinder = ({
         <button
           type="button"
           onClick={toggleTorch}
-          className={`absolute top-2 right-2 ${CONTROL_CLASS}`}
+          className={`absolute top-2.5 right-2.5 ${CONTROL_CLASS}`}
           aria-label="Flash"
           aria-pressed={isTorchOn}
         >
@@ -175,7 +181,7 @@ export const FoodSearchCameraViewfinder = ({
       )}
 
       {isLive && (
-        <div className="absolute inset-x-0 bottom-2 flex flex-col items-center gap-1.5 px-2">
+        <div className="absolute inset-x-0 bottom-3 flex flex-col items-center gap-1.5 px-3">
           {captureState === 'failed' && (
             <p
               role="alert"
