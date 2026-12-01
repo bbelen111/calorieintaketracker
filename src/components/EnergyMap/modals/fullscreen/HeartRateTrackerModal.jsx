@@ -15,6 +15,7 @@ import {
   Watch,
 } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
+import { useElementSize } from '../../../../hooks/useElementSize';
 import { ModalShell } from '../../common/ModalShell';
 import {
   TrackerCardMetric,
@@ -155,33 +156,13 @@ export const HeartRateTrackerModal = ({
     setLastSelectedKey(selectedKey);
   }
 
-  const [chartWidth, setChartWidth] = useState(320);
-  const [viewportHeight, setViewportHeight] = useState(0);
-  const observerRef = useRef(null);
-  const chartContainerRef = useCallback((node) => {
-    observerRef.current?.disconnect();
-    if (!node || typeof ResizeObserver === 'undefined') {
-      return;
-    }
-    const apply = (rawWidth, rawHeight) => {
-      const width = Math.round(rawWidth);
-      const height = Math.round(rawHeight);
-      if (width > 0) {
-        setChartWidth((previous) => (previous === width ? previous : width));
-      }
-      if (height > 0) {
-        setViewportHeight((previous) =>
-          previous === height ? previous : height
-        );
-      }
-    };
-    apply(node.clientWidth, node.clientHeight);
-    const observer = new ResizeObserver(([entry]) => {
-      apply(entry.contentRect.width, entry.contentRect.height);
-    });
-    observer.observe(node);
-    observerRef.current = observer;
-  }, []);
+  const {
+    ref: chartContainerRef,
+    width: measuredChartWidth,
+    height: viewportHeight,
+    mountCount: chartMountCount,
+  } = useElementSize();
+  const chartWidth = measuredChartWidth || 320;
 
   // The plot fills whatever the column gives it, like the other trackers.
   const chartHeight =
@@ -329,16 +310,25 @@ export const HeartRateTrackerModal = ({
     return { tagged, runs, ticks, latestReal };
   }, [chartHeight, plotWidth, slots]);
 
-  // Latest data lives on the right: open (and re-open on a window change)
-  // scrolled to the end. Layout effect so the first paint is already there.
+  // Latest data lives on the right: open (and re-open on a window change or
+  // first layout measurement) scrolled to the end. Layout effect so the first
+  // paint is already there.
   const scrollRef = useRef(null);
   const hasChart = chart != null;
   useLayoutEffect(() => {
+    if (!isOpen || !hasChart || chartMountCount === 0) return;
     const node = scrollRef.current;
     if (node) {
       node.scrollLeft = node.scrollWidth - node.clientWidth;
     }
-  }, [viewMode, plotWidth, hasChart]);
+  }, [
+    isOpen,
+    chartMountCount,
+    viewMode,
+    plotWidth,
+    measuredChartWidth,
+    hasChart,
+  ]);
 
   // Panning the plot dismisses the card ("let me read the plot"). Functional
   // update so scroll frames with nothing selected cost no re-render.

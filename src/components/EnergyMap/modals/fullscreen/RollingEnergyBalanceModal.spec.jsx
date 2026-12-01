@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -107,5 +107,59 @@ describe('RollingEnergyBalanceModal selection card', () => {
     expect(card).toHaveAttribute('aria-hidden', 'true');
     // The retained day keeps the content mounted through the fade.
     expect(within(card).getByText('2,600 kcal')).toBeInTheDocument();
+  });
+
+  it('measures the full chart viewport when snapshots arrive after opening empty', () => {
+    const observers = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback) {
+          this.callback = callback;
+          this.observed = [];
+          observers.push(this);
+        }
+        observe(node) {
+          this.observed.push(node);
+        }
+        disconnect() {}
+      }
+    );
+    vi.spyOn(
+      window.HTMLElement.prototype,
+      'clientWidth',
+      'get'
+    ).mockReturnValue(390);
+    vi.spyOn(
+      window.HTMLElement.prototype,
+      'clientHeight',
+      'get'
+    ).mockReturnValue(520);
+
+    try {
+      useEnergyMapStore.setState((state) => ({
+        ...state,
+        userData: {
+          ...state.userData,
+          dailySnapshots: {},
+        },
+      }));
+
+      const { baseElement } = renderModal();
+      expect(observers).toHaveLength(0);
+
+      act(() => {
+        seedLedger();
+      });
+
+      const carousel = baseElement.querySelector('.overflow-x-auto');
+      const svg = carousel.querySelector('svg');
+      expect(Number(svg.getAttribute('height'))).toBe(460);
+      expect(observers).toHaveLength(1);
+      expect(observers[0].observed).toEqual([carousel]);
+    } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
   });
 });

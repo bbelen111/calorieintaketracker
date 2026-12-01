@@ -10,6 +10,7 @@ import { ChevronLeft, Footprints, Target } from 'lucide-react';
 import { resolveScrollBehavior } from '../../../../utils/visuals/motionPreference';
 import { useUnits } from '../../../../hooks/useUnits';
 import { useReducedMotionPreference } from '../../../../hooks/useMotionMode';
+import { useElementSize } from '../../../../hooks/useElementSize';
 import { ModalShell } from '../../common/ModalShell';
 import {
   TrackerSelectionCard,
@@ -217,11 +218,22 @@ export const StepTrackerModal = ({
   const [viewMode, setViewMode] = useState('7d');
   const [settledPageIndex, setSettledPageIndex] = useState(-1);
   const [selectedDate, setSelectedDate] = useState(null);
-  const [graphViewportWidth, setGraphViewportWidth] = useState(0);
-  const [graphViewportHeight, setGraphViewportHeight] = useState(0);
   const [graphAnimationPhase, setGraphAnimationPhase] = useState('idle');
 
   const carouselRef = useRef(null);
+  const {
+    ref: measureCarouselRef,
+    width: graphViewportWidth,
+    height: graphViewportHeight,
+    mountCount: carouselMountCount,
+  } = useElementSize();
+  const setCarouselRef = useCallback(
+    (node) => {
+      carouselRef.current = node;
+      measureCarouselRef(node);
+    },
+    [measureCarouselRef]
+  );
   const headerSettleTimeoutRef = useRef(null);
   const graphAnimationTimeoutRef = useRef(null);
   const programmaticScrollRef = useRef(false);
@@ -332,46 +344,11 @@ export const StepTrackerModal = ({
 
   // Pages concept removed — all modes now use continuous sliding windows
 
-  // --- Viewport dimensions ---
-  useIsomorphicLayoutEffect(() => {
-    const node = carouselRef.current;
-    if (!node) return undefined;
-
-    const applyDimensions = (rawWidth, rawHeight) => {
-      const width = Math.round(rawWidth);
-      const height = Math.round(rawHeight);
-      if (width > 0) {
-        setGraphViewportWidth((prev) => (prev === width ? prev : width));
-      }
-      if (height > 0) {
-        setGraphViewportHeight((prev) => (prev === height ? prev : height));
-      }
-    };
-    const updateDimensions = () => {
-      applyDimensions(node.clientWidth, node.clientHeight);
-    };
-    updateDimensions();
-
-    if (typeof ResizeObserver === 'undefined') {
-      window.addEventListener('resize', updateDimensions);
-      return () => window.removeEventListener('resize', updateDimensions);
-    }
-
-    const observer = new ResizeObserver((resizeEntries) => {
-      const entry = resizeEntries[0];
-      if (entry) {
-        applyDimensions(entry.contentRect.width, entry.contentRect.height);
-      }
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [isOpen]);
-
-  // --- Scroll to latest data on open, mode switch, or viewport measure ---
+  // --- Scroll to latest data on open, mount, mode switch, or viewport measure ---
   // Runs synchronously in layout effect before first paint so the user never
   // sees the chart flash at the oldest date or trigger duplicate open scrolls.
   useIsomorphicLayoutEffect(() => {
-    if (!isOpen) return undefined;
+    if (!isOpen || carouselMountCount === 0) return undefined;
     setSettledPageIndex((prev) => (prev === -1 ? prev : -1));
     const node = carouselRef.current;
     if (!node) return undefined;
@@ -388,13 +365,14 @@ export const StepTrackerModal = ({
       cancelAnimationFrame(frame);
       programmaticScrollRef.current = false;
     };
-  }, [isOpen, viewMode, graphViewportWidth]);
+  }, [isOpen, carouselMountCount, viewMode, graphViewportWidth]);
 
   // Scroll to last page when new entry is added
   useEffect(() => {
     const currentLen = resolvedEntries?.length ?? 0;
     const prevLen = prevEntriesLengthRef.current;
-    if (isOpen && currentLen > prevLen && currentLen > 0) {
+    prevEntriesLengthRef.current = currentLen;
+    if (isOpen && currentLen > prevLen && prevLen > 0) {
       setSettledPageIndex(-1);
       const timeout = setTimeout(() => {
         const node = carouselRef.current;
@@ -407,7 +385,7 @@ export const StepTrackerModal = ({
       }, 100);
       return () => clearTimeout(timeout);
     }
-    prevEntriesLengthRef.current = currentLen;
+    return undefined;
   }, [isOpen, resolvedEntries?.length]);
 
   // --- Snap detection via scroll ---
@@ -1959,7 +1937,7 @@ export const StepTrackerModal = ({
               {/* Carousel */}
               <div className="relative rounded-l-lg flex-1 overflow-hidden">
                 <div
-                  ref={carouselRef}
+                  ref={setCarouselRef}
                   className={`overflow-x-auto overflow-y-hidden h-full flex ${graphAnimationClass}`}
                   style={{
                     scrollSnapType: 'x proximity',

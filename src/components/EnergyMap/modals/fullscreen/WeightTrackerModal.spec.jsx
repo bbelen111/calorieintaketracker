@@ -11,6 +11,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { WeightTrackerModal } from './WeightTrackerModal';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
 import { closeTopmostStackedModal } from '../../../../utils/visuals/modalStack';
 
 const ENTRIES = [
@@ -361,5 +362,195 @@ describe('WeightTrackerModal selection card', () => {
     });
     expect(handled).toBe(true);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('measures the full chart viewport when adding the first entry from 0 while open', () => {
+    const observers = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback) {
+          this.callback = callback;
+          this.observed = [];
+          this.disconnected = false;
+          observers.push(this);
+        }
+        observe(node) {
+          this.observed.push(node);
+        }
+        disconnect() {
+          this.disconnected = true;
+        }
+      }
+    );
+    vi.spyOn(
+      window.HTMLElement.prototype,
+      'clientWidth',
+      'get'
+    ).mockReturnValue(390);
+    vi.spyOn(
+      window.HTMLElement.prototype,
+      'clientHeight',
+      'get'
+    ).mockReturnValue(520);
+
+    try {
+      const { baseElement, rerender } = renderModal({
+        entries: [],
+        latestWeight: null,
+      });
+      expect(screen.getByText('No weigh-ins yet')).toBeInTheDocument();
+      expect(observers).toHaveLength(0);
+
+      // Transition 0 -> 1 while the modal stays open.
+      rerender(
+        <WeightTrackerModal
+          isOpen
+          isClosing={false}
+          entries={[{ date: '2026-12-01', weight: 74 }]}
+          latestWeight={74}
+          selectedGoal="maintenance"
+          onClose={vi.fn()}
+          onAddEntry={vi.fn()}
+          onEditEntry={vi.fn()}
+        />
+      );
+
+      // SVG fills the real viewport (390px wide, 520 - 36 - 24 = 460px tall)
+      // rather than remaining stuck on the 300x200 fallback.
+      const carousel = getCarousel(baseElement);
+      const svg = carousel.querySelector('svg');
+      expect(Number(svg.getAttribute('width'))).toBe(390);
+      expect(Number(svg.getAttribute('height'))).toBe(460);
+      expect(observers).toHaveLength(1);
+      expect(observers[0].observed).toEqual([carousel]);
+
+      // Subsequent viewport resizes update the chart.
+      act(() => {
+        observers[0].callback([{ contentRect: { width: 430, height: 600 } }]);
+      });
+      expect(Number(svg.getAttribute('width'))).toBe(430);
+      expect(Number(svg.getAttribute('height'))).toBe(540);
+
+      // Deleting the last entry (1 -> 0) disconnects the old observer; adding
+      // another entry (0 -> 1) observes the newly mounted carousel.
+      rerender(
+        <WeightTrackerModal
+          isOpen
+          isClosing={false}
+          entries={[]}
+          latestWeight={null}
+          selectedGoal="maintenance"
+          onClose={vi.fn()}
+          onAddEntry={vi.fn()}
+          onEditEntry={vi.fn()}
+        />
+      );
+      expect(observers[0].disconnected).toBe(true);
+
+      rerender(
+        <WeightTrackerModal
+          isOpen
+          isClosing={false}
+          entries={[{ date: '2026-12-02', weight: 73.8 }]}
+          latestWeight={73.8}
+          selectedGoal="maintenance"
+          onClose={vi.fn()}
+          onAddEntry={vi.fn()}
+          onEditEntry={vi.fn()}
+        />
+      );
+      expect(observers).toHaveLength(2);
+      expect(observers[1].observed).toEqual([getCarousel(baseElement)]);
+      const remountedSvg = getCarousel(baseElement).querySelector('svg');
+      expect(Number(remountedSvg.getAttribute('width'))).toBe(390);
+      expect(Number(remountedSvg.getAttribute('height'))).toBe(460);
+    } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('shows the active weight unit only on the current y-axis highlight pill', async () => {
+    const user = userEvent.setup();
+    const initialStore = useEnergyMapStore.getState();
+
+    try {
+      const { baseElement, rerender } = renderModal();
+      const getYAxisColumn = () => baseElement.querySelector('.rounded-r-lg');
+      const getCurrentPill = () =>
+        getYAxisColumn().querySelector('.text-primary-foreground');
+
+      // Metric default: current pill includes kg; regular ticks stay numeric.
+      expect(getCurrentPill()).toHaveTextContent('74.4 kg');
+      const regularTicks = [
+        ...getYAxisColumn().querySelectorAll('.text-right'),
+      ];
+      expect(regularTicks.length).toBeGreaterThan(0);
+      regularTicks.forEach((tick) => {
+        expect(tick.textContent).toMatch(/^\d+(\.\d)?$/);
+      });
+
+      // Pounds preference switches the pill unit to lb.
+      act(() => {
+        useEnergyMapStore.setState((state) => ({
+          ...state,
+          userData: {
+            ...state.userData,
+            unitPreferences: {
+              ...state.userData.unitPreferences,
+              bodyWeight: 'lb',
+            },
+          },
+        }));
+      });
+      rerender(
+        <WeightTrackerModal
+          isOpen
+          isClosing={false}
+          entries={ENTRIES}
+          latestWeight={74.4}
+          selectedGoal="maintenance"
+          onClose={vi.fn()}
+          onAddEntry={vi.fn()}
+          onEditEntry={vi.fn()}
+        />
+      );
+      expect(getCurrentPill()).toHaveTextContent('164 lb');
+
+      // Stone preference appends lb beside the compact stone tick and widens the axis.
+      act(() => {
+        useEnergyMapStore.setState((state) => ({
+          ...state,
+          userData: {
+            ...state.userData,
+            unitPreferences: {
+              ...state.userData.unitPreferences,
+              bodyWeight: 'st',
+            },
+          },
+        }));
+      });
+      rerender(
+        <WeightTrackerModal
+          isOpen
+          isClosing={false}
+          entries={ENTRIES}
+          latestWeight={74.4}
+          selectedGoal="maintenance"
+          onClose={vi.fn()}
+          onAddEntry={vi.fn()}
+          onEditEntry={vi.fn()}
+        />
+      );
+      expect(getYAxisColumn().className).toContain('w-18');
+      expect(getCurrentPill()).toHaveTextContent('11st 10 lb');
+
+      // 12 Months view omits the current highlight pill.
+      await user.click(screen.getByRole('button', { name: '12 Months' }));
+      expect(getCurrentPill()).toBeNull();
+    } finally {
+      useEnergyMapStore.setState(initialStore);
+    }
   });
 });

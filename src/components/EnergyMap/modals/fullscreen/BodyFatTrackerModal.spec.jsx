@@ -230,4 +230,89 @@ describe('BodyFatTrackerModal selection card', () => {
     expect(handled).toBe(true);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('measures the full chart viewport when adding the first entry from 0 while open', () => {
+    const observers = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback) {
+          this.callback = callback;
+          this.observed = [];
+          observers.push(this);
+        }
+        observe(node) {
+          this.observed.push(node);
+        }
+        disconnect() {}
+      }
+    );
+    vi.spyOn(
+      window.HTMLElement.prototype,
+      'clientWidth',
+      'get'
+    ).mockReturnValue(380);
+    vi.spyOn(
+      window.HTMLElement.prototype,
+      'clientHeight',
+      'get'
+    ).mockReturnValue(500);
+
+    try {
+      const { baseElement, rerender } = renderModal({
+        entries: [],
+        latestBodyFat: null,
+      });
+      expect(screen.getByText('No body fat readings yet')).toBeInTheDocument();
+      expect(observers).toHaveLength(0);
+
+      rerender(
+        <BodyFatTrackerModal
+          isOpen
+          isClosing={false}
+          entries={[{ date: '2026-12-01', bodyFat: 18 }]}
+          latestBodyFat={18}
+          selectedGoal="maintenance"
+          onClose={vi.fn()}
+          onAddEntry={vi.fn()}
+          onEditEntry={vi.fn()}
+        />
+      );
+
+      const carousel = getCarousel(baseElement);
+      const svg = carousel.querySelector('svg');
+      expect(Number(svg.getAttribute('width'))).toBe(380);
+      expect(Number(svg.getAttribute('height'))).toBe(440);
+      expect(observers).toHaveLength(1);
+      expect(observers[0].observed).toEqual([carousel]);
+
+      act(() => {
+        observers[0].callback([{ contentRect: { width: 420, height: 580 } }]);
+      });
+      expect(Number(svg.getAttribute('width'))).toBe(420);
+      expect(Number(svg.getAttribute('height'))).toBe(520);
+    } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('appends % only to the current y-axis highlight pill and hides it in 12 Months', async () => {
+    const user = userEvent.setup();
+    const { baseElement } = renderModal();
+
+    const yAxisColumn = baseElement.querySelector('.rounded-r-lg');
+    expect(yAxisColumn).toBeInTheDocument();
+    const pill = yAxisColumn.querySelector('.text-primary-foreground');
+    expect(pill).toHaveTextContent('17.6%');
+
+    const regularTicks = [...yAxisColumn.querySelectorAll('.text-right')];
+    expect(regularTicks.length).toBeGreaterThan(0);
+    regularTicks.forEach((tick) => {
+      expect(tick.textContent).toMatch(/^\d+(\.\d)?$/);
+    });
+
+    await user.click(screen.getByRole('button', { name: '12 Months' }));
+    expect(yAxisColumn.querySelector('.text-primary-foreground')).toBeNull();
+  });
 });

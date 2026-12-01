@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { resolveScrollBehavior } from '../../../../utils/visuals/motionPreference';
 import { useReducedMotionPreference } from '../../../../hooks/useMotionMode';
+import { useElementSize } from '../../../../hooks/useElementSize';
 import { ModalShell } from '../../common/ModalShell';
 import {
   TrackerSelectionCard,
@@ -240,11 +241,22 @@ export const BodyFatTrackerModal = ({
   const [viewMode, setViewMode] = useState('7d');
   const [settledPageIndex, setSettledPageIndex] = useState(-1);
   const [selectedDate, setSelectedDate] = useState(null);
-  const [graphViewportWidth, setGraphViewportWidth] = useState(0);
-  const [graphViewportHeight, setGraphViewportHeight] = useState(0);
   const [graphAnimationPhase, setGraphAnimationPhase] = useState('idle');
 
   const carouselRef = useRef(null);
+  const {
+    ref: measureCarouselRef,
+    width: graphViewportWidth,
+    height: graphViewportHeight,
+    mountCount: carouselMountCount,
+  } = useElementSize();
+  const setCarouselRef = useCallback(
+    (node) => {
+      carouselRef.current = node;
+      measureCarouselRef(node);
+    },
+    [measureCarouselRef]
+  );
   const headerSettleTimeoutRef = useRef(null);
   const graphAnimationTimeoutRef = useRef(null);
   const programmaticScrollRef = useRef(false);
@@ -389,41 +401,6 @@ export const BodyFatTrackerModal = ({
 
   // Pages concept removed — all modes now use continuous sliding windows
 
-  // --- Viewport dimensions ---
-  useIsomorphicLayoutEffect(() => {
-    const node = carouselRef.current;
-    if (!node) return undefined;
-
-    const applyDimensions = (rawWidth, rawHeight) => {
-      const width = Math.round(rawWidth);
-      const height = Math.round(rawHeight);
-      if (width > 0) {
-        setGraphViewportWidth((prev) => (prev === width ? prev : width));
-      }
-      if (height > 0) {
-        setGraphViewportHeight((prev) => (prev === height ? prev : height));
-      }
-    };
-    const updateDimensions = () => {
-      applyDimensions(node.clientWidth, node.clientHeight);
-    };
-    updateDimensions();
-
-    if (typeof ResizeObserver === 'undefined') {
-      window.addEventListener('resize', updateDimensions);
-      return () => window.removeEventListener('resize', updateDimensions);
-    }
-
-    const observer = new ResizeObserver((resizeEntries) => {
-      const entry = resizeEntries[0];
-      if (entry) {
-        applyDimensions(entry.contentRect.width, entry.contentRect.height);
-      }
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [isOpen]);
-
   const chartHeight = useMemo(
     () =>
       graphViewportHeight > 0
@@ -432,11 +409,11 @@ export const BodyFatTrackerModal = ({
     [graphViewportHeight]
   );
 
-  // --- Scroll to latest data on open, mode switch, or viewport measure ---
+  // --- Scroll to latest data on open, mount, mode switch, or viewport measure ---
   // Runs synchronously in layout effect before first paint so the user never
   // sees the chart flash at the oldest date or trigger duplicate open scrolls.
   useIsomorphicLayoutEffect(() => {
-    if (!isOpen) return undefined;
+    if (!isOpen || carouselMountCount === 0) return undefined;
     setSettledPageIndex((prev) => (prev === -1 ? prev : -1));
     const node = carouselRef.current;
     if (!node) return undefined;
@@ -453,13 +430,14 @@ export const BodyFatTrackerModal = ({
       cancelAnimationFrame(frame);
       programmaticScrollRef.current = false;
     };
-  }, [isOpen, viewMode, graphViewportWidth]);
+  }, [isOpen, carouselMountCount, viewMode, graphViewportWidth]);
 
   // Scroll to last page when new entry is added
   useEffect(() => {
     const currentLen = resolvedEntries?.length ?? 0;
     const prevLen = prevEntriesLengthRef.current;
-    if (isOpen && currentLen > prevLen && currentLen > 0) {
+    prevEntriesLengthRef.current = currentLen;
+    if (isOpen && currentLen > prevLen && prevLen > 0) {
       setSettledPageIndex(-1);
       const timeout = setTimeout(() => {
         const node = carouselRef.current;
@@ -472,7 +450,7 @@ export const BodyFatTrackerModal = ({
       }, 100);
       return () => clearTimeout(timeout);
     }
-    prevEntriesLengthRef.current = currentLen;
+    return undefined;
   }, [isOpen, resolvedEntries?.length]);
 
   const windowSize30d = getWindowSize30d(graphViewportWidth || 300);
@@ -1951,7 +1929,7 @@ export const BodyFatTrackerModal = ({
                   {/* Carousel */}
                   <div className="relative rounded-l-lg flex-1 overflow-hidden">
                     <div
-                      ref={carouselRef}
+                      ref={setCarouselRef}
                       className={`overflow-x-auto overflow-y-hidden h-full flex ${graphAnimationClass}`}
                       style={{
                         scrollSnapType: 'x proximity',
@@ -1977,7 +1955,7 @@ export const BodyFatTrackerModal = ({
                   </div>
 
                   {/* Y-axis — uses effective chart data with smooth transitions */}
-                  <div className="rounded-r-lg w-12 shrink-0 relative">
+                  <div className="rounded-r-lg w-16 shrink-0 relative">
                     <div
                       className="absolute inset-x-0 px-1"
                       style={{ top: '8px', height: `${chartHeight}px` }}
@@ -1999,7 +1977,7 @@ export const BodyFatTrackerModal = ({
                       {currentBfTick &&
                         (viewMode === '7d' || viewMode === '30d') && (
                           <div
-                            className="absolute right-0.5 px-2.5 py-1 rounded-lg text-[12px] font-bold text-primary-foreground shadow-md flex items-center justify-center leading-none"
+                            className="absolute right-0.5 px-2 py-1 rounded-lg text-[12px] font-bold text-primary-foreground shadow-md flex items-center justify-center leading-none whitespace-nowrap"
                             style={{
                               top: `${currentBfTick.yPx}px`,
                               transform: 'translateY(-50%)',
@@ -2008,7 +1986,12 @@ export const BodyFatTrackerModal = ({
                               borderWidth: '1px',
                             }}
                           >
-                            {formatBodyFat(currentBfTick.value)}
+                            <span>
+                              {formatBodyFat(currentBfTick.value)}
+                              <span className="text-[10px] font-semibold opacity-90">
+                                %
+                              </span>
+                            </span>
                           </div>
                         )}
                     </div>

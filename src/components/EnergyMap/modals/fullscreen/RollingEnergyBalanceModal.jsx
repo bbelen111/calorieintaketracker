@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
 import { useReducedMotionPreference } from '../../../../hooks/useMotionMode';
+import { useElementSize } from '../../../../hooks/useElementSize';
 import { ModalShell } from '../../common/ModalShell';
 import {
   TrackerSelectionCard,
@@ -285,8 +286,6 @@ export const RollingEnergyBalanceModal = ({
   const [lastSelectedDate, setLastSelectedDate] = useState(null);
   const [selectionSource, setSelectionSource] = useState(null);
   const [settledPageIndex, setSettledPageIndex] = useState(-1);
-  const [graphViewportWidth, setGraphViewportWidth] = useState(0);
-  const [graphViewportHeight, setGraphViewportHeight] = useState(0);
   const [graphAnimationPhase, setGraphAnimationPhase] = useState('idle');
   const [prevSnapshots, setPrevSnapshots] = useState(store.dailySnapshots);
   const [prevTarget, setPrevTarget] = useState(store.goalDailyBalanceTarget);
@@ -322,6 +321,19 @@ export const RollingEnergyBalanceModal = ({
   const panelDate = selectedDate ?? lastSelectedDate;
 
   const carouselRef = useRef(null);
+  const {
+    ref: measureCarouselRef,
+    width: graphViewportWidth,
+    height: graphViewportHeight,
+    mountCount: carouselMountCount,
+  } = useElementSize();
+  const setCarouselRef = useCallback(
+    (node) => {
+      carouselRef.current = node;
+      measureCarouselRef(node);
+    },
+    [measureCarouselRef]
+  );
   const headerSettleTimeoutRef = useRef(null);
   const graphAnimationTimeoutRef = useRef(null);
   const programmaticScrollRef = useRef(false);
@@ -488,42 +500,10 @@ export const RollingEnergyBalanceModal = ({
     Number.isFinite(Number(weightTrend?.weeklyRate)) &&
     weightTrend?.weeklyRate !== 0;
 
-  // --- Carousel / viewport dimensions (mirrors WeightTrackerModal) ---
-  useLayoutEffect(() => {
-    const node = carouselRef.current;
-    if (!node) return undefined;
-    const applyDimensions = (rawWidth, rawHeight) => {
-      const width = Math.round(rawWidth);
-      const height = Math.round(rawHeight);
-      if (width > 0) {
-        setGraphViewportWidth((prev) => (prev === width ? prev : width));
-      }
-      if (height > 0) {
-        setGraphViewportHeight((prev) => (prev === height ? prev : height));
-      }
-    };
-    const updateDimensions = () => {
-      applyDimensions(node.clientWidth, node.clientHeight);
-    };
-    updateDimensions();
-    if (typeof ResizeObserver === 'undefined') {
-      window.addEventListener('resize', updateDimensions);
-      return () => window.removeEventListener('resize', updateDimensions);
-    }
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (entry) {
-        applyDimensions(entry.contentRect.width, entry.contentRect.height);
-      }
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [isOpen]);
-
-  // Scroll synchronously before first paint on open, window mode change,
+  // Scroll synchronously before first paint on open, mount, window mode change,
   // viewport measurement, or pinned Smart-range change.
   useLayoutEffect(() => {
-    if (!isOpen) return undefined;
+    if (!isOpen || carouselMountCount === 0) return undefined;
     const node = carouselRef.current;
     if (!node) return undefined;
     const step = node.clientWidth / windowDays;
@@ -545,7 +525,13 @@ export const RollingEnergyBalanceModal = ({
       cancelAnimationFrame(frame);
       programmaticScrollRef.current = false;
     };
-  }, [isOpen, analysisEndSlotIndex, windowDays, graphViewportWidth]);
+  }, [
+    isOpen,
+    carouselMountCount,
+    analysisEndSlotIndex,
+    windowDays,
+    graphViewportWidth,
+  ]);
 
   // --- Chart geometry ---
   const chartWidth = graphViewportWidth || 300;
@@ -1132,7 +1118,7 @@ export const RollingEnergyBalanceModal = ({
                   {/* Carousel */}
                   <div className="relative flex-1 overflow-hidden">
                     <div
-                      ref={carouselRef}
+                      ref={setCarouselRef}
                       className={`overflow-x-auto overflow-y-hidden h-full flex ${graphAnimationClass}`}
                       style={{
                         scrollSnapType: 'x proximity',

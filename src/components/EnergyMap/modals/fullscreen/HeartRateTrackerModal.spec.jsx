@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -214,5 +214,72 @@ describe('HeartRateTrackerModal', () => {
     // 12 months view omits the current highlight pill
     await user.click(screen.getByRole('button', { name: '12 months' }));
     expect(yAxisColumn.querySelector('.bg-accent-red')).toBeNull();
+  });
+
+  it('measures the full viewport and scrolls to latest when adding the first reading from 0 while open', () => {
+    const observers = [];
+    let currentWidth = 360;
+    let currentHeight = 520;
+
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback) {
+          this.callback = callback;
+          this.observed = [];
+          observers.push(this);
+        }
+        observe(node) {
+          this.observed.push(node);
+        }
+        disconnect() {}
+      }
+    );
+    vi.spyOn(
+      window.HTMLElement.prototype,
+      'clientWidth',
+      'get'
+    ).mockImplementation(() => currentWidth);
+    vi.spyOn(
+      window.HTMLElement.prototype,
+      'clientHeight',
+      'get'
+    ).mockImplementation(() => currentHeight);
+    vi.spyOn(
+      window.HTMLElement.prototype,
+      'scrollWidth',
+      'get'
+    ).mockReturnValue(720);
+
+    try {
+      const { baseElement } = renderModal();
+      expect(screen.getByText('No resting heart rate yet')).toBeInTheDocument();
+      expect(observers).toHaveLength(0);
+
+      // Transition 0 -> 1 while the modal stays open.
+      act(() => {
+        useEnergyMapStore.getState().setManualRestingHeartRate(daysAgo(0), 58);
+      });
+
+      const svg = baseElement.querySelector(
+        'svg[aria-label="Resting heart rate chart"]'
+      );
+      expect(Number(svg.getAttribute('height'))).toBe(460);
+      expect(observers).toHaveLength(1);
+      const scroller = baseElement.querySelector('.overflow-x-auto');
+      expect(scroller.scrollLeft).toBe(720 - 360);
+
+      // Resize updates height and keeps the latest reading pinned on the right.
+      currentWidth = 400;
+      currentHeight = 600;
+      act(() => {
+        observers[0].callback([{ contentRect: { width: 400, height: 600 } }]);
+      });
+      expect(Number(svg.getAttribute('height'))).toBe(540);
+      expect(scroller.scrollLeft).toBe(720 - 400);
+    } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
   });
 });
