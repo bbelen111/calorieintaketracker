@@ -1396,3 +1396,131 @@ test('resolveAiFoodLookup preserves grounded micros in the matched food result',
   assert.equal(result.matchedFood?.per100g?.fiber, 2.5);
   assert.equal(result.matchedFood?.per100g?.sodium, undefined);
 });
+
+test('resolveAiFoodLookup matches British "3 Egg Omelette" to local USDA omelet and rejects Mars Chocolate Egg', async () => {
+  const cloudCalls = [];
+
+  const result = await resolveAiFoodLookup({
+    entryName: '3 Egg Omelette',
+    lookupTerms: ['omelette', 'egg'],
+    isOnline: true,
+    dependencies: {
+      searchLocal: async ({ query }) => {
+        if (
+          query.toLowerCase().includes('omelet') &&
+          !query.toLowerCase().includes('omelette')
+        ) {
+          return [
+            {
+              id: 'usda_172185',
+              name: 'Egg, whole, cooked, omelet',
+              brand: null,
+              category: 'protein',
+              per100g: {
+                calories: 154,
+                protein: 10.57,
+                carbs: 0.64,
+                fats: 11.66,
+              },
+            },
+            {
+              id: 'usda_2707289',
+              name: 'Egg white omelet, scrambled, or fried, no added fat',
+              brand: null,
+              category: 'protein',
+              per100g: {
+                calories: 52,
+                protein: 10.67,
+                carbs: 2.35,
+                fats: 0,
+              },
+            },
+          ];
+        }
+        return [];
+      },
+      searchCloud: async () => {
+        cloudCalls.push('cloud');
+        return {
+          foods: [
+            {
+              id: 'usda_544674',
+              name: 'Egg',
+              brand: 'Mars Chocolate North America LLC',
+              category: 'protein',
+              per100g: { calories: 513, protein: 6.4, carbs: 57.7, fats: 28.9 },
+            },
+          ],
+        };
+      },
+    },
+  });
+
+  assert.equal(result.status, 'resolved');
+  assert.equal(result.usedSource, FOOD_SEARCH_SOURCE.LOCAL);
+  assert.equal(result.matchedFood?.name, 'Egg, whole, cooked, omelet');
+  assert.equal(result.matchedFood?.per100g?.fats, 11.66);
+  assert.deepEqual(cloudCalls, []);
+});
+
+test('resolveAiFoodLookup penalizes confectionery brands and broadened fallback terms on generic queries', async () => {
+  const result = await resolveAiFoodLookup({
+    entryName: 'Egg Omelette',
+    lookupTerms: ['egg'],
+    isOnline: true,
+    dependencies: {
+      searchLocal: async () => [],
+      searchCloud: async ({ length } = {}) => ({
+        foods: [
+          {
+            id: 'candy_egg',
+            name: 'Egg',
+            brand: 'Mars Chocolate North America LLC',
+            per100g: { calories: 513, protein: 6.4, carbs: 57.7, fats: 28.9 },
+          },
+          {
+            id: 'real_omelet',
+            name: 'Omelet',
+            brand: null,
+            per100g: { calories: 154, protein: 10.6, carbs: 0.6, fats: 11.7 },
+          },
+        ],
+      }),
+    },
+  });
+
+  assert.equal(result.status, 'resolved');
+  assert.equal(result.matchedFood?.name, 'Omelet');
+});
+
+test('resolveAiFoodEntry flags nutritionIntegrityIssue when fallback macros contradict calories', async () => {
+  const { verifiedEntry } = await resolveAiFoodEntry({
+    entry: {
+      name: '3 Egg Omelette',
+      grams: 210,
+      calories: 216,
+      protein: 18,
+      carbs: 1.8,
+      fats: 1.2,
+      confidence: 'medium',
+      assumptions: ['large egg ~70 g'],
+    },
+    lookupMeta: {
+      status: 'no_match',
+      usedSource: FOOD_SEARCH_SOURCE.LOCAL,
+      matchConfidence: 'low',
+      matchedFood: null,
+    },
+  });
+
+  assert.equal(verifiedEntry.nutritionIntegrityIssue, true);
+  assert.equal(
+    verifiedEntry.nutritionIntegrityReason,
+    'macro_calorie_mismatch'
+  );
+  assert.ok(
+    verifiedEntry.assumptions.some((item) =>
+      item.includes('Calories and macros did not align closely')
+    )
+  );
+});

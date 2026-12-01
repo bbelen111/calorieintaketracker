@@ -1,3 +1,5 @@
+import { formatFoodTitleCase } from './aiEntryNormalization.js';
+
 const normalizeNameForDiff = (value) =>
   String(value ?? '')
     .toLowerCase()
@@ -176,11 +178,20 @@ export const mergePresentationEntriesWithVerified = ({
         ? safePresentationEntries[index]
         : null;
 
-    const presentedName = String(presentedEntry?.name || '').trim();
-    const hasSignificantRewrite = isSignificantNameRewrite(
-      verifiedEntry.name,
-      presentedName
+    const rawPresentedName = String(presentedEntry?.name || '').trim();
+    const presentedName = rawPresentedName
+      ? formatFoodTitleCase(rawPresentedName)
+      : '';
+    const verifiedHasParentheticalPortion = /\([^)]*\d[^)]*\)/.test(
+      String(verifiedEntry?.name || '')
     );
+    const presentedDropsPortion =
+      verifiedHasParentheticalPortion &&
+      Boolean(presentedName) &&
+      !/\d/.test(presentedName);
+    const hasSignificantRewrite =
+      isSignificantNameRewrite(verifiedEntry.name, presentedName) ||
+      presentedDropsPortion;
 
     const presentedNutrition = resolveEntryNutritionFromPresentation(
       verifiedEntry,

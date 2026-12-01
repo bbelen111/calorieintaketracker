@@ -59,10 +59,7 @@ export const resolveFinalizedEntryPrimaryBadge = ({
   }
 
   if (lookupMeta?.verificationFallbackUsed) {
-    return {
-      label: 'Verified match',
-      className: 'bg-accent-green/20 text-accent-green',
-    };
+    return PRIMARY_BADGE_BY_SOURCE.estimate;
   }
 
   const source =

@@ -201,3 +201,33 @@ test('mergePresentationEntriesWithVerified forwards micros into merged entries',
   assert.equal(mergedEntries[0].saturatedFats, null);
   assert.equal(mergedEntries[0].sugars, 0.1);
 });
+
+test('mergePresentationEntriesWithVerified preserves Title Case and parenthetical portion qualifiers', () => {
+  const verifiedEntries = [
+    {
+      name: 'Pepperoni Pizza (2 Large Slices)',
+      calories: 560,
+      protein: 24,
+      carbs: 62,
+      fats: 24,
+      assumptions: [],
+    },
+  ];
+  const presentationEntries = [
+    {
+      name: 'pepperoni pizza',
+      calories: 560,
+      protein: 24,
+      carbs: 62,
+      fats: 24,
+      assumptions: [],
+    },
+  ];
+
+  const { mergedEntries } = mergePresentationEntriesWithVerified({
+    verifiedEntries,
+    presentationEntries,
+  });
+
+  assert.equal(mergedEntries[0].name, 'Pepperoni Pizza (2 Large Slices)');
+});

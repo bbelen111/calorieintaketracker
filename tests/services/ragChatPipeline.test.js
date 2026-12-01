@@ -413,7 +413,11 @@ test('runRagChatPipeline records token usage from raw completion responses witho
       sendOpenRouterExtraction: async () => ({
         text: 'Could not parse.',
         raw: {
-          usage: { prompt_tokens: 120, completion_tokens: 40, total_tokens: 160 },
+          usage: {
+            prompt_tokens: 120,
+            completion_tokens: 40,
+            total_tokens: 160,
+          },
         },
         foodParser: { version: 'v1', messageType: 'error' },
       }),
@@ -586,4 +590,72 @@ test('runRagChatPipeline notes the display units on the single-call path', async
     messages[1],
     '6 oz steak\n\n[DISPLAY_UNITS]\nenergy: kJ (1 kcal = 4.184 kJ)'
   );
+});
+
+test('runRagChatPipeline normalizes Title Case and portion qualifiers on legacy single-call food entries', async () => {
+  const pipelineResult = await runRagChatPipeline({
+    message: '2 slices pepperoni pizza, large slice size',
+    isOnline: false,
+    enableRag: false,
+    modules: {
+      sendOpenRouterMessage: async () => ({
+        text: 'Estimated 2 large slices of pepperoni pizza.',
+        foodParser: {
+          version: '1.1.0',
+          messageType: 'food_entries',
+          entries: [
+            {
+              name: 'pepperoni pizza',
+              grams: 240,
+              calories: 648,
+              protein: 28,
+              carbs: 68,
+              fats: 29,
+              assumptions: ['large slice ≈ 120 g', '2 slices total'],
+            },
+          ],
+        },
+      }),
+    },
+    telemetry: makeTelemetry(),
+  });
+
+  const entry = pipelineResult.result.foodParser.entries[0];
+  assert.equal(entry.name, 'Pepperoni Pizza (2 Large Slices)');
+  assert.equal(entry.source, 'estimate');
+  assert.equal(entry.nutritionIntegrityIssue, undefined);
+});
+
+test('runRagChatPipeline flags broken legacy estimates instead of passing contradictory macros silently', async () => {
+  const pipelineResult = await runRagChatPipeline({
+    message: '3 egg omelette',
+    isOnline: false,
+    enableRag: false,
+    modules: {
+      sendOpenRouterMessage: async () => ({
+        text: 'A 3-egg omelette is estimated at about 220 kcal, 18g protein, 2g carbs, and 1g fat.',
+        foodParser: {
+          version: '1.1.0',
+          messageType: 'food_entries',
+          entries: [
+            {
+              name: '3 egg omelette',
+              grams: 210,
+              calories: 216,
+              protein: 18,
+              carbs: 1.8,
+              fats: 1.2,
+              assumptions: ['large egg ~70 g'],
+            },
+          ],
+        },
+      }),
+    },
+    telemetry: makeTelemetry(),
+  });
+
+  const entry = pipelineResult.result.foodParser.entries[0];
+  assert.equal(entry.name, '3 Egg Omelette');
+  assert.equal(entry.nutritionIntegrityIssue, true);
+  assert.equal(entry.nutritionIntegrityReason, 'macro_calorie_mismatch');
 });

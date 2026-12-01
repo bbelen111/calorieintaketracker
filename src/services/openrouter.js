@@ -23,10 +23,12 @@ export const OPENROUTER_REQUEST_MODE = Object.freeze({
   GROUNDING_LOOKUP: 'grounding_lookup',
 });
 
+// Default on so every build (local dev, iOS, Android) runs deterministic
+// database verification unless explicitly opted out via VITE_AI_CHAT_RAG_ENABLED=false.
 export const AI_CHAT_RAG_ENABLED =
-  String(import.meta.env?.VITE_AI_CHAT_RAG_ENABLED || '')
+  String(import.meta.env?.VITE_AI_CHAT_RAG_ENABLED ?? '')
     .trim()
-    .toLowerCase() === 'true';
+    .toLowerCase() !== 'false';
 
 const API_BASE = (
   (typeof import.meta.env?.VITE_OPENROUTER_API_BASE === 'string'

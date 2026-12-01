@@ -2,6 +2,13 @@ import {
   resolveEntryGrams,
   scaleMacrosFromPer100g,
 } from '../utils/food/portionNormalization.js';
+import {
+  checkEntryNutritionIntegrity,
+  checkPer100gPlausibility,
+  FOOD_SPELLING_ALIASES,
+  normalizeFoodSpelling,
+  stripQuantityForLookup,
+} from '../utils/food/aiEntryNormalization.js';
 import { RAG_GROUNDING_BATCH_MAX_NAMES, RAG_TIMING } from './ragBudget.js';
 import { FOOD_LOOKUP_ERROR_REASON_CODES } from './foodLookupReasons.js';
 import { getRagSourcePreferenceWeightsForCategory } from './ragTelemetry.js';
@@ -282,9 +289,14 @@ const tokenize = (value) => {
   if (!normalized) {
     return [];
   }
-  // Stems BOTH sides of every comparison (query and food name), so plurality
-  // never costs recall and the cache keys built from tokens stay consistent.
-  return normalized.split(' ').map(stemPluralToken);
+  // Stems BOTH sides of every comparison (query and food name) and collapses
+  // unambiguous regional spellings ("omelette" -> "omelet"), so plurality and
+  // US/UK variants never cost recall and cache keys stay consistent.
+  return normalized.split(' ').map((token) => {
+    const aliased = FOOD_SPELLING_ALIASES[token] || token;
+    const stemmed = stemPluralToken(aliased);
+    return FOOD_SPELLING_ALIASES[stemmed] || stemmed;
+  });
 };
 
 const toSortedUniqueTokens = (value) =>
@@ -581,16 +593,8 @@ const detectBrandIntent = ({ entryName = '', lookupTerms = [] } = {}) => {
   return combinedTokens.some((token) => BRAND_INTENT_TOKEN_HINTS.has(token));
 };
 
-const hasUsablePer100g = (per100g) => {
-  if (!per100g || typeof per100g !== 'object') {
-    return false;
-  }
-
-  return ['calories', 'protein', 'carbs', 'fats'].every((key) => {
-    const value = Number(per100g[key]);
-    return Number.isFinite(value) && value >= 0;
-  });
-};
+const hasUsablePer100g = (per100g, foodName = '') =>
+  checkPer100gPlausibility(per100g, foodName).valid;
 
 const resolveDataQuality = (food) => {
   if (!food || typeof food !== 'object') {
@@ -602,7 +606,7 @@ const resolveDataQuality = (food) => {
     return LOOKUP_DATA_QUALITY.MISSING_PER_100G;
   }
 
-  return hasUsablePer100g(per100g)
+  return hasUsablePer100g(per100g, food?.name)
     ? LOOKUP_DATA_QUALITY.COMPLETE
     : LOOKUP_DATA_QUALITY.INCOMPLETE_PER_100G;
 };
@@ -702,23 +706,79 @@ const buildCandidate = ({
   };
 };
 
+// Neutral USDA preparation/state descriptors that routinely appear in generic
+// catalog names ("Egg, whole, cooked, omelet") without changing the identity
+// of the dish. Discounting them only when 100% of query tokens match keeps
+// curated USDA entries ahead of branded packaged goods.
+const GENERIC_USDA_QUALIFIERS = new Set([
+  'whole',
+  'cooked',
+  'raw',
+  'fresh',
+  'plain',
+  'regular',
+  'prepared',
+  'unprepared',
+  'ns',
+  'nfs',
+]);
+
+const CONFECTIONERY_BRAND_PATTERN =
+  /\b(chocolate|candy|confection|reese|hershey|mars|cadbury|lindt|kinder|haribo|skittles|cocktail mix)\b/i;
+
+const CONFECTIONERY_QUERY_PATTERN =
+  /\b(chocolate|candy|sweet|easter|peanut butter cup|reese|hershey|mars|cocktail|bar|truffle|fudge|caramel|marshmallow)\b/i;
+
+const isGenericBrandPlaceholder = (brand) => {
+  const normalized = normalizeTokenString(brand);
+  return !normalized || normalized === 'not a branded item';
+};
+
 const collectTopCandidates = ({
   query,
+  primaryQuery = '',
   foods = [],
   source,
   preferBrandMatches = false,
   sourcePreferenceWeights = null,
 }) => {
+  const queryTokens = [...new Set(tokenize(query))];
+  const primaryTokens = new Set(tokenize(primaryQuery));
+  // A secondary lookupTerm that drops core tokens from the primary dish (e.g.
+  // "egg" when looking up "3 egg omelette") is a broadened fallback, not a
+  // synonym. Blend its score with the primary dish score so a bare "Egg" row
+  // cannot outrank an actual omelette match.
+  const isBroadenedFallback =
+    primaryTokens.size > 1 &&
+    queryTokens.length > 0 &&
+    queryTokens.length < primaryTokens.size &&
+    queryTokens.every((token) => primaryTokens.has(token));
+
   return (Array.isArray(foods) ? foods : [])
-    .map((food) =>
-      buildCandidate({
+    .map((food) => {
+      const termScore = buildNameMatchScore(query, food, {
+        preferBrandMatches,
+      });
+      const score = isBroadenedFallback
+        ? Number(
+            (
+              termScore * 0.4 +
+              buildNameMatchScore(primaryQuery, food, {
+                preferBrandMatches,
+              }) *
+                0.6
+            ).toFixed(4)
+          )
+        : termScore;
+
+      return buildCandidate({
         source,
         queryUsed: query,
         food,
-        score: buildNameMatchScore(query, food, { preferBrandMatches }),
+        score,
         sourcePreferenceWeights,
-      })
-    )
+      });
+    })
     .filter(Boolean)
     .sort((a, b) => {
       if (b.score !== a.score) {
@@ -741,10 +801,25 @@ const pickTopCandidateAcrossTerms = (candidateGroups = []) => {
       return b.weightedScore - a.weightedScore;
     });
 
+  // Dedupe identical foods found across multiple lookup terms so a strong
+  // match retrieved by two queries is never treated as ambiguous with itself.
+  const uniqueRanked = [];
+  const seenFoodKeys = new Set();
+  ranked.forEach((candidate) => {
+    const foodKey = candidate.food?.id
+      ? `id:${candidate.food.id}`
+      : `name:${normalizeTokenString(candidate.food?.name)}::${normalizeTokenString(candidate.food?.brand)}`;
+    if (seenFoodKeys.has(foodKey)) {
+      return;
+    }
+    seenFoodKeys.add(foodKey);
+    uniqueRanked.push(candidate);
+  });
+
   return {
-    best: ranked[0] || null,
-    second: ranked[1] || null,
-    ranked,
+    best: uniqueRanked[0] || null,
+    second: uniqueRanked[1] || null,
+    ranked: uniqueRanked,
   };
 };
 
@@ -1111,13 +1186,28 @@ const buildNameMatchScore = (query, food, options = {}) => {
 
   const foodName = normalizeTokenString(food?.name);
   const foodBrand = normalizeTokenString(food?.brand);
-  const foodCombined = normalizeTokenString([foodName, foodBrand].join(' '));
+  const hasRealBrand = !isGenericBrandPlaceholder(foodBrand);
+  const foodCombined = normalizeTokenString(
+    [foodName, hasRealBrand ? foodBrand : ''].join(' ')
+  );
 
   if (!foodCombined) {
     return 0;
   }
 
+  const confectioneryMismatch =
+    !preferBrandMatches &&
+    hasRealBrand &&
+    CONFECTIONERY_BRAND_PATTERN.test(foodBrand) &&
+    !CONFECTIONERY_QUERY_PATTERN.test(normalizedQuery);
+
   if (foodName === normalizedQuery || foodCombined === normalizedQuery) {
+    if (confectioneryMismatch) {
+      return 0.4;
+    }
+    if (!preferBrandMatches && hasRealBrand) {
+      return 0.86;
+    }
     return 1;
   }
 
@@ -1139,8 +1229,39 @@ const buildNameMatchScore = (query, food, options = {}) => {
   });
 
   const recall = overlapCount / querySet.size;
-  const precision = overlapCount / foodSet.size;
-  const jaccard = overlapCount / (querySet.size + foodSet.size - overlapCount);
+  let effectiveFoodSize = foodSet.size;
+  let genericFullRecallBonus = 0;
+
+  // Curated generic USDA rows append neutral state qualifiers ("Egg, whole,
+  // cooked, omelet"). When 100% of query tokens match an unbranded row, keep
+  // those benign descriptors from drowning out precision.
+  if (!hasRealBrand && recall === 1 && foodSet.size > querySet.size) {
+    let extraNonQualifiers = 0;
+    let extraQualifiers = 0;
+    foodSet.forEach((token) => {
+      if (querySet.has(token)) {
+        return;
+      }
+      if (GENERIC_USDA_QUALIFIERS.has(token)) {
+        extraQualifiers += 1;
+      } else {
+        extraNonQualifiers += 1;
+      }
+    });
+
+    if (extraQualifiers > 0) {
+      effectiveFoodSize =
+        overlapCount + extraNonQualifiers + extraQualifiers * 0.15;
+      if (extraNonQualifiers === 0) {
+        genericFullRecallBonus = 0.06;
+      }
+    }
+  }
+
+  const precision = overlapCount / Math.max(effectiveFoodSize, 1);
+  const jaccard =
+    overlapCount /
+    Math.max(querySet.size + effectiveFoodSize - overlapCount, 1);
   const beta = 1.35;
   const betaSq = beta * beta;
   const fBetaDenominator = betaSq * precision + recall;
@@ -1170,9 +1291,13 @@ const buildNameMatchScore = (query, food, options = {}) => {
       if (foodBrand && normalizedQuery.includes(foodBrand)) {
         brandBonus += 0.06;
       }
-    } else if (!foodBrand) {
+    } else if (!hasRealBrand) {
       brandBonus = -0.03;
     }
+  } else if (confectioneryMismatch) {
+    brandBonus = -0.45;
+  } else if (hasRealBrand) {
+    brandBonus = -0.08;
   }
 
   const score =
@@ -1180,6 +1305,7 @@ const buildNameMatchScore = (query, food, options = {}) => {
     jaccard * 0.15 +
     containsBonus +
     startsWithBonus +
+    genericFullRecallBonus +
     brandBonus;
 
   return Math.max(0, Math.min(1, score));
@@ -1473,7 +1599,29 @@ export const resolveAiFoodLookup = async ({
   }
 
   const primaryTerm = normalizeQuery(entryName);
-  const terms = dedupeTerms([primaryTerm, ...(lookupTerms || [])]).slice(0, 6);
+  const strippedPrimaryTerm = normalizeQuery(
+    stripQuantityForLookup(primaryTerm)
+  );
+  const spellingPrimaryTerm = normalizeQuery(
+    normalizeFoodSpelling(strippedPrimaryTerm)
+  );
+  const cleanedLookupTerms = (Array.isArray(lookupTerms) ? lookupTerms : [])
+    .flatMap((term) => {
+      const stripped = normalizeQuery(stripQuantityForLookup(term));
+      const normalizedSpelling = normalizeQuery(
+        normalizeFoodSpelling(stripped)
+      );
+      return [stripped, normalizedSpelling];
+    })
+    .filter(Boolean);
+  const primaryQueryForScoring =
+    spellingPrimaryTerm || strippedPrimaryTerm || primaryTerm;
+  const terms = dedupeTerms([
+    strippedPrimaryTerm,
+    spellingPrimaryTerm,
+    primaryTerm,
+    ...cleanedLookupTerms,
+  ]).slice(0, 6);
 
   if (terms.length === 0) {
     const noQueryResult = {
@@ -1570,6 +1718,7 @@ export const resolveAiFoodLookup = async ({
       localCandidateGroups.push(
         collectTopCandidates({
           query: terms[termIndex],
+          primaryQuery: primaryQueryForScoring,
           foods: settled.value,
           source: FOOD_SEARCH_SOURCE.LOCAL,
           preferBrandMatches,
@@ -1675,6 +1824,7 @@ export const resolveAiFoodLookup = async ({
       cloudCandidateGroups.push(
         collectTopCandidates({
           query: terms[termIndex],
+          primaryQuery: primaryQueryForScoring,
           foods: cloudFoods,
           source: FOOD_SEARCH_SOURCE.CLOUD,
           preferBrandMatches,
@@ -2293,7 +2443,10 @@ export const resolveAiFoodEntry = async ({
 
   const scaledMacros = scaleMacrosFromPer100g(basePer100g, grams);
 
-  const verifiedEntry = {
+  const baseAssumptions = Array.isArray(entry?.assumptions)
+    ? entry.assumptions
+    : [];
+  const baseVerifiedEntry = {
     name: String(entry?.name || '').trim() || 'Food entry',
     grams,
     calories: scaledMacros.calories,
@@ -2312,7 +2465,7 @@ export const resolveAiFoodEntry = async ({
       : fallbackPenaltyConfidence,
     confidenceScore,
     rationale: entry?.rationale || null,
-    assumptions: Array.isArray(entry?.assumptions) ? entry.assumptions : [],
+    assumptions: baseAssumptions,
     lookupTerms: Array.isArray(entry?.lookupTerms) ? entry.lookupTerms : [],
     ...(entry?.category ? { category: entry.category } : {}),
     source: hasLookupPer100g
@@ -2321,6 +2474,19 @@ export const resolveAiFoodEntry = async ({
     portionResolutionMethod: gramsResolution.method,
     portionAssumed: gramsResolution.assumed,
   };
+
+  const nutritionIntegrity = checkEntryNutritionIntegrity(baseVerifiedEntry);
+  const verifiedEntry = nutritionIntegrity.valid
+    ? baseVerifiedEntry
+    : {
+        ...baseVerifiedEntry,
+        nutritionIntegrityIssue: true,
+        nutritionIntegrityReason: nutritionIntegrity.reason,
+        assumptions: [
+          ...baseAssumptions,
+          'Calories and macros did not align closely; review before logging.',
+        ],
+      };
 
   return {
     verifiedEntry,

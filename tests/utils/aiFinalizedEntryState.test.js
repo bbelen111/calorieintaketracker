@@ -125,3 +125,22 @@ test('buildFinalizedEntryCardState lets warning-grade integrity issues override 
   assert.equal(cardState.detailsSummary.decisionReason, 'Grounded fallback');
   assert.equal(cardState.detailsSummary.confidenceLabel, 'low');
 });
+
+test('buildFinalizedEntryCardState labels verificationFallbackUsed entries as AI estimate, never Verified match', () => {
+  const cardState = buildFinalizedEntryCardState({
+    entry: {
+      source: 'estimate',
+      confidence: 'medium',
+    },
+    lookupMeta: {
+      status: 'no_match',
+      usedSource: 'cloud',
+      verificationFallbackUsed: true,
+    },
+  });
+
+  assert.deepEqual(cardState.primaryBadge, {
+    label: 'AI estimate',
+    className: 'bg-accent-slate/20 text-accent-slate',
+  });
+});

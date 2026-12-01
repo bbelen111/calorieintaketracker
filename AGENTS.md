@@ -331,9 +331,10 @@ Removed from the codebase. **Do not reintroduce** full-store spread wrappers; us
 - Food display naming is centralized in `utils/foodPresentation.js` (`formatFoodDisplayName`).
 - Brand presentation rule: display brand in name as **`Brand - Food name`**; avoid separate brand tag chips in food list cards.
 
-### AI Chat Inline Camera
+### AI Chat Inline Camera & Meal Photos
 
-- The composer's camera button opens a **live viewfinder inside the composer** (`panels/FoodSearchCameraViewfinder.jsx`), not the OS camera app. The glass composer grows upward and squares off (`GLASS_SURFACE_CLASS` + `rounded-[28px]`) until the collapse finishes. Shutter, close, camera switch (2+ cameras) and flash (only when the track reports a torch). One shot attaches the photo and closes.
+- The composer's camera button (and the empty-state `'Parse text + image'` quick-start tile, without overwriting any draft text) opens a **live portrait viewfinder inside the composer** (`panels/FoodSearchCameraViewfinder.jsx`, container-bounded up to `58dvh`), not the OS camera app. The glass composer grows upward and squares off (`GLASS_SURFACE_CLASS` + `rounded-[28px]`) until the collapse finishes. Shutter, close, camera switch (2+ cameras) and flash (only when the track reports a torch). One shot attaches the photo and closes.
+- Attached draft photos live inside the same `rounded-[28px]` glass composer card at `144px` tall and compact to `64px` while the viewfinder is open; sent user messages render an adaptive 1-photo hero / 2-photo 4:5 grid / 3-photo bento collage, and tapping any draft or sent photo opens a fullscreen `ModalShell` lightbox (mounted only while open).
 - Layers: `utils/visuals/cameraFrame.js` (pure cover crop + scaling), `services/cameraCapture.js` (`getUserMedia`, error classes, `captureMealPhoto`), `hooks/useCameraStream.js` (stream lifetime = active presence via `useIsPresent()`, so the hardware stops immediately when exit begins rather than waiting for the collapse animation; status derived from the request object, so a late stream is released and nothing sets state synchronously in an effect).
 - **The photo is what the preview shows**, JPEG, longest edge 1024 px, at most `CAMERA_CAPTURE_MAX_BYTES` (110 KiB): the proxy caps `messages` at 500,000 bytes and a message holds 3 base64 images. Gallery, paste and camera-app images are **not** downscaled yet.
 - **The camera is released** on capture, close, Attach, Send, text-box focus (keyboard and viewfinder never share the screen), any header or action-row tap (the barcode scanner needs the camera), leaving the chat view, sending, a full set of photos, modal close and app backgrounding. `FoodSearchModal` owns `isCameraOpen`; Escape and Android back close the viewfinder first (`handleShellDismiss`).
@@ -390,25 +391,32 @@ FoodSearchModal
     -> services/foodCloud.js
   -> preview rows + cache-on-select flow
 
-AI chat mode (feature-flagged RAG path):
+AI chat mode (RAG enabled by default; opt-out via VITE_AI_CHAT_RAG_ENABLED=false):
 FoodSearchModal (chat state machine, stage pill, abort controller, entry rendering)
   -> runRagChatPipeline(...) in services/ragChatPipeline.js   # decoupled orchestration; unit-testable with stubbed OpenRouter modules
     stage: extraction     -> sendOpenRouterExtraction(...) in services/openrouter.js (mode='extraction')
+                              -> normalize extracted entry names via formatAiFoodEntryName(...) in utils/food/aiEntryNormalization.js
+                                 (Title Case + recovery of dropped count/size qualifiers from userMessage/assumptions, before lookup-key generation)
                               -> retry short-circuit with constrained prompt when extraction idles (clarification/error/no entries)
                               -> grounded single-entry fallback via fetchMacrosWithGrounding (mode='grounding_lookup') for low-confidence extraction:
                                  the query prefers the clarification payload's top-level lookupTerms (whole-word food terms) over the raw user text,
                                  and the entry preserves the grounding model's inferred portion (portionGrams, default 100g) instead of pinning 100g
-                              -> fail-closed: legacy single-call path (sendOpenRouterMessage, mode='processing') when extraction module is unavailable
+                              -> fail-closed: legacy single-call path (sendOpenRouterMessage, mode='processing') when disabled or extraction is unavailable
+                                 (also normalizes names, runs resolveAiFoodEntry against lookupContext, and resyncs single-entry prose if verification changes macros)
     stage: retrieval      -> resolveFoodLookupContext(...) in services/foodLookupContext.js
                               -> local lookup (foodCatalog), online catalog lookup (services/foodCloud.js), deferred grounding batch (fetchMacrosWithGrounding, mode='grounding_lookup')
+                              -> lookup terms strip leading/parenthetical quantities and expand regional spelling variants (omelette -> omelet, etc.) via utils/food/aiEntryNormalization.js
+                              -> scoring deduplicates cross-term hits, penalizes real branded / confectionery rows on generic queries, relieves neutral USDA qualifiers, blends broadened fallback terms, and rejects physically impossible per-100g rows (checkPer100gPlausibility)
                               -> per-term local + cloud searches run in PARALLEL (terms capped at 6) — never reintroduce a serial per-term await loop
                               -> deferred grounding requests are CHUNKED into waves of RAG_GROUNDING_BATCH_MAX_NAMES (10) batch calls — the batch LLM call
                                  caps at 10 names, so more than 10 deferred entries would otherwise silently fail past the first wave
                               -> source-preference weights are hoisted once per unique entry category (promise-cached Map), not read per entry
-    stage: verification   -> resolveAiFoodEntry(...) per entry in services/foodSearch.js (deterministic verified entries)
-    stage: presentation   -> skipped for single-entry/simple results (shouldSkipPresentationPass -> buildVerifiedResultFromEntries)
+    stage: verification   -> resolveAiFoodEntry(...) per entry in services/foodSearch.js (deterministic verified entries + checkEntryNutritionIntegrity Atwater check)
+    stage: presentation   -> skipped for single-entry/simple results (shouldSkipPresentationPass -> buildVerifiedResultFromEntries;
+                               resyncs prose via buildVerifiedSummaryText whenever DB verification materially changes calories/macros)
                               -> sendOpenRouterPresentation(...) in services/openrouter.js (mode='presentation', [SYSTEM_DATA])
                               -> mergePresentationEntriesWithVerified(...) in utils/food/aiPresentationMerge.js
+                                -> Title Case + preservation of verified parenthetical portion qualifiers
                                 -> sparse/misaligned guardrails
                                 -> significant name rewrite suppression
                                 -> macro-calorie integrity validation + verified fallback on mismatch
@@ -416,6 +424,7 @@ FoodSearchModal (chat state machine, stage pill, abort controller, entry renderi
   -> final lookup-context reconciliation for any branch that produced entries without pre-resolved context
   -> assistant entries hydrated via mergeEntriesWithLookupContext(messagesId-keyed stable keys)
   -> entry cards finalized via buildFinalizedEntryCardState(...) in utils/food/aiFinalizedEntryState.js, rendered by FoodSearchEntryCard.jsx
+     (verificationFallbackUsed resolves to AI estimate, never Verified match)
   -> provenance-first rendering in FoodSearchChatPanel (Verified Database / Reused / Web Estimate / AI Estimate)
   -> reason-coded trace diagnostics + recovery hints (canonical registry services/foodLookupReasons.js; re-exported by services/foodLookupContext.js)
   -> telemetry: services/ragTelemetry.js (stage latency, extraction outcome, lookup stats, presentation name drift, presentation issues,
@@ -1247,7 +1256,7 @@ Search results are cached at two layers:
 **Micro nutrient mapping (fiber / sodium / saturatedFats / sugars):**
 - Micros are served **pre-curated per-100g** from the catalog (pipeline `build.js` normalization + source-scoped invariants) — the client no longer derives them from FDC `foodNutrients`, so `null` = untracked is inherited verbatim.
 - OpenFoodFacts reports sodium in **grams** with an explicit `sodium_unit` marker. `services/openFoodFacts.js` converts g → mg when `sodium_unit` is `g` (or missing) and honors an explicit `mg` unit; when sodium is absent it derives sodium from `salt_100g` (`salt_g × 393.4` ≈ mg). `nutriments_estimated` is never ingested.
-- EU labels report net carbs with fiber separate, so fiber is never clamped against OFF carbs; US/USDA "carb by difference" rows carry the stricter `sugars + fiber <= carbs` clamp applied at catalog build time. Cloud ranking (`search_foods` RPC) mirrors local `foodCatalog.js` and demotes/boosts branded rows by brand intent (`BRAND_INTENT_TOKEN_HINTS`).
+- EU labels report net carbs with fiber separate, so fiber is never clamped against OFF carbs; US/USDA "carb by difference" rows carry the stricter `sugars + fiber <= carbs` clamp applied at catalog build time. Cloud ranking (`search_foods` RPC, migration `foods_search_v4_generic_ranking`) keeps the GIN FTS scan (`foods_fts_tsv_gin_idx`) and applies an additive unbranded-USDA preference (`brand IS NULL` when no brand intent is present), word-boundary prefix tiers (`"Egg, ..."` beats `"Eggnog"`), and a penalty on negated/ingredient-only phrases (`"other than"`, `"as ingredient"`).
 - Per-100g result objects carry nullable micro fields; `null` = untracked.
 
 ---
@@ -1269,7 +1278,8 @@ OpenRouter food parsing is proxied through `api/openrouter.js` (server-side key 
 - `sendOpenRouterPresentation(...)`
 - `fetchMacrosWithGrounding(...)`
 - `sendOpenRouterMessage(...)` includes bounded transient retry for upstream `502|503|504` and queued exponential backoff for `429`
-- Feature flag: `AI_CHAT_RAG_ENABLED` from `VITE_AI_CHAT_RAG_ENABLED`
+- Feature flag: `AI_CHAT_RAG_ENABLED` from `VITE_AI_CHAT_RAG_ENABLED` — **enabled by default** (`!== 'false'`; set `VITE_AI_CHAT_RAG_ENABLED=false` to opt out to the legacy single-call path)
+- Entry normalization & integrity helpers live in `src/utils/food/aiEntryNormalization.js` (`formatFoodTitleCase`, `formatAiFoodEntryName`, `stripQuantityForLookup`, `normalizeFoodSpelling`, `FOOD_SPELLING_ALIASES`, `checkPer100gPlausibility`, `checkEntryNutritionIntegrity`).
 
 **RAG chat pipeline service (`src/services/ragChatPipeline.js`):**
 - `runRagChatPipeline(...)` — decoupled orchestration of the whole chat request (extraction → retrieval → verification → presentation). OpenRouter clients are injected via `modules`, telemetry via `telemetry`, stage progress via `onStageChange` (`CHAT_PIPELINE_STAGE`: `extraction | retrieval | verification | presentation | processing`). Returns `{ result, lookupContext, schemaVersion, extractionSchemaVersion, presentationSkipped, mode }`.
@@ -1312,6 +1322,7 @@ OpenRouter food parsing is proxied through `api/openrouter.js` (server-side key 
 - Use **conservative estimation** when uncertainty materially affects calories/macros.
 - Prefer **conservative entries with explicit assumptions** whenever a reasonable estimate is possible; reserve the one highest-impact clarification question for requests where no reasonable default exists.
 - Do not invent foods/add-ons not explicitly mentioned or clearly visible.
+- Format entry `name` in Title Case and retain explicit portion counts/sizes (`"Pepperoni Pizza (2 Large Slices)"`, `"3-Egg Omelette"`) while keeping `lookupTerms` unquantified base food names (`["egg omelet", "egg"]`); keep estimated macros Atwater-consistent with calories (`4P + 4C + 9F`) using realistic edible weights (`1 large egg ≈ 50 g`, `1 large pepperoni slice ≈ 115–135 g`).
 - Preserve machine payload contract exactly (`<food_parser_json>...</food_parser_json>` schema; the v1.1 additions — top-level `lookupTerms` on clarification, grounding portion/micros — were coordinated parser+test updates and must stay in sync with `normalizeFoodParserEntryV1Dot1` / `parseFoodParserPayloadFromText`).
 
 If adjusting OpenRouter behavior, update the mode-specific instruction in `api/openrouter.js` first and verify parser/contract stability with `tests/utils/openrouter.test.js` and `tests/api/openrouter.contract.test.js`.

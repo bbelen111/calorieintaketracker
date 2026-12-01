@@ -287,6 +287,7 @@ src/
 │   │   ├─ profile.js
 │   │   └─ weight.js
 │   ├─ food/                       # Food presentation, tags, and AI merge/normalization helpers
+│   │   ├─ aiEntryNormalization.js # Title Case, portion recovery, spelling aliases, Atwater checks
 │   │   ├─ aiFinalizedEntryState.js # Finalized chat entry card badges/labels
 │   │   ├─ aiPresentationMerge.js  # Presentation → verified merge guardrails
 │   │   ├─ foodPresentation.js
@@ -819,6 +820,7 @@ VITE_OPENFOODFACTS_API_BASE=https://your-vercel-url/api/openfoodfacts
 VITE_FOODS_API_BASE=https://your-vercel-url/api/foods
 VITE_OPENROUTER_API_BASE=https://your-vercel-url/api/openrouter
 VITE_PUSH_API_BASE=https://your-vercel-url/api/push
+# Enabled by default; set to false to opt out to the legacy single-call path
 VITE_AI_CHAT_RAG_ENABLED=true
 OPENROUTER_API_KEY=your_openrouter_key
 OPENROUTER_MODEL=openai/gpt-4.1-mini

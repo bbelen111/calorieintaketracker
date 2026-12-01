@@ -25,6 +25,10 @@ import {
   resolveFoodLookupContext,
 } from './foodLookupContext.js';
 import { mergePresentationEntriesWithVerified } from '../utils/food/aiPresentationMerge.js';
+import {
+  formatAiFoodEntryName,
+  formatFoodTitleCase,
+} from '../utils/food/aiEntryNormalization.js';
 import { scaleMacrosFromPer100g } from '../utils/food/portionNormalization.js';
 import {
   buildDisplayUnitsBlock,
@@ -264,24 +268,123 @@ const extractUsageStats = (raw) => {
   return Object.keys(stats).length > 0 ? stats : null;
 };
 
+const normalizeExtractedEntryNames = (entries = [], userMessage = '') => {
+  const safeEntries = Array.isArray(entries) ? entries : [];
+  return safeEntries.map((entry) => {
+    if (!entry || typeof entry !== 'object') {
+      return entry;
+    }
+
+    const formattedName = formatAiFoodEntryName(entry.name, {
+      userMessage,
+      assumptions: entry.assumptions,
+      entryCount: safeEntries.length,
+    });
+    return formattedName ? { ...entry, name: formattedName } : entry;
+  });
+};
+
+const formatMacroGramsForSummary = (value) => {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric) || numeric < 0) {
+    return '0g';
+  }
+  const rounded = Math.round(numeric * 10) / 10;
+  return `${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)}g`;
+};
+
+const didVerificationMateriallyChangeEntries = (
+  extractedEntries = [],
+  verifiedEntries = []
+) => {
+  if (
+    !Array.isArray(extractedEntries) ||
+    !Array.isArray(verifiedEntries) ||
+    extractedEntries.length === 0 ||
+    extractedEntries.length !== verifiedEntries.length
+  ) {
+    return false;
+  }
+
+  return verifiedEntries.some((verified, index) => {
+    const extracted = extractedEntries[index];
+    if (!extracted || !verified) {
+      return false;
+    }
+
+    const verifiedCal = Math.max(0, Number(verified.calories) || 0);
+    const extractedCal = Math.max(0, Number(extracted.calories) || 0);
+    if (
+      Math.abs(verifiedCal - extractedCal) > Math.max(20, verifiedCal * 0.12)
+    ) {
+      return true;
+    }
+
+    return ['protein', 'carbs', 'fats'].some((key) => {
+      const verifiedVal = Math.max(0, Number(verified[key]) || 0);
+      const extractedVal = Math.max(0, Number(extracted[key]) || 0);
+      return (
+        Math.abs(verifiedVal - extractedVal) > Math.max(3, verifiedVal * 0.25)
+      );
+    });
+  });
+};
+
+const buildVerifiedSummaryText = (verifiedEntries = [], displayUnits) => {
+  const safeEntries = Array.isArray(verifiedEntries) ? verifiedEntries : [];
+  if (safeEntries.length === 0) {
+    return "Here's your parsed food entry.";
+  }
+
+  const displayValues = buildDisplayValues(safeEntries, displayUnits);
+  const lines = safeEntries.map((entry, index) => {
+    const formatted = displayValues[index] || {};
+    const weight =
+      formatted.weight ||
+      (Number.isFinite(Number(entry?.grams))
+        ? `${Math.round(Number(entry.grams))}g`
+        : '');
+    const energy =
+      formatted.energy || `${Math.round(Number(entry?.calories) || 0)} kcal`;
+    const protein = formatMacroGramsForSummary(entry?.protein);
+    const carbs = formatMacroGramsForSummary(entry?.carbs);
+    const fats = formatMacroGramsForSummary(entry?.fats);
+    const label = weight ? `${entry.name} (${weight})` : entry.name;
+    return `${label}: ${energy} — ${protein} protein, ${carbs} carbs, ${fats} fat.`;
+  });
+
+  return lines.join('\n');
+};
+
 const buildVerifiedResultFromEntries = ({
   extractionResult,
+  extractedEntries = [],
   verifiedEntries,
+  displayUnits,
   presentationSkipped = false,
-}) => ({
-  text:
-    extractionResult?.text ||
-    (presentationSkipped
-      ? "Here's your parsed food entry."
-      : 'Here are your parsed food entries.'),
-  raw: presentationSkipped ? null : extractionResult?.raw || null,
-  foodParser: {
-    messageType: 'food_entries',
-    entries: verifiedEntries,
-    followUpQuestion: null,
-  },
-  ...(presentationSkipped ? { presentationSkipped: true } : {}),
-});
+}) => {
+  const proseDiverged = didVerificationMateriallyChangeEntries(
+    extractedEntries,
+    verifiedEntries
+  );
+  const text = proseDiverged
+    ? buildVerifiedSummaryText(verifiedEntries, displayUnits)
+    : extractionResult?.text ||
+      (presentationSkipped
+        ? "Here's your parsed food entry."
+        : 'Here are your parsed food entries.');
+
+  return {
+    text,
+    raw: presentationSkipped ? null : extractionResult?.raw || null,
+    foodParser: {
+      messageType: 'food_entries',
+      entries: verifiedEntries,
+      followUpQuestion: null,
+    },
+    ...(presentationSkipped ? { presentationSkipped: true } : {}),
+  };
+};
 /**
  * Runs the full RAG chat request. Returns the final `result` object (same
  * shape the modal previously produced inline) plus lookup context and schema
@@ -503,7 +606,9 @@ export const runRagChatPipeline = async ({
           );
 
           const groundedEntry = {
-            name: groundedEstimate?.name || groundedQuery,
+            name:
+              formatFoodTitleCase(groundedEstimate?.name || groundedQuery) ||
+              groundedQuery,
             grams: groundedPortionGrams,
             calories: scaledGroundedMacros.calories,
             protein: scaledGroundedMacros.protein,
@@ -548,6 +653,11 @@ export const runRagChatPipeline = async ({
         resultSchemaVersion = extractionSchemaVersion;
       }
     } else {
+      effectiveExtractionEntries = normalizeExtractedEntryNames(
+        effectiveExtractionEntries,
+        trimmedText
+      );
+
       transitionStage(CHAT_PIPELINE_STAGE.RETRIEVAL);
       const retrievalStartedAt = getNowMs();
       preResolvedLookupContext = await resolveFoodLookupContext({
@@ -635,7 +745,9 @@ export const runRagChatPipeline = async ({
         );
         result = buildVerifiedResultFromEntries({
           extractionResult,
+          extractedEntries: effectiveExtractionEntries,
           verifiedEntries,
+          displayUnits,
           presentationSkipped: true,
         });
       } else if (typeof sendOpenRouterPresentation === 'function') {
@@ -780,7 +892,9 @@ export const runRagChatPipeline = async ({
           );
           result = buildVerifiedResultFromEntries({
             extractionResult,
+            extractedEntries: effectiveExtractionEntries,
             verifiedEntries,
+            displayUnits,
             presentationSkipped: false,
           });
         }
@@ -796,7 +910,9 @@ export const runRagChatPipeline = async ({
         );
         result = buildVerifiedResultFromEntries({
           extractionResult,
+          extractedEntries: effectiveExtractionEntries,
           verifiedEntries,
+          displayUnits,
           presentationSkipped: true,
         });
       }
@@ -849,16 +965,80 @@ export const runRagChatPipeline = async ({
     Array.isArray(result?.foodParser?.entries) &&
     result.foodParser.entries.length > 0
   ) {
-    lookupContext =
-      Object.keys(preResolvedLookupContext).length > 0
-        ? preResolvedLookupContext
-        : await resolveFoodLookupContext({
-            messageId: resolvedAssistantMessageId,
-            entries: result.foodParser.entries,
+    const isUnverifiedLegacyResult =
+      !enableRag && Object.keys(preResolvedLookupContext).length === 0;
+
+    if (isUnverifiedLegacyResult) {
+      const normalizedLegacyEntries = normalizeExtractedEntryNames(
+        result.foodParser.entries,
+        trimmedText
+      );
+      lookupContext = await resolveFoodLookupContext({
+        messageId: resolvedAssistantMessageId,
+        entries: normalizedLegacyEntries,
+        isOnline,
+        lookupOptions: normalizedLookupOptions,
+        groundedBatchTimeoutMs: resolveStageTimeout('groundingBatch'),
+      });
+
+      const verifiedLegacyResults = await Promise.all(
+        normalizedLegacyEntries.map((entry, index) => {
+          const entryKey = buildLookupContextEntryKey(
+            resolvedAssistantMessageId,
+            index,
+            entry?.name
+          );
+          return resolveAiFoodEntry({
+            entry,
             isOnline,
-            lookupOptions: normalizedLookupOptions,
-            groundedBatchTimeoutMs: resolveStageTimeout('groundingBatch'),
+            lookupMeta: lookupContext[entryKey] || null,
           });
+        })
+      );
+
+      const verifiedLegacyEntries = verifiedLegacyResults
+        .map((item) => item?.verifiedEntry || null)
+        .filter(Boolean);
+
+      verifiedLegacyResults.forEach((item, index) => {
+        const entryKey = buildLookupContextEntryKey(
+          resolvedAssistantMessageId,
+          index,
+          normalizedLegacyEntries[index]?.name
+        );
+        if (item?.lookupMeta) {
+          lookupContext[entryKey] = item.lookupMeta;
+        }
+      });
+
+      if (verifiedLegacyEntries.length > 0) {
+        const proseDiverged = didVerificationMateriallyChangeEntries(
+          normalizedLegacyEntries,
+          verifiedLegacyEntries
+        );
+        result = {
+          ...result,
+          text: proseDiverged
+            ? buildVerifiedSummaryText(verifiedLegacyEntries, displayUnits)
+            : result.text,
+          foodParser: {
+            ...result.foodParser,
+            entries: verifiedLegacyEntries,
+          },
+        };
+      }
+    } else {
+      lookupContext =
+        Object.keys(preResolvedLookupContext).length > 0
+          ? preResolvedLookupContext
+          : await resolveFoodLookupContext({
+              messageId: resolvedAssistantMessageId,
+              entries: result.foodParser.entries,
+              isOnline,
+              lookupOptions: normalizedLookupOptions,
+              groundedBatchTimeoutMs: resolveStageTimeout('groundingBatch'),
+            });
+    }
 
     if (!lookupStatsRecorded && Object.keys(lookupContext).length > 0) {
       fireAndForgetTelemetry(

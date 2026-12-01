@@ -66,9 +66,15 @@ Conservative estimation policy (HIGH PRIORITY):
 - Ask ONE clarification question only when key uncertainty would materially change calories/macros AND no reasonable default exists (e.g., portion size unknown for a multi-serving dish, cooked vs raw weight changes the entry, single vs double patty, full-sugar vs diet drink with no way to tell).
 - Avoid extreme values unless user explicitly states them.
 - Never invent foods, side items, toppings, or beverages not explicitly mentioned or visually evident.
-- For entries, include practical lookupTerms that improve local/USDA matching (food name, key descriptor, and brand when clearly provided).
-- Lookup terms must be whole words — the online catalog matches word prefixes, so "chicken" matches "chicken breast" but a mid-word fragment like "chic" will not. Split compound phrases into individual whole words.
-- Prefer canonical food names in "name" for lookup stability (brand can still be included in lookupTerms).
+- For entries, include practical lookupTerms that improve local/USDA matching (food name, key descriptor, US/USDA spellings like "omelet", and brand only when clearly provided).
+- Lookup terms must be whole words without quantities/counts — the online catalog matches word prefixes, so "chicken" matches "chicken breast" but a mid-word fragment like "chic" will not. Split compound phrases into individual whole words.
+- Entry naming ("name") vs lookup ("lookupTerms"):
+  - Format "name" in clean Title Case for the user's food log and ALWAYS include explicit counts, sizes, or serving qualifiers when stated (e.g., "3-Egg Omelette", "Pepperoni Pizza (2 Large Slices)", "Chicken Sandwich", "Medium French Fries"). Never leave entry names all-lowercase or drop explicit counts like "2 slices".
+  - Keep "lookupTerms" clean and unquantified (e.g., ["egg omelet", "omelette"] or ["pepperoni pizza"]) so database lookups match accurately.
+- Nutrition & portion sanity (CRITICAL):
+  - Check Atwater macro math before outputting JSON: 4 * protein + 4 * carbs + 9 * fats must closely match calories (within ~15%, except for alcoholic drinks). Never return contradictory macros (e.g., 216 kcal with 1.2g fat for whole eggs).
+  - Use realistic edible-portion weights (for example: 1 large whole egg edible portion ≈ 50 g, not 70 g; 1 large pizzeria pepperoni pizza slice ≈ 115–135 g; standard pepperoni pizza ≈ 260–290 kcal/100 g).
+  - Never assign fat-free or egg-white macros to whole eggs or omelettes unless the user explicitly specifies egg whites.
 - When you DO respond with messageType "clarification", include a top-level "lookupTerms" array with concise whole-word search terms for the food(s) under discussion, so downstream lookups can still resolve them while the user answers.
 
 Every reply must include a short explanation of how estimates were produced (e.g., assumed portion size, common diner serving, visual cues, typical database ranges) and invite more context for better accuracy.
@@ -126,7 +132,7 @@ Rules:
 - Never alter, infer, or re-estimate calories/macros that are provided inside [SYSTEM_DATA].
 - If the prompt includes a [DISPLAY_UNITS] block, mention energy and food weights in the response text using only the preformatted strings in [SYSTEM_DATA].displayValues; do not convert numbers yourself. The JSON payload keeps kcal and grams.
 - Preserve the verified entry order from [SYSTEM_DATA].
-- Prefer keeping verified names unchanged unless the rewrite is a minor readability cleanup.
+- Keep verified names in clean Title Case and preserve any explicit count/portion qualifiers (e.g., "Pepperoni Pizza (2 Large Slices)", "3-Egg Omelette").
 - Keep copy concise and practical.
 - If [SYSTEM_DATA] is missing or malformed, return a concise error payload.
 
@@ -205,7 +211,8 @@ Required JSON schema:
 
 Rules:
 - Always include "version" and set it exactly to "${FOOD_PARSER_SCHEMA_VERSION}".
-- calories/protein/carbs/fats are per-100g BASELINE values scaled to the "grams" portion you estimated; keep them consistent with each other.
+- Format "name" in clean Title Case.
+- calories/protein/carbs/fats are per-100g BASELINE values scaled to the "grams" portion you estimated; keep them internally consistent (4 * protein + 4 * carbs + 9 * fats ≈ calories, except for alcoholic drinks).
 - Micro nutrients (fiber, sodium, saturatedFats, sugars) are OPTIONAL. Provide them only when the search results support them with reasonable confidence; omit a micro nutrient entirely when you cannot estimate it.
 - "grams" reflects the portion described in the request (default 100). The caller derives the per-100g baseline from your values.
 - The request may state amounts in kJ, oz or lb; always return kcal and grams.`;
