@@ -1,6 +1,12 @@
 import initSqlJs from 'sql.js';
 import sqliteWasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
 import foodDatabaseSqliteUrl from '../constants/food/foodDatabase.sqlite?url';
+import {
+  getSqliteTokenRoots,
+  matchesFoodSearchQuery,
+  parseSearchQuery,
+  scoreFoodSearchRelevance,
+} from '../utils/food/foodSearchQuery.js';
 
 const DEFAULT_LIMIT = 300;
 const SORTABLE_COLUMNS = {
@@ -146,6 +152,60 @@ const getSortColumn = (sortBy) => SORTABLE_COLUMNS[sortBy] ?? 'name';
 const getSortDirection = (sortOrder) =>
   String(sortOrder).toLowerCase() === 'desc' ? 'DESC' : 'ASC';
 
+const buildSqliteQueryClause = (parsedQuery, hasBrandColumn, params) => {
+  const combinedExpr = hasBrandColumn
+    ? "LOWER(COALESCE(name, '') || ' ' || COALESCE(brand, '') || ' ' || COALESCE(category, '') || ' ' || COALESCE(subcategory, ''))"
+    : "LOWER(COALESCE(name, '') || ' ' || COALESCE(category, '') || ' ' || COALESCE(subcategory, ''))";
+
+  let paramIndex = 0;
+  const addLikeParam = (root) => {
+    const key = `:tok_${paramIndex}`;
+    paramIndex += 1;
+    params[key] = `%${escapeSqlLike(root)}%`;
+    return `${combinedExpr} LIKE ${key} ESCAPE '\\'`;
+  };
+
+  const buildTokenGroup = (token) => {
+    const roots = getSqliteTokenRoots(token);
+    if (roots.length === 0) {
+      return null;
+    }
+    const predicates = roots.map(addLikeParam);
+    return predicates.length === 1
+      ? predicates[0]
+      : `(${predicates.join(' OR ')})`;
+  };
+
+  const unitClauses = parsedQuery.units
+    .map((unit) => {
+      const partClauses = unit.parts
+        .map((part) => buildTokenGroup(part.token))
+        .filter(Boolean);
+      const partsExpr =
+        partClauses.length > 1
+          ? `(${partClauses.join(' AND ')})`
+          : partClauses[0] || null;
+      const joinedExpr = unit.joined
+        ? buildTokenGroup(unit.joined.token)
+        : null;
+
+      if (partsExpr && joinedExpr) {
+        return `(${partsExpr} OR ${joinedExpr})`;
+      }
+      return partsExpr || joinedExpr;
+    })
+    .filter(Boolean);
+
+  params[':query'] = `%${escapeSqlLike(parsedQuery.normalized)}%`;
+  const exactSubstringClause = `${combinedExpr} LIKE :query ESCAPE '\\'`;
+
+  if (unitClauses.length === 0) {
+    return exactSubstringClause;
+  }
+
+  return `(${exactSubstringClause} OR (${unitClauses.join(' AND ')}))`;
+};
+
 export const searchFoods = async ({
   query = '',
   category = null,
@@ -160,12 +220,9 @@ export const searchFoods = async ({
   const foodsTableColumns = await getFoodsTableColumns();
   const hasBrandColumn = foodsTableColumns.has('brand');
 
-  const normalizedQuery = String(query ?? '')
-    .trim()
-    .toLowerCase();
+  const parsedQuery = parseSearchQuery(query);
   const normalizedCategory = String(category ?? '').trim();
   const normalizedSubcategory = String(subcategory ?? '').trim();
-  const escapedQuery = escapeSqlLike(normalizedQuery);
 
   const normalizedLimit = Math.max(
     1,
@@ -174,40 +231,10 @@ export const searchFoods = async ({
   const normalizedOffset = Math.max(0, Math.floor(Number(offset) || 0));
 
   const clauses = ['1 = 1'];
-  const params = {
-    ':limit': normalizedLimit,
-    ':offset': normalizedOffset,
-  };
+  const params = {};
 
-  if (normalizedQuery) {
-    const searchableColumns = [
-      'LOWER(name) LIKE :query',
-      'LOWER(category) LIKE :query',
-      'LOWER(subcategory) LIKE :query',
-    ];
-
-    if (hasBrandColumn) {
-      searchableColumns.splice(1, 0, "LOWER(COALESCE(brand, '')) LIKE :query");
-    }
-
-    // Multi-word queries also match when every token appears in the name, even
-    // when the phrase is not contiguous (e.g. "chicken breast" originally had
-    // to fight SR Legacy's "Chicken, ..., breast, ..." comma structure).
-    const tokens = normalizedQuery
-      .split(/\s+/)
-      .filter((token) => token.length > 0);
-    const tokenClause =
-      tokens.length > 1
-        ? ` OR (${tokens
-            .map((_, index) => `LOWER(name) LIKE :tok_${index}`)
-            .join(' AND ')})`
-        : '';
-    tokens.forEach((token, index) => {
-      if (tokenClause) params[`:tok_${index}`] = `%${escapeSqlLike(token)}%`;
-    });
-
-    clauses.push(`(${searchableColumns.join(' OR ')}${tokenClause})`);
-    params[':query'] = `%${escapedQuery}%`;
+  if (parsedQuery) {
+    clauses.push(buildSqliteQueryClause(parsedQuery, hasBrandColumn, params));
   }
 
   if (normalizedCategory) {
@@ -222,63 +249,103 @@ export const searchFoods = async ({
 
   const sortColumn = getSortColumn(sortBy);
   const sortDirection = getSortDirection(sortOrder);
-  const useRelevanceSort = normalizedQuery.length > 0 && sortBy === 'name';
-
-  if (useRelevanceSort) {
-    params[':queryExact'] = normalizedQuery;
-    params[':queryPrefix'] = `${escapedQuery}%`;
-    params[':queryWholeWord'] = `% ${escapedQuery} %`;
-    params[':queryContains'] = `%${escapedQuery}%`;
-  }
-
-  const brandRelevanceCase =
-    preferBrandMatches && hasBrandColumn
-      ? `
-          WHEN LOWER(COALESCE(brand, '')) = :queryExact THEN 820
-          WHEN LOWER(COALESCE(brand, '')) LIKE :queryPrefix ESCAPE '\\' THEN 610
-          WHEN LOWER(COALESCE(brand, '')) LIKE :queryContains ESCAPE '\\' THEN 300`
-      : '';
-
   const selectBrandColumn = hasBrandColumn ? 'brand' : 'NULL AS brand';
 
-  const relevanceSelect = useRelevanceSort
-    ? `,
-      (
-        CASE
-          WHEN LOWER(name) = :queryExact THEN 1000
-          WHEN LOWER(name) LIKE :queryPrefix ESCAPE '\\' THEN 700
-          ${brandRelevanceCase}
-          WHEN (' ' || LOWER(name) || ' ') LIKE :queryWholeWord ESCAPE '\\' THEN 450
-          WHEN LOWER(name) LIKE :queryContains ESCAPE '\\' THEN 250
-          WHEN LOWER(subcategory) = :queryExact THEN 60
-          WHEN LOWER(category) = :queryExact THEN 40
-          ELSE 0
-        END
-      ) AS relevanceScore`
-    : '';
+  // When browsing without a search query, let SQLite sort and paginate directly.
+  if (!parsedQuery) {
+    params[':limit'] = normalizedLimit;
+    params[':offset'] = normalizedOffset;
 
-  let orderByClause = `${sortColumn} ${sortDirection}, name ASC`;
+    const rows = runSelect(
+      db,
+      `
+        SELECT id, name, ${selectBrandColumn}, category, subcategory, calories, protein, carbs, fats${MICRO_SELECT}, portions
+        FROM foods
+        WHERE ${clauses.join(' AND ')}
+        ORDER BY ${sortColumn} ${sortDirection}, name ASC
+        LIMIT :limit
+        OFFSET :offset
+      `,
+      params
+    );
 
-  if (useRelevanceSort) {
-    // Note: relevanceScore is a computed CASE expression. This intentionally
-    // favors search quality over pure index-only ordering for name queries.
-    orderByClause = 'relevanceScore DESC, LENGTH(name) ASC, name ASC';
+    return rows.map(mapFoodRow);
   }
 
-  const rows = runSelect(
-    db,
-    `
-      SELECT id, name, ${selectBrandColumn}, category, subcategory, calories, protein, carbs, fats${MICRO_SELECT}, portions${relevanceSelect}
+  // With a typed query, pull broad candidates from SQLite and apply the shared
+  // token/stem filter + USDA-aware relevance scorer so pagination and AI lookup
+  // slices always match the UI's exact ranking order. For single-character
+  // keystrokes (e.g. "a" matching ~7,500 rows), cap candidates after a cheap
+  // prefix/word SQL ordering so first-keystroke latency stays snappy.
+  let candidateSql = `
+      SELECT id, name, ${selectBrandColumn}, category, subcategory, calories, protein, carbs, fats${MICRO_SELECT}, portions
       FROM foods
       WHERE ${clauses.join(' AND ')}
-      ORDER BY ${orderByClause}
-      LIMIT :limit
-      OFFSET :offset
-    `,
-    params
-  );
+    `;
 
-  return rows.map(mapFoodRow);
+  if (parsedQuery.normalized.length === 1 && sortBy === 'name') {
+    const escapedSingle = escapeSqlLike(parsedQuery.normalized);
+    params[':singlePrefix'] = `${escapedSingle}%`;
+    params[':singleWord'] = `% ${escapedSingle}%`;
+    params[':singleCap'] = Math.max(normalizedOffset + normalizedLimit, 600);
+    candidateSql += `
+      ORDER BY
+        CASE
+          WHEN LOWER(name) LIKE :singlePrefix ESCAPE '\\' THEN 0
+          WHEN LOWER(name) LIKE :singleWord ESCAPE '\\' THEN 1
+          ELSE 2
+        END,
+        LENGTH(name) ASC,
+        name ASC
+      LIMIT :singleCap
+    `;
+  }
+
+  const candidateRows = runSelect(db, candidateSql, params);
+
+  const matchedFoods = candidateRows
+    .map(mapFoodRow)
+    .filter((food) => matchesFoodSearchQuery(parsedQuery, food));
+
+  if (sortBy === 'name') {
+    const scored = matchedFoods.map((food) => ({
+      food,
+      score: scoreFoodSearchRelevance(parsedQuery, food, {
+        preferBrandMatches,
+      }),
+    }));
+
+    scored.sort((a, b) => {
+      if (a.score !== b.score) {
+        return b.score - a.score;
+      }
+      const lengthA = a.food.name.length;
+      const lengthB = b.food.name.length;
+      if (lengthA !== lengthB) {
+        return lengthA - lengthB;
+      }
+      return a.food.name.localeCompare(b.food.name);
+    });
+
+    return scored
+      .slice(normalizedOffset, normalizedOffset + normalizedLimit)
+      .map((entry) => entry.food);
+  }
+
+  const isDesc = sortDirection === 'DESC';
+  matchedFoods.sort((a, b) => {
+    const aValue = Number(a?.per100g?.[sortBy] ?? 0);
+    const bValue = Number(b?.per100g?.[sortBy] ?? 0);
+    if (aValue !== bValue) {
+      return isDesc ? bValue - aValue : aValue - bValue;
+    }
+    return a.name.localeCompare(b.name);
+  });
+
+  return matchedFoods.slice(
+    normalizedOffset,
+    normalizedOffset + normalizedLimit
+  );
 };
 
 export const getFoodById = async (id) => {

@@ -2,6 +2,7 @@
 // always follows edits and deletes.
 
 import { getTodayDateKey, getWindowDateKeys } from '../data/dateKeys.js';
+import { matchesFoodSearchQuery, parseSearchQuery } from './foodSearchQuery.js';
 import { isRecipeId } from './recipe.js';
 
 export const RECENT_FOODS_LIMIT = 50;
@@ -71,7 +72,8 @@ export const buildRecentFoods = (nutritionData) => {
 };
 
 /**
- * The rows to show: every word of the query must appear in the brand or name.
+ * The rows to show: every query term must appear in the brand or name
+ * (order-independent, punctuation/plural/spelling tolerant).
  * Searches all recent foods, then caps the result.
  */
 export const searchRecentFoods = (
@@ -79,12 +81,14 @@ export const searchRecentFoods = (
   query,
   limit = RECENT_FOODS_LIMIT
 ) => {
-  const words = normalizeText(query).split(' ').filter(Boolean);
-  const matches = words.length
-    ? recentFoods.filter(({ entry }) => {
-        const text = normalizeText(`${entry.brand ?? ''} ${entry.name ?? ''}`);
-        return words.every((word) => text.includes(word));
-      })
+  const parsedQuery = parseSearchQuery(query);
+  const matches = parsedQuery
+    ? recentFoods.filter(({ entry }) =>
+        matchesFoodSearchQuery(parsedQuery, {
+          name: entry?.name,
+          brand: entry?.brand,
+        })
+      )
     : recentFoods;
 
   return matches.slice(0, limit);

@@ -6,6 +6,15 @@
 // verbatim so the two can never drift. The stateful half (querying the catalog,
 // paging, debouncing) stays with each surface.
 
+import {
+  matchesFoodSearchQuery,
+  normalizeSearchText,
+  parseSearchQuery,
+  scoreFoodSearchRelevance,
+} from './foodSearchQuery.js';
+
+export { matchesFoodSearchQuery, normalizeSearchText };
+
 export const SORT_LABELS = Object.freeze({
   name: 'Name',
   calories: 'Calories',
@@ -44,41 +53,11 @@ export const getSortLabel = (sortBy, sortOrder, energyNoun) => {
   return `${label} ${sortOrder === 'asc' ? '↑' : '↓'}`;
 };
 
-export const normalizeSearchText = (value) =>
-  String(value ?? '')
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-// Query-aware name relevance: an exact name beats a prefix, a whole-word match
-// beats a substring, and brand / category matches rank last.
-export const scoreLocalNameRelevance = (query, food) => {
-  const normalizedQuery = normalizeSearchText(query);
-  if (!normalizedQuery) {
-    return 0;
-  }
-
-  const normalizedName = normalizeSearchText(food?.name);
-  const normalizedBrand = normalizeSearchText(food?.brand);
-  const normalizedCategory = normalizeSearchText(food?.category);
-
-  if (!normalizedName && !normalizedBrand && !normalizedCategory) {
-    return 0;
-  }
-
-  if (normalizedName === normalizedQuery) return 1000;
-  if (normalizedName.startsWith(normalizedQuery)) return 700;
-  if (` ${normalizedName} `.includes(` ${normalizedQuery} `)) return 450;
-  if (normalizedName.includes(normalizedQuery)) return 250;
-
-  if (normalizedBrand === normalizedQuery) return 140;
-  if (normalizedBrand.includes(normalizedQuery)) return 80;
-  if (normalizedCategory === normalizedQuery) return 40;
-  if (normalizedCategory.includes(normalizedQuery)) return 20;
-
-  return 0;
-};
+// Query-aware name relevance: exact / inverted USDA head / primary segment
+// matches beat forward prefixes, whole-word matches beat substrings, and
+// brand / category matches rank last.
+export const scoreLocalNameRelevance = (query, food, options) =>
+  scoreFoodSearchRelevance(query, food, options);
 
 /**
  * Merge food lists by id; when an id repeats, the LATER list wins. Rows without
@@ -223,57 +202,50 @@ export const buildLocalFoodList = ({
     results = results.filter((food) => food.subcategory === subcategory);
   }
 
-  if (String(query).trim()) {
-    const lowered = String(query).toLowerCase().trim();
-    results = results.filter(
-      (food) =>
-        String(food.name ?? '')
-          .toLowerCase()
-          .includes(lowered) ||
-        String(food.brand ?? '')
-          .toLowerCase()
-          .includes(lowered) ||
-        String(food.category ?? '')
-          .toLowerCase()
-          .includes(lowered) ||
-        (Array.isArray(food.tags) &&
-          food.tags.some((tag) =>
-            String(tag ?? '')
-              .toLowerCase()
-              .includes(lowered)
-          ))
+  const parsedQuery = parseSearchQuery(query);
+
+  if (parsedQuery) {
+    results = results.filter((food) =>
+      matchesFoodSearchQuery(parsedQuery, food)
     );
   }
 
-  const normalizedQuery = normalizeSearchText(query);
+  if (sortBy === 'name' && parsedQuery) {
+    const scoreByFood = new Map();
+    results.forEach((food) => {
+      scoreByFood.set(food, scoreLocalNameRelevance(parsedQuery, food));
+    });
 
-  results.sort((a, b) => {
-    if (sortBy === 'name') {
-      if (normalizedQuery) {
-        const scoreA = scoreLocalNameRelevance(normalizedQuery, a);
-        const scoreB = scoreLocalNameRelevance(normalizedQuery, b);
+    results.sort((a, b) => {
+      const scoreA = scoreByFood.get(a) ?? 0;
+      const scoreB = scoreByFood.get(b) ?? 0;
 
-        if (scoreA !== scoreB) {
-          return scoreB - scoreA;
-        }
-
-        const lengthA = String(a?.name ?? '').length;
-        const lengthB = String(b?.name ?? '').length;
-        if (lengthA !== lengthB) {
-          return lengthA - lengthB;
-        }
-
-        return String(a.name ?? '').localeCompare(String(b.name ?? ''));
+      if (scoreA !== scoreB) {
+        return scoreB - scoreA;
       }
 
-      const compare = String(a.name ?? '').localeCompare(String(b.name ?? ''));
-      return sortOrder === 'asc' ? compare : -compare;
-    }
+      const lengthA = String(a?.name ?? '').length;
+      const lengthB = String(b?.name ?? '').length;
+      if (lengthA !== lengthB) {
+        return lengthA - lengthB;
+      }
 
-    const aValue = Number(a?.per100g?.[sortBy] ?? 0);
-    const bValue = Number(b?.per100g?.[sortBy] ?? 0);
-    return sortOrder === 'asc' ? aValue - bValue : bValue - aValue;
-  });
+      return String(a.name ?? '').localeCompare(String(b.name ?? ''));
+    });
+  } else {
+    results.sort((a, b) => {
+      if (sortBy === 'name') {
+        const compare = String(a.name ?? '').localeCompare(
+          String(b.name ?? '')
+        );
+        return sortOrder === 'asc' ? compare : -compare;
+      }
+
+      const aValue = Number(a?.per100g?.[sortBy] ?? 0);
+      const bValue = Number(b?.per100g?.[sortBy] ?? 0);
+      return sortOrder === 'asc' ? aValue - bValue : bValue - aValue;
+    });
+  }
 
   const pinned = new Set(Array.isArray(pinnedIds) ? pinnedIds : []);
   if (pinned.size === 0) {
@@ -290,9 +262,15 @@ export const buildLocalFoodList = ({
   });
 };
 
-/** Filter and sort online catalog results (type, serving, then macro / name). */
+/**
+ * Filter and sort online catalog results (type, serving, then relevance / macro
+ * / name). When a query is active on the default sort (name ascending), the
+ * cloud catalog's relevance order is preserved instead of being overwritten by
+ * alphabetical sorting.
+ */
 export const buildOnlineFoodList = ({
   foods,
+  query = '',
   category = null,
   subcategory = null,
   sortBy = 'name',
@@ -308,6 +286,10 @@ export const buildOnlineFoodList = ({
     results = results.filter(
       (food) => food.previewMacros?.servingInfo === subcategory
     );
+  }
+
+  if (sortBy === 'name' && sortOrder === 'asc' && normalizeSearchText(query)) {
+    return results;
   }
 
   return [...results].sort((a, b) => {

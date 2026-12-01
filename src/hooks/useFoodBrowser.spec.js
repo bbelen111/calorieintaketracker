@@ -374,11 +374,17 @@ describe('useFoodBrowser - online', () => {
     expect(result.current.isOnlineSearching).toBe(false);
   });
 
-  it('lists the results, filters by type and sorts them', async () => {
+  it('preserves server relevance order by default, filters by type, and supports explicit sorting', async () => {
     vi.mocked(searchFoodsOnline).mockResolvedValue({
       results: [
-        food('z', 'Zed bar', { type: 'Brand' }),
-        food('a', 'Alpha oats', { type: 'Generic' }),
+        food('best', 'Oats, raw', {
+          type: 'Generic',
+          per100g: { calories: 380 },
+        }),
+        food('other', 'Alpha oat bar', {
+          type: 'Brand',
+          per100g: { calories: 150 },
+        }),
       ],
       errorsBySource: {},
     });
@@ -387,14 +393,18 @@ describe('useFoodBrowser - online', () => {
     await goOnline(result);
     await flush(FOOD_BROWSER_LIMITS.onlineDebounceMs);
 
-    expect(ids(result.current.visibleFoods)).toEqual(['a', 'z']);
+    // Default sort preserves the cloud catalog's relevance order.
+    expect(ids(result.current.visibleFoods)).toEqual(['best', 'other']);
     expect(Object.keys(result.current.categoryOptions)).toEqual([
       'Brand',
       'Generic',
     ]);
 
+    act(() => result.current.setSortBy('calories'));
+    expect(ids(result.current.visibleFoods)).toEqual(['other', 'best']);
+
     act(() => result.current.setSelectedCategory('Brand'));
-    expect(ids(result.current.visibleFoods)).toEqual(['z']);
+    expect(ids(result.current.visibleFoods)).toEqual(['other']);
   });
 
   it('starts filters fresh when the mode changes', async () => {

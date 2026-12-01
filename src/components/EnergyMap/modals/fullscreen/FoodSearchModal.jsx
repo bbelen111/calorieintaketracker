@@ -68,8 +68,11 @@ import {
   buildOnlineServingOptions,
   getFilterActiveClass,
   getSortLabel as formatSortLabel,
+  matchesFoodSearchQuery,
   mergeFoodsById,
+  scoreLocalNameRelevance,
 } from '../../../../utils/food/foodListing';
+import { parseSearchQuery } from '../../../../utils/food/foodSearchQuery';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
 import { addToFoodCache, trimFoodCache } from '../../../../services/foodCache';
 import {
@@ -1701,24 +1704,35 @@ export const FoodSearchModal = ({
 
   const sortedFavourites = useMemo(() => {
     let results = combinedFavourites.filter(Boolean);
+    const parsedFavQuery = parseSearchQuery(favouritesSearchQuery);
 
-    // Apply search filter
-    if (favouritesSearchQuery.trim()) {
-      const query = favouritesSearchQuery.toLowerCase().trim();
-      results = results.filter(
-        (fav) =>
-          fav.name?.toLowerCase().includes(query) ||
-          fav.category?.toLowerCase().includes(query) ||
-          (Array.isArray(fav.tags) &&
-            fav.tags.some((tag) =>
-              String(tag ?? '')
-                .toLowerCase()
-                .includes(query)
-            ))
+    // Apply search filter (multi-word, inverted USDA names, plurals, brand/tags)
+    if (parsedFavQuery) {
+      results = results.filter((fav) =>
+        matchesFoodSearchQuery(parsedFavQuery, fav)
       );
     }
 
-    // Apply sorting
+    // Apply sorting (relevance-first while searching on the default name sort)
+    if (
+      parsedFavQuery &&
+      favouritesSortBy === 'name' &&
+      favouritesSortOrder === 'asc'
+    ) {
+      const scoreByFav = new Map();
+      results.forEach((fav) => {
+        scoreByFav.set(fav, scoreLocalNameRelevance(parsedFavQuery, fav));
+      });
+      return [...results].sort((a, b) => {
+        const scoreA = scoreByFav.get(a) ?? 0;
+        const scoreB = scoreByFav.get(b) ?? 0;
+        if (scoreA !== scoreB) {
+          return scoreB - scoreA;
+        }
+        return (a.name || '').localeCompare(b.name || '');
+      });
+    }
+
     results = [...results].sort((a, b) => {
       let compareValue = 0;
 
@@ -1952,12 +1966,20 @@ export const FoodSearchModal = ({
     () =>
       buildOnlineFoodList({
         foods: onlineResults,
+        query: searchQuery,
         category: selectedCategory,
         subcategory: selectedSubcategory,
         sortBy,
         sortOrder,
       }),
-    [onlineResults, selectedCategory, selectedSubcategory, sortBy, sortOrder]
+    [
+      onlineResults,
+      searchQuery,
+      selectedCategory,
+      selectedSubcategory,
+      sortBy,
+      sortOrder,
+    ]
   );
 
   // Current results based on selected browse mode

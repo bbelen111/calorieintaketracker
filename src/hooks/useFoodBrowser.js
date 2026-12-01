@@ -306,12 +306,20 @@ export const useFoodBrowser = ({
     () =>
       buildOnlineFoodList({
         foods: onlineResults,
+        query: trimmedQuery,
         category: selectedCategory,
         subcategory: selectedSubcategory,
         sortBy,
         sortOrder,
       }),
-    [onlineResults, selectedCategory, selectedSubcategory, sortBy, sortOrder]
+    [
+      onlineResults,
+      trimmedQuery,
+      selectedCategory,
+      selectedSubcategory,
+      sortBy,
+      sortOrder,
+    ]
   );
 
   const isOnlineMode = searchMode === 'online';

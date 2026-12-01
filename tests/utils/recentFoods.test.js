@@ -119,9 +119,10 @@ test('searchRecentFoods matches every word across brand and name', () => {
   const recents = buildRecentFoods({
     '2026-03-20': {
       lunch: [
+        logged('Beef, ground, 93% lean meat / 7% fat, raw', 4),
         logged('Greek yogurt', 3, { brand: 'Chobani' }),
         logged('Greek salad', 2),
-        logged('Rice', 1),
+        logged('Egg, white, raw, fresh', 1),
       ],
     },
   });
@@ -132,6 +133,15 @@ test('searchRecentFoods matches every word across brand and name', () => {
   ]);
   assert.deepEqual(names(searchRecentFoods(recents, ' chobani  yog ')), [
     'Greek yogurt',
+  ]);
+  assert.deepEqual(names(searchRecentFoods(recents, 'ground beef')), [
+    'Beef, ground, 93% lean meat / 7% fat, raw',
+  ]);
+  assert.deepEqual(names(searchRecentFoods(recents, '93/7 ground beef')), [
+    'Beef, ground, 93% lean meat / 7% fat, raw',
+  ]);
+  assert.deepEqual(names(searchRecentFoods(recents, 'egg whites')), [
+    'Egg, white, raw, fresh',
   ]);
   assert.deepEqual(searchRecentFoods(recents, 'pizza'), []);
 });

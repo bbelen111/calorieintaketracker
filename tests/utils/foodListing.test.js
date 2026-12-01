@@ -138,6 +138,25 @@ test('buildLocalFoodList ranks a typed query by relevance, ignoring sort order',
   assert.deepEqual(ids(desc), ids(asc));
 });
 
+test('buildLocalFoodList finds and prioritizes inverted USDA names like ground beef', () => {
+  const foods = [
+    food('spanish', 'Spanish rice with ground beef'),
+    food('stewed', 'Stewed seasoned ground beef, Mexican style'),
+    food('lean', 'Beef, ground, 80% lean meat / 20% fat, raw'),
+    food('exact', 'Beef, ground'),
+    food('chicken', 'Chicken breast, raw'),
+  ];
+
+  const results = buildLocalFoodList({ foods, query: 'ground beef' });
+  assert.deepEqual(ids(results), ['exact', 'lean', 'stewed', 'spanish']);
+
+  const ratioResults = buildLocalFoodList({
+    foods,
+    query: '80/20 ground beef',
+  });
+  assert.deepEqual(ids(ratioResults), ['lean']);
+});
+
 test('buildLocalFoodList matches the query against name, brand and category', () => {
   const foods = [
     food('name', 'Oat bar'),
@@ -286,6 +305,24 @@ test('online helpers filter by type and serving, then sort', () => {
   ];
 
   assert.deepEqual(ids(buildOnlineFoodList({ foods })), ['b', 'c', 'a']);
+  // When a query is active on the default sort (name asc), keep the server's
+  // relevance order intact instead of scrambling results alphabetically.
+  assert.deepEqual(ids(buildOnlineFoodList({ foods, query: 'oats' })), [
+    'a',
+    'b',
+    'c',
+  ]);
+  assert.deepEqual(
+    ids(
+      buildOnlineFoodList({
+        foods,
+        query: 'oats',
+        sortBy: 'name',
+        sortOrder: 'desc',
+      })
+    ),
+    ['a', 'c', 'b']
+  );
   assert.deepEqual(ids(buildOnlineFoodList({ foods, category: 'Brand' })), [
     'b',
     'a',
