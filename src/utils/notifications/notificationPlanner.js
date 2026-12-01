@@ -43,14 +43,14 @@ const MIN_SCHEDULE_LEAD_MS = 15_000;
 const EPOC_REFUEL_OFFSET_MINUTES = 45;
 const WORKOUT_OVERLAP_TOLERANCE_MS = 5 * MS_PER_MINUTE;
 
-const toLocalDateKey = (date) => {
+export const toLocalDateKey = (date) => {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
 };
 
-const parseLocalDateKey = (dateKey) => {
+export const parseLocalDateKey = (dateKey) => {
   const normalized = normalizeDateKey(dateKey);
   if (!normalized) {
     return null;
@@ -59,7 +59,7 @@ const parseLocalDateKey = (dateKey) => {
   return new Date(year, month - 1, day, 0, 0, 0, 0);
 };
 
-const shiftDateKey = (dateKey, deltaDays) => {
+export const shiftDateKey = (dateKey, deltaDays) => {
   const base = parseLocalDateKey(dateKey);
   if (!base) {
     return null;
@@ -68,7 +68,7 @@ const shiftDateKey = (dateKey, deltaDays) => {
   return toLocalDateKey(base);
 };
 
-const diffDateKeysInDays = (fromKey, toKey) => {
+export const diffDateKeysInDays = (fromKey, toKey) => {
   const from = parseLocalDateKey(fromKey);
   const to = parseLocalDateKey(toKey);
   if (!from || !to) {
@@ -99,7 +99,7 @@ const parseTimeToMinutes = (timeStr, fallbackMinutes = 9 * 60) => {
   return hours * 60 + minutes;
 };
 
-const combineDateKeyAndTime = (dateKey, timeStr) => {
+export const combineDateKeyAndTime = (dateKey, timeStr) => {
   const base = parseLocalDateKey(dateKey);
   if (!base) {
     return null;
@@ -158,7 +158,7 @@ export const applyQuietHours = (targetDate, quietHours) => {
   return shifted;
 };
 
-const hasEntriesOnDate = (entries, dateKey) =>
+export const hasEntriesOnDate = (entries, dateKey) =>
   Array.isArray(entries) &&
   entries.some((entry) => normalizeDateKey(entry?.date) === dateKey);
 
@@ -196,7 +196,7 @@ const getTodayIntakeCalories = (nutritionData, dateKey) => {
   return Math.round(total);
 };
 
-const getTodaySteps = (stepEntries, dateKey) => {
+export const getTodaySteps = (stepEntries, dateKey) => {
   if (!Array.isArray(stepEntries)) {
     return 0;
   }
@@ -207,7 +207,7 @@ const getTodaySteps = (stepEntries, dateKey) => {
   return Number.isFinite(steps) && steps > 0 ? Math.round(steps) : 0;
 };
 
-const resolvePhasesList = (userData, derivedState) => {
+export const resolvePhasesList = (userData, derivedState) => {
   if (Array.isArray(derivedState?.phases) && derivedState.phases.length > 0) {
     return derivedState.phases;
   }
@@ -256,14 +256,102 @@ const createScheduledItem = ({
   };
 };
 
-const formatSignedKcal = (value, energy) => {
+export const formatSignedKcal = (value, energy) => {
   const rounded = Math.round(Number(value) || 0);
   if (rounded === 0) return `0 ${energy.unit}`;
   const sign = rounded > 0 ? '+' : '-';
   return `${sign}${energy.format(Math.abs(Number(value)))}`;
 };
 
-const buildWeeklyDigestBody = ({ userData, derivedState, todayKey }) => {
+export const buildEveningLedgerTodayBody = ({
+  userData,
+  derivedState,
+  todayKey,
+}) => {
+  const nutritionData = userData?.nutritionData ?? {};
+  const { loggedMealSlots } = countTodayLoggedMeals(nutritionData, todayKey);
+  const todayIntake = getTodayIntakeCalories(nutritionData, todayKey);
+  const todaySnapshot = userData?.dailySnapshots?.[todayKey];
+  const { energy } = createUnitFormatter(userData?.unitPreferences);
+  const targetCalories = Number(
+    derivedState?.goalCalories ?? todaySnapshot?.targetCalories ?? NaN
+  );
+
+  if (loggedMealSlots === 0) {
+    return 'No meals logged today yet. Close out your food log before midnight.';
+  }
+  if (Number.isFinite(targetCalories) && targetCalories > 0) {
+    const remaining = Math.round(targetCalories - todayIntake);
+    const gapText =
+      remaining > 0
+        ? `${energy.format(remaining)} remaining vs target`
+        : `${energy.format(Math.abs(remaining))} over target`;
+    return `${loggedMealSlots} ${loggedMealSlots === 1 ? 'meal' : 'meals'} logged (${energy.format(todayIntake)}) · ${gapText}.`;
+  }
+  return `${loggedMealSlots} ${loggedMealSlots === 1 ? 'meal' : 'meals'} logged today (${energy.format(todayIntake)}). Review your ledger before midnight.`;
+};
+
+export const buildPhaseMilestonesForPhase = (phase) => {
+  if (!phase || phase.status === 'completed' || phase.status === 'archived') {
+    return [];
+  }
+  const startKey = normalizeDateKey(phase.startDate);
+  const endKey = normalizeDateKey(phase.endDate);
+  const phaseName = String(phase.name || 'Your phase').trim();
+  const milestones = [];
+
+  if (startKey) {
+    const eveKey = shiftDateKey(startKey, -1);
+    if (eveKey) {
+      milestones.push({
+        type: 'start_eve',
+        dateKey: eveKey,
+        time: '19:00',
+        title: `${phaseName} starts tomorrow`,
+        body: 'Review your calorie target and macro split before day 1 begins.',
+      });
+    }
+  }
+
+  if (startKey && endKey) {
+    const spanDays = diffDateKeysInDays(startKey, endKey);
+    if (spanDays != null && spanDays >= 8) {
+      const midKey = shiftDateKey(startKey, Math.floor(spanDays / 2));
+      if (midKey) {
+        milestones.push({
+          type: 'midpoint',
+          dateKey: midKey,
+          time: '10:00',
+          title: `Midpoint check-in: ${phaseName}`,
+          body: 'You’re halfway through this phase. Inspect your weight trend and rolling energy balance.',
+        });
+      }
+    }
+    if (spanDays != null && spanDays >= 5) {
+      const threeDaysLeftKey = shiftDateKey(endKey, -3);
+      if (threeDaysLeftKey) {
+        milestones.push({
+          type: 'three_days_left',
+          dateKey: threeDaysLeftKey,
+          time: '10:00',
+          title: `3 days left in ${phaseName}`,
+          body: 'Finish strong and plan your next maintenance or transition target.',
+        });
+      }
+    }
+    milestones.push({
+      type: 'completion',
+      dateKey: endKey,
+      time: '19:00',
+      title: `${phaseName} completes today`,
+      body: 'Review your phase outcome, rolling balance, and next goal.',
+    });
+  }
+
+  return milestones;
+};
+
+export const buildWeeklyDigestBody = ({ userData, derivedState, todayKey }) => {
   const { energy } = createUnitFormatter(userData?.unitPreferences);
   const goalTarget = Number(derivedState?.goalDailyBalanceTarget);
   const summary = calculateRollingEnergyBalance({
@@ -299,7 +387,7 @@ const buildWeeklyDigestBody = ({ userData, derivedState, todayKey }) => {
   return `7-day avg: ${avgPhrase} (${daysLabel}). Tap to inspect trends.`;
 };
 
-const resolveSessionEndMs = (session, fallbackDateKey) => {
+export const resolveSessionEndMs = (session, fallbackDateKey) => {
   const endTimestamp = Number(session?.endTimestamp);
   if (Number.isFinite(endTimestamp) && endTimestamp > 0) {
     return endTimestamp;
@@ -311,6 +399,58 @@ const resolveSessionEndMs = (session, fallbackDateKey) => {
   }
   const durationMinutes = Math.max(1, Number(session?.duration) || 30);
   return start.getTime() + durationMinutes * MS_PER_MINUTE;
+};
+
+export const resolveSessionEpocForAlert = ({
+  session,
+  kind,
+  userData,
+  resolvedTrainingTypes,
+  resolvedCardioTypes,
+  todayKey,
+}) => {
+  const endMs = resolveSessionEndMs(session, todayKey);
+  if (!endMs) {
+    return null;
+  }
+  const exerciseCalories =
+    kind === 'training'
+      ? calculateTrainingSessionCalories(
+          session,
+          userData,
+          resolvedTrainingTypes
+        )
+      : calculateCardioCalories(session, userData, resolvedCardioTypes);
+  const epoc =
+    kind === 'training'
+      ? resolveTrainingSessionEpoc({
+          session,
+          exerciseCalories,
+          trainingType: resolvedTrainingTypes?.[session?.type],
+          userData,
+        })
+      : resolveCardioSessionEpoc({
+          session,
+          exerciseCalories,
+          cardioType: resolvedCardioTypes?.[session?.type],
+          userData,
+        });
+
+  if (
+    !epoc ||
+    epoc.totalCalories <= 0 ||
+    epoc.windowMinutes <= 0 ||
+    epoc.details?.intensity === 'light'
+  ) {
+    return null;
+  }
+
+  return {
+    endMs,
+    windowEndMs: endMs + epoc.windowMinutes * MS_PER_MINUTE,
+    refuelAtMs: endMs + EPOC_REFUEL_OFFSET_MINUTES * MS_PER_MINUTE,
+    epoc,
+  };
 };
 
 /**
@@ -334,7 +474,7 @@ export const buildNotificationPlan = ({
   horizonDays = 7,
 } = {}) => {
   const settings = normalizeNotificationSettings(userData?.notifications);
-  if (!settings.enabled) {
+  if (!settings.enabled || !settings.deviceEnabled) {
     return { scheduled: [], immediateEvents: [] };
   }
 
@@ -474,34 +614,13 @@ export const buildNotificationPlan = ({
 
   // 3. Evening Ledger Close-Out
   if (rules.eveningLedger.enabled) {
-    const { loggedMealSlots } = countTodayLoggedMeals(nutritionData, todayKey);
-    const todayIntake = getTodayIntakeCalories(nutritionData, todayKey);
-    const todaySnapshot = userData?.dailySnapshots?.[todayKey];
-    const { energy } = createUnitFormatter(userData?.unitPreferences);
-    const targetCalories = Number(
-      derivedState?.goalCalories ?? todaySnapshot?.targetCalories ?? NaN
-    );
-
     for (let offset = 0; offset < safeHorizon; offset += 1) {
       const dateKey = shiftDateKey(todayKey, offset);
       const at = combineDateKeyAndTime(dateKey, rules.eveningLedger.time);
-      let body =
-        'Review today’s intake, activity, and expenditure before midnight finalizes the ledger.';
-      if (offset === 0) {
-        if (loggedMealSlots === 0) {
-          body =
-            'No meals logged today yet. Close out your food log before midnight.';
-        } else if (Number.isFinite(targetCalories) && targetCalories > 0) {
-          const remaining = Math.round(targetCalories - todayIntake);
-          const gapText =
-            remaining > 0
-              ? `${energy.format(remaining)} remaining vs target`
-              : `${energy.format(Math.abs(remaining))} over target`;
-          body = `${loggedMealSlots} ${loggedMealSlots === 1 ? 'meal' : 'meals'} logged (${energy.format(todayIntake)}) · ${gapText}.`;
-        } else {
-          body = `${loggedMealSlots} ${loggedMealSlots === 1 ? 'meal' : 'meals'} logged today (${energy.format(todayIntake)}). Review your ledger before midnight.`;
-        }
-      }
+      const body =
+        offset === 0
+          ? buildEveningLedgerTodayBody({ userData, derivedState, todayKey })
+          : 'Review today’s intake, activity, and expenditure before midnight finalizes the ledger.';
       pushCandidate(
         createScheduledItem({
           id: NOTIFICATION_ID_RANGES.EVENING_LEDGER + offset,
@@ -563,61 +682,7 @@ export const buildNotificationPlan = ({
     let phaseNotifOffset = 0;
 
     phases.forEach((phase) => {
-      if (
-        !phase ||
-        phase.status === 'completed' ||
-        phase.status === 'archived'
-      ) {
-        return;
-      }
-      const startKey = normalizeDateKey(phase.startDate);
-      const endKey = normalizeDateKey(phase.endDate);
-      const phaseName = String(phase.name || 'Your phase').trim();
-      const milestones = [];
-
-      if (startKey) {
-        const eveKey = shiftDateKey(startKey, -1);
-        if (eveKey) {
-          milestones.push({
-            dateKey: eveKey,
-            time: '19:00',
-            title: `${phaseName} starts tomorrow`,
-            body: 'Review your calorie target and macro split before day 1 begins.',
-          });
-        }
-      }
-
-      if (startKey && endKey) {
-        const spanDays = diffDateKeysInDays(startKey, endKey);
-        if (spanDays != null && spanDays >= 8) {
-          const midKey = shiftDateKey(startKey, Math.floor(spanDays / 2));
-          if (midKey) {
-            milestones.push({
-              dateKey: midKey,
-              time: '10:00',
-              title: `Midpoint check-in: ${phaseName}`,
-              body: 'You’re halfway through this phase. Inspect your weight trend and rolling energy balance.',
-            });
-          }
-        }
-        if (spanDays != null && spanDays >= 5) {
-          const threeDaysLeftKey = shiftDateKey(endKey, -3);
-          if (threeDaysLeftKey) {
-            milestones.push({
-              dateKey: threeDaysLeftKey,
-              time: '10:00',
-              title: `3 days left in ${phaseName}`,
-              body: 'Finish strong and plan your next maintenance or transition target.',
-            });
-          }
-        }
-        milestones.push({
-          dateKey: endKey,
-          time: '19:00',
-          title: `${phaseName} completes today`,
-          body: 'Review your phase outcome, rolling balance, and next goal.',
-        });
-      }
+      const milestones = buildPhaseMilestonesForPhase(phase);
 
       milestones.forEach((milestone) => {
         const daysAway = diffDateKeysInDays(todayKey, milestone.dateKey);
@@ -767,50 +832,26 @@ export const buildNotificationPlan = ({
     let epocOffset = 0;
 
     const inspectSession = (session, kind) => {
-      const endMs = resolveSessionEndMs(session, todayKey);
-      if (!endMs) {
-        return;
-      }
-      const exerciseCalories =
-        kind === 'training'
-          ? calculateTrainingSessionCalories(
-              session,
-              userData,
-              resolvedTrainingTypes
-            )
-          : calculateCardioCalories(session, userData, resolvedCardioTypes);
-      const epoc =
-        kind === 'training'
-          ? resolveTrainingSessionEpoc({
-              session,
-              exerciseCalories,
-              trainingType: resolvedTrainingTypes?.[session?.type],
-              userData,
-            })
-          : resolveCardioSessionEpoc({
-              session,
-              exerciseCalories,
-              cardioType: resolvedCardioTypes?.[session?.type],
-              userData,
-            });
-
-      if (
-        !epoc ||
-        epoc.totalCalories <= 0 ||
-        epoc.windowMinutes <= 0 ||
-        epoc.details?.intensity === 'light'
-      ) {
+      const resolved = resolveSessionEpocForAlert({
+        session,
+        kind,
+        userData,
+        resolvedTrainingTypes,
+        resolvedCardioTypes,
+        todayKey,
+      });
+      if (!resolved) {
         return;
       }
 
-      const windowEndMs = endMs + epoc.windowMinutes * MS_PER_MINUTE;
+      const { windowEndMs, refuelAtMs, epoc } = resolved;
       if (windowEndMs <= nowMs + MIN_SCHEDULE_LEAD_MS) {
         return;
       }
 
       // Prefer 45 min post-workout; if already past that, schedule at midpoint
       // of the remaining carryover window if at least 20 min left.
-      let targetMs = endMs + EPOC_REFUEL_OFFSET_MINUTES * MS_PER_MINUTE;
+      let targetMs = refuelAtMs;
       if (targetMs <= nowMs + MIN_SCHEDULE_LEAD_MS) {
         const remainingMs = windowEndMs - nowMs;
         if (remainingMs < 20 * MS_PER_MINUTE) {

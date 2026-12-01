@@ -21,6 +21,7 @@ import {
 } from '../../../utils/measurements/weight';
 import { formatOne } from '../../../utils/formatting/format';
 import { LiveHeartRatePill } from './LiveHeartRatePill';
+import { NotificationBellButton } from './NotificationBellButton';
 import {
   SCREEN_DRAG_DURATION_VAR,
   SCREEN_DRAG_PROGRESS_VAR,
@@ -119,6 +120,8 @@ export const AppHeader = ({
   todaySnapshot,
   showSwipeHint,
   onDismissSwipeHint,
+  onOpenNotifications,
+  unreadNotificationCount,
   onOpenSettings,
   onOpenLiveHeartRate,
 }) => {
@@ -259,7 +262,7 @@ export const AppHeader = ({
         </div>
 
         {/* Row-1 right slot: live-recording pill (only while recording), then
-            the swipe coach mark first, settings gear afterwards */}
+            the swipe coach mark first, notification bell + settings gear afterwards */}
         <div className="flex items-center gap-2 shrink-0">
           <LiveHeartRatePill onOpen={onOpenLiveHeartRate} />
           <AnimatePresence mode="wait" initial={false}>
@@ -278,19 +281,27 @@ export const AppHeader = ({
                 Swipe between screens
               </motion.button>
             ) : (
-              <motion.button
-                key="settings"
-                type="button"
-                onClick={onOpenSettings}
-                aria-label="Open settings"
+              <motion.div
+                key="header-actions"
                 initial={{ opacity: 0, x: 8 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: 8 }}
                 transition={{ duration: 0.18, ease: [0.4, 0, 0.2, 1] }}
-                className="rounded-full border border-border/50 bg-surface/60 p-2 text-muted shadow-sm md:hover:bg-surface-highlight/60 md:hover:text-foreground pressable-inline focus-ring"
+                className="flex items-center gap-2"
               >
-                <Settings size={20} className="shrink-0" />
-              </motion.button>
+                <NotificationBellButton
+                  onOpen={onOpenNotifications}
+                  unreadCountOverride={unreadNotificationCount}
+                />
+                <button
+                  type="button"
+                  onClick={onOpenSettings}
+                  aria-label="Open settings"
+                  className="inline-flex items-center justify-center rounded-full border border-border/50 bg-surface/60 p-2 text-muted shadow-sm md:hover:bg-surface-highlight/60 md:hover:text-foreground pressable-inline focus-ring"
+                >
+                  <Settings size={20} className="shrink-0" />
+                </button>
+              </motion.div>
             )}
           </AnimatePresence>
         </div>

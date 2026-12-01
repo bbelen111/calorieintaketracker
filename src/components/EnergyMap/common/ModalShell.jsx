@@ -106,6 +106,7 @@ export const ModalShell = ({
   closeOnEscape = true,
   closeOnOverlayClick = true,
   fullHeight = false,
+  allowBackdropBlur = false,
 }) => {
   const modalIdRef = useRef(null);
   const zIndexRef = useRef(BASE_Z_INDEX);
@@ -325,7 +326,10 @@ export const ModalShell = ({
       role="dialog"
       aria-modal="true"
       style={{
-        isolation: 'isolate',
+        // `isolation: isolate` forms a CSS Backdrop Root that blocks child
+        // `backdrop-filter: blur(...)` from sampling the page beneath the
+        // modal; glass popovers opt out via `allowBackdropBlur`.
+        isolation: allowBackdropBlur ? undefined : 'isolate',
         backgroundColor: `rgb(var(--overlay-base) / ${backdropOpacity})`,
         transition: [
           `background-color ${OVERLAY_FADE_MS}ms ease-out`,
@@ -342,12 +346,16 @@ export const ModalShell = ({
     >
       <div
         ref={contentRef}
-        className={`modal-content relative bg-surface overflow-y-auto scrollbar-thin scrollbar-thumb-[rgb(var(--border)/0.7)] scrollbar-track-[rgb(var(--surface)/1)] ${
-          isClosing ? 'closing' : ''
-        } ${
+        className={`modal-content relative ${
+          allowBackdropBlur
+            ? 'overflow-visible'
+            : 'bg-surface overflow-y-auto scrollbar-thin scrollbar-thumb-[rgb(var(--border)/0.7)] scrollbar-track-[rgb(var(--surface)/1)]'
+        } ${isClosing ? 'closing' : ''} ${
           shouldFullHeight
             ? 'h-full w-full rounded-none border-0'
-            : 'max-h-[90dvh] rounded-2xl border border-border/60 shadow-2xl'
+            : allowBackdropBlur
+              ? 'max-h-[90dvh]'
+              : 'max-h-[90dvh] rounded-2xl border border-border/60 shadow-2xl'
         } ${contentClassName}`}
         style={{
           pointerEvents: isTopmost || isClosing ? 'auto' : 'none',
@@ -375,6 +383,7 @@ ModalShell.propTypes = {
   closeOnEscape: PropTypes.bool,
   closeOnOverlayClick: PropTypes.bool,
   fullHeight: PropTypes.bool,
+  allowBackdropBlur: PropTypes.bool,
 };
 
 // ============================================================================

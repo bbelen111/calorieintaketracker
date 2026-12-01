@@ -162,4 +162,73 @@ describe('NotificationsSettingsSection reliability banners', () => {
       screen.getByText('Checks in the background when new workouts sync.')
     ).toBeInTheDocument();
   });
+
+  it('exposes in-app notification delivery toggles and allows enabling in-app even if OS permission is denied', async () => {
+    const user = userEvent.setup();
+    const onFieldChange = vi.fn();
+    LocalNotificationsMock.checkPermissions.mockResolvedValue({
+      display: 'denied',
+    });
+    LocalNotificationsMock.requestPermissions.mockResolvedValue({
+      display: 'denied',
+    });
+    await initializeNotifications();
+
+    const { rerender } = render(
+      <NotificationsSettingsSection
+        userData={{
+          notifications: {
+            ...createDefaultNotificationSettings(),
+            enabled: false,
+          },
+        }}
+        onFieldChange={onFieldChange}
+        onOpenTimePicker={vi.fn()}
+      />
+    );
+
+    // Master toggle stays enabled for in-app alerts even when OS permission is denied
+    await user.click(
+      screen.getByRole('switch', { name: 'Enable notifications' })
+    );
+    expect(onFieldChange).toHaveBeenLastCalledWith(
+      'notifications',
+      expect.objectContaining({
+        enabled: true,
+        inApp: { enabled: true, bannersEnabled: true },
+      })
+    );
+
+    const enabledNotifs = onFieldChange.mock.calls.at(-1)[1];
+    rerender(
+      <NotificationsSettingsSection
+        userData={{ notifications: enabledNotifs }}
+        onFieldChange={onFieldChange}
+        onOpenTimePicker={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('In-app notifications')).toBeInTheDocument();
+    expect(screen.getByText('Device alerts')).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Toggle live in-app notification banners',
+      })
+    );
+    expect(onFieldChange).toHaveBeenLastCalledWith(
+      'notifications',
+      expect.objectContaining({
+        inApp: { enabled: true, bannersEnabled: false },
+      })
+    );
+
+    await user.click(
+      screen.getByRole('switch', { name: 'Toggle device lock-screen alerts' })
+    );
+    expect(onFieldChange).toHaveBeenLastCalledWith(
+      'notifications',
+      expect.objectContaining({ deviceEnabled: false })
+    );
+  });
 });

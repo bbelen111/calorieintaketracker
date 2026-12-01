@@ -27,6 +27,7 @@ const baseProps = {
   todaySnapshot: null,
   showSwipeHint: false,
   onDismissSwipeHint: vi.fn(),
+  onOpenNotifications: vi.fn(),
   onOpenSettings: vi.fn(),
 };
 
@@ -192,23 +193,59 @@ describe('AppHeader', () => {
       expect(
         screen.queryByRole('button', { name: 'Open settings' })
       ).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: /Open notifications/ })
+      ).toBeNull();
 
       await user.click(chip);
       expect(onDismissSwipeHint).toHaveBeenCalledTimes(1);
     });
 
-    it('shows the settings gear once the hint is dismissed', async () => {
+    it('shows the notification bell beside the settings gear once the hint is dismissed', async () => {
       const user = userEvent.setup();
+      const onOpenNotifications = vi.fn();
       const onOpenSettings = vi.fn();
 
-      renderHeader({ showSwipeHint: false, onOpenSettings });
+      renderHeader({
+        showSwipeHint: false,
+        onOpenNotifications,
+        onOpenSettings,
+      });
 
       expect(
         screen.queryByRole('button', { name: /Swipe between screens/ })
       ).toBeNull();
 
+      await user.click(
+        screen.getByRole('button', { name: 'Open notifications' })
+      );
+      expect(onOpenNotifications).toHaveBeenCalledTimes(1);
+
       await user.click(screen.getByRole('button', { name: 'Open settings' }));
       expect(onOpenSettings).toHaveBeenCalledTimes(1);
+    });
+
+    it('renders the unread notification badge on the bell button, rings on increase, and caps at 99+', () => {
+      const { rerender, container } = renderHeader({
+        showSwipeHint: false,
+        unreadNotificationCount: 3,
+      });
+
+      expect(
+        screen.getByRole('button', { name: 'Open notifications (3 unread)' })
+      ).toBeInTheDocument();
+      expect(screen.getByTestId('notification-unread-badge')).toHaveTextContent(
+        '3'
+      );
+      // Initial mount with existing unread count does not ring the bell.
+      expect(container.querySelector('.notif-bell-ring')).toBeNull();
+
+      // Increasing unread count triggers the chime swing and caps badge at 99+.
+      rerender(<AppHeader {...baseProps} unreadNotificationCount={120} />);
+      expect(screen.getByTestId('notification-unread-badge')).toHaveTextContent(
+        '99+'
+      );
+      expect(container.querySelector('.notif-bell-ring')).toBeTruthy();
     });
   });
 

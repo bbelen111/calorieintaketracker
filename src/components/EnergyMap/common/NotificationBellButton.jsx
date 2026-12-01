@@ -1,0 +1,115 @@
+import React, { useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Bell } from 'lucide-react';
+import { useNotificationState } from '../../../services/notifications';
+import { useMotionMode } from '../../../hooks/useMotionMode';
+
+/**
+ * Soft glass circular bell button rendered next to the Settings gear in
+ * `AppHeader`. Subscribes to the notification service singleton directly so
+ * unread count updates re-render this button alone — never the header or the
+ * orchestrator.
+ *
+ * Plays a GPU-only damped bell swing + single-shot halo when unread count
+ * increases, and pops/shrinks the badge cleanly across all three motion modes.
+ */
+export const NotificationBellButton = ({ onOpen, unreadCountOverride }) => {
+  const { unreadCount: storeUnreadCount } = useNotificationState();
+  const motionMode = useMotionMode();
+  const unreadCount =
+    typeof unreadCountOverride === 'number'
+      ? Math.max(0, Math.round(unreadCountOverride))
+      : storeUnreadCount;
+
+  // Track unread increases during render (no effect) so the chime swing and
+  // halo only fire when a new notification arrives, never on initial mount.
+  const [ringTrack, setRingTrack] = useState({
+    prevCount: unreadCount,
+    ringId: 0,
+  });
+  if (unreadCount !== ringTrack.prevCount) {
+    setRingTrack({
+      prevCount: unreadCount,
+      ringId:
+        unreadCount > ringTrack.prevCount
+          ? ringTrack.ringId + 1
+          : ringTrack.ringId,
+    });
+  }
+
+  const badgeLabel = unreadCount > 99 ? '99+' : String(unreadCount);
+  const isFull = motionMode === 'full';
+  const isOff = motionMode === 'off';
+
+  const badgeMotion = isOff
+    ? {
+        initial: { opacity: 1, scale: 1 },
+        animate: { opacity: 1, scale: 1 },
+        exit: { opacity: 0, transition: { duration: 0.01 } },
+        transition: { duration: 0.01 },
+      }
+    : isFull
+      ? {
+          initial: { opacity: 0, scale: 0.5 },
+          animate: { opacity: 1, scale: 1 },
+          exit: {
+            opacity: 0,
+            scale: 0.45,
+            transition: { duration: 0.14, ease: [0.32, 0, 0.67, 0] },
+          },
+          transition: { duration: 0.24, ease: [0.34, 1.56, 0.64, 1] },
+        }
+      : {
+          initial: { opacity: 0 },
+          animate: { opacity: 1 },
+          exit: { opacity: 0, transition: { duration: 0.12 } },
+          transition: { duration: 0.15, ease: 'easeOut' },
+        };
+
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={
+        unreadCount > 0
+          ? `Open notifications (${unreadCount} unread)`
+          : 'Open notifications'
+      }
+      className={`group relative inline-flex items-center justify-center rounded-full border border-border/50 bg-surface/60 p-2 shadow-sm transition-colors duration-200 md:hover:bg-surface-highlight/60 md:hover:text-foreground pressable-inline focus-ring ${
+        unreadCount > 0 ? 'text-foreground' : 'text-muted'
+      }`}
+    >
+      <span
+        key={ringTrack.ringId}
+        className={`flex items-center justify-center ${ringTrack.ringId > 0 ? 'notif-bell-ring' : ''}`}
+      >
+        <Bell size={20} className="shrink-0" aria-hidden="true" />
+      </span>
+
+      <AnimatePresence initial={false}>
+        {unreadCount > 0 ? (
+          <motion.span
+            key="unread-badge"
+            aria-hidden="true"
+            data-testid="notification-unread-badge"
+            {...badgeMotion}
+            className="pointer-events-none absolute -top-1 -right-1 flex min-w-[18px] min-h-[18px] items-center justify-center rounded-full bg-accent-red px-1 py-0.5 text-[10px] font-bold leading-none text-white ring-2 ring-background shadow-xs"
+          >
+            {ringTrack.ringId > 0 && isFull ? (
+              <span
+                key={`halo-${ringTrack.ringId}`}
+                className="notif-badge-halo pointer-events-none absolute inset-0 rounded-full bg-accent-red"
+              />
+            ) : null}
+            <span
+              key={badgeLabel}
+              className={`relative z-10 ${ringTrack.ringId > 0 ? 'notif-badge-pop' : ''}`}
+            >
+              {badgeLabel}
+            </span>
+          </motion.span>
+        ) : null}
+      </AnimatePresence>
+    </button>
+  );
+};

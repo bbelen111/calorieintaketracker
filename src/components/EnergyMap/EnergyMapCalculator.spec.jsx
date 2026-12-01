@@ -18,6 +18,15 @@ import {
   CapacitorMock,
   PreferencesMock,
 } from '../../tests/mocks/capacitor.js';
+import {
+  IN_APP_NOTIFICATION_KINDS,
+  NOTIFICATION_CHANNEL_IDS,
+  NOTIFICATION_ROUTES,
+} from '../../constants/notifications/notificationConfig.js';
+import {
+  pushInAppNotification,
+  resetNotificationState,
+} from '../../services/notifications.js';
 
 // The orchestrator schedules an idle food-catalog warm-up a few seconds after
 // hydration (hooks/useFoodCatalogWarmUp.js, covered by its own spec). Under
@@ -109,6 +118,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     // ...and drop anything a previous test's debounced save persisted, since the
     // Preferences double is module-scoped for the whole file.
     await PreferencesMock.clear();
+    await resetNotificationState();
 
     // The store's debounced save and absent IndexedDB log intentionally noisy
     // warnings in jsdom; keep the output readable.
@@ -117,7 +127,8 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     vi.spyOn(console, 'info').mockImplementation(() => {});
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await resetNotificationState();
     vi.restoreAllMocks();
   });
 
@@ -1462,5 +1473,67 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     expect(
       screen.getByRole('button', { name: 'Open calorie target picker' })
     ).toHaveTextContent('10,000 steps · daily target');
+  });
+
+  it('opens the in-app notification center from the header bell, tracks unread badge, and deep-links on tap', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await hydrateStore();
+    await findTabBar();
+    await setSwipeHintSeen(true);
+
+    // Header bell sits alongside Settings and opens the compact overlay first.
+    await user.click(
+      await screen.findByRole('button', { name: 'Open notifications' })
+    );
+    expect(
+      await screen.findByTestId('notifications-overlay')
+    ).toBeInTheDocument();
+    expect(screen.getByText('Notifications are off')).toBeInTheDocument();
+
+    // Enable in-app notifications right from the empty state, then close back to header.
+    await user.click(
+      screen.getByRole('button', { name: 'Enable in-app notifications' })
+    );
+    expect(get().userData.notifications.enabled).toBe(true);
+    expect(get().userData.notifications.inApp.enabled).toBe(true);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Close notifications' })
+    );
+    await waitFor(() =>
+      expect(screen.queryByTestId('notifications-overlay')).toBeNull()
+    );
+
+    // Push an in-app notification -> header bell shows unread badge & live banner.
+    await act(async () => {
+      await pushInAppNotification({
+        id: 'step_check_in:test',
+        dedupeKey: 'step_check_in:test',
+        kind: IN_APP_NOTIFICATION_KINDS.STEP_CHECK_IN,
+        title: 'Step goal check-in',
+        body: '2,000 steps left to hit your 10,000 goal today.',
+        channelId: NOTIFICATION_CHANNEL_IDS.REMINDERS,
+        extra: { route: NOTIFICATION_ROUTES.OPEN_STEP_TRACKER },
+      });
+    });
+
+    const bellWithBadge = await screen.findByRole('button', {
+      name: /Open notifications \(\d+ unread\)/,
+    });
+    expect(bellWithBadge).toBeInTheDocument();
+
+    // Reopen overlay and tap the item -> marks read, closes overlay, opens Step Tracker.
+    await user.click(bellWithBadge);
+    const notifDialog = (
+      await screen.findByTestId('notifications-overlay')
+    ).closest('[role="dialog"]');
+    await user.click(
+      within(notifDialog).getByRole('button', { name: /^Step goal check-in/ })
+    );
+
+    expect(
+      await screen.findByRole('heading', { name: 'Step Tracker' })
+    ).toBeInTheDocument();
   });
 });

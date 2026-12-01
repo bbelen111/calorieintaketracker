@@ -122,7 +122,7 @@ const SmallChipToggle = ({
       compact ? 'px-1' : 'px-3'
     } ${
       active
-        ? 'bg-primary border-primary text-primary-foreground'
+        ? 'bg-primary border-primary text-primary-foreground settings-select-pop'
         : 'bg-surface-highlight border-border text-muted md:hover:border-muted/50'
     }`}
   >
@@ -165,7 +165,7 @@ export const NotificationsSettingsSection = ({
 }) => {
   const notifState = useNotificationState();
   const settings = normalizeNotificationSettings(userData?.notifications);
-  const { quietHours, rules, remotePush } = settings;
+  const { inApp, quietHours, rules, remotePush } = settings;
   const [testFeedback, setTestFeedback] = useState(null);
   const [isSendingTest, setIsSendingTest] = useState(false);
 
@@ -215,15 +215,36 @@ export const NotificationsSettingsSection = ({
 
   const handleMasterToggle = useCallback(async () => {
     const nextEnabled = !settings.enabled;
-    if (nextEnabled && notifState.platformSupported) {
+    if (nextEnabled && settings.deviceEnabled && notifState.platformSupported) {
       const permission = await requestNotificationPermission();
-      if (permission === 'denied') {
+      if (permission === 'denied' && !settings.inApp.enabled) {
         updateNotifications((prev) => ({ ...prev, enabled: false }));
         return;
       }
     }
     updateNotifications((prev) => ({ ...prev, enabled: nextEnabled }));
-  }, [notifState.platformSupported, settings.enabled, updateNotifications]);
+  }, [
+    notifState.platformSupported,
+    settings.deviceEnabled,
+    settings.enabled,
+    settings.inApp.enabled,
+    updateNotifications,
+  ]);
+
+  const handleToggleDeviceAlerts = useCallback(async () => {
+    const nextDeviceEnabled = !settings.deviceEnabled;
+    if (nextDeviceEnabled && notifState.platformSupported) {
+      await requestNotificationPermission();
+    }
+    updateNotifications((prev) => ({
+      ...prev,
+      deviceEnabled: nextDeviceEnabled,
+    }));
+  }, [
+    notifState.platformSupported,
+    settings.deviceEnabled,
+    updateNotifications,
+  ]);
 
   const handleRequestPermission = useCallback(async () => {
     const permission = await requestNotificationPermission();
@@ -252,8 +273,10 @@ export const NotificationsSettingsSection = ({
       if (result.ok) {
         setTestFeedback(
           result.mode === 'native'
-            ? 'Test notification sent — check your notification bar.'
-            : 'Preview sent — on iOS and Android this appears in the OS notification tray.'
+            ? 'Test notification sent — check your notification bar and in-app inbox.'
+            : result.mode === 'in_app'
+              ? 'Test notification added to your in-app inbox.'
+              : 'Preview sent — added to your in-app inbox. On iOS and Android this also appears in the OS notification tray.'
         );
       } else {
         setTestFeedback(result.error || 'Could not send test notification.');
@@ -275,36 +298,57 @@ export const NotificationsSettingsSection = ({
   );
 
   const showDeniedBanner =
-    notifState.platformSupported && notifState.permission === 'denied';
+    notifState.platformSupported &&
+    settings.deviceEnabled &&
+    notifState.permission === 'denied';
   const showPromptBanner =
     notifState.platformSupported &&
     settings.enabled &&
+    settings.deviceEnabled &&
     notifState.permission === 'prompt';
   const showExactAlarmBanner =
     notifState.platformSupported &&
     isAndroid() &&
     settings.enabled &&
+    settings.deviceEnabled &&
     notifState.permission === 'granted' &&
     notifState.exactAlarmPermission === 'denied';
   const showBatteryOptimizationBanner =
     notifState.platformSupported &&
     isAndroid() &&
     settings.enabled &&
+    settings.deviceEnabled &&
     notifState.permission === 'granted' &&
     notifState.batteryOptimizationIgnored === false;
   const heartRateTracked = isHeartRateTrackingEnabled(userData);
   const showBackgroundWorkoutPrompt =
     notifState.platformSupported &&
     isAndroid() &&
+    settings.deviceEnabled &&
     Boolean(userData?.heartRateSyncEnabled) &&
     notifState.backgroundHealthPermission === 'denied';
   const backgroundWorkoutDetail =
     notifState.platformSupported &&
+    settings.deviceEnabled &&
     rules.unimportedWorkout.enabled &&
     Boolean(userData?.heartRateSyncEnabled) &&
     notifState.backgroundHealthPermission === 'granted'
       ? 'Checks in the background when new workouts sync.'
       : null;
+
+  const masterStatusLine = !settings.enabled
+    ? 'Off — no scheduled reminders, in-app alerts, or push updates'
+    : inApp.enabled && settings.deviceEnabled
+      ? notifState.pendingCount > 0
+        ? `${notifState.pendingCount} upcoming reminders scheduled · In-app inbox active`
+        : 'In-app inbox and on-device reminders are active'
+      : inApp.enabled
+        ? 'In-app inbox active — device lock-screen alerts are off'
+        : settings.deviceEnabled
+          ? notifState.pendingCount > 0
+            ? `${notifState.pendingCount} upcoming reminders scheduled on device`
+            : 'Local reminders run on-device and work offline'
+          : 'Enable in-app notifications or device alerts below to receive updates';
 
   return (
     <div className="space-y-7">
@@ -322,13 +366,7 @@ export const NotificationsSettingsSection = ({
             ariaLabel="Enable notifications"
           />
         </div>
-        <p className="text-muted text-xs">
-          {settings.enabled
-            ? notifState.pendingCount > 0
-              ? `${notifState.pendingCount} upcoming reminders scheduled on device`
-              : 'Local reminders run on-device and work offline'
-            : 'Off — no scheduled reminders or push alerts'}
-        </p>
+        <p className="text-muted text-xs">{masterStatusLine}</p>
 
         <div className="mt-2 space-y-2">
           {showDeniedBanner ? (
@@ -343,9 +381,12 @@ export const NotificationsSettingsSection = ({
               />
               <div>
                 <p className="font-semibold">
-                  Notifications are blocked in system settings
+                  Device notifications are blocked in system settings
                 </p>
                 <p className="mt-0.5 text-muted">
+                  {inApp.enabled
+                    ? 'In-app notifications still appear in your inbox. '
+                    : ''}
                   {isIOS()
                     ? 'Open iOS Settings → Notifications → Energy Map and enable Allow Notifications.'
                     : 'Open Android Settings → Apps → Energy Map → Notifications and turn them on.'}
@@ -420,8 +461,9 @@ export const NotificationsSettingsSection = ({
 
           {!notifState.platformSupported ? (
             <p className="text-xs text-muted">
-              Browser dev preview: preferences save normally, while OS banners
-              and FCM/APNs delivery run on iOS and Android builds.
+              Browser dev preview: in-app inbox and live banners run normally,
+              while OS system-tray banners and FCM/APNs delivery run on iOS and
+              Android builds.
             </p>
           ) : null}
         </div>
@@ -429,6 +471,51 @@ export const NotificationsSettingsSection = ({
 
       <SettingsReveal open={settings.enabled}>
         <div className="space-y-7">
+          {/* Delivery channels */}
+          <div className="space-y-2">
+            <GroupHeading>Delivery</GroupHeading>
+
+            <RuleCard
+              title="In-app notifications"
+              description="Collect reminders, milestones, and updates in the header bell inbox"
+              checked={inApp.enabled}
+              ariaLabel="Toggle in-app notifications"
+              onToggle={() =>
+                updateNotifications((prev) => ({
+                  ...prev,
+                  inApp: {
+                    ...prev.inApp,
+                    enabled: !prev.inApp.enabled,
+                  },
+                }))
+              }
+            >
+              <SmallChipToggle
+                active={inApp.bannersEnabled}
+                ariaLabel="Toggle live in-app notification banners"
+                onClick={() =>
+                  updateNotifications((prev) => ({
+                    ...prev,
+                    inApp: {
+                      ...prev.inApp,
+                      bannersEnabled: !prev.inApp.bannersEnabled,
+                    },
+                  }))
+                }
+              >
+                Show live banners
+              </SmallChipToggle>
+            </RuleCard>
+
+            <RuleCard
+              title="Device alerts"
+              description="Schedule lock-screen and system tray notifications on this device"
+              checked={settings.deviceEnabled}
+              ariaLabel="Toggle device lock-screen alerts"
+              onToggle={handleToggleDeviceAlerts}
+            />
+          </div>
+
           {/* Quiet hours */}
           <div className="space-y-2">
             <GroupHeading>Quiet hours</GroupHeading>
@@ -895,8 +982,9 @@ export const NotificationsSettingsSection = ({
             </button>
             {testFeedback ? (
               <p
+                key={testFeedback}
                 role="status"
-                className="flex items-center gap-1.5 text-xs text-muted"
+                className="header-stat-in flex items-center gap-1.5 text-xs text-muted"
               >
                 <Bell size={13} className="shrink-0 text-accent-emerald" />
                 <span>{testFeedback}</span>

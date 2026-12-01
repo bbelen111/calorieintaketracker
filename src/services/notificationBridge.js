@@ -211,6 +211,26 @@ export const removeDeliveredLocalNotifications = async (ids = []) => {
   });
 };
 
+export const getDeliveredLocalNotifications = async () => {
+  if (!isNotificationPlatform()) {
+    return [];
+  }
+  const { LocalNotifications } = await loadLocalPluginModule();
+  if (typeof LocalNotifications.getDeliveredNotifications !== 'function') {
+    return [];
+  }
+  const result = await LocalNotifications.getDeliveredNotifications();
+  return Array.isArray(result?.notifications) ? result.notifications : [];
+};
+
+export const addLocalNotificationReceivedListener = async (callback) => {
+  if (!isNotificationPlatform()) {
+    return { remove: async () => {} };
+  }
+  const { LocalNotifications } = await loadLocalPluginModule();
+  return LocalNotifications.addListener('localNotificationReceived', callback);
+};
+
 export const addLocalNotificationActionListener = async (callback) => {
   if (!isNotificationPlatform()) {
     return { remove: async () => {} };
@@ -363,6 +383,18 @@ export const unregisterFromRemotePush = async () => {
   if (typeof PushNotifications.unregister === 'function') {
     await PushNotifications.unregister();
   }
+};
+
+export const getDeliveredPushNotifications = async () => {
+  if (!isNotificationPlatform()) {
+    return [];
+  }
+  const { PushNotifications } = await loadPushPluginModule();
+  if (typeof PushNotifications.getDeliveredNotifications !== 'function') {
+    return [];
+  }
+  const result = await PushNotifications.getDeliveredNotifications();
+  return Array.isArray(result?.notifications) ? result.notifications : [];
 };
 
 export const addPushNotificationListeners = async ({

@@ -1331,6 +1331,366 @@
     pointer-events: none;
   }
 
+  /* Top-right popover overlay entrance/exit (Notification Center overlay):
+     unfurls directly from beneath the header bell button using compositor-only
+     translate3d + scale + opacity, releasing transform cleanly when settled. */
+  @keyframes modalPopoverEnter {
+    from {
+      opacity: 0;
+      transform: translate3d(0, -10px, 0) scale(0.94);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+
+  @keyframes modalPopoverExit {
+    from {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: translate3d(0, -8px, 0) scale(0.95);
+    }
+  }
+
+  .modal-content.modal-content-popover {
+    animation: modalPopoverEnter 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    transform-origin: top right;
+  }
+
+  .modal-content.modal-content-popover.closing {
+    animation: modalPopoverExit 150ms cubic-bezier(0.32, 0, 0.67, 0) forwards;
+    transform-origin: top right;
+    will-change: transform, opacity;
+    pointer-events: none;
+  }
+
+  /* Frosted glass vessel for the notification overlay — matches the navbar
+     (`GLASS_SURFACE_CLASS` / Tailwind `backdrop-blur-2xl backdrop-saturate-150`
+     on the unclipped `.modal-content` wrapper) while staying opaque enough for
+     crisp multi-line text legibility across all 8 themes. */
+  .modal-content.notif-glass-popover {
+    border-radius: 1.5rem;
+    background-color: rgb(var(--surface) / 0.86);
+    background-image: linear-gradient(
+      to bottom,
+      rgb(255 255 255 / 0.05),
+      rgb(255 255 255 / 0) 42%
+    );
+    border-color: rgb(var(--border) / 0.55);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.08),
+      0 18px 44px -12px rgb(var(--overlay-base) / 0.45),
+      0 4px 12px -3px rgb(var(--overlay-base) / 0.2);
+  }
+
+  @supports (backdrop-filter: blur(1px)) or
+    (-webkit-backdrop-filter: blur(1px)) {
+    .modal-content.notif-glass-popover {
+      background-color: rgb(var(--surface) / 0.72);
+    }
+  }
+
+  .theme-light .modal-content.notif-glass-popover,
+  .theme-dawn .modal-content.notif-glass-popover {
+    background-color: rgb(var(--surface) / 0.92);
+    background-image: linear-gradient(
+      to bottom,
+      rgb(255 255 255 / 0.55),
+      rgb(255 255 255 / 0.1) 45%
+    );
+    border-color: rgb(var(--border) / 0.8);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.8),
+      0 18px 42px -12px rgb(var(--overlay-base) / 0.16),
+      0 4px 12px -3px rgb(var(--overlay-base) / 0.08);
+  }
+
+  @supports (backdrop-filter: blur(1px)) or
+    (-webkit-backdrop-filter: blur(1px)) {
+    .theme-light .modal-content.notif-glass-popover,
+    .theme-dawn .modal-content.notif-glass-popover {
+      background-color: rgb(var(--surface) / 0.84);
+    }
+  }
+
+  .notif-glass-card {
+    background-color: rgb(var(--surface-highlight) / 0.36);
+    border-color: rgb(var(--border) / 0.55);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
+  }
+
+  .notif-glass-card-unread {
+    background-color: rgb(var(--surface-highlight) / 0.56);
+    background-image: linear-gradient(
+      to bottom,
+      rgb(255 255 255 / 0.04),
+      rgb(255 255 255 / 0) 50%
+    );
+    border-color: rgb(var(--border) / 0.78);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.08),
+      0 2px 8px -4px rgb(var(--overlay-base) / 0.25);
+  }
+
+  .theme-light .notif-glass-card,
+  .theme-dawn .notif-glass-card {
+    background-color: rgb(var(--surface-highlight) / 0.45);
+    border-color: rgb(var(--border) / 0.85);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6);
+  }
+
+  .theme-light .notif-glass-card-unread,
+  .theme-dawn .notif-glass-card-unread {
+    background-color: rgb(var(--surface) / 0.85);
+    border-color: rgb(var(--primary) / 0.28);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.85),
+      0 2px 10px -4px rgb(var(--overlay-base) / 0.1);
+  }
+
+  .notif-glass-banner {
+    background-color: rgb(var(--surface) / 0.88);
+    background-image: linear-gradient(
+      to bottom,
+      rgb(255 255 255 / 0.05),
+      rgb(255 255 255 / 0) 45%
+    );
+    border-color: rgb(var(--border) / 0.55);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.08),
+      0 18px 42px -12px rgb(var(--overlay-base) / 0.45);
+  }
+
+  @supports (backdrop-filter: blur(1px)) or
+    (-webkit-backdrop-filter: blur(1px)) {
+    .notif-glass-banner {
+      background-color: rgb(var(--surface) / 0.74);
+    }
+  }
+
+  .theme-light .notif-glass-banner,
+  .theme-dawn .notif-glass-banner {
+    background-color: rgb(var(--surface) / 0.92);
+    background-image: linear-gradient(
+      to bottom,
+      rgb(255 255 255 / 0.7),
+      rgb(255 255 255 / 0.15) 50%
+    );
+    border-color: rgb(var(--border) / 0.85);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.85),
+      0 16px 36px -12px rgb(var(--overlay-base) / 0.16);
+  }
+
+  @supports (backdrop-filter: blur(1px)) or
+    (-webkit-backdrop-filter: blur(1px)) {
+    .theme-light .notif-glass-banner,
+    .theme-dawn .notif-glass-banner {
+      background-color: rgb(var(--surface) / 0.84);
+    }
+  }
+
+  /* Notification subsystem micro-animations (100% GPU-composited transform +
+     opacity only; `backwards` fill releases transform after settling so child
+     press feedback never gets pinned). */
+  @keyframes notifBellRing {
+    0% {
+      transform: rotate(0deg);
+    }
+    18% {
+      transform: rotate(15deg);
+    }
+    36% {
+      transform: rotate(-12deg);
+    }
+    54% {
+      transform: rotate(8deg);
+    }
+    72% {
+      transform: rotate(-4deg);
+    }
+    88% {
+      transform: rotate(2deg);
+    }
+    100% {
+      transform: rotate(0deg);
+    }
+  }
+
+  .notif-bell-ring {
+    transform-origin: 50% 18%;
+    animation: notifBellRing 480ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes notifBadgePop {
+    0% {
+      opacity: 0;
+      transform: scale(0.5);
+    }
+    65% {
+      opacity: 1;
+      transform: scale(1.14);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  .notif-badge-pop {
+    animation: notifBadgePop 260ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+  }
+
+  @keyframes notifBadgeHalo {
+    0% {
+      opacity: 0.65;
+      transform: scale(1);
+    }
+    100% {
+      opacity: 0;
+      transform: scale(2.1);
+    }
+  }
+
+  .notif-badge-halo {
+    animation: notifBadgeHalo 540ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  @keyframes notifItemEnter {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 8px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  .notif-list-stagger > * {
+    animation: notifItemEnter 210ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  }
+  .notif-list-stagger > *:nth-child(2) {
+    animation-delay: 24ms;
+  }
+  .notif-list-stagger > *:nth-child(3) {
+    animation-delay: 48ms;
+  }
+  .notif-list-stagger > *:nth-child(4) {
+    animation-delay: 72ms;
+  }
+  .notif-list-stagger > *:nth-child(5) {
+    animation-delay: 96ms;
+  }
+  .notif-list-stagger > *:nth-child(n + 6) {
+    animation-delay: 120ms;
+  }
+
+  @keyframes notifExpandEnter {
+    from {
+      opacity: 0;
+      transform: translate3d(0, -10px, 0) scale(0.975);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+
+  .notif-expand-enter {
+    transform-origin: top center;
+    animation: notifExpandEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  @keyframes notifFilterFromRight {
+    from {
+      opacity: 0;
+      transform: translate3d(10px, 0, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  @keyframes notifFilterFromLeft {
+    from {
+      opacity: 0;
+      transform: translate3d(-10px, 0, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  .notif-filter-right {
+    animation: notifFilterFromRight 180ms cubic-bezier(0.32, 0.72, 0, 1)
+      backwards;
+  }
+
+  .notif-filter-left {
+    animation: notifFilterFromLeft 180ms cubic-bezier(0.32, 0.72, 0, 1)
+      backwards;
+  }
+
+  @keyframes notifEmptyIconEnter {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 6px, 0) scale(0.88);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+
+  .notif-empty-icon {
+    animation: notifEmptyIconEnter 260ms cubic-bezier(0.34, 1.56, 0.64, 1) 40ms
+      backwards;
+  }
+
+  /* Live banner icon pop + compositor-only countdown bar (`scaleX` on GPU). */
+  @keyframes notifBannerIconPop {
+    0% {
+      opacity: 0;
+      transform: scale(0.75);
+    }
+    70% {
+      opacity: 1;
+      transform: scale(1.08);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  .notif-banner-icon {
+    animation: notifBannerIconPop 280ms cubic-bezier(0.34, 1.56, 0.64, 1)
+      backwards;
+  }
+
+  @keyframes notifBannerProgress {
+    from {
+      transform: scaleX(1);
+    }
+    to {
+      transform: scaleX(0);
+    }
+  }
+
+  .notif-banner-progress {
+    transform-origin: left center;
+    animation: notifBannerProgress var(--notif-banner-ms, 5000ms) linear
+      forwards;
+    will-change: transform;
+  }
+
   /*
     Fade-only sheet (opt-in via `modal-content-fade`). The default entrance
     translates and scales the sheet, which moves everything inside it while it
@@ -1456,22 +1816,39 @@
       .settings-select-pop,
       .step-ranges-view-forward,
       .step-ranges-view-back,
-      .portion-enter > *:nth-child(n + 2)
+      .portion-enter > *:nth-child(n + 2),
+      .notif-bell-ring,
+      .notif-badge-pop,
+      .notif-badge-halo,
+      .notif-list-stagger > *,
+      .notif-expand-enter,
+      .notif-filter-right,
+      .notif-filter-left,
+      .notif-empty-icon,
+      .notif-banner-icon
     ) {
     animation: none !important;
     transform: none !important;
   }
 
+  :root:is([data-motion='reduced'], [data-motion='off']) .notif-badge-halo {
+    opacity: 0 !important;
+  }
+
   /* The modal sheet's slide/scale becomes a plain fade. */
   :root:is([data-motion='reduced'], [data-motion='off']) .modal-content,
   :root:is([data-motion='reduced'], [data-motion='off'])
-    .modal-content.modal-content-fullscreen {
+    .modal-content.modal-content-fullscreen,
+  :root:is([data-motion='reduced'], [data-motion='off'])
+    .modal-content.modal-content-popover {
     animation-name: modalFadeIn;
   }
 
   :root:is([data-motion='reduced'], [data-motion='off']) .modal-content.closing,
   :root:is([data-motion='reduced'], [data-motion='off'])
-    .modal-content.modal-content-fullscreen.closing {
+    .modal-content.modal-content-fullscreen.closing,
+  :root:is([data-motion='reduced'], [data-motion='off'])
+    .modal-content.modal-content-popover.closing {
     animation-name: modalFadeOut;
   }
 

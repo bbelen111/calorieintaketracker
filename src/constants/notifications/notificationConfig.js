@@ -87,8 +87,41 @@ export const MANAGED_SCHEDULE_ID_MAX = 2199;
 /** Safe ceiling under iOS's 64-pending-local-notification hard limit. */
 export const MAX_PENDING_LOCAL_NOTIFICATIONS = 60;
 
+/** Cap for persisted in-app notification center items. */
+export const MAX_IN_APP_NOTIFICATIONS = 50;
+
+/** Cap for persisted dismissed dedupe keys (prevents re-spawning dismissed items). */
+export const MAX_DISMISSED_IN_APP_KEYS = 120;
+
+/** Days before a dismissed dedupe tombstone is pruned from storage. */
+export const DISMISSED_IN_APP_KEY_TTL_DAYS = 14;
+
+/** Auto-dismiss delay for live in-app toast banners (ms). */
+export const IN_APP_BANNER_DURATION_MS = 5000;
+
 /** Hours after which an active live BLE HR recording triggers a forgot-to-stop alert. */
 export const LIVE_HR_FORGOT_HOURS = 2.5;
+
+export const IN_APP_NOTIFICATION_KINDS = Object.freeze({
+  MORNING_WEIGH_IN: 'morning_weigh_in',
+  BODY_FAT_CHECK_IN: 'body_fat_check_in',
+  MEAL_BREAKFAST: 'meal_breakfast',
+  MEAL_LUNCH: 'meal_lunch',
+  MEAL_DINNER: 'meal_dinner',
+  EVENING_LEDGER: 'evening_ledger',
+  DAILY_NEAT: 'daily_neat',
+  PHASE_MILESTONE: 'phase_milestone',
+  AT_SMART_UNLOCK: 'at_smart_unlock',
+  WEEKLY_DIGEST: 'weekly_digest',
+  STALE_WEIGH_IN: 'stale_weigh_in',
+  EPOC_REFUEL: 'epoc_refuel',
+  STEP_CHECK_IN: 'step_check_in',
+  UNIMPORTED_WORKOUT: 'unimported_workout',
+  LIVE_HR_ONGOING: 'live_hr_ongoing',
+  LIVE_HR_FORGOT: 'live_hr_forgot',
+  ANNOUNCEMENT: 'announcement',
+  TEST: 'test',
+});
 
 export const NOTIFICATION_ROUTES = Object.freeze({
   OPEN_HOME: 'open_home',
@@ -169,6 +202,11 @@ export const normalizeStaleWeighInDays = (value, fallback = 4) => {
 
 export const createDefaultNotificationSettings = () => ({
   enabled: false,
+  deviceEnabled: true,
+  inApp: {
+    enabled: true,
+    bannersEnabled: true,
+  },
   quietHours: {
     enabled: true,
     start: '22:30',
@@ -262,6 +300,7 @@ export const normalizeNotificationSettings = (raw) => {
     return defaults;
   }
 
+  const rawInApp = isPlainObject(raw.inApp) ? raw.inApp : {};
   const rawQuiet = isPlainObject(raw.quietHours) ? raw.quietHours : {};
   const rawRules = isPlainObject(raw.rules) ? raw.rules : {};
   const rawMeals = isPlainObject(rawRules.meals) ? rawRules.meals : {};
@@ -319,6 +358,13 @@ export const normalizeNotificationSettings = (raw) => {
 
   return {
     enabled: Boolean(raw.enabled ?? defaults.enabled),
+    deviceEnabled: Boolean(raw.deviceEnabled ?? defaults.deviceEnabled),
+    inApp: {
+      enabled: Boolean(rawInApp.enabled ?? defaults.inApp.enabled),
+      bannersEnabled: Boolean(
+        rawInApp.bannersEnabled ?? defaults.inApp.bannersEnabled
+      ),
+    },
     quietHours: {
       enabled: Boolean(rawQuiet.enabled ?? defaults.quietHours.enabled),
       start: normalizeNotificationTime(

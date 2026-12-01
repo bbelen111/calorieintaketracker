@@ -59,6 +59,23 @@ describe('ModalShell keyboard sizing', () => {
     expect(contentNode().style.maxHeight).toBe('');
     expect(contentNode().style.height).toBe('');
   });
+
+  it('omits isolation: isolate and keeps the glass shell unclipped when allowBackdropBlur is enabled', () => {
+    const { rerender } = renderShell();
+    expect(overlayNode().style.isolation).toBe('isolate');
+    expect(contentNode()).toHaveClass('overflow-y-auto', 'bg-surface');
+    expect(contentNode()).not.toHaveClass('overflow-visible');
+
+    rerender(
+      <ModalShell isOpen allowBackdropBlur>
+        <p>glass popover</p>
+      </ModalShell>
+    );
+    expect(overlayNode().style.isolation).toBe('');
+    expect(contentNode()).toHaveClass('overflow-visible');
+    expect(contentNode()).not.toHaveClass('overflow-y-auto');
+    expect(contentNode()).not.toHaveClass('bg-surface');
+  });
 });
 
 /**

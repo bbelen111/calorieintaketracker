@@ -189,6 +189,7 @@ export const LocalNotificationsMock = {
   })),
   createChannel: vi.fn(async () => {}),
   getPending: vi.fn(async () => ({ notifications: [] })),
+  getDeliveredNotifications: vi.fn(async () => ({ notifications: [] })),
   schedule: vi.fn(async () => ({ notifications: [] })),
   cancel: vi.fn(async () => {}),
   removeDeliveredNotifications: vi.fn(async () => {}),
@@ -215,6 +216,7 @@ export const PushNotificationsMock = {
   requestPermissions: vi.fn(async () => ({ receive: 'granted' })),
   register: vi.fn(async () => {}),
   unregister: vi.fn(async () => {}),
+  getDeliveredNotifications: vi.fn(async () => ({ notifications: [] })),
   addListener: vi.fn(async () => ({
     remove: vi.fn(async () => {}),
   })),

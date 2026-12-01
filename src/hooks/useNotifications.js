@@ -6,6 +6,7 @@ import {
   subscribeHeartRateSensor,
 } from '../services/heartRateSensor.js';
 import {
+  harvestDeliveredNotifications,
   initializeNotifications,
   reconcileNotifications,
   registerNotificationTapHandler,
@@ -15,6 +16,7 @@ import {
 import { isNotificationPlatform } from '../services/notificationBridge.js';
 
 const RECONCILE_DEBOUNCE_MS = 600;
+const IN_APP_TICK_MS = 60_000;
 
 /**
  * Lifecycle driver for the Notification Subsystem (mounted ONCE in
@@ -119,20 +121,28 @@ export const useNotifications = ({ isLoaded, onAction }) => {
       );
     });
 
-    // Reconcile on foreground/background transitions (catches midnight rollover
-    // and keeps pending notifications fresh before the app sleeps).
+    // Reconcile on foreground/background transitions (catches midnight rollover,
+    // harvests delivered push/local alerts, and keeps pending notifications
+    // fresh before the app sleeps).
     let appStateHandle = null;
     let isCancelled = false;
     if (isNotificationPlatform()) {
-      App.addListener('appStateChange', () => {
+      App.addListener('appStateChange', ({ isActive } = {}) => {
         const store = useEnergyMapStore.getState();
         if (!store.isLoaded) {
           return;
         }
-        reconcileNotifications({
-          userData: store.userData,
-          derivedState: store,
-        }).catch((error) =>
+        const tasks = [
+          reconcileNotifications({
+            userData: store.userData,
+            derivedState: store,
+          }),
+          syncLiveHeartRateGuard(getHeartRateSensorState().recording),
+        ];
+        if (isActive) {
+          tasks.push(harvestDeliveredNotifications());
+        }
+        Promise.all(tasks).catch((error) =>
           console.warn('[Notifications] App-state reconcile failed:', error)
         );
       })
@@ -146,8 +156,57 @@ export const useNotifications = ({ isLoaded, onAction }) => {
         .catch(() => {});
     }
 
+    // Periodic foreground check so time-based in-app reminders and live HR
+    // forgot-to-stop alerts surface promptly while the app stays open.
+    const tickIntervalId = window.setInterval(() => {
+      const store = useEnergyMapStore.getState();
+      if (!store.isLoaded) {
+        return;
+      }
+      const notifSettings = store.userData?.notifications;
+      if (!notifSettings?.enabled || notifSettings?.inApp?.enabled === false) {
+        return;
+      }
+      reconcileNotifications({
+        userData: store.userData,
+        derivedState: store,
+      }).catch((error) =>
+        console.warn('[Notifications] Foreground tick reconcile failed:', error)
+      );
+      syncLiveHeartRateGuard(getHeartRateSensorState().recording).catch(
+        () => {}
+      );
+    }, IN_APP_TICK_MS);
+
+    const handleVisibilityChange = () => {
+      if (
+        typeof document !== 'undefined' &&
+        document.visibilityState !== 'visible'
+      ) {
+        return;
+      }
+      const store = useEnergyMapStore.getState();
+      if (!store.isLoaded) {
+        return;
+      }
+      reconcileNotifications({
+        userData: store.userData,
+        derivedState: store,
+      }).catch(() => {});
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+
     return () => {
       isCancelled = true;
+      window.clearInterval(tickIntervalId);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener(
+          'visibilitychange',
+          handleVisibilityChange
+        );
+      }
       if (reconcileTimerRef.current) {
         clearTimeout(reconcileTimerRef.current);
         reconcileTimerRef.current = null;

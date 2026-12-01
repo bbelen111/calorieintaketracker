@@ -13,8 +13,13 @@ import {
   createDefaultNotificationSettings,
 } from '../constants/notifications/notificationConfig.js';
 import {
+  clearAllInAppNotifications,
+  dismissInAppNotification,
   getNotificationState,
+  harvestDeliveredNotifications,
   initializeNotifications,
+  markAllInAppNotificationsRead,
+  markInAppNotificationRead,
   notifyUnimportedHealthWorkouts,
   openBatterySettings,
   reconcileNotifications,
@@ -437,5 +442,173 @@ describe('notifications service (Layer 1 local + Layer 2 remote push)', () => {
     const bgStatus = await requestBackgroundWorkoutPermission();
     expect(bgStatus).toBe('granted');
     expect(getNotificationState().backgroundHealthPermission).toBe('granted');
+  });
+
+  it('reconciles due in-app notifications even when deviceEnabled is false, auto-resolves completed nudges, and respects clearAll tombstones', async () => {
+    await initializeNotifications();
+    const inAppOnly = {
+      ...createDefaultNotificationSettings(),
+      enabled: true,
+      deviceEnabled: false,
+      inApp: { enabled: true, bannersEnabled: true },
+    };
+
+    const at1400 = new Date(2026, 4, 10, 14, 0, 0, 0);
+    await reconcileNotifications({
+      now: at1400,
+      userData: { notifications: inAppOnly, stepGoal: 10000 },
+      derivedState: {},
+    });
+
+    // OS scheduling stayed idle while in-app inbox populated due reminders
+    expect(LocalNotificationsMock.schedule).not.toHaveBeenCalled();
+    expect(getNotificationState().unreadCount).toBeGreaterThanOrEqual(2);
+    expect(
+      getNotificationState().inAppNotifications.some(
+        (item) => item.title === 'Log lunch'
+      )
+    ).toBe(true);
+    // Cold-start reconcile does not flood live banners for routine reminders
+    expect(getNotificationState().activeBanner).toBeNull();
+
+    // Logging lunch auto-resolves the lunch nudge cleanly
+    await reconcileNotifications({
+      now: new Date(2026, 4, 10, 14, 5, 0, 0),
+      userData: {
+        notifications: inAppOnly,
+        stepGoal: 10000,
+        nutritionData: {
+          '2026-05-10': {
+            lunch: [{ id: '1', name: 'Chicken', calories: 550 }],
+          },
+        },
+      },
+      derivedState: {},
+    });
+    expect(
+      getNotificationState().inAppNotifications.some(
+        (item) => item.title === 'Log lunch'
+      )
+    ).toBe(false);
+
+    // Crossing dinner time (19:30) during an active session surfaces a live banner
+    await reconcileNotifications({
+      now: new Date(2026, 4, 10, 19, 35, 0, 0),
+      userData: {
+        notifications: inAppOnly,
+        stepGoal: 10000,
+        nutritionData: {
+          '2026-05-10': {
+            lunch: [{ id: '1', name: 'Chicken', calories: 550 }],
+          },
+        },
+      },
+      derivedState: {},
+    });
+    expect(getNotificationState().activeBanner).not.toBeNull();
+
+    // Clearing all records tombstones so a subsequent reconcile does not re-add them
+    await clearAllInAppNotifications(
+      new Date(2026, 4, 10, 19, 36, 0, 0).getTime()
+    );
+    expect(getNotificationState().inAppNotifications).toHaveLength(0);
+    expect(getNotificationState().unreadCount).toBe(0);
+
+    await reconcileNotifications({
+      now: new Date(2026, 4, 10, 19, 40, 0, 0),
+      userData: {
+        notifications: inAppOnly,
+        stepGoal: 10000,
+        nutritionData: {
+          '2026-05-10': {
+            lunch: [{ id: '1', name: 'Chicken', calories: 550 }],
+          },
+        },
+      },
+      derivedState: {},
+    });
+    expect(getNotificationState().inAppNotifications).toHaveLength(0);
+  });
+
+  it('records foreground push announcements, harvested delivered alerts, read/dismiss mutations, and persists across re-init', async () => {
+    let pushReceivedCb = null;
+    PushNotificationsMock.addListener.mockImplementation(async (event, cb) => {
+      if (event === 'pushNotificationReceived') {
+        pushReceivedCb = cb;
+      }
+      return { remove: vi.fn(async () => {}) };
+    });
+
+    useEnergyMapStore.getState().handleUserDataChange('notifications', {
+      ...createDefaultNotificationSettings(),
+      enabled: true,
+    });
+
+    await initializeNotifications();
+    expect(typeof pushReceivedCb).toBe('function');
+
+    pushReceivedCb({
+      id: 'push-release-42',
+      title: 'Food catalog updated',
+      body: '1,200 new verified foods added.',
+      data: { route: NOTIFICATION_ROUTES.OPEN_HOME },
+    });
+
+    await vi.waitFor(() => {
+      expect(getNotificationState().unreadCount).toBe(1);
+    });
+    expect(getNotificationState().activeBanner?.title).toBe(
+      'Food catalog updated'
+    );
+
+    // Harvest delivered push notifications delivered while closed
+    PushNotificationsMock.getDeliveredNotifications.mockResolvedValueOnce({
+      notifications: [
+        {
+          id: 'push-offline-7',
+          title: 'Offline announcement',
+          body: 'Delivered while closed.',
+          data: { route: NOTIFICATION_ROUTES.OPEN_HOME },
+        },
+      ],
+    });
+    const harvested = await harvestDeliveredNotifications();
+    expect(harvested).toBe(1);
+    expect(getNotificationState().unreadCount).toBe(2);
+
+    const firstId = getNotificationState().inAppNotifications[0].id;
+    await markInAppNotificationRead(firstId);
+    expect(getNotificationState().unreadCount).toBe(1);
+
+    await markAllInAppNotificationsRead();
+    expect(getNotificationState().unreadCount).toBe(0);
+
+    await dismissInAppNotification(firstId);
+    expect(getNotificationState().inAppNotifications).toHaveLength(1);
+
+    // Simulate cold restart: in-memory state resets, Preferences restores persisted inbox
+    const remainingId = getNotificationState().inAppNotifications[0].id;
+    await resetNotificationState();
+    expect(getNotificationState().inAppNotifications).toHaveLength(0);
+
+    await initializeNotifications();
+    expect(getNotificationState().inAppNotifications).toHaveLength(1);
+    expect(getNotificationState().inAppNotifications[0].id).toBe(remainingId);
+  });
+
+  it('delivers in-app test notification cleanly when deviceEnabled is false on native', async () => {
+    await initializeNotifications();
+    useEnergyMapStore.getState().handleUserDataChange('notifications', {
+      ...createDefaultNotificationSettings(),
+      enabled: true,
+      deviceEnabled: false,
+      inApp: { enabled: true, bannersEnabled: true },
+    });
+
+    const result = await sendTestNotification();
+    expect(result).toEqual({ ok: true, mode: 'in_app' });
+    expect(LocalNotificationsMock.schedule).not.toHaveBeenCalled();
+    expect(getNotificationState().unreadCount).toBe(1);
+    expect(getNotificationState().activeBanner?.title).toMatch(/test/i);
   });
 });

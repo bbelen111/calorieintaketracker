@@ -60,6 +60,7 @@ import {
   normalizeScreenOrder,
 } from '../../constants/navigation/screens';
 import { AppHeader } from './common/AppHeader';
+import { InAppNotificationBanner } from './common/InAppNotificationBanner';
 import { LogbookScreen } from './screens/LogbookScreen';
 import { TrackerScreen } from './screens/TrackerScreen';
 import { HomeScreen } from './screens/HomeScreen';
@@ -186,6 +187,11 @@ const CalorieStatsTrackerModal = lazy(() =>
 const SettingsModal = lazy(() =>
   import('./modals/fullscreen/SettingsModal').then((module) => ({
     default: module.SettingsModal,
+  }))
+);
+const NotificationsModal = lazy(() =>
+  import('./modals/fullscreen/NotificationsModal').then((module) => ({
+    default: module.NotificationsModal,
   }))
 );
 const FoodSearchModal = lazy(() =>
@@ -919,11 +925,20 @@ export const EnergyMapCalculator = () => {
   const bodyFatTrackerModal = useAnimatedModal();
   const bodyFatEntryModal = useAnimatedModal();
   const settingsModal = useAnimatedModal();
+  const notificationsModal = useAnimatedModal();
   const [settingsPage, setSettingsPage] = useState('home');
   const openSettingsModal = useCallback(() => {
     setSettingsPage('home');
     settingsModal.open();
   }, [settingsModal.open]);
+  const openNotificationsModal = useCallback(() => {
+    notificationsModal.open();
+  }, [notificationsModal.open]);
+  const openNotificationSettingsFromInbox = useCallback(() => {
+    notificationsModal.requestClose();
+    setSettingsPage('notifications');
+    settingsModal.open();
+  }, [notificationsModal.requestClose, settingsModal.open]);
   const handleSettingsBack = useCallback(() => {
     const parentPage = getSettingsParentPage(settingsPage);
     if (parentPage) {
@@ -1128,6 +1143,7 @@ export const EnergyMapCalculator = () => {
     dailyActivityCustomModal,
     dailyActivityEditorModal,
     dailyNeatOverrideModal,
+    notificationsModal,
     settingsModal,
     bodyFatEntryModal,
     bodyFatTrackerModal,
@@ -1220,6 +1236,7 @@ export const EnergyMapCalculator = () => {
       timePickerModal,
       epocWindowPickerModal,
       epocInfoModal,
+      notificationsModal,
       settingsModal,
     ];
 
@@ -1272,6 +1289,7 @@ export const EnergyMapCalculator = () => {
     mealTypePickerModal,
     macroPickerModal,
     phaseCreationModal,
+    notificationsModal,
     settingsModal,
     stepGoalPickerModal,
     stepLengthPickerModal,
@@ -5346,6 +5364,9 @@ export const EnergyMapCalculator = () => {
         ) : null}
       </AnimatePresence>
 
+      {/* Floating live in-app notification banner (portaled above modals) */}
+      <InAppNotificationBanner onAction={handleNotificationAction} />
+
       {/* Bottom glass tab bar — always visible, below modal z-lanes */}
       <ScreenTabs
         tabs={screenTabs}
@@ -5370,6 +5391,7 @@ export const EnergyMapCalculator = () => {
           todaySnapshot={todaySnapshot}
           showSwipeHint={!hasSeenSwipeHint && !isAnyModalOpen}
           onDismissSwipeHint={markSwipeHintSeen}
+          onOpenNotifications={openNotificationsModal}
           onOpenSettings={openSettingsModal}
           onOpenLiveHeartRate={openLiveHeartRate}
         />
@@ -5786,6 +5808,20 @@ export const EnergyMapCalculator = () => {
             bodyFatEntryMode === 'edit' ? handleBodyFatEntryDelete : undefined
           }
         />
+      )}
+
+      {(notificationsModal.isOpen || notificationsModal.isClosing) && (
+        <Suspense fallback={null}>
+          <NotificationsModal
+            isOpen={notificationsModal.isOpen}
+            isClosing={notificationsModal.isClosing}
+            userData={userData}
+            onClose={notificationsModal.requestClose}
+            onFieldChange={handleUserDataChange}
+            onOpenNotificationSettings={openNotificationSettingsFromInbox}
+            onNotificationAction={handleNotificationAction}
+          />
+        </Suspense>
       )}
 
       {(settingsModal.isOpen || settingsModal.isClosing) && (
