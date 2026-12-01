@@ -200,7 +200,9 @@ describe('CalorieTargetModal', () => {
       name: 'Calorie target list info',
     });
     expect(popover).toHaveTextContent('±628 kJ');
-    expect(popover).toHaveTextContent('Live Steps');
+    expect(popover).toHaveTextContent('Today’s Steps');
+    expect(popover).toHaveTextContent('Daily Step Target');
+    expect(popover).toHaveTextContent('Average Steps');
     expect(popover).toHaveTextContent('Press and hold');
     expect(popover).toHaveTextContent('Activity & Steps');
     expect(popover).toHaveTextContent('Food & Macros');
@@ -290,5 +292,258 @@ describe('CalorieTargetModal', () => {
       screen.getByRole('button', { name: /Manage Step Ranges/i })
     );
     expect(onManageStepRanges).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  it('stages selection on row click and only applies on Save while Cancel discards changes', () => {
+    const onSelect = vi.fn();
+    const onClose = vi.fn();
+    const { rerender } = renderModal({ onSelect, onClose });
+
+    const tenKButton = screen.getByRole('button', { name: /10k steps/i });
+    const twelveKButton = screen.getByRole('button', { name: /12k steps/i });
+
+    expect(twelveKButton).toHaveAttribute('aria-pressed', 'true');
+    expect(tenKButton).toHaveAttribute('aria-pressed', 'false');
+
+    // Clicking a row stages it without committing or closing.
+    fireEvent.click(tenKButton);
+    expect(tenKButton).toHaveAttribute('aria-pressed', 'true');
+    expect(twelveKButton).toHaveAttribute('aria-pressed', 'false');
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Cancel closes without invoking onSelect.
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    // Reopening resets staged selection back to selectedKey.
+    rerender(
+      <CalorieTargetModal
+        isOpen={false}
+        isClosing={false}
+        onClose={onClose}
+        options={SAMPLE_OPTIONS}
+        selectedKey="step_range:12k"
+        onSelect={onSelect}
+        selectedGoal="aggressive_bulk"
+        selectedDay="training"
+      />
+    );
+    rerender(
+      <CalorieTargetModal
+        isOpen
+        isClosing={false}
+        onClose={onClose}
+        options={SAMPLE_OPTIONS}
+        selectedKey="step_range:12k"
+        onSelect={onSelect}
+        selectedGoal="aggressive_bulk"
+        selectedDay="training"
+      />
+    );
+
+    expect(screen.getByRole('button', { name: /12k steps/i })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    // Selecting 10k and clicking Save commits the option and closes.
+    fireEvent.click(screen.getByRole('button', { name: /10k steps/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onSelect).toHaveBeenCalledWith(SAMPLE_OPTIONS[0]);
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('segments Quick Estimates only when primary step targets are present', () => {
+    const liveOption = {
+      id: 'live_steps',
+      key: 'live_steps',
+      type: 'live_steps',
+      label: "Today's Steps",
+      badge: 'Live',
+      badgeTone: 'live',
+      steps: 9420,
+      targetCalories: 2940,
+      tdee: 2440,
+      difference: 500,
+    };
+    const dailyTargetOption = {
+      id: 'step_goal',
+      key: 'step_goal',
+      type: 'step_goal',
+      label: 'Daily Step Target',
+      steps: 10000,
+      targetCalories: 2965,
+      tdee: 2465,
+      difference: 500,
+    };
+    const averageOptions = [
+      {
+        id: 'average_steps:7d',
+        key: 'average_steps:7d',
+        type: 'average_steps',
+        windowKey: '7d',
+        badge: '7d',
+        label: 'Average Steps',
+        steps: 8500,
+        targetCalories: 2905,
+        tdee: 2405,
+        difference: 500,
+      },
+      {
+        id: 'average_steps:30d',
+        key: 'average_steps:30d',
+        type: 'average_steps',
+        windowKey: '30d',
+        badge: '30d',
+        label: 'Average Steps',
+        steps: 9100,
+        targetCalories: 2925,
+        tdee: 2425,
+        difference: 500,
+      },
+      {
+        id: 'average_steps:12m',
+        key: 'average_steps:12m',
+        type: 'average_steps',
+        windowKey: '12m',
+        badge: '12m',
+        label: 'Average Steps',
+        steps: 9800,
+        targetCalories: 2955,
+        tdee: 2455,
+        difference: 500,
+      },
+    ];
+
+    // Step ranges only -> no Quick Estimates divider.
+    const { rerender } = renderModal({ options: SAMPLE_OPTIONS });
+    expect(
+      screen.queryByRole('separator', { name: 'Quick Estimates' })
+    ).not.toBeInTheDocument();
+
+    // Daily Step Target + Average Steps without Today's Steps -> divider appears and all rows render.
+    const onSelect = vi.fn();
+    rerender(
+      <CalorieTargetModal
+        isOpen
+        isClosing={false}
+        onClose={vi.fn()}
+        options={[dailyTargetOption, ...averageOptions, ...SAMPLE_OPTIONS]}
+        selectedKey="step_range:12k"
+        onSelect={onSelect}
+        selectedGoal="aggressive_bulk"
+        selectedDay="training"
+      />
+    );
+
+    const divider = screen.getByRole('separator', { name: 'Quick Estimates' });
+    expect(divider).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Daily Step Target/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Average Steps\s*7d/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Average Steps\s*30d/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Average Steps\s*12m/i })
+    ).toBeInTheDocument();
+
+    // Selecting Daily Step Target and saving commits that option.
+    fireEvent.click(screen.getByRole('button', { name: /Daily Step Target/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSelect).toHaveBeenCalledWith(dailyTargetOption);
+
+    // Selecting Average Steps 30d and saving commits that option.
+    fireEvent.click(
+      screen.getByRole('button', { name: /Average Steps\s*30d/i })
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSelect).toHaveBeenCalledWith(averageOptions[1]);
+
+    // Today's Steps (with Live badge) + Daily Step Target + Average Steps + Step Ranges ->
+    // pinned items stay within their own section.
+    rerender(
+      <CalorieTargetModal
+        isOpen
+        isClosing={false}
+        onClose={vi.fn()}
+        options={[
+          liveOption,
+          dailyTargetOption,
+          ...averageOptions,
+          ...SAMPLE_OPTIONS,
+        ]}
+        selectedKey="live_steps"
+        onSelect={vi.fn()}
+        selectedGoal="aggressive_bulk"
+        selectedDay="training"
+        pinnedCalorieTargets={['average_steps:30d', 'step_range:12k']}
+      />
+    );
+
+    const separator = screen.getByRole('separator', {
+      name: 'Quick Estimates',
+    });
+    const avg30Button = screen.getByRole('button', {
+      name: /Average Steps\s*30d/i,
+    });
+    const todayButton = screen.getByRole('button', {
+      name: /Today's Steps\s*Live/i,
+    });
+    const dailyTargetButton = screen.getByRole('button', {
+      name: /Daily Step Target/i,
+    });
+    const twelveKButton = screen.getByRole('button', { name: /12k steps/i });
+    const tenKButton = screen.getByRole('button', { name: /10k steps/i });
+
+    const { DOCUMENT_POSITION_FOLLOWING } = window.Node;
+
+    // Pinned Average Steps 30d floats above Today's Steps inside the top section.
+    expect(
+      avg30Button.compareDocumentPosition(todayButton) &
+        DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    // Primary step rows (including Daily Step Target) sit above the Quick Estimates divider.
+    expect(
+      todayButton.compareDocumentPosition(dailyTargetButton) &
+        DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      dailyTargetButton.compareDocumentPosition(separator) &
+        DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    // Pinned 12k step range stays below Quick Estimates divider, above 10k.
+    expect(
+      separator.compareDocumentPosition(twelveKButton) &
+        DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      twelveKButton.compareDocumentPosition(tenKButton) &
+        DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+
+    // Primary options only (no step ranges) -> no dangling Quick Estimates divider.
+    rerender(
+      <CalorieTargetModal
+        isOpen
+        isClosing={false}
+        onClose={vi.fn()}
+        options={[liveOption, dailyTargetOption, ...averageOptions]}
+        selectedKey="live_steps"
+        onSelect={vi.fn()}
+        selectedGoal="aggressive_bulk"
+        selectedDay="training"
+      />
+    );
+    expect(
+      screen.queryByRole('separator', { name: 'Quick Estimates' })
+    ).not.toBeInTheDocument();
   });
 });

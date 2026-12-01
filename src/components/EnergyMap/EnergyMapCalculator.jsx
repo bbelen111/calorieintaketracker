@@ -44,7 +44,10 @@ import {
   sanitizeSessionHeartRateDetails,
 } from '../../utils/calculations/sessionHeartRate.js';
 import { saveLastSelectedCardioType } from '../../utils/data/storage';
-import { resolveClosestStepRange } from '../../utils/calculations/steps';
+import {
+  calculateStepAverages,
+  resolveClosestStepRange,
+} from '../../utils/calculations/steps';
 import { getSettingsParentPage } from '../../utils/settings/settingsNavigation';
 import {
   ScreenTabs,
@@ -845,6 +848,8 @@ export const EnergyMapCalculator = () => {
   const [editingPortionEntry, setEditingPortionEntry] = useState(null);
   const [portionInitialGrams, setPortionInitialGrams] = useState(null);
   const [trackerStepRange, setTrackerStepRange] = useState('12k');
+  const [selectedAverageStepWindow, setSelectedAverageStepWindow] =
+    useState('7d');
   const [selectedCalorieTargetType, setSelectedCalorieTargetType] =
     useState('step_range');
   const [tempMacroRecommendationSplit, setTempMacroRecommendationSplit] =
@@ -2903,6 +2908,61 @@ export const EnergyMapCalculator = () => {
     }
   }, [effectiveTrackerStepRange, trackerStepRange]);
 
+  const averageStepTargets = useMemo(() => {
+    const averages = calculateStepAverages(stepEntries, todayDateKey);
+    return averages.map((entry) => {
+      const details = getRangeDetails(entry.averageSteps);
+      return {
+        id: `average_steps:${entry.windowKey}`,
+        key: `average_steps:${entry.windowKey}`,
+        type: 'average_steps',
+        windowKey: entry.windowKey,
+        badge: entry.windowKey,
+        dayCount: entry.dayCount,
+        label: 'Average Steps',
+        steps: entry.averageSteps,
+        targetCalories: details?.targetCalories ?? 0,
+        tdee: details?.breakdown?.total ?? 0,
+        difference: details?.difference ?? 0,
+      };
+    });
+  }, [getRangeDetails, stepEntries, todayDateKey]);
+
+  const dailyStepTarget = useMemo(() => {
+    const numericGoal = Math.round(Number(stepGoal));
+    if (!Number.isFinite(numericGoal) || numericGoal <= 0) {
+      return null;
+    }
+    const details = getRangeDetails(numericGoal);
+    return {
+      id: 'step_goal',
+      key: 'step_goal',
+      type: 'step_goal',
+      label: 'Daily Step Target',
+      steps: numericGoal,
+      targetCalories: details?.targetCalories ?? 0,
+      tdee: details?.breakdown?.total ?? 0,
+      difference: details?.difference ?? 0,
+    };
+  }, [getRangeDetails, stepGoal]);
+
+  const activeAverageStepTarget = useMemo(() => {
+    if (selectedCalorieTargetType !== 'average_steps') {
+      return null;
+    }
+    return (
+      averageStepTargets.find(
+        (item) => item.windowKey === selectedAverageStepWindow
+      ) ??
+      averageStepTargets[0] ??
+      null
+    );
+  }, [
+    averageStepTargets,
+    selectedAverageStepWindow,
+    selectedCalorieTargetType,
+  ]);
+
   useEffect(() => {
     if (
       selectedCalorieTargetType === 'live_steps' &&
@@ -2912,6 +2972,16 @@ export const EnergyMapCalculator = () => {
       setSelectedCalorieTargetType('step_range');
     }
   }, [healthConnect.status, liveStepData, selectedCalorieTargetType]);
+
+  const effectiveCalorieTargetType =
+    selectedCalorieTargetType === 'live_steps' && liveStepData
+      ? 'live_steps'
+      : selectedCalorieTargetType === 'step_goal' && dailyStepTarget
+        ? 'step_goal'
+        : selectedCalorieTargetType === 'average_steps' &&
+            activeAverageStepTarget
+          ? 'average_steps'
+          : 'step_range';
 
   const trackerRangeData = useMemo(() => {
     if (!effectiveTrackerStepRange) {
@@ -2930,6 +3000,32 @@ export const EnergyMapCalculator = () => {
         steps: liveStepData.stepCount,
         label: `${liveStepData.stepCount.toLocaleString()} live steps`,
         targetCalories: liveStepData.targetCalories,
+      };
+    }
+
+    if (selectedCalorieTargetType === 'step_goal' && dailyStepTarget) {
+      return {
+        type: 'step_goal',
+        id: dailyStepTarget.id,
+        key: dailyStepTarget.key,
+        steps: dailyStepTarget.steps,
+        label: `${dailyStepTarget.steps.toLocaleString()} steps · daily target`,
+        targetCalories: dailyStepTarget.targetCalories,
+      };
+    }
+
+    if (
+      selectedCalorieTargetType === 'average_steps' &&
+      activeAverageStepTarget
+    ) {
+      return {
+        type: 'average_steps',
+        id: activeAverageStepTarget.id,
+        key: activeAverageStepTarget.key,
+        windowKey: activeAverageStepTarget.windowKey,
+        steps: activeAverageStepTarget.steps,
+        label: `${activeAverageStepTarget.steps.toLocaleString()} steps · ${activeAverageStepTarget.windowKey} avg`,
+        targetCalories: activeAverageStepTarget.targetCalories,
       };
     }
 
@@ -2959,6 +3055,8 @@ export const EnergyMapCalculator = () => {
       targetCalories: trackerRangeData.targetCalories ?? 2500,
     };
   }, [
+    activeAverageStepTarget,
+    dailyStepTarget,
     effectiveTrackerStepRange,
     liveStepData,
     selectedCalorieTargetType,
@@ -3004,24 +3102,38 @@ export const EnergyMapCalculator = () => {
       };
     });
 
-    if (!liveStepData) {
-      return stepRangeOptions;
-    }
-
-    return [
-      {
+    const syncedStepOptions = [];
+    if (liveStepData) {
+      syncedStepOptions.push({
         id: 'live_steps',
         key: 'live_steps',
         type: 'live_steps',
-        label: 'Live Steps',
+        label: "Today's Steps",
+        badge: 'Live',
+        badgeTone: 'live',
         steps: liveStepData.stepCount,
         targetCalories: liveStepData.targetCalories ?? 0,
         tdee: liveStepData.breakdown?.total ?? 0,
         difference: liveStepData.difference ?? 0,
-      },
-      ...stepRangeOptions,
-    ];
-  }, [liveStepData, normalizedStepRanges, stepRangeDetailsBySteps]);
+      });
+    }
+
+    if (dailyStepTarget) {
+      syncedStepOptions.push(dailyStepTarget);
+    }
+
+    if (averageStepTargets.length > 0) {
+      syncedStepOptions.push(...averageStepTargets);
+    }
+
+    return [...syncedStepOptions, ...stepRangeOptions];
+  }, [
+    averageStepTargets,
+    dailyStepTarget,
+    liveStepData,
+    normalizedStepRanges,
+    stepRangeDetailsBySteps,
+  ]);
 
   // Auto-save step entries when Health Connect data updates
   useEffect(() => {
@@ -3671,6 +3783,22 @@ export const EnergyMapCalculator = () => {
 
     if (option.type === 'live_steps') {
       setSelectedCalorieTargetType('live_steps');
+      return;
+    }
+
+    if (option.type === 'step_goal') {
+      setSelectedCalorieTargetType('step_goal');
+      return;
+    }
+
+    if (option.type === 'average_steps') {
+      const nextWindow =
+        option.windowKey ??
+        String(option.key ?? option.id ?? '').replace(/^average_steps:/, '');
+      if (nextWindow) {
+        setSelectedAverageStepWindow(nextWindow);
+      }
+      setSelectedCalorieTargetType('average_steps');
       return;
     }
 
@@ -5117,7 +5245,7 @@ export const EnergyMapCalculator = () => {
         selectedDay={selectedDay}
         goals={goals}
         activeStepRange={
-          selectedCalorieTargetType === 'step_range'
+          effectiveCalorieTargetType === 'step_range'
             ? effectiveTrackerStepRange
             : null
         }
@@ -5800,7 +5928,7 @@ export const EnergyMapCalculator = () => {
         isClosing={stepRangesModal.isClosing}
         stepRanges={userData.stepRanges}
         activeStepRange={
-          selectedCalorieTargetType === 'step_range'
+          effectiveCalorieTargetType === 'step_range'
             ? effectiveTrackerStepRange
             : null
         }

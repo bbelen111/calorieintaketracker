@@ -8,6 +8,7 @@ import {
   normalizeFlightsClimbed,
   normalizeSyncedDistanceMeters,
 } from '../../constants/activity/stepBurn.js';
+import { getDateKeyDayDifference, getTodayDateKey } from '../data/dateKeys.js';
 import {
   resolveHeartRateIntensity,
   resolveHeartRateProfile,
@@ -898,4 +899,87 @@ export const resolveClosestStepRange = (ranges, targetRange) => {
   }
 
   return closest;
+};
+
+export const AVERAGE_STEP_WINDOWS = [
+  { key: '7d', label: '7-Day Avg', days: 7 },
+  { key: '30d', label: '30-Day Avg', days: 30 },
+  { key: '12m', label: '12-Month Avg', days: 365 },
+];
+
+/**
+ * Compute daily average step counts across rolling calendar windows ending at
+ * `referenceDateKey` (7d, 30d, 12m). Deduplicates entries by date (latest
+ * entry wins), ignores non-positive/invalid entries and future dates, and omits
+ * windows with no qualifying entries.
+ *
+ * @param {Array<{ date: string, steps: number }>} stepEntries
+ * @param {string} [referenceDateKey] - Anchor date key (`YYYY-MM-DD`).
+ * @returns {Array<{ windowKey: '7d'|'30d'|'12m', label: string, days: number, averageSteps: number, dayCount: number }>}
+ */
+export const calculateStepAverages = (
+  stepEntries,
+  referenceDateKey = getTodayDateKey()
+) => {
+  if (!Array.isArray(stepEntries) || stepEntries.length === 0) {
+    return [];
+  }
+
+  const normalizedReference = normalizeSimpleDateKey(referenceDateKey);
+  if (!normalizedReference) {
+    return [];
+  }
+
+  const stepsByDate = new Map();
+  for (const entry of stepEntries) {
+    const dateKey = normalizeSimpleDateKey(entry?.date);
+    if (!dateKey) {
+      continue;
+    }
+    const rawSteps = Number(entry?.steps);
+    if (!Number.isFinite(rawSteps) || rawSteps <= 0) {
+      continue;
+    }
+    stepsByDate.set(dateKey, Math.round(rawSteps));
+  }
+
+  if (stepsByDate.size === 0) {
+    return [];
+  }
+
+  const datedEntries = [];
+  for (const [dateKey, steps] of stepsByDate.entries()) {
+    const dayDiff = getDateKeyDayDifference(dateKey, normalizedReference);
+    if (dayDiff === null || dayDiff < 0) {
+      continue;
+    }
+    datedEntries.push({ dayDiff, steps });
+  }
+
+  if (datedEntries.length === 0) {
+    return [];
+  }
+
+  const results = [];
+  for (const windowDef of AVERAGE_STEP_WINDOWS) {
+    let sum = 0;
+    let count = 0;
+    for (const item of datedEntries) {
+      if (item.dayDiff < windowDef.days) {
+        sum += item.steps;
+        count += 1;
+      }
+    }
+    if (count > 0) {
+      results.push({
+        windowKey: windowDef.key,
+        label: windowDef.label,
+        days: windowDef.days,
+        averageSteps: Math.round(sum / count),
+        dayCount: count,
+      });
+    }
+  }
+
+  return results;
 };

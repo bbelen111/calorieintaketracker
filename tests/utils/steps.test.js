@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  AVERAGE_STEP_WINDOWS,
   DEFAULT_STEP_RANGES,
   STEP_RANGE_PRESETS,
   areStepRangesEquivalent,
   buildStepRangeLabel,
+  calculateStepAverages,
   compareStepRanges,
   estimateSessionStepsFromCardio,
   findActiveStepRangePreset,
@@ -441,4 +443,75 @@ test('resolveStepDetailsForDay scales synced metrics on overlap and ignores them
   });
   assert.equal(hypothetical.distanceSource, 'estimated');
   assert.equal(hypothetical.flightsClimbed, 0);
+});
+
+test('calculateStepAverages computes 7d, 30d, and 12m rolling calendar averages', () => {
+  assert.deepEqual(
+    AVERAGE_STEP_WINDOWS.map((w) => w.key),
+    ['7d', '30d', '12m']
+  );
+
+  const entries = [
+    { date: '2026-12-01', steps: 10000 }, // dayDiff 0 -> 7d, 30d, 12m
+    { date: '2026-11-28', steps: 8000 }, // dayDiff 3 -> 7d, 30d, 12m
+    { date: '2026-11-25', steps: 6000 }, // dayDiff 6 -> 7d, 30d, 12m (inclusive edge of 7d)
+    { date: '2026-11-24', steps: 14000 }, // dayDiff 7 -> 30d, 12m (excluded from 7d)
+    { date: '2026-11-02', steps: 12000 }, // dayDiff 29 -> 30d, 12m (inclusive edge of 30d)
+    { date: '2026-11-01', steps: 4000 }, // dayDiff 30 -> 12m only (excluded from 30d)
+    { date: '2025-12-02', steps: 16000 }, // dayDiff 364 -> 12m (inclusive edge of 12m)
+    { date: '2025-12-01', steps: 50000 }, // dayDiff 365 -> outside 12m
+    { date: '2026-12-02', steps: 99999 }, // future date -> ignored
+  ];
+
+  const averages = calculateStepAverages(entries, '2026-12-01');
+  assert.deepEqual(
+    averages.map((item) => ({
+      windowKey: item.windowKey,
+      averageSteps: item.averageSteps,
+      dayCount: item.dayCount,
+    })),
+    [
+      // 7d: (10000 + 8000 + 6000) / 3 = 8000
+      { windowKey: '7d', averageSteps: 8000, dayCount: 3 },
+      // 30d: (10000 + 8000 + 6000 + 14000 + 12000) / 5 = 10000
+      { windowKey: '30d', averageSteps: 10000, dayCount: 5 },
+      // 12m: (10000 + 8000 + 6000 + 14000 + 12000 + 4000 + 16000) / 7 = 10000
+      { windowKey: '12m', averageSteps: 10000, dayCount: 7 },
+    ]
+  );
+});
+
+test('calculateStepAverages omits empty windows, deduplicates by date, and ignores invalid entries', () => {
+  assert.deepEqual(calculateStepAverages([], '2026-12-01'), []);
+  assert.deepEqual(calculateStepAverages(null, '2026-12-01'), []);
+  assert.deepEqual(
+    calculateStepAverages([{ date: '2026-12-01', steps: 5000 }], 'bad-date'),
+    []
+  );
+
+  // Entries only in 30d & 12m (none in last 7d), plus duplicate/invalid entries
+  const averages = calculateStepAverages(
+    [
+      { date: '2026-11-15', steps: 6000 },
+      { date: '2026-11-15', steps: 9000 }, // latest duplicate wins
+      { date: '2026-11-10', steps: 11000 },
+      { date: '2026-12-01', steps: 0 }, // non-positive ignored
+      { date: '2026-11-30', steps: -500 }, // negative ignored
+      { date: '2026-11-29', steps: Number.NaN }, // NaN ignored
+      { date: 'invalid', steps: 8000 },
+    ],
+    '2026-12-01'
+  );
+
+  assert.deepEqual(
+    averages.map((item) => ({
+      windowKey: item.windowKey,
+      averageSteps: item.averageSteps,
+      dayCount: item.dayCount,
+    })),
+    [
+      { windowKey: '30d', averageSteps: 10000, dayCount: 2 },
+      { windowKey: '12m', averageSteps: 10000, dayCount: 2 },
+    ]
+  );
 });

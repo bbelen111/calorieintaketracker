@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Activity, Flame, Footprints, Info, Pin, X } from 'lucide-react';
+import { Activity, Flame, Footprints, Info, Pin, Save, X } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
 import { ModalShell } from '../../common/ModalShell';
 import { goals as baseGoals } from '../../../../constants/goals/goals';
@@ -14,6 +14,57 @@ import {
 } from '../../../../utils/calculations/dayLedgerPresentation';
 
 const LONG_PRESS_DURATION = 650;
+
+const isPrimaryStepOption = (option) => {
+  const type = option?.type;
+  if (
+    type === 'live_steps' ||
+    type === 'step_goal' ||
+    type === 'average_steps'
+  ) {
+    return true;
+  }
+  const key = String(option?.key ?? option?.id ?? '').trim();
+  return (
+    key === 'live_steps' ||
+    key === 'step_goal' ||
+    key.startsWith('average_steps:')
+  );
+};
+
+const isLiveStepOption = (option) =>
+  option?.badgeTone === 'live' ||
+  option?.type === 'live_steps' ||
+  option?.key === 'live_steps';
+
+const getOptionBadge = (option) => {
+  if (option?.badge) {
+    return String(option.badge);
+  }
+  if (option?.windowKey) {
+    return String(option.windowKey);
+  }
+  if (isLiveStepOption(option)) {
+    return 'Live';
+  }
+  return null;
+};
+
+const sortWithPinnedFirst = (items, pinnedIds) => {
+  if (!Array.isArray(items) || items.length === 0) {
+    return [];
+  }
+  return [...items].sort((a, b) => {
+    const aId = String(a?.id ?? a?.key ?? '').trim();
+    const bId = String(b?.id ?? b?.key ?? '').trim();
+    const aIsPinned = pinnedIds.includes(aId);
+    const bIsPinned = pinnedIds.includes(bId);
+
+    if (aIsPinned && !bIsPinned) return -1;
+    if (!aIsPinned && bIsPinned) return 1;
+    return 0;
+  });
+};
 
 const formatStepsLabel = (value) => {
   if (value === null || value === undefined) return '';
@@ -36,6 +87,7 @@ export const CalorieTargetModal = ({
   isOpen,
   isClosing,
   onClose,
+  onCancel,
   options = [],
   selectedKey,
   onSelect,
@@ -50,13 +102,23 @@ export const CalorieTargetModal = ({
   const units = useUnits();
   const reduceMotion = useReducedMotionPreference();
   const [isInfoOpen, setIsInfoOpen] = useState(false);
+  const [draftSelectedKey, setDraftSelectedKey] = useState(selectedKey ?? null);
   const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+  const [prevSelectedKey, setPrevSelectedKey] = useState(selectedKey ?? null);
+
   if (prevIsOpen !== isOpen) {
     setPrevIsOpen(isOpen);
-    if (!isOpen && isInfoOpen) {
+    if (isOpen) {
+      setDraftSelectedKey(selectedKey ?? null);
+      setPrevSelectedKey(selectedKey ?? null);
+    } else if (isInfoOpen) {
       setIsInfoOpen(false);
     }
+  } else if (prevSelectedKey !== (selectedKey ?? null)) {
+    setPrevSelectedKey(selectedKey ?? null);
+    setDraftSelectedKey(selectedKey ?? null);
   }
+
   const [longPressingId, setLongPressingId] = useState(null);
   const longPressTimerRef = useRef(null);
   const skipNextClickRef = useRef(false);
@@ -103,22 +165,46 @@ export const CalorieTargetModal = ({
   const resolvedTogglePinnedCalorieTarget =
     onTogglePinnedCalorieTarget ?? togglePinnedCalorieTarget;
 
-  const displayOptions = useMemo(() => {
+  const { trackedOptions, quickEstimateOptions } = useMemo(() => {
     const pinned = Array.isArray(resolvedPinnedCalorieTargets)
       ? resolvedPinnedCalorieTargets
       : [];
+    const tracked = [];
+    const quick = [];
 
-    return [...options].sort((a, b) => {
-      const aId = String(a?.id ?? a?.key ?? '').trim();
-      const bId = String(b?.id ?? b?.key ?? '').trim();
-      const aIsPinned = pinned.includes(aId);
-      const bIsPinned = pinned.includes(bId);
-
-      if (aIsPinned && !bIsPinned) return -1;
-      if (!aIsPinned && bIsPinned) return 1;
-      return 0;
+    options.forEach((option) => {
+      if (isPrimaryStepOption(option)) {
+        tracked.push(option);
+      } else {
+        quick.push(option);
+      }
     });
+
+    return {
+      trackedOptions: sortWithPinnedFirst(tracked, pinned),
+      quickEstimateOptions: sortWithPinnedFirst(quick, pinned),
+    };
   }, [options, resolvedPinnedCalorieTargets]);
+
+  const hasAnyOptions =
+    trackedOptions.length > 0 || quickEstimateOptions.length > 0;
+  const showQuickEstimatesDivider =
+    trackedOptions.length > 0 && quickEstimateOptions.length > 0;
+
+  const effectiveSelectedKey = useMemo(() => {
+    if (options.some((option) => option.key === draftSelectedKey)) {
+      return draftSelectedKey;
+    }
+    if (options.some((option) => option.key === selectedKey)) {
+      return selectedKey;
+    }
+    return options[0]?.key ?? null;
+  }, [draftSelectedKey, options, selectedKey]);
+
+  const selectedOption = useMemo(
+    () => options.find((option) => option.key === effectiveSelectedKey) ?? null,
+    [effectiveSelectedKey, options]
+  );
 
   useEffect(() => {
     return () => {
@@ -158,14 +244,26 @@ export const CalorieTargetModal = ({
     }
   };
 
-  const handleSelect = (option) => {
+  const handleStageOption = (option) => {
     if (skipNextClickRef.current) {
       skipNextClickRef.current = false;
       return;
     }
 
     setIsInfoOpen(false);
-    onSelect?.(option);
+    setDraftSelectedKey(option?.key ?? null);
+  };
+
+  const handleCancel = () => {
+    setIsInfoOpen(false);
+    (onCancel ?? onClose)?.();
+  };
+
+  const handleSave = () => {
+    setIsInfoOpen(false);
+    if (selectedOption) {
+      onSelect?.(selectedOption);
+    }
     onClose?.();
   };
 
@@ -197,11 +295,117 @@ export const CalorieTargetModal = ({
         transition: { duration: 0.14 },
       };
 
+  const renderOptionRow = (option) => {
+    const isSelected = option.key === effectiveSelectedKey;
+    const optionId = String(option.id ?? option.key ?? '').trim();
+    const isPinned = resolvedPinnedCalorieTargets.includes(optionId);
+    const isLongPressing = longPressingId === optionId;
+    const badge = getOptionBadge(option);
+    const isLiveBadge = isLiveStepOption(option);
+    const baseSurfaceClass = isSelected
+      ? 'border-primary bg-primary'
+      : isPinned || isLongPressing
+        ? 'border-accent-blue bg-surface-highlight/50 md:hover:bg-surface-highlight/80'
+        : 'border-border/50 bg-surface-highlight/50 md:hover:bg-surface-highlight/80';
+    const { range: targetRange } = judgeIntakeAgainstTarget({
+      targetCalories: option.targetCalories,
+      tolerance: resolvedTolerance,
+    });
+    const targetRangeText = targetRange
+      ? formatIntakeRange(targetRange, units)
+      : null;
+
+    return (
+      <button
+        key={option.key}
+        type="button"
+        aria-pressed={isSelected}
+        onClick={() => handleStageOption(option)}
+        onPointerDown={(event) => handlePressStart(optionId, event)}
+        onPointerUp={() => handlePressEnd(false)}
+        onPointerLeave={() => handlePressEnd(true)}
+        onPointerCancel={() => handlePressEnd(true)}
+        className={`relative w-full rounded-xl border px-3 py-3 text-left transition-all focus-ring ${baseSurfaceClass} ${
+          isLongPressing ? 'scale-[0.98]' : 'pressable-card'
+        }`}
+      >
+        {isPinned && (
+          <div
+            className={`absolute top-2 right-2 w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-primary-foreground' : 'bg-accent-blue'}`}
+          />
+        )}
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p
+              className={`font-semibold text-sm flex items-center gap-1.5 ${
+                isSelected ? 'text-primary-foreground' : 'text-foreground'
+              }`}
+            >
+              <span>{option.label}</span>
+              {badge && (
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums ${
+                    isSelected
+                      ? 'bg-primary-foreground/20 text-primary-foreground'
+                      : isLiveBadge
+                        ? 'border border-accent-green/30 bg-accent-green/12 text-accent-green'
+                        : 'border border-accent-blue/25 bg-accent-blue/10 text-accent-blue'
+                  }`}
+                >
+                  {isLiveBadge && (
+                    <span
+                      aria-hidden="true"
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        isSelected ? 'bg-primary-foreground' : 'bg-accent-green'
+                      } ${reduceMotion ? '' : 'animate-pulse'}`}
+                    />
+                  )}
+                  {badge}
+                </span>
+              )}
+            </p>
+            <p
+              className={`text-xs mt-0.5 tabular-nums ${isSelected ? 'text-primary-foreground/90' : 'text-muted'}`}
+            >
+              {formatStepsLabel(option.steps)}
+            </p>
+          </div>
+          <div className="shrink-0 text-right">
+            <p className="flex items-baseline justify-end gap-1.5 whitespace-nowrap">
+              {targetRangeText && (
+                <span
+                  data-testid="calorie-target-range"
+                  className={`text-xs font-normal tabular-nums ${
+                    isSelected ? 'text-primary-foreground/85' : 'text-muted'
+                  }`}
+                >
+                  ({targetRangeText})
+                </span>
+              )}
+              <span
+                className={`text-lg font-bold tabular-nums ${
+                  isSelected ? 'text-primary-foreground' : 'text-foreground'
+                }`}
+              >
+                {units.energy.value(option.targetCalories || 0)}
+              </span>
+            </p>
+            <p
+              className={`text-xs mt-0.5 tabular-nums ${isSelected ? 'text-primary-foreground/90' : 'text-muted'}`}
+            >
+              {formatTdeeLabel(option.tdee, option.difference, units.energy)}
+            </p>
+          </div>
+        </div>
+      </button>
+    );
+  };
+
   return (
     <ModalShell
       isOpen={isOpen}
       isClosing={isClosing}
-      onClose={onClose}
+      onClose={handleCancel}
       contentClassName="w-full md:max-w-md p-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 mb-4">
@@ -325,12 +529,19 @@ export const CalorieTargetModal = ({
                           TDEE
                         </span>{' '}
                         line shows today’s estimated burn for that step count
-                        (or{' '}
+                        (including{' '}
                         <span className="text-foreground font-medium">
-                          Live Steps
+                          Today’s Steps
+                        </span>
+                        ,{' '}
+                        <span className="text-foreground font-medium">
+                          Daily Step Target
+                        </span>
+                        , and{' '}
+                        <span className="text-foreground font-medium">
+                          Average Steps
                         </span>{' '}
-                        when health sync is connected), plus your goal’s
-                        adjustment.
+                        from your step history), plus your goal’s adjustment.
                       </span>
                     </li>
                     <li className="flex items-start gap-2">
@@ -343,7 +554,7 @@ export const CalorieTargetModal = ({
                         <span className="text-foreground font-medium">
                           Press and hold
                         </span>{' '}
-                        any row to pin or unpin it at the top of the list.
+                        any row to pin or unpin it at the top of its section.
                       </span>
                     </li>
                   </ul>
@@ -372,7 +583,7 @@ export const CalorieTargetModal = ({
       </div>
 
       <div className="space-y-2 max-h-[60vh] overflow-y-auto">
-        {displayOptions.length === 0 ? (
+        {!hasAnyOptions ? (
           <div className="rounded-xl border border-dashed border-border bg-surface-highlight/30 px-4 py-6 text-center">
             <Footprints
               size={20}
@@ -397,107 +608,44 @@ export const CalorieTargetModal = ({
             )}
           </div>
         ) : (
-          displayOptions.map((option) => {
-            const isSelected = option.key === selectedKey;
-            const optionId = String(option.id ?? option.key ?? '').trim();
-            const isPinned = resolvedPinnedCalorieTargets.includes(optionId);
-            const isLongPressing = longPressingId === optionId;
-            const baseSurfaceClass = isSelected
-              ? 'border-primary bg-primary'
-              : isPinned || isLongPressing
-                ? 'border-accent-blue bg-surface-highlight/50 md:hover:bg-surface-highlight/80'
-                : 'border-border/50 bg-surface-highlight/50 md:hover:bg-surface-highlight/80';
-            const { range: targetRange } = judgeIntakeAgainstTarget({
-              targetCalories: option.targetCalories,
-              tolerance: resolvedTolerance,
-            });
-            const targetRangeText = targetRange
-              ? formatIntakeRange(targetRange, units)
-              : null;
+          <>
+            {trackedOptions.map(renderOptionRow)}
 
-            return (
-              <button
-                key={option.key}
-                type="button"
-                onClick={() => handleSelect(option)}
-                onPointerDown={(event) => handlePressStart(optionId, event)}
-                onPointerUp={() => handlePressEnd(false)}
-                onPointerLeave={() => handlePressEnd(true)}
-                onPointerCancel={() => handlePressEnd(true)}
-                className={`relative w-full rounded-xl border px-3 py-3 text-left transition-all focus-ring ${baseSurfaceClass} ${
-                  isLongPressing ? 'scale-[0.98]' : 'pressable-card'
-                }`}
+            {showQuickEstimatesDivider && (
+              <div
+                role="separator"
+                aria-label="Quick Estimates"
+                className="flex items-center gap-2 pt-2 pb-1"
               >
-                {isPinned && (
-                  <div
-                    className={`absolute top-2 right-2 w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-primary-foreground' : 'bg-accent-blue'}`}
-                  />
-                )}
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p
-                      className={`font-semibold text-sm flex items-center gap-1.5 ${
-                        isSelected
-                          ? 'text-primary-foreground'
-                          : 'text-foreground'
-                      }`}
-                    >
-                      <span>{option.label}</span>
-                    </p>
-                    <p
-                      className={`text-xs mt-0.5 tabular-nums ${isSelected ? 'text-primary-foreground/90' : 'text-muted'}`}
-                    >
-                      {formatStepsLabel(option.steps)}
-                    </p>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <p className="flex items-baseline justify-end gap-1.5 whitespace-nowrap">
-                      {targetRangeText && (
-                        <span
-                          data-testid="calorie-target-range"
-                          className={`text-xs font-normal tabular-nums ${
-                            isSelected
-                              ? 'text-primary-foreground/85'
-                              : 'text-muted'
-                          }`}
-                        >
-                          ({targetRangeText})
-                        </span>
-                      )}
-                      <span
-                        className={`text-lg font-bold tabular-nums ${
-                          isSelected
-                            ? 'text-primary-foreground'
-                            : 'text-foreground'
-                        }`}
-                      >
-                        {units.energy.value(option.targetCalories || 0)}
-                      </span>
-                    </p>
-                    <p
-                      className={`text-xs mt-0.5 tabular-nums ${isSelected ? 'text-primary-foreground/90' : 'text-muted'}`}
-                    >
-                      {formatTdeeLabel(
-                        option.tdee,
-                        option.difference,
-                        units.energy
-                      )}
-                    </p>
-                  </div>
-                </div>
-              </button>
-            );
-          })
+                <div className="h-px flex-1 bg-border/60" />
+                <span className="text-muted text-[11px] font-semibold uppercase tracking-wider">
+                  Quick Estimates
+                </span>
+                <div className="h-px flex-1 bg-border/60" />
+              </div>
+            )}
+
+            {quickEstimateOptions.map(renderOptionRow)}
+          </>
         )}
       </div>
 
-      <div className="mt-4">
+      <div className="flex gap-2 md:gap-3 mt-4">
         <button
           type="button"
-          onClick={onClose}
-          className="w-full px-4 py-3 rounded-lg bg-surface-highlight text-foreground transition-all press-feedback focus-ring md:hover:bg-surface"
+          onClick={handleCancel}
+          className="flex-1 px-4 py-3 rounded-lg bg-surface-highlight text-foreground font-medium transition-all active:scale-95 press-feedback focus-ring md:hover:bg-surface-highlight/80"
         >
-          Close
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={!selectedOption}
+          className="flex-1 px-4 py-3 rounded-lg bg-primary text-primary-foreground font-medium flex items-center justify-center gap-2 transition-all active:scale-95 press-feedback focus-ring md:hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <Save size={18} aria-hidden="true" />
+          Save
         </button>
       </div>
     </ModalShell>
