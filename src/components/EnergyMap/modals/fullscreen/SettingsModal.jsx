@@ -332,6 +332,9 @@ export const SettingsModal = ({
   calorieTargetCalories,
   calorieTargetLabel,
   isGoalLocked,
+  onOpenBmrInfo,
+  onOpenGoalInfo,
+  onOpenNeatInfo,
   onOpenTefInfo,
   onOpenAdaptiveThermogenesisInfo,
   onOpenEpocInfo,
@@ -395,10 +398,15 @@ export const SettingsModal = ({
         macroPicker: onMacroPickerClick,
         clearCachedFoods: onClearCachedFoodsClick,
       },
-      info: actions?.info ?? {
-        tef: onOpenTefInfo,
-        adaptiveThermogenesis: onOpenAdaptiveThermogenesisInfo,
-        epoc: onOpenEpocInfo,
+      info: {
+        bmr: actions?.info?.bmr ?? onOpenBmrInfo,
+        goal: actions?.info?.goal ?? onOpenGoalInfo,
+        neat: actions?.info?.neat ?? onOpenNeatInfo,
+        tef: actions?.info?.tef ?? onOpenTefInfo,
+        adaptiveThermogenesis:
+          actions?.info?.adaptiveThermogenesis ??
+          onOpenAdaptiveThermogenesisInfo,
+        epoc: actions?.info?.epoc ?? onOpenEpocInfo,
       },
       lifecycle: actions?.lifecycle ?? {
         cancel: onCancel,
@@ -429,7 +437,10 @@ export const SettingsModal = ({
       onManageBodyFatClick,
       onManageWeightClick,
       onOpenAdaptiveThermogenesisInfo,
+      onOpenBmrInfo,
       onOpenEpocInfo,
+      onOpenGoalInfo,
+      onOpenNeatInfo,
       onOpenTefInfo,
       onNavigate,
       onRequestBack,
@@ -639,6 +650,9 @@ export const SettingsModal = ({
           }
           onOpenMacroPicker={resolvedActions.openers.macroPicker}
           onClearCachedFoods={resolvedActions.openers.clearCachedFoods}
+          onOpenBmrInfo={resolvedActions.info.bmr}
+          onOpenGoalInfo={resolvedActions.info.goal}
+          onOpenNeatInfo={resolvedActions.info.neat}
           onOpenTefInfo={resolvedActions.info.tef}
           onOpenAdaptiveThermogenesisInfo={
             resolvedActions.info.adaptiveThermogenesis
@@ -739,6 +753,9 @@ const SettingsPageContent = ({
   onOpenCalorieTargetPicker,
   onOpenMacroPicker,
   onClearCachedFoods,
+  onOpenBmrInfo,
+  onOpenGoalInfo,
+  onOpenNeatInfo,
   onOpenTefInfo,
   onOpenAdaptiveThermogenesisInfo,
   onOpenEpocInfo,
@@ -776,6 +793,7 @@ const SettingsPageContent = ({
         <ProfileSection
           units={units}
           userData={userData}
+          bmr={bmr}
           displayedWeight={displayedWeight}
           lastLoggedLabel={lastLoggedLabel}
           displayedBodyFat={displayedBodyFat}
@@ -786,6 +804,7 @@ const SettingsPageContent = ({
           onOpenHeightPicker={onOpenHeightPicker}
           onOpenWeightManager={onOpenWeightManager}
           onOpenBodyFatManager={onOpenBodyFatManager}
+          onOpenBmrInfo={onOpenBmrInfo}
         />
       )}
 
@@ -851,6 +870,7 @@ const SettingsPageContent = ({
           bmr={bmr}
           onFieldChange={onFieldChange}
           onDailyActivityClick={onDailyActivityClick}
+          onOpenNeatInfo={onOpenNeatInfo}
           onOpenStepGoalPicker={onOpenStepGoalPicker}
           onOpenStepLengthPicker={onOpenStepLengthPicker}
           onOpenStepRanges={onOpenStepRanges}
@@ -867,6 +887,7 @@ const SettingsPageContent = ({
           goalDurationDays={goalDurationDays}
           onFieldChange={onFieldChange}
           onOpenGoalPicker={onOpenGoalPicker}
+          onOpenGoalInfo={onOpenGoalInfo}
           onOpenCalorieTargetPicker={onOpenCalorieTargetPicker}
           onOpenMacroPicker={onOpenMacroPicker}
           onClearCachedFoods={onClearCachedFoods}
@@ -1096,6 +1117,7 @@ const SettingToggleCard = ({
 
 const ProfileSection = ({
   userData,
+  bmr,
   displayedWeight,
   lastLoggedLabel,
   displayedBodyFat,
@@ -1106,6 +1128,7 @@ const ProfileSection = ({
   onOpenHeightPicker,
   onOpenWeightManager,
   onOpenBodyFatManager,
+  onOpenBmrInfo,
   units,
 }) => (
   <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
@@ -1199,6 +1222,21 @@ const ProfileSection = ({
       >
         {units.height.format(sanitizeHeight(userData.height))}
       </PickerButton>
+    </div>
+
+    <div>
+      <SettingLabel>BMR</SettingLabel>
+      <button
+        type="button"
+        onClick={() => onOpenBmrInfo?.()}
+        aria-label="Open BMR info"
+        className="w-full bg-surface-highlight text-foreground px-4 py-3 rounded-lg border border-border transition-all text-left focus-ring md:hover:border-muted/50 flex items-center justify-between gap-3 pressable-inline"
+      >
+        <span className="font-medium text-base tabular-nums">
+          {Number.isFinite(bmr) ? `${units.energy.format(bmr)}/day` : '—'}
+        </span>
+        <Info size={16} className="text-muted shrink-0" aria-hidden="true" />
+      </button>
     </div>
   </div>
 );
@@ -2261,6 +2299,7 @@ const DailyActivitySection = ({
   bmr,
   onFieldChange,
   onDailyActivityClick,
+  onOpenNeatInfo,
   onOpenStepGoalPicker,
   onOpenStepLengthPicker,
   onOpenStepRanges,
@@ -2307,7 +2346,17 @@ const DailyActivitySection = ({
   return (
     <div className="space-y-6">
       <div>
-        <SettingLabel>Daily NEAT (Non-Exercise Activity)</SettingLabel>
+        <div className="mb-2">
+          <button
+            type="button"
+            onClick={() => onOpenNeatInfo?.()}
+            className="inline-flex items-center gap-1.5 text-foreground/80 text-sm md:hover:text-foreground transition-colors focus-ring rounded-md px-1 pressable-inline"
+            aria-label="About Daily NEAT"
+          >
+            <span>Daily NEAT (Non-Exercise Activity)</span>
+            <Info size={14} aria-hidden="true" />
+          </button>
+        </div>
         <p className="text-muted text-xs mb-2">
           Everyday movement excluding steps (standing, posture, fidgeting,
           chores). Steps are counted separately below.
@@ -2446,6 +2495,7 @@ const FoodNutritionSection = ({
   goalDurationDays = null,
   onFieldChange,
   onOpenGoalPicker,
+  onOpenGoalInfo,
   onOpenCalorieTargetPicker,
   onOpenMacroPicker,
   onClearCachedFoods,
@@ -2522,7 +2572,17 @@ const FoodNutritionSection = ({
   return (
     <div className="space-y-6">
       <div>
-        <SettingLabel>Goal</SettingLabel>
+        <div className="mb-2">
+          <button
+            type="button"
+            onClick={() => onOpenGoalInfo?.()}
+            className="inline-flex items-center gap-1.5 text-foreground/80 text-sm md:hover:text-foreground transition-colors focus-ring rounded-md px-1 pressable-inline"
+            aria-label="About goals"
+          >
+            <span>Goal</span>
+            <Info size={14} aria-hidden="true" />
+          </button>
+        </div>
         <button
           type="button"
           onClick={isGoalLocked ? undefined : () => onOpenGoalPicker?.()}

@@ -20,6 +20,10 @@ export const CalorieBreakdownModal = ({
   difference,
   dateKey,
   onOpenBmrInfo,
+  onOpenNeatInfo,
+  onOpenStepsInfo,
+  onOpenTrainingInfo,
+  onOpenCardioInfo,
   onOpenTefInfo,
   onOpenAdaptiveThermogenesisInfo,
   onOpenEpocInfo,
@@ -350,6 +354,9 @@ export const CalorieBreakdownModal = ({
                 {formatPercent(effectiveActivityMultiplier)}
               </p>
             )}
+            {typeof onOpenNeatInfo === 'function' && (
+              <LearnMoreButton onClick={onOpenNeatInfo} />
+            )}
           </BreakdownItem>
 
           <BreakdownItem
@@ -409,6 +416,9 @@ export const CalorieBreakdownModal = ({
                 cardio = {formatWhole(remainingEstimatedSteps)} remaining steps.
               </p>
             )}
+            {typeof onOpenStepsInfo === 'function' && (
+              <LearnMoreButton onClick={onOpenStepsInfo} />
+            )}
           </BreakdownItem>
 
           <BreakdownItem
@@ -466,6 +476,9 @@ export const CalorieBreakdownModal = ({
                   : 'Rest day — no training calories.'}
               </p>
             )}
+            {typeof onOpenTrainingInfo === 'function' && (
+              <LearnMoreButton onClick={onOpenTrainingInfo} />
+            )}
           </BreakdownItem>
 
           <BreakdownItem
@@ -511,6 +524,9 @@ export const CalorieBreakdownModal = ({
               <p className="text-muted text-xs mt-2">
                 No cardio sessions logged.
               </p>
+            )}
+            {typeof onOpenCardioInfo === 'function' && (
+              <LearnMoreButton onClick={onOpenCardioInfo} />
             )}
           </BreakdownItem>
 

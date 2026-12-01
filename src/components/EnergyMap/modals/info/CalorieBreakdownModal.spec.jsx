@@ -171,4 +171,36 @@ describe('CalorieBreakdownModal', () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/Stride length/i)).toBeNull();
   });
+
+  it('opens NEAT, Steps, Training, and Cardio info modals from their Learn more buttons', async () => {
+    const user = userEvent.setup();
+    const onOpenNeatInfo = vi.fn();
+    const onOpenStepsInfo = vi.fn();
+    const onOpenTrainingInfo = vi.fn();
+    const onOpenCardioInfo = vi.fn();
+
+    renderModal({
+      onOpenNeatInfo,
+      onOpenStepsInfo,
+      onOpenTrainingInfo,
+      onOpenCardioInfo,
+    });
+
+    const sections = [
+      [/^NEAT \(/i, onOpenNeatInfo],
+      [/^Steps \(/i, onOpenStepsInfo],
+      [/^Training/i, onOpenTrainingInfo],
+      [/^Cardio/i, onOpenCardioInfo],
+    ];
+
+    for (const [buttonName, handler] of sections) {
+      const toggle = screen.getByRole('button', { name: buttonName });
+      await user.click(toggle);
+      const container = toggle.closest('div');
+      const learnMore = container.querySelector('button:not([aria-expanded])');
+      expect(learnMore).not.toBeNull();
+      await user.click(learnMore);
+      expect(handler).toHaveBeenCalledTimes(1);
+    }
+  });
 });

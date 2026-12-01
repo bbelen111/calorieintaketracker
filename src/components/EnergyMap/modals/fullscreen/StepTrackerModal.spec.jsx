@@ -174,4 +174,15 @@ describe('StepTrackerModal selection card', () => {
     await user.click(bars[bars.length - 2]);
     expect(within(card).queryByText(/floor/i)).toBeNull();
   });
+
+  it('opens StepsInfoModal from the top-right info icon', async () => {
+    const user = userEvent.setup();
+    const onOpenStepsInfo = vi.fn();
+    renderModal({ onOpenStepsInfo });
+
+    await user.click(
+      screen.getByRole('button', { name: 'About step calories' })
+    );
+    expect(onOpenStepsInfo).toHaveBeenCalledTimes(1);
+  });
 });

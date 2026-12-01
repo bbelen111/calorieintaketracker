@@ -44,6 +44,7 @@ const SettingsHarness = ({
   onFieldChange = vi.fn(),
   onDailyActivityClick = vi.fn(),
   openers = {},
+  info = {},
   stepSync = null,
   calorieTargetCalories = 2500,
   calorieTargetLabel = '12k steps',
@@ -93,9 +94,13 @@ const SettingsHarness = ({
           ...openers,
         },
         info: {
+          bmr: vi.fn(),
+          goal: vi.fn(),
+          neat: vi.fn(),
           tef: vi.fn(),
           adaptiveThermogenesis: vi.fn(),
           epoc: vi.fn(),
+          ...info,
         },
         lifecycle: { cancel: onCancel },
         navigation: {
@@ -1446,5 +1451,46 @@ describe('SettingsModal Notifications page', () => {
       screen.getByRole('button', { name: 'Send test notification' })
     );
     expect(await screen.findByRole('status')).toHaveTextContent(/Preview sent/);
+  });
+
+  it('shows minimal BMR button in Profile & Health and opens BmrInfoModal on press', async () => {
+    const user = userEvent.setup();
+    const onOpenBmrInfo = vi.fn();
+    render(<SettingsHarness info={{ bmr: onOpenBmrInfo }} />);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Open Profile & Health' })
+    );
+
+    const bmrButton = screen.getByRole('button', { name: 'Open BMR info' });
+    expect(bmrButton).toHaveTextContent('1,800 kcal/day');
+    await user.click(bmrButton);
+    expect(onOpenBmrInfo).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens NeatInfoModal from the Daily NEAT header info button in Activity & Steps', async () => {
+    const user = userEvent.setup();
+    const onOpenNeatInfo = vi.fn();
+    render(<SettingsHarness info={{ neat: onOpenNeatInfo }} />);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Open Activity & Steps' })
+    );
+
+    await user.click(screen.getByRole('button', { name: 'About Daily NEAT' }));
+    expect(onOpenNeatInfo).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens GoalInfoModal from the Goal header info button in Food & Macros', async () => {
+    const user = userEvent.setup();
+    const onOpenGoalInfo = vi.fn();
+    render(<SettingsHarness info={{ goal: onOpenGoalInfo }} />);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Open Food & Macros' })
+    );
+
+    await user.click(screen.getByRole('button', { name: 'About goals' }));
+    expect(onOpenGoalInfo).toHaveBeenCalledTimes(1);
   });
 });

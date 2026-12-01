@@ -67,6 +67,7 @@ export const HomeScreen = memo(function HomeScreen({
   selectedGoal,
   isGoalLocked,
   onGoalClick,
+  onOpenGoalInfo,
   onOpenActivePhase,
   onStartPhase,
   bodyFatTrackingEnabled,
@@ -908,6 +909,7 @@ export const HomeScreen = memo(function HomeScreen({
         dailySnapshots={resolvedUserData?.dailySnapshots}
         onTargetTolerance={onTargetTolerance}
         onGoalClick={onGoalClick}
+        onOpenGoalInfo={onOpenGoalInfo}
         onOpenActivePhase={onOpenActivePhase}
         onStartPhase={onStartPhase}
         showPhasePrompt={resolvedUserData?.homePhasePromptEnabled !== false}

@@ -3,6 +3,7 @@ import {
   AlertCircle,
   ChevronRight,
   Flame,
+  Info,
   Lock,
   Minus,
   Target,
@@ -583,6 +584,7 @@ export const GoalPlanCard = ({
   dailySnapshots,
   onTargetTolerance,
   onGoalClick,
+  onOpenGoalInfo,
   onOpenActivePhase,
   onStartPhase,
   showPhasePrompt = true,
@@ -664,10 +666,22 @@ export const GoalPlanCard = ({
       data-state={model.state}
       className="bg-surface rounded-2xl p-6 border border-border shadow-lg"
     >
-      <h2 className="text-xl font-bold text-foreground mb-4 flex items-center gap-2">
-        <Target className="text-accent-blue" size={24} aria-hidden="true" />
-        Your Goal
-      </h2>
+      <div className="flex items-center justify-between gap-2 mb-4">
+        <h2 className="text-xl font-bold text-foreground flex items-center gap-2">
+          <Target className="text-accent-blue" size={24} aria-hidden="true" />
+          Your Goal
+        </h2>
+        {typeof onOpenGoalInfo === 'function' && (
+          <button
+            type="button"
+            onClick={onOpenGoalInfo}
+            aria-label="About goals"
+            className="-m-1.5 p-1.5 rounded-md text-muted md:hover:text-foreground transition-all pressable-inline focus-ring"
+          >
+            <Info size={20} />
+          </button>
+        )}
+      </div>
 
       <GoalTile
         goalConfig={goalConfig}

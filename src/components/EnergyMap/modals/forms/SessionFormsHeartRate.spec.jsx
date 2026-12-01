@@ -1,5 +1,6 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CardioModal } from './CardioModal';
@@ -182,5 +183,25 @@ describe.each([
     expect(
       screen.queryByRole('button', { name: 'Import workout from watch' })
     ).toBeNull();
+  });
+
+  it('renders an info button beside the session header title and opens info on click', async () => {
+    const user = userEvent.setup();
+    const onOpenInfo = vi.fn();
+    renderForm({ onOpenInfo });
+
+    const expectedLabel =
+      name === 'CardioModal'
+        ? 'About cardio sessions'
+        : 'About training sessions';
+    const infoButton = screen.getByRole('button', { name: expectedLabel });
+    const heading = screen.getByRole('heading', {
+      name:
+        name === 'CardioModal' ? 'Add Cardio Session' : 'Add Training Session',
+    });
+    expect(infoButton.parentElement).toBe(heading.parentElement);
+
+    await user.click(infoButton);
+    expect(onOpenInfo).toHaveBeenCalledTimes(1);
   });
 });

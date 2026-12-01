@@ -83,6 +83,11 @@ import { TefInfoModal } from './modals/info/TefInfoModal';
 import { AdaptiveThermogenesisInfoModal } from './modals/info/AdaptiveThermogenesisInfoModal';
 import { RollingEnergyBalanceInfoModal } from './modals/info/RollingEnergyBalanceInfoModal';
 import { EpocInfoModal } from './modals/info/EpocInfoModal';
+import { NeatInfoModal } from './modals/info/NeatInfoModal';
+import { StepsInfoModal } from './modals/info/StepsInfoModal';
+import { TrainingInfoModal } from './modals/info/TrainingInfoModal';
+import { CardioInfoModal } from './modals/info/CardioInfoModal';
+import { GoalInfoModal } from './modals/info/GoalInfoModal';
 import { TimePickerModal } from './modals/pickers/TimePickerModal';
 import { EpocWindowPickerModal } from './modals/pickers/EpocWindowPickerModal';
 import { DailyActivityEditorModal } from './modals/forms/DailyActivityEditorModal';
@@ -947,6 +952,11 @@ export const EnergyMapCalculator = () => {
   const rollingEnergyBalanceInfoModal = useAnimatedModal();
   const rollingEnergyBalanceModal = useAnimatedModal();
   const epocInfoModal = useAnimatedModal();
+  const neatInfoModal = useAnimatedModal();
+  const stepsInfoModal = useAnimatedModal();
+  const trainingInfoModal = useAnimatedModal();
+  const cardioInfoModal = useAnimatedModal();
+  const goalInfoModal = useAnimatedModal();
   const timePickerModal = useAnimatedModal();
   const epocWindowPickerModal = useAnimatedModal();
   const phaseCreationModal = useAnimatedModal();
@@ -1096,6 +1106,11 @@ export const EnergyMapCalculator = () => {
     rollingEnergyBalanceInfoModal,
     rollingEnergyBalanceModal,
     tefInfoModal,
+    neatInfoModal,
+    stepsInfoModal,
+    trainingInfoModal,
+    cardioInfoModal,
+    goalInfoModal,
     calorieBreakdownModal,
     cardioFavouriteEditorModal,
     cardioFavouritesModal,
@@ -1170,6 +1185,11 @@ export const EnergyMapCalculator = () => {
       rollingEnergyBalanceInfoModal,
       rollingEnergyBalanceModal,
       tefInfoModal,
+      neatInfoModal,
+      stepsInfoModal,
+      trainingInfoModal,
+      cardioInfoModal,
+      goalInfoModal,
       calorieBreakdownModal,
       cardioFavouriteEditorModal,
       cardioFavouritesModal,
@@ -1258,6 +1278,11 @@ export const EnergyMapCalculator = () => {
     stepRangesModal,
     stepTrackerModal,
     tefInfoModal,
+    neatInfoModal,
+    stepsInfoModal,
+    trainingInfoModal,
+    cardioInfoModal,
+    goalInfoModal,
     templatePickerModal,
     timePickerModal,
     trainingFavouriteEditorModal,
@@ -5212,6 +5237,7 @@ export const EnergyMapCalculator = () => {
         selectedGoal={selectedGoal}
         isGoalLocked={isGoalLockedByActivePhase}
         onGoalClick={openGoalModal}
+        onOpenGoalInfo={goalInfoModal.open}
         onOpenActivePhase={openActivePhaseFromHome}
         onStartPhase={openLogbookFromHome}
         calorieTargetCalories={selectedCalorieTargetData?.targetCalories}
@@ -5411,6 +5437,10 @@ export const EnergyMapCalculator = () => {
             difference={selectedRangeData?.difference ?? null}
             dateKey={breakdownRequestDateKey}
             onOpenBmrInfo={bmrModal.open}
+            onOpenNeatInfo={neatInfoModal.open}
+            onOpenStepsInfo={stepsInfoModal.open}
+            onOpenTrainingInfo={trainingInfoModal.open}
+            onOpenCardioInfo={cardioInfoModal.open}
             onOpenTefInfo={tefInfoModal.open}
             onOpenAdaptiveThermogenesisInfo={
               adaptiveThermogenesisInfoModal.open
@@ -5488,6 +5518,36 @@ export const EnergyMapCalculator = () => {
         isOpen={epocInfoModal.isOpen}
         isClosing={epocInfoModal.isClosing}
         onClose={epocInfoModal.requestClose}
+      />
+
+      <NeatInfoModal
+        isOpen={neatInfoModal.isOpen}
+        isClosing={neatInfoModal.isClosing}
+        onClose={neatInfoModal.requestClose}
+      />
+
+      <StepsInfoModal
+        isOpen={stepsInfoModal.isOpen}
+        isClosing={stepsInfoModal.isClosing}
+        onClose={stepsInfoModal.requestClose}
+      />
+
+      <TrainingInfoModal
+        isOpen={trainingInfoModal.isOpen}
+        isClosing={trainingInfoModal.isClosing}
+        onClose={trainingInfoModal.requestClose}
+      />
+
+      <CardioInfoModal
+        isOpen={cardioInfoModal.isOpen}
+        isClosing={cardioInfoModal.isClosing}
+        onClose={cardioInfoModal.requestClose}
+      />
+
+      <GoalInfoModal
+        isOpen={goalInfoModal.isOpen}
+        isClosing={goalInfoModal.isClosing}
+        onClose={goalInfoModal.requestClose}
       />
 
       <BmiInfoModal
@@ -5570,6 +5630,7 @@ export const EnergyMapCalculator = () => {
             stepGoal={stepGoal}
             onClose={stepTrackerModal.requestClose}
             onSetGoal={openStepGoalPicker}
+            onOpenStepsInfo={stepsInfoModal.open}
           />
         </Suspense>
       )}
@@ -5764,6 +5825,9 @@ export const EnergyMapCalculator = () => {
                 ...heartRateSettingsOpeners,
               },
               info: {
+                bmr: bmrModal.open,
+                goal: goalInfoModal.open,
+                neat: neatInfoModal.open,
                 tef: tefInfoModal.open,
                 adaptiveThermogenesis: adaptiveThermogenesisInfoModal.open,
                 epoc: epocInfoModal.open,
@@ -5962,6 +6026,7 @@ export const EnergyMapCalculator = () => {
             }
             onStartTimePickerClick={openTrainingStartTimePicker}
             onOpenFavourites={handleOpenTrainingFavourites}
+            onOpenInfo={trainingInfoModal.open}
             showFavouritesButton={showTrainingFavouritesButton}
             isEditing={editingTrainingSessionId != null}
             userWeight={userData.weight}
@@ -6000,6 +6065,7 @@ export const EnergyMapCalculator = () => {
             userAge={userData.age}
             userGender={userData.gender}
             onOpenFavourites={handleOpenCardioFavourites}
+            onOpenInfo={cardioInfoModal.open}
             onStartTimePickerClick={openCardioStartTimePicker}
             showFavouritesButton={showFavouritesButton}
             isEditing={cardioModalMode === 'edit'}
@@ -6038,6 +6104,7 @@ export const EnergyMapCalculator = () => {
             userAge={userData.age}
             userGender={userData.gender}
             onStartTimePickerClick={openFavouriteCardioStartTimePicker}
+            onOpenInfo={cardioInfoModal.open}
             showFavouritesButton={false}
             mode="favourite"
             isEditing={false}
@@ -6081,6 +6148,7 @@ export const EnergyMapCalculator = () => {
               )
             }
             onStartTimePickerClick={openFavouriteTrainingStartTimePicker}
+            onOpenInfo={trainingInfoModal.open}
             showFavouritesButton={false}
             isEditing={false}
             userWeight={userData.weight}

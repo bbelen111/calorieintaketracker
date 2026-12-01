@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo } from 'react';
-import { Save, Star, ChevronsUpDown } from 'lucide-react';
+import { Save, Star, ChevronsUpDown, Info } from 'lucide-react';
 import { ModalShell } from '../../common/ModalShell';
 import {
   formatTimeOfDay12Hour,
@@ -59,6 +59,7 @@ export const TrainingModal = ({
   onStartTimePickerClick,
   onDurationClick,
   onOpenFavourites,
+  onOpenInfo,
   showFavouritesButton = false,
   userWeight,
   userAge,
@@ -373,7 +374,17 @@ export const TrainingModal = ({
         overlayClassName={overlayClassName}
       >
         <div className="flex flex-wrap items-center justify-between mb-4 gap-x-3 gap-y-2">
-          <h3 className="text-foreground font-bold text-xl">{headerTitle}</h3>
+          <div className="flex items-center gap-1.5">
+            <h3 className="text-foreground font-bold text-xl">{headerTitle}</h3>
+            <button
+              type="button"
+              onClick={() => onOpenInfo?.()}
+              aria-label="About training sessions"
+              className="p-1 rounded-md text-muted md:hover:text-foreground transition-all pressable-inline focus-ring"
+            >
+              <Info size={18} />
+            </button>
+          </div>
           {/* Wraps under the title on narrow screens, staying side by side. */}
           <div className="ml-auto flex items-center gap-2">
             {!isFavouriteMode && (

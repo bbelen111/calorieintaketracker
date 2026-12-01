@@ -6,7 +6,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { ChevronLeft, Footprints, Target } from 'lucide-react';
+import { ChevronLeft, Footprints, Info, Target } from 'lucide-react';
 import { resolveScrollBehavior } from '../../../../utils/visuals/motionPreference';
 import { useUnits } from '../../../../hooks/useUnits';
 import { useReducedMotionPreference } from '../../../../hooks/useMotionMode';
@@ -199,6 +199,7 @@ export const StepTrackerModal = ({
   stepGoal,
   onClose,
   onSetGoal,
+  onOpenStepsInfo,
 }) => {
   // Store fallback
   const store = useEnergyMapStore(
@@ -1740,15 +1741,25 @@ export const StepTrackerModal = ({
             </button>
             <h3 className="text-foreground font-bold text-xl">Step Tracker</h3>
           </div>
-          <button
-            type="button"
-            onClick={() => onSetGoal?.()}
-            className="px-4 py-2 rounded-md bg-accent-blue text-primary-foreground text-sm font-semibold md:hover:brightness-110 transition-colors flex items-center press-feedback focus-ring"
-            aria-label="Set step goal"
-          >
-            <Target size={16} className="mr-2 opacity-90" />
-            Set Goal
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onSetGoal?.()}
+              className="px-4 py-2 rounded-md bg-accent-blue text-primary-foreground text-sm font-semibold md:hover:brightness-110 transition-colors flex items-center press-feedback focus-ring"
+              aria-label="Set step goal"
+            >
+              <Target size={16} className="mr-2 opacity-90" />
+              Set Goal
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenStepsInfo?.()}
+              aria-label="About step calories"
+              className="p-1.5 rounded-md text-muted md:hover:text-foreground transition-all pressable-inline focus-ring"
+            >
+              <Info size={20} />
+            </button>
+          </div>
         </div>
 
         {/* Main content area */}

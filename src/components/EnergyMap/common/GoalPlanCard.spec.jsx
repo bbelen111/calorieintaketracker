@@ -411,4 +411,14 @@ describe('GoalPlanCard', () => {
       'mark it complete'
     );
   });
+
+  it('opens GoalInfoModal from the top-right info icon on the Your Goal card', async () => {
+    const user = userEvent.setup();
+    const onOpenGoalInfo = vi.fn();
+    renderCard({ onOpenGoalInfo });
+
+    const infoButton = screen.getByRole('button', { name: 'About goals' });
+    await user.click(infoButton);
+    expect(onOpenGoalInfo).toHaveBeenCalledTimes(1);
+  });
 });

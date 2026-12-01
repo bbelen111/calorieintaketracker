@@ -526,7 +526,7 @@ export const getTotalCardioBurnForDate = (userData, cardioTypes, dateKey) =>
     cardioTypes
   );
 
-const TRAINING_INTENSITY_MULTIPLIERS = {
+export const TRAINING_INTENSITY_MULTIPLIERS = {
   light: 0.75,
   moderate: 1.0,
   vigorous: 1.25,
