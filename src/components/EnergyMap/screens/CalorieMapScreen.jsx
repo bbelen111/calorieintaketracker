@@ -88,6 +88,7 @@ const LiveStepsCard = ({
   healthConnectStatus,
   healthConnectLoading,
   healthConnectError,
+  isTarget = false,
   onConnectHealth,
   onRefreshSteps,
   onOpenBreakdown,
@@ -233,13 +234,22 @@ const LiveStepsCard = ({
         tabIndex={0}
         onClick={() => onOpenStepTracker?.()}
         onKeyDown={handleCardKeyDown}
-        className="w-full bg-surface-highlight/60 rounded-2xl p-4 border border-border/50 mb-4 text-left md:hover:border-accent-blue/40 transition-all focus-ring cursor-pointer active:scale-[0.99]"
+        className={`w-full bg-surface-highlight/60 rounded-2xl p-4 border mb-4 text-left md:hover:border-accent-blue/40 transition-all focus-ring cursor-pointer active:scale-[0.99] ${
+          isTarget ? 'border-accent-blue/40' : 'border-border/50'
+        }`}
       >
-        <div className="flex items-start justify-between mb-3">
-          <div>
-            <h2 className="text-foreground font-bold text-lg">
-              Today&apos;s Steps
-            </h2>
+        <div className="flex items-start justify-between gap-2 mb-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="text-foreground font-bold text-lg">
+                Today&apos;s Steps
+              </h2>
+              {isTarget && (
+                <span className="shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full border border-accent-blue/25 bg-accent-blue/10 text-accent-blue leading-none">
+                  Active
+                </span>
+              )}
+            </div>
             <p className="text-muted text-sm flex items-center gap-1.5 mt-0.5">
               <span className="w-1.5 h-1.5 bg-accent-blue rounded-full animate-pulse" />
               Synced {formatLastSynced(lastSynced)}
@@ -250,7 +260,7 @@ const LiveStepsCard = ({
               type="button"
               onClick={onRefreshSteps}
               disabled={healthConnectLoading}
-              className="p-2 text-muted rounded-lg border border-border/60 bg-surface-highlight/40 transition-colors focus-ring md:hover:text-foreground md:hover:bg-border/60 disabled:opacity-50 disabled:cursor-not-allowed active:scale-100!"
+              className="shrink-0 p-2 text-muted rounded-lg border border-border/60 bg-surface-highlight/40 transition-colors focus-ring md:hover:text-foreground md:hover:bg-border/60 disabled:opacity-50 disabled:cursor-not-allowed active:scale-100!"
               aria-label="Refresh steps"
             >
               <RefreshCw
@@ -325,17 +335,22 @@ const LiveStepsCard = ({
                 tefContext: liveStepData.tefContext,
               });
             }}
-            className="bg-primary rounded-xl p-4 text-center flex flex-col items-center justify-center relative pressable-card focus-ring md:hover:brightness-110 transition-all"
+            className="bg-primary rounded-xl px-3 py-4 text-center flex flex-col items-center justify-center relative pressable-card focus-ring md:hover:brightness-110 transition-all"
           >
             <Info
               size={14}
               className="absolute top-2.5 right-2.5 text-primary-foreground/75"
               aria-hidden="true"
             />
-            <p className="text-primary-foreground font-bold text-2xl tabular-nums">
+            <p className="text-primary-foreground text-2xl font-bold tabular-nums leading-tight">
               {energy.value(targetCalories)}
+              <span className="text-sm font-medium text-primary-foreground/90 ml-1">
+                {energy.unit}
+              </span>
             </p>
-            <p className="text-primary-foreground/90 text-sm">{energy.unit}</p>
+            <p className="text-primary-foreground/90 text-xs font-medium mt-0.5">
+              Target
+            </p>
           </button>
         </div>
 
@@ -413,6 +428,7 @@ export const CalorieMapScreen = memo(function CalorieMapScreen({
   selectedDay,
   goals,
   activeStepRange = null,
+  isLiveStepsTarget = false,
   quickEstimateTefContext,
   adaptiveThermogenesisMode = 'off',
   onOpenCalorieTargetModal,
@@ -664,6 +680,7 @@ export const CalorieMapScreen = memo(function CalorieMapScreen({
             healthConnectStatus={healthConnectStatus}
             healthConnectLoading={healthConnectLoading}
             healthConnectError={healthConnectError}
+            isTarget={isLiveStepsTarget}
             onConnectHealth={onConnectHealth}
             onRefreshSteps={onRefreshSteps}
             onOpenBreakdown={onOpenBreakdown}
@@ -992,7 +1009,7 @@ export const CalorieMapScreen = memo(function CalorieMapScreen({
                       }`}
                     />
                   </div>
-                  <div className="bg-primary rounded-lg px-3 py-4 mb-2 text-center">
+                  <div className="bg-primary rounded-xl px-3 py-4 mb-2 text-center flex flex-col items-center justify-center">
                     <p className="text-primary-foreground text-2xl font-bold tabular-nums leading-tight">
                       {units.energy.value(targetCalories)}
                       <span className="text-sm font-medium text-primary-foreground/90 ml-1">

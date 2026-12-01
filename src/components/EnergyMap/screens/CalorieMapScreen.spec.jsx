@@ -92,14 +92,64 @@ describe('CalorieMapScreen', () => {
       liveStepData,
     });
 
-    expect(screen.getByText("Today's Steps")).toBeInTheDocument();
+    const heroCard = screen
+      .getByText("Today's Steps")
+      .closest('[role="button"]');
+    expect(heroCard).toBeInTheDocument();
+    expect(heroCard).toHaveClass('border-border/50');
+    expect(within(heroCard).queryByText('Active')).not.toBeInTheDocument();
     expect(screen.getByText('9,200')).toBeInTheDocument();
     expect(screen.getByText('12')).toBeInTheDocument();
     expect(screen.getByText('Floors')).toBeInTheDocument();
+
+    const heroTargetButton = within(heroCard).getByRole('button', {
+      name: /2,350\s*kcal\s*Target/i,
+    });
+    expect(heroTargetButton).toHaveClass('bg-primary', 'rounded-xl', 'py-4');
+    const heroTargetLabel = within(heroTargetButton).getByText('Target');
+    expect(heroTargetLabel).toHaveClass('text-xs');
+    const heroValueLine = heroTargetLabel.previousElementSibling;
+    expect(heroValueLine).toHaveClass('text-2xl');
+    expect(heroValueLine).toHaveTextContent('2,350kcal');
+    expect(within(heroValueLine).getByText('kcal')).toHaveClass('text-sm');
+
     expect(
       screen.getByRole('region', { name: 'Step Estimator' })
     ).toBeInTheDocument();
     expect(screen.getByText('At 9,200 live steps')).toBeInTheDocument();
+  });
+
+  it('shows an Active badge and active border on LiveStepsCard when live steps is the active calorie target', () => {
+    const liveStepData = {
+      stepCount: 6512,
+      flightsClimbed: 0,
+      targetCalories: 2577,
+      breakdown: { total: 2577 },
+      difference: 0,
+      lastSynced: new Date(),
+      tefContext: { mode: 'target' },
+    };
+
+    renderScreen({
+      stepRanges: ['<10k', '10k', '12k', '14k'],
+      activeStepRange: null,
+      isLiveStepsTarget: true,
+      healthConnectStatus: HealthConnectStatus.CONNECTED,
+      liveStepData,
+    });
+
+    const heroCard = screen
+      .getByText("Today's Steps")
+      .closest('[role="button"]');
+    expect(heroCard).toHaveClass('border-accent-blue/40');
+    expect(within(heroCard).getByText('Active')).toBeInTheDocument();
+
+    ['<10k', '10k', '12k', '14k'].forEach((steps) => {
+      const tileButton = screen.getByRole('button', {
+        name: `View calorie breakdown for ${steps} steps`,
+      });
+      expect(within(tileButton).queryByText('Active')).not.toBeInTheDocument();
+    });
   });
 
   it('renders an actionable empty state when 0 step ranges exist and restores defaults', async () => {
@@ -190,7 +240,11 @@ describe('CalorieMapScreen', () => {
       });
       const targetLabel = within(tileButton).getByText('Target');
       expect(targetLabel).toHaveClass('text-xs');
-      expect(targetLabel.parentElement).toHaveClass('py-4');
+      expect(targetLabel.parentElement).toHaveClass(
+        'bg-primary',
+        'rounded-xl',
+        'py-4'
+      );
       const valueLine = targetLabel.previousElementSibling;
       expect(valueLine).toHaveClass('text-2xl');
       expect(valueLine).toHaveTextContent(/[\d,]+kcal$/);

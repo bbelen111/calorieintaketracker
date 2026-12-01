@@ -5245,6 +5245,7 @@ export const EnergyMapCalculator = () => {
             ? effectiveTrackerStepRange
             : null
         }
+        isLiveStepsTarget={effectiveCalorieTargetType === 'live_steps'}
         quickEstimateTefContext={quickEstimateTefContext}
         adaptiveThermogenesisMode={defaultAdaptiveThermogenesisMode}
         onOpenCalorieTargetModal={openCalorieTargetPicker}
