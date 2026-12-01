@@ -16,10 +16,12 @@ const photo = new File(['x'], 'meal-photo-1.jpg', { type: 'image/jpeg' });
 const noop = () => {};
 
 const Harness = ({
+  messages = [],
   attachments = [],
   onAddFiles,
   onSend = noop,
   onSetChatInput = noop,
+  onRemoveAttachment = noop,
 }) => {
   const [isCameraOpen, setIsCameraOpen] = useState(false);
   const chatScrollRef = useRef(null);
@@ -30,7 +32,7 @@ const Harness = ({
   return (
     <FoodSearchChatPanel
       isOnline
-      chatMessages={[]}
+      chatMessages={messages}
       chatAttachments={attachments}
       chatAttachmentErrors={[]}
       isSendingChat={false}
@@ -46,7 +48,7 @@ const Harness = ({
       handleChatInputPaste={noop}
       sendChat={onSend}
       handleAddAttachmentFiles={onAddFiles}
-      removeAttachment={noop}
+      removeAttachment={onRemoveAttachment}
       isCameraOpen={isCameraOpen}
       onCameraOpenChange={setIsCameraOpen}
       maxImageCount={3}
@@ -157,29 +159,89 @@ describe('FoodSearchChatPanel inline camera', () => {
     expect(onSetChatInput).not.toHaveBeenCalled();
   });
 
-  it('reserves extra top clearance for the viewfinder when photo attachments exist', async () => {
+  it('renders draft photos inside the composer, compacts them while the camera is open, and opens a lightbox on tap', async () => {
     const user = userEvent.setup();
-    const { rerender } = render(
-      <Harness attachments={[]} onAddFiles={vi.fn()} />
-    );
-
-    await user.click(cameraButton());
-    expect(
-      viewfinder().parentElement.style.getPropertyValue(
-        '--chat-attachments-clearance'
-      )
-    ).toBe('0px');
-
-    rerender(
+    const onRemoveAttachment = vi.fn();
+    render(
       <Harness
-        attachments={[{ id: 1, previewUrl: 'blob:1' }]}
+        attachments={[
+          { id: 'att-1', previewUrl: 'blob:meal-1', name: 'Lunch bowl' },
+        ]}
         onAddFiles={vi.fn()}
+        onRemoveAttachment={onRemoveAttachment}
       />
     );
+
+    const viewDraftButton = screen.getByRole('button', {
+      name: 'View attachment 1',
+    });
+    expect(viewDraftButton.parentElement).toHaveClass('h-[144px]');
+
+    await user.click(cameraButton());
+    expect(viewDraftButton.parentElement).toHaveClass('h-[64px]');
+
+    await user.click(viewDraftButton);
     expect(
-      viewfinder().parentElement.style.getPropertyValue(
-        '--chat-attachments-clearance'
-      )
-    ).toBe('4.25rem');
+      await screen.findByRole('button', { name: 'Close image preview' })
+    ).toBeInTheDocument();
+    await waitFor(() => expect(viewfinder()).not.toBeInTheDocument());
+
+    await user.click(
+      screen.getByRole('button', { name: 'Close image preview' })
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Close image preview' })
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Remove image' }));
+    expect(onRemoveAttachment).toHaveBeenCalledWith('att-1');
+  });
+
+  it('renders adaptive sent-message photo galleries and omits empty text bubbles on image-only messages', async () => {
+    const user = userEvent.setup();
+    const messages = [
+      {
+        id: 'm1',
+        role: 'user',
+        text: '',
+        status: 'sent',
+        attachments: [
+          { id: 'a1', previewUrl: 'blob:single', name: 'Salmon plate' },
+        ],
+      },
+      {
+        id: 'm2',
+        role: 'user',
+        text: 'Dinner spread',
+        status: 'sent',
+        attachments: [
+          { id: 'b1', previewUrl: 'blob:1', name: 'Main dish' },
+          { id: 'b2', previewUrl: 'blob:2', name: 'Side salad' },
+          { id: 'b3', previewUrl: 'blob:3', name: 'Drink' },
+        ],
+      },
+    ];
+    render(<Harness messages={messages} onAddFiles={vi.fn()} />);
+
+    // Image-only message hides the Copy text action and shows a large hero preview.
+    expect(screen.getAllByRole('button', { name: 'Copy text' })).toHaveLength(
+      1
+    );
+    const singlePhotoButton = screen.getByRole('button', {
+      name: 'View Salmon plate',
+    });
+    expect(singlePhotoButton).toHaveClass('rounded-br-lg');
+
+    // 3-photo message uses the 5-column Bento collage with hero first tile.
+    const heroBentoButton = screen.getByRole('button', {
+      name: 'View Main dish',
+    });
+    expect(heroBentoButton).toHaveClass('col-span-3', 'row-span-2');
+
+    // Tapping a sent photo opens the full-size preview modal.
+    await user.click(singlePhotoButton);
+    expect(
+      await screen.findByRole('button', { name: 'Close image preview' })
+    ).toBeInTheDocument();
   });
 });

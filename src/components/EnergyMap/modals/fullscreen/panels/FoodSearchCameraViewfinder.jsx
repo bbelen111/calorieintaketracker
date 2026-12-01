@@ -21,10 +21,10 @@ const CONTROL_CLASS =
   'w-10 h-10 rounded-full flex items-center justify-center border border-border/50 bg-surface/60 text-foreground backdrop-blur-md pressable-inline focus-ring';
 
 // Portrait-proportioned inline preview (~58% of screen height on phones),
-// bounded by the live chat area so the top controls, error banners, and any
-// floating attachment thumbnails never clip on compact or landscape screens.
+// bounded by the live chat area so the top controls, error banners, and the
+// inline attachment tray never clip on compact or landscape screens.
 export const CAMERA_VIEWFINDER_HEIGHT =
-  'min(58dvh, 560px, max(140px, calc(var(--chat-area-height, 100dvh) - var(--chat-composer-row-height, 56px) - max(var(--chat-banners-height, 0px), var(--chat-attachments-clearance, 0px)) - 2.5rem)))';
+  'min(58dvh, 560px, max(140px, calc(var(--chat-area-height, 100dvh) - var(--chat-composer-row-height, 56px) - var(--chat-attachments-height, 0px) - var(--chat-banners-height, 0px) - 2.5rem)))';
 
 /**
  * Live camera preview that sits inside the AI chat composer. The camera stops

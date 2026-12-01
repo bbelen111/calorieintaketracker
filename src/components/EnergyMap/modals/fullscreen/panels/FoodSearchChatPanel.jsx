@@ -22,6 +22,7 @@ import { isCameraCaptureSupported } from '../../../../../services/cameraCapture'
 import { buildLookupContextEntryKey } from '../../../../../services/foodLookupContext';
 import { FoodSearchCameraViewfinder } from './FoodSearchCameraViewfinder';
 import { FoodSearchEntryCard } from './FoodSearchEntryCard';
+import { ModalShell } from '../../../common/ModalShell';
 import {
   GLASS_ACCENT_STYLE,
   GLASS_SURFACE_CLASS,
@@ -161,24 +162,42 @@ export const FoodSearchChatPanel = ({
   const [expandedTechnicalTraceKeys, setExpandedTechnicalTraceKeys] = useState(
     {}
   );
+  const [previewAttachment, setPreviewAttachment] = useState(null);
 
   const reduceMotion = useReducedMotionPreference();
   const cameraButtonRef = useRef(null);
   // Each opening mounts a fresh viewfinder, even while the last one is still
   // collapsing.
   const [cameraSession, setCameraSession] = useState(0);
-  // The composer stays squared off until the viewfinder has finished collapsing
-  // (a tall `rounded-full` box would balloon into a capsule on the way out).
+  const hasDraftAttachments = chatAttachments.length > 0;
+  // The composer stays squared off until the viewfinder and attachment tray
+  // have finished collapsing (a tall `rounded-full` box would balloon into a
+  // capsule on the way out).
   const [isViewfinderMounted, setIsViewfinderMounted] = useState(false);
+  const [isAttachmentTrayMounted, setIsAttachmentTrayMounted] = useState(false);
   if (isCameraOpen && !isViewfinderMounted) {
     setIsViewfinderMounted(true);
   }
+  if (hasDraftAttachments && !isAttachmentTrayMounted) {
+    setIsAttachmentTrayMounted(true);
+  }
   const isComposerExpanded =
-    isCameraOpen || (!reduceMotion && isViewfinderMounted);
+    isCameraOpen ||
+    hasDraftAttachments ||
+    (!reduceMotion && (isViewfinderMounted || isAttachmentTrayMounted));
 
   const closeCamera = useCallback(
     () => onCameraOpenChange(false),
     [onCameraOpenChange]
+  );
+
+  const openAttachmentPreview = useCallback(
+    (attachment) => {
+      if (!attachment?.previewUrl) return;
+      closeCamera();
+      setPreviewAttachment(attachment);
+    },
+    [closeCamera]
   );
 
   const dismissCamera = useCallback(() => {
@@ -258,12 +277,14 @@ export const FoodSearchChatPanel = ({
   const messageAreaRef = useRef(null);
   const footerRef = useRef(null);
   const composerRowRef = useRef(null);
+  const attachmentsTrayRef = useRef(null);
   const footerBannersRef = useRef(null);
 
   useLayoutEffect(() => {
     const area = messageAreaRef.current;
     const footer = footerRef.current;
     const composerRow = composerRowRef.current;
+    const attachmentsTray = attachmentsTrayRef.current;
     const banners = footerBannersRef.current;
     if (!area || !footer) return undefined;
 
@@ -283,6 +304,12 @@ export const FoodSearchChatPanel = ({
           `${composerRow.offsetHeight}px`
         );
       }
+      if (attachmentsTray) {
+        area.style.setProperty(
+          '--chat-attachments-height',
+          `${attachmentsTray.offsetHeight}px`
+        );
+      }
       if (banners) {
         area.style.setProperty(
           '--chat-banners-height',
@@ -298,6 +325,7 @@ export const FoodSearchChatPanel = ({
     observer.observe(footer);
     observer.observe(area);
     if (composerRow) observer.observe(composerRow);
+    if (attachmentsTray) observer.observe(attachmentsTray);
     if (banners) observer.observe(banners);
     return () => observer.disconnect();
   }, []);
@@ -394,40 +422,126 @@ export const FoodSearchChatPanel = ({
                     transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
                     className={`flex flex-col gap-1.5 ${isUser ? 'items-end' : 'items-stretch'}`}
                   >
-                    {isUser && hasAttachments && (
-                      <div className="max-w-[92%] self-end overflow-x-auto touch-action-pan-x scrollbar-hide">
-                        <div className="flex items-center justify-end gap-2 w-max min-w-full">
-                          {message.attachments.map((attachment) => (
-                            <div
-                              key={attachment.id}
-                              className="rounded-xl overflow-hidden border border-border bg-surface w-20 h-20 shrink-0 shadow-xs"
-                            >
-                              <img
-                                src={attachment.previewUrl}
-                                alt={attachment.name || 'Attached meal'}
-                                className="w-full h-full object-cover"
-                              />
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
                     {isUser ? (
                       // User message: refined bubble, right-aligned.
-                      // Sending state is shown as a subtle bubble dim, not a spinner.
-                      // Queued/error states are detached below the bubble instead of
-                      // living inside the colored fill.
+                      // Sending state dims media and text together instead of
+                      // showing a spinner. Queued/error states sit below.
                       <div className="w-full flex flex-col items-end gap-1.5">
-                        <div
-                          className={`max-w-[85%] px-4 py-2.5 rounded-[20px] rounded-br-lg bg-linear-to-br from-accent-blue to-accent-blue/90 text-primary-foreground text-[14.5px] leading-relaxed whitespace-pre-wrap wrap-break-word shadow-[0_2px_8px_-2px_rgba(59,130,246,0.4)] transition-opacity ${
-                            message.status === 'sending'
-                              ? 'opacity-70'
-                              : 'opacity-100'
-                          }`}
-                        >
-                          {message.text && <p>{message.text}</p>}
-                        </div>
+                        {hasAttachments && (
+                          <div
+                            className={`transition-opacity ${
+                              message.status === 'sending'
+                                ? 'opacity-70'
+                                : 'opacity-100'
+                            } ${
+                              message.attachments.length === 1
+                                ? 'w-[min(248px,75%)]'
+                                : message.attachments.length === 3
+                                  ? 'w-[min(304px,85%)]'
+                                  : 'w-[min(292px,85%)]'
+                            }`}
+                          >
+                            {message.attachments.length === 1 ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openAttachmentPreview(message.attachments[0])
+                                }
+                                className={`block w-full overflow-hidden border border-border/70 bg-surface shadow-xs focus-ring pressable-card ${
+                                  message.text
+                                    ? 'rounded-[20px]'
+                                    : 'rounded-[20px] rounded-br-lg'
+                                }`}
+                                aria-label={`View ${message.attachments[0].name || 'attached meal photo'}`}
+                              >
+                                <img
+                                  src={message.attachments[0].previewUrl}
+                                  alt={
+                                    message.attachments[0].name ||
+                                    'Attached meal'
+                                  }
+                                  className="block w-full min-h-[156px] max-h-[310px] object-cover"
+                                />
+                              </button>
+                            ) : message.attachments.length === 3 ? (
+                              <div
+                                className={`grid grid-cols-5 grid-rows-2 gap-1 h-[228px] overflow-hidden border border-border/70 bg-border/30 shadow-xs ${
+                                  message.text
+                                    ? 'rounded-[20px]'
+                                    : 'rounded-[20px] rounded-br-lg'
+                                }`}
+                              >
+                                {message.attachments.map(
+                                  (attachment, index) => (
+                                    <button
+                                      key={attachment.id}
+                                      type="button"
+                                      onClick={() =>
+                                        openAttachmentPreview(attachment)
+                                      }
+                                      className={`relative block w-full h-full overflow-hidden bg-surface focus-ring ${
+                                        index === 0
+                                          ? 'col-span-3 row-span-2'
+                                          : 'col-span-2'
+                                      }`}
+                                      aria-label={`View ${attachment.name || `attached meal photo ${index + 1}`}`}
+                                    >
+                                      <img
+                                        src={attachment.previewUrl}
+                                        alt={attachment.name || 'Attached meal'}
+                                        className="block w-full h-full object-cover"
+                                      />
+                                    </button>
+                                  )
+                                )}
+                              </div>
+                            ) : (
+                              <div
+                                className={`grid grid-cols-2 gap-1 overflow-hidden border border-border/70 bg-border/30 shadow-xs ${
+                                  message.text
+                                    ? 'rounded-[20px]'
+                                    : 'rounded-[20px] rounded-br-lg'
+                                }`}
+                              >
+                                {message.attachments.map(
+                                  (attachment, index) => (
+                                    <button
+                                      key={attachment.id}
+                                      type="button"
+                                      onClick={() =>
+                                        openAttachmentPreview(attachment)
+                                      }
+                                      className={`relative block w-full overflow-hidden bg-surface focus-ring ${
+                                        message.attachments.length === 2
+                                          ? 'aspect-[4/5]'
+                                          : 'aspect-square'
+                                      }`}
+                                      aria-label={`View ${attachment.name || `attached meal photo ${index + 1}`}`}
+                                    >
+                                      <img
+                                        src={attachment.previewUrl}
+                                        alt={attachment.name || 'Attached meal'}
+                                        className="block w-full h-full object-cover"
+                                      />
+                                    </button>
+                                  )
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {message.text && (
+                          <div
+                            className={`max-w-[85%] px-4 py-2.5 rounded-[20px] rounded-br-lg bg-linear-to-br from-accent-blue to-accent-blue/90 text-primary-foreground text-[14.5px] leading-relaxed whitespace-pre-wrap wrap-break-word shadow-[0_2px_8px_-2px_rgba(59,130,246,0.4)] transition-opacity ${
+                              message.status === 'sending'
+                                ? 'opacity-70'
+                                : 'opacity-100'
+                            }`}
+                          >
+                            <p>{message.text}</p>
+                          </div>
+                        )}
 
                         {message.status === 'queued' && (
                           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-accent-amber/10 border border-accent-amber/25 text-[11px] text-accent-amber">
@@ -639,14 +753,16 @@ export const FoodSearchChatPanel = ({
                     >
                       {isUser && (
                         <>
-                          <button
-                            type="button"
-                            onClick={() => copyChatText(message.text)}
-                            className="inline-flex items-center gap-1 transition-colors md:hover:text-foreground pressable-inline focus-ring"
-                          >
-                            <Copy size={12} />
-                            Copy text
-                          </button>
+                          {message.text && (
+                            <button
+                              type="button"
+                              onClick={() => copyChatText(message.text)}
+                              className="inline-flex items-center gap-1 transition-colors md:hover:text-foreground pressable-inline focus-ring"
+                            >
+                              <Copy size={12} />
+                              Copy text
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => handleEditUserMessage(message)}
@@ -823,39 +939,9 @@ export const FoodSearchChatPanel = ({
 
           <div className="px-4 pb-3 pt-2">
             <div className="relative">
-              {chatAttachments.length > 0 && (
-                <div className="pointer-events-none absolute top-[-4.6rem] right-2 z-20 max-w-[85%]">
-                  <div className="pointer-events-auto overflow-x-auto touch-action-pan-x scrollbar-hide">
-                    <div className="flex gap-2 w-max py-1">
-                      {chatAttachments.map((attachment) => (
-                        <motion.div
-                          key={attachment.id}
-                          initial={{ opacity: 0, y: 4 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          className="relative w-16 h-16 rounded-xl border border-border overflow-hidden bg-surface-highlight shrink-0 shadow-md"
-                        >
-                          <img
-                            src={attachment.previewUrl}
-                            alt="Attachment preview"
-                            className="w-full h-full object-cover"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => removeAttachment(attachment.id)}
-                            className="absolute top-0.5 right-0.5 w-5.5 h-5.5 rounded-full bg-background/90 backdrop-blur-xs text-foreground md:hover:text-foreground flex items-center justify-center pressable-inline focus-ring border border-border/50"
-                            aria-label="Remove image"
-                          >
-                            <X size={11} />
-                          </button>
-                        </motion.div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              )}
-
               {/* Pill-shaped composer, iMessage-style. It grows upward into
-                  a rounded card while the camera viewfinder is open. */}
+                  a rounded card while the camera viewfinder or attached meal
+                  photos are present. */}
               <div
                 className={`pointer-events-auto overflow-hidden ${GLASS_SURFACE_CLASS} ${
                   isComposerExpanded ? 'rounded-[28px]' : 'rounded-full'
@@ -881,13 +967,7 @@ export const FoodSearchChatPanel = ({
                       }}
                       className="overflow-hidden"
                     >
-                      <div
-                        className="px-1.5 pt-1.5"
-                        style={{
-                          '--chat-attachments-clearance':
-                            chatAttachments.length > 0 ? '4.25rem' : '0px',
-                        }}
-                      >
+                      <div className="px-1.5 pt-1.5">
                         <FoodSearchCameraViewfinder
                           onCapture={handleCameraCapture}
                           onClose={dismissCamera}
@@ -897,6 +977,99 @@ export const FoodSearchChatPanel = ({
                     </motion.div>
                   )}
                 </AnimatePresence>
+
+                <div ref={attachmentsTrayRef}>
+                  <AnimatePresence
+                    initial={false}
+                    onExitComplete={() => {
+                      if (!hasDraftAttachments) {
+                        setIsAttachmentTrayMounted(false);
+                      }
+                    }}
+                  >
+                    {hasDraftAttachments && (
+                      <motion.div
+                        key="composer-attachments"
+                        initial={
+                          reduceMotion ? false : { height: 0, opacity: 0 }
+                        }
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={
+                          reduceMotion ? undefined : { height: 0, opacity: 0 }
+                        }
+                        transition={{
+                          height: { duration: 0.2, ease: [0.32, 0.72, 0, 1] },
+                          opacity: { duration: 0.15, ease: 'easeOut' },
+                        }}
+                        className="overflow-hidden"
+                      >
+                        <div
+                          className={
+                            isCameraOpen
+                              ? 'px-2 pt-1.5 pb-0.5'
+                              : 'px-2 pt-2 pb-0.5'
+                          }
+                        >
+                          <div className="flex items-center gap-2 overflow-x-auto touch-action-pan-x scrollbar-hide">
+                            {chatAttachments.map((attachment, index) => (
+                              <motion.div
+                                key={attachment.id}
+                                layout={!reduceMotion}
+                                initial={
+                                  reduceMotion
+                                    ? false
+                                    : { opacity: 0, scale: 0.94 }
+                                }
+                                animate={{ opacity: 1, scale: 1 }}
+                                exit={
+                                  reduceMotion
+                                    ? undefined
+                                    : { opacity: 0, scale: 0.92 }
+                                }
+                                transition={{
+                                  duration: 0.16,
+                                  ease: [0.32, 0.72, 0, 1],
+                                }}
+                                className={`relative overflow-hidden border border-border/60 bg-surface-highlight transition-[height,width,border-radius] duration-200 ${
+                                  isCameraOpen
+                                    ? 'w-[64px] h-[64px] rounded-[14px] shrink-0'
+                                    : 'flex-1 min-w-[96px] max-w-[132px] h-[144px] rounded-[20px]'
+                                }`}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openAttachmentPreview(attachment)
+                                  }
+                                  className="block w-full h-full focus-ring"
+                                  aria-label={`View attachment ${index + 1}`}
+                                >
+                                  <img
+                                    src={attachment.previewUrl}
+                                    alt={
+                                      attachment.name || 'Attachment preview'
+                                    }
+                                    className="block w-full h-full object-cover"
+                                  />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    removeAttachment(attachment.id)
+                                  }
+                                  className="absolute top-1.5 right-1.5 w-[26px] h-[26px] rounded-full bg-background/85 backdrop-blur-md text-foreground border border-border/60 shadow-sm flex items-center justify-center pressable-inline focus-ring before:absolute before:-inset-2 before:content-['']"
+                                  aria-label="Remove image"
+                                >
+                                  <X size={13} strokeWidth={2.5} />
+                                </button>
+                              </motion.div>
+                            ))}
+                          </div>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
 
                 <div
                   ref={composerRowRef}
@@ -1003,6 +1176,30 @@ export const FoodSearchChatPanel = ({
           e.target.value = '';
         }}
       />
+
+      {previewAttachment && (
+        <ModalShell
+          isOpen
+          onClose={() => setPreviewAttachment(null)}
+          contentClassName="w-full max-w-[min(92vw,480px)] p-2 bg-surface/95 backdrop-blur-md rounded-[24px] border border-border/70 shadow-2xl overflow-hidden"
+        >
+          <div className="relative">
+            <img
+              src={previewAttachment.previewUrl}
+              alt={previewAttachment.name || 'Attached meal'}
+              className="block w-full max-h-[78dvh] object-contain rounded-[18px] bg-background"
+            />
+            <button
+              type="button"
+              onClick={() => setPreviewAttachment(null)}
+              className="absolute top-2.5 right-2.5 w-10 h-10 rounded-full flex items-center justify-center border border-border/50 bg-surface/75 text-foreground backdrop-blur-md pressable-inline focus-ring"
+              aria-label="Close image preview"
+            >
+              <X size={18} />
+            </button>
+          </div>
+        </ModalShell>
+      )}
     </div>
   );
 };
