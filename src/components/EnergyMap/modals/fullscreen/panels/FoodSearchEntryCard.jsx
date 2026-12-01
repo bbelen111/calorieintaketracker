@@ -492,6 +492,7 @@ export const FoodSearchEntryCard = ({
           onClick={() =>
             handleLogAiEntry(entry, entryKey, {
               closeModal: false,
+              index,
             })
           }
           disabled={isLogged}
@@ -509,6 +510,7 @@ export const FoodSearchEntryCard = ({
             onClick={() =>
               handleLogAiEntry(entry, entryKey, {
                 closeModal: true,
+                index,
               })
             }
             disabled={isLogged}

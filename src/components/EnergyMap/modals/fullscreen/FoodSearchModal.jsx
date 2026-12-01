@@ -2978,13 +2978,17 @@ export const FoodSearchModal = ({
   }, []);
 
   const handleLogAiEntry = useCallback(
-    async (entry, entryKey, { closeModal } = { closeModal: false }) => {
+    async (
+      entry,
+      entryKey,
+      { closeModal = false, index = 0 } = { closeModal: false, index: 0 }
+    ) => {
       if (!entryKey || loggedAiEntryKeys[entryKey]) {
         return;
       }
 
       const lookupMeta = getFinalizedLookupMeta(entry, entryKey);
-      const foodEntry = buildAiFoodEntry(entry, 0, entryKey, lookupMeta);
+      const foodEntry = buildAiFoodEntry(entry, index, entryKey, lookupMeta);
       if (!foodEntry) return;
 
       onSelectFavourite?.(foodEntry, { closeModal });
@@ -3078,7 +3082,8 @@ export const FoodSearchModal = ({
     latestAssistantBatch.foodParser.entries.forEach((entry, index) => {
       const entryKey = buildLookupContextEntryKey(
         latestAssistantBatch.id,
-        index
+        index,
+        entry?.name
       );
       const hasAction =
         loggedAiEntryKeys[entryKey] || favouritedAiEntryKeys[entryKey];
@@ -3106,15 +3111,17 @@ export const FoodSearchModal = ({
       const unloggedEntries = entries
         .map((entry, index) => ({
           entry,
-          entryKey: buildLookupContextEntryKey(messageId, index),
+          entryIndex: index,
+          entryKey: buildLookupContextEntryKey(messageId, index, entry?.name),
         }))
         .filter(({ entryKey }) => !loggedAiEntryKeys[entryKey]);
 
       for (let index = 0; index < unloggedEntries.length; index += 1) {
-        const { entry, entryKey } = unloggedEntries[index];
+        const { entry, entryIndex, entryKey } = unloggedEntries[index];
         const isLast = index === unloggedEntries.length - 1;
         await handleLogAiEntry(entry, entryKey, {
           closeModal: closeModal && isLast,
+          index: entryIndex,
         });
       }
     },
