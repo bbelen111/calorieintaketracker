@@ -5,13 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { SettingsModal } from './SettingsModal';
 
-const DEFAULT_LABELS = [
-  'Logbook',
-  'Tracker',
-  'Home',
-  'Calorie Map',
-  'Insights',
-];
+const DEFAULT_LABELS = ['Logbook', 'Tracker', 'Home', 'Activity', 'Insights'];
 
 /** Settings opened on the Navigation page, applying changes like the app does. */
 const Harness = ({ initialUserData, onFieldChange }) => {
@@ -75,10 +69,10 @@ const previewSlots = () =>
 describe('Settings -> Navigation', () => {
   it('shows the stored order in both the preview and the list', () => {
     renderPage({
-      screenOrder: ['insights', 'tracker', 'home', 'calorie-map', 'logbook'],
+      screenOrder: ['insights', 'tracker', 'home', 'activity', 'logbook'],
     });
 
-    const expected = ['Insights', 'Tracker', 'Home', 'Calorie Map', 'Logbook'];
+    const expected = ['Insights', 'Tracker', 'Home', 'Activity', 'Logbook'];
     expect(previewSlots()).toEqual(expected);
     expect(listedPages()).toEqual(expected);
   });
@@ -102,7 +96,7 @@ describe('Settings -> Navigation', () => {
       'insights',
       'tracker',
       'home',
-      'calorie-map',
+      'activity',
       'logbook',
     ]);
     expect(previewSlots()[0]).toBe('Insights');
@@ -134,7 +128,7 @@ describe('Settings -> Navigation', () => {
       'logbook',
       'home',
       'tracker',
-      'calorie-map',
+      'activity',
       'insights',
     ]);
     expect(listedPages()[1]).toBe('Home');
@@ -160,7 +154,7 @@ describe('Settings -> Navigation', () => {
 
   it('resets a changed order and leaves the loop setting alone', async () => {
     const { user, onFieldChange } = renderPage({
-      screenOrder: ['home', 'logbook', 'tracker', 'calorie-map', 'insights'],
+      screenOrder: ['home', 'logbook', 'tracker', 'activity', 'insights'],
       screenLoopEnabled: false,
     });
     const reset = screen.getByRole('button', { name: 'Reset page order' });
@@ -172,7 +166,7 @@ describe('Settings -> Navigation', () => {
       'logbook',
       'tracker',
       'home',
-      'calorie-map',
+      'activity',
       'insights',
     ]);
     expect(listedPages()).toEqual(DEFAULT_LABELS);

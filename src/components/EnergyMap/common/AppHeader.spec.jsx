@@ -150,13 +150,24 @@ describe('AppHeader', () => {
       ).toBeInTheDocument();
     });
 
-    it('shows today’s steps on the Calorie Map', () => {
+    it('shows today’s steps on Activity when no exercise burn is logged', () => {
       renderHeader({
-        activeScreenKey: 'calorie-map',
-        todaySnapshot: { stepCount: 8500 },
+        activeScreenKey: 'activity',
+        todaySnapshot: { stepCount: 8500, trainingBurn: 0, cardioBurn: 0 },
       });
 
       expect(screen.getByText('8,500 steps today')).toBeInTheDocument();
+    });
+
+    it('shows today’s steps and active exercise burn on Activity', () => {
+      renderHeader({
+        activeScreenKey: 'activity',
+        todaySnapshot: { stepCount: 8500, trainingBurn: 210, cardioBurn: 140 },
+      });
+
+      expect(
+        screen.getByText('8,500 steps · 350 kcal active')
+      ).toBeInTheDocument();
     });
 
     it('stays data-honest about an absent weight trend on Insights', () => {

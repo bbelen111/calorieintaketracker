@@ -23,7 +23,7 @@ const scheduleIdleCallback = (callback) => {
       }),
       cancel:
         typeof window.cancelIdleCallback === 'function'
-          ? window.cancelIdleCallback
+          ? (id) => window.cancelIdleCallback(id)
           : () => {},
     };
   }
@@ -32,7 +32,7 @@ const scheduleIdleCallback = (callback) => {
   // timeout, which is correct but less polite about busy frames.
   return {
     id: window.setTimeout(callback, 0),
-    cancel: window.clearTimeout,
+    cancel: (id) => window.clearTimeout(id),
   };
 };
 

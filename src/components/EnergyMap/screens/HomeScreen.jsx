@@ -1,14 +1,11 @@
 import React, { memo, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import {
   Activity,
-  Edit3,
   ChevronRight,
   Dumbbell,
   Heart,
-  Plus,
-  Trash2,
   Footprints,
+  Map as MapIcon,
 } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
 import { goals as baseGoals } from '../../../constants/goals/goals';
@@ -42,13 +39,7 @@ import {
   getHeroAvailability,
   readHeroSlots,
 } from '../../../constants/appearance/heroAction';
-import { isHeartRateTrackingEnabled } from '../../../constants/health/heartRate';
 import { buildHeroActionModel } from '../../../utils/calculations/heroActionMetrics';
-import { HeartRateSourceGlyph } from '../common/HeartRateBadges';
-import {
-  getHeartRateZone,
-  resolveHeartRateZones,
-} from '../../../utils/calculations/heartRate';
 
 // Pure date-key validator (module scope — the component body used to rebuild
 // this closure on every render).
@@ -72,23 +63,20 @@ export const HomeScreen = memo(function HomeScreen({
   onStartPhase,
   bodyFatTrackingEnabled,
   onTrainingDayClick,
-  onEditTrainingSession,
-  onRemoveTrainingSession,
   trainingCalories,
   trainingSessions,
   trainingTypes,
   cardioTypes,
-  hasCardioSessions,
   onAddCardioClick,
-  onEditCardioSession,
   cardioSessions,
   calculateCardioCalories,
-  onRemoveCardioSession,
   totalCardioBurn,
   weightEntries,
   bodyFatEntries,
   onOpenDailyActivityOverride,
   onOpenTodayBreakdown,
+  onOpenCalorieMap,
+  onOpenActivityScreen,
   calorieTargetCalories,
   heroActionOpeners,
 }) {
@@ -113,31 +101,6 @@ export const HomeScreen = memo(function HomeScreen({
     }),
     shallow
   );
-
-  // Today's zones for the HR session rows (" · Z3" + where the HR came from).
-  const heartRateZoneModel = useMemo(
-    () => resolveHeartRateZones(store.heartRateProfile),
-    [store.heartRateProfile]
-  );
-  const renderHeartRateExtras = (session) => {
-    // The row keeps its "145 bpm" (what the burn was priced from) either way.
-    if (
-      !isHeartRateTrackingEnabled(userData ?? store.userData) ||
-      (session?.effortType ?? 'intensity') !== 'heartRate'
-    ) {
-      return null;
-    }
-    const zone = getHeartRateZone(session.averageHeartRate, heartRateZoneModel);
-    return (
-      <>
-        {zone && ` · Z${zone.index}`}
-        <HeartRateSourceGlyph
-          source={session.heartRateSource}
-          className="inline ml-1 align-[-1px]"
-        />
-      </>
-    );
-  };
 
   const resolvedUserData = userData ?? store.userData;
   const resolvedTrainingCalories = trainingCalories ?? store.trainingCalories;
@@ -270,10 +233,8 @@ export const HomeScreen = memo(function HomeScreen({
       resolvedUserData,
     ]
   );
-  const resolvedHasCardioSessions =
-    typeof hasCardioSessions === 'boolean'
-      ? hasCardioSessions
-      : resolvedCardioSessions.length > 0;
+  const todayTrainingCount = resolvedTodayTrainingSessions.length;
+  const todayCardioCount = resolvedCardioSessions.length;
 
   const todayStepEntry = useMemo(
     () =>
@@ -485,272 +446,6 @@ export const HomeScreen = memo(function HomeScreen({
     resolvedUserData?.onTargetToleranceKcal
   );
 
-  const cardioHeaderContent = (
-    <>
-      <div className="flex items-center gap-2">
-        <Heart className="text-accent-blue" size={24} />
-        <h2 className="text-xl font-bold text-foreground">Cardio Sessions</h2>
-      </div>
-      <button
-        onClick={onAddCardioClick}
-        type="button"
-        className="bg-primary text-primary-foreground px-4 py-2 rounded-lg flex items-center gap-2 transition-all press-feedback focus-ring md:hover:brightness-110"
-      >
-        <Plus size={20} />
-        Add
-      </button>
-    </>
-  );
-
-  const cardioListContent = (
-    <>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        {resolvedCardioSessions.map((session) => {
-          const cardioType = resolvedCardioTypes[session.type];
-          const label = cardioType?.label ?? 'Unknown cardio type';
-          const durationValue = Number.isFinite(Number(session.duration))
-            ? Number(session.duration)
-            : 0;
-          const calories = calculateCardioCalories(session);
-          const sessionEpoc = epocEnabled
-            ? resolveCardioSessionEpoc({
-                session,
-                exerciseCalories: calories,
-                cardioType: resolvedCardioTypes?.[session?.type],
-                userData: resolvedUserData,
-              })
-            : null;
-          const epocCalories = Number(sessionEpoc?.totalCalories) || 0;
-          const effortType = session.effortType ?? 'intensity';
-          const heartRate = Number(session.averageHeartRate);
-          const hasHeartRate = Number.isFinite(heartRate) && heartRate > 0;
-          const intensityLabel = session.intensity
-            ? `${session.intensity.charAt(0).toUpperCase()}${session.intensity.slice(1)}`
-            : 'Moderate';
-          const effortDisplay =
-            effortType === 'heartRate'
-              ? hasHeartRate
-                ? `${heartRate} bpm`
-                : 'N/A bpm'
-              : intensityLabel;
-          const showMissingTypeWarning = !cardioType;
-
-          return (
-            <div
-              key={session.id}
-              className="bg-surface-highlight/50 rounded-lg p-4 border border-border/50 flex justify-between items-start gap-4 shadow-lg shadow-background/20"
-            >
-              <div>
-                <p className="text-foreground font-semibold">{label}</p>
-                <p className="text-muted text-sm">
-                  <span className="text-foreground/70">
-                    {durationValue} min
-                  </span>
-                  {' • '}
-                  {effortDisplay}
-                  {renderHeartRateExtras(session)}
-                  {' • '}
-                  <span className="text-foreground/70">
-                    ~{units.energy.value(calories, { grouping: false })}{' '}
-                    {units.energy.unit}
-                  </span>
-                  {epocEnabled && (
-                    <>
-                      {' + '}
-                      <span className="text-foreground/70">
-                        ~{units.energy.value(epocCalories, { grouping: false })}{' '}
-                        EPOC
-                      </span>
-                    </>
-                  )}
-                </p>
-                {showMissingTypeWarning && (
-                  <p className="text-accent-amber text-xs mt-1">
-                    Cardio type removed; consider replacing this session.
-                  </p>
-                )}
-              </div>
-              <div className="flex items-end gap-6 pt-1">
-                <button
-                  onClick={() => onEditCardioSession?.(session.id)}
-                  type="button"
-                  className="text-foreground/80 transition-all active:scale-95 pressable-inline focus-ring md:hover:text-foreground md:hover:scale-110"
-                >
-                  <Edit3 size={22} />
-                </button>
-                <button
-                  onClick={() => onRemoveCardioSession(session.id)}
-                  type="button"
-                  className="text-accent-red transition-all active:scale-95 pressable-inline focus-ring md:hover:text-accent-red md:hover:scale-110"
-                >
-                  <Trash2 size={22} />
-                </button>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </>
-  );
-
-  const cardioEmptyContent = (
-    <button
-      onClick={onAddCardioClick}
-      type="button"
-      className="w-full flex items-center justify-between p-4 rounded-xl transition-all group pressable-card focus-ring md:hover:bg-surface-highlight/50"
-    >
-      <div className="flex items-center gap-3">
-        <Heart className="text-accent-blue" size={24} />
-        <div className="text-left">
-          <h2 className="text-lg font-bold text-foreground">
-            Add Cardio Session
-          </h2>
-          <p className="text-muted text-sm">Track your cardio activities</p>
-        </div>
-      </div>
-      <Plus
-        className="text-muted md:group-hover:text-primary transition-colors"
-        size={24}
-      />
-    </button>
-  );
-
-  const resolvedHasTrainingSessions = resolvedTodayTrainingSessions.length > 0;
-
-  const trainingHeaderContent = (
-    <>
-      <div className="flex items-center gap-2">
-        <Dumbbell className="text-accent-blue" size={24} />
-        <h2 className="text-xl font-bold text-foreground">Training Sessions</h2>
-      </div>
-      <button
-        onClick={onTrainingDayClick}
-        type="button"
-        className="bg-primary text-primary-foreground px-4 py-2 rounded-lg flex items-center gap-2 transition-all press-feedback focus-ring md:hover:brightness-110"
-      >
-        <Plus size={20} />
-        Add
-      </button>
-    </>
-  );
-
-  const trainingListContent = (
-    <>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        {resolvedTodayTrainingSessions.map((session) => {
-          const trainingType = resolvedTrainingTypes[session.type];
-          const label = trainingType?.label ?? 'Unknown training type';
-          const durationValue = Number.isFinite(Number(session.duration))
-            ? Number(session.duration)
-            : 0;
-          const calories = calculateTrainingSessionCalories(
-            session,
-            resolvedUserData,
-            resolvedTrainingTypes
-          );
-          const sessionEpoc = epocEnabled
-            ? resolveTrainingSessionEpoc({
-                session,
-                exerciseCalories: calories,
-                trainingType: resolvedTrainingTypes?.[session?.type],
-                userData: resolvedUserData,
-              })
-            : null;
-          const epocCalories = Number(sessionEpoc?.totalCalories) || 0;
-          const effortType = session.effortType ?? 'intensity';
-          const heartRate = Number(session.averageHeartRate);
-          const hasHeartRate = Number.isFinite(heartRate) && heartRate > 0;
-          const intensityLabel = session.intensity
-            ? `${session.intensity.charAt(0).toUpperCase()}${session.intensity.slice(1)}`
-            : 'Moderate';
-          const effortDisplay =
-            effortType === 'heartRate'
-              ? hasHeartRate
-                ? `${heartRate} bpm`
-                : 'N/A bpm'
-              : intensityLabel;
-          const showMissingTypeWarning = !trainingType;
-
-          return (
-            <div
-              key={session.id}
-              className="bg-surface-highlight/50 rounded-lg p-4 border border-border/50 flex justify-between items-start gap-4 shadow-lg shadow-background/20"
-            >
-              <div>
-                <p className="text-foreground font-semibold">{label}</p>
-                <p className="text-muted text-sm">
-                  <span className="text-foreground/70">
-                    {durationValue} min
-                  </span>
-                  {' • '}
-                  {effortDisplay}
-                  {renderHeartRateExtras(session)}
-                  {' • '}
-                  <span className="text-foreground/70">
-                    ~{units.energy.value(calories, { grouping: false })}{' '}
-                    {units.energy.unit}
-                  </span>
-                  {epocEnabled && (
-                    <>
-                      {' + '}
-                      <span className="text-foreground/70">
-                        ~{units.energy.value(epocCalories, { grouping: false })}{' '}
-                        EPOC
-                      </span>
-                    </>
-                  )}
-                </p>
-                {showMissingTypeWarning && (
-                  <p className="text-accent-amber text-xs mt-1">
-                    Training type removed; consider replacing this session.
-                  </p>
-                )}
-              </div>
-              <div className="flex items-end gap-6 pt-1">
-                <button
-                  onClick={() => onEditTrainingSession?.(session.id)}
-                  type="button"
-                  className="text-foreground/80 transition-all active:scale-95 pressable-inline focus-ring md:hover:text-foreground md:hover:scale-110"
-                >
-                  <Edit3 size={22} />
-                </button>
-                <button
-                  onClick={() => onRemoveTrainingSession?.(session.id)}
-                  type="button"
-                  className="text-accent-red transition-all active:scale-95 pressable-inline focus-ring md:hover:text-accent-red md:hover:scale-110"
-                >
-                  <Trash2 size={22} />
-                </button>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </>
-  );
-
-  const trainingEmptyContent = (
-    <button
-      onClick={onTrainingDayClick}
-      type="button"
-      className="w-full flex items-center justify-between p-4 rounded-xl transition-all group pressable-card focus-ring md:hover:bg-surface-highlight/50"
-    >
-      <div className="flex items-center gap-3">
-        <Dumbbell className="text-accent-blue" size={24} />
-        <div className="text-left">
-          <h2 className="text-lg font-bold text-foreground">
-            Add Training Session
-          </h2>
-          <p className="text-muted text-sm">Track your strength training</p>
-        </div>
-      </div>
-      <Plus
-        className="text-muted md:group-hover:text-primary transition-colors"
-        size={24}
-      />
-    </button>
-  );
-
   return (
     <div className="space-y-6 pb-10">
       <div className="bg-surface rounded-2xl p-6 md:p-8 border border-border shadow-lg">
@@ -915,108 +610,105 @@ export const HomeScreen = memo(function HomeScreen({
         showPhasePrompt={resolvedUserData?.homePhasePromptEnabled !== false}
       />
 
-      <div className="bg-surface rounded-2xl px-6 py-5 border border-border shadow-lg">
-        <AnimatePresence initial={false}>
-          {resolvedHasTrainingSessions && (
-            <motion.div
-              key="training-header"
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{
-                height: { type: 'spring', stiffness: 400, damping: 30 },
-                opacity: { duration: 0.15 },
-              }}
-              className="overflow-hidden"
-            >
-              <div className="flex items-center justify-between mb-4">
-                {trainingHeaderContent}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+      {/* Compact Calorie Map entry card */}
+      <button
+        type="button"
+        onClick={() => onOpenCalorieMap?.()}
+        className="w-full bg-surface rounded-2xl p-5 border border-border shadow-lg text-left md:hover:border-accent-blue/40 transition-all pressable-card focus-ring"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="p-2 rounded-xl bg-accent-blue/15 shrink-0">
+              <MapIcon
+                className="text-accent-blue"
+                size={22}
+                aria-hidden="true"
+              />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-base font-bold text-foreground leading-tight">
+                Calorie Map
+              </h2>
+              <p className="text-muted text-xs mt-0.5 truncate">
+                Compare step ranges &amp; goal targets
+              </p>
+            </div>
+          </div>
 
-        <AnimatePresence mode="wait" initial={false}>
-          {resolvedHasTrainingSessions ? (
-            <motion.div
-              key={`training-list-${todayDateKey}-${resolvedTodayTrainingSessions.length}`}
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{
-                scale: { type: 'spring', stiffness: 400, damping: 28 },
-                opacity: { duration: 0.15 },
-              }}
-            >
-              {trainingListContent}
-            </motion.div>
-          ) : (
-            <motion.div
-              key="training-empty"
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{
-                scale: { type: 'spring', stiffness: 400, damping: 28 },
-                opacity: { duration: 0.15 },
-              }}
-            >
-              {trainingEmptyContent}
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-sm font-bold text-foreground tabular-nums">
+              {todayCalorieTarget != null
+                ? `${units.energy.value(todayCalorieTarget)} ${units.energy.unit}`
+                : 'Open'}
+            </span>
+            <ChevronRight size={16} className="text-muted" aria-hidden="true" />
+          </div>
+        </div>
+      </button>
 
-      <div className="bg-surface rounded-2xl px-6 py-5 border border-border shadow-lg">
-        <AnimatePresence initial={false}>
-          {resolvedHasCardioSessions && (
-            <motion.div
-              key="cardio-header"
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{
-                height: { type: 'spring', stiffness: 400, damping: 30 },
-                opacity: { duration: 0.15 },
-              }}
-              className="overflow-hidden"
+      {/* Quick Activity Shortcuts */}
+      <div className="bg-surface rounded-2xl p-5 border border-border shadow-lg">
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <h2 className="text-sm font-bold uppercase tracking-wider text-muted">
+            Quick Start
+          </h2>
+          {onOpenActivityScreen && (
+            <button
+              type="button"
+              onClick={onOpenActivityScreen}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-accent-blue/90 transition-colors pressable-inline focus-ring md:hover:text-accent-blue"
             >
-              <div className="flex items-center justify-between mb-4">
-                {cardioHeaderContent}
-              </div>
-            </motion.div>
+              <span>Activity</span>
+              <ChevronRight size={14} aria-hidden="true" />
+            </button>
           )}
-        </AnimatePresence>
+        </div>
 
-        <AnimatePresence mode="wait" initial={false}>
-          {resolvedHasCardioSessions ? (
-            <motion.div
-              key={`cardio-list-${todayDateKey}-${resolvedCardioSessions.length}`}
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{
-                scale: { type: 'spring', stiffness: 400, damping: 28 },
-                opacity: { duration: 0.15 },
-              }}
-            >
-              {cardioListContent}
-            </motion.div>
-          ) : (
-            <motion.div
-              key="cardio-empty"
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{
-                scale: { type: 'spring', stiffness: 400, damping: 28 },
-                opacity: { duration: 0.15 },
-              }}
-            >
-              {cardioEmptyContent}
-            </motion.div>
-          )}
-        </AnimatePresence>
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={onTrainingDayClick}
+            className="flex items-center gap-3 rounded-xl bg-surface-highlight/50 border border-border/50 p-3.5 text-left transition-all pressable-card focus-ring md:hover:bg-surface-highlight md:hover:border-accent-blue/40"
+          >
+            <div className="p-2 rounded-lg bg-accent-blue/15 shrink-0">
+              <Dumbbell
+                size={18}
+                className="text-accent-blue"
+                aria-hidden="true"
+              />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-foreground leading-tight">
+                Start Workout
+              </p>
+              <p className="text-xs text-muted mt-0.5 truncate">
+                {todayTrainingCount > 0
+                  ? `${todayTrainingCount} logged today`
+                  : 'Strength session'}
+              </p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={onAddCardioClick}
+            className="flex items-center gap-3 rounded-xl bg-surface-highlight/50 border border-border/50 p-3.5 text-left transition-all pressable-card focus-ring md:hover:bg-surface-highlight md:hover:border-accent-red/40"
+          >
+            <div className="p-2 rounded-lg bg-accent-red/15 shrink-0">
+              <Heart size={18} className="text-accent-red" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-foreground leading-tight">
+                Start Cardio
+              </p>
+              <p className="text-xs text-muted mt-0.5 truncate">
+                {todayCardioCount > 0
+                  ? `${todayCardioCount} logged today`
+                  : 'Cardio session'}
+              </p>
+            </div>
+          </button>
+        </div>
       </div>
     </div>
   );

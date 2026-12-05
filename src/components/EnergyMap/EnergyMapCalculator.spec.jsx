@@ -150,7 +150,10 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
   const findTabBar = () => screen.findByRole('navigation', { name: 'Screens' });
 
   const tapTab = async (user, label) => {
-    await user.click(await screen.findByRole('button', { name: label }));
+    const tabBar = await findTabBar();
+    await user.click(
+      await within(tabBar).findByRole('button', { name: label })
+    );
   };
 
   /**
@@ -197,10 +200,12 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       'Logbook',
       'Tracker',
       'Home',
-      'Calorie Map',
+      'Activity',
       'Insights',
     ]) {
-      expect(screen.getByRole('button', { name: label })).toBeInTheDocument();
+      expect(
+        within(tabBar).getByRole('button', { name: label })
+      ).toBeInTheDocument();
     }
   });
 
@@ -263,8 +268,8 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       await findHeaderStat(/[\d,]+ \/ [\d,]+ – [\d,]+ kcal/)
     ).toBeInTheDocument();
 
-    // Calorie Map
-    await tapTab(user, 'Calorie Map');
+    // Activity
+    await tapTab(user, 'Activity');
     expect(await findHeaderStat(/[\d,]+ steps today/)).toBeInTheDocument();
 
     // Insights — data-honest with no weigh-ins yet
@@ -289,7 +294,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       get().handleUserDataChange('screenOrder', [
         'insights',
         'home',
-        'calorie-map',
+        'activity',
         'logbook',
         'tracker',
       ]);
@@ -298,7 +303,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     expect(tabNames()).toEqual([
       'Insights',
       'Home',
-      'Calorie Map',
+      'Activity',
       'Logbook',
       'Tracker',
     ]);
@@ -1402,14 +1407,18 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     ).toBeInTheDocument();
   });
 
-  it('opens Calorie Target from the Calorie Map segmented header pill', async () => {
+  it('opens Calorie Target from the Calorie Map modal segmented header pill', async () => {
     const user = userEvent.setup();
     renderApp();
     await hydrateStore();
     await findTabBar();
 
-    await tapTab(user, 'Calorie Map');
-    const actions = screen.getByRole('group', { name: 'Calorie map actions' });
+    await user.click(
+      screen.getByRole('button', { name: /Compare step ranges/i })
+    );
+    const actions = await screen.findByRole('group', {
+      name: 'Calorie map actions',
+    });
     await user.click(
       within(actions).getByRole('button', { name: 'Calorie Target' })
     );
@@ -1534,6 +1543,174 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
 
     expect(
       await screen.findByRole('heading', { name: 'Step Tracker' })
+    ).toBeInTheDocument();
+  });
+
+  it('opens CalorieMapModal from Home and peels child modal then CalorieMapModal on Android back', async () => {
+    CapacitorMock.isNativePlatform.mockReturnValue(true);
+    CapacitorMock.getPlatform.mockReturnValue('android');
+    const user = userEvent.setup();
+    renderApp();
+    await hydrateStore();
+    await findTabBar();
+
+    await user.click(
+      screen.getByRole('button', { name: /Compare step ranges/i })
+    );
+    const actions = await screen.findByRole('group', {
+      name: 'Calorie map actions',
+    });
+
+    await user.click(
+      within(actions).getByRole('button', { name: 'Manage Step Ranges' })
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'Step Ranges' })
+    ).toBeInTheDocument();
+
+    let handler;
+    await waitFor(() => {
+      handler = AppMock.addListener.mock.calls.find(
+        ([event]) => event === 'backButton'
+      )?.[1];
+      expect(handler).toBeTypeOf('function');
+    });
+
+    // First back closes Step Ranges, keeping Calorie Map open.
+    act(() => handler());
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: 'Step Ranges' })).toBeNull()
+    );
+    expect(
+      screen.getByRole('group', { name: 'Calorie map actions' })
+    ).toBeInTheDocument();
+
+    // Second back closes Calorie Map modal.
+    act(() => handler());
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('group', { name: 'Calorie map actions' })
+      ).toBeNull()
+    );
+  });
+
+  it('drills into Steps, Workout, and Cardio hubs under the persistent Activity top bar and returns via Back or Android back', async () => {
+    CapacitorMock.isNativePlatform.mockReturnValue(true);
+    CapacitorMock.getPlatform.mockReturnValue('android');
+    const user = userEvent.setup();
+    renderApp();
+    await hydrateStore();
+    await findTabBar();
+
+    await tapTab(user, 'Activity');
+
+    // 1. Steps hero -> StepsHubScreen under persistent Activity bar, and Tracker opens StepTrackerModal
+    await user.click(screen.getByRole('button', { name: 'Open Hub' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Steps', level: 2 })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Activity', level: 1 })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Back to Activity' })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Customize Activity order' })
+    ).not.toBeInTheDocument();
+
+    // Open Step Tracker fullscreen modal from StepsHubScreen
+    await user.click(screen.getByRole('button', { name: 'Charts & Log' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Step Tracker' })
+    ).toBeInTheDocument();
+
+    let handler;
+    await waitFor(() => {
+      handler = AppMock.addListener.mock.calls.find(
+        ([event]) => event === 'backButton'
+      )?.[1];
+      expect(handler).toBeTypeOf('function');
+    });
+
+    // Android back closes Step Tracker, keeping StepsHubScreen open
+    act(() => handler());
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: 'Step Tracker' })).toBeNull()
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Steps', level: 2 })
+    ).toBeInTheDocument();
+
+    // Tapping persistent Back button returns to Activity hero stack
+    await user.click(screen.getByRole('button', { name: 'Back to Activity' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('heading', { name: 'Steps', level: 2 })
+      ).toBeNull()
+    );
+    expect(
+      screen.getByRole('button', { name: 'Customize Activity order' })
+    ).toBeInTheDocument();
+
+    // 2. Workouts hero -> WorkoutHubScreen -> Android back returns to Activity hero stack
+    const workoutsHero = screen
+      .getByRole('heading', { name: 'Workouts' })
+      .closest('[role="button"]');
+    await user.click(workoutsHero);
+    expect(await screen.findByText("Today's Sessions")).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Activity', level: 1 })
+    ).toBeInTheDocument();
+
+    act(() => handler());
+    await waitFor(() =>
+      expect(screen.queryByText("Today's Sessions")).toBeNull()
+    );
+    expect(
+      screen.getByRole('button', { name: 'Log workout' })
+    ).toBeInTheDocument();
+
+    // 3. Cardio hero -> CardioHubScreen -> Back button returns to Activity hero stack
+    const cardioHero = screen
+      .getByRole('heading', { name: 'Cardio' })
+      .closest('[role="button"]');
+    await user.click(cardioHero);
+    expect(await screen.findByText("Today's Sessions")).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Back to Activity' }));
+    await waitFor(() =>
+      expect(screen.queryByText("Today's Sessions")).toBeNull()
+    );
+    expect(
+      screen.getByRole('button', { name: 'Log cardio' })
+    ).toBeInTheDocument();
+  });
+
+  it('opens TrainingModal and CardioModal from Home Quick Start shortcuts', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await hydrateStore();
+    await findTabBar();
+
+    await user.click(screen.getByRole('button', { name: /Start Workout/i }));
+    const trainingHeading = await screen.findByRole('heading', {
+      name: 'Add Training Session',
+    });
+    expect(trainingHeading).toBeInTheDocument();
+    await user.click(
+      within(trainingHeading.closest('[role="dialog"]')).getByRole('button', {
+        name: /Cancel/i,
+      })
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('heading', { name: 'Add Training Session' })
+      ).toBeNull()
+    );
+
+    await user.click(screen.getByRole('button', { name: /Start Cardio/i }));
+    expect(
+      await screen.findByRole('heading', { name: 'Add Cardio Session' })
     ).toBeInTheDocument();
   });
 });

@@ -44,7 +44,29 @@ test('normalizeScreenOrder never adds or removes a screen', () => {
     'home',
     'logbook',
     'tracker',
-    'calorie-map',
+    'activity',
+  ]);
+});
+
+test('normalizeScreenOrder migrates legacy calorie-map in-place to activity', () => {
+  assert.deepEqual(
+    normalizeScreenOrder([
+      'insights',
+      'calorie-map',
+      'home',
+      'logbook',
+      'tracker',
+    ]),
+    ['insights', 'activity', 'home', 'logbook', 'tracker']
+  );
+
+  // Deduplicates when both legacy and new keys appear.
+  assert.deepEqual(normalizeScreenOrder(['calorie-map', 'activity']), [
+    'activity',
+    'logbook',
+    'tracker',
+    'home',
+    'insights',
   ]);
 });
 
@@ -53,7 +75,7 @@ test('swapScreens exchanges two slots and leaves the rest', () => {
     'insights',
     'tracker',
     'home',
-    'calorie-map',
+    'activity',
     'logbook',
   ]);
   assert.equal(swapScreens(ORDER, 'home', 'home'), ORDER);
@@ -66,13 +88,13 @@ test('moveScreen shifts the screens in between', () => {
     'logbook',
     'tracker',
     'home',
-    'calorie-map',
+    'activity',
   ]);
   assert.deepEqual(moveScreen(ORDER, 'logbook', 2), [
     'tracker',
     'home',
     'logbook',
-    'calorie-map',
+    'activity',
     'insights',
   ]);
 });

@@ -1,0 +1,100 @@
+import React, { memo, useMemo } from 'react';
+import { Heart } from 'lucide-react';
+import { shallow } from 'zustand/shallow';
+import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
+import { resolveCardioSessionEpoc } from '../../../utils/calculations/epoc';
+import { ActivityHubView } from '../common/ActivityHubView';
+
+/**
+ * In-tab Cardio Hub (swaps inside the Activity tab like Logbook <-> PhaseDetail).
+ * Renders today's cardio sessions, quick-start / Live HR / Favourites actions,
+ * and recent cardio history.
+ */
+export const CardioHubScreen = memo(function CardioHubScreen({
+  userData,
+  cardioSessions,
+  cardioTypes,
+  calculateCardioCalories,
+  onAddCardioSession,
+  onEditCardioSession,
+  onRemoveCardioSession,
+  onOpenCardioInfo,
+  onOpenLiveHeartRate,
+  onOpenCardioFavourites,
+}) {
+  const store = useEnergyMapStore(
+    (state) => ({
+      userData: state.userData,
+      cardioSessions: state.userData?.cardioSessions ?? [],
+      cardioTypes: state.cardioTypes ?? {},
+      heartRateProfile: state.heartRateProfile,
+    }),
+    shallow
+  );
+
+  const resolvedUserData = userData ?? store.userData;
+  const resolvedSessions = cardioSessions ?? store.cardioSessions;
+  const resolvedTypes = cardioTypes ?? store.cardioTypes;
+  const epocEnabled = resolvedUserData?.epocEnabled ?? true;
+
+  const items = useMemo(
+    () =>
+      resolvedSessions.map((session) => {
+        const cardioType = resolvedTypes[session.type];
+        const calories =
+          typeof calculateCardioCalories === 'function'
+            ? calculateCardioCalories(session)
+            : 0;
+        const epoc = epocEnabled
+          ? resolveCardioSessionEpoc({
+              session,
+              exerciseCalories: calories,
+              cardioType,
+              userData: resolvedUserData,
+            })
+          : null;
+        return {
+          session,
+          label: cardioType?.label ?? 'Unknown cardio type',
+          durationMinutes: Number.isFinite(Number(session.duration))
+            ? Number(session.duration)
+            : 0,
+          calories,
+          epocCalories: Number(epoc?.totalCalories) || 0,
+          isMissingType: !cardioType,
+        };
+      }),
+    [
+      calculateCardioCalories,
+      epocEnabled,
+      resolvedSessions,
+      resolvedTypes,
+      resolvedUserData,
+    ]
+  );
+
+  return (
+    <ActivityHubView
+      title="Cardio"
+      subtitle="Cardio sessions & activity history"
+      icon={Heart}
+      iconClass="text-accent-red"
+      infoLabel="Cardio burn info"
+      addButtonLabel="Log"
+      emptyTitle="Add Cardio Session"
+      emptyDescription="Track your cardio activities"
+      missingTypeWarning="Cardio type removed; consider replacing this session."
+      items={items}
+      userData={resolvedUserData}
+      heartRateProfile={store.heartRateProfile}
+      onOpenInfo={onOpenCardioInfo}
+      onAddSession={onAddCardioSession}
+      onEditSession={onEditCardioSession}
+      onRemoveSession={onRemoveCardioSession}
+      onOpenLiveHeartRate={
+        onOpenLiveHeartRate ? () => onOpenLiveHeartRate('cardio') : null
+      }
+      onOpenFavourites={onOpenCardioFavourites}
+    />
+  );
+});

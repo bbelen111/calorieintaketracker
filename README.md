@@ -187,19 +187,19 @@ $$
 
 ```
 App.jsx (theme management, store hydration gate)
-  └─ EnergyMapCalculator.jsx (orchestrator, ~4,675 lines)
+  └─ EnergyMapCalculator.jsx (orchestrator, ~6,633 lines)
       ├─ 5-screen carousel (`useSwipeableScreens`)
       │   ├─ LogbookScreen
       │   ├─ TrackerScreen
       │   ├─ HomeScreen (default)
-      │   ├─ CalorieMapScreen
+      │   ├─ ActivityScreen (persistent top bar + in-tab Steps / Workout / Cardio hubs)
       │   └─ InsightsScreen
       ├─ PhaseDetailScreen (drill-down, not in the carousel)
       ├─ AppHeader + ScreenTabs (header zone + floating glass tab bar)
-      └─ 48 top-level modals + 25 child-level modal instances
+      └─ 63 top-level modals + 38 child-level modal instances
 
 Performance loading strategy:
-  - Fullscreen heavy modals are lazy-loaded (`React.lazy` + `Suspense`)
+  - Fullscreen heavy modals (`CalorieMapModal`, trackers, `SettingsModal`, `FoodSearchModal`, etc.) are lazy-loaded (`React.lazy` + `Suspense`)
   - Additional high-traffic modals (`CalorieBreakdown`, `Training`, `Cardio`, `PhaseCreation`, `DailyLog`) are also lazy-loaded
   - Lazy modal mounts are guarded by `isOpen || isClosing` to preserve exit animations
   - `foodCatalog` and `openrouter` services are loaded dynamically in heavy flows
@@ -248,8 +248,8 @@ The store's canonical fields (computed via `deriveState`) are:
 src/
 ├─ components/EnergyMap/
 │   ├─ EnergyMapCalculator.jsx    # Main orchestrator
-│   ├─ modals/                     # 59 modal components (6 subfolders) + 6 panel helpers
-│   │   ├─ fullscreen/             # WeightTracker, BodyFatTracker, StepTracker, Settings, FoodSearch,
+│   ├─ modals/                     # 76 modal components (6 subfolders) + 8 panel helpers
+│   │   ├─ fullscreen/             # WeightTracker, BodyFatTracker, StepTracker, CalorieMap, Settings, FoodSearch,
 │   │   │                          #   AdaptiveThermogenesis, RollingEnergyBalance
 │   │   │   └─ panels/             # FoodSearch sub-panels (chat, results, favourites, meal preview,
 │   │   │                          #   filter controls, entry card)
@@ -259,9 +259,9 @@ src/
 │   │   │                          #   DailyNeatOverrideModal, etc.)
 │   │   ├─ lists/                  # Browseable lists (CalorieTarget, CardioFavourites, DayLedgerList, ...)
 │   │   └─ common/                 # ConfirmActionModal
-│   ├─ common/                     # Shared chrome (ModalShell, AppHeader, ScreenTabs,
-│   │                              #   TrackerSelectionCard, FoodTagBadges, DateInput)
-│   └─ screens/                    # 5 carousel screens + PhaseDetailScreen
+│   ├─ common/                     # Shared chrome (ModalShell, AppHeader, ScreenTabs, LiveStepsCard,
+│   │                              #   ActivityHubView, TrackerSelectionCard, FoodTagBadges, DateInput)
+│   └─ screens/                    # 5 carousel screens + PhaseDetailScreen + 3 Activity hubs (Steps/Workout/Cardio)
 ├─ store/
 │   └─ useEnergyMapStore.js        # Zustand store (state, actions, derived values, persistence)
 ├─ utils/
@@ -329,7 +329,7 @@ src/
 │   ├─ useHealthConnect.js         # Step sync (Health Connect on Android, read-only HealthKit on iOS)
 │   └─ useNetworkStatus.js         # Online/offline detection
 ├─ constants/
-│   ├─ activity/                   # Activity multipliers and presets
+│   ├─ activity/                   # Activity multipliers, presets, and Activity hero ordering (`activityHeroes.js`)
 │   ├─ cardio/                     # Cardio metadata and cadence/ambulatory flags
 │   ├─ food/                       # Food category metadata + bundled foodDatabase.sqlite
 │   ├─ goals/                      # Goal definitions

@@ -3,10 +3,10 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { CalorieMapScreen } from './CalorieMapScreen';
-import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
-import { HealthConnectStatus } from '../../../constants/health/healthSources';
-import { DEFAULT_STEP_RANGES } from '../../../utils/calculations/steps';
+import { CalorieMapModal } from './CalorieMapModal';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
+import { HealthConnectStatus } from '../../../../constants/health/healthSources';
+import { DEFAULT_STEP_RANGES } from '../../../../utils/calculations/steps';
 
 const BASE_USER_DATA = {
   weight: 75,
@@ -46,9 +46,12 @@ afterEach(() => {
   useEnergyMapStore.setState(initialStoreState, true);
 });
 
-const renderScreen = (props = {}) =>
+const renderModal = (props = {}) =>
   render(
-    <CalorieMapScreen
+    <CalorieMapModal
+      isOpen
+      isClosing={false}
+      onClose={vi.fn()}
       selectedGoal="cutting"
       selectedDay="training"
       activeStepRange="10k"
@@ -62,9 +65,18 @@ const renderScreen = (props = {}) =>
     />
   );
 
-describe('CalorieMapScreen', () => {
+describe('CalorieMapModal', () => {
+  it('calls onClose when the Back button is pressed', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    renderModal({ onClose });
+
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('hides Today Steps and promotes Step Estimator into the hero slot when Health Connect is unavailable', () => {
-    renderScreen({ stepRanges: ['10k'] });
+    renderModal({ stepRanges: ['10k'] });
 
     expect(screen.queryByText("Today's Steps")).not.toBeInTheDocument();
     const estimators = screen.getAllByRole('region', {
@@ -86,7 +98,7 @@ describe('CalorieMapScreen', () => {
       tefContext: { mode: 'target' },
     };
 
-    renderScreen({
+    renderModal({
       stepRanges: ['10k'],
       healthConnectStatus: HealthConnectStatus.CONNECTED,
       liveStepData,
@@ -98,6 +110,7 @@ describe('CalorieMapScreen', () => {
     expect(heroCard).toBeInTheDocument();
     expect(heroCard).toHaveClass('border-border/50');
     expect(within(heroCard).queryByText('Active')).not.toBeInTheDocument();
+
     expect(screen.getByText('9,200')).toBeInTheDocument();
     expect(screen.getByText('12')).toBeInTheDocument();
     expect(screen.getByText('Floors')).toBeInTheDocument();
@@ -130,7 +143,7 @@ describe('CalorieMapScreen', () => {
       tefContext: { mode: 'target' },
     };
 
-    renderScreen({
+    renderModal({
       stepRanges: ['<10k', '10k', '12k', '14k'],
       activeStepRange: null,
       isLiveStepsTarget: true,
@@ -161,7 +174,7 @@ describe('CalorieMapScreen', () => {
       userData: { ...state.userData, stepRanges: [] },
     }));
 
-    renderScreen({ stepRanges: [], onManageStepRanges });
+    renderModal({ stepRanges: [], onManageStepRanges });
 
     expect(screen.getByText('No step ranges configured')).toBeInTheDocument();
 
@@ -178,7 +191,7 @@ describe('CalorieMapScreen', () => {
     const user = userEvent.setup();
     const onOpenBreakdown = vi.fn();
 
-    renderScreen({
+    renderModal({
       stepRanges: ['10k'],
       activeStepRange: '10k',
       onOpenBreakdown,
@@ -202,7 +215,7 @@ describe('CalorieMapScreen', () => {
   });
 
   it('renders full-width horizontal rows for 2–3 step ranges without grid orphan gaps', () => {
-    const { container } = renderScreen({
+    renderModal({
       stepRanges: ['8k', '10k', '12k'],
       activeStepRange: '10k',
     });
@@ -224,16 +237,16 @@ describe('CalorieMapScreen', () => {
     expect(addRangeButton).toBeInTheDocument();
     expect(addRangeButton).toHaveTextContent('');
     expect(screen.getByText('Active')).toBeInTheDocument();
-    expect(container.querySelector('.md\\:grid-cols-4')).toBeNull();
+    expect(document.querySelector('.md\\:grid-cols-4')).toBeNull();
   });
 
   it('uses the dense tile grid when 4 or more step ranges exist', () => {
-    const { container } = renderScreen({
+    renderModal({
       stepRanges: ['8k', '10k', '12k', '14k'],
       activeStepRange: '10k',
     });
 
-    expect(container.querySelector('.md\\:grid-cols-4')).not.toBeNull();
+    expect(document.querySelector('.md\\:grid-cols-4')).not.toBeNull();
     ['8k', '10k', '12k', '14k'].forEach((steps) => {
       const tileButton = screen.getByRole('button', {
         name: `View calorie breakdown for ${steps} steps`,
@@ -262,7 +275,7 @@ describe('CalorieMapScreen', () => {
       userData: { ...state.userData, stepRanges: ['10k'] },
     }));
 
-    renderScreen({
+    renderModal({
       stepRanges: ['10k'],
       onOpenBreakdown,
     });
@@ -313,7 +326,7 @@ describe('CalorieMapScreen', () => {
   it('renders Target Comparison across all 5 goals using kcal and expands row details on tap', async () => {
     const user = userEvent.setup();
 
-    renderScreen({
+    renderModal({
       stepRanges: ['10k'],
       selectedGoal: 'cutting',
       selectedDay: 'training',
@@ -346,7 +359,7 @@ describe('CalorieMapScreen', () => {
     const onOpenCalorieTargetModal = vi.fn();
     const onManageStepRanges = vi.fn();
 
-    renderScreen({ onOpenCalorieTargetModal, onManageStepRanges });
+    renderModal({ onOpenCalorieTargetModal, onManageStepRanges });
 
     const group = screen.getByRole('group', { name: 'Calorie map actions' });
     const targetButton = within(group).getByRole('button', {

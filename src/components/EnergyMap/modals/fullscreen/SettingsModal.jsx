@@ -5,13 +5,17 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { Reorder, useDragControls } from 'framer-motion';
 import {
   ChevronsUpDown,
   Mars,
   Venus,
   ChevronLeft,
   ChevronRight,
+  GripVertical,
+  Heart,
   Info,
+  RotateCcw,
   UserRound,
   Palette,
   Activity,
@@ -62,6 +66,14 @@ import {
   DEFAULT_ACTIVITY_MULTIPLIERS,
   getActivityPresetByKey,
 } from '../../../../constants/activity/activityPresets';
+import {
+  ACTIVITY_HERO_DEFINITIONS,
+  ACTIVITY_HERO_KEYS,
+  DEFAULT_ACTIVITY_HERO_ORDER,
+  isSameActivityHeroOrder,
+  moveActivityHero,
+  normalizeActivityHeroOrder,
+} from '../../../../constants/activity/activityHeroes';
 import {
   STEP_PACE_PRESETS,
   estimateAutoStepLengthCm,
@@ -2294,6 +2306,175 @@ const NeatDayCard = ({
   </button>
 );
 
+const ACTIVITY_HERO_ICONS = {
+  [ACTIVITY_HERO_KEYS.STEPS]: Footprints,
+  [ACTIVITY_HERO_KEYS.WORKOUT]: Dumbbell,
+  [ACTIVITY_HERO_KEYS.CARDIO]: Heart,
+};
+
+const ACTIVITY_HERO_KEY_STEPS = { ArrowUp: -1, ArrowDown: 1 };
+
+const ActivityHeroOrderRow = ({ heroKey, index, count, onStep, onDragEnd }) => {
+  const dragControls = useDragControls();
+  const [isDragging, setIsDragging] = useState(false);
+  const { label, description } = ACTIVITY_HERO_DEFINITIONS[heroKey];
+  const Icon = ACTIVITY_HERO_ICONS[heroKey] ?? Activity;
+
+  return (
+    <Reorder.Item
+      value={heroKey}
+      dragListener={false}
+      dragControls={dragControls}
+      onDragStart={() => setIsDragging(true)}
+      onDragEnd={() => {
+        setIsDragging(false);
+        onDragEnd();
+      }}
+      className={`relative flex min-h-14 items-center gap-3 rounded-xl border py-1.5 pl-3 pr-1 ${
+        isDragging
+          ? 'border-accent-blue/60 bg-surface-highlight shadow-xl'
+          : 'border-border bg-surface-highlight/40 shadow-sm'
+      }`}
+    >
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent-blue/10 text-accent-blue ring-1 ring-accent-blue/20">
+        <Icon size={18} aria-hidden="true" className="shrink-0" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-medium leading-tight text-foreground">
+          {label}
+        </span>
+        <span className="mt-0.5 block text-xs text-muted">{description}</span>
+      </span>
+      <span className="shrink-0 text-xs font-semibold text-accent-blue">
+        Slot {index + 1}
+      </span>
+      <button
+        type="button"
+        aria-label={`Move ${label}, slot ${index + 1} of ${count}. Drag, or use the up and down arrow keys.`}
+        onPointerDown={(event) => dragControls.start(event)}
+        onKeyDown={(event) => {
+          const step = ACTIVITY_HERO_KEY_STEPS[event.key];
+          if (!step) return;
+          event.preventDefault();
+          onStep(heroKey, index + step);
+        }}
+        className="flex h-11 w-10 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-muted focus-ring active:cursor-grabbing md:hover:text-foreground"
+      >
+        <GripVertical size={18} aria-hidden="true" className="shrink-0" />
+      </button>
+    </Reorder.Item>
+  );
+};
+
+const ActivityHeroOrderSection = ({ activityHeroOrder, onFieldChange }) => {
+  const storedOrder = normalizeActivityHeroOrder(activityHeroOrder);
+  const [draftOrder, setDraftOrder] = useState(null);
+  const draftOrderRef = useRef(null);
+  const [announcement, setAnnouncement] = useState('');
+
+  const order = draftOrder ?? storedOrder;
+  const isDefaultOrder = isSameActivityHeroOrder(
+    order,
+    DEFAULT_ACTIVITY_HERO_ORDER
+  );
+
+  const saveOrder = (next) => {
+    if (!isSameActivityHeroOrder(next, storedOrder)) {
+      onFieldChange?.('activityHeroOrder', next);
+    }
+  };
+
+  const handleStep = (key, toIndex) => {
+    const next = moveActivityHero(order, key, toIndex);
+    if (next === order) return;
+    saveOrder(next);
+    setAnnouncement(
+      `${ACTIVITY_HERO_DEFINITIONS[key].label} moved to slot ${next.indexOf(key) + 1} of ${next.length}.`
+    );
+  };
+
+  const handleReorder = (next) => {
+    draftOrderRef.current = next;
+    setDraftOrder(next);
+  };
+
+  const commitDraft = () => {
+    const next = draftOrderRef.current;
+    draftOrderRef.current = null;
+    if (next) saveOrder(next);
+    setDraftOrder(null);
+  };
+
+  return (
+    <div className="border-t border-border/70 pt-6 space-y-3">
+      <div>
+        <SettingLabel>Activity screen order</SettingLabel>
+        <Reorder.Group
+          as="ol"
+          axis="y"
+          values={order}
+          onReorder={handleReorder}
+          aria-label="Activity hero order"
+          className="space-y-2"
+        >
+          {order.map((heroKey, index) => (
+            <ActivityHeroOrderRow
+              key={heroKey}
+              heroKey={heroKey}
+              index={index}
+              count={order.length}
+              onStep={handleStep}
+              onDragEnd={commitDraft}
+            />
+          ))}
+        </Reorder.Group>
+        <p className="mt-2 text-xs text-muted">
+          Drag a handle to reorder Live Steps, Workouts and Cardio on the
+          Activity tab.
+        </p>
+        <p className="sr-only" role="status">
+          {announcement}
+        </p>
+      </div>
+
+      <button
+        type="button"
+        disabled={isDefaultOrder}
+        onClick={() => {
+          saveOrder([...DEFAULT_ACTIVITY_HERO_ORDER]);
+          setAnnouncement('Default Activity order restored.');
+        }}
+        aria-label="Reset activity hero order"
+        className={`flex min-h-12 w-full items-center gap-3 rounded-xl border px-3 py-2 text-left shadow-sm transition-all focus-ring ${
+          isDefaultOrder
+            ? 'cursor-not-allowed border-border/60 bg-surface-highlight/25'
+            : 'border-border bg-surface-highlight/40 pressable-card md:hover:border-muted/50 md:hover:bg-surface-highlight/70'
+        }`}
+      >
+        <span
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ring-1 ${
+            isDefaultOrder
+              ? 'bg-surface-highlight/60 text-muted ring-border'
+              : 'bg-accent-blue/10 text-accent-blue ring-accent-blue/20'
+          }`}
+        >
+          <RotateCcw size={16} aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium leading-tight text-foreground">
+            Default order
+          </span>
+          <span className="mt-0.5 block text-xs text-muted">
+            {DEFAULT_ACTIVITY_HERO_ORDER.map(
+              (key) => ACTIVITY_HERO_DEFINITIONS[key].label
+            ).join(', ')}
+          </span>
+        </span>
+      </button>
+    </div>
+  );
+};
+
 const DailyActivitySection = ({
   userData,
   bmr,
@@ -2474,6 +2655,11 @@ const DailyActivitySection = ({
           </p>
         </div>
       </div>
+
+      <ActivityHeroOrderSection
+        activityHeroOrder={userData.activityHeroOrder}
+        onFieldChange={onFieldChange}
+      />
     </div>
   );
 };

@@ -1,10 +1,4 @@
-import {
-  BarChart3,
-  ClipboardList,
-  Home,
-  Map as MapIcon,
-  Target,
-} from 'lucide-react';
+import { Activity, BarChart3, ClipboardList, Home, Target } from 'lucide-react';
 import {
   SCREEN_DEFINITIONS,
   SCREEN_KEYS,
@@ -14,7 +8,7 @@ export const SCREEN_ICONS = Object.freeze({
   [SCREEN_KEYS.LOGBOOK]: ClipboardList,
   [SCREEN_KEYS.TRACKER]: Target,
   [SCREEN_KEYS.HOME]: Home,
-  [SCREEN_KEYS.CALORIE_MAP]: MapIcon,
+  [SCREEN_KEYS.ACTIVITY]: Activity,
   [SCREEN_KEYS.INSIGHTS]: BarChart3,
 });
 

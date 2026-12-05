@@ -81,6 +81,10 @@ import {
   isSameScreenOrder,
   normalizeScreenOrder,
 } from '../constants/navigation/screens.js';
+import {
+  isSameActivityHeroOrder,
+  normalizeActivityHeroOrder,
+} from '../constants/activity/activityHeroes.js';
 import { collectDayEntryIds, resolveEntryId } from '../utils/food/entryIds.js';
 import {
   HERO_SLOT_FIELDS,
@@ -881,6 +885,13 @@ export const useEnergyMapStore = createWithEqualityFn(
           return isSameScreenOrder(next, prev.screenOrder)
             ? prev
             : { ...prev, screenOrder: next };
+        }
+
+        if (field === 'activityHeroOrder') {
+          const next = normalizeActivityHeroOrder(value);
+          return isSameActivityHeroOrder(next, prev.activityHeroOrder)
+            ? prev
+            : { ...prev, activityHeroOrder: next };
         }
 
         if (field === 'unitPreferences') {

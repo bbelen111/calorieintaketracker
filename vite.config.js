@@ -1,9 +1,28 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+// Dev-only middleware: Vite responds with `304 Not Modified` on `If-None-Match`
+// for `/src/*` modules; on Chromium profiles with a corrupted local disk cache,
+// those `304`s fail with `net::ERR_CACHE_READ_FAILURE` and break `React.lazy()`
+// dynamic imports. Stripping conditional headers in dev serves modules from
+// Vite's in-memory transform cache as `200 OK` without affecting `vite build`
+// or pre-bundled deps.
+const disableDev304Plugin = {
+  name: 'disable-dev-304-cache',
+  configureServer(server) {
+    server.middlewares.use((req, _res, next) => {
+      if (req.url && !req.url.includes('/node_modules/.vite/deps/')) {
+        delete req.headers['if-none-match'];
+        delete req.headers['if-modified-since'];
+      }
+      next();
+    });
+  },
+};
+
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), disableDev304Plugin],
   // Dev-only dependency pre-bundling. These packages are only reachable
   // through lazy/dynamic imports (React.lazy modals, notification/HR service
   // bridges), so Vite's startup scan can miss them in a stale cache and then

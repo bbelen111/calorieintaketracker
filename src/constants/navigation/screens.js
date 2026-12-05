@@ -6,7 +6,7 @@ export const SCREEN_KEYS = Object.freeze({
   LOGBOOK: 'logbook',
   TRACKER: 'tracker',
   HOME: 'home',
-  CALORIE_MAP: 'calorie-map',
+  ACTIVITY: 'activity',
   INSIGHTS: 'insights',
 });
 
@@ -23,9 +23,9 @@ export const SCREEN_DEFINITIONS = Object.freeze({
     label: 'Home',
     description: 'Goal and today’s activity',
   },
-  [SCREEN_KEYS.CALORIE_MAP]: {
-    label: 'Calorie Map',
-    description: 'Calorie targets by step range',
+  [SCREEN_KEYS.ACTIVITY]: {
+    label: 'Activity',
+    description: 'Steps, workouts and cardio',
   },
   [SCREEN_KEYS.INSIGHTS]: {
     label: 'Insights',
@@ -37,17 +37,24 @@ export const DEFAULT_SCREEN_ORDER = Object.freeze([
   SCREEN_KEYS.LOGBOOK,
   SCREEN_KEYS.TRACKER,
   SCREEN_KEYS.HOME,
-  SCREEN_KEYS.CALORIE_MAP,
+  SCREEN_KEYS.ACTIVITY,
   SCREEN_KEYS.INSIGHTS,
 ]);
 
+const LEGACY_SCREEN_KEY_MAP = Object.freeze({
+  'calorie-map': SCREEN_KEYS.ACTIVITY,
+});
+
 /**
- * Settle any stored value into a full order: unknown keys and repeats are
- * dropped, and screens the value lacks are appended in their default order.
+ * Settle any stored value into a full order: legacy keys are migrated in-place,
+ * unknown keys and repeats are dropped, and screens the value lacks are
+ * appended in their default order.
  */
 export const normalizeScreenOrder = (value) => {
   const stored = Array.isArray(value)
-    ? value.filter((key) => DEFAULT_SCREEN_ORDER.includes(key))
+    ? value
+        .map((key) => LEGACY_SCREEN_KEY_MAP[key] ?? key)
+        .filter((key) => DEFAULT_SCREEN_ORDER.includes(key))
     : [];
 
   return [...new Set([...stored, ...DEFAULT_SCREEN_ORDER])];

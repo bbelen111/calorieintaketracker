@@ -41,6 +41,10 @@ import {
   normalizeScreenOrder,
 } from '../../constants/navigation/screens.js';
 import {
+  DEFAULT_ACTIVITY_HERO_ORDER,
+  normalizeActivityHeroOrder,
+} from '../../constants/activity/activityHeroes.js';
+import {
   deleteHistoryDocumentsFromDexie,
   loadAllHistoryDocuments,
   saveHistoryToDexie,
@@ -1510,6 +1514,7 @@ export const getDefaultEnergyMapData = () => ({
   heroTileLeftMetric: DEFAULT_HERO_TILE_LEFT_METRIC, // Home left tile (Weight by default)
   heroTileRightMetric: DEFAULT_HERO_TILE_RIGHT_METRIC, // Home right tile (Body Fat by default; steps in for it while tracking is off)
   screenOrder: [...DEFAULT_SCREEN_ORDER], // Main screens, in tab-bar order
+  activityHeroOrder: [...DEFAULT_ACTIVITY_HERO_ORDER], // Activity screen hero card order
   screenLoopEnabled: true, // Swiping past the first / last screen wraps around
   homePhasePromptEnabled: true, // "Start a phase" footer on the Home goal card
   selectedGoal: 'maintenance',
@@ -1795,6 +1800,9 @@ function mergeWithDefaults(data) {
     ),
     unitPreferences: normalizeUnitPreferences(normalizedInput.unitPreferences),
     screenOrder: normalizeScreenOrder(normalizedInput.screenOrder),
+    activityHeroOrder: normalizeActivityHeroOrder(
+      normalizedInput.activityHeroOrder
+    ),
     screenLoopEnabled: normalizedInput.screenLoopEnabled !== false,
     homePhasePromptEnabled: normalizedInput.homePhasePromptEnabled !== false,
     // The three Home slots are settled together so a corrupt or hand-edited

@@ -202,13 +202,19 @@ export const AppHeader = ({
           text: `${isTrainingDay ? 'Training day' : 'Rest day'} · ≈${tdee} ${units.energy.unit} TDEE`,
         };
       }
-      case SCREEN_KEYS.CALORIE_MAP: {
+      case SCREEN_KEYS.ACTIVITY: {
         const steps = Math.round(todaySnapshot?.stepCount ?? 0);
+        const exerciseBurn = Math.round(
+          (todaySnapshot?.trainingBurn ?? 0) + (todaySnapshot?.cardioBurn ?? 0)
+        );
         return {
-          key: 'calorie-map',
+          key: 'activity',
           icon: Footprints,
           iconClass: 'text-accent-green',
-          text: `${steps.toLocaleString()} steps today`,
+          text:
+            exerciseBurn > 0
+              ? `${steps.toLocaleString()} steps · ${units.energy.value(exerciseBurn, { grouping: false })} ${units.energy.unit} active`
+              : `${steps.toLocaleString()} steps today`,
         };
       }
       case SCREEN_KEYS.INSIGHTS: {

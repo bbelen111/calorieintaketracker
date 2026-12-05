@@ -74,4 +74,49 @@ describe('useFoodCatalogWarmUp', () => {
 
     expect(warmUpFoodCatalog).not.toHaveBeenCalled();
   });
+
+  it('cancels a scheduled idle callback with window as receiver on unmount', async () => {
+    vi.resetModules();
+
+    const originalRequestIdleCallback = window.requestIdleCallback;
+    const originalCancelIdleCallback = window.cancelIdleCallback;
+    const cancelSpy = vi.fn(function (id) {
+      if (this !== window) {
+        throw new TypeError('Illegal invocation');
+      }
+      return id;
+    });
+    window.requestIdleCallback = vi.fn(() => 42);
+    window.cancelIdleCallback = cancelSpy;
+
+    try {
+      const { useFoodCatalogWarmUp: useFreshWarmUp } =
+        await import('./useFoodCatalogWarmUp');
+      const { useEnergyMapStore: freshStore } =
+        await import('../store/useEnergyMapStore');
+
+      const { unmount } = renderHook(() => useFreshWarmUp());
+
+      act(() => {
+        freshStore.setState({ isLoaded: true });
+      });
+
+      await vi.advanceTimersByTimeAsync(2500);
+      expect(window.requestIdleCallback).toHaveBeenCalledTimes(1);
+
+      expect(() => unmount()).not.toThrow();
+      expect(cancelSpy).toHaveBeenCalledWith(42);
+    } finally {
+      if (originalRequestIdleCallback === undefined) {
+        delete window.requestIdleCallback;
+      } else {
+        window.requestIdleCallback = originalRequestIdleCallback;
+      }
+      if (originalCancelIdleCallback === undefined) {
+        delete window.cancelIdleCallback;
+      } else {
+        window.cancelIdleCallback = originalCancelIdleCallback;
+      }
+    }
+  });
 });

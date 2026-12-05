@@ -64,7 +64,10 @@ import { InAppNotificationBanner } from './common/InAppNotificationBanner';
 import { LogbookScreen } from './screens/LogbookScreen';
 import { TrackerScreen } from './screens/TrackerScreen';
 import { HomeScreen } from './screens/HomeScreen';
-import { CalorieMapScreen } from './screens/CalorieMapScreen';
+import { ActivityScreen } from './screens/ActivityScreen';
+import { StepsHubScreen } from './screens/StepsHubScreen';
+import { WorkoutHubScreen } from './screens/WorkoutHubScreen';
+import { CardioHubScreen } from './screens/CardioHubScreen';
 import { InsightsScreen } from './screens/InsightsScreen';
 import { PhaseDetailScreen } from './screens/PhaseDetailScreen';
 import { GoalModal } from './modals/forms/GoalModal';
@@ -177,6 +180,11 @@ const BodyFatTrackerModal = lazy(() =>
 const StepTrackerModal = lazy(() =>
   import('./modals/fullscreen/StepTrackerModal').then((module) => ({
     default: module.StepTrackerModal,
+  }))
+);
+const CalorieMapModal = lazy(() =>
+  import('./modals/fullscreen/CalorieMapModal').then((module) => ({
+    default: module.CalorieMapModal,
   }))
 );
 const CalorieStatsTrackerModal = lazy(() =>
@@ -698,6 +706,7 @@ export const EnergyMapCalculator = () => {
   const homeIndex = screenOrder.indexOf(SCREEN_KEYS.HOME);
   const logbookIndex = screenOrder.indexOf(SCREEN_KEYS.LOGBOOK);
   const trackerIndex = screenOrder.indexOf(SCREEN_KEYS.TRACKER);
+  const activityIndex = screenOrder.indexOf(SCREEN_KEYS.ACTIVITY);
 
   const viewportRef = useRef(null);
   const {
@@ -804,6 +813,7 @@ export const EnergyMapCalculator = () => {
   const [phaseDraft, setPhaseDraft] = useState(createDefaultPhaseDraft);
   const [phaseError, setPhaseError] = useState('');
   const [selectedPhase, setSelectedPhase] = useState(null);
+  const [activeActivityHub, setActiveActivityHub] = useState(null);
 
   const setPhaseDraftField = useCallback((field, value) => {
     setPhaseDraft((prev) => ({ ...prev, [field]: value }));
@@ -987,6 +997,7 @@ export const EnergyMapCalculator = () => {
   const foodSearchModal = useAnimatedModal();
   const foodPortionModal = useAnimatedModal();
   const stepTrackerModal = useAnimatedModal();
+  const calorieMapModal = useAnimatedModal();
   const stepGoalPickerModal = useAnimatedModal();
   const stepLengthPickerModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
   const macroPickerModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
@@ -1143,6 +1154,7 @@ export const EnergyMapCalculator = () => {
     dailyActivityCustomModal,
     dailyActivityEditorModal,
     dailyNeatOverrideModal,
+    calorieMapModal,
     notificationsModal,
     settingsModal,
     bodyFatEntryModal,
@@ -1236,6 +1248,7 @@ export const EnergyMapCalculator = () => {
       timePickerModal,
       epocWindowPickerModal,
       epocInfoModal,
+      calorieMapModal,
       notificationsModal,
       settingsModal,
     ];
@@ -1251,8 +1264,17 @@ export const EnergyMapCalculator = () => {
       }
     }
 
+    if (
+      screenOrder[visibleScreen] === SCREEN_KEYS.ACTIVITY &&
+      activeActivityHub !== null
+    ) {
+      setActiveActivityHub(null);
+      return true;
+    }
+
     return false;
   }, [
+    activeActivityHub,
     adaptiveThermogenesisInfoModal,
     adaptiveThermogenesisModal,
     rollingEnergyBalanceInfoModal,
@@ -1263,6 +1285,7 @@ export const EnergyMapCalculator = () => {
     bodyFatEntryModal,
     bodyFatTrackerModal,
     calorieBreakdownModal,
+    calorieMapModal,
     calorieStatsTrackerModal,
     calendarPickerModal,
     calorieTargetModal,
@@ -1290,6 +1313,7 @@ export const EnergyMapCalculator = () => {
     macroPickerModal,
     phaseCreationModal,
     notificationsModal,
+    screenOrder,
     settingsModal,
     stepGoalPickerModal,
     stepLengthPickerModal,
@@ -1316,6 +1340,7 @@ export const EnergyMapCalculator = () => {
     liveHeartRateModal,
     heartRateTrackerModal,
     handleSettingsBack,
+    visibleScreen,
   ]);
 
   const { showExitHint } = useHardwareBackButton({
@@ -4709,6 +4734,32 @@ export const EnergyMapCalculator = () => {
     goToScreen(logbookIndex);
   }, [goToScreen, logbookIndex]);
 
+  const openActivityScreenFromHome = useCallback(() => {
+    setActiveActivityHub(null);
+    goToScreen(activityIndex);
+  }, [activityIndex, goToScreen]);
+
+  const openActivitySettingsFromActivity = useCallback(() => {
+    setSettingsPage('activity');
+    settingsModal.open();
+  }, [settingsModal]);
+
+  const handleBackToActivity = useCallback(() => {
+    setActiveActivityHub(null);
+  }, []);
+
+  const openTrainingFavouritesFromHub = useCallback(() => {
+    setEditingTrainingSessionId(null);
+    setTrainingModalMode('session');
+    trainingFavouritesModal.open();
+  }, [trainingFavouritesModal]);
+
+  const openCardioFavouritesFromHub = useCallback(() => {
+    setEditingCardioId(null);
+    setCardioModalMode('add');
+    cardioFavouritesModal.open();
+  }, [cardioFavouritesModal]);
+
   const heroActionOpeners = useMemo(
     () => ({
       calories: handleLogFoodFromHome,
@@ -5120,13 +5171,6 @@ export const EnergyMapCalculator = () => {
     userData?.lastSelectedCardioType,
   ]);
 
-  const hasCardioSessions = useMemo(
-    () =>
-      userData.cardioSessions.some(
-        (session) => normalizeDateKey(session?.date) === getTodayDateString()
-      ),
-    [userData.cardioSessions]
-  );
   const activityPresets = useMemo(
     () => ({
       training: userData.activityPresets?.training ?? 'default',
@@ -5260,50 +5304,92 @@ export const EnergyMapCalculator = () => {
         onStartPhase={openLogbookFromHome}
         calorieTargetCalories={selectedCalorieTargetData?.targetCalories}
         onTrainingDayClick={handleTrainingDayClick}
-        onEditTrainingSession={handleEditTrainingSession}
-        onRemoveTrainingSession={handleRemoveTrainingSession}
         trainingCalories={trainingCalories}
         trainingSessions={trainingSessions}
         trainingTypes={trainingTypes}
         cardioTypes={cardioTypes}
-        hasCardioSessions={hasCardioSessions}
         onAddCardioClick={openCardioModal}
-        onEditCardioSession={handleEditCardioSession}
         cardioSessions={userData.cardioSessions}
         calculateCardioCalories={calculateCardioSessionCalories}
-        onRemoveCardioSession={handleRemoveCardioSession}
         totalCardioBurn={totalCardioBurn}
         onOpenDailyActivityOverride={openDailyNeatOverrideModal}
         onOpenTodayBreakdown={openTodayCalorieBreakdown}
+        onOpenCalorieMap={calorieMapModal.open}
+        onOpenActivityScreen={openActivityScreenFromHome}
         heroActionOpeners={heroActionOpeners}
       />
     ),
-    [SCREEN_KEYS.CALORIE_MAP]: (
-      <CalorieMapScreen
-        stepRanges={userData.stepRanges}
-        selectedGoal={selectedGoal}
-        selectedDay={selectedDay}
-        goals={goals}
-        activeStepRange={
-          effectiveCalorieTargetType === 'step_range'
-            ? effectiveTrackerStepRange
-            : null
+    [SCREEN_KEYS.ACTIVITY]: (
+      <ActivityScreen
+        userData={userData}
+        activeHub={activeActivityHub}
+        onBack={handleBackToActivity}
+        hubContent={
+          activeActivityHub === 'steps' ? (
+            <StepsHubScreen
+              userData={userData}
+              stepEntries={stepEntries}
+              stepGoal={userData.stepGoal}
+              liveStepData={liveStepData}
+              healthConnectStatus={healthConnect.status}
+              healthConnectLoading={healthConnect.isLoading}
+              onConnectHealth={healthConnect.connect}
+              onRefreshSteps={healthConnect.refresh}
+              onOpenStepTracker={openStepTracker}
+              onOpenCalorieMap={calorieMapModal.open}
+              onOpenStepsInfo={stepsInfoModal.open}
+              onOpenStepGoalPicker={openStepGoalPicker}
+            />
+          ) : activeActivityHub === 'workout' ? (
+            <WorkoutHubScreen
+              userData={userData}
+              trainingSessions={trainingSessions}
+              trainingTypes={trainingTypes}
+              onAddTrainingSession={handleTrainingDayClick}
+              onEditTrainingSession={handleEditTrainingSession}
+              onRemoveTrainingSession={handleRemoveTrainingSession}
+              onOpenTrainingInfo={trainingInfoModal.open}
+              onOpenLiveHeartRate={openLiveHeartRate}
+              onOpenTrainingFavourites={openTrainingFavouritesFromHub}
+            />
+          ) : activeActivityHub === 'cardio' ? (
+            <CardioHubScreen
+              userData={userData}
+              cardioSessions={userData.cardioSessions}
+              cardioTypes={cardioTypes}
+              calculateCardioCalories={calculateCardioSessionCalories}
+              onAddCardioSession={openCardioModal}
+              onEditCardioSession={handleEditCardioSession}
+              onRemoveCardioSession={handleRemoveCardioSession}
+              onOpenCardioInfo={cardioInfoModal.open}
+              onOpenLiveHeartRate={openLiveHeartRate}
+              onOpenCardioFavourites={openCardioFavouritesFromHub}
+            />
+          ) : null
         }
         isLiveStepsTarget={effectiveCalorieTargetType === 'live_steps'}
-        quickEstimateTefContext={quickEstimateTefContext}
-        adaptiveThermogenesisMode={defaultAdaptiveThermogenesisMode}
-        onOpenCalorieTargetModal={openCalorieTargetPicker}
-        onManageStepRanges={stepRangesModal.open}
-        onOpenBreakdown={openCalorieBreakdown}
-        rangeDetailsBySteps={stepRangeDetailsBySteps}
-        isSelectedRange={isSelectedRange}
         liveStepData={liveStepData}
         healthConnectStatus={healthConnect.status}
         healthConnectLoading={healthConnect.isLoading}
         healthConnectError={healthConnect.error}
         onConnectHealth={healthConnect.connect}
         onRefreshSteps={healthConnect.refresh}
+        onOpenBreakdown={openCalorieBreakdown}
         onOpenStepTracker={openStepTracker}
+        onOpenCalorieMap={calorieMapModal.open}
+        onOpenStepsHub={() => setActiveActivityHub('steps')}
+        onOpenWorkoutHub={() => setActiveActivityHub('workout')}
+        onOpenCardioHub={() => setActiveActivityHub('cardio')}
+        onAddTrainingSession={handleTrainingDayClick}
+        onAddCardioSession={openCardioModal}
+        onOpenActivitySettings={openActivitySettingsFromActivity}
+        trainingCalories={trainingCalories}
+        trainingSessions={trainingSessions}
+        trainingTypes={trainingTypes}
+        cardioTypes={cardioTypes}
+        cardioSessions={userData.cardioSessions}
+        calculateCardioCalories={calculateCardioSessionCalories}
+        totalCardioBurn={totalCardioBurn}
       />
     ),
     [SCREEN_KEYS.INSIGHTS]: (
@@ -5639,6 +5725,40 @@ export const EnergyMapCalculator = () => {
             />
           </Suspense>
         )}
+
+      {(calorieMapModal.isOpen || calorieMapModal.isClosing) && (
+        <Suspense fallback={null}>
+          <CalorieMapModal
+            isOpen={calorieMapModal.isOpen}
+            isClosing={calorieMapModal.isClosing}
+            onClose={calorieMapModal.requestClose}
+            stepRanges={userData.stepRanges}
+            selectedGoal={selectedGoal}
+            selectedDay={selectedDay}
+            goals={goals}
+            activeStepRange={
+              effectiveCalorieTargetType === 'step_range'
+                ? effectiveTrackerStepRange
+                : null
+            }
+            isLiveStepsTarget={effectiveCalorieTargetType === 'live_steps'}
+            quickEstimateTefContext={quickEstimateTefContext}
+            adaptiveThermogenesisMode={defaultAdaptiveThermogenesisMode}
+            onOpenCalorieTargetModal={openCalorieTargetPicker}
+            onManageStepRanges={stepRangesModal.open}
+            onOpenBreakdown={openCalorieBreakdown}
+            rangeDetailsBySteps={stepRangeDetailsBySteps}
+            isSelectedRange={isSelectedRange}
+            liveStepData={liveStepData}
+            healthConnectStatus={healthConnect.status}
+            healthConnectLoading={healthConnect.isLoading}
+            healthConnectError={healthConnect.error}
+            onConnectHealth={healthConnect.connect}
+            onRefreshSteps={healthConnect.refresh}
+            onOpenStepTracker={openStepTracker}
+          />
+        </Suspense>
+      )}
 
       {(stepTrackerModal.isOpen || stepTrackerModal.isClosing) && (
         <Suspense fallback={null}>
