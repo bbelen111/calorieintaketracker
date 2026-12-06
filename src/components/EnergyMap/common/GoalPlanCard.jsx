@@ -147,45 +147,52 @@ const GoalTile = ({ goalConfig, description, action, dayInGoal, onClick }) => {
       type="button"
       disabled={locked}
       aria-label={`Goal: ${goalConfig.label}, ${description}. ${TILE_ACTION_LABEL[action]}`}
-      className={`w-full p-4 rounded-xl border-2 transition-all relative ${goalConfig.color} ${borderClass} text-primary-foreground shadow-lg ${
-        locked ? 'cursor-default' : 'md:hover:scale-[1.02] active:scale-[0.98]'
-      } focus-ring pressable-card`}
+      className={`w-full rounded-xl border-2 px-4 py-3 text-left text-primary-foreground shadow-md transition-all flex items-center justify-between gap-3 ${goalConfig.color} ${borderClass} ${
+        locked
+          ? 'cursor-default opacity-90'
+          : 'pressable-card focus-ring md:hover:brightness-105 active:scale-[0.99]'
+      }`}
     >
-      {dayInGoal != null && (
-        <span
-          data-testid="goal-plan-day-badge"
-          className="absolute top-3 right-3 rounded-full bg-background/25 px-2.5 py-0.5 text-xs font-semibold"
-        >
-          Day {dayInGoal}
-        </span>
-      )}
-      {action === TILE_ACTION.OPEN_PHASE && (
+      <div className="flex items-center gap-3 min-w-0">
+        {Icon && <Icon size={26} className="shrink-0" aria-hidden="true" />}
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <p className="font-bold text-base leading-tight truncate">
+              {goalConfig.label}
+            </p>
+            {dayInGoal != null && (
+              <span
+                data-testid="goal-plan-day-badge"
+                className="shrink-0 rounded-full bg-background/25 px-2 py-0.5 text-[11px] font-semibold tabular-nums"
+              >
+                Day {dayInGoal}
+              </span>
+            )}
+          </div>
+          {description && (
+            <p className="text-xs opacity-90 mt-0.5 truncate">{description}</p>
+          )}
+        </div>
+      </div>
+      {action === TILE_ACTION.OPEN_PHASE ? (
         <span
           data-testid="goal-plan-lock-badge"
-          className="absolute top-3 right-3 rounded-full bg-background/25 p-1.5"
+          className="shrink-0 inline-flex items-center gap-1 rounded-full bg-background/25 px-2.5 py-1 text-[11px] font-semibold"
         >
-          <Lock size={14} className="block" aria-hidden="true" />
+          <Lock size={12} aria-hidden="true" />
+          <span>Open phase</span>
+          <ChevronRight size={12} aria-hidden="true" />
         </span>
-      )}
-      {Icon && <Icon className="mx-auto mb-2" size={32} aria-hidden="true" />}
-      <p className="font-bold text-xl">{goalConfig.label}</p>
-      <p className="text-sm opacity-90 mt-1">{description}</p>
-      {action === TILE_ACTION.OPEN_PHASE ? (
-        <p className="text-xs font-semibold mt-2 flex items-center justify-center gap-0.5">
-          Open phase
-          <ChevronRight size={14} aria-hidden="true" />
-        </p>
+      ) : locked ? (
+        <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-background/25 px-2.5 py-1 text-[11px] font-semibold">
+          <Lock size={12} aria-hidden="true" />
+          <span>Phase</span>
+        </span>
       ) : (
-        <p className="text-xs opacity-75 mt-2 flex items-center justify-center gap-1">
-          {locked ? (
-            <>
-              <Lock size={12} aria-hidden="true" />
-              Set by your phase
-            </>
-          ) : (
-            'Tap to change'
-          )}
-        </p>
+        <span className="shrink-0 inline-flex items-center gap-0.5 text-xs font-medium opacity-85">
+          <span>Tap to change</span>
+          <ChevronRight size={14} aria-hidden="true" />
+        </span>
       )}
     </button>
   );
@@ -282,7 +289,7 @@ const GoalStateBody = ({
         <button
           type="button"
           onClick={onStartPhase}
-          className="mt-5 flex w-full items-center justify-between gap-2 border-t border-border/50 pt-4 text-left text-sm pressable-inline focus-ring"
+          className="mt-4 flex w-full items-center justify-between gap-2 text-left text-sm pressable-inline focus-ring"
         >
           <span className="text-muted">Give it an end date</span>
           <span className="inline-flex items-center gap-0.5 font-semibold text-accent-blue">
@@ -382,9 +389,7 @@ const PhaseFacts = ({ model, goalType, units }) => {
   );
   const startDate = formatDateLabel(model.startDate);
   const current =
-    currentKg === null ? (
-      'Current: no weigh-in yet'
-    ) : (
+    currentKg === null ? null : (
       <>
         Current: <Value>{units.bodyWeight.format(currentKg)}</Value>
         {changeKg !== null && ` · ${units.bodyWeight.formatDelta(changeKg)}`}
@@ -406,43 +411,45 @@ const PhaseFacts = ({ model, goalType, units }) => {
       ? `Rate after ${PHASE_RATE_MIN_SPAN_DAYS} days`
       : null;
 
-  const twoLines = ({ isTight }) => [
-    {
-      id: 'start',
-      left: (
-        <>
-          {start} · {startDate}
-          {target && (
-            <>
-              <span className="mx-1 opacity-50" aria-hidden="true">
-                |
-              </span>
-              Target: <Value>{target}</Value>
-            </>
-          )}
-        </>
-      ),
-      // Without a target value beside it, the rate keeps its label.
-      right: targetRate && (
-        <>
-          {!(isTight && target) && 'Target '}
-          <Value>{targetRate}</Value>
-        </>
-      ),
-    },
-    {
-      id: 'current',
-      left: current,
-      right: measuredRate ? (
-        <>
-          {!isTight && 'Current '}
-          {measuredRate}
-        </>
-      ) : (
-        ratePending
-      ),
-    },
-  ];
+  const hasCurrentRow = Boolean(current || measuredRate || ratePending);
+  const twoLines = ({ isTight }) =>
+    [
+      {
+        id: 'start',
+        left: (
+          <>
+            {start} · {startDate}
+            {target && (
+              <>
+                <span className="mx-1 opacity-50" aria-hidden="true">
+                  |
+                </span>
+                Target: <Value>{target}</Value>
+              </>
+            )}
+          </>
+        ),
+        // Without a target value beside it, the rate keeps its label.
+        right: targetRate && (
+          <>
+            {!(isTight && target) && 'Target '}
+            <Value>{targetRate}</Value>
+          </>
+        ),
+      },
+      hasCurrentRow && {
+        id: 'current',
+        left: current,
+        right: measuredRate ? (
+          <>
+            {!isTight && 'Current '}
+            {measuredRate}
+          </>
+        ) : (
+          ratePending
+        ),
+      },
+    ].filter(Boolean);
   const twoLineLayouts = [
     twoLines({ isTight: false }),
     twoLines({ isTight: true }),
@@ -459,7 +466,11 @@ const PhaseFacts = ({ model, goalType, units }) => {
       ),
       right: target && targetRate && <Value>{targetRate}</Value>,
     },
-    { id: 'current', left: current, right: measuredRate || ratePending },
+    hasCurrentRow && {
+      id: 'current',
+      left: current,
+      right: measuredRate || ratePending,
+    },
   ].filter(Boolean);
 
   return (
@@ -667,8 +678,8 @@ export const GoalPlanCard = ({
       className="bg-surface rounded-2xl p-6 border border-border shadow-lg"
     >
       <div className="flex items-center justify-between gap-2 mb-4">
-        <h2 className="text-xl font-bold text-foreground flex items-center gap-2">
-          <Target className="text-accent-blue" size={24} aria-hidden="true" />
+        <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
+          <Target className="text-accent-blue" size={22} aria-hidden="true" />
           Your Goal
         </h2>
         {typeof onOpenGoalInfo === 'function' && (

@@ -4734,10 +4734,15 @@ export const EnergyMapCalculator = () => {
     goToScreen(logbookIndex);
   }, [goToScreen, logbookIndex]);
 
-  const openActivityScreenFromHome = useCallback(() => {
-    setActiveActivityHub(null);
-    goToScreen(activityIndex);
-  }, [activityIndex, goToScreen]);
+  const openActivityHubFromHome = useCallback(
+    (hub) => {
+      setActiveActivityHub(
+        hub === 'steps' || hub === 'workout' || hub === 'cardio' ? hub : null
+      );
+      goToScreen(activityIndex);
+    },
+    [activityIndex, goToScreen]
+  );
 
   const openActivitySettingsFromActivity = useCallback(() => {
     setSettingsPage('activity');
@@ -5315,7 +5320,7 @@ export const EnergyMapCalculator = () => {
         onOpenDailyActivityOverride={openDailyNeatOverrideModal}
         onOpenTodayBreakdown={openTodayCalorieBreakdown}
         onOpenCalorieMap={calorieMapModal.open}
-        onOpenActivityScreen={openActivityScreenFromHome}
+        onOpenActivityHub={openActivityHubFromHome}
         heroActionOpeners={heroActionOpeners}
       />
     ),

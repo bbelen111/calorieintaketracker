@@ -6,6 +6,7 @@ import {
   Heart,
   Footprints,
   Map as MapIcon,
+  Plus,
 } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
 import { goals as baseGoals } from '../../../constants/goals/goals';
@@ -76,7 +77,7 @@ export const HomeScreen = memo(function HomeScreen({
   onOpenDailyActivityOverride,
   onOpenTodayBreakdown,
   onOpenCalorieMap,
-  onOpenActivityScreen,
+  onOpenActivityHub,
   calorieTargetCalories,
   heroActionOpeners,
 }) {
@@ -398,6 +399,9 @@ export const HomeScreen = memo(function HomeScreen({
       exact: Number(todayStepCalories) || 0,
       colorClass: 'bg-accent-green',
       textClass: 'text-accent-green',
+      hoverBgClass: 'md:hover:bg-accent-green/10',
+      hub: 'steps',
+      ariaLabel: 'Open Steps hub',
       icon: Footprints,
     },
     {
@@ -407,6 +411,9 @@ export const HomeScreen = memo(function HomeScreen({
       exact: Number(resolvedTrainingCalories) || 0,
       colorClass: 'bg-accent-blue',
       textClass: 'text-accent-blue',
+      hoverBgClass: 'md:hover:bg-accent-blue/10',
+      hub: 'workout',
+      ariaLabel: 'Open Workout hub',
       icon: Dumbbell,
     },
     {
@@ -416,6 +423,9 @@ export const HomeScreen = memo(function HomeScreen({
       exact: Number(resolvedTotalCardioBurn) || 0,
       colorClass: 'bg-accent-red',
       textClass: 'text-accent-red',
+      hoverBgClass: 'md:hover:bg-accent-red/10',
+      hub: 'cardio',
+      ariaLabel: 'Open Cardio hub',
       icon: Heart,
     },
     {
@@ -425,6 +435,9 @@ export const HomeScreen = memo(function HomeScreen({
       exact: Number(todayBreakdown?.baseActivity) || 0,
       colorClass: 'bg-accent-purple',
       textClass: 'text-accent-purple',
+      hoverBgClass: null,
+      hub: null,
+      ariaLabel: "Adjust today's NEAT activity level",
       icon: Activity,
     },
   ];
@@ -480,7 +493,7 @@ export const HomeScreen = memo(function HomeScreen({
         </div>
 
         {/* Today's Activity Burn — folded into the hero */}
-        <div className="mt-5 pt-5 border-t border-border/60">
+        <div className="mt-4">
           <div className="flex items-start justify-between gap-4">
             <div>
               <h2 className="text-lg font-bold text-foreground mb-1 flex items-center gap-2">
@@ -492,7 +505,9 @@ export const HomeScreen = memo(function HomeScreen({
                 className="inline-flex items-center text-[11px] font-medium text-accent-blue border border-accent-blue/20 bg-accent-blue/10 px-2 py-0.5 rounded-full transition-all pressable-inline focus-ring md:hover:bg-accent-blue/20"
                 aria-label="Open today's calorie breakdown"
               >
-                {burnPercent != null ? `~${burnPercent}% of daily TDEE` : '—'}
+                {burnPercent != null
+                  ? `~${burnPercent}% of daily TDEE · ${units.energy.value(todayTdee)} ${units.energy.unit}`
+                  : '—'}
               </button>
             </div>
             <div className="text-right">
@@ -528,52 +543,66 @@ export const HomeScreen = memo(function HomeScreen({
             )}
           </div>
 
-          <div className="mt-3 flex items-center justify-between gap-2 text-sm">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 text-sm">
             {visibleBurnSegments.map((segment) => {
               const SegIcon = segment.icon;
               const isNeat = segment.key === 'neat';
-              const neatTextClass = isNeat
+              const isClickable =
+                isNeat ||
+                (segment.hub != null &&
+                  typeof onOpenActivityHub === 'function');
+              const accentTextClass = isNeat
                 ? hasTodayNeatOverride
                   ? 'text-accent-green'
                   : 'text-accent-purple'
                 : segment.textClass;
+              const hoverBgClass = isNeat
+                ? hasTodayNeatOverride
+                  ? 'md:hover:bg-accent-green/10'
+                  : 'md:hover:bg-accent-purple/10'
+                : (segment.hoverBgClass ?? '');
               const content = (
                 <>
-                  <SegIcon className={`${neatTextClass} shrink-0`} size={16} />
+                  <SegIcon
+                    className={`${accentTextClass} shrink-0`}
+                    size={16}
+                    aria-hidden="true"
+                  />
                   <span
                     className={`min-w-0 ${
-                      isNeat
+                      isClickable
                         ? 'underline decoration-1 underline-offset-2 decoration-[color-mix(in_srgb,currentColor_40%,transparent)]'
                         : ''
                     }`}
                   >
                     <span className="text-muted">{segment.label}</span>
-                    <span className={`font-semibold ${neatTextClass}`}>
+                    <span className={`font-semibold ${accentTextClass}`}>
                       {' '}
                       {units.energy.value(segment.exact, { grouping: false })}
                     </span>
                   </span>
-                  {isNeat && (
+                  {isClickable && (
                     <ChevronRight
                       size={12}
                       className="shrink-0 -ml-2 text-muted/60"
+                      aria-hidden="true"
                     />
                   )}
                 </>
               );
 
-              if (isNeat) {
+              if (isClickable) {
                 return (
                   <button
                     key={segment.key}
                     type="button"
-                    onClick={onOpenDailyActivityOverride}
-                    className={`flex items-center gap-2 min-w-0 rounded-md pr-0.5 pressable-inline focus-ring ${
-                      hasTodayNeatOverride
-                        ? 'text-accent-green md:hover:bg-accent-green/10'
-                        : 'text-accent-purple md:hover:bg-accent-purple/10'
-                    }`}
-                    aria-label="Adjust today's NEAT activity level"
+                    onClick={
+                      isNeat
+                        ? onOpenDailyActivityOverride
+                        : () => onOpenActivityHub(segment.hub)
+                    }
+                    className={`flex items-center gap-2 min-w-0 rounded-md pr-0.5 pressable-inline focus-ring ${accentTextClass} ${hoverBgClass}`}
+                    aria-label={segment.ariaLabel}
                   >
                     {content}
                   </button>
@@ -614,101 +643,108 @@ export const HomeScreen = memo(function HomeScreen({
       <button
         type="button"
         onClick={() => onOpenCalorieMap?.()}
-        className="w-full bg-surface rounded-2xl p-5 border border-border shadow-lg text-left md:hover:border-accent-blue/40 transition-all pressable-card focus-ring"
+        className="w-full bg-surface rounded-2xl p-7 border border-border shadow-lg text-left md:hover:border-accent-blue/40 transition-all pressable-card focus-ring"
       >
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="p-2 rounded-xl bg-accent-blue/15 shrink-0">
-              <MapIcon
-                className="text-accent-blue"
-                size={22}
-                aria-hidden="true"
-              />
-            </div>
+            <MapIcon
+              className="text-accent-blue shrink-0"
+              size={24}
+              aria-hidden="true"
+            />
             <div className="min-w-0">
-              <h2 className="text-base font-bold text-foreground leading-tight">
+              <h2 className="text-lg font-bold text-foreground leading-tight">
                 Calorie Map
               </h2>
-              <p className="text-muted text-xs mt-0.5 truncate">
+              <p className="text-muted text-[0.8125rem] mt-0.5 truncate">
                 Compare step ranges &amp; goal targets
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="text-sm font-bold text-foreground tabular-nums">
-              {todayCalorieTarget != null
-                ? `${units.energy.value(todayCalorieTarget)} ${units.energy.unit}`
-                : 'Open'}
-            </span>
-            <ChevronRight size={16} className="text-muted" aria-hidden="true" />
-          </div>
+          <ChevronRight
+            size={18}
+            className="text-muted shrink-0"
+            aria-hidden="true"
+          />
         </div>
       </button>
 
       {/* Quick Activity Shortcuts */}
-      <div className="bg-surface rounded-2xl p-5 border border-border shadow-lg">
-        <div className="flex items-center justify-between gap-2 mb-3">
-          <h2 className="text-sm font-bold uppercase tracking-wider text-muted">
-            Quick Start
-          </h2>
-          {onOpenActivityScreen && (
-            <button
-              type="button"
-              onClick={onOpenActivityScreen}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-accent-blue/90 transition-colors pressable-inline focus-ring md:hover:text-accent-blue"
-            >
-              <span>Activity</span>
-              <ChevronRight size={14} aria-hidden="true" />
-            </button>
-          )}
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <button
-            type="button"
-            onClick={onTrainingDayClick}
-            className="flex items-center gap-3 rounded-xl bg-surface-highlight/50 border border-border/50 p-3.5 text-left transition-all pressable-card focus-ring md:hover:bg-surface-highlight md:hover:border-accent-blue/40"
-          >
-            <div className="p-2 rounded-lg bg-accent-blue/15 shrink-0">
-              <Dumbbell
-                size={18}
-                className="text-accent-blue"
+      <div className="grid grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={onTrainingDayClick}
+          className="group relative overflow-hidden flex flex-col justify-between gap-4 rounded-2xl border border-accent-blue/30 bg-surface bg-gradient-to-br from-accent-blue/12 via-surface to-surface p-5 text-left shadow-lg transition-all pressable-card focus-ring md:hover:border-accent-blue/55 md:hover:from-accent-blue/20 active:scale-[0.98]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <Dumbbell
+              size={24}
+              className="text-accent-blue shrink-0"
+              aria-hidden="true"
+            />
+            {todayTrainingCount > 0 ? (
+              <span className="rounded-full bg-accent-blue/15 border border-accent-blue/30 px-2 py-0.5 text-[11px] font-semibold text-accent-blue tabular-nums">
+                {todayTrainingCount} today
+              </span>
+            ) : (
+              <Plus
+                size={16}
+                className="text-accent-blue/70 md:group-hover:text-accent-blue transition-colors shrink-0"
                 aria-hidden="true"
               />
-            </div>
-            <div className="min-w-0">
-              <p className="text-sm font-bold text-foreground leading-tight">
-                Start Workout
-              </p>
-              <p className="text-xs text-muted mt-0.5 truncate">
-                {todayTrainingCount > 0
-                  ? `${todayTrainingCount} logged today`
-                  : 'Strength session'}
-              </p>
-            </div>
-          </button>
+            )}
+          </div>
+          <div className="min-w-0">
+            <p className="text-base font-bold text-foreground leading-tight">
+              Start Workout
+            </p>
+            <p className="text-xs text-muted mt-1 truncate">
+              {todayTrainingCount > 0
+                ? resolvedTrainingCalories > 0
+                  ? `${units.energy.value(Math.round(resolvedTrainingCalories))} ${units.energy.unit} burned`
+                  : 'Log another session'
+                : 'Log strength session'}
+            </p>
+          </div>
+        </button>
 
-          <button
-            type="button"
-            onClick={onAddCardioClick}
-            className="flex items-center gap-3 rounded-xl bg-surface-highlight/50 border border-border/50 p-3.5 text-left transition-all pressable-card focus-ring md:hover:bg-surface-highlight md:hover:border-accent-red/40"
-          >
-            <div className="p-2 rounded-lg bg-accent-red/15 shrink-0">
-              <Heart size={18} className="text-accent-red" aria-hidden="true" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-sm font-bold text-foreground leading-tight">
-                Start Cardio
-              </p>
-              <p className="text-xs text-muted mt-0.5 truncate">
-                {todayCardioCount > 0
-                  ? `${todayCardioCount} logged today`
-                  : 'Cardio session'}
-              </p>
-            </div>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onAddCardioClick}
+          className="group relative overflow-hidden flex flex-col justify-between gap-4 rounded-2xl border border-accent-red/30 bg-surface bg-gradient-to-br from-accent-red/12 via-surface to-surface p-5 text-left shadow-lg transition-all pressable-card focus-ring md:hover:border-accent-red/55 md:hover:from-accent-red/20 active:scale-[0.98]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <Heart
+              size={24}
+              className="text-accent-red shrink-0"
+              aria-hidden="true"
+            />
+            {todayCardioCount > 0 ? (
+              <span className="rounded-full bg-accent-red/15 border border-accent-red/30 px-2 py-0.5 text-[11px] font-semibold text-accent-red tabular-nums">
+                {todayCardioCount} today
+              </span>
+            ) : (
+              <Plus
+                size={16}
+                className="text-accent-red/70 md:group-hover:text-accent-red transition-colors shrink-0"
+                aria-hidden="true"
+              />
+            )}
+          </div>
+          <div className="min-w-0">
+            <p className="text-base font-bold text-foreground leading-tight">
+              Start Cardio
+            </p>
+            <p className="text-xs text-muted mt-1 truncate">
+              {todayCardioCount > 0
+                ? resolvedTotalCardioBurn > 0
+                  ? `${units.energy.value(Math.round(resolvedTotalCardioBurn))} ${units.energy.unit} burned`
+                  : 'Log another session'
+                : 'Log cardio session'}
+            </p>
+          </div>
+        </button>
       </div>
     </div>
   );

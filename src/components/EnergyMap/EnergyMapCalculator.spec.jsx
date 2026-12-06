@@ -1713,4 +1713,60 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       await screen.findByRole('heading', { name: 'Add Cardio Session' })
     ).toBeInTheDocument();
   });
+
+  it("navigates from Today's Activity Burn segments on Home to their Activity hubs", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await hydrateStore();
+    await findTabBar();
+
+    act(() => {
+      const store = get();
+      store.saveStepEntry({ date: TODAY, steps: 6000 });
+      store.addTrainingSession({
+        date: TODAY,
+        type: store.userData.selectedTrainingType,
+        duration: 60,
+      });
+      store.addCardioSession({
+        date: TODAY,
+        type: 'treadmill_run',
+        duration: 30,
+        effortType: 'intensity',
+        intensity: 'moderate',
+      });
+    });
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Open Steps hub' })
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'Steps', level: 2 })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Back to Activity' })
+    ).toBeInTheDocument();
+
+    await tapTab(user, 'Home');
+    await user.click(
+      await screen.findByRole('button', { name: 'Open Workout hub' })
+    );
+    expect(
+      await screen.findByText('Strength sessions & training history')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Back to Activity' })
+    ).toBeInTheDocument();
+
+    await tapTab(user, 'Home');
+    await user.click(
+      await screen.findByRole('button', { name: 'Open Cardio hub' })
+    );
+    expect(
+      await screen.findByText('Cardio sessions & activity history')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Back to Activity' })
+    ).toBeInTheDocument();
+  });
 });

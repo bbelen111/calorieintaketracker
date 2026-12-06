@@ -197,8 +197,10 @@ describe('GoalPlanCard', () => {
     const startRow = screen.getByTestId('goal-plan-phase-start');
     expect(startRow).toHaveTextContent(/Start: 80(\.0)? ?kg · Nov 9, 2026/);
     expect(startRow).not.toHaveTextContent('Target');
-    const currentRow = screen.getByTestId('goal-plan-phase-current');
-    expect(currentRow).toHaveTextContent(/^Current: no weigh-in yet$/);
+    expect(
+      screen.queryByTestId('goal-plan-phase-current')
+    ).not.toBeInTheDocument();
+    expect(card).not.toHaveTextContent('no weigh-in yet');
     expect(screen.queryByTestId('goal-plan-adherence')).not.toBeInTheDocument();
     expect(screen.getByTestId('goal-plan-lock-badge')).toBeInTheDocument();
     expect(
