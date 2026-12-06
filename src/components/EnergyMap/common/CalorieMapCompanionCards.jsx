@@ -129,8 +129,8 @@ const AnimatedNumber = ({ value, format, className = '' }) => {
  * Uses tap-only ±1k steppers, a vertical wheel picker (NumericValuePickerModal),
  * and quick preset chips so it never fights horizontal screen swipes.
  *
- * `variant="hero"` renders inside the top Calorie Map card when there is no
- * live step card; `variant="card"` renders as a standalone companion card.
+ * `variant="hero"` renders as the top Calorie Map card when there is no live
+ * step card; `variant="card"` renders as a companion card below the live one.
  */
 export const StepEstimatorCard = memo(function StepEstimatorCard({
   variant = 'card',
@@ -254,16 +254,11 @@ export const StepEstimatorCard = memo(function StepEstimatorCard({
       };
 
   const containerClass = isHero
-    ? 'w-full bg-surface-highlight/60 rounded-2xl p-4 border border-border/50 mb-4'
+    ? 'w-full bg-surface rounded-2xl p-4 md:p-5 border border-border shadow-lg'
     : 'bg-surface rounded-2xl p-5 border border-border shadow-lg';
 
-  const controlSurfaceClass = isHero
-    ? 'bg-surface/80 border-border/60'
-    : 'bg-surface-highlight border-border';
-
-  const tileSurfaceClass = isHero
-    ? 'bg-surface/80 border-border/40'
-    : 'bg-surface-highlight/50 border-border/50';
+  const controlSurfaceClass = 'bg-surface-highlight/60 border-border/60';
+  const tileSurfaceClass = 'bg-surface-highlight/60 border-border/50';
 
   return (
     <section aria-label="Step Estimator" className={containerClass}>
@@ -385,7 +380,7 @@ export const StepEstimatorCard = memo(function StepEstimatorCard({
 
       {/* Row 3: Two-tile readout matching LiveStepsCard grammar */}
       <div className="grid grid-cols-2 gap-3">
-        <div className={`rounded-xl border px-3.5 py-3 ${tileSurfaceClass}`}>
+        <div className={`rounded-2xl border px-3.5 py-3 ${tileSurfaceClass}`}>
           <p className="text-xs font-medium text-muted">Step Burn</p>
           <p className="text-accent-green font-bold text-2xl tabular-nums leading-tight mt-0.5">
             <AnimatedNumber
@@ -420,7 +415,7 @@ export const StepEstimatorCard = memo(function StepEstimatorCard({
             })
           }
           aria-label={`View calorie breakdown for ${estimatedSteps.toLocaleString()} estimated steps`}
-          className="bg-primary rounded-xl px-3.5 py-3 text-left relative focus-ring md:hover:brightness-110 transition-all"
+          className="bg-primary rounded-2xl px-3.5 py-3 text-left relative focus-ring md:hover:brightness-110 transition-all"
         >
           <Info
             size={14}

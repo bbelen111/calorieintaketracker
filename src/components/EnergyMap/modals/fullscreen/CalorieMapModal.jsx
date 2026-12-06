@@ -7,7 +7,6 @@ import {
   Footprints,
   Info,
   ListChecks,
-  Map as MapIcon,
   Plus,
   RotateCcw,
 } from 'lucide-react';
@@ -37,6 +36,14 @@ const GOAL_TEXT_CLASSES = {
   maintenance: 'text-accent-blue/80',
   cutting: 'text-accent-yellow',
   aggressive_cut: 'text-accent-orange',
+};
+
+const GOAL_TILE_CLASSES = {
+  aggressive_bulk: 'bg-accent-purple/15',
+  bulking: 'bg-accent-green/15',
+  maintenance: 'bg-accent-blue/15',
+  cutting: 'bg-accent-yellow/15',
+  aggressive_cut: 'bg-accent-orange/15',
 };
 
 // Memoized: the orchestrator's local state churn (modal opens, drafts,
@@ -94,13 +101,17 @@ export const CalorieMapModal = memo(function CalorieMapModal({
   );
   const resolvedStepGoal = stepGoal ?? store.stepGoal;
   const resolvedGoals = goals ?? baseGoals;
+  const resolvedGoalMeta =
+    resolvedGoals[selectedGoal] ?? baseGoals[selectedGoal];
+  const GoalIcon = resolvedGoalMeta?.icon ?? Flame;
   const goalTextClass =
     GOAL_TEXT_CLASSES[selectedGoal] ?? 'text-accent-blue/80';
+  const goalTileClass = GOAL_TILE_CLASSES[selectedGoal] ?? 'bg-accent-blue/15';
   const isTrainingDay = selectedDay === 'training';
   const dayLabel = isTrainingDay ? 'Training Day' : 'Rest Day';
-  const dayTextClass = isTrainingDay
-    ? 'text-accent-blue'
-    : 'text-accent-indigo';
+  const dayPillClass = isTrainingDay
+    ? 'border-accent-blue/25 bg-accent-blue/10 text-accent-blue'
+    : 'border-accent-indigo/25 bg-accent-indigo/10 text-accent-indigo';
 
   const userProfile = useMemo(
     () => ({
@@ -190,6 +201,15 @@ export const CalorieMapModal = memo(function CalorieMapModal({
     return { value: resolvedStepGoal || 10000, suffix: 'step goal' };
   }, [activeStepRange, liveStepData, resolvedStepGoal, resolvedStepRanges]);
 
+  const referenceStepsLabel = useMemo(() => {
+    if (typeof referenceStepTarget.value === 'number') {
+      return `${Math.round(referenceStepTarget.value).toLocaleString()} ${
+        referenceStepTarget.suffix ?? 'steps'
+      }`;
+    }
+    return `${referenceStepTarget.value} steps`;
+  }, [referenceStepTarget]);
+
   const setStepRanges = store.setStepRanges;
   const handleRestoreDefaults = useCallback(() => {
     setStepRanges(DEFAULT_STEP_RANGES);
@@ -237,27 +257,9 @@ export const CalorieMapModal = memo(function CalorieMapModal({
           >
             <ChevronLeft size={24} />
           </button>
-          <MapIcon
-            className="shrink-0 text-accent-blue"
-            size={22}
-            aria-hidden="true"
-          />
-          <div className="min-w-0">
-            <h1 className="text-lg font-bold text-foreground leading-tight truncate">
-              Calorie Map
-            </h1>
-            <p className="text-xs leading-tight truncate">
-              <span
-                className={`${goalTextClass} tracking-wider font-semibold uppercase`}
-              >
-                {resolvedGoals[selectedGoal]?.label ?? 'Maintenance'}
-              </span>
-              <span className="text-muted mx-1.5">•</span>
-              <span className={`${dayTextClass} font-semibold`}>
-                {dayLabel}
-              </span>
-            </p>
-          </div>
+          <h1 className="text-xl font-bold text-foreground leading-tight truncate">
+            Calorie Map
+          </h1>
         </div>
 
         <div
@@ -306,41 +308,71 @@ export const CalorieMapModal = memo(function CalorieMapModal({
 
       {/* Scrollable body */}
       <div className="flex-1 overflow-y-auto px-4 py-5 pb-10 space-y-6">
-        <div className="bg-surface rounded-2xl p-5 md:p-6 border border-border shadow-lg">
-          {/* Hero Slot: Live Steps Card when platform tracker exists, otherwise Step Estimator */}
-          {showLiveStepCard ? (
-            <LiveStepsCard
-              liveStepData={liveStepData}
-              healthConnectStatus={healthConnectStatus}
-              healthConnectLoading={healthConnectLoading}
-              healthConnectError={healthConnectError}
-              isTarget={isLiveStepsTarget}
-              onConnectHealth={onConnectHealth}
-              onRefreshSteps={onRefreshSteps}
-              onOpenBreakdown={onOpenBreakdown}
-              onOpenStepTracker={onOpenStepTracker}
-              stepGoal={resolvedStepGoal}
-              showUnavailableFallback={false}
-            />
-          ) : (
-            <StepEstimatorCard
-              variant="hero"
-              selectedGoal={selectedGoal}
-              selectedDay={selectedDay}
-              stepGoal={resolvedStepGoal}
-              stepRanges={resolvedStepRanges}
-              tefContext={quickEstimateTefContext}
-              adaptiveThermogenesisMode={adaptiveThermogenesisMode}
-              calculateTargetForGoal={calculateTargetForGoal}
-              calcDeps={calcDeps}
-              onOpenBreakdown={onOpenBreakdown}
-              onAddStepRange={store.addStepRange}
-            />
-          )}
+        {/* Goal & day context — compact summary card */}
+        <div className="bg-surface rounded-2xl px-4 py-3.5 border border-border shadow-lg flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${goalTileClass}`}
+            >
+              <GoalIcon
+                size={18}
+                className={goalTextClass}
+                aria-hidden="true"
+              />
+            </div>
+            <div className="min-w-0">
+              <p className="text-foreground font-bold text-base leading-tight truncate">
+                {resolvedGoalMeta?.label ?? 'Maintenance'}
+              </p>
+              <p className="text-muted text-xs leading-tight truncate mt-0.5">
+                {resolvedGoalMeta?.desc ?? 'At TDEE'} · {referenceStepsLabel}
+              </p>
+            </div>
+          </div>
+          <span
+            className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-semibold leading-none ${dayPillClass}`}
+          >
+            {dayLabel}
+          </span>
+        </div>
 
+        {/* Hero Slot: Live Steps Card when platform tracker exists, otherwise Step Estimator */}
+        {showLiveStepCard ? (
+          <LiveStepsCard
+            liveStepData={liveStepData}
+            healthConnectStatus={healthConnectStatus}
+            healthConnectLoading={healthConnectLoading}
+            healthConnectError={healthConnectError}
+            isTarget={isLiveStepsTarget}
+            onConnectHealth={onConnectHealth}
+            onRefreshSteps={onRefreshSteps}
+            onOpenBreakdown={onOpenBreakdown}
+            onOpenStepTracker={onOpenStepTracker}
+            stepGoal={resolvedStepGoal}
+            showUnavailableFallback={false}
+            className="shadow-lg"
+          />
+        ) : (
+          <StepEstimatorCard
+            variant="hero"
+            selectedGoal={selectedGoal}
+            selectedDay={selectedDay}
+            stepGoal={resolvedStepGoal}
+            stepRanges={resolvedStepRanges}
+            tefContext={quickEstimateTefContext}
+            adaptiveThermogenesisMode={adaptiveThermogenesisMode}
+            calculateTargetForGoal={calculateTargetForGoal}
+            calcDeps={calcDeps}
+            onOpenBreakdown={onOpenBreakdown}
+            onAddStepRange={store.addStepRange}
+          />
+        )}
+
+        {/* Quick Estimates — each range card stands on its own (no enclosing card) */}
+        <section aria-label="Quick Estimates" className="space-y-3">
           {/* Step Range Section Header */}
           {rangeCount > 0 && (
-            <div className="flex items-center gap-2 mb-3">
+            <div className="flex items-center gap-2">
               <div className="h-px flex-1 bg-surface-highlight" />
               <span className="text-muted text-xs font-semibold uppercase tracking-wider">
                 Quick Estimates
@@ -351,7 +383,7 @@ export const CalorieMapModal = memo(function CalorieMapModal({
 
           {/* Adaptive Step Ranges Layout: 0 empty / 1 featured / 2-3 rows / 4+ grid */}
           {rangeCount === 0 ? (
-            <div className="rounded-xl border border-dashed border-border bg-surface-highlight/30 px-5 py-7 text-center">
+            <div className="rounded-xl border border-dashed border-border bg-surface px-5 py-7 text-center">
               <Footprints
                 size={26}
                 className="text-muted mx-auto mb-2"
@@ -402,12 +434,12 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                   <button
                     type="button"
                     onClick={() => onOpenBreakdown?.(steps)}
-                    className={`group w-full text-left bg-surface-highlight/50 rounded-xl p-4 md:p-5 transition-all border pressable-card focus-ring ${
+                    className={`group w-full text-left bg-surface rounded-2xl p-4 md:p-5 transition-all border shadow-lg pressable-card focus-ring ${
                       isActive
-                        ? 'ring-2 ring-accent-blue border-accent-blue/50 bg-surface-highlight/90'
+                        ? 'ring-2 ring-accent-blue border-accent-blue/50'
                         : isTarget
-                          ? 'border-accent-blue/40 md:hover:bg-border/60'
-                          : 'border-border/50 md:hover:bg-border/60'
+                          ? 'border-accent-blue/40 md:hover:border-accent-blue/60'
+                          : 'border-border md:hover:border-accent-blue/40'
                     }`}
                     aria-expanded={isActive}
                     aria-label={`View calorie breakdown for ${steps} steps`}
@@ -482,7 +514,7 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                     onClick={onManageStepRanges}
                     aria-label="Add step range or load a preset"
                     title="Add step range or load a preset"
-                    className="w-full rounded-xl border border-dashed border-border bg-surface-highlight/25 px-4 py-2.5 text-muted flex items-center justify-center transition-colors focus-ring pressable-inline md:hover:text-foreground md:hover:border-accent-blue/40"
+                    className="w-full rounded-2xl border border-dashed border-border bg-surface px-4 py-2.5 text-muted flex items-center justify-center transition-colors focus-ring pressable-inline md:hover:text-foreground md:hover:border-accent-blue/40"
                   >
                     <Plus size={18} aria-hidden="true" />
                   </button>
@@ -516,12 +548,12 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                       <button
                         type="button"
                         onClick={() => onOpenBreakdown?.(steps)}
-                        className={`group w-full text-left bg-surface-highlight/50 rounded-xl p-3.5 md:p-4 transition-all border pressable-card focus-ring flex items-stretch justify-between gap-3 ${
+                        className={`group w-full text-left bg-surface rounded-2xl p-3.5 md:p-4 transition-all border shadow-lg pressable-card focus-ring flex items-stretch justify-between gap-3 ${
                           isActive
-                            ? 'ring-2 ring-accent-blue border-accent-blue/50 bg-surface-highlight/90'
+                            ? 'ring-2 ring-accent-blue border-accent-blue/50'
                             : isTarget
-                              ? 'border-accent-blue/40 md:hover:bg-border/60'
-                              : 'border-border/50 md:hover:bg-border/60'
+                              ? 'border-accent-blue/40 md:hover:border-accent-blue/60'
+                              : 'border-border md:hover:border-accent-blue/40'
                         }`}
                         aria-expanded={isActive}
                         aria-label={`View calorie breakdown for ${steps} steps`}
@@ -590,7 +622,7 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                 onClick={onManageStepRanges}
                 aria-label="Add step range or load a preset"
                 title="Add step range or load a preset"
-                className="w-full rounded-xl border border-dashed border-border bg-surface-highlight/25 px-4 py-2.5 text-muted flex items-center justify-center transition-colors focus-ring pressable-inline md:hover:text-foreground md:hover:border-accent-blue/40"
+                className="w-full rounded-2xl border border-dashed border-border bg-surface px-4 py-2.5 text-muted flex items-center justify-center transition-colors focus-ring pressable-inline md:hover:text-foreground md:hover:border-accent-blue/40"
               >
                 <Plus size={18} aria-hidden="true" />
               </button>
@@ -610,12 +642,12 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                     key={steps}
                     type="button"
                     onClick={() => onOpenBreakdown?.(steps)}
-                    className={`group relative w-full text-left bg-surface-highlight/50 rounded-xl p-4 transition-all border active:scale-[0.99] pressable-card focus-ring ${
+                    className={`group relative w-full text-left bg-surface rounded-2xl p-4 transition-all border shadow-lg active:scale-[0.99] pressable-card focus-ring ${
                       isActive
-                        ? 'ring-2 ring-accent-blue border-accent-blue/50 bg-surface-highlight/90'
+                        ? 'ring-2 ring-accent-blue border-accent-blue/50'
                         : isTarget
-                          ? 'border-accent-blue/40 md:hover:bg-border'
-                          : 'border-border/50 md:hover:bg-border'
+                          ? 'border-accent-blue/40 md:hover:border-accent-blue/60'
+                          : 'border-border md:hover:border-accent-blue/40'
                     }`}
                     aria-expanded={isActive}
                     aria-label={`View calorie breakdown for ${steps} steps`}
@@ -644,7 +676,7 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                         }`}
                       />
                     </div>
-                    <div className="bg-primary rounded-xl px-3 py-4 mb-2 text-center flex flex-col items-center justify-center">
+                    <div className="bg-primary rounded-2xl px-3 py-4 mb-2 text-center flex flex-col items-center justify-center">
                       <p className="text-primary-foreground text-2xl font-bold tabular-nums leading-tight">
                         {units.energy.value(targetCalories)}
                         <span className="text-sm font-medium text-primary-foreground/90 ml-1">
@@ -669,7 +701,7 @@ export const CalorieMapModal = memo(function CalorieMapModal({
               })}
             </div>
           )}
-        </div>
+        </section>
 
         {/* When LiveStepsCard occupies the hero slot, render StepEstimatorCard below */}
         {showLiveStepCard && (

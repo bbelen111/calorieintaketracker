@@ -358,8 +358,8 @@ export const LiveStepsCard = ({
         tabIndex={0}
         onClick={() => onOpenStepTracker?.()}
         onKeyDown={handleCardKeyDown}
-        className={`w-full bg-surface-highlight/60 rounded-2xl p-4 border text-left md:hover:border-accent-blue/40 transition-all focus-ring cursor-pointer active:scale-[0.99] ${
-          isTarget ? 'border-accent-blue/40' : 'border-border/50'
+        className={`w-full bg-surface rounded-2xl p-4 border text-left md:hover:border-accent-blue/40 transition-all focus-ring cursor-pointer active:scale-[0.99] ${
+          isTarget ? 'border-accent-blue/40' : 'border-border'
         } ${className}`}
       >
         <div className="flex items-start justify-between gap-2 mb-3">
@@ -401,7 +401,7 @@ export const LiveStepsCard = ({
 
         <div className="grid grid-cols-2 gap-3">
           {/* Step Count (+ Floors when synced) */}
-          <div className="bg-surface/80 rounded-xl px-3 py-4 text-center flex items-center justify-center">
+          <div className="bg-surface-highlight/60 rounded-2xl px-3 py-4 text-center flex items-center justify-center">
             {floorsClimbed > 0 ? (
               <div className="flex items-center justify-center gap-2.5 min-w-0">
                 <div className="min-w-0">
@@ -463,7 +463,7 @@ export const LiveStepsCard = ({
                 tefContext: liveStepData.tefContext,
               });
             }}
-            className="bg-primary rounded-xl px-3 py-4 text-center flex flex-col items-center justify-center relative pressable-card focus-ring md:hover:brightness-110 transition-all"
+            className="bg-primary rounded-2xl px-3 py-4 text-center flex flex-col items-center justify-center relative pressable-card focus-ring md:hover:brightness-110 transition-all"
           >
             <Info
               size={14}

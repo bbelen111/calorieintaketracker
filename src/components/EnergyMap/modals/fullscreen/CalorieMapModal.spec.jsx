@@ -87,6 +87,38 @@ describe('CalorieMapModal', () => {
     expect(screen.queryByText(/\bcal\b/i)).not.toBeInTheDocument();
   });
 
+  it('keeps the hero card and Quick Estimates cards outside an enclosing card', () => {
+    renderModal({ stepRanges: ['10k'] });
+
+    const estimator = screen.getByRole('region', { name: 'Step Estimator' });
+    const quickEstimates = screen.getByRole('region', {
+      name: 'Quick Estimates',
+    });
+
+    // Both surfaces sit directly in the scrollable body: no card-in-card wrapper.
+    expect(estimator.parentElement).toBe(quickEstimates.parentElement);
+    expect(quickEstimates).not.toHaveClass('bg-surface');
+  });
+
+  it('summarises the goal and day in a compact card and keeps the header bare', () => {
+    renderModal({
+      stepRanges: ['10k'],
+      selectedGoal: 'cutting',
+      selectedDay: 'rest',
+    });
+
+    const summaryLine = screen.getByText('-300 kcal deficit · 10k steps');
+    expect(
+      within(summaryLine.closest('div')).getByText('Moderate Cut')
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('Rest Day').length).toBeGreaterThan(0);
+
+    // The goal/day line no longer lives under the header title.
+    expect(
+      screen.getByRole('heading', { name: 'Calorie Map' })
+    ).toHaveTextContent(/^Calorie Map$/);
+  });
+
   it('shows LiveStepsCard in the hero slot and Step Estimator below when Health Connect is connected with live data', () => {
     const liveStepData = {
       stepCount: 9200,
@@ -108,7 +140,7 @@ describe('CalorieMapModal', () => {
       .getByText("Today's Steps")
       .closest('[role="button"]');
     expect(heroCard).toBeInTheDocument();
-    expect(heroCard).toHaveClass('border-border/50');
+    expect(heroCard).toHaveClass('border-border');
     expect(within(heroCard).queryByText('Active')).not.toBeInTheDocument();
 
     expect(screen.getByText('9,200')).toBeInTheDocument();
@@ -118,7 +150,7 @@ describe('CalorieMapModal', () => {
     const heroTargetButton = within(heroCard).getByRole('button', {
       name: /2,350\s*kcal\s*Target/i,
     });
-    expect(heroTargetButton).toHaveClass('bg-primary', 'rounded-xl', 'py-4');
+    expect(heroTargetButton).toHaveClass('bg-primary', 'rounded-2xl', 'py-4');
     const heroTargetLabel = within(heroTargetButton).getByText('Target');
     expect(heroTargetLabel).toHaveClass('text-xs');
     const heroValueLine = heroTargetLabel.previousElementSibling;
@@ -255,7 +287,7 @@ describe('CalorieMapModal', () => {
       expect(targetLabel).toHaveClass('text-xs');
       expect(targetLabel.parentElement).toHaveClass(
         'bg-primary',
-        'rounded-xl',
+        'rounded-2xl',
         'py-4'
       );
       const valueLine = targetLabel.previousElementSibling;
