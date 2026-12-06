@@ -188,7 +188,7 @@ const GoalTile = ({
       type="button"
       disabled={locked}
       aria-label={`Goal: ${goalConfig.label}, ${ariaDetail}. ${TILE_ACTION_LABEL[action]}`}
-      className={`w-full rounded-xl border-2 px-4 py-4 text-center text-primary-foreground shadow-md transition-all flex flex-col items-center justify-center ${goalConfig.color} ${borderClass} ${
+      className={`w-full rounded-2xl border-2 px-4 py-4 text-center text-primary-foreground shadow-md transition-all flex flex-col items-center justify-center ${goalConfig.color} ${borderClass} ${
         locked
           ? 'cursor-default opacity-90'
           : 'pressable-card focus-ring md:hover:brightness-105 active:scale-[0.99]'

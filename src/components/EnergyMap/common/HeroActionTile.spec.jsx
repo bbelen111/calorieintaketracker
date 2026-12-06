@@ -47,7 +47,7 @@ describe('HeroActionTile', () => {
     // Same surface, radius, border and press behaviour as Weight / Body Fat.
     expect(tile).toHaveClass(
       'bg-surface-highlight/50',
-      'rounded-xl',
+      'rounded-2xl',
       'border',
       'border-border/50',
       'pressable-card',

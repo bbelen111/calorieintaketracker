@@ -624,7 +624,7 @@ export const InsightsScreen = memo(function InsightsScreen({
           <button
             type="button"
             onClick={onOpenWeightTracker}
-            className="group relative w-full text-left bg-surface-highlight/50 rounded-xl p-4 transition-all border border-border/50 active:scale-[0.99] pressable-card focus-ring md:hover:bg-surface-highlight md:hover:border-border/80"
+            className="group relative w-full text-left bg-surface-highlight/50 rounded-2xl p-4 transition-all border border-border/50 active:scale-[0.99] pressable-card focus-ring md:hover:bg-surface-highlight md:hover:border-border/80"
           >
             <div className="flex items-start justify-between mb-2">
               <p className="font-semibold text-foreground text-base">
@@ -783,7 +783,7 @@ export const InsightsScreen = memo(function InsightsScreen({
             <button
               type="button"
               onClick={onOpenBodyFatTracker}
-              className="group relative w-full text-left bg-surface-highlight/50 rounded-xl p-4 transition-all border border-border/50 active:scale-[0.99] pressable-card focus-ring md:hover:bg-surface-highlight md:hover:border-border/80"
+              className="group relative w-full text-left bg-surface-highlight/50 rounded-2xl p-4 transition-all border border-border/50 active:scale-[0.99] pressable-card focus-ring md:hover:bg-surface-highlight md:hover:border-border/80"
             >
               <div className="flex items-start justify-between mb-2">
                 <p className="font-semibold text-foreground text-base">
@@ -940,7 +940,7 @@ export const InsightsScreen = memo(function InsightsScreen({
             <button
               type="button"
               onClick={onOpenBmiInfo}
-              className="group relative w-full text-left bg-surface-highlight/50 rounded-xl p-4 transition-all border border-border/50 active:scale-[0.99] pressable-card focus-ring md:hover:bg-surface-highlight md:hover:border-border/80"
+              className="group relative w-full text-left bg-surface-highlight/50 rounded-2xl p-4 transition-all border border-border/50 active:scale-[0.99] pressable-card focus-ring md:hover:bg-surface-highlight md:hover:border-border/80"
             >
               <div className="flex items-center justify-between gap-2">
                 <div>
@@ -971,7 +971,7 @@ export const InsightsScreen = memo(function InsightsScreen({
               <button
                 type="button"
                 onClick={onOpenBmiInfo}
-                className="group relative w-full text-left bg-surface-highlight/50 rounded-xl p-4 transition-all border border-border/50 active:scale-[0.99] pressable-card focus-ring md:hover:bg-surface-highlight md:hover:border-border/80"
+                className="group relative w-full text-left bg-surface-highlight/50 rounded-2xl p-4 transition-all border border-border/50 active:scale-[0.99] pressable-card focus-ring md:hover:bg-surface-highlight md:hover:border-border/80"
               >
                 <div className="flex-1 min-w-0">
                   <p className="font-semibold text-foreground text-sm mb-1">
@@ -995,7 +995,7 @@ export const InsightsScreen = memo(function InsightsScreen({
               <button
                 type="button"
                 onClick={onOpenFfmiInfo}
-                className="group relative w-full text-left bg-surface-highlight/50 rounded-xl p-4 transition-all border border-border/50 active:scale-[0.99] pressable-card focus-ring md:hover:bg-surface-highlight md:hover:border-border/80"
+                className="group relative w-full text-left bg-surface-highlight/50 rounded-2xl p-4 transition-all border border-border/50 active:scale-[0.99] pressable-card focus-ring md:hover:bg-surface-highlight md:hover:border-border/80"
               >
                 <div className="flex-1 min-w-0">
                   <p className="font-semibold text-foreground text-sm mb-1">

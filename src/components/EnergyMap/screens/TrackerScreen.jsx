@@ -820,7 +820,7 @@ export const TrackerScreen = memo(function TrackerScreen({
           </div>
         </div>
         <div className="p-0">
-          <div className="flex items-center justify-between mt-5 mb-2 border border-border/50 rounded-md px-1 py-1.5 bg-surface-highlight/50 shadow-xs">
+          <div className="flex items-center justify-between mt-5 mb-2 border border-border/50 rounded-xl px-1 py-1.5 bg-surface-highlight/50 shadow-xs">
             <button
               onClick={() => changeDateBy(-7)}
               type="button"
@@ -890,7 +890,7 @@ export const TrackerScreen = memo(function TrackerScreen({
                         setInternalSelectedDate(weekDate.key);
                       }
                     }}
-                    className={`relative flex flex-col items-center justify-center rounded-md border py-2 text-[15px] font-semibold transition-all active:scale-95 focus-ring shadow-xs ${
+                    className={`relative flex flex-col items-center justify-center rounded-xl border py-2 text-[15px] font-semibold transition-all active:scale-95 focus-ring shadow-xs ${
                       isSelected
                         ? 'bg-primary border-accent-blue text-primary-foreground'
                         : 'bg-surface-highlight/60 border-border/50 text-foreground/80 md:hover:bg-surface-highlight/70'
@@ -1008,7 +1008,7 @@ export const TrackerScreen = memo(function TrackerScreen({
                   onClick: () => onOpenCalorieTargetModal?.(),
                 })}
             data-testid="tracker-calorie-target"
-            className={`w-full bg-surface-highlight/50 border border-border/50 rounded-lg px-3 py-2 text-left flex items-center justify-between gap-2 shadow-xs ${
+            className={`w-full bg-surface-highlight/50 border border-border/50 rounded-xl px-3 py-2 text-left flex items-center justify-between gap-2 shadow-xs ${
               isSavedTarget
                 ? ''
                 : 'md:hover:bg-surface-highlight transition-all pressable-card focus-ring'

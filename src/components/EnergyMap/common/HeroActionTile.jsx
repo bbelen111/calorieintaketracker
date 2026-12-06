@@ -2,7 +2,7 @@ import React from 'react';
 import { AlertCircle, ChevronRight } from 'lucide-react';
 import { HeroProgressOutline } from './HeroProgressOutline';
 
-const OUTLINE_RADIUS_PX = 8.5; // concentric inside `rounded-xl` and its border
+const OUTLINE_RADIUS_PX = 13.5; // concentric inside `rounded-2xl` and its border
 
 /**
  * A Home readout tile for a hero metric - the same design, class for class, as
@@ -28,7 +28,7 @@ export const HeroActionTile = ({
     onClick={onPress}
     type="button"
     aria-label={ariaLabel ?? model?.ariaLabel}
-    className={`group relative w-full text-left bg-surface-highlight/50 rounded-xl p-3 md:p-4 border border-border/50 transition-all active:scale-[0.99] pressable-card focus-ring md:hover:bg-surface-highlight md:hover:border-border/80 ${className}`.trim()}
+    className={`group relative w-full text-left bg-surface-highlight/50 rounded-2xl p-3 md:p-4 border border-border/50 transition-all active:scale-[0.99] pressable-card focus-ring md:hover:bg-surface-highlight md:hover:border-border/80 ${className}`.trim()}
   >
     <HeroProgressOutline
       progress={model?.progress}
