@@ -7,6 +7,8 @@ import {
   calculateWeightTrend,
   sortWeightEntries,
 } from '../measurements/weight.js';
+import { resolveGoalCalorieDelta } from './calculations.js';
+import { METRIC_UNITS } from '../units/unitFormatter.js';
 import { hasTrendData } from './goalAlignment.js';
 
 /**
@@ -362,4 +364,91 @@ export const buildGoalPlanCardModel = ({
     alignment,
     todayKey,
   });
+};
+
+/**
+ * Formats the daily goal calorie hero readout and source-aware subtitle for the
+ * Home "Your Goal" tile. On Live steps, shows the delta relative to today's
+ * TDEE (`-500 from 2,580 TDEE` or `At 2,580 TDEE`); on fixed/projected sources
+ * (`step_goal`, `average_steps`, `step_range`), names the active target source
+ * so it never prints a second TDEE that contradicts Today's Activity Burn.
+ */
+export const buildGoalTileCalorieSummary = ({
+  selectedGoal,
+  balanceTarget = null,
+  calorieTarget = null,
+  todayCalorieTarget = null,
+  todayTdee = null,
+  units = METRIC_UNITS,
+  fallbackDescription = '',
+} = {}) => {
+  const energy = units?.energy ?? METRIC_UNITS.energy;
+  const rawCalories = toFiniteOrNull(
+    calorieTarget?.targetCalories ?? todayCalorieTarget
+  );
+  const targetCalories =
+    rawCalories !== null && rawCalories > 0 ? rawCalories : null;
+
+  if (targetCalories === null) {
+    return {
+      caloriesValue: null,
+      caloriesUnit: energy.unit,
+      subtitle: fallbackDescription || '',
+    };
+  }
+
+  const parsedBalance = toFiniteOrNull(balanceTarget);
+  const deltaKcal =
+    parsedBalance !== null
+      ? -Math.round(parsedBalance)
+      : resolveGoalCalorieDelta(selectedGoal);
+
+  const caloriesValue = energy.value(targetCalories);
+  const caloriesUnit = energy.unit;
+  const signedDelta =
+    deltaKcal === 0 ? null : energy.value(deltaKcal, { signed: true });
+
+  const formatSourceSubtitle = (sourceLabel) =>
+    signedDelta
+      ? `${signedDelta} · ${sourceLabel}`
+      : `At TDEE · ${sourceLabel}`;
+
+  let subtitle = '';
+  const targetType = calorieTarget?.type;
+
+  if (targetType === 'step_goal') {
+    const steps = toFiniteOrNull(calorieTarget?.steps);
+    const sourceLabel =
+      steps !== null && steps > 0
+        ? `${Math.round(steps).toLocaleString()} step goal`
+        : 'daily step goal';
+    subtitle = formatSourceSubtitle(sourceLabel);
+  } else if (targetType === 'average_steps') {
+    const sourceLabel = calorieTarget?.windowKey
+      ? `${calorieTarget.windowKey} avg steps`
+      : 'avg steps';
+    subtitle = formatSourceSubtitle(sourceLabel);
+  } else if (targetType === 'step_range') {
+    const rawSteps =
+      calorieTarget?.steps != null ? String(calorieTarget.steps).trim() : '';
+    subtitle = rawSteps
+      ? formatSourceSubtitle(`${rawSteps} steps`)
+      : fallbackDescription || '';
+  } else {
+    const tdeeNum = toFiniteOrNull(calorieTarget?.tdee ?? todayTdee);
+    if (tdeeNum !== null && tdeeNum > 0) {
+      const tdeeText = energy.value(tdeeNum);
+      subtitle = signedDelta
+        ? `${signedDelta} from ${tdeeText} TDEE`
+        : `At ${tdeeText} TDEE`;
+    } else {
+      subtitle = fallbackDescription || '';
+    }
+  }
+
+  return {
+    caloriesValue,
+    caloriesUnit,
+    subtitle,
+  };
 };

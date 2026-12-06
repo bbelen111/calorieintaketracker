@@ -3054,6 +3054,7 @@ export const EnergyMapCalculator = () => {
         steps: liveStepData.stepCount,
         label: `${liveStepData.stepCount.toLocaleString()} live steps`,
         targetCalories: liveStepData.targetCalories,
+        tdee: liveStepData.breakdown?.total ?? null,
       };
     }
 
@@ -3065,6 +3066,7 @@ export const EnergyMapCalculator = () => {
         steps: dailyStepTarget.steps,
         label: `${dailyStepTarget.steps.toLocaleString()} steps · daily target`,
         targetCalories: dailyStepTarget.targetCalories,
+        tdee: dailyStepTarget.tdee ?? null,
       };
     }
 
@@ -3080,6 +3082,7 @@ export const EnergyMapCalculator = () => {
         steps: activeAverageStepTarget.steps,
         label: `${activeAverageStepTarget.steps.toLocaleString()} steps · ${activeAverageStepTarget.windowKey} avg`,
         targetCalories: activeAverageStepTarget.targetCalories,
+        tdee: activeAverageStepTarget.tdee ?? null,
       };
     }
 
@@ -3097,6 +3100,7 @@ export const EnergyMapCalculator = () => {
           ? `${effectiveTrackerStepRange} steps`
           : 'No target',
         targetCalories: 2500,
+        tdee: null,
       };
     }
 
@@ -3107,6 +3111,7 @@ export const EnergyMapCalculator = () => {
       steps: effectiveTrackerStepRange,
       label: `${effectiveTrackerStepRange} steps`,
       targetCalories: trackerRangeData.targetCalories ?? 2500,
+      tdee: trackerRangeData.breakdown?.total ?? null,
     };
   }, [
     activeAverageStepTarget,
@@ -5307,6 +5312,7 @@ export const EnergyMapCalculator = () => {
         onOpenGoalInfo={goalInfoModal.open}
         onOpenActivePhase={openActivePhaseFromHome}
         onStartPhase={openLogbookFromHome}
+        calorieTarget={selectedCalorieTargetData}
         calorieTargetCalories={selectedCalorieTargetData?.targetCalories}
         onTrainingDayClick={handleTrainingDayClick}
         trainingCalories={trainingCalories}

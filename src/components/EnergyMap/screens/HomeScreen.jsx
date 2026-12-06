@@ -78,6 +78,7 @@ export const HomeScreen = memo(function HomeScreen({
   onOpenTodayBreakdown,
   onOpenCalorieMap,
   onOpenActivityHub,
+  calorieTarget,
   calorieTargetCalories,
   heroActionOpeners,
 }) {
@@ -309,9 +310,13 @@ export const HomeScreen = memo(function HomeScreen({
   const todayIntakeCalories = Math.round(
     Number(todayNutritionTotals?.calories) || 0
   );
-  const todayCalorieTarget = Number.isFinite(Number(calorieTargetCalories))
-    ? Math.round(Number(calorieTargetCalories))
-    : null;
+  const resolvedCalorieTargetCalories =
+    calorieTargetCalories ?? calorieTarget?.targetCalories;
+  const todayCalorieTarget =
+    resolvedCalorieTargetCalories != null &&
+    Number.isFinite(Number(resolvedCalorieTargetCalories))
+      ? Math.round(Number(resolvedCalorieTargetCalories))
+      : null;
 
   // The hero's three configurable readouts (Settings -> Home & Tips):
   // the pill beside the title and the two tiles. They default to calories,
@@ -629,6 +634,9 @@ export const HomeScreen = memo(function HomeScreen({
         isGoalLocked={isGoalLocked}
         activePhase={activePhaseView}
         balanceTarget={store.goalDailyBalanceTarget}
+        calorieTarget={calorieTarget}
+        todayCalorieTarget={todayCalorieTarget}
+        todayTdee={todayTdee}
         weightEntries={resolvedWeightEntries}
         dailySnapshots={resolvedUserData?.dailySnapshots}
         onTargetTolerance={onTargetTolerance}

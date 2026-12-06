@@ -423,4 +423,145 @@ describe('GoalPlanCard', () => {
     await user.click(infoButton);
     expect(onOpenGoalInfo).toHaveBeenCalledTimes(1);
   });
+
+  it('goal state: shows hero daily calories and source-aware subtitle when target is provided', () => {
+    renderCard({
+      selectedGoal: 'aggressive_cut',
+      goalConfig: goals.aggressive_cut,
+      goalDurationDays: 5,
+      calorieTarget: { type: 'live_steps', targetCalories: 2080, tdee: 2580 },
+      todayTdee: 2580,
+    });
+
+    expect(screen.getByTestId('goal-plan-calories')).toHaveTextContent(
+      '2,080kcal'
+    );
+    expect(screen.getByTestId('goal-plan-subtitle')).toHaveTextContent(
+      '-500 from 2,580 TDEE'
+    );
+    expect(screen.getByTestId('goal-plan-day-badge')).toHaveTextContent(
+      'Day 6'
+    );
+    expect(
+      screen.getByRole('button', {
+        name: /Goal: Aggressive Cut, 2,080 kcal, -500 from 2,580 TDEE\. Change goal/,
+      })
+    ).toBeInTheDocument();
+  });
+
+  it('goal state: formats step_goal, average_steps, step_range, and maintenance subtitles', () => {
+    const { unmount } = render(
+      <GoalPlanCard
+        selectedGoal="aggressive_cut"
+        goalConfig={goals.aggressive_cut}
+        goalDurationDays={5}
+        isGoalLocked={false}
+        activePhase={null}
+        calorieTarget={{
+          type: 'step_goal',
+          steps: 10000,
+          targetCalories: 2230,
+          tdee: 2730,
+        }}
+        weightEntries={[]}
+        dailySnapshots={{}}
+        onGoalClick={vi.fn()}
+      />
+    );
+    expect(screen.getByTestId('goal-plan-calories')).toHaveTextContent(
+      '2,230kcal'
+    );
+    expect(screen.getByTestId('goal-plan-subtitle')).toHaveTextContent(
+      '-500 · 10,000 step goal'
+    );
+    unmount();
+
+    const avgRender = render(
+      <GoalPlanCard
+        selectedGoal="aggressive_cut"
+        goalConfig={goals.aggressive_cut}
+        goalDurationDays={5}
+        isGoalLocked={false}
+        activePhase={null}
+        calorieTarget={{
+          type: 'average_steps',
+          windowKey: '7d',
+          steps: 8500,
+          targetCalories: 2150,
+        }}
+        weightEntries={[]}
+        dailySnapshots={{}}
+        onGoalClick={vi.fn()}
+      />
+    );
+    expect(screen.getByTestId('goal-plan-subtitle')).toHaveTextContent(
+      '-500 · 7d avg steps'
+    );
+    avgRender.unmount();
+
+    const rangeRender = render(
+      <GoalPlanCard
+        selectedGoal="aggressive_cut"
+        goalConfig={goals.aggressive_cut}
+        goalDurationDays={5}
+        isGoalLocked={false}
+        activePhase={null}
+        calorieTarget={{
+          type: 'step_range',
+          steps: '10k',
+          targetCalories: 2190,
+        }}
+        weightEntries={[]}
+        dailySnapshots={{}}
+        onGoalClick={vi.fn()}
+      />
+    );
+    expect(screen.getByTestId('goal-plan-subtitle')).toHaveTextContent(
+      '-500 · 10k steps'
+    );
+    rangeRender.unmount();
+
+    renderCard({
+      selectedGoal: 'maintenance',
+      goalConfig: goals.maintenance,
+      goalDurationDays: 11,
+      calorieTarget: { type: 'live_steps', targetCalories: 2580, tdee: 2580 },
+    });
+    expect(screen.getByTestId('goal-plan-calories')).toHaveTextContent(
+      '2,580kcal'
+    );
+    expect(screen.getByTestId('goal-plan-subtitle')).toHaveTextContent(
+      'At 2,580 TDEE'
+    );
+  });
+
+  it('phase state: shows hero daily calories with smart delta, omits day badge, and opens phase', async () => {
+    const user = userEvent.setup();
+    const handlers = renderCard({
+      isGoalLocked: true,
+      balanceTarget: 550,
+      calorieTarget: { type: 'live_steps', targetCalories: 2030, tdee: 2580 },
+      activePhase: {
+        name: 'Summer Cut',
+        startDate: '2026-11-09',
+        endDate: '2027-01-03',
+        targetWeight: null,
+        startingWeight: 80,
+      },
+    });
+
+    expect(screen.getByTestId('goal-plan-calories')).toHaveTextContent(
+      '2,030kcal'
+    );
+    expect(screen.getByTestId('goal-plan-subtitle')).toHaveTextContent(
+      '-550 from 2,580 TDEE'
+    );
+    expect(screen.queryByTestId('goal-plan-day-badge')).not.toBeInTheDocument();
+    expect(screen.getByTestId('goal-plan-lock-badge')).toHaveTextContent(
+      'Open phase'
+    );
+
+    await user.click(screen.getByRole('button', { name: /Open phase/ }));
+    expect(handlers.onOpenActivePhase).toHaveBeenCalledTimes(1);
+  });
 });

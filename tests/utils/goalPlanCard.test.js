@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   ALIGNMENT_TEXT_FASTER,
   buildGoalPlanCardModel,
+  buildGoalTileCalorieSummary,
   GOAL_PLAN_NUDGE,
   GOAL_PLAN_STATE,
   judgePhasePace,
@@ -12,6 +13,7 @@ import {
   selectPhaseLedgerInput,
   shortenVerdict,
 } from '../../src/utils/calculations/goalPlanCard.js';
+import { createUnitFormatter } from '../../src/utils/units/unitFormatter.js';
 
 const TODAY = '2026-11-26';
 
@@ -377,4 +379,141 @@ test('phase pace verdicts follow the planned direction and size', () => {
   assert.equal(text(0, -0.52), 'Not losing as expected');
   assert.equal(text(0.05, 0), 'On track');
   assert.equal(text(0.4, 0), 'Deviating from maintenance');
+});
+
+test('goal tile calorie summary: live steps formats delta and TDEE across goals and phases', () => {
+  const cut = buildGoalTileCalorieSummary({
+    selectedGoal: 'aggressive_cut',
+    calorieTarget: { type: 'live_steps', targetCalories: 2080, tdee: 2580 },
+  });
+  assert.deepEqual(cut, {
+    caloriesValue: '2,080',
+    caloriesUnit: 'kcal',
+    subtitle: '-500 from 2,580 TDEE',
+  });
+
+  const bulk = buildGoalTileCalorieSummary({
+    selectedGoal: 'bulking',
+    todayCalorieTarget: 2880,
+    todayTdee: 2580,
+  });
+  assert.deepEqual(bulk, {
+    caloriesValue: '2,880',
+    caloriesUnit: 'kcal',
+    subtitle: '+300 from 2,580 TDEE',
+  });
+
+  const maint = buildGoalTileCalorieSummary({
+    selectedGoal: 'maintenance',
+    calorieTarget: { type: 'live_steps', targetCalories: 2580, tdee: 2580 },
+  });
+  assert.deepEqual(maint, {
+    caloriesValue: '2,580',
+    caloriesUnit: 'kcal',
+    subtitle: 'At 2,580 TDEE',
+  });
+
+  const phaseSmart = buildGoalTileCalorieSummary({
+    selectedGoal: 'cutting',
+    balanceTarget: 550,
+    calorieTarget: { type: 'live_steps', targetCalories: 2030, tdee: 2580 },
+  });
+  assert.deepEqual(phaseSmart, {
+    caloriesValue: '2,030',
+    caloriesUnit: 'kcal',
+    subtitle: '-550 from 2,580 TDEE',
+  });
+});
+
+test('goal tile calorie summary: fixed and projected sources show source label instead of TDEE', () => {
+  assert.deepEqual(
+    buildGoalTileCalorieSummary({
+      selectedGoal: 'aggressive_cut',
+      calorieTarget: {
+        type: 'step_goal',
+        steps: 10000,
+        targetCalories: 2230,
+        tdee: 2730,
+      },
+    }),
+    {
+      caloriesValue: '2,230',
+      caloriesUnit: 'kcal',
+      subtitle: '-500 · 10,000 step goal',
+    }
+  );
+
+  assert.deepEqual(
+    buildGoalTileCalorieSummary({
+      selectedGoal: 'maintenance',
+      calorieTarget: {
+        type: 'step_goal',
+        steps: 10000,
+        targetCalories: 2730,
+        tdee: 2730,
+      },
+    }),
+    {
+      caloriesValue: '2,730',
+      caloriesUnit: 'kcal',
+      subtitle: 'At TDEE · 10,000 step goal',
+    }
+  );
+
+  assert.deepEqual(
+    buildGoalTileCalorieSummary({
+      selectedGoal: 'aggressive_cut',
+      calorieTarget: {
+        type: 'average_steps',
+        windowKey: '7d',
+        steps: 8500,
+        targetCalories: 2150,
+      },
+    }),
+    {
+      caloriesValue: '2,150',
+      caloriesUnit: 'kcal',
+      subtitle: '-500 · 7d avg steps',
+    }
+  );
+
+  assert.deepEqual(
+    buildGoalTileCalorieSummary({
+      selectedGoal: 'aggressive_cut',
+      calorieTarget: {
+        type: 'step_range',
+        steps: '10k',
+        targetCalories: 2190,
+      },
+    }),
+    {
+      caloriesValue: '2,190',
+      caloriesUnit: 'kcal',
+      subtitle: '-500 · 10k steps',
+    }
+  );
+});
+
+test('goal tile calorie summary: converts energy to kJ and falls back cleanly when target missing', () => {
+  const kjUnits = createUnitFormatter({ energy: 'kJ' });
+  const kjSummary = buildGoalTileCalorieSummary({
+    selectedGoal: 'aggressive_cut',
+    calorieTarget: { type: 'live_steps', targetCalories: 2080, tdee: 2580 },
+    units: kjUnits,
+  });
+  assert.deepEqual(kjSummary, {
+    caloriesValue: '8,703',
+    caloriesUnit: 'kJ',
+    subtitle: '-2,092 from 10,795 TDEE',
+  });
+
+  const missing = buildGoalTileCalorieSummary({
+    selectedGoal: 'cutting',
+    fallbackDescription: '-300 kcal deficit',
+  });
+  assert.deepEqual(missing, {
+    caloriesValue: null,
+    caloriesUnit: 'kcal',
+    subtitle: '-300 kcal deficit',
+  });
 });

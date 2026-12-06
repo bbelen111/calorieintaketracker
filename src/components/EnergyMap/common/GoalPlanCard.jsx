@@ -18,6 +18,7 @@ import {
 import { buildDayLedgerCardSummary } from '../../../utils/calculations/dayLedgerPresentation';
 import {
   buildGoalPlanCardModel,
+  buildGoalTileCalorieSummary,
   GOAL_PLAN_NUDGE,
   GOAL_PLAN_STATE,
   GOAL_PLAN_STRIP_DAYS,
@@ -136,28 +137,105 @@ const TILE_ACTION_LABEL = Object.freeze({
  * active phase while one runs (a lock marks the goal the phase set); a locked
  * goal with no phase to open says so.
  */
-const GoalTile = ({ goalConfig, description, action, dayInGoal, onClick }) => {
+const GoalTile = ({
+  goalConfig,
+  description,
+  calorieSummary,
+  action,
+  dayInGoal,
+  onClick,
+}) => {
   const Icon = goalConfig.icon;
   const borderClass =
     GOAL_BORDER_CLASS_BY_BG[goalConfig.color] ?? 'border-primary-foreground';
   const locked = action === TILE_ACTION.LOCKED;
+  const hasCalories = calorieSummary?.caloriesValue != null;
+  const subtitleText = hasCalories ? calorieSummary.subtitle : description;
+  const ariaDetail = hasCalories
+    ? [
+        `${calorieSummary.caloriesValue} ${calorieSummary.caloriesUnit}`,
+        subtitleText,
+      ]
+        .filter(Boolean)
+        .join(', ')
+    : description;
+
+  const actionCue =
+    action === TILE_ACTION.OPEN_PHASE ? (
+      <span
+        data-testid="goal-plan-lock-badge"
+        className="mt-2 inline-flex items-center justify-center gap-1 text-xs font-semibold opacity-95"
+      >
+        <Lock size={12} aria-hidden="true" />
+        <span>Open phase</span>
+        <ChevronRight size={13} aria-hidden="true" />
+      </span>
+    ) : locked ? (
+      <span className="mt-2 inline-flex items-center justify-center gap-1 text-xs font-semibold opacity-90">
+        <Lock size={12} aria-hidden="true" />
+        <span>Phase</span>
+      </span>
+    ) : (
+      <span className="mt-2 inline-flex items-center justify-center gap-0.5 text-xs font-medium opacity-90">
+        <span>Tap to change</span>
+        <ChevronRight size={13} aria-hidden="true" />
+      </span>
+    );
+
   return (
     <button
       onClick={locked ? undefined : onClick}
       type="button"
       disabled={locked}
-      aria-label={`Goal: ${goalConfig.label}, ${description}. ${TILE_ACTION_LABEL[action]}`}
-      className={`w-full rounded-xl border-2 px-4 py-3 text-left text-primary-foreground shadow-md transition-all flex items-center justify-between gap-3 ${goalConfig.color} ${borderClass} ${
+      aria-label={`Goal: ${goalConfig.label}, ${ariaDetail}. ${TILE_ACTION_LABEL[action]}`}
+      className={`w-full rounded-xl border-2 px-4 py-4 text-center text-primary-foreground shadow-md transition-all flex flex-col items-center justify-center ${goalConfig.color} ${borderClass} ${
         locked
           ? 'cursor-default opacity-90'
           : 'pressable-card focus-ring md:hover:brightness-105 active:scale-[0.99]'
       }`}
     >
-      <div className="flex items-center gap-3 min-w-0">
-        {Icon && <Icon size={26} className="shrink-0" aria-hidden="true" />}
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <p className="font-bold text-base leading-tight truncate">
+      {hasCalories ? (
+        <>
+          <div className="inline-flex flex-wrap items-center justify-center gap-1.5 text-xs font-bold tracking-wider uppercase opacity-95">
+            {Icon && <Icon size={15} className="shrink-0" aria-hidden="true" />}
+            <span>{goalConfig.label}</span>
+            {dayInGoal != null && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span
+                  data-testid="goal-plan-day-badge"
+                  className="tabular-nums"
+                >
+                  Day {dayInGoal}
+                </span>
+              </>
+            )}
+          </div>
+          <div
+            data-testid="goal-plan-calories"
+            className="mt-1.5 flex items-baseline justify-center gap-1.5"
+          >
+            <span className="text-4xl font-black leading-none tracking-tight tabular-nums">
+              {calorieSummary.caloriesValue}
+            </span>
+            <span className="text-sm font-bold opacity-95">
+              {calorieSummary.caloriesUnit}
+            </span>
+          </div>
+          {subtitleText && (
+            <p
+              data-testid="goal-plan-subtitle"
+              className="mt-1.5 text-xs font-medium opacity-90 tabular-nums"
+            >
+              {subtitleText}
+            </p>
+          )}
+        </>
+      ) : (
+        <>
+          {Icon && <Icon size={24} className="shrink-0" aria-hidden="true" />}
+          <div className="mt-1.5 inline-flex flex-wrap items-center justify-center gap-2">
+            <p className="font-bold text-base leading-tight">
               {goalConfig.label}
             </p>
             {dayInGoal != null && (
@@ -169,31 +247,17 @@ const GoalTile = ({ goalConfig, description, action, dayInGoal, onClick }) => {
               </span>
             )}
           </div>
-          {description && (
-            <p className="text-xs opacity-90 mt-0.5 truncate">{description}</p>
+          {subtitleText && (
+            <p
+              data-testid="goal-plan-subtitle"
+              className="mt-1 text-xs opacity-90"
+            >
+              {subtitleText}
+            </p>
           )}
-        </div>
-      </div>
-      {action === TILE_ACTION.OPEN_PHASE ? (
-        <span
-          data-testid="goal-plan-lock-badge"
-          className="shrink-0 inline-flex items-center gap-1 rounded-full bg-background/25 px-2.5 py-1 text-[11px] font-semibold"
-        >
-          <Lock size={12} aria-hidden="true" />
-          <span>Open phase</span>
-          <ChevronRight size={12} aria-hidden="true" />
-        </span>
-      ) : locked ? (
-        <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-background/25 px-2.5 py-1 text-[11px] font-semibold">
-          <Lock size={12} aria-hidden="true" />
-          <span>Phase</span>
-        </span>
-      ) : (
-        <span className="shrink-0 inline-flex items-center gap-0.5 text-xs font-medium opacity-85">
-          <span>Tap to change</span>
-          <ChevronRight size={14} aria-hidden="true" />
-        </span>
+        </>
       )}
+      {actionCue}
     </button>
   );
 };
@@ -591,6 +655,9 @@ export const GoalPlanCard = ({
   isGoalLocked,
   activePhase,
   balanceTarget,
+  calorieTarget = null,
+  todayCalorieTarget = null,
+  todayTdee = null,
   weightEntries,
   dailySnapshots,
   onTargetTolerance,
@@ -662,14 +729,37 @@ export const GoalPlanCard = ({
       ? TILE_ACTION.LOCKED
       : TILE_ACTION.CHANGE_GOAL;
 
-  if (!goalConfig) {
-    return null;
-  }
-
   // A phase can own a smart delta that differs from the goal's nominal one.
   const description = isGoalState
     ? describeGoal(selectedGoal, goalConfig, units)
     : describeActiveGoalTarget(selectedGoal, goalConfig, units, balanceTarget);
+
+  const calorieSummary = useMemo(
+    () =>
+      buildGoalTileCalorieSummary({
+        selectedGoal,
+        balanceTarget: isGoalState ? null : balanceTarget,
+        calorieTarget,
+        todayCalorieTarget,
+        todayTdee,
+        units,
+        fallbackDescription: description,
+      }),
+    [
+      selectedGoal,
+      isGoalState,
+      balanceTarget,
+      calorieTarget,
+      todayCalorieTarget,
+      todayTdee,
+      units,
+      description,
+    ]
+  );
+
+  if (!goalConfig) {
+    return null;
+  }
 
   return (
     <div
@@ -697,6 +787,7 @@ export const GoalPlanCard = ({
       <GoalTile
         goalConfig={goalConfig}
         description={description}
+        calorieSummary={calorieSummary}
         action={tileAction}
         dayInGoal={isGoalState ? model.dayInGoal : null}
         onClick={isGoalState ? onGoalClick : onOpenActivePhase}
