@@ -647,37 +647,6 @@ export const HomeScreen = memo(function HomeScreen({
         showPhasePrompt={resolvedUserData?.homePhasePromptEnabled !== false}
       />
 
-      {/* Compact Calorie Map entry card */}
-      <button
-        type="button"
-        onClick={() => onOpenCalorieMap?.()}
-        className="w-full bg-surface rounded-2xl p-7 border border-border shadow-lg text-left md:hover:border-accent-blue/40 transition-all pressable-card focus-ring"
-      >
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <MapIcon
-              className="text-accent-blue shrink-0"
-              size={24}
-              aria-hidden="true"
-            />
-            <div className="min-w-0">
-              <h2 className="text-lg font-bold text-foreground leading-tight">
-                Calorie Map
-              </h2>
-              <p className="text-muted text-[0.8125rem] mt-0.5 truncate">
-                Compare step ranges &amp; goal targets
-              </p>
-            </div>
-          </div>
-
-          <ChevronRight
-            size={18}
-            className="text-muted shrink-0"
-            aria-hidden="true"
-          />
-        </div>
-      </button>
-
       {/* Quick Activity Shortcuts */}
       <div className="grid grid-cols-2 gap-3">
         <button
@@ -754,6 +723,37 @@ export const HomeScreen = memo(function HomeScreen({
           </div>
         </button>
       </div>
+
+      {/* Compact Calorie Map entry card */}
+      <button
+        type="button"
+        onClick={() => onOpenCalorieMap?.()}
+        className="w-full bg-surface rounded-2xl p-7 border border-border shadow-lg text-left md:hover:border-accent-blue/40 transition-all pressable-card focus-ring"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <MapIcon
+              className="text-accent-blue shrink-0"
+              size={24}
+              aria-hidden="true"
+            />
+            <div className="min-w-0">
+              <h2 className="text-lg font-bold text-foreground leading-tight">
+                Calorie Map
+              </h2>
+              <p className="text-muted text-[0.8125rem] mt-0.5 truncate">
+                Compare step ranges &amp; goal targets
+              </p>
+            </div>
+          </div>
+
+          <ChevronRight
+            size={18}
+            className="text-muted shrink-0"
+            aria-hidden="true"
+          />
+        </div>
+      </button>
     </div>
   );
 });
