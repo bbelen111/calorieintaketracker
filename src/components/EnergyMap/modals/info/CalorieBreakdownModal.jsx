@@ -242,7 +242,7 @@ export const CalorieBreakdownModal = ({
           </button>
         </div>
 
-        <div className="bg-primary rounded-xl p-4 text-center mb-4">
+        <div className="bg-primary rounded-2xl p-4 text-center mb-4">
           <p className="text-primary-foreground text-sm uppercase tracking-wide">
             Goal Target
           </p>
@@ -707,9 +707,9 @@ export const CalorieBreakdownModal = ({
             </BreakdownItem>
           )}
 
-          <div className="border border-border rounded-lg px-4 py-3 flex items-center justify-between">
-            <span className="text-muted font-semibold">Total TDEE</span>
-            <span className="text-foreground font-bold text-lg">
+          <div className="bg-surface-highlight/60 rounded-xl px-4 py-3.5 flex items-center justify-between">
+            <span className="text-foreground font-semibold">Total TDEE</span>
+            <span className="text-foreground font-extrabold text-xl tabular-nums">
               {kcalText(breakdown.total)}
             </span>
           </div>
@@ -751,7 +751,7 @@ const BreakdownItem = ({
   const displayValue = energy.value(value);
 
   return (
-    <div className="bg-surface-highlight/40 rounded-lg overflow-hidden">
+    <div className="bg-surface-highlight/40 rounded-xl overflow-hidden">
       <button
         type="button"
         onClick={onToggle}
