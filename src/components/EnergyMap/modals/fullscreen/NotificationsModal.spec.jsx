@@ -22,6 +22,8 @@ import {
 
 describe('NotificationsModal (overlay-first with fullscreen expansion)', () => {
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-26T06:00:00'));
     await resetNotificationState();
     await PreferencesMock.clear();
     useEnergyMapStore.setState(useEnergyMapStore.getInitialState());
@@ -29,6 +31,7 @@ describe('NotificationsModal (overlay-first with fullscreen expansion)', () => {
 
   afterEach(async () => {
     await resetNotificationState();
+    vi.useRealTimers();
   });
 
   it('opens first as a compact overlay, shows an actionable off state, and enables in-app notifications in one tap', async () => {
