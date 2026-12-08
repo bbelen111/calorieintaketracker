@@ -46,6 +46,8 @@ import {
 import { formatFoodDisplayName } from '../../../utils/food/foodPresentation';
 import { MicroStat } from '../common/MicroStat';
 import { HeroProgressOutline } from '../common/HeroProgressOutline';
+import { NotchedCardSurface } from '../common/NotchedCardSurface';
+import { useReducedMotionPreference } from '../../../hooks/useMotionMode';
 import { normalizeOnTargetTolerance } from '../../../constants/goals/onTarget';
 import {
   INTAKE_TARGET_STATUS,
@@ -226,6 +228,7 @@ export const TrackerScreen = memo(function TrackerScreen({
   );
 
   const selectedDate = isControlled ? selectedDateProp : internalSelectedDate;
+  const reducedMotion = useReducedMotionPreference();
   const [collapsedMeals, setCollapsedMeals] = useState({});
   const [weekSlideDirection, setWeekSlideDirection] = useState(1);
   // The date strip follows `selectedDate` at once. The calorie card and meals
@@ -292,6 +295,12 @@ export const TrackerScreen = memo(function TrackerScreen({
       timeZone: 'UTC',
     });
   }, [selectedDate]);
+  const selectedDayIndex = useMemo(() => {
+    const index = weekDates.findIndex(
+      (weekDate) => weekDate.key === selectedDate
+    );
+    return index >= 0 ? index : 0;
+  }, [weekDates, selectedDate]);
 
   // Get data for the day on screen - nested by meal type
   const dayData = useMemo(() => {
@@ -768,168 +777,176 @@ export const TrackerScreen = memo(function TrackerScreen({
   return (
     <div ref={daySwapRef} className="space-y-6 pb-10">
       {/* Header */}
-      <div className="bg-surface rounded-2xl p-6 border border-border shadow-lg">
-        <div className="flex items-center justify-between gap-3 mb-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <Target className="shrink-0 text-accent-blue" size={32} />
-            <h1 className="text-2xl md:text-3xl font-black text-foreground">
-              Calorie Tracker
-            </h1>
-          </div>
-          <div
-            role="group"
-            aria-label="Tracker actions"
-            className="inline-flex shrink-0 items-center rounded-xl bg-primary text-primary-foreground"
-          >
-            <button
-              type="button"
-              onClick={() => onOpenCalorieStats?.()}
-              aria-label="Stats"
-              title="Stats"
-              className="group/btn flex items-center justify-center gap-2 rounded-l-xl px-3.5 py-2.5 font-semibold transition-colors active:bg-white/15 focus-ring md:hover:bg-white/10"
+      <div className="relative p-6">
+        <NotchedCardSurface
+          activeIndex={selectedDayIndex}
+          weekKey={weekStartKey}
+          count={weekDates.length}
+          reducedMotion={reducedMotion}
+        />
+        <div className="relative z-10">
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <Target className="shrink-0 text-accent-blue" size={32} />
+              <h1 className="text-2xl md:text-3xl font-black text-foreground">
+                Calorie Tracker
+              </h1>
+            </div>
+            <div
+              role="group"
+              aria-label="Tracker actions"
+              className="inline-flex shrink-0 items-center rounded-xl bg-primary text-primary-foreground"
             >
-              <ChartColumnBig
-                size={20}
+              <button
+                type="button"
+                onClick={() => onOpenCalorieStats?.()}
+                aria-label="Stats"
+                title="Stats"
+                className="group/btn flex items-center justify-center gap-2 rounded-l-xl px-3.5 py-2.5 font-semibold transition-colors active:bg-white/15 focus-ring md:hover:bg-white/10"
+              >
+                <ChartColumnBig
+                  size={20}
+                  aria-hidden="true"
+                  className="transition-transform group-active/btn:scale-90"
+                />
+                <span className="hidden md:inline transition-transform group-active/btn:scale-95">
+                  Stats
+                </span>
+              </button>
+              <span
                 aria-hidden="true"
-                className="transition-transform group-active/btn:scale-90"
+                className="h-5 w-[1.5px] shrink-0 rounded-full bg-black/35"
               />
-              <span className="hidden md:inline transition-transform group-active/btn:scale-95">
-                Stats
-              </span>
-            </button>
-            <span
-              aria-hidden="true"
-              className="h-5 w-[1.5px] shrink-0 rounded-full bg-black/35"
-            />
-            <button
-              type="button"
-              onClick={() => calendarModal?.open()}
-              aria-label="Calendar"
-              title="Calendar"
-              className="group/btn flex items-center justify-center gap-2 rounded-r-xl px-3.5 py-2.5 font-semibold transition-colors active:bg-white/15 focus-ring md:hover:bg-white/10"
-            >
-              <CalendarDays
-                size={20}
-                aria-hidden="true"
-                className="transition-transform group-active/btn:scale-90"
-              />
-              <span className="hidden md:inline transition-transform group-active/btn:scale-95">
-                Calendar
-              </span>
-            </button>
+              <button
+                type="button"
+                onClick={() => calendarModal?.open()}
+                aria-label="Calendar"
+                title="Calendar"
+                className="group/btn flex items-center justify-center gap-2 rounded-r-xl px-3.5 py-2.5 font-semibold transition-colors active:bg-white/15 focus-ring md:hover:bg-white/10"
+              >
+                <CalendarDays
+                  size={20}
+                  aria-hidden="true"
+                  className="transition-transform group-active/btn:scale-90"
+                />
+                <span className="hidden md:inline transition-transform group-active/btn:scale-95">
+                  Calendar
+                </span>
+              </button>
+            </div>
           </div>
-        </div>
-        <div className="p-0">
-          <div className="flex items-center justify-between mt-5 mb-2 border border-border/50 rounded-xl px-1 py-1.5 bg-surface-highlight/50 shadow-xs">
-            <button
-              onClick={() => changeDateBy(-7)}
-              type="button"
-              className="h-6 rounded-sm transition-colors flex items-center"
-              title="Previous week"
-            >
-              <div>
-                <ChevronLeft className="text-muted" size={20} />
-              </div>
-            </button>
-            <button
-              onClick={() => calendarModal?.open()}
-              type="button"
-              aria-label={`${selectedMonthLabel}, open calendar`}
-              className="flex h-6 items-center gap-1.5 rounded-sm px-4 pressable-inline focus-ring"
-            >
-              <Calendar size={16} className="text-accent-blue" />
-              <span className="relative h-4 flex items-center">
-                <AnimatePresence mode="wait">
-                  <motion.span
-                    key={`month-${selectedMonthLabel}`}
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -6 }}
-                    transition={{ duration: 0.22 }}
-                    className="text-foreground/80 text-[15px] font-semibold block leading-none whitespace-nowrap"
-                  >
-                    {selectedMonthLabel}
-                  </motion.span>
-                </AnimatePresence>
-              </span>
-            </button>
-            <button
-              onClick={() => changeDateBy(7)}
-              type="button"
-              className="h-6 rounded-sm transition-colors flex items-center"
-              title="Next week"
-            >
-              <div>
-                <ChevronRight className="text-muted" size={20} />
-              </div>
-            </button>
-          </div>
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={weekStartKey}
-              initial={{ opacity: 0, x: 18 * weekSlideDirection }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -18 * weekSlideDirection }}
-              transition={{ duration: 0.2, ease: 'easeOut' }}
-              className="grid grid-cols-7 gap-1.5"
-            >
-              {weekDates.map((weekDate) => {
-                const isSelected = weekDate.key === selectedDate;
-                const isToday = weekDate.key === todayKey;
-                const hasEntries = hasEntriesForDate(weekDate.key);
-                const isSunday = weekDate.weekday === 'Sun';
-                const progress = weekProgress[weekDate.key];
-                return (
-                  <button
-                    key={`week-${weekDate.key}`}
-                    type="button"
-                    onClick={() => {
-                      if (typeof onSelectedDateChange === 'function') {
-                        onSelectedDateChange(weekDate.key);
-                      } else {
-                        setInternalSelectedDate(weekDate.key);
-                      }
-                    }}
-                    className={`relative flex flex-col items-center justify-center rounded-xl border py-2 text-[15px] font-semibold transition-all active:scale-95 focus-ring shadow-xs ${
-                      isSelected
-                        ? 'bg-primary border-accent-blue text-primary-foreground'
-                        : 'bg-surface-highlight/60 border-border/50 text-foreground/80 md:hover:bg-surface-highlight/70'
-                    } ${isToday && !isSelected ? 'ring-1 ring-accent-blue/70' : ''}`}
-                  >
-                    {progress != null && (
-                      <HeroProgressOutline
-                        progress={progress}
-                        radius={DATE_RIM_RADIUS_PX}
-                        strokeWidth={DATE_RIM_STROKE_PX}
-                        colorVar={
-                          isSelected ? '--accent-blue-light' : '--accent-blue'
-                        }
-                      />
-                    )}
-                    {hasEntries && (
-                      <span
-                        aria-hidden="true"
-                        data-testid="tracker-week-entry-dot"
-                        className={`absolute top-1.5 right-1.5 h-1 w-1 rounded-full ${
-                          isSelected
-                            ? 'bg-primary-foreground'
-                            : 'bg-accent-blue'
-                        }`}
-                      />
-                    )}
-                    <span
-                      className={`text-[10px] ${isSunday && !isSelected ? 'text-accent-red' : ''}`}
+          <div className="p-0">
+            <div className="flex items-center justify-between mt-5 mb-2 border border-border/50 rounded-xl px-1 py-1.5 bg-surface-highlight/50 shadow-xs">
+              <button
+                onClick={() => changeDateBy(-7)}
+                type="button"
+                className="h-6 rounded-sm transition-colors flex items-center"
+                title="Previous week"
+              >
+                <div>
+                  <ChevronLeft className="text-muted" size={20} />
+                </div>
+              </button>
+              <button
+                onClick={() => calendarModal?.open()}
+                type="button"
+                aria-label={`${selectedMonthLabel}, open calendar`}
+                className="flex h-6 items-center gap-1.5 rounded-sm px-4 pressable-inline focus-ring"
+              >
+                <Calendar size={16} className="text-accent-blue" />
+                <span className="relative h-4 flex items-center">
+                  <AnimatePresence mode="wait">
+                    <motion.span
+                      key={`month-${selectedMonthLabel}`}
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      transition={{ duration: 0.22 }}
+                      className="text-foreground/80 text-[15px] font-semibold block leading-none whitespace-nowrap"
                     >
-                      {weekDate.weekday}
-                    </span>
-                    <span className="text-[13px] font-semibold">
-                      {weekDate.day}
-                    </span>
-                  </button>
-                );
-              })}
-            </motion.div>
-          </AnimatePresence>
+                      {selectedMonthLabel}
+                    </motion.span>
+                  </AnimatePresence>
+                </span>
+              </button>
+              <button
+                onClick={() => changeDateBy(7)}
+                type="button"
+                className="h-6 rounded-sm transition-colors flex items-center"
+                title="Next week"
+              >
+                <div>
+                  <ChevronRight className="text-muted" size={20} />
+                </div>
+              </button>
+            </div>
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={weekStartKey}
+                initial={{ opacity: 0, x: 18 * weekSlideDirection }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -18 * weekSlideDirection }}
+                transition={{ duration: 0.2, ease: 'easeOut' }}
+                className="grid grid-cols-7 gap-1.5"
+              >
+                {weekDates.map((weekDate) => {
+                  const isSelected = weekDate.key === selectedDate;
+                  const isToday = weekDate.key === todayKey;
+                  const hasEntries = hasEntriesForDate(weekDate.key);
+                  const isSunday = weekDate.weekday === 'Sun';
+                  const progress = weekProgress[weekDate.key];
+                  return (
+                    <button
+                      key={`week-${weekDate.key}`}
+                      type="button"
+                      onClick={() => {
+                        if (typeof onSelectedDateChange === 'function') {
+                          onSelectedDateChange(weekDate.key);
+                        } else {
+                          setInternalSelectedDate(weekDate.key);
+                        }
+                      }}
+                      className={`relative flex flex-col items-center justify-center rounded-xl border py-2 text-[15px] font-semibold transition-all active:scale-95 focus-ring shadow-xs ${
+                        isSelected
+                          ? 'bg-primary border-accent-blue text-primary-foreground'
+                          : 'bg-surface-highlight/60 border-border/50 text-foreground/80 md:hover:bg-surface-highlight/70'
+                      } ${isToday && !isSelected ? 'ring-1 ring-accent-blue/70' : ''}`}
+                    >
+                      {progress != null && (
+                        <HeroProgressOutline
+                          progress={progress}
+                          radius={DATE_RIM_RADIUS_PX}
+                          strokeWidth={DATE_RIM_STROKE_PX}
+                          colorVar={
+                            isSelected ? '--accent-blue-light' : '--accent-blue'
+                          }
+                        />
+                      )}
+                      {hasEntries && (
+                        <span
+                          aria-hidden="true"
+                          data-testid="tracker-week-entry-dot"
+                          className={`absolute top-1.5 right-1.5 h-1 w-1 rounded-full ${
+                            isSelected
+                              ? 'bg-primary-foreground'
+                              : 'bg-accent-blue'
+                          }`}
+                        />
+                      )}
+                      <span
+                        className={`text-[10px] ${isSunday && !isSelected ? 'text-accent-red' : ''}`}
+                      >
+                        {weekDate.weekday}
+                      </span>
+                      <span className="text-[13px] font-semibold">
+                        {weekDate.day}
+                      </span>
+                    </button>
+                  );
+                })}
+              </motion.div>
+            </AnimatePresence>
+          </div>
         </div>
       </div>
 
