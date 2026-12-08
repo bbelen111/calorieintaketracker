@@ -536,7 +536,7 @@ describe('GoalPlanCard', () => {
       '2,580kcal'
     );
     expect(screen.getByTestId('goal-plan-subtitle')).toHaveTextContent(
-      'At 2,580 TDEE'
+      'At TDEE · live steps'
     );
   });
 

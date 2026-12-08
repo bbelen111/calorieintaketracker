@@ -369,7 +369,7 @@ export const buildGoalPlanCardModel = ({
 /**
  * Formats the daily goal calorie hero readout and source-aware subtitle for the
  * Home "Your Goal" tile. On Live steps, shows the delta relative to today's
- * TDEE (`-500 from 2,580 TDEE` or `At 2,580 TDEE`); on fixed/projected sources
+ * TDEE (`-500 from 2,580 TDEE` or `At TDEE · live steps`); on fixed/projected sources
  * (`step_goal`, `average_steps`, `step_range`), names the active target source
  * so it never prints a second TDEE that contradicts Today's Activity Burn.
  */
@@ -437,10 +437,9 @@ export const buildGoalTileCalorieSummary = ({
   } else {
     const tdeeNum = toFiniteOrNull(calorieTarget?.tdee ?? todayTdee);
     if (tdeeNum !== null && tdeeNum > 0) {
-      const tdeeText = energy.value(tdeeNum);
       subtitle = signedDelta
-        ? `${signedDelta} from ${tdeeText} TDEE`
-        : `At ${tdeeText} TDEE`;
+        ? `${signedDelta} from ${energy.value(tdeeNum)} TDEE`
+        : formatSourceSubtitle('live steps');
     } else {
       subtitle = fallbackDescription || '';
     }

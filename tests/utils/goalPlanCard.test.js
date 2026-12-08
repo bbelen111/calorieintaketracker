@@ -410,7 +410,7 @@ test('goal tile calorie summary: live steps formats delta and TDEE across goals 
   assert.deepEqual(maint, {
     caloriesValue: '2,580',
     caloriesUnit: 'kcal',
-    subtitle: 'At 2,580 TDEE',
+    subtitle: 'At TDEE · live steps',
   });
 
   const phaseSmart = buildGoalTileCalorieSummary({
