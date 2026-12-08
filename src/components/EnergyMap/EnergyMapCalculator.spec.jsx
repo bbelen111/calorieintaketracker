@@ -110,6 +110,11 @@ const hydrateStore = async () => {
 
 describe('EnergyMapCalculator (orchestrator integration)', () => {
   beforeEach(async () => {
+    // Pin wall-clock Date to 06:00 on TODAY (before every default notification
+    // reminder window, which starts at 07:30) while keeping TODAY aligned with
+    // the module-level constant and store's lastObservedDateKey.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${TODAY}T06:00:00`));
     CapacitorMock.isNativePlatform.mockReturnValue(false);
     CapacitorMock.getPlatform.mockReturnValue('web');
     AppMock.addListener.mockClear();
@@ -129,6 +134,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
 
   afterEach(async () => {
     await resetNotificationState();
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
