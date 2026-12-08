@@ -17,7 +17,10 @@ import {
   buildDisplayTefContext,
   calculateTrainingSessionCalories,
 } from '../../../utils/calculations/calculations';
-import { calculateCaloriesFromSteps } from '../../../utils/calculations/steps';
+import {
+  STEP_SOURCES,
+  resolveStepInputForDate,
+} from '../../../utils/calculations/steps';
 import { getNutritionTotalsForDate } from '../../../utils/phases/phases';
 import {
   resolveCardioSessionEpoc,
@@ -368,20 +371,17 @@ export const HomeScreen = memo(function HomeScreen({
   const todayTrainingCount = resolvedTodayTrainingSessions.length;
   const todayCardioCount = resolvedCardioSessions.length;
 
-  const todayStepEntry = useMemo(
+  const todayStepInput = useMemo(
     () =>
-      Array.isArray(resolvedUserData?.stepEntries)
-        ? resolvedUserData.stepEntries.find(
-            (entry) => toDateKey(entry?.date) === todayDateKey
-          )
-        : null,
+      resolveStepInputForDate({
+        dateKey: todayDateKey,
+        todayKey: todayDateKey,
+        userData: resolvedUserData,
+      }),
     [resolvedUserData, todayDateKey]
   );
-  const todayStepCount = Number(todayStepEntry?.steps) || 0;
-  const todayStepCalories =
-    todayStepCount > 0
-      ? Math.round(calculateCaloriesFromSteps(todayStepCount, resolvedUserData))
-      : 0;
+  const isInjectedSteps =
+    todayStepInput.stepSource === STEP_SOURCES.CALORIE_TARGET;
   // Today's logged nutrition, computed once and shared by the TEF context below
   // and the hero's calorie pill, so the same day is never read twice.
   const todayNutritionTotals = useMemo(
@@ -413,10 +413,14 @@ export const HomeScreen = memo(function HomeScreen({
   const todayBreakdown = useMemo(
     () =>
       calculateTargetForGoal(
-        todayStepCount,
+        todayStepInput.steps,
         resolvedTodayTrainingSessions.length > 0,
         selectedGoal,
-        { tefContext: todayTefContext, dateKey: todayDateKey }
+        {
+          stepMetrics: todayStepInput.stepMetrics,
+          tefContext: todayTefContext,
+          dateKey: todayDateKey,
+        }
       ).breakdown,
     // heartRateProfile: a new resting / max HR / VO2 reading reprices today's
     // HR sessions and EPOC (the profile object is memoized on its inputs, so
@@ -424,7 +428,7 @@ export const HomeScreen = memo(function HomeScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       calculateTargetForGoal,
-      todayStepCount,
+      todayStepInput,
       resolvedTodayTrainingSessions,
       selectedGoal,
       todayTefContext,
@@ -433,6 +437,9 @@ export const HomeScreen = memo(function HomeScreen({
     ]
   );
   const todayTdee = Math.round(Number(todayBreakdown?.total) || 0);
+  const todayStepCalories = Math.round(
+    Number(todayBreakdown?.stepCalories) || 0
+  );
 
   // Calories in, the mirror of the burn figure above: the hero pill reads this
   // against the goal and doubles as the add-meal action (a tap target, not a
@@ -487,7 +494,7 @@ export const HomeScreen = memo(function HomeScreen({
       calorieTarget: todayCalorieTarget,
       consumed: todayIntakeCalories,
       proteinGrams: todayNutritionTotals?.protein,
-      steps: todayStepCount,
+      steps: todayStepInput.trackedSteps,
       stepGoal: resolvedUserData?.stepGoal,
       tdee: todayTdee,
       goalDailyBalanceTarget: heroBalanceTarget,
@@ -517,7 +524,7 @@ export const HomeScreen = memo(function HomeScreen({
     todayDateKey,
     todayIntakeCalories,
     todayNutritionTotals,
-    todayStepCount,
+    todayStepInput.trackedSteps,
     todayTdee,
   ]);
 
@@ -529,9 +536,10 @@ export const HomeScreen = memo(function HomeScreen({
   const burnSegments = [
     {
       key: 'steps',
-      label: 'Steps',
-      kcal: Math.round(Number(todayStepCalories) || 0),
-      exact: Number(todayStepCalories) || 0,
+      label: isInjectedSteps ? 'Steps (Est.)' : 'Steps',
+      kcal: todayStepCalories,
+      exact:
+        Number(todayBreakdown?.stepDetails?.calories ?? todayStepCalories) || 0,
       colorClass: 'bg-accent-green',
       textClass: 'text-accent-green',
       hoverBgClass: 'md:hover:bg-accent-green/10',

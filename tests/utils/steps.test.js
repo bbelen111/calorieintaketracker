@@ -6,6 +6,7 @@ import {
   DEFAULT_CALORIE_TARGET_SELECTION,
   DEFAULT_STEP_RANGES,
   STEP_RANGE_PRESETS,
+  STEP_SOURCES,
   areStepRangesEquivalent,
   buildStepRangeLabel,
   calculateStepAverages,
@@ -22,8 +23,10 @@ import {
   isStepBasedCardioType,
   isStepGoalMatchedByRange,
   normalizeCalorieTargetSelection,
+  resolveCalorieTargetSteps,
   resolveClosestStepRange,
   resolveStepDetailsForDay,
+  resolveStepInputForDate,
   sortAndDedupeStepRanges,
 } from '../../src/utils/calculations/steps.js';
 import {
@@ -547,5 +550,263 @@ test('normalizeCalorieTargetSelection preserves valid fields and repairs corrupt
       averageWindow: '99d',
     }),
     DEFAULT_CALORIE_TARGET_SELECTION
+  );
+});
+
+test('resolveCalorieTargetSteps resolves non-live targets and rejects live_steps / empty inputs', () => {
+  const todayKey = '2026-12-09';
+  const base = {
+    stepGoal: 9500,
+    stepRanges: ['<10k', '10k', '12k'],
+    stepEntries: [
+      { date: '2026-12-08', steps: 8000 },
+      { date: '2026-12-07', steps: 10000 },
+    ],
+  };
+
+  assert.deepEqual(
+    resolveCalorieTargetSteps(
+      {
+        ...base,
+        calorieTargetSelection: { type: 'step_range', stepRange: '12k' },
+      },
+      todayKey
+    ),
+    {
+      available: true,
+      isLiveTarget: false,
+      steps: 12000,
+      targetType: 'step_range',
+      sourceLabel: '12k steps',
+    }
+  );
+
+  assert.deepEqual(
+    resolveCalorieTargetSteps(
+      { ...base, calorieTargetSelection: { type: 'step_goal' } },
+      todayKey
+    ),
+    {
+      available: true,
+      isLiveTarget: false,
+      steps: 9500,
+      targetType: 'step_goal',
+      sourceLabel: 'Daily Step Target',
+    }
+  );
+
+  assert.deepEqual(
+    resolveCalorieTargetSteps(
+      {
+        ...base,
+        calorieTargetSelection: { type: 'average_steps', averageWindow: '7d' },
+      },
+      todayKey
+    ),
+    {
+      available: true,
+      isLiveTarget: false,
+      steps: 9000,
+      targetType: 'average_steps',
+      sourceLabel: '7d avg',
+    }
+  );
+
+  assert.deepEqual(
+    resolveCalorieTargetSteps(
+      { ...base, calorieTargetSelection: { type: 'live_steps' } },
+      todayKey
+    ),
+    {
+      available: false,
+      isLiveTarget: true,
+      steps: null,
+      targetType: 'live_steps',
+      sourceLabel: null,
+    }
+  );
+
+  assert.equal(
+    resolveCalorieTargetSteps(
+      {
+        stepRanges: [],
+        calorieTargetSelection: { type: 'step_range', stepRange: '12k' },
+      },
+      todayKey
+    ).available,
+    false
+  );
+
+  assert.equal(
+    resolveCalorieTargetSteps(
+      {
+        stepEntries: [],
+        calorieTargetSelection: { type: 'average_steps', averageWindow: '7d' },
+      },
+      todayKey
+    ).available,
+    false
+  );
+});
+
+test('resolveStepInputForDate handles today injection, live/manual precedence, and past snapshot freezing', () => {
+  const todayKey = '2026-12-09';
+  const yesterdayKey = '2026-12-08';
+  const twoDaysAgoKey = '2026-12-07';
+
+  const userData = {
+    injectCalorieTargetStepsToTdee: true,
+    stepGoal: 11000,
+    stepRanges: ['10k', '12k'],
+    calorieTargetSelection: { type: 'step_range', stepRange: '12k' },
+    stepEntries: [
+      {
+        date: todayKey,
+        steps: 3400,
+        source: 'healthConnect',
+        distanceMeters: 2500,
+        flightsClimbed: 5,
+      },
+      {
+        date: yesterdayKey,
+        steps: 4200,
+        source: 'manual',
+        distanceMeters: 3000,
+        flightsClimbed: 2,
+      },
+      {
+        date: twoDaysAgoKey,
+        steps: 5000,
+        source: 'healthConnect',
+      },
+    ],
+  };
+
+  // Today with injection ON ignores synced/manual steps and drops stepMetrics.
+  assert.deepEqual(
+    resolveStepInputForDate({ dateKey: todayKey, todayKey, userData }),
+    {
+      steps: 12000,
+      stepMetrics: null,
+      stepSource: STEP_SOURCES.CALORIE_TARGET,
+      stepSourceLabel: '12k steps',
+      trackedSteps: 3400,
+    }
+  );
+
+  // Today with manual entry also gets overridden by target when injection is ON.
+  const manualToday = {
+    ...userData,
+    stepEntries: [{ date: todayKey, steps: 2000, source: 'manual' }],
+  };
+  assert.deepEqual(
+    resolveStepInputForDate({
+      dateKey: todayKey,
+      todayKey,
+      userData: manualToday,
+    }),
+    {
+      steps: 12000,
+      stepMetrics: null,
+      stepSource: STEP_SOURCES.CALORIE_TARGET,
+      stepSourceLabel: '12k steps',
+      trackedSteps: 2000,
+    }
+  );
+
+  // When live_steps is selected, injection pauses and falls back to tracked steps.
+  assert.deepEqual(
+    resolveStepInputForDate({
+      dateKey: todayKey,
+      todayKey,
+      userData: {
+        ...userData,
+        calorieTargetSelection: { type: 'live_steps' },
+      },
+    }),
+    {
+      steps: 3400,
+      stepMetrics: { distanceMeters: 2500, flightsClimbed: 5 },
+      stepSource: STEP_SOURCES.TRACKED,
+      stepSourceLabel: null,
+      trackedSteps: 3400,
+    }
+  );
+
+  // When toggle is OFF, tracked steps and metrics are used.
+  assert.deepEqual(
+    resolveStepInputForDate({
+      dateKey: todayKey,
+      todayKey,
+      userData: { ...userData, injectCalorieTargetStepsToTdee: false },
+    }),
+    {
+      steps: 3400,
+      stepMetrics: { distanceMeters: 2500, flightsClimbed: 5 },
+      stepSource: STEP_SOURCES.TRACKED,
+      stepSourceLabel: null,
+      trackedSteps: 3400,
+    }
+  );
+
+  // Past existing snapshot with calorie_target freezes its recorded steps & label.
+  assert.deepEqual(
+    resolveStepInputForDate({
+      dateKey: yesterdayKey,
+      todayKey,
+      userData: { ...userData, injectCalorieTargetStepsToTdee: false },
+      existingSnapshot: {
+        date: yesterdayKey,
+        stepCount: 10000,
+        stepSource: STEP_SOURCES.CALORIE_TARGET,
+        stepSourceLabel: '10k steps',
+      },
+    }),
+    {
+      steps: 10000,
+      stepMetrics: null,
+      stepSource: STEP_SOURCES.CALORIE_TARGET,
+      stepSourceLabel: '10k steps',
+      trackedSteps: 4200,
+    }
+  );
+
+  // Past existing snapshot with tracked keeps tracked even when injection is ON today.
+  assert.deepEqual(
+    resolveStepInputForDate({
+      dateKey: yesterdayKey,
+      todayKey,
+      userData,
+      existingSnapshot: {
+        date: yesterdayKey,
+        stepCount: 4200,
+        stepSource: STEP_SOURCES.TRACKED,
+        stepSourceLabel: null,
+      },
+    }),
+    {
+      steps: 4200,
+      stepMetrics: { distanceMeters: 3000, flightsClimbed: 2 },
+      stepSource: STEP_SOURCES.TRACKED,
+      stepSourceLabel: null,
+      trackedSteps: 4200,
+    }
+  );
+
+  // Un-snapshotted past day stays tracked even when toggle is ON.
+  assert.deepEqual(
+    resolveStepInputForDate({
+      dateKey: twoDaysAgoKey,
+      todayKey,
+      userData,
+      existingSnapshot: null,
+    }),
+    {
+      steps: 5000,
+      stepMetrics: { distanceMeters: null, flightsClimbed: null },
+      stepSource: STEP_SOURCES.TRACKED,
+      stepSourceLabel: null,
+      trackedSteps: 5000,
+    }
   );
 });

@@ -28,6 +28,7 @@ import {
   getRingCopyOffsets,
 } from '../../../utils/visuals/carouselLoop';
 import { SCREEN_KEYS } from '../../../constants/navigation/screens';
+import { STEP_SOURCES } from '../../../utils/calculations/steps';
 import { normalizeOnTargetTolerance } from '../../../constants/goals/onTarget';
 import {
   formatIntakeRange,
@@ -118,6 +119,7 @@ export const AppHeader = ({
   phases,
   weightEntries,
   todaySnapshot,
+  todayTrackedSteps,
   showSwipeHint,
   onDismissSwipeHint,
   onOpenNotifications,
@@ -203,7 +205,13 @@ export const AppHeader = ({
         };
       }
       case SCREEN_KEYS.ACTIVITY: {
-        const steps = Math.round(todaySnapshot?.stepCount ?? 0);
+        const steps =
+          typeof todayTrackedSteps === 'number' &&
+          Number.isFinite(todayTrackedSteps)
+            ? Math.max(0, Math.round(todayTrackedSteps))
+            : todaySnapshot?.stepSource === STEP_SOURCES.CALORIE_TARGET
+              ? 0
+              : Math.round(todaySnapshot?.stepCount ?? 0);
         const exerciseBurn = Math.round(
           (todaySnapshot?.trainingBurn ?? 0) + (todaySnapshot?.cardioBurn ?? 0)
         );
@@ -250,6 +258,7 @@ export const AppHeader = ({
     onTargetToleranceKcal,
     phases,
     todaySnapshot,
+    todayTrackedSteps,
     trackerTotals.calories,
     units,
     weightTrend,

@@ -615,7 +615,10 @@ export const DayLedgerListModal = ({
                       {formatDateLabel(dayPanelPreview.date)}
                     </p>
                     <p className="text-muted text-xs mt-0.5 truncate">
-                      {dayPanelPreview.stepCount.toLocaleString()} steps
+                      {dayPanelPreview.stepCount.toLocaleString()}{' '}
+                      {dayPanelPreview.stepSource === 'calorie_target'
+                        ? 'est. steps'
+                        : 'steps'}
                       {showBodyFat && pickedSessionBurn > 0
                         ? `\u00B7 ~${units.energy.value(pickedSessionBurn)} ${units.energy.unit} sessions`
                         : ''}

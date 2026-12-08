@@ -170,6 +170,23 @@ describe('AppHeader', () => {
       ).toBeInTheDocument();
     });
 
+    it('keeps injected Calorie Target steps out of the Activity header stat', () => {
+      renderHeader({
+        activeScreenKey: 'activity',
+        todaySnapshot: {
+          stepCount: 12000,
+          stepSource: 'calorie_target',
+          stepSourceLabel: '12k steps',
+          trainingBurn: 0,
+          cardioBurn: 0,
+        },
+        todayTrackedSteps: 0,
+      });
+
+      expect(screen.getByText('0 steps today')).toBeInTheDocument();
+      expect(screen.queryByText(/12,000/)).not.toBeInTheDocument();
+    });
+
     it('stays data-honest about an absent weight trend on Insights', () => {
       renderHeader({ activeScreenKey: 'insights', weightEntries: [] });
 

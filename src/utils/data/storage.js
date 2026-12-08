@@ -64,6 +64,7 @@ import {
 import { sanitizeAge, sanitizeHeight } from '../measurements/profile.js';
 import {
   DEFAULT_CALORIE_TARGET_SELECTION,
+  STEP_SOURCES,
   isStepBasedCardioType,
   normalizeCalorieTargetSelection,
 } from '../calculations/steps.js';
@@ -1546,6 +1547,7 @@ export const getDefaultEnergyMapData = () => ({
   trainingDuration: 2,
   stepRanges: ['<10k', '10k', '12k', '14k', '16k', '18k', '20k', '>20k'],
   calorieTargetSelection: { ...DEFAULT_CALORIE_TARGET_SELECTION },
+  injectCalorieTargetStepsToTdee: false,
   cardioSessions: [],
   trainingSessions: [],
   lastSelectedCardioType: 'treadmill_walk',
@@ -1730,10 +1732,25 @@ function mergeWithDefaults(data) {
           ? Math.round(Number(rawGoalTarget))
           : null;
 
+      const stepSource =
+        snapshot.stepSource === STEP_SOURCES.CALORIE_TARGET
+          ? STEP_SOURCES.CALORIE_TARGET
+          : STEP_SOURCES.TRACKED;
+      const rawStepSourceLabel =
+        typeof snapshot.stepSourceLabel === 'string'
+          ? snapshot.stepSourceLabel.trim()
+          : '';
+      const stepSourceLabel =
+        stepSource === STEP_SOURCES.CALORIE_TARGET && rawStepSourceLabel
+          ? rawStepSourceLabel
+          : null;
+
       acc[normalizedDateKey] = {
         ...snapshot,
         date: normalizedDateKey,
         goalTarget,
+        stepSource,
+        stepSourceLabel,
         micros,
         microsCoverage,
       };
@@ -1996,6 +2013,10 @@ function mergeWithDefaults(data) {
     calorieTargetSelection: normalizeCalorieTargetSelection(
       normalizedInput.calorieTargetSelection,
       defaults.calorieTargetSelection
+    ),
+    injectCalorieTargetStepsToTdee: Boolean(
+      normalizedInput.injectCalorieTargetStepsToTdee ??
+      defaults.injectCalorieTargetStepsToTdee
     ),
     pinnedCardioTypes: normalizeStringArray(
       normalizedInput.pinnedCardioTypes,

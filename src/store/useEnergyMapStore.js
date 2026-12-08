@@ -900,16 +900,27 @@ export const useEnergyMapStore = createWithEqualityFn(
             : { ...prev, unitPreferences: normalizeUnitPreferences(value) };
         }
 
+        if (field === 'injectCalorieTargetStepsToTdee') {
+          const next = Boolean(value);
+          return next === Boolean(prev.injectCalorieTargetStepsToTdee)
+            ? prev
+            : { ...prev, injectCalorieTargetStepsToTdee: next };
+        }
+
         return { ...prev, [field]: value };
       });
 
       // Max HR / VO2 max reprice today's HR sessions + EPOC; step pace / custom
-      // step length reprice today's step burn. Keep today's snapshot in step.
+      // step length reprice today's step burn; step injection toggle / step goal
+      // changes today's injected TDEE steps. Keep today's snapshot in step.
       if (
         field === 'maxHeartRateCustom' ||
         field === 'vo2MaxCustom' ||
         field === 'stepPace' ||
-        field === 'customStepLengthCm'
+        field === 'customStepLengthCm' ||
+        field === 'injectCalorieTargetStepsToTdee' ||
+        (field === 'stepGoal' &&
+          get().userData.injectCalorieTargetStepsToTdee === true)
       ) {
         get().upsertDailySnapshot(getTodayDateKey());
       }
@@ -979,6 +990,7 @@ export const useEnergyMapStore = createWithEqualityFn(
 
     removeStepRange: (stepRange) => {
       const removedPinId = `step_range:${stepRange}`;
+      const previousRanges = get().userData.stepRanges;
       updateUserData(set, get, (prev) => {
         const nextRanges = prev.stepRanges.filter(
           (range) => range !== stepRange
@@ -1007,10 +1019,19 @@ export const useEnergyMapStore = createWithEqualityFn(
           calorieTargetSelection: nextSelection,
         };
       });
+
+      if (
+        get().userData.injectCalorieTargetStepsToTdee === true &&
+        get().userData.stepRanges !== previousRanges
+      ) {
+        get().upsertDailySnapshot(getTodayDateKey());
+      }
     },
 
     setStepRanges: (nextRanges) => {
       const normalized = sortAndDedupeStepRanges(nextRanges);
+      const previousRanges = get().userData.stepRanges;
+      const previousSelection = get().userData.calorieTargetSelection;
       updateUserData(set, get, (prev) => {
         const current = Array.isArray(prev.stepRanges) ? prev.stepRanges : [];
         const allowedRangeSet = new Set(normalized);
@@ -1049,9 +1070,18 @@ export const useEnergyMapStore = createWithEqualityFn(
             : prev.calorieTargetSelection,
         };
       });
+
+      if (
+        get().userData.injectCalorieTargetStepsToTdee === true &&
+        (get().userData.stepRanges !== previousRanges ||
+          get().userData.calorieTargetSelection !== previousSelection)
+      ) {
+        get().upsertDailySnapshot(getTodayDateKey());
+      }
     },
 
     setCalorieTargetSelection: (selection) => {
+      const previousSelection = get().userData.calorieTargetSelection;
       updateUserData(set, get, (prev) => {
         const current = normalizeCalorieTargetSelection(
           prev.calorieTargetSelection
@@ -1069,6 +1099,13 @@ export const useEnergyMapStore = createWithEqualityFn(
           calorieTargetSelection: next,
         };
       });
+
+      if (
+        get().userData.injectCalorieTargetStepsToTdee === true &&
+        get().userData.calorieTargetSelection !== previousSelection
+      ) {
+        get().upsertDailySnapshot(getTodayDateKey());
+      }
     },
 
     addCardioSession: (session) => {
@@ -1718,11 +1755,19 @@ export const useEnergyMapStore = createWithEqualityFn(
     setStepGoal: (goal) => {
       const sanitizedGoal =
         Number.isFinite(goal) && goal >= 0 ? Math.round(goal) : 10000;
+      const previousGoal = get().userData.stepGoal;
 
       updateUserData(set, get, (prev) => ({
         ...prev,
         stepGoal: sanitizedGoal,
       }));
+
+      if (
+        get().userData.injectCalorieTargetStepsToTdee === true &&
+        get().userData.stepGoal !== previousGoal
+      ) {
+        get().upsertDailySnapshot(getTodayDateKey());
+      }
     },
 
     markSwipeHintSeen: () => {

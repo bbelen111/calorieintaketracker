@@ -719,3 +719,55 @@ test('heart rate tracking defaults on and an off switch survives a reload', asyn
     assert.equal((await loadEnergyMapData()).heartRateTrackingEnabled, false);
   });
 });
+
+test('injectCalorieTargetStepsToTdee defaults false, persists in profile, and snapshot stepSource normalizes cleanly', async () => {
+  assert.equal(getDefaultEnergyMapData().injectCalorieTargetStepsToTdee, false);
+
+  await withWindowStorage(async () => {
+    await Preferences.remove({ key: PROFILE_KEY });
+    await clearDexieHistory();
+
+    await saveEnergyMapData({
+      ...getDefaultEnergyMapData(),
+      injectCalorieTargetStepsToTdee: true,
+    });
+    const savedProfile = await loadEnergyMapData();
+    assert.equal(savedProfile.injectCalorieTargetStepsToTdee, true);
+
+    await Preferences.set({
+      key: PROFILE_KEY,
+      value: JSON.stringify({
+        injectCalorieTargetStepsToTdee: true,
+        dailySnapshots: {
+          '2026-12-08': {
+            date: '2026-12-08',
+            tdee: 2400,
+            intake: 2000,
+            stepCount: 8000,
+          },
+          '2026-12-09': {
+            date: '2026-12-09',
+            tdee: 2550,
+            intake: 2000,
+            stepCount: 12000,
+            stepSource: 'calorie_target',
+            stepSourceLabel: '12k steps',
+          },
+        },
+      }),
+    });
+
+    const loaded = await loadEnergyMapData();
+    assert.equal(loaded.injectCalorieTargetStepsToTdee, true);
+    assert.equal(loaded.dailySnapshots['2026-12-08'].stepSource, 'tracked');
+    assert.equal(loaded.dailySnapshots['2026-12-08'].stepSourceLabel, null);
+    assert.equal(
+      loaded.dailySnapshots['2026-12-09'].stepSource,
+      'calorie_target'
+    );
+    assert.equal(
+      loaded.dailySnapshots['2026-12-09'].stepSourceLabel,
+      '12k steps'
+    );
+  });
+});

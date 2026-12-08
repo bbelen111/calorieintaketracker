@@ -1042,3 +1042,225 @@ export const calculateStepAverages = (
 
   return results;
 };
+
+export const STEP_SOURCES = Object.freeze({
+  TRACKED: 'tracked',
+  CALORIE_TARGET: 'calorie_target',
+});
+
+/**
+ * Resolve the step count and display label implied by the user's active
+ * Calorie Target (`calorieTargetSelection`).
+ *
+ * Returns `available: false` when the active target is `live_steps` (which
+ * cannot be injected because it tracks live pedometer data) or when the
+ * target lacks resolvable steps (e.g., empty ranges or missing step averages).
+ */
+export const resolveCalorieTargetSteps = (
+  userData = {},
+  referenceDateKey = getTodayDateKey()
+) => {
+  const selection = normalizeCalorieTargetSelection(
+    userData?.calorieTargetSelection
+  );
+
+  if (selection.type === 'live_steps') {
+    return {
+      available: false,
+      isLiveTarget: true,
+      steps: null,
+      targetType: 'live_steps',
+      sourceLabel: null,
+    };
+  }
+
+  if (selection.type === 'step_goal') {
+    const numericGoal = Math.round(Number(userData?.stepGoal));
+    if (Number.isFinite(numericGoal) && numericGoal > 0) {
+      return {
+        available: true,
+        isLiveTarget: false,
+        steps: numericGoal,
+        targetType: 'step_goal',
+        sourceLabel: 'Daily Step Target',
+      };
+    }
+    return {
+      available: false,
+      isLiveTarget: false,
+      steps: null,
+      targetType: 'step_goal',
+      sourceLabel: null,
+    };
+  }
+
+  if (selection.type === 'average_steps') {
+    const averages = calculateStepAverages(
+      userData?.stepEntries,
+      referenceDateKey
+    );
+    const matchingWindow =
+      averages.find((item) => item.windowKey === selection.averageWindow) ??
+      averages[0] ??
+      null;
+    if (
+      matchingWindow &&
+      Number.isFinite(matchingWindow.averageSteps) &&
+      matchingWindow.averageSteps > 0
+    ) {
+      return {
+        available: true,
+        isLiveTarget: false,
+        steps: Math.round(matchingWindow.averageSteps),
+        targetType: 'average_steps',
+        sourceLabel: `${matchingWindow.windowKey} avg`,
+      };
+    }
+    return {
+      available: false,
+      isLiveTarget: false,
+      steps: null,
+      targetType: 'average_steps',
+      sourceLabel: null,
+    };
+  }
+
+  const resolvedRange = resolveClosestStepRange(
+    userData?.stepRanges,
+    selection.stepRange
+  );
+  if (resolvedRange) {
+    const estimatedSteps = estimateStepsFromRange(
+      parseStepRange(resolvedRange)
+    );
+    if (Number.isFinite(estimatedSteps) && estimatedSteps > 0) {
+      return {
+        available: true,
+        isLiveTarget: false,
+        steps: Math.round(estimatedSteps),
+        targetType: 'step_range',
+        sourceLabel: `${resolvedRange} steps`,
+      };
+    }
+  }
+
+  return {
+    available: false,
+    isLiveTarget: false,
+    steps: null,
+    targetType: selection.type,
+    sourceLabel: null,
+  };
+};
+
+const getTrackedStepEntryForDate = (userData, dateKey) => {
+  if (!dateKey || !Array.isArray(userData?.stepEntries)) {
+    return {
+      steps: 0,
+      stepMetrics: { distanceMeters: null, flightsClimbed: null },
+    };
+  }
+
+  const entry = userData.stepEntries.find(
+    (item) => normalizeSimpleDateKey(item?.date) === dateKey
+  );
+  const numericSteps = Number(entry?.steps);
+  const steps =
+    Number.isFinite(numericSteps) && numericSteps > 0
+      ? Math.round(numericSteps)
+      : 0;
+
+  return {
+    steps,
+    stepMetrics: {
+      distanceMeters: entry?.distanceMeters ?? null,
+      flightsClimbed: entry?.flightsClimbed ?? null,
+    },
+  };
+};
+
+/**
+ * Canonical resolver for the step input feeding TDEE, daily snapshots, and
+ * calorie breakdowns on a given date.
+ *
+ * - Past days with an existing snapshot freeze their recorded `stepSource`
+ *   (and `stepCount`/`stepSourceLabel` when `calorie_target`).
+ * - Today (`dateKey === todayKey`) injects the active Calorie Target's steps
+ *   when `injectCalorieTargetStepsToTdee` is true and the target is non-live
+ *   (with `stepMetrics: null` so synced distance/flights never mix in).
+ * - Un-snapshotted past days and disabled/live-target days stay `tracked`.
+ *
+ * Always exposes `trackedSteps` so Step Tracker / Steps Hero / Activity header
+ * never leak injected target steps.
+ */
+export const resolveStepInputForDate = ({
+  dateKey,
+  todayKey = getTodayDateKey(),
+  userData = {},
+  existingSnapshot = null,
+} = {}) => {
+  const normalizedDateKey = normalizeSimpleDateKey(dateKey);
+  const normalizedTodayKey = normalizeSimpleDateKey(todayKey);
+  const tracked = getTrackedStepEntryForDate(userData, normalizedDateKey);
+  const trackedSteps = tracked.steps;
+
+  if (
+    existingSnapshot &&
+    normalizedDateKey &&
+    normalizedTodayKey &&
+    normalizedDateKey < normalizedTodayKey
+  ) {
+    if (existingSnapshot.stepSource === STEP_SOURCES.CALORIE_TARGET) {
+      const frozenSteps = Number(existingSnapshot.stepCount);
+      const safeSteps =
+        Number.isFinite(frozenSteps) && frozenSteps > 0
+          ? Math.round(frozenSteps)
+          : 0;
+      const rawLabel =
+        typeof existingSnapshot.stepSourceLabel === 'string'
+          ? existingSnapshot.stepSourceLabel.trim()
+          : '';
+      return {
+        steps: safeSteps,
+        stepMetrics: null,
+        stepSource: STEP_SOURCES.CALORIE_TARGET,
+        stepSourceLabel: rawLabel || null,
+        trackedSteps,
+      };
+    }
+
+    return {
+      steps: trackedSteps,
+      stepMetrics: tracked.stepMetrics,
+      stepSource: STEP_SOURCES.TRACKED,
+      stepSourceLabel: null,
+      trackedSteps,
+    };
+  }
+
+  if (
+    normalizedDateKey &&
+    normalizedTodayKey &&
+    normalizedDateKey === normalizedTodayKey &&
+    userData?.injectCalorieTargetStepsToTdee === true
+  ) {
+    const target = resolveCalorieTargetSteps(userData, normalizedDateKey);
+    if (target.available && Number.isFinite(target.steps) && target.steps > 0) {
+      return {
+        steps: Math.round(target.steps),
+        stepMetrics: null,
+        stepSource: STEP_SOURCES.CALORIE_TARGET,
+        stepSourceLabel: target.sourceLabel,
+        trackedSteps,
+      };
+    }
+  }
+
+  return {
+    steps: trackedSteps,
+    stepMetrics: tracked.stepMetrics,
+    stepSource: STEP_SOURCES.TRACKED,
+    stepSourceLabel: null,
+    trackedSteps,
+  };
+};

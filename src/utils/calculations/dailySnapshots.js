@@ -7,6 +7,7 @@ import {
   resolveGoalCalorieDelta,
 } from './calculations.js';
 import { getTodayDateKey } from '../data/dateKeys.js';
+import { resolveStepInputForDate } from './steps.js';
 import { getNutritionTotalsForDate } from '../phases/phases.js';
 import { normalizeDateKey } from '../measurements/weight.js';
 import { normalizeHeartRateEntry } from '../measurements/heartRate.js';
@@ -172,25 +173,6 @@ export const getPreviousDateKey = (dateKey) => {
   return toDateKeyFromDate(date);
 };
 
-const getStepEntryForDate = (userData, dateKey) => {
-  const entries = Array.isArray(userData?.stepEntries)
-    ? userData.stepEntries
-    : [];
-  const entry = entries.find(
-    (item) => normalizeDateKey(item?.date) === dateKey
-  );
-  const numericSteps = Number(entry?.steps);
-  const steps =
-    Number.isFinite(numericSteps) && numericSteps >= 0
-      ? Math.round(numericSteps)
-      : 0;
-  return {
-    steps,
-    distanceMeters: entry?.distanceMeters ?? null,
-    flightsClimbed: entry?.flightsClimbed ?? null,
-  };
-};
-
 const hasTrainingSessionsForDate = (userData, dateKey) => {
   const sessions = Array.isArray(userData?.trainingSessions)
     ? userData.trainingSessions
@@ -298,8 +280,13 @@ export const buildDailySnapshot = ({
     userData?.nutritionData ?? {},
     normalizedDateKey
   );
-  const stepEntryForDate = getStepEntryForDate(userData, normalizedDateKey);
-  const stepCount = stepEntryForDate.steps;
+  const stepInput = resolveStepInputForDate({
+    dateKey: normalizedDateKey,
+    todayKey,
+    userData,
+    existingSnapshot,
+  });
+  const stepCount = stepInput.steps;
   const isTrainingDay = hasTrainingSessionsForDate(userData, normalizedDateKey);
   const resolvedBmr = Number.isFinite(Number(bmr))
     ? Math.round(Number(bmr))
@@ -312,10 +299,7 @@ export const buildDailySnapshot = ({
 
   const breakdown = calculateGoalSeededBreakdown({
     steps: stepCount,
-    stepMetrics: {
-      distanceMeters: stepEntryForDate.distanceMeters,
-      flightsClimbed: stepEntryForDate.flightsClimbed,
-    },
+    stepMetrics: stepInput.stepMetrics,
     isTrainingDay,
     userData,
     bmr: resolvedBmr,
@@ -378,6 +362,8 @@ export const buildDailySnapshot = ({
     micros,
     microsCoverage,
     stepCount,
+    stepSource: stepInput.stepSource,
+    stepSourceLabel: stepInput.stepSourceLabel,
     isTrainingDay,
     bmr: resolvedBmr,
     stepCalories: Math.round(Number(breakdown?.stepCalories) || 0),

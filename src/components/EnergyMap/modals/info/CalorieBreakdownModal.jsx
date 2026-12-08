@@ -19,6 +19,8 @@ export const CalorieBreakdownModal = ({
   targetCalories,
   difference,
   dateKey,
+  stepSource = null,
+  stepSourceLabel = null,
   onOpenBmrInfo,
   onOpenNeatInfo,
   onOpenStepsInfo,
@@ -360,7 +362,7 @@ export const CalorieBreakdownModal = ({
           </BreakdownItem>
 
           <BreakdownItem
-            label={`Steps (~${breakdown.estimatedSteps.toLocaleString()} steps)`}
+            label={`Steps (~${breakdown.estimatedSteps.toLocaleString()} steps${stepSource === 'calorie_target' ? ' · Est.' : ''})`}
             value={breakdown.stepCalories}
             total={breakdown.total}
             expanded={expandedItem === 'steps'}
@@ -371,6 +373,12 @@ export const CalorieBreakdownModal = ({
               Net calories burned above resting metabolism (BMR) from daily
               steps.
             </p>
+            {stepSource === 'calorie_target' && (
+              <p className="text-accent-blue text-xs font-medium mt-1.5">
+                Estimated from active Calorie Target
+                {stepSourceLabel ? ` (${stepSourceLabel})` : ''}.
+              </p>
+            )}
             <p className="text-muted text-xs mt-2">
               <strong>Calculation:</strong>
               <br />

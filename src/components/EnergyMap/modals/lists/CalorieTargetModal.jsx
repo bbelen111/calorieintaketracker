@@ -98,42 +98,73 @@ export const CalorieTargetModal = ({
   onTogglePinnedCalorieTarget,
   onTargetToleranceKcal,
   onManageStepRanges,
+  injectStepsToTdee,
+  onInjectStepsToTdeeChange,
 }) => {
   const units = useUnits();
   const reduceMotion = useReducedMotionPreference();
   const [isInfoOpen, setIsInfoOpen] = useState(false);
+  const {
+    storePinnedCalorieTargets,
+    togglePinnedCalorieTarget,
+    storeOnTargetToleranceKcal,
+    storeInjectStepsToTdee,
+    handleUserDataChange,
+  } = useEnergyMapStore(
+    (state) => ({
+      storePinnedCalorieTargets: state.pinnedCalorieTargets,
+      togglePinnedCalorieTarget: state.togglePinnedCalorieTarget,
+      storeOnTargetToleranceKcal: state.userData?.onTargetToleranceKcal,
+      storeInjectStepsToTdee: Boolean(
+        state.userData?.injectCalorieTargetStepsToTdee
+      ),
+      handleUserDataChange: state.handleUserDataChange,
+    }),
+    shallow
+  );
+  const resolvedInjectStepsToTdee =
+    typeof injectStepsToTdee === 'boolean'
+      ? injectStepsToTdee
+      : storeInjectStepsToTdee;
+  const resolvedOnInjectStepsToTdeeChange =
+    onInjectStepsToTdeeChange ??
+    ((next) =>
+      handleUserDataChange?.('injectCalorieTargetStepsToTdee', Boolean(next)));
+
   const [draftSelectedKey, setDraftSelectedKey] = useState(selectedKey ?? null);
+  const [draftInjectStepsToTdee, setDraftInjectStepsToTdee] = useState(
+    resolvedInjectStepsToTdee
+  );
   const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
   const [prevSelectedKey, setPrevSelectedKey] = useState(selectedKey ?? null);
+  const [prevInjectStepsToTdee, setPrevInjectStepsToTdee] = useState(
+    resolvedInjectStepsToTdee
+  );
 
   if (prevIsOpen !== isOpen) {
     setPrevIsOpen(isOpen);
     if (isOpen) {
       setDraftSelectedKey(selectedKey ?? null);
       setPrevSelectedKey(selectedKey ?? null);
+      setDraftInjectStepsToTdee(resolvedInjectStepsToTdee);
+      setPrevInjectStepsToTdee(resolvedInjectStepsToTdee);
     } else if (isInfoOpen) {
       setIsInfoOpen(false);
     }
-  } else if (prevSelectedKey !== (selectedKey ?? null)) {
-    setPrevSelectedKey(selectedKey ?? null);
-    setDraftSelectedKey(selectedKey ?? null);
+  } else {
+    if (prevSelectedKey !== (selectedKey ?? null)) {
+      setPrevSelectedKey(selectedKey ?? null);
+      setDraftSelectedKey(selectedKey ?? null);
+    }
+    if (prevInjectStepsToTdee !== resolvedInjectStepsToTdee) {
+      setPrevInjectStepsToTdee(resolvedInjectStepsToTdee);
+      setDraftInjectStepsToTdee(resolvedInjectStepsToTdee);
+    }
   }
 
   const [longPressingId, setLongPressingId] = useState(null);
   const longPressTimerRef = useRef(null);
   const skipNextClickRef = useRef(false);
-  const {
-    storePinnedCalorieTargets,
-    togglePinnedCalorieTarget,
-    storeOnTargetToleranceKcal,
-  } = useEnergyMapStore(
-    (state) => ({
-      storePinnedCalorieTargets: state.pinnedCalorieTargets,
-      togglePinnedCalorieTarget: state.togglePinnedCalorieTarget,
-      storeOnTargetToleranceKcal: state.userData?.onTargetToleranceKcal,
-    }),
-    shallow
-  );
 
   const resolvedTolerance = normalizeOnTargetTolerance(
     onTargetToleranceKcal ?? storeOnTargetToleranceKcal
@@ -264,8 +295,16 @@ export const CalorieTargetModal = ({
     if (selectedOption) {
       onSelect?.(selectedOption);
     }
+    if (
+      typeof resolvedOnInjectStepsToTdeeChange === 'function' &&
+      draftInjectStepsToTdee !== resolvedInjectStepsToTdee
+    ) {
+      resolvedOnInjectStepsToTdeeChange(draftInjectStepsToTdee);
+    }
     onClose?.();
   };
+
+  const isStagedLiveSteps = isLiveStepOption(selectedOption);
 
   const popoverMotion = reduceMotion
     ? {
@@ -628,6 +667,55 @@ export const CalorieTargetModal = ({
             {quickEstimateOptions.map(renderOptionRow)}
           </>
         )}
+      </div>
+
+      <div className="mt-3 rounded-lg border border-border bg-surface-highlight/40 px-3 py-2.5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p
+              className={`text-sm font-medium leading-tight ${
+                isStagedLiveSteps ? 'text-muted' : 'text-foreground'
+              }`}
+            >
+              Use target steps for today&apos;s TDEE
+            </p>
+            <p className="mt-0.5 text-[11px] leading-snug text-muted">
+              {isStagedLiveSteps
+                ? "Unavailable with Today's Steps (Live)."
+                : "Injects target steps into today's TDEE."}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={draftInjectStepsToTdee && !isStagedLiveSteps}
+            aria-label="Use target steps for today's TDEE"
+            aria-disabled={isStagedLiveSteps}
+            disabled={isStagedLiveSteps}
+            onClick={() => setDraftInjectStepsToTdee((prev) => !prev)}
+            className={`inline-flex shrink-0 items-center rounded-full ${
+              isStagedLiveSteps
+                ? 'cursor-not-allowed opacity-60'
+                : 'focus-ring pressable-inline'
+            }`}
+          >
+            <span
+              className={`relative inline-flex h-6 w-11 items-center rounded-full border transition-[background-color,border-color,box-shadow] duration-300 ${
+                draftInjectStepsToTdee && !isStagedLiveSteps
+                  ? 'bg-accent-emerald border-accent-emerald/70 shadow-[0_0_10px_rgb(var(--accent-emerald)/0.4)]'
+                  : 'bg-surface-highlight border-border shadow-none'
+              }`}
+            >
+              <span
+                className={`h-4 w-4 rounded-full bg-primary-foreground shadow-xs transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                  draftInjectStepsToTdee && !isStagedLiveSteps
+                    ? 'translate-x-6'
+                    : 'translate-x-1'
+                }`}
+              />
+            </span>
+          </button>
+        </div>
       </div>
 
       <div className="flex gap-2 md:gap-3 mt-4">

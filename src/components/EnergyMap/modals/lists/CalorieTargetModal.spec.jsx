@@ -546,4 +546,106 @@ describe('CalorieTargetModal', () => {
       screen.queryByRole('separator', { name: 'Quick Estimates' })
     ).not.toBeInTheDocument();
   });
+
+  it('stages the inject-steps toggle with Save/Cancel and disables it for live steps', () => {
+    const onSelect = vi.fn();
+    const onClose = vi.fn();
+    const onInjectStepsToTdeeChange = vi.fn();
+    const liveOption = {
+      id: 'live_steps',
+      key: 'live_steps',
+      type: 'live_steps',
+      label: "Today's Steps",
+      badge: 'Live',
+      badgeTone: 'live',
+      steps: 4500,
+      targetCalories: 2700,
+      tdee: 2200,
+      difference: 500,
+    };
+
+    const { rerender } = render(
+      <CalorieTargetModal
+        isOpen
+        isClosing={false}
+        onClose={onClose}
+        options={[liveOption, ...SAMPLE_OPTIONS]}
+        selectedKey="step_range:12k"
+        onSelect={onSelect}
+        selectedGoal="aggressive_bulk"
+        selectedDay="training"
+        injectStepsToTdee={false}
+        onInjectStepsToTdeeChange={onInjectStepsToTdeeChange}
+      />
+    );
+
+    const toggle = screen.getByRole('switch', {
+      name: "Use target steps for today's TDEE",
+    });
+    expect(toggle).not.toBeDisabled();
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+
+    // Stage toggle ON, then Cancel -> nothing committed.
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onInjectStepsToTdeeChange).not.toHaveBeenCalled();
+
+    // Reopen, toggle ON, and Save -> committed.
+    rerender(
+      <CalorieTargetModal
+        isOpen={false}
+        isClosing={false}
+        onClose={onClose}
+        options={[liveOption, ...SAMPLE_OPTIONS]}
+        selectedKey="step_range:12k"
+        onSelect={onSelect}
+        selectedGoal="aggressive_bulk"
+        selectedDay="training"
+        injectStepsToTdee={false}
+        onInjectStepsToTdeeChange={onInjectStepsToTdeeChange}
+      />
+    );
+    rerender(
+      <CalorieTargetModal
+        isOpen
+        isClosing={false}
+        onClose={onClose}
+        options={[liveOption, ...SAMPLE_OPTIONS]}
+        selectedKey="step_range:12k"
+        onSelect={onSelect}
+        selectedGoal="aggressive_bulk"
+        selectedDay="training"
+        injectStepsToTdee={false}
+        onInjectStepsToTdeeChange={onInjectStepsToTdeeChange}
+      />
+    );
+
+    const reopenedToggle = screen.getByRole('switch', {
+      name: "Use target steps for today's TDEE",
+    });
+    expect(reopenedToggle).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(reopenedToggle);
+
+    // Highlighting Today's Steps (Live) greys out the switch with an info note.
+    fireEvent.click(
+      screen.getByRole('button', { name: /Today's Steps\s*Live/i })
+    );
+    expect(reopenedToggle).toBeDisabled();
+    expect(reopenedToggle).toHaveAttribute('aria-checked', 'false');
+    expect(
+      screen.getByText(/Unavailable with Today's Steps \(Live\)/i)
+    ).toBeInTheDocument();
+
+    // Switching back to a non-live target restores the staged toggle and saves.
+    fireEvent.click(screen.getByRole('button', { name: /10k steps/i }));
+    expect(reopenedToggle).not.toBeDisabled();
+    expect(reopenedToggle).toHaveAttribute('aria-checked', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onInjectStepsToTdeeChange).toHaveBeenCalledWith(true);
+    expect(onSelect).toHaveBeenCalledWith(
+      expect.objectContaining({ key: 'step_range:10k' })
+    );
+  });
 });

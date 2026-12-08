@@ -260,4 +260,53 @@ describe("HomeScreen Today's Activity Burn", () => {
       screen.getByRole('button', { name: 'Open Workout hub' })
     ).toHaveTextContent('1,440');
   });
+
+  it('labels Steps as estimated and matches active Calorie Target TDEE when step injection is enabled', () => {
+    stubWidths(340, [300, 180]);
+    const today = getTodayDateKey();
+    useEnergyMapStore.setState({
+      userData: {
+        ...initialStoreState.userData,
+        injectCalorieTargetStepsToTdee: true,
+        stepRanges: ['10k', '12k'],
+        calorieTargetSelection: { type: 'step_range', stepRange: '12k' },
+        stepEntries: [],
+        heroTileLeftMetric: 'steps',
+      },
+    });
+
+    const targetDetails = useEnergyMapStore
+      .getState()
+      .calculateTargetForGoal('12k', false, 'maintenance', {
+        stepMetrics: null,
+        tefContext: { mode: 'off', enabled: false },
+        dateKey: today,
+      });
+
+    renderHomeScreen({
+      userData: {
+        ...useEnergyMapStore.getState().userData,
+        stepEntries: [{ date: today, steps: 1500, source: 'healthConnect' }],
+      },
+      trainingCalories: 0,
+      totalCardioBurn: 0,
+    });
+
+    const row = screen.getByTestId('activity-burn-segments-row');
+    expect(
+      within(row).getByRole('button', { name: 'Open Steps hub' })
+    ).toHaveTextContent(
+      `Steps (Est.) ${Math.round(targetDetails.breakdown.stepCalories)}`
+    );
+
+    expect(
+      screen.getByRole('button', { name: "Open today's calorie breakdown" })
+    ).toHaveTextContent(
+      `${targetDetails.breakdown.total.toLocaleString()} kcal`
+    );
+
+    // The Steps hero tile continues to show real tracked steps (1,500), never injected 12k.
+    expect(screen.getByText('1,500')).toBeInTheDocument();
+    expect(screen.queryByText('12,000')).not.toBeInTheDocument();
+  });
 });

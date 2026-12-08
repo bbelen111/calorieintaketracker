@@ -45,9 +45,11 @@ import {
 } from '../../utils/calculations/sessionHeartRate.js';
 import { saveLastSelectedCardioType } from '../../utils/data/storage';
 import {
+  STEP_SOURCES,
   calculateStepAverages,
   normalizeCalorieTargetSelection,
   resolveClosestStepRange,
+  resolveStepInputForDate,
 } from '../../utils/calculations/steps';
 import { getSettingsParentPage } from '../../utils/settings/settingsNavigation';
 import {
@@ -2761,18 +2763,28 @@ export const EnergyMapCalculator = () => {
 
   const openTodayCalorieBreakdown = useCallback(() => {
     const todayKey = getTodayDateKey();
-    const todayEntry = (userData?.stepEntries ?? []).find(
-      (entry) => entry?.date === todayKey
-    );
-    const steps = Number(todayEntry?.steps) || 0;
+    const stepInput = resolveStepInputForDate({
+      dateKey: todayKey,
+      todayKey,
+      userData,
+    });
     openCalorieBreakdown({
-      steps,
-      stepMetrics: {
-        distanceMeters:
-          todayEntry?.distanceMeters ?? healthConnect.distanceMeters ?? null,
-        flightsClimbed:
-          todayEntry?.flightsClimbed ?? healthConnect.flightsClimbed ?? null,
-      },
+      steps: stepInput.steps,
+      stepMetrics:
+        stepInput.stepSource === STEP_SOURCES.CALORIE_TARGET
+          ? null
+          : {
+              distanceMeters:
+                stepInput.stepMetrics?.distanceMeters ??
+                healthConnect.distanceMeters ??
+                null,
+              flightsClimbed:
+                stepInput.stepMetrics?.flightsClimbed ??
+                healthConnect.flightsClimbed ??
+                null,
+            },
+      stepSource: stepInput.stepSource,
+      stepSourceLabel: stepInput.stepSourceLabel,
     });
   }, [
     healthConnect.distanceMeters,
@@ -2793,9 +2805,6 @@ export const EnergyMapCalculator = () => {
       if (!normalized || !snapshot) {
         return;
       }
-      const stepEntry = (userData.stepEntries ?? []).find(
-        (entry) => entry?.date === normalized
-      );
       const totals = getNutritionTotalsForDate(nutritionData, normalized);
       // Recompute with the modes the snapshot was RECORDED with (target TEF for
       // non-logging users), not today's settings — otherwise toggling Smart TEF
@@ -2804,12 +2813,29 @@ export const EnergyMapCalculator = () => {
         resolveSnapshotBreakdownContexts(snapshot, {
           nutritionTotals: totals,
         });
+      if (snapshot.stepSource === STEP_SOURCES.CALORIE_TARGET) {
+        openCalorieBreakdown({
+          steps: Math.max(0, Math.round(Number(snapshot.stepCount) || 0)),
+          stepMetrics: null,
+          stepSource: STEP_SOURCES.CALORIE_TARGET,
+          stepSourceLabel: snapshot.stepSourceLabel ?? null,
+          tefContext,
+          adaptiveThermogenesisContext,
+          dateKey: normalized,
+        });
+        return;
+      }
+      const stepEntry = (userData.stepEntries ?? []).find(
+        (entry) => entry?.date === normalized
+      );
       openCalorieBreakdown({
         steps: Number(stepEntry?.steps) || 0,
         stepMetrics: {
           distanceMeters: stepEntry?.distanceMeters ?? null,
           flightsClimbed: stepEntry?.flightsClimbed ?? null,
         },
+        stepSource: STEP_SOURCES.TRACKED,
+        stepSourceLabel: null,
         tefContext,
         adaptiveThermogenesisContext,
         dateKey: normalized,
@@ -3130,6 +3156,16 @@ export const EnergyMapCalculator = () => {
     snapshot: userData.dailySnapshots?.[trackerSelectedDate],
     liveTargetCalories: selectedCalorieTargetData.targetCalories,
   });
+
+  const todayTrackedSteps = useMemo(
+    () =>
+      resolveStepInputForDate({
+        dateKey: todayDateKey,
+        todayKey: todayDateKey,
+        userData,
+      }).trackedSteps,
+    [todayDateKey, userData]
+  );
 
   // Per-step-range goal-seeded TDEE details, computed ONCE for every
   // consumer (Calorie Map cards + calorie target options). Previously the
@@ -5486,6 +5522,7 @@ export const EnergyMapCalculator = () => {
           phases={phases}
           weightEntries={weightEntries}
           todaySnapshot={todaySnapshot}
+          todayTrackedSteps={todayTrackedSteps}
           showSwipeHint={!hasSeenSwipeHint && !isAnyModalOpen}
           onDismissSwipeHint={markSwipeHintSeen}
           onOpenNotifications={openNotificationsModal}
@@ -5555,6 +5592,8 @@ export const EnergyMapCalculator = () => {
             targetCalories={selectedRangeData?.targetCalories ?? null}
             difference={selectedRangeData?.difference ?? null}
             dateKey={breakdownRequestDateKey}
+            stepSource={selectedBreakdownRequest?.stepSource ?? null}
+            stepSourceLabel={selectedBreakdownRequest?.stepSourceLabel ?? null}
             onOpenBmrInfo={bmrModal.open}
             onOpenNeatInfo={neatInfoModal.open}
             onOpenStepsInfo={stepsInfoModal.open}
@@ -5854,6 +5893,10 @@ export const EnergyMapCalculator = () => {
         goals={goals}
         onTargetToleranceKcal={userData.onTargetToleranceKcal}
         onManageStepRanges={handleOpenStepRangesFromCalorieTarget}
+        injectStepsToTdee={Boolean(userData.injectCalorieTargetStepsToTdee)}
+        onInjectStepsToTdeeChange={(next) =>
+          handleUserDataChange('injectCalorieTargetStepsToTdee', Boolean(next))
+        }
       />
 
       <TimePickerModal

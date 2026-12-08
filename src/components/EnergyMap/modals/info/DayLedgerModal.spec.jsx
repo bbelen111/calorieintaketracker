@@ -369,4 +369,21 @@ describe('DayLedgerModal goal target line', () => {
     expect(screen.queryByText(/vs target/)).not.toBeInTheDocument();
     expect(screen.queryByText(/on target/)).not.toBeInTheDocument();
   });
+
+  it('badges injected Calorie Target steps as estimated with source label', () => {
+    const estimated = {
+      ...SNAPSHOT,
+      stepCount: 12000,
+      stepSource: 'calorie_target',
+      stepSourceLabel: '12k steps',
+    };
+    renderModal({
+      snapshot: estimated,
+      dailySnapshots: { ...DAILY_SNAPSHOTS, [SNAP_DATE]: estimated },
+    });
+
+    expect(screen.getByText('Est.')).toBeInTheDocument();
+    expect(screen.getByText('From 12k steps')).toBeInTheDocument();
+    expect(screen.getByText('12,000')).toBeInTheDocument();
+  });
 });

@@ -600,11 +600,27 @@ export const DayLedgerModal = ({
               <div className="flex items-center justify-between gap-3 px-4 py-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <Footprints size={18} className="text-accent-blue shrink-0" />
-                  <span className="text-foreground text-sm font-medium">
-                    Steps
-                  </span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-foreground text-sm font-medium">
+                        Steps
+                      </span>
+                      {preview.stepSource === 'calorie_target' && (
+                        <span className="inline-flex items-center rounded-full border border-accent-blue/25 bg-accent-blue/10 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-accent-blue">
+                          Est.
+                        </span>
+                      )}
+                    </div>
+                    {preview.stepSource === 'calorie_target' && (
+                      <p className="text-muted text-[11px] leading-tight mt-0.5 truncate">
+                        {preview.stepSourceLabel
+                          ? `From ${preview.stepSourceLabel}`
+                          : 'From Calorie Target'}
+                      </p>
+                    )}
+                  </div>
                 </div>
-                <span className="text-foreground font-bold text-base shrink-0">
+                <span className="text-foreground font-bold text-base shrink-0 tabular-nums">
                   {preview.stepCount.toLocaleString()}
                 </span>
               </div>

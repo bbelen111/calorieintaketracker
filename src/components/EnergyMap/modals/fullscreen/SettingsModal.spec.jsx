@@ -1493,4 +1493,55 @@ describe('SettingsModal Notifications page', () => {
     await user.click(screen.getByRole('button', { name: 'About goals' }));
     expect(onOpenGoalInfo).toHaveBeenCalledTimes(1);
   });
+
+  it('toggles injectCalorieTargetStepsToTdee in Activity & Steps and disables it on live_steps', async () => {
+    const user = userEvent.setup();
+    const onFieldChange = vi.fn();
+    const { rerender } = render(
+      <SettingsHarness
+        onFieldChange={onFieldChange}
+        userData={createUserData({
+          stepRanges: ['10k', '12k'],
+          calorieTargetSelection: { type: 'step_range', stepRange: '12k' },
+          injectCalorieTargetStepsToTdee: false,
+        })}
+      />
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Open Activity & Steps' })
+    );
+
+    const toggle = screen.getByRole('switch', {
+      name: "Use target steps for today's TDEE",
+    });
+    expect(toggle).not.toBeDisabled();
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+
+    await user.click(toggle);
+    expect(onFieldChange).toHaveBeenCalledWith(
+      'injectCalorieTargetStepsToTdee',
+      true
+    );
+
+    rerender(
+      <SettingsHarness
+        onFieldChange={onFieldChange}
+        userData={createUserData({
+          stepRanges: ['10k', '12k'],
+          calorieTargetSelection: { type: 'live_steps' },
+          injectCalorieTargetStepsToTdee: true,
+        })}
+      />
+    );
+
+    const liveToggle = screen.getByRole('switch', {
+      name: "Use target steps for today's TDEE",
+    });
+    expect(liveToggle).toBeDisabled();
+    expect(liveToggle).toHaveAttribute('aria-checked', 'false');
+    expect(
+      screen.getByText(/Unavailable with Today's Steps \(Live\)/i)
+    ).toBeInTheDocument();
+  });
 });

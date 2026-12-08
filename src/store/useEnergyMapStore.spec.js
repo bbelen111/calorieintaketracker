@@ -686,3 +686,63 @@ describe('store - calorieTargetSelection', () => {
     );
   });
 });
+
+describe('store - injectCalorieTargetStepsToTdee', () => {
+  it('updates today snapshot when toggled or target/stepGoal/stepRanges change, without rewriting past snapshots', () => {
+    const yesterday = formatDateKeyLocal(new Date(Date.now() - 86_400_000));
+    useEnergyMapStore.setState({
+      userData: {
+        ...get().userData,
+        stepRanges: ['10k', '12k', '14k'],
+        calorieTargetSelection: { type: 'step_range', stepRange: '12k' },
+        dailySnapshots: {
+          [yesterday]: {
+            date: yesterday,
+            tdee: 2200,
+            intake: 2000,
+            deficit: 200,
+            stepCount: 5000,
+            stepSource: 'tracked',
+            stepSourceLabel: null,
+          },
+        },
+      },
+    });
+
+    get().handleUserDataChange('injectCalorieTargetStepsToTdee', true);
+    const todaySnapAfterOn = get().userData.dailySnapshots[TODAY];
+    expect(todaySnapAfterOn.stepCount).toBe(12000);
+    expect(todaySnapAfterOn.stepSource).toBe('calorie_target');
+    expect(todaySnapAfterOn.stepSourceLabel).toBe('12k steps');
+    // Past snapshot stays untouched.
+    expect(get().userData.dailySnapshots[yesterday].stepCount).toBe(5000);
+    expect(get().userData.dailySnapshots[yesterday].stepSource).toBe('tracked');
+
+    // Switching Calorie Target updates today's snapshot immediately.
+    get().setCalorieTargetSelection({ type: 'step_goal' });
+    expect(get().userData.dailySnapshots[TODAY].stepCount).toBe(10000);
+    expect(get().userData.dailySnapshots[TODAY].stepSourceLabel).toBe(
+      'Daily Step Target'
+    );
+
+    // Updating step goal updates today's snapshot immediately.
+    get().setStepGoal(15000);
+    expect(get().userData.dailySnapshots[TODAY].stepCount).toBe(15000);
+
+    // Switching back to a range and updating ranges refreshes today's snapshot.
+    get().setCalorieTargetSelection({ type: 'step_range', stepRange: '14k' });
+    expect(get().userData.dailySnapshots[TODAY].stepCount).toBe(14000);
+
+    get().setStepRanges(['10k']);
+    expect(get().userData.dailySnapshots[TODAY].stepCount).toBe(10000);
+    expect(get().userData.dailySnapshots[TODAY].stepSourceLabel).toBe(
+      '10k steps'
+    );
+
+    // Toggling OFF reverts today's snapshot back to tracked (0 here) without touching yesterday.
+    get().handleUserDataChange('injectCalorieTargetStepsToTdee', false);
+    expect(get().userData.dailySnapshots[TODAY].stepCount).toBe(0);
+    expect(get().userData.dailySnapshots[TODAY].stepSource).toBe('tracked');
+    expect(get().userData.dailySnapshots[yesterday].stepCount).toBe(5000);
+  });
+});

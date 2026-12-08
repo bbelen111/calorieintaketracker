@@ -81,7 +81,10 @@ import {
   normalizeCustomStepLengthCm,
   normalizeStepPace,
 } from '../../../../constants/activity/stepBurn';
-import { getStepCaloriesDetails } from '../../../../utils/calculations/steps';
+import {
+  getStepCaloriesDetails,
+  resolveCalorieTargetSteps,
+} from '../../../../utils/calculations/steps';
 import { ModalShell } from '../../common/ModalShell';
 import {
   formatDateLabel,
@@ -1109,19 +1112,28 @@ const SettingToggleCard = ({
   checked,
   onToggle,
   ariaLabel,
+  disabled = false,
+  descriptionClassName = 'text-xs',
 }) => (
   <div className="rounded-lg border border-border bg-surface-highlight/40 px-3 py-2.5">
     <div className="flex items-center justify-between gap-3">
-      <div>
-        <p className="text-foreground text-sm font-medium leading-tight">
+      <div className="min-w-0">
+        <p
+          className={`text-sm font-medium leading-tight ${
+            disabled ? 'text-muted' : 'text-foreground'
+          }`}
+        >
           {title}
         </p>
-        <p className="text-muted text-xs mt-0.5">{description}</p>
+        <p className={`text-muted mt-0.5 leading-snug ${descriptionClassName}`}>
+          {description}
+        </p>
       </div>
       <BinarySwitch
         checked={checked}
         onClick={onToggle}
         ariaLabel={ariaLabel}
+        disabled={disabled}
       />
     </div>
   </div>
@@ -2517,6 +2529,11 @@ const DailyActivitySection = ({
     userData.activityMultipliers ?? DEFAULT_ACTIVITY_MULTIPLIERS;
 
   const todayKey = getTodayDateKey();
+  const targetStepInfo = resolveCalorieTargetSteps(userData, todayKey);
+  const isLiveStepsTarget = targetStepInfo.isLiveTarget;
+  const injectTargetStepsEnabled = Boolean(
+    userData.injectCalorieTargetStepsToTdee
+  );
   const todayDay = (userData.trainingSessions ?? []).some(
     (session) => normalizeDateKey(session?.date) === todayKey
   )
@@ -2601,6 +2618,27 @@ const DailyActivitySection = ({
           )}
         </PickerButton>
       </div>
+
+      <SettingToggleCard
+        title="Use target steps for today's TDEE"
+        descriptionClassName="text-[11px]"
+        description={
+          isLiveStepsTarget
+            ? "Unavailable with Today's Steps (Live)."
+            : injectTargetStepsEnabled && targetStepInfo.available
+              ? `Uses ${targetStepInfo.steps.toLocaleString()} est. steps (${targetStepInfo.sourceLabel}).`
+              : "Injects active target steps into today's TDEE."
+        }
+        checked={injectTargetStepsEnabled && !isLiveStepsTarget}
+        disabled={isLiveStepsTarget}
+        ariaLabel="Use target steps for today's TDEE"
+        onToggle={() =>
+          onFieldChange?.(
+            'injectCalorieTargetStepsToTdee',
+            !injectTargetStepsEnabled
+          )
+        }
+      />
 
       <div className="border-t border-border/70 pt-6 space-y-5">
         <div>

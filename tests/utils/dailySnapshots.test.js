@@ -556,3 +556,117 @@ test('reconcileSnapshotGoalsWithPhases ignores goal-mode, zero-delta and unknown
   assert.equal(reconcileSnapshotGoalsWithPhases(snapshots, []), snapshots);
   assert.equal(reconcileSnapshotGoalsWithPhases(null, [bulkPhase]), null);
 });
+
+test('buildDailySnapshot injects Calorie Target steps for today, applies cardio overlap, and freezes past snapshots', () => {
+  const today = '2026-12-09';
+  const yesterday = '2026-12-08';
+  const cardio = {
+    treadmill_walk: {
+      label: 'Treadmill Walk',
+      ambulatory: true,
+      cadence: 118,
+      met: { light: 2.8, moderate: 3.5, vigorous: 4.5 },
+    },
+  };
+  const baseUser = {
+    ...userData,
+    injectCalorieTargetStepsToTdee: true,
+    stepRanges: ['10k', '12k'],
+    calorieTargetSelection: { type: 'step_range', stepRange: '12k' },
+    stepEntries: [
+      {
+        date: today,
+        steps: 2500,
+        source: 'healthConnect',
+        distanceMeters: 2000,
+        flightsClimbed: 25,
+      },
+      {
+        date: yesterday,
+        steps: 3000,
+        source: 'healthConnect',
+      },
+    ],
+    cardioSessions: [
+      {
+        id: 'c-1',
+        date: today,
+        type: 'treadmill_walk',
+        duration: 30,
+        intensity: 'moderate',
+        effortType: 'intensity',
+        stepOverlapEnabled: true,
+      },
+    ],
+  };
+
+  // Today injects 12,000 steps (ignoring 2,500 tracked + flights) and applies cardio overlap.
+  const todaySnap = buildDailySnapshot({
+    dateKey: today,
+    todayKey: today,
+    userData: baseUser,
+    trainingTypes,
+    cardioTypes: cardio,
+    existingSnapshot: null,
+  });
+  assert.equal(todaySnap.stepCount, 12000);
+  assert.equal(todaySnap.stepSource, 'calorie_target');
+  assert.equal(todaySnap.stepSourceLabel, '12k steps');
+
+  const expectedBreakdown = calculateGoalSeededBreakdown({
+    steps: 12000,
+    stepMetrics: null,
+    isTrainingDay: false,
+    userData: baseUser,
+    bmr: todaySnap.bmr,
+    cardioTypes: cardio,
+    trainingTypes,
+    tefContext: { mode: 'target', enabled: true },
+    adaptiveThermogenesisContext: { mode: 'crude' },
+    dateKey: today,
+    goalKey: baseUser.selectedGoal,
+  });
+  assert.equal(todaySnap.tdee, Math.round(expectedBreakdown.total));
+  assert.equal(
+    todaySnap.stepCalories,
+    Math.round(expectedBreakdown.stepCalories)
+  );
+
+  // Un-snapshotted past day stays tracked (3,000), not injected.
+  const missedPastSnap = buildDailySnapshot({
+    dateKey: yesterday,
+    todayKey: today,
+    userData: baseUser,
+    trainingTypes,
+    cardioTypes: cardio,
+    existingSnapshot: null,
+  });
+  assert.equal(missedPastSnap.stepSource, 'tracked');
+  assert.equal(missedPastSnap.stepSourceLabel, null);
+  assert.equal(missedPastSnap.stepCount, 3000);
+
+  // Midnight rebuild of an existing injected past snapshot freezes its recorded steps & label,
+  // even after toggling injection OFF or changing the active Calorie Target.
+  const frozenPast = {
+    ...todaySnap,
+    date: yesterday,
+    stepCount: 10000,
+    stepSource: 'calorie_target',
+    stepSourceLabel: '10k steps',
+  };
+  const rebuiltPast = buildDailySnapshot({
+    dateKey: yesterday,
+    todayKey: today,
+    userData: {
+      ...baseUser,
+      injectCalorieTargetStepsToTdee: false,
+      calorieTargetSelection: { type: 'step_range', stepRange: '12k' },
+    },
+    trainingTypes,
+    cardioTypes: cardio,
+    existingSnapshot: frozenPast,
+  });
+  assert.equal(rebuiltPast.stepCount, 10000);
+  assert.equal(rebuiltPast.stepSource, 'calorie_target');
+  assert.equal(rebuiltPast.stepSourceLabel, '10k steps');
+});

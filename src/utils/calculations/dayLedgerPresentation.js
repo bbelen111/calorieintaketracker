@@ -9,6 +9,7 @@ import {
   calculateCardioCalories,
   calculateTrainingSessionCalories,
 } from './calculations.js';
+import { STEP_SOURCES } from './steps.js';
 import {
   getPreviousEntryDelta,
   normalizeDateKey,
@@ -861,6 +862,16 @@ export const buildDaySnapshotPreview = (snapshot) => {
     deficit,
     balanceKind,
     stepCount: Math.max(0, Math.round(toNumber(snapshot.stepCount) ?? 0)),
+    stepSource:
+      snapshot.stepSource === STEP_SOURCES.CALORIE_TARGET
+        ? STEP_SOURCES.CALORIE_TARGET
+        : STEP_SOURCES.TRACKED,
+    stepSourceLabel:
+      snapshot.stepSource === STEP_SOURCES.CALORIE_TARGET &&
+      typeof snapshot.stepSourceLabel === 'string' &&
+      snapshot.stepSourceLabel.trim()
+        ? snapshot.stepSourceLabel.trim()
+        : null,
     cardioBurn: Math.max(0, Math.round(toNumber(snapshot.cardioBurn) ?? 0)),
     trainingBurn: Math.max(0, Math.round(toNumber(snapshot.trainingBurn) ?? 0)),
     epocCarryInCalories: Math.max(
