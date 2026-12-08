@@ -124,6 +124,14 @@ export const CalorieBreakdownModal = ({
     breakdown.remainingEstimatedSteps ?? stepDetails.remainingEstimatedSteps;
   const hasStepOverlapDeduction =
     Number.isFinite(deductedSteps) && deductedSteps > 0;
+  const stepEstimateSuffix = stepSource === 'calorie_target' ? ' · Est.' : '';
+  const stepLabelDetail =
+    hasStepOverlapDeduction && Number.isFinite(originalEstimatedSteps)
+      ? breakdown.estimatedSteps === 0
+        ? `0 net of ${formatWhole(originalEstimatedSteps)} steps`
+        : `~${breakdown.estimatedSteps.toLocaleString()} net of ${formatWhole(originalEstimatedSteps)} steps`
+      : `~${breakdown.estimatedSteps.toLocaleString()} steps`;
+  const stepsRowLabel = `Steps (${stepLabelDetail}${stepEstimateSuffix})`;
   const rawActivityMultiplier =
     breakdown.rawActivityMultiplier ?? breakdown.activityMultiplier ?? 0;
   const effectiveActivityMultiplier =
@@ -362,7 +370,7 @@ export const CalorieBreakdownModal = ({
           </BreakdownItem>
 
           <BreakdownItem
-            label={`Steps (~${breakdown.estimatedSteps.toLocaleString()} steps${stepSource === 'calorie_target' ? ' · Est.' : ''})`}
+            label={stepsRowLabel}
             value={breakdown.stepCalories}
             total={breakdown.total}
             expanded={expandedItem === 'steps'}

@@ -203,4 +203,62 @@ describe('CalorieBreakdownModal', () => {
       expect(handler).toHaveBeenCalledTimes(1);
     }
   });
+
+  it('clarifies net vs original steps in the Steps row when cardio overlap deducts steps', () => {
+    const { rerender } = renderModal({
+      stepRange: 8682,
+      breakdown: {
+        ...BREAKDOWN_FIXTURE,
+        estimatedSteps: 0,
+        originalEstimatedSteps: 8682,
+        deductedSteps: 8682,
+        remainingEstimatedSteps: 0,
+        stepCalories: 0,
+        stepDetails: {
+          estimatedSteps: 0,
+          originalEstimatedSteps: 8682,
+          deductedSteps: 8682,
+          remainingEstimatedSteps: 0,
+        },
+      },
+    });
+
+    expect(
+      screen.getByText('Steps (0 net of 8,682 steps)')
+    ).toBeInTheDocument();
+
+    rerender(
+      <CalorieBreakdownModal
+        isOpen
+        isClosing={false}
+        stepRange={12000}
+        selectedDay="training"
+        selectedGoal="cutting"
+        goals={GOALS_FIXTURE}
+        stepSource="calorie_target"
+        stepSourceLabel="12k steps"
+        breakdown={{
+          ...BREAKDOWN_FIXTURE,
+          estimatedSteps: 4500,
+          originalEstimatedSteps: 12000,
+          deductedSteps: 7500,
+          remainingEstimatedSteps: 4500,
+          stepCalories: 110,
+          stepDetails: {
+            estimatedSteps: 4500,
+            originalEstimatedSteps: 12000,
+            deductedSteps: 7500,
+            remainingEstimatedSteps: 4500,
+          },
+        }}
+        targetCalories={2131}
+        difference={-500}
+        onClose={vi.fn()}
+      />
+    );
+
+    expect(
+      screen.getByText('Steps (~4,500 net of 12,000 steps · Est.)')
+    ).toBeInTheDocument();
+  });
 });
