@@ -209,6 +209,7 @@ export const HomeScreen = memo(function HomeScreen({
   bodyFatEntries,
   onOpenDailyActivityOverride,
   onOpenTodayBreakdown,
+  onOpenGoalBreakdown,
   onOpenCalorieMap,
   onOpenActivityHub,
   calorieTarget,
@@ -734,6 +735,7 @@ export const HomeScreen = memo(function HomeScreen({
         dailySnapshots={resolvedUserData?.dailySnapshots}
         onTargetTolerance={onTargetTolerance}
         onGoalClick={onGoalClick}
+        onOpenBreakdown={onOpenGoalBreakdown ?? onOpenTodayBreakdown}
         onOpenGoalInfo={onOpenGoalInfo}
         onOpenActivePhase={onOpenActivePhase}
         onStartPhase={onStartPhase}

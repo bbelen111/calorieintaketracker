@@ -41,6 +41,7 @@ const renderHomeScreen = (props = {}) => {
     onOpenDailyActivityOverride: vi.fn(),
     onOpenActivityHub: vi.fn(),
     onOpenTodayBreakdown: vi.fn(),
+    onOpenGoalBreakdown: vi.fn(),
     onGoalClick: vi.fn(),
     onOpenGoalInfo: vi.fn(),
     onOpenActivePhase: vi.fn(),
@@ -232,6 +233,7 @@ describe("HomeScreen Today's Activity Burn", () => {
       onOpenDailyActivityOverride: vi.fn(),
       onOpenActivityHub: vi.fn(),
       onOpenTodayBreakdown: vi.fn(),
+      onOpenGoalBreakdown: vi.fn(),
       onGoalClick: vi.fn(),
       onOpenGoalInfo: vi.fn(),
       onOpenActivePhase: vi.fn(),
@@ -308,5 +310,26 @@ describe("HomeScreen Today's Activity Burn", () => {
     // The Steps hero tile continues to show real tracked steps (1,500), never injected 12k.
     expect(screen.getByText('1,500')).toBeInTheDocument();
     expect(screen.queryByText('12,000')).not.toBeInTheDocument();
+  });
+
+  it('opens the goal breakdown from the big goal tile and goal modal from the Change goal header button', async () => {
+    const user = userEvent.setup();
+    const { handlers } = renderHomeScreen();
+
+    await user.click(screen.getByRole('button', { name: /Tap for breakdown/ }));
+    expect(handlers.onOpenGoalBreakdown).toHaveBeenCalledTimes(1);
+    expect(handlers.onOpenTodayBreakdown).not.toHaveBeenCalled();
+    expect(handlers.onGoalClick).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Change goal' }));
+    expect(handlers.onGoalClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to onOpenTodayBreakdown when onOpenGoalBreakdown is omitted', async () => {
+    const user = userEvent.setup();
+    const { handlers } = renderHomeScreen({ onOpenGoalBreakdown: undefined });
+
+    await user.click(screen.getByRole('button', { name: /Tap for breakdown/ }));
+    expect(handlers.onOpenTodayBreakdown).toHaveBeenCalledTimes(1);
   });
 });

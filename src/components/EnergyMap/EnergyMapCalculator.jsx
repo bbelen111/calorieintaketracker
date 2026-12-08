@@ -3148,6 +3148,43 @@ export const EnergyMapCalculator = () => {
     trackerRangeData,
   ]);
 
+  // Opens the calorie breakdown for the exact target displayed on the Home
+  // "Your Goal" tile (live steps with Health Connect metrics, or the chosen
+  // step goal / average / step range).
+  const openGoalCalorieBreakdown = useCallback(() => {
+    if (selectedCalorieTargetData?.type === 'live_steps' && liveStepData) {
+      openCalorieBreakdown({
+        steps: liveStepData.stepCount,
+        stepMetrics: {
+          distanceMeters: liveStepData.distanceMeters,
+          flightsClimbed: liveStepData.flightsClimbed,
+        },
+        tefContext: liveStepData.tefContext,
+      });
+      return;
+    }
+
+    if (
+      selectedCalorieTargetData?.steps !== null &&
+      selectedCalorieTargetData?.steps !== undefined
+    ) {
+      openCalorieBreakdown({
+        steps: selectedCalorieTargetData.steps,
+        stepMetrics: null,
+        tefContext: quickEstimateTefContext,
+      });
+      return;
+    }
+
+    openTodayCalorieBreakdown();
+  }, [
+    liveStepData,
+    openCalorieBreakdown,
+    openTodayCalorieBreakdown,
+    quickEstimateTefContext,
+    selectedCalorieTargetData,
+  ]);
+
   // The header's Tracker chip follows the Tracker card: a finished day is
   // measured against the target saved with it.
   const { targetCalories: trackerDayCalorieTarget } = resolveDayCalorieTarget({
@@ -5361,6 +5398,7 @@ export const EnergyMapCalculator = () => {
         totalCardioBurn={totalCardioBurn}
         onOpenDailyActivityOverride={openDailyNeatOverrideModal}
         onOpenTodayBreakdown={openTodayCalorieBreakdown}
+        onOpenGoalBreakdown={openGoalCalorieBreakdown}
         onOpenCalorieMap={calorieMapModal.open}
         onOpenActivityHub={openActivityHubFromHome}
         heroActionOpeners={heroActionOpeners}

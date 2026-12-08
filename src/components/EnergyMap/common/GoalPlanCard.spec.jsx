@@ -20,6 +20,7 @@ const snapshot = (date, deficit, goalTarget = 300) => ({
 const renderCard = (props = {}) => {
   const handlers = {
     onGoalClick: vi.fn(),
+    onOpenBreakdown: vi.fn(),
     onOpenActivePhase: vi.fn(),
     onStartPhase: vi.fn(),
   };
@@ -49,7 +50,7 @@ describe('GoalPlanCard', () => {
     vi.useRealTimers();
   });
 
-  it('goal state: the goal tile opens the goal modal and the footer starts a phase', async () => {
+  it('goal state: the goal tile opens the breakdown, header changes goal, and footer starts a phase', async () => {
     const user = userEvent.setup();
     const handlers = renderCard();
 
@@ -60,12 +61,20 @@ describe('GoalPlanCard', () => {
       'Day 23'
     );
     expect(card).toHaveTextContent('-300 kcal deficit');
-    expect(card).toHaveTextContent('Tap to change');
+    expect(card).toHaveTextContent('Tap for breakdown');
+    expect(card).not.toHaveTextContent('Tap to change');
 
     await user.click(
-      screen.getByRole('button', { name: /Goal: Moderate Cut.*Change goal/ })
+      screen.getByRole('button', {
+        name: /Goal: Moderate Cut.*Tap for breakdown/,
+      })
     );
+    expect(handlers.onOpenBreakdown).toHaveBeenCalledTimes(1);
+    expect(handlers.onGoalClick).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Change goal' }));
     expect(handlers.onGoalClick).toHaveBeenCalledTimes(1);
+    expect(handlers.onOpenBreakdown).toHaveBeenCalledTimes(1);
 
     await user.click(screen.getByRole('button', { name: /Start a phase/ }));
     expect(handlers.onStartPhase).toHaveBeenCalledTimes(1);
@@ -95,9 +104,12 @@ describe('GoalPlanCard', () => {
     expect(
       screen.queryByRole('button', { name: /Start a phase/ })
     ).not.toBeInTheDocument();
-    // The goal itself stays.
+    // The goal controls stay.
     expect(
-      screen.getByRole('button', { name: /Change goal/ })
+      screen.getByRole('button', { name: 'Change goal' })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Tap for breakdown/ })
     ).toBeInTheDocument();
   });
 
@@ -171,7 +183,7 @@ describe('GoalPlanCard', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('phase state: the tile shows the phase target and opens the phase', async () => {
+  it('phase state: the tile opens the breakdown and the header opens the phase', async () => {
     const user = userEvent.setup();
     const handlers = renderCard({
       isGoalLocked: true,
@@ -191,6 +203,7 @@ describe('GoalPlanCard', () => {
     // The phase's own smart delta, not the goal's nominal -300.
     expect(card).toHaveTextContent('-550 kcal deficit');
     expect(card).not.toHaveTextContent('Tap to change');
+    expect(card).toHaveTextContent('Tap for breakdown');
     expect(screen.queryByTestId('goal-plan-day-badge')).not.toBeInTheDocument();
     expect(card).toHaveTextContent('Summer Cut');
     expect(card).toHaveTextContent('Day 18 of 56 · ends Jan 3');
@@ -209,15 +222,27 @@ describe('GoalPlanCard', () => {
     expect(screen.queryByTestId('goal-plan-adherence')).not.toBeInTheDocument();
     expect(screen.getByTestId('goal-plan-lock-badge')).toBeInTheDocument();
     expect(
+      screen.queryByRole('button', { name: 'Change goal' })
+    ).not.toBeInTheDocument();
+    expect(
       screen.queryByRole('button', { name: /Start a phase/ })
     ).not.toBeInTheDocument();
 
-    // The tile is the one way in.
-    expect(screen.getAllByRole('button')).toHaveLength(1);
-    const tile = screen.getByRole('button', { name: /Open phase/ });
+    // Header Open phase + big breakdown tile.
+    expect(screen.getAllByRole('button')).toHaveLength(2);
+    const phaseButton = screen.getByRole('button', { name: /Open phase/ });
+    expect(phaseButton).toBeEnabled();
+    await user.click(phaseButton);
+    expect(handlers.onOpenActivePhase).toHaveBeenCalledTimes(1);
+    expect(handlers.onGoalClick).not.toHaveBeenCalled();
+    expect(handlers.onOpenBreakdown).not.toHaveBeenCalled();
+
+    const tile = screen.getByRole('button', {
+      name: /Goal: Moderate Cut.*Tap for breakdown/,
+    });
     expect(tile).toBeEnabled();
     await user.click(tile);
-    expect(handlers.onOpenActivePhase).toHaveBeenCalledTimes(1);
+    expect(handlers.onOpenBreakdown).toHaveBeenCalledTimes(1);
     expect(handlers.onGoalClick).not.toHaveBeenCalled();
   });
 
@@ -376,11 +401,18 @@ describe('GoalPlanCard', () => {
     });
   });
 
-  it('goal locked with no phase to open: the tile says so', () => {
-    renderCard({ isGoalLocked: true });
+  it('goal locked with no phase to open: the header says so and the tile still opens breakdown', async () => {
+    const user = userEvent.setup();
+    const handlers = renderCard({ isGoalLocked: true });
     expect(
       screen.getByRole('button', { name: /Set by your phase/ })
     ).toBeDisabled();
+
+    const tile = screen.getByRole('button', { name: /Tap for breakdown/ });
+    expect(tile).toBeEnabled();
+    await user.click(tile);
+    expect(handlers.onOpenBreakdown).toHaveBeenCalledTimes(1);
+    expect(handlers.onGoalClick).not.toHaveBeenCalled();
   });
 
   it('phase state: an open-ended phase shows the day and no bar', () => {
@@ -449,7 +481,7 @@ describe('GoalPlanCard', () => {
     );
     expect(
       screen.getByRole('button', {
-        name: /Goal: Aggressive Cut, 2,080 kcal, -500 from 2,580 TDEE\. Change goal/,
+        name: /Goal: Aggressive Cut, 2,080 kcal, -500 from 2,580 TDEE\. Tap for breakdown/,
       })
     ).toBeInTheDocument();
   });
@@ -540,7 +572,7 @@ describe('GoalPlanCard', () => {
     );
   });
 
-  it('phase state: shows hero daily calories with smart delta, omits day badge, and opens phase', async () => {
+  it('phase state: shows hero daily calories with smart delta, omits day badge, opens breakdown from tile and phase from header', async () => {
     const user = userEvent.setup();
     const handlers = renderCard({
       isGoalLocked: true,
@@ -568,5 +600,8 @@ describe('GoalPlanCard', () => {
 
     await user.click(screen.getByRole('button', { name: /Open phase/ }));
     expect(handlers.onOpenActivePhase).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: /Tap for breakdown/ }));
+    expect(handlers.onOpenBreakdown).toHaveBeenCalledTimes(1);
   });
 });

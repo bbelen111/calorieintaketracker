@@ -120,36 +120,20 @@ const describePhaseEnd = (model) => {
   return null;
 };
 
-/** What tapping the goal tile does. */
-const TILE_ACTION = Object.freeze({
-  CHANGE_GOAL: 'changeGoal',
-  OPEN_PHASE: 'openPhase',
-  LOCKED: 'locked',
-});
-
-const TILE_ACTION_LABEL = Object.freeze({
-  [TILE_ACTION.CHANGE_GOAL]: 'Change goal',
-  [TILE_ACTION.OPEN_PHASE]: 'Set by your phase. Open phase',
-  [TILE_ACTION.LOCKED]: 'Set by your phase',
-});
-
 /**
- * The original full-colour goal tile. Tapping it opens the goal modal, or the
- * active phase while one runs (a lock marks the goal the phase set); a locked
- * goal with no phase to open says so.
+ * The original full-colour goal tile. Tapping it opens the calorie breakdown
+ * for the target displayed on the tile.
  */
 const GoalTile = ({
   goalConfig,
   description,
   calorieSummary,
-  action,
   dayInGoal,
   onClick,
 }) => {
   const Icon = goalConfig.icon;
   const borderClass =
     GOAL_BORDER_CLASS_BY_BG[goalConfig.color] ?? 'border-primary-foreground';
-  const locked = action === TILE_ACTION.LOCKED;
   const hasCalories = calorieSummary?.caloriesValue != null;
   const subtitleText = hasCalories ? calorieSummary.subtitle : description;
   const ariaDetail = hasCalories
@@ -161,39 +145,12 @@ const GoalTile = ({
         .join(', ')
     : description;
 
-  const actionCue =
-    action === TILE_ACTION.OPEN_PHASE ? (
-      <span
-        data-testid="goal-plan-lock-badge"
-        className="mt-2 inline-flex items-center justify-center gap-1 text-xs font-semibold opacity-95"
-      >
-        <Lock size={12} aria-hidden="true" />
-        <span>Open phase</span>
-        <ChevronRight size={13} aria-hidden="true" />
-      </span>
-    ) : locked ? (
-      <span className="mt-2 inline-flex items-center justify-center gap-1 text-xs font-semibold opacity-90">
-        <Lock size={12} aria-hidden="true" />
-        <span>Phase</span>
-      </span>
-    ) : (
-      <span className="mt-2 inline-flex items-center justify-center gap-0.5 text-xs font-medium opacity-90">
-        <span>Tap to change</span>
-        <ChevronRight size={13} aria-hidden="true" />
-      </span>
-    );
-
   return (
     <button
-      onClick={locked ? undefined : onClick}
+      onClick={onClick}
       type="button"
-      disabled={locked}
-      aria-label={`Goal: ${goalConfig.label}, ${ariaDetail}. ${TILE_ACTION_LABEL[action]}`}
-      className={`w-full rounded-2xl border-2 px-4 py-4 text-center text-primary-foreground shadow-md transition-all flex flex-col items-center justify-center ${goalConfig.color} ${borderClass} ${
-        locked
-          ? 'cursor-default opacity-90'
-          : 'pressable-card focus-ring md:hover:brightness-105 active:scale-[0.99]'
-      }`}
+      aria-label={`Goal: ${goalConfig.label}, ${ariaDetail}. Tap for breakdown`}
+      className={`w-full rounded-2xl border-2 px-4 py-4 text-center text-primary-foreground shadow-md transition-all flex flex-col items-center justify-center ${goalConfig.color} ${borderClass} pressable-card focus-ring md:hover:brightness-105 active:scale-[0.99]`}
     >
       {hasCalories ? (
         <>
@@ -258,7 +215,10 @@ const GoalTile = ({
           )}
         </>
       )}
-      {actionCue}
+      <span className="mt-2 inline-flex items-center justify-center gap-0.5 text-xs font-medium opacity-90">
+        <span>Tap for breakdown</span>
+        <ChevronRight size={13} aria-hidden="true" />
+      </span>
     </button>
   );
 };
@@ -606,14 +566,16 @@ const PhaseStateBody = ({ model, ledger, goalType, units }) => {
 };
 
 /**
- * Home "Your Goal" card. The original full-colour goal tile stays on top;
- * under it, without a phase: how the goal is going (the last 7 finished days
- * against their targets, one line with the weight-trend verdict and a 4-week
- * projection, at most one nudge) and a "Start a phase" link (hideable in
- * Settings -> Home & Tips). With an active phase the tile shows the target the
- * phase set and opens the phase, and the phase's own detail sits under it:
- * name, day X of Y, a progress bar, start / target / current lines and the
- * adherence strip over the phase's days.
+ * Home "Your Goal" card. The original full-colour goal tile stays on top and
+ * opens the calorie breakdown for the target it shows; the header holds the
+ * "Change goal" button (or "Open phase" / locked "Phase" indicator while an
+ * active phase owns the goal) beside the info icon. Under the tile, without a
+ * phase: how the goal is going (the last 7 finished days against their targets,
+ * one line with the weight-trend verdict and a 4-week projection, at most one
+ * nudge) and a "Start a phase" link (hideable in Settings -> Home & Tips). With
+ * an active phase, the phase's own detail sits under the tile: name, day X of
+ * Y, a progress bar, start / target / current lines and the adherence strip over
+ * the phase's days.
  * Numbers come from `buildGoalPlanCardModel` + `buildDayLedgerCardSummary`;
  * missing data is left out, never a zero.
  */
@@ -631,6 +593,7 @@ export const GoalPlanCard = ({
   dailySnapshots,
   onTargetTolerance,
   onGoalClick,
+  onOpenBreakdown,
   onOpenGoalInfo,
   onOpenActivePhase,
   onStartPhase,
@@ -692,11 +655,6 @@ export const GoalPlanCard = ({
       todayKey,
     ]
   );
-  const tileAction = !isGoalState
-    ? TILE_ACTION.OPEN_PHASE
-    : isGoalLocked
-      ? TILE_ACTION.LOCKED
-      : TILE_ACTION.CHANGE_GOAL;
 
   // A phase can own a smart delta that differs from the goal's nominal one.
   const description = isGoalState
@@ -737,29 +695,70 @@ export const GoalPlanCard = ({
       className="bg-surface rounded-2xl p-6 border border-border shadow-lg"
     >
       <div className="flex items-center justify-between gap-2 mb-4">
-        <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
-          <Target className="text-accent-blue" size={22} aria-hidden="true" />
+        <h2 className="text-lg font-bold text-foreground flex items-center gap-2 min-w-0">
+          <Target
+            className="text-accent-blue shrink-0"
+            size={22}
+            aria-hidden="true"
+          />
           Your Goal
         </h2>
-        {typeof onOpenGoalInfo === 'function' && (
-          <button
-            type="button"
-            onClick={onOpenGoalInfo}
-            aria-label="About goals"
-            className="-m-1.5 p-1.5 rounded-md text-muted md:hover:text-foreground transition-all pressable-inline focus-ring"
-          >
-            <Info size={20} />
-          </button>
-        )}
+        <div className="flex items-center gap-2 shrink-0">
+          {!isGoalState ? (
+            <button
+              type="button"
+              onClick={onOpenActivePhase}
+              data-testid="goal-plan-lock-badge"
+              aria-label="Set by your phase. Open phase"
+              className="inline-flex items-center gap-1 rounded-full border border-accent-blue/25 bg-accent-blue/10 px-2.5 py-1 text-xs font-semibold text-accent-blue transition-colors pressable-inline focus-ring md:hover:bg-accent-blue/20"
+            >
+              <Lock size={12} aria-hidden="true" />
+              <span>Open phase</span>
+              <ChevronRight size={13} aria-hidden="true" />
+            </button>
+          ) : isGoalLocked ? (
+            <button
+              type="button"
+              disabled
+              data-testid="goal-plan-lock-badge"
+              aria-label="Set by your phase"
+              className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-surface-highlight/50 px-2.5 py-1 text-xs font-semibold text-muted cursor-default opacity-80"
+            >
+              <Lock size={12} aria-hidden="true" />
+              <span>Phase</span>
+            </button>
+          ) : (
+            typeof onGoalClick === 'function' && (
+              <button
+                type="button"
+                onClick={onGoalClick}
+                aria-label="Change goal"
+                className="inline-flex items-center gap-0.5 rounded-full border border-accent-blue/25 bg-accent-blue/10 px-2.5 py-1 text-xs font-semibold text-accent-blue transition-colors pressable-inline focus-ring md:hover:bg-accent-blue/20"
+              >
+                <span>Change goal</span>
+                <ChevronRight size={13} aria-hidden="true" />
+              </button>
+            )
+          )}
+          {typeof onOpenGoalInfo === 'function' && (
+            <button
+              type="button"
+              onClick={onOpenGoalInfo}
+              aria-label="About goals"
+              className="-m-1.5 p-1.5 rounded-md text-muted md:hover:text-foreground transition-all pressable-inline focus-ring"
+            >
+              <Info size={20} />
+            </button>
+          )}
+        </div>
       </div>
 
       <GoalTile
         goalConfig={goalConfig}
         description={description}
         calorieSummary={calorieSummary}
-        action={tileAction}
         dayInGoal={isGoalState ? model.dayInGoal : null}
-        onClick={isGoalState ? onGoalClick : onOpenActivePhase}
+        onClick={onOpenBreakdown}
       />
 
       <div key={model.state} className="tracker-graph-switch">
