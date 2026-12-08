@@ -158,8 +158,13 @@ describe('GoalPlanCard', () => {
         { date: '2026-11-10', weight: 79.4 },
       ],
     });
-    expect(screen.getByTestId('goal-plan-nudge')).toHaveTextContent(
-      'No weigh-in for 16 days'
+    const nudge = screen.getByTestId('goal-plan-nudge');
+    expect(nudge).toHaveTextContent('No weigh-in for 16 days');
+    expect(nudge).toHaveClass(
+      'justify-center',
+      'text-center',
+      'border-accent-amber/20',
+      'bg-accent-amber/5'
     );
     expect(
       screen.queryByTestId('goal-plan-projection')

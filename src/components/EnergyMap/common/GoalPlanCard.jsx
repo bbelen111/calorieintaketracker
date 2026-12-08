@@ -66,13 +66,13 @@ const TrendIcon = ({ weeklyRate }) => {
 const Nudge = ({ children, tone = 'amber' }) => (
   <p
     data-testid="goal-plan-nudge"
-    className={`mt-3 flex items-start gap-2 rounded-lg border px-3 py-2 text-xs text-left ${
+    className={`mt-3 flex items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-center text-[11px] ${
       tone === 'orange'
-        ? 'border-accent-orange/30 bg-accent-orange/10 text-accent-orange'
-        : 'border-accent-amber/30 bg-accent-amber/10 text-accent-amber'
+        ? 'border-accent-orange/20 bg-accent-orange/5 text-accent-orange/85'
+        : 'border-accent-amber/20 bg-accent-amber/5 text-accent-amber/85'
     }`}
   >
-    <AlertCircle size={14} className="mt-px shrink-0" aria-hidden="true" />
+    <AlertCircle size={13} className="shrink-0 opacity-85" aria-hidden="true" />
     <span>{children}</span>
   </p>
 );
