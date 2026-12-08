@@ -1,0 +1,263 @@
+import React from 'react';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { HomeScreen } from './HomeScreen';
+import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
+import { getTodayDateKey } from '../../../utils/data/dateKeys';
+
+let initialStoreState;
+
+const stubWidths = (frame, candidates) => {
+  Object.defineProperty(window.HTMLElement.prototype, 'clientWidth', {
+    configurable: true,
+    get: () => frame,
+  });
+  Object.defineProperty(window.HTMLElement.prototype, 'scrollWidth', {
+    configurable: true,
+    get() {
+      const probe = this.parentElement;
+      return probe?.getAttribute('aria-hidden') === 'true'
+        ? candidates[[...probe.children].indexOf(this)]
+        : 0;
+    },
+  });
+};
+
+beforeEach(() => {
+  initialStoreState = useEnergyMapStore.getState();
+});
+
+afterEach(() => {
+  delete window.HTMLElement.prototype.clientWidth;
+  delete window.HTMLElement.prototype.scrollWidth;
+  useEnergyMapStore.setState(initialStoreState, true);
+});
+
+const renderHomeScreen = (props = {}) => {
+  const today = getTodayDateKey();
+  const handlers = {
+    onOpenDailyActivityOverride: vi.fn(),
+    onOpenActivityHub: vi.fn(),
+    onOpenTodayBreakdown: vi.fn(),
+    onGoalClick: vi.fn(),
+    onOpenGoalInfo: vi.fn(),
+    onOpenActivePhase: vi.fn(),
+    onStartPhase: vi.fn(),
+    onTrainingDayClick: vi.fn(),
+    onAddCardioClick: vi.fn(),
+    onOpenCalorieMap: vi.fn(),
+  };
+
+  const utils = render(
+    <HomeScreen
+      userData={{
+        ...initialStoreState.userData,
+        stepEntries: [{ date: today, steps: 6000 }],
+      }}
+      selectedGoal="maintenance"
+      isGoalLocked={false}
+      trainingSessions={[]}
+      trainingCalories={440}
+      cardioSessions={[]}
+      calculateCardioCalories={() => 0}
+      totalCardioBurn={508}
+      heroActionOpeners={{}}
+      {...handlers}
+      {...props}
+    />
+  );
+
+  return { ...utils, handlers, today };
+};
+
+describe("HomeScreen Today's Activity Burn", () => {
+  it('formats total and segment calorie numbers with commas and keeps single-line layout with smaller icons', () => {
+    stubWidths(340, [300, 180]);
+    const today = getTodayDateKey();
+    renderHomeScreen({
+      userData: {
+        ...initialStoreState.userData,
+        stepEntries: [{ date: today, steps: 6000 }],
+      },
+      trainingCalories: 1250,
+      totalCardioBurn: 508,
+    });
+
+    const totalEl = screen.getByTestId('activity-burn-total');
+    expect(totalEl.textContent).toMatch(/^\d{1,3},\d{3}\s*kcal$/);
+
+    const workoutBtn = screen.getByRole('button', { name: 'Open Workout hub' });
+    expect(workoutBtn).toHaveTextContent('Training 1,250');
+
+    const row = screen.getByTestId('activity-burn-segments-row');
+    expect(row).toHaveClass('flex-nowrap');
+    expect(row).not.toHaveClass('flex-wrap');
+
+    const svgs = [...workoutBtn.querySelectorAll('svg')];
+    expect(svgs).toHaveLength(2);
+    expect(svgs[0]).toHaveAttribute('width', '13');
+    expect(svgs[0]).toHaveAttribute('height', '13');
+    expect(svgs[1]).toHaveAttribute('width', '11');
+    expect(svgs[1]).toHaveAttribute('height', '11');
+  });
+
+  it('shows full labels and values when everything fits on one line', () => {
+    stubWidths(320, [300, 180]);
+    renderHomeScreen();
+
+    const container = screen.getByTestId('activity-burn-segments');
+    expect(container).toHaveAttribute('data-layout', 'full');
+
+    const row = screen.getByTestId('activity-burn-segments-row');
+    expect(
+      within(row).getByRole('button', { name: 'Open Steps hub' })
+    ).toHaveTextContent(/Steps\s+\d+/);
+    expect(
+      within(row).getByRole('button', { name: 'Open Workout hub' })
+    ).toHaveTextContent('Training 440');
+    expect(
+      within(row).getByRole('button', { name: 'Open Cardio hub' })
+    ).toHaveTextContent('Cardio 508');
+    expect(
+      within(row).getByRole('button', {
+        name: "Adjust today's NEAT activity level",
+      })
+    ).toHaveTextContent(/NEAT\s+\d+/);
+  });
+
+  it('sheds segment names first while keeping values and click handlers when full layout overflows', async () => {
+    const user = userEvent.setup();
+    stubWidths(240, [300, 210]);
+    const { handlers } = renderHomeScreen();
+
+    const container = screen.getByTestId('activity-burn-segments');
+    expect(container).toHaveAttribute('data-layout', 'values');
+
+    const row = screen.getByTestId('activity-burn-segments-row');
+    const stepsBtn = within(row).getByRole('button', {
+      name: 'Open Steps hub',
+    });
+    const workoutBtn = within(row).getByRole('button', {
+      name: 'Open Workout hub',
+    });
+    const cardioBtn = within(row).getByRole('button', {
+      name: 'Open Cardio hub',
+    });
+    const neatBtn = within(row).getByRole('button', {
+      name: "Adjust today's NEAT activity level",
+    });
+
+    expect(stepsBtn).not.toHaveTextContent('Steps');
+    expect(stepsBtn.textContent.trim()).toMatch(/^\d+$/);
+    expect(workoutBtn).not.toHaveTextContent('Training');
+    expect(workoutBtn).toHaveTextContent('440');
+    expect(cardioBtn).not.toHaveTextContent('Cardio');
+    expect(cardioBtn).toHaveTextContent('508');
+    expect(neatBtn).not.toHaveTextContent('NEAT');
+    expect(neatBtn.textContent.trim()).toMatch(/^\d+$/);
+
+    await user.click(workoutBtn);
+    expect(handlers.onOpenActivityHub).toHaveBeenCalledWith('workout');
+
+    await user.click(neatBtn);
+    expect(handlers.onOpenDailyActivityOverride).toHaveBeenCalledTimes(1);
+  });
+
+  it('sheds calorie values second leaving only icon and chevron when values layout also overflows', async () => {
+    const user = userEvent.setup();
+    stubWidths(150, [300, 210]);
+    const { handlers } = renderHomeScreen();
+
+    const container = screen.getByTestId('activity-burn-segments');
+    expect(container).toHaveAttribute('data-layout', 'icons');
+
+    const row = screen.getByTestId('activity-burn-segments-row');
+    const buttons = within(row).getAllByRole('button');
+    expect(buttons).toHaveLength(4);
+
+    for (const btn of buttons) {
+      expect(btn.textContent.trim()).toBe('');
+      expect(btn.querySelectorAll('svg')).toHaveLength(2);
+    }
+
+    await user.click(
+      within(row).getByRole('button', { name: 'Open Steps hub' })
+    );
+    expect(handlers.onOpenActivityHub).toHaveBeenCalledWith('steps');
+
+    await user.click(
+      within(row).getByRole('button', { name: 'Open Cardio hub' })
+    );
+    expect(handlers.onOpenActivityHub).toHaveBeenCalledWith('cardio');
+
+    await user.click(
+      within(row).getByRole('button', {
+        name: "Adjust today's NEAT activity level",
+      })
+    );
+    expect(handlers.onOpenDailyActivityOverride).toHaveBeenCalledTimes(1);
+  });
+
+  it('re-evaluates layout dynamically when burn values update', () => {
+    let candidates = [300, 180];
+    Object.defineProperty(window.HTMLElement.prototype, 'clientWidth', {
+      configurable: true,
+      get: () => 310,
+    });
+    Object.defineProperty(window.HTMLElement.prototype, 'scrollWidth', {
+      configurable: true,
+      get() {
+        const probe = this.parentElement;
+        return probe?.getAttribute('aria-hidden') === 'true'
+          ? candidates[[...probe.children].indexOf(this)]
+          : 0;
+      },
+    });
+
+    const today = getTodayDateKey();
+    const sharedProps = {
+      userData: {
+        ...initialStoreState.userData,
+        stepEntries: [{ date: today, steps: 6000 }],
+      },
+      selectedGoal: 'maintenance',
+      isGoalLocked: false,
+      trainingSessions: [],
+      cardioSessions: [],
+      calculateCardioCalories: () => 0,
+      totalCardioBurn: 508,
+      heroActionOpeners: {},
+      onOpenDailyActivityOverride: vi.fn(),
+      onOpenActivityHub: vi.fn(),
+      onOpenTodayBreakdown: vi.fn(),
+      onGoalClick: vi.fn(),
+      onOpenGoalInfo: vi.fn(),
+      onOpenActivePhase: vi.fn(),
+      onStartPhase: vi.fn(),
+      onTrainingDayClick: vi.fn(),
+      onAddCardioClick: vi.fn(),
+      onOpenCalorieMap: vi.fn(),
+    };
+
+    const { rerender } = render(
+      <HomeScreen {...sharedProps} trainingCalories={440} />
+    );
+    expect(screen.getByTestId('activity-burn-segments')).toHaveAttribute(
+      'data-layout',
+      'full'
+    );
+
+    // Simulate larger numbers pushing full-mode probe past container width
+    candidates = [340, 220];
+    rerender(<HomeScreen {...sharedProps} trainingCalories={1440} />);
+    expect(screen.getByTestId('activity-burn-segments')).toHaveAttribute(
+      'data-layout',
+      'values'
+    );
+    expect(
+      screen.getByRole('button', { name: 'Open Workout hub' })
+    ).toHaveTextContent('1,440');
+  });
+});

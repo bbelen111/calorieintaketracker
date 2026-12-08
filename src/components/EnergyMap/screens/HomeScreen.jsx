@@ -12,6 +12,7 @@ import { shallow } from 'zustand/shallow';
 import { goals as baseGoals } from '../../../constants/goals/goals';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
 import { useUnits } from '../../../hooks/useUnits';
+import { useFirstFit } from '../../../hooks/useFirstFit';
 import {
   buildDisplayTefContext,
   calculateTrainingSessionCalories,
@@ -41,6 +42,135 @@ import {
   readHeroSlots,
 } from '../../../constants/appearance/heroAction';
 import { buildHeroActionModel } from '../../../utils/calculations/heroActionMetrics';
+
+const BURN_SEGMENT_MODES = ['full', 'values', 'icons'];
+const BURN_SEGMENT_CANDIDATES = ['full', 'values'];
+
+/**
+ * Single-line activity burn legend that progressively sheds labels, then
+ * calorie numbers, when the row would otherwise wrap or overflow.
+ */
+const ActivityBurnSegments = ({
+  segments,
+  onOpenDailyActivityOverride,
+  onOpenActivityHub,
+}) => {
+  const measureKey = segments
+    .map(
+      (segment) =>
+        `${segment.key}:${segment.valueText}:${segment.isClickable ? 1 : 0}`
+    )
+    .join('|');
+  const { frameRef, probeRef, firstFit } = useFirstFit(measureKey);
+
+  if (segments.length === 0) {
+    return null;
+  }
+
+  const activeMode = BURN_SEGMENT_MODES[firstFit] ?? 'icons';
+
+  const renderItem = (segment, mode, interactive) => {
+    const SegIcon = segment.icon;
+    const showValue = mode !== 'icons';
+    const showLabel = mode === 'full';
+    const inner = (
+      <>
+        <SegIcon
+          className={`${segment.accentTextClass} shrink-0`}
+          size={13}
+          aria-hidden="true"
+        />
+        {showValue && (
+          <span
+            className={`min-w-0 ${
+              segment.isClickable
+                ? 'underline decoration-1 underline-offset-2 decoration-[color-mix(in_srgb,currentColor_40%,transparent)]'
+                : ''
+            }`}
+          >
+            {showLabel && (
+              <>
+                <span className="text-muted">{segment.label}</span>{' '}
+              </>
+            )}
+            <span
+              className={`font-semibold tabular-nums ${segment.accentTextClass}`}
+            >
+              {segment.valueText}
+            </span>
+          </span>
+        )}
+        {segment.isClickable && (
+          <ChevronRight
+            size={11}
+            className="shrink-0 -ml-1 text-muted/60"
+            aria-hidden="true"
+          />
+        )}
+      </>
+    );
+
+    if (interactive && segment.isClickable) {
+      return (
+        <button
+          key={segment.key}
+          type="button"
+          onClick={
+            segment.isNeat
+              ? onOpenDailyActivityOverride
+              : () => onOpenActivityHub(segment.hub)
+          }
+          className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md pr-0.5 pressable-inline focus-ring ${segment.accentTextClass} ${segment.hoverBgClass}`}
+          aria-label={segment.ariaLabel}
+        >
+          {inner}
+        </button>
+      );
+    }
+
+    return (
+      <div
+        key={`${mode}-${segment.key}`}
+        className={`flex shrink-0 items-center gap-1 whitespace-nowrap ${
+          segment.isClickable ? 'rounded-md pr-0.5' : ''
+        }`}
+      >
+        {inner}
+      </div>
+    );
+  };
+
+  return (
+    <div
+      ref={frameRef}
+      data-testid="activity-burn-segments"
+      data-layout={activeMode}
+      className="relative mt-3 text-sm"
+    >
+      {/* Candidate layouts at natural width, measured against container width. */}
+      <div
+        ref={probeRef}
+        aria-hidden="true"
+        className="pointer-events-none invisible absolute inset-x-0 top-0 h-0 overflow-hidden whitespace-nowrap"
+      >
+        {BURN_SEGMENT_CANDIDATES.map((mode) => (
+          <div
+            key={mode}
+            className="flex w-max flex-nowrap items-center gap-x-1.5"
+          >
+            {segments.map((segment) => renderItem(segment, mode, false))}
+          </div>
+        ))}
+      </div>
+      <div
+        data-testid="activity-burn-segments-row"
+        className="flex flex-nowrap items-center justify-between gap-x-1.5"
+      >
+        {segments.map((segment) => renderItem(segment, activeMode, true))}
+      </div>
+    </div>
+  );
+};
 
 // Pure date-key validator (module scope — the component body used to rebuild
 // this closure on every render).
@@ -453,6 +583,30 @@ export const HomeScreen = memo(function HomeScreen({
   const visibleBurnSegments = burnSegments.filter(
     (segment) => segment.kcal > 0
   );
+  const visibleBurnSegmentItems = visibleBurnSegments.map((segment) => {
+    const isNeat = segment.key === 'neat';
+    const isClickable =
+      isNeat ||
+      (segment.hub != null && typeof onOpenActivityHub === 'function');
+    const accentTextClass = isNeat
+      ? hasTodayNeatOverride
+        ? 'text-accent-green'
+        : 'text-accent-purple'
+      : segment.textClass;
+    const hoverBgClass = isNeat
+      ? hasTodayNeatOverride
+        ? 'md:hover:bg-accent-green/10'
+        : 'md:hover:bg-accent-purple/10'
+      : (segment.hoverBgClass ?? '');
+    return {
+      ...segment,
+      isNeat,
+      isClickable,
+      accentTextClass,
+      hoverBgClass,
+      valueText: units.energy.value(segment.exact),
+    };
+  });
   const totalEpoc =
     Math.round(Number(resolvedTrainingEpocTotal) || 0) +
     Math.round(Number(resolvedCardioEpocTotal) || 0);
@@ -516,16 +670,18 @@ export const HomeScreen = memo(function HomeScreen({
               </button>
             </div>
             <div className="text-right">
-              <p className="text-2xl md:text-3xl font-bold text-foreground leading-none">
-                {units.energy.value(activeBurnTotal, { grouping: false })}
+              <p
+                data-testid="activity-burn-total"
+                className="text-2xl md:text-3xl font-bold text-foreground leading-none tabular-nums"
+              >
+                {units.energy.value(activeBurnTotal)}
                 <span className="text-lg text-muted ml-1">
                   {units.energy.unit}
                 </span>
               </p>
               {totalEpoc > 0 && (
-                <p className="text-muted text-xs mt-1">
-                  +{units.energy.value(totalEpoc, { grouping: false })}{' '}
-                  {units.energy.unit} EPOC
+                <p className="text-muted text-xs mt-1 tabular-nums">
+                  +{units.energy.value(totalEpoc)} {units.energy.unit} EPOC
                 </p>
               )}
             </div>
@@ -548,82 +704,11 @@ export const HomeScreen = memo(function HomeScreen({
             )}
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 text-sm">
-            {visibleBurnSegments.map((segment) => {
-              const SegIcon = segment.icon;
-              const isNeat = segment.key === 'neat';
-              const isClickable =
-                isNeat ||
-                (segment.hub != null &&
-                  typeof onOpenActivityHub === 'function');
-              const accentTextClass = isNeat
-                ? hasTodayNeatOverride
-                  ? 'text-accent-green'
-                  : 'text-accent-purple'
-                : segment.textClass;
-              const hoverBgClass = isNeat
-                ? hasTodayNeatOverride
-                  ? 'md:hover:bg-accent-green/10'
-                  : 'md:hover:bg-accent-purple/10'
-                : (segment.hoverBgClass ?? '');
-              const content = (
-                <>
-                  <SegIcon
-                    className={`${accentTextClass} shrink-0`}
-                    size={16}
-                    aria-hidden="true"
-                  />
-                  <span
-                    className={`min-w-0 ${
-                      isClickable
-                        ? 'underline decoration-1 underline-offset-2 decoration-[color-mix(in_srgb,currentColor_40%,transparent)]'
-                        : ''
-                    }`}
-                  >
-                    <span className="text-muted">{segment.label}</span>
-                    <span className={`font-semibold ${accentTextClass}`}>
-                      {' '}
-                      {units.energy.value(segment.exact, { grouping: false })}
-                    </span>
-                  </span>
-                  {isClickable && (
-                    <ChevronRight
-                      size={12}
-                      className="shrink-0 -ml-2 text-muted/60"
-                      aria-hidden="true"
-                    />
-                  )}
-                </>
-              );
-
-              if (isClickable) {
-                return (
-                  <button
-                    key={segment.key}
-                    type="button"
-                    onClick={
-                      isNeat
-                        ? onOpenDailyActivityOverride
-                        : () => onOpenActivityHub(segment.hub)
-                    }
-                    className={`flex items-center gap-2 min-w-0 rounded-md pr-0.5 pressable-inline focus-ring ${accentTextClass} ${hoverBgClass}`}
-                    aria-label={segment.ariaLabel}
-                  >
-                    {content}
-                  </button>
-                );
-              }
-
-              return (
-                <div
-                  key={segment.key}
-                  className="flex items-center gap-2 min-w-0"
-                >
-                  {content}
-                </div>
-              );
-            })}
-          </div>
+          <ActivityBurnSegments
+            segments={visibleBurnSegmentItems}
+            onOpenDailyActivityOverride={onOpenDailyActivityOverride}
+            onOpenActivityHub={onOpenActivityHub}
+          />
         </div>
       </div>
 

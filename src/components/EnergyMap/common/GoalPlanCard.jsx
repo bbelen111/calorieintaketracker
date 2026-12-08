@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo } from 'react';
 import {
   AlertCircle,
   ChevronRight,
@@ -11,6 +11,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { useUnits } from '../../../hooks/useUnits';
+import { useFirstFit } from '../../../hooks/useFirstFit';
 import {
   describeActiveGoalTarget,
   describeGoal,
@@ -380,38 +381,6 @@ const PhaseRow = ({ testId, left, right }) => (
     {right && <p className="ml-auto">{right}</p>}
   </div>
 );
-
-/**
- * The index of the first child of `probeRef` (each laid out at its natural
- * width) that fits inside `frameRef`, or the child count when none does.
- * Re-checked when any of them resizes, so it follows the screen width, the Text
- * size setting, the values and the units.
- */
-const useFirstFit = () => {
-  const frameRef = useRef(null);
-  const probeRef = useRef(null);
-  const [firstFit, setFirstFit] = useState(0);
-
-  useLayoutEffect(() => {
-    const frame = frameRef.current;
-    const candidates = [...probeRef.current.children];
-    const measure = () => {
-      const index = candidates.findIndex(
-        (candidate) => !(candidate.scrollWidth > frame.clientWidth)
-      );
-      setFirstFit(index === -1 ? candidates.length : index);
-    };
-    measure();
-    if (typeof ResizeObserver === 'undefined') {
-      return undefined;
-    }
-    const observer = new ResizeObserver(measure);
-    [frame, ...candidates].forEach((element) => observer.observe(element));
-    return () => observer.disconnect();
-  }, []);
-
-  return { frameRef, probeRef, firstFit };
-};
 
 /** Widest first: the two-line layouts, then one short line per fact. */
 const PHASE_FACTS_LAYOUTS = ['two-lines', 'two-lines-tight', 'short-lines'];
