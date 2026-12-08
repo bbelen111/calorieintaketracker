@@ -71,6 +71,12 @@ describe('LogbookScreen Daily Ledger card', () => {
     expect(screen.getByText('Daily Ledger')).toBeInTheDocument();
     expect(screen.getByText('No days yet')).toBeInTheDocument();
     expect(screen.queryByTestId('day-ledger-strip')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'New Phase' })).toHaveClass(
+      'rounded-xl',
+      'px-3.5',
+      'py-2.5',
+      'shrink-0'
+    );
   });
 
   it('explains the empty ledger in the subtitle', () => {

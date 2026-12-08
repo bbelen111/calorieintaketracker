@@ -441,10 +441,10 @@ export const ActivityScreen = memo(function ActivityScreen({
               type="button"
               onClick={() => onBack?.()}
               aria-label="Back to Activity"
-              className="px-4 py-2 bg-primary text-primary-foreground rounded-lg font-semibold transition-all flex items-center gap-2 press-feedback focus-ring md:hover:brightness-110"
+              className="shrink-0 px-3.5 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold transition-all inline-flex items-center justify-center gap-2 press-feedback focus-ring md:hover:brightness-110"
             >
               <ChevronLeft size={20} aria-hidden="true" />
-              <span>Back</span>
+              <span className="leading-none md:leading-normal">Back</span>
             </button>
           ) : (
             onOpenActivitySettings && (
@@ -453,7 +453,7 @@ export const ActivityScreen = memo(function ActivityScreen({
                 onClick={onOpenActivitySettings}
                 aria-label="Customize Activity order"
                 title="Customize Activity order"
-                className="px-4 py-2 bg-primary text-primary-foreground rounded-lg font-semibold transition-all flex items-center gap-2 press-feedback focus-ring md:hover:brightness-110"
+                className="shrink-0 px-3.5 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold transition-all inline-flex items-center justify-center gap-2 press-feedback focus-ring md:hover:brightness-110"
               >
                 <SlidersHorizontal size={20} aria-hidden="true" />
                 <span className="hidden sm:inline">Order</span>

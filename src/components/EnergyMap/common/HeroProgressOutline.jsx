@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 
 // The progress rim shared by Home's hero readouts (the pill and the tiles) and
 // the Tracker's week-strip dates: a faint full-length track - the outline of the
@@ -8,17 +8,37 @@ import React from 'react';
 // in real pixels at any host size. Do not go back to a stretched viewBox with
 // `non-scaling-stroke`: Chromium sizes a `pathLength` dash from the unstretched
 // box there, so a pill wider than its reference never closed at 100 %. Each host
-// passes the px radius that runs concentric with its own corner.
+// passes its fallback concentric px radius (`outerRadius - borderWidth -
+// strokeWidth / 2`), and in live browsers the component measures the host's
+// computed `border-radius` and `border-width` (re-measuring across the 768px
+// root font-size breakpoint) so `rx` stays concentric with the host's corner.
 const OUTLINE_STROKE_PX = 3;
 const TRACK_ALPHA = 0.2;
 // Keep the halo subtle so bright pale-blue rims over solid fills do not bloom.
 const GLOW_ALPHA = 0.3;
 
+const computeConcentricRadius = (host, strokeWidth) => {
+  if (!host || typeof window === 'undefined' || !window.getComputedStyle) {
+    return null;
+  }
+  const style = window.getComputedStyle(host);
+  const outerRadius = parseFloat(style.borderTopLeftRadius);
+  if (!Number.isFinite(outerRadius) || outerRadius <= 0) {
+    return null;
+  }
+  const borderWidth = parseFloat(style.borderTopWidth) || 0;
+  const effectiveOuter =
+    host.offsetWidth > 0 && host.offsetHeight > 0
+      ? Math.min(outerRadius, Math.min(host.offsetWidth, host.offsetHeight) / 2)
+      : outerRadius;
+  return Math.max(0, effectiveOuter - borderWidth - strokeWidth / 2);
+};
+
 /**
  * @param {object} props
  * @param {number|null} props.progress 0-100; `null`/invalid draws nothing (the
  *   metric has no goal), 0 draws the empty track
- * @param {number} props.radius corner radius of the rim (px)
+ * @param {number} props.radius fallback corner radius of the rim (px)
  * @param {string} [props.colorVar] theme variable the rim is drawn in. Defaults
  *   to `--accent-blue` for neutral surfaces; solid `bg-primary` hosts pass
  *   `--accent-blue-light` so the rim contrasts cleanly with the primary fill
@@ -30,6 +50,38 @@ export const HeroProgressOutline = ({
   colorVar = '--accent-blue',
   strokeWidth = OUTLINE_STROKE_PX,
 }) => {
+  const svgRef = useRef(null);
+  const [measuredRadius, setMeasuredRadius] = useState(null);
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const next = computeConcentricRadius(
+        svgRef.current?.parentElement,
+        strokeWidth
+      );
+      setMeasuredRadius((prev) => {
+        if (next == null) return prev === null ? prev : null;
+        if (prev === null && next === radius) return prev;
+        return prev === next ? prev : next;
+      });
+    };
+
+    measure();
+    if (
+      typeof window === 'undefined' ||
+      typeof window.matchMedia !== 'function'
+    ) {
+      return undefined;
+    }
+    const mediaQuery = window.matchMedia('(min-width: 768px)');
+    mediaQuery?.addEventListener?.('change', measure);
+    return () => {
+      mediaQuery?.removeEventListener?.('change', measure);
+    };
+  }, [radius, strokeWidth]);
+
+  const resolvedRadius = measuredRadius ?? radius;
+
   // Half a stroke in, so the rim's outer edge sits on the host's inner edge.
   const inset = strokeWidth / 2;
   const numeric = Number(progress);
@@ -44,7 +96,7 @@ export const HeroProgressOutline = ({
   const rectProps = {
     width: '100%',
     height: '100%',
-    rx: radius,
+    rx: resolvedRadius,
     fill: 'none',
     strokeWidth,
   };
@@ -53,6 +105,7 @@ export const HeroProgressOutline = ({
   // and its glow from being clipped.
   return (
     <svg
+      ref={svgRef}
       aria-hidden="true"
       pointerEvents="none"
       className="pointer-events-none absolute"

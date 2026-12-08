@@ -27,7 +27,7 @@ describe('HeroActionPill', () => {
   it('is a single tap target that reads value and unit', async () => {
     const user = userEvent.setup();
     const onPress = vi.fn();
-    render(
+    const { container } = render(
       <HeroActionPill model={caloriesModel(1272, 2545)} onPress={onPress} />
     );
 
@@ -37,22 +37,25 @@ describe('HeroActionPill', () => {
 
     // One tap target: not a readout pill plus a separate add-meal button.
     expect(screen.getAllByRole('button')).toHaveLength(1);
-    // Same box and finish as the other screens' hero buttons, plus `shrink-0` so
-    // the hero title row wraps the pill instead of squeezing it.
+    // Same box and finish as TrackerScreen's segmented header pill, plus
+    // `shrink-0` so the hero title row wraps the pill instead of squeezing it.
     expect(pill).toHaveClass(
-      'py-2',
-      'px-4',
-      'rounded-lg',
+      'py-2.5',
+      'px-3.5',
+      'rounded-xl',
       'bg-primary',
       'font-semibold',
       'shrink-0'
     );
     // The box is *derived* like the siblings' (padding + a 20px icon), never a
-    // fixed rem height: `h-9` (2.25rem) was 3.4px short on phones and `h-10`
-    // (2.5rem) 0.25px over.
+    // fixed rem height: `h-9` (2.25rem) was short on phones and `h-10`
+    // (2.5rem) didn't match at both breakpoints.
     expect(pill).not.toHaveClass('h-9');
     expect(pill).not.toHaveClass('h-10');
     expect(pill).not.toHaveClass('shadow-md');
+    expect(pill.querySelector('span')).toHaveClass('whitespace-nowrap');
+    expect(attrValue(getTrackRect(container), 'rx')).toBe('8.625');
+    expect(attrValue(getProgressRect(container), 'rx')).toBe('8.625');
     const svgs = pill.querySelectorAll('svg');
     expect(svgs[svgs.length - 1].getAttribute('width')).toBe('20');
     expect(pill).toHaveTextContent('1,272 / 2,545 kcal');

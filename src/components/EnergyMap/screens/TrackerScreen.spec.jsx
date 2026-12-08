@@ -351,6 +351,11 @@ describe('TrackerScreen saved day targets', () => {
     expect(rim('Tue')).toEqual(['100 100', 'rgb(var(--accent-blue) / 1)']);
     // 1,000 of the live 2,500; selected on the solid primary fill.
     expect(rim('Fri')).toEqual(['40 100', 'rgb(var(--accent-blue-light) / 1)']);
+    expect(
+      dateButton('Fri')
+        .querySelector('rect[data-part="progress"]')
+        .getAttribute('rx')
+    ).toBe('8.125');
     // Eaten but no saved target, nothing eaten, and a future day.
     expect(rim('Wed')).toBeNull();
     expect(rim('Thu')).toBeNull();

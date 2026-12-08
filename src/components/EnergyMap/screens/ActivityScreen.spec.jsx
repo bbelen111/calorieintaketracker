@@ -56,9 +56,16 @@ describe('ActivityScreen', () => {
     expect(
       screen.queryByText('Steps, workouts and cardio')
     ).not.toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Customize Activity order' })
-    ).toBeInTheDocument();
+    const orderButton = screen.getByRole('button', {
+      name: 'Customize Activity order',
+    });
+    expect(orderButton).toBeInTheDocument();
+    expect(orderButton).toHaveClass(
+      'rounded-xl',
+      'px-3.5',
+      'py-2.5',
+      'shrink-0'
+    );
 
     const headings = screen
       .getAllByRole('heading', { level: 2 })
@@ -158,7 +165,14 @@ describe('ActivityScreen', () => {
     ).not.toBeInTheDocument();
     expect(screen.getByText('Mock Hub Content')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Back to Activity' }));
+    const backButton = screen.getByRole('button', { name: 'Back to Activity' });
+    expect(backButton).toHaveClass(
+      'rounded-xl',
+      'px-3.5',
+      'py-2.5',
+      'shrink-0'
+    );
+    await user.click(backButton);
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 });

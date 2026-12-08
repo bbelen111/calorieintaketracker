@@ -2,7 +2,7 @@ import React from 'react';
 import { AlertCircle, ChevronRight } from 'lucide-react';
 import { HeroProgressOutline } from './HeroProgressOutline';
 
-const OUTLINE_RADIUS_PX = 13.5; // concentric inside `rounded-2xl` and its border
+const OUTLINE_RADIUS_PX = 11; // concentric inside `rounded-2xl` (13.5px at 13.5px root) and its 1px border
 
 /**
  * A Home readout tile for a hero metric - the same design, class for class, as

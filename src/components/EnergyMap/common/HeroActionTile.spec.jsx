@@ -73,10 +73,12 @@ describe('HeroActionTile', () => {
     expect(attrValue(rect, 'stroke-opacity')).toBe('1');
     expect(attrValue(rect, 'stroke-dasharray')).toBe('50 100');
     expect(attrValue(rect, 'pathlength')).toBe('100');
+    expect(attrValue(rect, 'rx')).toBe('11');
 
     const track = container.querySelector('rect[data-part="track"]');
     expect(attrValue(track, 'stroke')).toBe('rgb(var(--accent-blue) / 0.2)');
     expect(attrValue(track, 'stroke-opacity')).toBe('1');
+    expect(attrValue(track, 'rx')).toBe('11');
 
     // Glow not clipped.
     const svg = container.querySelector('svg');

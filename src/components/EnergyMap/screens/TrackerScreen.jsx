@@ -62,7 +62,7 @@ const getTodayDate = () => getTodayDateKey();
 const MACRO_HINT_DURATION_MS = 5000;
 
 const DATE_RIM_STROKE_PX = 2;
-const DATE_RIM_RADIUS_PX = 3.5; // concentric inside `rounded-md` and its border
+const DATE_RIM_RADIUS_PX = 8.125; // concentric inside `rounded-xl` (10.125px at 13.5px root) and its 1px border
 
 // Colour of the calorie bar, % and amount by where intake sits against the
 // target range. A day with nothing logged has no verdict and reads as "under".

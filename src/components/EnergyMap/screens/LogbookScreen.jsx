@@ -484,7 +484,7 @@ export const LogbookScreen = memo(function LogbookScreen({
           <button
             type="button"
             onClick={onCreatePhase}
-            className="px-4 py-2 bg-primary text-primary-foreground rounded-lg font-semibold transition-all flex items-center gap-2 press-feedback focus-ring md:hover:brightness-110"
+            className="shrink-0 px-3.5 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold transition-all inline-flex items-center justify-center gap-2 press-feedback focus-ring md:hover:brightness-110"
           >
             <Plus size={20} />
             <span className="hidden sm:inline">New Phase</span>

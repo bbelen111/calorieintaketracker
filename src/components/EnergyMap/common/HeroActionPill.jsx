@@ -3,17 +3,18 @@ import { Utensils } from 'lucide-react';
 import { HERO_ACTION_ICONS_BY_KEY } from './heroActionIcons';
 import { HeroProgressOutline } from './HeroProgressOutline';
 
-// The pill is one of the hero buttons (`bg-primary`, `rounded-lg`, `px-4 py-2`,
+// The pill is one of the hero buttons (`bg-primary`, `rounded-xl`, `px-3.5 py-2.5`,
 // semibold, a 20px icon) with a progress outline on top, so it hugs its content
-// and occupies exactly their box. That box must be *derived* the way theirs is,
-// never a fixed rem height: the root font is 13.5px mobile / 17px desktop, and
-// the siblings measure 33.5px / 42.5px because their height is `py-2` +
-// max(icon 20px, label line box) — `h-9` (2.25rem) came out 3.4px short and
-// `h-10` (2.5rem) 0.25px over. `leading-none md:leading-normal` keeps this
-// pill's line box under the icon on phones (where the siblings hide their label,
-// so their content is icon-driven) and equal to it on desktop, which lands on
-// 33.5px / 42.5px — measured identical to them at both breakpoints.
-const OUTLINE_RADIUS_PX = 5.5; // concentric inside `rounded-lg`
+// and matches TrackerScreen's segmented header pill box (`36.875px` mobile /
+// `46.75px` desktop). That box must be *derived* the way theirs is, never a
+// fixed rem height: the root font is 13.5px mobile / 17px desktop, and the
+// height is `py-2.5` + max(icon 20px, label line box). `leading-none
+// md:leading-normal` keeps this pill's line box under the icon on phones
+// (where sibling buttons hide or line-clamp their label so their content is
+// icon-driven) and equal to it on desktop, which lands on 36.875px / 46.75px —
+// identical to TrackerScreen, LogbookScreen and ActivityScreen at both
+// breakpoints.
+const OUTLINE_RADIUS_PX = 8.625; // concentric inside `rounded-xl` (10.125px at 13.5px root)
 
 /**
  * Home's hero action as one tappable control: a readout for today plus the
@@ -26,12 +27,13 @@ const OUTLINE_RADIUS_PX = 5.5; // concentric inside `rounded-lg`
  * for a metric with no goal (a plain readout with no outline at all).
  *
  * It is a *sibling* of the other screens' hero buttons, not a lookalike: same
- * `bg-primary` fill, `rounded-lg`, semibold label, no shadow utility and no rim
- * of its own (the global `button.bg-primary` sheen/glow rule styles it and its
- * siblings alike) and the same press/hover behaviour — it just carries a number
- * and a progress outline. It hugs its content, so a long number widens it
- * instead of clipping. `shrink-0` matters: the hero title row must wrap the pill
- * rather than squeeze it.
+ * `bg-primary` fill, `rounded-xl`, `px-3.5 py-2.5`, semibold label, no shadow
+ * utility and no rim of its own (the global `button.bg-primary` sheen/glow rule
+ * styles it and its siblings alike) and the same press/hover behaviour — it just
+ * carries a number and a progress outline. It hugs its content with
+ * `whitespace-nowrap`, so a long number widens it instead of wrapping onto a
+ * second line or clipping. `shrink-0` matters: the hero title row must wrap the
+ * pill rather than squeeze it.
  *
  * The outline (`HeroProgressOutline`, shared with the tiles) is drawn in a
  * bright pale ice-blue (`--accent-blue-light`) so it reads as blue while still
@@ -50,7 +52,7 @@ export const HeroActionPill = ({
       type="button"
       onClick={onPress}
       aria-label={ariaLabel ?? model?.ariaLabel}
-      className={`relative inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-primary px-4 py-2 font-semibold text-primary-foreground transition-all press-feedback focus-ring md:hover:brightness-110 ${className}`.trim()}
+      className={`relative inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2.5 font-semibold text-primary-foreground transition-all press-feedback focus-ring md:hover:brightness-110 ${className}`.trim()}
     >
       <HeroProgressOutline
         progress={model?.progress}
@@ -58,7 +60,7 @@ export const HeroActionPill = ({
         colorVar="--accent-blue-light"
       />
       <Icon size={20} className="shrink-0" aria-hidden="true" />
-      <span className="tabular-nums leading-none md:leading-normal">
+      <span className="tabular-nums leading-none md:leading-normal whitespace-nowrap">
         {model?.value}
         {model?.unit ? (
           <>
