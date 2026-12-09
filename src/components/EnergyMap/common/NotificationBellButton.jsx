@@ -75,7 +75,7 @@ export const NotificationBellButton = ({ onOpen, unreadCountOverride }) => {
           ? `Open notifications (${unreadCount} unread)`
           : 'Open notifications'
       }
-      className={`group relative inline-flex items-center justify-center rounded-full border border-border/50 bg-surface/60 p-2 shadow-sm transition-colors duration-200 md:hover:bg-surface-highlight/60 md:hover:text-foreground pressable-inline focus-ring ${
+      className={`group relative inline-flex items-center justify-center rounded-full border border-border/50 bg-surface/60 p-2.5 shadow-sm transition-colors duration-200 md:hover:bg-surface-highlight/60 md:hover:text-foreground pressable-inline focus-ring ${
         unreadCount > 0 ? 'text-foreground' : 'text-muted'
       }`}
     >
@@ -83,7 +83,7 @@ export const NotificationBellButton = ({ onOpen, unreadCountOverride }) => {
         key={ringTrack.ringId}
         className={`flex items-center justify-center ${ringTrack.ringId > 0 ? 'notif-bell-ring' : ''}`}
       >
-        <Bell size={20} className="shrink-0" aria-hidden="true" />
+        <Bell size={22} className="shrink-0" aria-hidden="true" />
       </span>
 
       <AnimatePresence initial={false}>
@@ -93,7 +93,7 @@ export const NotificationBellButton = ({ onOpen, unreadCountOverride }) => {
             aria-hidden="true"
             data-testid="notification-unread-badge"
             {...badgeMotion}
-            className="pointer-events-none absolute -top-1 -right-1 flex min-w-[18px] min-h-[18px] items-center justify-center rounded-full bg-accent-red px-1 py-0.5 text-[10px] font-bold leading-none text-white ring-2 ring-background shadow-xs"
+            className="pointer-events-none absolute -top-1 -right-1 flex min-w-[20px] min-h-[20px] items-center justify-center rounded-full bg-accent-red px-1 py-0.5 text-[11px] font-bold leading-none text-white ring-2 ring-background shadow-xs"
           >
             {ringTrack.ringId > 0 && isFull ? (
               <span

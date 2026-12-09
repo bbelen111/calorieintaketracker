@@ -269,11 +269,11 @@ export const AppHeader = ({
   return (
     <header className="flex flex-col gap-4 pb-1">
       <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold leading-tight text-foreground">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold leading-tight text-foreground">
             {greeting}
           </h1>
-          <p className="text-xs text-muted">{dateLabel}</p>
+          <p className="mt-0.5 text-sm text-muted">{dateLabel}</p>
         </div>
 
         {/* Row-1 right slot: live-recording pill (only while recording), then
@@ -312,9 +312,9 @@ export const AppHeader = ({
                   type="button"
                   onClick={onOpenSettings}
                   aria-label="Open settings"
-                  className="inline-flex items-center justify-center rounded-full border border-border/50 bg-surface/60 p-2 text-muted shadow-sm md:hover:bg-surface-highlight/60 md:hover:text-foreground pressable-inline focus-ring"
+                  className="inline-flex items-center justify-center rounded-full border border-border/50 bg-surface/60 p-2.5 text-muted shadow-sm md:hover:bg-surface-highlight/60 md:hover:text-foreground pressable-inline focus-ring"
                 >
-                  <Settings size={20} className="shrink-0" />
+                  <Settings size={22} className="shrink-0" />
                 </button>
               </motion.div>
             )}
