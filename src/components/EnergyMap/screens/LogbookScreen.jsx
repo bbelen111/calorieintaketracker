@@ -510,7 +510,7 @@ export const LogbookScreen = memo(function LogbookScreen({
             <button
               type="button"
               onClick={onCreatePhase}
-              className="px-6 py-3 bg-primary text-primary-foreground rounded-lg font-semibold transition-all inline-flex items-center gap-2 press-feedback focus-ring md:hover:brightness-110"
+              className="px-6 py-3 bg-primary text-primary-foreground rounded-xl font-semibold transition-all inline-flex items-center gap-2 press-feedback focus-ring md:hover:brightness-110"
             >
               <Plus size={20} />
               Create Your First Phase
