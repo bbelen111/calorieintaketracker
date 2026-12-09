@@ -1,10 +1,15 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CalorieBreakdownModal } from './CalorieBreakdownModal';
+import { GOAL_KEYS } from '../../../../constants/goals/goalDefinitions';
+import { goals as fullGoals } from '../../../../constants/goals/goals';
+import { DEFAULT_UNIT_PREFERENCES } from '../../../../constants/units/units';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
 import { getTodayDateKey } from '../../../../utils/data/dateKeys';
+import { getDefaultEnergyMapData } from '../../../../utils/data/storage';
 
 const GOALS_FIXTURE = {
   cutting: {
@@ -260,5 +265,325 @@ describe('CalorieBreakdownModal', () => {
     expect(
       screen.getByText('Steps (~4,500 net of 12,000 steps · Est.)')
     ).toBeInTheDocument();
+  });
+
+  describe('Target Comparison tab', () => {
+    let initialStoreState;
+
+    beforeEach(() => {
+      initialStoreState = useEnergyMapStore.getState();
+      const baseUserData = getDefaultEnergyMapData();
+      useEnergyMapStore.setState({
+        ...initialStoreState,
+        bmr: 1740,
+        isGoalLockedByActivePhase: false,
+        activePhaseId: null,
+        selectedGoal: 'cutting',
+        userData: {
+          ...initialStoreState.userData,
+          ...baseUserData,
+          weight: 75,
+          height: 175,
+          age: 30,
+          gender: 'male',
+          smartTefEnabled: true,
+          selectedGoal: 'cutting',
+          unitPreferences: DEFAULT_UNIT_PREFERENCES,
+        },
+      });
+    });
+
+    afterEach(() => {
+      useEnergyMapStore.setState(initialStoreState, true);
+    });
+
+    it('defaults to Breakdown and switches to Compare Goals with exact per-goal calculations and expandable rows', async () => {
+      const user = userEvent.setup();
+      renderModal({
+        stepRange: 10000,
+        selectedDay: 'training',
+        selectedGoal: 'cutting',
+        goals: fullGoals,
+        tefContext: { mode: 'target' },
+      });
+
+      const toggleGroup = screen.getByRole('group', {
+        name: 'Calorie breakdown view',
+      });
+      const breakdownTab = within(toggleGroup).getByRole('button', {
+        name: 'Breakdown',
+      });
+      const compareTab = within(toggleGroup).getByRole('button', {
+        name: 'Compare Goals',
+      });
+
+      expect(breakdownTab).toHaveAttribute('aria-pressed', 'true');
+      expect(compareTab).toHaveAttribute('aria-pressed', 'false');
+      expect(screen.getByText('Total TDEE')).toBeInTheDocument();
+      expect(
+        screen.queryByRole('region', { name: 'Target Comparison' })
+      ).toBeNull();
+
+      await user.click(compareTab);
+
+      expect(breakdownTab).toHaveAttribute('aria-pressed', 'false');
+      expect(compareTab).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.queryByText('Total TDEE')).toBeNull();
+
+      const comparison = screen.getByRole('region', {
+        name: 'Target Comparison',
+      });
+      expect(
+        within(comparison).getByText(
+          /Targets at 10,000 steps · Training day\. Tap a goal for weekly rate\./
+        )
+      ).toBeInTheDocument();
+
+      const goalsList = within(comparison).getByRole('list', {
+        name: 'Calorie targets across goals',
+      });
+      const items = within(goalsList).getAllByRole('listitem');
+      expect(items).toHaveLength(5);
+
+      const expectedLabels = GOAL_KEYS.map((key) => fullGoals[key].label);
+      expect(
+        items
+          .map((item) => item.textContent)
+          .map((text, idx) => text.includes(expectedLabels[idx]))
+      ).toEqual([true, true, true, true, true]);
+
+      const { calculateTargetForGoal } = useEnergyMapStore.getState();
+      const expectedByGoal = GOAL_KEYS.map((key) => ({
+        key,
+        label: fullGoals[key].label,
+        ...calculateTargetForGoal(10000, true, key, {
+          tefContext: { mode: 'target' },
+        }),
+      }));
+
+      expectedByGoal.forEach((entry, idx) => {
+        expect(items[idx]).toHaveTextContent(
+          `${Math.round(entry.targetCalories).toLocaleString()} kcal`
+        );
+      });
+
+      expect(within(goalsList).getByText('Current')).toBeInTheDocument();
+
+      const maintenanceRow = within(goalsList).getByRole('button', {
+        name: /Maintenance/i,
+      });
+      await user.click(maintenanceRow);
+      expect(maintenanceRow).toHaveAttribute('aria-expanded', 'true');
+      await waitFor(() => {
+        expect(within(goalsList).getByText('Hold steady')).toBeInTheDocument();
+      });
+
+      const currentRow = within(goalsList).getByRole('button', {
+        name: /Moderate Cut/i,
+      });
+      await user.click(currentRow);
+      expect(currentRow).toHaveAttribute('aria-expanded', 'true');
+      expect(maintenanceRow).toHaveAttribute('aria-expanded', 'false');
+      await waitFor(() => {
+        expect(within(goalsList).getByText('Active goal')).toBeInTheDocument();
+      });
+    });
+
+    it('shows the Phase badge and custom delta during an active target-mode phase', async () => {
+      const user = userEvent.setup();
+      useEnergyMapStore.setState((state) => ({
+        ...state,
+        isGoalLockedByActivePhase: true,
+        activePhaseId: 'phase-1',
+        selectedGoal: 'aggressive_bulk',
+        userData: {
+          ...state.userData,
+          selectedGoal: 'aggressive_bulk',
+          phaseGoalCalorieDelta: 692,
+          phaseGoalCalorieDeltaSourcePhaseId: 'phase-1',
+        },
+      }));
+
+      renderModal({
+        stepRange: '10k',
+        selectedDay: 'training',
+        selectedGoal: 'aggressive_bulk',
+        goals: fullGoals,
+        tefContext: { mode: 'target' },
+      });
+
+      await user.click(screen.getByRole('button', { name: 'Compare Goals' }));
+
+      const goalsList = screen.getByRole('list', {
+        name: 'Calorie targets across goals',
+      });
+      expect(within(goalsList).getByText('Phase')).toBeInTheDocument();
+      expect(within(goalsList).queryByText('Current')).toBeNull();
+      expect(within(goalsList).getByText('+692')).toBeInTheDocument();
+      expect(within(goalsList).getByText('+300')).toBeInTheDocument();
+      expect(within(goalsList).getByText('-300')).toBeInTheDocument();
+      expect(within(goalsList).getByText('-500')).toBeInTheDocument();
+
+      const activeRow = within(goalsList).getByRole('button', {
+        name: /Aggressive Bulk/i,
+      });
+      await user.click(activeRow);
+      await waitFor(() => {
+        expect(
+          within(goalsList).getByText('Active phase goal')
+        ).toBeInTheDocument();
+      });
+    });
+
+    it('hides the view toggle and Target Comparison on historical days', () => {
+      renderModal({
+        stepRange: 8420,
+        dateKey: '2020-01-01',
+        goals: fullGoals,
+      });
+
+      expect(
+        screen.queryByRole('group', { name: 'Calorie breakdown view' })
+      ).toBeNull();
+      expect(
+        screen.queryByRole('region', { name: 'Target Comparison' })
+      ).toBeNull();
+      expect(screen.getByText('Total TDEE')).toBeInTheDocument();
+    });
+
+    it('formats Compare Goals targets, deltas, and weekly rates in kJ and lb', async () => {
+      const user = userEvent.setup();
+      useEnergyMapStore.setState((state) => ({
+        ...state,
+        userData: {
+          ...state.userData,
+          unitPreferences: {
+            ...DEFAULT_UNIT_PREFERENCES,
+            energy: 'kJ',
+            bodyWeight: 'lb',
+          },
+        },
+      }));
+
+      renderModal({
+        stepRange: 10000,
+        selectedDay: 'rest',
+        selectedGoal: 'cutting',
+        goals: fullGoals,
+      });
+
+      await user.click(screen.getByRole('button', { name: 'Compare Goals' }));
+
+      const goalsList = screen.getByRole('list', {
+        name: 'Calorie targets across goals',
+      });
+      expect(within(goalsList).getAllByText(/[\d,]+\s+kJ$/)).toHaveLength(5);
+
+      const leanBulkRow = within(goalsList).getByRole('button', {
+        name: /Lean Bulk/i,
+      });
+      await user.click(leanBulkRow);
+      expect(leanBulkRow).toHaveAttribute('aria-expanded', 'true');
+      const leanBulkItem = leanBulkRow.closest('li');
+      await waitFor(() => {
+        expect(
+          within(leanBulkItem).getByText(/~\+[\d.]+\s*lb\/wk/)
+        ).toBeInTheDocument();
+        expect(
+          within(leanBulkItem).getByText(/kJ\/day vs current/)
+        ).toBeInTheDocument();
+      });
+    });
+
+    it('resets the active tab to Breakdown when closed and reopened', async () => {
+      const user = userEvent.setup();
+      const { rerender } = renderModal({
+        stepRange: 10000,
+        selectedDay: 'rest',
+        selectedGoal: 'cutting',
+        goals: fullGoals,
+      });
+
+      await user.click(screen.getByRole('button', { name: 'Compare Goals' }));
+      expect(
+        screen.getByRole('region', { name: 'Target Comparison' })
+      ).toBeInTheDocument();
+
+      rerender(
+        <CalorieBreakdownModal
+          isOpen={false}
+          isClosing={false}
+          stepRange={10000}
+          selectedDay="rest"
+          selectedGoal="cutting"
+          goals={fullGoals}
+          breakdown={BREAKDOWN_FIXTURE}
+          targetCalories={2131}
+          difference={-500}
+          onClose={vi.fn()}
+        />
+      );
+
+      rerender(
+        <CalorieBreakdownModal
+          isOpen
+          isClosing={false}
+          stepRange={10000}
+          selectedDay="rest"
+          selectedGoal="cutting"
+          goals={fullGoals}
+          breakdown={BREAKDOWN_FIXTURE}
+          targetCalories={2131}
+          difference={-500}
+          onClose={vi.fn()}
+        />
+      );
+
+      expect(screen.getByRole('button', { name: 'Breakdown' })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+      expect(screen.getByText('Total TDEE')).toBeInTheDocument();
+      expect(
+        screen.queryByRole('region', { name: 'Target Comparison' })
+      ).toBeNull();
+    });
+
+    it('captures resting Breakdown height once and applies minHeight only on Compare Goals', async () => {
+      const user = userEvent.setup();
+      let mockHeight = 420;
+      const heightSpy = vi
+        .spyOn(window.HTMLElement.prototype, 'offsetHeight', 'get')
+        .mockImplementation(() => mockHeight);
+
+      try {
+        renderModal({
+          stepRange: 10000,
+          selectedDay: 'rest',
+          selectedGoal: 'cutting',
+          goals: fullGoals,
+        });
+
+        const tabBody = screen.getByTestId('breakdown-tab-body');
+        // Never sets minHeight on Breakdown so collapsing dropdowns shrink cleanly
+        expect(tabBody.style.minHeight).toBe('');
+
+        // Simulate taller height mid-collapse after opening and closing BMR
+        await user.click(screen.getByRole('button', { name: /BMR/i }));
+        mockHeight = 580;
+        await user.click(screen.getByRole('button', { name: /BMR/i }));
+        expect(tabBody.style.minHeight).toBe('');
+
+        // Switching to Compare Goals uses the initial 420px floor, not 580px
+        await user.click(screen.getByRole('button', { name: 'Compare Goals' }));
+        expect(tabBody.style.minHeight).toBe('420px');
+
+        // Switching back to Breakdown clears minHeight
+        await user.click(screen.getByRole('button', { name: 'Breakdown' }));
+        expect(tabBody.style.minHeight).toBe('');
+      } finally {
+        heightSpy.mockRestore();
+      }
+    });
   });
 });

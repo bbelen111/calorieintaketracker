@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -161,7 +161,6 @@ describe('CalorieMapModal', () => {
     expect(
       screen.getByRole('region', { name: 'Step Estimator' })
     ).toBeInTheDocument();
-    expect(screen.getByText('At 9,200 live steps')).toBeInTheDocument();
   });
 
   it('shows an Active badge and active border on LiveStepsCard when live steps is the active calorie target', () => {
@@ -355,35 +354,19 @@ describe('CalorieMapModal', () => {
     expect(screen.getByText('Estimated Steps')).toBeInTheDocument();
   });
 
-  it('renders Target Comparison across all 5 goals using kcal and expands row details on tap', async () => {
-    const user = userEvent.setup();
-
+  it('does not render Target Comparison inside CalorieMapModal', () => {
     renderModal({
       stepRanges: ['10k'],
       selectedGoal: 'cutting',
       selectedDay: 'training',
     });
 
-    const comparison = screen.getByRole('region', {
-      name: 'Target Comparison',
-    });
-    expect(within(comparison).getByText('At 10k steps')).toBeInTheDocument();
-
-    const goalsList = within(comparison).getByRole('list', {
-      name: 'Calorie targets across goals',
-    });
-    expect(within(goalsList).getAllByRole('listitem')).toHaveLength(5);
-    expect(within(goalsList).getByText('Current')).toBeInTheDocument();
-    expect(within(goalsList).getAllByText('kcal')).toHaveLength(5);
-
-    const maintenanceRow = within(goalsList).getByRole('button', {
-      name: /Maintenance/i,
-    });
-    await user.click(maintenanceRow);
-    expect(maintenanceRow).toHaveAttribute('aria-expanded', 'true');
-    await waitFor(() => {
-      expect(within(goalsList).getByText('Hold steady')).toBeInTheDocument();
-    });
+    expect(
+      screen.queryByRole('region', { name: 'Target Comparison' })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('list', { name: 'Calorie targets across goals' })
+    ).not.toBeInTheDocument();
   });
 
   it('opens Calorie Target and Step Ranges from the segmented header action pill', async () => {

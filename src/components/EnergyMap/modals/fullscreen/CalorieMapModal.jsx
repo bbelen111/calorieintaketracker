@@ -21,10 +21,7 @@ import {
 } from '../../../../utils/calculations/steps';
 import { ModalShell } from '../../common/ModalShell';
 import { LiveStepsCard, isStepCardVisible } from '../../common/LiveStepsCard';
-import {
-  GoalComparisonCard,
-  StepEstimatorCard,
-} from '../../common/CalorieMapCompanionCards';
+import { StepEstimatorCard } from '../../common/CalorieMapCompanionCards';
 
 const RANGE_EASE = [0.32, 0.72, 0, 1];
 
@@ -719,19 +716,6 @@ export const CalorieMapModal = memo(function CalorieMapModal({
             onAddStepRange={store.addStepRange}
           />
         )}
-
-        {/* Across-Goals Target Comparison */}
-        <GoalComparisonCard
-          selectedGoal={selectedGoal}
-          selectedDay={selectedDay}
-          goals={resolvedGoals}
-          referenceStepTarget={referenceStepTarget}
-          tefContext={quickEstimateTefContext}
-          adaptiveThermogenesisMode={adaptiveThermogenesisMode}
-          calculateTargetForGoal={calculateTargetForGoal}
-          calcDeps={calcDeps}
-          onOpenBreakdown={onOpenBreakdown}
-        />
       </div>
     </ModalShell>
   );

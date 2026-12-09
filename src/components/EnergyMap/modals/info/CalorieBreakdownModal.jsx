@@ -1,12 +1,38 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { X, ChevronDown, CalendarDays } from 'lucide-react';
+import { shallow } from 'zustand/shallow';
 import { ModalShell } from '../../common/ModalShell';
 import { CollapsibleSection } from '../../common/CollapsibleSection';
+import { SegmentedToggle } from '../../common/SegmentedToggle';
 import { goals as baseGoals } from '../../../../constants/goals/goals';
+import {
+  GOAL_KEYS,
+  kcalPerDayToKgPerWeek,
+} from '../../../../constants/goals/goalDefinitions';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
+import { useReducedMotionPreference } from '../../../../hooks/useMotionMode';
 import { getTodayDateKey } from '../../../../utils/data/dateKeys';
 import { formatDateLabel } from '../../../../utils/measurements/weight';
 import { useUnits } from '../../../../hooks/useUnits';
 import { KM_PER_MILE } from '../../../../utils/units/unitFormatter';
+
+const BREAKDOWN_VIEW_OPTIONS = [
+  { id: 'breakdown', label: 'Breakdown' },
+  { id: 'compare', label: 'Compare Goals' },
+];
+
+const formatWeeklyRate = (kcalDelta, bodyWeight) => {
+  const kgPerWeek = kcalPerDayToKgPerWeek(kcalDelta);
+  if (!Number.isFinite(kgPerWeek) || Math.abs(kgPerWeek) < 0.01) {
+    return 'Hold steady';
+  }
+  const converted = bodyWeight.toNumber(kgPerWeek);
+  if (converted == null) {
+    return 'Hold steady';
+  }
+  const sign = converted > 0 ? '+' : '−';
+  return `~${sign}${Math.abs(converted).toFixed(2)} ${bodyWeight.linearUnit}/wk`;
+};
 
 export const CalorieBreakdownModal = ({
   isOpen,
@@ -19,6 +45,10 @@ export const CalorieBreakdownModal = ({
   targetCalories,
   difference,
   dateKey,
+  stepMetrics,
+  tefContext,
+  adaptiveThermogenesisContext,
+  calculateTargetForGoal: calculateTargetForGoalProp,
   stepSource = null,
   stepSourceLabel = null,
   onOpenBmrInfo,
@@ -32,9 +62,153 @@ export const CalorieBreakdownModal = ({
   onClose,
 }) => {
   const [expandedItem, setExpandedItem] = useState(null);
+  const [activeTab, setActiveTab] = useState('breakdown');
+  const [hasSwappedTab, setHasSwappedTab] = useState(false);
+  const [expandedGoalKey, setExpandedGoalKey] = useState(null);
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+  const tabBodyRef = useRef(null);
+  const breakdownFloorHeightRef = useRef(null);
+
+  if (prevIsOpen !== isOpen) {
+    setPrevIsOpen(isOpen);
+    if (!isOpen) {
+      setActiveTab('breakdown');
+      setHasSwappedTab(false);
+      setExpandedItem(null);
+      setExpandedGoalKey(null);
+    }
+  }
+
   const units = useUnits();
+  const reduceMotion = useReducedMotionPreference();
+  const store = useEnergyMapStore(
+    (state) => ({
+      userData: state.userData,
+      bmr: state.bmr,
+      cardioTypes: state.cardioTypes,
+      trainingTypes: state.trainingTypes,
+      heartRateProfile: state.heartRateProfile,
+      isGoalLockedByActivePhase: state.isGoalLockedByActivePhase,
+      activePhaseId: state.activePhaseId,
+      calculateTargetForGoal: state.calculateTargetForGoal,
+    }),
+    shallow
+  );
+
   const resolvedGoals = goals ?? baseGoals;
   const showDateChip = Boolean(dateKey) && dateKey !== getTodayDateKey();
+  const canCompareGoals =
+    !showDateChip && stepRange !== null && stepRange !== undefined;
+  const effectiveTab = canCompareGoals ? activeTab : 'breakdown';
+
+  useLayoutEffect(() => {
+    const node = tabBodyRef.current;
+    if (!isOpen || !breakdown || !canCompareGoals || !node) {
+      breakdownFloorHeightRef.current = null;
+      if (node) {
+        node.style.minHeight = '';
+      }
+      return;
+    }
+
+    if (effectiveTab === 'breakdown') {
+      node.style.minHeight = '';
+      if (breakdownFloorHeightRef.current === null && expandedItem === null) {
+        const naturalHeight = node.offsetHeight;
+        if (naturalHeight > 0) {
+          breakdownFloorHeightRef.current = naturalHeight;
+        }
+      }
+    } else if (breakdownFloorHeightRef.current > 0) {
+      node.style.minHeight = `${breakdownFloorHeightRef.current}px`;
+    }
+  }, [isOpen, breakdown, canCompareGoals, effectiveTab, expandedItem]);
+
+  const hasActivePhaseDelta =
+    Boolean(store.isGoalLockedByActivePhase) &&
+    store.userData?.phaseGoalCalorieDeltaSourcePhaseId != null &&
+    store.userData?.phaseGoalCalorieDeltaSourcePhaseId ===
+      store.activePhaseId &&
+    Number.isFinite(Number(store.userData?.phaseGoalCalorieDelta));
+
+  const resolvedCalculateTargetForGoal =
+    calculateTargetForGoalProp ?? store.calculateTargetForGoal;
+
+  const calcDeps = useMemo(
+    () => ({
+      userData: store.userData,
+      bmr: store.bmr,
+      cardioTypes: store.cardioTypes,
+      trainingTypes: store.trainingTypes,
+      heartRateProfile: store.heartRateProfile,
+      isGoalLockedByActivePhase: store.isGoalLockedByActivePhase,
+      activePhaseId: store.activePhaseId,
+    }),
+    [
+      store.userData,
+      store.bmr,
+      store.cardioTypes,
+      store.trainingTypes,
+      store.heartRateProfile,
+      store.isGoalLockedByActivePhase,
+      store.activePhaseId,
+    ]
+  );
+
+  const goalComparisonRows = useMemo(() => {
+    if (
+      !isOpen ||
+      !breakdown ||
+      !canCompareGoals ||
+      effectiveTab !== 'compare' ||
+      typeof resolvedCalculateTargetForGoal !== 'function'
+    ) {
+      return [];
+    }
+
+    const options = {
+      stepMetrics,
+      tefContext,
+      adaptiveThermogenesisContext,
+      ...(dateKey ? { dateKey } : {}),
+    };
+
+    return GOAL_KEYS.map((goalKey) => {
+      const result = resolvedCalculateTargetForGoal(
+        stepRange,
+        selectedDay === 'training',
+        goalKey,
+        options
+      );
+      const goalMeta = resolvedGoals?.[goalKey] ?? baseGoals[goalKey];
+      return {
+        goalKey,
+        label: goalMeta?.label ?? goalKey,
+        dotClass: goalMeta?.color ?? 'bg-accent-blue',
+        targetCalories: result?.targetCalories ?? 0,
+        difference: result?.difference ?? 0,
+        isCurrent: goalKey === selectedGoal,
+      };
+    });
+    // calcDeps carries reactive store state read inside store.calculateTargetForGoal.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    adaptiveThermogenesisContext,
+    breakdown,
+    calcDeps,
+    canCompareGoals,
+    dateKey,
+    effectiveTab,
+    isOpen,
+    resolvedCalculateTargetForGoal,
+    resolvedGoals,
+    selectedDay,
+    selectedGoal,
+    stepMetrics,
+    stepRange,
+    tefContext,
+  ]);
+
   const dateLabel = showDateChip
     ? formatDateLabel(dateKey, {
         weekday: 'short',
@@ -48,7 +222,7 @@ export const CalorieBreakdownModal = ({
     return null;
   }
 
-  const goal = resolvedGoals[selectedGoal];
+  const goal = resolvedGoals[selectedGoal] ?? baseGoals[selectedGoal];
   const formattedDifference =
     difference !== null && difference !== undefined ? difference : null;
   const bmrDetails = breakdown.bmrDetails ?? {};
@@ -215,6 +389,27 @@ export const CalorieBreakdownModal = ({
     setExpandedItem(expandedItem === itemKey ? null : itemKey);
   };
 
+  const handleTabChange = (nextTab) => {
+    if (nextTab === activeTab) {
+      return;
+    }
+    setActiveTab(nextTab);
+    setHasSwappedTab(true);
+    setExpandedItem(null);
+    setExpandedGoalKey(null);
+  };
+
+  const formattedStepsLabel = `${
+    typeof stepRange === 'number' ? stepRange.toLocaleString() : stepRange
+  } steps`;
+  const comparisonDayLabel =
+    selectedDay === 'training' ? 'Training day' : 'Rest day';
+  const currentComparisonTarget =
+    goalComparisonRows.find((row) => row.isCurrent)?.targetCalories ??
+    targetCalories ??
+    0;
+  const activeComparisonHighlightKey = expandedGoalKey ?? selectedGoal;
+
   return (
     <ModalShell
       isOpen={isOpen}
@@ -274,460 +469,617 @@ export const CalorieBreakdownModal = ({
           )}
         </div>
 
-        <div className="mb-4 flex h-2 w-full gap-[2px] rounded-full overflow-hidden">
-          {breakdownRows
-            .filter((row) => (Number(row.value) || 0) > 0)
-            .map((row) => {
-              const width =
-                barTotal > 0 ? (Number(row.value) / barTotal) * 100 : 0;
-              return (
-                <div
-                  key={row.key}
-                  className={`${row.colorClass} h-full`}
-                  style={{ width: `${width}%` }}
-                />
-              );
-            })}
-        </div>
+        {canCompareGoals && (
+          <SegmentedToggle
+            options={BREAKDOWN_VIEW_OPTIONS}
+            value={effectiveTab}
+            onChange={handleTabChange}
+            ariaLabel="Calorie breakdown view"
+            className="mb-4"
+          />
+        )}
 
-        <div className="space-y-3 text-sm" style={{ overflowAnchor: 'none' }}>
-          <BreakdownItem
-            label="BMR"
-            value={breakdown.bmr}
-            total={breakdown.total}
-            expanded={expandedItem === 'bmr'}
-            dotClass="bg-accent-slate"
-            onToggle={() => toggleExpanded('bmr')}
+        <div ref={tabBodyRef} data-testid="breakdown-tab-body">
+          <div
+            key={effectiveTab}
+            className={hasSwappedTab ? 'header-stat-in' : undefined}
           >
-            <p className="text-muted text-xs">
-              Calories burned at complete rest for vital functions.
-            </p>
-            {usesBodyFat ? (
-              <p className="text-muted text-xs mt-2">
-                <strong>Formula:</strong>
-                <br />
-                Lean mass = {formatNumber(bmrDetails.weight, 1)} × (1 −{' '}
-                {formatNumber(bmrDetails.bodyFat, 1)}%) ={' '}
-                {formatNumber(bmrDetails.leanMass, 1)} kg
-                {convertedWeight(bmrDetails.leanMass) &&
-                  ` (${convertedWeight(bmrDetails.leanMass)})`}
-                <br />
-                BMR = 370 + 21.6 × {formatNumber(bmrDetails.leanMass, 1)} ={' '}
-                {equationResult(breakdown.bmr)}
-              </p>
-            ) : (
-              <p className="text-muted text-xs mt-2">
-                <strong>Formula:</strong> Mifflin-St Jeor equation
-                <br />
-                (10 × {formatWhole(bmrDetails.weight)}) + (6.25 ×{' '}
-                {formatWhole(bmrDetails.height)}) - (5 ×{' '}
-                {formatWhole(bmrDetails.age)}){' '}
-                {bmrDetails.gender === 'male' ? '+ 5' : '- 161'} ={' '}
-                {equationResult(breakdown.bmr)}
-              </p>
-            )}
-            {convertedBmrInputs.length > 0 && (
-              <p className="text-muted text-xs mt-2">
-                The formula uses metric inputs. Yours:{' '}
-                {convertedBmrInputs.join(', ')}.
-              </p>
-            )}
-            {typeof onOpenBmrInfo === 'function' && (
-              <LearnMoreButton onClick={onOpenBmrInfo} />
-            )}
-          </BreakdownItem>
-
-          <BreakdownItem
-            label={`NEAT (excl. steps, ~${Math.round(effectiveActivityMultiplier * 100)}%)`}
-            value={breakdown.baseActivity}
-            total={breakdown.total}
-            expanded={expandedItem === 'neat'}
-            dotClass="bg-accent-purple"
-            onToggle={() => toggleExpanded('neat')}
-          >
-            <p className="text-muted text-xs">
-              Non-exercise daily movement excluding steps (standing, posture,
-              fidgeting, chores). Walking and steps are counted separately
-              below.
-            </p>
-            <p className="text-muted text-xs mt-2">
-              <strong>Calculation:</strong>
-              <br />
-              {energy.value(breakdown.bmr)} (BMR) ×{' '}
-              {effectiveActivityMultiplier.toFixed(2)} ={' '}
-              {kcalText(breakdown.baseActivity)}
-            </p>
-            {tefOffsetApplied > 0 && (
-              <p className="text-muted text-xs mt-2">
-                Selected NEAT: {formatPercent(rawActivityMultiplier)} • TEF
-                offset: -{formatPercent(tefOffsetApplied)} • Effective:{' '}
-                {formatPercent(effectiveActivityMultiplier)}
-              </p>
-            )}
-            {typeof onOpenNeatInfo === 'function' && (
-              <LearnMoreButton onClick={onOpenNeatInfo} />
-            )}
-          </BreakdownItem>
-
-          <BreakdownItem
-            label={stepsRowLabel}
-            value={breakdown.stepCalories}
-            total={breakdown.total}
-            expanded={expandedItem === 'steps'}
-            dotClass="bg-accent-green"
-            onToggle={() => toggleExpanded('steps')}
-          >
-            <p className="text-muted text-xs">
-              Net calories burned above resting metabolism (BMR) from daily
-              steps.
-            </p>
-            {stepSource === 'calorie_target' && (
-              <p className="text-accent-blue text-xs font-medium mt-1.5">
-                Estimated from active Calorie Target
-                {stepSourceLabel ? ` (${stepSourceLabel})` : ''}.
-              </p>
-            )}
-            <p className="text-muted text-xs mt-2">
-              <strong>Calculation:</strong>
-              <br />
-              {stepDetails.distanceSource === 'synced' ? (
-                <>
-                  Synced distance: {formatNumber(stepDistance, 2)}{' '}
-                  {distance.unit} (from{' '}
-                  {breakdown.estimatedSteps.toLocaleString()} steps)
-                </>
-              ) : (
-                <>
-                  {breakdown.estimatedSteps.toLocaleString()} steps ÷{' '}
-                  {formatWhole(stepsPerUnit)} steps/{distance.unit} ={' '}
-                  {formatNumber(stepDistance, 2)} {distance.unit}
-                </>
-              )}
-              <br />
-              {formatNumber(stepDistance, 2)} {distance.unit} ×{' '}
-              {detailText(caloriesPerUnit)} {energy.unit}/{distance.unit} (
-              {stepPaceLabel} net) ={' '}
-              {hasStepElevation
-                ? roundedText(stepWalkingCalories)
-                : kcalText(breakdown.stepCalories)}
-              {hasStepElevation && (
-                <>
-                  <br />
-                  Floors: {formatWhole(stepFlightsClimbed)}{' '}
-                  {stepFlightsClimbed === 1 ? 'floor' : 'floors'} = +
-                  {roundedText(stepElevationCalories)} →{' '}
-                  {kcalText(breakdown.stepCalories)}
-                </>
-              )}
-            </p>
-            <p className="text-muted text-xs mt-2">
-              Step length: {stepLengthText} ({stepLengthSourceLabel}) • Pace:{' '}
-              {stepPaceLabel} • Weight used:{' '}
-              {bodyWeight.format(stepDetails.weightKg, { fixed: 1 })}
-            </p>
-            {hasStepOverlapDeduction && (
-              <p className="text-muted text-xs mt-2">
-                Overlap adjustment: {formatWhole(originalEstimatedSteps)}{' '}
-                original steps − {formatWhole(deductedSteps)} deducted from
-                cardio = {formatWhole(remainingEstimatedSteps)} remaining steps.
-              </p>
-            )}
-            {typeof onOpenStepsInfo === 'function' && (
-              <LearnMoreButton onClick={onOpenStepsInfo} />
-            )}
-          </BreakdownItem>
-
-          <BreakdownItem
-            label="Training"
-            value={breakdown.trainingBurn}
-            total={breakdown.total}
-            expanded={expandedItem === 'training'}
-            dotClass="bg-accent-blue"
-            onToggle={() => toggleExpanded('training')}
-          >
-            <p className="text-muted text-xs">
-              Structured training session (resistance, weights, etc.).
-            </p>
-            {trainingDetails.length ? (
-              <div className="text-muted text-xs mt-2 space-y-2">
-                <p className="font-semibold text-muted">Calculation:</p>
-                {trainingDetails.map((detail, index) =>
-                  detail.effortType === 'heartRate' &&
-                  detail.hrBurnModel === 'intensity' ? (
-                    <p key={`${detail.typeKey}-${index}`}>
-                      <strong>{detail.typeLabel}</strong> ({detail.intensityKey}{' '}
-                      from avg HR {formatWhole(detail.averageHeartRate)} bpm
-                      {detail.heartRatePercent != null &&
-                        ` · ${detail.heartRatePercent}% ${
-                          detail.heartRateModel === 'hrr' ? 'HRR' : 'of max'
-                        }`}
-                      ) {roundedText(detail.baseCaloriesPerHour)}/hr ×{' '}
-                      {formatNumber(detail.intensityMultiplier, 2)} ×{' '}
-                      {formatWhole(detail.durationMinutes)} min ÷ 60 ={' '}
-                      {kcalText(detail.calories)}
-                    </p>
-                  ) : detail.effortType === 'heartRate' ? (
-                    <p key={`${detail.typeKey}-${index}`}>
-                      <strong>{detail.typeLabel}</strong>:{' '}
-                      {detailText(detail.caloriesPerMinute, 2)} {energy.unit}
-                      /min × {formatWhole(detail.durationMinutes)} min ={' '}
-                      {kcalText(detail.calories)} (avg HR{' '}
-                      {formatWhole(detail.averageHeartRate)} bpm)
-                    </p>
-                  ) : (
-                    <p key={`${detail.typeKey}-${index}`}>
-                      <strong>{detail.typeLabel}</strong> ({detail.intensityKey}
-                      ) {roundedText(detail.baseCaloriesPerHour)}/hr ×{' '}
-                      {formatNumber(detail.intensityMultiplier, 2)} ×{' '}
-                      {formatWhole(detail.durationMinutes)} min ÷ 60 ={' '}
-                      {kcalText(detail.calories)}
-                    </p>
-                  )
-                )}
-              </div>
-            ) : (
-              <p className="text-muted text-xs mt-2">
-                {selectedDay === 'training'
-                  ? 'No training sessions logged.'
-                  : 'Rest day — no training calories.'}
-              </p>
-            )}
-            {typeof onOpenTrainingInfo === 'function' && (
-              <LearnMoreButton onClick={onOpenTrainingInfo} />
-            )}
-          </BreakdownItem>
-
-          <BreakdownItem
-            label="Cardio"
-            value={breakdown.cardioBurn}
-            total={breakdown.total}
-            expanded={expandedItem === 'cardio'}
-            dotClass="bg-accent-red"
-            onToggle={() => toggleExpanded('cardio')}
-          >
-            <p className="text-muted text-xs">
-              Cardio sessions (running, cycling, swimming, etc.).
-            </p>
-            {cardioDetails.length ? (
-              <div className="text-muted text-xs mt-2 space-y-2">
-                <p className="font-semibold text-muted">Calculation:</p>
-                {cardioDetails.map((detail, index) =>
-                  detail.effortType === 'heartRate' ? (
-                    <p key={`${detail.typeKey}-${index}`}>
-                      <strong>{detail.typeLabel}</strong>:{' '}
-                      {detailText(detail.caloriesPerMinute, 2)} {energy.unit}
-                      /min × {formatWhole(detail.durationMinutes)} min ={' '}
-                      {kcalText(detail.calories)} (avg HR{' '}
-                      {formatWhole(detail.averageHeartRate)} bpm
-                      {detail.vo2Max != null &&
-                        `, VO2 max ${formatNumber(detail.vo2Max, 1)}`}
-                      )
-                    </p>
-                  ) : (
-                    <p key={`${detail.typeKey}-${index}`}>
-                      <strong>{detail.typeLabel}</strong> ({detail.intensityKey}
-                      ) MET {formatNumber(detail.met, 1)} ×{' '}
-                      {formatNumber(detail.weightKg, 1)} kg
-                      {convertedWeight(detail.weightKg) &&
-                        ` (${convertedWeight(detail.weightKg)})`}{' '}
-                      × {formatNumber(detail.hours, 2)} hr ={' '}
-                      {equationResult(detail.calories)}
-                    </p>
-                  )
-                )}
-              </div>
-            ) : (
-              <p className="text-muted text-xs mt-2">
-                No cardio sessions logged.
-              </p>
-            )}
-            {typeof onOpenCardioInfo === 'function' && (
-              <LearnMoreButton onClick={onOpenCardioInfo} />
-            )}
-          </BreakdownItem>
-
-          {epocEnabled && epocCalories > 0 && (
-            <BreakdownItem
-              label="EPOC (Post-Exercise Burn)"
-              value={epocCalories}
-              total={breakdown.total}
-              expanded={expandedItem === 'epoc'}
-              dotClass="bg-accent-teal"
-              onToggle={() => toggleExpanded('epoc')}
-            >
-              <p className="text-muted text-xs">
-                Additional calories burned after sessions from elevated oxygen
-                demand and recovery processes.
-              </p>
-              <p className="text-muted text-xs mt-2">
-                Training contribution: {roundedText(trainingEpoc)}
-                <br />
-                Cardio contribution: {roundedText(cardioEpoc)}
-                <br />
-                From today&apos;s sessions: {roundedText(epocFromTodaySessions)}
-                <br />
-                Carry-in from previous day: {roundedText(epocCarryInCalories)}
-              </p>
-              {hasHeartRateSessions && (
-                <p className="text-muted text-xs mt-2">
-                  Heart-rate sessions set their intensity from your heart rate:
-                  as a share of heart-rate reserve once you have resting
-                  readings (personal zones), otherwise of age-predicted max.
+            {effectiveTab === 'compare' ? (
+              <section aria-label="Target Comparison">
+                <p className="text-muted text-xs mb-3">
+                  Targets at {formattedStepsLabel} · {comparisonDayLabel}. Tap a
+                  goal for weekly rate.
                 </p>
-              )}
-              {typeof onOpenEpocInfo === 'function' && (
-                <LearnMoreButton onClick={onOpenEpocInfo} />
-              )}
-            </BreakdownItem>
-          )}
+                <ul
+                  className="space-y-3 text-sm"
+                  style={{ overflowAnchor: 'none' }}
+                  aria-label="Calorie targets across goals"
+                >
+                  {goalComparisonRows.map((row) => {
+                    const isExpanded = expandedGoalKey === row.goalKey;
+                    const isHighlighted =
+                      activeComparisonHighlightKey === row.goalKey;
+                    const deltaVsCurrent = Math.round(
+                      row.targetCalories - currentComparisonTarget
+                    );
+                    const weeklyRate = formatWeeklyRate(
+                      row.difference,
+                      bodyWeight
+                    );
 
-          {smartTefMode !== 'off' && (
-            <BreakdownItem
-              label={
-                smartTefMode === 'dynamic'
-                  ? 'Smart TEF (Dynamic)'
-                  : smartTefMode === 'target'
-                    ? 'Smart TEF (Target)'
-                    : 'Smart TEF'
-              }
-              value={smartTefCalories}
-              total={breakdown.total}
-              expanded={expandedItem === 'smart-tef'}
-              dotClass="bg-accent-pink"
-              onToggle={() => toggleExpanded('smart-tef')}
-            >
-              <p className="text-muted text-xs">
-                Thermic effect of food estimated from your macro mix.
-              </p>
-              {smartTefDetails ? (
-                <div className="text-muted text-xs mt-2 space-y-2">
-                  <p>
-                    <strong>
-                      {smartTefMode === 'dynamic'
-                        ? 'Dynamic mode:'
-                        : 'Target mode:'}
-                    </strong>{' '}
-                    {smartTefMode === 'dynamic'
-                      ? 'Uses the macros you have logged so far.'
-                      : 'Uses your saved split, then applies profile-based protein/fat bounds and lets carbs absorb the remainder.'}
-                  </p>
-                  <div className="space-y-1">
-                    <p>
-                      Protein: {detailText(smartTefDetails.proteinCalories)}{' '}
-                      {energy.unit} × 25% ={' '}
-                      {detailText(smartTefDetails.proteinTefCalories)}{' '}
-                      {energy.unit}
+                    return (
+                      <li
+                        key={row.goalKey}
+                        className={`rounded-xl overflow-hidden transition-colors ${
+                          isHighlighted
+                            ? 'bg-surface-highlight/60 ring-1 ring-inset ring-accent-blue/40'
+                            : 'bg-surface-highlight/40'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          aria-expanded={isExpanded}
+                          onClick={() =>
+                            setExpandedGoalKey((prev) =>
+                              prev === row.goalKey ? null : row.goalKey
+                            )
+                          }
+                          className="w-full flex items-center justify-between gap-2 px-4 py-3 md:hover:bg-surface-highlight/60 active:bg-surface-highlight/70 active:scale-100! transition-colors text-left focus-ring"
+                        >
+                          <span className="text-muted flex items-center gap-2 min-w-0">
+                            <span
+                              className={`inline-block w-2 h-2 rounded-full shrink-0 ${row.dotClass}`}
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">{row.label}</span>
+                            {row.isCurrent && (
+                              <span className="shrink-0 text-[11px] font-semibold px-1.5 py-0.5 rounded-full border border-accent-blue/25 bg-accent-blue/10 text-accent-blue leading-none">
+                                {hasActivePhaseDelta ? 'Phase' : 'Current'}
+                              </span>
+                            )}
+                            <span
+                              className={`text-foreground shrink-0 ${
+                                reduceMotion
+                                  ? ''
+                                  : 'transition-transform duration-200 ease-out'
+                              } ${isExpanded ? 'rotate-180' : 'rotate-0'}`}
+                              aria-hidden="true"
+                            >
+                              <ChevronDown size={16} />
+                            </span>
+                          </span>
+
+                          <span className="text-foreground font-semibold flex items-center gap-3 shrink-0 tabular-nums whitespace-nowrap">
+                            <span className="text-muted text-xs font-normal">
+                              {row.difference === 0
+                                ? 'TDEE'
+                                : energy.value(row.difference, {
+                                    signed: true,
+                                  })}
+                            </span>
+                            <span>
+                              {energy.value(row.targetCalories)} {energy.unit}
+                            </span>
+                          </span>
+                        </button>
+
+                        <CollapsibleSection expanded={isExpanded}>
+                          <div className="px-4 pb-3 pt-2 border-t border-border/50 flex flex-wrap items-center justify-between gap-2 text-xs text-muted tabular-nums">
+                            <span>{weeklyRate}</span>
+                            <span>
+                              {row.isCurrent
+                                ? hasActivePhaseDelta
+                                  ? 'Active phase goal'
+                                  : 'Active goal'
+                                : deltaVsCurrent === 0
+                                  ? 'Same as current'
+                                  : `${energy.format(deltaVsCurrent, { signed: true })}/day vs current`}
+                            </span>
+                          </div>
+                        </CollapsibleSection>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ) : (
+              <>
+                <div className="mb-4 flex h-2 w-full gap-[2px] rounded-full overflow-hidden">
+                  {breakdownRows
+                    .filter((row) => (Number(row.value) || 0) > 0)
+                    .map((row) => {
+                      const width =
+                        barTotal > 0 ? (Number(row.value) / barTotal) * 100 : 0;
+                      return (
+                        <div
+                          key={row.key}
+                          className={`${row.colorClass} h-full`}
+                          style={{ width: `${width}%` }}
+                        />
+                      );
+                    })}
+                </div>
+
+                <div
+                  className="space-y-3 text-sm"
+                  style={{ overflowAnchor: 'none' }}
+                >
+                  <BreakdownItem
+                    label="BMR"
+                    value={breakdown.bmr}
+                    total={breakdown.total}
+                    expanded={expandedItem === 'bmr'}
+                    dotClass="bg-accent-slate"
+                    onToggle={() => toggleExpanded('bmr')}
+                  >
+                    <p className="text-muted text-xs">
+                      Calories burned at complete rest for vital functions.
                     </p>
-                    <p>
-                      Carbs: {detailText(smartTefDetails.carbCalories)}{' '}
-                      {energy.unit} × 8% ={' '}
-                      {detailText(smartTefDetails.carbTefCalories)}{' '}
-                      {energy.unit}
-                    </p>
-                    <p>
-                      Fat: {detailText(smartTefDetails.fatCalories)}{' '}
-                      {energy.unit} × 2% ={' '}
-                      {detailText(smartTefDetails.fatTefCalories)} {energy.unit}
-                    </p>
-                  </div>
-                  {smartTefMode === 'target' && (
-                    <>
-                      <p>
-                        Target intake used:{' '}
-                        {roundedText(smartTefDetails.targetCalories)} • P{' '}
-                        {formatNumber(smartTefDetails.proteinGrams, 1)}g • C{' '}
-                        {formatNumber(smartTefDetails.carbsGrams, 1)}g • F{' '}
-                        {formatNumber(smartTefDetails.fatsGrams, 1)}g
+                    {usesBodyFat ? (
+                      <p className="text-muted text-xs mt-2">
+                        <strong>Formula:</strong>
+                        <br />
+                        Lean mass = {formatNumber(bmrDetails.weight, 1)} × (1 −{' '}
+                        {formatNumber(bmrDetails.bodyFat, 1)}%) ={' '}
+                        {formatNumber(bmrDetails.leanMass, 1)} kg
+                        {convertedWeight(bmrDetails.leanMass) &&
+                          ` (${convertedWeight(bmrDetails.leanMass)})`}
+                        <br />
+                        BMR = 370 + 21.6 ×{' '}
+                        {formatNumber(bmrDetails.leanMass, 1)} ={' '}
+                        {equationResult(breakdown.bmr)}
                       </p>
-                      {smartTefDetails.bounds && (
-                        <p>
-                          Bounds used: Protein{' '}
-                          {formatNumber(smartTefDetails.bounds.protein?.min, 1)}
-                          -
-                          {formatNumber(smartTefDetails.bounds.protein?.max, 1)}
-                          g • Fat{' '}
-                          {formatNumber(smartTefDetails.bounds.fats?.min, 1)}-
-                          {formatNumber(smartTefDetails.bounds.fats?.max, 1)}g
+                    ) : (
+                      <p className="text-muted text-xs mt-2">
+                        <strong>Formula:</strong> Mifflin-St Jeor equation
+                        <br />
+                        (10 × {formatWhole(bmrDetails.weight)}) + (6.25 ×{' '}
+                        {formatWhole(bmrDetails.height)}) - (5 ×{' '}
+                        {formatWhole(bmrDetails.age)}){' '}
+                        {bmrDetails.gender === 'male' ? '+ 5' : '- 161'} ={' '}
+                        {equationResult(breakdown.bmr)}
+                      </p>
+                    )}
+                    {convertedBmrInputs.length > 0 && (
+                      <p className="text-muted text-xs mt-2">
+                        The formula uses metric inputs. Yours:{' '}
+                        {convertedBmrInputs.join(', ')}.
+                      </p>
+                    )}
+                    {typeof onOpenBmrInfo === 'function' && (
+                      <LearnMoreButton onClick={onOpenBmrInfo} />
+                    )}
+                  </BreakdownItem>
+
+                  <BreakdownItem
+                    label={`NEAT (excl. steps, ~${Math.round(effectiveActivityMultiplier * 100)}%)`}
+                    value={breakdown.baseActivity}
+                    total={breakdown.total}
+                    expanded={expandedItem === 'neat'}
+                    dotClass="bg-accent-purple"
+                    onToggle={() => toggleExpanded('neat')}
+                  >
+                    <p className="text-muted text-xs">
+                      Non-exercise daily movement excluding steps (standing,
+                      posture, fidgeting, chores). Walking and steps are counted
+                      separately below.
+                    </p>
+                    <p className="text-muted text-xs mt-2">
+                      <strong>Calculation:</strong>
+                      <br />
+                      {energy.value(breakdown.bmr)} (BMR) ×{' '}
+                      {effectiveActivityMultiplier.toFixed(2)} ={' '}
+                      {kcalText(breakdown.baseActivity)}
+                    </p>
+                    {tefOffsetApplied > 0 && (
+                      <p className="text-muted text-xs mt-2">
+                        Selected NEAT: {formatPercent(rawActivityMultiplier)} •
+                        TEF offset: -{formatPercent(tefOffsetApplied)} •
+                        Effective: {formatPercent(effectiveActivityMultiplier)}
+                      </p>
+                    )}
+                    {typeof onOpenNeatInfo === 'function' && (
+                      <LearnMoreButton onClick={onOpenNeatInfo} />
+                    )}
+                  </BreakdownItem>
+
+                  <BreakdownItem
+                    label={stepsRowLabel}
+                    value={breakdown.stepCalories}
+                    total={breakdown.total}
+                    expanded={expandedItem === 'steps'}
+                    dotClass="bg-accent-green"
+                    onToggle={() => toggleExpanded('steps')}
+                  >
+                    <p className="text-muted text-xs">
+                      Net calories burned above resting metabolism (BMR) from
+                      daily steps.
+                    </p>
+                    {stepSource === 'calorie_target' && (
+                      <p className="text-accent-blue text-xs font-medium mt-1.5">
+                        Estimated from active Calorie Target
+                        {stepSourceLabel ? ` (${stepSourceLabel})` : ''}.
+                      </p>
+                    )}
+                    <p className="text-muted text-xs mt-2">
+                      <strong>Calculation:</strong>
+                      <br />
+                      {stepDetails.distanceSource === 'synced' ? (
+                        <>
+                          Synced distance: {formatNumber(stepDistance, 2)}{' '}
+                          {distance.unit} (from{' '}
+                          {breakdown.estimatedSteps.toLocaleString()} steps)
+                        </>
+                      ) : (
+                        <>
+                          {breakdown.estimatedSteps.toLocaleString()} steps ÷{' '}
+                          {formatWhole(stepsPerUnit)} steps/{distance.unit} ={' '}
+                          {formatNumber(stepDistance, 2)} {distance.unit}
+                        </>
+                      )}
+                      <br />
+                      {formatNumber(stepDistance, 2)} {distance.unit} ×{' '}
+                      {detailText(caloriesPerUnit)} {energy.unit}/
+                      {distance.unit} ({stepPaceLabel} net) ={' '}
+                      {hasStepElevation
+                        ? roundedText(stepWalkingCalories)
+                        : kcalText(breakdown.stepCalories)}
+                      {hasStepElevation && (
+                        <>
+                          <br />
+                          Floors: {formatWhole(stepFlightsClimbed)}{' '}
+                          {stepFlightsClimbed === 1 ? 'floor' : 'floors'} = +
+                          {roundedText(stepElevationCalories)} →{' '}
+                          {kcalText(breakdown.stepCalories)}
+                        </>
+                      )}
+                    </p>
+                    <p className="text-muted text-xs mt-2">
+                      Step length: {stepLengthText} ({stepLengthSourceLabel}) •
+                      Pace: {stepPaceLabel} • Weight used:{' '}
+                      {bodyWeight.format(stepDetails.weightKg, { fixed: 1 })}
+                    </p>
+                    {hasStepOverlapDeduction && (
+                      <p className="text-muted text-xs mt-2">
+                        Overlap adjustment:{' '}
+                        {formatWhole(originalEstimatedSteps)} original steps −{' '}
+                        {formatWhole(deductedSteps)} deducted from cardio ={' '}
+                        {formatWhole(remainingEstimatedSteps)} remaining steps.
+                      </p>
+                    )}
+                    {typeof onOpenStepsInfo === 'function' && (
+                      <LearnMoreButton onClick={onOpenStepsInfo} />
+                    )}
+                  </BreakdownItem>
+
+                  <BreakdownItem
+                    label="Training"
+                    value={breakdown.trainingBurn}
+                    total={breakdown.total}
+                    expanded={expandedItem === 'training'}
+                    dotClass="bg-accent-blue"
+                    onToggle={() => toggleExpanded('training')}
+                  >
+                    <p className="text-muted text-xs">
+                      Structured training session (resistance, weights, etc.).
+                    </p>
+                    {trainingDetails.length ? (
+                      <div className="text-muted text-xs mt-2 space-y-2">
+                        <p className="font-semibold text-muted">Calculation:</p>
+                        {trainingDetails.map((detail, index) =>
+                          detail.effortType === 'heartRate' &&
+                          detail.hrBurnModel === 'intensity' ? (
+                            <p key={`${detail.typeKey}-${index}`}>
+                              <strong>{detail.typeLabel}</strong> (
+                              {detail.intensityKey} from avg HR{' '}
+                              {formatWhole(detail.averageHeartRate)} bpm
+                              {detail.heartRatePercent != null &&
+                                ` · ${detail.heartRatePercent}% ${
+                                  detail.heartRateModel === 'hrr'
+                                    ? 'HRR'
+                                    : 'of max'
+                                }`}
+                              ) {roundedText(detail.baseCaloriesPerHour)}/hr ×{' '}
+                              {formatNumber(detail.intensityMultiplier, 2)} ×{' '}
+                              {formatWhole(detail.durationMinutes)} min ÷ 60 ={' '}
+                              {kcalText(detail.calories)}
+                            </p>
+                          ) : detail.effortType === 'heartRate' ? (
+                            <p key={`${detail.typeKey}-${index}`}>
+                              <strong>{detail.typeLabel}</strong>:{' '}
+                              {detailText(detail.caloriesPerMinute, 2)}{' '}
+                              {energy.unit}
+                              /min × {formatWhole(detail.durationMinutes)} min ={' '}
+                              {kcalText(detail.calories)} (avg HR{' '}
+                              {formatWhole(detail.averageHeartRate)} bpm)
+                            </p>
+                          ) : (
+                            <p key={`${detail.typeKey}-${index}`}>
+                              <strong>{detail.typeLabel}</strong> (
+                              {detail.intensityKey}){' '}
+                              {roundedText(detail.baseCaloriesPerHour)}/hr ×{' '}
+                              {formatNumber(detail.intensityMultiplier, 2)} ×{' '}
+                              {formatWhole(detail.durationMinutes)} min ÷ 60 ={' '}
+                              {kcalText(detail.calories)}
+                            </p>
+                          )
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-muted text-xs mt-2">
+                        {selectedDay === 'training'
+                          ? 'No training sessions logged.'
+                          : 'Rest day — no training calories.'}
+                      </p>
+                    )}
+                    {typeof onOpenTrainingInfo === 'function' && (
+                      <LearnMoreButton onClick={onOpenTrainingInfo} />
+                    )}
+                  </BreakdownItem>
+
+                  <BreakdownItem
+                    label="Cardio"
+                    value={breakdown.cardioBurn}
+                    total={breakdown.total}
+                    expanded={expandedItem === 'cardio'}
+                    dotClass="bg-accent-red"
+                    onToggle={() => toggleExpanded('cardio')}
+                  >
+                    <p className="text-muted text-xs">
+                      Cardio sessions (running, cycling, swimming, etc.).
+                    </p>
+                    {cardioDetails.length ? (
+                      <div className="text-muted text-xs mt-2 space-y-2">
+                        <p className="font-semibold text-muted">Calculation:</p>
+                        {cardioDetails.map((detail, index) =>
+                          detail.effortType === 'heartRate' ? (
+                            <p key={`${detail.typeKey}-${index}`}>
+                              <strong>{detail.typeLabel}</strong>:{' '}
+                              {detailText(detail.caloriesPerMinute, 2)}{' '}
+                              {energy.unit}
+                              /min × {formatWhole(detail.durationMinutes)} min ={' '}
+                              {kcalText(detail.calories)} (avg HR{' '}
+                              {formatWhole(detail.averageHeartRate)} bpm
+                              {detail.vo2Max != null &&
+                                `, VO2 max ${formatNumber(detail.vo2Max, 1)}`}
+                              )
+                            </p>
+                          ) : (
+                            <p key={`${detail.typeKey}-${index}`}>
+                              <strong>{detail.typeLabel}</strong> (
+                              {detail.intensityKey}) MET{' '}
+                              {formatNumber(detail.met, 1)} ×{' '}
+                              {formatNumber(detail.weightKg, 1)} kg
+                              {convertedWeight(detail.weightKg) &&
+                                ` (${convertedWeight(detail.weightKg)})`}{' '}
+                              × {formatNumber(detail.hours, 2)} hr ={' '}
+                              {equationResult(detail.calories)}
+                            </p>
+                          )
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-muted text-xs mt-2">
+                        No cardio sessions logged.
+                      </p>
+                    )}
+                    {typeof onOpenCardioInfo === 'function' && (
+                      <LearnMoreButton onClick={onOpenCardioInfo} />
+                    )}
+                  </BreakdownItem>
+
+                  {epocEnabled && epocCalories > 0 && (
+                    <BreakdownItem
+                      label="EPOC (Post-Exercise Burn)"
+                      value={epocCalories}
+                      total={breakdown.total}
+                      expanded={expandedItem === 'epoc'}
+                      dotClass="bg-accent-teal"
+                      onToggle={() => toggleExpanded('epoc')}
+                    >
+                      <p className="text-muted text-xs">
+                        Additional calories burned after sessions from elevated
+                        oxygen demand and recovery processes.
+                      </p>
+                      <p className="text-muted text-xs mt-2">
+                        Training contribution: {roundedText(trainingEpoc)}
+                        <br />
+                        Cardio contribution: {roundedText(cardioEpoc)}
+                        <br />
+                        From today&apos;s sessions:{' '}
+                        {roundedText(epocFromTodaySessions)}
+                        <br />
+                        Carry-in from previous day:{' '}
+                        {roundedText(epocCarryInCalories)}
+                      </p>
+                      {hasHeartRateSessions && (
+                        <p className="text-muted text-xs mt-2">
+                          Heart-rate sessions set their intensity from your
+                          heart rate: as a share of heart-rate reserve once you
+                          have resting readings (personal zones), otherwise of
+                          age-predicted max.
                         </p>
                       )}
-                      {Array.isArray(smartTefDetails.warnings) &&
-                        smartTefDetails.warnings.includes(
-                          'carb_soft_floor_relaxed'
-                        ) && (
+                      {typeof onOpenEpocInfo === 'function' && (
+                        <LearnMoreButton onClick={onOpenEpocInfo} />
+                      )}
+                    </BreakdownItem>
+                  )}
+
+                  {smartTefMode !== 'off' && (
+                    <BreakdownItem
+                      label={
+                        smartTefMode === 'dynamic'
+                          ? 'Smart TEF (Dynamic)'
+                          : smartTefMode === 'target'
+                            ? 'Smart TEF (Target)'
+                            : 'Smart TEF'
+                      }
+                      value={smartTefCalories}
+                      total={breakdown.total}
+                      expanded={expandedItem === 'smart-tef'}
+                      dotClass="bg-accent-pink"
+                      onToggle={() => toggleExpanded('smart-tef')}
+                    >
+                      <p className="text-muted text-xs">
+                        Thermic effect of food estimated from your macro mix.
+                      </p>
+                      {smartTefDetails ? (
+                        <div className="text-muted text-xs mt-2 space-y-2">
                           <p>
-                            Carb soft floor was relaxed to stay within your
-                            calorie target.
+                            <strong>
+                              {smartTefMode === 'dynamic'
+                                ? 'Dynamic mode:'
+                                : 'Target mode:'}
+                            </strong>{' '}
+                            {smartTefMode === 'dynamic'
+                              ? 'Uses the macros you have logged so far.'
+                              : 'Uses your saved split, then applies profile-based protein/fat bounds and lets carbs absorb the remainder.'}
                           </p>
-                        )}
-                    </>
+                          <div className="space-y-1">
+                            <p>
+                              Protein:{' '}
+                              {detailText(smartTefDetails.proteinCalories)}{' '}
+                              {energy.unit} × 25% ={' '}
+                              {detailText(smartTefDetails.proteinTefCalories)}{' '}
+                              {energy.unit}
+                            </p>
+                            <p>
+                              Carbs: {detailText(smartTefDetails.carbCalories)}{' '}
+                              {energy.unit} × 8% ={' '}
+                              {detailText(smartTefDetails.carbTefCalories)}{' '}
+                              {energy.unit}
+                            </p>
+                            <p>
+                              Fat: {detailText(smartTefDetails.fatCalories)}{' '}
+                              {energy.unit} × 2% ={' '}
+                              {detailText(smartTefDetails.fatTefCalories)}{' '}
+                              {energy.unit}
+                            </p>
+                          </div>
+                          {smartTefMode === 'target' && (
+                            <>
+                              <p>
+                                Target intake used:{' '}
+                                {roundedText(smartTefDetails.targetCalories)} •
+                                P{' '}
+                                {formatNumber(smartTefDetails.proteinGrams, 1)}g
+                                • C{' '}
+                                {formatNumber(smartTefDetails.carbsGrams, 1)}g •
+                                F {formatNumber(smartTefDetails.fatsGrams, 1)}g
+                              </p>
+                              {smartTefDetails.bounds && (
+                                <p>
+                                  Bounds used: Protein{' '}
+                                  {formatNumber(
+                                    smartTefDetails.bounds.protein?.min,
+                                    1
+                                  )}
+                                  -
+                                  {formatNumber(
+                                    smartTefDetails.bounds.protein?.max,
+                                    1
+                                  )}
+                                  g • Fat{' '}
+                                  {formatNumber(
+                                    smartTefDetails.bounds.fats?.min,
+                                    1
+                                  )}
+                                  -
+                                  {formatNumber(
+                                    smartTefDetails.bounds.fats?.max,
+                                    1
+                                  )}
+                                  g
+                                </p>
+                              )}
+                              {Array.isArray(smartTefDetails.warnings) &&
+                                smartTefDetails.warnings.includes(
+                                  'carb_soft_floor_relaxed'
+                                ) && (
+                                  <p>
+                                    Carb soft floor was relaxed to stay within
+                                    your calorie target.
+                                  </p>
+                                )}
+                            </>
+                          )}
+                          {smartTefMode === 'dynamic' && (
+                            <p>
+                              Logged macros used: P{' '}
+                              {formatNumber(smartTefDetails.proteinGrams, 1)}g •
+                              C {formatNumber(smartTefDetails.carbsGrams, 1)}g •
+                              F {formatNumber(smartTefDetails.fatsGrams, 1)}g
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <p className="text-muted text-xs mt-2">
+                          No macro context available for this Smart TEF view.
+                        </p>
+                      )}
+                      {typeof onOpenTefInfo === 'function' && (
+                        <LearnMoreButton onClick={onOpenTefInfo} />
+                      )}
+                    </BreakdownItem>
                   )}
-                  {smartTefMode === 'dynamic' && (
-                    <p>
-                      Logged macros used: P{' '}
-                      {formatNumber(smartTefDetails.proteinGrams, 1)}g • C{' '}
-                      {formatNumber(smartTefDetails.carbsGrams, 1)}g • F{' '}
-                      {formatNumber(smartTefDetails.fatsGrams, 1)}g
-                    </p>
+
+                  {showAdaptiveThermogenesisItem && (
+                    <BreakdownItem
+                      label={`Adaptive Thermogenesis (${resolvedAdaptiveMode === 'smart' ? 'Smart' : resolvedAdaptiveMode === 'crude' ? 'Staged' : 'Off'})`}
+                      value={adaptiveThermogenesisCorrection}
+                      total={breakdown.total}
+                      expanded={expandedItem === 'adaptive-thermogenesis'}
+                      dotClass="bg-accent-coral"
+                      onToggle={() => toggleExpanded('adaptive-thermogenesis')}
+                    >
+                      <p className="text-muted text-xs">
+                        Post-formula correction applied to baseline TDEE to
+                        account for metabolic adaptation.
+                      </p>
+                      <p className="text-muted text-xs mt-2">
+                        Baseline TDEE: {kcalText(baselineTdee)}
+                        <br />
+                        Correction:{' '}
+                        {energy.format(adaptiveThermogenesisCorrection, {
+                          signed: true,
+                        })}
+                        <br />
+                        Adjusted TDEE: {kcalText(breakdown.total)}
+                      </p>
+                      {adaptiveThermogenesis?.details && (
+                        <p className="text-muted text-xs mt-2">
+                          {adaptiveThermogenesis.mode === 'smart'
+                            ? `Confidence: ${Math.round((adaptiveThermogenesis.confidence ?? 0) * 100)}%`
+                            : `Goal duration: ${adaptiveThermogenesis.details.goalDurationDays ?? 0} days`}
+                        </p>
+                      )}
+                      {adaptiveThermogenesis?.insufficientData && (
+                        <p className="text-muted text-xs mt-2">
+                          Smart mode needs more weight/intake history before
+                          applying a correction.
+                        </p>
+                      )}
+                      {typeof onOpenAdaptiveThermogenesisInfo ===
+                        'function' && (
+                        <LearnMoreButton
+                          onClick={onOpenAdaptiveThermogenesisInfo}
+                        />
+                      )}
+                    </BreakdownItem>
                   )}
+
+                  <div className="bg-surface-highlight/60 rounded-xl px-4 py-3.5 flex items-center justify-between">
+                    <span className="text-foreground font-semibold">
+                      Total TDEE
+                    </span>
+                    <span className="text-foreground font-extrabold text-xl tabular-nums">
+                      {kcalText(breakdown.total)}
+                    </span>
+                  </div>
                 </div>
-              ) : (
-                <p className="text-muted text-xs mt-2">
-                  No macro context available for this Smart TEF view.
-                </p>
-              )}
-              {typeof onOpenTefInfo === 'function' && (
-                <LearnMoreButton onClick={onOpenTefInfo} />
-              )}
-            </BreakdownItem>
-          )}
-
-          {showAdaptiveThermogenesisItem && (
-            <BreakdownItem
-              label={`Adaptive Thermogenesis (${resolvedAdaptiveMode === 'smart' ? 'Smart' : resolvedAdaptiveMode === 'crude' ? 'Staged' : 'Off'})`}
-              value={adaptiveThermogenesisCorrection}
-              total={breakdown.total}
-              expanded={expandedItem === 'adaptive-thermogenesis'}
-              dotClass="bg-accent-coral"
-              onToggle={() => toggleExpanded('adaptive-thermogenesis')}
-            >
-              <p className="text-muted text-xs">
-                Post-formula correction applied to baseline TDEE to account for
-                metabolic adaptation.
-              </p>
-              <p className="text-muted text-xs mt-2">
-                Baseline TDEE: {kcalText(baselineTdee)}
-                <br />
-                Correction:{' '}
-                {energy.format(adaptiveThermogenesisCorrection, {
-                  signed: true,
-                })}
-                <br />
-                Adjusted TDEE: {kcalText(breakdown.total)}
-              </p>
-              {adaptiveThermogenesis?.details && (
-                <p className="text-muted text-xs mt-2">
-                  {adaptiveThermogenesis.mode === 'smart'
-                    ? `Confidence: ${Math.round((adaptiveThermogenesis.confidence ?? 0) * 100)}%`
-                    : `Goal duration: ${adaptiveThermogenesis.details.goalDurationDays ?? 0} days`}
-                </p>
-              )}
-              {adaptiveThermogenesis?.insufficientData && (
-                <p className="text-muted text-xs mt-2">
-                  Smart mode needs more weight/intake history before applying a
-                  correction.
-                </p>
-              )}
-              {typeof onOpenAdaptiveThermogenesisInfo === 'function' && (
-                <LearnMoreButton onClick={onOpenAdaptiveThermogenesisInfo} />
-              )}
-            </BreakdownItem>
-          )}
-
-          <div className="bg-surface-highlight/60 rounded-xl px-4 py-3.5 flex items-center justify-between">
-            <span className="text-foreground font-semibold">Total TDEE</span>
-            <span className="text-foreground font-extrabold text-xl tabular-nums">
-              {kcalText(breakdown.total)}
-            </span>
+              </>
+            )}
           </div>
         </div>
 
@@ -767,7 +1119,13 @@ const BreakdownItem = ({
   const displayValue = energy.value(value);
 
   return (
-    <div className="bg-surface-highlight/40 rounded-xl overflow-hidden">
+    <div
+      className={`rounded-xl overflow-hidden transition-colors ${
+        expanded
+          ? 'bg-surface-highlight/60 ring-1 ring-inset ring-accent-blue/40'
+          : 'bg-surface-highlight/40'
+      }`}
+    >
       <button
         type="button"
         onClick={onToggle}

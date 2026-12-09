@@ -5630,6 +5630,11 @@ export const EnergyMapCalculator = () => {
             targetCalories={selectedRangeData?.targetCalories ?? null}
             difference={selectedRangeData?.difference ?? null}
             dateKey={breakdownRequestDateKey}
+            stepMetrics={selectedBreakdownRequest?.stepMetrics}
+            tefContext={selectedBreakdownRequest?.tefContext}
+            adaptiveThermogenesisContext={
+              selectedBreakdownRequest?.adaptiveThermogenesisContext
+            }
             stepSource={selectedBreakdownRequest?.stepSource ?? null}
             stepSourceLabel={selectedBreakdownRequest?.stepSourceLabel ?? null}
             onOpenBmrInfo={bmrModal.open}

@@ -9,23 +9,15 @@ import React, {
 import { AnimatePresence, motion, useSpring } from 'framer-motion';
 import {
   Check,
-  ChevronDown,
   ChevronsUpDown,
   Footprints,
   Info,
-  Layers,
   Minus,
   Plus,
 } from 'lucide-react';
-import { goals as baseGoals } from '../../../constants/goals/goals';
-import {
-  GOAL_KEYS,
-  kcalPerDayToKgPerWeek,
-} from '../../../constants/goals/goalDefinitions';
 import { useUnits } from '../../../hooks/useUnits';
 import { useAnimatedModal } from '../../../hooks/useAnimatedModal';
 import { useReducedMotionPreference } from '../../../hooks/useMotionMode';
-import { CollapsibleSection } from './CollapsibleSection';
 import { NumericValuePickerModal } from '../modals/pickers/NumericValuePickerModal';
 import { KM_PER_MILE } from '../../../utils/units/unitFormatter';
 import {
@@ -55,27 +47,6 @@ const clampEstimatorSteps = (value) => {
 };
 
 const formatWheelSteps = (value) => Math.round(Number(value)).toLocaleString();
-
-const formatStepsBadge = (reference) => {
-  if (!reference) return '10,000 steps';
-  if (typeof reference.value === 'number') {
-    return `${Math.round(reference.value).toLocaleString()} ${reference.suffix ?? 'steps'}`;
-  }
-  return `${reference.value} steps`;
-};
-
-const formatWeeklyRate = (kcalDelta, bodyWeight) => {
-  const kgPerWeek = kcalPerDayToKgPerWeek(kcalDelta);
-  if (!Number.isFinite(kgPerWeek) || Math.abs(kgPerWeek) < 0.01) {
-    return 'Hold steady';
-  }
-  const converted = bodyWeight.toNumber(kgPerWeek);
-  if (converted == null) {
-    return 'Hold steady';
-  }
-  const sign = converted > 0 ? '+' : '−';
-  return `~${sign}${Math.abs(converted).toFixed(2)} ${bodyWeight.linearUnit}/wk`;
-};
 
 /**
  * Spring-interpolated numeric readout that updates its DOM textContent
@@ -452,222 +423,6 @@ export const StepEstimatorCard = memo(function StepEstimatorCard({
         onCancel={wheelModal.requestClose}
         onSave={handleWheelSave}
       />
-    </section>
-  );
-});
-
-/**
- * Option C — Compact Across-Goals Target Comparison.
- * Holds one reference step count steady and compares all five Goals for
- * today's day type. Tapping any goal glides the shared selection highlight
- * onto it and unfolds its weekly rate & delta vs current target.
- */
-export const GoalComparisonCard = memo(function GoalComparisonCard({
-  selectedGoal,
-  selectedDay,
-  goals,
-  referenceStepTarget,
-  tefContext,
-  adaptiveThermogenesisMode = 'off',
-  calculateTargetForGoal,
-  calcDeps,
-  onOpenBreakdown,
-}) {
-  const units = useUnits();
-  const reduceMotion = useReducedMotionPreference();
-  const resolvedGoals = goals ?? baseGoals;
-
-  // Expanded goal row for inline weekly-rate inspection.
-  const [expandedGoalKey, setExpandedGoalKey] = useState(null);
-
-  const refSteps = referenceStepTarget?.value ?? 10000;
-  const refBadgeLabel = formatStepsBadge(referenceStepTarget);
-  const isTrainingDay = selectedDay === 'training';
-  const dayLabel = isTrainingDay ? 'Training Day' : 'Rest Day';
-
-  const goalRows = useMemo(() => {
-    if (typeof calculateTargetForGoal !== 'function') {
-      return [];
-    }
-    const options = {
-      tefContext,
-      adaptiveThermogenesisContext: { mode: adaptiveThermogenesisMode },
-    };
-    return GOAL_KEYS.map((goalKey) => {
-      const result = calculateTargetForGoal(
-        refSteps,
-        isTrainingDay,
-        goalKey,
-        options
-      );
-      const goalMeta = resolvedGoals?.[goalKey] ?? baseGoals[goalKey];
-      return {
-        goalKey,
-        label: goalMeta?.label ?? goalKey,
-        dotClass: goalMeta?.color ?? 'bg-accent-blue',
-        targetCalories: result?.targetCalories ?? 0,
-        difference: result?.difference ?? 0,
-        isCurrent: goalKey === selectedGoal,
-      };
-    });
-    // calcDeps carries the reactive store state read inside calculateTargetForGoal.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    adaptiveThermogenesisMode,
-    calcDeps,
-    calculateTargetForGoal,
-    isTrainingDay,
-    refSteps,
-    resolvedGoals,
-    selectedGoal,
-    tefContext,
-  ]);
-
-  const currentTargetCalories =
-    goalRows.find((row) => row.isCurrent)?.targetCalories ?? 0;
-
-  const formatEnergyValue = useCallback(
-    (v) => units.energy.value(Math.round(v)),
-    [units.energy]
-  );
-
-  const activeHighlightKey = expandedGoalKey ?? selectedGoal;
-
-  return (
-    <section
-      aria-label="Target Comparison"
-      className="bg-surface rounded-2xl p-4 md:p-5 border border-border shadow-lg"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <Layers
-            className="text-accent-blue shrink-0"
-            size={20}
-            aria-hidden="true"
-          />
-          <div className="min-w-0">
-            <h2 className="text-lg font-bold text-foreground leading-tight truncate">
-              Target Comparison
-            </h2>
-            <p className="text-muted text-sm leading-snug">
-              Across goals · {dayLabel}
-            </p>
-          </div>
-        </div>
-
-        <motion.button
-          type="button"
-          whileTap={reduceMotion ? undefined : { scale: 0.96 }}
-          onClick={() =>
-            onOpenBreakdown?.({
-              steps: refSteps,
-              tefContext,
-              adaptiveThermogenesisContext: {
-                mode: adaptiveThermogenesisMode,
-              },
-            })
-          }
-          className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-accent-blue/25 bg-accent-blue/10 px-3 py-1 text-xs font-semibold text-accent-blue tabular-nums transition-colors focus-ring md:hover:bg-accent-blue/20"
-          aria-label={`View breakdown at ${refBadgeLabel}`}
-        >
-          <span>At {refBadgeLabel}</span>
-          <Info size={13} aria-hidden="true" />
-        </motion.button>
-      </div>
-
-      <ul
-        className="space-y-1.5"
-        style={{ overflowAnchor: 'none' }}
-        aria-label="Calorie targets across goals"
-      >
-        {goalRows.map((row) => {
-          const isExpanded = expandedGoalKey === row.goalKey;
-          const isHighlighted = activeHighlightKey === row.goalKey;
-          const deltaVsCurrent = Math.round(
-            row.targetCalories - currentTargetCalories
-          );
-          const weeklyRate = formatWeeklyRate(row.difference, units.bodyWeight);
-
-          return (
-            <li
-              key={row.goalKey}
-              className={`rounded-xl border transition-colors duration-200 overflow-hidden ${
-                isHighlighted
-                  ? 'border-accent-blue/40 bg-surface-highlight/70'
-                  : 'border-border/35 bg-surface-highlight/25 md:hover:bg-surface-highlight/45'
-              }`}
-            >
-              <button
-                type="button"
-                aria-expanded={isExpanded}
-                onClick={() =>
-                  setExpandedGoalKey((prev) =>
-                    prev === row.goalKey ? null : row.goalKey
-                  )
-                }
-                className="w-full text-left px-3 py-2 active:scale-100! transition-colors focus-ring"
-              >
-                <div className="flex items-center justify-between gap-2.5">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span
-                      className={`h-2.5 w-2.5 rounded-full shrink-0 ${row.dotClass}`}
-                      aria-hidden="true"
-                    />
-                    <span className="text-base font-semibold text-foreground truncate">
-                      {row.label}
-                    </span>
-                    {row.isCurrent && (
-                      <span className="shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full border border-accent-blue/25 bg-accent-blue/10 text-accent-blue leading-none">
-                        Current
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0 tabular-nums whitespace-nowrap">
-                    <span className="text-sm text-muted">
-                      {row.difference === 0
-                        ? 'TDEE'
-                        : units.energy.value(row.difference, { signed: true })}
-                    </span>
-                    <span className="text-base font-bold text-foreground text-right">
-                      <AnimatedNumber
-                        value={row.targetCalories}
-                        format={formatEnergyValue}
-                      />{' '}
-                      <span className="text-xs font-medium text-muted">
-                        {units.energy.unit}
-                      </span>
-                    </span>
-                    <span
-                      className={`text-muted/70 flex items-center ${
-                        reduceMotion
-                          ? ''
-                          : 'transition-transform duration-200 ease-out'
-                      } ${isExpanded ? 'rotate-180' : 'rotate-0'}`}
-                      aria-hidden="true"
-                    >
-                      <ChevronDown size={15} />
-                    </span>
-                  </div>
-                </div>
-              </button>
-
-              <CollapsibleSection expanded={isExpanded}>
-                <div className="mx-3 mb-2 pt-2 border-t border-border/40 flex flex-wrap items-center justify-between gap-2 text-sm text-muted tabular-nums">
-                  <span>{weeklyRate}</span>
-                  <span>
-                    {row.isCurrent
-                      ? 'Active goal'
-                      : deltaVsCurrent === 0
-                        ? 'Same as current'
-                        : `${units.energy.format(deltaVsCurrent, { signed: true })}/day vs current`}
-                  </span>
-                </div>
-              </CollapsibleSection>
-            </li>
-          );
-        })}
-      </ul>
     </section>
   );
 });
