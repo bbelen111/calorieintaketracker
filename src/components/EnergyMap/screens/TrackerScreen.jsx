@@ -252,10 +252,12 @@ export const TrackerScreen = memo(function TrackerScreen({
   const [pendingFoodDelete, setPendingFoodDelete] = useState(null);
   const [pendingMealDelete, setPendingMealDelete] = useState(null);
   const todayKey = getTodayDate();
+  const todayWeekStartKey = toDateKey(getWeekStartDate(todayKey));
   const weekStartKey = useMemo(() => {
     const start = getWeekStartDate(selectedDate);
     return toDateKey(start);
   }, [selectedDate]);
+  const canGoNextWeek = weekStartKey < todayWeekStartKey;
   const weekDates = useMemo(() => {
     const start = getWeekStartDate(selectedDate);
     return Array.from({ length: 7 }, (_, index) => {
@@ -529,10 +531,12 @@ export const TrackerScreen = memo(function TrackerScreen({
   };
 
   const changeDateBy = (offset) => {
+    if (offset > 0 && !canGoNextWeek) return;
     const base = selectedDate || getTodayDate();
     const date = new Date(base + 'T00:00:00Z');
     date.setUTCDate(date.getUTCDate() + offset);
-    const iso = formatDateKeyUtc(date);
+    const rawIso = formatDateKeyUtc(date);
+    const iso = offset > 0 && rawIso > todayKey ? todayKey : rawIso;
     setWeekSlideDirection(offset >= 0 ? 1 : -1);
     if (typeof onSelectedDateChange === 'function') {
       onSelectedDateChange(iso);
@@ -842,6 +846,7 @@ export const TrackerScreen = memo(function TrackerScreen({
                 type="button"
                 className="h-6 rounded-sm transition-colors flex items-center"
                 title="Previous week"
+                aria-label="Previous week"
               >
                 <div>
                   <ChevronLeft className="text-muted" size={20} />
@@ -872,7 +877,12 @@ export const TrackerScreen = memo(function TrackerScreen({
               <button
                 onClick={() => changeDateBy(7)}
                 type="button"
-                className="h-6 rounded-sm transition-colors flex items-center"
+                disabled={!canGoNextWeek}
+                aria-disabled={!canGoNextWeek}
+                aria-label="Next week"
+                className={`h-6 rounded-sm transition-colors flex items-center ${
+                  canGoNextWeek ? '' : 'opacity-40 cursor-default'
+                }`}
                 title="Next week"
               >
                 <div>
@@ -892,6 +902,7 @@ export const TrackerScreen = memo(function TrackerScreen({
                 {weekDates.map((weekDate) => {
                   const isSelected = weekDate.key === selectedDate;
                   const isToday = weekDate.key === todayKey;
+                  const isFuture = weekDate.key > todayKey;
                   const hasEntries = hasEntriesForDate(weekDate.key);
                   const isSunday = weekDate.weekday === 'Sun';
                   const progress = weekProgress[weekDate.key];
@@ -899,20 +910,25 @@ export const TrackerScreen = memo(function TrackerScreen({
                     <button
                       key={`week-${weekDate.key}`}
                       type="button"
+                      disabled={isFuture}
+                      aria-disabled={isFuture}
                       onClick={() => {
+                        if (isFuture) return;
                         if (typeof onSelectedDateChange === 'function') {
                           onSelectedDateChange(weekDate.key);
                         } else {
                           setInternalSelectedDate(weekDate.key);
                         }
                       }}
-                      className={`relative flex flex-col items-center justify-center rounded-xl border py-2 text-[15px] font-semibold transition-all active:scale-95 focus-ring shadow-xs ${
-                        isSelected
-                          ? 'bg-primary border-accent-blue text-primary-foreground'
-                          : 'bg-surface-highlight/60 border-border/50 text-foreground/80 md:hover:bg-surface-highlight/70'
+                      className={`relative flex flex-col items-center justify-center rounded-xl border py-2 text-[15px] font-semibold transition-all focus-ring ${
+                        isFuture
+                          ? 'bg-surface-highlight/20 border-border/30 text-muted/70 cursor-default'
+                          : isSelected
+                            ? 'bg-primary border-accent-blue text-primary-foreground active:scale-95 shadow-xs'
+                            : 'bg-surface-highlight/60 border-border/50 text-foreground/80 md:hover:bg-surface-highlight/70 active:scale-95 shadow-xs'
                       } ${isToday && !isSelected ? 'ring-1 ring-accent-blue/70' : ''}`}
                     >
-                      {progress != null && (
+                      {!isFuture && progress != null && (
                         <HeroProgressOutline
                           progress={progress}
                           radius={DATE_RIM_RADIUS_PX}
@@ -922,7 +938,7 @@ export const TrackerScreen = memo(function TrackerScreen({
                           }
                         />
                       )}
-                      {hasEntries && (
+                      {!isFuture && hasEntries && (
                         <span
                           aria-hidden="true"
                           data-testid="tracker-week-entry-dot"
@@ -934,7 +950,7 @@ export const TrackerScreen = memo(function TrackerScreen({
                         />
                       )}
                       <span
-                        className={`text-[10px] ${isSunday && !isSelected ? 'text-accent-red' : ''}`}
+                        className={`text-[10px] ${isSunday && !isSelected && !isFuture ? 'text-accent-red' : ''}`}
                       >
                         {weekDate.weekday}
                       </span>

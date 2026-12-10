@@ -214,6 +214,17 @@ describe('TrackerScreen card header day', () => {
 describe('TrackerScreen week strip', () => {
   const dateButton = (weekday) => screen.getByText(weekday).closest('button');
 
+  beforeEach(() => {
+    MotionGlobalConfig.skipAnimations = true;
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 27, 12));
+  });
+
+  afterEach(() => {
+    MotionGlobalConfig.skipAnimations = false;
+    vi.useRealTimers();
+  });
+
   it('places the entry indicator dot in the top right only on days with entries', () => {
     renderScreen({
       selectedDate: '2026-11-27',
@@ -264,6 +275,92 @@ describe('TrackerScreen week strip', () => {
     expect(
       wedBtn.querySelector('[data-testid="tracker-week-entry-dot"]')
     ).toBeNull();
+  });
+
+  it('greys out future dates, omits their dots, and blocks clicking them', () => {
+    const onSelectedDateChange = vi.fn();
+    renderScreen({
+      selectedDate: '2026-11-27',
+      onSelectedDateChange,
+      nutritionData: {
+        '2026-11-28': {
+          lunch: [
+            {
+              id: 3,
+              name: 'Future meal',
+              calories: 400,
+              protein: 0,
+              carbs: 0,
+              fats: 0,
+            },
+          ],
+        },
+      },
+    });
+
+    const satBtn = dateButton('Sat');
+    expect(satBtn).toBeDisabled();
+    expect(satBtn).toHaveAttribute('aria-disabled', 'true');
+    expect(satBtn).toHaveClass(
+      'bg-surface-highlight/20',
+      'border-border/30',
+      'text-muted/70',
+      'cursor-default'
+    );
+    expect(satBtn).not.toHaveClass('opacity-50');
+    expect(
+      satBtn.querySelector('[data-testid="tracker-week-entry-dot"]')
+    ).toBeNull();
+
+    fireEvent.click(satBtn);
+    expect(onSelectedDateChange).not.toHaveBeenCalled();
+
+    fireEvent.click(dateButton('Thu'));
+    expect(onSelectedDateChange).toHaveBeenCalledWith('2026-11-26');
+  });
+
+  it('ignores future date clicks in uncontrolled mode', () => {
+    renderScreen();
+
+    const satBtn = dateButton('Sat');
+    expect(satBtn).toBeDisabled();
+    fireEvent.click(satBtn);
+
+    expect(screen.getByTestId('tracker-intake-day')).toHaveTextContent(
+      'Today’s intake'
+    );
+  });
+
+  it('disables the Next week button on the current week and clamps week jumps to today', () => {
+    const onSelectedDateChange = vi.fn();
+    const view = renderScreen({
+      selectedDate: '2026-11-27',
+      onSelectedDateChange,
+    });
+
+    const nextWeekBtn = screen.getByRole('button', { name: 'Next week' });
+    expect(nextWeekBtn).toBeDisabled();
+    expect(nextWeekBtn).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(nextWeekBtn);
+    expect(onSelectedDateChange).not.toHaveBeenCalled();
+
+    view.rerender(
+      <TrackerScreen
+        nutritionData={{}}
+        calorieTargetCalories={2500}
+        calorieTargetLabel="Maintenance"
+        onOpenMacroPicker={vi.fn()}
+        selectedDate="2026-11-21"
+        onSelectedDateChange={onSelectedDateChange}
+      />
+    );
+
+    const enabledNextWeekBtn = screen.getByRole('button', {
+      name: 'Next week',
+    });
+    expect(enabledNextWeekBtn).not.toBeDisabled();
+    fireEvent.click(enabledNextWeekBtn);
+    expect(onSelectedDateChange).toHaveBeenCalledWith('2026-11-27');
   });
 });
 

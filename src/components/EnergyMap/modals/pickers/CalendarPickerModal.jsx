@@ -132,34 +132,38 @@ const CalendarHeatmap = ({
       switch (e.key) {
         case 'ArrowLeft':
           e.preventDefault();
-          newDate.setDate(currentDate.getDate() - 1);
+          newDate.setUTCDate(currentDate.getUTCDate() - 1);
           break;
         case 'ArrowRight':
           e.preventDefault();
-          newDate.setDate(currentDate.getDate() + 1);
+          newDate.setUTCDate(currentDate.getUTCDate() + 1);
           break;
         case 'ArrowUp':
           e.preventDefault();
-          newDate.setDate(currentDate.getDate() - 7);
+          newDate.setUTCDate(currentDate.getUTCDate() - 7);
           break;
         case 'ArrowDown':
           e.preventDefault();
-          newDate.setDate(currentDate.getDate() + 7);
+          newDate.setUTCDate(currentDate.getUTCDate() + 7);
           break;
-        case 'Enter':
+        case 'Enter': {
           e.preventDefault();
-          if (focusedDate) {
+          const focusedCell = calendarData.find(
+            (day) => day.date === focusedDate
+          );
+          if (focusedCell && !focusedCell.isGhost && !focusedCell.isFuture) {
             onKeyboardSelect(focusedDate);
           }
           return;
+        }
         default:
           return;
       }
 
       const newDateStr = formatDateKeyUtc(newDate);
-      // Check if the new date is in the current view
-      const isInView = calendarData.some((day) => day.date === newDateStr);
-      if (isInView) {
+      // Check if the new date is in the current view and selectable
+      const targetDay = calendarData.find((day) => day.date === newDateStr);
+      if (targetDay && !targetDay.isGhost && !targetDay.isFuture) {
         setFocusedDate(newDateStr);
       }
     };
@@ -168,12 +172,15 @@ const CalendarHeatmap = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [focusedDate, calendarData, onKeyboardSelect]);
 
-  const getStatusColor = (date, isGhost, hasEntries) => {
+  const getStatusColor = (date, isGhost, isFuture, hasEntries) => {
     const isSelected = date === selectedDate;
     const isFocused = date === focusedDate;
 
     if (isGhost) {
-      return 'bg-surface/30 border-border/30 cursor-default';
+      return 'bg-surface/30 border-border/25 cursor-default';
+    }
+    if (isFuture) {
+      return 'bg-surface-highlight/30 border-border/55 cursor-default';
     }
     if (isSelected) {
       return 'bg-accent-blue border-accent-blue/70 ring-2 ring-accent-blue/40 shadow-lg';
@@ -238,6 +245,8 @@ const CalendarHeatmap = ({
                   // Only show macro insights if there is data for the day
                   const hasData = day.hasEntries;
                   const isGhost = day.isGhost;
+                  const isFuture = Boolean(day.isFuture);
+                  const isDisabled = isGhost || isFuture;
 
                   // Get month abbreviation for ghost cells
                   const ghostMonthAbbr = isGhost
@@ -245,36 +254,49 @@ const CalendarHeatmap = ({
                         new Date(day.date + 'T00:00:00Z').getUTCMonth()
                       ].slice(0, 3)
                     : '';
+                  const dateLabel = new Date(
+                    day.date + 'T00:00:00Z'
+                  ).toLocaleDateString();
 
                   return (
                     <motion.button
                       key={day.date}
                       type="button"
-                      onClick={() => !isGhost && handleDateClick(day.date)}
-                      onMouseEnter={() => !isGhost && setFocusedDate(day.date)}
-                      whileHover={!isGhost ? { scale: 1.05 } : {}}
-                      whileTap={!isGhost ? { scale: 0.98 } : {}}
+                      onClick={() => !isDisabled && handleDateClick(day.date)}
+                      onMouseEnter={() =>
+                        !isDisabled && setFocusedDate(day.date)
+                      }
+                      whileHover={!isDisabled ? { scale: 1.05 } : {}}
+                      whileTap={!isDisabled ? { scale: 0.98 } : {}}
                       transition={{ duration: 0.15 }}
-                      disabled={isGhost}
-                      className={`aspect-square rounded-lg border-2 flex flex-col items-center justify-center text-xs font-bold transition-colors relative ${getStatusColor(day.date, isGhost, hasData)}`}
+                      disabled={isDisabled}
+                      className={`aspect-square rounded-lg border-2 flex flex-col items-center justify-center text-xs font-bold transition-colors relative ${getStatusColor(day.date, isGhost, isFuture, hasData)}`}
                       aria-label={
                         isGhost
-                          ? `${new Date(day.date + 'T00:00:00Z').toLocaleDateString()} (outside current month)`
-                          : `Preview ${new Date(day.date + 'T00:00:00Z').toLocaleDateString()}${hasData ? ' (has entries)' : ''}`
+                          ? `${dateLabel} (outside current month)`
+                          : isFuture
+                            ? `${dateLabel} (future date, unavailable)`
+                            : `Preview ${dateLabel}${hasData ? ' (has entries)' : ''}`
                       }
                       aria-pressed={day.date === selectedDate}
-                      aria-disabled={isGhost}
+                      aria-disabled={isDisabled}
                     >
-                      {hasData && !isGhost && (
+                      {hasData && !isGhost && !isFuture && (
                         <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-accent-blue" />
                       )}
                       <span
-                        className={`text-sm font-bold ${isGhost ? 'text-muted' : 'text-foreground'}`}
+                        className={`text-sm font-bold ${
+                          isGhost
+                            ? 'text-muted/45'
+                            : isFuture
+                              ? 'text-muted/75'
+                              : 'text-foreground'
+                        }`}
                       >
                         {dayNum}
                       </span>
                       {isGhost && (
-                        <span className="text-muted text-[8px] font-medium absolute bottom-1">
+                        <span className="text-muted/45 text-[8px] font-medium absolute bottom-1">
                           {ghostMonthAbbr}
                         </span>
                       )}
@@ -338,7 +360,12 @@ export const CalendarPickerModal = ({
   }
   const dayPanelDate = previewDate ?? lastPreviewDate;
 
-  const todayStr = useMemo(() => getTodayDateKey(), []);
+  const todayStr = getTodayDateKey();
+  const [todayYear, todayMonthOneBased] = todayStr.split('-').map(Number);
+  const todayMonth = todayMonthOneBased - 1;
+  const canGoNextMonth =
+    currentYear < todayYear ||
+    (currentYear === todayYear && currentMonth < todayMonth);
 
   // Generate year range dynamically based on selected year (4 years before, current, 3 years after)
   const yearRange = useMemo(() => {
@@ -452,6 +479,7 @@ export const CalendarPickerModal = ({
           hasEntries: false,
           isGhost: true,
           isPrevMonth: true,
+          isFuture: dateStr > todayStr,
         });
       }
     }
@@ -471,6 +499,7 @@ export const CalendarPickerModal = ({
         dayOfWeek: date.getUTCDay(),
         hasEntries,
         isGhost: false,
+        isFuture: dateStr > todayStr,
       });
     }
 
@@ -489,27 +518,29 @@ export const CalendarPickerModal = ({
           hasEntries: false,
           isGhost: true,
           isNextMonth: true,
+          isFuture: dateStr > todayStr,
         });
       }
     }
 
     return data;
-  }, [currentMonth, currentYear, nutritionData]);
+  }, [currentMonth, currentYear, nutritionData, todayStr]);
 
   // Toggle preview: tapping the previewed day again deselects it and the
   // bottom panel returns to the Monthly Average card.
   const handleDayClick = (date) => {
+    if (!date || date > todayStr) return;
     setPreviewDate((prev) => (prev === date ? null : date));
   };
 
   const handleSelectPreviewedDay = () => {
-    if (dayPanelDate) {
-      onSelectDate(dayPanelDate);
-      onClose();
-    }
+    if (!dayPanelDate || dayPanelDate > todayStr) return;
+    onSelectDate(dayPanelDate);
+    onClose();
   };
 
   const handleKeyboardSelect = (date) => {
+    if (!date || date > todayStr) return;
     onSelectDate(date);
     onClose();
   };
@@ -531,6 +562,7 @@ export const CalendarPickerModal = ({
   };
 
   const handleNextMonth = () => {
+    if (!canGoNextMonth) return;
     setSlideDirection(1);
     if (currentMonth === 11) {
       changeMonth(0, currentYear + 1);
@@ -540,12 +572,23 @@ export const CalendarPickerModal = ({
   };
 
   const handleMonthSelect = (month) => {
+    if (
+      currentYear > todayYear ||
+      (currentYear === todayYear && month > todayMonth)
+    ) {
+      return;
+    }
     changeMonth(month, currentYear);
     setShowMonthPicker(false);
   };
 
   const handleYearSelect = (year) => {
-    changeMonth(currentMonth, year);
+    if (year > todayYear) return;
+    const nextMonth =
+      year === todayYear && currentMonth > todayMonth
+        ? todayMonth
+        : currentMonth;
+    changeMonth(nextMonth, year);
     setShowYearPicker(false);
   };
 
@@ -653,7 +696,7 @@ export const CalendarPickerModal = ({
     const isLeftSwipe = distance > minSwipeDistance;
     const isRightSwipe = distance < -minSwipeDistance;
 
-    if (isLeftSwipe) {
+    if (isLeftSwipe && canGoNextMonth) {
       handleNextMonth();
     } else if (isRightSwipe) {
       handlePrevMonth();
@@ -751,9 +794,15 @@ export const CalendarPickerModal = ({
               <motion.button
                 type="button"
                 onClick={handleNextMonth}
-                whileHover={{ scale: 1.05, x: 2 }}
-                whileTap={{ scale: 0.95 }}
-                className="p-2 bg-surface-highlight md:hover:bg-surface text-foreground rounded-lg transition-colors"
+                disabled={!canGoNextMonth}
+                aria-disabled={!canGoNextMonth}
+                whileHover={canGoNextMonth ? { scale: 1.05, x: 2 } : {}}
+                whileTap={canGoNextMonth ? { scale: 0.95 } : {}}
+                className={`p-2 rounded-lg transition-colors ${
+                  canGoNextMonth
+                    ? 'bg-surface-highlight md:hover:bg-surface text-foreground'
+                    : 'bg-surface-highlight/45 text-muted/70 cursor-default'
+                }`}
                 aria-label="Next month"
               >
                 <ChevronRight size={20} />
@@ -780,22 +829,31 @@ export const CalendarPickerModal = ({
                       transition={{ duration: 0.2 }}
                       className="pointer-events-auto grid grid-cols-3 gap-2 p-1 bg-surface rounded-lg border-2 border-border shadow-2xl w-64"
                     >
-                      {monthNames.map((month, index) => (
-                        <motion.button
-                          key={month}
-                          type="button"
-                          onClick={() => handleMonthSelect(index)}
-                          whileHover={{ scale: 1.05 }}
-                          whileTap={{ scale: 0.95 }}
-                          className={`px-3 py-2 rounded font-semibold transition-colors text-sm whitespace-nowrap ${
-                            index === currentMonth
-                              ? 'text-primary-foreground bg-primary'
-                              : 'text-foreground md:hover:bg-surface'
-                          }`}
-                        >
-                          {month.slice(0, 3)}
-                        </motion.button>
-                      ))}
+                      {monthNames.map((month, index) => {
+                        const isFutureMonth =
+                          currentYear > todayYear ||
+                          (currentYear === todayYear && index > todayMonth);
+                        return (
+                          <motion.button
+                            key={month}
+                            type="button"
+                            disabled={isFutureMonth}
+                            aria-disabled={isFutureMonth}
+                            onClick={() => handleMonthSelect(index)}
+                            whileHover={!isFutureMonth ? { scale: 1.05 } : {}}
+                            whileTap={!isFutureMonth ? { scale: 0.95 } : {}}
+                            className={`px-3 py-2 rounded font-semibold transition-colors text-sm whitespace-nowrap ${
+                              isFutureMonth
+                                ? 'text-muted/60 cursor-default'
+                                : index === currentMonth
+                                  ? 'text-primary-foreground bg-primary'
+                                  : 'text-foreground md:hover:bg-surface'
+                            }`}
+                          >
+                            {month.slice(0, 3)}
+                          </motion.button>
+                        );
+                      })}
                     </motion.div>
                   </div>
                 </>
@@ -822,22 +880,29 @@ export const CalendarPickerModal = ({
                       transition={{ duration: 0.2 }}
                       className="pointer-events-auto grid grid-cols-4 gap-1.5 p-1 bg-surface rounded-lg border-2 border-border shadow-2xl w-56"
                     >
-                      {yearRange.map((year) => (
-                        <motion.button
-                          key={year}
-                          type="button"
-                          onClick={() => handleYearSelect(year)}
-                          whileHover={{ scale: 1.05 }}
-                          whileTap={{ scale: 0.95 }}
-                          className={`px-2 py-3 rounded font-semibold transition-colors text-sm ${
-                            year === currentYear
-                              ? 'bg-primary text-primary-foreground'
-                              : 'text-foreground md:hover:bg-surface'
-                          }`}
-                        >
-                          {year}
-                        </motion.button>
-                      ))}
+                      {yearRange.map((year) => {
+                        const isFutureYear = year > todayYear;
+                        return (
+                          <motion.button
+                            key={year}
+                            type="button"
+                            disabled={isFutureYear}
+                            aria-disabled={isFutureYear}
+                            onClick={() => handleYearSelect(year)}
+                            whileHover={!isFutureYear ? { scale: 1.05 } : {}}
+                            whileTap={!isFutureYear ? { scale: 0.95 } : {}}
+                            className={`px-2 py-3 rounded font-semibold transition-colors text-sm ${
+                              isFutureYear
+                                ? 'text-muted/60 cursor-default'
+                                : year === currentYear
+                                  ? 'bg-primary text-primary-foreground'
+                                  : 'text-foreground md:hover:bg-surface'
+                            }`}
+                          >
+                            {year}
+                          </motion.button>
+                        );
+                      })}
                     </motion.div>
                   </div>
                 </>

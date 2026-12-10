@@ -5062,8 +5062,19 @@ export const EnergyMapCalculator = () => {
     nutritionData,
   ]);
 
+  const handleSelectTrackerDate = useCallback((nextDate) => {
+    const todayKey = getTodayDateString();
+    if (!nextDate || nextDate > todayKey) {
+      return;
+    }
+    setTrackerSelectedDate(nextDate);
+  }, []);
+
   const handleManageDailyLogNutrition = useCallback(() => {
-    setTrackerSelectedDate(dailyLogDate || getTodayDateString());
+    const todayKey = getTodayDateString();
+    const targetDate =
+      dailyLogDate && dailyLogDate <= todayKey ? dailyLogDate : todayKey;
+    setTrackerSelectedDate(targetDate);
     dailyLogModal.requestClose();
     goToScreen(trackerIndex);
   }, [dailyLogDate, dailyLogModal, goToScreen, trackerIndex]);
@@ -5364,7 +5375,7 @@ export const EnergyMapCalculator = () => {
         calendarModal={calendarPickerModal}
         onOpenCalorieStats={openCalorieStatsTracker}
         selectedDate={trackerSelectedDate}
-        onSelectedDateChange={setTrackerSelectedDate}
+        onSelectedDateChange={handleSelectTrackerDate}
         calorieTargetLabel={selectedCalorieTargetData.label}
         calorieTargetCalories={selectedCalorieTargetData.targetCalories}
         onTargetToleranceKcal={userData.onTargetToleranceKcal}
@@ -6506,7 +6517,7 @@ export const EnergyMapCalculator = () => {
             isOpen={calendarPickerModal.isOpen}
             isClosing={calendarPickerModal.isClosing}
             onClose={calendarPickerModal.requestClose}
-            onSelectDate={setTrackerSelectedDate}
+            onSelectDate={handleSelectTrackerDate}
             onOpenStats={openCalorieStatsTracker}
             nutritionData={nutritionData}
             dailySnapshots={userData.dailySnapshots ?? {}}

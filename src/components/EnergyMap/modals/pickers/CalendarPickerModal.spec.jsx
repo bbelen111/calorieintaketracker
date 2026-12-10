@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getTodayDateKey } from '../../../../utils/data/dateKeys';
 import { CalendarPickerModal } from './CalendarPickerModal';
@@ -148,43 +148,82 @@ describe('CalendarPickerModal on-target indicators', () => {
     ).toBeInTheDocument();
   });
 
-  it('judges today against liveTargetCalories and leaves future dates unjudged', () => {
-    const todayKey = getTodayDateKey();
-    const [yearStr, monthStr, dayStr] = todayKey.split('-');
-    const year = Number(yearStr);
-    const monthIndex = Number(monthStr) - 1;
-    const todayDay = Number(dayStr);
-    const daysInMonth = new Date(
-      Date.UTC(year, monthIndex + 1, 0)
-    ).getUTCDate();
-    const hasFutureDayInMonth = todayDay < daysInMonth;
-    const futureDay = hasFutureDayInMonth ? todayDay + 1 : null;
-    const futureKey = futureDay
-      ? `${yearStr}-${monthStr}-${String(futureDay).padStart(2, '0')}`
-      : null;
+  it('judges today against liveTargetCalories and disables future dates', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 15, 12));
+    try {
+      const todayKey = getTodayDateKey();
+      const [yearStr, monthStr, dayStr] = todayKey.split('-');
+      const year = Number(yearStr);
+      const monthIndex = Number(monthStr) - 1;
+      const todayDay = Number(dayStr);
+      const futureDay = todayDay + 1;
+      const futureKey = `${yearStr}-${monthStr}-${String(futureDay).padStart(2, '0')}`;
+      const onSelectDate = vi.fn();
 
-    renderModal({
-      currentYear: year,
-      currentMonth: monthIndex,
-      selectedDate: todayKey,
-      dailySnapshots: {},
-      liveTargetCalories: 2200,
-      nutritionData: {
-        [todayKey]: mealEntry(600),
-        ...(futureKey ? { [futureKey]: mealEntry(2200) } : {}),
-      },
-    });
+      renderModal({
+        currentYear: year,
+        currentMonth: monthIndex,
+        selectedDate: todayKey,
+        onSelectDate,
+        dailySnapshots: {},
+        liveTargetCalories: 2200,
+        nutritionData: {
+          [todayKey]: mealEntry(600),
+          [futureKey]: mealEntry(2200),
+        },
+      });
 
-    clickCalendarDay(todayDay);
-    expect(screen.getByText(/Target 2,100 – 2,300 kcal/)).toBeInTheDocument();
-    expect(screen.getByText(/· 1,500 under/)).toHaveClass(
-      'text-accent-emerald'
-    );
-    expect(screen.getByText('In progress')).toBeInTheDocument();
+      clickCalendarDay(todayDay);
+      expect(screen.getByText(/Target 2,100 – 2,300 kcal/)).toBeInTheDocument();
+      expect(screen.getByText(/· 1,500 under/)).toHaveClass(
+        'text-accent-emerald'
+      );
+      expect(screen.getByText('In progress')).toBeInTheDocument();
 
-    if (futureDay) {
-      clickCalendarDay(futureDay);
-      expect(screen.queryByText(/Target /)).not.toBeInTheDocument();
+      const futureCell = screen
+        .getAllByRole('button')
+        .find(
+          (btn) =>
+            btn
+              .getAttribute('aria-label')
+              ?.includes('future date, unavailable') &&
+            btn.textContent.trim() === String(futureDay)
+        );
+      expect(futureCell).toBeDefined();
+      expect(futureCell).toBeDisabled();
+      expect(futureCell).toHaveAttribute('aria-disabled', 'true');
+      expect(futureCell).toHaveClass(
+        'bg-surface-highlight/30',
+        'border-border/55',
+        'cursor-default'
+      );
+      expect(futureCell).not.toHaveClass('opacity-50');
+      expect(futureCell.querySelector('span.text-sm')).toHaveClass(
+        'text-muted/75'
+      );
+      expect(futureCell.querySelector('span.bg-accent-blue')).toBeNull();
+
+      const ghostCell = screen
+        .getAllByRole('button')
+        .find((btn) =>
+          btn.getAttribute('aria-label')?.includes('outside current month')
+        );
+      expect(ghostCell).toBeDefined();
+      expect(ghostCell).toHaveClass(
+        'bg-surface/30',
+        'border-border/25',
+        'cursor-default'
+      );
+      expect(ghostCell.querySelector('span.text-sm')).toHaveClass(
+        'text-muted/45'
+      );
+
+      fireEvent.click(futureCell);
+      expect(screen.getByText('In progress')).toBeInTheDocument();
+      expect(onSelectDate).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
     }
   });
 
@@ -218,5 +257,101 @@ describe('CalendarPickerModal on-target indicators', () => {
     fireEvent.click(statsButton);
 
     expect(onOpenStats).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('CalendarPickerModal future-date & navigation guards', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 15, 12));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('prevents keyboard navigation onto or selecting a future date', () => {
+    const onSelectDate = vi.fn();
+    renderModal({
+      currentYear: 2026,
+      currentMonth: 10,
+      selectedDate: '2026-11-15',
+      onSelectDate,
+      nutritionData: {},
+      dailySnapshots: {},
+    });
+
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    fireEvent.keyDown(window, { key: 'Enter' });
+
+    expect(onSelectDate).toHaveBeenCalledTimes(1);
+    expect(onSelectDate).toHaveBeenCalledWith('2026-11-15');
+  });
+
+  it('disables Next month on the current month while keeping Previous month active', () => {
+    const onMonthChange = vi.fn();
+    renderModal({
+      currentYear: 2026,
+      currentMonth: 10,
+      selectedDate: '2026-11-15',
+      onMonthChange,
+      nutritionData: {},
+      dailySnapshots: {},
+    });
+
+    const nextBtn = screen.getByRole('button', { name: 'Next month' });
+    const prevBtn = screen.getByRole('button', { name: 'Previous month' });
+
+    expect(nextBtn).toBeDisabled();
+    expect(nextBtn).toHaveAttribute('aria-disabled', 'true');
+    expect(nextBtn).toHaveClass(
+      'bg-surface-highlight/45',
+      'text-muted/70',
+      'cursor-default'
+    );
+
+    fireEvent.click(nextBtn);
+    expect(onMonthChange).not.toHaveBeenCalled();
+
+    fireEvent.click(prevBtn);
+    expect(onMonthChange).toHaveBeenCalledWith(9, 2026);
+  });
+
+  it('disables and greys out future months and years in the pickers', () => {
+    const onMonthChange = vi.fn();
+    renderModal({
+      currentYear: 2026,
+      currentMonth: 10,
+      selectedDate: '2026-11-15',
+      onMonthChange,
+      nutritionData: {},
+      dailySnapshots: {},
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'November' }));
+    const decBtn = screen.getByRole('button', { name: 'Dec' });
+    expect(decBtn).toBeDisabled();
+    expect(decBtn).toHaveClass('text-muted/60', 'cursor-default');
+    fireEvent.click(decBtn);
+    expect(onMonthChange).not.toHaveBeenCalled();
+
+    const octBtn = screen.getByRole('button', { name: 'Oct' });
+    expect(octBtn).not.toBeDisabled();
+    fireEvent.click(octBtn);
+    expect(onMonthChange).toHaveBeenCalledWith(9, 2026);
+
+    onMonthChange.mockClear();
+
+    fireEvent.click(screen.getByRole('button', { name: '2026' }));
+    const year2027Btn = screen.getByRole('button', { name: '2027' });
+    expect(year2027Btn).toBeDisabled();
+    expect(year2027Btn).toHaveClass('text-muted/60', 'cursor-default');
+    fireEvent.click(year2027Btn);
+    expect(onMonthChange).not.toHaveBeenCalled();
+
+    const year2025Btn = screen.getByRole('button', { name: '2025' });
+    expect(year2025Btn).not.toBeDisabled();
+    fireEvent.click(year2025Btn);
+    expect(onMonthChange).toHaveBeenCalledWith(10, 2025);
   });
 });
