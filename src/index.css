@@ -284,6 +284,7 @@
        catches (dark themes only - on light themes a white highlight on a white
        card is invisible, so those set it transparent). */
     --card-sheen: 255 255 255 / 0.03;
+    --activity-glow-alpha: 0.14;
 
     /* Accent Colors - Dark */
     --accent-blue: 59 130 246; /* Blue 500 */
@@ -319,6 +320,7 @@
     --action-border: 30 64 175; /* Blue 700 (Darker for better contrast) */
     --surface-highlight-rgb: 226 232 240;
     --card-sheen: 255 255 255 / 0;
+    --activity-glow-alpha: 0.09;
 
     /* Accent Colors - Light (darker for contrast) */
     --accent-blue: 37 99 235; /* Blue 600 */
@@ -421,6 +423,7 @@
     --action-border: 154 52 18; /* Burnt orange */
     --surface-highlight-rgb: 254 235 207;
     --card-sheen: 255 255 255 / 0;
+    --activity-glow-alpha: 0.09;
 
     --accent-blue: 3 105 161; /* Sky 700 */
     --accent-blue-light: 186 230 253; /* Sky 200 */
@@ -949,6 +952,35 @@
     );
   }
 
+  .rounded-2xl.bg-surface.activity-hero-card {
+    background-image:
+      radial-gradient(
+        190px 140px at 0% 0%,
+        rgb(
+          var(--activity-glow, var(--accent-blue)) /
+            var(--activity-glow-alpha, 0.14)
+        ),
+        rgb(var(--activity-glow, var(--accent-blue)) / 0) 72%
+      ),
+      linear-gradient(
+        to bottom,
+        rgb(var(--card-sheen)),
+        rgb(255 255 255 / 0) 160px
+      );
+  }
+
+  .rounded-2xl.bg-surface.activity-hero-card-steps {
+    --activity-glow: var(--accent-green);
+  }
+
+  .rounded-2xl.bg-surface.activity-hero-card-workout {
+    --activity-glow: var(--accent-blue);
+  }
+
+  .rounded-2xl.bg-surface.activity-hero-card-cardio {
+    --activity-glow: var(--accent-red);
+  }
+
   /*
     Solid action buttons: a glassy top-light sheen plus a coloured under-glow.
     Scoped to <button> so fills, dots and progress bars that happen to use the
@@ -1427,8 +1459,7 @@
       0 4px 12px -3px rgb(var(--overlay-base) / 0.2);
   }
 
-  @supports (backdrop-filter: blur(1px)) or
-    (-webkit-backdrop-filter: blur(1px)) {
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
     .modal-content.notif-glass-popover {
       background-color: rgb(var(--surface) / 0.72);
     }
@@ -1449,8 +1480,7 @@
       0 4px 12px -3px rgb(var(--overlay-base) / 0.08);
   }
 
-  @supports (backdrop-filter: blur(1px)) or
-    (-webkit-backdrop-filter: blur(1px)) {
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
     .theme-light .modal-content.notif-glass-popover,
     .theme-dawn .modal-content.notif-glass-popover {
       background-color: rgb(var(--surface) / 0.84);
@@ -1505,8 +1535,7 @@
       0 18px 42px -12px rgb(var(--overlay-base) / 0.45);
   }
 
-  @supports (backdrop-filter: blur(1px)) or
-    (-webkit-backdrop-filter: blur(1px)) {
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
     .notif-glass-banner {
       background-color: rgb(var(--surface) / 0.74);
     }
@@ -1526,8 +1555,7 @@
       0 16px 36px -12px rgb(var(--overlay-base) / 0.16);
   }
 
-  @supports (backdrop-filter: blur(1px)) or
-    (-webkit-backdrop-filter: blur(1px)) {
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
     .theme-light .notif-glass-banner,
     .theme-dawn .notif-glass-banner {
       background-color: rgb(var(--surface) / 0.84);

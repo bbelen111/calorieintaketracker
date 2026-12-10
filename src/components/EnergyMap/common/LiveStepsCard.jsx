@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   AlertCircle,
+  ChartColumn,
   ChevronRight,
   Footprints,
   Info,
@@ -49,7 +50,10 @@ export const isStepCardVisible = ({
   );
 };
 
-const CalorieMapShortcutButton = ({ onOpenCalorieMap }) => {
+const CalorieMapShortcutButton = ({
+  onOpenCalorieMap,
+  roundedClass = 'rounded-lg',
+}) => {
   if (!onOpenCalorieMap) return null;
   return (
     <button
@@ -58,12 +62,92 @@ const CalorieMapShortcutButton = ({ onOpenCalorieMap }) => {
         e.stopPropagation();
         onOpenCalorieMap();
       }}
-      className="shrink-0 p-2 text-muted rounded-lg border border-border/60 bg-surface-highlight/40 transition-colors focus-ring md:hover:text-foreground md:hover:bg-border/60 active:scale-100!"
+      className={`shrink-0 p-2 text-muted ${roundedClass} border border-border/60 bg-surface-highlight/40 transition-colors focus-ring md:hover:text-foreground md:hover:bg-border/60 active:scale-100!`}
       aria-label="Open Calorie Map"
       title="Calorie Map"
     >
       <MapIcon size={18} aria-hidden="true" />
     </button>
+  );
+};
+
+const StepTrackerShortcutButton = ({ onOpenStepTracker }) => {
+  if (!onOpenStepTracker) return null;
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpenStepTracker();
+      }}
+      aria-label="Open step tracker"
+      title="Step tracker"
+      className="shrink-0 bg-primary text-primary-foreground px-3 py-2 rounded-xl flex items-center justify-center transition-all press-feedback focus-ring md:hover:brightness-110"
+    >
+      <ChartColumn size={18} aria-hidden="true" />
+    </button>
+  );
+};
+
+const ActivityStepsWeeklyStrip = ({ weeklySteps, stepGoal }) => {
+  if (!Array.isArray(weeklySteps?.days) || weeklySteps.days.length !== 7) {
+    return null;
+  }
+
+  let rightCaption = 'No steps this week';
+  if (weeklySteps.averageSteps > 0) {
+    rightCaption =
+      stepGoal > 0
+        ? `Avg ${weeklySteps.averageSteps.toLocaleString()}/d · ${weeklySteps.goalHitDays}/7 goal`
+        : `Avg ${weeklySteps.averageSteps.toLocaleString()}/d`;
+  }
+
+  return (
+    <div className="mt-3 flex items-center justify-between gap-3">
+      <div className="flex items-center gap-2 shrink-0">
+        <span className="text-xs font-medium text-muted/80 leading-none">
+          Last 7d
+        </span>
+        <div className="flex items-center gap-1.5">
+          {weeklySteps.days.map((day) => {
+            const heightPct =
+              day.steps > 0
+                ? Math.min(
+                    100,
+                    Math.max(
+                      25,
+                      Math.round((day.steps / weeklySteps.maxSteps) * 100)
+                    )
+                  )
+                : 0;
+
+            return (
+              <div
+                key={day.dateKey}
+                className={`w-2.5 h-4 rounded-[3px] overflow-hidden flex items-end ${
+                  day.isToday
+                    ? 'bg-surface-highlight'
+                    : 'bg-surface-highlight/55'
+                }`}
+                title={`${day.dateKey}: ${day.steps.toLocaleString()} steps`}
+              >
+                {day.steps > 0 && (
+                  <div
+                    className={`w-full rounded-[2px] transition-all duration-300 ${
+                      day.goalMet ? 'bg-accent-green' : 'bg-accent-green/60'
+                    }`}
+                    style={{ height: `${heightPct}%` }}
+                  />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <span className="text-sm text-muted tabular-nums truncate">
+        {rightCaption}
+      </span>
+    </div>
   );
 };
 
@@ -82,15 +166,22 @@ export const LiveStepsCard = ({
   onRefreshSteps,
   onOpenBreakdown,
   onOpenStepTracker,
+  onOpenStepTrackerShortcut = null,
   onOpenCalorieMap = null,
   showUnavailableFallback = false,
   fallbackStepCount = 0,
   fallbackStepCalories = 0,
+  fallbackDistanceKm = 0,
+  liveDistanceKm = 0,
+  liveStepCalories = 0,
+  weeklySteps = null,
   stepGoal = 10000,
+  variant = 'default',
   className = 'mb-4',
   footerActionLabel = null,
 }) => {
-  const { energy } = useUnits();
+  const { energy, distance } = useUnits();
+  const isActivityVariant = variant === 'activity';
   const isConnected = healthConnectStatus === HealthConnectStatus.CONNECTED;
   const isUnavailable =
     healthConnectStatus === HealthConnectStatus.UNAVAILABLE ||
@@ -115,12 +206,124 @@ export const LiveStepsCard = ({
 
     const steps = Math.max(0, Math.round(Number(fallbackStepCount) || 0));
     const stepBurn = Math.max(0, Math.round(Number(fallbackStepCalories) || 0));
+    const stepDistanceKm = Math.max(0, Number(fallbackDistanceKm) || 0);
     const handleFallbackKeyDown = (event) => {
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
         onOpenStepTracker?.();
       }
     };
+
+    if (isActivityVariant) {
+      const percent = stepGoal > 0 ? Math.round((steps / stepGoal) * 100) : 0;
+      const subtitle =
+        steps > 0
+          ? stepDistanceKm > 0
+            ? `≈ ${distance.format(stepDistanceKm, { digits: 1 })} · ${energy.value(stepBurn, { grouping: false })} ${energy.unit}`
+            : `≈ ${energy.value(stepBurn, { grouping: false })} ${energy.unit}`
+          : 'Log & track daily steps';
+
+      return (
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => onOpenStepTracker?.()}
+          onKeyDown={handleFallbackKeyDown}
+          className={`w-full bg-surface rounded-2xl p-5 border text-left md:hover:border-accent-green/40 transition-all focus-ring cursor-pointer active:scale-[0.99] shadow-lg activity-hero-card activity-hero-card-steps ${
+            isTarget ? 'border-accent-blue/40' : 'border-border'
+          } ${className}`}
+        >
+          <div className="flex items-start justify-between gap-3 mb-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <Footprints
+                className="text-accent-green shrink-0"
+                size={24}
+                aria-hidden="true"
+              />
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-foreground font-bold text-lg leading-tight">
+                    Today&apos;s Steps
+                  </h2>
+                  {isTarget && (
+                    <span className="shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full border border-accent-blue/25 bg-accent-blue/10 text-accent-blue leading-none">
+                      Active
+                    </span>
+                  )}
+                </div>
+                <p className="text-muted text-sm truncate mt-0.5 tabular-nums">
+                  {subtitle}
+                </p>
+              </div>
+            </div>
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="flex items-center gap-2 shrink-0"
+            >
+              <StepTrackerShortcutButton
+                onOpenStepTracker={onOpenStepTrackerShortcut}
+              />
+            </div>
+          </div>
+
+          <div className="flex items-baseline justify-between gap-3">
+            <p
+              className={`font-extrabold text-3xl tabular-nums leading-none ${
+                steps > 0 ? 'text-foreground' : 'text-muted/70'
+              }`}
+            >
+              {steps.toLocaleString()}
+              {stepGoal > 0 ? (
+                <span className="text-sm font-normal text-muted ml-1.5">
+                  / {stepGoal.toLocaleString()} steps
+                </span>
+              ) : (
+                <span className="text-sm font-normal text-muted ml-1.5">
+                  steps
+                </span>
+              )}
+            </p>
+            {stepGoal > 0 && (
+              <p
+                className={`text-sm font-semibold tabular-nums shrink-0 ${
+                  steps > 0 ? 'text-accent-green' : 'text-muted'
+                }`}
+              >
+                {percent}%
+              </p>
+            )}
+          </div>
+
+          {stepGoal > 0 && (
+            <div className="mt-3">
+              <div className="w-full bg-surface-highlight/80 rounded-full h-2 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-accent-green transition-all duration-300"
+                  style={{
+                    width: `${Math.min(100, (steps / stepGoal) * 100)}%`,
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
+          <ActivityStepsWeeklyStrip
+            weeklySteps={weeklySteps}
+            stepGoal={stepGoal}
+          />
+
+          <div className="flex items-center justify-between mt-3 pt-3 border-t border-border/50 gap-2">
+            <span className="text-muted text-xs">
+              {steps > 0 ? 'View history & log steps' : 'Log your first steps'}
+            </span>
+            <span className="inline-flex items-center gap-0.5 text-accent-blue text-xs font-medium shrink-0">
+              <span>{footerActionLabel ?? 'Steps hub'}</span>
+              <ChevronRight size={14} aria-hidden="true" />
+            </span>
+          </div>
+        </div>
+      );
+    }
 
     return (
       <div
@@ -216,13 +419,25 @@ export const LiveStepsCard = ({
   if (isNotInstalled) {
     return (
       <div
-        className={`bg-linear-to-br from-surface-highlight/80 to-surface/80 rounded-2xl p-5 border border-border/50 ${className}`}
+        className={`${
+          isActivityVariant
+            ? 'bg-surface rounded-2xl p-5 border border-border shadow-lg activity-hero-card activity-hero-card-steps'
+            : 'bg-linear-to-br from-surface-highlight/80 to-surface/80 rounded-2xl p-5 border border-border/50'
+        } ${className}`}
       >
         <div className="flex items-start justify-between gap-3 mb-3">
           <div className="flex items-center gap-3">
-            <div className="p-2 bg-accent-amber/20 rounded-xl">
-              <AlertCircle className="text-accent-amber" size={24} />
-            </div>
+            {isActivityVariant ? (
+              <AlertCircle
+                className="text-accent-amber shrink-0"
+                size={24}
+                aria-hidden="true"
+              />
+            ) : (
+              <div className="p-2 bg-accent-amber/20 rounded-xl">
+                <AlertCircle className="text-accent-amber" size={24} />
+              </div>
+            )}
             <div>
               <h2 className="text-foreground font-semibold text-base">
                 Health Connect Required
@@ -232,7 +447,13 @@ export const LiveStepsCard = ({
               </p>
             </div>
           </div>
-          <CalorieMapShortcutButton onOpenCalorieMap={onOpenCalorieMap} />
+          {isActivityVariant ? (
+            <StepTrackerShortcutButton
+              onOpenStepTracker={onOpenStepTrackerShortcut}
+            />
+          ) : (
+            <CalorieMapShortcutButton onOpenCalorieMap={onOpenCalorieMap} />
+          )}
         </div>
         <p className="text-muted text-sm mb-3">
           Health Connect syncs steps from your phone, smartwatch, and fitness
@@ -255,13 +476,25 @@ export const LiveStepsCard = ({
   if (isDisconnected || hasError) {
     return (
       <div
-        className={`bg-linear-to-br from-surface-highlight/80 to-surface/80 rounded-2xl p-5 border border-border/50 ${className}`}
+        className={`${
+          isActivityVariant
+            ? 'bg-surface rounded-2xl p-5 border border-border shadow-lg activity-hero-card activity-hero-card-steps'
+            : 'bg-linear-to-br from-surface-highlight/80 to-surface/80 rounded-2xl p-5 border border-border/50'
+        } ${className}`}
       >
         <div className="flex items-start justify-between gap-3 mb-3">
           <div className="flex items-center gap-3 flex-1">
-            <div className="p-2 bg-accent-blue/20 rounded-xl">
-              <Footprints className="text-accent-blue" size={24} />
-            </div>
+            {isActivityVariant ? (
+              <Footprints
+                className="text-accent-green shrink-0"
+                size={24}
+                aria-hidden="true"
+              />
+            ) : (
+              <div className="p-2 bg-accent-blue/20 rounded-xl">
+                <Footprints className="text-accent-blue" size={24} />
+              </div>
+            )}
             <div className="flex-1">
               <h2 className="text-foreground font-semibold text-base">
                 Track Your Steps
@@ -271,7 +504,13 @@ export const LiveStepsCard = ({
               </p>
             </div>
           </div>
-          <CalorieMapShortcutButton onOpenCalorieMap={onOpenCalorieMap} />
+          {isActivityVariant ? (
+            <StepTrackerShortcutButton
+              onOpenStepTracker={onOpenStepTrackerShortcut}
+            />
+          ) : (
+            <CalorieMapShortcutButton onOpenCalorieMap={onOpenCalorieMap} />
+          )}
         </div>
         {hasError && healthConnectError && (
           <p className="text-accent-red text-sm mb-3 flex items-center gap-1.5">
@@ -315,7 +554,11 @@ export const LiveStepsCard = ({
   if (isConnecting) {
     return (
       <div
-        className={`bg-linear-to-br from-accent-blue/15 to-surface/80 rounded-2xl p-5 border border-accent-blue/30 ${className}`}
+        className={`${
+          isActivityVariant
+            ? 'bg-surface rounded-2xl p-5 border border-accent-blue/30 shadow-lg activity-hero-card activity-hero-card-steps'
+            : 'bg-linear-to-br from-accent-blue/15 to-surface/80 rounded-2xl p-5 border border-accent-blue/30'
+        } ${className}`}
       >
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -324,7 +567,13 @@ export const LiveStepsCard = ({
               {`Connecting to ${healthSourceName}...`}
             </span>
           </div>
-          <CalorieMapShortcutButton onOpenCalorieMap={onOpenCalorieMap} />
+          {isActivityVariant ? (
+            <StepTrackerShortcutButton
+              onOpenStepTracker={onOpenStepTrackerShortcut}
+            />
+          ) : (
+            <CalorieMapShortcutButton onOpenCalorieMap={onOpenCalorieMap} />
+          )}
         </div>
       </div>
     );
@@ -351,6 +600,143 @@ export const LiveStepsCard = ({
         onOpenStepTracker?.();
       }
     };
+
+    if (isActivityVariant) {
+      const steps = Math.max(0, Math.round(Number(stepCount) || 0));
+      const liveDistKm = Math.max(0, Number(liveDistanceKm) || 0);
+      const liveBurn = Math.max(0, Math.round(Number(liveStepCalories) || 0));
+      const hasSyncedDistance = Number(liveStepData.distanceMeters) > 0;
+      const percent = stepGoal > 0 ? Math.round((steps / stepGoal) * 100) : 0;
+      const syncStatusLabel = lastSynced
+        ? `Synced ${formatLastSynced(lastSynced)}`
+        : 'Live synced';
+      const subtitleParts = [];
+      if (steps > 0 && liveDistKm > 0) {
+        subtitleParts.push(
+          `${hasSyncedDistance ? '' : '≈ '}${distance.format(liveDistKm, { digits: 1 })}`
+        );
+      }
+      if (steps > 0 && liveBurn > 0) {
+        subtitleParts.push(
+          `${energy.value(liveBurn, { grouping: false })} ${energy.unit}`
+        );
+      }
+      if (floorsClimbed > 0) {
+        subtitleParts.push(
+          `${floorsClimbed.toLocaleString()} ${floorsClimbed === 1 ? 'floor' : 'floors'}`
+        );
+      }
+      const subtitleText =
+        subtitleParts.length > 0
+          ? subtitleParts.join(' · ')
+          : 'Log & track daily steps';
+
+      return (
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => onOpenStepTracker?.()}
+          onKeyDown={handleCardKeyDown}
+          className={`w-full bg-surface rounded-2xl p-5 border text-left md:hover:border-accent-green/40 transition-all focus-ring cursor-pointer active:scale-[0.99] shadow-lg activity-hero-card activity-hero-card-steps ${
+            isTarget ? 'border-accent-blue/40' : 'border-border'
+          } ${className}`}
+        >
+          <div className="flex items-start justify-between gap-2 mb-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <Footprints
+                className="text-accent-green shrink-0"
+                size={24}
+                aria-hidden="true"
+              />
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-foreground font-bold text-lg leading-tight">
+                    Today&apos;s Steps
+                  </h2>
+                  <span
+                    className="w-2 h-2 bg-accent-green rounded-full animate-pulse shrink-0"
+                    title={syncStatusLabel}
+                    aria-label={syncStatusLabel}
+                  />
+                  {isTarget && (
+                    <span className="shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full border border-accent-blue/25 bg-accent-blue/10 text-accent-blue leading-none">
+                      Active
+                    </span>
+                  )}
+                </div>
+                <p className="text-muted text-sm truncate mt-0.5 tabular-nums">
+                  {subtitleText}
+                </p>
+              </div>
+            </div>
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="flex items-center gap-2 shrink-0"
+            >
+              <StepTrackerShortcutButton
+                onOpenStepTracker={onOpenStepTrackerShortcut}
+              />
+            </div>
+          </div>
+
+          <div className="flex items-baseline justify-between gap-3">
+            <p
+              className={`font-extrabold text-3xl tabular-nums leading-none ${
+                steps > 0 ? 'text-foreground' : 'text-muted/70'
+              }`}
+            >
+              {steps.toLocaleString()}
+              {stepGoal > 0 ? (
+                <span className="text-sm font-normal text-muted ml-1.5">
+                  / {stepGoal.toLocaleString()} steps
+                </span>
+              ) : (
+                <span className="text-sm font-normal text-muted ml-1.5">
+                  steps
+                </span>
+              )}
+            </p>
+            {stepGoal > 0 && (
+              <p
+                className={`text-sm font-semibold tabular-nums shrink-0 ${
+                  steps > 0 ? 'text-accent-green' : 'text-muted'
+                }`}
+              >
+                {percent}%
+              </p>
+            )}
+          </div>
+
+          {stepGoal > 0 && (
+            <div className="mt-3">
+              <div className="w-full bg-surface-highlight/80 rounded-full h-2 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-accent-green transition-all duration-300"
+                  style={{
+                    width: `${Math.min(100, (steps / stepGoal) * 100)}%`,
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
+          <ActivityStepsWeeklyStrip
+            weeklySteps={weeklySteps}
+            stepGoal={stepGoal}
+          />
+
+          <div className="flex items-center justify-between mt-3 pt-3 border-t border-border/50 gap-2">
+            <span className="text-muted text-xs">
+              {steps > 0 ? 'View history & log steps' : 'Log your first steps'}
+            </span>
+            <span className="inline-flex items-center gap-0.5 text-accent-blue text-xs font-medium shrink-0">
+              <span>{footerActionLabel ?? 'Steps hub'}</span>
+              <ChevronRight size={14} aria-hidden="true" />
+            </span>
+          </div>
+        </div>
+      );
+    }
 
     return (
       <div
@@ -534,7 +920,11 @@ export const LiveStepsCard = ({
   if (healthConnectLoading) {
     return (
       <div
-        className={`bg-linear-to-br from-surface-highlight/80 to-surface/80 rounded-2xl p-5 border border-border/50 ${className}`}
+        className={`${
+          isActivityVariant
+            ? 'bg-surface rounded-2xl p-5 border border-border shadow-lg activity-hero-card activity-hero-card-steps'
+            : 'bg-linear-to-br from-surface-highlight/80 to-surface/80 rounded-2xl p-5 border border-border/50'
+        } ${className}`}
       >
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -543,7 +933,13 @@ export const LiveStepsCard = ({
               Loading step data...
             </span>
           </div>
-          <CalorieMapShortcutButton onOpenCalorieMap={onOpenCalorieMap} />
+          {isActivityVariant ? (
+            <StepTrackerShortcutButton
+              onOpenStepTracker={onOpenStepTrackerShortcut}
+            />
+          ) : (
+            <CalorieMapShortcutButton onOpenCalorieMap={onOpenCalorieMap} />
+          )}
         </div>
       </div>
     );

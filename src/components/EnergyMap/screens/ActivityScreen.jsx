@@ -13,22 +13,146 @@ import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
 import { useUnits } from '../../../hooks/useUnits';
 import { calculateTrainingSessionCalories } from '../../../utils/calculations/calculations';
-import { calculateCaloriesFromSteps } from '../../../utils/calculations/steps';
+import { getStepCaloriesDetails } from '../../../utils/calculations/steps';
 import {
   resolveCardioSessionEpoc,
   resolveTrainingSessionEpoc,
 } from '../../../utils/calculations/epoc';
-import { getTodayDateKey } from '../../../utils/data/dateKeys';
+import {
+  getDateKeyDayDifference,
+  getTodayDateKey,
+  getWindowDateKeys,
+} from '../../../utils/data/dateKeys';
 import {
   ACTIVITY_HERO_KEYS,
   normalizeActivityHeroOrder,
 } from '../../../constants/activity/activityHeroes';
+import { HealthConnectStatus } from '../../../constants/health/healthSources';
 import { LiveStepsCard } from '../common/LiveStepsCard';
 
 const toDateKey = (value) => {
   if (value == null) return null;
   const normalized = String(value).trim();
   return /^\d{4}-\d{2}-\d{2}$/.test(normalized) ? normalized : null;
+};
+
+const formatRelativeSessionDate = (dateKey, todayDateKey) => {
+  const diff = getDateKeyDayDifference(dateKey, todayDateKey);
+  if (diff === 0) return 'Today';
+  if (diff === 1) return 'Yesterday';
+  if (diff != null && diff >= 2 && diff <= 13) return `${diff}d ago`;
+  const date = new Date(`${dateKey}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return dateKey ?? '';
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+};
+
+const buildSessionWeeklyContext = ({
+  sessions,
+  windowDateKeys,
+  todayDateKey,
+  getLabel,
+}) => {
+  const byDate = new Map(
+    windowDateKeys.map((dateKey) => [dateKey, { count: 0, minutes: 0 }])
+  );
+  let sessionCount = 0;
+  let totalMinutes = 0;
+  let latestSession = null;
+  let latestDateKey = null;
+
+  for (const session of sessions) {
+    const dateKey = toDateKey(session?.date);
+    if (dateKey != null && (!latestDateKey || dateKey >= latestDateKey)) {
+      latestDateKey = dateKey;
+      latestSession = session;
+    }
+    if (!dateKey || !byDate.has(dateKey)) continue;
+    const bucket = byDate.get(dateKey);
+    const minutes = Number.isFinite(Number(session?.duration))
+      ? Math.max(0, Number(session.duration))
+      : 0;
+    bucket.count += 1;
+    bucket.minutes += minutes;
+    sessionCount += 1;
+    totalMinutes += minutes;
+  }
+
+  const days = windowDateKeys.map((dateKey) => {
+    const bucket = byDate.get(dateKey) ?? { count: 0, minutes: 0 };
+    return {
+      dateKey,
+      isToday: dateKey === todayDateKey,
+      count: bucket.count,
+      minutes: Math.round(bucket.minutes),
+    };
+  });
+
+  const latestContext = latestSession
+    ? {
+        label: getLabel(latestSession),
+        dateKey: latestDateKey,
+        relativeDate: formatRelativeSessionDate(latestDateKey, todayDateKey),
+      }
+    : null;
+
+  return {
+    weekSummary: {
+      days,
+      sessionCount,
+      totalMinutes: Math.round(totalMinutes),
+    },
+    latestContext,
+  };
+};
+
+const ActivitySessionWeeklyStrip = ({ weekSummary, latestContext, accent }) => {
+  const activePillClass = accent === 'red' ? 'bg-accent-red' : 'bg-accent-blue';
+
+  let rightCaption = '0 this week';
+  if (weekSummary.sessionCount > 0) {
+    rightCaption = `${weekSummary.sessionCount} this week · ${weekSummary.totalMinutes} min`;
+  } else if (latestContext) {
+    rightCaption = `Last: ${latestContext.label} · ${latestContext.relativeDate}`;
+  }
+
+  return (
+    <div className="mt-4 flex items-center justify-between gap-3">
+      <div className="flex items-center gap-2 shrink-0">
+        <span className="text-xs font-medium text-muted/80 leading-none">
+          Last 7d
+        </span>
+        <div className="flex items-center gap-1.5">
+          {weekSummary.days.map((day) => {
+            const isActive = day.count > 0;
+            const pillClass = isActive
+              ? activePillClass
+              : day.isToday
+                ? 'bg-surface-highlight'
+                : 'bg-surface-highlight/55';
+
+            return (
+              <div
+                key={day.dateKey}
+                className={`h-2.5 w-3.5 rounded-[3px] transition-colors ${pillClass}`}
+                title={
+                  isActive
+                    ? `${day.dateKey}: ${day.minutes} min`
+                    : `${day.dateKey}: Rest`
+                }
+              />
+            );
+          })}
+        </div>
+      </div>
+      <span className="text-sm text-muted tabular-nums truncate">
+        {rightCaption}
+      </span>
+    </div>
+  );
 };
 
 /**
@@ -49,7 +173,6 @@ export const ActivityScreen = memo(function ActivityScreen({
   onRefreshSteps,
   onOpenBreakdown,
   onOpenStepTracker,
-  onOpenCalorieMap,
   onOpenStepsHub,
   onOpenWorkoutHub,
   onOpenCardioHub,
@@ -90,6 +213,73 @@ export const ActivityScreen = memo(function ActivityScreen({
   const resolvedStepGoal = stepGoal ?? store.stepGoal;
   const todayDateKey = getTodayDateKey();
   const epocEnabled = resolvedUserData?.epocEnabled ?? true;
+  const windowDateKeys = useMemo(
+    () => getWindowDateKeys(todayDateKey, 7),
+    [todayDateKey]
+  );
+
+  const stepsWeekSummary = useMemo(() => {
+    const stepsByDate = new Map();
+    if (Array.isArray(resolvedUserData?.stepEntries)) {
+      for (const entry of resolvedUserData.stepEntries) {
+        const dateKey = toDateKey(entry?.date);
+        const rawSteps = Number(entry?.steps);
+        if (dateKey && Number.isFinite(rawSteps) && rawSteps > 0) {
+          stepsByDate.set(dateKey, Math.round(rawSteps));
+        }
+      }
+    }
+
+    if (
+      healthConnectStatus === HealthConnectStatus.CONNECTED &&
+      liveStepData?.stepCount != null
+    ) {
+      stepsByDate.set(
+        todayDateKey,
+        Math.max(0, Math.round(Number(liveStepData.stepCount) || 0))
+      );
+    }
+
+    const days = windowDateKeys.map((dateKey) => {
+      const steps = stepsByDate.get(dateKey) ?? 0;
+      return {
+        dateKey,
+        steps,
+        isToday: dateKey === todayDateKey,
+        goalMet: resolvedStepGoal > 0 && steps >= resolvedStepGoal,
+      };
+    });
+
+    const loggedDays = days.filter((day) => day.steps > 0);
+    const totalLoggedSteps = loggedDays.reduce(
+      (sum, day) => sum + day.steps,
+      0
+    );
+    const averageSteps =
+      loggedDays.length > 0
+        ? Math.round(totalLoggedSteps / loggedDays.length)
+        : 0;
+    const goalHitDays = days.filter((day) => day.goalMet).length;
+    const maxSteps = Math.max(
+      resolvedStepGoal > 0 ? resolvedStepGoal : 0,
+      ...days.map((day) => day.steps),
+      1
+    );
+
+    return {
+      days,
+      averageSteps,
+      goalHitDays,
+      maxSteps,
+    };
+  }, [
+    healthConnectStatus,
+    liveStepData,
+    resolvedStepGoal,
+    resolvedUserData,
+    todayDateKey,
+    windowDateKeys,
+  ]);
 
   const todayStepCount = useMemo(() => {
     if (!Array.isArray(resolvedUserData?.stepEntries)) return 0;
@@ -99,10 +289,34 @@ export const ActivityScreen = memo(function ActivityScreen({
     return Number(entry?.steps) || 0;
   }, [resolvedUserData, todayDateKey]);
 
-  const todayStepCalories =
-    todayStepCount > 0
-      ? Math.round(calculateCaloriesFromSteps(todayStepCount, resolvedUserData))
-      : 0;
+  const todayStepDetails = useMemo(
+    () =>
+      todayStepCount > 0
+        ? getStepCaloriesDetails(todayStepCount, resolvedUserData)
+        : null,
+    [todayStepCount, resolvedUserData]
+  );
+
+  const todayStepCalories = todayStepDetails
+    ? Math.round(todayStepDetails.calories)
+    : 0;
+  const todayStepDistanceKm = todayStepDetails
+    ? todayStepDetails.distanceKm
+    : 0;
+
+  const liveStepDetails = useMemo(() => {
+    const liveSteps = Number(liveStepData?.stepCount) || 0;
+    if (liveSteps <= 0) return null;
+    return getStepCaloriesDetails(liveSteps, resolvedUserData, {
+      distanceMeters: liveStepData?.distanceMeters,
+      flightsClimbed: liveStepData?.flightsClimbed,
+    });
+  }, [
+    liveStepData?.stepCount,
+    liveStepData?.distanceMeters,
+    liveStepData?.flightsClimbed,
+    resolvedUserData,
+  ]);
 
   const todayTrainingSessions = useMemo(
     () =>
@@ -189,6 +403,44 @@ export const ActivityScreen = memo(function ActivityScreen({
     todayCardioSessions,
   ]);
 
+  const {
+    weekSummary: workoutWeekSummary,
+    latestContext: latestWorkoutContext,
+  } = useMemo(
+    () =>
+      buildSessionWeeklyContext({
+        sessions: resolvedTrainingSessions,
+        windowDateKeys,
+        todayDateKey,
+        getLabel: (session) =>
+          resolvedTrainingTypes?.[session?.type]?.label ?? 'Strength session',
+      }),
+    [
+      resolvedTrainingSessions,
+      resolvedTrainingTypes,
+      todayDateKey,
+      windowDateKeys,
+    ]
+  );
+
+  const { weekSummary: cardioWeekSummary, latestContext: latestCardioContext } =
+    useMemo(
+      () =>
+        buildSessionWeeklyContext({
+          sessions: resolvedCardioSessionsList,
+          windowDateKeys,
+          todayDateKey,
+          getLabel: (session) =>
+            resolvedCardioTypes?.[session?.type]?.label ?? 'Cardio session',
+        }),
+      [
+        resolvedCardioSessionsList,
+        resolvedCardioTypes,
+        todayDateKey,
+        windowDateKeys,
+      ]
+    );
+
   const heroOrder = useMemo(
     () => normalizeActivityHeroOrder(resolvedUserData?.activityHeroOrder),
     [resolvedUserData?.activityHeroOrder]
@@ -207,6 +459,7 @@ export const ActivityScreen = memo(function ActivityScreen({
         return (
           <LiveStepsCard
             key={heroKey}
+            variant="activity"
             liveStepData={liveStepData}
             healthConnectStatus={healthConnectStatus}
             healthConnectLoading={healthConnectLoading}
@@ -216,13 +469,19 @@ export const ActivityScreen = memo(function ActivityScreen({
             onRefreshSteps={onRefreshSteps}
             onOpenBreakdown={onOpenBreakdown}
             onOpenStepTracker={onOpenStepsHub ?? onOpenStepTracker}
-            onOpenCalorieMap={onOpenCalorieMap}
+            onOpenStepTrackerShortcut={onOpenStepTracker}
             showUnavailableFallback
             fallbackStepCount={todayStepCount}
             fallbackStepCalories={todayStepCalories}
+            fallbackDistanceKm={todayStepDistanceKm}
+            liveDistanceKm={liveStepDetails?.distanceKm ?? 0}
+            liveStepCalories={
+              liveStepDetails ? Math.round(liveStepDetails.calories) : 0
+            }
+            weeklySteps={stepsWeekSummary}
             stepGoal={resolvedStepGoal}
             className="shadow-lg"
-            footerActionLabel="Tap to open steps hub"
+            footerActionLabel="Steps hub"
           />
         );
 
@@ -243,20 +502,22 @@ export const ActivityScreen = memo(function ActivityScreen({
             tabIndex={0}
             onClick={() => onOpenWorkoutHub?.()}
             onKeyDown={(event) => handleCardKeyDown(event, onOpenWorkoutHub)}
-            className="w-full bg-surface rounded-2xl p-5 border border-border shadow-lg text-left md:hover:border-accent-blue/40 transition-all focus-ring cursor-pointer active:scale-[0.99]"
+            className="w-full bg-surface rounded-2xl p-5 border border-border shadow-lg text-left md:hover:border-accent-blue/40 transition-all focus-ring cursor-pointer active:scale-[0.99] activity-hero-card activity-hero-card-workout"
           >
             <div className="flex items-start justify-between gap-3 mb-4">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="p-2 bg-accent-blue/15 rounded-xl shrink-0">
-                  <Dumbbell className="text-accent-blue" size={22} />
-                </div>
+                <Dumbbell
+                  className="text-accent-blue shrink-0"
+                  size={24}
+                  aria-hidden="true"
+                />
                 <div className="min-w-0">
                   <h2 className="text-foreground font-bold text-lg leading-tight">
                     Workouts
                   </h2>
                   <p className="text-muted text-sm truncate mt-0.5">
                     {hasSessions
-                      ? `${todayTrainingSummary.count} session${todayTrainingSummary.count === 1 ? '' : 's'} today · ${latestLabel}`
+                      ? `${todayTrainingSummary.count} session${todayTrainingSummary.count === 1 ? '' : 's'} · ${latestLabel}`
                       : 'No workouts logged today'}
                   </p>
                 </div>
@@ -268,25 +529,37 @@ export const ActivityScreen = memo(function ActivityScreen({
                   onAddTrainingSession?.();
                 }}
                 aria-label="Log workout"
-                className="shrink-0 bg-primary text-primary-foreground px-3.5 py-2 rounded-lg flex items-center gap-1.5 text-sm font-semibold transition-all press-feedback focus-ring md:hover:brightness-110"
+                className="shrink-0 bg-primary text-primary-foreground px-4 py-2 rounded-xl flex items-center gap-1.5 text-sm font-semibold transition-all press-feedback focus-ring md:hover:brightness-110"
               >
-                <Plus size={18} aria-hidden="true" />
+                <Plus size={16} aria-hidden="true" />
                 <span>Log</span>
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="bg-surface-highlight/60 rounded-xl px-3 py-3 text-center">
-                <p className="font-bold text-2xl tabular-nums leading-tight text-foreground">
-                  {hasSessions ? `${todayTrainingSummary.minutes}` : '0'}
+            <div className="grid grid-cols-2 items-start">
+              <div className="pr-4">
+                <p
+                  className={`font-extrabold text-3xl tabular-nums leading-none ${
+                    hasSessions && todayTrainingSummary.minutes > 0
+                      ? 'text-foreground'
+                      : 'text-muted/70'
+                  }`}
+                >
+                  {hasSessions ? todayTrainingSummary.minutes : 0}
                   <span className="text-sm font-normal text-muted ml-1">
                     min
                   </span>
                 </p>
-                <p className="text-muted text-xs mt-0.5">Duration today</p>
+                <p className="text-muted text-xs mt-1.5">Duration today</p>
               </div>
-              <div className="bg-surface-highlight/60 rounded-xl px-3 py-3 text-center">
-                <p className="font-bold text-2xl tabular-nums leading-tight text-accent-blue">
+              <div className="pl-4 border-l border-border/50">
+                <p
+                  className={`font-extrabold text-3xl tabular-nums leading-none ${
+                    hasSessions && todayTrainingSummary.calories > 0
+                      ? 'text-accent-blue'
+                      : 'text-muted/70'
+                  }`}
+                >
                   {units.energy.value(todayTrainingSummary.calories, {
                     grouping: false,
                   })}
@@ -294,7 +567,7 @@ export const ActivityScreen = memo(function ActivityScreen({
                     {units.energy.unit}
                   </span>
                 </p>
-                <p className="text-muted text-xs mt-0.5">
+                <p className="text-muted text-xs mt-1.5">
                   {epocEnabled && todayTrainingSummary.epoc > 0
                     ? `+${units.energy.value(todayTrainingSummary.epoc, { grouping: false })} EPOC`
                     : 'Burn today'}
@@ -302,19 +575,21 @@ export const ActivityScreen = memo(function ActivityScreen({
               </div>
             </div>
 
+            <ActivitySessionWeeklyStrip
+              weekSummary={workoutWeekSummary}
+              latestContext={latestWorkoutContext}
+              accent="blue"
+            />
+
             <div className="flex items-center justify-between mt-3 pt-3 border-t border-border/50 gap-2">
               <span className="text-muted text-xs">
                 {resolvedTrainingSessions.length > 0
                   ? `${resolvedTrainingSessions.length} total logged`
                   : 'View sessions & history'}
               </span>
-              <span className="inline-flex items-center gap-1 text-accent-blue/80 text-xs tracking-wide shrink-0">
-                <span>Tap to open workout hub</span>
-                <ChevronRight
-                  size={14}
-                  className="text-muted"
-                  aria-hidden="true"
-                />
+              <span className="inline-flex items-center gap-0.5 text-accent-blue text-xs font-medium shrink-0">
+                <span>Workout hub</span>
+                <ChevronRight size={14} aria-hidden="true" />
               </span>
             </div>
           </div>
@@ -338,20 +613,22 @@ export const ActivityScreen = memo(function ActivityScreen({
             tabIndex={0}
             onClick={() => onOpenCardioHub?.()}
             onKeyDown={(event) => handleCardKeyDown(event, onOpenCardioHub)}
-            className="w-full bg-surface rounded-2xl p-5 border border-border shadow-lg text-left md:hover:border-accent-blue/40 transition-all focus-ring cursor-pointer active:scale-[0.99]"
+            className="w-full bg-surface rounded-2xl p-5 border border-border shadow-lg text-left md:hover:border-accent-red/40 transition-all focus-ring cursor-pointer active:scale-[0.99] activity-hero-card activity-hero-card-cardio"
           >
             <div className="flex items-start justify-between gap-3 mb-4">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="p-2 bg-accent-red/15 rounded-xl shrink-0">
-                  <Heart className="text-accent-red" size={22} />
-                </div>
+                <Heart
+                  className="text-accent-red shrink-0"
+                  size={24}
+                  aria-hidden="true"
+                />
                 <div className="min-w-0">
                   <h2 className="text-foreground font-bold text-lg leading-tight">
                     Cardio
                   </h2>
                   <p className="text-muted text-sm truncate mt-0.5">
                     {hasSessions
-                      ? `${todayCardioSummary.count} session${todayCardioSummary.count === 1 ? '' : 's'} today · ${latestLabel}`
+                      ? `${todayCardioSummary.count} session${todayCardioSummary.count === 1 ? '' : 's'} · ${latestLabel}`
                       : 'No cardio logged today'}
                   </p>
                 </div>
@@ -363,25 +640,37 @@ export const ActivityScreen = memo(function ActivityScreen({
                   onAddCardioSession?.();
                 }}
                 aria-label="Log cardio"
-                className="shrink-0 bg-primary text-primary-foreground px-3.5 py-2 rounded-lg flex items-center gap-1.5 text-sm font-semibold transition-all press-feedback focus-ring md:hover:brightness-110"
+                className="shrink-0 bg-primary text-primary-foreground px-4 py-2 rounded-xl flex items-center gap-1.5 text-sm font-semibold transition-all press-feedback focus-ring md:hover:brightness-110"
               >
-                <Plus size={18} aria-hidden="true" />
+                <Plus size={16} aria-hidden="true" />
                 <span>Log</span>
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="bg-surface-highlight/60 rounded-xl px-3 py-3 text-center">
-                <p className="font-bold text-2xl tabular-nums leading-tight text-foreground">
-                  {hasSessions ? `${todayCardioSummary.minutes}` : '0'}
+            <div className="grid grid-cols-2 items-start">
+              <div className="pr-4">
+                <p
+                  className={`font-extrabold text-3xl tabular-nums leading-none ${
+                    hasSessions && todayCardioSummary.minutes > 0
+                      ? 'text-foreground'
+                      : 'text-muted/70'
+                  }`}
+                >
+                  {hasSessions ? todayCardioSummary.minutes : 0}
                   <span className="text-sm font-normal text-muted ml-1">
                     min
                   </span>
                 </p>
-                <p className="text-muted text-xs mt-0.5">Duration today</p>
+                <p className="text-muted text-xs mt-1.5">Duration today</p>
               </div>
-              <div className="bg-surface-highlight/60 rounded-xl px-3 py-3 text-center">
-                <p className="font-bold text-2xl tabular-nums leading-tight text-accent-red">
+              <div className="pl-4 border-l border-border/50">
+                <p
+                  className={`font-extrabold text-3xl tabular-nums leading-none ${
+                    hasSessions && todayCardioSummary.calories > 0
+                      ? 'text-accent-red'
+                      : 'text-muted/70'
+                  }`}
+                >
                   {units.energy.value(todayCardioSummary.calories, {
                     grouping: false,
                   })}
@@ -389,7 +678,7 @@ export const ActivityScreen = memo(function ActivityScreen({
                     {units.energy.unit}
                   </span>
                 </p>
-                <p className="text-muted text-xs mt-0.5">
+                <p className="text-muted text-xs mt-1.5">
                   {epocEnabled && todayCardioSummary.epoc > 0
                     ? `+${units.energy.value(todayCardioSummary.epoc, { grouping: false })} EPOC`
                     : 'Burn today'}
@@ -397,19 +686,21 @@ export const ActivityScreen = memo(function ActivityScreen({
               </div>
             </div>
 
+            <ActivitySessionWeeklyStrip
+              weekSummary={cardioWeekSummary}
+              latestContext={latestCardioContext}
+              accent="red"
+            />
+
             <div className="flex items-center justify-between mt-3 pt-3 border-t border-border/50 gap-2">
               <span className="text-muted text-xs">
                 {resolvedCardioSessionsList.length > 0
                   ? `${resolvedCardioSessionsList.length} total logged`
                   : 'View sessions & history'}
               </span>
-              <span className="inline-flex items-center gap-1 text-accent-blue/80 text-xs tracking-wide shrink-0">
-                <span>Tap to open cardio hub</span>
-                <ChevronRight
-                  size={14}
-                  className="text-muted"
-                  aria-hidden="true"
-                />
+              <span className="inline-flex items-center gap-0.5 text-accent-blue text-xs font-medium shrink-0">
+                <span>Cardio hub</span>
+                <ChevronRight size={14} aria-hidden="true" />
               </span>
             </div>
           </div>
@@ -483,7 +774,7 @@ export const ActivityScreen = memo(function ActivityScreen({
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.97 }}
               transition={{ duration: 0.2, ease: [0.4, 0, 0.2, 1] }}
-              className="flex flex-col gap-6"
+              className="flex flex-col gap-4"
             >
               {heroOrder.map(renderHero)}
             </motion.div>
