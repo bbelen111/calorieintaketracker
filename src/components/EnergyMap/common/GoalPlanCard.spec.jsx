@@ -604,4 +604,58 @@ describe('GoalPlanCard', () => {
     await user.click(screen.getByRole('button', { name: /Tap for breakdown/ }));
     expect(handlers.onOpenBreakdown).toHaveBeenCalledTimes(1);
   });
+
+  it('goal state: unifies adherence, trend, nudge, and phase prompt inside one tightened stack', () => {
+    renderCard({
+      dailySnapshots: {
+        '2026-11-24': snapshot('2026-11-24', 320),
+        '2026-11-25': snapshot('2026-11-25', 280),
+      },
+      weightEntries: [
+        { date: '2026-11-01', weight: 80 },
+        { date: '2026-11-10', weight: 79.4 },
+      ],
+    });
+
+    const details = screen.getByTestId('goal-plan-details');
+    expect(details).toHaveClass('mt-3', 'flex', 'flex-col', 'gap-3');
+
+    const adherence = screen.getByTestId('goal-plan-adherence');
+    const trendRow = screen.getByTestId('goal-plan-trend').parentElement;
+    const nudge = screen.getByTestId('goal-plan-nudge');
+    const startPhaseButton = screen.getByRole('button', {
+      name: /Start a phase/,
+    });
+
+    expect(adherence.parentElement).toBe(details);
+    expect(trendRow.parentElement).toBe(details);
+    expect(nudge.parentElement).toBe(details);
+    expect(startPhaseButton.parentElement).toBe(details);
+
+    expect(nudge).not.toHaveClass('mt-3');
+    expect(startPhaseButton).not.toHaveClass('mt-4');
+  });
+
+  it('goal state: omits the below-tile stack when there is no data, nudge, or phase prompt', () => {
+    renderCard({ showPhasePrompt: false });
+    expect(screen.queryByTestId('goal-plan-details')).not.toBeInTheDocument();
+  });
+
+  it('phase overdue: keeps the phase nudge inside the unified tightened phase stack', () => {
+    renderCard({
+      isGoalLocked: true,
+      activePhase: {
+        name: 'Autumn Cut',
+        startDate: '2026-10-01',
+        endDate: '2026-11-20',
+        startingWeight: 80,
+      },
+    });
+
+    const phase = screen.getByTestId('goal-plan-phase');
+    const nudge = screen.getByTestId('goal-plan-nudge');
+    expect(phase).toHaveClass('mt-3', 'flex', 'flex-col', 'gap-3');
+    expect(nudge.parentElement).toBe(phase);
+    expect(nudge).not.toHaveClass('mt-3');
+  });
 });

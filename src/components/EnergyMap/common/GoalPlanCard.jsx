@@ -50,6 +50,7 @@ const GOAL_BORDER_CLASS_BY_BG = {
 };
 
 const SHORT_DATE = { month: 'short', day: 'numeric' };
+const BELOW_TILE_STACK_CLASS = 'mt-3 flex flex-col gap-3';
 
 const formatShortDate = (dateKey) => formatDateLabel(dateKey, SHORT_DATE);
 
@@ -67,7 +68,7 @@ const TrendIcon = ({ weeklyRate }) => {
 const Nudge = ({ children, tone = 'amber' }) => (
   <p
     data-testid="goal-plan-nudge"
-    className={`mt-3 flex items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-center text-[11px] ${
+    className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-center text-[11px] ${
       tone === 'orange'
         ? 'border-accent-orange/20 bg-accent-orange/5 text-accent-orange/85'
         : 'border-accent-amber/20 bg-accent-amber/5 text-accent-amber/85'
@@ -226,7 +227,7 @@ const GoalTile = ({
 /** On-target count, streak and the 7-day strip. */
 const Adherence = ({ ledger }) => (
   <div data-testid="goal-plan-adherence">
-    <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+    <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
       <span className="text-sm text-muted">
         {ledger.judgedDays > 0
           ? `${ledger.onTargetDays} of ${ledger.judgedDays} logged ${
@@ -296,25 +297,23 @@ const GoalStateBody = ({
   const hasLoggedDays = ledger.loggedDays > 0;
   const nudgeText = describeNudge(model.nudge, goalConfig.label);
 
+  if (!hasLoggedDays && !trend && !nudgeText && !showPhasePrompt) {
+    return null;
+  }
+
   return (
-    <>
+    <div data-testid="goal-plan-details" className={BELOW_TILE_STACK_CLASS}>
       {/* Each section appears only once there is data behind it. */}
-      {(hasLoggedDays || trend) && (
-        <div className="mt-5 space-y-4">
-          {hasLoggedDays && <Adherence ledger={ledger} />}
-          {trend && (
-            <TrendLine trend={trend} projection={projection} units={units} />
-          )}
-        </div>
+      {hasLoggedDays && <Adherence ledger={ledger} />}
+      {trend && (
+        <TrendLine trend={trend} projection={projection} units={units} />
       )}
-
       {nudgeText && <Nudge>{nudgeText}</Nudge>}
-
       {showPhasePrompt && (
         <button
           type="button"
           onClick={onStartPhase}
-          className="mt-4 flex w-full items-center justify-between gap-2 text-left text-sm pressable-inline focus-ring"
+          className="flex w-full items-center justify-between gap-2 text-left text-sm pressable-inline focus-ring"
         >
           <span className="text-muted">Give it an end date</span>
           <span className="inline-flex items-center gap-0.5 font-semibold text-accent-blue">
@@ -323,7 +322,7 @@ const GoalStateBody = ({
           </span>
         </button>
       )}
-    </>
+    </div>
   );
 };
 
@@ -512,45 +511,43 @@ const PhaseStateBody = ({ model, ledger, goalType, units }) => {
     model.startsInDays === 0;
 
   return (
-    <>
-      <div data-testid="goal-plan-phase" className="mt-5 space-y-4">
-        <div>
-          <div className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="min-w-0 truncate font-bold text-foreground">
-              {model.phaseName}
-            </span>
-            <span className="shrink-0 text-muted">
-              {timing}
-              {showEndDate && ` · ends ${formatShortDate(model.endDate)}`}
-            </span>
-          </div>
-          {progress && (
-            <div
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={progress.percent}
-              aria-label={
-                progress.kind === 'weight'
-                  ? 'Progress toward target weight'
-                  : 'Phase time elapsed'
-              }
-              data-testid="goal-plan-progress"
-              className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface-highlight"
-            >
-              <div
-                className="h-full rounded-full bg-accent-blue"
-                // A just-started phase still shows a dot, as in the design.
-                style={{ width: `max(${progress.percent}%, 0.375rem)` }}
-              />
-            </div>
-          )}
+    <div data-testid="goal-plan-phase" className={BELOW_TILE_STACK_CLASS}>
+      <div>
+        <div className="flex items-baseline justify-between gap-3 text-sm">
+          <span className="min-w-0 truncate font-bold text-foreground">
+            {model.phaseName}
+          </span>
+          <span className="shrink-0 text-muted">
+            {timing}
+            {showEndDate && ` · ends ${formatShortDate(model.endDate)}`}
+          </span>
         </div>
-
-        <PhaseFacts model={model} goalType={goalType} units={units} />
-
-        {ledger.loggedDays > 0 && <Adherence ledger={ledger} />}
+        {progress && (
+          <div
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progress.percent}
+            aria-label={
+              progress.kind === 'weight'
+                ? 'Progress toward target weight'
+                : 'Phase time elapsed'
+            }
+            data-testid="goal-plan-progress"
+            className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-highlight"
+          >
+            <div
+              className="h-full rounded-full bg-accent-blue"
+              // A just-started phase still shows a dot, as in the design.
+              style={{ width: `max(${progress.percent}%, 0.375rem)` }}
+            />
+          </div>
+        )}
       </div>
+
+      <PhaseFacts model={model} goalType={goalType} units={units} />
+
+      {ledger.loggedDays > 0 && <Adherence ledger={ledger} />}
 
       {endText && (
         <Nudge
@@ -561,7 +558,7 @@ const PhaseStateBody = ({ model, ledger, goalType, units }) => {
           {endText}
         </Nudge>
       )}
-    </>
+    </div>
   );
 };
 
