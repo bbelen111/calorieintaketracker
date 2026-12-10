@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ChevronRight,
@@ -9,6 +9,7 @@ import {
   Target,
   TrendingDown,
   TrendingUp,
+  X,
 } from 'lucide-react';
 import { useUnits } from '../../../hooks/useUnits';
 import { useFirstFit } from '../../../hooks/useFirstFit';
@@ -37,6 +38,7 @@ import {
   getGoalWeeklyTarget,
 } from '../../../utils/visuals/trackerHelpers';
 import { getTodayDateKey } from '../../../utils/data/dateKeys';
+import { isMotionOff } from '../../../utils/visuals/motionPreference';
 import { goals } from '../../../constants/goals/goals';
 import { DayBalanceStrip } from './DayBalanceStrip';
 
@@ -51,6 +53,7 @@ const GOAL_BORDER_CLASS_BY_BG = {
 
 const SHORT_DATE = { month: 'short', day: 'numeric' };
 const BELOW_TILE_STACK_CLASS = 'mt-3 flex flex-col gap-3';
+const PHASE_PROMPT_EXIT_MS = 240;
 
 const formatShortDate = (dateKey) => formatDateLabel(dateKey, SHORT_DATE);
 
@@ -292,37 +295,122 @@ const GoalStateBody = ({
   units,
   showPhasePrompt,
   onStartPhase,
+  onDismissPhasePrompt,
 }) => {
   const { trend, projection } = model;
   const hasLoggedDays = ledger.loggedDays > 0;
   const nudgeText = describeNudge(model.nudge, goalConfig.label);
 
-  if (!hasLoggedDays && !trend && !nudgeText && !showPhasePrompt) {
+  const [promptState, setPromptState] = useState(() => ({
+    prevShow: showPhasePrompt,
+    isExiting: false,
+  }));
+
+  if (promptState.prevShow !== showPhasePrompt) {
+    setPromptState({
+      prevShow: showPhasePrompt,
+      isExiting: promptState.prevShow && !showPhasePrompt && !isMotionOff(),
+    });
+  }
+
+  const isPromptExiting = !showPhasePrompt && promptState.isExiting;
+  const shouldRenderPhasePrompt = showPhasePrompt || isPromptExiting;
+
+  useEffect(() => {
+    if (!isPromptExiting) {
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      setPromptState((current) =>
+        current.isExiting ? { ...current, isExiting: false } : current
+      );
+    }, PHASE_PROMPT_EXIT_MS);
+    return () => clearTimeout(timer);
+  }, [isPromptExiting]);
+
+  const handlePromptTransitionEnd = useCallback(
+    (event) => {
+      if (
+        !isPromptExiting ||
+        event.target !== event.currentTarget ||
+        event.propertyName !== 'grid-template-rows'
+      ) {
+        return;
+      }
+      setPromptState((current) =>
+        current.isExiting ? { ...current, isExiting: false } : current
+      );
+    },
+    [isPromptExiting]
+  );
+
+  const hasDetails = hasLoggedDays || Boolean(trend) || Boolean(nudgeText);
+
+  if (!hasDetails && !shouldRenderPhasePrompt) {
     return null;
   }
 
   return (
-    <div data-testid="goal-plan-details" className={BELOW_TILE_STACK_CLASS}>
+    <>
       {/* Each section appears only once there is data behind it. */}
-      {hasLoggedDays && <Adherence ledger={ledger} />}
-      {trend && (
-        <TrendLine trend={trend} projection={projection} units={units} />
+      {hasDetails && (
+        <div data-testid="goal-plan-details" className={BELOW_TILE_STACK_CLASS}>
+          {hasLoggedDays && <Adherence ledger={ledger} />}
+          {trend && (
+            <TrendLine trend={trend} projection={projection} units={units} />
+          )}
+          {nudgeText && <Nudge>{nudgeText}</Nudge>}
+        </div>
       )}
-      {nudgeText && <Nudge>{nudgeText}</Nudge>}
-      {showPhasePrompt && (
-        <button
-          type="button"
-          onClick={onStartPhase}
-          className="flex w-full items-center justify-between gap-2 text-left text-sm pressable-inline focus-ring"
+      {shouldRenderPhasePrompt && (
+        <div
+          data-testid="goal-plan-phase-prompt-collapse"
+          data-exiting={isPromptExiting ? 'true' : 'false'}
+          aria-hidden={isPromptExiting || undefined}
+          onTransitionEnd={handlePromptTransitionEnd}
+          className="goal-phase-prompt-collapse"
         >
-          <span className="text-muted">Give it an end date</span>
-          <span className="inline-flex items-center gap-0.5 font-semibold text-accent-blue">
-            Start a phase
-            <ChevronRight size={16} aria-hidden="true" />
-          </span>
-        </button>
+          <div
+            className={isPromptExiting ? 'min-h-0 overflow-hidden' : 'min-h-0'}
+          >
+            <div
+              data-testid="goal-plan-phase-prompt"
+              className="goal-phase-prompt-inner pt-3 flex w-full items-center justify-between gap-2 text-sm"
+            >
+              <div className="flex min-w-0 items-center gap-1">
+                <span className="text-muted">Give it an end date</span>
+                {typeof onDismissPhasePrompt === 'function' && (
+                  <button
+                    type="button"
+                    onClick={onDismissPhasePrompt}
+                    disabled={isPromptExiting}
+                    tabIndex={isPromptExiting ? -1 : undefined}
+                    aria-label="Hide phase prompt"
+                    className="-m-1.5 inline-flex shrink-0 items-center justify-center rounded-md p-1.5 text-muted/70 transition-colors pressable-inline focus-ring md:hover:text-foreground"
+                  >
+                    <X
+                      size={12}
+                      className="translate-y-px"
+                      aria-hidden="true"
+                    />
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={onStartPhase}
+                disabled={isPromptExiting}
+                tabIndex={isPromptExiting ? -1 : undefined}
+                className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-accent-blue pressable-inline focus-ring"
+              >
+                Start a phase
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </div>
       )}
-    </div>
+    </>
   );
 };
 
@@ -594,6 +682,7 @@ export const GoalPlanCard = ({
   onOpenGoalInfo,
   onOpenActivePhase,
   onStartPhase,
+  onDismissPhasePrompt,
   showPhasePrompt = true,
 }) => {
   const units = useUnits();
@@ -767,6 +856,7 @@ export const GoalPlanCard = ({
             units={units}
             showPhasePrompt={showPhasePrompt}
             onStartPhase={onStartPhase}
+            onDismissPhasePrompt={onDismissPhasePrompt}
           />
         ) : (
           <PhaseStateBody

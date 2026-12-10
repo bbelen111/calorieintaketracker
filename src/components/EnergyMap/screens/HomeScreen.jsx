@@ -1,4 +1,4 @@
-import React, { memo, useMemo } from 'react';
+import React, { memo, useCallback, useMemo } from 'react';
 import {
   Activity,
   ChevronRight,
@@ -195,6 +195,7 @@ export const HomeScreen = memo(function HomeScreen({
   onOpenGoalInfo,
   onOpenActivePhase,
   onStartPhase,
+  onDismissPhasePrompt,
   bodyFatTrackingEnabled,
   onTrainingDayClick,
   trainingCalories,
@@ -234,6 +235,7 @@ export const HomeScreen = memo(function HomeScreen({
       phases: state.phases,
       goalDurationDays: state.goalDurationDays,
       goalDailyBalanceTarget: state.goalDailyBalanceTarget,
+      handleUserDataChange: state.handleUserDataChange,
     }),
     shallow
   );
@@ -256,6 +258,14 @@ export const HomeScreen = memo(function HomeScreen({
   const resolvedTotalCardioBurn = totalCardioBurn ?? store.totalCardioBurn;
   const resolvedGoals = goals ?? baseGoals;
   const resolvedWeightEntries = weightEntries ?? store.weightEntries;
+  const { handleUserDataChange } = store;
+  const handleDismissPhasePrompt = useCallback(() => {
+    if (typeof onDismissPhasePrompt === 'function') {
+      onDismissPhasePrompt();
+      return;
+    }
+    handleUserDataChange?.('homePhasePromptEnabled', false);
+  }, [onDismissPhasePrompt, handleUserDataChange]);
   // The goal card looks the active phase up the same way its tap target
   // (`openActivePhaseFromHome`) does, so the two always agree.
   const activePhaseView = useMemo(
@@ -739,6 +749,7 @@ export const HomeScreen = memo(function HomeScreen({
         onOpenGoalInfo={onOpenGoalInfo}
         onOpenActivePhase={onOpenActivePhase}
         onStartPhase={onStartPhase}
+        onDismissPhasePrompt={handleDismissPhasePrompt}
         showPhasePrompt={resolvedUserData?.homePhasePromptEnabled !== false}
       />
 

@@ -1,10 +1,20 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import {
+  act,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GoalPlanCard } from './GoalPlanCard';
 import { goals } from '../../../constants/goals/goals';
+import {
+  resetMotionMode,
+  setMotionMode,
+} from '../../../utils/visuals/motionPreference';
 
 const TODAY = '2026-11-26';
 
@@ -23,6 +33,7 @@ const renderCard = (props = {}) => {
     onOpenBreakdown: vi.fn(),
     onOpenActivePhase: vi.fn(),
     onStartPhase: vi.fn(),
+    onDismissPhasePrompt: vi.fn(),
   };
   render(
     <GoalPlanCard
@@ -623,22 +634,182 @@ describe('GoalPlanCard', () => {
     const adherence = screen.getByTestId('goal-plan-adherence');
     const trendRow = screen.getByTestId('goal-plan-trend').parentElement;
     const nudge = screen.getByTestId('goal-plan-nudge');
-    const startPhaseButton = screen.getByRole('button', {
-      name: /Start a phase/,
-    });
+    const phasePrompt = screen.getByTestId('goal-plan-phase-prompt');
+    const phasePromptCollapse = screen.getByTestId(
+      'goal-plan-phase-prompt-collapse'
+    );
 
     expect(adherence.parentElement).toBe(details);
     expect(trendRow.parentElement).toBe(details);
     expect(nudge.parentElement).toBe(details);
-    expect(startPhaseButton.parentElement).toBe(details);
+    expect(phasePromptCollapse).toHaveAttribute('data-exiting', 'false');
+    expect(phasePromptCollapse).toContainElement(phasePrompt);
 
     expect(nudge).not.toHaveClass('mt-3');
-    expect(startPhaseButton).not.toHaveClass('mt-4');
+    expect(phasePrompt).toHaveClass('pt-3');
+    expect(phasePrompt).not.toHaveClass('mt-4');
+  });
+
+  it('goal state: renders the dismiss button right of Give it an end date and calls onDismissPhasePrompt without starting a phase', async () => {
+    const user = userEvent.setup();
+    const handlers = renderCard();
+
+    const promptRow = screen.getByTestId('goal-plan-phase-prompt');
+    const dismissButton = screen.getByRole('button', {
+      name: 'Hide phase prompt',
+    });
+    const labelSpan = screen.getByText('Give it an end date');
+
+    expect(dismissButton.parentElement).toBe(labelSpan.parentElement);
+    expect(labelSpan.nextElementSibling).toBe(dismissButton);
+    expect(promptRow).toContainElement(dismissButton);
+
+    await user.click(dismissButton);
+    expect(handlers.onDismissPhasePrompt).toHaveBeenCalledTimes(1);
+    expect(handlers.onStartPhase).not.toHaveBeenCalled();
+
+    const { unmount } = render(
+      <GoalPlanCard
+        selectedGoal="cutting"
+        goalConfig={goals.cutting}
+        goalDurationDays={22}
+        isGoalLocked={false}
+        activePhase={null}
+        weightEntries={[]}
+        dailySnapshots={{}}
+        onTargetTolerance={100}
+        onGoalClick={vi.fn()}
+        onOpenBreakdown={vi.fn()}
+        onOpenActivePhase={vi.fn()}
+        onStartPhase={vi.fn()}
+      />
+    );
+    expect(
+      screen.getAllByRole('button', { name: 'Hide phase prompt' })
+    ).toHaveLength(1);
+    unmount();
   });
 
   it('goal state: omits the below-tile stack when there is no data, nudge, or phase prompt', () => {
     renderCard({ showPhasePrompt: false });
     expect(screen.queryByTestId('goal-plan-details')).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('goal-plan-phase-prompt-collapse')
+    ).not.toBeInTheDocument();
+  });
+
+  it('goal state: animates phase prompt out on transitionend when showPhasePrompt turns false', () => {
+    const baseProps = {
+      selectedGoal: 'cutting',
+      goalConfig: goals.cutting,
+      goalDurationDays: 22,
+      isGoalLocked: false,
+      activePhase: null,
+      weightEntries: [],
+      dailySnapshots: {},
+      onTargetTolerance: 100,
+      onGoalClick: vi.fn(),
+      onOpenBreakdown: vi.fn(),
+      onOpenActivePhase: vi.fn(),
+      onStartPhase: vi.fn(),
+      onDismissPhasePrompt: vi.fn(),
+    };
+
+    const { rerender } = render(
+      <GoalPlanCard {...baseProps} showPhasePrompt={true} />
+    );
+
+    const collapseEl = screen.getByTestId('goal-plan-phase-prompt-collapse');
+    expect(collapseEl).toHaveAttribute('data-exiting', 'false');
+
+    rerender(<GoalPlanCard {...baseProps} showPhasePrompt={false} />);
+
+    expect(collapseEl).toHaveAttribute('data-exiting', 'true');
+    expect(collapseEl).toHaveAttribute('aria-hidden', 'true');
+    expect(
+      screen.getByRole('button', { name: 'Hide phase prompt', hidden: true })
+    ).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: /Start a phase/, hidden: true })
+    ).toBeDisabled();
+
+    const evt = createEvent.transitionEnd(collapseEl);
+    Object.defineProperty(evt, 'propertyName', {
+      value: 'grid-template-rows',
+    });
+    fireEvent(collapseEl, evt);
+
+    expect(
+      screen.queryByTestId('goal-plan-phase-prompt-collapse')
+    ).not.toBeInTheDocument();
+  });
+
+  it('goal state: unmounts exiting phase prompt via fallback timer if transitionend does not fire', () => {
+    vi.useFakeTimers();
+    const baseProps = {
+      selectedGoal: 'cutting',
+      goalConfig: goals.cutting,
+      goalDurationDays: 22,
+      isGoalLocked: false,
+      activePhase: null,
+      weightEntries: [],
+      dailySnapshots: {},
+      onTargetTolerance: 100,
+      onGoalClick: vi.fn(),
+      onOpenBreakdown: vi.fn(),
+      onOpenActivePhase: vi.fn(),
+      onStartPhase: vi.fn(),
+      onDismissPhasePrompt: vi.fn(),
+    };
+
+    const { rerender } = render(
+      <GoalPlanCard {...baseProps} showPhasePrompt={true} />
+    );
+    rerender(<GoalPlanCard {...baseProps} showPhasePrompt={false} />);
+
+    expect(
+      screen.getByTestId('goal-plan-phase-prompt-collapse')
+    ).toHaveAttribute('data-exiting', 'true');
+
+    act(() => {
+      vi.advanceTimersByTime(240);
+    });
+
+    expect(
+      screen.queryByTestId('goal-plan-phase-prompt-collapse')
+    ).not.toBeInTheDocument();
+  });
+
+  it('goal state: unmounts phase prompt immediately when motion mode is off', () => {
+    setMotionMode('off');
+    try {
+      const baseProps = {
+        selectedGoal: 'cutting',
+        goalConfig: goals.cutting,
+        goalDurationDays: 22,
+        isGoalLocked: false,
+        activePhase: null,
+        weightEntries: [],
+        dailySnapshots: {},
+        onTargetTolerance: 100,
+        onGoalClick: vi.fn(),
+        onOpenBreakdown: vi.fn(),
+        onOpenActivePhase: vi.fn(),
+        onStartPhase: vi.fn(),
+        onDismissPhasePrompt: vi.fn(),
+      };
+
+      const { rerender } = render(
+        <GoalPlanCard {...baseProps} showPhasePrompt={true} />
+      );
+      rerender(<GoalPlanCard {...baseProps} showPhasePrompt={false} />);
+
+      expect(
+        screen.queryByTestId('goal-plan-phase-prompt-collapse')
+      ).not.toBeInTheDocument();
+    } finally {
+      resetMotionMode();
+    }
   });
 
   it('phase overdue: keeps the phase nudge inside the unified tightened phase stack', () => {

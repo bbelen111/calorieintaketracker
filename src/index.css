@@ -1865,6 +1865,31 @@
     animation: trackerGraphSwitch 0.18s cubic-bezier(0.32, 0.72, 0, 1);
   }
 
+  .goal-phase-prompt-collapse {
+    display: grid;
+    grid-template-rows: 1fr;
+    transition: grid-template-rows 220ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  .goal-phase-prompt-collapse[data-exiting='true'] {
+    grid-template-rows: 0fr;
+    pointer-events: none;
+  }
+
+  .goal-phase-prompt-inner {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    transition:
+      opacity 150ms ease-out,
+      transform 180ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  .goal-phase-prompt-collapse[data-exiting='true'] .goal-phase-prompt-inner {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0) scale(0.985);
+    will-change: opacity, transform;
+  }
+
   /*
     Motion modes (Settings -> Appearance -> Animations). `<html data-motion>` is the
     resolved mode - set by main.jsx at startup and by App.jsx from the saved
@@ -1960,6 +1985,12 @@
   :root:is([data-motion='reduced'], [data-motion='off'])
     .keyboard-bottom-inset {
     transition: none !important;
+  }
+
+  :root:is([data-motion='reduced'], [data-motion='off'])
+    .goal-phase-prompt-inner {
+    transform: none !important;
+    transition: opacity 120ms ease-out;
   }
 
   /* Off: collapse every remaining CSS animation and transition (fades, colour

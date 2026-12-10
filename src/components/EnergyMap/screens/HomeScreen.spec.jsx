@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -331,5 +331,41 @@ describe("HomeScreen Today's Activity Burn", () => {
 
     await user.click(screen.getByRole('button', { name: /Tap for breakdown/ }));
     expect(handlers.onOpenTodayBreakdown).toHaveBeenCalledTimes(1);
+  });
+
+  it('dismisses the phase prompt from the inline X button and turns off homePhasePromptEnabled in the store', async () => {
+    const user = userEvent.setup();
+    useEnergyMapStore.setState({
+      userData: {
+        ...initialStoreState.userData,
+        homePhasePromptEnabled: true,
+      },
+    });
+
+    renderHomeScreen({ userData: undefined });
+
+    expect(screen.getByText('Give it an end date')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Start a phase/ })
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Hide phase prompt' }));
+
+    expect(useEnergyMapStore.getState().userData.homePhasePromptEnabled).toBe(
+      false
+    );
+    expect(
+      screen.getByTestId('goal-plan-phase-prompt-collapse')
+    ).toHaveAttribute('data-exiting', 'true');
+
+    await waitFor(() => {
+      expect(
+        screen.queryByTestId('goal-plan-phase-prompt-collapse')
+      ).not.toBeInTheDocument();
+    });
+    expect(screen.queryByText('Give it an end date')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Start a phase/ })
+    ).not.toBeInTheDocument();
   });
 });
