@@ -286,6 +286,18 @@
     --card-sheen: 255 255 255 / 0.03;
     --activity-glow-alpha: 0.14;
 
+    /* Screen backdrop (Zenith Spotlight + dissolving 22px micro dot matrix).
+       Per-theme tokens calibrate spotlight and dot contrast across dark,
+       AMOLED, and bright light palettes without JS. */
+    --backdrop-spot-alpha: 0.13;
+    --backdrop-crown-color: var(--foreground);
+    --backdrop-crown-alpha: 0.028;
+    --backdrop-crown-y: 0px;
+    --backdrop-dot-floor-alpha: 0.028;
+    --backdrop-dot-boost-alpha: 0.083;
+    --backdrop-dot-r: 1.25px;
+    --backdrop-dot-fade: 1.45px;
+
     /* Accent Colors - Dark */
     --accent-blue: 59 130 246; /* Blue 500 */
     --accent-blue-light: 186 230 253; /* Sky 200 (pale ice-blue over solid primary fills) */
@@ -321,6 +333,14 @@
     --surface-highlight-rgb: 226 232 240;
     --card-sheen: 255 255 255 / 0;
     --activity-glow-alpha: 0.09;
+    --backdrop-spot-alpha: 0.254;
+    --backdrop-crown-color: var(--primary);
+    --backdrop-crown-alpha: 0.11;
+    --backdrop-crown-y: -24px;
+    --backdrop-dot-floor-alpha: 0.056;
+    --backdrop-dot-boost-alpha: 0.169;
+    --backdrop-dot-r: 1.35px;
+    --backdrop-dot-fade: 1.55px;
 
     /* Accent Colors - Light (darker for contrast) */
     --accent-blue: 37 99 235; /* Blue 600 */
@@ -355,6 +375,9 @@
     --foreground: 255 255 255; /* White */
     --action-border: 255 255 255; /* White */
     --surface-highlight-rgb: 38 38 38;
+    --backdrop-spot-alpha: 0.137;
+    --backdrop-dot-floor-alpha: 0.032;
+    --backdrop-dot-boost-alpha: 0.095;
 
     /* Accent Colors - AMOLED Dark */
     --accent-blue: 59 130 246; /* Blue 500 */
@@ -389,6 +412,9 @@
     --foreground: 244 251 247; /* Frost */
     --action-border: 209 250 229; /* Mint */
     --surface-highlight-rgb: 39 69 59;
+    --backdrop-spot-alpha: 0.143;
+    --backdrop-dot-floor-alpha: 0.029;
+    --backdrop-dot-boost-alpha: 0.087;
 
     --accent-blue: 56 189 248; /* Sky 400 */
     --accent-blue-light: 186 230 253; /* Sky 200 */
@@ -424,6 +450,14 @@
     --surface-highlight-rgb: 254 235 207;
     --card-sheen: 255 255 255 / 0;
     --activity-glow-alpha: 0.09;
+    --backdrop-spot-alpha: 0.247;
+    --backdrop-crown-color: var(--primary);
+    --backdrop-crown-alpha: 0.11;
+    --backdrop-crown-y: -24px;
+    --backdrop-dot-floor-alpha: 0.058;
+    --backdrop-dot-boost-alpha: 0.173;
+    --backdrop-dot-r: 1.35px;
+    --backdrop-dot-fade: 1.55px;
 
     --accent-blue: 3 105 161; /* Sky 700 */
     --accent-blue-light: 186 230 253; /* Sky 200 */
@@ -457,6 +491,9 @@
     --foreground: 253 248 255; /* Moonlight */
     --action-border: 250 232 255; /* Pale lilac */
     --surface-highlight-rgb: 70 54 86;
+    --backdrop-spot-alpha: 0.137;
+    --backdrop-dot-floor-alpha: 0.029;
+    --backdrop-dot-boost-alpha: 0.087;
 
     --accent-blue: 125 211 252; /* Sky 300 */
     --accent-blue-light: 186 230 253; /* Sky 200 */
@@ -490,6 +527,9 @@
     --foreground: 241 248 255; /* Ice */
     --action-border: 224 242 254; /* Frost */
     --surface-highlight-rgb: 25 50 78;
+    --backdrop-spot-alpha: 0.137;
+    --backdrop-dot-floor-alpha: 0.029;
+    --backdrop-dot-boost-alpha: 0.087;
 
     --accent-blue: 56 189 248; /* Sky 400 */
     --accent-blue-light: 224 242 254; /* Sky 100 (Frost, brighter over Sky 500 primary) */
@@ -927,8 +967,86 @@
 }
 
 @layer components {
-  /* App backdrop: the plain diagonal background -> surface -> background wash. */
+  /*
+    App backdrop: Flat theme background with a top zenith primary spotlight and
+    a two-layer 22px micro dot matrix (scrolling naturally with the page):
+      - `.app-backdrop` paints the solid `--background` (preserving true black
+        on Darker/AMOLED below the spotlight), the unmasked full-height ambient
+        dot floor (25% floor), the upper crown highlight, and the primary zenith
+        halo.
+      - `.app-backdrop::before` adds the 75% spotlight-boosted dot grid strictly
+        within a 520px height-capped top layer (aligned at `0 0` so every dot
+        overlaps its twin 1:1) masked to the radial zenith cone — avoiding any
+        full-page alpha mask allocation on mobile WebViews.
+    `isolation: isolate` scopes `::before`'s `z-index: -1` behind all children
+    while keeping portaled modals (`document.body`) cleanly above the shell.
+  */
   .app-backdrop {
+    position: relative;
+    isolation: isolate;
+    background-color: rgb(var(--background));
+    background-image:
+      radial-gradient(
+        circle,
+        rgb(var(--foreground) / var(--backdrop-dot-floor-alpha))
+          var(--backdrop-dot-r),
+        transparent var(--backdrop-dot-fade)
+      ),
+      radial-gradient(
+        54% 210px at 50% var(--backdrop-crown-y),
+        rgb(var(--backdrop-crown-color) / var(--backdrop-crown-alpha)),
+        transparent 72%
+      ),
+      radial-gradient(
+        94% 390px at 50% -36px,
+        rgb(var(--primary) / var(--backdrop-spot-alpha)),
+        transparent 72%
+      );
+    background-size:
+      22px 22px,
+      100% 520px,
+      100% 520px;
+    background-position:
+      0 0,
+      0 0,
+      0 0;
+    background-repeat: repeat, no-repeat, no-repeat;
+  }
+
+  .app-backdrop::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 520px;
+    max-height: 100%;
+    pointer-events: none;
+    z-index: -1;
+    background-image: radial-gradient(
+      circle,
+      rgb(var(--foreground) / var(--backdrop-dot-boost-alpha))
+        var(--backdrop-dot-r),
+      transparent var(--backdrop-dot-fade)
+    );
+    background-size: 22px 22px;
+    background-position: 0 0;
+    background-repeat: repeat;
+    -webkit-mask-image: radial-gradient(
+      96% 420px at 50% 24px,
+      rgb(0 0 0 / 1) 0%,
+      rgb(0 0 0 / 0.48) 50%,
+      transparent 92%
+    );
+    mask-image: radial-gradient(
+      96% 420px at 50% 24px,
+      rgb(0 0 0 / 1) 0%,
+      rgb(0 0 0 / 0.48) 50%,
+      transparent 92%
+    );
+  }
+
+  :root[data-backdrop='gradient'] .app-backdrop {
     background-color: rgb(var(--background));
     background-image: linear-gradient(
       to bottom right,
@@ -936,6 +1054,22 @@
       rgb(var(--surface)),
       rgb(var(--background))
     );
+    background-size: auto;
+    background-position: 0 0;
+    background-repeat: no-repeat;
+  }
+
+  :root[data-backdrop='gradient'] .app-backdrop::before {
+    content: none;
+  }
+
+  :root[data-backdrop='plain'] .app-backdrop {
+    background-color: rgb(var(--background));
+    background-image: none;
+  }
+
+  :root[data-backdrop='plain'] .app-backdrop::before {
+    content: none;
   }
 
   /*

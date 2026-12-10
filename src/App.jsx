@@ -5,6 +5,7 @@ import { useEnergyMapStore } from './store/useEnergyMapStore';
 import { useKeyboardVisible } from './hooks/useKeyboardVisible';
 import { applyNativeTheme, getThemeClass } from './utils/theme';
 import { applyUiScale } from './constants/appearance/uiScale';
+import { applyBackdropStyle } from './constants/appearance/backdrop';
 import { resolveMotionMode } from './constants/appearance/motion';
 import { useMotionMode } from './hooks/useMotionMode';
 import {
@@ -28,6 +29,9 @@ const App = () => {
   // re-renders when the user actually changes one of them.
   const fontScale = useEnergyMapStore((state) => state.userData?.fontScale);
   const uiDensity = useEnergyMapStore((state) => state.userData?.uiDensity);
+  const backdropStyle = useEnergyMapStore(
+    (state) => state.userData?.backdropStyle
+  );
   // Animations preference (see constants/appearance/motion.js) and the mode it
   // resolves to, which every motion-aware component reads.
   const motionPreference = useEnergyMapStore(
@@ -82,6 +86,11 @@ const App = () => {
     if (!isLoaded) return;
     applyUiScale({ fontScale, uiDensity }, document.documentElement);
   }, [isLoaded, fontScale, uiDensity]);
+
+  useEffect(() => {
+    if (!isLoaded) return;
+    applyBackdropStyle(backdropStyle, document.documentElement);
+  }, [isLoaded, backdropStyle]);
 
   // Resolve the Animations preference against the device's Reduce Motion setting
   // and publish the result (the `data-motion` attribute for CSS, the store for JS).

@@ -109,6 +109,10 @@ import {
   normalizeMotionPreferenceKey,
 } from '../../../../constants/appearance/motion';
 import {
+  BACKDROP_STYLE_OPTIONS,
+  normalizeBackdropStyleKey,
+} from '../../../../constants/appearance/backdrop';
+import {
   ON_TARGET_TOLERANCE_OPTIONS,
   normalizeOnTargetTolerance,
 } from '../../../../constants/goals/onTarget';
@@ -185,6 +189,32 @@ const ThemeSwatch = ({ swatchClass }) => (
       </>
     )}
   </span>
+);
+
+const BACKDROP_SWATCH_STYLES = {
+  spotlight: {
+    backgroundColor: 'rgb(var(--background))',
+    backgroundImage:
+      'radial-gradient(circle, rgb(var(--foreground) / 0.28) 0.75px, transparent 0.9px), radial-gradient(120% 80% at 50% -10%, rgb(var(--primary) / 0.55), transparent 75%)',
+    backgroundSize: '5px 5px, 100% 100%',
+    backgroundRepeat: 'repeat, no-repeat',
+  },
+  gradient: {
+    backgroundColor: 'rgb(var(--background))',
+    backgroundImage:
+      'linear-gradient(to bottom right, rgb(var(--background)), rgb(var(--surface)), rgb(var(--background)))',
+  },
+  plain: {
+    backgroundColor: 'rgb(var(--background))',
+  },
+};
+
+const BackdropSwatch = ({ styleKey }) => (
+  <span
+    aria-hidden="true"
+    style={BACKDROP_SWATCH_STYLES[styleKey]}
+    className="relative block h-6 w-9 shrink-0 overflow-hidden rounded-md border border-foreground/25 shadow-xs"
+  />
 );
 
 const SETTINGS_PAGES = [
@@ -1789,6 +1819,7 @@ const IntegrationsSection = ({ userData, stepSync, openers }) => {
 };
 
 const AppearanceSection = ({ userData, onFieldChange }) => {
+  const backdropStyleKey = normalizeBackdropStyleKey(userData.backdropStyle);
   const fontScaleKey = normalizeFontScaleKey(userData.fontScale);
   const densityKey = normalizeUiDensityKey(userData.uiDensity);
   const motionKey = normalizeMotionPreferenceKey(userData.motionPreference);
@@ -1817,6 +1848,30 @@ const AppearanceSection = ({ userData, onFieldChange }) => {
                   column regardless of label width. */}
               <span className="flex flex-col items-center gap-1.5">
                 <ThemeSwatch swatchClass={swatchClass} />
+                <span className="text-sm">{label}</span>
+              </span>
+            </SegmentedButton>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <SettingLabel>Background</SettingLabel>
+        <div
+          role="group"
+          aria-label="Background"
+          className="grid grid-cols-3 gap-2"
+        >
+          {BACKDROP_STYLE_OPTIONS.map(({ key, label }) => (
+            <SegmentedButton
+              key={key}
+              active={backdropStyleKey === key}
+              activeClassName={BUTTON_ACTIVE_PRIMARY_CLASS}
+              aria-pressed={backdropStyleKey === key}
+              onClick={() => onFieldChange?.('backdropStyle', key)}
+            >
+              <span className="flex flex-col items-center gap-1.5">
+                <BackdropSwatch styleKey={key} />
                 <span className="text-sm">{label}</span>
               </span>
             </SegmentedButton>

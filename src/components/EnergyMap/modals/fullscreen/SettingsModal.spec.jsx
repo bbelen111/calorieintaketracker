@@ -267,6 +267,50 @@ describe('SettingsModal segmented navigation', () => {
     );
   });
 
+  it('offers Background options and reports each choice, defaulting unset or invalid to Spotlight', async () => {
+    const user = userEvent.setup();
+    const onFieldChange = vi.fn();
+    const { unmount } = render(
+      <SettingsHarness onFieldChange={onFieldChange} />
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Open Appearance' }));
+    expect(screen.getByText('Background')).toBeInTheDocument();
+
+    const backgroundGroup = within(
+      screen.getByRole('group', { name: 'Background' })
+    );
+    expect(
+      backgroundGroup.getByRole('button', { name: 'Spotlight' })
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(backgroundGroup.getByRole('button', { name: 'Gradient' }));
+    expect(onFieldChange).toHaveBeenLastCalledWith('backdropStyle', 'gradient');
+
+    await user.click(backgroundGroup.getByRole('button', { name: 'Plain' }));
+    expect(onFieldChange).toHaveBeenLastCalledWith('backdropStyle', 'plain');
+
+    await user.click(
+      backgroundGroup.getByRole('button', { name: 'Spotlight' })
+    );
+    expect(onFieldChange).toHaveBeenLastCalledWith(
+      'backdropStyle',
+      'spotlight'
+    );
+    unmount();
+
+    render(
+      <SettingsHarness userData={createUserData({ backdropStyle: 'plain' })} />
+    );
+    await user.click(screen.getByRole('button', { name: 'Open Appearance' }));
+    expect(
+      within(screen.getByRole('group', { name: 'Background' })).getByRole(
+        'button',
+        { name: 'Plain' }
+      )
+    ).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('keeps Home layout and Tips out of Appearance', async () => {
     const user = userEvent.setup();
     render(<SettingsHarness />);
