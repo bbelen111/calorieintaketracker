@@ -8,7 +8,7 @@ import React, {
 import { createPortal } from 'react-dom';
 import PropTypes from 'prop-types';
 import { Capacitor } from '@capacitor/core';
-import { useReducedMotionPreference } from '../../../hooks/useMotionMode';
+import { useMotionMode } from '../../../hooks/useMotionMode';
 import {
   KEYBOARD_GLIDE_EASING,
   KEYBOARD_GLIDE_MS,
@@ -92,6 +92,10 @@ class BodyScrollLockManager {
 // Singleton instance
 const scrollLockManager = new BodyScrollLockManager();
 
+// Safety fallback if `animationend` is dropped or suppressed while entering.
+// Kept distinct from TRACKER_CROSSFADE_MS (220ms) used by orchestrator tests.
+const MODAL_ENTER_SETTLE_FALLBACK_MS = 320;
+
 // ============================================================================
 // MODAL SHELL COMPONENT
 // ============================================================================
@@ -108,12 +112,18 @@ export const ModalShell = ({
   fullHeight = false,
   allowBackdropBlur = false,
 }) => {
+  const motionMode = useMotionMode();
+  const isMotionOff = motionMode === 'off';
+  // Reduced / off motion (the Animations preference) keeps the keyboard change instant.
+  const reduceMotion = motionMode !== 'full';
+
   const modalIdRef = useRef(null);
   const zIndexRef = useRef(BASE_Z_INDEX);
   const overlayRef = useRef(null);
   const contentRef = useRef(null);
   const [isTopmost, setIsTopmost] = useState(false);
   const [stackDepth, setStackDepth] = useState(0);
+  const [enterPhase, setEnterPhase] = useState('prepare');
   const hasRegisteredRef = useRef(false);
   const isNative = Capacitor.isNativePlatform();
   const shouldFullHeight = fullHeight && isNative;
@@ -123,14 +133,86 @@ export const ModalShell = ({
     .filter((className) => !/^!?bg-/.test(className))
     .join(' ');
 
-  // The latest `onClose` / `closeOnEscape`, readable by the stack's dismissal
-  // handler (hardware back) without re-registering on every render.
+  // The latest `onClose` / `closeOnEscape` / `isMotionOff`, readable by
+  // handlers/effects without re-registering or re-triggering entrance.
   const onCloseRef = useRef(onClose);
   const closeOnEscapeRef = useRef(closeOnEscape);
+  const isMotionOffRef = useRef(isMotionOff);
   useLayoutEffect(() => {
     onCloseRef.current = onClose;
     closeOnEscapeRef.current = closeOnEscape;
+    isMotionOffRef.current = isMotionOff;
   });
+
+  // Two-frame entrance handshake so Frame 1 completes mount, layout, forced
+  // reflows, and initial texture upload invisibly at `prepare`, then Frame 2
+  // starts the entrance animation and backdrop fade cleanly from t = 0.
+  const shouldEnter = isOpen && !isClosing;
+  useLayoutEffect(() => {
+    if (!shouldEnter) {
+      setEnterPhase('prepare');
+      return undefined;
+    }
+
+    if (isMotionOffRef.current) {
+      setEnterPhase('entered');
+      return undefined;
+    }
+
+    setEnterPhase('prepare');
+
+    if (
+      typeof window === 'undefined' ||
+      typeof window.requestAnimationFrame !== 'function'
+    ) {
+      setEnterPhase('entering');
+      return undefined;
+    }
+
+    let raf1 = null;
+    let raf2 = null;
+    raf1 = window.requestAnimationFrame(() => {
+      raf1 = null;
+      raf2 = window.requestAnimationFrame(() => {
+        raf2 = null;
+        setEnterPhase('entering');
+      });
+    });
+
+    return () => {
+      if (raf1 !== null) {
+        window.cancelAnimationFrame(raf1);
+      }
+      if (raf2 !== null) {
+        window.cancelAnimationFrame(raf2);
+      }
+    };
+  }, [shouldEnter]);
+
+  const effectiveEnterPhase = isMotionOff ? 'entered' : enterPhase;
+
+  // Fallback timer so `'entering'` always settles to `'entered'` (releasing
+  // `will-change`) even if `animationend` does not fire.
+  useEffect(() => {
+    if (effectiveEnterPhase !== 'entering' || isClosing) {
+      return undefined;
+    }
+
+    const timer = window.setTimeout(() => {
+      setEnterPhase('entered');
+    }, MODAL_ENTER_SETTLE_FALLBACK_MS);
+
+    return () => window.clearTimeout(timer);
+  }, [effectiveEnterPhase, isClosing]);
+
+  const handleContentAnimationEnd = useCallback(
+    (e) => {
+      if (e.target === e.currentTarget && !isClosing) {
+        setEnterPhase((prev) => (prev === 'entering' ? 'entered' : prev));
+      }
+    },
+    [isClosing]
+  );
 
   // Register modal on open / unregister on close (useLayoutEffect for synchronous execution)
   useLayoutEffect(() => {
@@ -186,6 +268,12 @@ export const ModalShell = ({
 
   // Subscribe to stack changes for topmost calculation
   useEffect(() => {
+    if (!isOpen) {
+      setIsTopmost(false);
+      setStackDepth(0);
+      return undefined;
+    }
+
     const updateStackState = () => {
       const myId = modalIdRef.current;
       if (myId === null) return;
@@ -289,14 +377,13 @@ export const ModalShell = ({
   // new centre in one frame; glide it there instead (see the hook for why this is
   // an animation of the result, not a change to the layout contract above).
   useKeyboardGlide({ enabled: isOpen && !shouldFullHeight, contentRef });
-  // Reduced / off motion (the Animations preference) keeps the keyboard change instant.
-  const reduceMotion = useReducedMotionPreference();
 
   // Early return if not open
   if (!isOpen || typeof document === 'undefined') return null;
 
   const layerOpacity = calculateLayerOpacity(stackDepth);
-  const backdropOpacity = !isClosing ? layerOpacity : 0;
+  const backdropOpacity =
+    !isClosing && effectiveEnterPhase !== 'prepare' ? layerOpacity : 0;
 
   // Keyboard-aware sizing for the *centered* overlays. On Android `adjustResize`
   // already ends the layout viewport at the keyboard, so `--keyboard-inset` is 0
@@ -346,6 +433,8 @@ export const ModalShell = ({
     >
       <div
         ref={contentRef}
+        data-modal-phase={effectiveEnterPhase}
+        onAnimationEnd={handleContentAnimationEnd}
         className={`modal-content relative ${
           allowBackdropBlur
             ? 'overflow-visible'

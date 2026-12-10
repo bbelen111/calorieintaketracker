@@ -1,10 +1,14 @@
 import React from 'react';
-import { act, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ModalShell } from './ModalShell';
 import { CapacitorMock } from '../../../tests/mocks/capacitor.js';
 import { closeTopmostStackedModal } from '../../../utils/visuals/modalStack.js';
+import {
+  resetMotionMode,
+  setMotionMode,
+} from '../../../utils/visuals/motionPreference.js';
 
 /**
  * ModalShell owns the keyboard-aware geometry for *centered* modals. Android
@@ -224,5 +228,203 @@ describe('ModalShell hardware back', () => {
 
     expect(pressBack()).toBe(false);
     expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe('ModalShell entrance lifecycle', () => {
+  let rafQueue;
+  let nextRafId;
+
+  const flushNextFrame = () => {
+    const entry = rafQueue.shift();
+    if (entry) {
+      act(() => {
+        entry.cb(16);
+      });
+    }
+  };
+
+  const dispatchAnimationEnd = (node) => {
+    // React 18 maps `onAnimationEnd` to `webkitAnimationEnd` when
+    // `window.AnimationEvent` is absent (as in jsdom).
+    if ('AnimationEvent' in window) {
+      fireEvent.animationEnd(node);
+    } else {
+      fireEvent(
+        node,
+        new window.Event('webkitAnimationEnd', { bubbles: true })
+      );
+    }
+  };
+
+  beforeEach(() => {
+    CapacitorMock.isNativePlatform.mockReturnValue(false);
+    rafQueue = [];
+    nextRafId = 1;
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      const id = nextRafId++;
+      rafQueue.push({ id, cb });
+      return id;
+    });
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      rafQueue = rafQueue.filter((item) => item.id !== id);
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    resetMotionMode();
+  });
+
+  it('holds prepare phase with transparent backdrop through frame 1 and enters on frame 2', () => {
+    renderShell();
+
+    expect(contentNode()).toHaveAttribute('data-modal-phase', 'prepare');
+    expect(overlayNode().style.backgroundColor).toBe(
+      'rgb(var(--overlay-base) / 0)'
+    );
+
+    // Frame 1 schedules frame 2, keeping the sheet in prepare.
+    flushNextFrame();
+    expect(contentNode()).toHaveAttribute('data-modal-phase', 'prepare');
+    expect(overlayNode().style.backgroundColor).toBe(
+      'rgb(var(--overlay-base) / 0)'
+    );
+
+    // Frame 2 begins entrance + backdrop fade.
+    flushNextFrame();
+    expect(contentNode()).toHaveAttribute('data-modal-phase', 'entering');
+    expect(overlayNode().style.backgroundColor).not.toBe(
+      'rgb(var(--overlay-base) / 0)'
+    );
+  });
+
+  it('settles to entered on content animationend and ignores child animationend', () => {
+    render(
+      <ModalShell isOpen>
+        <span data-testid="child-anim">body</span>
+      </ModalShell>
+    );
+
+    flushNextFrame();
+    flushNextFrame();
+    expect(contentNode()).toHaveAttribute('data-modal-phase', 'entering');
+
+    dispatchAnimationEnd(screen.getByTestId('child-anim'));
+    expect(contentNode()).toHaveAttribute('data-modal-phase', 'entering');
+
+    dispatchAnimationEnd(contentNode());
+    expect(contentNode()).toHaveAttribute('data-modal-phase', 'entered');
+  });
+
+  it('settles to entered via the 320ms fallback timer if animationend does not fire', () => {
+    vi.useFakeTimers();
+    renderShell();
+
+    flushNextFrame();
+    flushNextFrame();
+    expect(contentNode()).toHaveAttribute('data-modal-phase', 'entering');
+
+    act(() => {
+      vi.advanceTimersByTime(319);
+    });
+    expect(contentNode()).toHaveAttribute('data-modal-phase', 'entering');
+
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(contentNode()).toHaveAttribute('data-modal-phase', 'entered');
+  });
+
+  it('resets to prepare with transparent backdrop when closed and re-opened', () => {
+    const { rerender } = renderShell();
+
+    flushNextFrame();
+    flushNextFrame();
+    dispatchAnimationEnd(contentNode());
+    expect(contentNode()).toHaveAttribute('data-modal-phase', 'entered');
+
+    rerender(
+      <ModalShell isOpen={false}>
+        <p>modal body</p>
+      </ModalShell>
+    );
+
+    rerender(
+      <ModalShell isOpen>
+        <p>modal body</p>
+      </ModalShell>
+    );
+
+    expect(contentNode()).toHaveAttribute('data-modal-phase', 'prepare');
+    expect(overlayNode().style.backgroundColor).toBe(
+      'rgb(var(--overlay-base) / 0)'
+    );
+
+    flushNextFrame();
+    expect(contentNode()).toHaveAttribute('data-modal-phase', 'prepare');
+    flushNextFrame();
+    expect(contentNode()).toHaveAttribute('data-modal-phase', 'entering');
+  });
+
+  it('replays prepare -> entering when re-opened mid-close', () => {
+    const { rerender } = renderShell();
+
+    flushNextFrame();
+    flushNextFrame();
+    dispatchAnimationEnd(contentNode());
+    expect(contentNode()).toHaveAttribute('data-modal-phase', 'entered');
+
+    rerender(
+      <ModalShell isOpen isClosing>
+        <p>modal body</p>
+      </ModalShell>
+    );
+    expect(contentNode()).toHaveAttribute('data-modal-phase', 'prepare');
+
+    rerender(
+      <ModalShell isOpen isClosing={false}>
+        <p>modal body</p>
+      </ModalShell>
+    );
+    expect(contentNode()).toHaveAttribute('data-modal-phase', 'prepare');
+
+    flushNextFrame();
+    flushNextFrame();
+    expect(contentNode()).toHaveAttribute('data-modal-phase', 'entering');
+  });
+
+  it('cancels pending rAFs when closing while still in prepare', () => {
+    const { rerender } = renderShell();
+    expect(contentNode()).toHaveAttribute('data-modal-phase', 'prepare');
+    expect(rafQueue).toHaveLength(1);
+
+    flushNextFrame();
+    expect(rafQueue).toHaveLength(1);
+
+    rerender(
+      <ModalShell isOpen isClosing>
+        <p>modal body</p>
+      </ModalShell>
+    );
+
+    expect(rafQueue).toHaveLength(0);
+    expect(contentNode()).toHaveAttribute('data-modal-phase', 'prepare');
+  });
+
+  it('renders immediately in entered phase when motionMode is off and does not replay when toggled to full while open', () => {
+    setMotionMode('off');
+    renderShell();
+
+    expect(contentNode()).toHaveAttribute('data-modal-phase', 'entered');
+    expect(rafQueue).toHaveLength(0);
+
+    act(() => {
+      setMotionMode('full');
+    });
+
+    expect(contentNode()).toHaveAttribute('data-modal-phase', 'entered');
+    expect(rafQueue).toHaveLength(0);
   });
 });

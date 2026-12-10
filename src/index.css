@@ -1279,15 +1279,29 @@
   }
 
   /* Modal content animations only - overlay wrapper has no animation.
-     Entrance intentionally omits `forwards` and permanent `will-change` /
-     `backface-visibility: hidden`: once the 200ms slide finishes at its natural
-     resting state (`opacity: 1; transform: none`), releasing the composited
-     backing texture prevents mobile WebView GPU tile-reallocation flicker when
-     accordions or dynamic fields resize a scrolling modal sheet. `.closing`
-     keeps `forwards` so the sheet stays invisible until unmounted. */
+     Entrance is driven in 3 phases via `data-modal-phase` on `.modal-content`:
+       - `prepare`: Frame 1 holds the sheet invisibly at its start transform
+         so mount, layout, forced reflows, and texture upload finish offscreen.
+       - `entering`: Frame 2 starts the CSS entrance keyframe from t = 0 with
+         `backwards` fill and temporary `will-change`.
+       - `entered`: resting state releases `animation` and `will-change` so
+         mobile WebViews drop the composited backing texture (preventing
+         GPU tile-reallocation flicker when accordions or dynamic fields resize
+         a scrolling modal sheet). `.closing` keeps `forwards` so the sheet
+         stays invisible until unmounted. */
   .modal-content {
-    animation: modalSlideUp 0.2s cubic-bezier(0.32, 0.72, 0, 1);
     transform-origin: center center;
+  }
+
+  .modal-content[data-modal-phase='prepare']:not(.closing) {
+    opacity: 0;
+    transform: translateY(20px) scale(0.96);
+    will-change: transform, opacity;
+  }
+
+  .modal-content[data-modal-phase='entering']:not(.closing) {
+    animation: modalSlideUp 0.2s cubic-bezier(0.32, 0.72, 0, 1) backwards;
+    will-change: transform, opacity;
   }
 
   .modal-content.closing {
@@ -1321,8 +1335,20 @@
     }
   }
 
-  .modal-content.modal-content-fullscreen {
-    animation: modalFullscreenEnter 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+  .modal-content.modal-content-fullscreen[data-modal-phase='prepare']:not(
+      .closing
+    ) {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
+    will-change: transform, opacity;
+  }
+
+  .modal-content.modal-content-fullscreen[data-modal-phase='entering']:not(
+      .closing
+    ) {
+    animation: modalFullscreenEnter 0.2s cubic-bezier(0.32, 0.72, 0, 1)
+      backwards;
+    will-change: transform, opacity;
   }
 
   .modal-content.modal-content-fullscreen.closing {
@@ -1357,8 +1383,22 @@
   }
 
   .modal-content.modal-content-popover {
-    animation: modalPopoverEnter 220ms cubic-bezier(0.22, 1, 0.36, 1);
     transform-origin: top right;
+  }
+
+  .modal-content.modal-content-popover[data-modal-phase='prepare']:not(
+      .closing
+    ) {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scale(0.94);
+    will-change: transform, opacity;
+  }
+
+  .modal-content.modal-content-popover[data-modal-phase='entering']:not(
+      .closing
+    ) {
+    animation: modalPopoverEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    will-change: transform, opacity;
   }
 
   .modal-content.modal-content-popover.closing {
@@ -1717,8 +1757,15 @@
     }
   }
 
-  .modal-content.modal-content-fade {
-    animation: modalFadeIn 0.2s ease-out;
+  .modal-content.modal-content-fade[data-modal-phase='prepare']:not(.closing) {
+    opacity: 0;
+    transform: none;
+    will-change: opacity;
+  }
+
+  .modal-content.modal-content-fade[data-modal-phase='entering']:not(.closing) {
+    animation: modalFadeIn 0.2s ease-out backwards;
+    will-change: opacity;
   }
 
   .modal-content.modal-content-fade.closing {
@@ -1836,12 +1883,33 @@
   }
 
   /* The modal sheet's slide/scale becomes a plain fade. */
-  :root:is([data-motion='reduced'], [data-motion='off']) .modal-content,
   :root:is([data-motion='reduced'], [data-motion='off'])
-    .modal-content.modal-content-fullscreen,
+    .modal-content[data-modal-phase='prepare']:not(.closing),
   :root:is([data-motion='reduced'], [data-motion='off'])
-    .modal-content.modal-content-popover {
+    .modal-content.modal-content-fullscreen[data-modal-phase='prepare']:not(
+      .closing
+    ),
+  :root:is([data-motion='reduced'], [data-motion='off'])
+    .modal-content.modal-content-popover[data-modal-phase='prepare']:not(
+      .closing
+    ) {
+    opacity: 0;
+    transform: none;
+    will-change: opacity;
+  }
+
+  :root:is([data-motion='reduced'], [data-motion='off'])
+    .modal-content[data-modal-phase='entering']:not(.closing),
+  :root:is([data-motion='reduced'], [data-motion='off'])
+    .modal-content.modal-content-fullscreen[data-modal-phase='entering']:not(
+      .closing
+    ),
+  :root:is([data-motion='reduced'], [data-motion='off'])
+    .modal-content.modal-content-popover[data-modal-phase='entering']:not(
+      .closing
+    ) {
     animation-name: modalFadeIn;
+    will-change: opacity;
   }
 
   :root:is([data-motion='reduced'], [data-motion='off']) .modal-content.closing,
