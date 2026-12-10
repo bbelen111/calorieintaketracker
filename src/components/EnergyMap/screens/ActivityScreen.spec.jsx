@@ -201,7 +201,10 @@ describe('ActivityScreen', () => {
     const zeroPercent = within(stepsCard).getByText('0%');
     expect(zeroPercent).toHaveClass('text-muted');
     expect(
-      within(stepsCard).getByText('Log your first steps')
+      within(stepsCard).getByText('No steps logged today')
+    ).toBeInTheDocument();
+    expect(
+      within(stepsCard).getByText('View history & log steps')
     ).toBeInTheDocument();
     expect(within(stepsCard).getByText('Steps hub')).toBeInTheDocument();
     expect(within(stepsCard).queryByText(/Goal:/i)).not.toBeInTheDocument();
@@ -376,6 +379,32 @@ describe('ActivityScreen', () => {
     );
     expect(onOpenStepTracker).toHaveBeenCalledTimes(1);
     expect(onOpenStepsHub).not.toHaveBeenCalled();
+  });
+
+  it('renders connected Health Steps zero state with synced copy and hub footer', () => {
+    renderActivityScreen({
+      healthConnectStatus: HealthConnectStatus.CONNECTED,
+      liveStepData: {
+        stepCount: 0,
+        flightsClimbed: 0,
+        distanceMeters: 0,
+        targetCalories: 2350,
+        breakdown: { total: 2650 },
+        difference: -300,
+        lastSynced: new Date(),
+        tefContext: { mode: 'target' },
+      },
+    });
+
+    const stepsCard = screen
+      .getByRole('heading', { name: "Today's Steps" })
+      .closest('[role="button"]');
+    expect(
+      within(stepsCard).getByText('No steps synced yet')
+    ).toBeInTheDocument();
+    expect(
+      within(stepsCard).getByText('View history & log steps')
+    ).toBeInTheDocument();
   });
 
   it('renders minimal 7d telemetry rows for steps, workouts, and cardio', () => {

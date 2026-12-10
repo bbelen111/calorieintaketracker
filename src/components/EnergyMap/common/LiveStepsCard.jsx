@@ -221,7 +221,7 @@ export const LiveStepsCard = ({
           ? stepDistanceKm > 0
             ? `≈ ${distance.format(stepDistanceKm, { digits: 1 })} · ${energy.value(stepBurn, { grouping: false })} ${energy.unit}`
             : `≈ ${energy.value(stepBurn, { grouping: false })} ${energy.unit}`
-          : 'Log & track daily steps';
+          : 'No steps logged today';
 
       return (
         <div
@@ -314,7 +314,7 @@ export const LiveStepsCard = ({
 
           <div className="flex items-center justify-between mt-3 pt-3 border-t border-border/50 gap-2">
             <span className="text-muted text-xs">
-              {steps > 0 ? 'View history & log steps' : 'Log your first steps'}
+              View history &amp; log steps
             </span>
             <span className="inline-flex items-center gap-0.5 text-accent-blue text-xs font-medium shrink-0">
               <span>{footerActionLabel ?? 'Steps hub'}</span>
@@ -629,7 +629,7 @@ export const LiveStepsCard = ({
       const subtitleText =
         subtitleParts.length > 0
           ? subtitleParts.join(' · ')
-          : 'Log & track daily steps';
+          : 'No steps synced yet';
 
       return (
         <div
@@ -727,7 +727,7 @@ export const LiveStepsCard = ({
 
           <div className="flex items-center justify-between mt-3 pt-3 border-t border-border/50 gap-2">
             <span className="text-muted text-xs">
-              {steps > 0 ? 'View history & log steps' : 'Log your first steps'}
+              View history &amp; log steps
             </span>
             <span className="inline-flex items-center gap-0.5 text-accent-blue text-xs font-medium shrink-0">
               <span>{footerActionLabel ?? 'Steps hub'}</span>
