@@ -1,5 +1,11 @@
 import React, { memo, useMemo } from 'react';
-import { Info, AlertCircle, Scale, Percent, Activity } from 'lucide-react';
+import {
+  Info,
+  AlertCircle,
+  Scale,
+  Percent,
+  PersonStanding,
+} from 'lucide-react';
 import {
   calculateWeightTrend,
   createSparklinePoints,
@@ -606,20 +612,12 @@ function BodyCompositionCard({
           onClick={onOpenBmiInfo}
           className="w-full text-left rounded-xl transition-all group pressable-card focus-ring"
         >
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1">
-              <Activity className="text-accent-blue" size={30} />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h2 className="text-lg font-bold text-foreground">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              <PersonStanding className="text-accent-blue shrink-0" size={20} />
+              <h2 className="text-base font-bold text-foreground truncate">
                 Body Composition
               </h2>
-              <p className="text-muted text-sm truncate">
-                Body mass index ·{' '}
-                <span className={`font-semibold ${bmiTextClass}`}>
-                  {bmiCategory.label}
-                </span>
-              </p>
             </div>
             <div className="shrink-0 text-right">
               <InsightHeadline
@@ -627,11 +625,16 @@ function BodyCompositionCard({
                 value={bmi ? bmi.toFixed(1) : '—'}
                 valueClass={bmiTextClass}
               />
-              <span className="mt-1 block text-[11px] text-muted">BMI</span>
+              <span className="mt-1 block text-[11px] text-muted">
+                <span>BMI</span> ·{' '}
+                <span className={`font-semibold ${bmiTextClass}`}>
+                  {bmiCategory.label}
+                </span>
+              </span>
             </div>
           </div>
 
-          <div className="mt-3.5 flex items-center justify-between">
+          <div className="mt-3 flex items-center justify-between">
             <span className="text-xs text-accent-blue/80">
               Tap for BMI ranges &amp; details
             </span>
@@ -644,25 +647,16 @@ function BodyCompositionCard({
 
   return (
     <div className="bg-surface rounded-2xl border border-border shadow-lg p-5 md:p-6">
-      <div className="flex items-center gap-3">
-        <div className="flex items-center gap-1">
-          <Activity className="text-accent-blue" size={30} />
-        </div>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-bold text-foreground">
-            Body Composition
-          </h2>
-          <p className="text-muted text-sm truncate">
-            {ffmiData
-              ? 'BMI & lean mass index'
-              : 'BMI & lean mass · log body fat for FFMI'}
-          </p>
-        </div>
+      <div className="flex items-center gap-2">
+        <PersonStanding className="text-accent-blue shrink-0" size={20} />
+        <h2 className="text-base font-bold text-foreground">
+          Body Composition
+        </h2>
       </div>
 
       <CardStatSplit
         testId="body-composition-split"
-        className="mt-3.5"
+        className="mt-3"
         left={
           <button
             type="button"
