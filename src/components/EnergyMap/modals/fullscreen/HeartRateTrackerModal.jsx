@@ -7,7 +7,6 @@ import React, {
 } from 'react';
 import {
   ChevronDown,
-  ChevronLeft,
   HeartPulse,
   Info,
   Plus,
@@ -17,6 +16,11 @@ import {
 import { shallow } from 'zustand/shallow';
 import { useElementSize } from '../../../../hooks/useElementSize';
 import { ModalShell } from '../../common/ModalShell';
+import {
+  FullscreenBackButton,
+  FullscreenHeaderActionButton,
+  FullscreenHeaderActionPill,
+} from '../../common/FullscreenHeaderButtons';
 import {
   TrackerCardMetric,
   TrackerSelectionCard,
@@ -571,26 +575,23 @@ export const HeartRateTrackerModal = ({
       overlayClassName="fixed inset-0 bg-surface/70 p-0! flex-none! items-stretch! justify-stretch!"
       contentClassName="fixed inset-0 w-screen h-screen p-0 bg-background rounded-none border-none max-h-none! flex flex-col pt-[env(safe-area-inset-top)] keyboard-bottom-inset pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] modal-content-fullscreen"
     >
-      <div className="flex items-center justify-between px-4 py-3 fullscreen-header bg-background border-b border-border shrink-0">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => onClose?.()}
-            aria-label="Back"
-            className="text-muted md:hover:text-foreground transition-all pressable-inline focus-ring"
-          >
-            <ChevronLeft size={24} />
-          </button>
-          <h3 className="text-foreground font-bold text-xl">Heart Rate</h3>
+      <div className="flex items-center justify-between gap-3 px-4 py-3 fullscreen-header bg-background border-b border-border shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
+          <FullscreenBackButton onClick={() => onClose?.()} />
+          <h3 className="text-foreground font-bold text-xl leading-tight truncate">
+            Heart Rate
+          </h3>
         </div>
-        <button
-          type="button"
-          onClick={() => onOpenZonesInfo?.()}
-          aria-label="About heart-rate zones"
-          className="p-1.5 rounded-md text-muted md:hover:text-foreground transition-all pressable-inline focus-ring"
-        >
-          <Info size={20} />
-        </button>
+        <FullscreenHeaderActionPill>
+          <FullscreenHeaderActionButton
+            icon={Info}
+            label="Zones"
+            position="only"
+            onClick={() => onOpenZonesInfo?.()}
+            ariaLabel="About heart-rate zones"
+            title="About heart-rate zones"
+          />
+        </FullscreenHeaderActionPill>
       </div>
 
       <div className="flex-1 fullscreen-body bg-surface border-t border-border overflow-y-auto flex flex-col">

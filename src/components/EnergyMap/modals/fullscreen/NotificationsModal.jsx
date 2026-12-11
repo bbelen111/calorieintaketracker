@@ -10,7 +10,6 @@ import {
   Bell,
   BellOff,
   CheckCheck,
-  ChevronLeft,
   ChevronRight,
   Maximize2,
   Settings,
@@ -18,6 +17,12 @@ import {
   X,
 } from 'lucide-react';
 import { ModalShell } from '../../common/ModalShell';
+import {
+  FullscreenBackButton,
+  FullscreenHeaderActionButton,
+  FullscreenHeaderActionDivider,
+  FullscreenHeaderActionPill,
+} from '../../common/FullscreenHeaderButtons';
 import { SegmentedToggle } from '../../common/SegmentedToggle';
 import { SmoothHeight } from '../../common/SmoothHeight';
 import { normalizeNotificationSettings } from '../../../../constants/notifications/notificationConfig';
@@ -806,16 +811,9 @@ export const NotificationsModal = ({
           className="flex items-center justify-between gap-3 px-4 py-3 fullscreen-header bg-background border-b border-border shrink-0"
         >
           <div className="flex min-w-0 items-center gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Back"
-              className="text-muted md:hover:text-foreground transition-all pressable-inline focus-ring"
-            >
-              <ChevronLeft size={24} />
-            </button>
+            <FullscreenBackButton onClick={onClose} />
             <div className="flex min-w-0 items-center gap-2">
-              <h3 className="truncate text-foreground font-bold text-xl">
+              <h3 className="truncate text-foreground font-bold text-xl leading-tight">
                 Notifications
               </h3>
               <AnimatePresence initial={false}>
@@ -832,33 +830,32 @@ export const NotificationsModal = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <AnimatePresence initial={false}>
-              {unreadCount > 0 ? (
-                <motion.button
-                  key="fullscreen-mark-all"
-                  type="button"
+          <FullscreenHeaderActionPill
+            isGroup={unreadCount > 0}
+            ariaLabel="Notification actions"
+          >
+            {unreadCount > 0 ? (
+              <>
+                <FullscreenHeaderActionButton
+                  icon={CheckCheck}
+                  label="Mark all read"
+                  position="first"
                   onClick={handleMarkAllRead}
-                  aria-label="Mark all notifications as read"
+                  ariaLabel="Mark all notifications as read"
                   title="Mark all read"
-                  {...pillMotion}
-                  className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-surface/60 px-2.5 py-1.5 text-xs font-medium text-muted shadow-xs transition-colors md:hover:bg-surface-highlight/60 md:hover:text-foreground pressable-inline focus-ring"
-                >
-                  <CheckCheck size={15} aria-hidden="true" />
-                  <span className="hidden sm:inline">Mark all read</span>
-                </motion.button>
-              ) : null}
-            </AnimatePresence>
-            <button
-              type="button"
+                />
+                <FullscreenHeaderActionDivider />
+              </>
+            ) : null}
+            <FullscreenHeaderActionButton
+              icon={Settings}
+              label="Settings"
+              position={unreadCount > 0 ? 'last' : 'only'}
               onClick={onOpenNotificationSettings}
-              aria-label="Open notification settings"
+              ariaLabel="Open notification settings"
               title="Notification settings"
-              className="rounded-full border border-border/60 bg-surface/60 p-2 text-muted shadow-xs transition-colors md:hover:bg-surface-highlight/60 md:hover:text-foreground pressable-inline focus-ring"
-            >
-              <Settings size={18} aria-hidden="true" />
-            </button>
-          </div>
+            />
+          </FullscreenHeaderActionPill>
         </header>
 
         <div className="flex-1 fullscreen-body bg-surface border-t border-border overflow-y-auto overflow-x-hidden flex flex-col">

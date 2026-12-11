@@ -342,7 +342,7 @@ describe('RecipeIngredientPickerModal - In recipe button & preview', () => {
     },
   ];
 
-  it('flashes the In recipe button blue when the ingredient count changes, then settles back', async () => {
+  it('flashes the In recipe button when the ingredient count changes, then settles back', async () => {
     vi.useFakeTimers();
     try {
       const { rerender } = render(
@@ -357,8 +357,9 @@ describe('RecipeIngredientPickerModal - In recipe button & preview', () => {
       );
 
       const button = screen.getByRole('button', { name: '0 in recipe' });
-      expect(button.className).toContain('bg-surface-highlight');
-      expect(button.className).not.toContain('bg-accent-blue');
+      expect(button.parentElement).toHaveClass('bg-primary', 'rounded-xl');
+      expect(button).toHaveAttribute('data-flashing', 'false');
+      expect(button.className).not.toContain('bg-white/25');
 
       rerender(
         <RecipeIngredientPickerModal
@@ -374,16 +375,16 @@ describe('RecipeIngredientPickerModal - In recipe button & preview', () => {
       const flashingButton = screen.getByRole('button', {
         name: '1 in recipe',
       });
-      expect(flashingButton.className).toContain('bg-accent-blue');
-      expect(flashingButton.className).toContain('border-accent-blue');
+      expect(flashingButton).toHaveAttribute('data-flashing', 'true');
+      expect(flashingButton.className).toContain('bg-white/25');
       expect(flashingButton.className).toContain('text-primary-foreground');
 
       act(() => {
         vi.advanceTimersByTime(450);
       });
 
-      expect(flashingButton.className).toContain('bg-surface-highlight');
-      expect(flashingButton.className).not.toContain('bg-accent-blue');
+      expect(flashingButton).toHaveAttribute('data-flashing', 'false');
+      expect(flashingButton.className).not.toContain('bg-white/25');
     } finally {
       vi.useRealTimers();
     }

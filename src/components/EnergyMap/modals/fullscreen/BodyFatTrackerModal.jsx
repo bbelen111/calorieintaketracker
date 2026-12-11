@@ -6,18 +6,16 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import {
-  ChevronLeft,
-  Info,
-  Repeat,
-  AlertCircle,
-  Plus,
-  Percent,
-} from 'lucide-react';
+import { Info, Repeat, AlertCircle, Plus, Percent } from 'lucide-react';
 import { resolveScrollBehavior } from '../../../../utils/visuals/motionPreference';
 import { useReducedMotionPreference } from '../../../../hooks/useMotionMode';
 import { useElementSize } from '../../../../hooks/useElementSize';
 import { ModalShell } from '../../common/ModalShell';
+import {
+  FullscreenBackButton,
+  FullscreenHeaderActionButton,
+  FullscreenHeaderActionPill,
+} from '../../common/FullscreenHeaderButtons';
 import {
   TrackerSelectionCard,
   TrackerCardMetric,
@@ -1556,29 +1554,24 @@ export const BodyFatTrackerModal = ({
         }`}
       >
         {/* Header bar */}
-        <div className="flex items-center justify-between px-4 py-3 fullscreen-header bg-background border-b border-border shrink-0">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => onClose?.()}
-              aria-label="Back"
-              className="text-muted md:hover:text-foreground transition-all pressable-inline focus-ring"
-            >
-              <ChevronLeft size={24} />
-            </button>
-            <h3 className="text-foreground font-bold text-xl">
+        <div className="flex items-center justify-between gap-3 px-4 py-3 fullscreen-header bg-background border-b border-border shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <FullscreenBackButton onClick={() => onClose?.()} />
+            <h3 className="text-foreground font-bold text-xl leading-tight truncate">
               Body Fat Tracker
             </h3>
           </div>
-          <button
-            type="button"
-            onClick={() => onSwitchToWeight?.()}
-            className="px-4 py-2 rounded-md bg-accent-blue text-primary-foreground text-sm font-semibold md:hover:brightness-110 transition-colors flex items-center press-feedback focus-ring"
-            aria-label="Switch to weight tracker"
-          >
-            <Repeat size={16} className="mr-2 opacity-90" />
-            Weight
-          </button>
+          <FullscreenHeaderActionPill>
+            <FullscreenHeaderActionButton
+              icon={Repeat}
+              label="Weight"
+              showLabelOnMobile
+              position="only"
+              onClick={() => onSwitchToWeight?.()}
+              ariaLabel="Switch to weight tracker"
+              title="Switch to weight tracker"
+            />
+          </FullscreenHeaderActionPill>
         </div>
 
         {/* Main content area */}

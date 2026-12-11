@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ChefHat,
-  ChevronLeft,
   CheckCircle2,
   CloudOff,
   Database,
@@ -13,6 +12,10 @@ import {
 } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
 import { ModalShell } from '../../common/ModalShell';
+import {
+  FullscreenBackButton,
+  FullscreenHeaderActionPill,
+} from '../../common/FullscreenHeaderButtons';
 import { SegmentedToggle } from '../../common/SegmentedToggle';
 import { FoodPortionModal } from '../pickers/FoodPortionModal';
 import { FoodSearchFilterControls } from './panels/FoodSearchFilterControls';
@@ -326,61 +329,52 @@ export const RecipeIngredientPickerModal = ({
         overlayClassName="fixed inset-0 bg-surface/70 p-0! flex-none! items-stretch! justify-stretch!"
         contentClassName="fixed inset-0 w-screen h-screen p-0 bg-background rounded-none border-none max-h-none! flex flex-col overflow-x-hidden pt-[env(safe-area-inset-top)] keyboard-bottom-inset pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
       >
-        <div className="fullscreen-header flex shrink-0 items-center justify-between border-b border-border bg-background px-4 py-3">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => onClose?.()}
-              aria-label="Back"
-              className="text-muted transition-all pressable-inline focus-ring md:hover:text-foreground"
-            >
-              <ChevronLeft size={24} />
-            </button>
-            <h3 className="text-xl font-bold text-foreground">
+        <div className="fullscreen-header flex shrink-0 items-center justify-between gap-3 border-b border-border bg-background px-4 py-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <FullscreenBackButton onClick={() => onClose?.()} />
+            <h3 className="truncate text-xl font-bold leading-tight text-foreground">
               Add ingredient
             </h3>
           </div>
 
-          <motion.button
-            layout={prefersReducedMotion ? undefined : 'size'}
-            type="button"
-            onClick={() => setIsRecipePreviewOpen(true)}
-            whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
-            whileHover={prefersReducedMotion ? undefined : { y: -1 }}
-            transition={{ type: 'spring', stiffness: 360, damping: 34 }}
-            aria-label={`${resolvedIngredientCount} in recipe`}
-            className={`flex h-9 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium pressable-card focus-ring transition-colors duration-300 ${
-              isRecipeCountFlashing
-                ? 'border-accent-blue bg-accent-blue text-primary-foreground md:hover:brightness-110'
-                : 'border-border bg-surface-highlight text-foreground md:hover:bg-surface'
-            }`}
-          >
-            <span>In recipe</span>
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.span
-                key={`recipe-count-${resolvedIngredientCount}`}
-                initial={
-                  prefersReducedMotion
-                    ? false
-                    : { opacity: 0, y: 6, scale: 0.9 }
-                }
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={
-                  prefersReducedMotion
-                    ? { opacity: 1 }
-                    : { opacity: 0, y: -6, scale: 0.9 }
-                }
-                transition={{ duration: 0.18, ease: [0.4, 0, 0.2, 1] }}
-                className={`text-base font-semibold leading-none transition-colors duration-300 ${
-                  isRecipeCountFlashing
-                    ? 'text-primary-foreground'
-                    : 'text-accent-blue'
-                }`}
-              >
-                {resolvedIngredientCount}
-              </motion.span>
-            </AnimatePresence>
-          </motion.button>
+          <FullscreenHeaderActionPill>
+            <motion.button
+              layout={prefersReducedMotion ? undefined : 'size'}
+              type="button"
+              onClick={() => setIsRecipePreviewOpen(true)}
+              transition={{ type: 'spring', stiffness: 360, damping: 34 }}
+              aria-label={`${resolvedIngredientCount} in recipe`}
+              data-flashing={isRecipeCountFlashing ? 'true' : 'false'}
+              className={`group/btn flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold text-primary-foreground transition-colors duration-300 active:bg-white/15 focus-ring md:hover:bg-white/10 ${
+                isRecipeCountFlashing ? 'bg-white/25' : ''
+              }`}
+            >
+              <span className="transition-transform group-active/btn:scale-95">
+                In recipe
+              </span>
+              <span className="inline-flex min-w-5 items-center justify-center rounded-md bg-black/20 px-1.5 py-0.5 text-xs font-bold leading-none text-primary-foreground tabular-nums transition-transform group-active/btn:scale-95">
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.span
+                    key={`recipe-count-${resolvedIngredientCount}`}
+                    initial={
+                      prefersReducedMotion
+                        ? false
+                        : { opacity: 0, y: 6, scale: 0.9 }
+                    }
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={
+                      prefersReducedMotion
+                        ? { opacity: 1 }
+                        : { opacity: 0, y: -6, scale: 0.9 }
+                    }
+                    transition={{ duration: 0.18, ease: [0.4, 0, 0.2, 1] }}
+                  >
+                    {resolvedIngredientCount}
+                  </motion.span>
+                </AnimatePresence>
+              </span>
+            </motion.button>
+          </FullscreenHeaderActionPill>
         </div>
 
         <div className="fullscreen-body flex min-h-0 flex-1 flex-col border-t border-border bg-surface">

@@ -10,7 +10,6 @@ import {
   ChevronsUpDown,
   Mars,
   Venus,
-  ChevronLeft,
   ChevronRight,
   GripVertical,
   Heart,
@@ -86,6 +85,7 @@ import {
   resolveCalorieTargetSteps,
 } from '../../../../utils/calculations/steps';
 import { ModalShell } from '../../common/ModalShell';
+import { FullscreenBackButton } from '../../common/FullscreenHeaderButtons';
 import {
   formatDateLabel,
   normalizeDateKey,
@@ -1016,20 +1016,13 @@ const FullscreenModalFrame = ({
     overlayClassName="fixed inset-0 bg-surface/70 p-0! flex-none! items-stretch! justify-stretch!"
     contentClassName="fixed inset-0 w-screen h-screen p-0 bg-background rounded-none border-none max-h-none! flex flex-col pt-[env(safe-area-inset-top)] keyboard-bottom-inset pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
   >
-    <header className="flex items-center justify-between px-4 py-3 fullscreen-header bg-background border-b border-border shrink-0">
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={onBack}
-          aria-label="Back"
-          className="text-muted md:hover:text-foreground transition-all pressable-inline focus-ring"
-        >
-          <ChevronLeft size={24} />
-        </button>
+    <header className="flex items-center justify-between gap-3 px-4 py-3 fullscreen-header bg-background border-b border-border shrink-0">
+      <div className="flex items-center gap-3 min-w-0">
+        <FullscreenBackButton onClick={onBack} />
         {/* Re-keyed on the title: a short fade/rise when hub <-> page changes. */}
         <h3
           key={title}
-          className="header-stat-in text-foreground font-bold text-xl"
+          className="header-stat-in text-foreground font-bold text-xl leading-tight truncate"
         >
           {title}
         </h3>

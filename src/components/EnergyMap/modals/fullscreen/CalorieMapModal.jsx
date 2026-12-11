@@ -1,7 +1,6 @@
 import React, { memo, useCallback, useMemo } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  ChevronLeft,
   ChevronRight,
   Flame,
   Footprints,
@@ -20,6 +19,12 @@ import {
   getStepDetails,
 } from '../../../../utils/calculations/steps';
 import { ModalShell } from '../../common/ModalShell';
+import {
+  FullscreenBackButton,
+  FullscreenHeaderActionButton,
+  FullscreenHeaderActionDivider,
+  FullscreenHeaderActionPill,
+} from '../../common/FullscreenHeaderButtons';
 import { LiveStepsCard, isStepCardVisible } from '../../common/LiveStepsCard';
 import { StepEstimatorCard } from '../../common/CalorieMapCompanionCards';
 
@@ -246,61 +251,31 @@ export const CalorieMapModal = memo(function CalorieMapModal({
       {/* Sticky fullscreen header bar */}
       <div className="flex items-center justify-between gap-3 px-4 py-3 fullscreen-header bg-background border-b border-border shrink-0">
         <div className="flex items-center gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={() => onClose?.()}
-            aria-label="Back"
-            className="p-2 -ml-2 rounded-lg text-muted md:hover:text-foreground md:hover:bg-surface-highlight transition-colors pressable-inline focus-ring shrink-0"
-          >
-            <ChevronLeft size={24} />
-          </button>
+          <FullscreenBackButton onClick={() => onClose?.()} />
           <h1 className="text-xl font-bold text-foreground leading-tight truncate">
             Calorie Map
           </h1>
         </div>
 
-        <div
-          role="group"
-          aria-label="Calorie map actions"
-          className="inline-flex shrink-0 items-center rounded-xl bg-primary text-primary-foreground"
-        >
-          <button
-            type="button"
+        <FullscreenHeaderActionPill isGroup ariaLabel="Calorie map actions">
+          <FullscreenHeaderActionButton
+            icon={Flame}
+            label="Target"
+            position="first"
             onClick={() => onOpenCalorieTargetModal?.()}
-            aria-label="Calorie Target"
+            ariaLabel="Calorie Target"
             title="Calorie Target"
-            className="group/btn flex items-center justify-center gap-2 rounded-l-xl px-3.5 py-2 font-semibold transition-colors active:bg-white/15 focus-ring md:hover:bg-white/10"
-          >
-            <Flame
-              size={18}
-              aria-hidden="true"
-              className="transition-transform group-active/btn:scale-90"
-            />
-            <span className="hidden md:inline text-sm transition-transform group-active/btn:scale-95">
-              Target
-            </span>
-          </button>
-          <span
-            aria-hidden="true"
-            className="h-5 w-[1.5px] shrink-0 rounded-full bg-black/35"
           />
-          <button
-            type="button"
+          <FullscreenHeaderActionDivider />
+          <FullscreenHeaderActionButton
+            icon={ListChecks}
+            label="Ranges"
+            position="last"
             onClick={() => onManageStepRanges?.()}
-            aria-label="Manage Step Ranges"
+            ariaLabel="Manage Step Ranges"
             title="Manage Step Ranges"
-            className="group/btn flex items-center justify-center gap-2 rounded-r-xl px-3.5 py-2 font-semibold transition-colors active:bg-white/15 focus-ring md:hover:bg-white/10"
-          >
-            <ListChecks
-              size={18}
-              aria-hidden="true"
-              className="transition-transform group-active/btn:scale-90"
-            />
-            <span className="hidden md:inline text-sm transition-transform group-active/btn:scale-95">
-              Ranges
-            </span>
-          </button>
-        </div>
+          />
+        </FullscreenHeaderActionPill>
       </div>
 
       {/* Scrollable body */}

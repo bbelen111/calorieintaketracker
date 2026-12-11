@@ -6,12 +6,18 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { ChevronLeft, Footprints, Info, Target } from 'lucide-react';
+import { Footprints, Info, Target } from 'lucide-react';
 import { resolveScrollBehavior } from '../../../../utils/visuals/motionPreference';
 import { useUnits } from '../../../../hooks/useUnits';
 import { useReducedMotionPreference } from '../../../../hooks/useMotionMode';
 import { useElementSize } from '../../../../hooks/useElementSize';
 import { ModalShell } from '../../common/ModalShell';
+import {
+  FullscreenBackButton,
+  FullscreenHeaderActionButton,
+  FullscreenHeaderActionDivider,
+  FullscreenHeaderActionPill,
+} from '../../common/FullscreenHeaderButtons';
 import {
   TrackerSelectionCard,
   TrackerCardMetric,
@@ -1729,37 +1735,32 @@ export const StepTrackerModal = ({
         contentClassName="fixed inset-0 w-screen h-screen p-0 bg-background rounded-none border-none max-h-none! flex flex-col pt-[env(safe-area-inset-top)] keyboard-bottom-inset pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] z-1001 modal-content-fullscreen"
       >
         {/* Header bar */}
-        <div className="flex items-center justify-between px-4 py-3 fullscreen-header bg-background border-b border-border shrink-0">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => onClose?.()}
-              aria-label="Back"
-              className="text-muted md:hover:text-foreground transition-all pressable-inline focus-ring"
-            >
-              <ChevronLeft size={24} />
-            </button>
-            <h3 className="text-foreground font-bold text-xl">Step Tracker</h3>
+        <div className="flex items-center justify-between gap-3 px-4 py-3 fullscreen-header bg-background border-b border-border shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <FullscreenBackButton onClick={() => onClose?.()} />
+            <h3 className="text-foreground font-bold text-xl leading-tight truncate">
+              Step Tracker
+            </h3>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
+          <FullscreenHeaderActionPill isGroup ariaLabel="Step tracker actions">
+            <FullscreenHeaderActionButton
+              icon={Target}
+              label="Set Goal"
+              position="first"
               onClick={() => onSetGoal?.()}
-              className="px-4 py-2 rounded-md bg-accent-blue text-primary-foreground text-sm font-semibold md:hover:brightness-110 transition-colors flex items-center press-feedback focus-ring"
-              aria-label="Set step goal"
-            >
-              <Target size={16} className="mr-2 opacity-90" />
-              Set Goal
-            </button>
-            <button
-              type="button"
+              ariaLabel="Set step goal"
+              title="Set step goal"
+            />
+            <FullscreenHeaderActionDivider />
+            <FullscreenHeaderActionButton
+              icon={Info}
+              label="Info"
+              position="last"
               onClick={() => onOpenStepsInfo?.()}
-              aria-label="About step calories"
-              className="p-1.5 rounded-md text-muted md:hover:text-foreground transition-all pressable-inline focus-ring"
-            >
-              <Info size={20} />
-            </button>
-          </div>
+              ariaLabel="About step calories"
+              title="About step calories"
+            />
+          </FullscreenHeaderActionPill>
         </div>
 
         {/* Main content area */}

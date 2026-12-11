@@ -11,7 +11,6 @@ import {
   Star,
   ScanBarcode,
   Search,
-  ChevronLeft,
   ChevronDown,
   Edit3,
   X,
@@ -33,6 +32,11 @@ import { useUnits } from '../../../../hooks/useUnits';
 import { resolveScrollBehavior } from '../../../../utils/visuals/motionPreference';
 import { shallow } from 'zustand/shallow';
 import { ModalShell } from '../../common/ModalShell';
+import {
+  FULLSCREEN_HEADER_PILL_CLASS,
+  FullscreenBackButton,
+  FullscreenHeaderActionDivider,
+} from '../../common/FullscreenHeaderButtons';
 import { useAnimatedModal } from '../../../../hooks/useAnimatedModal';
 import { ConfirmActionModal } from '../common/ConfirmActionModal';
 import { AddCustomFoodModal } from '../forms/AddCustomFoodModal';
@@ -3177,40 +3181,37 @@ export const FoodSearchModal = ({
       {/* Using anything outside the chat releases the camera (the barcode
           scanner needs it, and other sheets would cover the preview). */}
       <div
-        className="flex items-center justify-between px-4 py-3 fullscreen-header bg-background border-b border-border shrink-0"
+        className="flex items-center justify-between gap-3 px-4 py-3 fullscreen-header bg-background border-b border-border shrink-0"
         onClickCapture={() => setIsCameraOpen(false)}
       >
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => onClose?.()}
-            aria-label="Back"
-            className="text-muted md:hover:text-foreground transition-all pressable-inline focus-ring"
-          >
-            <ChevronLeft size={24} />
-          </button>
-          <div className="flex items-center gap-2">
-            <h3 className="text-foreground font-bold text-xl">Add Food</h3>
-          </div>
+        <div className="flex items-center gap-3 min-w-0">
+          <FullscreenBackButton onClick={() => onClose?.()} />
+          <h3 className="text-foreground font-bold text-xl leading-tight truncate">
+            Add Food
+          </h3>
         </div>
 
         <motion.div
           layout
           transition={{ type: 'spring', stiffness: 360, damping: 34 }}
-          className="flex items-center gap-2"
+          role="group"
+          aria-label="Meal actions"
+          className={FULLSCREEN_HEADER_PILL_CLASS}
         >
           <div className="relative" ref={mealTypeDropdownRef}>
             <motion.button
               layout="size"
               type="button"
               onClick={() => setIsMealTypeMenuOpen((previous) => !previous)}
-              whileTap={{ scale: 0.98 }}
-              whileHover={{ y: -1 }}
-              className="h-9 flex items-center gap-1.5 px-3 rounded-lg border border-border bg-surface-highlight text-foreground text-sm font-medium md:hover:bg-surface pressable-card focus-ring"
               transition={{ type: 'spring', stiffness: 360, damping: 34 }}
+              className="group/btn flex items-center justify-center gap-1.5 rounded-l-xl px-3 py-2 text-sm font-semibold text-primary-foreground transition-colors active:bg-white/15 focus-ring md:hover:bg-white/10"
             >
-              <Utensils size={14} className="text-accent-blue" />
-              <span className="relative inline-flex max-w-29 overflow-hidden">
+              <Utensils
+                size={16}
+                aria-hidden="true"
+                className="shrink-0 opacity-90 transition-transform group-active/btn:scale-90"
+              />
+              <span className="relative inline-flex max-w-24 md:max-w-29 overflow-hidden transition-transform group-active/btn:scale-95">
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.span
                     key={`meal-type-${mealTypeLabel}`}
@@ -3225,8 +3226,9 @@ export const FoodSearchModal = ({
                 </AnimatePresence>
               </span>
               <ChevronDown
-                size={13}
-                className={`text-muted transition-transform ${
+                size={14}
+                aria-hidden="true"
+                className={`shrink-0 opacity-85 transition-transform ${
                   isMealTypeMenuOpen ? 'rotate-180' : ''
                 }`}
               />
@@ -3239,7 +3241,7 @@ export const FoodSearchModal = ({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -6, scale: 0.98 }}
                   transition={{ duration: 0.16, ease: [0.4, 0, 0.2, 1] }}
-                  className="absolute right-0 top-full mt-2 w-56 max-h-72 overflow-y-auto rounded-lg border border-border bg-surface shadow-2xl z-50"
+                  className="absolute right-0 top-full mt-2 w-56 max-h-72 overflow-y-auto rounded-lg border border-border bg-surface text-foreground shadow-2xl z-50"
                 >
                   <div className="p-2 space-y-1">
                     {MEAL_TYPE_ORDER.map((mealTypeId) => {
@@ -3268,36 +3270,34 @@ export const FoodSearchModal = ({
             </AnimatePresence>
           </div>
 
+          <FullscreenHeaderActionDivider />
+
           <motion.button
             layout="size"
             type="button"
             onClick={() => setIsMealPreviewOpen(true)}
-            whileTap={{ scale: 0.98 }}
-            whileHover={{ y: -1 }}
             transition={{ type: 'spring', stiffness: 360, damping: 34 }}
-            className={`h-9 flex items-center gap-1.5 px-3 rounded-lg border text-sm font-medium pressable-card focus-ring transition-colors duration-300 ${
-              isMealCountFlashing
-                ? 'border-accent-blue bg-accent-blue text-primary-foreground md:hover:brightness-110'
-                : 'border-border bg-surface-highlight text-foreground md:hover:bg-surface'
+            data-flashing={isMealCountFlashing ? 'true' : 'false'}
+            className={`group/btn flex items-center justify-center gap-1.5 rounded-r-xl px-3 py-2 text-sm font-semibold text-primary-foreground transition-colors duration-300 active:bg-white/15 focus-ring md:hover:bg-white/10 ${
+              isMealCountFlashing ? 'bg-white/25' : ''
             }`}
           >
-            <span>In meal</span>
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.span
-                key={`meal-count-${resolvedMealEntries.length}`}
-                initial={{ opacity: 0, y: 6, scale: 0.9 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -6, scale: 0.9 }}
-                transition={{ duration: 0.18, ease: [0.4, 0, 0.2, 1] }}
-                className={`text-base font-semibold leading-none transition-colors duration-300 ${
-                  isMealCountFlashing
-                    ? 'text-primary-foreground'
-                    : 'text-accent-blue'
-                }`}
-              >
-                {resolvedMealEntries.length}
-              </motion.span>
-            </AnimatePresence>
+            <span className="transition-transform group-active/btn:scale-95">
+              In meal
+            </span>
+            <span className="inline-flex min-w-5 items-center justify-center rounded-md bg-black/20 px-1.5 py-0.5 text-xs font-bold leading-none text-primary-foreground tabular-nums transition-transform group-active/btn:scale-95">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span
+                  key={`meal-count-${resolvedMealEntries.length}`}
+                  initial={{ opacity: 0, y: 6, scale: 0.9 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.9 }}
+                  transition={{ duration: 0.18, ease: [0.4, 0, 0.2, 1] }}
+                >
+                  {resolvedMealEntries.length}
+                </motion.span>
+              </AnimatePresence>
+            </span>
           </motion.button>
         </motion.div>
       </div>

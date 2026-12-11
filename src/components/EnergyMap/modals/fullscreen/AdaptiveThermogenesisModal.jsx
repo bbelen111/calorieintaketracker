@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   BarChart3,
   CheckCircle2,
-  ChevronLeft,
   ChevronRight,
   Flame,
   Gauge,
@@ -19,6 +18,12 @@ import { formatSignedBpm } from '../../../../utils/formatting/heartRate';
 import { isHeartRateTrackingEnabled } from '../../../../constants/health/heartRate';
 import { shallow } from 'zustand/shallow';
 import { ModalShell } from '../../common/ModalShell';
+import {
+  FullscreenBackButton,
+  FullscreenHeaderActionButton,
+  FullscreenHeaderActionDivider,
+  FullscreenHeaderActionPill,
+} from '../../common/FullscreenHeaderButtons';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
 import { useUnits } from '../../../../hooks/useUnits';
 import { getTodayDateKey } from '../../../../utils/data/dateKeys';
@@ -146,41 +151,35 @@ export const AdaptiveThermogenesisModal = ({
       overlayClassName="fixed inset-0 bg-surface/70 p-0! flex-none! items-stretch! justify-stretch! z-1000"
       contentClassName="fixed inset-0 w-screen h-screen p-0 bg-background rounded-none border-none max-h-none! flex flex-col pt-[env(safe-area-inset-top)] keyboard-bottom-inset pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] z-1001"
     >
-      <header className="flex items-center justify-between px-4 py-3 fullscreen-header bg-background border-b border-border shrink-0">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => onClose?.()}
-            aria-label="Back"
-            className="text-muted md:hover:text-foreground transition-all pressable-inline focus-ring"
-          >
-            <ChevronLeft size={24} />
-          </button>
-          <div>
-            <h3 className="text-foreground font-bold text-xl leading-tight">
-              Adaptive Thermogenesis
-            </h3>
-          </div>
+      <header className="flex items-center justify-between gap-3 px-4 py-3 fullscreen-header bg-background border-b border-border shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
+          <FullscreenBackButton onClick={() => onClose?.()} />
+          <h3 className="text-foreground font-bold text-xl leading-tight truncate">
+            Adaptive Thermogenesis
+          </h3>
         </div>
-        <div className="flex items-center gap-5">
-          <button
-            type="button"
+        <FullscreenHeaderActionPill
+          isGroup
+          ariaLabel="Adaptive Thermogenesis actions"
+        >
+          <FullscreenHeaderActionButton
+            icon={BarChart3}
+            label="Balance"
+            position="first"
             onClick={() => onOpenRollingBalance?.()}
-            aria-label="View Smart analysis in Rolling Energy Balance"
+            ariaLabel="View Smart analysis in Rolling Energy Balance"
             title="View in Rolling Energy Balance"
-            className="text-muted md:hover:text-foreground transition-all pressable-inline focus-ring"
-          >
-            <BarChart3 size={20} />
-          </button>
-          <button
-            type="button"
+          />
+          <FullscreenHeaderActionDivider />
+          <FullscreenHeaderActionButton
+            icon={HelpCircle}
+            label="Info"
+            position="last"
             onClick={onOpenInfo}
-            aria-label="Adaptive Thermogenesis info"
-            className="text-muted md:hover:text-foreground transition-all pressable-inline focus-ring"
-          >
-            <HelpCircle size={20} />
-          </button>
-        </div>
+            ariaLabel="Adaptive Thermogenesis info"
+            title="Adaptive Thermogenesis info"
+          />
+        </FullscreenHeaderActionPill>
       </header>
 
       <main className="flex-1 fullscreen-body bg-surface border-t border-border overflow-y-auto flex flex-col">

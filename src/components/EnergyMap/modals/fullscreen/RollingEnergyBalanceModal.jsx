@@ -8,7 +8,6 @@ import React, {
 } from 'react';
 import {
   Activity,
-  ChevronLeft,
   BarChart3,
   TrendingDown,
   TrendingUp,
@@ -21,6 +20,12 @@ import { shallow } from 'zustand/shallow';
 import { useReducedMotionPreference } from '../../../../hooks/useMotionMode';
 import { useElementSize } from '../../../../hooks/useElementSize';
 import { ModalShell } from '../../common/ModalShell';
+import {
+  FullscreenBackButton,
+  FullscreenHeaderActionButton,
+  FullscreenHeaderActionDivider,
+  FullscreenHeaderActionPill,
+} from '../../common/FullscreenHeaderButtons';
 import {
   TrackerSelectionCard,
   TrackerCardMetric,
@@ -917,6 +922,8 @@ export const RollingEnergyBalanceModal = ({
   const hasAnyData = dayMap.size > 0;
   const windowIndex = Math.max(0, ROLLING_BALANCE_WINDOWS.indexOf(windowDays));
 
+  const hasThermogenesisAction = typeof onOpenThermogenesis === 'function';
+
   return (
     <>
       <ModalShell
@@ -927,41 +934,39 @@ export const RollingEnergyBalanceModal = ({
         contentClassName="fixed inset-0 w-screen h-screen p-0 bg-background rounded-none border-none max-h-none! flex flex-col pt-[env(safe-area-inset-top)] keyboard-bottom-inset pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] z-1001 modal-content-fullscreen"
       >
         {/* Header bar */}
-        <div className="flex items-center justify-between px-4 py-3 fullscreen-header bg-background border-b border-border shrink-0">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => onClose?.()}
-              aria-label="Back"
-              className="text-muted md:hover:text-foreground transition-all pressable-inline focus-ring"
-            >
-              <ChevronLeft size={24} />
-            </button>
-            <h3 className="text-foreground font-bold text-xl">
+        <div className="flex items-center justify-between gap-3 px-4 py-3 fullscreen-header bg-background border-b border-border shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <FullscreenBackButton onClick={() => onClose?.()} />
+            <h3 className="text-foreground font-bold text-xl leading-tight truncate">
               Rolling Energy Balance
             </h3>
           </div>
-          <div className="flex items-center gap-5">
-            {typeof onOpenThermogenesis === 'function' && (
-              <button
-                type="button"
-                onClick={onOpenThermogenesis}
-                aria-label="View in Adaptive Thermogenesis"
-                title="View in Adaptive Thermogenesis"
-                className="text-muted md:hover:text-foreground transition-all pressable-inline focus-ring"
-              >
-                <Activity size={20} />
-              </button>
+          <FullscreenHeaderActionPill
+            isGroup={hasThermogenesisAction}
+            ariaLabel="Rolling Energy Balance actions"
+          >
+            {hasThermogenesisAction && (
+              <>
+                <FullscreenHeaderActionButton
+                  icon={Activity}
+                  label="Thermogenesis"
+                  position="first"
+                  onClick={onOpenThermogenesis}
+                  ariaLabel="View in Adaptive Thermogenesis"
+                  title="View in Adaptive Thermogenesis"
+                />
+                <FullscreenHeaderActionDivider />
+              </>
             )}
-            <button
-              type="button"
+            <FullscreenHeaderActionButton
+              icon={HelpCircle}
+              label="Info"
+              position={hasThermogenesisAction ? 'last' : 'only'}
               onClick={onOpenInfo}
-              aria-label="Rolling Energy Balance info"
-              className="text-muted md:hover:text-foreground transition-all pressable-inline focus-ring"
-            >
-              <HelpCircle size={20} />
-            </button>
-          </div>
+              ariaLabel="Rolling Energy Balance info"
+              title="Rolling Energy Balance info"
+            />
+          </FullscreenHeaderActionPill>
         </div>
 
         {/* Main content area */}

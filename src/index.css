@@ -1148,6 +1148,7 @@
 
   button.bg-primary:not(:disabled),
   [role='group'].bg-primary,
+  .fullscreen-action-pill.bg-primary,
   button:not(:disabled)
     div.bg-primary:is(.rounded-lg, .rounded-xl, .rounded-2xl) {
     box-shadow:
