@@ -47,9 +47,17 @@ describe('RestingHeartRateCard', () => {
     expect(headline).toHaveClass('block', 'text-3xl', 'font-bold');
     expect(headline).toHaveTextContent('61bpm');
     expect(screen.getByText('Max HR')).toBeInTheDocument();
-    expect(screen.getByText('193 bpm')).toBeInTheDocument();
+    expect(screen.getByText('193').closest('p')).toHaveTextContent('193 bpm');
     expect(screen.getByText('Zone 2')).toBeInTheDocument();
-    expect(screen.getByText('116–135 bpm')).toBeInTheDocument();
+    expect(screen.getByText('116–135').closest('p')).toHaveTextContent(
+      '116–135 bpm'
+    );
+    const statSplit = screen.getByText('Max HR').closest('.grid-cols-2');
+    expect(statSplit).not.toBeNull();
+    expect(
+      statSplit.querySelector('.border-l.border-border\\/50')
+    ).not.toBeNull();
+    expect(statSplit.querySelector('.bg-surface-highlight\\/50')).toBeNull();
     expect(
       screen.getByText('Trend after 7 readings — tap for details')
     ).toBeInTheDocument();

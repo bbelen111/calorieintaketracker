@@ -63,6 +63,12 @@ describe('StepsHubScreen', () => {
     expect(screen.getAllByText('10,000').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('7-day avg')).toBeInTheDocument();
     expect(screen.getByText('30-day avg')).toBeInTheDocument();
+    const statSplit = screen.getByText('7-day avg').closest('.grid-cols-2');
+    expect(statSplit).not.toBeNull();
+    expect(
+      statSplit.querySelector('.border-l.border-border\\/50')
+    ).not.toBeNull();
+    expect(statSplit.querySelector('.bg-surface-highlight\\/60')).toBeNull();
     expect(screen.getByText('3 days')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Tracker' }));

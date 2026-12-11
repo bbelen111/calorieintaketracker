@@ -148,6 +148,15 @@ describe('LogbookScreen Daily Ledger card', () => {
     expect(screen.getByText('Average balance')).toBeInTheDocument();
     expect(screen.getByText('7 days')).toBeInTheDocument();
     expect(screen.getByText('14 days')).toBeInTheDocument();
+
+    const statSplit = screen
+      .getByText('Average balance')
+      .closest('.grid-cols-2');
+    expect(statSplit).not.toBeNull();
+    expect(
+      statSplit.querySelector('.border-l.border-border\\/50')
+    ).not.toBeNull();
+    expect(statSplit.querySelector('.bg-surface-highlight\\/50')).toBeNull();
   });
 
   it('flags a day that missed its target and dims its bar', () => {

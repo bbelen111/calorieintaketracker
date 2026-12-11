@@ -18,6 +18,7 @@ import {
 import { getTodayDateKey } from '../../../utils/data/dateKeys';
 import { formatPanelDate } from '../../../utils/visuals/trackerHelpers';
 import { HealthConnectStatus } from '../../../constants/health/healthSources';
+import { CardStatMetric, CardStatSplit } from '../common/CardStatSplit';
 
 const INITIAL_HISTORY_DAYS = 7;
 
@@ -303,30 +304,25 @@ export const StepsHubScreen = memo(function StepsHubScreen({
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-3 pt-2 border-t border-border/50">
-          <div className="bg-surface-highlight/60 rounded-xl px-3 py-3 text-center">
-            <p className="font-bold text-lg tabular-nums text-foreground">
-              {avg7d ? `${avg7d.averageSteps.toLocaleString()}` : '—'}
-              {avg7d && (
-                <span className="text-xs font-normal text-muted ml-1">
-                  steps
-                </span>
-              )}
-            </p>
-            <p className="text-xs text-muted mt-0.5">7-day avg</p>
-          </div>
-          <div className="bg-surface-highlight/60 rounded-xl px-3 py-3 text-center">
-            <p className="font-bold text-lg tabular-nums text-foreground">
-              {avg30d ? `${avg30d.averageSteps.toLocaleString()}` : '—'}
-              {avg30d && (
-                <span className="text-xs font-normal text-muted ml-1">
-                  steps
-                </span>
-              )}
-            </p>
-            <p className="text-xs text-muted mt-0.5">30-day avg</p>
-          </div>
-        </div>
+        <CardStatSplit
+          className="pt-3 border-t border-border/50"
+          left={
+            <CardStatMetric
+              label="7-day avg"
+              value={avg7d ? avg7d.averageSteps.toLocaleString() : '—'}
+              unit={avg7d ? 'steps' : null}
+              valueClass={avg7d ? 'text-foreground' : 'text-muted/70'}
+            />
+          }
+          right={
+            <CardStatMetric
+              label="30-day avg"
+              value={avg30d ? avg30d.averageSteps.toLocaleString() : '—'}
+              unit={avg30d ? 'steps' : null}
+              valueClass={avg30d ? 'text-foreground' : 'text-muted/70'}
+            />
+          }
+        />
       </div>
 
       {/* Recent History card */}

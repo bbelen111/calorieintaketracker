@@ -27,26 +27,18 @@ import {
   useHeartRateSyncState,
 } from '../../../services/heartRateSync';
 import { InsightHeadline } from './InsightHeadline';
+import { CardStatMetric, CardStatSplit } from './CardStatSplit';
 
 const LATEST_LOOKBACK_DAYS = 28;
 
-const StatTile = ({ label, value }) => (
-  <div className="rounded-xl bg-surface-highlight/50 border border-border/50 px-3 py-2">
-    <p className="text-xs text-muted">{label}</p>
-    <p className="mt-0.5 text-base font-bold text-foreground truncate">
-      {value}
-    </p>
-  </div>
-);
-
 /**
  * Insights card: resting heart rate (7-day baseline) as the headline, the
- * latest reading and how it was obtained, max HR and the Zone 2 band as stat
- * tiles, and the 28-day change in the footer (uncoloured — a lower resting HR
- * is not automatically good news). Same card grammar as the Adaptive
- * Thermogenesis and Rolling Energy Balance cards. Opens the HR tracker (the
- * empty state too, where readings are logged); the empty state also offers a
- * watch connection.
+ * latest reading and how it was obtained, max HR and the Zone 2 band as an
+ * unboxed vertically divided stat split, and the 28-day change in the footer
+ * (uncoloured — a lower resting HR is not automatically good news). Same card
+ * grammar as the Adaptive Thermogenesis and Rolling Energy Balance cards. Opens
+ * the HR tracker (the empty state too, where readings are logged); the empty
+ * state also offers a watch connection.
  */
 export const RestingHeartRateCard = memo(function RestingHeartRateCard({
   onOpen,
@@ -130,22 +122,33 @@ export const RestingHeartRateCard = memo(function RestingHeartRateCard({
             </div>
           </div>
 
-          <div className="mt-4 grid grid-cols-2 gap-2">
-            <StatTile
-              label="Max HR"
-              value={
-                heartRateProfile?.maxHr != null
-                  ? `${heartRateProfile.maxHr} bpm`
-                  : '—'
-              }
-            />
-            <StatTile
-              label="Zone 2"
-              value={zone2 ? `${zone2.lowerBpm}–${zone2.upperBpm} bpm` : '—'}
-            />
-          </div>
+          <CardStatSplit
+            className="mt-4"
+            left={
+              <CardStatMetric
+                label="Max HR"
+                value={
+                  heartRateProfile?.maxHr != null ? heartRateProfile.maxHr : '—'
+                }
+                unit={heartRateProfile?.maxHr != null ? 'bpm' : null}
+                valueClass={
+                  heartRateProfile?.maxHr != null
+                    ? 'text-foreground'
+                    : 'text-muted/70'
+                }
+              />
+            }
+            right={
+              <CardStatMetric
+                label="Zone 2"
+                value={zone2 ? `${zone2.lowerBpm}–${zone2.upperBpm}` : '—'}
+                unit={zone2 ? 'bpm' : null}
+                valueClass={zone2 ? 'text-foreground' : 'text-muted/70'}
+              />
+            }
+          />
 
-          <div className="mt-3 flex items-center justify-between">
+          <div className="mt-3.5 flex items-center justify-between">
             <span className="text-xs text-accent-blue/80">
               {trend
                 ? `${formatSignedBpm(trend.deltaBpm)} over 28 days — tap for details`

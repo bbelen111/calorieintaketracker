@@ -170,4 +170,25 @@ describe('InsightsScreen body composition empty states', () => {
     expect(screen.getByText('None at maintenance')).toBeInTheDocument();
     expect(screen.queryByText(/0 kg\/wk/)).not.toBeInTheDocument();
   });
+
+  it('renders Adaptive Thermogenesis stats in the unboxed vertically divided layout', () => {
+    renderScreen({
+      selectedGoal: 'cutting',
+      userData: {
+        ...getDefaultEnergyMapData(),
+        selectedGoal: 'cutting',
+        adaptiveThermogenesisEnabled: true,
+        adaptiveThermogenesisSmartMode: false,
+      },
+    });
+
+    const statSplit = screen.getByText('Active stage').closest('.grid-cols-2');
+    expect(statSplit).not.toBeNull();
+    expect(
+      statSplit.querySelector('.border-l.border-border\\/50')
+    ).not.toBeNull();
+    expect(statSplit.querySelector('.bg-surface-highlight\\/50')).toBeNull();
+    expect(screen.getByText('Not reached yet')).toBeInTheDocument();
+    expect(screen.getByText('Snapshot days')).toBeInTheDocument();
+  });
 });

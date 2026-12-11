@@ -44,16 +44,16 @@ import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
 import { RestingHeartRateCard } from '../common/RestingHeartRateCard';
 import { isHeartRateTrackingEnabled } from '../../../constants/health/heartRate';
 import { InsightHeadline, InsightStatus } from '../common/InsightHeadline';
+import { CardStatMetric, CardStatSplit } from '../common/CardStatSplit';
 import { useUnits } from '../../../hooks/useUnits';
 
 // The smart mode's observed rate is a plain kg figure; other units convert it.
-const describeObservedRate = (kgPerWeek, bodyWeight) => {
-  const shown =
+const formatObservedRateValue = (kgPerWeek, bodyWeight) =>
+  String(
     bodyWeight.linearUnit === 'kg'
       ? kgPerWeek
-      : Number(bodyWeight.toNumber(kgPerWeek)).toFixed(2);
-  return `${shown} ${bodyWeight.linearUnit}/wk`;
-};
+      : Number(bodyWeight.toNumber(kgPerWeek)).toFixed(2)
+  );
 
 function AdaptiveCorrectionCard({ result, mode, goalDurationDays, onOpen }) {
   const units = useUnits();
@@ -114,53 +114,98 @@ function AdaptiveCorrectionCard({ result, mode, goalDurationDays, onOpen }) {
     const milestone = result?.details?.milestone;
     const windowDays = Number(result?.details?.windowDays) || 0;
     stats.push(
-      {
-        label: 'Active stage',
-        value: milestone
-          ? `${units.energy.value(milestone.kcal, { signed: true, grouping: false })} ${units.energy.unit}`
-          : isCrudeMaintenanceIdle
-            ? 'None at maintenance'
-            : 'Not reached yet',
-      },
+      milestone
+        ? {
+            label: 'Active stage',
+            value: units.energy.value(milestone.kcal, {
+              signed: true,
+              grouping: false,
+            }),
+            unit: units.energy.unit,
+          }
+        : {
+            label: 'Active stage',
+            value: isCrudeMaintenanceIdle
+              ? 'None at maintenance'
+              : 'Not reached yet',
+            isText: true,
+          },
       {
         label: 'Snapshot days',
-        value: `${windowDays} day${windowDays === 1 ? '' : 's'}`,
+        value: windowDays,
+        unit: windowDays === 1 ? 'day' : 'days',
+        muted: windowDays === 0,
       }
     );
   } else if (isSmartMaintenance) {
+    const daysOnGoal = goalDurationDays ?? 0;
     stats.push(
-      { label: 'Days on goal', value: `${goalDurationDays ?? 0} days` },
-      { label: 'Status', value: 'None at maintenance' }
+      {
+        label: 'Days on goal',
+        value: daysOnGoal,
+        unit: daysOnGoal === 1 ? 'day' : 'days',
+        muted: daysOnGoal === 0,
+      },
+      { label: 'Status', value: 'None at maintenance', isText: true }
     );
   } else if (mode === 'smart' && insufficientData) {
     const d = result?.details;
+    const validDays = d?.validDays ?? 0;
+    const weightEntriesUsed = d?.weightEntriesUsed ?? 0;
     stats.push(
       {
         label: 'Logged days',
-        value: `${d?.validDays ?? 0} / ${d?.minValidDays ?? 14}`,
+        value: validDays,
+        unit: `/ ${d?.minValidDays ?? 14}`,
+        muted: validDays === 0,
       },
       {
         label: 'Weigh-ins',
-        value: `${d?.weightEntriesUsed ?? 0} / ${d?.minWeightEntries ?? 4}`,
+        value: weightEntriesUsed,
+        unit: `/ ${d?.minWeightEntries ?? 4}`,
+        muted: weightEntriesUsed === 0,
       }
     );
   } else if (mode === 'smart') {
+    const daysOnGoal = goalDurationDays ?? 0;
     stats.push(
-      { label: 'Days on goal', value: `${goalDurationDays ?? 0} days` },
+      {
+        label: 'Days on goal',
+        value: daysOnGoal,
+        unit: daysOnGoal === 1 ? 'day' : 'days',
+        muted: daysOnGoal === 0,
+      },
       {
         label: 'Observed rate',
-        value: describeObservedRate(
+        value: formatObservedRateValue(
           result?.details?.observedRateKgPerWeek ?? 0,
           units.bodyWeight
         ),
+        unit: `${units.bodyWeight.linearUnit}/wk`,
       }
     );
   } else {
+    const daysOnGoal = goalDurationDays ?? 0;
     stats.push(
-      { label: 'Status', value: 'Inactive' },
-      { label: 'Days on goal', value: `${goalDurationDays ?? 0} days` }
+      { label: 'Status', value: 'Inactive', isText: true, muted: true },
+      {
+        label: 'Days on goal',
+        value: daysOnGoal,
+        unit: daysOnGoal === 1 ? 'day' : 'days',
+        muted: daysOnGoal === 0,
+      }
     );
   }
+
+  const renderStat = (stat) => (
+    <CardStatMetric
+      label={stat.label}
+      value={stat.value}
+      unit={stat.unit}
+      isText={Boolean(stat.isText)}
+      valueClass={stat.muted ? 'text-muted/70' : 'text-foreground'}
+    />
+  );
 
   return (
     <div className="bg-surface rounded-2xl border border-border shadow-lg p-5 md:p-6">
@@ -197,21 +242,13 @@ function AdaptiveCorrectionCard({ result, mode, goalDurationDays, onOpen }) {
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          {stats.map((stat) => (
-            <div
-              key={stat.label}
-              className="rounded-xl bg-surface-highlight/50 border border-border/50 px-3 py-2"
-            >
-              <p className="text-xs text-muted">{stat.label}</p>
-              <p className="mt-0.5 text-sm font-semibold text-foreground truncate">
-                {stat.value}
-              </p>
-            </div>
-          ))}
-        </div>
+        <CardStatSplit
+          className="mt-4"
+          left={renderStat(stats[0])}
+          right={renderStat(stats[1])}
+        />
 
-        <div className="mt-3 flex items-center justify-between">
+        <div className="mt-3.5 flex items-center justify-between">
           <span className="text-xs text-accent-blue/80">
             Tap to view the full breakdown
           </span>

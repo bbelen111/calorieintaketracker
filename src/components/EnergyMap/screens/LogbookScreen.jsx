@@ -22,6 +22,7 @@ import {
 import { getDailyBalanceKind } from '../../../utils/calculations/rollingEnergyBalance';
 import { InsightStatus } from '../common/InsightHeadline';
 import { DayBalanceStrip } from '../common/DayBalanceStrip';
+import { CardStatSplit } from '../common/CardStatSplit';
 import { normalizeOnTargetTolerance } from '../../../constants/goals/onTarget';
 import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
@@ -218,23 +219,16 @@ const LedgerHeadline = ({ value, singular }) => (
   </span>
 );
 
-const LedgerTile = ({ label, children }) => (
-  <div className="rounded-xl bg-surface-highlight/50 border border-border/50 px-3 py-2 min-w-0">
-    <p className="text-xs text-muted">{label}</p>
-    {children}
-  </div>
-);
-
-/** One "7 days ........ +280" row inside the average tile. */
+/** One "7 days ........ +280" row inside the average column. */
 const LedgerAverageRow = ({ label, value }) => {
   const units = useUnits();
   const meta =
     value !== null ? DAY_LEDGER_BALANCE_META[getDailyBalanceKind(value)] : null;
   return (
-    <p className="mt-0.5 flex items-baseline justify-between gap-2">
-      <span className="text-[11px] text-muted">{label}</span>
+    <p className="mt-1 flex items-baseline justify-between gap-2">
+      <span className="text-xs text-muted">{label}</span>
       <span
-        className={`text-base font-bold ${meta?.textClass ?? 'text-muted'}`}
+        className={`text-base font-extrabold tabular-nums leading-none ${meta?.textClass ?? 'text-muted/70'}`}
       >
         {value !== null ? formatSignedKcal(value, units) : '—'}
       </span>
@@ -347,55 +341,62 @@ const DayLedgerCard = ({ dailySnapshots, selectedGoal, tolerance, onOpen }) => {
               </div>
             </div>
 
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <LedgerTile label="Yesterday">
-                {yesterday ? (
-                  <>
-                    <p
-                      className={`mt-0.5 text-base font-bold truncate ${yesterdayMeta.textClass}`}
-                    >
-                      {formatSignedKcal(yesterday.balance, units)}
-                      <span className="ml-1 text-[11px] font-medium text-muted">
-                        {yesterdayMeta.label}
-                      </span>
-                    </p>
-                    <p className="mt-0.5 text-[11px] truncate">
-                      {yesterday.deviation === null ? (
-                        <span className="text-muted">No target recorded</span>
-                      ) : yesterday.onTarget ? (
-                        <span className="font-semibold text-accent-green">
-                          On target
+            <CardStatSplit
+              className="mt-3.5 pt-3.5 border-t border-border/50"
+              left={
+                <>
+                  <p className="text-xs text-muted">Yesterday</p>
+                  {yesterday ? (
+                    <>
+                      <p
+                        className={`mt-1 text-xl font-extrabold tabular-nums leading-none truncate ${yesterdayMeta.textClass}`}
+                      >
+                        {formatSignedKcal(yesterday.balance, units)}{' '}
+                        <span className="text-xs font-normal text-muted">
+                          {yesterdayMeta.label}
                         </span>
-                      ) : (
-                        <span className="font-semibold text-accent-orange">
-                          {formatSignedKcal(yesterday.deviation, units)} vs
-                          target
-                        </span>
-                      )}
-                      {yesterday.target !== null && (
-                        <span className="text-muted">
-                          {' · '}target{' '}
-                          {formatSignedKcal(yesterday.target, units)}
-                        </span>
-                      )}
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <p className="mt-0.5 text-base font-bold text-muted">
-                      Not logged
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-muted">
-                      Nothing eaten yesterday
-                    </p>
-                  </>
-                )}
-              </LedgerTile>
-              <LedgerTile label="Average balance">
-                <LedgerAverageRow label="7 days" value={avgBalance7} />
-                <LedgerAverageRow label="14 days" value={avgBalance14} />
-              </LedgerTile>
-            </div>
+                      </p>
+                      <p className="mt-1.5 text-[11px] truncate">
+                        {yesterday.deviation === null ? (
+                          <span className="text-muted">No target recorded</span>
+                        ) : yesterday.onTarget ? (
+                          <span className="font-semibold text-accent-green">
+                            On target
+                          </span>
+                        ) : (
+                          <span className="font-semibold text-accent-orange">
+                            {formatSignedKcal(yesterday.deviation, units)} vs
+                            target
+                          </span>
+                        )}
+                        {yesterday.target !== null && (
+                          <span className="text-muted">
+                            {' · '}target{' '}
+                            {formatSignedKcal(yesterday.target, units)}
+                          </span>
+                        )}
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="mt-1 text-base font-bold leading-tight text-muted">
+                        Not logged
+                      </p>
+                      <p className="mt-1.5 text-[11px] text-muted">
+                        Nothing eaten yesterday
+                      </p>
+                    </>
+                  )}
+                </>
+              }
+              right={
+                <>
+                  <p className="text-xs text-muted">Average balance</p>
+                  <LedgerAverageRow label="7 days" value={avgBalance7} />
+                  <LedgerAverageRow label="14 days" value={avgBalance14} />
+                </>
+              }
+            />
           </>
         ) : (
           <p className="mt-3 text-muted text-sm">
