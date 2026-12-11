@@ -600,7 +600,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     act(() => get().saveWeightEntry({ date: TODAY, weight: 75 }));
     await tapTab(user, 'Insights');
     await user.click(
-      await screen.findByRole('button', { name: /Weight Snapshot/ })
+      await screen.findByRole('button', { name: /Tap to open weight tracker/ })
     );
     expect(
       await screen.findByRole('heading', { name: 'Weight Tracker' })
@@ -851,7 +851,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     // Weight Tracker -> Weight Trends info -> back closes only the info modal.
     await tapTab(user, 'Insights');
     await user.click(
-      await screen.findByRole('button', { name: /Weight Snapshot/ })
+      await screen.findByRole('button', { name: /Tap to open weight tracker/ })
     );
     expect(
       await screen.findByRole('heading', { name: 'Weight Tracker' })
@@ -883,7 +883,9 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
 
     // Body Fat Tracker -> Body Fat Trends info -> back closes only the info modal.
     await user.click(
-      await screen.findByRole('button', { name: /Body Fat % Snapshot/ })
+      await screen.findByRole('button', {
+        name: /Tap to open body fat tracker/,
+      })
     );
     expect(
       await screen.findByRole('heading', { name: 'Body Fat Tracker' })
@@ -959,7 +961,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     // Plain launch uses the default slide-up (no fade class).
     await tapTab(user, 'Insights');
     await user.click(
-      await screen.findByRole('button', { name: /Weight Snapshot/ })
+      await screen.findByRole('button', { name: /Tap to open weight tracker/ })
     );
     expect(
       await screen.findByRole('heading', { name: 'Weight Tracker' })
@@ -1030,7 +1032,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       ).toBeNull()
     );
     await user.click(
-      await screen.findByRole('button', { name: /Weight Snapshot/ })
+      await screen.findByRole('button', { name: /Tap to open weight tracker/ })
     );
     expect(
       await screen.findByRole('heading', { name: 'Weight Tracker' })

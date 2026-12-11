@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { InsightsScreen } from './InsightsScreen';
@@ -55,7 +55,8 @@ describe('InsightsScreen body composition empty states', () => {
     expect(screen.queryByText(/0\.0 kg\/wk/)).not.toBeInTheDocument();
     expect(screen.queryByText(/0\.0 %\/wk/)).not.toBeInTheDocument();
     // The profile weight is not a weigh-in and must not be shown as one.
-    expect(screen.queryByText(/^74 kg$/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('weight-insight-headline')).toBeNull();
+    expect(screen.queryByText(/^74\s*kg$/)).not.toBeInTheDocument();
   });
 
   it('asks for one more entry instead of printing a zero rate', () => {
@@ -65,8 +66,12 @@ describe('InsightsScreen body composition empty states', () => {
       bodyFatEntries: [{ date: today, bodyFat: 18 }],
     });
 
-    expect(screen.getByText('74 kg')).toBeInTheDocument();
-    expect(screen.getByText('18%')).toBeInTheDocument();
+    expect(screen.getByTestId('weight-insight-headline')).toHaveTextContent(
+      '74kg'
+    );
+    expect(screen.getByTestId('body-fat-insight-headline')).toHaveTextContent(
+      '18%'
+    );
     expect(
       screen.getByText('Add one more weigh-in to see your 7-day trend.')
     ).toBeInTheDocument();
@@ -108,14 +113,52 @@ describe('InsightsScreen body composition empty states', () => {
     expect(screen.queryByText('On track with goal')).not.toBeInTheDocument();
   });
 
-  it('renders BMI instead of the body fat snapshot when tracking is off', () => {
-    renderScreen({ bodyFatTrackingEnabled: false });
+  it('renders BMI instead of the body fat card when tracking is off', () => {
+    const onOpenBmiInfo = vi.fn();
+    renderScreen({ bodyFatTrackingEnabled: false, onOpenBmiInfo });
 
     expect(screen.getByText('BMI')).toBeInTheDocument();
-    expect(screen.queryByText('Body Fat % Snapshot')).not.toBeInTheDocument();
+    expect(screen.queryByText('FFMI')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Body Fat' })
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByText('No body fat readings yet')
     ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Body Composition/i }));
+    expect(onOpenBmiInfo).toHaveBeenCalledTimes(1);
+  });
+
+  it('separates Weight, Body Fat, and Body Composition (BMI & FFMI split) into dedicated cards', () => {
+    const onOpenBmiInfo = vi.fn();
+    const onOpenFfmiInfo = vi.fn();
+    renderScreen({ onOpenBmiInfo, onOpenFfmiInfo });
+
+    const weightHeading = screen.getByRole('heading', { name: 'Weight' });
+    const bodyFatHeading = screen.getByRole('heading', { name: 'Body Fat' });
+    const bodyCompHeading = screen.getByRole('heading', {
+      name: 'Body Composition',
+    });
+
+    const weightCard = weightHeading.closest('.bg-surface');
+    const bodyFatCard = bodyFatHeading.closest('.bg-surface');
+    const bodyCompCard = bodyCompHeading.closest('.bg-surface');
+
+    expect(weightCard).not.toBeNull();
+    expect(bodyFatCard).not.toBeNull();
+    expect(bodyCompCard).not.toBeNull();
+    expect(weightCard).not.toBe(bodyCompCard);
+    expect(bodyFatCard).not.toBe(bodyCompCard);
+    expect(bodyCompCard.querySelector('.bg-surface-highlight\\/50')).toBeNull();
+
+    const split = screen.getByTestId('body-composition-split');
+    expect(split.querySelector('.border-l.border-border\\/50')).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /^BMI/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^FFMI/i }));
+    expect(onOpenBmiInfo).toHaveBeenCalledTimes(1);
+    expect(onOpenFfmiInfo).toHaveBeenCalledTimes(1);
   });
 
   it('drops the resting heart rate card when heart rate tracking is off', () => {

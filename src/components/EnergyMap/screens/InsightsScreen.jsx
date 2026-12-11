@@ -1,5 +1,5 @@
 import React, { memo, useMemo } from 'react';
-import { Info, LineChart, AlertCircle } from 'lucide-react';
+import { Info, AlertCircle, Scale, Percent, Activity } from 'lucide-react';
 import {
   calculateWeightTrend,
   createSparklinePoints,
@@ -396,19 +396,325 @@ const FFMI_COLOR_MAP = {
   },
 };
 
-/**
- * Footer row shared by the Body Composition snapshot cards: one accent-tinted
- * affordance label and the chevron. Extracted so the empty, insufficient-data
- * and full states of both cards cannot drift apart.
- */
-const SnapshotCardFooter = ({ label }) => (
-  <div className="mt-3 flex items-center justify-between">
-    <span className="text-accent-blue/80 text-[10px] tracking-wide">
-      {label}
-    </span>
-    <ChevronRight size={16} className="text-muted" />
-  </div>
-);
+const ALIGNMENT_BADGE_MAP = {
+  'text-accent-green': 'bg-accent-green/15 text-accent-green',
+  'text-accent-yellow': 'bg-accent-yellow/15 text-accent-yellow',
+  'text-accent-blue': 'bg-accent-blue/15 text-accent-blue',
+};
+
+function MeasurementTrendCard({
+  icon: Icon,
+  title,
+  emptyTitle,
+  emptyDescription,
+  footerLabel,
+  headlineValue,
+  headlineUnit,
+  headlineTestId,
+  latestDate,
+  oldDataWarning,
+  entryCount,
+  hasTrend,
+  trend,
+  trendToneClass,
+  goalAlignment,
+  weeklyRateText,
+  trendHint,
+  sparkline,
+  visualStyle,
+  gradientIdPrefix,
+  onOpen,
+}) {
+  const gradientId = `${gradientIdPrefix}SparklineGradient`;
+  const strokeId = `${gradientIdPrefix}SparklineStroke`;
+  const showHeadline = entryCount > 0 && headlineValue != null;
+
+  return (
+    <div className="bg-surface rounded-2xl border border-border shadow-lg p-5 md:p-6">
+      <button
+        type="button"
+        onClick={onOpen}
+        className="w-full text-left rounded-xl transition-all group pressable-card focus-ring"
+      >
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1">
+            <Icon className="text-accent-blue" size={30} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-lg font-bold text-foreground">{title}</h2>
+            <p className="text-muted text-sm leading-snug flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+              {entryCount === 0 ? (
+                <span>{emptyTitle}</span>
+              ) : (
+                <>
+                  <span className="whitespace-nowrap">
+                    Latest · {formatSnapshotDate(latestDate)}
+                  </span>
+                  {oldDataWarning && (
+                    <span className="inline-flex items-center gap-1 text-accent-yellow whitespace-nowrap">
+                      <AlertCircle size={11} className="shrink-0" />
+                      {oldDataWarning}
+                    </span>
+                  )}
+                </>
+              )}
+            </p>
+          </div>
+          <div className="shrink-0 text-right">
+            {showHeadline ? (
+              <InsightHeadline
+                testId={headlineTestId}
+                value={headlineValue}
+                unit={headlineUnit}
+              />
+            ) : (
+              <InsightStatus label="No data" />
+            )}
+          </div>
+        </div>
+
+        {hasTrend ? (
+          <div className="mt-3 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span
+                  className={`text-xl font-semibold inline-flex items-center gap-1.5 ${trendToneClass}`}
+                >
+                  <TrendIcon direction={trend.direction} size={20} />
+                  {trend.label}
+                </span>
+                {goalAlignment && (
+                  <span
+                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-semibold ${
+                      ALIGNMENT_BADGE_MAP[goalAlignment.color] ||
+                      goalAlignment.color
+                    }`}
+                  >
+                    {goalAlignment.text}
+                  </span>
+                )}
+              </div>
+              <p className="text-muted text-sm mt-1.5">
+                <span className="font-bold text-foreground">
+                  {weeklyRateText}
+                </span>{' '}
+                over last 7 days
+              </p>
+            </div>
+            {sparkline.pathData && (
+              <div className="w-32 sm:w-36 h-14 relative shrink-0 mask-[linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]">
+                <svg
+                  width="100%"
+                  height="100%"
+                  viewBox="0 0 160 56"
+                  preserveAspectRatio="none"
+                  className="overflow-visible"
+                >
+                  <defs>
+                    <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
+                      <stop
+                        offset="0%"
+                        stopColor={visualStyle.color}
+                        stopOpacity={visualStyle.topOpacity}
+                      />
+                      <stop
+                        offset="100%"
+                        stopColor={visualStyle.color}
+                        stopOpacity={visualStyle.bottomOpacity}
+                      />
+                    </linearGradient>
+                    <linearGradient
+                      id={strokeId}
+                      gradientUnits="userSpaceOnUse"
+                      x1="0"
+                      x2="0"
+                      y1="0"
+                      y2="56"
+                    >
+                      <stop
+                        offset="0%"
+                        stopColor={visualStyle.color}
+                        stopOpacity="1"
+                      />
+                      <stop
+                        offset="100%"
+                        stopColor={visualStyle.color}
+                        stopOpacity="0.8"
+                      />
+                    </linearGradient>
+                  </defs>
+                  {sparkline.areaPath && (
+                    <path d={sparkline.areaPath} fill={`url(#${gradientId})`} />
+                  )}
+                  <path
+                    d={sparkline.pathData}
+                    fill="none"
+                    stroke={`url(#${strokeId})`}
+                    strokeWidth={2.5}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  {sparkline.coordinates?.map((coord, index) => (
+                    <circle
+                      key={index}
+                      cx={coord.x}
+                      cy={coord.y}
+                      r="2.5"
+                      fill={visualStyle.color}
+                      className="drop-shadow-xs"
+                    />
+                  ))}
+                </svg>
+              </div>
+            )}
+          </div>
+        ) : entryCount === 0 ? (
+          <p className="mt-3 text-muted text-sm">{emptyDescription}</p>
+        ) : (
+          <p className="mt-3 text-muted text-sm">{trendHint}</p>
+        )}
+
+        <div className="mt-3.5 flex items-center justify-between">
+          <span className="text-xs text-accent-blue/80">{footerLabel}</span>
+          <ChevronRight size={16} className="text-muted" />
+        </div>
+      </button>
+    </div>
+  );
+}
+
+function BodyCompositionCard({
+  bmi,
+  bmiCategory,
+  ffmiData,
+  ffmiCategory,
+  bodyFatTrackingEnabled,
+  onOpenBmiInfo,
+  onOpenFfmiInfo,
+}) {
+  const bmiTextClass =
+    BMI_COLOR_MAP[bmiCategory.color]?.text || 'text-accent-slate';
+  const ffmiTextClass = ffmiData
+    ? FFMI_COLOR_MAP[ffmiCategory.color]?.text || 'text-accent-slate'
+    : 'text-muted';
+
+  if (!bodyFatTrackingEnabled) {
+    return (
+      <div className="bg-surface rounded-2xl border border-border shadow-lg p-5 md:p-6">
+        <button
+          type="button"
+          onClick={onOpenBmiInfo}
+          className="w-full text-left rounded-xl transition-all group pressable-card focus-ring"
+        >
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1">
+              <Activity className="text-accent-blue" size={30} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h2 className="text-lg font-bold text-foreground">
+                Body Composition
+              </h2>
+              <p className="text-muted text-sm truncate">
+                Body mass index ·{' '}
+                <span className={`font-semibold ${bmiTextClass}`}>
+                  {bmiCategory.label}
+                </span>
+              </p>
+            </div>
+            <div className="shrink-0 text-right">
+              <InsightHeadline
+                testId="bmi-insight-headline"
+                value={bmi ? bmi.toFixed(1) : '—'}
+                valueClass={bmiTextClass}
+              />
+              <span className="mt-1 block text-[11px] text-muted">BMI</span>
+            </div>
+          </div>
+
+          <div className="mt-3.5 flex items-center justify-between">
+            <span className="text-xs text-accent-blue/80">
+              Tap for BMI ranges &amp; details
+            </span>
+            <ChevronRight size={16} className="text-muted" />
+          </div>
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="bg-surface rounded-2xl border border-border shadow-lg p-5 md:p-6">
+      <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1">
+          <Activity className="text-accent-blue" size={30} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-lg font-bold text-foreground">
+            Body Composition
+          </h2>
+          <p className="text-muted text-sm truncate">
+            {ffmiData
+              ? 'BMI & lean mass index'
+              : 'BMI & lean mass · log body fat for FFMI'}
+          </p>
+        </div>
+      </div>
+
+      <CardStatSplit
+        testId="body-composition-split"
+        className="mt-3.5"
+        left={
+          <button
+            type="button"
+            onClick={onOpenBmiInfo}
+            className="w-full text-left rounded-xl transition-all group pressable-card focus-ring"
+          >
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted">
+                BMI
+              </span>
+              <Info size={16} className="text-muted/80 shrink-0" />
+            </div>
+            <p
+              className={`mt-1.5 text-2xl font-extrabold tabular-nums leading-none ${bmiTextClass}`}
+            >
+              {bmi ? bmi.toFixed(1) : '—'}
+            </p>
+            <p
+              className={`mt-1.5 text-xs font-medium leading-tight ${bmiTextClass}`}
+            >
+              {bmiCategory.label}
+            </p>
+          </button>
+        }
+        right={
+          <button
+            type="button"
+            onClick={onOpenFfmiInfo}
+            className="w-full text-left rounded-xl transition-all group pressable-card focus-ring"
+          >
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted">
+                FFMI
+              </span>
+              <Info size={16} className="text-muted/80 shrink-0" />
+            </div>
+            <p
+              className={`mt-1.5 text-2xl font-extrabold tabular-nums leading-none ${ffmiTextClass}`}
+            >
+              {ffmiData ? ffmiData.normalized.toFixed(1) : '—'}
+            </p>
+            <p
+              className={`mt-1.5 text-xs font-medium leading-tight ${ffmiTextClass}`}
+            >
+              {ffmiData ? ffmiCategory.label : 'Requires body fat data'}
+            </p>
+          </button>
+        }
+      />
+    </div>
+  );
+}
 
 // Memoized: the orchestrator's local state churn (modal opens, drafts,
 // pickers) re-renders its whole tree; the carousel screens receive stable
@@ -649,414 +955,69 @@ export const InsightsScreen = memo(function InsightsScreen({
 
   return (
     <div className="space-y-6 pb-10">
-      <div className="bg-surface rounded-2xl border border-border shadow-lg p-5 md:p-6">
-        <div className="flex items-center mb-4 gap-2">
-          <LineChart className="text-accent-blue" size={18} />
-          <h2 className="text-xl font-bold text-foreground">
-            Body Composition
-          </h2>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {/* ── Weight card ── */}
-          <button
-            type="button"
-            onClick={onOpenWeightTracker}
-            className="group relative w-full text-left bg-surface-highlight/50 rounded-2xl p-4 transition-all border border-border/50 active:scale-[0.99] pressable-card focus-ring md:hover:bg-surface-highlight md:hover:border-border/80"
-          >
-            <div className="flex items-start justify-between mb-2">
-              <p className="font-semibold text-foreground text-base">
-                Weight Snapshot
-              </p>
-              {weightGoalAlignment && (
-                <p
-                  className={`${weightGoalAlignment.color} text-xs font-medium text-right`}
-                >
-                  {weightGoalAlignment.text}
-                </p>
-              )}
-            </div>
-            {hasWeightTrend ? (
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p
-                    className={`text-lg font-semibold flex items-center gap-1.5 ${getTrendToneClass(trend, selectedGoal, 'weight')}`}
-                  >
-                    <TrendIcon direction={trend.direction} size={16} />
-                    {trend.label}
-                  </p>
-                  <p className="text-muted text-sm mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                    <span className="font-bold text-foreground whitespace-nowrap">
-                      {currentWeight
-                        ? `${currentWeight.value} ${currentWeight.unit}`
-                        : '—'}
-                    </span>
-                    <span className="whitespace-nowrap">
-                      • {formatSnapshotDate(latestEntry.date)}
-                    </span>
-                    {weightOldDataWarning && (
-                      <span className="inline-flex items-center gap-1 text-accent-yellow whitespace-nowrap">
-                        <AlertCircle size={10} className="shrink-0" />
-                        {weightOldDataWarning}
-                      </span>
-                    )}
-                  </p>
-                  <p className="text-muted text-sm mt-2">
-                    <span className="font-bold text-foreground">
-                      {formatWeeklyRate(trend.weeklyRate, 'weight', units)}
-                    </span>{' '}
-                    over last 7 days
-                  </p>
-                </div>
-                {sparkline.pathData && (
-                  <div className="w-36 h-16 relative mask-[linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]">
-                    <svg
-                      width="100%"
-                      height="100%"
-                      viewBox="0 0 160 56"
-                      preserveAspectRatio="none"
-                      className="overflow-visible"
-                    >
-                      <defs>
-                        <linearGradient
-                          id="weightSparklineGradient"
-                          x1="0"
-                          x2="0"
-                          y1="0"
-                          y2="1"
-                        >
-                          <stop
-                            offset="0%"
-                            stopColor={weightVisualStyle.color}
-                            stopOpacity={weightVisualStyle.topOpacity}
-                          />
-                          <stop
-                            offset="100%"
-                            stopColor={weightVisualStyle.color}
-                            stopOpacity={weightVisualStyle.bottomOpacity}
-                          />
-                        </linearGradient>
-                        <linearGradient
-                          id="weightSparklineStroke"
-                          gradientUnits="userSpaceOnUse"
-                          x1="0"
-                          x2="0"
-                          y1="0"
-                          y2="56"
-                        >
-                          <stop
-                            offset="0%"
-                            stopColor={weightVisualStyle.color}
-                            stopOpacity="1"
-                          />
-                          <stop
-                            offset="100%"
-                            stopColor={weightVisualStyle.color}
-                            stopOpacity="0.8"
-                          />
-                        </linearGradient>
-                      </defs>
-                      {sparkline.areaPath && (
-                        <path
-                          d={sparkline.areaPath}
-                          fill="url(#weightSparklineGradient)"
-                        />
-                      )}
-                      <path
-                        d={sparkline.pathData}
-                        fill="none"
-                        stroke="url(#weightSparklineStroke)"
-                        strokeWidth={2.5}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                      {sparkline.coordinates?.map((coord, index) => (
-                        <circle
-                          key={index}
-                          cx={coord.x}
-                          cy={coord.y}
-                          r="2.5"
-                          fill={weightVisualStyle.color}
-                          className="drop-shadow-xs"
-                        />
-                      ))}
-                    </svg>
-                  </div>
-                )}
-              </div>
-            ) : weightEntryCount === 0 ? (
-              <div>
-                <p className="font-semibold text-foreground">
-                  No weigh-ins yet
-                </p>
-                <p className="text-muted text-sm mt-1">
-                  Log your weight to track a 7-day trend and see how it compares
-                  with your goal.
-                </p>
-              </div>
-            ) : (
-              <div>
-                <p className="text-muted text-sm flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                  <span className="font-bold text-foreground whitespace-nowrap">
-                    {currentWeight.value} {currentWeight.unit}
-                  </span>
-                  <span className="whitespace-nowrap">
-                    • {formatSnapshotDate(latestEntry.date)}
-                  </span>
-                  {weightOldDataWarning && (
-                    <span className="inline-flex items-center gap-1 text-accent-yellow whitespace-nowrap">
-                      <AlertCircle size={10} className="shrink-0" />
-                      {weightOldDataWarning}
-                    </span>
-                  )}
-                </p>
-                <p className="text-muted text-sm mt-2">{weightTrendHint}</p>
-              </div>
-            )}
-            <SnapshotCardFooter label="Tap to open weight tracker" />
-          </button>
+      <MeasurementTrendCard
+        icon={Scale}
+        title="Weight"
+        emptyTitle="No weigh-ins yet"
+        emptyDescription="Log your weight to track a 7-day trend and see how it compares with your goal."
+        footerLabel="Tap to open weight tracker"
+        headlineValue={currentWeight ? currentWeight.value : null}
+        headlineUnit={currentWeight ? currentWeight.unit : null}
+        headlineTestId="weight-insight-headline"
+        latestDate={latestEntry?.date}
+        oldDataWarning={weightOldDataWarning}
+        entryCount={weightEntryCount}
+        hasTrend={hasWeightTrend}
+        trend={trend}
+        trendToneClass={getTrendToneClass(trend, selectedGoal, 'weight')}
+        goalAlignment={weightGoalAlignment}
+        weeklyRateText={formatWeeklyRate(trend.weeklyRate, 'weight', units)}
+        trendHint={weightTrendHint}
+        sparkline={sparkline}
+        visualStyle={weightVisualStyle}
+        gradientIdPrefix="weight"
+        onOpen={onOpenWeightTracker}
+      />
 
-          {/* ── Body Fat card ── */}
-          {resolvedBodyFatTrackingEnabled && (
-            <button
-              type="button"
-              onClick={onOpenBodyFatTracker}
-              className="group relative w-full text-left bg-surface-highlight/50 rounded-2xl p-4 transition-all border border-border/50 active:scale-[0.99] pressable-card focus-ring md:hover:bg-surface-highlight md:hover:border-border/80"
-            >
-              <div className="flex items-start justify-between mb-2">
-                <p className="font-semibold text-foreground text-base">
-                  Body Fat % Snapshot
-                </p>
-                {bodyFatGoalAlignment && (
-                  <p
-                    className={`${bodyFatGoalAlignment.color} text-xs font-medium text-right`}
-                  >
-                    {bodyFatGoalAlignment.text}
-                  </p>
-                )}
-              </div>
-              {hasBodyFatTrend ? (
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p
-                      className={`text-lg font-semibold flex items-center gap-1.5 ${getTrendToneClass(bodyFatTrend, selectedGoal, 'bodyFat')}`}
-                    >
-                      <TrendIcon direction={bodyFatTrend.direction} size={16} />
-                      {bodyFatTrend.label}
-                    </p>
-                    <p className="text-muted text-sm mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                      <span className="font-bold text-foreground whitespace-nowrap">
-                        {currentBodyFat ? `${currentBodyFat}%` : '—'}
-                      </span>
-                      <span className="whitespace-nowrap">
-                        • {formatSnapshotDate(latestBodyFatEntry.date)}
-                      </span>
-                      {bodyFatOldDataWarning && (
-                        <span className="inline-flex items-center gap-1 text-accent-yellow whitespace-nowrap">
-                          <AlertCircle size={10} className="shrink-0" />
-                          {bodyFatOldDataWarning}
-                        </span>
-                      )}
-                    </p>
-                    <p className="text-muted text-sm mt-2">
-                      <span className="font-bold text-foreground">
-                        {formatWeeklyRate(bodyFatTrend.weeklyRate, 'bodyFat')}
-                      </span>{' '}
-                      over last 7 days
-                    </p>
-                  </div>
-                  {bodyFatSparkline.pathData && (
-                    <div className="w-36 h-16 relative mask-[linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]">
-                      <svg
-                        width="100%"
-                        height="100%"
-                        viewBox="0 0 160 56"
-                        preserveAspectRatio="none"
-                        className="overflow-visible"
-                      >
-                        <defs>
-                          <linearGradient
-                            id="bodyFatSparklineGradient"
-                            x1="0"
-                            x2="0"
-                            y1="0"
-                            y2="1"
-                          >
-                            <stop
-                              offset="0%"
-                              stopColor={bodyFatVisualStyle.color}
-                              stopOpacity={bodyFatVisualStyle.topOpacity}
-                            />
-                            <stop
-                              offset="100%"
-                              stopColor={bodyFatVisualStyle.color}
-                              stopOpacity={bodyFatVisualStyle.bottomOpacity}
-                            />
-                          </linearGradient>
-                          <linearGradient
-                            id="bodyFatSparklineStroke"
-                            gradientUnits="userSpaceOnUse"
-                            x1="0"
-                            x2="0"
-                            y1="0"
-                            y2="56"
-                          >
-                            <stop
-                              offset="0%"
-                              stopColor={bodyFatVisualStyle.color}
-                              stopOpacity="1"
-                            />
-                            <stop
-                              offset="100%"
-                              stopColor={bodyFatVisualStyle.color}
-                              stopOpacity="0.8"
-                            />
-                          </linearGradient>
-                        </defs>
-                        {bodyFatSparkline.areaPath && (
-                          <path
-                            d={bodyFatSparkline.areaPath}
-                            fill="url(#bodyFatSparklineGradient)"
-                          />
-                        )}
-                        <path
-                          d={bodyFatSparkline.pathData}
-                          fill="none"
-                          stroke="url(#bodyFatSparklineStroke)"
-                          strokeWidth={2.5}
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                        {bodyFatSparkline.coordinates?.map((coord, index) => (
-                          <circle
-                            key={index}
-                            cx={coord.x}
-                            cy={coord.y}
-                            r="2.5"
-                            fill={bodyFatVisualStyle.color}
-                            className="drop-shadow-xs"
-                          />
-                        ))}
-                      </svg>
-                    </div>
-                  )}
-                </div>
-              ) : bodyFatEntryCount === 0 ? (
-                <div>
-                  <p className="font-semibold text-foreground">
-                    No body fat readings yet
-                  </p>
-                  <p className="text-muted text-sm mt-1">
-                    Log your body fat percentage to track a 7-day trend and see
-                    how it compares with your goal.
-                  </p>
-                </div>
-              ) : (
-                <div>
-                  <p className="text-muted text-sm flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                    <span className="font-bold text-foreground whitespace-nowrap">
-                      {currentBodyFat}%
-                    </span>
-                    <span className="whitespace-nowrap">
-                      • {formatSnapshotDate(latestBodyFatEntry.date)}
-                    </span>
-                    {bodyFatOldDataWarning && (
-                      <span className="inline-flex items-center gap-1 text-accent-yellow whitespace-nowrap">
-                        <AlertCircle size={10} className="shrink-0" />
-                        {bodyFatOldDataWarning}
-                      </span>
-                    )}
-                  </p>
-                  <p className="text-muted text-sm mt-2">{bodyFatTrendHint}</p>
-                </div>
-              )}
-              <SnapshotCardFooter label="Tap to open body fat tracker" />
-            </button>
+      {resolvedBodyFatTrackingEnabled && (
+        <MeasurementTrendCard
+          icon={Percent}
+          title="Body Fat"
+          emptyTitle="No body fat readings yet"
+          emptyDescription="Log your body fat percentage to track a 7-day trend and see how it compares with your goal."
+          footerLabel="Tap to open body fat tracker"
+          headlineValue={currentBodyFat || null}
+          headlineUnit={currentBodyFat ? '%' : null}
+          headlineTestId="body-fat-insight-headline"
+          latestDate={latestBodyFatEntry?.date}
+          oldDataWarning={bodyFatOldDataWarning}
+          entryCount={bodyFatEntryCount}
+          hasTrend={hasBodyFatTrend}
+          trend={bodyFatTrend}
+          trendToneClass={getTrendToneClass(
+            bodyFatTrend,
+            selectedGoal,
+            'bodyFat'
           )}
+          goalAlignment={bodyFatGoalAlignment}
+          weeklyRateText={formatWeeklyRate(bodyFatTrend.weeklyRate, 'bodyFat')}
+          trendHint={bodyFatTrendHint}
+          sparkline={bodyFatSparkline}
+          visualStyle={bodyFatVisualStyle}
+          gradientIdPrefix="bodyFat"
+          onOpen={onOpenBodyFatTracker}
+        />
+      )}
 
-          {!resolvedBodyFatTrackingEnabled ? (
-            <button
-              type="button"
-              onClick={onOpenBmiInfo}
-              className="group relative w-full text-left bg-surface-highlight/50 rounded-2xl p-4 transition-all border border-border/50 active:scale-[0.99] pressable-card focus-ring md:hover:bg-surface-highlight md:hover:border-border/80"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <p className="font-semibold text-foreground text-sm mb-1">
-                    BMI
-                  </p>
-                  <p
-                    className={`text-xl font-bold ${BMI_COLOR_MAP[bmiCategory.color]?.text || 'text-accent-slate'}`}
-                  >
-                    {bmi ? bmi.toFixed(1) : '—'}
-                  </p>
-                  <p
-                    className={`text-xs mt-1 ${BMI_COLOR_MAP[bmiCategory.color]?.text || 'text-accent-slate'}`}
-                  >
-                    {bmiCategory.label}
-                  </p>
-                </div>
-              </div>
-              <div className="absolute top-2 right-2 p-1">
-                <Info size={18} className="text-muted" />
-              </div>
-              <p className="text-accent-blue/80 text-[10px] tracking-wide mt-2">
-                Tap for more info
-              </p>
-            </button>
-          ) : (
-            <div className="grid grid-cols-2 gap-3 md:col-span-2">
-              <button
-                type="button"
-                onClick={onOpenBmiInfo}
-                className="group relative w-full text-left bg-surface-highlight/50 rounded-2xl p-4 transition-all border border-border/50 active:scale-[0.99] pressable-card focus-ring md:hover:bg-surface-highlight md:hover:border-border/80"
-              >
-                <div className="flex-1 min-w-0">
-                  <p className="font-semibold text-foreground text-sm mb-1">
-                    BMI
-                  </p>
-                  <p
-                    className={`text-2xl font-bold ${BMI_COLOR_MAP[bmiCategory.color]?.text || 'text-accent-slate'}`}
-                  >
-                    {bmi ? bmi.toFixed(1) : '—'}
-                  </p>
-                  <p
-                    className={`text-xs mt-1 leading-tight ${BMI_COLOR_MAP[bmiCategory.color]?.text || 'text-accent-slate'}`}
-                  >
-                    {bmiCategory.label}
-                  </p>
-                </div>
-                <div className="absolute top-2 right-2 p-1">
-                  <Info size={18} className="text-muted/80" />
-                </div>
-              </button>
-              <button
-                type="button"
-                onClick={onOpenFfmiInfo}
-                className="group relative w-full text-left bg-surface-highlight/50 rounded-2xl p-4 transition-all border border-border/50 active:scale-[0.99] pressable-card focus-ring md:hover:bg-surface-highlight md:hover:border-border/80"
-              >
-                <div className="flex-1 min-w-0">
-                  <p className="font-semibold text-foreground text-sm mb-1">
-                    FFMI
-                  </p>
-                  <p
-                    className={`text-2xl font-bold ${ffmiData ? FFMI_COLOR_MAP[ffmiCategory.color]?.text || 'text-accent-slate' : 'text-muted'}`}
-                  >
-                    {ffmiData ? ffmiData.normalized.toFixed(1) : '—'}
-                  </p>
-                  <p
-                    className={`text-xs mt-1 leading-tight ${ffmiData ? FFMI_COLOR_MAP[ffmiCategory.color]?.text || 'text-accent-slate' : 'text-muted'}`}
-                  >
-                    {ffmiData ? ffmiCategory.label : 'Requires body fat data'}
-                  </p>
-                </div>
-                <div className="absolute top-2 right-2 p-1">
-                  <Info size={18} className="text-muted/80" />
-                </div>
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
+      <BodyCompositionCard
+        bmi={bmi}
+        bmiCategory={bmiCategory}
+        ffmiData={ffmiData}
+        ffmiCategory={ffmiCategory}
+        bodyFatTrackingEnabled={resolvedBodyFatTrackingEnabled}
+        onOpenBmiInfo={onOpenBmiInfo}
+        onOpenFfmiInfo={onOpenFfmiInfo}
+      />
 
       {isHeartRateTrackingEnabled(resolvedUserData) && (
         <RestingHeartRateCard onOpen={onOpenHeartRateTracker} />
