@@ -529,10 +529,10 @@ export const ActivityScreen = memo(function ActivityScreen({
                   onAddTrainingSession?.();
                 }}
                 aria-label="Log workout"
-                className="shrink-0 bg-primary text-primary-foreground px-4 py-2 rounded-xl flex items-center gap-1.5 text-sm font-semibold transition-all press-feedback focus-ring md:hover:brightness-110"
+                className="shrink-0 px-3.5 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold transition-all inline-flex items-center justify-center gap-2 press-feedback focus-ring md:hover:brightness-110"
               >
-                <Plus size={16} aria-hidden="true" />
-                <span>Log</span>
+                <Plus size={20} aria-hidden="true" />
+                <span className="leading-none md:leading-normal">Log</span>
               </button>
             </div>
 
@@ -640,10 +640,10 @@ export const ActivityScreen = memo(function ActivityScreen({
                   onAddCardioSession?.();
                 }}
                 aria-label="Log cardio"
-                className="shrink-0 bg-primary text-primary-foreground px-4 py-2 rounded-xl flex items-center gap-1.5 text-sm font-semibold transition-all press-feedback focus-ring md:hover:brightness-110"
+                className="shrink-0 px-3.5 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold transition-all inline-flex items-center justify-center gap-2 press-feedback focus-ring md:hover:brightness-110"
               >
-                <Plus size={16} aria-hidden="true" />
-                <span>Log</span>
+                <Plus size={20} aria-hidden="true" />
+                <span className="leading-none md:leading-normal">Log</span>
               </button>
             </div>
 

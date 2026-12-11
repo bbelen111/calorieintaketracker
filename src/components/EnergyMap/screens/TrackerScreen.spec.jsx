@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { MotionGlobalConfig } from 'framer-motion';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -613,6 +614,25 @@ describe('TrackerScreen day change', () => {
 
     expect(screen.queryByText('Oats')).toBeNull();
     expect(screen.queryByText('Rice')).toBeNull();
+  });
+
+  it('matches header button sizing on the Meals Add button', () => {
+    render(screenFor('2026-11-24'));
+
+    const addButton = screen.getByRole('button', { name: 'Add' });
+    expect(addButton).toHaveClass(
+      'rounded-xl',
+      'px-3.5',
+      'py-2.5',
+      'shrink-0',
+      'font-semibold',
+      'gap-2'
+    );
+    const icon = addButton.querySelector('svg');
+    expect(icon).toHaveAttribute('width', '20');
+    expect(icon).toHaveAttribute('height', '20');
+    const label = within(addButton).getByText('Add');
+    expect(label).toHaveClass('leading-none', 'md:leading-normal');
   });
 });
 

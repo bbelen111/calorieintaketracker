@@ -82,9 +82,9 @@ const StepTrackerShortcutButton = ({ onOpenStepTracker }) => {
       }}
       aria-label="Open step tracker"
       title="Step tracker"
-      className="shrink-0 bg-primary text-primary-foreground px-3 py-2 rounded-xl flex items-center justify-center transition-all press-feedback focus-ring md:hover:brightness-110"
+      className="shrink-0 px-3.5 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold transition-all inline-flex items-center justify-center gap-2 press-feedback focus-ring md:hover:brightness-110"
     >
-      <ChartColumn size={18} aria-hidden="true" />
+      <ChartColumn size={20} aria-hidden="true" />
     </button>
   );
 };

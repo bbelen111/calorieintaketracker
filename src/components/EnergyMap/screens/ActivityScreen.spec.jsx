@@ -77,6 +77,35 @@ describe('ActivityScreen', () => {
     expect(screen.getByText('6,420')).toBeInTheDocument();
   });
 
+  it('matches Activity header button sizing on all three card quick-action buttons', () => {
+    renderActivityScreen();
+
+    const stepTrackerBtn = screen.getByRole('button', {
+      name: 'Open step tracker',
+    });
+    const logWorkoutBtn = screen.getByRole('button', { name: 'Log workout' });
+    const logCardioBtn = screen.getByRole('button', { name: 'Log cardio' });
+
+    for (const button of [stepTrackerBtn, logWorkoutBtn, logCardioBtn]) {
+      expect(button).toHaveClass(
+        'rounded-xl',
+        'px-3.5',
+        'py-2.5',
+        'shrink-0',
+        'font-semibold',
+        'gap-2'
+      );
+      const icon = button.querySelector('svg');
+      expect(icon).toHaveAttribute('width', '20');
+      expect(icon).toHaveAttribute('height', '20');
+    }
+
+    for (const button of [logWorkoutBtn, logCardioBtn]) {
+      const label = within(button).getByText('Log');
+      expect(label).toHaveClass('leading-none', 'md:leading-normal');
+    }
+  });
+
   it('respects user-configured activityHeroOrder', () => {
     renderActivityScreen({
       userData: {
