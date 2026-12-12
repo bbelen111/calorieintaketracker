@@ -266,7 +266,7 @@ src/
 │   │   └─ common/                 # ConfirmActionModal, CalendarModal (shared Tracker + Ledger calendar)
 │   ├─ common/                     # Shared chrome (ModalShell, AppHeader, ScreenTabs, LiveStepsCard,
 │   │                              #   ActivityHubView, TrackerSelectionCard, CalendarMonthHeader,
-│   │                              #   TrackerQuickDatePopover, NotchedCardSurface, CardStatSplit,
+│   │                              #   TrackerQuickDatePopover, TrackerCalorieTargetDropdown, NotchedCardSurface, CardStatSplit,
 │   │                              #   FullscreenHeaderButtons, FoodTagBadges, DateInput)
 │   └─ screens/                    # 5 carousel screens + PhaseDetailScreen + 3 Activity hubs (Steps/Workout/Cardio)
 ├─ store/
@@ -274,6 +274,7 @@ src/
 ├─ utils/
 │   ├─ calculations/               # Core calorie formulas and related helpers
 │   │   ├─ calculations.js         # BMR, TDEE, cardio, training, TEF, AT, EPOC
+│   │   ├─ calorieTargetPresentation.js # Shared calorie-target grouping & formatting
 │   │   ├─ adaptiveThermogenesis.js
 │   │   ├─ dailySnapshots.js       # Derived snapshot builder + equality helpers
 │   │   ├─ dayLedgerPresentation.js # Daily Ledger display models (read-only snapshot projections)

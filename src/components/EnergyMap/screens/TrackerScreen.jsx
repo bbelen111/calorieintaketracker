@@ -24,7 +24,6 @@ import {
   Calendar,
   CalendarDays,
   ChartColumnBig,
-  Settings2,
   PieChart,
   Lock,
 } from 'lucide-react';
@@ -55,6 +54,7 @@ import { formatFoodDisplayName } from '../../../utils/food/foodPresentation';
 import { MicroStat } from '../common/MicroStat';
 import { HeroProgressOutline } from '../common/HeroProgressOutline';
 import { NotchedCardSurface } from '../common/NotchedCardSurface';
+import { TrackerCalorieTargetDropdown } from '../common/TrackerCalorieTargetDropdown';
 import { TrackerQuickDatePopover } from '../common/TrackerQuickDatePopover';
 import { useReducedMotionPreference } from '../../../hooks/useMotionMode';
 import { normalizeOnTargetTolerance } from '../../../constants/goals/onTarget';
@@ -174,8 +174,12 @@ export const TrackerScreen = memo(function TrackerScreen({
   onSelectedDateChange,
   calorieTargetLabel = '',
   calorieTargetCalories = 2500,
+  calorieTargetKey = null,
+  calorieTargetOptions,
+  onSelectCalorieTarget,
   onTargetToleranceKcal,
   onOpenCalorieTargetModal,
+  onManageStepRanges,
   onOpenMacroPicker,
   isScreenActive = false,
   macroHintSeen = true,
@@ -239,17 +243,44 @@ export const TrackerScreen = memo(function TrackerScreen({
   const selectedDate = isControlled ? selectedDateProp : internalSelectedDate;
   const reducedMotion = useReducedMotionPreference();
   const monthBarRef = useRef(null);
+  const targetRowRef = useRef(null);
   const [isQuickDateOpen, setIsQuickDateOpen] = useState(false);
+  const [isTargetDropdownOpen, setIsTargetDropdownOpen] = useState(false);
   const [wasScreenActive, setWasScreenActive] = useState(isScreenActive);
   if (wasScreenActive !== isScreenActive) {
     setWasScreenActive(isScreenActive);
-    if (!isScreenActive && isQuickDateOpen) {
-      setIsQuickDateOpen(false);
+    if (!isScreenActive) {
+      if (isQuickDateOpen) {
+        setIsQuickDateOpen(false);
+      }
+      if (isTargetDropdownOpen) {
+        setIsTargetDropdownOpen(false);
+      }
+    }
+  }
+  const [prevSelectedDateForDropdown, setPrevSelectedDateForDropdown] =
+    useState(selectedDate);
+  if (prevSelectedDateForDropdown !== selectedDate) {
+    setPrevSelectedDateForDropdown(selectedDate);
+    if (isTargetDropdownOpen) {
+      setIsTargetDropdownOpen(false);
     }
   }
   const [collapsedMeals, setCollapsedMeals] = useState({});
   const [weekSlideDirection, setWeekSlideDirection] = useState(1);
   const closeQuickDate = useCallback(() => setIsQuickDateOpen(false), []);
+  const closeTargetDropdown = useCallback(
+    () => setIsTargetDropdownOpen(false),
+    []
+  );
+  const handleOpenCalorieTargetModalFromDropdown = useCallback(() => {
+    setIsTargetDropdownOpen(false);
+    onOpenCalorieTargetModal?.();
+  }, [onOpenCalorieTargetModal]);
+  const handleManageStepRangesFromDropdown = useCallback(() => {
+    setIsTargetDropdownOpen(false);
+    onManageStepRanges?.();
+  }, [onManageStepRanges]);
   const handleQuickDateSelect = useCallback(
     (dateKey) => {
       if (!dateKey) return;
@@ -417,6 +448,13 @@ export const TrackerScreen = memo(function TrackerScreen({
   });
   const targetLabel = isSavedTarget ? 'Saved that day' : calorieTargetLabel;
   const TargetRow = isSavedTarget ? 'div' : 'button';
+  const canOpenTargetDropdown =
+    !isSavedTarget &&
+    (Array.isArray(calorieTargetOptions) ||
+      typeof onSelectCalorieTarget === 'function');
+  if (isSavedTarget && isTargetDropdownOpen) {
+    setIsTargetDropdownOpen(false);
+  }
   const weekProgress = useMemo(
     () =>
       Object.fromEntries(
@@ -898,7 +936,10 @@ export const TrackerScreen = memo(function TrackerScreen({
                 </div>
               </button>
               <button
-                onClick={() => setIsQuickDateOpen((prev) => !prev)}
+                onClick={() => {
+                  setIsTargetDropdownOpen(false);
+                  setIsQuickDateOpen((prev) => !prev);
+                }}
                 type="button"
                 aria-label={`${selectedMonthLabel}, quick date picker`}
                 aria-expanded={isQuickDateOpen}
@@ -1065,12 +1106,12 @@ export const TrackerScreen = memo(function TrackerScreen({
                 transition={{ duration: 0.22 }}
               >
                 <p
-                  className="text-xl font-extrabold leading-tight text-foreground whitespace-nowrap"
+                  className="text-2xl font-extrabold leading-tight text-foreground whitespace-nowrap"
                   data-testid="tracker-calorie-total"
                 >
                   {units.energy.value(totals.calories)}{' '}
                   {/* leading-none: the smaller unit must not grow the line */}
-                  <span className="text-base leading-none text-foreground/70">
+                  <span className="text-lg leading-none text-foreground/70">
                     {units.energy.unit}
                   </span>
                 </p>
@@ -1088,17 +1129,33 @@ export const TrackerScreen = memo(function TrackerScreen({
         {/* Calorie Target Selector (read-only on a day with a saved target) */}
         <div className="relative" data-day-swap="">
           <TargetRow
+            ref={targetRowRef}
             {...(isSavedTarget
               ? {}
               : {
                   type: 'button',
-                  onClick: () => onOpenCalorieTargetModal?.(),
+                  ...(canOpenTargetDropdown
+                    ? {
+                        'aria-expanded': isTargetDropdownOpen,
+                        'aria-haspopup': 'dialog',
+                      }
+                    : {}),
+                  onClick: () => {
+                    if (canOpenTargetDropdown) {
+                      setIsQuickDateOpen(false);
+                      setIsTargetDropdownOpen((prev) => !prev);
+                    } else {
+                      onOpenCalorieTargetModal?.();
+                    }
+                  },
                 })}
             data-testid="tracker-calorie-target"
-            className={`w-full bg-surface-highlight/50 border border-border/50 rounded-xl px-3 py-2 text-left flex items-center justify-between gap-2 shadow-xs ${
+            className={`w-full border rounded-xl px-3 py-2 text-left flex items-center justify-between gap-2 shadow-xs transition-all ${
               isSavedTarget
-                ? ''
-                : 'md:hover:bg-surface-highlight transition-all pressable-card focus-ring'
+                ? 'bg-surface-highlight/50 border-border/50'
+                : isTargetDropdownOpen
+                  ? 'border-accent-blue/55 bg-surface-highlight/70 pressable-card focus-ring'
+                  : 'bg-surface-highlight/50 border-border/50 md:hover:bg-surface-highlight pressable-card focus-ring'
             }`}
           >
             <div className="flex-1 min-w-0">
@@ -1126,7 +1183,15 @@ export const TrackerScreen = memo(function TrackerScreen({
             {isSavedTarget ? (
               <Lock size={18} className="text-muted" aria-hidden="true" />
             ) : (
-              <Settings2 size={20} className="text-muted" />
+              <ChevronDown
+                size={18}
+                aria-hidden="true"
+                className={`shrink-0 transition-transform duration-200 ${
+                  isTargetDropdownOpen
+                    ? 'rotate-180 text-accent-blue'
+                    : 'text-muted'
+                }`}
+              />
             )}
           </TargetRow>
         </div>
@@ -1480,6 +1545,26 @@ export const TrackerScreen = memo(function TrackerScreen({
         nutritionData={resolvedNutritionData}
         dailySnapshots={store.dailySnapshots}
         liveTargetCalories={liveTargetCalories}
+        reducedMotion={reducedMotion}
+      />
+
+      {/* Active Calorie Target Dropdown */}
+      <TrackerCalorieTargetDropdown
+        isOpen={isTargetDropdownOpen && !isSavedTarget}
+        onClose={closeTargetDropdown}
+        anchorRef={targetRowRef}
+        options={calorieTargetOptions}
+        selectedKey={calorieTargetKey}
+        onSelect={onSelectCalorieTarget}
+        onTargetToleranceKcal={resolvedTolerance}
+        onOpenFullModal={
+          onOpenCalorieTargetModal
+            ? handleOpenCalorieTargetModalFromDropdown
+            : undefined
+        }
+        onManageStepRanges={
+          onManageStepRanges ? handleManageStepRangesFromDropdown : undefined
+        }
         reducedMotion={reducedMotion}
       />
 

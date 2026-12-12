@@ -5467,8 +5467,12 @@ export const EnergyMapCalculator = () => {
         onSelectedDateChange={handleSelectTrackerDate}
         calorieTargetLabel={selectedCalorieTargetData.label}
         calorieTargetCalories={selectedCalorieTargetData.targetCalories}
+        calorieTargetKey={selectedCalorieTargetData.key}
+        calorieTargetOptions={calorieTargetOptions}
+        onSelectCalorieTarget={handleCalorieTargetSelect}
         onTargetToleranceKcal={userData.onTargetToleranceKcal}
         onOpenCalorieTargetModal={openCalorieTargetPicker}
+        onManageStepRanges={stepRangesModal.open}
         onOpenMacroPicker={openMacroPickerModal}
         isScreenActive={visibleScreen === trackerIndex}
         macroHintSeen={userData.hasSeenMacroHint === true}

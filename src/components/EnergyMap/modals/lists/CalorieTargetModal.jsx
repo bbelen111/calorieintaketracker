@@ -13,75 +13,15 @@ import {
   judgeIntakeAgainstTarget,
 } from '../../../../utils/calculations/dayLedgerPresentation';
 
+import {
+  formatStepsLabel,
+  formatTdeeLabel,
+  getOptionBadge,
+  groupCalorieTargetOptions,
+  isLiveStepOption,
+} from '../../../../utils/calculations/calorieTargetPresentation';
+
 const LONG_PRESS_DURATION = 650;
-
-const isPrimaryStepOption = (option) => {
-  const type = option?.type;
-  if (
-    type === 'live_steps' ||
-    type === 'step_goal' ||
-    type === 'average_steps'
-  ) {
-    return true;
-  }
-  const key = String(option?.key ?? option?.id ?? '').trim();
-  return (
-    key === 'live_steps' ||
-    key === 'step_goal' ||
-    key.startsWith('average_steps:')
-  );
-};
-
-const isLiveStepOption = (option) =>
-  option?.badgeTone === 'live' ||
-  option?.type === 'live_steps' ||
-  option?.key === 'live_steps';
-
-const getOptionBadge = (option) => {
-  if (option?.badge) {
-    return String(option.badge);
-  }
-  if (option?.windowKey) {
-    return String(option.windowKey);
-  }
-  if (isLiveStepOption(option)) {
-    return 'Live';
-  }
-  return null;
-};
-
-const sortWithPinnedFirst = (items, pinnedIds) => {
-  if (!Array.isArray(items) || items.length === 0) {
-    return [];
-  }
-  return [...items].sort((a, b) => {
-    const aId = String(a?.id ?? a?.key ?? '').trim();
-    const bId = String(b?.id ?? b?.key ?? '').trim();
-    const aIsPinned = pinnedIds.includes(aId);
-    const bIsPinned = pinnedIds.includes(bId);
-
-    if (aIsPinned && !bIsPinned) return -1;
-    if (!aIsPinned && bIsPinned) return 1;
-    return 0;
-  });
-};
-
-const formatStepsLabel = (value) => {
-  if (value === null || value === undefined) return '';
-  if (typeof value === 'number') return `${value.toLocaleString()} steps`;
-  return `${value} steps`;
-};
-
-const formatTdeeLabel = (tdee, difference, energy) => {
-  const total = energy.value(Number(tdee) || 0);
-
-  if (Math.round(Number(difference) || 0) === 0) {
-    return `TDEE: ${total}`;
-  }
-
-  const change = energy.value(difference, { signed: true });
-  return `TDEE: ${total} (${change} ${energy.shortUnit})`;
-};
 
 export const CalorieTargetModal = ({
   isOpen,
@@ -196,26 +136,10 @@ export const CalorieTargetModal = ({
   const resolvedTogglePinnedCalorieTarget =
     onTogglePinnedCalorieTarget ?? togglePinnedCalorieTarget;
 
-  const { trackedOptions, quickEstimateOptions } = useMemo(() => {
-    const pinned = Array.isArray(resolvedPinnedCalorieTargets)
-      ? resolvedPinnedCalorieTargets
-      : [];
-    const tracked = [];
-    const quick = [];
-
-    options.forEach((option) => {
-      if (isPrimaryStepOption(option)) {
-        tracked.push(option);
-      } else {
-        quick.push(option);
-      }
-    });
-
-    return {
-      trackedOptions: sortWithPinnedFirst(tracked, pinned),
-      quickEstimateOptions: sortWithPinnedFirst(quick, pinned),
-    };
-  }, [options, resolvedPinnedCalorieTargets]);
+  const { trackedOptions, quickEstimateOptions } = useMemo(
+    () => groupCalorieTargetOptions(options, resolvedPinnedCalorieTargets),
+    [options, resolvedPinnedCalorieTargets]
+  );
 
   const hasAnyOptions =
     trackedOptions.length > 0 || quickEstimateOptions.length > 0;

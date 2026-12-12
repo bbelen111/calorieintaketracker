@@ -357,7 +357,7 @@ The shared day/month reading surface for the Weight, Body Fat, Step and Rolling 
 
 ### Tracker Notch & Quick Date Popover (signature)
 
-The Tracker header card is cut by a 10px-deep concave notch that slides under the selected day of the week strip (340ms exponential ease-out; decorative, never the only selected cue). The month pill opens a portal-rendered 6-week calendar with the same `HeroProgressOutline` intake rims used by the full Calendar — a 2px blue progress stroke replaces the cell border on tracked days, ghost/future cells keep a plain hairline, and selected/focused cells keep their ring without doubling the outline. The popover's month/year header is the shared `CalendarMonthHeader` (animated title, swipe-to-dismiss pickers) and its footer jumps to the full Calendar or Calorie Stats.
+The Tracker header card is cut by a 10px-deep concave notch that slides under the selected day of the week strip (340ms exponential ease-out; decorative, never the only selected cue). The month pill opens a portal-rendered 6-week calendar with the same `HeroProgressOutline` intake rims used by the full Calendar — a 2px blue progress stroke replaces the cell border on tracked days, ghost/future cells keep a plain hairline, and selected/focused cells keep their ring without doubling the outline. The popover's month/year header is the shared `CalendarMonthHeader` (animated title, swipe-to-dismiss pickers) and its footer jumps to the full Calendar or Calorie Stats. On editable days, the `Active target` row opens `TrackerCalorieTargetDropdown` using the same portal-rendered, GPU-composited popover grammar (`opacity`/`y`/`scale`, `modalStackManager` dismissal, utility footer linking to **Ranges** and **Options**).
 
 ### Calendar Cell Rims
 
