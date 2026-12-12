@@ -78,14 +78,18 @@ It ships as a single **React + Vite** bundle wrapped by **Capacitor** into nativ
 - **Phase-Based Analytics** — Weight trends, nutrition rollups, daily snapshots
 - **Barcode Scanning** — Native barcode lookup via Capacitor
 - **Step Sync** — Health Connect on Android, read-only HealthKit on iOS, through one hook (no step double-counting)
+- **Calorie-Target Step Estimates** — Optionally use the active Calorie Target's estimated steps in today's TDEE when tracked steps are unavailable, always labelled `Est.` and frozen into that day's snapshot
 - **Daily Ledger & Rolling Energy Balance** — Date-keyed snapshot analytics: a calendar ledger plus 3/7/14/28-day energy-balance rollups
+- **Tracker Quick Date Picker** — Tap the month pill for an inline 6-week calendar with intake-progress rims, year jump and swipe month navigation; the full Calendar remains one tap away
+- **Goal Comparison** — A **Compare Goals** tab in the calorie breakdown computes every goal's target and weekly rate from the same live calculator
 - **Smart Local & Push Notifications** — On-device reminders that skip once logged (weigh-in, meals, steps, evening ledger, NEAT check-in), phase milestones, Smart AT unlock alert, weekly rolling-balance digest, EPOC refuel, unimported health workouts, live HR recording guard, quiet hours, plus optional anonymous remote announcements
 - **Offline-First** — SQLite local food catalog (13k+ foods) queried in-browser via `sql.js`, IndexedDB history
 - **AI-Powered Food Parsing** — OpenRouter-backed food entry assistance with Fast / Balanced / Precision quality modes
-- **Bundle-Split Performance** — Heavy modals and data/AI services are lazy-loaded to reduce startup cost
+- **Bundle-Split Performance** — Heavy modals, the store and data/AI services are lazy-loaded/split to reduce startup cost
 - **8 Theme Modes** — Auto, Dark, Light, Darker (AMOLED), Forest, Dawn, Dusk, Midnight
+- **3 Screen Backdrops** — Spotlight (default), Gradient, or Plain, selectable under Settings → Appearance
 - **Mobile-Optimized UI** — Touch-first design, no hardcoded colors, semantic tokens
-- **Native Delivery** — One web bundle wrapped as an SPM-native iOS app and an Android app, with exports handed to the OS share sheet on device
+- **Native Delivery** — One web bundle wrapped as an SPM-native iOS app and an Android app; full exports save to the Android Documents folder (or the OS share sheet) and use the share sheet on iOS
 
 ## 🧮 Theoretical Foundation (The TDEE Stack)
 
@@ -131,7 +135,7 @@ $$
 \text{Steps}_{\text{net}} = \text{Steps}_{\text{total}} - \sum (\text{Cardio}_{\text{duration}} \times \text{Cadence}_{\text{preset}})
 $$
 
-Net steps are then converted to calories using a stride-length heuristic (Height × 0.415).
+Net steps are then converted with a net walking model above BMR (0.48 Casual / 0.53 Normal / 0.62 Brisk kcal/kg/km), using OS-synced walking distance when it is plausible for your height, otherwise a custom step length or an auto stride derived from height, gender and pace. Synced flights climbed add net elevation work, and cardio overlap deductions are profile-aware (heart-rate/intensity sessions scale synced distance and flights proportionally).
 
 ### 4. Exercise EPOC & Date Carryover
 
@@ -171,7 +175,7 @@ $$
 | **Settings Storage** | @capacitor/preferences | — |
 | **Food Catalog** | SQLite (sql.js WASM) | — |
 | **Animations** | Framer Motion | 12.x |
-| **Styling** | Tailwind CSS | 3.4.x |
+| **Styling** | Tailwind CSS (CSS-first) | 4.3.x |
 | **Icons** | Lucide React | 0.562.0 |
 | **Testing** | Node test runner (logic) + Vitest/jsdom (UI) | — |
 | **External APIs** | Supabase food catalog (seeded from USDA FDC), OpenFoodFacts, OpenRouter | — |
@@ -186,8 +190,8 @@ $$
 ### Store + Orchestrator Pattern
 
 ```
-App.jsx (theme management, store hydration gate)
-  └─ EnergyMapCalculator.jsx (orchestrator, ~6,633 lines)
+App.jsx (theme + backdrop management, store hydration gate)
+  └─ EnergyMapCalculator.jsx (orchestrator, ~6,741 lines)
       ├─ 5-screen carousel (`useSwipeableScreens`)
       │   ├─ LogbookScreen
       │   ├─ TrackerScreen
@@ -196,10 +200,10 @@ App.jsx (theme management, store hydration gate)
       │   └─ InsightsScreen
       ├─ PhaseDetailScreen (drill-down, not in the carousel)
       ├─ AppHeader + ScreenTabs (header zone + floating glass tab bar)
-      └─ 63 top-level modals + 38 child-level modal instances
+      └─ 63 top-level modals + 38 child-level modal instances (76 modal components + 6 sections + 8 panels)
 
 Performance loading strategy:
-  - Fullscreen heavy modals (`CalorieMapModal`, trackers, `SettingsModal`, `FoodSearchModal`, etc.) are lazy-loaded (`React.lazy` + `Suspense`)
+  - Fullscreen heavy modals (`CalorieMapModal`, trackers, `SettingsModal`, `FoodSearchModal`, etc.) are lazy-loaded (`React.lazy` + `Suspense`); the month calendar popover and Insights cards stay lazy/shared
   - Additional high-traffic modals (`CalorieBreakdown`, `Training`, `Cardio`, `PhaseCreation`, `DailyLog`) are also lazy-loaded
   - Lazy modal mounts are guarded by `isOpen || isClosing` to preserve exit animations
   - `foodCatalog` and `openrouter` services are loaded dynamically in heavy flows
@@ -215,11 +219,12 @@ Persistence:
     ├─ cardioSessions
     ├─ trainingSessions
     ├─ cachedFoods
+    ├─ heartRateEntries
     ├─ dailySnapshots
     └─ dailyNeatOverrides
 ```
 
-`dailySnapshots` and `dailyNeatOverrides` are further **sharded by date** (`dailySnapshots:YYYY-MM-DD`) so only changed days are written.
+`heartRateEntries`, `dailySnapshots` and `dailyNeatOverrides` are further **sharded by date** (`<field>:YYYY-MM-DD`) so only changed days are written.
 
 ### Data Flow
 
@@ -248,19 +253,21 @@ The store's canonical fields (computed via `deriveState`) are:
 src/
 ├─ components/EnergyMap/
 │   ├─ EnergyMapCalculator.jsx    # Main orchestrator
-│   ├─ modals/                     # 76 modal components (6 subfolders) + 8 panel helpers
-│   │   ├─ fullscreen/             # WeightTracker, BodyFatTracker, StepTracker, CalorieMap, Settings, FoodSearch,
-│   │   │                          #   AdaptiveThermogenesis, RollingEnergyBalance
+│   ├─ modals/                     # 76 modal components (6 subfolders) + 6 section modules + 8 panel helpers
+│   │   ├─ fullscreen/             # WeightTracker, BodyFatTracker, StepTracker, CalorieMap, CalorieStats, Settings,
+│   │   │                          #   FoodSearch, Notifications, AdaptiveThermogenesis, RollingEnergyBalance, ...
 │   │   │   └─ panels/             # FoodSearch sub-panels (chat, results, favourites, meal preview,
 │   │   │                          #   filter controls, entry card)
 │   │   ├─ pickers/                # Value selectors (Age, Calendar, Duration, Macro, Numeric, etc.)
-│   │   ├─ info/                   # Info/reference modals (BmiInfo, BmrInfo, TefInfo, DayLedger, etc.)
+│   │   ├─ info/                   # Info/reference modals (BmiInfo, BmrInfo, TefInfo, DayLedger, CalorieBreakdown, ...)
 │   │   ├─ forms/                  # Data entry (CardioModal, GoalModal, PhaseCreationModal,
-│   │   │                          #   DailyNeatOverrideModal, etc.)
+│   │   │                          #   DailyNeatOverrideModal, RestingHeartRateEntryModal, etc.)
 │   │   ├─ lists/                  # Browseable lists (CalorieTarget, CardioFavourites, DayLedgerList, ...)
 │   │   └─ common/                 # ConfirmActionModal
 │   ├─ common/                     # Shared chrome (ModalShell, AppHeader, ScreenTabs, LiveStepsCard,
-│   │                              #   ActivityHubView, TrackerSelectionCard, FoodTagBadges, DateInput)
+│   │                              #   ActivityHubView, TrackerSelectionCard, CalendarMonthHeader,
+│   │                              #   TrackerQuickDatePopover, NotchedCardSurface, CardStatSplit,
+│   │                              #   FullscreenHeaderButtons, FoodTagBadges, DateInput)
 │   └─ screens/                    # 5 carousel screens + PhaseDetailScreen + 3 Activity hubs (Steps/Workout/Cardio)
 ├─ store/
 │   └─ useEnergyMapStore.js        # Zustand store (state, actions, derived values, persistence)
@@ -327,8 +334,11 @@ src/
 │   ├─ useHardwareBackButton.js    # Android back handling (home-first + double-exit; no-op on iOS)
 │   ├─ useSwipeableScreens.js      # 5-screen looping carousel (edge peek, compositor settles)
 │   ├─ useHealthConnect.js         # Step sync (Health Connect on Android, read-only HealthKit on iOS)
+│   ├─ useFirstFit.js              # First child layout that fits its frame (GoalPlanCard, burn legend)
+│   ├─ useContentRefresh.js        # Subtle refresh cue for always-mounted dual panels
 │   └─ useNetworkStatus.js         # Online/offline detection
 ├─ constants/
+│   ├─ appearance/                 # Backdrop styles + UI scale + motion + Home hero metric registry
 │   ├─ activity/                   # Activity multipliers, presets, and Activity hero ordering (`activityHeroes.js`)
 │   ├─ cardio/                     # Cardio metadata and cadence/ambulatory flags
 │   ├─ food/                       # Food category metadata + bundled foodDatabase.sqlite
@@ -492,9 +502,11 @@ Notes that are easy to lose an afternoon to:
 - **Device/App Store builds** additionally need the HealthKit capability enabled for the
   App ID in the Apple Developer portal. Xcode's automatic signing does this once a team
   is selected.
-- `Info.plist` carries `NSCameraUsageDescription` (barcode scanning) and
-  `NSHealthShareUsageDescription` (read-only step access — the app never writes health
-  data on iOS, so `NSHealthUpdateUsageDescription` is deliberately absent).
+- `Info.plist` carries `NSCameraUsageDescription` (barcode scanning, AI chat meal photos and
+  the experimental camera pulse reading), `NSHealthShareUsageDescription` (read-only steps,
+  walking distance, floors climbed, heart rate, resting heart rate, VO2 max and workouts), and
+  `NSBluetoothAlwaysUsageDescription` (live HR sensors). The app never writes health data on
+  iOS, so `NSHealthUpdateUsageDescription` is deliberately absent.
   iPhone orientation is locked to portrait (the UI is designed for phone portrait), iPad
   keeps all orientations.
 - `ios.packageManager`, `contentInset`, `scrollEnabled`, the splash background and
@@ -531,8 +543,8 @@ What actually differs, and where each difference is owned:
 | Keyboard resize/scroll | handled natively | `setResizeMode` / `setScroll` are iOS-only APIs | `main.jsx` |
 | Context-menu suppression | suppresses the broken WebView menu | **not** applied — it would remove the long-press callout/copy-paste in inputs | `main.jsx` |
 | Hardware back button | modal → Home → double-press to exit | the `backButton` event does not exist; nothing is registered | `hooks/useHardwareBackButton.js` |
-| Step sync | Health Connect (read + write scope) | HealthKit (read-only) | `hooks/useHealthConnect.js` |
-| File export | OS share sheet | OS share sheet | `services/fileShare.js` |
+| Step sync | Health Connect (read; write scope only for the debug test helper) | HealthKit (read-only) | `hooks/useHealthConnect.js` |
+| File export | Full export → public Documents folder (or share sheet); phase export → share sheet | Share sheet only | `services/fileShare.js` |
 
 **Rule:** new platform branches must consume the helpers and only call APIs the platform actually owns. Gating beats `try`/`catch` here — an `await` that always rejects is a silent failure on every launch rather than a bug anybody notices.
 
@@ -626,9 +638,10 @@ className="hover:bg-blue-600"
 
 The app ships native-only, so cold-start JS and per-frame render cost are the two budgets that matter. The rules below are enforced conventions (see `AGENTS.md` pitfalls 111–115 for the full contracts):
 
-- **Boot-critical bundle:** heavy modals are `React.lazy`-loaded behind `isOpen || isClosing` mount guards (including the `CalendarPickerModal`, `FoodPortionModal` and `MacroPickerModal` pickers), and the barcode scanner's web-only html5-qrcode engine stays in its own async chunk — never in the eagerly-loaded capacitor chunk. Boot JS is ~880 kB (from ~1.3 MB before these rules).
+- **Boot-critical bundle:** heavy modals are `React.lazy`-loaded behind `isOpen || isClosing` mount guards (including the `CalendarPickerModal`, `FoodPortionModal` and `MacroPickerModal` pickers), and the barcode scanner's web-only html5-qrcode engine stays in its own async chunk — never in the eagerly-loaded capacitor chunk. The entry is ~622 kB minified (~160 kB gzip), and the full `modulepreload` set (React, Framer Motion, store, Dexie, Capacitor, Lucide, ModalShell) is ~1.1 MB minified.
 - **Screens are `React.memo`-wrapped with reference-stable props**, and screen-level math (Calorie Map per-range TDEE, Home hero TDEE/EPOC, Insights AT preview) lives behind `useMemo` keyed on real inputs — never inline in a render body.
 - **TDEE breakdowns are O(today), not O(all history):** the EPOC carryover allocator pre-filters sessions by date distance (`MAX_EPOC_CARRYOVER_WINDOW_MINUTES`), and `deriveState` caches the date-scoped session burns per sessions/profile reference.
+- **Step provenance is resolved once:** `resolveStepInputForDate` can inject today's Calorie Target estimate behind an opt-in, freezes a `calorie_target` day into its snapshot, and still exposes `trackedSteps` so estimates never masquerade as pedometer data.
 - **Persistence is identity-diffed on both scopes:** history fields diff per reference + per shard, and the profile gates its `JSON.stringify` on per-field reference movement — an unchanged payload costs no serialization on the 1s debounced save.
 - **High-frequency input never writes the store per frame:** the weight/body-fat entry wheels relay drafts on a settle debounce (Save passes the live value), and the Settings smoothing-window slider commits on release.
 - **The food catalog warms up during idle time** (`hooks/useFoodCatalogWarmUp.js`, dynamic import only), so the first Food Search open does not pay the sql.js WASM compile + SQLite parse.
@@ -647,8 +660,8 @@ The app ships native-only, so cold-start JS and per-frame render cost are the tw
 
 - `weightEntries`, `bodyFatEntries`, `stepEntries`
 - `nutritionData`, `phaseLogV2`, `cardioSessions`, `trainingSessions`
-- `cachedFoods`, `dailySnapshots` (sharded by date: `dailySnapshots:YYYY-MM-DD`)
-- `dailyNeatOverrides` (sharded by date: `dailyNeatOverrides:YYYY-MM-DD`)
+- `cachedFoods`, `heartRateEntries` (sharded by date: `heartRateEntries:YYYY-MM-DD`)
+- `dailySnapshots` and `dailyNeatOverrides` (sharded by date: `dailySnapshots:YYYY-MM-DD`, `dailyNeatOverrides:YYYY-MM-DD`)
 
 ### Daily NEAT Overrides
 
@@ -723,16 +736,19 @@ const health = useHealthConnect();
 `utils/export.js` builds the CSV/JSON payload and hands it to `services/fileShare.js`, which picks the platform's mechanism:
 
 ```javascript
-import { saveTextFile } from './services/fileShare';
+import { saveTextFile, saveTextFileToDevice } from './services/fileShare';
+// Phase exports: share sheet on native, download on web.
 await saveTextFile({ fileName: 'phase.csv', content: csv, mimeType: 'text/csv' });
-// → { success, method: 'download' | 'share' | 'none', fileName, uri?, canceled?, error? }
+// Full data export: Android Documents, iOS share sheet, web download.
+await saveTextFileToDevice({ fileName: 'energy-map.json', content: json, mimeType: 'application/json' });
+// → { success, method: 'download' | 'share' | 'saved' | 'none', fileName, uri?, canceled?, error? }
 ```
 
-An anchor `download` click is a **silent no-op inside a native WebView** (neither WKWebView nor the Android WebView implements it), so on native the payload is written to the app's Cache directory and handed to the OS share sheet instead. The plugin modules are imported dynamically so the web bundle never ships native-only code.
+An anchor `download` click is a **silent no-op inside a native WebView** (neither WKWebView nor the Android WebView implements it), so on native the payload is written to the app's Cache directory and handed to the OS share sheet instead. On Android 11+, a full export is written straight into the public Documents folder and the status line reports it as saved; Android 10 and older fall back to the share sheet. The plugin modules are imported dynamically so the web bundle never ships native-only code.
 
 ### Notifications (Layer 1 Local + Layer 2 Remote Push)
 
-- **Layer 1 (`@capacitor/local-notifications`):** All personal reminders, phase milestones, weekly rolling-balance digests, Smart AT unlock alerts, EPOC refuel prompts, unimported health-workout alerts, and live BLE HR recording guards are planned and scheduled **on-device** (`utils/notifications/notificationPlanner.js` + `services/notifications.js` + `hooks/useNotifications.js`). Works 100% offline with quiet hours, smart suppression when already logged, inexact Android alarms (no `SCHEDULE_EXACT_ALARM`), and a 60-item cap under iOS's 64-notification limit. Configured in **Settings → Notifications**.
+- **Layer 1 (`@capacitor/local-notifications`):** All personal reminders, phase milestones, weekly rolling-balance digests, Smart AT unlock alerts, EPOC refuel prompts, unimported health-workout alerts, and live BLE HR recording guards are planned and scheduled **on-device** (`utils/notifications/notificationPlanner.js` + `services/notifications.js` + `hooks/useNotifications.js`). Works 100% offline with quiet hours, smart suppression when already logged, and a 60-item cap under iOS's 64-notification limit. Android starts with inexact alarms and upgrades to exact scheduling only after the user grants **Alarms & reminders** (`SCHEDULE_EXACT_ALARM` is merged from the plugin, never requested by the app). Configured in **Settings → Notifications**.
 - **Layer 2 (`@capacitor/push-notifications`):** Optional opt-in for anonymous app & food-catalog announcements. Registers only a random device `installation_id` UUID, platform (`ios`/`android`), push token, and topic list via Upstash-rate-limited `api/push/register.js` / `api/push/unregister.js`, which invoke narrow `SECURITY DEFINER` RPCs (`register_push_device` / `unregister_push_device`) using `SUPABASE_ANON_KEY` + server-only `PUSH_RPC_SECRET` (`scripts/push/push_devices.sql`). `SUPABASE_SERVICE_ROLE_KEY` stays off Vercel and is used only locally by `scripts/push/send-announcement.js`.
   - **Android (FCM):** place `google-services.json` in `android/app/` (applied conditionally by `android/app/build.gradle`).
   - **iOS (APNs):** enable **+ Capability → Push Notifications** in Xcode on signed release builds (`AppDelegate.swift` forwards token callbacks to Capacitor).
@@ -744,7 +760,8 @@ An anchor `download` click is a **silent no-op inside a native WebView** (neithe
 | Calculation | Function | Details |
 |------------|----------|---------|
 | BMR | `calculateBMR(userData)` | Mifflin-St Jeor; upgrades to Katch-McArdle with valid body fat |
-| Step Calories | `getStepDetails(steps, userData)` | Stride-based (height × 0.415/0.413) |
+| Step Calories | `getStepDetails(steps, userData, options)` | Net walking model (pace × distance) + synced flights, with a custom/auto stride and cardio overlap deduction |
+| Step Input | `resolveStepInputForDate({...})` | Single source for TDEE/snapshot steps + `stepSource` provenance (tracked vs injected Calorie Target estimate) |
 | Cardio | `calculateCardioCalories(session, userData, cardioTypes)` | MET-based or heart rate formula |
 | Training EPOC | `resolveTrainingSessionEpoc({...})` | Post-exercise burn + carryover window |
 | Cardio EPOC | `resolveCardioSessionEpoc({...})` | Post-exercise burn + carryover window |
@@ -775,6 +792,8 @@ Target/goal phase planning helpers are centralized in `utils/calculations/phaseT
 - **Midnight:** Near-black navy with clear arctic-blue instrumentation (dark)
 
 Theme keys, CSS classes and native colors are defined together in `SettingsModal` (`THEME_OPTIONS`), `utils/theme.js` (`THEME_CONFIG` / `NATIVE_THEME_RGB` / `getThemeClass`) and `index.css` (`.theme-*` blocks).
+
+**Screen background** is a separate preference (`userData.backdropStyle`, Settings → Appearance → Background): **Spotlight** (default — a primary zenith halo over a dissolving dot matrix), **Gradient** (the original diagonal slate wash) or **Plain** (flat theme background). `App.jsx` publishes it as `data-backdrop` on `<html>`; all three variants resolve from the active theme's tokens, so adding a theme does not require new backdrop artwork.
 
 ### Semantic Tokens
 
@@ -810,6 +829,9 @@ Each theme hardcodes its own accent values, so the shade differs per theme: dark
 10. **Daily snapshots are derived cache** — Never manually edit; always use `upsertDailySnapshot(...)`
 11. **Ledger/tracker surfaces are read-only projections** — `DayLedger*`, the tracker charts and `TrackerSelectionCard` never mutate snapshots, and missing days are unavailable rather than zero-filled
 12. **Platform branches go through `utils/platform.js`** — Never hand-write `Capacitor.getPlatform()` comparisons, and only call the plugin APIs the platform actually owns
+13. **Step estimates are labelled and frozen** — `resolveStepInputForDate` is the only step resolver; injected Calorie-Target steps must render with `Est.` provenance and be recorded as `stepSource: 'calorie_target'` in that day's snapshot
+14. **Calendar cells show progress, not verdicts** — `HeroProgressOutline` rims only; the on-target verdict belongs in the Day Preview, and future dates are never selectable
+15. **Backdrop and modal entrance are contracts** — `backdropStyle` is a `data-backdrop` preference over theme tokens, and `ModalShell`'s staged `prepare → entering → entered` lifecycle must not be bypassed
 
 ## 🔧 Configuration
 
@@ -913,7 +935,24 @@ manualChunks(id) {
     if (id.includes('/react/') || id.includes('/react-dom/')) return 'chunk-react';
     if (id.includes('/framer-motion/')) return 'chunk-framer-motion';
     if (id.includes('/zustand/')) return 'chunk-zustand';
-    if (id.includes('/@capacitor/') || id.includes('/@capgo/')) return 'chunk-capacitor';
+    // Web-only scanner engine: must stay its own async chunk.
+    if (id.includes('/html5-qrcode/')) return 'chunk-html5-qrcode';
+    // These plugins must stay lazy/dynamic: no shared capacitor chunk.
+    if (id.includes('/@capacitor/barcode-scanner')) return undefined;
+    if (id.includes('/@capacitor-community/')) return undefined;
+    if (
+      id.includes('/@capacitor/local-notifications') ||
+      id.includes('/@capacitor/push-notifications')
+    ) {
+      return undefined;
+    }
+    if (
+      id.includes('/@capacitor/') ||
+      id.includes('/@capgo/capacitor-health') ||
+      id.includes('/@capgo/capacitor-navigation-bar')
+    ) {
+      return 'chunk-capacitor';
+    }
     if (id.includes('/lucide-react/')) return 'chunk-lucide';
     if (id.includes('/dexie/')) return 'chunk-dexie';
     if (id.includes('/sql.js/')) return 'chunk-sql-vendor';
@@ -930,8 +969,9 @@ CI asserts that `dist/index.html` plus the expected `chunk-*` vendor bundles are
 
 ### Bundle Notes
 
-- Heavy surfaces are emitted as their own chunks (`FoodSearchModal` ~183 kB, `chunk-capacitor` ~397 kB, `WeightTrackerModal`/`BodyFatTrackerModal` ~40 kB each, `SettingsModal` ~21 kB, …) next to the `chunk-*` vendor split.
-- In current local runs the main `index` entry is ~494 kB pre-gzip (~116 kB gzip).
+- Heavy surfaces are emitted as their own chunks (`FoodSearchModal` ~237 kB, `useEnergyMapStore` ~169 kB, `chunk-framer-motion` ~135 kB, `chunk-react` ~130 kB, `chunk-dexie` ~93 kB, `SettingsModal` ~94 kB, `WeightTrackerModal`/`BodyFatTrackerModal` ~38 kB each, `chunk-capacitor` ~24 kB, `heartRate` ~22 kB, …) next to the `chunk-*` vendor split.
+- In current local runs the main `index` entry is ~622 kB pre-gzip (~160 kB gzip); the full boot `modulepreload` set is ~1.1 MB pre-gzip.
+- The html5-qrcode engine is emitted as its own ~360 kB chunk and is only fetched for a web-platform scan.
 - Large assets remain separate from JS chunks:
   - `foodDatabase.sqlite` (~2.2 MB)
   - `sql-wasm.wasm` (~660 kB)
@@ -941,7 +981,7 @@ CI asserts that `dist/index.html` plus the expected `chunk-*` vendor bundles are
 
 Two tiers run side by side and never see each other's files — see `tests/README.md` for the full guide.
 
-**Logic tier — `node --test` over `tests/**/*.test.js`** (381 tests in 36 files, ESM):
+**Logic tier — `node --test` over `tests/**/*.test.js`** (910 tests in 80 files, ESM):
 
 ```bash
 npm test                 # run once
@@ -951,7 +991,7 @@ npm run test:coverage    # + line/branch/function floors (75 / 63 / 75)
 
 Covers the calorie stack (BMR, TDEE, cardio, training, TEF, AT, EPOC), storage (persistence split, Dexie sharding, store day turnover), API handler contracts, and the pure utilities (steps, weight/body fat averages, phases, snapshots, date keys, carousel loop math, chart gap tiering).
 
-**UI tier — Vitest + jsdom over `src/**/*.spec.{js,jsx}`** (22 spec files; 252 passing + 1 expected failure documenting a known defect):
+**UI tier — Vitest + jsdom over `src/**/*.spec.{js,jsx}`** (102 spec files; 1,040 passing + 1 expected failure documenting a known defect):
 
 ```bash
 npm run test:ui
@@ -960,7 +1000,7 @@ npm run test:ui:coverage
 
 Mounts the real orchestrator against the real store, plus the tracker modals, the shared `TrackerSelectionCard`, the header/tab-bar chrome, and the Capacitor plugin bridges (barcode scanner, back button, health sync, file share, theme/platform) against module-boundary doubles.
 
-`npm run lint` is the strict profile and currently reports 37 pre-existing advisory errors; `npm run lint:ci` downgrades only those two React-Compiler-era rules to warnings and is what CI gates on. CI (`.github/workflows/ci.yml`) runs a `verify` job (`npm ci` → lint → logic coverage → UI tests → build + bundle assertion → `cap copy android`) and an `ios` job that compiles the Xcode project with every Capacitor plugin linked through SPM.
+`npm run lint` is the strict profile and currently reports 41 problems (36 errors, 5 warnings); `npm run lint:ci` downgrades only the two React-Compiler-era advisory rules (27 `set-state-in-effect` + 9 `preserve-manual-memoization` errors) to warnings and is what CI gates on. CI (`.github/workflows/ci.yml`) runs a `verify` job (`npm ci` → lint → logic coverage → UI tests → build + bundle assertion → `cap copy android`) and an `ios` job that compiles the Xcode project with every Capacitor plugin linked through SPM.
 
 ## 📖 Additional Resources
 
@@ -975,4 +1015,4 @@ Mounts the real orchestrator against the real store, plus the tracker modals, th
 
 ---
 
-**Last Updated:** October 2026
+**Last Updated:** December 2026

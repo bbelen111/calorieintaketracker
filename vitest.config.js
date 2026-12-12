@@ -36,8 +36,8 @@ export default defineConfig({
       exclude: ['src/tests/**', 'src/**/*.spec.{js,jsx}'],
       reporter: ['text-summary', 'text'],
       // Floors, not exact ratchets: set well below the current measured values
-      // (lines 39.6 / branches 24.1 / functions 34.7) because this tier's
-      // aggregate tracks which surfaces have a mount spec, so adding an
+      // (lines 71.7 / branches 60.2 / functions 66.9, Dec 2026) because this
+      // tier's aggregate tracks which surfaces have a mount spec, so adding an
       // untested modal nudges rather than blocks CI, while a real collapse fails
       // the build. Raise these as coverage improves.
       thresholds: {

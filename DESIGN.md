@@ -131,7 +131,7 @@ components:
 
 This is a device you read, not a page you browse. Every screen is a stack of inset panels — a background slate, a raised card, a recessed row inside it — and each panel exists to hold one reading or one action. Nothing is framed for atmosphere: the frame is the hairline, the reading is the number, and the colour is either the working blue that means "you can touch this" or one of fourteen encoder hues that names a quantity.
 
-The atmosphere is quiet, technical and exact. Darkness is the working condition — the app is used on a phone at 6am for a weigh-in and at 10pm for a ledger review — so the neutral ladder is a cool slate and text is white or a muted slate, never pure black on pure white. Density is deliberate but never cramped: a card carries its own heading, one emphasised number, and a support line, and then stops. The one moment of looseness is the glass chrome (tab bar, tracker reading card), which stays glass because it sits over content it must not erase.
+The atmosphere is quiet, technical and exact. Darkness is the working condition — the app is used on a phone at 6am for a weigh-in and at 10pm for a ledger review — so the neutral ladder is a cool slate and text is white or a muted slate, never pure black on pure white. Density is deliberate but never cramped: a card carries its own heading, one emphasised number, and a support line, and then stops. The moments of looseness are the glass chrome (tab bar, tracker reading card, AI chat composer), which stay glass because they sit over content they must not erase. The page itself has three selectable atmospheres — **Spotlight** (the default: a zenith primary halo dissolving into a 22px micro-dot matrix), **Gradient** (the original diagonal slate wash) and **Plain** (flat theme background) — all built from the same theme tokens, never bespoke colours.
 
 Motion is treated as instrumentation, not as delight: entrances are short (140–200ms) fade-and-rise moves; settles are compositor CSS transitions at 350ms on an exponential ease-out; state changes are a sub-1% scale press and a brightness step. Every animation has a `prefers-reduced-motion` opt-out, because an instrument that wobbles is an instrument you stop trusting.
 
@@ -142,9 +142,9 @@ The design's anti-reference is dashboard theatre: gradient hero cards, glow for 
 - One working accent — Signal Blue — carries interaction; the other thirteen accents encode values, categories and states, never decoration.
 - Three neutral slates (`chamber` → `panel` → `rail`) separated by 1px hairlines carry all structure; borders are never heavy.
 - Numbers are the content: a dedicated digit face (Barlow, digits-only subset), tabular numerals wherever two values are compared, and a 2xl/3xl bold figure beside an 11px muted label.
-- Cards on cards: 21 `rounded-2xl bg-surface` screen cards hold `bg-surface-highlight/50` rows, tiles and insets — nesting is the layout grammar, at two levels and no more.
+- Cards on cards: `rounded-2xl bg-surface` screen cards hold `bg-surface-highlight/50` rows, tiles and insets — nesting is the layout grammar, at two levels and no more. Stat readouts inside a card are now unboxed and divided (`CardStatSplit`) rather than a second row of highlight tiles.
 - Depth is tonal first, ambient second: a theme-tinted shadow scale plus a faint top-edge sheen (`--card-sheen`), never a shadow that appears on hover.
-- Glass is an effect with a job, used at full strength in exactly two places (floating tab bar, tracker reading card); lighter blur belongs to sticky chart headers and transient toasts.
+- Glass is an effect with a job, used at full strength in three places (floating tab bar, tracker reading card, AI chat composer); lighter blur belongs to sticky chart headers and transient toasts.
 - Every number traces to an input; absence is shown as `—` or "No entries yet", never as a zero.
 
 ## Colors
@@ -179,7 +179,7 @@ The accent set is deliberately not a second brand colour. It is a semantic encod
 
 ### Neutral
 
-- **Slate Chamber** (#0F172A): the page. Every screen sits on it, and the backdrop is a plain diagonal wash from chamber to panel and back — no radial glows.
+- **Slate Chamber** (#0F172A): the page. Every screen sits on it. The backdrop is a user preference: **Spotlight** (default — a primary zenith halo fading into a dissolving 22px dot matrix), **Gradient** (chamber → panel → chamber diagonal wash), or **Plain** (flat chamber). All three are token-driven; no theme carries its own hard-coded glow.
 - **Slate Panel** (#1E293B): every primary card, every modal surface, the tab bar fill (at 35% with blur), the stat chip.
 - **Slate Rail** (#334155): the recessed layer — session rows, tiles, picker buttons, inputs, range tracks. Usually applied at 50% (`bg-surface-highlight/50`) so the panel still reads through it.
 - **Slate Edge** (#334155 as `--border`): the hairline. Cards use `border-border`, inner rows `border-border/50`, dividers `/60`, decorative rules `/30` and `/40`. In practice a border is a whisper, not a frame.
@@ -226,10 +226,10 @@ Eight themes redefine the same token names — this is one system with eight cal
 - **Headline** (700, 1.25rem, 1.4): card titles, fullscreen modal titles, the calorie figure in a hero. The default size for "this card is about…".
 - **Title** (700, 1.125rem, 1.55): section titles inside a card ("Today's Activity Burn", "Your Goal"), generated food names, list-row lead lines when a card needs two weights of heading.
 - **Body** (400, 1rem, 1.5): paragraph and row copy. One step down is `text-sm` (0.875rem, 1.43) for support lines — a session's "45 min • Moderate • ~412 kcal", a setting's description.
-- **Label** (600, 11px absolute — `calc(11px * var(--font-scale))`, 1.4, +0.025em, often uppercase): the muted line above a reading — "Weight", "TDEE", "Average (7d)". 118 uses of `text-[11px]`; it is the app's most common type size and the one that makes a screen legible at a glance.
+- **Label** (600, 11px absolute — `calc(11px * var(--font-scale))`, 1.4, +0.025em, often uppercase): the muted line above a reading — "Weight", "TDEE", "Average (7d)". It is the app's most common arbitrary size (`text-[11px]`, 150+ uses) and the one that makes a screen legible at a glance.
 - **Numeric** (700, 1.5rem, 1.2, `tnum`): the emphasised reading in a card or tile — `leading-tight` in tiles, `leading-none` inside the progress pill. Tabular figures are required wherever two numbers can be compared down a column or across a switch (the pill's `consumed / goal`, tracker deltas, the ledger's tiles).
 
-Two units are in play and both are deliberate. The rem roles resolve against a root that is **13.5px on phones and 17px at `md`**, so `1.5rem` is 20.3px on a phone and 25.5px on a desktop; they are then multiplied by `--font-scale` (0.9 / 1 / 1.12 / 1.25 from Settings → Appearance → Text size). The literal sizes — `text-[8px]` through `text-[17px]`, an explicit list in `index.css` (58 uses of `text-[10px]` and 118 of `text-[11px]` alone) — are device-independent and multiplied by the same variable; a new arbitrary size that is not added to that list silently ignores the setting.
+Two units are in play and both are deliberate. The rem roles resolve against a root that is **13.5px on phones and 17px at `md`**, so `1.5rem` is 20.3px on a phone and 25.5px on a desktop; they are then multiplied by `--font-scale` (0.9 / 1 / 1.12 / 1.25 from Settings → Appearance → Text size). The literal sizes — `text-[8px]` through `text-[17px]`, an explicit list in `index.css` (65 uses of `text-[10px]` and 167 of `text-[11px]` at the time of writing) — are device-independent and multiplied by the same variable; a new arbitrary size that is not added to that list silently ignores the setting.
 
 ### Named Rules
 
@@ -280,7 +280,7 @@ Two lights sit on top of the scale: `--card-sheen` gives every `rounded-2xl bg-s
 
 **The Thumb Answers, Not the Shadow Rule.** State is carried by a sub-1% scale press (`0.985` generic, `0.98` primary, `0.99` cards) and a brightness step, plus a blue outline ring on `:focus-visible` (2px, 3px offset, 12px radius). Shadows are static: a shadow that grows on hover reads as a web page, not an instrument.
 
-**The Glass Has A Job Rule.** `backdrop-blur-2xl` appears in exactly two places — the floating tab bar and the tracker reading card. Sticky chart headers and transient toasts use `backdrop-blur-sm`/`xs`, and the header gear is a translucent circle (`bg-surface/60`) with no blur at all. Glass marks "this floats over content and must let it through"; applied to a resting card it is decoration, and decoration is not in this palette.
+**The Glass Has A Job Rule.** `backdrop-blur-2xl` appears in three places — the floating tab bar, the tracker reading card and the AI chat composer — all floating over content they must let through. Sticky chart headers and transient toasts use `backdrop-blur-sm`/`xs`, and the header gear is a translucent circle (`bg-surface/60`) with no blur at all. Applied to a resting card, glass is decoration, and decoration is not in this palette.
 
 ## Shapes
 
@@ -323,6 +323,10 @@ Iconography is Lucide at 20px by default, 16–18px inline with text, 24px in se
 - **Internal Padding:** `p-6` (hero `p-6 md:p-8`, `px-6 py-5` for list cards), rows `p-4`, tiles `p-3 md:p-4`, stat strips `px-3 py-2`.
 - **Empty state:** a card that has no data still renders, with its heading and an action button ("Add Cardio Session", "Add Training Session") — never a blank card, never a zero.
 
+### Divided Stat Readouts
+
+A card's secondary readings are unboxed: `CardStatSplit` lays two metrics side by side with a vertical 1px `border-border/50` divider, and `CardStatMetric` sets a `text-xl` tabular value with a muted inline unit over a `text-xs` muted label. A text state (e.g. "None at maintenance") uses the same baseline height as the numeric row. This replaced the old per-card `surface-highlight` stat tiles on Insights, the Daily Ledger card, Steps Hub and Activity, so a card now has one surface, not a grid of mini-cards.
+
 ### Inputs / Fields
 
 - **Style:** `bg-surface-highlight` fill, 1px `border-border`, `rounded-lg`, `px-4 py-3`, Plate White text, Muted Slate placeholder. Picker buttons look like this and end with a chevron rather than behaving like a text field.
@@ -334,8 +338,9 @@ Iconography is Lucide at 20px by default, 16–18px inline with text, 24px in se
 ### Navigation
 
 - **Floating tab bar:** the only global navigation. A 54px, fully rounded glass pill (`bg-surface/35` + `backdrop-blur-2xl` + `border-border/50` + a 1px inset top highlight), 40px side insets and a 36px bottom lift, capped at 384px. Icon-only, 20px Lucide icons; the active tab is a 44px filled Signal Blue circle with a glassy gradient and a `0 0 14px` primary glow clipped by the pill. The circle is a *ring*: three copies ride the live drag position, so a loop seam glides one out as the next enters. Icon colour crossfades on the same clock as the circle (350ms settle).
-- **Header zone:** universal, above every screen. Row 1: greeting (`text-xl font-bold`) plus long date (`text-xs` muted) on the left, and the right slot holding either the swipe coach mark or the settings gear — a translucent circle (`border-border/50 bg-surface/60 shadow-sm`, no blur) sized by its `p-2` padding around a 20px icon (~34px on a phone). Row 2: the per-screen stat chip, truncated in a `flex-1 min-w-0` container, plus the px-positioned swipe dots (6px dots, 12px pitch, a blue ring copy for the active one). The stat line is re-keyed and plays a 150ms fade/rise.
+- **Header zone:** universal, above every screen. Row 1: greeting (`text-2xl font-bold`) plus long date (`text-xs` muted) on the left, and the right slot holding either the swipe coach mark or the notification bell / settings gear — soft glass circles (`border-border/50 bg-surface/60 shadow-sm`, no blur) sized by `p-2.5` around 22px icons (~42px on a phone). Row 2: the per-screen stat chip, truncated in a `flex-1 min-w-0` container, plus the px-positioned swipe dots (6px dots, 12px pitch, a blue ring copy for the active one). The stat line is re-keyed and plays a 150ms fade/rise.
 - **Fullscreen modal header:** `px-4 py-3` over `bg-background` with a 24px back chevron, a `text-xl font-bold` title, and the `fullscreen-header` light/shadow. Back and Escape return one level; from the top level they close.
+- **Fullscreen action pills:** secondary header actions group into a single `rounded-xl bg-primary` pill, split by a 1.5px black/35 divider; grouped ends take the outer radius and interior buttons are square. Labels hide on phones by default and reveal at `md`. All fullscreen modals share `FullscreenHeaderButtons`, so a new header must not hand-roll a second pill style.
 - **No other navigation.** There is no router, no drawer, no in-page tab strip except the segmented control (a `rounded-lg` row of `border-2` options where the active one is a filled blue pill with a `settings-select-pop` press).
 
 ### Wheel Pickers (signature)
@@ -344,11 +349,19 @@ The value-entry primitive, used by age, height, weight, body fat, duration, calo
 
 ### Modals (signature)
 
-Every dialog goes through one shell. Wrappers are assigned z-lanes in steps of **+2** from a base of 1000, so a stack can never collide with the floating bar (`900`); the backdrop is per-layer, with cumulative target darkness converted to each layer's opacity, so three stacked modals darken progressively instead of one sheet going opaque. Content is a centered card (`rounded-2xl border border-border/60 shadow-2xl`) capped at `90dvh`, or a true fullscreen takeover (`fixed inset-0`, `rounded-none`, `bg-background` header over `bg-surface` body). The only ambient navigation is Escape and overlay tap, both topmost-only, and the entrance is a 20px rise with a 0.96 scale over 200ms (`cubic-bezier(0.32, 0.72, 0, 1)`), exiting over 150ms in reverse. A sheet that measures a child's resting position opts into a fade-only variant.
+Every dialog goes through one shell. Wrappers are assigned z-lanes in steps of **+2** from a base of 1000, so a stack can never collide with the floating bar (`900`); the backdrop is per-layer, with cumulative target darkness converted to each layer's opacity, so three stacked modals darken progressively instead of one sheet going opaque. Content is a centered card (`rounded-2xl border border-border/60 shadow-2xl`) capped at `90dvh`, or a true fullscreen takeover (`fixed inset-0`, `rounded-none`, `bg-background` header over `bg-surface` body). The only ambient navigation is Escape and overlay tap, both topmost-only. **Entrances are staged**: the shell holds the first frame in a `prepare` phase (mount, layout, texture upload), then starts a 20px rise with a 0.96 scale over 200ms (`cubic-bezier(0.32, 0.72, 0, 1)`) in `entering`, and releases `will-change` at `entered`; exit runs over 150ms in reverse. That invisible staging is what prevents the first-open sheet flicker on mobile WebViews. A sheet that measures a child's resting position opts into a fade-only variant.
 
 ### Tracker Reading Card (signature)
 
 The shared day/month reading surface for the Weight, Body Fat, Step and Rolling Balance trackers. A glass strip (`border-border/40`, `bg-surface/85` → `bg-surface/55` with backdrop support, `backdrop-blur-2xl`, `shadow-2xl`) pinned to the plot's top edge inside an `inset-x-2` gutter, always mounted and crossfaded, tied to its data point by a dashed `accent-blue/45` guide line drawn inside the chart. It is never measured onto a point: a constant `top`, a full-width strip, and dismissal by tapping the graph or swiping the plot. Muted date row, `text-xl` primary value, an inline `label value` metric row in 11px, and (only when the modal can edit) a `border-t border-border/30` footer reading "Tap to edit entry".
+
+### Tracker Notch & Quick Date Popover (signature)
+
+The Tracker header card is cut by a 10px-deep concave notch that slides under the selected day of the week strip (340ms exponential ease-out; decorative, never the only selected cue). The month pill opens a portal-rendered 6-week calendar with the same `HeroProgressOutline` intake rims used by the full Calendar — a 2px blue progress stroke replaces the cell border on tracked days, ghost/future cells keep a plain hairline, and selected/focused cells keep their ring without doubling the outline. The popover's month/year header is the shared `CalendarMonthHeader` (animated title, swipe-to-dismiss pickers) and its footer jumps to the full Calendar or Calorie Stats.
+
+### Calendar Cell Rims
+
+Calendar day cells carry **progress, not verdicts**: intake fill is a 2px `HeroProgressOutline` (blue accent family) drawn inside a `border-0` cell with a concentric radius, sized from the saved target for finished days and the live target for today. Under / on-target / over is communicated only in the day-preview card, so the calendar never collides with the Daily Ledger's balance-kind palette. Future dates are disabled and dimmed.
 
 ### Expenditure Segment Bar (signature)
 
@@ -366,6 +379,7 @@ Home's activity burn bar is the system's one multi-colour data mark: a `h-2` ful
 - **Do** show absence honestly: `—`, "No entries yet", "Need more data", or a dedicated empty card with the action that fills it.
 - **Do** respect the safe-area variables and the keyboard inset (`max(...)`, never a sum) on anything pinned to the bottom, and give every animation a `prefers-reduced-motion` opt-out.
 - **Do** scale type with `--font-scale` and layout with `--density`; if you add a new `text-[Npx]` size, add it to the override block in `index.css`.
+- **Do** render the page backdrop through `data-backdrop` + `.app-backdrop` (Spotlight default / Gradient / Plain) and keep it token-driven; a new theme inherits all three variants.
 
 ### Don't:
 
@@ -374,6 +388,7 @@ Home's activity burn bar is the system's one multi-colour data mark: a `h-2` ful
 - **Don't** add gradient text, decorative radial glows, coloured `border-left`/`border-right` accents, or a shadow that appears on hover.
 - **Don't** use `font-black` twice on one screen, or promote a card heading to display size — emphasis is one step, not two.
 - **Don't** put `backdrop-blur` on a resting card, or introduce another full-strength glass surface without a reason the user would notice.
+- **Don't** wrap a card's secondary readings in another row of `surface-highlight` tiles — use the divided `CardStatSplit`; and don't put the calendar's on-target verdict back onto the day cells.
 - **Don't** nest a third level of panels; split the card instead.
 - **Don't** hand-roll a wheel, a switch, a segmented control or a modal stack — the wheel picker, `BinarySwitch`, `SegmentedButton` and `ModalShell` are the primitives, and a second version of any of them is a drift bug.
 - **Don't** zero-fill missing data, invent an interpolation at a chart edge, or present a derived estimate as a measurement. `—` is the correct answer; it is also the one the product's honesty rests on.

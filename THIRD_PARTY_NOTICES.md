@@ -7,7 +7,7 @@ licenses and, where the package provides one, the full license text.
 > This file is generated. Do not edit it by hand — regenerate with
 > `npm run licenses:generate`.
 
-Total: **134 packages**, 76 unique license texts.
+Total: **130 packages**, 75 unique license texts.
 
 ## Dependencies
 
@@ -41,7 +41,6 @@ Total: **134 packages**, 76 unique license texts.
 | @ionic/utils-stream | 3.1.7 | MIT | [link](https://github.com/ionic-team/ionic-cli) |
 | @ionic/utils-subprocess | 3.0.1 | MIT | [link](https://github.com/ionic-team/ionic-cli) |
 | @ionic/utils-terminal | 2.3.5 | MIT | [link](https://github.com/ionic-team/ionic-cli) |
-| @isaacs/fs-minipass | 4.0.1 | ISC | [link](https://github.com/npm/fs-minipass) |
 | @isaacs/nonrecursive-glob-match | 1.1.0 | BlueOak-1.0.0 | — |
 | @types/fs-extra | 8.1.5 | MIT | [link](https://github.com/DefinitelyTyped/DefinitelyTyped) |
 | @types/node | 26.6.3 | MIT | [link](https://github.com/DefinitelyTyped/DefinitelyTyped) |
@@ -60,11 +59,10 @@ Total: **134 packages**, 76 unique license texts.
 | bplist-parser | 0.3.2 | MIT | [link](https://github.com/nearinfinity/node-bplist-parser) |
 | brace-expansion | 5.0.13 | MIT | [link](https://github.com/juliangruber/brace-expansion) |
 | buffer-crc32 | 0.2.13 | MIT | [link](https://github.com/brianloveswords/buffer-crc32) |
-| chownr | 3.0.0 | BlueOak-1.0.0 | [link](https://github.com/isaacs/chownr) |
 | color-convert | 2.0.1 | MIT | [link](Qix-/color-convert) |
 | color-name | 1.1.4 | MIT | [link](git@github.com:colorjs/color-name) |
 | commander | 12.1.0 | MIT | [link](https://github.com/tj/commander.js) |
-| cross-spawn | 7.0.6 | MIT | [link](git@github.com:moxystudio/node-cross-spawn) |
+| cross-spawn | 7.1.2 | MIT | [link](git@github.com:moxystudio/node-cross-spawn) |
 | debug | 4.4.3 | MIT | [link](https://github.com/debug-js/debug) |
 | define-lazy-prop | 2.0.0 | MIT | [link](sindresorhus/define-lazy-prop) |
 | dexie | 4.4.6 | Apache-2.0 | [link](https://github.com/dexie/Dexie.js) |
@@ -91,9 +89,8 @@ Total: **134 packages**, 76 unique license texts.
 | loose-envify | 1.4.0 | MIT | [link](https://github.com/zertosh/loose-envify) |
 | lru-cache | 11.5.3 | BlueOak-1.0.0 | [link](ssh://git@github.com/isaacs/node-lru-cache) |
 | lucide-react | 0.562.0 | ISC | [link](https://github.com/lucide-icons/lucide) |
-| minimatch | 11.0.9 | BlueOak-1.0.0 | [link](ssh://git@github.com/isaacs/minimatch) |
+| minimatch | 11.0.10 | BlueOak-1.0.0 | [link](ssh://git@github.com/isaacs/minimatch) |
 | minipass | 7.1.3 | BlueOak-1.0.0 | [link](https://github.com/isaacs/minipass) |
-| minizlib | 3.1.0 | MIT | [link](https://github.com/isaacs/minizlib) |
 | motion-dom | 12.43.0 | MIT | [link](https://github.com/motiondivision/motion) |
 | motion-utils | 12.39.0 | MIT | [link](https://github.com/motiondivision/motion) |
 | ms | 2.1.3 | MIT | [link](vercel/ms) |
@@ -128,7 +125,7 @@ Total: **134 packages**, 76 unique license texts.
 | string_decoder | 1.3.0 | MIT | [link](https://github.com/nodejs/string_decoder) |
 | string-width | 4.2.3 | MIT | [link](sindresorhus/string-width) |
 | strip-ansi | 6.0.1 | MIT | [link](chalk/strip-ansi) |
-| tar | 7.5.22 | BlueOak-1.0.0 | [link](https://github.com/isaacs/node-tar) |
+| tar | 8.1.5 | BlueOak-1.0.0 | [link](https://github.com/isaacs/node-tar) |
 | through2 | 4.0.2 | MIT | [link](https://github.com/rvagg/through2) |
 | tree-kill | 1.2.2 | MIT | [link](https://github.com/pkrumins/node-tree-kill) |
 | tslib | 2.8.1 | 0BSD | [link](https://github.com/Microsoft/tslib) |
@@ -144,7 +141,6 @@ Total: **134 packages**, 76 unique license texts.
 | xml2js | 0.6.2 | MIT | [link](https://github.com/Leonidas-from-XIV/node-xml2js) |
 | xmlbuilder | 11.0.1 | MIT | [link](https://github.com/oozcitak/xmlbuilder-js) |
 | xmlbuilder | 15.1.1 | MIT | [link](https://github.com/oozcitak/xmlbuilder-js) |
-| yallist | 5.0.0 | BlueOak-1.0.0 | [link](https://github.com/isaacs/yallist) |
 | yauzl | 2.10.0 | MIT | [link](https://github.com/thejoshwolfe/yauzl) |
 | zustand | 4.5.7 | MIT | [link](https://github.com/pmndrs/zustand) |
 
@@ -795,7 +791,7 @@ Apache License
 
 ### BlueOak-1.0.0
 
-Applies to: `@isaacs/nonrecursive-glob-match@1.1.0`, `lru-cache@11.5.3`, `minipass@7.1.3`, `path-scurry@3.0.0`, `rimraf@6.1.4`, `tar@7.5.22`
+Applies to: `@isaacs/nonrecursive-glob-match@1.1.0`, `lru-cache@11.5.3`, `minipass@7.1.3`, `path-scurry@3.0.0`, `rimraf@6.1.4`, `tar@8.1.5`
 
 ```
 # Blue Oak Model License
@@ -857,7 +853,7 @@ software or this license, under any kind of legal claim.***
 
 ### BlueOak-1.0.0
 
-Applies to: `chownr@3.0.0`, `glob@14.0.6`, `package-json-from-dist@1.0.1`, `yallist@5.0.0`
+Applies to: `glob@14.0.6`, `package-json-from-dist@1.0.1`
 
 ```
 All packages under `src/` are licensed according to the terms in
@@ -927,7 +923,7 @@ software or this license, under any kind of legal claim.***
 
 ### BlueOak-1.0.0
 
-Applies to: `minimatch@11.0.9`
+Applies to: `minimatch@11.0.10`
 
 ```
 # Blue Oak Model License
@@ -1017,28 +1013,6 @@ SOFTWARE.
 
 ### ISC
 
-Applies to: `@isaacs/fs-minipass@4.0.1`, `ini@4.1.3`, `isexe@2.0.0`, `semver@7.8.5`, `which@2.0.2`
-
-```
-The ISC License
-
-Copyright (c) Isaac Z. Schlueter and Contributors
-
-Permission to use, copy, modify, and/or distribute this software for any
-purpose with or without fee is hereby granted, provided that the above
-copyright notice and this permission notice appear in all copies.
-
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
-IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-```
-
-### ISC
-
 Applies to: `at-least-node@1.0.0`
 
 ```
@@ -1092,6 +1066,28 @@ INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
 LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
 OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
+```
+
+### ISC
+
+Applies to: `ini@4.1.3`, `isexe@2.0.0`, `semver@7.8.5`, `which@2.0.2`
+
+```
+The ISC License
+
+Copyright (c) Isaac Z. Schlueter and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
+IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
 ### ISC
@@ -1744,7 +1740,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ### MIT
 
-Applies to: `cross-spawn@7.0.6`
+Applies to: `cross-spawn@7.1.2`
 
 ```
 The MIT License (MIT)
@@ -2016,39 +2012,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
-```
-
-### MIT
-
-Applies to: `minizlib@3.1.0`
-
-```
-Minizlib was created by Isaac Z. Schlueter.
-It is a derivative work of the Node.js project.
-
-"""
-Copyright (c) 2017-2023 Isaac Z. Schlueter and Contributors
-Copyright (c) 2017-2023 Node.js contributors. All rights reserved.
-Copyright (c) 2017-2023 Joyent, Inc. and other Node contributors. All rights reserved.
-
-Permission is hereby granted, free of charge, to any person obtaining a
-copy of this software and associated documentation files (the "Software"),
-to deal in the Software without restriction, including without limitation
-the rights to use, copy, modify, merge, publish, distribute, sublicense,
-and/or sell copies of the Software, and to permit persons to whom the
-Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
-OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
-IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
-TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
-SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-"""
 ```
 
 ### MIT

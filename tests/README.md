@@ -18,25 +18,25 @@ picked up by the Node runner (and vice versa). Do not add `*.test.js` under `src
 
 ## Coverage Baseline
 
-Measured on 2026-09-29 (`npm run test:coverage`, Node v22):
+Measured on 2026-12-12 (`npm run test:coverage`, 910 tests):
 
 | Metric | Value |
 | --- | --- |
-| Line | 78.50% |
-| Branch | 68.25% |
-| Functions | 79.68% |
-| Files instrumented | 41 of 166 `src/**/*.{js,jsx}` |
+| Line | 84.97% |
+| Branch | 78.95% |
+| Functions | 86.07% |
 
 **Read this number carefully.** Node's coverage is V8-based and only reports modules that were actually
 loaded during the run. Files no test imports do **not** appear in the report — they are silently omitted
-rather than shown at 0%. In the baseline above, **125 of the 166 files (75%) are never loaded**, which includes all of:
+rather than shown at 0%. The repo now contains 272 non-spec `src/**/*.{js,jsx}` modules, and the report
+still omits all of:
 
-- `src/components/**` (screens, 65 modal/panel components, `common/` chrome)
-- `src/hooks/**` (`useAnimatedModal`, `useSwipeableScreens`, `useHealthConnect`, `useHardwareBackButton`, `useNetworkStatus`)
+- `src/components/**` (screens, 76 modal components + 6 sections + 8 panels, `common/` chrome)
+- most of `src/hooks/**`
 - `src/App.jsx`, `src/main.jsx`
 - the UI-tier specs and harness themselves (`src/**/*.spec.{js,jsx}`, `src/tests/**`) — this tier does not run them
 
-So the reported 78.5% describes the ~25% of the codebase that is pure logic. Treat "absent from the
+So the reported 85% describes the pure-logic slice of the codebase. Treat "absent from the
 coverage table" as 0%, not as covered.
 
 ## Coverage — UI Tier
@@ -45,35 +45,24 @@ coverage table" as 0%, not as covered.
 `src/utils/visuals/modalStack.js`, `src/services/barcodeScanner.js`), because the logic-only modules are the
 Node tier's job and would otherwise show as 0% and drown the headline number.
 
-Measured on 2026-09-29: **lines 39.56% / branches 24.06% / functions 34.73%** across 103 instrumented files
-(30 of them still at 0%).
+Measured on 2026-12-12: **lines 71.72% / branches 60.16% / functions 66.94%** across the UI-owned
+surface (components, hooks, `modalStack`, `barcodeScanner`). The aggregate still moves with which surfaces
+have a mount spec, so re-run `npm run test:ui:coverage` rather than treating this as a permanent target;
+the enforced floors are 22 / 11 / 18.
 
-Per-file coverage from the initial UI-tier work:
+Representative surfaces with behaviour specs today (not a per-file percentage snapshot):
 
-| Module | % Lines | Notes |
-| --- | --- | --- |
-| `hooks/useAnimatedModal.js` | 100% | open / requestClose / forceClose lifecycle |
-| `hooks/useNetworkStatus.js` | 100% | online/offline + visibility re-poll + listener cleanup |
-| `hooks/useHardwareBackButton.js` | 100% | modal → home-first → double-exit + hint timing |
-| `hooks/useHealthConnect.js` | 94.8% | status lifecycle, read-window order, aggregation |
-| `services/barcodeScanner.js` | 100% | platform gating + error-code mapping |
-| `utils/visuals/modalStack.js` | 98.4% | z-lane allocation + backdrop opacity composition |
-| `components/.../common/ScreenTabs.jsx` | 100% | active tab, ring copies, px geometry |
-| `components/.../modals/common/ConfirmActionModal.jsx` | 100% | tone treatments + handlers |
-| `components/.../modals/forms/GoalModal.jsx` | 100% | goal selection + actions |
-| `components/.../modals/forms/DailyNeatOverrideModal.jsx` | 96.9% | preset staging + apply/clear |
-| `components/.../common/AppHeader.jsx` | 97.9% | per-screen stat line + coach mark |
-| `components/.../common/ModalShell.jsx` | 56.4% | stack/overlay paths via mount tests |
-| `components/EnergyMap/EnergyMapCalculator.jsx` | 32.2% | orchestrator: hydration gate, screens, tab wiring |
-| `components/.../screens/InsightsScreen.jsx` | 89.2% | mounted via the orchestrator |
-| `components/.../screens/TrackerScreen.jsx` | 67.8% | mounted via the orchestrator |
-| `components/.../screens/HomeScreen.jsx` | 61.9% | mounted via the orchestrator |
-| `components/.../screens/CalorieMapScreen.jsx` | 50% | mounted via the orchestrator |
-| `components/.../screens/LogbookScreen.jsx` | 41.8% | mounted via the orchestrator |
-| `hooks/useSwipeableScreens.js` | 47.1% | driven through the tab bar (pure loop math stays in the Node tier) |
-| `components/.../screens/PhaseDetailScreen.jsx` | 6.3% | drill-down, not in the carousel — still untested |
-| `services/fileShare.js` | covered (not in the UI include list) | web download vs native Cache-write + share sheet |
-| `utils/platform.js` + `utils/theme.js` | covered (not in the UI include list) | platform resolution + per-platform theme appliers |
+| Area | Covered surfaces |
+| --- | --- |
+| Hooks | `useAnimatedModal`, `useNetworkStatus`, `useHardwareBackButton`, `useHealthConnect`, `useKeyboardVisible`, `useSwipeableScreens`, `useElementSize`, `useDaySwapAnimation`, `useFoodBrowser`, `useFoodCatalogWarmUp`, `useContentRefresh` |
+| Shared utilities / bridges | `modalStack`, `barcodeScanner`, `platform`, `theme`, `fileShare` |
+| Shared chrome | `ScreenTabs`, `AppHeader`, `ModalShell`, `TrackerSelectionCard`, `CalendarMonthHeader` + `TrackerQuickDatePopover`, `FullscreenHeaderButtons`, `CardStatSplit`, `SegmentedToggle`, `HeroProgressOutline`, `NotchedCardSurface` |
+| Modals | `ConfirmActionModal`, `GoalModal`, `DailyNeatOverrideModal`, `SettingsModal`, `DayLedgerListModal`, `CalendarPickerModal`, `FoodSearchModal` (incl. camera), `CalorieBreakdownModal`, tracker modals, `RecipeIngredientPickerModal` |
+| Screens / integration | the real orchestrator plus `InsightsScreen`, `TrackerScreen`, `HomeScreen`, `LogbookScreen`, `ActivityScreen`, `StepsHubScreen` and the other carousel screens (mounted through the orchestrator) |
+
+`hooks/useSwipeableScreens.js` is driven through the tab bar; its DOM drag/settle wiring is still not
+directly asserted, and its pure loop math belongs to `tests/utils/carouselLoop.test.js`. `PhaseDetailScreen`
+is the remaining screen with only light coverage — extend it with the next Phase-detail change.
 
 **Platform specs live beside their sources, not in the Node tier.** `src/utils/platform.spec.js`,
 `src/utils/theme.spec.js` and `src/services/fileShare.spec.js` are UI-tier specs even though they cover
@@ -82,12 +71,12 @@ this tier (`src/tests/mocks/capacitor.js`). None of them is in the UI coverage i
 headline number above stays a statement about components/hooks. Pure-logic `src/utils/**` modules
 (everything that does not touch a plugin) still belong in `tests/**/*.test.js`.
 
-The remaining modals are mostly untouched, so the tier's aggregate (39.6% lines) is still carried by the
-surfaces that have a mount spec — extend it per surface rather than chasing the number.
+The remaining modals are mostly untouched, so the tier's aggregate is still carried by the surfaces that
+have a mount spec — extend it per surface rather than chasing the number.
 
 ## Orchestrator Integration Tier
 
-`src/components/EnergyMap/EnergyMapCalculator.spec.jsx` mounts the **real** 5,100-line orchestrator
+`src/components/EnergyMap/EnergyMapCalculator.spec.jsx` mounts the **real** 6,741-line orchestrator
 against the **real** store (Capacitor doubles supply the web-shaped platform). It covers what no unit
 spec can and is the reason the orchestrator/screens are no longer at 0%:
 
@@ -109,8 +98,9 @@ spec can and is the reason the orchestrator/screens are no longer at 0%:
    a persisted flag now pin it explicitly (`setSwipeHintSeen(...)`), and `beforeEach` clears the double.
 
 **Deliberately deferred: full-browser E2E (Playwright).** Not run today, because it would require adding
-selectors across the orchestrator and 65 modal/panel files (the app has zero `data-testid`/`aria-label`/`role`
-hooks), a ~150 MB Chromium download, and it fights the swipe shell's rAF/compositor settles. Entry
+selectors across the orchestrator and the 90 component files under `modals/` (newer surfaces carry
+`data-testid`/`aria-label`, but older screens and modals still lack stable test hooks), a ~150 MB Chromium
+download, and it fights the swipe shell's rAF/compositor settles. Entry
 criteria — reach for it when a defect escapes that only a real browser would catch. What this tier
 cannot replace, and Playwright would add: real layout/paint (carousel + tab-bar/dot geometry),
 IndexedDB persistence across a reload, and visual regression.
@@ -155,7 +145,7 @@ Two jobs.
 | --- | --- | --- |
 | Install | `npm ci` | Also proves `package-lock.json` is in sync with `package.json` (npm errors if not) |
 | Lint | `npm run lint:ci` | Blocking — see the profile note below |
-| Logic tier | `npm run test:coverage` | The 381 tests **and** the coverage floors |
+| Logic tier | `npm run test:coverage` | The 910 tests **and** the coverage floors |
 | UI tier | `npm run test:ui` | Vitest + jsdom (`test:ui` runs the specs; the UI floors apply to `test:ui:coverage`) |
 | Build | `npm run build` | Must emit `dist/index.html` |
 | Build assertion | inline bash | Guards the Rolldown `manualChunks` regression and the expected `chunk-*` bundles |
@@ -173,15 +163,15 @@ build.
 
 - `npm run lint` — the strict profile (`eslint.config.js`). Two React-Compiler-era advisory rules that
   `eslint-plugin-react-hooks` v7's recommended preset enables are **errors** here, so this command
-  currently reports 38 problems (37 errors) in pre-existing code.
+  currently reports **41 problems (36 errors, 5 warnings)** in pre-existing code.
 - `npm run lint:ci` — identical except those two rules are **warnings** (`eslint.ci.config.js`). This is
   what CI gates on, so a red build on day one cannot hide genuine regressions in every other rule.
 
-The debt is real, not a false positive: `react-hooks/set-state-in-effect` (36 instances) and
-`react-hooks/preserve-manual-memoization` (1 instance) sit in the 5,100-line orchestrator plus 11
-modal/screen files that sync state on prop change and use manual memoization. Refactoring them belongs in
-its own change with UI verification. **Do not add new instances** — they appear as warnings in CI and as
-errors in `npm run lint`.
+The debt is real, not a false positive: `react-hooks/set-state-in-effect` (27 instances) and
+`react-hooks/preserve-manual-memoization` (9 instances) sit in the 6,741-line orchestrator plus
+modal/screen files that sync state on prop change and use manual memoization; the 5 warnings are
+`react-hooks/exhaustive-deps`. Refactoring them belongs in its own change with UI verification.
+**Do not add new instances** — they appear as warnings in CI and as errors in `npm run lint`.
 
 ### Coverage floors
 
@@ -192,8 +182,8 @@ few points under it. Raise the floors as coverage improves.
 
 | Tier | Measured (lines / branch / funcs) | Enforced floor |
 | --- | --- | --- |
-| Logic — `npm run test:coverage` flags | 78.5 / 68.3 / 79.7 | 75 / 63 / 75 |
-| UI — `vitest.config.js` `coverage.thresholds` | 39.6 / 24.1 / 34.7 | 22 / 11 / 18 |
+| Logic — `npm run test:coverage` flags | 84.97 / 78.95 / 86.07 (Dec 12, 2026) | 75 / 63 / 75 |
+| UI — `vitest.config.js` `coverage.thresholds` | 71.72 / 60.16 / 66.94 (Dec 12, 2026) | 22 / 11 / 18 |
 
 A failure names the metric and the shortfall (e.g. `84.52% line coverage does not meet threshold of 99%`),
 and the gate was verified by running it with an impossible floor.

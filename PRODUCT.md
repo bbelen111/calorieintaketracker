@@ -31,11 +31,11 @@ That history is what a neighboring tracker could not truthfully copy: the mechan
 
 ## Operating Context
 
-- **Used as a daily ritual on a phone, in portrait.** A morning weigh-in, meals logged across the day, one-handed entry in a kitchen or gym, sessions after training, and a review of the day's ledger in the evening.
+- **Used as a daily ritual on a phone, in portrait.** A morning weigh-in, meals logged across the day, one-handed entry in a kitchen or gym, sessions after training, a one-tap jump to a past day from the Tracker month pill, and a review of the day's ledger in the evening.
 - **The device is the database.** Profile and settings live in Capacitor Preferences; history lives in IndexedDB. There are no accounts, no login, no analytics, and no crash-reporting SDK.
 - **Network is optional and explicit.** Offline catalog search, local reminders, and all tracking work with no connection. Only the queries a user actively makes — online catalog search, barcode lookup, AI food chat — leave the device, to Supabase, OpenFoodFacts or OpenRouter respectively. If the user explicitly opts in to remote app/catalog announcements, only an anonymous installation UUID, platform, and OS push token are registered (never health or tracking data).
 - **Steps arrive from the OS health store.** Health Connect on Android (read/write scope); Apple Health on iOS, read-only by design.
-- **Exports leave through the OS share sheet** (CSV/JSON written to the app cache, never uploaded).
+- **Exports leave through the OS, never the network.** Phase CSV/JSON goes to the share sheet; a full data export downloads on web, is written straight into the public Documents folder on Android (with a separate Share action), and uses the share sheet on iOS. Nothing is uploaded.
 - **Build and release are the maintainer's own loop:** Vite build → `cap copy`/`cap sync` → Xcode/Android Studio → device. Xcode live reload over LAN needs a temporary ATS exception that must not ship.
 
 ## Capabilities and Constraints
@@ -44,9 +44,11 @@ That history is what a neighboring tracker could not truthfully copy: the mechan
 - Five-screen swipeable surface — Logbook, Tracker, Home (default), Activity (with Steps, Workouts, and Cardio hubs), Insights — plus the Phase detail drill-down and fullscreen Calorie Map modal outside the carousel.
 - Food logging by local catalog search, barcode scan, or AI chat; entries may carry fiber, sodium, saturated fat and sugars, each nullable when untracked.
 - Steps manual or health-synced; cardio and training sessions by intensity or heart rate; EPOC with an adjustable carryover window.
-- Five goals and dual-mode phases (`goal` / `target`) with smart daily-delta planning and feasible-date bands; macro targets with gram locks.
+- Five goals and dual-mode phases (`goal` / `target`) with smart daily-delta planning and feasible-date bands; macro targets with gram locks; an optional Calorie-Target step estimate for days with no tracked steps, always labelled as an estimate and frozen into the day's snapshot.
 - Derived daily snapshots, a Daily Ledger calendar, and rolling energy-balance windows of 3/7/14/28 days.
-- Per-day NEAT override, smart on-device notifications with quiet hours and tap deep-linking (plus optional anonymous remote announcements), eight themes, and an in-app text-size and density scale.
+- A Tracker month-pill quick date picker (6-week calendar with intake-progress rims) beside the full Calendar; a **Compare Goals** tab in the calorie breakdown that computes every goal from the live target path.
+- Insights split into dedicated Weight, Body Fat, Body Composition, Resting Heart Rate, Adaptive Thermogenesis and Rolling Balance cards, with honest empty states rather than zeros.
+- Per-day NEAT override, smart on-device notifications with quiet hours and tap deep-linking (plus optional anonymous remote announcements), eight themes, three backdrop styles (Spotlight / Gradient / Plain), and an in-app text-size and density scale.
 
 **Constraints that future work must preserve:**
 - Local-first persistence split: Preferences for profile/settings, IndexedDB (sharded by date) for history. Saves are incremental, never whole-database writes.
@@ -68,8 +70,9 @@ That history is what a neighboring tracker could not truthfully copy: the mechan
 
 - **Eight real device screenshots** in `.github/assets/` (Home, breakdown, step tracker, Daily Ledger, local food search, AI logger, macro split, phase creation) — the only visual evidence of the product in use.
 - **A bundled SQLite catalog** of 13,000+ curated foods, built and audited by scripts in this repo, with per-food sourcing recorded.
+- **A current test baseline** (Dec 2026): 910 logic tests, 102 UI spec files (1,040 passing + 1 expected failure documenting a known defect), CI-gated logic coverage floors, and a separate UI coverage floor.
 - **Two automated test tiers** (logic + UI) with CI gates, including an Xcode build of the real project, so "it builds and the formulas hold" is evidence rather than a claim.
-- **Documented math** in `README.md` for every expenditure term.
+- **Documented math** in `README.md` for every expenditure term, including the step model and the estimate-vs-tracked provenance rule.
 
 **Absences future work must not fabricate:** no user testimonials or case studies, no user research, no analytics or usage numbers, no App Store presence or reviews yet, no press, and no published validation study comparing calculated TDEE against measured expenditure. Accuracy claims must stay formula-and-source based ("this is what the stack computes"), never "clinically accurate" or "proven".
 
@@ -86,6 +89,6 @@ That history is what a neighboring tracker could not truthfully copy: the mechan
 **Standard: deliberately undecided** (confirmed by the maintainer). Future work should not invent a conformance claim or a WCAG statement, but must not regress the commitments the app already ships:
 
 - Focus rings on interactive elements, and reduced-motion opt-outs for every animation.
-- A rem-based text scale (13px phone / 17px desktop) with an in-app Text size setting, plus a separate layout density setting.
+- A rem-based text scale (13.5px phone / 17px desktop) with an in-app Text size setting, plus a separate layout density setting.
 - Maintainer-accepted trade-off on record: the Compact density shrinks tap targets below the usual 44pt guidance. Do not widen or fix that silently — revisit it as its own change.
 - Touch-first in every respect: no hover-dependent affordance, no desktop-only interaction as the only path.

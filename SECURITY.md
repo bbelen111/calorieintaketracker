@@ -120,8 +120,8 @@ system and no analytics or crash-reporting SDK in the client bundle.
 
 | Data | Where it lives |
 | --- | --- |
-| Profile, settings, preferences | `@capacitor/preferences` on-device (`energyMapData_profile`) |
-| History — weight, body fat, steps, nutrition, phases, cardio/training sessions, daily snapshots | Dexie (IndexedDB) on-device (`energyMapHistory`) |
+| Profile, settings, preferences, recipes, favourites | `@capacitor/preferences` on-device (`energyMapData_profile`) |
+| History — weight, body fat, steps, nutrition, phases, cardio/training sessions, heart-rate entries, daily snapshots, daily NEAT overrides, cached foods | Dexie (IndexedDB) on-device (`energyMapHistory`) |
 | Food catalog | Bundled SQLite (`src/constants/food/foodDatabase.sqlite`), queried via `sql.js` |
 
 Consequence for triage: there is **no central store of user data to breach**. The interesting
@@ -153,19 +153,20 @@ repository.
 
 | Platform | Permission | Purpose |
 | --- | --- | --- |
-| Android | `INTERNET` | API calls |
-| Android | `POST_NOTIFICATIONS` | Local reminders and optional remote announcements (inexact alarms only; no `SCHEDULE_EXACT_ALARM`) |
-| Android | `health.READ_STEPS`, `health.READ_HEART_RATE`, `health.READ_RESTING_HEART_RATE`, `health.READ_VO2_MAX`, `health.READ_EXERCISE`, `ACTIVITY_RECOGNITION` | Read steps, heart rate, and workouts from Health Connect |
-| Android | `BLUETOOTH_SCAN` (`neverForLocation`), `BLUETOOTH_CONNECT`, `CAMERA` | BLE heart-rate sensors, barcode scan, and camera pulse reading |
-| iOS | `NSHealthShareUsageDescription` | Read steps, heart rate, and workouts from Apple Health |
-| iOS | `NSCameraUsageDescription`, `NSBluetoothAlwaysUsageDescription` | Barcode scan, camera pulse reading, and BLE heart-rate sensors |
+| Android | `INTERNET` | API calls (online catalog, barcode lookup, AI chat, optional push registration) |
+| Android | `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM` (merged by the plugin; user-granted) | Local reminders and optional remote announcements; inexact until the user allows Alarms & reminders |
+| Android | `health.READ_STEPS`, `health.WRITE_STEPS`, `health.READ_DISTANCE`, `health.READ_FLOORS_CLIMBED`, `health.READ_HEART_RATE`, `health.READ_RESTING_HEART_RATE`, `health.READ_VO2_MAX`, `health.READ_EXERCISE`, `health.READ_HEALTH_DATA_IN_BACKGROUND` | Read steps, distance, floors, heart rate, resting HR, VO2 max and workouts from Health Connect; write steps only for the debug test helper |
+| Android | `BLUETOOTH_SCAN` (`neverForLocation`), `BLUETOOTH_CONNECT`, `CAMERA` | BLE heart-rate sensors, barcode scan, AI chat meal photos and camera pulse reading |
+| iOS | `NSHealthShareUsageDescription` | Read steps, walking distance, floors climbed, heart rate, resting heart rate, VO2 max and workouts from Apple Health |
+| iOS | `NSCameraUsageDescription`, `NSBluetoothAlwaysUsageDescription` | Barcode scan, AI chat meal photos, camera pulse reading, and BLE heart-rate sensors |
 | iOS | `UNUserNotificationCenter` (runtime prompt) | Local reminders and optional remote announcements (APNs on signed builds) |
 
 Health sync is **read-only on iOS by design**: `NSHealthUpdateUsageDescription` is deliberately
 absent and `ios/App/App/App.entitlements` carries only `com.apple.developer.healthkit` (no
-clinical-records array), because the app never writes health data there. Exports are written to the
-app cache and handed to the OS share sheet (`@capacitor/filesystem` + `@capacitor/share`) — the app
-never uploads them.
+clinical-records array), because the app never writes health data there. Phase exports are written to the
+app cache and handed to the OS share sheet (`@capacitor/filesystem` + `@capacitor/share`); a full export
+is written to the Android public Documents folder with an explicit action, or to the iOS share sheet. The
+app never uploads them.
 
 ### Endpoint controls
 
@@ -390,11 +391,12 @@ Before exposing the API deployment to users, confirm every item:
   Nothing here needs a write token to build, test or ship.
 - Android release signing keys and iOS provisioning profiles are not committed to the repository.
 
-**Current advisory snapshot (November 2026)**
+**Current advisory snapshot (December 2026)**
 
-Dependabot reports **0 open alerts**, and code scanning reports **0 open alerts**. Clearing the
-dependency alerts took three lockfile-level fixes, all confined to the build/dev toolchain — none of
-it is runtime code in the shipped app bundle:
+Dependabot reports **0 open alerts**, code scanning reports **0 open alerts**, and `npm audit` reports
+**0 vulnerabilities** (the previous 7 high `picomatch` entries are gone after the dependency refresh).
+The earlier clearing pass took three lockfile-level fixes, all confined to the build/dev toolchain — none
+of it was runtime code in the shipped app bundle:
 
 - `glob` ≤14.0.1 (GHSA-3g3m-2fjr-6pw4) and `minimatch` <11.0.1 (GHSA-g3hv-75wg-m249) arrive through
   `@capacitor/cli → rimraf → glob`. `rimraf` 6.1.3 → 6.1.4 moves to `glob ^14.0.3`, which resolves
@@ -414,11 +416,9 @@ The one other advisory `npm audit` was showing at the time — `zod` <4.6.6 (GHS
 reached through `eslint-plugin-react-hooks` — already had a patch, so it moved to 4.6.7 in the same
 pass.
 
-`npm audit` still lists **7 high** entries for a single advisory that cannot be fixed by upgrading:
-GHSA-fc5q-39xc-vjpf (`picomatch` ≤4.0.7, ReDoS via repeated single-branch extglobs) has **no patched
-release** — 4.0.7 is the newest publish. It reaches the tree only through Vite / Vitest / tinyglobby
-/ fdir in the dev toolchain, and Dependabot files no alert for it because there is no version to
-propose. Re-check when 4.0.8 lands.
+The former `npm audit` exception — GHSA-fc5q-39xc-vjpf (`picomatch` ≤4.0.7, ReDoS via repeated
+single-branch extglobs, only reachable through the dev toolchain) — no longer appears in the audit after
+the current dependency refresh; keep re-checking it on future toolchain updates.
 
 Earlier resolutions, still in force:
 
@@ -485,4 +485,4 @@ part of the attack surface.
 
 ---
 
-**Last Updated:** October 2026
+**Last Updated:** December 2026
