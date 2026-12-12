@@ -155,8 +155,8 @@ describe('InsightsScreen body composition empty states', () => {
     const split = screen.getByTestId('body-composition-split');
     expect(split.querySelector('.border-l.border-border\\/50')).not.toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: /^BMI/i }));
-    fireEvent.click(screen.getByRole('button', { name: /^FFMI/i }));
+    fireEvent.click(screen.getByRole('button', { name: /\bBMI\b/i }));
+    fireEvent.click(screen.getByRole('button', { name: /\bFFMI\b/i }));
     expect(onOpenBmiInfo).toHaveBeenCalledTimes(1);
     expect(onOpenFfmiInfo).toHaveBeenCalledTimes(1);
   });

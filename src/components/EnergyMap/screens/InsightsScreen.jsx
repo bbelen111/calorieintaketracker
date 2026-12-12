@@ -589,6 +589,36 @@ function MeasurementTrendCard({
   );
 }
 
+function BodyCompositionMetric({
+  value,
+  categoryLabel,
+  label,
+  toneClass,
+  valueTestId,
+}) {
+  return (
+    <>
+      <div className="min-w-0">
+        <p className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 leading-none">
+          <span
+            data-testid={valueTestId}
+            className={`text-2xl font-extrabold tabular-nums leading-none ${toneClass}`}
+          >
+            {value}
+          </span>
+          <span className={`text-xs font-medium leading-tight ${toneClass}`}>
+            {categoryLabel}
+          </span>
+        </p>
+        <p className="mt-1.5 text-xs font-semibold uppercase tracking-wide text-muted">
+          {label}
+        </p>
+      </div>
+      <Info size={16} className="text-muted/80 shrink-0" />
+    </>
+  );
+}
+
 function BodyCompositionCard({
   bmi,
   bmiCategory,
@@ -603,6 +633,9 @@ function BodyCompositionCard({
   const ffmiTextClass = ffmiData
     ? FFMI_COLOR_MAP[ffmiCategory.color]?.text || 'text-accent-slate'
     : 'text-muted';
+  const bmiValue = bmi ? bmi.toFixed(1) : '—';
+  const ffmiValue = ffmiData ? ffmiData.normalized.toFixed(1) : '—';
+  const ffmiLabel = ffmiData ? ffmiCategory.label : 'Requires body fat data';
 
   if (!bodyFatTrackingEnabled) {
     return (
@@ -612,33 +645,21 @@ function BodyCompositionCard({
           onClick={onOpenBmiInfo}
           className="w-full text-left rounded-xl transition-all group pressable-card focus-ring"
         >
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 min-w-0 flex-1">
-              <PersonStanding className="text-accent-blue shrink-0" size={20} />
-              <h2 className="text-base font-bold text-foreground truncate">
-                Body Composition
-              </h2>
-            </div>
-            <div className="shrink-0 text-right">
-              <InsightHeadline
-                testId="bmi-insight-headline"
-                value={bmi ? bmi.toFixed(1) : '—'}
-                valueClass={bmiTextClass}
-              />
-              <span className="mt-1 block text-[11px] text-muted">
-                <span>BMI</span> ·{' '}
-                <span className={`font-semibold ${bmiTextClass}`}>
-                  {bmiCategory.label}
-                </span>
-              </span>
-            </div>
+          <div className="flex items-center gap-2">
+            <PersonStanding className="text-accent-blue shrink-0" size={20} />
+            <h2 className="text-base font-bold text-foreground truncate">
+              Body Composition
+            </h2>
           </div>
 
-          <div className="mt-3 flex items-center justify-between">
-            <span className="text-xs text-accent-blue/80">
-              Tap for BMI ranges &amp; details
-            </span>
-            <ChevronRight size={16} className="text-muted" />
+          <div className="mt-3 flex items-center justify-between gap-2">
+            <BodyCompositionMetric
+              value={bmiValue}
+              categoryLabel={bmiCategory.label}
+              label="BMI"
+              toneClass={bmiTextClass}
+              valueTestId="bmi-insight-headline"
+            />
           </div>
         </button>
       </div>
@@ -661,48 +682,28 @@ function BodyCompositionCard({
           <button
             type="button"
             onClick={onOpenBmiInfo}
-            className="w-full text-left rounded-xl transition-all group pressable-card focus-ring"
+            className="w-full h-full flex items-center justify-between gap-2 text-left rounded-xl transition-all group pressable-card focus-ring"
           >
-            <div className="flex items-center justify-between gap-1">
-              <span className="text-xs font-semibold uppercase tracking-wide text-muted">
-                BMI
-              </span>
-              <Info size={16} className="text-muted/80 shrink-0" />
-            </div>
-            <p
-              className={`mt-1.5 text-2xl font-extrabold tabular-nums leading-none ${bmiTextClass}`}
-            >
-              {bmi ? bmi.toFixed(1) : '—'}
-            </p>
-            <p
-              className={`mt-1.5 text-xs font-medium leading-tight ${bmiTextClass}`}
-            >
-              {bmiCategory.label}
-            </p>
+            <BodyCompositionMetric
+              value={bmiValue}
+              categoryLabel={bmiCategory.label}
+              label="BMI"
+              toneClass={bmiTextClass}
+            />
           </button>
         }
         right={
           <button
             type="button"
             onClick={onOpenFfmiInfo}
-            className="w-full text-left rounded-xl transition-all group pressable-card focus-ring"
+            className="w-full h-full flex items-center justify-between gap-2 text-left rounded-xl transition-all group pressable-card focus-ring"
           >
-            <div className="flex items-center justify-between gap-1">
-              <span className="text-xs font-semibold uppercase tracking-wide text-muted">
-                FFMI
-              </span>
-              <Info size={16} className="text-muted/80 shrink-0" />
-            </div>
-            <p
-              className={`mt-1.5 text-2xl font-extrabold tabular-nums leading-none ${ffmiTextClass}`}
-            >
-              {ffmiData ? ffmiData.normalized.toFixed(1) : '—'}
-            </p>
-            <p
-              className={`mt-1.5 text-xs font-medium leading-tight ${ffmiTextClass}`}
-            >
-              {ffmiData ? ffmiCategory.label : 'Requires body fat data'}
-            </p>
+            <BodyCompositionMetric
+              value={ffmiValue}
+              categoryLabel={ffmiLabel}
+              label="FFMI"
+              toneClass={ffmiTextClass}
+            />
           </button>
         }
       />
