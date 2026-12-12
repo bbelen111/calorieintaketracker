@@ -52,3 +52,49 @@ export const TabDrillContainer = ({
     </div>
   );
 };
+
+/**
+ * Enter-only directional wrapper for persistent top-bar action buttons
+ * (Order / New Phase <-> Back). Isolates the entrance animation from the
+ * child button's own press-feedback transform and skips animation on mount
+ * or when staying inside detail mode.
+ */
+export const TabHeaderAction = ({ isDetail, className = '', children }) => {
+  const [navTrack, setNavTrack] = useState({
+    lastIsDetail: isDetail,
+    animClass: '',
+  });
+
+  if (navTrack.lastIsDetail !== isDetail) {
+    setNavTrack({
+      lastIsDetail: isDetail,
+      animClass: isDetail
+        ? 'tab-header-action-forward'
+        : 'tab-header-action-back',
+    });
+  }
+
+  if (children == null || children === false) {
+    return null;
+  }
+
+  const combinedClassName = ['shrink-0', navTrack.animClass, className]
+    .filter(Boolean)
+    .join(' ');
+  const direction =
+    navTrack.animClass === 'tab-header-action-forward'
+      ? 'forward'
+      : navTrack.animClass === 'tab-header-action-back'
+        ? 'back'
+        : 'none';
+
+  return (
+    <div
+      key={isDetail ? 'detail' : 'root'}
+      data-header-action-direction={direction}
+      className={combinedClassName}
+    >
+      {children}
+    </div>
+  );
+};

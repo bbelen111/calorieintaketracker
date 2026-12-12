@@ -884,6 +884,44 @@
     animation: tabDrillBack 200ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
   }
 
+  /* Persistent top-bar action swap (Order / New Phase <-> Back): right-anchored
+     compositor-only fade + 6px nudge + subtle settle scale, synchronized with
+     the 200ms drill-down body curve and isolated from child button press
+     feedback. */
+  @keyframes tabHeaderActionForward {
+    from {
+      opacity: 0;
+      transform: translate3d(6px, 0, 0) scale(0.94);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+
+  @keyframes tabHeaderActionBack {
+    from {
+      opacity: 0;
+      transform: translate3d(-6px, 0, 0) scale(0.94);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+
+  .tab-header-action-forward {
+    transform-origin: right center;
+    animation: tabHeaderActionForward 200ms cubic-bezier(0.32, 0.72, 0, 1)
+      backwards;
+  }
+
+  .tab-header-action-back {
+    transform-origin: right center;
+    animation: tabHeaderActionBack 200ms cubic-bezier(0.32, 0.72, 0, 1)
+      backwards;
+  }
+
   /* Theme change cross-fade (View Transition API; see App.jsx). Unsupported
      engines simply switch instantly. */
   ::view-transition-old(root),
@@ -2087,6 +2125,8 @@
       .step-ranges-view-back,
       .tab-drill-forward,
       .tab-drill-back,
+      .tab-header-action-forward,
+      .tab-header-action-back,
       .portion-enter > *:nth-child(n + 2),
       .notif-bell-ring,
       .notif-badge-pop,

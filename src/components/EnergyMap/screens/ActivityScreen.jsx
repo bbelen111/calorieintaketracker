@@ -28,7 +28,10 @@ import {
 } from '../../../constants/activity/activityHeroes';
 import { HealthConnectStatus } from '../../../constants/health/healthSources';
 import { LiveStepsCard } from '../common/LiveStepsCard';
-import { TabDrillContainer } from '../common/TabDrillContainer';
+import {
+  TabDrillContainer,
+  TabHeaderAction,
+} from '../common/TabDrillContainer';
 
 const RELATIVE_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
   month: 'short',
@@ -759,30 +762,32 @@ export const ActivityScreen = memo(function ActivityScreen({
               Activity
             </h1>
           </div>
-          {activeHub ? (
-            <button
-              type="button"
-              onClick={() => onBack?.()}
-              aria-label="Back to Activity"
-              className="shrink-0 px-3.5 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold transition-all inline-flex items-center justify-center gap-2 press-feedback focus-ring md:hover:brightness-110"
-            >
-              <ChevronLeft size={20} aria-hidden="true" />
-              <span className="leading-none md:leading-normal">Back</span>
-            </button>
-          ) : (
-            onOpenActivitySettings && (
+          <TabHeaderAction isDetail={Boolean(activeHub)}>
+            {activeHub ? (
               <button
                 type="button"
-                onClick={onOpenActivitySettings}
-                aria-label="Customize Activity order"
-                title="Customize Activity order"
+                onClick={() => onBack?.()}
+                aria-label="Back to Activity"
                 className="shrink-0 px-3.5 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold transition-all inline-flex items-center justify-center gap-2 press-feedback focus-ring md:hover:brightness-110"
               >
-                <SlidersHorizontal size={20} aria-hidden="true" />
-                <span className="hidden sm:inline">Order</span>
+                <ChevronLeft size={20} aria-hidden="true" />
+                <span className="leading-none md:leading-normal">Back</span>
               </button>
-            )
-          )}
+            ) : (
+              onOpenActivitySettings && (
+                <button
+                  type="button"
+                  onClick={onOpenActivitySettings}
+                  aria-label="Customize Activity order"
+                  title="Customize Activity order"
+                  className="shrink-0 px-3.5 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold transition-all inline-flex items-center justify-center gap-2 press-feedback focus-ring md:hover:brightness-110"
+                >
+                  <SlidersHorizontal size={20} aria-hidden="true" />
+                  <span className="hidden sm:inline">Order</span>
+                </button>
+              )
+            )}
+          </TabHeaderAction>
         </div>
       </div>
 

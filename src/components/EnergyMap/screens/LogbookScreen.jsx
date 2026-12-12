@@ -24,7 +24,10 @@ import { getDailyBalanceKind } from '../../../utils/calculations/rollingEnergyBa
 import { InsightStatus } from '../common/InsightHeadline';
 import { DayBalanceStrip } from '../common/DayBalanceStrip';
 import { CardStatSplit } from '../common/CardStatSplit';
-import { TabDrillContainer } from '../common/TabDrillContainer';
+import {
+  TabDrillContainer,
+  TabHeaderAction,
+} from '../common/TabDrillContainer';
 import { normalizeOnTargetTolerance } from '../../../constants/goals/onTarget';
 import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
@@ -586,26 +589,28 @@ export const LogbookScreen = memo(function LogbookScreen({
               Logbook
             </h1>
           </div>
-          {activePhaseId != null ? (
-            <button
-              type="button"
-              onClick={() => onBack?.()}
-              aria-label="Back to Logbook"
-              className="shrink-0 px-3.5 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold transition-all inline-flex items-center justify-center gap-2 press-feedback focus-ring md:hover:brightness-110"
-            >
-              <ChevronLeft size={20} aria-hidden="true" />
-              <span className="leading-none md:leading-normal">Back</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={onCreatePhase}
-              className="shrink-0 px-3.5 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold transition-all inline-flex items-center justify-center gap-2 press-feedback focus-ring md:hover:brightness-110"
-            >
-              <Plus size={20} aria-hidden="true" />
-              <span className="hidden sm:inline">New Phase</span>
-            </button>
-          )}
+          <TabHeaderAction isDetail={activePhaseId != null}>
+            {activePhaseId != null ? (
+              <button
+                type="button"
+                onClick={() => onBack?.()}
+                aria-label="Back to Logbook"
+                className="shrink-0 px-3.5 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold transition-all inline-flex items-center justify-center gap-2 press-feedback focus-ring md:hover:brightness-110"
+              >
+                <ChevronLeft size={20} aria-hidden="true" />
+                <span className="leading-none md:leading-normal">Back</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onCreatePhase}
+                className="shrink-0 px-3.5 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold transition-all inline-flex items-center justify-center gap-2 press-feedback focus-ring md:hover:brightness-110"
+              >
+                <Plus size={20} aria-hidden="true" />
+                <span className="hidden sm:inline">New Phase</span>
+              </button>
+            )}
+          </TabHeaderAction>
         </div>
       </div>
 

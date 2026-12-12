@@ -237,6 +237,16 @@ describe('LogbookScreen Daily Ledger card', () => {
     expect(drillWrapper).not.toHaveClass('tab-drill-forward');
     expect(drillWrapper).not.toHaveClass('tab-drill-back');
 
+    let headerAction = container.querySelector(
+      '[data-header-action-direction]'
+    );
+    expect(headerAction).toHaveAttribute(
+      'data-header-action-direction',
+      'none'
+    );
+    expect(headerAction).not.toHaveClass('tab-header-action-forward');
+    expect(headerAction).not.toHaveClass('tab-header-action-back');
+
     rerender(
       <LogbookScreen
         phases={[]}
@@ -260,6 +270,13 @@ describe('LogbookScreen Daily Ledger card', () => {
     drillWrapper = container.querySelector('[data-drill-direction]');
     expect(drillWrapper).toHaveAttribute('data-drill-direction', 'forward');
     expect(drillWrapper).toHaveClass('tab-drill-forward');
+
+    headerAction = container.querySelector('[data-header-action-direction]');
+    expect(headerAction).toHaveAttribute(
+      'data-header-action-direction',
+      'forward'
+    );
+    expect(headerAction).toHaveClass('tab-header-action-forward');
 
     const backButton = screen.getByRole('button', { name: 'Back to Logbook' });
     expect(backButton).toHaveClass(
@@ -288,6 +305,13 @@ describe('LogbookScreen Daily Ledger card', () => {
     drillWrapper = container.querySelector('[data-drill-direction]');
     expect(drillWrapper).toHaveAttribute('data-drill-direction', 'back');
     expect(drillWrapper).toHaveClass('tab-drill-back');
+
+    headerAction = container.querySelector('[data-header-action-direction]');
+    expect(headerAction).toHaveAttribute(
+      'data-header-action-direction',
+      'back'
+    );
+    expect(headerAction).toHaveClass('tab-header-action-back');
     expect(
       screen.getByRole('button', { name: 'New Phase' })
     ).toBeInTheDocument();

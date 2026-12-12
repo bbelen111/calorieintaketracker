@@ -581,12 +581,23 @@ describe('ActivityScreen', () => {
     expect(drillWrapper).not.toHaveClass('tab-drill-forward');
     expect(drillWrapper).not.toHaveClass('tab-drill-back');
 
+    let headerAction = container.querySelector(
+      '[data-header-action-direction]'
+    );
+    expect(headerAction).toHaveAttribute(
+      'data-header-action-direction',
+      'none'
+    );
+    expect(headerAction).not.toHaveClass('tab-header-action-forward');
+    expect(headerAction).not.toHaveClass('tab-header-action-back');
+
     rerender(
       <ActivityScreen
         healthConnectStatus={HealthConnectStatus.UNAVAILABLE}
         activeHub="workout"
         hubContent={<div>Workout Hub</div>}
         onBack={vi.fn()}
+        onOpenActivitySettings={vi.fn()}
       />
     );
 
@@ -594,17 +605,32 @@ describe('ActivityScreen', () => {
     expect(drillWrapper).toHaveAttribute('data-drill-direction', 'forward');
     expect(drillWrapper).toHaveClass('tab-drill-forward');
 
+    headerAction = container.querySelector('[data-header-action-direction]');
+    expect(headerAction).toHaveAttribute(
+      'data-header-action-direction',
+      'forward'
+    );
+    expect(headerAction).toHaveClass('tab-header-action-forward');
+
     rerender(
       <ActivityScreen
         healthConnectStatus={HealthConnectStatus.UNAVAILABLE}
         activeHub={null}
         hubContent={null}
         onBack={vi.fn()}
+        onOpenActivitySettings={vi.fn()}
       />
     );
 
     drillWrapper = container.querySelector('[data-drill-direction]');
     expect(drillWrapper).toHaveAttribute('data-drill-direction', 'back');
     expect(drillWrapper).toHaveClass('tab-drill-back');
+
+    headerAction = container.querySelector('[data-header-action-direction]');
+    expect(headerAction).toHaveAttribute(
+      'data-header-action-direction',
+      'back'
+    );
+    expect(headerAction).toHaveClass('tab-header-action-back');
   });
 });

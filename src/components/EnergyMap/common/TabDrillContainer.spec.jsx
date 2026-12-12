@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { TabDrillContainer } from './TabDrillContainer';
+import { TabDrillContainer, TabHeaderAction } from './TabDrillContainer';
 
 describe('TabDrillContainer', () => {
   it('skips entrance animation on initial mount and animates forward/back on navigation', () => {
@@ -58,5 +58,67 @@ describe('TabDrillContainer', () => {
     wrapper = container.firstElementChild;
     expect(wrapper).toHaveAttribute('data-drill-direction', 'back');
     expect(wrapper).toHaveClass('tab-drill-back');
+  });
+});
+
+describe('TabHeaderAction', () => {
+  it('animates forward/back only when toggling between root and detail and handles falsy children', () => {
+    const { container, rerender } = render(
+      <TabHeaderAction isDetail={false}>
+        <button type="button">Root action</button>
+      </TabHeaderAction>
+    );
+
+    let wrapper = container.firstElementChild;
+    expect(wrapper).toHaveAttribute('data-header-action-direction', 'none');
+    expect(wrapper).toHaveClass('shrink-0');
+    expect(wrapper).not.toHaveClass('tab-header-action-forward');
+    expect(wrapper).not.toHaveClass('tab-header-action-back');
+
+    // false -> true: forward animation
+    rerender(
+      <TabHeaderAction isDetail={true}>
+        <button type="button">Back</button>
+      </TabHeaderAction>
+    );
+    wrapper = container.firstElementChild;
+    expect(wrapper).toHaveAttribute('data-header-action-direction', 'forward');
+    expect(wrapper).toHaveClass('tab-header-action-forward');
+
+    // true -> true: preserves node without remounting
+    const prevNode = wrapper;
+    rerender(
+      <TabHeaderAction isDetail={true}>
+        <button type="button">Back</button>
+      </TabHeaderAction>
+    );
+    expect(container.firstElementChild).toBe(prevNode);
+    expect(container.firstElementChild).toHaveAttribute(
+      'data-header-action-direction',
+      'forward'
+    );
+
+    // true -> false: back animation
+    rerender(
+      <TabHeaderAction isDetail={false}>
+        <button type="button">Root action</button>
+      </TabHeaderAction>
+    );
+    wrapper = container.firstElementChild;
+    expect(wrapper).toHaveAttribute('data-header-action-direction', 'back');
+    expect(wrapper).toHaveClass('tab-header-action-back');
+
+    // Falsy children returns null while still tracking direction on transition
+    rerender(<TabHeaderAction isDetail={false}>{null}</TabHeaderAction>);
+    expect(container.firstElementChild).toBeNull();
+
+    rerender(
+      <TabHeaderAction isDetail={true}>
+        <button type="button">Back</button>
+      </TabHeaderAction>
+    );
+    wrapper = container.firstElementChild;
+    expect(wrapper).toHaveAttribute('data-header-action-direction', 'forward');
+    expect(wrapper).toHaveClass('tab-header-action-forward');
   });
 });
