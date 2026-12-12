@@ -1,4 +1,11 @@
-import React, { memo, useEffect, useMemo, useState } from 'react';
+import React, {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Target,
@@ -11,6 +18,7 @@ import {
   Droplet,
   Trash2,
   Edit3,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Calendar,
@@ -47,6 +55,7 @@ import { formatFoodDisplayName } from '../../../utils/food/foodPresentation';
 import { MicroStat } from '../common/MicroStat';
 import { HeroProgressOutline } from '../common/HeroProgressOutline';
 import { NotchedCardSurface } from '../common/NotchedCardSurface';
+import { TrackerQuickDatePopover } from '../common/TrackerQuickDatePopover';
 import { useReducedMotionPreference } from '../../../hooks/useMotionMode';
 import { normalizeOnTargetTolerance } from '../../../constants/goals/onTarget';
 import {
@@ -229,8 +238,31 @@ export const TrackerScreen = memo(function TrackerScreen({
 
   const selectedDate = isControlled ? selectedDateProp : internalSelectedDate;
   const reducedMotion = useReducedMotionPreference();
+  const monthBarRef = useRef(null);
+  const [isQuickDateOpen, setIsQuickDateOpen] = useState(false);
+  const [wasScreenActive, setWasScreenActive] = useState(isScreenActive);
+  if (wasScreenActive !== isScreenActive) {
+    setWasScreenActive(isScreenActive);
+    if (!isScreenActive && isQuickDateOpen) {
+      setIsQuickDateOpen(false);
+    }
+  }
   const [collapsedMeals, setCollapsedMeals] = useState({});
   const [weekSlideDirection, setWeekSlideDirection] = useState(1);
+  const closeQuickDate = useCallback(() => setIsQuickDateOpen(false), []);
+  const handleQuickDateSelect = useCallback(
+    (dateKey) => {
+      if (!dateKey) return;
+      setWeekSlideDirection(dateKey >= selectedDate ? 1 : -1);
+      if (typeof onSelectedDateChange === 'function') {
+        onSelectedDateChange(dateKey);
+      } else {
+        setInternalSelectedDate(dateKey);
+      }
+      setIsQuickDateOpen(false);
+    },
+    [onSelectedDateChange, selectedDate]
+  );
   // The date strip follows `selectedDate` at once. The calorie card and meals
   // show `shownDate`, which trails it until the old day has faded out.
   const { rootRef: daySwapRef, shownDate } = useDaySwapAnimation(selectedDate);
@@ -840,7 +872,12 @@ export const TrackerScreen = memo(function TrackerScreen({
             </div>
           </div>
           <div className="p-0">
-            <div className="flex items-center justify-between mt-5 mb-2 border border-border/50 rounded-xl px-1 py-1.5 bg-surface-highlight/50 shadow-xs">
+            <div
+              ref={monthBarRef}
+              className={`flex items-center justify-between mt-5 mb-2 border rounded-xl px-1 py-1.5 bg-surface-highlight/50 shadow-xs transition-colors ${
+                isQuickDateOpen ? 'border-accent-blue/55' : 'border-border/50'
+              }`}
+            >
               <button
                 onClick={() => changeDateBy(-7)}
                 type="button"
@@ -853,9 +890,11 @@ export const TrackerScreen = memo(function TrackerScreen({
                 </div>
               </button>
               <button
-                onClick={() => calendarModal?.open()}
+                onClick={() => setIsQuickDateOpen((prev) => !prev)}
                 type="button"
-                aria-label={`${selectedMonthLabel}, open calendar`}
+                aria-label={`${selectedMonthLabel}, quick date picker`}
+                aria-expanded={isQuickDateOpen}
+                aria-haspopup="dialog"
                 className="flex h-6 items-center gap-1.5 rounded-sm px-4 pressable-inline focus-ring"
               >
                 <Calendar size={16} className="text-accent-blue" />
@@ -873,6 +912,13 @@ export const TrackerScreen = memo(function TrackerScreen({
                     </motion.span>
                   </AnimatePresence>
                 </span>
+                <ChevronDown
+                  size={14}
+                  aria-hidden="true"
+                  className={`text-muted transition-transform duration-150 ${
+                    isQuickDateOpen ? 'rotate-180' : ''
+                  }`}
+                />
               </button>
               <button
                 onClick={() => changeDateBy(7)}
@@ -1410,6 +1456,20 @@ export const TrackerScreen = memo(function TrackerScreen({
           </div>
         </div>
       </div>
+
+      {/* Quick Date Picker Popover */}
+      <TrackerQuickDatePopover
+        isOpen={isQuickDateOpen}
+        onClose={closeQuickDate}
+        anchorRef={monthBarRef}
+        selectedDate={selectedDate}
+        todayKey={todayKey}
+        onSelectDate={handleQuickDateSelect}
+        nutritionData={resolvedNutritionData}
+        dailySnapshots={store.dailySnapshots}
+        liveTargetCalories={liveTargetCalories}
+        reducedMotion={reducedMotion}
+      />
 
       {/* Confirm Delete Food Modal */}
       <ConfirmActionModal

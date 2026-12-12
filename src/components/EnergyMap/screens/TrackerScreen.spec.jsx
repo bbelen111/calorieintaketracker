@@ -462,10 +462,18 @@ describe('TrackerScreen saved day targets', () => {
 });
 
 describe('TrackerScreen calendar openers', () => {
-  it.each([
-    ['the month label above the dates', 'November 2026, open calendar'],
-    ['the header button', 'Calendar'],
-  ])('opens the calendar from %s', (_label, name) => {
+  beforeEach(() => {
+    MotionGlobalConfig.skipAnimations = true;
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 27, 12));
+  });
+
+  afterEach(() => {
+    MotionGlobalConfig.skipAnimations = false;
+    vi.useRealTimers();
+  });
+
+  it('opens the full calendar from the header button', () => {
     const open = vi.fn();
     renderScreen({
       selectedDate: '2026-11-27',
@@ -473,9 +481,94 @@ describe('TrackerScreen calendar openers', () => {
       calendarModal: { open },
     });
 
-    fireEvent.click(screen.getByRole('button', { name }));
+    fireEvent.click(screen.getByRole('button', { name: 'Calendar' }));
 
     expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the quick date picker from the month pill, selects a day in one tap, and toggles closed', async () => {
+    const openCalendar = vi.fn();
+    const onSelectedDateChange = vi.fn();
+    renderScreen({
+      selectedDate: '2026-11-27',
+      onSelectedDateChange,
+      calendarModal: { open: openCalendar },
+      isScreenActive: true,
+    });
+
+    const monthBtn = screen.getByRole('button', {
+      name: 'November 2026, quick date picker',
+    });
+    expect(monthBtn).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(monthBtn);
+
+    expect(openCalendar).not.toHaveBeenCalled();
+    expect(monthBtn).toHaveAttribute('aria-expanded', 'true');
+    const dialog = screen.getByRole('dialog', { name: 'Quick date picker' });
+
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: /November 25, 2026/ })
+    );
+
+    expect(onSelectedDateChange).toHaveBeenCalledWith('2026-11-25');
+    expect(monthBtn).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Quick date picker' })
+      ).toBeNull()
+    );
+
+    // Tapping the month pill twice toggles open then closed.
+    fireEvent.click(monthBtn);
+    expect(
+      screen.getByRole('dialog', { name: 'Quick date picker' })
+    ).toBeInTheDocument();
+    fireEvent.click(monthBtn);
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Quick date picker' })
+      ).toBeNull()
+    );
+  });
+
+  it('closes an open quick date picker when leaving the Tracker screen', async () => {
+    const { rerender } = render(
+      <TrackerScreen
+        nutritionData={{}}
+        calorieTargetCalories={2500}
+        calorieTargetLabel="Maintenance"
+        onOpenMacroPicker={vi.fn()}
+        selectedDate="2026-11-27"
+        onSelectedDateChange={vi.fn()}
+        isScreenActive={true}
+      />
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'November 2026, quick date picker' })
+    );
+    expect(
+      screen.getByRole('dialog', { name: 'Quick date picker' })
+    ).toBeInTheDocument();
+
+    rerender(
+      <TrackerScreen
+        nutritionData={{}}
+        calorieTargetCalories={2500}
+        calorieTargetLabel="Maintenance"
+        onOpenMacroPicker={vi.fn()}
+        selectedDate="2026-11-27"
+        onSelectedDateChange={vi.fn()}
+        isScreenActive={false}
+      />
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Quick date picker' })
+      ).toBeNull()
+    );
   });
 
   it('opens calorie stats from the left half of the header action pill', () => {
