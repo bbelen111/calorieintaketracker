@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { memo, useMemo, useState } from 'react';
 import { Edit3, HeartPulse, Info, Plus, Star, Trash2 } from 'lucide-react';
 import { useUnits } from '../../../hooks/useUnits';
 import { isHeartRateTrackingEnabled } from '../../../constants/health/heartRate';
@@ -18,7 +18,7 @@ const toDateKey = (value) => {
   return /^\d{4}-\d{2}-\d{2}$/.test(normalized) ? normalized : null;
 };
 
-const SessionRow = ({
+const SessionRow = memo(function SessionRow({
   item,
   units,
   epocEnabled,
@@ -27,7 +27,7 @@ const SessionRow = ({
   missingTypeWarning,
   onEdit,
   onRemove,
-}) => {
+}) {
   const effortType = item.session?.effortType ?? 'intensity';
   const heartRate = Number(item.session?.averageHeartRate);
   const hasHeartRate = Number.isFinite(heartRate) && heartRate > 0;
@@ -103,13 +103,13 @@ const SessionRow = ({
       </div>
     </div>
   );
-};
+});
 
 /**
  * Shared in-tab drill-down layout for WorkoutHubScreen and CardioHubScreen
  * (mirrors Logbook <-> PhaseDetailScreen in-place navigation).
  */
-export const ActivityHubView = ({
+export const ActivityHubView = memo(function ActivityHubView({
   title,
   subtitle,
   icon: Icon,
@@ -120,6 +120,8 @@ export const ActivityHubView = ({
   emptyDescription,
   missingTypeWarning,
   items,
+  sessions,
+  resolveSessionItem,
   userData,
   heartRateProfile,
   onOpenInfo,
@@ -128,7 +130,7 @@ export const ActivityHubView = ({
   onRemoveSession,
   onOpenLiveHeartRate,
   onOpenFavourites,
-}) => {
+}) {
   const units = useUnits();
   const [showAllHistory, setShowAllHistory] = useState(false);
   const todayDateKey = getTodayDateKey();
@@ -139,38 +141,81 @@ export const ActivityHubView = ({
     [heartRateProfile]
   );
 
-  const { todayItems, historyGroups } = useMemo(() => {
+  const usesLazyResolution =
+    Array.isArray(sessions) && typeof resolveSessionItem === 'function';
+
+  const { todayEntries, historyGroups } = useMemo(() => {
     const today = [];
     const pastByDate = new Map();
 
-    items.forEach((item) => {
-      const dateKey = toDateKey(item.session?.date);
-      if (dateKey === todayDateKey) {
-        today.push(item);
-      } else if (dateKey) {
-        if (!pastByDate.has(dateKey)) {
-          pastByDate.set(dateKey, []);
+    if (usesLazyResolution) {
+      for (const session of sessions) {
+        const dateKey = toDateKey(session?.date);
+        if (dateKey === todayDateKey) {
+          today.push(session);
+        } else if (dateKey) {
+          let group = pastByDate.get(dateKey);
+          if (!group) {
+            group = [];
+            pastByDate.set(dateKey, group);
+          }
+          group.push(session);
         }
-        pastByDate.get(dateKey).push(item);
       }
-    });
+    } else if (Array.isArray(items)) {
+      for (const item of items) {
+        const dateKey = toDateKey(item.session?.date);
+        if (dateKey === todayDateKey) {
+          today.push(item);
+        } else if (dateKey) {
+          let group = pastByDate.get(dateKey);
+          if (!group) {
+            group = [];
+            pastByDate.set(dateKey, group);
+          }
+          group.push(item);
+        }
+      }
+    }
 
     const sortedDates = [...pastByDate.keys()].sort((a, b) =>
       b.localeCompare(a)
     );
     return {
-      todayItems: today,
+      todayEntries: today,
       historyGroups: sortedDates.map((dateKey) => ({
         dateKey,
         label: formatPanelDate(dateKey),
-        items: pastByDate.get(dateKey),
+        entries: pastByDate.get(dateKey),
       })),
     };
-  }, [items, todayDateKey]);
+  }, [items, sessions, todayDateKey, usesLazyResolution]);
 
-  const visibleHistoryGroups = showAllHistory
-    ? historyGroups
-    : historyGroups.slice(0, INITIAL_HISTORY_DAYS);
+  const todayItems = useMemo(
+    () =>
+      usesLazyResolution ? todayEntries.map(resolveSessionItem) : todayEntries,
+    [resolveSessionItem, todayEntries, usesLazyResolution]
+  );
+
+  const visibleHistoryGroups = useMemo(() => {
+    const sliced = showAllHistory
+      ? historyGroups
+      : historyGroups.slice(0, INITIAL_HISTORY_DAYS);
+
+    if (!usesLazyResolution) {
+      return sliced.map((group) => ({
+        dateKey: group.dateKey,
+        label: group.label,
+        items: group.entries,
+      }));
+    }
+
+    return sliced.map((group) => ({
+      dateKey: group.dateKey,
+      label: group.label,
+      items: group.entries.map(resolveSessionItem),
+    }));
+  }, [historyGroups, resolveSessionItem, showAllHistory, usesLazyResolution]);
 
   return (
     <div className="space-y-6">
@@ -357,4 +402,4 @@ export const ActivityHubView = ({
       </div>
     </div>
   );
-};
+});

@@ -1,5 +1,4 @@
 import React, { memo, useMemo } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
 import {
   Activity,
   ChevronLeft,
@@ -29,6 +28,13 @@ import {
 } from '../../../constants/activity/activityHeroes';
 import { HealthConnectStatus } from '../../../constants/health/healthSources';
 import { LiveStepsCard } from '../common/LiveStepsCard';
+import { TabDrillContainer } from '../common/TabDrillContainer';
+
+const RELATIVE_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+});
 
 const toDateKey = (value) => {
   if (value == null) return null;
@@ -43,11 +49,7 @@ const formatRelativeSessionDate = (dateKey, todayDateKey) => {
   if (diff != null && diff >= 2 && diff <= 13) return `${diff}d ago`;
   const date = new Date(`${dateKey}T00:00:00Z`);
   if (Number.isNaN(date.getTime())) return dateKey ?? '';
-  return date.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  });
+  return RELATIVE_DATE_FORMATTER.format(date);
 };
 
 const buildSessionWeeklyContext = ({
@@ -155,15 +157,8 @@ const ActivitySessionWeeklyStrip = ({ weekSummary, latestContext, accent }) => {
   );
 };
 
-/**
- * Main Activity tab screen: three user-reorderable hero cards
- * (Live Steps, Workouts, Cardio) plus quick-log actions and drill-downs.
- */
-export const ActivityScreen = memo(function ActivityScreen({
+const ActivityHeroList = memo(function ActivityHeroList({
   userData,
-  activeHub = null,
-  hubContent = null,
-  onBack,
   isLiveStepsTarget = false,
   liveStepData,
   healthConnectStatus,
@@ -178,7 +173,6 @@ export const ActivityScreen = memo(function ActivityScreen({
   onOpenCardioHub,
   onAddTrainingSession,
   onAddCardioSession,
-  onOpenActivitySettings,
   trainingCalories,
   trainingSessions,
   trainingTypes,
@@ -712,6 +706,44 @@ export const ActivityScreen = memo(function ActivityScreen({
     }
   };
 
+  return <div className="flex flex-col gap-4">{heroOrder.map(renderHero)}</div>;
+});
+
+/**
+ * Main Activity tab screen: three user-reorderable hero cards
+ * (Live Steps, Workouts, Cardio) plus quick-log actions and drill-downs.
+ */
+export const ActivityScreen = memo(function ActivityScreen({
+  userData,
+  activeHub = null,
+  hubContent = null,
+  onBack,
+  isLiveStepsTarget = false,
+  liveStepData,
+  healthConnectStatus,
+  healthConnectLoading,
+  healthConnectError,
+  onConnectHealth,
+  onRefreshSteps,
+  onOpenBreakdown,
+  onOpenStepTracker,
+  onOpenStepsHub,
+  onOpenWorkoutHub,
+  onOpenCardioHub,
+  onAddTrainingSession,
+  onAddCardioSession,
+  onOpenActivitySettings,
+  trainingCalories,
+  trainingSessions,
+  trainingTypes,
+  cardioTypes,
+  cardioSessions,
+  calculateCardioCalories,
+  totalCardioBurn,
+  stepGoal,
+}) {
+  const showHub = Boolean(activeHub && hubContent);
+
   return (
     <div className="space-y-6 pb-10">
       {/* Persistent Top Activity Header */}
@@ -755,32 +787,40 @@ export const ActivityScreen = memo(function ActivityScreen({
       </div>
 
       {/* Swapping Body Below Header */}
-      <div className="relative overflow-hidden">
-        <AnimatePresence mode="wait" initial={false}>
-          {activeHub && hubContent ? (
-            <motion.div
-              key={`activity-hub-${activeHub}`}
-              initial={{ opacity: 0, scale: 0.97 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.97 }}
-              transition={{ duration: 0.2, ease: [0.4, 0, 0.2, 1] }}
-            >
-              {hubContent}
-            </motion.div>
-          ) : (
-            <motion.div
-              key="activity-heroes"
-              initial={{ opacity: 0, scale: 0.97 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.97 }}
-              transition={{ duration: 0.2, ease: [0.4, 0, 0.2, 1] }}
-              className="flex flex-col gap-4"
-            >
-              {heroOrder.map(renderHero)}
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+      <TabDrillContainer
+        isDetail={showHub}
+        viewKey={showHub ? `activity-hub-${activeHub}` : 'activity-heroes'}
+      >
+        {showHub ? (
+          hubContent
+        ) : (
+          <ActivityHeroList
+            userData={userData}
+            isLiveStepsTarget={isLiveStepsTarget}
+            liveStepData={liveStepData}
+            healthConnectStatus={healthConnectStatus}
+            healthConnectLoading={healthConnectLoading}
+            healthConnectError={healthConnectError}
+            onConnectHealth={onConnectHealth}
+            onRefreshSteps={onRefreshSteps}
+            onOpenBreakdown={onOpenBreakdown}
+            onOpenStepTracker={onOpenStepTracker}
+            onOpenStepsHub={onOpenStepsHub}
+            onOpenWorkoutHub={onOpenWorkoutHub}
+            onOpenCardioHub={onOpenCardioHub}
+            onAddTrainingSession={onAddTrainingSession}
+            onAddCardioSession={onAddCardioSession}
+            trainingCalories={trainingCalories}
+            trainingSessions={trainingSessions}
+            trainingTypes={trainingTypes}
+            cardioTypes={cardioTypes}
+            cardioSessions={cardioSessions}
+            calculateCardioCalories={calculateCardioCalories}
+            totalCardioBurn={totalCardioBurn}
+            stepGoal={stepGoal}
+          />
+        )}
+      </TabDrillContainer>
     </div>
   );
 });

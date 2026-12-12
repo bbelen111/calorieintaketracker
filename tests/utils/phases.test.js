@@ -214,3 +214,73 @@ test('phase metrics average micro nutrients only over days where data exists', (
   assert.equal(metrics.avgSaturatedFats, null);
   assert.equal(metrics.avgSugars, null);
 });
+
+test('phase metrics and calendar WeakMap caches reuse results and invalidate on reference changes', () => {
+  const phase = {
+    startDate: '2026-03-10',
+    endDate: '2026-03-11',
+    startingWeight: 80,
+    dailyLogs: {
+      '2026-03-10': {
+        date: '2026-03-10',
+        weightRef: '2026-03-10',
+        nutritionRef: '2026-03-10',
+      },
+    },
+  };
+  const weightEntries = [
+    { date: '2026-03-10', weight: 80 },
+    { date: '2026-03-11', weight: 79.5 },
+  ];
+  const nutritionData = {
+    '2026-03-10': {
+      breakfast: [{ calories: 500, protein: 35, carbs: 50, fats: 15 }],
+      lunch: [],
+      dinner: [],
+      snacks: [],
+    },
+  };
+
+  const firstMetrics = calculatePhaseMetrics(
+    phase,
+    weightEntries,
+    nutritionData
+  );
+  // 4-arg call with a distinct empty heartRateEntries array shares the cache hit
+  const secondMetrics = calculatePhaseMetrics(
+    phase,
+    weightEntries,
+    nutritionData,
+    []
+  );
+  assert.equal(secondMetrics, firstMetrics);
+
+  // Reference change on weightEntries invalidates metrics cache
+  const updatedWeights = [
+    { date: '2026-03-10', weight: 80 },
+    { date: '2026-03-11', weight: 79 },
+  ];
+  const thirdMetrics = calculatePhaseMetrics(
+    phase,
+    updatedWeights,
+    nutritionData
+  );
+  assert.notEqual(thirdMetrics, firstMetrics);
+  assert.equal(thirdMetrics.weightChange, -1);
+
+  const firstCalendar = getPhaseCalendarData(phase, nutritionData);
+  const secondCalendar = getPhaseCalendarData(phase, nutritionData);
+  assert.equal(secondCalendar, firstCalendar);
+
+  const updatedNutrition = {
+    ...nutritionData,
+    '2026-03-11': {
+      breakfast: [{ calories: 400, protein: 30, carbs: 40, fats: 10 }],
+      lunch: [],
+      dinner: [],
+      snacks: [],
+    },
+  };
+  const thirdCalendar = getPhaseCalendarData(phase, updatedNutrition);
+  assert.notEqual(thirdCalendar, firstCalendar);
+});

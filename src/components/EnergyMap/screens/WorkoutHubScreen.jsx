@@ -1,4 +1,4 @@
-import React, { memo, useMemo } from 'react';
+import React, { memo, useCallback } from 'react';
 import { Dumbbell } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
@@ -37,35 +37,39 @@ export const WorkoutHubScreen = memo(function WorkoutHubScreen({
   const resolvedTypes = trainingTypes ?? store.trainingTypes;
   const epocEnabled = resolvedUserData?.epocEnabled ?? true;
 
-  const items = useMemo(
-    () =>
-      resolvedSessions.map((session) => {
-        const trainingType = resolvedTypes[session.type];
-        const calories = calculateTrainingSessionCalories(
-          session,
-          resolvedUserData,
-          resolvedTypes
-        );
-        const epoc = epocEnabled
-          ? resolveTrainingSessionEpoc({
-              session,
-              exerciseCalories: calories,
-              trainingType,
-              userData: resolvedUserData,
-            })
-          : null;
-        return {
-          session,
-          label: trainingType?.label ?? 'Unknown training type',
-          durationMinutes: Number.isFinite(Number(session.duration))
-            ? Number(session.duration)
-            : 0,
-          calories,
-          epocCalories: Number(epoc?.totalCalories) || 0,
-          isMissingType: !trainingType,
-        };
-      }),
-    [epocEnabled, resolvedSessions, resolvedTypes, resolvedUserData]
+  const resolveSessionItem = useCallback(
+    (session) => {
+      const trainingType = resolvedTypes[session.type];
+      const calories = calculateTrainingSessionCalories(
+        session,
+        resolvedUserData,
+        resolvedTypes
+      );
+      const epoc = epocEnabled
+        ? resolveTrainingSessionEpoc({
+            session,
+            exerciseCalories: calories,
+            trainingType,
+            userData: resolvedUserData,
+          })
+        : null;
+      return {
+        session,
+        label: trainingType?.label ?? 'Unknown training type',
+        durationMinutes: Number.isFinite(Number(session.duration))
+          ? Number(session.duration)
+          : 0,
+        calories,
+        epocCalories: Number(epoc?.totalCalories) || 0,
+        isMissingType: !trainingType,
+      };
+    },
+    [epocEnabled, resolvedTypes, resolvedUserData]
+  );
+
+  const handleOpenLiveHeartRate = useCallback(
+    () => onOpenLiveHeartRate?.('training'),
+    [onOpenLiveHeartRate]
   );
 
   return (
@@ -79,16 +83,15 @@ export const WorkoutHubScreen = memo(function WorkoutHubScreen({
       emptyTitle="Add Training Session"
       emptyDescription="Track your strength training"
       missingTypeWarning="Training type removed; consider replacing this session."
-      items={items}
+      sessions={resolvedSessions}
+      resolveSessionItem={resolveSessionItem}
       userData={resolvedUserData}
       heartRateProfile={store.heartRateProfile}
       onOpenInfo={onOpenTrainingInfo}
       onAddSession={onAddTrainingSession}
       onEditSession={onEditTrainingSession}
       onRemoveSession={onRemoveTrainingSession}
-      onOpenLiveHeartRate={
-        onOpenLiveHeartRate ? () => onOpenLiveHeartRate('training') : null
-      }
+      onOpenLiveHeartRate={onOpenLiveHeartRate ? handleOpenLiveHeartRate : null}
       onOpenFavourites={onOpenTrainingFavourites}
     />
   );

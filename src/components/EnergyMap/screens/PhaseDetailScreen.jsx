@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { memo, useCallback, useMemo } from 'react';
 import {
   ChevronLeft,
   Plus,
@@ -22,23 +22,33 @@ import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
 import { isHeartRateTrackingEnabled } from '../../../constants/health/heartRate';
 
+const LONG_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+});
+
+const SHORT_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+});
+
 const formatDate = (dateStr) => {
   if (!dateStr) return '';
   const date = new Date(dateStr + 'T00:00:00Z');
-  return date.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
+  return LONG_DATE_FORMATTER.format(date);
 };
 
 const formatDateShort = (dateStr) => {
   if (!dateStr) return '';
   const date = new Date(dateStr + 'T00:00:00Z');
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return SHORT_DATE_FORMATTER.format(date);
 };
 
-const CalendarHeatmap = ({ calendarData, onDateClick }) => {
+const CalendarHeatmap = memo(function CalendarHeatmap({
+  calendarData,
+  onDateClick,
+}) {
   // Group by weeks
   const weeks = useMemo(() => {
     const weekArray = [];
@@ -147,9 +157,13 @@ const CalendarHeatmap = ({ calendarData, onDateClick }) => {
       </div>
     </div>
   );
-};
+});
 
-const DailyLogCard = ({ log, nutritionTotals, onEdit }) => {
+const DailyLogCard = memo(function DailyLogCard({
+  log,
+  nutritionTotals,
+  onEdit,
+}) {
   const { energy } = useUnits();
   const hasWeightRef = Boolean(log.weightRef?.trim());
   const hasBodyFatRef = Boolean(log.bodyFatRef?.trim());
@@ -248,9 +262,9 @@ const DailyLogCard = ({ log, nutritionTotals, onEdit }) => {
         )}
     </button>
   );
-};
+});
 
-export const PhaseDetailScreen = ({
+export const PhaseDetailScreen = memo(function PhaseDetailScreen({
   phase,
   weightEntries,
   nutritionData,
@@ -259,7 +273,7 @@ export const PhaseDetailScreen = ({
   onEditLog,
   onArchive,
   onDelete,
-}) => {
+}) {
   const store = useEnergyMapStore(
     (state) => ({
       weightEntries: state.weightEntries ?? [],
@@ -317,13 +331,16 @@ export const PhaseDetailScreen = ({
   };
   const isActive = phase.status === 'active';
 
-  const handleCalendarDateClick = (date, existingLog) => {
-    if (existingLog) {
-      onEditLog(existingLog);
-    } else {
-      onAddLog(date);
-    }
-  };
+  const handleCalendarDateClick = useCallback(
+    (date, existingLog) => {
+      if (existingLog) {
+        onEditLog(existingLog);
+      } else {
+        onAddLog(date);
+      }
+    },
+    [onAddLog, onEditLog]
+  );
 
   const currentDay = useMemo(() => {
     if (!phase.startDate) return 1;
@@ -538,4 +555,4 @@ export const PhaseDetailScreen = ({
       )}
     </div>
   );
-};
+});

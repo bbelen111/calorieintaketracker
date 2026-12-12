@@ -63,6 +63,7 @@ import {
 } from '../../constants/navigation/screens';
 import { AppHeader } from './common/AppHeader';
 import { InAppNotificationBanner } from './common/InAppNotificationBanner';
+import { TabDrillContainer } from './common/TabDrillContainer';
 import { LogbookScreen } from './screens/LogbookScreen';
 import { TrackerScreen } from './screens/TrackerScreen';
 import { HomeScreen } from './screens/HomeScreen';
@@ -814,8 +815,16 @@ export const EnergyMapCalculator = () => {
   // Phase-related state
   const [phaseDraft, setPhaseDraft] = useState(createDefaultPhaseDraft);
   const [phaseError, setPhaseError] = useState('');
-  const [selectedPhase, setSelectedPhase] = useState(null);
+  const [selectedPhaseId, setSelectedPhaseId] = useState(null);
   const [activeActivityHub, setActiveActivityHub] = useState(null);
+
+  const selectedPhase = useMemo(
+    () =>
+      selectedPhaseId == null
+        ? null
+        : (phases.find((phase) => phase.id === selectedPhaseId) ?? null),
+    [phases, selectedPhaseId]
+  );
 
   const setPhaseDraftField = useCallback((field, value) => {
     setPhaseDraft((prev) => ({ ...prev, [field]: value }));
@@ -4773,11 +4782,11 @@ export const EnergyMapCalculator = () => {
   );
 
   const handlePhaseClick = useCallback((phase) => {
-    setSelectedPhase(phase);
+    setSelectedPhaseId(phase?.id ?? null);
   }, []);
 
   const handleBackToLogbook = useCallback(() => {
-    setSelectedPhase(null);
+    setSelectedPhaseId(null);
   }, []);
 
   // --- Home hero shortcuts (pill + two tiles) ---
@@ -4801,14 +4810,14 @@ export const EnergyMapCalculator = () => {
     const match = allPhases.find((phase) => phase.status === 'active') ?? null;
     goToScreen(logbookIndex);
     if (match) {
-      setSelectedPhase(match);
+      setSelectedPhaseId(match.id);
     }
   }, [goToScreen, logbookIndex]);
 
   // Home's "Start a phase": go to the Logbook list (leaving any open phase
   // detail), where phases are created.
   const openLogbookFromHome = useCallback(() => {
-    setSelectedPhase(null);
+    setSelectedPhaseId(null);
     goToScreen(logbookIndex);
   }, [goToScreen, logbookIndex]);
 
@@ -4830,6 +4839,10 @@ export const EnergyMapCalculator = () => {
   const handleBackToActivity = useCallback(() => {
     setActiveActivityHub(null);
   }, []);
+
+  const openStepsHub = useCallback(() => setActiveActivityHub('steps'), []);
+  const openWorkoutHub = useCallback(() => setActiveActivityHub('workout'), []);
+  const openCardioHub = useCallback(() => setActiveActivityHub('cardio'), []);
 
   const openTrainingFavouritesFromHub = useCallback(() => {
     setEditingTrainingSessionId(null);
@@ -4904,7 +4917,7 @@ export const EnergyMapCalculator = () => {
             null;
           goToScreen(logbookIndex);
           if (match) {
-            setSelectedPhase(match);
+            setSelectedPhaseId(match.id);
           }
           break;
         }
@@ -5123,6 +5136,11 @@ export const EnergyMapCalculator = () => {
     ]
   );
 
+  const handleExportPhaseCsv = useCallback(
+    () => handleExportPhase('csv'),
+    [handleExportPhase]
+  );
+
   // Phase archive/delete handlers
   const handleArchivePhase = useCallback(() => {
     if (!selectedPhase) return;
@@ -5135,7 +5153,7 @@ export const EnergyMapCalculator = () => {
     setConfirmActionTone('success');
     setConfirmActionCallback(() => () => {
       archivePhase(selectedPhase.id);
-      setSelectedPhase(null);
+      setSelectedPhaseId(null);
     });
     confirmActionModal.open();
   }, [selectedPhase, archivePhase, confirmActionModal]);
@@ -5151,7 +5169,7 @@ export const EnergyMapCalculator = () => {
     setConfirmActionTone('danger');
     setConfirmActionCallback(() => () => {
       deletePhase(selectedPhase.id);
-      setSelectedPhase(null);
+      setSelectedPhaseId(null);
     });
     confirmActionModal.open();
   }, [selectedPhase, deletePhase, confirmActionModal]);
@@ -5188,7 +5206,7 @@ export const EnergyMapCalculator = () => {
         const applied = await importUserData(data);
         if (applied) {
           // A phase opened from the old Logbook would be a dangling copy.
-          setSelectedPhase(null);
+          setSelectedPhaseId(null);
         }
         onResult?.(applied);
       });
@@ -5217,16 +5235,6 @@ export const EnergyMapCalculator = () => {
       setPhaseError('');
     }
   }, [phaseCreationModal.isClosing, phaseCreationModal.isOpen]);
-
-  // Sync selectedPhase with phases array to keep it up-to-date
-  useEffect(() => {
-    if (selectedPhase) {
-      const updatedPhase = phases.find((p) => p.id === selectedPhase.id);
-      if (updatedPhase) {
-        setSelectedPhase(updatedPhase);
-      }
-    }
-  }, [phases, selectedPhase?.id, selectedPhase]);
 
   useEffect(() => {
     if (!cardioModal.isOpen && !cardioModal.isClosing) {
@@ -5290,6 +5298,87 @@ export const EnergyMapCalculator = () => {
   const showTrainingFavouritesButton =
     editingTrainingSessionId == null && !trainingFavouriteEditorModal.isOpen;
 
+  const activityHubContent = useMemo(() => {
+    if (activeActivityHub === 'steps') {
+      return (
+        <StepsHubScreen
+          userData={userData}
+          stepEntries={stepEntries}
+          stepGoal={userData.stepGoal}
+          liveStepData={liveStepData}
+          healthConnectStatus={healthConnect.status}
+          healthConnectLoading={healthConnect.isLoading}
+          onConnectHealth={healthConnect.connect}
+          onRefreshSteps={healthConnect.refresh}
+          onOpenStepTracker={openStepTracker}
+          onOpenCalorieMap={calorieMapModal.open}
+          onOpenStepsInfo={stepsInfoModal.open}
+          onOpenStepGoalPicker={openStepGoalPicker}
+        />
+      );
+    }
+    if (activeActivityHub === 'workout') {
+      return (
+        <WorkoutHubScreen
+          userData={userData}
+          trainingSessions={trainingSessions}
+          trainingTypes={trainingTypes}
+          onAddTrainingSession={handleTrainingDayClick}
+          onEditTrainingSession={handleEditTrainingSession}
+          onRemoveTrainingSession={handleRemoveTrainingSession}
+          onOpenTrainingInfo={trainingInfoModal.open}
+          onOpenLiveHeartRate={openLiveHeartRate}
+          onOpenTrainingFavourites={openTrainingFavouritesFromHub}
+        />
+      );
+    }
+    if (activeActivityHub === 'cardio') {
+      return (
+        <CardioHubScreen
+          userData={userData}
+          cardioSessions={userData.cardioSessions}
+          cardioTypes={cardioTypes}
+          calculateCardioCalories={calculateCardioSessionCalories}
+          onAddCardioSession={openCardioModal}
+          onEditCardioSession={handleEditCardioSession}
+          onRemoveCardioSession={handleRemoveCardioSession}
+          onOpenCardioInfo={cardioInfoModal.open}
+          onOpenLiveHeartRate={openLiveHeartRate}
+          onOpenCardioFavourites={openCardioFavouritesFromHub}
+        />
+      );
+    }
+    return null;
+  }, [
+    activeActivityHub,
+    calculateCardioSessionCalories,
+    calorieMapModal.open,
+    cardioInfoModal.open,
+    cardioTypes,
+    handleEditCardioSession,
+    handleEditTrainingSession,
+    handleRemoveCardioSession,
+    handleRemoveTrainingSession,
+    handleTrainingDayClick,
+    healthConnect.connect,
+    healthConnect.isLoading,
+    healthConnect.refresh,
+    healthConnect.status,
+    liveStepData,
+    openCardioFavouritesFromHub,
+    openCardioModal,
+    openLiveHeartRate,
+    openStepGoalPicker,
+    openStepTracker,
+    openTrainingFavouritesFromHub,
+    stepEntries,
+    stepsInfoModal.open,
+    trainingInfoModal.open,
+    trainingSessions,
+    trainingTypes,
+    userData,
+  ]);
+
   if (!isLoaded) {
     return (
       <div
@@ -5312,55 +5401,34 @@ export const EnergyMapCalculator = () => {
   // One entry per screen; the carousel renders them in the user's order.
   const screenContent = {
     [SCREEN_KEYS.LOGBOOK]: (
-      <div className="relative overflow-hidden">
-        <AnimatePresence mode="wait" initial={false}>
-          {selectedPhase ? (
-            <motion.div
-              key="phase-detail"
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              transition={{
-                duration: 0.25,
-                ease: [0.4, 0, 0.2, 1],
-              }}
-            >
-              <PhaseDetailScreen
-                phase={selectedPhase}
-                weightEntries={weightEntries}
-                nutritionData={nutritionData}
-                onBack={handleBackToLogbook}
-                onAddLog={openDailyLogModal}
-                onEditLog={openEditDailyLogModal}
-                // onViewInsights removed
-                onExport={() => handleExportPhase('csv')}
-                onArchive={handleArchivePhase}
-                onDelete={handleDeletePhase}
-              />
-            </motion.div>
-          ) : (
-            <motion.div
-              key="logbook"
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              transition={{
-                duration: 0.25,
-                ease: [0.4, 0, 0.2, 1],
-              }}
-            >
-              <LogbookScreen
-                phases={phases}
-                weightEntries={weightEntries}
-                nutritionData={nutritionData}
-                onCreatePhase={openPhaseCreationModal}
-                onPhaseClick={handlePhaseClick}
-                onOpenDayLedger={dayLedgerListModal.open}
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+      <TabDrillContainer
+        isDetail={Boolean(selectedPhase)}
+        viewKey={selectedPhase ? `phase-detail-${selectedPhase.id}` : 'logbook'}
+      >
+        {selectedPhase ? (
+          <PhaseDetailScreen
+            phase={selectedPhase}
+            weightEntries={weightEntries}
+            nutritionData={nutritionData}
+            onBack={handleBackToLogbook}
+            onAddLog={openDailyLogModal}
+            onEditLog={openEditDailyLogModal}
+            // onViewInsights removed
+            onExport={handleExportPhaseCsv}
+            onArchive={handleArchivePhase}
+            onDelete={handleDeletePhase}
+          />
+        ) : (
+          <LogbookScreen
+            phases={phases}
+            weightEntries={weightEntries}
+            nutritionData={nutritionData}
+            onCreatePhase={openPhaseCreationModal}
+            onPhaseClick={handlePhaseClick}
+            onOpenDayLedger={dayLedgerListModal.open}
+          />
+        )}
+      </TabDrillContainer>
     ),
     [SCREEN_KEYS.TRACKER]: (
       <TrackerScreen
@@ -5420,49 +5488,7 @@ export const EnergyMapCalculator = () => {
         userData={userData}
         activeHub={activeActivityHub}
         onBack={handleBackToActivity}
-        hubContent={
-          activeActivityHub === 'steps' ? (
-            <StepsHubScreen
-              userData={userData}
-              stepEntries={stepEntries}
-              stepGoal={userData.stepGoal}
-              liveStepData={liveStepData}
-              healthConnectStatus={healthConnect.status}
-              healthConnectLoading={healthConnect.isLoading}
-              onConnectHealth={healthConnect.connect}
-              onRefreshSteps={healthConnect.refresh}
-              onOpenStepTracker={openStepTracker}
-              onOpenCalorieMap={calorieMapModal.open}
-              onOpenStepsInfo={stepsInfoModal.open}
-              onOpenStepGoalPicker={openStepGoalPicker}
-            />
-          ) : activeActivityHub === 'workout' ? (
-            <WorkoutHubScreen
-              userData={userData}
-              trainingSessions={trainingSessions}
-              trainingTypes={trainingTypes}
-              onAddTrainingSession={handleTrainingDayClick}
-              onEditTrainingSession={handleEditTrainingSession}
-              onRemoveTrainingSession={handleRemoveTrainingSession}
-              onOpenTrainingInfo={trainingInfoModal.open}
-              onOpenLiveHeartRate={openLiveHeartRate}
-              onOpenTrainingFavourites={openTrainingFavouritesFromHub}
-            />
-          ) : activeActivityHub === 'cardio' ? (
-            <CardioHubScreen
-              userData={userData}
-              cardioSessions={userData.cardioSessions}
-              cardioTypes={cardioTypes}
-              calculateCardioCalories={calculateCardioSessionCalories}
-              onAddCardioSession={openCardioModal}
-              onEditCardioSession={handleEditCardioSession}
-              onRemoveCardioSession={handleRemoveCardioSession}
-              onOpenCardioInfo={cardioInfoModal.open}
-              onOpenLiveHeartRate={openLiveHeartRate}
-              onOpenCardioFavourites={openCardioFavouritesFromHub}
-            />
-          ) : null
-        }
+        hubContent={activityHubContent}
         isLiveStepsTarget={effectiveCalorieTargetType === 'live_steps'}
         liveStepData={liveStepData}
         healthConnectStatus={healthConnect.status}
@@ -5473,9 +5499,9 @@ export const EnergyMapCalculator = () => {
         onOpenBreakdown={openCalorieBreakdown}
         onOpenStepTracker={openStepTracker}
         onOpenCalorieMap={calorieMapModal.open}
-        onOpenStepsHub={() => setActiveActivityHub('steps')}
-        onOpenWorkoutHub={() => setActiveActivityHub('workout')}
-        onOpenCardioHub={() => setActiveActivityHub('cardio')}
+        onOpenStepsHub={openStepsHub}
+        onOpenWorkoutHub={openWorkoutHub}
+        onOpenCardioHub={openCardioHub}
         onAddTrainingSession={handleTrainingDayClick}
         onAddCardioSession={openCardioModal}
         onOpenActivitySettings={openActivitySettingsFromActivity}

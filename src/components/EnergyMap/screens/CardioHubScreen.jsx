@@ -1,4 +1,4 @@
-import React, { memo, useMemo } from 'react';
+import React, { memo, useCallback } from 'react';
 import { Heart } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
@@ -37,40 +37,38 @@ export const CardioHubScreen = memo(function CardioHubScreen({
   const resolvedTypes = cardioTypes ?? store.cardioTypes;
   const epocEnabled = resolvedUserData?.epocEnabled ?? true;
 
-  const items = useMemo(
-    () =>
-      resolvedSessions.map((session) => {
-        const cardioType = resolvedTypes[session.type];
-        const calories =
-          typeof calculateCardioCalories === 'function'
-            ? calculateCardioCalories(session)
-            : 0;
-        const epoc = epocEnabled
-          ? resolveCardioSessionEpoc({
-              session,
-              exerciseCalories: calories,
-              cardioType,
-              userData: resolvedUserData,
-            })
-          : null;
-        return {
-          session,
-          label: cardioType?.label ?? 'Unknown cardio type',
-          durationMinutes: Number.isFinite(Number(session.duration))
-            ? Number(session.duration)
-            : 0,
-          calories,
-          epocCalories: Number(epoc?.totalCalories) || 0,
-          isMissingType: !cardioType,
-        };
-      }),
-    [
-      calculateCardioCalories,
-      epocEnabled,
-      resolvedSessions,
-      resolvedTypes,
-      resolvedUserData,
-    ]
+  const resolveSessionItem = useCallback(
+    (session) => {
+      const cardioType = resolvedTypes[session.type];
+      const calories =
+        typeof calculateCardioCalories === 'function'
+          ? calculateCardioCalories(session)
+          : 0;
+      const epoc = epocEnabled
+        ? resolveCardioSessionEpoc({
+            session,
+            exerciseCalories: calories,
+            cardioType,
+            userData: resolvedUserData,
+          })
+        : null;
+      return {
+        session,
+        label: cardioType?.label ?? 'Unknown cardio type',
+        durationMinutes: Number.isFinite(Number(session.duration))
+          ? Number(session.duration)
+          : 0,
+        calories,
+        epocCalories: Number(epoc?.totalCalories) || 0,
+        isMissingType: !cardioType,
+      };
+    },
+    [calculateCardioCalories, epocEnabled, resolvedTypes, resolvedUserData]
+  );
+
+  const handleOpenLiveHeartRate = useCallback(
+    () => onOpenLiveHeartRate?.('cardio'),
+    [onOpenLiveHeartRate]
   );
 
   return (
@@ -84,16 +82,15 @@ export const CardioHubScreen = memo(function CardioHubScreen({
       emptyTitle="Add Cardio Session"
       emptyDescription="Track your cardio activities"
       missingTypeWarning="Cardio type removed; consider replacing this session."
-      items={items}
+      sessions={resolvedSessions}
+      resolveSessionItem={resolveSessionItem}
       userData={resolvedUserData}
       heartRateProfile={store.heartRateProfile}
       onOpenInfo={onOpenCardioInfo}
       onAddSession={onAddCardioSession}
       onEditSession={onEditCardioSession}
       onRemoveSession={onRemoveCardioSession}
-      onOpenLiveHeartRate={
-        onOpenLiveHeartRate ? () => onOpenLiveHeartRate('cardio') : null
-      }
+      onOpenLiveHeartRate={onOpenLiveHeartRate ? handleOpenLiveHeartRate : null}
       onOpenFavourites={onOpenCardioFavourites}
     />
   );

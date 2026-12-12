@@ -54,14 +54,16 @@ const getPhaseStatusBadge = (status) => {
   }
 };
 
+const LONG_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+});
+
 const formatDate = (dateStr) => {
   if (!dateStr) return '';
   const date = new Date(dateStr + 'T00:00:00Z');
-  return date.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
+  return LONG_DATE_FORMATTER.format(date);
 };
 
 const calculatePhaseDays = (startDate, endDate) => {
@@ -80,7 +82,7 @@ const calculateCurrentDay = (startDate) => {
   return diffDays;
 };
 
-const PhaseCard = ({ phase, onPhaseClick }) => {
+const PhaseCard = memo(function PhaseCard({ phase, onPhaseClick }) {
   const { bodyWeight, energy } = useUnits();
   const goal = goals[phase.goalType] || goals.maintenance;
   // Helper for goal badge color classes
@@ -182,7 +184,7 @@ const PhaseCard = ({ phase, onPhaseClick }) => {
       </div>
     </button>
   );
-};
+});
 
 const formatStripDay = (dateKey) =>
   formatDate(dateKey).replace(/,\s*\d{4}$/, '');
@@ -246,7 +248,12 @@ const LedgerAverageRow = ({ label, value }) => {
  * signature element. All numbers come from `buildDayLedgerCardSummary` -
  * read-only snapshot projections; an unlogged day is a gap, never a zero.
  */
-const DayLedgerCard = ({ dailySnapshots, selectedGoal, tolerance, onOpen }) => {
+const DayLedgerCard = memo(function DayLedgerCard({
+  dailySnapshots,
+  selectedGoal,
+  tolerance,
+  onOpen,
+}) {
   const units = useUnits();
   const summary = useMemo(
     () =>
@@ -417,7 +424,7 @@ const DayLedgerCard = ({ dailySnapshots, selectedGoal, tolerance, onOpen }) => {
       </button>
     </div>
   );
-};
+});
 
 // Memoized: the orchestrator's local state churn (modal opens, drafts,
 // pickers) re-renders its whole tree; the carousel screens receive stable

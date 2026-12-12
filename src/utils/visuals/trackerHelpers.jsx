@@ -227,6 +227,13 @@ export const formatWeeklyRate = (
 // Date / data-age helpers
 // ---------------------------------------------------------------------------
 
+const PANEL_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+});
+
 /**
  * Format a YYYY-MM-DD date string into a rich long date
  * (e.g. "Thu, 1 Jan 2026"). Used by the tracker selection card and the
@@ -235,12 +242,7 @@ export const formatWeeklyRate = (
  */
 export const formatPanelDate = (dateStr) => {
   const date = new Date(dateStr + 'T00:00:00Z');
-  return date.toLocaleDateString('en-US', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
+  return PANEL_DATE_FORMATTER.format(date);
 };
 
 /**

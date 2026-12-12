@@ -572,4 +572,39 @@ describe('ActivityScreen', () => {
       ).getByText('Last: Running · 10d ago')
     ).toBeInTheDocument();
   });
+
+  it('uses directional drill animations when entering and exiting an Activity hub', () => {
+    const { container, rerender } = renderActivityScreen();
+
+    let drillWrapper = container.querySelector('[data-drill-direction]');
+    expect(drillWrapper).toHaveAttribute('data-drill-direction', 'none');
+    expect(drillWrapper).not.toHaveClass('tab-drill-forward');
+    expect(drillWrapper).not.toHaveClass('tab-drill-back');
+
+    rerender(
+      <ActivityScreen
+        healthConnectStatus={HealthConnectStatus.UNAVAILABLE}
+        activeHub="workout"
+        hubContent={<div>Workout Hub</div>}
+        onBack={vi.fn()}
+      />
+    );
+
+    drillWrapper = container.querySelector('[data-drill-direction]');
+    expect(drillWrapper).toHaveAttribute('data-drill-direction', 'forward');
+    expect(drillWrapper).toHaveClass('tab-drill-forward');
+
+    rerender(
+      <ActivityScreen
+        healthConnectStatus={HealthConnectStatus.UNAVAILABLE}
+        activeHub={null}
+        hubContent={null}
+        onBack={vi.fn()}
+      />
+    );
+
+    drillWrapper = container.querySelector('[data-drill-direction]');
+    expect(drillWrapper).toHaveAttribute('data-drill-direction', 'back');
+    expect(drillWrapper).toHaveClass('tab-drill-back');
+  });
 });

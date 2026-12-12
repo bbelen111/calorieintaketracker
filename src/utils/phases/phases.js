@@ -11,6 +11,14 @@ import {
   computeNutrientCoverage,
 } from '../../constants/nutrients/nutrients.js';
 
+const EMPTY_ARRAY = Object.freeze([]);
+const phaseMetricsCache = new WeakMap();
+const phaseCalendarCache = new WeakMap();
+
+const arrayMatchesOrBothEmpty = (a, b) =>
+  a === b ||
+  (Array.isArray(a) && a.length === 0 && Array.isArray(b) && b.length === 0);
+
 const EMPTY_NUTRITION_TOTALS = {
   calories: 0,
   protein: 0,
@@ -96,9 +104,9 @@ export const getNutritionTotalsForDate = (nutritionData = {}, dateKey) => {
  */
 export const calculatePhaseMetrics = (
   phase,
-  weightEntries = [],
+  weightEntries = EMPTY_ARRAY,
   nutritionData = {},
-  heartRateEntries = []
+  heartRateEntries = EMPTY_ARRAY
 ) => {
   if (!phase || !phase.dailyLogs) {
     return {
@@ -121,70 +129,70 @@ export const calculatePhaseMetrics = (
     };
   }
 
+  const todayKey = phase.endDate ? null : formatDateKeyUtc(new Date());
+  const cached = phaseMetricsCache.get(phase);
+  if (
+    cached &&
+    cached.todayKey === todayKey &&
+    cached.nutritionData === nutritionData &&
+    arrayMatchesOrBothEmpty(cached.weightEntries, weightEntries) &&
+    arrayMatchesOrBothEmpty(cached.heartRateEntries, heartRateEntries)
+  ) {
+    return cached.result;
+  }
+
   const logs = Object.values(phase.dailyLogs);
   const activeDays = logs.length;
 
-  const nutritionTotals = logs.reduce(
-    (acc, log) => {
-      const nutritionRef = log?.nutritionRef;
-      if (!hasNutritionEntriesForDate(nutritionData, nutritionRef)) {
-        return acc;
-      }
+  let totalCalories = 0;
+  let totalProtein = 0;
+  let totalCarbs = 0;
+  let totalFats = 0;
+  let nutritionDays = 0;
+  const nutrientTotals = {};
+  const nutrientDays = {};
 
-      const totals = getNutritionTotalsForDate(nutritionData, nutritionRef);
-      const next = {
-        ...acc,
-        calories: acc.calories + totals.calories,
-        protein: acc.protein + totals.protein,
-        carbs: acc.carbs + totals.carbs,
-        fats: acc.fats + totals.fats,
-        days: acc.days + 1,
-      };
-
-      // Per-nutrient averages use only the days where that nutrient was
-      // actually logged (untracked nulls never dilute the average).
-      NUTRIENT_KEYS.forEach((key) => {
-        if (totals[key] != null) {
-          next[`${key}Total`] = (acc[`${key}Total`] || 0) + totals[key];
-          next[`${key}Days`] = (acc[`${key}Days`] || 0) + 1;
-        }
-      });
-
-      return next;
-    },
-    {
-      calories: 0,
-      protein: 0,
-      carbs: 0,
-      fats: 0,
-      days: 0,
+  for (const log of logs) {
+    const nutritionRef = log?.nutritionRef;
+    if (!hasNutritionEntriesForDate(nutritionData, nutritionRef)) {
+      continue;
     }
-  );
 
-  const nutritionDays = nutritionTotals.days;
-  const avgCalories =
-    nutritionDays > 0 ? nutritionTotals.calories / nutritionDays : 0;
-  const avgProtein =
-    nutritionDays > 0 ? nutritionTotals.protein / nutritionDays : 0;
-  const avgCarbs =
-    nutritionDays > 0 ? nutritionTotals.carbs / nutritionDays : 0;
-  const avgFats = nutritionDays > 0 ? nutritionTotals.fats / nutritionDays : 0;
+    const totals = getNutritionTotalsForDate(nutritionData, nutritionRef);
+    totalCalories += totals.calories;
+    totalProtein += totals.protein;
+    totalCarbs += totals.carbs;
+    totalFats += totals.fats;
+    nutritionDays += 1;
+
+    // Per-nutrient averages use only the days where that nutrient was
+    // actually logged (untracked nulls never dilute the average).
+    for (const key of NUTRIENT_KEYS) {
+      if (totals[key] != null) {
+        nutrientTotals[key] = (nutrientTotals[key] || 0) + totals[key];
+        nutrientDays[key] = (nutrientDays[key] || 0) + 1;
+      }
+    }
+  }
+
+  const avgCalories = nutritionDays > 0 ? totalCalories / nutritionDays : 0;
+  const avgProtein = nutritionDays > 0 ? totalProtein / nutritionDays : 0;
+  const avgCarbs = nutritionDays > 0 ? totalCarbs / nutritionDays : 0;
+  const avgFats = nutritionDays > 0 ? totalFats / nutritionDays : 0;
 
   const avgFiber =
-    nutritionTotals.fiberDays > 0
-      ? nutritionTotals.fiberTotal / nutritionTotals.fiberDays
-      : null;
+    nutrientDays.fiber > 0 ? nutrientTotals.fiber / nutrientDays.fiber : null;
   const avgSodium =
-    nutritionTotals.sodiumDays > 0
-      ? nutritionTotals.sodiumTotal / nutritionTotals.sodiumDays
+    nutrientDays.sodium > 0
+      ? nutrientTotals.sodium / nutrientDays.sodium
       : null;
   const avgSaturatedFats =
-    nutritionTotals.saturatedFatsDays > 0
-      ? nutritionTotals.saturatedFatsTotal / nutritionTotals.saturatedFatsDays
+    nutrientDays.saturatedFats > 0
+      ? nutrientTotals.saturatedFats / nutrientDays.saturatedFats
       : null;
   const avgSugars =
-    nutritionTotals.sugarsDays > 0
-      ? nutritionTotals.sugarsTotal / nutritionTotals.sugarsDays
+    nutrientDays.sugars > 0
+      ? nutrientTotals.sugars / nutrientDays.sugars
       : null;
 
   const avgSteps = 0;
@@ -203,10 +211,10 @@ export const calculatePhaseMetrics = (
 
   // Calculate weight change using referenced weight entries
   const phaseWeightEntries = weightEntries.filter((entry) => {
-    const entryDate = new Date(entry.date + 'T00:00:00Z');
-    const isAfterStart = entryDate >= startDate;
-    const isBeforeEnd = phase.endDate ? entryDate <= endDate : true;
-    return isAfterStart && isBeforeEnd;
+    const entryDate = entry?.date;
+    if (typeof entryDate !== 'string') return false;
+    if (entryDate < phase.startDate) return false;
+    return phase.endDate ? entryDate <= phase.endDate : true;
   });
 
   let weightChange = 0;
@@ -239,7 +247,7 @@ export const calculatePhaseMetrics = (
     avgWeeklyRate = 0;
   }
 
-  return {
+  const result = {
     totalDays,
     activeDays,
     avgCalories,
@@ -258,6 +266,16 @@ export const calculatePhaseMetrics = (
     completionRate,
     ...calculatePhaseRestingHeartRate(phase, heartRateEntries),
   };
+
+  phaseMetricsCache.set(phase, {
+    weightEntries,
+    nutritionData,
+    heartRateEntries,
+    todayKey,
+    result,
+  });
+
+  return result;
 };
 
 /**
@@ -314,6 +332,16 @@ export const getPhaseCalendarData = (phase, nutritionData = null) => {
     return [];
   }
 
+  const todayKey = phase.endDate ? null : formatDateKeyUtc(new Date());
+  const cached = phaseCalendarCache.get(phase);
+  if (
+    cached &&
+    cached.todayKey === todayKey &&
+    cached.nutritionData === nutritionData
+  ) {
+    return cached.result;
+  }
+
   const startDate = new Date(phase.startDate + 'T00:00:00Z');
   const endDate = phase.endDate
     ? new Date(phase.endDate + 'T00:00:00Z')
@@ -359,6 +387,12 @@ export const getPhaseCalendarData = (phase, nutritionData = null) => {
 
     currentDate.setDate(currentDate.getDate() + 1);
   }
+
+  phaseCalendarCache.set(phase, {
+    nutritionData,
+    todayKey,
+    result: calendar,
+  });
 
   return calendar;
 };
