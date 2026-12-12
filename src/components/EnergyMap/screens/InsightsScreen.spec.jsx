@@ -113,9 +113,17 @@ describe('InsightsScreen body composition empty states', () => {
     expect(screen.queryByText('On track with goal')).not.toBeInTheDocument();
   });
 
-  it('renders BMI instead of the body fat card when tracking is off', () => {
+  it('renders BMI inside Body & Composition without Body Fat or FFMI when tracking is off', () => {
     const onOpenBmiInfo = vi.fn();
     renderScreen({ bodyFatTrackingEnabled: false, onOpenBmiInfo });
+
+    const bodyCompHeading = screen.getByRole('heading', {
+      name: 'Body & Composition',
+    });
+    const weightHeading = screen.getByRole('heading', { name: 'Weight' });
+    expect(bodyCompHeading.closest('.bg-surface')).toBe(
+      weightHeading.closest('.bg-surface')
+    );
 
     expect(screen.getByText('BMI')).toBeInTheDocument();
     expect(screen.queryByText('FFMI')).not.toBeInTheDocument();
@@ -126,39 +134,95 @@ describe('InsightsScreen body composition empty states', () => {
       screen.queryByText('No body fat readings yet')
     ).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Body Composition/i }));
+    fireEvent.click(screen.getByRole('button', { name: /\bBMI\b/i }));
     expect(onOpenBmiInfo).toHaveBeenCalledTimes(1);
   });
 
-  it('separates Weight, Body Fat, and Body Composition (BMI & FFMI split) into dedicated cards', () => {
+  it('groups Weight, Body Fat, and BMI/FFMI into the Body & Composition card', () => {
+    const onOpenWeightTracker = vi.fn();
+    const onOpenBodyFatTracker = vi.fn();
     const onOpenBmiInfo = vi.fn();
     const onOpenFfmiInfo = vi.fn();
-    renderScreen({ onOpenBmiInfo, onOpenFfmiInfo });
-
-    const weightHeading = screen.getByRole('heading', { name: 'Weight' });
-    const bodyFatHeading = screen.getByRole('heading', { name: 'Body Fat' });
-    const bodyCompHeading = screen.getByRole('heading', {
-      name: 'Body Composition',
+    renderScreen({
+      onOpenWeightTracker,
+      onOpenBodyFatTracker,
+      onOpenBmiInfo,
+      onOpenFfmiInfo,
     });
 
-    const weightCard = weightHeading.closest('.bg-surface');
-    const bodyFatCard = bodyFatHeading.closest('.bg-surface');
-    const bodyCompCard = bodyCompHeading.closest('.bg-surface');
-
-    expect(weightCard).not.toBeNull();
-    expect(bodyFatCard).not.toBeNull();
-    expect(bodyCompCard).not.toBeNull();
-    expect(weightCard).not.toBe(bodyCompCard);
-    expect(bodyFatCard).not.toBe(bodyCompCard);
-    expect(bodyCompCard.querySelector('.bg-surface-highlight\\/50')).toBeNull();
-
+    const bodyCompHeading = screen.getByRole('heading', {
+      name: 'Body & Composition',
+    });
+    const weightHeading = screen.getByRole('heading', { name: 'Weight' });
+    const bodyFatHeading = screen.getByRole('heading', { name: 'Body Fat' });
     const split = screen.getByTestId('body-composition-split');
+
+    const bodyCard = bodyCompHeading.closest('.bg-surface');
+    expect(bodyCard).not.toBeNull();
+    expect(weightHeading.closest('.bg-surface')).toBe(bodyCard);
+    expect(bodyFatHeading.closest('.bg-surface')).toBe(bodyCard);
+    expect(split.closest('.bg-surface')).toBe(bodyCard);
+    expect(bodyCard.querySelector('.bg-surface-highlight\\/50')).toBeNull();
+    expect(
+      bodyCard.querySelectorAll('.border-t.border-border\\/50').length
+    ).toBeGreaterThanOrEqual(2);
     expect(split.querySelector('.border-l.border-border\\/50')).not.toBeNull();
 
+    expect(screen.getByText('Tap to open weight tracker')).toBeInTheDocument();
+    expect(
+      screen.getByText('Tap to open body fat tracker')
+    ).toBeInTheDocument();
+
+    fireEvent.click(weightHeading.closest('button'));
+    fireEvent.click(bodyFatHeading.closest('button'));
     fireEvent.click(screen.getByRole('button', { name: /\bBMI\b/i }));
     fireEvent.click(screen.getByRole('button', { name: /\bFFMI\b/i }));
+    expect(onOpenWeightTracker).toHaveBeenCalledTimes(1);
+    expect(onOpenBodyFatTracker).toHaveBeenCalledTimes(1);
     expect(onOpenBmiInfo).toHaveBeenCalledTimes(1);
     expect(onOpenFfmiInfo).toHaveBeenCalledTimes(1);
+  });
+
+  it('pairs Adaptive Thermogenesis and Rolling Energy Balance in one headerless card with AT stat split and tap footers', () => {
+    const onOpenAdaptiveThermogenesis = vi.fn();
+    const onOpenRollingEnergyBalance = vi.fn();
+    renderScreen({
+      onOpenAdaptiveThermogenesis,
+      onOpenRollingEnergyBalance,
+    });
+
+    const bodyCard = screen
+      .getByRole('heading', { name: 'Body & Composition' })
+      .closest('.bg-surface');
+    const atHeading = screen.getByRole('heading', {
+      name: 'Adaptive Thermogenesis',
+    });
+    const rebHeading = screen.getByRole('heading', {
+      name: 'Rolling Energy Balance',
+    });
+
+    const energyCard = atHeading.closest('.bg-surface');
+    expect(energyCard).not.toBeNull();
+    expect(energyCard).not.toBe(bodyCard);
+    expect(rebHeading.closest('.bg-surface')).toBe(energyCard);
+    expect(energyCard.firstElementChild.contains(atHeading)).toBe(true);
+    expect(
+      energyCard.querySelector('.border-t.border-border\\/50')
+    ).not.toBeNull();
+
+    expect(
+      screen.getByText('Tap to view the full breakdown')
+    ).toBeInTheDocument();
+    expect(screen.getByText('Tap to learn more')).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Adaptive Thermogenesis/i })
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: /Rolling Energy Balance/i })
+    );
+    expect(onOpenAdaptiveThermogenesis).toHaveBeenCalledTimes(1);
+    expect(onOpenRollingEnergyBalance).toHaveBeenCalledTimes(1);
   });
 
   it('drops the resting heart rate card when heart rate tracking is off', () => {

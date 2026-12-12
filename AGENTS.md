@@ -606,11 +606,11 @@ confirmActionModal.open();
 
 ### Insights Screen Card Grammar
 
-`InsightsScreen` is a stack of `p-5 md:p-6` cards on the shared Insights grammar (30px `accent-blue` icon + bold title, `InsightHeadline` for a real number / `InsightStatus` for a word state, `CardStatSplit` for the two secondary readings, `accent-blue/80` footer + chevron):
-- **Weight** and **Body Fat** each render the shared `MeasurementTrendCard` (icon, headline, trend verdict + sparkline, footer action), so their empty / insufficient-data / full states stay structurally aligned; body fat is omitted when tracking is off.
-- **Body Composition** is its own card (20px `PersonStanding` heading, BMI + FFMI in a divided `CardStatSplit`, no oversized hero); metrics open the corresponding tracker or info sheet.
-- **Resting Heart Rate**, **Adaptive Thermogenesis** and **Rolling Energy Balance** use the same grammar; their stat rows are divided `CardStatMetric`s (value + unit, muted label) rather than boxed tiles. RHR is gated on `heartRateTrackingEnabled`.
-- Do not reintroduce a combined Weight/Body Fat snapshot card or per-card `StatTile` wrappers; new Insights cards follow this grammar and reuse `InsightHeadline` / `InsightStatus` / `CardStatSplit`.
+`InsightsScreen` groups its `p-5 md:p-6` sections into paired `bg-surface` cards on the shared Insights grammar (30px `accent-blue` icon + bold title, `InsightHeadline` for a real number / `InsightStatus` for a word state, `CardStatSplit` for two secondary readings, `accent-blue/80` footer + chevron):
+- **Body & Composition** card (`20px` `PersonStanding` header) stacks **Weight**, **Body Fat** (omitted when tracking is off), and the folded **BMI | FFMI** `CardStatSplit` strip (BMI-only when body fat tracking is off), separated by `border-t border-border/50` hairlines, preserving each row's `MeasurementTrendSection` layout and `"Tap to open..."` footer.
+- **Resting Heart Rate** remains a standalone card when `heartRateTrackingEnabled` is on, using `CardStatMetric`s (value + unit, muted label) rather than boxed tiles.
+- **Adaptive Thermogenesis** and **Rolling Energy Balance** are paired into a single headerless card separated by a `border-t border-border/50` hairline, keeping AT's `CardStatSplit` and both `"Tap to..."` footers.
+- Do not reintroduce per-card `StatTile` wrappers; new Insights cards follow this grammar and reuse `InsightHeadline` / `InsightStatus` / `CardStatSplit`.
 
 ### Screen Props Pattern
 
