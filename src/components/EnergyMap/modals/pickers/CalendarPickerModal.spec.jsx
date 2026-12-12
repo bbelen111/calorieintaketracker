@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getTodayDateKey } from '../../../../utils/data/dateKeys';
@@ -257,6 +257,20 @@ describe('CalendarPickerModal on-target indicators', () => {
     fireEvent.click(statsButton);
 
     expect(onOpenStats).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps Day Preview mounted hidden before selection with non-wrapping header badges', () => {
+    renderModal();
+
+    const tapToSelect = screen.getByText('Tap to select this day');
+    const previewButton = tapToSelect.closest('button');
+    expect(previewButton).toHaveAttribute('aria-hidden', 'true');
+    expect(previewButton).toHaveAttribute('tabindex', '-1');
+
+    const noEntriesBadge = within(previewButton).getByText('No entries');
+    const badgeRow = noEntriesBadge.closest('div');
+    expect(badgeRow).toHaveClass('flex-nowrap');
+    expect(badgeRow).not.toHaveClass('flex-wrap');
   });
 });
 

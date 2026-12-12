@@ -39,9 +39,9 @@ const DAY_INTAKE_TONE = {
 // Mirrors DayLedgerListModal's SummaryTile grammar (module-local there) so the
 // calendar picker's dual panel shares one design language with the ledger.
 const SummaryTile = ({ icon: Icon, label, children }) => (
-  <div className="bg-surface rounded-lg p-2 border border-border/60">
-    <p className="flex items-center gap-1 text-[11px] text-muted mb-0.5">
-      <Icon size={12} />
+  <div className="bg-surface rounded-lg p-2 border border-border/60 flex flex-col justify-center">
+    <p className="flex items-center gap-1 text-[11px] text-muted mb-0.5 truncate">
+      <Icon size={12} className="shrink-0" />
       {label}
     </p>
     {children}
@@ -229,7 +229,7 @@ const CalendarHeatmap = ({
 
       {/* Weeks - Auto height based on content density */}
       <div className="relative min-h-[260px]">
-        <AnimatePresence mode="wait">
+        <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={`${calendarData[0]?.date || 'empty'}`}
             initial={{ opacity: 0, x: slideDirection * 20 }}
@@ -723,7 +723,7 @@ export const CalendarPickerModal = ({
                 onClick={() => onOpenStats?.()}
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
-                className="px-3 py-2 bg-surface-highlight md:hover:bg-surface-highlight/80 text-foreground rounded-lg font-semibold transition-colors flex items-center justify-center gap-1.5 text-sm border border-border/60 focus-ring"
+                className="px-3 py-2 bg-surface-highlight md:hover:bg-surface-highlight/80 text-foreground rounded-xl font-semibold transition-colors flex items-center justify-center gap-1.5 text-sm border border-border/60 focus-ring"
               >
                 <ChartColumnBig
                   size={16}
@@ -739,7 +739,7 @@ export const CalendarPickerModal = ({
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
                 aria-label="Select today"
-                className="px-3 py-2 bg-primary md:hover:brightness-110 text-primary-foreground rounded-lg font-semibold transition-colors flex items-center justify-center gap-2 text-sm border border-transparent focus-ring"
+                className="px-3 py-2 bg-primary md:hover:brightness-110 text-primary-foreground rounded-xl font-semibold transition-colors flex items-center justify-center gap-2 text-sm border border-transparent focus-ring"
               >
                 <CalendarIcon size={16} />
                 Today
@@ -769,7 +769,7 @@ export const CalendarPickerModal = ({
                     setShowMonthPicker(!showMonthPicker);
                     setShowYearPicker(false);
                   }}
-                  className="text-foreground font-semibold text-xl md:hover:text-accent-blue transition-colors cursor-pointer underline underline-offset-4"
+                  className="text-foreground font-semibold text-xl md:hover:text-accent-blue transition-colors cursor-pointer underline underline-offset-4 whitespace-nowrap"
                 >
                   {monthNames[currentMonth]}
                 </button>
@@ -785,7 +785,7 @@ export const CalendarPickerModal = ({
                     setShowYearPicker(!showYearPicker);
                     setShowMonthPicker(false);
                   }}
-                  className="text-foreground font-semibold text-xl md:hover:text-accent-blue transition-colors cursor-pointer underline underline-offset-4"
+                  className="text-foreground font-semibold text-xl md:hover:text-accent-blue transition-colors cursor-pointer underline underline-offset-4 whitespace-nowrap"
                 >
                   {currentYear}
                 </button>
@@ -961,198 +961,198 @@ export const CalendarPickerModal = ({
               0.16s opacity+y crossfades (filled/empty branches stacked the
               same way inside each surface). */}
           <div className="grid mt-4">
-            {dayPanelDate && (
-              <motion.button
-                type="button"
-                onClick={handleSelectPreviewedDay}
-                initial={false}
-                animate={{
-                  opacity: previewDate ? 1 : 0,
-                  y: previewDate ? 0 : 8,
-                }}
-                transition={{ duration: 0.16 }}
-                aria-label={`Select ${formatDateLabel(dayPanelDate)}`}
-                aria-hidden={!previewDate}
-                tabIndex={previewDate ? 0 : -1}
-                className={`row-start-1 col-start-1 overflow-y-auto text-left bg-surface-highlight/40 rounded-xl border border-border p-3 pressable-card focus-ring md:hover:border-accent-blue/50 transition-all ${
-                  previewDate ? '' : 'pointer-events-none'
-                }`}
-              >
-                <div ref={dayRefreshRef}>
-                  {/* Header row: date + pill chips (DayLedger grammar) */}
-                  <div className="flex items-start justify-between gap-2 mb-2">
-                    <p className="text-foreground font-bold text-sm min-w-0 truncate">
-                      {formatDateLabel(dayPanelDate, {
-                        weekday: 'short',
-                        month: 'short',
-                        day: 'numeric',
-                        year: 'numeric',
-                      })}
-                    </p>
-                    <div className="flex items-center gap-1.5 flex-wrap justify-end shrink-0">
-                      <span
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold border ${
-                          hasDayData
-                            ? 'text-accent-blue border-accent-blue/20 bg-accent-blue/10'
-                            : 'text-muted border-border bg-surface'
-                        }`}
-                      >
-                        <Utensils size={11} />
-                        {hasDayData
-                          ? `${dayEntryCount} ${
-                              dayEntryCount === 1 ? 'entry' : 'entries'
-                            }`
-                          : 'No entries'}
-                      </span>
-                      {dayPanelDate === todayStr && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold text-accent-green border border-accent-green/20 bg-accent-green/10">
-                          <span className="w-1.5 h-1.5 rounded-full bg-accent-green animate-pulse" />
-                          In progress
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Filled vs empty day branch, stacked like DayLedgerListModal's
-                    inner month states so the surface height stays constant */}
-                  <div className="grid">
-                    <motion.div
-                      initial={false}
-                      animate={{
-                        opacity: hasDayData ? 0 : 1,
-                        y: hasDayData ? -6 : 0,
-                      }}
-                      transition={{ duration: 0.16 }}
-                      aria-hidden={hasDayData}
-                      className={`row-start-1 col-start-1 min-h-[88px] flex flex-col items-center justify-center text-center py-3 ${
-                        hasDayData ? 'pointer-events-none' : ''
+            <motion.button
+              type="button"
+              onClick={handleSelectPreviewedDay}
+              initial={false}
+              animate={{
+                opacity: previewDate ? 1 : 0,
+                y: previewDate ? 0 : 8,
+              }}
+              transition={{ duration: 0.16 }}
+              aria-label={
+                dayPanelDate
+                  ? `Select ${formatDateLabel(dayPanelDate)}`
+                  : undefined
+              }
+              aria-hidden={!previewDate}
+              tabIndex={previewDate ? 0 : -1}
+              className={`row-start-1 col-start-1 overflow-hidden text-left bg-surface-highlight/40 rounded-xl border border-border p-3 pressable-card focus-ring md:hover:border-accent-blue/50 transition-all ${
+                previewDate ? '' : 'pointer-events-none'
+              }`}
+            >
+              <div ref={dayRefreshRef} className="h-full flex flex-col">
+                {/* Header row: date + pill chips (DayLedger grammar) */}
+                <div className="flex items-start justify-between gap-2 mb-2">
+                  <p className="text-foreground font-bold text-sm min-w-0 truncate">
+                    {dayPanelDate
+                      ? formatDateLabel(dayPanelDate, {
+                          weekday: 'short',
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric',
+                        })
+                      : '\u00A0'}
+                  </p>
+                  <div className="flex items-center gap-1.5 flex-nowrap justify-end shrink-0">
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold whitespace-nowrap border ${
+                        hasDayData
+                          ? 'text-accent-blue border-accent-blue/20 bg-accent-blue/10'
+                          : 'text-muted border-border bg-surface'
                       }`}
                     >
-                      <Utensils className="text-muted/50" size={28} />
-                      <p className="text-muted text-xs mt-2 max-w-[220px]">
-                        No food logged for this day yet.
-                      </p>
-                    </motion.div>
-
-                    <motion.div
-                      initial={false}
-                      animate={{
-                        opacity: hasDayData ? 1 : 0,
-                        y: hasDayData ? 0 : 6,
-                      }}
-                      transition={{ duration: 0.16 }}
-                      aria-hidden={!hasDayData}
-                      className={`row-start-1 col-start-1 ${
-                        hasDayData ? '' : 'pointer-events-none'
-                      }`}
-                    >
-                      {/* Target range + intake verdict (Tracker wording). Always
-                        occupies one line so switching between judged and
-                        unjudged days never shifts the stacked panel's height. */}
-                      <p
-                        aria-hidden={!dayTargetVerdict}
-                        className={`flex items-center gap-1 text-[11px] mb-2 truncate ${
-                          dayTargetVerdict ? '' : 'invisible'
-                        }`}
-                      >
-                        {dayTargetVerdict ? (
-                          <>
-                            <Target size={12} className="shrink-0 text-muted" />
-                            <span className="text-muted truncate">
-                              Target{' '}
-                              {formatIntakeRange(dayTargetVerdict.range, units)}{' '}
-                              {units.energy.unit}
-                            </span>
-                            <span
-                              className={`font-semibold whitespace-nowrap shrink-0 ${
-                                DAY_INTAKE_TONE[dayTargetVerdict.status]
-                              }`}
-                            >
-                              {' · '}
-                              {dayTargetVerdict.status ===
-                              INTAKE_TARGET_STATUS.ON_TARGET
-                                ? 'on target'
-                                : `${units.energy.value(
-                                    dayTargetVerdict.distanceFromRange
-                                  )} ${
-                                    dayTargetVerdict.status ===
-                                    INTAKE_TARGET_STATUS.OVER
-                                      ? 'over'
-                                      : 'under'
-                                  }`}
-                            </span>
-                          </>
-                        ) : (
-                          '\u00A0'
-                        )}
-                      </p>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <SummaryTile icon={Flame} label={units.energy.noun}>
-                          <p
-                            className={`${
-                              dayTargetVerdict
-                                ? DAY_INTAKE_TONE[dayTargetVerdict.status]
-                                : 'text-accent-emerald'
-                            } font-bold text-sm leading-tight`}
-                          >
-                            <AnimatedNumber
-                              value={Math.round(
-                                units.energy.toNumber(dayMacros.calories) ?? 0
-                              )}
-                            />
-                            <span className="text-muted text-[10px] font-medium">
-                              {' '}
-                              {units.energy.unit}
-                            </span>
-                          </p>
-                        </SummaryTile>
-                        <SummaryTile icon={Beef} label="Protein">
-                          <p className="text-accent-red font-bold text-sm leading-tight">
-                            <AnimatedNumber
-                              value={Math.round(dayMacros.protein)}
-                            />
-                            <span className="text-muted text-[10px] font-medium">
-                              {' '}
-                              g
-                            </span>
-                          </p>
-                        </SummaryTile>
-                        <SummaryTile icon={Cookie} label="Carbs">
-                          <p className="text-accent-teal font-bold text-sm leading-tight">
-                            <AnimatedNumber
-                              value={Math.round(dayMacros.carbs)}
-                            />
-                            <span className="text-muted text-[10px] font-medium">
-                              {' '}
-                              g
-                            </span>
-                          </p>
-                        </SummaryTile>
-                        <SummaryTile icon={Droplet} label="Fats">
-                          <p className="text-accent-yellow font-bold text-sm leading-tight">
-                            <AnimatedNumber
-                              value={Math.round(dayMacros.fats)}
-                            />
-                            <span className="text-muted text-[10px] font-medium">
-                              {' '}
-                              g
-                            </span>
-                          </p>
-                        </SummaryTile>
-                      </div>
-                    </motion.div>
-                  </div>
-
-                  {/* Whole-card tap-target footer (DayLedger grammar) */}
-                  <div className="flex items-center justify-end gap-0.5 mt-2 pt-1.5 border-t border-border text-accent-blue">
-                    <span className="text-xs font-semibold">
-                      Tap to select this day
+                      <Utensils size={11} />
+                      {hasDayData
+                        ? `${dayEntryCount} ${
+                            dayEntryCount === 1 ? 'entry' : 'entries'
+                          }`
+                        : 'No entries'}
                     </span>
-                    <ChevronRight size={14} />
+                    {dayPanelDate === todayStr && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold whitespace-nowrap text-accent-green border border-accent-green/20 bg-accent-green/10">
+                        <span className="w-1.5 h-1.5 rounded-full bg-accent-green animate-pulse" />
+                        In progress
+                      </span>
+                    )}
                   </div>
                 </div>
-              </motion.button>
-            )}
+
+                {/* Filled vs empty day branch, stacked like DayLedgerListModal's
+                  inner month states so the surface height stays constant */}
+                <div className="grid flex-1 mb-2">
+                  <motion.div
+                    initial={false}
+                    animate={{
+                      opacity: hasDayData ? 0 : 1,
+                      y: hasDayData ? -6 : 0,
+                    }}
+                    transition={{ duration: 0.16 }}
+                    aria-hidden={hasDayData}
+                    className={`row-start-1 col-start-1 min-h-[88px] flex flex-col items-center justify-center text-center py-3 ${
+                      hasDayData ? 'pointer-events-none' : ''
+                    }`}
+                  >
+                    <Utensils className="text-muted/50" size={28} />
+                    <p className="text-muted text-xs mt-2 max-w-[220px]">
+                      No food logged for this day yet.
+                    </p>
+                  </motion.div>
+
+                  <motion.div
+                    initial={false}
+                    animate={{
+                      opacity: hasDayData ? 1 : 0,
+                      y: hasDayData ? 0 : 6,
+                    }}
+                    transition={{ duration: 0.16 }}
+                    aria-hidden={!hasDayData}
+                    className={`row-start-1 col-start-1 ${
+                      hasDayData ? '' : 'pointer-events-none'
+                    }`}
+                  >
+                    {/* Target range + intake verdict (Tracker wording). Always
+                      occupies one line so switching between judged and
+                      unjudged days never shifts the stacked panel's height. */}
+                    <p
+                      aria-hidden={!dayTargetVerdict}
+                      className={`flex items-center gap-1 text-[11px] mb-2 truncate ${
+                        dayTargetVerdict ? '' : 'invisible'
+                      }`}
+                    >
+                      {dayTargetVerdict ? (
+                        <>
+                          <Target size={12} className="shrink-0 text-muted" />
+                          <span className="text-muted truncate">
+                            Target{' '}
+                            {formatIntakeRange(dayTargetVerdict.range, units)}{' '}
+                            {units.energy.unit}
+                          </span>
+                          <span
+                            className={`font-semibold whitespace-nowrap shrink-0 ${
+                              DAY_INTAKE_TONE[dayTargetVerdict.status]
+                            }`}
+                          >
+                            {' · '}
+                            {dayTargetVerdict.status ===
+                            INTAKE_TARGET_STATUS.ON_TARGET
+                              ? 'on target'
+                              : `${units.energy.value(
+                                  dayTargetVerdict.distanceFromRange
+                                )} ${
+                                  dayTargetVerdict.status ===
+                                  INTAKE_TARGET_STATUS.OVER
+                                    ? 'over'
+                                    : 'under'
+                                }`}
+                          </span>
+                        </>
+                      ) : (
+                        '\u00A0'
+                      )}
+                    </p>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <SummaryTile icon={Flame} label={units.energy.noun}>
+                        <p
+                          className={`${
+                            dayTargetVerdict
+                              ? DAY_INTAKE_TONE[dayTargetVerdict.status]
+                              : 'text-accent-emerald'
+                          } font-bold text-sm leading-tight whitespace-nowrap truncate`}
+                        >
+                          <AnimatedNumber
+                            value={Math.round(
+                              units.energy.toNumber(dayMacros.calories) ?? 0
+                            )}
+                          />
+                          <span className="text-muted text-[10px] font-medium">
+                            {' '}
+                            {units.energy.unit}
+                          </span>
+                        </p>
+                      </SummaryTile>
+                      <SummaryTile icon={Beef} label="Protein">
+                        <p className="text-accent-red font-bold text-sm leading-tight whitespace-nowrap truncate">
+                          <AnimatedNumber
+                            value={Math.round(dayMacros.protein)}
+                          />
+                          <span className="text-muted text-[10px] font-medium">
+                            {' '}
+                            g
+                          </span>
+                        </p>
+                      </SummaryTile>
+                      <SummaryTile icon={Cookie} label="Carbs">
+                        <p className="text-accent-teal font-bold text-sm leading-tight whitespace-nowrap truncate">
+                          <AnimatedNumber value={Math.round(dayMacros.carbs)} />
+                          <span className="text-muted text-[10px] font-medium">
+                            {' '}
+                            g
+                          </span>
+                        </p>
+                      </SummaryTile>
+                      <SummaryTile icon={Droplet} label="Fats">
+                        <p className="text-accent-yellow font-bold text-sm leading-tight whitespace-nowrap truncate">
+                          <AnimatedNumber value={Math.round(dayMacros.fats)} />
+                          <span className="text-muted text-[10px] font-medium">
+                            {' '}
+                            g
+                          </span>
+                        </p>
+                      </SummaryTile>
+                    </div>
+                  </motion.div>
+                </div>
+
+                {/* Whole-card tap-target footer (DayLedger grammar) */}
+                <div className="flex items-center justify-end gap-0.5 mt-auto pt-1.5 border-t border-border text-accent-blue">
+                  <span className="text-xs font-semibold">
+                    Tap to select this day
+                  </span>
+                  <ChevronRight size={14} />
+                </div>
+              </div>
+            </motion.button>
 
             {/* Monthly Averages surface (hidden while a day is previewed) */}
             <motion.div
@@ -1163,11 +1163,11 @@ export const CalendarPickerModal = ({
               }}
               transition={{ duration: 0.16 }}
               aria-hidden={!!previewDate}
-              className={`row-start-1 col-start-1 overflow-y-auto bg-surface-highlight/40 rounded-xl border border-border p-3 ${
+              className={`row-start-1 col-start-1 overflow-hidden bg-surface-highlight/40 rounded-xl border border-border p-3 ${
                 previewDate ? 'pointer-events-none' : ''
               }`}
             >
-              <div ref={monthRefreshRef}>
+              <div ref={monthRefreshRef} className="h-full flex flex-col">
                 {/* Header row: title + target & days-tracked pills (DayLedger grammar) */}
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <div className="min-w-0">
@@ -1209,7 +1209,7 @@ export const CalendarPickerModal = ({
 
                 {/* Empty vs filled month branch, stacked like DayLedgerListModal
                   (constant surface height, crossfade only) */}
-                <div className="grid">
+                <div className="grid flex-1">
                   <motion.div
                     initial={false}
                     animate={{
@@ -1239,7 +1239,7 @@ export const CalendarPickerModal = ({
                     }}
                     transition={{ duration: 0.16 }}
                     aria-hidden={monthlyInsights.daysWithData === 0}
-                    className={`row-start-1 col-start-1 ${
+                    className={`row-start-1 col-start-1 flex flex-col h-full ${
                       monthlyInsights.daysWithData > 0
                         ? ''
                         : 'pointer-events-none'
@@ -1262,9 +1262,9 @@ export const CalendarPickerModal = ({
                       />
                     </div>
 
-                    <div className="grid grid-cols-2 gap-1.5 mt-2">
+                    <div className="grid grid-cols-2 gap-1.5 mt-2 flex-1">
                       <SummaryTile icon={Flame} label="Avg Energy">
-                        <p className="text-accent-emerald font-bold text-sm leading-tight">
+                        <p className="text-accent-emerald font-bold text-sm leading-tight whitespace-nowrap truncate">
                           <AnimatedNumber
                             value={Math.round(
                               units.energy.toNumber(
@@ -1279,7 +1279,7 @@ export const CalendarPickerModal = ({
                         </p>
                       </SummaryTile>
                       <SummaryTile icon={Beef} label="Avg Protein">
-                        <p className="text-accent-red font-bold text-sm leading-tight">
+                        <p className="text-accent-red font-bold text-sm leading-tight whitespace-nowrap truncate">
                           <AnimatedNumber value={monthlyInsights.avgProtein} />
                           <span className="text-muted text-[10px] font-medium">
                             {' '}
@@ -1288,7 +1288,7 @@ export const CalendarPickerModal = ({
                         </p>
                       </SummaryTile>
                       <SummaryTile icon={Cookie} label="Avg Carbs">
-                        <p className="text-accent-teal font-bold text-sm leading-tight">
+                        <p className="text-accent-teal font-bold text-sm leading-tight whitespace-nowrap truncate">
                           <AnimatedNumber value={monthlyInsights.avgCarbs} />
                           <span className="text-muted text-[10px] font-medium">
                             {' '}
@@ -1297,7 +1297,7 @@ export const CalendarPickerModal = ({
                         </p>
                       </SummaryTile>
                       <SummaryTile icon={Droplet} label="Avg Fats">
-                        <p className="text-accent-yellow font-bold text-sm leading-tight">
+                        <p className="text-accent-yellow font-bold text-sm leading-tight whitespace-nowrap truncate">
                           <AnimatedNumber value={monthlyInsights.avgFats} />
                           <span className="text-muted text-[10px] font-medium">
                             {' '}

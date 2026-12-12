@@ -61,9 +61,9 @@ const DAY_PILL_CLASS = {
 };
 
 const SummaryTile = ({ icon: Icon, label, children }) => (
-  <div className="bg-surface rounded-lg p-2 border border-border/60">
-    <p className="flex items-center gap-1 text-[11px] text-muted mb-0.5">
-      <Icon size={12} />
+  <div className="bg-surface rounded-lg p-2 border border-border/60 flex flex-col justify-center">
+    <p className="flex items-center gap-1 text-[11px] text-muted mb-0.5 truncate">
+      <Icon size={12} className="shrink-0" />
       {label}
     </p>
     {children}
@@ -329,7 +329,7 @@ export const DayLedgerListModal = ({
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             aria-label="Jump to current month"
-            className="px-3 py-2 bg-primary md:hover:brightness-110 text-primary-foreground rounded-lg font-semibold transition-colors flex items-center justify-center gap-2 text-sm press-feedback focus-ring"
+            className="px-3 py-2 bg-primary md:hover:brightness-110 text-primary-foreground rounded-xl font-semibold transition-colors flex items-center justify-center gap-2 text-sm press-feedback focus-ring"
           >
             <CalendarIcon size={16} />
             Today
@@ -357,7 +357,7 @@ export const DayLedgerListModal = ({
                   setShowMonthPicker(!showMonthPicker);
                   setShowYearPicker(false);
                 }}
-                className="text-foreground font-semibold text-xl md:hover:text-accent-blue transition-colors cursor-pointer underline underline-offset-4 focus-ring"
+                className="text-foreground font-semibold text-xl md:hover:text-accent-blue transition-colors cursor-pointer underline underline-offset-4 whitespace-nowrap focus-ring"
               >
                 {MONTH_NAMES[currentMonth]}
               </button>
@@ -370,7 +370,7 @@ export const DayLedgerListModal = ({
                   setShowYearPicker(!showYearPicker);
                   setShowMonthPicker(false);
                 }}
-                className="text-foreground font-semibold text-xl md:hover:text-accent-blue transition-colors cursor-pointer underline underline-offset-4 focus-ring"
+                className="text-foreground font-semibold text-xl md:hover:text-accent-blue transition-colors cursor-pointer underline underline-offset-4 whitespace-nowrap focus-ring"
               >
                 {currentYear}
               </button>
@@ -591,211 +591,253 @@ export const DayLedgerListModal = ({
             device/font instead of a hardcoded px height. Surfaces toggle via
             opacity (never unmount swaps, never height animation). */}
         <div className="grid mt-4">
-          {dayPanelPreview && (
-            <motion.button
-              type="button"
-              onClick={() => onOpenDayDetail?.(dayPanelPreview.date)}
-              initial={false}
-              animate={{
-                opacity: selectedPreview ? 1 : 0,
-                y: selectedPreview ? 0 : 8,
-              }}
-              transition={{ duration: 0.16 }}
-              aria-label={`Open full ledger for ${dayPanelPreview.date}`}
-              aria-hidden={!selectedPreview}
-              tabIndex={selectedPreview ? 0 : -1}
-              className={`row-start-1 col-start-1 overflow-y-auto text-left bg-surface-highlight/40 rounded-xl border border-border p-3 pressable-card focus-ring md:hover:border-accent-blue/50 transition-all ${
-                selectedPreview ? '' : 'pointer-events-none'
-              }`}
-            >
-              <div ref={dayRefreshRef}>
-                <div className="flex items-start justify-between gap-2 mb-1.5">
-                  <div className="min-w-0">
-                    <p className="text-foreground font-bold text-sm">
-                      {formatDateLabel(dayPanelPreview.date)}
-                    </p>
-                    <p className="text-muted text-xs mt-0.5 truncate">
-                      {dayPanelPreview.stepCount.toLocaleString()}{' '}
-                      {dayPanelPreview.stepSource === 'calorie_target'
-                        ? 'est. steps'
-                        : 'steps'}
-                      {showBodyFat && pickedSessionBurn > 0
-                        ? `\u00B7 ~${units.energy.value(pickedSessionBurn)} ${units.energy.unit} sessions`
-                        : ''}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-1.5 flex-wrap justify-end shrink-0">
-                    {(() => {
-                      const goalMeta =
-                        baseGoals[dayPanelPreview.goalAtSnapshot] ?? null;
-                      if (!goalMeta) return null;
-                      return (
-                        <span
-                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${goalMeta.color} text-primary-foreground`}
-                        >
-                          {goalMeta.label}
-                        </span>
-                      );
-                    })()}
-                    <span
-                      className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold border ${
-                        dayPanelPreview.isTrainingDay
-                          ? DAY_PILL_CLASS.training
-                          : DAY_PILL_CLASS.rest
-                      }`}
-                    >
-                      {dayPanelPreview.isTrainingDay ? 'Training' : 'Rest'}
-                    </span>
-                    {dayPanelPreview.date === todayStr && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold text-accent-green border border-accent-green/20 bg-accent-green/10">
-                        <span className="w-1.5 h-1.5 rounded-full bg-accent-green animate-pulse" />
-                        In progress
-                      </span>
+          <motion.button
+            type="button"
+            onClick={() =>
+              dayPanelPreview && onOpenDayDetail?.(dayPanelPreview.date)
+            }
+            initial={false}
+            animate={{
+              opacity: selectedPreview ? 1 : 0,
+              y: selectedPreview ? 0 : 8,
+            }}
+            transition={{ duration: 0.16 }}
+            aria-label={
+              dayPanelPreview
+                ? `Open full ledger for ${dayPanelPreview.date}`
+                : undefined
+            }
+            aria-hidden={!selectedPreview}
+            tabIndex={selectedPreview ? 0 : -1}
+            className={`row-start-1 col-start-1 overflow-hidden text-left bg-surface-highlight/40 rounded-xl border border-border p-3 pressable-card focus-ring md:hover:border-accent-blue/50 transition-all ${
+              selectedPreview ? '' : 'pointer-events-none'
+            }`}
+          >
+            <div ref={dayRefreshRef} className="h-full flex flex-col">
+              <div className="flex items-start justify-between gap-2 mb-1.5 min-h-[38px]">
+                <div className="min-w-0">
+                  <p className="text-foreground font-bold text-sm truncate">
+                    {dayPanelPreview
+                      ? formatDateLabel(dayPanelPreview.date)
+                      : '\u00A0'}
+                  </p>
+                  <p className="text-muted text-xs mt-0.5 truncate">
+                    {dayPanelPreview ? (
+                      <>
+                        {dayPanelPreview.stepCount.toLocaleString()}{' '}
+                        {dayPanelPreview.stepSource === 'calorie_target'
+                          ? 'est. steps'
+                          : 'steps'}
+                        {showBodyFat && pickedSessionBurn > 0
+                          ? `\u00B7 ~${units.energy.value(pickedSessionBurn)} ${units.energy.unit} sessions`
+                          : ''}
+                      </>
+                    ) : (
+                      '\u00A0'
                     )}
-                  </div>
+                  </p>
                 </div>
+                <div className="flex items-center gap-1 flex-wrap justify-end shrink-0 max-w-[60%] leading-tight">
+                  {dayPanelPreview && (
+                    <>
+                      {(() => {
+                        const goalMeta =
+                          baseGoals[dayPanelPreview.goalAtSnapshot] ?? null;
+                        if (!goalMeta) return null;
+                        return (
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold leading-tight ${goalMeta.color} text-primary-foreground`}
+                          >
+                            {goalMeta.label}
+                          </span>
+                        );
+                      })()}
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold leading-tight border ${
+                          dayPanelPreview.isTrainingDay
+                            ? DAY_PILL_CLASS.training
+                            : DAY_PILL_CLASS.rest
+                        }`}
+                      >
+                        {dayPanelPreview.isTrainingDay ? 'Training' : 'Rest'}
+                      </span>
+                      {dayPanelPreview.date === todayStr && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold leading-tight text-accent-green border border-accent-green/20 bg-accent-green/10">
+                          <span className="w-1.5 h-1.5 rounded-full bg-accent-green animate-pulse" />
+                          In progress
+                        </span>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
 
-                <div className="flex items-end justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-muted text-[11px]">Eaten</p>
-                    <p className="text-foreground font-bold text-base leading-tight">
-                      {units.energy.value(dayPanelPreview.intake)}
-                    </p>
-                  </div>
-                  <div className="text-center shrink-0">
-                    <p
-                      className={`text-xl font-black leading-none ${
-                        DAY_LEDGER_BALANCE_META[dayPanelPreview.balanceKind]
-                          .textClass
-                      }`}
-                    >
-                      {formatSignedKcal(dayPanelPreview.deficit, units)}
-                    </p>
-                    <p
-                      className={`text-[10px] font-semibold mt-1 ${
-                        DAY_LEDGER_BALANCE_META[dayPanelPreview.balanceKind]
-                          .textClass
-                      }`}
-                    >
-                      {
-                        DAY_LEDGER_BALANCE_META[dayPanelPreview.balanceKind]
-                          .label
-                      }
-                      {/* The day's goal target rides on this existing caption
+              <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-2">
+                <div className="min-w-0">
+                  <p className="text-muted text-[11px]">Eaten</p>
+                  <p className="text-foreground font-bold text-base leading-tight whitespace-nowrap">
+                    {dayPanelPreview
+                      ? units.energy.value(dayPanelPreview.intake)
+                      : '0'}
+                  </p>
+                </div>
+                <div className="text-center min-w-0">
+                  <p
+                    className={`text-xl font-black leading-none whitespace-nowrap ${
+                      (dayPanelPreview
+                        ? DAY_LEDGER_BALANCE_META[dayPanelPreview.balanceKind]
+                        : DAY_LEDGER_BALANCE_META.maintenance
+                      ).textClass
+                    }`}
+                  >
+                    {dayPanelPreview
+                      ? formatSignedKcal(dayPanelPreview.deficit, units)
+                      : '\u00A0'}
+                  </p>
+                  <p
+                    className={`text-[10px] font-semibold mt-1 truncate ${
+                      (dayPanelPreview
+                        ? DAY_LEDGER_BALANCE_META[dayPanelPreview.balanceKind]
+                        : DAY_LEDGER_BALANCE_META.maintenance
+                      ).textClass
+                    }`}
+                  >
+                    {dayPanelPreview ? (
+                      <>
+                        {
+                          DAY_LEDGER_BALANCE_META[dayPanelPreview.balanceKind]
+                            .label
+                        }
+                        {/* The day's goal target rides on this existing caption
                           line (no extra row), so the panel's height - the max
                           across its stacked surfaces - never changes. */}
-                      {dayPanelPreview.targetDeviation !== null && (
-                        <span
-                          className={`whitespace-nowrap ${
-                            isDayOnTarget(
+                        {dayPanelPreview.targetDeviation !== null && (
+                          <span
+                            className={`whitespace-nowrap ${
+                              isDayOnTarget(
+                                dayPanelPreview.targetDeviation,
+                                onTargetTolerance
+                              )
+                                ? 'text-accent-green'
+                                : 'text-accent-orange'
+                            }`}
+                          >
+                            {' · '}
+                            {isDayOnTarget(
                               dayPanelPreview.targetDeviation,
                               onTargetTolerance
                             )
-                              ? 'text-accent-green'
-                              : 'text-accent-orange'
-                          }`}
-                        >
-                          {' · '}
-                          {isDayOnTarget(
-                            dayPanelPreview.targetDeviation,
-                            onTargetTolerance
-                          )
-                            ? 'on target'
-                            : `${formatSignedKcal(dayPanelPreview.targetDeviation, units)} vs target`}
-                        </span>
-                      )}
-                    </p>
-                  </div>
-                  <div className="min-w-0 text-right">
-                    <p className="text-muted text-[11px]">Burned</p>
-                    <p className="text-foreground font-bold text-base leading-tight">
-                      {units.energy.value(dayPanelPreview.tdee)}
-                    </p>
-                  </div>
+                              ? 'on target'
+                              : `${formatSignedKcal(dayPanelPreview.targetDeviation, units)} vs target`}
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      '\u00A0'
+                    )}
+                  </p>
                 </div>
+                <div className="min-w-0 text-right">
+                  <p className="text-muted text-[11px]">Burned</p>
+                  <p className="text-foreground font-bold text-base leading-tight whitespace-nowrap">
+                    {dayPanelPreview
+                      ? units.energy.value(dayPanelPreview.tdee)
+                      : '0'}
+                  </p>
+                </div>
+              </div>
 
-                {/* Mini composition bar (positive contributions only) */}
-                {(() => {
-                  const total = dayPanelPreview.barSegments.reduce(
-                    (sum, segment) => sum + segment.value,
-                    0
-                  );
-                  if (total <= 0) return null;
-                  return (
-                    <div className="flex h-2 rounded-full overflow-hidden bg-surface-highlight mt-1.5">
-                      {dayPanelPreview.barSegments.map((segment) => (
-                        <div
-                          key={segment.key}
-                          className={segment.colorClass}
-                          style={{
-                            width: `${Math.max(2, (segment.value / total) * 100)}%`,
-                          }}
-                        />
-                      ))}
-                    </div>
-                  );
-                })()}
+              {/* Mini composition bar (positive contributions only) */}
+              <div className="flex h-2 rounded-full overflow-hidden bg-surface-highlight mt-1.5">
+                {dayPanelPreview &&
+                  (() => {
+                    const total = dayPanelPreview.barSegments.reduce(
+                      (sum, segment) => sum + segment.value,
+                      0
+                    );
+                    if (total <= 0) return null;
+                    return dayPanelPreview.barSegments.map((segment) => (
+                      <div
+                        key={segment.key}
+                        className={segment.colorClass}
+                        style={{
+                          width: `${Math.max(2, (segment.value / total) * 100)}%`,
+                        }}
+                      />
+                    ));
+                  })()}
+              </div>
 
-                {/* Measurement / session cards (mirror the month-summary tiles) */}
-                <div className="grid grid-cols-2 gap-2 mt-1.5">
-                  <SummaryTile icon={Scale} label="Weight">
-                    <p className="text-foreground font-bold text-base leading-tight">
-                      {previewMeasurements.weight != null
-                        ? units.bodyWeight.format(previewMeasurements.weight)
+              {/* Measurement / session cards (mirror the month-summary tiles) */}
+              <div className="grid grid-cols-2 gap-2 mt-1.5">
+                <SummaryTile icon={Scale} label="Weight">
+                  <p className="text-foreground font-bold text-base leading-tight truncate">
+                    {dayPanelPreview && previewMeasurements.weight != null
+                      ? units.bodyWeight.format(previewMeasurements.weight)
+                      : '\u2014'}
+                  </p>
+                </SummaryTile>
+                {showBodyFat ? (
+                  <SummaryTile icon={Percent} label="Body Fat">
+                    <p className="text-foreground font-bold text-base leading-tight truncate">
+                      {dayPanelPreview && previewMeasurements.bodyFat != null
+                        ? `${formatBodyFat(previewMeasurements.bodyFat)} %`
                         : '\u2014'}
                     </p>
                   </SummaryTile>
-                  {showBodyFat ? (
-                    <SummaryTile icon={Percent} label="Body Fat">
-                      <p className="text-foreground font-bold text-base leading-tight">
-                        {previewMeasurements.bodyFat != null
-                          ? `${formatBodyFat(previewMeasurements.bodyFat)} %`
-                          : '\u2014'}
-                      </p>
-                    </SummaryTile>
-                  ) : (
-                    <SummaryTile icon={Dumbbell} label="Sessions">
-                      <p className="text-foreground font-bold text-base leading-tight">
-                        {pickedSessionBurn > 0
-                          ? `${units.energy.value(pickedSessionBurn)} ${units.energy.unit}`
-                          : '\u2014'}
-                      </p>
-                      <p className="text-muted text-[10px] font-medium leading-tight">
-                        Cardio {units.energy.value(dayPanelPreview.cardioBurn)}{' '}
-                        {'\u00B7'} Training{' '}
-                        {units.energy.value(dayPanelPreview.trainingBurn)}
-                      </p>
-                    </SummaryTile>
-                  )}
-                </div>
-
-                {/* Hero-card EPOC language: bold value + muted suffix. Always
-                  occupies a line so per-day EPOC variance cannot resize the
-                  panel */}
-                <p
-                  className={`text-[11px] mt-1 ${
-                    dayPanelPreview.epocCarryInCalories > 0 ? '' : 'invisible'
-                  }`}
-                >
-                  <span className="text-foreground font-semibold">
-                    +
-                    {units.energy.value(dayPanelPreview.epocCarryInCalories, {
-                      grouping: false,
-                    })}{' '}
-                    {units.energy.unit} EPOC
-                  </span>
-                  <span className="text-muted"> carried in</span>
-                </p>
-
-                <div className="flex items-center justify-end gap-0.5 mt-2 pt-1.5 border-t border-border text-accent-blue">
-                  <span className="text-xs font-semibold">
-                    View full ledger
-                  </span>
-                  <ChevronRight size={14} />
-                </div>
+                ) : (
+                  <SummaryTile icon={Dumbbell} label="Sessions">
+                    <p className="text-foreground font-bold text-base leading-tight truncate">
+                      {dayPanelPreview && pickedSessionBurn > 0
+                        ? `${units.energy.value(pickedSessionBurn)} ${units.energy.unit}`
+                        : '\u2014'}
+                    </p>
+                    <p className="text-muted text-[10px] font-medium leading-tight truncate">
+                      Cardio{' '}
+                      {dayPanelPreview
+                        ? units.energy.value(dayPanelPreview.cardioBurn)
+                        : '0'}{' '}
+                      {'\u00B7'} Training{' '}
+                      {dayPanelPreview
+                        ? units.energy.value(dayPanelPreview.trainingBurn)
+                        : '0'}
+                    </p>
+                  </SummaryTile>
+                )}
               </div>
-            </motion.button>
-          )}
+
+              {/* Hero-card EPOC language: bold value + muted suffix. Always
+                occupies a line so per-day EPOC variance cannot resize the
+                panel */}
+              <p
+                className={`text-[11px] mt-1 mb-2 truncate ${
+                  dayPanelPreview && dayPanelPreview.epocCarryInCalories > 0
+                    ? ''
+                    : 'invisible'
+                }`}
+              >
+                {dayPanelPreview ? (
+                  <>
+                    <span className="text-foreground font-semibold">
+                      +
+                      {units.energy.value(dayPanelPreview.epocCarryInCalories, {
+                        grouping: false,
+                      })}{' '}
+                      {units.energy.unit} EPOC
+                    </span>
+                    <span className="text-muted"> carried in</span>
+                  </>
+                ) : (
+                  '\u00A0'
+                )}
+              </p>
+
+              <div className="flex items-center justify-end gap-0.5 mt-auto pt-1.5 border-t border-border text-accent-blue">
+                <span className="text-xs font-semibold">View full ledger</span>
+                <ChevronRight size={14} />
+              </div>
+            </div>
+          </motion.button>
 
           {/* Month summary surface (hidden while a day is picked) */}
           <motion.div
@@ -806,14 +848,14 @@ export const DayLedgerListModal = ({
             }}
             transition={{ duration: 0.16 }}
             aria-hidden={!!selectedPreview}
-            className={`row-start-1 col-start-1 overflow-y-auto bg-surface-highlight/40 rounded-xl border border-border p-3 ${
+            className={`row-start-1 col-start-1 overflow-hidden bg-surface-highlight/40 rounded-xl border border-border p-3 ${
               selectedPreview ? 'pointer-events-none' : ''
             }`}
           >
-            <div ref={monthRefreshRef}>
-              <div className="flex items-center justify-between mb-2">
+            <div ref={monthRefreshRef} className="h-full flex flex-col">
+              <div className="flex items-center justify-between gap-2 mb-2">
                 <div className="min-w-0">
-                  <p className="text-foreground font-bold text-sm">
+                  <p className="text-foreground font-bold text-sm truncate">
                     Month Summary
                   </p>
                   <p className="text-muted text-xs truncate">
@@ -845,7 +887,7 @@ export const DayLedgerListModal = ({
 
               {/* Empty vs filled months are stacked in the same cell too, so
                 the summary surface height never depends on tracked-day count */}
-              <div className="grid">
+              <div className="grid flex-1">
                 <motion.div
                   initial={false}
                   animate={{
@@ -873,20 +915,20 @@ export const DayLedgerListModal = ({
                   }}
                   transition={{ duration: 0.16 }}
                   aria-hidden={monthSummary.daysTracked === 0}
-                  className={`row-start-1 col-start-1 ${
+                  className={`row-start-1 col-start-1 flex flex-col h-full ${
                     monthSummary.daysTracked > 0 ? '' : 'pointer-events-none'
                   }`}
                 >
-                  <div className="grid grid-cols-2 gap-1.5">
+                  <div className="grid grid-cols-2 gap-1.5 mb-2">
                     <SummaryTile icon={Utensils} label="Avg Energy">
-                      <p className="text-foreground font-bold text-sm leading-tight">
+                      <p className="text-foreground font-bold text-sm leading-tight whitespace-nowrap truncate">
                         {units.energy.value(monthSummary.avgIntake)}
                         <span className="text-muted text-[10px] font-medium">
                           {' '}
                           in
                         </span>
                       </p>
-                      <p className="text-foreground font-bold text-sm leading-tight">
+                      <p className="text-foreground font-bold text-sm leading-tight whitespace-nowrap truncate">
                         {units.energy.value(monthSummary.avgTdee)}
                         <span className="text-muted text-[10px] font-medium">
                           {' '}
@@ -896,7 +938,7 @@ export const DayLedgerListModal = ({
                     </SummaryTile>
                     <SummaryTile icon={TrendingUp} label="Balance">
                       <p
-                        className={`font-bold text-sm leading-tight ${
+                        className={`font-bold text-sm leading-tight whitespace-nowrap truncate ${
                           DAY_LEDGER_BALANCE_META[
                             getDailyBalanceKind(monthSummary.avgBalance)
                           ].textClass
@@ -909,7 +951,7 @@ export const DayLedgerListModal = ({
                         </span>
                       </p>
                       <p
-                        className={`font-bold text-sm leading-tight ${
+                        className={`font-bold text-sm leading-tight whitespace-nowrap truncate ${
                           DAY_LEDGER_BALANCE_META[
                             getDailyBalanceKind(monthSummary.totalBalance)
                           ].textClass
@@ -923,39 +965,49 @@ export const DayLedgerListModal = ({
                       </p>
                     </SummaryTile>
                     <SummaryTile icon={Scale} label="Avg Weight">
-                      <p className="text-foreground font-bold text-sm leading-tight">
+                      <p className="text-foreground font-bold text-sm leading-tight truncate">
                         {monthSummary.avgWeightKg != null
                           ? units.bodyWeight.format(monthSummary.avgWeightKg)
                           : '\u2014'}
                       </p>
-                      {showBodyFat &&
-                        monthSummary.avgBodyFatPercent != null && (
-                          <p className="text-accent-pink font-semibold text-[11px] leading-tight">
-                            {monthSummary.avgBodyFatPercent}% BF
-                          </p>
-                        )}
+                      {showBodyFat && (
+                        <p
+                          aria-hidden={monthSummary.avgBodyFatPercent == null}
+                          className={`text-accent-pink font-semibold text-[11px] leading-tight truncate ${
+                            monthSummary.avgBodyFatPercent != null
+                              ? ''
+                              : 'invisible'
+                          }`}
+                        >
+                          {monthSummary.avgBodyFatPercent != null
+                            ? `${monthSummary.avgBodyFatPercent}% BF`
+                            : '\u00A0'}
+                        </p>
+                      )}
                     </SummaryTile>
                     <SummaryTile icon={Footprints} label="Avg Steps">
-                      <p className="text-foreground font-bold text-sm leading-tight">
+                      <p className="text-foreground font-bold text-sm leading-tight truncate">
                         {monthSummary.avgSteps.toLocaleString()}
                       </p>
                     </SummaryTile>
                   </div>
 
-                  <div className="mt-2 pt-1.5 border-t border-border flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-muted">
-                    <span className="inline-flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-accent-red" />
-                      {monthSummary.deficitDays} deficit
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-accent-green" />
-                      {monthSummary.surplusDays} surplus
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-accent-slate" />
-                      {monthSummary.maintenanceDays} maintenance
-                    </span>
-                    <span className="ml-auto font-medium text-foreground/80">
+                  <div className="mt-auto pt-1.5 border-t border-border flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between text-[11px] text-muted">
+                    <div className="flex items-center gap-x-3 whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-accent-red" />
+                        {monthSummary.deficitDays} deficit
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-accent-green" />
+                        {monthSummary.surplusDays} surplus
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-accent-slate" />
+                        {monthSummary.maintenanceDays} maintenance
+                      </span>
+                    </div>
+                    <span className="font-medium text-foreground/80 whitespace-nowrap sm:ml-auto">
                       Est. change {'\u2248'}{' '}
                       {monthSummary.estimatedWeightChangeKg === 0
                         ? `\u00B10 ${units.bodyWeight.linearUnit}`

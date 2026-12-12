@@ -1903,7 +1903,7 @@ export const BodyFatTrackerModal = ({
                   <button
                     type="button"
                     onClick={() => onAddEntry?.()}
-                    className="px-4 py-1.5 md:px-4 md:py-2.5 rounded-lg border-2 bg-accent-blue border-accent-blue/70 text-primary-foreground transition-all font-semibold text-sm md:hover:brightness-110 press-feedback focus-ring flex justify-center items-center"
+                    className="px-4 py-1.5 md:px-4 md:py-2.5 rounded-xl border-2 bg-accent-blue border-accent-blue/70 text-primary-foreground transition-all font-semibold text-sm md:hover:brightness-110 press-feedback focus-ring flex justify-center items-center"
                   >
                     <Plus size={16} className="mr-1" />
                     Add Entry

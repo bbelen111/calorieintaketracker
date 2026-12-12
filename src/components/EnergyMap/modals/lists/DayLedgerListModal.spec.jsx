@@ -67,4 +67,47 @@ describe('DayLedgerListModal month summary target count', () => {
 
     expect(screen.queryByText(/on target/)).not.toBeInTheDocument();
   });
+
+  it('keeps Day Preview mounted hidden and locks Month Summary row counts across months', () => {
+    const { container, rerender } = renderModal();
+
+    // Day Preview card is mounted hidden before any day is selected
+    const viewFullLedger = screen.getByText('View full ledger');
+    const previewButton = viewFullLedger.closest('button');
+    expect(previewButton).toHaveAttribute('aria-hidden', 'true');
+    expect(previewButton).toHaveAttribute('tabindex', '-1');
+
+    // Month Summary heading truncates and balance footer never wraps
+    const monthSummaryHeading = screen.getByText('Month Summary');
+    expect(monthSummaryHeading).toHaveClass('truncate');
+
+    const deficitLabel = screen.getByText(/deficit/);
+    const balanceRow = deficitLabel.closest('div');
+    expect(balanceRow).toHaveClass('whitespace-nowrap');
+    expect(balanceRow.parentElement).not.toHaveClass('flex-wrap');
+
+    // Avg Weight retains an invisible BF placeholder line when avgBodyFatPercent is null
+    const avgWeightTitle = screen.getByText('Avg Weight');
+    const avgWeightTile = avgWeightTitle.closest('div');
+    const bfPlaceholder = avgWeightTile.querySelector('p.text-accent-pink');
+    expect(bfPlaceholder).not.toBeNull();
+    expect(bfPlaceholder).toHaveClass('invisible');
+
+    // When bodyFatTrackingEnabled is false, BF line is omitted consistently
+    rerender(
+      <DayLedgerListModal
+        isOpen
+        isClosing={false}
+        onClose={vi.fn()}
+        dailySnapshots={SNAPSHOTS}
+        bodyFatTrackingEnabled={false}
+        currentMonth={2}
+        currentYear={2026}
+        onMonthChange={vi.fn()}
+        onSelectDay={vi.fn()}
+        onOpenDayDetail={vi.fn()}
+      />
+    );
+    expect(container.querySelector('p.text-accent-pink')).toBeNull();
+  });
 });
