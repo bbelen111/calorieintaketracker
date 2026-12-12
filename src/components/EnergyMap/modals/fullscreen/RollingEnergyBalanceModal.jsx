@@ -297,8 +297,8 @@ export const RollingEnergyBalanceModal = ({
   const [prevAnalysisContext, setPrevAnalysisContext] =
     useState(analysisContext);
 
-  // Render-phase retention (same contract as CalendarPickerModal /
-  // DayLedgerListModal): the retained date keeps the selection card's content
+  // Render-phase retention (same contract as CalendarModal): the retained date
+  // keeps the selection card's content after a deselect so the card cannot
   // after a deselect so the card cannot blank mid-fade, and no ref is read
   // during render and no state is set from an effect.
   if (!isOpen) {

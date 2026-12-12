@@ -247,8 +247,8 @@ export const StepTrackerModal = ({
   const prevEntriesLengthRef = useRef(resolvedEntries?.length ?? 0);
 
   // --- Selection retention ---
-  // Render-phase retention (same contract as CalendarPickerModal /
-  // DayLedgerListModal): `lastSelectedDate` keeps the selection card's content
+  // Render-phase retention (same contract as CalendarModal): `lastSelectedDate`
+  // keeps the selection card's content after a deselect so the card cannot
   // after a deselect so the card cannot blank mid-fade, and no ref is read
   // during render and no state is set from an effect.
   const [lastSelectedDate, setLastSelectedDate] = useState(null);

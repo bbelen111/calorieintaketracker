@@ -200,7 +200,7 @@ App.jsx (theme + backdrop management, store hydration gate)
       │   └─ InsightsScreen
       ├─ PhaseDetailScreen (drill-down, not in the carousel)
       ├─ AppHeader + ScreenTabs (header zone + floating glass tab bar)
-      └─ 63 top-level modals + 38 child-level modal instances (76 modal components + 6 sections + 8 panels)
+      └─ 62 top-level modals + 38 child-level modal instances (75 modal components + 6 sections + 3 calendar helper modules + 8 panels)
 
 Performance loading strategy:
   - Fullscreen heavy modals (`CalorieMapModal`, trackers, `SettingsModal`, `FoodSearchModal`, etc.) are lazy-loaded (`React.lazy` + `Suspense`); the month calendar popover and Insights cards stay lazy/shared
@@ -253,17 +253,17 @@ The store's canonical fields (computed via `deriveState`) are:
 src/
 ├─ components/EnergyMap/
 │   ├─ EnergyMapCalculator.jsx    # Main orchestrator
-│   ├─ modals/                     # 76 modal components (6 subfolders) + 6 section modules + 8 panel helpers
+│   ├─ modals/                     # 75 modal components (6 subfolders) + 6 section modules + 3 calendar helper modules + 8 panel helpers
 │   │   ├─ fullscreen/             # WeightTracker, BodyFatTracker, StepTracker, CalorieMap, CalorieStats, Settings,
 │   │   │                          #   FoodSearch, Notifications, AdaptiveThermogenesis, RollingEnergyBalance, ...
 │   │   │   └─ panels/             # FoodSearch sub-panels (chat, results, favourites, meal preview,
 │   │   │                          #   filter controls, entry card)
-│   │   ├─ pickers/                # Value selectors (Age, Calendar, Duration, Macro, Numeric, etc.)
+│   │   ├─ pickers/                # Value selectors (Age, Duration, Macro, Numeric, etc.)
 │   │   ├─ info/                   # Info/reference modals (BmiInfo, BmrInfo, TefInfo, DayLedger, CalorieBreakdown, ...)
 │   │   ├─ forms/                  # Data entry (CardioModal, GoalModal, PhaseCreationModal,
 │   │   │                          #   DailyNeatOverrideModal, RestingHeartRateEntryModal, etc.)
-│   │   ├─ lists/                  # Browseable lists (CalorieTarget, CardioFavourites, DayLedgerList, ...)
-│   │   └─ common/                 # ConfirmActionModal
+│   │   ├─ lists/                  # Browseable lists (CalorieTarget, CardioFavourites, ...)
+│   │   └─ common/                 # ConfirmActionModal, CalendarModal (shared Tracker + Ledger calendar)
 │   ├─ common/                     # Shared chrome (ModalShell, AppHeader, ScreenTabs, LiveStepsCard,
 │   │                              #   ActivityHubView, TrackerSelectionCard, CalendarMonthHeader,
 │   │                              #   TrackerQuickDatePopover, NotchedCardSurface, CardStatSplit,
@@ -638,7 +638,7 @@ className="hover:bg-blue-600"
 
 The app ships native-only, so cold-start JS and per-frame render cost are the two budgets that matter. The rules below are enforced conventions (see `AGENTS.md` pitfalls 111–115 for the full contracts):
 
-- **Boot-critical bundle:** heavy modals are `React.lazy`-loaded behind `isOpen || isClosing` mount guards (including the `CalendarPickerModal`, `FoodPortionModal` and `MacroPickerModal` pickers), and the barcode scanner's web-only html5-qrcode engine stays in its own async chunk — never in the eagerly-loaded capacitor chunk. The entry is ~622 kB minified (~160 kB gzip), and the full `modulepreload` set (React, Framer Motion, store, Dexie, Capacitor, Lucide, ModalShell) is ~1.1 MB minified.
+- **Boot-critical bundle:** heavy modals are `React.lazy`-loaded behind `isOpen || isClosing` mount guards (including the shared `CalendarModal`, `FoodPortionModal` and `MacroPickerModal`), and the barcode scanner's web-only html5-qrcode engine stays in its own async chunk — never in the eagerly-loaded capacitor chunk. The entry is ~622 kB minified (~160 kB gzip), and the full `modulepreload` set (React, Framer Motion, store, Dexie, Capacitor, Lucide, ModalShell) is ~1.1 MB minified.
 - **Screens are `React.memo`-wrapped with reference-stable props**, and screen-level math (Calorie Map per-range TDEE, Home hero TDEE/EPOC, Insights AT preview) lives behind `useMemo` keyed on real inputs — never inline in a render body.
 - **TDEE breakdowns are O(today), not O(all history):** the EPOC carryover allocator pre-filters sessions by date distance (`MAX_EPOC_CARRYOVER_WINDOW_MINUTES`), and `deriveState` caches the date-scoped session burns per sessions/profile reference.
 - **Step provenance is resolved once:** `resolveStepInputForDate` can inject today's Calorie Target estimate behind an opt-in, freezes a `calorie_target` day into its snapshot, and still exposes `trackedSteps` so estimates never masquerade as pedometer data.

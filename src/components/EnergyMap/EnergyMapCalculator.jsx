@@ -234,11 +234,6 @@ const DailyLogModal = lazy(() =>
     default: module.DailyLogModal,
   }))
 );
-const DayLedgerListModal = lazy(() =>
-  import('./modals/lists/DayLedgerListModal').then((module) => ({
-    default: module.DayLedgerListModal,
-  }))
-);
 const DayLedgerModal = lazy(() =>
   import('./modals/info/DayLedgerModal').then((module) => ({
     default: module.DayLedgerModal,
@@ -272,12 +267,12 @@ const HeartRateSensorPairingModal = lazy(() =>
     default: module.HeartRateSensorPairingModal,
   }))
 );
-// Heavy pickers, lazy like the fullscreen modals above: CalendarPickerModal
-// (~42 kB source), FoodPortionModal and MacroPickerModal used to sit in the
-// boot-critical bundle even though they are rarely-opened surfaces.
-const CalendarPickerModal = lazy(() =>
-  import('./modals/pickers/CalendarPickerModal').then((module) => ({
-    default: module.CalendarPickerModal,
+// Heavy pickers, lazy like the fullscreen modals above: CalendarModal
+// (shared Tracker + Daily Ledger calendar), FoodPortionModal and
+// MacroPickerModal stay out of the boot-critical bundle.
+const CalendarModal = lazy(() =>
+  import('./modals/common/CalendarModal').then((module) => ({
+    default: module.CalendarModal,
   }))
 );
 const FoodPortionModal = lazy(() =>
@@ -997,9 +992,22 @@ export const EnergyMapCalculator = () => {
   const phaseCreationModal = useAnimatedModal();
   const templatePickerModal = useAnimatedModal();
   const dailyLogModal = useAnimatedModal();
-  const calendarPickerModal = useAnimatedModal();
+  const calendarModal = useAnimatedModal();
+  const [calendarModalMode, setCalendarModalMode] = useState('tracker');
+  const { open: openCalendarModal } = calendarModal;
+  const openTrackerCalendar = useCallback(() => {
+    setCalendarModalMode('tracker');
+    openCalendarModal();
+  }, [openCalendarModal]);
+  const openDayLedgerCalendar = useCallback(() => {
+    setCalendarModalMode('ledger');
+    openCalendarModal();
+  }, [openCalendarModal]);
+  const trackerCalendarHandle = useMemo(
+    () => ({ open: openTrackerCalendar }),
+    [openTrackerCalendar]
+  );
   const calorieStatsTrackerModal = useAnimatedModal();
-  const dayLedgerListModal = useAnimatedModal();
   const dayLedgerModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
   const foodEntryModal = useAnimatedModal();
   const foodNutrientPickerModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
@@ -1088,16 +1096,16 @@ export const EnergyMapCalculator = () => {
     [dayLedgerModal]
   );
 
-  // Reset picked-day temp state shortly after the list modal finishes closing.
+  // Reset picked-day temp state shortly after the ledger calendar finishes closing.
   useEffect(() => {
-    if (!dayLedgerListModal.isClosing) {
+    if (!calendarModal.isClosing || calendarModalMode !== 'ledger') {
       return undefined;
     }
     const timeout = setTimeout(() => {
       setDayLedgerSelectedDate(null);
     }, MODAL_CLOSE_DELAY);
     return () => clearTimeout(timeout);
-  }, [dayLedgerListModal.isClosing]);
+  }, [calendarModal.isClosing, calendarModalMode]);
 
   // The analysis context is transient: once Rolling Balance has fully closed
   // (exit animation included), drop any leftover pinned range so the next
@@ -1131,8 +1139,7 @@ export const EnergyMapCalculator = () => {
     foodSearchModal,
     mealTypePickerModal,
     calorieStatsTrackerModal,
-    calendarPickerModal,
-    dayLedgerListModal,
+    calendarModal,
     dayLedgerModal,
     dailyLogModal,
     templatePickerModal,
@@ -1205,16 +1212,15 @@ export const EnergyMapCalculator = () => {
       restingHeartRateEntryModal,
       liveHeartRateModal,
       heartRateTrackerModal,
-      // Detail sits above the list when both are open: close it first.
+      // Detail sits above the calendar when both are open: close it first.
       dayLedgerModal,
-      dayLedgerListModal,
       foodPortionModal,
       foodEntryModal,
       foodNutrientPickerModal,
       foodSearchModal,
       mealTypePickerModal,
       calorieStatsTrackerModal,
-      calendarPickerModal,
+      calendarModal,
       dailyLogModal,
       templatePickerModal,
       phaseCreationModal,
@@ -1306,7 +1312,7 @@ export const EnergyMapCalculator = () => {
     calorieBreakdownModal,
     calorieMapModal,
     calorieStatsTrackerModal,
-    calendarPickerModal,
+    calendarModal,
     calorieTargetModal,
     cardioFavouriteEditorModal,
     cardioFavouritesModal,
@@ -1315,7 +1321,6 @@ export const EnergyMapCalculator = () => {
     dailyActivityCustomModal,
     dailyActivityEditorModal,
     dailyNeatOverrideModal,
-    dayLedgerListModal,
     dayLedgerModal,
     dailyLogModal,
     durationPickerModal,
@@ -4810,8 +4815,8 @@ export const EnergyMapCalculator = () => {
       handleOpenDayLedgerDetail(todayKey);
       return;
     }
-    dayLedgerListModal.open();
-  }, [dayLedgerListModal, handleOpenDayLedgerDetail]);
+    openDayLedgerCalendar();
+  }, [openDayLedgerCalendar, handleOpenDayLedgerDetail]);
 
   const openActivePhaseFromHome = useCallback(() => {
     const allPhases = useEnergyMapStore.getState().phases ?? [];
@@ -4873,14 +4878,14 @@ export const EnergyMapCalculator = () => {
       deficit: openTodayDayLedger,
       balance7d: rollingEnergyBalanceModal.open,
       phase: openActivePhaseFromHome,
-      streak: dayLedgerListModal.open,
+      streak: openDayLedgerCalendar,
       restingHr: openHeartRateTracker,
       burn: openTodayCalorieBreakdown,
       weight: openWeightTracker,
       bodyFat: openBodyFatTracker,
     }),
     [
-      dayLedgerListModal.open,
+      openDayLedgerCalendar,
       handleLogFoodFromHome,
       openActivePhaseFromHome,
       openBodyFatTracker,
@@ -5443,7 +5448,7 @@ export const EnergyMapCalculator = () => {
         onBack={handleBackToLogbook}
         onCreatePhase={openPhaseCreationModal}
         onPhaseClick={handlePhaseClick}
-        onOpenDayLedger={dayLedgerListModal.open}
+        onOpenDayLedger={openDayLedgerCalendar}
       />
     ),
     [SCREEN_KEYS.TRACKER]: (
@@ -5456,7 +5461,7 @@ export const EnergyMapCalculator = () => {
         onDeleteMeal={deleteMeal}
         macroRecommendationSplit={userData.macroRecommendationSplit}
         macroLocks={userData.macroLocks}
-        calendarModal={calendarPickerModal}
+        calendarModal={trackerCalendarHandle}
         onOpenCalorieStats={openCalorieStatsTracker}
         selectedDate={trackerSelectedDate}
         onSelectedDateChange={handleSelectTrackerDate}
@@ -6553,25 +6558,35 @@ export const EnergyMapCalculator = () => {
         </Suspense>
       )}
 
-      {(calendarPickerModal.isOpen || calendarPickerModal.isClosing) && (
+      {(calendarModal.isOpen || calendarModal.isClosing) && (
         <Suspense fallback={null}>
-          <CalendarPickerModal
-            isOpen={calendarPickerModal.isOpen}
-            isClosing={calendarPickerModal.isClosing}
-            onClose={calendarPickerModal.requestClose}
-            onSelectDate={handleSelectTrackerDate}
-            onOpenStats={openCalorieStatsTracker}
-            nutritionData={nutritionData}
-            dailySnapshots={userData.dailySnapshots ?? {}}
-            onTargetTolerance={userData.onTargetToleranceKcal}
-            liveTargetCalories={selectedCalorieTargetData?.targetCalories}
-            selectedDate={trackerSelectedDate}
+          <CalendarModal
+            mode={calendarModalMode}
+            isOpen={calendarModal.isOpen}
+            isClosing={calendarModal.isClosing}
+            onClose={calendarModal.requestClose}
             currentMonth={calendarMonth}
             currentYear={calendarYear}
             onMonthChange={(month, year) => {
               setCalendarMonth(month);
               setCalendarYear(year);
             }}
+            dailySnapshots={userData.dailySnapshots ?? {}}
+            onTargetTolerance={userData.onTargetToleranceKcal}
+            selectedDate={
+              calendarModalMode === 'ledger'
+                ? dayLedgerSelectedDate
+                : trackerSelectedDate
+            }
+            onSelectDate={handleSelectTrackerDate}
+            onOpenStats={openCalorieStatsTracker}
+            nutritionData={nutritionData}
+            liveTargetCalories={selectedCalorieTargetData?.targetCalories}
+            weightEntries={weightEntries}
+            bodyFatEntries={bodyFatEntries}
+            bodyFatTrackingEnabled={userData.bodyFatTrackingEnabled}
+            onSelectDay={handleDayLedgerSelectDay}
+            onOpenDayDetail={handleOpenDayLedgerDetail}
           />
         </Suspense>
       )}
@@ -6583,30 +6598,6 @@ export const EnergyMapCalculator = () => {
             isOpen={calorieStatsTrackerModal.isOpen}
             isClosing={calorieStatsTrackerModal.isClosing}
             onClose={calorieStatsTrackerModal.requestClose}
-          />
-        </Suspense>
-      )}
-
-      {(dayLedgerListModal.isOpen || dayLedgerListModal.isClosing) && (
-        <Suspense fallback={null}>
-          <DayLedgerListModal
-            isOpen={dayLedgerListModal.isOpen}
-            isClosing={dayLedgerListModal.isClosing}
-            onClose={dayLedgerListModal.requestClose}
-            dailySnapshots={userData.dailySnapshots ?? {}}
-            weightEntries={weightEntries}
-            bodyFatEntries={bodyFatEntries}
-            bodyFatTrackingEnabled={userData.bodyFatTrackingEnabled}
-            onTargetTolerance={userData.onTargetToleranceKcal}
-            selectedDate={dayLedgerSelectedDate}
-            onSelectDay={handleDayLedgerSelectDay}
-            onOpenDayDetail={handleOpenDayLedgerDetail}
-            currentMonth={calendarMonth}
-            currentYear={calendarYear}
-            onMonthChange={(month, year) => {
-              setCalendarMonth(month);
-              setCalendarYear(year);
-            }}
           />
         </Suspense>
       )}

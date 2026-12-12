@@ -6,10 +6,11 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import { MotionGlobalConfig } from 'framer-motion';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getTodayDateKey } from '../../../../utils/data/dateKeys';
-import { CalendarPickerModal } from './CalendarPickerModal';
+import { CalendarModal } from './CalendarModal';
 
 const snapshotDay = (date, deficit, overrides = {}) => ({
   date,
@@ -52,9 +53,17 @@ const MARCH_NUTRITION = {
   '2026-03-06': mealEntry(2200),
 };
 
-const renderModal = (props = {}) =>
+const LEDGER_SNAPSHOTS = {
+  '2026-03-01': snapshotDay('2026-03-01', 320), // on target
+  '2026-03-02': snapshotDay('2026-03-02', 150), // off
+  '2026-03-03': snapshotDay('2026-03-03', 380), // +80: on target at 100, off at 50
+  '2026-03-04': snapshotDay('2026-03-04', 2500, { intake: 0 }), // seeded, never judged
+};
+
+const renderTrackerModal = (props = {}) =>
   render(
-    <CalendarPickerModal
+    <CalendarModal
+      mode="tracker"
       isOpen
       isClosing={false}
       onClose={vi.fn()}
@@ -66,6 +75,23 @@ const renderModal = (props = {}) =>
       currentYear={2026}
       onMonthChange={vi.fn()}
       liveTargetCalories={2200}
+      {...props}
+    />
+  );
+
+const renderLedgerModal = (props = {}) =>
+  render(
+    <CalendarModal
+      mode="ledger"
+      isOpen
+      isClosing={false}
+      onClose={vi.fn()}
+      dailySnapshots={LEDGER_SNAPSHOTS}
+      currentMonth={2}
+      currentYear={2026}
+      onMonthChange={vi.fn()}
+      onSelectDay={vi.fn()}
+      onOpenDayDetail={vi.fn()}
       {...props}
     />
   );
@@ -83,14 +109,15 @@ const clickCalendarDay = (dayNum) => {
   fireEvent.click(buttons[0]);
 };
 
-describe('CalendarPickerModal on-target indicators', () => {
+describe('CalendarModal (tracker mode) on-target indicators', () => {
   it('shows the finished-day on-target pill in the Monthly Averages header and respects tolerance', () => {
-    const { rerender } = renderModal();
+    const { rerender } = renderTrackerModal();
 
     expect(screen.getByText(/2 on target/)).toBeInTheDocument();
 
     rerender(
-      <CalendarPickerModal
+      <CalendarModal
+        mode="tracker"
         isOpen
         isClosing={false}
         onClose={vi.fn()}
@@ -110,7 +137,7 @@ describe('CalendarPickerModal on-target indicators', () => {
   });
 
   it('hides the month on-target pill when no days can be judged', () => {
-    renderModal({
+    renderTrackerModal({
       dailySnapshots: {
         '2026-03-04': snapshotDay('2026-03-04', 2500, { intake: 0 }),
       },
@@ -120,7 +147,7 @@ describe('CalendarPickerModal on-target indicators', () => {
   });
 
   it('shows intake target range and under / on-target / over verdicts in the day preview', () => {
-    renderModal();
+    renderTrackerModal();
 
     // Day 1: 2,180 kcal inside [2,100, 2,300] -> on target (green)
     clickCalendarDay(1);
@@ -140,7 +167,7 @@ describe('CalendarPickerModal on-target indicators', () => {
   });
 
   it('omits the target verdict for past days without a saved snapshot and empty days', () => {
-    renderModal();
+    renderTrackerModal();
 
     // Day 6: food logged, no snapshot
     clickCalendarDay(6);
@@ -167,7 +194,7 @@ describe('CalendarPickerModal on-target indicators', () => {
       const futureKey = `${yearStr}-${monthStr}-${String(futureDay).padStart(2, '0')}`;
       const onSelectDate = vi.fn();
 
-      renderModal({
+      renderTrackerModal({
         currentYear: year,
         currentMonth: monthIndex,
         selectedDate: todayKey,
@@ -234,7 +261,7 @@ describe('CalendarPickerModal on-target indicators', () => {
   });
 
   it('keeps calendar cells neutral rather than balance-coloured', () => {
-    renderModal();
+    renderTrackerModal();
 
     const day1Cell = screen
       .getAllByRole('button')
@@ -251,7 +278,7 @@ describe('CalendarPickerModal on-target indicators', () => {
 
   it('renders the Stats button left of Today and triggers onOpenStats', () => {
     const onOpenStats = vi.fn();
-    renderModal({ onOpenStats });
+    renderTrackerModal({ onOpenStats });
 
     const statsButton = screen.getByRole('button', { name: 'Stats' });
     const todayButton = screen.getByRole('button', { name: 'Select today' });
@@ -266,7 +293,7 @@ describe('CalendarPickerModal on-target indicators', () => {
   });
 
   it('keeps Day Preview mounted hidden before selection with non-wrapping header badges', () => {
-    renderModal();
+    renderTrackerModal();
 
     const tapToSelect = screen.getByText('Tap to select this day');
     const previewButton = tapToSelect.closest('button');
@@ -280,7 +307,7 @@ describe('CalendarPickerModal on-target indicators', () => {
   });
 
   it('renders HeroProgressOutline as the tile outline on days with intake targets and omits it elsewhere', () => {
-    renderModal();
+    renderTrackerModal();
 
     const progressRect = (dateKey) =>
       document
@@ -317,7 +344,7 @@ describe('CalendarPickerModal on-target indicators', () => {
   });
 });
 
-describe('CalendarPickerModal future-date & navigation guards', () => {
+describe('CalendarModal (tracker mode) future-date & navigation guards', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 10, 15, 12));
@@ -329,7 +356,7 @@ describe('CalendarPickerModal future-date & navigation guards', () => {
 
   it('prevents keyboard navigation onto or selecting a future date', () => {
     const onSelectDate = vi.fn();
-    renderModal({
+    renderTrackerModal({
       currentYear: 2026,
       currentMonth: 10,
       selectedDate: '2026-11-15',
@@ -346,7 +373,7 @@ describe('CalendarPickerModal future-date & navigation guards', () => {
   });
 
   it('highlights the current day number in blue when unselected and white when selected', () => {
-    const { rerender } = renderModal({
+    const { rerender } = renderTrackerModal({
       currentYear: 2026,
       currentMonth: 10,
       selectedDate: '2026-11-10',
@@ -361,7 +388,8 @@ describe('CalendarPickerModal future-date & navigation guards', () => {
     expect(todayNumber()).not.toHaveClass('text-primary-foreground');
 
     rerender(
-      <CalendarPickerModal
+      <CalendarModal
+        mode="tracker"
         isOpen
         isClosing={false}
         onClose={vi.fn()}
@@ -383,7 +411,7 @@ describe('CalendarPickerModal future-date & navigation guards', () => {
 
   it('disables Next month on the current month while keeping Previous month active', () => {
     const onMonthChange = vi.fn();
-    renderModal({
+    renderTrackerModal({
       currentYear: 2026,
       currentMonth: 10,
       selectedDate: '2026-11-15',
@@ -413,7 +441,7 @@ describe('CalendarPickerModal future-date & navigation guards', () => {
 
   it('disables and greys out future months and years in the pickers', () => {
     const onMonthChange = vi.fn();
-    renderModal({
+    renderTrackerModal({
       currentYear: 2026,
       currentMonth: 10,
       selectedDate: '2026-11-15',
@@ -452,7 +480,7 @@ describe('CalendarPickerModal future-date & navigation guards', () => {
   });
 
   it('dismisses the month/year popup when tapping or swiping outside', async () => {
-    renderModal({
+    renderTrackerModal({
       currentYear: 2026,
       currentMonth: 10,
       selectedDate: '2026-11-15',
@@ -479,5 +507,210 @@ describe('CalendarPickerModal future-date & navigation guards', () => {
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: 'Oct' })).toBeNull()
     );
+  });
+});
+
+describe('CalendarModal (ledger mode) month summary target count', () => {
+  it('counts the logged days that hit their target', () => {
+    renderLedgerModal();
+
+    expect(screen.getByText(/2 on target/)).toBeInTheDocument();
+  });
+
+  it('follows the on-target range from Settings', () => {
+    renderLedgerModal({ onTargetTolerance: 50 });
+
+    expect(screen.getByText(/1 on target/)).toBeInTheDocument();
+  });
+
+  it('shows nothing when no day can be judged', () => {
+    renderLedgerModal({
+      dailySnapshots: {
+        '2026-03-04': snapshotDay('2026-03-04', 2500, { intake: 0 }),
+      },
+    });
+
+    expect(screen.queryByText(/on target/)).not.toBeInTheDocument();
+  });
+
+  it('keeps Day Preview mounted hidden and locks Month Summary row counts across months', () => {
+    const { container, rerender } = renderLedgerModal();
+
+    // Day Preview card is mounted hidden before any day is selected
+    const viewFullLedger = screen.getByText('View full ledger');
+    const previewButton = viewFullLedger.closest('button');
+    expect(previewButton).toHaveAttribute('aria-hidden', 'true');
+    expect(previewButton).toHaveAttribute('tabindex', '-1');
+
+    // Month Summary heading truncates and balance footer never wraps
+    const monthSummaryHeading = screen.getByText('Month Summary');
+    expect(monthSummaryHeading).toHaveClass('truncate');
+
+    const deficitLabel = screen.getByText(/deficit/);
+    const balanceRow = deficitLabel.closest('div');
+    expect(balanceRow).toHaveClass('whitespace-nowrap');
+    expect(balanceRow.parentElement).not.toHaveClass('flex-wrap');
+
+    // Avg Weight retains an invisible BF placeholder line when avgBodyFatPercent is null
+    const avgWeightTitle = screen.getByText('Avg Weight');
+    const avgWeightTile = avgWeightTitle.closest('div');
+    const bfPlaceholder = avgWeightTile.querySelector('p.text-accent-pink');
+    expect(bfPlaceholder).not.toBeNull();
+    expect(bfPlaceholder).toHaveClass('invisible');
+
+    // When bodyFatTrackingEnabled is false, BF line is omitted consistently
+    rerender(
+      <CalendarModal
+        mode="ledger"
+        isOpen
+        isClosing={false}
+        onClose={vi.fn()}
+        dailySnapshots={LEDGER_SNAPSHOTS}
+        bodyFatTrackingEnabled={false}
+        currentMonth={2}
+        currentYear={2026}
+        onMonthChange={vi.fn()}
+        onSelectDay={vi.fn()}
+        onOpenDayDetail={vi.fn()}
+      />
+    );
+    expect(container.querySelector('p.text-accent-pink')).toBeNull();
+  });
+});
+
+describe('CalendarModal (ledger mode) month and year header popups', () => {
+  beforeEach(() => {
+    MotionGlobalConfig.skipAnimations = true;
+  });
+
+  afterEach(() => {
+    MotionGlobalConfig.skipAnimations = false;
+  });
+
+  it('opens rounded-lg month and year popups, updates the month, and dismisses on swipe outside', async () => {
+    const onMonthChange = vi.fn();
+    renderLedgerModal({ onMonthChange });
+
+    const monthBtn = screen.getByRole('button', { name: 'March' });
+    const yearBtn = screen.getByRole('button', { name: '2026' });
+
+    fireEvent.click(monthBtn);
+    expect(monthBtn).toHaveAttribute('aria-expanded', 'true');
+    const janBtn = screen.getByRole('button', { name: 'Jan' });
+    expect(janBtn).toHaveClass('rounded-lg');
+    fireEvent.click(janBtn);
+    expect(onMonthChange).toHaveBeenCalledWith(0, 2026);
+    expect(monthBtn).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(yearBtn);
+    expect(yearBtn).toHaveAttribute('aria-expanded', 'true');
+    const year2025Btn = screen.getByRole('button', { name: '2025' });
+    expect(year2025Btn).toHaveClass('rounded-lg');
+
+    // Swiping outside dismisses the popup without selecting a year.
+    const backdrop = screen.getByTestId('calendar-subpicker-backdrop');
+    fireEvent.touchStart(backdrop, {
+      touches: [{ clientX: 100, clientY: 100 }],
+      targetTouches: [{ clientX: 100, clientY: 100 }],
+    });
+    fireEvent.touchMove(backdrop, {
+      touches: [{ clientX: 120, clientY: 100 }],
+      targetTouches: [{ clientX: 120, clientY: 100 }],
+    });
+    fireEvent.touchEnd(backdrop);
+
+    expect(yearBtn).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: '2025' })).toBeNull()
+    );
+  });
+});
+
+describe('CalendarModal unified Option 1 behavior', () => {
+  it('clamps Next month and future months/years in ledger mode on the current month', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 15, 12));
+    try {
+      const onMonthChange = vi.fn();
+      renderLedgerModal({
+        currentYear: 2026,
+        currentMonth: 10,
+        onMonthChange,
+        dailySnapshots: {},
+      });
+
+      const nextBtn = screen.getByRole('button', { name: 'Next month' });
+      expect(nextBtn).toBeDisabled();
+      fireEvent.click(nextBtn);
+      expect(onMonthChange).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole('button', { name: 'November' }));
+      expect(screen.getByRole('button', { name: 'Dec' })).toBeDisabled();
+
+      fireEvent.click(screen.getByRole('button', { name: '2026' }));
+      expect(screen.getByRole('button', { name: '2027' })).toBeDisabled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('supports Arrow-key navigation and two-step Enter selection/detail in ledger mode while ignoring days without snapshots', () => {
+    const onSelectDay = vi.fn();
+    const onOpenDayDetail = vi.fn();
+    const { rerender } = renderLedgerModal({
+      selectedDate: '2026-03-01',
+      onSelectDay,
+      onOpenDayDetail,
+    });
+
+    // Move right from Mar 1 -> Mar 2 (has snapshot) and press Enter -> selects day
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    fireEvent.keyDown(window, { key: 'Enter' });
+    expect(onSelectDay).toHaveBeenCalledTimes(1);
+    expect(onSelectDay).toHaveBeenCalledWith('2026-03-02');
+    expect(onOpenDayDetail).not.toHaveBeenCalled();
+
+    // Once Mar 2 is selected, pressing Enter again opens detail
+    rerender(
+      <CalendarModal
+        mode="ledger"
+        isOpen
+        isClosing={false}
+        onClose={vi.fn()}
+        dailySnapshots={LEDGER_SNAPSHOTS}
+        currentMonth={2}
+        currentYear={2026}
+        onMonthChange={vi.fn()}
+        selectedDate="2026-03-02"
+        onSelectDay={onSelectDay}
+        onOpenDayDetail={onOpenDayDetail}
+      />
+    );
+    fireEvent.keyDown(window, { key: 'Enter' });
+    expect(onOpenDayDetail).toHaveBeenCalledTimes(1);
+    expect(onOpenDayDetail).toHaveBeenCalledWith('2026-03-02');
+
+    // Moving to Mar 5 (no snapshot) and pressing Enter does nothing
+    onSelectDay.mockClear();
+    onOpenDayDetail.mockClear();
+    fireEvent.keyDown(window, { key: 'ArrowRight' }); // Mar 3
+    fireEvent.keyDown(window, { key: 'ArrowRight' }); // Mar 4
+    fireEvent.keyDown(window, { key: 'ArrowRight' }); // Mar 5 (no snapshot)
+    fireEvent.keyDown(window, { key: 'Enter' });
+    expect(onSelectDay).not.toHaveBeenCalled();
+    expect(onOpenDayDetail).not.toHaveBeenCalled();
+  });
+
+  it('applies unified p-5 modal padding and mt-5 Close button spacing in both modes', () => {
+    const { unmount } = renderTrackerModal();
+    const trackerClose = screen.getByRole('button', { name: 'Close' });
+    expect(trackerClose).toHaveClass('mt-5');
+    expect(trackerClose.parentElement).toHaveClass('p-5');
+    unmount();
+
+    renderLedgerModal();
+    const ledgerClose = screen.getByRole('button', { name: 'Close' });
+    expect(ledgerClose).toHaveClass('mt-5');
+    expect(ledgerClose.parentElement).toHaveClass('p-5');
   });
 });
