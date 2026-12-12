@@ -298,4 +298,42 @@ describe('InsightsScreen body composition empty states', () => {
     expect(screen.getByText('Not reached yet')).toBeInTheDocument();
     expect(screen.getByText('Snapshot days')).toBeInTheDocument();
   });
+
+  it('displays deficit negative and surplus positive with signed daily average in Rolling Energy Balance preview', () => {
+    const today = getTodayDateKey();
+    const { unmount } = renderScreen({
+      userData: {
+        ...getDefaultEnergyMapData(),
+        dailySnapshots: {
+          [today]: {
+            date: today,
+            tdee: 2500,
+            intake: 2000,
+            deficit: 500,
+          },
+        },
+      },
+    });
+
+    expect(screen.getByText('-500 kcal')).toBeInTheDocument();
+    expect(screen.getByText('avg -500 kcal/day')).toBeInTheDocument();
+    unmount();
+
+    renderScreen({
+      userData: {
+        ...getDefaultEnergyMapData(),
+        dailySnapshots: {
+          [today]: {
+            date: today,
+            tdee: 2500,
+            intake: 2800,
+            deficit: -300,
+          },
+        },
+      },
+    });
+
+    expect(screen.getByText('+300 kcal')).toBeInTheDocument();
+    expect(screen.getByText('avg +300 kcal/day')).toBeInTheDocument();
+  });
 });

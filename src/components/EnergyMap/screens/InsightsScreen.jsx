@@ -309,6 +309,7 @@ function RollingBalancePreviewSection({ summary, onOpen }) {
               avg{' '}
               {units.energy.value(-summary?.averageDailyBalance, {
                 grouping: false,
+                signed: true,
               })}{' '}
               {units.energy.unit}/day
             </span>

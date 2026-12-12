@@ -131,7 +131,7 @@ describe('DayLedgerModal', () => {
     renderModal();
 
     expect(screen.getByText('2,540')).toBeInTheDocument();
-    expect(screen.getByText('+540')).toBeInTheDocument();
+    expect(screen.getByText('-540')).toBeInTheDocument();
     // Session rows carry canonical kcal + effort labels
     expect(screen.getByText('Running')).toBeInTheDocument();
     expect(screen.getByText('Bodybuilding')).toBeInTheDocument();
@@ -332,14 +332,34 @@ describe('DayLedgerModal', () => {
 });
 
 describe('DayLedgerModal goal target line', () => {
-  // SNAPSHOT: cutting (nominal target 300 deficit), deficit 540 -> +240 vs target.
+  // SNAPSHOT: cutting (nominal target 300 deficit), deficit 540 -> -240 vs target.
   it("shows the day's target and verdict inside the TDEE card", () => {
     renderModal();
 
     expect(screen.getByText('Target 300 kcal deficit')).toBeInTheDocument();
-    expect(screen.getByText(/\+240 vs target/)).toBeInTheDocument();
+    expect(screen.getByText(/-240 vs target/)).toBeInTheDocument();
     // It replaced the chip: no chip-style "Target ..." pill in the chip row.
     expect(screen.queryByText(/Target \+300/)).not.toBeInTheDocument();
+  });
+
+  it('renders surplus days with a positive balance and signed deviation', () => {
+    const surplusDay = {
+      ...SNAPSHOT,
+      goalAtSnapshot: 'bulking',
+      goalTarget: -300,
+      tdee: 2500,
+      intake: 2950,
+      deficit: -450,
+    };
+    renderModal({
+      snapshot: surplusDay,
+      dailySnapshots: { ...DAILY_SNAPSHOTS, [SNAP_DATE]: surplusDay },
+    });
+
+    expect(screen.getByText('+450')).toBeInTheDocument();
+    expect(screen.getByText('Surplus')).toBeInTheDocument();
+    expect(screen.getByText('Target 300 kcal surplus')).toBeInTheDocument();
+    expect(screen.getByText(/\+150 vs target/)).toBeInTheDocument();
   });
 
   it('judges the day by the on-target range from Settings', () => {

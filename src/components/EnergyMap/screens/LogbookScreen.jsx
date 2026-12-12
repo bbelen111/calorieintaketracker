@@ -18,7 +18,7 @@ import { calculatePhaseMetrics } from '../../../utils/phases/phases';
 import {
   buildDayLedgerCardSummary,
   DAY_LEDGER_BALANCE_META,
-  formatSignedKcal,
+  formatSignedBalance,
 } from '../../../utils/calculations/dayLedgerPresentation';
 import { getDailyBalanceKind } from '../../../utils/calculations/rollingEnergyBalance';
 import { InsightStatus } from '../common/InsightHeadline';
@@ -226,7 +226,7 @@ const LedgerHeadline = ({ value, singular }) => (
   </span>
 );
 
-/** One "7 days ........ +280" row inside the average column. */
+/** One "7 days ........ -280" row inside the average column. */
 const LedgerAverageRow = ({ label, value }) => {
   const units = useUnits();
   const meta =
@@ -237,7 +237,7 @@ const LedgerAverageRow = ({ label, value }) => {
       <span
         className={`text-base font-extrabold tabular-nums leading-none ${meta?.textClass ?? 'text-muted/70'}`}
       >
-        {value !== null ? formatSignedKcal(value, units) : '—'}
+        {value !== null ? formatSignedBalance(value, units) : '—'}
       </span>
     </p>
   );
@@ -363,7 +363,7 @@ const DayLedgerCard = memo(function DayLedgerCard({
                       <p
                         className={`mt-1 text-xl font-extrabold tabular-nums leading-none truncate ${yesterdayMeta.textClass}`}
                       >
-                        {formatSignedKcal(yesterday.balance, units)}{' '}
+                        {formatSignedBalance(yesterday.balance, units)}{' '}
                         <span className="text-xs font-normal text-muted">
                           {yesterdayMeta.label}
                         </span>
@@ -377,14 +377,14 @@ const DayLedgerCard = memo(function DayLedgerCard({
                           </span>
                         ) : (
                           <span className="font-semibold text-accent-orange">
-                            {formatSignedKcal(yesterday.deviation, units)} vs
+                            {formatSignedBalance(yesterday.deviation, units)} vs
                             target
                           </span>
                         )}
                         {yesterday.target !== null && (
                           <span className="text-muted">
                             {' · '}target{' '}
-                            {formatSignedKcal(yesterday.target, units)}
+                            {formatSignedBalance(yesterday.target, units)}
                           </span>
                         )}
                       </p>

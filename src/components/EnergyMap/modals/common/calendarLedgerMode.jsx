@@ -19,7 +19,7 @@ import { formatBodyFat } from '../../../../utils/measurements/bodyFat';
 import {
   DAY_LEDGER_BALANCE_META,
   buildDaySnapshotPreview,
-  formatSignedKcal,
+  formatSignedBalance,
   isDayOnTarget,
   isValidDaySnapshot,
 } from '../../../../utils/calculations/dayLedgerPresentation';
@@ -209,7 +209,7 @@ export const LedgerDayPreviewContent = ({
           }`}
         >
           {dayPanelPreview
-            ? formatSignedKcal(dayPanelPreview.deficit, units)
+            ? formatSignedBalance(dayPanelPreview.deficit, units)
             : '\u00A0'}
         </p>
         <p
@@ -240,7 +240,7 @@ export const LedgerDayPreviewContent = ({
                     onTargetTolerance
                   )
                     ? 'on target'
-                    : `${formatSignedKcal(dayPanelPreview.targetDeviation, units)} vs target`}
+                    : `${formatSignedBalance(dayPanelPreview.targetDeviation, units)} vs target`}
                 </span>
               )}
             </>
@@ -435,7 +435,7 @@ export const LedgerMonthSummaryContent = ({
                 ].textClass
               }`}
             >
-              {formatSignedKcal(monthSummary.avgBalance, units)}
+              {formatSignedBalance(monthSummary.avgBalance, units)}
               <span className="text-muted text-[10px] font-medium"> avg</span>
             </p>
             <p
@@ -445,7 +445,7 @@ export const LedgerMonthSummaryContent = ({
                 ].textClass
               }`}
             >
-              {formatSignedKcal(monthSummary.totalBalance, units)}
+              {formatSignedBalance(monthSummary.totalBalance, units)}
               <span className="text-muted text-[10px] font-medium"> total</span>
             </p>
           </CalendarSummaryTile>

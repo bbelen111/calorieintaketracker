@@ -141,13 +141,15 @@ describe('LogbookScreen Daily Ledger card', () => {
     expect(
       screen.getByText('Yesterday', { selector: 'p' })
     ).toBeInTheDocument();
+    expect(screen.getByText('-340')).toBeInTheDocument();
     expect(screen.getByText('On target')).toBeInTheDocument();
-    expect(screen.getByText(/target \+300/)).toBeInTheDocument();
+    expect(screen.getByText(/target -300/)).toBeInTheDocument();
 
     // Average tile: stacked 7 / 14 day rows.
     expect(screen.getByText('Average balance')).toBeInTheDocument();
     expect(screen.getByText('7 days')).toBeInTheDocument();
     expect(screen.getByText('14 days')).toBeInTheDocument();
+    expect(screen.getAllByText('-313')).toHaveLength(2);
 
     const statSplit = screen
       .getByText('Average balance')
@@ -161,10 +163,10 @@ describe('LogbookScreen Daily Ledger card', () => {
 
   it('flags a day that missed its target and dims its bar', () => {
     const y = yesterdayKey();
-    seed({ [y]: makeSnapshot(y, 700) }); // +400 vs target
+    seed({ [y]: makeSnapshot(y, 700) }); // +400 vs target -> -400 display deviation
     renderScreen();
 
-    expect(screen.getByText('+400 vs target')).toBeInTheDocument();
+    expect(screen.getByText('-400 vs target')).toBeInTheDocument();
     expect(screen.queryByText(/-day Moderate Cut/)).not.toBeInTheDocument();
     const bars = screen
       .getByTestId('day-ledger-strip')
@@ -173,12 +175,23 @@ describe('LogbookScreen Daily Ledger card', () => {
     expect(bars[0]).toHaveAttribute('data-on-target', 'false');
   });
 
+  it('shows positive balances and deviations for surplus days', () => {
+    const y = yesterdayKey();
+    seed({ [y]: makeSnapshot(y, -150) }); // 150 surplus vs 300 cut target -> +450 display deviation
+    renderScreen();
+
+    expect(screen.getAllByText('+150').length).toBeGreaterThanOrEqual(3);
+    expect(screen.getByText('Surplus')).toBeInTheDocument();
+    expect(screen.getByText('+450 vs target')).toBeInTheDocument();
+    expect(screen.getByText(/target -300/)).toBeInTheDocument();
+  });
+
   it('judges days against the on-target range from Settings', () => {
     const y = yesterdayKey();
-    // +100 vs target: on target at +/-100 or wider, off at +/-50.
+    // +100 vs target (-100 display): on target at +/-100 or wider, off at +/-50.
     seed({ [y]: makeSnapshot(y, 400) }, { onTargetToleranceKcal: 50 });
     const { unmount } = renderScreen();
-    expect(screen.getByText('+100 vs target')).toBeInTheDocument();
+    expect(screen.getByText('-100 vs target')).toBeInTheDocument();
     unmount();
 
     seed({ [y]: makeSnapshot(y, 400) }, { onTargetToleranceKcal: 100 });

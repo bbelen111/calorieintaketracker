@@ -36,7 +36,7 @@ import { formatBodyFat } from '../../../../utils/measurements/bodyFat';
 import {
   buildDayLedgerDetailModel,
   describeGoalTarget,
-  formatSignedKcal,
+  formatSignedBalance,
   isDayOnTarget,
   getAdjacentTrackedDates,
   DAY_LEDGER_BALANCE_META,
@@ -391,7 +391,7 @@ export const DayLedgerModal = ({
                 <p
                   className={`text-right text-lg font-black leading-none mt-0.5 ${kindMeta.textClass}`}
                 >
-                  {formatSignedKcal(preview.deficit, units)}
+                  {formatSignedBalance(preview.deficit, units)}
                 </p>
               </div>
 
@@ -419,7 +419,7 @@ export const DayLedgerModal = ({
                         {' · '}
                         {targetOnTarget
                           ? 'on target'
-                          : `${formatSignedKcal(preview.targetDeviation, units)} vs target`}
+                          : `${formatSignedBalance(preview.targetDeviation, units)} vs target`}
                       </span>
                     )}
                   </p>

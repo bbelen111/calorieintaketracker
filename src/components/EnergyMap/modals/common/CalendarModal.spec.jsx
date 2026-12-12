@@ -576,6 +576,59 @@ describe('CalendarModal (ledger mode) month summary target count', () => {
     );
     expect(container.querySelector('p.text-accent-pink')).toBeNull();
   });
+
+  it('displays deficit balances as negative and surplus balances as positive in summary and preview', () => {
+    const { rerender } = renderLedgerModal({
+      selectedDate: '2026-03-01',
+      dailySnapshots: {
+        '2026-03-01': snapshotDay('2026-03-01', 500), // -500 deficit vs -300 target -> -200 vs target
+        '2026-03-02': snapshotDay('2026-03-02', 300),
+      },
+    });
+
+    const balanceTile = screen
+      .getByText('Balance')
+      .closest('div').parentElement;
+    expect(within(balanceTile).getByText('-400')).toBeInTheDocument();
+    expect(within(balanceTile).getByText('-800')).toBeInTheDocument();
+
+    const previewBtn = screen.getByText('View full ledger').closest('button');
+    expect(within(previewBtn).getByText('-500')).toBeInTheDocument();
+    expect(within(previewBtn).getByText(/-200 vs target/)).toBeInTheDocument();
+
+    rerender(
+      <CalendarModal
+        mode="ledger"
+        isOpen
+        isClosing={false}
+        onClose={vi.fn()}
+        dailySnapshots={{
+          '2026-03-01': snapshotDay('2026-03-01', -450, {
+            goalAtSnapshot: 'bulking',
+            goalTarget: -300,
+          }),
+        }}
+        currentMonth={2}
+        currentYear={2026}
+        onMonthChange={vi.fn()}
+        selectedDate="2026-03-01"
+        onSelectDay={vi.fn()}
+        onOpenDayDetail={vi.fn()}
+      />
+    );
+
+    const surplusBalanceTile = screen
+      .getByText('Balance')
+      .closest('div').parentElement;
+    expect(within(surplusBalanceTile).getAllByText('+450')).toHaveLength(2);
+    const surplusPreviewBtn = screen
+      .getByText('View full ledger')
+      .closest('button');
+    expect(within(surplusPreviewBtn).getByText('+450')).toBeInTheDocument();
+    expect(
+      within(surplusPreviewBtn).getByText(/\+150 vs target/)
+    ).toBeInTheDocument();
+  });
 });
 
 describe('CalendarModal (ledger mode) month and year header popups', () => {

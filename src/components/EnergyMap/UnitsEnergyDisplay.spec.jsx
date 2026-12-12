@@ -153,9 +153,17 @@ describe('energy in kilojoules', () => {
     expect(screen.getByText(/±1255 kJ\/day/)).toBeInTheDocument();
   });
 
-  it('keeps the info sheet figures in kcal by default', () => {
+  it('keeps the info sheet figures in kcal by default and explains surplus as positive', () => {
     render(<RollingEnergyBalanceInfoModal isOpen onClose={vi.fn()} />);
 
     expect(screen.getByText(/7,700 kcal per kilogram/)).toBeInTheDocument();
+    expect(
+      screen.getByText('Intake - TDEE = daily balance')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /A positive balance means a surplus.*A negative balance means a deficit/
+      )
+    ).toBeInTheDocument();
   });
 });

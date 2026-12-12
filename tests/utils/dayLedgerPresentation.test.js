@@ -11,6 +11,7 @@ import {
   describeIntakeRemaining,
   formatIntakeRange,
   buildDaySnapshotPreview,
+  formatSignedBalance,
   formatSignedKcal,
   getAdjacentTrackedDates,
   getDayIntakeProgress,
@@ -297,6 +298,20 @@ test('formatSignedKcal renders sign-aware kcal labels', () => {
   assert.equal(formatSignedKcal(0), '0');
   assert.equal(formatSignedKcal(Number.NaN), '\u2014');
   assert.equal(formatSignedKcal(undefined), '\u2014');
+});
+
+test('formatSignedBalance renders display-sign labels (surplus +, deficit -)', () => {
+  assert.equal(formatSignedBalance(500), '-500');
+  assert.equal(formatSignedBalance(-120), '+120');
+  assert.equal(formatSignedBalance(0), '0');
+  assert.equal(formatSignedBalance(-0), '0');
+  assert.equal(formatSignedBalance(null), '\u2014');
+  assert.equal(formatSignedBalance(undefined), '\u2014');
+  assert.equal(formatSignedBalance(Number.NaN), '\u2014');
+
+  const kJ = createUnitFormatter({ energy: 'kJ' });
+  assert.equal(formatSignedBalance(300, kJ), '-1,255');
+  assert.equal(formatSignedBalance(-120, kJ), '+502');
 });
 
 test('buildDaySnapshotPreview exposes clamped session burn fields', () => {

@@ -63,11 +63,11 @@ export const RollingEnergyBalanceInfoModal = ({
             app:
           </p>
           <p className="rounded-md bg-background px-3 py-2 text-sm text-foreground font-semibold">
-            TDEE - intake = daily balance
+            Intake - TDEE = daily balance
           </p>
           <p className="text-xs">
-            A positive balance means a deficit (more energy burned than eaten).
-            A negative balance means a surplus.
+            A positive balance means a surplus (more energy eaten than burned).
+            A negative balance means a deficit.
           </p>
         </div>
 

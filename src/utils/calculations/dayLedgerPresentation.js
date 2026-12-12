@@ -40,7 +40,9 @@ import {
  *
  * Pure display-model builders for the read-only daily snapshot frontend.
  * Snapshots are cache, never truth: these helpers only read and never mutate.
- * Sign convention matches the snapshot `deficit` field (positive = deficit).
+ * Canonical data keeps the snapshot `deficit` convention (positive = deficit);
+ * display-sign conversion (surplus = +, deficit = -) happens at the render
+ * boundary via `formatSignedBalance`.
  */
 
 const toNumber = (value) => {
@@ -99,6 +101,19 @@ export const formatSignedKcal = (value, units = METRIC_UNITS) =>
   units.energy.value(Number.isFinite(Number(value)) ? Number(value) : null, {
     signed: true,
   });
+
+/**
+ * Display-sign energy balance (surplus = +, deficit = -, matching
+ * `RollingEnergyBalanceModal`). Converts a canonical deficit-positive value
+ * (balance, goalTarget, or targetDeviation = deficit - goalTarget) at the
+ * render boundary without mutating canonical data.
+ */
+export const formatSignedBalance = (value, units = METRIC_UNITS) => {
+  const numeric = toNumber(value);
+  return units.energy.value(numeric === null ? null : -numeric, {
+    signed: true,
+  });
+};
 
 /**
  * Build the ordered energy-composition rows for one day's ledger.
