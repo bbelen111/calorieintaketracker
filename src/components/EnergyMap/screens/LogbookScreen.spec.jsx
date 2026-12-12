@@ -206,4 +206,90 @@ describe('LogbookScreen Daily Ledger card', () => {
 
     expect(onOpenDayLedger).toHaveBeenCalledTimes(1);
   });
+
+  it('keeps the persistent Logbook header, swaps New Phase for Back, and animates forward/back on detail drill', () => {
+    seed({});
+    const onBack = vi.fn();
+    const { container, rerender } = render(
+      <LogbookScreen
+        phases={[]}
+        weightEntries={[]}
+        nutritionData={{}}
+        onBack={onBack}
+        onCreatePhase={vi.fn()}
+        onPhaseClick={vi.fn()}
+        onOpenDayLedger={vi.fn()}
+      />
+    );
+
+    expect(
+      screen.getByRole('heading', { name: 'Logbook', level: 1 })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'New Phase' })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Back to Logbook' })
+    ).toBeNull();
+
+    let drillWrapper = container.querySelector('[data-drill-direction]');
+    expect(drillWrapper).toHaveAttribute('data-drill-direction', 'none');
+    expect(drillWrapper).not.toHaveClass('tab-drill-forward');
+    expect(drillWrapper).not.toHaveClass('tab-drill-back');
+
+    rerender(
+      <LogbookScreen
+        phases={[]}
+        weightEntries={[]}
+        nutritionData={{}}
+        activePhaseId="phase-1"
+        detailContent={<div>Mock Phase Detail</div>}
+        onBack={onBack}
+        onCreatePhase={vi.fn()}
+        onPhaseClick={vi.fn()}
+        onOpenDayLedger={vi.fn()}
+      />
+    );
+
+    expect(
+      screen.getByRole('heading', { name: 'Logbook', level: 1 })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New Phase' })).toBeNull();
+    expect(screen.getByText('Mock Phase Detail')).toBeInTheDocument();
+
+    drillWrapper = container.querySelector('[data-drill-direction]');
+    expect(drillWrapper).toHaveAttribute('data-drill-direction', 'forward');
+    expect(drillWrapper).toHaveClass('tab-drill-forward');
+
+    const backButton = screen.getByRole('button', { name: 'Back to Logbook' });
+    expect(backButton).toHaveClass(
+      'rounded-xl',
+      'px-3.5',
+      'py-2.5',
+      'shrink-0'
+    );
+    fireEvent.click(backButton);
+    expect(onBack).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <LogbookScreen
+        phases={[]}
+        weightEntries={[]}
+        nutritionData={{}}
+        activePhaseId={null}
+        detailContent={null}
+        onBack={onBack}
+        onCreatePhase={vi.fn()}
+        onPhaseClick={vi.fn()}
+        onOpenDayLedger={vi.fn()}
+      />
+    );
+
+    drillWrapper = container.querySelector('[data-drill-direction]');
+    expect(drillWrapper).toHaveAttribute('data-drill-direction', 'back');
+    expect(drillWrapper).toHaveClass('tab-drill-back');
+    expect(
+      screen.getByRole('button', { name: 'New Phase' })
+    ).toBeInTheDocument();
+  });
 });

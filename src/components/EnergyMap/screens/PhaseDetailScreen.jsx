@@ -1,6 +1,5 @@
 import React, { memo, useCallback, useMemo } from 'react';
 import {
-  ChevronLeft,
   Plus,
   TrendingUp,
   Calendar,
@@ -268,7 +267,6 @@ export const PhaseDetailScreen = memo(function PhaseDetailScreen({
   phase,
   weightEntries,
   nutritionData,
-  onBack,
   onAddLog,
   onEditLog,
   onArchive,
@@ -359,23 +357,14 @@ export const PhaseDetailScreen = memo(function PhaseDetailScreen({
   const weeklyRateDisplay = units.bodyWeight.formatRate(metrics.avgWeeklyRate);
 
   return (
-    <div className="space-y-6 pb-10">
+    <div className="space-y-6">
       {/* Header */}
       <div className="bg-surface rounded-2xl p-6 border border-border shadow-lg">
-        <button
-          type="button"
-          onClick={onBack}
-          className="flex items-center gap-2 text-muted transition-colors mb-4 press-feedback focus-ring md:hover:text-foreground"
-        >
-          <ChevronLeft size={20} />
-          <span className="font-semibold">Back to Logbook</span>
-        </button>
-
         <div className="flex items-start justify-between gap-4 mb-4">
           <div className="flex-1">
-            <h1 className="text-2xl md:text-3xl font-bold text-foreground mb-2">
+            <h2 className="text-xl md:text-2xl font-bold text-foreground mb-2">
               {phase.name}
-            </h1>
+            </h2>
             <div className="flex items-center gap-2 flex-wrap">
               {isActive && (
                 <span className="inline-flex items-center gap-1 px-2 py-1 bg-accent-green/15 border border-accent-green/50 rounded-md text-accent-green text-xs font-semibold">

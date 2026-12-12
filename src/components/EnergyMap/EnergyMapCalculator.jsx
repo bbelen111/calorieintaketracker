@@ -63,7 +63,6 @@ import {
 } from '../../constants/navigation/screens';
 import { AppHeader } from './common/AppHeader';
 import { InAppNotificationBanner } from './common/InAppNotificationBanner';
-import { TabDrillContainer } from './common/TabDrillContainer';
 import { LogbookScreen } from './screens/LogbookScreen';
 import { TrackerScreen } from './screens/TrackerScreen';
 import { HomeScreen } from './screens/HomeScreen';
@@ -1283,9 +1282,18 @@ export const EnergyMapCalculator = () => {
       return true;
     }
 
+    if (
+      screenOrder[visibleScreen] === SCREEN_KEYS.LOGBOOK &&
+      selectedPhaseId !== null
+    ) {
+      setSelectedPhaseId(null);
+      return true;
+    }
+
     return false;
   }, [
     activeActivityHub,
+    selectedPhaseId,
     adaptiveThermogenesisInfoModal,
     adaptiveThermogenesisModal,
     rollingEnergyBalanceInfoModal,
@@ -5379,6 +5387,31 @@ export const EnergyMapCalculator = () => {
     userData,
   ]);
 
+  const phaseDetailContent = useMemo(() => {
+    if (!selectedPhase) return null;
+    return (
+      <PhaseDetailScreen
+        phase={selectedPhase}
+        weightEntries={weightEntries}
+        nutritionData={nutritionData}
+        onAddLog={openDailyLogModal}
+        onEditLog={openEditDailyLogModal}
+        onExport={handleExportPhaseCsv}
+        onArchive={handleArchivePhase}
+        onDelete={handleDeletePhase}
+      />
+    );
+  }, [
+    handleArchivePhase,
+    handleDeletePhase,
+    handleExportPhaseCsv,
+    nutritionData,
+    openDailyLogModal,
+    openEditDailyLogModal,
+    selectedPhase,
+    weightEntries,
+  ]);
+
   if (!isLoaded) {
     return (
       <div
@@ -5401,34 +5434,17 @@ export const EnergyMapCalculator = () => {
   // One entry per screen; the carousel renders them in the user's order.
   const screenContent = {
     [SCREEN_KEYS.LOGBOOK]: (
-      <TabDrillContainer
-        isDetail={Boolean(selectedPhase)}
-        viewKey={selectedPhase ? `phase-detail-${selectedPhase.id}` : 'logbook'}
-      >
-        {selectedPhase ? (
-          <PhaseDetailScreen
-            phase={selectedPhase}
-            weightEntries={weightEntries}
-            nutritionData={nutritionData}
-            onBack={handleBackToLogbook}
-            onAddLog={openDailyLogModal}
-            onEditLog={openEditDailyLogModal}
-            // onViewInsights removed
-            onExport={handleExportPhaseCsv}
-            onArchive={handleArchivePhase}
-            onDelete={handleDeletePhase}
-          />
-        ) : (
-          <LogbookScreen
-            phases={phases}
-            weightEntries={weightEntries}
-            nutritionData={nutritionData}
-            onCreatePhase={openPhaseCreationModal}
-            onPhaseClick={handlePhaseClick}
-            onOpenDayLedger={dayLedgerListModal.open}
-          />
-        )}
-      </TabDrillContainer>
+      <LogbookScreen
+        phases={phases}
+        weightEntries={weightEntries}
+        nutritionData={nutritionData}
+        activePhaseId={selectedPhase?.id ?? null}
+        detailContent={phaseDetailContent}
+        onBack={handleBackToLogbook}
+        onCreatePhase={openPhaseCreationModal}
+        onPhaseClick={handlePhaseClick}
+        onOpenDayLedger={dayLedgerListModal.open}
+      />
     ),
     [SCREEN_KEYS.TRACKER]: (
       <TrackerScreen

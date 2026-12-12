@@ -1777,4 +1777,65 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       screen.getByRole('button', { name: 'Back to Activity' })
     ).toBeInTheDocument();
   });
+
+  it('drills into PhaseDetailScreen under the persistent Logbook top bar and returns via Back or Android back', async () => {
+    CapacitorMock.isNativePlatform.mockReturnValue(true);
+    CapacitorMock.getPlatform.mockReturnValue('android');
+    const user = userEvent.setup();
+    renderApp();
+    await hydrateStore();
+    await findTabBar();
+
+    act(() => {
+      get().createPhase({
+        name: 'Spring Cut',
+        startDate: TODAY,
+        goalType: 'cutting',
+        creationMode: 'goal',
+      });
+    });
+
+    await tapTab(user, 'Logbook');
+    const phaseCard = await screen.findByRole('button', {
+      name: /Spring Cut/,
+    });
+    await user.click(phaseCard);
+
+    expect(
+      screen.getByRole('heading', { name: 'Logbook', level: 1 })
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Spring Cut', level: 2 })
+    ).toBeInTheDocument();
+    expect(await screen.findByText('Daily Log Calendar')).toBeInTheDocument();
+
+    // Persistent Back button returns to Logbook list
+    await user.click(screen.getByRole('button', { name: 'Back to Logbook' }));
+    await waitFor(() =>
+      expect(screen.queryByText('Daily Log Calendar')).toBeNull()
+    );
+    expect(
+      screen.getByRole('button', { name: 'New Phase' })
+    ).toBeInTheDocument();
+
+    // Re-open phase detail and return via Android hardware back
+    await user.click(await screen.findByRole('button', { name: /Spring Cut/ }));
+    expect(await screen.findByText('Daily Log Calendar')).toBeInTheDocument();
+
+    let handler;
+    await waitFor(() => {
+      handler = AppMock.addListener.mock.calls.find(
+        ([event]) => event === 'backButton'
+      )?.[1];
+      expect(handler).toBeTypeOf('function');
+    });
+
+    act(() => handler());
+    await waitFor(() =>
+      expect(screen.queryByText('Daily Log Calendar')).toBeNull()
+    );
+    expect(
+      screen.getByRole('button', { name: 'New Phase' })
+    ).toBeInTheDocument();
+  });
 });

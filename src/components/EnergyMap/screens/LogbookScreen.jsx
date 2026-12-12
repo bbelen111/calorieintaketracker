@@ -4,6 +4,7 @@ import {
   Plus,
   Calendar,
   CalendarRange,
+  ChevronLeft,
   ChevronRight,
   TrendingUp,
   Target,
@@ -23,6 +24,7 @@ import { getDailyBalanceKind } from '../../../utils/calculations/rollingEnergyBa
 import { InsightStatus } from '../common/InsightHeadline';
 import { DayBalanceStrip } from '../common/DayBalanceStrip';
 import { CardStatSplit } from '../common/CardStatSplit';
+import { TabDrillContainer } from '../common/TabDrillContainer';
 import { normalizeOnTargetTolerance } from '../../../constants/goals/onTarget';
 import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
@@ -426,10 +428,7 @@ const DayLedgerCard = memo(function DayLedgerCard({
   );
 });
 
-// Memoized: the orchestrator's local state churn (modal opens, drafts,
-// pickers) re-renders its whole tree; the carousel screens receive stable
-// props, so React.memo keeps unrelated screens from reconciling each time.
-export const LogbookScreen = memo(function LogbookScreen({
+const LogbookBody = memo(function LogbookBody({
   phases,
   weightEntries,
   nutritionData,
@@ -479,27 +478,7 @@ export const LogbookScreen = memo(function LogbookScreen({
   const hasPhases = phasesWithMetrics.length > 0;
 
   return (
-    <div className="space-y-6 pb-10">
-      {/* Header */}
-      <div className="bg-surface rounded-2xl p-6 border border-border shadow-lg">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <ClipboardList className="text-accent-blue" size={32} />
-            <h1 className="text-2xl md:text-3xl font-black text-foreground">
-              Logbook
-            </h1>
-          </div>
-          <button
-            type="button"
-            onClick={onCreatePhase}
-            className="shrink-0 px-3.5 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold transition-all inline-flex items-center justify-center gap-2 press-feedback focus-ring md:hover:brightness-110"
-          >
-            <Plus size={20} />
-            <span className="hidden sm:inline">New Phase</span>
-          </button>
-        </div>
-      </div>
-
+    <div className="space-y-6">
       {/* Empty State */}
       {!hasPhases && (
         <div className="bg-surface rounded-2xl p-8 md:p-12 border border-border text-center">
@@ -572,6 +551,82 @@ export const LogbookScreen = memo(function LogbookScreen({
         tolerance={normalizeOnTargetTolerance(store.onTargetToleranceKcal)}
         onOpen={onOpenDayLedger}
       />
+    </div>
+  );
+});
+
+// Memoized: the orchestrator's local state churn (modal opens, drafts,
+// pickers) re-renders its whole tree; the carousel screens receive stable
+// props, so React.memo keeps unrelated screens from reconciling each time.
+export const LogbookScreen = memo(function LogbookScreen({
+  phases,
+  weightEntries,
+  nutritionData,
+  activePhaseId = null,
+  detailContent = null,
+  onBack,
+  onCreatePhase,
+  onPhaseClick,
+  onOpenDayLedger,
+}) {
+  const showDetail = Boolean(activePhaseId != null && detailContent);
+
+  return (
+    <div className="space-y-6 pb-10">
+      {/* Persistent Top Logbook Header */}
+      <div className="bg-surface rounded-2xl p-6 border border-border shadow-lg">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <ClipboardList
+              className="text-accent-blue shrink-0"
+              size={32}
+              aria-hidden="true"
+            />
+            <h1 className="text-2xl md:text-3xl font-black text-foreground">
+              Logbook
+            </h1>
+          </div>
+          {activePhaseId != null ? (
+            <button
+              type="button"
+              onClick={() => onBack?.()}
+              aria-label="Back to Logbook"
+              className="shrink-0 px-3.5 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold transition-all inline-flex items-center justify-center gap-2 press-feedback focus-ring md:hover:brightness-110"
+            >
+              <ChevronLeft size={20} aria-hidden="true" />
+              <span className="leading-none md:leading-normal">Back</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onCreatePhase}
+              className="shrink-0 px-3.5 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold transition-all inline-flex items-center justify-center gap-2 press-feedback focus-ring md:hover:brightness-110"
+            >
+              <Plus size={20} aria-hidden="true" />
+              <span className="hidden sm:inline">New Phase</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Swapping Body Below Header */}
+      <TabDrillContainer
+        isDetail={showDetail}
+        viewKey={showDetail ? `phase-detail-${activePhaseId}` : 'logbook-list'}
+      >
+        {showDetail ? (
+          detailContent
+        ) : (
+          <LogbookBody
+            phases={phases}
+            weightEntries={weightEntries}
+            nutritionData={nutritionData}
+            onCreatePhase={onCreatePhase}
+            onPhaseClick={onPhaseClick}
+            onOpenDayLedger={onOpenDayLedger}
+          />
+        )}
+      </TabDrillContainer>
     </div>
   );
 });
