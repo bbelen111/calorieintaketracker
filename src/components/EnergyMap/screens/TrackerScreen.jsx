@@ -263,6 +263,14 @@ export const TrackerScreen = memo(function TrackerScreen({
     },
     [onSelectedDateChange, selectedDate]
   );
+  const handleOpenFullCalendar = useCallback(() => {
+    setIsQuickDateOpen(false);
+    calendarModal?.open();
+  }, [calendarModal]);
+  const handleOpenStatsFromPopover = useCallback(() => {
+    setIsQuickDateOpen(false);
+    onOpenCalorieStats?.();
+  }, [onOpenCalorieStats]);
   // The date strip follows `selectedDate` at once. The calorie card and meals
   // show `shownDate`, which trails it until the old day has faded out.
   const { rootRef: daySwapRef, shownDate } = useDaySwapAnimation(selectedDate);
@@ -1465,6 +1473,10 @@ export const TrackerScreen = memo(function TrackerScreen({
         selectedDate={selectedDate}
         todayKey={todayKey}
         onSelectDate={handleQuickDateSelect}
+        onOpenCalendar={calendarModal ? handleOpenFullCalendar : undefined}
+        onOpenStats={
+          onOpenCalorieStats ? handleOpenStatsFromPopover : undefined
+        }
         nutritionData={resolvedNutritionData}
         dailySnapshots={store.dailySnapshots}
         liveTargetCalories={liveTargetCalories}

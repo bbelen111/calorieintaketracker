@@ -8,7 +8,13 @@ import React, {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+  Calendar,
+  CalendarDays,
+  ChartColumnBig,
+  ChevronLeft,
+  ChevronRight,
+} from 'lucide-react';
 import { MEAL_TYPE_ORDER } from '../../../constants/meal/mealTypes';
 import { formatDateKeyUtc } from '../../../utils/data/dateKeys';
 import { getDayIntakeProgress } from '../../../utils/calculations/dayLedgerPresentation';
@@ -40,7 +46,7 @@ const SHORT_MONTH_NAMES = MONTH_NAMES.map((name) => name.slice(0, 3));
 const WEEKDAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
 const POPOVER_RIM_STROKE_PX = 2;
-const POPOVER_RIM_RADIUS_PX = 3.75; // concentric inside rounded-lg + border-2
+const POPOVER_RIM_RADIUS_PX = 5.75; // concentric inside `rounded-lg` (6.75px at 13.5px root) with border-0
 const FALLBACK_ANCHOR_BOX = { top: 80, left: 16, width: 320 };
 const SWIPE_THRESHOLD_PX = 40;
 const DISMISS_SWIPE_PX = 10;
@@ -190,6 +196,8 @@ export const TrackerQuickDatePopover = ({
   selectedDate,
   todayKey,
   onSelectDate,
+  onOpenCalendar,
+  onOpenStats,
   nutritionData = {},
   dailySnapshots = {},
   liveTargetCalories = 2500,
@@ -376,6 +384,16 @@ export const TrackerQuickDatePopover = ({
   const handleJumpToday = () => {
     onSelectDate?.(todayKey);
     onClose?.();
+  };
+
+  const handleOpenCalendar = () => {
+    onClose?.();
+    onOpenCalendar?.();
+  };
+
+  const handleOpenStats = () => {
+    onClose?.();
+    onOpenStats?.();
   };
 
   const handleTouchStart = (event) => {
@@ -607,83 +625,87 @@ export const TrackerQuickDatePopover = ({
                 <ChevronLeft size={18} aria-hidden="true" />
               </button>
 
-              <div className="flex items-center gap-1.5 justify-center">
-                <button
-                  type="button"
-                  onClick={() => handleToggleSubPicker('month')}
-                  aria-label="Select month"
-                  aria-expanded={subPicker === 'month'}
-                  className={`px-2 py-0.5 rounded-lg text-base font-bold underline underline-offset-4 transition-colors duration-150 focus-ring whitespace-nowrap ${
-                    subPicker === 'month'
-                      ? 'bg-accent-blue/15 text-accent-blue'
-                      : 'text-foreground md:hover:text-accent-blue'
-                  }`}
-                >
-                  <span className="inline-flex overflow-hidden align-bottom">
-                    <AnimatePresence
-                      mode="wait"
-                      initial={false}
-                      custom={headerSlideDir}
-                    >
-                      <motion.span
-                        key={`hdr-m-${viewMonth}`}
+              <div className="flex-1 min-w-0 grid grid-cols-[1fr_auto_1fr] items-center gap-1.5">
+                <div className="flex justify-end min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleSubPicker('month')}
+                    aria-label="Select month"
+                    aria-expanded={subPicker === 'month'}
+                    className={`px-1.5 py-0.5 rounded-lg text-lg font-bold underline underline-offset-4 transition-colors duration-150 focus-ring whitespace-nowrap ${
+                      subPicker === 'month'
+                        ? 'bg-accent-blue/15 text-accent-blue'
+                        : 'text-foreground md:hover:text-accent-blue'
+                    }`}
+                  >
+                    <span className="inline-flex overflow-hidden align-bottom">
+                      <AnimatePresence
+                        mode="wait"
+                        initial={false}
                         custom={headerSlideDir}
-                        variants={headerTextVariants}
-                        initial={reducedMotion ? false : 'enter'}
-                        animate="center"
-                        exit={reducedMotion ? { opacity: 0 } : 'exit'}
-                        transition={{
-                          duration: reducedMotion ? 0 : 0.11,
-                          ease: MONTH_SLIDE_EASE,
-                        }}
-                        className="inline-block"
                       >
-                        {MONTH_NAMES[viewMonth]}
-                      </motion.span>
-                    </AnimatePresence>
-                  </span>
-                </button>
+                        <motion.span
+                          key={`hdr-m-${viewMonth}`}
+                          custom={headerSlideDir}
+                          variants={headerTextVariants}
+                          initial={reducedMotion ? false : 'enter'}
+                          animate="center"
+                          exit={reducedMotion ? { opacity: 0 } : 'exit'}
+                          transition={{
+                            duration: reducedMotion ? 0 : 0.11,
+                            ease: MONTH_SLIDE_EASE,
+                          }}
+                          className="inline-block"
+                        >
+                          {MONTH_NAMES[viewMonth]}
+                        </motion.span>
+                      </AnimatePresence>
+                    </span>
+                  </button>
+                </div>
                 <span
                   aria-hidden="true"
                   className="text-muted pointer-events-none select-none"
                 >
                   •
                 </span>
-                <button
-                  type="button"
-                  onClick={() => handleToggleSubPicker('year')}
-                  aria-label="Select year"
-                  aria-expanded={subPicker === 'year'}
-                  className={`px-2 py-0.5 rounded-lg text-base font-bold underline underline-offset-4 transition-colors duration-150 focus-ring whitespace-nowrap ${
-                    subPicker === 'year'
-                      ? 'bg-accent-blue/15 text-accent-blue'
-                      : 'text-foreground md:hover:text-accent-blue'
-                  }`}
-                >
-                  <span className="inline-flex overflow-hidden align-bottom">
-                    <AnimatePresence
-                      mode="wait"
-                      initial={false}
-                      custom={headerSlideDir}
-                    >
-                      <motion.span
-                        key={`hdr-y-${viewYear}`}
+                <div className="flex justify-start min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleSubPicker('year')}
+                    aria-label="Select year"
+                    aria-expanded={subPicker === 'year'}
+                    className={`px-1.5 py-0.5 rounded-lg text-lg font-bold underline underline-offset-4 transition-colors duration-150 focus-ring whitespace-nowrap ${
+                      subPicker === 'year'
+                        ? 'bg-accent-blue/15 text-accent-blue'
+                        : 'text-foreground md:hover:text-accent-blue'
+                    }`}
+                  >
+                    <span className="inline-flex overflow-hidden align-bottom">
+                      <AnimatePresence
+                        mode="wait"
+                        initial={false}
                         custom={headerSlideDir}
-                        variants={headerTextVariants}
-                        initial={reducedMotion ? false : 'enter'}
-                        animate="center"
-                        exit={reducedMotion ? { opacity: 0 } : 'exit'}
-                        transition={{
-                          duration: reducedMotion ? 0 : 0.11,
-                          ease: MONTH_SLIDE_EASE,
-                        }}
-                        className="inline-block"
                       >
-                        {viewYear}
-                      </motion.span>
-                    </AnimatePresence>
-                  </span>
-                </button>
+                        <motion.span
+                          key={`hdr-y-${viewYear}`}
+                          custom={headerSlideDir}
+                          variants={headerTextVariants}
+                          initial={reducedMotion ? false : 'enter'}
+                          animate="center"
+                          exit={reducedMotion ? { opacity: 0 } : 'exit'}
+                          transition={{
+                            duration: reducedMotion ? 0 : 0.11,
+                            ease: MONTH_SLIDE_EASE,
+                          }}
+                          className="inline-block"
+                        >
+                          {viewYear}
+                        </motion.span>
+                      </AnimatePresence>
+                    </span>
+                  </button>
+                </div>
               </div>
 
               <button
@@ -862,29 +884,49 @@ export const TrackerQuickDatePopover = ({
                                 cellMetadata.byDate[cell.dateKey] || {};
                               const hasEntries = Boolean(meta.hasEntries);
                               const progress = meta.progress ?? null;
+                              const hasProgress =
+                                !cell.isFuture && progress != null;
 
                               let cellClasses = '';
                               let textClasses = 'text-foreground';
-                              if (cell.isFuture) {
+                              if (hasProgress) {
+                                if (isSelected) {
+                                  cellClasses =
+                                    'border-0 bg-accent-blue shadow-lg active:scale-95';
+                                  textClasses = 'text-primary-foreground';
+                                } else {
+                                  cellClasses =
+                                    'border-0 bg-surface-highlight md:hover:bg-surface active:scale-95';
+                                  textClasses = isToday
+                                    ? 'text-accent-blue'
+                                    : 'text-foreground';
+                                }
+                              } else if (cell.isFuture) {
                                 cellClasses =
-                                  'bg-surface-highlight/30 border-border/55 cursor-default';
+                                  'border-2 bg-surface-highlight/30 border-border/55 cursor-default';
                                 textClasses = 'text-muted/75';
                               } else if (isSelected) {
                                 cellClasses =
-                                  'bg-accent-blue border-accent-blue/70 ring-2 ring-accent-blue/40 shadow-lg active:scale-95';
+                                  'border-2 bg-accent-blue border-accent-blue/70 ring-2 ring-accent-blue/40 shadow-lg active:scale-95';
                                 textClasses = 'text-primary-foreground';
                               } else if (hasEntries) {
-                                cellClasses = `bg-surface-highlight ${
+                                cellClasses = `border-2 bg-surface-highlight ${
                                   isToday
                                     ? 'border-accent-blue'
                                     : 'border-border'
                                 } md:hover:bg-surface active:scale-95`;
+                                textClasses = isToday
+                                  ? 'text-accent-blue'
+                                  : 'text-foreground';
                               } else {
-                                cellClasses = `bg-surface-highlight/80 ${
+                                cellClasses = `border-2 bg-surface-highlight/80 ${
                                   isToday
                                     ? 'border-accent-blue'
                                     : 'border-border'
                                 } md:hover:bg-surface-highlight active:scale-95`;
+                                textClasses = isToday
+                                  ? 'text-accent-blue'
+                                  : 'text-foreground';
                               }
 
                               return (
@@ -899,9 +941,9 @@ export const TrackerQuickDatePopover = ({
                                   aria-pressed={isSelected}
                                   data-date={cell.dateKey}
                                   onClick={() => handleDaySelect(cell.dateKey)}
-                                  className={`relative aspect-square rounded-lg border-2 flex flex-col items-center justify-center transition-all focus-ring ${cellClasses}`}
+                                  className={`relative aspect-square rounded-lg flex flex-col items-center justify-center transition-all focus-ring ${cellClasses}`}
                                 >
-                                  {!cell.isFuture && progress != null && (
+                                  {hasProgress && (
                                     <HeroProgressOutline
                                       progress={progress}
                                       radius={POPOVER_RIM_RADIUS_PX}
@@ -917,7 +959,11 @@ export const TrackerQuickDatePopover = ({
                                     <span
                                       aria-hidden="true"
                                       data-testid="quick-date-entry-dot"
-                                      className={`absolute top-1 right-1 w-1.5 h-1.5 rounded-full ${
+                                      className={`absolute ${
+                                        hasProgress
+                                          ? 'top-1.5 right-1.5'
+                                          : 'top-1 right-1'
+                                      } w-1.5 h-1.5 rounded-full ${
                                         isSelected
                                           ? 'bg-primary-foreground'
                                           : 'bg-accent-blue'
@@ -942,7 +988,7 @@ export const TrackerQuickDatePopover = ({
             </SmoothHeight>
 
             {/* Footer Utility Bar */}
-            <div className="flex items-center justify-between pt-3 mt-3 border-t border-border/70">
+            <div className="flex items-center justify-between gap-2 pt-3 mt-3 border-t border-border/70">
               <AnimatePresence mode="wait" initial={false}>
                 <motion.span
                   key={`logged-${viewYear}-${viewMonth}-${cellMetadata.loggedDaysCount}`}
@@ -950,26 +996,76 @@ export const TrackerQuickDatePopover = ({
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
                   transition={{ duration: reducedMotion ? 0 : 0.12 }}
-                  className="text-xs font-medium text-muted"
+                  className="text-xs font-medium text-muted truncate"
                 >
                   {cellMetadata.loggedDaysCount}{' '}
                   {cellMetadata.loggedDaysCount === 1 ? 'day' : 'days'} logged
                 </motion.span>
               </AnimatePresence>
-              {isViewingToday ? (
-                <span className="inline-flex items-center rounded-lg bg-surface-highlight/60 px-2.5 py-1.5 text-xs font-semibold text-muted">
-                  On today
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleJumpToday}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition-all press-feedback focus-ring md:hover:brightness-110"
-                >
-                  <Calendar size={14} aria-hidden="true" />
-                  Today
-                </button>
-              )}
+              <div className="flex items-center gap-1.5 shrink-0">
+                {(typeof onOpenStats === 'function' ||
+                  typeof onOpenCalendar === 'function') && (
+                  <div
+                    role="group"
+                    aria-label="Quick actions"
+                    className="inline-flex items-center rounded-lg bg-surface-highlight/75 border border-border/75 overflow-hidden"
+                  >
+                    {typeof onOpenStats === 'function' && (
+                      <button
+                        type="button"
+                        onClick={handleOpenStats}
+                        aria-label="Open calorie stats"
+                        title="Stats"
+                        className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-semibold text-foreground transition-colors pressable-inline focus-ring md:hover:bg-surface-highlight whitespace-nowrap"
+                      >
+                        <ChartColumnBig
+                          size={14}
+                          className="text-accent-blue shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>Stats</span>
+                      </button>
+                    )}
+                    {typeof onOpenStats === 'function' &&
+                      typeof onOpenCalendar === 'function' && (
+                        <span
+                          aria-hidden="true"
+                          className="h-3.5 w-px shrink-0 bg-border"
+                        />
+                      )}
+                    {typeof onOpenCalendar === 'function' && (
+                      <button
+                        type="button"
+                        onClick={handleOpenCalendar}
+                        aria-label="Open full calendar"
+                        title="Full calendar"
+                        className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-semibold text-foreground transition-colors pressable-inline focus-ring md:hover:bg-surface-highlight whitespace-nowrap"
+                      >
+                        <CalendarDays
+                          size={14}
+                          className="text-accent-blue shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>Calendar</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+                {isViewingToday ? (
+                  <span className="inline-flex items-center rounded-lg bg-surface-highlight/60 px-2.5 py-1.5 text-xs font-semibold text-muted whitespace-nowrap">
+                    On today
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleJumpToday}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition-all press-feedback focus-ring md:hover:brightness-110 whitespace-nowrap"
+                  >
+                    <Calendar size={14} aria-hidden="true" />
+                    Today
+                  </button>
+                )}
+              </div>
             </div>
           </motion.div>
         </>

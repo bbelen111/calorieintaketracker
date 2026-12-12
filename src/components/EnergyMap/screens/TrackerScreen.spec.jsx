@@ -593,6 +593,59 @@ describe('TrackerScreen calendar openers', () => {
     expect(onOpenCalorieStats).toHaveBeenCalledTimes(1);
     expect(openCalendar).not.toHaveBeenCalled();
   });
+
+  it('opens the full calendar from the quick date popover footer button and closes the popover', async () => {
+    const openCalendar = vi.fn();
+    renderScreen({
+      selectedDate: '2026-11-27',
+      onSelectedDateChange: vi.fn(),
+      calendarModal: { open: openCalendar },
+      isScreenActive: true,
+    });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'November 2026, quick date picker' })
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Quick date picker' });
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Open full calendar' })
+    );
+
+    expect(openCalendar).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Quick date picker' })
+      ).toBeNull()
+    );
+  });
+
+  it('opens calorie stats from the quick date popover footer button and closes the popover', async () => {
+    const onOpenCalorieStats = vi.fn();
+    const openCalendar = vi.fn();
+    renderScreen({
+      selectedDate: '2026-11-27',
+      onSelectedDateChange: vi.fn(),
+      calendarModal: { open: openCalendar },
+      onOpenCalorieStats,
+      isScreenActive: true,
+    });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'November 2026, quick date picker' })
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Quick date picker' });
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Open calorie stats' })
+    );
+
+    expect(onOpenCalorieStats).toHaveBeenCalledTimes(1);
+    expect(openCalendar).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Quick date picker' })
+      ).toBeNull()
+    );
+  });
 });
 
 describe('TrackerScreen day change', () => {

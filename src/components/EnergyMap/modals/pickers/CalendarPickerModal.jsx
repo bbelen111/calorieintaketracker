@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { ModalShell } from '../../common/ModalShell';
 import { CalendarMonthHeader } from '../../common/CalendarMonthHeader';
+import { HeroProgressOutline } from '../../common/HeroProgressOutline';
 import {
   formatDateKeyUtc,
   getTodayDateKey,
@@ -27,8 +28,12 @@ import {
   INTAKE_TARGET_STATUS,
   buildCalendarDayTargetVerdict,
   formatIntakeRange,
+  getDayIntakeProgress,
   summarizeMonthSnapshots,
 } from '../../../../utils/calculations/dayLedgerPresentation';
+
+const CALENDAR_RIM_STROKE_PX = 2;
+const CALENDAR_RIM_RADIUS_PX = 5.75; // concentric inside `rounded-lg` (6.75px at 13.5px root) with border-0
 
 const DAY_INTAKE_TONE = {
   [INTAKE_TARGET_STATUS.UNDER]: 'text-accent-emerald',
@@ -104,6 +109,7 @@ const CalendarHeatmap = ({
   calendarData,
   onDateClick,
   selectedDate,
+  todayStr,
   onKeyboardSelect,
   slideDirection,
   monthNames,
@@ -172,26 +178,33 @@ const CalendarHeatmap = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [focusedDate, calendarData, onKeyboardSelect]);
 
-  const getStatusColor = (date, isGhost, isFuture, hasEntries) => {
+  const getStatusColor = (date, isGhost, isFuture, hasEntries, hasProgress) => {
     const isSelected = date === selectedDate;
     const isFocused = date === focusedDate;
 
     if (isGhost) {
-      return 'bg-surface/30 border-border/25 cursor-default';
+      return 'border-2 bg-surface/30 border-border/25 cursor-default';
     }
     if (isFuture) {
-      return 'bg-surface-highlight/30 border-border/55 cursor-default';
+      return 'border-2 bg-surface-highlight/30 border-border/55 cursor-default';
     }
     if (isSelected) {
-      return 'bg-accent-blue border-accent-blue/70 ring-2 ring-accent-blue/40 shadow-lg';
+      return hasProgress
+        ? 'border-0 bg-accent-blue shadow-lg'
+        : 'border-2 bg-accent-blue border-accent-blue/70 ring-2 ring-accent-blue/40 shadow-lg';
     }
     if (isFocused) {
-      return 'bg-surface-highlight border-accent-blue ring-2 ring-border md:hover:bg-surface';
+      return hasProgress
+        ? 'border-0 bg-surface-highlight ring-2 ring-border md:hover:bg-surface'
+        : 'border-2 bg-surface-highlight border-accent-blue ring-2 ring-border md:hover:bg-surface';
+    }
+    if (hasProgress) {
+      return 'border-0 bg-surface-highlight md:hover:bg-surface';
     }
     if (hasEntries) {
-      return 'bg-surface-highlight border-border md:hover:bg-surface';
+      return 'border-2 bg-surface-highlight border-border md:hover:bg-surface';
     }
-    return 'bg-surface-highlight/80 border-border md:hover:bg-surface-highlight';
+    return 'border-2 bg-surface-highlight/80 border-border md:hover:bg-surface-highlight';
   };
 
   const getDayNumber = (date) => {
@@ -247,6 +260,10 @@ const CalendarHeatmap = ({
                   const isGhost = day.isGhost;
                   const isFuture = Boolean(day.isFuture);
                   const isDisabled = isGhost || isFuture;
+                  const isSelected = day.date === selectedDate;
+                  const isToday = day.date === todayStr;
+                  const hasProgress =
+                    !isGhost && !isFuture && day.progress != null;
 
                   // Get month abbreviation for ghost cells
                   const ghostMonthAbbr = isGhost
@@ -270,7 +287,8 @@ const CalendarHeatmap = ({
                       whileTap={!isDisabled ? { scale: 0.98 } : {}}
                       transition={{ duration: 0.15 }}
                       disabled={isDisabled}
-                      className={`aspect-square rounded-lg border-2 flex flex-col items-center justify-center text-xs font-bold transition-colors relative ${getStatusColor(day.date, isGhost, isFuture, hasData)}`}
+                      data-date={!isGhost ? day.date : undefined}
+                      className={`aspect-square rounded-lg flex flex-col items-center justify-center text-xs font-bold transition-colors relative ${getStatusColor(day.date, isGhost, isFuture, hasData, hasProgress)}`}
                       aria-label={
                         isGhost
                           ? `${dateLabel} (outside current month)`
@@ -278,11 +296,29 @@ const CalendarHeatmap = ({
                             ? `${dateLabel} (future date, unavailable)`
                             : `Preview ${dateLabel}${hasData ? ' (has entries)' : ''}`
                       }
-                      aria-pressed={day.date === selectedDate}
+                      aria-pressed={isSelected}
                       aria-disabled={isDisabled}
                     >
+                      {hasProgress && (
+                        <HeroProgressOutline
+                          progress={day.progress}
+                          radius={CALENDAR_RIM_RADIUS_PX}
+                          strokeWidth={CALENDAR_RIM_STROKE_PX}
+                          colorVar={
+                            isSelected ? '--accent-blue-light' : '--accent-blue'
+                          }
+                        />
+                      )}
                       {hasData && !isGhost && !isFuture && (
-                        <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-accent-blue" />
+                        <span
+                          className={`absolute ${
+                            hasProgress ? 'top-1.5 right-1.5' : 'top-1 right-1'
+                          } w-1.5 h-1.5 rounded-full ${
+                            isSelected
+                              ? 'bg-primary-foreground'
+                              : 'bg-accent-blue'
+                          }`}
+                        />
                       )}
                       <span
                         className={`text-sm font-bold ${
@@ -290,7 +326,11 @@ const CalendarHeatmap = ({
                             ? 'text-muted/45'
                             : isFuture
                               ? 'text-muted/75'
-                              : 'text-foreground'
+                              : isSelected
+                                ? 'text-primary-foreground'
+                                : isToday
+                                  ? 'text-accent-blue'
+                                  : 'text-foreground'
                         }`}
                       >
                         {dayNum}
@@ -475,6 +515,7 @@ export const CalendarPickerModal = ({
           date: dateStr,
           dayOfWeek: date.getUTCDay(),
           hasEntries: false,
+          progress: null,
           isGhost: true,
           isPrevMonth: true,
           isFuture: dateStr > todayStr,
@@ -491,13 +532,24 @@ export const CalendarPickerModal = ({
       const hasEntries = Object.values(dateData).some(
         (entries) => Array.isArray(entries) && entries.length > 0
       );
+      const isFuture = dateStr > todayStr;
+      const progress = isFuture
+        ? null
+        : getDayIntakeProgress({
+            dateKey: dateStr,
+            todayKey: todayStr,
+            intake: getMacrosForDate(dateStr, nutritionData).calories,
+            snapshot: dailySnapshots[dateStr],
+            liveTargetCalories,
+          });
 
       data.push({
         date: dateStr,
         dayOfWeek: date.getUTCDay(),
         hasEntries,
+        progress,
         isGhost: false,
-        isFuture: dateStr > todayStr,
+        isFuture,
       });
     }
 
@@ -514,6 +566,7 @@ export const CalendarPickerModal = ({
           date: dateStr,
           dayOfWeek: date.getUTCDay(),
           hasEntries: false,
+          progress: null,
           isGhost: true,
           isNextMonth: true,
           isFuture: dateStr > todayStr,
@@ -522,7 +575,14 @@ export const CalendarPickerModal = ({
     }
 
     return data;
-  }, [currentMonth, currentYear, nutritionData, todayStr]);
+  }, [
+    currentMonth,
+    currentYear,
+    dailySnapshots,
+    liveTargetCalories,
+    nutritionData,
+    todayStr,
+  ]);
 
   // Toggle preview: tapping the previewed day again deselects it and the
   // bottom panel returns to the Monthly Average card.
@@ -775,6 +835,7 @@ export const CalendarPickerModal = ({
               onDateClick={handleDayClick}
               onKeyboardSelect={handleKeyboardSelect}
               selectedDate={selectedDate}
+              todayStr={todayStr}
               slideDirection={slideDirection}
               monthNames={monthNames}
             />

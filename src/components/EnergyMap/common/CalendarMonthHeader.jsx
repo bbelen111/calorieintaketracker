@@ -185,44 +185,46 @@ export const CalendarMonthHeader = ({
           <ChevronLeft size={18} aria-hidden="true" />
         </button>
 
-        <div className="flex items-center gap-1.5 justify-center">
-          <button
-            type="button"
-            onClick={() =>
-              setActivePicker((prev) => (prev === 'month' ? null : 'month'))
-            }
-            aria-expanded={activePicker === 'month'}
-            aria-haspopup="true"
-            className={`px-2 py-0.5 rounded-lg text-base font-bold underline underline-offset-4 transition-colors duration-150 focus-ring whitespace-nowrap ${
-              activePicker === 'month'
-                ? 'bg-accent-blue/15 text-accent-blue'
-                : 'text-foreground md:hover:text-accent-blue'
-            }`}
-          >
-            <span className="inline-flex overflow-hidden align-bottom">
-              <AnimatePresence
-                mode="wait"
-                initial={false}
-                custom={headerSlideDir}
-              >
-                <motion.span
-                  key={`hdr-m-${currentMonth}`}
+        <div className="flex-1 min-w-0 grid grid-cols-[1fr_auto_1fr] items-center gap-1.5">
+          <div className="flex justify-end min-w-0">
+            <button
+              type="button"
+              onClick={() =>
+                setActivePicker((prev) => (prev === 'month' ? null : 'month'))
+              }
+              aria-expanded={activePicker === 'month'}
+              aria-haspopup="true"
+              className={`px-1.5 py-0.5 rounded-lg text-lg font-bold underline underline-offset-4 transition-colors duration-150 focus-ring whitespace-nowrap ${
+                activePicker === 'month'
+                  ? 'bg-accent-blue/15 text-accent-blue'
+                  : 'text-foreground md:hover:text-accent-blue'
+              }`}
+            >
+              <span className="inline-flex overflow-hidden align-bottom">
+                <AnimatePresence
+                  mode="wait"
+                  initial={false}
                   custom={headerSlideDir}
-                  variants={headerTextVariants}
-                  initial={reducedMotion ? false : 'enter'}
-                  animate="center"
-                  exit={reducedMotion ? { opacity: 0 } : 'exit'}
-                  transition={{
-                    duration: reducedMotion ? 0 : 0.11,
-                    ease: HEADER_EASE,
-                  }}
-                  className="inline-block"
                 >
-                  {monthNames[currentMonth]}
-                </motion.span>
-              </AnimatePresence>
-            </span>
-          </button>
+                  <motion.span
+                    key={`hdr-m-${currentMonth}`}
+                    custom={headerSlideDir}
+                    variants={headerTextVariants}
+                    initial={reducedMotion ? false : 'enter'}
+                    animate="center"
+                    exit={reducedMotion ? { opacity: 0 } : 'exit'}
+                    transition={{
+                      duration: reducedMotion ? 0 : 0.11,
+                      ease: HEADER_EASE,
+                    }}
+                    className="inline-block"
+                  >
+                    {monthNames[currentMonth]}
+                  </motion.span>
+                </AnimatePresence>
+              </span>
+            </button>
+          </div>
 
           <span
             aria-hidden="true"
@@ -231,43 +233,45 @@ export const CalendarMonthHeader = ({
             •
           </span>
 
-          <button
-            type="button"
-            onClick={() =>
-              setActivePicker((prev) => (prev === 'year' ? null : 'year'))
-            }
-            aria-expanded={activePicker === 'year'}
-            aria-haspopup="true"
-            className={`px-2 py-0.5 rounded-lg text-base font-bold underline underline-offset-4 transition-colors duration-150 focus-ring whitespace-nowrap ${
-              activePicker === 'year'
-                ? 'bg-accent-blue/15 text-accent-blue'
-                : 'text-foreground md:hover:text-accent-blue'
-            }`}
-          >
-            <span className="inline-flex overflow-hidden align-bottom">
-              <AnimatePresence
-                mode="wait"
-                initial={false}
-                custom={headerSlideDir}
-              >
-                <motion.span
-                  key={`hdr-y-${currentYear}`}
+          <div className="flex justify-start min-w-0">
+            <button
+              type="button"
+              onClick={() =>
+                setActivePicker((prev) => (prev === 'year' ? null : 'year'))
+              }
+              aria-expanded={activePicker === 'year'}
+              aria-haspopup="true"
+              className={`px-1.5 py-0.5 rounded-lg text-lg font-bold underline underline-offset-4 transition-colors duration-150 focus-ring whitespace-nowrap ${
+                activePicker === 'year'
+                  ? 'bg-accent-blue/15 text-accent-blue'
+                  : 'text-foreground md:hover:text-accent-blue'
+              }`}
+            >
+              <span className="inline-flex overflow-hidden align-bottom">
+                <AnimatePresence
+                  mode="wait"
+                  initial={false}
                   custom={headerSlideDir}
-                  variants={headerTextVariants}
-                  initial={reducedMotion ? false : 'enter'}
-                  animate="center"
-                  exit={reducedMotion ? { opacity: 0 } : 'exit'}
-                  transition={{
-                    duration: reducedMotion ? 0 : 0.11,
-                    ease: HEADER_EASE,
-                  }}
-                  className="inline-block"
                 >
-                  {currentYear}
-                </motion.span>
-              </AnimatePresence>
-            </span>
-          </button>
+                  <motion.span
+                    key={`hdr-y-${currentYear}`}
+                    custom={headerSlideDir}
+                    variants={headerTextVariants}
+                    initial={reducedMotion ? false : 'enter'}
+                    animate="center"
+                    exit={reducedMotion ? { opacity: 0 } : 'exit'}
+                    transition={{
+                      duration: reducedMotion ? 0 : 0.11,
+                      ease: HEADER_EASE,
+                    }}
+                    className="inline-block"
+                  >
+                    {currentYear}
+                  </motion.span>
+                </AnimatePresence>
+              </span>
+            </button>
+          </div>
         </div>
 
         <button

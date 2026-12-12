@@ -278,6 +278,43 @@ describe('CalendarPickerModal on-target indicators', () => {
     expect(badgeRow).toHaveClass('flex-nowrap');
     expect(badgeRow).not.toHaveClass('flex-wrap');
   });
+
+  it('renders HeroProgressOutline as the tile outline on days with intake targets and omits it elsewhere', () => {
+    renderModal();
+
+    const progressRect = (dateKey) =>
+      document
+        .querySelector(`button[data-date="${dateKey}"]`)
+        ?.querySelector('rect[data-part="progress"]');
+
+    // 2026-03-01 is selected with saved target 2200 and intake 2180 (~99.09%).
+    const mar1Btn = document.querySelector('button[data-date="2026-03-01"]');
+    const mar1Rect = progressRect('2026-03-01');
+    expect(mar1Btn).toHaveClass('border-0');
+    expect(mar1Btn).not.toHaveClass('border-2');
+    expect(mar1Rect).not.toBeNull();
+    expect(mar1Rect.getAttribute('rx')).toBe('5.75');
+    expect(mar1Rect.getAttribute('stroke')).toBe(
+      'rgb(var(--accent-blue-light) / 1)'
+    );
+
+    // 2026-03-02 is unselected with intake 2440 of 2200 (clamped 100%).
+    const mar2Btn = document.querySelector('button[data-date="2026-03-02"]');
+    const mar2Rect = progressRect('2026-03-02');
+    expect(mar2Btn).toHaveClass('border-0');
+    expect(mar2Rect.getAttribute('stroke-dasharray')).toBe('100 100');
+    expect(mar2Rect.getAttribute('stroke')).toBe('rgb(var(--accent-blue) / 1)');
+
+    // 2026-03-06 (food without saved snapshot) and 2026-03-07 (empty) keep border-2 without a rim.
+    expect(
+      document.querySelector('button[data-date="2026-03-06"]')
+    ).toHaveClass('border-2');
+    expect(progressRect('2026-03-06')).toBeNull();
+    expect(
+      document.querySelector('button[data-date="2026-03-07"]')
+    ).toHaveClass('border-2');
+    expect(progressRect('2026-03-07')).toBeNull();
+  });
 });
 
 describe('CalendarPickerModal future-date & navigation guards', () => {
@@ -306,6 +343,42 @@ describe('CalendarPickerModal future-date & navigation guards', () => {
 
     expect(onSelectDate).toHaveBeenCalledTimes(1);
     expect(onSelectDate).toHaveBeenCalledWith('2026-11-15');
+  });
+
+  it('highlights the current day number in blue when unselected and white when selected', () => {
+    const { rerender } = renderModal({
+      currentYear: 2026,
+      currentMonth: 10,
+      selectedDate: '2026-11-10',
+      nutritionData: {},
+      dailySnapshots: {},
+    });
+
+    const todayNumber = () =>
+      document.querySelector('button[data-date="2026-11-15"] span.text-sm');
+
+    expect(todayNumber()).toHaveClass('text-accent-blue');
+    expect(todayNumber()).not.toHaveClass('text-primary-foreground');
+
+    rerender(
+      <CalendarPickerModal
+        isOpen
+        isClosing={false}
+        onClose={vi.fn()}
+        onSelectDate={vi.fn()}
+        onOpenStats={vi.fn()}
+        nutritionData={{}}
+        dailySnapshots={{}}
+        liveTargetCalories={2200}
+        selectedDate="2026-11-15"
+        currentMonth={10}
+        currentYear={2026}
+        onMonthChange={vi.fn()}
+      />
+    );
+
+    expect(todayNumber()).toHaveClass('text-primary-foreground');
+    expect(todayNumber()).not.toHaveClass('text-accent-blue');
   });
 
   it('disables Next month on the current month while keeping Previous month active', () => {

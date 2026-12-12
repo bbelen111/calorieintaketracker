@@ -114,6 +114,22 @@ describe('TrackerQuickDatePopover', () => {
     expect(progressOf('2026-12-09')).toBeNull();
     expect(progressOf('2026-12-15')).toBeNull();
 
+    // Progress-rimmed tiles use border-0 + concentric rx so the rim IS the outline;
+    // unrimmed tiles keep border-2.
+    const dec10Btn = document.querySelector('button[data-date="2026-12-10"]');
+    const dec12Btn = document.querySelector('button[data-date="2026-12-12"]');
+    const dec11Btn = document.querySelector('button[data-date="2026-12-11"]');
+    const dec09Btn = document.querySelector('button[data-date="2026-12-09"]');
+    expect(dec10Btn).toHaveClass('border-0');
+    expect(dec10Btn).not.toHaveClass('border-2');
+    expect(dec12Btn).toHaveClass('border-0');
+    expect(dec12Btn).not.toHaveClass('border-2');
+    expect(
+      dec10Btn.querySelector('rect[data-part="progress"]').getAttribute('rx')
+    ).toBe('5.75');
+    expect(dec11Btn).toHaveClass('border-2');
+    expect(dec09Btn).toHaveClass('border-2');
+
     // Logged days get the top-right entry dot.
     expect(
       document.querySelectorAll('[data-testid="quick-date-entry-dot"]')
@@ -300,5 +316,41 @@ describe('TrackerQuickDatePopover', () => {
       expect(dialog.querySelectorAll('button[data-date]')).toHaveLength(30)
     );
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('shows Stats and Calendar footer actions only when provided and triggers them on click', () => {
+    const { rerender, props } = renderPopover();
+    expect(
+      screen.queryByRole('button', { name: 'Open calorie stats' })
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Open full calendar' })
+    ).toBeNull();
+
+    const onOpenStats = vi.fn();
+    const onOpenCalendar = vi.fn();
+    rerender(
+      <TrackerQuickDatePopover
+        {...props}
+        onOpenStats={onOpenStats}
+        onOpenCalendar={onOpenCalendar}
+      />
+    );
+
+    const statsBtn = screen.getByRole('button', { name: 'Open calorie stats' });
+    const openCalBtn = screen.getByRole('button', {
+      name: 'Open full calendar',
+    });
+    expect(statsBtn).toHaveTextContent('Stats');
+    expect(openCalBtn).toHaveTextContent('Calendar');
+
+    fireEvent.click(statsBtn);
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+    expect(onOpenStats).toHaveBeenCalledTimes(1);
+    expect(onOpenCalendar).not.toHaveBeenCalled();
+
+    fireEvent.click(openCalBtn);
+    expect(props.onClose).toHaveBeenCalledTimes(2);
+    expect(onOpenCalendar).toHaveBeenCalledTimes(1);
   });
 });
