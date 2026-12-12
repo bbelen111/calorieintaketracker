@@ -1,7 +1,6 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  ChevronLeft,
   ChevronRight,
   Calendar as CalendarIcon,
   ChartColumnBig,
@@ -15,6 +14,7 @@ import {
   Utensils,
 } from 'lucide-react';
 import { ModalShell } from '../../common/ModalShell';
+import { CalendarMonthHeader } from '../../common/CalendarMonthHeader';
 import {
   formatDateKeyUtc,
   getTodayDateKey,
@@ -329,8 +329,6 @@ export const CalendarPickerModal = ({
 }) => {
   const units = useUnits();
   const resolvedTolerance = normalizeOnTargetTolerance(onTargetTolerance);
-  const [showMonthPicker, setShowMonthPicker] = useState(false);
-  const [showYearPicker, setShowYearPicker] = useState(false);
   const [touchStart, setTouchStart] = useState(null);
   const [touchEnd, setTouchEnd] = useState(null);
   const [slideDirection, setSlideDirection] = useState(0); // -1 for left, 1 for right
@@ -578,8 +576,8 @@ export const CalendarPickerModal = ({
     ) {
       return;
     }
+    setSlideDirection(month > currentMonth ? 1 : month < currentMonth ? -1 : 0);
     changeMonth(month, currentYear);
-    setShowMonthPicker(false);
   };
 
   const handleYearSelect = (year) => {
@@ -588,8 +586,8 @@ export const CalendarPickerModal = ({
       year === todayYear && currentMonth > todayMonth
         ? todayMonth
         : currentMonth;
+    setSlideDirection(year > currentYear ? 1 : year < currentYear ? -1 : 0);
     changeMonth(nextMonth, year);
-    setShowYearPicker(false);
   };
 
   const handleTodayClick = () => {
@@ -747,168 +745,23 @@ export const CalendarPickerModal = ({
             </div>
           </div>
 
-          {/* Compact Month/Year Header with Navigation (month/year overlays
-              anchor beneath this row via the relative wrapper) */}
-          <div className="relative">
-            <div className="flex items-center justify-between mb-6 gap-2">
-              <motion.button
-                type="button"
-                onClick={handlePrevMonth}
-                whileHover={{ scale: 1.05, x: -2 }}
-                whileTap={{ scale: 0.95 }}
-                className="p-2 bg-surface-highlight md:hover:bg-surface text-foreground rounded-lg transition-colors"
-                aria-label="Previous month"
-              >
-                <ChevronLeft size={20} />
-              </motion.button>
-
-              <div className="flex items-center gap-2 justify-center">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowMonthPicker(!showMonthPicker);
-                    setShowYearPicker(false);
-                  }}
-                  className="text-foreground font-semibold text-xl md:hover:text-accent-blue transition-colors cursor-pointer underline underline-offset-4 whitespace-nowrap"
-                >
-                  {monthNames[currentMonth]}
-                </button>
-
-                {/* Centered separator dot */}
-                <span className="text-muted pointer-events-none select-none">
-                  •
-                </span>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowYearPicker(!showYearPicker);
-                    setShowMonthPicker(false);
-                  }}
-                  className="text-foreground font-semibold text-xl md:hover:text-accent-blue transition-colors cursor-pointer underline underline-offset-4 whitespace-nowrap"
-                >
-                  {currentYear}
-                </button>
-              </div>
-
-              <motion.button
-                type="button"
-                onClick={handleNextMonth}
-                disabled={!canGoNextMonth}
-                aria-disabled={!canGoNextMonth}
-                whileHover={canGoNextMonth ? { scale: 1.05, x: 2 } : {}}
-                whileTap={canGoNextMonth ? { scale: 0.95 } : {}}
-                className={`p-2 rounded-lg transition-colors ${
-                  canGoNextMonth
-                    ? 'bg-surface-highlight md:hover:bg-surface text-foreground'
-                    : 'bg-surface-highlight/45 text-muted/70 cursor-default'
-                }`}
-                aria-label="Next month"
-              >
-                <ChevronRight size={20} />
-              </motion.button>
-            </div>
-
-            {/* Month Picker Overlay */}
-            <AnimatePresence>
-              {showMonthPicker && (
-                <>
-                  <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.15 }}
-                    className="fixed inset-0 z-40"
-                    onClick={() => setShowMonthPicker(false)}
-                  />
-                  <div className="absolute inset-x-0 top-full mt-2 z-50 flex justify-center pointer-events-none">
-                    <motion.div
-                      initial={{ opacity: 0, scale: 0.95, y: -10 }}
-                      animate={{ opacity: 1, scale: 1, y: 0 }}
-                      exit={{ opacity: 0, scale: 0.95, y: -10 }}
-                      transition={{ duration: 0.2 }}
-                      className="pointer-events-auto grid grid-cols-3 gap-2 p-1 bg-surface rounded-lg border-2 border-border shadow-2xl w-64"
-                    >
-                      {monthNames.map((month, index) => {
-                        const isFutureMonth =
-                          currentYear > todayYear ||
-                          (currentYear === todayYear && index > todayMonth);
-                        return (
-                          <motion.button
-                            key={month}
-                            type="button"
-                            disabled={isFutureMonth}
-                            aria-disabled={isFutureMonth}
-                            onClick={() => handleMonthSelect(index)}
-                            whileHover={!isFutureMonth ? { scale: 1.05 } : {}}
-                            whileTap={!isFutureMonth ? { scale: 0.95 } : {}}
-                            className={`px-3 py-2 rounded font-semibold transition-colors text-sm whitespace-nowrap ${
-                              isFutureMonth
-                                ? 'text-muted/60 cursor-default'
-                                : index === currentMonth
-                                  ? 'text-primary-foreground bg-primary'
-                                  : 'text-foreground md:hover:bg-surface'
-                            }`}
-                          >
-                            {month.slice(0, 3)}
-                          </motion.button>
-                        );
-                      })}
-                    </motion.div>
-                  </div>
-                </>
-              )}
-            </AnimatePresence>
-
-            {/* Year Picker Overlay */}
-            <AnimatePresence>
-              {showYearPicker && (
-                <>
-                  <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.15 }}
-                    className="fixed inset-0 z-40"
-                    onClick={() => setShowYearPicker(false)}
-                  />
-                  <div className="absolute inset-x-0 top-full mt-2 z-50 flex justify-center pointer-events-none">
-                    <motion.div
-                      initial={{ opacity: 0, scale: 0.95, y: -10 }}
-                      animate={{ opacity: 1, scale: 1, y: 0 }}
-                      exit={{ opacity: 0, scale: 0.95, y: -10 }}
-                      transition={{ duration: 0.2 }}
-                      className="pointer-events-auto grid grid-cols-4 gap-1.5 p-1 bg-surface rounded-lg border-2 border-border shadow-2xl w-56"
-                    >
-                      {yearRange.map((year) => {
-                        const isFutureYear = year > todayYear;
-                        return (
-                          <motion.button
-                            key={year}
-                            type="button"
-                            disabled={isFutureYear}
-                            aria-disabled={isFutureYear}
-                            onClick={() => handleYearSelect(year)}
-                            whileHover={!isFutureYear ? { scale: 1.05 } : {}}
-                            whileTap={!isFutureYear ? { scale: 0.95 } : {}}
-                            className={`px-2 py-3 rounded font-semibold transition-colors text-sm ${
-                              isFutureYear
-                                ? 'text-muted/60 cursor-default'
-                                : year === currentYear
-                                  ? 'bg-primary text-primary-foreground'
-                                  : 'text-foreground md:hover:bg-surface'
-                            }`}
-                          >
-                            {year}
-                          </motion.button>
-                        );
-                      })}
-                    </motion.div>
-                  </div>
-                </>
-              )}
-            </AnimatePresence>
-          </div>
+          {/* Compact Month/Year Header with Navigation */}
+          <CalendarMonthHeader
+            currentMonth={currentMonth}
+            currentYear={currentYear}
+            yearRange={yearRange}
+            monthNames={monthNames}
+            slideDirection={slideDirection}
+            canGoNextMonth={canGoNextMonth}
+            maxYear={todayYear}
+            maxMonth={todayMonth}
+            isModalOpen={isOpen}
+            onPrevMonth={handlePrevMonth}
+            onNextMonth={handleNextMonth}
+            onSelectMonth={handleMonthSelect}
+            onSelectYear={handleYearSelect}
+            className="mb-5"
+          />
 
           {/* Calendar */}
           <div

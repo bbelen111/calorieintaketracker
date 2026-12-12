@@ -1,6 +1,7 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MotionGlobalConfig } from 'framer-motion';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DayLedgerListModal } from './DayLedgerListModal';
 
@@ -109,5 +110,53 @@ describe('DayLedgerListModal month summary target count', () => {
       />
     );
     expect(container.querySelector('p.text-accent-pink')).toBeNull();
+  });
+});
+
+describe('DayLedgerListModal month and year header popups', () => {
+  beforeEach(() => {
+    MotionGlobalConfig.skipAnimations = true;
+  });
+
+  afterEach(() => {
+    MotionGlobalConfig.skipAnimations = false;
+  });
+
+  it('opens rounded-lg month and year popups, updates the month, and dismisses on swipe outside', async () => {
+    const onMonthChange = vi.fn();
+    renderModal({ onMonthChange });
+
+    const monthBtn = screen.getByRole('button', { name: 'March' });
+    const yearBtn = screen.getByRole('button', { name: '2026' });
+
+    fireEvent.click(monthBtn);
+    expect(monthBtn).toHaveAttribute('aria-expanded', 'true');
+    const janBtn = screen.getByRole('button', { name: 'Jan' });
+    expect(janBtn).toHaveClass('rounded-lg');
+    fireEvent.click(janBtn);
+    expect(onMonthChange).toHaveBeenCalledWith(0, 2026);
+    expect(monthBtn).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(yearBtn);
+    expect(yearBtn).toHaveAttribute('aria-expanded', 'true');
+    const year2025Btn = screen.getByRole('button', { name: '2025' });
+    expect(year2025Btn).toHaveClass('rounded-lg');
+
+    // Swiping outside dismisses the popup without selecting a year.
+    const backdrop = screen.getByTestId('calendar-subpicker-backdrop');
+    fireEvent.touchStart(backdrop, {
+      touches: [{ clientX: 100, clientY: 100 }],
+      targetTouches: [{ clientX: 100, clientY: 100 }],
+    });
+    fireEvent.touchMove(backdrop, {
+      touches: [{ clientX: 120, clientY: 100 }],
+      targetTouches: [{ clientX: 120, clientY: 100 }],
+    });
+    fireEvent.touchEnd(backdrop);
+
+    expect(yearBtn).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: '2025' })).toBeNull()
+    );
   });
 });

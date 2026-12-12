@@ -1,5 +1,11 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getTodayDateKey } from '../../../../utils/data/dateKeys';
@@ -319,8 +325,9 @@ describe('CalendarPickerModal future-date & navigation guards', () => {
     expect(nextBtn).toBeDisabled();
     expect(nextBtn).toHaveAttribute('aria-disabled', 'true');
     expect(nextBtn).toHaveClass(
-      'bg-surface-highlight/45',
-      'text-muted/70',
+      'bg-surface-highlight/40',
+      'text-muted/60',
+      'opacity-40',
       'cursor-default'
     );
 
@@ -345,12 +352,13 @@ describe('CalendarPickerModal future-date & navigation guards', () => {
     fireEvent.click(screen.getByRole('button', { name: 'November' }));
     const decBtn = screen.getByRole('button', { name: 'Dec' });
     expect(decBtn).toBeDisabled();
-    expect(decBtn).toHaveClass('text-muted/60', 'cursor-default');
+    expect(decBtn).toHaveClass('text-muted/45', 'cursor-default');
     fireEvent.click(decBtn);
     expect(onMonthChange).not.toHaveBeenCalled();
 
     const octBtn = screen.getByRole('button', { name: 'Oct' });
     expect(octBtn).not.toBeDisabled();
+    expect(octBtn).toHaveClass('rounded-lg');
     fireEvent.click(octBtn);
     expect(onMonthChange).toHaveBeenCalledWith(9, 2026);
 
@@ -359,13 +367,44 @@ describe('CalendarPickerModal future-date & navigation guards', () => {
     fireEvent.click(screen.getByRole('button', { name: '2026' }));
     const year2027Btn = screen.getByRole('button', { name: '2027' });
     expect(year2027Btn).toBeDisabled();
-    expect(year2027Btn).toHaveClass('text-muted/60', 'cursor-default');
+    expect(year2027Btn).toHaveClass('text-muted/45', 'cursor-default');
     fireEvent.click(year2027Btn);
     expect(onMonthChange).not.toHaveBeenCalled();
 
     const year2025Btn = screen.getByRole('button', { name: '2025' });
     expect(year2025Btn).not.toBeDisabled();
+    expect(year2025Btn).toHaveClass('rounded-lg');
     fireEvent.click(year2025Btn);
     expect(onMonthChange).toHaveBeenCalledWith(10, 2025);
+  });
+
+  it('dismisses the month/year popup when tapping or swiping outside', async () => {
+    renderModal({
+      currentYear: 2026,
+      currentMonth: 10,
+      selectedDate: '2026-11-15',
+      nutritionData: {},
+      dailySnapshots: {},
+    });
+
+    const monthBtn = screen.getByRole('button', { name: 'November' });
+    fireEvent.click(monthBtn);
+    expect(monthBtn).toHaveAttribute('aria-expanded', 'true');
+
+    const backdrop = screen.getByTestId('calendar-subpicker-backdrop');
+    fireEvent.touchStart(backdrop, {
+      touches: [{ clientX: 100, clientY: 100 }],
+      targetTouches: [{ clientX: 100, clientY: 100 }],
+    });
+    fireEvent.touchMove(backdrop, {
+      touches: [{ clientX: 120, clientY: 100 }],
+      targetTouches: [{ clientX: 120, clientY: 100 }],
+    });
+    fireEvent.touchEnd(backdrop);
+
+    expect(monthBtn).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Oct' })).toBeNull()
+    );
   });
 });

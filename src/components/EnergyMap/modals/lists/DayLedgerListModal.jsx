@@ -3,7 +3,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Calendar as CalendarIcon,
   CalendarX,
-  ChevronLeft,
   ChevronRight,
   Dumbbell,
   Footprints,
@@ -15,6 +14,7 @@ import {
   Target,
 } from 'lucide-react';
 import { ModalShell } from '../../common/ModalShell';
+import { CalendarMonthHeader } from '../../common/CalendarMonthHeader';
 import { goals as baseGoals } from '../../../../constants/goals/goals';
 import {
   formatDateKeyUtc,
@@ -86,8 +86,6 @@ export const DayLedgerListModal = ({
   onMonthChange,
   onTargetTolerance = DEFAULT_ON_TARGET_TOLERANCE_KCAL,
 }) => {
-  const [showMonthPicker, setShowMonthPicker] = useState(false);
-  const [showYearPicker, setShowYearPicker] = useState(false);
   const [touchStart, setTouchStart] = useState(null);
   const [touchEnd, setTouchEnd] = useState(null);
   const [slideDirection, setSlideDirection] = useState(0);
@@ -245,6 +243,16 @@ export const DayLedgerListModal = ({
     }
   };
 
+  const handleMonthSelect = (month) => {
+    setSlideDirection(month > currentMonth ? 1 : month < currentMonth ? -1 : 0);
+    changeMonth(month, currentYear);
+  };
+
+  const handleYearSelect = (year) => {
+    setSlideDirection(year > currentYear ? 1 : year < currentYear ? -1 : 0);
+    changeMonth(currentMonth, year);
+  };
+
   // Jump to the current month AND select today when it has a ledger,
   // mirroring CalendarPickerModal's selecting Today behaviour.
   const handleTodayClick = () => {
@@ -336,150 +344,21 @@ export const DayLedgerListModal = ({
           </motion.button>
         </div>
 
-        {/* Month/Year navigation (pickers anchor beneath this row) */}
-        <div className="relative">
-          <div className="flex items-center justify-between mb-4 gap-2">
-            <motion.button
-              type="button"
-              onClick={handlePrevMonth}
-              whileHover={{ scale: 1.05, x: -2 }}
-              whileTap={{ scale: 0.95 }}
-              className="p-2 bg-surface-highlight md:hover:bg-surface text-foreground rounded-lg transition-colors focus-ring"
-              aria-label="Previous month"
-            >
-              <ChevronLeft size={20} />
-            </motion.button>
-
-            <div className="flex items-center gap-2 justify-center">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowMonthPicker(!showMonthPicker);
-                  setShowYearPicker(false);
-                }}
-                className="text-foreground font-semibold text-xl md:hover:text-accent-blue transition-colors cursor-pointer underline underline-offset-4 whitespace-nowrap focus-ring"
-              >
-                {MONTH_NAMES[currentMonth]}
-              </button>
-              <span className="text-muted pointer-events-none select-none">
-                •
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowYearPicker(!showYearPicker);
-                  setShowMonthPicker(false);
-                }}
-                className="text-foreground font-semibold text-xl md:hover:text-accent-blue transition-colors cursor-pointer underline underline-offset-4 whitespace-nowrap focus-ring"
-              >
-                {currentYear}
-              </button>
-            </div>
-
-            <motion.button
-              type="button"
-              onClick={handleNextMonth}
-              whileHover={{ scale: 1.05, x: 2 }}
-              whileTap={{ scale: 0.95 }}
-              className="p-2 bg-surface-highlight md:hover:bg-surface text-foreground rounded-lg transition-colors focus-ring"
-              aria-label="Next month"
-            >
-              <ChevronRight size={20} />
-            </motion.button>
-          </div>
-
-          {/* Month Picker Overlay — anchored under the nav row. Horizontal
-              centering uses flex (never Tailwind translate), so Framer Motion
-              transforms on the inner card cannot break positioning. */}
-          <AnimatePresence>
-            {showMonthPicker && (
-              <>
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.15 }}
-                  className="fixed inset-0 z-40"
-                  onClick={() => setShowMonthPicker(false)}
-                />
-                <div className="absolute inset-x-0 top-full mt-2 z-50 flex justify-center pointer-events-none">
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.95, y: -10 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.95, y: -10 }}
-                    transition={{ duration: 0.2 }}
-                    className="pointer-events-auto grid grid-cols-3 gap-2 p-1 bg-surface rounded-lg border-2 border-border shadow-2xl w-64"
-                  >
-                    {MONTH_NAMES.map((month, index) => (
-                      <motion.button
-                        key={month}
-                        type="button"
-                        onClick={() => {
-                          changeMonth(index, currentYear);
-                          setShowMonthPicker(false);
-                        }}
-                        whileHover={{ scale: 1.05 }}
-                        whileTap={{ scale: 0.95 }}
-                        className={`px-3 py-2 rounded font-semibold transition-colors text-sm whitespace-nowrap ${
-                          index === currentMonth
-                            ? 'text-primary-foreground bg-primary'
-                            : 'text-foreground md:hover:bg-surface'
-                        }`}
-                      >
-                        {month.slice(0, 3)}
-                      </motion.button>
-                    ))}
-                  </motion.div>
-                </div>
-              </>
-            )}
-          </AnimatePresence>
-
-          {/* Year Picker Overlay — same anchored pattern as months */}
-          <AnimatePresence>
-            {showYearPicker && (
-              <>
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.15 }}
-                  className="fixed inset-0 z-40"
-                  onClick={() => setShowYearPicker(false)}
-                />
-                <div className="absolute inset-x-0 top-full mt-2 z-50 flex justify-center pointer-events-none">
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.95, y: -10 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.95, y: -10 }}
-                    transition={{ duration: 0.2 }}
-                    className="pointer-events-auto grid grid-cols-4 gap-1.5 p-1 bg-surface rounded-lg border-2 border-border shadow-2xl w-56"
-                  >
-                    {yearRange.map((year) => (
-                      <motion.button
-                        key={year}
-                        type="button"
-                        onClick={() => {
-                          changeMonth(currentMonth, year);
-                          setShowYearPicker(false);
-                        }}
-                        whileHover={{ scale: 1.05 }}
-                        whileTap={{ scale: 0.95 }}
-                        className={`px-2 py-3 rounded font-semibold transition-colors text-sm ${
-                          year === currentYear
-                            ? 'bg-primary text-primary-foreground'
-                            : 'text-foreground md:hover:bg-surface'
-                        }`}
-                      >
-                        {year}
-                      </motion.button>
-                    ))}
-                  </motion.div>
-                </div>
-              </>
-            )}
-          </AnimatePresence>
-        </div>
+        {/* Month/Year navigation */}
+        <CalendarMonthHeader
+          currentMonth={currentMonth}
+          currentYear={currentYear}
+          yearRange={yearRange}
+          monthNames={MONTH_NAMES}
+          slideDirection={slideDirection}
+          canGoNextMonth
+          isModalOpen={isOpen}
+          onPrevMonth={handlePrevMonth}
+          onNextMonth={handleNextMonth}
+          onSelectMonth={handleMonthSelect}
+          onSelectYear={handleYearSelect}
+          className="mb-4"
+        />
 
         {/* Day labels */}
         <div className="grid grid-cols-7 gap-1 mb-1">
