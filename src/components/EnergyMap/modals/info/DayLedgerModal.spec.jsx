@@ -390,6 +390,29 @@ describe('DayLedgerModal goal target line', () => {
     expect(screen.queryByText(/on target/)).not.toBeInTheDocument();
   });
 
+  it('shows finalized TDEE and muted No food logged instead of a fake deficit when intake is 0', () => {
+    const unlogged = {
+      ...SNAPSHOT,
+      goalAtSnapshot: 'cutting',
+      goalTarget: 300,
+      intake: 0,
+      tdee: 2540,
+      deficit: 2540,
+    };
+    renderModal({
+      snapshot: unlogged,
+      dailySnapshots: { ...DAILY_SNAPSHOTS, [SNAP_DATE]: unlogged },
+      nutritionData: {},
+    });
+
+    expect(screen.getByText('2,540')).toBeInTheDocument();
+    expect(screen.getByText('Eaten 0 kcal')).toBeInTheDocument();
+    expect(screen.getByText('No food logged')).toBeInTheDocument();
+    expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText('Deficit')).not.toBeInTheDocument();
+    expect(screen.queryByText('-2,540')).not.toBeInTheDocument();
+  });
+
   it('badges injected Calorie Target steps as estimated with source label', () => {
     const estimated = {
       ...SNAPSHOT,

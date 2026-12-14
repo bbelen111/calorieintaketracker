@@ -208,9 +208,10 @@ export const DayLedgerModal = ({
     day: 'numeric',
     year: 'numeric',
   });
-  const kindMeta = preview
-    ? (DAY_LEDGER_BALANCE_META[preview.balanceKind] ?? null)
-    : null;
+  const kindMeta =
+    preview && preview.balanceKind
+      ? (DAY_LEDGER_BALANCE_META[preview.balanceKind] ?? null)
+      : null;
   const goalMeta = preview ? (baseGoals[preview.goalAtSnapshot] ?? null) : null;
   const targetOnTarget =
     preview && preview.targetDeviation !== null
@@ -378,9 +379,15 @@ export const DayLedgerModal = ({
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3">
                 <p className="text-muted text-xs font-medium">TDEE</p>
                 <p
-                  className={`text-right text-[10px] font-bold ${kindMeta.textClass}`}
+                  className={`text-right text-[10px] font-bold ${
+                    preview.hasLoggedFood && kindMeta
+                      ? kindMeta.textClass
+                      : 'text-muted'
+                  }`}
                 >
-                  {kindMeta.label}
+                  {preview.hasLoggedFood && kindMeta
+                    ? kindMeta.label
+                    : 'No food logged'}
                 </p>
                 <p className="text-foreground text-3xl font-black leading-tight mt-0.5">
                   {units.energy.value(preview.tdee)}
@@ -389,9 +396,15 @@ export const DayLedgerModal = ({
                   </span>
                 </p>
                 <p
-                  className={`text-right text-lg font-black leading-none mt-0.5 ${kindMeta.textClass}`}
+                  className={`text-right text-lg font-black leading-none mt-0.5 ${
+                    preview.hasLoggedFood && kindMeta
+                      ? kindMeta.textClass
+                      : 'text-muted'
+                  }`}
                 >
-                  {formatSignedBalance(preview.deficit, units)}
+                  {preview.hasLoggedFood && kindMeta
+                    ? formatSignedBalance(preview.deficit, units)
+                    : '—'}
                 </p>
               </div>
 
