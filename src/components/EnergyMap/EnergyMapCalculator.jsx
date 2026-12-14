@@ -5461,6 +5461,7 @@ export const EnergyMapCalculator = () => {
         onCreatePhase={openPhaseCreationModal}
         onPhaseClick={handlePhaseClick}
         onOpenDayLedger={openDayLedgerCalendar}
+        onOpenDayDetail={handleOpenDayLedgerDetail}
       />
     ),
     [SCREEN_KEYS.TRACKER]: (

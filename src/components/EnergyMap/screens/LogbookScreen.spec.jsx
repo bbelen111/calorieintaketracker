@@ -6,6 +6,7 @@ import { LogbookScreen } from './LogbookScreen';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
 import { getDefaultEnergyMapData } from '../../../utils/data/storage';
 import { getTodayDateKey } from '../../../utils/data/dateKeys';
+import { formatDateLabel } from '../../../utils/measurements/weight';
 
 const addDays = (dateKey, days) => {
   const date = new Date(`${dateKey}T00:00:00Z`);
@@ -19,6 +20,9 @@ const makeSnapshot = (date, deficit, overrides = {}) => ({
   tdee: 2500,
   intake: 2500 - deficit,
   deficit,
+  bmr: 1650,
+  stepCalories: 400,
+  trainingBurn: 450,
   goalAtSnapshot: 'cutting',
   goalTarget: 300,
   ...overrides,
@@ -47,6 +51,7 @@ const renderScreen = (props = {}) =>
       onCreatePhase={vi.fn()}
       onPhaseClick={vi.fn()}
       onOpenDayLedger={vi.fn()}
+      onOpenDayDetail={vi.fn()}
       {...props}
     />
   );
@@ -116,7 +121,7 @@ describe('LogbookScreen Daily Ledger card', () => {
     expect(within(headline).getByText('logged')).toBeInTheDocument();
   });
 
-  it('previews the strip, the on-target count, the goal streak and both tiles', () => {
+  it('previews the strip, the 7/14-day average balance split, and the docked Yesterday section', () => {
     const y = yesterdayKey();
     seed({
       [y]: makeSnapshot(y, 340), // +40 vs target: on target
@@ -137,28 +142,42 @@ describe('LogbookScreen Daily Ledger card', () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/3-day Moderate Cut\s+streak/)).toBeInTheDocument();
 
-    // Yesterday tile: the day's balance, its verdict and its target.
-    expect(
-      screen.getByText('Yesterday', { selector: 'p' })
-    ).toBeInTheDocument();
-    expect(screen.getByText('-340')).toBeInTheDocument();
-    expect(screen.getByText('On target')).toBeInTheDocument();
-    expect(screen.getByText(/target -300/)).toBeInTheDocument();
-
-    // Average tile: stacked 7 / 14 day rows.
-    expect(screen.getByText('Average balance')).toBeInTheDocument();
-    expect(screen.getByText('7 days')).toBeInTheDocument();
-    expect(screen.getByText('14 days')).toBeInTheDocument();
+    // Average balance split: symmetric 7-day / 14-day CardStatMetric columns.
+    expect(screen.getByText('7-day avg balance')).toBeInTheDocument();
+    expect(screen.getByText('14-day avg balance')).toBeInTheDocument();
     expect(screen.getAllByText('-313')).toHaveLength(2);
 
     const statSplit = screen
-      .getByText('Average balance')
+      .getByText('7-day avg balance')
       .closest('.grid-cols-2');
     expect(statSplit).not.toBeNull();
     expect(
       statSplit.querySelector('.border-l.border-border\\/50')
     ).not.toBeNull();
     expect(statSplit.querySelector('.bg-surface-highlight\\/50')).toBeNull();
+
+    // Docked Yesterday button: short date, On target verdict, burn bar, TDEE/Eaten/Balance.
+    const expectedShortDate = formatDateLabel(y, {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+    });
+    const yesterdayBtn = screen.getByRole('button', { name: /^Yesterday,/ });
+    expect(within(yesterdayBtn).getByText('Yesterday')).toBeInTheDocument();
+    expect(
+      within(yesterdayBtn).getByText(new RegExp(expectedShortDate))
+    ).toBeInTheDocument();
+    expect(within(yesterdayBtn).getByText('On target')).toBeInTheDocument();
+    expect(
+      within(yesterdayBtn).getByTestId('day-ledger-yesterday-burn-bar')
+    ).toBeInTheDocument();
+    expect(within(yesterdayBtn).getByText('2,500')).toBeInTheDocument();
+    expect(within(yesterdayBtn).getByText('TDEE')).toBeInTheDocument();
+    expect(within(yesterdayBtn).getByText('2,160')).toBeInTheDocument();
+    expect(within(yesterdayBtn).getByText('Eaten')).toBeInTheDocument();
+    expect(within(yesterdayBtn).getByText('-340')).toBeInTheDocument();
+    expect(within(yesterdayBtn).getByText('Deficit')).toBeInTheDocument();
+    expect(within(yesterdayBtn).queryByText(/target -300/)).toBeNull();
   });
 
   it('flags a day that missed its target and dims its bar', () => {
@@ -180,10 +199,13 @@ describe('LogbookScreen Daily Ledger card', () => {
     seed({ [y]: makeSnapshot(y, -150) }); // 150 surplus vs 300 cut target -> +450 display deviation
     renderScreen();
 
-    expect(screen.getAllByText('+150').length).toBeGreaterThanOrEqual(3);
-    expect(screen.getByText('Surplus')).toBeInTheDocument();
-    expect(screen.getByText('+450 vs target')).toBeInTheDocument();
-    expect(screen.getByText(/target -300/)).toBeInTheDocument();
+    const yesterdayBtn = screen.getByRole('button', { name: /^Yesterday,/ });
+    expect(within(yesterdayBtn).getByText('+150')).toBeInTheDocument();
+    expect(within(yesterdayBtn).getByText('Surplus')).toBeInTheDocument();
+    expect(
+      within(yesterdayBtn).getByText('+450 vs target')
+    ).toBeInTheDocument();
+    expect(within(yesterdayBtn).queryByText(/target -300/)).toBeNull();
   });
 
   it('judges days against the on-target range from Settings', () => {
@@ -199,7 +221,7 @@ describe('LogbookScreen Daily Ledger card', () => {
     expect(screen.getByText('On target')).toBeInTheDocument();
   });
 
-  it('does not count a launch-seeded day with nothing eaten', () => {
+  it('does not count a launch-seeded day with nothing eaten and hides the Yesterday footer', () => {
     const y = yesterdayKey();
     seed({
       [y]: makeSnapshot(y, 2500, { intake: 0 }),
@@ -207,17 +229,86 @@ describe('LogbookScreen Daily Ledger card', () => {
     renderScreen();
 
     expect(screen.getByText('No days yet')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Yesterday,/ })).toBeNull();
+    expect(screen.queryByTestId('day-ledger-yesterday-missing')).toBeNull();
   });
 
-  it('opens the ledger when tapped', () => {
+  it('opens the calendar from top overview and opens DayLedgerModal directly from Yesterday footer', () => {
     const y = yesterdayKey();
     seed({ [y]: makeSnapshot(y, 300) });
     const onOpenDayLedger = vi.fn();
-    renderScreen({ onOpenDayLedger });
+    const onOpenDayDetail = vi.fn();
+    renderScreen({ onOpenDayLedger, onOpenDayDetail });
 
     fireEvent.click(screen.getByRole('button', { name: /^Daily Ledger,/ }));
-
     expect(onOpenDayLedger).toHaveBeenCalledTimes(1);
+    expect(onOpenDayDetail).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Yesterday,/ }));
+    expect(onOpenDayDetail).toHaveBeenCalledTimes(1);
+    expect(onOpenDayDetail).toHaveBeenCalledWith(y);
+    expect(onOpenDayLedger).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows Yesterday finalized TDEE and No food logged for an existing user when yesterday has intake: 0', () => {
+    const y = yesterdayKey();
+    const prev = addDays(y, -1);
+    seed({
+      [prev]: makeSnapshot(prev, 300),
+      [y]: makeSnapshot(y, 2420, { tdee: 2420, intake: 0 }),
+    });
+    const onOpenDayDetail = vi.fn();
+    renderScreen({ onOpenDayDetail });
+
+    const yesterdayBtn = screen.getByRole('button', { name: /^Yesterday,/ });
+    expect(within(yesterdayBtn).getByText('No food logged')).toBeInTheDocument();
+    expect(
+      within(yesterdayBtn).getByTestId('day-ledger-yesterday-burn-bar')
+    ).toBeInTheDocument();
+    expect(within(yesterdayBtn).getByText('2,420')).toBeInTheDocument();
+    expect(within(yesterdayBtn).getByText('TDEE')).toBeInTheDocument();
+    expect(within(yesterdayBtn).getByText('Eaten')).toBeInTheDocument();
+    expect(within(yesterdayBtn).getByText('Balance')).toBeInTheDocument();
+    expect(within(yesterdayBtn).getAllByText('—')).toHaveLength(2);
+    expect(within(yesterdayBtn).queryByText('-2,420')).toBeNull();
+
+    fireEvent.click(yesterdayBtn);
+    expect(onOpenDayDetail).toHaveBeenCalledWith(y);
+  });
+
+  it('renders a non-interactive No snapshot recorded row when yesterday has no snapshot for an existing user', () => {
+    const y = yesterdayKey();
+    seed({
+      [addDays(y, -2)]: makeSnapshot(addDays(y, -2), 300),
+    });
+    renderScreen();
+
+    const missingRow = screen.getByTestId('day-ledger-yesterday-missing');
+    expect(within(missingRow).getByText('No snapshot recorded')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Yesterday,/ })).toBeNull();
+    expect(within(missingRow).queryByText(/0 kcal/)).toBeNull();
+  });
+
+  it('formats 7/14-day averages and docked Yesterday metrics in kJ mode', () => {
+    const y = yesterdayKey();
+    seed(
+      {
+        [y]: makeSnapshot(y, 700, { tdee: 2500, intake: 1800 }),
+      },
+      { unitPreferences: { energy: 'kJ' } }
+    );
+    renderScreen();
+
+    expect(screen.getAllByText('-2,929')).toHaveLength(3); // 7d avg, 14d avg, Yesterday
+    const yesterdayBtn = screen.getByRole('button', { name: /^Yesterday,/ });
+    expect(within(yesterdayBtn).getByText('10,460')).toBeInTheDocument();
+    expect(within(yesterdayBtn).getByText('7,531')).toBeInTheDocument();
+    expect(within(yesterdayBtn).getByText('-2,929')).toBeInTheDocument();
+    expect(
+      within(yesterdayBtn).getByText('-1,674 vs target')
+    ).toBeInTheDocument();
+    expect(within(yesterdayBtn).getByText('Deficit')).toBeInTheDocument();
+    expect(within(yesterdayBtn).getAllByText('kJ').length).toBeGreaterThanOrEqual(2);
   });
 
   it('keeps the persistent Logbook header, swaps New Phase for Back, and animates forward/back on detail drill', () => {

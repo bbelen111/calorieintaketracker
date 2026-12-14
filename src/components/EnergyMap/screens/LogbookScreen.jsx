@@ -19,11 +19,13 @@ import {
   buildDayLedgerCardSummary,
   DAY_LEDGER_BALANCE_META,
   formatSignedBalance,
+  isDayOnTarget,
 } from '../../../utils/calculations/dayLedgerPresentation';
 import { getDailyBalanceKind } from '../../../utils/calculations/rollingEnergyBalance';
+import { formatDateLabel } from '../../../utils/measurements/weight';
 import { InsightStatus } from '../common/InsightHeadline';
 import { DayBalanceStrip } from '../common/DayBalanceStrip';
-import { CardStatSplit } from '../common/CardStatSplit';
+import { CardStatMetric, CardStatSplit } from '../common/CardStatSplit';
 import {
   TabDrillContainer,
   TabHeaderAction,
@@ -226,38 +228,21 @@ const LedgerHeadline = ({ value, singular }) => (
   </span>
 );
 
-/** One "7 days ........ -280" row inside the average column. */
-const LedgerAverageRow = ({ label, value }) => {
-  const units = useUnits();
-  const meta =
-    value !== null ? DAY_LEDGER_BALANCE_META[getDailyBalanceKind(value)] : null;
-  return (
-    <p className="mt-1 flex items-baseline justify-between gap-2">
-      <span className="text-xs text-muted">{label}</span>
-      <span
-        className={`text-base font-extrabold tabular-nums leading-none ${meta?.textClass ?? 'text-muted/70'}`}
-      >
-        {value !== null ? formatSignedBalance(value, units) : '—'}
-      </span>
-    </p>
-  );
-};
-
 /**
  * Logbook entry point to the Daily Ledger: a live preview of the last two
  * weeks (one bar per finished day, coloured by balance kind exactly like the
  * ledger's calendar and sized by how far the day landed from maintenance;
  * bars that missed their goal target dim), how many of those days were on
- * target, the goal streak, yesterday against its target and the 7/14-day
- * average balance. Same card grammar as the Insights cards; the strip is the
- * signature element. All numbers come from `buildDayLedgerCardSummary` -
- * read-only snapshot projections; an unlogged day is a gap, never a zero.
+ * target, the goal streak, symmetric 7/14-day average balance split, and an
+ * independently tappable docked Yesterday section showing finalized TDEE,
+ * intake, balance, verdict, and mini TDEE composition bar.
  */
 const DayLedgerCard = memo(function DayLedgerCard({
   dailySnapshots,
   selectedGoal,
   tolerance,
   onOpen,
+  onOpenDayDetail,
 }) {
   const units = useUnits();
   const summary = useMemo(
@@ -273,7 +258,8 @@ const DayLedgerCard = memo(function DayLedgerCard({
     trackedDays,
     firstLoggedDate,
     days,
-    yesterday,
+    yesterdayKey,
+    yesterdayPreview,
     streak,
     judgedDays,
     onTargetDays,
@@ -286,147 +272,270 @@ const DayLedgerCard = memo(function DayLedgerCard({
     ? `Tracking since ${formatSinceDate(firstLoggedDate)}`
     : 'Browse your day-by-day energy history';
 
-  const yesterdayMeta = yesterday
-    ? DAY_LEDGER_BALANCE_META[yesterday.kind]
-    : null;
+  const renderAverageMetric = (label, value) => {
+    const meta =
+      value !== null
+        ? DAY_LEDGER_BALANCE_META[getDailyBalanceKind(value)]
+        : null;
+    return (
+      <CardStatMetric
+        value={value !== null ? formatSignedBalance(value, units) : '—'}
+        unit={value !== null ? units.energy.unit : null}
+        label={label}
+        valueClass={meta?.textClass ?? 'text-muted/70'}
+      />
+    );
+  };
+
+  const yesterdayDateKey = yesterdayPreview?.date ?? yesterdayKey;
+  const yesterdayShortDate = yesterdayDateKey
+    ? formatDateLabel(yesterdayDateKey, {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+      })
+    : '';
+  const yesterdayMeta =
+    yesterdayPreview?.balanceKind != null
+      ? (DAY_LEDGER_BALANCE_META[yesterdayPreview.balanceKind] ?? null)
+      : null;
+  const yesterdayBurnTotal = yesterdayPreview
+    ? yesterdayPreview.barSegments.reduce((sum, seg) => sum + seg.value, 0)
+    : 0;
+
+  const renderYesterdayVerdict = () => {
+    if (!yesterdayPreview.hasLoggedFood) {
+      return (
+        <span className="text-[11px] font-medium text-muted">
+          No food logged
+        </span>
+      );
+    }
+    if (yesterdayPreview.targetDeviation === null) {
+      return (
+        <span className="text-[11px] text-muted">No target recorded</span>
+      );
+    }
+    if (isDayOnTarget(yesterdayPreview.targetDeviation, tolerance)) {
+      return (
+        <span className="text-[11px] font-semibold text-accent-green">
+          On target
+        </span>
+      );
+    }
+    return (
+      <span className="text-[11px] font-semibold text-accent-orange">
+        {formatSignedBalance(yesterdayPreview.targetDeviation, units)} vs target
+      </span>
+    );
+  };
 
   return (
-    <div className="bg-surface rounded-2xl border border-border shadow-lg p-5 md:p-6">
-      <button
-        type="button"
-        onClick={onOpen}
-        aria-label={
-          hasData
-            ? `Daily Ledger, ${trackedDays} ${trackedDays === 1 ? 'day' : 'days'} logged. Open`
-            : 'Daily Ledger. Open'
-        }
-        className="w-full text-left rounded-xl transition-all group pressable-card focus-ring"
-      >
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1">
-            <CalendarRange className="text-accent-blue" size={30} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <h2 className="text-lg font-bold text-foreground">Daily Ledger</h2>
-            <p className="text-muted text-sm truncate">{subtitle}</p>
-          </div>
-          <div className="shrink-0 text-right">
-            {hasData ? (
-              <LedgerHeadline
-                value={trackedDays.toLocaleString()}
-                singular={trackedDays === 1}
-              />
-            ) : (
-              <InsightStatus label="No days yet" />
-            )}
-          </div>
-        </div>
-
-        {hasData ? (
-          <>
-            <div className="mt-4">
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                <span className="text-xs text-muted">
-                  {judgedDays > 0
-                    ? `${onTargetDays} of ${judgedDays} logged ${
-                        judgedDays === 1 ? 'day' : 'days'
-                      } on target`
-                    : `Last ${summary.windowDays} days`}
-                </span>
-                {streak >= 2 && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-accent-orange/40 bg-accent-orange/15 px-2 py-0.5 text-[11px] font-semibold text-accent-orange">
-                    <Flame size={12} />
-                    {streak}-day {goals[summary.streakGoal]?.label ?? 'goal'}{' '}
-                    streak
-                  </span>
-                )}
-              </div>
-              <DayBalanceStrip
-                days={days}
-                ariaLabel={`${summary.loggedDays} of ${summary.windowDays} recent days logged`}
-                testId="day-ledger-strip"
-                getDayTitle={formatStripDay}
-              />
-              <div className="mt-1.5 flex items-center justify-between text-[10px] text-muted">
-                <span>{formatStripDay(days[0].date)}</span>
-                <span>Yesterday</span>
-              </div>
+    <div className="bg-surface rounded-2xl border border-border shadow-lg overflow-hidden">
+      <div className="p-5 md:p-6">
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-label={
+            hasData
+              ? `Daily Ledger, ${trackedDays} ${trackedDays === 1 ? 'day' : 'days'} logged. Open`
+              : 'Daily Ledger. Open'
+          }
+          className="w-full text-left rounded-xl transition-all group pressable-card focus-ring"
+        >
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1">
+              <CalendarRange className="text-accent-blue" size={30} />
             </div>
+            <div className="min-w-0 flex-1">
+              <h2 className="text-lg font-bold text-foreground">Daily Ledger</h2>
+              <p className="text-muted text-sm truncate">{subtitle}</p>
+            </div>
+            <div className="shrink-0 text-right">
+              {hasData ? (
+                <LedgerHeadline
+                  value={trackedDays.toLocaleString()}
+                  singular={trackedDays === 1}
+                />
+              ) : (
+                <InsightStatus label="No days yet" />
+              )}
+            </div>
+          </div>
 
-            <CardStatSplit
-              className="mt-3.5 pt-3.5 border-t border-border/50"
-              left={
-                <>
-                  <p className="text-xs text-muted">Yesterday</p>
-                  {yesterday ? (
-                    <>
-                      <p
-                        className={`mt-1 text-xl font-extrabold tabular-nums leading-none truncate ${yesterdayMeta.textClass}`}
-                      >
-                        {formatSignedBalance(yesterday.balance, units)}{' '}
-                        <span className="text-xs font-normal text-muted">
-                          {yesterdayMeta.label}
-                        </span>
-                      </p>
-                      <p className="mt-1.5 text-[11px] truncate">
-                        {yesterday.deviation === null ? (
-                          <span className="text-muted">No target recorded</span>
-                        ) : yesterday.onTarget ? (
-                          <span className="font-semibold text-accent-green">
-                            On target
-                          </span>
-                        ) : (
-                          <span className="font-semibold text-accent-orange">
-                            {formatSignedBalance(yesterday.deviation, units)} vs
-                            target
-                          </span>
-                        )}
-                        {yesterday.target !== null && (
-                          <span className="text-muted">
-                            {' · '}target{' '}
-                            {formatSignedBalance(yesterday.target, units)}
-                          </span>
-                        )}
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <p className="mt-1 text-base font-bold leading-tight text-muted">
-                        Not logged
-                      </p>
-                      <p className="mt-1.5 text-[11px] text-muted">
-                        Nothing eaten yesterday
-                      </p>
-                    </>
+          {hasData ? (
+            <>
+              <div className="mt-4">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                  <span className="text-xs text-muted">
+                    {judgedDays > 0
+                      ? `${onTargetDays} of ${judgedDays} logged ${
+                          judgedDays === 1 ? 'day' : 'days'
+                        } on target`
+                      : `Last ${summary.windowDays} days`}
+                  </span>
+                  {streak >= 2 && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-accent-orange/40 bg-accent-orange/15 px-2 py-0.5 text-[11px] font-semibold text-accent-orange">
+                      <Flame size={12} />
+                      {streak}-day {goals[summary.streakGoal]?.label ?? 'goal'}{' '}
+                      streak
+                    </span>
                   )}
-                </>
-              }
-              right={
-                <>
-                  <p className="text-xs text-muted">Average balance</p>
-                  <LedgerAverageRow label="7 days" value={avgBalance7} />
-                  <LedgerAverageRow label="14 days" value={avgBalance14} />
-                </>
-              }
-            />
-          </>
-        ) : (
-          <p className="mt-3 text-muted text-sm">
-            Log a day of food and it lands here: energy in, energy out, and the
-            balance between them, one day at a time.
-          </p>
-        )}
+                </div>
+                <DayBalanceStrip
+                  days={days}
+                  ariaLabel={`${summary.loggedDays} of ${summary.windowDays} recent days logged`}
+                  testId="day-ledger-strip"
+                  getDayTitle={formatStripDay}
+                />
+                <div className="mt-1.5 flex items-center justify-between text-[10px] text-muted">
+                  <span>{formatStripDay(days[0].date)}</span>
+                  <span>Yesterday</span>
+                </div>
+              </div>
 
-        <div className="mt-3 flex items-center justify-between">
-          <span className="text-xs text-accent-blue/80">
-            {hasData ? 'Tap to browse every day' : 'Tap to open the ledger'}
-          </span>
-          <ChevronRight
-            size={16}
-            className="text-muted transition-colors md:group-hover:text-primary"
-          />
+              <CardStatSplit
+                className="mt-3.5 pt-3.5 border-t border-border/50"
+                left={renderAverageMetric('7-day avg balance', avgBalance7)}
+                right={renderAverageMetric('14-day avg balance', avgBalance14)}
+              />
+            </>
+          ) : (
+            <p className="mt-3 text-muted text-sm">
+              Log a day of food and it lands here: energy in, energy out, and the
+              balance between them, one day at a time.
+            </p>
+          )}
+
+          <div className="mt-3 flex items-center justify-between">
+            <span className="text-xs text-accent-blue/80">
+              {hasData ? 'Tap to browse every day' : 'Tap to open the ledger'}
+            </span>
+            <ChevronRight
+              size={16}
+              className="text-muted transition-colors md:group-hover:text-primary"
+            />
+          </div>
+        </button>
+      </div>
+
+      {hasData && (
+        <div className="px-5 md:px-6 py-4 border-t border-border/50">
+          {yesterdayPreview ? (
+            <button
+              type="button"
+              onClick={() => onOpenDayDetail?.(yesterdayPreview.date)}
+              aria-label={`Yesterday, ${yesterdayShortDate}. TDEE ${units.energy.value(yesterdayPreview.tdee)} ${units.energy.unit}. Open ledger`}
+              className="w-full text-left rounded-xl transition-all group pressable-card focus-ring"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-foreground truncate">
+                  Yesterday
+                  {yesterdayShortDate && (
+                    <span className="font-normal text-muted">
+                      {' · '}
+                      {yesterdayShortDate}
+                    </span>
+                  )}
+                </p>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {renderYesterdayVerdict()}
+                  <ChevronRight
+                    size={16}
+                    className="text-muted transition-colors md:group-hover:text-primary"
+                  />
+                </div>
+              </div>
+
+              {yesterdayBurnTotal > 0 && (
+                <div
+                  data-testid="day-ledger-yesterday-burn-bar"
+                  className="mt-2.5 flex h-1.5 w-full gap-[2px] rounded-full overflow-hidden"
+                >
+                  {yesterdayPreview.barSegments.map((segment) => (
+                    <div
+                      key={segment.key}
+                      className={`${segment.colorClass} h-full rounded-full`}
+                      style={{
+                        width: `${(segment.value / yesterdayBurnTotal) * 100}%`,
+                        minWidth: '2px',
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
+
+              <div className="mt-2.5 grid grid-cols-3 gap-2 items-end">
+                <div className="min-w-0">
+                  <p className="text-lg font-extrabold tabular-nums leading-none truncate text-foreground">
+                    {units.energy.value(yesterdayPreview.tdee)}
+                    <span className="ml-1 text-[10px] font-normal text-muted">
+                      {units.energy.unit}
+                    </span>
+                  </p>
+                  <p className="text-[11px] text-muted mt-1 truncate">TDEE</p>
+                </div>
+
+                <div className="min-w-0">
+                  <p
+                    className={`text-lg font-extrabold tabular-nums leading-none truncate ${
+                      yesterdayPreview.hasLoggedFood
+                        ? 'text-foreground'
+                        : 'text-muted/70'
+                    }`}
+                  >
+                    {yesterdayPreview.hasLoggedFood ? (
+                      <>
+                        {units.energy.value(yesterdayPreview.intake)}
+                        <span className="ml-1 text-[10px] font-normal text-muted">
+                          {units.energy.unit}
+                        </span>
+                      </>
+                    ) : (
+                      '—'
+                    )}
+                  </p>
+                  <p className="text-[11px] text-muted mt-1 truncate">Eaten</p>
+                </div>
+
+                <div className="min-w-0 text-right">
+                  <p
+                    className={`text-lg font-extrabold tabular-nums leading-none truncate ${
+                      yesterdayPreview.hasLoggedFood && yesterdayMeta
+                        ? yesterdayMeta.textClass
+                        : 'text-muted/70'
+                    }`}
+                  >
+                    {yesterdayPreview.hasLoggedFood
+                      ? formatSignedBalance(yesterdayPreview.deficit, units)
+                      : '—'}
+                  </p>
+                  <p className="text-[11px] text-muted mt-1 truncate">
+                    {yesterdayPreview.hasLoggedFood && yesterdayMeta
+                      ? yesterdayMeta.label
+                      : 'Balance'}
+                  </p>
+                </div>
+              </div>
+            </button>
+          ) : (
+            <div
+              data-testid="day-ledger-yesterday-missing"
+              className="flex items-center justify-between gap-2"
+            >
+              <p className="text-xs font-semibold text-muted truncate">
+                Yesterday
+                {yesterdayShortDate && (
+                  <span className="font-normal"> · {yesterdayShortDate}</span>
+                )}
+              </p>
+              <span className="text-[11px] text-muted shrink-0">
+                No snapshot recorded
+              </span>
+            </div>
+          )}
         </div>
-      </button>
+      )}
     </div>
   );
 });
@@ -438,6 +547,7 @@ const LogbookBody = memo(function LogbookBody({
   onCreatePhase,
   onPhaseClick,
   onOpenDayLedger,
+  onOpenDayDetail,
 }) {
   const store = useEnergyMapStore(
     (state) => ({
@@ -553,6 +663,7 @@ const LogbookBody = memo(function LogbookBody({
         selectedGoal={store.selectedGoal}
         tolerance={normalizeOnTargetTolerance(store.onTargetToleranceKcal)}
         onOpen={onOpenDayLedger}
+        onOpenDayDetail={onOpenDayDetail}
       />
     </div>
   );
@@ -571,6 +682,7 @@ export const LogbookScreen = memo(function LogbookScreen({
   onCreatePhase,
   onPhaseClick,
   onOpenDayLedger,
+  onOpenDayDetail,
 }) {
   const showDetail = Boolean(activePhaseId != null && detailContent);
 
@@ -629,6 +741,7 @@ export const LogbookScreen = memo(function LogbookScreen({
             onCreatePhase={onCreatePhase}
             onPhaseClick={onPhaseClick}
             onOpenDayLedger={onOpenDayLedger}
+            onOpenDayDetail={onOpenDayDetail}
           />
         )}
       </TabDrillContainer>
