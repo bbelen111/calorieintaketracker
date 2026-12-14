@@ -39,7 +39,15 @@ const ROWS = [
  * The breakdown expands by animating `grid-template-rows` 0fr -> 1fr, which
  * tracks the content's real height (no max-height guess) and stays smooth.
  */
-export const TefBurnCard = ({ breakdown, expanded, onToggle, className }) => {
+export const TefBurnCard = ({
+  breakdown,
+  expanded,
+  onToggle,
+  className,
+  title = 'TEF Burn',
+  subtitle = null,
+  children = null,
+}) => {
   const { energy } = useUnits();
   if (!breakdown) return null;
 
@@ -63,10 +71,10 @@ export const TefBurnCard = ({ breakdown, expanded, onToggle, className }) => {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold text-foreground">
-            TEF Burn
+            {title}
           </span>
           <span className="block text-xs text-muted">
-            {expanded ? 'Hide breakdown' : 'Tap for breakdown'}
+            {expanded ? 'Hide breakdown' : (subtitle ?? 'Tap for breakdown')}
           </span>
         </span>
         <span className="whitespace-nowrap text-base font-bold tabular-nums text-accent-blue">
@@ -124,6 +132,11 @@ export const TefBurnCard = ({ breakdown, expanded, onToggle, className }) => {
                 {energy.unit}
               </p>
             </div>
+            {children ? (
+              <div className="border-t border-accent-blue/20 pt-2.5">
+                {children}
+              </div>
+            ) : null}
           </div>
         </div>
       </div>

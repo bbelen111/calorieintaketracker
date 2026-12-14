@@ -2,11 +2,11 @@ const PROTEIN_CALORIES_PER_GRAM = 4;
 const CARB_CALORIES_PER_GRAM = 4;
 const FAT_CALORIES_PER_GRAM = 9;
 const DEFAULT_WEIGHT_KG = 70;
-const PROTEIN_FLOOR_PER_KG = 1.6;
-const PROTEIN_CEILING_PER_KG = 2.8;
-const FAT_FLOOR_PER_KG = 0.6;
-const FAT_CEILING_PER_KG = 1.6;
-const CARB_SOFT_FLOOR_GRAMS = 50;
+export const PROTEIN_FLOOR_PER_KG = 1.6;
+export const PROTEIN_CEILING_PER_KG = 2.8;
+export const FAT_FLOOR_PER_KG = 0.6;
+export const FAT_CEILING_PER_KG = 1.6;
+export const CARB_SOFT_FLOOR_GRAMS = 50;
 
 export const DEFAULT_MACRO_RECOMMENDATION_SPLIT = {
   protein: 0.3,
@@ -655,6 +655,9 @@ export const macroSplitFromTrianglePoint = (point, geometry) => {
   };
 };
 
+let cachedVertexKey = null;
+let cachedVertexMacros = null;
+
 const getConstrainedTriangleVertexMacros = ({ targetCalories, userData }) => {
   const safeTargetCalories = Math.max(0, Number(targetCalories) || 0);
   if (safeTargetCalories <= 0) {
@@ -663,6 +666,13 @@ const getConstrainedTriangleVertexMacros = ({ targetCalories, userData }) => {
       fats: { protein: 0, fats: 0, carbs: 0 },
       carbs: { protein: 0, fats: 0, carbs: 0 },
     };
+  }
+
+  const { massForProteinKg, bodyweightKg } =
+    resolveProteinMassContext(userData);
+  const cacheKey = `${safeTargetCalories}|${massForProteinKg}|${bodyweightKg}`;
+  if (cachedVertexKey === cacheKey && cachedVertexMacros) {
+    return cachedVertexMacros;
   }
 
   const proteinVertex = calculateMacroRecommendations({
@@ -681,11 +691,14 @@ const getConstrainedTriangleVertexMacros = ({ targetCalories, userData }) => {
     userData,
   }).grams;
 
-  return {
+  const result = {
     protein: proteinVertex,
     fats: fatsVertex,
     carbs: carbsVertex,
   };
+  cachedVertexKey = cacheKey;
+  cachedVertexMacros = result;
+  return result;
 };
 
 const blendConstrainedVertexMacros = ({ weights, vertices }) => ({
@@ -877,5 +890,504 @@ export const getUnlockedMacroGramRange = ({
     max: roundToTenth(Math.max(minFirstGrams, maxFirstGrams)),
     first,
     second,
+  };
+};
+
+const GOAL_LABELS = Object.freeze({
+  aggressive_bulk: 'Aggressive Bulk',
+  bulking: 'Lean Bulk',
+  maintenance: 'Maintenance',
+  cutting: 'Moderate Cut',
+  aggressive_cut: 'Aggressive Cut',
+});
+
+const GOAL_PRESET_SPLITS = Object.freeze({
+  aggressive_cut: { protein: 0.38, carbs: 0.37, fats: 0.25 },
+  cutting: { protein: 0.35, carbs: 0.4, fats: 0.25 },
+  maintenance: { protein: 0.3, carbs: 0.4, fats: 0.3 },
+  bulking: { protein: 0.27, carbs: 0.48, fats: 0.25 },
+  aggressive_bulk: { protein: 0.25, carbs: 0.52, fats: 0.23 },
+});
+
+const FLEXIBLE_PRESET_SPECS = [
+  {
+    id: 'balanced',
+    label: 'Balanced',
+    split: { protein: 0.3, carbs: 0.4, fats: 0.3 },
+  },
+  {
+    id: 'high_protein',
+    label: 'High Protein',
+    split: { protein: 0.35, carbs: 0.4, fats: 0.25 },
+  },
+  {
+    id: 'high_carb',
+    label: 'High Carb',
+    split: { protein: 0.25, carbs: 0.55, fats: 0.2 },
+  },
+  {
+    id: 'lower_carb',
+    label: 'Lower Carb',
+    split: { protein: 0.3, carbs: 0.25, fats: 0.45 },
+  },
+];
+
+const minFloorForKey = (bounds, key) =>
+  key === 'carbs'
+    ? bounds.isSoftFloorInfeasible
+      ? 0
+      : bounds.carbs.softMin
+    : bounds[key].min;
+
+/**
+ * Returns the flexible and anchored macro presets tailored to the user's
+ * active goal, body weight (or lean mass), and current calorie target.
+ */
+export const getMacroPresets = ({ targetCalories, userData } = {}) => {
+  const safeTargetCalories = Math.max(0, Number(targetCalories) || 0);
+  const selectedGoal = userData?.selectedGoal || 'maintenance';
+  const goalLabel = GOAL_LABELS[selectedGoal] ?? GOAL_LABELS.maintenance;
+  const goalSplit =
+    GOAL_PRESET_SPLITS[selectedGoal] ?? GOAL_PRESET_SPLITS.maintenance;
+  const bounds = computeMacroBounds({
+    targetCalories: safeTargetCalories,
+    userData,
+  });
+
+  const buildFlexiblePreset = ({ id, label, rawSplit, detailOverride }) => {
+    const rec = calculateMacroRecommendations({
+      targetCalories: safeTargetCalories,
+      macroSplit: rawSplit,
+      userData,
+      macroLocks: EMPTY_MACRO_LOCKS,
+    });
+    const pct = formatMacroSplitPercent(rec.calories);
+    return {
+      id,
+      label,
+      detail: detailOverride ?? `${pct.protein} / ${pct.carbs} / ${pct.fats}%`,
+      group: 'flexible',
+      pinnedKeys: [],
+      split: { ...rec.constrainedSplit },
+      macroLocks: { ...EMPTY_MACRO_LOCKS },
+      previewGrams: { ...rec.grams },
+    };
+  };
+
+  const flexiblePresets = [
+    buildFlexiblePreset({
+      id: 'match_goal',
+      label: 'Match Goal',
+      rawSplit: goalSplit,
+      detailOverride: goalLabel,
+    }),
+    ...FLEXIBLE_PRESET_SPECS.map((spec) =>
+      buildFlexiblePreset({
+        id: spec.id,
+        label: spec.label,
+        rawSplit: spec.split,
+      })
+    ),
+  ];
+
+  const isCut = selectedGoal === 'cutting' || selectedGoal === 'aggressive_cut';
+  const targetProteinPerKg = isCut ? 2.2 : 2.0;
+  const proteinMinInt = Math.ceil(bounds.protein.min);
+  const proteinMaxInt = Math.max(proteinMinInt, Math.floor(bounds.protein.max));
+  const proteinGrams = Math.min(
+    Math.max(
+      Math.round(bounds.massForProteinKg * targetProteinPerKg),
+      proteinMinInt
+    ),
+    proteinMaxInt
+  );
+
+  // Protein Anchor (1 lock: protein)
+  const proteinKcal = proteinGrams * PROTEIN_CALORIES_PER_GRAM;
+  const residualAfterProtein = Math.max(0, safeTargetCalories - proteinKcal);
+  const proteinAnchorLocks = normalizeMacroLocks({
+    protein: proteinGrams,
+    carbs: null,
+    fats: null,
+  });
+  const proteinAnchorRec = calculateMacroRecommendations({
+    targetCalories: safeTargetCalories,
+    macroSplit: {
+      protein: proteinKcal,
+      carbs: residualAfterProtein * 0.6,
+      fats: residualAfterProtein * 0.4,
+    },
+    userData,
+    macroLocks: proteinAnchorLocks,
+  });
+  const proteinAnchorPreset = {
+    id: 'protein_anchor',
+    label: 'Protein Anchor',
+    detail: `Pins P · ${Math.round(proteinAnchorRec.grams.protein)}g`,
+    group: 'anchored',
+    pinnedKeys: ['protein'],
+    split: normalizeMacroRecommendationSplit(proteinAnchorRec.calories),
+    macroLocks: proteinAnchorLocks,
+    previewGrams: { ...proteinAnchorRec.grams },
+  };
+
+  // Carb-Flex (2 locks: protein + fats, carbs absorb daily TDEE shifts)
+  const fatMinInt = Math.ceil(bounds.fats.min);
+  const fatMaxInt = Math.max(fatMinInt, Math.floor(bounds.fats.max));
+  let fatGrams = Math.min(
+    Math.max(Math.round(bounds.bodyweightKg * 0.8), fatMinInt),
+    fatMaxInt
+  );
+  if (safeTargetCalories > 0) {
+    const maxFatForCarbFloor = Math.floor(
+      (safeTargetCalories -
+        proteinGrams * PROTEIN_CALORIES_PER_GRAM -
+        CARB_SOFT_FLOOR_GRAMS * CARB_CALORIES_PER_GRAM) /
+        FAT_CALORIES_PER_GRAM
+    );
+    if (fatGrams > maxFatForCarbFloor) {
+      fatGrams = Math.min(Math.max(maxFatForCarbFloor, fatMinInt), fatMaxInt);
+    }
+  }
+
+  const carbFlexLocks = normalizeMacroLocks({
+    protein: proteinGrams,
+    carbs: null,
+    fats: fatGrams,
+  });
+  const fatKcal = fatGrams * FAT_CALORIES_PER_GRAM;
+  const residualCarbsKcal = Math.max(
+    0,
+    safeTargetCalories - proteinKcal - fatKcal
+  );
+  const carbFlexRec = calculateMacroRecommendations({
+    targetCalories: safeTargetCalories,
+    macroSplit: {
+      protein: proteinKcal,
+      carbs: residualCarbsKcal,
+      fats: fatKcal,
+    },
+    userData,
+    macroLocks: carbFlexLocks,
+  });
+  const carbFlexPreset = {
+    id: 'carb_flex',
+    label: 'Carb-Flex',
+    detail: 'Pins P & F · Carbs flex',
+    group: 'anchored',
+    pinnedKeys: ['protein', 'fats'],
+    split: normalizeMacroRecommendationSplit(carbFlexRec.calories),
+    macroLocks: carbFlexLocks,
+    previewGrams: { ...carbFlexRec.grams },
+  };
+
+  return [...flexiblePresets, proteinAnchorPreset, carbFlexPreset];
+};
+
+/**
+ * Resolves a preset ID into cloned `{ split, macroLocks }` ready to apply.
+ */
+export const applyMacroPreset = (
+  presetId,
+  { targetCalories, userData } = {}
+) => {
+  const presets = getMacroPresets({ targetCalories, userData });
+  const match =
+    presets.find((preset) => preset.id === presetId) ??
+    presets.find((preset) => preset.id === 'balanced') ??
+    presets[0];
+
+  return {
+    split: { ...match.split },
+    macroLocks: { ...match.macroLocks },
+  };
+};
+
+/**
+ * Matches the current `{ macroSplit, macroLocks }` back to an active preset ID
+ * or `null` (`Custom`) when edited away. `preferredPresetId` breaks ties when
+ * `Match Goal` shares ratios with another flexible preset (e.g. Maintenance).
+ */
+export const matchActiveMacroPreset = ({
+  macroSplit,
+  macroLocks,
+  targetCalories,
+  userData,
+  preferredPresetId = null,
+} = {}) => {
+  const presets = getMacroPresets({ targetCalories, userData });
+  const rec = calculateMacroRecommendations({
+    targetCalories,
+    macroSplit,
+    userData,
+    macroLocks,
+  });
+  const currentLocked = rec.macroLocks.lockedKeys;
+
+  const doesPresetMatch = (preset) => {
+    if (preset.pinnedKeys.length !== currentLocked.length) {
+      return false;
+    }
+    const locksMatch = preset.pinnedKeys.every((key) =>
+      currentLocked.includes(key)
+    );
+    if (!locksMatch) {
+      return false;
+    }
+    return MACRO_KEYS.every(
+      (key) => Math.abs(rec.grams[key] - preset.previewGrams[key]) <= 1.5
+    );
+  };
+
+  if (preferredPresetId) {
+    const preferred = presets.find((preset) => preset.id === preferredPresetId);
+    if (preferred && doesPresetMatch(preferred)) {
+      return preferred.id;
+    }
+  }
+
+  const nonGoalMatch = presets.find(
+    (preset) => preset.id !== 'match_goal' && doesPresetMatch(preset)
+  );
+  if (nonGoalMatch) {
+    return nonGoalMatch.id;
+  }
+
+  const goalMatch = presets.find(
+    (preset) => preset.id === 'match_goal' && doesPresetMatch(preset)
+  );
+  return goalMatch ? goalMatch.id : null;
+};
+
+/**
+ * Computes the feasible integer gram range for editing a single macro in the
+ * focused macro tray across 0-, 1-, and 2-lock states.
+ */
+export const getSingleMacroGramRange = ({
+  key,
+  grams,
+  macroLocks,
+  targetCalories,
+  userData,
+}) => {
+  if (!MACRO_KEYS.includes(key)) {
+    return { min: 0, max: 0, editable: false, reason: null };
+  }
+
+  const safeTargetCalories = Math.max(0, Number(targetCalories) || 0);
+  const bounds = computeMacroBounds({
+    targetCalories: safeTargetCalories,
+    userData,
+  });
+  const normalizedLocks = normalizeMacroLocks(macroLocks);
+  const lockedKeys = getLockedMacroKeys(normalizedLocks);
+  const unlockedKeys = getUnlockedMacroKeys(normalizedLocks);
+
+  if (lockedKeys.length >= MAX_MACRO_LOCKS) {
+    if (normalizedLocks[key] == null) {
+      return { min: 0, max: 0, editable: false, reason: 'auto_fills_residual' };
+    }
+    const otherLocked = lockedKeys.find((locked) => locked !== key);
+    const freeKey = unlockedKeys[0];
+    const otherKcal = otherLocked
+      ? (grams?.[otherLocked] ?? normalizedLocks[otherLocked] ?? 0) *
+        KCAL_PER_GRAM[otherLocked]
+      : 0;
+    const freeMinKcal = freeKey
+      ? minFloorForKey(bounds, freeKey) * KCAL_PER_GRAM[freeKey]
+      : 0;
+    const minVal = Math.ceil(bounds[key].min);
+    const rawMax = Math.min(
+      bounds[key].max,
+      (safeTargetCalories - otherKcal - freeMinKcal) / KCAL_PER_GRAM[key]
+    );
+    return {
+      min: minVal,
+      max: Math.max(minVal, Math.floor(rawMax)),
+      editable: true,
+      reason: null,
+    };
+  }
+
+  if (lockedKeys.length === 1) {
+    const lockedKey = lockedKeys[0];
+    if (key === lockedKey) {
+      const unlockedMinKcal = unlockedKeys.reduce(
+        (sum, k) => sum + minFloorForKey(bounds, k) * KCAL_PER_GRAM[k],
+        0
+      );
+      const minVal = Math.ceil(bounds[key].min);
+      const rawMax = Math.min(
+        bounds[key].max,
+        (safeTargetCalories - unlockedMinKcal) / KCAL_PER_GRAM[key]
+      );
+      return {
+        min: minVal,
+        max: Math.max(minVal, Math.floor(rawMax)),
+        editable: true,
+        reason: null,
+      };
+    }
+
+    const unlockedRange = getUnlockedMacroGramRange({
+      grams,
+      macroLocks: normalizedLocks,
+      targetCalories: safeTargetCalories,
+      userData,
+    });
+    if (key === unlockedRange.first) {
+      const minVal = Math.ceil(unlockedRange.min);
+      return {
+        min: minVal,
+        max: Math.max(minVal, Math.floor(unlockedRange.max)),
+        editable: true,
+        reason: null,
+      };
+    }
+
+    const lockedKcal =
+      (grams?.[lockedKey] ?? normalizedLocks[lockedKey] ?? 0) *
+      KCAL_PER_GRAM[lockedKey];
+    const residualCalories = Math.max(0, safeTargetCalories - lockedKcal);
+    const firstKcalMin = unlockedRange.min * KCAL_PER_GRAM[unlockedRange.first];
+    const firstKcalMax = unlockedRange.max * KCAL_PER_GRAM[unlockedRange.first];
+    const secMin = Math.max(
+      bounds[key].min,
+      (residualCalories - firstKcalMax) / KCAL_PER_GRAM[key]
+    );
+    const secMax = Math.min(
+      bounds[key].max,
+      (residualCalories - firstKcalMin) / KCAL_PER_GRAM[key]
+    );
+    const minVal = Math.ceil(Math.max(0, secMin));
+    return {
+      min: minVal,
+      max: Math.max(minVal, Math.floor(secMax)),
+      editable: true,
+      reason: null,
+    };
+  }
+
+  // 0 locks
+  const others = MACRO_KEYS.filter((k) => k !== key);
+  const otherMinKcal = others.reduce(
+    (sum, k) => sum + minFloorForKey(bounds, k) * KCAL_PER_GRAM[k],
+    0
+  );
+  const minVal = Math.ceil(bounds[key].min);
+  const rawMax = Math.min(
+    bounds[key].max,
+    (safeTargetCalories - otherMinKcal) / KCAL_PER_GRAM[key]
+  );
+  return {
+    min: minVal,
+    max: Math.max(minVal, Math.floor(rawMax)),
+    editable: true,
+    reason: null,
+  };
+};
+
+/**
+ * Updates `{ split, macroLocks }` when the user edits a single macro directly
+ * in grams, preserving locked macros and scaling unlocked ones proportionally.
+ */
+export const updateMacroSplitForGrams = ({
+  key,
+  targetGrams,
+  macroSplit,
+  macroLocks,
+  targetCalories,
+  userData,
+}) => {
+  const safeTargetCalories = Math.max(0, Number(targetCalories) || 0);
+  const normalizedSplit = normalizeMacroRecommendationSplit(macroSplit);
+  const normalizedLocks = normalizeMacroLocks(macroLocks);
+
+  const currentRec = calculateMacroRecommendations({
+    targetCalories: safeTargetCalories,
+    macroSplit: normalizedSplit,
+    userData,
+    macroLocks: normalizedLocks,
+  });
+
+  const range = getSingleMacroGramRange({
+    key,
+    grams: currentRec.grams,
+    macroLocks: normalizedLocks,
+    targetCalories: safeTargetCalories,
+    userData,
+  });
+
+  if (!range.editable) {
+    return {
+      split: normalizedSplit,
+      macroLocks: normalizedLocks,
+    };
+  }
+
+  const numericTarget = Number(targetGrams);
+  const fallbackGrams = currentRec.grams[key] ?? range.min;
+  const clamped = Math.min(
+    Math.max(
+      Math.round(
+        Number.isFinite(numericTarget) ? numericTarget : fallbackGrams
+      ),
+      range.min
+    ),
+    range.max
+  );
+
+  const nextLocks = { ...normalizedLocks };
+  if (nextLocks[key] != null) {
+    nextLocks[key] = clamped;
+  }
+
+  const targetKcal = clamped * KCAL_PER_GRAM[key];
+  const lockedOthers = MACRO_KEYS.filter(
+    (k) => k !== key && nextLocks[k] != null
+  );
+  const unlockedOthers = MACRO_KEYS.filter(
+    (k) => k !== key && nextLocks[k] == null
+  );
+
+  const nextCalories = { ...currentRec.calories };
+  nextCalories[key] = targetKcal;
+  let lockedOthersKcal = 0;
+  lockedOthers.forEach((otherKey) => {
+    const otherGrams = currentRec.grams[otherKey] ?? nextLocks[otherKey] ?? 0;
+    const kcal = otherGrams * KCAL_PER_GRAM[otherKey];
+    nextCalories[otherKey] = kcal;
+    lockedOthersKcal += kcal;
+  });
+
+  const residualCalories = Math.max(
+    0,
+    safeTargetCalories - targetKcal - lockedOthersKcal
+  );
+  if (unlockedOthers.length > 0) {
+    const unlockedTotalKcal = unlockedOthers.reduce(
+      (sum, otherKey) =>
+        sum + toSafeRatio(currentRec.grams[otherKey]) * KCAL_PER_GRAM[otherKey],
+      0
+    );
+
+    if (unlockedTotalKcal > 0) {
+      unlockedOthers.forEach((otherKey) => {
+        const share =
+          (toSafeRatio(currentRec.grams[otherKey]) * KCAL_PER_GRAM[otherKey]) /
+          unlockedTotalKcal;
+        nextCalories[otherKey] = residualCalories * share;
+      });
+    } else {
+      const evenShare = residualCalories / unlockedOthers.length;
+      unlockedOthers.forEach((otherKey) => {
+        nextCalories[otherKey] = evenShare;
+      });
+    }
+  }
+
+  return {
+    split: normalizeMacroRecommendationSplit(nextCalories),
+    macroLocks: normalizeMacroLocks(nextLocks),
   };
 };

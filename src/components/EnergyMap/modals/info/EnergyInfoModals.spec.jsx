@@ -8,6 +8,7 @@ import { StepsInfoModal } from './StepsInfoModal';
 import { TrainingInfoModal } from './TrainingInfoModal';
 import { CardioInfoModal } from './CardioInfoModal';
 import { GoalInfoModal } from './GoalInfoModal';
+import { MacroInfoModal } from './MacroInfoModal';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
 
 const INITIAL_STORE = useEnergyMapStore.getState();
@@ -178,5 +179,41 @@ describe('Energy breakdown info modals', () => {
     expect(screen.getByText('+2,092 kJ surplus')).toBeInTheDocument();
     expect(screen.getByText('+1.0-2.2 lb/wk')).toBeInTheDocument();
     expect(screen.getByText('0.0 lb/wk')).toBeInTheDocument();
+  });
+
+  it('MacroInfoModal shows canonical bounds, converts to lb, and closes', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+
+    const { unmount } = render(
+      <MacroInfoModal isOpen isClosing={false} onClose={onClose} />
+    );
+    expect(screen.getByText('Macro Split')).toBeInTheDocument();
+    expect(screen.getByText('1.6–2.8 g/kg')).toBeInTheDocument();
+    expect(screen.getByText('0.6–1.6 g/kg')).toBeInTheDocument();
+    expect(screen.getByText('≥ 50g')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Got it' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    await user.click(
+      screen.getByRole('button', { name: 'Close macro split info' })
+    );
+    expect(onClose).toHaveBeenCalledTimes(2);
+    unmount();
+
+    useEnergyMapStore.setState({
+      userData: {
+        ...INITIAL_STORE.userData,
+        unitPreferences: {
+          ...INITIAL_STORE.userData.unitPreferences,
+          bodyWeight: 'lb',
+        },
+      },
+    });
+
+    render(<MacroInfoModal isOpen isClosing={false} onClose={vi.fn()} />);
+    expect(screen.getByText('0.73–1.27 g/lb')).toBeInTheDocument();
+    expect(screen.getByText('0.27–0.73 g/lb')).toBeInTheDocument();
+    expect(screen.getByText('≥ 50g')).toBeInTheDocument();
   });
 });

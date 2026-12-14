@@ -2,10 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  applyMacroPreset,
   calculateMacroRecommendations,
   constrainMacroSplitForTarget,
   createMacroTriangleGeometry,
   EMPTY_MACRO_LOCKS,
+  getMacroPresets,
+  getSingleMacroGramRange,
   getUnlockedMacroKeys,
   getUnlockedMacroRatio,
   hasAnyMacroLock,
@@ -14,9 +17,11 @@ import {
   macroSplitFromUnlockedRatio,
   macroSplitToConstrainedTrianglePoint,
   macroSplitToTrianglePoint,
+  matchActiveMacroPreset,
   normalizeMacroLocks,
   normalizeMacroRecommendationSplit,
   projectMacroSplitToConstraints,
+  updateMacroSplitForGrams,
 } from '../../src/utils/calculations/macroRecommendations.js';
 
 test('normalizeMacroRecommendationSplit falls back to defaults when invalid', () => {
@@ -444,4 +449,204 @@ test('macroSplitFromUnlockedRatio clamps ratio and handles edge cases', () => {
     ratio: 0.2,
   });
   assert.deepEqual(noLocks, { protein: 0.3, carbs: 0.4, fats: 0.3 });
+});
+
+test('getMacroPresets returns 5 flexible and 2 anchored goal-aware presets', () => {
+  const cutPresets = getMacroPresets({
+    targetCalories: 2200,
+    userData: { weight: 74, selectedGoal: 'cutting' },
+  });
+  assert.equal(cutPresets.length, 7);
+  assert.equal(
+    cutPresets.filter((p) => p.group === 'flexible').length,
+    5
+  );
+  assert.equal(
+    cutPresets.filter((p) => p.group === 'anchored').length,
+    2
+  );
+
+  const cutMatch = cutPresets.find((p) => p.id === 'match_goal');
+  const bulkMatch = getMacroPresets({
+    targetCalories: 2900,
+    userData: { weight: 74, selectedGoal: 'bulking' },
+  }).find((p) => p.id === 'match_goal');
+
+  assert.equal(cutMatch.detail, 'Moderate Cut');
+  assert.equal(bulkMatch.detail, 'Lean Bulk');
+  assert.ok(cutMatch.split.protein > bulkMatch.split.protein);
+  assert.ok(bulkMatch.split.carbs > cutMatch.split.carbs);
+
+  const proteinAnchor = cutPresets.find((p) => p.id === 'protein_anchor');
+  assert.deepEqual(proteinAnchor.pinnedKeys, ['protein']);
+  assert.ok(proteinAnchor.macroLocks.protein > 0);
+  assert.equal(proteinAnchor.macroLocks.fats, null);
+
+  const carbFlex = cutPresets.find((p) => p.id === 'carb_flex');
+  assert.deepEqual(carbFlex.pinnedKeys, ['protein', 'fats']);
+  assert.ok(carbFlex.macroLocks.protein > 0);
+  assert.ok(carbFlex.macroLocks.fats > 0);
+  assert.equal(carbFlex.macroLocks.carbs, null);
+  assert.ok(carbFlex.previewGrams.carbs >= 50);
+
+  // Tight budget still keeps carb_flex valid without dropping below fat floor
+  const tightPresets = getMacroPresets({
+    targetCalories: 1300,
+    userData: { weight: 74, selectedGoal: 'aggressive_cut' },
+  });
+  const tightCarbFlex = tightPresets.find((p) => p.id === 'carb_flex');
+  assert.ok(tightCarbFlex.macroLocks.fats >= Math.ceil(74 * 0.6));
+  assert.ok(tightCarbFlex.previewGrams.carbs >= 0);
+});
+
+test('applyMacroPreset and matchActiveMacroPreset round-trip and resolve ties', () => {
+  const ctx = {
+    targetCalories: 2500,
+    userData: { weight: 74, selectedGoal: 'maintenance' },
+  };
+
+  for (const id of [
+    'balanced',
+    'high_protein',
+    'high_carb',
+    'lower_carb',
+    'protein_anchor',
+    'carb_flex',
+  ]) {
+    const applied = applyMacroPreset(id, ctx);
+    const matched = matchActiveMacroPreset({
+      macroSplit: applied.split,
+      macroLocks: applied.macroLocks,
+      ...ctx,
+    });
+    assert.equal(matched, id);
+  }
+
+  // Maintenance shares 30/40/30 with Balanced; preferredPresetId preserves Match Goal
+  const goalApplied = applyMacroPreset('match_goal', ctx);
+  assert.equal(
+    matchActiveMacroPreset({
+      macroSplit: goalApplied.split,
+      macroLocks: goalApplied.macroLocks,
+      ...ctx,
+      preferredPresetId: 'match_goal',
+    }),
+    'match_goal'
+  );
+
+  // Tweaking away returns null (Custom)
+  assert.equal(
+    matchActiveMacroPreset({
+      macroSplit: { protein: 0.34, carbs: 0.33, fats: 0.33 },
+      macroLocks: EMPTY_MACRO_LOCKS,
+      ...ctx,
+    }),
+    null
+  );
+});
+
+test('getSingleMacroGramRange respects 0, 1, and 2 lock feasibility', () => {
+  const ctx = { targetCalories: 2500, userData: { weight: 74 } };
+
+  // 0 locks: all 3 editable within safe floor-respecting range
+  const p0 = getSingleMacroGramRange({
+    key: 'protein',
+    grams: { protein: 180, carbs: 250, fats: 86 },
+    macroLocks: EMPTY_MACRO_LOCKS,
+    ...ctx,
+  });
+  assert.equal(p0.editable, true);
+  assert.ok(p0.min >= Math.ceil(74 * 1.6));
+  assert.ok(p0.max <= Math.floor(74 * 2.8));
+
+  // 1 lock: locked macro and both unlocked macros are editable
+  const oneLock = { protein: 165, carbs: null, fats: null };
+  const pLocked = getSingleMacroGramRange({
+    key: 'protein',
+    grams: { protein: 165, carbs: 250, fats: 93.3 },
+    macroLocks: oneLock,
+    ...ctx,
+  });
+  const cUnlocked = getSingleMacroGramRange({
+    key: 'carbs',
+    grams: { protein: 165, carbs: 250, fats: 93.3 },
+    macroLocks: oneLock,
+    ...ctx,
+  });
+  const fUnlocked = getSingleMacroGramRange({
+    key: 'fats',
+    grams: { protein: 165, carbs: 250, fats: 93.3 },
+    macroLocks: oneLock,
+    ...ctx,
+  });
+  assert.equal(pLocked.editable, true);
+  assert.equal(cUnlocked.editable, true);
+  assert.equal(fUnlocked.editable, true);
+  assert.ok(cUnlocked.max > cUnlocked.min);
+  assert.ok(fUnlocked.max > fUnlocked.min);
+
+  // 2 locks: pinned macros editable, 3rd macro reports auto_fills_residual
+  const twoLocks = { protein: 165, carbs: null, fats: 70 };
+  const pTwo = getSingleMacroGramRange({
+    key: 'protein',
+    grams: { protein: 165, carbs: 302.5, fats: 70 },
+    macroLocks: twoLocks,
+    ...ctx,
+  });
+  const cTwo = getSingleMacroGramRange({
+    key: 'carbs',
+    grams: { protein: 165, carbs: 302.5, fats: 70 },
+    macroLocks: twoLocks,
+    ...ctx,
+  });
+  assert.equal(pTwo.editable, true);
+  assert.equal(cTwo.editable, false);
+  assert.equal(cTwo.reason, 'auto_fills_residual');
+});
+
+test('updateMacroSplitForGrams updates locked/unlocked macros cleanly and keeps total kcal', () => {
+  const ctx = { targetCalories: 2500, userData: { weight: 74 } };
+
+  // 0-lock direct update
+  const res0 = updateMacroSplitForGrams({
+    key: 'protein',
+    targetGrams: 190,
+    macroSplit: { protein: 0.3, carbs: 0.4, fats: 0.3 },
+    macroLocks: EMPTY_MACRO_LOCKS,
+    ...ctx,
+  });
+  const rec0 = calculateMacroRecommendations({
+    macroSplit: res0.split,
+    macroLocks: res0.macroLocks,
+    ...ctx,
+  });
+  assert.ok(Math.abs(rec0.grams.protein - 190) <= 0.5);
+  assert.ok(
+    Math.abs(
+      rec0.calories.protein + rec0.calories.carbs + rec0.calories.fats - 2500
+    ) <= 2
+  );
+
+  // 2-lock pinned macro nudge updates the lock value and shifts carbs
+  const res2 = updateMacroSplitForGrams({
+    key: 'protein',
+    targetGrams: 185,
+    macroSplit: { protein: 0.26, carbs: 0.49, fats: 0.25 },
+    macroLocks: { protein: 165, carbs: null, fats: 70 },
+    ...ctx,
+  });
+  assert.equal(res2.macroLocks.protein, 185);
+  assert.equal(res2.macroLocks.fats, 70);
+  const rec2 = calculateMacroRecommendations({
+    macroSplit: res2.split,
+    macroLocks: res2.macroLocks,
+    ...ctx,
+  });
+  assert.equal(rec2.grams.protein, 185);
+  assert.equal(rec2.grams.fats, 70);
+  assert.ok(
+    Math.abs(
+      rec2.calories.protein + rec2.calories.carbs + rec2.calories.fats - 2500
+    ) <= 2
+  );
 });

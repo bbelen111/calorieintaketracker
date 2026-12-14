@@ -4032,6 +4032,18 @@ export const EnergyMapCalculator = () => {
     [handleUserDataChange, macroPickerModal, tempMacroLocks]
   );
 
+  const handleToggleSmartTefLiveTargetMode = useCallback(
+    (nextEnabled) => {
+      if (nextEnabled) {
+        handleUserDataChange('smartTefQuickEstimatesTargetMode', true);
+        handleUserDataChange('smartTefLiveCardTargetMode', true);
+      } else {
+        handleUserDataChange('smartTefLiveCardTargetMode', false);
+      }
+    },
+    [handleUserDataChange]
+  );
+
   useEffect(() => {
     if (foodEntryModal.isClosing) {
       const timer = setTimeout(() => {
@@ -5980,6 +5992,7 @@ export const EnergyMapCalculator = () => {
             userData={userData}
             targetLabel={selectedCalorieTargetData.label}
             onOpenCalorieTargetModal={openCalorieTargetPicker}
+            onToggleSmartTefLiveTargetMode={handleToggleSmartTefLiveTargetMode}
             onCancel={macroPickerModal.requestClose}
             onSave={handleMacroPickerSave}
           />
