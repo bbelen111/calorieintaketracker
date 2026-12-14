@@ -1,6 +1,9 @@
 import { normalizeDateKey } from '../measurements/weight.js';
 import { getTodayDateKey } from '../data/dateKeys.js';
-import { resolveSnapshotGoalTarget } from './dailySnapshots.js';
+import {
+  hasLoggedFood,
+  resolveSnapshotGoalTarget,
+} from './dailySnapshots.js';
 
 /**
  * Rolling Energy Balance.
@@ -67,7 +70,7 @@ export const parseDailyEnergyBalance = (snapshot) => {
   const tdee = Number(snapshot.tdee);
   const intake = Number(snapshot.intake);
 
-  if (!Number.isFinite(tdee) || !Number.isFinite(intake)) {
+  if (!Number.isFinite(tdee) || !hasLoggedFood(snapshot)) {
     return null;
   }
 

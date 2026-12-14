@@ -1,4 +1,5 @@
 import { normalizeDateKey } from '../measurements/weight.js';
+import { hasLoggedFood } from './dailySnapshots.js';
 
 const GOAL_CUT_KEYS = new Set(['cutting', 'aggressive_cut']);
 const GOAL_SURPLUS_KEYS = new Set(['bulking', 'aggressive_bulk']);
@@ -434,11 +435,7 @@ const getSmartWindowRecords = ({ dailySnapshots, windowDateKeys }) =>
 
     const intake = Number(snapshot.intake);
     const baselineTdee = Number(snapshot.baselineTdee ?? snapshot.tdee);
-    if (
-      !Number.isFinite(intake) ||
-      intake < 0 ||
-      !Number.isFinite(baselineTdee)
-    ) {
+    if (!hasLoggedFood(snapshot) || !Number.isFinite(baselineTdee)) {
       return records;
     }
 

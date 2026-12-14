@@ -42,6 +42,7 @@ import {
   DEFAULT_ROLLING_BALANCE_WINDOW_DAYS,
   MAINTENANCE_EPSILON,
 } from '../../../../utils/calculations/rollingEnergyBalance';
+import { hasLoggedFood } from '../../../../utils/calculations/dailySnapshots';
 import {
   calculateWeightTrend,
   formatDateLabel,
@@ -191,7 +192,7 @@ const addDays = (dateStr, delta) => {
 const getBalanceForSnapshot = (snap) => {
   const tdee = Number(snap?.tdee);
   const intake = Number(snap?.intake);
-  if (!Number.isFinite(tdee) || !Number.isFinite(intake)) return null;
+  if (!Number.isFinite(tdee) || !hasLoggedFood(snap)) return null;
   return { tdee, intake, balance: intake - tdee };
 };
 

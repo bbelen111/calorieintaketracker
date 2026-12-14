@@ -162,4 +162,51 @@ describe('RollingEnergyBalanceModal selection card', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('excludes unlogged-food (intake: 0) snapshots from bars and rolling summary', async () => {
+    const yesterdayDate = new Date(`${todayKey}T00:00:00Z`);
+    yesterdayDate.setUTCDate(yesterdayDate.getUTCDate() - 1);
+    const yesterdayKey = yesterdayDate.toISOString().slice(0, 10);
+
+    useEnergyMapStore.setState((state) => ({
+      ...state,
+      goalDailyBalanceTarget: 500,
+      userData: {
+        ...state.userData,
+        dailySnapshots: {
+          [yesterdayKey]: {
+            date: yesterdayKey,
+            tdee: 2500,
+            intake: 0,
+            deficit: 2500,
+            stepCount: 8000,
+            isTrainingDay: false,
+            goalAtSnapshot: 'cutting',
+          },
+          [todayKey]: {
+            date: todayKey,
+            tdee: 2600,
+            intake: 2100,
+            deficit: 500,
+            stepCount: 9000,
+            isTrainingDay: false,
+            goalAtSnapshot: 'cutting',
+          },
+        },
+      },
+    }));
+
+    const user = userEvent.setup();
+    const { baseElement } = renderModal();
+
+    expect(
+      baseElement.querySelectorAll('rect.tracker-bar-animated')
+    ).toHaveLength(1);
+    expect(screen.getByText('-500 kcal')).toBeInTheDocument();
+    expect(screen.queryByText('-3,000 kcal')).toBeNull();
+
+    const slots = baseElement.querySelectorAll('svg g.cursor-pointer');
+    await user.click(slots[slots.length - 2]);
+    expect(getCardWrapper(baseElement)).toHaveAttribute('aria-hidden', 'true');
+  });
 });

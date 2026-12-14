@@ -566,3 +566,43 @@ test('computeAdaptiveThermogenesis surfaces weight-data-stale through smart-mode
   assert.equal(result.details.reason, 'weight-data-stale');
   assert.equal(result.details.latestWeightEntryAgeDays, 4);
 });
+
+test('smart mode excludes intake <= 0 snapshots from the 28-day regression window', () => {
+  const dailySnapshots = {};
+  for (let day = 1; day <= 13; day += 1) {
+    const dateKey = `2026-03-${String(day).padStart(2, '0')}`;
+    dailySnapshots[dateKey] = {
+      date: dateKey,
+      baselineTdee: 2500,
+      tdee: 2500,
+      intake: 2000,
+    };
+  }
+  for (let day = 14; day <= 18; day += 1) {
+    const dateKey = `2026-03-${String(day).padStart(2, '0')}`;
+    dailySnapshots[dateKey] = {
+      date: dateKey,
+      baselineTdee: 2800,
+      tdee: 2800,
+      intake: 0,
+    };
+  }
+
+  const result = computeAdaptiveThermogenesis({
+    mode: 'smart',
+    selectedGoal: 'cutting',
+    dateKey: '2026-03-18',
+    dailySnapshots,
+    weightEntries: [
+      { date: '2026-03-01', weight: 80 },
+      { date: '2026-03-07', weight: 79.7 },
+      { date: '2026-03-13', weight: 79.4 },
+      { date: '2026-03-18', weight: 79.1 },
+    ],
+  });
+
+  // 13 logged days + 5 unlogged (intake: 0) days must stay insufficient (< 14).
+  assert.equal(result.insufficientData, true);
+  assert.equal(result.details.reason, 'insufficient-intake-days');
+  assert.equal(result.details.validDays, 13);
+});

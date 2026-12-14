@@ -369,3 +369,38 @@ test('expectedBalance falls back to the current target only for days with no tar
   assert.equal(withoutFallback.expectedBalance, null);
   assert.equal(withoutFallback.balanceVariance, null);
 });
+
+test('parseDailyEnergyBalance and calculateRollingEnergyBalance exclude intake <= 0 snapshots', () => {
+  assert.equal(
+    parseDailyEnergyBalance({ date: '2026-08-10', tdee: 2500, intake: 0 }),
+    null
+  );
+  assert.equal(
+    parseDailyEnergyBalance({ date: '2026-08-10', tdee: 2500, intake: -50 }),
+    null
+  );
+
+  const onlyUnlogged = run(
+    {
+      '2026-08-13': snapshot('2026-08-13', 2500, 0),
+      '2026-08-14': snapshot('2026-08-14', 2600, 0),
+    },
+    7
+  );
+  assert.equal(onlyUnlogged.hasData, false);
+  assert.equal(onlyUnlogged.trackedDays, 0);
+  assert.equal(onlyUnlogged.rollingBalance, 0);
+  assert.equal(onlyUnlogged.averageDailyBalance, null);
+
+  const mixed = run(
+    {
+      '2026-08-12': snapshot('2026-08-12', 2400, 2100), // +300
+      '2026-08-13': snapshot('2026-08-13', 2800, 0), // unlogged: excluded
+      '2026-08-14': snapshot('2026-08-14', 2400, 2200), // +200
+    },
+    7
+  );
+  assert.equal(mixed.trackedDays, 2);
+  assert.equal(mixed.rollingBalance, 500);
+  assert.equal(mixed.averageDailyBalance, 250);
+});
