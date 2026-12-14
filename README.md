@@ -276,7 +276,7 @@ src/
 │   │   ├─ calculations.js         # BMR, TDEE, cardio, training, TEF, AT, EPOC
 │   │   ├─ calorieTargetPresentation.js # Shared calorie-target grouping & formatting
 │   │   ├─ adaptiveThermogenesis.js
-│   │   ├─ dailySnapshots.js       # Derived snapshot builder + equality helpers
+│   │   ├─ dailySnapshots.js       # Derived snapshot builder, equality helpers + hasLoggedFood guard
 │   │   ├─ dayLedgerPresentation.js # Daily Ledger display models (read-only snapshot projections)
 │   │   ├─ epoc.js
 │   │   ├─ goalAlignment.js
@@ -828,7 +828,7 @@ Each theme hardcodes its own accent values, so the shade differs per theme: dark
 8. **No bare `hover:` classes** — Always gate to desktop with `md:hover:`
 9. **Preserve session timing fields** — `startTime`, `startedAt`, `endedAt` are used for carryover/boundary logic
 10. **Daily snapshots are derived cache** — Never manually edit; always use `upsertDailySnapshot(...)`
-11. **Ledger/tracker surfaces are read-only projections** — `DayLedger*`, the tracker charts and `TrackerSelectionCard` never mutate snapshots, and missing days are unavailable rather than zero-filled
+11. **Ledger/tracker surfaces are read-only projections** — `DayLedger*`, the tracker charts and `TrackerSelectionCard` never mutate snapshots; missing days are unavailable rather than zero-filled, and snapshots with no logged food (`intake <= 0`) keep their TDEE/activity history without reporting a fake deficit or entering balance/Smart AT averages
 12. **Platform branches go through `utils/platform.js`** — Never hand-write `Capacitor.getPlatform()` comparisons, and only call the plugin APIs the platform actually owns
 13. **Step estimates are labelled and frozen** — `resolveStepInputForDate` is the only step resolver; injected Calorie-Target steps must render with `Est.` provenance and be recorded as `stepSource: 'calorie_target'` in that day's snapshot
 14. **Calendar cells show progress, not verdicts** — `HeroProgressOutline` rims only; the on-target verdict belongs in the Day Preview, and future dates are never selectable
@@ -982,7 +982,7 @@ CI asserts that `dist/index.html` plus the expected `chunk-*` vendor bundles are
 
 Two tiers run side by side and never see each other's files — see `tests/README.md` for the full guide.
 
-**Logic tier — `node --test` over `tests/**/*.test.js`** (910 tests in 80 files, ESM):
+**Logic tier — `node --test` over `tests/**/*.test.js`** (921 tests in 80 files, ESM):
 
 ```bash
 npm test                 # run once
@@ -992,7 +992,7 @@ npm run test:coverage    # + line/branch/function floors (75 / 63 / 75)
 
 Covers the calorie stack (BMR, TDEE, cardio, training, TEF, AT, EPOC), storage (persistence split, Dexie sharding, store day turnover), API handler contracts, and the pure utilities (steps, weight/body fat averages, phases, snapshots, date keys, carousel loop math, chart gap tiering).
 
-**UI tier — Vitest + jsdom over `src/**/*.spec.{js,jsx}`** (102 spec files; 1,040 passing + 1 expected failure documenting a known defect):
+**UI tier — Vitest + jsdom over `src/**/*.spec.{js,jsx}`** (103 spec files; 1,082 passing + 1 expected failure documenting a known defect):
 
 ```bash
 npm run test:ui
