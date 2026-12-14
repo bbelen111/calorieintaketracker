@@ -629,6 +629,72 @@ describe('CalendarModal (ledger mode) month summary target count', () => {
       within(surplusPreviewBtn).getByText(/\+150 vs target/)
     ).toBeInTheDocument();
   });
+
+  it('styles unlogged-food days with a dashed neutral cell, shows No food legend, and previews No food logged without fake deficit', () => {
+    const { rerender } = renderLedgerModal();
+
+    expect(screen.getByText('No food')).toBeInTheDocument();
+
+    const unloggedCell = screen.getByRole('button', {
+      name: '2026-03-04 (tracked)',
+    });
+    expect(unloggedCell).not.toBeDisabled();
+    expect(unloggedCell).toHaveClass('border-dashed');
+    expect(unloggedCell).not.toHaveClass('bg-accent-red/10');
+
+    rerender(
+      <CalendarModal
+        mode="ledger"
+        isOpen
+        isClosing={false}
+        onClose={vi.fn()}
+        dailySnapshots={LEDGER_SNAPSHOTS}
+        selectedDate="2026-03-04"
+        currentMonth={2}
+        currentYear={2026}
+        onMonthChange={vi.fn()}
+        onSelectDay={vi.fn()}
+        onOpenDayDetail={vi.fn()}
+      />
+    );
+
+    const previewBtn = screen.getByText('View full ledger').closest('button');
+    expect(within(previewBtn).getByText('2,500')).toBeInTheDocument();
+    expect(within(previewBtn).getByText('0')).toBeInTheDocument();
+    const noFoodSub = within(previewBtn).getByText('No food logged');
+    expect(noFoodSub).toHaveClass('text-muted');
+    expect(noFoodSub.previousElementSibling).toHaveTextContent('—');
+    expect(noFoodSub.previousElementSibling).toHaveClass('text-muted');
+    expect(within(previewBtn).queryByText('-2,500')).toBeNull();
+    expect(within(previewBtn).queryByText(/^Deficit/)).toBeNull();
+  });
+
+  it('shows dashes for intake and balance averages when a month has only intake: 0 snapshots', () => {
+    renderLedgerModal({
+      dailySnapshots: {
+        '2026-03-04': snapshotDay('2026-03-04', 2500, { intake: 0 }),
+      },
+    });
+
+    const avgEnergyTile = screen
+      .getByText('Avg Energy')
+      .closest('div').parentElement;
+    expect(within(avgEnergyTile).getByText('2,500')).toBeInTheDocument();
+    const avgInRow = within(avgEnergyTile).getByText('in').closest('p');
+    expect(avgInRow).toHaveTextContent('— in');
+    expect(avgInRow).toHaveClass('text-muted');
+
+    const balanceTile = screen
+      .getByText('Balance')
+      .closest('div').parentElement;
+    const avgBalRow = within(balanceTile).getByText('avg').closest('p');
+    const totalBalRow = within(balanceTile).getByText('total').closest('p');
+    expect(avgBalRow).toHaveTextContent('— avg');
+    expect(avgBalRow).toHaveClass('text-muted');
+    expect(totalBalRow).toHaveTextContent('— total');
+    expect(totalBalRow).toHaveClass('text-muted');
+    expect(screen.queryByText('-2,500')).toBeNull();
+  });
 });
 
 describe('CalendarModal (ledger mode) month and year header popups', () => {

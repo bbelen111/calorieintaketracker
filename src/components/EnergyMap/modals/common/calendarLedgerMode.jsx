@@ -55,6 +55,9 @@ const getLedgerCellClass = (day, { dailySnapshots, isSelected, isFocused }) => {
     return 'bg-surface-highlight/80 border-border cursor-default';
   }
   const preview = buildDaySnapshotPreview(dailySnapshots[day.date]);
+  if (preview && !preview.hasLoggedFood) {
+    return `bg-surface-highlight/40 border-dashed border-border${isFocused ? ' ring-2 ring-border' : ''} cursor-pointer`;
+  }
   const meta =
     (preview && DAY_LEDGER_BALANCE_META[preview.balanceKind]) ??
     DAY_LEDGER_BALANCE_META.maintenance;
@@ -74,6 +77,11 @@ export const LedgerCalendarCell = ({
   const ghostMonthAbbr = day.isGhost
     ? monthNames[new Date(`${day.date}T00:00:00Z`).getUTCMonth()].slice(0, 3)
     : '';
+
+  const isNoFoodDay =
+    day.hasSnapshot &&
+    !isSelected &&
+    !buildDaySnapshotPreview(dailySnapshots[day.date])?.hasLoggedFood;
 
   return (
     <motion.button
@@ -95,7 +103,9 @@ export const LedgerCalendarCell = ({
     >
       <span
         className={`text-sm font-bold ${
-          day.isGhost || !day.hasSnapshot ? 'text-muted' : 'text-foreground'
+          day.isGhost || !day.hasSnapshot || isNoFoodDay
+            ? 'text-muted'
+            : 'text-foreground'
         }`}
       >
         {day.dayNum}
@@ -119,6 +129,10 @@ export const LedgerCalendarLegend = () => (
         {DAY_LEDGER_BALANCE_META[kind].label}
       </span>
     ))}
+    <span className="inline-flex items-center gap-1">
+      <span className="w-2 h-2 rounded-xs bg-surface-highlight/40 border border-dashed border-border" />
+      No food
+    </span>
     <span className="inline-flex items-center gap-1">
       <span className="w-2 h-2 rounded-xs bg-accent-blue" />
       Selected
@@ -200,54 +214,75 @@ export const LedgerDayPreviewContent = ({
         </p>
       </div>
       <div className="text-center min-w-0">
-        <p
-          className={`text-xl font-black leading-none whitespace-nowrap ${
-            (dayPanelPreview
-              ? DAY_LEDGER_BALANCE_META[dayPanelPreview.balanceKind]
-              : DAY_LEDGER_BALANCE_META.maintenance
-            ).textClass
-          }`}
-        >
-          {dayPanelPreview
-            ? formatSignedBalance(dayPanelPreview.deficit, units)
-            : '\u00A0'}
-        </p>
-        <p
-          className={`text-[10px] font-semibold mt-1 truncate ${
-            (dayPanelPreview
-              ? DAY_LEDGER_BALANCE_META[dayPanelPreview.balanceKind]
-              : DAY_LEDGER_BALANCE_META.maintenance
-            ).textClass
-          }`}
-        >
-          {dayPanelPreview ? (
+        {dayPanelPreview ? (
+          dayPanelPreview.hasLoggedFood ? (
             <>
-              {DAY_LEDGER_BALANCE_META[dayPanelPreview.balanceKind].label}
-              {dayPanelPreview.targetDeviation !== null && (
-                <span
-                  className={`whitespace-nowrap ${
-                    isDayOnTarget(
+              <p
+                className={`text-xl font-black leading-none whitespace-nowrap ${
+                  (
+                    DAY_LEDGER_BALANCE_META[dayPanelPreview.balanceKind] ??
+                    DAY_LEDGER_BALANCE_META.maintenance
+                  ).textClass
+                }`}
+              >
+                {formatSignedBalance(dayPanelPreview.deficit, units)}
+              </p>
+              <p
+                className={`text-[10px] font-semibold mt-1 truncate ${
+                  (
+                    DAY_LEDGER_BALANCE_META[dayPanelPreview.balanceKind] ??
+                    DAY_LEDGER_BALANCE_META.maintenance
+                  ).textClass
+                }`}
+              >
+                {
+                  (
+                    DAY_LEDGER_BALANCE_META[dayPanelPreview.balanceKind] ??
+                    DAY_LEDGER_BALANCE_META.maintenance
+                  ).label
+                }
+                {dayPanelPreview.targetDeviation !== null && (
+                  <span
+                    className={`whitespace-nowrap ${
+                      isDayOnTarget(
+                        dayPanelPreview.targetDeviation,
+                        onTargetTolerance
+                      )
+                        ? 'text-accent-green'
+                        : 'text-accent-orange'
+                    }`}
+                  >
+                    {' · '}
+                    {isDayOnTarget(
                       dayPanelPreview.targetDeviation,
                       onTargetTolerance
                     )
-                      ? 'text-accent-green'
-                      : 'text-accent-orange'
-                  }`}
-                >
-                  {' · '}
-                  {isDayOnTarget(
-                    dayPanelPreview.targetDeviation,
-                    onTargetTolerance
-                  )
-                    ? 'on target'
-                    : `${formatSignedBalance(dayPanelPreview.targetDeviation, units)} vs target`}
-                </span>
-              )}
+                      ? 'on target'
+                      : `${formatSignedBalance(dayPanelPreview.targetDeviation, units)} vs target`}
+                  </span>
+                )}
+              </p>
             </>
           ) : (
-            '\u00A0'
-          )}
-        </p>
+            <>
+              <p className="text-xl font-black leading-none whitespace-nowrap text-muted">
+                —
+              </p>
+              <p className="text-[10px] font-semibold mt-1 truncate text-muted">
+                No food logged
+              </p>
+            </>
+          )
+        ) : (
+          <>
+            <p className="text-xl font-black leading-none whitespace-nowrap text-muted">
+              {'\u00A0'}
+            </p>
+            <p className="text-[10px] font-semibold mt-1 truncate text-muted">
+              {'\u00A0'}
+            </p>
+          </>
+        )}
       </div>
       <div className="min-w-0 text-right">
         <p className="text-muted text-[11px]">Burned</p>
@@ -418,8 +453,14 @@ export const LedgerMonthSummaryContent = ({
       >
         <div className="grid grid-cols-2 gap-1.5 mb-2">
           <CalendarSummaryTile icon={Utensils} label="Avg Energy">
-            <p className="text-foreground font-bold text-sm leading-tight whitespace-nowrap truncate">
-              {units.energy.value(monthSummary.avgIntake)}
+            <p
+              className={`font-bold text-sm leading-tight whitespace-nowrap truncate ${
+                monthSummary.avgIntake != null ? 'text-foreground' : 'text-muted'
+              }`}
+            >
+              {monthSummary.avgIntake != null
+                ? units.energy.value(monthSummary.avgIntake)
+                : '—'}
               <span className="text-muted text-[10px] font-medium"> in</span>
             </p>
             <p className="text-foreground font-bold text-sm leading-tight whitespace-nowrap truncate">
@@ -430,22 +471,30 @@ export const LedgerMonthSummaryContent = ({
           <CalendarSummaryTile icon={TrendingUp} label="Balance">
             <p
               className={`font-bold text-sm leading-tight whitespace-nowrap truncate ${
-                DAY_LEDGER_BALANCE_META[
-                  getDailyBalanceKind(monthSummary.avgBalance)
-                ].textClass
+                monthSummary.avgBalance != null
+                  ? DAY_LEDGER_BALANCE_META[
+                      getDailyBalanceKind(monthSummary.avgBalance)
+                    ].textClass
+                  : 'text-muted'
               }`}
             >
-              {formatSignedBalance(monthSummary.avgBalance, units)}
+              {monthSummary.avgBalance != null
+                ? formatSignedBalance(monthSummary.avgBalance, units)
+                : '—'}
               <span className="text-muted text-[10px] font-medium"> avg</span>
             </p>
             <p
               className={`font-bold text-sm leading-tight whitespace-nowrap truncate ${
-                DAY_LEDGER_BALANCE_META[
-                  getDailyBalanceKind(monthSummary.totalBalance)
-                ].textClass
+                monthSummary.totalBalance != null
+                  ? DAY_LEDGER_BALANCE_META[
+                      getDailyBalanceKind(monthSummary.totalBalance)
+                    ].textClass
+                  : 'text-muted'
               }`}
             >
-              {formatSignedBalance(monthSummary.totalBalance, units)}
+              {monthSummary.totalBalance != null
+                ? formatSignedBalance(monthSummary.totalBalance, units)
+                : '—'}
               <span className="text-muted text-[10px] font-medium"> total</span>
             </p>
           </CalendarSummaryTile>
