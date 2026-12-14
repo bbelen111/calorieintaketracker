@@ -312,9 +312,7 @@ const DayLedgerCard = memo(function DayLedgerCard({
       );
     }
     if (yesterdayPreview.targetDeviation === null) {
-      return (
-        <span className="text-[11px] text-muted">No target recorded</span>
-      );
+      return <span className="text-[11px] text-muted">No target recorded</span>;
     }
     if (isDayOnTarget(yesterdayPreview.targetDeviation, tolerance)) {
       return (
@@ -348,7 +346,9 @@ const DayLedgerCard = memo(function DayLedgerCard({
               <CalendarRange className="text-accent-blue" size={30} />
             </div>
             <div className="min-w-0 flex-1">
-              <h2 className="text-lg font-bold text-foreground">Daily Ledger</h2>
+              <h2 className="text-lg font-bold text-foreground">
+                Daily Ledger
+              </h2>
               <p className="text-muted text-sm truncate">{subtitle}</p>
             </div>
             <div className="shrink-0 text-right">
@@ -402,8 +402,8 @@ const DayLedgerCard = memo(function DayLedgerCard({
             </>
           ) : (
             <p className="mt-3 text-muted text-sm">
-              Log a day of food and it lands here: energy in, energy out, and the
-              balance between them, one day at a time.
+              Log a day of food and it lands here: energy in, energy out, and
+              the balance between them, one day at a time.
             </p>
           )}
 

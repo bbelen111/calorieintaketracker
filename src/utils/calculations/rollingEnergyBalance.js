@@ -1,9 +1,6 @@
 import { normalizeDateKey } from '../measurements/weight.js';
 import { getTodayDateKey } from '../data/dateKeys.js';
-import {
-  hasLoggedFood,
-  resolveSnapshotGoalTarget,
-} from './dailySnapshots.js';
+import { hasLoggedFood, resolveSnapshotGoalTarget } from './dailySnapshots.js';
 
 /**
  * Rolling Energy Balance.

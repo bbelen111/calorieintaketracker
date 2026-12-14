@@ -261,7 +261,9 @@ describe('LogbookScreen Daily Ledger card', () => {
     renderScreen({ onOpenDayDetail });
 
     const yesterdayBtn = screen.getByRole('button', { name: /^Yesterday,/ });
-    expect(within(yesterdayBtn).getByText('No food logged')).toBeInTheDocument();
+    expect(
+      within(yesterdayBtn).getByText('No food logged')
+    ).toBeInTheDocument();
     expect(
       within(yesterdayBtn).getByTestId('day-ledger-yesterday-burn-bar')
     ).toBeInTheDocument();
@@ -284,7 +286,9 @@ describe('LogbookScreen Daily Ledger card', () => {
     renderScreen();
 
     const missingRow = screen.getByTestId('day-ledger-yesterday-missing');
-    expect(within(missingRow).getByText('No snapshot recorded')).toBeInTheDocument();
+    expect(
+      within(missingRow).getByText('No snapshot recorded')
+    ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Yesterday,/ })).toBeNull();
     expect(within(missingRow).queryByText(/0 kcal/)).toBeNull();
   });
@@ -308,7 +312,9 @@ describe('LogbookScreen Daily Ledger card', () => {
       within(yesterdayBtn).getByText('-1,674 vs target')
     ).toBeInTheDocument();
     expect(within(yesterdayBtn).getByText('Deficit')).toBeInTheDocument();
-    expect(within(yesterdayBtn).getAllByText('kJ').length).toBeGreaterThanOrEqual(2);
+    expect(
+      within(yesterdayBtn).getAllByText('kJ').length
+    ).toBeGreaterThanOrEqual(2);
   });
 
   it('keeps the persistent Logbook header, swaps New Phase for Back, and animates forward/back on detail drill', () => {

@@ -455,7 +455,9 @@ export const LedgerMonthSummaryContent = ({
           <CalendarSummaryTile icon={Utensils} label="Avg Energy">
             <p
               className={`font-bold text-sm leading-tight whitespace-nowrap truncate ${
-                monthSummary.avgIntake != null ? 'text-foreground' : 'text-muted'
+                monthSummary.avgIntake != null
+                  ? 'text-foreground'
+                  : 'text-muted'
               }`}
             >
               {monthSummary.avgIntake != null

@@ -343,7 +343,9 @@ export const summarizeMonthSnapshots = (
   }
   if (summary.foodLoggedDays > 0) {
     summary.totalBalance = loggedBalanceSum;
-    summary.avgIntake = Math.round(summary.totalIntake / summary.foodLoggedDays);
+    summary.avgIntake = Math.round(
+      summary.totalIntake / summary.foodLoggedDays
+    );
     summary.avgBalance = Math.round(loggedBalanceSum / summary.foodLoggedDays);
     summary.estimatedWeightChangeKg =
       Math.round((loggedBalanceSum / ESTIMATED_ENERGY_PER_KG) * 100) / 100;
