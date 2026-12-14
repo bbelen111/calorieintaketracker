@@ -133,10 +133,13 @@ describe('LogbookScreen Daily Ledger card', () => {
     expect(screen.getByTestId('day-ledger-headline')).toHaveTextContent(
       /^3\s*days\s*logged$/
     );
-    expect(screen.getByTestId('day-ledger-strip')).toHaveAttribute(
-      'aria-label',
-      '3 of 14 recent days logged'
-    );
+    const strip = screen.getByTestId('day-ledger-strip');
+    expect(strip).toHaveAttribute('aria-label', '3 of 14 recent days logged');
+    // Matches the Home goal card's flat day bars (same height and equal blocks).
+    expect(strip).toHaveClass('h-2.5', 'gap-1.5');
+    expect(strip.querySelectorAll('[data-on-target]')[0]).toHaveStyle({
+      height: '100%',
+    });
     expect(
       screen.getByText('3 of 3 logged days on target')
     ).toBeInTheDocument();
@@ -151,6 +154,8 @@ describe('LogbookScreen Daily Ledger card', () => {
       .getByText('7-day avg balance')
       .closest('.grid-cols-2');
     expect(statSplit).not.toBeNull();
+    expect(statSplit).toHaveClass('mt-3');
+    expect(statSplit).not.toHaveClass('border-t');
     expect(
       statSplit.querySelector('.border-l.border-border\\/50')
     ).not.toBeNull();

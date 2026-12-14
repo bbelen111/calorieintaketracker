@@ -17,9 +17,9 @@ const getStripBarHeightPercent = (balance) => {
  * One bar per finished day from `buildDayLedgerCardSummary(...).days`:
  * coloured by balance kind (the ledger calendar's colours), sized by distance
  * from maintenance, dimmed when the day missed its target. An unlogged day is
- * a thin grey stub - a gap, never a zero bar. Shared by the Logbook's Daily
- * Ledger card (`variant="bars"`) and the Home goal card (`variant="flat"`:
- * equal-height blocks, colour and dimming only, unlogged days a grey block).
+ * a thin grey stub - a gap, never a zero bar. Both the Logbook's Daily Ledger
+ * card and the Home goal card use `variant="flat"`: equal-height blocks, colour
+ * and dimming only, unlogged days a grey block.
  */
 export const DayBalanceStrip = ({
   days,

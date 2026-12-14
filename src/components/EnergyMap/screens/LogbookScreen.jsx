@@ -384,6 +384,8 @@ const DayLedgerCard = memo(function DayLedgerCard({
                 </div>
                 <DayBalanceStrip
                   days={days}
+                  variant="flat"
+                  heightClass="h-2.5"
                   ariaLabel={`${summary.loggedDays} of ${summary.windowDays} recent days logged`}
                   testId="day-ledger-strip"
                   getDayTitle={formatStripDay}
@@ -395,7 +397,7 @@ const DayLedgerCard = memo(function DayLedgerCard({
               </div>
 
               <CardStatSplit
-                className="mt-3.5 pt-3.5 border-t border-border/50"
+                className="mt-3"
                 left={renderAverageMetric('7-day avg balance', avgBalance7)}
                 right={renderAverageMetric('14-day avg balance', avgBalance14)}
               />
