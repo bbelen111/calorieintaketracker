@@ -63,12 +63,11 @@ export const TefBurnCard = ({
         aria-expanded={expanded}
         className="flex w-full items-center gap-3 px-3.5 py-3 text-left transition-colors pressable-card focus-ring md:hover:bg-accent-blue/5"
       >
-        <span
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-blue/15 text-accent-blue"
+        <Flame
+          size={24}
           aria-hidden="true"
-        >
-          <Flame size={16} />
-        </span>
+          className="shrink-0 text-accent-blue"
+        />
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold text-foreground">
             {title}

@@ -850,10 +850,13 @@
     animation: stepRangesViewBack 180ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
   }
 
-  /* In-tab drill-downs (Logbook <-> Phase Detail, Activity <-> Hubs): enter-only,
-     compositor-only fade + 8px directional nudge (stays inside .carousel-slide
-     px-2 padding without overflow clipping). `backwards` fill releases
-     `transform` on settle so child press feedback stays active. */
+  /* In-tab drill-downs (Logbook <-> Phase Detail, Activity <-> Hubs): simultaneous
+     compositor-only cross-slide/crossfade. Outgoing layer stays mounted for
+     130ms so the viewport never drops to 0 opacity while the incoming layer
+     mounts/uploads textures; incoming leads with a fast opacity ramp over 220ms.
+     Motion stays inside .carousel-slide px-2 (8px) padding without overflow
+     clipping. `backwards` fill releases `transform` on settle so child press
+     feedback stays active. */
   @keyframes tabDrillForward {
     from {
       opacity: 0;
@@ -876,18 +879,48 @@
     }
   }
 
+  @keyframes tabDrillExitForward {
+    from {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+    to {
+      opacity: 0;
+      transform: translate3d(-6px, 0, 0);
+    }
+  }
+
+  @keyframes tabDrillExitBack {
+    from {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+    to {
+      opacity: 0;
+      transform: translate3d(6px, 0, 0);
+    }
+  }
+
   .tab-drill-forward {
-    animation: tabDrillForward 200ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+    animation: tabDrillForward 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
 
   .tab-drill-back {
-    animation: tabDrillBack 200ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+    animation: tabDrillBack 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .tab-drill-exit-forward {
+    animation: tabDrillExitForward 130ms cubic-bezier(0.32, 0, 0.67, 0)
+      forwards;
+  }
+
+  .tab-drill-exit-back {
+    animation: tabDrillExitBack 130ms cubic-bezier(0.32, 0, 0.67, 0) forwards;
   }
 
   /* Persistent top-bar action swap (Order / New Phase <-> Back): right-anchored
-     compositor-only fade + 6px nudge + subtle settle scale, synchronized with
-     the 200ms drill-down body curve and isolated from child button press
-     feedback. */
+     simultaneous cross-transition synchronized with the body drill-down and
+     isolated from child button press feedback. */
   @keyframes tabHeaderActionForward {
     from {
       opacity: 0;
@@ -910,16 +943,68 @@
     }
   }
 
+  @keyframes tabHeaderActionExitForward {
+    from {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: translate3d(-6px, 0, 0) scale(0.94);
+    }
+  }
+
+  @keyframes tabHeaderActionExitBack {
+    from {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: translate3d(6px, 0, 0) scale(0.94);
+    }
+  }
+
   .tab-header-action-forward {
     transform-origin: right center;
-    animation: tabHeaderActionForward 200ms cubic-bezier(0.32, 0.72, 0, 1)
+    animation: tabHeaderActionForward 200ms cubic-bezier(0.22, 1, 0.36, 1)
       backwards;
   }
 
   .tab-header-action-back {
     transform-origin: right center;
-    animation: tabHeaderActionBack 200ms cubic-bezier(0.32, 0.72, 0, 1)
+    animation: tabHeaderActionBack 200ms cubic-bezier(0.22, 1, 0.36, 1)
       backwards;
+  }
+
+  .tab-header-action-exit-forward {
+    transform-origin: right center;
+    animation: tabHeaderActionExitForward 120ms cubic-bezier(0.32, 0, 0.67, 0)
+      forwards;
+  }
+
+  .tab-header-action-exit-back {
+    transform-origin: right center;
+    animation: tabHeaderActionExitBack 120ms cubic-bezier(0.32, 0, 0.67, 0)
+      forwards;
+  }
+
+  @keyframes tabCrossfadeIn {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes tabCrossfadeOut {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
   }
 
   /* Theme change cross-fade (View Transition API; see App.jsx). Unsupported
@@ -2123,10 +2208,6 @@
       .settings-select-pop,
       .step-ranges-view-forward,
       .step-ranges-view-back,
-      .tab-drill-forward,
-      .tab-drill-back,
-      .tab-header-action-forward,
-      .tab-header-action-back,
       .portion-enter > *:nth-child(n + 2),
       .notif-bell-ring,
       .notif-badge-pop,
@@ -2182,6 +2263,45 @@
   :root:is([data-motion='reduced'], [data-motion='off'])
     .modal-content.modal-content-popover.closing {
     animation-name: modalFadeOut;
+  }
+
+  /* In-tab drill-downs & header actions: reduced motion keeps opacity
+     crossfade without translation/scale; off mode disables immediately. */
+  :root[data-motion='reduced']
+    :is(
+      .tab-drill-forward,
+      .tab-drill-back,
+      .tab-header-action-forward,
+      .tab-header-action-back
+    ) {
+    animation-name: tabCrossfadeIn;
+    transform: none !important;
+  }
+
+  :root[data-motion='reduced']
+    :is(
+      .tab-drill-exit-forward,
+      .tab-drill-exit-back,
+      .tab-header-action-exit-forward,
+      .tab-header-action-exit-back
+    ) {
+    animation-name: tabCrossfadeOut;
+    transform: none !important;
+  }
+
+  :root[data-motion='off']
+    :is(
+      .tab-drill-forward,
+      .tab-drill-back,
+      .tab-drill-exit-forward,
+      .tab-drill-exit-back,
+      .tab-header-action-forward,
+      .tab-header-action-back,
+      .tab-header-action-exit-forward,
+      .tab-header-action-exit-back
+    ) {
+    animation: none !important;
+    transform: none !important;
   }
 
   :root:is([data-motion='reduced'], [data-motion='off'])::view-transition-old(
