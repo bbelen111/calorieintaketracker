@@ -101,14 +101,14 @@ export const formatDateLabel = (dateKey, options) => {
     return '';
   }
 
-  const formatter = new Intl.DateTimeFormat(
-    undefined,
-    options ?? {
+  const formatter = new Intl.DateTimeFormat(undefined, {
+    timeZone: 'UTC',
+    ...(options ?? {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
-    }
-  );
+    }),
+  });
 
   return formatter.format(date);
 };

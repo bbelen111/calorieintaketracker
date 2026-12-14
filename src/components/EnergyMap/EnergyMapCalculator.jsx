@@ -1000,6 +1000,7 @@ export const EnergyMapCalculator = () => {
     openCalendarModal();
   }, [openCalendarModal]);
   const openDayLedgerCalendar = useCallback(() => {
+    setDayLedgerSelectedDate(null);
     setCalendarModalMode('ledger');
     openCalendarModal();
   }, [openCalendarModal]);
@@ -1106,6 +1107,21 @@ export const EnergyMapCalculator = () => {
     }, MODAL_CLOSE_DELAY);
     return () => clearTimeout(timeout);
   }, [calendarModal.isClosing, calendarModalMode]);
+
+  // Reset standalone DayLedgerModal selection when closing without an underlying CalendarModal.
+  useEffect(() => {
+    if (
+      !dayLedgerModal.isClosing ||
+      calendarModal.isOpen ||
+      calendarModal.isClosing
+    ) {
+      return undefined;
+    }
+    const timeout = setTimeout(() => {
+      setDayLedgerSelectedDate(null);
+    }, MODAL_CLOSE_DELAY);
+    return () => clearTimeout(timeout);
+  }, [calendarModal.isClosing, calendarModal.isOpen, dayLedgerModal.isClosing]);
 
   // The analysis context is transient: once Rolling Balance has fully closed
   // (exit animation included), drop any leftover pinned range so the next

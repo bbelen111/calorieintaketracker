@@ -7,6 +7,7 @@ import {
   getDateKeyDayDifference,
   getWindowDateKeys,
 } from '../../src/utils/data/dateKeys.js';
+import { formatDateLabel } from '../../src/utils/measurements/weight.js';
 
 test('formatDateKeyLocal matches JS local calendar components', () => {
   const date = new Date('2026-03-01T23:30:00-08:00');
@@ -87,4 +88,24 @@ test('getDateKeyDayDifference rejects non-canonical keys', () => {
   assert.equal(getDateKeyDayDifference('2026-02-31', '2026-03-01'), null);
   assert.equal(getDateKeyDayDifference('2026-3-1', '2026-03-01'), null);
   assert.equal(getDateKeyDayDifference(null, '2026-03-01'), null);
+});
+
+test('formatDateLabel formats YYYY-MM-DD in UTC so negative offsets never shift the calendar day', () => {
+  const OriginalDateTimeFormat = Intl.DateTimeFormat;
+  const capturedOptions = [];
+  Intl.DateTimeFormat = function PatchedDateTimeFormat(locale, options) {
+    capturedOptions.push(options);
+    return new OriginalDateTimeFormat(locale, options);
+  };
+  try {
+    const label = formatDateLabel('2026-12-13', {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+    });
+    assert.equal(capturedOptions[0]?.timeZone, 'UTC');
+    assert.ok(label.includes('13'));
+  } finally {
+    Intl.DateTimeFormat = OriginalDateTimeFormat;
+  }
 });

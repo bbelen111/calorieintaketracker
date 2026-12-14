@@ -1838,4 +1838,48 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       screen.getByRole('button', { name: 'New Phase' })
     ).toBeInTheDocument();
   });
+
+  it('clears yesterday selection when opening Ledger Calendar after standalone DayLedgerModal', async () => {
+    const user = userEvent.setup();
+    const yesterday = getWindowDateKeys(TODAY, 2)[0];
+    renderApp();
+    await hydrateStore();
+    await findTabBar();
+
+    act(() => {
+      get().handleUserDataChange('dailySnapshots', {
+        [yesterday]: {
+          date: yesterday,
+          tdee: 2500,
+          intake: 2150,
+          deficit: 350,
+          goalAtSnapshot: 'cutting',
+          goalTarget: 300,
+          bmr: 1650,
+          stepCalories: 400,
+          trainingBurn: 450,
+          cardioBurn: 0,
+          tef: 0,
+          epoc: 0,
+          stepCount: 8000,
+          isTrainingDay: true,
+        },
+      });
+    });
+
+    await tapTab(user, 'Logbook');
+    await user.click(
+      await screen.findByRole('button', { name: /^Yesterday,/ })
+    );
+
+    expect(await screen.findByText('Daily ledger')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByText('Daily ledger')).toBeNull());
+
+    await user.click(screen.getByRole('button', { name: /^Daily Ledger,/ }));
+    expect(await screen.findByText('Month Summary')).toBeInTheDocument();
+
+    const previewBtn = screen.getByText('View full ledger').closest('button');
+    expect(previewBtn).toHaveAttribute('aria-hidden', 'true');
+  });
 });
