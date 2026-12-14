@@ -43,6 +43,18 @@ const isFiniteNumber = (value) =>
   Number.isFinite(Number(value));
 
 /**
+ * Whether a daily snapshot actually has food logged (`intake > 0`).
+ * Launch-seeded or unlogged-food days retain `intake: 0` alongside their
+ * real finalized `tdee`, and must never be counted as a `-tdee` deficit.
+ */
+export const hasLoggedFood = (snapshot) => {
+  if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) {
+    return false;
+  }
+  return isFiniteNumber(snapshot.intake) && Number(snapshot.intake) > 0;
+};
+
+/**
  * The daily balance target a snapshot's day was measured against, in the
  * snapshot's own sign convention (positive = deficit, e.g. +300 for a cut).
  *

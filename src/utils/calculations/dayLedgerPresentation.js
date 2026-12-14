@@ -3,7 +3,7 @@ import {
   ESTIMATED_ENERGY_PER_KG,
 } from './rollingEnergyBalance.js';
 import { METRIC_UNITS, createUnitFormatter } from '../units/unitFormatter.js';
-import { resolveSnapshotGoalTarget } from './dailySnapshots.js';
+import { hasLoggedFood, resolveSnapshotGoalTarget } from './dailySnapshots.js';
 import { DEFAULT_ON_TARGET_TOLERANCE_KCAL } from '../../constants/goals/onTarget.js';
 import {
   calculateCardioCalories,
@@ -250,12 +250,13 @@ export const summarizeMonthSnapshots = (
     month: hasValidMonth ? resolvedMonth : month,
     daysInMonth,
     daysTracked: 0,
+    foodLoggedDays: 0,
     totalIntake: 0,
     totalTdee: 0,
-    totalBalance: 0,
-    avgIntake: 0,
+    totalBalance: null,
+    avgIntake: null,
     avgTdee: 0,
-    avgBalance: 0,
+    avgBalance: null,
     deficitDays: 0,
     surplusDays: 0,
     maintenanceDays: 0,
@@ -280,6 +281,7 @@ export const summarizeMonthSnapshots = (
   }
 
   const todayKey = normalizeDateKey(asOfDate) || getTodayDateKey();
+  let loggedBalanceSum = 0;
 
   for (let day = 1; day <= daysInMonth; day += 1) {
     const dateKey = formatDateKeyUtc(
@@ -295,49 +297,56 @@ export const summarizeMonthSnapshots = (
 
     const tdee = toNumber(snapshot.tdee);
     const intake = toNumber(snapshot.intake);
-    const balance = Math.round(tdee - intake);
 
     summary.daysTracked += 1;
     summary.totalTdee += tdee;
-    summary.totalIntake += intake;
-    summary.totalBalance += balance;
     summary.totalSteps += Math.max(
       0,
       Math.round(toNumber(snapshot.stepCount) ?? 0)
     );
 
-    // On-target days: logged (something eaten), finished (today is still in
-    // progress) and judged against the target that day was lived under.
-    const dayTarget = resolveSnapshotGoalTarget(snapshot);
-    if (dateKey < todayKey && intake > 0 && dayTarget) {
-      summary.judgedDays += 1;
-      if (
-        isDayOnTarget(
-          balance - dayTarget.target,
-          options?.tolerance ?? DEFAULT_ON_TARGET_TOLERANCE_KCAL
-        )
-      ) {
-        summary.onTargetDays += 1;
-      }
-    }
+    if (hasLoggedFood(snapshot)) {
+      const balance = Math.round(tdee - intake);
+      summary.foodLoggedDays += 1;
+      summary.totalIntake += intake;
+      loggedBalanceSum += balance;
 
-    const kind = getDailyBalanceKind(balance);
-    if (kind === 'deficit') {
-      summary.deficitDays += 1;
-    } else if (kind === 'surplus') {
-      summary.surplusDays += 1;
-    } else {
-      summary.maintenanceDays += 1;
+      // On-target days: logged (something eaten), finished (today is still in
+      // progress) and judged against the target that day was lived under.
+      const dayTarget = resolveSnapshotGoalTarget(snapshot);
+      if (dateKey < todayKey && dayTarget) {
+        summary.judgedDays += 1;
+        if (
+          isDayOnTarget(
+            balance - dayTarget.target,
+            options?.tolerance ?? DEFAULT_ON_TARGET_TOLERANCE_KCAL
+          )
+        ) {
+          summary.onTargetDays += 1;
+        }
+      }
+
+      const kind = getDailyBalanceKind(balance);
+      if (kind === 'deficit') {
+        summary.deficitDays += 1;
+      } else if (kind === 'surplus') {
+        summary.surplusDays += 1;
+      } else {
+        summary.maintenanceDays += 1;
+      }
     }
   }
 
   if (summary.daysTracked > 0) {
     summary.avgTdee = Math.round(summary.totalTdee / summary.daysTracked);
-    summary.avgIntake = Math.round(summary.totalIntake / summary.daysTracked);
-    summary.avgBalance = Math.round(summary.totalBalance / summary.daysTracked);
     summary.avgSteps = Math.round(summary.totalSteps / summary.daysTracked);
+  }
+  if (summary.foodLoggedDays > 0) {
+    summary.totalBalance = loggedBalanceSum;
+    summary.avgIntake = Math.round(summary.totalIntake / summary.foodLoggedDays);
+    summary.avgBalance = Math.round(loggedBalanceSum / summary.foodLoggedDays);
     summary.estimatedWeightChangeKg =
-      Math.round((summary.totalBalance / ESTIMATED_ENERGY_PER_KG) * 100) / 100;
+      Math.round((loggedBalanceSum / ESTIMATED_ENERGY_PER_KG) * 100) / 100;
   }
 
   // Measurement averages come from canonical tracker entries dated within
@@ -733,7 +742,7 @@ export const buildDayLedgerCardSummary = ({
 
   const snapshotByDate = new Map();
   Object.values(source).forEach((snapshot) => {
-    if (isValidDaySnapshot(snapshot) && toNumber(snapshot.intake) > 0) {
+    if (isValidDaySnapshot(snapshot) && hasLoggedFood(snapshot)) {
       snapshotByDate.set(normalizeDateKey(snapshot.date), snapshot);
     }
   });
@@ -755,6 +764,8 @@ export const buildDayLedgerCardSummary = ({
     avgBalance7: null,
     avgBalance14: null,
     yesterday: null,
+    yesterdayKey: null,
+    yesterdayPreview: null,
     streak: 0,
     streakGoal: null,
     tolerance,
@@ -818,6 +829,8 @@ export const buildDayLedgerCardSummary = ({
     ),
     avgBalance14: averageBalance(logged),
     yesterday: lastDay && lastDay.balance !== null ? lastDay : null,
+    yesterdayKey,
+    yesterdayPreview: buildDaySnapshotPreview(source[yesterdayKey]),
     streak,
     streakGoal: streak > 0 ? streakGoal : null,
   };
@@ -846,7 +859,7 @@ const buildSnapshotTargetFields = (snapshot, deficit) => {
   const resolved = resolveSnapshotGoalTarget(snapshot);
   // A day with nothing eaten has a target but no verdict: its "balance" is
   // just the whole TDEE, and judging it against the goal would be nonsense.
-  const isLogged = toNumber(snapshot.intake) > 0;
+  const isLogged = hasLoggedFood(snapshot);
   return {
     goalTarget: resolved?.target ?? null,
     targetDeviation: resolved && isLogged ? deficit - resolved.target : null,
@@ -863,14 +876,17 @@ export const buildDaySnapshotPreview = (snapshot) => {
     return null;
   }
 
-  const deficit = Math.round(toNumber(snapshot.deficit) ?? 0);
-  const balanceKind = getDailyBalanceKind(deficit);
+  const foodLogged = hasLoggedFood(snapshot);
+  const rawDeficit = Math.round(toNumber(snapshot.deficit) ?? 0);
+  const deficit = foodLogged ? rawDeficit : null;
+  const balanceKind = foodLogged ? getDailyBalanceKind(rawDeficit) : null;
   const { rows } = buildDayLedgerRows(snapshot);
 
   return {
     date: normalizeDateKey(snapshot.date),
+    hasLoggedFood: foodLogged,
     goalAtSnapshot: snapshot.goalAtSnapshot ?? null,
-    ...buildSnapshotTargetFields(snapshot, deficit),
+    ...buildSnapshotTargetFields(snapshot, rawDeficit),
     isTrainingDay: Boolean(snapshot.isTrainingDay),
     tdee: Math.round(toNumber(snapshot.tdee)),
     intake: Math.round(toNumber(snapshot.intake)),

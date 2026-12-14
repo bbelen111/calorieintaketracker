@@ -5,6 +5,7 @@ import {
   areDailySnapshotsEquivalent,
   buildDailySnapshot,
   getPreviousDateKey,
+  hasLoggedFood,
   reconcileSnapshotGoalsWithPhases,
   resolveSnapshotBreakdownContexts,
   resolveSnapshotGoalTarget,
@@ -669,4 +670,20 @@ test('buildDailySnapshot injects Calorie Target steps for today, applies cardio 
   assert.equal(rebuiltPast.stepCount, 10000);
   assert.equal(rebuiltPast.stepSource, 'calorie_target');
   assert.equal(rebuiltPast.stepSourceLabel, '10k steps');
+});
+
+test('hasLoggedFood returns true only for snapshot objects with positive finite intake', () => {
+  assert.equal(hasLoggedFood({ intake: 1 }), true);
+  assert.equal(hasLoggedFood({ intake: '1850' }), true);
+
+  assert.equal(hasLoggedFood({ intake: 0 }), false);
+  assert.equal(hasLoggedFood({ intake: -50 }), false);
+  assert.equal(hasLoggedFood({ intake: null }), false);
+  assert.equal(hasLoggedFood({ intake: undefined }), false);
+  assert.equal(hasLoggedFood({ intake: '' }), false);
+  assert.equal(hasLoggedFood({ intake: Number.NaN }), false);
+  assert.equal(hasLoggedFood(null), false);
+  assert.equal(hasLoggedFood(undefined), false);
+  assert.equal(hasLoggedFood('str'), false);
+  assert.equal(hasLoggedFood([]), false);
 });

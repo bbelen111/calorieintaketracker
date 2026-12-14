@@ -160,9 +160,75 @@ test('summarizeMonthSnapshots returns zeroed summary for empty months', () => {
   const summary = summarizeMonthSnapshots({}, 2026, 1, '2026-02-28');
   assert.equal(summary.daysInMonth, 28);
   assert.equal(summary.daysTracked, 0);
+  assert.equal(summary.foodLoggedDays, 0);
   assert.equal(summary.avgTdee, 0);
-  assert.equal(summary.avgBalance, 0);
+  assert.equal(summary.avgIntake, null);
+  assert.equal(summary.avgBalance, null);
+  assert.equal(summary.totalBalance, null);
   assert.equal(summary.estimatedWeightChangeKg, 0);
+});
+
+test('summarizeMonthSnapshots excludes intake: 0 snapshots from intake/balance/kind averages while keeping TDEE/steps', () => {
+  const snapshots = {
+    '2026-03-01': {
+      date: '2026-03-01',
+      tdee: 2000,
+      intake: 1500,
+      stepCount: 8000,
+    },
+    '2026-03-02': {
+      date: '2026-03-02',
+      tdee: 2400,
+      intake: 0,
+      deficit: 2400,
+      stepCount: 10000,
+    },
+    '2026-03-03': {
+      date: '2026-03-03',
+      tdee: 2200,
+      intake: 2500,
+      stepCount: 6000,
+    },
+  };
+
+  const mixed = summarizeMonthSnapshots(snapshots, 2026, 2, '2026-03-15');
+  assert.equal(mixed.daysTracked, 3);
+  assert.equal(mixed.foodLoggedDays, 2);
+  assert.equal(mixed.avgTdee, Math.round((2000 + 2400 + 2200) / 3));
+  assert.equal(mixed.avgSteps, Math.round((8000 + 10000 + 6000) / 3));
+  assert.equal(mixed.totalIntake, 4000);
+  assert.equal(mixed.avgIntake, 2000);
+  assert.equal(mixed.totalBalance, 200); // 500 + (-300)
+  assert.equal(mixed.avgBalance, 100);
+  assert.equal(mixed.deficitDays, 1);
+  assert.equal(mixed.surplusDays, 1);
+  assert.equal(mixed.maintenanceDays, 0);
+  assert.equal(mixed.estimatedWeightChangeKg, 0.03); // 200/7700 rounded
+
+  const unloggedOnly = summarizeMonthSnapshots(
+    {
+      '2026-03-02': snapshots['2026-03-02'],
+      '2026-03-04': {
+        date: '2026-03-04',
+        tdee: 2600,
+        intake: 0,
+        deficit: 2600,
+        stepCount: 12000,
+      },
+    },
+    2026,
+    2,
+    '2026-03-15'
+  );
+  assert.equal(unloggedOnly.daysTracked, 2);
+  assert.equal(unloggedOnly.foodLoggedDays, 0);
+  assert.equal(unloggedOnly.avgTdee, 2500);
+  assert.equal(unloggedOnly.avgSteps, 11000);
+  assert.equal(unloggedOnly.avgIntake, null);
+  assert.equal(unloggedOnly.avgBalance, null);
+  assert.equal(unloggedOnly.totalBalance, null);
+  assert.equal(unloggedOnly.deficitDays, 0);
+  assert.equal(unloggedOnly.estimatedWeightChangeKg, 0);
 });
 
 test('summarizeMonthSnapshots tolerates invalid month input', () => {
@@ -210,6 +276,7 @@ test('buildDaySnapshotPreview builds a consistent compact model', () => {
   const preview = buildDaySnapshotPreview(makeSnapshot());
 
   assert.equal(preview.date, '2026-03-10');
+  assert.equal(preview.hasLoggedFood, true);
   assert.equal(preview.goalAtSnapshot, 'cutting');
   assert.equal(preview.isTrainingDay, true);
   assert.equal(preview.tdee, 2540);
@@ -895,7 +962,29 @@ test('buildDayLedgerCardSummary: a seeded snapshot with no intake is not a logge
   assert.equal(summary.trackedDays, 1);
   assert.equal(summary.loggedDays, 1);
   assert.equal(summary.yesterday, null);
+  assert.equal(summary.yesterdayKey, '2026-03-19');
+  assert.equal(summary.yesterdayPreview?.hasLoggedFood, false);
+  assert.equal(summary.yesterdayPreview?.tdee, 2500);
+  assert.equal(summary.yesterdayPreview?.deficit, null);
+  assert.equal(summary.yesterdayPreview?.balanceKind, null);
   assert.equal(summary.days.at(-1).kind, null);
+
+  const emptyHistory = buildDayLedgerCardSummary({
+    snapshots: {
+      '2026-03-19': makeSnapshot({
+        date: '2026-03-19',
+        intake: 0,
+        deficit: 2500,
+        tdee: 2500,
+      }),
+    },
+    todayKey: TODAY,
+  });
+  assert.equal(emptyHistory.trackedDays, 0);
+  assert.equal(emptyHistory.yesterday, null);
+  assert.equal(emptyHistory.yesterdayKey, '2026-03-19');
+  assert.equal(emptyHistory.yesterdayPreview?.tdee, 2500);
+  assert.equal(emptyHistory.yesterdayPreview?.hasLoggedFood, false);
 });
 
 test('buildDayLedgerCardSummary: today never feeds the window', () => {
@@ -1039,18 +1128,31 @@ test('describeGoalTarget words a daily target by direction', () => {
   assert.equal(describeGoalTarget(null), 'at TDEE');
 });
 
-test('buildDaySnapshotPreview: a day with nothing eaten has a target but no verdict', () => {
+test('buildDaySnapshotPreview: a day with nothing eaten keeps TDEE and burn bars, with null balance/kind/verdict', () => {
   const unlogged = buildDaySnapshotPreview(
     makeSnapshot({
       intake: 0,
       tdee: 2062,
       deficit: 2062,
+      bmr: 1600,
+      stepCalories: 462,
+      trainingBurn: 0,
+      cardioBurn: 0,
+      tef: 0,
+      epoc: 0,
+      adaptiveThermogenesisCorrection: 0,
       goalAtSnapshot: 'maintenance',
       goalTarget: 0,
     })
   );
+  assert.equal(unlogged.hasLoggedFood, false);
+  assert.equal(unlogged.tdee, 2062);
+  assert.equal(unlogged.intake, 0);
+  assert.equal(unlogged.deficit, null);
+  assert.equal(unlogged.balanceKind, null);
   assert.equal(unlogged.goalTarget, 0);
   assert.equal(unlogged.targetDeviation, null);
+  assert.ok(unlogged.barSegments.length > 0);
 });
 
 test('summarizeMonthSnapshots counts finished, logged days that hit their own target', () => {
