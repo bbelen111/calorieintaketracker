@@ -5586,9 +5586,27 @@ export const EnergyMapCalculator = () => {
       return;
     }
 
-    deleteDailyLog(selectedPhase.id, dailyLogDate);
-    dailyLogModal.requestClose();
-  }, [dailyLogDate, dailyLogModal, deleteDailyLog, selectedPhase]);
+    const targetPhaseId = selectedPhase.id;
+    const targetDate = dailyLogDate;
+
+    setConfirmActionTitle('Delete Daily Log');
+    setConfirmActionDescription(
+      `Are you sure you want to delete the daily log for ${targetDate}? This action cannot be undone.`
+    );
+    setConfirmActionLabel('Delete');
+    setConfirmActionTone('danger');
+    setConfirmActionCallback(() => () => {
+      deleteDailyLog(targetPhaseId, targetDate);
+      dailyLogModal.requestClose();
+    });
+    confirmActionModal.open();
+  }, [
+    confirmActionModal,
+    dailyLogDate,
+    dailyLogModal,
+    deleteDailyLog,
+    selectedPhase,
+  ]);
 
   // Phase insights handlers
   // Phase insights modal removed

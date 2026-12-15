@@ -2109,4 +2109,83 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       within(screen.getByTestId('food-log-toast')).getByText('2 foods')
     ).toBeInTheDocument();
   });
+
+  it('requires confirmation before deleting a phase daily log from DailyLogModal', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await hydrateStore();
+    await findTabBar();
+
+    act(() => {
+      const phaseId = get().createPhase({
+        name: 'Winter Cut',
+        startDate: TODAY,
+        goalType: 'cutting',
+        creationMode: 'goal',
+      });
+      get().addDailyLog(phaseId, TODAY, {
+        notes: 'Check-in note',
+        completed: true,
+      });
+    });
+
+    await tapTab(user, 'Logbook');
+    await user.click(await screen.findByRole('button', { name: /Winter Cut/ }));
+    expect(await screen.findByText('Recent Logs')).toBeInTheDocument();
+
+    // Open the daily log in edit mode via Recent Logs card
+    await user.click(screen.getByRole('button', { name: /Check-in note/ }));
+    const editDialog = (
+      await screen.findByRole('heading', { name: 'Edit Daily Log' })
+    ).closest('[role="dialog"]');
+
+    // Footer buttons in edit mode: [Delete icon button, Cancel, Save Changes]
+    const cancelBtn = within(editDialog).getByRole('button', {
+      name: 'Cancel',
+    });
+    const footerButtons = within(cancelBtn.parentElement).getAllByRole(
+      'button'
+    );
+    await user.click(footerButtons[0]);
+
+    const confirmDialog = (
+      await screen.findByRole('heading', { name: 'Delete Daily Log' })
+    ).closest('[role="dialog"]');
+    expect(
+      within(confirmDialog).getByText(
+        `Are you sure you want to delete the daily log for ${TODAY}? This action cannot be undone.`
+      )
+    ).toBeInTheDocument();
+
+    // Canceling preserves the daily log and keeps Edit Daily Log open
+    await user.click(
+      within(confirmDialog).getByRole('button', { name: 'Cancel' })
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('heading', { name: 'Delete Daily Log' })
+      ).toBeNull()
+    );
+    expect(
+      get().phases.find((p) => p.name === 'Winter Cut')?.dailyLogs?.[TODAY]
+    ).toBeTruthy();
+
+    // Confirming deletes the daily log and closes Edit Daily Log
+    await user.click(footerButtons[0]);
+    const secondConfirmDialog = (
+      await screen.findByRole('heading', { name: 'Delete Daily Log' })
+    ).closest('[role="dialog"]');
+    await user.click(
+      within(secondConfirmDialog).getByRole('button', { name: 'Delete' })
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('heading', { name: 'Edit Daily Log' })
+      ).toBeNull()
+    );
+    expect(
+      get().phases.find((p) => p.name === 'Winter Cut')?.dailyLogs?.[TODAY]
+    ).toBeUndefined();
+  });
 });

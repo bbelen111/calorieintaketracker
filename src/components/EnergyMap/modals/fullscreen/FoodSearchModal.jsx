@@ -467,6 +467,7 @@ export const FoodSearchModal = ({
   const previousMealEntryCountRef = useRef(null);
   const entryIdRef = useRef(1);
   const [pendingDeleteTarget, setPendingDeleteTarget] = useState(null);
+  const [pendingDeleteMealEntry, setPendingDeleteMealEntry] = useState(null);
   const [pendingManualAdd, setPendingManualAdd] = useState(null);
   const {
     isOpen: isDeleteConfirmOpen,
@@ -474,6 +475,13 @@ export const FoodSearchModal = ({
     open: openDeleteConfirm,
     requestClose: requestDeleteConfirmClose,
     forceClose: forceDeleteConfirmClose,
+  } = useAnimatedModal(false);
+
+  const {
+    isOpen: isDeleteMealEntryConfirmOpen,
+    isClosing: isDeleteMealEntryConfirmClosing,
+    open: openDeleteMealEntryConfirm,
+    requestClose: requestDeleteMealEntryConfirmClose,
   } = useAnimatedModal(false);
 
   const {
@@ -1093,6 +1101,15 @@ export const FoodSearchModal = ({
       return () => clearTimeout(timeout);
     }
   }, [isDeleteConfirmClosing, isDeleteConfirmOpen]);
+
+  useEffect(() => {
+    if (!isDeleteMealEntryConfirmOpen && !isDeleteMealEntryConfirmClosing) {
+      const timeout = setTimeout(() => {
+        setPendingDeleteMealEntry(null);
+      }, 0);
+      return () => clearTimeout(timeout);
+    }
+  }, [isDeleteMealEntryConfirmClosing, isDeleteMealEntryConfirmOpen]);
 
   useEffect(() => {
     if (!isManualAddConfirmOpen && !isManualAddConfirmClosing) {
@@ -1804,9 +1821,10 @@ export const FoodSearchModal = ({
       if (!selectedMealType || !entry?.id) {
         return;
       }
-      onDeleteMealEntry?.(selectedMealType, entry.id);
+      setPendingDeleteMealEntry(entry);
+      openDeleteMealEntryConfirm();
     },
-    [onDeleteMealEntry, selectedMealType]
+    [openDeleteMealEntryConfirm, selectedMealType]
   );
 
   useEffect(() => {
@@ -3973,6 +3991,27 @@ export const FoodSearchModal = ({
           }
         }}
         onCancel={() => requestManualAddConfirmClose()}
+      />
+
+      <ConfirmActionModal
+        isOpen={isDeleteMealEntryConfirmOpen}
+        isClosing={isDeleteMealEntryConfirmClosing}
+        title="Delete Food Entry"
+        description={
+          pendingDeleteMealEntry?.name
+            ? `Remove "${pendingDeleteMealEntry.name}" from ${mealTypeLabel}? This action cannot be undone.`
+            : 'Are you sure you want to delete this food entry? This action cannot be undone.'
+        }
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
+        tone="danger"
+        onConfirm={() => {
+          requestDeleteMealEntryConfirmClose();
+          if (selectedMealType && pendingDeleteMealEntry?.id != null) {
+            onDeleteMealEntry?.(selectedMealType, pendingDeleteMealEntry.id);
+          }
+        }}
+        onCancel={() => requestDeleteMealEntryConfirmClose()}
       />
 
       <AddCustomFoodModal
