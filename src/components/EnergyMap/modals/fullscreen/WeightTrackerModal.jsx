@@ -6,7 +6,14 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { HelpCircle, Repeat, AlertCircle, Plus, Scale } from 'lucide-react';
+import {
+  HelpCircle,
+  History,
+  Repeat,
+  AlertCircle,
+  Plus,
+  Scale,
+} from 'lucide-react';
 import { resolveScrollBehavior } from '../../../../utils/visuals/motionPreference';
 import { useUnits } from '../../../../hooks/useUnits';
 import { roundTo } from '../../../../utils/units/unitFormatter';
@@ -222,6 +229,7 @@ export const WeightTrackerModal = ({
   onClose,
   onAddEntry,
   onEditEntry,
+  onOpenHistory,
   canSwitchToBodyFat = false,
   onSwitchToBodyFat,
   fadeIn = false,
@@ -1862,17 +1870,33 @@ export const WeightTrackerModal = ({
                 )}
               </div>
 
-              {/* Add Entry button (hidden in 12m mode) */}
-              {viewMode !== '12m' ? (
-                <div className="sticky top-0 z-10 px-4 py-2 bg-surface border-b border-border shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => onAddEntry?.()}
-                    className="px-4 py-1.5 md:px-4 md:py-2.5 rounded-xl border-2 bg-accent-blue border-accent-blue/70 text-primary-foreground transition-all font-semibold text-sm md:hover:brightness-110 press-feedback focus-ring flex justify-center items-center"
-                  >
-                    <Plus size={16} className="mr-1" />
-                    Add Entry
-                  </button>
+              {/* Add Entry + History action bar */}
+              {viewMode !== '12m' || typeof onOpenHistory === 'function' ? (
+                <div className="sticky top-0 z-10 px-4 py-2 bg-surface border-b border-border shrink-0 flex items-center gap-2 flex-wrap">
+                  {viewMode !== '12m' && (
+                    <button
+                      type="button"
+                      onClick={() => onAddEntry?.()}
+                      className="px-4 py-1.5 md:px-4 md:py-2.5 rounded-xl border-2 bg-accent-blue border-accent-blue/70 text-primary-foreground transition-all font-semibold text-sm md:hover:brightness-110 press-feedback focus-ring flex justify-center items-center"
+                    >
+                      <Plus size={16} className="mr-1" />
+                      Add Entry
+                    </button>
+                  )}
+                  {typeof onOpenHistory === 'function' && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenHistory?.()}
+                      aria-label={`History (${sortedEntries.length})`}
+                      className="px-3.5 py-1.5 md:px-4 md:py-2.5 rounded-xl border border-border bg-surface-highlight text-foreground transition-all font-semibold text-sm md:hover:border-accent-blue/60 press-feedback focus-ring inline-flex justify-center items-center gap-1.5"
+                    >
+                      <History size={16} aria-hidden="true" />
+                      <span>History</span>
+                      <span className="text-muted text-xs tabular-nums">
+                        ({sortedEntries.length})
+                      </span>
+                    </button>
+                  )}
                 </div>
               ) : (
                 <div className="border-b border-border shrink-0" />

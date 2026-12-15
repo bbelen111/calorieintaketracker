@@ -1,14 +1,36 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Calendar as CalendarIcon } from 'lucide-react';
+import { Calendar as CalendarIcon, List as ListIcon, Plus } from 'lucide-react';
 import { ModalShell } from '../../common/ModalShell';
 import { CalendarMonthHeader } from '../../common/CalendarMonthHeader';
+import { CalendarListView } from './CalendarListView';
 import {
   formatDateKeyUtc,
   getTodayDateKey,
 } from '../../../../utils/data/dateKeys';
-import { formatDateLabel } from '../../../../utils/measurements/weight';
+import {
+  formatDateLabel,
+  getPreviousEntryDelta,
+  sortWeightEntries,
+} from '../../../../utils/measurements/weight';
+import { sortBodyFatEntries } from '../../../../utils/measurements/bodyFat';
+import {
+  getRestingHrSeries,
+  sortHeartRateEntries,
+} from '../../../../utils/measurements/heartRate';
+import {
+  countItemsByMonthForYear,
+  findNearestPopulatedMonths,
+  normalizeCalendarViewTab,
+} from '../../../../utils/visuals/calendarList';
 import { useContentRefresh } from '../../../../hooks/useContentRefresh';
+import { useReducedMotionPreference } from '../../../../hooks/useMotionMode';
 import { useUnits } from '../../../../hooks/useUnits';
 import { normalizeOnTargetTolerance } from '../../../../constants/goals/onTarget';
 import {
@@ -35,6 +57,16 @@ import {
   LedgerMonthSummaryContent,
   enrichLedgerCalendarCells,
 } from './calendarLedgerMode';
+import {
+  MeasurementCalendarCell,
+  MeasurementCalendarLegend,
+  MeasurementDayPreviewContent,
+  MeasurementListRowContent,
+  MeasurementMonthSummaryContent,
+  computeMeasurementMonthStats,
+  enrichMeasurementCalendarCells,
+  getMeasurementMeta,
+} from './calendarMeasurementMode';
 
 const MONTH_NAMES = [
   'January',
@@ -54,6 +86,24 @@ const MONTH_NAMES = [
 const WEEKDAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const DAYS_IN_GRID = 42; // Always 6 weeks
 const MIN_SWIPE_DISTANCE = 50;
+const VIEW_TRANSITION_EASE = [0.22, 1, 0.36, 1];
+const SLIDING_PILL_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
+
+const MONTH_GRID_VARIANTS = {
+  enter: ({ dir, reduced }) => ({
+    opacity: 0,
+    x: reduced ? 0 : dir * 24,
+  }),
+  center: {
+    opacity: 1,
+    x: 0,
+  },
+  exit: ({ dir, reduced }) => ({
+    opacity: 0,
+    x: reduced ? 0 : dir * -24,
+    pointerEvents: 'none',
+  }),
+};
 
 export const CalendarModal = ({
   mode = 'tracker',
@@ -66,6 +116,9 @@ export const CalendarModal = ({
   dailySnapshots = {},
   onTargetTolerance,
   selectedDate = null,
+  // Shared dual-view (Cal | List) opt-in props
+  activeViewTab,
+  onViewTabChange,
   // Tracker-mode props
   onSelectDate,
   onOpenStats,
@@ -77,22 +130,35 @@ export const CalendarModal = ({
   bodyFatTrackingEnabled,
   onSelectDay,
   onOpenDayDetail,
+  // Measurement-mode props
+  measurementMetric = 'weight',
+  measurementEntries = [],
+  onEditMeasurement,
+  onAddMeasurement,
 }) => {
   const isLedger = mode === 'ledger';
+  const isMeasurement = mode === 'measurement';
   const units = useUnits();
+  const reducedMotion = useReducedMotionPreference();
   const resolvedTolerance = normalizeOnTargetTolerance(onTargetTolerance);
 
   const [touchStart, setTouchStart] = useState(null);
   const [touchEnd, setTouchEnd] = useState(null);
   const [slideDirection, setSlideDirection] = useState(0);
   const todayTimeoutRef = useRef(null);
+  const calendarPaneRef = useRef(null);
 
-  // Tracker-only local preview state; retained across deselects via
+  const [internalViewTab, setInternalViewTab] = useState('calendar');
+  const [listScope, setListScope] = useState('all'); // 'all' | 'month'
+  const [hrListFilter, setHrListFilter] = useState('all'); // 'all' | 'manual'
+
+  // Tracker / Measurement local preview state; retained across deselects via
   // render-phase state sync so the stacked dual-panel keeps constant height.
   const [previewDate, setPreviewDate] = useState(null);
   const [lastPreviewDate, setLastPreviewDate] = useState(null);
   const [previewSource, setPreviewSource] = useState(null);
   const [lastMode, setLastMode] = useState(mode);
+  const [lastMetric, setLastMetric] = useState(measurementMetric);
 
   const activePreviewDate = isLedger
     ? selectedDate && isValidDaySnapshot(dailySnapshots[selectedDate])
@@ -100,9 +166,12 @@ export const CalendarModal = ({
       : null
     : previewDate;
 
-  if (!isOpen || lastMode !== mode) {
+  if (!isOpen || lastMode !== mode || lastMetric !== measurementMetric) {
     if (lastMode !== mode) {
       setLastMode(mode);
+    }
+    if (lastMetric !== measurementMetric) {
+      setLastMetric(measurementMetric);
     }
     if (previewDate !== null) {
       setPreviewDate(null);
@@ -110,6 +179,12 @@ export const CalendarModal = ({
     if (lastPreviewDate !== null) {
       setLastPreviewDate(null);
       setPreviewSource(null);
+    }
+    if (listScope !== 'all') {
+      setListScope('all');
+    }
+    if (hrListFilter !== 'all') {
+      setHrListFilter('all');
     }
   } else if (activePreviewDate !== previewSource) {
     setPreviewSource(activePreviewDate);
@@ -119,6 +194,22 @@ export const CalendarModal = ({
   }
 
   const dayPanelDate = activePreviewDate ?? lastPreviewDate;
+  const measurementMeta = getMeasurementMeta(measurementMetric);
+
+  const resolvedViewTab = normalizeCalendarViewTab(
+    activeViewTab !== undefined ? activeViewTab : internalViewTab
+  );
+
+  const handleViewTabChange = useCallback(
+    (nextTab) => {
+      const normalized = normalizeCalendarViewTab(nextTab);
+      if (activeViewTab === undefined) {
+        setInternalViewTab(normalized);
+      }
+      onViewTabChange?.(normalized);
+    },
+    [activeViewTab, onViewTabChange]
+  );
 
   useEffect(
     () => () => {
@@ -166,25 +257,63 @@ export const CalendarModal = ({
     return data;
   }, [currentMonth, currentYear, todayStr]);
 
-  const calendarCells = useMemo(
+  const sortedMeasurementEntries = useMemo(() => {
+    if (!isMeasurement) return [];
+    if (measurementMetric === 'bodyFat') {
+      return sortBodyFatEntries(measurementEntries);
+    }
+    if (measurementMetric === 'heartRate') {
+      return sortHeartRateEntries(measurementEntries);
+    }
+    return sortWeightEntries(measurementEntries);
+  }, [isMeasurement, measurementEntries, measurementMetric]);
+
+  const measurementEntryMap = useMemo(() => {
+    const map = new Map();
+    if (!isMeasurement) return map;
+    sortedMeasurementEntries.forEach((entry) => {
+      if (entry?.date) {
+        map.set(entry.date, entry);
+      }
+    });
+    return map;
+  }, [isMeasurement, sortedMeasurementEntries]);
+
+  const measurementHrSeries = useMemo(
     () =>
-      isLedger
-        ? enrichLedgerCalendarCells(baseCells, { dailySnapshots })
-        : enrichTrackerCalendarCells(baseCells, {
-            nutritionData,
-            dailySnapshots,
-            liveTargetCalories,
-            todayStr,
-          }),
-    [
-      baseCells,
-      dailySnapshots,
-      isLedger,
-      liveTargetCalories,
-      nutritionData,
-      todayStr,
-    ]
+      isMeasurement && measurementMetric === 'heartRate'
+        ? getRestingHrSeries(sortedMeasurementEntries)
+        : [],
+    [isMeasurement, measurementMetric, sortedMeasurementEntries]
   );
+
+  const calendarCells = useMemo(() => {
+    if (isLedger) {
+      return enrichLedgerCalendarCells(baseCells, { dailySnapshots });
+    }
+    if (isMeasurement) {
+      return enrichMeasurementCalendarCells(baseCells, {
+        metric: measurementMetric,
+        entryMap: measurementEntryMap,
+      });
+    }
+    return enrichTrackerCalendarCells(baseCells, {
+      nutritionData,
+      dailySnapshots,
+      liveTargetCalories,
+      todayStr,
+    });
+  }, [
+    baseCells,
+    dailySnapshots,
+    isLedger,
+    isMeasurement,
+    liveTargetCalories,
+    measurementEntryMap,
+    measurementMetric,
+    nutritionData,
+    todayStr,
+  ]);
 
   const weeks = useMemo(() => {
     const weekArray = [];
@@ -237,6 +366,25 @@ export const CalendarModal = ({
               } else {
                 onSelectDay?.(focusedDate);
               }
+            } else if (isMeasurement) {
+              if (previewDate === focusedDate) {
+                const entry = measurementEntryMap.get(focusedDate) ?? null;
+                if (entry) {
+                  if (measurementMetric === 'heartRate') {
+                    if (entry.restingHrMethod === 'manual') {
+                      onEditMeasurement?.(entry.date);
+                    } else {
+                      onAddMeasurement?.(entry.date);
+                    }
+                  } else {
+                    onEditMeasurement?.(entry);
+                  }
+                } else {
+                  onAddMeasurement?.(focusedDate);
+                }
+              } else {
+                setPreviewDate(focusedDate);
+              }
             } else {
               onSelectDate?.(focusedDate);
               onClose();
@@ -261,11 +409,17 @@ export const CalendarModal = ({
     calendarCells,
     focusedDate,
     isLedger,
+    isMeasurement,
     isOpen,
+    measurementEntryMap,
+    measurementMetric,
+    onAddMeasurement,
     onClose,
+    onEditMeasurement,
     onOpenDayDetail,
     onSelectDate,
     onSelectDay,
+    previewDate,
     selectedDate,
   ]);
 
@@ -274,34 +428,37 @@ export const CalendarModal = ({
 
   const trackerMonthlyInsights = useMemo(
     () =>
-      isLedger
+      isLedger || isMeasurement
         ? null
         : computeTrackerMonthInsights(currentYear, currentMonth, nutritionData),
-    [currentMonth, currentYear, isLedger, nutritionData]
+    [currentMonth, currentYear, isLedger, isMeasurement, nutritionData]
   );
 
   const monthTargetSummary = useMemo(
     () =>
-      summarizeMonthSnapshots(
-        dailySnapshots,
-        currentYear,
-        currentMonth,
-        isLedger ? null : todayStr,
-        isLedger
-          ? {
-              weightEntries,
-              bodyFatEntries,
-              tolerance: resolvedTolerance,
-              weightPrecision: units.bodyWeight.mathPrecision,
-            }
-          : { tolerance: resolvedTolerance }
-      ),
+      isMeasurement
+        ? null
+        : summarizeMonthSnapshots(
+            dailySnapshots,
+            currentYear,
+            currentMonth,
+            isLedger ? null : todayStr,
+            isLedger
+              ? {
+                  weightEntries,
+                  bodyFatEntries,
+                  tolerance: resolvedTolerance,
+                  weightPrecision: units.bodyWeight.mathPrecision,
+                }
+              : { tolerance: resolvedTolerance }
+          ),
     [
       bodyFatEntries,
       currentMonth,
       currentYear,
       dailySnapshots,
       isLedger,
+      isMeasurement,
       resolvedTolerance,
       todayStr,
       units.bodyWeight.mathPrecision,
@@ -309,33 +466,227 @@ export const CalendarModal = ({
     ]
   );
 
+  const measurementMonthStats = useMemo(
+    () =>
+      isMeasurement
+        ? computeMeasurementMonthStats(sortedMeasurementEntries, {
+            metric: measurementMetric,
+            year: currentYear,
+            month: currentMonth,
+            todayStr,
+          })
+        : null,
+    [
+      currentMonth,
+      currentYear,
+      isMeasurement,
+      measurementMetric,
+      sortedMeasurementEntries,
+      todayStr,
+    ]
+  );
+
+  const measurementMonthCounts = useMemo(
+    () =>
+      isMeasurement
+        ? countItemsByMonthForYear(sortedMeasurementEntries, currentYear)
+        : null,
+    [currentYear, isMeasurement, sortedMeasurementEntries]
+  );
+
+  const measurementNearestMonths = useMemo(
+    () =>
+      isMeasurement
+        ? findNearestPopulatedMonths(
+            sortedMeasurementEntries,
+            currentYear,
+            currentMonth
+          )
+        : { prev: null, next: null },
+    [currentMonth, currentYear, isMeasurement, sortedMeasurementEntries]
+  );
+
+  const measurementDayEntry =
+    isMeasurement && dayPanelDate
+      ? (measurementEntryMap.get(dayPanelDate) ?? null)
+      : null;
+
+  const getDeltaForMeasurement = useCallback(
+    (dateKey) => {
+      if (!isMeasurement || !dateKey) return null;
+      if (measurementMetric === 'weight') {
+        return getPreviousEntryDelta(
+          sortedMeasurementEntries,
+          dateKey,
+          'weight',
+          units.bodyWeight.mathPrecision
+        );
+      }
+      if (measurementMetric === 'bodyFat') {
+        return getPreviousEntryDelta(
+          sortedMeasurementEntries,
+          dateKey,
+          'bodyFat',
+          1
+        );
+      }
+      return getPreviousEntryDelta(measurementHrSeries, dateKey, 'restingHr');
+    },
+    [
+      isMeasurement,
+      measurementHrSeries,
+      measurementMetric,
+      sortedMeasurementEntries,
+      units.bodyWeight.mathPrecision,
+    ]
+  );
+
+  const measurementDayDelta = useMemo(
+    () => (dayPanelDate ? getDeltaForMeasurement(dayPanelDate) : null),
+    [dayPanelDate, getDeltaForMeasurement]
+  );
+
+  const openMeasurementForEntry = useCallback(
+    (entry) => {
+      if (!entry) return;
+      if (measurementMetric === 'heartRate') {
+        if (entry.restingHrMethod === 'manual') {
+          onEditMeasurement?.(entry.date);
+        } else {
+          onAddMeasurement?.(entry.date);
+        }
+        return;
+      }
+      onEditMeasurement?.(entry);
+    },
+    [measurementMetric, onAddMeasurement, onEditMeasurement]
+  );
+
+  const listDescriptor = useMemo(() => {
+    if (!isMeasurement) return null;
+
+    const filteredItems =
+      measurementMetric === 'heartRate' && hrListFilter === 'manual'
+        ? sortedMeasurementEntries.filter(
+            (entry) => entry.restingHrMethod === 'manual'
+          )
+        : sortedMeasurementEntries;
+
+    const filterSlot =
+      measurementMetric === 'heartRate' ? (
+        <div
+          role="group"
+          aria-label="Heart rate source filter"
+          className="relative grid grid-cols-2 rounded-xl p-0.5 bg-surface-highlight border border-border"
+        >
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 rounded-lg bg-primary shadow-sm"
+            style={{
+              width: 'calc(50% - 2px)',
+              transform: `translate3d(${hrListFilter === 'manual' ? '100%' : '0%'}, 0, 0)`,
+              transition: reducedMotion
+                ? 'none'
+                : `transform 200ms ${SLIDING_PILL_EASE}`,
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => setHrListFilter('all')}
+            aria-pressed={hrListFilter === 'all'}
+            className={`relative z-10 px-3 py-1.5 rounded-lg text-sm font-semibold text-center whitespace-nowrap transition-colors focus-ring ${
+              hrListFilter === 'all'
+                ? 'text-primary-foreground'
+                : 'text-muted md:hover:text-foreground'
+            }`}
+          >
+            All
+          </button>
+          <button
+            type="button"
+            onClick={() => setHrListFilter('manual')}
+            aria-pressed={hrListFilter === 'manual'}
+            className={`relative z-10 px-3 py-1.5 rounded-lg text-sm font-semibold text-center whitespace-nowrap transition-colors focus-ring ${
+              hrListFilter === 'manual'
+                ? 'text-primary-foreground'
+                : 'text-muted md:hover:text-foreground'
+            }`}
+          >
+            Manual
+          </button>
+        </div>
+      ) : null;
+
+    return {
+      items: filteredItems,
+      filterSlot,
+      renderRow: (entry) => (
+        <MeasurementListRowContent
+          metric={measurementMetric}
+          entry={entry}
+          previousDelta={getDeltaForMeasurement(entry.date)}
+          units={units}
+        />
+      ),
+      onRowClick: openMeasurementForEntry,
+      getRowAriaLabel: (entry) =>
+        `${measurementMeta.singular} on ${entry.date}`,
+      emptyMessage: measurementMeta.emptyListMessage,
+      addAriaLabel: `Add ${measurementMeta.singular}`,
+      onAddClick: () => onAddMeasurement?.(todayStr),
+    };
+  }, [
+    getDeltaForMeasurement,
+    hrListFilter,
+    isMeasurement,
+    measurementMeta.emptyListMessage,
+    measurementMeta.singular,
+    measurementMetric,
+    onAddMeasurement,
+    openMeasurementForEntry,
+    sortedMeasurementEntries,
+    todayStr,
+    reducedMotion,
+    units,
+  ]);
+
+  const showDualViewToggle = Boolean(listDescriptor);
+  const showListView =
+    showDualViewToggle && resolvedViewTab === 'list' && listDescriptor != null;
+
+  useEffect(() => {
+    if (calendarPaneRef.current) {
+      calendarPaneRef.current.inert = showListView;
+    }
+  }, [showListView]);
+
   // Tracker day-panel derived values
   const dayMacros = useMemo(() => {
-    if (isLedger || !dayPanelDate) {
+    if (isLedger || isMeasurement || !dayPanelDate) {
       return { calories: 0, protein: 0, carbs: 0, fats: 0 };
     }
     return getMacrosForDate(dayPanelDate, nutritionData);
-  }, [dayPanelDate, isLedger, nutritionData]);
+  }, [dayPanelDate, isLedger, isMeasurement, nutritionData]);
 
   const hasDayData = useMemo(() => {
-    if (isLedger || !dayPanelDate) return false;
+    if (isLedger || isMeasurement || !dayPanelDate) return false;
     const dateData = nutritionData[dayPanelDate] || {};
     return Object.values(dateData).some(
       (entries) => Array.isArray(entries) && entries.length > 0
     );
-  }, [dayPanelDate, isLedger, nutritionData]);
+  }, [dayPanelDate, isLedger, isMeasurement, nutritionData]);
 
   const dayEntryCount = useMemo(() => {
-    if (isLedger || !dayPanelDate) return 0;
+    if (isLedger || isMeasurement || !dayPanelDate) return 0;
     const dateData = nutritionData[dayPanelDate] || {};
     return Object.values(dateData).reduce(
       (sum, entries) => sum + (Array.isArray(entries) ? entries.length : 0),
       0
     );
-  }, [dayPanelDate, isLedger, nutritionData]);
+  }, [dayPanelDate, isLedger, isMeasurement, nutritionData]);
 
   const dayTargetVerdict = useMemo(() => {
-    if (isLedger || !dayPanelDate || !hasDayData) {
+    if (isLedger || isMeasurement || !dayPanelDate || !hasDayData) {
       return null;
     }
     return buildCalendarDayTargetVerdict({
@@ -352,6 +703,7 @@ export const CalendarModal = ({
     dayPanelDate,
     hasDayData,
     isLedger,
+    isMeasurement,
     liveTargetCalories,
     resolvedTolerance,
     todayStr,
@@ -448,7 +800,7 @@ export const CalendarModal = ({
   };
 
   const handleTodayClick = () => {
-    if (isLedger) {
+    if (isLedger || isMeasurement) {
       setSlideDirection(
         todayYear > currentYear ||
           (todayYear === currentYear && todayMonth > currentMonth)
@@ -456,9 +808,13 @@ export const CalendarModal = ({
           : -1
       );
       onMonthChange(todayMonth, todayYear);
-      onSelectDay?.(
-        isValidDaySnapshot(dailySnapshots[todayStr]) ? todayStr : null
-      );
+      if (isLedger) {
+        onSelectDay?.(
+          isValidDaySnapshot(dailySnapshots[todayStr]) ? todayStr : null
+        );
+      } else {
+        setPreviewDate(null);
+      }
       return;
     }
 
@@ -488,11 +844,36 @@ export const CalendarModal = ({
     if (!dayPanelDate || dayPanelDate > todayStr) return;
     if (isLedger) {
       onOpenDayDetail?.(dayPanelDate);
+    } else if (isMeasurement) {
+      const entry = measurementEntryMap.get(dayPanelDate) ?? null;
+      if (entry) {
+        openMeasurementForEntry(entry);
+      } else {
+        onAddMeasurement?.(dayPanelDate);
+      }
     } else {
       onSelectDate?.(dayPanelDate);
       onClose();
     }
   };
+
+  const handleOpenMonthListFromSummary = useCallback(() => {
+    setListScope('month');
+    handleViewTabChange('list');
+  }, [handleViewTabChange]);
+
+  const handleJumpToMonth = useCallback(
+    (month, year) => {
+      const dir =
+        year > currentYear || (year === currentYear && month > currentMonth)
+          ? 1
+          : -1;
+      setSlideDirection(dir);
+      setPreviewDate(null);
+      onMonthChange(month, year);
+    },
+    [currentMonth, currentYear, onMonthChange]
+  );
 
   // --- Shared Touch Swipe ---
   const onTouchStart = (event) => {
@@ -518,9 +899,15 @@ export const CalendarModal = ({
     ? ledgerDayPreview
       ? `Open full ledger for ${ledgerDayPreview.date}`
       : undefined
-    : dayPanelDate
-      ? `Select ${formatDateLabel(dayPanelDate)}`
-      : undefined;
+    : isMeasurement
+      ? dayPanelDate
+        ? measurementDayEntry
+          ? `Edit ${measurementMeta.singular} for ${formatDateLabel(dayPanelDate)}`
+          : `Log ${measurementMeta.singular} for ${formatDateLabel(dayPanelDate)}`
+        : undefined
+      : dayPanelDate
+        ? `Select ${formatDateLabel(dayPanelDate)}`
+        : undefined;
 
   return (
     <ModalShell
@@ -533,201 +920,416 @@ export const CalendarModal = ({
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between mb-4 gap-2">
           <h3 className="text-foreground font-black text-2xl flex items-center gap-2">
-            {isLedger ? 'Daily Ledger' : 'Tracker Calendar'}
+            {isLedger
+              ? 'Daily Ledger'
+              : isMeasurement
+                ? measurementMeta.title
+                : 'Tracker Calendar'}
           </h3>
 
           <div className="ml-auto flex items-center gap-2 shrink-0">
-            {!isLedger && <TrackerHeaderActions onOpenStats={onOpenStats} />}
+            {!isLedger && !isMeasurement && (
+              <TrackerHeaderActions onOpenStats={onOpenStats} />
+            )}
 
-            <motion.button
-              type="button"
-              onClick={handleTodayClick}
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              aria-label={isLedger ? 'Jump to current month' : 'Select today'}
-              className="px-3 py-2 bg-primary md:hover:brightness-110 text-primary-foreground rounded-xl font-semibold transition-colors flex items-center justify-center gap-2 text-sm border border-transparent press-feedback focus-ring"
-            >
-              <CalendarIcon size={16} />
-              Today
-            </motion.button>
-          </div>
-        </div>
-
-        {/* Month/Year navigation */}
-        <CalendarMonthHeader
-          currentMonth={currentMonth}
-          currentYear={currentYear}
-          yearRange={yearRange}
-          monthNames={MONTH_NAMES}
-          slideDirection={slideDirection}
-          canGoNextMonth={canGoNextMonth}
-          maxYear={todayYear}
-          maxMonth={todayMonth}
-          isModalOpen={isOpen}
-          onPrevMonth={handlePrevMonth}
-          onNextMonth={handleNextMonth}
-          onSelectMonth={handleMonthSelect}
-          onSelectYear={handleYearSelect}
-          className="mb-4"
-        />
-
-        {/* Day labels */}
-        <div className="grid grid-cols-7 gap-1 mb-1">
-          {WEEKDAY_LABELS.map((label, index) => (
-            <div
-              key={`${label}-${index}`}
-              className={`text-[10px] text-center font-semibold ${
-                index === 0 ? 'text-accent-red' : 'text-muted'
-              }`}
-            >
-              {label}
-            </div>
-          ))}
-        </div>
-
-        {/* Calendar grid (swipeable between months) */}
-        <div
-          onTouchStart={onTouchStart}
-          onTouchMove={onTouchMove}
-          onTouchEnd={onTouchEnd}
-          className="touch-pan-y select-none"
-        >
-          <div className="relative min-h-[260px]">
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={`${currentYear}-${currentMonth}`}
-                initial={{ opacity: 0, x: slideDirection * 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: slideDirection * -20 }}
-                transition={{ duration: 0.2, ease: 'easeInOut' }}
+            {showDualViewToggle && (
+              <div
+                role="group"
+                aria-label="History view mode"
+                className="relative grid grid-cols-2 h-10 rounded-xl bg-surface-highlight border border-border overflow-hidden"
               >
-                {weeks.map((week, weekIndex) => (
-                  <div key={weekIndex} className="grid grid-cols-7 gap-1 mb-1">
-                    {week.map((day) =>
-                      isLedger ? (
-                        <LedgerCalendarCell
-                          key={day.date}
-                          day={day}
-                          monthNames={MONTH_NAMES}
-                          dailySnapshots={dailySnapshots}
-                          isSelected={
-                            day.hasSnapshot && day.date === selectedDate
-                          }
-                          isFocused={day.date === focusedDate}
-                          onSelectCell={handleCellClick}
-                          onFocusCell={setFocusedDate}
-                        />
-                      ) : (
-                        <TrackerCalendarCell
-                          key={day.date}
-                          day={day}
-                          monthNames={MONTH_NAMES}
-                          todayStr={todayStr}
-                          isSelected={day.date === selectedDate}
-                          isFocused={day.date === focusedDate}
-                          onSelectCell={handleCellClick}
-                          onFocusCell={setFocusedDate}
-                        />
-                      )
-                    )}
-                  </div>
-                ))}
-              </motion.div>
-            </AnimatePresence>
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 left-0 w-1/2 rounded-[10px] bg-primary shadow-sm"
+                  style={{
+                    transform: `translate3d(${resolvedViewTab === 'list' ? '100%' : '0%'}, 0, 0)`,
+                    transition: reducedMotion
+                      ? 'none'
+                      : `transform 200ms ${SLIDING_PILL_EASE}`,
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => handleViewTabChange('calendar')}
+                  aria-label="Calendar view"
+                  aria-pressed={resolvedViewTab === 'calendar'}
+                  className={`relative z-10 h-full px-3 rounded-[10px] text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-ring ${
+                    resolvedViewTab === 'calendar'
+                      ? 'text-primary-foreground'
+                      : 'text-muted md:hover:text-foreground'
+                  }`}
+                >
+                  <CalendarIcon size={16} aria-hidden="true" />
+                  <span>Cal</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleViewTabChange('list')}
+                  aria-label="List view"
+                  aria-pressed={resolvedViewTab === 'list'}
+                  className={`relative z-10 h-full px-3 rounded-[10px] text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-ring ${
+                    resolvedViewTab === 'list'
+                      ? 'text-primary-foreground'
+                      : 'text-muted md:hover:text-foreground'
+                  }`}
+                >
+                  <ListIcon size={16} aria-hidden="true" />
+                  <span>List</span>
+                </button>
+              </div>
+            )}
+
+            {showDualViewToggle &&
+            typeof listDescriptor?.onAddClick === 'function' ? (
+              <div className="grid">
+                <motion.button
+                  type="button"
+                  onClick={() => listDescriptor.onAddClick()}
+                  initial={false}
+                  animate={{
+                    opacity: showListView ? 1 : 0,
+                    scale: showListView || reducedMotion ? 1 : 0.94,
+                  }}
+                  transition={{
+                    duration: reducedMotion ? 0 : 0.16,
+                    ease: VIEW_TRANSITION_EASE,
+                  }}
+                  whileHover={reducedMotion ? undefined : { scale: 1.02 }}
+                  whileTap={reducedMotion ? undefined : { scale: 0.98 }}
+                  aria-label={listDescriptor.addAriaLabel ?? 'Add entry'}
+                  aria-hidden={!showListView}
+                  tabIndex={showListView ? 0 : -1}
+                  className={`row-start-1 col-start-1 h-10 px-3 bg-primary md:hover:brightness-110 text-primary-foreground rounded-xl font-semibold transition-colors flex items-center justify-center gap-1.5 text-sm border border-transparent press-feedback focus-ring ${
+                    showListView ? '' : 'pointer-events-none'
+                  }`}
+                >
+                  <Plus size={16} aria-hidden="true" />
+                  Add
+                </motion.button>
+                <motion.button
+                  type="button"
+                  onClick={handleTodayClick}
+                  initial={false}
+                  animate={{
+                    opacity: showListView ? 0 : 1,
+                    scale: !showListView || reducedMotion ? 1 : 0.94,
+                  }}
+                  transition={{
+                    duration: reducedMotion ? 0 : 0.16,
+                    ease: VIEW_TRANSITION_EASE,
+                  }}
+                  whileHover={reducedMotion ? undefined : { scale: 1.02 }}
+                  whileTap={reducedMotion ? undefined : { scale: 0.98 }}
+                  aria-label={
+                    isLedger || isMeasurement
+                      ? 'Jump to current month'
+                      : 'Select today'
+                  }
+                  aria-hidden={showListView}
+                  tabIndex={showListView ? -1 : 0}
+                  className={`row-start-1 col-start-1 h-10 px-3 bg-primary md:hover:brightness-110 text-primary-foreground rounded-xl font-semibold transition-colors flex items-center justify-center gap-2 text-sm border border-transparent press-feedback focus-ring ${
+                    showListView ? 'pointer-events-none' : ''
+                  }`}
+                >
+                  <CalendarIcon size={16} />
+                  Today
+                </motion.button>
+              </div>
+            ) : (
+              <motion.button
+                type="button"
+                onClick={handleTodayClick}
+                whileHover={reducedMotion ? undefined : { scale: 1.02 }}
+                whileTap={reducedMotion ? undefined : { scale: 0.98 }}
+                aria-label={
+                  isLedger || isMeasurement
+                    ? 'Jump to current month'
+                    : 'Select today'
+                }
+                className="h-10 px-3 bg-primary md:hover:brightness-110 text-primary-foreground rounded-xl font-semibold transition-colors flex items-center justify-center gap-2 text-sm border border-transparent press-feedback focus-ring"
+              >
+                <CalendarIcon size={16} />
+                Today
+              </motion.button>
+            )}
           </div>
         </div>
 
-        {/* Legend strip */}
-        <div className="flex items-center justify-center gap-3 pt-3 mt-3 border-t border-border text-[10px] text-muted flex-wrap">
-          {isLedger ? <LedgerCalendarLegend /> : <TrackerCalendarLegend />}
-        </div>
-
-        {/* Dual-mode panel: stacked constant-height crossfade */}
-        <div className="grid mt-4">
-          <motion.button
-            type="button"
-            onClick={handleDayPanelClick}
+        <div className="relative overflow-hidden">
+          <motion.div
+            ref={calendarPaneRef}
             initial={false}
             animate={{
-              opacity: activePreviewDate ? 1 : 0,
-              y: activePreviewDate ? 0 : 8,
+              opacity: showListView ? 0 : 1,
+              x: reducedMotion ? 0 : showListView ? -14 : 0,
             }}
-            transition={{ duration: 0.16 }}
-            aria-label={dayPreviewAriaLabel}
-            aria-hidden={!activePreviewDate}
-            tabIndex={activePreviewDate ? 0 : -1}
-            className={`row-start-1 col-start-1 overflow-hidden text-left bg-surface-highlight/40 rounded-xl border border-border p-3 pressable-card focus-ring md:hover:border-accent-blue/50 transition-all ${
-              activePreviewDate ? '' : 'pointer-events-none'
-            }`}
+            transition={{
+              duration: reducedMotion ? 0 : 0.2,
+              ease: VIEW_TRANSITION_EASE,
+            }}
+            aria-hidden={showListView}
+            className={showListView ? 'pointer-events-none select-none' : ''}
           >
-            <div ref={dayRefreshRef} className="h-full flex flex-col">
+            {/* Month/Year navigation */}
+            <CalendarMonthHeader
+              currentMonth={currentMonth}
+              currentYear={currentYear}
+              yearRange={yearRange}
+              monthNames={MONTH_NAMES}
+              monthCounts={isMeasurement ? measurementMonthCounts : null}
+              slideDirection={slideDirection}
+              canGoNextMonth={canGoNextMonth}
+              maxYear={todayYear}
+              maxMonth={todayMonth}
+              isModalOpen={isOpen && !showListView}
+              onPrevMonth={handlePrevMonth}
+              onNextMonth={handleNextMonth}
+              onSelectMonth={handleMonthSelect}
+              onSelectYear={handleYearSelect}
+              className="mb-4"
+            />
+
+            {/* Day labels */}
+            <div className="grid grid-cols-7 gap-1 mb-1">
+              {WEEKDAY_LABELS.map((label, index) => (
+                <div
+                  key={`${label}-${index}`}
+                  className={`text-[10px] text-center font-semibold ${
+                    index === 0 ? 'text-accent-red' : 'text-muted'
+                  }`}
+                >
+                  {label}
+                </div>
+              ))}
+            </div>
+
+            {/* Calendar grid (swipeable between months) */}
+            <div
+              onTouchStart={onTouchStart}
+              onTouchMove={onTouchMove}
+              onTouchEnd={onTouchEnd}
+              className="touch-pan-y select-none"
+            >
+              <div className="grid overflow-hidden">
+                <AnimatePresence
+                  initial={false}
+                  custom={{ dir: slideDirection, reduced: reducedMotion }}
+                >
+                  <motion.div
+                    key={`${currentYear}-${currentMonth}`}
+                    custom={{ dir: slideDirection, reduced: reducedMotion }}
+                    variants={MONTH_GRID_VARIANTS}
+                    initial="enter"
+                    animate="center"
+                    exit="exit"
+                    transition={{
+                      duration: reducedMotion ? 0 : 0.18,
+                      ease: VIEW_TRANSITION_EASE,
+                    }}
+                    className="row-start-1 col-start-1"
+                  >
+                    {weeks.map((week, weekIndex) => (
+                      <div
+                        key={weekIndex}
+                        className="grid grid-cols-7 gap-1 mb-1"
+                      >
+                        {week.map((day) =>
+                          isLedger ? (
+                            <LedgerCalendarCell
+                              key={day.date}
+                              day={day}
+                              monthNames={MONTH_NAMES}
+                              dailySnapshots={dailySnapshots}
+                              isSelected={
+                                day.hasSnapshot && day.date === selectedDate
+                              }
+                              isFocused={day.date === focusedDate}
+                              onSelectCell={handleCellClick}
+                              onFocusCell={setFocusedDate}
+                            />
+                          ) : isMeasurement ? (
+                            <MeasurementCalendarCell
+                              key={day.date}
+                              day={day}
+                              monthNames={MONTH_NAMES}
+                              todayStr={todayStr}
+                              isSelected={day.date === previewDate}
+                              isFocused={day.date === focusedDate}
+                              onSelectCell={handleCellClick}
+                              onFocusCell={setFocusedDate}
+                            />
+                          ) : (
+                            <TrackerCalendarCell
+                              key={day.date}
+                              day={day}
+                              monthNames={MONTH_NAMES}
+                              todayStr={todayStr}
+                              isSelected={day.date === selectedDate}
+                              isFocused={day.date === focusedDate}
+                              onSelectCell={handleCellClick}
+                              onFocusCell={setFocusedDate}
+                            />
+                          )
+                        )}
+                      </div>
+                    ))}
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+            </div>
+
+            {/* Legend strip */}
+            <div className="flex items-center justify-center gap-3 pt-3 mt-3 border-t border-border text-[10px] text-muted flex-wrap">
               {isLedger ? (
-                <LedgerDayPreviewContent
-                  dayPanelPreview={ledgerDayPreview}
-                  todayStr={todayStr}
-                  showBodyFat={showBodyFat}
-                  pickedSessionBurn={pickedSessionBurn}
-                  previewMeasurements={previewMeasurements}
-                  onTargetTolerance={onTargetTolerance}
-                  units={units}
-                />
+                <LedgerCalendarLegend />
+              ) : isMeasurement ? (
+                <MeasurementCalendarLegend metric={measurementMetric} />
               ) : (
-                <TrackerDayPreviewContent
-                  dayPanelDate={dayPanelDate}
-                  todayStr={todayStr}
-                  hasDayData={hasDayData}
-                  dayEntryCount={dayEntryCount}
-                  dayMacros={dayMacros}
-                  dayTargetVerdict={dayTargetVerdict}
-                  units={units}
-                />
+                <TrackerCalendarLegend />
               )}
             </div>
-          </motion.button>
 
-          {/* Month summary surface (hidden while a day is previewed) */}
-          <motion.div
-            initial={false}
-            animate={{
-              opacity: activePreviewDate ? 0 : 1,
-              y: activePreviewDate ? -8 : 0,
-            }}
-            transition={{ duration: 0.16 }}
-            aria-hidden={Boolean(activePreviewDate)}
-            className={`row-start-1 col-start-1 overflow-hidden bg-surface-highlight/40 rounded-xl border border-border p-3 ${
-              activePreviewDate ? 'pointer-events-none' : ''
-            }`}
-          >
-            <div ref={monthRefreshRef} className="h-full flex flex-col">
-              {isLedger ? (
-                <LedgerMonthSummaryContent
-                  monthNames={MONTH_NAMES}
-                  currentMonth={currentMonth}
-                  currentYear={currentYear}
-                  monthSummary={monthTargetSummary}
-                  showBodyFat={showBodyFat}
-                  units={units}
-                />
-              ) : (
-                <TrackerMonthSummaryContent
-                  monthNames={MONTH_NAMES}
-                  currentMonth={currentMonth}
-                  currentYear={currentYear}
-                  monthTargetSummary={monthTargetSummary}
-                  monthlyInsights={trackerMonthlyInsights}
-                  units={units}
-                />
-              )}
+            {/* Dual-mode panel: stacked constant-height crossfade */}
+            <div className={`grid mt-4 ${isMeasurement ? 'h-[104px]' : ''}`}>
+              <motion.button
+                type="button"
+                onClick={handleDayPanelClick}
+                initial={false}
+                animate={{
+                  opacity: activePreviewDate ? 1 : 0,
+                  y: reducedMotion ? 0 : activePreviewDate ? 0 : 8,
+                }}
+                transition={{ duration: reducedMotion ? 0 : 0.16 }}
+                aria-label={dayPreviewAriaLabel}
+                aria-hidden={!activePreviewDate}
+                tabIndex={activePreviewDate && !showListView ? 0 : -1}
+                className={`row-start-1 col-start-1 overflow-hidden text-left bg-surface-highlight/40 rounded-xl border border-border ${
+                  isMeasurement ? 'p-2.5' : 'p-3'
+                } pressable-card focus-ring md:hover:border-accent-blue/50 transition-all ${
+                  activePreviewDate ? '' : 'pointer-events-none'
+                }`}
+              >
+                <div ref={dayRefreshRef} className="h-full flex flex-col">
+                  {isLedger ? (
+                    <LedgerDayPreviewContent
+                      dayPanelPreview={ledgerDayPreview}
+                      todayStr={todayStr}
+                      showBodyFat={showBodyFat}
+                      pickedSessionBurn={pickedSessionBurn}
+                      previewMeasurements={previewMeasurements}
+                      onTargetTolerance={onTargetTolerance}
+                      units={units}
+                    />
+                  ) : isMeasurement ? (
+                    <MeasurementDayPreviewContent
+                      metric={measurementMetric}
+                      dateKey={dayPanelDate}
+                      entry={measurementDayEntry}
+                      previousDelta={measurementDayDelta}
+                      units={units}
+                    />
+                  ) : (
+                    <TrackerDayPreviewContent
+                      dayPanelDate={dayPanelDate}
+                      todayStr={todayStr}
+                      hasDayData={hasDayData}
+                      dayEntryCount={dayEntryCount}
+                      dayMacros={dayMacros}
+                      dayTargetVerdict={dayTargetVerdict}
+                      units={units}
+                    />
+                  )}
+                </div>
+              </motion.button>
+
+              {/* Month summary surface (hidden while a day is previewed) */}
+              <motion.div
+                initial={false}
+                animate={{
+                  opacity: activePreviewDate ? 0 : 1,
+                  y: reducedMotion ? 0 : activePreviewDate ? -8 : 0,
+                }}
+                transition={{ duration: reducedMotion ? 0 : 0.16 }}
+                aria-hidden={Boolean(activePreviewDate)}
+                className={`row-start-1 col-start-1 overflow-hidden bg-surface-highlight/40 rounded-xl border border-border ${
+                  isMeasurement ? 'p-2.5' : 'p-3'
+                } ${activePreviewDate ? 'pointer-events-none' : ''}`}
+              >
+                <div ref={monthRefreshRef} className="h-full flex flex-col">
+                  {isLedger ? (
+                    <LedgerMonthSummaryContent
+                      monthNames={MONTH_NAMES}
+                      currentMonth={currentMonth}
+                      currentYear={currentYear}
+                      monthSummary={monthTargetSummary}
+                      showBodyFat={showBodyFat}
+                      units={units}
+                    />
+                  ) : isMeasurement ? (
+                    <MeasurementMonthSummaryContent
+                      metric={measurementMetric}
+                      monthNames={MONTH_NAMES}
+                      currentMonth={currentMonth}
+                      currentYear={currentYear}
+                      monthStats={measurementMonthStats}
+                      nearestMonths={measurementNearestMonths}
+                      units={units}
+                      onJumpToMonth={handleJumpToMonth}
+                      onOpenMonthList={handleOpenMonthListFromSummary}
+                    />
+                  ) : (
+                    <TrackerMonthSummaryContent
+                      monthNames={MONTH_NAMES}
+                      currentMonth={currentMonth}
+                      currentYear={currentYear}
+                      monthTargetSummary={monthTargetSummary}
+                      monthlyInsights={trackerMonthlyInsights}
+                      units={units}
+                    />
+                  )}
+                </div>
+              </motion.div>
             </div>
           </motion.div>
+
+          <AnimatePresence initial={false}>
+            {showListView && listDescriptor && (
+              <motion.div
+                key="calendar-list-pane"
+                initial={{ opacity: 0, x: reducedMotion ? 0 : 14 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: reducedMotion ? 0 : 14 }}
+                transition={{
+                  duration: reducedMotion ? 0 : 0.2,
+                  ease: VIEW_TRANSITION_EASE,
+                }}
+                className="absolute inset-0 flex flex-col"
+              >
+                <CalendarListView
+                  items={listDescriptor.items}
+                  currentYear={currentYear}
+                  currentMonth={currentMonth}
+                  monthNames={MONTH_NAMES}
+                  scope={listScope}
+                  onScopeChange={setListScope}
+                  filterSlot={listDescriptor.filterSlot}
+                  renderRow={listDescriptor.renderRow}
+                  onRowClick={listDescriptor.onRowClick}
+                  getRowAriaLabel={listDescriptor.getRowAriaLabel}
+                  emptyMessage={listDescriptor.emptyMessage}
+                  heightClassName="h-full"
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
         {/* Close Button */}
         <motion.button
           type="button"
           onClick={onClose}
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.98 }}
+          whileHover={reducedMotion ? undefined : { scale: 1.02 }}
+          whileTap={reducedMotion ? undefined : { scale: 0.98 }}
           className="w-full mt-5 px-4 py-3 bg-surface-highlight md:hover:bg-surface text-foreground rounded-lg font-semibold transition-colors focus-ring"
         >
           Close

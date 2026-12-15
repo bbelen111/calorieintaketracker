@@ -25,6 +25,9 @@ export const DateInput = ({
   min,
   max,
   placeholder = 'Select date',
+  markedDates = null,
+  markedLegendLabel = 'Logged',
+  onEditExistingDate = null,
 }) => {
   const modal = useAnimatedModal();
 
@@ -55,6 +58,9 @@ export const DateInput = ({
         onSelect={handleSelect}
         minDate={min}
         maxDate={max}
+        markedDates={markedDates}
+        markedLegendLabel={markedLegendLabel}
+        onEditExistingDate={onEditExistingDate}
       />
     </>
   );

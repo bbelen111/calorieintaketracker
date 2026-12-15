@@ -41,6 +41,7 @@ export const CalendarMonthHeader = ({
   currentYear,
   yearRange,
   monthNames = DEFAULT_MONTH_NAMES,
+  monthCounts = null,
   slideDirection = 0,
   canGoNextMonth = true,
   maxYear = null,
@@ -351,6 +352,8 @@ export const CalendarMonthHeader = ({
                           maxMonth != null &&
                           index > maxMonth));
                     const isCurrent = index === currentMonth;
+                    const monthCount =
+                      monthCounts != null ? (monthCounts[index] ?? 0) : null;
                     return (
                       <button
                         key={month}
@@ -362,7 +365,11 @@ export const CalendarMonthHeader = ({
                           onSelectMonth?.(index);
                           closePicker();
                         }}
-                        className={`py-2.5 rounded-lg text-xs font-semibold border transition-colors focus-ring whitespace-nowrap ${
+                        className={`py-2.5 px-2 rounded-lg text-xs font-semibold border transition-colors focus-ring whitespace-nowrap ${
+                          monthCount != null
+                            ? 'flex items-center justify-between gap-1.5'
+                            : ''
+                        } ${
                           isFutureMonth
                             ? 'bg-surface-highlight/25 border-border/40 text-muted/45 cursor-default'
                             : isCurrent
@@ -370,7 +377,23 @@ export const CalendarMonthHeader = ({
                               : 'bg-surface-highlight/65 border-border/60 text-foreground pressable-inline md:hover:bg-surface-highlight'
                         }`}
                       >
-                        {month.slice(0, 3)}
+                        <span>{month.slice(0, 3)}</span>
+                        {monthCount != null && !isFutureMonth && (
+                          <>
+                            {' '}
+                            <span
+                              className={`tabular text-[11px] ${
+                                isCurrent
+                                  ? 'text-primary-foreground/90'
+                                  : monthCount > 0
+                                    ? 'text-accent-blue'
+                                    : 'text-muted/65'
+                              }`}
+                            >
+                              {monthCount}
+                            </span>
+                          </>
+                        )}
                       </button>
                     );
                   })}

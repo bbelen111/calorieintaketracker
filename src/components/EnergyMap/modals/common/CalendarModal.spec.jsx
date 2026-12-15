@@ -833,3 +833,312 @@ describe('CalendarModal unified Option 1 behavior', () => {
     expect(ledgerClose.parentElement).toHaveClass('p-5');
   });
 });
+
+const WEIGHT_ENTRIES = [
+  { date: '2026-01-10', weight: 76.0 },
+  { date: '2026-03-01', weight: 74.8 },
+  { date: '2026-03-05', weight: 74.3 },
+];
+
+const HEART_RATE_ENTRIES = [
+  { date: '2026-03-01', restingHr: 56, restingHrMethod: 'manual', avgHr: 70 },
+  {
+    date: '2026-03-02',
+    restingHr: 55,
+    restingHrMethod: 'device',
+    avgHr: 68,
+    maxHr: 145,
+  },
+  {
+    date: '2026-03-03',
+    restingHr: null,
+    restingHrMethod: null,
+    avgHr: 72,
+    maxHr: 158,
+  },
+];
+
+const renderMeasurementModal = (props = {}) =>
+  render(
+    <CalendarModal
+      mode="measurement"
+      isOpen
+      isClosing={false}
+      onClose={vi.fn()}
+      currentMonth={2}
+      currentYear={2026}
+      onMonthChange={vi.fn()}
+      measurementMetric="weight"
+      measurementEntries={WEIGHT_ENTRIES}
+      onEditMeasurement={vi.fn()}
+      onAddMeasurement={vi.fn()}
+      {...props}
+    />
+  );
+
+describe('CalendarModal - measurement mode & Cal/List system', () => {
+  beforeEach(() => {
+    MotionGlobalConfig.skipAnimations = true;
+  });
+
+  afterEach(() => {
+    MotionGlobalConfig.skipAnimations = false;
+  });
+
+  it('defaults to Calendar view, remembers/notifies Cal <-> List switches, and respects activeViewTab', () => {
+    const onViewTabChange = vi.fn();
+    const { rerender } = renderMeasurementModal({ onViewTabChange });
+
+    expect(screen.getByText('Weight History')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Calendar view' })
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'List view' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'List view' }));
+    expect(onViewTabChange).toHaveBeenCalledWith('list');
+
+    rerender(
+      <CalendarModal
+        mode="measurement"
+        isOpen
+        isClosing={false}
+        onClose={vi.fn()}
+        currentMonth={2}
+        currentYear={2026}
+        onMonthChange={vi.fn()}
+        measurementMetric="weight"
+        measurementEntries={WEIGHT_ENTRIES}
+        activeViewTab="list"
+        onViewTabChange={onViewTabChange}
+        onEditMeasurement={vi.fn()}
+        onAddMeasurement={vi.fn()}
+      />
+    );
+
+    expect(screen.getByRole('button', { name: 'List view' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(screen.getByRole('button', { name: 'All (3)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mar (2)' })).toBeInTheDocument();
+  });
+
+  it('renders complete legends including Selected and Empty for Weight and Heart Rate', () => {
+    const { unmount } = renderMeasurementModal({ measurementMetric: 'weight' });
+    expect(screen.getAllByText('Logged').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Selected')).toBeInTheDocument();
+    expect(screen.getByText('Empty')).toBeInTheDocument();
+    unmount();
+
+    renderMeasurementModal({
+      measurementMetric: 'heartRate',
+      measurementEntries: HEART_RATE_ENTRIES,
+    });
+    expect(screen.getByText('Manual')).toBeInTheDocument();
+    expect(screen.getByText('Watch')).toBeInTheDocument();
+    expect(screen.getByText('Estimated')).toBeInTheDocument();
+    expect(screen.getByText('Selected')).toBeInTheDocument();
+    expect(screen.getByText('Empty')).toBeInTheDocument();
+  });
+
+  it('displays per-month entry counts in the month dropdown and quick-jumps from empty months', () => {
+    const onMonthChange = vi.fn();
+    // February 2026 (month 1) is empty between Jan (1) and Mar (2)
+    renderMeasurementModal({
+      currentMonth: 1,
+      currentYear: 2026,
+      onMonthChange,
+    });
+
+    expect(screen.getByText('No entries in February 2026')).toBeInTheDocument();
+    const prevJump = screen.getByRole('button', { name: '← Jan (1)' });
+    const nextJump = screen.getByRole('button', { name: 'Mar (2) →' });
+
+    fireEvent.click(prevJump);
+    expect(onMonthChange).toHaveBeenCalledWith(0, 2026);
+    fireEvent.click(nextJump);
+    expect(onMonthChange).toHaveBeenCalledWith(2, 2026);
+
+    // Month dropdown displays counts
+    fireEvent.click(screen.getByRole('button', { name: 'February' }));
+    const janBtn = screen.getByRole('button', { name: /^Jan \d+$/ });
+    const febBtn = screen.getByRole('button', { name: /^Feb \d+$/ });
+    const marBtn = screen.getByRole('button', { name: /^Mar \d+$/ });
+    expect(within(janBtn).getByText('1')).toBeInTheDocument();
+    expect(within(febBtn).getByText('0')).toBeInTheDocument();
+    expect(within(marBtn).getByText('2')).toBeInTheDocument();
+  });
+
+  it('previews logged and empty Weight days and routes edits and adds accurately', () => {
+    const onEditMeasurement = vi.fn();
+    const onAddMeasurement = vi.fn();
+    renderMeasurementModal({ onEditMeasurement, onAddMeasurement });
+
+    // Logged day: 2026-03-05 (74.3 kg, -0.5 kg vs prev)
+    const loggedCell = screen
+      .getAllByRole('button')
+      .find((b) => b.getAttribute('data-measurement-date') === '2026-03-05');
+    fireEvent.click(loggedCell);
+
+    expect(screen.getByText('74.3 kg')).toBeInTheDocument();
+    expect(screen.getByText('-0.5 kg vs prev')).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', { name: /Edit weight entry for/ })
+    );
+    expect(onEditMeasurement).toHaveBeenCalledWith({
+      date: '2026-03-05',
+      weight: 74.3,
+    });
+
+    // Empty day: 2026-03-04
+    const emptyCell = screen
+      .getAllByRole('button')
+      .find((b) => b.getAttribute('data-measurement-date') === '2026-03-04');
+    fireEvent.click(emptyCell);
+
+    expect(screen.getByText('No weight entry logged')).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', { name: /Log weight entry for/ })
+    );
+    expect(onAddMeasurement).toHaveBeenCalledWith('2026-03-04');
+  });
+
+  it('handles Heart Rate manual edit vs watch/daily-only override and All/Manual list filter', () => {
+    const onEditMeasurement = vi.fn();
+    const onAddMeasurement = vi.fn();
+    renderMeasurementModal({
+      measurementMetric: 'heartRate',
+      measurementEntries: HEART_RATE_ENTRIES,
+      activeViewTab: 'list',
+      onEditMeasurement,
+      onAddMeasurement,
+    });
+
+    // All 3 rows visible initially
+    expect(
+      screen.getByRole('button', { name: 'resting reading on 2026-03-01' })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'resting reading on 2026-03-02' })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'resting reading on 2026-03-03' })
+    ).toBeInTheDocument();
+
+    // Tapping manual row -> onEditMeasurement(dateKey)
+    fireEvent.click(
+      screen.getByRole('button', { name: 'resting reading on 2026-03-01' })
+    );
+    expect(onEditMeasurement).toHaveBeenCalledWith('2026-03-01');
+
+    // Tapping device row -> onAddMeasurement(dateKey) (override)
+    fireEvent.click(
+      screen.getByRole('button', { name: 'resting reading on 2026-03-02' })
+    );
+    expect(onAddMeasurement).toHaveBeenCalledWith('2026-03-02');
+
+    // Tapping daily-only row (restingHr: null) -> onAddMeasurement(dateKey)
+    fireEvent.click(
+      screen.getByRole('button', { name: 'resting reading on 2026-03-03' })
+    );
+    expect(onAddMeasurement).toHaveBeenCalledWith('2026-03-03');
+
+    // Filter to Manual only
+    fireEvent.click(screen.getByRole('button', { name: 'Manual' }));
+    expect(
+      screen.getByRole('button', { name: 'resting reading on 2026-03-01' })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'resting reading on 2026-03-02' })
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'resting reading on 2026-03-03' })
+    ).toBeNull();
+  });
+
+  it('switches list scope between All and current month', () => {
+    renderMeasurementModal({ activeViewTab: 'list' });
+
+    expect(
+      screen.getByRole('button', { name: 'weight entry on 2026-01-10' })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'weight entry on 2026-03-05' })
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mar (2)' }));
+    expect(
+      screen.queryByRole('button', { name: 'weight entry on 2026-01-10' })
+    ).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'weight entry on 2026-03-05' })
+    ).toBeInTheDocument();
+  });
+
+  it('locks layout dimensions across Cal/List switches with stacked header action and fixed-height bottom panel', () => {
+    const { rerender } = renderMeasurementModal({
+      activeViewTab: 'calendar',
+    });
+
+    const todayBtn = screen.getByRole('button', {
+      name: 'Jump to current month',
+    });
+    const addBtnHidden = document.body.querySelector(
+      'button[aria-label="Add weight entry"]'
+    );
+    expect(todayBtn).toHaveAttribute('aria-hidden', 'false');
+    expect(todayBtn).toHaveAttribute('tabindex', '0');
+    expect(addBtnHidden).toHaveAttribute('aria-hidden', 'true');
+    expect(addBtnHidden).toHaveAttribute('tabindex', '-1');
+    expect(todayBtn.parentElement).toHaveClass('grid');
+    expect(document.body.querySelector('.h-\\[104px\\]')).toBeInTheDocument();
+
+    const loggedCell = document.body.querySelector(
+      '[data-measurement-date="2026-03-05"]'
+    );
+    const loggedDot = loggedCell?.querySelector('span[aria-hidden="true"]');
+    expect(loggedDot).toHaveClass('absolute', 'top-1', 'right-1');
+
+    rerender(
+      <CalendarModal
+        mode="measurement"
+        isOpen
+        isClosing={false}
+        onClose={vi.fn()}
+        currentMonth={2}
+        currentYear={2026}
+        onMonthChange={vi.fn()}
+        measurementMetric="weight"
+        measurementEntries={WEIGHT_ENTRIES}
+        activeViewTab="list"
+        onViewTabChange={vi.fn()}
+        onEditMeasurement={vi.fn()}
+        onAddMeasurement={vi.fn()}
+      />
+    );
+
+    const addBtnVisible = screen.getByRole('button', {
+      name: 'Add weight entry',
+    });
+    const todayBtnHidden = document.body.querySelector(
+      'button[aria-label="Jump to current month"]'
+    );
+    expect(addBtnVisible).toHaveAttribute('aria-hidden', 'false');
+    expect(addBtnVisible).toHaveAttribute('tabindex', '0');
+    expect(todayBtnHidden).toHaveAttribute('aria-hidden', 'true');
+    expect(todayBtnHidden).toHaveAttribute('tabindex', '-1');
+
+    // Calendar pane stays mounted in flow with aria-hidden to hold exact modal height
+    const hiddenCalendarPane = document.body.querySelector(
+      'div[aria-hidden="true"]'
+    );
+    expect(hiddenCalendarPane).toBeInTheDocument();
+    expect(
+      screen.getByRole('group', { name: 'List date scope' })
+    ).toBeInTheDocument();
+  });
+});

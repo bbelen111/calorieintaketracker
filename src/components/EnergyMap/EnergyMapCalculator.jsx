@@ -133,7 +133,8 @@ import {
   clampWeight,
   normalizeDateKey,
 } from '../../utils/measurements/weight';
-import { clampBodyFat } from '../../utils/measurements/bodyFat';
+import { clampBodyFat, formatBodyFat } from '../../utils/measurements/bodyFat';
+import { normalizeCalendarViewTab } from '../../utils/visuals/calendarList';
 import { exportPhaseAsCSV, exportPhaseAsJSON } from '../../utils/export';
 import { describeFullExportSummary } from '../../utils/data/fullExport';
 import {
@@ -994,6 +995,8 @@ export const EnergyMapCalculator = () => {
   const dailyLogModal = useAnimatedModal();
   const calendarModal = useAnimatedModal();
   const [calendarModalMode, setCalendarModalMode] = useState('tracker');
+  const [measurementHistoryMetric, setMeasurementHistoryMetric] =
+    useState('weight');
   const { open: openCalendarModal } = calendarModal;
   const openTrackerCalendar = useCallback(() => {
     setCalendarModalMode('tracker');
@@ -1004,6 +1007,47 @@ export const EnergyMapCalculator = () => {
     setCalendarModalMode('ledger');
     openCalendarModal();
   }, [openCalendarModal]);
+  const openMeasurementHistory = useCallback(
+    (metric) => {
+      const storeState = useEnergyMapStore.getState();
+      const entriesForMetric =
+        metric === 'bodyFat'
+          ? (storeState.bodyFatEntries ?? [])
+          : metric === 'heartRate'
+            ? (storeState.heartRateEntries ?? [])
+            : (storeState.weightEntries ?? []);
+      const latestDateKey =
+        normalizeDateKey(entriesForMetric.at(-1)?.date) ?? getTodayDateKey();
+      const [yearStr, monthStr] = latestDateKey.split('-');
+      const parsedYear = Number(yearStr);
+      const parsedMonth = Number(monthStr) - 1;
+      if (
+        Number.isInteger(parsedYear) &&
+        Number.isInteger(parsedMonth) &&
+        parsedMonth >= 0 &&
+        parsedMonth <= 11
+      ) {
+        setCalendarYear(parsedYear);
+        setCalendarMonth(parsedMonth);
+      }
+      setMeasurementHistoryMetric(metric);
+      setCalendarModalMode('measurement');
+      openCalendarModal();
+    },
+    [openCalendarModal]
+  );
+  const openWeightHistory = useCallback(
+    () => openMeasurementHistory('weight'),
+    [openMeasurementHistory]
+  );
+  const openBodyFatHistory = useCallback(
+    () => openMeasurementHistory('bodyFat'),
+    [openMeasurementHistory]
+  );
+  const openHeartRateHistory = useCallback(
+    () => openMeasurementHistory('heartRate'),
+    [openMeasurementHistory]
+  );
   const trackerCalendarHandle = useMemo(
     () => ({ open: openTrackerCalendar }),
     [openTrackerCalendar]
@@ -1226,8 +1270,9 @@ export const EnergyMapCalculator = () => {
       vo2MaxPickerModal,
       heartRateZonesInfoModal,
       restingHeartRateEntryModal,
+      bodyFatEntryModal,
+      weightEntryModal,
       liveHeartRateModal,
-      heartRateTrackerModal,
       // Detail sits above the calendar when both are open: close it first.
       dayLedgerModal,
       foodPortionModal,
@@ -1237,6 +1282,7 @@ export const EnergyMapCalculator = () => {
       mealTypePickerModal,
       calorieStatsTrackerModal,
       calendarModal,
+      heartRateTrackerModal,
       dailyLogModal,
       templatePickerModal,
       phaseCreationModal,
@@ -1267,9 +1313,7 @@ export const EnergyMapCalculator = () => {
       dailyActivityCustomModal,
       dailyActivityEditorModal,
       dailyNeatOverrideModal,
-      bodyFatEntryModal,
       bodyFatTrackerModal,
-      weightEntryModal,
       weightTrackerModal,
       heightModal,
       ageModal,
@@ -1865,6 +1909,56 @@ export const EnergyMapCalculator = () => {
     [openEditBodyFatEntryModal]
   );
 
+  const weightMarkedDates = useMemo(() => {
+    const map = new Map();
+    weightEntries.forEach((entry) => {
+      if (entry?.date && Number.isFinite(Number(entry.weight))) {
+        map.set(entry.date, units.bodyWeight.format(entry.weight));
+      }
+    });
+    return map;
+  }, [units.bodyWeight, weightEntries]);
+
+  const bodyFatMarkedDates = useMemo(() => {
+    const map = new Map();
+    bodyFatEntries.forEach((entry) => {
+      if (entry?.date && Number.isFinite(Number(entry.bodyFat))) {
+        map.set(entry.date, `${formatBodyFat(entry.bodyFat)}%`);
+      }
+    });
+    return map;
+  }, [bodyFatEntries]);
+
+  const heartRateMarkedDates = useMemo(() => {
+    const map = new Map();
+    (userData.heartRateEntries ?? []).forEach((entry) => {
+      if (entry?.date && entry.restingHr != null) {
+        map.set(entry.date, `${Math.round(entry.restingHr)} bpm`);
+      }
+    });
+    return map;
+  }, [userData.heartRateEntries]);
+
+  const handleEditExistingWeightDate = useCallback(
+    (dateStr) => {
+      const existing = weightEntries.find((entry) => entry?.date === dateStr);
+      if (existing) {
+        openEditWeightEntryModal(existing);
+      }
+    },
+    [openEditWeightEntryModal, weightEntries]
+  );
+
+  const handleEditExistingBodyFatDate = useCallback(
+    (dateStr) => {
+      const existing = bodyFatEntries.find((entry) => entry?.date === dateStr);
+      if (existing) {
+        openEditBodyFatEntryModal(existing);
+      }
+    },
+    [bodyFatEntries, openEditBodyFatEntryModal]
+  );
+
   const handleWeightEntryDateChange = useCallback((value) => {
     setWeightEntryDraft((prev) => ({ ...prev, date: value }));
     setWeightEntryError('');
@@ -2397,6 +2491,49 @@ export const EnergyMapCalculator = () => {
   const editRestingHeartRateEntry = useCallback(
     (dateKey) => openRestingHeartRateDraft(dateKey, true),
     [openRestingHeartRateDraft]
+  );
+
+  const handleEditExistingHeartRateDate = useCallback(
+    (dateStr) => {
+      openRestingHeartRateDraft(dateStr, true);
+    },
+    [openRestingHeartRateDraft]
+  );
+
+  const handleEditMeasurementFromCalendar = useCallback(
+    (entryOrDate) => {
+      if (measurementHistoryMetric === 'bodyFat') {
+        openEditBodyFatEntryModal(entryOrDate);
+      } else if (measurementHistoryMetric === 'heartRate') {
+        editRestingHeartRateEntry(entryOrDate);
+      } else {
+        openEditWeightEntryModal(entryOrDate);
+      }
+    },
+    [
+      editRestingHeartRateEntry,
+      measurementHistoryMetric,
+      openEditBodyFatEntryModal,
+      openEditWeightEntryModal,
+    ]
+  );
+
+  const handleAddMeasurementFromCalendar = useCallback(
+    (dateKey) => {
+      if (measurementHistoryMetric === 'bodyFat') {
+        openAddBodyFatEntryModal(dateKey);
+      } else if (measurementHistoryMetric === 'heartRate') {
+        openRestingHeartRateEntry(dateKey);
+      } else {
+        openAddWeightEntryModal(dateKey);
+      }
+    },
+    [
+      measurementHistoryMetric,
+      openAddBodyFatEntryModal,
+      openAddWeightEntryModal,
+      openRestingHeartRateEntry,
+    ]
   );
 
   // `nextBpm` is the entry modal's live wheel value (the draft relays on a
@@ -5885,6 +6022,7 @@ export const EnergyMapCalculator = () => {
             onClose={closeWeightTracker}
             onAddEntry={openAddWeightEntryModal}
             onEditEntry={handleWeightEntryFromListEdit}
+            onOpenHistory={openWeightHistory}
             canSwitchToBodyFat={userData.bodyFatTrackingEnabled}
             onSwitchToBodyFat={handleSwitchToBodyFat}
             fadeIn={trackerFadeIn.weight}
@@ -5904,6 +6042,7 @@ export const EnergyMapCalculator = () => {
               onClose={closeBodyFatTracker}
               onAddEntry={openAddBodyFatEntryModal}
               onEditEntry={handleBodyFatEntryFromListEdit}
+              onOpenHistory={openBodyFatHistory}
               onSwitchToWeight={handleSwitchToWeight}
               fadeIn={trackerFadeIn.bodyFat}
             />
@@ -6089,6 +6228,8 @@ export const EnergyMapCalculator = () => {
         weight={weightEntryDraft.weight}
         canDelete={weightEntries.length > 1}
         isDateLocked={isWeightDateLocked}
+        markedDates={weightMarkedDates}
+        onEditExistingDate={handleEditExistingWeightDate}
         error={weightEntryError}
         onDateChange={handleWeightEntryDateChange}
         onWeightChange={handleWeightEntryWeightChange}
@@ -6108,6 +6249,8 @@ export const EnergyMapCalculator = () => {
           bodyFat={bodyFatEntryDraft.bodyFat}
           canDelete={bodyFatEntries.length > 1}
           isDateLocked={isBodyFatDateLocked}
+          markedDates={bodyFatMarkedDates}
+          onEditExistingDate={handleEditExistingBodyFatDate}
           error={bodyFatEntryError}
           onDateChange={handleBodyFatEntryDateChange}
           onBodyFatChange={handleBodyFatEntryBodyFatChange}
@@ -6198,6 +6341,7 @@ export const EnergyMapCalculator = () => {
             onClose={heartRateTrackerModal.requestClose}
             onAddReading={openRestingHeartRateEntry}
             onEditReading={editRestingHeartRateEntry}
+            onOpenHistory={openHeartRateHistory}
             onOpenZonesInfo={heartRateZonesInfoModal.open}
           />
         </Suspense>
@@ -6213,6 +6357,8 @@ export const EnergyMapCalculator = () => {
           date={restingHeartRateEntry.date}
           bpm={restingHeartRateEntry.bpm}
           entries={userData.heartRateEntries}
+          markedDates={heartRateMarkedDates}
+          onEditExistingDate={handleEditExistingHeartRateDate}
           error={restingHeartRateEntry.error}
           onDateChange={handleRestingHeartRateDateChange}
           onBpmChange={handleRestingHeartRateBpmChange}
@@ -6612,6 +6758,13 @@ export const EnergyMapCalculator = () => {
                 ? dayLedgerSelectedDate
                 : trackerSelectedDate
             }
+            activeViewTab={userData.calendarViewTab}
+            onViewTabChange={(tab) =>
+              handleUserDataChange(
+                'calendarViewTab',
+                normalizeCalendarViewTab(tab)
+              )
+            }
             onSelectDate={handleSelectTrackerDate}
             onOpenStats={openCalorieStatsTracker}
             nutritionData={nutritionData}
@@ -6621,6 +6774,16 @@ export const EnergyMapCalculator = () => {
             bodyFatTrackingEnabled={userData.bodyFatTrackingEnabled}
             onSelectDay={handleDayLedgerSelectDay}
             onOpenDayDetail={handleOpenDayLedgerDetail}
+            measurementMetric={measurementHistoryMetric}
+            measurementEntries={
+              measurementHistoryMetric === 'bodyFat'
+                ? bodyFatEntries
+                : measurementHistoryMetric === 'heartRate'
+                  ? (userData.heartRateEntries ?? [])
+                  : weightEntries
+            }
+            onEditMeasurement={handleEditMeasurementFromCalendar}
+            onAddMeasurement={handleAddMeasurementFromCalendar}
           />
         </Suspense>
       )}

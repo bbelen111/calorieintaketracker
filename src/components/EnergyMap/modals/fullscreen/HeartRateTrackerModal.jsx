@@ -8,6 +8,7 @@ import React, {
 import {
   ChevronDown,
   HeartPulse,
+  History,
   Info,
   Plus,
   RefreshCw,
@@ -139,6 +140,7 @@ export const HeartRateTrackerModal = ({
   onClose,
   onAddReading,
   onEditReading,
+  onOpenHistory,
   onOpenZonesInfo,
 }) => {
   const { heartRateEntries, heartRateProfile } = useEnergyMapStore(
@@ -441,11 +443,16 @@ export const HeartRateTrackerModal = ({
   // status text left-aligned, refresh/connect pinned to the right edge, instead
   // of a right-hugging cluster with dead space on its left.
   const showLogButton = hasAnyData && !isMonthMode;
+  const showHistoryButton =
+    hasAnyData &&
+    heartRateEntries.length > 0 &&
+    typeof onOpenHistory === 'function';
+  const showLeftAction = showLogButton || showHistoryButton;
   const syncControl =
     sync.status === HealthConnectStatus.UNAVAILABLE ? null : (
       <div
         className={`flex min-w-0 items-center gap-2 text-[11px] text-muted ${
-          showLogButton ? 'ml-auto' : 'flex-1'
+          showLeftAction ? 'ml-auto' : 'flex-1'
         }`}
       >
         {sync.status === HealthConnectStatus.CONNECTED ? (
@@ -712,17 +719,31 @@ export const HeartRateTrackerModal = ({
               </div>
             </div>
 
-            {/* Log resting + sync status (log hidden in 12m mode, like the other trackers) */}
-            {showLogButton || syncControl ? (
-              <div className="sticky top-0 z-10 px-4 py-2 bg-surface border-b border-border shrink-0 flex items-center gap-3">
+            {/* Log resting + History + sync status */}
+            {showLeftAction || syncControl ? (
+              <div className="sticky top-0 z-10 px-4 py-2 bg-surface border-b border-border shrink-0 flex items-center gap-2 flex-wrap">
                 {showLogButton && (
                   <button
                     type="button"
                     onClick={() => onAddReading?.(todayKey)}
-                    className="shrink-0 px-4 py-1.5 md:px-4 md:py-2.5 rounded-xl border-2 bg-accent-blue border-accent-blue/70 text-primary-foreground transition-all font-semibold text-sm md:hover:brightness-110 press-feedback focus-ring flex justify-center items-center"
+                    className="shrink-0 px-3.5 py-1.5 md:px-4 md:py-2.5 rounded-xl border-2 bg-accent-blue border-accent-blue/70 text-primary-foreground transition-all font-semibold text-sm md:hover:brightness-110 press-feedback focus-ring flex justify-center items-center"
                   >
                     <Plus size={16} className="mr-1" />
                     Log resting
+                  </button>
+                )}
+                {showHistoryButton && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenHistory?.()}
+                    aria-label={`History (${heartRateEntries.length})`}
+                    className="shrink-0 px-3 py-1.5 md:px-3.5 md:py-2.5 rounded-xl border border-border bg-surface-highlight text-foreground transition-all font-semibold text-sm md:hover:border-accent-blue/60 press-feedback focus-ring inline-flex justify-center items-center gap-1.5"
+                  >
+                    <History size={16} aria-hidden="true" />
+                    <span>History</span>
+                    <span className="text-muted text-xs tabular-nums">
+                      ({heartRateEntries.length})
+                    </span>
                   </button>
                 )}
                 {syncControl}

@@ -28,6 +28,9 @@ const DAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
  *  - onSelect(dateStr) — called with 'YYYY-MM-DD' when a day is tapped
  *  - minDate — optional 'YYYY-MM-DD' lower bound
  *  - maxDate — optional 'YYYY-MM-DD' upper bound
+ *  - markedDates — optional Set/Map/Array of 'YYYY-MM-DD' strings (Map values = optional labels)
+ *  - markedLegendLabel — optional legend label for marked days (default 'Logged')
+ *  - onEditExistingDate — optional (dateStr) => void; when set, tapping a marked date offers "Edit existing" vs "Pick anyway"
  */
 export const DatePickerModal = ({
   isOpen,
@@ -37,6 +40,9 @@ export const DatePickerModal = ({
   onSelect,
   minDate,
   maxDate,
+  markedDates = null,
+  markedLegendLabel = 'Logged',
+  onEditExistingDate = null,
 }) => {
   // Determine initial month view from selectedDate or today
   const initialDate = selectedDate
@@ -45,6 +51,39 @@ export const DatePickerModal = ({
 
   const [viewYear, setViewYear] = useState(initialDate.getFullYear());
   const [viewMonth, setViewMonth] = useState(initialDate.getMonth());
+  const [conflictDate, setConflictDate] = useState(null);
+  const [wasOpen, setWasOpen] = useState(isOpen);
+
+  if (wasOpen !== isOpen) {
+    setWasOpen(isOpen);
+    if (!isOpen && conflictDate !== null) {
+      setConflictDate(null);
+    }
+  }
+
+  const normalizedMarks = useMemo(() => {
+    if (!markedDates) return null;
+    if (markedDates instanceof Map) return markedDates;
+    if (markedDates instanceof Set) {
+      return new Map(Array.from(markedDates, (date) => [date, null]));
+    }
+    if (Array.isArray(markedDates)) {
+      return new Map(markedDates.map((date) => [date, null]));
+    }
+    return null;
+  }, [markedDates]);
+
+  const monthMarkedCount = useMemo(() => {
+    if (!normalizedMarks) return 0;
+    const ym = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}`;
+    let count = 0;
+    normalizedMarks.forEach((_, dateKey) => {
+      if (typeof dateKey === 'string' && dateKey.startsWith(ym)) {
+        count += 1;
+      }
+    });
+    return count;
+  }, [normalizedMarks, viewMonth, viewYear]);
 
   // Build 42-cell calendar grid (6 weeks)
   const calendarDays = useMemo(() => {
@@ -100,6 +139,7 @@ export const DatePickerModal = ({
   );
 
   const goToPrevMonth = () => {
+    setConflictDate(null);
     setViewMonth((m) => {
       if (m === 0) {
         setViewYear((y) => y - 1);
@@ -110,6 +150,7 @@ export const DatePickerModal = ({
   };
 
   const goToNextMonth = () => {
+    setConflictDate(null);
     setViewMonth((m) => {
       if (m === 11) {
         setViewYear((y) => y + 1);
@@ -121,6 +162,7 @@ export const DatePickerModal = ({
 
   const goToToday = () => {
     const t = new Date();
+    setConflictDate(null);
     setViewYear(t.getFullYear());
     setViewMonth(t.getMonth());
   };
@@ -128,6 +170,14 @@ export const DatePickerModal = ({
   const handleSelect = (cell) => {
     const dateStr = toDateStr(cell);
     if (isDisabled(dateStr)) return;
+    if (
+      normalizedMarks?.has(dateStr) &&
+      typeof onEditExistingDate === 'function'
+    ) {
+      setConflictDate(dateStr);
+      return;
+    }
+    setConflictDate(null);
     onSelect(dateStr);
   };
 
@@ -151,10 +201,17 @@ export const DatePickerModal = ({
         <button
           type="button"
           onClick={goToToday}
-          className="text-foreground font-bold text-base md:hover:text-accent-blue transition-colors focus-ring rounded-sm px-2 py-1"
+          className="text-center rounded-sm px-2 py-1 md:hover:text-accent-blue transition-colors focus-ring"
           aria-label="Go to today"
         >
-          {MONTH_NAMES[viewMonth]} {viewYear}
+          <span className="text-foreground font-bold text-base block leading-tight">
+            {MONTH_NAMES[viewMonth]} {viewYear}
+          </span>
+          {normalizedMarks && (
+            <span className="text-muted text-[11px] font-medium block mt-0.5 tabular">
+              {monthMarkedCount} logged in {MONTH_NAMES[viewMonth].slice(0, 3)}
+            </span>
+          )}
         </button>
 
         <button
@@ -188,9 +245,10 @@ export const DatePickerModal = ({
           const isSelected = dateStr === selectedDate;
           const isToday = dateStr === todayStr;
           const disabled = cell.ghost || isDisabled(dateStr);
+          const isMarked = !disabled && Boolean(normalizedMarks?.has(dateStr));
 
           let cellClass =
-            'aspect-square flex items-center justify-center rounded-lg text-sm font-medium transition-colors';
+            'aspect-square flex flex-col items-center justify-center rounded-lg text-sm font-medium transition-colors';
 
           if (disabled) {
             cellClass += ' text-muted/30 cursor-default';
@@ -200,6 +258,9 @@ export const DatePickerModal = ({
           } else if (isToday) {
             cellClass +=
               ' border-2 border-accent-blue text-accent-blue font-bold md:hover:bg-accent-blue/10';
+          } else if (isMarked) {
+            cellClass +=
+              ' bg-accent-blue/10 text-foreground font-semibold md:hover:bg-accent-blue/20';
           } else {
             cellClass +=
               ' text-foreground md:hover:bg-surface-highlight active:bg-surface-highlight';
@@ -212,14 +273,81 @@ export const DatePickerModal = ({
               disabled={disabled}
               onClick={() => !disabled && handleSelect(cell)}
               className={cellClass}
-              aria-label={dateStr}
+              aria-label={isMarked ? `${dateStr} (logged)` : dateStr}
               aria-selected={isSelected}
             >
-              {cell.day}
+              <span className="leading-none">{cell.day}</span>
+              {normalizedMarks && !disabled && (
+                <span
+                  aria-hidden="true"
+                  className={`mt-1 w-1.5 h-1.5 rounded-full ${
+                    isMarked
+                      ? isSelected
+                        ? 'bg-primary-foreground'
+                        : 'bg-accent-blue'
+                      : 'bg-transparent'
+                  }`}
+                />
+              )}
             </button>
           );
         })}
       </div>
+
+      {normalizedMarks && (
+        <>
+          <div className="flex items-center justify-center gap-3 pt-3 mt-3 border-t border-border text-[11px] text-muted flex-wrap">
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-accent-blue" />
+              {markedLegendLabel}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2 h-2 rounded-xs bg-accent-blue ring-1 ring-accent-blue/60" />
+              Selected
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2 h-2 rounded-xs bg-surface-highlight border border-border" />
+              Empty
+            </span>
+          </div>
+
+          {conflictDate && (
+            <div className="mt-3 rounded-xl border border-accent-blue/40 bg-surface-highlight/60 p-3 space-y-2">
+              <p className="text-xs font-semibold text-foreground">
+                {conflictDate} already has an entry
+                {normalizedMarks.get(conflictDate)
+                  ? ` (${normalizedMarks.get(conflictDate)})`
+                  : ''}
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = conflictDate;
+                    setConflictDate(null);
+                    onClose?.();
+                    onEditExistingDate?.(target);
+                  }}
+                  className="flex-1 py-1.5 px-2.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold press-feedback focus-ring"
+                >
+                  Edit existing
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = conflictDate;
+                    setConflictDate(null);
+                    onSelect(target);
+                  }}
+                  className="py-1.5 px-2.5 rounded-lg border border-border bg-surface text-foreground text-xs font-semibold press-feedback focus-ring"
+                >
+                  Pick anyway
+                </button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
 
       {/* Footer */}
       <div className="flex gap-3 mt-5">

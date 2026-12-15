@@ -65,6 +65,10 @@ import {
   normalizeMaxHeartRate,
   normalizeVo2Max,
 } from '../../constants/health/heartRate.js';
+import {
+  DEFAULT_CALENDAR_VIEW_TAB,
+  normalizeCalendarViewTab,
+} from '../visuals/calendarList.js';
 import { sanitizeAge, sanitizeHeight } from '../measurements/profile.js';
 import {
   DEFAULT_CALORIE_TARGET_SELECTION,
@@ -1528,6 +1532,7 @@ export const getDefaultEnergyMapData = () => ({
   hasSeenSwipeHint: false,
   hasSeenMacroHint: false,
   hasSeenPinHint: false,
+  calendarViewTab: DEFAULT_CALENDAR_VIEW_TAB,
   phaseGoalCalorieDelta: null,
   phaseGoalCalorieDeltaSourcePhaseId: null,
   smartTefEnabled: false,
@@ -1962,6 +1967,7 @@ function mergeWithDefaults(data) {
     macroLocks: normalizeMacroLocks(
       normalizedInput.macroLocks ?? defaults.macroLocks
     ),
+    calendarViewTab: normalizeCalendarViewTab(normalizedInput.calendarViewTab),
     adaptiveThermogenesisEnabled:
       normalizedInput.adaptiveThermogenesisEnabled ??
       defaults.adaptiveThermogenesisEnabled,

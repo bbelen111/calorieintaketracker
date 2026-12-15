@@ -282,4 +282,27 @@ describe('HeartRateTrackerModal', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('shows History button with count in action bar and keeps it accessible in 12 months while hiding it when empty', async () => {
+    const user = userEvent.setup();
+    const onOpenHistory = vi.fn();
+    const { unmount } = renderModal({ onOpenHistory });
+    expect(screen.queryByRole('button', { name: /History/ })).toBeNull();
+    unmount();
+
+    seedReadings();
+    renderModal({ onOpenHistory });
+    const historyBtn = screen.getByRole('button', { name: 'History (4)' });
+    expect(
+      screen.getByRole('button', { name: 'Log resting' })
+    ).toBeInTheDocument();
+    await user.click(historyBtn);
+    expect(onOpenHistory).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: '12 months' }));
+    expect(screen.queryByRole('button', { name: 'Log resting' })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'History (4)' })
+    ).toBeInTheDocument();
+  });
 });

@@ -637,4 +637,38 @@ describe('WeightTrackerModal selection card', () => {
       screen.getByRole('button', { name: 'Weight trend info' })
     ).toHaveClass('rounded-xl');
   });
+
+  it('shows History button with count in action bar and keeps it accessible in 12 Months while hiding it when empty', async () => {
+    const user = userEvent.setup();
+    const onOpenHistory = vi.fn();
+    const { rerender } = renderModal({ onOpenHistory });
+
+    const historyBtn = screen.getByRole('button', {
+      name: `History (${ENTRIES.length})`,
+    });
+    expect(screen.getByText('Add Entry')).toBeInTheDocument();
+    await user.click(historyBtn);
+    expect(onOpenHistory).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: '12 Months' }));
+    expect(screen.queryByText('Add Entry')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: `History (${ENTRIES.length})` })
+    ).toBeInTheDocument();
+
+    rerender(
+      <WeightTrackerModal
+        isOpen
+        isClosing={false}
+        entries={[]}
+        latestWeight={null}
+        selectedGoal="maintenance"
+        onClose={vi.fn()}
+        onAddEntry={vi.fn()}
+        onEditEntry={vi.fn()}
+        onOpenHistory={onOpenHistory}
+      />
+    );
+    expect(screen.queryByRole('button', { name: /History/ })).toBeNull();
+  });
 });

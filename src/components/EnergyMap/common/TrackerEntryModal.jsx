@@ -46,6 +46,9 @@ export const TrackerEntryModal = ({
   isDateLocked = false,
   dateMax,
   dateNote = null,
+  markedDates = null,
+  markedLegendLabel = 'Logged',
+  onEditExistingDate = null,
   error,
   canDelete = true,
   deleteTitle,
@@ -145,6 +148,9 @@ export const TrackerEntryModal = ({
               onChange={(val) => onDateChange?.(val)}
               max={dateMax}
               disabled={isDateDisabled}
+              markedDates={!isDateDisabled ? markedDates : null}
+              markedLegendLabel={markedLegendLabel}
+              onEditExistingDate={!isDateDisabled ? onEditExistingDate : null}
               className={`w-full bg-surface-highlight text-foreground px-4 py-2 rounded-lg border focus:outline-hidden focus-ring ${
                 isDateDisabled
                   ? 'border-border opacity-80 cursor-not-allowed'
