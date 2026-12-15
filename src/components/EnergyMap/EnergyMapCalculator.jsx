@@ -65,6 +65,8 @@ import {
 import { AppHeader } from './common/AppHeader';
 import { InAppNotificationBanner } from './common/InAppNotificationBanner';
 import { GoalSwitchUndoBanner } from './common/GoalSwitchUndoBanner';
+import { ToastHost } from './common/ToastHost';
+import { showFoodLogToast } from '../../services/toast';
 import { LogbookScreen } from './screens/LogbookScreen';
 import { TrackerScreen } from './screens/TrackerScreen';
 import { HomeScreen } from './screens/HomeScreen';
@@ -3909,7 +3911,7 @@ export const EnergyMapCalculator = () => {
         const previousEntry = { ...editingPortionEntry };
         delete previousEntry.mealType;
 
-        updateFoodEntry(trackerSelectedDate, targetMealType, {
+        const updatedEntry = {
           ...previousEntry,
           ...foodEntry,
           id: editingPortionEntry.id,
@@ -3918,7 +3920,21 @@ export const EnergyMapCalculator = () => {
             foodEntry.foodId ??
             selectedFoodForPortion?.id ??
             editingPortionEntry.foodId,
-        });
+        };
+
+        updateFoodEntry(trackerSelectedDate, targetMealType, updatedEntry);
+
+        showFoodLogToast(
+          {
+            action: 'updated',
+            name: updatedEntry.name,
+            mealType: targetMealType,
+            grams: updatedEntry.grams,
+            calories: updatedEntry.calories,
+            dateKey: trackerSelectedDate,
+          },
+          { units }
+        );
 
         if (shouldClosePortionModal) {
           foodPortionModal.requestClose();
@@ -3930,10 +3946,24 @@ export const EnergyMapCalculator = () => {
         return;
       }
 
-      addFoodEntry(trackerSelectedDate, foodMealType, {
+      const nextEntry = {
         ...selectedFoodForPortion?.entryMetadata,
         ...foodEntry,
-      });
+      };
+
+      addFoodEntry(trackerSelectedDate, foodMealType, nextEntry);
+
+      showFoodLogToast(
+        {
+          action: 'logged',
+          name: nextEntry.name,
+          mealType: foodMealType,
+          grams: nextEntry.grams,
+          calories: nextEntry.calories,
+          dateKey: trackerSelectedDate,
+        },
+        { units }
+      );
 
       if (shouldClosePortionModal) {
         foodPortionModal.requestClose();
@@ -3951,6 +3981,7 @@ export const EnergyMapCalculator = () => {
       foodSearchModal,
       selectedFoodForPortion,
       trackerSelectedDate,
+      units,
       updateFoodEntry,
     ]
   );
@@ -4100,6 +4131,17 @@ export const EnergyMapCalculator = () => {
             timestamp: new Date().toISOString(),
           };
           addFoodEntry(trackerSelectedDate, foodMealType, entry);
+          showFoodLogToast(
+            {
+              action: 'logged',
+              name: entry.name,
+              mealType: foodMealType,
+              grams: entry.grams,
+              calories: entry.calories,
+              dateKey: trackerSelectedDate,
+            },
+            { units }
+          );
         }
 
         if (shouldCloseEntryModal) {
@@ -4135,8 +4177,30 @@ export const EnergyMapCalculator = () => {
 
       if (editingFoodEntryId && editingMealType) {
         updateFoodEntry(trackerSelectedDate, editingMealType, entry);
+        showFoodLogToast(
+          {
+            action: 'updated',
+            name: entry.name,
+            mealType: editingMealType,
+            grams: entry.grams,
+            calories: entry.calories,
+            dateKey: trackerSelectedDate,
+          },
+          { units }
+        );
       } else if (foodMealType) {
         addFoodEntry(trackerSelectedDate, foodMealType, entry);
+        showFoodLogToast(
+          {
+            action: 'logged',
+            name: entry.name,
+            mealType: foodMealType,
+            grams: entry.grams,
+            calories: entry.calories,
+            dateKey: trackerSelectedDate,
+          },
+          { units }
+        );
       }
 
       if (shouldCloseEntryModal) {
@@ -4169,6 +4233,7 @@ export const EnergyMapCalculator = () => {
       foodSugars,
       manualRelogEntry,
       trackerSelectedDate,
+      units,
       updateFoodEntry,
       updateFoodFavourite,
     ]
@@ -4432,6 +4497,18 @@ export const EnergyMapCalculator = () => {
 
       addFoodEntry(trackerSelectedDate, foodMealType, foodEntry);
 
+      showFoodLogToast(
+        {
+          action: 'logged',
+          name: foodEntry?.name,
+          mealType: foodMealType,
+          grams: foodEntry?.grams,
+          calories: foodEntry?.calories,
+          dateKey: trackerSelectedDate,
+        },
+        { units }
+      );
+
       if (options?.closeModal === false) {
         return;
       }
@@ -4439,7 +4516,7 @@ export const EnergyMapCalculator = () => {
       // Close search modal after quick add
       foodSearchModal.requestClose();
     },
-    [addFoodEntry, foodMealType, foodSearchModal, trackerSelectedDate]
+    [addFoodEntry, foodMealType, foodSearchModal, trackerSelectedDate, units]
   );
 
   // Check if a food with given name already exists in favourites
@@ -4484,15 +4561,71 @@ export const EnergyMapCalculator = () => {
     [foodPortionModal, foodEntryModal]
   );
 
-  const handleDeleteFoodEntryFromSearch = useCallback(
-    (mealType, entryId) => {
-      if (!mealType || entryId == null) {
+  const handleDeleteFoodEntry = useCallback(
+    (date, mealType, entryId) => {
+      if (!date || !mealType || entryId == null) {
         return;
       }
 
-      deleteFoodEntry(trackerSelectedDate, mealType, entryId);
+      const mealEntries =
+        useEnergyMapStore.getState().userData?.nutritionData?.[date]?.[
+          mealType
+        ];
+      const existing = Array.isArray(mealEntries)
+        ? mealEntries.find((entry) => entry.id === entryId)
+        : null;
+
+      deleteFoodEntry(date, mealType, entryId);
+
+      if (existing) {
+        showFoodLogToast(
+          {
+            action: 'removed',
+            name: existing.name,
+            mealType,
+            dateKey: date,
+          },
+          { units }
+        );
+      }
     },
-    [deleteFoodEntry, trackerSelectedDate]
+    [deleteFoodEntry, units]
+  );
+
+  const handleDeleteMeal = useCallback(
+    (date, mealType) => {
+      if (!date || !mealType) {
+        return;
+      }
+
+      const mealEntries =
+        useEnergyMapStore.getState().userData?.nutritionData?.[date]?.[
+          mealType
+        ];
+      const count = Array.isArray(mealEntries) ? mealEntries.length : 0;
+
+      deleteMeal(date, mealType);
+
+      if (count > 0) {
+        showFoodLogToast(
+          {
+            action: 'removed_meal',
+            mealType,
+            count,
+            dateKey: date,
+          },
+          { units }
+        );
+      }
+    },
+    [deleteMeal, units]
+  );
+
+  const handleDeleteFoodEntryFromSearch = useCallback(
+    (mealType, entryId) => {
+      handleDeleteFoodEntry(trackerSelectedDate, mealType, entryId);
+    },
+    [handleDeleteFoodEntry, trackerSelectedDate]
   );
 
   // When user wants to create a new favourite from the current food/portion
@@ -5800,8 +5933,8 @@ export const EnergyMapCalculator = () => {
         onAddMealEntry={startMealEntryFlow}
         onAddFoodToMeal={openFoodSearchForMeal}
         onEditFoodEntry={handleEditFoodEntry}
-        onDeleteFoodEntry={deleteFoodEntry}
-        onDeleteMeal={deleteMeal}
+        onDeleteFoodEntry={handleDeleteFoodEntry}
+        onDeleteMeal={handleDeleteMeal}
         macroRecommendationSplit={userData.macroRecommendationSplit}
         macroLocks={userData.macroLocks}
         calendarModal={trackerCalendarHandle}
@@ -5950,6 +6083,9 @@ export const EnergyMapCalculator = () => {
         onUndo={handleUndoGoalSwitch}
         onDismiss={dismissGoalSwitchUndo}
       />
+
+      {/* Floating bottom-centre toast for food logging feedback */}
+      <ToastHost />
 
       {/* Bottom glass tab bar — always visible, below modal z-lanes */}
       <ScreenTabs

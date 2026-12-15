@@ -27,6 +27,7 @@ import {
   pushInAppNotification,
   resetNotificationState,
 } from '../../services/notifications.js';
+import { resetToastState } from '../../services/toast.js';
 
 // The orchestrator schedules an idle food-catalog warm-up a few seconds after
 // hydration (hooks/useFoodCatalogWarmUp.js, covered by its own spec). Under
@@ -124,6 +125,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     // Preferences double is module-scoped for the whole file.
     await PreferencesMock.clear();
     await resetNotificationState();
+    resetToastState();
 
     // The store's debounced save and absent IndexedDB log intentionally noisy
     // warnings in jsdom; keep the output readable.
@@ -134,6 +136,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
 
   afterEach(async () => {
     await resetNotificationState();
+    resetToastState();
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -1950,5 +1953,160 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     );
     expect(get().userData.selectedGoal).toBe('cutting');
     expect(get().userData.goalChangedAt).toBe(originalChangedAt);
+  });
+
+  it('shows food log toasts on log, edit, delete, meal delete, and rapid coalesced logs', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await hydrateStore();
+    await findTabBar();
+    await setSwipeHintSeen(true);
+
+    // Seed two favourites and one existing lunch entry so we exercise:
+    // 1) rapid coalesced quick-adds, 2) edit via FoodEntryModal, 3) delete entry, 4) delete meal.
+    act(() => {
+      get().addFoodFavourite({
+        id: 'fav-chicken',
+        name: 'Chicken breast',
+        grams: 170,
+        calories: 287,
+        protein: 52,
+        carbs: 0,
+        fats: 6,
+      });
+      get().addFoodFavourite({
+        id: 'fav-rice',
+        name: 'Jasmine rice',
+        grams: 150,
+        calories: 195,
+        protein: 4,
+        carbs: 42,
+        fats: 0,
+      });
+      get().addFoodEntry(TODAY, 'dinner', {
+        id: 7001,
+        name: 'Greek yogurt',
+        grams: null,
+        calories: 140,
+        protein: 15,
+        carbs: 8,
+        fats: 4,
+        timestamp: `${TODAY}T18:00:00.000Z`,
+      });
+    });
+
+    // Open Meal flow -> Lunch -> Favorites -> log via portion picker twice (coalesced)
+    await user.click(
+      await screen.findByRole('button', { name: /^Calories today,.*Add meal$/ })
+    );
+    await user.click(await screen.findByRole('button', { name: 'Lunch' }));
+    await screen.findByRole('heading', { name: 'Add Food' });
+
+    await user.click(screen.getByRole('button', { name: /^Favorites$/i }));
+    await user.click(await screen.findByText('Chicken breast'));
+    expect(await screen.findByText('For 170g:')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Log entry' }));
+
+    const toast = await screen.findByTestId('food-log-toast');
+    expect(
+      within(toast).getByText('Logged Chicken breast')
+    ).toBeInTheDocument();
+    expect(
+      within(toast).getByText('Lunch · 170 g · 287 kcal')
+    ).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('For 170g:')).toBeNull());
+
+    // Log Jasmine rice immediately via Log & exit -> coalesces into 2 foods
+    await user.click(await screen.findByText('Jasmine rice'));
+    expect(await screen.findByText('For 150g:')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Log & exit' }));
+
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId('food-log-toast')).getByText('Logged 2 foods')
+      ).toBeInTheDocument()
+    );
+    expect(
+      within(screen.getByTestId('food-log-toast')).getByText('Lunch · 482 kcal')
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: 'Add Food' })).toBeNull()
+    );
+
+    // Switch to Tracker screen, expand Dinner, and edit Greek yogurt (manual entry)
+    await tapTab(user, 'Tracker');
+    const dinnerHeader = await screen.findByRole('button', { name: /Dinner/ });
+    await user.click(dinnerHeader);
+
+    const dinnerCard = dinnerHeader.closest('div.rounded-xl');
+    const entryRow = within(dinnerCard)
+      .getByText('Greek yogurt')
+      .closest('div.bg-surface-highlight');
+    const entryButtons = within(entryRow).getAllByRole('button');
+    // Edit button is first, Delete button is second
+    await user.click(entryButtons[0]);
+
+    const form = (
+      await screen.findByRole('heading', { name: 'Edit Food Entry' })
+    ).closest('[role="dialog"]');
+    await user.click(within(form).getByRole('button', { name: 'Save entry' }));
+
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId('food-log-toast')).getByText(
+          'Updated Greek yogurt'
+        )
+      ).toBeInTheDocument()
+    );
+    expect(
+      within(screen.getByTestId('food-log-toast')).getByText(
+        'Dinner · 140 kcal'
+      )
+    ).toBeInTheDocument();
+
+    // Delete Greek yogurt entry -> Removed toast
+    const updatedRow = within(dinnerCard)
+      .getByText('Greek yogurt')
+      .closest('div.bg-surface-highlight');
+    const updatedButtons = within(updatedRow).getAllByRole('button');
+    await user.click(updatedButtons[1]);
+
+    const deleteFoodDialog = (
+      await screen.findByRole('heading', { name: 'Delete Food Entry' })
+    ).closest('[role="dialog"]');
+    await user.click(
+      within(deleteFoodDialog).getByRole('button', { name: 'Delete' })
+    );
+
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId('food-log-toast')).getByText(
+          'Removed Greek yogurt'
+        )
+      ).toBeInTheDocument()
+    );
+    expect(
+      within(screen.getByTestId('food-log-toast')).getByText('Dinner')
+    ).toBeInTheDocument();
+
+    // Delete entire Lunch meal -> Removed Lunch · 2 foods
+    const lunchHeader = await screen.findByRole('button', { name: /Lunch/ });
+    await user.click(within(lunchHeader).getByTitle('Delete meal'));
+
+    const deleteMealDialog = (
+      await screen.findByRole('heading', { name: 'Delete Entire Meal' })
+    ).closest('[role="dialog"]');
+    await user.click(
+      within(deleteMealDialog).getByRole('button', { name: 'Delete All' })
+    );
+
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId('food-log-toast')).getByText('Removed Lunch')
+      ).toBeInTheDocument()
+    );
+    expect(
+      within(screen.getByTestId('food-log-toast')).getByText('2 foods')
+    ).toBeInTheDocument();
   });
 });
