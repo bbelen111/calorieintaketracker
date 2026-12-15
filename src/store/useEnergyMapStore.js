@@ -13,6 +13,7 @@ import {
   isGoalKey,
   resolveGoalCalorieDelta,
 } from '../utils/calculations/calculations.js';
+import { clampCustomTdeeModifierPercent } from '../utils/calculations/customTdeeModifier.js';
 import { deriveTargetCreationModePayload } from '../utils/calculations/phaseTargetPlanning.js';
 import {
   compareStepRanges,
@@ -907,18 +908,36 @@ export const useEnergyMapStore = createWithEqualityFn(
             : { ...prev, injectCalorieTargetStepsToTdee: next };
         }
 
+        if (field === 'customTdeeModifierEnabled') {
+          const next = Boolean(value);
+          return next === Boolean(prev.customTdeeModifierEnabled)
+            ? prev
+            : { ...prev, customTdeeModifierEnabled: next };
+        }
+
+        if (field === 'customTdeeModifierPercent') {
+          const next = clampCustomTdeeModifierPercent(value);
+          return next ===
+            clampCustomTdeeModifierPercent(prev.customTdeeModifierPercent)
+            ? prev
+            : { ...prev, customTdeeModifierPercent: next };
+        }
+
         return { ...prev, [field]: value };
       });
 
       // Max HR / VO2 max reprice today's HR sessions + EPOC; step pace / custom
       // step length reprice today's step burn; step injection toggle / step goal
-      // changes today's injected TDEE steps. Keep today's snapshot in step.
+      // changes today's injected TDEE steps; custom TDEE modifier changes today's
+      // baseline TDEE. Keep today's snapshot in step without touching past days.
       if (
         field === 'maxHeartRateCustom' ||
         field === 'vo2MaxCustom' ||
         field === 'stepPace' ||
         field === 'customStepLengthCm' ||
         field === 'injectCalorieTargetStepsToTdee' ||
+        field === 'customTdeeModifierEnabled' ||
+        field === 'customTdeeModifierPercent' ||
         (field === 'stepGoal' &&
           get().userData.injectCalorieTargetStepsToTdee === true)
       ) {
@@ -1418,6 +1437,7 @@ export const useEnergyMapStore = createWithEqualityFn(
         trainingTypes,
         tefContext: options?.tefContext,
         adaptiveThermogenesisContext: options?.adaptiveThermogenesisContext,
+        customTdeeModifierContext: options?.customTdeeModifierContext,
         dateKey: options?.dateKey,
       });
     },
@@ -1439,6 +1459,7 @@ export const useEnergyMapStore = createWithEqualityFn(
         trainingTypes,
         tefContext: options?.tefContext,
         adaptiveThermogenesisContext: options?.adaptiveThermogenesisContext,
+        customTdeeModifierContext: options?.customTdeeModifierContext,
         dateKey: options?.dateKey,
         goalKey,
         goalDeltaOverride,

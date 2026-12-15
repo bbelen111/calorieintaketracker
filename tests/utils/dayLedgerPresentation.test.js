@@ -1340,3 +1340,70 @@ test('buildCalendarDayTargetVerdict judges past days by saved target, today by l
     null
   );
 });
+
+test('buildDayLedgerRows subtracts customTdeeModifierCalories from NEAT and emits modifier row & preview fields', () => {
+  const plusTenSnap = makeSnapshot({
+    baselineTdee: 2860, // 2600 unmodified + 260 (+10%)
+    tdee: 2740,
+    customTdeeModifierPercent: 10,
+    customTdeeModifierCalories: 260,
+  });
+
+  const { rows: plusRows, neatCalories: plusNeat } =
+    buildDayLedgerRows(plusTenSnap);
+  assert.equal(plusNeat, 300);
+  assert.deepEqual(
+    plusRows.map((row) => row.key),
+    [
+      'bmr',
+      'neat',
+      'steps',
+      'training',
+      'cardio',
+      'epoc',
+      'tef',
+      'custom-tdee-modifier',
+      'adaptive',
+    ]
+  );
+  const modifierRow = plusRows.find((r) => r.key === 'custom-tdee-modifier');
+  assert.equal(modifierRow.label, 'Modifier (+10%)');
+  assert.equal(modifierRow.value, 260);
+  assert.equal(modifierRow.colorClass, 'bg-accent-amber');
+
+  const plusPreview = buildDaySnapshotPreview(plusTenSnap);
+  assert.equal(plusPreview.customTdeeModifierPercent, 10);
+  assert.equal(plusPreview.customTdeeModifierCalories, 260);
+  assert.ok(
+    plusPreview.barSegments.some(
+      (seg) => seg.key === 'custom-tdee-modifier' && seg.value === 260
+    )
+  );
+
+  // Negative modifier stays out of positive-only barSegments while keeping NEAT intact.
+  const minusThreeSnap = makeSnapshot({
+    baselineTdee: 2522, // 2600 - 78 (-3%)
+    tdee: 2402,
+    customTdeeModifierPercent: -3,
+    customTdeeModifierCalories: -78,
+  });
+  const { rows: minusRows, neatCalories: minusNeat } =
+    buildDayLedgerRows(minusThreeSnap);
+  assert.equal(minusNeat, 300);
+  const negRow = minusRows.find((r) => r.key === 'custom-tdee-modifier');
+  assert.equal(negRow.label, 'Modifier (-3%)');
+  assert.equal(negRow.value, -78);
+
+  const minusPreview = buildDaySnapshotPreview(minusThreeSnap);
+  assert.equal(
+    minusPreview.barSegments.some((seg) => seg.key === 'custom-tdee-modifier'),
+    false
+  );
+
+  const detail = buildDayLedgerDetailModel({
+    snapshot: plusTenSnap,
+    dateKey: '2026-03-10',
+  });
+  assert.equal(detail.dayShape.customTdeeModifierPercent, 10);
+  assert.equal(detail.dayShape.customTdeeModifierCalories, 260);
+});

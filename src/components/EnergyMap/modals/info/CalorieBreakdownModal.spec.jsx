@@ -652,4 +652,56 @@ describe('CalorieBreakdownModal', () => {
       expect(screen.queryByRole('button', { name: /Switch to/ })).toBeNull();
     });
   });
+
+  it('shows Custom TDEE Modifier row when active and opens info modal on Learn more', async () => {
+    const user = userEvent.setup();
+    const onOpenCustomTdeeModifierInfo = vi.fn();
+
+    renderModal({
+      breakdown: {
+        ...BREAKDOWN_FIXTURE,
+        unmodifiedBaselineTotal: 2500,
+        baselineTotal: 2750,
+        total: 2750,
+        customTdeeModifierEnabled: true,
+        customTdeeModifierPercent: 10,
+        customTdeeModifierCalories: 250,
+      },
+      onOpenCustomTdeeModifierInfo,
+    });
+
+    const rowButton = screen.getByRole('button', {
+      name: /Custom TDEE Modifier \(\+10%\)/i,
+    });
+    expect(rowButton).toHaveTextContent('+250 kcal');
+    await user.click(rowButton);
+
+    expect(
+      screen.getByText(/Unmodified baseline: 2,500 kcal/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Modifier \(\+10%\): \+250 kcal/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Adjusted baseline: 2,750 kcal/i)
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Learn more' }));
+    expect(onOpenCustomTdeeModifierInfo).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides Custom TDEE Modifier row when disabled or 0%', () => {
+    renderModal({
+      breakdown: {
+        ...BREAKDOWN_FIXTURE,
+        customTdeeModifierEnabled: false,
+        customTdeeModifierPercent: 0,
+        customTdeeModifierCalories: 0,
+      },
+    });
+
+    expect(
+      screen.queryByRole('button', { name: /Custom TDEE Modifier/i })
+    ).toBeNull();
+  });
 });

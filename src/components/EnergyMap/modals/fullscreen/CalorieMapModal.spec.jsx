@@ -397,4 +397,18 @@ describe('CalorieMapModal', () => {
     expect(onManageStepRanges).toHaveBeenCalledTimes(1);
     expect(onOpenCalorieTargetModal).toHaveBeenCalledTimes(1);
   });
+
+  it('shows Custom TDEE Modifier pill in Calorie Map summary card when active', () => {
+    useEnergyMapStore.setState((state) => ({
+      ...state,
+      userData: {
+        ...state.userData,
+        customTdeeModifierEnabled: true,
+        customTdeeModifierPercent: -3,
+      },
+    }));
+
+    renderModal();
+    expect(screen.getByText('-3% TDEE')).toBeInTheDocument();
+  });
 });

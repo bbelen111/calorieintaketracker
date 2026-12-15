@@ -6,6 +6,10 @@ import { METRIC_UNITS, createUnitFormatter } from '../units/unitFormatter.js';
 import { hasLoggedFood, resolveSnapshotGoalTarget } from './dailySnapshots.js';
 import { DEFAULT_ON_TARGET_TOLERANCE_KCAL } from '../../constants/goals/onTarget.js';
 import {
+  clampCustomTdeeModifierPercent,
+  formatCustomTdeeModifierPercent,
+} from './customTdeeModifier.js';
+import {
   calculateCardioCalories,
   calculateTrainingSessionCalories,
 } from './calculations.js';
@@ -140,15 +144,29 @@ export const buildDayLedgerRows = (snapshot) => {
   const atCorrection = num(snapshot.adaptiveThermogenesisCorrection);
   const atMode = snapshot.adaptiveThermogenesisMode ?? 'off';
   const tefMode = snapshot.tefMode ?? 'off';
+  const customTdeeModifierPercent = clampCustomTdeeModifierPercent(
+    snapshot.customTdeeModifierPercent,
+    0
+  );
+  const customTdeeModifierCalories = Math.round(
+    toNumber(snapshot.customTdeeModifierCalories) ?? 0
+  );
 
   const baselineTdee = toNumber(snapshot.baselineTdee);
+  const unmodifiedBaselineTdee =
+    baselineTdee === null ? null : baselineTdee - customTdeeModifierCalories;
   const neatCalories =
-    baselineTdee === null
+    unmodifiedBaselineTdee === null
       ? 0
       : Math.max(
           0,
           Math.round(
-            baselineTdee - bmr - stepCalories - trainingBurn - cardioBurn - tef
+            unmodifiedBaselineTdee -
+              bmr -
+              stepCalories -
+              trainingBurn -
+              cardioBurn -
+              tef
           )
         );
 
@@ -194,6 +212,17 @@ export const buildDayLedgerRows = (snapshot) => {
       label: 'TEF',
       value: tef,
       colorClass: 'bg-accent-pink',
+    });
+  }
+  if (
+    customTdeeModifierPercent !== 0 ||
+    Math.abs(customTdeeModifierCalories) > 0
+  ) {
+    rows.push({
+      key: 'custom-tdee-modifier',
+      label: `Modifier (${formatCustomTdeeModifierPercent(customTdeeModifierPercent)})`,
+      value: customTdeeModifierCalories,
+      colorClass: 'bg-accent-amber',
     });
   }
   if (atMode !== 'off' || Math.abs(atCorrection) > 0) {
@@ -913,6 +942,13 @@ export const buildDaySnapshotPreview = (snapshot) => {
     ),
     tefMode: snapshot.tefMode ?? 'off',
     adaptiveThermogenesisMode: snapshot.adaptiveThermogenesisMode ?? 'off',
+    customTdeeModifierPercent: clampCustomTdeeModifierPercent(
+      snapshot.customTdeeModifierPercent,
+      0
+    ),
+    customTdeeModifierCalories: Math.round(
+      toNumber(snapshot.customTdeeModifierCalories) ?? 0
+    ),
     // Stacked bars can only render positive contributions; a negative
     // Adaptive Thermogenesis correction stays visible in the row list.
     barSegments: rows.filter((row) => row.value > 0),
@@ -1367,6 +1403,8 @@ export const buildDayLedgerDetailModel = (params) => {
     atCorrection: Math.round(
       toNumber(snapshot.adaptiveThermogenesisCorrection) ?? 0
     ),
+    customTdeeModifierPercent: preview.customTdeeModifierPercent,
+    customTdeeModifierCalories: preview.customTdeeModifierCalories,
   };
   return {
     date: dayDate,

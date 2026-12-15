@@ -27,6 +27,10 @@ import {
 } from '../../common/FullscreenHeaderButtons';
 import { LiveStepsCard, isStepCardVisible } from '../../common/LiveStepsCard';
 import { StepEstimatorCard } from '../../common/CalorieMapCompanionCards';
+import {
+  clampCustomTdeeModifierPercent,
+  formatCustomTdeeModifierPercent,
+} from '../../../../utils/calculations/customTdeeModifier';
 
 const RANGE_EASE = [0.32, 0.72, 0, 1];
 
@@ -224,6 +228,13 @@ export const CalorieMapModal = memo(function CalorieMapModal({
   });
 
   const rangeCount = resolvedStepRanges.length;
+  const activeCustomTdeeModifierPercent = store.userData
+    ?.customTdeeModifierEnabled
+    ? clampCustomTdeeModifierPercent(
+        store.userData?.customTdeeModifierPercent,
+        0
+      )
+    : 0;
 
   const rowItemMotion = reduceMotion
     ? {
@@ -301,11 +312,21 @@ export const CalorieMapModal = memo(function CalorieMapModal({
               </p>
             </div>
           </div>
-          <span
-            className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-semibold leading-none ${dayPillClass}`}
-          >
-            {dayLabel}
-          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {activeCustomTdeeModifierPercent !== 0 && (
+              <span className="shrink-0 rounded-full border border-accent-amber/25 bg-accent-amber/10 px-2.5 py-1 text-xs font-semibold leading-none text-accent-amber tabular-nums">
+                {formatCustomTdeeModifierPercent(
+                  activeCustomTdeeModifierPercent
+                )}{' '}
+                TDEE
+              </span>
+            )}
+            <span
+              className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-semibold leading-none ${dayPillClass}`}
+            >
+              {dayLabel}
+            </span>
+          </div>
         </div>
 
         {/* Hero Slot: Live Steps Card when platform tracker exists, otherwise Step Estimator */}

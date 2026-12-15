@@ -91,6 +91,7 @@ import { TefInfoModal } from './modals/info/TefInfoModal';
 import { AdaptiveThermogenesisInfoModal } from './modals/info/AdaptiveThermogenesisInfoModal';
 import { RollingEnergyBalanceInfoModal } from './modals/info/RollingEnergyBalanceInfoModal';
 import { EpocInfoModal } from './modals/info/EpocInfoModal';
+import { CustomTdeeModifierInfoModal } from './modals/info/CustomTdeeModifierInfoModal';
 import { NeatInfoModal } from './modals/info/NeatInfoModal';
 import { StepsInfoModal } from './modals/info/StepsInfoModal';
 import { TrainingInfoModal } from './modals/info/TrainingInfoModal';
@@ -98,6 +99,13 @@ import { CardioInfoModal } from './modals/info/CardioInfoModal';
 import { GoalInfoModal } from './modals/info/GoalInfoModal';
 import { TimePickerModal } from './modals/pickers/TimePickerModal';
 import { EpocWindowPickerModal } from './modals/pickers/EpocWindowPickerModal';
+import { CustomTdeeModifierPickerModal } from './modals/pickers/CustomTdeeModifierPickerModal';
+import {
+  DEFAULT_CUSTOM_TDEE_MODIFIER_PERCENT,
+  MAX_CUSTOM_TDEE_MODIFIER_PERCENT,
+  MIN_CUSTOM_TDEE_MODIFIER_PERCENT,
+  clampCustomTdeeModifierPercent,
+} from '../../utils/calculations/customTdeeModifier';
 import { DailyActivityEditorModal } from './modals/forms/DailyActivityEditorModal';
 import { DailyActivityCustomModal } from './modals/forms/DailyActivityCustomModal';
 import { DailyNeatOverrideModal } from './modals/forms/DailyNeatOverrideModal';
@@ -767,6 +775,13 @@ export const EnergyMapCalculator = () => {
   const [tempEpocWindowValue, setTempEpocWindowValue] = useState(
     userData.epocCarryoverHours ?? 6
   );
+  const [tempCustomTdeeModifierPercent, setTempCustomTdeeModifierPercent] =
+    useState(() =>
+      clampCustomTdeeModifierPercent(
+        userData.customTdeeModifierPercent,
+        DEFAULT_CUSTOM_TDEE_MODIFIER_PERCENT
+      )
+    );
   const [selectedBreakdownRequest, setSelectedBreakdownRequest] =
     useState(null);
   const [cardioDraft, setCardioDraft] = useState(() =>
@@ -989,6 +1004,7 @@ export const EnergyMapCalculator = () => {
   const rollingEnergyBalanceInfoModal = useAnimatedModal();
   const rollingEnergyBalanceModal = useAnimatedModal();
   const epocInfoModal = useAnimatedModal();
+  const customTdeeModifierInfoModal = useAnimatedModal();
   const neatInfoModal = useAnimatedModal();
   const stepsInfoModal = useAnimatedModal();
   const trainingInfoModal = useAnimatedModal();
@@ -996,6 +1012,7 @@ export const EnergyMapCalculator = () => {
   const goalInfoModal = useAnimatedModal();
   const timePickerModal = useAnimatedModal();
   const epocWindowPickerModal = useAnimatedModal();
+  const customTdeeModifierPickerModal = useAnimatedModal();
   const phaseCreationModal = useAnimatedModal();
   const templatePickerModal = useAnimatedModal();
   const dailyLogModal = useAnimatedModal();
@@ -1252,6 +1269,7 @@ export const EnergyMapCalculator = () => {
     goalModal,
     timePickerModal,
     epocWindowPickerModal,
+    customTdeeModifierPickerModal,
   ].some((modal) => modal?.isOpen || modal?.isClosing);
 
   const closeTopmostModal = useCallback(() => {
@@ -1330,6 +1348,8 @@ export const EnergyMapCalculator = () => {
       timePickerModal,
       epocWindowPickerModal,
       epocInfoModal,
+      customTdeeModifierPickerModal,
+      customTdeeModifierInfoModal,
       calorieMapModal,
       notificationsModal,
       settingsModal,
@@ -1392,6 +1412,8 @@ export const EnergyMapCalculator = () => {
     durationPickerModal,
     epocInfoModal,
     epocWindowPickerModal,
+    customTdeeModifierInfoModal,
+    customTdeeModifierPickerModal,
     ffmiModal,
     foodEntryModal,
     foodNutrientPickerModal,
@@ -2917,6 +2939,17 @@ export const EnergyMapCalculator = () => {
     userData.adaptiveThermogenesisSmartMode,
   ]);
 
+  const defaultCustomTdeeModifierContext = useMemo(() => {
+    const enabled = Boolean(userData.customTdeeModifierEnabled);
+    const percent = enabled
+      ? clampCustomTdeeModifierPercent(
+          userData.customTdeeModifierPercent,
+          DEFAULT_CUSTOM_TDEE_MODIFIER_PERCENT
+        )
+      : 0;
+    return { enabled, percent };
+  }, [userData.customTdeeModifierEnabled, userData.customTdeeModifierPercent]);
+
   const openCalorieBreakdown = useCallback(
     (requestOrSteps) => {
       const normalizedRequest =
@@ -2997,10 +3030,13 @@ export const EnergyMapCalculator = () => {
       // Recompute with the modes the snapshot was RECORDED with (target TEF for
       // non-logging users), not today's settings — otherwise toggling Smart TEF
       // or Adaptive Thermogenesis silently rewrites a historical breakdown.
-      const { tefContext, adaptiveThermogenesisContext } =
-        resolveSnapshotBreakdownContexts(snapshot, {
-          nutritionTotals: totals,
-        });
+      const {
+        tefContext,
+        adaptiveThermogenesisContext,
+        customTdeeModifierContext,
+      } = resolveSnapshotBreakdownContexts(snapshot, {
+        nutritionTotals: totals,
+      });
       if (snapshot.stepSource === STEP_SOURCES.CALORIE_TARGET) {
         openCalorieBreakdown({
           steps: Math.max(0, Math.round(Number(snapshot.stepCount) || 0)),
@@ -3009,6 +3045,7 @@ export const EnergyMapCalculator = () => {
           stepSourceLabel: snapshot.stepSourceLabel ?? null,
           tefContext,
           adaptiveThermogenesisContext,
+          customTdeeModifierContext,
           dateKey: normalized,
         });
         return;
@@ -3026,6 +3063,7 @@ export const EnergyMapCalculator = () => {
         stepSourceLabel: null,
         tefContext,
         adaptiveThermogenesisContext,
+        customTdeeModifierContext,
         dateKey: normalized,
       });
     },
@@ -3076,6 +3114,9 @@ export const EnergyMapCalculator = () => {
         tefContext: selectedBreakdownRequest?.tefContext,
         adaptiveThermogenesisContext:
           selectedBreakdownRequest?.adaptiveThermogenesisContext,
+        customTdeeModifierContext:
+          selectedBreakdownRequest?.customTdeeModifierContext ??
+          defaultCustomTdeeModifierContext,
         ...(isHistoricalBreakdownRequest
           ? { dateKey: breakdownRequestDateKey }
           : {}),
@@ -3084,6 +3125,7 @@ export const EnergyMapCalculator = () => {
   }, [
     breakdownRequestDateKey,
     calculateTargetForGoal,
+    defaultCustomTdeeModifierContext,
     historicalBreakdownIsTrainingDay,
     historicalSnapshotGoal,
     isHistoricalBreakdownRequest,
@@ -3100,10 +3142,12 @@ export const EnergyMapCalculator = () => {
         adaptiveThermogenesisContext: {
           mode: defaultAdaptiveThermogenesisMode,
         },
+        customTdeeModifierContext: defaultCustomTdeeModifierContext,
       }),
     [
       calculateTargetForGoal,
       defaultAdaptiveThermogenesisMode,
+      defaultCustomTdeeModifierContext,
       quickEstimateTefContext,
       selectedDay,
       selectedGoal,
@@ -3143,6 +3187,7 @@ export const EnergyMapCalculator = () => {
       {
         stepMetrics: { distanceMeters, flightsClimbed },
         tefContext,
+        customTdeeModifierContext: defaultCustomTdeeModifierContext,
       }
     );
 
@@ -3163,6 +3208,7 @@ export const EnergyMapCalculator = () => {
     healthConnect.flightsClimbed,
     healthConnect.lastSynced,
     calculateTargetForGoal,
+    defaultCustomTdeeModifierContext,
     liveCardTefContext,
     selectedDay,
     selectedGoal,
@@ -4715,6 +4761,40 @@ export const EnergyMapCalculator = () => {
     epocWindowPickerModal.open();
   }, [epocWindowPickerModal, userData.epocCarryoverHours]);
 
+  const handleCustomTdeeModifierSave = useCallback(
+    (value) => {
+      const clamped = clampCustomTdeeModifierPercent(
+        value,
+        DEFAULT_CUSTOM_TDEE_MODIFIER_PERCENT
+      );
+      handleUserDataChange('customTdeeModifierPercent', clamped);
+      customTdeeModifierPickerModal.requestClose();
+    },
+    [customTdeeModifierPickerModal, handleUserDataChange]
+  );
+
+  const handleCustomTdeeModifierCancel = useCallback(() => {
+    setTimeout(() => {
+      setTempCustomTdeeModifierPercent(
+        clampCustomTdeeModifierPercent(
+          userData.customTdeeModifierPercent,
+          DEFAULT_CUSTOM_TDEE_MODIFIER_PERCENT
+        )
+      );
+    }, MODAL_CLOSE_DELAY);
+    customTdeeModifierPickerModal.requestClose();
+  }, [customTdeeModifierPickerModal, userData.customTdeeModifierPercent]);
+
+  const openCustomTdeeModifierPickerModal = useCallback(() => {
+    setTempCustomTdeeModifierPercent(
+      clampCustomTdeeModifierPercent(
+        userData.customTdeeModifierPercent,
+        DEFAULT_CUSTOM_TDEE_MODIFIER_PERCENT
+      )
+    );
+    customTdeeModifierPickerModal.open();
+  }, [customTdeeModifierPickerModal, userData.customTdeeModifierPercent]);
+
   const handleTrainingSave = useCallback(() => {
     if (trainingModalMode === 'session') {
       const sessionToSave = sanitizeTrainingSession({
@@ -5968,6 +6048,10 @@ export const EnergyMapCalculator = () => {
             adaptiveThermogenesisContext={
               selectedBreakdownRequest?.adaptiveThermogenesisContext
             }
+            customTdeeModifierContext={
+              selectedBreakdownRequest?.customTdeeModifierContext ??
+              defaultCustomTdeeModifierContext
+            }
             stepSource={selectedBreakdownRequest?.stepSource ?? null}
             stepSourceLabel={selectedBreakdownRequest?.stepSourceLabel ?? null}
             onOpenBmrInfo={bmrModal.open}
@@ -5979,6 +6063,7 @@ export const EnergyMapCalculator = () => {
             onOpenAdaptiveThermogenesisInfo={
               adaptiveThermogenesisInfoModal.open
             }
+            onOpenCustomTdeeModifierInfo={customTdeeModifierInfoModal.open}
             onOpenEpocInfo={epocInfoModal.open}
             onOpenGoalModal={handleOpenGoalModalFromBreakdown}
             onClose={closeCalorieBreakdown}
@@ -6058,6 +6143,12 @@ export const EnergyMapCalculator = () => {
         isOpen={epocInfoModal.isOpen}
         isClosing={epocInfoModal.isClosing}
         onClose={epocInfoModal.requestClose}
+      />
+
+      <CustomTdeeModifierInfoModal
+        isOpen={customTdeeModifierInfoModal.isOpen}
+        isClosing={customTdeeModifierInfoModal.isClosing}
+        onClose={customTdeeModifierInfoModal.requestClose}
       />
 
       <NeatInfoModal
@@ -6305,6 +6396,18 @@ export const EnergyMapCalculator = () => {
         onSave={handleEpocWindowSave}
       />
 
+      <CustomTdeeModifierPickerModal
+        isOpen={customTdeeModifierPickerModal.isOpen}
+        isClosing={customTdeeModifierPickerModal.isClosing}
+        title="Custom TDEE Modifier"
+        value={tempCustomTdeeModifierPercent}
+        min={MIN_CUSTOM_TDEE_MODIFIER_PERCENT}
+        max={MAX_CUSTOM_TDEE_MODIFIER_PERCENT}
+        unitLabel="Percent (%)"
+        onCancel={handleCustomTdeeModifierCancel}
+        onSave={handleCustomTdeeModifierSave}
+      />
+
       <EnergyPickerModal
         isOpen={
           foodNutrientPickerModal.isOpen &&
@@ -6412,6 +6515,7 @@ export const EnergyMapCalculator = () => {
                 manageBodyFat: openBodyFatTracker,
                 dailyActivity: openDailyActivityEditor,
                 epocWindowPicker: openEpocWindowPickerModal,
+                customTdeeModifierPicker: openCustomTdeeModifierPickerModal,
                 stepGoalPicker: openStepGoalPicker,
                 stepLengthPicker: stepLengthPickerModal.open,
                 stepRanges: stepRangesModal.open,
@@ -6430,6 +6534,7 @@ export const EnergyMapCalculator = () => {
                 tef: tefInfoModal.open,
                 adaptiveThermogenesis: adaptiveThermogenesisInfoModal.open,
                 epoc: epocInfoModal.open,
+                customTdeeModifier: customTdeeModifierInfoModal.open,
               },
               lifecycle: {
                 cancel: settingsModal.requestClose,

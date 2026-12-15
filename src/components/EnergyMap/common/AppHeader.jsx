@@ -34,6 +34,10 @@ import {
   formatIntakeRange,
   judgeIntakeAgainstTarget,
 } from '../../../utils/calculations/dayLedgerPresentation';
+import {
+  clampCustomTdeeModifierPercent,
+  formatCustomTdeeModifierPercent,
+} from '../../../utils/calculations/customTdeeModifier';
 
 const MINUTE_MS = 60_000;
 
@@ -197,11 +201,19 @@ export const AppHeader = ({
       case SCREEN_KEYS.HOME: {
         const isTrainingDay = todaySnapshot?.isTrainingDay === true;
         const tdee = units.energy.value(todaySnapshot?.tdee ?? 0);
+        const modifierPercent = clampCustomTdeeModifierPercent(
+          todaySnapshot?.customTdeeModifierPercent,
+          0
+        );
+        const modifierSuffix =
+          modifierPercent !== 0
+            ? ` (${formatCustomTdeeModifierPercent(modifierPercent)})`
+            : '';
         return {
           key: 'home',
           icon: isTrainingDay ? Dumbbell : BedDouble,
           iconClass: isTrainingDay ? 'text-accent-blue' : 'text-accent-indigo',
-          text: `${isTrainingDay ? 'Training day' : 'Rest day'} · ≈${tdee} ${units.energy.unit} TDEE`,
+          text: `${isTrainingDay ? 'Training day' : 'Rest day'} · ≈${tdee} ${units.energy.unit} TDEE${modifierSuffix}`,
         };
       }
       case SCREEN_KEYS.ACTIVITY: {

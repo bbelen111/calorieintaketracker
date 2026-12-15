@@ -41,6 +41,7 @@ import {
   getAdjacentTrackedDates,
   DAY_LEDGER_BALANCE_META,
 } from '../../../../utils/calculations/dayLedgerPresentation';
+import { formatCustomTdeeModifierPercent } from '../../../../utils/calculations/customTdeeModifier';
 
 const DAY_PILL_CLASS = {
   training: 'text-accent-blue border-accent-blue/20 bg-accent-blue/10',
@@ -358,6 +359,16 @@ export const DayLedgerModal = ({
                   TEF {'\u00B7'} {model.dayShape.tefMode}
                 </span>
               )}
+              {model.dayShape.customTdeeModifierPercent !== 0 && (
+                <span
+                  className={`${chipRow} text-accent-amber border-accent-amber/20 bg-accent-amber/10 tabular-nums`}
+                >
+                  TDEE {'\u00B7'}{' '}
+                  {formatCustomTdeeModifierPercent(
+                    model.dayShape.customTdeeModifierPercent
+                  )}
+                </span>
+              )}
               {model.dayShape.atMode !== 'off' && (
                 <span
                   className={`${chipRow} text-accent-orange border-accent-orange/20 bg-accent-orange/10`}
@@ -377,7 +388,22 @@ export const DayLedgerModal = ({
                   a row and the TDEE number sits on the same baseline as the
                   balance, however different their sizes. */}
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3">
-                <p className="text-muted text-xs font-medium">TDEE</p>
+                <p className="text-muted text-xs font-medium">
+                  TDEE
+                  {model.dayShape.customTdeeModifierPercent !== 0 && (
+                    <span className="ml-1.5 font-semibold text-accent-amber tabular-nums">
+                      {formatCustomTdeeModifierPercent(
+                        model.dayShape.customTdeeModifierPercent
+                      )}{' '}
+                      (
+                      {units.energy.format(
+                        model.dayShape.customTdeeModifierCalories,
+                        { signed: true }
+                      )}
+                      )
+                    </span>
+                  )}
+                </p>
                 <p
                   className={`text-right text-[10px] font-bold ${
                     preview.hasLoggedFood && kindMeta

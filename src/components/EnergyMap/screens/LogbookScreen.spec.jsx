@@ -431,4 +431,33 @@ describe('LogbookScreen Daily Ledger card', () => {
       screen.getByRole('button', { name: 'New Phase' })
     ).toBeInTheDocument();
   });
+
+  it('shows Custom TDEE Modifier badge and amber bar segment on Yesterday card when recorded', () => {
+    const y = yesterdayKey();
+    seed({
+      [y]: makeSnapshot(y, 500, {
+        baselineTdee: 2750,
+        tdee: 2750,
+        customTdeeModifierPercent: 10,
+        customTdeeModifierCalories: 250,
+      }),
+    });
+
+    render(
+      <LogbookScreen
+        phases={[]}
+        weightEntries={[]}
+        nutritionData={{}}
+        onCreatePhase={vi.fn()}
+        onPhaseClick={vi.fn()}
+        onOpenDayLedger={vi.fn()}
+        onOpenDayDetail={vi.fn()}
+      />
+    );
+
+    const yesterdayBtn = screen.getByRole('button', { name: /^Yesterday,/ });
+    expect(within(yesterdayBtn).getByText('(+10%)')).toBeInTheDocument();
+    const burnBar = screen.getByTestId('day-ledger-yesterday-burn-bar');
+    expect(burnBar.querySelector('.bg-accent-amber')).toBeInTheDocument();
+  });
 });

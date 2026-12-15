@@ -363,6 +363,7 @@ test('resolveSnapshotBreakdownContexts rebuilds recorded modes with pinned enabl
     {
       tefContext: { mode: 'target', enabled: true },
       adaptiveThermogenesisContext: { mode: 'smart' },
+      customTdeeModifierContext: { enabled: false, percent: 0 },
     }
   );
 
@@ -378,12 +379,14 @@ test('resolveSnapshotBreakdownContexts rebuilds recorded modes with pinned enabl
         totals: { protein: 1, carbs: 2, fats: 3 },
       },
       adaptiveThermogenesisContext: { mode: 'off', enabled: false },
+      customTdeeModifierContext: { enabled: false, percent: 0 },
     }
   );
 
   assert.deepEqual(resolveSnapshotBreakdownContexts({}), {
     tefContext: { mode: 'off', enabled: false },
     adaptiveThermogenesisContext: { mode: 'off', enabled: false },
+    customTdeeModifierContext: { enabled: false, percent: 0 },
   });
 });
 
@@ -686,4 +689,104 @@ test('hasLoggedFood returns true only for snapshot objects with positive finite 
   assert.equal(hasLoggedFood(undefined), false);
   assert.equal(hasLoggedFood('str'), false);
   assert.equal(hasLoggedFood([]), false);
+});
+
+test('buildDailySnapshot records custom TDEE modifier for today and freezes past snapshots on rebuild', () => {
+  const today = '2026-12-09';
+  const yesterday = '2026-12-08';
+
+  const todaySnap = buildDailySnapshot({
+    dateKey: today,
+    todayKey: today,
+    userData: {
+      ...userData,
+      customTdeeModifierEnabled: true,
+      customTdeeModifierPercent: 10,
+    },
+    trainingTypes,
+    cardioTypes: {},
+    existingSnapshot: null,
+  });
+
+  assert.equal(todaySnap.customTdeeModifierPercent, 10);
+  assert.ok(todaySnap.customTdeeModifierCalories > 0);
+  assert.equal(
+    todaySnap.tdee,
+    todaySnap.baselineTdee + todaySnap.adaptiveThermogenesisCorrection
+  );
+
+  // Rebuilding an existing past snapshot freezes its recorded modifier (-3%),
+  // ignoring today's +10% setting.
+  const pastWithMinusThree = buildDailySnapshot({
+    dateKey: yesterday,
+    todayKey: today,
+    userData: {
+      ...userData,
+      customTdeeModifierEnabled: true,
+      customTdeeModifierPercent: -3,
+    },
+    trainingTypes,
+    cardioTypes: {},
+    existingSnapshot: null,
+  });
+
+  const rebuiltPast = buildDailySnapshot({
+    dateKey: yesterday,
+    todayKey: today,
+    userData: {
+      ...userData,
+      customTdeeModifierEnabled: true,
+      customTdeeModifierPercent: 10,
+    },
+    trainingTypes,
+    cardioTypes: {},
+    existingSnapshot: pastWithMinusThree,
+  });
+
+  assert.equal(rebuiltPast.customTdeeModifierPercent, -3);
+  assert.equal(
+    rebuiltPast.customTdeeModifierCalories,
+    pastWithMinusThree.customTdeeModifierCalories
+  );
+  assert.equal(rebuiltPast.tdee, pastWithMinusThree.tdee);
+
+  // Legacy past snapshot without modifier fields stays at 0%.
+  const legacyPast = {
+    date: yesterday,
+    goalAtSnapshot: 'cutting',
+    tdee: 2400,
+    baselineTdee: 2400,
+    intake: 2000,
+    tefMode: 'off',
+    adaptiveThermogenesisMode: 'off',
+  };
+  const rebuiltLegacy = buildDailySnapshot({
+    dateKey: yesterday,
+    todayKey: today,
+    userData: {
+      ...userData,
+      customTdeeModifierEnabled: true,
+      customTdeeModifierPercent: 10,
+    },
+    trainingTypes,
+    cardioTypes: {},
+    existingSnapshot: legacyPast,
+  });
+  assert.equal(rebuiltLegacy.customTdeeModifierPercent, 0);
+  assert.equal(rebuiltLegacy.customTdeeModifierCalories, 0);
+
+  // resolveSnapshotBreakdownContexts reconstructs recorded modifier state.
+  assert.deepEqual(
+    resolveSnapshotBreakdownContexts(todaySnap).customTdeeModifierContext,
+    { enabled: true, percent: 10 }
+  );
+  assert.deepEqual(
+    resolveSnapshotBreakdownContexts(pastWithMinusThree)
+      .customTdeeModifierContext,
+    { enabled: true, percent: -3 }
+  );
+  assert.deepEqual(
+    resolveSnapshotBreakdownContexts(legacyPast).customTdeeModifierContext,
+    { enabled: false, percent: 0 }
+  );
 });

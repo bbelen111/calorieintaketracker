@@ -695,6 +695,24 @@ describe('CalendarModal (ledger mode) month summary target count', () => {
     expect(totalBalRow).toHaveClass('text-muted');
     expect(screen.queryByText('-2,500')).toBeNull();
   });
+
+  it('shows Custom TDEE Modifier chip and composition segment in ledger preview when recorded', () => {
+    renderLedgerModal({
+      selectedDate: '2026-03-01',
+      dailySnapshots: {
+        '2026-03-01': snapshotDay('2026-03-01', 500, {
+          baselineTdee: 2750,
+          tdee: 2750,
+          customTdeeModifierPercent: 10,
+          customTdeeModifierCalories: 250,
+        }),
+      },
+    });
+
+    const previewBtn = screen.getByText('View full ledger').closest('button');
+    expect(within(previewBtn).getByText('+10%')).toBeInTheDocument();
+    expect(previewBtn.querySelector('.bg-accent-amber')).toBeInTheDocument();
+  });
 });
 
 describe('CalendarModal (ledger mode) month and year header popups', () => {

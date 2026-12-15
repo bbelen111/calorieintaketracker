@@ -368,4 +368,39 @@ describe("HomeScreen Today's Activity Burn", () => {
       screen.queryByRole('button', { name: /Start a phase/ })
     ).not.toBeInTheDocument();
   });
+
+  it('shows Custom TDEE Modifier pill on Home when enabled and non-zero', () => {
+    const today = getTodayDateKey();
+    const { rerender } = render(
+      <HomeScreen
+        userData={{
+          ...initialStoreState.userData,
+          stepEntries: [{ date: today, steps: 6000 }],
+          customTdeeModifierEnabled: true,
+          customTdeeModifierPercent: 10,
+        }}
+        selectedGoal="maintenance"
+        isGoalLocked={false}
+        onOpenTodayBreakdown={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('+10% TDEE')).toBeInTheDocument();
+
+    rerender(
+      <HomeScreen
+        userData={{
+          ...initialStoreState.userData,
+          stepEntries: [{ date: today, steps: 6000 }],
+          customTdeeModifierEnabled: false,
+          customTdeeModifierPercent: 10,
+        }}
+        selectedGoal="maintenance"
+        isGoalLocked={false}
+        onOpenTodayBreakdown={vi.fn()}
+      />
+    );
+
+    expect(screen.queryByText('+10% TDEE')).not.toBeInTheDocument();
+  });
 });

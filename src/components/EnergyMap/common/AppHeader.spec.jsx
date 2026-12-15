@@ -150,6 +150,21 @@ describe('AppHeader', () => {
       ).toBeInTheDocument();
     });
 
+    it('appends the Custom TDEE Modifier to the Home header stat when non-zero', () => {
+      renderHeader({
+        activeScreenKey: 'home',
+        todaySnapshot: {
+          isTrainingDay: true,
+          tdee: 2640,
+          customTdeeModifierPercent: 10,
+        },
+      });
+
+      expect(
+        screen.getByText('Training day · ≈2,640 kcal TDEE (+10%)')
+      ).toBeInTheDocument();
+    });
+
     it('shows today’s steps on Activity when no exercise burn is logged', () => {
       renderHeader({
         activeScreenKey: 'activity',

@@ -732,3 +732,139 @@ test('calculateGoalSeededBreakdown leaves non-target modes untouched', () => {
   assert.equal(offBreakdown.tefMode, 'off');
   assert.equal(offBreakdown.smartTefCalories, 0);
 });
+
+test('calculateCalorieBreakdown applies custom TDEE modifier to baseline before adaptive thermogenesis', () => {
+  const bmr = Math.round(calculateBMR(baseUserData));
+  const atSnapshots = {};
+  for (let i = 0; i < 10; i += 1) {
+    const day = new Date('2026-03-01T00:00:00Z');
+    day.setUTCDate(day.getUTCDate() + i);
+    const key = day.toISOString().slice(0, 10);
+    atSnapshots[key] = { date: key, goalAtSnapshot: 'cutting' };
+  }
+
+  const baseBreakdown = calculateCalorieBreakdown({
+    steps: 8000,
+    isTrainingDay: false,
+    userData: {
+      ...baseUserData,
+      smartTefEnabled: false,
+      adaptiveThermogenesisEnabled: true,
+      adaptiveThermogenesisSmartMode: false,
+      selectedGoal: 'cutting',
+      dailySnapshots: atSnapshots,
+      customTdeeModifierEnabled: false,
+      customTdeeModifierPercent: 10,
+    },
+    bmr,
+    cardioTypes: {},
+    trainingTypes,
+    tefContext: { mode: 'off', enabled: false },
+    adaptiveThermogenesisContext: { mode: 'crude', enabled: true },
+    dateKey: '2026-03-10',
+  });
+
+  assert.equal(baseBreakdown.customTdeeModifierEnabled, false);
+  assert.equal(baseBreakdown.customTdeeModifierPercent, 0);
+  assert.equal(baseBreakdown.customTdeeModifierCalories, 0);
+  assert.equal(baseBreakdown.baselineTotal, baseBreakdown.unmodifiedBaselineTotal);
+
+  const plusTenBreakdown = calculateCalorieBreakdown({
+    steps: 8000,
+    isTrainingDay: false,
+    userData: {
+      ...baseUserData,
+      smartTefEnabled: false,
+      adaptiveThermogenesisEnabled: true,
+      adaptiveThermogenesisSmartMode: false,
+      selectedGoal: 'cutting',
+      dailySnapshots: atSnapshots,
+      customTdeeModifierEnabled: true,
+      customTdeeModifierPercent: 10,
+    },
+    bmr,
+    cardioTypes: {},
+    trainingTypes,
+    tefContext: { mode: 'off', enabled: false },
+    adaptiveThermogenesisContext: { mode: 'crude', enabled: true },
+    dateKey: '2026-03-10',
+  });
+
+  const expectedPlusTen = Math.round(
+    baseBreakdown.unmodifiedBaselineTotal * 0.1
+  );
+  assert.equal(plusTenBreakdown.customTdeeModifierEnabled, true);
+  assert.equal(plusTenBreakdown.customTdeeModifierPercent, 10);
+  assert.equal(plusTenBreakdown.customTdeeModifierCalories, expectedPlusTen);
+  assert.equal(
+    plusTenBreakdown.baselineTotal,
+    baseBreakdown.unmodifiedBaselineTotal + expectedPlusTen
+  );
+  assert.equal(
+    plusTenBreakdown.total,
+    plusTenBreakdown.baselineTotal + plusTenBreakdown.adaptiveThermogenesisCorrection
+  );
+
+  const minusThreeBreakdown = calculateCalorieBreakdown({
+    steps: 8000,
+    isTrainingDay: false,
+    userData: {
+      ...baseUserData,
+      smartTefEnabled: false,
+      customTdeeModifierEnabled: true,
+      customTdeeModifierPercent: -3,
+    },
+    bmr,
+    cardioTypes: {},
+    trainingTypes,
+    tefContext: { mode: 'off', enabled: false },
+    adaptiveThermogenesisContext: { mode: 'off', enabled: false },
+    dateKey: '2026-03-10',
+  });
+
+  const expectedMinusThree = Math.round(
+    minusThreeBreakdown.unmodifiedBaselineTotal * -0.03
+  );
+  assert.equal(minusThreeBreakdown.customTdeeModifierPercent, -3);
+  assert.equal(
+    minusThreeBreakdown.customTdeeModifierCalories,
+    expectedMinusThree
+  );
+  assert.equal(
+    minusThreeBreakdown.total,
+    minusThreeBreakdown.unmodifiedBaselineTotal + expectedMinusThree
+  );
+});
+
+test('calculateGoalSeededBreakdown converges target-mode TEF with active custom TDEE modifier', () => {
+  const targetUser = {
+    ...baseUserData,
+    smartTefEnabled: true,
+    selectedGoal: 'cutting',
+    customTdeeModifierEnabled: true,
+    customTdeeModifierPercent: 10,
+  };
+  const args = {
+    steps: 8000,
+    isTrainingDay: false,
+    userData: targetUser,
+    bmr: Math.round(calculateBMR(targetUser)),
+    cardioTypes: {},
+    trainingTypes,
+    tefContext: { mode: 'target', enabled: true },
+    adaptiveThermogenesisContext: { mode: 'off', enabled: false },
+    goalKey: 'cutting',
+  };
+
+  const seeded = calculateGoalSeededBreakdown(args);
+  assert.equal(seeded.customTdeeModifierEnabled, true);
+  assert.equal(seeded.customTdeeModifierPercent, 10);
+  assert.equal(
+    seeded.customTdeeModifierCalories,
+    Math.round(seeded.unmodifiedBaselineTotal * 0.1)
+  );
+  assert.equal(
+    seeded.baselineTotal,
+    seeded.unmodifiedBaselineTotal + seeded.customTdeeModifierCalories
+  );
+});

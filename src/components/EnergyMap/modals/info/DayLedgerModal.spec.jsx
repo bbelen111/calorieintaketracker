@@ -429,4 +429,21 @@ describe('DayLedgerModal goal target line', () => {
     expect(screen.getByText('From 12k steps')).toBeInTheDocument();
     expect(screen.getByText('12,000')).toBeInTheDocument();
   });
+
+  it('shows Custom TDEE Modifier chip and hero annotation when snapshot records a modifier', () => {
+    const modified = {
+      ...SNAPSHOT,
+      baselineTdee: 2850,
+      tdee: 2790,
+      customTdeeModifierPercent: 10,
+      customTdeeModifierCalories: 250,
+    };
+    renderModal({
+      snapshot: modified,
+      dailySnapshots: { ...DAILY_SNAPSHOTS, [SNAP_DATE]: modified },
+    });
+
+    expect(screen.getByText('TDEE · +10%')).toBeInTheDocument();
+    expect(screen.getByText('+10% (+250 kcal)')).toBeInTheDocument();
+  });
 });

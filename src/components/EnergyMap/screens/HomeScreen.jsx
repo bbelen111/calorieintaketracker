@@ -46,6 +46,10 @@ import {
   readHeroSlots,
 } from '../../../constants/appearance/heroAction';
 import { buildHeroActionModel } from '../../../utils/calculations/heroActionMetrics';
+import {
+  clampCustomTdeeModifierPercent,
+  formatCustomTdeeModifierPercent,
+} from '../../../utils/calculations/customTdeeModifier';
 
 const BURN_SEGMENT_MODES = ['full', 'values', 'icons'];
 const BURN_SEGMENT_CANDIDATES = ['full', 'values'];
@@ -421,6 +425,19 @@ export const HomeScreen = memo(function HomeScreen({
   // opens, drafts, pickers). Destructured store function so the memo can
   // depend on the stable callback itself instead of the whole store object
   // (whose identity changes whenever ANY selected field changes).
+  const todayCustomTdeeModifierContext = useMemo(() => {
+    const enabled = Boolean(resolvedUserData?.customTdeeModifierEnabled);
+    const percent = enabled
+      ? clampCustomTdeeModifierPercent(
+          resolvedUserData?.customTdeeModifierPercent,
+          0
+        )
+      : 0;
+    return { enabled, percent };
+  }, [
+    resolvedUserData?.customTdeeModifierEnabled,
+    resolvedUserData?.customTdeeModifierPercent,
+  ]);
   const calculateTargetForGoal = store.calculateTargetForGoal;
   const todayBreakdown = useMemo(
     () =>
@@ -431,6 +448,7 @@ export const HomeScreen = memo(function HomeScreen({
         {
           stepMetrics: todayStepInput.stepMetrics,
           tefContext: todayTefContext,
+          customTdeeModifierContext: todayCustomTdeeModifierContext,
           dateKey: todayDateKey,
         }
       ).breakdown,
@@ -440,6 +458,7 @@ export const HomeScreen = memo(function HomeScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       calculateTargetForGoal,
+      todayCustomTdeeModifierContext,
       todayStepInput,
       resolvedTodayTrainingSessions,
       selectedGoal,
@@ -449,6 +468,10 @@ export const HomeScreen = memo(function HomeScreen({
     ]
   );
   const todayTdee = Math.round(Number(todayBreakdown?.total) || 0);
+  const todayCustomTdeeModifierPercent =
+    todayBreakdown?.customTdeeModifierEnabled
+      ? Number(todayBreakdown?.customTdeeModifierPercent) || 0
+      : 0;
   const todayStepCalories = Math.round(
     Number(todayBreakdown?.stepCalories) || 0
   );
@@ -678,16 +701,26 @@ export const HomeScreen = memo(function HomeScreen({
               <h2 className="text-lg font-bold text-foreground mb-1 flex items-center gap-2">
                 Today&apos;s Activity Burn
               </h2>
-              <button
-                type="button"
-                onClick={onOpenTodayBreakdown}
-                className="inline-flex items-center text-[11px] font-medium text-accent-blue border border-accent-blue/20 bg-accent-blue/10 px-2 py-0.5 rounded-full transition-all pressable-inline focus-ring md:hover:bg-accent-blue/20"
-                aria-label="Open today's calorie breakdown"
-              >
-                {burnPercent != null
-                  ? `~${burnPercent}% of daily TDEE · ${units.energy.value(todayTdee)} ${units.energy.unit}`
-                  : '—'}
-              </button>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={onOpenTodayBreakdown}
+                  className="inline-flex items-center text-[11px] font-medium text-accent-blue border border-accent-blue/20 bg-accent-blue/10 px-2 py-0.5 rounded-full transition-all pressable-inline focus-ring md:hover:bg-accent-blue/20"
+                  aria-label="Open today's calorie breakdown"
+                >
+                  {burnPercent != null
+                    ? `~${burnPercent}% of daily TDEE · ${units.energy.value(todayTdee)} ${units.energy.unit}`
+                    : '—'}
+                </button>
+                {todayCustomTdeeModifierPercent !== 0 && (
+                  <span className="inline-flex items-center text-[11px] font-semibold text-accent-amber border border-accent-amber/25 bg-accent-amber/10 px-2 py-0.5 rounded-full tabular-nums">
+                    {formatCustomTdeeModifierPercent(
+                      todayCustomTdeeModifierPercent
+                    )}{' '}
+                    TDEE
+                  </span>
+                )}
+              </div>
             </div>
             <div className="text-right">
               <p

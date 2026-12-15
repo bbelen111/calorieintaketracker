@@ -771,3 +771,63 @@ test('injectCalorieTargetStepsToTdee defaults false, persists in profile, and sn
     );
   });
 });
+
+test('customTdeeModifier fields default, clamp, persist in profile, and normalize on snapshots', async () => {
+  const defaults = getDefaultEnergyMapData();
+  assert.equal(defaults.customTdeeModifierEnabled, false);
+  assert.equal(defaults.customTdeeModifierPercent, 0);
+
+  await withWindowStorage(async () => {
+    await Preferences.remove({ key: PROFILE_KEY });
+    await clearDexieHistory();
+
+    await saveEnergyMapData({
+      ...defaults,
+      customTdeeModifierEnabled: true,
+      customTdeeModifierPercent: 99,
+    });
+
+    const loaded = await loadEnergyMapData();
+    assert.equal(loaded.customTdeeModifierEnabled, true);
+    assert.equal(loaded.customTdeeModifierPercent, 25);
+
+    await Preferences.set({
+      key: PROFILE_KEY,
+      value: JSON.stringify({
+        customTdeeModifierEnabled: true,
+        customTdeeModifierPercent: -40,
+        dailySnapshots: {
+          '2026-12-08': {
+            date: '2026-12-08',
+            tdee: 2400,
+          },
+          '2026-12-09': {
+            date: '2026-12-09',
+            tdee: 2750,
+            customTdeeModifierPercent: 10,
+            customTdeeModifierCalories: 250.4,
+          },
+        },
+      }),
+    });
+
+    const clamped = await loadEnergyMapData();
+    assert.equal(clamped.customTdeeModifierPercent, -25);
+    assert.equal(
+      clamped.dailySnapshots['2026-12-08'].customTdeeModifierPercent,
+      0
+    );
+    assert.equal(
+      clamped.dailySnapshots['2026-12-08'].customTdeeModifierCalories,
+      0
+    );
+    assert.equal(
+      clamped.dailySnapshots['2026-12-09'].customTdeeModifierPercent,
+      10
+    );
+    assert.equal(
+      clamped.dailySnapshots['2026-12-09'].customTdeeModifierCalories,
+      250
+    );
+  });
+});

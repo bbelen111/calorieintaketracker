@@ -22,6 +22,7 @@ import { getTodayDateKey } from '../../../../utils/data/dateKeys';
 import { formatDateLabel } from '../../../../utils/measurements/weight';
 import { useUnits } from '../../../../hooks/useUnits';
 import { KM_PER_MILE } from '../../../../utils/units/unitFormatter';
+import { formatCustomTdeeModifierPercent } from '../../../../utils/calculations/customTdeeModifier';
 
 const BREAKDOWN_VIEW_OPTIONS = [
   { id: 'breakdown', label: 'Breakdown' },
@@ -55,6 +56,7 @@ export const CalorieBreakdownModal = ({
   stepMetrics,
   tefContext,
   adaptiveThermogenesisContext,
+  customTdeeModifierContext,
   calculateTargetForGoal: calculateTargetForGoalProp,
   stepSource = null,
   stepSourceLabel = null,
@@ -65,6 +67,7 @@ export const CalorieBreakdownModal = ({
   onOpenCardioInfo,
   onOpenTefInfo,
   onOpenAdaptiveThermogenesisInfo,
+  onOpenCustomTdeeModifierInfo,
   onOpenEpocInfo,
   onOpenGoalModal,
   onClose,
@@ -178,6 +181,7 @@ export const CalorieBreakdownModal = ({
       stepMetrics,
       tefContext,
       adaptiveThermogenesisContext,
+      customTdeeModifierContext,
       ...(dateKey ? { dateKey } : {}),
     };
 
@@ -205,6 +209,7 @@ export const CalorieBreakdownModal = ({
     breakdown,
     calcDeps,
     canCompareGoals,
+    customTdeeModifierContext,
     dateKey,
     effectiveTab,
     isOpen,
@@ -333,6 +338,19 @@ export const CalorieBreakdownModal = ({
     breakdown.adaptiveThermogenesisCorrection ?? 0;
   const adaptiveThermogenesis = breakdown.adaptiveThermogenesis ?? null;
   const baselineTdee = breakdown.baselineTotal ?? breakdown.total;
+  const customTdeeModifierEnabled = Boolean(
+    breakdown.customTdeeModifierEnabled
+  );
+  const customTdeeModifierPercent =
+    Number(breakdown.customTdeeModifierPercent) || 0;
+  const customTdeeModifierCalories =
+    Number(breakdown.customTdeeModifierCalories) || 0;
+  const unmodifiedBaselineTdee =
+    breakdown.unmodifiedBaselineTotal ??
+    Math.round(baselineTdee - customTdeeModifierCalories);
+  const showCustomTdeeModifierItem =
+    (customTdeeModifierEnabled && customTdeeModifierPercent !== 0) ||
+    Math.abs(customTdeeModifierCalories) > 0;
   const showAdaptiveThermogenesisItem =
     resolvedAdaptiveMode !== 'off' ||
     Math.abs(adaptiveThermogenesisCorrection) > 0;
@@ -378,6 +396,15 @@ export const CalorieBreakdownModal = ({
             key: 'smart-tef',
             value: smartTefCalories,
             colorClass: 'bg-accent-pink',
+          },
+        ]
+      : []),
+    ...(showCustomTdeeModifierItem
+      ? [
+          {
+            key: 'custom-tdee-modifier',
+            value: customTdeeModifierCalories,
+            colorClass: 'bg-accent-amber',
           },
         ]
       : []),
@@ -1075,6 +1102,42 @@ export const CalorieBreakdownModal = ({
                     </BreakdownItem>
                   )}
 
+                  {showCustomTdeeModifierItem && (
+                    <BreakdownItem
+                      label={`Custom TDEE Modifier (${formatCustomTdeeModifierPercent(customTdeeModifierPercent)})`}
+                      value={customTdeeModifierCalories}
+                      signed
+                      total={breakdown.total}
+                      expanded={expandedItem === 'custom-tdee-modifier'}
+                      dotClass="bg-accent-amber"
+                      onToggle={() => toggleExpanded('custom-tdee-modifier')}
+                    >
+                      <p className="text-muted text-xs">
+                        Personal percentage adjustment applied to baseline TDEE
+                        before Adaptive Thermogenesis.
+                      </p>
+                      <p className="text-muted text-xs mt-2">
+                        Unmodified baseline: {kcalText(unmodifiedBaselineTdee)}
+                        <br />
+                        Modifier (
+                        {formatCustomTdeeModifierPercent(
+                          customTdeeModifierPercent
+                        )}
+                        ):{' '}
+                        {energy.format(customTdeeModifierCalories, {
+                          signed: true,
+                        })}
+                        <br />
+                        Adjusted baseline: {kcalText(baselineTdee)}
+                      </p>
+                      {typeof onOpenCustomTdeeModifierInfo === 'function' && (
+                        <LearnMoreButton
+                          onClick={onOpenCustomTdeeModifierInfo}
+                        />
+                      )}
+                    </BreakdownItem>
+                  )}
+
                   {showAdaptiveThermogenesisItem && (
                     <BreakdownItem
                       label={`Adaptive Thermogenesis (${resolvedAdaptiveMode === 'smart' ? 'Smart' : resolvedAdaptiveMode === 'crude' ? 'Staged' : 'Off'})`}
@@ -1159,6 +1222,7 @@ const LearnMoreButton = ({ onClick }) => (
 const BreakdownItem = ({
   label,
   value,
+  signed = false,
   total,
   dotClass,
   expanded,
@@ -1167,7 +1231,10 @@ const BreakdownItem = ({
 }) => {
   const { energy } = useUnits();
   const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0';
-  const displayValue = energy.value(value);
+  const displayValue = energy.value(
+    value,
+    signed ? { signed: true } : undefined
+  );
 
   return (
     <div

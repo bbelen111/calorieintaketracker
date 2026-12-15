@@ -24,6 +24,7 @@ import {
   isValidDaySnapshot,
 } from '../../../../utils/calculations/dayLedgerPresentation';
 import { getDailyBalanceKind } from '../../../../utils/calculations/rollingEnergyBalance';
+import { formatCustomTdeeModifierPercent } from '../../../../utils/calculations/customTdeeModifier';
 
 // Mirrors DailyNeatOverrideModal's day-pill convention.
 const DAY_PILL_CLASS = {
@@ -195,6 +196,13 @@ export const LedgerDayPreviewContent = ({
             >
               {dayPanelPreview.isTrainingDay ? 'Training' : 'Rest'}
             </span>
+            {dayPanelPreview.customTdeeModifierPercent !== 0 && (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold leading-tight border text-accent-amber border-accent-amber/20 bg-accent-amber/10 tabular-nums">
+                {formatCustomTdeeModifierPercent(
+                  dayPanelPreview.customTdeeModifierPercent
+                )}
+              </span>
+            )}
             {dayPanelPreview.date === todayStr && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold leading-tight text-accent-green border border-accent-green/20 bg-accent-green/10">
                 <span className="w-1.5 h-1.5 rounded-full bg-accent-green animate-pulse" />

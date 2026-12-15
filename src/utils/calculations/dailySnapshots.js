@@ -6,6 +6,7 @@ import {
   isGoalKey,
   resolveGoalCalorieDelta,
 } from './calculations.js';
+import { clampCustomTdeeModifierPercent } from './customTdeeModifier.js';
 import { getTodayDateKey } from '../data/dateKeys.js';
 import { resolveStepInputForDate } from './steps.js';
 import { getNutritionTotalsForDate } from '../phases/phases.js';
@@ -309,6 +310,24 @@ export const buildDailySnapshot = ({
   // ledger, the breakdown modal it opens and the hero all read this snapshot.
   const tefContext = buildDisplayTefContext(userData, { nutritionTotals });
 
+  // Past days freeze whatever custom TDEE modifier was recorded on their
+  // snapshot (or 0% for legacy snapshots) so changing today's modifier never
+  // rewrites historical TDEE.
+  const keepsRecordedModifier =
+    Boolean(existingSnapshot) && normalizedDateKey < todayKey;
+  const recordedModifierPercent = keepsRecordedModifier
+    ? clampCustomTdeeModifierPercent(
+        existingSnapshot.customTdeeModifierPercent,
+        0
+      )
+    : null;
+  const customTdeeModifierContext = keepsRecordedModifier
+    ? {
+        enabled: recordedModifierPercent !== 0,
+        percent: recordedModifierPercent,
+      }
+    : undefined;
+
   const breakdown = calculateGoalSeededBreakdown({
     steps: stepCount,
     stepMetrics: stepInput.stepMetrics,
@@ -326,6 +345,7 @@ export const buildDailySnapshot = ({
           : 'crude'
         : 'off',
     },
+    customTdeeModifierContext,
     dateKey: normalizedDateKey,
     goalKey: goalKey ?? userData?.selectedGoal,
     goalDeltaOverride,
@@ -367,6 +387,12 @@ export const buildDailySnapshot = ({
     goalTarget,
     tdee,
     baselineTdee,
+    customTdeeModifierPercent: breakdown?.customTdeeModifierEnabled
+      ? clampCustomTdeeModifierPercent(breakdown.customTdeeModifierPercent, 0)
+      : 0,
+    customTdeeModifierCalories: Math.round(
+      Number(breakdown?.customTdeeModifierCalories) || 0
+    ),
     adaptiveThermogenesisCorrection,
     adaptiveThermogenesisMode,
     intake,
@@ -421,6 +447,18 @@ export const resolveSnapshotBreakdownContexts = (snapshot, options = {}) => {
   const atMode = snapshot?.adaptiveThermogenesisMode ?? 'off';
   const adaptiveThermogenesisContext =
     atMode === 'off' ? { mode: 'off', enabled: false } : { mode: atMode };
+  const modifierPercent = clampCustomTdeeModifierPercent(
+    snapshot?.customTdeeModifierPercent,
+    0
+  );
+  const customTdeeModifierContext =
+    modifierPercent !== 0
+      ? { enabled: true, percent: modifierPercent }
+      : { enabled: false, percent: 0 };
 
-  return { tefContext, adaptiveThermogenesisContext };
+  return {
+    tefContext,
+    adaptiveThermogenesisContext,
+    customTdeeModifierContext,
+  };
 };

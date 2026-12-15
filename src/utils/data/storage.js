@@ -101,6 +101,10 @@ import {
 } from '../../constants/notifications/notificationConfig.js';
 import { normalizeRecipes } from '../food/recipe.js';
 import { repairDayEntryIds } from '../food/entryIds.js';
+import {
+  clampCustomTdeeModifierPercent,
+  DEFAULT_CUSTOM_TDEE_MODIFIER_PERCENT,
+} from '../calculations/customTdeeModifier.js';
 
 // Split keys for performance
 const PROFILE_KEY = 'energyMapData_profile'; // Settings, preferences, small lists
@@ -1553,6 +1557,8 @@ export const getDefaultEnergyMapData = () => ({
   adaptiveThermogenesisSmoothingWindowDays: 7,
   epocEnabled: true,
   epocCarryoverHours: 6,
+  customTdeeModifierEnabled: false,
+  customTdeeModifierPercent: DEFAULT_CUSTOM_TDEE_MODIFIER_PERCENT,
   selectedTrainingType: 'trainingtype_1',
   trainingDuration: 2,
   stepRanges: ['<10k', '10k', '12k', '14k', '16k', '18k', '20k', '>20k'],
@@ -1755,12 +1761,27 @@ function mergeWithDefaults(data) {
           ? rawStepSourceLabel
           : null;
 
+      const customTdeeModifierPercent = clampCustomTdeeModifierPercent(
+        snapshot.customTdeeModifierPercent,
+        0
+      );
+      const rawCustomTdeeModifierCalories = snapshot.customTdeeModifierCalories;
+      const customTdeeModifierCalories =
+        rawCustomTdeeModifierCalories !== null &&
+        rawCustomTdeeModifierCalories !== undefined &&
+        rawCustomTdeeModifierCalories !== '' &&
+        Number.isFinite(Number(rawCustomTdeeModifierCalories))
+          ? Math.round(Number(rawCustomTdeeModifierCalories))
+          : 0;
+
       acc[normalizedDateKey] = {
         ...snapshot,
         date: normalizedDateKey,
         goalTarget,
         stepSource,
         stepSourceLabel,
+        customTdeeModifierPercent,
+        customTdeeModifierCalories,
         micros,
         microsCoverage,
       };
@@ -2013,6 +2034,14 @@ function mergeWithDefaults(data) {
         MAX_EPOC_CARRYOVER_HOURS
       );
     })(),
+    customTdeeModifierEnabled: Boolean(
+      normalizedInput.customTdeeModifierEnabled ??
+      defaults.customTdeeModifierEnabled
+    ),
+    customTdeeModifierPercent: clampCustomTdeeModifierPercent(
+      normalizedInput.customTdeeModifierPercent,
+      defaults.customTdeeModifierPercent
+    ),
     phaseLogV2: normalizedPhaseLogV2,
     pinnedFoods: normalizeStringArray(
       normalizedInput.pinnedFoods,

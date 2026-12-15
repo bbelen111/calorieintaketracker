@@ -44,6 +44,10 @@ import {
 } from '../../../../utils/calculations/rollingEnergyBalance';
 import { hasLoggedFood } from '../../../../utils/calculations/dailySnapshots';
 import {
+  clampCustomTdeeModifierPercent,
+  formatCustomTdeeModifierPercent,
+} from '../../../../utils/calculations/customTdeeModifier';
+import {
   calculateWeightTrend,
   formatDateLabel,
   normalizeDateKey,
@@ -193,7 +197,15 @@ const getBalanceForSnapshot = (snap) => {
   const tdee = Number(snap?.tdee);
   const intake = Number(snap?.intake);
   if (!Number.isFinite(tdee) || !hasLoggedFood(snap)) return null;
-  return { tdee, intake, balance: intake - tdee };
+  return {
+    tdee,
+    intake,
+    balance: intake - tdee,
+    customTdeeModifierPercent: clampCustomTdeeModifierPercent(
+      snap?.customTdeeModifierPercent,
+      0
+    ),
+  };
 };
 
 // Build a continuous calendar timeline over all tracked days ending at today.
@@ -630,6 +642,7 @@ export const RollingEnergyBalanceModal = ({
           balance: 0,
           tdee: null,
           intake: null,
+          customTdeeModifierPercent: 0,
         };
       }
       const kind = getDailyBalanceKind(-slot.day.balance);
@@ -647,6 +660,7 @@ export const RollingEnergyBalanceModal = ({
         balance: slot.day.balance,
         tdee: slot.day.tdee,
         intake: slot.day.intake,
+        customTdeeModifierPercent: slot.day.customTdeeModifierPercent ?? 0,
       };
     });
   }, [timelineSlots, PAD, STEP, maxAbs, halfExtent, midlineY]);
@@ -1294,7 +1308,11 @@ export const RollingEnergyBalanceModal = ({
                     </p>
                     <span className="flex items-center gap-2 flex-wrap pb-0.5">
                       <TrackerCardMetric
-                        label="TDEE"
+                        label={
+                          panelBar?.customTdeeModifierPercent
+                            ? `TDEE (${formatCustomTdeeModifierPercent(panelBar.customTdeeModifierPercent)})`
+                            : 'TDEE'
+                        }
                         value={
                           panelBar
                             ? formatKcal(panelBar.tdee, units.energy)

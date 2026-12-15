@@ -22,6 +22,7 @@ import {
   isDayOnTarget,
 } from '../../../utils/calculations/dayLedgerPresentation';
 import { getDailyBalanceKind } from '../../../utils/calculations/rollingEnergyBalance';
+import { formatCustomTdeeModifierPercent } from '../../../utils/calculations/customTdeeModifier';
 import { formatDateLabel } from '../../../utils/measurements/weight';
 import { InsightStatus } from '../common/InsightHeadline';
 import { DayBalanceStrip } from '../common/DayBalanceStrip';
@@ -475,7 +476,18 @@ const DayLedgerCard = memo(function DayLedgerCard({
                       {units.energy.unit}
                     </span>
                   </p>
-                  <p className="text-[11px] text-muted mt-1 truncate">TDEE</p>
+                  <p className="text-[11px] text-muted mt-1 truncate">
+                    TDEE
+                    {yesterdayPreview.customTdeeModifierPercent !== 0 && (
+                      <span className="ml-1 font-semibold text-accent-amber tabular-nums">
+                        (
+                        {formatCustomTdeeModifierPercent(
+                          yesterdayPreview.customTdeeModifierPercent
+                        )}
+                        )
+                      </span>
+                    )}
+                  </p>
                 </div>
 
                 <div className="min-w-0">

@@ -603,8 +603,57 @@ describe('SettingsModal segmented navigation', () => {
     expect(
       screen.getByText('Adaptive Thermogenesis', { exact: true })
     ).toBeInTheDocument();
+    expect(
+      screen.getByText('Custom TDEE Modifier', { exact: true })
+    ).toBeInTheDocument();
     await user.click(screen.getByRole('switch', { name: 'Toggle EPOC' }));
     expect(onFieldChange).toHaveBeenCalledWith('epocEnabled', false);
+  });
+
+  it('toggles Custom TDEE Modifier, reveals formatted chip, and opens picker & info modals', async () => {
+    const user = userEvent.setup();
+    const onFieldChange = vi.fn();
+    const customTdeeModifierPicker = vi.fn();
+    const customTdeeModifierInfo = vi.fn();
+
+    render(
+      <SettingsHarness
+        onFieldChange={onFieldChange}
+        openers={{ customTdeeModifierPicker }}
+        info={{ customTdeeModifier: customTdeeModifierInfo }}
+        userData={createUserData({
+          customTdeeModifierEnabled: true,
+          customTdeeModifierPercent: 10,
+        })}
+      />
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Open Metabolic Adjustments' })
+    );
+
+    const toggle = screen.getByRole('switch', {
+      name: 'Toggle Custom TDEE Modifier',
+    });
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+
+    const pickerBtn = screen.getByRole('button', {
+      name: 'Open custom TDEE modifier picker',
+    });
+    expect(pickerBtn).toHaveTextContent('+10%');
+    await user.click(pickerBtn);
+    expect(customTdeeModifierPicker).toHaveBeenCalledTimes(1);
+
+    await user.click(toggle);
+    expect(onFieldChange).toHaveBeenCalledWith(
+      'customTdeeModifierEnabled',
+      false
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Custom TDEE Modifier' })
+    );
+    expect(customTdeeModifierInfo).toHaveBeenCalledTimes(1);
   });
 
   it('opens the step goal and step range editors from Activity & Steps', async () => {

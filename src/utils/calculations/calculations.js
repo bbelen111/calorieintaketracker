@@ -16,6 +16,10 @@ import {
   resolveAdaptiveThermogenesisMode,
 } from './adaptiveThermogenesis.js';
 import {
+  calculateCustomTdeeModifierCalories,
+  resolveCustomTdeeModifier,
+} from './customTdeeModifier.js';
+import {
   resolveCardioSessionEpoc,
   resolveTrainingSessionEpoc,
 } from './epoc.js';
@@ -930,6 +934,7 @@ export const calculateCalorieBreakdown = ({
   trainingTypes,
   tefContext,
   adaptiveThermogenesisContext,
+  customTdeeModifierContext,
   dateKey,
 }) => {
   void isTrainingDay;
@@ -1060,7 +1065,23 @@ export const calculateCalorieBreakdown = ({
     userData: normalizedUserData,
     targetCaloriesSeed: subtotalBeforeSmartTef,
   });
-  const baselineTotal = Math.round(subtotalBeforeSmartTef + smartTefCalories);
+  const unmodifiedBaselineTotal = Math.round(
+    subtotalBeforeSmartTef + smartTefCalories
+  );
+  const customTdeeModifier = resolveCustomTdeeModifier({
+    userData: normalizedUserData,
+    customTdeeModifierContext,
+  });
+  const customTdeeModifierCalories = customTdeeModifier.enabled
+    ? calculateCustomTdeeModifierCalories(
+        unmodifiedBaselineTotal,
+        customTdeeModifier.percent
+      )
+    : 0;
+  const baselineTotal = Math.max(
+    0,
+    Math.round(unmodifiedBaselineTotal + customTdeeModifierCalories)
+  );
   const adaptiveThermogenesisMode = resolveAdaptiveThermogenesisMode({
     userData: normalizedUserData,
     adaptiveThermogenesisContext,
@@ -1088,6 +1109,10 @@ export const calculateCalorieBreakdown = ({
   return {
     total,
     baselineTotal,
+    unmodifiedBaselineTotal,
+    customTdeeModifierEnabled: customTdeeModifier.enabled,
+    customTdeeModifierPercent: customTdeeModifier.percent,
+    customTdeeModifierCalories,
     adjustedTotal: total,
     adaptiveThermogenesisMode,
     adaptiveThermogenesisCorrection,
@@ -1226,6 +1251,7 @@ export const calculateGoalSeededBreakdown = ({
   trainingTypes,
   tefContext,
   adaptiveThermogenesisContext,
+  customTdeeModifierContext,
   dateKey,
   goalKey,
   goalDeltaOverride = null,
@@ -1240,6 +1266,7 @@ export const calculateGoalSeededBreakdown = ({
     trainingTypes,
     tefContext,
     adaptiveThermogenesisContext,
+    customTdeeModifierContext,
     dateKey,
   });
 
@@ -1265,6 +1292,7 @@ export const calculateGoalSeededBreakdown = ({
         trainingTypes,
         tefContext: { ...tefContext, targetCalories: targetCaloriesForTef },
         adaptiveThermogenesisContext,
+        customTdeeModifierContext,
         dateKey,
       });
     }

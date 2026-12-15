@@ -123,6 +123,11 @@ import {
   judgeIntakeAgainstTarget,
 } from '../../../../utils/calculations/dayLedgerPresentation';
 import { getAdaptiveThermogenesisSmartModeDataStatus } from '../../../../utils/calculations/adaptiveThermogenesis';
+import {
+  DEFAULT_CUSTOM_TDEE_MODIFIER_PERCENT,
+  clampCustomTdeeModifierPercent,
+  formatCustomTdeeModifierPercent,
+} from '../../../../utils/calculations/customTdeeModifier';
 import { SettingsReveal } from './SettingsReveal';
 import {
   normalizeMacroLocks,
@@ -354,6 +359,13 @@ const resolveSettingsData = ({
     ),
     epocEnabled: userData.epocEnabled ?? true,
     epocCarryoverHours: clampInteger(userData.epocCarryoverHours, 1, 24, 6),
+    customTdeeModifierEnabled: Boolean(
+      userData.customTdeeModifierEnabled ?? false
+    ),
+    customTdeeModifierPercent: clampCustomTdeeModifierPercent(
+      userData.customTdeeModifierPercent,
+      DEFAULT_CUSTOM_TDEE_MODIFIER_PERCENT
+    ),
   };
 };
 
@@ -384,6 +396,8 @@ export const SettingsModal = ({
   onOpenAdaptiveThermogenesisInfo,
   onOpenEpocInfo,
   onEpocWindowPickerClick,
+  onOpenCustomTdeeModifierInfo,
+  onCustomTdeeModifierPickerClick,
   onStepGoalPickerClick,
   onStepLengthPickerClick,
   onStepRangesClick,
@@ -435,6 +449,7 @@ export const SettingsModal = ({
         manageBodyFat: onManageBodyFatClick,
         dailyActivity: onDailyActivityClick,
         epocWindowPicker: onEpocWindowPickerClick,
+        customTdeeModifierPicker: onCustomTdeeModifierPickerClick,
         stepGoalPicker: onStepGoalPickerClick,
         stepLengthPicker: onStepLengthPickerClick,
         stepRanges: onStepRangesClick,
@@ -452,6 +467,8 @@ export const SettingsModal = ({
           actions?.info?.adaptiveThermogenesis ??
           onOpenAdaptiveThermogenesisInfo,
         epoc: actions?.info?.epoc ?? onOpenEpocInfo,
+        customTdeeModifier:
+          actions?.info?.customTdeeModifier ?? onOpenCustomTdeeModifierInfo,
       },
       lifecycle: actions?.lifecycle ?? {
         cancel: onCancel,
@@ -475,6 +492,7 @@ export const SettingsModal = ({
       onChange,
       onDailyActivityClick,
       onEpocWindowPickerClick,
+      onCustomTdeeModifierPickerClick,
       onClearCachedFoodsClick,
       onGoalPickerClick,
       onHeightPickerClick,
@@ -483,6 +501,7 @@ export const SettingsModal = ({
       onManageWeightClick,
       onOpenAdaptiveThermogenesisInfo,
       onOpenBmrInfo,
+      onOpenCustomTdeeModifierInfo,
       onOpenEpocInfo,
       onOpenGoalInfo,
       onOpenNeatInfo,
@@ -511,6 +530,8 @@ export const SettingsModal = ({
     adaptiveThermogenesisSmoothingWindowDays,
     epocEnabled,
     epocCarryoverHours,
+    customTdeeModifierEnabled,
+    customTdeeModifierPercent,
   } = useMemo(
     () =>
       resolveSettingsData({
@@ -686,6 +707,9 @@ export const SettingsModal = ({
           onOpenBodyFatManager={resolvedActions.openers.manageBodyFat}
           onDailyActivityClick={resolvedActions.openers.dailyActivity}
           onOpenEpocWindowPicker={resolvedActions.openers.epocWindowPicker}
+          onOpenCustomTdeeModifierPicker={
+            resolvedActions.openers.customTdeeModifierPicker
+          }
           onOpenStepGoalPicker={resolvedActions.openers.stepGoalPicker}
           onOpenStepLengthPicker={resolvedActions.openers.stepLengthPicker}
           onOpenStepRanges={resolvedActions.openers.stepRanges}
@@ -703,8 +727,11 @@ export const SettingsModal = ({
             resolvedActions.info.adaptiveThermogenesis
           }
           onOpenEpocInfo={resolvedActions.info.epoc}
+          onOpenCustomTdeeModifierInfo={resolvedActions.info.customTdeeModifier}
           epocEnabled={epocEnabled}
           epocCarryoverHours={epocCarryoverHours}
+          customTdeeModifierEnabled={customTdeeModifierEnabled}
+          customTdeeModifierPercent={customTdeeModifierPercent}
           useTargetQuickEstimates={useTargetQuickEstimates}
           showFoodModalTefBurn={showFoodModalTefBurn}
           useTargetLiveCard={useTargetLiveCard}
@@ -791,6 +818,7 @@ const SettingsPageContent = ({
   onOpenBodyFatManager,
   onDailyActivityClick,
   onOpenEpocWindowPicker,
+  onOpenCustomTdeeModifierPicker,
   onOpenStepGoalPicker,
   onOpenStepLengthPicker,
   onOpenStepRanges,
@@ -804,8 +832,11 @@ const SettingsPageContent = ({
   onOpenTefInfo,
   onOpenAdaptiveThermogenesisInfo,
   onOpenEpocInfo,
+  onOpenCustomTdeeModifierInfo,
   epocEnabled,
   epocCarryoverHours,
+  customTdeeModifierEnabled,
+  customTdeeModifierPercent,
   useTargetQuickEstimates,
   showFoodModalTefBurn,
   useTargetLiveCard,
@@ -993,6 +1024,14 @@ const SettingsPageContent = ({
               adaptiveThermogenesisSmoothingWindowDays
             }
             onOpenInfo={onOpenAdaptiveThermogenesisInfo}
+            onFieldChange={onFieldChange}
+          />
+
+          <CustomTdeeModifierSection
+            customTdeeModifierEnabled={customTdeeModifierEnabled}
+            customTdeeModifierPercent={customTdeeModifierPercent}
+            onOpenInfo={onOpenCustomTdeeModifierInfo}
+            onOpenPicker={onOpenCustomTdeeModifierPicker}
             onFieldChange={onFieldChange}
           />
         </div>
@@ -2101,6 +2140,7 @@ const SmartTefSection = ({
     </div>
   );
 };
+
 const AdaptiveThermogenesisSection = ({
   adaptiveThermogenesisEnabled,
   adaptiveThermogenesisSmartMode,
@@ -2282,6 +2322,55 @@ const AdaptiveThermogenesisSection = ({
     </div>
   );
 };
+
+const CustomTdeeModifierSection = ({
+  customTdeeModifierEnabled,
+  customTdeeModifierPercent,
+  onOpenInfo,
+  onOpenPicker,
+  onFieldChange,
+}) => (
+  <div>
+    <InfoHeaderWithToggle
+      title="Custom TDEE Modifier"
+      onInfoClick={onOpenInfo}
+      checked={customTdeeModifierEnabled}
+      onToggle={() =>
+        onFieldChange?.('customTdeeModifierEnabled', !customTdeeModifierEnabled)
+      }
+      ariaLabel="Toggle Custom TDEE Modifier"
+    />
+
+    <p className="text-muted text-xs mb-2">
+      Applies a personal percentage adjustment to your baseline TDEE before
+      Adaptive Thermogenesis. Only affects today and future days.
+    </p>
+
+    <SettingsReveal open={customTdeeModifierEnabled}>
+      <button
+        type="button"
+        onClick={() => onOpenPicker?.()}
+        aria-label="Open custom TDEE modifier picker"
+        className="group mt-3 flex w-full items-center justify-between gap-3 rounded-lg border border-border bg-surface-highlight/40 px-3 py-2.5 text-left transition-all pressable-card focus-ring md:hover:border-muted/50 md:hover:bg-surface-highlight/70"
+      >
+        <span className="block">
+          <span className="block text-foreground text-sm font-medium leading-tight">
+            Modifier
+          </span>
+          <span className="mt-0.5 block text-muted text-xs">
+            Scales baseline TDEE from -25% to +25%.
+          </span>
+        </span>
+        <span className="flex shrink-0 items-center justify-center gap-2 rounded-md border border-border bg-surface-highlight px-3 py-1 text-sm font-medium text-foreground tabular-nums transition-colors md:group-hover:border-muted/50">
+          <span>
+            {formatCustomTdeeModifierPercent(customTdeeModifierPercent)}
+          </span>
+          <ChevronsUpDown size={14} className="text-muted shrink-0" />
+        </span>
+      </button>
+    </SettingsReveal>
+  </div>
+);
 const formatMultiplier = (value) => {
   if (!Number.isFinite(value)) {
     return '—';
