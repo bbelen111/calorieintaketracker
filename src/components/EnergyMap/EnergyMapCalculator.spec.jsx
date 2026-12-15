@@ -1458,7 +1458,9 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     await user.click(
       within(goalDialog).getByRole('button', { name: /Lean Bulk/ })
     );
-    await user.click(within(goalDialog).getByRole('button', { name: /Close/ }));
+    await user.click(
+      within(goalDialog).getByRole('button', { name: 'Switch Goal' })
+    );
     await waitFor(() =>
       expect(screen.queryByRole('heading', { name: 'Select Goal' })).toBeNull()
     );
@@ -1879,5 +1881,74 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
 
     const previewBtn = screen.getByText('View full ledger').closest('button');
     expect(previewBtn).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('shows Undo banner after switching goal and restores both selectedGoal and goalChangedAt on Undo', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await hydrateStore();
+    await findTabBar();
+    await setSwipeHintSeen(true);
+
+    const originalChangedAt = Date.now() - 41 * 86_400_000;
+    act(() => {
+      get().setSelectedGoal('cutting', originalChangedAt);
+    });
+    expect(get().userData.selectedGoal).toBe('cutting');
+    expect(get().userData.goalChangedAt).toBe(originalChangedAt);
+
+    // Open Settings -> Food & Macros -> Goal picker
+    await user.click(
+      await screen.findByRole('button', { name: 'Open settings' })
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'Open Food & Macros' })
+    );
+    await user.click(screen.getByRole('button', { name: 'Open goal picker' }));
+
+    const goalHeading = await screen.findByRole('heading', {
+      name: 'Select Goal',
+    });
+    const goalDialog = goalHeading.closest('[role="dialog"]');
+    expect(
+      within(goalDialog).getByRole('button', { name: 'Current Goal' })
+    ).toBeDisabled();
+
+    await user.click(
+      within(goalDialog).getByRole('button', { name: /Lean Bulk/ })
+    );
+    expect(
+      within(goalDialog).getByText(/Resets your Day \d+ counter to Day 1/)
+    ).toBeInTheDocument();
+
+    await user.click(
+      within(goalDialog).getByRole('button', { name: 'Switch Goal' })
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: 'Select Goal' })).toBeNull()
+    );
+
+    expect(get().userData.selectedGoal).toBe('bulking');
+    expect(get().userData.goalChangedAt).not.toBe(originalChangedAt);
+
+    const undoBanner = await screen.findByRole('region', {
+      name: 'Goal switch undo',
+    });
+    expect(
+      within(undoBanner).getByText('Switched to Lean Bulk')
+    ).toBeInTheDocument();
+    expect(
+      within(undoBanner).getByText(/Undo to restore Moderate Cut · Day \d+/)
+    ).toBeInTheDocument();
+
+    await user.click(within(undoBanner).getByRole('button', { name: 'Undo' }));
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('region', { name: 'Goal switch undo' })
+      ).toBeNull()
+    );
+    expect(get().userData.selectedGoal).toBe('cutting');
+    expect(get().userData.goalChangedAt).toBe(originalChangedAt);
   });
 });

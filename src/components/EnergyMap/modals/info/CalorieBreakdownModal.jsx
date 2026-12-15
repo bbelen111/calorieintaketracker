@@ -1,5 +1,12 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { X, ChevronDown, CalendarDays } from 'lucide-react';
+import {
+  ArrowRight,
+  CalendarDays,
+  ChevronDown,
+  Lock,
+  Target,
+  X,
+} from 'lucide-react';
 import { shallow } from 'zustand/shallow';
 import { ModalShell } from '../../common/ModalShell';
 import { CollapsibleSection } from '../../common/CollapsibleSection';
@@ -59,6 +66,7 @@ export const CalorieBreakdownModal = ({
   onOpenTefInfo,
   onOpenAdaptiveThermogenesisInfo,
   onOpenEpocInfo,
+  onOpenGoalModal,
   onClose,
 }) => {
   const [expandedItem, setExpandedItem] = useState(null);
@@ -409,6 +417,15 @@ export const CalorieBreakdownModal = ({
     targetCalories ??
     0;
   const activeComparisonHighlightKey = expandedGoalKey ?? selectedGoal;
+  const expandedOtherGoalKey =
+    expandedGoalKey && expandedGoalKey !== selectedGoal
+      ? expandedGoalKey
+      : null;
+  const expandedOtherGoalLabel = expandedOtherGoalKey
+    ? (resolvedGoals?.[expandedOtherGoalKey]?.label ??
+      baseGoals[expandedOtherGoalKey]?.label ??
+      null)
+    : null;
 
   return (
     <ModalShell
@@ -581,6 +598,40 @@ export const CalorieBreakdownModal = ({
                     );
                   })}
                 </ul>
+
+                {store.isGoalLockedByActivePhase ? (
+                  <p className="mt-3 flex items-center justify-center gap-1.5 rounded-xl border border-border/60 bg-surface-highlight/40 px-3.5 py-2.5 text-xs text-muted">
+                    <Lock size={13} className="shrink-0" aria-hidden="true" />
+                    <span>Goal is managed by your active phase</span>
+                  </p>
+                ) : typeof onOpenGoalModal === 'function' ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onOpenGoalModal(expandedOtherGoalKey ?? undefined)
+                    }
+                    className={`mt-3 w-full flex items-center justify-center gap-2 rounded-xl bg-primary/15 border border-primary/30 px-4 py-2.5 text-sm font-semibold text-primary focus-ring press-feedback ${
+                      reduceMotion
+                        ? ''
+                        : 'transition-[background-color,border-color,transform] duration-150 md:hover:bg-primary/20 active:scale-[0.98]'
+                    }`}
+                  >
+                    <Target size={16} className="shrink-0" aria-hidden="true" />
+                    <span
+                      key={expandedOtherGoalKey ?? 'default'}
+                      className={reduceMotion ? undefined : 'header-stat-in'}
+                    >
+                      {expandedOtherGoalLabel
+                        ? `Switch to ${expandedOtherGoalLabel}`
+                        : 'Change Goal'}
+                    </span>
+                    <ArrowRight
+                      size={15}
+                      className="shrink-0 opacity-80"
+                      aria-hidden="true"
+                    />
+                  </button>
+                ) : null}
               </section>
             ) : (
               <>

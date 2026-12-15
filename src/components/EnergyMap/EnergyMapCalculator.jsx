@@ -12,6 +12,7 @@ import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { shallow } from 'zustand/shallow';
 import { goals } from '../../constants/goals/goals';
+import { isGoalKey } from '../../constants/goals/goalDefinitions';
 import {
   clampCustomActivityMultiplier,
   clampCustomActivityPercent,
@@ -63,6 +64,7 @@ import {
 } from '../../constants/navigation/screens';
 import { AppHeader } from './common/AppHeader';
 import { InAppNotificationBanner } from './common/InAppNotificationBanner';
+import { GoalSwitchUndoBanner } from './common/GoalSwitchUndoBanner';
 import { LogbookScreen } from './screens/LogbookScreen';
 import { TrackerScreen } from './screens/TrackerScreen';
 import { HomeScreen } from './screens/HomeScreen';
@@ -541,6 +543,7 @@ export const EnergyMapCalculator = () => {
     recipes,
     phases,
     isGoalLockedByActivePhase,
+    goalDurationDays,
     bmr,
     trainingCalories,
     totalCardioBurn,
@@ -615,6 +618,7 @@ export const EnergyMapCalculator = () => {
       recipes: state.recipes,
       phases: state.phases,
       isGoalLockedByActivePhase: state.isGoalLockedByActivePhase,
+      goalDurationDays: state.goalDurationDays,
       bmr: state.bmr,
       trainingCalories: state.trainingCalories,
       totalCardioBurn: state.totalCardioBurn,
@@ -743,6 +747,8 @@ export const EnergyMapCalculator = () => {
 
   const selectedGoal = userData.selectedGoal ?? 'maintenance';
   const [tempSelectedGoal, setTempSelectedGoal] = useState('maintenance');
+  const [goalSwitchUndo, setGoalSwitchUndo] = useState(null);
+  const goalSwitchUndoSeqRef = useRef(0);
   const [tempAge, setTempAge] = useState(userData.age);
   const [tempHeight, setTempHeight] = useState(userData.height);
   const [trainingDraft, setTrainingDraft] = useState(() =>
@@ -2187,13 +2193,20 @@ export const EnergyMapCalculator = () => {
   );
 
   const openGoalSheet = goalModal.open;
-  const openGoalModal = useCallback(() => {
-    if (isGoalLockedByActivePhase) {
-      return;
-    }
-    setTempSelectedGoal(selectedGoal);
-    openGoalSheet();
-  }, [openGoalSheet, isGoalLockedByActivePhase, selectedGoal]);
+  const openGoalModal = useCallback(
+    (initialGoalKey) => {
+      if (isGoalLockedByActivePhase) {
+        return;
+      }
+      const stagedGoal =
+        typeof initialGoalKey === 'string' && isGoalKey(initialGoalKey)
+          ? initialGoalKey
+          : selectedGoal;
+      setTempSelectedGoal(stagedGoal);
+      openGoalSheet();
+    },
+    [openGoalSheet, isGoalLockedByActivePhase, selectedGoal]
+  );
 
   const openAgeModal = useCallback(() => {
     setTempAge(userData.age);
@@ -3360,6 +3373,42 @@ export const EnergyMapCalculator = () => {
     selectedCalorieTargetData,
   ]);
 
+  const handleOpenBreakdownFromGoalModal = useCallback(() => {
+    if (calorieBreakdownModal.isOpen && !calorieBreakdownModal.isClosing) {
+      goalModal.requestClose();
+      return;
+    }
+    openGoalCalorieBreakdown();
+  }, [
+    calorieBreakdownModal.isClosing,
+    calorieBreakdownModal.isOpen,
+    goalModal,
+    openGoalCalorieBreakdown,
+  ]);
+
+  const handleOpenGoalModalFromBreakdown = useCallback(
+    (initialGoalKey) => {
+      if (isGoalLockedByActivePhase) {
+        return;
+      }
+      if (goalModal.isOpen && !goalModal.isClosing) {
+        if (typeof initialGoalKey === 'string' && isGoalKey(initialGoalKey)) {
+          setTempSelectedGoal(initialGoalKey);
+        }
+        closeCalorieBreakdown();
+        return;
+      }
+      openGoalModal(initialGoalKey);
+    },
+    [
+      closeCalorieBreakdown,
+      goalModal.isClosing,
+      goalModal.isOpen,
+      isGoalLockedByActivePhase,
+      openGoalModal,
+    ]
+  );
+
   // The header's Tracker chip follows the Tracker card: a finished day is
   // measured against the target saved with it.
   const { targetCalories: trackerDayCalorieTarget } = resolveDayCalorieTarget({
@@ -4486,9 +4535,57 @@ export const EnergyMapCalculator = () => {
       goalModal.requestClose();
       return;
     }
-    setSelectedGoal(tempSelectedGoal);
+    if (tempSelectedGoal && tempSelectedGoal !== selectedGoal) {
+      const undoPayload = {
+        id: `goal-undo-${++goalSwitchUndoSeqRef.current}`,
+        previousGoal: selectedGoal,
+        previousGoalChangedAt: userData.goalChangedAt,
+        previousDurationDays: goalDurationDays,
+        nextGoal: tempSelectedGoal,
+      };
+      setSelectedGoal(tempSelectedGoal);
+      setGoalSwitchUndo(undoPayload);
+    }
     goalModal.requestClose();
-  }, [goalModal, isGoalLockedByActivePhase, setSelectedGoal, tempSelectedGoal]);
+  }, [
+    goalDurationDays,
+    goalModal,
+    isGoalLockedByActivePhase,
+    selectedGoal,
+    setSelectedGoal,
+    tempSelectedGoal,
+    userData.goalChangedAt,
+  ]);
+
+  const dismissGoalSwitchUndo = useCallback(() => {
+    setGoalSwitchUndo(null);
+  }, []);
+
+  const handleUndoGoalSwitch = useCallback(() => {
+    if (!goalSwitchUndo || isGoalLockedByActivePhase) {
+      setGoalSwitchUndo(null);
+      return;
+    }
+    setSelectedGoal(
+      goalSwitchUndo.previousGoal,
+      goalSwitchUndo.previousGoalChangedAt
+    );
+    setGoalSwitchUndo(null);
+  }, [goalSwitchUndo, isGoalLockedByActivePhase, setSelectedGoal]);
+
+  if (
+    goalSwitchUndo &&
+    (isGoalLockedByActivePhase || selectedGoal !== goalSwitchUndo.nextGoal)
+  ) {
+    setGoalSwitchUndo(null);
+  }
+
+  const activeGoalSwitchUndo =
+    goalSwitchUndo &&
+    !isGoalLockedByActivePhase &&
+    selectedGoal === goalSwitchUndo.nextGoal
+      ? goalSwitchUndo
+      : null;
 
   const handleAgeSave = useCallback(
     (value) => {
@@ -5766,6 +5863,14 @@ export const EnergyMapCalculator = () => {
       {/* Floating live in-app notification banner (portaled above modals) */}
       <InAppNotificationBanner onAction={handleNotificationAction} />
 
+      {/* Floating Undo banner after an independent goal switch */}
+      <GoalSwitchUndoBanner
+        undoState={activeGoalSwitchUndo}
+        goals={goals}
+        onUndo={handleUndoGoalSwitch}
+        onDismiss={dismissGoalSwitchUndo}
+      />
+
       {/* Bottom glass tab bar — always visible, below modal z-lanes */}
       <ScreenTabs
         tabs={screenTabs}
@@ -5875,6 +5980,7 @@ export const EnergyMapCalculator = () => {
               adaptiveThermogenesisInfoModal.open
             }
             onOpenEpocInfo={epocInfoModal.open}
+            onOpenGoalModal={handleOpenGoalModalFromBreakdown}
             onClose={closeCalorieBreakdown}
           />
         </Suspense>
@@ -5885,9 +5991,14 @@ export const EnergyMapCalculator = () => {
         isClosing={goalModal.isClosing}
         goals={goals}
         tempSelectedGoal={tempSelectedGoal}
+        currentGoal={selectedGoal}
+        goalDurationDays={goalDurationDays}
+        tdee={selectedCalorieTargetData?.tdee ?? null}
         onSelect={setTempSelectedGoal}
         onCancel={goalModal.requestClose}
         onSave={handleGoalSave}
+        onOpenInfo={goalInfoModal.open}
+        onOpenBreakdown={handleOpenBreakdownFromGoalModal}
       />
 
       <BmrInfoModal

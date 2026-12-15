@@ -585,5 +585,71 @@ describe('CalorieBreakdownModal', () => {
         heightSpy.mockRestore();
       }
     });
+
+    it('renders Change Goal button in Compare Goals, pre-selecting an expanded non-current goal', async () => {
+      const user = userEvent.setup();
+      const onOpenGoalModal = vi.fn();
+
+      renderModal({
+        stepRange: 10000,
+        selectedDay: 'rest',
+        selectedGoal: 'cutting',
+        goals: fullGoals,
+        onOpenGoalModal,
+      });
+
+      await user.click(screen.getByRole('button', { name: 'Compare Goals' }));
+
+      const changeBtn = screen.getByRole('button', { name: 'Change Goal' });
+      await user.click(changeBtn);
+      expect(onOpenGoalModal).toHaveBeenCalledWith(undefined);
+
+      const goalsList = screen.getByRole('list', {
+        name: 'Calorie targets across goals',
+      });
+      await user.click(
+        within(goalsList).getByRole('button', { name: /Lean Bulk/i })
+      );
+
+      const switchBtn = screen.getByRole('button', {
+        name: 'Switch to Lean Bulk',
+      });
+      await user.click(switchBtn);
+      expect(onOpenGoalModal).toHaveBeenLastCalledWith('bulking');
+
+      // Expanding the already-current goal stays on generic "Change Goal"
+      await user.click(
+        within(goalsList).getByRole('button', { name: /Moderate Cut/i })
+      );
+      expect(
+        screen.getByRole('button', { name: 'Change Goal' })
+      ).toBeInTheDocument();
+    });
+
+    it('replaces Change Goal with a phase-lock notice when an active phase owns the goal', async () => {
+      const user = userEvent.setup();
+      const onOpenGoalModal = vi.fn();
+
+      useEnergyMapStore.setState((state) => ({
+        ...state,
+        isGoalLockedByActivePhase: true,
+      }));
+
+      renderModal({
+        stepRange: 10000,
+        selectedDay: 'rest',
+        selectedGoal: 'cutting',
+        goals: fullGoals,
+        onOpenGoalModal,
+      });
+
+      await user.click(screen.getByRole('button', { name: 'Compare Goals' }));
+
+      expect(
+        screen.getByText('Goal is managed by your active phase')
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Change Goal/ })).toBeNull();
+      expect(screen.queryByRole('button', { name: /Switch to/ })).toBeNull();
+    });
   });
 });
