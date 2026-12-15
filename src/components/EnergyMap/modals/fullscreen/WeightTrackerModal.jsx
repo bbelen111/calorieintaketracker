@@ -6,7 +6,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Info, Repeat, AlertCircle, Plus, Scale } from 'lucide-react';
+import { HelpCircle, Repeat, AlertCircle, Plus, Scale } from 'lucide-react';
 import { resolveScrollBehavior } from '../../../../utils/visuals/motionPreference';
 import { useUnits } from '../../../../hooks/useUnits';
 import { roundTo } from '../../../../utils/units/unitFormatter';
@@ -16,6 +16,7 @@ import { ModalShell } from '../../common/ModalShell';
 import {
   FullscreenBackButton,
   FullscreenHeaderActionButton,
+  FullscreenHeaderActionDivider,
   FullscreenHeaderActionPill,
 } from '../../common/FullscreenHeaderButtons';
 import {
@@ -1570,19 +1571,33 @@ export const WeightTrackerModal = ({
               Weight Tracker
             </h3>
           </div>
-          {canSwitchToBodyFat && (
-            <FullscreenHeaderActionPill>
-              <FullscreenHeaderActionButton
-                icon={Repeat}
-                label="Body Fat"
-                showLabelOnMobile
-                position="only"
-                onClick={() => onSwitchToBodyFat?.()}
-                ariaLabel="Switch to body fat tracker"
-                title="Switch to body fat tracker"
-              />
-            </FullscreenHeaderActionPill>
-          )}
+          <FullscreenHeaderActionPill
+            isGroup={canSwitchToBodyFat}
+            ariaLabel="Weight tracker actions"
+          >
+            {canSwitchToBodyFat && (
+              <>
+                <FullscreenHeaderActionButton
+                  icon={Repeat}
+                  label="Body Fat"
+                  showLabelOnMobile
+                  position="first"
+                  onClick={() => onSwitchToBodyFat?.()}
+                  ariaLabel="Switch to body fat tracker"
+                  title="Switch to body fat tracker"
+                />
+                <FullscreenHeaderActionDivider />
+              </>
+            )}
+            <FullscreenHeaderActionButton
+              icon={HelpCircle}
+              label="Info"
+              position={canSwitchToBodyFat ? 'last' : 'only'}
+              onClick={openTrendInfo}
+              ariaLabel="Weight trend info"
+              title="Weight trend info"
+            />
+          </FullscreenHeaderActionPill>
         </div>
 
         {/* Main content area */}
@@ -1699,25 +1714,9 @@ export const WeightTrackerModal = ({
                       </div>
                     </div>
                     {/* 7-Day Trend */}
-                    <div
-                      role="button"
-                      tabIndex={0}
-                      aria-label="7-day trend details"
-                      onClick={openTrendInfo}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault();
-                          openTrendInfo();
-                        }
-                      }}
-                      className="group cursor-pointer rounded-lg focus-ring pressable-card md:hover:bg-surface-highlight/40"
-                    >
-                      <p className="text-muted text-xs uppercase tracking-wide mb-1 flex items-center gap-1 md:group-hover:text-foreground transition-colors">
+                    <div>
+                      <p className="text-muted text-xs uppercase tracking-wide mb-1">
                         7-Day Trend
-                        <Info
-                          size={14}
-                          className="opacity-60 md:group-hover:opacity-100 transition-opacity"
-                        />
                       </p>
                       <p
                         className={`${getTrendToneClass(trend7d, selectedGoal, 'weight')} font-semibold text-lg flex items-center gap-2`}
@@ -1734,25 +1733,9 @@ export const WeightTrackerModal = ({
                       )}
                     </div>
                     {/* 7-Day Rate */}
-                    <div
-                      role="button"
-                      tabIndex={0}
-                      aria-label="7-day rate details"
-                      onClick={openTrendInfo}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault();
-                          openTrendInfo();
-                        }
-                      }}
-                      className="group cursor-pointer rounded-lg focus-ring pressable-card md:hover:bg-surface-highlight/40"
-                    >
-                      <p className="text-muted text-xs uppercase tracking-wide mb-1 flex items-center gap-1 md:group-hover:text-foreground transition-colors">
+                    <div>
+                      <p className="text-muted text-xs uppercase tracking-wide mb-1">
                         7-Day Rate
-                        <Info
-                          size={14}
-                          className="opacity-60 md:group-hover:opacity-100 transition-opacity"
-                        />
                       </p>
                       <p className="text-foreground text-lg font-semibold">
                         {weeklyRate7dDisplay}
@@ -1842,25 +1825,9 @@ export const WeightTrackerModal = ({
                     {viewMode === '30d' && (
                       <>
                         {/* 30-Day Trend */}
-                        <div
-                          role="button"
-                          tabIndex={0}
-                          aria-label="30-day trend details"
-                          onClick={openTrendInfo}
-                          onKeyDown={(event) => {
-                            if (event.key === 'Enter' || event.key === ' ') {
-                              event.preventDefault();
-                              openTrendInfo();
-                            }
-                          }}
-                          className="group cursor-pointer rounded-lg focus-ring pressable-card md:hover:bg-surface-highlight/40"
-                        >
-                          <p className="text-muted text-xs uppercase tracking-wide mb-1 flex items-center gap-1 md:group-hover:text-foreground transition-colors">
+                        <div>
+                          <p className="text-muted text-xs uppercase tracking-wide mb-1">
                             30-Day Trend
-                            <Info
-                              size={14}
-                              className="opacity-60 md:group-hover:opacity-100 transition-opacity"
-                            />
                           </p>
                           <p
                             className={`${getTrendToneClass(trend, selectedGoal, 'weight')} font-semibold text-lg flex items-center gap-2`}
@@ -1877,25 +1844,9 @@ export const WeightTrackerModal = ({
                           )}
                         </div>
                         {/* 30-Day Rate */}
-                        <div
-                          role="button"
-                          tabIndex={0}
-                          aria-label="30-day rate details"
-                          onClick={openTrendInfo}
-                          onKeyDown={(event) => {
-                            if (event.key === 'Enter' || event.key === ' ') {
-                              event.preventDefault();
-                              openTrendInfo();
-                            }
-                          }}
-                          className="group cursor-pointer rounded-lg focus-ring pressable-card md:hover:bg-surface-highlight/40"
-                        >
-                          <p className="text-muted text-xs uppercase tracking-wide mb-1 flex items-center gap-1 md:group-hover:text-foreground transition-colors">
+                        <div>
+                          <p className="text-muted text-xs uppercase tracking-wide mb-1">
                             30-Day Rate
-                            <Info
-                              size={14}
-                              className="opacity-60 md:group-hover:opacity-100 transition-opacity"
-                            />
                           </p>
                           <p className="text-foreground text-lg font-semibold">
                             {weeklyRateDisplay}

@@ -164,7 +164,8 @@ export const AdaptiveThermogenesisModal = ({
         >
           <FullscreenHeaderActionButton
             icon={BarChart3}
-            label="Balance"
+            label="REB"
+            showLabelOnMobile
             position="first"
             onClick={() => onOpenRollingBalance?.()}
             ariaLabel="View Smart analysis in Rolling Energy Balance"

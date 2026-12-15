@@ -950,7 +950,8 @@ export const RollingEnergyBalanceModal = ({
               <>
                 <FullscreenHeaderActionButton
                   icon={Activity}
-                  label="Thermogenesis"
+                  label="AT"
+                  showLabelOnMobile
                   position="first"
                   onClick={onOpenThermogenesis}
                   ariaLabel="View in Adaptive Thermogenesis"

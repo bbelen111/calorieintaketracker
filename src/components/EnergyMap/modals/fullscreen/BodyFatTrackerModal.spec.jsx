@@ -187,7 +187,7 @@ describe('BodyFatTrackerModal selection card', () => {
     renderModal({ onClose });
 
     await user.click(
-      screen.getByRole('button', { name: '7-day trend details' })
+      screen.getByRole('button', { name: 'Body fat trend info' })
     );
     expect(
       await screen.findByRole('heading', { name: 'Body Fat Trends' })
@@ -210,7 +210,7 @@ describe('BodyFatTrackerModal selection card', () => {
     ).toBeInTheDocument();
 
     await user.click(
-      screen.getByRole('button', { name: '7-day trend details' })
+      screen.getByRole('button', { name: 'Body fat trend info' })
     );
     expect(
       await screen.findByRole('heading', { name: 'Body Fat Trends' })
@@ -314,5 +314,72 @@ describe('BodyFatTrackerModal selection card', () => {
 
     await user.click(screen.getByRole('button', { name: '12 Months' }));
     expect(yAxisColumn.querySelector('.text-primary-foreground')).toBeNull();
+  });
+
+  it('keeps 7-day and 30-day trend/rate tiles static without info icons', async () => {
+    const user = userEvent.setup();
+    renderModal();
+
+    expect(
+      screen.queryByRole('button', { name: /trend details|rate details/i })
+    ).toBeNull();
+
+    for (const headingText of ['7-Day Trend', '7-Day Rate']) {
+      const heading = screen.getByText(headingText);
+      expect(heading.querySelector('svg')).toBeNull();
+      expect(heading.closest('[role="button"]')).toBeNull();
+      await user.click(heading);
+    }
+    expect(
+      screen.queryByRole('heading', { name: 'Body Fat Trends' })
+    ).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: '30 Days' }));
+    expect(
+      screen.queryByRole('button', { name: /trend details|rate details/i })
+    ).toBeNull();
+
+    for (const headingText of ['30-Day Trend', '30-Day Rate']) {
+      const heading = screen.getByText(headingText);
+      expect(heading.querySelector('svg')).toBeNull();
+      expect(heading.closest('[role="button"]')).toBeNull();
+      await user.click(heading);
+    }
+    expect(
+      screen.queryByRole('heading', { name: 'Body Fat Trends' })
+    ).toBeNull();
+  });
+
+  it('renders a segmented header pill with Weight text visible and Body fat trend info button', async () => {
+    const user = userEvent.setup();
+    const onSwitchToWeight = vi.fn();
+    renderModal({ onSwitchToWeight });
+
+    const group = screen.getByRole('group', {
+      name: 'Body fat tracker actions',
+    });
+    const switchBtn = within(group).getByRole('button', {
+      name: 'Switch to weight tracker',
+    });
+    const infoBtn = within(group).getByRole('button', {
+      name: 'Body fat trend info',
+    });
+    expect(switchBtn).toHaveClass('rounded-l-xl');
+    expect(infoBtn).toHaveClass('rounded-r-xl');
+
+    const switchLabel = within(switchBtn).getByText('Weight');
+    expect(switchLabel).toHaveClass('inline');
+    expect(switchLabel).not.toHaveClass('hidden');
+
+    const infoLabel = within(infoBtn).getByText('Info');
+    expect(infoLabel).toHaveClass('hidden', 'md:inline');
+
+    await user.click(switchBtn);
+    expect(onSwitchToWeight).toHaveBeenCalledTimes(1);
+
+    await user.click(infoBtn);
+    expect(
+      await screen.findByRole('heading', { name: 'Body Fat Trends' })
+    ).toBeInTheDocument();
   });
 });

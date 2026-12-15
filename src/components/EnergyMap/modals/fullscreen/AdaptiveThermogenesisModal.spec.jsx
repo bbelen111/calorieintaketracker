@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -209,5 +209,38 @@ describe('AdaptiveThermogenesisModal', () => {
     expect(screen.getByText('Observed')).toBeInTheDocument();
     expect(screen.getByText('21 logged days')).toBeInTheDocument();
     expect(screen.getByText('4 weigh-ins')).toBeInTheDocument();
+  });
+
+  it('renders a segmented header pill with REB text visible and Info button', async () => {
+    seedStore({ selectedGoal: 'maintenance' });
+    const user = userEvent.setup();
+    const onOpenRollingBalance = vi.fn();
+    const onOpenInfo = vi.fn();
+    renderModal({ onOpenRollingBalance, onOpenInfo });
+
+    const group = screen.getByRole('group', {
+      name: 'Adaptive Thermogenesis actions',
+    });
+    const switchBtn = within(group).getByRole('button', {
+      name: 'View Smart analysis in Rolling Energy Balance',
+    });
+    const infoBtn = within(group).getByRole('button', {
+      name: 'Adaptive Thermogenesis info',
+    });
+    expect(switchBtn).toHaveClass('rounded-l-xl');
+    expect(infoBtn).toHaveClass('rounded-r-xl');
+
+    const switchLabel = within(switchBtn).getByText('REB');
+    expect(switchLabel).toHaveClass('inline');
+    expect(switchLabel).not.toHaveClass('hidden');
+
+    const infoLabel = within(infoBtn).getByText('Info');
+    expect(infoLabel).toHaveClass('hidden', 'md:inline');
+
+    await user.click(switchBtn);
+    expect(onOpenRollingBalance).toHaveBeenCalledTimes(1);
+
+    await user.click(infoBtn);
+    expect(onOpenInfo).toHaveBeenCalledTimes(1);
   });
 });

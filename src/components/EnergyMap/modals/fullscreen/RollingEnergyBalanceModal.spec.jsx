@@ -209,4 +209,56 @@ describe('RollingEnergyBalanceModal selection card', () => {
     await user.click(slots[slots.length - 2]);
     expect(getCardWrapper(baseElement)).toHaveAttribute('aria-hidden', 'true');
   });
+
+  it('renders a segmented header pill with AT text visible when onOpenThermogenesis is provided, and standalone Info otherwise', async () => {
+    seedLedger();
+    const user = userEvent.setup();
+    const onOpenThermogenesis = vi.fn();
+    const onOpenInfo = vi.fn();
+    const { rerender } = renderModal({ onOpenThermogenesis, onOpenInfo });
+
+    const group = screen.getByRole('group', {
+      name: 'Rolling Energy Balance actions',
+    });
+    const switchBtn = within(group).getByRole('button', {
+      name: 'View in Adaptive Thermogenesis',
+    });
+    const infoBtn = within(group).getByRole('button', {
+      name: 'Rolling Energy Balance info',
+    });
+    expect(switchBtn).toHaveClass('rounded-l-xl');
+    expect(infoBtn).toHaveClass('rounded-r-xl');
+
+    const switchLabel = within(switchBtn).getByText('AT');
+    expect(switchLabel).toHaveClass('inline');
+    expect(switchLabel).not.toHaveClass('hidden');
+
+    const infoLabel = within(infoBtn).getByText('Info');
+    expect(infoLabel).toHaveClass('hidden', 'md:inline');
+
+    await user.click(switchBtn);
+    expect(onOpenThermogenesis).toHaveBeenCalledTimes(1);
+
+    await user.click(infoBtn);
+    expect(onOpenInfo).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <RollingEnergyBalanceModal
+        isOpen
+        isClosing={false}
+        onClose={vi.fn()}
+        onOpenInfo={onOpenInfo}
+      />
+    );
+
+    expect(
+      screen.queryByRole('group', { name: 'Rolling Energy Balance actions' })
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'View in Adaptive Thermogenesis' })
+    ).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Rolling Energy Balance info' })
+    ).toHaveClass('rounded-xl');
+  });
 });

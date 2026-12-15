@@ -6,7 +6,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Info, Repeat, AlertCircle, Plus, Percent } from 'lucide-react';
+import { HelpCircle, Repeat, AlertCircle, Plus, Percent } from 'lucide-react';
 import { resolveScrollBehavior } from '../../../../utils/visuals/motionPreference';
 import { useReducedMotionPreference } from '../../../../hooks/useMotionMode';
 import { useElementSize } from '../../../../hooks/useElementSize';
@@ -14,6 +14,7 @@ import { ModalShell } from '../../common/ModalShell';
 import {
   FullscreenBackButton,
   FullscreenHeaderActionButton,
+  FullscreenHeaderActionDivider,
   FullscreenHeaderActionPill,
 } from '../../common/FullscreenHeaderButtons';
 import {
@@ -1561,15 +1562,27 @@ export const BodyFatTrackerModal = ({
               Body Fat Tracker
             </h3>
           </div>
-          <FullscreenHeaderActionPill>
+          <FullscreenHeaderActionPill
+            isGroup
+            ariaLabel="Body fat tracker actions"
+          >
             <FullscreenHeaderActionButton
               icon={Repeat}
               label="Weight"
               showLabelOnMobile
-              position="only"
+              position="first"
               onClick={() => onSwitchToWeight?.()}
               ariaLabel="Switch to weight tracker"
               title="Switch to weight tracker"
+            />
+            <FullscreenHeaderActionDivider />
+            <FullscreenHeaderActionButton
+              icon={HelpCircle}
+              label="Info"
+              position="last"
+              onClick={openTrendInfo}
+              ariaLabel="Body fat trend info"
+              title="Body fat trend info"
             />
           </FullscreenHeaderActionPill>
         </div>
@@ -1687,25 +1700,9 @@ export const BodyFatTrackerModal = ({
                       </div>
                     </div>
                     {/* 7-Day Trend */}
-                    <div
-                      role="button"
-                      tabIndex={0}
-                      aria-label="7-day trend details"
-                      onClick={openTrendInfo}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault();
-                          openTrendInfo();
-                        }
-                      }}
-                      className="group cursor-pointer rounded-lg focus-ring pressable-card md:hover:bg-surface-highlight/40"
-                    >
-                      <p className="text-muted text-xs uppercase tracking-wide mb-1 flex items-center gap-1 md:group-hover:text-foreground transition-colors">
+                    <div>
+                      <p className="text-muted text-xs uppercase tracking-wide mb-1">
                         7-Day Trend
-                        <Info
-                          size={14}
-                          className="opacity-60 md:group-hover:opacity-100 transition-opacity"
-                        />
                       </p>
                       <p
                         className={`${getTrendToneClass(trend7d, selectedGoal, 'bodyFat')} font-semibold text-lg flex items-center gap-2`}
@@ -1722,25 +1719,9 @@ export const BodyFatTrackerModal = ({
                       )}
                     </div>
                     {/* 7-Day Rate */}
-                    <div
-                      role="button"
-                      tabIndex={0}
-                      aria-label="7-day rate details"
-                      onClick={openTrendInfo}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault();
-                          openTrendInfo();
-                        }
-                      }}
-                      className="group cursor-pointer rounded-lg focus-ring pressable-card md:hover:bg-surface-highlight/40"
-                    >
-                      <p className="text-muted text-xs uppercase tracking-wide mb-1 flex items-center gap-1 md:group-hover:text-foreground transition-colors">
+                    <div>
+                      <p className="text-muted text-xs uppercase tracking-wide mb-1">
                         7-Day Rate
-                        <Info
-                          size={14}
-                          className="opacity-60 md:group-hover:opacity-100 transition-opacity"
-                        />
                       </p>
                       <p className="text-foreground text-lg font-semibold">
                         {weeklyRate7dDisplay}
@@ -1829,25 +1810,9 @@ export const BodyFatTrackerModal = ({
                     {viewMode === '30d' && (
                       <>
                         {/* 30-Day Trend */}
-                        <div
-                          role="button"
-                          tabIndex={0}
-                          aria-label="30-day trend details"
-                          onClick={openTrendInfo}
-                          onKeyDown={(event) => {
-                            if (event.key === 'Enter' || event.key === ' ') {
-                              event.preventDefault();
-                              openTrendInfo();
-                            }
-                          }}
-                          className="group cursor-pointer rounded-lg focus-ring pressable-card md:hover:bg-surface-highlight/40"
-                        >
-                          <p className="text-muted text-xs uppercase tracking-wide mb-1 flex items-center gap-1 md:group-hover:text-foreground transition-colors">
+                        <div>
+                          <p className="text-muted text-xs uppercase tracking-wide mb-1">
                             30-Day Trend
-                            <Info
-                              size={14}
-                              className="opacity-60 md:group-hover:opacity-100 transition-opacity"
-                            />
                           </p>
                           <p
                             className={`${getTrendToneClass(trend, selectedGoal, 'bodyFat')} font-semibold text-lg flex items-center gap-2`}
@@ -1864,25 +1829,9 @@ export const BodyFatTrackerModal = ({
                           )}
                         </div>
                         {/* 30-Day Rate */}
-                        <div
-                          role="button"
-                          tabIndex={0}
-                          aria-label="30-day rate details"
-                          onClick={openTrendInfo}
-                          onKeyDown={(event) => {
-                            if (event.key === 'Enter' || event.key === ' ') {
-                              event.preventDefault();
-                              openTrendInfo();
-                            }
-                          }}
-                          className="group cursor-pointer rounded-lg focus-ring pressable-card md:hover:bg-surface-highlight/40"
-                        >
-                          <p className="text-muted text-xs uppercase tracking-wide mb-1 flex items-center gap-1 md:group-hover:text-foreground transition-colors">
+                        <div>
+                          <p className="text-muted text-xs uppercase tracking-wide mb-1">
                             30-Day Rate
-                            <Info
-                              size={14}
-                              className="opacity-60 md:group-hover:opacity-100 transition-opacity"
-                            />
                           </p>
                           <p className="text-foreground text-lg font-semibold">
                             {weeklyRateDisplay}

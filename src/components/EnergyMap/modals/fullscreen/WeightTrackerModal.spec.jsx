@@ -316,9 +316,7 @@ describe('WeightTrackerModal selection card', () => {
     const onClose = vi.fn();
     renderModal({ onClose });
 
-    await user.click(
-      screen.getByRole('button', { name: '7-day trend details' })
-    );
+    await user.click(screen.getByRole('button', { name: 'Weight trend info' }));
     expect(
       await screen.findByRole('heading', { name: 'Weight Trends' })
     ).toBeInTheDocument();
@@ -341,9 +339,7 @@ describe('WeightTrackerModal selection card', () => {
     ).toBeInTheDocument();
 
     // Escape also dismisses only the info modal when re-opened.
-    await user.click(
-      screen.getByRole('button', { name: '7-day trend details' })
-    );
+    await user.click(screen.getByRole('button', { name: 'Weight trend info' }));
     expect(
       await screen.findByRole('heading', { name: 'Weight Trends' })
     ).toBeInTheDocument();
@@ -552,5 +548,93 @@ describe('WeightTrackerModal selection card', () => {
     } finally {
       useEnergyMapStore.setState(initialStore);
     }
+  });
+
+  it('keeps 7-day and 30-day trend/rate tiles static without info icons', async () => {
+    const user = userEvent.setup();
+    renderModal();
+
+    expect(
+      screen.queryByRole('button', { name: /trend details|rate details/i })
+    ).toBeNull();
+
+    for (const headingText of ['7-Day Trend', '7-Day Rate']) {
+      const heading = screen.getByText(headingText);
+      expect(heading.querySelector('svg')).toBeNull();
+      expect(heading.closest('[role="button"]')).toBeNull();
+      await user.click(heading);
+    }
+    expect(screen.queryByRole('heading', { name: 'Weight Trends' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: '30 Days' }));
+    expect(
+      screen.queryByRole('button', { name: /trend details|rate details/i })
+    ).toBeNull();
+
+    for (const headingText of ['30-Day Trend', '30-Day Rate']) {
+      const heading = screen.getByText(headingText);
+      expect(heading.querySelector('svg')).toBeNull();
+      expect(heading.closest('[role="button"]')).toBeNull();
+      await user.click(heading);
+    }
+    expect(screen.queryByRole('heading', { name: 'Weight Trends' })).toBeNull();
+  });
+
+  it('renders a segmented header pill when Body Fat switching is enabled and standalone Info otherwise', async () => {
+    const user = userEvent.setup();
+    const onSwitchToBodyFat = vi.fn();
+    const { rerender } = renderModal({
+      canSwitchToBodyFat: true,
+      onSwitchToBodyFat,
+    });
+
+    const group = screen.getByRole('group', { name: 'Weight tracker actions' });
+    const switchBtn = within(group).getByRole('button', {
+      name: 'Switch to body fat tracker',
+    });
+    const infoBtn = within(group).getByRole('button', {
+      name: 'Weight trend info',
+    });
+    expect(switchBtn).toHaveClass('rounded-l-xl');
+    expect(infoBtn).toHaveClass('rounded-r-xl');
+
+    const switchLabel = within(switchBtn).getByText('Body Fat');
+    expect(switchLabel).toHaveClass('inline');
+    expect(switchLabel).not.toHaveClass('hidden');
+
+    const infoLabel = within(infoBtn).getByText('Info');
+    expect(infoLabel).toHaveClass('hidden', 'md:inline');
+
+    await user.click(switchBtn);
+    expect(onSwitchToBodyFat).toHaveBeenCalledTimes(1);
+
+    await user.click(infoBtn);
+    expect(
+      await screen.findByRole('heading', { name: 'Weight Trends' })
+    ).toBeInTheDocument();
+
+    rerender(
+      <WeightTrackerModal
+        isOpen
+        isClosing={false}
+        entries={ENTRIES}
+        latestWeight={74.4}
+        selectedGoal="maintenance"
+        canSwitchToBodyFat={false}
+        onClose={vi.fn()}
+        onAddEntry={vi.fn()}
+        onEditEntry={vi.fn()}
+      />
+    );
+
+    expect(
+      screen.queryByRole('group', { name: 'Weight tracker actions' })
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Switch to body fat tracker' })
+    ).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Weight trend info' })
+    ).toHaveClass('rounded-xl');
   });
 });

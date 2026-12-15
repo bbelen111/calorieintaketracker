@@ -857,9 +857,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       await screen.findByRole('heading', { name: 'Weight Tracker' })
     ).toBeInTheDocument();
 
-    await user.click(
-      screen.getByRole('button', { name: '7-day trend details' })
-    );
+    await user.click(screen.getByRole('button', { name: 'Weight trend info' }));
     expect(
       await screen.findByRole('heading', { name: 'Weight Trends' })
     ).toBeInTheDocument();
@@ -892,7 +890,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     ).toBeInTheDocument();
 
     await user.click(
-      screen.getByRole('button', { name: '7-day trend details' })
+      screen.getByRole('button', { name: 'Body fat trend info' })
     );
     expect(
       await screen.findByRole('heading', { name: 'Body Fat Trends' })
