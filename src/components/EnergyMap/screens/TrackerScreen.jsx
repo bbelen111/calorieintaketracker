@@ -1119,7 +1119,7 @@ export const TrackerScreen = memo(function TrackerScreen({
                   className="mt-0.5 text-sm text-muted whitespace-nowrap"
                   data-testid="tracker-calorie-range"
                 >
-                  of {targetRangeText} {units.energy.unit}
+                  of {targetRangeText}
                 </p>
               </motion.div>
             </AnimatePresence>

@@ -2,6 +2,7 @@ import React, { memo, useCallback, useMemo } from 'react';
 import {
   Activity,
   ChevronRight,
+  House,
   Dumbbell,
   Heart,
   Footprints,
@@ -642,9 +643,9 @@ export const HomeScreen = memo(function HomeScreen({
       <div className="bg-surface rounded-2xl p-6 md:p-8 border border-border shadow-lg">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <Activity className="text-accent-blue" size={32} />
-            <h1 className="text-xl font-black text-foreground md:text-3xl">
-              Energy Map
+            <House className="text-accent-blue" size={32} />
+            <h1 className="text-2xl font-black text-foreground md:text-3xl">
+              Home
             </h1>
           </div>
           {/* The header gear already owns Settings from every screen, so this

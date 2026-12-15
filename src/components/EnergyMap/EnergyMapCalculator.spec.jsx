@@ -325,7 +325,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     const slides = document.querySelectorAll('.carousel-slide');
     expect(slides).toHaveLength(5);
     expect(
-      within(slides[1]).getByRole('heading', { name: 'Energy Map' })
+      within(slides[1]).getByRole('heading', { name: 'Home' })
     ).toBeInTheDocument();
 
     // Tabs lead to the page they name.
@@ -669,7 +669,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     // Home is the default screen. The pill is both the readout and the
     // add-meal action, so one labelled button proves the whole wiring.
     expect(
-      await screen.findByRole('heading', { name: 'Energy Map' })
+      await screen.findByRole('heading', { name: 'Home' })
     ).toBeInTheDocument();
     const mealPill = await screen.findByRole('button', {
       name: /^Calories today, 0 of \d+ kcal\. Add meal$/,

@@ -66,19 +66,19 @@ describe('TrackerScreen target range', () => {
     renderScreen({ nutritionData: eatenToday(1950) });
 
     expect(totalLine()).toHaveTextContent('1,950 kcal');
-    expect(rangeLine()).toHaveTextContent('of 2,400 – 2,600 kcal');
+    expect(rangeLine()).toHaveTextContent('of 2,400 – 2,600');
     expect(targetRow()).toHaveTextContent('2,400 – 2,600 kcal(Maintenance)');
   });
 
   it('follows the On-target range setting as it changes', async () => {
     seedStore({ onTargetToleranceKcal: 250 });
     renderScreen();
-    expect(rangeLine()).toHaveTextContent('of 2,250 – 2,750 kcal');
+    expect(rangeLine()).toHaveTextContent('of 2,250 – 2,750');
 
     seedStore({ onTargetToleranceKcal: 50 });
 
     await waitFor(() =>
-      expect(rangeLine()).toHaveTextContent('of 2,450 – 2,550 kcal')
+      expect(rangeLine()).toHaveTextContent('of 2,450 – 2,550')
     );
     await waitFor(() =>
       expect(targetRow()).toHaveTextContent('2,450 – 2,550 kcal')
@@ -89,7 +89,7 @@ describe('TrackerScreen target range', () => {
     seedStore({ onTargetToleranceKcal: 50 });
     renderScreen({ onTargetToleranceKcal: 150 });
 
-    expect(rangeLine()).toHaveTextContent('of 2,350 – 2,650 kcal');
+    expect(rangeLine()).toHaveTextContent('of 2,350 – 2,650');
   });
 
   it('writes the range in kilojoules for kJ users', () => {
@@ -99,7 +99,7 @@ describe('TrackerScreen target range', () => {
     renderScreen({ nutritionData: eatenToday(2000) });
 
     expect(totalLine()).toHaveTextContent('8,368 kJ');
-    expect(rangeLine()).toHaveTextContent('of 10,042 – 10,878 kJ');
+    expect(rangeLine()).toHaveTextContent('of 10,042 – 10,878');
     expect(targetRow()).toHaveTextContent('10,042 – 10,878 kJ');
     expect(remainingLine()).toHaveTextContent('1,674 – 2,510 remaining');
   });
@@ -422,7 +422,7 @@ describe('TrackerScreen saved day targets', () => {
   it('judges a past day against its saved target, read-only', () => {
     renderDay('2026-11-24');
 
-    expect(rangeLine()).toHaveTextContent('of 2,100 – 2,300 kcal');
+    expect(rangeLine()).toHaveTextContent('of 2,100 – 2,300');
     expect(calorieBar()).toHaveClass('bg-accent-green');
     expect(target()).toHaveTextContent(/^Target/);
     expect(target()).toHaveTextContent('(Saved that day)');
@@ -436,7 +436,7 @@ describe('TrackerScreen saved day targets', () => {
   ])('keeps the picked target for %s', (_label, selectedDate) => {
     renderDay(selectedDate);
 
-    expect(rangeLine()).toHaveTextContent('of 2,400 – 2,600 kcal');
+    expect(rangeLine()).toHaveTextContent('of 2,400 – 2,600');
     expect(target()).toHaveTextContent(/^Active target/);
     expect(target()).toHaveTextContent('(Maintenance)');
     expect(target().tagName).toBe('BUTTON');

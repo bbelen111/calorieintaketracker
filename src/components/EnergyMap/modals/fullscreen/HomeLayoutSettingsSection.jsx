@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import {
-  Activity,
+  House,
   ArrowLeftRight,
   ChevronRight,
   Flag,
@@ -313,13 +313,13 @@ export const HomeLayoutSettingsSection = ({
         <div className="rounded-2xl border border-border bg-background/50 p-4 shadow-lg md:p-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2.5">
-              <Activity
+              <House
                 className="shrink-0 text-accent-blue"
                 size={26}
                 aria-hidden="true"
               />
               <span className="truncate text-lg font-black text-foreground md:text-2xl">
-                Energy Map
+                Home
               </span>
             </div>
             <HeroActionPill

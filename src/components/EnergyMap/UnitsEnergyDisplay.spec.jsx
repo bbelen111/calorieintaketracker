@@ -131,7 +131,7 @@ describe('energy in kilojoules', () => {
       '418 kJ'
     );
     expect(screen.getByTestId('tracker-calorie-range')).toHaveTextContent(
-      'of 7,950 – 8,786 kJ'
+      'of 7,950 – 8,786'
     );
   });
 
