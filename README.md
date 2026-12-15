@@ -2,6 +2,7 @@
 
 <p align="center">
   <img src="https://github.com/bbelen111/calorieintaketracker/actions/workflows/ci.yml/badge.svg" alt="CI status">
+  <a href="https://github.com/bbelen111/calorieintaketracker/releases/latest"><img src="https://img.shields.io/github/v/release/bbelen111/calorieintaketracker?label=Android%20APK&color=brightgreen" alt="Latest Android APK release"></a>
   <img src="https://img.shields.io/badge/platform-iOS%20%7C%20Android-blue" alt="Platforms: iOS and Android">
   <img src="https://img.shields.io/badge/license-All%20Rights%20Reserved-red" alt="License: All Rights Reserved">
 </p>
@@ -10,7 +11,7 @@
 
 It ships as a single **React + Vite** bundle wrapped by **Capacitor** into native apps, with on-device persistence (Dexie/IndexedDB + Capacitor Preferences), a `sql.js`-queried SQLite food catalog, and Supabase / OpenFoodFacts / OpenRouter behind the online features.
 
-> **📦 Distribution:** iOS and Android only. There is **no hosted web app** — the only Vercel deployment is **API-only** (`/api/*`; every other path returns `404`). The only way to run this in a desktop browser is the local dev server (`npm run dev` → `localhost:5173`), which is a development/QA convenience rather than a supported target. The web code branches (`services/fileShare.js`, `utils/platform.js`) are kept for development but are never deployed — see [Vercel Deployment (API-only)](#vercel-deployment-api-only).
+> **📦 Distribution:** iOS and Android only — download the latest signed Android APK from [GitHub Releases](https://github.com/bbelen111/calorieintaketracker/releases/latest). There is **no hosted web app** — the only Vercel deployment is **API-only** (`/api/*`; every other path returns `404`). The only way to run this in a desktop browser is the local dev server (`npm run dev` → `localhost:5173`), which is a development/QA convenience rather than a supported target. The web code branches (`services/fileShare.js`, `utils/platform.js`) are kept for development but are never deployed — see [Vercel Deployment (API-only)](#vercel-deployment-api-only).
 
 ## 📸 Screenshots
 
