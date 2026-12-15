@@ -15,55 +15,56 @@ It ships as a single **React + Vite** bundle wrapped by **Capacitor** into nativ
 ## 📸 Screenshots
 
 <!--
-  Borderless (HTML, no `border`) 2-up table so the gallery reflows on small
-  screens instead of overflowing a centered `<p>` of fixed-width images.
+  Fluid 2-up table (HTML, no `border`): the table fills the available width
+  and each image fills its 50% cell, so the gallery stays 2-up on phones but
+  grows to use the full column on desktop instead of sitting at a fixed 200px.
   Each cell pairs a screenshot with a one-line caption.
 -->
-<table>
+<table width="100%">
   <tr>
-    <td align="center">
-      <img src=".github/assets/homescreen.png" alt="Home screen showing the day's energy map" width="200">
+    <td align="center" width="50%">
+      <img src=".github/assets/homescreen.png" alt="Home screen showing the day's energy map" width="100%">
       <br>
       <sub><b>Home</b> — today's energy map</sub>
     </td>
-    <td align="center">
-      <img src=".github/assets/caloriebreakdown.png" alt="Calorie breakdown of BMR, NEAT, steps, exercise, EPOC, TEF and adaptive thermogenesis" width="200">
+    <td align="center" width="50%">
+      <img src=".github/assets/caloriebreakdown.png" alt="Calorie breakdown of BMR, NEAT, steps, exercise, EPOC, TEF and adaptive thermogenesis" width="100%">
       <br>
       <sub><b>Breakdown</b> — the full TDEE stack</sub>
     </td>
   </tr>
   <tr>
-    <td align="center">
-      <img src=".github/assets/steptracker.png" alt="Step tracker chart with daily and weekly averages" width="200">
+    <td align="center" width="50%">
+      <img src=".github/assets/steptracker.png" alt="Step tracker chart with daily and weekly averages" width="100%">
       <br>
       <sub><b>Step tracker</b> — daily &amp; weekly averages</sub>
     </td>
-    <td align="center">
-      <img src=".github/assets/dailyledgercalendar.png" alt="Daily Ledger calendar with energy-balance day previews" width="200">
+    <td align="center" width="50%">
+      <img src=".github/assets/dailyledgercalendar.png" alt="Daily Ledger calendar with energy-balance day previews" width="100%">
       <br>
       <sub><b>Daily Ledger</b> — calendar of energy balance</sub>
     </td>
   </tr>
   <tr>
-    <td align="center">
-      <img src=".github/assets/foodsearchlistlocaldb.png" alt="Local food catalog search results" width="200">
+    <td align="center" width="50%">
+      <img src=".github/assets/foodsearchlistlocaldb.png" alt="Local food catalog search results" width="100%">
       <br>
       <sub><b>Food search</b> — offline catalog</sub>
     </td>
-    <td align="center">
-      <img src=".github/assets/aifoodlogger.png" alt="AI food logger chat parsing a meal" width="200">
+    <td align="center" width="50%">
+      <img src=".github/assets/aifoodlogger.png" alt="AI food logger chat ready to parse a meal" width="100%">
       <br>
       <sub><b>AI logger</b> — meal parsing chat</sub>
     </td>
   </tr>
   <tr>
-    <td align="center">
-      <img src=".github/assets/macrosplit.png" alt="Macro split picker" width="200">
+    <td align="center" width="50%">
+      <img src=".github/assets/macrosplit.png" alt="Macro split picker" width="100%">
       <br>
       <sub><b>Macro split</b> — target picker</sub>
     </td>
-    <td align="center">
-      <img src=".github/assets/phasecreation.png" alt="Phase creation with goal projection" width="200">
+    <td align="center" width="50%">
+      <img src=".github/assets/phasecreation.png" alt="Phase creation with target-mode smart plan" width="100%">
       <br>
       <sub><b>Phase creation</b> — goal projection</sub>
     </td>
