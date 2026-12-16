@@ -252,6 +252,11 @@ const DayLedgerModal = lazy(() =>
     default: module.DayLedgerModal,
   }))
 );
+const ActivityDayModal = lazy(() =>
+  import('./modals/info/ActivityDayModal').then((module) => ({
+    default: module.ActivityDayModal,
+  }))
+);
 
 const AdaptiveThermogenesisModal = lazy(() =>
   import('./modals/fullscreen/AdaptiveThermogenesisModal').then((module) => ({
@@ -1032,6 +1037,23 @@ export const EnergyMapCalculator = () => {
     setCalendarModalMode('ledger');
     openCalendarModal();
   }, [openCalendarModal]);
+  const openActivityCalendar = useCallback(() => {
+    const todayKey = getTodayDateKey();
+    const [yearStr, monthStr] = todayKey.split('-');
+    const parsedYear = Number(yearStr);
+    const parsedMonth = Number(monthStr) - 1;
+    if (
+      Number.isInteger(parsedYear) &&
+      Number.isInteger(parsedMonth) &&
+      parsedMonth >= 0 &&
+      parsedMonth <= 11
+    ) {
+      setCalendarYear(parsedYear);
+      setCalendarMonth(parsedMonth);
+    }
+    setCalendarModalMode('activity');
+    openCalendarModal();
+  }, [openCalendarModal]);
   const openMeasurementHistory = useCallback(
     (metric) => {
       const storeState = useEnergyMapStore.getState();
@@ -1079,6 +1101,8 @@ export const EnergyMapCalculator = () => {
   );
   const calorieStatsTrackerModal = useAnimatedModal();
   const dayLedgerModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
+  const activityDayModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
+  const [activityDayDate, setActivityDayDate] = useState(null);
   const foodEntryModal = useAnimatedModal();
   const foodNutrientPickerModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
   const mealTypePickerModal = useAnimatedModal();
@@ -1191,6 +1215,46 @@ export const EnergyMapCalculator = () => {
     }, MODAL_CLOSE_DELAY);
     return () => clearTimeout(timeout);
   }, [calendarModal.isClosing, calendarModal.isOpen, dayLedgerModal.isClosing]);
+
+  const handleOpenActivityDay = useCallback(
+    (dateKey) => {
+      const normalized = normalizeDateKey(dateKey);
+      if (!normalized) {
+        return;
+      }
+      setActivityDayDate(normalized);
+      activityDayModal.open();
+    },
+    [activityDayModal]
+  );
+
+  useEffect(() => {
+    if (!calendarModal.isClosing || calendarModalMode !== 'activity') {
+      return undefined;
+    }
+    const timeout = setTimeout(() => {
+      setActivityDayDate(null);
+    }, MODAL_CLOSE_DELAY);
+    return () => clearTimeout(timeout);
+  }, [calendarModal.isClosing, calendarModalMode]);
+
+  useEffect(() => {
+    if (
+      !activityDayModal.isClosing ||
+      calendarModal.isOpen ||
+      calendarModal.isClosing
+    ) {
+      return undefined;
+    }
+    const timeout = setTimeout(() => {
+      setActivityDayDate(null);
+    }, MODAL_CLOSE_DELAY);
+    return () => clearTimeout(timeout);
+  }, [
+    activityDayModal.isClosing,
+    calendarModal.isClosing,
+    calendarModal.isOpen,
+  ]);
 
   // The analysis context is transient: once Rolling Balance has fully closed
   // (exit animation included), drop any leftover pinned range so the next
@@ -2037,14 +2101,25 @@ export const EnergyMapCalculator = () => {
     latestBodyFatEntry?.bodyFat,
   ]);
 
-  const handleTrainingDayClick = useCallback(() => {
-    setTrainingModalMode('session');
-    setEditingTrainingSessionId(null);
-    setTrainingDraft(
-      getDefaultTrainingDraftForType(userData.selectedTrainingType, userData)
-    );
-    trainingModal.open();
-  }, [trainingModal, userData]);
+  const handleTrainingDayClick = useCallback(
+    (targetDateKey) => {
+      const resolvedDate =
+        typeof targetDateKey === 'string'
+          ? (normalizeDateKey(targetDateKey) ?? getTodayDateString())
+          : getTodayDateString();
+      setTrainingModalMode('session');
+      setEditingTrainingSessionId(null);
+      setTrainingDraft({
+        ...getDefaultTrainingDraftForType(
+          userData.selectedTrainingType,
+          userData
+        ),
+        date: resolvedDate,
+      });
+      trainingModal.open();
+    },
+    [trainingModal, userData]
+  );
 
   const handleEditTrainingSession = useCallback(
     (sessionId) => {
@@ -2065,7 +2140,7 @@ export const EnergyMapCalculator = () => {
       setTrainingModalMode('session');
       setEditingTrainingSessionId(sessionId);
       setTrainingDraft({
-        date: getTodayDateString(),
+        date: normalizeDateKey(existing.date) ?? getTodayDateString(),
         type: existing.type ?? userData.selectedTrainingType,
         durationHours,
         effortType: normalizedEffortType,
@@ -2446,14 +2521,22 @@ export const EnergyMapCalculator = () => {
 
   const lastSelectedCardioType = userData.lastSelectedCardioType;
 
-  const openCardioModal = useCallback(() => {
-    setEditingCardioId(null);
-    setCardioDraft(
-      getDefaultCardioSessionForType(lastSelectedCardioType, cardioTypes)
-    );
-    setCardioModalMode('add');
-    cardioModal.open();
-  }, [cardioModal, cardioTypes, lastSelectedCardioType]);
+  const openCardioModal = useCallback(
+    (targetDateKey) => {
+      const resolvedDate =
+        typeof targetDateKey === 'string'
+          ? (normalizeDateKey(targetDateKey) ?? getTodayDateString())
+          : getTodayDateString();
+      setEditingCardioId(null);
+      setCardioDraft({
+        ...getDefaultCardioSessionForType(lastSelectedCardioType, cardioTypes),
+        date: resolvedDate,
+      });
+      setCardioModalMode('add');
+      cardioModal.open();
+    },
+    [cardioModal, cardioTypes, lastSelectedCardioType]
+  );
 
   // --- Heart rate handlers -------------------------------------------------
   // The modal hooks' functions are stable (useCallback) while the returned
@@ -3569,19 +3652,19 @@ export const EnergyMapCalculator = () => {
 
     const todayDate = getTodayDateString();
     const normalizedDraftDate = normalizeDateKey(sessionToSave.date);
-    if (!normalizedDraftDate || normalizedDraftDate !== todayDate) {
+    if (!normalizedDraftDate || normalizedDraftDate > todayDate) {
       return;
     }
 
-    const todaySession = {
+    const resolvedSession = {
       ...sessionToSave,
-      date: todayDate,
+      date: normalizedDraftDate,
     };
 
     if (editingCardioId != null) {
-      updateCardioSession(editingCardioId, todaySession);
+      updateCardioSession(editingCardioId, resolvedSession);
     } else {
-      addCardioSession(todaySession);
+      addCardioSession(resolvedSession);
     }
 
     cardioModal.requestClose();
@@ -3611,10 +3694,12 @@ export const EnergyMapCalculator = () => {
 
   const handleApplyFavourite = useCallback(
     (favourite) => {
+      const resolvedDate =
+        normalizeDateKey(cardioDraft?.date) ?? getTodayDateString();
       const sanitized = sanitizeCardioDraft(
         {
           ...favourite,
-          date: getTodayDateString(),
+          date: resolvedDate,
         },
         cardioTypes
       );
@@ -3626,7 +3711,7 @@ export const EnergyMapCalculator = () => {
       setCardioDraft({
         ...defaultCardioSession,
         ...sanitized,
-        date: getTodayDateString(),
+        date: resolvedDate,
         startTime: normalizeTimeOfDay(
           sanitized?.startTime,
           getCurrentLocalTimeString()
@@ -3648,6 +3733,7 @@ export const EnergyMapCalculator = () => {
     },
     [
       addCardioSession,
+      cardioDraft?.date,
       cardioFavouritesModal,
       cardioModal,
       cardioModalMode,
@@ -4907,9 +4993,14 @@ export const EnergyMapCalculator = () => {
 
   const handleTrainingSave = useCallback(() => {
     if (trainingModalMode === 'session') {
+      const todayDate = getTodayDateString();
+      const resolvedDate = normalizeDateKey(trainingDraft?.date) ?? todayDate;
+      if (resolvedDate > todayDate) {
+        return;
+      }
       const sessionToSave = sanitizeTrainingSession({
         ...trainingDraft,
-        date: getTodayDateString(),
+        date: resolvedDate,
       });
 
       if (!sessionToSave) {
@@ -4962,9 +5053,11 @@ export const EnergyMapCalculator = () => {
 
   const handleApplyTrainingFavourite = useCallback(
     (favourite) => {
+      const resolvedDate =
+        normalizeDateKey(trainingDraft?.date) ?? getTodayDateString();
       const sanitized = sanitizeTrainingSession({
         ...favourite,
-        date: getTodayDateString(),
+        date: resolvedDate,
       });
       if (!sanitized) {
         return;
@@ -4977,7 +5070,7 @@ export const EnergyMapCalculator = () => {
         : userData.trainingDuration;
 
       setTrainingDraft({
-        date: getTodayDateString(),
+        date: resolvedDate,
         type: sanitized.type,
         durationHours,
         effortType,
@@ -5005,6 +5098,7 @@ export const EnergyMapCalculator = () => {
       addTrainingSession,
       editingTrainingSessionId,
       handleUserDataChange,
+      trainingDraft?.date,
       trainingFavouritesModal,
       trainingModal,
       updateTrainingSession,
@@ -5797,6 +5891,7 @@ export const EnergyMapCalculator = () => {
           onOpenCalorieMap={calorieMapModal.open}
           onOpenStepsInfo={stepsInfoModal.open}
           onOpenStepGoalPicker={openStepGoalPicker}
+          onOpenActivityCalendar={openActivityCalendar}
         />
       );
     }
@@ -5812,6 +5907,7 @@ export const EnergyMapCalculator = () => {
           onOpenTrainingInfo={trainingInfoModal.open}
           onOpenLiveHeartRate={openLiveHeartRate}
           onOpenTrainingFavourites={openTrainingFavouritesFromHub}
+          onOpenActivityCalendar={openActivityCalendar}
         />
       );
     }
@@ -5828,6 +5924,7 @@ export const EnergyMapCalculator = () => {
           onOpenCardioInfo={cardioInfoModal.open}
           onOpenLiveHeartRate={openLiveHeartRate}
           onOpenCardioFavourites={openCardioFavouritesFromHub}
+          onOpenActivityCalendar={openActivityCalendar}
         />
       );
     }
@@ -5848,6 +5945,7 @@ export const EnergyMapCalculator = () => {
     healthConnect.refresh,
     healthConnect.status,
     liveStepData,
+    openActivityCalendar,
     openCardioFavouritesFromHub,
     openCardioModal,
     openLiveHeartRate,
@@ -6001,6 +6099,7 @@ export const EnergyMapCalculator = () => {
         onAddTrainingSession={handleTrainingDayClick}
         onAddCardioSession={openCardioModal}
         onOpenActivitySettings={openActivitySettingsFromActivity}
+        onOpenActivityCalendar={openActivityCalendar}
         trainingCalories={trainingCalories}
         trainingSessions={trainingSessions}
         trainingTypes={trainingTypes}
@@ -7129,6 +7228,47 @@ export const EnergyMapCalculator = () => {
             }
             onEditMeasurement={handleEditMeasurementFromCalendar}
             onAddMeasurement={handleAddMeasurementFromCalendar}
+            stepEntries={stepEntries}
+            stepGoal={userData.stepGoal}
+            liveStepData={liveStepData}
+            healthConnectStatus={healthConnect.status}
+            trainingSessions={trainingSessions}
+            cardioSessions={userData.cardioSessions ?? []}
+            trainingTypes={trainingTypes}
+            cardioTypes={cardioTypes}
+            userData={userData}
+            dailyNeatOverrides={userData.dailyNeatOverrides ?? {}}
+            onOpenActivityDay={handleOpenActivityDay}
+          />
+        </Suspense>
+      )}
+
+      {(activityDayModal.isOpen || activityDayModal.isClosing) && (
+        <Suspense fallback={null}>
+          <ActivityDayModal
+            isOpen={activityDayModal.isOpen}
+            isClosing={activityDayModal.isClosing}
+            onClose={activityDayModal.requestClose}
+            dateKey={activityDayDate}
+            onSelectDate={setActivityDayDate}
+            stepEntries={stepEntries}
+            stepGoal={userData.stepGoal}
+            liveStepData={liveStepData}
+            healthConnectStatus={healthConnect.status}
+            trainingSessions={trainingSessions}
+            cardioSessions={userData.cardioSessions ?? []}
+            trainingTypes={trainingTypes}
+            cardioTypes={cardioTypes}
+            userData={userData}
+            dailyNeatOverrides={userData.dailyNeatOverrides ?? {}}
+            dailySnapshots={userData.dailySnapshots ?? {}}
+            onAddTrainingSession={handleTrainingDayClick}
+            onEditTrainingSession={handleEditTrainingSession}
+            onRemoveTrainingSession={handleRemoveTrainingSession}
+            onAddCardioSession={openCardioModal}
+            onEditCardioSession={handleEditCardioSession}
+            onRemoveCardioSession={handleRemoveCardioSession}
+            onOpenDayLedger={handleOpenDayLedgerDetail}
           />
         </Suspense>
       )}

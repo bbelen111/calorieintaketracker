@@ -1,6 +1,7 @@
 import React, { memo, useMemo } from 'react';
 import {
   Activity,
+  Calendar,
   ChevronLeft,
   ChevronRight,
   Dumbbell,
@@ -28,6 +29,7 @@ import {
 } from '../../../constants/activity/activityHeroes';
 import { HealthConnectStatus } from '../../../constants/health/healthSources';
 import { LiveStepsCard } from '../common/LiveStepsCard';
+import { ActivityCalendarCard } from '../common/ActivityCalendarCard';
 import {
   TabDrillContainer,
   TabHeaderAction,
@@ -176,6 +178,7 @@ const ActivityHeroList = memo(function ActivityHeroList({
   onOpenCardioHub,
   onAddTrainingSession,
   onAddCardioSession,
+  onOpenActivityCalendar,
   trainingCalories,
   trainingSessions,
   trainingTypes,
@@ -709,7 +712,25 @@ const ActivityHeroList = memo(function ActivityHeroList({
     }
   };
 
-  return <div className="flex flex-col gap-4">{heroOrder.map(renderHero)}</div>;
+  return (
+    <div className="flex flex-col gap-4">
+      {heroOrder.map(renderHero)}
+      {onOpenActivityCalendar && (
+        <ActivityCalendarCard
+          userData={resolvedUserData}
+          stepEntries={resolvedUserData?.stepEntries}
+          stepGoal={resolvedStepGoal}
+          liveStepData={liveStepData}
+          healthConnectStatus={healthConnectStatus}
+          trainingSessions={resolvedTrainingSessions}
+          cardioSessions={resolvedCardioSessionsList}
+          trainingTypes={resolvedTrainingTypes}
+          cardioTypes={resolvedCardioTypes}
+          onOpen={() => onOpenActivityCalendar()}
+        />
+      )}
+    </div>
+  );
 });
 
 /**
@@ -736,6 +757,7 @@ export const ActivityScreen = memo(function ActivityScreen({
   onAddTrainingSession,
   onAddCardioSession,
   onOpenActivitySettings,
+  onOpenActivityCalendar,
   trainingCalories,
   trainingSessions,
   trainingTypes,
@@ -774,17 +796,32 @@ export const ActivityScreen = memo(function ActivityScreen({
                 <span className="leading-none md:leading-normal">Back</span>
               </button>
             ) : (
-              onOpenActivitySettings && (
-                <button
-                  type="button"
-                  onClick={onOpenActivitySettings}
-                  aria-label="Customize Activity order"
-                  title="Customize Activity order"
-                  className="shrink-0 px-3.5 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold transition-all inline-flex items-center justify-center gap-2 press-feedback focus-ring md:hover:brightness-110"
-                >
-                  <SlidersHorizontal size={20} aria-hidden="true" />
-                  <span className="hidden sm:inline">Order</span>
-                </button>
+              (onOpenActivityCalendar || onOpenActivitySettings) && (
+                <div className="flex items-center gap-2">
+                  {onOpenActivityCalendar && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenActivityCalendar()}
+                      aria-label="Open Activity Calendar"
+                      title="Open Activity Calendar"
+                      className="shrink-0 p-2.5 bg-surface-highlight text-foreground border border-border/60 rounded-xl font-semibold transition-all inline-flex items-center justify-center press-feedback focus-ring md:hover:bg-surface"
+                    >
+                      <Calendar size={20} aria-hidden="true" />
+                    </button>
+                  )}
+                  {onOpenActivitySettings && (
+                    <button
+                      type="button"
+                      onClick={onOpenActivitySettings}
+                      aria-label="Customize Activity order"
+                      title="Customize Activity order"
+                      className="shrink-0 px-3.5 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold transition-all inline-flex items-center justify-center gap-2 press-feedback focus-ring md:hover:brightness-110"
+                    >
+                      <SlidersHorizontal size={20} aria-hidden="true" />
+                      <span className="hidden sm:inline">Order</span>
+                    </button>
+                  )}
+                </div>
               )
             )}
           </TabHeaderAction>
@@ -815,6 +852,7 @@ export const ActivityScreen = memo(function ActivityScreen({
             onOpenCardioHub={onOpenCardioHub}
             onAddTrainingSession={onAddTrainingSession}
             onAddCardioSession={onAddCardioSession}
+            onOpenActivityCalendar={onOpenActivityCalendar}
             trainingCalories={trainingCalories}
             trainingSessions={trainingSessions}
             trainingTypes={trainingTypes}

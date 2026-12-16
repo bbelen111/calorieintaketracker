@@ -71,7 +71,7 @@ export const CalendarListView = ({
             aria-hidden="true"
             className="pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 rounded-lg bg-primary shadow-sm"
             style={{
-              width: 'calc(50% - 2px)',
+              width: 'calc(50% - 0.125rem)',
               transform: `translate3d(${scope === 'month' ? '100%' : '0%'}, 0, 0)`,
               transition: reducedMotion
                 ? 'none'

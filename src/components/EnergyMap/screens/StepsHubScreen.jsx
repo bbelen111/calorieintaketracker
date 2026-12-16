@@ -1,6 +1,7 @@
 import React, { memo, useMemo, useState } from 'react';
 import {
   BarChart3,
+  Calendar,
   Footprints,
   Info,
   Link2,
@@ -46,6 +47,7 @@ export const StepsHubScreen = memo(function StepsHubScreen({
   onOpenCalorieMap,
   onOpenStepsInfo,
   onOpenStepGoalPicker,
+  onOpenActivityCalendar,
 }) {
   const units = useUnits();
   const [showAllHistory, setShowAllHistory] = useState(false);
@@ -145,6 +147,17 @@ export const StepsHubScreen = memo(function StepsHubScreen({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {onOpenActivityCalendar && (
+              <button
+                type="button"
+                onClick={() => onOpenActivityCalendar()}
+                aria-label="Open steps calendar"
+                title="Open steps calendar"
+                className="p-2 rounded-lg border border-border/60 bg-surface-highlight/40 text-muted transition-colors pressable-inline focus-ring md:hover:text-foreground md:hover:bg-surface-highlight"
+              >
+                <Calendar size={18} aria-hidden="true" />
+              </button>
+            )}
             {onOpenStepsInfo && (
               <button
                 type="button"

@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { StepsHubScreen } from './StepsHubScreen';
+import { WorkoutHubScreen } from './WorkoutHubScreen';
+import { CardioHubScreen } from './CardioHubScreen';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
 import { HealthConnectStatus } from '../../../constants/health/healthSources';
 import {
@@ -84,5 +86,54 @@ describe('StepsHubScreen', () => {
       screen.getByRole('button', { name: 'About step calories' })
     );
     expect(onOpenStepsInfo).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens filtered Activity Calendar from Steps, Workout, and Cardio hubs', async () => {
+    const user = userEvent.setup();
+    const onOpenActivityCalendar = vi.fn();
+
+    const { rerender } = render(
+      <StepsHubScreen
+        userData={initialStoreState.userData}
+        stepEntries={[]}
+        stepGoal={10000}
+        healthConnectStatus={HealthConnectStatus.UNAVAILABLE}
+        onOpenStepTracker={vi.fn()}
+        onOpenActivityCalendar={onOpenActivityCalendar}
+      />
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Open steps calendar' })
+    );
+    expect(onOpenActivityCalendar).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <WorkoutHubScreen
+        userData={initialStoreState.userData}
+        trainingSessions={[]}
+        trainingTypes={{}}
+        onOpenActivityCalendar={onOpenActivityCalendar}
+      />
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Open workout calendar' })
+    );
+    expect(onOpenActivityCalendar).toHaveBeenCalledTimes(2);
+
+    rerender(
+      <CardioHubScreen
+        userData={initialStoreState.userData}
+        cardioSessions={[]}
+        cardioTypes={{}}
+        onOpenActivityCalendar={onOpenActivityCalendar}
+      />
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Open cardio calendar' })
+    );
+    expect(onOpenActivityCalendar).toHaveBeenCalledTimes(3);
   });
 });

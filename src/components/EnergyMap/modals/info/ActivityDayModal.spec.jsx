@@ -1,0 +1,195 @@
+import React from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+
+import { ActivityDayModal } from './ActivityDayModal';
+import { getTodayDateKey } from '../../../../utils/data/dateKeys';
+
+const TRAINING_TYPES = {
+  strength: { label: 'Strength Training', caloriesPerHour: 400 },
+};
+
+const CARDIO_TYPES = {
+  running: {
+    label: 'Running',
+    met: { light: 7, moderate: 9.8, vigorous: 11.5 },
+    ambulatory: true,
+  },
+};
+
+const USER_DATA = {
+  weight: 75,
+  height: 175,
+  age: 30,
+  gender: 'male',
+  stepGoal: 10000,
+  epocEnabled: true,
+};
+
+const renderModal = (props = {}) =>
+  render(
+    <ActivityDayModal
+      isOpen
+      isClosing={false}
+      onClose={vi.fn()}
+      dateKey="2026-03-10"
+      onSelectDate={vi.fn()}
+      stepEntries={[{ date: '2026-03-10', steps: 8500 }]}
+      stepGoal={10000}
+      trainingSessions={[
+        {
+          id: 101,
+          date: '2026-03-10',
+          type: 'strength',
+          duration: 50,
+          intensity: 'moderate',
+        },
+      ]}
+      cardioSessions={[
+        {
+          id: 202,
+          date: '2026-03-10',
+          type: 'running',
+          duration: 30,
+          intensity: 'moderate',
+        },
+      ]}
+      trainingTypes={TRAINING_TYPES}
+      cardioTypes={CARDIO_TYPES}
+      userData={USER_DATA}
+      dailySnapshots={{}}
+      onAddTrainingSession={vi.fn()}
+      onEditTrainingSession={vi.fn()}
+      onRemoveTrainingSession={vi.fn()}
+      onAddCardioSession={vi.fn()}
+      onEditCardioSession={vi.fn()}
+      onRemoveCardioSession={vi.fn()}
+      onOpenDayLedger={vi.fn()}
+      {...props}
+    />
+  );
+
+describe('ActivityDayModal', () => {
+  it('renders hero composition card, read-only steps, and zero step edit/add controls', () => {
+    renderModal();
+
+    expect(screen.getByTestId('activity-day-hero')).toBeInTheDocument();
+    expect(screen.getByTestId('activity-day-burn-bar')).toBeInTheDocument();
+    expect(screen.getByText('Training + Cardio')).toBeInTheDocument();
+    expect(screen.getByText('8,500')).toBeInTheDocument();
+    expect(screen.getByText('85%')).toBeInTheDocument();
+
+    expect(screen.queryByRole('button', { name: /edit step/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /log step/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /add step/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /delete step/i })).toBeNull();
+  });
+
+  it('wires workout and cardio add/edit/delete callbacks with dateKey or sessionId', async () => {
+    const user = userEvent.setup();
+    const onAddTrainingSession = vi.fn();
+    const onEditTrainingSession = vi.fn();
+    const onRemoveTrainingSession = vi.fn();
+    const onAddCardioSession = vi.fn();
+    const onEditCardioSession = vi.fn();
+    const onRemoveCardioSession = vi.fn();
+
+    renderModal({
+      onAddTrainingSession,
+      onEditTrainingSession,
+      onRemoveTrainingSession,
+      onAddCardioSession,
+      onEditCardioSession,
+      onRemoveCardioSession,
+    });
+
+    await user.click(
+      screen.getByRole('button', { name: 'Log workout for this day' })
+    );
+    expect(onAddTrainingSession).toHaveBeenCalledWith('2026-03-10');
+
+    await user.click(
+      screen.getByRole('button', { name: 'Edit Strength Training' })
+    );
+    expect(onEditTrainingSession).toHaveBeenCalledWith(101);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Delete Strength Training' })
+    );
+    expect(onRemoveTrainingSession).toHaveBeenCalledWith(101);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Log cardio for this day' })
+    );
+    expect(onAddCardioSession).toHaveBeenCalledWith('2026-03-10');
+
+    await user.click(screen.getByRole('button', { name: 'Edit Running' }));
+    expect(onEditCardioSession).toHaveBeenCalledWith(202);
+
+    await user.click(screen.getByRole('button', { name: 'Delete Running' }));
+    expect(onRemoveCardioSession).toHaveBeenCalledWith(202);
+  });
+
+  it('steps days via Prev/Next buttons and disables Next on today', () => {
+    const onSelectDate = vi.fn();
+    const today = getTodayDateKey();
+
+    const { rerender } = renderModal({
+      dateKey: '2026-03-10',
+      onSelectDate,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Previous day' }));
+    expect(onSelectDate).toHaveBeenCalledWith('2026-03-09');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next day' }));
+    expect(onSelectDate).toHaveBeenCalledWith('2026-03-11');
+
+    rerender(
+      <ActivityDayModal
+        isOpen
+        isClosing={false}
+        onClose={vi.fn()}
+        dateKey={today}
+        onSelectDate={onSelectDate}
+        userData={USER_DATA}
+      />
+    );
+
+    expect(screen.getByRole('button', { name: 'Next day' })).toBeDisabled();
+  });
+
+  it('shows Ledger cross-link only when a valid snapshot exists for the date', async () => {
+    const user = userEvent.setup();
+    const onOpenDayLedger = vi.fn();
+    const { rerender } = renderModal({
+      dailySnapshots: {},
+      onOpenDayLedger,
+    });
+
+    expect(
+      screen.queryByRole('button', { name: /View full day in Ledger/i })
+    ).toBeNull();
+
+    rerender(
+      <ActivityDayModal
+        isOpen
+        isClosing={false}
+        onClose={vi.fn()}
+        dateKey="2026-03-10"
+        onSelectDate={vi.fn()}
+        userData={USER_DATA}
+        dailySnapshots={{
+          '2026-03-10': { date: '2026-03-10', tdee: 2400, intake: 2100 },
+        }}
+        onOpenDayLedger={onOpenDayLedger}
+      />
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: /View full day in Ledger/i })
+    );
+    expect(onOpenDayLedger).toHaveBeenCalledWith('2026-03-10');
+  });
+});

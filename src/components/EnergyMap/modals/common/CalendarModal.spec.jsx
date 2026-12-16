@@ -1198,3 +1198,192 @@ describe('CalendarModal - measurement mode & Cal/List system', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('CalendarModal (activity mode)', () => {
+  const ACTIVITY_TRAINING_TYPES = {
+    strength: { label: 'Strength Training', caloriesPerHour: 400 },
+  };
+  const ACTIVITY_CARDIO_TYPES = {
+    running: {
+      label: 'Running',
+      met: { light: 7, moderate: 9.8, vigorous: 11.5 },
+      ambulatory: true,
+    },
+  };
+  const ACTIVITY_USER_DATA = {
+    weight: 75,
+    height: 175,
+    age: 30,
+    gender: 'male',
+    stepGoal: 10000,
+    epocEnabled: true,
+  };
+
+  const renderActivityModal = (props = {}) =>
+    render(
+      <CalendarModal
+        mode="activity"
+        isOpen
+        isClosing={false}
+        onClose={vi.fn()}
+        currentMonth={2}
+        currentYear={2026}
+        onMonthChange={vi.fn()}
+        stepEntries={[
+          { date: '2026-03-01', steps: 10500 },
+          { date: '2026-03-02', steps: 5000 },
+        ]}
+        stepGoal={10000}
+        trainingSessions={[
+          {
+            id: 1,
+            date: '2026-03-01',
+            type: 'strength',
+            duration: 60,
+            intensity: 'moderate',
+          },
+          {
+            id: 2,
+            date: '2026-03-03',
+            type: 'strength',
+            duration: 45,
+            intensity: 'vigorous',
+          },
+        ]}
+        cardioSessions={[
+          {
+            id: 3,
+            date: '2026-03-01',
+            type: 'running',
+            duration: 30,
+            intensity: 'moderate',
+          },
+          {
+            id: 4,
+            date: '2026-03-04',
+            type: 'running',
+            duration: 40,
+            intensity: 'light',
+          },
+        ]}
+        trainingTypes={ACTIVITY_TRAINING_TYPES}
+        cardioTypes={ACTIVITY_CARDIO_TYPES}
+        userData={ACTIVITY_USER_DATA}
+        onOpenActivityDay={vi.fn()}
+        {...props}
+      />
+    );
+
+  it('renders green step progress rim and blue/red/split session dots', () => {
+    renderActivityModal();
+
+    expect(screen.getByText('Activity Calendar')).toBeInTheDocument();
+    expect(screen.getByText('Activity Summary')).toBeInTheDocument();
+
+    const day1 = document.body.querySelector(
+      '[data-activity-date="2026-03-01"]'
+    );
+    expect(
+      day1.querySelector('svg rect[data-part="progress"]')
+    ).toHaveAttribute('stroke', 'rgb(var(--accent-green) / 1)');
+    expect(day1.querySelector('[data-session-dot="both"]')).toBeInTheDocument();
+
+    const day2 = document.body.querySelector(
+      '[data-activity-date="2026-03-02"]'
+    );
+    expect(day2.querySelector('svg rect[data-part="progress"]')).toBeTruthy();
+    expect(day2.querySelector('[data-session-dot]')).toBeNull();
+
+    const day3 = document.body.querySelector(
+      '[data-activity-date="2026-03-03"]'
+    );
+    expect(day3.querySelector('svg')).toBeNull();
+    expect(
+      day3.querySelector('[data-session-dot="training"]')
+    ).toBeInTheDocument();
+
+    const day4 = document.body.querySelector(
+      '[data-activity-date="2026-03-04"]'
+    );
+    expect(day4.querySelector('svg')).toBeNull();
+    expect(
+      day4.querySelector('[data-session-dot="cardio"]')
+    ).toBeInTheDocument();
+  });
+
+  it('renders unified all-pillar Activity Summary with no filter toggle', () => {
+    renderActivityModal();
+
+    expect(
+      screen.queryByRole('group', { name: 'Activity calendar filter' })
+    ).toBeNull();
+
+    const grids = document.body.querySelectorAll('.grid-cols-2.grid-rows-2');
+    const visibleGrid = Array.from(grids).find(
+      (grid) => !grid.closest('[aria-hidden="true"]')
+    );
+    expect(visibleGrid).toBeTruthy();
+    expect(visibleGrid.children).toHaveLength(4);
+    for (const tile of Array.from(visibleGrid.children)) {
+      expect(tile.querySelectorAll('p')).toHaveLength(3);
+    }
+
+    expect(within(visibleGrid).getByText('Workouts')).toBeInTheDocument();
+    expect(within(visibleGrid).getByText('Cardio')).toBeInTheDocument();
+    expect(within(visibleGrid).getByText('Avg Steps')).toBeInTheDocument();
+    expect(within(visibleGrid).getByText('Active Burn')).toBeInTheDocument();
+  });
+
+  it('previews active and rest days with composition tiles and calls onOpenActivityDay', () => {
+    const onOpenActivityDay = vi.fn();
+    renderActivityModal({ onOpenActivityDay });
+
+    fireEvent.click(
+      document.body.querySelector('[data-activity-date="2026-03-01"]')
+    );
+
+    const previewButton = screen.getByRole('button', {
+      name: /Manage activity for/i,
+    });
+    expect(previewButton).toHaveTextContent('10,500');
+    expect(previewButton).toHaveTextContent('105%');
+    expect(previewButton).toHaveTextContent('Strength Training');
+    expect(previewButton).toHaveTextContent('Running');
+    expect(previewButton).toHaveTextContent('Burn Split');
+
+    fireEvent.click(previewButton);
+    expect(onOpenActivityDay).toHaveBeenCalledWith('2026-03-01');
+
+    // Empty rest day shows rest state copy
+    fireEvent.click(
+      document.body.querySelector('[data-activity-date="2026-03-05"]')
+    );
+    expect(
+      within(previewButton).getByText('Rest day — no activity logged')
+    ).toBeInTheDocument();
+  });
+
+  it('supports Cal | List toggle and opens ActivityDayModal when tapping a list row', () => {
+    const onOpenActivityDay = vi.fn();
+    renderActivityModal({ onOpenActivityDay });
+
+    const viewToggle = screen.getByRole('group', {
+      name: 'History view mode',
+    });
+    fireEvent.click(
+      within(viewToggle).getByRole('button', { name: 'List view' })
+    );
+
+    expect(
+      screen.getByRole('group', { name: 'List date scope' })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Activity on 2026-03-04' })
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Activity on 2026-03-01' })
+    );
+    expect(onOpenActivityDay).toHaveBeenCalledWith('2026-03-01');
+  });
+});

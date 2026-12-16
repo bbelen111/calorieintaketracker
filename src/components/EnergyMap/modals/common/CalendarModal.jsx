@@ -46,6 +46,20 @@ import {
   summarizeMonthSnapshots,
 } from '../../../../utils/calculations/dayLedgerPresentation';
 import {
+  buildActivityDayDetail,
+  buildActivityDayIndex,
+  filterActivityDayRecords,
+  summarizeActivityMonth,
+} from '../../../../utils/calculations/activityCalendar';
+import {
+  ActivityCalendarCell,
+  ActivityCalendarLegend,
+  ActivityDayPreviewContent,
+  ActivityListRowContent,
+  ActivityMonthSummaryContent,
+  enrichActivityCalendarCells,
+} from './calendarActivityMode';
+import {
   TrackerCalendarCell,
   TrackerCalendarLegend,
   TrackerDayPreviewContent,
@@ -141,9 +155,22 @@ export const CalendarModal = ({
   measurementEntries = [],
   onEditMeasurement,
   onAddMeasurement,
+  // Activity-mode props
+  stepEntries = [],
+  stepGoal = 10000,
+  liveStepData = null,
+  healthConnectStatus = null,
+  trainingSessions = [],
+  cardioSessions = [],
+  trainingTypes = {},
+  cardioTypes = {},
+  userData = {},
+  dailyNeatOverrides = {},
+  onOpenActivityDay,
 }) => {
   const isLedger = mode === 'ledger';
   const isMeasurement = mode === 'measurement';
+  const isActivity = mode === 'activity';
   const units = useUnits();
   const reducedMotion = useReducedMotionPreference();
   const resolvedTolerance = normalizeOnTargetTolerance(onTargetTolerance);
@@ -158,7 +185,7 @@ export const CalendarModal = ({
   const [listScope, setListScope] = useState('all'); // 'all' | 'month'
   const [hrListFilter, setHrListFilter] = useState('all'); // 'all' | 'manual'
 
-  // Tracker / Measurement local preview state; retained across deselects via
+  // Tracker / Measurement / Activity local preview state; retained across deselects via
   // render-phase state sync so the stacked dual-panel keeps constant height.
   const [previewDate, setPreviewDate] = useState(null);
   const [lastPreviewDate, setLastPreviewDate] = useState(null);
@@ -293,6 +320,37 @@ export const CalendarModal = ({
     [isMeasurement, measurementMetric, sortedMeasurementEntries]
   );
 
+  const activityDayIndex = useMemo(
+    () =>
+      isActivity
+        ? buildActivityDayIndex({
+            stepEntries,
+            trainingSessions,
+            cardioSessions,
+            trainingTypes,
+            cardioTypes,
+            userData,
+            liveStepData,
+            healthConnectStatus,
+            stepGoal,
+            todayDateKey: todayStr,
+          })
+        : new Map(),
+    [
+      cardioSessions,
+      cardioTypes,
+      healthConnectStatus,
+      isActivity,
+      liveStepData,
+      stepEntries,
+      stepGoal,
+      todayStr,
+      trainingSessions,
+      trainingTypes,
+      userData,
+    ]
+  );
+
   const calendarCells = useMemo(() => {
     if (isLedger) {
       return enrichLedgerCalendarCells(baseCells, { dailySnapshots });
@@ -303,6 +361,11 @@ export const CalendarModal = ({
         entryMap: measurementEntryMap,
       });
     }
+    if (isActivity) {
+      return enrichActivityCalendarCells(baseCells, {
+        dayIndex: activityDayIndex,
+      });
+    }
     return enrichTrackerCalendarCells(baseCells, {
       nutritionData,
       dailySnapshots,
@@ -310,8 +373,10 @@ export const CalendarModal = ({
       todayStr,
     });
   }, [
+    activityDayIndex,
     baseCells,
     dailySnapshots,
+    isActivity,
     isLedger,
     isMeasurement,
     liveTargetCalories,
@@ -369,6 +434,12 @@ export const CalendarModal = ({
             if (isLedger) {
               if (selectedDate === focusedDate) {
                 onOpenDayDetail?.(focusedDate);
+              } else if (isActivity) {
+                if (previewDate === focusedDate) {
+                  onOpenActivityDay?.(focusedDate);
+                } else {
+                  setPreviewDate(focusedDate);
+                }
               } else {
                 onSelectDay?.(focusedDate);
               }
@@ -379,15 +450,45 @@ export const CalendarModal = ({
                   if (measurementMetric === 'heartRate') {
                     if (entry.restingHrMethod === 'manual') {
                       onEditMeasurement?.(entry.date);
+                    } else if (isActivity) {
+                      if (previewDate === focusedDate) {
+                        onOpenActivityDay?.(focusedDate);
+                      } else {
+                        setPreviewDate(focusedDate);
+                      }
                     } else {
                       onAddMeasurement?.(entry.date);
+                    }
+                  } else if (isActivity) {
+                    if (previewDate === focusedDate) {
+                      onOpenActivityDay?.(focusedDate);
+                    } else {
+                      setPreviewDate(focusedDate);
                     }
                   } else {
                     onEditMeasurement?.(entry);
                   }
+                } else if (isActivity) {
+                  if (previewDate === focusedDate) {
+                    onOpenActivityDay?.(focusedDate);
+                  } else {
+                    setPreviewDate(focusedDate);
+                  }
                 } else {
                   onAddMeasurement?.(focusedDate);
                 }
+              } else if (isActivity) {
+                if (previewDate === focusedDate) {
+                  onOpenActivityDay?.(focusedDate);
+                } else {
+                  setPreviewDate(focusedDate);
+                }
+              } else {
+                setPreviewDate(focusedDate);
+              }
+            } else if (isActivity) {
+              if (previewDate === focusedDate) {
+                onOpenActivityDay?.(focusedDate);
               } else {
                 setPreviewDate(focusedDate);
               }
@@ -414,6 +515,7 @@ export const CalendarModal = ({
   }, [
     calendarCells,
     focusedDate,
+    isActivity,
     isLedger,
     isMeasurement,
     isOpen,
@@ -422,6 +524,7 @@ export const CalendarModal = ({
     onAddMeasurement,
     onClose,
     onEditMeasurement,
+    onOpenActivityDay,
     onOpenDayDetail,
     onSelectDate,
     onSelectDay,
@@ -434,15 +537,22 @@ export const CalendarModal = ({
 
   const trackerMonthlyInsights = useMemo(
     () =>
-      isLedger || isMeasurement
+      isLedger || isMeasurement || isActivity
         ? null
         : computeTrackerMonthInsights(currentYear, currentMonth, nutritionData),
-    [currentMonth, currentYear, isLedger, isMeasurement, nutritionData]
+    [
+      currentMonth,
+      currentYear,
+      isActivity,
+      isLedger,
+      isMeasurement,
+      nutritionData,
+    ]
   );
 
   const monthTargetSummary = useMemo(
     () =>
-      isMeasurement
+      isMeasurement || isActivity
         ? null
         : summarizeMonthSnapshots(
             dailySnapshots,
@@ -463,6 +573,7 @@ export const CalendarModal = ({
       currentMonth,
       currentYear,
       dailySnapshots,
+      isActivity,
       isLedger,
       isMeasurement,
       resolvedTolerance,
@@ -471,6 +582,62 @@ export const CalendarModal = ({
       weightEntries,
     ]
   );
+
+  const activityMonthSummary = useMemo(
+    () =>
+      isActivity
+        ? summarizeActivityMonth({
+            dayIndex: activityDayIndex,
+            year: currentYear,
+            month: currentMonth,
+            todayDateKey: todayStr,
+            stepGoal,
+          })
+        : null,
+    [
+      activityDayIndex,
+      currentMonth,
+      currentYear,
+      isActivity,
+      stepGoal,
+      todayStr,
+    ]
+  );
+
+  const activityDayDetail = useMemo(() => {
+    if (!isActivity || !dayPanelDate) {
+      return null;
+    }
+    return (
+      activityDayIndex.get(dayPanelDate) ??
+      buildActivityDayDetail(dayPanelDate, {
+        stepEntries,
+        trainingSessions,
+        cardioSessions,
+        trainingTypes,
+        cardioTypes,
+        userData,
+        liveStepData,
+        healthConnectStatus,
+        stepGoal,
+        todayDateKey: todayStr,
+      })
+    );
+  }, [
+    activityDayIndex,
+    cardioSessions,
+    cardioTypes,
+    dayPanelDate,
+    healthConnectStatus,
+    isActivity,
+    liveStepData,
+    stepEntries,
+    stepGoal,
+    todayStr,
+    trainingSessions,
+    trainingTypes,
+    userData,
+  ]);
 
   const measurementMonthStats = useMemo(
     () =>
@@ -510,6 +677,36 @@ export const CalendarModal = ({
           )
         : { prev: null, next: null },
     [currentMonth, currentYear, isMeasurement, sortedMeasurementEntries]
+  );
+
+  const activityListItems = useMemo(
+    () =>
+      isActivity
+        ? filterActivityDayRecords(activityDayIndex, {
+            todayDateKey: todayStr,
+          })
+        : [],
+    [activityDayIndex, isActivity, todayStr]
+  );
+
+  const activityMonthCounts = useMemo(
+    () =>
+      isActivity
+        ? countItemsByMonthForYear(activityListItems, currentYear)
+        : null,
+    [activityListItems, currentYear, isActivity]
+  );
+
+  const activityNearestMonths = useMemo(
+    () =>
+      isActivity
+        ? findNearestPopulatedMonths(
+            activityListItems,
+            currentYear,
+            currentMonth
+          )
+        : { prev: null, next: null },
+    [activityListItems, currentMonth, currentYear, isActivity]
   );
 
   const measurementDayEntry =
@@ -569,6 +766,28 @@ export const CalendarModal = ({
   );
 
   const listDescriptor = useMemo(() => {
+    if (isActivity) {
+      const epocEnabled = userData?.epocEnabled ?? true;
+
+      return {
+        items: activityListItems,
+        filterSlot: null,
+        renderRow: (record) => (
+          <ActivityListRowContent
+            record={record}
+            epocEnabled={epocEnabled}
+            units={units}
+            todayStr={todayStr}
+          />
+        ),
+        onRowClick: (record) => onOpenActivityDay?.(record.date),
+        getRowAriaLabel: (record) => `Activity on ${record.date}`,
+        emptyMessage: 'No activity logged yet.',
+        onAddClick: () => onOpenActivityDay?.(todayStr),
+        addAriaLabel: 'Log activity for today',
+      };
+    }
+
     if (!isMeasurement) return null;
 
     const filteredItems =
@@ -589,7 +808,7 @@ export const CalendarModal = ({
             aria-hidden="true"
             className="pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 rounded-lg bg-primary shadow-sm"
             style={{
-              width: 'calc(50% - 2px)',
+              width: 'calc(50% - 0.125rem)',
               transform: `translate3d(${hrListFilter === 'manual' ? '100%' : '0%'}, 0, 0)`,
               transition: reducedMotion
                 ? 'none'
@@ -642,18 +861,22 @@ export const CalendarModal = ({
       onAddClick: () => onAddMeasurement?.(todayStr),
     };
   }, [
+    activityListItems,
     getDeltaForMeasurement,
     hrListFilter,
+    isActivity,
     isMeasurement,
     measurementMeta.emptyListMessage,
     measurementMeta.singular,
     measurementMetric,
     onAddMeasurement,
+    onOpenActivityDay,
     openMeasurementForEntry,
     sortedMeasurementEntries,
     todayStr,
     reducedMotion,
     units,
+    userData?.epocEnabled,
   ]);
 
   const showDualViewToggle = Boolean(listDescriptor);
@@ -806,7 +1029,7 @@ export const CalendarModal = ({
   };
 
   const handleTodayClick = () => {
-    if (isLedger || isMeasurement) {
+    if (isLedger || isMeasurement || isActivity) {
       setSlideDirection(
         todayYear > currentYear ||
           (todayYear === currentYear && todayMonth > currentMonth)
@@ -818,6 +1041,8 @@ export const CalendarModal = ({
         onSelectDay?.(
           isValidDaySnapshot(dailySnapshots[todayStr]) ? todayStr : null
         );
+      } else if (isActivity) {
+        setPreviewDate(todayStr);
       } else {
         setPreviewDate(null);
       }
@@ -850,6 +1075,8 @@ export const CalendarModal = ({
     if (!dayPanelDate || dayPanelDate > todayStr) return;
     if (isLedger) {
       onOpenDayDetail?.(dayPanelDate);
+    } else if (isActivity) {
+      onOpenActivityDay?.(dayPanelDate);
     } else if (isMeasurement) {
       const entry = measurementEntryMap.get(dayPanelDate) ?? null;
       if (entry) {
@@ -905,15 +1132,19 @@ export const CalendarModal = ({
     ? ledgerDayPreview
       ? `Open full ledger for ${ledgerDayPreview.date}`
       : undefined
-    : isMeasurement
+    : isActivity
       ? dayPanelDate
-        ? measurementDayEntry
-          ? `Edit ${measurementMeta.singular} for ${formatDateLabel(dayPanelDate)}`
-          : `Log ${measurementMeta.singular} for ${formatDateLabel(dayPanelDate)}`
+        ? `Manage activity for ${formatDateLabel(dayPanelDate)}`
         : undefined
-      : dayPanelDate
-        ? `Select ${formatDateLabel(dayPanelDate)}`
-        : undefined;
+      : isMeasurement
+        ? dayPanelDate
+          ? measurementDayEntry
+            ? `Edit ${measurementMeta.singular} for ${formatDateLabel(dayPanelDate)}`
+            : `Log ${measurementMeta.singular} for ${formatDateLabel(dayPanelDate)}`
+          : undefined
+        : dayPanelDate
+          ? `Select ${formatDateLabel(dayPanelDate)}`
+          : undefined;
 
   return (
     <ModalShell
@@ -928,13 +1159,15 @@ export const CalendarModal = ({
           <h3 className="text-foreground font-black text-2xl flex items-center gap-2">
             {isLedger
               ? 'Daily Ledger'
-              : isMeasurement
-                ? measurementMeta.title
-                : 'Tracker Calendar'}
+              : isActivity
+                ? 'Activity Calendar'
+                : isMeasurement
+                  ? measurementMeta.title
+                  : 'Tracker Calendar'}
           </h3>
 
           <div className="ml-auto flex items-center gap-2 shrink-0">
-            {!isMeasurement && (
+            {!isMeasurement && !isActivity && (
               <TrackerHeaderActions
                 onOpenStats={isLedger ? onOpenRollingBalance : onOpenStats}
                 icon={isLedger ? BarChart3 : undefined}
@@ -988,33 +1221,34 @@ export const CalendarModal = ({
               </div>
             )}
 
-            {showDualViewToggle &&
-            typeof listDescriptor?.onAddClick === 'function' ? (
+            {showDualViewToggle ? (
               <div className="grid">
-                <motion.button
-                  type="button"
-                  onClick={() => listDescriptor.onAddClick()}
-                  initial={false}
-                  animate={{
-                    opacity: showListView ? 1 : 0,
-                    scale: showListView || reducedMotion ? 1 : 0.94,
-                  }}
-                  transition={{
-                    duration: reducedMotion ? 0 : 0.16,
-                    ease: VIEW_TRANSITION_EASE,
-                  }}
-                  whileHover={reducedMotion ? undefined : { scale: 1.02 }}
-                  whileTap={reducedMotion ? undefined : { scale: 0.98 }}
-                  aria-label={listDescriptor.addAriaLabel ?? 'Add entry'}
-                  aria-hidden={!showListView}
-                  tabIndex={showListView ? 0 : -1}
-                  className={`row-start-1 col-start-1 h-10 px-3 bg-primary md:hover:brightness-110 text-primary-foreground rounded-xl font-semibold transition-colors flex items-center justify-center gap-1.5 text-sm border border-transparent press-feedback focus-ring ${
-                    showListView ? '' : 'pointer-events-none'
-                  }`}
-                >
-                  <Plus size={16} aria-hidden="true" />
-                  Add
-                </motion.button>
+                {typeof listDescriptor?.onAddClick === 'function' && (
+                  <motion.button
+                    type="button"
+                    onClick={() => listDescriptor.onAddClick()}
+                    initial={false}
+                    animate={{
+                      opacity: showListView ? 1 : 0,
+                      scale: showListView || reducedMotion ? 1 : 0.94,
+                    }}
+                    transition={{
+                      duration: reducedMotion ? 0 : 0.16,
+                      ease: VIEW_TRANSITION_EASE,
+                    }}
+                    whileHover={reducedMotion ? undefined : { scale: 1.02 }}
+                    whileTap={reducedMotion ? undefined : { scale: 0.98 }}
+                    aria-label={listDescriptor.addAriaLabel ?? 'Add entry'}
+                    aria-hidden={!showListView}
+                    tabIndex={showListView ? 0 : -1}
+                    className={`row-start-1 col-start-1 h-10 px-3 bg-primary md:hover:brightness-110 text-primary-foreground rounded-xl font-semibold transition-colors flex items-center justify-center gap-1.5 text-sm border border-transparent press-feedback focus-ring ${
+                      showListView ? '' : 'pointer-events-none'
+                    }`}
+                  >
+                    <Plus size={16} aria-hidden="true" />
+                    Add
+                  </motion.button>
+                )}
                 <motion.button
                   type="button"
                   onClick={handleTodayClick}
@@ -1030,7 +1264,7 @@ export const CalendarModal = ({
                   whileHover={reducedMotion ? undefined : { scale: 1.02 }}
                   whileTap={reducedMotion ? undefined : { scale: 0.98 }}
                   aria-label={
-                    isLedger || isMeasurement
+                    isLedger || isMeasurement || isActivity
                       ? 'Jump to current month'
                       : 'Select today'
                   }
@@ -1051,7 +1285,7 @@ export const CalendarModal = ({
                 whileHover={reducedMotion ? undefined : { scale: 1.02 }}
                 whileTap={reducedMotion ? undefined : { scale: 0.98 }}
                 aria-label={
-                  isLedger || isMeasurement
+                  isLedger || isMeasurement || isActivity
                     ? 'Jump to current month'
                     : 'Select today'
                 }
@@ -1085,7 +1319,13 @@ export const CalendarModal = ({
               currentYear={currentYear}
               yearRange={yearRange}
               monthNames={MONTH_NAMES}
-              monthCounts={isMeasurement ? measurementMonthCounts : null}
+              monthCounts={
+                isMeasurement
+                  ? measurementMonthCounts
+                  : isActivity
+                    ? activityMonthCounts
+                    : null
+              }
               slideDirection={slideDirection}
               canGoNextMonth={canGoNextMonth}
               maxYear={todayYear}
@@ -1156,6 +1396,17 @@ export const CalendarModal = ({
                               onSelectCell={handleCellClick}
                               onFocusCell={setFocusedDate}
                             />
+                          ) : isActivity ? (
+                            <ActivityCalendarCell
+                              key={day.date}
+                              day={day}
+                              monthNames={MONTH_NAMES}
+                              todayStr={todayStr}
+                              isSelected={day.date === previewDate}
+                              isFocused={day.date === focusedDate}
+                              onSelectCell={handleCellClick}
+                              onFocusCell={setFocusedDate}
+                            />
                           ) : isMeasurement ? (
                             <MeasurementCalendarCell
                               key={day.date}
@@ -1191,6 +1442,8 @@ export const CalendarModal = ({
             <div className="flex items-center justify-center gap-3 pt-3 mt-3 border-t border-border text-[10px] text-muted flex-wrap">
               {isLedger ? (
                 <LedgerCalendarLegend />
+              ) : isActivity ? (
+                <ActivityCalendarLegend />
               ) : isMeasurement ? (
                 <MeasurementCalendarLegend metric={measurementMetric} />
               ) : (
@@ -1227,6 +1480,18 @@ export const CalendarModal = ({
                       pickedSessionBurn={pickedSessionBurn}
                       previewMeasurements={previewMeasurements}
                       onTargetTolerance={onTargetTolerance}
+                      units={units}
+                    />
+                  ) : isActivity ? (
+                    <ActivityDayPreviewContent
+                      dayDetail={activityDayDetail}
+                      todayStr={todayStr}
+                      neatOverride={
+                        dayPanelDate
+                          ? (dailyNeatOverrides?.[dayPanelDate] ?? null)
+                          : null
+                      }
+                      epocEnabled={userData?.epocEnabled ?? true}
                       units={units}
                     />
                   ) : isMeasurement ? (
@@ -1273,6 +1538,17 @@ export const CalendarModal = ({
                       monthSummary={monthTargetSummary}
                       showBodyFat={showBodyFat}
                       units={units}
+                    />
+                  ) : isActivity ? (
+                    <ActivityMonthSummaryContent
+                      monthNames={MONTH_NAMES}
+                      currentMonth={currentMonth}
+                      currentYear={currentYear}
+                      monthSummary={activityMonthSummary}
+                      nearestMonths={activityNearestMonths}
+                      units={units}
+                      onJumpToMonth={handleJumpToMonth}
+                      onOpenMonthList={handleOpenMonthListFromSummary}
                     />
                   ) : isMeasurement ? (
                     <MeasurementMonthSummaryContent

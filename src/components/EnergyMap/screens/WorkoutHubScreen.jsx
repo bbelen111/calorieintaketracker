@@ -21,6 +21,7 @@ export const WorkoutHubScreen = memo(function WorkoutHubScreen({
   onOpenTrainingInfo,
   onOpenLiveHeartRate,
   onOpenTrainingFavourites,
+  onOpenActivityCalendar,
 }) {
   const store = useEnergyMapStore(
     (state) => ({
@@ -72,6 +73,11 @@ export const WorkoutHubScreen = memo(function WorkoutHubScreen({
     [onOpenLiveHeartRate]
   );
 
+  const handleOpenCalendar = useCallback(
+    () => onOpenActivityCalendar?.(),
+    [onOpenActivityCalendar]
+  );
+
   return (
     <ActivityHubView
       title="Workouts"
@@ -93,6 +99,8 @@ export const WorkoutHubScreen = memo(function WorkoutHubScreen({
       onRemoveSession={onRemoveTrainingSession}
       onOpenLiveHeartRate={onOpenLiveHeartRate ? handleOpenLiveHeartRate : null}
       onOpenFavourites={onOpenTrainingFavourites}
+      onOpenCalendar={onOpenActivityCalendar ? handleOpenCalendar : null}
+      calendarLabel="Open workout calendar"
     />
   );
 });

@@ -633,4 +633,48 @@ describe('ActivityScreen', () => {
     );
     expect(headerAction).toHaveClass('tab-header-action-back');
   });
+
+  it('renders top-bar Calendar button and pinned ActivityCalendarCard below reordered heroes', async () => {
+    const user = userEvent.setup();
+    const today = getTodayDateKey();
+    const onOpenActivityCalendar = vi.fn();
+
+    renderActivityScreen({
+      userData: {
+        ...initialStoreState.userData,
+        activityHeroOrder: ['cardio', 'workout', 'steps'],
+        stepEntries: [{ date: today, steps: 10500 }],
+        stepGoal: 10000,
+      },
+      trainingSessions: [
+        { id: 1, date: today, type: 'trainingtype_1', duration: 45 },
+      ],
+      cardioSessions: [],
+      onOpenActivityCalendar,
+    });
+
+    const headings = screen
+      .getAllByRole('heading', { level: 2 })
+      .map((heading) => heading.textContent);
+    expect(headings).toEqual([
+      'Cardio',
+      'Workouts',
+      "Today's Steps",
+      'Activity Calendar',
+    ]);
+
+    expect(screen.getByTestId('activity-calendar-headline')).toHaveTextContent(
+      '1active'
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Open Activity Calendar' })
+    );
+    expect(onOpenActivityCalendar).toHaveBeenCalledTimes(1);
+
+    await user.click(
+      screen.getByRole('button', { name: /Activity Calendar.*Open/i })
+    );
+    expect(onOpenActivityCalendar).toHaveBeenCalledTimes(2);
+  });
 });

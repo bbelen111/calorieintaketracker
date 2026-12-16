@@ -21,6 +21,7 @@ export const CardioHubScreen = memo(function CardioHubScreen({
   onOpenCardioInfo,
   onOpenLiveHeartRate,
   onOpenCardioFavourites,
+  onOpenActivityCalendar,
 }) {
   const store = useEnergyMapStore(
     (state) => ({
@@ -71,6 +72,11 @@ export const CardioHubScreen = memo(function CardioHubScreen({
     [onOpenLiveHeartRate]
   );
 
+  const handleOpenCalendar = useCallback(
+    () => onOpenActivityCalendar?.(),
+    [onOpenActivityCalendar]
+  );
+
   return (
     <ActivityHubView
       title="Cardio"
@@ -92,6 +98,8 @@ export const CardioHubScreen = memo(function CardioHubScreen({
       onRemoveSession={onRemoveCardioSession}
       onOpenLiveHeartRate={onOpenLiveHeartRate ? handleOpenLiveHeartRate : null}
       onOpenFavourites={onOpenCardioFavourites}
+      onOpenCalendar={onOpenActivityCalendar ? handleOpenCalendar : null}
+      calendarLabel="Open cardio calendar"
     />
   );
 });

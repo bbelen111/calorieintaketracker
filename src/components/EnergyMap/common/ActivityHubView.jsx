@@ -1,5 +1,13 @@
 import React, { memo, useMemo, useState } from 'react';
-import { Edit3, HeartPulse, Info, Plus, Star, Trash2 } from 'lucide-react';
+import {
+  Calendar,
+  Edit3,
+  HeartPulse,
+  Info,
+  Plus,
+  Star,
+  Trash2,
+} from 'lucide-react';
 import { useUnits } from '../../../hooks/useUnits';
 import { isHeartRateTrackingEnabled } from '../../../constants/health/heartRate';
 import {
@@ -130,6 +138,8 @@ export const ActivityHubView = memo(function ActivityHubView({
   onRemoveSession,
   onOpenLiveHeartRate,
   onOpenFavourites,
+  onOpenCalendar,
+  calendarLabel = 'Open activity calendar',
 }) {
   const units = useUnits();
   const [showAllHistory, setShowAllHistory] = useState(false);
@@ -237,6 +247,17 @@ export const ActivityHubView = memo(function ActivityHubView({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {onOpenCalendar && (
+              <button
+                type="button"
+                onClick={onOpenCalendar}
+                aria-label={calendarLabel}
+                title={calendarLabel}
+                className="p-2 rounded-lg border border-border/60 bg-surface-highlight/40 text-muted transition-colors pressable-inline focus-ring md:hover:text-foreground md:hover:bg-surface-highlight"
+              >
+                <Calendar size={18} aria-hidden="true" />
+              </button>
+            )}
             {onOpenInfo && (
               <button
                 type="button"
