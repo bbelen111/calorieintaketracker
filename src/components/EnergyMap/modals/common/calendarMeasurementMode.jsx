@@ -23,21 +23,21 @@ import { METRIC_UNITS } from '../../../../utils/units/unitFormatter';
 
 const MEASUREMENT_META = {
   weight: {
-    title: 'Weight History',
+    title: 'Weight',
     singular: 'weight entry',
     emptyLabel: 'No weight entry logged',
     emptyListMessage: 'No weight entries yet.',
     valueField: 'weight',
   },
   bodyFat: {
-    title: 'Body Fat History',
+    title: 'Body Fat',
     singular: 'body fat entry',
     emptyLabel: 'No body fat entry logged',
     emptyListMessage: 'No body fat readings yet.',
     valueField: 'bodyFat',
   },
   heartRate: {
-    title: 'Heart Rate History',
+    title: 'Heart Rate',
     singular: 'resting reading',
     emptyLabel: 'No heart-rate reading logged',
     emptyListMessage: 'No heart-rate readings yet.',

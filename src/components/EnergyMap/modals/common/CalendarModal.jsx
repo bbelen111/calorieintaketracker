@@ -1160,10 +1160,10 @@ export const CalendarModal = ({
             {isLedger
               ? 'Daily Ledger'
               : isActivity
-                ? 'Activity Calendar'
+                ? 'Activity'
                 : isMeasurement
                   ? measurementMeta.title
-                  : 'Tracker Calendar'}
+                  : 'Calorie Tracker'}
           </h3>
 
           <div className="ml-auto flex items-center gap-2 shrink-0">
@@ -1178,11 +1178,11 @@ export const CalendarModal = ({
               <div
                 role="group"
                 aria-label="History view mode"
-                className="relative grid grid-cols-2 h-10 rounded-xl bg-surface-highlight border border-border overflow-hidden"
+                className="relative grid grid-cols-2 h-10 rounded-xl bg-surface-highlight ring-1 ring-inset ring-border overflow-hidden"
               >
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-0 left-0 w-1/2 rounded-[10px] bg-primary shadow-sm"
+                  className="pointer-events-none absolute inset-y-0 left-0 w-1/2 rounded-xl bg-primary shadow-sm"
                   style={{
                     transform: `translate3d(${resolvedViewTab === 'list' ? '100%' : '0%'}, 0, 0)`,
                     transition: reducedMotion
@@ -1195,7 +1195,7 @@ export const CalendarModal = ({
                   onClick={() => handleViewTabChange('calendar')}
                   aria-label="Calendar view"
                   aria-pressed={resolvedViewTab === 'calendar'}
-                  className={`relative z-10 h-full px-3 rounded-[10px] text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-ring ${
+                  className={`relative z-10 h-full px-3 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-ring ${
                     resolvedViewTab === 'calendar'
                       ? 'text-primary-foreground'
                       : 'text-muted md:hover:text-foreground'
@@ -1209,7 +1209,7 @@ export const CalendarModal = ({
                   onClick={() => handleViewTabChange('list')}
                   aria-label="List view"
                   aria-pressed={resolvedViewTab === 'list'}
-                  className={`relative z-10 h-full px-3 rounded-[10px] text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-ring ${
+                  className={`relative z-10 h-full px-3 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-ring ${
                     resolvedViewTab === 'list'
                       ? 'text-primary-foreground'
                       : 'text-muted md:hover:text-foreground'

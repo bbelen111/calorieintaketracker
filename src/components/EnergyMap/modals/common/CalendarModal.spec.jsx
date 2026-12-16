@@ -945,7 +945,7 @@ describe('CalendarModal - measurement mode & Cal/List system', () => {
     const onViewTabChange = vi.fn();
     const { rerender } = renderMeasurementModal({ onViewTabChange });
 
-    expect(screen.getByText('Weight History')).toBeInTheDocument();
+    expect(screen.getByText('Weight')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Calendar view' })
     ).toHaveAttribute('aria-pressed', 'true');
@@ -1277,7 +1277,7 @@ describe('CalendarModal (activity mode)', () => {
   it('renders green step progress rim and blue/red/split session dots', () => {
     renderActivityModal();
 
-    expect(screen.getByText('Activity Calendar')).toBeInTheDocument();
+    expect(screen.getByText('Activity')).toBeInTheDocument();
     expect(screen.getByText('Activity Summary')).toBeInTheDocument();
 
     const day1 = document.body.querySelector(

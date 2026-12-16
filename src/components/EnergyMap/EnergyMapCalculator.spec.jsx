@@ -1390,10 +1390,10 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
 
     // Open Tracker Calendar, then open Calorie Stats from its Stats button.
     await user.click(screen.getByRole('button', { name: 'Calendar' }));
-    const calendarHeading = await screen.findByRole('heading', {
-      name: 'Tracker Calendar',
+    const calendarDialog = await screen.findByRole('dialog');
+    await within(calendarDialog).findByRole('heading', {
+      name: 'Calorie Tracker',
     });
-    const calendarDialog = calendarHeading.closest('[role="dialog"]');
     await user.click(
       within(calendarDialog).getByRole('button', { name: 'Stats' })
     );
@@ -1412,7 +1412,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       ).toBeNull()
     );
     expect(
-      screen.getByRole('heading', { name: 'Tracker Calendar' })
+      within(calendarDialog).getByRole('heading', { name: 'Calorie Tracker' })
     ).toBeInTheDocument();
   });
 
