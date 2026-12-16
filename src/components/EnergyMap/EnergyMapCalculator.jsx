@@ -1973,26 +1973,6 @@ export const EnergyMapCalculator = () => {
     return map;
   }, [userData.heartRateEntries]);
 
-  const handleEditExistingWeightDate = useCallback(
-    (dateStr) => {
-      const existing = weightEntries.find((entry) => entry?.date === dateStr);
-      if (existing) {
-        openEditWeightEntryModal(existing);
-      }
-    },
-    [openEditWeightEntryModal, weightEntries]
-  );
-
-  const handleEditExistingBodyFatDate = useCallback(
-    (dateStr) => {
-      const existing = bodyFatEntries.find((entry) => entry?.date === dateStr);
-      if (existing) {
-        openEditBodyFatEntryModal(existing);
-      }
-    },
-    [bodyFatEntries, openEditBodyFatEntryModal]
-  );
-
   const handleWeightEntryDateChange = useCallback((value) => {
     setWeightEntryDraft((prev) => ({ ...prev, date: value }));
     setWeightEntryError('');
@@ -2531,13 +2511,6 @@ export const EnergyMapCalculator = () => {
 
   const editRestingHeartRateEntry = useCallback(
     (dateKey) => openRestingHeartRateDraft(dateKey, true),
-    [openRestingHeartRateDraft]
-  );
-
-  const handleEditExistingHeartRateDate = useCallback(
-    (dateStr) => {
-      openRestingHeartRateDraft(dateStr, true);
-    },
     [openRestingHeartRateDraft]
   );
 
@@ -6601,7 +6574,6 @@ export const EnergyMapCalculator = () => {
         canDelete={weightEntries.length > 1}
         isDateLocked={isWeightDateLocked}
         markedDates={weightMarkedDates}
-        onEditExistingDate={handleEditExistingWeightDate}
         error={weightEntryError}
         onDateChange={handleWeightEntryDateChange}
         onWeightChange={handleWeightEntryWeightChange}
@@ -6622,7 +6594,6 @@ export const EnergyMapCalculator = () => {
           canDelete={bodyFatEntries.length > 1}
           isDateLocked={isBodyFatDateLocked}
           markedDates={bodyFatMarkedDates}
-          onEditExistingDate={handleEditExistingBodyFatDate}
           error={bodyFatEntryError}
           onDateChange={handleBodyFatEntryDateChange}
           onBodyFatChange={handleBodyFatEntryBodyFatChange}
@@ -6732,7 +6703,6 @@ export const EnergyMapCalculator = () => {
           bpm={restingHeartRateEntry.bpm}
           entries={userData.heartRateEntries}
           markedDates={heartRateMarkedDates}
-          onEditExistingDate={handleEditExistingHeartRateDate}
           error={restingHeartRateEntry.error}
           onDateChange={handleRestingHeartRateDateChange}
           onBpmChange={handleRestingHeartRateBpmChange}

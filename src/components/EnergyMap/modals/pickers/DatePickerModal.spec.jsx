@@ -18,15 +18,15 @@ describe('DatePickerModal', () => {
 
     expect(screen.queryByText(/logged in/)).toBeNull();
     expect(screen.queryByText('Empty')).toBeNull();
+    expect(screen.queryByText(/already has an entry/)).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: '2026-03-08' }));
     expect(onSelect).toHaveBeenCalledWith('2026-03-08');
   });
 
-  it('shows monthly logged count, dots, legend, and conflict prompt when markedDates and onEditExistingDate are passed', () => {
+  it('shows monthly logged count, dots, legend, and selects marked days immediately', () => {
     const onSelect = vi.fn();
     const onClose = vi.fn();
-    const onEditExistingDate = vi.fn();
     const markedDates = new Map([
       ['2026-03-05', '74.2 kg'],
       ['2026-03-09', '74.0 kg'],
@@ -40,7 +40,6 @@ describe('DatePickerModal', () => {
         selectedDate="2026-03-10"
         onSelect={onSelect}
         markedDates={markedDates}
-        onEditExistingDate={onEditExistingDate}
       />
     );
 
@@ -48,30 +47,17 @@ describe('DatePickerModal', () => {
     expect(screen.getByText('Logged')).toBeInTheDocument();
     expect(screen.getByText('Selected')).toBeInTheDocument();
     expect(screen.getByText('Empty')).toBeInTheDocument();
+    expect(screen.queryByText('Edit existing')).toBeNull();
+    expect(screen.queryByText('Pick anyway')).toBeNull();
 
     // Tapping an open date selects immediately
     fireEvent.click(screen.getByRole('button', { name: '2026-03-08' }));
     expect(onSelect).toHaveBeenCalledWith('2026-03-08');
 
-    // Tapping a marked date prompts Edit existing vs Pick anyway
-    onSelect.mockClear();
+    // Marked days are no longer gated by a conflict prompt — they select directly
     fireEvent.click(
       screen.getByRole('button', { name: '2026-03-05 (logged)' })
     );
-    expect(onSelect).not.toHaveBeenCalled();
-    expect(
-      screen.getByText('2026-03-05 already has an entry (74.2 kg)')
-    ).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Edit existing' }));
-    expect(onClose).toHaveBeenCalledTimes(1);
-    expect(onEditExistingDate).toHaveBeenCalledWith('2026-03-05');
-
-    // Tapping again and choosing Pick anyway calls onSelect
-    fireEvent.click(
-      screen.getByRole('button', { name: '2026-03-09 (logged)' })
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Pick anyway' }));
-    expect(onSelect).toHaveBeenCalledWith('2026-03-09');
+    expect(onSelect).toHaveBeenCalledWith('2026-03-05');
   });
 });

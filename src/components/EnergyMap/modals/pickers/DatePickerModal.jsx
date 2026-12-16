@@ -30,7 +30,6 @@ const DAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
  *  - maxDate — optional 'YYYY-MM-DD' upper bound
  *  - markedDates — optional Set/Map/Array of 'YYYY-MM-DD' strings (Map values = optional labels)
  *  - markedLegendLabel — optional legend label for marked days (default 'Logged')
- *  - onEditExistingDate — optional (dateStr) => void; when set, tapping a marked date offers "Edit existing" vs "Pick anyway"
  */
 export const DatePickerModal = ({
   isOpen,
@@ -42,7 +41,6 @@ export const DatePickerModal = ({
   maxDate,
   markedDates = null,
   markedLegendLabel = 'Logged',
-  onEditExistingDate = null,
 }) => {
   // Determine initial month view from selectedDate or today
   const initialDate = selectedDate
@@ -51,14 +49,10 @@ export const DatePickerModal = ({
 
   const [viewYear, setViewYear] = useState(initialDate.getFullYear());
   const [viewMonth, setViewMonth] = useState(initialDate.getMonth());
-  const [conflictDate, setConflictDate] = useState(null);
   const [wasOpen, setWasOpen] = useState(isOpen);
 
   if (wasOpen !== isOpen) {
     setWasOpen(isOpen);
-    if (!isOpen && conflictDate !== null) {
-      setConflictDate(null);
-    }
   }
 
   const normalizedMarks = useMemo(() => {
@@ -139,7 +133,6 @@ export const DatePickerModal = ({
   );
 
   const goToPrevMonth = () => {
-    setConflictDate(null);
     setViewMonth((m) => {
       if (m === 0) {
         setViewYear((y) => y - 1);
@@ -150,7 +143,6 @@ export const DatePickerModal = ({
   };
 
   const goToNextMonth = () => {
-    setConflictDate(null);
     setViewMonth((m) => {
       if (m === 11) {
         setViewYear((y) => y + 1);
@@ -162,7 +154,6 @@ export const DatePickerModal = ({
 
   const goToToday = () => {
     const t = new Date();
-    setConflictDate(null);
     setViewYear(t.getFullYear());
     setViewMonth(t.getMonth());
   };
@@ -170,14 +161,6 @@ export const DatePickerModal = ({
   const handleSelect = (cell) => {
     const dateStr = toDateStr(cell);
     if (isDisabled(dateStr)) return;
-    if (
-      normalizedMarks?.has(dateStr) &&
-      typeof onEditExistingDate === 'function'
-    ) {
-      setConflictDate(dateStr);
-      return;
-    }
-    setConflictDate(null);
     onSelect(dateStr);
   };
 
@@ -248,7 +231,7 @@ export const DatePickerModal = ({
           const isMarked = !disabled && Boolean(normalizedMarks?.has(dateStr));
 
           let cellClass =
-            'aspect-square flex flex-col items-center justify-center rounded-lg text-sm font-medium transition-colors';
+            'relative aspect-square flex items-center justify-center rounded-lg text-sm font-medium transition-colors';
 
           if (disabled) {
             cellClass += ' text-muted/30 cursor-default';
@@ -277,15 +260,11 @@ export const DatePickerModal = ({
               aria-selected={isSelected}
             >
               <span className="leading-none">{cell.day}</span>
-              {normalizedMarks && !disabled && (
+              {isMarked && (
                 <span
                   aria-hidden="true"
-                  className={`mt-1 w-1.5 h-1.5 rounded-full ${
-                    isMarked
-                      ? isSelected
-                        ? 'bg-primary-foreground'
-                        : 'bg-accent-blue'
-                      : 'bg-transparent'
+                  className={`absolute top-1 right-1 w-1.5 h-1.5 rounded-full ${
+                    isSelected ? 'bg-primary-foreground' : 'bg-accent-blue'
                   }`}
                 />
               )}
@@ -310,42 +289,6 @@ export const DatePickerModal = ({
               Empty
             </span>
           </div>
-
-          {conflictDate && (
-            <div className="mt-3 rounded-xl border border-accent-blue/40 bg-surface-highlight/60 p-3 space-y-2">
-              <p className="text-xs font-semibold text-foreground">
-                {conflictDate} already has an entry
-                {normalizedMarks.get(conflictDate)
-                  ? ` (${normalizedMarks.get(conflictDate)})`
-                  : ''}
-              </p>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const target = conflictDate;
-                    setConflictDate(null);
-                    onClose?.();
-                    onEditExistingDate?.(target);
-                  }}
-                  className="flex-1 py-1.5 px-2.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold press-feedback focus-ring"
-                >
-                  Edit existing
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const target = conflictDate;
-                    setConflictDate(null);
-                    onSelect(target);
-                  }}
-                  className="py-1.5 px-2.5 rounded-lg border border-border bg-surface text-foreground text-xs font-semibold press-feedback focus-ring"
-                >
-                  Pick anyway
-                </button>
-              </div>
-            </div>
-          )}
         </>
       )}
 

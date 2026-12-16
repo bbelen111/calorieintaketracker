@@ -58,7 +58,6 @@ export const RestingHeartRateEntryModal = ({
   bpm,
   entries = [],
   markedDates = null,
-  onEditExistingDate = null,
   error,
   onDateChange,
   onBpmChange,
@@ -157,7 +156,6 @@ export const RestingHeartRateEntryModal = ({
       onDateChange={onDateChange}
       dateMax={getTodayDateKey()}
       markedDates={markedDates}
-      onEditExistingDate={onEditExistingDate}
       dateNote={
         methodLabel && existingEntry?.restingHr != null ? (
           <p className="text-muted text-xs mt-1">
