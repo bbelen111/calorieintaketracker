@@ -510,6 +510,44 @@ describe('CalendarModal (tracker mode) future-date & navigation guards', () => {
   });
 });
 
+describe('CalendarModal (ledger mode) header actions', () => {
+  it('renders the Stats button left of Today and opens Rolling Energy Balance', () => {
+    const onOpenRollingBalance = vi.fn();
+    const onOpenStats = vi.fn();
+    renderLedgerModal({ onOpenRollingBalance, onOpenStats });
+
+    const statsButton = screen.getByRole('button', { name: 'Stats' });
+    const todayButton = screen.getByRole('button', {
+      name: 'Jump to current month',
+    });
+    expect([...statsButton.parentElement.querySelectorAll('button')]).toEqual([
+      statsButton,
+      todayButton,
+    ]);
+
+    fireEvent.click(statsButton);
+
+    expect(onOpenRollingBalance).toHaveBeenCalledTimes(1);
+    expect(onOpenStats).not.toHaveBeenCalled();
+  });
+
+  it('keeps the Stats button out of measurement mode', () => {
+    render(
+      <CalendarModal
+        mode="measurement"
+        isOpen
+        isClosing={false}
+        onClose={vi.fn()}
+        currentMonth={2}
+        currentYear={2026}
+        onMonthChange={vi.fn()}
+      />
+    );
+
+    expect(screen.queryByRole('button', { name: 'Stats' })).toBeNull();
+  });
+});
+
 describe('CalendarModal (ledger mode) month summary target count', () => {
   it('counts the logged days that hit their target', () => {
     renderLedgerModal();

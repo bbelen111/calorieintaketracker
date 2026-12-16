@@ -1886,6 +1886,52 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     expect(previewBtn).toHaveAttribute('aria-hidden', 'true');
   });
 
+  it('opens Rolling Energy Balance from the Daily Ledger calendar Stats button and closes it before the calendar on back', async () => {
+    CapacitorMock.isNativePlatform.mockReturnValue(true);
+    CapacitorMock.getPlatform.mockReturnValue('android');
+    const user = userEvent.setup();
+    renderApp();
+    await hydrateStore();
+    await findTabBar();
+
+    await tapTab(user, 'Logbook');
+    await user.click(
+      await screen.findByRole('button', { name: /^Daily Ledger/ })
+    );
+    expect(await screen.findByText('Month Summary')).toBeInTheDocument();
+
+    const calendarDialog = screen.getByRole('dialog');
+    await user.click(
+      within(calendarDialog).getByRole('button', { name: 'Stats' })
+    );
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Rolling Energy Balance',
+        level: 3,
+      })
+    ).toBeInTheDocument();
+
+    let handler;
+    await waitFor(() => {
+      handler = AppMock.addListener.mock.calls.find(
+        ([event]) => event === 'backButton'
+      )?.[1];
+      expect(handler).toBeTypeOf('function');
+    });
+
+    // Back closes the stacked stats page first; the ledger calendar stays open.
+    act(() => handler());
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('heading', {
+          name: 'Rolling Energy Balance',
+          level: 3,
+        })
+      ).toBeNull()
+    );
+    expect(screen.getByText('Month Summary')).toBeInTheDocument();
+  });
+
   it('shows Undo banner after switching goal and restores both selectedGoal and goalChangedAt on Undo', async () => {
     const user = userEvent.setup();
     renderApp();

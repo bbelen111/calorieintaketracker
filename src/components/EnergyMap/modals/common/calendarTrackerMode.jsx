@@ -179,7 +179,10 @@ export const computeTrackerMonthInsights = (
   };
 };
 
-export const TrackerHeaderActions = ({ onOpenStats }) => (
+export const TrackerHeaderActions = ({
+  onOpenStats,
+  icon: Icon = ChartColumnBig,
+}) => (
   <motion.button
     type="button"
     onClick={() => onOpenStats?.()}
@@ -187,7 +190,7 @@ export const TrackerHeaderActions = ({ onOpenStats }) => (
     whileTap={{ scale: 0.98 }}
     className="px-3 py-2 bg-surface-highlight md:hover:bg-surface-highlight/80 text-foreground rounded-xl font-semibold transition-colors flex items-center justify-center gap-1.5 text-sm border border-border/60 focus-ring"
   >
-    <ChartColumnBig size={16} className="text-accent-blue" aria-hidden="true" />
+    <Icon size={16} className="text-accent-blue" aria-hidden="true" />
     Stats
   </motion.button>
 );

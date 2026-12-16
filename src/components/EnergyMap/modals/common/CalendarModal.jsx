@@ -6,7 +6,12 @@ import React, {
   useState,
 } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Calendar as CalendarIcon, List as ListIcon, Plus } from 'lucide-react';
+import {
+  BarChart3,
+  Calendar as CalendarIcon,
+  List as ListIcon,
+  Plus,
+} from 'lucide-react';
 import { ModalShell } from '../../common/ModalShell';
 import { CalendarMonthHeader } from '../../common/CalendarMonthHeader';
 import { CalendarListView } from './CalendarListView';
@@ -130,6 +135,7 @@ export const CalendarModal = ({
   bodyFatTrackingEnabled,
   onSelectDay,
   onOpenDayDetail,
+  onOpenRollingBalance,
   // Measurement-mode props
   measurementMetric = 'weight',
   measurementEntries = [],
@@ -928,8 +934,11 @@ export const CalendarModal = ({
           </h3>
 
           <div className="ml-auto flex items-center gap-2 shrink-0">
-            {!isLedger && !isMeasurement && (
-              <TrackerHeaderActions onOpenStats={onOpenStats} />
+            {!isMeasurement && (
+              <TrackerHeaderActions
+                onOpenStats={isLedger ? onOpenRollingBalance : onOpenStats}
+                icon={isLedger ? BarChart3 : undefined}
+              />
             )}
 
             {showDualViewToggle && (

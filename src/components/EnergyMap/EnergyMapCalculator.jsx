@@ -1307,6 +1307,10 @@ export const EnergyMapCalculator = () => {
       foodSearchModal,
       mealTypePickerModal,
       calorieStatsTrackerModal,
+      // Rolling Energy Balance can be opened over the Daily Ledger calendar,
+      // so it (and its info child) closes before the calendar underneath.
+      rollingEnergyBalanceInfoModal,
+      rollingEnergyBalanceModal,
       calendarModal,
       heartRateTrackerModal,
       dailyLogModal,
@@ -7144,6 +7148,7 @@ export const EnergyMapCalculator = () => {
             bodyFatTrackingEnabled={userData.bodyFatTrackingEnabled}
             onSelectDay={handleDayLedgerSelectDay}
             onOpenDayDetail={handleOpenDayLedgerDetail}
+            onOpenRollingBalance={rollingEnergyBalanceModal.open}
             measurementMetric={measurementHistoryMetric}
             measurementEntries={
               measurementHistoryMetric === 'bodyFat'
