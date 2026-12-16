@@ -63,11 +63,12 @@ describe('ActivityScreen', () => {
       name: 'Customize Activity order',
     });
     expect(orderButton).toBeInTheDocument();
-    expect(orderButton).toHaveClass(
+    expect(orderButton).toHaveClass('rounded-xl', 'px-3.5', 'py-2.5');
+    expect(orderButton.closest('[role="group"]')).toHaveClass(
+      'inline-flex',
+      'shrink-0',
       'rounded-xl',
-      'px-3.5',
-      'py-2.5',
-      'shrink-0'
+      'bg-primary'
     );
 
     const headings = screen
@@ -667,9 +668,23 @@ describe('ActivityScreen', () => {
       '1active'
     );
 
-    await user.click(
-      screen.getByRole('button', { name: 'Open Activity Calendar' })
-    );
+    const activityActions = screen.getByRole('group', {
+      name: 'Activity actions',
+    });
+    const settingsButton = within(activityActions).getByRole('button', {
+      name: 'Customize Activity order',
+    });
+    const calendarButton = within(activityActions).getByRole('button', {
+      name: 'Open Activity Calendar',
+    });
+    expect(Array.from(activityActions.querySelectorAll('button'))).toEqual([
+      settingsButton,
+      calendarButton,
+    ]);
+    expect(settingsButton).toHaveClass('rounded-l-xl');
+    expect(calendarButton).toHaveClass('rounded-r-xl');
+
+    await user.click(calendarButton);
     expect(onOpenActivityCalendar).toHaveBeenCalledTimes(1);
 
     await user.click(

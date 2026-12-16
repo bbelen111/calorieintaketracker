@@ -54,6 +54,11 @@ import { formatFoodDisplayName } from '../../../utils/food/foodPresentation';
 import { MicroStat } from '../common/MicroStat';
 import { HeroProgressOutline } from '../common/HeroProgressOutline';
 import { NotchedCardSurface } from '../common/NotchedCardSurface';
+import {
+  ScreenHeaderActionButton,
+  ScreenHeaderActionDivider,
+  ScreenHeaderActionGroup,
+} from '../common/ScreenHeaderActions';
 import { TrackerCalorieTargetDropdown } from '../common/TrackerCalorieTargetDropdown';
 import { TrackerQuickDatePopover } from '../common/TrackerQuickDatePopover';
 import { useReducedMotionPreference } from '../../../hooks/useMotionMode';
@@ -874,48 +879,25 @@ export const TrackerScreen = memo(function TrackerScreen({
                 Calorie Tracker
               </h1>
             </div>
-            <div
-              role="group"
-              aria-label="Tracker actions"
-              className="inline-flex shrink-0 items-center rounded-xl bg-primary text-primary-foreground"
-            >
-              <button
-                type="button"
+            <ScreenHeaderActionGroup ariaLabel="Tracker actions">
+              <ScreenHeaderActionButton
+                icon={ChartColumnBig}
+                label="Stats"
+                position="first"
                 onClick={() => onOpenCalorieStats?.()}
-                aria-label="Stats"
+                ariaLabel="Stats"
                 title="Stats"
-                className="group/btn flex items-center justify-center gap-2 rounded-l-xl px-3.5 py-2.5 font-semibold transition-colors active:bg-white/15 focus-ring md:hover:bg-white/10"
-              >
-                <ChartColumnBig
-                  size={20}
-                  aria-hidden="true"
-                  className="transition-transform group-active/btn:scale-90"
-                />
-                <span className="hidden md:inline transition-transform group-active/btn:scale-95">
-                  Stats
-                </span>
-              </button>
-              <span
-                aria-hidden="true"
-                className="h-5 w-[1.5px] shrink-0 rounded-full bg-black/35"
               />
-              <button
-                type="button"
+              <ScreenHeaderActionDivider />
+              <ScreenHeaderActionButton
+                icon={CalendarDays}
+                label="Calendar"
+                position="last"
                 onClick={() => calendarModal?.open()}
-                aria-label="Calendar"
+                ariaLabel="Calendar"
                 title="Calendar"
-                className="group/btn flex items-center justify-center gap-2 rounded-r-xl px-3.5 py-2.5 font-semibold transition-colors active:bg-white/15 focus-ring md:hover:bg-white/10"
-              >
-                <CalendarDays
-                  size={20}
-                  aria-hidden="true"
-                  className="transition-transform group-active/btn:scale-90"
-                />
-                <span className="hidden md:inline transition-transform group-active/btn:scale-95">
-                  Calendar
-                </span>
-              </button>
-            </div>
+              />
+            </ScreenHeaderActionGroup>
           </div>
           <div className="p-0">
             <div

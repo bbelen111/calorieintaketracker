@@ -1,7 +1,7 @@
 import React, { memo, useMemo } from 'react';
 import {
   Activity,
-  Calendar,
+  CalendarDays,
   ChevronLeft,
   ChevronRight,
   Dumbbell,
@@ -34,6 +34,11 @@ import {
   TabDrillContainer,
   TabHeaderAction,
 } from '../common/TabDrillContainer';
+import {
+  ScreenHeaderActionButton,
+  ScreenHeaderActionDivider,
+  ScreenHeaderActionGroup,
+} from '../common/ScreenHeaderActions';
 
 const RELATIVE_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
   month: 'short',
@@ -797,31 +802,31 @@ export const ActivityScreen = memo(function ActivityScreen({
               </button>
             ) : (
               (onOpenActivityCalendar || onOpenActivitySettings) && (
-                <div className="flex items-center gap-2">
-                  {onOpenActivityCalendar && (
-                    <button
-                      type="button"
-                      onClick={() => onOpenActivityCalendar()}
-                      aria-label="Open Activity Calendar"
-                      title="Open Activity Calendar"
-                      className="shrink-0 p-2.5 bg-surface-highlight text-foreground border border-border/60 rounded-xl font-semibold transition-all inline-flex items-center justify-center press-feedback focus-ring md:hover:bg-surface"
-                    >
-                      <Calendar size={20} aria-hidden="true" />
-                    </button>
-                  )}
+                <ScreenHeaderActionGroup ariaLabel="Activity actions">
                   {onOpenActivitySettings && (
-                    <button
-                      type="button"
-                      onClick={onOpenActivitySettings}
-                      aria-label="Customize Activity order"
+                    <ScreenHeaderActionButton
+                      icon={SlidersHorizontal}
+                      label="Order"
+                      position={onOpenActivityCalendar ? 'first' : 'only'}
+                      onClick={() => onOpenActivitySettings()}
+                      ariaLabel="Customize Activity order"
                       title="Customize Activity order"
-                      className="shrink-0 px-3.5 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold transition-all inline-flex items-center justify-center gap-2 press-feedback focus-ring md:hover:brightness-110"
-                    >
-                      <SlidersHorizontal size={20} aria-hidden="true" />
-                      <span className="hidden sm:inline">Order</span>
-                    </button>
+                    />
                   )}
-                </div>
+                  {onOpenActivitySettings && onOpenActivityCalendar && (
+                    <ScreenHeaderActionDivider />
+                  )}
+                  {onOpenActivityCalendar && (
+                    <ScreenHeaderActionButton
+                      icon={CalendarDays}
+                      label="Calendar"
+                      position={onOpenActivitySettings ? 'last' : 'only'}
+                      onClick={() => onOpenActivityCalendar()}
+                      ariaLabel="Open Activity Calendar"
+                      title="Open Activity Calendar"
+                    />
+                  )}
+                </ScreenHeaderActionGroup>
               )
             )}
           </TabHeaderAction>
