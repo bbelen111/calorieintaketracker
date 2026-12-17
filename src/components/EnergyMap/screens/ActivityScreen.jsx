@@ -586,7 +586,7 @@ const ActivityHeroList = memo(function ActivityHeroList({
               accent="blue"
             />
 
-            <div className="flex items-center justify-between mt-3 pt-3 border-t border-border/50 gap-2">
+            <div className="flex items-center justify-between mt-3 gap-2">
               <span className="text-muted text-xs">
                 {resolvedTrainingSessions.length > 0
                   ? `${resolvedTrainingSessions.length} total logged`
@@ -697,7 +697,7 @@ const ActivityHeroList = memo(function ActivityHeroList({
               accent="red"
             />
 
-            <div className="flex items-center justify-between mt-3 pt-3 border-t border-border/50 gap-2">
+            <div className="flex items-center justify-between mt-3 gap-2">
               <span className="text-muted text-xs">
                 {resolvedCardioSessionsList.length > 0
                   ? `${resolvedCardioSessionsList.length} total logged`
@@ -718,7 +718,7 @@ const ActivityHeroList = memo(function ActivityHeroList({
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       {heroOrder.map(renderHero)}
       {onOpenActivityCalendar && (
         <ActivityCalendarCard

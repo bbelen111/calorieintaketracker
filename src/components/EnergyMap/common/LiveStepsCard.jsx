@@ -312,7 +312,7 @@ export const LiveStepsCard = ({
             stepGoal={stepGoal}
           />
 
-          <div className="flex items-center justify-between mt-3 pt-3 border-t border-border/50 gap-2">
+          <div className="flex items-center justify-between mt-3 gap-2">
             <span className="text-muted text-xs">
               View history &amp; log steps
             </span>
@@ -725,7 +725,7 @@ export const LiveStepsCard = ({
             stepGoal={stepGoal}
           />
 
-          <div className="flex items-center justify-between mt-3 pt-3 border-t border-border/50 gap-2">
+          <div className="flex items-center justify-between mt-3 gap-2">
             <span className="text-muted text-xs">
               View history &amp; log steps
             </span>
