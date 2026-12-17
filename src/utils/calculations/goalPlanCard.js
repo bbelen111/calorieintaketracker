@@ -39,6 +39,16 @@ export const GOAL_PLAN_NUDGE = Object.freeze({
   GAINING_FAST: 'gainingFast',
 });
 
+const GOAL_PLAN_NUDGE_KINDS = new Set(Object.values(GOAL_PLAN_NUDGE));
+
+/**
+ * The persisted `userData.dismissedGoalNudge` value: one of the goal-state
+ * nudge kinds, or `null` when no nudge is dismissed. Unknown/corrupt values
+ * load as `null` so a stale or hand-edited profile can never suppress a nudge.
+ */
+export const normalizeDismissedGoalNudge = (value) =>
+  typeof value === 'string' && GOAL_PLAN_NUDGE_KINDS.has(value) ? value : null;
+
 /** A weigh-in older than this many days is called out (and blocks the projection). */
 export const NUDGE_STALE_WEIGH_IN_DAYS = 7;
 /** Cutting at least this long suggests a maintenance week. */

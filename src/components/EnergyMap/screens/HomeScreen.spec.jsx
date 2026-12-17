@@ -369,6 +369,36 @@ describe("HomeScreen Today's Activity Burn", () => {
     ).not.toBeInTheDocument();
   });
 
+  it('dismisses a goal-state nudge from its inline X button and stores the dismissed kind', async () => {
+    const user = userEvent.setup();
+    useEnergyMapStore.setState({
+      userData: {
+        ...initialStoreState.userData,
+        selectedGoal: 'cutting',
+        // 175 full days ago, plus a minute so a re-derive on the next store
+        // write still floors to 175 (25 weeks).
+        goalChangedAt: Date.now() - 175 * 24 * 60 * 60 * 1000 - 60 * 1000,
+        dismissedGoalNudge: null,
+      },
+      goalDurationDays: 175,
+    });
+
+    renderHomeScreen({ userData: undefined, selectedGoal: 'cutting' });
+
+    expect(screen.getByTestId('goal-plan-nudge')).toHaveTextContent(
+      '25 weeks cutting'
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Dismiss warning' }));
+
+    expect(useEnergyMapStore.getState().userData.dismissedGoalNudge).toBe(
+      'longCut'
+    );
+    await waitFor(() => {
+      expect(screen.queryByTestId('goal-plan-nudge')).not.toBeInTheDocument();
+    });
+  });
+
   it('shows Custom TDEE Modifier pill on Home when enabled and non-zero', () => {
     const today = getTodayDateKey();
     const { rerender } = render(

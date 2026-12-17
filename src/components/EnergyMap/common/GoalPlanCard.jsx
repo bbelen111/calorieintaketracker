@@ -68,10 +68,17 @@ const TrendIcon = ({ weeklyRate }) => {
   return <Minus {...iconProps} />;
 };
 
-const Nudge = ({ children, tone = 'amber' }) => (
-  <p
+const Nudge = ({
+  children,
+  tone = 'amber',
+  onDismiss,
+  dismissDisabled = false,
+}) => (
+  <div
     data-testid="goal-plan-nudge"
-    className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-center text-[11px] ${
+    className={`relative flex items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-center text-[11px] ${
+      typeof onDismiss === 'function' ? 'pr-8' : ''
+    } ${
       tone === 'orange'
         ? 'border-accent-orange/20 bg-accent-orange/5 text-accent-orange/85'
         : 'border-accent-amber/20 bg-accent-amber/5 text-accent-amber/85'
@@ -79,7 +86,19 @@ const Nudge = ({ children, tone = 'amber' }) => (
   >
     <AlertCircle size={13} className="shrink-0 opacity-85" aria-hidden="true" />
     <span>{children}</span>
-  </p>
+    {typeof onDismiss === 'function' && (
+      <button
+        type="button"
+        onClick={onDismiss}
+        disabled={dismissDisabled}
+        tabIndex={dismissDisabled ? -1 : undefined}
+        aria-label="Dismiss warning"
+        className="absolute right-1 top-1/2 -translate-y-1/2 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-current opacity-60 transition-opacity pressable-inline focus-ring md:hover:opacity-100"
+      >
+        <X size={12} aria-hidden="true" />
+      </button>
+    )}
+  </div>
 );
 
 const describeNudge = (nudge, goalLabel) => {
@@ -296,10 +315,72 @@ const GoalStateBody = ({
   showPhasePrompt,
   onStartPhase,
   onDismissPhasePrompt,
+  dismissedGoalNudge,
+  onDismissGoalNudge,
 }) => {
   const { trend, projection } = model;
   const hasLoggedDays = ledger.loggedDays > 0;
   const nudgeText = describeNudge(model.nudge, goalConfig.label);
+  const nudgeKind = model.nudge?.kind ?? null;
+  const isNudgeDismissed =
+    nudgeKind != null && dismissedGoalNudge === nudgeKind;
+  const shouldShowNudge = Boolean(nudgeText) && !isNudgeDismissed;
+
+  // Collapse the nudge with the same grid-row + fade/rise transition as the
+  // phase prompt: keep rendering the last nudge while it exits, then unmount.
+  const [nudgeState, setNudgeState] = useState(() => ({
+    prevShow: shouldShowNudge,
+    isExiting: false,
+    text: shouldShowNudge ? nudgeText : null,
+    kind: shouldShowNudge ? nudgeKind : null,
+  }));
+
+  if (nudgeState.prevShow !== shouldShowNudge) {
+    setNudgeState({
+      prevShow: shouldShowNudge,
+      isExiting: nudgeState.prevShow && !shouldShowNudge && !isMotionOff(),
+      text: shouldShowNudge ? nudgeText : nudgeState.text,
+      kind: shouldShowNudge ? nudgeKind : nudgeState.kind,
+    });
+  } else if (
+    shouldShowNudge &&
+    (nudgeState.text !== nudgeText || nudgeState.kind !== nudgeKind)
+  ) {
+    setNudgeState({ ...nudgeState, text: nudgeText, kind: nudgeKind });
+  }
+
+  const isNudgeExiting = !shouldShowNudge && nudgeState.isExiting;
+  const shouldRenderNudge = shouldShowNudge || isNudgeExiting;
+  const renderedNudgeText = shouldShowNudge ? nudgeText : nudgeState.text;
+  const renderedNudgeKind = shouldShowNudge ? nudgeKind : nudgeState.kind;
+
+  useEffect(() => {
+    if (!isNudgeExiting) {
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      setNudgeState((current) =>
+        current.isExiting ? { ...current, isExiting: false } : current
+      );
+    }, PHASE_PROMPT_EXIT_MS);
+    return () => clearTimeout(timer);
+  }, [isNudgeExiting]);
+
+  const handleNudgeTransitionEnd = useCallback(
+    (event) => {
+      if (
+        !isNudgeExiting ||
+        event.target !== event.currentTarget ||
+        event.propertyName !== 'grid-template-rows'
+      ) {
+        return;
+      }
+      setNudgeState((current) =>
+        current.isExiting ? { ...current, isExiting: false } : current
+      );
+    },
+    [isNudgeExiting]
+  );
 
   const [promptState, setPromptState] = useState(() => ({
     prevShow: showPhasePrompt,
@@ -344,9 +425,9 @@ const GoalStateBody = ({
     [isPromptExiting]
   );
 
-  const hasDetails = hasLoggedDays || Boolean(trend) || Boolean(nudgeText);
+  const hasDetails = hasLoggedDays || Boolean(trend);
 
-  if (!hasDetails && !shouldRenderPhasePrompt) {
+  if (!hasDetails && !shouldRenderNudge && !shouldRenderPhasePrompt) {
     return null;
   }
 
@@ -359,7 +440,32 @@ const GoalStateBody = ({
           {trend && (
             <TrendLine trend={trend} projection={projection} units={units} />
           )}
-          {nudgeText && <Nudge>{nudgeText}</Nudge>}
+        </div>
+      )}
+      {shouldRenderNudge && (
+        <div
+          data-testid="goal-plan-nudge-collapse"
+          data-exiting={isNudgeExiting ? 'true' : 'false'}
+          aria-hidden={isNudgeExiting || undefined}
+          onTransitionEnd={handleNudgeTransitionEnd}
+          className="goal-card-collapse"
+        >
+          <div
+            className={isNudgeExiting ? 'min-h-0 overflow-hidden' : 'min-h-0'}
+          >
+            <div className="goal-card-collapse-inner pt-3">
+              <Nudge
+                onDismiss={
+                  typeof onDismissGoalNudge === 'function' && renderedNudgeKind
+                    ? () => onDismissGoalNudge(renderedNudgeKind)
+                    : undefined
+                }
+                dismissDisabled={isNudgeExiting}
+              >
+                {renderedNudgeText}
+              </Nudge>
+            </div>
+          </div>
         </div>
       )}
       {shouldRenderPhasePrompt && (
@@ -368,14 +474,14 @@ const GoalStateBody = ({
           data-exiting={isPromptExiting ? 'true' : 'false'}
           aria-hidden={isPromptExiting || undefined}
           onTransitionEnd={handlePromptTransitionEnd}
-          className="goal-phase-prompt-collapse"
+          className="goal-card-collapse"
         >
           <div
             className={isPromptExiting ? 'min-h-0 overflow-hidden' : 'min-h-0'}
           >
             <div
               data-testid="goal-plan-phase-prompt"
-              className="goal-phase-prompt-inner pt-3 flex w-full items-center justify-between gap-2 text-sm"
+              className="goal-card-collapse-inner pt-3 flex w-full items-center justify-between gap-2 text-sm"
             >
               <div className="flex min-w-0 items-center gap-1">
                 <span className="text-muted">Give it an end date</span>
@@ -684,6 +790,8 @@ export const GoalPlanCard = ({
   onStartPhase,
   onDismissPhasePrompt,
   showPhasePrompt = true,
+  dismissedGoalNudge = null,
+  onDismissGoalNudge,
 }) => {
   const units = useUnits();
   const todayKey = getTodayDateKey();
@@ -769,6 +877,21 @@ export const GoalPlanCard = ({
       description,
     ]
   );
+
+  // A dismissal lasts only while the same goal-state nudge is active. Once
+  // the condition clears/changes (or a phase takes over the card), forget the
+  // dismissal so the nudge can show again if it later comes back.
+  const activeNudgeKind =
+    model.state === GOAL_PLAN_STATE.GOAL ? (model.nudge?.kind ?? null) : null;
+  useEffect(() => {
+    if (
+      dismissedGoalNudge != null &&
+      dismissedGoalNudge !== activeNudgeKind &&
+      typeof onDismissGoalNudge === 'function'
+    ) {
+      onDismissGoalNudge(null);
+    }
+  }, [dismissedGoalNudge, activeNudgeKind, onDismissGoalNudge]);
 
   if (!goalConfig) {
     return null;
@@ -857,6 +980,8 @@ export const GoalPlanCard = ({
             showPhasePrompt={showPhasePrompt}
             onStartPhase={onStartPhase}
             onDismissPhasePrompt={onDismissPhasePrompt}
+            dismissedGoalNudge={dismissedGoalNudge}
+            onDismissGoalNudge={onDismissGoalNudge}
           />
         ) : (
           <PhaseStateBody

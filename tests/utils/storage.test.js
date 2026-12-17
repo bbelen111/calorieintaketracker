@@ -82,6 +82,44 @@ test('saveEnergyMapData writes profile payload and attempts Dexie history persis
   });
 });
 
+test('loadEnergyMapData keeps a valid dismissed goal nudge and sanitizes unknown values', async () => {
+  await withWindowStorage(async () => {
+    const clearHistory = async () => {
+      const snapshot = await loadAllHistoryDocuments();
+      if (!snapshot.available || snapshot.documents.length === 0) {
+        return;
+      }
+      await deleteHistoryDocumentsFromDexie(
+        snapshot.documents
+          .map((document) => document?.id)
+          .filter((id) => typeof id === 'string')
+      );
+    };
+    await clearHistory();
+
+    assert.equal(getDefaultEnergyMapData().dismissedGoalNudge, null);
+
+    await Preferences.set({
+      key: PROFILE_KEY,
+      value: JSON.stringify({ dismissedGoalNudge: 'longCut' }),
+    });
+    assert.equal((await loadEnergyMapData()).dismissedGoalNudge, 'longCut');
+
+    await Preferences.set({
+      key: PROFILE_KEY,
+      value: JSON.stringify({ dismissedGoalNudge: 'not-a-nudge' }),
+    });
+    assert.equal((await loadEnergyMapData()).dismissedGoalNudge, null);
+
+    // A profile saved before the field existed.
+    await Preferences.set({
+      key: PROFILE_KEY,
+      value: JSON.stringify({ age: 30 }),
+    });
+    assert.equal((await loadEnergyMapData()).dismissedGoalNudge, null);
+  });
+});
+
 test('loadEnergyMapData returns defaults when storage is empty', async () => {
   await withWindowStorage(async () => {
     await Preferences.remove({ key: PROFILE_KEY });

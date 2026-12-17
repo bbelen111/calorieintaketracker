@@ -14,6 +14,7 @@ import {
   resolveGoalCalorieDelta,
 } from '../utils/calculations/calculations.js';
 import { clampCustomTdeeModifierPercent } from '../utils/calculations/customTdeeModifier.js';
+import { normalizeDismissedGoalNudge } from '../utils/calculations/goalPlanCard.js';
 import { deriveTargetCreationModePayload } from '../utils/calculations/phaseTargetPlanning.js';
 import {
   compareStepRanges,
@@ -961,6 +962,9 @@ export const useEnergyMapStore = createWithEqualityFn(
           goalChangedAt: Number.isFinite(Number(changedAt))
             ? Math.round(Number(changedAt))
             : Date.now(),
+          // A new goal is a new nudge context: a dismissed goal-state nudge
+          // must not carry over and hide a nudge that applies to the new goal.
+          dismissedGoalNudge: null,
         };
       });
 
@@ -1815,6 +1819,28 @@ export const useEnergyMapStore = createWithEqualityFn(
           return prev;
         }
         return { ...prev, hasSeenPinHint: true };
+      });
+    },
+
+    dismissGoalNudge: (kind) => {
+      const normalized = normalizeDismissedGoalNudge(kind);
+      if (!normalized) {
+        return;
+      }
+      updateUserData(set, get, (prev) => {
+        if (prev.dismissedGoalNudge === normalized) {
+          return prev;
+        }
+        return { ...prev, dismissedGoalNudge: normalized };
+      });
+    },
+
+    clearGoalNudgeDismissal: () => {
+      updateUserData(set, get, (prev) => {
+        if (prev.dismissedGoalNudge == null) {
+          return prev;
+        }
+        return { ...prev, dismissedGoalNudge: null };
       });
     },
 

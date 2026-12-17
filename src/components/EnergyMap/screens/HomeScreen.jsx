@@ -241,6 +241,8 @@ export const HomeScreen = memo(function HomeScreen({
       goalDurationDays: state.goalDurationDays,
       goalDailyBalanceTarget: state.goalDailyBalanceTarget,
       handleUserDataChange: state.handleUserDataChange,
+      dismissGoalNudge: state.dismissGoalNudge,
+      clearGoalNudgeDismissal: state.clearGoalNudgeDismissal,
     }),
     shallow
   );
@@ -263,7 +265,8 @@ export const HomeScreen = memo(function HomeScreen({
   const resolvedTotalCardioBurn = totalCardioBurn ?? store.totalCardioBurn;
   const resolvedGoals = goals ?? baseGoals;
   const resolvedWeightEntries = weightEntries ?? store.weightEntries;
-  const { handleUserDataChange } = store;
+  const { handleUserDataChange, dismissGoalNudge, clearGoalNudgeDismissal } =
+    store;
   const handleDismissPhasePrompt = useCallback(() => {
     if (typeof onDismissPhasePrompt === 'function') {
       onDismissPhasePrompt();
@@ -271,6 +274,16 @@ export const HomeScreen = memo(function HomeScreen({
     }
     handleUserDataChange?.('homePhasePromptEnabled', false);
   }, [onDismissPhasePrompt, handleUserDataChange]);
+  const handleDismissGoalNudge = useCallback(
+    (kind) => {
+      if (kind == null) {
+        clearGoalNudgeDismissal?.();
+        return;
+      }
+      dismissGoalNudge?.(kind);
+    },
+    [clearGoalNudgeDismissal, dismissGoalNudge]
+  );
   // The goal card looks the active phase up the same way its tap target
   // (`openActivePhaseFromHome`) does, so the two always agree.
   const activePhaseView = useMemo(
@@ -785,6 +798,8 @@ export const HomeScreen = memo(function HomeScreen({
         onStartPhase={onStartPhase}
         onDismissPhasePrompt={handleDismissPhasePrompt}
         showPhasePrompt={resolvedUserData?.homePhasePromptEnabled !== false}
+        dismissedGoalNudge={resolvedUserData?.dismissedGoalNudge ?? null}
+        onDismissGoalNudge={handleDismissGoalNudge}
       />
 
       {/* Quick Activity Shortcuts */}

@@ -9,6 +9,7 @@ import {
   GOAL_PLAN_STATE,
   judgePhasePace,
   NUDGE_LONG_CUT_DAYS,
+  normalizeDismissedGoalNudge,
   PROJECTION_WEEKS,
   selectPhaseLedgerInput,
   shortenVerdict,
@@ -44,6 +45,24 @@ test('goal state: day in goal counts the first day as day 1', () => {
   });
   assert.equal(model.state, GOAL_PLAN_STATE.GOAL);
   assert.equal(model.dayInGoal, 1);
+});
+
+test('dismissed nudge normalizer keeps only known goal-state nudge kinds', () => {
+  assert.equal(
+    normalizeDismissedGoalNudge(GOAL_PLAN_NUDGE.LONG_CUT),
+    GOAL_PLAN_NUDGE.LONG_CUT
+  );
+  assert.equal(
+    normalizeDismissedGoalNudge(GOAL_PLAN_NUDGE.STALE_WEIGH_IN),
+    GOAL_PLAN_NUDGE.STALE_WEIGH_IN
+  );
+  assert.equal(
+    normalizeDismissedGoalNudge(GOAL_PLAN_NUDGE.GAINING_FAST),
+    GOAL_PLAN_NUDGE.GAINING_FAST
+  );
+  for (const bad of [null, undefined, '', 'bogus', 7, {}]) {
+    assert.equal(normalizeDismissedGoalNudge(bad), null);
+  }
 });
 
 test('goal state: no weigh-ins -> no verdict, no projection', () => {

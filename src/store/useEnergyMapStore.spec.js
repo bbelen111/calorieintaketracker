@@ -495,6 +495,45 @@ describe('store - markSwipeHintSeen', () => {
   });
 });
 
+describe('store - dismissGoalNudge', () => {
+  it('stores a valid nudge kind, short-circuits repeats, and clears', () => {
+    expect(get().userData.dismissedGoalNudge).toBe(null);
+
+    get().dismissGoalNudge('longCut');
+    expect(get().userData.dismissedGoalNudge).toBe('longCut');
+    const afterFirst = get().userData;
+
+    get().dismissGoalNudge('longCut');
+    expect(get().userData).toBe(afterFirst);
+
+    get().clearGoalNudgeDismissal();
+    expect(get().userData.dismissedGoalNudge).toBe(null);
+    const cleared = get().userData;
+
+    get().clearGoalNudgeDismissal();
+    expect(get().userData).toBe(cleared);
+  });
+
+  it('ignores unknown nudge kinds', () => {
+    const before = get().userData;
+
+    get().dismissGoalNudge('bogus');
+    get().dismissGoalNudge(null);
+    get().dismissGoalNudge(undefined);
+
+    expect(get().userData).toBe(before);
+  });
+
+  it('clears a dismissal when the goal changes', () => {
+    get().dismissGoalNudge('longCut');
+    expect(get().userData.dismissedGoalNudge).toBe('longCut');
+
+    get().setSelectedGoal('bulking');
+
+    expect(get().userData.dismissedGoalNudge).toBe(null);
+  });
+});
+
 describe('store - markMacroHintSeen', () => {
   it('flips the one-time flag and short-circuits on repeat calls', () => {
     expect(get().userData.hasSeenMacroHint).toBe(false);

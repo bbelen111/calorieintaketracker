@@ -34,6 +34,7 @@ const renderCard = (props = {}) => {
     onOpenActivePhase: vi.fn(),
     onStartPhase: vi.fn(),
     onDismissPhasePrompt: vi.fn(),
+    onDismissGoalNudge: vi.fn(),
   };
   render(
     <GoalPlanCard
@@ -192,6 +193,196 @@ describe('GoalPlanCard', () => {
     expect(
       screen.queryByTestId('goal-plan-projection')
     ).not.toBeInTheDocument();
+  });
+
+  it('goal state: a long-cut nudge can be dismissed from its inline X button', async () => {
+    const user = userEvent.setup();
+    const handlers = renderCard({ goalDurationDays: 175 });
+
+    const nudge = screen.getByTestId('goal-plan-nudge');
+    expect(nudge).toHaveTextContent(
+      '25 weeks cutting. A week at maintenance can help you keep going.'
+    );
+    const dismissButton = screen.getByRole('button', {
+      name: 'Dismiss warning',
+    });
+    expect(nudge).toContainElement(dismissButton);
+
+    await user.click(dismissButton);
+    expect(handlers.onDismissGoalNudge).toHaveBeenCalledTimes(1);
+    expect(handlers.onDismissGoalNudge).toHaveBeenCalledWith('longCut');
+  });
+
+  it('goal state: a dismissed nudge is hidden and drops an otherwise empty detail stack', () => {
+    renderCard({
+      goalDurationDays: 175,
+      dismissedGoalNudge: 'longCut',
+      showPhasePrompt: false,
+    });
+    expect(screen.queryByTestId('goal-plan-nudge')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('goal-plan-details')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Dismiss warning' })
+    ).not.toBeInTheDocument();
+  });
+
+  it('goal state: a dismissed nudge collapses out like the phase prompt and unmounts on transitionend', () => {
+    const baseProps = {
+      selectedGoal: 'cutting',
+      goalConfig: goals.cutting,
+      goalDurationDays: 175,
+      isGoalLocked: false,
+      activePhase: null,
+      weightEntries: [],
+      dailySnapshots: {},
+      onTargetTolerance: 100,
+      onGoalClick: vi.fn(),
+      onOpenBreakdown: vi.fn(),
+      onOpenActivePhase: vi.fn(),
+      onStartPhase: vi.fn(),
+      onDismissPhasePrompt: vi.fn(),
+      onDismissGoalNudge: vi.fn(),
+      showPhasePrompt: false,
+    };
+    const { rerender } = render(
+      <GoalPlanCard {...baseProps} dismissedGoalNudge={null} />
+    );
+
+    const collapseEl = screen.getByTestId('goal-plan-nudge-collapse');
+    expect(collapseEl).toHaveAttribute('data-exiting', 'false');
+    expect(screen.getByTestId('goal-plan-nudge')).toHaveTextContent(
+      '25 weeks cutting'
+    );
+
+    rerender(<GoalPlanCard {...baseProps} dismissedGoalNudge="longCut" />);
+
+    expect(collapseEl).toHaveAttribute('data-exiting', 'true');
+    expect(collapseEl).toHaveAttribute('aria-hidden', 'true');
+    // Content stays rendered while it collapses so the exit is smooth.
+    expect(screen.getByTestId('goal-plan-nudge')).toHaveTextContent(
+      '25 weeks cutting'
+    );
+    expect(
+      screen.getByRole('button', { name: 'Dismiss warning', hidden: true })
+    ).toBeDisabled();
+
+    const evt = createEvent.transitionEnd(collapseEl);
+    Object.defineProperty(evt, 'propertyName', {
+      value: 'grid-template-rows',
+    });
+    fireEvent(collapseEl, evt);
+
+    expect(
+      screen.queryByTestId('goal-plan-nudge-collapse')
+    ).not.toBeInTheDocument();
+    expect(screen.queryByTestId('goal-plan-nudge')).not.toBeInTheDocument();
+  });
+
+  it('goal state: an exiting nudge unmounts via fallback timer when transitionend does not fire', () => {
+    vi.useFakeTimers();
+    const baseProps = {
+      selectedGoal: 'cutting',
+      goalConfig: goals.cutting,
+      goalDurationDays: 175,
+      isGoalLocked: false,
+      activePhase: null,
+      weightEntries: [],
+      dailySnapshots: {},
+      onTargetTolerance: 100,
+      onGoalClick: vi.fn(),
+      onOpenBreakdown: vi.fn(),
+      onOpenActivePhase: vi.fn(),
+      onStartPhase: vi.fn(),
+      onDismissPhasePrompt: vi.fn(),
+      onDismissGoalNudge: vi.fn(),
+      showPhasePrompt: false,
+    };
+    const { rerender } = render(
+      <GoalPlanCard {...baseProps} dismissedGoalNudge={null} />
+    );
+    rerender(<GoalPlanCard {...baseProps} dismissedGoalNudge="longCut" />);
+
+    expect(screen.getByTestId('goal-plan-nudge-collapse')).toHaveAttribute(
+      'data-exiting',
+      'true'
+    );
+
+    act(() => {
+      vi.advanceTimersByTime(240);
+    });
+
+    expect(
+      screen.queryByTestId('goal-plan-nudge-collapse')
+    ).not.toBeInTheDocument();
+  });
+
+  it('goal state: an exiting nudge unmounts immediately when motion mode is off', () => {
+    setMotionMode('off');
+    try {
+      const baseProps = {
+        selectedGoal: 'cutting',
+        goalConfig: goals.cutting,
+        goalDurationDays: 175,
+        isGoalLocked: false,
+        activePhase: null,
+        weightEntries: [],
+        dailySnapshots: {},
+        onTargetTolerance: 100,
+        onGoalClick: vi.fn(),
+        onOpenBreakdown: vi.fn(),
+        onOpenActivePhase: vi.fn(),
+        onStartPhase: vi.fn(),
+        onDismissPhasePrompt: vi.fn(),
+        onDismissGoalNudge: vi.fn(),
+        showPhasePrompt: false,
+      };
+      const { rerender } = render(
+        <GoalPlanCard {...baseProps} dismissedGoalNudge={null} />
+      );
+      rerender(<GoalPlanCard {...baseProps} dismissedGoalNudge="longCut" />);
+
+      expect(
+        screen.queryByTestId('goal-plan-nudge-collapse')
+      ).not.toBeInTheDocument();
+      expect(screen.queryByTestId('goal-plan-nudge')).not.toBeInTheDocument();
+    } finally {
+      resetMotionMode();
+    }
+  });
+
+  it('goal state: a dismissal for another nudge clears instead of hiding the active one', () => {
+    const handlers = renderCard({
+      goalDurationDays: 175,
+      dismissedGoalNudge: 'longCut',
+      weightEntries: [
+        { date: '2026-11-01', weight: 80 },
+        { date: '2026-11-10', weight: 79.4 },
+      ],
+    });
+    expect(screen.getByTestId('goal-plan-nudge')).toHaveTextContent(
+      'No weigh-in for 16 days'
+    );
+    expect(handlers.onDismissGoalNudge).toHaveBeenCalledWith(null);
+  });
+
+  it('phase state: phase warnings stay non-dismissable and clear a goal-nudge dismissal', () => {
+    const handlers = renderCard({
+      isGoalLocked: true,
+      dismissedGoalNudge: 'longCut',
+      activePhase: {
+        name: 'Autumn Cut',
+        startDate: '2026-10-01',
+        endDate: '2026-11-20',
+        startingWeight: 80,
+      },
+    });
+    expect(screen.getByTestId('goal-plan-nudge')).toHaveTextContent(
+      'mark it complete'
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Dismiss warning' })
+    ).not.toBeInTheDocument();
+    expect(handlers.onDismissGoalNudge).toHaveBeenCalledWith(null);
   });
 
   it('phase state: the tile opens the breakdown and the header opens the phase', async () => {
@@ -633,6 +824,7 @@ describe('GoalPlanCard', () => {
 
     const adherence = screen.getByTestId('goal-plan-adherence');
     const trendRow = screen.getByTestId('goal-plan-trend').parentElement;
+    const nudgeCollapse = screen.getByTestId('goal-plan-nudge-collapse');
     const nudge = screen.getByTestId('goal-plan-nudge');
     const phasePrompt = screen.getByTestId('goal-plan-phase-prompt');
     const phasePromptCollapse = screen.getByTestId(
@@ -641,12 +833,17 @@ describe('GoalPlanCard', () => {
 
     expect(adherence.parentElement).toBe(details);
     expect(trendRow.parentElement).toBe(details);
-    expect(nudge.parentElement).toBe(details);
+    expect(nudgeCollapse).toHaveClass('goal-card-collapse');
+    expect(nudgeCollapse).toHaveAttribute('data-exiting', 'false');
+    expect(nudgeCollapse).toContainElement(nudge);
+    expect(nudge.parentElement).toHaveClass('goal-card-collapse-inner', 'pt-3');
+    expect(details.nextElementSibling).toBe(nudgeCollapse);
+    expect(nudgeCollapse.nextElementSibling).toBe(phasePromptCollapse);
     expect(phasePromptCollapse).toHaveAttribute('data-exiting', 'false');
     expect(phasePromptCollapse).toContainElement(phasePrompt);
 
     expect(nudge).not.toHaveClass('mt-3');
-    expect(phasePrompt).toHaveClass('pt-3');
+    expect(phasePrompt).toHaveClass('goal-card-collapse-inner', 'pt-3');
     expect(phasePrompt).not.toHaveClass('mt-4');
   });
 

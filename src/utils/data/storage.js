@@ -105,6 +105,7 @@ import {
   clampCustomTdeeModifierPercent,
   DEFAULT_CUSTOM_TDEE_MODIFIER_PERCENT,
 } from '../calculations/customTdeeModifier.js';
+import { normalizeDismissedGoalNudge } from '../calculations/goalPlanCard.js';
 
 // Split keys for performance
 const PROFILE_KEY = 'energyMapData_profile'; // Settings, preferences, small lists
@@ -1531,6 +1532,7 @@ export const getDefaultEnergyMapData = () => ({
   activityHeroOrder: [...DEFAULT_ACTIVITY_HERO_ORDER], // Activity screen hero card order
   screenLoopEnabled: true, // Swiping past the first / last screen wraps around
   homePhasePromptEnabled: true, // "Start a phase" footer on the Home goal card
+  dismissedGoalNudge: null, // hidden goal-state nudge kind ('staleWeighIn' | 'longCut' | 'gainingFast')
   selectedGoal: 'maintenance',
   goalChangedAt: Date.now(),
   hasSeenSwipeHint: false,
@@ -1854,6 +1856,9 @@ function mergeWithDefaults(data) {
     ),
     screenLoopEnabled: normalizedInput.screenLoopEnabled !== false,
     homePhasePromptEnabled: normalizedInput.homePhasePromptEnabled !== false,
+    dismissedGoalNudge: normalizeDismissedGoalNudge(
+      normalizedInput.dismissedGoalNudge
+    ),
     // The three Home slots are settled together so a corrupt or hand-edited
     // profile can never load with one metric in two slots. Body Fat is NOT
     // dropped here (tracking may be switched back on); Home steps it aside at
