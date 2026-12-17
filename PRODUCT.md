@@ -48,6 +48,7 @@ That history is what a neighboring tracker could not truthfully copy: the mechan
 - Derived daily snapshots, a Daily Ledger calendar, and rolling energy-balance windows of 3/7/14/28 days.
 - A Tracker month-pill quick date picker (6-week calendar with intake-progress rims) beside the full Calendar and an inline Active target dropdown; a **Compare Goals** tab in the calorie breakdown that computes every goal from the live target path.
 - Insights split into dedicated Weight, Body Fat, Body Composition, Resting Heart Rate, Adaptive Thermogenesis and Rolling Balance cards, with honest empty states rather than zeros.
+- One-time card hints: each Activity, Insights, Home Goal, and Daily Ledger footer prompt collapses after that card's first tap and its chevron relocates beside the headline or title (reset under Settings → Home & Tips → Tips).
 - Per-day NEAT override, smart on-device notifications with quiet hours and tap deep-linking (plus optional anonymous remote announcements), eight themes, three backdrop styles (Spotlight / Gradient / Plain), and an in-app text-size and density scale.
 
 **Constraints that future work must preserve:**
@@ -70,7 +71,7 @@ That history is what a neighboring tracker could not truthfully copy: the mechan
 
 - **Eight real device screenshots** in `.github/assets/` (Home, breakdown, step tracker, Daily Ledger, local food search, AI logger, macro split, phase creation) — the only visual evidence of the product in use.
 - **A bundled SQLite catalog** of 13,000+ curated foods, built and audited by scripts in this repo, with per-food sourcing recorded.
-- **A current test baseline** (Dec 2026): 910 logic tests, 102 UI spec files (1,040 passing + 1 expected failure documenting a known defect), CI-gated logic coverage floors, and a separate UI coverage floor.
+- **A current test baseline** (Dec 2026): 978 logic tests across 92 files, 112 UI spec files (1,193 passing + 1 expected failure documenting a known defect), CI-gated logic coverage floors, and a separate UI coverage floor.
 - **Two automated test tiers** (logic + UI) with CI gates, including an Xcode build of the real project, so "it builds and the formulas hold" is evidence rather than a claim.
 - **Documented math** in `README.md` for every expenditure term, including the step model and the estimate-vs-tracked provenance rule.
 

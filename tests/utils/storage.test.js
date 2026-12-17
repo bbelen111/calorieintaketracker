@@ -120,6 +120,44 @@ test('loadEnergyMapData keeps a valid dismissed goal nudge and sanitizes unknown
   });
 });
 
+test('loadEnergyMapData normalizes the per-card hint map', async () => {
+  await withWindowStorage(async () => {
+    await clearDexieHistory();
+
+    assert.deepEqual(getDefaultEnergyMapData().cardHintsSeen, {});
+
+    await Preferences.set({
+      key: PROFILE_KEY,
+      value: JSON.stringify({
+        cardHintsSeen: {
+          activitySteps: true,
+          insightsWeight: true,
+          insightsBodyFat: false,
+          unknownCard: true,
+        },
+      }),
+    });
+    assert.deepEqual((await loadEnergyMapData()).cardHintsSeen, {
+      activitySteps: true,
+      insightsWeight: true,
+    });
+
+    // Corrupt/legacy values fall back to all hints pending.
+    await Preferences.set({
+      key: PROFILE_KEY,
+      value: JSON.stringify({ cardHintsSeen: ['activitySteps'] }),
+    });
+    assert.deepEqual((await loadEnergyMapData()).cardHintsSeen, {});
+
+    // A profile saved before the field existed.
+    await Preferences.set({
+      key: PROFILE_KEY,
+      value: JSON.stringify({ age: 30 }),
+    });
+    assert.deepEqual((await loadEnergyMapData()).cardHintsSeen, {});
+  });
+});
+
 test('loadEnergyMapData returns defaults when storage is empty', async () => {
   await withWindowStorage(async () => {
     await Preferences.remove({ key: PROFILE_KEY });

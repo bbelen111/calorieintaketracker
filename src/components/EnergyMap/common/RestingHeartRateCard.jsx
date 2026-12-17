@@ -26,8 +26,11 @@ import {
   connectHeartRateSync,
   useHeartRateSyncState,
 } from '../../../services/heartRateSync';
+import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints';
+import { useCardHint } from '../../../hooks/useCardHint';
 import { InsightHeadline } from './InsightHeadline';
 import { CardStatMetric, CardStatSplit } from './CardStatSplit';
+import { CardHintAnchor, CardHintFooter } from './CardHint';
 
 const LATEST_LOOKBACK_DAYS = 28;
 
@@ -51,7 +54,14 @@ export const RestingHeartRateCard = memo(function RestingHeartRateCard({
     shallow
   );
   const sync = useHeartRateSyncState();
+  const { isSeen: hintSeen, markSeen: markHintSeen } = useCardHint(
+    CARD_HINT_KEYS.INSIGHTS_RESTING_HR
+  );
   const todayKey = getTodayDateKey();
+  const handleOpen = () => {
+    markHintSeen();
+    onOpen?.();
+  };
 
   // Newest reading inside the window, from ONE method family (measured and
   // estimated readings never mix).
@@ -100,7 +110,7 @@ export const RestingHeartRateCard = memo(function RestingHeartRateCard({
       {hasData ? (
         <button
           type="button"
-          onClick={() => onOpen?.()}
+          onClick={handleOpen}
           className="w-full text-left rounded-xl transition-all group pressable-card focus-ring"
         >
           <div className="flex items-center gap-3">
@@ -113,11 +123,15 @@ export const RestingHeartRateCard = memo(function RestingHeartRateCard({
               </h2>
               <p className="text-muted text-sm leading-snug">{subtitle}</p>
             </div>
-            <div className="shrink-0 text-right">
+            <div className="flex shrink-0 items-center justify-end">
               <InsightHeadline
                 testId="resting-hr-headline"
                 value={baseline ?? latest?.restingHr ?? '—'}
                 unit="bpm"
+              />
+              <CardHintAnchor
+                show={hintSeen}
+                hintKey={CARD_HINT_KEYS.INSIGHTS_RESTING_HR}
               />
             </div>
           </div>
@@ -148,20 +162,24 @@ export const RestingHeartRateCard = memo(function RestingHeartRateCard({
             }
           />
 
-          <div className="mt-3.5 flex items-center justify-between">
+          <CardHintFooter
+            show={!hintSeen}
+            hintKey={CARD_HINT_KEYS.INSIGHTS_RESTING_HR}
+            className="flex items-center justify-between pt-3.5"
+          >
             <span className="text-xs text-accent-blue/80">
               {trend
                 ? `${formatSignedBpm(trend.deltaBpm)} over 28 days — tap for details`
                 : 'Trend after 7 readings — tap for details'}
             </span>
             <ChevronRight size={16} className="text-muted" />
-          </div>
+          </CardHintFooter>
         </button>
       ) : (
         <div>
           <button
             type="button"
-            onClick={() => onOpen?.()}
+            onClick={handleOpen}
             className="w-full text-left rounded-xl transition-all group pressable-card focus-ring"
           >
             <div className="flex items-center gap-3">
@@ -174,17 +192,27 @@ export const RestingHeartRateCard = memo(function RestingHeartRateCard({
                 </h2>
                 <p className="text-muted text-sm leading-snug">{subtitle}</p>
               </div>
+              <span className="flex shrink-0 items-center justify-end">
+                <CardHintAnchor
+                  show={hintSeen}
+                  hintKey={CARD_HINT_KEYS.INSIGHTS_RESTING_HR}
+                />
+              </span>
             </div>
             <p className="mt-3 text-muted text-sm">
               Track your resting heart rate to unlock personal training zones
               and sharper after-burn (EPOC) estimates.
             </p>
-            <div className="mt-3 flex items-center justify-between">
+            <CardHintFooter
+              show={!hintSeen}
+              hintKey={CARD_HINT_KEYS.INSIGHTS_RESTING_HR}
+              className="flex items-center justify-between pt-3"
+            >
               <span className="text-xs text-accent-blue/80">
                 Tap to open the tracker
               </span>
               <ChevronRight size={16} className="text-muted" />
-            </div>
+            </CardHintFooter>
           </button>
           {(canConnect || sync.status === HealthConnectStatus.CONNECTING) && (
             <div className="mt-3 flex flex-wrap gap-2">

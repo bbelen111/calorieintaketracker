@@ -5,11 +5,13 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GoalPlanCard } from './GoalPlanCard';
+import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
 import { goals } from '../../../constants/goals/goals';
 import {
   resetMotionMode,
@@ -54,9 +56,16 @@ const renderCard = (props = {}) => {
 };
 
 describe('GoalPlanCard', () => {
+  const resetGoalHint = () => {
+    useEnergyMapStore.setState((state) => ({
+      userData: { ...state.userData, cardHintsSeen: {} },
+    }));
+  };
+
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(`${TODAY}T12:00:00`));
+    resetGoalHint();
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -805,6 +814,93 @@ describe('GoalPlanCard', () => {
 
     await user.click(screen.getByRole('button', { name: /Tap for breakdown/ }));
     expect(handlers.onOpenBreakdown).toHaveBeenCalledTimes(1);
+  });
+
+  it('moves the goal chevron beside the small kcal unit after the first tile tap without moving the centred calories', async () => {
+    const user = userEvent.setup();
+    const handlers = renderCard({
+      calorieTarget: { type: 'live_steps', targetCalories: 2080, tdee: 2580 },
+      todayTdee: 2580,
+    });
+
+    const tile = screen.getByRole('button', { name: /Goal: Moderate Cut/ });
+    expect(
+      tile.querySelector('[data-card-hint-footer="homeGoal"]')
+    ).toHaveTextContent('Tap for breakdown');
+    expect(tile.querySelector('[data-card-hint-anchor="homeGoal"]')).toBeNull();
+
+    // Header actions are not the goal tile and must leave its hint pending.
+    await user.click(screen.getByRole('button', { name: 'Change goal' }));
+    expect(handlers.onGoalClick).toHaveBeenCalledTimes(1);
+    expect(
+      useEnergyMapStore.getState().userData.cardHintsSeen.homeGoal
+    ).toBeUndefined();
+    expect(
+      tile.querySelector('[data-card-hint-footer="homeGoal"]')
+    ).toBeInTheDocument();
+
+    await user.click(tile);
+
+    expect(handlers.onOpenBreakdown).toHaveBeenCalledTimes(1);
+    expect(useEnergyMapStore.getState().userData.cardHintsSeen.homeGoal).toBe(
+      true
+    );
+    const anchor = tile.querySelector('[data-card-hint-anchor="homeGoal"]');
+    expect(anchor).toBeInTheDocument();
+    // The chevron lives beside the small kcal unit, absolutely positioned so
+    // the big number + unit stay centred exactly as they were before the tap.
+    const caloriesRow = screen.getByTestId('goal-plan-calories');
+    expect(caloriesRow).toHaveTextContent('2,080kcal');
+    expect(caloriesRow.children).toHaveLength(2);
+    expect(anchor.parentElement).toBe(caloriesRow.children[1]);
+    expect(anchor.parentElement).toHaveTextContent('kcal');
+    expect(anchor).toHaveClass('absolute', 'left-full');
+    const icon = anchor.querySelector('svg');
+    expect(icon).toHaveAttribute('width', '13');
+    expect(icon).toHaveAttribute('height', '13');
+    await waitFor(() =>
+      expect(
+        tile.querySelector('[data-card-hint-footer="homeGoal"]')
+      ).toBeNull()
+    );
+  });
+
+  it('reopens with the goal chevron already beside the kcal unit when the hint was seen', () => {
+    useEnergyMapStore.setState((state) => ({
+      userData: {
+        ...state.userData,
+        cardHintsSeen: { homeGoal: true },
+      },
+    }));
+    renderCard({
+      calorieTarget: { type: 'live_steps', targetCalories: 2080, tdee: 2580 },
+    });
+
+    const tile = screen.getByRole('button', { name: /Goal: Moderate Cut/ });
+    expect(tile.querySelector('[data-card-hint-footer="homeGoal"]')).toBeNull();
+    const anchor = tile.querySelector('[data-card-hint-anchor="homeGoal"]');
+    expect(anchor).toBeInTheDocument();
+    expect(anchor.parentElement).toBe(
+      screen.getByTestId('goal-plan-calories').children[1]
+    );
+    expect(anchor.parentElement).toHaveTextContent('kcal');
+  });
+
+  it('anchors the goal chevron beside the fallback title when there is no calorie target', async () => {
+    const user = userEvent.setup();
+    renderCard();
+
+    const tile = screen.getByRole('button', { name: /Goal: Moderate Cut/ });
+    await user.click(tile);
+
+    const anchor = tile.querySelector('[data-card-hint-anchor="homeGoal"]');
+    expect(anchor).toBeInTheDocument();
+    expect(anchor.parentElement).toHaveTextContent('Moderate Cut');
+    await waitFor(() =>
+      expect(
+        tile.querySelector('[data-card-hint-footer="homeGoal"]')
+      ).toBeNull()
+    );
   });
 
   it('goal state: unifies adherence, trend, nudge, and phase prompt inside one tightened stack', () => {

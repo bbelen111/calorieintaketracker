@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Flag,
   Lightbulb,
+  MousePointerClick,
 } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
@@ -29,6 +30,7 @@ import { useUnits } from '../../../../hooks/useUnits';
 import { buildDisplayTefContext } from '../../../../utils/calculations/calculations';
 import { getNutritionTotalsForDate } from '../../../../utils/phases/phases';
 import { getTodayDateKey } from '../../../../utils/data/dateKeys';
+import { getSeenCardHintCount } from '../../../../constants/onboarding/cardHints';
 import { sortWeightEntries } from '../../../../utils/measurements/weight';
 import {
   formatBodyFat,
@@ -299,11 +301,19 @@ export const HomeLayoutSettingsSection = ({
     (field) => userData?.[field] === true
   );
   const anyTipSeen = seenHintFields.length > 0;
+  const anyCardHintSeen = getSeenCardHintCount(userData?.cardHintsSeen) > 0;
 
   const handleResetAllTips = () => {
     seenHintFields.forEach((field) => {
       onFieldChange?.(field, false);
     });
+  };
+
+  const handleResetCardHints = () => {
+    if (!anyCardHintSeen) {
+      return;
+    }
+    onFieldChange?.('cardHintsSeen', {});
   };
 
   return (
@@ -425,44 +435,89 @@ export const HomeLayoutSettingsSection = ({
 
       <div>
         <SettingLabel>Tips</SettingLabel>
-        <button
-          type="button"
-          disabled={!anyTipSeen}
-          onClick={handleResetAllTips}
-          aria-label="Show all tips again"
-          className={`group flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left shadow-sm transition-all focus-ring ${
-            anyTipSeen
-              ? 'border-border bg-surface-highlight/40 text-foreground pressable-card md:hover:border-muted/50 md:hover:bg-surface-highlight/70'
-              : 'cursor-not-allowed border-border/60 bg-surface-highlight/25 text-muted'
-          }`}
-        >
-          <span className="flex min-w-0 items-center gap-3">
-            <span
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ring-1 transition-transform duration-200 ${
-                anyTipSeen
-                  ? 'bg-accent-amber/10 ring-accent-amber/25 text-accent-amber group-active:scale-90 md:group-hover:scale-105'
-                  : 'bg-surface-highlight/60 ring-border text-muted'
-              }`}
-            >
-              <Lightbulb size={19} aria-hidden="true" className="shrink-0" />
-            </span>
-            <span className="min-w-0">
-              <span className="block text-sm font-medium leading-tight">
-                Tips
-              </span>
-              <span className="mt-0.5 block text-xs text-muted">
-                Swipe, macro and pin tips
-              </span>
-            </span>
-          </span>
-          <span
-            className={`shrink-0 text-xs font-semibold ${
-              anyTipSeen ? 'text-accent-blue' : 'text-muted'
+        <div className="space-y-2">
+          <button
+            type="button"
+            disabled={!anyTipSeen}
+            onClick={handleResetAllTips}
+            aria-label="Show all tips again"
+            className={`group flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left shadow-sm transition-all focus-ring ${
+              anyTipSeen
+                ? 'border-border bg-surface-highlight/40 text-foreground pressable-card md:hover:border-muted/50 md:hover:bg-surface-highlight/70'
+                : 'cursor-not-allowed border-border/60 bg-surface-highlight/25 text-muted'
             }`}
           >
-            {anyTipSeen ? 'Show all again' : 'All pending'}
-          </span>
-        </button>
+            <span className="flex min-w-0 items-center gap-3">
+              <span
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ring-1 transition-transform duration-200 ${
+                  anyTipSeen
+                    ? 'bg-accent-amber/10 ring-accent-amber/25 text-accent-amber group-active:scale-90 md:group-hover:scale-105'
+                    : 'bg-surface-highlight/60 ring-border text-muted'
+                }`}
+              >
+                <Lightbulb size={19} aria-hidden="true" className="shrink-0" />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm font-medium leading-tight">
+                  Tips
+                </span>
+                <span className="mt-0.5 block text-xs text-muted">
+                  Swipe, macro and pin tips
+                </span>
+              </span>
+            </span>
+            <span
+              className={`shrink-0 text-xs font-semibold ${
+                anyTipSeen ? 'text-accent-blue' : 'text-muted'
+              }`}
+            >
+              {anyTipSeen ? 'Show all again' : 'All pending'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            disabled={!anyCardHintSeen}
+            onClick={handleResetCardHints}
+            aria-label="Show all card hints again"
+            className={`group flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left shadow-sm transition-all focus-ring ${
+              anyCardHintSeen
+                ? 'border-border bg-surface-highlight/40 text-foreground pressable-card md:hover:border-muted/50 md:hover:bg-surface-highlight/70'
+                : 'cursor-not-allowed border-border/60 bg-surface-highlight/25 text-muted'
+            }`}
+          >
+            <span className="flex min-w-0 items-center gap-3">
+              <span
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ring-1 transition-transform duration-200 ${
+                  anyCardHintSeen
+                    ? 'bg-accent-amber/10 ring-accent-amber/25 text-accent-amber group-active:scale-90 md:group-hover:scale-105'
+                    : 'bg-surface-highlight/60 ring-border text-muted'
+                }`}
+              >
+                <MousePointerClick
+                  size={19}
+                  aria-hidden="true"
+                  className="shrink-0"
+                />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm font-medium leading-tight">
+                  Card hints
+                </span>
+                <span className="mt-0.5 block text-xs text-muted">
+                  Home, Activity, Insights and Logbook cards
+                </span>
+              </span>
+            </span>
+            <span
+              className={`shrink-0 text-xs font-semibold ${
+                anyCardHintSeen ? 'text-accent-blue' : 'text-muted'
+              }`}
+            >
+              {anyCardHintSeen ? 'Show all again' : 'All pending'}
+            </span>
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -74,9 +74,10 @@ export const NotificationsPanel = () => {
       store.handleUserDataChange('hasSeenSwipeHint', false);
       store.handleUserDataChange('hasSeenMacroHint', false);
       store.handleUserDataChange('hasSeenPinHint', false);
+      store.handleUserDataChange('cardHintsSeen', {});
       setFeedback({
         tone: 'ok',
-        text: 'Hint flags cleared (swipe, macro, pin).',
+        text: 'Hint flags cleared (swipe, macro, pin, card hints).',
       });
     } catch (error) {
       setFeedback({

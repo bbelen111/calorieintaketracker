@@ -1032,9 +1032,10 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
         screen.queryByRole('heading', { name: 'Body Fat Tracker' })
       ).toBeNull()
     );
-    await user.click(
-      await screen.findByRole('button', { name: /Tap to open weight tracker/ })
-    );
+    const weightCard = (
+      await screen.findByRole('heading', { name: 'Weight' })
+    ).closest('button');
+    await user.click(weightCard);
     expect(
       await screen.findByRole('heading', { name: 'Weight Tracker' })
     ).toBeInTheDocument();
@@ -1694,6 +1695,48 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     );
     expect(
       screen.getByRole('button', { name: 'Log cardio' })
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the Cardio hero hint dismissed after opening its hub and returning', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await hydrateStore();
+    await findTabBar();
+
+    await tapTab(user, 'Activity');
+
+    const cardioHero = await waitFor(() => {
+      const hero = screen
+        .getByRole('heading', { name: 'Cardio' })
+        .closest('[role="button"]');
+      expect(
+        hero.querySelector('[data-card-hint-footer="activityCardio"]')
+      ).toHaveTextContent('Cardio hub');
+      return hero;
+    });
+
+    await user.click(cardioHero);
+    expect(await screen.findByText("Today's Sessions")).toBeInTheDocument();
+    expect(get().userData.cardHintsSeen.activityCardio).toBe(true);
+
+    await user.click(screen.getByRole('button', { name: 'Back to Activity' }));
+    await waitFor(() =>
+      expect(screen.queryByText("Today's Sessions")).toBeNull()
+    );
+
+    const returnedCardioHero = screen
+      .getByRole('heading', { name: 'Cardio' })
+      .closest('[role="button"]');
+    expect(
+      returnedCardioHero.querySelector(
+        '[data-card-hint-footer="activityCardio"]'
+      )
+    ).toBeNull();
+    expect(
+      returnedCardioHero.querySelector(
+        '[data-card-hint-anchor="activityCardio"]'
+      )
     ).toBeInTheDocument();
   });
 

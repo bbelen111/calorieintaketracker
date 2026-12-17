@@ -1,10 +1,23 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { InsightsScreen } from './InsightsScreen';
+import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
 import { getDefaultEnergyMapData } from '../../../utils/data/storage';
 import { getTodayDateKey } from '../../../utils/data/dateKeys';
+
+const INITIAL_STORE = useEnergyMapStore.getState();
+
+afterEach(() => {
+  useEnergyMapStore.setState(INITIAL_STORE, true);
+});
 
 const addDays = (dateKey, days) => {
   const date = new Date(`${dateKey}T00:00:00Z`);
@@ -335,5 +348,238 @@ describe('InsightsScreen body composition empty states', () => {
 
     expect(screen.getByText('+300 kcal')).toBeInTheDocument();
     expect(screen.getByText('avg +300 kcal/day')).toBeInTheDocument();
+  });
+});
+
+describe('InsightsScreen card hints', () => {
+  it('moves Weight and Body Fat chevrons beside their own value independently', async () => {
+    const today = getTodayDateKey();
+    const onOpenWeightTracker = vi.fn();
+    const onOpenBodyFatTracker = vi.fn();
+    renderScreen({
+      weightEntries: [
+        { date: addDays(today, -2), weight: 74 },
+        { date: today, weight: 74 },
+      ],
+      bodyFatEntries: [{ date: today, bodyFat: 18 }],
+      onOpenWeightTracker,
+      onOpenBodyFatTracker,
+    });
+
+    const weightCard = screen
+      .getByRole('heading', { name: 'Weight' })
+      .closest('button');
+    const bodyFatCard = screen
+      .getByRole('heading', { name: 'Body Fat' })
+      .closest('button');
+
+    expect(
+      weightCard.querySelector('[data-card-hint-footer="insightsWeight"]')
+    ).toHaveTextContent('Tap to open weight tracker');
+    expect(
+      bodyFatCard.querySelector('[data-card-hint-footer="insightsBodyFat"]')
+    ).toHaveTextContent('Tap to open body fat tracker');
+    expect(
+      weightCard.querySelector('[data-card-hint-anchor="insightsWeight"]')
+    ).toBeNull();
+
+    fireEvent.click(within(weightCard).getByText('Weight'));
+
+    expect(onOpenWeightTracker).toHaveBeenCalledTimes(1);
+    expect(onOpenBodyFatTracker).not.toHaveBeenCalled();
+    expect(
+      useEnergyMapStore.getState().userData.cardHintsSeen.insightsWeight
+    ).toBe(true);
+    const weightAnchor = weightCard.querySelector(
+      '[data-card-hint-anchor="insightsWeight"]'
+    );
+    expect(weightAnchor).toBeInTheDocument();
+    expect(
+      weightAnchor.parentElement.querySelector(
+        '[data-testid="weight-insight-headline"]'
+      )
+    ).toHaveTextContent('74kg');
+    await waitFor(() =>
+      expect(
+        weightCard.querySelector('[data-card-hint-footer="insightsWeight"]')
+      ).toBeNull()
+    );
+
+    // Body Fat keeps its footer until it is tapped itself.
+    expect(
+      bodyFatCard.querySelector('[data-card-hint-footer="insightsBodyFat"]')
+    ).toBeInTheDocument();
+    expect(
+      bodyFatCard.querySelector('[data-card-hint-anchor="insightsBodyFat"]')
+    ).toBeNull();
+
+    fireEvent.click(within(bodyFatCard).getByText('Body Fat'));
+
+    expect(onOpenBodyFatTracker).toHaveBeenCalledTimes(1);
+    const bodyFatAnchor = bodyFatCard.querySelector(
+      '[data-card-hint-anchor="insightsBodyFat"]'
+    );
+    expect(bodyFatAnchor).toBeInTheDocument();
+    expect(
+      bodyFatAnchor.parentElement.querySelector(
+        '[data-testid="body-fat-insight-headline"]'
+      )
+    ).toHaveTextContent('18%');
+    await waitFor(() =>
+      expect(
+        bodyFatCard.querySelector('[data-card-hint-footer="insightsBodyFat"]')
+      ).toBeNull()
+    );
+  });
+
+  it('reopens an already-seen card with no footer and its chevron beside the value', () => {
+    const today = getTodayDateKey();
+    useEnergyMapStore.setState((state) => ({
+      userData: {
+        ...state.userData,
+        cardHintsSeen: { insightsWeight: true },
+      },
+    }));
+
+    renderScreen({
+      weightEntries: [{ date: today, weight: 74 }],
+    });
+
+    const weightCard = screen
+      .getByRole('heading', { name: 'Weight' })
+      .closest('button');
+    const bodyFatCard = screen
+      .getByRole('heading', { name: 'Body Fat' })
+      .closest('button');
+
+    expect(
+      weightCard.querySelector('[data-card-hint-footer="insightsWeight"]')
+    ).toBeNull();
+    expect(
+      weightCard.querySelector('[data-card-hint-anchor="insightsWeight"]')
+    ).toBeInTheDocument();
+    expect(
+      bodyFatCard.querySelector('[data-card-hint-footer="insightsBodyFat"]')
+    ).toBeInTheDocument();
+  });
+
+  it('moves the Resting Heart Rate chevron into the header after the first tap, including the empty state', async () => {
+    const onOpenHeartRateTracker = vi.fn();
+    renderScreen({ onOpenHeartRateTracker });
+
+    const rhrCard = screen
+      .getByRole('heading', { name: 'Resting Heart Rate' })
+      .closest('button');
+    expect(
+      rhrCard.querySelector('[data-card-hint-footer="insightsRestingHr"]')
+    ).toHaveTextContent('Tap to open the tracker');
+    expect(
+      rhrCard.querySelector('[data-card-hint-anchor="insightsRestingHr"]')
+    ).toBeNull();
+
+    fireEvent.click(
+      within(rhrCard).getByRole('heading', { name: 'Resting Heart Rate' })
+    );
+
+    expect(onOpenHeartRateTracker).toHaveBeenCalledTimes(1);
+    expect(
+      rhrCard.querySelector('[data-card-hint-anchor="insightsRestingHr"]')
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        rhrCard.querySelector('[data-card-hint-footer="insightsRestingHr"]')
+      ).toBeNull()
+    );
+  });
+
+  it('moves Adaptive Thermogenesis and Rolling Energy Balance chevrons beside their headline states', async () => {
+    const onOpenAdaptiveThermogenesis = vi.fn();
+    const onOpenRollingEnergyBalance = vi.fn();
+    renderScreen({
+      onOpenAdaptiveThermogenesis,
+      onOpenRollingEnergyBalance,
+    });
+
+    const atCard = screen
+      .getByRole('heading', { name: 'Adaptive Thermogenesis' })
+      .closest('button');
+    const rollingCard = screen
+      .getByRole('heading', { name: 'Rolling Energy Balance' })
+      .closest('button');
+
+    fireEvent.click(within(atCard).getByText('Adaptive Thermogenesis'));
+
+    expect(onOpenAdaptiveThermogenesis).toHaveBeenCalledTimes(1);
+    const atAnchor = atCard.querySelector(
+      '[data-card-hint-anchor="insightsAdaptiveThermogenesis"]'
+    );
+    expect(atAnchor).toBeInTheDocument();
+    expect(atAnchor.parentElement).toHaveTextContent('Off');
+    await waitFor(() =>
+      expect(
+        atCard.querySelector(
+          '[data-card-hint-footer="insightsAdaptiveThermogenesis"]'
+        )
+      ).toBeNull()
+    );
+
+    // Rolling Energy Balance is independent and still pending.
+    expect(
+      rollingCard.querySelector(
+        '[data-card-hint-footer="insightsRollingBalance"]'
+      )
+    ).toHaveTextContent('Tap to learn more');
+    expect(
+      rollingCard.querySelector(
+        '[data-card-hint-anchor="insightsRollingBalance"]'
+      )
+    ).toBeNull();
+
+    fireEvent.click(within(rollingCard).getByText('Rolling Energy Balance'));
+
+    expect(onOpenRollingEnergyBalance).toHaveBeenCalledTimes(1);
+    const rollingAnchor = rollingCard.querySelector(
+      '[data-card-hint-anchor="insightsRollingBalance"]'
+    );
+    expect(rollingAnchor).toBeInTheDocument();
+    expect(rollingAnchor.parentElement).toHaveTextContent('No data');
+    await waitFor(() =>
+      expect(
+        rollingCard.querySelector(
+          '[data-card-hint-footer="insightsRollingBalance"]'
+        )
+      ).toBeNull()
+    );
+  });
+
+  it('anchors the Rolling Energy Balance chevron beside the signed kcal headline when there is data', async () => {
+    const today = getTodayDateKey();
+    const onOpenRollingEnergyBalance = vi.fn();
+    renderScreen({
+      userData: {
+        ...getDefaultEnergyMapData(),
+        dailySnapshots: {
+          [today]: {
+            date: today,
+            tdee: 2500,
+            intake: 2800,
+            deficit: -300,
+          },
+        },
+      },
+      onOpenRollingEnergyBalance,
+    });
+
+    const rollingCard = screen
+      .getByRole('heading', { name: 'Rolling Energy Balance' })
+      .closest('button');
+    fireEvent.click(within(rollingCard).getByText('Rolling Energy Balance'));
+
+    expect(onOpenRollingEnergyBalance).toHaveBeenCalledTimes(1);
+    const rollingAnchor = rollingCard.querySelector(
+      '[data-card-hint-anchor="insightsRollingBalance"]'
+    );
+    expect(rollingAnchor).toBeInTheDocument();
+    expect(rollingAnchor.parentElement).toHaveTextContent('+300 kcal');
   });
 });

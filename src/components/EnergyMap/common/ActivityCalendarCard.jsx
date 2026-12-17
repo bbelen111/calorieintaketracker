@@ -6,8 +6,11 @@ import {
 } from '../../../utils/calculations/activityCalendar';
 import { getTodayDateKey } from '../../../utils/data/dateKeys';
 import { formatDateLabel } from '../../../utils/measurements/weight';
+import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints';
+import { useCardHint } from '../../../hooks/useCardHint';
 import { CardStatMetric, CardStatSplit } from './CardStatSplit';
 import { InsightStatus } from './InsightHeadline';
+import { CardHintAnchor, CardHintFooter } from './CardHint';
 
 const SPLIT_DOT_STYLE = {
   background:
@@ -70,6 +73,14 @@ export const ActivityCalendarCard = memo(function ActivityCalendarCard({
   onOpen,
 }) {
   const todayDateKey = getTodayDateKey();
+  const { isSeen: hintSeen, markSeen: markHintSeen } = useCardHint(
+    CARD_HINT_KEYS.ACTIVITY_CALENDAR
+  );
+
+  const handleOpen = () => {
+    markHintSeen();
+    onOpen?.();
+  };
 
   const summary = useMemo(() => {
     const dayIndex = buildActivityDayIndex({
@@ -123,7 +134,7 @@ export const ActivityCalendarCard = memo(function ActivityCalendarCard({
       <div className="p-5 md:p-6">
         <button
           type="button"
-          onClick={() => onOpen?.()}
+          onClick={handleOpen}
           aria-label={
             hasData
               ? `Activity Calendar, ${totalActiveDays} active ${totalActiveDays === 1 ? 'day' : 'days'}. Open`
@@ -139,7 +150,7 @@ export const ActivityCalendarCard = memo(function ActivityCalendarCard({
               </h2>
               <p className="text-muted text-sm truncate">{subtitle}</p>
             </div>
-            <div className="shrink-0 text-right">
+            <div className="flex shrink-0 items-center justify-end">
               {hasData ? (
                 <ActivityHeadline
                   value={totalActiveDays.toLocaleString()}
@@ -148,6 +159,10 @@ export const ActivityCalendarCard = memo(function ActivityCalendarCard({
               ) : (
                 <InsightStatus label="No activity yet" />
               )}
+              <CardHintAnchor
+                show={hintSeen}
+                hintKey={CARD_HINT_KEYS.ACTIVITY_CALENDAR}
+              />
             </div>
           </div>
 
@@ -254,7 +269,11 @@ export const ActivityCalendarCard = memo(function ActivityCalendarCard({
             </p>
           )}
 
-          <div className="mt-3 flex items-center justify-between">
+          <CardHintFooter
+            show={!hintSeen}
+            hintKey={CARD_HINT_KEYS.ACTIVITY_CALENDAR}
+            className="flex items-center justify-between pt-3"
+          >
             <span className="text-xs text-accent-blue/80">
               {hasData ? 'Tap to browse every day' : 'Tap to open calendar'}
             </span>
@@ -262,7 +281,7 @@ export const ActivityCalendarCard = memo(function ActivityCalendarCard({
               size={16}
               className="text-muted transition-colors md:group-hover:text-primary"
             />
-          </div>
+          </CardHintFooter>
         </button>
       </div>
     </div>

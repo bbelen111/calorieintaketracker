@@ -1,5 +1,12 @@
 import React from 'react';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { LogbookScreen } from './LogbookScreen';
@@ -459,5 +466,68 @@ describe('LogbookScreen Daily Ledger card', () => {
     expect(within(yesterdayBtn).getByText('(+10%)')).toBeInTheDocument();
     const burnBar = screen.getByTestId('day-ledger-yesterday-burn-bar');
     expect(burnBar.querySelector('.bg-accent-amber')).toBeInTheDocument();
+  });
+
+  it('moves the Daily Ledger chevron beside the days-logged headline after the first tap and collapses the hint', async () => {
+    const y = yesterdayKey();
+    seed({ [y]: makeSnapshot(y, 300) });
+    const onOpenDayLedger = vi.fn();
+    renderScreen({ onOpenDayLedger });
+
+    const ledgerCard = screen.getByRole('button', {
+      name: /^Daily Ledger, 1 day logged\. Open/,
+    });
+    expect(
+      ledgerCard.querySelector('[data-card-hint-footer="logbookDailyLedger"]')
+    ).toHaveTextContent('Tap to browse every day');
+    expect(
+      ledgerCard.querySelector('[data-card-hint-anchor="logbookDailyLedger"]')
+    ).toBeNull();
+
+    fireEvent.click(ledgerCard);
+
+    expect(onOpenDayLedger).toHaveBeenCalledTimes(1);
+    expect(
+      useEnergyMapStore.getState().userData.cardHintsSeen.logbookDailyLedger
+    ).toBe(true);
+    const anchor = ledgerCard.querySelector(
+      '[data-card-hint-anchor="logbookDailyLedger"]'
+    );
+    expect(anchor).toBeInTheDocument();
+    expect(
+      anchor.parentElement.querySelector('[data-testid="day-ledger-headline"]')
+    ).toHaveTextContent(/^1\s*day\s*logged$/);
+    await waitFor(() =>
+      expect(
+        ledgerCard.querySelector('[data-card-hint-footer="logbookDailyLedger"]')
+      ).toBeNull()
+    );
+  });
+
+  it('anchors the Daily Ledger chevron beside the No days yet state after the first tap', async () => {
+    seed({});
+    const onOpenDayLedger = vi.fn();
+    renderScreen({ onOpenDayLedger });
+
+    const ledgerCard = screen.getByRole('button', {
+      name: 'Daily Ledger. Open',
+    });
+    expect(
+      ledgerCard.querySelector('[data-card-hint-footer="logbookDailyLedger"]')
+    ).toHaveTextContent('Tap to open the ledger');
+
+    fireEvent.click(ledgerCard);
+
+    expect(onOpenDayLedger).toHaveBeenCalledTimes(1);
+    const anchor = ledgerCard.querySelector(
+      '[data-card-hint-anchor="logbookDailyLedger"]'
+    );
+    expect(anchor).toBeInTheDocument();
+    expect(anchor.parentElement).toHaveTextContent('No days yet');
+    await waitFor(() =>
+      expect(
+        ledgerCard.querySelector('[data-card-hint-footer="logbookDailyLedger"]')
+      ).toBeNull()
+    );
   });
 });

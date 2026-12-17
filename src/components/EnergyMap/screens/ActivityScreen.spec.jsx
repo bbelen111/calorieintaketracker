@@ -1,5 +1,11 @@
 import React from 'react';
-import { render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -691,5 +697,204 @@ describe('ActivityScreen', () => {
       screen.getByRole('button', { name: /Activity Calendar.*Open/i })
     );
     expect(onOpenActivityCalendar).toHaveBeenCalledTimes(2);
+  });
+
+  it('moves each activity hero chevron beside its title after the first tap and collapses the footer', async () => {
+    const user = userEvent.setup();
+    const onOpenWorkoutHub = vi.fn();
+    const onOpenCardioHub = vi.fn();
+    const onOpenStepsHub = vi.fn();
+    const onOpenStepTracker = vi.fn();
+    const onAddTrainingSession = vi.fn();
+
+    renderActivityScreen({
+      onOpenWorkoutHub,
+      onOpenCardioHub,
+      onOpenStepsHub,
+      onOpenStepTracker,
+      onAddTrainingSession,
+    });
+
+    const workoutCard = screen
+      .getByRole('heading', { name: 'Workouts' })
+      .closest('[role="button"]');
+    const stepsCard = screen
+      .getByRole('heading', { name: "Today's Steps" })
+      .closest('[role="button"]');
+    const cardioCard = screen
+      .getByRole('heading', { name: 'Cardio' })
+      .closest('[role="button"]');
+
+    for (const key of ['activitySteps', 'activityWorkout', 'activityCardio']) {
+      expect(
+        document.querySelector(`[data-card-hint-footer="${key}"]`)
+      ).toBeInTheDocument();
+      expect(
+        document.querySelector(`[data-card-hint-anchor="${key}"]`)
+      ).toBeNull();
+    }
+
+    // A nested Log button is not the card: it must not dismiss the hint.
+    await user.click(
+      within(workoutCard).getByRole('button', { name: 'Log workout' })
+    );
+    expect(onAddTrainingSession).toHaveBeenCalledTimes(1);
+    expect(onOpenWorkoutHub).not.toHaveBeenCalled();
+    expect(
+      useEnergyMapStore.getState().userData.cardHintsSeen.activityWorkout
+    ).toBeUndefined();
+    expect(
+      workoutCard.querySelector('[data-card-hint-anchor="activityWorkout"]')
+    ).toBeNull();
+
+    await user.click(within(workoutCard).getByText('Workouts'));
+
+    expect(onOpenWorkoutHub).toHaveBeenCalledTimes(1);
+    expect(
+      useEnergyMapStore.getState().userData.cardHintsSeen.activityWorkout
+    ).toBe(true);
+    const workoutAnchor = workoutCard.querySelector(
+      '[data-card-hint-anchor="activityWorkout"]'
+    );
+    expect(workoutAnchor).toBeInTheDocument();
+    expect(workoutAnchor.parentElement).toHaveTextContent('Workouts');
+    await waitFor(() =>
+      expect(
+        workoutCard.querySelector('[data-card-hint-footer="activityWorkout"]')
+      ).toBeNull()
+    );
+
+    await user.click(within(stepsCard).getByText("Today's Steps"));
+
+    expect(onOpenStepsHub).toHaveBeenCalledTimes(1);
+    const stepsAnchor = stepsCard.querySelector(
+      '[data-card-hint-anchor="activitySteps"]'
+    );
+    expect(stepsAnchor).toBeInTheDocument();
+    expect(stepsAnchor.previousElementSibling).toHaveTextContent(
+      "Today's Steps"
+    );
+    await waitFor(() =>
+      expect(
+        stepsCard.querySelector('[data-card-hint-footer="activitySteps"]')
+      ).toBeNull()
+    );
+
+    await user.click(within(cardioCard).getByText('Cardio'));
+
+    expect(onOpenCardioHub).toHaveBeenCalledTimes(1);
+    const cardioAnchor = cardioCard.querySelector(
+      '[data-card-hint-anchor="activityCardio"]'
+    );
+    expect(cardioAnchor).toBeInTheDocument();
+    expect(cardioAnchor.parentElement).toHaveTextContent('Cardio');
+    await waitFor(() =>
+      expect(
+        cardioCard.querySelector('[data-card-hint-footer="activityCardio"]')
+      ).toBeNull()
+    );
+  });
+
+  it('marks a hero hint seen from keyboard activation', () => {
+    const onOpenWorkoutHub = vi.fn();
+    renderActivityScreen({ onOpenWorkoutHub });
+
+    const workoutCard = screen
+      .getByRole('heading', { name: 'Workouts' })
+      .closest('[role="button"]');
+    fireEvent.keyDown(workoutCard, { key: 'Enter' });
+
+    expect(onOpenWorkoutHub).toHaveBeenCalledTimes(1);
+    expect(
+      useEnergyMapStore.getState().userData.cardHintsSeen.activityWorkout
+    ).toBe(true);
+    expect(
+      workoutCard.querySelector('[data-card-hint-anchor="activityWorkout"]')
+    ).toBeInTheDocument();
+  });
+
+  it('dismisses the steps hint on the connected activity card too', async () => {
+    const user = userEvent.setup();
+    const onOpenStepsHub = vi.fn();
+    renderActivityScreen({
+      healthConnectStatus: HealthConnectStatus.CONNECTED,
+      liveStepData: {
+        stepCount: 6482,
+        flightsClimbed: 8,
+        distanceMeters: 4720,
+        targetCalories: 2350,
+        breakdown: { total: 2650 },
+        difference: -300,
+        lastSynced: new Date(),
+        tefContext: { mode: 'target' },
+      },
+      isLiveStepsTarget: true,
+      onOpenStepsHub,
+    });
+
+    const stepsCard = screen
+      .getByRole('heading', { name: "Today's Steps" })
+      .closest('[role="button"]');
+
+    await user.click(within(stepsCard).getByText('65%'));
+
+    expect(onOpenStepsHub).toHaveBeenCalledTimes(1);
+    const anchor = stepsCard.querySelector(
+      '[data-card-hint-anchor="activitySteps"]'
+    );
+    expect(anchor).toBeInTheDocument();
+    expect(anchor.previousElementSibling).toHaveTextContent("Today's Steps");
+    await waitFor(() =>
+      expect(
+        stepsCard.querySelector('[data-card-hint-footer="activitySteps"]')
+      ).toBeNull()
+    );
+  });
+
+  it('dismisses the activity calendar hint and anchors its chevron beside the active-days headline', async () => {
+    const user = userEvent.setup();
+    const today = getTodayDateKey();
+    const onOpenActivityCalendar = vi.fn();
+
+    renderActivityScreen({
+      userData: {
+        ...initialStoreState.userData,
+        stepEntries: [{ date: today, steps: 10500 }],
+        stepGoal: 10000,
+      },
+      trainingSessions: [],
+      cardioSessions: [],
+      onOpenActivityCalendar,
+    });
+
+    const calendarCard = screen
+      .getByRole('heading', { name: 'Activity Calendar' })
+      .closest('.bg-surface');
+    expect(
+      calendarCard.querySelector('[data-card-hint-footer="activityCalendar"]')
+    ).toHaveTextContent('Tap to browse every day');
+
+    await user.click(
+      screen.getByRole('button', { name: /Activity Calendar.*Open/i })
+    );
+
+    expect(onOpenActivityCalendar).toHaveBeenCalledTimes(1);
+    expect(
+      useEnergyMapStore.getState().userData.cardHintsSeen.activityCalendar
+    ).toBe(true);
+    const anchor = calendarCard.querySelector(
+      '[data-card-hint-anchor="activityCalendar"]'
+    );
+    expect(anchor).toBeInTheDocument();
+    expect(
+      anchor.parentElement.querySelector(
+        '[data-testid="activity-calendar-headline"]'
+      )
+    ).not.toBeNull();
+    await waitFor(() =>
+      expect(
+        calendarCard.querySelector('[data-card-hint-footer="activityCalendar"]')
+      ).toBeNull()
+    );
   });
 });

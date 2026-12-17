@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -107,5 +107,58 @@ describe('RestingHeartRateCard', () => {
 
     await user.click(screen.getByText('Tap to open the tracker'));
     expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it('moves its chevron beside the bpm headline after the first tap and removes the footer', async () => {
+    const user = userEvent.setup();
+    const onOpen = vi.fn();
+    useEnergyMapStore
+      .getState()
+      .setManualRestingHeartRate(getTodayDateKey(), 58);
+    const { container } = render(<RestingHeartRateCard onOpen={onOpen} />);
+
+    expect(
+      container.querySelector('[data-card-hint-footer="insightsRestingHr"]')
+    ).toHaveTextContent('Trend after 7 readings — tap for details');
+    expect(
+      container.querySelector('[data-card-hint-anchor="insightsRestingHr"]')
+    ).toBeNull();
+
+    await user.click(screen.getByRole('button'));
+
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(
+      useEnergyMapStore.getState().userData.cardHintsSeen.insightsRestingHr
+    ).toBe(true);
+    const anchor = container.querySelector(
+      '[data-card-hint-anchor="insightsRestingHr"]'
+    );
+    expect(anchor).toBeInTheDocument();
+    expect(
+      anchor.parentElement.querySelector('[data-testid="resting-hr-headline"]')
+    ).toHaveTextContent('58bpm');
+    await waitFor(() =>
+      expect(
+        container.querySelector('[data-card-hint-footer="insightsRestingHr"]')
+      ).toBeNull()
+    );
+  });
+
+  it('moves the empty-state chevron into the header after the first tap', async () => {
+    const user = userEvent.setup();
+    const onOpen = vi.fn();
+    const { container } = render(<RestingHeartRateCard onOpen={onOpen} />);
+
+    await user.click(screen.getByText('Tap to open the tracker'));
+
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(
+      container.querySelector('[data-card-hint-anchor="insightsRestingHr"]')
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        container.querySelector('[data-card-hint-footer="insightsRestingHr"]')
+      ).toBeNull()
+    );
   });
 });

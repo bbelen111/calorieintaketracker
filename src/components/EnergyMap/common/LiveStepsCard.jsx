@@ -14,7 +14,9 @@ import {
   HealthConnectStatus,
   getHealthSourceName,
 } from '../../../constants/health/healthSources.js';
+import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints.js';
 import { useUnits } from '../../../hooks/useUnits';
+import { CardHintAnchor, CardHintFooter } from './CardHint';
 
 const formatLastSynced = (date) => {
   if (!date) return '';
@@ -179,6 +181,8 @@ export const LiveStepsCard = ({
   variant = 'default',
   className = 'mb-4',
   footerActionLabel = null,
+  hintSeen = false,
+  onHintSeen = null,
 }) => {
   const { energy, distance } = useUnits();
   const isActivityVariant = variant === 'activity';
@@ -207,10 +211,14 @@ export const LiveStepsCard = ({
     const steps = Math.max(0, Math.round(Number(fallbackStepCount) || 0));
     const stepBurn = Math.max(0, Math.round(Number(fallbackStepCalories) || 0));
     const stepDistanceKm = Math.max(0, Number(fallbackDistanceKm) || 0);
+    const handleFallbackActivate = () => {
+      onHintSeen?.();
+      onOpenStepTracker?.();
+    };
     const handleFallbackKeyDown = (event) => {
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
-        onOpenStepTracker?.();
+        handleFallbackActivate();
       }
     };
 
@@ -227,7 +235,7 @@ export const LiveStepsCard = ({
         <div
           role="button"
           tabIndex={0}
-          onClick={() => onOpenStepTracker?.()}
+          onClick={handleFallbackActivate}
           onKeyDown={handleFallbackKeyDown}
           className={`w-full bg-surface rounded-2xl p-5 border text-left md:hover:border-accent-green/40 transition-all focus-ring cursor-pointer active:scale-[0.99] shadow-lg activity-hero-card activity-hero-card-steps ${
             isTarget ? 'border-accent-blue/40' : 'border-border'
@@ -245,6 +253,12 @@ export const LiveStepsCard = ({
                   <h2 className="text-foreground font-bold text-lg leading-tight">
                     Today&apos;s Steps
                   </h2>
+                  <CardHintAnchor
+                    show={hintSeen}
+                    hintKey={CARD_HINT_KEYS.ACTIVITY_STEPS}
+                    size={14}
+                    gap={0}
+                  />
                   {isTarget && (
                     <span className="shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full border border-accent-blue/25 bg-accent-blue/10 text-accent-blue leading-none">
                       Active
@@ -312,7 +326,11 @@ export const LiveStepsCard = ({
             stepGoal={stepGoal}
           />
 
-          <div className="flex items-center justify-between mt-3 gap-2">
+          <CardHintFooter
+            show={!hintSeen}
+            hintKey={CARD_HINT_KEYS.ACTIVITY_STEPS}
+            className="flex items-center justify-between pt-3 gap-2"
+          >
             <span className="text-muted text-xs">
               View history &amp; log steps
             </span>
@@ -320,7 +338,7 @@ export const LiveStepsCard = ({
               <span>{footerActionLabel ?? 'Steps hub'}</span>
               <ChevronRight size={14} aria-hidden="true" />
             </span>
-          </div>
+          </CardHintFooter>
         </div>
       );
     }
@@ -594,10 +612,17 @@ export const LiveStepsCard = ({
         ? Math.round(Number(flightsClimbed))
         : 0;
 
+    const handleCardActivate = () => {
+      onHintSeen?.();
+      onOpenStepTracker?.();
+    };
     const handleCardKeyDown = (event) => {
+      if (event.target !== event.currentTarget) {
+        return;
+      }
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
-        onOpenStepTracker?.();
+        handleCardActivate();
       }
     };
 
@@ -635,7 +660,7 @@ export const LiveStepsCard = ({
         <div
           role="button"
           tabIndex={0}
-          onClick={() => onOpenStepTracker?.()}
+          onClick={handleCardActivate}
           onKeyDown={handleCardKeyDown}
           className={`w-full bg-surface rounded-2xl p-5 border text-left md:hover:border-accent-green/40 transition-all focus-ring cursor-pointer active:scale-[0.99] shadow-lg activity-hero-card activity-hero-card-steps ${
             isTarget ? 'border-accent-blue/40' : 'border-border'
@@ -653,6 +678,12 @@ export const LiveStepsCard = ({
                   <h2 className="text-foreground font-bold text-lg leading-tight">
                     Today&apos;s Steps
                   </h2>
+                  <CardHintAnchor
+                    show={hintSeen}
+                    hintKey={CARD_HINT_KEYS.ACTIVITY_STEPS}
+                    size={14}
+                    gap={0}
+                  />
                   <span
                     className="w-2 h-2 bg-accent-green rounded-full animate-pulse shrink-0"
                     title={syncStatusLabel}
@@ -725,7 +756,11 @@ export const LiveStepsCard = ({
             stepGoal={stepGoal}
           />
 
-          <div className="flex items-center justify-between mt-3 gap-2">
+          <CardHintFooter
+            show={!hintSeen}
+            hintKey={CARD_HINT_KEYS.ACTIVITY_STEPS}
+            className="flex items-center justify-between pt-3 gap-2"
+          >
             <span className="text-muted text-xs">
               View history &amp; log steps
             </span>
@@ -733,7 +768,7 @@ export const LiveStepsCard = ({
               <span>{footerActionLabel ?? 'Steps hub'}</span>
               <ChevronRight size={14} aria-hidden="true" />
             </span>
-          </div>
+          </CardHintFooter>
         </div>
       );
     }

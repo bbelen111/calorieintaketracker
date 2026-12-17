@@ -39,8 +39,11 @@ import {
 } from '../../../utils/visuals/trackerHelpers';
 import { getTodayDateKey } from '../../../utils/data/dateKeys';
 import { isMotionOff } from '../../../utils/visuals/motionPreference';
+import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints';
+import { useCardHint } from '../../../hooks/useCardHint';
 import { goals } from '../../../constants/goals/goals';
 import { DayBalanceStrip } from './DayBalanceStrip';
+import { CardHintAnchor, CardHintFooter } from './CardHint';
 
 // Goal colour (`goals[key].color`) -> its border, as the original card had it.
 const GOAL_BORDER_CLASS_BY_BG = {
@@ -155,6 +158,13 @@ const GoalTile = ({
   onClick,
 }) => {
   const Icon = goalConfig.icon;
+  const { isSeen: hintSeen, markSeen: markHintSeen } = useCardHint(
+    CARD_HINT_KEYS.HOME_GOAL
+  );
+  const handleClick = (event) => {
+    markHintSeen();
+    onClick?.(event);
+  };
   const borderClass =
     GOAL_BORDER_CLASS_BY_BG[goalConfig.color] ?? 'border-primary-foreground';
   const hasCalories = calorieSummary?.caloriesValue != null;
@@ -170,7 +180,7 @@ const GoalTile = ({
 
   return (
     <button
-      onClick={onClick}
+      onClick={handleClick}
       type="button"
       aria-label={`Goal: ${goalConfig.label}, ${ariaDetail}. Tap for breakdown`}
       className={`w-full rounded-2xl border-2 px-4 py-4 text-center text-primary-foreground shadow-md transition-all flex flex-col items-center justify-center ${goalConfig.color} ${borderClass} pressable-card focus-ring md:hover:brightness-105 active:scale-[0.99]`}
@@ -199,8 +209,16 @@ const GoalTile = ({
             <span className="text-4xl font-black leading-none tracking-tight tabular-nums">
               {calorieSummary.caloriesValue}
             </span>
-            <span className="text-sm font-bold opacity-95">
+            <span className="relative text-sm font-bold opacity-95">
               {calorieSummary.caloriesUnit}
+              <CardHintAnchor
+                show={hintSeen}
+                hintKey={CARD_HINT_KEYS.HOME_GOAL}
+                size={13}
+                gap={2}
+                iconClassName="text-primary-foreground/90"
+                className="absolute left-full top-1/2 -translate-y-1/2"
+              />
             </span>
           </div>
           {subtitleText && (
@@ -219,6 +237,13 @@ const GoalTile = ({
             <p className="font-bold text-base leading-tight">
               {goalConfig.label}
             </p>
+            <CardHintAnchor
+              show={hintSeen}
+              hintKey={CARD_HINT_KEYS.HOME_GOAL}
+              size={16}
+              gap={0}
+              iconClassName="text-primary-foreground/90"
+            />
             {dayInGoal != null && (
               <span
                 data-testid="goal-plan-day-badge"
@@ -238,10 +263,16 @@ const GoalTile = ({
           )}
         </>
       )}
-      <span className="mt-2 inline-flex items-center justify-center gap-0.5 text-xs font-medium opacity-90">
-        <span>Tap for breakdown</span>
-        <ChevronRight size={13} aria-hidden="true" />
-      </span>
+      <CardHintFooter
+        show={!hintSeen}
+        hintKey={CARD_HINT_KEYS.HOME_GOAL}
+        className="flex justify-center pt-2"
+      >
+        <span className="inline-flex items-center justify-center gap-0.5 text-xs font-medium opacity-90">
+          <span>Tap for breakdown</span>
+          <ChevronRight size={13} aria-hidden="true" />
+        </span>
+      </CardHintFooter>
     </button>
   );
 };

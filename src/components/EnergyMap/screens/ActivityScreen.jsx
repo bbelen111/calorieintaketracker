@@ -28,8 +28,11 @@ import {
   normalizeActivityHeroOrder,
 } from '../../../constants/activity/activityHeroes';
 import { HealthConnectStatus } from '../../../constants/health/healthSources';
+import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints';
+import { useCardHint } from '../../../hooks/useCardHint';
 import { LiveStepsCard } from '../common/LiveStepsCard';
 import { ActivityCalendarCard } from '../common/ActivityCalendarCard';
+import { CardHintAnchor, CardHintFooter } from '../common/CardHint';
 import {
   TabDrillContainer,
   TabHeaderAction,
@@ -216,6 +219,9 @@ const ActivityHeroList = memo(function ActivityHeroList({
   const resolvedCardioSessionsList = cardioSessions ?? store.cardioSessions;
   const resolvedTotalCardioBurn = totalCardioBurn ?? store.totalCardioBurn;
   const resolvedStepGoal = stepGoal ?? store.stepGoal;
+  const stepsHint = useCardHint(CARD_HINT_KEYS.ACTIVITY_STEPS);
+  const workoutHint = useCardHint(CARD_HINT_KEYS.ACTIVITY_WORKOUT);
+  const cardioHint = useCardHint(CARD_HINT_KEYS.ACTIVITY_CARDIO);
   const todayDateKey = getTodayDateKey();
   const epocEnabled = resolvedUserData?.epocEnabled ?? true;
   const windowDateKeys = useMemo(
@@ -452,6 +458,9 @@ const ActivityHeroList = memo(function ActivityHeroList({
   );
 
   const handleCardKeyDown = (event, action) => {
+    if (event.target !== event.currentTarget) {
+      return;
+    }
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       action?.();
@@ -487,6 +496,8 @@ const ActivityHeroList = memo(function ActivityHeroList({
             stepGoal={resolvedStepGoal}
             className="shadow-lg"
             footerActionLabel="Steps hub"
+            hintSeen={stepsHint.isSeen}
+            onHintSeen={stepsHint.markSeen}
           />
         );
 
@@ -505,8 +516,16 @@ const ActivityHeroList = memo(function ActivityHeroList({
             key={heroKey}
             role="button"
             tabIndex={0}
-            onClick={() => onOpenWorkoutHub?.()}
-            onKeyDown={(event) => handleCardKeyDown(event, onOpenWorkoutHub)}
+            onClick={() => {
+              workoutHint.markSeen();
+              onOpenWorkoutHub?.();
+            }}
+            onKeyDown={(event) =>
+              handleCardKeyDown(event, () => {
+                workoutHint.markSeen();
+                onOpenWorkoutHub?.();
+              })
+            }
             className="w-full bg-surface rounded-2xl p-5 border border-border shadow-lg text-left md:hover:border-accent-blue/40 transition-all focus-ring cursor-pointer active:scale-[0.99] activity-hero-card activity-hero-card-workout"
           >
             <div className="flex items-start justify-between gap-3 mb-4">
@@ -517,9 +536,16 @@ const ActivityHeroList = memo(function ActivityHeroList({
                   aria-hidden="true"
                 />
                 <div className="min-w-0">
-                  <h2 className="text-foreground font-bold text-lg leading-tight">
-                    Workouts
-                  </h2>
+                  <span className="inline-flex items-center">
+                    <h2 className="text-foreground font-bold text-lg leading-tight">
+                      Workouts
+                    </h2>
+                    <CardHintAnchor
+                      show={workoutHint.isSeen}
+                      hintKey={CARD_HINT_KEYS.ACTIVITY_WORKOUT}
+                      size={14}
+                    />
+                  </span>
                   <p className="text-muted text-sm truncate mt-0.5">
                     {hasSessions
                       ? `${todayTrainingSummary.count} session${todayTrainingSummary.count === 1 ? '' : 's'} · ${latestLabel}`
@@ -586,7 +612,11 @@ const ActivityHeroList = memo(function ActivityHeroList({
               accent="blue"
             />
 
-            <div className="flex items-center justify-between mt-3 gap-2">
+            <CardHintFooter
+              show={!workoutHint.isSeen}
+              hintKey={CARD_HINT_KEYS.ACTIVITY_WORKOUT}
+              className="flex items-center justify-between pt-3 gap-2"
+            >
               <span className="text-muted text-xs">
                 {resolvedTrainingSessions.length > 0
                   ? `${resolvedTrainingSessions.length} total logged`
@@ -596,7 +626,7 @@ const ActivityHeroList = memo(function ActivityHeroList({
                 <span>Workout hub</span>
                 <ChevronRight size={14} aria-hidden="true" />
               </span>
-            </div>
+            </CardHintFooter>
           </div>
         );
       }
@@ -616,8 +646,16 @@ const ActivityHeroList = memo(function ActivityHeroList({
             key={heroKey}
             role="button"
             tabIndex={0}
-            onClick={() => onOpenCardioHub?.()}
-            onKeyDown={(event) => handleCardKeyDown(event, onOpenCardioHub)}
+            onClick={() => {
+              cardioHint.markSeen();
+              onOpenCardioHub?.();
+            }}
+            onKeyDown={(event) =>
+              handleCardKeyDown(event, () => {
+                cardioHint.markSeen();
+                onOpenCardioHub?.();
+              })
+            }
             className="w-full bg-surface rounded-2xl p-5 border border-border shadow-lg text-left md:hover:border-accent-red/40 transition-all focus-ring cursor-pointer active:scale-[0.99] activity-hero-card activity-hero-card-cardio"
           >
             <div className="flex items-start justify-between gap-3 mb-4">
@@ -628,9 +666,16 @@ const ActivityHeroList = memo(function ActivityHeroList({
                   aria-hidden="true"
                 />
                 <div className="min-w-0">
-                  <h2 className="text-foreground font-bold text-lg leading-tight">
-                    Cardio
-                  </h2>
+                  <span className="inline-flex items-center">
+                    <h2 className="text-foreground font-bold text-lg leading-tight">
+                      Cardio
+                    </h2>
+                    <CardHintAnchor
+                      show={cardioHint.isSeen}
+                      hintKey={CARD_HINT_KEYS.ACTIVITY_CARDIO}
+                      size={14}
+                    />
+                  </span>
                   <p className="text-muted text-sm truncate mt-0.5">
                     {hasSessions
                       ? `${todayCardioSummary.count} session${todayCardioSummary.count === 1 ? '' : 's'} · ${latestLabel}`
@@ -697,7 +742,11 @@ const ActivityHeroList = memo(function ActivityHeroList({
               accent="red"
             />
 
-            <div className="flex items-center justify-between mt-3 gap-2">
+            <CardHintFooter
+              show={!cardioHint.isSeen}
+              hintKey={CARD_HINT_KEYS.ACTIVITY_CARDIO}
+              className="flex items-center justify-between pt-3 gap-2"
+            >
               <span className="text-muted text-xs">
                 {resolvedCardioSessionsList.length > 0
                   ? `${resolvedCardioSessionsList.length} total logged`
@@ -707,7 +756,7 @@ const ActivityHeroList = memo(function ActivityHeroList({
                 <span>Cardio hub</span>
                 <ChevronRight size={14} aria-hidden="true" />
               </span>
-            </div>
+            </CardHintFooter>
           </div>
         );
       }

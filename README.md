@@ -82,6 +82,7 @@ It ships as a single **React + Vite** bundle wrapped by **Capacitor** into nativ
 - **Step Sync** — Health Connect on Android, read-only HealthKit on iOS, through one hook (no step double-counting)
 - **Calorie-Target Step Estimates** — Optionally use the active Calorie Target's estimated steps in today's TDEE when tracked steps are unavailable, always labelled `Est.` and frozen into that day's snapshot
 - **Daily Ledger & Rolling Energy Balance** — Date-keyed snapshot analytics: a calendar ledger plus 3/7/14/28-day energy-balance rollups
+- **One-Time Card Hints** — Card footer prompts collapse after the card's first tap and the chevron moves beside the count, title or value; reset from Settings → Home & Tips → Tips
 - **Tracker Quick Date Picker** — Tap the month pill for an inline 6-week calendar with intake-progress rims, year jump and swipe month navigation; the full Calendar remains one tap away
 - **Goal Comparison** — A **Compare Goals** tab in the calorie breakdown computes every goal's target and weekly rate from the same live calculator
 - **Smart Local & Push Notifications** — On-device reminders that skip once logged (weigh-in, meals, steps, evening ledger, NEAT check-in), phase milestones, Smart AT unlock alert, weekly rolling-balance digest, EPOC refuel, unimported health workouts, live HR recording guard, quiet hours, plus optional anonymous remote announcements

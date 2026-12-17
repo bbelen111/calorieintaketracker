@@ -32,6 +32,9 @@ import {
   TabHeaderAction,
 } from '../common/TabDrillContainer';
 import { normalizeOnTargetTolerance } from '../../../constants/goals/onTarget';
+import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints';
+import { useCardHint } from '../../../hooks/useCardHint';
+import { CardHintAnchor, CardHintFooter } from '../common/CardHint';
 import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
 
@@ -246,6 +249,13 @@ const DayLedgerCard = memo(function DayLedgerCard({
   onOpenDayDetail,
 }) {
   const units = useUnits();
+  const { isSeen: hintSeen, markSeen: markHintSeen } = useCardHint(
+    CARD_HINT_KEYS.LOGBOOK_DAILY_LEDGER
+  );
+  const handleOpen = () => {
+    markHintSeen();
+    onOpen?.();
+  };
   const summary = useMemo(
     () =>
       buildDayLedgerCardSummary({
@@ -334,7 +344,7 @@ const DayLedgerCard = memo(function DayLedgerCard({
       <div className="p-5 md:p-6">
         <button
           type="button"
-          onClick={onOpen}
+          onClick={handleOpen}
           aria-label={
             hasData
               ? `Daily Ledger, ${trackedDays} ${trackedDays === 1 ? 'day' : 'days'} logged. Open`
@@ -352,7 +362,7 @@ const DayLedgerCard = memo(function DayLedgerCard({
               </h2>
               <p className="text-muted text-sm truncate">{subtitle}</p>
             </div>
-            <div className="shrink-0 text-right">
+            <div className="flex shrink-0 items-center justify-end">
               {hasData ? (
                 <LedgerHeadline
                   value={trackedDays.toLocaleString()}
@@ -361,6 +371,10 @@ const DayLedgerCard = memo(function DayLedgerCard({
               ) : (
                 <InsightStatus label="No days yet" />
               )}
+              <CardHintAnchor
+                show={hintSeen}
+                hintKey={CARD_HINT_KEYS.LOGBOOK_DAILY_LEDGER}
+              />
             </div>
           </div>
 
@@ -410,7 +424,11 @@ const DayLedgerCard = memo(function DayLedgerCard({
             </p>
           )}
 
-          <div className="mt-3 flex items-center justify-between">
+          <CardHintFooter
+            show={!hintSeen}
+            hintKey={CARD_HINT_KEYS.LOGBOOK_DAILY_LEDGER}
+            className="flex items-center justify-between pt-3"
+          >
             <span className="text-xs text-accent-blue/80">
               {hasData ? 'Tap to browse every day' : 'Tap to open the ledger'}
             </span>
@@ -418,7 +436,7 @@ const DayLedgerCard = memo(function DayLedgerCard({
               size={16}
               className="text-muted transition-colors md:group-hover:text-primary"
             />
-          </div>
+          </CardHintFooter>
         </button>
       </div>
 

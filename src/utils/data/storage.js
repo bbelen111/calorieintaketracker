@@ -31,6 +31,7 @@ import {
   DEFAULT_HERO_TILE_RIGHT_METRIC,
   readHeroSlots,
 } from '../../constants/appearance/heroAction.js';
+import { normalizeCardHintsSeen } from '../../constants/onboarding/cardHints.js';
 import {
   DEFAULT_ON_TARGET_TOLERANCE_KCAL,
   normalizeOnTargetTolerance,
@@ -1538,6 +1539,8 @@ export const getDefaultEnergyMapData = () => ({
   hasSeenSwipeHint: false,
   hasSeenMacroHint: false,
   hasSeenPinHint: false,
+  // Per-card one-time footer hints (key -> true once the card has been opened).
+  cardHintsSeen: {},
   calendarViewTab: DEFAULT_CALENDAR_VIEW_TAB,
   phaseGoalCalorieDelta: null,
   phaseGoalCalorieDeltaSourcePhaseId: null,
@@ -1859,6 +1862,7 @@ function mergeWithDefaults(data) {
     dismissedGoalNudge: normalizeDismissedGoalNudge(
       normalizedInput.dismissedGoalNudge
     ),
+    cardHintsSeen: normalizeCardHintsSeen(normalizedInput.cardHintsSeen),
     // The three Home slots are settled together so a corrupt or hand-edited
     // profile can never load with one metric in two slots. Body Fat is NOT
     // dropped here (tracking may be switched back on); Home steps it aside at

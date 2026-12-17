@@ -734,6 +734,44 @@ describe('SettingsModal segmented navigation', () => {
     expect(disabledButton).toHaveTextContent('All pending');
   });
 
+  it('lets all seen card hints be shown again from a separate row on Home & Tips and disables when none are seen', async () => {
+    const user = userEvent.setup();
+    const onFieldChange = vi.fn();
+    const { unmount } = render(
+      <SettingsHarness
+        onFieldChange={onFieldChange}
+        userData={createUserData({
+          cardHintsSeen: { activityCardio: true, homeGoal: true },
+        })}
+      />
+    );
+    await user.click(screen.getByRole('button', { name: 'Open Home & Tips' }));
+    const resetButton = screen.getByRole('button', {
+      name: 'Show all card hints again',
+    });
+    expect(resetButton).toBeEnabled();
+    expect(resetButton).toHaveTextContent('Card hints');
+    expect(resetButton).toHaveTextContent('Show all again');
+
+    await user.click(resetButton);
+    expect(onFieldChange).toHaveBeenCalledTimes(1);
+    expect(onFieldChange).toHaveBeenCalledWith('cardHintsSeen', {});
+    unmount();
+
+    render(
+      <SettingsHarness
+        onFieldChange={onFieldChange}
+        userData={createUserData({ cardHintsSeen: {} })}
+      />
+    );
+    await user.click(screen.getByRole('button', { name: 'Open Home & Tips' }));
+    const disabledButton = screen.getByRole('button', {
+      name: 'Show all card hints again',
+    });
+    expect(disabledButton).toBeDisabled();
+    expect(disabledButton).toHaveTextContent('All pending');
+  });
+
   it('toggles the Home goal card phase prompt from Home & Tips', async () => {
     const user = userEvent.setup();
     const onFieldChange = vi.fn();

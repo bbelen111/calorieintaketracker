@@ -363,6 +363,10 @@ The Tracker header card is cut by a 10px-deep concave notch that slides under th
 
 Calendar day cells carry **progress, not verdicts**: intake fill is a 2px `HeroProgressOutline` (blue accent family) drawn inside a `border-0` cell with a concentric radius, sized from the saved target for finished days and the live target for today. Under / on-target / over is communicated only in the day-preview card, so the calendar never collides with the Daily Ledger's balance-kind palette. Future dates are disabled and dimmed.
 
+### One-Time Card Hints
+
+Card footer prompts (`Tap to open…`, `Workout hub ›`, `Tap for breakdown`, etc.) are one-time affordances, never permanent chrome. Before a card's first tap, the hint row sits at its bottom with a trailing chevron. After the tap, the row collapses (height + fade, 240ms ease) and the chevron relocates inline beside the value or title the hint pointed at: Activity hero titles, `x active days`, Weight/Body Fat values, `x bpm`, the Adaptive Thermogenesis correction/`Off` chip, Rolling Energy Balance's signed balance, `x days logged`, and the small `kcal` unit on the Home Goal tile. The Goal tile's chevron is out of flow so the big calorie number + unit stay centred exactly where they were. Reduced/off motion swaps immediately. This is one shared system (`CardHintFooter` / `CardHintAnchor`), reset under Settings → Home & Tips → Tips → Card hints.
+
 ### Expenditure Segment Bar (signature)
 
 Home's activity burn bar is the system's one multi-colour data mark: a `h-2` fully rounded run of segments (0.5rem — ~7px on a phone) with a 2px gap, each segment filled by its own accent (steps green, training blue, cardio red, NEAT purple), widths proportional to their share of activity burn. The legend below pairs a 16px accent icon with a muted label and a bold accent value. NEAT, when overridden for the day, switches from purple to green and gains an underline plus a 12px chevron — an affordance, not a colour cue alone.

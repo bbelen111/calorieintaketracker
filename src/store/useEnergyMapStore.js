@@ -94,6 +94,11 @@ import {
   getHeroAvailability,
   readHeroSlots,
 } from '../constants/appearance/heroAction.js';
+import {
+  areCardHintsSeenEqual,
+  isCardHintKey,
+  normalizeCardHintsSeen,
+} from '../constants/onboarding/cardHints.js';
 
 const HERO_FIELD_TO_SLOT = Object.fromEntries(
   Object.entries(HERO_SLOT_FIELDS).map(([slot, field]) => [field, slot])
@@ -880,6 +885,13 @@ export const useEnergyMapStore = createWithEqualityFn(
           return next === prev.onTargetToleranceKcal
             ? prev
             : { ...prev, onTargetToleranceKcal: next };
+        }
+
+        if (field === 'cardHintsSeen') {
+          const next = normalizeCardHintsSeen(value);
+          return areCardHintsSeenEqual(prev.cardHintsSeen, next)
+            ? prev
+            : { ...prev, cardHintsSeen: next };
         }
 
         if (field === 'screenOrder') {
@@ -1819,6 +1831,22 @@ export const useEnergyMapStore = createWithEqualityFn(
           return prev;
         }
         return { ...prev, hasSeenPinHint: true };
+      });
+    },
+
+    markCardHintSeen: (hintKey) => {
+      if (!isCardHintKey(hintKey)) {
+        return;
+      }
+      updateUserData(set, get, (prev) => {
+        const seen = normalizeCardHintsSeen(prev.cardHintsSeen);
+        if (seen[hintKey] === true) {
+          return prev;
+        }
+        return {
+          ...prev,
+          cardHintsSeen: { ...seen, [hintKey]: true },
+        };
       });
     },
 

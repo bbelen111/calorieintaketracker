@@ -49,8 +49,11 @@ import {
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
 import { RestingHeartRateCard } from '../common/RestingHeartRateCard';
 import { isHeartRateTrackingEnabled } from '../../../constants/health/heartRate';
+import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints';
+import { useCardHint } from '../../../hooks/useCardHint';
 import { InsightHeadline, InsightStatus } from '../common/InsightHeadline';
 import { CardStatMetric, CardStatSplit } from '../common/CardStatSplit';
+import { CardHintAnchor, CardHintFooter } from '../common/CardHint';
 import { useUnits } from '../../../hooks/useUnits';
 
 // The smart mode's observed rate is a plain kg figure; other units convert it.
@@ -63,6 +66,9 @@ const formatObservedRateValue = (kgPerWeek, bodyWeight) =>
 
 function AdaptiveCorrectionSection({ result, mode, goalDurationDays, onOpen }) {
   const units = useUnits();
+  const { isSeen: hintSeen, markSeen: markHintSeen } = useCardHint(
+    CARD_HINT_KEYS.INSIGHTS_ADAPTIVE_THERMOGENESIS
+  );
   const insufficientData = Boolean(result?.insufficientData);
   const correction = Number(result?.correction ?? 0);
   const active = Boolean(result?.active);
@@ -213,10 +219,15 @@ function AdaptiveCorrectionSection({ result, mode, goalDurationDays, onOpen }) {
     />
   );
 
+  const handleOpen = () => {
+    markHintSeen();
+    onOpen?.();
+  };
+
   return (
     <button
       type="button"
-      onClick={onOpen}
+      onClick={handleOpen}
       className="w-full text-left rounded-xl transition-all group pressable-card focus-ring"
     >
       <div className="flex items-center gap-3">
@@ -230,15 +241,21 @@ function AdaptiveCorrectionSection({ result, mode, goalDurationDays, onOpen }) {
           <p className="text-muted text-sm truncate">{subtitle}</p>
         </div>
         <div className="shrink-0 text-right">
-          {hasCorrection ? (
-            <InsightHeadline
-              value={headline}
-              unit={`${units.energy.unit}/day`}
-              valueClass={accent}
+          <span className="flex items-center justify-end">
+            {hasCorrection ? (
+              <InsightHeadline
+                value={headline}
+                unit={`${units.energy.unit}/day`}
+                valueClass={accent}
+              />
+            ) : (
+              <InsightStatus label={headline} />
+            )}
+            <CardHintAnchor
+              show={hintSeen}
+              hintKey={CARD_HINT_KEYS.INSIGHTS_ADAPTIVE_THERMOGENESIS}
             />
-          ) : (
-            <InsightStatus label={headline} />
-          )}
+          </span>
           {active && (
             <span className="mt-1 block text-[11px] text-muted">
               applied to target
@@ -253,17 +270,24 @@ function AdaptiveCorrectionSection({ result, mode, goalDurationDays, onOpen }) {
         right={renderStat(stats[1])}
       />
 
-      <div className="mt-3.5 flex items-center justify-between">
+      <CardHintFooter
+        show={!hintSeen}
+        hintKey={CARD_HINT_KEYS.INSIGHTS_ADAPTIVE_THERMOGENESIS}
+        className="flex items-center justify-between pt-3.5"
+      >
         <span className="text-xs text-accent-blue/80">
           Tap to view the full breakdown
         </span>
         <ChevronRight size={16} className="text-muted" />
-      </div>
+      </CardHintFooter>
     </button>
   );
 }
 function RollingBalancePreviewSection({ summary, onOpen }) {
   const units = useUnits();
+  const { isSeen: hintSeen, markSeen: markHintSeen } = useCardHint(
+    CARD_HINT_KEYS.INSIGHTS_ROLLING_BALANCE
+  );
   const hasData = Boolean(summary?.hasData);
   const rolling = summary?.rollingBalance ?? 0;
   const kind = hasData ? getDailyBalanceKind(rolling) : null;
@@ -280,10 +304,15 @@ function RollingBalancePreviewSection({ summary, onOpen }) {
     ? 'Log calories to track a rolling balance'
     : `7-day balance · ${summary.trackedDays} of ${summary.windowDays} days tracked`;
 
+  const handleOpen = () => {
+    markHintSeen();
+    onOpen?.();
+  };
+
   return (
     <button
       type="button"
-      onClick={onOpen}
+      onClick={handleOpen}
       className="w-full text-left rounded-xl transition-all group pressable-card focus-ring"
     >
       <div className="flex items-center gap-3">
@@ -297,13 +326,19 @@ function RollingBalancePreviewSection({ summary, onOpen }) {
           <p className="text-muted text-sm truncate">{subtitle}</p>
         </div>
         <div className="shrink-0 text-right">
-          {hasData ? (
-            <span className={`block text-md font-bold ${accent}`}>
-              {headline}
-            </span>
-          ) : (
-            <InsightStatus label="No data" />
-          )}
+          <span className="flex items-center justify-end">
+            {hasData ? (
+              <span className={`block text-md font-bold ${accent}`}>
+                {headline}
+              </span>
+            ) : (
+              <InsightStatus label="No data" />
+            )}
+            <CardHintAnchor
+              show={hintSeen}
+              hintKey={CARD_HINT_KEYS.INSIGHTS_ROLLING_BALANCE}
+            />
+          </span>
           {hasData && (
             <span className="text-[11px] text-muted">
               avg{' '}
@@ -317,7 +352,11 @@ function RollingBalancePreviewSection({ summary, onOpen }) {
         </div>
       </div>
 
-      <div className="mt-3 flex items-center justify-between">
+      <CardHintFooter
+        show={!hintSeen}
+        hintKey={CARD_HINT_KEYS.INSIGHTS_ROLLING_BALANCE}
+        className="flex items-center justify-between pt-3"
+      >
         <span className="text-xs text-accent-blue/80">
           {hasData
             ? summary.insufficientData
@@ -326,7 +365,7 @@ function RollingBalancePreviewSection({ summary, onOpen }) {
             : 'Tap to learn more'}
         </span>
         <ChevronRight size={16} className="text-muted" />
-      </div>
+      </CardHintFooter>
     </button>
   );
 }
@@ -408,6 +447,7 @@ const ALIGNMENT_BADGE_MAP = {
 function MeasurementTrendSection({
   icon: Icon,
   title,
+  hintKey,
   emptyTitle,
   emptyDescription,
   footerLabel,
@@ -431,11 +471,17 @@ function MeasurementTrendSection({
   const gradientId = `${gradientIdPrefix}SparklineGradient`;
   const strokeId = `${gradientIdPrefix}SparklineStroke`;
   const showHeadline = entryCount > 0 && headlineValue != null;
+  const { isSeen: hintSeen, markSeen: markHintSeen } = useCardHint(hintKey);
+
+  const handleOpen = () => {
+    markHintSeen();
+    onOpen?.();
+  };
 
   return (
     <button
       type="button"
-      onClick={onOpen}
+      onClick={handleOpen}
       className="w-full text-left rounded-xl transition-all group pressable-card focus-ring"
     >
       <div className="flex items-center gap-3">
@@ -462,7 +508,7 @@ function MeasurementTrendSection({
             )}
           </p>
         </div>
-        <div className="shrink-0 text-right">
+        <div className="flex shrink-0 items-center justify-end">
           {showHeadline ? (
             <InsightHeadline
               testId={headlineTestId}
@@ -472,6 +518,7 @@ function MeasurementTrendSection({
           ) : (
             <InsightStatus label="No data" />
           )}
+          <CardHintAnchor show={hintSeen} hintKey={hintKey} />
         </div>
       </div>
 
@@ -576,10 +623,14 @@ function MeasurementTrendSection({
         <p className="mt-3 text-muted text-sm">{trendHint}</p>
       )}
 
-      <div className="mt-3.5 flex items-center justify-between">
+      <CardHintFooter
+        show={!hintSeen}
+        hintKey={hintKey}
+        className="flex items-center justify-between pt-3.5"
+      >
         <span className="text-xs text-accent-blue/80">{footerLabel}</span>
         <ChevronRight size={16} className="text-muted" />
-      </div>
+      </CardHintFooter>
     </button>
   );
 }
@@ -937,6 +988,7 @@ export const InsightsScreen = memo(function InsightsScreen({
           <MeasurementTrendSection
             icon={Scale}
             title="Weight"
+            hintKey={CARD_HINT_KEYS.INSIGHTS_WEIGHT}
             emptyTitle="No weigh-ins yet"
             emptyDescription="Log your weight to track a 7-day trend and see how it compares with your goal."
             footerLabel="Tap to open weight tracker"
@@ -964,6 +1016,7 @@ export const InsightsScreen = memo(function InsightsScreen({
             <MeasurementTrendSection
               icon={Percent}
               title="Body Fat"
+              hintKey={CARD_HINT_KEYS.INSIGHTS_BODY_FAT}
               emptyTitle="No body fat readings yet"
               emptyDescription="Log your body fat percentage to track a 7-day trend and see how it compares with your goal."
               footerLabel="Tap to open body fat tracker"
