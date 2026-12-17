@@ -198,6 +198,26 @@ describe('TrackerScreen card header day', () => {
     expect(subtitle()).toHaveTextContent(/^Mon, Nov 24, 2025$/);
   });
 
+  it('offers an underlined blue Today return badge beside the date on another day', () => {
+    const props = dayProps('2026-11-24');
+    renderScreen(props);
+
+    const jump = screen.getByTestId('tracker-jump-to-today');
+    expect(jump.tagName).toBe('BUTTON');
+    expect(jump).toHaveTextContent('↩ Today');
+    expect(jump).toHaveClass('text-accent-blue', 'underline');
+    expect(within(jump).queryByTestId('tracker-today-dot')).toBeNull();
+
+    fireEvent.click(jump);
+    expect(props.onSelectedDateChange).toHaveBeenCalledWith('2026-11-27');
+  });
+
+  it('hides the Today return badge while today is shown', () => {
+    renderScreen(dayProps('2026-11-27'));
+
+    expect(screen.queryByTestId('tracker-jump-to-today')).toBeNull();
+  });
+
   it('swaps the badge text and tone when the selected day changes', async () => {
     const view = renderScreen(dayProps('2026-11-27'));
 

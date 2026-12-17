@@ -328,6 +328,9 @@ export const TrackerScreen = memo(function TrackerScreen({
   const [pendingFoodDelete, setPendingFoodDelete] = useState(null);
   const [pendingMealDelete, setPendingMealDelete] = useState(null);
   const todayKey = getTodayDate();
+  const handleJumpToToday = useCallback(() => {
+    handleQuickDateSelect(todayKey);
+  }, [handleQuickDateSelect, todayKey]);
   const todayWeekStartKey = toDateKey(getWeekStartDate(todayKey));
   const weekStartKey = useMemo(() => {
     const start = getWeekStartDate(selectedDate);
@@ -1059,23 +1062,35 @@ export const TrackerScreen = memo(function TrackerScreen({
               <h2 className="text-foreground text-lg font-extrabold leading-tight">
                 Total {units.energy.noun}
               </h2>
-              <span
-                className={`mt-1 inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${
-                  isViewingToday
-                    ? 'border-accent-blue/20 bg-accent-blue/10 text-accent-blue'
-                    : 'border-border/60 bg-surface-highlight/60 text-muted'
-                }`}
-                data-testid="tracker-intake-day"
-              >
-                {isViewingToday && (
-                  <span
-                    aria-hidden="true"
-                    data-testid="tracker-today-dot"
-                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent-blue animate-pulse"
-                  />
+              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${
+                    isViewingToday
+                      ? 'border-accent-blue/20 bg-accent-blue/10 text-accent-blue'
+                      : 'border-border/60 bg-surface-highlight/60 text-muted'
+                  }`}
+                  data-testid="tracker-intake-day"
+                >
+                  {isViewingToday && (
+                    <span
+                      aria-hidden="true"
+                      data-testid="tracker-today-dot"
+                      className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent-blue animate-pulse"
+                    />
+                  )}
+                  {isViewingToday ? 'Today’s intake' : shownDayLabel}
+                </span>
+                {!isViewingToday && (
+                  <button
+                    type="button"
+                    onClick={handleJumpToToday}
+                    className="inline-flex items-center rounded-full border border-accent-blue/20 bg-accent-blue/10 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-accent-blue underline underline-offset-2 pressable-inline focus-ring"
+                    data-testid="tracker-jump-to-today"
+                  >
+                    ↩ Today
+                  </button>
                 )}
-                {isViewingToday ? 'Today’s intake' : shownDayLabel}
-              </span>
+              </div>
             </div>
           </div>
           <div className="ml-auto text-right">
