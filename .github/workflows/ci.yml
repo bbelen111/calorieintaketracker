@@ -115,7 +115,21 @@ jobs:
             exit 1
           fi
 
-          echo "Build output verified: dist/index.html + expected vendor chunks."
+          # Release builds must never ship Developer tools (Settings -> Developer).
+          # The build gates on DEV_TOOLS_* (normal build off; QA builds opt in
+          # with VITE_DEV_TOOLS=true) and vite.config.js prunes unreferenced
+          # src/dev-only chunks. Fail loudly if either regresses.
+          if compgen -G "dist/assets/DeveloperSettingsSection-*" >/dev/null || \
+             compgen -G "dist/assets/diagnostics-*" >/dev/null; then
+            echo "::error::Developer tools chunk leaked into the release build"
+            exit 1
+          fi
+          if grep -Rqs "Dev runtime started" dist/assets; then
+            echo "::error::Developer tools runtime leaked into the release build"
+            exit 1
+          fi
+
+          echo "Build output verified: dist/index.html + expected vendor chunks, no dev tools chunks."
 
       # Deliberately `cap copy` (web assets + config only) rather than `cap sync`:
       # sync also runs the Gradle update step, which needs the Android SDK and

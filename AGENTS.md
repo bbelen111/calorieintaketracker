@@ -1798,6 +1798,15 @@ src/
 
 ---
 
+## In-App Developer Tools (dev-only)
+
+An in-app QA/dev cockpit lives at **Settings -> Developer** — a dedicated `SettingsModal` page (not a separate modal). `src/dev/devToolsFlag.js` owns two compile-time gates: `DEV_TOOLS_ENABLED` (auto-on in the Vite dev server, off in Vitest, opt-in for QA builds via `VITE_DEV_TOOLS=true`, off in normal production) and `DEV_TOOLS_COMPILED` (false in normal production, so the lazy `DeveloperSettingsSection` import is dropped). `SettingsModal` only adds the hub category / renders the lazy section behind that gate; `EnergyMapCalculator` passes dev-only `devActions` (screen/date navigation + modal launchers) when enabled; `App.jsx` dynamically imports `src/dev/runtime.js` (network fetch wrapper, error capture, store update counter, diagnostics).
+
+- `DeveloperSettingsSection.jsx` hosts tabs whose panels live in `src/dev/panels/`: Data (quick add + deterministic bulk generate up to thousands of entries; pure `dataGenerator.js`), Scenarios (`scenarios.js`), State, Time (`clock.js` session-only Date shim), Storage (`storageTools.js` inspect/flush/reset/fixtures/wipe), Network (`network.js`), Launcher, Notify, Playground, Diagnostics (`diagnostics.js`).
+- Dev state stays out of `userData` (in-memory backup/clock/network/log; fixture text). Destructive actions save an in-memory backup first (`devBackup.js`) and go through `importUserData`; a failed apply restores the previous backup instead of consuming the slot, and Undo restores the current one. `devApply.js` owns apply/undo/reset/scenario/phase + snapshot backfill via `upsertDailySnapshots` (snapshot rebuilds do not evict an existing backup). Mutations use canonical store actions; never raw state writes.
+- Release guard: `vite.config.js`'s `pruneDevToolsPlugin` checks there is no live reference (static import or chunk name in emitted code) before dropping `src/dev/**`-only chunks when `VITE_DEV_TOOLS !== 'true'`; dead `dynamicImports` metadata from folded-out `import()` calls is expected and ignored. CI's build-output step asserts no `DeveloperSettingsSection-*`/`diagnostics-*` chunk and no `"Dev runtime started"` marker in a default build. Never add dev fields to `userData` or enable the flag for release builds.
+- Tests: `tests/dev/*.test.js` (generator determinism/bounds/shape, scenarios, clock shim, network wrapper) and `src/dev/DeveloperSettingsSection.spec.jsx` (Settings gating + page nav, quick add, bulk add + undo, scenario + phase, launcher/time/network/state/playground panels).
+
 ## Development Workflow
 
 ```powershell

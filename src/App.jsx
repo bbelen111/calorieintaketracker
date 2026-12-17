@@ -12,6 +12,7 @@ import {
   prefersReducedMotion,
   setMotionMode,
 } from './utils/visuals/motionPreference';
+import { DEV_TOOLS_ENABLED } from './dev/devToolsFlag';
 
 const THEME_CLASSES = [
   'theme-light',
@@ -45,6 +46,27 @@ const App = () => {
   // modal is open; the hook is a module-scoped singleton, so consumers that call
   // it again (ScreenTabs) share this one subscription.
   useKeyboardVisible();
+
+  // Dev-only runtime (network lab fetch wrapper, error capture, store update
+  // counter). The flag is a compile-time constant: a normal production build
+  // folds this branch away and emits no dev chunk.
+  useEffect(() => {
+    if (!DEV_TOOLS_ENABLED) return undefined;
+    let cancelled = false;
+    let cleanup = null;
+    import('./dev/runtime')
+      .then((module) => {
+        if (cancelled) return;
+        cleanup = module.startDevRuntime?.() ?? null;
+      })
+      .catch(() => {
+        // Dev runtime failure must never block the app.
+      });
+    return () => {
+      cancelled = true;
+      cleanup?.();
+    };
+  }, []);
 
   // True once the first theme has been applied, so only a *change* (the user
   // picking a theme in Settings) cross-fades - the initial paint never does.

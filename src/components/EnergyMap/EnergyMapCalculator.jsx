@@ -52,7 +52,11 @@ import {
   resolveClosestStepRange,
   resolveStepInputForDate,
 } from '../../utils/calculations/steps';
-import { getSettingsParentPage } from '../../utils/settings/settingsNavigation';
+import {
+  getSettingsParentPage,
+  SETTINGS_HOME_PAGE,
+} from '../../utils/settings/settingsNavigation';
+import { DEV_TOOLS_ENABLED } from '../../dev/devToolsFlag';
 import {
   ScreenTabs,
   SCREEN_TABS_BOTTOM_CLEARANCE_PX,
@@ -6734,6 +6738,43 @@ export const EnergyMapCalculator = () => {
             isGoalLocked={isGoalLockedByActivePhase}
             bmr={bmr}
             stepSync={healthConnect}
+            devToolsEnabled={DEV_TOOLS_ENABLED}
+            devActions={
+              DEV_TOOLS_ENABLED
+                ? {
+                    goToScreen: (screenKey) => {
+                      const targetIndex = screenOrder.indexOf(screenKey);
+                      if (targetIndex < 0) return;
+                      setSettingsPage(SETTINGS_HOME_PAGE);
+                      settingsModal.requestClose();
+                      goToScreen(targetIndex);
+                    },
+                    setSelectedDate: (dateKey) => {
+                      const normalized = normalizeDateKey(dateKey);
+                      if (!normalized) return;
+                      setSettingsPage(SETTINGS_HOME_PAGE);
+                      settingsModal.requestClose();
+                      setTrackerSelectedDate(normalized);
+                      goToScreen(trackerIndex);
+                    },
+                    modalOpeners: {
+                      weightTracker: openWeightTracker,
+                      bodyFatTracker: openBodyFatTracker,
+                      stepTracker: openStepTracker,
+                      goal: openGoalModal,
+                      macroPicker: openMacroPickerModal,
+                      heartRateTracker: openHeartRateTracker,
+                      phaseCreation: openPhaseCreationModal,
+                      notifications: openNotificationsModal,
+                      calendar: openTrackerCalendar,
+                      mealEntryFlow: startMealEntryFlow,
+                      dailyNeatOverride: openDailyNeatOverrideModal,
+                      adaptiveThermogenesis: adaptiveThermogenesisModal.open,
+                      rollingEnergyBalance: rollingEnergyBalanceModal.open,
+                    },
+                  }
+                : null
+            }
             actions={{
               onFieldChange: handleUserDataChange,
               openers: {

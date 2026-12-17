@@ -187,3 +187,24 @@ export const deleteHistoryDocumentsFromDexie = async (documentIds = []) => {
     return false;
   }
 };
+
+/**
+ * Deletes the whole history database (Developer tools "wipe all storage"
+ * only). Dexie's `delete()` closes this module's open connection itself before
+ * deleting, so the singleton can be cleared safely for a later reopen.
+ */
+export const deleteHistoryDatabase = async () => {
+  const db = getDatabase();
+  if (!db) {
+    return false;
+  }
+
+  try {
+    await db.delete();
+    dbInstance = null;
+    return true;
+  } catch (error) {
+    console.warn('Failed to delete history database from Dexie', error);
+    return false;
+  }
+};

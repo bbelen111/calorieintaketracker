@@ -1,4 +1,6 @@
 import React, {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -45,7 +47,12 @@ import {
   PanelBottom,
   Settings2,
   Lock,
+  Wrench,
 } from 'lucide-react';
+import {
+  DEV_TOOLS_COMPILED,
+  DEV_TOOLS_ENABLED,
+} from '../../../../dev/devToolsFlag';
 import { NavigationSettingsSection } from './NavigationSettingsSection';
 import { UnitsSettingsSection } from './UnitsSettingsSection';
 import { useUnits } from '../../../../hooks/useUnits';
@@ -222,6 +229,23 @@ const BackdropSwatch = ({ styleKey }) => (
   />
 );
 
+// Dev-only Developer page. `DEV_TOOLS_COMPILED` is a compile-time constant:
+// false in a normal production build, so Rollup drops the dynamic import and no
+// dev chunk is emitted. True in dev/tests/QA builds (`VITE_DEV_TOOLS=true`).
+const DeveloperSettingsSection = DEV_TOOLS_COMPILED
+  ? lazy(() =>
+      import('../../../../dev/DeveloperSettingsSection').then((module) => ({
+        default: module.DeveloperSettingsSection,
+      }))
+    )
+  : null;
+
+const DEVELOPER_SETTINGS_PAGE = {
+  id: 'developer',
+  title: 'Developer',
+  icon: Wrench,
+};
+
 const SETTINGS_PAGES = [
   {
     id: 'profile',
@@ -274,6 +298,13 @@ const SETTINGS_PAGES = [
     icon: Plug,
   },
 ];
+
+// Compile-time: a release build (DEV_TOOLS_COMPILED false) drops the Developer
+// page entry entirely, so no title/icon remnant ships. Dev/tests/QA builds can
+// still show it via the `devToolsEnabled` prop.
+const SETTINGS_PAGES_WITH_DEV = DEV_TOOLS_COMPILED
+  ? [...SETTINGS_PAGES, DEVELOPER_SETTINGS_PAGE]
+  : SETTINGS_PAGES;
 
 const defaultPresetKeys = { training: 'default', rest: 'default' };
 
@@ -408,7 +439,12 @@ export const SettingsModal = ({
   onCancel,
   stepSync = null,
   actions,
+  devToolsEnabled,
+  devActions = null,
 }) => {
+  const showDevTools =
+    typeof devToolsEnabled === 'boolean' ? devToolsEnabled : DEV_TOOLS_ENABLED;
+  const settingsPages = showDevTools ? SETTINGS_PAGES_WITH_DEV : SETTINGS_PAGES;
   const store = useEnergyMapStore(
     (state) => ({
       userData: state.userData,
@@ -666,7 +702,7 @@ export const SettingsModal = ({
   const activeSlotPicker = parseHomeSlotPickerPage(currentPage);
   const headerTitle = activeSlotPicker
     ? 'Choose a metric'
-    : (SETTINGS_PAGES.find((page) => page.id === currentPage)?.title ??
+    : (settingsPages.find((page) => page.id === currentPage)?.title ??
       'Settings');
 
   return (
@@ -679,6 +715,7 @@ export const SettingsModal = ({
       {currentPage === SETTINGS_HOME_PAGE ? (
         <SettingsHome
           onOpenPage={handleOpenPage}
+          pages={settingsPages}
           animateIn={navTrack.hasNavigated}
         />
       ) : (
@@ -754,20 +791,26 @@ export const SettingsModal = ({
           }
           heartRateOpeners={resolvedActions.openers}
           stepSync={stepSync}
+          showDevTools={showDevTools}
+          devActions={devActions}
         />
       )}
     </FullscreenModalFrame>
   );
 };
 
-const SettingsHome = ({ onOpenPage, animateIn = false }) => (
+const SettingsHome = ({
+  onOpenPage,
+  pages = SETTINGS_PAGES,
+  animateIn = false,
+}) => (
   <nav
     aria-label="Settings categories"
     className={`mx-auto w-full max-w-3xl space-y-2 p-4 md:p-6 ${
       animateIn ? 'settings-hub-enter' : ''
     }`}
   >
-    {SETTINGS_PAGES.map(({ id, title, icon: Icon }) => (
+    {pages.map(({ id, title, icon: Icon }) => (
       <button
         key={id}
         type="button"
@@ -849,6 +892,8 @@ const SettingsPageContent = ({
   adaptiveThermogenesisSmoothingWindowDays,
   heartRateOpeners,
   stepSync,
+  showDevTools = false,
+  devActions = null,
 }) => {
   const activeSlotPicker = parseHomeSlotPickerPage(page);
   const units = useUnits();
@@ -985,6 +1030,12 @@ const SettingsPageContent = ({
           openers={heartRateOpeners}
         />
       )}
+
+      {showDevTools && page === 'developer' && DeveloperSettingsSection ? (
+        <Suspense fallback={null}>
+          <DeveloperSettingsSection devActions={devActions} />
+        </Suspense>
+      ) : null}
 
       {page === 'adjustments' && (
         <div className="space-y-7">

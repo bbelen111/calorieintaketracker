@@ -1,0 +1,71 @@
+/**
+ * One-slot in-memory backup for destructive Developer actions. Lives only for
+ * the current app session and never touches `userData` or exports. Survives
+ * closing/reopening the Developer settings page (module scope), resets on
+ * reload.
+ */
+
+let currentBackup = null;
+const listeners = new Set();
+
+const clone = (value) => {
+  if (value === undefined) return undefined;
+  try {
+    if (typeof globalThis.structuredClone === 'function') {
+      return globalThis.structuredClone(value);
+    }
+  } catch {
+    // Fall through to JSON clone for unusual values.
+  }
+  try {
+    return JSON.parse(JSON.stringify(value));
+  } catch {
+    return value;
+  }
+};
+
+const notify = () => {
+  listeners.forEach((listener) => {
+    try {
+      listener();
+    } catch {
+      // Listener failures must never break a dev action.
+    }
+  });
+};
+
+export const getDevBackup = () => currentBackup;
+
+export const saveDevBackup = (userData, label = 'Dev change') => {
+  if (!userData || typeof userData !== 'object') return null;
+  currentBackup = {
+    data: clone(userData),
+    label: String(label || 'Dev change'),
+    timestamp: Date.now(),
+  };
+  notify();
+  return currentBackup;
+};
+
+export const clearDevBackup = () => {
+  if (!currentBackup) return;
+  currentBackup = null;
+  notify();
+};
+
+/**
+ * Put back a previously captured backup (or clear the slot with `null`).
+ * Used when a dev apply fails: the failed attempt must not consume an undo
+ * slot that was saved by an earlier, successful operation.
+ */
+export const restoreDevBackup = (backup) => {
+  currentBackup =
+    backup && typeof backup === 'object' && backup.data ? backup : null;
+  notify();
+  return currentBackup;
+};
+
+export const subscribeDevBackup = (listener) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
