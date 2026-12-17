@@ -1159,7 +1159,7 @@ export const TrackerScreen = memo(function TrackerScreen({
               <p className="text-muted text-xs mb-0.5">
                 {isSavedTarget ? 'Target' : 'Active target'}
               </p>
-              <div className="relative h-6">
+              <div className="grid grid-cols-1">
                 <AnimatePresence key={shownDate} mode="wait" initial={false}>
                   <motion.p
                     key={`target-${targetRangeText}-${targetLabel}`}
@@ -1167,7 +1167,7 @@ export const TrackerScreen = memo(function TrackerScreen({
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -6 }}
                     transition={{ duration: 0.22 }}
-                    className="text-foreground text-sm font-semibold absolute inset-x-0 truncate"
+                    className="col-start-1 row-start-1 min-w-0 text-foreground text-sm font-semibold truncate"
                   >
                     {targetRangeText} {units.energy.unit}
                     <span className="text-muted font-normal ml-2">
