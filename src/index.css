@@ -314,6 +314,22 @@
     --accent-pink: 236 72 153; /* Pink 500 */
     --accent-teal: 20 184 166; /* Teal 500 */
     --accent-coral: 255 111 97; /* Coral 500 */
+
+    /* Home hero straddling cap tokens — Dark */
+    --on-goal-yellow: 15 23 42;
+    --on-goal-green: 255 255 255;
+    --on-goal-blue: 255 255 255;
+    --on-goal-purple: 255 255 255;
+    --on-goal-orange: 255 255 255;
+    --hero-tile-opaque: color-mix(
+      in srgb,
+      rgb(var(--surface)) 76%,
+      rgb(var(--surface-highlight))
+    );
+    --hero-cap-pill-bg: rgb(var(--background) / 0.94);
+    --hero-cap-pill-fg: 255 255 255;
+    --hero-wash-alpha-strong: 0.44;
+    --hero-wash-alpha-mid: 0.18;
   }
 
   /* Light Theme */
@@ -358,6 +374,18 @@
     --accent-pink: 219 39 119; /* Pink 600 */
     --accent-teal: 13 148 136; /* Teal 600 */
     --accent-coral: 222 80 62; /* Coral 600 */
+
+    /* Home hero straddling cap tokens — Light */
+    --on-goal-yellow: 255 255 255;
+    --on-goal-green: 255 255 255;
+    --on-goal-blue: 255 255 255;
+    --on-goal-purple: 255 255 255;
+    --on-goal-orange: 255 255 255;
+    --hero-tile-opaque: rgb(var(--surface));
+    --hero-cap-pill-bg: rgb(var(--foreground) / 0.92);
+    --hero-cap-pill-fg: 255 255 255;
+    --hero-wash-alpha-strong: 0.34;
+    --hero-wash-alpha-mid: 0.14;
   }
 
   /* AMOLED Dark Theme (True Black) */
@@ -395,6 +423,22 @@
     --accent-pink: 236 72 153; /* Pink 500 */
     --accent-teal: 20 184 166; /* Teal 500 */
     --accent-coral: 255 111 97; /* Coral 500 */
+
+    /* Home hero straddling cap tokens — AMOLED Dark */
+    --on-goal-yellow: 15 23 42;
+    --on-goal-green: 255 255 255;
+    --on-goal-blue: 255 255 255;
+    --on-goal-purple: 255 255 255;
+    --on-goal-orange: 255 255 255;
+    --hero-tile-opaque: color-mix(
+      in srgb,
+      rgb(var(--surface)) 76%,
+      rgb(var(--surface-highlight))
+    );
+    --hero-cap-pill-bg: rgb(var(--background) / 0.94);
+    --hero-cap-pill-fg: 255 255 255;
+    --hero-wash-alpha-strong: 0.44;
+    --hero-wash-alpha-mid: 0.18;
   }
 
   /* Forest Theme — deep evergreen surfaces with crisp botanical accents */
@@ -431,6 +475,22 @@
     --accent-pink: 244 114 182; /* Pink 400 */
     --accent-teal: 45 212 191; /* Teal 400 */
     --accent-coral: 251 146 120; /* Coral */
+
+    /* Home hero straddling cap tokens — Forest */
+    --on-goal-yellow: 15 23 42;
+    --on-goal-green: 15 23 42;
+    --on-goal-blue: 255 255 255;
+    --on-goal-purple: 15 23 42;
+    --on-goal-orange: 255 255 255;
+    --hero-tile-opaque: color-mix(
+      in srgb,
+      rgb(var(--surface)) 76%,
+      rgb(var(--surface-highlight))
+    );
+    --hero-cap-pill-bg: rgb(var(--background) / 0.94);
+    --hero-cap-pill-fg: 255 255 255;
+    --hero-wash-alpha-strong: 0.44;
+    --hero-wash-alpha-mid: 0.18;
   }
 
   /* Dawn Theme — warm paper surfaces with earthy, high-contrast accents */
@@ -474,6 +534,18 @@
     --accent-pink: 190 24 93; /* Pink 700 */
     --accent-teal: 15 118 110; /* Teal 700 */
     --accent-coral: 194 65 12; /* Burnt orange */
+
+    /* Home hero straddling cap tokens — Dawn */
+    --on-goal-yellow: 255 255 255;
+    --on-goal-green: 255 255 255;
+    --on-goal-blue: 255 255 255;
+    --on-goal-purple: 255 255 255;
+    --on-goal-orange: 255 255 255;
+    --hero-tile-opaque: rgb(var(--surface));
+    --hero-cap-pill-bg: rgb(var(--foreground) / 0.92);
+    --hero-cap-pill-fg: 255 255 255;
+    --hero-wash-alpha-strong: 0.34;
+    --hero-wash-alpha-mid: 0.14;
   }
 
   /* Dusk Theme — plum shadows with ember highlights for a softer night mode */
@@ -510,6 +582,22 @@
     --accent-pink: 249 168 212; /* Pink 300 */
     --accent-teal: 94 234 212; /* Teal 300 */
     --accent-coral: 253 186 116; /* Coral */
+
+    /* Home hero straddling cap tokens — Dusk */
+    --on-goal-yellow: 30 20 42;
+    --on-goal-green: 30 20 42;
+    --on-goal-blue: 30 20 42;
+    --on-goal-purple: 30 20 42;
+    --on-goal-orange: 30 20 42;
+    --hero-tile-opaque: color-mix(
+      in srgb,
+      rgb(var(--surface)) 76%,
+      rgb(var(--surface-highlight))
+    );
+    --hero-cap-pill-bg: rgb(var(--background) / 0.94);
+    --hero-cap-pill-fg: 255 255 255;
+    --hero-wash-alpha-strong: 0.44;
+    --hero-wash-alpha-mid: 0.18;
   }
 
   /* Midnight Theme — near-black navy with clear arctic-blue instrumentation */
@@ -546,6 +634,22 @@
     --accent-pink: 244 114 182; /* Pink 400 */
     --accent-teal: 45 212 191; /* Teal 400 */
     --accent-coral: 251 146 120; /* Coral */
+
+    /* Home hero straddling cap tokens — Midnight */
+    --on-goal-yellow: 15 23 42;
+    --on-goal-green: 15 23 42;
+    --on-goal-blue: 255 255 255;
+    --on-goal-purple: 15 23 42;
+    --on-goal-orange: 255 255 255;
+    --hero-tile-opaque: color-mix(
+      in srgb,
+      rgb(var(--surface)) 76%,
+      rgb(var(--surface-highlight))
+    );
+    --hero-cap-pill-bg: rgb(var(--background) / 0.94);
+    --hero-cap-pill-fg: 255 255 255;
+    --hero-wash-alpha-strong: 0.44;
+    --hero-wash-alpha-mid: 0.18;
   }
 
   /* Status bar vignette - gradient overlay at top of screen */
@@ -1270,6 +1374,62 @@
 
   .rounded-2xl.bg-surface.activity-hero-card-cardio {
     --activity-glow: var(--accent-red);
+  }
+
+  /*
+    Home hero straddling cap treatments (Settings -> Appearance -> Home card).
+    Keyed off `--hero-goal-rgb` (set inline by GoalPlanCard / Settings preview)
+    so every goal hue and all 7 themes resolve cleanly with zero hardcoded RGBs.
+  */
+  .home-hero-cap-dissolve {
+    height: calc(100% - 28px);
+    background-image:
+      linear-gradient(
+        to bottom,
+        rgb(255 255 255 / 0.12),
+        rgb(255 255 255 / 0) 48%
+      ),
+      linear-gradient(
+        to bottom,
+        rgb(var(--hero-goal-rgb)) 0%,
+        rgb(var(--hero-goal-rgb)) 74%,
+        rgb(var(--hero-goal-rgb) / 0.36) 88%,
+        rgb(var(--hero-goal-rgb) / 0) 100%
+      );
+  }
+
+  .home-hero-cap-arch-fill {
+    background-color: rgb(var(--hero-goal-rgb));
+    background-image: linear-gradient(
+      to bottom,
+      rgb(255 255 255 / 0.12),
+      rgb(255 255 255 / 0) 58%,
+      rgb(0 0 0 / 0.05)
+    );
+  }
+
+  .home-hero-cap-wash {
+    background-image: radial-gradient(
+      125% 115% at 20% 0%,
+      rgb(var(--hero-goal-rgb) / var(--hero-wash-alpha-strong)) 0%,
+      rgb(var(--hero-goal-rgb) / var(--hero-wash-alpha-mid)) 52%,
+      transparent 84%
+    );
+  }
+
+  .home-hero-straddle-tile {
+    background-color: var(--hero-tile-opaque);
+    box-shadow:
+      0 6px 16px -6px rgb(var(--overlay-base) / 0.32),
+      inset 0 1px 0 rgb(var(--card-sheen));
+  }
+
+  .home-hero-cap-pill {
+    background-color: var(--hero-cap-pill-bg);
+    color: rgb(var(--hero-cap-pill-fg));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.08),
+      0 6px 14px -6px rgb(var(--overlay-base) / 0.45);
   }
 
   /*
