@@ -379,6 +379,8 @@ export const StepEstimatorCard = memo(function StepEstimatorCard({
             onOpenBreakdown?.({
               steps: estimatedSteps,
               stepMetrics: null,
+              stepSource: 'estimate',
+              stepSourceLabel: 'Step Estimator',
               tefContext,
               adaptiveThermogenesisContext: {
                 mode: adaptiveThermogenesisMode,

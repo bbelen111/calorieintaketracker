@@ -60,6 +60,7 @@ export const CalorieBreakdownModal = ({
   calculateTargetForGoal: calculateTargetForGoalProp,
   stepSource = null,
   stepSourceLabel = null,
+  isToday = false,
   onOpenBmrInfo,
   onOpenNeatInfo,
   onOpenStepsInfo,
@@ -107,9 +108,14 @@ export const CalorieBreakdownModal = ({
   );
 
   const resolvedGoals = goals ?? baseGoals;
-  const showDateChip = Boolean(dateKey) && dateKey !== getTodayDateKey();
+  const todayKey = getTodayDateKey();
+  const isHistoricalDay = Boolean(dateKey) && dateKey !== todayKey;
+  const isTodayBreakdown =
+    !isHistoricalDay &&
+    (Boolean(isToday) || (Boolean(dateKey) && dateKey === todayKey));
+  const showDateChip = isHistoricalDay || isTodayBreakdown;
   const canCompareGoals =
-    !showDateChip && stepRange !== null && stepRange !== undefined;
+    !isHistoricalDay && stepRange !== null && stepRange !== undefined;
   const effectiveTab = canCompareGoals ? activeTab : 'breakdown';
 
   useLayoutEffect(() => {
@@ -222,14 +228,16 @@ export const CalorieBreakdownModal = ({
     tefContext,
   ]);
 
-  const dateLabel = showDateChip
+  const dateLabel = isHistoricalDay
     ? formatDateLabel(dateKey, {
         weekday: 'short',
         month: 'short',
         day: 'numeric',
         year: 'numeric',
       })
-    : null;
+    : isTodayBreakdown
+      ? 'Today'
+      : null;
 
   if (!isOpen || !breakdown) {
     return null;
@@ -311,7 +319,9 @@ export const CalorieBreakdownModal = ({
     breakdown.remainingEstimatedSteps ?? stepDetails.remainingEstimatedSteps;
   const hasStepOverlapDeduction =
     Number.isFinite(deductedSteps) && deductedSteps > 0;
-  const stepEstimateSuffix = stepSource === 'calorie_target' ? ' · Est.' : '';
+  const isEstimatedSteps =
+    stepSource === 'calorie_target' || stepSource === 'estimate';
+  const stepEstimateSuffix = isEstimatedSteps ? ' · Est.' : '';
   const stepLabelDetail =
     hasStepOverlapDeduction && Number.isFinite(originalEstimatedSteps)
       ? breakdown.estimatedSteps === 0
@@ -436,7 +446,7 @@ export const CalorieBreakdownModal = ({
 
   const formattedStepsLabel = `${
     typeof stepRange === 'number' ? stepRange.toLocaleString() : stepRange
-  } steps`;
+  } steps${isEstimatedSteps ? ' (est.)' : ''}`;
   const comparisonDayLabel =
     selectedDay === 'training' ? 'Training day' : 'Rest day';
   const currentComparisonTarget =
@@ -468,17 +478,15 @@ export const CalorieBreakdownModal = ({
                 Calorie Breakdown
               </h3>
               {showDateChip && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold text-accent-blue border border-accent-blue/20 bg-accent-blue/10">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold text-accent-blue border border-accent-blue/20 bg-accent-blue/10">
                   <CalendarDays size={11} />
                   {dateLabel}
                 </span>
               )}
             </div>
             <p className="text-muted text-sm mt-1">
-              {typeof stepRange === 'number'
-                ? stepRange.toLocaleString()
-                : stepRange}{' '}
-              steps • {selectedDay === 'training' ? 'Training' : 'Rest'} day •{' '}
+              {formattedStepsLabel} •{' '}
+              {selectedDay === 'training' ? 'Training' : 'Rest'} day •{' '}
               {goal.label}
             </p>
           </div>
@@ -773,10 +781,11 @@ export const CalorieBreakdownModal = ({
                       Net calories burned above resting metabolism (BMR) from
                       daily steps.
                     </p>
-                    {stepSource === 'calorie_target' && (
+                    {isEstimatedSteps && (
                       <p className="text-accent-blue text-xs font-medium mt-1.5">
-                        Estimated from active Calorie Target
-                        {stepSourceLabel ? ` (${stepSourceLabel})` : ''}.
+                        {stepSource === 'calorie_target'
+                          ? `Estimated from active Calorie Target${stepSourceLabel ? ` (${stepSourceLabel})` : ''}.`
+                          : `Estimated steps${stepSourceLabel ? ` (${stepSourceLabel})` : ''} — not tracked steps.`}
                       </p>
                     )}
                     <p className="text-muted text-xs mt-2">

@@ -881,7 +881,10 @@ export const LiveStepsCard = ({
                   distanceMeters: liveStepData.distanceMeters ?? null,
                   flightsClimbed: liveStepData.flightsClimbed ?? null,
                 },
+                stepSource: 'tracked',
+                stepSourceLabel: null,
                 tefContext: liveStepData.tefContext,
+                isToday: true,
               });
             }}
             className="bg-primary rounded-2xl px-3 py-4 text-center flex flex-col items-center justify-center relative pressable-card focus-ring md:hover:brightness-110 transition-all"

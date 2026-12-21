@@ -3032,6 +3032,12 @@ export const EnergyMapCalculator = () => {
               steps: requestOrSteps,
               stepMetrics:
                 typeof requestOrSteps === 'string' ? null : undefined,
+              ...(typeof requestOrSteps === 'string'
+                ? {
+                    stepSource: 'estimate',
+                    stepSourceLabel: `${requestOrSteps} steps`,
+                  }
+                : {}),
               tefContext: quickEstimateTefContext,
               adaptiveThermogenesisContext: {
                 mode: defaultAdaptiveThermogenesisMode,
@@ -3072,6 +3078,7 @@ export const EnergyMapCalculator = () => {
             },
       stepSource: stepInput.stepSource,
       stepSourceLabel: stepInput.stepSourceLabel,
+      isToday: true,
     });
   }, [
     healthConnect.distanceMeters,
@@ -3459,7 +3466,10 @@ export const EnergyMapCalculator = () => {
           distanceMeters: liveStepData.distanceMeters,
           flightsClimbed: liveStepData.flightsClimbed,
         },
+        stepSource: STEP_SOURCES.TRACKED,
+        stepSourceLabel: null,
         tefContext: liveStepData.tefContext,
+        isToday: true,
       });
       return;
     }
@@ -3468,10 +3478,22 @@ export const EnergyMapCalculator = () => {
       selectedCalorieTargetData?.steps !== null &&
       selectedCalorieTargetData?.steps !== undefined
     ) {
+      const targetType = selectedCalorieTargetData.type;
+      const stepSourceLabel =
+        targetType === 'step_goal'
+          ? 'Daily Step Target'
+          : targetType === 'average_steps'
+            ? selectedCalorieTargetData.windowKey
+              ? `${selectedCalorieTargetData.windowKey} avg`
+              : 'Avg steps'
+            : `${selectedCalorieTargetData.steps} steps`;
       openCalorieBreakdown({
         steps: selectedCalorieTargetData.steps,
         stepMetrics: null,
+        stepSource: STEP_SOURCES.CALORIE_TARGET,
+        stepSourceLabel,
         tefContext: quickEstimateTefContext,
+        isToday: true,
       });
       return;
     }
@@ -6288,6 +6310,7 @@ export const EnergyMapCalculator = () => {
             }
             stepSource={selectedBreakdownRequest?.stepSource ?? null}
             stepSourceLabel={selectedBreakdownRequest?.stepSourceLabel ?? null}
+            isToday={Boolean(selectedBreakdownRequest?.isToday)}
             onOpenBmrInfo={bmrModal.open}
             onOpenNeatInfo={neatInfoModal.open}
             onOpenStepsInfo={stepsInfoModal.open}

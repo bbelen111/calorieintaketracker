@@ -78,21 +78,89 @@ describe('CalorieBreakdownModal', () => {
     expect(screen.getByText(/2,631 kcal/)).toBeInTheDocument();
   });
 
-  it('shows a date chip only when the breakdown is for a past day', () => {
-    renderModal({ dateKey: '2020-01-01' });
+  it('shows a formatted past date chip and hides Today on historical days', () => {
+    renderModal({ dateKey: '2020-01-01', isToday: true });
 
-    expect(screen.getByText(/2020/)).toBeInTheDocument();
+    const chip = screen.getByText(/2020/);
+    expect(chip).toBeInTheDocument();
+    expect(chip).toHaveClass('rounded-full');
+    expect(screen.queryByText('Today')).toBeNull();
   });
 
-  it('hides the date chip for today and when no date is supplied', () => {
+  it('shows a Today chip and keeps Compare Goals when viewing today', () => {
     const today = getTodayDateKey();
 
     const { unmount } = renderModal({ dateKey: today });
+    const todayChip = screen.getByText('Today');
+    expect(todayChip).toBeInTheDocument();
+    expect(todayChip).toHaveClass('rounded-full');
     expect(screen.queryByText(new RegExp(today.slice(0, 4)))).toBeNull();
+    expect(
+      screen.getByRole('group', { name: 'Calorie breakdown view' })
+    ).toBeInTheDocument();
     unmount();
 
+    const todayFlag = renderModal({ dateKey: null, isToday: true });
+    expect(screen.getByText('Today')).toHaveClass('rounded-full');
+    expect(
+      screen.getByRole('group', { name: 'Calorie breakdown view' })
+    ).toBeInTheDocument();
+    todayFlag.unmount();
+
     renderModal({ dateKey: null });
+    expect(screen.queryByText('Today')).toBeNull();
     expect(screen.queryByText(/2020/)).toBeNull();
+  });
+
+  it('labels estimated steps across header, Compare Goals, Steps row, and explanation note', async () => {
+    const user = userEvent.setup();
+
+    const targetRender = renderModal({
+      stepRange: '12k',
+      stepSource: 'calorie_target',
+      stepSourceLabel: '12k steps',
+    });
+    expect(
+      screen.getByText('12k steps (est.) • Rest day • Cutting')
+    ).toBeInTheDocument();
+    expect(screen.getByText('Steps (~8,000 steps · Est.)')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Steps \(/i }));
+    expect(
+      screen.getByText('Estimated from active Calorie Target (12k steps).')
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Compare Goals' }));
+    expect(
+      screen.getByText(
+        /Targets at 12k steps \(est\.\) · Rest day\. Tap a goal for weekly rate\./
+      )
+    ).toBeInTheDocument();
+    targetRender.unmount();
+
+    const estimateRender = renderModal({
+      stepRange: 11000,
+      stepSource: 'estimate',
+      stepSourceLabel: 'Step Estimator',
+    });
+    expect(
+      screen.getByText('11,000 steps (est.) • Rest day • Cutting')
+    ).toBeInTheDocument();
+    expect(screen.getByText('Steps (~8,000 steps · Est.)')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Steps \(/i }));
+    expect(
+      screen.getByText('Estimated steps (Step Estimator) — not tracked steps.')
+    ).toBeInTheDocument();
+    estimateRender.unmount();
+
+    renderModal({ stepSource: 'tracked' });
+    expect(
+      screen.getByText('8,000 steps • Rest day • Cutting')
+    ).toBeInTheDocument();
+    expect(screen.getByText('Steps (~8,000 steps)')).toBeInTheDocument();
+    expect(screen.queryByText(/\(est\.\)|· Est\./)).toBeNull();
+    await user.click(screen.getByRole('button', { name: /^Steps \(/i }));
+    expect(
+      screen.queryByText(/Estimated (from active Calorie Target|steps)/i)
+    ).toBeNull();
   });
 
   it('renders nothing while closed', () => {
