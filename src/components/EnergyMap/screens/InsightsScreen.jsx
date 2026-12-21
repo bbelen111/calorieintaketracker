@@ -982,6 +982,9 @@ export const InsightsScreen = memo(function InsightsScreen({
           <h2 className="text-base font-bold text-foreground">
             Body &amp; Composition
           </h2>
+          <span className="ml-auto shrink-0 text-xs text-muted">
+            7-day trends
+          </span>
         </div>
 
         <div className="p-5 md:p-6">
