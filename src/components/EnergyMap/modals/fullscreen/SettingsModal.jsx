@@ -120,6 +120,10 @@ import {
   normalizeBackdropStyleKey,
 } from '../../../../constants/appearance/backdrop';
 import {
+  HOME_HERO_STYLE_OPTIONS,
+  normalizeHomeHeroStyleKey,
+} from '../../../../constants/appearance/homeHeroStyle';
+import {
   ON_TARGET_TOLERANCE_OPTIONS,
   normalizeOnTargetTolerance,
 } from '../../../../constants/goals/onTarget';
@@ -227,6 +231,49 @@ const BackdropSwatch = ({ styleKey }) => (
     style={BACKDROP_SWATCH_STYLES[styleKey]}
     className="relative block h-6 w-9 shrink-0 overflow-hidden rounded-md border border-foreground/25 shadow-xs"
   />
+);
+
+const HomeHeroStyleSwatch = ({ styleKey }) => (
+  <span
+    aria-hidden="true"
+    className="relative block h-6 w-9 shrink-0 overflow-hidden rounded-md border border-foreground/25 bg-surface shadow-xs"
+  >
+    {styleKey === 'dissolve' && (
+      <span
+        className="absolute inset-x-0 top-0 h-[18px]"
+        style={{
+          backgroundImage:
+            'linear-gradient(to bottom, rgb(var(--accent-blue)) 0%, rgb(var(--accent-blue)) 65%, rgb(var(--accent-blue) / 0) 100%)',
+        }}
+      />
+    )}
+    {styleKey === 'arch' && (
+      <span className="absolute inset-x-0 top-0 flex flex-col h-[17px]">
+        <span className="flex-1 bg-accent-blue" />
+        <svg
+          viewBox="0 0 36 6"
+          preserveAspectRatio="none"
+          className="-mt-px block h-[6px] w-full shrink-0"
+          style={{ fill: 'rgb(var(--accent-blue))' }}
+        >
+          <path d="M0,0 L36,0 L36,1 Q18,6 0,1 Z" />
+        </svg>
+      </span>
+    )}
+    {styleKey === 'wash' && (
+      <span
+        className="absolute inset-0"
+        style={{
+          backgroundImage:
+            'radial-gradient(125% 115% at 20% 0%, rgb(var(--accent-blue) / 0.58) 0%, rgb(var(--accent-blue) / 0.2) 55%, transparent 86%)',
+        }}
+      />
+    )}
+    <span className="absolute inset-x-1 bottom-1 grid grid-cols-2 gap-0.5">
+      <span className="h-[6px] rounded-[2px] border border-border/80 bg-surface-highlight" />
+      <span className="h-[6px] rounded-[2px] border border-border/80 bg-surface-highlight" />
+    </span>
+  </span>
 );
 
 // Dev-only Developer page. `DEV_TOOLS_COMPILED` is a compile-time constant:
@@ -1903,6 +1950,7 @@ const IntegrationsSection = ({ userData, stepSync, openers }) => {
 
 const AppearanceSection = ({ userData, onFieldChange }) => {
   const backdropStyleKey = normalizeBackdropStyleKey(userData.backdropStyle);
+  const homeHeroStyleKey = normalizeHomeHeroStyleKey(userData.homeHeroStyle);
   const fontScaleKey = normalizeFontScaleKey(userData.fontScale);
   const densityKey = normalizeUiDensityKey(userData.uiDensity);
   const motionKey = normalizeMotionPreferenceKey(userData.motionPreference);
@@ -1955,6 +2003,30 @@ const AppearanceSection = ({ userData, onFieldChange }) => {
             >
               <span className="flex flex-col items-center gap-1.5">
                 <BackdropSwatch styleKey={key} />
+                <span className="text-sm">{label}</span>
+              </span>
+            </SegmentedButton>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <SettingLabel>Home card</SettingLabel>
+        <div
+          role="group"
+          aria-label="Home card"
+          className="grid grid-cols-3 gap-2"
+        >
+          {HOME_HERO_STYLE_OPTIONS.map(({ key, label }) => (
+            <SegmentedButton
+              key={key}
+              active={homeHeroStyleKey === key}
+              activeClassName={BUTTON_ACTIVE_PRIMARY_CLASS}
+              aria-pressed={homeHeroStyleKey === key}
+              onClick={() => onFieldChange?.('homeHeroStyle', key)}
+            >
+              <span className="flex flex-col items-center gap-1.5">
+                <HomeHeroStyleSwatch styleKey={key} />
                 <span className="text-sm">{label}</span>
               </span>
             </SegmentedButton>

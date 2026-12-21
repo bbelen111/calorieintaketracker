@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react';
 import {
-  House,
   ArrowLeftRight,
   ChevronRight,
   Flag,
@@ -9,6 +8,12 @@ import {
 } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
+import { goals as GOAL_DEFINITIONS } from '../../../../constants/goals/goals';
+import {
+  isSurfaceNativeHomeHeroStyle,
+  normalizeHomeHeroStyleKey,
+  resolveGoalCapTokenVars,
+} from '../../../../constants/appearance/homeHeroStyle';
 import {
   HERO_ACTION_METRICS,
   HERO_ACTION_OPTIONS,
@@ -25,6 +30,7 @@ import {
 } from '../../common/heroActionIcons';
 import { HeroActionPill } from '../../common/HeroActionPill';
 import { HeroActionTile } from '../../common/HeroActionTile';
+import { GoalCapBackdrop } from '../../common/GoalPlanCard';
 import { buildHeroActionModel } from '../../../../utils/calculations/heroActionMetrics';
 import { useUnits } from '../../../../hooks/useUnits';
 import { buildDisplayTefContext } from '../../../../utils/calculations/calculations';
@@ -302,6 +308,20 @@ export const HomeLayoutSettingsSection = ({
   );
   const anyTipSeen = seenHintFields.length > 0;
   const anyCardHintSeen = getSeenCardHintCount(userData?.cardHintsSeen) > 0;
+  const heroStyleKey = normalizeHomeHeroStyleKey(userData?.homeHeroStyle);
+  const isSurfaceNative = isSurfaceNativeHomeHeroStyle(heroStyleKey);
+  const previewGoal =
+    GOAL_DEFINITIONS[userData?.selectedGoal] ?? GOAL_DEFINITIONS.maintenance;
+  const { colorVar, inkVar } = resolveGoalCapTokenVars(previewGoal.color);
+  const previewCapVars = {
+    '--hero-goal-rgb': `var(${colorVar})`,
+    '--hero-goal-ink': `var(${inkVar})`,
+  };
+  const previewCalories =
+    calorieTargetCalories != null &&
+    Number.isFinite(Number(calorieTargetCalories))
+      ? units.energy.value(Math.round(Number(calorieTargetCalories)))
+      : '—';
 
   const handleResetAllTips = () => {
     seenHintFields.forEach((field) => {
@@ -320,19 +340,35 @@ export const HomeLayoutSettingsSection = ({
     <div className="space-y-6">
       <div>
         <SettingLabel>Live preview</SettingLabel>
-        <div className="rounded-2xl border border-border bg-background/50 p-4 shadow-lg md:p-5">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <House
-                className="shrink-0 text-accent-blue"
-                size={26}
-                aria-hidden="true"
-              />
-              <span className="truncate text-lg font-black text-foreground md:text-2xl">
-                Home
-              </span>
+        <div
+          className="relative overflow-hidden rounded-2xl border border-border bg-surface shadow-lg"
+          style={previewCapVars}
+        >
+          <GoalCapBackdrop heroStyle={heroStyleKey} />
+
+          <div
+            className="relative z-10 flex items-center justify-between gap-3 px-4 pt-4 pb-3"
+            style={
+              isSurfaceNative
+                ? undefined
+                : { color: 'rgb(var(--hero-goal-ink))' }
+            }
+          >
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-wider opacity-80">
+                Today&apos;s goal calories
+              </p>
+              <p className="mt-0.5 flex items-baseline gap-1 tabular-nums">
+                <span className="text-2xl font-black leading-none">
+                  {previewCalories}
+                </span>
+                <span className="text-xs font-bold opacity-85">
+                  {units.energy.unit}
+                </span>
+              </p>
             </div>
             <HeroActionPill
+              variant="cap"
               model={heroModels.pill}
               onPress={() => onOpenSlotPicker?.(HERO_SLOTS.PILL)}
               ariaLabel={`Edit shortcut: ${metricLabel(OPTION_BY_KEY[heroSlots.pill]?.label, units.energy) ?? heroModels.pill.shortLabel}`}
@@ -340,14 +376,16 @@ export const HomeLayoutSettingsSection = ({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3.5">
+          <div className="relative z-10 grid grid-cols-2 gap-3 px-4 pb-4">
             <HeroActionTile
+              variant="straddle"
               model={heroModels.left}
               onPress={() => onOpenSlotPicker?.(HERO_SLOTS.LEFT)}
               ariaLabel={`Edit left tile: ${metricLabel(OPTION_BY_KEY[heroSlots.left]?.label, units.energy) ?? heroModels.left.shortLabel}`}
               className={PREVIEW_SLOT_OUTLINE_CLASS}
             />
             <HeroActionTile
+              variant="straddle"
               model={heroModels.right}
               onPress={() => onOpenSlotPicker?.(HERO_SLOTS.RIGHT)}
               ariaLabel={`Edit right tile: ${metricLabel(OPTION_BY_KEY[heroSlots.right]?.label, units.energy) ?? heroModels.right.shortLabel}`}

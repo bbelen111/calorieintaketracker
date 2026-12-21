@@ -311,6 +311,44 @@ describe('SettingsModal segmented navigation', () => {
     ).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('offers Home card appearance options and reports each choice, defaulting unset to Dissolve', async () => {
+    const user = userEvent.setup();
+    const onFieldChange = vi.fn();
+    const { unmount } = render(
+      <SettingsHarness onFieldChange={onFieldChange} />
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Open Appearance' }));
+    expect(screen.getByText('Home card')).toBeInTheDocument();
+
+    const heroGroup = within(screen.getByRole('group', { name: 'Home card' }));
+    expect(heroGroup.getByRole('button', { name: 'Dissolve' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    await user.click(heroGroup.getByRole('button', { name: 'Arch' }));
+    expect(onFieldChange).toHaveBeenLastCalledWith('homeHeroStyle', 'arch');
+
+    await user.click(heroGroup.getByRole('button', { name: 'Wash' }));
+    expect(onFieldChange).toHaveBeenLastCalledWith('homeHeroStyle', 'wash');
+
+    await user.click(heroGroup.getByRole('button', { name: 'Dissolve' }));
+    expect(onFieldChange).toHaveBeenLastCalledWith('homeHeroStyle', 'dissolve');
+    unmount();
+
+    render(
+      <SettingsHarness userData={createUserData({ homeHeroStyle: 'wash' })} />
+    );
+    await user.click(screen.getByRole('button', { name: 'Open Appearance' }));
+    expect(
+      within(screen.getByRole('group', { name: 'Home card' })).getByRole(
+        'button',
+        { name: 'Wash' }
+      )
+    ).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('keeps Home layout and Tips out of Appearance', async () => {
     const user = userEvent.setup();
     render(<SettingsHarness />);
