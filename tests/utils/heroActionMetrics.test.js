@@ -493,3 +493,210 @@ test('Resting HR steps aside while heart rate tracking is off', () => {
     heartRateTrackingEnabled: true,
   });
 });
+
+test('cap fields provide detailed 3-row metadata for pill-capable metrics', () => {
+  const calUnder = build('calories', { consumed: 1272, calorieTarget: 2545 });
+  assert.equal(calUnder.capLabel, 'Logged');
+  assert.equal(calUnder.capPrimary, fmt(1272));
+  assert.equal(calUnder.capUnit, 'kcal');
+  assert.equal(calUnder.capBadge, '50%');
+  assert.equal(calUnder.capSecondary, `${fmt(1273)} left`);
+
+  const calOver = build('calories', { consumed: 5929, calorieTarget: 2623 });
+  assert.equal(calOver.capBadge, '226%');
+  assert.equal(calOver.capSecondary, `${fmt(3306)} over`);
+
+  const calOnTarget = build('calories', {
+    consumed: 2520,
+    calorieTarget: 2545,
+    userData: { onTargetToleranceKcal: 100 },
+  });
+  assert.equal(calOnTarget.capBadge, '99%');
+  assert.equal(calOnTarget.capSecondary, 'On target');
+
+  const calNoTarget = build('calories', { consumed: 800 });
+  assert.equal(calNoTarget.capLabel, 'Logged');
+  assert.equal(calNoTarget.capPrimary, fmt(800));
+  assert.equal(calNoTarget.capUnit, 'kcal');
+  assert.equal(calNoTarget.capBadge, null);
+  assert.equal(calNoTarget.capSecondary, '');
+
+  const leftUnder = build('caloriesLeft', {
+    consumed: 447,
+    calorieTarget: 2583,
+  });
+  assert.equal(leftUnder.capLabel, 'Left');
+  assert.equal(leftUnder.capPrimary, fmt(2136));
+  assert.equal(leftUnder.capUnit, 'kcal');
+  assert.equal(leftUnder.capBadge, null);
+  assert.equal(leftUnder.capSecondary, `${fmt(447)} logged`);
+
+  const leftOver = build('caloriesLeft', {
+    consumed: 2900,
+    calorieTarget: 2583,
+  });
+  assert.equal(leftOver.capLabel, 'Over');
+  assert.equal(leftOver.capPrimary, fmt(317));
+  assert.equal(leftOver.capUnit, 'kcal');
+  assert.equal(leftOver.capBadge, null);
+  assert.equal(leftOver.capSecondary, `${fmt(2900)} logged`);
+
+  const leftNoTarget = build('caloriesLeft', { consumed: 500 });
+  assert.equal(leftNoTarget.capLabel, 'Left');
+  assert.equal(leftNoTarget.capPrimary, '—');
+  assert.equal(leftNoTarget.capUnit, '');
+  assert.equal(leftNoTarget.capBadge, null);
+  assert.equal(leftNoTarget.capSecondary, 'No target');
+
+  const protein = build('protein', {
+    userData: { weight: 80, height: 180, age: 30, gender: 'male' },
+    proteinGrams: 80,
+    calorieTarget: 2500,
+  });
+  assert.equal(protein.capLabel, 'Protein');
+  assert.equal(protein.capPrimary, '80');
+  assert.equal(protein.capUnit, 'g');
+  assert.match(protein.capBadge, /^\d+%$/);
+  assert.match(protein.capSecondary, /^of \d[\d,]* g$/);
+
+  const proteinNoTarget = build('protein', {
+    userData: { weight: 80, height: 180, age: 30, gender: 'male' },
+    proteinGrams: 80,
+  });
+  assert.equal(proteinNoTarget.capBadge, null);
+  assert.equal(proteinNoTarget.capSecondary, '');
+
+  const steps = build('steps', { steps: 6420, stepGoal: 10000 });
+  assert.equal(steps.capLabel, 'Steps');
+  assert.equal(steps.capPrimary, fmt(6420));
+  assert.equal(steps.capUnit, '');
+  assert.equal(steps.capBadge, '64%');
+  assert.equal(steps.capSecondary, `of ${fmt(10000)}`);
+
+  const stepsNoGoal = build('steps', { steps: 100 });
+  assert.equal(stepsNoGoal.capBadge, null);
+  assert.equal(stepsNoGoal.capSecondary, 'today');
+
+  const defOnTrack = build('deficit', {
+    tdee: 2500,
+    consumed: 2188,
+    goalDailyBalanceTarget: 500,
+  });
+  assert.equal(defOnTrack.capLabel, 'Balance');
+  assert.equal(defOnTrack.capPrimary, fmt(312));
+  assert.equal(defOnTrack.capUnit, 'kcal');
+  assert.equal(defOnTrack.capBadge, '62%');
+  assert.equal(defOnTrack.capSecondary, `of ${fmt(500)} deficit`);
+
+  const defWrongWay = build('deficit', {
+    tdee: 2500,
+    consumed: 2700,
+    goalDailyBalanceTarget: 500,
+  });
+  assert.equal(defWrongWay.capBadge, null);
+  assert.equal(defWrongWay.capSecondary, 'surplus');
+
+  const defMaint = build('deficit', {
+    tdee: 2500,
+    consumed: 2300,
+    goalDailyBalanceTarget: 0,
+  });
+  assert.equal(defMaint.capBadge, null);
+  assert.equal(defMaint.capSecondary, 'deficit');
+
+  const defNoIntake = build('deficit', {
+    tdee: 2500,
+    consumed: 0,
+    goalDailyBalanceTarget: 500,
+  });
+  assert.equal(defNoIntake.capPrimary, '—');
+  assert.equal(defNoIntake.capUnit, '');
+  assert.equal(defNoIntake.capBadge, null);
+  assert.equal(defNoIntake.capSecondary, 'No intake yet');
+
+  const bal7 = build('balance7d', {
+    userData: {
+      dailySnapshots: {
+        '2026-11-18': snapshot('2026-11-18'),
+        '2026-11-19': snapshot('2026-11-19'),
+      },
+    },
+    goalDailyBalanceTarget: 500,
+  });
+  assert.equal(bal7.capLabel, '7-day');
+  assert.equal(bal7.capPrimary, fmt(1000));
+  assert.equal(bal7.capUnit, 'kcal');
+  assert.equal(bal7.capSecondary, 'deficit');
+
+  const bal7Empty = build('balance7d', { userData: { dailySnapshots: {} } });
+  assert.equal(bal7Empty.capPrimary, '—');
+  assert.equal(bal7Empty.capUnit, '');
+  assert.equal(bal7Empty.capSecondary, 'No data');
+
+  const phaseRanged = build('phase', {
+    activePhase: { startDate: '2026-11-07', endDate: '2026-12-18' },
+  });
+  assert.equal(phaseRanged.capLabel, 'Phase');
+  assert.equal(phaseRanged.capPrimary, 'Day 18');
+  assert.equal(phaseRanged.capBadge, '43%');
+  assert.equal(phaseRanged.capSecondary, 'of 42 days');
+
+  const phaseOpen = build('phase', {
+    activePhase: { startDate: '2026-11-07', endDate: null },
+  });
+  assert.equal(phaseOpen.capPrimary, 'Day 18');
+  assert.equal(phaseOpen.capBadge, null);
+  assert.equal(phaseOpen.capSecondary, 'no end date');
+
+  const phaseFuture = build('phase', {
+    activePhase: { startDate: '2026-12-01', endDate: null },
+  });
+  assert.equal(phaseFuture.capPrimary, 'Not started');
+  assert.equal(phaseFuture.capSecondary, '');
+
+  const phaseNone = build('phase');
+  assert.equal(phaseNone.capPrimary, 'No phase');
+  assert.equal(phaseNone.capSecondary, '');
+
+  const streak = build('streak', {
+    userData: {
+      dailySnapshots: {
+        '2026-11-21': snapshot('2026-11-21'),
+        '2026-11-22': snapshot('2026-11-22'),
+        '2026-11-23': snapshot('2026-11-23'),
+      },
+      selectedGoal: 'cut',
+      onTargetToleranceKcal: 100,
+    },
+  });
+  assert.equal(streak.capLabel, 'Streak');
+  assert.equal(streak.capPrimary, '3');
+  assert.equal(streak.capUnit, 'days');
+  assert.equal(streak.capSecondary, 'on target');
+
+  const streakOne = build('streak', {
+    userData: {
+      dailySnapshots: { '2026-11-23': snapshot('2026-11-23') },
+      selectedGoal: 'cut',
+      onTargetToleranceKcal: 100,
+    },
+  });
+  assert.equal(streakOne.capUnit, 'day');
+
+  const hr = build('restingHr', { restingHr: 61 });
+  assert.equal(hr.capLabel, 'Resting HR');
+  assert.equal(hr.capPrimary, '61');
+  assert.equal(hr.capUnit, 'bpm');
+  assert.equal(hr.capSecondary, '');
+
+  const hrEmpty = build('restingHr');
+  assert.equal(hrEmpty.capPrimary, '—');
+  assert.equal(hrEmpty.capUnit, '');
+  assert.equal(hrEmpty.capSecondary, '');
+
+  const burn = build('burn', { exerciseBurn: 340.4 });
+  assert.equal(burn.capLabel, 'Exercise');
+  assert.equal(burn.capPrimary, '340');
+  assert.equal(burn.capUnit, 'kcal');
+  assert.equal(burn.capSecondary, 'burned today');
+});

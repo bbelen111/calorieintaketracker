@@ -200,4 +200,80 @@ describe('HeroActionPill', () => {
     // Design-system guard: no hardcoded colours anywhere in the markup.
     expect(container.innerHTML).not.toMatch(/#[0-9a-fA-F]{3}/);
   });
+
+  it('renders the 3-row dark cap capsule with label, badge, unit, status, and progress rim', async () => {
+    const user = userEvent.setup();
+    const onPress = vi.fn();
+    const { container, rerender } = render(
+      <HeroActionPill
+        variant="cap"
+        model={caloriesModel(1272, 2545)}
+        onPress={onPress}
+      />
+    );
+
+    const pill = screen.getByRole('button', {
+      name: 'Calories today, 1272 of 2545 kcal. Add meal',
+    });
+    expect(pill).toHaveClass(
+      'home-hero-cap-pill',
+      'rounded-2xl',
+      'flex-col',
+      'shrink-0'
+    );
+    expect(pill).not.toHaveClass('bg-primary');
+    expect(pill).toHaveTextContent('Logged50%1,272kcal1,273 left');
+    expect(attrValue(getProgressRect(container), 'stroke-dasharray')).toBe(
+      '49.98 100'
+    );
+    expect(attrValue(getProgressRect(container), 'rx')).toBe('12');
+    expect(container.innerHTML).not.toMatch(/#[0-9a-fA-F]{3}/);
+
+    await user.click(pill);
+    expect(onPress).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <HeroActionPill variant="cap" model={caloriesModel(5929, 2623)} />
+    );
+    expect(screen.getByRole('button')).toHaveTextContent(
+      'Logged226%5,929kcal3,306 over'
+    );
+
+    rerender(
+      <HeroActionPill
+        variant="cap"
+        model={buildHeroActionModel({
+          metric: 'calories',
+          consumed: 2520,
+          calorieTarget: 2545,
+          userData: { onTargetToleranceKcal: 100 },
+        })}
+      />
+    );
+    expect(screen.getByRole('button')).toHaveTextContent(
+      'Logged99%2,520kcalOn target'
+    );
+
+    rerender(
+      <HeroActionPill
+        variant="cap"
+        model={buildHeroActionModel({
+          metric: 'steps',
+          steps: 6420,
+          stepGoal: 10000,
+        })}
+      />
+    );
+    expect(screen.getByRole('button')).toHaveTextContent(
+      'Steps64%6,420of 10,000'
+    );
+
+    rerender(
+      <HeroActionPill
+        variant="cap"
+        model={buildHeroActionModel({ metric: 'restingHr', restingHr: 61 })}
+      />
+    );
+    expect(screen.getByRole('button')).toHaveTextContent('Resting HR61bpm');
+  });
 });

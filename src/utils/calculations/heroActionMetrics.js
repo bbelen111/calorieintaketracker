@@ -108,6 +108,11 @@ const makeModel = ({
   tileUnit = unit,
   tilePrimary = current,
   tileCaption = null,
+  capLabel = shortLabel,
+  capPrimary = tilePrimary ?? current,
+  capUnit = '',
+  capBadge = null,
+  capSecondary = null,
   warning = null,
   progress = null,
   action,
@@ -119,6 +124,8 @@ const makeModel = ({
     (goal != null
       ? `of ${goal}${tileUnit ? ` ${tileUnit}` : ''}`
       : (tileUnit ?? ''));
+  const resolvedCapSecondary =
+    capSecondary !== null ? capSecondary : caption || unit || '';
   return {
     metric,
     iconKey,
@@ -128,6 +135,11 @@ const makeModel = ({
     unit,
     primary: tilePrimary,
     caption,
+    capLabel,
+    capPrimary,
+    capUnit,
+    capBadge,
+    capSecondary: resolvedCapSecondary,
     // A staleness note shown beside the tile's value (Weight / Body Fat only).
     warning,
     progress,
@@ -135,20 +147,50 @@ const makeModel = ({
   };
 };
 
-const buildCaloriesModel = ({ consumed, calorieTarget, energy }) => {
+const buildCaloriesModel = ({
+  consumed,
+  calorieTarget,
+  energy,
+  tolerance = 0,
+}) => {
   const exactEaten = Math.max(0, Number(consumed) || 0);
   const eaten = Math.round(exactEaten);
   const target = toPositive(calorieTarget);
   const targetValue = target != null ? Math.round(target) : null;
   const plain = (kcal) => energy.value(kcal, { grouping: false });
+  const eatenDisplay = energy.value(exactEaten);
+
+  let capSecondary = '';
+  if (targetValue != null) {
+    const remaining = targetValue - eaten;
+    const isOnTarget =
+      eaten > 0 && tolerance > 0 && Math.abs(remaining) <= tolerance;
+    if (isOnTarget) {
+      capSecondary = 'On target';
+    } else {
+      const magnitude = energy.value(
+        Math.abs(energyAmount(energy, remaining, target - exactEaten))
+      );
+      capSecondary = remaining >= 0 ? `${magnitude} left` : `${magnitude} over`;
+    }
+  }
+
   return makeModel({
     metric: HERO_ACTION_METRICS.CALORIES,
     iconKey: 'utensils',
     label: `${energy.noun} today`,
     shortLabel: energy.noun,
-    current: energy.value(exactEaten),
+    current: eatenDisplay,
     goal: target != null ? energy.value(target) : DASH,
     unit: energy.unit,
+    capLabel: 'Logged',
+    capPrimary: eatenDisplay,
+    capUnit: energy.unit,
+    capBadge:
+      targetValue != null
+        ? `${Math.round((eaten / targetValue) * 100)}%`
+        : null,
+    capSecondary,
     progress: targetValue != null ? getProgressPercent(eaten, targetValue) : 0,
     action: 'Add meal',
     ariaDetail:
@@ -174,17 +216,28 @@ const buildCaloriesLeftModel = ({ consumed, calorieTarget, energy }) => {
       ...base,
       current: DASH,
       unit: `${energy.unit} left`,
+      capLabel: 'Left',
+      capPrimary: DASH,
+      capUnit: '',
+      capBadge: null,
+      capSecondary: 'No target',
       progress: 0,
     });
   }
   const targetValue = Math.round(target);
   const remaining = targetValue - eaten;
+  const magnitude = energy.value(
+    Math.abs(energyAmount(energy, remaining, target - exactEaten))
+  );
   return makeModel({
     ...base,
-    current: energy.value(
-      Math.abs(energyAmount(energy, remaining, target - exactEaten))
-    ),
+    current: magnitude,
     unit: remaining >= 0 ? `${energy.unit} left` : `${energy.unit} over`,
+    capLabel: remaining >= 0 ? 'Left' : 'Over',
+    capPrimary: magnitude,
+    capUnit: energy.unit,
+    capBadge: null,
+    capSecondary: `${energy.value(exactEaten)} logged`,
     progress: getProgressPercent(eaten, targetValue),
   });
 };
@@ -213,6 +266,14 @@ const buildProteinModel = ({ proteinGrams, calorieTarget, userData }) => {
     current: formatInt(eaten),
     goal: targetValue != null ? formatInt(targetValue) : DASH,
     unit: 'g',
+    capLabel: 'Protein',
+    capPrimary: formatInt(eaten),
+    capUnit: 'g',
+    capBadge:
+      targetValue != null
+        ? `${Math.round((eaten / targetValue) * 100)}%`
+        : null,
+    capSecondary: targetValue != null ? `of ${formatInt(targetValue)} g` : '',
     progress: targetValue != null ? getProgressPercent(eaten, targetValue) : 0,
     action: 'Add meal',
     ariaDetail:
@@ -232,6 +293,12 @@ const buildStepsModel = ({ steps, stepGoal }) => {
     current: formatInt(count),
     goal: goalValue != null ? formatInt(goalValue) : DASH,
     unit: 'steps',
+    capLabel: 'Steps',
+    capPrimary: formatInt(count),
+    capUnit: '',
+    capBadge:
+      goalValue != null ? `${Math.round((count / goalValue) * 100)}%` : null,
+    capSecondary: goalValue != null ? `of ${formatInt(goalValue)}` : 'today',
     progress: goalValue != null ? getProgressPercent(count, goalValue) : 0,
     action: 'Open step tracker',
     ariaDetail:
@@ -265,29 +332,52 @@ const buildTodayBalanceModel = ({
       ...base,
       current: DASH,
       unit: energy.unit,
+      capLabel: 'Balance',
+      capPrimary: DASH,
+      capUnit: '',
+      capBadge: null,
+      capSecondary: 'No intake yet',
       progress: null,
     });
   }
 
   const balance = Math.round(dayTdee - intake);
   const target = toFinite(goalDailyBalanceTarget);
-  const unit = `${energy.unit} ${describeBalanceKind(balance)}`;
+  const balanceKind = describeBalanceKind(balance);
+  const unit = `${energy.unit} ${balanceKind}`;
   const magnitude = energy.value(
     Math.abs(energyAmount(energy, balance, dayTdee - intake))
   );
 
   if (target == null || target === 0) {
-    return makeModel({ ...base, current: magnitude, unit, progress: null });
+    return makeModel({
+      ...base,
+      current: magnitude,
+      unit,
+      capLabel: 'Balance',
+      capPrimary: magnitude,
+      capUnit: energy.unit,
+      capBadge: null,
+      capSecondary: balanceKind,
+      progress: null,
+    });
   }
 
   // Progress only counts movement in the goal's own direction: a cut that is
   // currently in surplus is 0 %, not a negative or a full ring.
   const ratio = balance / target;
+  const targetMagnitude = energy.value(Math.abs(target));
   return makeModel({
     ...base,
     current: magnitude,
-    goal: energy.value(Math.abs(target)),
+    goal: targetMagnitude,
     unit,
+    capLabel: 'Balance',
+    capPrimary: magnitude,
+    capUnit: energy.unit,
+    capBadge: ratio > 0 ? `${Math.round(ratio * 100)}%` : null,
+    capSecondary:
+      ratio > 0 ? `of ${targetMagnitude} ${balanceKind}` : balanceKind,
     progress: ratio > 0 ? Math.min(100, ratio * 100) : 0,
   });
 };
@@ -317,17 +407,28 @@ const buildRollingBalanceModel = ({
       ...base,
       current: DASH,
       unit: energy.unit,
+      capLabel: '7-day',
+      capPrimary: DASH,
+      capUnit: '',
+      capSecondary: 'No data',
       progress: null,
     });
   }
   const rounded = Math.round(total);
+  const magnitude = energy.value(
+    Math.abs(energyAmount(energy, rounded, total))
+  );
   return makeModel({
     ...base,
-    current: energy.value(Math.abs(energyAmount(energy, rounded, total))),
+    current: magnitude,
     unit:
       rounded === 0
         ? energy.unit
         : `${energy.unit} ${describeBalanceKind(rounded)}`,
+    capLabel: '7-day',
+    capPrimary: magnitude,
+    capUnit: energy.unit,
+    capSecondary: rounded === 0 ? 'balanced' : describeBalanceKind(rounded),
     progress: null,
   });
 };
@@ -341,7 +442,15 @@ const buildPhaseModel = ({ activePhase, todayKey }) => {
     action: 'Open active phase',
     progress: null,
   };
-  const noPhase = () => makeModel({ ...base, current: 'No phase', unit: '' });
+  const noPhase = () =>
+    makeModel({
+      ...base,
+      current: 'No phase',
+      unit: '',
+      capLabel: 'Phase',
+      capPrimary: 'No phase',
+      capSecondary: '',
+    });
 
   if (!activePhase || !activePhase.startDate) {
     return noPhase();
@@ -351,7 +460,14 @@ const buildPhaseModel = ({ activePhase, todayKey }) => {
     return noPhase();
   }
   if (elapsed < 0) {
-    return makeModel({ ...base, current: 'Not started', unit: '' });
+    return makeModel({
+      ...base,
+      current: 'Not started',
+      unit: '',
+      capLabel: 'Phase',
+      capPrimary: 'Not started',
+      capSecondary: '',
+    });
   }
 
   const span = activePhase.endDate
@@ -366,6 +482,9 @@ const buildPhaseModel = ({ activePhase, todayKey }) => {
       current: `Day ${formatInt(day)}`,
       unit: '',
       tileUnit: 'no end date',
+      capLabel: 'Phase',
+      capPrimary: `Day ${formatInt(day)}`,
+      capSecondary: 'no end date',
     });
   }
 
@@ -376,6 +495,10 @@ const buildPhaseModel = ({ activePhase, todayKey }) => {
     goal: formatInt(total),
     unit: '',
     tileUnit: 'days',
+    capLabel: 'Phase',
+    capPrimary: `Day ${formatInt(clampedDay)}`,
+    capBadge: `${Math.round((clampedDay / total) * 100)}%`,
+    capSecondary: `of ${formatInt(total)} days`,
     progress: getProgressPercent(clampedDay, total),
   });
 };
@@ -396,6 +519,10 @@ const buildStreakModel = ({ snapshots, todayKey, tolerance, selectedGoal }) => {
     current: formatInt(days),
     unit: 'day streak',
     tileUnit: days === 1 ? 'day on target' : 'days on target',
+    capLabel: 'Streak',
+    capPrimary: formatInt(days),
+    capUnit: days === 1 ? 'day' : 'days',
+    capSecondary: 'on target',
     progress: null,
     action: 'Open daily ledger',
     ariaDetail: `${days} ${days === 1 ? 'day' : 'days'}`,
@@ -411,22 +538,32 @@ const buildRestingHrModel = ({ restingHr }) => {
     shortLabel: 'Resting HR',
     current: bpm != null ? formatInt(bpm) : DASH,
     unit: 'bpm',
+    capLabel: 'Resting HR',
+    capPrimary: bpm != null ? formatInt(bpm) : DASH,
+    capUnit: bpm != null ? 'bpm' : '',
+    capSecondary: '',
     progress: null,
     action: 'Open heart rate tracker',
   });
 };
 
-const buildBurnModel = ({ exerciseBurn, energy }) =>
-  makeModel({
+const buildBurnModel = ({ exerciseBurn, energy }) => {
+  const burnDisplay = energy.value(Math.max(0, Number(exerciseBurn) || 0));
+  return makeModel({
     metric: HERO_ACTION_METRICS.BURN,
     iconKey: 'zap',
     label: 'Exercise burn',
     shortLabel: 'Exercise',
-    current: energy.value(Math.max(0, Number(exerciseBurn) || 0)),
+    current: burnDisplay,
     unit: `${energy.unit} burned`,
+    capLabel: 'Exercise',
+    capPrimary: burnDisplay,
+    capUnit: energy.unit,
+    capSecondary: 'burned today',
     progress: null,
     action: 'Open today’s breakdown',
   });
+};
 
 // Weight / Body Fat are readings, not goals: no progress outline. The caller
 // formats them (`formatWeight`, `formatPanelDate`, the old-data warning live in
@@ -563,6 +700,7 @@ export const buildHeroActionModel = ({
         consumed,
         calorieTarget,
         energy: units.energy,
+        tolerance: normalizeOnTargetTolerance(userData?.onTargetToleranceKcal),
       });
   }
 };

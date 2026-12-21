@@ -146,4 +146,26 @@ describe('HeroActionTile', () => {
     expect(lines).toHaveLength(3);
     expect(lines[2].textContent).toBe(' ');
   });
+
+  it('uses an opaque straddle surface class when variant="straddle"', () => {
+    const { container } = render(
+      <HeroActionTile
+        variant="straddle"
+        model={buildHeroActionModel({
+          metric: 'weight',
+          weight: { display: '88.2' },
+        })}
+      />
+    );
+
+    const tile = screen.getByRole('button');
+    expect(tile).toHaveClass(
+      'home-hero-straddle-tile',
+      'z-10',
+      'rounded-2xl',
+      'border-border/80'
+    );
+    expect(tile).not.toHaveClass('bg-surface-highlight/50');
+    expect(container.innerHTML).not.toMatch(/#[0-9a-fA-F]{3}/);
+  });
 });
