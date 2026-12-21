@@ -72,21 +72,42 @@ jobs:
       - name: Sync Capacitor Android project
         run: npx cap sync android
 
-      - name: Build debug APK
-        working-directory: android
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-
-      - name: Prepare APK metadata
+      - name: Stamp dev build version
         id: meta
         run: |
           set -euo pipefail
 
           short_sha="$(git rev-parse --short HEAD)"
           version_name="$(node -p 'require("./package.json").version')"
+          dev_version_code="$((10000000 + GITHUB_RUN_NUMBER))"
+          dev_version_name="${version_name}+${short_sha}"
           tag="dev-${version_name}-${short_sha}"
           apk_name="energy-map-dev-${version_name}-${short_sha}.apk"
+
+          echo "Stamping dev build: versionName=${dev_version_name}-debug, versionCode=${dev_version_code}"
+
+          sed -i -E "s/versionCode [0-9]+/versionCode ${dev_version_code}/" android/app/build.gradle
+          sed -i -E "s|versionName \"[^\"]+\"|versionName \"${dev_version_name}\"|" android/app/build.gradle
+
+          {
+            echo "short_sha=${short_sha}"
+            echo "version_name=${version_name}"
+            echo "dev_version_code=${dev_version_code}"
+            echo "tag=${tag}"
+            echo "apk_name=${apk_name}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Prepare debug APK
+        env:
+          APK_NAME: ${{ steps.meta.outputs.apk_name }}
+        run: |
+          set -euo pipefail
 
           src_apk="android/app/build/outputs/apk/debug/app-debug.apk"
           if [ ! -f "$src_apk" ]; then
@@ -94,14 +115,7 @@ jobs:
             exit 1
           fi
 
-          cp "$src_apk" "$apk_name"
-
-          {
-            echo "short_sha=${short_sha}"
-            echo "version_name=${version_name}"
-            echo "tag=${tag}"
-            echo "apk_name=${apk_name}"
-          } >> "$GITHUB_OUTPUT"
+          cp "$src_apk" "$APK_NAME"
 
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v7
