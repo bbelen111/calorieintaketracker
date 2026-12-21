@@ -25,6 +25,7 @@
     "lint:ci": "eslint src --ext .js,.jsx,.ts,.tsx --config eslint.ci.config.js",
     "format": "prettier --write src/**/*.{js,jsx,ts,tsx,json,css,md}",
     "licenses:generate": "node scripts/licenses/generate-notices.js",
+    "version:bump": "node scripts/release/bump-version.js",
     "db:food:audit": "node scripts/food-db/index.js",
     "db:food:clean:dry": "node scripts/food-db/index.js --clean --dry-run",
     "db:food:clean": "node scripts/food-db/index.js --clean --replace",
@@ -83,7 +84,7 @@
     "jsdom": "^29.1.1",
     "postcss": "^8.4.49",
     "tailwindcss": "^4.3.3",
-    "vite": "^8.3.5",
+    "vite": "^8.4.4",
     "vitest": "^5.1.1"
   },
   "overrides": {

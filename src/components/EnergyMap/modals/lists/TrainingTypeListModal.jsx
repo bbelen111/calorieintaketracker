@@ -76,20 +76,22 @@ export const TrainingTypeListModal = ({
   useEffect(() => {
     if (!isOpen) {
       // Delay state reset until after close animation
-      setTimeout(() => {
+      const timer = setTimeout(() => {
         setQuery('');
         setPendingDeleteKey(null);
       }, 200); // match ModalShell exit animation duration
       forceConfirmClose();
+      return () => clearTimeout(timer);
     }
   }, [forceConfirmClose, isOpen]);
 
   // Reset pendingDeleteKey after confirm modal closes (avoid setState in effect)
   useEffect(() => {
     if (!isConfirmOpen && !isConfirmClosing) {
-      setTimeout(() => {
+      const timer = setTimeout(() => {
         setPendingDeleteKey(null);
       }, 200); // match ConfirmActionModal exit animation duration
+      return () => clearTimeout(timer);
     }
   }, [isConfirmClosing, isConfirmOpen]);
 
