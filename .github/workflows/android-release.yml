@@ -1,0 +1,184 @@
+name: Android Release APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-release-apk:
+    name: Build & Publish Signed Release APK
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # Full history so GitHub auto-generated release notes can diff against the previous tag.
+          fetch-depth: 0
+
+      - name: Validate signing secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          missing=()
+          for var in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!var:-}" ]; then
+              missing+=("$var")
+            fi
+          done
+
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing required signing secret(s): ${missing[*]}. Configure them under Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22.x'
+          cache: npm
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platforms;android-36 build-tools;36.0.0'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web bundle (release, dev tools off)
+        run: npm run build
+
+      - name: Assert release bundle has no dev tools
+        run: |
+          set -euo pipefail
+
+          if [ ! -f dist/index.html ]; then
+            echo "::error::dist/index.html is missing — Capacitor would ship a broken bundle"
+            exit 1
+          fi
+
+          if compgen -G "dist/assets/DeveloperSettingsSection-*" >/dev/null || \
+             compgen -G "dist/assets/diagnostics-*" >/dev/null; then
+            echo "::error::Developer tools chunk leaked into the release build"
+            exit 1
+          fi
+          if grep -Rqs "Dev runtime started" dist/assets; then
+            echo "::error::Developer tools runtime leaked into the release build"
+            exit 1
+          fi
+
+      - name: Sync Capacitor Android project
+        run: npx cap sync android
+
+      - name: Derive version from tag
+        id: version
+        run: |
+          set -euo pipefail
+
+          tag="${GITHUB_REF_NAME}"
+          version_name="${tag#v}"
+
+          if [[ "$version_name" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            major="${BASH_REMATCH[1]}"
+            minor="${BASH_REMATCH[2]}"
+            patch="${BASH_REMATCH[3]}"
+            version_code="$((10#$major * 10000 + 10#$minor * 100 + 10#$patch))"
+          else
+            version_code="${GITHUB_RUN_NUMBER}"
+          fi
+
+          echo "Tag ${tag} -> versionName=${version_name}, versionCode=${version_code}"
+
+          sed -i -E "s/versionCode [0-9]+/versionCode ${version_code}/" android/app/build.gradle
+          sed -i -E "s|versionName \"[^\"]+\"|versionName \"${version_name}\"|" android/app/build.gradle
+
+          {
+            echo "tag=${tag}"
+            echo "version_name=${version_name}"
+            echo "version_code=${version_code}"
+            echo "apk_name=energy-map-${tag}.apk"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Configure release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          keystore_path="${RUNNER_TEMP}/release.keystore"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$keystore_path"
+
+          cat > android/keystore.properties <<EOF
+          storeFile=${keystore_path}
+          storePassword=${ANDROID_KEYSTORE_PASSWORD}
+          keyAlias=${ANDROID_KEY_ALIAS}
+          keyPassword=${ANDROID_KEY_PASSWORD}
+          EOF
+
+      - name: Build signed release APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Prepare release APK
+        env:
+          APK_NAME: ${{ steps.version.outputs.apk_name }}
+        run: |
+          set -euo pipefail
+
+          src_apk="android/app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$src_apk" ]; then
+            echo "::error::Expected signed release APK not found at $src_apk"
+            exit 1
+          fi
+
+          cp "$src_apk" "$APK_NAME"
+
+      - name: Clean up signing materials
+        if: always()
+        run: |
+          rm -f "${RUNNER_TEMP}/release.keystore" android/keystore.properties
+
+      - name: Upload release APK artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.version.outputs.tag }}
+          path: ${{ steps.version.outputs.apk_name }}
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: "Energy Map ${{ steps.version.outputs.tag }}"
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: ${{ steps.version.outputs.apk_name }}
