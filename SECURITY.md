@@ -23,7 +23,7 @@ stated plainly rather than papered over.
 | Barcode lookup proxy | `api/openfoodfacts.js` | Forwards barcode lookups to OpenFoodFacts. |
 | Anonymous push registration | `api/push/register.js`, `api/push/unregister.js` | Optional Layer 2 announcements: stores anonymous device UUID + push token + topics in `public.push_devices` (no user accounts or health data). |
 | Offline catalog tooling | `scripts/food-db/` | Build/curate/enrich pipeline for the bundled SQLite catalog. |
-| Build, CI and release path | `vite.config.js`, `.github/workflows/ci.yml`, `capacitor.config.json`, `vercel.json` | Includes anything that could leak a secret into a shipped bundle. |
+| Build, CI and release path | `vite.config.js`, `.github/workflows/*.yml`, `scripts/release/bump-version.js`, `capacitor.config.json`, `vercel.json` | Includes anything that could leak a secret into a shipped bundle. |
 
 ### Out of scope
 
@@ -144,6 +144,7 @@ local development only**.
 | `PUSH_RPC_SECRET` | **Server-side only.** Shared secret passed by `api/push/register.js` and `api/push/unregister.js` to the `SECURITY DEFINER` push RPCs and checked against `private.push_config` inside Postgres, closing direct-PostgREST rate-limit bypasses without giving Vercel a service-role key. |
 | `SUPABASE_SERVICE_ROLE_KEY` | **Never used on Vercel** — reserved strictly for the offline catalog pipeline seeder and the maintainer's local `scripts/push/send-announcement.js` CLI. |
 | `FCM_SERVICE_ACCOUNT_JSON` / `APNS_KEY_P8` | **Maintainer-only local CLI secrets** for `scripts/push/send-announcement.js`; never deployed to Vercel or bundled into clients. |
+| `ANDROID_KEYSTORE_BASE64` / `ANDROID_KEYSTORE_PASSWORD` / `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASSWORD` | **GitHub Actions repository secrets only.** Read exclusively by `.github/workflows/android-release.yml` on `v*` tag pushes to sign release APKs; decoded to `$RUNNER_TEMP` and deleted in an `if: always()` cleanup step. Never committed or bundled. |
 | `VITE_*` variables | **Public by definition** — Vite inlines them into the shipped bundle. Never put a secret here. |
 
 `.env`, `.env.*` and `.env*.local` are gitignored, and no environment file is tracked in the
@@ -387,9 +388,13 @@ Before exposing the API deployment to users, confirm every item:
     Xcode project still compiles with every Capacitor plugin linked through Swift Package Manager.
 - **Every workflow declares its `GITHUB_TOKEN` scope.** `ci.yml` runs with `permissions:
   contents: read` (it only checks out and builds); the CodeQL workflows add `security-events: write`
-  so their SARIF can be uploaded, plus `packages: read` and `actions: read` for the analysis itself.
-  Nothing here needs a write token to build, test or ship.
-- Android release signing keys and iOS provisioning profiles are not committed to the repository.
+  so their SARIF can be uploaded, plus `packages: read` and `actions: read` for the analysis itself;
+  and `android-dev.yml` / `android-release.yml` keep top-level `permissions: contents: read` with
+  job-level `contents: write` scoped strictly to publishing GitHub Releases / pre-releases (no
+  `${{ ... }}` interpolation inside `run:` blocks; analysed by CodeQL's `analyze-actions` job).
+- `android-release.yml` also enforces the same dev-tools-absence assertions as `ci.yml` and deletes
+  temporary keystore files and `android/keystore.properties` in an `if: always()` cleanup step;
+  Android release signing keys and iOS provisioning profiles are never committed to the repository.
 
 **Current advisory snapshot (December 2026)**
 
