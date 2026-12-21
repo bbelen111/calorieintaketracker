@@ -2,7 +2,6 @@ import React, { memo, useCallback, useMemo } from 'react';
 import {
   Activity,
   ChevronRight,
-  House,
   Dumbbell,
   Heart,
   Footprints,
@@ -676,108 +675,6 @@ export const HomeScreen = memo(function HomeScreen({
 
   return (
     <div className="space-y-6 pb-10">
-      <div className="bg-surface rounded-2xl p-6 md:p-8 border border-border shadow-lg">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <House className="text-accent-blue" size={32} />
-            <h1 className="text-2xl font-black text-foreground md:text-3xl">
-              Home
-            </h1>
-          </div>
-          {/* The header gear already owns Settings from every screen, so this
-              action slot carries one glanceable readout for today and the
-              screen behind it. It is configurable (Settings -> Home & Tips);
-              the default is calories eaten, which also starts a meal. */}
-          <HeroActionPill
-            model={heroModels.pill}
-            onPress={heroActionOpeners?.[heroSlots.pill]}
-          />
-        </div>
-        {/* Two configurable tiles (Settings -> Home & Tips). They default
-            to Weight and Body Fat, exactly as before, and either slot can show
-            any hero metric instead. Both render the same tile design. */}
-        <div className="grid grid-cols-2 gap-3">
-          <HeroActionTile
-            model={heroModels.left}
-            onPress={heroActionOpeners?.[heroSlots.left]}
-          />
-          <HeroActionTile
-            model={heroModels.right}
-            onPress={heroActionOpeners?.[heroSlots.right]}
-          />
-        </div>
-
-        {/* Today's Activity Burn — folded into the hero */}
-        <div className="mt-4">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <h2 className="text-lg font-bold text-foreground mb-1 flex items-center gap-2">
-                Today&apos;s Activity Burn
-              </h2>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={onOpenTodayBreakdown}
-                  className="inline-flex items-center text-[11px] font-medium text-accent-blue border border-accent-blue/20 bg-accent-blue/10 px-2 py-0.5 rounded-full transition-all pressable-inline focus-ring md:hover:bg-accent-blue/20"
-                  aria-label="Open today's calorie breakdown"
-                >
-                  {burnPercent != null
-                    ? `~${burnPercent}% of daily TDEE · ${units.energy.value(todayTdee)} ${units.energy.unit}`
-                    : '—'}
-                </button>
-                {todayCustomTdeeModifierPercent !== 0 && (
-                  <span className="inline-flex items-center text-[11px] font-semibold text-accent-amber border border-accent-amber/25 bg-accent-amber/10 px-2 py-0.5 rounded-full tabular-nums">
-                    {formatCustomTdeeModifierPercent(
-                      todayCustomTdeeModifierPercent
-                    )}{' '}
-                    TDEE
-                  </span>
-                )}
-              </div>
-            </div>
-            <div className="text-right">
-              <p
-                data-testid="activity-burn-total"
-                className="text-2xl md:text-3xl font-bold text-foreground leading-none tabular-nums"
-              >
-                {units.energy.value(activeBurnTotal)}
-                <span className="text-lg text-muted ml-1">
-                  {units.energy.unit}
-                </span>
-              </p>
-              {totalEpoc > 0 && (
-                <p className="text-muted text-xs mt-1 tabular-nums">
-                  +{units.energy.value(totalEpoc)} {units.energy.unit} EPOC
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div className="mt-4 flex h-2 w-full gap-[2px] rounded-full overflow-hidden">
-            {activeBurnTotal > 0 ? (
-              visibleBurnSegments.map((segment) => {
-                const width = (segment.kcal / activeBurnTotal) * 100;
-                return (
-                  <div
-                    key={segment.key}
-                    className={`${segment.colorClass} h-full min-w-[2px] rounded-full`}
-                    style={{ width: `${width}%` }}
-                  />
-                );
-              })
-            ) : (
-              <div className="h-full w-full rounded-full bg-surface-highlight" />
-            )}
-          </div>
-
-          <ActivityBurnSegments
-            segments={visibleBurnSegmentItems}
-            onOpenDailyActivityOverride={onOpenDailyActivityOverride}
-            onOpenActivityHub={onOpenActivityHub}
-          />
-        </div>
-      </div>
-
       <GoalPlanCard
         selectedGoal={selectedGoal}
         goalConfig={goalConfig}
@@ -800,6 +697,98 @@ export const HomeScreen = memo(function HomeScreen({
         showPhasePrompt={resolvedUserData?.homePhasePromptEnabled !== false}
         dismissedGoalNudge={resolvedUserData?.dismissedGoalNudge ?? null}
         onDismissGoalNudge={handleDismissGoalNudge}
+        heroStyle={resolvedUserData?.homeHeroStyle}
+        heroActionPill={
+          <HeroActionPill
+            variant="cap"
+            model={heroModels.pill}
+            onPress={heroActionOpeners?.[heroSlots.pill]}
+          />
+        }
+        straddlingTiles={
+          <div className="grid grid-cols-2 gap-3">
+            <HeroActionTile
+              variant="straddle"
+              model={heroModels.left}
+              onPress={heroActionOpeners?.[heroSlots.left]}
+            />
+            <HeroActionTile
+              variant="straddle"
+              model={heroModels.right}
+              onPress={heroActionOpeners?.[heroSlots.right]}
+            />
+          </div>
+        }
+        activityBurnSection={
+          <div>
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-lg font-bold text-foreground mb-1 flex items-center gap-2">
+                  Today&apos;s Activity Burn
+                </h2>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={onOpenTodayBreakdown}
+                    className="inline-flex items-center text-[11px] font-medium text-accent-blue border border-accent-blue/20 bg-accent-blue/10 px-2 py-0.5 rounded-full transition-all pressable-inline focus-ring md:hover:bg-accent-blue/20"
+                    aria-label="Open today's calorie breakdown"
+                  >
+                    {burnPercent != null
+                      ? `~${burnPercent}% of daily TDEE · ${units.energy.value(todayTdee)} ${units.energy.unit}`
+                      : '—'}
+                  </button>
+                  {todayCustomTdeeModifierPercent !== 0 && (
+                    <span className="inline-flex items-center text-[11px] font-semibold text-accent-amber border border-accent-amber/25 bg-accent-amber/10 px-2 py-0.5 rounded-full tabular-nums">
+                      {formatCustomTdeeModifierPercent(
+                        todayCustomTdeeModifierPercent
+                      )}{' '}
+                      TDEE
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="text-right">
+                <p
+                  data-testid="activity-burn-total"
+                  className="text-2xl md:text-3xl font-bold text-foreground leading-none tabular-nums"
+                >
+                  {units.energy.value(activeBurnTotal)}
+                  <span className="text-lg text-muted ml-1">
+                    {units.energy.unit}
+                  </span>
+                </p>
+                {totalEpoc > 0 && (
+                  <p className="text-muted text-xs mt-1 tabular-nums">
+                    +{units.energy.value(totalEpoc)} {units.energy.unit} EPOC
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-4 flex h-2 w-full gap-[2px] rounded-full overflow-hidden">
+              {activeBurnTotal > 0 ? (
+                visibleBurnSegments.map((segment) => {
+                  const width = (segment.kcal / activeBurnTotal) * 100;
+                  return (
+                    <div
+                      key={segment.key}
+                      className={`${segment.colorClass} h-full min-w-[2px] rounded-full`}
+                      style={{ width: `${width}%` }}
+                    />
+                  );
+                })
+              ) : (
+                <div className="h-full w-full rounded-full bg-surface-highlight" />
+              )}
+            </div>
+
+            <ActivityBurnSegments
+              segments={visibleBurnSegmentItems}
+              onOpenDailyActivityOverride={onOpenDailyActivityOverride}
+              onOpenActivityHub={onOpenActivityHub}
+            />
+          </div>
+        }
       />
 
       {/* Quick Activity Shortcuts */}

@@ -77,7 +77,8 @@ describe('GoalPlanCard', () => {
 
     const card = screen.getByTestId('goal-plan-card');
     expect(card).toHaveAttribute('data-state', 'goal');
-    expect(card).toHaveTextContent('Your Goal');
+    expect(card).toHaveAttribute('data-hero-style', 'dissolve');
+    expect(card).toHaveTextContent('Moderate Cut');
     expect(screen.getByTestId('goal-plan-day-badge')).toHaveTextContent(
       'Day 23'
     );
@@ -410,7 +411,7 @@ describe('GoalPlanCard', () => {
 
     const card = screen.getByTestId('goal-plan-card');
     expect(card).toHaveAttribute('data-state', 'phase');
-    expect(card).toHaveTextContent('Your Goal');
+    expect(card).toHaveTextContent('Moderate Cut');
     // The phase's own smart delta, not the goal's nominal -300.
     expect(card).toHaveTextContent('-550 kcal deficit');
     expect(card).not.toHaveTextContent('Tap to change');
@@ -684,6 +685,7 @@ describe('GoalPlanCard', () => {
     expect(screen.getByTestId('goal-plan-calories')).toHaveTextContent(
       '2,080kcal'
     );
+    expect(screen.getByText("Today's goal calories")).toBeInTheDocument();
     expect(screen.getByTestId('goal-plan-subtitle')).toHaveTextContent(
       '-500 from 2,580 TDEE'
     );
@@ -765,7 +767,7 @@ describe('GoalPlanCard', () => {
       />
     );
     expect(screen.getByTestId('goal-plan-subtitle')).toHaveTextContent(
-      '-500 · 10k steps'
+      '-500 · 10k steps (est.)'
     );
     rangeRender.unmount();
 
@@ -856,8 +858,8 @@ describe('GoalPlanCard', () => {
     expect(anchor.parentElement).toHaveTextContent('kcal');
     expect(anchor).toHaveClass('absolute', 'left-full');
     const icon = anchor.querySelector('svg');
-    expect(icon).toHaveAttribute('width', '13');
-    expect(icon).toHaveAttribute('height', '13');
+    expect(icon).toHaveAttribute('width', '12');
+    expect(icon).toHaveAttribute('height', '12');
     await waitFor(() =>
       expect(
         tile.querySelector('[data-card-hint-footer="homeGoal"]')
@@ -916,10 +918,11 @@ describe('GoalPlanCard', () => {
     });
 
     const details = screen.getByTestId('goal-plan-details');
-    expect(details).toHaveClass('mt-3', 'flex', 'flex-col', 'gap-3');
+    expect(details).toHaveClass('flex', 'flex-col', 'gap-3');
 
     const adherence = screen.getByTestId('goal-plan-adherence');
     const trendRow = screen.getByTestId('goal-plan-trend').parentElement;
+    const footerBand = screen.getByTestId('goal-plan-footer-band');
     const nudgeCollapse = screen.getByTestId('goal-plan-nudge-collapse');
     const nudge = screen.getByTestId('goal-plan-nudge');
     const phasePrompt = screen.getByTestId('goal-plan-phase-prompt');
@@ -929,11 +932,13 @@ describe('GoalPlanCard', () => {
 
     expect(adherence.parentElement).toBe(details);
     expect(trendRow.parentElement).toBe(details);
+    expect(footerBand).toHaveClass('border-t', 'border-border/50');
+    expect(footerBand).toContainElement(nudgeCollapse);
+    expect(footerBand).toContainElement(phasePromptCollapse);
     expect(nudgeCollapse).toHaveClass('goal-card-collapse');
     expect(nudgeCollapse).toHaveAttribute('data-exiting', 'false');
     expect(nudgeCollapse).toContainElement(nudge);
-    expect(nudge.parentElement).toHaveClass('goal-card-collapse-inner', 'pt-3');
-    expect(details.nextElementSibling).toBe(nudgeCollapse);
+    expect(nudge.parentElement).toHaveClass('goal-card-collapse-inner');
     expect(nudgeCollapse.nextElementSibling).toBe(phasePromptCollapse);
     expect(phasePromptCollapse).toHaveAttribute('data-exiting', 'false');
     expect(phasePromptCollapse).toContainElement(phasePrompt);
@@ -1118,8 +1123,121 @@ describe('GoalPlanCard', () => {
 
     const phase = screen.getByTestId('goal-plan-phase');
     const nudge = screen.getByTestId('goal-plan-nudge');
-    expect(phase).toHaveClass('mt-3', 'flex', 'flex-col', 'gap-3');
+    expect(phase).toHaveClass('flex', 'flex-col', 'gap-3');
     expect(nudge.parentElement).toBe(phase);
     expect(nudge).not.toHaveClass('mt-3');
+  });
+
+  it('supports all three hero cap appearance styles and full-bleed activity burn divider', () => {
+    const { container, rerender } = render(
+      <GoalPlanCard
+        selectedGoal="cutting"
+        goalConfig={goals.cutting}
+        goalDurationDays={10}
+        isGoalLocked={false}
+        activePhase={null}
+        weightEntries={[]}
+        dailySnapshots={{}}
+        heroStyle="dissolve"
+        activityBurnSection={<div>Burn body</div>}
+      />
+    );
+
+    const card = screen.getByTestId('goal-plan-card');
+    expect(card).toHaveAttribute('data-hero-style', 'dissolve');
+    expect(
+      container.querySelector('[data-hero-backdrop="dissolve"]')
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('goal-plan-burn-band')).toHaveClass(
+      'border-t',
+      'border-border/50'
+    );
+
+    rerender(
+      <GoalPlanCard
+        selectedGoal="cutting"
+        goalConfig={goals.cutting}
+        goalDurationDays={10}
+        isGoalLocked={false}
+        activePhase={null}
+        weightEntries={[]}
+        dailySnapshots={{}}
+        heroStyle="arch"
+      />
+    );
+    expect(card).toHaveAttribute('data-hero-style', 'arch');
+    expect(
+      container.querySelector('[data-hero-backdrop="arch"] svg')
+    ).toBeInTheDocument();
+
+    rerender(
+      <GoalPlanCard
+        selectedGoal="cutting"
+        goalConfig={goals.cutting}
+        goalDurationDays={10}
+        isGoalLocked={false}
+        activePhase={null}
+        weightEntries={[]}
+        dailySnapshots={{}}
+        heroStyle="wash"
+      />
+    );
+    expect(card).toHaveAttribute('data-hero-style', 'wash');
+    expect(
+      container.querySelector('[data-hero-backdrop="wash"]')
+    ).toBeInTheDocument();
+
+    rerender(
+      <GoalPlanCard
+        selectedGoal="cutting"
+        goalConfig={goals.cutting}
+        goalDurationDays={10}
+        isGoalLocked={false}
+        activePhase={null}
+        weightEntries={[]}
+        dailySnapshots={{}}
+        heroStyle="invalid-style"
+      />
+    );
+    expect(card).toHaveAttribute('data-hero-style', 'dissolve');
+  });
+
+  it('omits the top divider on Today’s Activity Burn directly under straddling tiles when no goal details exist', () => {
+    const { rerender } = render(
+      <GoalPlanCard
+        selectedGoal="cutting"
+        goalConfig={goals.cutting}
+        goalDurationDays={10}
+        isGoalLocked={false}
+        activePhase={null}
+        weightEntries={[]}
+        dailySnapshots={{}}
+        straddlingTiles={<div>Tiles</div>}
+        activityBurnSection={<div>Burn body</div>}
+      />
+    );
+
+    const burnBand = screen.getByTestId('goal-plan-burn-band');
+    expect(burnBand).not.toHaveClass('border-t');
+    expect(burnBand).toHaveClass('pt-3', 'pb-4');
+
+    rerender(
+      <GoalPlanCard
+        selectedGoal="cutting"
+        goalConfig={goals.cutting}
+        goalDurationDays={10}
+        isGoalLocked={false}
+        activePhase={null}
+        weightEntries={[]}
+        dailySnapshots={{ '2026-11-25': snapshot('2026-11-25', 280) }}
+        straddlingTiles={<div>Tiles</div>}
+        activityBurnSection={<div>Burn body</div>}
+      />
+    );
+
+    expect(screen.getByTestId('goal-plan-burn-band')).toHaveClass(
+      'border-t',
+      'border-border/50'
+    );
   });
 });

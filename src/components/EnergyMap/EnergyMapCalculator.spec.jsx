@@ -327,9 +327,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     // The pages move with their tabs.
     const slides = document.querySelectorAll('.carousel-slide');
     expect(slides).toHaveLength(5);
-    expect(
-      within(slides[1]).getByRole('heading', { name: 'Home' })
-    ).toBeInTheDocument();
+    expect(within(slides[1]).getByTestId('goal-plan-card')).toBeInTheDocument();
 
     // Tabs lead to the page they name.
     await tapTab(user, 'Insights');
@@ -671,13 +669,11 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
 
     // Home is the default screen. The pill is both the readout and the
     // add-meal action, so one labelled button proves the whole wiring.
-    expect(
-      await screen.findByRole('heading', { name: 'Home' })
-    ).toBeInTheDocument();
+    expect(await screen.findByTestId('goal-plan-card')).toBeInTheDocument();
     const mealPill = await screen.findByRole('button', {
       name: /^Calories today, 0 of \d+ kcal\. Add meal$/,
     });
-    expect(mealPill).toHaveTextContent(/0 \/ [\d,]+ kcal/);
+    expect(mealPill).toHaveTextContent(/^Logged0%0kcal[\d,]+ left$/);
 
     await user.click(mealPill);
 
@@ -728,7 +724,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     const stepsPill = await screen.findByRole('button', {
       name: /^Steps today,.*Open step tracker$/,
     });
-    expect(stepsPill).toHaveTextContent(/0 \/ [\d,]+ steps/);
+    expect(stepsPill).toHaveTextContent(/^Steps0%0of [\d,]+$/);
     expect(
       screen.queryByRole('button', { name: /^Calories today,/ })
     ).not.toBeInTheDocument();

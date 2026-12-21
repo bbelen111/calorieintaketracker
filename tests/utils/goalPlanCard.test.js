@@ -508,7 +508,7 @@ test('goal tile calorie summary: fixed and projected sources show source label i
     {
       caloriesValue: '2,190',
       caloriesUnit: 'kcal',
-      subtitle: '-500 · 10k steps',
+      subtitle: '-500 · 10k steps (est.)',
     }
   );
 });

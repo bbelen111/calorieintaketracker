@@ -442,7 +442,7 @@ export const buildGoalTileCalorieSummary = ({
     const rawSteps =
       calorieTarget?.steps != null ? String(calorieTarget.steps).trim() : '';
     subtitle = rawSteps
-      ? formatSourceSubtitle(`${rawSteps} steps`)
+      ? formatSourceSubtitle(`${rawSteps} steps (est.)`)
       : fallbackDescription || '';
   } else {
     const tdeeNum = toFiniteOrNull(calorieTarget?.tdee ?? todayTdee);

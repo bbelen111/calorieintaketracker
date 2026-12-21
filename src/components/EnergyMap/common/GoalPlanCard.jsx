@@ -6,13 +6,18 @@ import {
   Info,
   Lock,
   Minus,
-  Target,
   TrendingDown,
   TrendingUp,
   X,
 } from 'lucide-react';
 import { useUnits } from '../../../hooks/useUnits';
 import { useFirstFit } from '../../../hooks/useFirstFit';
+import {
+  DEFAULT_HOME_HERO_STYLE_KEY,
+  isSurfaceNativeHomeHeroStyle,
+  normalizeHomeHeroStyleKey,
+  resolveGoalCapTokenVars,
+} from '../../../constants/appearance/homeHeroStyle';
 import {
   describeActiveGoalTarget,
   describeGoal,
@@ -45,18 +50,56 @@ import { goals } from '../../../constants/goals/goals';
 import { DayBalanceStrip } from './DayBalanceStrip';
 import { CardHintAnchor, CardHintFooter } from './CardHint';
 
-// Goal colour (`goals[key].color`) -> its border, as the original card had it.
-const GOAL_BORDER_CLASS_BY_BG = {
-  'bg-accent-purple': 'border-accent-purple',
-  'bg-accent-green': 'border-accent-green',
-  'bg-accent-blue': 'border-accent-blue',
-  'bg-accent-yellow': 'border-accent-yellow',
-  'bg-accent-orange': 'border-accent-orange',
-};
-
 const SHORT_DATE = { month: 'short', day: 'numeric' };
-const BELOW_TILE_STACK_CLASS = 'mt-3 flex flex-col gap-3';
+const BELOW_TILE_STACK_CLASS = 'flex flex-col gap-3';
 const PHASE_PROMPT_EXIT_MS = 240;
+
+/**
+ * Shared cap backdrop layer for the 3 locked-in Appearance -> Home card styles.
+ * Reused by `HomeLayoutSettingsSection` so its live preview always stays 1:1.
+ */
+export const GoalCapBackdrop = ({ heroStyle }) => {
+  const styleKey = normalizeHomeHeroStyleKey(heroStyle);
+
+  if (styleKey === 'arch') {
+    return (
+      <div
+        aria-hidden="true"
+        data-hero-backdrop="arch"
+        className="pointer-events-none absolute inset-x-0 top-0 flex flex-col"
+        style={{ height: 'calc(100% - 26px)' }}
+      >
+        <div className="home-hero-cap-arch-fill flex-1" />
+        <svg
+          viewBox="0 0 360 22"
+          preserveAspectRatio="none"
+          className="-mt-px block h-[22px] w-full shrink-0"
+          style={{ fill: 'rgb(var(--hero-goal-rgb))' }}
+        >
+          <path d="M0,0 L360,0 L360,2 Q180,22 0,2 Z" />
+        </svg>
+      </div>
+    );
+  }
+
+  if (styleKey === 'wash') {
+    return (
+      <div
+        aria-hidden="true"
+        data-hero-backdrop="wash"
+        className="home-hero-cap-wash pointer-events-none absolute inset-0"
+      />
+    );
+  }
+
+  return (
+    <div
+      aria-hidden="true"
+      data-hero-backdrop="dissolve"
+      className="home-hero-cap-dissolve pointer-events-none absolute inset-x-0 top-0"
+    />
+  );
+};
 
 const formatShortDate = (dateKey) => formatDateLabel(dateKey, SHORT_DATE);
 
@@ -147,17 +190,16 @@ const describePhaseEnd = (model) => {
 };
 
 /**
- * The original full-colour goal tile. Tapping it opens the calorie breakdown
- * for the target displayed on the tile.
+ * Target-calories readout button inside the upper goal cap. Tapping it opens
+ * the calorie breakdown and retires the one-time card hint beside `kcal`.
  */
-const GoalTile = ({
+const GoalCapReadout = ({
   goalConfig,
   description,
   calorieSummary,
-  dayInGoal,
   onClick,
+  isSurfaceNative = false,
 }) => {
-  const Icon = goalConfig.icon;
   const { isSeen: hintSeen, markSeen: markHintSeen } = useCardHint(
     CARD_HINT_KEYS.HOME_GOAL
   );
@@ -165,8 +207,6 @@ const GoalTile = ({
     markHintSeen();
     onClick?.(event);
   };
-  const borderClass =
-    GOAL_BORDER_CLASS_BY_BG[goalConfig.color] ?? 'border-primary-foreground';
   const hasCalories = calorieSummary?.caloriesValue != null;
   const subtitleText = hasCalories ? calorieSummary.subtitle : description;
   const ariaDetail = hasCalories
@@ -183,40 +223,28 @@ const GoalTile = ({
       onClick={handleClick}
       type="button"
       aria-label={`Goal: ${goalConfig.label}, ${ariaDetail}. Tap for breakdown`}
-      className={`w-full rounded-2xl border-2 px-4 py-4 text-center text-primary-foreground shadow-md transition-all flex flex-col items-center justify-center ${goalConfig.color} ${borderClass} pressable-card focus-ring md:hover:brightness-105 active:scale-[0.99]`}
+      className="min-w-0 flex-1 rounded-xl text-left transition-all pressable-inline focus-ring md:hover:opacity-95"
     >
       {hasCalories ? (
         <>
-          <div className="inline-flex flex-wrap items-center justify-center gap-1.5 text-xs font-bold tracking-wider uppercase opacity-95">
-            {Icon && <Icon size={15} className="shrink-0" aria-hidden="true" />}
-            <span>{goalConfig.label}</span>
-            {dayInGoal != null && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span
-                  data-testid="goal-plan-day-badge"
-                  className="tabular-nums"
-                >
-                  Day {dayInGoal}
-                </span>
-              </>
-            )}
-          </div>
+          <p className="text-xs font-bold uppercase tracking-wider opacity-80">
+            Today&apos;s goal calories
+          </p>
           <div
             data-testid="goal-plan-calories"
-            className="mt-1.5 flex items-baseline justify-center gap-1.5"
+            className="mt-0.5 flex items-baseline gap-1.5"
           >
-            <span className="text-4xl font-black leading-none tracking-tight tabular-nums">
+            <span className="text-5xl font-black leading-none tracking-tight tabular-nums md:text-6xl">
               {calorieSummary.caloriesValue}
             </span>
-            <span className="relative text-sm font-bold opacity-95">
+            <span className="relative text-lg font-bold opacity-85">
               {calorieSummary.caloriesUnit}
               <CardHintAnchor
                 show={hintSeen}
                 hintKey={CARD_HINT_KEYS.HOME_GOAL}
-                size={13}
+                size={12}
                 gap={2}
-                iconClassName="text-primary-foreground/90"
+                iconClassName="text-current opacity-90"
                 className="absolute left-full top-1/2 -translate-y-1/2"
               />
             </span>
@@ -224,7 +252,7 @@ const GoalTile = ({
           {subtitleText && (
             <p
               data-testid="goal-plan-subtitle"
-              className="mt-1.5 text-xs font-medium opacity-90 tabular-nums"
+              className="mt-1 text-base font-medium opacity-85 tabular-nums truncate"
             >
               {subtitleText}
             </p>
@@ -232,9 +260,8 @@ const GoalTile = ({
         </>
       ) : (
         <>
-          {Icon && <Icon size={24} className="shrink-0" aria-hidden="true" />}
-          <div className="mt-1.5 inline-flex flex-wrap items-center justify-center gap-2">
-            <p className="font-bold text-base leading-tight">
+          <div className="inline-flex flex-wrap items-center gap-1.5">
+            <p className="text-lg font-bold leading-tight">
               {goalConfig.label}
             </p>
             <CardHintAnchor
@@ -242,21 +269,13 @@ const GoalTile = ({
               hintKey={CARD_HINT_KEYS.HOME_GOAL}
               size={16}
               gap={0}
-              iconClassName="text-primary-foreground/90"
+              iconClassName="text-current opacity-90"
             />
-            {dayInGoal != null && (
-              <span
-                data-testid="goal-plan-day-badge"
-                className="shrink-0 rounded-full bg-background/25 px-2 py-0.5 text-[11px] font-semibold tabular-nums"
-              >
-                Day {dayInGoal}
-              </span>
-            )}
           </div>
           {subtitleText && (
             <p
               data-testid="goal-plan-subtitle"
-              className="mt-1 text-xs opacity-90"
+              className="mt-1 text-xs opacity-85"
             >
               {subtitleText}
             </p>
@@ -266,9 +285,13 @@ const GoalTile = ({
       <CardHintFooter
         show={!hintSeen}
         hintKey={CARD_HINT_KEYS.HOME_GOAL}
-        className="flex justify-center pt-2"
+        className="pt-1.5"
       >
-        <span className="inline-flex items-center justify-center gap-0.5 text-xs font-medium opacity-90">
+        <span
+          className={`inline-flex items-center gap-0.5 text-xs font-semibold ${
+            isSurfaceNative ? 'text-accent-blue' : 'opacity-90'
+          }`}
+        >
           <span>Tap for breakdown</span>
           <ChevronRight size={13} aria-hidden="true" />
         </span>
@@ -348,6 +371,8 @@ const GoalStateBody = ({
   onDismissPhasePrompt,
   dismissedGoalNudge,
   onDismissGoalNudge,
+  activityBurnSection = null,
+  hasStraddlingTiles = false,
 }) => {
   const { trend, projection } = model;
   const hasLoggedDays = ledger.loggedDays > 0;
@@ -457,94 +482,130 @@ const GoalStateBody = ({
   );
 
   const hasDetails = hasLoggedDays || Boolean(trend);
+  const hasFooter = shouldRenderNudge || shouldRenderPhasePrompt;
+  const burnTopClass =
+    hasDetails || !hasStraddlingTiles
+      ? 'border-t border-border/50 pt-4 md:pt-5'
+      : 'pt-3 md:pt-4';
+  const burnBottomClass = hasFooter ? 'pb-4 md:pb-5' : 'pb-6 md:pb-7';
 
-  if (!hasDetails && !shouldRenderNudge && !shouldRenderPhasePrompt) {
+  if (!hasDetails && !activityBurnSection && !hasFooter) {
     return null;
   }
 
   return (
     <>
-      {/* Each section appears only once there is data behind it. */}
+      {/* Band 1: Goal adherence & trend — appears only once there is data behind it. */}
       {hasDetails && (
-        <div data-testid="goal-plan-details" className={BELOW_TILE_STACK_CLASS}>
+        <div
+          data-testid="goal-plan-details"
+          className={`px-5 py-4 md:px-6 ${BELOW_TILE_STACK_CLASS}`}
+        >
           {hasLoggedDays && <Adherence ledger={ledger} />}
           {trend && (
             <TrendLine trend={trend} projection={projection} units={units} />
           )}
         </div>
       )}
-      {shouldRenderNudge && (
+
+      {/* Band 2: Direct transplant of Today's Activity Burn. Omit the top divider
+          when it sits directly beneath the straddling tiles with no Band 1 above it. */}
+      {activityBurnSection && (
         <div
-          data-testid="goal-plan-nudge-collapse"
-          data-exiting={isNudgeExiting ? 'true' : 'false'}
-          aria-hidden={isNudgeExiting || undefined}
-          onTransitionEnd={handleNudgeTransitionEnd}
-          className="goal-card-collapse"
+          data-testid="goal-plan-burn-band"
+          className={`px-5 md:px-6 ${burnTopClass} ${burnBottomClass}`}
         >
-          <div
-            className={isNudgeExiting ? 'min-h-0 overflow-hidden' : 'min-h-0'}
-          >
-            <div className="goal-card-collapse-inner pt-3">
-              <Nudge
-                onDismiss={
-                  typeof onDismissGoalNudge === 'function' && renderedNudgeKind
-                    ? () => onDismissGoalNudge(renderedNudgeKind)
-                    : undefined
-                }
-                dismissDisabled={isNudgeExiting}
-              >
-                {renderedNudgeText}
-              </Nudge>
-            </div>
-          </div>
+          {activityBurnSection}
         </div>
       )}
-      {shouldRenderPhasePrompt && (
+
+      {/* Band 3: Separated dismissible nudge & Start a phase footer. */}
+      {hasFooter && (
         <div
-          data-testid="goal-plan-phase-prompt-collapse"
-          data-exiting={isPromptExiting ? 'true' : 'false'}
-          aria-hidden={isPromptExiting || undefined}
-          onTransitionEnd={handlePromptTransitionEnd}
-          className="goal-card-collapse"
+          data-testid="goal-plan-footer-band"
+          className="border-t border-border/50 px-5 pt-3.5 pb-5 md:px-6 md:pb-6"
         >
-          <div
-            className={isPromptExiting ? 'min-h-0 overflow-hidden' : 'min-h-0'}
-          >
+          {shouldRenderNudge && (
             <div
-              data-testid="goal-plan-phase-prompt"
-              className="goal-card-collapse-inner pt-3 flex w-full items-center justify-between gap-2 text-sm"
+              data-testid="goal-plan-nudge-collapse"
+              data-exiting={isNudgeExiting ? 'true' : 'false'}
+              aria-hidden={isNudgeExiting || undefined}
+              onTransitionEnd={handleNudgeTransitionEnd}
+              className="goal-card-collapse"
             >
-              <div className="flex min-w-0 items-center gap-1">
-                <span className="text-muted">Give it an end date</span>
-                {typeof onDismissPhasePrompt === 'function' && (
+              <div
+                className={
+                  isNudgeExiting ? 'min-h-0 overflow-hidden' : 'min-h-0'
+                }
+              >
+                <div className="goal-card-collapse-inner">
+                  <Nudge
+                    onDismiss={
+                      typeof onDismissGoalNudge === 'function' &&
+                      renderedNudgeKind
+                        ? () => onDismissGoalNudge(renderedNudgeKind)
+                        : undefined
+                    }
+                    dismissDisabled={isNudgeExiting}
+                  >
+                    {renderedNudgeText}
+                  </Nudge>
+                </div>
+              </div>
+            </div>
+          )}
+          {shouldRenderPhasePrompt && (
+            <div
+              data-testid="goal-plan-phase-prompt-collapse"
+              data-exiting={isPromptExiting ? 'true' : 'false'}
+              aria-hidden={isPromptExiting || undefined}
+              onTransitionEnd={handlePromptTransitionEnd}
+              className="goal-card-collapse"
+            >
+              <div
+                className={
+                  isPromptExiting ? 'min-h-0 overflow-hidden' : 'min-h-0'
+                }
+              >
+                <div
+                  data-testid="goal-plan-phase-prompt"
+                  className={`goal-card-collapse-inner flex w-full items-center justify-between gap-2 text-sm ${
+                    shouldRenderNudge ? 'pt-3' : ''
+                  }`}
+                >
+                  <div className="flex min-w-0 items-center gap-1">
+                    <span className="text-muted">Give it an end date</span>
+                    {typeof onDismissPhasePrompt === 'function' && (
+                      <button
+                        type="button"
+                        onClick={onDismissPhasePrompt}
+                        disabled={isPromptExiting}
+                        tabIndex={isPromptExiting ? -1 : undefined}
+                        aria-label="Hide phase prompt"
+                        className="-m-1.5 inline-flex shrink-0 items-center justify-center rounded-md p-1.5 text-muted/70 transition-colors pressable-inline focus-ring md:hover:text-foreground"
+                      >
+                        <X
+                          size={12}
+                          className="translate-y-px"
+                          aria-hidden="true"
+                        />
+                      </button>
+                    )}
+                  </div>
                   <button
                     type="button"
-                    onClick={onDismissPhasePrompt}
+                    onClick={onStartPhase}
                     disabled={isPromptExiting}
                     tabIndex={isPromptExiting ? -1 : undefined}
-                    aria-label="Hide phase prompt"
-                    className="-m-1.5 inline-flex shrink-0 items-center justify-center rounded-md p-1.5 text-muted/70 transition-colors pressable-inline focus-ring md:hover:text-foreground"
+                    className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-accent-blue pressable-inline focus-ring"
                   >
-                    <X
-                      size={12}
-                      className="translate-y-px"
-                      aria-hidden="true"
-                    />
+                    Start a phase
+                    <ChevronRight size={16} aria-hidden="true" />
                   </button>
-                )}
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={onStartPhase}
-                disabled={isPromptExiting}
-                tabIndex={isPromptExiting ? -1 : undefined}
-                className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-accent-blue pressable-inline focus-ring"
-              >
-                Start a phase
-                <ChevronRight size={16} aria-hidden="true" />
-              </button>
             </div>
-          </div>
+          )}
         </div>
       )}
     </>
@@ -788,16 +849,11 @@ const PhaseStateBody = ({ model, ledger, goalType, units }) => {
 };
 
 /**
- * Home "Your Goal" card. The original full-colour goal tile stays on top and
- * opens the calorie breakdown for the target it shows; the header holds the
- * "Change goal" button (or "Open phase" / locked "Phase" indicator while an
- * active phase owns the goal) beside the info icon. Under the tile, without a
- * phase: how the goal is going (the last 7 finished days against their targets,
- * one line with the weight-trend verdict and a 4-week projection, at most one
- * nudge) and a "Start a phase" link (hideable in Settings -> Home & Tips). With
- * an active phase, the phase's own detail sits under the tile: name, day X of
- * Y, a progress bar, start / target / current lines and the adherence strip over
- * the phase's days.
+ * Unified Home Hero & Goal card. The colored goal cap owns the top edge of the
+ * single `bg-surface rounded-2xl` card in one of 3 selectable Appearance styles
+ * (`dissolve`, `arch`, `wash`), with the configurable `HeroActionPill` on the
+ * right and the 2 opaque `HeroActionTile`s straddling the cap-to-surface seam.
+ *
  * Numbers come from `buildGoalPlanCardModel` + `buildDayLedgerCardSummary`;
  * missing data is left out, never a zero.
  */
@@ -823,6 +879,10 @@ export const GoalPlanCard = ({
   showPhasePrompt = true,
   dismissedGoalNudge = null,
   onDismissGoalNudge,
+  heroStyle = DEFAULT_HOME_HERO_STYLE_KEY,
+  heroActionPill = null,
+  straddlingTiles = null,
+  activityBurnSection = null,
 }) => {
   const units = useUnits();
   const todayKey = getTodayDateKey();
@@ -928,79 +988,146 @@ export const GoalPlanCard = ({
     return null;
   }
 
+  const resolvedHeroStyle = normalizeHomeHeroStyleKey(heroStyle);
+  const isSurfaceNative = isSurfaceNativeHomeHeroStyle(resolvedHeroStyle);
+  const { colorVar, inkVar } = resolveGoalCapTokenVars(goalConfig.color);
+  const GoalIcon = goalConfig.icon;
+  const capVars = {
+    '--hero-goal-rgb': `var(${colorVar})`,
+    '--hero-goal-ink': `var(${inkVar})`,
+  };
+  const capInkStyle = isSurfaceNative
+    ? undefined
+    : { color: 'rgb(var(--hero-goal-ink))' };
+  const capActionClass = isSurfaceNative
+    ? 'border border-accent-blue/25 bg-accent-blue/10 text-accent-blue md:hover:bg-accent-blue/20'
+    : 'border border-current/20 bg-current/12 text-current md:hover:bg-current/20';
+
   return (
     <div
       data-testid="goal-plan-card"
       data-state={model.state}
-      className="bg-surface rounded-2xl p-6 border border-border shadow-lg"
+      data-hero-style={resolvedHeroStyle}
+      className="bg-surface rounded-2xl border border-border shadow-lg overflow-hidden"
     >
-      <div className="flex items-center justify-between gap-2 mb-4">
-        <h2 className="text-lg font-bold text-foreground flex items-center gap-2 min-w-0">
-          <Target
-            className="text-accent-blue shrink-0"
-            size={22}
-            aria-hidden="true"
-          />
-          Your Goal
-        </h2>
-        <div className="flex items-center gap-2 shrink-0">
-          {!isGoalState ? (
-            <button
-              type="button"
-              onClick={onOpenActivePhase}
-              data-testid="goal-plan-lock-badge"
-              aria-label="Set by your phase. Open phase"
-              className="inline-flex items-center gap-1 rounded-full border border-accent-blue/25 bg-accent-blue/10 px-2.5 py-1 text-xs font-semibold text-accent-blue transition-colors pressable-inline focus-ring md:hover:bg-accent-blue/20"
-            >
-              <Lock size={12} aria-hidden="true" />
-              <span>Open phase</span>
-              <ChevronRight size={13} aria-hidden="true" />
-            </button>
-          ) : isGoalLocked ? (
-            <button
-              type="button"
-              disabled
-              data-testid="goal-plan-lock-badge"
-              aria-label="Set by your phase"
-              className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-surface-highlight/50 px-2.5 py-1 text-xs font-semibold text-muted cursor-default opacity-80"
-            >
-              <Lock size={12} aria-hidden="true" />
-              <span>Phase</span>
-            </button>
-          ) : (
-            typeof onGoalClick === 'function' && (
-              <button
-                type="button"
-                onClick={onGoalClick}
-                aria-label="Change goal"
-                className="inline-flex items-center gap-0.5 rounded-full border border-accent-blue/25 bg-accent-blue/10 px-2.5 py-1 text-xs font-semibold text-accent-blue transition-colors pressable-inline focus-ring md:hover:bg-accent-blue/20"
-              >
-                <span>Change goal</span>
-                <ChevronRight size={13} aria-hidden="true" />
-              </button>
-            )
-          )}
-          {typeof onOpenGoalInfo === 'function' && (
-            <button
-              type="button"
-              onClick={onOpenGoalInfo}
-              aria-label="About goals"
-              className="-m-1.5 p-1.5 rounded-md text-muted md:hover:text-foreground transition-all pressable-inline focus-ring"
-            >
-              <Info size={20} />
-            </button>
-          )}
+      {/* Upper Goal Cap + Straddling Configurable Tiles */}
+      <div className="relative" style={capVars}>
+        <GoalCapBackdrop heroStyle={resolvedHeroStyle} />
+
+        <div
+          className={`relative z-10 px-5 pt-5 md:px-6 md:pt-6 ${
+            straddlingTiles ? 'pb-3' : 'pb-4'
+          }`}
+          style={capInkStyle}
+        >
+          {/* Single-line de-cluttered header: goal type only (phase name lives in Band 1) */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1.5">
+              {GoalIcon && (
+                <GoalIcon
+                  size={17}
+                  className={`shrink-0 ${
+                    isSurfaceNative
+                      ? goalConfig.color.replace('bg-', 'text-')
+                      : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              )}
+              <span className="truncate text-base font-bold tracking-tight">
+                {goalConfig.label}
+              </span>
+              {isGoalState && model.dayInGoal != null && (
+                <>
+                  <span aria-hidden="true" className="opacity-70">
+                    ·
+                  </span>
+                  <span
+                    data-testid="goal-plan-day-badge"
+                    className="shrink-0 text-sm font-medium opacity-80 tabular-nums"
+                  >
+                    Day {model.dayInGoal}
+                  </span>
+                </>
+              )}
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1">
+              {!isGoalState ? (
+                <button
+                  type="button"
+                  onClick={onOpenActivePhase}
+                  data-testid="goal-plan-lock-badge"
+                  aria-label="Set by your phase. Open phase"
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors pressable-inline focus-ring ${capActionClass}`}
+                >
+                  <Lock size={12} aria-hidden="true" />
+                  <span>Open phase</span>
+                  <ChevronRight size={13} aria-hidden="true" />
+                </button>
+              ) : isGoalLocked ? (
+                <button
+                  type="button"
+                  disabled
+                  data-testid="goal-plan-lock-badge"
+                  aria-label="Set by your phase"
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold cursor-default opacity-75 ${capActionClass}`}
+                >
+                  <Lock size={12} aria-hidden="true" />
+                  <span>Phase</span>
+                </button>
+              ) : (
+                typeof onGoalClick === 'function' && (
+                  <button
+                    type="button"
+                    onClick={onGoalClick}
+                    aria-label="Change goal"
+                    className={`inline-flex items-center gap-0.5 rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors pressable-inline focus-ring ${capActionClass}`}
+                  >
+                    <span>Change goal</span>
+                    <ChevronRight size={13} aria-hidden="true" />
+                  </button>
+                )
+              )}
+              {typeof onOpenGoalInfo === 'function' && (
+                <button
+                  type="button"
+                  onClick={onOpenGoalInfo}
+                  aria-label="About goals"
+                  className={`-m-1 p-1.5 rounded-full transition-opacity pressable-inline focus-ring ${
+                    isSurfaceNative
+                      ? 'text-muted md:hover:text-foreground'
+                      : 'text-current opacity-75 md:hover:opacity-100'
+                  }`}
+                >
+                  <Info size={18} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Target Calories + Dark High-Contrast Configurable HeroActionPill */}
+          <div className="mt-2.5 flex items-center justify-between gap-3">
+            <GoalCapReadout
+              goalConfig={goalConfig}
+              description={description}
+              calorieSummary={calorieSummary}
+              onClick={onOpenBreakdown}
+              isSurfaceNative={isSurfaceNative}
+            />
+            {heroActionPill}
+          </div>
         </div>
+
+        {/* Opaque straddling HeroActionTiles */}
+        {straddlingTiles && (
+          <div className="relative z-10 px-5 pb-1 md:px-6">
+            {straddlingTiles}
+          </div>
+        )}
       </div>
 
-      <GoalTile
-        goalConfig={goalConfig}
-        description={description}
-        calorieSummary={calorieSummary}
-        dayInGoal={isGoalState ? model.dayInGoal : null}
-        onClick={onOpenBreakdown}
-      />
-
+      {/* Band 1 (+ Bands 2 & 3 for goal state) */}
       <div key={model.state} className="tracker-graph-switch">
         {isGoalState ? (
           <GoalStateBody
@@ -1013,14 +1140,28 @@ export const GoalPlanCard = ({
             onDismissPhasePrompt={onDismissPhasePrompt}
             dismissedGoalNudge={dismissedGoalNudge}
             onDismissGoalNudge={onDismissGoalNudge}
+            activityBurnSection={activityBurnSection}
+            hasStraddlingTiles={Boolean(straddlingTiles)}
           />
         ) : (
-          <PhaseStateBody
-            model={model}
-            ledger={ledger}
-            goalType={activePhase.goalType}
-            units={units}
-          />
+          <>
+            <div className="px-5 py-4 md:px-6">
+              <PhaseStateBody
+                model={model}
+                ledger={ledger}
+                goalType={activePhase.goalType}
+                units={units}
+              />
+            </div>
+            {activityBurnSection && (
+              <div
+                data-testid="goal-plan-burn-band"
+                className="border-t border-border/50 px-5 pt-4 pb-6 md:px-6 md:pt-5 md:pb-7"
+              >
+                {activityBurnSection}
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>
