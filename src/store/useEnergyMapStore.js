@@ -105,6 +105,58 @@ const HERO_FIELD_TO_SLOT = Object.fromEntries(
 );
 
 const SAVE_DEBOUNCE_MS = 1000;
+const TODAY_SNAPSHOT_FIELDS = new Set([
+  'age',
+  'weight',
+  'height',
+  'gender',
+  'bodyFatTrackingEnabled',
+  'activityPresets',
+  'activityMultipliers',
+  'customActivityMultipliers',
+  'stepPace',
+  'customStepLengthCm',
+  'injectCalorieTargetStepsToTdee',
+  'smartTefEnabled',
+  'smartTefQuickEstimatesTargetMode',
+  'smartTefLiveCardTargetMode',
+  'macroRecommendationSplit',
+  'macroLocks',
+  'adaptiveThermogenesisEnabled',
+  'adaptiveThermogenesisSmartMode',
+  'adaptiveThermogenesisSmoothingEnabled',
+  'adaptiveThermogenesisSmoothingMethod',
+  'adaptiveThermogenesisSmoothingWindowDays',
+  'epocEnabled',
+  'epocCarryoverHours',
+  'customTdeeModifierEnabled',
+  'customTdeeModifierPercent',
+  'maxHeartRateCustom',
+  'vo2MaxCustom',
+]);
+
+const refreshSessionDateSnapshots = (get, ...dates) => {
+  const uniqueDates = Array.from(
+    new Set(dates.map((date) => normalizeSessionDate(date)).filter(Boolean))
+  );
+  if (uniqueDates.length === 0) {
+    return;
+  }
+
+  const todayKey = getTodayDateKey();
+  const yesterdayKey = getPreviousDateKey(todayKey);
+  const refreshed = new Set();
+
+  uniqueDates.forEach((dateKey) => {
+    get().upsertDailySnapshot(dateKey);
+    refreshed.add(dateKey);
+  });
+
+  if (yesterdayKey && refreshed.has(yesterdayKey) && !refreshed.has(todayKey)) {
+    get().upsertDailySnapshot(todayKey);
+  }
+};
+
 const DEFAULT_TRAINING_TYPE_CATALOG =
   getDefaultEnergyMapData().trainingType ?? {};
 
@@ -812,6 +864,7 @@ export const useEnergyMapStore = createWithEqualityFn(
     },
 
     handleUserDataChange: (field, value) => {
+      const previousUserData = get().userData;
       updateUserData(set, get, (prev) => {
         if (field === 'age') {
           return {
@@ -939,20 +992,14 @@ export const useEnergyMapStore = createWithEqualityFn(
         return { ...prev, [field]: value };
       });
 
-      // Max HR / VO2 max reprice today's HR sessions + EPOC; step pace / custom
-      // step length reprice today's step burn; step injection toggle / step goal
-      // changes today's injected TDEE steps; custom TDEE modifier changes today's
-      // baseline TDEE. Keep today's snapshot in step without touching past days.
+      // Keep today's snapshot in sync whenever a profile, activity, TEF, AT,
+      // EPOC, HR, step-burn, or custom-TDEE setting changes, without touching
+      // past days.
       if (
-        field === 'maxHeartRateCustom' ||
-        field === 'vo2MaxCustom' ||
-        field === 'stepPace' ||
-        field === 'customStepLengthCm' ||
-        field === 'injectCalorieTargetStepsToTdee' ||
-        field === 'customTdeeModifierEnabled' ||
-        field === 'customTdeeModifierPercent' ||
-        (field === 'stepGoal' &&
-          get().userData.injectCalorieTargetStepsToTdee === true)
+        get().userData !== previousUserData &&
+        (TODAY_SNAPSHOT_FIELDS.has(field) ||
+          (field === 'stepGoal' &&
+            get().userData.injectCalorieTargetStepsToTdee === true))
       ) {
         get().upsertDailySnapshot(getTodayDateKey());
       }
@@ -1012,6 +1059,7 @@ export const useEnergyMapStore = createWithEqualityFn(
     addStepRange: (newStepRange) => {
       const trimmed = String(newStepRange ?? '').trim();
       if (!trimmed) return;
+      const previousRanges = get().userData.stepRanges;
       updateUserData(set, get, (prev) => {
         if (prev.stepRanges.includes(trimmed)) {
           return prev;
@@ -1021,6 +1069,13 @@ export const useEnergyMapStore = createWithEqualityFn(
         );
         return { ...prev, stepRanges: nextRanges };
       });
+
+      if (
+        get().userData.injectCalorieTargetStepsToTdee === true &&
+        get().userData.stepRanges !== previousRanges
+      ) {
+        get().upsertDailySnapshot(getTodayDateKey());
+      }
     },
 
     removeStepRange: (stepRange) => {
@@ -1157,7 +1212,7 @@ export const useEnergyMapStore = createWithEqualityFn(
         ],
       }));
 
-      get().upsertDailySnapshot(normalizedDate);
+      refreshSessionDateSnapshots(get, normalizedDate);
     },
 
     addCardioFavourite: (session) => {
@@ -1220,12 +1275,7 @@ export const useEnergyMapStore = createWithEqualityFn(
       }));
 
       const nextDate = normalizeSessionDate(updates?.date ?? previousDate);
-      if (previousDate) {
-        get().upsertDailySnapshot(previousDate);
-      }
-      if (nextDate && nextDate !== previousDate) {
-        get().upsertDailySnapshot(nextDate);
-      }
+      refreshSessionDateSnapshots(get, previousDate, nextDate);
     },
 
     addTrainingSession: (session) => {
@@ -1246,7 +1296,7 @@ export const useEnergyMapStore = createWithEqualityFn(
         ],
       }));
 
-      get().upsertDailySnapshot(normalizedDate);
+      refreshSessionDateSnapshots(get, normalizedDate);
     },
 
     updateTrainingSession: (id, updates) => {
@@ -1283,12 +1333,7 @@ export const useEnergyMapStore = createWithEqualityFn(
       }));
 
       const nextDate = normalizeSessionDate(updates?.date ?? previousDate);
-      if (previousDate) {
-        get().upsertDailySnapshot(previousDate);
-      }
-      if (nextDate && nextDate !== previousDate) {
-        get().upsertDailySnapshot(nextDate);
-      }
+      refreshSessionDateSnapshots(get, previousDate, nextDate);
     },
 
     removeTrainingSession: (id) => {
@@ -1304,9 +1349,7 @@ export const useEnergyMapStore = createWithEqualityFn(
         ),
       }));
 
-      if (previousDate) {
-        get().upsertDailySnapshot(previousDate);
-      }
+      refreshSessionDateSnapshots(get, previousDate);
     },
 
     removeCardioSession: (id) => {
@@ -1322,9 +1365,7 @@ export const useEnergyMapStore = createWithEqualityFn(
         ),
       }));
 
-      if (previousDate) {
-        get().upsertDailySnapshot(previousDate);
-      }
+      refreshSessionDateSnapshots(get, previousDate);
     },
 
     removeCardioFavourite: (id) => {
@@ -1346,6 +1387,7 @@ export const useEnergyMapStore = createWithEqualityFn(
     },
 
     updateTrainingType: (key, { name, calories }) => {
+      const previousUserData = get().userData;
       updateUserData(set, get, (prev) => {
         const numericCalories = Number(calories);
         const normalizedCalories = Number.isFinite(numericCalories)
@@ -1364,6 +1406,10 @@ export const useEnergyMapStore = createWithEqualityFn(
           trainingType: nextOverrides,
         };
       });
+
+      if (get().userData !== previousUserData) {
+        get().upsertDailySnapshot(getTodayDateKey());
+      }
     },
 
     addCustomCardioType: ({ label, met }) => {
@@ -1399,6 +1445,7 @@ export const useEnergyMapStore = createWithEqualityFn(
 
     removeCustomCardioType: (key) => {
       if (!key) return;
+      const previousUserData = get().userData;
       updateUserData(set, get, (prev) => {
         const nextCustom = { ...(prev.customCardioTypes ?? {}) };
         if (!nextCustom[key]) {
@@ -1417,10 +1464,15 @@ export const useEnergyMapStore = createWithEqualityFn(
           cardioSessions: nextSessions,
         };
       });
+
+      if (get().userData !== previousUserData) {
+        get().upsertDailySnapshot(getTodayDateKey());
+      }
     },
 
     removeTrainingType: (key) => {
       if (!key) return;
+      const previousUserData = get().userData;
       updateUserData(set, get, (prev) => {
         const nextOverrides = { ...(prev.trainingType ?? {}) };
         if (!Object.prototype.hasOwnProperty.call(nextOverrides, key)) {
@@ -1439,6 +1491,10 @@ export const useEnergyMapStore = createWithEqualityFn(
           trainingSessions: nextSessions,
         };
       });
+
+      if (get().userData !== previousUserData) {
+        get().upsertDailySnapshot(getTodayDateKey());
+      }
     },
 
     calculateBreakdown: (steps, isTrainingDay, options = {}) => {
@@ -1569,6 +1625,7 @@ export const useEnergyMapStore = createWithEqualityFn(
         return;
       }
 
+      const previousUserData = get().userData;
       updateUserData(set, get, (prev) => {
         const existingEntries = Array.isArray(prev.weightEntries)
           ? prev.weightEntries
@@ -1606,6 +1663,10 @@ export const useEnergyMapStore = createWithEqualityFn(
           weightEntries: nextEntries,
         };
       });
+
+      if (get().userData !== previousUserData) {
+        get().upsertDailySnapshot(getTodayDateKey());
+      }
     },
 
     deleteWeightEntry: (date) => {
@@ -1614,6 +1675,7 @@ export const useEnergyMapStore = createWithEqualityFn(
         return;
       }
 
+      const previousUserData = get().userData;
       updateUserData(set, get, (prev) => {
         const existingEntries = Array.isArray(prev.weightEntries)
           ? prev.weightEntries
@@ -1642,6 +1704,10 @@ export const useEnergyMapStore = createWithEqualityFn(
         };
         return nextUserData;
       });
+
+      if (get().userData !== previousUserData) {
+        get().upsertDailySnapshot(getTodayDateKey());
+      }
     },
 
     saveBodyFatEntry: ({ date, bodyFat }, originalDate) => {
@@ -1653,6 +1719,7 @@ export const useEnergyMapStore = createWithEqualityFn(
         return;
       }
 
+      const previousUserData = get().userData;
       updateUserData(set, get, (prev) => {
         const existingEntries = Array.isArray(prev.bodyFatEntries)
           ? prev.bodyFatEntries
@@ -1685,6 +1752,10 @@ export const useEnergyMapStore = createWithEqualityFn(
           bodyFatEntries: nextEntries,
         };
       });
+
+      if (get().userData !== previousUserData) {
+        get().upsertDailySnapshot(getTodayDateKey());
+      }
     },
 
     deleteBodyFatEntry: (date) => {
@@ -1693,6 +1764,7 @@ export const useEnergyMapStore = createWithEqualityFn(
         return;
       }
 
+      const previousUserData = get().userData;
       updateUserData(set, get, (prev) => {
         const existingEntries = Array.isArray(prev.bodyFatEntries)
           ? prev.bodyFatEntries
@@ -1717,6 +1789,10 @@ export const useEnergyMapStore = createWithEqualityFn(
         };
         return nextUserData;
       });
+
+      if (get().userData !== previousUserData) {
+        get().upsertDailySnapshot(getTodayDateKey());
+      }
     },
 
     saveStepEntry: ({
@@ -1786,6 +1862,13 @@ export const useEnergyMapStore = createWithEqualityFn(
 
       if (changed) {
         get().upsertDailySnapshot(normalizedDate);
+        const todayKey = getTodayDateKey();
+        if (
+          normalizedDate !== todayKey &&
+          get().userData.injectCalorieTargetStepsToTdee === true
+        ) {
+          get().upsertDailySnapshot(todayKey);
+        }
       }
     },
 

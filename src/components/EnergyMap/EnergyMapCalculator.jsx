@@ -561,6 +561,7 @@ export const EnergyMapCalculator = () => {
     foodFavourites,
     recipes,
     phases,
+    activePhaseId,
     isGoalLockedByActivePhase,
     goalDurationDays,
     bmr,
@@ -636,6 +637,7 @@ export const EnergyMapCalculator = () => {
       foodFavourites: state.foodFavourites,
       recipes: state.recipes,
       phases: state.phases,
+      activePhaseId: state.activePhaseId,
       isGoalLockedByActivePhase: state.isGoalLockedByActivePhase,
       goalDurationDays: state.goalDurationDays,
       bmr: state.bmr,
@@ -761,8 +763,11 @@ export const EnergyMapCalculator = () => {
     [goToScreen, hasSeenSwipeHint, markSwipeHintSeen]
   );
 
+  // Today's local date key (shared across derived selectors and snapshot reads
+  // so midnight rollover stays synchronized).
+  const todayDateKey = getTodayDateString();
   // Today's derived snapshot (cache) feeds the header's glanceable stats
-  const todaySnapshot = userData.dailySnapshots?.[getTodayDateKey()] ?? null;
+  const todaySnapshot = userData.dailySnapshots?.[todayDateKey] ?? null;
 
   const selectedGoal = userData.selectedGoal ?? 'maintenance';
   const [tempSelectedGoal, setTempSelectedGoal] = useState('maintenance');
@@ -931,14 +936,13 @@ export const EnergyMapCalculator = () => {
   const todayTrainingSessions = useMemo(
     () =>
       (trainingSessions ?? []).filter(
-        (session) => normalizeDateKey(session?.date) === getTodayDateString()
+        (session) => normalizeDateKey(session?.date) === todayDateKey
       ),
-    [trainingSessions]
+    [trainingSessions, todayDateKey]
   );
 
   const selectedDay = todayTrainingSessions.length > 0 ? 'training' : 'rest';
-  const todayNeatOverride =
-    userData.dailyNeatOverrides?.[getTodayDateKey()] ?? null;
+  const todayNeatOverride = userData.dailyNeatOverrides?.[todayDateKey] ?? null;
 
   // Confirm action state
   const [confirmActionTitle, setConfirmActionTitle] = useState('');
@@ -2954,7 +2958,6 @@ export const EnergyMapCalculator = () => {
     ]
   );
 
-  const todayDateKey = getTodayDateString();
   const macroTotalsByDate = useMemo(
     () => ({
       today: getNutritionTotalsForDate(nutritionData, todayDateKey),
@@ -3170,13 +3173,44 @@ export const EnergyMapCalculator = () => {
       )
     : false;
 
+  const targetCalcDeps = useMemo(
+    () => ({
+      userData,
+      bmr,
+      cardioTypes,
+      trainingTypes,
+      heartRateProfile,
+      isGoalLockedByActivePhase,
+      activePhaseId,
+      todayDateKey,
+    }),
+    [
+      userData,
+      bmr,
+      cardioTypes,
+      trainingTypes,
+      heartRateProfile,
+      isGoalLockedByActivePhase,
+      activePhaseId,
+      todayDateKey,
+    ]
+  );
+
+  const runCalculateTargetForGoal = useCallback(
+    (steps, isTrainingDay, goalKey, options) =>
+      calculateTargetForGoal(steps, isTrainingDay, goalKey, options),
+    // targetCalcDeps carries reactive store state read inside calculateTargetForGoal via get().
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [calculateTargetForGoal, targetCalcDeps]
+  );
+
   const selectedRangeData = useMemo(() => {
     const selectedSteps = selectedBreakdownRequest?.steps;
     if (selectedSteps === null || selectedSteps === undefined) {
       return null;
     }
 
-    return calculateTargetForGoal(
+    return runCalculateTargetForGoal(
       selectedSteps,
       isHistoricalBreakdownRequest
         ? historicalBreakdownIsTrainingDay
@@ -3197,7 +3231,7 @@ export const EnergyMapCalculator = () => {
     );
   }, [
     breakdownRequestDateKey,
-    calculateTargetForGoal,
+    runCalculateTargetForGoal,
     defaultCustomTdeeModifierContext,
     historicalBreakdownIsTrainingDay,
     historicalSnapshotGoal,
@@ -3209,16 +3243,21 @@ export const EnergyMapCalculator = () => {
 
   const getRangeDetails = useCallback(
     (steps) =>
-      calculateTargetForGoal(steps, selectedDay === 'training', selectedGoal, {
-        stepMetrics: null,
-        tefContext: quickEstimateTefContext,
-        adaptiveThermogenesisContext: {
-          mode: defaultAdaptiveThermogenesisMode,
-        },
-        customTdeeModifierContext: defaultCustomTdeeModifierContext,
-      }),
+      runCalculateTargetForGoal(
+        steps,
+        selectedDay === 'training',
+        selectedGoal,
+        {
+          stepMetrics: null,
+          tefContext: quickEstimateTefContext,
+          adaptiveThermogenesisContext: {
+            mode: defaultAdaptiveThermogenesisMode,
+          },
+          customTdeeModifierContext: defaultCustomTdeeModifierContext,
+        }
+      ),
     [
-      calculateTargetForGoal,
+      runCalculateTargetForGoal,
       defaultAdaptiveThermogenesisMode,
       defaultCustomTdeeModifierContext,
       quickEstimateTefContext,
@@ -3253,13 +3292,16 @@ export const EnergyMapCalculator = () => {
     const distanceMeters = healthConnect.distanceMeters ?? null;
     const flightsClimbed = healthConnect.flightsClimbed ?? null;
     const tefContext = liveCardTefContext;
-    const details = calculateTargetForGoal(
+    const details = runCalculateTargetForGoal(
       stepCount, // Pass raw step count instead of range string
       selectedDay === 'training',
       selectedGoal,
       {
         stepMetrics: { distanceMeters, flightsClimbed },
         tefContext,
+        adaptiveThermogenesisContext: {
+          mode: defaultAdaptiveThermogenesisMode,
+        },
         customTdeeModifierContext: defaultCustomTdeeModifierContext,
       }
     );
@@ -3280,7 +3322,8 @@ export const EnergyMapCalculator = () => {
     healthConnect.distanceMeters,
     healthConnect.flightsClimbed,
     healthConnect.lastSynced,
-    calculateTargetForGoal,
+    runCalculateTargetForGoal,
+    defaultAdaptiveThermogenesisMode,
     defaultCustomTdeeModifierContext,
     liveCardTefContext,
     selectedDay,

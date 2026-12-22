@@ -232,8 +232,11 @@ export const HomeScreen = memo(function HomeScreen({
       cardioSessions: state.userData.cardioSessions ?? [],
       weightEntries: state.weightEntries ?? [],
       bodyFatEntries: state.bodyFatEntries ?? [],
+      bmr: state.bmr,
       calculateTargetForGoal: state.calculateTargetForGoal,
       heartRateProfile: state.heartRateProfile,
+      isGoalLockedByActivePhase: state.isGoalLockedByActivePhase,
+      activePhaseId: state.activePhaseId,
       activePhase: state.activePhase,
       phases: state.phases,
       goalDurationDays: state.goalDurationDays,
@@ -450,6 +453,26 @@ export const HomeScreen = memo(function HomeScreen({
     resolvedUserData?.customTdeeModifierPercent,
   ]);
   const calculateTargetForGoal = store.calculateTargetForGoal;
+  const calcDeps = useMemo(
+    () => ({
+      userData: resolvedUserData,
+      bmr: store.bmr,
+      cardioTypes: resolvedCardioTypes,
+      trainingTypes: resolvedTrainingTypes,
+      heartRateProfile: store.heartRateProfile,
+      isGoalLockedByActivePhase: store.isGoalLockedByActivePhase,
+      activePhaseId: store.activePhaseId,
+    }),
+    [
+      resolvedUserData,
+      store.bmr,
+      resolvedCardioTypes,
+      resolvedTrainingTypes,
+      store.heartRateProfile,
+      store.isGoalLockedByActivePhase,
+      store.activePhaseId,
+    ]
+  );
   const todayBreakdown = useMemo(
     () =>
       calculateTargetForGoal(
@@ -463,11 +486,10 @@ export const HomeScreen = memo(function HomeScreen({
           dateKey: todayDateKey,
         }
       ).breakdown,
-    // heartRateProfile: a new resting / max HR / VO2 reading reprices today's
-    // HR sessions and EPOC (the profile object is memoized on its inputs, so
-    // it only changes identity when they do).
+    // calcDeps carries reactive store state read inside calculateTargetForGoal via get().
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
+      calcDeps,
       calculateTargetForGoal,
       todayCustomTdeeModifierContext,
       todayStepInput,

@@ -433,4 +433,29 @@ describe("HomeScreen Today's Activity Burn", () => {
 
     expect(screen.queryByText('+10% TDEE')).not.toBeInTheDocument();
   });
+
+  it("recomputes today's Activity Burn TDEE when store bmr changes", () => {
+    const today = getTodayDateKey();
+    const userData = {
+      ...initialStoreState.userData,
+      stepEntries: [{ date: today, steps: 6000 }],
+    };
+
+    renderHomeScreen({ userData });
+    const tdeeBtn = screen.getByRole('button', {
+      name: "Open today's calorie breakdown",
+    });
+    const initialText = tdeeBtn.textContent;
+
+    const nextBmr = initialStoreState.bmr + 400;
+    useEnergyMapStore.setState({ bmr: nextBmr });
+
+    return waitFor(() => {
+      expect(
+        screen.getByRole('button', {
+          name: "Open today's calorie breakdown",
+        }).textContent
+      ).not.toBe(initialText);
+    });
+  });
 });

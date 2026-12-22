@@ -106,7 +106,12 @@ const useLiveHeroModels = ({
       trainingCalories: state.trainingCalories,
       totalCardioBurn: state.totalCardioBurn,
       trainingSessions: state.trainingSessions ?? [],
+      bmr: state.bmr,
+      cardioTypes: state.cardioTypes,
+      trainingTypes: state.trainingTypes,
       heartRateProfile: state.heartRateProfile,
+      isGoalLockedByActivePhase: state.isGoalLockedByActivePhase,
+      activePhaseId: state.activePhaseId,
       activePhase: state.activePhase,
       goalDailyBalanceTarget: state.goalDailyBalanceTarget,
       calculateTargetForGoal: state.calculateTargetForGoal,
@@ -192,6 +197,26 @@ const useLiveHeroModels = ({
 
   const calculateTargetForGoal = store.calculateTargetForGoal;
   const resolvedGoal = userData?.selectedGoal ?? store.selectedGoal;
+  const calcDeps = useMemo(
+    () => ({
+      userData,
+      bmr: store.bmr,
+      cardioTypes: store.cardioTypes,
+      trainingTypes: store.trainingTypes,
+      heartRateProfile: store.heartRateProfile,
+      isGoalLockedByActivePhase: store.isGoalLockedByActivePhase,
+      activePhaseId: store.activePhaseId,
+    }),
+    [
+      userData,
+      store.bmr,
+      store.cardioTypes,
+      store.trainingTypes,
+      store.heartRateProfile,
+      store.isGoalLockedByActivePhase,
+      store.activePhaseId,
+    ]
+  );
 
   const todayTargetCalculation = useMemo(() => {
     if (typeof calculateTargetForGoal !== 'function') {
@@ -207,7 +232,10 @@ const useLiveHeroModels = ({
     } catch {
       return null;
     }
+    // calcDeps carries reactive store state read inside calculateTargetForGoal via get().
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
+    calcDeps,
     calculateTargetForGoal,
     hasTodayTraining,
     resolvedGoal,

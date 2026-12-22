@@ -2273,4 +2273,145 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       get().phases.find((p) => p.name === 'Winter Cut')?.dailyLogs?.[TODAY]
     ).toBeUndefined();
   });
+
+  it('immediately updates Home hero, Calorie Map, and AppHeader when cardio, NEAT override, weight, training edit, EPOC, or Smart TEF change', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await hydrateStore();
+    await findTabBar();
+
+    const readHeroCalories = () =>
+      Number(
+        screen
+          .getByTestId('goal-plan-calories')
+          .textContent.replace(/[^\d]/g, '')
+      );
+    const readHeaderTdee = () => {
+      const header = document.querySelector('header');
+      const match = header?.textContent.match(/≈([\d,]+)\s*kcal\s*TDEE/);
+      return match ? Number(match[1].replace(/,/g, '')) : null;
+    };
+    const readRangeTarget = (rangeLabel) => {
+      const btn = screen.getByRole('button', {
+        name: `View calorie breakdown for ${rangeLabel} steps`,
+      });
+      const match = btn.textContent.match(/([\d,]+)\s*kcalTarget/);
+      return match ? Number(match[1].replace(/,/g, '')) : null;
+    };
+
+    // Start with a training session so editing it keeps selectedDay === 'training'.
+    let trainingSessionId;
+    act(() => {
+      get().addTrainingSession({
+        date: TODAY,
+        type: 'trainingtype_1',
+        duration: 60,
+        effortType: 'duration',
+      });
+      trainingSessionId = get().userData.trainingSessions[0].id;
+    });
+
+    await user.click(
+      screen.getByRole('button', { name: /Compare step ranges/i })
+    );
+    await screen.findByRole('group', { name: 'Calorie map actions' });
+
+    const baselineHero = readHeroCalories();
+    const baselineRange = readRangeTarget('10k');
+    const baselineHeader = readHeaderTdee();
+    expect(baselineHero).toBeGreaterThan(0);
+    expect(baselineRange).toBeGreaterThan(0);
+    expect(baselineHeader).toBeGreaterThan(0);
+
+    // 1. Adding a cardio session updates Home hero, Calorie Map, and AppHeader.
+    act(() => {
+      get().addCardioSession({
+        date: TODAY,
+        type: 'bike_stationary',
+        duration: 45,
+        intensity: 'vigorous',
+        effortType: 'intensity',
+      });
+    });
+
+    await waitFor(() => {
+      expect(readHeroCalories()).toBeGreaterThan(baselineHero);
+      expect(readRangeTarget('10k')).toBeGreaterThan(baselineRange);
+      expect(readHeaderTdee()).toBeGreaterThan(baselineHeader);
+    });
+    const afterCardioHero = readHeroCalories();
+    const afterCardioRange = readRangeTarget('10k');
+    const afterCardioHeader = readHeaderTdee();
+
+    // 2. Editing an existing training session (still a training day) updates all three.
+    act(() => {
+      get().updateTrainingSession(trainingSessionId, { duration: 120 });
+    });
+
+    await waitFor(() => {
+      expect(readHeroCalories()).toBeGreaterThan(afterCardioHero);
+      expect(readRangeTarget('10k')).toBeGreaterThan(afterCardioRange);
+      expect(readHeaderTdee()).toBeGreaterThan(afterCardioHeader);
+    });
+    const afterTrainingEditHero = readHeroCalories();
+    const afterTrainingEditRange = readRangeTarget('10k');
+    const afterTrainingEditHeader = readHeaderTdee();
+
+    // 3. Applying today's NEAT override updates all three.
+    act(() => {
+      get().setDailyNeatOverride(TODAY, {
+        multiplier: 0.55,
+        presetKey: 'custom',
+        label: 'High NEAT',
+      });
+    });
+
+    await waitFor(() => {
+      expect(readHeroCalories()).toBeGreaterThan(afterTrainingEditHero);
+      expect(readRangeTarget('10k')).toBeGreaterThan(afterTrainingEditRange);
+      expect(readHeaderTdee()).toBeGreaterThan(afterTrainingEditHeader);
+    });
+    const afterNeatHero = readHeroCalories();
+    const afterNeatRange = readRangeTarget('10k');
+    const afterNeatHeader = readHeaderTdee();
+
+    // 4. Updating weight via saveWeightEntry updates all three.
+    act(() => {
+      get().saveWeightEntry({ date: TODAY, weight: 95 });
+    });
+
+    await waitFor(() => {
+      expect(readHeroCalories()).toBeGreaterThan(afterNeatHero);
+      expect(readRangeTarget('10k')).toBeGreaterThan(afterNeatRange);
+      expect(readHeaderTdee()).toBeGreaterThan(afterNeatHeader);
+    });
+    const afterWeightHero = readHeroCalories();
+    const afterWeightRange = readRangeTarget('10k');
+    const afterWeightHeader = readHeaderTdee();
+
+    // 5. Toggling EPOC off lowers all three.
+    act(() => {
+      get().handleUserDataChange('epocEnabled', false);
+    });
+
+    await waitFor(() => {
+      expect(readHeroCalories()).toBeLessThan(afterWeightHero);
+      expect(readRangeTarget('10k')).toBeLessThan(afterWeightRange);
+      expect(readHeaderTdee()).toBeLessThan(afterWeightHeader);
+    });
+    const afterEpocOffHero = readHeroCalories();
+    const afterEpocOffRange = readRangeTarget('10k');
+    const afterEpocOffHeader = readHeaderTdee();
+
+    // 6. Toggling Smart TEF on updates all three.
+    act(() => {
+      get().handleUserDataChange('smartTefEnabled', true);
+    });
+
+    await waitFor(() => {
+      expect(readHeroCalories()).not.toBe(afterEpocOffHero);
+      expect(readRangeTarget('10k')).not.toBe(afterEpocOffRange);
+      expect(readHeaderTdee()).not.toBe(afterEpocOffHeader);
+    });
+  });
 });

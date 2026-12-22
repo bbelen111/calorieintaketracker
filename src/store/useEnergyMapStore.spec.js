@@ -785,3 +785,122 @@ describe('store - injectCalorieTargetStepsToTdee', () => {
     expect(get().userData.dailySnapshots[yesterday].stepCount).toBe(5000);
   });
 });
+
+describe('store - today snapshot refreshes on calculation mutations', () => {
+  it('refreshes today snapshot on weight and body fat entry mutations', () => {
+    get().upsertDailySnapshot(TODAY);
+    const initialTdee = get().userData.dailySnapshots[TODAY].tdee;
+
+    get().saveWeightEntry({ date: TODAY, weight: 95 });
+    const afterSaveWeight = get().userData.dailySnapshots[TODAY].tdee;
+    expect(afterSaveWeight).toBeGreaterThan(initialTdee);
+
+    get().saveWeightEntry({ date: '2025-01-01', weight: 70 });
+    get().deleteWeightEntry(TODAY);
+    expect(get().userData.dailySnapshots[TODAY].tdee).toBeLessThan(
+      afterSaveWeight
+    );
+
+    get().handleUserDataChange('bodyFatTrackingEnabled', true);
+    const beforeBf = get().userData.dailySnapshots[TODAY].tdee;
+    get().saveBodyFatEntry({ date: TODAY, bodyFat: 32 });
+    const afterSaveBf = get().userData.dailySnapshots[TODAY].tdee;
+    expect(afterSaveBf).not.toBe(beforeBf);
+
+    get().saveBodyFatEntry({ date: '2025-01-01', bodyFat: 12 });
+    get().deleteBodyFatEntry(TODAY);
+    expect(get().userData.dailySnapshots[TODAY].tdee).not.toBe(afterSaveBf);
+  });
+
+  it('refreshes today snapshot on profile, activity, EPOC, Smart TEF, AT, and type catalog changes', () => {
+    get().addTrainingSession({
+      date: TODAY,
+      type: 'trainingtype_1',
+      duration: 60,
+      effortType: 'duration',
+    });
+    const baseTdee = get().userData.dailySnapshots[TODAY].tdee;
+
+    get().handleUserDataChange('age', 50);
+    const afterAge = get().userData.dailySnapshots[TODAY].tdee;
+    expect(afterAge).not.toBe(baseTdee);
+
+    get().handleUserDataChange('height', 195);
+    const afterHeight = get().userData.dailySnapshots[TODAY].tdee;
+    expect(afterHeight).not.toBe(afterAge);
+
+    get().handleUserDataChange('gender', 'female');
+    const afterGender = get().userData.dailySnapshots[TODAY].tdee;
+    expect(afterGender).not.toBe(afterHeight);
+
+    get().handleUserDataChange('activityMultipliers', {
+      ...get().userData.activityMultipliers,
+      training: 0.6,
+    });
+    const afterMultiplier = get().userData.dailySnapshots[TODAY].tdee;
+    expect(afterMultiplier).toBeGreaterThan(afterGender);
+
+    get().handleUserDataChange('epocEnabled', false);
+    const afterEpocOff = get().userData.dailySnapshots[TODAY].tdee;
+    expect(afterEpocOff).toBeLessThan(afterMultiplier);
+
+    get().handleUserDataChange('smartTefEnabled', true);
+    expect(get().userData.dailySnapshots[TODAY].tefMode).toBe('target');
+
+    get().handleUserDataChange('adaptiveThermogenesisEnabled', true);
+    expect(get().userData.dailySnapshots[TODAY].adaptiveThermogenesisMode).toBe(
+      'crude'
+    );
+
+    get().updateTrainingType('trainingtype_1', {
+      name: 'Bodybuilding',
+      calories: 500,
+    });
+    expect(get().userData.dailySnapshots[TODAY].trainingBurn).toBe(500);
+
+    get().removeTrainingType('trainingtype_1');
+    expect(get().userData.dailySnapshots[TODAY].trainingBurn).not.toBe(500);
+
+    const customKey = get().addCustomCardioType({
+      label: 'Test Rowing',
+      met: { light: 5, moderate: 8, vigorous: 12 },
+    });
+    get().addCardioSession({
+      date: TODAY,
+      type: customKey,
+      duration: 30,
+      intensity: 'vigorous',
+      effortType: 'intensity',
+    });
+    const withCustomCardio = get().userData.dailySnapshots[TODAY].cardioBurn;
+    get().removeCustomCardioType(customKey);
+    expect(get().userData.dailySnapshots[TODAY].cardioBurn).not.toBe(
+      withCustomCardio
+    );
+  });
+
+  it('refreshes today snapshot when yesterday cardio or training changes for EPOC carryover', () => {
+    const yesterday = formatDateKeyLocal(new Date(Date.now() - 86_400_000));
+    get().upsertDailySnapshot(TODAY);
+    const initialCarryIn =
+      get().userData.dailySnapshots[TODAY].epocCarryInCalories;
+
+    get().addCardioSession({
+      date: yesterday,
+      type: 'treadmill_run',
+      duration: 60,
+      intensity: 'vigorous',
+      effortType: 'intensity',
+      startTime: '23:00',
+    });
+    const afterAddCarryIn =
+      get().userData.dailySnapshots[TODAY].epocCarryInCalories;
+    expect(afterAddCarryIn).toBeGreaterThan(initialCarryIn);
+
+    const sessionId = get().userData.cardioSessions[0].id;
+    get().removeCardioSession(sessionId);
+    expect(get().userData.dailySnapshots[TODAY].epocCarryInCalories).toBe(
+      initialCarryIn
+    );
+  });
+});
