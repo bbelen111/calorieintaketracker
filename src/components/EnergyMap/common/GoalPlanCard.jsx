@@ -223,7 +223,7 @@ const GoalCapReadout = ({
       onClick={handleClick}
       type="button"
       aria-label={`Goal: ${goalConfig.label}, ${ariaDetail}. Tap for breakdown`}
-      className="min-w-0 flex-1 rounded-xl text-left transition-all pressable-inline focus-ring md:hover:opacity-95"
+      className="min-w-0 w-full flex-1 rounded-xl text-left transition-all pressable-inline focus-ring md:hover:opacity-95"
     >
       {hasCalories ? (
         <>
@@ -289,7 +289,7 @@ const GoalCapReadout = ({
       >
         <span
           className={`inline-flex items-center gap-0.5 text-xs font-semibold ${
-            isSurfaceNative ? 'text-accent-blue' : 'opacity-90'
+            isSurfaceNative ? 'text-foreground/85' : 'opacity-90'
           }`}
         >
           <span>Tap for breakdown</span>
@@ -851,8 +851,8 @@ const PhaseStateBody = ({ model, ledger, goalType, units }) => {
 /**
  * Unified Home Hero & Goal card. The colored goal cap owns the top edge of the
  * single `bg-surface rounded-2xl` card in one of 3 selectable Appearance styles
- * (`dissolve`, `arch`, `wash`), with the configurable `HeroActionPill` on the
- * right and the 2 opaque `HeroActionTile`s straddling the cap-to-surface seam.
+ * (`dissolve`, `arch`, `wash`), with a configurable `HeroActionTile` beside the
+ * goal calories and the 2 opaque `HeroActionTile`s straddling the cap-to-surface seam.
  *
  * Numbers come from `buildGoalPlanCardModel` + `buildDayLedgerCardSummary`;
  * missing data is left out, never a zero.
@@ -880,10 +880,12 @@ export const GoalPlanCard = ({
   dismissedGoalNudge = null,
   onDismissGoalNudge,
   heroStyle = DEFAULT_HOME_HERO_STYLE_KEY,
+  heroTopTile = null,
   heroActionPill = null,
   straddlingTiles = null,
   activityBurnSection = null,
 }) => {
+  const topTile = heroTopTile ?? heroActionPill;
   const units = useUnits();
   const todayKey = getTodayDateKey();
 
@@ -1000,7 +1002,7 @@ export const GoalPlanCard = ({
     ? undefined
     : { color: 'rgb(var(--hero-goal-ink))' };
   const capActionClass = isSurfaceNative
-    ? 'border border-accent-blue/25 bg-accent-blue/10 text-accent-blue md:hover:bg-accent-blue/20'
+    ? 'border border-foreground/20 bg-surface/75 text-foreground shadow-sm md:hover:bg-surface'
     : 'border border-current/20 bg-current/12 text-current md:hover:bg-current/20';
 
   return (
@@ -1106,8 +1108,15 @@ export const GoalPlanCard = ({
             </div>
           </div>
 
-          {/* Target Calories + Dark High-Contrast Configurable HeroActionPill */}
-          <div className="mt-2.5 flex items-center justify-between gap-3">
+          {/* Target Calories + Configurable Top HeroActionTile */}
+          <div
+            data-testid="goal-plan-top-row"
+            className={
+              topTile
+                ? 'mt-2.5 grid grid-cols-2 items-center gap-3'
+                : 'mt-2.5 flex items-center justify-between gap-3'
+            }
+          >
             <GoalCapReadout
               goalConfig={goalConfig}
               description={description}
@@ -1115,7 +1124,7 @@ export const GoalPlanCard = ({
               onClick={onOpenBreakdown}
               isSurfaceNative={isSurfaceNative}
             />
-            {heroActionPill}
+            {topTile}
           </div>
         </div>
 

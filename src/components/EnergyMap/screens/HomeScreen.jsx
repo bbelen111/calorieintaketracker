@@ -36,7 +36,6 @@ import {
   formatPanelDate,
   getOldDataWarningText,
 } from '../../../utils/visuals/trackerHelpers';
-import { HeroActionPill } from '../common/HeroActionPill';
 import { GoalPlanCard } from '../common/GoalPlanCard';
 import { normalizeOnTargetTolerance } from '../../../constants/goals/onTarget';
 import { HeroActionTile } from '../common/HeroActionTile';
@@ -502,12 +501,12 @@ export const HomeScreen = memo(function HomeScreen({
       ? Math.round(Number(resolvedCalorieTargetCalories))
       : null;
 
-  // The hero's three configurable readouts (Settings -> Home & Tips):
-  // the pill beside the title and the two tiles. They default to calories,
-  // Weight and Body Fat; any slot can show any metric, and no metric can sit in
-  // two slots (`readHeroSlots` settles every pick - Body Fat and Resting HR
-  // step aside while their tracking is off). Models are pure and memoized on
-  // today's inputs.
+  // The hero's three configurable tile readouts (Settings -> Home & Tips):
+  // the top tile beside goal calories and the two tiles underneath. They
+  // default to calories, Weight and Body Fat; any tile can show any metric, and
+  // no metric can sit in two slots (`readHeroSlots` settles every pick - Body
+  // Fat and Resting HR step aside while their tracking is off). Models are pure
+  // and memoized on today's inputs.
   const heroSlots = readHeroSlots(resolvedUserData, {
     ...getHeroAvailability(resolvedUserData),
     bodyFatTrackingEnabled: resolvedBodyFatTrackingEnabled !== false,
@@ -699,8 +698,8 @@ export const HomeScreen = memo(function HomeScreen({
         onDismissGoalNudge={handleDismissGoalNudge}
         heroStyle={resolvedUserData?.homeHeroStyle}
         heroActionPill={
-          <HeroActionPill
-            variant="cap"
+          <HeroActionTile
+            variant="straddle"
             model={heroModels.pill}
             onPress={heroActionOpeners?.[heroSlots.pill]}
           />

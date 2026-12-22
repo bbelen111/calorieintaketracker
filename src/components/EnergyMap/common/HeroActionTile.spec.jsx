@@ -168,4 +168,79 @@ describe('HeroActionTile', () => {
     expect(tile).not.toHaveClass('bg-surface-highlight/50');
     expect(container.innerHTML).not.toMatch(/#[0-9a-fA-F]{3}/);
   });
+
+  it('renders an inline muted unit when primaryUnit is provided and omits it when empty', () => {
+    const { rerender } = render(
+      <HeroActionTile
+        model={buildHeroActionModel({
+          metric: 'calories',
+          consumed: 668,
+          calorieTarget: 2332,
+        })}
+      />
+    );
+
+    const caloriesTile = screen.getByRole('button');
+    expect(caloriesTile).toHaveTextContent('Calories logged');
+    expect(caloriesTile).toHaveTextContent('668kcal');
+    expect(caloriesTile).toHaveTextContent('1,664 left');
+    expect(
+      caloriesTile.querySelector('span.text-muted.font-semibold')
+    ).toHaveTextContent('kcal');
+
+    rerender(
+      <HeroActionTile
+        model={buildHeroActionModel({
+          metric: 'caloriesLeft',
+          consumed: 2900,
+          calorieTarget: 2332,
+        })}
+      />
+    );
+    const overTile = screen.getByRole('button');
+    expect(overTile).toHaveTextContent('Calories over');
+    expect(overTile).toHaveTextContent('568kcal');
+    expect(overTile).toHaveTextContent('2,900 logged');
+
+    rerender(
+      <HeroActionTile
+        model={buildHeroActionModel({
+          metric: 'steps',
+          steps: 6420,
+          stepGoal: 10000,
+        })}
+      />
+    );
+    expect(
+      screen.getByRole('button').querySelector('span.text-muted.font-semibold')
+    ).toBeNull();
+
+    rerender(
+      <HeroActionTile model={buildHeroActionModel({ metric: 'restingHr' })} />
+    );
+    const emptyHr = screen.getByRole('button');
+    expect(emptyHr).toHaveTextContent('No entries yet');
+    expect(emptyHr.querySelector('span.text-muted.font-semibold')).toBeNull();
+  });
+
+  it('shows a plus icon for add-meal metrics and a chevron for navigation metrics', () => {
+    const trailingIcon = (metric) => {
+      const { container, unmount } = render(
+        <HeroActionTile model={buildHeroActionModel({ metric })} />
+      );
+      const icon = container
+        .querySelector('[data-trailing-icon]')
+        ?.getAttribute('data-trailing-icon');
+      unmount();
+      return icon;
+    };
+
+    expect(trailingIcon('calories')).toBe('plus');
+    expect(trailingIcon('caloriesLeft')).toBe('plus');
+    expect(trailingIcon('protein')).toBe('plus');
+
+    expect(trailingIcon('steps')).toBe('chevron');
+    expect(trailingIcon('weight')).toBe('chevron');
+    expect(trailingIcon('restingHr')).toBe('chevron');
+  });
 });

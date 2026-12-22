@@ -1180,12 +1180,20 @@ describe('GoalPlanCard', () => {
         weightEntries={[]}
         dailySnapshots={{}}
         heroStyle="wash"
+        onGoalClick={vi.fn()}
       />
     );
     expect(card).toHaveAttribute('data-hero-style', 'wash');
     expect(
       container.querySelector('[data-hero-backdrop="wash"]')
     ).toBeInTheDocument();
+    const changeGoalBtn = screen.getByRole('button', { name: 'Change goal' });
+    expect(changeGoalBtn).toHaveClass(
+      'border-foreground/20',
+      'bg-surface/75',
+      'text-foreground'
+    );
+    expect(changeGoalBtn).not.toHaveClass('text-accent-blue');
 
     rerender(
       <GoalPlanCard
@@ -1238,6 +1246,45 @@ describe('GoalPlanCard', () => {
     expect(screen.getByTestId('goal-plan-burn-band')).toHaveClass(
       'border-t',
       'border-border/50'
+    );
+  });
+
+  it('uses a 2-column grid for the top readout row when a top tile is rendered', () => {
+    const { rerender } = render(
+      <GoalPlanCard
+        selectedGoal="cutting"
+        goalConfig={goals.cutting}
+        goalDurationDays={10}
+        isGoalLocked={false}
+        activePhase={null}
+        weightEntries={[]}
+        dailySnapshots={{}}
+        heroActionPill={<div>Top tile</div>}
+        straddlingTiles={<div>Tiles</div>}
+      />
+    );
+
+    expect(screen.getByTestId('goal-plan-top-row')).toHaveClass(
+      'grid',
+      'grid-cols-2',
+      'gap-3'
+    );
+
+    rerender(
+      <GoalPlanCard
+        selectedGoal="cutting"
+        goalConfig={goals.cutting}
+        goalDurationDays={10}
+        isGoalLocked={false}
+        activePhase={null}
+        weightEntries={[]}
+        dailySnapshots={{}}
+      />
+    );
+
+    expect(screen.getByTestId('goal-plan-top-row')).toHaveClass(
+      'flex',
+      'justify-between'
     );
   });
 });

@@ -432,7 +432,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     await user.click(
       await screen.findByRole('button', { name: 'Open Home & Tips' })
     );
-    await user.click(await screen.findByRole('button', { name: /Shortcut:/ }));
+    await user.click(await screen.findByRole('button', { name: /Top tile:/ }));
     expect(
       screen.getByRole('heading', { name: 'Choose a metric' })
     ).toBeInTheDocument();
@@ -673,7 +673,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     const mealPill = await screen.findByRole('button', {
       name: /^Calories today, 0 of \d+ kcal\. Add meal$/,
     });
-    expect(mealPill).toHaveTextContent(/^Logged0%0kcal[\d,]+ left$/);
+    expect(mealPill).toHaveTextContent(/^Calories logged0kcal[\d,]+ left$/);
 
     await user.click(mealPill);
 
@@ -724,7 +724,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     const stepsPill = await screen.findByRole('button', {
       name: /^Steps today,.*Open step tracker$/,
     });
-    expect(stepsPill).toHaveTextContent(/^Steps0%0of [\d,]+$/);
+    expect(stepsPill).toHaveTextContent(/^Steps0of [\d,]+ steps$/);
     expect(
       screen.queryByRole('button', { name: /^Calories today,/ })
     ).not.toBeInTheDocument();

@@ -95,24 +95,31 @@ test('picking a metric another slot shows swaps the two, never duplicates', asyn
   });
 });
 
-test('Weight and Body Fat are refused on the pill and never swapped onto it', async () => {
+test('Weight and Body Fat can be placed on the top tile and swap cleanly', async () => {
   await ensureStoreSetup();
   reset();
 
   change('heroActionMetric', 'weight');
-  change('heroActionMetric', 'bodyFat');
   assert.deepEqual(slots(), {
-    pill: 'calories',
-    left: 'weight',
+    pill: 'weight',
+    left: 'calories',
     right: 'bodyFat',
   });
 
-  // Moving calories onto the Weight tile moves the pill to a free pill metric
-  // instead of putting Weight on the pill.
-  change('heroTileLeftMetric', 'calories');
-  assert.equal(slots().left, 'calories');
-  assert.notEqual(slots().pill, 'weight');
-  assert.notEqual(slots().pill, 'bodyFat');
+  change('heroActionMetric', 'bodyFat');
+  assert.deepEqual(slots(), {
+    pill: 'bodyFat',
+    left: 'calories',
+    right: 'weight',
+  });
+
+  // Moving calories onto the right tile swaps directly with the top tile.
+  change('heroTileRightMetric', 'calories');
+  assert.deepEqual(slots(), {
+    pill: 'bodyFat',
+    left: 'weight',
+    right: 'calories',
+  });
   assert.equal(new Set(Object.values(slots())).size, 3);
 });
 

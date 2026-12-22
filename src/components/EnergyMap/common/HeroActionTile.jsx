@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertCircle, ChevronRight } from 'lucide-react';
+import { AlertCircle, ChevronRight, Plus } from 'lucide-react';
 import { HeroProgressOutline } from './HeroProgressOutline';
 
 const OUTLINE_RADIUS_PX = 11; // concentric inside `rounded-2xl` (13.5px at 13.5px root) and its 1px border
@@ -13,10 +13,12 @@ const OUTLINE_RADIUS_PX = 11; // concentric inside `rounded-2xl` (13.5px at 13.5
  *
  * It renders a display model from `buildHeroActionModel`
  * (`utils/calculations/heroActionMetrics.js`) and, like the pill, knows nothing
- * about which metric it is: `shortLabel` / `primary` / `caption` / `warning` /
- * `progress` are all it needs. A metric with a goal draws the same progress
- * outline as the pill (`HeroProgressOutline`); a plain reading (Weight, resting
- * HR) has none and stays flat like its neighbours.
+ * about which metric it is: `shortLabel` / `primary` / `primaryUnit` /
+ * `caption` / `warning` / `progress` / `actionKind` are all it needs
+ * (`actionKind: 'add'` renders a `+` icon; `'navigate'` renders a chevron). A
+ * metric with a goal draws the same progress outline as the pill
+ * (`HeroProgressOutline`); a plain reading (Weight, resting HR) has none and
+ * stays flat like its neighbours.
  */
 export const HeroActionTile = ({
   model,
@@ -46,8 +48,13 @@ export const HeroActionTile = ({
           <p className="text-muted text-xs font-medium truncate">
             {model?.shortLabel}
           </p>
-          <p className="text-2xl md:text-3xl font-bold text-foreground leading-tight mt-1 flex items-baseline gap-1.5 tabular-nums">
+          <p className="text-2xl md:text-3xl font-bold text-foreground leading-tight mt-1 flex items-baseline gap-1 tabular-nums">
             <span className="shrink-0">{model?.primary}</span>
+            {model?.primaryUnit && (
+              <span className="text-xs md:text-sm font-semibold text-muted shrink-0">
+                {model.primaryUnit}
+              </span>
+            )}
             {model?.warning && (
               <span className="inline-flex items-center gap-0.5 text-accent-yellow text-[10px] font-medium truncate min-w-0">
                 <AlertCircle size={10} className="shrink-0" />
@@ -59,10 +66,21 @@ export const HeroActionTile = ({
             {model?.caption || ' '}
           </p>
         </div>
-        <ChevronRight
-          size={20}
-          className="text-muted/60 shrink-0 mt-1 md:group-hover:text-primary transition-colors"
-        />
+        {model?.actionKind === 'add' ? (
+          <Plus
+            size={18}
+            data-trailing-icon="plus"
+            aria-hidden="true"
+            className="text-muted/60 shrink-0 mt-0.5 md:group-hover:text-primary transition-colors"
+          />
+        ) : (
+          <ChevronRight
+            size={20}
+            data-trailing-icon="chevron"
+            aria-hidden="true"
+            className="text-muted/60 shrink-0 mt-1 md:group-hover:text-primary transition-colors"
+          />
+        )}
       </div>
     </button>
   );

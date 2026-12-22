@@ -1,26 +1,23 @@
-// Home hero readouts: three slots on the Home card, each showing one metric for
-// today and opening the screen that owns it.
+// Home hero readouts: three tile slots on the Home card, each showing one
+// metric for today and opening the screen that owns it.
 //
-//   pill  - the button beside the "Energy Map" title   (`heroActionMetric`)
-//   left  - the first tile, formerly always Weight      (`heroTileLeftMetric`)
-//   right - the second tile, formerly always Body Fat   (`heroTileRightMetric`)
+//   pill  - the top tile beside goal calories          (`heroActionMetric`)
+//   left  - the first tile underneath, formerly Weight (`heroTileLeftMetric`)
+//   right - the second tile underneath, formerly BF %  (`heroTileRightMetric`)
 //
-// The two tiles choose from all 12 options (`HERO_ACTION_OPTIONS`); the pill
-// chooses from the 10 non-measurement options (Weight and Body Fat are tile-only).
+// All three tiles choose from all 12 options (`HERO_ACTION_OPTIONS`).
 // Settings -> Home & Tips owns the choices.
 //
 // The stored value is the option KEY. Only the listed keys are accepted so a
 // corrupt or future profile can never reach the UI. No metric can appear in two
-// slots at once: Settings swaps a pick with the slot already showing it (or
-// moves the displaced slot to a free allowed metric if a direct swap isn't
-// allowed in that slot), the store enforces the same rule, and
-// `resolveHeroSlots` is the last line of defence at load and render time. Body
-// Fat is only available while body fat tracking is on, and Resting HR only
-// while heart rate tracking is on.
+// slots at once: Settings swaps a pick with the slot already showing it, the
+// store enforces the same rule, and `resolveHeroSlots` is the last line of
+// defence at load and render time. Body Fat is only available while body fat
+// tracking is on, and Resting HR only while heart rate tracking is on.
 //
-// Icons are presentation and live with the components (`HeroActionPill`,
-// `SettingsModal`); this module is plain data so storage and the store can
-// import it without pulling React in.
+// Icons are presentation and live with the components (`heroActionIcons.js`,
+// `HomeLayoutSettingsSection`); this module is plain data so storage and the
+// store can import it without pulling React in.
 
 import { isHeartRateTrackingEnabled } from '../health/heartRate.js';
 
@@ -184,13 +181,6 @@ const OPTION_BY_KEY = Object.fromEntries(
 const ALL_KEYS = HERO_ACTION_OPTIONS.map((option) => option.key);
 const VALID_KEYS = new Set(ALL_KEYS);
 
-// Weight and Body Fat belong on the two tiles beneath the title, not in the
-// top-right shortcut pill.
-const TILE_ONLY_METRICS = new Set([
-  HERO_ACTION_METRICS.WEIGHT,
-  HERO_ACTION_METRICS.BODY_FAT,
-]);
-
 // When a slot has to move off a metric another slot already shows, take the
 // first of these that is free: the most generally useful readouts first.
 const FALLBACK_ORDER = [
@@ -208,13 +198,9 @@ export const normalizeHeroMetric = (
   fallback = DEFAULT_HERO_ACTION_METRIC
 ) => (typeof value === 'string' && VALID_KEYS.has(value) ? value : fallback);
 
-/** A valid pill metric key (excludes tile-only Weight / Body Fat), or the pill default. */
+/** A valid top-tile metric key, or the top-tile default. */
 export const normalizeHeroActionMetric = (value) =>
-  typeof value === 'string' &&
-  VALID_KEYS.has(value) &&
-  !TILE_ONLY_METRICS.has(value)
-    ? value
-    : DEFAULT_HERO_ACTION_METRIC;
+  normalizeHeroMetric(value, DEFAULT_HERO_ACTION_METRIC);
 
 /**
  * The tracking switches that decide which metrics a user may pick. Every
@@ -237,15 +223,10 @@ export const isHeroMetricAvailable = (
 
 /** Whether `metric` is allowed in `slot` under the user's current settings. */
 export const isHeroMetricAllowedInSlot = (slot, metric, availability) =>
-  SLOT_ORDER.includes(slot) &&
-  isHeroMetricAvailable(metric, availability) &&
-  (slot !== HERO_SLOTS.PILL || !TILE_ONLY_METRICS.has(metric));
+  SLOT_ORDER.includes(slot) && isHeroMetricAvailable(metric, availability);
 
 /** Options offered in Settings for one Home slot. */
-export const getHeroOptionsForSlot = (slot) =>
-  slot === HERO_SLOTS.PILL
-    ? HERO_ACTION_OPTIONS.filter((option) => !TILE_ONLY_METRICS.has(option.key))
-    : HERO_ACTION_OPTIONS;
+export const getHeroOptionsForSlot = () => HERO_ACTION_OPTIONS;
 
 /** Categorised options for the Settings metric picker, filtered for one slot. */
 export const getHeroOptionGroupsForSlot = (slot) => {
@@ -303,12 +284,8 @@ export const readHeroSlots = (userData, options) =>
   );
 
 /**
- * Put `metric` in `slot`. If another slot already shows it, the two swap when
- * the displaced metric is allowed in that other slot; otherwise the other slot
- * moves to its first free allowed fallback (e.g. a tile holding Weight takes
- * the pill's metric, so the pill moves to a free pill metric instead of Weight).
- * An unknown metric, a tile-only metric on the pill, or a metric whose tracking
- * is off changes nothing.
+ * Put `metric` in `slot`. If another slot already shows it, the two swap.
+ * An unknown metric or a metric whose tracking is off changes nothing.
  */
 export const assignHeroSlot = (slots, slot, metric, availability) => {
   if (!isHeroMetricAllowedInSlot(slot, metric, availability)) {

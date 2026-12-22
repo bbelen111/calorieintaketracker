@@ -1,15 +1,15 @@
-// Display model for Home's hero readouts: the pill beside the "Energy Map"
-// title and the two configurable tiles beneath it. One pure function turns a
-// chosen metric + today's inputs into what they draw - an icon key, the
-// readout, an optional 0-100 progress outline and an accessible label. No
-// React, no store: the components only render it, and every number comes from
-// an existing canonical source (nutrition totals, the macro engine, the rolling
-// balance calculator and the Daily Ledger summary), never a re-implementation.
+// Display model for Home's hero readouts: the three configurable tiles on the
+// Home card (the top tile beside goal calories and the two tiles underneath).
+// One pure function turns a chosen metric + today's inputs into what they draw
+// - an icon key, the readout, an optional 0-100 progress outline and an
+// accessible label. No React, no store: the components only render it, and
+// every number comes from an existing canonical source (nutrition totals, the
+// macro engine, the rolling balance calculator and the Daily Ledger summary),
+// never a re-implementation.
 //
-// One model, two shapes. The pill reads `value` + `unit` on a single line
-// (`447 / 2,583 kcal`); the tile reads `shortLabel` / `primary` / `caption`
-// (`Calories` / `447` / `of 2,583 kcal`), the same three-line grammar as the
-// Weight tile.
+// Each tile reads `shortLabel` / `primary` / `caption` (`Calories` / `447` /
+// `of 2,583 kcal`), the same three-line grammar as the Weight tile. `value` and
+// `unit` remain available for compact summaries and accessible labels.
 //
 // Honesty rules shared by every metric:
 // - A metric that cannot be computed reads "—" and still opens its screen; it
@@ -107,15 +107,12 @@ const makeModel = ({
   unit = '',
   tileUnit = unit,
   tilePrimary = current,
+  tilePrimaryUnit = '',
   tileCaption = null,
-  capLabel = shortLabel,
-  capPrimary = tilePrimary ?? current,
-  capUnit = '',
-  capBadge = null,
-  capSecondary = null,
   warning = null,
   progress = null,
   action,
+  actionKind = 'navigate',
   ariaDetail,
 }) => {
   const value = goal != null ? `${current} / ${goal}` : current;
@@ -124,8 +121,6 @@ const makeModel = ({
     (goal != null
       ? `of ${goal}${tileUnit ? ` ${tileUnit}` : ''}`
       : (tileUnit ?? ''));
-  const resolvedCapSecondary =
-    capSecondary !== null ? capSecondary : caption || unit || '';
   return {
     metric,
     iconKey,
@@ -134,15 +129,12 @@ const makeModel = ({
     value,
     unit,
     primary: tilePrimary,
+    primaryUnit: tilePrimaryUnit,
     caption,
-    capLabel,
-    capPrimary,
-    capUnit,
-    capBadge,
-    capSecondary: resolvedCapSecondary,
     // A staleness note shown beside the tile's value (Weight / Body Fat only).
     warning,
     progress,
+    actionKind,
     ariaLabel: `${label}, ${ariaDetail ?? [value, unit].filter(Boolean).join(' ')}. ${action}`,
   };
 };
@@ -160,18 +152,18 @@ const buildCaloriesModel = ({
   const plain = (kcal) => energy.value(kcal, { grouping: false });
   const eatenDisplay = energy.value(exactEaten);
 
-  let capSecondary = '';
+  let tileCaption = 'Logged today';
   if (targetValue != null) {
     const remaining = targetValue - eaten;
     const isOnTarget =
       eaten > 0 && tolerance > 0 && Math.abs(remaining) <= tolerance;
     if (isOnTarget) {
-      capSecondary = 'On target';
+      tileCaption = 'On target';
     } else {
       const magnitude = energy.value(
         Math.abs(energyAmount(energy, remaining, target - exactEaten))
       );
-      capSecondary = remaining >= 0 ? `${magnitude} left` : `${magnitude} over`;
+      tileCaption = remaining >= 0 ? `${magnitude} left` : `${magnitude} over`;
     }
   }
 
@@ -179,20 +171,15 @@ const buildCaloriesModel = ({
     metric: HERO_ACTION_METRICS.CALORIES,
     iconKey: 'utensils',
     label: `${energy.noun} today`,
-    shortLabel: energy.noun,
+    shortLabel: `${energy.noun} logged`,
     current: eatenDisplay,
     goal: target != null ? energy.value(target) : DASH,
     unit: energy.unit,
-    capLabel: 'Logged',
-    capPrimary: eatenDisplay,
-    capUnit: energy.unit,
-    capBadge:
-      targetValue != null
-        ? `${Math.round((eaten / targetValue) * 100)}%`
-        : null,
-    capSecondary,
+    tilePrimaryUnit: energy.unit,
+    tileCaption,
     progress: targetValue != null ? getProgressPercent(eaten, targetValue) : 0,
     action: 'Add meal',
+    actionKind: 'add',
     ariaDetail:
       target != null
         ? `${plain(exactEaten)} of ${plain(target)} ${energy.unit}`
@@ -210,17 +197,15 @@ const buildCaloriesLeftModel = ({ consumed, calorieTarget, energy }) => {
     label: `${energy.noun} left`,
     shortLabel: `${energy.noun} left`,
     action: 'Add meal',
+    actionKind: 'add',
   };
   if (target == null) {
     return makeModel({
       ...base,
       current: DASH,
       unit: `${energy.unit} left`,
-      capLabel: 'Left',
-      capPrimary: DASH,
-      capUnit: '',
-      capBadge: null,
-      capSecondary: 'No target',
+      tilePrimaryUnit: '',
+      tileCaption: 'No target',
       progress: 0,
     });
   }
@@ -231,13 +216,11 @@ const buildCaloriesLeftModel = ({ consumed, calorieTarget, energy }) => {
   );
   return makeModel({
     ...base,
+    shortLabel: remaining >= 0 ? `${energy.noun} left` : `${energy.noun} over`,
     current: magnitude,
     unit: remaining >= 0 ? `${energy.unit} left` : `${energy.unit} over`,
-    capLabel: remaining >= 0 ? 'Left' : 'Over',
-    capPrimary: magnitude,
-    capUnit: energy.unit,
-    capBadge: null,
-    capSecondary: `${energy.value(exactEaten)} logged`,
+    tilePrimaryUnit: energy.unit,
+    tileCaption: `${energy.value(exactEaten)} logged`,
     progress: getProgressPercent(eaten, targetValue),
   });
 };
@@ -266,16 +249,12 @@ const buildProteinModel = ({ proteinGrams, calorieTarget, userData }) => {
     current: formatInt(eaten),
     goal: targetValue != null ? formatInt(targetValue) : DASH,
     unit: 'g',
-    capLabel: 'Protein',
-    capPrimary: formatInt(eaten),
-    capUnit: 'g',
-    capBadge:
-      targetValue != null
-        ? `${Math.round((eaten / targetValue) * 100)}%`
-        : null,
-    capSecondary: targetValue != null ? `of ${formatInt(targetValue)} g` : '',
+    tilePrimaryUnit: 'g',
+    tileCaption:
+      targetValue != null ? `of ${formatInt(targetValue)} g` : 'Logged today',
     progress: targetValue != null ? getProgressPercent(eaten, targetValue) : 0,
     action: 'Add meal',
+    actionKind: 'add',
     ariaDetail:
       targetValue != null ? `${eaten} of ${targetValue} g` : `${eaten} g`,
   });
@@ -293,12 +272,8 @@ const buildStepsModel = ({ steps, stepGoal }) => {
     current: formatInt(count),
     goal: goalValue != null ? formatInt(goalValue) : DASH,
     unit: 'steps',
-    capLabel: 'Steps',
-    capPrimary: formatInt(count),
-    capUnit: '',
-    capBadge:
-      goalValue != null ? `${Math.round((count / goalValue) * 100)}%` : null,
-    capSecondary: goalValue != null ? `of ${formatInt(goalValue)}` : 'today',
+    tileCaption:
+      goalValue != null ? `of ${formatInt(goalValue)} steps` : 'Today',
     progress: goalValue != null ? getProgressPercent(count, goalValue) : 0,
     action: 'Open step tracker',
     ariaDetail:
@@ -308,6 +283,8 @@ const buildStepsModel = ({ steps, stepGoal }) => {
 
 // Deficit-positive (the app's convention): balance = TDEE - intake.
 const describeBalanceKind = (balance) => (balance >= 0 ? 'deficit' : 'surplus');
+const describeBalanceCaption = (value) =>
+  value === 0 ? 'Balanced' : value > 0 ? 'Deficit' : 'Surplus';
 
 const buildTodayBalanceModel = ({
   tdee,
@@ -332,11 +309,8 @@ const buildTodayBalanceModel = ({
       ...base,
       current: DASH,
       unit: energy.unit,
-      capLabel: 'Balance',
-      capPrimary: DASH,
-      capUnit: '',
-      capBadge: null,
-      capSecondary: 'No intake yet',
+      tilePrimaryUnit: '',
+      tileCaption: 'No intake yet',
       progress: null,
     });
   }
@@ -354,11 +328,8 @@ const buildTodayBalanceModel = ({
       ...base,
       current: magnitude,
       unit,
-      capLabel: 'Balance',
-      capPrimary: magnitude,
-      capUnit: energy.unit,
-      capBadge: null,
-      capSecondary: balanceKind,
+      tilePrimaryUnit: energy.unit,
+      tileCaption: describeBalanceCaption(balance),
       progress: null,
     });
   }
@@ -372,12 +343,11 @@ const buildTodayBalanceModel = ({
     current: magnitude,
     goal: targetMagnitude,
     unit,
-    capLabel: 'Balance',
-    capPrimary: magnitude,
-    capUnit: energy.unit,
-    capBadge: ratio > 0 ? `${Math.round(ratio * 100)}%` : null,
-    capSecondary:
-      ratio > 0 ? `of ${targetMagnitude} ${balanceKind}` : balanceKind,
+    tilePrimaryUnit: energy.unit,
+    tileCaption:
+      ratio > 0
+        ? `of ${targetMagnitude} ${balanceKind}`
+        : describeBalanceCaption(balance),
     progress: ratio > 0 ? Math.min(100, ratio * 100) : 0,
   });
 };
@@ -407,10 +377,8 @@ const buildRollingBalanceModel = ({
       ...base,
       current: DASH,
       unit: energy.unit,
-      capLabel: '7-day',
-      capPrimary: DASH,
-      capUnit: '',
-      capSecondary: 'No data',
+      tilePrimaryUnit: '',
+      tileCaption: 'No data yet',
       progress: null,
     });
   }
@@ -425,10 +393,8 @@ const buildRollingBalanceModel = ({
       rounded === 0
         ? energy.unit
         : `${energy.unit} ${describeBalanceKind(rounded)}`,
-    capLabel: '7-day',
-    capPrimary: magnitude,
-    capUnit: energy.unit,
-    capSecondary: rounded === 0 ? 'balanced' : describeBalanceKind(rounded),
+    tilePrimaryUnit: energy.unit,
+    tileCaption: describeBalanceCaption(rounded),
     progress: null,
   });
 };
@@ -447,9 +413,6 @@ const buildPhaseModel = ({ activePhase, todayKey }) => {
       ...base,
       current: 'No phase',
       unit: '',
-      capLabel: 'Phase',
-      capPrimary: 'No phase',
-      capSecondary: '',
     });
 
   if (!activePhase || !activePhase.startDate) {
@@ -464,9 +427,6 @@ const buildPhaseModel = ({ activePhase, todayKey }) => {
       ...base,
       current: 'Not started',
       unit: '',
-      capLabel: 'Phase',
-      capPrimary: 'Not started',
-      capSecondary: '',
     });
   }
 
@@ -481,10 +441,7 @@ const buildPhaseModel = ({ activePhase, todayKey }) => {
       ...base,
       current: `Day ${formatInt(day)}`,
       unit: '',
-      tileUnit: 'no end date',
-      capLabel: 'Phase',
-      capPrimary: `Day ${formatInt(day)}`,
-      capSecondary: 'no end date',
+      tileUnit: 'No end date',
     });
   }
 
@@ -495,10 +452,6 @@ const buildPhaseModel = ({ activePhase, todayKey }) => {
     goal: formatInt(total),
     unit: '',
     tileUnit: 'days',
-    capLabel: 'Phase',
-    capPrimary: `Day ${formatInt(clampedDay)}`,
-    capBadge: `${Math.round((clampedDay / total) * 100)}%`,
-    capSecondary: `of ${formatInt(total)} days`,
     progress: getProgressPercent(clampedDay, total),
   });
 };
@@ -518,11 +471,8 @@ const buildStreakModel = ({ snapshots, todayKey, tolerance, selectedGoal }) => {
     shortLabel: 'Streak',
     current: formatInt(days),
     unit: 'day streak',
-    tileUnit: days === 1 ? 'day on target' : 'days on target',
-    capLabel: 'Streak',
-    capPrimary: formatInt(days),
-    capUnit: days === 1 ? 'day' : 'days',
-    capSecondary: 'on target',
+    tilePrimaryUnit: days === 1 ? 'day' : 'days',
+    tileCaption: 'On target',
     progress: null,
     action: 'Open daily ledger',
     ariaDetail: `${days} ${days === 1 ? 'day' : 'days'}`,
@@ -538,10 +488,8 @@ const buildRestingHrModel = ({ restingHr }) => {
     shortLabel: 'Resting HR',
     current: bpm != null ? formatInt(bpm) : DASH,
     unit: 'bpm',
-    capLabel: 'Resting HR',
-    capPrimary: bpm != null ? formatInt(bpm) : DASH,
-    capUnit: bpm != null ? 'bpm' : '',
-    capSecondary: '',
+    tilePrimaryUnit: bpm != null ? 'bpm' : '',
+    tileCaption: bpm != null ? 'Baseline' : 'No entries yet',
     progress: null,
     action: 'Open heart rate tracker',
   });
@@ -553,13 +501,11 @@ const buildBurnModel = ({ exerciseBurn, energy }) => {
     metric: HERO_ACTION_METRICS.BURN,
     iconKey: 'zap',
     label: 'Exercise burn',
-    shortLabel: 'Exercise',
+    shortLabel: 'Exercise burn',
     current: burnDisplay,
     unit: `${energy.unit} burned`,
-    capLabel: 'Exercise',
-    capPrimary: burnDisplay,
-    capUnit: energy.unit,
-    capSecondary: 'burned today',
+    tilePrimaryUnit: energy.unit,
+    tileCaption: 'Burned today',
     progress: null,
     action: 'Open today’s breakdown',
   });

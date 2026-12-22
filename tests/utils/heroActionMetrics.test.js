@@ -49,37 +49,40 @@ test('every option has a distinct key and a builder', () => {
   const keys = HERO_ACTION_OPTIONS.map((option) => option.key);
   assert.equal(new Set(keys).size, keys.length);
   assert.deepEqual([...keys].sort(), Object.values(HERO_ACTION_METRICS).sort());
+  const addMetrics = new Set(['calories', 'caloriesLeft', 'protein']);
   keys.forEach((metric) => {
     const model = build(metric);
     assert.equal(model.metric, metric, `${metric} builds its own model`);
+    assert.equal(
+      model.actionKind,
+      addMetrics.has(metric) ? 'add' : 'navigate',
+      `${metric} sets expected actionKind`
+    );
     assert.ok(model.ariaLabel.length > 0);
     assert.ok(model.shortLabel.length > 0);
   });
 });
 
-test('the pill normalizer rejects unknown and tile-only values', () => {
+test('the top-tile normalizer accepts all valid metrics and rejects unknown ones', () => {
   assert.equal(normalizeHeroActionMetric('steps'), 'steps');
+  assert.equal(normalizeHeroActionMetric('weight'), 'weight');
+  assert.equal(normalizeHeroActionMetric('bodyFat'), 'bodyFat');
   assert.equal(normalizeHeroActionMetric('nope'), DEFAULT_HERO_ACTION_METRIC);
   assert.equal(normalizeHeroActionMetric(null), DEFAULT_HERO_ACTION_METRIC);
-  assert.equal(normalizeHeroActionMetric('weight'), DEFAULT_HERO_ACTION_METRIC);
-  assert.equal(
-    normalizeHeroActionMetric('bodyFat'),
-    DEFAULT_HERO_ACTION_METRIC
-  );
 });
 
-test('getHeroOptionsForSlot omits Weight and Body Fat from the pill only', () => {
+test('getHeroOptionsForSlot returns all 12 metrics for every slot', () => {
   const pillKeys = getHeroOptionsForSlot('pill').map((option) => option.key);
   const leftKeys = getHeroOptionsForSlot('left').map((option) => option.key);
   const rightKeys = getHeroOptionsForSlot('right').map((option) => option.key);
-  assert.ok(!pillKeys.includes('weight'));
-  assert.ok(!pillKeys.includes('bodyFat'));
-  assert.equal(pillKeys.length, HERO_ACTION_OPTIONS.length - 2);
+  assert.equal(pillKeys.length, HERO_ACTION_OPTIONS.length);
   assert.equal(leftKeys.length, HERO_ACTION_OPTIONS.length);
   assert.equal(rightKeys.length, HERO_ACTION_OPTIONS.length);
+  assert.ok(pillKeys.includes('weight'));
+  assert.ok(pillKeys.includes('bodyFat'));
 });
 
-test('getHeroOptionGroupsForSlot partitions every option once and filters tile-only metrics from the pill', () => {
+test('getHeroOptionGroupsForSlot partitions every option once for every slot', () => {
   const categoryKeys = HERO_ACTION_CATEGORIES.flatMap((c) => c.metrics);
   assert.equal(new Set(categoryKeys).size, HERO_ACTION_OPTIONS.length);
   assert.deepEqual(
@@ -91,7 +94,7 @@ test('getHeroOptionGroupsForSlot partitions every option once and filters tile-o
   const pillBody = pillGroups.find((g) => g.id === 'body');
   assert.deepEqual(
     pillBody.options.map((o) => o.key),
-    ['restingHr']
+    ['weight', 'bodyFat', 'restingHr']
   );
 
   const leftGroups = getHeroOptionGroupsForSlot('left');
@@ -147,8 +150,6 @@ test('resolveHeroSlots: every slot valid, available and unique', () => {
           const picked = [slots.pill, slots.left, slots.right];
           assert.equal(new Set(picked).size, 3, JSON.stringify(slots));
           picked.forEach((key) => assert.ok(all.includes(key)));
-          assert.notEqual(slots.pill, 'weight');
-          assert.notEqual(slots.pill, 'bodyFat');
           if (!bodyFatTrackingEnabled) {
             assert.ok(!picked.includes('bodyFat'));
           }
@@ -158,22 +159,23 @@ test('resolveHeroSlots: every slot valid, available and unique', () => {
   });
 });
 
-test('resolveHeroSlots: collisions and tile-only pill values settle cleanly', () => {
-  // Earlier slots win: the pill keeps steps, the left tile moves to its default.
+test('resolveHeroSlots: collisions and invalid values settle cleanly', () => {
+  // Earlier slots win: the top tile keeps steps, the left tile moves to its default.
   assert.deepEqual(
     resolveHeroSlots({ pill: 'steps', left: 'steps', right: 'bodyFat' }),
     { pill: 'steps', left: 'weight', right: 'bodyFat' }
   );
-  // Tile-only metrics on the pill fall back to the pill default.
+  // Weight on the top tile is kept; the left tile moves to a free metric.
   assert.deepEqual(
     resolveHeroSlots({ pill: 'weight', left: 'weight', right: 'bodyFat' }),
-    { pill: 'calories', left: 'weight', right: 'bodyFat' }
+    { pill: 'weight', left: 'steps', right: 'bodyFat' }
   );
+  // Body Fat on the top tile is kept; the right tile moves to a free metric.
   assert.deepEqual(
     resolveHeroSlots({ pill: 'bodyFat', left: 'weight', right: 'bodyFat' }),
-    { pill: 'calories', left: 'weight', right: 'bodyFat' }
+    { pill: 'bodyFat', left: 'weight', right: 'steps' }
   );
-  // Corrupt keys fall back the same way.
+  // Corrupt keys fall back to defaults.
   assert.deepEqual(resolveHeroSlots({ pill: 'nope', left: 42, right: null }), {
     pill: 'calories',
     left: 'weight',
@@ -192,7 +194,7 @@ test('Body Fat steps aside while tracking is off, without being rewritten', () =
   assert.equal(resolveHeroSlots(stored).right, 'bodyFat');
 });
 
-test('assignHeroSlot swaps allowed metrics and keeps Weight / Body Fat off the pill', () => {
+test('assignHeroSlot swaps any two allowed metrics across all three tiles', () => {
   const slots = { pill: 'calories', left: 'weight', right: 'bodyFat' };
 
   assert.deepEqual(assignHeroSlot(slots, 'pill', 'steps'), {
@@ -200,22 +202,21 @@ test('assignHeroSlot swaps allowed metrics and keeps Weight / Body Fat off the p
     left: 'weight',
     right: 'bodyFat',
   });
-  // Pill refuses tile-only Weight and Body Fat.
-  assert.equal(assignHeroSlot(slots, 'pill', 'weight'), slots);
-  assert.equal(assignHeroSlot(slots, 'pill', 'bodyFat'), slots);
-
-  // When a tile holding a pill-allowed metric is taken by the pill, they swap.
-  const withSteps = { pill: 'calories', left: 'steps', right: 'bodyFat' };
-  assert.deepEqual(assignHeroSlot(withSteps, 'pill', 'steps'), {
-    pill: 'steps',
+  // Top tile accepts Weight and Body Fat and swaps with their current slot.
+  assert.deepEqual(assignHeroSlot(slots, 'pill', 'weight'), {
+    pill: 'weight',
     left: 'calories',
     right: 'bodyFat',
   });
+  assert.deepEqual(assignHeroSlot(slots, 'pill', 'bodyFat'), {
+    pill: 'bodyFat',
+    left: 'weight',
+    right: 'calories',
+  });
 
-  // When a tile holding Body Fat takes the pill's metric, the pill moves to a
-  // free pill-allowed metric instead of inheriting Body Fat.
+  // When a tile takes the top tile's metric, they swap directly.
   assert.deepEqual(assignHeroSlot(slots, 'right', 'calories'), {
-    pill: 'steps',
+    pill: 'bodyFat',
     left: 'weight',
     right: 'calories',
   });
@@ -298,29 +299,52 @@ test('getProgressPercent clamps and never divides by a bad goal', () => {
 
 test('calories: readout, progress and a missing goal', () => {
   const model = build('calories', { consumed: 1272, calorieTarget: 2545 });
+  assert.equal(model.shortLabel, 'Calories logged');
   assert.equal(model.value, `${fmt(1272)} / ${fmt(2545)}`);
   assert.equal(model.unit, 'kcal');
   assert.equal(model.progress, (1272 / 2545) * 100);
   assert.equal(model.primary, fmt(1272));
-  assert.equal(model.caption, `of ${fmt(2545)} kcal`);
+  assert.equal(model.primaryUnit, 'kcal');
+  assert.equal(model.caption, `${fmt(1273)} left`);
+
+  const over = build('calories', { consumed: 5929, calorieTarget: 2623 });
+  assert.equal(over.caption, `${fmt(3306)} over`);
+
+  const onTarget = build('calories', {
+    consumed: 2520,
+    calorieTarget: 2545,
+    userData: { onTargetToleranceKcal: 100 },
+  });
+  assert.equal(onTarget.caption, 'On target');
 
   const noGoal = build('calories', { consumed: 800 });
   assert.equal(noGoal.value, `${fmt(800)} / —`);
+  assert.equal(noGoal.primaryUnit, 'kcal');
+  assert.equal(noGoal.caption, 'Logged today');
   assert.equal(noGoal.progress, 0);
 });
 
 test('calories left: remaining, then over', () => {
   const under = build('caloriesLeft', { consumed: 447, calorieTarget: 2583 });
+  assert.equal(under.shortLabel, 'Calories left');
   assert.equal(under.primary, fmt(2136));
+  assert.equal(under.primaryUnit, 'kcal');
+  assert.equal(under.caption, `${fmt(447)} logged`);
   assert.equal(under.unit, 'kcal left');
 
   const over = build('caloriesLeft', { consumed: 2900, calorieTarget: 2583 });
+  assert.equal(over.shortLabel, 'Calories over');
   assert.equal(over.primary, fmt(317));
+  assert.equal(over.primaryUnit, 'kcal');
+  assert.equal(over.caption, `${fmt(2900)} logged`);
   assert.equal(over.unit, 'kcal over');
   assert.equal(over.progress, 100);
 
   const noGoal = build('caloriesLeft', { consumed: 500 });
+  assert.equal(noGoal.shortLabel, 'Calories left');
   assert.equal(noGoal.primary, '—');
+  assert.equal(noGoal.primaryUnit, '');
+  assert.equal(noGoal.caption, 'No target');
 });
 
 test('protein: target comes from the macro engine, never zero-divided', () => {
@@ -332,10 +356,14 @@ test('protein: target comes from the macro engine, never zero-divided', () => {
   });
   assert.match(model.value, /^80 \/ \d/);
   assert.equal(model.unit, 'g');
+  assert.equal(model.primaryUnit, 'g');
+  assert.match(model.caption, /^of \d[\d,]* g$/);
   assert.ok(model.progress > 0 && model.progress <= 100);
 
   const noTarget = build('protein', { userData, proteinGrams: 80 });
   assert.equal(noTarget.value, '80 / —');
+  assert.equal(noTarget.primaryUnit, 'g');
+  assert.equal(noTarget.caption, 'Logged today');
   assert.equal(noTarget.progress, 0);
 });
 
@@ -343,8 +371,13 @@ test('steps: progress against the step goal', () => {
   const model = build('steps', { steps: 6420, stepGoal: 10000 });
   assert.equal(model.value, `${fmt(6420)} / ${fmt(10000)}`);
   assert.equal(model.unit, 'steps');
+  assert.equal(model.primaryUnit, '');
+  assert.equal(model.caption, `of ${fmt(10000)} steps`);
   assert.equal(model.progress, 64.2);
-  assert.equal(build('steps', { steps: 100 }).progress, 0);
+
+  const noGoal = build('steps', { steps: 100 });
+  assert.equal(noGoal.progress, 0);
+  assert.equal(noGoal.caption, 'Today');
 });
 
 test('today’s balance: no verdict until something is eaten', () => {
@@ -354,6 +387,8 @@ test('today’s balance: no verdict until something is eaten', () => {
     goalDailyBalanceTarget: 500,
   });
   assert.equal(none.primary, '—');
+  assert.equal(none.primaryUnit, '');
+  assert.equal(none.caption, 'No intake yet');
   assert.equal(none.progress, null);
 });
 
@@ -364,6 +399,8 @@ test('today’s balance: deficit toward a cut, surplus toward a bulk', () => {
     goalDailyBalanceTarget: 500,
   });
   assert.equal(cut.primary, fmt(312));
+  assert.equal(cut.primaryUnit, 'kcal');
+  assert.equal(cut.caption, `of ${fmt(500)} deficit`);
   assert.equal(cut.unit, 'kcal deficit');
   assert.equal(cut.value, `${fmt(312)} / ${fmt(500)}`);
   assert.equal(cut.progress, (312 / 500) * 100);
@@ -375,6 +412,8 @@ test('today’s balance: deficit toward a cut, surplus toward a bulk', () => {
   });
   assert.equal(bulk.unit, 'kcal surplus');
   assert.equal(bulk.primary, fmt(120));
+  assert.equal(bulk.primaryUnit, 'kcal');
+  assert.equal(bulk.caption, `of ${fmt(300)} surplus`);
   assert.equal(bulk.progress, (120 / 300) * 100);
 });
 
@@ -385,6 +424,8 @@ test('today’s balance: moving against the goal is 0 %, maintenance has no ring
     goalDailyBalanceTarget: 500,
   });
   assert.equal(wrongWay.unit, 'kcal surplus');
+  assert.equal(wrongWay.primaryUnit, 'kcal');
+  assert.equal(wrongWay.caption, 'Surplus');
   assert.equal(wrongWay.progress, 0);
 
   const maintenance = build('deficit', {
@@ -394,6 +435,8 @@ test('today’s balance: moving against the goal is 0 %, maintenance has no ring
   });
   assert.equal(maintenance.progress, null);
   assert.equal(maintenance.primary, fmt(200));
+  assert.equal(maintenance.primaryUnit, 'kcal');
+  assert.equal(maintenance.caption, 'Deficit');
 });
 
 test('7-day balance totals the window; no data reads a dash', () => {
@@ -406,11 +449,31 @@ test('7-day balance totals the window; no data reads a dash', () => {
     goalDailyBalanceTarget: 500,
   });
   assert.equal(model.primary, fmt(1500));
+  assert.equal(model.primaryUnit, 'kcal');
+  assert.equal(model.caption, 'Deficit');
   assert.equal(model.unit, 'kcal deficit');
   assert.equal(model.progress, null);
 
+  const balanced = build('balance7d', {
+    userData: {
+      dailySnapshots: {
+        '2026-11-18': snapshot('2026-11-18', {
+          tdee: 2500,
+          intake: 2500,
+          deficit: 0,
+        }),
+      },
+    },
+    goalDailyBalanceTarget: 0,
+  });
+  assert.equal(balanced.primary, '0');
+  assert.equal(balanced.primaryUnit, 'kcal');
+  assert.equal(balanced.caption, 'Balanced');
+
   const empty = build('balance7d', { userData: { dailySnapshots: {} } });
   assert.equal(empty.primary, '—');
+  assert.equal(empty.primaryUnit, '');
+  assert.equal(empty.caption, 'No data yet');
 });
 
 test('phase: day x of y, open-ended, not started, none', () => {
@@ -426,6 +489,7 @@ test('phase: day x of y, open-ended, not started, none', () => {
     activePhase: { startDate: '2026-11-07', endDate: null },
   });
   assert.equal(open.value, 'Day 18');
+  assert.equal(open.caption, 'No end date');
   assert.equal(open.progress, null);
 
   const finished = build('phase', {
@@ -456,21 +520,42 @@ test('streak: counts consecutive on-target days ending yesterday', () => {
     },
   });
   assert.equal(model.primary, '3');
+  assert.equal(model.primaryUnit, 'days');
+  assert.equal(model.caption, 'On target');
   assert.equal(model.unit, 'day streak');
+
+  const one = build('streak', {
+    userData: {
+      dailySnapshots: { '2026-11-23': snapshot('2026-11-23') },
+      selectedGoal: 'cut',
+      onTargetToleranceKcal: 100,
+    },
+  });
+  assert.equal(one.primaryUnit, 'day');
 
   const none = build('streak', { userData: { dailySnapshots: {} } });
   assert.equal(none.primary, '0');
+  assert.equal(none.primaryUnit, 'days');
 });
 
 test('resting HR and exercise burn are plain readouts', () => {
   const hr = build('restingHr', { restingHr: 61 });
   assert.equal(hr.primary, '61');
+  assert.equal(hr.primaryUnit, 'bpm');
+  assert.equal(hr.caption, 'Baseline');
   assert.equal(hr.unit, 'bpm');
   assert.equal(hr.progress, null);
-  assert.equal(build('restingHr').primary, '—');
+
+  const emptyHr = build('restingHr');
+  assert.equal(emptyHr.primary, '—');
+  assert.equal(emptyHr.primaryUnit, '');
+  assert.equal(emptyHr.caption, 'No entries yet');
 
   const burn = build('burn', { exerciseBurn: 340.4 });
+  assert.equal(burn.shortLabel, 'Exercise burn');
   assert.equal(burn.primary, '340');
+  assert.equal(burn.primaryUnit, 'kcal');
+  assert.equal(burn.caption, 'Burned today');
   assert.equal(burn.unit, 'kcal burned');
   assert.equal(burn.progress, null);
   assert.equal(build('burn').primary, '0');
@@ -492,211 +577,4 @@ test('Resting HR steps aside while heart rate tracking is off', () => {
     bodyFatTrackingEnabled: true,
     heartRateTrackingEnabled: true,
   });
-});
-
-test('cap fields provide detailed 3-row metadata for pill-capable metrics', () => {
-  const calUnder = build('calories', { consumed: 1272, calorieTarget: 2545 });
-  assert.equal(calUnder.capLabel, 'Logged');
-  assert.equal(calUnder.capPrimary, fmt(1272));
-  assert.equal(calUnder.capUnit, 'kcal');
-  assert.equal(calUnder.capBadge, '50%');
-  assert.equal(calUnder.capSecondary, `${fmt(1273)} left`);
-
-  const calOver = build('calories', { consumed: 5929, calorieTarget: 2623 });
-  assert.equal(calOver.capBadge, '226%');
-  assert.equal(calOver.capSecondary, `${fmt(3306)} over`);
-
-  const calOnTarget = build('calories', {
-    consumed: 2520,
-    calorieTarget: 2545,
-    userData: { onTargetToleranceKcal: 100 },
-  });
-  assert.equal(calOnTarget.capBadge, '99%');
-  assert.equal(calOnTarget.capSecondary, 'On target');
-
-  const calNoTarget = build('calories', { consumed: 800 });
-  assert.equal(calNoTarget.capLabel, 'Logged');
-  assert.equal(calNoTarget.capPrimary, fmt(800));
-  assert.equal(calNoTarget.capUnit, 'kcal');
-  assert.equal(calNoTarget.capBadge, null);
-  assert.equal(calNoTarget.capSecondary, '');
-
-  const leftUnder = build('caloriesLeft', {
-    consumed: 447,
-    calorieTarget: 2583,
-  });
-  assert.equal(leftUnder.capLabel, 'Left');
-  assert.equal(leftUnder.capPrimary, fmt(2136));
-  assert.equal(leftUnder.capUnit, 'kcal');
-  assert.equal(leftUnder.capBadge, null);
-  assert.equal(leftUnder.capSecondary, `${fmt(447)} logged`);
-
-  const leftOver = build('caloriesLeft', {
-    consumed: 2900,
-    calorieTarget: 2583,
-  });
-  assert.equal(leftOver.capLabel, 'Over');
-  assert.equal(leftOver.capPrimary, fmt(317));
-  assert.equal(leftOver.capUnit, 'kcal');
-  assert.equal(leftOver.capBadge, null);
-  assert.equal(leftOver.capSecondary, `${fmt(2900)} logged`);
-
-  const leftNoTarget = build('caloriesLeft', { consumed: 500 });
-  assert.equal(leftNoTarget.capLabel, 'Left');
-  assert.equal(leftNoTarget.capPrimary, '—');
-  assert.equal(leftNoTarget.capUnit, '');
-  assert.equal(leftNoTarget.capBadge, null);
-  assert.equal(leftNoTarget.capSecondary, 'No target');
-
-  const protein = build('protein', {
-    userData: { weight: 80, height: 180, age: 30, gender: 'male' },
-    proteinGrams: 80,
-    calorieTarget: 2500,
-  });
-  assert.equal(protein.capLabel, 'Protein');
-  assert.equal(protein.capPrimary, '80');
-  assert.equal(protein.capUnit, 'g');
-  assert.match(protein.capBadge, /^\d+%$/);
-  assert.match(protein.capSecondary, /^of \d[\d,]* g$/);
-
-  const proteinNoTarget = build('protein', {
-    userData: { weight: 80, height: 180, age: 30, gender: 'male' },
-    proteinGrams: 80,
-  });
-  assert.equal(proteinNoTarget.capBadge, null);
-  assert.equal(proteinNoTarget.capSecondary, '');
-
-  const steps = build('steps', { steps: 6420, stepGoal: 10000 });
-  assert.equal(steps.capLabel, 'Steps');
-  assert.equal(steps.capPrimary, fmt(6420));
-  assert.equal(steps.capUnit, '');
-  assert.equal(steps.capBadge, '64%');
-  assert.equal(steps.capSecondary, `of ${fmt(10000)}`);
-
-  const stepsNoGoal = build('steps', { steps: 100 });
-  assert.equal(stepsNoGoal.capBadge, null);
-  assert.equal(stepsNoGoal.capSecondary, 'today');
-
-  const defOnTrack = build('deficit', {
-    tdee: 2500,
-    consumed: 2188,
-    goalDailyBalanceTarget: 500,
-  });
-  assert.equal(defOnTrack.capLabel, 'Balance');
-  assert.equal(defOnTrack.capPrimary, fmt(312));
-  assert.equal(defOnTrack.capUnit, 'kcal');
-  assert.equal(defOnTrack.capBadge, '62%');
-  assert.equal(defOnTrack.capSecondary, `of ${fmt(500)} deficit`);
-
-  const defWrongWay = build('deficit', {
-    tdee: 2500,
-    consumed: 2700,
-    goalDailyBalanceTarget: 500,
-  });
-  assert.equal(defWrongWay.capBadge, null);
-  assert.equal(defWrongWay.capSecondary, 'surplus');
-
-  const defMaint = build('deficit', {
-    tdee: 2500,
-    consumed: 2300,
-    goalDailyBalanceTarget: 0,
-  });
-  assert.equal(defMaint.capBadge, null);
-  assert.equal(defMaint.capSecondary, 'deficit');
-
-  const defNoIntake = build('deficit', {
-    tdee: 2500,
-    consumed: 0,
-    goalDailyBalanceTarget: 500,
-  });
-  assert.equal(defNoIntake.capPrimary, '—');
-  assert.equal(defNoIntake.capUnit, '');
-  assert.equal(defNoIntake.capBadge, null);
-  assert.equal(defNoIntake.capSecondary, 'No intake yet');
-
-  const bal7 = build('balance7d', {
-    userData: {
-      dailySnapshots: {
-        '2026-11-18': snapshot('2026-11-18'),
-        '2026-11-19': snapshot('2026-11-19'),
-      },
-    },
-    goalDailyBalanceTarget: 500,
-  });
-  assert.equal(bal7.capLabel, '7-day');
-  assert.equal(bal7.capPrimary, fmt(1000));
-  assert.equal(bal7.capUnit, 'kcal');
-  assert.equal(bal7.capSecondary, 'deficit');
-
-  const bal7Empty = build('balance7d', { userData: { dailySnapshots: {} } });
-  assert.equal(bal7Empty.capPrimary, '—');
-  assert.equal(bal7Empty.capUnit, '');
-  assert.equal(bal7Empty.capSecondary, 'No data');
-
-  const phaseRanged = build('phase', {
-    activePhase: { startDate: '2026-11-07', endDate: '2026-12-18' },
-  });
-  assert.equal(phaseRanged.capLabel, 'Phase');
-  assert.equal(phaseRanged.capPrimary, 'Day 18');
-  assert.equal(phaseRanged.capBadge, '43%');
-  assert.equal(phaseRanged.capSecondary, 'of 42 days');
-
-  const phaseOpen = build('phase', {
-    activePhase: { startDate: '2026-11-07', endDate: null },
-  });
-  assert.equal(phaseOpen.capPrimary, 'Day 18');
-  assert.equal(phaseOpen.capBadge, null);
-  assert.equal(phaseOpen.capSecondary, 'no end date');
-
-  const phaseFuture = build('phase', {
-    activePhase: { startDate: '2026-12-01', endDate: null },
-  });
-  assert.equal(phaseFuture.capPrimary, 'Not started');
-  assert.equal(phaseFuture.capSecondary, '');
-
-  const phaseNone = build('phase');
-  assert.equal(phaseNone.capPrimary, 'No phase');
-  assert.equal(phaseNone.capSecondary, '');
-
-  const streak = build('streak', {
-    userData: {
-      dailySnapshots: {
-        '2026-11-21': snapshot('2026-11-21'),
-        '2026-11-22': snapshot('2026-11-22'),
-        '2026-11-23': snapshot('2026-11-23'),
-      },
-      selectedGoal: 'cut',
-      onTargetToleranceKcal: 100,
-    },
-  });
-  assert.equal(streak.capLabel, 'Streak');
-  assert.equal(streak.capPrimary, '3');
-  assert.equal(streak.capUnit, 'days');
-  assert.equal(streak.capSecondary, 'on target');
-
-  const streakOne = build('streak', {
-    userData: {
-      dailySnapshots: { '2026-11-23': snapshot('2026-11-23') },
-      selectedGoal: 'cut',
-      onTargetToleranceKcal: 100,
-    },
-  });
-  assert.equal(streakOne.capUnit, 'day');
-
-  const hr = build('restingHr', { restingHr: 61 });
-  assert.equal(hr.capLabel, 'Resting HR');
-  assert.equal(hr.capPrimary, '61');
-  assert.equal(hr.capUnit, 'bpm');
-  assert.equal(hr.capSecondary, '');
-
-  const hrEmpty = build('restingHr');
-  assert.equal(hrEmpty.capPrimary, '—');
-  assert.equal(hrEmpty.capUnit, '');
-  assert.equal(hrEmpty.capSecondary, '');
-
-  const burn = build('burn', { exerciseBurn: 340.4 });
-  assert.equal(burn.capLabel, 'Exercise');
-  assert.equal(burn.capPrimary, '340');
-  assert.equal(burn.capUnit, 'kcal');
-  assert.equal(burn.capSecondary, 'burned today');
 });

@@ -326,8 +326,6 @@
       rgb(var(--surface)) 76%,
       rgb(var(--surface-highlight))
     );
-    --hero-cap-pill-bg: rgb(var(--background) / 0.94);
-    --hero-cap-pill-fg: 255 255 255;
     --hero-wash-alpha-strong: 0.44;
     --hero-wash-alpha-mid: 0.18;
   }
@@ -382,8 +380,6 @@
     --on-goal-purple: 255 255 255;
     --on-goal-orange: 255 255 255;
     --hero-tile-opaque: rgb(var(--surface));
-    --hero-cap-pill-bg: rgb(var(--foreground) / 0.92);
-    --hero-cap-pill-fg: 255 255 255;
     --hero-wash-alpha-strong: 0.34;
     --hero-wash-alpha-mid: 0.14;
   }
@@ -435,8 +431,6 @@
       rgb(var(--surface)) 76%,
       rgb(var(--surface-highlight))
     );
-    --hero-cap-pill-bg: rgb(var(--background) / 0.94);
-    --hero-cap-pill-fg: 255 255 255;
     --hero-wash-alpha-strong: 0.44;
     --hero-wash-alpha-mid: 0.18;
   }
@@ -487,8 +481,6 @@
       rgb(var(--surface)) 76%,
       rgb(var(--surface-highlight))
     );
-    --hero-cap-pill-bg: rgb(var(--background) / 0.94);
-    --hero-cap-pill-fg: 255 255 255;
     --hero-wash-alpha-strong: 0.44;
     --hero-wash-alpha-mid: 0.18;
   }
@@ -542,8 +534,6 @@
     --on-goal-purple: 255 255 255;
     --on-goal-orange: 255 255 255;
     --hero-tile-opaque: rgb(var(--surface));
-    --hero-cap-pill-bg: rgb(var(--foreground) / 0.92);
-    --hero-cap-pill-fg: 255 255 255;
     --hero-wash-alpha-strong: 0.34;
     --hero-wash-alpha-mid: 0.14;
   }
@@ -594,8 +584,6 @@
       rgb(var(--surface)) 76%,
       rgb(var(--surface-highlight))
     );
-    --hero-cap-pill-bg: rgb(var(--background) / 0.94);
-    --hero-cap-pill-fg: 255 255 255;
     --hero-wash-alpha-strong: 0.44;
     --hero-wash-alpha-mid: 0.18;
   }
@@ -646,8 +634,6 @@
       rgb(var(--surface)) 76%,
       rgb(var(--surface-highlight))
     );
-    --hero-cap-pill-bg: rgb(var(--background) / 0.94);
-    --hero-cap-pill-fg: 255 255 255;
     --hero-wash-alpha-strong: 0.44;
     --hero-wash-alpha-mid: 0.18;
   }
@@ -1422,14 +1408,6 @@
     box-shadow:
       0 6px 16px -6px rgb(var(--overlay-base) / 0.32),
       inset 0 1px 0 rgb(var(--card-sheen));
-  }
-
-  .home-hero-cap-pill {
-    background-color: var(--hero-cap-pill-bg);
-    color: rgb(var(--hero-cap-pill-fg));
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.08),
-      0 6px 14px -6px rgb(var(--overlay-base) / 0.45);
   }
 
   /*

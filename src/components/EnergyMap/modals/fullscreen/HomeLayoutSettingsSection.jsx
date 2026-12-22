@@ -28,7 +28,6 @@ import {
   HERO_ACTION_ICONS_BY_KEY,
   HERO_ACTION_ICON_KEY_BY_METRIC,
 } from '../../common/heroActionIcons';
-import { HeroActionPill } from '../../common/HeroActionPill';
 import { HeroActionTile } from '../../common/HeroActionTile';
 import { GoalCapBackdrop } from '../../common/GoalPlanCard';
 import { buildHeroActionModel } from '../../../../utils/calculations/heroActionMetrics';
@@ -50,18 +49,18 @@ import {
 const HERO_SLOT_META = [
   {
     slot: HERO_SLOTS.PILL,
-    label: 'Shortcut',
-    hint: 'The button beside the title.',
+    label: 'Top tile',
+    hint: 'The tile beside your goal calories.',
   },
   {
     slot: HERO_SLOTS.LEFT,
     label: 'Left tile',
-    hint: 'The first tile under the title.',
+    hint: 'The first tile underneath.',
   },
   {
     slot: HERO_SLOTS.RIGHT,
     label: 'Right tile',
-    hint: 'The second tile under the title.',
+    hint: 'The second tile underneath.',
   },
 ];
 
@@ -347,7 +346,7 @@ export const HomeLayoutSettingsSection = ({
           <GoalCapBackdrop heroStyle={heroStyleKey} />
 
           <div
-            className="relative z-10 flex items-center justify-between gap-3 px-4 pt-4 pb-3"
+            className="relative z-10 grid grid-cols-2 items-center gap-3 px-4 pt-4 pb-3"
             style={
               isSurfaceNative
                 ? undefined
@@ -367,11 +366,11 @@ export const HomeLayoutSettingsSection = ({
                 </span>
               </p>
             </div>
-            <HeroActionPill
-              variant="cap"
+            <HeroActionTile
+              variant="straddle"
               model={heroModels.pill}
               onPress={() => onOpenSlotPicker?.(HERO_SLOTS.PILL)}
-              ariaLabel={`Edit shortcut: ${metricLabel(OPTION_BY_KEY[heroSlots.pill]?.label, units.energy) ?? heroModels.pill.shortLabel}`}
+              ariaLabel={`Edit top tile: ${metricLabel(OPTION_BY_KEY[heroSlots.pill]?.label, units.energy) ?? heroModels.pill.shortLabel}`}
               className={PREVIEW_SLOT_OUTLINE_CLASS}
             />
           </div>

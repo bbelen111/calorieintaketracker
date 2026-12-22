@@ -944,7 +944,7 @@ const SettingsPageContent = ({
 }) => {
   const activeSlotPicker = parseHomeSlotPickerPage(page);
   const units = useUnits();
-  // Keep one wrapper key across Shortcut / Left tile / Right tile tabs inside
+  // Keep one wrapper key across Top tile / Left tile / Right tile tabs inside
   // the picker so switching slots doesn't replay the whole-page enter motion.
   const pageKey = activeSlotPicker ? `${HOME_LAYOUT_PAGE}:picker` : page;
   const enterClass =

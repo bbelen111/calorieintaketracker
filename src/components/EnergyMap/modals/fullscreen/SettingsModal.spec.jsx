@@ -377,7 +377,7 @@ describe('SettingsModal segmented navigation', () => {
 
     // Out of the box: Calories, Weight, Body fat.
     expect(
-      screen.getByRole('button', { name: 'Edit shortcut: Calories' })
+      screen.getByRole('button', { name: 'Edit top tile: Calories' })
     ).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Edit left tile: Weight' })
@@ -387,7 +387,7 @@ describe('SettingsModal segmented navigation', () => {
     ).toBeInTheDocument();
 
     expect(
-      screen.getByRole('button', { name: 'Shortcut: Calories' })
+      screen.getByRole('button', { name: 'Top tile: Calories' })
     ).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Left tile: Weight' })
@@ -396,9 +396,9 @@ describe('SettingsModal segmented navigation', () => {
       screen.getByRole('button', { name: 'Right tile: Body fat' })
     ).toBeInTheDocument();
 
-    // Tap the dashed shortcut pill in the live preview to open Choose a metric.
+    // Tap the dashed top tile in the live preview to open Choose a metric.
     await user.click(
-      screen.getByRole('button', { name: 'Edit shortcut: Calories' })
+      screen.getByRole('button', { name: 'Edit top tile: Calories' })
     );
     expect(
       screen.getByRole('heading', { name: 'Choose a metric' })
@@ -408,7 +408,7 @@ describe('SettingsModal segmented navigation', () => {
     const slotTabs = within(slotGroup);
     const slidingPill = slotGroup.querySelector('[aria-hidden="true"]');
     expect(slidingPill).toHaveStyle({ transform: 'translateX(0%)' });
-    expect(slotTabs.getByRole('button', { name: 'Shortcut' })).toHaveAttribute(
+    expect(slotTabs.getByRole('button', { name: 'Top tile' })).toHaveAttribute(
       'aria-pressed',
       'true'
     );
@@ -493,10 +493,10 @@ describe('SettingsModal segmented navigation', () => {
     const calories = within(
       screen.getByRole('group', { name: 'Food' })
     ).getByRole('button', { name: /^Calories(?! left)/ });
-    expect(calories).toHaveTextContent('In shortcut');
+    expect(calories).toHaveTextContent('In top tile');
   });
 
-  it('omits Weight and Body fat from Shortcut and disables Body fat on tiles while tracking is off', async () => {
+  it('offers Weight and disables Body fat on all three tiles while tracking is off', async () => {
     const user = userEvent.setup();
     render(
       <SettingsHarness
@@ -510,28 +510,21 @@ describe('SettingsModal segmented navigation', () => {
       screen.getByRole('button', { name: 'Right tile: Steps' })
     ).toBeInTheDocument();
 
-    // Open Shortcut picker: Weight and Body fat are omitted.
+    // Open Top tile picker, then switch through Left and Right tile.
     await user.click(
-      screen.getByRole('button', { name: 'Shortcut: Calories' })
+      screen.getByRole('button', { name: 'Top tile: Calories' })
     );
-    const bodyForPill = within(screen.getByRole('group', { name: 'Body' }));
-    expect(
-      bodyForPill.queryByRole('button', { name: /^Weight/ })
-    ).not.toBeInTheDocument();
-    expect(
-      bodyForPill.queryByRole('button', { name: /^Body fat/ })
-    ).not.toBeInTheDocument();
-    expect(
-      bodyForPill.getByRole('button', { name: /^Resting HR/ })
-    ).toBeEnabled();
-
-    // Switch to Left tile and Right tile: Body fat is present but disabled.
     const slotTabs = within(screen.getByRole('group', { name: 'Home slot' }));
-    for (const tabName of ['Left tile', 'Right tile']) {
-      await user.click(slotTabs.getByRole('button', { name: tabName }));
+    for (const tabName of ['Top tile', 'Left tile', 'Right tile']) {
+      if (tabName !== 'Top tile') {
+        await user.click(slotTabs.getByRole('button', { name: tabName }));
+      }
       const bodyForTile = within(screen.getByRole('group', { name: 'Body' }));
       expect(
         bodyForTile.getByRole('button', { name: /^Weight/ })
+      ).toBeEnabled();
+      expect(
+        bodyForTile.getByRole('button', { name: /^Resting HR/ })
       ).toBeEnabled();
       const bodyFat = bodyForTile.getByRole('button', { name: /^Body fat/ });
       expect(bodyFat).toBeDisabled();
