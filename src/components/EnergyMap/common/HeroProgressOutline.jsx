@@ -122,6 +122,9 @@ export const HeroProgressOutline = ({
         data-part="track"
         stroke={`rgb(var(${colorVar}) / ${TRACK_ALPHA})`}
         strokeOpacity={hasGoal ? 1 : 0}
+        style={{
+          transition: 'stroke 0.25s ease, stroke-opacity 0.2s ease',
+        }}
       />
       <rect
         {...rectProps}
@@ -134,7 +137,8 @@ export const HeroProgressOutline = ({
         strokeOpacity={dashValue > 0 ? 1 : 0}
         style={{
           filter: `drop-shadow(0 0 2px rgb(var(${colorVar}) / ${GLOW_ALPHA}))`,
-          transition: 'stroke-dasharray 0.4s ease, stroke-opacity 0.2s ease',
+          transition:
+            'stroke-dasharray 0.4s ease, stroke 0.25s ease, stroke-opacity 0.2s ease',
         }}
       />
     </svg>

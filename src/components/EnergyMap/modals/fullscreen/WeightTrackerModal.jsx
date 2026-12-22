@@ -11,6 +11,7 @@ import {
   History,
   Repeat,
   AlertCircle,
+  AlertTriangle,
   Plus,
   Scale,
 } from 'lucide-react';
@@ -49,7 +50,7 @@ import {
   getGoalWeeklyTarget,
   formatWeeklyRate,
   formatPanelDate,
-  getOldDataWarningText,
+  getOldDataWarning,
   buildTaggedChartSlots,
 } from '../../../../utils/visuals/trackerHelpers';
 import { useAnimatedModal } from '../../../../hooks/useAnimatedModal';
@@ -816,8 +817,8 @@ export const WeightTrackerModal = ({
   const latestDate = sortedEntries.length
     ? sortedEntries[sortedEntries.length - 1].date
     : null;
-  const oldDataWarningText = useMemo(
-    () => getOldDataWarningText(latestDate),
+  const oldDataWarning = useMemo(
+    () => getOldDataWarning(latestDate),
     [latestDate]
   );
 
@@ -1689,10 +1690,28 @@ export const WeightTrackerModal = ({
                         {latestDate ? (
                           <span className="inline-flex items-center gap-2">
                             <span>{formatPanelDate(latestDate)}</span>
-                            {oldDataWarningText && (
-                              <span className="inline-flex items-center gap-1 text-accent-yellow">
-                                <AlertCircle size={10} className="shrink-0" />
-                                {oldDataWarningText}
+                            {oldDataWarning && (
+                              <span
+                                className={`inline-flex items-center gap-1 ${
+                                  oldDataWarning.severity === 'critical'
+                                    ? 'text-accent-red font-medium'
+                                    : 'text-accent-yellow'
+                                }`}
+                              >
+                                {oldDataWarning.severity === 'critical' ? (
+                                  <AlertTriangle
+                                    size={10}
+                                    aria-hidden="true"
+                                    className="shrink-0"
+                                  />
+                                ) : (
+                                  <AlertCircle
+                                    size={10}
+                                    aria-hidden="true"
+                                    className="shrink-0"
+                                  />
+                                )}
+                                {oldDataWarning.text}
                               </span>
                             )}
                           </span>
@@ -1770,13 +1789,28 @@ export const WeightTrackerModal = ({
                             {latestDate ? (
                               <span className="inline-flex items-center gap-2">
                                 <span>{formatPanelDate(latestDate)}</span>
-                                {oldDataWarningText && (
-                                  <span className="inline-flex items-center gap-1 text-accent-yellow">
-                                    <AlertCircle
-                                      size={10}
-                                      className="shrink-0"
-                                    />
-                                    {oldDataWarningText}
+                                {oldDataWarning && (
+                                  <span
+                                    className={`inline-flex items-center gap-1 ${
+                                      oldDataWarning.severity === 'critical'
+                                        ? 'text-accent-red font-medium'
+                                        : 'text-accent-yellow'
+                                    }`}
+                                  >
+                                    {oldDataWarning.severity === 'critical' ? (
+                                      <AlertTriangle
+                                        size={10}
+                                        aria-hidden="true"
+                                        className="shrink-0"
+                                      />
+                                    ) : (
+                                      <AlertCircle
+                                        size={10}
+                                        aria-hidden="true"
+                                        className="shrink-0"
+                                      />
+                                    )}
+                                    {oldDataWarning.text}
                                   </span>
                                 )}
                               </span>

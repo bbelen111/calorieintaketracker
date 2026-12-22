@@ -25,6 +25,7 @@ import {
   parseHomeSlotPickerPage,
 } from '../../src/utils/settings/settingsNavigation.js';
 import {
+  HERO_ACTION_TONES,
   buildHeroActionModel,
   getProgressPercent,
 } from '../../src/utils/calculations/heroActionMetrics.js';
@@ -272,8 +273,24 @@ test('weight and body fat are plain readings with their staleness note', () => {
   assert.equal(weight.primary, '74 kg');
   assert.equal(weight.caption, 'Tue, Nov 24, 2026');
   assert.equal(weight.warning, '5d old');
+  assert.equal(weight.warningSeverity, 'warning');
+  assert.equal(weight.tone, HERO_ACTION_TONES.DEFAULT);
   assert.equal(weight.progress, null);
   assert.equal(weight.shortLabel, 'Weight');
+
+  const criticalWeight = build('weight', {
+    weight: {
+      display: '74',
+      dateLabel: 'Tue, Nov 10, 2026',
+      warning: '14d old',
+      warningSeverity: 'critical',
+    },
+  });
+  assert.equal(criticalWeight.warning, '14d old');
+  assert.equal(criticalWeight.warningSeverity, 'critical');
+  assert.equal(criticalWeight.tone, HERO_ACTION_TONES.OVER);
+  assert.equal(criticalWeight.toneTarget, 'warning');
+  assert.equal(criticalWeight.progress, null);
 
   const bodyFat = build('bodyFat', {
     bodyFat: { display: '21', dateLabel: 'Wed, Nov 25, 2026', warning: null },
@@ -281,6 +298,21 @@ test('weight and body fat are plain readings with their staleness note', () => {
   assert.equal(bodyFat.primary, '21%');
   assert.equal(bodyFat.shortLabel, 'Body Fat %');
   assert.equal(bodyFat.warning, null);
+  assert.equal(bodyFat.warningSeverity, null);
+  assert.equal(bodyFat.tone, HERO_ACTION_TONES.DEFAULT);
+
+  const criticalBodyFat = build('bodyFat', {
+    bodyFat: {
+      display: '21',
+      dateLabel: 'Tue, Nov 10, 2026',
+      warning: '14d old',
+      warningSeverity: 'critical',
+    },
+  });
+  assert.equal(criticalBodyFat.warningSeverity, 'critical');
+  assert.equal(criticalBodyFat.tone, HERO_ACTION_TONES.OVER);
+  assert.equal(criticalBodyFat.toneTarget, 'warning');
+  assert.equal(criticalBodyFat.progress, null);
 
   const empty = build('weight');
   assert.equal(empty.primary, '—');
@@ -297,7 +329,7 @@ test('getProgressPercent clamps and never divides by a bad goal', () => {
   assert.equal(getProgressPercent(NaN, 200), 0);
 });
 
-test('calories: readout, progress and a missing goal', () => {
+test('calories: readout, progress, tones and a missing goal', () => {
   const model = build('calories', { consumed: 1272, calorieTarget: 2545 });
   assert.equal(model.shortLabel, 'Calories logged');
   assert.equal(model.value, `${fmt(1272)} / ${fmt(2545)}`);
@@ -306,9 +338,15 @@ test('calories: readout, progress and a missing goal', () => {
   assert.equal(model.primary, fmt(1272));
   assert.equal(model.primaryUnit, 'kcal');
   assert.equal(model.caption, `${fmt(1273)} left`);
+  assert.equal(model.tone, HERO_ACTION_TONES.DEFAULT);
+
+  const empty = build('calories', { consumed: 0, calorieTarget: 2545 });
+  assert.equal(empty.caption, `${fmt(2545)} left`);
+  assert.equal(empty.tone, HERO_ACTION_TONES.DEFAULT);
 
   const over = build('calories', { consumed: 5929, calorieTarget: 2623 });
-  assert.equal(over.caption, `${fmt(3306)} over`);
+  assert.equal(over.caption, `${fmt(3306)} over target`);
+  assert.equal(over.tone, HERO_ACTION_TONES.OVER);
 
   const onTarget = build('calories', {
     consumed: 2520,
@@ -316,38 +354,75 @@ test('calories: readout, progress and a missing goal', () => {
     userData: { onTargetToleranceKcal: 100 },
   });
   assert.equal(onTarget.caption, 'On target');
+  assert.equal(onTarget.tone, HERO_ACTION_TONES.ON_TARGET);
+
+  const slightlyOverWithinTolerance = build('calories', {
+    consumed: 2600,
+    calorieTarget: 2545,
+    userData: { onTargetToleranceKcal: 100 },
+  });
+  assert.equal(slightlyOverWithinTolerance.caption, 'On target');
+  assert.equal(slightlyOverWithinTolerance.tone, HERO_ACTION_TONES.ON_TARGET);
 
   const noGoal = build('calories', { consumed: 800 });
   assert.equal(noGoal.value, `${fmt(800)} / —`);
   assert.equal(noGoal.primaryUnit, 'kcal');
   assert.equal(noGoal.caption, 'Logged today');
   assert.equal(noGoal.progress, 0);
+  assert.equal(noGoal.tone, HERO_ACTION_TONES.DEFAULT);
 });
 
-test('calories left: remaining, then over', () => {
+test('calories left: remaining, on target, then over target', () => {
   const under = build('caloriesLeft', { consumed: 447, calorieTarget: 2583 });
   assert.equal(under.shortLabel, 'Calories left');
   assert.equal(under.primary, fmt(2136));
   assert.equal(under.primaryUnit, 'kcal');
   assert.equal(under.caption, `${fmt(447)} logged`);
   assert.equal(under.unit, 'kcal left');
+  assert.equal(under.tone, HERO_ACTION_TONES.DEFAULT);
+  assert.equal(under.toneTarget, 'caption');
+
+  const onTargetUnder = build('caloriesLeft', {
+    consumed: 2520,
+    calorieTarget: 2583,
+    userData: { onTargetToleranceKcal: 100 },
+  });
+  assert.equal(onTargetUnder.shortLabel, 'Calories left');
+  assert.equal(onTargetUnder.primary, fmt(63));
+  assert.equal(onTargetUnder.caption, 'On target');
+  assert.equal(onTargetUnder.tone, HERO_ACTION_TONES.ON_TARGET);
+  assert.equal(onTargetUnder.toneTarget, 'caption');
+
+  const onTargetSlightlyOver = build('caloriesLeft', {
+    consumed: 2620,
+    calorieTarget: 2583,
+    userData: { onTargetToleranceKcal: 100 },
+  });
+  assert.equal(onTargetSlightlyOver.shortLabel, 'Calories left');
+  assert.equal(onTargetSlightlyOver.primary, '0');
+  assert.equal(onTargetSlightlyOver.caption, 'On target');
+  assert.equal(onTargetSlightlyOver.tone, HERO_ACTION_TONES.ON_TARGET);
+  assert.equal(onTargetSlightlyOver.toneTarget, 'caption');
 
   const over = build('caloriesLeft', { consumed: 2900, calorieTarget: 2583 });
-  assert.equal(over.shortLabel, 'Calories over');
+  assert.equal(over.shortLabel, 'Calories over target');
   assert.equal(over.primary, fmt(317));
   assert.equal(over.primaryUnit, 'kcal');
   assert.equal(over.caption, `${fmt(2900)} logged`);
-  assert.equal(over.unit, 'kcal over');
+  assert.equal(over.unit, 'kcal over target');
   assert.equal(over.progress, 100);
+  assert.equal(over.tone, HERO_ACTION_TONES.OVER);
+  assert.equal(over.toneTarget, 'label');
 
   const noGoal = build('caloriesLeft', { consumed: 500 });
   assert.equal(noGoal.shortLabel, 'Calories left');
   assert.equal(noGoal.primary, '—');
   assert.equal(noGoal.primaryUnit, '');
   assert.equal(noGoal.caption, 'No target');
+  assert.equal(noGoal.tone, HERO_ACTION_TONES.DEFAULT);
 });
 
-test('protein: target comes from the macro engine, never zero-divided', () => {
+test('protein: target comes from the macro engine, with on-target and over-target tones', () => {
   const userData = { weight: 80, height: 180, age: 30, gender: 'male' };
   const model = build('protein', {
     userData,
@@ -359,25 +434,63 @@ test('protein: target comes from the macro engine, never zero-divided', () => {
   assert.equal(model.primaryUnit, 'g');
   assert.match(model.caption, /^of \d[\d,]* g$/);
   assert.ok(model.progress > 0 && model.progress <= 100);
+  assert.equal(model.tone, HERO_ACTION_TONES.DEFAULT);
+
+  const targetGrams = Number(model.value.split(' / ')[1].replace(/,/g, ''));
+  const inRange = build('protein', {
+    userData,
+    proteinGrams: Math.round(targetGrams * 0.95),
+    calorieTarget: 2500,
+  });
+  assert.equal(inRange.tone, HERO_ACTION_TONES.ON_TARGET);
+  assert.equal(inRange.caption, `of ${fmt(targetGrams)} g`);
+
+  const slightlyHigh = build('protein', {
+    userData,
+    proteinGrams: Math.round(targetGrams * 1.05),
+    calorieTarget: 2500,
+  });
+  assert.equal(slightlyHigh.tone, HERO_ACTION_TONES.ON_TARGET);
+  assert.equal(slightlyHigh.caption, `of ${fmt(targetGrams)} g`);
+
+  const overGrams = Math.round(targetGrams * 1.2);
+  const over = build('protein', {
+    userData,
+    proteinGrams: overGrams,
+    calorieTarget: 2500,
+  });
+  assert.equal(over.tone, HERO_ACTION_TONES.OVER);
+  assert.equal(over.caption, `${fmt(overGrams - targetGrams)} g over target`);
 
   const noTarget = build('protein', { userData, proteinGrams: 80 });
   assert.equal(noTarget.value, '80 / —');
   assert.equal(noTarget.primaryUnit, 'g');
   assert.equal(noTarget.caption, 'Logged today');
   assert.equal(noTarget.progress, 0);
+  assert.equal(noTarget.tone, HERO_ACTION_TONES.DEFAULT);
 });
 
-test('steps: progress against the step goal', () => {
+test('steps: progress against the step goal turns green when reached or exceeded', () => {
   const model = build('steps', { steps: 6420, stepGoal: 10000 });
   assert.equal(model.value, `${fmt(6420)} / ${fmt(10000)}`);
   assert.equal(model.unit, 'steps');
   assert.equal(model.primaryUnit, '');
   assert.equal(model.caption, `of ${fmt(10000)} steps`);
   assert.equal(model.progress, 64.2);
+  assert.equal(model.tone, HERO_ACTION_TONES.DEFAULT);
+
+  const reached = build('steps', { steps: 10000, stepGoal: 10000 });
+  assert.equal(reached.tone, HERO_ACTION_TONES.ON_TARGET);
+  assert.equal(reached.progress, 100);
+
+  const exceeded = build('steps', { steps: 12500, stepGoal: 10000 });
+  assert.equal(exceeded.tone, HERO_ACTION_TONES.ON_TARGET);
+  assert.equal(exceeded.progress, 100);
 
   const noGoal = build('steps', { steps: 100 });
   assert.equal(noGoal.progress, 0);
   assert.equal(noGoal.caption, 'Today');
+  assert.equal(noGoal.tone, HERO_ACTION_TONES.DEFAULT);
 });
 
 test('today’s balance: no verdict until something is eaten', () => {
@@ -404,6 +517,21 @@ test('today’s balance: deficit toward a cut, surplus toward a bulk', () => {
   assert.equal(cut.unit, 'kcal deficit');
   assert.equal(cut.value, `${fmt(312)} / ${fmt(500)}`);
   assert.equal(cut.progress, (312 / 500) * 100);
+  assert.equal(cut.tone, HERO_ACTION_TONES.OVER);
+
+  const cutOnTarget = build('deficit', {
+    tdee: 2500,
+    consumed: 2050,
+    goalDailyBalanceTarget: 500,
+  });
+  assert.equal(cutOnTarget.tone, HERO_ACTION_TONES.ON_TARGET);
+
+  const cutUnder = build('deficit', {
+    tdee: 2500,
+    consumed: 1700,
+    goalDailyBalanceTarget: 500,
+  });
+  assert.equal(cutUnder.tone, HERO_ACTION_TONES.DEFAULT);
 
   const bulk = build('deficit', {
     tdee: 2500,
@@ -415,6 +543,21 @@ test('today’s balance: deficit toward a cut, surplus toward a bulk', () => {
   assert.equal(bulk.primaryUnit, 'kcal');
   assert.equal(bulk.caption, `of ${fmt(300)} surplus`);
   assert.equal(bulk.progress, (120 / 300) * 100);
+  assert.equal(bulk.tone, HERO_ACTION_TONES.DEFAULT);
+
+  const bulkOnTarget = build('deficit', {
+    tdee: 2500,
+    consumed: 2780,
+    goalDailyBalanceTarget: -300,
+  });
+  assert.equal(bulkOnTarget.tone, HERO_ACTION_TONES.ON_TARGET);
+
+  const bulkOver = build('deficit', {
+    tdee: 2500,
+    consumed: 3000,
+    goalDailyBalanceTarget: -300,
+  });
+  assert.equal(bulkOver.tone, HERO_ACTION_TONES.OVER);
 });
 
 test('today’s balance: moving against the goal is 0 %, maintenance has no ring', () => {
@@ -427,6 +570,7 @@ test('today’s balance: moving against the goal is 0 %, maintenance has no ring
   assert.equal(wrongWay.primaryUnit, 'kcal');
   assert.equal(wrongWay.caption, 'Surplus');
   assert.equal(wrongWay.progress, 0);
+  assert.equal(wrongWay.tone, HERO_ACTION_TONES.OVER);
 
   const maintenance = build('deficit', {
     tdee: 2500,
@@ -437,6 +581,23 @@ test('today’s balance: moving against the goal is 0 %, maintenance has no ring
   assert.equal(maintenance.primary, fmt(200));
   assert.equal(maintenance.primaryUnit, 'kcal');
   assert.equal(maintenance.caption, 'Deficit');
+  assert.equal(maintenance.tone, HERO_ACTION_TONES.DEFAULT);
+
+  const maintenanceOnTarget = build('deficit', {
+    tdee: 2500,
+    consumed: 2550,
+    goalDailyBalanceTarget: 0,
+  });
+  assert.equal(maintenanceOnTarget.progress, null);
+  assert.equal(maintenanceOnTarget.tone, HERO_ACTION_TONES.ON_TARGET);
+
+  const maintenanceOver = build('deficit', {
+    tdee: 2500,
+    consumed: 2700,
+    goalDailyBalanceTarget: 0,
+  });
+  assert.equal(maintenanceOver.progress, null);
+  assert.equal(maintenanceOver.tone, HERO_ACTION_TONES.OVER);
 });
 
 test('7-day balance totals the window; no data reads a dash', () => {
@@ -558,7 +719,18 @@ test('resting HR and exercise burn are plain readouts', () => {
   assert.equal(burn.caption, 'Burned today');
   assert.equal(burn.unit, 'kcal burned');
   assert.equal(burn.progress, null);
+  assert.equal(burn.tone, HERO_ACTION_TONES.DEFAULT);
   assert.equal(build('burn').primary, '0');
+});
+
+test('neutral metrics stay at the default tone', () => {
+  assert.equal(build('balance7d').tone, HERO_ACTION_TONES.DEFAULT);
+  assert.equal(build('phase').tone, HERO_ACTION_TONES.DEFAULT);
+  assert.equal(build('streak').tone, HERO_ACTION_TONES.DEFAULT);
+  assert.equal(build('restingHr').tone, HERO_ACTION_TONES.DEFAULT);
+  assert.equal(build('burn').tone, HERO_ACTION_TONES.DEFAULT);
+  assert.equal(build('weight').tone, HERO_ACTION_TONES.DEFAULT);
+  assert.equal(build('bodyFat').tone, HERO_ACTION_TONES.DEFAULT);
 });
 
 test('Resting HR steps aside while heart rate tracking is off', () => {

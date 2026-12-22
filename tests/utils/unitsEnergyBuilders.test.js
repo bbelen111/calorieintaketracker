@@ -38,10 +38,25 @@ test('hero energy metrics are written in kilojoules', () => {
   // Progress is a ratio of the stored kcal.
   assert.equal(calories.progress, 25);
 
+  const caloriesOver = hero('calories', {
+    consumed: 2500,
+    calorieTarget: 2000,
+  });
+  assert.equal(caloriesOver.caption, '2,092 over target');
+  assert.equal(caloriesOver.tone, 'over');
+
   const left = hero('caloriesLeft', { consumed: 500.4, calorieTarget: 2000 });
   // The exact 1499.6 kcal, not the rounded 1500.
   assert.equal(left.value, '6,274');
   assert.equal(left.unit, 'kJ left');
+
+  const leftOver = hero('caloriesLeft', {
+    consumed: 2500,
+    calorieTarget: 2000,
+  });
+  assert.equal(leftOver.shortLabel, 'Energy over target');
+  assert.equal(leftOver.unit, 'kJ over target');
+  assert.equal(leftOver.tone, 'over');
 
   const burn = hero('burn', { exerciseBurn: 100 });
   assert.equal(burn.unit, 'kJ burned');

@@ -34,7 +34,7 @@ import {
 } from '../../../utils/measurements/bodyFat';
 import {
   formatPanelDate,
-  getOldDataWarningText,
+  getOldDataWarning,
 } from '../../../utils/visuals/trackerHelpers';
 import { GoalPlanCard } from '../common/GoalPlanCard';
 import { normalizeOnTargetTolerance } from '../../../constants/goals/onTarget';
@@ -316,7 +316,7 @@ export const HomeScreen = memo(function HomeScreen({
     ? formatPanelDate(weightLatest.date)
     : 'No entries yet';
   const weightOldDataWarning = weightLatest?.date
-    ? getOldDataWarningText(weightLatest.date)
+    ? getOldDataWarning(weightLatest.date)
     : null;
 
   const sortedBodyFatEntries = useMemo(
@@ -337,7 +337,7 @@ export const HomeScreen = memo(function HomeScreen({
     ? formatPanelDate(bodyFatLatest.date)
     : 'No entries yet';
   const bodyFatOldDataWarning = bodyFatLatest?.date
-    ? getOldDataWarningText(bodyFatLatest.date)
+    ? getOldDataWarning(bodyFatLatest.date)
     : null;
   // Today's training sessions and the per-session EPOC totals below are
   // memoized: they re-price every matching session's burn + EPOC estimate,
@@ -543,7 +543,8 @@ export const HomeScreen = memo(function HomeScreen({
     () => ({
       display: currentWeight || null,
       dateLabel: weightDateLabel,
-      warning: weightOldDataWarning,
+      warning: weightOldDataWarning?.text ?? null,
+      warningSeverity: weightOldDataWarning?.severity ?? null,
     }),
     [currentWeight, weightDateLabel, weightOldDataWarning]
   );
@@ -551,7 +552,8 @@ export const HomeScreen = memo(function HomeScreen({
     () => ({
       display: currentBodyFat || null,
       dateLabel: bodyFatDateLabel,
-      warning: bodyFatOldDataWarning,
+      warning: bodyFatOldDataWarning?.text ?? null,
+      warningSeverity: bodyFatOldDataWarning?.severity ?? null,
     }),
     [currentBodyFat, bodyFatDateLabel, bodyFatOldDataWarning]
   );

@@ -43,7 +43,7 @@ import {
 } from '../../../../utils/measurements/bodyFat';
 import {
   formatPanelDate,
-  getOldDataWarningText,
+  getOldDataWarning,
 } from '../../../../utils/visuals/trackerHelpers';
 
 const HERO_SLOT_META = [
@@ -130,20 +130,21 @@ const useLiveHeroModels = ({
   const weightLatest = sortedWeightEntries.length
     ? sortedWeightEntries[sortedWeightEntries.length - 1]
     : null;
-  const weightReading = useMemo(
-    () => ({
+  const weightReading = useMemo(() => {
+    const oldWarning = weightLatest?.date
+      ? getOldDataWarning(weightLatest.date)
+      : null;
+    return {
       display:
         units.bodyWeight.parts(weightLatest?.weight ?? userData?.weight)
           ?.value ?? null,
       dateLabel: weightLatest?.date
         ? formatPanelDate(weightLatest.date)
         : 'No entries yet',
-      warning: weightLatest?.date
-        ? getOldDataWarningText(weightLatest.date)
-        : null,
-    }),
-    [units, userData?.weight, weightLatest]
-  );
+      warning: oldWarning?.text ?? null,
+      warningSeverity: oldWarning?.severity ?? null,
+    };
+  }, [units, userData?.weight, weightLatest]);
 
   const sortedBodyFatEntries = useMemo(
     () => sortBodyFatEntries(bodyFatEntries ?? []),
@@ -152,18 +153,19 @@ const useLiveHeroModels = ({
   const bodyFatLatest = sortedBodyFatEntries.length
     ? sortedBodyFatEntries[sortedBodyFatEntries.length - 1]
     : null;
-  const bodyFatReading = useMemo(
-    () => ({
+  const bodyFatReading = useMemo(() => {
+    const oldWarning = bodyFatLatest?.date
+      ? getOldDataWarning(bodyFatLatest.date)
+      : null;
+    return {
       display: bodyFatLatest ? formatBodyFat(bodyFatLatest.bodyFat) : null,
       dateLabel: bodyFatLatest?.date
         ? formatPanelDate(bodyFatLatest.date)
         : 'No entries yet',
-      warning: bodyFatLatest?.date
-        ? getOldDataWarningText(bodyFatLatest.date)
-        : null,
-    }),
-    [bodyFatLatest]
-  );
+      warning: oldWarning?.text ?? null,
+      warningSeverity: oldWarning?.severity ?? null,
+    };
+  }, [bodyFatLatest]);
 
   const todayStepCount = useMemo(() => {
     if (!Array.isArray(userData?.stepEntries)) return 0;

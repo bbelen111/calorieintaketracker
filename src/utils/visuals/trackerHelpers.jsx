@@ -28,6 +28,11 @@ import {
 // ---------------------------------------------------------------------------
 
 export const DATA_OLD_WARNING_DAYS = 1;
+export const DATA_VERY_OLD_WARNING_DAYS = 14;
+export const OLD_DATA_WARNING_SEVERITY = Object.freeze({
+  WARNING: 'warning',
+  CRITICAL: 'critical',
+});
 const MS_PER_DAY = 1000 * 60 * 60 * 24;
 
 // Goal rate bands (verdicts, "Goal:" labels, the trend info sheets) all come
@@ -287,21 +292,46 @@ export const getDataAgeInDays = (dateKey) => {
 };
 
 /**
- * Return a human-readable "X days old" warning, or `null` if the data is
+ * Return a compact "Xd old" warning object with severity (`'warning'` or
+ * `'critical'`), or `null` if the data is fresh (< thresholdDays).
+ *
+ * @param {string} dateKey       – `YYYY-MM-DD` of the latest data point
+ * @param {number} [thresholdDays=DATA_OLD_WARNING_DAYS] – staleness threshold in days
+ * @param {number} [criticalThresholdDays=DATA_VERY_OLD_WARNING_DAYS] – critical threshold in days
+ * @returns {{ text: string, ageDays: number, severity: 'warning'|'critical' }|null}
+ */
+export const getOldDataWarning = (
+  dateKey,
+  thresholdDays,
+  criticalThresholdDays
+) => {
+  const threshold = Number.isFinite(Number(thresholdDays))
+    ? Number(thresholdDays)
+    : DATA_OLD_WARNING_DAYS;
+  const criticalThreshold = Number.isFinite(Number(criticalThresholdDays))
+    ? Number(criticalThresholdDays)
+    : DATA_VERY_OLD_WARNING_DAYS;
+  const ageDays = getDataAgeInDays(dateKey);
+  if (!Number.isFinite(ageDays) || ageDays < threshold) return null;
+  return {
+    text: `${ageDays}d old`,
+    ageDays,
+    severity:
+      ageDays >= criticalThreshold
+        ? OLD_DATA_WARNING_SEVERITY.CRITICAL
+        : OLD_DATA_WARNING_SEVERITY.WARNING,
+  };
+};
+
+/**
+ * Return a compact "Xd old" warning string, or `null` if the data is
  * fresh (< thresholdDays).
  *
  * @param {string} dateKey       – `YYYY-MM-DD` of the latest data point
  * @param {number} [thresholdDays=DATA_OLD_WARNING_DAYS] – staleness threshold in days
  */
-export const getOldDataWarningText = (dateKey, thresholdDays) => {
-  const threshold = Number.isFinite(Number(thresholdDays))
-    ? Number(thresholdDays)
-    : DATA_OLD_WARNING_DAYS;
-  const ageDays = getDataAgeInDays(dateKey);
-  if (!Number.isFinite(ageDays) || ageDays < threshold) return null;
-  const dayLabel = ageDays === 1 ? 'day' : 'days';
-  return `${ageDays} ${dayLabel} old`;
-};
+export const getOldDataWarningText = (dateKey, thresholdDays) =>
+  getOldDataWarning(dateKey, thresholdDays)?.text ?? null;
 
 // ---------------------------------------------------------------------------
 // Gap-aware chart slot builder

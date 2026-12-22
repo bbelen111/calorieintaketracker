@@ -1,9 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   getGoalAlignmentText,
   getGoalRateRangeText,
   getGoalWeeklyTarget,
+  getOldDataWarning,
+  getOldDataWarningText,
 } from './trackerHelpers';
 import { calculateGoalAlignment } from '../calculations/goalAlignment';
 import {
@@ -111,5 +113,53 @@ describe('trackerHelpers goal bands', () => {
     expect(getGoalAlignmentText(trend(0.09), 'bulking')?.text).toBe(
       'Not gaining as expected'
     );
+  });
+});
+
+describe('getOldDataWarning / getOldDataWarningText', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('formats stale warnings as Xd old and escalates to critical at 14+ days', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-23T12:00:00Z'));
+
+    expect(getOldDataWarning('2026-12-23')).toBeNull();
+    expect(getOldDataWarningText('2026-12-23')).toBeNull();
+
+    expect(getOldDataWarning('2026-12-22')).toEqual({
+      text: '1d old',
+      ageDays: 1,
+      severity: 'warning',
+    });
+    expect(getOldDataWarning('2026-12-20')).toEqual({
+      text: '3d old',
+      ageDays: 3,
+      severity: 'warning',
+    });
+    expect(getOldDataWarning('2026-12-10')).toEqual({
+      text: '13d old',
+      ageDays: 13,
+      severity: 'warning',
+    });
+    expect(getOldDataWarning('2026-12-09')).toEqual({
+      text: '14d old',
+      ageDays: 14,
+      severity: 'critical',
+    });
+    expect(getOldDataWarning('2026-11-23')).toEqual({
+      text: '30d old',
+      ageDays: 30,
+      severity: 'critical',
+    });
+    expect(getOldDataWarningText('2026-11-23')).toBe('30d old');
+
+    expect(getOldDataWarning('2026-12-20', 5, 10)).toBeNull();
+    expect(getOldDataWarning('2026-12-13', 5, 10)).toEqual({
+      text: '10d old',
+      ageDays: 10,
+      severity: 'critical',
+    });
   });
 });

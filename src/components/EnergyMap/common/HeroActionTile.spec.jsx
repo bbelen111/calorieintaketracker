@@ -111,8 +111,8 @@ describe('HeroActionTile', () => {
     ).toEqual(['1', '0']);
   });
 
-  it('shows the staleness note beside Weight and Body Fat values', () => {
-    render(
+  it('shows the staleness note beside Weight and Body Fat values and turns red when critical', () => {
+    const { container, rerender } = render(
       <HeroActionTile
         model={buildHeroActionModel({
           metric: 'weight',
@@ -131,6 +131,38 @@ describe('HeroActionTile', () => {
     expect(tile).toHaveTextContent('74 kg');
     expect(tile).toHaveTextContent('9d old');
     expect(tile).toHaveTextContent('Tue, Nov 24, 2026');
+    expect(tile).toHaveAttribute('data-tone', 'default');
+    expect(tile).toHaveClass('border-border/50');
+    expect(tile.querySelector('span.text-accent-yellow')).toHaveTextContent(
+      '9d old'
+    );
+    expect(screen.queryByTestId('hero-tile-warning-icon')).toBeNull();
+
+    rerender(
+      <HeroActionTile
+        model={buildHeroActionModel({
+          metric: 'weight',
+          weight: {
+            display: '74',
+            dateLabel: 'Tue, Nov 10, 2026',
+            warning: '14d old',
+            warningSeverity: 'critical',
+          },
+        })}
+      />
+    );
+    const criticalTile = screen.getByRole('button', {
+      name: 'Weight, 74 kg. Open weight tracker',
+    });
+    expect(criticalTile).toHaveAttribute('data-tone', 'over');
+    expect(criticalTile).toHaveClass('border-accent-red/50');
+    expect(
+      criticalTile.querySelector('span.text-accent-red')
+    ).toHaveTextContent('14d old');
+    expect(criticalTile.querySelectorAll('p')[0]).toHaveClass('text-muted');
+    expect(criticalTile.querySelectorAll('p')[2]).toHaveClass('text-muted');
+    expect(screen.getAllByTestId('hero-tile-warning-icon')).toHaveLength(1);
+    expect(container.innerHTML).not.toMatch(/#[0-9a-fA-F]{3}/);
   });
 
   it('keeps its third line when a metric has no caption', () => {
@@ -198,7 +230,7 @@ describe('HeroActionTile', () => {
       />
     );
     const overTile = screen.getByRole('button');
-    expect(overTile).toHaveTextContent('Calories over');
+    expect(overTile).toHaveTextContent('Calories over target');
     expect(overTile).toHaveTextContent('568kcal');
     expect(overTile).toHaveTextContent('2,900 logged');
 
@@ -242,5 +274,164 @@ describe('HeroActionTile', () => {
     expect(trailingIcon('steps')).toBe('chevron');
     expect(trailingIcon('weight')).toBe('chevron');
     expect(trailingIcon('restingHr')).toBe('chevron');
+  });
+
+  it('renders red outline, red copy and warning icon for over-target tiles', () => {
+    const { container, rerender } = render(
+      <HeroActionTile
+        model={buildHeroActionModel({
+          metric: 'calories',
+          consumed: 5929,
+          calorieTarget: 3423,
+        })}
+      />
+    );
+
+    const calTile = screen.getByRole('button');
+    expect(calTile).toHaveAttribute('data-tone', 'over');
+    expect(
+      attrValue(container.querySelector('rect[data-part="progress"]'), 'stroke')
+    ).toBe('rgb(var(--accent-red) / 1)');
+    expect(calTile).toHaveTextContent('2,506 over target');
+    expect(calTile.querySelectorAll('p')[2]).toHaveClass('text-accent-red');
+    expect(
+      calTile
+        .querySelectorAll('p')[2]
+        .querySelector('[data-testid="hero-tile-warning-icon"]')
+    ).not.toBeNull();
+    expect(container.innerHTML).not.toMatch(/#[0-9a-fA-F]{3}/);
+
+    rerender(
+      <HeroActionTile
+        model={buildHeroActionModel({
+          metric: 'caloriesLeft',
+          consumed: 2900,
+          calorieTarget: 2332,
+        })}
+      />
+    );
+    const leftTile = screen.getByRole('button');
+    expect(leftTile).toHaveAttribute('data-tone', 'over');
+    expect(leftTile).toHaveTextContent('Calories over target');
+    expect(leftTile.querySelectorAll('p')[0]).toHaveClass('text-accent-red');
+    expect(
+      leftTile
+        .querySelectorAll('p')[0]
+        .querySelector('[data-testid="hero-tile-warning-icon"]')
+    ).not.toBeNull();
+    expect(leftTile.querySelectorAll('p')[2]).toHaveClass('text-muted');
+
+    const proteinUser = { weight: 80, height: 180, age: 30, gender: 'male' };
+    const proteinBase = buildHeroActionModel({
+      metric: 'protein',
+      userData: proteinUser,
+      proteinGrams: 0,
+      calorieTarget: 2500,
+    });
+    const targetProtein = Number(
+      proteinBase.value.split(' / ')[1].replace(/,/g, '')
+    );
+    rerender(
+      <HeroActionTile
+        model={buildHeroActionModel({
+          metric: 'protein',
+          userData: proteinUser,
+          proteinGrams: Math.round(targetProtein * 1.2),
+          calorieTarget: 2500,
+        })}
+      />
+    );
+    const proteinTile = screen.getByRole('button');
+    expect(proteinTile).toHaveAttribute('data-tone', 'over');
+    expect(
+      attrValue(container.querySelector('rect[data-part="progress"]'), 'stroke')
+    ).toBe('rgb(var(--accent-red) / 1)');
+    expect(proteinTile).toHaveTextContent('over target');
+    expect(screen.getByTestId('hero-tile-warning-icon')).toBeInTheDocument();
+
+    rerender(
+      <HeroActionTile
+        model={buildHeroActionModel({
+          metric: 'deficit',
+          tdee: 2500,
+          consumed: 2700,
+          goalDailyBalanceTarget: 0,
+        })}
+      />
+    );
+    const balanceTile = screen.getByRole('button');
+    expect(balanceTile).toHaveAttribute('data-tone', 'over');
+    expect(balanceTile).toHaveClass('border-accent-red/50');
+    expect(balanceTile).not.toHaveClass('border-border/50');
+    expect(
+      attrValue(
+        container.querySelector('rect[data-part="track"]'),
+        'stroke-opacity'
+      )
+    ).toBe('0');
+    expect(screen.getByTestId('hero-tile-warning-icon')).toBeInTheDocument();
+  });
+
+  it('renders green outline and no warning icon for on-target and reached goals', () => {
+    const { container, rerender } = render(
+      <HeroActionTile
+        model={buildHeroActionModel({
+          metric: 'calories',
+          consumed: 2520,
+          calorieTarget: 2500,
+          userData: { onTargetToleranceKcal: 100 },
+        })}
+      />
+    );
+
+    const calTile = screen.getByRole('button');
+    expect(calTile).toHaveAttribute('data-tone', 'onTarget');
+    expect(
+      attrValue(container.querySelector('rect[data-part="progress"]'), 'stroke')
+    ).toBe('rgb(var(--accent-green) / 1)');
+    expect(calTile.querySelectorAll('p')[2]).toHaveClass('text-accent-green');
+    expect(screen.queryByTestId('hero-tile-warning-icon')).toBeNull();
+    expect(container.innerHTML).not.toMatch(/#[0-9a-fA-F]{3}/);
+
+    const proteinUser = { weight: 80, height: 180, age: 30, gender: 'male' };
+    const proteinBase = buildHeroActionModel({
+      metric: 'protein',
+      userData: proteinUser,
+      proteinGrams: 0,
+      calorieTarget: 2500,
+    });
+    const targetProtein = Number(
+      proteinBase.value.split(' / ')[1].replace(/,/g, '')
+    );
+    rerender(
+      <HeroActionTile
+        model={buildHeroActionModel({
+          metric: 'protein',
+          userData: proteinUser,
+          proteinGrams: targetProtein,
+          calorieTarget: 2500,
+        })}
+      />
+    );
+    expect(screen.getByRole('button')).toHaveAttribute('data-tone', 'onTarget');
+    expect(
+      attrValue(container.querySelector('rect[data-part="progress"]'), 'stroke')
+    ).toBe('rgb(var(--accent-green) / 1)');
+    expect(screen.queryByTestId('hero-tile-warning-icon')).toBeNull();
+
+    rerender(
+      <HeroActionTile
+        model={buildHeroActionModel({
+          metric: 'steps',
+          steps: 12000,
+          stepGoal: 10000,
+        })}
+      />
+    );
+    expect(screen.getByRole('button')).toHaveAttribute('data-tone', 'onTarget');
+    expect(
+      attrValue(container.querySelector('rect[data-part="progress"]'), 'stroke')
+    ).toBe('rgb(var(--accent-green) / 1)');
+    expect(screen.queryByTestId('hero-tile-warning-icon')).toBeNull();
   });
 });

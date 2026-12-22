@@ -20,7 +20,12 @@
 import { HERO_ACTION_METRICS } from '../../constants/appearance/heroAction.js';
 import { normalizeOnTargetTolerance } from '../../constants/goals/onTarget.js';
 import { calculateRollingEnergyBalance } from './rollingEnergyBalance.js';
-import { buildDayLedgerCardSummary } from './dayLedgerPresentation.js';
+import {
+  buildDayLedgerCardSummary,
+  INTAKE_TARGET_STATUS,
+  isDayOnTarget,
+  judgeIntakeAgainstTarget,
+} from './dayLedgerPresentation.js';
 import { createUnitFormatter } from '../units/unitFormatter.js';
 import {
   calculateMacroRecommendations,
@@ -30,6 +35,12 @@ import {
 import { getTodayDateKey } from '../data/dateKeys.js';
 
 export const HERO_ROLLING_WINDOW_DAYS = 7;
+
+export const HERO_ACTION_TONES = Object.freeze({
+  DEFAULT: 'default',
+  ON_TARGET: 'onTarget',
+  OVER: 'over',
+});
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const DASH = '—';
@@ -55,10 +66,8 @@ const energyAmount = (energy, rounded, exact) =>
  * Share of `goal` already reached, clamped to 0-100. A missing or non-positive
  * goal (or value) means "no progress", never a division artifact.
  *
- * Over-goal and goal-reached states are intentionally not designed yet: today
- * anything past the goal just clamps to a full outline. Their branch point
- * belongs here (shaped like `StepTrackerModal`'s `getBarColor`), so the
- * components stay presentational.
+ * `tone` and `toneTarget` on the returned model carry on-target and over-target
+ * states so the tile components stay presentational.
  */
 export const getProgressPercent = (value, goal) => {
   const goalValue = Number(goal);
@@ -110,7 +119,10 @@ const makeModel = ({
   tilePrimaryUnit = '',
   tileCaption = null,
   warning = null,
+  warningSeverity = null,
   progress = null,
+  tone = HERO_ACTION_TONES.DEFAULT,
+  toneTarget = 'caption',
   action,
   actionKind = 'navigate',
   ariaDetail,
@@ -133,7 +145,10 @@ const makeModel = ({
     caption,
     // A staleness note shown beside the tile's value (Weight / Body Fat only).
     warning,
+    warningSeverity,
     progress,
+    tone,
+    toneTarget,
     actionKind,
     ariaLabel: `${label}, ${ariaDetail ?? [value, unit].filter(Boolean).join(' ')}. ${action}`,
   };
@@ -153,17 +168,28 @@ const buildCaloriesModel = ({
   const eatenDisplay = energy.value(exactEaten);
 
   let tileCaption = 'Logged today';
+  let tone = HERO_ACTION_TONES.DEFAULT;
   if (targetValue != null) {
     const remaining = targetValue - eaten;
-    const isOnTarget =
-      eaten > 0 && tolerance > 0 && Math.abs(remaining) <= tolerance;
-    if (isOnTarget) {
+    const verdict = judgeIntakeAgainstTarget({
+      intake: eaten,
+      targetCalories: targetValue,
+      tolerance,
+    });
+    if (verdict.status === INTAKE_TARGET_STATUS.ON_TARGET) {
       tileCaption = 'On target';
+      tone = HERO_ACTION_TONES.ON_TARGET;
+    } else if (verdict.status === INTAKE_TARGET_STATUS.OVER) {
+      const magnitude = energy.value(
+        Math.abs(energyAmount(energy, remaining, target - exactEaten))
+      );
+      tileCaption = `${magnitude} over target`;
+      tone = HERO_ACTION_TONES.OVER;
     } else {
       const magnitude = energy.value(
         Math.abs(energyAmount(energy, remaining, target - exactEaten))
       );
-      tileCaption = remaining >= 0 ? `${magnitude} left` : `${magnitude} over`;
+      tileCaption = `${magnitude} left`;
     }
   }
 
@@ -178,6 +204,7 @@ const buildCaloriesModel = ({
     tilePrimaryUnit: energy.unit,
     tileCaption,
     progress: targetValue != null ? getProgressPercent(eaten, targetValue) : 0,
+    tone,
     action: 'Add meal',
     actionKind: 'add',
     ariaDetail:
@@ -187,7 +214,12 @@ const buildCaloriesModel = ({
   });
 };
 
-const buildCaloriesLeftModel = ({ consumed, calorieTarget, energy }) => {
+const buildCaloriesLeftModel = ({
+  consumed,
+  calorieTarget,
+  energy,
+  tolerance = 0,
+}) => {
   const exactEaten = Math.max(0, Number(consumed) || 0);
   const eaten = Math.round(exactEaten);
   const target = toPositive(calorieTarget);
@@ -214,14 +246,50 @@ const buildCaloriesLeftModel = ({ consumed, calorieTarget, energy }) => {
   const magnitude = energy.value(
     Math.abs(energyAmount(energy, remaining, target - exactEaten))
   );
+  const verdict = judgeIntakeAgainstTarget({
+    intake: eaten,
+    targetCalories: targetValue,
+    tolerance,
+  });
+
+  if (verdict.status === INTAKE_TARGET_STATUS.OVER) {
+    return makeModel({
+      ...base,
+      shortLabel: `${energy.noun} over target`,
+      current: magnitude,
+      unit: `${energy.unit} over target`,
+      tilePrimaryUnit: energy.unit,
+      tileCaption: `${energy.value(exactEaten)} logged`,
+      progress: getProgressPercent(eaten, targetValue),
+      tone: HERO_ACTION_TONES.OVER,
+      toneTarget: 'label',
+    });
+  }
+
+  if (verdict.status === INTAKE_TARGET_STATUS.ON_TARGET) {
+    return makeModel({
+      ...base,
+      shortLabel: `${energy.noun} left`,
+      current: remaining >= 0 ? magnitude : energy.value(0),
+      unit: `${energy.unit} left`,
+      tilePrimaryUnit: energy.unit,
+      tileCaption: 'On target',
+      progress: getProgressPercent(eaten, targetValue),
+      tone: HERO_ACTION_TONES.ON_TARGET,
+      toneTarget: 'caption',
+    });
+  }
+
   return makeModel({
     ...base,
-    shortLabel: remaining >= 0 ? `${energy.noun} left` : `${energy.noun} over`,
+    shortLabel: `${energy.noun} left`,
     current: magnitude,
-    unit: remaining >= 0 ? `${energy.unit} left` : `${energy.unit} over`,
+    unit: `${energy.unit} left`,
     tilePrimaryUnit: energy.unit,
     tileCaption: `${energy.value(exactEaten)} logged`,
     progress: getProgressPercent(eaten, targetValue),
+    tone: HERO_ACTION_TONES.DEFAULT,
+    toneTarget: 'caption',
   });
 };
 
@@ -241,6 +309,15 @@ const buildProteinModel = ({ proteinGrams, calorieTarget, userData }) => {
     targetGrams = toPositive(recommendation?.grams?.protein);
   }
   const targetValue = targetGrams != null ? Math.round(targetGrams) : null;
+  let tileCaption =
+    targetValue != null ? `of ${formatInt(targetValue)} g` : 'Logged today';
+  let tone = HERO_ACTION_TONES.DEFAULT;
+  if (targetValue != null && eaten > targetValue * 1.1) {
+    tone = HERO_ACTION_TONES.OVER;
+    tileCaption = `${formatInt(eaten - targetValue)} g over target`;
+  } else if (targetValue != null && eaten >= targetValue * 0.9) {
+    tone = HERO_ACTION_TONES.ON_TARGET;
+  }
   return makeModel({
     metric: HERO_ACTION_METRICS.PROTEIN,
     iconKey: 'beef',
@@ -250,9 +327,9 @@ const buildProteinModel = ({ proteinGrams, calorieTarget, userData }) => {
     goal: targetValue != null ? formatInt(targetValue) : DASH,
     unit: 'g',
     tilePrimaryUnit: 'g',
-    tileCaption:
-      targetValue != null ? `of ${formatInt(targetValue)} g` : 'Logged today',
+    tileCaption,
     progress: targetValue != null ? getProgressPercent(eaten, targetValue) : 0,
+    tone,
     action: 'Add meal',
     actionKind: 'add',
     ariaDetail:
@@ -264,6 +341,10 @@ const buildStepsModel = ({ steps, stepGoal }) => {
   const count = Math.max(0, Math.round(Number(steps) || 0));
   const goal = toPositive(stepGoal);
   const goalValue = goal != null ? Math.round(goal) : null;
+  const tone =
+    goalValue != null && count >= goalValue
+      ? HERO_ACTION_TONES.ON_TARGET
+      : HERO_ACTION_TONES.DEFAULT;
   return makeModel({
     metric: HERO_ACTION_METRICS.STEPS,
     iconKey: 'footprints',
@@ -275,6 +356,7 @@ const buildStepsModel = ({ steps, stepGoal }) => {
     tileCaption:
       goalValue != null ? `of ${formatInt(goalValue)} steps` : 'Today',
     progress: goalValue != null ? getProgressPercent(count, goalValue) : 0,
+    tone,
     action: 'Open step tracker',
     ariaDetail:
       goalValue != null ? `${count} of ${goalValue} steps` : `${count} steps`,
@@ -291,6 +373,7 @@ const buildTodayBalanceModel = ({
   consumed,
   goalDailyBalanceTarget,
   energy,
+  tolerance = 0,
 }) => {
   const intake = Math.max(0, Number(consumed) || 0);
   const dayTdee = toPositive(tdee);
@@ -323,6 +406,16 @@ const buildTodayBalanceModel = ({
     Math.abs(energyAmount(energy, balance, dayTdee - intake))
   );
 
+  let tone = HERO_ACTION_TONES.DEFAULT;
+  if (target != null) {
+    const deviation = balance - target;
+    if (isDayOnTarget(deviation, tolerance)) {
+      tone = HERO_ACTION_TONES.ON_TARGET;
+    } else if (deviation < -tolerance) {
+      tone = HERO_ACTION_TONES.OVER;
+    }
+  }
+
   if (target == null || target === 0) {
     return makeModel({
       ...base,
@@ -331,6 +424,7 @@ const buildTodayBalanceModel = ({
       tilePrimaryUnit: energy.unit,
       tileCaption: describeBalanceCaption(balance),
       progress: null,
+      tone,
     });
   }
 
@@ -349,6 +443,7 @@ const buildTodayBalanceModel = ({
         ? `of ${targetMagnitude} ${balanceKind}`
         : describeBalanceCaption(balance),
     progress: ratio > 0 ? Math.min(100, ratio * 100) : 0,
+    tone,
   });
 };
 
@@ -526,6 +621,10 @@ const buildMeasurementModel = ({
 }) => {
   const display =
     reading?.display != null && reading.display !== '' ? reading.display : null;
+  const warning = reading?.warning ?? null;
+  const warningSeverity =
+    warning != null ? (reading?.warningSeverity ?? 'warning') : null;
+  const isCritical = warningSeverity === 'critical';
   return makeModel({
     metric,
     iconKey,
@@ -535,8 +634,11 @@ const buildMeasurementModel = ({
     unit: display != null ? unit : '',
     tilePrimary: display != null ? `${display}${tileSuffix}` : DASH,
     tileCaption: reading?.dateLabel || 'No entries yet',
-    warning: reading?.warning ?? null,
+    warning,
+    warningSeverity,
     progress: null,
+    tone: isCritical ? HERO_ACTION_TONES.OVER : HERO_ACTION_TONES.DEFAULT,
+    toneTarget: isCritical ? 'warning' : 'caption',
     action,
     ariaDetail: display != null ? `${display}${tileSuffix}` : 'no entries yet',
   });
@@ -557,8 +659,8 @@ const buildMeasurementModel = ({
  * @param {object|null} args.activePhase the active phase (`startDate` / `endDate`)
  * @param {number|null} args.restingHr resting HR baseline as of today
  * @param {number} args.exerciseBurn training + cardio kcal today
- * @param {{display: string|null, dateLabel: string, warning: string|null}} [args.weight] latest weigh-in, pre-formatted
- * @param {{display: string|null, dateLabel: string, warning: string|null}} [args.bodyFat] latest body fat reading, pre-formatted
+ * @param {{display: string|null, dateLabel: string, warning: string|null, warningSeverity?: 'warning'|'critical'|null}} [args.weight] latest weigh-in, pre-formatted
+ * @param {{display: string|null, dateLabel: string, warning: string|null, warningSeverity?: 'warning'|'critical'|null}} [args.bodyFat] latest body fat reading, pre-formatted
  */
 export const buildHeroActionModel = ({
   metric,
@@ -608,6 +710,7 @@ export const buildHeroActionModel = ({
         consumed,
         calorieTarget,
         energy: units.energy,
+        tolerance: normalizeOnTargetTolerance(userData?.onTargetToleranceKcal),
       });
     case HERO_ACTION_METRICS.PROTEIN:
       return buildProteinModel({ proteinGrams, calorieTarget, userData });
@@ -619,6 +722,7 @@ export const buildHeroActionModel = ({
         consumed,
         goalDailyBalanceTarget,
         energy: units.energy,
+        tolerance: normalizeOnTargetTolerance(userData?.onTargetToleranceKcal),
       });
     case HERO_ACTION_METRICS.BALANCE_7D:
       return buildRollingBalanceModel({

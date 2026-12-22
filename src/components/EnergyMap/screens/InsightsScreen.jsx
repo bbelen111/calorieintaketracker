@@ -2,6 +2,7 @@ import React, { memo, useMemo } from 'react';
 import {
   Info,
   AlertCircle,
+  AlertTriangle,
   Scale,
   Percent,
   PersonStanding,
@@ -33,7 +34,7 @@ import {
   getGoalAlignmentText,
   formatWeeklyRate,
   formatSnapshotDate,
-  getOldDataWarningText,
+  getOldDataWarning,
 } from '../../../utils/visuals/trackerHelpers';
 import { shallow } from 'zustand/shallow';
 import { Gauge, ChevronRight, BarChart3 } from 'lucide-react';
@@ -499,9 +500,29 @@ function MeasurementTrendSection({
                   Latest · {formatSnapshotDate(latestDate)}
                 </span>
                 {oldDataWarning && (
-                  <span className="inline-flex items-center gap-1 text-accent-yellow whitespace-nowrap">
-                    <AlertCircle size={11} className="shrink-0" />
-                    {oldDataWarning}
+                  <span
+                    className={`inline-flex items-center gap-1 whitespace-nowrap ${
+                      oldDataWarning.severity === 'critical'
+                        ? 'text-accent-red font-medium'
+                        : 'text-accent-yellow'
+                    }`}
+                  >
+                    {oldDataWarning.severity === 'critical' ? (
+                      <AlertTriangle
+                        size={11}
+                        aria-hidden="true"
+                        className="shrink-0"
+                      />
+                    ) : (
+                      <AlertCircle
+                        size={11}
+                        aria-hidden="true"
+                        className="shrink-0"
+                      />
+                    )}
+                    {typeof oldDataWarning === 'string'
+                      ? oldDataWarning
+                      : oldDataWarning.text}
                   </span>
                 )}
               </>
@@ -872,13 +893,13 @@ export const InsightsScreen = memo(function InsightsScreen({
   const units = useUnits();
   const currentWeight = units.bodyWeight.parts(latestEntry?.weight);
   const weightOldDataWarning = useMemo(
-    () => getOldDataWarningText(latestEntry?.date),
+    () => getOldDataWarning(latestEntry?.date),
     [latestEntry?.date]
   );
 
   const currentBodyFat = formatBodyFat(latestBodyFatEntry?.bodyFat);
   const bodyFatOldDataWarning = useMemo(
-    () => getOldDataWarningText(latestBodyFatEntry?.date),
+    () => getOldDataWarning(latestBodyFatEntry?.date),
     [latestBodyFatEntry?.date]
   );
 
