@@ -2,7 +2,7 @@
  * Heart-rate reads from the platform health store (`@capgo/capacitor-health`):
  * Health Connect on Android, HealthKit on iOS (read-only on both).
  *
- * Read rules (see AGENTS.md "Heart Rate"):
+ * Read rules (see docs/agents/heart-rate.md):
  * - Daily data is read ONE local day per call (`buildLocalDayReadWindow`), so
  *   a DST day is never split across two buckets.
  * - Daily avg/min/max come from `queryAggregated` (the platform dedupes

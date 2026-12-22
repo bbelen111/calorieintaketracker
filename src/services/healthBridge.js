@@ -4,7 +4,7 @@
  * (`services/heartRateSync.js`), so both map availability identically.
  *
  * Platform gating goes through `utils/platform.js` (never an inline
- * `Capacitor.getPlatform()`); see the Step Sync section of AGENTS.md for the
+ * `Capacitor.getPlatform()`); see `docs/agents/steps-and-targets.md` for the
  * per-platform authorization semantics.
  */
 import { Health } from '@capgo/capacitor-health';

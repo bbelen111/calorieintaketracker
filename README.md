@@ -654,7 +654,7 @@ className="hover:bg-blue-600"
 
 ### Performance Budgets
 
-The app ships native-only, so cold-start JS and per-frame render cost are the two budgets that matter. The rules below are enforced conventions (see `AGENTS.md` pitfalls 111–115 for the full contracts):
+The app ships native-only, so cold-start JS and per-frame render cost are the two budgets that matter. The rules below are enforced conventions (see `docs/agents/architecture-and-store.md`, `docs/agents/screens-and-cards.md`, `docs/agents/calculations.md`, `docs/agents/modals.md`, and `docs/agents/storage-and-schemas.md` for the full contracts):
 
 - **Boot-critical bundle:** heavy modals are `React.lazy`-loaded behind `isOpen || isClosing` mount guards (including the shared `CalendarModal`, `FoodPortionModal` and `MacroPickerModal`), and the barcode scanner's web-only html5-qrcode engine stays in its own async chunk — never in the eagerly-loaded capacitor chunk. The entry is ~622 kB minified (~160 kB gzip), and the full `modulepreload` set (React, Framer Motion, store, Dexie, Capacitor, Lucide, ModalShell) is ~1.1 MB minified.
 - **Screens are `React.memo`-wrapped with reference-stable props**, and screen-level math (Calorie Map per-range TDEE, Home hero TDEE/EPOC, Insights AT preview) lives behind `useMemo` keyed on real inputs — never inline in a render body.
@@ -1022,7 +1022,7 @@ Mounts the real orchestrator against the real store, plus the tracker modals, th
 
 ## 📖 Additional Resources
 
-- See `AGENTS.md` for comprehensive architecture & implementation guidelines
+- See `AGENTS.md` (and the topic guides under `docs/agents/`) for comprehensive architecture & implementation guidelines
 - `utils/calculations/calculations.js` — Comment-heavy calorie formula reference
 - `constants/cardio/cardioTypes.js` — Cardio metadata reference
 - `store/useEnergyMapStore.js` — Store structure & action patterns

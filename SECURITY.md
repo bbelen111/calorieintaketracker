@@ -482,8 +482,7 @@ part of the attack surface.
   of the endpoint's controls and the Upstash requirement.
 - `README.md` → **Vercel Deployment (API-only)** — why `vercel.json` is routes-only and why the
   domain is a compatibility contract.
-- `AGENTS.md` — architecture and implementation guidelines, including the platform-divergence and
-  keyboard/inset contracts referenced above.
+- `AGENTS.md` and `docs/agents/` — architecture and implementation guidelines, including the platform-divergence (`docs/agents/steps-and-targets.md`, `docs/agents/heart-rate.md`) and keyboard/inset (`docs/agents/modals.md`) contracts referenced above.
 - `api/openrouter.js`, `api/foods.js`, `api/openfoodfacts.js` — inline comments document the
   reasoning behind the origin allowlist, the `x-forwarded-for` hop choice, and the read-only key
   policy.

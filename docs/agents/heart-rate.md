@@ -1,0 +1,93 @@
+# Heart Rate Subsystem
+
+> **See also:** `docs/agents/calculations.md`, `docs/agents/steps-and-targets.md`, `docs/agents/trends-and-charts.md`, `docs/agents/testing-and-ci.md`
+
+## Heart Rate
+
+Heart rate is woven into the calorie system **conservatively**: it refines what already exists (session burns, EPOC intensity) and adds display-only context; it never invents an all-day burn. **BMR is never touched and NEAT is never changed automatically.** A user with no HR data gets byte-identical numbers to before — pinned by the golden regression (`tests/utils/heartRateGolden.test.js`).
+
+### Tracking switch (`userData.heartRateTrackingEnabled`)
+
+The master **Heart rate** switch (Settings → Profile & Health, profile scope, default `true`; only an explicit `false` turns it off), the counterpart of `bodyFatTrackingEnabled`. Read it only through `isHeartRateTrackingEnabled(userData)` (`constants/health/heartRate.js`).
+
+- **It decides what is shown and whether the watch is read — never a calorie number.** Unlike body fat (which swaps the BMR formula), saved readings, custom max HR / VO2 max and logged HR sessions keep pricing exactly as before, so flipping it moves nothing. Do not add it to a formula, a burn cache key or a snapshot field.
+- **Hidden while off:** the Insights Resting HR card; the Home hero `restingHr` metric (steps aside like Body Fat via `getHeroAvailability`; the stored pick is kept and the picker shows "Tracking off"); the Settings max HR / VO2 max / tracker controls (the switch and a one-line note remain), the Integrations "Heart rate & workouts" row and "Devices" group; the two heart-rate notification rules; the cardio / training **Effort Tracking** choice, `SessionHeartRatePanel` and Import button; the zone + source glyph on Home / Day Ledger session rows; the Day Ledger "Resting HR" row; the Phase Detail resting-HR line; the AT "Physiology check"; the NEAT advice chip.
+- **Still visible on purpose** (they describe data already logged): a session row's "145 bpm", favourite summaries, the Calorie Breakdown's calculation lines, phase exports, and the full export. A session that already uses heart rate keeps its Effort Tracking choice while its form is open (`hooks/useShowHeartRateEffort.js`), so editing it never hides the value being priced. The dormant live-recording pill and recovery prompt are not gated: they are the only way to finish a recording.
+- **Sync pauses, the opt-in stays:** `useHeartRateSync({ isLoaded, enabled })` calls `suspendHeartRateSync()` (status only; `heartRateSyncEnabled` is untouched) and switching back on runs the launch path again. `initializeHeartRateSync` / `runHeartRateSync` re-check the switch (also after their awaits), and the native background workout check is sent `enabled: false`. Days spent off are not back-filled (a routine sync reads yesterday + today).
+
+### Sources
+
+| Source | Module | Yields |
+|---|---|---|
+| Watch sync (Health Connect / Apple Health, read-only) | `services/heartRateSync.js` + `services/heartRateHealth.js`, lifecycle `hooks/useHeartRateSync.js` | Daily resting HR (device record, else **estimated** = lowest hourly average), daily avg/min/max, waking-hours HR, VO2 max readings |
+| Manual morning resting HR | `RestingHeartRateEntryModal` → store `setManualRestingHeartRate` | `restingHrMethod: 'manual'` |
+| Workout import (prefill only) | `common/ImportWorkoutButton` in the cardio/training form headers, `HealthWorkoutImportModal` | Type, start time, duration and, when the watch recorded one, the time-weighted average HR, peak, coverage and zone seconds for the user to review and save |
+| Live BLE sensor (0x180D) — **built but dormant** | `services/heartRateSensor.js`, `LiveHeartRateSessionModal`, `HeartRateSensorPairingModal` | Live bpm, recorded session summary. **No form offers it today**: live cardio/training sessions are a later addition, so the live view is only reachable from the header pill while a recording runs (which nothing starts yet) |
+| Camera pulse (experimental) | `services/cameraPulse.js` + pure `utils/calculations/pulseSignal.js` | One resting reading; refuses low-quality signals |
+
+### Data
+
+- **`userData.heartRateEntries`** (history, Dexie, sharded `heartRateEntries:YYYY-MM-DD`, date-sorted array): `{ date, restingHr, restingHrMethod: 'device'|'manual'|'estimated'|null, avgHr, minHr, maxHr, wakingAvgHr, vo2Max, updatedAt }`. Every value nullable (`null` = unknown, never zero-filled); an entry with no value is dropped. Normalizers/merge live in `utils/measurements/heartRate.js` (`normalizeHeartRateEntry`, `sortHeartRateEntries`, `mergeSyncedHeartRateEntry`, `applyManualRestingHeartRate`, `getRestingHrSeries`, `resolveRestingHrTrendFamily`).
+- **Profile fields:** `heartRateTrackingEnabled` (see Tracking switch), `maxHeartRateCustom` (120–230 or `null` = auto), `vo2MaxCustom` (15–90 or `null`), `heartRateSyncEnabled`, `heartRateSensor` (`{ deviceId, name }`). Invalid values set through `handleUserDataChange` clear to auto.
+- **Session fields (optional):** `averageHeartRate` (canonical, priced), `maxHeartRate`, `heartRateSource` (`manual`|`healthConnect`|`ble`), `heartRateCoverage` (0–1), `heartRateZoneSeconds` ([z1..z5]), `healthWorkoutId` (dedupes imports), and **training only** `hrBurnModel` (`'keytel'`|`'intensity'`; missing = `'keytel'`). Helpers: `utils/calculations/sessionHeartRate.js`.
+- **Snapshot fields (flat):** `restingHr`, `restingHrMethod`, `avgHr`, `maxHr`, `vo2Max` (`buildSnapshotHeartRateFields`).
+- **Bounds** for every HR value are canonical in `constants/health/heartRate.js` (session 60–220, resting 30–120, max 120–230, daily 25–240, VO2 15–90); every normalizer **rejects** out-of-range values instead of clamping.
+
+### Engine (`utils/calculations/heartRate.js`, pure)
+
+- `resolveHeartRateProfile(userData, dateKey)` → `{ maxHr, maxHrSource, legacyMaxHr, restingHr, restingHrFamily, hasPersonalZones, hrReserve, vo2Max, … }` **as of the date** (no later data leaks back). Max HR = custom ?? max(Tanaka `208 − 0.7·age`, observed session peaks — observed only RAISES, needs ≥3 sessions, spikes > Tanaka+20 ignored). Resting baseline = 7-day trapezoidal (fallback 14-day) over ONE method family. **Personal zones** need ≥3 resting readings in 14 days and a reserve ≥40 bpm. Memoized per `(heartRateEntries, cardioSessions, trainingSessions)` reference + date + scalars.
+- `resolveHeartRateIntensity({ heartRate, profile })`: personal zones → %HRR with ACSM cutpoints (light <40 %, moderate 40–59 %, vigorous ≥60 %); otherwise the **exact legacy rule** (0.70 / 0.85 of `220 − age`, or of a custom max).
+- `resolveHeartRateZones` (5-zone Karvonen, or %max without a baseline), `getHeartRateZone`, `describeHeartRateLoad`.
+- `computeTimeWeightedHeartRate` (trapezoid; gaps >120 s excluded, never interpolated; sparse samplers fall back to a plain mean with `method: 'sparse'`), `selectPrimaryHeartRateSource` (one source, never a blend), `estimateRestingHrFromHourly`, `calculateRestingHrTrend` (single family, ≥7 readings), `computeWakingHeartRate`, `assessNeatFromHeartRate`, `assessAdaptiveThermogenesisPhysiology`, `parseHeartRateMeasurement` (BLE 0x2A37).
+
+### How it reaches TDEE
+
+| Component | Effect |
+|---|---|
+| BMR | none |
+| NEAT | none automatically; `assessNeatFromHeartRate` feeds a **chip** in `DailyNeatOverrideModal` that only stages the next preset (waking HR outside logged sessions ≥8 bpm above its 28-day median and steps not above theirs → up; ≤−6 → down; needs ≥14 baseline days) |
+| Cardio (HR) | Keytel; with a VO2 max as of the session date (custom, or a watch reading ≤180 days old) the Keytel **VO2-max** equation |
+| Training (HR) | `hrBurnModel: 'intensity'` (all NEW HR sessions): HR picks the level, the type keeps its kcal/hr. Legacy sessions (no marker) stay on Keytel; editing one keeps its stored model (`getStoredTrainingHrBurnModel`) |
+| EPOC | intensity from `resolveHeartRateIntensity` with the profile **as of the session's own date**; `details.heartRateIntensity` records `{ percent, model }` |
+| Step overlap | HR sessions ignore their stale stored intensity |
+| AT | none on the number; the Smart tab shows a display-only "Physiology check" (resting-HR drift vs correction, measured readings only) |
+
+### Sync rules (`services/heartRateSync.js`)
+
+- Module singleton status (`useHeartRateSyncState`), lifecycle in `useHeartRateSync({ isLoaded, enabled })` (mounted once in the orchestrator): init after hydration, refresh on native foreground, nothing while the tracking switch is off. Pull-based, never polls.
+- Read types: `['heartRate', 'restingHeartRate', 'vo2Max', 'workouts']`, read-only on both platforms; HR denied → not connected; RHR denied → estimated method; iOS reads every type it asked for (HealthKit cannot report read grants).
+- Daily data is read **one local day per call** (`buildLocalDayReadWindow`, DST-safe: a day is 23/25 h when it must be) — never a multi-day `bucket: 'day'` aggregate. Routine sync = yesterday + today; first sync back-fills 30 days (Android, Health Connect's cap) / 90 (iOS).
+- `saveHeartRateEntries` merges field-by-field (a **manual resting HR is never overwritten**) and refreshes only **existing** snapshots from the earliest changed date to today via `upsertDailySnapshots(dateKeys, { onlyIfExisting: true })` — a synced day the user never tracked must never get a snapshot (it would carry intake 0).
+
+### Surfaces
+
+- **Insights:** `common/RestingHeartRateCard.jsx` (after Body Composition, before the AT card) uses the **same card grammar as `AdaptiveCorrectionCard` / `RollingBalancePreviewCard`**: `p-5 md:p-6` card, 30px `accent-blue` icon + bold title + muted subtitle ("7-day average · today 61 (manual)" — it may wrap to two lines so the measurement method is never truncated), the baseline as the headline on the right (the shared `common/InsightHeadline` — a large 25.3px bold value with a small muted unit, so "kcal/day" never crowds a title; the Adaptive Thermogenesis card uses it for a real correction, and its title wraps to two lines at 390px only in the widest "-250 kcal/day" state; a state with no number — "Off" / "No data" / "Inactive" — is shown as a small `InsightStatus` chip, never in the headline type), a divided `CardStatSplit` (Max HR, Zone 2) and a one-time `accent-blue/80` hint footer with a chevron ("Trend after 7 readings" / the uncoloured 28-day change, then "— tap for details") that collapses after the first tap while the chevron moves beside the `x bpm` headline (empty state: header right slot; `insightsRestingHr`). No sparkline: the chart lives in the tracker. The empty state keeps the header and offers a manual reading / connect. Keep new Insights cards on this grammar.
+- **`HeartRateTrackerModal`** (fullscreen, lazy): 30d / 90d / 12m, gap-aware runs, the shared `TrackerSelectionCard` (vs prev / vs 7d avg via the generic weight.js helpers on a **pre-filtered single-family series**), re-tap to edit, zones card, sync row.
+- **Cardio / Training forms are manual.** Sessions are entered by hand: there is **no "Use watch data" and no "Record live"** in the forms (do not re-add them without the live-session feature). `common/SessionHeartRatePanel.jsx` is display-only under the HR button (zone chip, provenance, peak/coverage, time-in-zone bar). The only watch affordance is `common/ImportWorkoutButton.jsx`: an **Import** button in the form header row, **beside Favourites** (the header wraps under the title on narrow screens), shown only while tracking is on and HR sync is connected, and never in favourite-template mode. It prefills the draft from a picked workout (the watch's own kcal is shown for reference only and never copied) and reports a one-line result under the header. Estimates price with the full `userData` so they match the breakdown.
+- **Live recording (dormant — no entry point from the forms):** `LiveHeartRateSessionModal` + `LiveHeartRatePill` in `AppHeader` (subscribes to the sensor singleton itself, so a beat never re-renders the orchestrator). "Finish" fills the form via `applyLiveRecordingToDraft`; an app-kill checkpoint (Preferences, every 30 s) is offered back through `ConfirmActionModal` on the next launch.
+- **Also:** Home / Day Ledger session rows (`· Z3` + source glyph), Day Ledger "Resting HR" row, `CalorieBreakdownModal` per-session lines (intensity model, VO2), Phase Detail + exports (`restingHrStart/End/Change`, a HEART RATE CSV block), Settings → Profile & Health "Heart rate".
+
+### Platform
+
+- **Android** (`android/app/src/main/AndroidManifest.xml`): exactly READ_STEPS / WRITE_STEPS / READ_DISTANCE / READ_FLOORS_CLIMBED / READ_HEART_RATE / READ_RESTING_HEART_RATE / READ_VO2_MAX / READ_EXERCISE / READ_HEALTH_DATA_IN_BACKGROUND; every other plugin-merged health permission is `tools:node="remove"`d (keep the Play Console Health Connect declaration in sync). Privacy policy = the plugin's `PermissionsRationaleActivity` + alias loading `public/privacypolicy.html` — never re-declare those intent filters elsewhere. BLE: `BLUETOOTH_SCAN` (`neverForLocation`) + `BLUETOOTH_CONNECT`; location only ≤ API 30. Camera declared for the barcode scanner, AI chat meal photos + camera pulse.
+- **iOS** (`Info.plist`): `NSHealthShareUsageDescription` names steps, walking distance, floors climbed, heart rate, resting HR, VO2 max and workouts (still no update description: read-only); `NSBluetoothAlwaysUsageDescription`; camera string covers barcodes, AI chat meal photos and the pulse reading. No background modes: live recording is foreground + keep-awake, gaps are excluded and shown as coverage.
+- **Bundle:** both community plugins are dynamically imported by `services/heartRateSensor.js`; `vite.config.js` keeps `@capacitor-community/*` out of `chunk-capacitor`.
+
+## Pitfalls (Verbatim Extract)
+
+118. **Session heart rate has one set of bounds:** `normalizeSessionHeartRate` in `constants/health/heartRate.js` (whole bpm, 60–220, `null` otherwise — out-of-range values are rejected, never clamped) is the only validator. The form Save gates, the orchestrator sanitizers (`sanitizeCardioDraft` / `sanitizeTrainingSession`), the Keytel kcal formula, EPOC's HR→intensity rule (an invalid HR falls back to the stored `intensity`), the step-overlap cadence multiplier (an invalid HR is neutral) and `HeartRatePickerModal` all consume it. Do not reintroduce a per-layer `> 0` or `60/220` check. Two related contracts: a heart-rate session's stored `intensity` is stale (left over from before the user switched to HR), so step-overlap cadence ignores it and HR alone sets the cadence; and the HR picker opens an unset value at `DEFAULT_SESSION_HEART_RATE_BPM` (120) via `resolveInitialHeartRate`, because `Number('') === 0` used to clamp every fresh form to 60.
+119. **Heart-rate data never moves an HR-less user's numbers, and never reaches back in time:** every HR formula has the legacy branch (no resting baseline → the exact `220 − age` 0.70/0.85 EPOC rule; no `hrBurnModel` → Keytel; no VO2 max → plain Keytel), and every HR profile is resolved **as of the session's / day's date** (`resolveHeartRateProfile(userData, dateKey)`). Keep the golden regression green; never resolve a past session with today's profile.
+120. **Burn caches key on HR inputs:** `todayBurnProfileKey` carries `maxHeartRateCustom`, `vo2MaxCustom` and reference tokens for `heartRateEntries` and BOTH session arrays (observed max HR reads across them); HomeScreen's hero breakdown memo depends on the store's memoized `heartRateProfile`. A new HR input the burns read must join both.
+121. **Synced HR never seeds snapshots and never overwrites a manual resting HR:** `saveHeartRateEntries` merges field-by-field and refreshes only existing snapshots (`upsertDailySnapshots(..., { onlyIfExisting: true })`); a seeded untracked day would carry intake 0 into Rolling Energy Balance / smart AT.
+122. **Measured and estimated resting HR never share a trend:** trends, baselines, deltas and phase start/end resolve one family (`resolveRestingHrTrendFamily`); always pre-filter with `getRestingHrSeries` before the generic weight.js helpers (`getPreviousEntryDelta` compares with the immediately previous array entry).
+123. **HR reads are one local day per call:** use `buildLocalDayReadWindow(dateKey)`; never a multi-day `bucket: 'day'` aggregate (Android buckets are fixed 24 h and drift across DST). Session reads use `limit: 0` over the bounded window and ONE source (`selectPrimaryHeartRateSource`).
+124. **HR is display-only for AT and advisory-only for NEAT:** `assessAdaptiveThermogenesisPhysiology` must never feed the correction or its confidence, and `assessNeatFromHeartRate` only stages a preset in `DailyNeatOverrideModal`. BMR has no HR input.
+125. **Lifting HR prices intensity, not Keytel, for new sessions only:** `sanitizeTrainingSession` writes `hrBurnModel` via `resolveTrainingHrBurnModel(draft)`; edit drafts carry the stored model (`getStoredTrainingHrBurnModel`) so editing a legacy session can never switch its formula.
+126. **The BLE / keep-awake plugins stay lazy and the recording lives in the service:** only `services/heartRateSensor.js` imports them, dynamically; `vite.config.js` keeps `@capacitor-community/*` out of `chunk-capacitor`. Recording state is the module singleton (closing the view must not stop it); read it with `useHeartRateSensorState` in leaf components (e.g. `LiveHeartRatePill`), never by lifting beats into orchestrator state.
+133. **The heart rate switch is visibility, not maths:** gate every new heart-rate surface (card, shortcut, metric, form control, notification rule, health read) on `isHeartRateTrackingEnabled(userData)`, and never read it inside a calculation. It must not delete data or clear `heartRateSyncEnabled`. See "Heart Rate → Tracking switch".
+
+## Additional Module Notes (from File Organization)
+
+```text
+│   │  └─ workoutTypeMap.js      # Health workout type -> cardio type key (+ strength set)
+```

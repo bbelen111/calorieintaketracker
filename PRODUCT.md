@@ -65,7 +65,7 @@ That history is what a neighboring tracker could not truthfully copy: the mechan
 
 - **Name:** "Energy Map", shipped as `appId com.energymap.tracker`, `appName "Energy Map"`; the repository and store listing title is "Energy Map Calorie Tracker".
 - **Voice:** plain, technical, and honest about limits. The product's own copy says it "refuses to hand you a static number", and the docs state accepted limitations plainly rather than papering over them. Numbers are presented with their provenance, not as magic.
-- **Constraint:** All Rights Reserved, one maintainer. No brand-voice, logo or identity document exists beyond what ships in the app's native resources; the design system itself is documented in `AGENTS.md`.
+- **Constraint:** All Rights Reserved, one maintainer. No brand-voice, logo or identity document exists beyond what ships in the app's native resources; the design system itself is documented in `DESIGN.md` and `docs/agents/theme-and-units.md`.
 
 ## Evidence on Hand
 

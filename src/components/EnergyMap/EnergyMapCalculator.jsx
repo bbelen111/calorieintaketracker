@@ -1122,7 +1122,7 @@ export const EnergyMapCalculator = () => {
   const stepLengthPickerModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
   const macroPickerModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
   const calorieTargetModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
-  // --- Heart rate (see AGENTS.md "Heart Rate") ---
+  // --- Heart rate (see docs/agents/heart-rate.md) ---
   const heartRateTrackerModal = useAnimatedModal();
   const restingHeartRateEntryModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
   const heartRateZonesInfoModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);

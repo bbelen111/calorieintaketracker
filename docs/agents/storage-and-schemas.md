@@ -1,0 +1,304 @@
+# Storage Architecture & Data Schemas
+
+> **See also:** `docs/agents/architecture-and-store.md`, `docs/agents/daily-ledger-and-calendar.md`, `docs/agents/food-catalogs.md`
+
+## Storage Architecture (`utils/data/storage.js`, `utils/data/historyDatabase.js`)
+
+### Split Storage Keys
+
+| Key | Contents | Why |
+|-----|----------|-----|
+| `energyMapData_profile` | Settings, user stats, preferences, small lists | Primary profile/settings source of truth |
+
+Primary history store is now Dexie (`energyMapHistory` DB), with document rows keyed by history field name.
+
+Split is determined by `HISTORY_FIELDS` array: `weightEntries`, `bodyFatEntries`, `stepEntries`, `nutritionData`, `phaseLogV2`, `cardioSessions`, `trainingSessions`, `cachedFoods`, `dailySnapshots`, `dailyNeatOverrides`, `heartRateEntries` (sharded `heartRateEntries:YYYY-MM-DD`; see "Heart Rate").
+
+`dailySnapshots` is also history-scoped and sharded by date document key (`dailySnapshots:YYYY-MM-DD`).
+
+`dailyNeatOverrides` is also history-scoped and sharded by date document key (`dailyNeatOverrides:YYYY-MM-DD`). Each date's record is `{ multiplier, presetKey, label, updatedAt }` and ships with a matching sharded-Dexie config so only changed days are written on save. `mergeWithDefaults()` normalizes the map on load (drops invalid date keys, clamps multipliers via `clampCustomActivityMultiplier()` to the 0.1–1.0 range, coerces `presetKey`/`label` to strings or `null`).
+
+### Dexie History Store
+
+`utils/data/historyDatabase.js` manages:
+- DB name: `energyMapHistory`
+- `historyDocuments` table (`id` = history field key or sharded key, payload document)
+
+Helper surface:
+- `loadAllHistoryDocuments()`
+- `saveHistoryToDexie(historyData)`
+- `saveHistoryDocumentsToDexie(documents)`
+- `deleteHistoryDocumentsFromDexie(documentIds)`
+
+Return semantics are intentionally boolean-oriented for save helpers (`true`/`false`) so callers can handle non-throw failures.
+
+### Incremental Persistence (identity diffing)
+
+The save path is **O(changed), never O(entire history)** — this is what keeps the app responsive as the log grows. The old path `JSON.stringify`-ed every history field and rebuilt every shard on each debounced save, so a single logged food re-serialized the whole nutrition log and every snapshot.
+
+- History fields are replaced **immutably** by the store, so `storage.js` tracks a per-field value **reference** (`lastSavedHistoryRefByField`). An unchanged field is skipped entirely (no normalization, no shard build, no serialization).
+- Sharded fields diff **per shard** via `SHARDED_HISTORY_FIELD_CONFIG[field].shardEntries(value)` → `{ key, source, sourceRef, order }`; a shard is rewritten only when `sourceRef`/`order` moved, then compared structurally (`areShardPayloadsEqual`) so a rebuilt-but-identical payload is not rewritten. Deletes are the previously-tracked shards that are now absent.
+- **Profile change detection is reference-based too** (`collectChangedProfileFields`): the debounced save used to `JSON.stringify` the whole profile (favourites/pins lists included) on EVERY save just to compare against the last serialized payload; now an unchanged profile short-circuits to O(fields) reference comparisons (`lastSavedProfileFieldRefByField`) and the stringify only runs when a non-history top-level field's reference actually moved. Key removals are detected (baseline keys absent from the payload count as changes), and the baseline is rebuilt **wholesale** after a successful write so removed keys leave it. Same immutability contract as the history diff.
+- `primePersistenceBaseline(userData)` (called by `loadEnergyMapData` after `mergeWithDefaults`) records the loaded state as already-persisted, so the first save after launch writes only user changes. This primes BOTH scopes (history field refs + shard identities, and the profile field refs — previously the profile always wrote once on the first save because its baseline started empty). `sanitizeHistoryForPersistence` is now **load-only**; `cachedFoods` normalization lives in its shard config. `resetPersistenceTracking()` clears baselines for import/reset. `diffShardedHistoryField(...)` is the pure test seam and `getPersistenceFootprint()` reports tracked shard counts.
+- **Never** reintroduce whole-field/per-shard `JSON.stringify` diffing (or whole-profile stringify-per-save) or mutate history/profile fields in place — the identity diffs depend on immutable replacement.
+
+### Data Integrity Helpers
+
+| Utility | Module | Purpose |
+|---------|--------|---------|
+| `normalizeDateKey(value)` | `utils/weight.js` | Validates `YYYY-MM-DD` format, returns `null` on invalid |
+| `clampWeight(value)` | `utils/weight.js` | Clamps to 30-210 kg, rounds to **2 decimals** (so a weight entered in lb or st reads back unchanged); `formatWeight` rounds to 1 and clamps, so never use it for a weight *change* |
+| `sortWeightEntries(entries)` | `utils/weight.js` | Filters invalid entries, sorts by date ascending |
+| `clampBodyFat(value)` | `utils/bodyFat.js` | Validates body fat percentage |
+| `sortBodyFatEntries(entries)` | `utils/bodyFat.js` | Filters and sorts body fat entries |
+| `parseStepRange(range)` | `utils/steps.js` | Parses `<10k`, `>20k`, `10k-15k` formats → `{ min, max, operator }` |
+| `mergeWithDefaults(data)` | `utils/data/storage.js` | Deep-merges loaded data with defaults, normalizes nutrition entries |
+| `sanitizeAge(value, fallback)` | `utils/profile.js` | Clamps and rounds age to 1–100 range |
+| `sanitizeHeight(value, fallback)` | `utils/profile.js` | Clamps and rounds height to 120–220 cm range |
+| `getWindowDateKeys(endDateKey, n)` | `utils/dateKeys.js` | Exactly `n` consecutive UTC date keys ending at `endDateKey`; validates canonical round-trip; `[]` on invalid |
+| `calculateTrapezoidalWindowAverage(sortedEntries, n, anchorKey, valueField)` | `utils/weight.js` | Time-weighted (trapezoidal) average over an exact n-day UTC window; `null` on empty window |
+| `calculateNDayWeightAverage(entries, n, endDateKey?)` / `calculateNDayBodyFatAverage(entries, n, endDateKey?)` | `utils/weight.js` / `utils/bodyFat.js` | Today-anchored trapezoidal N-day averages delegating to the shared window helper |
+
+### Migration
+
+Migration behavior is now intentionally minimal:
+1. No `localStorage` or Preferences history backfill path is used.
+2. Legacy Dexie `phases` documents are ignored (no compatibility import path).
+3. Saves persist only `phaseLogV2` for phase history.
+
+### Default Data
+
+`getDefaultEnergyMapData()` in `utils/data/storage.js` defines the full schema with defaults. Key defaults:
+- `age: 21`, `weight: 74`, `height: 168`, `gender: 'male'`, `theme: 'auto'`, `backdropStyle: 'spotlight'` (normalized by `constants/appearance/backdrop.js`), `fontScale: 'default'`, `uiDensity: 'default'`, `motionPreference: 'system'`, `onTargetToleranceKcal: 100`, `unitPreferences` all metric (`kg`, `cm`, `km`, `g`, `kcal`), `screenOrder` = `DEFAULT_SCREEN_ORDER`, `screenLoopEnabled: true`, `homePhasePromptEnabled: true`, `injectCalorieTargetStepsToTdee: false`, `cardHintsSeen: {}` (normalized by `constants/onboarding/cardHints.js`)
+- `selectedGoal: 'maintenance'`, `goalChangedAt: Date.now()`
+- `stepGoal: 10000`, `selectedTrainingType: 'trainingtype_1'`, `trainingDuration: 2`
+- 6 preset training types in `trainingType` with calories/hour values (`trainingtype_1..6` → bodybuilding 220, powerlifting 180, strongman 280, crossfit 300, calisthenics 240, custom 220)
+- `activityMultipliers: { training: 0.2, rest: 0.22 }` (canonical `DEFAULT_ACTIVITY_MULTIPLIERS` in `constants/activity/activityPresets.js`)
+- `activityPresets: { training: 'default', rest: 'default' }`
+- `customActivityMultipliers: { training: 0.2, rest: 0.22 }`
+- `smartTefEnabled: false`
+- `adaptiveThermogenesisEnabled: false`
+- `adaptiveThermogenesisSmartMode: false`
+- `adaptiveThermogenesisSmoothingEnabled: false`
+- `adaptiveThermogenesisSmoothingMethod: 'ema'`
+- `adaptiveThermogenesisSmoothingWindowDays: 7`
+- `epocEnabled: true`
+- `epocCarryoverHours: 6`
+- `heartRateEntries: []`, `heartRateTrackingEnabled: true`, `maxHeartRateCustom: null`, `vo2MaxCustom: null`, `heartRateSyncEnabled: false`, `heartRateSensor: null`
+
+---
+
+## Data Schemas
+
+### `userData` (profile + Dexie history, merged in memory)
+
+```javascript
+{
+  // Profile
+  age, weight, height, gender,
+  theme: 'auto',                    // 'auto' | 'dark' | 'light' | 'amoled_dark' | 'forest' | 'dawn' | 'dusk' | 'midnight'
+  backdropStyle: 'spotlight',       // 'spotlight' | 'gradient' | 'plain' - screen backdrop (Settings -> Appearance -> Background)
+  fontScale: 'default',              // 'small' | 'default' | 'large' | 'xlarge' - scales text only (see Display Scale)
+  uiDensity: 'default',             // 'compact' | 'default' | 'comfortable' - scales the spacing unit (see Display Scale)
+  motionPreference: 'system',       // 'system' | 'full' | 'reduced' | 'off' - animations (see Motion Preference)
+  screenOrder: ['logbook', 'tracker', 'home', 'activity', 'insights'], // main screens in tab-bar order (see Carousel Structure)
+  activityHeroOrder: ['steps', 'workout', 'cardio'], // hero card order on ActivityScreen (Settings -> Activity & Steps)
+  screenLoopEnabled: true,          // swiping past either end wraps around
+  homePhasePromptEnabled: true,     // Home goal card "Start a phase" footer (Settings -> Home & Tips)
+  dismissedGoalNudge: null,         // hidden goal-state nudge kind ('staleWeighIn' | 'longCut' | 'gainingFast'); cleared when the nudge clears/changes or the goal changes
+  cardHintsSeen: {},                // { [cardHintKey]: true } once that card has been activated (see One-Time Card Hints; profile scope, exportable)
+  unitPreferences: { bodyWeight, height, distance, foodWeight, energy }, // display/input units only (see Measurement Units)
+  selectedGoal: 'maintenance',      // Canonical current goal key
+  goalChangedAt: 1700000000000,     // Epoch ms when selectedGoal last changed (persisted)
+  phaseGoalCalorieDelta: null,      // Active phase smart delta override (kcal/day), if any
+  phaseGoalCalorieDeltaSourcePhaseId: null, // Active phase id that owns the delta override
+  selectedTrainingType, trainingDuration,
+  stepRanges: ['<10k', '10k', ...],
+  activityMultipliers: { training: 0.2, rest: 0.22 },
+  activityPresets: { training: 'default', rest: 'default' },
+  customActivityMultipliers: { training: 0.2, rest: 0.22 },
+  trainingType: { trainingtype_1: { label, caloriesPerHour }, ... },
+  pinnedFoods: ['food_id1', ...],
+  foodFavourites: [],
+  recipes: [],                      // User-built foods: ingredients (per100g snapshots) + servings + optional cooked weight; per100g / "1 serving" are derived (see Recipes)
+  cardioFavourites: [],
+  customCardioTypes: {},
+  stepGoal: 10000,
+  stepPace: 'normal',               // 'casual' | 'normal' | 'brisk' (net walking cost + auto step length)
+  customStepLengthCm: null,         // cm (40-120) or null = auto from height/gender/pace
+  injectCalorieTargetStepsToTdee: false, // today's TDEE may use the active Calorie Target's estimated steps when tracked steps are absent
+  bodyFatTrackingEnabled: true,
+  smartTefEnabled: false,          // Explicit macro-based TEF replaces implicit 10% in NEAT
+  smartTefFoodTefBurnEnabled: true,
+  smartTefQuickEstimatesTargetMode: true,
+  smartTefLiveCardTargetMode: false,
+  adaptiveThermogenesisEnabled: false,
+  adaptiveThermogenesisSmartMode: false,
+  adaptiveThermogenesisSmoothingEnabled: false,
+  adaptiveThermogenesisSmoothingMethod: 'ema',
+  adaptiveThermogenesisSmoothingWindowDays: 7,
+  epocEnabled: true,
+  epocCarryoverHours: 6,
+  macroRecommendationSplit: { protein: 0.3, carbs: 0.4, fats: 0.3 }, // Ratio split (sums to 1)
+  macroLocks: { protein: null, carbs: null, fats: null },            // Gram anchors (null = unlocked; max 2)
+
+  // History (Dexie)
+  heartRateTrackingEnabled: true,   // false hides every heart-rate surface and pauses watch sync; numbers unchanged
+  // HR sessions may also carry maxHeartRate, heartRateSource, heartRateCoverage,
+  // heartRateZoneSeconds, healthWorkoutId; training adds hrBurnModel (see "Heart Rate")
+  cardioSessions: [{ id, date, startTime, startedAt, endedAt, type, duration, intensity, effortType, averageHeartRate?, stepOverlapEnabled? }],
+  trainingSessions: [{ id, date, startTime, startedAt, endedAt, type, duration, intensity, effortType, averageHeartRate?, hrBurnModel? }],
+  heartRateEntries: [{ date, restingHr, restingHrMethod, avgHr, minHr, maxHr, wakingAvgHr, vo2Max, updatedAt }],
+  weightEntries: [{ date: 'YYYY-MM-DD', weight }],
+  bodyFatEntries: [{ date: 'YYYY-MM-DD', bodyFat }],
+  stepEntries: [{ date: 'YYYY-MM-DD', steps, source: 'healthConnect'|'manual' }],
+  nutritionData: { 'YYYY-MM-DD': { mealType: [foodEntry, ...] } },   // entries may carry fiber/sodium/saturatedFats/sugars (null = untracked)
+  cachedFoods: [],                  // Cached foods from online/barcode lookups (history-scoped; deduped + capped on persistence)
+  dailyNeatOverrides: {
+    'YYYY-MM-DD': {
+      multiplier,                    // Clamped 0.1–1.0 via clampCustomActivityMultiplier()
+      presetKey: 'active' | null,    // Curated preset key, or null for a custom/legacy value
+      label: 'Highly Active' | null, // Optional display label
+      updatedAt,                     // Epoch ms of last write
+    }
+  },
+  dailySnapshots: {
+    'YYYY-MM-DD': {
+      date,
+      tdee,
+      intake,
+      deficit,                      // positive = deficit, negative = surplus
+      goalAtSnapshot,               // Denormalized copy of selectedGoal for history/analytics
+      goalTarget,                   // Daily balance target this day was judged against (kcal, positive = deficit; includes an active phase's smart delta); null on legacy snapshots
+      stepCount,
+      stepSource: 'tracked' | 'calorie_target', // provenance of the recorded step input
+      stepSourceLabel: '12k steps' | null,      // display label for an injected target
+      isTrainingDay,
+      bmr,
+      stepCalories,
+      trainingBurn,
+      cardioBurn,
+      tef,
+      tefMode,
+      epoc,
+      epocTraining,
+      epocCardio,
+      epocFromTodaySessions,
+      epocCarryInCalories,
+      micros,                        // { fiber, sodium, saturatedFats, sugars } sums of known values; null = none tracked
+      microsCoverage,                // { fiber, sodium, saturatedFats, sugars } boolean hasUntracked per nutrient (partial day sums)
+      baselineTdee,
+      adaptiveThermogenesisCorrection,
+      adaptiveThermogenesisMode,
+      restingHr, restingHrMethod, avgHr, maxHr, vo2Max, // flat; null = no reading
+      createdAt,
+      updatedAt,
+    }
+  },
+  phaseLogV2: { version, phasesById, phaseOrder, activePhaseId, logsById, logIdsByPhaseId, logIdByPhaseDate },
+}
+```
+
+`phases` and `activePhaseId` still exist as derived store fields for UI compatibility, but they are projections from `phaseLogV2` (not persisted source-of-truth).
+
+### Food Entry Shape
+
+```javascript
+{ id: 1699876543210, foodId: 'chicken_breast', name: 'Chicken Breast',
+  grams: 174, calories: 287, protein: 54, carbs: 0, fats: 6.3,
+  fiber: 0, sodium: 65, saturatedFats: 1.4, sugars: 0,   // optional micros
+  timestamp: 1699876543210 }                             // ISO string or epoch ms
+```
+
+**`id` is unique within its day, and the store guarantees it** (`utils/food/entryIds.js`): `addFoodEntry` keeps a requested id only if no entry that day has it (`resolveEntryId`), and `normalizeNutritionData` renumbers repeats left by older builds on load (`repairDayEntryIds` - deterministic, because the repair is only written back when that day next changes).
+
+**Micro nutrients (fiber, sodium, saturatedFats, sugars) are optional and NULL
+semantic.** `null`/absent = untracked (rendered as —); `0` = measured zero. The
+canonical defs + normalizers/invariant clamps live in
+`src/constants/nutrients/nutrients.js`. Units: fiber/saturatedFats/sugars in
+grams (1 decimal), sodium in **milligrams** (whole integer). Soft source-scoped
+invariants clamp invalid data (`saturatedFats <= fats`, `sugars <= carbs`,
+and for US/USDA "carb by difference" sources only, `sugars + fiber <= carbs`);
+OpenFoodFacts/EU net-carb entries never clamp fiber against carbs.
+
+Meal types are ordered by `MEAL_TYPE_ORDER`: `breakfast`, `morning_snack`, `lunch`, `afternoon_snack`, `dinner`, `evening_snack`, `other`.
+
+### Phase Structure (Reference-Based)
+
+Daily logs store reference keys (`weightRef`, `bodyFatRef`, `nutritionRef`) pointing to existing datasets — **not** embedded copies. This keeps single-source-of-truth behavior for trackers and phase analytics.
+
+```javascript
+{
+  id: Date.now(),
+  name: 'Bulking Phase',
+  creationMode: 'goal' | 'target',
+  startDate: 'YYYY-MM-DD',
+  endDate: 'YYYY-MM-DD',       // required for `target` mode, nullable for `goal` mode
+  goalType: 'bulk',
+  targetMetric: 'weight' | 'bodyFat' | 'weight_and_body_fat' | null,
+  targetBodyFat: 14.5,
+  targetDateRequired: false,
+  targetAggressivenessBand: 'strict' | 'lenient' | 'blocked' | null,
+  smartCaloriePlan: {
+    requiredDailyDeltaCalories,
+    totalDeltaCalories,
+    daySpan,
+    aggressivenessBand,
+    startDate,
+    endDate,
+    components: { weightDeltaKcal, bodyFatDeltaKcal },
+  },
+  startingWeight: 74,
+  status: 'active',             // 'active' | 'completed'
+  dailyLogs: {
+    'YYYY-MM-DD': {
+      weightRef: 'YYYY-MM-DD',
+      bodyFatRef: 'YYYY-MM-DD',
+      nutritionRef: 'YYYY-MM-DD',
+      notes: 'Optional',
+      completed: false
+    }
+  }
+}
+```
+
+Use `calculatePhaseMetrics()` from `utils/phases.js` for weight change, weekly rate, completion stats, and nutrition rollups (`avgCalories`, `avgProtein`, `avgCarbs`, `avgFats`, `nutritionDays`).
+
+### Phase/Logbook v2 Model (`utils/phaseLogV2.js`)
+
+The app now uses a **v2-native model**:
+
+- Store actions mutate `phaseLogV2` directly.
+- UI compatibility views (`phases`, `activePhaseId`) are derived via `convertPhaseLogV2ToLegacyPhases(...)`.
+- Single-active-phase constraints are enforced in normalization (`active` uniqueness).
+
+When editing phase logic:
+
+1. Treat `phaseLogV2` as the only source-of-truth.
+2. Keep `convertPhaseLogV2ToLegacyPhases(...)` stable for UI compatibility until screens are fully v2-native.
+3. Ensure deletions clear dangling references (weight/body-fat/nutrition refs).
+
+---
+
+## Pitfalls (Verbatim Extract)
+
+1. **Async storage:** `Preferences.get()`/`.set()` are async. Always `await` or use the store (which handles it internally).
+3. **Dexie is the only history persistence path:** Do not reintroduce Preferences history fallback/backfill logic.
+4. **Save failure semantics:** If Dexie history write fails, persistence risk warning is expected and should remain explicit.
+5. **Warnings should indicate real risk only:** Avoid noisy warnings unless a write was rejected or explicitly failed.
+6. **Legacy phase migration path is removed:** Do not add runtime conversion/import logic for legacy `phases` payloads.
+7. **Avoid full rewrite assumptions:** `saveEnergyMapData` writes changed profile/history segments only; avoid changes that force unconditional large writes.
+8. **Food cache retention is intentional:** `cachedFoods` is history-scoped and persisted with dedupe + max cap (currently 500). Keep retention logic if changing cache schema.
+29. **No dual-write toggle exists anymore:** Do not add `VITE_ENABLE_HISTORY_DUAL_WRITE`-style rollback flags back into normal save flow.
+33. **Snapshot persistence is sharded by date:** Keep `dailySnapshots` in Dexie sharded documents (`dailySnapshots:<date>`), not in profile payload and not as one monolithic history blob.
+38. **Date keys must use shared helpers:** Avoid ad-hoc `toISOString().split('T')[0]` for app logic. Use `utils/dateKeys.js` (`getTodayDateKey`, `formatDateKeyLocal`, `formatDateKeyUtc`) to prevent mixed local/UTC behavior. A date key parsed as UTC midnight (`...T00:00:00Z`) must be formatted with `timeZone: 'UTC'`, or it names the previous day in time zones behind UTC.
+51. **Startup profile reads are parallelized:** Keep profile and last selected cardio-type `Preferences.get(...)` calls parallelized during hydration.
+105. **History persistence is incremental (identity-diffed) — keep it O(changed):** `saveEnergyMapData` gates each history field on its **object reference** (`lastSavedHistoryRefByField`) and each shard on `(sourceRef, order)`, so an unchanged field costs O(1) and a single-day edit writes exactly one shard (e.g. `nutritionData:<day>`). Do **not** reintroduce whole-field/per-shard `JSON.stringify` diffing, do not mutate history arrays/objects in place (the diff relies on immutable replacement — the store's `updateUserData` spread is what makes it correct), and call `resetPersistenceTracking()` after any wholesale import/reset. `sanitizeHistoryForPersistence` is now load-only, and `primePersistenceBaseline()` runs after `mergeWithDefaults` on load so the first save writes only what the user changes. See "Storage Architecture → Incremental Persistence (identity diffing)" above.
+115. **Profile persistence is identity-diffed like history:** `collectChangedProfileFields` gates the profile `JSON.stringify` on per-field reference movement (`lastSavedProfileFieldRefByField`, primed by `primePersistenceBaseline` alongside the history baselines, rebuilt wholesale after each successful write so removed keys leave it). Never reintroduce a whole-profile stringify on every debounced save, and never mutate a profile field in place — the diff depends on immutable replacement, exactly like the history fields.
+
+## Additional Module Notes (from File Organization)
+
+```text
+│   │  ├─ profile.js             # Age/height sanitization helpers (sanitizeAge, sanitizeHeight, AGE/HEIGHT min/max constants)
+│   ├─ foodCache.js              # Cached food dedupe/trim helpers
+```
