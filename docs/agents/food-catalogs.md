@@ -84,18 +84,15 @@ Search results are cached at two layers:
 
 ---
 
-## Pitfalls (Verbatim Extract)
+## Invariants & Pitfalls
 
-46. **Local food catalog is SQLite-first:** Query local foods via `services/foodCatalog.js`; do not reintroduce full in-memory `FOOD_DATABASE` scans as a primary path.
-47. **Food data hygiene is offline-first:** Keep taxonomy/portion normalization in `scripts/food-db` pipeline and avoid adding query-time normalization layers for category/subcategory cleanup.
-48. **Backup/report artifacts are generated files:** `src/constants/*.backup.sqlite` and `scripts/food-db/reports/*.json` should remain ignored and not committed.
-136. **Idle warm-up cleanup & dev-server 304 guard:** `useFoodCatalogWarmUp` wraps `window.cancelIdleCallback` / `window.clearTimeout` in arrow functions so teardown never calls them with `this === idleHandle` (`TypeError: Illegal invocation`). `vite.config.js` includes dev-only `disableDev304Plugin` (`configureServer`) to prevent Chrome `net::ERR_CACHE_READ_FAILURE` on `304 Not Modified` lazy dev module requests; production builds are unaffected.
+- **Local food catalog is SQLite-first:** Query local foods via `services/foodCatalog.js`; do not reintroduce full in-memory `FOOD_DATABASE` scans as a primary path.
+- **Food data hygiene is offline-first:** Keep taxonomy/portion normalization in `scripts/food-db` pipeline and avoid adding query-time normalization layers for category/subcategory cleanup.
+- **Backup/report artifacts are generated files:** `src/constants/*.backup.sqlite` and `scripts/food-db/reports/*.json` should remain ignored and not committed.
+- **Idle warm-up cleanup & dev-server 304 guard:** `useFoodCatalogWarmUp` wraps `window.cancelIdleCallback` / `window.clearTimeout` in arrow functions so teardown never calls them with `this === idleHandle` (`TypeError: Illegal invocation`). `vite.config.js` includes dev-only `disableDev304Plugin` (`configureServer`) to prevent Chrome `net::ERR_CACHE_READ_FAILURE` on `304 Not Modified` lazy dev module requests; production builds are unaffected.
 
-## Additional Module Notes (from File Organization)
+## Related Modules
 
-```text
-│   ├─ useFoodCatalogWarmUp.js   # Idle warm-up for the local food catalog (sql.js WASM + bundled SQLite);
-│   │                            #   dynamic import only — must never enter the boot-critical bundle
-│   └─ useNetworkStatus.js       # Online/offline detection
-│   │  ├─ enrich-nutrients.js    # FDC bulk CSV join -> backfills fiber/sodium/saturated_fats/sugars by fdc_id
-```
+- `src/hooks/useFoodCatalogWarmUp.js` — Idle warm-up for the local food catalog (`sql.js` WASM + bundled SQLite); dynamic import only — must never enter the boot-critical bundle
+- `src/hooks/useNetworkStatus.js` — Online/offline detection
+- `scripts/food-db/enrich-nutrients.js` — FDC bulk CSV join -> backfills `fiber`/`sodium`/`saturated_fats`/`sugars` by `fdc_id`

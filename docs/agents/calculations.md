@@ -87,7 +87,7 @@ Do not duplicate target planning formulas in components.
 
 **Training types** are resolved at the store level (`resolveTrainingTypes`) by merging `trainingTypes` constants with `userData.trainingType` (catalog). Never use raw constants directly.
 
-**Step/cardio overlap model (Option 2):** `utils/steps.js` handles overlap deduction using explicit cardio-type metadata from `constants/cardioTypes.js`.
+**Step/cardio overlap model (Option 2):** `utils/calculations/steps.js` handles overlap deduction using explicit cardio-type metadata from `constants/cardio/cardioTypes.js`.
 - `cardioTypes[<key>].ambulatory` decides whether a session is step-based.
 - `cardioTypes[<key>].cadence` is the type-specific baseline steps/min used by deduction estimates.
 - Session-level `stepOverlapEnabled` controls whether that specific ambulatory session deducts steps.
@@ -95,20 +95,19 @@ Do not duplicate target planning formulas in components.
 
 ---
 
-## Pitfalls (Verbatim Extract)
+## Invariants & Pitfalls
 
-11. **Cardio effort types:** Check `session.effortType` — `'intensity'` uses MET-based calculation, `'heartRate'` uses gender-specific heart rate coefficients (Keytel et al. 2005; bounds in pitfall 118).
-12. **Cardio overlap classification is metadata-driven:** Do not infer ambulatory cardio with string matching/keywords. Use `cardioTypes[type].ambulatory`.
-13. **Cadence source of truth:** For overlap estimation, use `cardioTypes[type].cadence` (or defined fallback path in `utils/steps.js` for custom types). Do not hardcode cadence by name in UI/store code.
-14. **Session-level overlap toggle:** Respect `session.stepOverlapEnabled` in overlap deduction; relevant types default on, non-ambulatory types force off.
-22. **Smart TEF and NEAT:** When `userData.smartTefEnabled` is true, `calculateCalorieBreakdown()` subtracts `TEF_MULTIPLIER_OFFSET` (0.1) from the activity multiplier and adds macro-derived TEF back explicitly. The displayed NEAT multiplier in `CalorieBreakdownModal` will therefore appear lower than the user's configured value — this is intentional and explained in `TefInfoModal`. Never remove the offset without also disabling TEF.
-24. **Activity multiplier clamping:** Custom activity multipliers have a floor defined by `MIN_CUSTOM_ACTIVITY_MULTIPLIER` in `activityPresets.js`. Always use `clampCustomActivityMultiplier()` when persisting custom NEAT values. The `DailyActivityCustomModal` picker starts at `MIN_CUSTOM_ACTIVITY_PERCENT` (10%), not 0.
-40. **EPOC is settings-driven and persisted:** `epocEnabled` and `epocCarryoverHours` are canonical `userData` fields (profile scope). Configure from `SettingsModal`; do not duplicate per-screen global toggles.
-41. **Session timing fields are first-class:** `startTime`, `startedAt`, and `endedAt` on cardio/training sessions are used for carryover allocation and day-boundary logic. Preserve these when editing sessions.
-42. **Carryover is date-keyed:** `getCarryoverForDateFromSessions()` allocates carryover by overlap windows against `dateKey`; always pass the correct `dateKey` when computing breakdowns/snapshots.
-42. **EPOC UI surface exists:** `EpocInfoModal`, `EpocWindowPickerModal`, and `TimePickerModal` are active parts of the flow. Keep them wired when changing settings/session forms.
-43. **Snapshot EPOC fields are intentional:** `dailySnapshots` persist `epoc`, `epocTraining`, `epocCardio`, `epocFromTodaySessions`, and `epocCarryInCalories` for historical/analytics context.
-50. **Breakdown session reuse is intentional:** `calculateCalorieBreakdown()` reuses prefiltered date-scoped training/cardio sessions for burn calculations; avoid reintroducing duplicate date filtering in the same call path.
-79. **Per-phase calorie delta override is layered, not formula replacement:** keep `calculateCalorieBreakdown()`/TDEE core unchanged; apply phase delta via `calculateGoalCalories(..., deltaOverride)` in target resolution paths.
-113. **EPOC carryover allocation is date-distance pre-filtered:** `getCarryoverForDateFromSessions` only prices sessions that ended before the target day's end and within `MAX_EPOC_CARRYOVER_WINDOW_MINUTES` (exported from `epoc.js`, derived from the same clamps the window formula uses; a session-provided `epocCarryoverMinutes` widens that session's reach). Do not revert to iterating (and re-pricing via `resolveCarryover`) every session in history per TDEE call — the pre-filter is what keeps breakdowns O(today) as history grows. Covered by `tests/utils/sessionCarryover.test.js`.
-143. **Canonical vs. display sign for energy balance:** persisted snapshots (`deficit`), `goalTarget`, store `goalDailyBalanceTarget`, `rollingEnergyBalance.js`, and `dayLedgerPresentation.js` builders keep **positive = deficit** (never mutate canonical signs). Every signed energy-balance UI surface (`RollingEnergyBalanceModal`, `RollingEnergyBalanceInfoModal`, `InsightsScreen`, `LogbookScreen`, `CalendarModal` ledger mode, `DayLedgerModal`) must render **surplus = `+`, deficit = `-`** at the display boundary (`formatSignedBalance` for ledger surfaces, `-value` at render time for rolling balance; keep `getDailyBalanceKind` fed with canonical values).
+- **Cardio effort types:** Check `session.effortType` — `'intensity'` uses MET-based calculation, `'heartRate'` uses gender-specific heart rate coefficients (Keytel et al. 2005; session HR bounds in `docs/agents/heart-rate.md`).
+- **Cardio overlap classification is metadata-driven:** Do not infer ambulatory cardio with string matching/keywords. Use `cardioTypes[type].ambulatory`.
+- **Cadence source of truth:** For overlap estimation, use `cardioTypes[type].cadence` (or defined fallback path in `utils/calculations/steps.js` for custom types). Do not hardcode cadence by name in UI/store code.
+- **Session-level overlap toggle:** Respect `session.stepOverlapEnabled` in overlap deduction; relevant types default on, non-ambulatory types force off.
+- **Smart TEF and NEAT:** When `userData.smartTefEnabled` is true, `calculateCalorieBreakdown()` subtracts `TEF_MULTIPLIER_OFFSET` (0.1) from the activity multiplier and adds macro-derived TEF back explicitly. The displayed NEAT multiplier in `CalorieBreakdownModal` will therefore appear lower than the user's configured value — this is intentional and explained in `TefInfoModal`. Never remove the offset without also disabling TEF.
+- **Activity multiplier clamping:** Custom activity multipliers have a floor defined by `MIN_CUSTOM_ACTIVITY_MULTIPLIER` in `activityPresets.js`. Always use `clampCustomActivityMultiplier()` when persisting custom NEAT values. The `DailyActivityCustomModal` picker starts at `MIN_CUSTOM_ACTIVITY_PERCENT` (10%), not 0.
+- **EPOC is settings-driven and persisted:** `epocEnabled` and `epocCarryoverHours` are canonical `userData` fields (profile scope). Configure from `SettingsModal`; do not duplicate per-screen global toggles.
+- **Session timing fields are first-class:** `startTime`, `startedAt`, and `endedAt` on cardio/training sessions are used for carryover allocation and day-boundary logic. Preserve these when editing sessions.
+- **Carryover is date-keyed:** `getCarryoverForDateFromSessions()` allocates carryover by overlap windows against `dateKey`; always pass the correct `dateKey` when computing breakdowns/snapshots.
+- **EPOC UI surface exists:** `EpocInfoModal`, `EpocWindowPickerModal`, and `TimePickerModal` are active parts of the flow. Keep them wired when changing settings/session forms.
+- **Snapshot EPOC fields are intentional:** `dailySnapshots` persist `epoc`, `epocTraining`, `epocCardio`, `epocFromTodaySessions`, and `epocCarryInCalories` for historical/analytics context.
+- **Breakdown session reuse is intentional:** `calculateCalorieBreakdown()` reuses prefiltered date-scoped training/cardio sessions for burn calculations; avoid reintroducing duplicate date filtering in the same call path.
+- **Per-phase calorie delta override is layered, not formula replacement:** keep `calculateCalorieBreakdown()`/TDEE core unchanged; apply phase delta via `calculateGoalCalories(..., deltaOverride)` in target resolution paths.
+- **Canonical vs. display sign for energy balance:** persisted snapshots (`deficit`), `goalTarget`, store `goalDailyBalanceTarget`, `rollingEnergyBalance.js`, and `dayLedgerPresentation.js` builders keep **positive = deficit** (never mutate canonical signs). Every signed energy-balance UI surface (`RollingEnergyBalanceModal`, `RollingEnergyBalanceInfoModal`, `InsightsScreen`, `LogbookScreen`, `CalendarModal` ledger mode, `DayLedgerModal`) must render **surplus = `+`, deficit = `-`** at the display boundary (`formatSignedBalance` for ledger surfaces, `-value` at render time for rolling balance; keep `getDailyBalanceKind` fed with canonical values).

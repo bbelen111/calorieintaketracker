@@ -1,6 +1,6 @@
 # Step Sync, Step Ranges & Calorie Target Linking
 
-> **See also:** `docs/agents/calculations.md`, `docs/agents/screens-and-cards.md`, `docs/agents/heart-rate.md`, `docs/agents/architecture-and-store.md`
+> **See also:** `docs/agents/calculations.md`, `docs/agents/screens-and-cards.md`, `docs/agents/trends-and-charts.md`, `docs/agents/heart-rate.md`, `docs/agents/architecture-and-store.md`
 
 ## Step Sync Integration (`hooks/useHealthConnect.js`)
 
@@ -36,17 +36,14 @@ Always returns `'unavailable'` on **web** (and on any native platform that owns 
 - **Presets & store cleanup:** `STEP_RANGE_PRESETS` (`Standard (2k)`, `Everyday`, `Banded`, `High Volume`) and `DEFAULT_STEP_RANGES` live in `utils/calculations/steps.js`. Store actions `removeStepRange` and `setStepRanges` deduplicate/sort deterministically (`compareStepRanges` / `sortAndDedupeStepRanges`) and prune removed `step_range:*` entries from `userData.pinnedCalorieTargets` while keeping `live_steps` and valid pins intact.
 - **Bidirectional modal linking & Active goal protection:** `StepRangesModal` (header **Calorie Target** / **Target** button) and `CalorieTargetModal` (header **Ranges** button) link to each other from their headers without stack loops — if the destination modal is already open underneath, the orchestrator closes the top modal to reveal it. The currently selected step-range target (`activeStepRange`, when `selectedCalorieTargetType === 'step_range'`) wears an **Active goal** badge and a non-interactive lock icon instead of a delete button. When presets or range edits remove the active step range, `EnergyMapCalculator` and `StepRangesModal` remap it via `resolveClosestStepRange` (exact → semantically equivalent → containing bracket → nearest estimated step count) instead of snapping to index `0`. Both modals share `bg-surface-highlight/50 border-border/50` item surfaces and the icon-led info popover pattern (`CalorieTargetModal` also renders an actionable empty state linking to `StepRangesModal`). Covered by `StepRangesModal.spec.jsx`, `CalorieTargetModal.spec.jsx`, and `tests/utils/steps.test.js`.
 
-## Pitfalls (Verbatim Extract)
+## Invariants & Pitfalls
 
-10. **Step range parsing** is complex — always use `parseStepRange()` from `utils/steps.js`. It handles `<10k`, `>20k`, `10k-15k`, `+` suffix formats.
-84. **Health Connect step reads must be today-scoped first:** `useHealthConnect.fetchSteps()` must use the explicit today window from `buildHealthConnectStepReadWindow()` (local midnight → now) as the primary read. The plugin's native default (`now - 1 day` / `now`) is a rolling 24 hours and would include previous-day steps in today's live count, so it must only be used as a degraded fallback when the explicit today window fails. Keep the rolling 24-hour fallback in the same helper module for recovery paths. If every read still fails on a real device, return `null` and keep the app usable instead of surfacing a connection error.
-85. **LiveStepsCard is a consumer, not the source of Health Connect failures:** `LiveStepsCard` (rendered inside `ActivityScreen` and `CalorieMapModal`) should keep passing `{ steps, tefContext }` to the breakdown modal, but any time-window fix belongs in the Health Connect hook/helper layer.
-137. **Step provenance is one resolver, never a second calculation:** TDEE, snapshots, the breakdown, Home's legend and the header all consume `resolveStepInputForDate(...)` / its `stepSource` + `stepSourceLabel`. Only today may inject a non-live Calorie Target's steps behind `injectCalorieTargetStepsToTdee` (live pedometer targets are excluded), and an injected value must always be labelled (`Steps (Est.)`, `· Est.`, `Est.` chip) while `trackedSteps` remains available for surfaces that must show the real count. Never recompute the injection inline or mix `stepMetrics` into an estimate. See "Daily Snapshot Lifecycle" and the Calculation System table.
+- **Step range parsing** is complex — always use `parseStepRange()` from `utils/calculations/steps.js`. It handles `<10k`, `>20k`, `10k-15k`, `+` suffix formats.
+- **Health Connect step reads must be today-scoped first:** `useHealthConnect.fetchSteps()` must use the explicit today window from `buildHealthConnectStepReadWindow()` (local midnight → now) as the primary read. The plugin's native default (`now - 1 day` / `now`) is a rolling 24 hours and would include previous-day steps in today's live count, so it must only be used as a degraded fallback when the explicit today window fails. Keep the rolling 24-hour fallback in the same helper module for recovery paths. If every read still fails on a real device, return `null` and keep the app usable instead of surfacing a connection error.
+- **LiveStepsCard is a consumer, not the source of Health Connect failures:** `LiveStepsCard` (rendered inside `ActivityScreen` and `CalorieMapModal`) should keep passing `{ steps, tefContext }` to the breakdown modal, but any time-window fix belongs in the Health Connect hook/helper layer.
+- **Step provenance is one resolver, never a second calculation:** TDEE, snapshots, the breakdown, Home's legend and the header all consume `resolveStepInputForDate(...)` / its `stepSource` + `stepSourceLabel`. Only today may inject a non-live Calorie Target's steps behind `injectCalorieTargetStepsToTdee` (live pedometer targets are excluded), and an injected value must always be labelled (`Steps (Est.)`, `· Est.`, `Est.` chip) while `trackedSteps` remains available for surfaces that must show the real count. Never recompute the injection inline or mix `stepMetrics` into an estimate. See `docs/agents/architecture-and-store.md` (Daily Snapshot Lifecycle) and `docs/agents/calculations.md`.
 
-## Additional Module Notes (from File Organization)
+## Related Modules
 
-```text
-│   │   ├─ LiveStepsCard.jsx     # Live steps card shared by ActivityScreen and CalorieMapModal
-│   │  ├─ healthSources.js       # Health-store vocabulary shared by the bridge hook and the UI
-│   │  │                         #   (HealthConnectStatus + getHealthSourceName → "Apple Health"/"Health Connect")
-```
+- `src/components/EnergyMap/common/LiveStepsCard.jsx` — Live steps card shared by `ActivityScreen` and `CalorieMapModal`
+- `src/constants/health/healthSources.js` — Health-store vocabulary shared by the bridge hook and the UI (`HealthConnectStatus` + `getHealthSourceName` → `"Apple Health"` / `"Health Connect"`)

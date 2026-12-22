@@ -22,7 +22,7 @@ The theme keys, their `isDark` flag, native colors and CSS classes are defined t
 ### Implementation Chain
 
 1. **CSS Variables** in `index.css`: `:root` = dark, `.theme-light`, `.theme-amoled-dark`, `.theme-forest`, `.theme-dawn`, `.theme-dusk`, `.theme-midnight`
-2. **Tailwind config** maps variables to utilities: `bg-background`, `text-foreground`, etc.
+2. **Tailwind v4 `@theme inline`** in `src/index.css` maps variables to utilities: `bg-background`, `text-foreground`, etc.
 3. **`App.jsx`** watches `userData.theme` + `userData.backdropStyle` + system preference, applies the body class + `data-backdrop` + `applyNativeTheme()`
    - **Theme changes cross-fade.** `App.jsx` swaps the theme class inside `document.startViewTransition(...)` (260ms root cross-fade, `::view-transition-*(root)` in `index.css`) only for a *change* - the first apply, the `auto` system-preference listener and reduced/off motion all do the plain instant swap, and engines without the API fall back to it too. The class swap itself must stay synchronous.
 4. **`utils/theme.js`** handles native Status Bar, Navigation Bar, Keyboard styling
@@ -31,7 +31,7 @@ The theme keys, their `isDark` flag, native colors and CSS classes are defined t
 
 ```jsx
 // ❌ NEVER hardcode colors
-className="bg-slate-800 text-white border-slate-700"
+className="bg-slate-800 text-slate-100 border-slate-700"
 className="text-blue-400 bg-red-400"
 
 // ✅ ALWAYS use semantic tokens
@@ -41,6 +41,8 @@ className="bg-surface text-foreground border-border"
 className="text-accent-blue"
 className="bg-accent-red/20 text-accent-red"
 ```
+
+> **`text-white` nuance:** `text-white` is aliased to `--on-accent` in `@theme inline` inside `src/index.css` for icons/badges on solid accents (not raw white). Use semantic tokens (`text-foreground`, `text-primary-foreground`) for general text.
 
 **Semantic tokens:** `bg-background`, `bg-surface`, `bg-surface-highlight`, `bg-primary`, `text-foreground`, `text-muted`, `text-primary-foreground`, `border-border`
 
@@ -86,7 +88,7 @@ Depth is produced by a few **global rules in `src/index.css`**, not by per-compo
 
 Two persisted profile settings (`userData.fontScale`: `small | default | large | xlarge`, `userData.uiDensity`: `compact | default | comfortable`) under **Settings -> Appearance**. The stored value is the option **key**, never the multiplier; options, normalizers and `applyUiScale()` live in `constants/appearance/uiScale.js` (shared by storage, `App.jsx` and the Settings UI). `mergeWithDefaults` sanitizes both, so a corrupt or pre-feature profile loads as `default`. `App.jsx` publishes `--font-scale` / `--density` on `<html>` from the store (primitives, no tree re-render); everything else is CSS in `index.css`:
 
-- **Text size scales text only** — multipliers `small 0.85 / default 1 / large 1.15 / xlarge 1.25`. The `--text-*` tokens are `calc(<size> * var(--font-scale))`, and the line-height tokens are unitless ratios so they follow. The root font-size stays 13.5px / 17px, so layout does **not** grow with it. Text with **no** font-size utility inherits `body { font-size: calc(1rem * var(--font-scale)) }` (added because unstyled labels - e.g. the Settings hub rows, section headings and the Male/Female segment labels - silently ignored the setting when they inherited the fixed root size); at the default scale it resolves to the previous 13.5px / 17px. Fixed-px text (`text-[11px]` etc., ~230 uses) and the one rem-based arbitrary size (`text-[0.8125rem]`) are outside the token system, so each has an explicit `calc(<size> * var(--font-scale))` rule in the **last** `@layer utilities` block of `index.css`. **When you introduce a new `text-[Npx]` (or `text-[Nrem]`) size, add it there** - otherwise it silently ignores the setting. `tests/constants/uiScale.test.js` guards this. Note `transition-all` on a container makes an inherited font-size change animate for the transition's duration, so computed-size checks taken immediately after a scale change can read a stale, interpolated value.
+- **Text size scales text only** — multipliers `small 0.85 / default 1 / large 1.15 / xlarge 1.25`. The `--text-*` tokens are `calc(<size> * var(--font-scale))`, and the line-height tokens are unitless ratios so they follow. The root font-size stays 13.5px / 17px, so layout does **not** grow with it. Text with **no** font-size utility inherits `body { font-size: calc(1rem * var(--font-scale)) }` (added because unstyled labels - e.g. the Settings hub rows, section headings and the Male/Female segment labels - silently ignored the setting when they inherited the fixed root size); at the default scale it resolves to the previous 13.5px / 17px. Fixed-px text (`text-[11px]` etc.) and the one rem-based arbitrary size (`text-[0.8125rem]`) are outside the token system, so each has an explicit `calc(<size> * var(--font-scale))` rule in the **last** `@layer utilities` block of `index.css`. **When you introduce a new `text-[Npx]` (or `text-[Nrem]`) size, add it there** - otherwise it silently ignores the setting. `tests/constants/uiScale.test.js` guards this. Note `transition-all` on a container makes an inherited font-size change animate for the transition's duration, so computed-size checks taken immediately after a scale change can read a stale, interpolated value.
 - **Density scales Tailwind v4's single `--spacing` unit** (`--spacing: calc(0.25rem * var(--density))`, multipliers `compact 0.85 / default 1 / comfortable 1.25`), which every numeric `p-/m-/gap-/space-/h-/w-/size-/inset-` utility derives from, so one declaration tightens or loosens the whole layout. It lives in a later cascade layer than Tailwind's theme, which is why it wins. It is a *layout* density, not a text change. For anything Tailwind's spacing scale cannot reach, use the same `--spacing` / `--density` variables in the value rather than a fixed `px`/`rem`: page gutters, `ModalShell`'s centered gutter + keyboard band, `ToastHost`, banner offsets, `CalendarListView`/`CalendarModal` two-column pill, `SegmentedToggle` and every segmented sliding pill (`calc((100% - var(--spacing) * N) / n)`), calendar panel `min-h` floors, chat composer row / skeleton, and `.goal-card-band`. **Attribute-sized Lucide icons follow Density through one CSS rule** (`svg.lucide:not([class*='w-']):not([class*='h-']):not([class*='size-'])` → `zoom: var(--density)`); utility-sized icons are excluded so they scale once via `--spacing`. Do not write a sliding-pill width/gap calculation in raw `px`/`rem` - it silently misaligns at any other root/density.
 - **Deliberately unscaled:** fixed geometry measured in px — the swipe shell (`SCREEN_EDGE_PEEK_PX`, slide fades), `ScreenTabs` (scaling its 54px bar / 44px circle / 40px side gaps would overflow the 5-tab pitch on a 360px screen; only its icon scales), `SwipeDots`, safe-area math, chart/SVG geometry, photo tiles, CSS `rounded-*` radii, shadows, and iOS form inputs (pinned to 16px to stop focus-zoom). Pickers measure the DOM (`offsetTop`/`offsetHeight`), so they are density-safe; keep it that way - never hard-code a wheel row height in JS.
 - **Trade-off to remember:** `Compact` (0.85) shrinks tap targets with everything else (`h-10` ~ 29px on a phone), so do not go below that without revisiting touch-target sizes.
@@ -137,7 +139,7 @@ className="md:group-hover:text-white"
 
 ### Press Feedback Classes
 
-Defined in `index.css` `@layer base` and `@layer components`:
+Defined in `src/index.css` (`@utility` / `@layer components` blocks):
 
 | Class | Effect | Use For |
 |-------|--------|---------|
@@ -204,23 +206,17 @@ Users choose a unit per quantity under **Settings -> Units**. It changes display
 
 ---
 
-## Pitfalls (Verbatim Extract)
+## Invariants & Pitfalls
 
-17. **Safe areas:** Full-screen layouts must include `var(--sat)` / `var(--sab)` for notch and home indicator support.
-18. **No hardcoded colors:** Never use `bg-slate-*`, `text-white`, `border-slate-*`, `text-blue-400`, etc. Always use semantic tokens or accent tokens.
-19. **Hover gating:** Never use bare `hover:` — always use `md:hover:` to prevent sticky hover on touch devices.
-21. **Native theming is centralized in `utils/theme.js`.** Do not add legacy status/navigation bar wrapper modules.
-106. **Depth comes from the global tokens, not per-card styling:** use the `@theme inline` shadow scale (`shadow-md/lg/xl/2xl`), the `.rounded-2xl.bg-surface` card top-light (`--card-sheen`, which every new theme must define), and the `button.bg-primary|accent-*` sheen/glow rules in `index.css` instead of one-off shadows or gradients; keep the strengths subtle and do not add per-card radial backdrop glows (`.app-backdrop` is the user-selected Spotlight / Gradient / Plain variant). See "Elevation & Surface Depth".
-109. **Display scale is CSS-variable driven - extend the variables, not components:** text size = the `--text-*` tokens + the px-size override block, density = `--spacing`; both are set from `userData.fontScale` / `userData.uiDensity` via `applyUiScale()`. Do not scale with per-component styles, change the root font-size (it would grow layout with text), or add a `text-[Npx]` size without adding it to the override block.
-110. **Motion is one resolved mode, not scattered media queries:** read it with `prefersReducedMotion()` / `useReducedMotionPreference()` / `resolveScrollBehavior()` (never `matchMedia('(prefers-reduced-motion)')` or framer's `useReducedMotion`, which only know the device), key CSS on `<html data-motion>` and add any new animated class to the `:root:is([data-motion='reduced'], [data-motion='off'])` list in `index.css`. `full` intentionally overrides a device that asks for reduced motion. See "Motion Preference (Animations)".
-131. **Units are a view over metric data:** never store a converted value, never write "kg"/"kcal"/"km"/"oz" by hand (use `useUnits()` or a `units` argument), never `Math.round` before formatting, and keep the open-then-save rule when adding a picker (`fromPicker(picked, original)`). Weights are stored to 2 decimals so lb and st survive a round trip. See "Measurement Units".
-140. **Backdrop is a preference, not a theme:** `backdropStyle` (`spotlight` default, `gradient`, `plain`) is normalized in `constants/appearance/backdrop.js`, published as `data-backdrop` on `<html>`, and rendered entirely by `.app-backdrop` from theme tokens. Do not bake a glow or pattern into a theme class, and do not add per-card radial accent glows. See "Elevation & Surface Depth".
+- **No hardcoded palette utilities:** Never use `bg-slate-*`, `border-slate-*`, `text-blue-400`, etc. Always use semantic tokens or accent tokens. (`text-white` is aliased to `--on-accent` in `@theme inline` inside `src/index.css` for icons/badges on solid accents, not raw white.)
+- **Native theming is centralized in `utils/theme.js`.** Do not add legacy status/navigation bar wrapper modules.
+- **Depth comes from the global tokens, not per-card styling:** use the `@theme inline` shadow scale (`shadow-md/lg/xl/2xl`), the `.rounded-2xl.bg-surface` card top-light (`--card-sheen`, which every new theme must define), and the `button.bg-primary|accent-*` sheen/glow rules in `index.css` instead of one-off shadows or gradients; keep the strengths subtle and do not add per-card radial backdrop glows (`.app-backdrop` is the user-selected Spotlight / Gradient / Plain variant).
+- **Motion is one resolved mode, not scattered media queries:** read it with `prefersReducedMotion()` / `useReducedMotionPreference()` / `resolveScrollBehavior()` (never `matchMedia('(prefers-reduced-motion)')` or framer's `useReducedMotion`, which only know the device), key CSS on `<html data-motion>` and add any new animated class to the `:root:is([data-motion='reduced'], [data-motion='off'])` list in `index.css`. `full` intentionally overrides a device that asks for reduced motion.
+- **Units are a view over metric data:** never store a converted value, never write "kg"/"kcal"/"km"/"oz" by hand (use `useUnits()` or a `units` argument), never `Math.round` before formatting, and keep the open-then-save rule when adding a picker (`fromPicker(picked, original)`). Weights are stored to 2 decimals so lb and st survive a round trip.
 
-## Additional Module Notes (from File Organization)
+## Related Modules
 
-```text
-│   ├─ useUnits.js               # Unit formatter for the current preferences (see Measurement Units)
-│   │  ├─ format.js              # Number formatting (formatOne: 1 decimal place)
-│   │  └─ time.js                # Time/duration helpers (normalize, round, format, split)
-│   │  ├─ goalDescription.js     # Goal energy change in the user's unit
-```
+- `src/hooks/useUnits.js` — Unit formatter for the current preferences (see Measurement Units above)
+- `src/utils/formatting/format.js` — Number formatting (`formatOne`: 1 decimal place)
+- `src/utils/formatting/time.js` — Time/duration helpers (normalize, round, format, split)
+- `src/utils/units/goalDescription.js` — Goal energy change in the user's unit
