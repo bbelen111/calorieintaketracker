@@ -147,14 +147,14 @@ const Nudge = ({
   </div>
 );
 
-const describeNudge = (nudge, goalLabel) => {
+const describeNudge = (nudge) => {
   switch (nudge?.kind) {
     case GOAL_PLAN_NUDGE.STALE_WEIGH_IN:
-      return `No weigh-in for ${nudge.days} days. Log one to keep your trend current.`;
+      return `No weigh-in for ${nudge.days} days. Log one to update your trend.`;
     case GOAL_PLAN_NUDGE.LONG_CUT:
-      return `${nudge.weeks} weeks cutting. A week at maintenance can help you keep going.`;
+      return `${nudge.weeks} weeks cutting. A maintenance week can help reset.`;
     case GOAL_PLAN_NUDGE.GAINING_FAST:
-      return `Gaining faster than a ${goalLabel} aims for. A smaller surplus keeps it lean.`;
+      return 'Gaining fast. A smaller surplus keeps it lean.';
     default:
       return null;
   }
@@ -365,7 +365,6 @@ const TrendLine = ({ trend, projection, units }) => (
 const GoalStateBody = ({
   model,
   ledger,
-  goalConfig,
   units,
   showPhasePrompt,
   onStartPhase,
@@ -377,7 +376,7 @@ const GoalStateBody = ({
 }) => {
   const { trend, projection } = model;
   const hasLoggedDays = ledger.loggedDays > 0;
-  const nudgeText = describeNudge(model.nudge, goalConfig.label);
+  const nudgeText = describeNudge(model.nudge);
   const nudgeKind = model.nudge?.kind ?? null;
   const isNudgeDismissed =
     nudgeKind != null && dismissedGoalNudge === nudgeKind;
@@ -483,49 +482,43 @@ const GoalStateBody = ({
   );
 
   const hasDetails = hasLoggedDays || Boolean(trend);
-  const hasFooter = shouldRenderNudge || shouldRenderPhasePrompt;
+  const hasActiveGoalContent = hasDetails || shouldShowNudge || showPhasePrompt;
+  const hasGoalBand =
+    hasDetails || shouldRenderNudge || shouldRenderPhasePrompt;
+  const isGoalBandExiting = hasGoalBand && !hasActiveGoalContent;
   const burnTopClass =
-    hasDetails || !hasStraddlingTiles
+    hasGoalBand || !hasStraddlingTiles
       ? 'border-t border-border/50 pt-4 md:pt-5'
       : 'pt-3 md:pt-4';
-  const burnBottomClass = hasFooter ? 'pb-4 md:pb-5' : 'pb-6 md:pb-7';
 
-  if (!hasDetails && !activityBurnSection && !hasFooter) {
+  if (!hasGoalBand && !activityBurnSection) {
     return null;
   }
 
   return (
     <>
-      {/* Band 1: Goal adherence & trend — appears only once there is data behind it. */}
-      {hasDetails && (
+      {/* Band 1: Goal adherence, trend, dismissible nudge & Start a phase prompt. */}
+      {hasGoalBand && (
         <div
-          data-testid="goal-plan-details"
-          className={`px-5 py-4 md:px-6 ${BELOW_TILE_STACK_CLASS}`}
+          data-testid="goal-plan-band"
+          data-exiting={isGoalBandExiting ? 'true' : 'false'}
+          className="goal-card-band px-5 md:px-6"
         >
-          {hasLoggedDays && <Adherence ledger={ledger} />}
-          {trend && (
-            <TrendLine trend={trend} projection={projection} units={units} />
+          {hasDetails && (
+            <div
+              data-testid="goal-plan-details"
+              className={BELOW_TILE_STACK_CLASS}
+            >
+              {hasLoggedDays && <Adherence ledger={ledger} />}
+              {trend && (
+                <TrendLine
+                  trend={trend}
+                  projection={projection}
+                  units={units}
+                />
+              )}
+            </div>
           )}
-        </div>
-      )}
-
-      {/* Band 2: Direct transplant of Today's Activity Burn. Omit the top divider
-          when it sits directly beneath the straddling tiles with no Band 1 above it. */}
-      {activityBurnSection && (
-        <div
-          data-testid="goal-plan-burn-band"
-          className={`px-5 md:px-6 ${burnTopClass} ${burnBottomClass}`}
-        >
-          {activityBurnSection}
-        </div>
-      )}
-
-      {/* Band 3: Separated dismissible nudge & Start a phase footer. */}
-      {hasFooter && (
-        <div
-          data-testid="goal-plan-footer-band"
-          className="border-t border-border/50 px-5 pt-3.5 pb-5 md:px-6 md:pb-6"
-        >
           {shouldRenderNudge && (
             <div
               data-testid="goal-plan-nudge-collapse"
@@ -539,7 +532,15 @@ const GoalStateBody = ({
                   isNudgeExiting ? 'min-h-0 overflow-hidden' : 'min-h-0'
                 }
               >
-                <div className="goal-card-collapse-inner">
+                <div
+                  className={`goal-card-collapse-inner ${
+                    hasDetails
+                      ? 'pt-3'
+                      : isNudgeExiting && shouldRenderPhasePrompt
+                        ? 'pb-3'
+                        : ''
+                  }`}
+                >
                   <Nudge
                     onDismiss={
                       typeof onDismissGoalNudge === 'function' &&
@@ -571,7 +572,7 @@ const GoalStateBody = ({
                 <div
                   data-testid="goal-plan-phase-prompt"
                   className={`goal-card-collapse-inner flex w-full items-center justify-between gap-2 text-sm ${
-                    shouldRenderNudge ? 'pt-3' : ''
+                    hasDetails || shouldShowNudge ? 'pt-3' : ''
                   }`}
                 >
                   <div className="flex min-w-0 items-center gap-1">
@@ -607,6 +608,17 @@ const GoalStateBody = ({
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Band 2: Direct transplant of Today's Activity Burn. Omit the top divider
+          when it sits directly beneath the straddling tiles with no Band 1 above it. */}
+      {activityBurnSection && (
+        <div
+          data-testid="goal-plan-burn-band"
+          className={`px-5 pb-6 md:px-6 md:pb-7 ${burnTopClass}`}
+        >
+          {activityBurnSection}
         </div>
       )}
     </>
@@ -1137,13 +1149,12 @@ export const GoalPlanCard = ({
         )}
       </div>
 
-      {/* Band 1 (+ Bands 2 & 3 for goal state) */}
+      {/* Band 1 (+ Band 2 for goal state) */}
       <div key={model.state} className="tracker-graph-switch">
         {isGoalState ? (
           <GoalStateBody
             model={model}
             ledger={ledger}
-            goalConfig={goalConfig}
             units={units}
             showPhasePrompt={showPhasePrompt}
             onStartPhase={onStartPhase}

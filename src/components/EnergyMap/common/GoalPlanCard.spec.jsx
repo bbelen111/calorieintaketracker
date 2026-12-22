@@ -253,7 +253,7 @@ describe('GoalPlanCard', () => {
 
     const nudge = screen.getByTestId('goal-plan-nudge');
     expect(nudge).toHaveTextContent(
-      '25 weeks cutting. A week at maintenance can help you keep going.'
+      '25 weeks cutting. A maintenance week can help reset.'
     );
     const dismissButton = screen.getByRole('button', {
       name: 'Dismiss warning',
@@ -947,7 +947,7 @@ describe('GoalPlanCard', () => {
     );
   });
 
-  it('goal state: unifies adherence, trend, nudge, and phase prompt inside one tightened stack', () => {
+  it('goal state: unifies adherence, trend, nudge, and phase prompt inside one tightened stack above activity burn', () => {
     renderCard({
       dailySnapshots: {
         '2026-11-24': snapshot('2026-11-24', 320),
@@ -957,14 +957,26 @@ describe('GoalPlanCard', () => {
         { date: '2026-11-01', weight: 80 },
         { date: '2026-11-10', weight: 79.4 },
       ],
+      activityBurnSection: <div>Burn body</div>,
     });
 
+    const band = screen.getByTestId('goal-plan-band');
     const details = screen.getByTestId('goal-plan-details');
+    const burnBand = screen.getByTestId('goal-plan-burn-band');
+    expect(band).toHaveClass('goal-card-band');
+    expect(band).not.toHaveClass('border-t');
+    expect(band).toHaveAttribute('data-exiting', 'false');
+    expect(
+      screen.queryByTestId('goal-plan-footer-band')
+    ).not.toBeInTheDocument();
     expect(details).toHaveClass('flex', 'flex-col', 'gap-3');
+    expect(
+      band.compareDocumentPosition(burnBand) &
+        window.Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
 
     const adherence = screen.getByTestId('goal-plan-adherence');
     const trendRow = screen.getByTestId('goal-plan-trend').parentElement;
-    const footerBand = screen.getByTestId('goal-plan-footer-band');
     const nudgeCollapse = screen.getByTestId('goal-plan-nudge-collapse');
     const nudge = screen.getByTestId('goal-plan-nudge');
     const phasePrompt = screen.getByTestId('goal-plan-phase-prompt');
@@ -974,20 +986,101 @@ describe('GoalPlanCard', () => {
 
     expect(adherence.parentElement).toBe(details);
     expect(trendRow.parentElement).toBe(details);
-    expect(footerBand).toHaveClass('border-t', 'border-border/50');
-    expect(footerBand).toContainElement(nudgeCollapse);
-    expect(footerBand).toContainElement(phasePromptCollapse);
+    expect(band).toContainElement(details);
+    expect(band).toContainElement(nudgeCollapse);
+    expect(band).toContainElement(phasePromptCollapse);
+    expect(details.nextElementSibling).toBe(nudgeCollapse);
+    expect(nudgeCollapse.nextElementSibling).toBe(phasePromptCollapse);
     expect(nudgeCollapse).toHaveClass('goal-card-collapse');
     expect(nudgeCollapse).toHaveAttribute('data-exiting', 'false');
     expect(nudgeCollapse).toContainElement(nudge);
-    expect(nudge.parentElement).toHaveClass('goal-card-collapse-inner');
-    expect(nudgeCollapse.nextElementSibling).toBe(phasePromptCollapse);
+    expect(nudge.parentElement).toHaveClass('goal-card-collapse-inner', 'pt-3');
     expect(phasePromptCollapse).toHaveAttribute('data-exiting', 'false');
     expect(phasePromptCollapse).toContainElement(phasePrompt);
 
     expect(nudge).not.toHaveClass('mt-3');
     expect(phasePrompt).toHaveClass('goal-card-collapse-inner', 'pt-3');
     expect(phasePrompt).not.toHaveClass('mt-4');
+  });
+
+  it('goal state: transfers spacing into the collapsing nudge when no details exist and the phase prompt stays', () => {
+    const baseProps = {
+      selectedGoal: 'cutting',
+      goalConfig: goals.cutting,
+      goalDurationDays: 175,
+      isGoalLocked: false,
+      activePhase: null,
+      weightEntries: [],
+      dailySnapshots: {},
+      onTargetTolerance: 100,
+      onGoalClick: vi.fn(),
+      onOpenBreakdown: vi.fn(),
+      onOpenActivePhase: vi.fn(),
+      onStartPhase: vi.fn(),
+      onDismissPhasePrompt: vi.fn(),
+      onDismissGoalNudge: vi.fn(),
+      showPhasePrompt: true,
+    };
+    const { rerender } = render(
+      <GoalPlanCard {...baseProps} dismissedGoalNudge={null} />
+    );
+
+    const band = screen.getByTestId('goal-plan-band');
+    const nudgeInner = screen.getByTestId('goal-plan-nudge').parentElement;
+    const phasePrompt = screen.getByTestId('goal-plan-phase-prompt');
+    expect(nudgeInner).not.toHaveClass('pt-3', 'pb-3');
+    expect(phasePrompt).toHaveClass('pt-3');
+
+    rerender(<GoalPlanCard {...baseProps} dismissedGoalNudge="longCut" />);
+
+    expect(band).toHaveAttribute('data-exiting', 'false');
+    expect(nudgeInner).toHaveClass('pb-3');
+    expect(nudgeInner).not.toHaveClass('pt-3');
+    expect(phasePrompt).not.toHaveClass('pt-3');
+  });
+
+  it('goal state: collapses band padding when the last remaining item exits without details', () => {
+    const baseProps = {
+      selectedGoal: 'cutting',
+      goalConfig: goals.cutting,
+      goalDurationDays: 22,
+      isGoalLocked: false,
+      activePhase: null,
+      weightEntries: [],
+      dailySnapshots: {},
+      onTargetTolerance: 100,
+      onGoalClick: vi.fn(),
+      onOpenBreakdown: vi.fn(),
+      onOpenActivePhase: vi.fn(),
+      onStartPhase: vi.fn(),
+      onDismissPhasePrompt: vi.fn(),
+      straddlingTiles: <div>Tiles</div>,
+      activityBurnSection: <div>Burn body</div>,
+    };
+    const { rerender } = render(
+      <GoalPlanCard {...baseProps} showPhasePrompt={true} />
+    );
+
+    const band = screen.getByTestId('goal-plan-band');
+    const collapseEl = screen.getByTestId('goal-plan-phase-prompt-collapse');
+    expect(band).toHaveAttribute('data-exiting', 'false');
+    expect(screen.getByTestId('goal-plan-burn-band')).toHaveClass('border-t');
+
+    rerender(<GoalPlanCard {...baseProps} showPhasePrompt={false} />);
+
+    expect(band).toHaveAttribute('data-exiting', 'true');
+    expect(collapseEl).toHaveAttribute('data-exiting', 'true');
+
+    const evt = createEvent.transitionEnd(collapseEl);
+    Object.defineProperty(evt, 'propertyName', {
+      value: 'grid-template-rows',
+    });
+    fireEvent(collapseEl, evt);
+
+    expect(screen.queryByTestId('goal-plan-band')).not.toBeInTheDocument();
+    expect(screen.getByTestId('goal-plan-burn-band')).not.toHaveClass(
+      'border-t'
+    );
   });
 
   it('goal state: renders the dismiss button right of Give it an end date and calls onDismissPhasePrompt without starting a phase', async () => {
@@ -1262,6 +1355,7 @@ describe('GoalPlanCard', () => {
         activePhase={null}
         weightEntries={[]}
         dailySnapshots={{}}
+        showPhasePrompt={false}
         straddlingTiles={<div>Tiles</div>}
         activityBurnSection={<div>Burn body</div>}
       />
@@ -1269,7 +1363,7 @@ describe('GoalPlanCard', () => {
 
     const burnBand = screen.getByTestId('goal-plan-burn-band');
     expect(burnBand).not.toHaveClass('border-t');
-    expect(burnBand).toHaveClass('pt-3', 'pb-4');
+    expect(burnBand).toHaveClass('pt-3', 'pb-6');
 
     rerender(
       <GoalPlanCard
@@ -1279,16 +1373,20 @@ describe('GoalPlanCard', () => {
         isGoalLocked={false}
         activePhase={null}
         weightEntries={[]}
-        dailySnapshots={{ '2026-11-25': snapshot('2026-11-25', 280) }}
+        dailySnapshots={{}}
+        showPhasePrompt={true}
         straddlingTiles={<div>Tiles</div>}
         activityBurnSection={<div>Burn body</div>}
       />
     );
 
-    expect(screen.getByTestId('goal-plan-burn-band')).toHaveClass(
-      'border-t',
-      'border-border/50'
-    );
+    const band = screen.getByTestId('goal-plan-band');
+    const updatedBurnBand = screen.getByTestId('goal-plan-burn-band');
+    expect(
+      band.compareDocumentPosition(updatedBurnBand) &
+        window.Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(updatedBurnBand).toHaveClass('border-t', 'border-border/50', 'pb-6');
   });
 
   it('uses a 2-column grid for the top readout row when a top tile is rendered', () => {

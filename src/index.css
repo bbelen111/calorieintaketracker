@@ -2295,6 +2295,19 @@
     animation: trackerGraphSwitch 0.18s cubic-bezier(0.32, 0.72, 0, 1);
   }
 
+  .goal-card-band {
+    padding-top: 1rem;
+    padding-bottom: 1rem;
+    transition:
+      padding-top 220ms cubic-bezier(0.32, 0.72, 0, 1),
+      padding-bottom 220ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  .goal-card-band[data-exiting='true'] {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
   .goal-card-collapse {
     display: grid;
     grid-template-rows: 1fr;
