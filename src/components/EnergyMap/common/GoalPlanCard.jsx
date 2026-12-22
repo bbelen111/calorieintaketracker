@@ -228,7 +228,7 @@ const GoalCapReadout = ({
       {hasCalories ? (
         <>
           <p className="text-xs font-bold uppercase tracking-wider opacity-80">
-            Today&apos;s goal calories
+            Today&apos;s goal
           </p>
           <div
             data-testid="goal-plan-calories"
@@ -252,7 +252,7 @@ const GoalCapReadout = ({
           {subtitleText && (
             <p
               data-testid="goal-plan-subtitle"
-              className="mt-1 text-base font-medium opacity-85 tabular-nums truncate"
+              className="mt-1 text-sm font-medium opacity-85 tabular-nums truncate"
             >
               {subtitleText}
             </p>
@@ -1028,7 +1028,7 @@ export const GoalPlanCard = ({
             <div className="flex min-w-0 items-center gap-1.5">
               {GoalIcon && (
                 <GoalIcon
-                  size={17}
+                  size={19}
                   className={`shrink-0 ${
                     isSurfaceNative
                       ? goalConfig.color.replace('bg-', 'text-')
@@ -1037,7 +1037,7 @@ export const GoalPlanCard = ({
                   aria-hidden="true"
                 />
               )}
-              <span className="truncate text-base font-bold tracking-tight">
+              <span className="truncate text-lg font-bold tracking-tight">
                 {goalConfig.label}
               </span>
               {isGoalState && model.dayInGoal != null && (
@@ -1047,7 +1047,7 @@ export const GoalPlanCard = ({
                   </span>
                   <span
                     data-testid="goal-plan-day-badge"
-                    className="shrink-0 text-sm font-medium opacity-80 tabular-nums"
+                    className="shrink-0 text-base font-medium opacity-80 tabular-nums"
                   >
                     Day {model.dayInGoal}
                   </span>
@@ -1055,18 +1055,18 @@ export const GoalPlanCard = ({
               )}
             </div>
 
-            <div className="flex shrink-0 items-center gap-1">
+            <div className="flex shrink-0 items-center gap-1.5">
               {!isGoalState ? (
                 <button
                   type="button"
                   onClick={onOpenActivePhase}
                   data-testid="goal-plan-lock-badge"
                   aria-label="Set by your phase. Open phase"
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors pressable-inline focus-ring ${capActionClass}`}
+                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-semibold transition-colors pressable-inline focus-ring ${capActionClass}`}
                 >
-                  <Lock size={12} aria-hidden="true" />
+                  <Lock size={14} aria-hidden="true" />
                   <span>Open phase</span>
-                  <ChevronRight size={13} aria-hidden="true" />
+                  <ChevronRight size={15} aria-hidden="true" />
                 </button>
               ) : isGoalLocked ? (
                 <button
@@ -1074,9 +1074,9 @@ export const GoalPlanCard = ({
                   disabled
                   data-testid="goal-plan-lock-badge"
                   aria-label="Set by your phase"
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold cursor-default opacity-75 ${capActionClass}`}
+                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-semibold cursor-default opacity-75 ${capActionClass}`}
                 >
-                  <Lock size={12} aria-hidden="true" />
+                  <Lock size={14} aria-hidden="true" />
                   <span>Phase</span>
                 </button>
               ) : (
@@ -1085,10 +1085,10 @@ export const GoalPlanCard = ({
                     type="button"
                     onClick={onGoalClick}
                     aria-label="Change goal"
-                    className={`inline-flex items-center gap-0.5 rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors pressable-inline focus-ring ${capActionClass}`}
+                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-semibold transition-colors pressable-inline focus-ring ${capActionClass}`}
                   >
                     <span>Change goal</span>
-                    <ChevronRight size={13} aria-hidden="true" />
+                    <ChevronRight size={15} aria-hidden="true" />
                   </button>
                 )
               )}
@@ -1097,13 +1097,13 @@ export const GoalPlanCard = ({
                   type="button"
                   onClick={onOpenGoalInfo}
                   aria-label="About goals"
-                  className={`-m-1 p-1.5 rounded-full transition-opacity pressable-inline focus-ring ${
+                  className={`-m-1.5 p-2 rounded-full transition-opacity pressable-inline focus-ring ${
                     isSurfaceNative
                       ? 'text-muted md:hover:text-foreground'
                       : 'text-current opacity-75 md:hover:opacity-100'
                   }`}
                 >
-                  <Info size={18} />
+                  <Info size={20} />
                 </button>
               )}
             </div>

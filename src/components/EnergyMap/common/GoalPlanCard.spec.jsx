@@ -727,7 +727,7 @@ describe('GoalPlanCard', () => {
     expect(screen.getByTestId('goal-plan-calories')).toHaveTextContent(
       '2,080kcal'
     );
-    expect(screen.getByText("Today's goal calories")).toBeInTheDocument();
+    expect(screen.getByText("Today's goal")).toBeInTheDocument();
     expect(screen.getByTestId('goal-plan-subtitle')).toHaveTextContent(
       '-500 from 2,580 TDEE'
     );

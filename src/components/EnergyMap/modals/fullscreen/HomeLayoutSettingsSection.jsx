@@ -383,7 +383,7 @@ export const HomeLayoutSettingsSection = ({
           >
             <div className="min-w-0">
               <p className="text-[10px] font-bold uppercase tracking-wider opacity-80">
-                Today&apos;s goal calories
+                Today&apos;s goal
               </p>
               <p className="mt-0.5 flex items-baseline gap-1 tabular-nums">
                 <span className="text-2xl font-black leading-none">
