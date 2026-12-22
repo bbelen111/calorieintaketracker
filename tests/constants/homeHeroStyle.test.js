@@ -21,7 +21,7 @@ import { withWindowStorage } from '../helpers/capacitorShims.js';
 
 const PROFILE_KEY = 'energyMapData_profile';
 
-test('homeHeroStyle option set has unique keys, labels, and defaults to dissolve', () => {
+test('homeHeroStyle option set has unique keys, labels, and defaults to wash', () => {
   const keys = HOME_HERO_STYLE_OPTIONS.map((option) => option.key);
   assert.deepEqual(keys, ['dissolve', 'arch', 'wash']);
   assert.equal(new Set(keys).size, keys.length);
@@ -29,7 +29,7 @@ test('homeHeroStyle option set has unique keys, labels, and defaults to dissolve
     assert.ok(option.label.length > 0, `${option.key} has a label`);
   }
   assert.ok(keys.includes(DEFAULT_HOME_HERO_STYLE_KEY));
-  assert.equal(DEFAULT_HOME_HERO_STYLE_KEY, 'dissolve');
+  assert.equal(DEFAULT_HOME_HERO_STYLE_KEY, 'wash');
 });
 
 test('normalizeHomeHeroStyleKey trims/lowercases valid keys and defaults invalid inputs', () => {
@@ -47,7 +47,7 @@ test('isSurfaceNativeHomeHeroStyle identifies wash only', () => {
   assert.equal(isSurfaceNativeHomeHeroStyle(' WASH '), true);
   assert.equal(isSurfaceNativeHomeHeroStyle('dissolve'), false);
   assert.equal(isSurfaceNativeHomeHeroStyle('arch'), false);
-  assert.equal(isSurfaceNativeHomeHeroStyle(undefined), false);
+  assert.equal(isSurfaceNativeHomeHeroStyle(undefined), true);
 });
 
 test('resolveGoalCapTokenVars maps known goal colors and falls back safely', () => {
@@ -77,7 +77,7 @@ const clearDexieHistory = async () => {
   );
 };
 
-test('storage defaults include homeHeroStyle at dissolve', () => {
+test('storage defaults include homeHeroStyle at wash', () => {
   const defaults = getDefaultEnergyMapData();
   assert.equal(defaults.homeHeroStyle, DEFAULT_HOME_HERO_STYLE_KEY);
 });
@@ -94,9 +94,9 @@ test('loadEnergyMapData preserves saved homeHeroStyle values, sanitizes corrupt 
 
     await Preferences.set({
       key: PROFILE_KEY,
-      value: JSON.stringify({ homeHeroStyle: 'wash' }),
+      value: JSON.stringify({ homeHeroStyle: 'dissolve' }),
     });
-    assert.equal((await loadEnergyMapData()).homeHeroStyle, 'wash');
+    assert.equal((await loadEnergyMapData()).homeHeroStyle, 'dissolve');
 
     await Preferences.set({
       key: PROFILE_KEY,

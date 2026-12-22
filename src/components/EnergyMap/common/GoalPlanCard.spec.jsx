@@ -77,7 +77,7 @@ describe('GoalPlanCard', () => {
 
     const card = screen.getByTestId('goal-plan-card');
     expect(card).toHaveAttribute('data-state', 'goal');
-    expect(card).toHaveAttribute('data-hero-style', 'dissolve');
+    expect(card).toHaveAttribute('data-hero-style', 'wash');
     expect(card).toHaveTextContent('Moderate Cut');
     expect(screen.getByTestId('goal-plan-day-badge')).toHaveTextContent(
       'Day 23'
@@ -1342,7 +1342,7 @@ describe('GoalPlanCard', () => {
         heroStyle="invalid-style"
       />
     );
-    expect(card).toHaveAttribute('data-hero-style', 'dissolve');
+    expect(card).toHaveAttribute('data-hero-style', 'wash');
   });
 
   it('omits the top divider on Today’s Activity Burn directly under straddling tiles when no goal details exist', () => {

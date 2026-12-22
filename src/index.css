@@ -326,8 +326,8 @@
       rgb(var(--surface)) 76%,
       rgb(var(--surface-highlight))
     );
-    --hero-wash-alpha-strong: 0.44;
-    --hero-wash-alpha-mid: 0.18;
+    --hero-wash-alpha-strong: 0.54;
+    --hero-wash-alpha-mid: 0.24;
   }
 
   /* Light Theme */
@@ -380,8 +380,8 @@
     --on-goal-purple: 255 255 255;
     --on-goal-orange: 255 255 255;
     --hero-tile-opaque: rgb(var(--surface));
-    --hero-wash-alpha-strong: 0.34;
-    --hero-wash-alpha-mid: 0.14;
+    --hero-wash-alpha-strong: 0.44;
+    --hero-wash-alpha-mid: 0.2;
   }
 
   /* AMOLED Dark Theme (True Black) */
@@ -431,8 +431,8 @@
       rgb(var(--surface)) 76%,
       rgb(var(--surface-highlight))
     );
-    --hero-wash-alpha-strong: 0.44;
-    --hero-wash-alpha-mid: 0.18;
+    --hero-wash-alpha-strong: 0.54;
+    --hero-wash-alpha-mid: 0.24;
   }
 
   /* Forest Theme — deep evergreen surfaces with crisp botanical accents */
@@ -481,8 +481,8 @@
       rgb(var(--surface)) 76%,
       rgb(var(--surface-highlight))
     );
-    --hero-wash-alpha-strong: 0.44;
-    --hero-wash-alpha-mid: 0.18;
+    --hero-wash-alpha-strong: 0.54;
+    --hero-wash-alpha-mid: 0.24;
   }
 
   /* Dawn Theme — warm paper surfaces with earthy, high-contrast accents */
@@ -534,8 +534,8 @@
     --on-goal-purple: 255 255 255;
     --on-goal-orange: 255 255 255;
     --hero-tile-opaque: rgb(var(--surface));
-    --hero-wash-alpha-strong: 0.34;
-    --hero-wash-alpha-mid: 0.14;
+    --hero-wash-alpha-strong: 0.44;
+    --hero-wash-alpha-mid: 0.2;
   }
 
   /* Dusk Theme — plum shadows with ember highlights for a softer night mode */
@@ -584,8 +584,8 @@
       rgb(var(--surface)) 76%,
       rgb(var(--surface-highlight))
     );
-    --hero-wash-alpha-strong: 0.44;
-    --hero-wash-alpha-mid: 0.18;
+    --hero-wash-alpha-strong: 0.54;
+    --hero-wash-alpha-mid: 0.24;
   }
 
   /* Midnight Theme — near-black navy with clear arctic-blue instrumentation */
@@ -634,8 +634,8 @@
       rgb(var(--surface)) 76%,
       rgb(var(--surface-highlight))
     );
-    --hero-wash-alpha-strong: 0.44;
-    --hero-wash-alpha-mid: 0.18;
+    --hero-wash-alpha-strong: 0.54;
+    --hero-wash-alpha-mid: 0.24;
   }
 
   /* Status bar vignette - gradient overlay at top of screen */

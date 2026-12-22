@@ -265,7 +265,7 @@ const HomeHeroStyleSwatch = ({ styleKey }) => (
         className="absolute inset-0"
         style={{
           backgroundImage:
-            'radial-gradient(125% 115% at 20% 0%, rgb(var(--accent-blue) / 0.58) 0%, rgb(var(--accent-blue) / 0.2) 55%, transparent 86%)',
+            'radial-gradient(125% 115% at 20% 0%, rgb(var(--accent-blue) / 0.68) 0%, rgb(var(--accent-blue) / 0.26) 55%, transparent 86%)',
         }}
       />
     )}

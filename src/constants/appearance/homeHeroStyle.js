@@ -3,9 +3,9 @@
 // Controls how the colored goal cap meets the card body on Home (and in the
 // Settings -> Home & Tips live preview):
 //
-//   - 'dissolve' (default): solid goal cap with a tight fade into the surface
+//   - 'dissolve': solid goal cap with a tight fade into the surface
 //   - 'arch': solid goal cap ending in a subtle concave SVG curve
-//   - 'wash': strong atmospheric radial glow over the native card surface
+//   - 'wash' (default): strong atmospheric radial glow over the native card surface
 
 export const HOME_HERO_STYLE_OPTIONS = [
   { key: 'dissolve', label: 'Dissolve' },
@@ -13,7 +13,7 @@ export const HOME_HERO_STYLE_OPTIONS = [
   { key: 'wash', label: 'Wash' },
 ];
 
-export const DEFAULT_HOME_HERO_STYLE_KEY = 'dissolve';
+export const DEFAULT_HOME_HERO_STYLE_KEY = 'wash';
 
 export const normalizeHomeHeroStyleKey = (value) => {
   const key = String(value ?? '')
