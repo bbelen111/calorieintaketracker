@@ -321,6 +321,7 @@ const Adherence = ({ ledger }) => (
     <DayBalanceStrip
       days={ledger.days}
       variant="flat"
+      colorMode="adherence"
       heightClass="h-2.5"
       testId="goal-plan-strip"
       ariaLabel={`${ledger.loggedDays} of ${ledger.windowDays} recent days logged`}

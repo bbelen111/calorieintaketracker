@@ -792,6 +792,9 @@ export const buildDayLedgerCardSummary = ({
     loggedDays: 0,
     judgedDays: 0,
     onTargetDays: 0,
+    deficitDays: 0,
+    surplusDays: 0,
+    maintenanceDays: 0,
     avgBalance7: null,
     avgBalance14: null,
     yesterday: null,
@@ -799,6 +802,8 @@ export const buildDayLedgerCardSummary = ({
     yesterdayPreview: null,
     streak: 0,
     streakGoal: null,
+    balanceStreak: 0,
+    balanceStreakKind: null,
     tolerance,
   };
   if (!normalizedToday) {
@@ -836,6 +841,19 @@ export const buildDayLedgerCardSummary = ({
   const logged = days.filter((day) => day.balance !== null);
   const judged = logged.filter((day) => day.deviation !== null);
 
+  let deficitDays = 0;
+  let surplusDays = 0;
+  let maintenanceDays = 0;
+  for (const day of days) {
+    if (day.kind === 'deficit') {
+      deficitDays += 1;
+    } else if (day.kind === 'surplus') {
+      surplusDays += 1;
+    } else if (day.kind === 'maintenance') {
+      maintenanceDays += 1;
+    }
+  }
+
   let streak = 0;
   const streakGoal = currentGoal ?? days.at(-1)?.goal ?? null;
   for (let index = days.length - 1; index >= 0; index -= 1) {
@@ -846,6 +864,17 @@ export const buildDayLedgerCardSummary = ({
     streak += 1;
   }
 
+  let balanceStreak = 0;
+  const lastKind = days.at(-1)?.kind ?? null;
+  if (lastKind) {
+    for (let index = days.length - 1; index >= 0; index -= 1) {
+      if (days[index].kind !== lastKind) {
+        break;
+      }
+      balanceStreak += 1;
+    }
+  }
+
   const lastDay = days.at(-1);
   return {
     ...empty,
@@ -853,6 +882,9 @@ export const buildDayLedgerCardSummary = ({
     loggedDays: logged.length,
     judgedDays: judged.length,
     onTargetDays: judged.filter((day) => day.onTarget).length,
+    deficitDays,
+    surplusDays,
+    maintenanceDays,
     avgBalance7: averageBalance(
       days
         .slice(-DAY_LEDGER_CARD_SHORT_AVG_DAYS)
@@ -864,6 +896,8 @@ export const buildDayLedgerCardSummary = ({
     yesterdayPreview: buildDaySnapshotPreview(source[yesterdayKey]),
     streak,
     streakGoal: streak > 0 ? streakGoal : null,
+    balanceStreak,
+    balanceStreakKind: balanceStreak > 0 ? lastKind : null,
   };
 };
 

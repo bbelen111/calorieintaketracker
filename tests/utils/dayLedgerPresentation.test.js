@@ -1107,6 +1107,51 @@ test('buildDayLedgerCardSummary: streak = consecutive on-target days under the c
   );
 });
 
+test('buildDayLedgerCardSummary: balance counts and balance-kind streak over finished window', () => {
+  const summary = buildDayLedgerCardSummary({
+    snapshots: {
+      '2026-03-19': logged('2026-03-19', -200), // surplus
+      '2026-03-18': logged('2026-03-18', -150), // surplus
+      '2026-03-17': logged('2026-03-17', 0), // maintenance
+      '2026-03-16': logged('2026-03-16', 300), // deficit
+      '2026-03-15': logged('2026-03-15', 400), // deficit
+      [TODAY]: logged(TODAY, 900), // today excluded
+    },
+    todayKey: TODAY,
+  });
+  assert.equal(summary.deficitDays, 2);
+  assert.equal(summary.surplusDays, 2);
+  assert.equal(summary.maintenanceDays, 1);
+  assert.equal(summary.balanceStreak, 2);
+  assert.equal(summary.balanceStreakKind, 'surplus');
+
+  // Unlogged yesterday breaks the balance streak to 0 / null.
+  const noYesterday = buildDayLedgerCardSummary({
+    snapshots: {
+      '2026-03-18': logged('2026-03-18', 300),
+      '2026-03-17': logged('2026-03-17', 300),
+      [TODAY]: logged(TODAY, 300),
+    },
+    todayKey: TODAY,
+  });
+  assert.equal(noYesterday.deficitDays, 2);
+  assert.equal(noYesterday.surplusDays, 0);
+  assert.equal(noYesterday.maintenanceDays, 0);
+  assert.equal(noYesterday.balanceStreak, 0);
+  assert.equal(noYesterday.balanceStreakKind, null);
+
+  // Gap inside the run ends the balance streak at the gap.
+  const gapped = buildDayLedgerCardSummary({
+    snapshots: {
+      '2026-03-19': logged('2026-03-19', 300),
+      '2026-03-17': logged('2026-03-17', 300),
+    },
+    todayKey: TODAY,
+  });
+  assert.equal(gapped.balanceStreak, 1);
+  assert.equal(gapped.balanceStreakKind, 'deficit');
+});
+
 test("buildDaySnapshotPreview: exposes the day's target and its deviation", () => {
   const preview = buildDaySnapshotPreview(
     makeSnapshot({ deficit: 340, goalTarget: 300, goalAtSnapshot: 'cutting' })

@@ -15,11 +15,15 @@ const getStripBarHeightPercent = (balance) => {
 
 /**
  * One bar per finished day from `buildDayLedgerCardSummary(...).days`:
- * coloured by balance kind (the ledger calendar's colours), sized by distance
- * from maintenance, dimmed when the day missed its target. An unlogged day is
- * a thin grey stub - a gap, never a zero bar. Both the Logbook's Daily Ledger
- * card and the Home goal card use `variant="flat"`: equal-height blocks, colour
- * and dimming only, unlogged days a grey block.
+ * sized by distance from maintenance (or equal-height blocks with
+ * `variant="flat"`). An unlogged day is a thin grey stub (or grey block in
+ * `flat` mode) - a gap, never a zero bar.
+ *
+ * `colorMode`:
+ * - `'balance'` (default): coloured by balance direction (the ledger
+ *   calendar's red/green/slate colours) at full opacity.
+ * - `'adherence'`: coloured by target adherence (green on target, orange off
+ *   target, slate when logged with no recorded target) at full opacity.
  */
 export const DayBalanceStrip = ({
   days,
@@ -28,6 +32,7 @@ export const DayBalanceStrip = ({
   heightClass = 'h-9',
   getDayTitle,
   variant = 'bars',
+  colorMode = 'balance',
 }) => (
   <div
     role="img"
@@ -39,6 +44,26 @@ export const DayBalanceStrip = ({
   >
     {days.map((day) => {
       const meta = day.kind ? DAY_LEDGER_BALANCE_META[day.kind] : null;
+      let colorClass = null;
+      let adherenceAttr;
+      let balanceKindAttr;
+      if (meta) {
+        if (colorMode === 'adherence') {
+          if (day.deviation === null) {
+            colorClass = 'bg-accent-slate';
+            adherenceAttr = 'unjudged';
+          } else if (day.onTarget) {
+            colorClass = 'bg-accent-green';
+            adherenceAttr = 'on-target';
+          } else {
+            colorClass = 'bg-accent-orange';
+            adherenceAttr = 'off-target';
+          }
+        } else {
+          colorClass = meta.dotClass;
+          balanceKindAttr = day.kind;
+        }
+      }
       return (
         <div
           key={day.date}
@@ -48,11 +73,9 @@ export const DayBalanceStrip = ({
           {meta ? (
             <div
               data-on-target={day.onTarget ? 'true' : 'false'}
-              className={`w-full rounded-sm ${meta.dotClass} ${
-                day.deviation === null || day.onTarget
-                  ? 'opacity-100'
-                  : 'opacity-50'
-              }`}
+              data-adherence={adherenceAttr}
+              data-balance-kind={balanceKindAttr}
+              className={`w-full rounded-sm ${colorClass}`}
               style={{
                 height:
                   variant === 'flat'

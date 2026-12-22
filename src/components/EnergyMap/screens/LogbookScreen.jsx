@@ -10,7 +10,6 @@ import {
   Target,
   Play,
   Archive,
-  Flame,
 } from 'lucide-react';
 import { goals } from '../../../constants/goals/goals';
 import { useUnits } from '../../../hooks/useUnits';
@@ -232,18 +231,26 @@ const LedgerHeadline = ({ value, singular }) => (
   </span>
 );
 
+const BALANCE_BREAKDOWN_ORDER = [
+  { kind: 'deficit', key: 'deficitDays', shortLabel: 'deficit' },
+  { kind: 'surplus', key: 'surplusDays', shortLabel: 'surplus' },
+  { kind: 'maintenance', key: 'maintenanceDays', shortLabel: 'maint' },
+];
+
+const BALANCE_SHORT_LABEL = Object.fromEntries(
+  BALANCE_BREAKDOWN_ORDER.map(({ kind, shortLabel }) => [kind, shortLabel])
+);
+
 /**
  * Logbook entry point to the Daily Ledger: a live preview of the last two
- * weeks (one bar per finished day, coloured by balance kind exactly like the
- * ledger's calendar and sized by how far the day landed from maintenance;
- * bars that missed their goal target dim), how many of those days were on
- * target, the goal streak, symmetric 7/14-day average balance split, and an
- * independently tappable docked Yesterday section showing finalized TDEE,
+ * weeks (equal-height blocks per finished day, coloured by balance kind at
+ * full opacity to match the ledger's calendar), a dot-coded count breakdown
+ * with a balance-kind run pill, symmetric 7/14-day average balance split, and
+ * an independently tappable docked Yesterday section showing finalized TDEE,
  * intake, balance, verdict, and mini TDEE composition bar.
  */
 const DayLedgerCard = memo(function DayLedgerCard({
   dailySnapshots,
-  selectedGoal,
   tolerance,
   onOpen,
   onOpenDayDetail,
@@ -260,10 +267,9 @@ const DayLedgerCard = memo(function DayLedgerCard({
     () =>
       buildDayLedgerCardSummary({
         snapshots: dailySnapshots,
-        currentGoal: selectedGoal,
         tolerance,
       }),
-    [dailySnapshots, selectedGoal, tolerance]
+    [dailySnapshots, tolerance]
   );
   const {
     trackedDays,
@@ -271,13 +277,25 @@ const DayLedgerCard = memo(function DayLedgerCard({
     days,
     yesterdayKey,
     yesterdayPreview,
-    streak,
-    judgedDays,
-    onTargetDays,
+    deficitDays,
+    surplusDays,
+    maintenanceDays,
+    balanceStreak,
+    balanceStreakKind,
     avgBalance7,
     avgBalance14,
   } = summary;
   const hasData = trackedDays > 0;
+  const breakdownCounts = { deficitDays, surplusDays, maintenanceDays };
+  const nonZeroBreakdown = BALANCE_BREAKDOWN_ORDER.filter(
+    ({ key }) => breakdownCounts[key] > 0
+  );
+  const balanceStreakMeta = balanceStreakKind
+    ? (DAY_LEDGER_BALANCE_META[balanceStreakKind] ?? null)
+    : null;
+  const balanceStreakLabel = balanceStreakKind
+    ? (BALANCE_SHORT_LABEL[balanceStreakKind] ?? null)
+    : null;
 
   const subtitle = firstLoggedDate
     ? `Tracking since ${formatSinceDate(firstLoggedDate)}`
@@ -382,24 +400,47 @@ const DayLedgerCard = memo(function DayLedgerCard({
             <>
               <div className="mt-4">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                  <span className="text-xs text-muted">
-                    {judgedDays > 0
-                      ? `${onTargetDays} of ${judgedDays} logged ${
-                          judgedDays === 1 ? 'day' : 'days'
-                        } on target`
-                      : `Last ${summary.windowDays} days`}
-                  </span>
-                  {streak >= 2 && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-accent-orange/40 bg-accent-orange/15 px-2 py-0.5 text-[11px] font-semibold text-accent-orange">
-                      <Flame size={12} />
-                      {streak}-day {goals[summary.streakGoal]?.label ?? 'goal'}{' '}
-                      streak
+                  {nonZeroBreakdown.length > 0 ? (
+                    <span
+                      data-testid="day-ledger-balance-breakdown"
+                      className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted"
+                    >
+                      {nonZeroBreakdown.map(({ kind, key, shortLabel }) => {
+                        const meta = DAY_LEDGER_BALANCE_META[kind];
+                        return (
+                          <span
+                            key={kind}
+                            className="inline-flex items-center gap-1"
+                          >
+                            <span
+                              aria-hidden="true"
+                              className={`h-2 w-2 rounded-xs ${meta.dotClass}`}
+                            />
+                            {breakdownCounts[key]} {shortLabel}
+                          </span>
+                        );
+                      })}
+                    </span>
+                  ) : (
+                    <span className="text-xs text-muted">
+                      Last {summary.windowDays} days
                     </span>
                   )}
+                  {balanceStreak >= 2 &&
+                    balanceStreakMeta &&
+                    balanceStreakLabel && (
+                      <span
+                        data-testid="day-ledger-balance-streak"
+                        className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${balanceStreakMeta.cellClass} ${balanceStreakMeta.textClass}`}
+                      >
+                        {balanceStreak}-day {balanceStreakLabel}
+                      </span>
+                    )}
                 </div>
                 <DayBalanceStrip
                   days={days}
                   variant="flat"
+                  colorMode="balance"
                   heightClass="h-2.5"
                   ariaLabel={`${summary.loggedDays} of ${summary.windowDays} recent days logged`}
                   testId="day-ledger-strip"
@@ -587,7 +628,6 @@ const LogbookBody = memo(function LogbookBody({
       weightEntries: state.weightEntries ?? [],
       nutritionData: state.nutritionData ?? {},
       dailySnapshots: state.userData?.dailySnapshots ?? {},
-      selectedGoal: state.selectedGoal,
       onTargetToleranceKcal: state.userData?.onTargetToleranceKcal,
     }),
     shallow
@@ -692,7 +732,6 @@ const LogbookBody = memo(function LogbookBody({
       {/* Daily Ledger entry card */}
       <DayLedgerCard
         dailySnapshots={store.dailySnapshots}
-        selectedGoal={store.selectedGoal}
         tolerance={normalizeOnTargetTolerance(store.onTargetToleranceKcal)}
         onOpen={onOpenDayLedger}
         onOpenDayDetail={onOpenDayDetail}

@@ -172,6 +172,48 @@ describe('GoalPlanCard', () => {
     expect(projection.querySelector('svg')).toBeNull();
   });
 
+  it('goal state: adherence strip colors on-target green, off-target orange, unjudged slate, and unlogged grey', () => {
+    renderCard({
+      dailySnapshots: {
+        // On-target deficit day (default goal is cutting: target 300)
+        '2026-11-25': snapshot('2026-11-25', 320),
+        // Off-target surplus day
+        '2026-11-24': snapshot('2026-11-24', -200),
+        // Logged day with no recorded target or goal
+        '2026-11-23': {
+          ...snapshot('2026-11-23', 100),
+          goalAtSnapshot: undefined,
+          goalTarget: undefined,
+        },
+        // 2026-11-22 left unlogged
+      },
+    });
+
+    const strip = screen.getByTestId('goal-plan-strip');
+    const onTargetBars = strip.querySelectorAll('[data-adherence="on-target"]');
+    const offTargetBars = strip.querySelectorAll(
+      '[data-adherence="off-target"]'
+    );
+    const unjudgedBars = strip.querySelectorAll('[data-adherence="unjudged"]');
+    const unloggedBars = strip.querySelectorAll('[data-logged="false"]');
+
+    expect(onTargetBars).toHaveLength(1);
+    expect(onTargetBars[0]).toHaveClass('bg-accent-green');
+    expect(onTargetBars[0]).not.toHaveClass('opacity-50');
+
+    expect(offTargetBars).toHaveLength(1);
+    expect(offTargetBars[0]).toHaveClass('bg-accent-orange');
+    expect(offTargetBars[0]).not.toHaveClass('bg-accent-green');
+    expect(offTargetBars[0]).not.toHaveClass('opacity-50');
+
+    expect(unjudgedBars).toHaveLength(1);
+    expect(unjudgedBars[0]).toHaveClass('bg-accent-slate');
+    expect(unjudgedBars[0]).not.toHaveClass('opacity-50');
+
+    expect(unloggedBars).toHaveLength(4);
+    expect(unloggedBars[0]).toHaveClass('bg-border/60');
+  });
+
   it('goal state: a long verdict is shortened to keep the line short', () => {
     renderCard({
       weightEntries: [

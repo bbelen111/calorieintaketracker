@@ -147,10 +147,13 @@ describe('LogbookScreen Daily Ledger card', () => {
     expect(strip.querySelectorAll('[data-on-target]')[0]).toHaveStyle({
       height: '100%',
     });
-    expect(
-      screen.getByText('3 of 3 logged days on target')
-    ).toBeInTheDocument();
-    expect(screen.getByText(/3-day Moderate Cut\s+streak/)).toBeInTheDocument();
+    const breakdown = screen.getByTestId('day-ledger-balance-breakdown');
+    expect(breakdown).toHaveTextContent('3 deficit');
+    expect(breakdown).not.toHaveTextContent('surplus');
+    expect(breakdown).not.toHaveTextContent('maint');
+    const balanceStreak = screen.getByTestId('day-ledger-balance-streak');
+    expect(balanceStreak).toHaveTextContent('3-day deficit');
+    expect(balanceStreak).toHaveClass('text-accent-red');
 
     // Average balance split: symmetric 7-day / 14-day CardStatMetric columns.
     expect(screen.getByText('7-day avg balance')).toBeInTheDocument();
@@ -192,18 +195,42 @@ describe('LogbookScreen Daily Ledger card', () => {
     expect(within(yesterdayBtn).queryByText(/target -300/)).toBeNull();
   });
 
-  it('flags a day that missed its target and dims its bar', () => {
+  it('flags a day that missed its target in Yesterday while keeping its balance bar at full opacity', () => {
     const y = yesterdayKey();
     seed({ [y]: makeSnapshot(y, 700) }); // +400 vs target -> -400 display deviation
     renderScreen();
 
     expect(screen.getByText('-400 vs target')).toBeInTheDocument();
-    expect(screen.queryByText(/-day Moderate Cut/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('day-ledger-balance-streak')
+    ).not.toBeInTheDocument();
     const bars = screen
       .getByTestId('day-ledger-strip')
-      .querySelectorAll('[data-on-target]');
+      .querySelectorAll('[data-balance-kind]');
     expect(bars).toHaveLength(1);
+    expect(bars[0]).toHaveAttribute('data-balance-kind', 'deficit');
     expect(bars[0]).toHaveAttribute('data-on-target', 'false');
+    expect(bars[0]).toHaveClass('bg-accent-red');
+    expect(bars[0]).not.toHaveClass('opacity-50');
+  });
+
+  it('shows non-zero mixed balance counts and a surplus run pill', () => {
+    const y = yesterdayKey();
+    seed({
+      [y]: makeSnapshot(y, -200), // surplus
+      [addDays(y, -1)]: makeSnapshot(addDays(y, -1), -150), // surplus
+      [addDays(y, -2)]: makeSnapshot(addDays(y, -2), 0), // maintenance
+      [addDays(y, -3)]: makeSnapshot(addDays(y, -3), 350), // deficit
+    });
+    renderScreen();
+
+    const breakdown = screen.getByTestId('day-ledger-balance-breakdown');
+    expect(breakdown).toHaveTextContent('1 deficit');
+    expect(breakdown).toHaveTextContent('2 surplus');
+    expect(breakdown).toHaveTextContent('1 maint');
+    const balanceStreak = screen.getByTestId('day-ledger-balance-streak');
+    expect(balanceStreak).toHaveTextContent('2-day surplus');
+    expect(balanceStreak).toHaveClass('text-accent-green');
   });
 
   it('shows positive balances and deviations for surplus days', () => {
