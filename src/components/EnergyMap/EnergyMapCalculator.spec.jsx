@@ -1838,7 +1838,10 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     });
 
     await tapTab(user, 'Logbook');
-    const phaseCard = await screen.findByRole('button', {
+    const logbookSlide = screen
+      .getByRole('heading', { name: 'Logbook', level: 1 })
+      .closest('.carousel-slide');
+    const phaseCard = await within(logbookSlide).findByRole('button', {
       name: /Spring Cut/,
     });
     await user.click(phaseCard);
@@ -1861,7 +1864,9 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     ).toBeInTheDocument();
 
     // Re-open phase detail and return via Android hardware back
-    await user.click(await screen.findByRole('button', { name: /Spring Cut/ }));
+    await user.click(
+      await within(logbookSlide).findByRole('button', { name: /Spring Cut/ })
+    );
     expect(await screen.findByText('Daily Log Calendar')).toBeInTheDocument();
 
     let handler;
@@ -2215,7 +2220,12 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     });
 
     await tapTab(user, 'Logbook');
-    await user.click(await screen.findByRole('button', { name: /Winter Cut/ }));
+    const logbookSlide = screen
+      .getByRole('heading', { name: 'Logbook', level: 1 })
+      .closest('.carousel-slide');
+    await user.click(
+      await within(logbookSlide).findByRole('button', { name: /Winter Cut/ })
+    );
     expect(await screen.findByText('Recent Logs')).toBeInTheDocument();
 
     // Open the daily log in edit mode via Recent Logs card

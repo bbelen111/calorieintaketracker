@@ -102,9 +102,17 @@ describe('GoalPlanCard', () => {
     expect(handlers.onStartPhase).toHaveBeenCalledTimes(1);
   });
 
-  it('goal state: no data hides the detail rows instead of showing hints', () => {
-    renderCard();
-    const card = screen.getByTestId('goal-plan-card');
+  it('goal state: fresh install always renders Goal Progress with onboarding copy and target footer', () => {
+    const onOpenDayLedger = vi.fn();
+    renderCard({ onOpenDayLedger });
+    const progressCard = screen.getByTestId('goal-plan-progress-card');
+    expect(progressCard).toBeInTheDocument();
+    expect(progressCard).toHaveTextContent('Goal Progress');
+    expect(progressCard).toHaveTextContent('Day 23 · Moderate Cut');
+    expect(screen.getByTestId('goal-plan-empty')).toHaveTextContent(
+      'Weigh in and log meals to track your weekly pace and 7-day target adherence.'
+    );
+    expect(screen.queryByTestId('goal-plan-details')).not.toBeInTheDocument();
     expect(screen.queryByTestId('goal-plan-adherence')).not.toBeInTheDocument();
     expect(screen.queryByTestId('goal-plan-strip')).not.toBeInTheDocument();
     expect(screen.queryByTestId('goal-plan-trend')).not.toBeInTheDocument();
@@ -112,20 +120,29 @@ describe('GoalPlanCard', () => {
       screen.queryByTestId('goal-plan-projection')
     ).not.toBeInTheDocument();
     expect(screen.queryByTestId('goal-plan-nudge')).not.toBeInTheDocument();
-    expect(card).not.toHaveTextContent('Log a few days');
-    expect(card).not.toHaveTextContent('weigh-in');
+    expect(screen.getByTestId('goal-plan-target-rate')).toHaveTextContent(
+      'Target -0.25-0.45 kg/wk'
+    );
     // The way forward stays.
     expect(
       screen.getByRole('button', { name: /Start a phase/ })
     ).toBeInTheDocument();
   });
 
-  it('goal state: the phase prompt can be turned off', () => {
-    renderCard({ showPhasePrompt: false });
-    expect(screen.queryByText('Give it an end date')).not.toBeInTheDocument();
+  it('goal state: the phase prompt can be turned off while keeping Goal Progress and View ledger', async () => {
+    const user = userEvent.setup();
+    const onOpenDayLedger = vi.fn();
+    renderCard({ showPhasePrompt: false, onOpenDayLedger });
+    expect(screen.getByTestId('goal-plan-progress-card')).toBeInTheDocument();
+    expect(screen.getByTestId('goal-plan-target-rate')).toHaveTextContent(
+      'Target -0.25-0.45 kg/wk'
+    );
     expect(
       screen.queryByRole('button', { name: /Start a phase/ })
     ).not.toBeInTheDocument();
+    const viewLedger = screen.getByRole('button', { name: /View ledger/ });
+    await user.click(viewLedger);
+    expect(onOpenDayLedger).toHaveBeenCalledTimes(1);
     // The goal controls stay.
     expect(
       screen.getByRole('button', { name: 'Change goal' })
@@ -153,23 +170,24 @@ describe('GoalPlanCard', () => {
       ],
     });
     expect(screen.getByTestId('goal-plan-strip')).toBeInTheDocument();
-    expect(screen.getByTestId('goal-plan-adherence')).toHaveTextContent(
-      '2 of 2 logged days on target'
-    );
-    expect(screen.getByTestId('goal-plan-adherence')).toHaveTextContent(
-      '2-day streak'
-    );
+    expect(screen.getByTestId('goal-plan-adherence')).toHaveTextContent('2/2');
+    expect(screen.getByTestId('goal-plan-adherence')).toHaveTextContent('2d');
     expect(screen.getByTestId('goal-plan-trend')).toHaveTextContent('-0.40');
     expect(screen.getByTestId('goal-plan-trend')).toHaveTextContent('On track');
     expect(screen.getByTestId('goal-plan-projection')).toHaveTextContent(
       /^~.+ in 4 wk$/
     );
-    // Trend and projection share one row, with no second icon.
-    const projection = screen.getByTestId('goal-plan-projection');
-    expect(projection.parentElement).toBe(
-      screen.getByTestId('goal-plan-trend').parentElement
+    // Goal Progress lives in its own sibling card outside the Today hero card.
+    const progressCard = screen.getByTestId('goal-plan-progress-card');
+    expect(screen.getByTestId('goal-plan-card').contains(progressCard)).toBe(
+      false
     );
-    expect(projection.querySelector('svg')).toBeNull();
+    expect(progressCard).toContainElement(
+      screen.getByTestId('goal-plan-details')
+    );
+    expect(
+      screen.getByTestId('goal-plan-projection').querySelector('svg')
+    ).toBeNull();
   });
 
   it('goal state: adherence strip colors on-target green, off-target orange, unjudged slate, and unlogged grey', () => {
@@ -437,7 +455,7 @@ describe('GoalPlanCard', () => {
     expect(handlers.onDismissGoalNudge).toHaveBeenCalledWith(null);
   });
 
-  it('phase state: the tile opens the breakdown and the header opens the phase', async () => {
+  it('phase state: the tile opens the breakdown and the header and phase card open the phase', async () => {
     const user = userEvent.setup();
     const handlers = renderCard({
       isGoalLocked: true,
@@ -452,6 +470,7 @@ describe('GoalPlanCard', () => {
     });
 
     const card = screen.getByTestId('goal-plan-card');
+    const progressCard = screen.getByTestId('goal-plan-progress-card');
     expect(card).toHaveAttribute('data-state', 'phase');
     expect(card).toHaveTextContent('Moderate Cut');
     // The phase's own smart delta, not the goal's nominal -300.
@@ -459,21 +478,30 @@ describe('GoalPlanCard', () => {
     expect(card).not.toHaveTextContent('Tap to change');
     expect(card).toHaveTextContent('Tap for breakdown');
     expect(screen.queryByTestId('goal-plan-day-badge')).not.toBeInTheDocument();
-    expect(card).toHaveTextContent('Summer Cut');
-    expect(card).toHaveTextContent('Day 18 of 56 · ends Jan 3');
+    // Phase details sit in Card 2, outside the Today hero card.
+    expect(card.contains(progressCard)).toBe(false);
+    expect(card).not.toHaveTextContent('Summer Cut');
+    expect(progressCard).toHaveAttribute('data-state', 'phase');
+    expect(progressCard).toHaveTextContent('Summer Cut');
+    expect(progressCard).toHaveTextContent('Day 18 of 56 · ends Jan 3');
     expect(screen.getByTestId('goal-plan-progress')).toHaveAttribute(
       'aria-valuenow',
       '32'
     );
     // No weigh-in or logged day in the phase yet: only the stored start.
     const startRow = screen.getByTestId('goal-plan-phase-start');
-    expect(startRow).toHaveTextContent(/Start: 80(\.0)? ?kg · Nov 9, 2026/);
-    expect(startRow).not.toHaveTextContent('Target');
-    expect(
-      screen.queryByTestId('goal-plan-phase-current')
-    ).not.toBeInTheDocument();
-    expect(card).not.toHaveTextContent('no weigh-in yet');
-    expect(screen.queryByTestId('goal-plan-adherence')).not.toBeInTheDocument();
+    expect(startRow).toHaveTextContent(/Start 80(\.0)? ?kg/);
+    expect(startRow).not.toHaveTextContent('Now');
+    expect(screen.getByTestId('goal-plan-phase-target')).toHaveTextContent(
+      'Since Nov 9'
+    );
+    expect(screen.getByTestId('goal-plan-phase-pace')).toHaveTextContent(
+      'No weigh-in yet'
+    );
+    expect(screen.getByTestId('goal-plan-adherence')).toHaveTextContent(
+      'No logs yet'
+    );
+    expect(screen.queryByTestId('goal-plan-strip')).not.toBeInTheDocument();
     expect(screen.getByTestId('goal-plan-lock-badge')).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Change goal' })
@@ -482,12 +510,19 @@ describe('GoalPlanCard', () => {
       screen.queryByRole('button', { name: /Start a phase/ })
     ).not.toBeInTheDocument();
 
-    // Header Open phase + big breakdown tile.
-    expect(screen.getAllByRole('button')).toHaveLength(2);
-    const phaseButton = screen.getByRole('button', { name: /Open phase/ });
+    // Header Open phase + big breakdown tile + standalone phase card.
+    expect(screen.getAllByRole('button')).toHaveLength(3);
+    const phaseButton = screen.getByRole('button', {
+      name: 'Set by your phase. Open phase',
+    });
     expect(phaseButton).toBeEnabled();
     await user.click(phaseButton);
     expect(handlers.onOpenActivePhase).toHaveBeenCalledTimes(1);
+    expect(handlers.onGoalClick).not.toHaveBeenCalled();
+    expect(handlers.onOpenBreakdown).not.toHaveBeenCalled();
+
+    await user.click(progressCard);
+    expect(handlers.onOpenActivePhase).toHaveBeenCalledTimes(2);
     expect(handlers.onGoalClick).not.toHaveBeenCalled();
     expect(handlers.onOpenBreakdown).not.toHaveBeenCalled();
 
@@ -519,16 +554,16 @@ describe('GoalPlanCard', () => {
       },
     });
     const startRow = screen.getByTestId('goal-plan-phase-start');
-    expect(startRow).toHaveTextContent(/Start: 80(\.0)? ?kg · Nov 24, 2026/);
-    expect(startRow).toHaveTextContent(/Target: 76(\.0)? ?kg/);
-    expect(startRow).toHaveTextContent('Target -0.70 kg/wk');
+    expect(startRow).toHaveTextContent(/Start 80(\.0)? ?kg/);
+    expect(startRow).toHaveTextContent(/Now 79(\.0)? ?kg \(-1\.0 ?kg\)/);
+    const targetRow = screen.getByTestId('goal-plan-phase-target');
+    expect(targetRow).toHaveTextContent(/Target 76(\.0)? ?kg · -0\.70 kg\/wk/);
     // One day of weigh-ins is a change, not yet a rate.
-    const currentRow = screen.getByTestId('goal-plan-phase-current');
-    expect(currentRow).toHaveTextContent(/Current: 79(\.0)? ?kg · -1\.0 ?kg/);
-    expect(currentRow).toHaveTextContent('Rate after 7 days');
-    expect(screen.getByTestId('goal-plan-adherence')).toHaveTextContent(
-      '1 of 2 logged days on target'
-    );
+    const paceCell = screen.getByTestId('goal-plan-phase-pace');
+    expect(paceCell).toHaveTextContent('Pending');
+    expect(paceCell).toHaveTextContent('Rate after 7 days');
+    expect(screen.getByTestId('goal-plan-adherence')).toHaveTextContent('1/2');
+    expect(screen.getByTestId('goal-plan-strip')).toBeInTheDocument();
   });
 
   it('phase state: the current rate is judged against the phase plan', () => {
@@ -551,8 +586,8 @@ describe('GoalPlanCard', () => {
         { date: '2026-11-26', weight: 79 },
       ],
     });
-    expect(screen.getByTestId('goal-plan-phase-current')).toHaveTextContent(
-      'Current -0.50 kg/wk · On track'
+    expect(screen.getByTestId('goal-plan-phase-pace')).toHaveTextContent(
+      '-0.50 kg/wkOn track'
     );
   });
 
@@ -572,38 +607,16 @@ describe('GoalPlanCard', () => {
         { date: '2026-11-26', weight: 74.1 },
       ],
     });
-    const startRow = screen.getByTestId('goal-plan-phase-start');
-    expect(startRow).toHaveTextContent('Target: 14.5% BF');
-    expect(startRow).toHaveTextContent('Target +0.25-0.45 kg/wk');
-    expect(screen.getByTestId('goal-plan-phase-current')).toHaveTextContent(
-      'Current +0.05 kg/wk · Off track'
+    const targetRow = screen.getByTestId('goal-plan-phase-target');
+    expect(targetRow).toHaveTextContent('Target 14.5% BF');
+    expect(targetRow).toHaveTextContent('+0.25-0.45 kg/wk');
+    expect(screen.getByTestId('goal-plan-phase-pace')).toHaveTextContent(
+      '+0.05 kg/wkOff track'
     );
   });
 
-  describe('phase facts layout', () => {
-    // jsdom lays nothing out: give the card a width, and each measured
-    // two-line candidate its own (widest first).
-    const stubWidths = (frame, candidates) => {
-      Object.defineProperty(window.HTMLElement.prototype, 'clientWidth', {
-        configurable: true,
-        get: () => frame,
-      });
-      Object.defineProperty(window.HTMLElement.prototype, 'scrollWidth', {
-        configurable: true,
-        get() {
-          const probe = this.parentElement;
-          return probe?.getAttribute('aria-hidden') === 'true'
-            ? candidates[[...probe.children].indexOf(this)]
-            : 0;
-        },
-      });
-    };
-    afterEach(() => {
-      delete window.HTMLElement.prototype.clientWidth;
-      delete window.HTMLElement.prototype.scrollWidth;
-    });
-
-    const renderPhase = () =>
+  describe('phase split card states', () => {
+    it('shows planned target weight and rate in the footer with no start date noise', () => {
       renderCard({
         isGoalLocked: true,
         activePhase: {
@@ -619,39 +632,133 @@ describe('GoalPlanCard', () => {
           { date: '2026-11-26', weight: 79 },
         ],
       });
-    const layout = () =>
-      screen.getByTestId('goal-plan-phase-facts').dataset.layout;
-    const row = (id) => screen.getByTestId(`goal-plan-phase-${id}`);
+      expect(screen.getByTestId('goal-plan-phase-split')).toBeInTheDocument();
+      expect(screen.getByTestId('goal-plan-phase-split')).not.toHaveClass(
+        'border-t'
+      );
+      expect(screen.getByTestId('goal-plan-phase-facts')).toBeInTheDocument();
+      expect(screen.getByTestId('goal-plan-phase-facts')).toHaveClass(
+        'border-t',
+        'border-border/50',
+        'pt-3'
+      );
+      expect(screen.getByTestId('goal-plan-phase-start')).toHaveTextContent(
+        /Start 80(\.0)? ?kg · Now 79(\.0)? ?kg \(-1\.0 ?kg\)/
+      );
+      expect(screen.getByTestId('goal-plan-phase-target')).toHaveTextContent(
+        /Target 76(\.0)? ?kg · -0\.51 kg\/wk/
+      );
+      expect(screen.getByTestId('goal-plan-phase-pace')).toHaveTextContent(
+        '-0.50 kg/wk'
+      );
+    });
 
-    it('keeps the two full lines while they fit', () => {
-      stubWidths(300, [300, 260]);
-      renderPhase();
-      expect(layout()).toBe('two-lines');
-      expect(row('start')).toHaveTextContent('Target -0.51 kg/wk');
-      expect(row('current')).toHaveTextContent('Current -0.50 kg/wk');
+    it('shows Upcoming with the start date before a phase begins', () => {
+      renderCard({
+        isGoalLocked: true,
+        activePhase: {
+          name: 'Winter Bulk',
+          goalType: 'bulking',
+          startDate: '2026-11-30',
+          endDate: '2027-02-01',
+          targetWeight: 82,
+          startingWeight: 76,
+        },
+      });
+      const paceCell = screen.getByTestId('goal-plan-phase-pace');
+      expect(paceCell).toHaveTextContent('Upcoming');
+      expect(paceCell).toHaveTextContent('Starts Nov 30');
+      expect(screen.getByTestId('goal-plan-progress-card')).toHaveTextContent(
+        'Starts in 4 days'
+      );
       expect(
-        screen.queryByTestId('goal-plan-phase-target')
+        screen.queryByTestId('goal-plan-progress')
       ).not.toBeInTheDocument();
     });
 
-    it('drops the repeated labels when that makes two lines fit', () => {
-      stubWidths(300, [320, 290]);
-      renderPhase();
-      expect(layout()).toBe('two-lines-tight');
-      expect(row('start')).toHaveTextContent('-0.51 kg/wk');
-      expect(row('start')).not.toHaveTextContent('Target -0.51');
-      expect(row('current')).toHaveTextContent('-0.50 kg/wk');
-      expect(row('current')).not.toHaveTextContent('Current -0.50');
+    it('falls back to a static card container when onOpenActivePhase is omitted', () => {
+      renderCard({
+        isGoalLocked: true,
+        onOpenActivePhase: undefined,
+        activePhase: {
+          name: 'Summer Cut',
+          startDate: '2026-11-09',
+          endDate: '2027-01-03',
+          startingWeight: 80,
+        },
+      });
+      expect(screen.getByTestId('goal-plan-progress-card').tagName).toBe('DIV');
     });
 
-    it('gives each fact its own line when two lines cannot fit', () => {
-      stubWidths(300, [400, 360]);
-      renderPhase();
-      expect(layout()).toBe('short-lines');
-      expect(row('start')).toHaveTextContent('Nov 9, 2026');
-      expect(row('start')).not.toHaveTextContent('Target');
-      expect(row('target')).toHaveTextContent(/Target: 76(\.0)? ?kg/);
-      expect(row('target')).toHaveTextContent('-0.51 kg/wk');
+    it('renders segmented week blocks for <= 12 week time-based phases and 10 blocks beyond 12 weeks', () => {
+      const { rerender } = render(
+        <GoalPlanCard
+          selectedGoal="cutting"
+          goalConfig={goals.cutting}
+          goalDurationDays={10}
+          isGoalLocked={true}
+          activePhase={{
+            name: '8 Week Cut',
+            startDate: '2026-11-09',
+            endDate: '2027-01-03',
+            startingWeight: 80,
+          }}
+          weightEntries={[]}
+          dailySnapshots={{}}
+        />
+      );
+      const shortProgress = screen.getByTestId('goal-plan-progress');
+      expect(shortProgress).toHaveTextContent('Week 3 of 8');
+      expect(shortProgress).toHaveTextContent('32%');
+      expect(
+        shortProgress.querySelectorAll('[data-progress-segment]')
+      ).toHaveLength(8);
+
+      rerender(
+        <GoalPlanCard
+          selectedGoal="bulking"
+          goalConfig={goals.bulking}
+          goalDurationDays={1}
+          isGoalLocked={true}
+          activePhase={{
+            name: '90 Day Bulk',
+            startDate: '2026-11-26',
+            endDate: '2027-02-23',
+            startingWeight: 72,
+          }}
+          weightEntries={[]}
+          dailySnapshots={{}}
+        />
+      );
+      const longProgress = screen.getByTestId('goal-plan-progress');
+      expect(longProgress).toHaveTextContent('Week 1 of 13');
+      expect(
+        longProgress.querySelectorAll('[data-progress-segment]')
+      ).toHaveLength(10);
+    });
+
+    it('renders 8 labeled blocks for weight-based phases', () => {
+      renderCard({
+        isGoalLocked: true,
+        activePhase: {
+          name: 'Winter Mass',
+          goalType: 'bulking',
+          startDate: '2026-11-01',
+          endDate: '2027-01-30',
+          startingWeight: 74,
+          targetWeight: 82,
+        },
+        weightEntries: [
+          { date: '2026-11-05', weight: 74 },
+          { date: '2026-11-26', weight: 76 },
+        ],
+      });
+      const progress = screen.getByTestId('goal-plan-progress');
+      expect(progress).toHaveTextContent(/74(\.0)? ?kg → 82(\.0)? ?kg/);
+      expect(progress).toHaveTextContent('25%');
+      expect(progress.querySelectorAll('[data-progress-segment]')).toHaveLength(
+        8
+      );
     });
   });
 
@@ -679,10 +786,10 @@ describe('GoalPlanCard', () => {
         startingWeight: 74,
       },
     });
-    const card = screen.getByTestId('goal-plan-card');
-    expect(card).toHaveTextContent('Lean Bulk');
-    expect(card).toHaveTextContent('Day 7');
-    expect(card).not.toHaveTextContent('ends');
+    const progressCard = screen.getByTestId('goal-plan-progress-card');
+    expect(progressCard).toHaveTextContent('Lean Bulk');
+    expect(progressCard).toHaveTextContent('Day 7');
+    expect(progressCard).not.toHaveTextContent('ends');
     expect(screen.queryByTestId('goal-plan-progress')).not.toBeInTheDocument();
   });
 
@@ -853,7 +960,9 @@ describe('GoalPlanCard', () => {
       'Open phase'
     );
 
-    await user.click(screen.getByRole('button', { name: /Open phase/ }));
+    await user.click(
+      screen.getByRole('button', { name: 'Set by your phase. Open phase' })
+    );
     expect(handlers.onOpenActivePhase).toHaveBeenCalledTimes(1);
 
     await user.click(screen.getByRole('button', { name: /Tap for breakdown/ }));
@@ -947,7 +1056,10 @@ describe('GoalPlanCard', () => {
     );
   });
 
-  it('goal state: unifies adherence, trend, nudge, and phase prompt inside one tightened stack above activity burn', () => {
+  it('goal state: renders always-present Goal Progress as a standalone sibling card with tappable stat halves', async () => {
+    const user = userEvent.setup();
+    const onOpenWeightTracker = vi.fn();
+    const onOpenDayLedger = vi.fn();
     renderCard({
       dailySnapshots: {
         '2026-11-24': snapshot('2026-11-24', 320),
@@ -957,133 +1069,60 @@ describe('GoalPlanCard', () => {
         { date: '2026-11-01', weight: 80 },
         { date: '2026-11-10', weight: 79.4 },
       ],
+      onOpenWeightTracker,
+      onOpenDayLedger,
       activityBurnSection: <div>Burn body</div>,
     });
 
+    const todayCard = screen.getByTestId('goal-plan-card');
     const band = screen.getByTestId('goal-plan-band');
+    const progressCard = screen.getByTestId('goal-plan-progress-card');
     const details = screen.getByTestId('goal-plan-details');
     const burnBand = screen.getByTestId('goal-plan-burn-band');
-    expect(band).toHaveClass('goal-card-band');
-    expect(band).not.toHaveClass('border-t');
-    expect(band).toHaveAttribute('data-exiting', 'false');
+
+    expect(todayCard).toContainElement(burnBand);
+    expect(todayCard.contains(band)).toBe(false);
+    expect(todayCard.contains(progressCard)).toBe(false);
+    expect(progressCard).toHaveAttribute('data-state', 'goal');
+    expect(progressCard).toHaveTextContent('Goal Progress');
+    expect(progressCard).toHaveTextContent('Day 23 · Moderate Cut');
     expect(
-      screen.queryByTestId('goal-plan-footer-band')
-    ).not.toBeInTheDocument();
-    expect(details).toHaveClass('flex', 'flex-col', 'gap-3');
-    expect(
-      band.compareDocumentPosition(burnBand) &
+      burnBand.compareDocumentPosition(band) &
         window.Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
 
     const adherence = screen.getByTestId('goal-plan-adherence');
-    const trendRow = screen.getByTestId('goal-plan-trend').parentElement;
+    const trend = screen.getByTestId('goal-plan-trend');
     const nudgeCollapse = screen.getByTestId('goal-plan-nudge-collapse');
     const nudge = screen.getByTestId('goal-plan-nudge');
+    const footer = screen.getByTestId('goal-plan-footer');
     const phasePrompt = screen.getByTestId('goal-plan-phase-prompt');
-    const phasePromptCollapse = screen.getByTestId(
-      'goal-plan-phase-prompt-collapse'
-    );
 
-    expect(adherence.parentElement).toBe(details);
-    expect(trendRow.parentElement).toBe(details);
-    expect(band).toContainElement(details);
-    expect(band).toContainElement(nudgeCollapse);
-    expect(band).toContainElement(phasePromptCollapse);
-    expect(details.nextElementSibling).toBe(nudgeCollapse);
-    expect(nudgeCollapse.nextElementSibling).toBe(phasePromptCollapse);
+    expect(details).toContainElement(trend);
+    expect(details).toContainElement(adherence);
+    expect(progressCard).toContainElement(details);
+    expect(progressCard).toContainElement(nudgeCollapse);
+    expect(progressCard).toContainElement(footer);
+    expect(footer).toContainElement(phasePrompt);
     expect(nudgeCollapse).toHaveClass('goal-card-collapse');
     expect(nudgeCollapse).toHaveAttribute('data-exiting', 'false');
-    expect(nudgeCollapse).toContainElement(nudge);
-    expect(nudge.parentElement).toHaveClass('goal-card-collapse-inner', 'pt-3');
-    expect(phasePromptCollapse).toHaveAttribute('data-exiting', 'false');
-    expect(phasePromptCollapse).toContainElement(phasePrompt);
+    expect(nudge.parentElement).toHaveClass('goal-card-collapse-inner', 'pt-4');
+    expect(details).not.toHaveClass('border-t');
+    expect(footer).toHaveClass('border-t', 'border-border/50', 'pt-3');
 
-    expect(nudge).not.toHaveClass('mt-3');
-    expect(phasePrompt).toHaveClass('goal-card-collapse-inner', 'pt-3');
-    expect(phasePrompt).not.toHaveClass('mt-4');
+    // G3 tappable halves open their owning sheets
+    await user.click(
+      screen.getByRole('button', { name: 'Weekly pace. Open weight tracker' })
+    );
+    expect(onOpenWeightTracker).toHaveBeenCalledTimes(1);
+
+    await user.click(
+      screen.getByRole('button', { name: '7d target. Open daily ledger' })
+    );
+    expect(onOpenDayLedger).toHaveBeenCalledTimes(1);
   });
 
-  it('goal state: transfers spacing into the collapsing nudge when no details exist and the phase prompt stays', () => {
-    const baseProps = {
-      selectedGoal: 'cutting',
-      goalConfig: goals.cutting,
-      goalDurationDays: 175,
-      isGoalLocked: false,
-      activePhase: null,
-      weightEntries: [],
-      dailySnapshots: {},
-      onTargetTolerance: 100,
-      onGoalClick: vi.fn(),
-      onOpenBreakdown: vi.fn(),
-      onOpenActivePhase: vi.fn(),
-      onStartPhase: vi.fn(),
-      onDismissPhasePrompt: vi.fn(),
-      onDismissGoalNudge: vi.fn(),
-      showPhasePrompt: true,
-    };
-    const { rerender } = render(
-      <GoalPlanCard {...baseProps} dismissedGoalNudge={null} />
-    );
-
-    const band = screen.getByTestId('goal-plan-band');
-    const nudgeInner = screen.getByTestId('goal-plan-nudge').parentElement;
-    const phasePrompt = screen.getByTestId('goal-plan-phase-prompt');
-    expect(nudgeInner).not.toHaveClass('pt-3', 'pb-3');
-    expect(phasePrompt).toHaveClass('pt-3');
-
-    rerender(<GoalPlanCard {...baseProps} dismissedGoalNudge="longCut" />);
-
-    expect(band).toHaveAttribute('data-exiting', 'false');
-    expect(nudgeInner).toHaveClass('pb-3');
-    expect(nudgeInner).not.toHaveClass('pt-3');
-    expect(phasePrompt).not.toHaveClass('pt-3');
-  });
-
-  it('goal state: collapses band padding when the last remaining item exits without details', () => {
-    const baseProps = {
-      selectedGoal: 'cutting',
-      goalConfig: goals.cutting,
-      goalDurationDays: 22,
-      isGoalLocked: false,
-      activePhase: null,
-      weightEntries: [],
-      dailySnapshots: {},
-      onTargetTolerance: 100,
-      onGoalClick: vi.fn(),
-      onOpenBreakdown: vi.fn(),
-      onOpenActivePhase: vi.fn(),
-      onStartPhase: vi.fn(),
-      onDismissPhasePrompt: vi.fn(),
-      straddlingTiles: <div>Tiles</div>,
-      activityBurnSection: <div>Burn body</div>,
-    };
-    const { rerender } = render(
-      <GoalPlanCard {...baseProps} showPhasePrompt={true} />
-    );
-
-    const band = screen.getByTestId('goal-plan-band');
-    const collapseEl = screen.getByTestId('goal-plan-phase-prompt-collapse');
-    expect(band).toHaveAttribute('data-exiting', 'false');
-    expect(screen.getByTestId('goal-plan-burn-band')).toHaveClass('border-t');
-
-    rerender(<GoalPlanCard {...baseProps} showPhasePrompt={false} />);
-
-    expect(band).toHaveAttribute('data-exiting', 'true');
-    expect(collapseEl).toHaveAttribute('data-exiting', 'true');
-
-    const evt = createEvent.transitionEnd(collapseEl);
-    Object.defineProperty(evt, 'propertyName', {
-      value: 'grid-template-rows',
-    });
-    fireEvent(collapseEl, evt);
-
-    expect(screen.queryByTestId('goal-plan-band')).not.toBeInTheDocument();
-    expect(screen.getByTestId('goal-plan-burn-band')).not.toHaveClass(
-      'border-t'
-    );
-  });
-
-  it('goal state: renders the dismiss button right of Give it an end date and calls onDismissPhasePrompt without starting a phase', async () => {
+  it('goal state: renders the dismiss button beside Start a phase and calls onDismissPhasePrompt without starting a phase', async () => {
     const user = userEvent.setup();
     const handlers = renderCard();
 
@@ -1091,10 +1130,9 @@ describe('GoalPlanCard', () => {
     const dismissButton = screen.getByRole('button', {
       name: 'Hide phase prompt',
     });
-    const labelSpan = screen.getByText('Give it an end date');
+    const startButton = screen.getByRole('button', { name: /Start a phase/ });
 
-    expect(dismissButton.parentElement).toBe(labelSpan.parentElement);
-    expect(labelSpan.nextElementSibling).toBe(dismissButton);
+    expect(promptRow).toContainElement(startButton);
     expect(promptRow).toContainElement(dismissButton);
 
     await user.click(dismissButton);
@@ -1123,15 +1161,20 @@ describe('GoalPlanCard', () => {
     unmount();
   });
 
-  it('goal state: omits the below-tile stack when there is no data, nudge, or phase prompt', () => {
+  it('goal state: keeps the empty onboarding card rendered when there is no data, nudge, or phase prompt', () => {
     renderCard({ showPhasePrompt: false });
+    expect(screen.getByTestId('goal-plan-progress-card')).toBeInTheDocument();
+    expect(screen.getByTestId('goal-plan-empty')).toBeInTheDocument();
+    expect(screen.getByTestId('goal-plan-target-rate')).toHaveTextContent(
+      'Target -0.25-0.45 kg/wk'
+    );
     expect(screen.queryByTestId('goal-plan-details')).not.toBeInTheDocument();
     expect(
-      screen.queryByTestId('goal-plan-phase-prompt-collapse')
+      screen.queryByTestId('goal-plan-phase-prompt')
     ).not.toBeInTheDocument();
   });
 
-  it('goal state: animates phase prompt out on transitionend when showPhasePrompt turns false', () => {
+  it('goal state: animates Start a phase out on opacity transitionend and slides View ledger in when showPhasePrompt turns false', () => {
     const baseProps = {
       selectedGoal: 'cutting',
       goalConfig: goals.cutting,
@@ -1146,38 +1189,40 @@ describe('GoalPlanCard', () => {
       onOpenActivePhase: vi.fn(),
       onStartPhase: vi.fn(),
       onDismissPhasePrompt: vi.fn(),
+      onOpenDayLedger: vi.fn(),
     };
 
     const { rerender } = render(
       <GoalPlanCard {...baseProps} showPhasePrompt={true} />
     );
 
-    const collapseEl = screen.getByTestId('goal-plan-phase-prompt-collapse');
-    expect(collapseEl).toHaveAttribute('data-exiting', 'false');
+    const promptEl = screen.getByTestId('goal-plan-phase-prompt');
+    expect(promptEl).toHaveAttribute('data-exiting', 'false');
 
     rerender(<GoalPlanCard {...baseProps} showPhasePrompt={false} />);
 
-    expect(collapseEl).toHaveAttribute('data-exiting', 'true');
-    expect(collapseEl).toHaveAttribute('aria-hidden', 'true');
+    expect(promptEl).toHaveAttribute('data-exiting', 'true');
+    expect(promptEl).toHaveAttribute('aria-hidden', 'true');
     expect(
       screen.getByRole('button', { name: 'Hide phase prompt', hidden: true })
     ).toBeDisabled();
     expect(
       screen.getByRole('button', { name: /Start a phase/, hidden: true })
     ).toBeDisabled();
+    expect(screen.getByRole('button', { name: /View ledger/ })).toHaveClass(
+      'goal-footer-enter'
+    );
 
-    const evt = createEvent.transitionEnd(collapseEl);
-    Object.defineProperty(evt, 'propertyName', {
-      value: 'grid-template-rows',
-    });
-    fireEvent(collapseEl, evt);
+    const evt = createEvent.transitionEnd(promptEl);
+    Object.defineProperty(evt, 'propertyName', { value: 'opacity' });
+    fireEvent(promptEl, evt);
 
     expect(
-      screen.queryByTestId('goal-plan-phase-prompt-collapse')
+      screen.queryByTestId('goal-plan-phase-prompt')
     ).not.toBeInTheDocument();
   });
 
-  it('goal state: unmounts exiting phase prompt via fallback timer if transitionend does not fire', () => {
+  it('goal state: unmounts exiting footer phase prompt via fallback timer if transitionend does not fire', () => {
     vi.useFakeTimers();
     const baseProps = {
       selectedGoal: 'cutting',
@@ -1200,20 +1245,21 @@ describe('GoalPlanCard', () => {
     );
     rerender(<GoalPlanCard {...baseProps} showPhasePrompt={false} />);
 
-    expect(
-      screen.getByTestId('goal-plan-phase-prompt-collapse')
-    ).toHaveAttribute('data-exiting', 'true');
+    expect(screen.getByTestId('goal-plan-phase-prompt')).toHaveAttribute(
+      'data-exiting',
+      'true'
+    );
 
     act(() => {
       vi.advanceTimersByTime(240);
     });
 
     expect(
-      screen.queryByTestId('goal-plan-phase-prompt-collapse')
+      screen.queryByTestId('goal-plan-phase-prompt')
     ).not.toBeInTheDocument();
   });
 
-  it('goal state: unmounts phase prompt immediately when motion mode is off', () => {
+  it('goal state: unmounts footer phase prompt immediately without animating when motion mode is off', () => {
     setMotionMode('off');
     try {
       const baseProps = {
@@ -1230,6 +1276,7 @@ describe('GoalPlanCard', () => {
         onOpenActivePhase: vi.fn(),
         onStartPhase: vi.fn(),
         onDismissPhasePrompt: vi.fn(),
+        onOpenDayLedger: vi.fn(),
       };
 
       const { rerender } = render(
@@ -1238,14 +1285,17 @@ describe('GoalPlanCard', () => {
       rerender(<GoalPlanCard {...baseProps} showPhasePrompt={false} />);
 
       expect(
-        screen.queryByTestId('goal-plan-phase-prompt-collapse')
+        screen.queryByTestId('goal-plan-phase-prompt')
       ).not.toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: /View ledger/ })
+      ).not.toHaveClass('goal-footer-enter');
     } finally {
       resetMotionMode();
     }
   });
 
-  it('phase overdue: keeps the phase nudge inside the unified tightened phase stack', () => {
+  it('phase overdue: keeps the phase nudge inside the standalone phase card stack', () => {
     renderCard({
       isGoalLocked: true,
       activePhase: {
@@ -1258,7 +1308,7 @@ describe('GoalPlanCard', () => {
 
     const phase = screen.getByTestId('goal-plan-phase');
     const nudge = screen.getByTestId('goal-plan-nudge');
-    expect(phase).toHaveClass('flex', 'flex-col', 'gap-3');
+    expect(phase).toHaveClass('flex', 'flex-col', 'gap-4');
     expect(nudge.parentElement).toBe(phase);
     expect(nudge).not.toHaveClass('mt-3');
   });
@@ -1345,7 +1395,7 @@ describe('GoalPlanCard', () => {
     expect(card).toHaveAttribute('data-hero-style', 'wash');
   });
 
-  it('omits the top divider on Today’s Activity Burn directly under straddling tiles when no goal details exist', () => {
+  it('omits the top divider on Today’s Activity Burn directly under straddling tiles regardless of Card 2', () => {
     const { rerender } = render(
       <GoalPlanCard
         selectedGoal="cutting"
@@ -1380,13 +1430,16 @@ describe('GoalPlanCard', () => {
       />
     );
 
+    const todayCard = screen.getByTestId('goal-plan-card');
     const band = screen.getByTestId('goal-plan-band');
     const updatedBurnBand = screen.getByTestId('goal-plan-burn-band');
+    expect(todayCard).toContainElement(updatedBurnBand);
+    expect(todayCard.contains(band)).toBe(false);
     expect(
-      band.compareDocumentPosition(updatedBurnBand) &
+      updatedBurnBand.compareDocumentPosition(band) &
         window.Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
-    expect(updatedBurnBand).toHaveClass('border-t', 'border-border/50', 'pb-6');
+    expect(updatedBurnBand).not.toHaveClass('border-t');
   });
 
   it('uses a 2-column grid for the top readout row when a top tile is rendered', () => {

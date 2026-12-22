@@ -2295,19 +2295,6 @@
     animation: trackerGraphSwitch 0.18s cubic-bezier(0.32, 0.72, 0, 1);
   }
 
-  .goal-card-band {
-    padding-top: calc(var(--spacing) * 4);
-    padding-bottom: calc(var(--spacing) * 4);
-    transition:
-      padding-top 220ms cubic-bezier(0.32, 0.72, 0, 1),
-      padding-bottom 220ms cubic-bezier(0.32, 0.72, 0, 1);
-  }
-
-  .goal-card-band[data-exiting='true'] {
-    padding-top: 0;
-    padding-bottom: 0;
-  }
-
   .goal-card-collapse {
     display: grid;
     grid-template-rows: 1fr;
@@ -2331,6 +2318,47 @@
     opacity: 0;
     transform: translate3d(0, -4px, 0) scale(0.985);
     will-change: opacity, transform;
+  }
+
+  .goal-footer-swap {
+    display: inline-grid;
+    align-items: center;
+    justify-items: end;
+  }
+
+  .goal-footer-swap > * {
+    grid-area: 1 / 1;
+  }
+
+  .goal-footer-prompt {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    transition:
+      opacity 160ms ease-out,
+      transform 190ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  .goal-footer-prompt[data-exiting='true'] {
+    opacity: 0;
+    transform: translate3d(6px, 0, 0) scale(0.96);
+    pointer-events: none;
+    will-change: opacity, transform;
+  }
+
+  @keyframes goalFooterIn {
+    from {
+      opacity: 0;
+      transform: translate3d(-4px, 0, 0);
+    }
+
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  .goal-footer-enter {
+    animation: goalFooterIn 180ms cubic-bezier(0.32, 0.72, 0, 1) 45ms both;
   }
 
   /*
@@ -2472,6 +2500,15 @@
   :root:is([data-motion='reduced'], [data-motion='off']) .goal-card-collapse-inner {
     transform: none !important;
     transition: opacity 120ms ease-out;
+  }
+
+  :root:is([data-motion='reduced'], [data-motion='off']) .goal-footer-prompt {
+    transform: none !important;
+    transition: opacity 120ms ease-out;
+  }
+
+  :root:is([data-motion='reduced'], [data-motion='off']) .goal-footer-enter {
+    animation: fadeIn 120ms ease-out both;
   }
 
   /* Off: collapse every remaining CSS animation and transition (fades, colour

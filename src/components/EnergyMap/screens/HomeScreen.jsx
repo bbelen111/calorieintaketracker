@@ -716,6 +716,8 @@ export const HomeScreen = memo(function HomeScreen({
         onOpenGoalInfo={onOpenGoalInfo}
         onOpenActivePhase={onOpenActivePhase}
         onStartPhase={onStartPhase}
+        onOpenWeightTracker={heroActionOpeners?.weight}
+        onOpenDayLedger={heroActionOpeners?.streak}
         onDismissPhasePrompt={handleDismissPhasePrompt}
         showPhasePrompt={resolvedUserData?.homePhasePromptEnabled !== false}
         dismissedGoalNudge={resolvedUserData?.dismissedGoalNudge ?? null}

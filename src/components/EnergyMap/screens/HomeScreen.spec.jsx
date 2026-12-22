@@ -333,8 +333,9 @@ describe("HomeScreen Today's Activity Burn", () => {
     expect(handlers.onOpenTodayBreakdown).toHaveBeenCalledTimes(1);
   });
 
-  it('dismisses the phase prompt from the inline X button and turns off homePhasePromptEnabled in the store', async () => {
+  it('dismisses the phase prompt from the inline X button, turns off homePhasePromptEnabled, and keeps Goal Progress with View ledger', async () => {
     const user = userEvent.setup();
+    const openLedger = vi.fn();
     useEnergyMapStore.setState({
       userData: {
         ...initialStoreState.userData,
@@ -342,9 +343,12 @@ describe("HomeScreen Today's Activity Burn", () => {
       },
     });
 
-    renderHomeScreen({ userData: undefined });
+    renderHomeScreen({
+      userData: undefined,
+      heroActionOpeners: { streak: openLedger },
+    });
 
-    expect(screen.getByText('Give it an end date')).toBeInTheDocument();
+    expect(screen.getByTestId('goal-plan-progress-card')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: /Start a phase/ })
     ).toBeInTheDocument();
@@ -354,19 +358,23 @@ describe("HomeScreen Today's Activity Burn", () => {
     expect(useEnergyMapStore.getState().userData.homePhasePromptEnabled).toBe(
       false
     );
-    expect(
-      screen.getByTestId('goal-plan-phase-prompt-collapse')
-    ).toHaveAttribute('data-exiting', 'true');
-
+    expect(screen.getByTestId('goal-plan-phase-prompt')).toHaveAttribute(
+      'data-exiting',
+      'true'
+    );
     await waitFor(() => {
       expect(
-        screen.queryByTestId('goal-plan-phase-prompt-collapse')
+        screen.queryByTestId('goal-plan-phase-prompt')
       ).not.toBeInTheDocument();
     });
-    expect(screen.queryByText('Give it an end date')).not.toBeInTheDocument();
+    expect(screen.getByTestId('goal-plan-progress-card')).toBeInTheDocument();
+    expect(screen.getByTestId('goal-plan-target-rate')).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: /Start a phase/ })
     ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /View ledger/ }));
+    expect(openLedger).toHaveBeenCalledTimes(1);
   });
 
   it('dismisses a goal-state nudge from its inline X button and stores the dismissed kind', async () => {

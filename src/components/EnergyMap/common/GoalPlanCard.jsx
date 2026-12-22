@@ -2,16 +2,13 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ChevronRight,
+  Flag,
   Flame,
   Info,
   Lock,
-  Minus,
-  TrendingDown,
-  TrendingUp,
   X,
 } from 'lucide-react';
 import { useUnits } from '../../../hooks/useUnits';
-import { useFirstFit } from '../../../hooks/useFirstFit';
 import {
   DEFAULT_HOME_HERO_STYLE_KEY,
   isSurfaceNativeHomeHeroStyle,
@@ -49,9 +46,9 @@ import { useCardHint } from '../../../hooks/useCardHint';
 import { goals } from '../../../constants/goals/goals';
 import { DayBalanceStrip } from './DayBalanceStrip';
 import { CardHintAnchor, CardHintFooter } from './CardHint';
+import { CardStatSplit } from './CardStatSplit';
 
 const SHORT_DATE = { month: 'short', day: 'numeric' };
-const BELOW_TILE_STACK_CLASS = 'flex flex-col gap-3';
 const PHASE_PROMPT_EXIT_MS = 240;
 
 /**
@@ -102,17 +99,6 @@ export const GoalCapBackdrop = ({ heroStyle }) => {
 };
 
 const formatShortDate = (dateKey) => formatDateLabel(dateKey, SHORT_DATE);
-
-const TrendIcon = ({ weeklyRate }) => {
-  const iconProps = {
-    size: 16,
-    className: 'shrink-0 text-muted',
-    'aria-hidden': true,
-  };
-  if (weeklyRate < -0.1) return <TrendingDown {...iconProps} />;
-  if (weeklyRate > 0.1) return <TrendingUp {...iconProps} />;
-  return <Minus {...iconProps} />;
-};
 
 const Nudge = ({
   children,
@@ -300,79 +286,118 @@ const GoalCapReadout = ({
   );
 };
 
-/** On-target count, streak and the 7-day strip. */
-const Adherence = ({ ledger }) => (
-  <div data-testid="goal-plan-adherence">
-    <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-      <span className="text-sm text-muted">
-        {ledger.judgedDays > 0
-          ? `${ledger.onTargetDays} of ${ledger.judgedDays} logged ${
-              ledger.judgedDays === 1 ? 'day' : 'days'
-            } on target`
-          : `${ledger.loggedDays} of ${ledger.windowDays} days logged`}
-      </span>
-      {ledger.streak >= 2 && (
-        <span className="inline-flex items-center gap-1 rounded-full border border-accent-orange/40 bg-accent-orange/15 px-2 py-0.5 text-[11px] font-semibold text-accent-orange">
-          <Flame size={12} aria-hidden="true" />
-          {ledger.streak}-day streak
+/** Compact right-column adherence readout shared by the split progress cards. */
+const AdherenceSplitCell = ({
+  ledger,
+  showChevron = false,
+  emptyText = 'No logs yet',
+}) => {
+  const hasLoggedDays = ledger.loggedDays > 0;
+  const readout =
+    ledger.judgedDays > 0
+      ? `${ledger.onTargetDays}/${ledger.judgedDays}`
+      : `${ledger.loggedDays}/${ledger.windowDays}`;
+
+  return (
+    <div data-testid="goal-plan-adherence">
+      <div className="flex items-center justify-between gap-1">
+        <p className="text-[11px] font-semibold text-muted">7d target</p>
+        <span className="inline-flex items-center gap-1 shrink-0">
+          {ledger.streak >= 2 && (
+            <span className="inline-flex items-center gap-0.5 rounded-full border border-accent-orange/40 bg-accent-orange/15 px-1.5 py-0.5 text-[10px] font-semibold text-accent-orange tabular-nums">
+              <Flame size={10} aria-hidden="true" />
+              {ledger.streak}d
+            </span>
+          )}
+          {showChevron && (
+            <ChevronRight
+              size={13}
+              className="text-muted/70 shrink-0"
+              aria-hidden="true"
+            />
+          )}
         </span>
+      </div>
+      <p
+        className={`text-lg font-extrabold leading-tight mt-1 tabular-nums ${
+          hasLoggedDays ? 'text-foreground' : 'text-muted'
+        }`}
+      >
+        {hasLoggedDays ? readout : '—'}
+      </p>
+      {hasLoggedDays ? (
+        <div className="mt-2">
+          <DayBalanceStrip
+            days={ledger.days}
+            variant="flat"
+            colorMode="adherence"
+            heightClass="h-2"
+            testId="goal-plan-strip"
+            ariaLabel={`${ledger.loggedDays} of ${ledger.windowDays} recent days logged`}
+            getDayTitle={formatShortDate}
+          />
+        </div>
+      ) : (
+        <p className="text-xs text-muted mt-1 truncate">{emptyText}</p>
       )}
     </div>
-    <DayBalanceStrip
-      days={ledger.days}
-      variant="flat"
-      colorMode="adherence"
-      heightClass="h-2.5"
-      testId="goal-plan-strip"
-      ariaLabel={`${ledger.loggedDays} of ${ledger.windowDays} recent days logged`}
-      getDayTitle={formatShortDate}
-    />
-  </div>
-);
+  );
+};
 
-/** The weekly rate and verdict, with the projection beside it on one line. */
-const TrendLine = ({ trend, projection, units }) => (
-  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm">
-    <p
-      data-testid="goal-plan-trend"
-      className="flex min-w-0 items-center gap-1.5 text-foreground"
-    >
-      <TrendIcon weeklyRate={trend.weeklyRate} />
-      <span className="min-w-0">
-        <span className="font-semibold">
-          {units.bodyWeight.formatRate(trend.weeklyRate)}
-        </span>
-        {trend.alignment && (
-          <span className={trend.alignment.color}>
-            {' · '}
-            {shortenVerdict(trend.alignment.text)}
-          </span>
-        )}
-      </span>
-    </p>
-    {projection && (
-      <p data-testid="goal-plan-projection" className="text-muted">
-        {projection.isHolding && 'Holding '}
-        <span className="font-semibold text-foreground">
-          ~{units.bodyWeight.format(projection.weightKg)}
-        </span>
-        {!projection.isHolding && ` in ${projection.weeks} wk`}
-      </p>
-    )}
-  </div>
-);
+/**
+ * Pure helper computing segmented milestone blocks for an active phase (P2):
+ * weight-based phases use 8 blocks labeled `start → target`; time-based phases
+ * use 1 block per week up to 12 weeks, or 10 grouped blocks beyond 12 weeks.
+ */
+const buildPhaseProgressBlocks = (model, units) => {
+  const { progress } = model;
+  if (!progress || model.startsInDays !== 0) {
+    return null;
+  }
 
-const GoalStateBody = ({
+  let label = '';
+  let segmentCount = 10;
+
+  if (progress.kind === 'weight') {
+    label = `${units.bodyWeight.format(model.weight.startKg)} → ${units.bodyWeight.format(model.weight.targetKg)}`;
+    segmentCount = 8;
+  } else if (model.totalDays > 0) {
+    const weeksTotal = Math.max(1, Math.round(model.totalDays / 7));
+    const currentWeek = Math.min(
+      weeksTotal,
+      Math.max(1, Math.ceil((model.dayNumber ?? 1) / 7))
+    );
+    label = `Week ${currentWeek} of ${weeksTotal}`;
+    segmentCount = weeksTotal <= 12 ? weeksTotal : 10;
+  }
+
+  const filledExact = (progress.percent / 100) * segmentCount;
+  const segments = Array.from({ length: segmentCount }, (_, index) => {
+    const rawPct = Math.max(0, Math.min(1, filledExact - index)) * 100;
+    return index === 0 && progress.percent > 0 ? Math.max(rawPct, 24) : rawPct;
+  });
+
+  return { label, segments };
+};
+
+/**
+ * Always-present Goal Progress card rendered below the Today hero when no
+ * phase is active (G2 compact fresh state + grounded Target footer, G3
+ * optional tappable stat halves).
+ */
+const GoalProgressCard = ({
+  selectedGoal,
+  goalConfig,
   model,
   ledger,
   units,
   showPhasePrompt,
   onStartPhase,
   onDismissPhasePrompt,
+  onOpenWeightTracker,
+  onOpenDayLedger,
   dismissedGoalNudge,
   onDismissGoalNudge,
-  activityBurnSection = null,
-  hasStraddlingTiles = false,
 }) => {
   const { trend, projection } = model;
   const hasLoggedDays = ledger.loggedDays > 0;
@@ -382,8 +407,8 @@ const GoalStateBody = ({
     nudgeKind != null && dismissedGoalNudge === nudgeKind;
   const shouldShowNudge = Boolean(nudgeText) && !isNudgeDismissed;
 
-  // Collapse the nudge with the same grid-row + fade/rise transition as the
-  // phase prompt: keep rendering the last nudge while it exits, then unmount.
+  // Collapse the nudge with the grid-row + fade/rise transition: keep
+  // rendering the last nudge while it exits, then unmount.
   const [nudgeState, setNudgeState] = useState(() => ({
     prevShow: shouldShowNudge,
     isExiting: false,
@@ -441,12 +466,15 @@ const GoalStateBody = ({
   const [promptState, setPromptState] = useState(() => ({
     prevShow: showPhasePrompt,
     isExiting: false,
+    justDismissed: false,
   }));
 
   if (promptState.prevShow !== showPhasePrompt) {
+    const dismissing = promptState.prevShow && !showPhasePrompt;
     setPromptState({
       prevShow: showPhasePrompt,
-      isExiting: promptState.prevShow && !showPhasePrompt && !isMotionOff(),
+      isExiting: dismissing && !isMotionOff(),
+      justDismissed: dismissing && !isMotionOff(),
     });
   }
 
@@ -470,7 +498,7 @@ const GoalStateBody = ({
       if (
         !isPromptExiting ||
         event.target !== event.currentTarget ||
-        event.propertyName !== 'grid-template-rows'
+        event.propertyName !== 'opacity'
       ) {
         return;
       }
@@ -482,101 +510,194 @@ const GoalStateBody = ({
   );
 
   const hasDetails = hasLoggedDays || Boolean(trend);
-  const hasActiveGoalContent = hasDetails || shouldShowNudge || showPhasePrompt;
-  const hasGoalBand =
-    hasDetails || shouldRenderNudge || shouldRenderPhasePrompt;
-  const isGoalBandExiting = hasGoalBand && !hasActiveGoalContent;
-  const burnTopClass =
-    hasGoalBand || !hasStraddlingTiles
-      ? 'border-t border-border/50 pt-4 md:pt-5'
-      : 'pt-3 md:pt-4';
+  const canOpenWeight = typeof onOpenWeightTracker === 'function';
+  const canOpenLedger = typeof onOpenDayLedger === 'function';
+  const goalTargetRate = Object.hasOwn(goals, selectedGoal)
+    ? getGoalWeeklyTarget(selectedGoal, 'weight', units)
+    : null;
 
-  if (!hasGoalBand && !activityBurnSection) {
-    return null;
-  }
+  const leftTrendCell = (
+    <div data-testid="goal-plan-trend">
+      <div className="flex items-center justify-between gap-1">
+        <p className="text-[11px] font-semibold text-muted">Weekly pace</p>
+        {canOpenWeight && (
+          <ChevronRight
+            size={13}
+            className="text-muted/70 shrink-0"
+            aria-hidden="true"
+          />
+        )}
+      </div>
+      {trend ? (
+        <>
+          <p className="text-lg font-extrabold text-foreground tabular-nums leading-tight mt-1 truncate">
+            {units.bodyWeight.formatRate(trend.weeklyRate)}
+          </p>
+          {trend.alignment && (
+            <p className={`text-xs mt-1 truncate ${trend.alignment.color}`}>
+              {shortenVerdict(trend.alignment.text)}
+            </p>
+          )}
+        </>
+      ) : (
+        <>
+          <p className="text-lg font-extrabold text-muted tabular-nums leading-tight mt-1">
+            —
+          </p>
+          <p className="text-xs text-muted mt-1 truncate">
+            {canOpenWeight ? 'Log weigh-in' : 'Need more data'}
+          </p>
+        </>
+      )}
+    </div>
+  );
+
+  const rightLedgerCell = (
+    <AdherenceSplitCell
+      ledger={ledger}
+      showChevron={canOpenLedger}
+      emptyText={canOpenLedger ? 'Log meals' : 'No logs yet'}
+    />
+  );
 
   return (
-    <>
-      {/* Band 1: Goal adherence, trend, dismissible nudge & Start a phase prompt. */}
-      {hasGoalBand && (
-        <div
-          data-testid="goal-plan-band"
-          data-exiting={isGoalBandExiting ? 'true' : 'false'}
-          className="goal-card-band px-5 md:px-6"
-        >
-          {hasDetails && (
-            <div
-              data-testid="goal-plan-details"
-              className={BELOW_TILE_STACK_CLASS}
-            >
-              {hasLoggedDays && <Adherence ledger={ledger} />}
-              {trend && (
-                <TrendLine
-                  trend={trend}
-                  projection={projection}
-                  units={units}
-                />
-              )}
+    <div data-testid="goal-plan-band" className="pt-6 tracker-graph-switch">
+      <div
+        data-testid="goal-plan-progress-card"
+        data-state="goal"
+        className="bg-surface rounded-2xl border border-border shadow-lg p-5 md:p-6"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <Flag
+              size={20}
+              className="text-accent-blue shrink-0"
+              aria-hidden="true"
+            />
+            <div className="min-w-0">
+              <h3 className="text-base font-bold text-foreground truncate leading-tight">
+                Goal Progress
+              </h3>
+              <p className="text-xs text-muted tabular-nums mt-0.5 truncate">
+                Day {model.dayInGoal} · {goalConfig.label}
+              </p>
             </div>
-          )}
-          {shouldRenderNudge && (
-            <div
-              data-testid="goal-plan-nudge-collapse"
-              data-exiting={isNudgeExiting ? 'true' : 'false'}
-              aria-hidden={isNudgeExiting || undefined}
-              onTransitionEnd={handleNudgeTransitionEnd}
-              className="goal-card-collapse"
+          </div>
+          {projection && (
+            <p
+              data-testid="goal-plan-projection"
+              className="text-xs text-muted tabular-nums shrink-0"
             >
-              <div
-                className={
-                  isNudgeExiting ? 'min-h-0 overflow-hidden' : 'min-h-0'
-                }
-              >
-                <div
-                  className={`goal-card-collapse-inner ${
-                    hasDetails
-                      ? 'pt-3'
-                      : isNudgeExiting && shouldRenderPhasePrompt
-                        ? 'pb-3'
-                        : ''
-                  }`}
+              {projection.isHolding && 'Holding '}
+              <span className="font-semibold text-foreground">
+                ~{units.bodyWeight.format(projection.weightKg)}
+              </span>
+              {!projection.isHolding && ` in ${projection.weeks} wk`}
+            </p>
+          )}
+        </div>
+
+        {hasDetails ? (
+          <CardStatSplit
+            testId="goal-plan-details"
+            className="mt-4"
+            left={
+              canOpenWeight ? (
+                <button
+                  type="button"
+                  onClick={onOpenWeightTracker}
+                  aria-label="Weekly pace. Open weight tracker"
+                  className="w-full text-left rounded-xl -m-1.5 p-1.5 transition-colors pressable-inline focus-ring md:hover:bg-surface-highlight/50"
                 >
-                  <Nudge
-                    onDismiss={
-                      typeof onDismissGoalNudge === 'function' &&
-                      renderedNudgeKind
-                        ? () => onDismissGoalNudge(renderedNudgeKind)
-                        : undefined
-                    }
-                    dismissDisabled={isNudgeExiting}
-                  >
-                    {renderedNudgeText}
-                  </Nudge>
-                </div>
+                  {leftTrendCell}
+                </button>
+              ) : (
+                leftTrendCell
+              )
+            }
+            right={
+              canOpenLedger ? (
+                <button
+                  type="button"
+                  onClick={onOpenDayLedger}
+                  aria-label="7d target. Open daily ledger"
+                  className="w-full text-left rounded-xl -m-1.5 p-1.5 transition-colors pressable-inline focus-ring md:hover:bg-surface-highlight/50"
+                >
+                  {rightLedgerCell}
+                </button>
+              ) : (
+                rightLedgerCell
+              )
+            }
+          />
+        ) : (
+          <p
+            data-testid="goal-plan-empty"
+            className="mt-4 text-sm text-muted leading-relaxed"
+          >
+            Weigh in and log meals to track your weekly pace and 7-day target
+            adherence.
+          </p>
+        )}
+
+        {shouldRenderNudge && (
+          <div
+            data-testid="goal-plan-nudge-collapse"
+            data-exiting={isNudgeExiting ? 'true' : 'false'}
+            aria-hidden={isNudgeExiting || undefined}
+            onTransitionEnd={handleNudgeTransitionEnd}
+            className="goal-card-collapse"
+          >
+            <div
+              className={isNudgeExiting ? 'min-h-0 overflow-hidden' : 'min-h-0'}
+            >
+              <div className="goal-card-collapse-inner pt-4">
+                <Nudge
+                  onDismiss={
+                    typeof onDismissGoalNudge === 'function' &&
+                    renderedNudgeKind
+                      ? () => onDismissGoalNudge(renderedNudgeKind)
+                      : undefined
+                  }
+                  dismissDisabled={isNudgeExiting}
+                >
+                  {renderedNudgeText}
+                </Nudge>
               </div>
             </div>
-          )}
-          {shouldRenderPhasePrompt && (
-            <div
-              data-testid="goal-plan-phase-prompt-collapse"
-              data-exiting={isPromptExiting ? 'true' : 'false'}
-              aria-hidden={isPromptExiting || undefined}
-              onTransitionEnd={handlePromptTransitionEnd}
-              className="goal-card-collapse"
-            >
-              <div
-                className={
-                  isPromptExiting ? 'min-h-0 overflow-hidden' : 'min-h-0'
-                }
-              >
-                <div
-                  data-testid="goal-plan-phase-prompt"
-                  className={`goal-card-collapse-inner flex w-full items-center justify-between gap-2 text-sm ${
-                    hasDetails || shouldShowNudge ? 'pt-3' : ''
-                  }`}
-                >
-                  <div className="flex min-w-0 items-center gap-1">
-                    <span className="text-muted">Give it an end date</span>
+          </div>
+        )}
+
+        {(goalTargetRate || shouldRenderPhasePrompt || canOpenLedger) && (
+          <div
+            data-testid="goal-plan-footer"
+            className="mt-4 border-t border-border/50 pt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted tabular-nums"
+          >
+            {goalTargetRate && (
+              <p data-testid="goal-plan-target-rate">
+                Target <Value>{goalTargetRate}</Value>
+              </p>
+            )}
+            {(shouldRenderPhasePrompt || canOpenLedger) && (
+              <div className="goal-footer-swap ml-auto">
+                {shouldRenderPhasePrompt && (
+                  <div
+                    data-testid="goal-plan-phase-prompt"
+                    data-exiting={isPromptExiting ? 'true' : 'false'}
+                    aria-hidden={isPromptExiting || undefined}
+                    onTransitionEnd={handlePromptTransitionEnd}
+                    className="goal-footer-prompt inline-flex items-center gap-1.5"
+                  >
+                    <button
+                      type="button"
+                      onClick={onStartPhase}
+                      disabled={isPromptExiting}
+                      tabIndex={isPromptExiting ? -1 : undefined}
+                      className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-accent-blue pressable-inline focus-ring"
+                    >
+                      Start a phase
+                      <ChevronRight size={14} aria-hidden="true" />
+                    </button>
                     {typeof onDismissPhasePrompt === 'function' && (
                       <button
                         type="button"
@@ -584,44 +705,31 @@ const GoalStateBody = ({
                         disabled={isPromptExiting}
                         tabIndex={isPromptExiting ? -1 : undefined}
                         aria-label="Hide phase prompt"
-                        className="-m-1.5 inline-flex shrink-0 items-center justify-center rounded-md p-1.5 text-muted/70 transition-colors pressable-inline focus-ring md:hover:text-foreground"
+                        className="-m-1 inline-flex shrink-0 items-center justify-center rounded-md p-1 text-muted/70 transition-colors pressable-inline focus-ring md:hover:text-foreground"
                       >
-                        <X
-                          size={12}
-                          className="translate-y-px"
-                          aria-hidden="true"
-                        />
+                        <X size={12} aria-hidden="true" />
                       </button>
                     )}
                   </div>
+                )}
+                {!showPhasePrompt && canOpenLedger && (
                   <button
                     type="button"
-                    onClick={onStartPhase}
-                    disabled={isPromptExiting}
-                    tabIndex={isPromptExiting ? -1 : undefined}
-                    className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-accent-blue pressable-inline focus-ring"
+                    onClick={onOpenDayLedger}
+                    className={`inline-flex shrink-0 items-center gap-0.5 font-medium text-muted pressable-inline focus-ring md:hover:text-foreground ${
+                      promptState.justDismissed ? 'goal-footer-enter' : ''
+                    }`}
                   >
-                    Start a phase
-                    <ChevronRight size={16} aria-hidden="true" />
+                    View ledger
+                    <ChevronRight size={14} aria-hidden="true" />
                   </button>
-                </div>
+                )}
               </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Band 2: Direct transplant of Today's Activity Burn. Omit the top divider
-          when it sits directly beneath the straddling tiles with no Band 1 above it. */}
-      {activityBurnSection && (
-        <div
-          data-testid="goal-plan-burn-band"
-          className={`px-5 pb-6 md:px-6 md:pb-7 ${burnTopClass}`}
-        >
-          {activityBurnSection}
-        </div>
-      )}
-    </>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
   );
 };
 
@@ -629,30 +737,24 @@ const Value = ({ children }) => (
   <span className="font-semibold text-foreground">{children}</span>
 );
 
-/** One line of phase facts; `right` drops under when both cannot fit. */
-const PhaseRow = ({ testId, left, right }) => (
-  <div
-    data-testid={testId}
-    className="flex flex-wrap items-baseline justify-between gap-x-2"
-  >
-    <p>{left}</p>
-    {right && <p className="ml-auto">{right}</p>}
-  </div>
-);
-
-/** Widest first: the two-line layouts, then one short line per fact. */
-const PHASE_FACTS_LAYOUTS = ['two-lines', 'two-lines-tight', 'short-lines'];
-
-/**
- * Start, target and current weight with the planned and measured weekly rate,
- * in the widest layout that fits: two lines (start and target, then current);
- * the same without the repeated "Target" / "Current" before the rates; else one
- * short line per fact, which holds up at the larger text sizes. A value with no
- * data behind it is left out or says why.
- */
-const PhaseFacts = ({ model, goalType, units }) => {
+/** Standalone Active Phase card rendered below the Today hero while a phase runs. */
+const PhaseProgressCard = ({
+  model,
+  ledger,
+  goalType,
+  units,
+  onOpenActivePhase,
+}) => {
+  const { progress } = model;
   const { startKg, currentKg, changeKg, targetKg } = model.weight;
   const { plannedWeeklyRateKg, trend } = model.pace;
+  const timing = describePhaseTiming(model);
+  const endText = describePhaseEnd(model);
+  // The ending / overdue nudge and "Starts in ..." already speak about dates.
+  const showEndDate =
+    model.state === GOAL_PLAN_STATE.PHASE &&
+    model.endDate &&
+    model.startsInDays === 0;
 
   const target =
     targetKg !== null
@@ -670,183 +772,182 @@ const PhaseFacts = ({ model, goalType, units }) => {
   const verdict = hasPlan
     ? model.pace.verdict
     : trend && getGoalAlignmentText(trend, goalType);
-  const { frameRef, probeRef, firstFit } = useFirstFit();
 
-  const start = (
-    <>
-      Start:{' '}
-      <Value>{startKg !== null ? units.bodyWeight.format(startKg) : '—'}</Value>
-    </>
-  );
-  const startDate = formatDateLabel(model.startDate);
-  const current =
-    currentKg === null ? null : (
+  const hasWeights = startKg !== null || currentKg !== null;
+  let footerLeft = null;
+  if (hasWeights) {
+    footerLeft = (
       <>
-        Current: <Value>{units.bodyWeight.format(currentKg)}</Value>
-        {changeKg !== null && ` · ${units.bodyWeight.formatDelta(changeKg)}`}
+        {startKg !== null && (
+          <>
+            Start <Value>{units.bodyWeight.format(startKg)}</Value>
+          </>
+        )}
+        {currentKg !== null && (
+          <>
+            {startKg !== null && ' · '}
+            Now <Value>{units.bodyWeight.format(currentKg)}</Value>
+            {changeKg !== null &&
+              ` (${units.bodyWeight.formatDelta(changeKg)})`}
+          </>
+        )}
       </>
     );
-  const measuredRate = trend && (
-    <>
-      <Value>{units.bodyWeight.formatRate(trend.weeklyRate)}</Value>
-      {verdict && (
-        <span className={verdict.color}>
-          {' · '}
-          {shortenVerdict(verdict.text)}
-        </span>
-      )}
-    </>
-  );
-  const ratePending =
-    !trend && currentKg !== null
-      ? `Rate after ${PHASE_RATE_MIN_SPAN_DAYS} days`
-      : null;
+  } else if (model.startDate) {
+    footerLeft = `Since ${formatDateLabel(model.startDate)}`;
+  }
 
-  const hasCurrentRow = Boolean(current || measuredRate || ratePending);
-  const twoLines = ({ isTight }) =>
-    [
-      {
-        id: 'start',
-        left: (
-          <>
-            {start} · {startDate}
-            {target && (
-              <>
-                <span className="mx-1 opacity-50" aria-hidden="true">
-                  |
-                </span>
-                Target: <Value>{target}</Value>
-              </>
-            )}
-          </>
-        ),
-        // Without a target value beside it, the rate keeps its label.
-        right: targetRate && (
-          <>
-            {!(isTight && target) && 'Target '}
-            <Value>{targetRate}</Value>
-          </>
-        ),
-      },
-      hasCurrentRow && {
-        id: 'current',
-        left: current,
-        right: measuredRate ? (
-          <>
-            {!isTight && 'Current '}
-            {measuredRate}
-          </>
-        ) : (
-          ratePending
-        ),
-      },
-    ].filter(Boolean);
-  const twoLineLayouts = [
-    twoLines({ isTight: false }),
-    twoLines({ isTight: true }),
-  ];
-  // The row labels already say what the right-hand values are.
-  const shortLines = [
-    { id: 'start', left: start, right: startDate },
-    (target || targetRate) && {
-      id: 'target',
-      left: (
-        <>
-          Target: <Value>{target ?? targetRate}</Value>
-        </>
-      ),
-      right: target && targetRate && <Value>{targetRate}</Value>,
-    },
-    hasCurrentRow && {
-      id: 'current',
-      left: current,
-      right: measuredRate || ratePending,
-    },
-  ].filter(Boolean);
+  let footerRight = null;
+  if (target) {
+    footerRight = (
+      <>
+        Target <Value>{target}</Value>
+        {targetRate && ` · ${targetRate}`}
+      </>
+    );
+  } else if (targetRate) {
+    footerRight = (
+      <>
+        Target <Value>{targetRate}</Value>
+      </>
+    );
+  } else if (model.startDate && hasWeights) {
+    footerRight = `Since ${formatShortDate(model.startDate)}`;
+  }
 
-  return (
-    <div
-      ref={frameRef}
-      data-testid="goal-plan-phase-facts"
-      data-layout={PHASE_FACTS_LAYOUTS[firstFit]}
-      className="relative text-[11px] text-muted"
-    >
-      {/* The two-line layouts at their natural widths, measured to choose. */}
-      <div
-        ref={probeRef}
-        aria-hidden="true"
-        className="pointer-events-none invisible absolute inset-x-0 top-0 h-0 overflow-hidden whitespace-nowrap"
-      >
-        {twoLineLayouts.map((lines, index) => (
-          <div key={PHASE_FACTS_LAYOUTS[index]} className="w-max">
-            {lines.map((line) => (
-              <PhaseRow key={line.id} left={line.left} right={line.right} />
-            ))}
-          </div>
-        ))}
-      </div>
-      <div className="space-y-1.5">
-        {(twoLineLayouts[firstFit] ?? shortLines).map((line) => (
-          <PhaseRow
-            key={line.id}
-            testId={`goal-plan-phase-${line.id}`}
-            left={line.left}
-            right={line.right}
+  const progressBlocks = buildPhaseProgressBlocks(model, units);
+  const isInteractive = typeof onOpenActivePhase === 'function';
+  const cardContent = (
+    <div data-testid="goal-plan-phase" className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <Flag
+            size={20}
+            className="text-accent-blue shrink-0"
+            aria-hidden="true"
           />
-        ))}
-      </div>
-    </div>
-  );
-};
-
-const PhaseStateBody = ({ model, ledger, goalType, units }) => {
-  const { progress } = model;
-  const timing = describePhaseTiming(model);
-  const endText = describePhaseEnd(model);
-  // The ending / overdue nudge and "Starts in ..." already speak about dates.
-  const showEndDate =
-    model.state === GOAL_PLAN_STATE.PHASE &&
-    model.endDate &&
-    model.startsInDays === 0;
-
-  return (
-    <div data-testid="goal-plan-phase" className={BELOW_TILE_STACK_CLASS}>
-      <div>
-        <div className="flex items-baseline justify-between gap-3 text-sm">
-          <span className="min-w-0 truncate font-bold text-foreground">
-            {model.phaseName}
-          </span>
-          <span className="shrink-0 text-muted">
-            {timing}
-            {showEndDate && ` · ends ${formatShortDate(model.endDate)}`}
-          </span>
-        </div>
-        {progress && (
-          <div
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={progress.percent}
-            aria-label={
-              progress.kind === 'weight'
-                ? 'Progress toward target weight'
-                : 'Phase time elapsed'
-            }
-            data-testid="goal-plan-progress"
-            className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-highlight"
-          >
-            <div
-              className="h-full rounded-full bg-accent-blue"
-              // A just-started phase still shows a dot, as in the design.
-              style={{ width: `max(${progress.percent}%, 0.375rem)` }}
-            />
+          <div className="min-w-0">
+            <h3 className="text-base font-bold text-foreground truncate leading-tight">
+              {model.phaseName}
+            </h3>
+            <p className="text-xs text-muted tabular-nums mt-0.5 truncate">
+              {timing}
+              {showEndDate && ` · ends ${formatShortDate(model.endDate)}`}
+            </p>
           </div>
+        </div>
+        {isInteractive && (
+          <ChevronRight
+            size={18}
+            className="text-muted shrink-0"
+            aria-hidden="true"
+          />
         )}
       </div>
 
-      <PhaseFacts model={model} goalType={goalType} units={units} />
+      {progressBlocks && (
+        <div
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={progress.percent}
+          aria-label={
+            progress.kind === 'weight'
+              ? 'Progress toward target weight'
+              : 'Phase time elapsed'
+          }
+          data-testid="goal-plan-progress"
+        >
+          <div className="flex items-baseline justify-between gap-2 text-[11px] tabular-nums mb-1.5">
+            <span className="text-muted truncate">{progressBlocks.label}</span>
+            <span className="font-semibold text-foreground shrink-0">
+              {progress.percent}%
+            </span>
+          </div>
+          <div className="flex items-center gap-1">
+            {progressBlocks.segments.map((fillPct, index) => (
+              <div
+                key={index}
+                data-progress-segment={index}
+                className="flex-1 h-2 rounded-full overflow-hidden bg-surface-highlight"
+              >
+                {fillPct > 0 && (
+                  <div
+                    className="h-full rounded-full bg-accent-blue"
+                    style={{ width: `${fillPct}%` }}
+                  />
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
-      {ledger.loggedDays > 0 && <Adherence ledger={ledger} />}
+      <CardStatSplit
+        testId="goal-plan-phase-split"
+        className=""
+        left={
+          <div data-testid="goal-plan-phase-pace">
+            <p className="text-[11px] font-semibold text-muted">Pace</p>
+            {model.startsInDays > 0 ? (
+              <>
+                <p className="text-base font-bold text-foreground leading-tight mt-1 truncate">
+                  Upcoming
+                </p>
+                <p className="text-xs text-muted mt-1 truncate">
+                  Starts {formatShortDate(model.startDate)}
+                </p>
+              </>
+            ) : trend ? (
+              <>
+                <p className="text-lg font-extrabold text-foreground tabular-nums leading-tight mt-1 truncate">
+                  {units.bodyWeight.formatRate(trend.weeklyRate)}
+                </p>
+                {verdict && (
+                  <p className={`text-xs mt-1 truncate ${verdict.color}`}>
+                    {shortenVerdict(verdict.text)}
+                  </p>
+                )}
+              </>
+            ) : currentKg !== null ? (
+              <>
+                <p className="text-base font-bold text-foreground leading-tight mt-1 truncate">
+                  Pending
+                </p>
+                <p className="text-xs text-muted mt-1 truncate">
+                  Rate after {PHASE_RATE_MIN_SPAN_DAYS} days
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-lg font-extrabold text-muted tabular-nums leading-tight mt-1">
+                  —
+                </p>
+                <p className="text-xs text-muted mt-1 truncate">
+                  No weigh-in yet
+                </p>
+              </>
+            )}
+          </div>
+        }
+        right={<AdherenceSplitCell ledger={ledger} />}
+      />
+
+      {(footerLeft || footerRight) && (
+        <div
+          data-testid="goal-plan-phase-facts"
+          className="border-t border-border/50 pt-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs text-muted tabular-nums"
+        >
+          {footerLeft && (
+            <p data-testid="goal-plan-phase-start">{footerLeft}</p>
+          )}
+          {footerRight && (
+            <p data-testid="goal-plan-phase-target" className="ml-auto">
+              {footerRight}
+            </p>
+          )}
+        </div>
+      )}
 
       {endText && (
         <Nudge
@@ -859,13 +960,39 @@ const PhaseStateBody = ({ model, ledger, goalType, units }) => {
       )}
     </div>
   );
+
+  return (
+    <div className="pt-6 tracker-graph-switch">
+      {isInteractive ? (
+        <button
+          type="button"
+          onClick={onOpenActivePhase}
+          data-testid="goal-plan-progress-card"
+          data-state={model.state}
+          aria-label={`${model.phaseName}. Open phase`}
+          className="w-full text-left bg-surface rounded-2xl border border-border shadow-lg p-5 md:p-6 transition-all pressable-card focus-ring md:hover:border-accent-blue/40"
+        >
+          {cardContent}
+        </button>
+      ) : (
+        <div
+          data-testid="goal-plan-progress-card"
+          data-state={model.state}
+          className="bg-surface rounded-2xl border border-border shadow-lg p-5 md:p-6"
+        >
+          {cardContent}
+        </div>
+      )}
+    </div>
+  );
 };
 
 /**
- * Unified Home Hero & Goal card. The colored goal cap owns the top edge of the
- * single `bg-surface rounded-2xl` card in one of 3 selectable Appearance styles
- * (`dissolve`, `arch`, `wash`), with a configurable `HeroActionTile` beside the
- * goal calories and the 2 opaque `HeroActionTile`s straddling the cap-to-surface seam.
+ * Split Home Hero & Progress cards.
+ * Card 1 stays strictly "Today" (colored goal cap, configurable hero action
+ * tiles, and Today's Activity Burn). Card 2 renders the multi-week horizon
+ * directly below: either a tappable Active Phase card with segmented progress
+ * blocks (P2) or an always-present Goal Progress card (G2 + G3).
  *
  * Numbers come from `buildGoalPlanCardModel` + `buildDayLedgerCardSummary`;
  * missing data is left out, never a zero.
@@ -888,6 +1015,8 @@ export const GoalPlanCard = ({
   onOpenGoalInfo,
   onOpenActivePhase,
   onStartPhase,
+  onOpenWeightTracker = null,
+  onOpenDayLedger = null,
   onDismissPhasePrompt,
   showPhasePrompt = true,
   dismissedGoalNudge = null,
@@ -1018,173 +1147,178 @@ export const GoalPlanCard = ({
     ? 'border border-foreground/20 bg-surface/75 text-foreground shadow-sm md:hover:bg-surface'
     : 'border border-current/20 bg-current/12 text-current md:hover:bg-current/20';
 
+  const burnBandClass = straddlingTiles
+    ? 'px-5 pt-3 pb-6 md:px-6 md:pt-4 md:pb-7'
+    : 'border-t border-border/50 px-5 pt-4 pb-6 md:px-6 md:pt-5 md:pb-7';
+
   return (
-    <div
-      data-testid="goal-plan-card"
-      data-state={model.state}
-      data-hero-style={resolvedHeroStyle}
-      className="bg-surface rounded-2xl border border-border shadow-lg overflow-hidden"
-    >
-      {/* Upper Goal Cap + Straddling Configurable Tiles */}
-      <div className="relative" style={capVars}>
-        <GoalCapBackdrop heroStyle={resolvedHeroStyle} />
+    <div>
+      {/* Card 1: Strictly "Today" — colored goal cap, configurable tiles, and Activity Burn */}
+      <div
+        data-testid="goal-plan-card"
+        data-state={model.state}
+        data-hero-style={resolvedHeroStyle}
+        className="bg-surface rounded-2xl border border-border shadow-lg overflow-hidden"
+      >
+        {/* Upper Goal Cap + Straddling Configurable Tiles */}
+        <div className="relative" style={capVars}>
+          <GoalCapBackdrop heroStyle={resolvedHeroStyle} />
 
-        <div
-          className={`relative z-10 px-5 pt-5 md:px-6 md:pt-6 ${
-            straddlingTiles ? 'pb-3' : 'pb-4'
-          }`}
-          style={capInkStyle}
-        >
-          {/* Single-line de-cluttered header: goal type only (phase name lives in Band 1) */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-1.5">
-              {GoalIcon && (
-                <GoalIcon
-                  size={19}
-                  className={`shrink-0 ${
-                    isSurfaceNative
-                      ? goalConfig.color.replace('bg-', 'text-')
-                      : ''
-                  }`}
-                  aria-hidden="true"
-                />
-              )}
-              <span className="truncate text-lg font-bold tracking-tight">
-                {goalConfig.label}
-              </span>
-              {isGoalState && model.dayInGoal != null && (
-                <>
-                  <span aria-hidden="true" className="opacity-70">
-                    ·
-                  </span>
-                  <span
-                    data-testid="goal-plan-day-badge"
-                    className="shrink-0 text-base font-medium opacity-80 tabular-nums"
-                  >
-                    Day {model.dayInGoal}
-                  </span>
-                </>
-              )}
-            </div>
+          <div
+            className={`relative z-10 px-5 pt-5 md:px-6 md:pt-6 ${
+              straddlingTiles ? 'pb-3' : 'pb-4'
+            }`}
+            style={capInkStyle}
+          >
+            {/* Single-line de-cluttered header: goal type only (phase name lives in Card 2) */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-1.5">
+                {GoalIcon && (
+                  <GoalIcon
+                    size={19}
+                    className={`shrink-0 ${
+                      isSurfaceNative
+                        ? goalConfig.color.replace('bg-', 'text-')
+                        : ''
+                    }`}
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="truncate text-lg font-bold tracking-tight">
+                  {goalConfig.label}
+                </span>
+                {isGoalState && model.dayInGoal != null && (
+                  <>
+                    <span aria-hidden="true" className="opacity-70">
+                      ·
+                    </span>
+                    <span
+                      data-testid="goal-plan-day-badge"
+                      className="shrink-0 text-base font-medium opacity-80 tabular-nums"
+                    >
+                      Day {model.dayInGoal}
+                    </span>
+                  </>
+                )}
+              </div>
 
-            <div className="flex shrink-0 items-center gap-1.5">
-              {!isGoalState ? (
-                <button
-                  type="button"
-                  onClick={onOpenActivePhase}
-                  data-testid="goal-plan-lock-badge"
-                  aria-label="Set by your phase. Open phase"
-                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-semibold transition-colors pressable-inline focus-ring ${capActionClass}`}
-                >
-                  <Lock size={14} aria-hidden="true" />
-                  <span>Open phase</span>
-                  <ChevronRight size={15} aria-hidden="true" />
-                </button>
-              ) : isGoalLocked ? (
-                <button
-                  type="button"
-                  disabled
-                  data-testid="goal-plan-lock-badge"
-                  aria-label="Set by your phase"
-                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-semibold cursor-default opacity-75 ${capActionClass}`}
-                >
-                  <Lock size={14} aria-hidden="true" />
-                  <span>Phase</span>
-                </button>
-              ) : (
-                typeof onGoalClick === 'function' && (
+              <div className="flex shrink-0 items-center gap-1.5">
+                {!isGoalState ? (
                   <button
                     type="button"
-                    onClick={onGoalClick}
-                    aria-label="Change goal"
+                    onClick={onOpenActivePhase}
+                    data-testid="goal-plan-lock-badge"
+                    aria-label="Set by your phase. Open phase"
                     className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-semibold transition-colors pressable-inline focus-ring ${capActionClass}`}
                   >
-                    <span>Change goal</span>
+                    <Lock size={14} aria-hidden="true" />
+                    <span>Open phase</span>
                     <ChevronRight size={15} aria-hidden="true" />
                   </button>
-                )
-              )}
-              {typeof onOpenGoalInfo === 'function' && (
-                <button
-                  type="button"
-                  onClick={onOpenGoalInfo}
-                  aria-label="About goals"
-                  className={`-m-1.5 p-2 rounded-full transition-opacity pressable-inline focus-ring ${
-                    isSurfaceNative
-                      ? 'text-muted md:hover:text-foreground'
-                      : 'text-current opacity-75 md:hover:opacity-100'
-                  }`}
-                >
-                  <Info size={20} />
-                </button>
-              )}
+                ) : isGoalLocked ? (
+                  <button
+                    type="button"
+                    disabled
+                    data-testid="goal-plan-lock-badge"
+                    aria-label="Set by your phase"
+                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-semibold cursor-default opacity-75 ${capActionClass}`}
+                  >
+                    <Lock size={14} aria-hidden="true" />
+                    <span>Phase</span>
+                  </button>
+                ) : (
+                  typeof onGoalClick === 'function' && (
+                    <button
+                      type="button"
+                      onClick={onGoalClick}
+                      aria-label="Change goal"
+                      className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-semibold transition-colors pressable-inline focus-ring ${capActionClass}`}
+                    >
+                      <span>Change goal</span>
+                      <ChevronRight size={15} aria-hidden="true" />
+                    </button>
+                  )
+                )}
+                {typeof onOpenGoalInfo === 'function' && (
+                  <button
+                    type="button"
+                    onClick={onOpenGoalInfo}
+                    aria-label="About goals"
+                    className={`-m-1.5 p-2 rounded-full transition-opacity pressable-inline focus-ring ${
+                      isSurfaceNative
+                        ? 'text-muted md:hover:text-foreground'
+                        : 'text-current opacity-75 md:hover:opacity-100'
+                    }`}
+                  >
+                    <Info size={20} />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Target Calories + Configurable Top HeroActionTile */}
+            <div
+              data-testid="goal-plan-top-row"
+              className={
+                topTile
+                  ? 'mt-2.5 grid grid-cols-2 items-center gap-3'
+                  : 'mt-2.5 flex items-center justify-between gap-3'
+              }
+            >
+              <GoalCapReadout
+                goalConfig={goalConfig}
+                description={description}
+                calorieSummary={calorieSummary}
+                onClick={onOpenBreakdown}
+                isSurfaceNative={isSurfaceNative}
+              />
+              {topTile}
             </div>
           </div>
 
-          {/* Target Calories + Configurable Top HeroActionTile */}
-          <div
-            data-testid="goal-plan-top-row"
-            className={
-              topTile
-                ? 'mt-2.5 grid grid-cols-2 items-center gap-3'
-                : 'mt-2.5 flex items-center justify-between gap-3'
-            }
-          >
-            <GoalCapReadout
-              goalConfig={goalConfig}
-              description={description}
-              calorieSummary={calorieSummary}
-              onClick={onOpenBreakdown}
-              isSurfaceNative={isSurfaceNative}
-            />
-            {topTile}
-          </div>
+          {/* Opaque straddling HeroActionTiles */}
+          {straddlingTiles && (
+            <div className="relative z-10 px-5 pb-1 md:px-6">
+              {straddlingTiles}
+            </div>
+          )}
         </div>
 
-        {/* Opaque straddling HeroActionTiles */}
-        {straddlingTiles && (
-          <div className="relative z-10 px-5 pb-1 md:px-6">
-            {straddlingTiles}
+        {/* Today's Activity Burn sits directly under the Today tiles */}
+        {activityBurnSection && (
+          <div data-testid="goal-plan-burn-band" className={burnBandClass}>
+            {activityBurnSection}
           </div>
         )}
       </div>
 
-      {/* Band 1 (+ Band 2 for goal state) */}
-      <div key={model.state} className="tracker-graph-switch">
-        {isGoalState ? (
-          <GoalStateBody
-            model={model}
-            ledger={ledger}
-            units={units}
-            showPhasePrompt={showPhasePrompt}
-            onStartPhase={onStartPhase}
-            onDismissPhasePrompt={onDismissPhasePrompt}
-            dismissedGoalNudge={dismissedGoalNudge}
-            onDismissGoalNudge={onDismissGoalNudge}
-            activityBurnSection={activityBurnSection}
-            hasStraddlingTiles={Boolean(straddlingTiles)}
-          />
-        ) : (
-          <>
-            <div className="px-5 py-4 md:px-6">
-              <PhaseStateBody
-                model={model}
-                ledger={ledger}
-                goalType={activePhase.goalType}
-                units={units}
-              />
-            </div>
-            {activityBurnSection && (
-              <div
-                data-testid="goal-plan-burn-band"
-                className="border-t border-border/50 px-5 pt-4 pb-6 md:px-6 md:pt-5 md:pb-7"
-              >
-                {activityBurnSection}
-              </div>
-            )}
-          </>
-        )}
-      </div>
+      {/* Card 2: Multi-week horizon — standalone Active Phase or Goal Progress card */}
+      {isGoalState ? (
+        <GoalProgressCard
+          key={model.state}
+          selectedGoal={selectedGoal}
+          goalConfig={goalConfig}
+          model={model}
+          ledger={ledger}
+          units={units}
+          showPhasePrompt={showPhasePrompt}
+          onStartPhase={onStartPhase}
+          onDismissPhasePrompt={onDismissPhasePrompt}
+          onOpenWeightTracker={onOpenWeightTracker}
+          onOpenDayLedger={onOpenDayLedger}
+          dismissedGoalNudge={dismissedGoalNudge}
+          onDismissGoalNudge={onDismissGoalNudge}
+        />
+      ) : (
+        <PhaseProgressCard
+          key={model.state}
+          model={model}
+          ledger={ledger}
+          goalType={activePhase.goalType}
+          units={units}
+          onOpenActivePhase={onOpenActivePhase}
+        />
+      )}
     </div>
   );
 };
