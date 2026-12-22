@@ -360,7 +360,7 @@ const defaultPresetKeys = { training: 'default', rest: 'default' };
 //  - Text size: the same glyph drawn progressively larger (px, so it does not move
 //    with the setting it illustrates).
 //  - Density: a stack of rows - more, tighter rows = more compact.
-const FONT_SCALE_ICON_PX = { small: 13, default: 16, large: 19, xlarge: 22 };
+const FONT_SCALE_ICON_PX = { small: 14, default: 16, large: 18, xlarge: 20 };
 const DENSITY_ICONS = {
   compact: Rows4,
   default: Rows3,

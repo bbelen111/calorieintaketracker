@@ -6059,10 +6059,10 @@ export const EnergyMapCalculator = () => {
       <div
         className="app-backdrop min-h-screen p-4 md:p-6 flex items-center justify-center"
         style={{
-          paddingTop: 'calc(1rem + var(--sat))',
-          paddingBottom: 'calc(1rem + var(--sab))',
-          paddingLeft: 'calc(1rem + var(--sal))',
-          paddingRight: 'calc(1rem + var(--sar))',
+          paddingTop: 'calc(var(--spacing) * 4 + var(--sat))',
+          paddingBottom: 'calc(var(--spacing) * 4 + var(--sab))',
+          paddingLeft: 'calc(var(--spacing) * 4 + var(--sal))',
+          paddingRight: 'calc(var(--spacing) * 4 + var(--sar))',
         }}
       >
         <div className="flex flex-col items-center gap-3 text-muted">
@@ -6200,12 +6200,12 @@ export const EnergyMapCalculator = () => {
     <div
       className="app-backdrop min-h-screen p-4 md:p-6"
       style={{
-        paddingTop: 'calc(1rem + var(--sat))',
+        paddingTop: 'calc(var(--spacing) * 4 + var(--sat))',
         // Extra bottom space clears the floating glass tab bar. The value is
         // derived from ScreenTabs' own geometry so the two cannot drift apart.
         paddingBottom: `calc(${SCREEN_TABS_BOTTOM_CLEARANCE_PX}px + var(--sab))`,
-        paddingLeft: 'calc(1rem + var(--sal))',
-        paddingRight: 'calc(1rem + var(--sar))',
+        paddingLeft: 'calc(var(--spacing) * 4 + var(--sal))',
+        paddingRight: 'calc(var(--spacing) * 4 + var(--sar))',
       }}
     >
       {/* Status bar vignette overlay */}

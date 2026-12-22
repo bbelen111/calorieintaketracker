@@ -1185,7 +1185,7 @@ export const MacroPickerModal = ({
         </div>
 
         {/* Status / hint row */}
-        <div className="mt-2 mb-2.5 min-h-[28px] flex items-center justify-center px-1 text-center">
+        <div className="mt-2 mb-2.5 min-h-7 flex items-center justify-center px-1 text-center">
           {showRelaxedNotice ? (
             <p className="text-center text-[11px] text-accent-yellow">
               Pin temporarily relaxed: target too low to hold{' '}

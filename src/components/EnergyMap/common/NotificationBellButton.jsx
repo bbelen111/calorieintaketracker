@@ -93,7 +93,7 @@ export const NotificationBellButton = ({ onOpen, unreadCountOverride }) => {
             aria-hidden="true"
             data-testid="notification-unread-badge"
             {...badgeMotion}
-            className="pointer-events-none absolute -top-1 -right-1 flex min-w-[20px] min-h-[20px] items-center justify-center rounded-full bg-accent-red px-1 py-0.5 text-[11px] font-bold leading-none text-white ring-2 ring-background shadow-xs"
+            className="pointer-events-none absolute -top-1 -right-1 flex min-w-5 min-h-5 items-center justify-center rounded-full bg-accent-red px-1 py-0.5 text-[11px] font-bold leading-none text-white ring-2 ring-background shadow-xs"
           >
             {ringTrack.ringId > 0 && isFull ? (
               <span

@@ -2201,10 +2201,16 @@ export const FoodSearchModal = ({
     if (!textarea) return;
 
     textarea.style.height = '0px';
-    const nextHeight = Math.min(
-      textarea.scrollHeight,
-      CHAT_TEXTAREA_MAX_HEIGHT
+    // The chat textarea grows with Density too (its `max-h-28` class is a
+    // spacing unit); mirror the same multiplier on the JS clamp.
+    const density = parseFloat(
+      window
+        .getComputedStyle(document.documentElement)
+        .getPropertyValue('--density')
     );
+    const maxHeight =
+      CHAT_TEXTAREA_MAX_HEIGHT * (Number.isFinite(density) ? density : 1);
+    const nextHeight = Math.min(textarea.scrollHeight, maxHeight);
     textarea.style.height = `${nextHeight}px`;
   }, []);
 
@@ -3447,7 +3453,7 @@ export const FoodSearchModal = ({
               exit={{ opacity: 0, y: 8 }}
               transition={{ duration: 0.16, ease: [0.4, 0, 0.2, 1] }}
               className="fixed inset-x-0 z-1300 flex justify-center pointer-events-none px-4"
-              style={{ bottom: 'calc(var(--sab) + 1.5rem)' }}
+              style={{ bottom: 'calc(var(--sab) + var(--spacing) * 6)' }}
               role="status"
               aria-live="polite"
             >
@@ -3470,7 +3476,7 @@ export const FoodSearchModal = ({
               exit={{ opacity: 0, y: 8 }}
               transition={{ duration: 0.18, ease: [0.4, 0, 0.2, 1] }}
               className="fixed inset-x-0 z-1300 flex justify-center pointer-events-none px-4"
-              style={{ bottom: 'calc(var(--sab) + 1.5rem)' }}
+              style={{ bottom: 'calc(var(--sab) + var(--spacing) * 6)' }}
               role="status"
               aria-live="polite"
             >
@@ -3673,7 +3679,7 @@ export const FoodSearchModal = ({
               <div className="px-4 mt-3">
                 <div className="relative flex items-center p-1 bg-surface-highlight rounded-lg">
                   <div
-                    className={`absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-md shadow-md ${
+                    className={`absolute inset-y-1 left-1 rounded-md shadow-md ${
                       viewMode === 'favourites'
                         ? 'bg-accent-indigo'
                         : searchMode === 'local'
@@ -3681,6 +3687,7 @@ export const FoodSearchModal = ({
                           : 'bg-accent-emerald'
                     }`}
                     style={{
+                      width: 'calc((100% - var(--spacing) * 2) / 3)',
                       transform: `translateX(${toggleSegmentIndex * 100}%)`,
                       transition:
                         'transform 0.2s cubic-bezier(0.32, 0.72, 0, 1), background-color 0.2s ease-out',

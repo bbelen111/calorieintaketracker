@@ -42,10 +42,10 @@ describe('ModalShell keyboard sizing', () => {
     const content = contentNode();
 
     expect(overlay.style.paddingBottom).toBe(
-      'max(1rem, var(--keyboard-inset, 0px))'
+      'max(calc(var(--spacing) * 4), var(--keyboard-inset, 0px))'
     );
     expect(content.style.maxHeight).toBe(
-      'min(90dvh, calc(100dvh - var(--keyboard-inset, 0px) - 2rem))'
+      'min(90dvh, calc(100dvh - var(--keyboard-inset, 0px) - var(--spacing) * 8))'
     );
 
     // The removed viewport lock must not come back.

@@ -240,7 +240,7 @@ export const DayLedgerModal = ({
       isOpen={isOpen}
       isClosing={isClosing}
       onClose={onClose}
-      contentClassName="w-full max-w-lg h-[80dvh] min-h-[480px] flex flex-col overflow-hidden"
+      contentClassName="w-full max-w-lg h-[80dvh] min-h-[calc(480px*var(--density))] flex flex-col overflow-hidden"
     >
       {/* Header */}
       <div className="shrink-0 flex items-center gap-2 px-5 pt-5 pb-3 border-b border-border/50">

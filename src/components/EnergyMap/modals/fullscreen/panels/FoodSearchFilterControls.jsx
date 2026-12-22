@@ -108,7 +108,7 @@ export const FoodSearchFilterControls = ({
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -6, scale: 0.98 }}
                 transition={{ duration: 0.18, ease: 'easeOut' }}
-                className="absolute right-0 top-full mt-2 w-72 bg-surface border border-border rounded-lg shadow-2xl z-50 max-h-[400px] overflow-y-auto overflow-x-hidden touch-action-pan-y"
+                className="absolute right-0 top-full mt-2 w-72 bg-surface border border-border rounded-lg shadow-2xl z-50 max-h-[calc(400px*var(--density))] overflow-y-auto overflow-x-hidden touch-action-pan-y"
               >
                 <div className="p-4 space-y-4">
                   <div className="flex items-center justify-between pb-3 border-b border-border">
@@ -216,7 +216,7 @@ export const FoodSearchFilterControls = ({
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -6, scale: 0.98 }}
                 transition={{ duration: 0.18, ease: 'easeOut' }}
-                className="absolute right-0 top-full mt-2 w-80 bg-surface border border-border rounded-lg shadow-2xl z-50 max-h-[500px] overflow-y-auto overflow-x-hidden touch-action-pan-y"
+                className="absolute right-0 top-full mt-2 w-80 bg-surface border border-border rounded-lg shadow-2xl z-50 max-h-[calc(500px*var(--density))] overflow-y-auto overflow-x-hidden touch-action-pan-y"
               >
                 <div className="p-4 space-y-4">
                   <div className="flex items-center justify-between pb-3 border-b border-border">

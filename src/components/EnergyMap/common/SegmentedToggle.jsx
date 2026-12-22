@@ -41,7 +41,7 @@ export const SegmentedToggle = ({
           activeOption?.pillClassName ?? 'bg-accent-blue'
         }`}
         style={{
-          width: `calc((100% - 0.5rem) / ${options.length})`,
+          width: `calc((100% - var(--spacing) * 2) / ${options.length})`,
           transform: `translateX(${activeIndex * 100}%)`,
           transition: reduceMotion ? PILL_TRANSITION_REDUCED : PILL_TRANSITION,
         }}

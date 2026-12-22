@@ -1644,9 +1644,9 @@ export const WeightTrackerModal = ({
                   <div
                     className="absolute inset-y-1 rounded-md shadow-md bg-accent-blue"
                     style={{
-                      left: '4px',
-                      width: 'calc((100% - 24px) / 3)',
-                      transform: `translate3d(calc(${viewModeIndex * 100}% + ${viewModeIndex * 8}px), 0, 0)`,
+                      left: 'var(--spacing)',
+                      width: 'calc((100% - var(--spacing) * 6) / 3)',
+                      transform: `translate3d(calc(${viewModeIndex * 100}% + var(--spacing) * ${viewModeIndex * 2}), 0, 0)`,
                       transition:
                         'transform 0.24s cubic-bezier(0.32, 0.72, 0, 1)',
                     }}

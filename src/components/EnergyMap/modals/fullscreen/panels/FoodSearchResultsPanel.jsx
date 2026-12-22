@@ -9,12 +9,31 @@ import { rememberPortionOrigin } from '../../../../../utils/visuals/portionTrans
 
 const STAGGER_EASE = [0.32, 0.72, 0, 1];
 const getRowDelay = (index) => Math.min(index * 0.018, 0.12);
-// Skeleton rows are the same height as a real result card (about 68px: name + tag
-// row) so swapping skeleton -> list does not shift the layout, and there are enough
-// of them to fill the viewport.
+// Skeleton rows mirror a real result card's layout (title + tag row on the left,
+// basis label + macro numbers on the right) using the same padding and text-sized
+// bars, so the skeleton tracks the card's height at any Text size and Density
+// instead of pinning a px height that only matched the defaults.
 const SKELETON_ROW_COUNT = 8;
-const SKELETON_ROW_CLASS =
-  'h-[68px] rounded-xl border border-border bg-surface-highlight animate-pulse';
+const SKELETON_BAR_CLASS = 'rounded bg-surface';
+const SkeletonResultRow = () => (
+  <div
+    aria-hidden="true"
+    className="rounded-xl border border-border bg-surface-highlight animate-pulse p-3"
+  >
+    <div className="flex items-start justify-between gap-3">
+      <div className="flex-1 min-w-0">
+        <div className={`${SKELETON_BAR_CLASS} h-[1.05em] w-2/3`} />
+        <div
+          className={`${SKELETON_BAR_CLASS} mt-1 h-[1.3em] w-24 rounded-sm`}
+        />
+      </div>
+      <div className="flex flex-col items-end gap-1">
+        <div className={`${SKELETON_BAR_CLASS} h-[0.75em] w-10`} />
+        <div className={`${SKELETON_BAR_CLASS} h-[2.2em] w-24`} />
+      </div>
+    </div>
+  </div>
+);
 // Result cards skip layout/paint while off-screen: a first page is ~120 cards and
 // only ~8 are ever visible. `auto` in the intrinsic size remembers each card's
 // real height once rendered.
@@ -213,10 +232,7 @@ export const FoodSearchResultsPanel = ({
           className="space-y-2 py-1"
         >
           {Array.from({ length: SKELETON_ROW_COUNT }).map((_, index) => (
-            <div
-              key={`local-skeleton-${index}`}
-              className={SKELETON_ROW_CLASS}
-            />
+            <SkeletonResultRow key={`local-skeleton-${index}`} />
           ))}
         </motion.div>
       )}
@@ -229,10 +245,7 @@ export const FoodSearchResultsPanel = ({
           className="space-y-2 py-1"
         >
           {Array.from({ length: SKELETON_ROW_COUNT }).map((_, index) => (
-            <div
-              key={`online-skeleton-${index}`}
-              className={SKELETON_ROW_CLASS}
-            />
+            <SkeletonResultRow key={`online-skeleton-${index}`} />
           ))}
         </motion.div>
       )}

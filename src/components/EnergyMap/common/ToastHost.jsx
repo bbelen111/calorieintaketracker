@@ -70,10 +70,10 @@ export const ToastHost = () => {
       className="pointer-events-none fixed inset-x-0 z-[2001] flex justify-center"
       style={{
         bottom: isKeyboardVisible
-          ? 'calc(var(--keyboard-inset, 0px) + 0.75rem)'
-          : `calc(var(--sab, 0px) + ${SCREEN_TABS_BOTTOM_CLEARANCE_PX}px + 0.5rem)`,
-        paddingLeft: 'calc(1rem + var(--sal, 0px))',
-        paddingRight: 'calc(1rem + var(--sar, 0px))',
+          ? 'calc(var(--keyboard-inset, 0px) + var(--spacing) * 3)'
+          : `calc(var(--sab, 0px) + ${SCREEN_TABS_BOTTOM_CLEARANCE_PX}px + var(--spacing) * 2)`,
+        paddingLeft: 'calc(var(--spacing) * 4 + var(--sal, 0px))',
+        paddingRight: 'calc(var(--spacing) * 4 + var(--sar, 0px))',
         transition: isFull ? KEYBOARD_BOTTOM_TRANSITION : undefined,
       }}
     >

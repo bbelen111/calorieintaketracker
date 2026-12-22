@@ -56,8 +56,8 @@ describe('SegmentedToggle', () => {
 
     expect(element.style.transform).toBe('translateX(0%)');
     expect(element.className).toContain('bg-accent-blue');
-    // One third of the track (minus the 0.25rem padding either side).
-    expect(element.style.width).toContain('100% - 0.5rem');
+    // One third of the track (minus the density-scaled padding either side).
+    expect(element.style.width).toContain('100% - var(--spacing) * 2');
 
     rerender(
       <SegmentedToggle

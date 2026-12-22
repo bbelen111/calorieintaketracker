@@ -151,7 +151,7 @@ export const LedgerDayPreviewContent = ({
   units,
 }) => (
   <>
-    <div className="flex items-start justify-between gap-2 mb-1.5 min-h-[38px]">
+    <div className="flex items-start justify-between gap-2 mb-1.5 min-h-[calc(38px*var(--density))]">
       <div className="min-w-0">
         <p className="text-foreground font-bold text-sm truncate">
           {dayPanelPreview ? formatDateLabel(dayPanelPreview.date) : '\u00A0'}
@@ -436,7 +436,7 @@ export const LedgerMonthSummaryContent = ({
         }}
         transition={{ duration: 0.16 }}
         aria-hidden={monthSummary.daysTracked !== 0}
-        className={`row-start-1 col-start-1 min-h-[110px] flex flex-col items-center justify-center text-center py-2 ${
+        className={`row-start-1 col-start-1 min-h-[calc(110px*var(--density))] flex flex-col items-center justify-center text-center py-2 ${
           monthSummary.daysTracked === 0 ? '' : 'pointer-events-none'
         }`}
       >

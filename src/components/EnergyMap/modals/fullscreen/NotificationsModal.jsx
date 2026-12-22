@@ -613,7 +613,7 @@ export const NotificationsModal = ({
         onClose={onClose}
         fullHeight={false}
         allowBackdropBlur
-        overlayClassName="items-start! justify-end! pt-[calc(env(safe-area-inset-top,0px)+4.5rem)]! pl-4! pr-[max(1rem,calc((100vw-72rem)/2))]! md:pr-[max(1.5rem,calc((100vw-72rem)/2))]!"
+        overlayClassName="items-start! justify-end! pt-[calc(env(safe-area-inset-top,0px)+var(--spacing)*18)]! pl-4! pr-[max(calc(var(--spacing)*4),calc((100vw-72rem)/2))]! md:pr-[max(calc(var(--spacing)*6),calc((100vw-72rem)/2))]!"
         contentClassName="modal-content-popover notif-glass-popover w-full max-w-sm p-0 flex flex-col rounded-3xl border backdrop-blur-2xl backdrop-saturate-150 max-h-[min(74dvh,540px)]!"
       >
         <div

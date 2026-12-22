@@ -63,7 +63,7 @@ export const FoodSearchMealPreviewPanel = ({
         className="absolute inset-x-0 bottom-0 mx-auto w-full max-w-2xl rounded-t-2xl border border-border bg-surface shadow-2xl"
         style={{
           maxHeight: '74vh',
-          paddingBottom: 'calc(1rem + var(--sab))',
+          paddingBottom: 'calc(var(--spacing) * 4 + var(--sab))',
         }}
       >
         <div className="flex items-center justify-between px-4 py-3 border-b border-border">

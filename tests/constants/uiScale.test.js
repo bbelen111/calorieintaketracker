@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { Preferences } from '@capacitor/preferences';
 import {
@@ -63,10 +66,11 @@ test('normalize accepts a valid key (case/whitespace tolerant) and defaults the 
 });
 
 test('resolve maps a key to its multiplier and never throws on garbage', () => {
-  assert.equal(resolveFontScale('small'), 0.9);
+  assert.equal(resolveFontScale('small'), 0.85);
+  assert.equal(resolveFontScale('large'), 1.15);
   assert.equal(resolveFontScale('xlarge'), 1.25);
-  assert.equal(resolveUiDensity('compact'), 0.88);
-  assert.equal(resolveUiDensity('comfortable'), 1.12);
+  assert.equal(resolveUiDensity('compact'), 0.85);
+  assert.equal(resolveUiDensity('comfortable'), 1.25);
 
   assert.equal(resolveFontScale('nonsense'), 1);
   assert.equal(resolveUiDensity(undefined), 1);
@@ -80,8 +84,8 @@ test('applyUiScale publishes both multipliers on the root element', () => {
 
   applyUiScale({ fontScale: 'large', uiDensity: 'compact' }, root);
 
-  assert.equal(written[FONT_SCALE_CSS_VAR], '1.12');
-  assert.equal(written[UI_DENSITY_CSS_VAR], '0.88');
+  assert.equal(written[FONT_SCALE_CSS_VAR], '1.15');
+  assert.equal(written[UI_DENSITY_CSS_VAR], '0.85');
 });
 
 test('applyUiScale falls back to 1x for bad values and tolerates a missing root', () => {
@@ -96,6 +100,59 @@ test('applyUiScale falls back to 1x for bad values and tolerates a missing root'
 
   assert.doesNotThrow(() => applyUiScale({}, null));
   assert.doesNotThrow(() => applyUiScale({}, {}));
+});
+
+const SRC_DIR = fileURLToPath(new URL('../../src/', import.meta.url));
+
+const collectSourceFiles = (dir, out = []) => {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      collectSourceFiles(full, out);
+    } else if (
+      /\.(jsx?|mjs)$/.test(entry.name) &&
+      !/\.spec\./.test(entry.name)
+    ) {
+      out.push(full);
+    }
+  }
+  return out;
+};
+
+test('every arbitrary text-size utility in src/ scales with --font-scale', () => {
+  const css = readFileSync(path.join(SRC_DIR, 'index.css'), 'utf8');
+  const sizePattern = /text-\[(\d+(?:\.\d+)?px|\d*\.?\d+rem)\]/g;
+  const sizes = new Set();
+
+  for (const file of collectSourceFiles(SRC_DIR)) {
+    const source = readFileSync(file, 'utf8');
+    for (const match of source.matchAll(sizePattern)) {
+      sizes.add(match[1]);
+    }
+  }
+
+  assert.ok(sizes.size > 0, 'expected arbitrary text sizes in src/');
+  for (const size of sizes) {
+    const selector = `.text-\\[${size.replace('.', '\\.')}\\]`;
+    const start = css.lastIndexOf(selector);
+    assert.ok(
+      start >= 0,
+      `${selector} is missing its --font-scale override in index.css`
+    );
+    const block = css.slice(start, css.indexOf('}', start));
+    assert.match(
+      block,
+      /font-size:\s*calc\([^)]*var\(--font-scale\)\)/,
+      `${selector} must scale with --font-scale`
+    );
+  }
+});
+
+test('an attribute-sized lucide icon follows Density (utility-sized icons are excluded)', () => {
+  const css = readFileSync(path.join(SRC_DIR, 'index.css'), 'utf8');
+  const rule = /svg\.lucide[^{]*\{[^}]*zoom:\s*var\(--density\)/;
+  assert.match(css, rule);
+  assert.match(css, /svg\.lucide:not\(\[class\*='w-'\]\)/);
 });
 
 const clearDexieHistory = async () => {

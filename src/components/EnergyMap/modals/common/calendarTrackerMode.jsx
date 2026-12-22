@@ -391,7 +391,7 @@ export const TrackerDayPreviewContent = ({
         }}
         transition={{ duration: 0.16 }}
         aria-hidden={hasDayData}
-        className={`row-start-1 col-start-1 min-h-[88px] flex flex-col items-center justify-center text-center py-3 ${
+        className={`row-start-1 col-start-1 min-h-[calc(88px*var(--density))] flex flex-col items-center justify-center text-center py-3 ${
           hasDayData ? 'pointer-events-none' : ''
         }`}
       >
@@ -556,7 +556,7 @@ export const TrackerMonthSummaryContent = ({
         }}
         transition={{ duration: 0.16 }}
         aria-hidden={monthlyInsights.daysWithData !== 0}
-        className={`row-start-1 col-start-1 min-h-[110px] flex flex-col items-center justify-center text-center py-2 ${
+        className={`row-start-1 col-start-1 min-h-[calc(110px*var(--density))] flex flex-col items-center justify-center text-center py-2 ${
           monthlyInsights.daysWithData === 0 ? '' : 'pointer-events-none'
         }`}
       >

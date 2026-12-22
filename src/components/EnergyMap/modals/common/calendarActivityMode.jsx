@@ -288,7 +288,7 @@ export const ActivityMonthSummaryContent = ({
           }}
           transition={{ duration: 0.16 }}
           aria-hidden={hasData}
-          className={`row-start-1 col-start-1 min-h-[110px] flex flex-col items-center justify-center text-center py-2 ${
+          className={`row-start-1 col-start-1 min-h-[calc(110px*var(--density))] flex flex-col items-center justify-center text-center py-2 ${
             hasData ? 'pointer-events-none' : ''
           }`}
         >
@@ -446,7 +446,7 @@ export const ActivityDayPreviewContent = ({
 
   return (
     <>
-      <div className="flex items-start justify-between gap-2 mb-2 min-h-[28px]">
+      <div className="flex items-start justify-between gap-2 mb-2 min-h-[calc(28px*var(--density))]">
         <p className="text-foreground font-bold text-sm min-w-0 truncate">
           {dayDetail?.date
             ? formatDateLabel(dayDetail.date, {
@@ -493,7 +493,7 @@ export const ActivityDayPreviewContent = ({
           }}
           transition={{ duration: 0.16 }}
           aria-hidden={isActive}
-          className={`row-start-1 col-start-1 min-h-[118px] flex flex-col items-center justify-center text-center py-3 ${
+          className={`row-start-1 col-start-1 min-h-[calc(118px*var(--density))] flex flex-col items-center justify-center text-center py-3 ${
             isActive ? 'pointer-events-none' : ''
           }`}
         >

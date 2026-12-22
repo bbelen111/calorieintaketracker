@@ -394,10 +394,10 @@ export const ModalShell = ({
   // action row behind the keyboard. Never a measured `height` write.
   const centeredOverlayPadding = shouldFullHeight
     ? undefined
-    : 'max(1rem, var(--keyboard-inset, 0px))';
+    : 'max(calc(var(--spacing) * 4), var(--keyboard-inset, 0px))';
   const centeredContentMaxHeight = shouldFullHeight
     ? undefined
-    : 'min(90dvh, calc(100dvh - var(--keyboard-inset, 0px) - 2rem))';
+    : 'min(90dvh, calc(100dvh - var(--keyboard-inset, 0px) - var(--spacing) * 8))';
 
   // iOS delivers the keyboard as `--keyboard-inset`, which changes the two values
   // above instantly; transition them so the centred sheet glides to its new band

@@ -162,7 +162,10 @@ export const GoalSwitchUndoBanner = ({
 
   return createPortal(
     <div
-      className="pointer-events-none fixed inset-x-0 top-0 z-[2001] flex justify-center px-3 pt-[calc(env(safe-area-inset-top,0px)+0.5rem)]"
+      className="pointer-events-none fixed inset-x-0 top-0 z-[2001] flex justify-center px-3"
+      style={{
+        paddingTop: 'calc(env(safe-area-inset-top, 0px) + var(--spacing) * 2)',
+      }}
       aria-live="polite"
     >
       <AnimatePresence mode="wait">

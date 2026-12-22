@@ -13,16 +13,16 @@
 // and remapped later, a stored multiplier cannot.
 
 export const FONT_SCALE_OPTIONS = [
-  { key: 'small', label: 'Small', scale: 0.9 },
+  { key: 'small', label: 'Small', scale: 0.85 },
   { key: 'default', label: 'Default', scale: 1 },
-  { key: 'large', label: 'Large', scale: 1.12 },
+  { key: 'large', label: 'Large', scale: 1.15 },
   { key: 'xlarge', label: 'Largest', scale: 1.25 },
 ];
 
 export const DENSITY_OPTIONS = [
-  { key: 'compact', label: 'Compact', scale: 0.88 },
+  { key: 'compact', label: 'Compact', scale: 0.85 },
   { key: 'default', label: 'Default', scale: 1 },
-  { key: 'comfortable', label: 'Comfortable', scale: 1.12 },
+  { key: 'comfortable', label: 'Comfortable', scale: 1.25 },
 ];
 
 export const DEFAULT_FONT_SCALE_KEY = 'default';

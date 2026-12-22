@@ -554,7 +554,7 @@ export const RecipeIngredientPickerModal = ({
           role="status"
           aria-live="polite"
           className="pointer-events-none fixed inset-x-0 z-1300 flex justify-center px-4"
-          style={{ bottom: 'calc(var(--sab) + 5rem)' }}
+          style={{ bottom: 'calc(var(--sab) + var(--spacing) * 20)' }}
         >
           <AnimatePresence>
             {lastAdded ? (

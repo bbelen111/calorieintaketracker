@@ -189,9 +189,11 @@ export const AdaptiveThermogenesisModal = ({
             <div
               className="absolute inset-y-1 rounded-md shadow-md bg-accent-blue"
               style={{
-                width: 'calc((100% - 16px) / 2)',
+                width: 'calc((100% - var(--spacing) * 4) / 2)',
                 left:
-                  tab === 'crude' ? '4px' : 'calc((100% - 16px) / 2 + 12px)',
+                  tab === 'crude'
+                    ? 'var(--spacing)'
+                    : 'calc((100% - var(--spacing) * 4) / 2 + var(--spacing) * 3)',
                 transition:
                   'left 0.28s cubic-bezier(0.32, 0.72, 0, 1), background-color 0.28s ease-out, box-shadow 0.28s ease-out',
               }}
@@ -707,7 +709,7 @@ function TimelineView({ result, stages, onOpenRollingBalance }) {
                 </div>
                 <span
                   className={
-                    'text-sm font-semibold tabular-nums min-w-[48px] text-right ' +
+                    'text-sm font-semibold tabular-nums min-w-12 text-right ' +
                     textTone
                   }
                 >

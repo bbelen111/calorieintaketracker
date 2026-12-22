@@ -683,8 +683,9 @@ export const HeroMetricPickerPage = ({
         >
           <div
             aria-hidden="true"
-            className="absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-md bg-accent-blue shadow-md"
+            className="absolute inset-y-1 left-1 rounded-md bg-accent-blue shadow-md"
             style={{
+              width: 'calc((100% - var(--spacing) * 2) / 3)',
               transform: `translateX(${activeSlotIndex * 100}%)`,
               transition:
                 'transform 0.28s cubic-bezier(0.32, 0.72, 0, 1), background-color 0.28s ease-out',

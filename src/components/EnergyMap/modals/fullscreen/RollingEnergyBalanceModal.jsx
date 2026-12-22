@@ -994,9 +994,9 @@ export const RollingEnergyBalanceModal = ({
               <div
                 className="absolute inset-y-1 rounded-md shadow-md bg-accent-blue"
                 style={{
-                  left: '4px',
-                  width: `calc((100% - 20px) / ${ROLLING_BALANCE_WINDOWS.length})`,
-                  transform: `translate3d(calc(${windowIndex * 100}% + ${windowIndex * 4}px), 0, 0)`,
+                  left: 'var(--spacing)',
+                  width: `calc((100% - var(--spacing) * 5) / ${ROLLING_BALANCE_WINDOWS.length})`,
+                  transform: `translate3d(calc(${windowIndex * 100}% + var(--spacing) * ${windowIndex}), 0, 0)`,
                   transition:
                     'transform 0.24s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease-out',
                   opacity: analysisActive ? 0 : 1,

@@ -57,7 +57,7 @@ describe('ToastHost', () => {
     expect(status).toHaveAttribute('aria-atomic', 'true');
     expect(status).toHaveClass('z-[2001]', 'pointer-events-none');
     expect(status.style.bottom).toBe(
-      `calc(var(--sab, 0px) + ${SCREEN_TABS_BOTTOM_CLEARANCE_PX}px + 0.5rem)`
+      `calc(var(--sab, 0px) + ${SCREEN_TABS_BOTTOM_CLEARANCE_PX}px + var(--spacing) * 2)`
     );
     expect(screen.queryByTestId('food-log-toast')).toBeNull();
 
@@ -117,7 +117,7 @@ describe('ToastHost', () => {
 
     const status = screen.getByRole('status');
     expect(status.style.bottom).toBe(
-      'calc(var(--keyboard-inset, 0px) + 0.75rem)'
+      'calc(var(--keyboard-inset, 0px) + var(--spacing) * 3)'
     );
   });
 

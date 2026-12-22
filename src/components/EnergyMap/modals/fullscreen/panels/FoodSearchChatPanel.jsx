@@ -352,7 +352,8 @@ export const FoodSearchChatPanel = ({
           ref={chatScrollRef}
           className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden touch-action-pan-y px-4 pt-3 space-y-5"
           style={{
-            paddingBottom: 'calc(var(--chat-footer-height, 78px) + 0.5rem)',
+            paddingBottom:
+              'calc(var(--chat-footer-height, 78px) + var(--spacing) * 2)',
           }}
         >
           {chatMessages.length === 0 ? (
@@ -1073,7 +1074,7 @@ export const FoodSearchChatPanel = ({
 
                 <div
                   ref={composerRowRef}
-                  className="flex items-center gap-1.5 pl-1.5 pr-1.5 py-1.5 min-h-[56px]"
+                  className="flex items-center gap-1.5 pl-1.5 pr-1.5 py-1.5 min-h-[calc(56px*var(--density))]"
                 >
                   <div className="flex items-center gap-0.5 shrink-0">
                     <button
