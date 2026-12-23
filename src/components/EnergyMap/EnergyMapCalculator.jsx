@@ -37,16 +37,6 @@ import {
   normalizeRestingHeartRate,
 } from '../../constants/health/heartRate.js';
 import {
-  applyHeartRateSummary,
-  getStoredTrainingHrBurnModel,
-  sanitizeSessionHeartRateDetails,
-} from '../../utils/calculations/sessionHeartRate.js';
-import {
-  DEFAULT_TRAINING_INTENSITY,
-  getDefaultTrainingDraftForType,
-  sanitizeTrainingSession,
-} from '../../utils/sessions/trainingSessionDraft';
-import {
   createDefaultPhaseDraft,
   parseNullablePhaseNumber,
 } from '../../utils/phases/phaseDraft';
@@ -126,6 +116,7 @@ import { HeartRatePickerModal } from './modals/pickers/HeartRatePickerModal';
 import { useHeartRateSync } from '../../hooks/useHeartRateSync';
 import { useNotifications } from '../../hooks/useNotifications';
 import { useCardioSessionController } from '../../hooks/useCardioSessionController';
+import { useTrainingSessionController } from '../../hooks/useTrainingSessionController';
 import { useDatedMetricEntry } from '../../hooks/useDatedMetricEntry';
 import { useTrackerCrossfade } from '../../hooks/useTrackerCrossfade';
 import { NOTIFICATION_ROUTES } from '../../constants/notifications/notificationConfig';
@@ -166,11 +157,7 @@ import {
 } from '../../utils/phases/phases';
 import { resolveSnapshotBreakdownContexts } from '../../utils/calculations/dailySnapshots';
 import { resolveDayCalorieTarget } from '../../utils/calculations/dayLedgerPresentation';
-import {
-  getCurrentLocalTimeString,
-  getTimeOfDayFromEpochMs,
-  normalizeTimeOfDay,
-} from '../../utils/formatting/time';
+import { normalizeTimeOfDay } from '../../utils/formatting/time';
 import { formatDateKeyUtc, getTodayDateKey } from '../../utils/data/dateKeys';
 import {
   normalizeMacroLocks,
@@ -575,15 +562,6 @@ export const EnergyMapCalculator = () => {
   const goalSwitchUndoSeqRef = useRef(0);
   const [tempAge, setTempAge] = useState(userData.age);
   const [tempHeight, setTempHeight] = useState(userData.height);
-  const [trainingDraft, setTrainingDraft] = useState(() =>
-    getDefaultTrainingDraftForType(userData.selectedTrainingType, userData)
-  );
-  const [trainingFavouriteDraft, setTrainingFavouriteDraft] = useState(() =>
-    getDefaultTrainingDraftForType(userData.selectedTrainingType, userData)
-  );
-  const [trainingModalMode, setTrainingModalMode] = useState('session');
-  const [editingTrainingSessionId, setEditingTrainingSessionId] =
-    useState(null);
   const [tempTimePickerValue, setTempTimePickerValue] = useState('12:00');
   const [timePickerTarget, setTimePickerTarget] = useState(null);
   const [timePickerTitle, setTimePickerTitle] = useState('Select Time');
@@ -1439,6 +1417,17 @@ export const EnergyMapCalculator = () => {
     [timePickerModal]
   );
 
+  const openDurationPicker = useCallback(
+    (initialValue, onConfirm, title = 'Training Duration') => {
+      const sanitizedInitial = Number.isFinite(initialValue) ? initialValue : 0;
+      setDurationPickerValue(sanitizedInitial);
+      setDurationPickerTitle(title ?? 'Training Duration');
+      durationPickerOnSaveRef.current = onConfirm;
+      durationPickerModal.open();
+    },
+    [durationPickerModal]
+  );
+
   const {
     draft: cardioDraft,
     favouriteDraft,
@@ -1476,6 +1465,51 @@ export const EnergyMapCalculator = () => {
     onRemoveCardioFavourite: removeCardioFavourite,
     onRequestConfirmAction: requestConfirmAction,
     onOpenTimePicker: openSessionTimePicker,
+  });
+
+  const {
+    draft: trainingDraft,
+    favouriteDraft: trainingFavouriteDraft,
+    mode: trainingModalMode,
+    editingId: editingTrainingSessionId,
+    showFavouritesButton: showTrainingFavouritesButton,
+    handleDraftChange: handleTrainingDraftChange,
+    handleFavouriteDraftChange: handleTrainingFavouriteDraftChange,
+    openAdd: handleTrainingDayClick,
+    openEdit: handleEditTrainingSession,
+    requestDelete: handleRemoveTrainingSession,
+    handleSave: handleTrainingSave,
+    handleFavouriteSave: handleTrainingFavouriteSave,
+    handleApplyFavourite: handleApplyTrainingFavourite,
+    openFavourites: handleOpenTrainingFavourites,
+    openFavouritesFromHub: openTrainingFavouritesFromHub,
+    openFavouriteEditor: handleCreateTrainingFavourite,
+    handleRemoveFavourite: handleRemoveTrainingFavourite,
+    openStartTimePicker: openTrainingStartTimePicker,
+    openFavouriteStartTimePicker: openFavouriteTrainingStartTimePicker,
+    setStartTime: setTrainingStartTime,
+    setFavouriteStartTime: setFavouriteTrainingStartTime,
+    openDurationPicker: openTrainingDurationPicker,
+    openFavouriteDurationPicker: openFavouriteTrainingDurationPicker,
+    applyLiveRecording: applyLiveRecordingToTrainingDraft,
+  } = useTrainingSessionController({
+    trainingSessions: userData.trainingSessions,
+    trainingTypes,
+    trainingTypeMap: userData.trainingType,
+    selectedTrainingType: userData.selectedTrainingType,
+    trainingDuration: userData.trainingDuration,
+    trainingModal,
+    trainingFavouritesModal,
+    trainingFavouriteEditorModal,
+    onUserDataChange: handleUserDataChange,
+    onAddTrainingSession: addTrainingSession,
+    onUpdateTrainingSession: updateTrainingSession,
+    onRemoveTrainingSession: removeTrainingSession,
+    onAddTrainingFavourite: addTrainingFavourite,
+    onRemoveTrainingFavourite: removeTrainingFavourite,
+    onRequestConfirmAction: requestConfirmAction,
+    onOpenTimePicker: openSessionTimePicker,
+    onOpenDurationPicker: openDurationPicker,
   });
 
   const handleOpenWeightTrackerFromRollingBalance = useCallback(() => {
@@ -1517,153 +1551,6 @@ export const EnergyMapCalculator = () => {
     });
     return map;
   }, [userData.heartRateEntries]);
-
-  const handleTrainingDayClick = useCallback(
-    (targetDateKey) => {
-      const resolvedDate =
-        typeof targetDateKey === 'string'
-          ? (normalizeDateKey(targetDateKey) ?? getTodayDateString())
-          : getTodayDateString();
-      setTrainingModalMode('session');
-      setEditingTrainingSessionId(null);
-      setTrainingDraft({
-        ...getDefaultTrainingDraftForType(
-          userData.selectedTrainingType,
-          userData
-        ),
-        date: resolvedDate,
-      });
-      trainingModal.open();
-    },
-    [trainingModal, userData]
-  );
-
-  const handleEditTrainingSession = useCallback(
-    (sessionId) => {
-      const existing = userData.trainingSessions.find(
-        (session) => session.id === sessionId
-      );
-      if (!existing) {
-        return;
-      }
-
-      const normalizedEffortType = existing.effortType ?? 'intensity';
-      const durationMinutes = Number(existing.duration);
-      const durationHours =
-        Number.isFinite(durationMinutes) && durationMinutes > 0
-          ? Math.round((durationMinutes / 60) * 10) / 10
-          : userData.trainingDuration;
-
-      setTrainingModalMode('session');
-      setEditingTrainingSessionId(sessionId);
-      setTrainingDraft({
-        date: normalizeDateKey(existing.date) ?? getTodayDateString(),
-        type: existing.type ?? userData.selectedTrainingType,
-        durationHours,
-        effortType: normalizedEffortType,
-        intensity: existing.intensity ?? DEFAULT_TRAINING_INTENSITY,
-        startTime: normalizeTimeOfDay(
-          existing?.startTime,
-          getTimeOfDayFromEpochMs(
-            existing?.startedAt,
-            getCurrentLocalTimeString()
-          )
-        ),
-        averageHeartRate:
-          normalizedEffortType === 'heartRate'
-            ? (existing.averageHeartRate ?? '')
-            : '',
-        // Keep how the stored session is priced (legacy HR sessions stay on
-        // Keytel) and its wearable details.
-        ...(normalizedEffortType === 'heartRate'
-          ? sanitizeSessionHeartRateDetails({
-              hrBurnModel: getStoredTrainingHrBurnModel(existing),
-              maxHeartRate: existing.maxHeartRate,
-              heartRateSource: existing.heartRateSource,
-              heartRateCoverage: existing.heartRateCoverage,
-              heartRateZoneSeconds: existing.heartRateZoneSeconds,
-              healthWorkoutId: existing.healthWorkoutId,
-            })
-          : {}),
-      });
-      trainingModal.open();
-    },
-    [
-      trainingModal,
-      userData.selectedTrainingType,
-      userData.trainingDuration,
-      userData.trainingSessions,
-    ]
-  );
-
-  const handleRemoveTrainingSession = useCallback(
-    (sessionId) => {
-      const existing = userData.trainingSessions.find(
-        (session) => session.id === sessionId
-      );
-      if (!existing) {
-        return;
-      }
-
-      const trainingLabel =
-        trainingTypes?.[existing.type]?.label ?? 'this training session';
-      const duration = Number.parseInt(existing.duration, 10);
-      const durationText =
-        Number.isFinite(duration) && duration > 0 ? ` (${duration} min)` : '';
-
-      setConfirmActionTitle('Delete Training Session');
-      setConfirmActionDescription(
-        `Are you sure you want to delete ${trainingLabel}${durationText}? This action cannot be undone.`
-      );
-      setConfirmActionLabel('Delete');
-      setConfirmActionTone('danger');
-      setConfirmActionCallback(() => () => {
-        removeTrainingSession(sessionId);
-      });
-      confirmActionModal.open();
-    },
-    [
-      confirmActionModal,
-      removeTrainingSession,
-      trainingTypes,
-      userData.trainingSessions,
-    ]
-  );
-
-  const handleTrainingDraftChange = useCallback(
-    (nextDraft) => {
-      setTrainingDraft((prevDraft) => {
-        const resolvedNextDraft =
-          typeof nextDraft === 'function' ? nextDraft(prevDraft) : nextDraft;
-
-        if (!resolvedNextDraft || typeof resolvedNextDraft !== 'object') {
-          return prevDraft;
-        }
-
-        const nextType = String(resolvedNextDraft.type ?? '').trim();
-        const previousType = String(prevDraft?.type ?? '').trim();
-        if (nextType && nextType !== previousType) {
-          handleUserDataChange('selectedTrainingType', nextType);
-        }
-
-        return resolvedNextDraft;
-      });
-    },
-    [handleUserDataChange]
-  );
-
-  const handleTrainingFavouriteDraftChange = useCallback((nextDraft) => {
-    setTrainingFavouriteDraft((prevDraft) => {
-      const resolvedNextDraft =
-        typeof nextDraft === 'function' ? nextDraft(prevDraft) : nextDraft;
-
-      if (!resolvedNextDraft || typeof resolvedNextDraft !== 'object') {
-        return prevDraft;
-      }
-
-      return resolvedNextDraft;
-    });
-  }, []);
 
   const handleAddCustomTrainingType = useCallback(
     ({ name, calories }) => {
@@ -2099,31 +1986,12 @@ export const EnergyMapCalculator = () => {
         return;
       }
       if (summary.kind === 'training') {
-        setTrainingDraft((previous) =>
-          applyHeartRateSummary(
-            {
-              ...(previous ??
-                getDefaultTrainingDraftForType(
-                  userData.selectedTrainingType,
-                  userData
-                )),
-              startTime: summary.startTime,
-              durationHours: summary.durationMinutes / 60,
-            },
-            summary,
-            'ble'
-          )
-        );
-        if (!trainingModal.isOpen) {
-          setTrainingModalMode('session');
-          setEditingTrainingSessionId(null);
-          trainingModal.open();
-        }
+        applyLiveRecordingToTrainingDraft(summary);
         return;
       }
       applyLiveRecordingToCardioDraft(summary);
     },
-    [applyLiveRecordingToCardioDraft, trainingModal, userData]
+    [applyLiveRecordingToCardioDraft, applyLiveRecordingToTrainingDraft]
   );
 
   const handleLiveRecordingFinish = useCallback(
@@ -4024,15 +3892,9 @@ export const EnergyMapCalculator = () => {
       setTempTimePickerValue(normalizedValue);
 
       if (timePickerTarget === 'training') {
-        setTrainingDraft((prev) => ({
-          ...prev,
-          startTime: normalizedValue,
-        }));
+        setTrainingStartTime(normalizedValue);
       } else if (timePickerTarget === 'favourite-training') {
-        setTrainingFavouriteDraft((prev) => ({
-          ...prev,
-          startTime: normalizedValue,
-        }));
+        setFavouriteTrainingStartTime(normalizedValue);
       } else if (timePickerTarget === 'cardio') {
         setCardioStartTime(normalizedValue);
       } else if (timePickerTarget === 'favourite-cardio') {
@@ -4048,6 +3910,8 @@ export const EnergyMapCalculator = () => {
     [
       setCardioStartTime,
       setFavouriteCardioStartTime,
+      setFavouriteTrainingStartTime,
+      setTrainingStartTime,
       timePickerModal,
       timePickerTarget,
     ]
@@ -4074,22 +3938,6 @@ export const EnergyMapCalculator = () => {
     },
     [timePickerModal]
   );
-
-  const openTrainingStartTimePicker = useCallback(() => {
-    setTempTimePickerValue(
-      normalizeTimeOfDay(trainingDraft?.startTime, '12:00')
-    );
-    setTimePickerTarget('training');
-    timePickerModal.open();
-  }, [trainingDraft?.startTime, timePickerModal]);
-
-  const openFavouriteTrainingStartTimePicker = useCallback(() => {
-    setTempTimePickerValue(
-      normalizeTimeOfDay(trainingFavouriteDraft?.startTime, '12:00')
-    );
-    setTimePickerTarget('favourite-training');
-    timePickerModal.open();
-  }, [trainingFavouriteDraft?.startTime, timePickerModal]);
 
   const handleEpocWindowSave = useCallback(
     (value) => {
@@ -4144,168 +3992,6 @@ export const EnergyMapCalculator = () => {
     );
     customTdeeModifierPickerModal.open();
   }, [customTdeeModifierPickerModal, userData.customTdeeModifierPercent]);
-
-  const handleTrainingSave = useCallback(() => {
-    if (trainingModalMode === 'session') {
-      const todayDate = getTodayDateString();
-      const resolvedDate = normalizeDateKey(trainingDraft?.date) ?? todayDate;
-      if (resolvedDate > todayDate) {
-        return;
-      }
-      const sessionToSave = sanitizeTrainingSession({
-        ...trainingDraft,
-        date: resolvedDate,
-      });
-
-      if (!sessionToSave) {
-        return;
-      }
-
-      if (editingTrainingSessionId != null) {
-        updateTrainingSession(editingTrainingSessionId, sessionToSave);
-      } else {
-        addTrainingSession(sessionToSave);
-      }
-
-      trainingModal.requestClose();
-      return;
-    }
-
-    handleUserDataChange('selectedTrainingType', trainingDraft.type);
-    handleUserDataChange('trainingDuration', trainingDraft.durationHours);
-    trainingModal.requestClose();
-  }, [
-    handleUserDataChange,
-    trainingModal,
-    trainingDraft,
-    trainingModalMode,
-    addTrainingSession,
-    editingTrainingSessionId,
-    updateTrainingSession,
-  ]);
-
-  const handleTrainingFavouriteSave = useCallback(() => {
-    const favouriteToSave = sanitizeTrainingSession({
-      ...trainingFavouriteDraft,
-    });
-
-    if (!favouriteToSave) {
-      return;
-    }
-
-    addTrainingFavourite(favouriteToSave);
-    trainingFavouriteEditorModal.requestClose();
-  }, [
-    addTrainingFavourite,
-    trainingFavouriteDraft,
-    trainingFavouriteEditorModal,
-  ]);
-
-  const handleOpenTrainingFavourites = useCallback(() => {
-    trainingFavouritesModal.open();
-  }, [trainingFavouritesModal]);
-
-  const handleApplyTrainingFavourite = useCallback(
-    (favourite) => {
-      const resolvedDate =
-        normalizeDateKey(trainingDraft?.date) ?? getTodayDateString();
-      const sanitized = sanitizeTrainingSession({
-        ...favourite,
-        date: resolvedDate,
-      });
-      if (!sanitized) {
-        return;
-      }
-
-      const effortType = sanitized.effortType ?? 'intensity';
-      const durationMinutes = Number(sanitized.duration);
-      const durationHours = Number.isFinite(durationMinutes)
-        ? Math.round((durationMinutes / 60) * 10) / 10
-        : userData.trainingDuration;
-
-      setTrainingDraft({
-        date: resolvedDate,
-        type: sanitized.type,
-        durationHours,
-        effortType,
-        intensity: sanitized.intensity ?? DEFAULT_TRAINING_INTENSITY,
-        startTime: normalizeTimeOfDay(
-          sanitized?.startTime,
-          getCurrentLocalTimeString()
-        ),
-        averageHeartRate:
-          effortType === 'heartRate' ? (sanitized.averageHeartRate ?? '') : '',
-      });
-
-      if (editingTrainingSessionId != null) {
-        updateTrainingSession(editingTrainingSessionId, sanitized);
-      } else {
-        addTrainingSession(sanitized);
-      }
-
-      handleUserDataChange('selectedTrainingType', sanitized.type);
-
-      trainingFavouritesModal.requestClose();
-      trainingModal.requestClose();
-    },
-    [
-      addTrainingSession,
-      editingTrainingSessionId,
-      handleUserDataChange,
-      trainingDraft?.date,
-      trainingFavouritesModal,
-      trainingModal,
-      updateTrainingSession,
-      userData.trainingDuration,
-    ]
-  );
-
-  const handleCreateTrainingFavourite = useCallback(
-    (template) => {
-      const source = template ?? trainingDraft;
-      const effortType = source?.effortType ?? 'intensity';
-      setTrainingFavouriteDraft({
-        date: getTodayDateString(),
-        type: source?.type ?? userData.selectedTrainingType,
-        durationHours: Number.isFinite(Number(source?.durationHours))
-          ? Number(source.durationHours)
-          : userData.trainingDuration,
-        effortType,
-        intensity: source?.intensity ?? DEFAULT_TRAINING_INTENSITY,
-        startTime: normalizeTimeOfDay(
-          source?.startTime,
-          getCurrentLocalTimeString()
-        ),
-        averageHeartRate:
-          effortType === 'heartRate' ? (source?.averageHeartRate ?? '') : '',
-      });
-      trainingFavouriteEditorModal.open();
-    },
-    [
-      trainingDraft,
-      trainingFavouriteEditorModal,
-      userData.selectedTrainingType,
-      userData.trainingDuration,
-    ]
-  );
-
-  const handleRemoveTrainingFavourite = useCallback(
-    (id) => {
-      removeTrainingFavourite(id);
-    },
-    [removeTrainingFavourite]
-  );
-
-  const openDurationPicker = useCallback(
-    (initialValue, onConfirm, title = 'Training Duration') => {
-      const sanitizedInitial = Number.isFinite(initialValue) ? initialValue : 0;
-      setDurationPickerValue(sanitizedInitial);
-      setDurationPickerTitle(title ?? 'Training Duration');
-      durationPickerOnSaveRef.current = onConfirm;
-      durationPickerModal.open();
-    },
-    [durationPickerModal]
-  );
 
   const handleDurationPickerCancel = useCallback(() => {
     durationPickerOnSaveRef.current = null;
@@ -4556,12 +4242,6 @@ export const EnergyMapCalculator = () => {
   const openStepsHub = useCallback(() => setActiveActivityHub('steps'), []);
   const openWorkoutHub = useCallback(() => setActiveActivityHub('workout'), []);
   const openCardioHub = useCallback(() => setActiveActivityHub('cardio'), []);
-
-  const openTrainingFavouritesFromHub = useCallback(() => {
-    setEditingTrainingSessionId(null);
-    setTrainingModalMode('session');
-    trainingFavouritesModal.open();
-  }, [trainingFavouritesModal]);
 
   const heroActionOpeners = useMemo(
     () => ({
@@ -4978,9 +4658,6 @@ export const EnergyMapCalculator = () => {
     }),
     [userData.activityMultipliers]
   );
-
-  const showTrainingFavouritesButton =
-    editingTrainingSessionId == null && !trainingFavouriteEditorModal.isOpen;
 
   const activityHubContent = useMemo(() => {
     if (activeActivityHub === 'steps') {
@@ -6095,14 +5772,7 @@ export const EnergyMapCalculator = () => {
             onChange={handleTrainingDraftChange}
             onAddCustomTrainingType={handleAddCustomTrainingType}
             onDeleteCustomTrainingType={handleDeleteCustomTrainingType}
-            onDurationClick={() =>
-              openDurationPicker(trainingDraft?.durationHours, (nextHours) =>
-                setTrainingDraft((prev) => ({
-                  ...prev,
-                  durationHours: nextHours,
-                }))
-              )
-            }
+            onDurationClick={openTrainingDurationPicker}
             onStartTimePickerClick={openTrainingStartTimePicker}
             onOpenFavourites={handleOpenTrainingFavourites}
             onOpenInfo={trainingInfoModal.open}
@@ -6216,16 +5886,7 @@ export const EnergyMapCalculator = () => {
             onChange={handleTrainingFavouriteDraftChange}
             onAddCustomTrainingType={handleAddCustomTrainingType}
             onDeleteCustomTrainingType={handleDeleteCustomTrainingType}
-            onDurationClick={() =>
-              openDurationPicker(
-                trainingFavouriteDraft?.durationHours,
-                (nextHours) =>
-                  setTrainingFavouriteDraft((prev) => ({
-                    ...prev,
-                    durationHours: nextHours,
-                  }))
-              )
-            }
+            onDurationClick={openFavouriteTrainingDurationPicker}
             onStartTimePickerClick={openFavouriteTrainingStartTimePicker}
             onOpenInfo={trainingInfoModal.open}
             showFavouritesButton={false}
