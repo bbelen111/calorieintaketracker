@@ -65,7 +65,6 @@ import { AppHeader } from './common/AppHeader';
 import { InAppNotificationBanner } from './common/InAppNotificationBanner';
 import { GoalSwitchUndoBanner } from './common/GoalSwitchUndoBanner';
 import { ToastHost } from './common/ToastHost';
-import { showFoodLogToast } from '../../services/toast';
 import { LogbookScreen } from './screens/LogbookScreen';
 import { TrackerScreen } from './screens/TrackerScreen';
 import { HomeScreen } from './screens/HomeScreen';
@@ -118,6 +117,7 @@ import { useNotifications } from '../../hooks/useNotifications';
 import { useCardioSessionController } from '../../hooks/useCardioSessionController';
 import { useTrainingSessionController } from '../../hooks/useTrainingSessionController';
 import { useManualFoodEntry } from '../../hooks/useManualFoodEntry';
+import { useFoodLoggingFlow } from '../../hooks/useFoodLoggingFlow';
 import { useFoodNutrientPicker } from '../../hooks/useFoodNutrientPicker';
 import { useDatedMetricEntry } from '../../hooks/useDatedMetricEntry';
 import { useTrackerCrossfade } from '../../hooks/useTrackerCrossfade';
@@ -166,11 +166,6 @@ import {
   normalizeMacroRecommendationSplit,
 } from '../../utils/calculations/macroRecommendations';
 import { estimateRequiredDailyEnergyDelta } from '../../utils/calculations/phaseTargetPlanning';
-import { buildRecipeFood, getRecipeStartGrams } from '../../utils/food/recipe';
-import {
-  buildFallbackFoodFromEntry,
-  resolveFoodForRelog,
-} from '../../utils/food/loggedEntry';
 import { closeTopmostStackedModal } from '../../utils/visuals/modalStack';
 
 const WeightTrackerModal = lazy(() =>
@@ -297,8 +292,6 @@ const MacroPickerModal = lazy(() =>
 const MODAL_CLOSE_DELAY = 180; // Match CSS animation duration (150ms) + buffer
 
 const getTodayDateString = () => getTodayDateKey();
-
-const DEFAULT_PORTION_GRAMS = 100;
 
 const WEIGHT_ENTRY_COPY = {
   invalidDateError: 'Select a valid date.',
@@ -634,9 +627,6 @@ export const EnergyMapCalculator = () => {
 
   // Food entry state
   const [foodMealType, setFoodMealType] = useState('');
-  const [selectedFoodForPortion, setSelectedFoodForPortion] = useState(null);
-  const [editingPortionEntry, setEditingPortionEntry] = useState(null);
-  const [portionInitialGrams, setPortionInitialGrams] = useState(null);
   const [tempMacroRecommendationSplit, setTempMacroRecommendationSplit] =
     useState(() =>
       normalizeMacroRecommendationSplit(userData.macroRecommendationSplit)
@@ -1510,6 +1500,64 @@ export const EnergyMapCalculator = () => {
     values: manualFoodEntry.nutrientValues,
     onChangeField: manualFoodEntry.setNutrientField,
     isEnergyKj: units.energy.isKj,
+  });
+
+  const getNutritionData = useCallback(
+    () => useEnergyMapStore.getState().userData?.nutritionData,
+    []
+  );
+
+  const {
+    selectedFoodForPortion,
+    editingPortionEntry,
+    portionInitialGrams,
+    customFoods,
+    startMealEntryFlow,
+    handleLogFoodFromHome,
+    handleMealTypeSelect,
+    openFoodSearchForMeal,
+    handleFoodSearchCancel,
+    handleSelectFoodFromSearch,
+    handleAddFoodFromPortion,
+    handleEditFoodEntry,
+    handleSelectRecentFood,
+    handleAddCustomFood,
+    handleDeleteFoodFavourite,
+    handleSaveRecipe,
+    handleSelectFoodFavourite,
+    checkFoodExistsInFavourites,
+    handleEditFoodFavourite,
+    handleDeleteFoodEntry,
+    handleDeleteMeal,
+    handleDeleteFoodEntryFromSearch,
+    handleCreateFoodFavourite,
+  } = useFoodLoggingFlow({
+    mealType: foodMealType,
+    setMealType: setFoodMealType,
+    trackerSelectedDate,
+    onSetTrackerSelectedDate: setTrackerSelectedDate,
+    nutritionData,
+    getNutritionData,
+    recipes,
+    foodFavourites,
+    cachedFoods,
+    units,
+    mealTypePickerModal,
+    foodSearchModal,
+    foodPortionModal,
+    onAddFoodEntry: addFoodEntry,
+    onUpdateFoodEntry: updateFoodEntry,
+    onDeleteFoodEntry: deleteFoodEntry,
+    onDeleteMeal: deleteMeal,
+    onAddFoodFavourite: addFoodFavourite,
+    onUpdateFoodFavourite: updateFoodFavourite,
+    onRemoveFoodFavourite: removeFoodFavourite,
+    onAddRecipe: addRecipe,
+    onUpdateRecipe: updateRecipe,
+    onResetManualEntry: manualFoodEntry.reset,
+    onOpenManualEdit: manualFoodEntry.openEditEntry,
+    onOpenManualRelog: manualFoodEntry.openRelogRecent,
+    onOpenManualEditFavourite: manualFoodEntry.openEditFavourite,
   });
 
   const handleOpenWeightTrackerFromRollingBalance = useCallback(() => {
@@ -2816,247 +2864,8 @@ export const EnergyMapCalculator = () => {
     [setStepGoal, stepGoalPickerModal]
   );
 
-  // Begin meal entry flow by ensuring meal type is selected, then opening search
-  const startMealEntryFlow = useCallback(
-    (mealType = '') => {
-      if (!mealType) {
-        mealTypePickerModal.open();
-        return;
-      }
-
-      setFoodMealType(mealType);
-      manualFoodEntry.reset();
-      foodSearchModal.open();
-    },
-    [foodSearchModal, manualFoodEntry, mealTypePickerModal]
-  );
-
-  // Home's "Log food" shortcut. The canonical add path writes to
-  // `trackerSelectedDate`, so pin it to today first: a tap from Home must
-  // never silently log onto whatever past date the Tracker was left browsing.
-  const handleLogFoodFromHome = useCallback(() => {
-    setTrackerSelectedDate(getTodayDateString());
-    startMealEntryFlow();
-  }, [startMealEntryFlow]);
-
-  // Handle meal type selection from picker modal
-  const handleMealTypeSelect = useCallback(
-    (mealType) => {
-      if (!mealType) {
-        return;
-      }
-
-      setFoodMealType(mealType);
-      // Open search immediately for snappier feel while picker closes
-      startMealEntryFlow(mealType);
-    },
-    [startMealEntryFlow]
-  );
-
-  const openFoodSearchForMeal = useCallback(
-    (mealType) => {
-      startMealEntryFlow(mealType);
-    },
-    [startMealEntryFlow]
-  );
-
-  // Handle selecting a food from search - opens portion modal
-  const handleSelectFoodFromSearch = useCallback(
-    (food) => {
-      // Reset editing state to ensure we're in "add" mode
-      setEditingPortionEntry(null);
-      // A recipe opens on one serving's weight; every other food keeps the
-      // portion modal's own default.
-      setPortionInitialGrams(getRecipeStartGrams(food));
-      setSelectedFoodForPortion(food);
-      foodPortionModal.open();
-    },
-    [foodPortionModal]
-  );
-
   // Handle opening manual entry from search modal
   const handleOpenManualEntry = manualFoodEntry.openAdd;
-
-  // Handle adding food from portion modal
-  const handleAddFoodFromPortion = useCallback(
-    (foodEntry, options = {}) => {
-      const shouldClosePortionModal =
-        options?.closePortionModal ?? options?.closeModal !== false;
-      const shouldCloseSearchModal =
-        options?.closeSearchModal ?? shouldClosePortionModal;
-
-      if (editingPortionEntry) {
-        const targetMealType = editingPortionEntry.mealType || foodMealType;
-        if (!targetMealType) {
-          return;
-        }
-
-        // The portion modal only rebuilds the food and portion, so everything
-        // else on the logged entry (category, source...) is carried over.
-        const previousEntry = { ...editingPortionEntry };
-        delete previousEntry.mealType;
-
-        const updatedEntry = {
-          ...previousEntry,
-          ...foodEntry,
-          id: editingPortionEntry.id,
-          timestamp: editingPortionEntry.timestamp ?? foodEntry.timestamp,
-          foodId:
-            foodEntry.foodId ??
-            selectedFoodForPortion?.id ??
-            editingPortionEntry.foodId,
-        };
-
-        updateFoodEntry(trackerSelectedDate, targetMealType, updatedEntry);
-
-        showFoodLogToast(
-          {
-            action: 'updated',
-            name: updatedEntry.name,
-            mealType: targetMealType,
-            grams: updatedEntry.grams,
-            calories: updatedEntry.calories,
-            dateKey: trackerSelectedDate,
-          },
-          { units }
-        );
-
-        if (shouldClosePortionModal) {
-          foodPortionModal.requestClose();
-        }
-        return;
-      }
-
-      if (!foodMealType) {
-        return;
-      }
-
-      const nextEntry = {
-        ...selectedFoodForPortion?.entryMetadata,
-        ...foodEntry,
-      };
-
-      addFoodEntry(trackerSelectedDate, foodMealType, nextEntry);
-
-      showFoodLogToast(
-        {
-          action: 'logged',
-          name: nextEntry.name,
-          mealType: foodMealType,
-          grams: nextEntry.grams,
-          calories: nextEntry.calories,
-          dateKey: trackerSelectedDate,
-        },
-        { units }
-      );
-
-      if (shouldClosePortionModal) {
-        foodPortionModal.requestClose();
-      }
-
-      if (shouldCloseSearchModal) {
-        foodSearchModal.requestClose();
-      }
-    },
-    [
-      addFoodEntry,
-      editingPortionEntry,
-      foodMealType,
-      foodPortionModal,
-      foodSearchModal,
-      selectedFoodForPortion,
-      trackerSelectedDate,
-      units,
-      updateFoodEntry,
-    ]
-  );
-
-  // Edit food entry from TrackerScreen
-  const handleEditFoodEntry = useCallback(
-    async (mealType, entryId) => {
-      const dateData = nutritionData[trackerSelectedDate] || {};
-      const mealEntries = Array.isArray(dateData[mealType])
-        ? dateData[mealType]
-        : [];
-      const existing = mealEntries.find((entry) => entry.id === entryId);
-      if (!existing) {
-        return;
-      }
-
-      // Check if this is a manual entry (no grams value)
-      const isManualEntry =
-        !Number.isFinite(existing.grams) || existing.grams <= 0;
-
-      if (isManualEntry) {
-        setFoodMealType(mealType);
-        manualFoodEntry.openEditEntry(existing, mealType);
-        return;
-      }
-
-      // Open FoodPortionModal for entries with grams. A recipe entry resolves
-      // to the live recipe (so its "1 serving" portion is still offered); a
-      // recipe that has since been deleted falls back to the entry's own
-      // snapshot like any other custom food.
-      const recipeFood = existing.foodId
-        ? buildRecipeFood((recipes ?? []).find((r) => r.id === existing.foodId))
-        : null;
-      let resolvedFood = recipeFood;
-      if (!resolvedFood) {
-        const { getFoodById: getFoodByIdFromCatalog } =
-          await import('../../services/foodCatalog');
-        const resolvedFoodFromCatalog = existing.foodId
-          ? await getFoodByIdFromCatalog(existing.foodId)
-          : null;
-        resolvedFood =
-          resolvedFoodFromCatalog || buildFallbackFoodFromEntry(existing);
-      }
-
-      setFoodMealType(mealType);
-      setSelectedFoodForPortion(resolvedFood);
-      setEditingPortionEntry({ ...existing, mealType });
-      setPortionInitialGrams(existing.grams);
-      foodPortionModal.open();
-    },
-    [
-      nutritionData,
-      trackerSelectedDate,
-      foodPortionModal,
-      manualFoodEntry,
-      recipes,
-    ]
-  );
-
-  // A food picked from Recents. Nothing is logged yet: the portion picker opens
-  // on the last amount or, for an entry with no weight, the Manual Entry form
-  // opens filled in with its last values.
-  const handleSelectRecentFood = useCallback(
-    async (recentEntry) => {
-      if (!recentEntry) {
-        return;
-      }
-
-      if (!(Number(recentEntry.grams) > 0)) {
-        manualFoodEntry.openRelogRecent(recentEntry);
-        return;
-      }
-
-      const food = await resolveFoodForRelog(recentEntry, {
-        recipes,
-        favourites: foodFavourites,
-        cachedFoods,
-        getCatalogFoodById: async (foodId) => {
-          const { getFoodById } = await import('../../services/foodCatalog');
-          return getFoodById(foodId);
-        },
-      });
-
-      setEditingPortionEntry(null);
-      setPortionInitialGrams(recentEntry.grams);
-      setSelectedFoodForPortion(food);
-      foodPortionModal.open();
-    },
-    [cachedFoods, foodFavourites, foodPortionModal, manualFoodEntry, recipes]
-  );
 
   const openCalorieTargetPicker = useCallback(() => {
     calorieTargetModal.open();
@@ -3175,297 +2984,6 @@ export const EnergyMapCalculator = () => {
     },
     [handleUserDataChange]
   );
-
-  useEffect(() => {
-    if (foodSearchModal.isClosing) {
-      // No cleanup needed for this modal
-    }
-  }, [foodSearchModal.isClosing]);
-
-  const handleFoodSearchCancel = useCallback(() => {
-    foodSearchModal.requestClose();
-  }, [foodSearchModal]);
-
-  // Custom foods state (in-memory, added via AddCustomFoodModal)
-  const [customFoods, setCustomFoods] = useState([]);
-
-  // Handle adding or editing a custom food - keeps the session list and
-  // favourites store in sync. `options.log` (Save & log) then opens the
-  // portion picker for the food so logging runs through the canonical flow.
-  const handleAddCustomFood = useCallback(
-    (customFood, options = {}) => {
-      const favourite = {
-        foodId: customFood.id,
-        name: customFood.name,
-        category: customFood.category || 'custom',
-        tags:
-          Array.isArray(customFood.tags) && customFood.tags.length > 0
-            ? customFood.tags
-            : [customFood.category || 'custom', 'custom'],
-        grams: 100, // Default to 100g since it's per 100g
-        calories: customFood.per100g?.calories || 0,
-        protein: customFood.per100g?.protein || 0,
-        carbs: customFood.per100g?.carbs || 0,
-        fats: customFood.per100g?.fats || 0,
-        fiber: customFood.per100g?.fiber ?? null,
-        sodium: customFood.per100g?.sodium ?? null,
-        saturatedFats: customFood.per100g?.saturatedFats ?? null,
-        sugars: customFood.per100g?.sugars ?? null,
-        isCustom: true,
-        source: 'user',
-        per100g: customFood.per100g,
-        portions: customFood.portions || [],
-      };
-
-      if (options.isEditing) {
-        setCustomFoods((prev) =>
-          prev.map((item) => (item.id === customFood.id ? customFood : item))
-        );
-        const targetFavouriteId =
-          options.favouriteId ??
-          (foodFavourites ?? []).find((fav) => fav.foodId === customFood.id)
-            ?.id;
-        if (targetFavouriteId != null) {
-          updateFoodFavourite(targetFavouriteId, favourite);
-        } else {
-          addFoodFavourite(favourite);
-        }
-      } else {
-        setCustomFoods((prev) => [...prev, customFood]);
-        addFoodFavourite(favourite);
-      }
-
-      if (options.log) {
-        setEditingPortionEntry(null);
-        setPortionInitialGrams(null);
-        setSelectedFoodForPortion(customFood);
-        foodPortionModal.open();
-      }
-    },
-    [addFoodFavourite, foodFavourites, foodPortionModal, updateFoodFavourite]
-  );
-
-  // Removing a custom food from favourites also drops its session-scoped entry
-  // so it disappears from Local search right away as well as after reload.
-  const handleDeleteFoodFavourite = useCallback(
-    (favouriteId) => {
-      const target = (foodFavourites ?? []).find(
-        (fav) => fav.id === favouriteId
-      );
-      if (target?.foodId) {
-        setCustomFoods((prev) =>
-          prev.filter((item) => item.id !== target.foodId)
-        );
-      }
-      removeFoodFavourite(favouriteId);
-    },
-    [foodFavourites, removeFoodFavourite]
-  );
-
-  // Save a recipe built in the Add Custom Food form. Unlike a custom food it is
-  // NOT auto-favourited: a favourite would freeze a copy of the nutrition that
-  // goes stale on the next edit, and the saved recipe is always searchable from
-  // the store anyway. `options.log` (Save & log) opens the portion picker on the
-  // recipe, starting at one serving.
-  const handleSaveRecipe = useCallback(
-    (recipe, options = {}) => {
-      const saved = options.isEditing
-        ? updateRecipe(recipe.id, recipe)
-        : addRecipe(recipe);
-      if (!saved || !options.log) {
-        return;
-      }
-
-      const food = buildRecipeFood(recipe);
-      if (!food) {
-        return;
-      }
-      setEditingPortionEntry(null);
-      setPortionInitialGrams(getRecipeStartGrams(food));
-      setSelectedFoodForPortion(food);
-      foodPortionModal.open();
-    },
-    [addRecipe, foodPortionModal, updateRecipe]
-  );
-
-  // Food Favourites Handlers
-  // When user clicks "Quick Add" on a favourite - instantly add to meal
-  const handleSelectFoodFavourite = useCallback(
-    (foodEntry, options = {}) => {
-      if (!foodMealType) {
-        // No meal type selected - can't add
-        return;
-      }
-
-      addFoodEntry(trackerSelectedDate, foodMealType, foodEntry);
-
-      showFoodLogToast(
-        {
-          action: 'logged',
-          name: foodEntry?.name,
-          mealType: foodMealType,
-          grams: foodEntry?.grams,
-          calories: foodEntry?.calories,
-          dateKey: trackerSelectedDate,
-        },
-        { units }
-      );
-
-      if (options?.closeModal === false) {
-        return;
-      }
-
-      // Close search modal after quick add
-      foodSearchModal.requestClose();
-    },
-    [addFoodEntry, foodMealType, foodSearchModal, trackerSelectedDate, units]
-  );
-
-  // Check if a food with given name already exists in favourites
-  const checkFoodExistsInFavourites = useCallback(
-    (foodName) => {
-      if (!foodName) return false;
-      const lowerName = foodName.toLowerCase().trim();
-      return foodFavourites.some(
-        (fav) => fav.name?.toLowerCase().trim() === lowerName
-      );
-    },
-    [foodFavourites]
-  );
-
-  // When user clicks "Edit" on a favourite - open portion modal to customize (or FoodEntryModal for manual)
-  const handleEditFoodFavourite = useCallback(
-    (displayFood, favourite) => {
-      // For manual entries, open FoodEntryModal in edit mode
-      if (favourite?.source === 'manual' || favourite?.category === 'manual') {
-        manualFoodEntry.openEditFavourite(favourite);
-        return;
-      }
-
-      // For other foods, open portion modal
-      setSelectedFoodForPortion(displayFood);
-      setPortionInitialGrams(favourite?.grams ?? DEFAULT_PORTION_GRAMS);
-      foodPortionModal.open();
-    },
-    [foodPortionModal, manualFoodEntry]
-  );
-
-  const handleDeleteFoodEntry = useCallback(
-    (date, mealType, entryId) => {
-      if (!date || !mealType || entryId == null) {
-        return;
-      }
-
-      const mealEntries =
-        useEnergyMapStore.getState().userData?.nutritionData?.[date]?.[
-          mealType
-        ];
-      const existing = Array.isArray(mealEntries)
-        ? mealEntries.find((entry) => entry.id === entryId)
-        : null;
-
-      deleteFoodEntry(date, mealType, entryId);
-
-      if (existing) {
-        showFoodLogToast(
-          {
-            action: 'removed',
-            name: existing.name,
-            mealType,
-            dateKey: date,
-          },
-          { units }
-        );
-      }
-    },
-    [deleteFoodEntry, units]
-  );
-
-  const handleDeleteMeal = useCallback(
-    (date, mealType) => {
-      if (!date || !mealType) {
-        return;
-      }
-
-      const mealEntries =
-        useEnergyMapStore.getState().userData?.nutritionData?.[date]?.[
-          mealType
-        ];
-      const count = Array.isArray(mealEntries) ? mealEntries.length : 0;
-
-      deleteMeal(date, mealType);
-
-      if (count > 0) {
-        showFoodLogToast(
-          {
-            action: 'removed_meal',
-            mealType,
-            count,
-            dateKey: date,
-          },
-          { units }
-        );
-      }
-    },
-    [deleteMeal, units]
-  );
-
-  const handleDeleteFoodEntryFromSearch = useCallback(
-    (mealType, entryId) => {
-      handleDeleteFoodEntry(trackerSelectedDate, mealType, entryId);
-    },
-    [handleDeleteFoodEntry, trackerSelectedDate]
-  );
-
-  // When user wants to create a new favourite from the current food/portion
-  const handleCreateFoodFavourite = useCallback(
-    (foodEntry, sourceFood) => {
-      if (!foodEntry) return;
-
-      // Determine source properly:
-      // - 'cloud'/'openfoodfacts' for cached online foods
-      // - 'manual' for manual entries (from FoodEntryModal)
-      // - 'user' for custom foods (from AddCustomFoodModal)
-      // - null for local database foods
-      const source = foodEntry.source || sourceFood?.source || null;
-      const resolvedCategory =
-        foodEntry.category ||
-        sourceFood?.category ||
-        (source ? 'cached' : 'custom');
-
-      const favourite = {
-        foodId: foodEntry.foodId || sourceFood?.id || null,
-        name: foodEntry.name || sourceFood?.name || 'Custom Food',
-        brand: sourceFood?.brand || foodEntry.brand || null,
-        category: resolvedCategory,
-        grams: foodEntry.grams,
-        calories: foodEntry.calories || 0,
-        protein: foodEntry.protein || 0,
-        carbs: foodEntry.carbs || 0,
-        fats: foodEntry.fats || 0,
-        isCustom: !foodEntry.foodId && !sourceFood?.id && !source,
-        source,
-        per100g: sourceFood?.per100g || null,
-        portions: sourceFood?.portions || [],
-        // Smart portion info - remember what portion was selected
-        ...(foodEntry.portionInfo && { portionInfo: foodEntry.portionInfo }),
-      };
-
-      addFoodFavourite(favourite);
-    },
-    [addFoodFavourite]
-  );
-
-  useEffect(() => {
-    if (foodPortionModal.isClosing) {
-      const timer = setTimeout(() => {
-        setSelectedFoodForPortion(null);
-        setEditingPortionEntry(null);
-        setPortionInitialGrams(null);
-      }, MODAL_CLOSE_DELAY + 50); // Slightly longer for nested modal
-      return () => clearTimeout(timer);
-    }
-  }, [foodPortionModal.isClosing]);
 
   const handleGoalSave = useCallback(() => {
     if (isGoalLockedByActivePhase) {
