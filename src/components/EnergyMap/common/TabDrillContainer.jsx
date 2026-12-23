@@ -98,6 +98,7 @@ export const TabDrillContainer = ({
         <div
           key={transition.exiting.id}
           aria-hidden="true"
+          inert=""
           data-drill-exiting="true"
           className={[
             'absolute inset-x-0 top-0 z-0 pointer-events-none select-none',
@@ -219,6 +220,7 @@ export const TabHeaderAction = ({ isDetail, className = '', children }) => {
         <div
           key={transition.exiting.id}
           aria-hidden="true"
+          inert=""
           data-header-action-exiting="true"
           className={[
             hasActiveChild ? 'absolute right-0 top-0 z-0' : 'relative z-0',

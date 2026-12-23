@@ -41,6 +41,7 @@ describe('TabDrillContainer', () => {
     const exiting = container.querySelector('[data-drill-exiting="true"]');
     expect(exiting).toBeInTheDocument();
     expect(exiting).toHaveAttribute('aria-hidden', 'true');
+    expect(exiting).toHaveAttribute('inert');
     expect(exiting).toHaveClass('tab-drill-exit-forward');
     expect(exiting.contains(rootNode)).toBe(true);
 
@@ -143,6 +144,7 @@ describe('TabHeaderAction', () => {
     );
     expect(exiting).toBeInTheDocument();
     expect(exiting).toHaveAttribute('aria-hidden', 'true');
+    expect(exiting).toHaveAttribute('inert');
     expect(exiting).toHaveClass('tab-header-action-exit-forward');
     expect(exiting.contains(rootButton)).toBe(true);
 
