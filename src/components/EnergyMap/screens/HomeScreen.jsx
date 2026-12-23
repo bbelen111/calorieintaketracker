@@ -183,7 +183,9 @@ const BURN_SEGMENT_CANDIDATES = ['full', 'values'];
 
 /**
  * Single-line activity burn legend that progressively sheds labels, then
- * calorie numbers, when the row would otherwise wrap or overflow.
+ * calorie numbers, when the row would otherwise wrap or overflow. Wider
+ * layouts use a coloured dot as the bar-segment key; the smallest layout
+ * swaps the dot (and values) for the segment icon + chevron only.
  */
 const ActivityBurnSegments = ({
   segments,
@@ -206,15 +208,24 @@ const ActivityBurnSegments = ({
 
   const renderItem = (segment, mode, interactive) => {
     const SegIcon = segment.icon;
+    const showIcon = mode === 'icons';
     const showValue = mode !== 'icons';
     const showLabel = mode === 'full';
     const inner = (
       <>
-        <SegIcon
-          className={`${segment.accentTextClass} shrink-0`}
-          size={13}
-          aria-hidden="true"
-        />
+        {showIcon ? (
+          <SegIcon
+            className={`${segment.accentTextClass} shrink-0`}
+            size={13}
+            aria-hidden="true"
+          />
+        ) : (
+          <span
+            data-testid="activity-burn-segment-dot"
+            className={`h-1.5 w-1.5 shrink-0 rounded-full ${segment.colorClass}`}
+            aria-hidden="true"
+          />
+        )}
         {showValue && (
           <span className="min-w-0">
             {showLabel && (

@@ -74,7 +74,7 @@ const renderHomeScreen = (props = {}) => {
 };
 
 describe("HomeScreen Today's Activity Burn", () => {
-  it('formats total and segment calorie numbers with commas and keeps single-line layout with smaller icons', () => {
+  it('formats total and segment calorie numbers with commas and uses a coloured dot instead of the segment icon', () => {
     stubWidths(340, [300, 180]);
     const today = getTodayDateKey();
     renderHomeScreen({
@@ -96,12 +96,13 @@ describe("HomeScreen Today's Activity Burn", () => {
     expect(row).toHaveClass('flex-nowrap');
     expect(row).not.toHaveClass('flex-wrap');
 
+    expect(
+      within(workoutBtn).getByTestId('activity-burn-segment-dot')
+    ).toHaveClass('bg-accent-blue');
     const svgs = [...workoutBtn.querySelectorAll('svg')];
-    expect(svgs).toHaveLength(2);
-    expect(svgs[0]).toHaveAttribute('width', '13');
-    expect(svgs[0]).toHaveAttribute('height', '13');
-    expect(svgs[1]).toHaveAttribute('width', '11');
-    expect(svgs[1]).toHaveAttribute('height', '11');
+    expect(svgs).toHaveLength(1);
+    expect(svgs[0]).toHaveAttribute('width', '11');
+    expect(svgs[0]).toHaveAttribute('height', '11');
   });
 
   it('shows full labels and values when everything fits on one line', () => {
@@ -159,6 +160,13 @@ describe("HomeScreen Today's Activity Burn", () => {
     expect(neatBtn).not.toHaveTextContent('NEAT');
     expect(neatBtn.textContent.trim()).toMatch(/^\d+$/);
 
+    for (const btn of [stepsBtn, workoutBtn, cardioBtn, neatBtn]) {
+      expect(
+        within(btn).getByTestId('activity-burn-segment-dot')
+      ).toBeInTheDocument();
+      expect(btn.querySelectorAll('svg')).toHaveLength(1);
+    }
+
     await user.click(workoutBtn);
     expect(handlers.onOpenActivityHub).toHaveBeenCalledWith('workout');
 
@@ -180,6 +188,7 @@ describe("HomeScreen Today's Activity Burn", () => {
 
     for (const btn of buttons) {
       expect(btn.textContent.trim()).toBe('');
+      expect(within(btn).queryByTestId('activity-burn-segment-dot')).toBeNull();
       expect(btn.querySelectorAll('svg')).toHaveLength(2);
     }
 
