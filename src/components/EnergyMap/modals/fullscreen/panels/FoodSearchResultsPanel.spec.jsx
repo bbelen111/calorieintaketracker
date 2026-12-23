@@ -3,7 +3,10 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { FoodSearchResultsPanel } from './FoodSearchResultsPanel';
+import {
+  FoodSearchResultsPanel,
+  SkeletonResultRows,
+} from './FoodSearchResultsPanel';
 import { buildRecipeFood } from '../../../../../utils/food/recipe';
 
 const RICE = {
@@ -144,5 +147,85 @@ describe('FoodSearchResultsPanel - recipe rows', () => {
       screen.queryByRole('button', { name: /^Edit recipe/ })
     ).not.toBeInTheDocument();
     expect(screen.getByText('Rice bowl')).toBeInTheDocument();
+  });
+});
+
+describe('FoodSearchResultsPanel - skeletons and refreshing state', () => {
+  it('renders varied shimmer skeleton rows without animate-pulse and hides results while loading', () => {
+    const { container } = render(
+      <FoodSearchResultsPanel
+        searchMode="local"
+        activeSearchSource="local"
+        fallbackUsed={false}
+        searchError={null}
+        localSearchError={null}
+        isLocalSearching
+        isSearching={false}
+        displayResults={[OATS]}
+        searchQuery=""
+        loadingFoodId={null}
+        resolvedPinnedFoods={[]}
+        longPressingId={null}
+        animatedFoodIds={{}}
+        prefersReducedMotion
+        handleFoodClick={vi.fn()}
+        handlePressStart={vi.fn()}
+        handlePressEnd={vi.fn()}
+        handleOnlineFoodSelect={vi.fn()}
+        performOnlineSearch={vi.fn()}
+      />
+    );
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Searching local foods'
+    );
+    expect(screen.queryByText('Oats')).not.toBeInTheDocument();
+    expect(container.querySelector('.animate-pulse')).toBeNull();
+    expect(
+      container.querySelectorAll('.skeleton-shimmer').length
+    ).toBeGreaterThan(20);
+  });
+
+  it('keeps existing rows visible with the progress bar while refreshing', () => {
+    const { container } = render(
+      <FoodSearchResultsPanel
+        searchMode="online"
+        activeSearchSource="cloud"
+        fallbackUsed={false}
+        searchError={null}
+        localSearchError={null}
+        isLocalSearching={false}
+        isSearching={false}
+        isRefreshing
+        displayResults={[OATS]}
+        searchQuery="oat"
+        loadingFoodId={null}
+        resolvedPinnedFoods={[]}
+        longPressingId={null}
+        animatedFoodIds={{}}
+        prefersReducedMotion
+        handleFoodClick={vi.fn()}
+        handlePressStart={vi.fn()}
+        handlePressEnd={vi.fn()}
+        handleOnlineFoodSelect={vi.fn()}
+        performOnlineSearch={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('Oats')).toBeInTheDocument();
+    expect(container.querySelector('.search-progress-bar')).toHaveClass(
+      'opacity-100',
+      'text-accent-emerald'
+    );
+    expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument();
+  });
+
+  it('exports compact SkeletonResultRows for infinite-scroll loading states', () => {
+    const { container } = render(
+      <SkeletonResultRows count={3} searchMode="online" keyPrefix="more" />
+    );
+
+    expect(container.querySelectorAll('[aria-hidden="true"]')).toHaveLength(4);
+    expect(container.querySelector('.animate-pulse')).toBeNull();
   });
 });

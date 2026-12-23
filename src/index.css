@@ -284,6 +284,8 @@
        catches (dark themes only - on light themes a white highlight on a white
        card is invisible, so those set it transparent). */
     --card-sheen: 255 255 255 / 0.03;
+    --skeleton-base: var(--foreground) / 0.08;
+    --skeleton-sheen: 255 255 255 / 0.09;
     --activity-glow-alpha: 0.14;
 
     /* Screen backdrop (Zenith Spotlight + dissolving 22px micro dot matrix).
@@ -346,6 +348,8 @@
     --action-border: 30 64 175; /* Blue 700 (Darker for better contrast) */
     --surface-highlight-rgb: 226 232 240;
     --card-sheen: 255 255 255 / 0;
+    --skeleton-base: var(--foreground) / 0.075;
+    --skeleton-sheen: 255 255 255 / 0.6;
     --activity-glow-alpha: 0.09;
     --backdrop-spot-alpha: 0.254;
     --backdrop-crown-color: var(--primary);
@@ -501,6 +505,8 @@
     --action-border: 154 52 18; /* Burnt orange */
     --surface-highlight-rgb: 254 235 207;
     --card-sheen: 255 255 255 / 0;
+    --skeleton-base: var(--foreground) / 0.075;
+    --skeleton-sheen: 255 255 255 / 0.6;
     --activity-glow-alpha: 0.09;
     --backdrop-spot-alpha: 0.247;
     --backdrop-crown-color: var(--primary);
@@ -2396,10 +2402,27 @@
       .notif-filter-right,
       .notif-filter-left,
       .notif-empty-icon,
-      .notif-banner-icon
+      .notif-banner-icon,
+      .food-browse-enter-right,
+      .food-browse-enter-left,
+      .food-state-fade
     ) {
     animation: none !important;
     transform: none !important;
+  }
+
+  :root:is([data-motion='reduced'], [data-motion='off'])
+    .skeleton-shimmer::after {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+
+  :root:is([data-motion='reduced'], [data-motion='off'])
+    .search-progress-bar::after {
+    animation: none !important;
+    transform: translateX(0) !important;
+    width: 100%;
+    opacity: 0.45;
   }
 
   :root:is([data-motion='reduced'], [data-motion='off']) .notif-badge-halo {
@@ -2570,6 +2593,116 @@
     animation:
       fadeIn 0.2s ease-out,
       slideInFromTop 0.2s ease-out;
+  }
+
+  /* Food search loading skeleton: GPU-composited shimmer sweep + thin
+     indeterminate bar used when refining results already on screen. */
+  @keyframes skeletonShimmer {
+    from {
+      transform: translateX(-100%);
+    }
+
+    to {
+      transform: translateX(100%);
+    }
+  }
+
+  @keyframes searchProgressSweep {
+    from {
+      transform: translateX(-100%);
+    }
+
+    to {
+      transform: translateX(300%);
+    }
+  }
+
+  /* Enter-only directional transitions for FoodSearchModal browse tabs
+     (Local / Online / Favorites) and coarse list state swaps: no exit wait,
+     so rapid switching never leaves a blank gap or flashes stale rows. */
+  @keyframes foodBrowseFromRight {
+    from {
+      opacity: 0;
+      transform: translateX(10px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  @keyframes foodBrowseFromLeft {
+    from {
+      opacity: 0;
+      transform: translateX(-10px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  .food-browse-enter-right {
+    animation: foodBrowseFromRight 160ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  }
+
+  .food-browse-enter-left {
+    animation: foodBrowseFromLeft 160ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  }
+
+  .food-state-fade {
+    animation: fadeIn 140ms ease-out both;
+  }
+
+  .skeleton-shimmer {
+    position: relative;
+    overflow: hidden;
+    background-color: rgb(var(--skeleton-base));
+  }
+
+  .skeleton-shimmer::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgb(var(--skeleton-sheen)) 50%,
+      transparent 100%
+    );
+    animation: skeletonShimmer 1.45s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    animation-delay: var(--skeleton-delay, 0ms);
+    will-change: transform;
+    pointer-events: none;
+  }
+
+  .search-progress-bar {
+    position: relative;
+    height: 2px;
+    width: 100%;
+    overflow: hidden;
+    border-radius: 9999px;
+    background-color: rgb(var(--border) / 0.55);
+  }
+
+  .search-progress-bar::after {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 34%;
+    border-radius: 9999px;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      currentcolor 50%,
+      transparent 100%
+    );
+    transform: translateX(-100%);
+    animation: searchProgressSweep 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    will-change: transform;
   }
 }
 

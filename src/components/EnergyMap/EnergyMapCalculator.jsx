@@ -2525,6 +2525,17 @@ export const EnergyMapCalculator = () => {
     weightEntries,
   ]);
 
+  const selectedDateMealTypeItemCounts = useMemo(() => {
+    const dateData = nutritionData?.[trackerSelectedDate] || {};
+    const counts = {};
+    for (const mealTypeId of MEAL_TYPE_ORDER) {
+      counts[mealTypeId] = Array.isArray(dateData[mealTypeId])
+        ? dateData[mealTypeId].length
+        : 0;
+    }
+    return counts;
+  }, [nutritionData, trackerSelectedDate]);
+
   if (!isLoaded) {
     return (
       <div
@@ -3787,16 +3798,7 @@ export const EnergyMapCalculator = () => {
         onClose={mealTypePickerModal.requestClose}
         onSelect={handleMealTypeSelect}
         selectedMealType={foodMealType}
-        mealTypeItemCounts={(() => {
-          const dateData = nutritionData[trackerSelectedDate] || {};
-          const counts = {};
-          for (const mealTypeId of MEAL_TYPE_ORDER) {
-            counts[mealTypeId] = Array.isArray(dateData[mealTypeId])
-              ? dateData[mealTypeId].length
-              : 0;
-          }
-          return counts;
-        })()}
+        mealTypeItemCounts={selectedDateMealTypeItemCounts}
       />
 
       {(foodSearchModal.isOpen || foodSearchModal.isClosing) && (
@@ -3821,6 +3823,7 @@ export const EnergyMapCalculator = () => {
             onSaveRecipe={handleSaveRecipe}
             onSaveAsFavourite={handleCreateFoodFavourite}
             selectedMealType={foodMealType}
+            mealTypeItemCounts={selectedDateMealTypeItemCounts}
             mealNutritionEntries={
               Array.isArray(
                 nutritionData?.[trackerSelectedDate]?.[foodMealType]

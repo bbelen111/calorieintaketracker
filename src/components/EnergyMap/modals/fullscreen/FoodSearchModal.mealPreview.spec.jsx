@@ -112,4 +112,97 @@ describe('FoodSearchModal meal preview delete confirmation', () => {
       expect(onDeleteMealEntry).toHaveBeenCalledWith('lunch', 'entry-1')
     );
   });
+
+  it('shows item counts for each meal type in the dropdown and switches meals', async () => {
+    const user = userEvent.setup();
+    const onSwitchMealType = vi.fn();
+
+    render(
+      <FoodSearchModal
+        isOpen
+        isClosing={false}
+        onClose={vi.fn()}
+        onSelectFood={vi.fn()}
+        onOpenManualEntry={vi.fn()}
+        favourites={STABLE_EMPTY}
+        pinnedFoods={STABLE_EMPTY}
+        cachedFoods={STABLE_EMPTY}
+        selectedMealType="breakfast"
+        mealNutritionEntries={MEAL_ENTRIES}
+        mealTypeItemCounts={{
+          breakfast: 1,
+          morning_snack: 0,
+          lunch: 3,
+          afternoon_snack: 2,
+          dinner: 4,
+          evening_snack: 0,
+          other: 0,
+        }}
+        onSwitchMealType={onSwitchMealType}
+      />
+    );
+
+    const headerGroup = screen.getByRole('group', { name: 'Meal actions' });
+    await user.click(
+      within(headerGroup).getByRole('button', { name: 'Breakfast' })
+    );
+
+    expect(
+      await within(headerGroup).findByRole('button', {
+        name: 'Breakfast, 1 item',
+      })
+    ).toBeInTheDocument();
+    expect(
+      within(headerGroup).getByRole('button', { name: 'Lunch, 3 items' })
+    ).toBeInTheDocument();
+    expect(
+      within(headerGroup).getByRole('button', {
+        name: 'Afternoon Snack, 2 items',
+      })
+    ).toBeInTheDocument();
+    expect(
+      within(headerGroup).getByRole('button', { name: 'Dinner, 4 items' })
+    ).toBeInTheDocument();
+    expect(
+      within(headerGroup).getByRole('button', {
+        name: 'Morning Snack, 0 items',
+      })
+    ).toBeInTheDocument();
+
+    await user.click(
+      within(headerGroup).getByRole('button', { name: 'Lunch, 3 items' })
+    );
+    expect(onSwitchMealType).toHaveBeenCalledWith('lunch');
+  });
+
+  it('falls back to the selected meal entry count when mealTypeItemCounts is omitted', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <FoodSearchModal
+        isOpen
+        isClosing={false}
+        onClose={vi.fn()}
+        onSelectFood={vi.fn()}
+        onOpenManualEntry={vi.fn()}
+        favourites={STABLE_EMPTY}
+        pinnedFoods={STABLE_EMPTY}
+        cachedFoods={STABLE_EMPTY}
+        selectedMealType="lunch"
+        mealNutritionEntries={MEAL_ENTRIES}
+      />
+    );
+
+    const headerGroup = screen.getByRole('group', { name: 'Meal actions' });
+    await user.click(
+      within(headerGroup).getByRole('button', { name: 'Lunch' })
+    );
+
+    expect(
+      await within(headerGroup).findByRole('button', { name: 'Lunch, 1 item' })
+    ).toBeInTheDocument();
+    expect(
+      within(headerGroup).getByRole('button', { name: 'Breakfast, 0 items' })
+    ).toBeInTheDocument();
+  });
 });

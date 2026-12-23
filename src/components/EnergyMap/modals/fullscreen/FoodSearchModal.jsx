@@ -42,7 +42,10 @@ import { ConfirmActionModal } from '../common/ConfirmActionModal';
 import { AddCustomFoodModal } from '../forms/AddCustomFoodModal';
 import { BarcodeEntryModal } from '../forms/BarcodeEntryModal';
 import { FoodSearchChatPanel } from './panels/FoodSearchChatPanel';
-import { FoodSearchResultsPanel } from './panels/FoodSearchResultsPanel';
+import {
+  FoodSearchResultsPanel,
+  SkeletonResultRows,
+} from './panels/FoodSearchResultsPanel';
 import { FoodSearchFavouritesPanel } from './panels/FoodSearchFavouritesPanel';
 import { FoodSearchRecentsPanel } from './panels/FoodSearchRecentsPanel';
 import { FoodSearchFilterControls } from './panels/FoodSearchFilterControls';
@@ -53,6 +56,7 @@ import {
   getMealTypeById,
 } from '../../../../constants/meal/mealTypes';
 import { useNetworkStatus } from '../../../../hooks/useNetworkStatus';
+import { useInfiniteScrollSentinel } from '../../../../hooks/useInfiniteScrollSentinel';
 import { resolveAiEntryCategory } from '../../../../utils/food/aiCategory';
 import { buildAiEntryNutrition } from '../../../../utils/food/loggedEntry';
 import {
@@ -324,6 +328,7 @@ export const FoodSearchModal = ({
   customFoods: sessionCustomFoods = EMPTY_RESULTS,
   onSaveAsFavourite,
   selectedMealType = '',
+  mealTypeItemCounts = null,
   mealNutritionEntries = [],
   onSwitchMealType,
   onEditMealEntry,
@@ -455,6 +460,8 @@ export const FoodSearchModal = ({
   const longPressTimerRef = useRef(null);
   const skipNextClickRef = useRef(false);
   const mealTypeDropdownRef = useRef(null);
+  const mealLabelFrameRef = useRef(null);
+  const mealLabelSizerRef = useRef(null);
   const [longPressingId, setLongPressingId] = useState(null);
   // One-time "hold a food to pin it" helper (see the latch after the skeleton
   // rules below). Declared up here so the long-press handler can dismiss it.
@@ -590,6 +597,7 @@ export const FoodSearchModal = ({
   const [isLocalSearching, setIsLocalSearching] = useState(false);
   const [isLocalLoadingMore, setIsLocalLoadingMore] = useState(false);
   const [localSearchError, setLocalSearchError] = useState(null);
+  const [loadMoreError, setLoadMoreError] = useState(null);
   const [localDbOffset, setLocalDbOffset] = useState(0);
   const [hasMoreLocalDbResults, setHasMoreLocalDbResults] = useState(false);
   const [localSubcategories, setLocalSubcategories] = useState([]);
@@ -600,9 +608,6 @@ export const FoodSearchModal = ({
   const [visibleResultCount, setVisibleResultCount] = useState(
     LOCAL_RESULT_BATCH_SIZE
   );
-  const [animatedFoodIds, setAnimatedFoodIds] = useState({});
-  const previousVisibleFoodIdsRef = useRef([]);
-  const previousBrowsePanelIndexRef = useRef(0);
   const [browsePanelDirection, setBrowsePanelDirection] = useState(1);
   const [barcodeToast, setBarcodeToast] = useState(null);
   const barcodeToastTimerRef = useRef(null);
@@ -611,6 +616,8 @@ export const FoodSearchModal = ({
   const hasAppliedDefaultEntryRef = useRef(false);
   const onlineSearchRequestIdRef = useRef(0);
   const onlinePageRef = useRef(0);
+  const resultsScrollRef = useRef(null);
+  const loadMoreSentinelRef = useRef(null);
 
   // Network status
   const { isOnline } = useNetworkStatus();
@@ -761,9 +768,11 @@ export const FoodSearchModal = ({
       hasLocalSearchCompletedRef.current = false;
       setHasLocalSearchCompleted(false);
       setLocalSearchError(null);
+      setLoadMoreError(null);
       setIsSearching(false);
       setIsLocalSearching(false);
       setIsLocalLoadingMore(false);
+      setIsOnlineLoadingMore(false);
       setLoadingFoodId(null);
       setLocalDbOffset(0);
       setHasMoreLocalDbResults(false);
@@ -835,21 +844,15 @@ export const FoodSearchModal = ({
     isClosing,
   ]);
 
-  // Clear online results when switching modes
+  // Keep the request cursor reset if searchMode changes outside button clicks
+  // (for example via defaultEntry on open). Tab-switch state resets happen
+  // synchronously inside `switchBrowseTab` to avoid a stale intermediate frame.
   useEffect(() => {
-    setOnlineResults([]);
-    setSearchError(null);
-    setSearchFallbackUsed(false);
-    setSearchErrorsBySource({});
     setActiveSearchSource(
       searchMode === 'online'
         ? FOOD_SEARCH_SOURCE.CLOUD
         : FOOD_SEARCH_SOURCE.LOCAL
     );
-    setLocalSearchError(null);
-    dispatchUiState({ type: 'set', key: 'selectedCategory', value: null });
-    dispatchUiState({ type: 'set', key: 'selectedSubcategory', value: null });
-    dispatchUiState({ type: 'set', key: 'isFilterOpen', value: false });
   }, [searchMode]);
 
   useEffect(() => {
@@ -888,12 +891,13 @@ export const FoodSearchModal = ({
 
       if (append) {
         setIsLocalLoadingMore(true);
+        setLoadMoreError(null);
       } else {
         setIsLocalSearching(true);
+        setLocalSearchError(null);
+        setLoadMoreError(null);
+        setSearchError(null);
       }
-
-      setLocalSearchError(null);
-      setSearchError(null);
 
       try {
         const result = await searchFoodsLocal({
@@ -919,6 +923,7 @@ export const FoodSearchModal = ({
         setSearchFallbackUsed(false);
         setSearchErrorsBySource({});
         setOnlineResults([]);
+        setLoadMoreError(null);
 
         setLocalDbResults((previousRows) =>
           append
@@ -935,10 +940,12 @@ export const FoodSearchModal = ({
         }
 
         console.error('Local food search error:', error);
-        if (!append) {
-          setLocalDbResults([]);
-          setOnlineResults([]);
+        if (append) {
+          setLoadMoreError("Couldn't load more foods.");
+          return;
         }
+        setLocalDbResults([]);
+        setOnlineResults([]);
         setLocalSearchError('Local database search failed.');
         setHasMoreLocalDbResults(false);
       } finally {
@@ -1135,18 +1142,21 @@ export const FoodSearchModal = ({
         setSearchErrorsBySource({});
         setActiveSearchSource(FOOD_SEARCH_SOURCE.CLOUD);
         setHasMoreOnlineResults(false);
+        setLoadMoreError(null);
         return;
       }
 
       if (!isOnline) {
         onlineSearchRequestIdRef.current += 1;
-        if (!append) {
+        if (append) {
+          setLoadMoreError('You are offline. Connect to load more foods.');
+        } else {
           setOnlineResults([]);
+          setSearchError('You are offline. Connect to search online foods.');
+          setHasMoreOnlineResults(false);
         }
-        setSearchError('You are offline. Connect to search online foods.');
         setIsSearching(false);
         setIsOnlineLoadingMore(false);
-        setHasMoreOnlineResults(false);
         return;
       }
 
@@ -1156,12 +1166,14 @@ export const FoodSearchModal = ({
 
       if (append) {
         setIsOnlineLoadingMore(true);
+        setLoadMoreError(null);
       } else {
         setIsSearching(true);
         setIsOnlineLoadingMore(false);
         setHasMoreOnlineResults(false);
+        setLoadMoreError(null);
+        setSearchError(null);
       }
-      setSearchError(null);
 
       try {
         const result = await searchFoodsOnline({
@@ -1195,16 +1207,28 @@ export const FoodSearchModal = ({
         setActiveSearchSource(result?.source || FOOD_SEARCH_SOURCE.CLOUD);
         setSearchFallbackUsed(Boolean(result?.fallbackUsed));
         setSearchErrorsBySource(result?.errorsBySource || {});
-        setSearchError(resolveSourceSearchError(result?.errorsBySource));
+        setLoadMoreError(null);
+        if (append) {
+          const appendSourceError = resolveSourceSearchError(
+            result?.errorsBySource
+          );
+          if (appendSourceError) {
+            setLoadMoreError(appendSourceError);
+          }
+        } else {
+          setSearchError(resolveSourceSearchError(result?.errorsBySource));
+        }
       } catch (error) {
         if (requestId !== onlineSearchRequestIdRef.current) {
           return;
         }
         console.error('Online search error:', error);
-        setSearchError(error?.message || 'Search failed. Please try again.');
-        if (!append) {
-          setOnlineResults([]);
+        if (append) {
+          setLoadMoreError("Couldn't load more online results.");
+          return;
         }
+        setSearchError(error?.message || 'Search failed. Please try again.');
+        setOnlineResults([]);
       } finally {
         if (requestId === onlineSearchRequestIdRef.current) {
           setIsSearching(false);
@@ -1794,6 +1818,61 @@ export const FoodSearchModal = ({
     ? resolvedMealType.label
     : 'Select meal';
 
+  const resolvedMealTypeCounts = useMemo(() => {
+    const counts = {};
+    for (const mealTypeId of MEAL_TYPE_ORDER) {
+      if (
+        mealTypeItemCounts &&
+        Object.prototype.hasOwnProperty.call(mealTypeItemCounts, mealTypeId)
+      ) {
+        counts[mealTypeId] = Number(mealTypeItemCounts[mealTypeId]) || 0;
+      } else if (mealTypeId === selectedMealType) {
+        counts[mealTypeId] = resolvedMealEntries.length;
+      } else {
+        counts[mealTypeId] = 0;
+      }
+    }
+    return counts;
+  }, [mealTypeItemCounts, resolvedMealEntries.length, selectedMealType]);
+
+  // Measure the natural (capped) width of the current label and write it to
+  // the frame imperatively so CSS transitions width immediately on meal switch
+  // instead of snapping when AnimatePresence swaps nodes.
+  useLayoutEffect(() => {
+    const frame = mealLabelFrameRef.current;
+    const sizer = mealLabelSizerRef.current;
+    if (!frame || !sizer) {
+      return undefined;
+    }
+
+    const measure = () => {
+      const computedWidth = Number.parseFloat(
+        window.getComputedStyle(sizer).width
+      );
+      const rawWidth =
+        Number.isFinite(computedWidth) && computedWidth > 0
+          ? computedWidth
+          : sizer.offsetWidth;
+      const nextWidth = Math.ceil(rawWidth);
+      if (nextWidth > 0) {
+        frame.style.width = `${nextWidth}px`;
+      }
+    };
+
+    measure();
+
+    if (typeof ResizeObserver !== 'function') {
+      return undefined;
+    }
+
+    const observer = new ResizeObserver(measure);
+    observer.observe(sizer);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [mealTypeLabel, isOpen]);
+
   const handleSwitchMealType = useCallback(
     (mealTypeId) => {
       if (!mealTypeId) {
@@ -2013,17 +2092,24 @@ export const FoodSearchModal = ({
     [displayResults, visibleResultCount]
   );
 
-  // Skeleton rules for the local list:
-  //  - first load of an open: skeleton only (see `hasLocalSearchCompleted`);
-  //  - a later re-search: keep showing the current rows (the client-side filter
-  //    already keeps them consistent with the query) and only fall back to the
-  //    skeleton when there is nothing to show - rows used to be swapped for a
+  // Skeleton rules for local and online lists:
+  //  - initial load (or empty list): full shimmer skeleton;
+  //  - refining a query with rows already on screen: keep showing the current
+  //    rows softly dimmed with a slim progress bar instead of flashing a
   //    skeleton on every keystroke.
   const isFirstLocalLoad = searchMode === 'local' && !hasLocalSearchCompleted;
   const showLocalSkeleton =
     searchMode === 'local' &&
     (isFirstLocalLoad ||
       (isLocalSearching && visibleDisplayResults.length === 0));
+  const showOnlineSkeleton =
+    searchMode === 'online' && isSearching && onlineResults.length === 0;
+  const isRefreshingResults =
+    (searchMode === 'local' &&
+      isLocalSearching &&
+      !isFirstLocalLoad &&
+      visibleDisplayResults.length > 0) ||
+    (searchMode === 'online' && isSearching && onlineResults.length > 0);
 
   // One-time pin helper: shown the first time real result rows are on screen,
   // recorded as seen immediately (so it never returns, even if the modal is
@@ -2052,63 +2138,33 @@ export const FoodSearchModal = ({
     return () => clearTimeout(timer);
   }, [isPinHintVisible, markPinHintSeen]);
 
-  useEffect(() => {
-    if (viewMode !== 'search') {
-      previousVisibleFoodIdsRef.current = [];
-      setAnimatedFoodIds({});
-      return;
-    }
-
-    const nextIds = visibleDisplayResults
-      .map((food) => food?.id)
-      .filter((id) => typeof id === 'string' && id.length > 0);
-    const previousIds = previousVisibleFoodIdsRef.current;
-
-    if (nextIds.length === 0) {
-      previousVisibleFoodIdsRef.current = [];
-      setAnimatedFoodIds({});
-      return;
-    }
-
-    const previousIsPrefix =
-      previousIds.length > 0 &&
-      previousIds.every((id, index) => nextIds[index] === id);
-
-    let idsToAnimate = [];
-
-    if (previousIds.length === 0) {
-      idsToAnimate = nextIds.slice(0, 16);
-    } else if (previousIsPrefix && nextIds.length > previousIds.length) {
-      idsToAnimate = nextIds.slice(previousIds.length, previousIds.length + 24);
-    } else if (!previousIsPrefix) {
-      idsToAnimate = nextIds.slice(0, 14);
-    }
-
-    const nextAnimatedMap = idsToAnimate.reduce((accumulator, id) => {
-      accumulator[id] = true;
-      return accumulator;
-    }, {});
-
-    previousVisibleFoodIdsRef.current = nextIds;
-    setAnimatedFoodIds(nextAnimatedMap);
-  }, [viewMode, visibleDisplayResults]);
-
   const hasMoreResults =
     visibleResultCount < displayResults.length ||
     (searchMode === 'local' && hasMoreLocalDbResults) ||
     (searchMode === 'online' && hasMoreOnlineResults);
 
   const handleLoadMoreResults = useCallback(() => {
+    if (!isOpen || viewMode !== 'search') {
+      return;
+    }
+
     const batchSize =
       searchMode === 'online'
         ? ONLINE_RESULT_BATCH_SIZE
         : LOCAL_RESULT_BATCH_SIZE;
 
+    const nextVisibleCount = Math.min(
+      visibleResultCount + batchSize,
+      displayResults.length + batchSize
+    );
+    // Keep room for the next fetched page instead of clamping to the current
+    // `displayResults.length` (online batch size > page size).
     setVisibleResultCount((current) =>
-      Math.min(current + batchSize, displayResults.length)
+      Math.min(current + batchSize, displayResults.length + batchSize)
     );
 
-    if (!isOpen || viewMode !== 'search') {
+    // Reveal in-memory rows before requesting the next SQLite page.
+    if (searchMode === 'local' && nextVisibleCount < displayResults.length) {
       return;
     }
 
@@ -2145,7 +2201,29 @@ export const FoodSearchModal = ({
     searchMode,
     searchQuery,
     viewMode,
+    visibleResultCount,
   ]);
+
+  const isLoadingMoreResults = isLocalLoadingMore || isOnlineLoadingMore;
+  const canAutoLoadMore =
+    isOpen &&
+    !isClosing &&
+    viewMode === 'search' &&
+    hasMoreResults &&
+    !showLocalSkeleton &&
+    !showOnlineSkeleton &&
+    !isLoadingMoreResults &&
+    !loadMoreError &&
+    !(searchMode === 'local' && isLocalSearching) &&
+    !(searchMode === 'online' && isSearching);
+
+  useInfiniteScrollSentinel({
+    scrollContainerRef: resultsScrollRef,
+    sentinelRef: loadMoreSentinelRef,
+    onLoadMore: handleLoadMoreResults,
+    enabled: canAutoLoadMore,
+    resetKey: `${searchMode}:${visibleDisplayResults.length}:${displayResults.length}:${localDbOffset}`,
+  });
 
   const clearFilters = () => {
     setSelectedCategory(null);
@@ -2188,13 +2266,72 @@ export const FoodSearchModal = ({
   const toggleSegmentIndex =
     viewMode === 'favourites' ? 2 : searchMode === 'online' ? 1 : 0;
 
-  useEffect(() => {
-    const previousIndex = previousBrowsePanelIndexRef.current;
-    if (toggleSegmentIndex !== previousIndex) {
-      setBrowsePanelDirection(toggleSegmentIndex > previousIndex ? 1 : -1);
-      previousBrowsePanelIndexRef.current = toggleSegmentIndex;
-    }
-  }, [toggleSegmentIndex]);
+  const switchBrowseTab = useCallback(
+    (nextViewMode, nextSearchMode = searchMode) => {
+      if (
+        nextViewMode === 'search' &&
+        nextSearchMode === 'online' &&
+        !isOnline
+      ) {
+        return;
+      }
+
+      const nextIndex =
+        nextViewMode === 'favourites' ? 2 : nextSearchMode === 'online' ? 1 : 0;
+      if (nextIndex !== toggleSegmentIndex) {
+        setBrowsePanelDirection(nextIndex > toggleSegmentIndex ? 1 : -1);
+      }
+
+      if (nextViewMode === 'search' && nextSearchMode !== searchMode) {
+        if (searchTimeoutRef.current) {
+          clearTimeout(searchTimeoutRef.current);
+          searchTimeoutRef.current = null;
+        }
+        onlineSearchRequestIdRef.current += 1;
+        onlinePageRef.current = 0;
+
+        setSearchError(null);
+        setSearchFallbackUsed(false);
+        setSearchErrorsBySource({});
+        setLocalSearchError(null);
+        setLoadMoreError(null);
+        setIsOnlineLoadingMore(false);
+        setHasMoreOnlineResults(false);
+        dispatchUiState({ type: 'set', key: 'selectedCategory', value: null });
+        dispatchUiState({
+          type: 'set',
+          key: 'selectedSubcategory',
+          value: null,
+        });
+        dispatchUiState({ type: 'set', key: 'isFilterOpen', value: false });
+
+        if (nextSearchMode === 'online') {
+          setOnlineResults([]);
+          setActiveSearchSource(FOOD_SEARCH_SOURCE.CLOUD);
+          setIsSearching(searchQuery.trim().length >= 2);
+        } else {
+          setOnlineResults([]);
+          setActiveSearchSource(FOOD_SEARCH_SOURCE.LOCAL);
+          setIsSearching(false);
+        }
+        dispatchUiState({
+          type: 'set',
+          key: 'searchMode',
+          value: nextSearchMode,
+        });
+      }
+
+      dispatchUiState({ type: 'set', key: 'viewMode', value: nextViewMode });
+    },
+    [isOnline, searchMode, searchQuery, toggleSegmentIndex]
+  );
+
+  const activeBrowseTab = viewMode === 'favourites' ? 'favourites' : searchMode;
+  const browsePanelEnterClass = prefersReducedMotion
+    ? ''
+    : browsePanelDirection >= 0
+      ? 'food-browse-enter-right'
+      : 'food-browse-enter-left';
 
   const resizeChatTextarea = useCallback(() => {
     const textarea = chatTextareaRef.current;
@@ -3215,19 +3352,15 @@ export const FoodSearchModal = ({
           </h3>
         </div>
 
-        <motion.div
-          layout
-          transition={{ type: 'spring', stiffness: 360, damping: 34 }}
+        <div
           role="group"
           aria-label="Meal actions"
           className={FULLSCREEN_HEADER_PILL_CLASS}
         >
           <div className="relative" ref={mealTypeDropdownRef}>
-            <motion.button
-              layout="size"
+            <button
               type="button"
               onClick={() => setIsMealTypeMenuOpen((previous) => !previous)}
-              transition={{ type: 'spring', stiffness: 360, damping: 34 }}
               className="group/btn flex items-center justify-center gap-1.5 rounded-l-xl px-3 py-2 text-sm font-semibold text-primary-foreground transition-colors active:bg-white/15 focus-ring md:hover:bg-white/10"
             >
               <Utensils
@@ -3235,19 +3368,44 @@ export const FoodSearchModal = ({
                 aria-hidden="true"
                 className="shrink-0 opacity-90 transition-transform group-active/btn:scale-90"
               />
-              <span className="relative inline-flex max-w-24 md:max-w-29 overflow-hidden transition-transform group-active/btn:scale-95">
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.span
-                    key={`meal-type-${mealTypeLabel}`}
-                    initial={{ opacity: 0, y: 6, filter: 'blur(1px)' }}
-                    animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-                    exit={{ opacity: 0, y: -6, filter: 'blur(1px)' }}
-                    transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}
-                    className="truncate"
-                  >
-                    {mealTypeLabel}
-                  </motion.span>
-                </AnimatePresence>
+              <span
+                ref={mealLabelFrameRef}
+                style={{
+                  transition: prefersReducedMotion
+                    ? undefined
+                    : 'width 260ms cubic-bezier(0.32, 0.72, 0, 1)',
+                }}
+                className="relative inline-flex max-w-24 shrink-0 overflow-hidden md:max-w-29"
+              >
+                <span
+                  ref={mealLabelSizerRef}
+                  aria-hidden="true"
+                  className="invisible max-w-24 shrink-0 overflow-hidden text-ellipsis whitespace-nowrap pointer-events-none select-none md:max-w-29"
+                >
+                  {mealTypeLabel}
+                </span>
+                <span className="absolute inset-0 transition-transform group-active/btn:scale-95">
+                  <AnimatePresence initial={false}>
+                    <motion.span
+                      key={`meal-type-${mealTypeLabel}`}
+                      initial={
+                        prefersReducedMotion
+                          ? false
+                          : { opacity: 0, y: 6, filter: 'blur(1px)' }
+                      }
+                      animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                      exit={
+                        prefersReducedMotion
+                          ? { opacity: 0, transition: { duration: 0 } }
+                          : { opacity: 0, y: -6, filter: 'blur(1px)' }
+                      }
+                      transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}
+                      className="absolute inset-0 truncate text-left"
+                    >
+                      {mealTypeLabel}
+                    </motion.span>
+                  </AnimatePresence>
+                </span>
               </span>
               <ChevronDown
                 size={14}
@@ -3256,7 +3414,7 @@ export const FoodSearchModal = ({
                   isMealTypeMenuOpen ? 'rotate-180' : ''
                 }`}
               />
-            </motion.button>
+            </button>
 
             <AnimatePresence>
               {isMealTypeMenuOpen && (
@@ -3272,19 +3430,39 @@ export const FoodSearchModal = ({
                       const option = getMealTypeById(mealTypeId);
                       const OptionIcon = option.icon;
                       const isActive = selectedMealType === mealTypeId;
+                      const itemCount = resolvedMealTypeCounts[mealTypeId] || 0;
                       return (
                         <button
                           key={mealTypeId}
                           type="button"
                           onClick={() => handleSwitchMealType(mealTypeId)}
+                          aria-label={`${option.label}, ${itemCount} ${itemCount === 1 ? 'item' : 'items'}`}
                           className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-sm transition-all text-left pressable-card focus-ring ${
                             isActive
                               ? 'bg-accent-blue text-primary-foreground'
                               : 'text-foreground md:hover:bg-surface-highlight'
                           }`}
                         >
-                          <OptionIcon size={15} />
-                          <span>{option.label}</span>
+                          <OptionIcon
+                            size={15}
+                            aria-hidden="true"
+                            className="shrink-0"
+                          />
+                          <span className="truncate">{option.label}</span>
+                          <span
+                            aria-hidden="true"
+                            className={`ml-auto inline-flex min-w-5 shrink-0 items-center justify-center rounded-md px-1.5 py-0.5 text-xs font-bold leading-none tabular-nums ${
+                              isActive
+                                ? itemCount > 0
+                                  ? 'bg-black/20 text-primary-foreground'
+                                  : 'bg-black/20 text-primary-foreground/80'
+                                : itemCount > 0
+                                  ? 'bg-foreground/10 text-foreground'
+                                  : 'bg-foreground/5 text-muted'
+                            }`}
+                          >
+                            {itemCount}
+                          </span>
                         </button>
                       );
                     })}
@@ -3296,11 +3474,9 @@ export const FoodSearchModal = ({
 
           <FullscreenHeaderActionDivider />
 
-          <motion.button
-            layout="size"
+          <button
             type="button"
             onClick={() => setIsMealPreviewOpen(true)}
-            transition={{ type: 'spring', stiffness: 360, damping: 34 }}
             data-flashing={isMealCountFlashing ? 'true' : 'false'}
             className={`group/btn flex items-center justify-center gap-1.5 rounded-r-xl px-3 py-2 text-sm font-semibold text-primary-foreground transition-colors duration-300 active:bg-white/15 focus-ring md:hover:bg-white/10 ${
               isMealCountFlashing ? 'bg-white/25' : ''
@@ -3322,8 +3498,8 @@ export const FoodSearchModal = ({
                 </motion.span>
               </AnimatePresence>
             </span>
-          </motion.button>
-        </motion.div>
+          </button>
+        </div>
       </div>
 
       <div className="flex-1 fullscreen-body bg-surface border-t border-border overflow-y-auto flex flex-col">
@@ -3694,10 +3870,7 @@ export const FoodSearchModal = ({
                     }}
                   />
                   <button
-                    onClick={() => {
-                      setViewMode('search');
-                      setSearchMode('local');
-                    }}
+                    onClick={() => switchBrowseTab('search', 'local')}
                     className={`relative z-10 flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
                       viewMode === 'search' && searchMode === 'local'
                         ? 'text-primary-foreground'
@@ -3708,11 +3881,7 @@ export const FoodSearchModal = ({
                     <span>Local</span>
                   </button>
                   <button
-                    onClick={() => {
-                      if (!isOnline) return;
-                      setViewMode('search');
-                      setSearchMode('online');
-                    }}
+                    onClick={() => switchBrowseTab('search', 'online')}
                     disabled={!isOnline}
                     className={`relative z-10 flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
                       viewMode === 'search' && searchMode === 'online'
@@ -3726,7 +3895,7 @@ export const FoodSearchModal = ({
                     <span>Online</span>
                   </button>
                   <button
-                    onClick={() => setViewMode('favourites')}
+                    onClick={() => switchBrowseTab('favourites')}
                     className={`relative z-10 flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
                       viewMode === 'favourites'
                         ? 'text-primary-foreground'
@@ -3826,120 +3995,97 @@ export const FoodSearchModal = ({
                     )}
                   </AnimatePresence>
                 </div>
-                <div className="h-full overflow-y-auto overflow-x-hidden touch-action-pan-y space-y-2">
-                  <AnimatePresence mode="wait" initial={false}>
+                <div
+                  ref={resultsScrollRef}
+                  className="h-full overflow-y-auto overflow-x-hidden touch-action-pan-y space-y-2"
+                >
+                  <div
+                    key={activeBrowseTab}
+                    className={`${browsePanelEnterClass} space-y-2`}
+                  >
                     {viewMode === 'favourites' ? (
-                      <motion.div
-                        key="favourites-list-panel"
-                        initial={
-                          prefersReducedMotion
-                            ? false
-                            : { opacity: 0, x: 12 * browsePanelDirection }
-                        }
-                        animate={{ opacity: 1, x: 0 }}
-                        exit={
-                          prefersReducedMotion
-                            ? { opacity: 1 }
-                            : { opacity: 0, x: -12 * browsePanelDirection }
-                        }
-                        transition={
-                          prefersReducedMotion
-                            ? { duration: 0 }
-                            : { duration: 0.18, ease: PANEL_EASE }
-                        }
-                        className="space-y-2"
-                      >
-                        <FoodSearchFavouritesPanel
-                          sortedFavourites={sortedFavourites}
-                          hasFavourites={hasFavourites}
-                          handleFavouriteCardClick={handleFavouriteCardClick}
-                          handleFavouriteEdit={handleFavouriteEdit}
-                          onEditCustomFood={handleEditCustomFood}
-                          onEditRecipe={handleEditRecipe}
-                          onDeleteFavourite={onDeleteFavourite}
-                          onRequestDeleteFavourite={(favourite) => {
-                            setPendingDeleteTarget(favourite);
-                            openDeleteConfirm();
-                          }}
-                          prefersReducedMotion={prefersReducedMotion}
-                        />
-                      </motion.div>
+                      <FoodSearchFavouritesPanel
+                        sortedFavourites={sortedFavourites}
+                        hasFavourites={hasFavourites}
+                        handleFavouriteCardClick={handleFavouriteCardClick}
+                        handleFavouriteEdit={handleFavouriteEdit}
+                        onEditCustomFood={handleEditCustomFood}
+                        onEditRecipe={handleEditRecipe}
+                        onDeleteFavourite={onDeleteFavourite}
+                        onRequestDeleteFavourite={(favourite) => {
+                          setPendingDeleteTarget(favourite);
+                          openDeleteConfirm();
+                        }}
+                      />
                     ) : (
-                      <motion.div
-                        key={`search-results-panel-${searchMode}`}
-                        initial={
-                          prefersReducedMotion
-                            ? false
-                            : { opacity: 0, x: 12 * browsePanelDirection }
+                      <FoodSearchResultsPanel
+                        searchMode={searchMode}
+                        activeSearchSource={activeSearchSource}
+                        fallbackUsed={searchFallbackUsed}
+                        searchError={searchError}
+                        localSearchError={localSearchError}
+                        isLocalSearching={showLocalSkeleton}
+                        isSearching={showOnlineSkeleton}
+                        isRefreshing={isRefreshingResults}
+                        displayResults={
+                          isFirstLocalLoad
+                            ? EMPTY_RESULTS
+                            : visibleDisplayResults
                         }
-                        animate={{ opacity: 1, x: 0 }}
-                        exit={
-                          prefersReducedMotion
-                            ? { opacity: 1 }
-                            : { opacity: 0, x: -12 * browsePanelDirection }
-                        }
-                        transition={
-                          prefersReducedMotion
-                            ? { duration: 0 }
-                            : { duration: 0.18, ease: PANEL_EASE }
-                        }
-                        className="space-y-2"
-                      >
-                        <FoodSearchResultsPanel
-                          searchMode={searchMode}
-                          activeSearchSource={activeSearchSource}
-                          fallbackUsed={searchFallbackUsed}
-                          searchError={searchError}
-                          localSearchError={localSearchError}
-                          isLocalSearching={showLocalSkeleton}
-                          isSearching={isSearching}
-                          displayResults={
-                            isFirstLocalLoad
-                              ? EMPTY_RESULTS
-                              : visibleDisplayResults
-                          }
-                          searchQuery={searchQuery}
-                          loadingFoodId={loadingFoodId}
-                          handleOnlineFoodSelect={handleOnlineFoodSelect}
-                          resolvedPinnedFoods={resolvedPinnedFoods}
-                          longPressingId={longPressingId}
-                          handleFoodClick={handleFoodClick}
-                          handlePressStart={handlePressStart}
-                          handlePressEnd={handlePressEnd}
-                          performOnlineSearch={performOnlineSearch}
-                          animatedFoodIds={animatedFoodIds}
-                          prefersReducedMotion={prefersReducedMotion}
-                        />
-                      </motion.div>
+                        searchQuery={searchQuery}
+                        loadingFoodId={loadingFoodId}
+                        handleOnlineFoodSelect={handleOnlineFoodSelect}
+                        resolvedPinnedFoods={resolvedPinnedFoods}
+                        longPressingId={longPressingId}
+                        handleFoodClick={handleFoodClick}
+                        handlePressStart={handlePressStart}
+                        handlePressEnd={handlePressEnd}
+                        performOnlineSearch={performOnlineSearch}
+                        prefersReducedMotion={prefersReducedMotion}
+                      />
                     )}
-                  </AnimatePresence>
+                  </div>
 
                   {viewMode === 'search' &&
-                    hasMoreResults &&
-                    !isSearching &&
-                    !isLocalSearching && (
-                      <div className="pt-2 pb-1 flex justify-center">
-                        <motion.button
-                          onClick={handleLoadMoreResults}
-                          disabled={isLocalLoadingMore || isOnlineLoadingMore}
-                          initial={
-                            prefersReducedMotion ? false : { opacity: 0, y: 6 }
-                          }
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={
-                            prefersReducedMotion
-                              ? { duration: 0 }
-                              : { duration: 0.16, ease: PANEL_EASE }
-                          }
-                          whileTap={
-                            prefersReducedMotion ? undefined : { scale: 0.98 }
-                          }
-                          className="px-4 py-2 rounded-lg border border-border bg-surface-highlight text-foreground text-sm font-medium md:hover:bg-surface pressable-card focus-ring"
-                        >
-                          {isLocalLoadingMore || isOnlineLoadingMore
-                            ? 'Loading more...'
-                            : `Show more (${visibleDisplayResults.length} loaded)`}
-                        </motion.button>
+                    !showLocalSkeleton &&
+                    !showOnlineSkeleton &&
+                    (isLoadingMoreResults ||
+                      loadMoreError ||
+                      hasMoreResults) && (
+                      <div className="pt-1 pb-2">
+                        {isLoadingMoreResults && (
+                          <div role="status" aria-busy="true">
+                            <span className="sr-only">Loading more foods</span>
+                            <SkeletonResultRows
+                              count={3}
+                              searchMode={searchMode}
+                              keyPrefix={`${searchMode}-load-more`}
+                              startIndex={visibleDisplayResults.length}
+                            />
+                          </div>
+                        )}
+                        {loadMoreError && !isLoadingMoreResults && (
+                          <div className="flex items-center justify-center gap-2 rounded-xl border border-border bg-surface-highlight/70 px-3 py-2.5 text-xs text-muted">
+                            <span>{loadMoreError}</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setLoadMoreError(null);
+                                handleLoadMoreResults();
+                              }}
+                              className="font-semibold text-accent-blue pressable-inline focus-ring md:hover:text-accent-blue/80"
+                            >
+                              Retry
+                            </button>
+                          </div>
+                        )}
+                        {hasMoreResults && !loadMoreError && (
+                          <div
+                            ref={loadMoreSentinelRef}
+                            aria-hidden="true"
+                            className="h-px w-full"
+                          />
+                        )}
                       </div>
                     )}
                 </div>

@@ -1,6 +1,5 @@
 import React from 'react';
 import { Heart, Edit3, Trash2 } from 'lucide-react';
-import { AnimatePresence, motion } from 'framer-motion';
 import { FoodTagBadges } from '../../../common/FoodTagBadges';
 import { formatOne } from '../../../../../utils/formatting/format';
 import { useUnits } from '../../../../../hooks/useUnits';
@@ -9,9 +8,6 @@ import {
   FOOD_SOURCE_TYPES,
   resolveFoodSourceType,
 } from '../../../../../utils/food/foodTags';
-
-const STAGGER_EASE = [0.32, 0.72, 0, 1];
-const getRowDelay = (index) => Math.min(index * 0.018, 0.12);
 
 export const FoodSearchFavouritesPanel = ({
   sortedFavourites,
@@ -24,34 +20,24 @@ export const FoodSearchFavouritesPanel = ({
   onRequestDeleteFavourite,
   setPendingDeleteId,
   openDeleteConfirm,
-  prefersReducedMotion,
 }) => {
   const { food: foodUnit, energy } = useUnits();
 
   if (!hasFavourites) {
     return (
-      <motion.div
-        initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.98 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={
-          prefersReducedMotion
-            ? { duration: 0 }
-            : { duration: 0.2, ease: STAGGER_EASE }
-        }
-        className="text-center text-muted text-sm py-10"
-      >
+      <div className="text-center text-muted text-sm py-10">
         <Heart className="mx-auto mb-3 text-muted" size={32} />
         <p>No favourite foods yet.</p>
         <p className="text-xs mt-1">
           Add foods to your favourites for quick access.
         </p>
-      </motion.div>
+      </div>
     );
   }
 
   return (
-    <AnimatePresence initial={false}>
-      {sortedFavourites.map((favourite, index) => {
+    <>
+      {sortedFavourites.map((favourite) => {
         const key = favourite.id ?? `${favourite.name}-${favourite.grams}`;
         const sourceType = resolveFoodSourceType(favourite);
         const isManual = sourceType === FOOD_SOURCE_TYPES.MANUAL;
@@ -86,25 +72,9 @@ export const FoodSearchFavouritesPanel = ({
             typeof onDeleteFavourite === 'function');
 
         return (
-          <motion.div
+          <div
             key={key}
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={
-              prefersReducedMotion
-                ? { opacity: 1 }
-                : { opacity: 0, y: -4, transition: { duration: 0.12 } }
-            }
-            transition={
-              prefersReducedMotion
-                ? { duration: 0 }
-                : {
-                    duration: 0.2,
-                    ease: STAGGER_EASE,
-                    delay: getRowDelay(index),
-                  }
-            }
-            className="w-full text-left p-4 rounded-xl border border-border bg-surface-highlight transition-all md:hover:border-accent-emerald/40 cursor-pointer"
+            className="w-full text-left p-4 rounded-xl border border-border bg-surface-highlight transition-colors md:hover:border-accent-emerald/40 cursor-pointer"
             role="button"
             tabIndex={0}
             onClick={(event) =>
@@ -199,9 +169,9 @@ export const FoodSearchFavouritesPanel = ({
                 )}
               </div>
             </div>
-          </motion.div>
+          </div>
         );
       })}
-    </AnimatePresence>
+    </>
   );
 };
