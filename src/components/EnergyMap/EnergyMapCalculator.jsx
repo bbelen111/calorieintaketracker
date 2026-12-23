@@ -37,10 +37,6 @@ import {
   normalizeRestingHeartRate,
 } from '../../constants/health/heartRate.js';
 import {
-  createDefaultPhaseDraft,
-  parseNullablePhaseNumber,
-} from '../../utils/phases/phaseDraft';
-import {
   STEP_SOURCES,
   calculateStepAverages,
   normalizeCalorieTargetSelection,
@@ -119,6 +115,8 @@ import { useTrainingSessionController } from '../../hooks/useTrainingSessionCont
 import { useManualFoodEntry } from '../../hooks/useManualFoodEntry';
 import { useFoodLoggingFlow } from '../../hooks/useFoodLoggingFlow';
 import { useFoodNutrientPicker } from '../../hooks/useFoodNutrientPicker';
+import { usePhaseCreationController } from '../../hooks/usePhaseCreationController';
+import { usePhaseDailyLogController } from '../../hooks/usePhaseDailyLogController';
 import { useDatedMetricEntry } from '../../hooks/useDatedMetricEntry';
 import { useTrackerCrossfade } from '../../hooks/useTrackerCrossfade';
 import { NOTIFICATION_ROUTES } from '../../constants/notifications/notificationConfig';
@@ -143,29 +141,20 @@ import { createUnitFormatter } from '../../utils/units/unitFormatter';
 import { CalorieTargetModal } from './modals/lists/CalorieTargetModal';
 // ...existing code...
 import { ConfirmActionModal } from './modals/common/ConfirmActionModal';
-import {
-  MAX_WEIGHT_KG,
-  MIN_WEIGHT_KG,
-  clampWeight,
-  normalizeDateKey,
-} from '../../utils/measurements/weight';
+import { clampWeight, normalizeDateKey } from '../../utils/measurements/weight';
 import { clampBodyFat, formatBodyFat } from '../../utils/measurements/bodyFat';
 import { normalizeCalendarViewTab } from '../../utils/visuals/calendarList';
 import { exportPhaseAsCSV, exportPhaseAsJSON } from '../../utils/export';
 import { describeFullExportSummary } from '../../utils/data/fullExport';
-import {
-  getNutritionTotalsForDate,
-  hasNutritionEntriesForDate,
-} from '../../utils/phases/phases';
+import { getNutritionTotalsForDate } from '../../utils/phases/phases';
 import { resolveSnapshotBreakdownContexts } from '../../utils/calculations/dailySnapshots';
 import { resolveDayCalorieTarget } from '../../utils/calculations/dayLedgerPresentation';
 import { normalizeTimeOfDay } from '../../utils/formatting/time';
-import { formatDateKeyUtc, getTodayDateKey } from '../../utils/data/dateKeys';
+import { getTodayDateKey } from '../../utils/data/dateKeys';
 import {
   normalizeMacroLocks,
   normalizeMacroRecommendationSplit,
 } from '../../utils/calculations/macroRecommendations';
-import { estimateRequiredDailyEnergyDelta } from '../../utils/calculations/phaseTargetPlanning';
 import { closeTopmostStackedModal } from '../../utils/visuals/modalStack';
 
 const WeightTrackerModal = lazy(() =>
@@ -579,8 +568,6 @@ export const EnergyMapCalculator = () => {
   const durationPickerOnSaveRef = useRef(null);
 
   // Phase-related state
-  const [phaseDraft, setPhaseDraft] = useState(createDefaultPhaseDraft);
-  const [phaseError, setPhaseError] = useState('');
   const [selectedPhaseId, setSelectedPhaseId] = useState(null);
   const [activeActivityHub, setActiveActivityHub] = useState(null);
 
@@ -591,30 +578,6 @@ export const EnergyMapCalculator = () => {
         : (phases.find((phase) => phase.id === selectedPhaseId) ?? null),
     [phases, selectedPhaseId]
   );
-
-  const setPhaseDraftField = useCallback((field, value) => {
-    setPhaseDraft((prev) => ({ ...prev, [field]: value }));
-  }, []);
-
-  const setPhaseCreationMode = useCallback((nextMode) => {
-    const mode = nextMode === 'target' ? 'target' : 'goal';
-    setPhaseDraft((prev) => ({
-      ...prev,
-      creationMode: mode,
-      endDate: mode === 'goal' ? '' : prev.endDate,
-    }));
-  }, []);
-
-  // Daily log state (reference-based)
-  const [dailyLogDate, setDailyLogDate] = useState(getTodayDateString());
-  const [dailyLogWeightRef, setDailyLogWeightRef] = useState('');
-  const [dailyLogBodyFatRef, setDailyLogBodyFatRef] = useState('');
-  const [dailyLogNutritionRef, setDailyLogNutritionRef] = useState('');
-  const [dailyLogNotes, setDailyLogNotes] = useState('');
-  const [dailyLogCompleted, setDailyLogCompleted] = useState(false);
-  const [dailyLogMode, setDailyLogMode] = useState('add');
-  const [dailyLogError, setDailyLogError] = useState('');
-  const [dailyLogDateLocked, setDailyLogDateLocked] = useState(false);
 
   // Calendar picker state
   const [trackerSelectedDate, setTrackerSelectedDate] =
@@ -1558,6 +1521,66 @@ export const EnergyMapCalculator = () => {
     onOpenManualEdit: manualFoodEntry.openEditEntry,
     onOpenManualRelog: manualFoodEntry.openRelogRecent,
     onOpenManualEditFavourite: manualFoodEntry.openEditFavourite,
+  });
+
+  const {
+    draft: phaseDraft,
+    error: phaseError,
+    open: openPhaseCreationModal,
+    setField: setPhaseDraftField,
+    setCreationMode: setPhaseCreationMode,
+    handleSave: handlePhaseCreationSave,
+    handleTemplateSelect,
+  } = usePhaseCreationController({
+    modal: phaseCreationModal,
+    units,
+    bodyFatTrackingEnabled: userData.bodyFatTrackingEnabled,
+    userWeight: userData.weight,
+    latestWeight: latestWeightEntry?.weight,
+    latestBodyFat: latestBodyFatEntry?.bodyFat,
+    onCreatePhase: createPhase,
+  });
+
+  const handleNavigateToTrackerDate = useCallback(
+    (targetDate) => {
+      setTrackerSelectedDate(targetDate);
+      goToScreen(trackerIndex);
+    },
+    [goToScreen, trackerIndex]
+  );
+
+  const {
+    date: dailyLogDate,
+    weightRef: dailyLogWeightRef,
+    bodyFatRef: dailyLogBodyFatRef,
+    nutritionRef: dailyLogNutritionRef,
+    notes: dailyLogNotes,
+    completed: dailyLogCompleted,
+    mode: dailyLogMode,
+    error: dailyLogError,
+    isDateLocked: dailyLogDateLocked,
+    setDate: setDailyLogDate,
+    setWeightRef: setDailyLogWeightRef,
+    setBodyFatRef: setDailyLogBodyFatRef,
+    setNutritionRef: setDailyLogNutritionRef,
+    setNotes: setDailyLogNotes,
+    setCompleted: setDailyLogCompleted,
+    openAdd: openDailyLogModal,
+    openEdit: openEditDailyLogModal,
+    handleSave: handleDailyLogSave,
+    handleManageNutrition: handleManageDailyLogNutrition,
+    handleDelete: handleDailyLogDelete,
+  } = usePhaseDailyLogController({
+    modal: dailyLogModal,
+    selectedPhase,
+    nutritionData,
+    weightEntries,
+    bodyFatEntries,
+    onAddDailyLog: addDailyLog,
+    onUpdateDailyLog: updateDailyLog,
+    onDeleteDailyLog: deleteDailyLog,
+    onRequestConfirmAction: requestConfirmAction,
+    onNavigateToTrackerDate: handleNavigateToTrackerDate,
   });
 
   const handleOpenWeightTrackerFromRollingBalance = useCallback(() => {
@@ -3185,177 +3208,6 @@ export const EnergyMapCalculator = () => {
     [durationPickerModal]
   );
 
-  // Phase handlers
-  // Depends on the modal's stable `open`, not the hook object (a new object
-  // every render), so the memoized Logbook screen keeps its memo.
-  const openPhaseCreationSheet = phaseCreationModal.open;
-  const openPhaseCreationModal = useCallback(() => {
-    setPhaseDraft(createDefaultPhaseDraft());
-    setPhaseError('');
-    openPhaseCreationSheet();
-  }, [openPhaseCreationSheet]);
-
-  const handlePhaseCreationSave = useCallback(() => {
-    const phaseName = phaseDraft.name;
-    const phaseStartDate = phaseDraft.startDate;
-    const phaseEndDate = phaseDraft.endDate;
-    const phaseGoalType = phaseDraft.goalType;
-    const phaseCreationMode =
-      phaseDraft.creationMode === 'target' ? 'target' : 'goal';
-
-    // Validation
-    if (!phaseName.trim()) {
-      setPhaseError('Please enter a phase name');
-      return;
-    }
-
-    if (!phaseStartDate) {
-      setPhaseError('Please select a start date');
-      return;
-    }
-
-    if (phaseEndDate && phaseEndDate < phaseStartDate) {
-      setPhaseError('End date must be after start date');
-      return;
-    }
-
-    const targetWeight = parseNullablePhaseNumber(phaseDraft.targetWeight);
-    if (
-      targetWeight != null &&
-      (targetWeight < MIN_WEIGHT_KG || targetWeight > MAX_WEIGHT_KG)
-    ) {
-      const { bodyWeight } = units;
-      const lowest = bodyWeight.isStone
-        ? bodyWeight.format(MIN_WEIGHT_KG)
-        : bodyWeight.parts(MIN_WEIGHT_KG).value;
-      setPhaseError(
-        `Target weight must be between ${lowest} and ${bodyWeight.format(MAX_WEIGHT_KG)}`
-      );
-      return;
-    }
-
-    const isBodyFatTrackingEnabled = Boolean(userData.bodyFatTrackingEnabled);
-    const targetBodyFat = isBodyFatTrackingEnabled
-      ? parseNullablePhaseNumber(phaseDraft.targetBodyFat)
-      : null;
-    if (targetBodyFat != null && (targetBodyFat <= 0 || targetBodyFat >= 100)) {
-      setPhaseError('Target body fat must be between 1 and 99%');
-      return;
-    }
-
-    let resolvedGoalType = phaseGoalType;
-
-    if (phaseCreationMode === 'target') {
-      if (!phaseEndDate) {
-        setPhaseError('Target mode requires an end date.');
-        return;
-      }
-
-      if (targetWeight == null && targetBodyFat == null) {
-        setPhaseError(
-          isBodyFatTrackingEnabled
-            ? 'Set a target weight or target body fat for target mode.'
-            : 'Set a target weight for target mode.'
-        );
-        return;
-      }
-
-      const currentWeight = latestWeightEntry?.weight ?? userData.weight;
-      const currentBodyFat = isBodyFatTrackingEnabled
-        ? (latestBodyFatEntry?.bodyFat ?? null)
-        : null;
-
-      const targetPlan = estimateRequiredDailyEnergyDelta({
-        startDate: phaseStartDate,
-        endDate: phaseEndDate,
-        startWeightKg: currentWeight,
-        targetWeightKg: targetWeight,
-        startBodyFatPercent: currentBodyFat,
-        targetBodyFatPercent: targetBodyFat,
-      });
-
-      if (!targetPlan) {
-        setPhaseError(
-          'Unable to evaluate this target plan. Check your target values and date range.'
-        );
-        return;
-      }
-
-      if (targetPlan.aggressivenessBand === 'blocked') {
-        setPhaseError(
-          'Selected target/date pair is too aggressive. Choose a less aggressive pace or a longer timeline.'
-        );
-        return;
-      }
-
-      resolvedGoalType = targetPlan.recommendedGoalType;
-    }
-
-    if (
-      phaseCreationMode === 'goal' &&
-      !Object.prototype.hasOwnProperty.call(goals, phaseGoalType)
-    ) {
-      setPhaseError('Please select a valid goal.');
-      return;
-    }
-
-    // Create phase
-    createPhase({
-      name: phaseName.trim(),
-      startDate: phaseStartDate,
-      endDate:
-        phaseCreationMode === 'target' ? phaseEndDate : phaseEndDate || null,
-      goalType: resolvedGoalType,
-      creationMode: phaseCreationMode,
-      targetWeight,
-      targetBodyFat,
-    });
-
-    setPhaseError('');
-    phaseCreationModal.requestClose();
-  }, [
-    createPhase,
-    latestBodyFatEntry?.bodyFat,
-    latestWeightEntry?.weight,
-    phaseCreationModal,
-    phaseDraft,
-    units,
-    userData.bodyFatTrackingEnabled,
-    userData.weight,
-  ]);
-
-  const handleTemplateSelect = useCallback(
-    (template) => {
-      if (!template) return;
-
-      const today = new Date();
-      const startDate = getTodayDateKey();
-
-      const endDate = new Date(today);
-      endDate.setDate(endDate.getDate() + template.suggestedDuration);
-
-      let targetWeight = '';
-      const currentWeight = latestWeightEntry?.weight ?? userData.weight;
-      if (currentWeight && template.targetWeightChange !== 0) {
-        const calculated = currentWeight + template.targetWeightChange;
-        targetWeight = String(Math.max(30, Math.min(210, calculated)));
-      }
-
-      setPhaseDraft((prev) => ({
-        ...prev,
-        name: template.defaultName,
-        creationMode: template.creationMode === 'goal' ? 'goal' : 'target',
-        startDate,
-        endDate: formatDateKeyUtc(endDate),
-        goalType: template.goalType,
-        targetWeight,
-        targetBodyFat: '',
-      }));
-      setPhaseError('');
-    },
-    [latestWeightEntry, userData.weight]
-  );
-
   const handlePhaseClick = useCallback((phase) => {
     setSelectedPhaseId(phase?.id ?? null);
   }, []);
@@ -3529,114 +3381,6 @@ export const EnergyMapCalculator = () => {
     onAction: handleNotificationAction,
   });
 
-  // Daily log handlers (reference-based)
-  const openDailyLogModal = useCallback(
-    (date = null) => {
-      const targetDate = date || getTodayDateString();
-      setDailyLogDate(targetDate);
-      setDailyLogWeightRef('');
-      setDailyLogBodyFatRef('');
-      setDailyLogNutritionRef(
-        hasNutritionEntriesForDate(nutritionData, targetDate) ? targetDate : ''
-      );
-      setDailyLogNotes('');
-      setDailyLogCompleted(false);
-      setDailyLogMode('add');
-      setDailyLogError('');
-      setDailyLogDateLocked(false);
-      dailyLogModal.open();
-    },
-    [dailyLogModal, nutritionData]
-  );
-
-  const openEditDailyLogModal = useCallback(
-    (log) => {
-      if (!log) return;
-
-      setDailyLogDate(log.date);
-      setDailyLogWeightRef(log.weightRef || '');
-      setDailyLogBodyFatRef(log.bodyFatRef || '');
-      setDailyLogNutritionRef(
-        log.nutritionRef ||
-          (hasNutritionEntriesForDate(nutritionData, log.date) ? log.date : '')
-      );
-      setDailyLogNotes(log.notes || '');
-      setDailyLogCompleted(log.completed || false);
-      setDailyLogMode('edit');
-      setDailyLogError('');
-      setDailyLogDateLocked(true);
-      dailyLogModal.open();
-    },
-    [dailyLogModal, nutritionData]
-  );
-
-  const handleDailyLogSave = useCallback(() => {
-    if (!selectedPhase) {
-      setDailyLogError('No phase selected');
-      return;
-    }
-
-    // Validate date
-    if (!dailyLogDate) {
-      setDailyLogError('Please select a date');
-      return;
-    }
-
-    // Auto-set entry references to matching date where available
-    const matchingWeight = weightEntries.find(
-      (entry) => entry.date === dailyLogDate
-    );
-    const matchingBodyFat = bodyFatEntries.find(
-      (entry) => entry.date === dailyLogDate
-    );
-
-    const finalWeightRef = matchingWeight
-      ? matchingWeight.date
-      : dailyLogWeightRef || null;
-    const finalBodyFatRef = matchingBodyFat
-      ? matchingBodyFat.date
-      : dailyLogBodyFatRef || null;
-    const finalNutritionRef = hasNutritionEntriesForDate(
-      nutritionData,
-      dailyLogDate
-    )
-      ? dailyLogDate
-      : dailyLogNutritionRef || null;
-
-    // Build log data with references
-    const logData = {
-      weightRef: finalWeightRef,
-      bodyFatRef: finalBodyFatRef,
-      nutritionRef: finalNutritionRef,
-      notes: dailyLogNotes.trim(),
-      completed: dailyLogCompleted,
-    };
-
-    if (dailyLogMode === 'add') {
-      addDailyLog(selectedPhase.id, dailyLogDate, logData);
-    } else {
-      updateDailyLog(selectedPhase.id, dailyLogDate, logData);
-    }
-
-    setDailyLogError('');
-    dailyLogModal.requestClose();
-  }, [
-    addDailyLog,
-    bodyFatEntries,
-    dailyLogBodyFatRef,
-    dailyLogCompleted,
-    dailyLogDate,
-    dailyLogModal,
-    dailyLogMode,
-    dailyLogNotes,
-    dailyLogWeightRef,
-    dailyLogNutritionRef,
-    selectedPhase,
-    updateDailyLog,
-    weightEntries,
-    nutritionData,
-  ]);
-
   const handleSelectTrackerDate = useCallback((nextDate) => {
     const todayKey = getTodayDateString();
     if (!nextDate || nextDate > todayKey) {
@@ -3644,43 +3388,6 @@ export const EnergyMapCalculator = () => {
     }
     setTrackerSelectedDate(nextDate);
   }, []);
-
-  const handleManageDailyLogNutrition = useCallback(() => {
-    const todayKey = getTodayDateString();
-    const targetDate =
-      dailyLogDate && dailyLogDate <= todayKey ? dailyLogDate : todayKey;
-    setTrackerSelectedDate(targetDate);
-    dailyLogModal.requestClose();
-    goToScreen(trackerIndex);
-  }, [dailyLogDate, dailyLogModal, goToScreen, trackerIndex]);
-
-  const handleDailyLogDelete = useCallback(() => {
-    if (!selectedPhase || !dailyLogDate) {
-      dailyLogModal.requestClose();
-      return;
-    }
-
-    const targetPhaseId = selectedPhase.id;
-    const targetDate = dailyLogDate;
-
-    setConfirmActionTitle('Delete Daily Log');
-    setConfirmActionDescription(
-      `Are you sure you want to delete the daily log for ${targetDate}? This action cannot be undone.`
-    );
-    setConfirmActionLabel('Delete');
-    setConfirmActionTone('danger');
-    setConfirmActionCallback(() => () => {
-      deleteDailyLog(targetPhaseId, targetDate);
-      dailyLogModal.requestClose();
-    });
-    confirmActionModal.open();
-  }, [
-    confirmActionModal,
-    dailyLogDate,
-    dailyLogModal,
-    deleteDailyLog,
-    selectedPhase,
-  ]);
 
   // Phase insights handlers
   // Phase insights modal removed
@@ -3794,27 +3501,6 @@ export const EnergyMapCalculator = () => {
     },
     [confirmActionModal, importUserData]
   );
-
-  useEffect(() => {
-    if (!dailyLogModal.isOpen && !dailyLogModal.isClosing) {
-      setDailyLogDate(getTodayDateString());
-      setDailyLogWeightRef('');
-      setDailyLogBodyFatRef('');
-      setDailyLogNutritionRef('');
-      setDailyLogNotes('');
-      setDailyLogCompleted(false);
-      setDailyLogMode('add');
-      setDailyLogError('');
-      setDailyLogDateLocked(false);
-    }
-  }, [dailyLogModal.isClosing, dailyLogModal.isOpen]);
-
-  useEffect(() => {
-    if (!phaseCreationModal.isOpen && !phaseCreationModal.isClosing) {
-      setPhaseDraft(createDefaultPhaseDraft());
-      setPhaseError('');
-    }
-  }, [phaseCreationModal.isClosing, phaseCreationModal.isOpen]);
 
   const activityPresets = useMemo(
     () => ({
