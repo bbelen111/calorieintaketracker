@@ -47,23 +47,30 @@ describe('FoodEntryModal', () => {
     });
   });
 
-  it('uses the same close behaviour when editing an entry', async () => {
+  it('editing offers Save entry only and saves without closing the search modal', async () => {
     const user = userEvent.setup();
     const onSave = vi.fn();
     renderModal({ onSave, isEditing: true });
 
+    expect(
+      screen.getByRole('button', { name: /^save entry$/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /save & exit/i })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /log & exit/i })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /favourite/i })
+    ).not.toBeInTheDocument();
+
     await user.click(screen.getByRole('button', { name: /^save entry$/i }));
 
-    expect(onSave).toHaveBeenNthCalledWith(1, {
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith({
       closeEntryModal: true,
       closeSearchModal: false,
-    });
-
-    await user.click(screen.getByRole('button', { name: /^save & exit$/i }));
-
-    expect(onSave).toHaveBeenNthCalledWith(2, {
-      closeEntryModal: true,
-      closeSearchModal: true,
     });
   });
 });

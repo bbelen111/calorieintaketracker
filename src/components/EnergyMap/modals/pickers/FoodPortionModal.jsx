@@ -814,10 +814,10 @@ export const FoodPortionModal = ({
               : 'Log entry'}
         </button>
 
-        {!ingredientMode && (
+        {!ingredientMode && !isEditing && (
           <div
             className={`grid gap-1.5 ${
-              typeof onSaveAsFavourite === 'function' && !isEditing
+              typeof onSaveAsFavourite === 'function'
                 ? 'grid-cols-2'
                 : 'grid-cols-1'
             }`}
@@ -833,9 +833,9 @@ export const FoodPortionModal = ({
               disabled={!nutrition}
               className="rounded-xl bg-accent-blue/10 px-2.5 py-2 text-[12px] font-semibold text-accent-blue transition-all press-feedback focus-ring disabled:cursor-not-allowed disabled:bg-surface-highlight/60 disabled:text-muted md:hover:bg-accent-blue/15"
             >
-              {isEditing ? 'Save & exit' : 'Log & exit'}
+              Log & exit
             </button>
-            {typeof onSaveAsFavourite === 'function' && !isEditing && (
+            {typeof onSaveAsFavourite === 'function' && (
               <button
                 type="button"
                 onClick={handleSaveAsFavourite}

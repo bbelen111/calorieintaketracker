@@ -57,6 +57,38 @@ describe('FoodPortionModal', () => {
     });
   });
 
+  it('editing offers Save entry only and saves without closing the search modal', async () => {
+    const user = userEvent.setup();
+    const onAddFood = vi.fn();
+    renderModal({ isEditing: true, onAddFood, onSaveAsFavourite: vi.fn() });
+
+    expect(
+      screen.getByRole('button', { name: /^save entry$/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /save & exit/i })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /log & exit/i })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /favourite/i })
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /^save entry$/i }));
+
+    expect(onAddFood).toHaveBeenCalledTimes(1);
+    expect(onAddFood).toHaveBeenCalledWith(
+      expect.objectContaining({
+        foodId: 'usda_rice',
+        category: 'carbs',
+        grams: 100,
+        calories: 130,
+      }),
+      { closePortionModal: true, closeSearchModal: false }
+    );
+  });
+
   describe('ingredient mode', () => {
     it('replaces the logging actions with a single confirm button', () => {
       renderModal({

@@ -371,51 +371,53 @@ export const FoodEntryModal = ({
             {isEditing ? 'Save entry' : 'Log entry'}
           </button>
 
-          <div
-            className={`grid gap-1.5 ${
-              typeof onSaveAsFavourite === 'function' && !isEditing
-                ? 'grid-cols-2'
-                : 'grid-cols-1'
-            }`}
-          >
-            <button
-              type="button"
-              onClick={() =>
-                handleSave({
-                  closeEntryModal: true,
-                  closeSearchModal: true,
-                })
-              }
-              disabled={!foodName.trim()}
-              className="rounded-xl bg-accent-blue/10 px-2.5 py-2 text-[12px] font-semibold text-accent-blue transition-all press-feedback focus-ring disabled:cursor-not-allowed disabled:bg-surface-highlight/60 disabled:text-muted md:hover:bg-accent-blue/15"
+          {!isEditing && (
+            <div
+              className={`grid gap-1.5 ${
+                typeof onSaveAsFavourite === 'function'
+                  ? 'grid-cols-2'
+                  : 'grid-cols-1'
+              }`}
             >
-              {isEditing ? 'Save & exit' : 'Log & exit'}
-            </button>
-            {typeof onSaveAsFavourite === 'function' && !isEditing && (
               <button
                 type="button"
-                onClick={handleSaveAsFavourite}
-                disabled={!foodName.trim() || markedAsFavourite}
-                aria-label={
-                  markedAsFavourite
-                    ? 'Added to favourites'
-                    : 'Save as favourite'
+                onClick={() =>
+                  handleSave({
+                    closeEntryModal: true,
+                    closeSearchModal: true,
+                  })
                 }
-                className={`flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-[12px] font-semibold transition-all press-feedback focus-ring ${
-                  markedAsFavourite
-                    ? 'cursor-default bg-accent-green/15 text-accent-green'
-                    : 'bg-accent-green/10 text-accent-green disabled:cursor-not-allowed disabled:bg-surface-highlight/60 disabled:text-muted md:hover:bg-accent-green/15'
-                }`}
+                disabled={!foodName.trim()}
+                className="rounded-xl bg-accent-blue/10 px-2.5 py-2 text-[12px] font-semibold text-accent-blue transition-all press-feedback focus-ring disabled:cursor-not-allowed disabled:bg-surface-highlight/60 disabled:text-muted md:hover:bg-accent-blue/15"
               >
-                <Heart
-                  size={13}
-                  fill={markedAsFavourite ? 'currentColor' : 'none'}
-                  aria-hidden="true"
-                />
-                {markedAsFavourite ? 'Favourited' : 'Save & favourite'}
+                Log & exit
               </button>
-            )}
-          </div>
+              {typeof onSaveAsFavourite === 'function' && (
+                <button
+                  type="button"
+                  onClick={handleSaveAsFavourite}
+                  disabled={!foodName.trim() || markedAsFavourite}
+                  aria-label={
+                    markedAsFavourite
+                      ? 'Added to favourites'
+                      : 'Save as favourite'
+                  }
+                  className={`flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-[12px] font-semibold transition-all press-feedback focus-ring ${
+                    markedAsFavourite
+                      ? 'cursor-default bg-accent-green/15 text-accent-green'
+                      : 'bg-accent-green/10 text-accent-green disabled:cursor-not-allowed disabled:bg-surface-highlight/60 disabled:text-muted md:hover:bg-accent-green/15'
+                  }`}
+                >
+                  <Heart
+                    size={13}
+                    fill={markedAsFavourite ? 'currentColor' : 'none'}
+                    aria-hidden="true"
+                  />
+                  {markedAsFavourite ? 'Favourited' : 'Save & favourite'}
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </ModalShell>
