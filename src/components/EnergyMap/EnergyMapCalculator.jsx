@@ -35,15 +35,26 @@ import {
   DEFAULT_RESTING_HEART_RATE_BPM,
   isHeartRateTrackingEnabled,
   normalizeRestingHeartRate,
-  normalizeSessionHeartRate,
 } from '../../constants/health/heartRate.js';
 import {
   applyHeartRateSummary,
-  clearHeartRateFields,
   getStoredTrainingHrBurnModel,
-  resolveTrainingHrBurnModel,
   sanitizeSessionHeartRateDetails,
 } from '../../utils/calculations/sessionHeartRate.js';
+import {
+  defaultCardioSession,
+  getDefaultCardioSessionForType,
+  sanitizeCardioDraft,
+} from '../../utils/sessions/cardioSessionDraft';
+import {
+  DEFAULT_TRAINING_INTENSITY,
+  getDefaultTrainingDraftForType,
+  sanitizeTrainingSession,
+} from '../../utils/sessions/trainingSessionDraft';
+import {
+  createDefaultPhaseDraft,
+  parseNullablePhaseNumber,
+} from '../../utils/phases/phaseDraft';
 import { saveLastSelectedCardioType } from '../../utils/data/storage';
 import {
   STEP_SOURCES,
@@ -120,6 +131,8 @@ import { HeartRateZonesInfoModal } from './modals/info/HeartRateZonesInfoModal';
 import { HeartRatePickerModal } from './modals/pickers/HeartRatePickerModal';
 import { useHeartRateSync } from '../../hooks/useHeartRateSync';
 import { useNotifications } from '../../hooks/useNotifications';
+import { useDatedMetricEntry } from '../../hooks/useDatedMetricEntry';
+import { useTrackerCrossfade } from '../../hooks/useTrackerCrossfade';
 import { NOTIFICATION_ROUTES } from '../../constants/notifications/notificationConfig';
 import {
   MAX_HEART_RATE_MAX_BPM,
@@ -161,7 +174,6 @@ import { resolveSnapshotBreakdownContexts } from '../../utils/calculations/daily
 import { resolveDayCalorieTarget } from '../../utils/calculations/dayLedgerPresentation';
 import { isStepBasedCardioType } from '../../utils/calculations/steps';
 import {
-  deriveSessionTimestamps,
   getCurrentLocalTimeString,
   getTimeOfDayFromEpochMs,
   normalizeTimeOfDay,
@@ -308,239 +320,34 @@ const MacroPickerModal = lazy(() =>
   }))
 );
 const MODAL_CLOSE_DELAY = 180; // Match CSS animation duration (150ms) + buffer
-// Weight <-> Body Fat switch: the incoming tracker's fade-in is 200ms
-// (`modal-content-fade`); the outgoing one is unmounted once it is fully covered.
-const TRACKER_CROSSFADE_MS = 220;
-const DEFAULT_TRAINING_INTENSITY = 'moderate';
-const FALLBACK_TRAINING_TYPE = 'trainingtype_1';
-
-const defaultCardioSession = {
-  date: '',
-  type: 'treadmill_walk',
-  startTime: '12:00',
-  duration: 30,
-  intensity: 'moderate',
-  effortType: 'intensity',
-  averageHeartRate: '',
-  stepOverlapEnabled: true,
-};
-
-const getDefaultCardioSessionForType = (typeKey, cardioTypes = {}) => {
-  const normalizedTypeKey = String(typeKey ?? '').trim();
-  const resolvedType = cardioTypes?.[normalizedTypeKey]
-    ? normalizedTypeKey
-    : defaultCardioSession.type;
-
-  return {
-    ...defaultCardioSession,
-    date: getTodayDateString(),
-    startTime: getCurrentLocalTimeString(),
-    type: resolvedType,
-    stepOverlapEnabled: isStepBasedCardioType(
-      resolvedType,
-      cardioTypes?.[resolvedType]
-    )
-      ? true
-      : false,
-  };
-};
-
-const sanitizeCardioDraft = (draft, cardioTypes = {}) => {
-  if (!draft) {
-    return null;
-  }
-
-  const normalizedDate = normalizeDateKey(draft.date);
-  if (!normalizedDate) {
-    return null;
-  }
-
-  const parsedDuration = Number.parseInt(draft.duration, 10);
-  const duration = Number.isFinite(parsedDuration)
-    ? Math.max(parsedDuration, 0)
-    : 0;
-
-  if (!duration) {
-    return null;
-  }
-
-  const effortType = draft.effortType ?? 'intensity';
-  const startTime = normalizeTimeOfDay(draft.startTime, '12:00');
-  const timestamps = deriveSessionTimestamps({
-    dateKey: normalizedDate,
-    timeOfDay: startTime,
-    durationMinutes: duration,
-    fallbackStartedAt: draft?.startedAt,
-  });
-  const session = {
-    ...defaultCardioSession,
-    ...draft,
-    date: normalizedDate,
-    startTime,
-    startedAt: timestamps.startedAt,
-    endedAt: timestamps.endedAt,
-    duration,
-    intensity: draft.intensity ?? 'moderate',
-    effortType,
-  };
-
-  if (effortType === 'heartRate') {
-    // Out-of-range averages would price at 0 kcal; reject them at save time
-    // with the same bounds every calculation uses.
-    const heartRate = normalizeSessionHeartRate(
-      Number.parseInt(draft.averageHeartRate, 10)
-    );
-
-    if (heartRate == null) {
-      return null;
-    }
-
-    Object.assign(session, sanitizeSessionHeartRateDetails(session));
-    session.averageHeartRate = heartRate;
-  } else {
-    // Intensity sessions carry no heart-rate fields (average, peak, source…).
-    const cleared = clearHeartRateFields(session);
-    Object.keys(session).forEach((key) => {
-      if (!(key in cleared)) {
-        delete session[key];
-      }
-    });
-  }
-
-  const selectedType = cardioTypes?.[session.type];
-  const isStepBased = isStepBasedCardioType(session.type, selectedType);
-  session.stepOverlapEnabled = isStepBased
-    ? Boolean(session.stepOverlapEnabled ?? true)
-    : false;
-
-  if (session.id !== undefined) {
-    delete session.id;
-  }
-
-  return session;
-};
-
-const defaultTrainingSession = {
-  date: '',
-  type: FALLBACK_TRAINING_TYPE,
-  startTime: '12:00',
-  durationHours: 2,
-  intensity: 'moderate',
-  effortType: 'intensity',
-  averageHeartRate: '',
-};
-
-const getDefaultTrainingDraftForType = (typeKey, userData = {}) => {
-  const normalizedTypeKey = String(typeKey ?? '').trim();
-  const selectedType =
-    Object.prototype.hasOwnProperty.call(
-      userData.trainingType ?? {},
-      normalizedTypeKey
-    ) || normalizedTypeKey === FALLBACK_TRAINING_TYPE
-      ? normalizedTypeKey
-      : defaultTrainingSession.type;
-
-  return {
-    ...defaultTrainingSession,
-    date: getTodayDateString(),
-    startTime: getCurrentLocalTimeString(),
-    type: selectedType,
-    durationHours: Number.isFinite(Number(userData.trainingDuration))
-      ? Number(userData.trainingDuration)
-      : defaultTrainingSession.durationHours,
-  };
-};
-
-const sanitizeTrainingSession = (draft) => {
-  if (!draft || typeof draft !== 'object') {
-    return null;
-  }
-
-  const durationHours = Number(draft.durationHours);
-  const durationMinutes = Number.isFinite(durationHours)
-    ? Math.round(durationHours * 60)
-    : 0;
-
-  if (durationMinutes <= 0) {
-    return null;
-  }
-
-  const effortType = draft.effortType ?? 'intensity';
-  const startTime = normalizeTimeOfDay(draft.startTime, '12:00');
-  const timestamps = deriveSessionTimestamps({
-    dateKey: getTodayDateString(),
-    timeOfDay: startTime,
-    durationMinutes,
-    fallbackStartedAt: draft?.startedAt,
-  });
-
-  const session = {
-    ...defaultTrainingSession,
-    ...draft,
-    date: getTodayDateString(),
-    startTime,
-    startedAt: timestamps.startedAt,
-    endedAt: timestamps.endedAt,
-    duration: durationMinutes,
-    intensity: draft.intensity ?? 'moderate',
-    effortType,
-  };
-
-  if (effortType === 'heartRate') {
-    const heartRate = normalizeSessionHeartRate(
-      Number.parseInt(draft.averageHeartRate, 10)
-    );
-
-    if (heartRate == null) {
-      return null;
-    }
-
-    Object.assign(session, sanitizeSessionHeartRateDetails(session));
-    session.averageHeartRate = heartRate;
-    // New HR lifting sessions let HR pick the intensity; a session loaded for
-    // editing carries its stored model, so history never switches formula.
-    session.hrBurnModel = resolveTrainingHrBurnModel(draft);
-  } else {
-    const cleared = clearHeartRateFields(session);
-    Object.keys(session).forEach((key) => {
-      if (!(key in cleared)) {
-        delete session[key];
-      }
-    });
-  }
-
-  if (session.id !== undefined) {
-    delete session.id;
-  }
-
-  delete session.durationHours;
-
-  return session;
-};
 
 const getTodayDateString = () => getTodayDateKey();
 
 const DEFAULT_PORTION_GRAMS = 100;
 
-const parseNullablePhaseNumber = (value) => {
-  const trimmed = String(value ?? '').trim();
-  if (!trimmed) {
-    return null;
-  }
-
-  const numeric = Number(trimmed);
-  return Number.isFinite(numeric) ? numeric : null;
+const WEIGHT_ENTRY_COPY = {
+  invalidDateError: 'Select a valid date.',
+  invalidValueError: 'Select a valid weight.',
+  editConflictError:
+    'An entry already exists for this date. Edit that entry instead.',
+  overwriteTitle: 'Overwrite weight entry?',
+  overwriteDescription:
+    'A weight entry already exists for this date. Do you want to overwrite it?',
+  overwriteLabel: 'Overwrite',
+  overwriteTone: 'default',
 };
 
-const createDefaultPhaseDraft = () => ({
-  name: '',
-  creationMode: 'goal',
-  startDate: getTodayDateString(),
-  endDate: '',
-  goalType: 'maintenance',
-  targetWeight: '',
-  targetBodyFat: '',
-});
+const BODY_FAT_ENTRY_COPY = {
+  invalidDateError: 'Select a valid date.',
+  invalidValueError: 'Select a valid body fat percentage.',
+  editConflictError:
+    'An entry already exists for this date. Edit that entry instead.',
+  overwriteTitle: 'Overwrite body fat entry?',
+  overwriteDescription:
+    'A body fat entry already exists for this date. Do you want to overwrite it?',
+  overwriteLabel: 'Overwrite',
+  overwriteTone: 'default',
+};
 
 export const EnergyMapCalculator = () => {
   useEffect(() => {
@@ -825,24 +632,6 @@ export const EnergyMapCalculator = () => {
     useState('Training Duration');
   const durationPickerOnSaveRef = useRef(null);
   const [editingCardioId, setEditingCardioId] = useState(null);
-  const [weightEntryDraft, setWeightEntryDraft] = useState(() => ({
-    date: getTodayDateString(),
-    weight: clampWeight(userData.weight) ?? userData.weight,
-  }));
-  const [weightEntryMode, setWeightEntryMode] = useState('add');
-  const [weightEntryOriginalDate, setWeightEntryOriginalDate] = useState(null);
-  const [isWeightDateLocked, setIsWeightDateLocked] = useState(false);
-  const [weightEntryError, setWeightEntryError] = useState('');
-
-  const [bodyFatEntryDraft, setBodyFatEntryDraft] = useState(() => ({
-    date: getTodayDateString(),
-    bodyFat: clampBodyFat(18) ?? 18,
-  }));
-  const [bodyFatEntryMode, setBodyFatEntryMode] = useState('add');
-  const [bodyFatEntryOriginalDate, setBodyFatEntryOriginalDate] =
-    useState(null);
-  const [isBodyFatDateLocked, setIsBodyFatDateLocked] = useState(false);
-  const [bodyFatEntryError, setBodyFatEntryError] = useState('');
 
   // Phase-related state
   const [phaseDraft, setPhaseDraft] = useState(createDefaultPhaseDraft);
@@ -921,17 +710,6 @@ export const EnergyMapCalculator = () => {
   const [tempMacroLocks, setTempMacroLocks] = useState(() =>
     normalizeMacroLocks(userData.macroLocks)
   );
-  const trackerSwitchTimeoutRef = useRef(null);
-  const trackerSwitchIdRef = useRef(0);
-  // Per-tracker fade flag for Weight <-> Body Fat switches. Tracked
-  // independently (never as a single active target) so switching away from a
-  // crossfaded tracker never drops its `modal-content-fade` class while it is
-  // still mounted underneath (which would re-trigger `.modal-content`'s
-  // slide-up animation from opacity 0).
-  const [trackerFadeIn, setTrackerFadeIn] = useState({
-    weight: false,
-    bodyFat: false,
-  });
 
   const todayTrainingSessions = useMemo(
     () =>
@@ -965,6 +743,24 @@ export const EnergyMapCalculator = () => {
   const handleCancelConfirmAction = useCallback(() => {
     confirmActionModal.requestClose();
   }, [confirmActionModal]);
+
+  const requestConfirmAction = useCallback(
+    ({
+      title,
+      description,
+      label = 'Confirm',
+      tone = 'default',
+      onConfirm,
+    }) => {
+      setConfirmActionTitle(title);
+      setConfirmActionDescription(description);
+      setConfirmActionLabel(label);
+      setConfirmActionTone(tone);
+      setConfirmActionCallback(() => onConfirm);
+      confirmActionModal.open();
+    },
+    [confirmActionModal]
+  );
 
   const goalModal = useAnimatedModal();
   const bmrModal = useAnimatedModal();
@@ -1607,413 +1403,63 @@ export const EnergyMapCalculator = () => {
     [bodyFatEntries]
   );
 
-  const openWeightTracker = useCallback(() => {
-    setWeightEntryError('');
-    setTrackerFadeIn((prev) =>
-      prev.weight ? { ...prev, weight: false } : prev
-    );
-    weightTrackerModal.open();
-  }, [weightTrackerModal]);
+  const weightEntry = useDatedMetricEntry({
+    entries: weightEntries,
+    valueKey: 'weight',
+    clampValue: clampWeight,
+    addFallbackValue: latestWeightEntry?.weight ?? userData.weight,
+    editFallbackValue: userData.weight,
+    resetFallbackValue: userData.weight,
+    defaultValue: userData.weight,
+    modal: weightEntryModal,
+    onSaveEntry: saveWeightEntry,
+    onDeleteEntry: deleteWeightEntry,
+    onRequestOverwriteConfirm: requestConfirmAction,
+    copy: WEIGHT_ENTRY_COPY,
+  });
 
-  const openBodyFatTracker = useCallback(() => {
-    // Enable tracking implicitly if accessed via quick tile
-    if (!userData.bodyFatTrackingEnabled) {
-      // We'll just open it, the modal works without the setting being explicitly on,
-      // or we could dispatch an update here.
-      // For now, let's just open the tracker.
-    }
-    setBodyFatEntryError('');
-    setTrackerFadeIn((prev) =>
-      prev.bodyFat ? { ...prev, bodyFat: false } : prev
-    );
-    bodyFatTrackerModal.open();
-  }, [bodyFatTrackerModal, userData.bodyFatTrackingEnabled]);
+  const bodyFatEntry = useDatedMetricEntry({
+    entries: bodyFatEntries,
+    valueKey: 'bodyFat',
+    clampValue: clampBodyFat,
+    addFallbackValue: latestBodyFatEntry?.bodyFat ?? 18,
+    editFallbackValue: 18,
+    resetFallbackValue: latestBodyFatEntry?.bodyFat ?? 18,
+    defaultValue: 18,
+    modal: bodyFatEntryModal,
+    onSaveEntry: saveBodyFatEntry,
+    onDeleteEntry: deleteBodyFatEntry,
+    onRequestOverwriteConfirm: requestConfirmAction,
+    copy: BODY_FAT_ENTRY_COPY,
+  });
 
-  const closeWeightTracker = useCallback(() => {
-    trackerSwitchIdRef.current += 1;
-    weightTrackerModal.requestClose();
-  }, [weightTrackerModal]);
-
-  const closeBodyFatTracker = useCallback(() => {
-    trackerSwitchIdRef.current += 1;
-    bodyFatTrackerModal.requestClose();
-  }, [bodyFatTrackerModal]);
-
-  // Weight <-> Body Fat switch is a crossfade, not close-then-open: the target
-  // fades in (`modal-content-fade`) on top of the source, which stays fully
-  // opaque underneath and is only unmounted once the target covers it, so the
-  // app never shows through between the two. The source is force-closed on
-  // purpose: it is entirely hidden by then, so there is no exit animation to cut.
-  const runTrackerSwitch = useCallback(
-    ({ target, targetModal, source, preload, openTarget }) => {
-      // Ignore re-entrant taps while a crossfade is already playing or if the
-      // target is still mounted underneath: canceling the pending unmount would
-      // leave the target trapped below the source's z-index lane.
-      if (
-        trackerSwitchTimeoutRef.current !== null ||
-        !source.isOpen ||
-        source.isClosing ||
-        targetModal.isOpen ||
-        targetModal.isClosing
-      ) {
-        return;
-      }
-      const switchId = ++trackerSwitchIdRef.current;
-      // The target's lazy chunk may not be loaded yet; wait for it so the fade
-      // starts the moment the modal mounts instead of racing the unmount timer.
-      Promise.resolve(preload())
-        .catch(() => {})
-        .then(() => {
-          if (trackerSwitchIdRef.current !== switchId) return;
-          // Flag after the opener: the plain opener clears only `target`'s flag,
-          // and in the same batch setting `target: true` wins without touching
-          // the outgoing source's flag.
-          openTarget();
-          setTrackerFadeIn((prev) =>
-            prev[target] ? prev : { ...prev, [target]: true }
-          );
-          trackerSwitchTimeoutRef.current = setTimeout(() => {
-            trackerSwitchTimeoutRef.current = null;
-            source.forceClose();
-          }, TRACKER_CROSSFADE_MS);
-        });
-    },
+  const preloadWeightTracker = useCallback(
+    () => import('./modals/fullscreen/WeightTrackerModal'),
+    []
+  );
+  const preloadBodyFatTracker = useCallback(
+    () => import('./modals/fullscreen/BodyFatTrackerModal'),
     []
   );
 
-  const handleSwitchToBodyFat = useCallback(() => {
-    runTrackerSwitch({
-      target: 'bodyFat',
-      targetModal: bodyFatTrackerModal,
-      source: weightTrackerModal,
-      preload: () => import('./modals/fullscreen/BodyFatTrackerModal'),
-      openTarget: openBodyFatTracker,
-    });
-  }, [
-    bodyFatTrackerModal,
-    openBodyFatTracker,
-    runTrackerSwitch,
-    weightTrackerModal,
-  ]);
-
-  const handleSwitchToWeight = useCallback(() => {
-    runTrackerSwitch({
-      target: 'weight',
-      targetModal: weightTrackerModal,
-      source: bodyFatTrackerModal,
-      preload: () => import('./modals/fullscreen/WeightTrackerModal'),
-      openTarget: openWeightTracker,
-    });
-  }, [
-    bodyFatTrackerModal,
-    openWeightTracker,
-    runTrackerSwitch,
-    weightTrackerModal,
-  ]);
+  const trackerCrossfade = useTrackerCrossfade({
+    weightModal: weightTrackerModal,
+    bodyFatModal: bodyFatTrackerModal,
+    preloadWeight: preloadWeightTracker,
+    preloadBodyFat: preloadBodyFatTracker,
+    onOpenWeight: weightEntry.clearError,
+    onOpenBodyFat: bodyFatEntry.clearError,
+  });
 
   const handleOpenWeightTrackerFromRollingBalance = useCallback(() => {
     dismissEnergyAnalysisContext();
-    setTrackerFadeIn((prev) =>
-      prev.weight ? { ...prev, weight: false } : prev
-    );
-    weightTrackerModal.open();
+    trackerCrossfade.openWeight();
     rollingEnergyBalanceModal.requestClose();
   }, [
     dismissEnergyAnalysisContext,
-    weightTrackerModal,
+    trackerCrossfade,
     rollingEnergyBalanceModal,
   ]);
-
-  useEffect(
-    () => () => {
-      trackerSwitchIdRef.current += 1;
-      if (trackerSwitchTimeoutRef.current) {
-        clearTimeout(trackerSwitchTimeoutRef.current);
-        trackerSwitchTimeoutRef.current = null;
-      }
-    },
-    []
-  );
-
-  const openAddWeightEntryModal = useCallback(
-    (prefillDate) => {
-      const todayKey = prefillDate || getTodayDateString();
-      const fallbackWeight =
-        clampWeight(latestWeightEntry?.weight ?? userData.weight) ??
-        userData.weight;
-
-      setWeightEntryMode('add');
-      setWeightEntryDraft({ date: todayKey, weight: fallbackWeight });
-      setWeightEntryOriginalDate(null);
-      setIsWeightDateLocked(false);
-      setWeightEntryError('');
-      weightEntryModal.open();
-    },
-    [latestWeightEntry, userData.weight, weightEntryModal]
-  );
-
-  const openAddBodyFatEntryModal = useCallback(
-    (prefillDate) => {
-      const todayKey = prefillDate || getTodayDateString();
-      const fallbackBodyFat =
-        clampBodyFat(latestBodyFatEntry?.bodyFat ?? 18) ?? 18;
-
-      setBodyFatEntryMode('add');
-      setBodyFatEntryDraft({ date: todayKey, bodyFat: fallbackBodyFat });
-      setBodyFatEntryOriginalDate(null);
-      setIsBodyFatDateLocked(false);
-      setBodyFatEntryError('');
-      bodyFatEntryModal.open();
-    },
-    [bodyFatEntryModal, latestBodyFatEntry?.bodyFat]
-  );
-
-  const openEditWeightEntryModal = useCallback(
-    (entry) => {
-      if (!entry) {
-        return;
-      }
-
-      const dateKey = normalizeDateKey(entry.date);
-      if (!dateKey) {
-        return;
-      }
-
-      const fallbackWeight = clampWeight(entry.weight) ?? userData.weight;
-      const isToday = dateKey === getTodayDateString();
-
-      setWeightEntryMode('edit');
-      setWeightEntryDraft({ date: dateKey, weight: fallbackWeight });
-      setWeightEntryOriginalDate(dateKey);
-      setIsWeightDateLocked(isToday);
-      setWeightEntryError('');
-      weightEntryModal.open();
-    },
-    [userData.weight, weightEntryModal]
-  );
-
-  const openEditBodyFatEntryModal = useCallback(
-    (entry) => {
-      if (!entry) {
-        return;
-      }
-
-      const dateKey = normalizeDateKey(entry.date);
-      if (!dateKey) {
-        return;
-      }
-
-      const fallbackBodyFat = clampBodyFat(entry.bodyFat) ?? 18;
-      const isToday = dateKey === getTodayDateString();
-
-      setBodyFatEntryMode('edit');
-      setBodyFatEntryDraft({ date: dateKey, bodyFat: fallbackBodyFat });
-      setBodyFatEntryOriginalDate(dateKey);
-      setIsBodyFatDateLocked(isToday);
-      setBodyFatEntryError('');
-      bodyFatEntryModal.open();
-    },
-    [bodyFatEntryModal]
-  );
-
-  // `nextWeight` is passed by the entry modal's Save button (the wheel
-  // relays drafts on a settle debounce, so the draft state here can lag one
-  // settle window behind the picker when Save is tapped right after a
-  // flick). Falls back to the draft when called without an argument.
-  const handleWeightEntrySave = useCallback(
-    (nextWeight) => {
-      const normalizedDate = normalizeDateKey(weightEntryDraft.date);
-      if (!normalizedDate) {
-        setWeightEntryError('Select a valid date.');
-        return;
-      }
-
-      const sourceWeight = Number.isFinite(Number(nextWeight))
-        ? nextWeight
-        : weightEntryDraft.weight;
-      const normalizedWeight = clampWeight(sourceWeight);
-      if (normalizedWeight == null) {
-        setWeightEntryError('Select a valid weight.');
-        return;
-      }
-
-      const originalDateKey =
-        weightEntryMode === 'edit' ? weightEntryOriginalDate : null;
-      const hasConflict = weightEntries.some((entry) => {
-        if (!entry?.date) {
-          return false;
-        }
-        if (originalDateKey && entry.date === originalDateKey) {
-          return false;
-        }
-        return entry.date === normalizedDate;
-      });
-
-      const saveEntry = () => {
-        saveWeightEntry(
-          { date: normalizedDate, weight: normalizedWeight },
-          originalDateKey
-        );
-        setWeightEntryError('');
-        weightEntryModal.requestClose();
-      };
-
-      if (hasConflict) {
-        if (weightEntryMode === 'add') {
-          setConfirmActionTitle('Overwrite weight entry?');
-          setConfirmActionDescription(
-            'A weight entry already exists for this date. Do you want to overwrite it?'
-          );
-          setConfirmActionLabel('Overwrite');
-          setConfirmActionTone('default');
-          setConfirmActionCallback(() => saveEntry);
-          confirmActionModal.open();
-        } else {
-          setWeightEntryError(
-            'An entry already exists for this date. Edit that entry instead.'
-          );
-        }
-        return;
-      }
-
-      saveEntry();
-    },
-    [
-      confirmActionModal,
-      saveWeightEntry,
-      weightEntries,
-      weightEntryDraft.date,
-      weightEntryDraft.weight,
-      weightEntryMode,
-      weightEntryOriginalDate,
-      weightEntryModal,
-    ]
-  );
-
-  // `nextBodyFat` is passed by the entry modal's Save button (the wheel
-  // relays drafts on a settle debounce, so the draft state here can lag one
-  // settle window behind the picker when Save is tapped right after a
-  // flick). Falls back to the draft when called without an argument.
-  const handleBodyFatEntrySave = useCallback(
-    (nextBodyFat) => {
-      const normalizedDate = normalizeDateKey(bodyFatEntryDraft.date);
-      if (!normalizedDate) {
-        setBodyFatEntryError('Select a valid date.');
-        return;
-      }
-
-      const sourceBodyFat = Number.isFinite(Number(nextBodyFat))
-        ? nextBodyFat
-        : bodyFatEntryDraft.bodyFat;
-      const normalizedBodyFat = clampBodyFat(sourceBodyFat);
-      if (normalizedBodyFat == null) {
-        setBodyFatEntryError('Select a valid body fat percentage.');
-        return;
-      }
-
-      const originalDateKey =
-        bodyFatEntryMode === 'edit' ? bodyFatEntryOriginalDate : null;
-      const hasConflict = bodyFatEntries.some((entry) => {
-        if (!entry?.date) {
-          return false;
-        }
-        if (originalDateKey && entry.date === originalDateKey) {
-          return false;
-        }
-        return entry.date === normalizedDate;
-      });
-
-      const saveEntry = () => {
-        saveBodyFatEntry(
-          { date: normalizedDate, bodyFat: normalizedBodyFat },
-          originalDateKey
-        );
-        setBodyFatEntryError('');
-        bodyFatEntryModal.requestClose();
-      };
-
-      if (hasConflict) {
-        if (bodyFatEntryMode === 'add') {
-          setConfirmActionTitle('Overwrite body fat entry?');
-          setConfirmActionDescription(
-            'A body fat entry already exists for this date. Do you want to overwrite it?'
-          );
-          setConfirmActionLabel('Overwrite');
-          setConfirmActionTone('default');
-          setConfirmActionCallback(() => saveEntry);
-          confirmActionModal.open();
-        } else {
-          setBodyFatEntryError(
-            'An entry already exists for this date. Edit that entry instead.'
-          );
-        }
-        return;
-      }
-
-      saveEntry();
-    },
-    [
-      bodyFatEntries,
-      confirmActionModal,
-      bodyFatEntryDraft.bodyFat,
-      bodyFatEntryDraft.date,
-      bodyFatEntryMode,
-      bodyFatEntryOriginalDate,
-      bodyFatEntryModal,
-      saveBodyFatEntry,
-    ]
-  );
-
-  const handleWeightEntryDelete = useCallback(() => {
-    const targetDate = normalizeDateKey(
-      weightEntryOriginalDate ?? weightEntryDraft.date
-    );
-    if (!targetDate) {
-      weightEntryModal.requestClose();
-      return;
-    }
-
-    // Deletion confirmation should be handled by custom modal, not browser confirm
-    deleteWeightEntry(targetDate);
-    weightEntryModal.requestClose();
-  }, [
-    deleteWeightEntry,
-    weightEntryDraft.date,
-    weightEntryModal,
-    weightEntryOriginalDate,
-  ]);
-
-  const handleBodyFatEntryDelete = useCallback(() => {
-    const targetDate = normalizeDateKey(
-      bodyFatEntryOriginalDate ?? bodyFatEntryDraft.date
-    );
-    if (!targetDate) {
-      bodyFatEntryModal.requestClose();
-      return;
-    }
-
-    deleteBodyFatEntry(targetDate);
-    bodyFatEntryModal.requestClose();
-  }, [
-    bodyFatEntryDraft.date,
-    bodyFatEntryModal,
-    bodyFatEntryOriginalDate,
-    deleteBodyFatEntry,
-  ]);
-
-  const handleWeightEntryFromListEdit = useCallback(
-    (entry) => {
-      openEditWeightEntryModal(entry);
-    },
-    [openEditWeightEntryModal]
-  );
-
-  const handleBodyFatEntryFromListEdit = useCallback(
-    (entry) => {
-      openEditBodyFatEntryModal(entry);
-    },
-    [openEditBodyFatEntryModal]
-  );
 
   const weightMarkedDates = useMemo(() => {
     const map = new Map();
@@ -2044,70 +1490,6 @@ export const EnergyMapCalculator = () => {
     });
     return map;
   }, [userData.heartRateEntries]);
-
-  const handleWeightEntryDateChange = useCallback((value) => {
-    setWeightEntryDraft((prev) => ({ ...prev, date: value }));
-    setWeightEntryError('');
-  }, []);
-
-  const handleBodyFatEntryDateChange = useCallback((value) => {
-    setBodyFatEntryDraft((prev) => ({ ...prev, date: value }));
-    setBodyFatEntryError('');
-  }, []);
-
-  const handleWeightEntryWeightChange = useCallback((value) => {
-    const sanitized = clampWeight(value);
-    if (sanitized == null) {
-      return;
-    }
-    setWeightEntryDraft((prev) => ({ ...prev, weight: sanitized }));
-    setWeightEntryError('');
-  }, []);
-
-  const handleBodyFatEntryBodyFatChange = useCallback((value) => {
-    const sanitized = clampBodyFat(value);
-    if (sanitized == null) {
-      return;
-    }
-    setBodyFatEntryDraft((prev) => ({ ...prev, bodyFat: sanitized }));
-    setBodyFatEntryError('');
-  }, []);
-
-  useEffect(() => {
-    if (weightEntryModal.isOpen || weightEntryModal.isClosing) {
-      return;
-    }
-
-    const fallbackWeight = clampWeight(userData.weight) ?? userData.weight;
-
-    setWeightEntryDraft({ date: getTodayDateString(), weight: fallbackWeight });
-    setWeightEntryMode('add');
-    setWeightEntryOriginalDate(null);
-    setIsWeightDateLocked(false);
-    setWeightEntryError('');
-  }, [userData.weight, weightEntryModal.isClosing, weightEntryModal.isOpen]);
-
-  useEffect(() => {
-    if (bodyFatEntryModal.isOpen || bodyFatEntryModal.isClosing) {
-      return;
-    }
-
-    const fallbackBodyFat =
-      clampBodyFat(latestBodyFatEntry?.bodyFat ?? 18) ?? 18;
-
-    setBodyFatEntryDraft({
-      date: getTodayDateString(),
-      bodyFat: fallbackBodyFat,
-    });
-    setBodyFatEntryMode('add');
-    setBodyFatEntryOriginalDate(null);
-    setIsBodyFatDateLocked(false);
-    setBodyFatEntryError('');
-  }, [
-    bodyFatEntryModal.isClosing,
-    bodyFatEntryModal.isOpen,
-    latestBodyFatEntry?.bodyFat,
-  ]);
 
   const handleTrainingDayClick = useCallback(
     (targetDateKey) => {
@@ -2608,36 +1990,36 @@ export const EnergyMapCalculator = () => {
   const handleEditMeasurementFromCalendar = useCallback(
     (entryOrDate) => {
       if (measurementHistoryMetric === 'bodyFat') {
-        openEditBodyFatEntryModal(entryOrDate);
+        bodyFatEntry.openEdit(entryOrDate);
       } else if (measurementHistoryMetric === 'heartRate') {
         editRestingHeartRateEntry(entryOrDate);
       } else {
-        openEditWeightEntryModal(entryOrDate);
+        weightEntry.openEdit(entryOrDate);
       }
     },
     [
+      bodyFatEntry,
       editRestingHeartRateEntry,
       measurementHistoryMetric,
-      openEditBodyFatEntryModal,
-      openEditWeightEntryModal,
+      weightEntry,
     ]
   );
 
   const handleAddMeasurementFromCalendar = useCallback(
     (dateKey) => {
       if (measurementHistoryMetric === 'bodyFat') {
-        openAddBodyFatEntryModal(dateKey);
+        bodyFatEntry.openAdd(dateKey);
       } else if (measurementHistoryMetric === 'heartRate') {
         openRestingHeartRateEntry(dateKey);
       } else {
-        openAddWeightEntryModal(dateKey);
+        weightEntry.openAdd(dateKey);
       }
     },
     [
+      bodyFatEntry,
       measurementHistoryMetric,
-      openAddBodyFatEntryModal,
-      openAddWeightEntryModal,
       openRestingHeartRateEntry,
+      weightEntry,
     ]
   );
 
@@ -5496,15 +4878,14 @@ export const EnergyMapCalculator = () => {
       streak: openDayLedgerCalendar,
       restingHr: openHeartRateTracker,
       burn: openTodayCalorieBreakdown,
-      weight: openWeightTracker,
-      bodyFat: openBodyFatTracker,
+      weight: trackerCrossfade.openWeight,
+      bodyFat: trackerCrossfade.openBodyFat,
     }),
     [
       openDayLedgerCalendar,
       handleLogFoodFromHome,
       openActivePhaseFromHome,
-      openBodyFatTracker,
-      openWeightTracker,
+      trackerCrossfade,
       openHeartRateTracker,
       openStepTracker,
       openTodayCalorieBreakdown,
@@ -5523,10 +4904,10 @@ export const EnergyMapCalculator = () => {
 
       switch (route) {
         case NOTIFICATION_ROUTES.OPEN_WEIGHT_ENTRY:
-          openAddWeightEntryModal(extra.dateKey);
+          weightEntry.openAdd(extra.dateKey);
           break;
         case NOTIFICATION_ROUTES.OPEN_BODY_FAT_ENTRY:
-          openAddBodyFatEntryModal(extra.dateKey);
+          bodyFatEntry.openAdd(extra.dateKey);
           break;
         case NOTIFICATION_ROUTES.OPEN_FOOD_SEARCH:
           openFoodSearchForMeal(extra.mealType || 'lunch');
@@ -5578,8 +4959,8 @@ export const EnergyMapCalculator = () => {
       handleOpenDayLedgerDetail,
       homeIndex,
       logbookIndex,
-      openAddBodyFatEntryModal,
-      openAddWeightEntryModal,
+      bodyFatEntry,
+      weightEntry,
       openCardioModal,
       openDailyNeatOverrideModal,
       openFoodSearchForMeal,
@@ -6183,10 +5564,10 @@ export const EnergyMapCalculator = () => {
         userData={userData}
         selectedGoal={selectedGoal}
         weightEntries={weightEntries}
-        onOpenWeightTracker={openWeightTracker}
+        onOpenWeightTracker={trackerCrossfade.openWeight}
         bodyFatEntries={bodyFatEntries}
         bodyFatTrackingEnabled={userData.bodyFatTrackingEnabled}
-        onOpenBodyFatTracker={openBodyFatTracker}
+        onOpenBodyFatTracker={trackerCrossfade.openBodyFat}
         onOpenBmiInfo={bmiModal.open}
         onOpenFfmiInfo={ffmiModal.open}
         onOpenAdaptiveThermogenesis={adaptiveThermogenesisModal.open}
@@ -6521,13 +5902,13 @@ export const EnergyMapCalculator = () => {
             entries={weightEntries}
             latestWeight={userData.weight}
             selectedGoal={selectedGoal}
-            onClose={closeWeightTracker}
-            onAddEntry={openAddWeightEntryModal}
-            onEditEntry={handleWeightEntryFromListEdit}
+            onClose={trackerCrossfade.closeWeight}
+            onAddEntry={weightEntry.openAdd}
+            onEditEntry={weightEntry.openEdit}
             onOpenHistory={openWeightHistory}
             canSwitchToBodyFat={userData.bodyFatTrackingEnabled}
-            onSwitchToBodyFat={handleSwitchToBodyFat}
-            fadeIn={trackerFadeIn.weight}
+            onSwitchToBodyFat={trackerCrossfade.switchToBodyFat}
+            fadeIn={trackerCrossfade.fadeIn.weight}
           />
         </Suspense>
       )}
@@ -6541,12 +5922,12 @@ export const EnergyMapCalculator = () => {
               entries={bodyFatEntries}
               latestBodyFat={latestBodyFatEntry?.bodyFat}
               selectedGoal={selectedGoal}
-              onClose={closeBodyFatTracker}
-              onAddEntry={openAddBodyFatEntryModal}
-              onEditEntry={handleBodyFatEntryFromListEdit}
+              onClose={trackerCrossfade.closeBodyFat}
+              onAddEntry={bodyFatEntry.openAdd}
+              onEditEntry={bodyFatEntry.openEdit}
               onOpenHistory={openBodyFatHistory}
-              onSwitchToWeight={handleSwitchToWeight}
-              fadeIn={trackerFadeIn.bodyFat}
+              onSwitchToWeight={trackerCrossfade.switchToWeight}
+              fadeIn={trackerCrossfade.fadeIn.bodyFat}
             />
           </Suspense>
         )}
@@ -6737,19 +6118,19 @@ export const EnergyMapCalculator = () => {
       <WeightEntryModal
         isOpen={weightEntryModal.isOpen}
         isClosing={weightEntryModal.isClosing}
-        mode={weightEntryMode}
-        date={weightEntryDraft.date}
-        weight={weightEntryDraft.weight}
+        mode={weightEntry.mode}
+        date={weightEntry.date}
+        weight={weightEntry.value}
         canDelete={weightEntries.length > 1}
-        isDateLocked={isWeightDateLocked}
+        isDateLocked={weightEntry.isDateLocked}
         markedDates={weightMarkedDates}
-        error={weightEntryError}
-        onDateChange={handleWeightEntryDateChange}
-        onWeightChange={handleWeightEntryWeightChange}
+        error={weightEntry.error}
+        onDateChange={weightEntry.handleDateChange}
+        onWeightChange={weightEntry.handleValueChange}
         onCancel={weightEntryModal.requestClose}
-        onSave={handleWeightEntrySave}
+        onSave={weightEntry.handleSave}
         onDelete={
-          weightEntryMode === 'edit' ? handleWeightEntryDelete : undefined
+          weightEntry.mode === 'edit' ? weightEntry.handleDelete : undefined
         }
       />
 
@@ -6757,19 +6138,19 @@ export const EnergyMapCalculator = () => {
         <BodyFatEntryModal
           isOpen={bodyFatEntryModal.isOpen}
           isClosing={bodyFatEntryModal.isClosing}
-          mode={bodyFatEntryMode}
-          date={bodyFatEntryDraft.date}
-          bodyFat={bodyFatEntryDraft.bodyFat}
+          mode={bodyFatEntry.mode}
+          date={bodyFatEntry.date}
+          bodyFat={bodyFatEntry.value}
           canDelete={bodyFatEntries.length > 1}
-          isDateLocked={isBodyFatDateLocked}
+          isDateLocked={bodyFatEntry.isDateLocked}
           markedDates={bodyFatMarkedDates}
-          error={bodyFatEntryError}
-          onDateChange={handleBodyFatEntryDateChange}
-          onBodyFatChange={handleBodyFatEntryBodyFatChange}
+          error={bodyFatEntry.error}
+          onDateChange={bodyFatEntry.handleDateChange}
+          onBodyFatChange={bodyFatEntry.handleValueChange}
           onCancel={bodyFatEntryModal.requestClose}
-          onSave={handleBodyFatEntrySave}
+          onSave={bodyFatEntry.handleSave}
           onDelete={
-            bodyFatEntryMode === 'edit' ? handleBodyFatEntryDelete : undefined
+            bodyFatEntry.mode === 'edit' ? bodyFatEntry.handleDelete : undefined
           }
         />
       )}
@@ -6824,8 +6205,8 @@ export const EnergyMapCalculator = () => {
                       goToScreen(trackerIndex);
                     },
                     modalOpeners: {
-                      weightTracker: openWeightTracker,
-                      bodyFatTracker: openBodyFatTracker,
+                      weightTracker: trackerCrossfade.openWeight,
+                      bodyFatTracker: trackerCrossfade.openBodyFat,
                       stepTracker: openStepTracker,
                       goal: openGoalModal,
                       macroPicker: openMacroPickerModal,
@@ -6846,8 +6227,8 @@ export const EnergyMapCalculator = () => {
               openers: {
                 agePicker: openAgeModal,
                 heightPicker: openHeightModal,
-                manageWeight: openWeightTracker,
-                manageBodyFat: openBodyFatTracker,
+                manageWeight: trackerCrossfade.openWeight,
+                manageBodyFat: trackerCrossfade.openBodyFat,
                 dailyActivity: openDailyActivityEditor,
                 epocWindowPicker: openEpocWindowPickerModal,
                 customTdeeModifierPicker: openCustomTdeeModifierPickerModal,
@@ -7271,9 +6652,11 @@ export const EnergyMapCalculator = () => {
             onNutritionRefChange={setDailyLogNutritionRef}
             onNotesChange={setDailyLogNotes}
             onCompletedChange={setDailyLogCompleted}
-            onManageWeightClick={openWeightTracker}
+            onManageWeightClick={trackerCrossfade.openWeight}
             onManageBodyFatClick={
-              userData.bodyFatTrackingEnabled ? openBodyFatTracker : undefined
+              userData.bodyFatTrackingEnabled
+                ? trackerCrossfade.openBodyFat
+                : undefined
             }
             onManageNutritionClick={handleManageDailyLogNutrition}
             bodyFatTrackingEnabled={userData.bodyFatTrackingEnabled}

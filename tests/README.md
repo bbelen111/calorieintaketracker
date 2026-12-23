@@ -54,7 +54,7 @@ Representative surfaces with behaviour specs today (not a per-file percentage sn
 
 | Area | Covered surfaces |
 | --- | --- |
-| Hooks | `useAnimatedModal`, `useNetworkStatus`, `useHardwareBackButton`, `useHealthConnect`, `useKeyboardVisible`, `useSwipeableScreens`, `useElementSize`, `useDaySwapAnimation`, `useFoodBrowser`, `useFoodCatalogWarmUp`, `useContentRefresh` |
+| Hooks | `useAnimatedModal`, `useNetworkStatus`, `useHardwareBackButton`, `useHealthConnect`, `useKeyboardVisible`, `useSwipeableScreens`, `useElementSize`, `useDaySwapAnimation`, `useFoodBrowser`, `useFoodCatalogWarmUp`, `useContentRefresh`, `useDatedMetricEntry`, `useTrackerCrossfade` |
 | Shared utilities / bridges | `modalStack`, `barcodeScanner`, `platform`, `theme`, `fileShare` |
 | Shared chrome | `ScreenTabs`, `AppHeader`, `ModalShell`, `TrackerSelectionCard`, `CalendarMonthHeader` + `TrackerQuickDatePopover`, `FullscreenHeaderButtons`, `CardStatSplit`, `SegmentedToggle`, `HeroProgressOutline`, `NotchedCardSurface` |
 | Modals | `ConfirmActionModal`, `GoalModal`, `DailyNeatOverrideModal`, `SettingsModal`, `DayLedgerListModal`, `CalendarPickerModal`, `FoodSearchModal` (incl. camera), `CalorieBreakdownModal`, tracker modals, `RecipeIngredientPickerModal` |
@@ -76,7 +76,7 @@ have a mount spec — extend it per surface rather than chasing the number.
 
 ## Orchestrator Integration Tier
 
-`src/components/EnergyMap/EnergyMapCalculator.spec.jsx` mounts the **real** 6,741-line orchestrator
+`src/components/EnergyMap/EnergyMapCalculator.spec.jsx` mounts the **real** orchestrator
 against the **real** store (Capacitor doubles supply the web-shaped platform). It covers what no unit
 spec can and is the reason the orchestrator/screens are no longer at 0%:
 
@@ -168,7 +168,7 @@ build.
   what CI gates on, so a red build on day one cannot hide genuine regressions in every other rule.
 
 The debt is real, not a false positive: `react-hooks/set-state-in-effect` (27 instances) and
-`react-hooks/preserve-manual-memoization` (9 instances) sit in the 6,741-line orchestrator plus
+`react-hooks/preserve-manual-memoization` (9 instances) sit in the orchestrator plus
 modal/screen files that sync state on prop change and use manual memoization; the 5 warnings are
 `react-hooks/exhaustive-deps`. Refactoring them belongs in its own change with UI verification.
 **Do not add new instances** — they appear as warnings in CI and as errors in `npm run lint`.
