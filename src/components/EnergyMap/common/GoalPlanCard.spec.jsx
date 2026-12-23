@@ -1412,8 +1412,12 @@ describe('GoalPlanCard', () => {
     );
 
     const burnBand = screen.getByTestId('goal-plan-burn-band');
-    expect(burnBand).not.toHaveClass('border-t');
-    expect(burnBand).toHaveClass('pt-3', 'pb-6');
+    expect(burnBand).toHaveClass(
+      'border-t',
+      'border-border/50',
+      'pt-2.5',
+      'pb-4'
+    );
 
     rerender(
       <GoalPlanCard
@@ -1439,7 +1443,7 @@ describe('GoalPlanCard', () => {
       updatedBurnBand.compareDocumentPosition(band) &
         window.Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
-    expect(updatedBurnBand).not.toHaveClass('border-t');
+    expect(updatedBurnBand).toHaveClass('border-t', 'border-border/50');
   });
 
   it('uses a 2-column grid for the top readout row when a top tile is rendered', () => {

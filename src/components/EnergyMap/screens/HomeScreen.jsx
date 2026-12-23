@@ -49,6 +49,135 @@ import {
   formatCustomTdeeModifierPercent,
 } from '../../../utils/calculations/customTdeeModifier';
 
+const BURN_HEADER_MODES = ['full', 'short'];
+
+/**
+ * Compact single-line Activity Burn header. Merges any custom TDEE modifier
+ * into the single breakdown pill and adapts the inline EPOC tag (`+83 EPOC`
+ * -> `+83`) via `useFirstFit` so narrow phones and larger text sizes never
+ * wrap or crowd the total.
+ */
+const ActivityBurnHeader = ({
+  burnPercent,
+  todayTdee,
+  customTdeeModifierPercent,
+  totalEpoc,
+  activeBurnTotal,
+  energyUnit,
+  formatEnergyValue,
+  onOpenTodayBreakdown,
+}) => {
+  const totalText = formatEnergyValue(activeBurnTotal);
+  const tdeeText = formatEnergyValue(todayTdee);
+  const epocText = totalEpoc > 0 ? formatEnergyValue(totalEpoc) : '';
+  const modText =
+    customTdeeModifierPercent !== 0
+      ? formatCustomTdeeModifierPercent(customTdeeModifierPercent)
+      : '';
+  const pillMainText = burnPercent != null ? `~${burnPercent}% TDEE` : '—';
+  const pillTitle =
+    burnPercent != null
+      ? `~${burnPercent}% of daily TDEE · ${tdeeText} ${energyUnit}`
+      : undefined;
+  const measureKey = `${pillMainText}|${modText}|${totalText}|${epocText}|${energyUnit}`;
+  const { frameRef, probeRef, firstFit } = useFirstFit(measureKey);
+  const epocMode =
+    totalEpoc > 0 ? (BURN_HEADER_MODES[firstFit] ?? 'short') : 'off';
+
+  const renderRow = (mode, interactive) => {
+    const pillClass = `inline-flex shrink-0 items-center gap-0.5 rounded-full border border-accent-blue/20 bg-accent-blue/10 px-1.5 py-0.5 text-[10px] font-medium leading-tight text-accent-blue tabular-nums ${
+      interactive
+        ? 'transition-all pressable-inline focus-ring md:hover:bg-accent-blue/20'
+        : ''
+    }`;
+    const pillInner = (
+      <>
+        <span>{pillMainText}</span>
+        {modText && (
+          <>
+            <span aria-hidden="true" className="opacity-45">
+              ·
+            </span>
+            <span className="font-semibold text-accent-amber">{modText}</span>
+          </>
+        )}
+        <ChevronRight size={10} className="shrink-0" aria-hidden="true" />
+      </>
+    );
+
+    return (
+      <div className="flex items-center justify-between gap-2 whitespace-nowrap">
+        <div className="flex min-w-0 items-center gap-1.5">
+          {interactive ? (
+            <h2 className="shrink-0 text-[14px] font-bold leading-none text-foreground">
+              Activity Burn
+            </h2>
+          ) : (
+            <span className="shrink-0 text-[14px] font-bold leading-none text-foreground">
+              Activity Burn
+            </span>
+          )}
+          {interactive ? (
+            <button
+              type="button"
+              onClick={onOpenTodayBreakdown}
+              className={pillClass}
+              title={pillTitle}
+              aria-label="Open today's calorie breakdown"
+            >
+              {pillInner}
+            </button>
+          ) : (
+            <span className={pillClass}>{pillInner}</span>
+          )}
+        </div>
+        <div className="flex shrink-0 items-baseline gap-1 tabular-nums">
+          {totalEpoc > 0 && (
+            <span
+              data-testid={interactive ? 'activity-burn-epoc' : undefined}
+              aria-label={
+                interactive ? `+${epocText} ${energyUnit} EPOC` : undefined
+              }
+              className="whitespace-nowrap text-[10px] font-semibold text-accent-teal"
+            >
+              {mode === 'full' ? `+${epocText} EPOC` : `+${epocText}`}
+            </span>
+          )}
+          <span
+            data-testid={interactive ? 'activity-burn-total' : undefined}
+            className="text-lg font-bold leading-none text-foreground tabular-nums md:text-xl"
+          >
+            {totalText}
+            <span className="ml-0.5 text-[11px] font-medium text-muted">
+              {energyUnit}
+            </span>
+          </span>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div
+      ref={frameRef}
+      data-testid="activity-burn-header"
+      data-epoc-layout={epocMode}
+      className="relative"
+    >
+      {totalEpoc > 0 && (
+        <div
+          ref={probeRef}
+          aria-hidden="true"
+          className="pointer-events-none invisible absolute inset-x-0 top-0 h-0 overflow-hidden whitespace-nowrap"
+        >
+          <div className="w-max">{renderRow('full', false)}</div>
+        </div>
+      )}
+      {renderRow(epocMode, true)}
+    </div>
+  );
+};
+
 const BURN_SEGMENT_MODES = ['full', 'values', 'icons'];
 const BURN_SEGMENT_CANDIDATES = ['full', 'values'];
 
@@ -87,13 +216,7 @@ const ActivityBurnSegments = ({
           aria-hidden="true"
         />
         {showValue && (
-          <span
-            className={`min-w-0 ${
-              segment.isClickable
-                ? 'underline decoration-1 underline-offset-2 decoration-[color-mix(in_srgb,currentColor_40%,transparent)]'
-                : ''
-            }`}
-          >
+          <span className="min-w-0">
             {showLabel && (
               <>
                 <span className="text-muted">{segment.label}</span>{' '}
@@ -126,7 +249,7 @@ const ActivityBurnSegments = ({
               ? onOpenDailyActivityOverride
               : () => onOpenActivityHub(segment.hub)
           }
-          className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md pr-0.5 pressable-inline focus-ring ${segment.accentTextClass} ${segment.hoverBgClass}`}
+          className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-0.5 py-0.5 pressable-inline focus-ring ${segment.accentTextClass} ${segment.hoverBgClass}`}
           aria-label={segment.ariaLabel}
         >
           {inner}
@@ -137,9 +260,7 @@ const ActivityBurnSegments = ({
     return (
       <div
         key={`${mode}-${segment.key}`}
-        className={`flex shrink-0 items-center gap-1 whitespace-nowrap ${
-          segment.isClickable ? 'rounded-md pr-0.5' : ''
-        }`}
+        className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-0.5 py-0.5"
       >
         {inner}
       </div>
@@ -151,7 +272,7 @@ const ActivityBurnSegments = ({
       ref={frameRef}
       data-testid="activity-burn-segments"
       data-layout={activeMode}
-      className="relative mt-3 text-sm"
+      className="relative mt-2 text-xs"
     >
       {/* Candidate layouts at natural width, measured against container width. */}
       <div
@@ -746,51 +867,18 @@ export const HomeScreen = memo(function HomeScreen({
         }
         activityBurnSection={
           <div>
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2 className="text-lg font-bold text-foreground mb-1 flex items-center gap-2">
-                  Today&apos;s Activity Burn
-                </h2>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={onOpenTodayBreakdown}
-                    className="inline-flex items-center text-[11px] font-medium text-accent-blue border border-accent-blue/20 bg-accent-blue/10 px-2 py-0.5 rounded-full transition-all pressable-inline focus-ring md:hover:bg-accent-blue/20"
-                    aria-label="Open today's calorie breakdown"
-                  >
-                    {burnPercent != null
-                      ? `~${burnPercent}% of daily TDEE · ${units.energy.value(todayTdee)} ${units.energy.unit}`
-                      : '—'}
-                  </button>
-                  {todayCustomTdeeModifierPercent !== 0 && (
-                    <span className="inline-flex items-center text-[11px] font-semibold text-accent-amber border border-accent-amber/25 bg-accent-amber/10 px-2 py-0.5 rounded-full tabular-nums">
-                      {formatCustomTdeeModifierPercent(
-                        todayCustomTdeeModifierPercent
-                      )}{' '}
-                      TDEE
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div className="text-right">
-                <p
-                  data-testid="activity-burn-total"
-                  className="text-2xl md:text-3xl font-bold text-foreground leading-none tabular-nums"
-                >
-                  {units.energy.value(activeBurnTotal)}
-                  <span className="text-lg text-muted ml-1">
-                    {units.energy.unit}
-                  </span>
-                </p>
-                {totalEpoc > 0 && (
-                  <p className="text-muted text-xs mt-1 tabular-nums">
-                    +{units.energy.value(totalEpoc)} {units.energy.unit} EPOC
-                  </p>
-                )}
-              </div>
-            </div>
+            <ActivityBurnHeader
+              burnPercent={burnPercent}
+              todayTdee={todayTdee}
+              customTdeeModifierPercent={todayCustomTdeeModifierPercent}
+              totalEpoc={totalEpoc}
+              activeBurnTotal={activeBurnTotal}
+              energyUnit={units.energy.unit}
+              formatEnergyValue={units.energy.value}
+              onOpenTodayBreakdown={onOpenTodayBreakdown}
+            />
 
-            <div className="mt-4 flex h-2 w-full gap-[2px] rounded-full overflow-hidden">
+            <div className="mt-2 flex h-2 w-full gap-[2px] rounded-full overflow-hidden">
               {activeBurnTotal > 0 ? (
                 visibleBurnSegments.map((segment) => {
                   const width = (segment.kcal / activeBurnTotal) * 100;

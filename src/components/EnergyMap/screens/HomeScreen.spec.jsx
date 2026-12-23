@@ -301,10 +301,21 @@ describe("HomeScreen Today's Activity Burn", () => {
       `Steps (Est.) ${Math.round(targetDetails.breakdown.stepCalories)}`
     );
 
-    expect(
-      screen.getByRole('button', { name: "Open today's calorie breakdown" })
-    ).toHaveTextContent(
-      `${targetDetails.breakdown.total.toLocaleString()} kcal`
+    const expectedPct = Math.round(
+      ((Math.round(targetDetails.breakdown.stepCalories) +
+        Math.round(targetDetails.breakdown.baseActivity)) /
+        Math.round(targetDetails.breakdown.total)) *
+        100
+    );
+    const breakdownBtn = screen.getByRole('button', {
+      name: "Open today's calorie breakdown",
+    });
+    expect(breakdownBtn).toHaveTextContent(`~${expectedPct}% TDEE`);
+    expect(breakdownBtn).toHaveAttribute(
+      'title',
+      expect.stringContaining(
+        `${targetDetails.breakdown.total.toLocaleString()} kcal`
+      )
     );
 
     // The Steps hero tile continues to show real tracked steps (1,500), never injected 12k.
@@ -407,7 +418,7 @@ describe("HomeScreen Today's Activity Burn", () => {
     });
   });
 
-  it('shows Custom TDEE Modifier pill on Home when enabled and non-zero', () => {
+  it('merges Custom TDEE Modifier into the single breakdown pill when enabled and non-zero', () => {
     const today = getTodayDateKey();
     const { rerender } = render(
       <HomeScreen
@@ -423,7 +434,12 @@ describe("HomeScreen Today's Activity Burn", () => {
       />
     );
 
-    expect(screen.getByText('+10% TDEE')).toBeInTheDocument();
+    const breakdownBtn = screen.getByRole('button', {
+      name: "Open today's calorie breakdown",
+    });
+    expect(breakdownBtn).toHaveTextContent(/~\d+% TDEE/);
+    expect(breakdownBtn).toHaveTextContent('+10%');
+    expect(screen.queryByText('+10% TDEE')).not.toBeInTheDocument();
 
     rerender(
       <HomeScreen
@@ -439,7 +455,68 @@ describe("HomeScreen Today's Activity Burn", () => {
       />
     );
 
-    expect(screen.queryByText('+10% TDEE')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {
+        name: "Open today's calorie breakdown",
+      })
+    ).not.toHaveTextContent('+10%');
+  });
+
+  it('adapts the inline EPOC readout from full label to compact number when header space narrows', () => {
+    const today = getTodayDateKey();
+    const userData = {
+      ...initialStoreState.userData,
+      epocEnabled: true,
+      stepEntries: [{ date: today, steps: 6000 }],
+      cardioSessions: [
+        {
+          id: 'c1',
+          date: today,
+          type: 'running',
+          duration: 45,
+          intensity: 'high',
+        },
+      ],
+    };
+
+    stubWidths(360, [300, 180]);
+    const calcCardio = () => 508;
+    const { rerender } = renderHomeScreen({
+      userData,
+      cardioSessions: userData.cardioSessions,
+      calculateCardioCalories: calcCardio,
+      totalCardioBurn: 508,
+    });
+
+    const header = screen.getByTestId('activity-burn-header');
+    const epocEl = screen.getByTestId('activity-burn-epoc');
+    expect(header).toHaveAttribute('data-epoc-layout', 'full');
+    expect(epocEl.textContent).toMatch(/^\+\d[\d,]* EPOC$/);
+    expect(epocEl).toHaveAttribute(
+      'aria-label',
+      expect.stringMatching(/^\+\d[\d,]* kcal EPOC$/)
+    );
+
+    stubWidths(260, [300, 180]);
+    rerender(
+      <HomeScreen
+        userData={userData}
+        cardioSessions={userData.cardioSessions}
+        calculateCardioCalories={calcCardio}
+        totalCardioBurn={508}
+        selectedGoal="maintenance"
+        isGoalLocked={false}
+        onOpenTodayBreakdown={vi.fn()}
+      />
+    );
+
+    expect(screen.getByTestId('activity-burn-header')).toHaveAttribute(
+      'data-epoc-layout',
+      'short'
+    );
+    expect(screen.getByTestId('activity-burn-epoc').textContent).toMatch(
+      /^\+\d[\d,]*$/
+    );
   });
 
   it("recomputes today's Activity Burn TDEE when store bmr changes", () => {

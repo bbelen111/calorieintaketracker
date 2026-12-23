@@ -1148,8 +1148,8 @@ export const GoalPlanCard = ({
     : 'border border-current/20 bg-current/12 text-current md:hover:bg-current/20';
 
   const burnBandClass = straddlingTiles
-    ? 'px-5 pt-3 pb-6 md:px-6 md:pt-4 md:pb-7'
-    : 'border-t border-border/50 px-5 pt-4 pb-6 md:px-6 md:pt-5 md:pb-7';
+    ? 'border-t border-border/50 px-5 pt-2.5 pb-4 md:px-6 md:pt-3 md:pb-5'
+    : 'border-t border-border/50 px-5 pt-3 pb-4 md:px-6 md:pt-3.5 md:pb-5';
 
   return (
     <div>
@@ -1278,7 +1278,11 @@ export const GoalPlanCard = ({
 
           {/* Opaque straddling HeroActionTiles */}
           {straddlingTiles && (
-            <div className="relative z-10 px-5 pb-1 md:px-6">
+            <div
+              className={`relative z-10 px-5 md:px-6 ${
+                activityBurnSection ? 'pb-3' : 'pb-1'
+              }`}
+            >
               {straddlingTiles}
             </div>
           )}
