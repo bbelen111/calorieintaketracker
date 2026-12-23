@@ -100,8 +100,8 @@ const AnimatedNumber = ({ value, format, className = '' }) => {
  * Uses tap-only ±1k steppers, a vertical wheel picker (NumericValuePickerModal),
  * and quick preset chips so it never fights horizontal screen swipes.
  *
- * `variant="hero"` renders as the top Calorie Map card when there is no live
- * step card; `variant="card"` renders as a companion card below the live one.
+ * `variant="hero"` renders as the top Calorie Map card; `variant="card"`
+ * renders a compact companion card.
  */
 export const StepEstimatorCard = memo(function StepEstimatorCard({
   variant = 'card',

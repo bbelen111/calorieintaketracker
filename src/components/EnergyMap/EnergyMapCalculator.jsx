@@ -2988,7 +2988,6 @@ export const EnergyMapCalculator = () => {
                 ? effectiveTrackerStepRange
                 : null
             }
-            isLiveStepsTarget={effectiveCalorieTargetType === 'live_steps'}
             quickEstimateTefContext={quickEstimateTefContext}
             adaptiveThermogenesisMode={defaultAdaptiveThermogenesisMode}
             onOpenCalorieTargetModal={openCalorieTargetPicker}
@@ -2997,12 +2996,6 @@ export const EnergyMapCalculator = () => {
             rangeDetailsBySteps={stepRangeDetailsBySteps}
             isSelectedRange={isSelectedRange}
             liveStepData={liveStepData}
-            healthConnectStatus={healthConnect.status}
-            healthConnectLoading={healthConnect.isLoading}
-            healthConnectError={healthConnect.error}
-            onConnectHealth={healthConnect.connect}
-            onRefreshSteps={healthConnect.refresh}
-            onOpenStepTracker={openStepTracker}
           />
         </Suspense>
       )}

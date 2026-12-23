@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CalorieMapModal } from './CalorieMapModal';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
-import { HealthConnectStatus } from '../../../../constants/health/healthSources';
 import { DEFAULT_STEP_RANGES } from '../../../../utils/calculations/steps';
 
 const BASE_USER_DATA = {
@@ -59,8 +58,6 @@ const renderModal = (props = {}) =>
       onManageStepRanges={vi.fn()}
       onOpenBreakdown={vi.fn()}
       isSelectedRange={() => false}
-      healthConnectStatus={HealthConnectStatus.UNAVAILABLE}
-      onOpenStepTracker={vi.fn()}
       {...props}
     />
   );
@@ -75,7 +72,7 @@ describe('CalorieMapModal', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('hides Today Steps and promotes Step Estimator into the hero slot when Health Connect is unavailable', () => {
+  it('never renders the Today Steps card and keeps Step Estimator in the hero slot', () => {
     renderModal({ stepRanges: ['10k'] });
 
     expect(screen.queryByText("Today's Steps")).not.toBeInTheDocument();
@@ -119,7 +116,7 @@ describe('CalorieMapModal', () => {
     ).toHaveTextContent(/^Calorie Map$/);
   });
 
-  it('shows LiveStepsCard in the hero slot and Step Estimator below when Health Connect is connected with live data', () => {
+  it('keeps Step Estimator as the only hero card when live step data is available', () => {
     const liveStepData = {
       stepCount: 9200,
       flightsClimbed: 12,
@@ -132,68 +129,14 @@ describe('CalorieMapModal', () => {
 
     renderModal({
       stepRanges: ['10k'],
-      healthConnectStatus: HealthConnectStatus.CONNECTED,
       liveStepData,
     });
 
-    const heroCard = screen
-      .getByText("Today's Steps")
-      .closest('[role="button"]');
-    expect(heroCard).toBeInTheDocument();
-    expect(heroCard).toHaveClass('border-border');
-    expect(within(heroCard).queryByText('Active')).not.toBeInTheDocument();
-
-    expect(screen.getByText('9,200')).toBeInTheDocument();
-    expect(screen.getByText('12')).toBeInTheDocument();
-    expect(screen.getByText('Floors')).toBeInTheDocument();
-
-    const heroTargetButton = within(heroCard).getByRole('button', {
-      name: /2,350\s*kcal\s*Target/i,
-    });
-    expect(heroTargetButton).toHaveClass('bg-primary', 'rounded-2xl', 'py-4');
-    const heroTargetLabel = within(heroTargetButton).getByText('Target');
-    expect(heroTargetLabel).toHaveClass('text-xs');
-    const heroValueLine = heroTargetLabel.previousElementSibling;
-    expect(heroValueLine).toHaveClass('text-2xl');
-    expect(heroValueLine).toHaveTextContent('2,350kcal');
-    expect(within(heroValueLine).getByText('kcal')).toHaveClass('text-sm');
-
+    expect(screen.queryByText("Today's Steps")).not.toBeInTheDocument();
     expect(
-      screen.getByRole('region', { name: 'Step Estimator' })
-    ).toBeInTheDocument();
-  });
-
-  it('shows an Active badge and active border on LiveStepsCard when live steps is the active calorie target', () => {
-    const liveStepData = {
-      stepCount: 6512,
-      flightsClimbed: 0,
-      targetCalories: 2577,
-      breakdown: { total: 2577 },
-      difference: 0,
-      lastSynced: new Date(),
-      tefContext: { mode: 'target' },
-    };
-
-    renderModal({
-      stepRanges: ['<10k', '10k', '12k', '14k'],
-      activeStepRange: null,
-      isLiveStepsTarget: true,
-      healthConnectStatus: HealthConnectStatus.CONNECTED,
-      liveStepData,
-    });
-
-    const heroCard = screen
-      .getByText("Today's Steps")
-      .closest('[role="button"]');
-    expect(heroCard).toHaveClass('border-accent-blue/40');
-    expect(within(heroCard).getByText('Active')).toBeInTheDocument();
-
-    ['<10k', '10k', '12k', '14k'].forEach((steps) => {
-      const tileButton = screen.getByRole('button', {
-        name: `View calorie breakdown for ${steps} steps`,
-      });
-      expect(within(tileButton).queryByText('Active')).not.toBeInTheDocument();
-    });
+      screen.getAllByRole('region', { name: 'Step Estimator' })
+    ).toHaveLength(1);
+    expect(screen.getByText(/9,200 live steps/)).toBeInTheDocument();
   });
 
   it('renders an actionable empty state when 0 step ranges exist and restores defaults', async () => {

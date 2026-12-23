@@ -25,7 +25,6 @@ import {
   FullscreenHeaderActionDivider,
   FullscreenHeaderActionPill,
 } from '../../common/FullscreenHeaderButtons';
-import { LiveStepsCard, isStepCardVisible } from '../../common/LiveStepsCard';
 import { StepEstimatorCard } from '../../common/CalorieMapCompanionCards';
 import {
   clampCustomTdeeModifierPercent,
@@ -63,7 +62,7 @@ export const CalorieMapModal = memo(function CalorieMapModal({
   selectedDay,
   goals,
   activeStepRange = null,
-  isLiveStepsTarget = false,
+  liveStepData,
   quickEstimateTefContext,
   adaptiveThermogenesisMode = 'off',
   onOpenCalorieTargetModal,
@@ -71,14 +70,6 @@ export const CalorieMapModal = memo(function CalorieMapModal({
   onOpenBreakdown,
   rangeDetailsBySteps,
   isSelectedRange,
-  // Health Connect props
-  liveStepData,
-  healthConnectStatus,
-  healthConnectLoading,
-  healthConnectError,
-  onConnectHealth,
-  onRefreshSteps,
-  onOpenStepTracker,
   stepGoal,
 }) {
   const units = useUnits();
@@ -221,12 +212,6 @@ export const CalorieMapModal = memo(function CalorieMapModal({
     setStepRanges(DEFAULT_STEP_RANGES);
   }, [setStepRanges]);
 
-  const showLiveStepCard = isStepCardVisible({
-    healthConnectStatus,
-    liveStepData,
-    healthConnectLoading,
-  });
-
   const rangeCount = resolvedStepRanges.length;
   const activeCustomTdeeModifierPercent = store.userData
     ?.customTdeeModifierEnabled
@@ -329,37 +314,20 @@ export const CalorieMapModal = memo(function CalorieMapModal({
           </div>
         </div>
 
-        {/* Hero Slot: Live Steps Card when platform tracker exists, otherwise Step Estimator */}
-        {showLiveStepCard ? (
-          <LiveStepsCard
-            liveStepData={liveStepData}
-            healthConnectStatus={healthConnectStatus}
-            healthConnectLoading={healthConnectLoading}
-            healthConnectError={healthConnectError}
-            isTarget={isLiveStepsTarget}
-            onConnectHealth={onConnectHealth}
-            onRefreshSteps={onRefreshSteps}
-            onOpenBreakdown={onOpenBreakdown}
-            onOpenStepTracker={onOpenStepTracker}
-            stepGoal={resolvedStepGoal}
-            showUnavailableFallback={false}
-            className="shadow-lg"
-          />
-        ) : (
-          <StepEstimatorCard
-            variant="hero"
-            selectedGoal={selectedGoal}
-            selectedDay={selectedDay}
-            stepGoal={resolvedStepGoal}
-            stepRanges={resolvedStepRanges}
-            tefContext={quickEstimateTefContext}
-            adaptiveThermogenesisMode={adaptiveThermogenesisMode}
-            calculateTargetForGoal={calculateTargetForGoal}
-            calcDeps={calcDeps}
-            onOpenBreakdown={onOpenBreakdown}
-            onAddStepRange={store.addStepRange}
-          />
-        )}
+        {/* Hero Slot: Step Estimator */}
+        <StepEstimatorCard
+          variant="hero"
+          selectedGoal={selectedGoal}
+          selectedDay={selectedDay}
+          stepGoal={resolvedStepGoal}
+          stepRanges={resolvedStepRanges}
+          tefContext={quickEstimateTefContext}
+          adaptiveThermogenesisMode={adaptiveThermogenesisMode}
+          calculateTargetForGoal={calculateTargetForGoal}
+          calcDeps={calcDeps}
+          onOpenBreakdown={onOpenBreakdown}
+          onAddStepRange={store.addStepRange}
+        />
 
         {/* Quick Estimates — each range card stands on its own (no enclosing card) */}
         <section aria-label="Quick Estimates" className="space-y-3">
@@ -695,23 +663,6 @@ export const CalorieMapModal = memo(function CalorieMapModal({
             </div>
           )}
         </section>
-
-        {/* When LiveStepsCard occupies the hero slot, render StepEstimatorCard below */}
-        {showLiveStepCard && (
-          <StepEstimatorCard
-            variant="card"
-            selectedGoal={selectedGoal}
-            selectedDay={selectedDay}
-            stepGoal={resolvedStepGoal}
-            stepRanges={resolvedStepRanges}
-            tefContext={quickEstimateTefContext}
-            adaptiveThermogenesisMode={adaptiveThermogenesisMode}
-            calculateTargetForGoal={calculateTargetForGoal}
-            calcDeps={calcDeps}
-            onOpenBreakdown={onOpenBreakdown}
-            onAddStepRange={store.addStepRange}
-          />
-        )}
       </div>
     </ModalShell>
   );

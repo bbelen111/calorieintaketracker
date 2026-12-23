@@ -30,28 +30,6 @@ const formatLastSynced = (date) => {
   return date.toLocaleDateString();
 };
 
-export const isStepCardVisible = ({
-  healthConnectStatus,
-  liveStepData,
-  healthConnectLoading,
-}) => {
-  if (
-    healthConnectStatus === HealthConnectStatus.UNAVAILABLE ||
-    healthConnectStatus === undefined
-  ) {
-    return false;
-  }
-
-  return Boolean(
-    healthConnectStatus === HealthConnectStatus.NOT_INSTALLED ||
-    healthConnectStatus === HealthConnectStatus.DISCONNECTED ||
-    healthConnectStatus === HealthConnectStatus.ERROR ||
-    healthConnectStatus === HealthConnectStatus.CONNECTING ||
-    (healthConnectStatus === HealthConnectStatus.CONNECTED && liveStepData) ||
-    healthConnectLoading
-  );
-};
-
 const CalorieMapShortcutButton = ({
   onOpenCalorieMap,
   roundedClass = 'rounded-lg',
@@ -200,9 +178,8 @@ export const LiveStepsCard = ({
   // brand name (constants/health/healthSources.js), so the copy cannot drift.
   const healthSourceName = getHealthSourceName();
 
-  // Hidden in CalorieMapModal when no platform step tracker is available
-  // (StepEstimatorCard takes the hero slot instead). On ActivityScreen, show a
-  // manual/logged-steps hero so all three Activity pillars stay visible.
+  // On ActivityScreen, fall back to a manual/logged-steps hero when no
+  // platform step tracker is available so all three Activity pillars stay visible.
   if (isUnavailable) {
     if (!showUnavailableFallback) {
       return null;
