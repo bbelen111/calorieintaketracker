@@ -1,0 +1,304 @@
+import { useCallback, useMemo, useState } from 'react';
+import { showFoodLogToast } from '../services/toast';
+import { pickManualRelogIdentity } from '../utils/food/loggedEntry';
+
+const IDLE_STATE = {
+  name: '',
+  calories: '',
+  protein: '',
+  carbs: '',
+  fats: '',
+  fiber: '',
+  sodium: '',
+  saturatedFats: '',
+  sugars: '',
+  mode: 'add',
+  editingFoodEntryId: null,
+  editingMealType: null,
+  editingManualFavouriteId: null,
+  manualRelogEntry: null,
+};
+
+const NUTRIENT_FIELD_KEYS = new Set([
+  'calories',
+  'protein',
+  'carbs',
+  'fats',
+  'fiber',
+  'sodium',
+  'saturatedFats',
+  'sugars',
+]);
+
+const buildFieldsFromEntry = (entry = {}) => ({
+  name: entry.name || '',
+  calories: String(entry.calories || ''),
+  protein: String(entry.protein || ''),
+  carbs: String(entry.carbs || ''),
+  fats: String(entry.fats || ''),
+  fiber: entry.fiber != null ? String(entry.fiber) : '',
+  sodium: entry.sodium != null ? String(entry.sodium) : '',
+  saturatedFats: entry.saturatedFats != null ? String(entry.saturatedFats) : '',
+  sugars: entry.sugars != null ? String(entry.sugars) : '',
+});
+
+export const useManualFoodEntry = ({
+  modal,
+  searchModal,
+  foodMealType,
+  trackerSelectedDate,
+  units,
+  onAddFoodEntry,
+  onUpdateFoodEntry,
+  onUpdateFoodFavourite,
+}) => {
+  const [formState, setFormState] = useState(IDLE_STATE);
+
+  const isModalActive = modal.isOpen || modal.isClosing;
+  const state = isModalActive ? formState : IDLE_STATE;
+
+  const nutrientValues = useMemo(
+    () => ({
+      calories: state.calories,
+      protein: state.protein,
+      carbs: state.carbs,
+      fats: state.fats,
+      fiber: state.fiber,
+      sodium: state.sodium,
+      saturatedFats: state.saturatedFats,
+      sugars: state.sugars,
+    }),
+    [
+      state.calories,
+      state.carbs,
+      state.fats,
+      state.fiber,
+      state.protein,
+      state.saturatedFats,
+      state.sodium,
+      state.sugars,
+    ]
+  );
+
+  const reset = useCallback(() => {
+    setFormState(IDLE_STATE);
+  }, []);
+
+  const setName = useCallback((nextName) => {
+    setFormState((prev) => ({
+      ...prev,
+      name: typeof nextName === 'function' ? nextName(prev.name) : nextName,
+    }));
+  }, []);
+
+  const setNutrientField = useCallback((fieldKey, nextValue) => {
+    if (!NUTRIENT_FIELD_KEYS.has(fieldKey)) {
+      return;
+    }
+    setFormState((prev) => ({
+      ...prev,
+      [fieldKey]: nextValue,
+    }));
+  }, []);
+
+  const openAdd = useCallback(() => {
+    setFormState(IDLE_STATE);
+    modal.open();
+  }, [modal]);
+
+  const openEditEntry = useCallback(
+    (entry, mealType) => {
+      setFormState({
+        ...IDLE_STATE,
+        ...buildFieldsFromEntry(entry),
+        mode: 'edit',
+        editingFoodEntryId: entry.id,
+        editingMealType: mealType,
+      });
+      modal.open();
+    },
+    [modal]
+  );
+
+  const openRelogRecent = useCallback(
+    (recentEntry) => {
+      setFormState({
+        ...IDLE_STATE,
+        ...buildFieldsFromEntry(recentEntry),
+        mode: 'add',
+        manualRelogEntry: recentEntry,
+      });
+      modal.open();
+    },
+    [modal]
+  );
+
+  const openEditFavourite = useCallback(
+    (favourite) => {
+      setFormState({
+        ...IDLE_STATE,
+        ...buildFieldsFromEntry(favourite),
+        mode: 'edit',
+        editingManualFavouriteId: favourite.id,
+      });
+      modal.open();
+    },
+    [modal]
+  );
+
+  const handleSave = useCallback(
+    (options = {}) => {
+      const shouldCloseEntryModal =
+        options?.closeEntryModal ?? options?.closeModal !== false;
+      const shouldCloseSearchModal =
+        options?.closeSearchModal ?? shouldCloseEntryModal;
+
+      // If editing a manual favourite, update the favourite AND add to tracker
+      if (state.editingManualFavouriteId) {
+        onUpdateFoodFavourite(state.editingManualFavouriteId, {
+          calories: parseFloat(state.calories) || 0,
+          protein: parseFloat(state.protein) || 0,
+          carbs: parseFloat(state.carbs) || 0,
+          fats: parseFloat(state.fats) || 0,
+          fiber: state.fiber !== '' ? parseFloat(state.fiber) : null,
+          sodium: state.sodium !== '' ? parseFloat(state.sodium) : null,
+          saturatedFats:
+            state.saturatedFats !== '' ? parseFloat(state.saturatedFats) : null,
+          sugars: state.sugars !== '' ? parseFloat(state.sugars) : null,
+        });
+
+        if (foodMealType) {
+          const entry = {
+            id: Date.now(),
+            name: state.name.trim(),
+            calories: parseFloat(state.calories) || 0,
+            protein: parseFloat(state.protein) || 0,
+            carbs: parseFloat(state.carbs) || 0,
+            fats: parseFloat(state.fats) || 0,
+            fiber: state.fiber !== '' ? parseFloat(state.fiber) : null,
+            sodium: state.sodium !== '' ? parseFloat(state.sodium) : null,
+            saturatedFats:
+              state.saturatedFats !== ''
+                ? parseFloat(state.saturatedFats)
+                : null,
+            sugars: state.sugars !== '' ? parseFloat(state.sugars) : null,
+            grams: null,
+            timestamp: new Date().toISOString(),
+          };
+          onAddFoodEntry(trackerSelectedDate, foodMealType, entry);
+          showFoodLogToast(
+            {
+              action: 'logged',
+              name: entry.name,
+              mealType: foodMealType,
+              grams: entry.grams,
+              calories: entry.calories,
+              dateKey: trackerSelectedDate,
+            },
+            { units }
+          );
+        }
+
+        if (shouldCloseEntryModal) {
+          modal.requestClose();
+        }
+
+        if (shouldCloseSearchModal) {
+          setTimeout(() => {
+            searchModal.requestClose();
+          }, 250);
+        }
+        return;
+      }
+
+      const entry = {
+        ...pickManualRelogIdentity(state.manualRelogEntry, state.name),
+        id: state.editingFoodEntryId || Date.now(),
+        name: state.name.trim(),
+        calories: parseFloat(state.calories) || 0,
+        protein: parseFloat(state.protein) || 0,
+        carbs: parseFloat(state.carbs) || 0,
+        fats: parseFloat(state.fats) || 0,
+        fiber: state.fiber !== '' ? parseFloat(state.fiber) : null,
+        sodium: state.sodium !== '' ? parseFloat(state.sodium) : null,
+        saturatedFats:
+          state.saturatedFats !== '' ? parseFloat(state.saturatedFats) : null,
+        sugars: state.sugars !== '' ? parseFloat(state.sugars) : null,
+        // Manual entries do not have a measured gram amount by default.
+        grams: null,
+        timestamp: new Date().toISOString(),
+      };
+
+      if (state.editingFoodEntryId && state.editingMealType) {
+        onUpdateFoodEntry(trackerSelectedDate, state.editingMealType, entry);
+        showFoodLogToast(
+          {
+            action: 'updated',
+            name: entry.name,
+            mealType: state.editingMealType,
+            grams: entry.grams,
+            calories: entry.calories,
+            dateKey: trackerSelectedDate,
+          },
+          { units }
+        );
+      } else if (foodMealType) {
+        onAddFoodEntry(trackerSelectedDate, foodMealType, entry);
+        showFoodLogToast(
+          {
+            action: 'logged',
+            name: entry.name,
+            mealType: foodMealType,
+            grams: entry.grams,
+            calories: entry.calories,
+            dateKey: trackerSelectedDate,
+          },
+          { units }
+        );
+      }
+
+      if (shouldCloseEntryModal) {
+        modal.requestClose();
+      }
+
+      if (shouldCloseSearchModal && !state.editingFoodEntryId) {
+        setTimeout(() => {
+          searchModal.requestClose();
+        }, 250);
+      }
+    },
+    [
+      foodMealType,
+      modal,
+      onAddFoodEntry,
+      onUpdateFoodEntry,
+      onUpdateFoodFavourite,
+      searchModal,
+      state,
+      trackerSelectedDate,
+      units,
+    ]
+  );
+
+  return {
+    name: state.name,
+    calories: state.calories,
+    protein: state.protein,
+    carbs: state.carbs,
+    fats: state.fats,
+    fiber: state.fiber,
+    sodium: state.sodium,
+    saturatedFats: state.saturatedFats,
+    sugars: state.sugars,
+    mode: state.mode,
+    nutrientValues,
+    setName,
+    setNutrientField,
+    reset,
+    openAdd,
+    openEditEntry,
+    openRelogRecent,
+    openEditFavourite,
+    handleSave,
+  };
+};

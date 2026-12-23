@@ -117,6 +117,7 @@ import { useHeartRateSync } from '../../hooks/useHeartRateSync';
 import { useNotifications } from '../../hooks/useNotifications';
 import { useCardioSessionController } from '../../hooks/useCardioSessionController';
 import { useTrainingSessionController } from '../../hooks/useTrainingSessionController';
+import { useManualFoodEntry } from '../../hooks/useManualFoodEntry';
 import { useFoodNutrientPicker } from '../../hooks/useFoodNutrientPicker';
 import { useDatedMetricEntry } from '../../hooks/useDatedMetricEntry';
 import { useTrackerCrossfade } from '../../hooks/useTrackerCrossfade';
@@ -168,7 +169,6 @@ import { estimateRequiredDailyEnergyDelta } from '../../utils/calculations/phase
 import { buildRecipeFood, getRecipeStartGrams } from '../../utils/food/recipe';
 import {
   buildFallbackFoodFromEntry,
-  pickManualRelogIdentity,
   resolveFoodForRelog,
 } from '../../utils/food/loggedEntry';
 import { closeTopmostStackedModal } from '../../utils/visuals/modalStack';
@@ -633,23 +633,7 @@ export const EnergyMapCalculator = () => {
   const [dayLedgerSelectedDate, setDayLedgerSelectedDate] = useState(null);
 
   // Food entry state
-  const [foodEntryMode, setFoodEntryMode] = useState('add'); // 'add' or 'edit'
-  const [editingFoodEntryId, setEditingFoodEntryId] = useState(null);
-  const [editingMealType, setEditingMealType] = useState(null);
-  const [editingManualFavouriteId, setEditingManualFavouriteId] =
-    useState(null);
-  // The weightless recent entry a prefilled Manual Entry form was opened from.
-  const [manualRelogEntry, setManualRelogEntry] = useState(null);
   const [foodMealType, setFoodMealType] = useState('');
-  const [foodName, setFoodName] = useState('');
-  const [foodCalories, setFoodCalories] = useState('');
-  const [foodProtein, setFoodProtein] = useState('');
-  const [foodCarbs, setFoodCarbs] = useState('');
-  const [foodFats, setFoodFats] = useState('');
-  const [foodFiber, setFoodFiber] = useState('');
-  const [foodSodium, setFoodSodium] = useState('');
-  const [foodSaturatedFats, setFoodSaturatedFats] = useState('');
-  const [foodSugars, setFoodSugars] = useState('');
   const [selectedFoodForPortion, setSelectedFoodForPortion] = useState(null);
   const [editingPortionEntry, setEditingPortionEntry] = useState(null);
   const [portionInitialGrams, setPortionInitialGrams] = useState(null);
@@ -1505,25 +1489,16 @@ export const EnergyMapCalculator = () => {
     onOpenDurationPicker: openDurationPicker,
   });
 
-  const handleFoodNutrientFieldChange = useCallback((fieldKey, nextValue) => {
-    if (fieldKey === 'calories') {
-      setFoodCalories(nextValue);
-    } else if (fieldKey === 'protein') {
-      setFoodProtein(nextValue);
-    } else if (fieldKey === 'carbs') {
-      setFoodCarbs(nextValue);
-    } else if (fieldKey === 'fats') {
-      setFoodFats(nextValue);
-    } else if (fieldKey === 'fiber') {
-      setFoodFiber(nextValue);
-    } else if (fieldKey === 'sodium') {
-      setFoodSodium(nextValue);
-    } else if (fieldKey === 'saturatedFats') {
-      setFoodSaturatedFats(nextValue);
-    } else if (fieldKey === 'sugars') {
-      setFoodSugars(nextValue);
-    }
-  }, []);
+  const manualFoodEntry = useManualFoodEntry({
+    modal: foodEntryModal,
+    searchModal: foodSearchModal,
+    foodMealType,
+    trackerSelectedDate,
+    units,
+    onAddFoodEntry: addFoodEntry,
+    onUpdateFoodEntry: updateFoodEntry,
+    onUpdateFoodFavourite: updateFoodFavourite,
+  });
 
   const {
     config: foodNutrientPickerConfig,
@@ -1532,17 +1507,8 @@ export const EnergyMapCalculator = () => {
     handleCancel: handleFoodNutrientPickerCancel,
   } = useFoodNutrientPicker({
     modal: foodNutrientPickerModal,
-    values: {
-      calories: foodCalories,
-      protein: foodProtein,
-      carbs: foodCarbs,
-      fats: foodFats,
-      fiber: foodFiber,
-      sodium: foodSodium,
-      saturatedFats: foodSaturatedFats,
-      sugars: foodSugars,
-    },
-    onChangeField: handleFoodNutrientFieldChange,
+    values: manualFoodEntry.nutrientValues,
+    onChangeField: manualFoodEntry.setNutrientField,
     isEnergyKj: units.energy.isKj,
   });
 
@@ -2850,38 +2816,6 @@ export const EnergyMapCalculator = () => {
     [setStepGoal, stepGoalPickerModal]
   );
 
-  // Food Entry Handlers (following CardioSession pattern)
-  const resetFoodEntryForm = useCallback(() => {
-    setFoodName('');
-    setFoodCalories('');
-    setFoodProtein('');
-    setFoodCarbs('');
-    setFoodFats('');
-    setFoodFiber('');
-    setFoodSodium('');
-    setFoodSaturatedFats('');
-    setFoodSugars('');
-    setEditingFoodEntryId(null);
-    setEditingMealType(null);
-    setEditingManualFavouriteId(null);
-    setManualRelogEntry(null);
-    setFoodEntryMode('add');
-  }, []);
-
-  const fillFoodEntryForm = useCallback((entry) => {
-    setFoodName(entry.name || '');
-    setFoodCalories(String(entry.calories || ''));
-    setFoodProtein(String(entry.protein || ''));
-    setFoodCarbs(String(entry.carbs || ''));
-    setFoodFats(String(entry.fats || ''));
-    setFoodFiber(entry.fiber != null ? String(entry.fiber) : '');
-    setFoodSodium(entry.sodium != null ? String(entry.sodium) : '');
-    setFoodSaturatedFats(
-      entry.saturatedFats != null ? String(entry.saturatedFats) : ''
-    );
-    setFoodSugars(entry.sugars != null ? String(entry.sugars) : '');
-  }, []);
-
   // Begin meal entry flow by ensuring meal type is selected, then opening search
   const startMealEntryFlow = useCallback(
     (mealType = '') => {
@@ -2891,10 +2825,10 @@ export const EnergyMapCalculator = () => {
       }
 
       setFoodMealType(mealType);
-      resetFoodEntryForm();
+      manualFoodEntry.reset();
       foodSearchModal.open();
     },
-    [foodSearchModal, mealTypePickerModal, resetFoodEntryForm]
+    [foodSearchModal, manualFoodEntry, mealTypePickerModal]
   );
 
   // Home's "Log food" shortcut. The canonical add path writes to
@@ -2941,11 +2875,7 @@ export const EnergyMapCalculator = () => {
   );
 
   // Handle opening manual entry from search modal
-  const handleOpenManualEntry = useCallback(() => {
-    resetFoodEntryForm();
-    setFoodEntryMode('add');
-    foodEntryModal.open();
-  }, [foodEntryModal, resetFoodEntryForm]);
+  const handleOpenManualEntry = manualFoodEntry.openAdd;
 
   // Handle adding food from portion modal
   const handleAddFoodFromPortion = useCallback(
@@ -3058,13 +2988,8 @@ export const EnergyMapCalculator = () => {
         !Number.isFinite(existing.grams) || existing.grams <= 0;
 
       if (isManualEntry) {
-        // Open FoodEntryModal for manual entries
         setFoodMealType(mealType);
-        setEditingMealType(mealType);
-        setEditingFoodEntryId(existing.id);
-        fillFoodEntryForm(existing);
-        setFoodEntryMode('edit');
-        foodEntryModal.open();
+        manualFoodEntry.openEditEntry(existing, mealType);
         return;
       }
 
@@ -3096,8 +3021,7 @@ export const EnergyMapCalculator = () => {
       nutritionData,
       trackerSelectedDate,
       foodPortionModal,
-      foodEntryModal,
-      fillFoodEntryForm,
+      manualFoodEntry,
       recipes,
     ]
   );
@@ -3112,10 +3036,7 @@ export const EnergyMapCalculator = () => {
       }
 
       if (!(Number(recentEntry.grams) > 0)) {
-        resetFoodEntryForm();
-        fillFoodEntryForm(recentEntry);
-        setManualRelogEntry(recentEntry);
-        foodEntryModal.open();
+        manualFoodEntry.openRelogRecent(recentEntry);
         return;
       }
 
@@ -3134,164 +3055,7 @@ export const EnergyMapCalculator = () => {
       setSelectedFoodForPortion(food);
       foodPortionModal.open();
     },
-    [
-      cachedFoods,
-      fillFoodEntryForm,
-      foodEntryModal,
-      foodFavourites,
-      foodPortionModal,
-      recipes,
-      resetFoodEntryForm,
-    ]
-  );
-
-  // Delete food entry from meal
-  const handleFoodEntrySave = useCallback(
-    (options = {}) => {
-      const shouldCloseEntryModal =
-        options?.closeEntryModal ?? options?.closeModal !== false;
-      const shouldCloseSearchModal =
-        options?.closeSearchModal ?? shouldCloseEntryModal;
-
-      // If editing a manual favourite, update the favourite AND add to tracker
-      if (editingManualFavouriteId) {
-        // Update the favourite
-        updateFoodFavourite(editingManualFavouriteId, {
-          calories: parseFloat(foodCalories) || 0,
-          protein: parseFloat(foodProtein) || 0,
-          carbs: parseFloat(foodCarbs) || 0,
-          fats: parseFloat(foodFats) || 0,
-          fiber: foodFiber !== '' ? parseFloat(foodFiber) : null,
-          sodium: foodSodium !== '' ? parseFloat(foodSodium) : null,
-          saturatedFats:
-            foodSaturatedFats !== '' ? parseFloat(foodSaturatedFats) : null,
-          sugars: foodSugars !== '' ? parseFloat(foodSugars) : null,
-        });
-
-        // Also add to tracker if we have a meal type
-        if (foodMealType) {
-          const entry = {
-            id: Date.now(),
-            name: foodName.trim(),
-            calories: parseFloat(foodCalories) || 0,
-            protein: parseFloat(foodProtein) || 0,
-            carbs: parseFloat(foodCarbs) || 0,
-            fats: parseFloat(foodFats) || 0,
-            fiber: foodFiber !== '' ? parseFloat(foodFiber) : null,
-            sodium: foodSodium !== '' ? parseFloat(foodSodium) : null,
-            saturatedFats:
-              foodSaturatedFats !== '' ? parseFloat(foodSaturatedFats) : null,
-            sugars: foodSugars !== '' ? parseFloat(foodSugars) : null,
-            grams: null,
-            timestamp: new Date().toISOString(),
-          };
-          addFoodEntry(trackerSelectedDate, foodMealType, entry);
-          showFoodLogToast(
-            {
-              action: 'logged',
-              name: entry.name,
-              mealType: foodMealType,
-              grams: entry.grams,
-              calories: entry.calories,
-              dateKey: trackerSelectedDate,
-            },
-            { units }
-          );
-        }
-
-        if (shouldCloseEntryModal) {
-          foodEntryModal.requestClose();
-        }
-
-        if (shouldCloseSearchModal) {
-          // Close search modal after editing favourite
-          setTimeout(() => {
-            foodSearchModal.requestClose();
-          }, 250);
-        }
-        return;
-      }
-
-      const entry = {
-        ...pickManualRelogIdentity(manualRelogEntry, foodName),
-        id: editingFoodEntryId || Date.now(),
-        name: foodName.trim(),
-        calories: parseFloat(foodCalories) || 0,
-        protein: parseFloat(foodProtein) || 0,
-        carbs: parseFloat(foodCarbs) || 0,
-        fats: parseFloat(foodFats) || 0,
-        fiber: foodFiber !== '' ? parseFloat(foodFiber) : null,
-        sodium: foodSodium !== '' ? parseFloat(foodSodium) : null,
-        saturatedFats:
-          foodSaturatedFats !== '' ? parseFloat(foodSaturatedFats) : null,
-        sugars: foodSugars !== '' ? parseFloat(foodSugars) : null,
-        // Manual entries do not have a measured gram amount by default.
-        grams: null,
-        timestamp: new Date().toISOString(),
-      };
-
-      if (editingFoodEntryId && editingMealType) {
-        updateFoodEntry(trackerSelectedDate, editingMealType, entry);
-        showFoodLogToast(
-          {
-            action: 'updated',
-            name: entry.name,
-            mealType: editingMealType,
-            grams: entry.grams,
-            calories: entry.calories,
-            dateKey: trackerSelectedDate,
-          },
-          { units }
-        );
-      } else if (foodMealType) {
-        addFoodEntry(trackerSelectedDate, foodMealType, entry);
-        showFoodLogToast(
-          {
-            action: 'logged',
-            name: entry.name,
-            mealType: foodMealType,
-            grams: entry.grams,
-            calories: entry.calories,
-            dateKey: trackerSelectedDate,
-          },
-          { units }
-        );
-      }
-
-      if (shouldCloseEntryModal) {
-        foodEntryModal.requestClose();
-      }
-
-      if (shouldCloseSearchModal && !editingFoodEntryId) {
-        // Close search modal after a short delay so nested modals finish closing
-        setTimeout(() => {
-          foodSearchModal.requestClose();
-        }, 250);
-      }
-    },
-    [
-      addFoodEntry,
-      editingFoodEntryId,
-      editingManualFavouriteId,
-      editingMealType,
-      foodCalories,
-      foodCarbs,
-      foodEntryModal,
-      foodFats,
-      foodFiber,
-      foodMealType,
-      foodName,
-      foodProtein,
-      foodSaturatedFats,
-      foodSearchModal,
-      foodSodium,
-      foodSugars,
-      manualRelogEntry,
-      trackerSelectedDate,
-      units,
-      updateFoodEntry,
-      updateFoodFavourite,
-    ]
+    [cachedFoods, foodFavourites, foodPortionModal, manualFoodEntry, recipes]
   );
 
   const openCalorieTargetPicker = useCallback(() => {
@@ -3411,15 +3175,6 @@ export const EnergyMapCalculator = () => {
     },
     [handleUserDataChange]
   );
-
-  useEffect(() => {
-    if (foodEntryModal.isClosing) {
-      const timer = setTimeout(() => {
-        resetFoodEntryForm();
-      }, MODAL_CLOSE_DELAY);
-      return () => clearTimeout(timer);
-    }
-  }, [foodEntryModal.isClosing, resetFoodEntryForm]);
 
   useEffect(() => {
     if (foodSearchModal.isClosing) {
@@ -3583,20 +3338,7 @@ export const EnergyMapCalculator = () => {
     (displayFood, favourite) => {
       // For manual entries, open FoodEntryModal in edit mode
       if (favourite?.source === 'manual' || favourite?.category === 'manual') {
-        setFoodName(favourite.name || '');
-        setFoodCalories(String(favourite.calories || ''));
-        setFoodProtein(String(favourite.protein || ''));
-        setFoodCarbs(String(favourite.carbs || ''));
-        setFoodFats(String(favourite.fats || ''));
-        setFoodFiber(favourite.fiber != null ? String(favourite.fiber) : '');
-        setFoodSodium(favourite.sodium != null ? String(favourite.sodium) : '');
-        setFoodSaturatedFats(
-          favourite.saturatedFats != null ? String(favourite.saturatedFats) : ''
-        );
-        setFoodSugars(favourite.sugars != null ? String(favourite.sugars) : '');
-        setFoodEntryMode('edit');
-        setEditingManualFavouriteId(favourite.id);
-        foodEntryModal.open();
+        manualFoodEntry.openEditFavourite(favourite);
         return;
       }
 
@@ -3605,7 +3347,7 @@ export const EnergyMapCalculator = () => {
       setPortionInitialGrams(favourite?.grams ?? DEFAULT_PORTION_GRAMS);
       foodPortionModal.open();
     },
-    [foodPortionModal, foodEntryModal]
+    [foodPortionModal, manualFoodEntry]
   );
 
   const handleDeleteFoodEntry = useCallback(
@@ -6046,21 +5788,21 @@ export const EnergyMapCalculator = () => {
         isOpen={foodEntryModal.isOpen}
         isClosing={foodEntryModal.isClosing}
         onClose={foodEntryModal.requestClose}
-        onSave={handleFoodEntrySave}
+        onSave={manualFoodEntry.handleSave}
         onSaveAsFavourite={(favourite) => {
           addFoodFavourite(favourite);
         }}
         onCheckFoodExists={checkFoodExistsInFavourites}
-        foodName={foodName}
-        setFoodName={setFoodName}
-        calories={foodCalories}
-        protein={foodProtein}
-        carbs={foodCarbs}
-        fats={foodFats}
-        fiber={foodFiber}
-        sodium={foodSodium}
-        saturatedFats={foodSaturatedFats}
-        sugars={foodSugars}
+        foodName={manualFoodEntry.name}
+        setFoodName={manualFoodEntry.setName}
+        calories={manualFoodEntry.calories}
+        protein={manualFoodEntry.protein}
+        carbs={manualFoodEntry.carbs}
+        fats={manualFoodEntry.fats}
+        fiber={manualFoodEntry.fiber}
+        sodium={manualFoodEntry.sodium}
+        saturatedFats={manualFoodEntry.saturatedFats}
+        sugars={manualFoodEntry.sugars}
         onOpenCaloriesPicker={() => openFoodNutrientPicker('calories')}
         onOpenProteinPicker={() => openFoodNutrientPicker('protein')}
         onOpenCarbsPicker={() => openFoodNutrientPicker('carbs')}
@@ -6075,7 +5817,7 @@ export const EnergyMapCalculator = () => {
           userData.smartTefEnabled &&
           (userData.smartTefFoodTefBurnEnabled ?? true)
         }
-        isEditing={foodEntryMode === 'edit'}
+        isEditing={manualFoodEntry.mode === 'edit'}
       />
 
       <MealTypePickerModal

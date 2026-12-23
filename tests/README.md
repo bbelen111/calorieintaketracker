@@ -54,7 +54,7 @@ Representative surfaces with behaviour specs today (not a per-file percentage sn
 
 | Area | Covered surfaces |
 | --- | --- |
-| Hooks | `useAnimatedModal`, `useNetworkStatus`, `useHardwareBackButton`, `useHealthConnect`, `useKeyboardVisible`, `useSwipeableScreens`, `useElementSize`, `useDaySwapAnimation`, `useFoodBrowser`, `useFoodCatalogWarmUp`, `useContentRefresh`, `useDatedMetricEntry`, `useTrackerCrossfade`, `useCardioSessionController`, `useTrainingSessionController`, `useFoodNutrientPicker` |
+| Hooks | `useAnimatedModal`, `useNetworkStatus`, `useHardwareBackButton`, `useHealthConnect`, `useKeyboardVisible`, `useSwipeableScreens`, `useElementSize`, `useDaySwapAnimation`, `useFoodBrowser`, `useFoodCatalogWarmUp`, `useContentRefresh`, `useDatedMetricEntry`, `useTrackerCrossfade`, `useCardioSessionController`, `useTrainingSessionController`, `useFoodNutrientPicker`, `useManualFoodEntry` |
 | Shared utilities / bridges | `modalStack`, `barcodeScanner`, `platform`, `theme`, `fileShare` |
 | Shared chrome | `ScreenTabs`, `AppHeader`, `ModalShell`, `TrackerSelectionCard`, `CalendarMonthHeader` + `TrackerQuickDatePopover`, `FullscreenHeaderButtons`, `CardStatSplit`, `SegmentedToggle`, `HeroProgressOutline`, `NotchedCardSurface` |
 | Modals | `ConfirmActionModal`, `GoalModal`, `DailyNeatOverrideModal`, `SettingsModal`, `DayLedgerListModal`, `CalendarPickerModal`, `FoodSearchModal` (incl. camera), `CalorieBreakdownModal`, tracker modals, `RecipeIngredientPickerModal` |
