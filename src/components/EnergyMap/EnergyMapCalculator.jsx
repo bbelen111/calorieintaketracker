@@ -60,9 +60,6 @@ import { CardioHubScreen } from './screens/CardioHubScreen';
 import { InsightsScreen } from './screens/InsightsScreen';
 import { PhaseDetailScreen } from './screens/PhaseDetailScreen';
 import { GoalModal } from './modals/forms/GoalModal';
-import { BmrInfoModal } from './modals/info/BmrInfoModal';
-import { BmiInfoModal } from './modals/info/BmiInfoModal';
-import { FfmiInfoModal } from './modals/info/FfmiInfoModal';
 import { AgePickerModal } from './modals/pickers/AgePickerModal';
 import { MEAL_TYPE_ORDER } from '../../constants/meal/mealTypes';
 import { HeightPickerModal } from './modals/pickers/HeightPickerModal';
@@ -72,16 +69,6 @@ import { TrainingFavouritesModal } from './modals/lists/TrainingFavouritesModal'
 import { StepRangesModal } from './modals/forms/StepRangesModal';
 import { DurationPickerModal } from './modals/pickers/DurationPickerModal';
 import { CardioFavouritesModal } from './modals/lists/CardioFavouritesModal';
-import { TefInfoModal } from './modals/info/TefInfoModal';
-import { AdaptiveThermogenesisInfoModal } from './modals/info/AdaptiveThermogenesisInfoModal';
-import { RollingEnergyBalanceInfoModal } from './modals/info/RollingEnergyBalanceInfoModal';
-import { EpocInfoModal } from './modals/info/EpocInfoModal';
-import { CustomTdeeModifierInfoModal } from './modals/info/CustomTdeeModifierInfoModal';
-import { NeatInfoModal } from './modals/info/NeatInfoModal';
-import { StepsInfoModal } from './modals/info/StepsInfoModal';
-import { TrainingInfoModal } from './modals/info/TrainingInfoModal';
-import { CardioInfoModal } from './modals/info/CardioInfoModal';
-import { GoalInfoModal } from './modals/info/GoalInfoModal';
 import { TimePickerModal } from './modals/pickers/TimePickerModal';
 import { EpocWindowPickerModal } from './modals/pickers/EpocWindowPickerModal';
 import { CustomTdeeModifierPickerModal } from './modals/pickers/CustomTdeeModifierPickerModal';
@@ -93,8 +80,9 @@ import { DailyActivityEditorModal } from './modals/forms/DailyActivityEditorModa
 import { DailyActivityCustomModal } from './modals/forms/DailyActivityCustomModal';
 import { DailyNeatOverrideModal } from './modals/forms/DailyNeatOverrideModal';
 import { RestingHeartRateEntryModal } from './modals/forms/RestingHeartRateEntryModal';
-import { HeartRateZonesInfoModal } from './modals/info/HeartRateZonesInfoModal';
 import { HeartRatePickerModal } from './modals/pickers/HeartRatePickerModal';
+import { InfoModalsLayer } from './modals/layers/InfoModalsLayer';
+import { PhaseModalsLayer } from './modals/layers/PhaseModalsLayer';
 import { useHeartRateSync } from '../../hooks/useHeartRateSync';
 import { useNotifications } from '../../hooks/useNotifications';
 import { useCardioSessionController } from '../../hooks/useCardioSessionController';
@@ -118,7 +106,6 @@ import {
   VO2_MAX_MIN,
 } from '../../constants/health/heartRate.js';
 import { assessNeatFromHeartRate } from '../../utils/calculations/heartRate.js';
-import { TemplatePickerModal } from './modals/pickers/TemplatePickerModal';
 import { FoodEntryModal } from './modals/forms/FoodEntryModal';
 import { MealTypePickerModal } from './modals/pickers/MealTypePickerModal';
 import { StepGoalPickerModal } from './modals/pickers/StepGoalPickerModal';
@@ -190,16 +177,6 @@ const TrainingModal = lazy(() =>
 const CardioModal = lazy(() =>
   import('./modals/forms/CardioModal').then((module) => ({
     default: module.CardioModal,
-  }))
-);
-const PhaseCreationModal = lazy(() =>
-  import('./modals/forms/PhaseCreationModal').then((module) => ({
-    default: module.PhaseCreationModal,
-  }))
-);
-const DailyLogModal = lazy(() =>
-  import('./modals/forms/DailyLogModal').then((module) => ({
-    default: module.DailyLogModal,
   }))
 );
 const DayLedgerModal = lazy(() =>
@@ -1467,15 +1444,7 @@ export const EnergyMapCalculator = () => {
     onOpenManualEditFavourite: manualFoodEntry.openEditFavourite,
   });
 
-  const {
-    draft: phaseDraft,
-    error: phaseError,
-    open: openPhaseCreationModal,
-    setField: setPhaseDraftField,
-    setCreationMode: setPhaseCreationMode,
-    handleSave: handlePhaseCreationSave,
-    handleTemplateSelect,
-  } = usePhaseCreationController({
+  const phaseCreation = usePhaseCreationController({
     modal: phaseCreationModal,
     units,
     bodyFatTrackingEnabled: userData.bodyFatTrackingEnabled,
@@ -1493,28 +1462,7 @@ export const EnergyMapCalculator = () => {
     [goToScreen, trackerIndex]
   );
 
-  const {
-    date: dailyLogDate,
-    weightRef: dailyLogWeightRef,
-    bodyFatRef: dailyLogBodyFatRef,
-    nutritionRef: dailyLogNutritionRef,
-    notes: dailyLogNotes,
-    completed: dailyLogCompleted,
-    mode: dailyLogMode,
-    error: dailyLogError,
-    isDateLocked: dailyLogDateLocked,
-    setDate: setDailyLogDate,
-    setWeightRef: setDailyLogWeightRef,
-    setBodyFatRef: setDailyLogBodyFatRef,
-    setNutritionRef: setDailyLogNutritionRef,
-    setNotes: setDailyLogNotes,
-    setCompleted: setDailyLogCompleted,
-    openAdd: openDailyLogModal,
-    openEdit: openEditDailyLogModal,
-    handleSave: handleDailyLogSave,
-    handleManageNutrition: handleManageDailyLogNutrition,
-    handleDelete: handleDailyLogDelete,
-  } = usePhaseDailyLogController({
+  const phaseDailyLog = usePhaseDailyLogController({
     modal: dailyLogModal,
     selectedPhase,
     nutritionData,
@@ -2559,8 +2507,8 @@ export const EnergyMapCalculator = () => {
         phase={selectedPhase}
         weightEntries={weightEntries}
         nutritionData={nutritionData}
-        onAddLog={openDailyLogModal}
-        onEditLog={openEditDailyLogModal}
+        onAddLog={phaseDailyLog.openAdd}
+        onEditLog={phaseDailyLog.openEdit}
         onExport={handleExportPhaseCsv}
         onArchive={handleArchivePhase}
         onDelete={handleDeletePhase}
@@ -2571,8 +2519,8 @@ export const EnergyMapCalculator = () => {
     handleDeletePhase,
     handleExportPhaseCsv,
     nutritionData,
-    openDailyLogModal,
-    openEditDailyLogModal,
+    phaseDailyLog.openAdd,
+    phaseDailyLog.openEdit,
     selectedPhase,
     weightEntries,
   ]);
@@ -2606,7 +2554,7 @@ export const EnergyMapCalculator = () => {
         activePhaseId={selectedPhase?.id ?? null}
         detailContent={phaseDetailContent}
         onBack={handleBackToLogbook}
-        onCreatePhase={openPhaseCreationModal}
+        onCreatePhase={phaseCreation.open}
         onPhaseClick={handlePhaseClick}
         onOpenDayLedger={openDayLedgerCalendar}
         onOpenDayDetail={handleOpenDayLedgerDetail}
@@ -2909,30 +2857,25 @@ export const EnergyMapCalculator = () => {
         onOpenBreakdown={handleOpenBreakdownFromGoalModal}
       />
 
-      <BmrInfoModal
-        isOpen={bmrModal.isOpen}
-        isClosing={bmrModal.isClosing}
+      <InfoModalsLayer
+        modals={{
+          bmr: bmrModal,
+          tef: tefInfoModal,
+          adaptiveThermogenesis: adaptiveThermogenesisInfoModal,
+          rollingEnergyBalance: rollingEnergyBalanceInfoModal,
+          epoc: epocInfoModal,
+          customTdeeModifier: customTdeeModifierInfoModal,
+          neat: neatInfoModal,
+          steps: stepsInfoModal,
+          training: trainingInfoModal,
+          cardio: cardioInfoModal,
+          goal: goalInfoModal,
+          bmi: bmiModal,
+          ffmi: ffmiModal,
+          heartRateZones: heartRateZonesInfoModal,
+        }}
         userData={userData}
         bmr={bmr}
-        onClose={bmrModal.requestClose}
-      />
-
-      <TefInfoModal
-        isOpen={tefInfoModal.isOpen}
-        isClosing={tefInfoModal.isClosing}
-        onClose={tefInfoModal.requestClose}
-      />
-
-      <AdaptiveThermogenesisInfoModal
-        isOpen={adaptiveThermogenesisInfoModal.isOpen}
-        isClosing={adaptiveThermogenesisInfoModal.isClosing}
-        onClose={adaptiveThermogenesisInfoModal.requestClose}
-      />
-
-      <RollingEnergyBalanceInfoModal
-        isOpen={rollingEnergyBalanceInfoModal.isOpen}
-        isClosing={rollingEnergyBalanceInfoModal.isClosing}
-        onClose={rollingEnergyBalanceInfoModal.requestClose}
       />
 
       {(adaptiveThermogenesisModal.isOpen ||
@@ -2962,61 +2905,6 @@ export const EnergyMapCalculator = () => {
           />
         </Suspense>
       )}
-      <EpocInfoModal
-        isOpen={epocInfoModal.isOpen}
-        isClosing={epocInfoModal.isClosing}
-        onClose={epocInfoModal.requestClose}
-      />
-
-      <CustomTdeeModifierInfoModal
-        isOpen={customTdeeModifierInfoModal.isOpen}
-        isClosing={customTdeeModifierInfoModal.isClosing}
-        onClose={customTdeeModifierInfoModal.requestClose}
-      />
-
-      <NeatInfoModal
-        isOpen={neatInfoModal.isOpen}
-        isClosing={neatInfoModal.isClosing}
-        onClose={neatInfoModal.requestClose}
-      />
-
-      <StepsInfoModal
-        isOpen={stepsInfoModal.isOpen}
-        isClosing={stepsInfoModal.isClosing}
-        onClose={stepsInfoModal.requestClose}
-      />
-
-      <TrainingInfoModal
-        isOpen={trainingInfoModal.isOpen}
-        isClosing={trainingInfoModal.isClosing}
-        onClose={trainingInfoModal.requestClose}
-      />
-
-      <CardioInfoModal
-        isOpen={cardioInfoModal.isOpen}
-        isClosing={cardioInfoModal.isClosing}
-        onClose={cardioInfoModal.requestClose}
-      />
-
-      <GoalInfoModal
-        isOpen={goalInfoModal.isOpen}
-        isClosing={goalInfoModal.isClosing}
-        onClose={goalInfoModal.requestClose}
-      />
-
-      <BmiInfoModal
-        isOpen={bmiModal.isOpen}
-        isClosing={bmiModal.isClosing}
-        userData={userData}
-        onClose={bmiModal.requestClose}
-      />
-
-      <FfmiInfoModal
-        isOpen={ffmiModal.isOpen}
-        isClosing={ffmiModal.isClosing}
-        userData={userData}
-        onClose={ffmiModal.requestClose}
-      />
 
       <AgePickerModal
         isOpen={ageModal.isOpen}
@@ -3353,7 +3241,7 @@ export const EnergyMapCalculator = () => {
                       goal: openGoalModal,
                       macroPicker: openMacroPickerModal,
                       heartRateTracker: openHeartRateTracker,
-                      phaseCreation: openPhaseCreationModal,
+                      phaseCreation: phaseCreation.open,
                       notifications: openNotificationsModal,
                       calendar: openTrackerCalendar,
                       mealEntryFlow: startMealEntryFlow,
@@ -3444,12 +3332,6 @@ export const EnergyMapCalculator = () => {
           }
         />
       )}
-
-      <HeartRateZonesInfoModal
-        isOpen={heartRateZonesInfoModal.isOpen}
-        isClosing={heartRateZonesInfoModal.isClosing}
-        onClose={heartRateZonesInfoModal.requestClose}
-      />
 
       <HeartRatePickerModal
         isOpen={maxHeartRatePickerModal.isOpen}
@@ -3708,94 +3590,23 @@ export const EnergyMapCalculator = () => {
         </Suspense>
       )}
 
-      {(phaseCreationModal.isOpen || phaseCreationModal.isClosing) && (
-        <Suspense fallback={null}>
-          <PhaseCreationModal
-            isOpen={phaseCreationModal.isOpen}
-            isClosing={phaseCreationModal.isClosing}
-            phaseName={phaseDraft.name}
-            creationMode={phaseDraft.creationMode}
-            startDate={phaseDraft.startDate}
-            endDate={phaseDraft.endDate}
-            goalType={phaseDraft.goalType}
-            targetWeight={phaseDraft.targetWeight}
-            targetBodyFat={phaseDraft.targetBodyFat}
-            currentWeight={latestWeightEntry?.weight || userData.weight}
-            currentBodyFat={latestBodyFatEntry?.bodyFat ?? null}
-            bodyFatTrackingEnabled={userData.bodyFatTrackingEnabled}
-            onNameChange={(value) => setPhaseDraftField('name', value)}
-            onCreationModeChange={setPhaseCreationMode}
-            onStartDateChange={(value) =>
-              setPhaseDraftField('startDate', value)
-            }
-            onEndDateChange={(value) => setPhaseDraftField('endDate', value)}
-            onGoalTypeChange={(value) => setPhaseDraftField('goalType', value)}
-            onTargetWeightChange={(value) =>
-              setPhaseDraftField('targetWeight', value)
-            }
-            onTargetBodyFatChange={(value) =>
-              setPhaseDraftField('targetBodyFat', value)
-            }
-            onTemplatesClick={() => {
-              templatePickerModal.open();
-            }}
-            onCancel={phaseCreationModal.requestClose}
-            onSave={handlePhaseCreationSave}
-            error={phaseError}
-          />
-        </Suspense>
-      )}
-
-      <TemplatePickerModal
-        isOpen={templatePickerModal.isOpen}
-        isClosing={templatePickerModal.isClosing}
-        selectedMode={phaseDraft.creationMode}
-        onSelectTemplate={(template) => {
-          handleTemplateSelect(template);
-          templatePickerModal.requestClose();
+      <PhaseModalsLayer
+        phaseCreation={phaseCreation}
+        phaseDailyLog={phaseDailyLog}
+        modals={{
+          phaseCreation: phaseCreationModal,
+          templatePicker: templatePickerModal,
+          dailyLog: dailyLogModal,
         }}
-        onClose={templatePickerModal.requestClose}
+        userData={userData}
+        latestWeight={latestWeightEntry?.weight}
+        latestBodyFat={latestBodyFatEntry?.bodyFat}
+        weightEntries={weightEntries}
+        bodyFatEntries={bodyFatEntries}
+        nutritionData={nutritionData}
+        onManageWeight={trackerCrossfade.openWeight}
+        onManageBodyFat={trackerCrossfade.openBodyFat}
       />
-
-      {(dailyLogModal.isOpen || dailyLogModal.isClosing) && (
-        <Suspense fallback={null}>
-          <DailyLogModal
-            isOpen={dailyLogModal.isOpen}
-            isClosing={dailyLogModal.isClosing}
-            mode={dailyLogMode}
-            date={dailyLogDate}
-            weightRef={dailyLogWeightRef}
-            bodyFatRef={dailyLogBodyFatRef}
-            nutritionRef={dailyLogNutritionRef}
-            notes={dailyLogNotes}
-            completed={dailyLogCompleted}
-            availableWeightEntries={weightEntries}
-            availableBodyFatEntries={bodyFatEntries}
-            availableNutritionData={nutritionData}
-            onDateChange={setDailyLogDate}
-            onWeightRefChange={setDailyLogWeightRef}
-            onBodyFatRefChange={setDailyLogBodyFatRef}
-            onNutritionRefChange={setDailyLogNutritionRef}
-            onNotesChange={setDailyLogNotes}
-            onCompletedChange={setDailyLogCompleted}
-            onManageWeightClick={trackerCrossfade.openWeight}
-            onManageBodyFatClick={
-              userData.bodyFatTrackingEnabled
-                ? trackerCrossfade.openBodyFat
-                : undefined
-            }
-            onManageNutritionClick={handleManageDailyLogNutrition}
-            bodyFatTrackingEnabled={userData.bodyFatTrackingEnabled}
-            onCancel={dailyLogModal.requestClose}
-            onSave={handleDailyLogSave}
-            onDelete={
-              dailyLogMode === 'edit' ? handleDailyLogDelete : undefined
-            }
-            error={dailyLogError}
-            isDateLocked={dailyLogDateLocked}
-          />
-        </Suspense>
-      )}
 
       {(calendarModal.isOpen || calendarModal.isClosing) && (
         <Suspense fallback={null}>
