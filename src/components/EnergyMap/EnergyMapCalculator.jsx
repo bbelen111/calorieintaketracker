@@ -86,10 +86,8 @@ import { TimePickerModal } from './modals/pickers/TimePickerModal';
 import { EpocWindowPickerModal } from './modals/pickers/EpocWindowPickerModal';
 import { CustomTdeeModifierPickerModal } from './modals/pickers/CustomTdeeModifierPickerModal';
 import {
-  DEFAULT_CUSTOM_TDEE_MODIFIER_PERCENT,
   MAX_CUSTOM_TDEE_MODIFIER_PERCENT,
   MIN_CUSTOM_TDEE_MODIFIER_PERCENT,
-  clampCustomTdeeModifierPercent,
 } from '../../utils/calculations/customTdeeModifier';
 import { DailyActivityEditorModal } from './modals/forms/DailyActivityEditorModal';
 import { DailyActivityCustomModal } from './modals/forms/DailyActivityCustomModal';
@@ -109,6 +107,7 @@ import { usePhaseDailyLogController } from '../../hooks/usePhaseDailyLogControll
 import { useRestingHeartRateEntry } from '../../hooks/useRestingHeartRateEntry';
 import { useLiveHeartRateFlow } from '../../hooks/useLiveHeartRateFlow';
 import { useCalorieTargetAndBreakdown } from '../../hooks/useCalorieTargetAndBreakdown';
+import { useProfilePickersController } from '../../hooks/useProfilePickersController';
 import { useDatedMetricEntry } from '../../hooks/useDatedMetricEntry';
 import { useTrackerCrossfade } from '../../hooks/useTrackerCrossfade';
 import { NOTIFICATION_ROUTES } from '../../constants/notifications/notificationConfig';
@@ -136,10 +135,6 @@ import { exportPhaseAsCSV, exportPhaseAsJSON } from '../../utils/export';
 import { describeFullExportSummary } from '../../utils/data/fullExport';
 import { normalizeTimeOfDay } from '../../utils/formatting/time';
 import { getTodayDateKey } from '../../utils/data/dateKeys';
-import {
-  normalizeMacroLocks,
-  normalizeMacroRecommendationSplit,
-} from '../../utils/calculations/macroRecommendations';
 import { closeTopmostStackedModal } from '../../utils/visuals/modalStack';
 
 const WeightTrackerModal = lazy(() =>
@@ -522,22 +517,10 @@ export const EnergyMapCalculator = () => {
   const [tempSelectedGoal, setTempSelectedGoal] = useState('maintenance');
   const [goalSwitchUndo, setGoalSwitchUndo] = useState(null);
   const goalSwitchUndoSeqRef = useRef(0);
-  const [tempAge, setTempAge] = useState(userData.age);
-  const [tempHeight, setTempHeight] = useState(userData.height);
   const [tempTimePickerValue, setTempTimePickerValue] = useState('12:00');
   const [timePickerTarget, setTimePickerTarget] = useState(null);
   const [timePickerTitle, setTimePickerTitle] = useState('Select Time');
   const notificationTimePickerCallbackRef = useRef(null);
-  const [tempEpocWindowValue, setTempEpocWindowValue] = useState(
-    userData.epocCarryoverHours ?? 6
-  );
-  const [tempCustomTdeeModifierPercent, setTempCustomTdeeModifierPercent] =
-    useState(() =>
-      clampCustomTdeeModifierPercent(
-        userData.customTdeeModifierPercent,
-        DEFAULT_CUSTOM_TDEE_MODIFIER_PERCENT
-      )
-    );
   const [activityEditorDay, setActivityEditorDay] = useState(null);
   const [dailyNeatOverrideVersion, setDailyNeatOverrideVersion] = useState(0);
   const [customActivityPercent, setCustomActivityPercent] = useState(
@@ -573,13 +556,6 @@ export const EnergyMapCalculator = () => {
 
   // Food entry state
   const [foodMealType, setFoodMealType] = useState('');
-  const [tempMacroRecommendationSplit, setTempMacroRecommendationSplit] =
-    useState(() =>
-      normalizeMacroRecommendationSplit(userData.macroRecommendationSplit)
-    );
-  const [tempMacroLocks, setTempMacroLocks] = useState(() =>
-    normalizeMacroLocks(userData.macroLocks)
-  );
 
   const todayTrainingSessions = useMemo(
     () =>
@@ -645,18 +621,23 @@ export const EnergyMapCalculator = () => {
   const settingsModal = useAnimatedModal();
   const notificationsModal = useAnimatedModal();
   const [settingsPage, setSettingsPage] = useState('home');
+  const { open: openSettingsSheet } = settingsModal;
+  const {
+    open: openNotificationsSheet,
+    requestClose: closeNotificationsSheet,
+  } = notificationsModal;
   const openSettingsModal = useCallback(() => {
     setSettingsPage('home');
-    settingsModal.open();
-  }, [settingsModal.open]);
+    openSettingsSheet();
+  }, [openSettingsSheet]);
   const openNotificationsModal = useCallback(() => {
-    notificationsModal.open();
-  }, [notificationsModal.open]);
+    openNotificationsSheet();
+  }, [openNotificationsSheet]);
   const openNotificationSettingsFromInbox = useCallback(() => {
-    notificationsModal.requestClose();
+    closeNotificationsSheet();
     setSettingsPage('notifications');
-    settingsModal.open();
-  }, [notificationsModal.requestClose, settingsModal.open]);
+    openSettingsSheet();
+  }, [closeNotificationsSheet, openSettingsSheet]);
   const handleSettingsBack = useCallback(() => {
     const parentPage = getSettingsParentPage(settingsPage);
     if (parentPage) {
@@ -666,7 +647,7 @@ export const EnergyMapCalculator = () => {
 
     settingsModal.requestClose();
     return true;
-  }, [settingsModal.requestClose, settingsPage]);
+  }, [settingsModal, settingsPage]);
   const dailyActivityEditorModal = useAnimatedModal();
   const dailyActivityCustomModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
   const dailyNeatOverrideModal = useAnimatedModal();
@@ -1236,14 +1217,6 @@ export const EnergyMapCalculator = () => {
   }, []);
 
   useEffect(() => {
-    setTempAge(userData.age);
-  }, [userData.age]);
-
-  useEffect(() => {
-    setTempHeight(userData.height);
-  }, [userData.height]);
-
-  useEffect(() => {
     if (!durationPickerModal.isOpen) {
       durationPickerOnSaveRef.current = null;
     }
@@ -1637,16 +1610,6 @@ export const EnergyMapCalculator = () => {
     [openGoalSheet, isGoalLockedByActivePhase, selectedGoal]
   );
 
-  const openAgeModal = useCallback(() => {
-    setTempAge(userData.age);
-    ageModal.open();
-  }, [ageModal, userData.age]);
-
-  const openHeightModal = useCallback(() => {
-    setTempHeight(userData.height);
-    heightModal.open();
-  }, [heightModal, userData.height]);
-
   const openDailyActivityEditor = useCallback(
     (dayType) => {
       setActivityEditorDay(dayType);
@@ -2004,17 +1967,43 @@ export const EnergyMapCalculator = () => {
     openCalorieStatsTrackerModal();
   }, [openCalorieStatsTrackerModal]);
 
-  const openStepGoalPicker = useCallback(() => {
-    stepGoalPickerModal.open();
-  }, [stepGoalPickerModal]);
-
-  const handleStepGoalSave = useCallback(
-    (newGoal) => {
-      setStepGoal(newGoal);
-      stepGoalPickerModal.requestClose();
-    },
-    [setStepGoal, stepGoalPickerModal]
-  );
+  const {
+    tempAge,
+    setTempAge,
+    openAgeModal,
+    handleAgeSave,
+    tempHeight,
+    setTempHeight,
+    openHeightModal,
+    handleHeightSave,
+    tempEpocWindowValue,
+    openEpocWindowPickerModal,
+    handleEpocWindowSave,
+    handleEpocWindowCancel,
+    tempCustomTdeeModifierPercent,
+    openCustomTdeeModifierPickerModal,
+    handleCustomTdeeModifierSave,
+    handleCustomTdeeModifierCancel,
+    tempMacroRecommendationSplit,
+    tempMacroLocks,
+    openMacroPickerModal,
+    handleMacroPickerChange,
+    handleMacroLocksChange,
+    handleMacroPickerSave,
+    handleToggleSmartTefLiveTargetMode,
+    openStepGoalPicker,
+    handleStepGoalSave,
+  } = useProfilePickersController({
+    userData,
+    ageModal,
+    heightModal,
+    epocWindowPickerModal,
+    customTdeeModifierPickerModal,
+    macroPickerModal,
+    stepGoalPickerModal,
+    onUserDataChange: handleUserDataChange,
+    onSetStepGoal: setStepGoal,
+  });
 
   // Handle opening manual entry from search modal
   const handleOpenManualEntry = manualFoodEntry.openAdd;
@@ -2038,51 +2027,6 @@ export const EnergyMapCalculator = () => {
     }
     stepRangesModal.open();
   }, [calorieTargetModal, stepRangesModal]);
-
-  const handleMacroPickerChange = useCallback((nextSplit) => {
-    setTempMacroRecommendationSplit(
-      normalizeMacroRecommendationSplit(nextSplit)
-    );
-  }, []);
-
-  const handleMacroLocksChange = useCallback((nextLocks) => {
-    setTempMacroLocks(normalizeMacroLocks(nextLocks));
-  }, []);
-
-  const openMacroPickerModal = useCallback(() => {
-    setTempMacroRecommendationSplit(
-      normalizeMacroRecommendationSplit(userData.macroRecommendationSplit)
-    );
-    setTempMacroLocks(normalizeMacroLocks(userData.macroLocks));
-    macroPickerModal.open();
-  }, [
-    macroPickerModal,
-    userData.macroRecommendationSplit,
-    userData.macroLocks,
-  ]);
-
-  const handleMacroPickerSave = useCallback(
-    (nextSplit) => {
-      const normalized = normalizeMacroRecommendationSplit(nextSplit);
-      setTempMacroRecommendationSplit(normalized);
-      handleUserDataChange('macroRecommendationSplit', normalized);
-      handleUserDataChange('macroLocks', normalizeMacroLocks(tempMacroLocks));
-      macroPickerModal.requestClose();
-    },
-    [handleUserDataChange, macroPickerModal, tempMacroLocks]
-  );
-
-  const handleToggleSmartTefLiveTargetMode = useCallback(
-    (nextEnabled) => {
-      if (nextEnabled) {
-        handleUserDataChange('smartTefQuickEstimatesTargetMode', true);
-        handleUserDataChange('smartTefLiveCardTargetMode', true);
-      } else {
-        handleUserDataChange('smartTefLiveCardTargetMode', false);
-      }
-    },
-    [handleUserDataChange]
-  );
 
   const handleGoalSave = useCallback(() => {
     if (isGoalLockedByActivePhase) {
@@ -2141,26 +2085,6 @@ export const EnergyMapCalculator = () => {
       ? goalSwitchUndo
       : null;
 
-  const handleAgeSave = useCallback(
-    (value) => {
-      // Accept value from picker or fallback to temp state
-      const age = value ?? tempAge;
-      handleUserDataChange('age', age);
-      ageModal.requestClose();
-    },
-    [ageModal, handleUserDataChange, tempAge]
-  );
-
-  const handleHeightSave = useCallback(
-    (value) => {
-      // Accept value from picker or fallback to temp state
-      const height = value ?? tempHeight;
-      handleUserDataChange('height', height);
-      heightModal.requestClose();
-    },
-    [handleUserDataChange, heightModal, tempHeight]
-  );
-
   const handleTimePickerSave = useCallback(
     (value) => {
       const normalizedValue = normalizeTimeOfDay(value, '12:00');
@@ -2213,60 +2137,6 @@ export const EnergyMapCalculator = () => {
     },
     [timePickerModal]
   );
-
-  const handleEpocWindowSave = useCallback(
-    (value) => {
-      const clamped = Math.min(Math.max(Math.round(value), 1), 24);
-      handleUserDataChange('epocCarryoverHours', clamped);
-      epocWindowPickerModal.requestClose();
-    },
-    [epocWindowPickerModal, handleUserDataChange]
-  );
-
-  const handleEpocWindowCancel = useCallback(() => {
-    setTimeout(() => {
-      setTempEpocWindowValue(userData.epocCarryoverHours ?? 6);
-    }, MODAL_CLOSE_DELAY);
-    epocWindowPickerModal.requestClose();
-  }, [epocWindowPickerModal, userData.epocCarryoverHours]);
-  const openEpocWindowPickerModal = useCallback(() => {
-    setTempEpocWindowValue(userData.epocCarryoverHours ?? 6);
-    epocWindowPickerModal.open();
-  }, [epocWindowPickerModal, userData.epocCarryoverHours]);
-
-  const handleCustomTdeeModifierSave = useCallback(
-    (value) => {
-      const clamped = clampCustomTdeeModifierPercent(
-        value,
-        DEFAULT_CUSTOM_TDEE_MODIFIER_PERCENT
-      );
-      handleUserDataChange('customTdeeModifierPercent', clamped);
-      customTdeeModifierPickerModal.requestClose();
-    },
-    [customTdeeModifierPickerModal, handleUserDataChange]
-  );
-
-  const handleCustomTdeeModifierCancel = useCallback(() => {
-    setTimeout(() => {
-      setTempCustomTdeeModifierPercent(
-        clampCustomTdeeModifierPercent(
-          userData.customTdeeModifierPercent,
-          DEFAULT_CUSTOM_TDEE_MODIFIER_PERCENT
-        )
-      );
-    }, MODAL_CLOSE_DELAY);
-    customTdeeModifierPickerModal.requestClose();
-  }, [customTdeeModifierPickerModal, userData.customTdeeModifierPercent]);
-
-  const openCustomTdeeModifierPickerModal = useCallback(() => {
-    setTempCustomTdeeModifierPercent(
-      clampCustomTdeeModifierPercent(
-        userData.customTdeeModifierPercent,
-        DEFAULT_CUSTOM_TDEE_MODIFIER_PERCENT
-      )
-    );
-    customTdeeModifierPickerModal.open();
-  }, [customTdeeModifierPickerModal, userData.customTdeeModifierPercent]);
 
   const handleDurationPickerCancel = useCallback(() => {
     durationPickerOnSaveRef.current = null;
