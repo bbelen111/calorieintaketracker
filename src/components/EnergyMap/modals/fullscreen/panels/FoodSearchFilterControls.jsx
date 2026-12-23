@@ -49,7 +49,7 @@ export const FoodSearchFilterControls = ({
   }
 
   return (
-    <div className="px-4 mt-3 flex items-center justify-between">
+    <div className="px-4 mt-2 flex items-center justify-between">
       <p className="text-muted text-sm">
         {viewMode === 'favourites' ? (
           <>

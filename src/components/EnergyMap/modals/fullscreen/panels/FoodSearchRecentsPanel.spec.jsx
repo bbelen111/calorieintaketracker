@@ -83,8 +83,10 @@ describe('FoodSearchRecentsPanel', () => {
     expect(screen.getByText('2 recent foods')).toBeInTheDocument();
     const [first, second] = rows();
     expect(first).toHaveTextContent('Egg omelette');
-    expect(first).toHaveTextContent('170g · Lunch · Today');
-    expect(first).toHaveTextContent('245 kcal');
+    expect(first).toHaveTextContent('Lunch · Today');
+    expect(first).toHaveTextContent('170g · logged');
+    expect(first).toHaveTextContent('245');
+    expect(first).toHaveTextContent('kcal');
     expect(first).toHaveTextContent('AI');
     expect(second).toHaveTextContent('Home soup');
     expect(second).toHaveTextContent('Manual');

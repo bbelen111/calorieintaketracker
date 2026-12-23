@@ -17,12 +17,8 @@ import {
 const STAGGER_EASE = [0.32, 0.72, 0, 1];
 const getRowDelay = (index) => Math.min(index * 0.018, 0.12);
 
-const describeLastLog = ({ entry, mealType, dateKey }, foodUnit) =>
-  [
-    entry.grams > 0 ? foodUnit.format(entry.grams, { space: false }) : null,
-    getMealTypeById(mealType).label,
-    formatRecentDayLabel(dateKey),
-  ]
+const describeLastLog = ({ mealType, dateKey }) =>
+  [getMealTypeById(mealType).label, formatRecentDayLabel(dateKey)]
     .filter(Boolean)
     .join(' · ');
 
@@ -60,7 +56,7 @@ export const FoodSearchRecentsPanel = ({
 
   return (
     <>
-      <div className="px-4 mt-3">
+      <div className="px-4 mt-2">
         <div className="relative flex items-center">
           <Search
             className="absolute left-3 text-muted shrink-0 pointer-events-none"
@@ -86,11 +82,11 @@ export const FoodSearchRecentsPanel = ({
         </div>
       </div>
 
-      <p className="px-4 mt-3 text-muted text-sm">
+      <p className="px-4 mt-2 text-muted text-sm">
         {matches.length} recent {matches.length === 1 ? 'food' : 'foods'}
       </p>
 
-      <div className="flex-1 min-h-0 px-4 py-4">
+      <div className="flex-1 min-h-0 px-4 pt-2 pb-4">
         <div className="h-full overflow-y-auto overflow-x-hidden touch-action-pan-y space-y-2">
           {matches.length === 0 && (
             <p className="text-center text-muted text-sm py-10">
@@ -119,33 +115,56 @@ export const FoodSearchRecentsPanel = ({
                 <button
                   type="button"
                   onClick={() => onSelectRecent?.(entry)}
-                  className="w-full text-left p-4 rounded-xl border border-border bg-surface-highlight transition-all md:hover:border-accent-blue/40 pressable-card focus-ring"
+                  className="w-full text-left p-3 rounded-xl border border-border bg-surface-highlight transition-colors active:scale-[0.99] md:hover:border-accent-blue/40 pressable-card focus-ring"
                 >
-                  <p className="font-semibold text-sm leading-tight text-foreground truncate">
-                    {formatFoodDisplayName({
-                      name: entry.name || 'Unnamed Food',
-                      brand: entry.brand,
-                    })}
-                  </p>
-                  <FoodTagBadges
-                    food={toRecentDisplayFood(entry)}
-                    className="mt-1"
-                    portionText={describeLastLog(recent, foodUnit)}
-                  />
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex-1 min-w-0">
+                      <h4 className="font-semibold text-sm text-foreground truncate">
+                        {formatFoodDisplayName({
+                          name: entry.name || 'Unnamed Food',
+                          brand: entry.brand,
+                        })}
+                      </h4>
+                      <FoodTagBadges
+                        food={toRecentDisplayFood(entry)}
+                        className="mt-1"
+                        portionText={describeLastLog(recent)}
+                      />
+                    </div>
 
-                  <div className="flex items-center gap-3 mt-2 text-xs">
-                    <span className="text-accent-green font-medium">
-                      {energy.compact(entry.calories || 0)} {energy.unit}
-                    </span>
-                    <span className="text-accent-red font-medium">
-                      {formatOne(entry.protein || 0)}g P
-                    </span>
-                    <span className="text-accent-teal font-medium">
-                      {formatOne(entry.carbs || 0)}g C
-                    </span>
-                    <span className="text-accent-yellow font-medium">
-                      {formatOne(entry.fats || 0)}g F
-                    </span>
+                    <div className="flex flex-col items-end gap-1 shrink-0">
+                      <span className="text-muted text-[10px] font-medium whitespace-nowrap">
+                        {entry.grams > 0
+                          ? `${foodUnit.format(entry.grams, { space: false })} · logged`
+                          : 'logged'}
+                      </span>
+                      <div className="flex items-center gap-3 text-xs">
+                        <div className="text-center">
+                          <p className="text-accent-emerald font-bold">
+                            {energy.compact(entry.calories || 0)}
+                          </p>
+                          <p className="text-muted">{energy.unit}</p>
+                        </div>
+                        <div className="text-center">
+                          <p className="text-accent-red font-bold">
+                            {formatOne(entry.protein || 0)}g
+                          </p>
+                          <p className="text-muted">prot</p>
+                        </div>
+                        <div className="text-center">
+                          <p className="text-accent-teal font-bold">
+                            {formatOne(entry.carbs || 0)}g
+                          </p>
+                          <p className="text-muted">carb</p>
+                        </div>
+                        <div className="text-center">
+                          <p className="text-accent-yellow font-bold">
+                            {formatOne(entry.fats || 0)}g
+                          </p>
+                          <p className="text-muted">fat</p>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </button>
               </motion.div>

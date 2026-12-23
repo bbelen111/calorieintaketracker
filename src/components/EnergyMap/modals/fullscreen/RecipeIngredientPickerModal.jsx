@@ -455,7 +455,7 @@ export const RecipeIngredientPickerModal = ({
             getSortLabel={() => browser.sortLabel}
           />
 
-          <div className="relative min-h-0 flex-1 px-4 py-4">
+          <div className="relative min-h-0 flex-1 px-4 pb-4">
             <div className="h-full touch-action-pan-y space-y-2 overflow-y-auto overflow-x-hidden">
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div

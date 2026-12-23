@@ -3527,10 +3527,10 @@ export const FoodSearchModal = ({
                     aria-label="Search"
                     whileTap={{ scale: 0.98 }}
                     whileHover={{ y: -1 }}
-                    className={`relative flex items-center gap-2 px-3 py-2 text-sm font-semibold transition-all whitespace-nowrap ${
+                    className={`relative flex items-center gap-2 px-3 py-2 text-sm font-semibold transition-all whitespace-nowrap border rounded-full ${
                       isSearchAddExpanded
-                        ? 'text-primary-foreground border-2 border-[rgb(var(--action-border)/0.7)] rounded-full bg-primary'
-                        : 'text-primary-foreground/80 md:hover:text-primary-foreground'
+                        ? 'text-primary-foreground border-[rgb(var(--action-border)/0.7)] bg-primary'
+                        : 'text-primary-foreground/80 border-transparent md:hover:text-primary-foreground'
                     }`}
                   >
                     <Search size={16} />
@@ -3961,7 +3961,7 @@ export const FoodSearchModal = ({
               />
 
               {/* Search Results */}
-              <div className="flex-1 min-h-0 px-4 py-4 relative">
+              <div className="flex-1 min-h-0 px-4 pb-4 relative">
                 {/* One-time pin helper. Flex centering (not translate) because
                     Motion owns the inner element's transform; pointer-
                     transparent so it never eats a press on the list. */}
