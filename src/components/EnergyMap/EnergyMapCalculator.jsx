@@ -33,13 +33,6 @@ import { useFoodCatalogWarmUp } from '../../hooks/useFoodCatalogWarmUp';
 import { HealthConnectStatus } from '../../constants/health/healthSources.js';
 import { isHeartRateTrackingEnabled } from '../../constants/health/heartRate.js';
 import {
-  STEP_SOURCES,
-  calculateStepAverages,
-  normalizeCalorieTargetSelection,
-  resolveClosestStepRange,
-  resolveStepInputForDate,
-} from '../../utils/calculations/steps';
-import {
   getSettingsParentPage,
   SETTINGS_HOME_PAGE,
 } from '../../utils/settings/settingsNavigation';
@@ -115,6 +108,7 @@ import { usePhaseCreationController } from '../../hooks/usePhaseCreationControll
 import { usePhaseDailyLogController } from '../../hooks/usePhaseDailyLogController';
 import { useRestingHeartRateEntry } from '../../hooks/useRestingHeartRateEntry';
 import { useLiveHeartRateFlow } from '../../hooks/useLiveHeartRateFlow';
+import { useCalorieTargetAndBreakdown } from '../../hooks/useCalorieTargetAndBreakdown';
 import { useDatedMetricEntry } from '../../hooks/useDatedMetricEntry';
 import { useTrackerCrossfade } from '../../hooks/useTrackerCrossfade';
 import { NOTIFICATION_ROUTES } from '../../constants/notifications/notificationConfig';
@@ -140,9 +134,6 @@ import { clampBodyFat, formatBodyFat } from '../../utils/measurements/bodyFat';
 import { normalizeCalendarViewTab } from '../../utils/visuals/calendarList';
 import { exportPhaseAsCSV, exportPhaseAsJSON } from '../../utils/export';
 import { describeFullExportSummary } from '../../utils/data/fullExport';
-import { getNutritionTotalsForDate } from '../../utils/phases/phases';
-import { resolveSnapshotBreakdownContexts } from '../../utils/calculations/dailySnapshots';
-import { resolveDayCalorieTarget } from '../../utils/calculations/dayLedgerPresentation';
 import { normalizeTimeOfDay } from '../../utils/formatting/time';
 import { getTodayDateKey } from '../../utils/data/dateKeys';
 import {
@@ -547,8 +538,6 @@ export const EnergyMapCalculator = () => {
         DEFAULT_CUSTOM_TDEE_MODIFIER_PERCENT
       )
     );
-  const [selectedBreakdownRequest, setSelectedBreakdownRequest] =
-    useState(null);
   const [activityEditorDay, setActivityEditorDay] = useState(null);
   const [dailyNeatOverrideVersion, setDailyNeatOverrideVersion] = useState(0);
   const [customActivityPercent, setCustomActivityPercent] = useState(
@@ -1929,715 +1918,58 @@ export const EnergyMapCalculator = () => {
     ]
   );
 
-  const macroTotalsByDate = useMemo(
-    () => ({
-      today: getNutritionTotalsForDate(nutritionData, todayDateKey),
-      trackerSelected: getNutritionTotalsForDate(
-        nutritionData,
-        trackerSelectedDate
-      ),
-    }),
-    [nutritionData, todayDateKey, trackerSelectedDate]
-  );
-
-  const useTargetModeForQuickEstimates =
-    userData.smartTefQuickEstimatesTargetMode ?? true;
-  const useTargetModeForLiveCard =
-    useTargetModeForQuickEstimates &&
-    (userData.smartTefLiveCardTargetMode ?? false);
-
-  const quickEstimateTefContext = useMemo(
-    () =>
-      useTargetModeForQuickEstimates
-        ? { mode: 'target' }
-        : {
-            mode: 'dynamic',
-            totals: macroTotalsByDate.today,
-          },
-    [macroTotalsByDate.today, useTargetModeForQuickEstimates]
-  );
-
-  const liveCardTefContext = useMemo(
-    () =>
-      useTargetModeForLiveCard
-        ? { mode: 'target' }
-        : {
-            mode: 'dynamic',
-            totals: macroTotalsByDate.today,
-          },
-    [macroTotalsByDate.today, useTargetModeForLiveCard]
-  );
-
-  const defaultAdaptiveThermogenesisMode = useMemo(() => {
-    if (!userData.adaptiveThermogenesisEnabled) {
-      return 'off';
-    }
-
-    return userData.adaptiveThermogenesisSmartMode ? 'smart' : 'crude';
-  }, [
-    userData.adaptiveThermogenesisEnabled,
-    userData.adaptiveThermogenesisSmartMode,
-  ]);
-
-  const defaultCustomTdeeModifierContext = useMemo(() => {
-    const enabled = Boolean(userData.customTdeeModifierEnabled);
-    const percent = enabled
-      ? clampCustomTdeeModifierPercent(
-          userData.customTdeeModifierPercent,
-          DEFAULT_CUSTOM_TDEE_MODIFIER_PERCENT
-        )
-      : 0;
-    return { enabled, percent };
-  }, [userData.customTdeeModifierEnabled, userData.customTdeeModifierPercent]);
-
-  const openCalorieBreakdown = useCallback(
-    (requestOrSteps) => {
-      const normalizedRequest =
-        requestOrSteps && typeof requestOrSteps === 'object'
-          ? {
-              ...requestOrSteps,
-              tefContext: requestOrSteps.tefContext ?? quickEstimateTefContext,
-              adaptiveThermogenesisContext:
-                requestOrSteps.adaptiveThermogenesisContext ?? {
-                  mode: defaultAdaptiveThermogenesisMode,
-                },
-            }
-          : {
-              steps: requestOrSteps,
-              stepMetrics:
-                typeof requestOrSteps === 'string' ? null : undefined,
-              ...(typeof requestOrSteps === 'string'
-                ? {
-                    stepSource: 'estimate',
-                    stepSourceLabel: `${requestOrSteps} steps`,
-                  }
-                : {}),
-              tefContext: quickEstimateTefContext,
-              adaptiveThermogenesisContext: {
-                mode: defaultAdaptiveThermogenesisMode,
-              },
-            };
-
-      setSelectedBreakdownRequest(normalizedRequest);
-      calorieBreakdownModal.open();
-    },
-    [
-      calorieBreakdownModal,
-      defaultAdaptiveThermogenesisMode,
-      quickEstimateTefContext,
-    ]
-  );
-
-  const openTodayCalorieBreakdown = useCallback(() => {
-    const todayKey = getTodayDateKey();
-    const stepInput = resolveStepInputForDate({
-      dateKey: todayKey,
-      todayKey,
-      userData,
-    });
-    openCalorieBreakdown({
-      steps: stepInput.steps,
-      stepMetrics:
-        stepInput.stepSource === STEP_SOURCES.CALORIE_TARGET
-          ? null
-          : {
-              distanceMeters:
-                stepInput.stepMetrics?.distanceMeters ??
-                healthConnect.distanceMeters ??
-                null,
-              flightsClimbed:
-                stepInput.stepMetrics?.flightsClimbed ??
-                healthConnect.flightsClimbed ??
-                null,
-            },
-      stepSource: stepInput.stepSource,
-      stepSourceLabel: stepInput.stepSourceLabel,
-      isToday: true,
-    });
-  }, [
-    healthConnect.distanceMeters,
-    healthConnect.flightsClimbed,
-    openCalorieBreakdown,
-    userData,
-  ]);
-
-  // Open the calorie breakdown recomputed for a historical ledger day:
-  // that date's steps/sessions/nutrition totals with current formulas.
-  // The store action applies date-scoped NEAT overrides via options.dateKey.
-  const handleOpenDayLedgerBreakdown = useCallback(
-    (dateKey) => {
-      const normalized = normalizeDateKey(dateKey);
-      const snapshot = normalized
-        ? userData.dailySnapshots?.[normalized]
-        : null;
-      if (!normalized || !snapshot) {
-        return;
-      }
-      const totals = getNutritionTotalsForDate(nutritionData, normalized);
-      // Recompute with the modes the snapshot was RECORDED with (target TEF for
-      // non-logging users), not today's settings — otherwise toggling Smart TEF
-      // or Adaptive Thermogenesis silently rewrites a historical breakdown.
-      const {
-        tefContext,
-        adaptiveThermogenesisContext,
-        customTdeeModifierContext,
-      } = resolveSnapshotBreakdownContexts(snapshot, {
-        nutritionTotals: totals,
-      });
-      if (snapshot.stepSource === STEP_SOURCES.CALORIE_TARGET) {
-        openCalorieBreakdown({
-          steps: Math.max(0, Math.round(Number(snapshot.stepCount) || 0)),
-          stepMetrics: null,
-          stepSource: STEP_SOURCES.CALORIE_TARGET,
-          stepSourceLabel: snapshot.stepSourceLabel ?? null,
-          tefContext,
-          adaptiveThermogenesisContext,
-          customTdeeModifierContext,
-          dateKey: normalized,
-        });
-        return;
-      }
-      const stepEntry = (userData.stepEntries ?? []).find(
-        (entry) => entry?.date === normalized
-      );
-      openCalorieBreakdown({
-        steps: Number(stepEntry?.steps) || 0,
-        stepMetrics: {
-          distanceMeters: stepEntry?.distanceMeters ?? null,
-          flightsClimbed: stepEntry?.flightsClimbed ?? null,
-        },
-        stepSource: STEP_SOURCES.TRACKED,
-        stepSourceLabel: null,
-        tefContext,
-        adaptiveThermogenesisContext,
-        customTdeeModifierContext,
-        dateKey: normalized,
-      });
-    },
-    [nutritionData, openCalorieBreakdown, userData]
-  );
-
-  const closeCalorieBreakdown = useCallback(() => {
-    calorieBreakdownModal.requestClose();
-    setTimeout(() => {
-      setSelectedBreakdownRequest(null);
-    }, MODAL_CLOSE_DELAY);
-  }, [calorieBreakdownModal]);
-
-  // Historical-day breakdown support: when a ledger day requests the
-  // breakdown, resolve that day's training flag and its recorded goal, and
-  // pass the date through so date-scoped NEAT/TEF inputs apply to that day.
-  const breakdownRequestDateKey = normalizeDateKey(
-    selectedBreakdownRequest?.dateKey ?? null
-  );
-  const isHistoricalBreakdownRequest = Boolean(breakdownRequestDateKey);
-  const historicalSnapshotGoalRaw = isHistoricalBreakdownRequest
-    ? userData.dailySnapshots?.[breakdownRequestDateKey]?.goalAtSnapshot
-    : null;
-  const historicalSnapshotGoal =
-    historicalSnapshotGoalRaw && goals[historicalSnapshotGoalRaw]
-      ? historicalSnapshotGoalRaw
-      : 'maintenance';
-  const historicalBreakdownIsTrainingDay = isHistoricalBreakdownRequest
-    ? (trainingSessions ?? []).some(
-        (session) => normalizeDateKey(session?.date) === breakdownRequestDateKey
-      )
-    : false;
-
-  const targetCalcDeps = useMemo(
-    () => ({
-      userData,
-      bmr,
-      cardioTypes,
-      trainingTypes,
-      heartRateProfile,
-      isGoalLockedByActivePhase,
-      activePhaseId,
-      todayDateKey,
-    }),
-    [
-      userData,
-      bmr,
-      cardioTypes,
-      trainingTypes,
-      heartRateProfile,
-      isGoalLockedByActivePhase,
-      activePhaseId,
-      todayDateKey,
-    ]
-  );
-
-  const runCalculateTargetForGoal = useCallback(
-    (steps, isTrainingDay, goalKey, options) =>
-      calculateTargetForGoal(steps, isTrainingDay, goalKey, options),
-    // targetCalcDeps carries reactive store state read inside calculateTargetForGoal via get().
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [calculateTargetForGoal, targetCalcDeps]
-  );
-
-  const selectedRangeData = useMemo(() => {
-    const selectedSteps = selectedBreakdownRequest?.steps;
-    if (selectedSteps === null || selectedSteps === undefined) {
-      return null;
-    }
-
-    return runCalculateTargetForGoal(
-      selectedSteps,
-      isHistoricalBreakdownRequest
-        ? historicalBreakdownIsTrainingDay
-        : selectedDay === 'training',
-      isHistoricalBreakdownRequest ? historicalSnapshotGoal : selectedGoal,
-      {
-        stepMetrics: selectedBreakdownRequest?.stepMetrics,
-        tefContext: selectedBreakdownRequest?.tefContext,
-        adaptiveThermogenesisContext:
-          selectedBreakdownRequest?.adaptiveThermogenesisContext,
-        customTdeeModifierContext:
-          selectedBreakdownRequest?.customTdeeModifierContext ??
-          defaultCustomTdeeModifierContext,
-        ...(isHistoricalBreakdownRequest
-          ? { dateKey: breakdownRequestDateKey }
-          : {}),
-      }
-    );
-  }, [
-    breakdownRequestDateKey,
-    runCalculateTargetForGoal,
-    defaultCustomTdeeModifierContext,
-    historicalBreakdownIsTrainingDay,
-    historicalSnapshotGoal,
-    isHistoricalBreakdownRequest,
+  const {
     selectedBreakdownRequest,
-    selectedDay,
-    selectedGoal,
-  ]);
-
-  const getRangeDetails = useCallback(
-    (steps) =>
-      runCalculateTargetForGoal(
-        steps,
-        selectedDay === 'training',
-        selectedGoal,
-        {
-          stepMetrics: null,
-          tefContext: quickEstimateTefContext,
-          adaptiveThermogenesisContext: {
-            mode: defaultAdaptiveThermogenesisMode,
-          },
-          customTdeeModifierContext: defaultCustomTdeeModifierContext,
-        }
-      ),
-    [
-      runCalculateTargetForGoal,
-      defaultAdaptiveThermogenesisMode,
-      defaultCustomTdeeModifierContext,
-      quickEstimateTefContext,
-      selectedDay,
-      selectedGoal,
-    ]
-  );
-
-  const isSelectedRange = useCallback(
-    (range) =>
-      calorieBreakdownModal.isOpen &&
-      selectedBreakdownRequest?.steps === range &&
-      (selectedBreakdownRequest?.tefContext?.mode ??
-        quickEstimateTefContext.mode) === quickEstimateTefContext.mode,
-    [
-      calorieBreakdownModal.isOpen,
-      quickEstimateTefContext.mode,
-      selectedBreakdownRequest,
-    ]
-  );
-
-  // Live step data from Health Connect
-  const liveStepData = useMemo(() => {
-    if (
-      healthConnect.status !== HealthConnectStatus.CONNECTED ||
-      healthConnect.steps === null
-    ) {
-      return null;
-    }
-
-    const stepCount = healthConnect.steps;
-    const distanceMeters = healthConnect.distanceMeters ?? null;
-    const flightsClimbed = healthConnect.flightsClimbed ?? null;
-    const tefContext = liveCardTefContext;
-    const details = runCalculateTargetForGoal(
-      stepCount, // Pass raw step count instead of range string
-      selectedDay === 'training',
-      selectedGoal,
-      {
-        stepMetrics: { distanceMeters, flightsClimbed },
-        tefContext,
-        adaptiveThermogenesisContext: {
-          mode: defaultAdaptiveThermogenesisMode,
-        },
-        customTdeeModifierContext: defaultCustomTdeeModifierContext,
-      }
-    );
-
-    return {
-      stepCount,
-      distanceMeters,
-      flightsClimbed,
-      breakdown: details.breakdown,
-      targetCalories: details.targetCalories,
-      difference: details.difference,
-      lastSynced: healthConnect.lastSynced,
-      tefContext,
-    };
-  }, [
-    healthConnect.status,
-    healthConnect.steps,
-    healthConnect.distanceMeters,
-    healthConnect.flightsClimbed,
-    healthConnect.lastSynced,
-    runCalculateTargetForGoal,
+    breakdownRequestDateKey,
+    isHistoricalBreakdownRequest,
+    historicalSnapshotGoal,
+    historicalBreakdownIsTrainingDay,
+    quickEstimateTefContext,
     defaultAdaptiveThermogenesisMode,
     defaultCustomTdeeModifierContext,
-    liveCardTefContext,
-    selectedDay,
-    selectedGoal,
-  ]);
-
-  const normalizedStepRanges = useMemo(
-    () => (Array.isArray(userData.stepRanges) ? userData.stepRanges : []),
-    [userData.stepRanges]
-  );
-
-  const calorieTargetSelection = useMemo(
-    () => normalizeCalorieTargetSelection(userData.calorieTargetSelection),
-    [userData.calorieTargetSelection]
-  );
-  const selectedCalorieTargetType = calorieTargetSelection.type;
-  const trackerStepRange = calorieTargetSelection.stepRange;
-  const selectedAverageStepWindow = calorieTargetSelection.averageWindow;
-
-  const effectiveTrackerStepRange = useMemo(
-    () => resolveClosestStepRange(normalizedStepRanges, trackerStepRange),
-    [normalizedStepRanges, trackerStepRange]
-  );
-
-  const averageStepTargets = useMemo(() => {
-    const averages = calculateStepAverages(stepEntries, todayDateKey);
-    return averages.map((entry) => {
-      const details = getRangeDetails(entry.averageSteps);
-      return {
-        id: `average_steps:${entry.windowKey}`,
-        key: `average_steps:${entry.windowKey}`,
-        type: 'average_steps',
-        windowKey: entry.windowKey,
-        badge: entry.windowKey,
-        dayCount: entry.dayCount,
-        label: 'Average Steps',
-        steps: entry.averageSteps,
-        targetCalories: details?.targetCalories ?? 0,
-        tdee: details?.breakdown?.total ?? 0,
-        difference: details?.difference ?? 0,
-      };
-    });
-  }, [getRangeDetails, stepEntries, todayDateKey]);
-
-  const dailyStepTarget = useMemo(() => {
-    const numericGoal = Math.round(Number(stepGoal));
-    if (!Number.isFinite(numericGoal) || numericGoal <= 0) {
-      return null;
-    }
-    const details = getRangeDetails(numericGoal);
-    return {
-      id: 'step_goal',
-      key: 'step_goal',
-      type: 'step_goal',
-      label: 'Daily Step Target',
-      steps: numericGoal,
-      targetCalories: details?.targetCalories ?? 0,
-      tdee: details?.breakdown?.total ?? 0,
-      difference: details?.difference ?? 0,
-    };
-  }, [getRangeDetails, stepGoal]);
-
-  const activeAverageStepTarget = useMemo(() => {
-    if (selectedCalorieTargetType !== 'average_steps') {
-      return null;
-    }
-    return (
-      averageStepTargets.find(
-        (item) => item.windowKey === selectedAverageStepWindow
-      ) ??
-      averageStepTargets[0] ??
-      null
-    );
-  }, [
-    averageStepTargets,
-    selectedAverageStepWindow,
-    selectedCalorieTargetType,
-  ]);
-
-  const effectiveCalorieTargetType =
-    selectedCalorieTargetType === 'live_steps' && liveStepData
-      ? 'live_steps'
-      : selectedCalorieTargetType === 'step_goal' && dailyStepTarget
-        ? 'step_goal'
-        : selectedCalorieTargetType === 'average_steps' &&
-            activeAverageStepTarget
-          ? 'average_steps'
-          : 'step_range';
-
-  const trackerRangeData = useMemo(() => {
-    if (!effectiveTrackerStepRange) {
-      return null;
-    }
-
-    return getRangeDetails(effectiveTrackerStepRange);
-  }, [getRangeDetails, effectiveTrackerStepRange]);
-
-  const selectedCalorieTargetData = useMemo(() => {
-    if (selectedCalorieTargetType === 'live_steps' && liveStepData) {
-      return {
-        type: 'live_steps',
-        id: 'live_steps',
-        key: 'live_steps',
-        steps: liveStepData.stepCount,
-        label: `${liveStepData.stepCount.toLocaleString()} live steps`,
-        targetCalories: liveStepData.targetCalories,
-        tdee: liveStepData.breakdown?.total ?? null,
-      };
-    }
-
-    if (selectedCalorieTargetType === 'step_goal' && dailyStepTarget) {
-      return {
-        type: 'step_goal',
-        id: dailyStepTarget.id,
-        key: dailyStepTarget.key,
-        steps: dailyStepTarget.steps,
-        label: `${dailyStepTarget.steps.toLocaleString()} steps · daily target`,
-        targetCalories: dailyStepTarget.targetCalories,
-        tdee: dailyStepTarget.tdee ?? null,
-      };
-    }
-
-    if (
-      selectedCalorieTargetType === 'average_steps' &&
-      activeAverageStepTarget
-    ) {
-      return {
-        type: 'average_steps',
-        id: activeAverageStepTarget.id,
-        key: activeAverageStepTarget.key,
-        windowKey: activeAverageStepTarget.windowKey,
-        steps: activeAverageStepTarget.steps,
-        label: `${activeAverageStepTarget.steps.toLocaleString()} steps · ${activeAverageStepTarget.windowKey} avg`,
-        targetCalories: activeAverageStepTarget.targetCalories,
-        tdee: activeAverageStepTarget.tdee ?? null,
-      };
-    }
-
-    if (!effectiveTrackerStepRange || !trackerRangeData) {
-      return {
-        type: 'step_range',
-        id: effectiveTrackerStepRange
-          ? `step_range:${effectiveTrackerStepRange}`
-          : null,
-        key: effectiveTrackerStepRange
-          ? `step_range:${effectiveTrackerStepRange}`
-          : null,
-        steps: effectiveTrackerStepRange,
-        label: effectiveTrackerStepRange
-          ? `${effectiveTrackerStepRange} steps`
-          : 'No target',
-        targetCalories: 2500,
-        tdee: null,
-      };
-    }
-
-    return {
-      type: 'step_range',
-      id: `step_range:${effectiveTrackerStepRange}`,
-      key: `step_range:${effectiveTrackerStepRange}`,
-      steps: effectiveTrackerStepRange,
-      label: `${effectiveTrackerStepRange} steps`,
-      targetCalories: trackerRangeData.targetCalories ?? 2500,
-      tdee: trackerRangeData.breakdown?.total ?? null,
-    };
-  }, [
-    activeAverageStepTarget,
-    dailyStepTarget,
+    selectedRangeData,
+    isSelectedRange,
+    liveStepData,
     effectiveTrackerStepRange,
-    liveStepData,
-    selectedCalorieTargetType,
-    trackerRangeData,
-  ]);
-
-  // Opens the calorie breakdown for the exact target displayed on the Home
-  // "Your Goal" tile (live steps with Health Connect metrics, or the chosen
-  // step goal / average / step range).
-  const openGoalCalorieBreakdown = useCallback(() => {
-    if (selectedCalorieTargetData?.type === 'live_steps' && liveStepData) {
-      openCalorieBreakdown({
-        steps: liveStepData.stepCount,
-        stepMetrics: {
-          distanceMeters: liveStepData.distanceMeters,
-          flightsClimbed: liveStepData.flightsClimbed,
-        },
-        stepSource: STEP_SOURCES.TRACKED,
-        stepSourceLabel: null,
-        tefContext: liveStepData.tefContext,
-        isToday: true,
-      });
-      return;
-    }
-
-    if (
-      selectedCalorieTargetData?.steps !== null &&
-      selectedCalorieTargetData?.steps !== undefined
-    ) {
-      const targetType = selectedCalorieTargetData.type;
-      const stepSourceLabel =
-        targetType === 'step_goal'
-          ? 'Daily Step Target'
-          : targetType === 'average_steps'
-            ? selectedCalorieTargetData.windowKey
-              ? `${selectedCalorieTargetData.windowKey} avg`
-              : 'Avg steps'
-            : `${selectedCalorieTargetData.steps} steps`;
-      openCalorieBreakdown({
-        steps: selectedCalorieTargetData.steps,
-        stepMetrics: null,
-        stepSource: STEP_SOURCES.CALORIE_TARGET,
-        stepSourceLabel,
-        tefContext: quickEstimateTefContext,
-        isToday: true,
-      });
-      return;
-    }
-
-    openTodayCalorieBreakdown();
-  }, [
-    liveStepData,
+    effectiveCalorieTargetType,
+    selectedCalorieTargetData,
+    trackerDayCalorieTarget,
+    todayTrackedSteps,
+    stepRangeDetailsBySteps,
+    calorieTargetOptions,
     openCalorieBreakdown,
     openTodayCalorieBreakdown,
-    quickEstimateTefContext,
-    selectedCalorieTargetData,
-  ]);
-
-  const handleOpenBreakdownFromGoalModal = useCallback(() => {
-    if (calorieBreakdownModal.isOpen && !calorieBreakdownModal.isClosing) {
-      goalModal.requestClose();
-      return;
-    }
-    openGoalCalorieBreakdown();
-  }, [
-    calorieBreakdownModal.isClosing,
-    calorieBreakdownModal.isOpen,
-    goalModal,
+    handleOpenDayLedgerBreakdown,
+    closeCalorieBreakdown,
     openGoalCalorieBreakdown,
-  ]);
-
-  const handleOpenGoalModalFromBreakdown = useCallback(
-    (initialGoalKey) => {
-      if (isGoalLockedByActivePhase) {
-        return;
-      }
-      if (goalModal.isOpen && !goalModal.isClosing) {
-        if (typeof initialGoalKey === 'string' && isGoalKey(initialGoalKey)) {
-          setTempSelectedGoal(initialGoalKey);
-        }
-        closeCalorieBreakdown();
-        return;
-      }
-      openGoalModal(initialGoalKey);
-    },
-    [
-      closeCalorieBreakdown,
-      goalModal.isClosing,
-      goalModal.isOpen,
-      isGoalLockedByActivePhase,
-      openGoalModal,
-    ]
-  );
-
-  // The header's Tracker chip follows the Tracker card: a finished day is
-  // measured against the target saved with it.
-  const { targetCalories: trackerDayCalorieTarget } = resolveDayCalorieTarget({
-    dateKey: trackerSelectedDate,
-    todayKey: todayDateKey,
-    snapshot: userData.dailySnapshots?.[trackerSelectedDate],
-    liveTargetCalories: selectedCalorieTargetData.targetCalories,
+    handleOpenBreakdownFromGoalModal,
+    handleOpenGoalModalFromBreakdown,
+    handleCalorieTargetSelect,
+    handleSelectActiveStepRange,
+  } = useCalorieTargetAndBreakdown({
+    userData,
+    bmr,
+    cardioTypes,
+    trainingTypes,
+    trainingSessions,
+    stepEntries,
+    stepGoal,
+    nutritionData,
+    heartRateProfile,
+    isGoalLockedByActivePhase,
+    activePhaseId,
+    todayDateKey,
+    trackerSelectedDate,
+    selectedDay,
+    selectedGoal,
+    healthConnect,
+    calculateTargetForGoal,
+    setCalorieTargetSelection,
+    calorieBreakdownModal,
+    goalModal,
+    openGoalModal,
+    setTempSelectedGoal,
   });
-
-  const todayTrackedSteps = useMemo(
-    () =>
-      resolveStepInputForDate({
-        dateKey: todayDateKey,
-        todayKey: todayDateKey,
-        userData,
-      }).trackedSteps,
-    [todayDateKey, userData]
-  );
-
-  // Per-step-range goal-seeded TDEE details, computed ONCE for every
-  // consumer (Calorie Map cards + calorie target options). Previously the
-  // Calorie Map cards called `getRangeDetails` inline per card, per render —
-  // ~24 full breakdowns per render (3 per range in target-TEF mode), each
-  // scanning today's sessions. Consumers must read from this map instead of
-  // re-running `getRangeDetails` per render. (Plain object, not a `Map` —
-  // this module imports the lucide `Map` icon, which shadows the global.)
-  const stepRangeDetailsBySteps = useMemo(() => {
-    const detailsBySteps = {};
-    normalizedStepRanges.forEach((range) => {
-      detailsBySteps[range] = getRangeDetails(range);
-    });
-    return detailsBySteps;
-  }, [getRangeDetails, normalizedStepRanges]);
-
-  const calorieTargetOptions = useMemo(() => {
-    const stepRangeOptions = normalizedStepRanges.map((range) => {
-      const details = stepRangeDetailsBySteps[range];
-      return {
-        id: `step_range:${range}`,
-        key: `step_range:${range}`,
-        type: 'step_range',
-        label: 'Step Range',
-        steps: range,
-        targetCalories: details?.targetCalories ?? 0,
-        tdee: details?.breakdown?.total ?? 0,
-        difference: details?.difference ?? 0,
-      };
-    });
-
-    const syncedStepOptions = [];
-    if (liveStepData) {
-      syncedStepOptions.push({
-        id: 'live_steps',
-        key: 'live_steps',
-        type: 'live_steps',
-        label: "Today's Steps",
-        badge: 'Live',
-        badgeTone: 'live',
-        steps: liveStepData.stepCount,
-        targetCalories: liveStepData.targetCalories ?? 0,
-        tdee: liveStepData.breakdown?.total ?? 0,
-        difference: liveStepData.difference ?? 0,
-      });
-    }
-
-    if (dailyStepTarget) {
-      syncedStepOptions.push(dailyStepTarget);
-    }
-
-    if (averageStepTargets.length > 0) {
-      syncedStepOptions.push(...averageStepTargets);
-    }
-
-    return [...syncedStepOptions, ...stepRangeOptions];
-  }, [
-    averageStepTargets,
-    dailyStepTarget,
-    liveStepData,
-    normalizedStepRanges,
-    stepRangeDetailsBySteps,
-  ]);
 
   // Auto-save step entries when Health Connect data updates
   useEffect(() => {
@@ -2690,59 +2022,6 @@ export const EnergyMapCalculator = () => {
   const openCalorieTargetPicker = useCallback(() => {
     calorieTargetModal.open();
   }, [calorieTargetModal]);
-
-  const handleCalorieTargetSelect = useCallback(
-    (option) => {
-      if (!option) {
-        return;
-      }
-
-      if (option.type === 'live_steps') {
-        setCalorieTargetSelection({ type: 'live_steps' });
-        return;
-      }
-
-      if (option.type === 'step_goal') {
-        setCalorieTargetSelection({ type: 'step_goal' });
-        return;
-      }
-
-      if (option.type === 'average_steps') {
-        const nextWindow =
-          option.windowKey ??
-          String(option.key ?? option.id ?? '').replace(/^average_steps:/, '');
-        setCalorieTargetSelection({
-          type: 'average_steps',
-          ...(nextWindow ? { averageWindow: nextWindow } : {}),
-        });
-        return;
-      }
-
-      const optionSteps = String(option.steps ?? '').trim();
-      if (!optionSteps) {
-        return;
-      }
-      setCalorieTargetSelection({
-        type: 'step_range',
-        stepRange: optionSteps,
-      });
-    },
-    [setCalorieTargetSelection]
-  );
-
-  const handleSelectActiveStepRange = useCallback(
-    (nextRange) => {
-      const trimmed = String(nextRange ?? '').trim();
-      if (!trimmed) {
-        return;
-      }
-      setCalorieTargetSelection({
-        type: 'step_range',
-        stepRange: trimmed,
-      });
-    },
-    [setCalorieTargetSelection]
-  );
 
   const handleOpenCalorieTargetFromStepRanges = useCallback(() => {
     if (calorieTargetModal.isOpen && !calorieTargetModal.isClosing) {
