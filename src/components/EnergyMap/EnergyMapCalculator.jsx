@@ -117,6 +117,7 @@ import { useHeartRateSync } from '../../hooks/useHeartRateSync';
 import { useNotifications } from '../../hooks/useNotifications';
 import { useCardioSessionController } from '../../hooks/useCardioSessionController';
 import { useTrainingSessionController } from '../../hooks/useTrainingSessionController';
+import { useFoodNutrientPicker } from '../../hooks/useFoodNutrientPicker';
 import { useDatedMetricEntry } from '../../hooks/useDatedMetricEntry';
 import { useTrackerCrossfade } from '../../hooks/useTrackerCrossfade';
 import { NOTIFICATION_ROUTES } from '../../constants/notifications/notificationConfig';
@@ -164,12 +165,6 @@ import {
   normalizeMacroRecommendationSplit,
 } from '../../utils/calculations/macroRecommendations';
 import { estimateRequiredDailyEnergyDelta } from '../../utils/calculations/phaseTargetPlanning';
-import {
-  NUTRIENT_PICKER_FIELDS,
-  isPickerValueUnchanged,
-  formatPickerValueForState,
-  normalizePickerValue,
-} from '../../utils/food/nutrientPicker';
 import { buildRecipeFood, getRecipeStartGrams } from '../../utils/food/recipe';
 import {
   buildFallbackFoodFromEntry,
@@ -655,8 +650,6 @@ export const EnergyMapCalculator = () => {
   const [foodSodium, setFoodSodium] = useState('');
   const [foodSaturatedFats, setFoodSaturatedFats] = useState('');
   const [foodSugars, setFoodSugars] = useState('');
-  const [foodNutrientPickerConfig, setFoodNutrientPickerConfig] =
-    useState(null);
   const [selectedFoodForPortion, setSelectedFoodForPortion] = useState(null);
   const [editingPortionEntry, setEditingPortionEntry] = useState(null);
   const [portionInitialGrams, setPortionInitialGrams] = useState(null);
@@ -1510,6 +1503,47 @@ export const EnergyMapCalculator = () => {
     onRequestConfirmAction: requestConfirmAction,
     onOpenTimePicker: openSessionTimePicker,
     onOpenDurationPicker: openDurationPicker,
+  });
+
+  const handleFoodNutrientFieldChange = useCallback((fieldKey, nextValue) => {
+    if (fieldKey === 'calories') {
+      setFoodCalories(nextValue);
+    } else if (fieldKey === 'protein') {
+      setFoodProtein(nextValue);
+    } else if (fieldKey === 'carbs') {
+      setFoodCarbs(nextValue);
+    } else if (fieldKey === 'fats') {
+      setFoodFats(nextValue);
+    } else if (fieldKey === 'fiber') {
+      setFoodFiber(nextValue);
+    } else if (fieldKey === 'sodium') {
+      setFoodSodium(nextValue);
+    } else if (fieldKey === 'saturatedFats') {
+      setFoodSaturatedFats(nextValue);
+    } else if (fieldKey === 'sugars') {
+      setFoodSugars(nextValue);
+    }
+  }, []);
+
+  const {
+    config: foodNutrientPickerConfig,
+    openPicker: openFoodNutrientPicker,
+    handleSave: handleFoodNutrientPickerSave,
+    handleCancel: handleFoodNutrientPickerCancel,
+  } = useFoodNutrientPicker({
+    modal: foodNutrientPickerModal,
+    values: {
+      calories: foodCalories,
+      protein: foodProtein,
+      carbs: foodCarbs,
+      fats: foodFats,
+      fiber: foodFiber,
+      sodium: foodSodium,
+      saturatedFats: foodSaturatedFats,
+      sugars: foodSugars,
+    },
+    onChangeField: handleFoodNutrientFieldChange,
+    isEnergyKj: units.energy.isKj,
   });
 
   const handleOpenWeightTrackerFromRollingBalance = useCallback(() => {
@@ -2913,116 +2947,6 @@ export const EnergyMapCalculator = () => {
     foodEntryModal.open();
   }, [foodEntryModal, resetFoodEntryForm]);
 
-  const openFoodNutrientPicker = useCallback(
-    (fieldKey) => {
-      const fieldConfig = NUTRIENT_PICKER_FIELDS[fieldKey];
-      if (!fieldConfig) {
-        return;
-      }
-
-      let currentValue = 0;
-      if (fieldKey === 'calories') {
-        currentValue = Number.parseFloat(foodCalories);
-      } else if (fieldKey === 'protein') {
-        currentValue = Number.parseFloat(foodProtein);
-      } else if (fieldKey === 'carbs') {
-        currentValue = Number.parseFloat(foodCarbs);
-      } else if (fieldKey === 'fats') {
-        currentValue = Number.parseFloat(foodFats);
-      } else if (fieldKey === 'fiber') {
-        currentValue = Number.parseFloat(foodFiber);
-      } else if (fieldKey === 'sodium') {
-        currentValue = Number.parseFloat(foodSodium);
-      } else if (fieldKey === 'saturatedFats') {
-        currentValue = Number.parseFloat(foodSaturatedFats);
-      } else if (fieldKey === 'sugars') {
-        currentValue = Number.parseFloat(foodSugars);
-      }
-
-      // Energy in kJ has its own picker, so a label's value can be entered to
-      // the unit; it works in kcal on both sides.
-      const isEnergy = fieldKey === 'calories' && units.energy.isKj;
-      setFoodNutrientPickerConfig({
-        ...fieldConfig,
-        fieldKey,
-        isEnergy,
-        value: isEnergy
-          ? currentValue || 0
-          : normalizePickerValue(currentValue, fieldConfig),
-        currentValue,
-      });
-      foodNutrientPickerModal.open();
-    },
-    [
-      foodCalories,
-      foodCarbs,
-      foodFats,
-      foodFiber,
-      foodNutrientPickerModal,
-      foodProtein,
-      foodSaturatedFats,
-      foodSodium,
-      foodSugars,
-      units,
-    ]
-  );
-
-  const handleFoodNutrientPickerSave = useCallback(
-    (nextValue) => {
-      if (!foodNutrientPickerConfig?.fieldKey) {
-        foodNutrientPickerModal.requestClose();
-        return;
-      }
-
-      const { isEnergy, currentValue } = foodNutrientPickerConfig;
-      const normalizedValue = isEnergy
-        ? Number(nextValue)
-        : normalizePickerValue(Number(nextValue), foodNutrientPickerConfig);
-      const isUnchanged = isEnergy
-        ? normalizedValue === currentValue
-        : isPickerValueUnchanged(
-            currentValue,
-            normalizedValue,
-            foodNutrientPickerConfig
-          );
-      if (isUnchanged) {
-        foodNutrientPickerModal.requestClose();
-        return;
-      }
-      const formattedValue = isEnergy
-        ? String(normalizedValue)
-        : formatPickerValueForState(
-            normalizedValue,
-            foodNutrientPickerConfig.step
-          );
-
-      if (foodNutrientPickerConfig.fieldKey === 'calories') {
-        setFoodCalories(formattedValue);
-      } else if (foodNutrientPickerConfig.fieldKey === 'protein') {
-        setFoodProtein(formattedValue);
-      } else if (foodNutrientPickerConfig.fieldKey === 'carbs') {
-        setFoodCarbs(formattedValue);
-      } else if (foodNutrientPickerConfig.fieldKey === 'fats') {
-        setFoodFats(formattedValue);
-      } else if (foodNutrientPickerConfig.fieldKey === 'fiber') {
-        setFoodFiber(formattedValue);
-      } else if (foodNutrientPickerConfig.fieldKey === 'sodium') {
-        setFoodSodium(formattedValue);
-      } else if (foodNutrientPickerConfig.fieldKey === 'saturatedFats') {
-        setFoodSaturatedFats(formattedValue);
-      } else if (foodNutrientPickerConfig.fieldKey === 'sugars') {
-        setFoodSugars(formattedValue);
-      }
-
-      foodNutrientPickerModal.requestClose();
-    },
-    [foodNutrientPickerConfig, foodNutrientPickerModal]
-  );
-
-  const handleFoodNutrientPickerCancel = useCallback(() => {
-    foodNutrientPickerModal.requestClose();
-  }, [foodNutrientPickerModal]);
-
   // Handle adding food from portion modal
   const handleAddFoodFromPortion = useCallback(
     (foodEntry, options = {}) => {
@@ -3496,14 +3420,6 @@ export const EnergyMapCalculator = () => {
       return () => clearTimeout(timer);
     }
   }, [foodEntryModal.isClosing, resetFoodEntryForm]);
-
-  useEffect(() => {
-    if (foodNutrientPickerModal.isOpen || foodNutrientPickerModal.isClosing) {
-      return;
-    }
-
-    setFoodNutrientPickerConfig(null);
-  }, [foodNutrientPickerModal.isClosing, foodNutrientPickerModal.isOpen]);
 
   useEffect(() => {
     if (foodSearchModal.isClosing) {

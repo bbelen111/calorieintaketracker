@@ -34,7 +34,7 @@ User action → Store action (updateUserData) → deriveState() recalculates (wi
 
 ### Key Architectural Decisions
 
-1. **Single orchestrator file (`EnergyMapCalculator.jsx`)** owns modal lifecycle/mounting, screen navigation, and composition of extracted domain hooks (`useDatedMetricEntry`, `useTrackerCrossfade`, `useCardioSessionController`, `useTrainingSessionController`) plus pure draft/sanitization helpers (`utils/sessions/`, `utils/phases/`, `utils/measurements/datedMetricEntry.js`). New modals are instantiated here; keep the single-orchestrator architecture rather than splitting JSX/screens arbitrarily.
+1. **Single orchestrator file (`EnergyMapCalculator.jsx`)** owns modal lifecycle/mounting, screen navigation, and composition of extracted domain hooks (`useDatedMetricEntry`, `useTrackerCrossfade`, `useCardioSessionController`, `useTrainingSessionController`, `useFoodNutrientPicker`) plus pure draft/sanitization helpers (`utils/sessions/`, `utils/phases/`, `utils/measurements/datedMetricEntry.js`). New modals are instantiated here; keep the single-orchestrator architecture rather than splitting JSX/screens arbitrarily.
 
 2. **Derived state pattern:** The Zustand store's `deriveState()` owns canonical fields (`bmr`, `trainingCalories`, `totalCardioBurn`, sorted entries, resolved types). Hot-path caching is intentional (resolved type maps, sorted arrays, normalized phase state, phase view projection) and `updateUserData` short-circuits no-op mutations. Never duplicate these calculations — consume them from the store.
 
