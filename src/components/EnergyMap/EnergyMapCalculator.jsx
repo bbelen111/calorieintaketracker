@@ -31,11 +31,7 @@ import { useHardwareBackButton } from '../../hooks/useHardwareBackButton';
 import { useHealthConnect } from '../../hooks/useHealthConnect';
 import { useFoodCatalogWarmUp } from '../../hooks/useFoodCatalogWarmUp';
 import { HealthConnectStatus } from '../../constants/health/healthSources.js';
-import {
-  DEFAULT_RESTING_HEART_RATE_BPM,
-  isHeartRateTrackingEnabled,
-  normalizeRestingHeartRate,
-} from '../../constants/health/heartRate.js';
+import { isHeartRateTrackingEnabled } from '../../constants/health/heartRate.js';
 import {
   STEP_SOURCES,
   calculateStepAverages,
@@ -117,6 +113,8 @@ import { useFoodLoggingFlow } from '../../hooks/useFoodLoggingFlow';
 import { useFoodNutrientPicker } from '../../hooks/useFoodNutrientPicker';
 import { usePhaseCreationController } from '../../hooks/usePhaseCreationController';
 import { usePhaseDailyLogController } from '../../hooks/usePhaseDailyLogController';
+import { useRestingHeartRateEntry } from '../../hooks/useRestingHeartRateEntry';
+import { useLiveHeartRateFlow } from '../../hooks/useLiveHeartRateFlow';
 import { useDatedMetricEntry } from '../../hooks/useDatedMetricEntry';
 import { useTrackerCrossfade } from '../../hooks/useTrackerCrossfade';
 import { NOTIFICATION_ROUTES } from '../../constants/notifications/notificationConfig';
@@ -126,10 +124,6 @@ import {
   VO2_MAX_MAX,
   VO2_MAX_MIN,
 } from '../../constants/health/heartRate.js';
-import {
-  discardInterruptedRecording,
-  readInterruptedRecording,
-} from '../../services/heartRateSensor.js';
 import { assessNeatFromHeartRate } from '../../utils/calculations/heartRate.js';
 import { TemplatePickerModal } from './modals/pickers/TemplatePickerModal';
 import { FoodEntryModal } from './modals/forms/FoodEntryModal';
@@ -816,18 +810,6 @@ export const EnergyMapCalculator = () => {
     MODAL_CLOSE_DELAY
   );
   const liveHeartRateModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
-  // The entry draft follows the weight / body fat entry modals (`mode`, `date`,
-  // `originalDate`, `error`); the sheet is also keyed by `version` so each open
-  // starts with fresh camera state.
-  const [restingHeartRateEntry, setRestingHeartRateEntry] = useState({
-    version: 0,
-    mode: 'add',
-    date: null,
-    originalDate: null,
-    bpm: DEFAULT_RESTING_HEART_RATE_BPM,
-    error: '',
-  });
-  const [liveRecordingKind, setLiveRecordingKind] = useState('cardio');
   // ...existing code...
 
   // --- Cross-navigation: Adaptive Thermogenesis <-> Rolling Energy Balance ---
@@ -1841,60 +1823,34 @@ export const EnergyMapCalculator = () => {
   // The modal hooks' functions are stable (useCallback) while the returned
   // object is not, so callbacks depend on the functions themselves.
   const { open: openHeartRateTrackerModal } = heartRateTrackerModal;
-  const {
-    open: openRestingHeartRateEntryModal,
-    requestClose: closeRestingHeartRateEntryModal,
-  } = restingHeartRateEntryModal;
-  const {
-    open: openLiveHeartRateModal,
-    requestClose: closeLiveHeartRateModal,
-  } = liveHeartRateModal;
 
   const openHeartRateTracker = useCallback(() => {
     openHeartRateTrackerModal();
   }, [openHeartRateTrackerModal]);
 
-  // Same split as the weight modal: the "Log" entry points (HR tracker button,
-  // Insights card, Settings) ALWAYS open an add for the given day (today when
-  // none) — a day that already holds a manual reading is then caught by the
-  // overwrite confirm on save — while re-tapping a point / its card opens an
-  // edit (date locked, delete offered) of that day's MANUAL reading. A day
-  // with only a watch reading is never edited: the manual value layers over it
-  // as an add, pre-filled with whatever the day shows. Entries are read from
-  // the store at call time so the openers stay referentially stable.
-  const openRestingHeartRateDraft = useCallback(
-    (dateKey, wantsEdit) => {
-      const date = normalizeDateKey(dateKey) ?? getTodayDateKey();
-      const entry =
-        (useEnergyMapStore.getState().userData.heartRateEntries ?? []).find(
-          (candidate) => candidate?.date === date
-        ) ?? null;
-      const isEdit = wantsEdit && entry?.restingHrMethod === 'manual';
-
-      setRestingHeartRateEntry((previous) => ({
-        version: previous.version + 1,
-        mode: isEdit ? 'edit' : 'add',
-        date,
-        originalDate: isEdit ? date : null,
-        bpm:
-          normalizeRestingHeartRate(entry?.restingHr) ??
-          DEFAULT_RESTING_HEART_RATE_BPM,
-        error: '',
-      }));
-      openRestingHeartRateEntryModal();
-    },
-    [openRestingHeartRateEntryModal]
+  const getHeartRateEntries = useCallback(
+    () => useEnergyMapStore.getState().userData.heartRateEntries,
+    []
   );
 
-  const openRestingHeartRateEntry = useCallback(
-    (dateKey) => openRestingHeartRateDraft(dateKey, false),
-    [openRestingHeartRateDraft]
-  );
+  const saveManualRestingHeartRate = useCallback((dateKey, bpmOrNull) => {
+    useEnergyMapStore.getState().setManualRestingHeartRate(dateKey, bpmOrNull);
+  }, []);
 
-  const editRestingHeartRateEntry = useCallback(
-    (dateKey) => openRestingHeartRateDraft(dateKey, true),
-    [openRestingHeartRateDraft]
-  );
+  const {
+    entry: restingHeartRateEntry,
+    openAdd: openRestingHeartRateEntry,
+    openEdit: editRestingHeartRateEntry,
+    handleSave: handleRestingHeartRateSave,
+    handleDelete: handleRestingHeartRateDelete,
+    handleDateChange: handleRestingHeartRateDateChange,
+    handleBpmChange: handleRestingHeartRateBpmChange,
+  } = useRestingHeartRateEntry({
+    modal: restingHeartRateEntryModal,
+    getHeartRateEntries,
+    onSaveManualRestingHeartRate: saveManualRestingHeartRate,
+    onRequestConfirmAction: requestConfirmAction,
+  });
 
   const handleEditMeasurementFromCalendar = useCallback(
     (entryOrDate) => {
@@ -1932,173 +1888,14 @@ export const EnergyMapCalculator = () => {
     ]
   );
 
-  // `nextBpm` is the entry modal's live wheel value (the draft relays on a
-  // settle debounce, so it can lag one settle window behind; see
-  // handleWeightEntrySave). Falls back to the draft.
-  const handleRestingHeartRateSave = useCallback(
-    (nextBpm) => {
-      const normalizedDate = normalizeDateKey(restingHeartRateEntry.date);
-      if (!normalizedDate) {
-        setRestingHeartRateEntry((previous) => ({
-          ...previous,
-          error: 'Select a valid date.',
-        }));
-        return;
-      }
-
-      const normalizedBpm = normalizeRestingHeartRate(
-        Number.isFinite(Number(nextBpm)) ? nextBpm : restingHeartRateEntry.bpm
-      );
-      if (normalizedBpm == null) {
-        setRestingHeartRateEntry((previous) => ({
-          ...previous,
-          error: 'Select a valid resting heart rate.',
-        }));
-        return;
-      }
-
-      const originalDateKey =
-        restingHeartRateEntry.mode === 'edit'
-          ? restingHeartRateEntry.originalDate
-          : null;
-      // Only a manual reading is something to overwrite: a watch reading is
-      // never replaced, the manual value simply takes precedence over it.
-      const hasConflict =
-        normalizedDate !== originalDateKey &&
-        (useEnergyMapStore.getState().userData.heartRateEntries ?? []).some(
-          (entry) =>
-            entry?.date === normalizedDate && entry.restingHrMethod === 'manual'
-        );
-
-      const saveEntry = () => {
-        useEnergyMapStore
-          .getState()
-          .setManualRestingHeartRate(normalizedDate, normalizedBpm);
-        closeRestingHeartRateEntryModal();
-      };
-
-      if (hasConflict) {
-        setConfirmActionTitle('Overwrite resting heart rate?');
-        setConfirmActionDescription(
-          'A manual reading already exists for this date. Do you want to overwrite it?'
-        );
-        setConfirmActionLabel('Overwrite');
-        setConfirmActionTone('default');
-        setConfirmActionCallback(() => saveEntry);
-        confirmActionModal.open();
-        return;
-      }
-
-      saveEntry();
-    },
-    [
-      closeRestingHeartRateEntryModal,
-      confirmActionModal,
-      restingHeartRateEntry.bpm,
-      restingHeartRateEntry.date,
-      restingHeartRateEntry.mode,
-      restingHeartRateEntry.originalDate,
-    ]
-  );
-
-  const handleRestingHeartRateDelete = useCallback(() => {
-    const targetDate = normalizeDateKey(
-      restingHeartRateEntry.originalDate ?? restingHeartRateEntry.date
-    );
-    if (targetDate) {
-      useEnergyMapStore.getState().setManualRestingHeartRate(targetDate, null);
-    }
-    closeRestingHeartRateEntryModal();
-  }, [
-    closeRestingHeartRateEntryModal,
-    restingHeartRateEntry.date,
-    restingHeartRateEntry.originalDate,
-  ]);
-
-  const handleRestingHeartRateDateChange = useCallback((value) => {
-    if (!value) {
-      return;
-    }
-    setRestingHeartRateEntry((previous) => ({
-      ...previous,
-      date: value,
-      error: '',
-    }));
-  }, []);
-
-  const handleRestingHeartRateBpmChange = useCallback((value) => {
-    const sanitized = normalizeRestingHeartRate(value);
-    if (sanitized == null) {
-      return;
-    }
-    setRestingHeartRateEntry((previous) => ({
-      ...previous,
-      bpm: sanitized,
-      error: '',
-    }));
-  }, []);
-
-  const openLiveHeartRate = useCallback(
-    (kind) => {
-      setLiveRecordingKind(kind === 'training' ? 'training' : 'cardio');
-      openLiveHeartRateModal();
-    },
-    [openLiveHeartRateModal]
-  );
-
-  /**
-   * A finished live recording (or one recovered after an app kill) fills the
-   * cardio / training form, which the user then saves the normal way. Opens
-   * the form when the recording outlived it.
-   */
-  const applyLiveRecordingToDraft = useCallback(
-    (summary) => {
-      if (!summary) {
-        return;
-      }
-      if (summary.kind === 'training') {
-        applyLiveRecordingToTrainingDraft(summary);
-        return;
-      }
-      applyLiveRecordingToCardioDraft(summary);
-    },
-    [applyLiveRecordingToCardioDraft, applyLiveRecordingToTrainingDraft]
-  );
-
-  const handleLiveRecordingFinish = useCallback(
-    (summary) => {
-      closeLiveHeartRateModal();
-      applyLiveRecordingToDraft(summary);
-    },
-    [applyLiveRecordingToDraft, closeLiveHeartRateModal]
-  );
-
-  // A recording interrupted by an app kill: offer to keep it, once.
-  useEffect(() => {
-    if (!isLoaded) {
-      return undefined;
-    }
-    let cancelled = false;
-    readInterruptedRecording().then((summary) => {
-      if (cancelled || !summary) {
-        return;
-      }
-      discardInterruptedRecording();
-      setConfirmActionTitle('Save interrupted recording?');
-      setConfirmActionDescription(
-        `A ${summary.durationMinutes} min heart-rate recording (avg ${summary.averageHeartRate} bpm) stopped when the app closed. Add it as a ${summary.kind === 'training' ? 'training' : 'cardio'} session?`
-      );
-      setConfirmActionLabel('Review session');
-      setConfirmActionTone('success');
-      setConfirmActionCallback(() => () => applyLiveRecordingToDraft(summary));
-      confirmActionModal.open();
+  const { liveRecordingKind, openLiveHeartRate, handleLiveRecordingFinish } =
+    useLiveHeartRateFlow({
+      isLoaded,
+      modal: liveHeartRateModal,
+      onApplyCardioRecording: applyLiveRecordingToCardioDraft,
+      onApplyTrainingRecording: applyLiveRecordingToTrainingDraft,
+      onRequestConfirmAction: requestConfirmAction,
     });
-    return () => {
-      cancelled = true;
-    };
-    // Once per hydration.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLoaded]);
 
   // Advisory NEAT suggestion for the override sheet (never auto-applied).
   const neatHeartRateAdvice = useMemo(
