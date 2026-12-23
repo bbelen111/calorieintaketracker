@@ -652,7 +652,7 @@ export const TrackerScreen = memo(function TrackerScreen({
         className="shrink-0 px-3.5 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold transition-all inline-flex items-center justify-center gap-2 press-feedback focus-ring md:hover:brightness-110"
       >
         <Plus size={20} aria-hidden="true" />
-        <span className="leading-none md:leading-normal">Add</span>
+        <span className="leading-none md:leading-normal">Log</span>
       </button>
     </>
   );
@@ -1056,7 +1056,7 @@ export const TrackerScreen = memo(function TrackerScreen({
           className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-4"
           data-day-swap=""
         >
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <Flame className="shrink-0 text-accent-blue" size={28} />
             <div className="flex flex-col items-start">
               <h2 className="text-foreground text-lg font-extrabold leading-tight">

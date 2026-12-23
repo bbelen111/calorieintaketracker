@@ -714,7 +714,7 @@ describe('TrackerScreen day change', () => {
     expect(blocks[0]).toHaveTextContent('Total Calories');
     expect(blocks[0].querySelector('svg')).not.toBeNull();
     // The meals header goes with its list.
-    expect(blocks.at(-1)).toHaveTextContent(/Meals.*Add.*Lunch/);
+    expect(blocks.at(-1)).toHaveTextContent(/Meals.*Log.*Lunch/);
     // Only the list is resized; the header animates its own height.
     const areas = view.container.querySelectorAll('[data-day-swap-resize]');
     expect(areas).toHaveLength(1);
@@ -782,11 +782,11 @@ describe('TrackerScreen day change', () => {
     expect(screen.queryByText('Rice')).toBeNull();
   });
 
-  it('matches header button sizing on the Meals Add button', () => {
+  it('matches header button sizing on the Meals Log button', () => {
     render(screenFor('2026-11-24'));
 
-    const addButton = screen.getByRole('button', { name: 'Add' });
-    expect(addButton).toHaveClass(
+    const logButton = screen.getByRole('button', { name: 'Log' });
+    expect(logButton).toHaveClass(
       'rounded-xl',
       'px-3.5',
       'py-2.5',
@@ -794,10 +794,10 @@ describe('TrackerScreen day change', () => {
       'font-semibold',
       'gap-2'
     );
-    const icon = addButton.querySelector('svg');
+    const icon = logButton.querySelector('svg');
     expect(icon).toHaveAttribute('width', '20');
     expect(icon).toHaveAttribute('height', '20');
-    const label = within(addButton).getByText('Add');
+    const label = within(logButton).getByText('Log');
     expect(label).toHaveClass('leading-none', 'md:leading-normal');
   });
 });
