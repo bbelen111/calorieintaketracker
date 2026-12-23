@@ -42,11 +42,6 @@ import {
   sanitizeSessionHeartRateDetails,
 } from '../../utils/calculations/sessionHeartRate.js';
 import {
-  defaultCardioSession,
-  getDefaultCardioSessionForType,
-  sanitizeCardioDraft,
-} from '../../utils/sessions/cardioSessionDraft';
-import {
   DEFAULT_TRAINING_INTENSITY,
   getDefaultTrainingDraftForType,
   sanitizeTrainingSession,
@@ -55,7 +50,6 @@ import {
   createDefaultPhaseDraft,
   parseNullablePhaseNumber,
 } from '../../utils/phases/phaseDraft';
-import { saveLastSelectedCardioType } from '../../utils/data/storage';
 import {
   STEP_SOURCES,
   calculateStepAverages,
@@ -131,6 +125,7 @@ import { HeartRateZonesInfoModal } from './modals/info/HeartRateZonesInfoModal';
 import { HeartRatePickerModal } from './modals/pickers/HeartRatePickerModal';
 import { useHeartRateSync } from '../../hooks/useHeartRateSync';
 import { useNotifications } from '../../hooks/useNotifications';
+import { useCardioSessionController } from '../../hooks/useCardioSessionController';
 import { useDatedMetricEntry } from '../../hooks/useDatedMetricEntry';
 import { useTrackerCrossfade } from '../../hooks/useTrackerCrossfade';
 import { NOTIFICATION_ROUTES } from '../../constants/notifications/notificationConfig';
@@ -140,7 +135,6 @@ import {
   VO2_MAX_MAX,
   VO2_MAX_MIN,
 } from '../../constants/health/heartRate.js';
-import { toLocalDateKey } from '../../utils/healthConnectWindow.js';
 import {
   discardInterruptedRecording,
   readInterruptedRecording,
@@ -172,7 +166,6 @@ import {
 } from '../../utils/phases/phases';
 import { resolveSnapshotBreakdownContexts } from '../../utils/calculations/dailySnapshots';
 import { resolveDayCalorieTarget } from '../../utils/calculations/dayLedgerPresentation';
-import { isStepBasedCardioType } from '../../utils/calculations/steps';
 import {
   getCurrentLocalTimeString,
   getTimeOfDayFromEpochMs,
@@ -607,19 +600,6 @@ export const EnergyMapCalculator = () => {
     );
   const [selectedBreakdownRequest, setSelectedBreakdownRequest] =
     useState(null);
-  const [cardioDraft, setCardioDraft] = useState(() =>
-    getDefaultCardioSessionForType(
-      userData?.lastSelectedCardioType,
-      cardioTypes
-    )
-  );
-  const [favouriteDraft, setFavouriteDraft] = useState(() =>
-    getDefaultCardioSessionForType(
-      userData?.lastSelectedCardioType,
-      cardioTypes
-    )
-  );
-  const [cardioModalMode, setCardioModalMode] = useState('add');
   const [activityEditorDay, setActivityEditorDay] = useState(null);
   const [dailyNeatOverrideVersion, setDailyNeatOverrideVersion] = useState(0);
   const [customActivityPercent, setCustomActivityPercent] = useState(
@@ -631,7 +611,6 @@ export const EnergyMapCalculator = () => {
   const [durationPickerTitle, setDurationPickerTitle] =
     useState('Training Duration');
   const durationPickerOnSaveRef = useRef(null);
-  const [editingCardioId, setEditingCardioId] = useState(null);
 
   // Phase-related state
   const [phaseDraft, setPhaseDraft] = useState(createDefaultPhaseDraft);
@@ -1451,6 +1430,54 @@ export const EnergyMapCalculator = () => {
     onOpenBodyFat: bodyFatEntry.clearError,
   });
 
+  const openSessionTimePicker = useCallback(
+    (target, initialValue) => {
+      setTempTimePickerValue(normalizeTimeOfDay(initialValue, '12:00'));
+      setTimePickerTarget(target);
+      timePickerModal.open();
+    },
+    [timePickerModal]
+  );
+
+  const {
+    draft: cardioDraft,
+    favouriteDraft,
+    mode: cardioModalMode,
+    showFavouritesButton,
+    handleDraftChange: handleCardioDraftChange,
+    handleFavouriteDraftChange,
+    openAdd: openCardioModal,
+    openEdit: handleEditCardioSession,
+    requestDelete: handleRemoveCardioSession,
+    handleSave: handleCardioSave,
+    handleFavouriteSave,
+    handleApplyFavourite,
+    openFavourites: handleOpenCardioFavourites,
+    openFavouritesFromHub: openCardioFavouritesFromHub,
+    openFavouriteEditor: handleCreateFavourite,
+    handleRemoveFavourite,
+    openStartTimePicker: openCardioStartTimePicker,
+    openFavouriteStartTimePicker: openFavouriteCardioStartTimePicker,
+    setStartTime: setCardioStartTime,
+    setFavouriteStartTime: setFavouriteCardioStartTime,
+    applyLiveRecording: applyLiveRecordingToCardioDraft,
+  } = useCardioSessionController({
+    cardioSessions: userData.cardioSessions,
+    cardioTypes,
+    lastSelectedCardioType: userData.lastSelectedCardioType,
+    cardioModal,
+    cardioFavouritesModal,
+    cardioFavouriteEditorModal,
+    onUserDataChange: handleUserDataChange,
+    onAddCardioSession: addCardioSession,
+    onUpdateCardioSession: updateCardioSession,
+    onRemoveCardioSession: removeCardioSession,
+    onAddCardioFavourite: addCardioFavourite,
+    onRemoveCardioFavourite: removeCardioFavourite,
+    onRequestConfirmAction: requestConfirmAction,
+    onOpenTimePicker: openSessionTimePicker,
+  });
+
   const handleOpenWeightTrackerFromRollingBalance = useCallback(() => {
     dismissEnergyAnalysisContext();
     trackerCrossfade.openWeight();
@@ -1852,82 +1879,6 @@ export const EnergyMapCalculator = () => {
     dailyNeatOverrideModal.requestClose();
   }, [dailyNeatOverrideModal, setDailyNeatOverride]);
 
-  const persistLastSelectedCardioType = useCallback(
-    (typeKey) => {
-      const normalizedTypeKey = String(typeKey ?? '').trim();
-      if (!normalizedTypeKey) {
-        return;
-      }
-
-      handleUserDataChange('lastSelectedCardioType', normalizedTypeKey);
-      void saveLastSelectedCardioType(normalizedTypeKey);
-    },
-    [handleUserDataChange]
-  );
-
-  const handleCardioDraftChange = useCallback(
-    (nextDraft) => {
-      setCardioDraft((prevDraft) => {
-        const resolvedNextDraft =
-          typeof nextDraft === 'function' ? nextDraft(prevDraft) : nextDraft;
-
-        if (!resolvedNextDraft || typeof resolvedNextDraft !== 'object') {
-          return prevDraft;
-        }
-
-        const nextType = String(resolvedNextDraft.type ?? '').trim();
-        const previousType = String(prevDraft?.type ?? '').trim();
-        if (nextType && nextType !== previousType) {
-          persistLastSelectedCardioType(nextType);
-        }
-
-        return resolvedNextDraft;
-      });
-    },
-    [persistLastSelectedCardioType]
-  );
-
-  const handleFavouriteDraftChange = useCallback(
-    (nextDraft) => {
-      setFavouriteDraft((prevDraft) => {
-        const resolvedNextDraft =
-          typeof nextDraft === 'function' ? nextDraft(prevDraft) : nextDraft;
-
-        if (!resolvedNextDraft || typeof resolvedNextDraft !== 'object') {
-          return prevDraft;
-        }
-
-        const nextType = String(resolvedNextDraft.type ?? '').trim();
-        const previousType = String(prevDraft?.type ?? '').trim();
-        if (nextType && nextType !== previousType) {
-          persistLastSelectedCardioType(nextType);
-        }
-
-        return resolvedNextDraft;
-      });
-    },
-    [persistLastSelectedCardioType]
-  );
-
-  const lastSelectedCardioType = userData.lastSelectedCardioType;
-
-  const openCardioModal = useCallback(
-    (targetDateKey) => {
-      const resolvedDate =
-        typeof targetDateKey === 'string'
-          ? (normalizeDateKey(targetDateKey) ?? getTodayDateString())
-          : getTodayDateString();
-      setEditingCardioId(null);
-      setCardioDraft({
-        ...getDefaultCardioSessionForType(lastSelectedCardioType, cardioTypes),
-        date: resolvedDate,
-      });
-      setCardioModalMode('add');
-      cardioModal.open();
-    },
-    [cardioModal, cardioTypes, lastSelectedCardioType]
-  );
-
   // --- Heart rate handlers -------------------------------------------------
   // The modal hooks' functions are stable (useCallback) while the returned
   // object is not, so callbacks depend on the functions themselves.
@@ -2170,29 +2121,9 @@ export const EnergyMapCalculator = () => {
         }
         return;
       }
-      setCardioDraft((previous) =>
-        applyHeartRateSummary(
-          {
-            ...(previous ??
-              getDefaultCardioSessionForType(
-                lastSelectedCardioType,
-                cardioTypes
-              )),
-            date: toLocalDateKey(summary.startedAt) ?? getTodayDateString(),
-            startTime: summary.startTime,
-            duration: summary.durationMinutes,
-          },
-          summary,
-          'ble'
-        )
-      );
-      if (!cardioModal.isOpen) {
-        setEditingCardioId(null);
-        setCardioModalMode('add');
-        cardioModal.open();
-      }
+      applyLiveRecordingToCardioDraft(summary);
     },
-    [cardioModal, cardioTypes, lastSelectedCardioType, trainingModal, userData]
+    [applyLiveRecordingToCardioDraft, trainingModal, userData]
   );
 
   const handleLiveRecordingFinish = useCallback(
@@ -2259,84 +2190,6 @@ export const EnergyMapCalculator = () => {
       vo2MaxPickerModal.open,
       heartRateSensorPairingModal.open,
       heartRateZonesInfoModal.open,
-    ]
-  );
-
-  const handleEditCardioSession = useCallback(
-    (sessionId) => {
-      const existing = userData.cardioSessions.find(
-        (session) => session.id === sessionId
-      );
-      if (!existing) {
-        return;
-      }
-
-      const normalizedEffortType = existing.effortType ?? 'intensity';
-      const draft = {
-        ...defaultCardioSession,
-        ...existing,
-        type: existing.type ?? defaultCardioSession.type,
-        startTime: normalizeTimeOfDay(
-          existing?.startTime,
-          getTimeOfDayFromEpochMs(
-            existing?.startedAt,
-            getCurrentLocalTimeString()
-          )
-        ),
-        duration: existing.duration ?? defaultCardioSession.duration,
-        intensity: existing.intensity ?? defaultCardioSession.intensity,
-        effortType: normalizedEffortType,
-        averageHeartRate:
-          normalizedEffortType === 'heartRate'
-            ? (existing.averageHeartRate ?? '')
-            : '',
-        stepOverlapEnabled: isStepBasedCardioType(
-          existing.type,
-          cardioTypes?.[existing.type]
-        )
-          ? (existing.stepOverlapEnabled ?? true)
-          : false,
-      };
-
-      setCardioDraft(draft);
-      setEditingCardioId(sessionId);
-      setCardioModalMode('edit');
-      cardioModal.open();
-    },
-    [cardioModal, cardioTypes, userData.cardioSessions]
-  );
-
-  const handleRemoveCardioSession = useCallback(
-    (sessionId) => {
-      const existing = userData.cardioSessions.find(
-        (session) => session.id === sessionId
-      );
-      if (!existing) {
-        return;
-      }
-
-      const cardioLabel =
-        cardioTypes?.[existing.type]?.label ?? 'this cardio session';
-      const duration = Number.parseInt(existing.duration, 10);
-      const durationText =
-        Number.isFinite(duration) && duration > 0 ? ` (${duration} min)` : '';
-
-      setConfirmActionTitle('Delete Cardio Session');
-      setConfirmActionDescription(
-        `Are you sure you want to delete ${cardioLabel}${durationText}? This action cannot be undone.`
-      );
-      setConfirmActionLabel('Delete');
-      setConfirmActionTone('danger');
-      setConfirmActionCallback(() => () => {
-        removeCardioSession(sessionId);
-      });
-      confirmActionModal.open();
-    },
-    [
-      cardioTypes,
-      confirmActionModal,
-      removeCardioSession,
-      userData.cardioSessions,
     ]
   );
 
@@ -3094,110 +2947,6 @@ export const EnergyMapCalculator = () => {
     },
     [setStepGoal, stepGoalPickerModal]
   );
-
-  const handleCardioSave = useCallback(() => {
-    const sessionToSave = sanitizeCardioDraft(cardioDraft, cardioTypes);
-    if (!sessionToSave) {
-      return;
-    }
-
-    const todayDate = getTodayDateString();
-    const normalizedDraftDate = normalizeDateKey(sessionToSave.date);
-    if (!normalizedDraftDate || normalizedDraftDate > todayDate) {
-      return;
-    }
-
-    const resolvedSession = {
-      ...sessionToSave,
-      date: normalizedDraftDate,
-    };
-
-    if (editingCardioId != null) {
-      updateCardioSession(editingCardioId, resolvedSession);
-    } else {
-      addCardioSession(resolvedSession);
-    }
-
-    cardioModal.requestClose();
-  }, [
-    addCardioSession,
-    cardioTypes,
-    cardioDraft,
-    cardioModal,
-    editingCardioId,
-    updateCardioSession,
-  ]);
-
-  const handleFavouriteSave = useCallback(() => {
-    const favouriteToSave = sanitizeCardioDraft(favouriteDraft, cardioTypes);
-    if (!favouriteToSave) {
-      return;
-    }
-
-    addCardioFavourite(favouriteToSave);
-    cardioFavouriteEditorModal.requestClose();
-  }, [
-    addCardioFavourite,
-    cardioFavouriteEditorModal,
-    cardioTypes,
-    favouriteDraft,
-  ]);
-
-  const handleApplyFavourite = useCallback(
-    (favourite) => {
-      const resolvedDate =
-        normalizeDateKey(cardioDraft?.date) ?? getTodayDateString();
-      const sanitized = sanitizeCardioDraft(
-        {
-          ...favourite,
-          date: resolvedDate,
-        },
-        cardioTypes
-      );
-      if (!sanitized) {
-        return;
-      }
-
-      const effortType = sanitized.effortType ?? 'intensity';
-      setCardioDraft({
-        ...defaultCardioSession,
-        ...sanitized,
-        date: resolvedDate,
-        startTime: normalizeTimeOfDay(
-          sanitized?.startTime,
-          getCurrentLocalTimeString()
-        ),
-        averageHeartRate:
-          effortType === 'heartRate' ? (sanitized.averageHeartRate ?? '') : '',
-      });
-
-      if (cardioModalMode === 'edit' && editingCardioId != null) {
-        updateCardioSession(editingCardioId, sanitized);
-      } else {
-        addCardioSession(sanitized);
-      }
-
-      persistLastSelectedCardioType(sanitized.type);
-
-      cardioFavouritesModal.requestClose();
-      cardioModal.requestClose();
-    },
-    [
-      addCardioSession,
-      cardioDraft?.date,
-      cardioFavouritesModal,
-      cardioModal,
-      cardioModalMode,
-      cardioTypes,
-      editingCardioId,
-      persistLastSelectedCardioType,
-      updateCardioSession,
-    ]
-  );
-
-  const handleOpenCardioFavourites = useCallback(() => {
-    cardioFavouritesModal.open();
-  }, [cardioFavouritesModal]);
 
   // Food Entry Handlers (following CardioSession pattern)
   const resetFoodEntryForm = useCallback(() => {
@@ -4192,37 +3941,6 @@ export const EnergyMapCalculator = () => {
     }
   }, [foodPortionModal.isClosing]);
 
-  const handleCreateFavourite = useCallback(
-    (template) => {
-      const source = template ?? cardioDraft;
-      const effortType = source?.effortType ?? 'intensity';
-      const nextDraft = {
-        ...defaultCardioSession,
-        ...source,
-        startTime: normalizeTimeOfDay(
-          source?.startTime,
-          getCurrentLocalTimeString()
-        ),
-        effortType,
-        averageHeartRate:
-          effortType === 'heartRate' ? (source?.averageHeartRate ?? '') : '',
-      };
-      if (nextDraft.id !== undefined) {
-        delete nextDraft.id;
-      }
-      setFavouriteDraft(nextDraft);
-      cardioFavouriteEditorModal.open();
-    },
-    [cardioDraft, cardioFavouriteEditorModal]
-  );
-
-  const handleRemoveFavourite = useCallback(
-    (id) => {
-      removeCardioFavourite(id);
-    },
-    [removeCardioFavourite]
-  );
-
   const handleGoalSave = useCallback(() => {
     if (isGoalLockedByActivePhase) {
       goalModal.requestClose();
@@ -4316,15 +4034,9 @@ export const EnergyMapCalculator = () => {
           startTime: normalizedValue,
         }));
       } else if (timePickerTarget === 'cardio') {
-        setCardioDraft((prev) => ({
-          ...prev,
-          startTime: normalizedValue,
-        }));
+        setCardioStartTime(normalizedValue);
       } else if (timePickerTarget === 'favourite-cardio') {
-        setFavouriteDraft((prev) => ({
-          ...prev,
-          startTime: normalizedValue,
-        }));
+        setFavouriteCardioStartTime(normalizedValue);
       } else if (timePickerTarget === 'notification-time') {
         notificationTimePickerCallbackRef.current?.(normalizedValue);
       }
@@ -4333,7 +4045,12 @@ export const EnergyMapCalculator = () => {
       setTimePickerTarget(null);
       timePickerModal.requestClose();
     },
-    [timePickerModal, timePickerTarget]
+    [
+      setCardioStartTime,
+      setFavouriteCardioStartTime,
+      timePickerModal,
+      timePickerTarget,
+    ]
   );
 
   const handleTimePickerCancel = useCallback(() => {
@@ -4373,20 +4090,6 @@ export const EnergyMapCalculator = () => {
     setTimePickerTarget('favourite-training');
     timePickerModal.open();
   }, [trainingFavouriteDraft?.startTime, timePickerModal]);
-
-  const openCardioStartTimePicker = useCallback(() => {
-    setTempTimePickerValue(normalizeTimeOfDay(cardioDraft?.startTime, '12:00'));
-    setTimePickerTarget('cardio');
-    timePickerModal.open();
-  }, [cardioDraft?.startTime, timePickerModal]);
-
-  const openFavouriteCardioStartTimePicker = useCallback(() => {
-    setTempTimePickerValue(
-      normalizeTimeOfDay(favouriteDraft?.startTime, '12:00')
-    );
-    setTimePickerTarget('favourite-cardio');
-    timePickerModal.open();
-  }, [favouriteDraft?.startTime, timePickerModal]);
 
   const handleEpocWindowSave = useCallback(
     (value) => {
@@ -4860,12 +4563,6 @@ export const EnergyMapCalculator = () => {
     trainingFavouritesModal.open();
   }, [trainingFavouritesModal]);
 
-  const openCardioFavouritesFromHub = useCallback(() => {
-    setEditingCardioId(null);
-    setCardioModalMode('add');
-    cardioFavouritesModal.open();
-  }, [cardioFavouritesModal]);
-
   const heroActionOpeners = useMemo(
     () => ({
       calories: handleLogFoodFromHome,
@@ -5263,43 +4960,6 @@ export const EnergyMapCalculator = () => {
     }
   }, [phaseCreationModal.isClosing, phaseCreationModal.isOpen]);
 
-  useEffect(() => {
-    if (!cardioModal.isOpen && !cardioModal.isClosing) {
-      setCardioDraft(
-        getDefaultCardioSessionForType(
-          userData?.lastSelectedCardioType,
-          cardioTypes
-        )
-      );
-      setEditingCardioId(null);
-      setCardioModalMode('add');
-    }
-  }, [
-    cardioModal.isClosing,
-    cardioModal.isOpen,
-    cardioTypes,
-    userData?.lastSelectedCardioType,
-  ]);
-
-  useEffect(() => {
-    if (
-      !cardioFavouriteEditorModal.isOpen &&
-      !cardioFavouriteEditorModal.isClosing
-    ) {
-      setFavouriteDraft(
-        getDefaultCardioSessionForType(
-          userData?.lastSelectedCardioType,
-          cardioTypes
-        )
-      );
-    }
-  }, [
-    cardioFavouriteEditorModal.isClosing,
-    cardioFavouriteEditorModal.isOpen,
-    cardioTypes,
-    userData?.lastSelectedCardioType,
-  ]);
-
   const activityPresets = useMemo(
     () => ({
       training: userData.activityPresets?.training ?? 'default',
@@ -5318,9 +4978,6 @@ export const EnergyMapCalculator = () => {
     }),
     [userData.activityMultipliers]
   );
-
-  const showFavouritesButton =
-    cardioModalMode !== 'edit' && !cardioFavouriteEditorModal.isOpen;
 
   const showTrainingFavouritesButton =
     editingTrainingSessionId == null && !trainingFavouriteEditorModal.isOpen;
