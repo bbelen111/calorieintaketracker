@@ -17,7 +17,7 @@ const DEFAULT_RPE = 7.5;
 /**
  * Optional RPE under the intensity choice. A rating also sets the matching
  * intensity, which EPOC and the calendar read; picking an intensity directly
- * clears the rating (TrainingModal).
+ * clears the rating (QuickTrainingModal).
  */
 export const RpeField = ({ session, onChange }) => {
   const picker = useAnimatedModal(false);

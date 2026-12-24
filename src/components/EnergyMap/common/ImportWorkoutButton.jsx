@@ -8,9 +8,6 @@ import {
   resolveHeartRateZones,
 } from '../../../utils/calculations/heartRate';
 import { applyWorkoutImport } from '../../../utils/sessions/workoutImport';
-import { HealthConnectStatus } from '../../../constants/health/healthSources';
-import { isHeartRateTrackingEnabled } from '../../../constants/health/heartRate';
-import { useHeartRateSyncState } from '../../../services/heartRateSync';
 import { readWorkoutImport } from '../../../services/workoutImport';
 import { SESSION_FORM_ACTION_CLASS } from './SessionFormShell';
 import { HealthWorkoutImportModal } from '../modals/lists/HealthWorkoutImportModal';
@@ -23,7 +20,7 @@ const MODAL_CLOSE_DELAY = 180;
  * health store knows about a workout the user picks and confirms, and the user
  * still saves it.
  *
- * Renders nothing unless heart-rate tracking is on and its sync is connected.
+ * Always shown: without a connected watch sync, the list offers to connect.
  * `onNote` receives a one-line result message for the form to show under its
  * header.
  */
@@ -43,7 +40,6 @@ export const ImportWorkoutButton = ({
     }),
     shallow
   );
-  const sync = useHeartRateSyncState();
 
   const {
     isOpen: isListOpen,
@@ -62,13 +58,6 @@ export const ImportWorkoutButton = ({
       ),
     [cardioSessions, trainingSessions]
   );
-
-  if (
-    !isHeartRateTrackingEnabled(userData) ||
-    sync.status !== HealthConnectStatus.CONNECTED
-  ) {
-    return null;
-  }
 
   const handleRead = (workout) =>
     readWorkoutImport(workout, {
@@ -96,7 +85,7 @@ export const ImportWorkoutButton = ({
         aria-label="Import workout from watch"
         className={SESSION_FORM_ACTION_CLASS}
       >
-        <Download size={14} />
+        <Download size={14} aria-hidden="true" />
         Import
       </button>
 

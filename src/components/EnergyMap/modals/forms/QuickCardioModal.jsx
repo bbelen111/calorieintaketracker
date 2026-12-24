@@ -39,7 +39,7 @@ import {
   minutesToSeconds,
 } from '../../../../utils/sessions/sessionTiming';
 
-export const CardioModal = ({
+export const QuickCardioModal = ({
   isOpen,
   isClosing,
   cardioTypes,
@@ -82,10 +82,10 @@ export const CardioModal = ({
   const isEditing = Boolean(isEditingProp ?? session?.id != null);
   const isFavouriteMode = mode === 'favourite';
   const headerTitle = isFavouriteMode
-    ? 'Add Favourite Cardio Session'
+    ? 'Quick Cardio Favourite'
     : isEditing
-      ? 'Edit Cardio Session'
-      : 'Add Cardio Session';
+      ? 'Edit Quick Cardio'
+      : 'Add Quick Cardio';
   const saveLabel = isFavouriteMode ? 'Save Favourite' : 'Save';
   const overlayClassName = isFavouriteMode ? 'z-80' : '';
   // The estimate prices with the same inputs the breakdown will: the full

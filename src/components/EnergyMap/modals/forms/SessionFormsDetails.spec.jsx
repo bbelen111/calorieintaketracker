@@ -3,8 +3,8 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { CardioModal } from './CardioModal';
-import { TrainingModal } from './TrainingModal';
+import { QuickCardioModal } from './QuickCardioModal';
+import { QuickTrainingModal } from './QuickTrainingModal';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
 import { cardioTypes } from '../../../../constants/cardio/cardioTypes';
 
@@ -58,7 +58,7 @@ describe('cardio details', () => {
 
   it('prices by a typed distance and says so', async () => {
     const user = userEvent.setup();
-    const draft = renderForm(CardioModal, RUN);
+    const draft = renderForm(QuickCardioModal, RUN);
     expect(screen.getByText('Based on intensity')).toBeInTheDocument();
 
     await openDetails(user);
@@ -80,7 +80,7 @@ describe('cardio details', () => {
       .getState()
       .handleUserDataChange('unitPreferences', { distance: 'mi' });
     const user = userEvent.setup();
-    const draft = renderForm(CardioModal, RUN);
+    const draft = renderForm(QuickCardioModal, RUN);
     await openDetails(user);
     await user.type(screen.getByLabelText('Distance'), '3');
     expect(draft.current.metrics.distanceMeters).toBeCloseTo(4828.03, 1);
@@ -88,7 +88,7 @@ describe('cardio details', () => {
 
   it('explains a number it cannot accept instead of dropping it silently', async () => {
     const user = userEvent.setup();
-    const draft = renderForm(CardioModal, RUN);
+    const draft = renderForm(QuickCardioModal, RUN);
     await openDetails(user);
     await user.type(screen.getByLabelText('Average incline'), '90');
     await user.tab();
@@ -99,7 +99,7 @@ describe('cardio details', () => {
 
   it('offers power only where it can price the session', async () => {
     const user = userEvent.setup();
-    renderForm(CardioModal, { ...RUN, type: 'bike_outdoor' });
+    renderForm(QuickCardioModal, { ...RUN, type: 'bike_outdoor' });
     await openDetails(user);
     expect(screen.getByLabelText('Average power')).toBeInTheDocument();
     expect(screen.queryByLabelText('Average incline')).toBeNull();
@@ -114,7 +114,7 @@ describe('cardio session steps', () => {
 
   it('asks about an import with no steps; the estimate is one tap away', async () => {
     const user = userEvent.setup();
-    const draft = renderForm(CardioModal, EMPTY_IMPORT);
+    const draft = renderForm(QuickCardioModal, EMPTY_IMPORT);
     expect(screen.getByText(/0 steps found in this window/)).toBeVisible();
 
     await user.click(screen.getByRole('button', { name: 'Use estimate' }));
@@ -125,7 +125,7 @@ describe('cardio session steps', () => {
 
   it('takes a manual count, and Auto returns to the recorded one', async () => {
     const user = userEvent.setup();
-    const draft = renderForm(CardioModal, EMPTY_IMPORT);
+    const draft = renderForm(QuickCardioModal, EMPTY_IMPORT);
     await user.click(screen.getByRole('button', { name: 'Enter manually' }));
     await user.type(screen.getByLabelText('Steps in this session'), '4200');
     expect(draft.current).toMatchObject({
@@ -142,7 +142,7 @@ describe('cardio session steps', () => {
     ['the deduction is off', { stepOverlapEnabled: false }, {}],
     ['editing a favourite', {}, { mode: 'favourite' }],
   ])('shows no step source when %s', (_, overrides, props) => {
-    renderForm(CardioModal, { ...RUN, ...overrides }, props);
+    renderForm(QuickCardioModal, { ...RUN, ...overrides }, props);
     expect(screen.queryByRole('group', { name: 'Session steps' })).toBeNull();
   });
 });
@@ -150,7 +150,7 @@ describe('cardio session steps', () => {
 describe('training effort', () => {
   it('RPE sets the intensity, and tapping an intensity clears RPE', async () => {
     const user = userEvent.setup();
-    const draft = renderForm(TrainingModal, LIFT);
+    const draft = renderForm(QuickTrainingModal, LIFT);
     await user.click(screen.getByRole('button', { name: 'Open RPE picker' }));
     await user.click(screen.getByText('9.5'));
     // The form behind the picker has a Save of its own
@@ -166,7 +166,7 @@ describe('training effort', () => {
   });
 
   it('hides RPE in heart-rate mode', () => {
-    renderForm(TrainingModal, {
+    renderForm(QuickTrainingModal, {
       ...LIFT,
       rpe: 8,
       effortType: 'heartRate',
@@ -178,7 +178,7 @@ describe('training effort', () => {
 
   it('sets and clears a body region', async () => {
     const user = userEvent.setup();
-    const draft = renderForm(TrainingModal, LIFT);
+    const draft = renderForm(QuickTrainingModal, LIFT);
     const lower = screen.getByRole('button', { name: 'Lower' });
     await user.click(lower);
     expect(draft.current.bodyRegion).toBe('lower');
@@ -189,7 +189,7 @@ describe('training effort', () => {
 
   it('keeps a title and notes', async () => {
     const user = userEvent.setup();
-    const draft = renderForm(TrainingModal, LIFT);
+    const draft = renderForm(QuickTrainingModal, LIFT);
     await user.click(screen.getByRole('button', { name: 'Optional details' }));
     await user.type(screen.getByLabelText('Title'), 'Leg day');
     await user.type(screen.getByLabelText('Notes'), 'New shoes');

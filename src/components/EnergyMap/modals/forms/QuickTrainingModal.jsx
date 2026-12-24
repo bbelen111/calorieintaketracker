@@ -40,7 +40,7 @@ import { getSessionActiveHours } from '../../../../utils/sessions/sessionTiming'
 const DEFAULT_TRAINING_TYPE_CATALOG =
   getDefaultEnergyMapData().trainingType ?? {};
 const FALLBACK_TRAINING_TYPE = 'trainingtype_1';
-export const TrainingModal = ({
+export const QuickTrainingModal = ({
   isOpen,
   isClosing,
   mode = 'session',
@@ -106,10 +106,10 @@ export const TrainingModal = ({
   const isFavouriteMode = mode === 'favourite';
   const isEditing = Boolean(isEditingProp ?? session?.id != null);
   const headerTitle = isFavouriteMode
-    ? 'Add Favourite Training Session'
+    ? 'Quick Training Favourite'
     : isEditing
-      ? 'Edit Training Session'
-      : 'Add Training Session';
+      ? 'Edit Quick Training'
+      : 'Add Quick Training';
   const saveLabel = isFavouriteMode ? 'Save Favourite' : 'Save';
   const overlayClassName = isFavouriteMode ? 'z-80' : '';
 

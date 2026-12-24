@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ImportWorkoutButton } from './ImportWorkoutButton';
 import {
   connectHeartRateSync,
+  initializeHeartRateSync,
   resetHeartRateSyncState,
 } from '../../../services/heartRateSync';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
@@ -56,7 +57,7 @@ const renderButton = (props = {}) =>
 
 /**
  * Sessions stay manual: the button only PREFILLS a draft from a workout the
- * user picks. It exists only while watch sync is connected.
+ * user picks. Without a connected watch sync, its list offers to connect.
  */
 describe('ImportWorkoutButton', () => {
   beforeEach(() => {
@@ -78,9 +79,56 @@ describe('ImportWorkoutButton', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
 
-  it('renders nothing until watch sync is connected', () => {
-    const { container } = renderButton();
-    expect(container).toBeEmptyDOMElement();
+  const openImport = async () => {
+    const user = userEvent.setup();
+    renderButton();
+    await user.click(
+      screen.getByRole('button', { name: 'Import workout from watch' })
+    );
+    return user;
+  };
+
+  it('offers to connect, then lists the workouts', async () => {
+    await initializeHeartRateSync();
+    const user = await openImport();
+    expect(HealthMock.queryWorkouts).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Connect' }));
+    expect(await screen.findByText('Cycling')).toBeInTheDocument();
+  });
+
+  it('says why when the permission is denied, and can try again', async () => {
+    HealthMock.requestAuthorization.mockResolvedValue({
+      readAuthorized: [],
+      writeAuthorized: [],
+    });
+    await initializeHeartRateSync();
+    const user = await openImport();
+
+    await user.click(screen.getByRole('button', { name: 'Connect' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /permission denied/i
+    );
+    expect(screen.getByRole('button', { name: 'Connect' })).toBeEnabled();
+  });
+
+  it('explains itself where there is no health store', async () => {
+    await openImport();
+    expect(
+      screen.getByText("Health Connect isn't available on this device.")
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Connect' })).toBeNull();
+  });
+
+  it('points to Settings while heart rate is switched off', async () => {
+    await connectHeartRateSync();
+    useEnergyMapStore
+      .getState()
+      .handleUserDataChange('heartRateTrackingEnabled', false);
+    HealthMock.queryWorkouts.mockClear();
+    await openImport();
+    expect(screen.getByText(/turn it on in Settings/i)).toBeInTheDocument();
+    expect(HealthMock.queryWorkouts).not.toHaveBeenCalled();
   });
 
   it('prefills type, time, duration and the watch heart rate from the picked workout', async () => {

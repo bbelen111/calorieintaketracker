@@ -66,7 +66,7 @@ export const SessionFormShell = ({
             {dateLabel}
           </p>
         )}
-        {/* Import hides itself without watch sync, which can empty this row. */}
+        {/* A favourite template has neither action. */}
         <div className="mt-4 flex gap-2 empty:hidden">
           {importAction}
           {onOpenFavourites && (

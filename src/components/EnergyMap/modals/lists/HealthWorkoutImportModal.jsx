@@ -6,7 +6,16 @@ import { WorkoutImportReview } from '../../common/WorkoutImportReview';
 import { readWorkoutsForDate } from '../../../../services/heartRateHealth';
 import { formatWorkoutTypeLabel } from '../../../../constants/health/workoutTypeMap';
 import { isStrengthWorkout } from '../../../../utils/sessions/workoutImport';
-import { getHealthSourceName } from '../../../../constants/health/healthSources';
+import {
+  HealthConnectStatus,
+  getHealthSourceName,
+} from '../../../../constants/health/healthSources';
+import { isHeartRateTrackingEnabled } from '../../../../constants/health/heartRate';
+import {
+  connectHeartRateSync,
+  useHeartRateSyncState,
+} from '../../../../services/heartRateSync';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
 import { formatDateLabel } from '../../../../utils/measurements/weight';
 import { useUnits } from '../../../../hooks/useUnits';
 
@@ -16,10 +25,35 @@ const formatClock = (epochMs) =>
     minute: '2-digit',
   });
 
+/** Why the list cannot be read yet, and whether connecting would help. */
+const describeConnection = (trackingEnabled, sync) => {
+  const source = getHealthSourceName();
+  if (!trackingEnabled) {
+    return {
+      message:
+        'Heart rate is turned off. Turn it on in Settings to import workouts.',
+    };
+  }
+  if (sync.status === HealthConnectStatus.UNAVAILABLE) {
+    return { message: `${source} isn't available on this device.` };
+  }
+  if (sync.status === HealthConnectStatus.NOT_INSTALLED) {
+    return {
+      message: `${source} isn't installed. Install it from Google Play, then come back to connect.`,
+    };
+  }
+  return {
+    message: `Connect ${source} to import workouts recorded by your watch. You review each one before it fills in the form.`,
+    error: sync.error,
+    canConnect: true,
+  };
+};
+
 /**
  * Workouts the watch recorded on a day, to prefill a cardio / training draft.
  * Picking one reads it in full (`onRead`) and shows the result for review;
  * only "Use workout" hands it over (`onConfirm`).
+ * Until watch sync is connected it offers to connect instead.
  * Mounted only while open (`isOpen || isClosing` in the parent), so each open
  * starts a fresh read. The watch's own calorie figure is shown for reference
  * only — the app always prices sessions with its own formulas.
@@ -36,11 +70,24 @@ export const HealthWorkoutImportModal = ({
   onClose,
 }) => {
   const units = useUnits();
+  const trackingEnabled = useEnergyMapStore((store) =>
+    isHeartRateTrackingEnabled(store.userData)
+  );
+  const sync = useHeartRateSyncState();
+  const isConnected =
+    trackingEnabled && sync.status === HealthConnectStatus.CONNECTED;
+  const isConnecting = sync.status === HealthConnectStatus.CONNECTING;
+  const connection = isConnected
+    ? null
+    : describeConnection(trackingEnabled, sync);
   const [state, setState] = useState({ status: 'loading', workouts: [] });
   const [readingId, setReadingId] = useState(null);
   const [imported, setImported] = useState(null);
 
   useEffect(() => {
+    if (!isConnected) {
+      return undefined;
+    }
     let cancelled = false;
     readWorkoutsForDate(dateKey).then((workouts) => {
       if (!cancelled) {
@@ -54,7 +101,7 @@ export const HealthWorkoutImportModal = ({
     return () => {
       cancelled = true;
     };
-  }, [dateKey]);
+  }, [dateKey, isConnected]);
 
   const handleSelect = async (workout) => {
     setReadingId(workout.id);
@@ -82,8 +129,19 @@ export const HealthWorkoutImportModal = ({
         })}
       </p>
 
-      <SmoothHeight swapKey={imported ? 'review' : 'list'}>
-        {imported ? (
+      <SmoothHeight
+        swapKey={connection ? 'connect' : imported ? 'review' : 'list'}
+      >
+        {connection ? (
+          <div className="py-4 text-center text-sm">
+            <p className="text-muted">{connection.message}</p>
+            {connection.error && (
+              <p role="alert" className="mt-2 text-accent-orange">
+                {connection.error}
+              </p>
+            )}
+          </div>
+        ) : imported ? (
           <WorkoutImportReview
             imported={imported}
             kind={kind}
@@ -179,7 +237,25 @@ export const HealthWorkoutImportModal = ({
         )}
       </SmoothHeight>
 
-      {imported ? (
+      {connection?.canConnect ? (
+        <div className="mt-5 flex gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex-1 bg-surface-highlight text-foreground px-6 py-3 rounded-lg font-medium focus-ring press-feedback"
+          >
+            Close
+          </button>
+          <button
+            type="button"
+            onClick={() => connectHeartRateSync()}
+            disabled={isConnecting}
+            className="flex-1 bg-primary text-primary-foreground px-6 py-3 rounded-lg font-medium focus-ring press-feedback disabled:opacity-60"
+          >
+            {isConnecting ? 'Connecting…' : 'Connect'}
+          </button>
+        </div>
+      ) : !connection && imported ? (
         <div className="mt-5 flex gap-3">
           <button
             type="button"

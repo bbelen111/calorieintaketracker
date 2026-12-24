@@ -1736,7 +1736,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     ).toBeInTheDocument();
   });
 
-  it('opens TrainingModal and CardioModal from Home Quick Start shortcuts', async () => {
+  it('opens QuickTrainingModal and QuickCardioModal from Home Quick Start shortcuts', async () => {
     const user = userEvent.setup();
     renderApp();
     await hydrateStore();
@@ -1744,7 +1744,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
 
     await user.click(screen.getByRole('button', { name: /Start Workout/i }));
     const trainingHeading = await screen.findByRole('heading', {
-      name: 'Add Training Session',
+      name: 'Add Quick Training',
     });
     expect(trainingHeading).toBeInTheDocument();
     await user.click(
@@ -1754,13 +1754,13 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     );
     await waitFor(() =>
       expect(
-        screen.queryByRole('heading', { name: 'Add Training Session' })
+        screen.queryByRole('heading', { name: 'Add Quick Training' })
       ).toBeNull()
     );
 
     await user.click(screen.getByRole('button', { name: /Start Cardio/i }));
     expect(
-      await screen.findByRole('heading', { name: 'Add Cardio Session' })
+      await screen.findByRole('heading', { name: 'Add Quick Cardio' })
     ).toBeInTheDocument();
   });
 

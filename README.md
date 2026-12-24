@@ -273,7 +273,7 @@ src/
 │   │   │                          #   filter controls, entry card)
 │   │   ├─ pickers/                # Value selectors (Age, Duration, Macro, Numeric, etc.)
 │   │   ├─ info/                   # Info/reference modals (BmiInfo, BmrInfo, TefInfo, DayLedger, CalorieBreakdown, ...)
-│   │   ├─ forms/                  # Data entry (CardioModal, GoalModal, PhaseCreationModal,
+│   │   ├─ forms/                  # Data entry (QuickCardioModal, GoalModal, PhaseCreationModal,
 │   │   │                          #   DailyNeatOverrideModal, RestingHeartRateEntryModal, etc.)
 │   │   ├─ lists/                  # Browseable lists (CalorieTarget, CardioFavourites, ...)
 │   │   └─ common/                 # ConfirmActionModal, CalendarModal (shared Tracker + Ledger calendar)
