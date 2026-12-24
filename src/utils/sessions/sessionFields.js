@@ -9,8 +9,8 @@ import {
   normalizeRpe,
 } from '../../constants/activity/trainingEffort.js';
 
-const MAX_TITLE_LENGTH = 80;
-const MAX_NOTES_LENGTH = 1000;
+export const MAX_TITLE_LENGTH = 80;
+export const MAX_NOTES_LENGTH = 1000;
 
 const positive = { min: Number.MIN_VALUE };
 const atLeastZero = { min: 0 };

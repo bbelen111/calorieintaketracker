@@ -147,6 +147,31 @@ export const resolveSessionSteps = (session, cardioTypes, userData = null) => {
   };
 };
 
+/** Below this share of the cadence estimate, a recorded count looks partial. */
+const SUSPICIOUS_STEP_SHARE = 0.3;
+
+/**
+ * A recorded count the user should check: a walk or run with none or very few
+ * steps usually means the phone or watch had not finished syncing. Null when
+ * the count looks right, is not recorded, or does not decide the deduction.
+ *
+ * @returns {{ recordedSteps: number, estimatedSteps: number } | null}
+ */
+export const getSuspiciousStepCount = (session, cardioTypes, userData) => {
+  const { steps, source } = resolveSessionSteps(session, cardioTypes, userData);
+  if (source !== 'recorded' || !cardioTypes?.[session.type]?.gait) {
+    return null;
+  }
+  const estimatedSteps = estimateSessionStepsFromCardio(
+    session,
+    cardioTypes,
+    userData
+  );
+  return steps < estimatedSteps * SUSPICIOUS_STEP_SHARE
+    ? { recordedSteps: steps, estimatedSteps }
+    : null;
+};
+
 export const getStepOverlapFromCardioSessions = ({
   estimatedSteps,
   cardioSessions,

@@ -8,13 +8,14 @@ import { CustomCardioTypeModal } from './CustomCardioTypeModal';
 import { DurationPickerModal } from '../pickers/DurationPickerModal';
 import { HeartRatePickerModal } from '../pickers/HeartRatePickerModal';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
-import { calculateCardioCalories } from '../../../../utils/calculations/calculations';
+import { resolveCardioPricing } from '../../../../utils/calculations/calculations';
 import { resolveCardioSessionEpoc } from '../../../../utils/calculations/epoc';
 import {
   formatTimeOfDay12Hour,
   normalizeTimeOfDay,
   roundDurationHours,
 } from '../../../../utils/formatting/time';
+import { describeCardioTier } from '../../../../utils/formatting/burnTier';
 import { isStepBasedCardioType } from '../../../../utils/calculations/steps';
 import {
   isHeartRateTrackingEnabled,
@@ -29,6 +30,9 @@ import { getTodayDateKey } from '../../../../utils/data/dateKeys';
 import { formatDateLabel } from '../../../../utils/measurements/weight';
 import { SessionHeartRatePanel } from '../../common/SessionHeartRatePanel';
 import { ImportWorkoutButton } from '../../common/ImportWorkoutButton';
+import { CardioMetricFields } from '../../common/CardioMetricFields';
+import { SessionDetailsSection } from '../../common/SessionDetailsSection';
+import { SessionStepsCard } from '../../common/SessionStepsCard';
 import { SegmentedToggle } from '../../common/SegmentedToggle';
 import { SmoothHeight } from '../../common/SmoothHeight';
 import { useUnits } from '../../../../hooks/useUnits';
@@ -126,11 +130,12 @@ export const CardioModal = ({
     () => ({ ...session, date: sessionDateKey }),
     [session, sessionDateKey]
   );
-  const estimatedBurn = calculateCardioCalories(
-    pricedSession,
-    pricingUserData,
-    resolvedCardioTypes
+  const pricing = React.useMemo(
+    () =>
+      resolveCardioPricing(pricedSession, pricingUserData, resolvedCardioTypes),
+    [pricedSession, pricingUserData, resolvedCardioTypes]
   );
+  const estimatedBurn = pricing.calories;
   const estimatedEpoc = React.useMemo(() => {
     const epoc = resolveCardioSessionEpoc({
       session: pricedSession,
@@ -238,13 +243,6 @@ export const CardioModal = ({
     setCustomMetVigorous('');
   }, []);
   const selectedCardio = resolvedCardioTypes?.[session.type] ?? null;
-  const showStepOverlapToggle = isStepBasedCardioType(
-    session.type,
-    selectedCardio
-  );
-  const stepOverlapEnabled = showStepOverlapToggle
-    ? (session.stepOverlapEnabled ?? true)
-    : false;
   const formatMetValue = (value) =>
     typeof value === 'number' ? value.toFixed(1) : '--';
   const selectedMetSummary = selectedCardio
@@ -264,17 +262,6 @@ export const CardioModal = ({
         : false,
     });
     requestTypePickerClose();
-  };
-
-  const handleStepOverlapToggle = () => {
-    if (!showStepOverlapToggle) {
-      return;
-    }
-
-    onChange({
-      ...session,
-      stepOverlapEnabled: !stepOverlapEnabled,
-    });
   };
 
   React.useEffect(() => {
@@ -624,41 +611,23 @@ export const CardioModal = ({
             )}
           </SmoothHeight>
 
-          {showStepOverlapToggle && (
-            <div className="rounded-lg border border-border bg-surface-highlight/40 p-3">
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-foreground">
-                    Avoid step double count
-                  </p>
-                  <p className="text-xs text-muted mt-1">
-                    Deduct estimated steps from this session before step
-                    calories are calculated.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={stepOverlapEnabled}
-                  onClick={handleStepOverlapToggle}
-                  aria-label="Toggle avoid step double count"
-                  className="inline-flex items-center rounded-full focus-ring pressable-inline"
-                >
-                  <span
-                    className={`relative inline-flex h-6 w-11 items-center rounded-full border transition-all ${
-                      stepOverlapEnabled
-                        ? 'bg-accent-green border-accent-green/70'
-                        : 'bg-surface-highlight border-border'
-                    }`}
-                  >
-                    <span
-                      className={`h-4 w-4 rounded-full bg-primary-foreground shadow-xs transition-transform duration-200 ${stepOverlapEnabled ? 'translate-x-6' : 'translate-x-1'}`}
-                    />
-                  </span>
-                </button>
-              </div>
-            </div>
+          {isStepBasedCardioType(session.type, selectedCardio) && (
+            <SessionStepsCard
+              session={session}
+              onChange={onChange}
+              cardioTypes={resolvedCardioTypes}
+              userData={pricingUserData}
+              allowManual={!isFavouriteMode}
+            />
           )}
+
+          <SessionDetailsSection session={session} onChange={onChange}>
+            <CardioMetricFields
+              session={session}
+              onChange={onChange}
+              cardioType={selectedCardio}
+            />
+          </SessionDetailsSection>
 
           <div className="bg-surface-highlight rounded-lg p-3">
             <p className="text-foreground/80 text-xs text-center mb-1">
@@ -667,6 +636,9 @@ export const CardioModal = ({
             <p className="text-foreground font-bold text-xl text-center">
               ~{units.energy.value(estimatedBurn, { grouping: false })}{' '}
               {units.energy.longUnit}
+            </p>
+            <p className="text-muted text-xs text-center mt-1">
+              {describeCardioTier(pricing)}
             </p>
             {epocEnabled && (
               <p className="text-muted text-xs text-center mt-1">

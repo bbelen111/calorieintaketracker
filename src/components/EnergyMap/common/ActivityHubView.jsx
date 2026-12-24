@@ -47,7 +47,9 @@ const SessionRow = memo(function SessionRow({
       ? hasHeartRate
         ? `${heartRate} bpm`
         : 'N/A bpm'
-      : intensityLabel;
+      : item.session?.rpe != null
+        ? `RPE ${item.session.rpe}`
+        : intensityLabel;
 
   const hrZone =
     hrTrackingEnabled && effortType === 'heartRate'
@@ -58,6 +60,11 @@ const SessionRow = memo(function SessionRow({
     <div className="bg-surface-highlight/50 rounded-lg p-4 border border-border/50 flex justify-between items-start gap-4 shadow-lg shadow-background/20">
       <div className="min-w-0">
         <p className="text-foreground font-semibold truncate">{item.label}</p>
+        {item.session?.title && (
+          <p className="text-foreground/80 text-sm truncate">
+            {item.session.title}
+          </p>
+        )}
         <p className="text-muted text-sm">
           <span className="text-foreground/70">{item.durationMinutes} min</span>
           {' • '}

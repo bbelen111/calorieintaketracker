@@ -8,9 +8,10 @@ import {
   roundDurationHours,
 } from '../../../../utils/formatting/time';
 import {
-  calculateTrainingSessionCalories,
   resolveTrainingMassFactor,
+  resolveTrainingPricing,
 } from '../../../../utils/calculations/calculations';
+import { describeTrainingTier } from '../../../../utils/formatting/burnTier';
 import { formatTrainingRate } from '../../../../utils/formatting/trainingRate';
 import { resolveTrainingSessionEpoc } from '../../../../utils/calculations/epoc';
 import { shallow } from 'zustand/shallow';
@@ -33,6 +34,8 @@ import { getTodayDateKey } from '../../../../utils/data/dateKeys';
 import { formatDateLabel } from '../../../../utils/measurements/weight';
 import { SessionHeartRatePanel } from '../../common/SessionHeartRatePanel';
 import { ImportWorkoutButton } from '../../common/ImportWorkoutButton';
+import { SessionDetailsSection } from '../../common/SessionDetailsSection';
+import { BodyRegionChips, RpeField } from '../../common/TrainingEffortFields';
 import { SegmentedToggle } from '../../common/SegmentedToggle';
 import { SmoothHeight } from '../../common/SmoothHeight';
 import { useUnits } from '../../../../hooks/useUnits';
@@ -158,15 +161,16 @@ export const TrainingModal = ({
     [store.userData, resolvedUserWeight, resolvedUserAge, resolvedUserGender]
   );
 
-  const estimatedBurn = useMemo(
+  const pricing = useMemo(
     () =>
-      calculateTrainingSessionCalories(
+      resolveTrainingPricing(
         pseudoTrainingSession,
         pricingUserData,
         resolvedTrainingTypes
       ),
     [pseudoTrainingSession, pricingUserData, resolvedTrainingTypes]
   );
+  const estimatedBurn = pricing.calories;
 
   const estimatedEpoc = useMemo(() => {
     const epoc = resolveTrainingSessionEpoc({
@@ -296,11 +300,18 @@ export const TrainingModal = ({
   };
 
   const handleIntensityChange = (nextIntensity) => {
-    if (nextIntensity === intensityValue) {
-      return;
-    }
+    // Picking a level replaces the RPE that was standing in for it.
+    const next = { ...session, intensity: nextIntensity };
+    delete next.rpe;
+    onChange(next);
+  };
 
-    onChange({ ...session, intensity: nextIntensity });
+  const handleBodyRegionChange = (bodyRegion) => {
+    const next = { ...session, bodyRegion };
+    if (!bodyRegion) {
+      delete next.bodyRegion;
+    }
+    onChange(next);
   };
 
   const handleHeartRatePickerSave = useCallback(
@@ -511,20 +522,23 @@ export const TrainingModal = ({
 
           <SmoothHeight swapKey={effortType}>
             {effortType === 'intensity' ? (
-              <div>
-                <label className="text-foreground text-sm block mb-2">
-                  Intensity
-                </label>
-                <SegmentedToggle
-                  ariaLabel="Intensity"
-                  options={INTENSITY_OPTIONS}
-                  value={intensityValue}
-                  onChange={handleIntensityChange}
-                />
-                <p className="text-xs text-muted mt-2">
-                  Pick the perceived exertion level that best matches the
-                  session.
-                </p>
+              <div className="space-y-4">
+                <div>
+                  <label className="text-foreground text-sm block mb-2">
+                    Intensity
+                  </label>
+                  <SegmentedToggle
+                    ariaLabel="Intensity"
+                    options={INTENSITY_OPTIONS}
+                    value={intensityValue}
+                    onChange={handleIntensityChange}
+                  />
+                  <p className="text-xs text-muted mt-2">
+                    Pick the perceived exertion level that best matches the
+                    session.
+                  </p>
+                </div>
+                <RpeField session={session} onChange={onChange} />
               </div>
             ) : (
               <div>
@@ -555,6 +569,13 @@ export const TrainingModal = ({
             )}
           </SmoothHeight>
 
+          <BodyRegionChips
+            value={session?.bodyRegion}
+            onChange={handleBodyRegionChange}
+          />
+
+          <SessionDetailsSection session={session ?? {}} onChange={onChange} />
+
           <div className="bg-surface-highlight rounded-lg p-3">
             <p className="text-foreground/80 text-xs text-center mb-1">
               Estimated Burn:
@@ -562,6 +583,9 @@ export const TrainingModal = ({
             <p className="text-foreground font-bold text-xl text-center">
               ~{units.energy.value(estimatedBurn, { grouping: false })}{' '}
               {units.energy.longUnit}
+            </p>
+            <p className="text-muted text-xs text-center mt-1">
+              {describeTrainingTier(pricing)}
             </p>
             {epocEnabled && (
               <p className="text-muted text-xs text-center mt-1">

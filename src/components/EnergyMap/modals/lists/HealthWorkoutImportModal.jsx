@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Dumbbell, Loader2, Watch } from 'lucide-react';
 import { ModalShell } from '../../common/ModalShell';
+import { SmoothHeight } from '../../common/SmoothHeight';
+import { WorkoutImportReview } from '../../common/WorkoutImportReview';
 import { readWorkoutsForDate } from '../../../../services/heartRateHealth';
 import { formatWorkoutTypeLabel } from '../../../../constants/health/workoutTypeMap';
 import { isStrengthWorkout } from '../../../../utils/sessions/workoutImport';
@@ -16,6 +18,8 @@ const formatClock = (epochMs) =>
 
 /**
  * Workouts the watch recorded on a day, to prefill a cardio / training draft.
+ * Picking one reads it in full (`onRead`) and shows the result for review;
+ * only "Use workout" hands it over (`onConfirm`).
  * Mounted only while open (`isOpen || isClosing` in the parent), so each open
  * starts a fresh read. The watch's own calorie figure is shown for reference
  * only — the app always prices sessions with its own formulas.
@@ -25,12 +29,16 @@ export const HealthWorkoutImportModal = ({
   isClosing,
   dateKey,
   kind,
+  cardioTypes,
   importedIds,
-  onSelect,
+  onRead,
+  onConfirm,
   onClose,
 }) => {
   const units = useUnits();
   const [state, setState] = useState({ status: 'loading', workouts: [] });
+  const [readingId, setReadingId] = useState(null);
+  const [imported, setImported] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -47,6 +55,15 @@ export const HealthWorkoutImportModal = ({
       cancelled = true;
     };
   }, [dateKey]);
+
+  const handleSelect = async (workout) => {
+    setReadingId(workout.id);
+    try {
+      setImported(await onRead(workout));
+    } finally {
+      setReadingId(null);
+    }
+  };
 
   return (
     <ModalShell
@@ -65,86 +82,129 @@ export const HealthWorkoutImportModal = ({
         })}
       </p>
 
-      {state.status === 'loading' && (
-        <div className="flex items-center justify-center gap-2 py-8 text-muted text-sm">
-          <Loader2 size={18} className="animate-spin" /> Reading workouts…
+      <SmoothHeight swapKey={imported ? 'review' : 'list'}>
+        {imported ? (
+          <WorkoutImportReview
+            imported={imported}
+            kind={kind}
+            cardioTypes={cardioTypes}
+          />
+        ) : (
+          <>
+            {state.status === 'loading' && (
+              <div className="flex items-center justify-center gap-2 py-8 text-muted text-sm">
+                <Loader2 size={18} className="animate-spin" /> Reading workouts…
+              </div>
+            )}
+            {state.status === 'error' && (
+              <p className="py-6 text-center text-sm text-accent-orange">
+                Could not read workouts. Check the workout permission in{' '}
+                {getHealthSourceName()}.
+              </p>
+            )}
+            {state.status === 'ready' && state.workouts.length === 0 && (
+              <p className="py-6 text-center text-sm text-muted">
+                No workouts recorded on this day.
+              </p>
+            )}
+
+            {state.status === 'ready' && state.workouts.length > 0 && (
+              <ul className="max-h-[50vh] space-y-2 overflow-y-auto">
+                {state.workouts.map((workout) => {
+                  const alreadyImported = importedIds?.has(workout.id);
+                  const strength = isStrengthWorkout(workout.workoutType);
+                  const mismatch =
+                    (kind === 'cardio' && strength) ||
+                    (kind === 'training' && !strength);
+                  return (
+                    <li key={workout.id}>
+                      <button
+                        type="button"
+                        disabled={alreadyImported || readingId != null}
+                        onClick={() => handleSelect(workout)}
+                        className="w-full rounded-lg border border-border bg-surface-highlight/50 p-3 text-left pressable-card focus-ring disabled:opacity-50"
+                      >
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="flex items-center gap-2 font-semibold text-foreground">
+                            {strength ? (
+                              <Dumbbell
+                                size={16}
+                                className="text-accent-blue"
+                              />
+                            ) : (
+                              <Watch size={16} className="text-accent-blue" />
+                            )}
+                            {formatWorkoutTypeLabel(workout.workoutType)}
+                          </span>
+                          {workout.id === readingId && (
+                            <Loader2
+                              size={16}
+                              aria-label="Reading workout"
+                              className="animate-spin text-muted"
+                            />
+                          )}
+                          {alreadyImported && (
+                            <span className="inline-flex items-center gap-1 text-xs text-accent-green">
+                              <CheckCircle2 size={14} /> Imported
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-1 text-xs text-muted">
+                          {formatClock(workout.startMs)} ·{' '}
+                          {workout.durationMinutes} min
+                          {workout.distanceMeters != null &&
+                            ` · ${units.distance.format(workout.distanceMeters / 1000, { digits: 2 })}`}
+                          {workout.totalEnergyBurned != null &&
+                            ` · watch says ${
+                              units.energy.isKj
+                                ? units.energy.format(workout.totalEnergyBurned)
+                                : `${workout.totalEnergyBurned} ${units.energy.unit}`
+                            }`}
+                          {workout.sourceName && ` · ${workout.sourceName}`}
+                        </p>
+                        {mismatch && !alreadyImported && (
+                          <p className="mt-1 text-[11px] text-accent-amber">
+                            {kind === 'cardio'
+                              ? 'Looks like strength work — usually logged as Training.'
+                              : 'Looks like cardio — usually logged as Cardio.'}
+                          </p>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </>
+        )}
+      </SmoothHeight>
+
+      {imported ? (
+        <div className="mt-5 flex gap-3">
+          <button
+            type="button"
+            onClick={() => setImported(null)}
+            className="flex-1 bg-surface-highlight text-foreground px-6 py-3 rounded-lg font-medium focus-ring press-feedback"
+          >
+            Back
+          </button>
+          <button
+            type="button"
+            onClick={() => onConfirm(imported)}
+            className="flex-1 bg-primary text-primary-foreground px-6 py-3 rounded-lg font-medium focus-ring press-feedback"
+          >
+            Use workout
+          </button>
         </div>
+      ) : (
+        <button
+          type="button"
+          onClick={onClose}
+          className="mt-5 w-full bg-surface-highlight text-foreground px-6 py-3 rounded-lg font-medium focus-ring press-feedback"
+        >
+          Close
+        </button>
       )}
-      {state.status === 'error' && (
-        <p className="py-6 text-center text-sm text-accent-orange">
-          Could not read workouts. Check the workout permission in{' '}
-          {getHealthSourceName()}.
-        </p>
-      )}
-      {state.status === 'ready' && state.workouts.length === 0 && (
-        <p className="py-6 text-center text-sm text-muted">
-          No workouts recorded on this day.
-        </p>
-      )}
-
-      {state.status === 'ready' && state.workouts.length > 0 && (
-        <ul className="max-h-[50vh] space-y-2 overflow-y-auto">
-          {state.workouts.map((workout) => {
-            const alreadyImported = importedIds?.has(workout.id);
-            const strength = isStrengthWorkout(workout.workoutType);
-            const mismatch =
-              (kind === 'cardio' && strength) ||
-              (kind === 'training' && !strength);
-            return (
-              <li key={workout.id}>
-                <button
-                  type="button"
-                  disabled={alreadyImported}
-                  onClick={() => onSelect?.(workout)}
-                  className="w-full rounded-lg border border-border bg-surface-highlight/50 p-3 text-left pressable-card focus-ring disabled:opacity-50"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="flex items-center gap-2 font-semibold text-foreground">
-                      {strength ? (
-                        <Dumbbell size={16} className="text-accent-blue" />
-                      ) : (
-                        <Watch size={16} className="text-accent-blue" />
-                      )}
-                      {formatWorkoutTypeLabel(workout.workoutType)}
-                    </span>
-                    {alreadyImported && (
-                      <span className="inline-flex items-center gap-1 text-xs text-accent-green">
-                        <CheckCircle2 size={14} /> Imported
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-1 text-xs text-muted">
-                    {formatClock(workout.startMs)} · {workout.durationMinutes}{' '}
-                    min
-                    {workout.totalEnergyBurned != null &&
-                      ` · watch says ${
-                        units.energy.isKj
-                          ? units.energy.format(workout.totalEnergyBurned)
-                          : `${workout.totalEnergyBurned} ${units.energy.unit}`
-                      }`}
-                    {workout.sourceName && ` · ${workout.sourceName}`}
-                  </p>
-                  {mismatch && !alreadyImported && (
-                    <p className="mt-1 text-[11px] text-accent-amber">
-                      {kind === 'cardio'
-                        ? 'Looks like strength work — usually logged as Training.'
-                        : 'Looks like cardio — usually logged as Cardio.'}
-                    </p>
-                  )}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-
-      <button
-        type="button"
-        onClick={onClose}
-        className="mt-5 w-full bg-surface-highlight text-foreground px-6 py-3 rounded-lg font-medium focus-ring press-feedback"
-      >
-        Close
-      </button>
     </ModalShell>
   );
 };

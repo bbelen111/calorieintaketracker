@@ -114,6 +114,9 @@ describe('ImportWorkoutButton', () => {
       screen.getByRole('button', { name: 'Import workout from watch' })
     );
     await user.click(await screen.findByText('Cycling'));
+    await user.click(
+      await screen.findByRole('button', { name: 'Use workout' })
+    );
 
     await waitFor(() => expect(onChange).toHaveBeenCalled());
     expect(onChange.mock.calls[0][0]).toMatchObject({
@@ -157,6 +160,9 @@ describe('ImportWorkoutButton', () => {
       screen.getByRole('button', { name: 'Import workout from watch' })
     );
     await user.click(await screen.findByText('Cycling'));
+    await user.click(
+      await screen.findByRole('button', { name: 'Use workout' })
+    );
 
     await waitFor(() => expect(onChange).toHaveBeenCalled());
     expect(WorkoutDetailsMock.readWorkout).toHaveBeenCalledWith({
@@ -170,6 +176,42 @@ describe('ImportWorkoutButton', () => {
     });
   });
 
+  it('shows the whole import for review and applies nothing on Back', async () => {
+    await connectHeartRateSync();
+    HealthMock.queryWorkouts.mockResolvedValue({
+      workouts: [workout({ totalDistance: 12_340 })],
+    });
+    WorkoutDetailsMock.readWorkout.mockResolvedValue({
+      title: 'Morning loop',
+      pauses: [{ startMs: START + 600_000, endMs: START + 690_000 }],
+      elevationGainMeters: 0,
+    });
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    renderButton({ onChange });
+
+    await user.click(
+      screen.getByRole('button', { name: 'Import workout from watch' })
+    );
+    // The list already names the distance
+    expect(await screen.findByText(/12\.34 km/)).toBeInTheDocument();
+    await user.click(screen.getByText('Cycling'));
+
+    const row = async (label) =>
+      (await screen.findByText(label)).nextElementSibling;
+    expect(await row('Active time')).toHaveTextContent('28 min 30 s');
+    expect(await row('Paused')).toHaveTextContent('1 min 30 s');
+    expect(await row('Distance')).toHaveTextContent('12.34 km');
+    // A recorded 0 is shown; what was not recorded has no row
+    expect(await row('Climb')).toHaveTextContent('0 m');
+    expect(await row('Title')).toHaveTextContent('Morning loop');
+    expect(screen.queryByText('Average power')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(await screen.findByText('Cycling')).toBeInTheDocument();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('still imports when the native bridge fails', async () => {
     await connectHeartRateSync();
     WorkoutDetailsMock.readWorkout.mockRejectedValue(new Error('no bridge'));
@@ -181,6 +223,9 @@ describe('ImportWorkoutButton', () => {
       screen.getByRole('button', { name: 'Import workout from watch' })
     );
     await user.click(await screen.findByText('Cycling'));
+    await user.click(
+      await screen.findByRole('button', { name: 'Use workout' })
+    );
 
     await waitFor(() =>
       expect(onChange).toHaveBeenCalledWith(
@@ -201,11 +246,14 @@ describe('ImportWorkoutButton', () => {
       screen.getByRole('button', { name: 'Import workout from watch' })
     );
     await user.click(await screen.findByText('Cycling'));
+    await user.click(
+      await screen.findByRole('button', { name: 'Use workout' })
+    );
 
     await waitFor(() => expect(onChange).toHaveBeenCalled());
     expect(onChange.mock.calls[0][0].averageHeartRate).toBeUndefined();
     expect(onNote).toHaveBeenLastCalledWith(
-      expect.stringMatching(/no heart rate was recorded/)
+      expect.stringMatching(/No heart rate was recorded/)
     );
   });
 
