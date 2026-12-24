@@ -2,10 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  describeDurationHint,
   describeHeartRateHint,
   describeIntensityHint,
-  describeStartHint,
+  describeTimeHint,
 } from '../../src/utils/formatting/sessionHints.js';
 import { buildHundredthsWheel } from '../../src/utils/units/wheelConfigs.js';
 
@@ -49,8 +48,7 @@ test('a heart-rate hint says so when distance outranks it', () => {
 test('no hint mentions EPOC while it is turned off', () => {
   const off = { epocEnabled: false };
   for (const text of [
-    describeStartHint(false),
-    describeDurationHint(false),
+    describeTimeHint(false),
     intensity(off),
     intensity({ ...off, tier: 'distance' }),
   ]) {

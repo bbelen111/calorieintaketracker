@@ -34,13 +34,11 @@ const describeEffect = (tier, epocEnabled) => {
   return epocEnabled ? 'Scales burn and EPOC.' : 'Scales burn.';
 };
 
-export const describeStartHint = (epocEnabled) =>
+/** One line for start and duration together. */
+export const describeTimeHint = (epocEnabled) =>
   epocEnabled
-    ? 'Determines EPOC carryover into the next day.'
-    : 'Session start time.';
-
-export const describeDurationHint = (epocEnabled) =>
-  epocEnabled ? 'Scales burn and EPOC. No EPOC under 10 min.' : 'Scales burn.';
+    ? 'Start sets EPOC carryover; duration scales burn and EPOC.'
+    : 'Duration scales burn.';
 
 export const EFFORT_TYPE_HINT =
   'Measured heart rate is more precise than an intensity level.';
