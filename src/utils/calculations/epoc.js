@@ -2,6 +2,7 @@ import {
   resolveHeartRateIntensity,
   resolveHeartRateProfile,
 } from './heartRate.js';
+import { getSessionActiveMinutes } from '../sessions/sessionTiming.js';
 
 const MIN_DURATION_MINUTES = 10;
 const DEFAULT_CARRYOVER_HOURS = 6;
@@ -167,7 +168,7 @@ export const resolveTrainingSessionEpoc = ({
   trainingType,
   userData,
 }) => {
-  const durationMinutes = normalizeNumber(session?.duration, 0);
+  const durationMinutes = getSessionActiveMinutes(session);
   const durationAdjustment = resolveDurationAdjustment(durationMinutes);
   if (durationAdjustment <= 0) {
     return { totalCalories: 0, windowMinutes: 0, details: { intensity: null } };
@@ -205,7 +206,7 @@ export const resolveCardioSessionEpoc = ({
   cardioType,
   userData,
 }) => {
-  const durationMinutes = normalizeNumber(session?.duration, 0);
+  const durationMinutes = getSessionActiveMinutes(session);
   const durationAdjustment = resolveDurationAdjustment(durationMinutes);
   if (durationAdjustment <= 0) {
     return { totalCalories: 0, windowMinutes: 0, details: { intensity: null } };

@@ -1239,14 +1239,14 @@ describe('CalendarModal (activity mode)', () => {
             id: 1,
             date: '2026-03-01',
             type: 'strength',
-            duration: 60,
+            activeDurationSeconds: 3600,
             intensity: 'moderate',
           },
           {
             id: 2,
             date: '2026-03-03',
             type: 'strength',
-            duration: 45,
+            activeDurationSeconds: 2700,
             intensity: 'vigorous',
           },
         ]}
@@ -1255,14 +1255,14 @@ describe('CalendarModal (activity mode)', () => {
             id: 3,
             date: '2026-03-01',
             type: 'running',
-            duration: 30,
+            activeDurationSeconds: 1800,
             intensity: 'moderate',
           },
           {
             id: 4,
             date: '2026-03-04',
             type: 'running',
-            duration: 40,
+            activeDurationSeconds: 2400,
             intensity: 'light',
           },
         ]}

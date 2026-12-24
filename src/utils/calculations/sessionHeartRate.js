@@ -178,7 +178,7 @@ export const applyWorkoutToCardioDraft = (
       mapWorkoutTypeToCardioType(workout.workoutType, cardioTypes) ??
       draft.type,
     startTime: toTimeOfDay(workout.startMs),
-    duration: Math.max(1, workout.durationMinutes),
+    activeDurationSeconds: Math.max(1, workout.durationMinutes) * 60,
     healthWorkoutId: workout.id,
   };
   delete base.startedAt;
@@ -188,12 +188,12 @@ export const applyWorkoutToCardioDraft = (
     : base;
 };
 
-/** Fills a training draft (duration in hours) from an imported workout. */
+/** Fills a training draft from an imported workout. */
 export const applyWorkoutToTrainingDraft = (draft, workout, heartRate) => {
   const base = {
     ...draft,
     startTime: toTimeOfDay(workout.startMs),
-    durationHours: Math.max(1, workout.durationMinutes) / 60,
+    activeDurationSeconds: Math.max(1, workout.durationMinutes) * 60,
     healthWorkoutId: workout.id,
   };
   delete base.startedAt;

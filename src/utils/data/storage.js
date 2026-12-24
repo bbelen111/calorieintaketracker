@@ -82,7 +82,6 @@ import {
   normalizeCalorieTargetSelection,
 } from '../calculations/steps.js';
 import {
-  deriveSessionTimestamps,
   getTimeOfDayFromEpochMs,
   normalizeTimeOfDay,
 } from '../formatting/time.js';
@@ -104,6 +103,11 @@ import {
   createDefaultNotificationSettings,
   normalizeNotificationSettings,
 } from '../../constants/notifications/notificationConfig.js';
+import {
+  getSessionActiveSeconds,
+  resolveSessionTiming,
+  upgradeLegacySessionDuration,
+} from '../sessions/sessionTiming.js';
 import { normalizeRecipes } from '../food/recipe.js';
 import { repairDayEntryIds } from '../food/entryIds.js';
 import {
@@ -1084,6 +1088,16 @@ const normalizeCachedFoodsForPersistence = (
   return dedupedChronological.slice(-maxItems);
 };
 
+const resolveLoadedSessionTiming = (session, date) =>
+  resolveSessionTiming({
+    ...session,
+    date,
+    startTime: normalizeTimeOfDay(
+      session?.startTime,
+      getTimeOfDayFromEpochMs(session?.startedAt, '12:00')
+    ),
+  });
+
 const normalizeCardioSessionForLoad = (session, resolvedCardioTypes) => {
   if (!session || typeof session !== 'object') {
     return null;
@@ -1102,30 +1116,16 @@ const normalizeCardioSessionForLoad = (session, resolvedCardioTypes) => {
     return null;
   }
 
-  const duration = Number(session.duration);
-  if (!Number.isFinite(duration) || duration <= 0) {
+  const upgraded = upgradeLegacySessionDuration(session);
+  if (getSessionActiveSeconds(upgraded) <= 0) {
     return null;
   }
 
-  const normalizedStartTime = normalizeTimeOfDay(
-    session?.startTime,
-    getTimeOfDayFromEpochMs(session?.startedAt, '12:00')
-  );
-  const timestamps = deriveSessionTimestamps({
-    dateKey: date,
-    timeOfDay: normalizedStartTime,
-    durationMinutes: duration,
-    fallbackStartedAt: session?.startedAt,
-  });
-
   return {
-    ...session,
+    ...upgraded,
     date,
     type,
-    duration,
-    startTime: timestamps.startTime,
-    startedAt: timestamps.startedAt,
-    endedAt: timestamps.endedAt,
+    ...resolveLoadedSessionTiming(upgraded, date),
     effortType: session?.effortType ?? 'intensity',
     stepOverlapEnabled: isStepBasedCardioType(type, resolvedCardioTypes?.[type])
       ? Boolean(session?.stepOverlapEnabled ?? true)
@@ -1148,25 +1148,16 @@ const normalizeTrainingSessionForLoad = (session) => {
     return null;
   }
 
-  const duration = Number(session.duration);
-  if (!Number.isFinite(duration) || duration <= 0) {
+  const upgraded = upgradeLegacySessionDuration(session);
+  if (getSessionActiveSeconds(upgraded) <= 0) {
     return null;
   }
 
   return {
-    ...session,
+    ...upgraded,
     date,
     type,
-    duration,
-    ...deriveSessionTimestamps({
-      dateKey: date,
-      timeOfDay: normalizeTimeOfDay(
-        session?.startTime,
-        getTimeOfDayFromEpochMs(session?.startedAt, '12:00')
-      ),
-      durationMinutes: duration,
-      fallbackStartedAt: session?.startedAt,
-    }),
+    ...resolveLoadedSessionTiming(upgraded, date),
     effortType: session?.effortType ?? 'intensity',
     intensity: session?.intensity ?? 'moderate',
   };
@@ -1942,7 +1933,7 @@ function mergeWithDefaults(data) {
       : defaults.trainingSessions,
     cardioFavourites: Array.isArray(normalizedInput.cardioFavourites)
       ? normalizedInput.cardioFavourites.map((session) => ({
-          ...session,
+          ...upgradeLegacySessionDuration(session),
           effortType: session?.effortType ?? 'intensity',
           stepOverlapEnabled: isStepBasedCardioType(
             session?.type,
@@ -1952,6 +1943,9 @@ function mergeWithDefaults(data) {
             : false,
         }))
       : defaults.cardioFavourites,
+    trainingFavourites: Array.isArray(normalizedInput.trainingFavourites)
+      ? normalizedInput.trainingFavourites.map(upgradeLegacySessionDuration)
+      : defaults.trainingFavourites,
     weightEntries: sortWeightEntries(
       normalizedInput.weightEntries ?? defaults.weightEntries
     ),

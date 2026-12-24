@@ -60,7 +60,7 @@ test('normalizeSessionHeartRate: whole bpm inside 60-220, null otherwise', () =>
 
 test('cardio HR burn matches the Keytel formula exactly (male + female)', () => {
   const session = {
-    duration: 45,
+    activeDurationSeconds: 2700,
     effortType: 'heartRate',
     averageHeartRate: 150,
     type: 'running',
@@ -91,7 +91,7 @@ test('cardio HR burn matches the Keytel formula exactly (male + female)', () => 
 
 test('HR-mode training session uses Keytel and ignores kcal/hr', () => {
   const session = {
-    duration: 45,
+    activeDurationSeconds: 2700,
     type: 'trainingtype_4',
     intensity: 'vigorous',
     effortType: 'heartRate',
@@ -115,14 +115,14 @@ test('breakdown exposes per-session trainingDetails that sum to trainingBurn', (
       trainingSessions: [
         {
           date: dateKey,
-          duration: 60,
+          activeDurationSeconds: 3600,
           type: 'trainingtype_1',
           intensity: 'vigorous',
           effortType: 'intensity',
         },
         {
           date: dateKey,
-          duration: 45,
+          activeDurationSeconds: 2700,
           type: 'trainingtype_4',
           intensity: 'moderate',
           effortType: 'heartRate',
@@ -131,7 +131,7 @@ test('breakdown exposes per-session trainingDetails that sum to trainingBurn', (
         // Another day's session must not leak into the lines
         {
           date: '2026-03-09',
-          duration: 60,
+          activeDurationSeconds: 3600,
           type: 'trainingtype_1',
           intensity: 'light',
           effortType: 'intensity',
@@ -181,7 +181,7 @@ test('breakdown exposes per-session trainingDetails that sum to trainingBurn', (
 test('EPOC: an out-of-range HR falls back to the stored intensity', () => {
   const base = {
     id: 's1',
-    duration: 45,
+    activeDurationSeconds: 2700,
     type: 'running',
     effortType: 'heartRate',
   };
@@ -220,7 +220,7 @@ test('EPOC: an out-of-range HR falls back to the stored intensity', () => {
 test('step overlap: HR sessions ignore a stale stored intensity', () => {
   const session = {
     type: 'running',
-    duration: 30,
+    activeDurationSeconds: 1800,
     effortType: 'heartRate',
     averageHeartRate: 140,
   };

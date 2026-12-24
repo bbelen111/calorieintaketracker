@@ -99,6 +99,10 @@ import {
   isCardHintKey,
   normalizeCardHintsSeen,
 } from '../constants/onboarding/cardHints.js';
+import {
+  buildReplacementSession,
+  createSessionId,
+} from '../utils/sessions/sessionRecord.js';
 
 const HERO_FIELD_TO_SLOT = Object.fromEntries(
   Object.entries(HERO_SLOT_FIELDS).map(([slot, field]) => [field, slot])
@@ -1208,7 +1212,12 @@ export const useEnergyMapStore = createWithEqualityFn(
         ...prev,
         cardioSessions: [
           ...prev.cardioSessions,
-          { ...session, date: normalizedDate, id: Date.now() },
+          {
+            ...session,
+            date: normalizedDate,
+            id: createSessionId('crd'),
+            createdAt: Date.now(),
+          },
         ],
       }));
 
@@ -1241,41 +1250,30 @@ export const useEnergyMapStore = createWithEqualityFn(
       }));
     },
 
-    updateCardioSession: (id, updates) => {
-      if (id == null) {
-        return;
-      }
-
+    /** Replaces the whole session (see `buildReplacementSession`). */
+    updateCardioSession: (id, edited) => {
       const previousSession = (get().userData.cardioSessions ?? []).find(
         (session) => session.id === id
       );
-      const previousDate = normalizeSessionDate(previousSession?.date);
-
-      if (Object.prototype.hasOwnProperty.call(updates ?? {}, 'date')) {
-        const normalizedDate = normalizeSessionDate(updates?.date);
-        if (!normalizedDate) {
-          return;
-        }
+      const nextDate = normalizeSessionDate(edited?.date);
+      if (!previousSession || !nextDate) {
+        return;
       }
 
       updateUserData(set, get, (prev) => ({
         ...prev,
         cardioSessions: prev.cardioSessions.map((session) =>
           session.id === id
-            ? {
-                ...session,
-                ...updates,
-                ...(updates?.date
-                  ? { date: normalizeSessionDate(updates.date) }
-                  : {}),
-                id: session.id,
-              }
+            ? buildReplacementSession(session, { ...edited, date: nextDate })
             : session
         ),
       }));
 
-      const nextDate = normalizeSessionDate(updates?.date ?? previousDate);
-      refreshSessionDateSnapshots(get, previousDate, nextDate);
+      refreshSessionDateSnapshots(
+        get,
+        normalizeSessionDate(previousSession.date),
+        nextDate
+      );
     },
 
     addTrainingSession: (session) => {
@@ -1291,7 +1289,8 @@ export const useEnergyMapStore = createWithEqualityFn(
           {
             ...session,
             date: normalizedDate,
-            id: Date.now(),
+            id: createSessionId('trn'),
+            createdAt: Date.now(),
           },
         ],
       }));
@@ -1299,41 +1298,30 @@ export const useEnergyMapStore = createWithEqualityFn(
       refreshSessionDateSnapshots(get, normalizedDate);
     },
 
-    updateTrainingSession: (id, updates) => {
-      if (id == null) {
-        return;
-      }
-
+    /** Replaces the whole session (see `buildReplacementSession`). */
+    updateTrainingSession: (id, edited) => {
       const previousSession = (get().userData.trainingSessions ?? []).find(
         (session) => session.id === id
       );
-      const previousDate = normalizeSessionDate(previousSession?.date);
-
-      if (Object.prototype.hasOwnProperty.call(updates ?? {}, 'date')) {
-        const normalizedDate = normalizeSessionDate(updates?.date);
-        if (!normalizedDate) {
-          return;
-        }
+      const nextDate = normalizeSessionDate(edited?.date);
+      if (!previousSession || !nextDate) {
+        return;
       }
 
       updateUserData(set, get, (prev) => ({
         ...prev,
         trainingSessions: (prev.trainingSessions ?? []).map((session) =>
           session.id === id
-            ? {
-                ...session,
-                ...updates,
-                ...(updates?.date
-                  ? { date: normalizeSessionDate(updates.date) }
-                  : {}),
-                id: session.id,
-              }
+            ? buildReplacementSession(session, { ...edited, date: nextDate })
             : session
         ),
       }));
 
-      const nextDate = normalizeSessionDate(updates?.date ?? previousDate);
-      refreshSessionDateSnapshots(get, previousDate, nextDate);
+      refreshSessionDateSnapshots(
+        get,
+        normalizeSessionDate(previousSession.date),
+        nextDate
+      );
     },
 
     removeTrainingSession: (id) => {

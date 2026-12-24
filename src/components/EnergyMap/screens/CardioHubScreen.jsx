@@ -4,6 +4,7 @@ import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
 import { resolveCardioSessionEpoc } from '../../../utils/calculations/epoc';
 import { ActivityHubView } from '../common/ActivityHubView';
+import { getSessionActiveMinutes } from '../../../utils/sessions/sessionTiming';
 
 /**
  * In-tab Cardio Hub (swaps inside the Activity tab like Logbook <-> PhaseDetail).
@@ -56,9 +57,7 @@ export const CardioHubScreen = memo(function CardioHubScreen({
       return {
         session,
         label: cardioType?.label ?? 'Unknown cardio type',
-        durationMinutes: Number.isFinite(Number(session.duration))
-          ? Number(session.duration)
-          : 0,
+        durationMinutes: Math.round(getSessionActiveMinutes(session)),
         calories,
         epocCalories: Number(epoc?.totalCalories) || 0,
         isMissingType: !cardioType,

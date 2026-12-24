@@ -816,7 +816,7 @@ describe('store - today snapshot refreshes on calculation mutations', () => {
     get().addTrainingSession({
       date: TODAY,
       type: 'trainingtype_1',
-      duration: 60,
+      activeDurationSeconds: 3600,
       effortType: 'duration',
     });
     const baseTdee = get().userData.dailySnapshots[TODAY].tdee;
@@ -868,7 +868,7 @@ describe('store - today snapshot refreshes on calculation mutations', () => {
     get().addCardioSession({
       date: TODAY,
       type: customKey,
-      duration: 30,
+      activeDurationSeconds: 1800,
       intensity: 'vigorous',
       effortType: 'intensity',
     });
@@ -888,7 +888,7 @@ describe('store - today snapshot refreshes on calculation mutations', () => {
     get().addCardioSession({
       date: yesterday,
       type: 'treadmill_run',
-      duration: 60,
+      activeDurationSeconds: 3600,
       intensity: 'vigorous',
       effortType: 'intensity',
       startTime: '23:00',

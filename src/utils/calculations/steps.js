@@ -13,6 +13,7 @@ import {
   resolveHeartRateIntensity,
   resolveHeartRateProfile,
 } from './heartRate.js';
+import { getSessionActiveMinutes } from '../sessions/sessionTiming.js';
 
 const KM_PER_MILE = 1.609344;
 const LBS_PER_KG = 2.20462;
@@ -90,8 +91,8 @@ export const estimateSessionStepsFromCardio = (
     return 0;
   }
 
-  const durationMinutes = Number(session.duration);
-  if (!Number.isFinite(durationMinutes) || durationMinutes <= 0) {
+  const durationMinutes = getSessionActiveMinutes(session);
+  if (durationMinutes <= 0) {
     return 0;
   }
 
@@ -152,7 +153,7 @@ export const getStepOverlapFromCardioSessions = ({
       id: session?.id ?? null,
       type: session?.type ?? null,
       label: cardioType?.label ?? session?.type ?? 'Cardio',
-      durationMinutes: Number(session?.duration) || 0,
+      durationMinutes: getSessionActiveMinutes(session),
       effortType: session?.effortType ?? 'intensity',
       enabled,
       estimatedSessionSteps,

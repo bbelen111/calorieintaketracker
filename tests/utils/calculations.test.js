@@ -121,7 +121,7 @@ test('heart-rate calorie calculations reject out-of-range bpm values', () => {
     {
       effortType: 'heartRate',
       averageHeartRate: 300,
-      duration: 30,
+      activeDurationSeconds: 1800,
       type: 'run',
     },
     baseUserData,
@@ -132,7 +132,7 @@ test('heart-rate calorie calculations reject out-of-range bpm values', () => {
     {
       effortType: 'heartRate',
       averageHeartRate: 150,
-      duration: 30,
+      activeDurationSeconds: 1800,
       type: 'run',
     },
     baseUserData,
@@ -263,7 +263,7 @@ test('step overlap deduction lowers step calories while preserving cardio burn',
         id: 1,
         date: todayDateKey,
         type: 'treadmill_walk',
-        duration: 30,
+        activeDurationSeconds: 1800,
         intensity: 'moderate',
         effortType: 'intensity',
         stepOverlapEnabled: true,
@@ -318,7 +318,7 @@ test('training session calories are day-scoped and summed by date', () => {
         id: 1,
         date: dateA,
         type: 'trainingtype_1',
-        duration: 60,
+        activeDurationSeconds: 3600,
         effortType: 'intensity',
         intensity: 'moderate',
       },
@@ -326,7 +326,7 @@ test('training session calories are day-scoped and summed by date', () => {
         id: 2,
         date: dateA,
         type: 'trainingtype_1',
-        duration: 30,
+        activeDurationSeconds: 1800,
         effortType: 'intensity',
         intensity: 'vigorous',
       },
@@ -334,7 +334,7 @@ test('training session calories are day-scoped and summed by date', () => {
         id: 3,
         date: dateB,
         type: 'trainingtype_1',
-        duration: 120,
+        activeDurationSeconds: 7200,
         effortType: 'intensity',
         intensity: 'moderate',
       },
@@ -375,7 +375,7 @@ test('epoc allocation includes carry-in from prior-day sessions', () => {
         id: 'epoc-carryover-cardio',
         date: '2026-03-21',
         type: 'treadmill_walk',
-        duration: 30,
+        activeDurationSeconds: 1800,
         effortType: 'intensity',
         intensity: 'vigorous',
         startedAt: sessionStart,
@@ -412,7 +412,7 @@ test('epoc can be disabled in settings', () => {
         id: 'epoc-disabled-cardio',
         date: '2026-03-21',
         type: 'treadmill_walk',
-        duration: 30,
+        activeDurationSeconds: 1800,
         effortType: 'intensity',
         intensity: 'vigorous',
         startedAt: sessionStart,
@@ -767,7 +767,10 @@ test('calculateCalorieBreakdown applies custom TDEE modifier to baseline before 
   assert.equal(baseBreakdown.customTdeeModifierEnabled, false);
   assert.equal(baseBreakdown.customTdeeModifierPercent, 0);
   assert.equal(baseBreakdown.customTdeeModifierCalories, 0);
-  assert.equal(baseBreakdown.baselineTotal, baseBreakdown.unmodifiedBaselineTotal);
+  assert.equal(
+    baseBreakdown.baselineTotal,
+    baseBreakdown.unmodifiedBaselineTotal
+  );
 
   const plusTenBreakdown = calculateCalorieBreakdown({
     steps: 8000,
@@ -802,7 +805,8 @@ test('calculateCalorieBreakdown applies custom TDEE modifier to baseline before 
   );
   assert.equal(
     plusTenBreakdown.total,
-    plusTenBreakdown.baselineTotal + plusTenBreakdown.adaptiveThermogenesisCorrection
+    plusTenBreakdown.baselineTotal +
+      plusTenBreakdown.adaptiveThermogenesisCorrection
   );
 
   const minusThreeBreakdown = calculateCalorieBreakdown({

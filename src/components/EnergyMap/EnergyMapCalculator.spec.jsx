@@ -1776,12 +1776,12 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       store.addTrainingSession({
         date: TODAY,
         type: store.userData.selectedTrainingType,
-        duration: 60,
+        activeDurationSeconds: 3600,
       });
       store.addCardioSession({
         date: TODAY,
         type: 'treadmill_run',
-        duration: 30,
+        activeDurationSeconds: 1800,
         effortType: 'intensity',
         intensity: 'moderate',
       });
@@ -2315,7 +2315,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       get().addTrainingSession({
         date: TODAY,
         type: 'trainingtype_1',
-        duration: 60,
+        activeDurationSeconds: 3600,
         effortType: 'duration',
       });
       trainingSessionId = get().userData.trainingSessions[0].id;
@@ -2338,7 +2338,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       get().addCardioSession({
         date: TODAY,
         type: 'bike_stationary',
-        duration: 45,
+        activeDurationSeconds: 2700,
         intensity: 'vigorous',
         effortType: 'intensity',
       });
@@ -2355,7 +2355,13 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
 
     // 2. Editing an existing training session (still a training day) updates all three.
     act(() => {
-      get().updateTrainingSession(trainingSessionId, { duration: 120 });
+      const session = get().userData.trainingSessions.find(
+        (item) => item.id === trainingSessionId
+      );
+      get().updateTrainingSession(trainingSessionId, {
+        ...session,
+        activeDurationSeconds: 7200,
+      });
     });
 
     await waitFor(() => {

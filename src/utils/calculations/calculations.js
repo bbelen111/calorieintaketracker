@@ -34,6 +34,10 @@ import {
   resolveHeartRateProfile,
 } from './heartRate.js';
 import { calculateMacroRecommendations } from './macroRecommendations.js';
+import {
+  getSessionActiveHours,
+  getSessionActiveMinutes,
+} from '../sessions/sessionTiming.js';
 
 const HEART_RATE_COEFFICIENTS = {
   male: {
@@ -465,8 +469,7 @@ export const calculateCardioCalories = (
     return 0;
   }
 
-  const rawDuration = Number(cardioSession.duration);
-  const durationMinutes = Number.isFinite(rawDuration) ? rawDuration : 0;
+  const durationMinutes = getSessionActiveMinutes(cardioSession);
   if (durationMinutes <= 0) {
     return 0;
   }
@@ -580,9 +583,7 @@ export const calculateTrainingSessionCalories = (
     return 0;
   }
 
-  const durationHours = normalizeNonNegativeNumber(
-    Number(trainingSession.duration) / 60
-  );
+  const durationHours = getSessionActiveHours(trainingSession);
   if (durationHours <= 0) {
     return 0;
   }
@@ -675,8 +676,7 @@ const resolveCardioDetails = ({
 }) =>
   cardioSessions
     .map((session) => {
-      const rawDuration = Number(session?.duration);
-      const durationMinutes = Number.isFinite(rawDuration) ? rawDuration : 0;
+      const durationMinutes = getSessionActiveMinutes(session);
       if (durationMinutes <= 0) {
         return null;
       }
@@ -754,8 +754,7 @@ const resolveTrainingDetails = ({
 }) =>
   trainingSessions
     .map((session) => {
-      const rawDuration = Number(session?.duration);
-      const durationMinutes = Number.isFinite(rawDuration) ? rawDuration : 0;
+      const durationMinutes = getSessionActiveMinutes(session);
       if (durationMinutes <= 0) {
         return null;
       }
@@ -950,13 +949,10 @@ export const calculateCalorieBreakdown = ({
     normalizedUserData?.trainingSessions,
     resolvedDateKey
   );
-  const trainingDurationMinutes = trainingSessions.reduce((total, session) => {
-    const duration = Number(session?.duration);
-    if (!Number.isFinite(duration) || duration <= 0) {
-      return total;
-    }
-    return total + duration;
-  }, 0);
+  const trainingDurationMinutes = trainingSessions.reduce(
+    (total, session) => total + getSessionActiveMinutes(session),
+    0
+  );
   const trainingDuration = roundToTenth(trainingDurationMinutes / 60);
   const cardioSessions = getSessionsForDate(
     normalizedUserData?.cardioSessions,

@@ -38,6 +38,7 @@ import {
   resolveHeartRateProfile,
   resolveHeartRateZones,
 } from './heartRate.js';
+import { getSessionActiveMinutes } from '../sessions/sessionTiming.js';
 
 /**
  * Daily Ledger presentation helpers.
@@ -1210,7 +1211,7 @@ const buildDaySessionRows = ({
         typeId,
         label: types?.[typeId]?.label ?? typeLabelFallback,
         hasType: Boolean(types?.[typeId]),
-        durationMin: Math.max(0, Math.round(Number(session?.duration) || 0)),
+        durationMin: Math.round(getSessionActiveMinutes(session)),
         effortDisplay: buildSessionEffortDisplay(session),
         calories: Math.max(0, Math.round(resolveCalories(session))),
         startTime:

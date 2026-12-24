@@ -32,6 +32,12 @@ import { ImportWorkoutButton } from '../../common/ImportWorkoutButton';
 import { SegmentedToggle } from '../../common/SegmentedToggle';
 import { SmoothHeight } from '../../common/SmoothHeight';
 import { useUnits } from '../../../../hooks/useUnits';
+import {
+  applySessionTimingEdit,
+  getSessionActiveMinutes,
+  getSessionActiveSeconds,
+  minutesToSeconds,
+} from '../../../../utils/sessions/sessionTiming';
 
 const EFFORT_TYPE_OPTIONS = [
   { id: 'intensity', label: 'Intensity' },
@@ -143,8 +149,7 @@ export const CardioModal = ({
   ]);
   // One-line result of an "Import" from the watch (shown under the header).
   const [importNote, setImportNote] = React.useState(null);
-  const hasValidDuration =
-    Number.isFinite(Number(session.duration)) && Number(session.duration) > 0;
+  const hasValidDuration = getSessionActiveSeconds(session) > 0;
   const hasValidStartTime = /^([01]\d|2[0-3]):([0-5]\d)$/.test(
     String(session?.startTime ?? '').trim()
   );
@@ -165,14 +170,8 @@ export const CardioModal = ({
     session.averageHeartRate === '' || session.averageHeartRate == null
       ? ''
       : session.averageHeartRate;
-  const sessionDurationMinutes = React.useMemo(() => {
-    const numeric = Number(session.duration);
-    return Number.isFinite(numeric) ? numeric : 0;
-  }, [session.duration]);
-
-  const sessionDurationHours = React.useMemo(() => {
-    return sessionDurationMinutes / 60;
-  }, [sessionDurationMinutes]);
+  const sessionDurationMinutes = Math.round(getSessionActiveMinutes(session));
+  const sessionDurationHours = sessionDurationMinutes / 60;
 
   const normalizedStartTime = React.useMemo(
     () => normalizeTimeOfDay(session.startTime, '12:00'),
@@ -185,20 +184,20 @@ export const CardioModal = ({
   );
 
   const formattedSessionDuration = React.useMemo(() => {
-    if (session.duration === '') return '--';
+    if (!hasValidDuration) return '--';
     if (sessionDurationMinutes < 60) {
       return `${sessionDurationMinutes} min`;
     }
     const roundedHours = roundDurationHours(sessionDurationHours);
     return `${roundedHours.toFixed(1)}hrs`;
-  }, [session.duration, sessionDurationMinutes, sessionDurationHours]);
+  }, [hasValidDuration, sessionDurationMinutes, sessionDurationHours]);
 
   const formattedSessionDurationMinutes = React.useMemo(() => {
-    if (session.duration === '' || sessionDurationMinutes < 60) {
+    if (sessionDurationMinutes < 60) {
       return null;
     }
     return `~${sessionDurationMinutes} min`;
-  }, [session.duration, sessionDurationMinutes]);
+  }, [sessionDurationMinutes]);
 
   const {
     isOpen: isTypePickerOpen,
@@ -305,18 +304,18 @@ export const CardioModal = ({
         return;
       }
 
-      const currentValue = Number(session.duration);
-      if (
-        session.duration !== '' &&
-        Number.isFinite(currentValue) &&
-        currentValue === minutes
-      ) {
+      // Re-confirming the shown minutes keeps an import's exact seconds.
+      if (sessionDurationMinutes === minutes) {
         return;
       }
 
-      onChange({ ...session, duration: minutes });
+      onChange(
+        applySessionTimingEdit(session, {
+          activeDurationSeconds: minutesToSeconds(minutes),
+        })
+      );
     },
-    [onChange, session]
+    [onChange, session, sessionDurationMinutes]
   );
 
   const handleDurationPickerSave = React.useCallback(

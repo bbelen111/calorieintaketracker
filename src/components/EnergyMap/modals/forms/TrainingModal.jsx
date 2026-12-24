@@ -33,6 +33,7 @@ import { ImportWorkoutButton } from '../../common/ImportWorkoutButton';
 import { SegmentedToggle } from '../../common/SegmentedToggle';
 import { SmoothHeight } from '../../common/SmoothHeight';
 import { useUnits } from '../../../../hooks/useUnits';
+import { getSessionActiveHours } from '../../../../utils/sessions/sessionTiming';
 
 const DEFAULT_TRAINING_TYPE_CATALOG =
   getDefaultEnergyMapData().trainingType ?? {};
@@ -132,15 +133,10 @@ export const TrainingModal = ({
       })
     : '';
   const pseudoTrainingSession = useMemo(() => {
-    const durationHours = Number(session?.durationHours);
-    const durationMinutes = Number.isFinite(durationHours)
-      ? Math.round(durationHours * 60)
-      : 0;
-
     return {
+      ...session,
       type: session?.type,
       date: sessionDateKey,
-      duration: durationMinutes,
       effortType,
       intensity: intensityValue,
       averageHeartRate: effortType === 'heartRate' ? heartRateValue : '',
@@ -197,7 +193,8 @@ export const TrainingModal = ({
   const hrBurnModel =
     effortType === 'heartRate' ? resolveTrainingHrBurnModel(session) : null;
 
-  const formattedDuration = formatDurationLabel(session?.durationHours);
+  const durationHours = getSessionActiveHours(session);
+  const formattedDuration = formatDurationLabel(durationHours);
   const normalizedStartTime = useMemo(
     () => normalizeTimeOfDay(session?.startTime, '12:00'),
     [session?.startTime]
@@ -206,14 +203,9 @@ export const TrainingModal = ({
     () => formatTimeOfDay12Hour(normalizedStartTime, '12:00 PM'),
     [normalizedStartTime]
   );
-  const roundedDuration = useMemo(
-    () => roundDurationHours(session?.durationHours),
-    [session?.durationHours]
-  );
+  const roundedDuration = roundDurationHours(durationHours);
 
-  const hasValidDuration =
-    Number.isFinite(Number(session?.durationHours)) &&
-    Number(session?.durationHours) > 0;
+  const hasValidDuration = durationHours > 0;
   const hasValidHeartRate =
     effortType === 'heartRate'
       ? normalizeSessionHeartRate(heartRateValue) != null

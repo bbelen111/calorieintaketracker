@@ -1,5 +1,8 @@
 import { getWindowDateKeys } from '../utils/data/dateKeys.js';
-import { deriveSessionTimestamps } from '../utils/formatting/time.js';
+import {
+  minutesToSeconds,
+  resolveSessionTiming,
+} from '../utils/sessions/sessionTiming.js';
 import { cardioTypes } from '../constants/cardio/cardioTypes.js';
 import { createDevRng } from './rng.js';
 import { dateKeyToLocalEpochMs } from './dateUtils.js';
@@ -395,13 +398,15 @@ const randomTimeOfDay = (rng) => {
 };
 
 const buildCardioSession = ({ rng, dateKey, type, id, options }) => {
-  const duration =
-    Math.round(rng.int(options.minDuration, options.maxDuration) / 5) * 5;
+  const duration = Math.max(
+    5,
+    Math.round(rng.int(options.minDuration, options.maxDuration) / 5) * 5
+  );
   const startTime = randomTimeOfDay(rng);
-  const timestamps = deriveSessionTimestamps({
-    dateKey,
-    timeOfDay: startTime,
-    durationMinutes: duration,
+  const timing = resolveSessionTiming({
+    date: dateKey,
+    startTime,
+    activeDurationSeconds: minutesToSeconds(duration),
   });
   const effortType =
     options.heartRateEffort && rng.chance(0.25) ? 'heartRate' : 'intensity';
@@ -410,10 +415,7 @@ const buildCardioSession = ({ rng, dateKey, type, id, options }) => {
     id,
     date: dateKey,
     type,
-    startTime: timestamps.startTime,
-    startedAt: timestamps.startedAt,
-    endedAt: timestamps.endedAt,
-    duration: Math.max(5, duration),
+    ...timing,
     intensity,
     effortType,
     stepOverlapEnabled: Boolean(cardioTypes[type]?.ambulatory),
@@ -428,10 +430,10 @@ const buildTrainingSession = ({ rng, dateKey, type, id, options }) => {
   const hours = roundTo(rng.float(options.minHours, options.maxHours), 2);
   const duration = Math.max(15, Math.round(hours * 60));
   const startTime = randomTimeOfDay(rng);
-  const timestamps = deriveSessionTimestamps({
-    dateKey,
-    timeOfDay: startTime,
-    durationMinutes: duration,
+  const timing = resolveSessionTiming({
+    date: dateKey,
+    startTime,
+    activeDurationSeconds: minutesToSeconds(duration),
   });
   const effortType =
     options.heartRateEffort && rng.chance(0.25) ? 'heartRate' : 'intensity';
@@ -440,10 +442,7 @@ const buildTrainingSession = ({ rng, dateKey, type, id, options }) => {
     id,
     date: dateKey,
     type,
-    startTime: timestamps.startTime,
-    startedAt: timestamps.startedAt,
-    endedAt: timestamps.endedAt,
-    duration,
+    ...timing,
     intensity,
     effortType,
   };
@@ -752,18 +751,15 @@ export const buildQuickCardioSession = ({
   const resolvedType = cardioTypes[type] ? type : 'treadmill_walk';
   const duration = Math.max(1, Math.round(Number(durationMinutes) || 30));
   const startTime = '12:00';
-  const timestamps = deriveSessionTimestamps({
-    dateKey,
-    timeOfDay: startTime,
-    durationMinutes: duration,
+  const timing = resolveSessionTiming({
+    date: dateKey,
+    startTime,
+    activeDurationSeconds: minutesToSeconds(duration),
   });
   const session = {
     date: dateKey,
     type: resolvedType,
-    startTime: timestamps.startTime,
-    startedAt: timestamps.startedAt,
-    endedAt: timestamps.endedAt,
-    duration,
+    ...timing,
     intensity,
     effortType: effortType === 'heartRate' ? 'heartRate' : 'intensity',
     stepOverlapEnabled: Boolean(cardioTypes[resolvedType]?.ambulatory),
@@ -785,18 +781,15 @@ export const buildQuickTrainingSession = ({
   const hours = clampNumber(durationHours, 0.25, 8, 1.5);
   const duration = Math.max(15, Math.round(hours * 60));
   const startTime = '12:00';
-  const timestamps = deriveSessionTimestamps({
-    dateKey,
-    timeOfDay: startTime,
-    durationMinutes: duration,
+  const timing = resolveSessionTiming({
+    date: dateKey,
+    startTime,
+    activeDurationSeconds: minutesToSeconds(duration),
   });
   const session = {
     date: dateKey,
     type,
-    startTime: timestamps.startTime,
-    startedAt: timestamps.startedAt,
-    endedAt: timestamps.endedAt,
-    duration,
+    ...timing,
     intensity,
     effortType: effortType === 'heartRate' ? 'heartRate' : 'intensity',
   };

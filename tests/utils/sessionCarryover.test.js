@@ -38,7 +38,7 @@ test('getCarryoverForDateFromSessions aggregates date-targeted allocations', () 
         startTime: '23:30',
         startedAt,
         endedAt: startedAt + 30 * 60 * 1000,
-        duration: 30,
+        activeDurationSeconds: 1800,
         epocCalories: 60,
         epocCarryoverMinutes: 120,
       },
@@ -63,7 +63,7 @@ test('getCarryoverForDateFromSessions pre-filters sessions far outside the targe
     startTime: '10:00',
     startedAt: startMs,
     endedAt: startMs + 30 * 60 * 1000,
-    duration: 30,
+    activeDurationSeconds: 1800,
   });
 
   const result = getCarryoverForDateFromSessions({
@@ -103,7 +103,7 @@ test('getCarryoverForDateFromSessions keeps sessions carrying their own long win
     startTime: '08:00',
     startedAt: farBackStart,
     endedAt: farBackStart + 30 * 60 * 1000,
-    duration: 30,
+    activeDurationSeconds: 1800,
     epocCalories: 100,
     epocCarryoverMinutes: 12 * 24 * 60, // 12 days — beyond the EPOC ceiling
   };

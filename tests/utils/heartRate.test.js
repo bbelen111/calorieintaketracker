@@ -577,7 +577,7 @@ test('EPOC uses personal zones as of the session date', () => {
   const session = {
     id: 's',
     date: D,
-    duration: 45,
+    activeDurationSeconds: 2700,
     type: 'running',
     effortType: 'heartRate',
     averageHeartRate: 120,
@@ -619,7 +619,7 @@ test('training hrBurnModel "intensity": HR picks the level, type keeps kcal/hr',
   };
   const base = {
     date: D,
-    duration: 60,
+    activeDurationSeconds: 3600,
     type: 'lift',
     effortType: 'heartRate',
     averageHeartRate: 140, // (140 - 60) / 127 = 63 % HRR -> vigorous
@@ -674,7 +674,7 @@ test('cardio HR uses the Keytel VO2 max variant when VO2 max is known', () => {
 
   const session = {
     date: D,
-    duration: 45,
+    activeDurationSeconds: 2700,
     type: 'running',
     effortType: 'heartRate',
     averageHeartRate: 150,

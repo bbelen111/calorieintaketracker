@@ -74,14 +74,14 @@ describe('activityCalendar calculations', () => {
           id: 1,
           date: '2026-03-01',
           type: 'strength',
-          duration: 60,
+          activeDurationSeconds: 3600,
           intensity: 'moderate',
         },
         {
           id: 2,
           date: '2026-03-03',
           type: 'strength',
-          duration: 45,
+          activeDurationSeconds: 2700,
           intensity: 'vigorous',
         },
       ],
@@ -90,14 +90,14 @@ describe('activityCalendar calculations', () => {
           id: 3,
           date: '2026-03-01',
           type: 'running',
-          duration: 30,
+          activeDurationSeconds: 1800,
           intensity: 'moderate',
         },
         {
           id: 4,
           date: '2026-03-04',
           type: 'running',
-          duration: 40,
+          activeDurationSeconds: 2400,
           intensity: 'light',
         },
       ],
@@ -147,10 +147,20 @@ describe('activityCalendar calculations', () => {
         { date: '2026-03-20', steps: 15000 }, // future relative to todayDateKey
       ],
       trainingSessions: [
-        { id: 1, date: '2026-03-01', type: 'strength', duration: 60 },
+        {
+          id: 1,
+          date: '2026-03-01',
+          type: 'strength',
+          activeDurationSeconds: 3600,
+        },
       ],
       cardioSessions: [
-        { id: 2, date: '2026-03-03', type: 'running', duration: 30 },
+        {
+          id: 2,
+          date: '2026-03-03',
+          type: 'running',
+          activeDurationSeconds: 1800,
+        },
       ],
       trainingTypes: TRAINING_TYPES,
       cardioTypes: CARDIO_TYPES,
@@ -193,11 +203,26 @@ describe('activityCalendar calculations', () => {
         { date: '2026-03-02', steps: 4000 },
       ],
       trainingSessions: [
-        { id: 1, date: '2026-03-01', type: 'strength', duration: 60 },
+        {
+          id: 1,
+          date: '2026-03-01',
+          type: 'strength',
+          activeDurationSeconds: 3600,
+        },
       ],
       cardioSessions: [
-        { id: 2, date: '2026-03-03', type: 'running', duration: 30 },
-        { id: 3, date: '2026-03-20', type: 'running', duration: 30 },
+        {
+          id: 2,
+          date: '2026-03-03',
+          type: 'running',
+          activeDurationSeconds: 1800,
+        },
+        {
+          id: 3,
+          date: '2026-03-20',
+          type: 'running',
+          activeDurationSeconds: 1800,
+        },
       ],
       trainingTypes: TRAINING_TYPES,
       cardioTypes: CARDIO_TYPES,
@@ -267,7 +292,12 @@ describe('activityCalendar calculations', () => {
         { date: '2026-03-13', steps: 11000 }, // goal met
       ],
       trainingSessions: [
-        { id: 1, date: '2026-03-12', type: 'strength', duration: 50 },
+        {
+          id: 1,
+          date: '2026-03-12',
+          type: 'strength',
+          activeDurationSeconds: 3000,
+        },
       ],
       cardioSessions: [],
       trainingTypes: TRAINING_TYPES,

@@ -87,7 +87,7 @@ describe('useTrainingSessionController', () => {
     expect(result.current.controller.editingId).toBe(null);
     expect(result.current.controller.showFavouritesButton).toBe(true);
     expect(result.current.controller.draft.type).toBe('trainingtype_2');
-    expect(result.current.controller.draft.durationHours).toBe(1.5);
+    expect(result.current.controller.draft.activeDurationSeconds).toBe(5400);
     expect(result.current.controller.draft.date).toBe(PAST_DATE);
 
     act(() => {
@@ -110,7 +110,7 @@ describe('useTrainingSessionController', () => {
         date: PAST_DATE,
         type: 'trainingtype_1',
         startedAt,
-        duration: 75,
+        activeDurationSeconds: 4500,
         intensity: 'moderate',
         effortType: 'heartRate',
         averageHeartRate: 138,
@@ -125,7 +125,7 @@ describe('useTrainingSessionController', () => {
         date: PAST_DATE,
         type: 'trainingtype_3',
         startTime: '17:00',
-        duration: 60,
+        activeDurationSeconds: 3600,
         intensity: 'vigorous',
         effortType: 'heartRate',
         hrBurnModel: 'intensity',
@@ -136,7 +136,7 @@ describe('useTrainingSessionController', () => {
         date: PAST_DATE,
         type: 'trainingtype_2',
         startTime: '10:15',
-        duration: 0,
+        activeDurationSeconds: 0,
         intensity: 'light',
         effortType: 'intensity',
         averageHeartRate: 155,
@@ -161,7 +161,7 @@ describe('useTrainingSessionController', () => {
     expect(result.current.trainingModal.isOpen).toBe(true);
     expect(result.current.controller.editingId).toBe('legacy-keytel');
     expect(result.current.controller.showFavouritesButton).toBe(false);
-    expect(result.current.controller.draft.durationHours).toBe(1.3);
+    expect(result.current.controller.draft.activeDurationSeconds).toBe(4500);
     expect(result.current.controller.draft.startTime).toBe(
       expectedFallbackTime
     );
@@ -219,9 +219,54 @@ describe('useTrainingSessionController', () => {
     act(() => {
       result.current.controller.openEdit('int-only');
     });
-    expect(result.current.controller.draft.durationHours).toBe(1.5);
+    expect(result.current.controller.draft.activeDurationSeconds).toBe(5400);
     expect(result.current.controller.draft.startTime).toBe('10:15');
     expect(result.current.controller.draft.averageHeartRate).toBe('');
+  });
+
+  it('saves to the opened past day, keeps exact minutes, and re-applies a saved favourite', () => {
+    const existing = {
+      id: 't-75',
+      date: PAST_DATE,
+      type: 'trainingtype_1',
+      startTime: '09:00',
+      activeDurationSeconds: 4500,
+      intensity: 'moderate',
+      effortType: 'intensity',
+      healthWorkoutId: 'hc-9',
+      importMeta: { platform: 'healthConnect' },
+      hasDetails: true,
+    };
+    const {
+      result,
+      onAddTrainingSession,
+      onAddTrainingFavourite,
+      onUpdateTrainingSession,
+    } = renderTrainingController({ trainingSessions: [existing] });
+
+    act(() => result.current.controller.openEdit('t-75'));
+    act(() => result.current.controller.setDurationHours(1.25));
+    act(() => result.current.controller.handleSave());
+    expect(onUpdateTrainingSession.mock.calls[0][1]).toMatchObject({
+      date: PAST_DATE,
+      activeDurationSeconds: 4500,
+    });
+
+    act(() => result.current.controller.openFavouriteEditor(existing));
+    act(() => result.current.controller.handleFavouriteSave());
+    const favourite = onAddTrainingFavourite.mock.calls[0][0];
+    expect(favourite.activeDurationSeconds).toBe(4500);
+    ['healthWorkoutId', 'importMeta', 'hasDetails'].forEach((key) =>
+      expect(favourite).not.toHaveProperty(key)
+    );
+
+    act(() => vi.advanceTimersByTime(180));
+    act(() => result.current.controller.openFavouritesFromHub());
+    act(() => result.current.controller.handleApplyFavourite(favourite));
+    expect(onAddTrainingSession.mock.calls[0][0]).toMatchObject({
+      type: 'trainingtype_1',
+      activeDurationSeconds: 4500,
+    });
   });
 
   it('stamps hrBurnModel intensity on new HR saves, strips HR fields on intensity switch, and validates date/duration/HR', () => {
@@ -230,7 +275,7 @@ describe('useTrainingSessionController', () => {
       date: PAST_DATE,
       type: 'trainingtype_1',
       startTime: '09:00',
-      duration: 60,
+      activeDurationSeconds: 3600,
       intensity: 'moderate',
       effortType: 'heartRate',
       hrBurnModel: 'keytel',
@@ -252,7 +297,7 @@ describe('useTrainingSessionController', () => {
     act(() => {
       result.current.controller.handleDraftChange((prev) => ({
         ...prev,
-        durationHours: 0,
+        activeDurationSeconds: 0,
       }));
     });
     act(() => {
@@ -264,7 +309,7 @@ describe('useTrainingSessionController', () => {
     act(() => {
       result.current.controller.handleDraftChange((prev) => ({
         ...prev,
-        durationHours: 1,
+        activeDurationSeconds: 3600,
         date: FUTURE_DATE,
       }));
     });
@@ -347,7 +392,7 @@ describe('useTrainingSessionController', () => {
       result.current.controller.handleDraftChange(null);
       result.current.controller.handleDraftChange((prev) => ({
         ...prev,
-        durationHours: 2,
+        activeDurationSeconds: 7200,
       }));
     });
     expect(onUserDataChange).not.toHaveBeenCalled();
@@ -377,8 +422,8 @@ describe('useTrainingSessionController', () => {
 
   it('requests delete confirmation with exact copy and deletes only on confirm', () => {
     const sessions = [
-      { id: 't-1', type: 'trainingtype_1', duration: 90 },
-      { id: 't-2', type: 'unknown_type', duration: 0 },
+      { id: 't-1', type: 'trainingtype_1', activeDurationSeconds: 5400 },
+      { id: 't-2', type: 'unknown_type', activeDurationSeconds: 0 },
     ];
     const { result, onRequestConfirmAction, onRemoveTrainingSession } =
       renderTrainingController({ trainingSessions: sessions });
@@ -420,7 +465,7 @@ describe('useTrainingSessionController', () => {
       date: PAST_DATE,
       type: 'trainingtype_1',
       startTime: '08:00',
-      duration: 60,
+      activeDurationSeconds: 3600,
       intensity: 'moderate',
       effortType: 'intensity',
     };
@@ -436,7 +481,7 @@ describe('useTrainingSessionController', () => {
     act(() => {
       result.current.controller.openFavouriteEditor({
         type: 'trainingtype_3',
-        durationHours: 1.25,
+        activeDurationSeconds: 4500,
         startTime: '16:30',
         effortType: 'heartRate',
         averageHeartRate: 135,
@@ -453,7 +498,7 @@ describe('useTrainingSessionController', () => {
     act(() => {
       result.current.controller.handleFavouriteDraftChange((prev) => ({
         ...prev,
-        durationHours: 0,
+        activeDurationSeconds: 0,
       }));
     });
     act(() => {
@@ -465,7 +510,7 @@ describe('useTrainingSessionController', () => {
     act(() => {
       result.current.controller.handleFavouriteDraftChange((prev) => ({
         ...prev,
-        durationHours: 1.5,
+        activeDurationSeconds: 5400,
       }));
     });
     act(() => {
@@ -474,7 +519,7 @@ describe('useTrainingSessionController', () => {
     expect(onAddTrainingFavourite).toHaveBeenCalledTimes(1);
     expect(onAddTrainingFavourite.mock.calls[0][0]).toMatchObject({
       type: 'trainingtype_3',
-      duration: 90,
+      activeDurationSeconds: 5400,
       effortType: 'heartRate',
       averageHeartRate: 135,
     });
@@ -492,7 +537,7 @@ describe('useTrainingSessionController', () => {
     act(() => {
       result.current.controller.handleApplyFavourite({
         type: 'trainingtype_3',
-        durationHours: 1,
+        activeDurationSeconds: 3600,
         startTime: '11:00',
         intensity: 'vigorous',
         effortType: 'intensity',
@@ -501,7 +546,7 @@ describe('useTrainingSessionController', () => {
     expect(onAddTrainingSession).toHaveBeenCalledTimes(1);
     expect(onAddTrainingSession.mock.calls[0][0]).toMatchObject({
       type: 'trainingtype_3',
-      duration: 60,
+      activeDurationSeconds: 3600,
       intensity: 'vigorous',
     });
     expect(onUserDataChange).toHaveBeenCalledWith(
@@ -524,7 +569,7 @@ describe('useTrainingSessionController', () => {
     act(() => {
       result.current.controller.handleApplyFavourite({
         type: 'trainingtype_2',
-        durationHours: 2,
+        activeDurationSeconds: 7200,
         startTime: '18:00',
         intensity: 'moderate',
         effortType: 'intensity',
@@ -534,7 +579,7 @@ describe('useTrainingSessionController', () => {
     expect(onUpdateTrainingSession.mock.calls[0][0]).toBe('edit-t');
     expect(onUpdateTrainingSession.mock.calls[0][1]).toMatchObject({
       type: 'trainingtype_2',
-      duration: 120,
+      activeDurationSeconds: 7200,
     });
     expect(result.current.trainingFavouritesModal.isClosing).toBe(true);
     expect(result.current.trainingModal.isClosing).toBe(true);
@@ -562,7 +607,7 @@ describe('useTrainingSessionController', () => {
           date: PAST_DATE,
           type: 'trainingtype_3',
           startTime: '19:00',
-          duration: 45,
+          activeDurationSeconds: 2700,
           intensity: 'vigorous',
           effortType: 'intensity',
         },
@@ -595,7 +640,7 @@ describe('useTrainingSessionController', () => {
     expect(result.current.controller.editingId).toBe(null);
     expect(result.current.controller.draft.type).toBe('trainingtype_1');
     expect(result.current.controller.draft.startTime).toBe('07:10');
-    expect(result.current.controller.draft.durationHours).toBe(1.5);
+    expect(result.current.controller.draft.activeDurationSeconds).toBe(5400);
     expect(result.current.controller.draft.effortType).toBe('heartRate');
     expect(result.current.controller.draft.averageHeartRate).toBe(136);
     expect(result.current.controller.draft.heartRateSource).toBe('ble');
@@ -613,7 +658,7 @@ describe('useTrainingSessionController', () => {
     });
     expect(result.current.controller.editingId).toBe('prev-edit');
     expect(result.current.controller.draft.type).toBe('trainingtype_3');
-    expect(result.current.controller.draft.durationHours).toBe(1);
+    expect(result.current.controller.draft.activeDurationSeconds).toBe(3600);
     expect(result.current.controller.draft.averageHeartRate).toBe(142);
   });
 
@@ -641,12 +686,12 @@ describe('useTrainingSessionController', () => {
     act(() => {
       sessionDurationSetter(2.5);
     });
-    expect(result.current.controller.draft.durationHours).toBe(2.5);
+    expect(result.current.controller.draft.activeDurationSeconds).toBe(9000);
 
     act(() => {
       result.current.controller.openFavouriteEditor({
         type: 'trainingtype_2',
-        durationHours: 1,
+        activeDurationSeconds: 3600,
         startTime: '17:45',
       });
     });
@@ -672,7 +717,9 @@ describe('useTrainingSessionController', () => {
     act(() => {
       favDurationSetter(3);
     });
-    expect(result.current.controller.favouriteDraft.durationHours).toBe(3);
+    expect(result.current.controller.favouriteDraft.activeDurationSeconds).toBe(
+      10800
+    );
   });
 
   it('preserves state through 179ms of close animation then resets to derived idle defaults at 180ms', () => {
@@ -685,7 +732,7 @@ describe('useTrainingSessionController', () => {
           date: PAST_DATE,
           type: 'trainingtype_3',
           startTime: '06:00',
-          duration: 120,
+          activeDurationSeconds: 7200,
           intensity: 'vigorous',
           effortType: 'intensity',
         },
@@ -696,7 +743,7 @@ describe('useTrainingSessionController', () => {
       result.current.controller.openEdit('t-edit');
       result.current.controller.openFavouriteEditor({
         type: 'trainingtype_3',
-        durationHours: 2.5,
+        activeDurationSeconds: 9000,
         startTime: '18:00',
       });
     });
@@ -717,7 +764,9 @@ describe('useTrainingSessionController', () => {
     });
     expect(result.current.controller.editingId).toBe('t-edit');
     expect(result.current.controller.draft.type).toBe('trainingtype_3');
-    expect(result.current.controller.favouriteDraft.durationHours).toBe(2.5);
+    expect(result.current.controller.favouriteDraft.activeDurationSeconds).toBe(
+      9000
+    );
 
     act(() => {
       vi.advanceTimersByTime(1);
@@ -727,10 +776,12 @@ describe('useTrainingSessionController', () => {
     expect(result.current.controller.mode).toBe('session');
     expect(result.current.controller.editingId).toBe(null);
     expect(result.current.controller.draft.type).toBe('trainingtype_2');
-    expect(result.current.controller.draft.durationHours).toBe(1);
+    expect(result.current.controller.draft.activeDurationSeconds).toBe(3600);
     expect(result.current.controller.favouriteDraft.type).toBe(
       'trainingtype_2'
     );
-    expect(result.current.controller.favouriteDraft.durationHours).toBe(1);
+    expect(result.current.controller.favouriteDraft.activeDurationSeconds).toBe(
+      3600
+    );
   });
 });

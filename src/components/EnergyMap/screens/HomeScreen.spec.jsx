@@ -482,7 +482,7 @@ describe("HomeScreen Today's Activity Burn", () => {
           id: 'c1',
           date: today,
           type: 'running',
-          duration: 45,
+          activeDurationSeconds: 2700,
           intensity: 'high',
         },
       ],

@@ -166,7 +166,7 @@ test('workout import fills type, time, duration and the HR summary', () => {
   );
   assert.equal(cardio.type, 'bike_outdoor');
   assert.equal(cardio.startTime, '06:30');
-  assert.equal(cardio.duration, 45);
+  assert.equal(cardio.activeDurationSeconds, 2700);
   assert.equal(cardio.healthWorkoutId, 'w1');
   assert.equal(cardio.averageHeartRate, 138);
   assert.equal(cardio.heartRateSource, 'healthConnect');
@@ -177,7 +177,7 @@ test('workout import fills type, time, duration and the HR summary', () => {
     workout,
     null
   );
-  assert.equal(training.durationHours, 0.75);
+  assert.equal(training.activeDurationSeconds, 2700);
   assert.equal(training.averageHeartRate, undefined);
 });
 

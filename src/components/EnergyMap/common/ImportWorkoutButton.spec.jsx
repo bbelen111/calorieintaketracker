@@ -97,7 +97,7 @@ describe('ImportWorkoutButton', () => {
     expect(onChange.mock.calls[0][0]).toMatchObject({
       type: 'bike_outdoor',
       startTime: '07:00',
-      duration: 30,
+      activeDurationSeconds: 1800,
       healthWorkoutId: 'w1',
       effortType: 'heartRate',
       averageHeartRate: 138,

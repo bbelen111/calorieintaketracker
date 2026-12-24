@@ -6,10 +6,15 @@ import {
 } from '../calculations/sessionHeartRate.js';
 import { getTodayDateKey } from '../data/dateKeys.js';
 import {
-  deriveSessionTimestamps,
   getCurrentLocalTimeString,
   normalizeTimeOfDay,
 } from '../formatting/time.js';
+import { normalizeDateKey } from '../measurements/weight.js';
+import {
+  getSessionActiveSeconds,
+  hoursToSeconds,
+  resolveSessionTiming,
+} from './sessionTiming.js';
 
 export const DEFAULT_TRAINING_INTENSITY = 'moderate';
 export const FALLBACK_TRAINING_TYPE = 'trainingtype_1';
@@ -18,7 +23,7 @@ export const defaultTrainingSession = {
   date: '',
   type: FALLBACK_TRAINING_TYPE,
   startTime: '12:00',
-  durationHours: 2,
+  activeDurationSeconds: 7200,
   intensity: 'moderate',
   effortType: 'intensity',
   averageHeartRate: '',
@@ -39,9 +44,10 @@ export const getDefaultTrainingDraftForType = (typeKey, userData = {}) => {
     date: getTodayDateKey(),
     startTime: getCurrentLocalTimeString(),
     type: selectedType,
-    durationHours: Number.isFinite(Number(userData.trainingDuration))
-      ? Number(userData.trainingDuration)
-      : defaultTrainingSession.durationHours,
+    // The saved default is a preference in hours, not a session field.
+    activeDurationSeconds: Number.isFinite(Number(userData.trainingDuration))
+      ? hoursToSeconds(userData.trainingDuration)
+      : defaultTrainingSession.activeDurationSeconds,
   };
 };
 
@@ -50,32 +56,22 @@ export const sanitizeTrainingSession = (draft) => {
     return null;
   }
 
-  const durationHours = Number(draft.durationHours);
-  const durationMinutes = Number.isFinite(durationHours)
-    ? Math.round(durationHours * 60)
-    : 0;
-
-  if (durationMinutes <= 0) {
+  if (getSessionActiveSeconds(draft) <= 0) {
     return null;
   }
 
   const effortType = draft.effortType ?? 'intensity';
-  const startTime = normalizeTimeOfDay(draft.startTime, '12:00');
-  const timestamps = deriveSessionTimestamps({
-    dateKey: getTodayDateKey(),
-    timeOfDay: startTime,
-    durationMinutes,
-    fallbackStartedAt: draft?.startedAt,
-  });
+  const date = normalizeDateKey(draft.date) ?? getTodayDateKey();
 
   const session = {
     ...defaultTrainingSession,
     ...draft,
-    date: getTodayDateKey(),
-    startTime,
-    startedAt: timestamps.startedAt,
-    endedAt: timestamps.endedAt,
-    duration: durationMinutes,
+    date,
+    ...resolveSessionTiming({
+      ...draft,
+      date,
+      startTime: normalizeTimeOfDay(draft.startTime, '12:00'),
+    }),
     intensity: draft.intensity ?? 'moderate',
     effortType,
   };
@@ -106,8 +102,6 @@ export const sanitizeTrainingSession = (draft) => {
   if (session.id !== undefined) {
     delete session.id;
   }
-
-  delete session.durationHours;
 
   return session;
 };

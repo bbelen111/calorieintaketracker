@@ -42,6 +42,7 @@ import {
   ScreenHeaderActionDivider,
   ScreenHeaderActionGroup,
 } from '../common/ScreenHeaderActions';
+import { getSessionActiveMinutes } from '../../../utils/sessions/sessionTiming';
 
 const RELATIVE_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
   month: 'short',
@@ -87,9 +88,7 @@ const buildSessionWeeklyContext = ({
     }
     if (!dateKey || !byDate.has(dateKey)) continue;
     const bucket = byDate.get(dateKey);
-    const minutes = Number.isFinite(Number(session?.duration))
-      ? Math.max(0, Number(session.duration))
-      : 0;
+    const minutes = getSessionActiveMinutes(session);
     bucket.count += 1;
     bucket.minutes += minutes;
     sessionCount += 1;
@@ -341,9 +340,7 @@ const ActivityHeroList = memo(function ActivityHeroList({
     let totalMinutes = 0;
     let totalEpoc = 0;
     for (const session of todayTrainingSessions) {
-      totalMinutes += Number.isFinite(Number(session?.duration))
-        ? Number(session.duration)
-        : 0;
+      totalMinutes += getSessionActiveMinutes(session);
       if (epocEnabled) {
         const calories = calculateTrainingSessionCalories(
           session,
@@ -385,9 +382,7 @@ const ActivityHeroList = memo(function ActivityHeroList({
     let totalMinutes = 0;
     let totalEpoc = 0;
     for (const session of todayCardioSessions) {
-      totalMinutes += Number.isFinite(Number(session?.duration))
-        ? Number(session.duration)
-        : 0;
+      totalMinutes += getSessionActiveMinutes(session);
       if (epocEnabled && typeof calculateCardioCalories === 'function') {
         const calories = calculateCardioCalories(session);
         const epoc = resolveCardioSessionEpoc({

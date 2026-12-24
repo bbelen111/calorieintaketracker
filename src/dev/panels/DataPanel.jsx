@@ -26,6 +26,7 @@ import {
   DEV_INPUT_CLASS,
   useDevVersion,
 } from '../ui';
+import { getSessionActiveMinutes } from '../../utils/sessions/sessionTiming';
 
 const INITIAL_BULK_INPUT = {
   seed: 'dev-seed',
@@ -325,7 +326,7 @@ export const DataPanel = () => {
       });
       state.addCardioSession(session);
       return {
-        text: `Added ${quickCardioType} · ${session.duration} min (${session.effortType}) to today.`,
+        text: `Added ${quickCardioType} · ${getSessionActiveMinutes(session)} min (${session.effortType}) to today.`,
       };
     });
   };
@@ -343,7 +344,7 @@ export const DataPanel = () => {
       });
       state.addTrainingSession(session);
       return {
-        text: `Added ${quickTrainingType} · ${session.duration} min (${session.effortType}) to today.`,
+        text: `Added ${quickTrainingType} · ${getSessionActiveMinutes(session)} min (${session.effortType}) to today.`,
       };
     });
   };

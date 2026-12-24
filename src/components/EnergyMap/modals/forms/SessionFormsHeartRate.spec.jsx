@@ -31,7 +31,7 @@ const renderCardio = (props = {}) =>
         date: '2026-03-10',
         type: 'treadmill_run',
         startTime: '07:00',
-        duration: 30,
+        activeDurationSeconds: 1800,
         effortType: 'heartRate',
         averageHeartRate: 150,
       }}
@@ -53,7 +53,7 @@ const renderTraining = (props = {}) =>
         date: '2026-03-10',
         type: 'trainingtype_1',
         startTime: '07:00',
-        durationHours: 1,
+        activeDurationSeconds: 3600,
         effortType: 'heartRate',
         averageHeartRate: 150,
       }}
@@ -131,8 +131,7 @@ describe.each([
       date: '2026-03-10',
       type: name === 'CardioModal' ? 'treadmill_run' : 'trainingtype_1',
       startTime: '07:00',
-      duration: 30,
-      durationHours: 1,
+      activeDurationSeconds: 1800,
       effortType: 'intensity',
       intensity: 'moderate',
     };
