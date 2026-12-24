@@ -32,8 +32,9 @@ export const CardioInfoModal = ({ isOpen, isClosing, onClose }) => {
         <p>
           <span className="font-bold text-foreground">Cardio sessions</span>{' '}
           track dedicated aerobic and conditioning workouts like running,
-          cycling, swimming, rowing, or brisk walking. You can estimate each
-          session by effort level or by average heart rate.
+          cycling, swimming, rowing, or brisk walking. Each session is priced by
+          the best information you give it: power, distance, heart rate, or
+          effort level.
         </p>
 
         <div className="bg-surface-highlight/50 rounded-lg p-4 space-y-2">
@@ -63,6 +64,21 @@ export const CardioInfoModal = ({ isOpen, isClosing, onClose }) => {
         </div>
 
         <div className="bg-accent-blue/10 border border-accent-blue/30 rounded-lg p-4 space-y-2 text-sm">
+          <p className="font-bold text-accent-blue">Distance and power</p>
+          <p>
+            Under Optional details, a{' '}
+            <span className="text-foreground font-semibold">distance</span> lets
+            walks and runs be priced by speed and climb. Add the incline (0 for
+            flat) and distance is used even when you have a heart rate.
+          </p>
+          <p>
+            On bikes and rowing machines, measured{' '}
+            <span className="text-foreground font-semibold">power</span> comes
+            first, because it is the most direct measure of work done.
+          </p>
+        </div>
+
+        <div className="bg-accent-blue/10 border border-accent-blue/30 rounded-lg p-4 space-y-2 text-sm">
           <p className="font-bold text-accent-blue">Average heart rate mode</p>
           <p>
             When heart-rate tracking is enabled and you log an average heart
@@ -88,10 +104,11 @@ export const CardioInfoModal = ({ isOpen, isClosing, onClose }) => {
             <span className="text-foreground font-semibold">
               Avoid step double count:
             </span>{' '}
-            for step-based activities (running, walking, hiking, stairs),
-            estimated steps from the session are deducted from your daily step
-            count before step calories are calculated. Your full cardio burn is
-            kept intact.
+            for step-based activities (running, walking, hiking, stairs), the
+            session&apos;s steps are deducted from your daily step count before
+            step calories are calculated. Auto uses the steps recorded with an
+            imported workout, or an estimate; Manual uses the count you enter.
+            Your full cardio burn is kept intact.
           </p>
           <p>
             <span className="text-foreground font-semibold">

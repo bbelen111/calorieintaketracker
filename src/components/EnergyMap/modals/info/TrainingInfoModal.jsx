@@ -1,8 +1,12 @@
 import React from 'react';
 import { Info, X } from 'lucide-react';
 import {
+  BODY_REGIONS,
+  RPE_MAX,
+  RPE_MIN,
   TRAINING_INTENSITY_MULTIPLIERS,
   TRAINING_REFERENCE_WEIGHT_KG,
+  getRpeMultiplier,
 } from '../../../../constants/activity/trainingEffort';
 import { useUnits } from '../../../../hooks/useUnits';
 import { ModalShell } from '../../common/ModalShell';
@@ -86,6 +90,26 @@ export const TrainingInfoModal = ({ isOpen, isClosing, onClose }) => {
               density, shorter rests, or hard all-out sets.
             </p>
           </div>
+        </div>
+
+        <div className="bg-accent-blue/10 border border-accent-blue/30 rounded-lg p-4 space-y-2 text-sm">
+          <p className="font-bold text-accent-blue">RPE &amp; body region</p>
+          <p>
+            <span className="text-foreground font-semibold">RPE</span> rates how
+            hard the session felt from {RPE_MIN} to {RPE_MAX}. It replaces the
+            three intensity levels with a finer scale, from{' '}
+            {formatMultiplier(getRpeMultiplier(RPE_MIN))} to{' '}
+            {formatMultiplier(getRpeMultiplier(RPE_MAX))}.
+          </p>
+          <p>
+            <span className="text-foreground font-semibold">Body region</span>{' '}
+            adjusts for how much muscle was working:{' '}
+            {BODY_REGIONS.map(
+              ({ label, multiplier }) =>
+                `${label} ${formatMultiplier(multiplier)}`
+            ).join(', ')}
+            .
+          </p>
         </div>
 
         <div className="bg-accent-blue/10 border border-accent-blue/30 rounded-lg p-4 space-y-2 text-sm">

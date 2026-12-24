@@ -96,9 +96,11 @@ describe('Energy breakdown info modals', () => {
     expect(
       screen.getByText(/Burn = base kcal\/hr × body size × effort × hours/)
     ).toBeInTheDocument();
-    expect(screen.getByText(/0\.75×/)).toBeInTheDocument();
-    expect(screen.getByText(/1\.00×/)).toBeInTheDocument();
-    expect(screen.getByText(/1\.25×/)).toBeInTheDocument();
+    expect(screen.getByText(/\(0\.75×\)/)).toBeInTheDocument();
+    expect(screen.getByText(/\(1\.00×\)/)).toBeInTheDocument();
+    expect(screen.getByText(/\(1\.25×\)/)).toBeInTheDocument();
+    expect(screen.getByText(/from 0\.65× to 1\.25×/)).toBeInTheDocument();
+    expect(screen.getByText(/Lower 1\.15×/)).toBeInTheDocument();
 
     useEnergyMapStore.setState({
       userData: {

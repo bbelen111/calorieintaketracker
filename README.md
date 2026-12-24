@@ -130,17 +130,27 @@ $$
 \text{TEF} = (\text{Protein}_g \times 4 \times 0.25) + (\text{Carbs}_g \times 4 \times 0.08) + (\text{Fat}_g \times 9 \times 0.02)
 $$
 
-### 3. Algorithmic Step Overlap Deduction
+### 3. Exercise
 
-To prevent double-counting when users rely on both a pedometer and log ambulatory cardio sessions (e.g., running), steps are mathematically deducted proportional to the cardio time and cadence:
+Sessions are priced **net** of resting burn, which the BMR term already covers for the whole day. Cardio uses the best signal it has, in this order: measured power, walking / running distance with a known climb, average heart rate (Keytel), distance assumed flat, then MET intensity:
 
 $$
-\text{Steps}_{\text{net}} = \text{Steps}_{\text{total}} - \sum (\text{Cardio}_{\text{duration}} \times \text{Cadence}_{\text{preset}})
+\text{Exercise}_{\text{MET}} = (\text{MET} - 1) \times \text{weight (kg)} \times \text{hours}
+$$
+
+Lifting scales the training type's hourly rate by body size, effort (heart rate, RPE or intensity) and body region.
+
+### 4. Algorithmic Step Overlap Deduction
+
+To prevent double-counting when users rely on both a pedometer and log ambulatory cardio sessions (e.g., running), the steps of each session are deducted: the count you enter, else the count recorded during an imported workout, else an estimate from cardio time and cadence:
+
+$$
+\text{Steps}_{\text{net}} = \text{Steps}_{\text{total}} - \sum \text{Steps}_{\text{session}}
 $$
 
 Net steps are then converted with a net walking model above BMR (0.48 Casual / 0.53 Normal / 0.62 Brisk kcal/kg/km), using OS-synced walking distance when it is plausible for your height, otherwise a custom step length or an auto stride derived from height, gender and pace. Synced flights climbed add net elevation work, and cardio overlap deductions are profile-aware (heart-rate/intensity sessions scale synced distance and flights proportionally).
 
-### 4. Exercise EPOC & Date Carryover
+### 5. Exercise EPOC & Date Carryover
 
 Post-exercise oxygen consumption burn (EPOC) is modeled and distributed across an adjustable carryover window (default: 6 hours). If a late-night workout spills over midnight, the algorithm fragments the EPOC calories between Day 1 (today) and Day 2 (tomorrow as "carry-in" calories):
 
@@ -148,7 +158,7 @@ $$
 \text{EPOC}_{\text{day}} = \text{EPOC}_{\text{total}} \times \left( \frac{\text{Minutes prior to midnight}}{\text{Window duration}} \right)
 $$
 
-### 5. Adaptive Thermogenesis (AT)
+### 6. Adaptive Thermogenesis (AT)
 
 An algorithmic feedback loop with **Staged** and **Smart** modes. Staged mode accumulates signed balance pressure over up to 28 days of daily-goal history (cut days deepen it, surplus unwinds it quickly, maintenance decays it — so isolated goal switches never reset weeks of adaptation) and maps that pressure to −250…+150 kcal/day milestones. Smart mode derives a bounded correction from historical snapshot and weight-trend signals, with configurable EMA or SMA smoothing, and clamps the correction to ±300 kcal/day:
 
