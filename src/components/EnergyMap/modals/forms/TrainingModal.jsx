@@ -7,7 +7,11 @@ import {
   normalizeTimeOfDay,
   roundDurationHours,
 } from '../../../../utils/formatting/time';
-import { calculateTrainingSessionCalories } from '../../../../utils/calculations/calculations';
+import {
+  calculateTrainingSessionCalories,
+  resolveTrainingMassFactor,
+} from '../../../../utils/calculations/calculations';
+import { formatTrainingRate } from '../../../../utils/formatting/trainingRate';
 import { resolveTrainingSessionEpoc } from '../../../../utils/calculations/epoc';
 import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
@@ -24,7 +28,6 @@ import { useShowHeartRateEffort } from '../../../../hooks/useShowHeartRateEffort
 import {
   applyManualHeartRate,
   clearHeartRateFields,
-  resolveTrainingHrBurnModel,
 } from '../../../../utils/calculations/sessionHeartRate';
 import { getTodayDateKey } from '../../../../utils/data/dateKeys';
 import { formatDateLabel } from '../../../../utils/measurements/weight';
@@ -140,12 +143,6 @@ export const TrainingModal = ({
       effortType,
       intensity: intensityValue,
       averageHeartRate: effortType === 'heartRate' ? heartRateValue : '',
-      // Mirrors the save path: a new HR session prices by HR-picked
-      // intensity; an edited legacy session keeps Keytel.
-      hrBurnModel:
-        effortType === 'heartRate'
-          ? resolveTrainingHrBurnModel(session)
-          : undefined,
     };
   }, [session, sessionDateKey, effortType, heartRateValue, intensityValue]);
 
@@ -190,9 +187,6 @@ export const TrainingModal = ({
 
   // One-line result of an "Import" from the watch (shown under the header).
   const [importNote, setImportNote] = React.useState(null);
-  const hrBurnModel =
-    effortType === 'heartRate' ? resolveTrainingHrBurnModel(session) : null;
-
   const durationHours = getSessionActiveHours(session);
   const formattedDuration = formatDurationLabel(durationHours);
   const normalizedStartTime = useMemo(
@@ -217,11 +211,11 @@ export const TrainingModal = ({
 
   const units = useUnits();
   const selectedTraining = resolvedTrainingTypes?.[session?.type] ?? null;
-  const selectedCalories = Number(selectedTraining?.caloriesPerHour);
   const selectedCaloriesSummary = selectedTraining
-    ? Number.isFinite(selectedCalories)
-      ? `${units.energy.value(selectedCalories, { grouping: false })} ${units.energy.unit}/hr`
-      : `-- ${units.energy.unit}/hr`
+    ? formatTrainingRate(selectedTraining.caloriesPerHour, {
+        units,
+        massFactor: resolveTrainingMassFactor(pricingUserData),
+      })
     : 'Browse the full training library to find the best match.';
 
   const {
@@ -548,9 +542,8 @@ export const TrainingModal = ({
                   <span className="text-[11px] opacity-75">Tap to change</span>
                 </button>
                 <p className="text-xs text-muted mt-2">
-                  {hrBurnModel === 'keytel'
-                    ? 'Classic heart-rate formula (this session was logged before heart rate set the intensity).'
-                    : `Heart rate sets the intensity; your training type keeps its ${units.energy.unit} per hour.`}
+                  Heart rate sets how hard you worked; your training type sets
+                  the base {units.energy.unit} per hour.
                 </p>
                 {heartRateTracked && (
                   <SessionHeartRatePanel

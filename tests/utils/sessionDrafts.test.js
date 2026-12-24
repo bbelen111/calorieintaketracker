@@ -95,7 +95,6 @@ test('sanitizeCardioDraft clears heart-rate fields in intensity mode and strips 
       heartRateSource: 'ble',
       heartRateCoverage: 0.9,
       heartRateZoneSeconds: [0, 100, 200, 300, 0],
-      hrBurnModel: 'intensity',
       stepOverlapEnabled: false,
     },
     CARDIO_TYPES
@@ -116,7 +115,6 @@ test('sanitizeCardioDraft clears heart-rate fields in intensity mode and strips 
     'heartRateSource',
     'heartRateCoverage',
     'heartRateZoneSeconds',
-    'hrBurnModel',
   ]) {
     assert.equal(field in sanitized, false, `${field} should be cleared`);
   }
@@ -202,7 +200,7 @@ test('getDefaultTrainingDraftForType respects custom types and duration fallback
   assert.equal(explicitFallback.activeDurationSeconds, 3600);
 });
 
-test('sanitizeTrainingSession validates duration, keeps a past date, and handles HR fields and model', () => {
+test('sanitizeTrainingSession validates duration, keeps a past date, and handles HR fields', () => {
   const today = getTodayDateKey();
 
   assert.equal(sanitizeTrainingSession(null), null);
@@ -222,7 +220,6 @@ test('sanitizeTrainingSession validates duration, keeps a past date, and handles
     averageHeartRate: 140,
     maxHeartRate: 165,
     heartRateSource: 'ble',
-    hrBurnModel: 'keytel',
   });
 
   assert.equal('id' in intensitySession, false);
@@ -241,7 +238,6 @@ test('sanitizeTrainingSession validates duration, keeps a past date, and handles
   assert.equal('averageHeartRate' in intensitySession, false);
   assert.equal('maxHeartRate' in intensitySession, false);
   assert.equal('heartRateSource' in intensitySession, false);
-  assert.equal('hrBurnModel' in intensitySession, false);
 
   assert.equal(
     sanitizeTrainingSession({
@@ -263,13 +259,4 @@ test('sanitizeTrainingSession validates duration, keeps a past date, and handles
   assert.equal('id' in newHrSession, false);
   assert.equal(newHrSession.averageHeartRate, 132);
   assert.equal(newHrSession.maxHeartRate, 160);
-  assert.equal(newHrSession.hrBurnModel, 'intensity');
-
-  const editedLegacyHrSession = sanitizeTrainingSession({
-    activeDurationSeconds: 3600,
-    effortType: 'heartRate',
-    averageHeartRate: 135,
-    hrBurnModel: 'keytel',
-  });
-  assert.equal(editedLegacyHrSession.hrBurnModel, 'keytel');
 });

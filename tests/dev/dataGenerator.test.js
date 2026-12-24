@@ -304,7 +304,6 @@ test('quick builders produce store-ready session objects', () => {
     averageHeartRate: 135,
   });
   assert.equal(training.activeDurationSeconds, 7200);
-  assert.equal(training.hrBurnModel, 'intensity');
   assert.equal(training.averageHeartRate, 135);
 
   const food = buildQuickFoodEntry({ dateKey: END, foodIndex: 2, grams: 200 });

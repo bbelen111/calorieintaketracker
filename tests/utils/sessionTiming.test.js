@@ -10,7 +10,7 @@ import {
   getSessionElapsedSeconds,
   hoursToSeconds,
   resolveSessionTiming,
-  upgradeLegacySessionDuration,
+  upgradeLegacySession,
 } from '../../src/utils/sessions/sessionTiming.js';
 
 const DATE = '2026-04-10';
@@ -107,12 +107,12 @@ test('timing edits drop the pause split and the counts of the old window', () =>
 });
 
 test('legacy sessions of both types convert from minutes', () => {
-  assert.deepEqual(upgradeLegacySessionDuration({ id: 1, duration: 75 }), {
+  assert.deepEqual(upgradeLegacySession({ id: 1, duration: 75 }), {
     id: 1,
     activeDurationSeconds: 4500,
   });
   assert.deepEqual(
-    upgradeLegacySessionDuration({ activeDurationSeconds: 60, duration: 9 }),
+    upgradeLegacySession({ activeDurationSeconds: 60, duration: 9 }),
     { activeDurationSeconds: 60 }
   );
 });

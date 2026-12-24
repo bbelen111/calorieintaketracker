@@ -1,9 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import {
-  applyHeartRateSummary,
-  getStoredTrainingHrBurnModel,
-  sanitizeSessionHeartRateDetails,
-} from '../utils/calculations/sessionHeartRate.js';
+import { applyHeartRateSummary } from '../utils/calculations/sessionHeartRate.js';
 import { getTodayDateKey } from '../utils/data/dateKeys';
 import {
   getCurrentLocalTimeString,
@@ -182,18 +178,6 @@ export const useTrainingSessionController = ({
           normalizedEffortType === 'heartRate'
             ? (existing.averageHeartRate ?? '')
             : '',
-        // Keep how the stored session is priced (legacy HR sessions stay on
-        // Keytel) and its wearable details.
-        ...(normalizedEffortType === 'heartRate'
-          ? sanitizeSessionHeartRateDetails({
-              hrBurnModel: getStoredTrainingHrBurnModel(existing),
-              maxHeartRate: existing.maxHeartRate,
-              heartRateSource: existing.heartRateSource,
-              heartRateCoverage: existing.heartRateCoverage,
-              heartRateZoneSeconds: existing.heartRateZoneSeconds,
-              healthWorkoutId: existing.healthWorkoutId,
-            })
-          : {}),
       };
 
       setSessionState({

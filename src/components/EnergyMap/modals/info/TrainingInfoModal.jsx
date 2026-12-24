@@ -1,13 +1,16 @@
 import React from 'react';
 import { Info, X } from 'lucide-react';
-import { TRAINING_INTENSITY_MULTIPLIERS } from '../../../../utils/calculations/calculations';
+import {
+  TRAINING_INTENSITY_MULTIPLIERS,
+  TRAINING_REFERENCE_WEIGHT_KG,
+} from '../../../../constants/activity/trainingEffort';
 import { useUnits } from '../../../../hooks/useUnits';
 import { ModalShell } from '../../common/ModalShell';
 
 const formatMultiplier = (value) => `${value.toFixed(2)}×`;
 
 export const TrainingInfoModal = ({ isOpen, isClosing, onClose }) => {
-  const { energy } = useUnits();
+  const { bodyWeight, energy } = useUnits();
 
   return (
     <ModalShell
@@ -48,14 +51,20 @@ export const TrainingInfoModal = ({ isOpen, isClosing, onClose }) => {
           </div>
           <p className="text-sm">
             Each training type has a base rate in {energy.unit}/hr (from the
-            built-in library or your own custom types), scaled by effort and
-            duration:
+            built-in library or your own custom types) for a{' '}
+            {bodyWeight.format(TRAINING_REFERENCE_WEIGHT_KG)} person. It is
+            scaled to your body size (lean mass when body-fat tracking is on),
+            effort, and duration:
           </p>
           <div className="p-3 bg-background/50 rounded-sm font-mono text-xs md:text-sm">
             <p className="text-accent-blue">
-              Burn = base {energy.unit}/hr × intensity × hours
+              Burn = base {energy.unit}/hr × body size × effort × hours
             </p>
           </div>
+          <p className="text-xs">
+            This is the burn on top of your resting metabolism, which your BMR
+            already covers for the whole day.
+          </p>
         </div>
 
         <div className="bg-accent-blue/10 border border-accent-blue/30 rounded-lg p-4 space-y-2 text-sm">
@@ -88,11 +97,11 @@ export const TrainingInfoModal = ({ isOpen, isClosing, onClose }) => {
               Heart-rate effort:
             </span>{' '}
             when heart-rate tracking is on, logging an average heart rate
-            (typed, imported from your watch, or recorded live) automatically
-            picks Light, Moderate, or Vigorous from your zones while keeping
-            your training type&apos;s {energy.unit}/hr rate. Straining spikes
-            heart rate without matching aerobic burn, so lifting is not priced
-            from heart rate directly.
+            (typed, imported from your watch, or recorded live) sets a smooth
+            effort multiplier from 0.65× to 1.35× on top of your training
+            type&apos;s {energy.unit}/hr rate. Straining spikes heart rate
+            without matching aerobic burn, so lifting is not priced from heart
+            rate directly.
           </p>
           <p>
             <span className="text-foreground font-semibold">

@@ -94,7 +94,7 @@ describe('Energy breakdown info modals', () => {
     );
     expect(screen.getByText('Training Sessions')).toBeInTheDocument();
     expect(
-      screen.getByText(/Burn = base kcal\/hr × intensity × hours/)
+      screen.getByText(/Burn = base kcal\/hr × body size × effort × hours/)
     ).toBeInTheDocument();
     expect(screen.getByText(/0\.75×/)).toBeInTheDocument();
     expect(screen.getByText(/1\.00×/)).toBeInTheDocument();
@@ -111,7 +111,7 @@ describe('Energy breakdown info modals', () => {
     });
     rerender(<TrainingInfoModal isOpen isClosing={false} onClose={onClose} />);
     expect(
-      screen.getByText(/Burn = base kJ\/hr × intensity × hours/)
+      screen.getByText(/Burn = base kJ\/hr × body size × effort × hours/)
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Got it' }));
@@ -124,7 +124,9 @@ describe('Energy breakdown info modals', () => {
 
     render(<CardioInfoModal isOpen isClosing={false} onClose={onClose} />);
     expect(screen.getByText('Cardio Sessions')).toBeInTheDocument();
-    expect(screen.getByText(/Burn = MET × weight × hours/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Burn = \(MET − 1\) × weight × hours/)
+    ).toBeInTheDocument();
     expect(screen.getByText('Keytel')).toBeInTheDocument();
     expect(screen.getByText('VO2 max')).toBeInTheDocument();
     expect(screen.getByText(/Avoid step double count/i)).toBeInTheDocument();

@@ -196,8 +196,8 @@ const stepEntriesSortCache = new WeakMap();
 // theme or fontScale toggle that cannot affect burns. Keyed on the sessions
 // array reference (replaced immutably by updateUserData — the same contract
 // the persistence diff relies on), the resolved types reference, and the
-// profile fields the burn formulas actually read (weight/age/height/gender,
-// via normalizeCalculationProfile).
+// profile fields the burn formulas actually read (via
+// normalizeCalculationProfile).
 const EMPTY_SESSIONS = [];
 const trainingBurnCache = new WeakMap();
 const cardioBurnCache = new WeakMap();
@@ -687,9 +687,10 @@ const deriveState = (userData) => {
   const todayDateKey = getTodayDateKey();
   const bmr = calculateBMR(userData);
   // Every input the burn formulas read beyond the sessions array itself:
-  // profile scalars, the HR settings, and the HR data + the OTHER session
+  // profile scalars, body fat (net burn subtracts BMR; lifting scales with
+  // lean mass), the HR settings, and the HR data + the OTHER session
   // array by reference (personal zones / observed max HR).
-  const todayBurnProfileKey = `${todayDateKey}|${userData.weight}|${userData.age}|${userData.height}|${userData.gender}|${userData.maxHeartRateCustom}|${userData.vo2MaxCustom}|${getReferenceToken(userData.heartRateEntries)}|${getReferenceToken(userData.cardioSessions)}|${getReferenceToken(userData.trainingSessions)}`;
+  const todayBurnProfileKey = `${todayDateKey}|${userData.weight}|${userData.age}|${userData.height}|${userData.gender}|${userData.bodyFatTrackingEnabled}|${userData.maxHeartRateCustom}|${userData.vo2MaxCustom}|${getReferenceToken(userData.bodyFatEntries)}|${getReferenceToken(userData.heartRateEntries)}|${getReferenceToken(userData.cardioSessions)}|${getReferenceToken(userData.trainingSessions)}`;
   const trainingCalories = getCachedDateBurn({
     cache: trainingBurnCache,
     sessions: userData.trainingSessions,

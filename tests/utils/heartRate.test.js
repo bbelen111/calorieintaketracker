@@ -31,7 +31,6 @@ import {
 import {
   calculateCaloriesPerMinuteFromHeartRate,
   calculateCardioCalories,
-  calculateTrainingSessionCalories,
 } from '../../src/utils/calculations/calculations.js';
 import { resolveCardioSessionEpoc } from '../../src/utils/calculations/epoc.js';
 import { diffShardedHistoryField } from '../../src/utils/data/storage.js';
@@ -613,35 +612,6 @@ test('EPOC uses personal zones as of the session date', () => {
   );
 });
 
-test('training hrBurnModel "intensity": HR picks the level, type keeps kcal/hr', () => {
-  const trainingTypes = {
-    lift: { label: 'Bodybuilding', caloriesPerHour: 220 },
-  };
-  const base = {
-    date: D,
-    activeDurationSeconds: 3600,
-    type: 'lift',
-    effortType: 'heartRate',
-    averageHeartRate: 140, // (140 - 60) / 127 = 63 % HRR -> vigorous
-    intensity: 'light',
-  };
-  assert.equal(
-    calculateTrainingSessionCalories(
-      { ...base, hrBurnModel: 'intensity' },
-      personalUser,
-      trainingTypes
-    ),
-    275 // 220 x 1.25 x 1 h
-  );
-  // No marker -> legacy Keytel, unchanged
-  const keytel =
-    ((-55.0969 + 0.6309 * 140 + 0.1988 * 80 + 0.2017 * 30) / 4.184) * 60;
-  assert.equal(
-    calculateTrainingSessionCalories(base, personalUser, trainingTypes),
-    Math.round(keytel)
-  );
-});
-
 test('cardio HR uses the Keytel VO2 max variant when VO2 max is known', () => {
   const kcalPerMin = (gender, weight, age, hr, vo2) =>
     gender === 'female'
@@ -679,19 +649,23 @@ test('cardio HR uses the Keytel VO2 max variant when VO2 max is known', () => {
     effortType: 'heartRate',
     averageHeartRate: 150,
   };
+  // Net of BMR: 10 x 80 + 6.25 x 180 - 5 x 30 + 5 = 1,780 kcal/day
+  const restingKcal = 1780 / 1440;
   const withVo2 = {
     ...personalUser,
     heartRateEntries: [{ date: shift(D, -3), vo2Max: 48 }],
   };
   assert.equal(
     calculateCardioCalories(session, withVo2, {}),
-    Math.round(kcalPerMin('male', 80, 30, 150, 48) * 45)
+    Math.round((kcalPerMin('male', 80, 30, 150, 48) - restingKcal) * 45)
   );
   // VO2 reading after the session does not apply to it
   assert.equal(
     calculateCardioCalories({ ...session, date: shift(D, -4) }, withVo2, {}),
     Math.round(
-      ((-55.0969 + 0.6309 * 150 + 0.1988 * 80 + 0.2017 * 30) / 4.184) * 45
+      ((-55.0969 + 0.6309 * 150 + 0.1988 * 80 + 0.2017 * 30) / 4.184 -
+        restingKcal) *
+        45
     )
   );
 });

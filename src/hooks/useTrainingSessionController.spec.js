@@ -101,12 +101,12 @@ describe('useTrainingSessionController', () => {
     expect(result.current.controller.draft.date).toBe(TODAY);
   });
 
-  it('preserves legacy Keytel hrBurnModel, explicit intensity hrBurnModel, and wearable details across edit and save', () => {
+  it('preserves heart-rate mode and wearable details across edit and save', () => {
     const startedAt = new Date(2026, 0, 15, 6, 40, 0).getTime();
     const expectedFallbackTime = getTimeOfDayFromEpochMs(startedAt, '12:00');
     const sessions = [
       {
-        id: 'legacy-keytel',
+        id: 'watch-hr',
         date: PAST_DATE,
         type: 'trainingtype_1',
         startedAt,
@@ -128,7 +128,6 @@ describe('useTrainingSessionController', () => {
         activeDurationSeconds: 3600,
         intensity: 'vigorous',
         effortType: 'heartRate',
-        hrBurnModel: 'intensity',
         averageHeartRate: 146,
       },
       {
@@ -154,18 +153,17 @@ describe('useTrainingSessionController', () => {
     });
     expect(result.current.trainingModal.isOpen).toBe(false);
 
-    // Legacy Keytel HR session stays on 'keytel' and preserves wearable details
+    // HR session preserves wearable details
     act(() => {
-      result.current.controller.openEdit('legacy-keytel');
+      result.current.controller.openEdit('watch-hr');
     });
     expect(result.current.trainingModal.isOpen).toBe(true);
-    expect(result.current.controller.editingId).toBe('legacy-keytel');
+    expect(result.current.controller.editingId).toBe('watch-hr');
     expect(result.current.controller.showFavouritesButton).toBe(false);
     expect(result.current.controller.draft.activeDurationSeconds).toBe(4500);
     expect(result.current.controller.draft.startTime).toBe(
       expectedFallbackTime
     );
-    expect(result.current.controller.draft.hrBurnModel).toBe('keytel');
     expect(result.current.controller.draft.maxHeartRate).toBe(172);
     expect(result.current.controller.draft.heartRateSource).toBe(
       'healthConnect'
@@ -182,11 +180,10 @@ describe('useTrainingSessionController', () => {
       result.current.controller.handleSave();
     });
     expect(onUpdateTrainingSession).toHaveBeenCalledTimes(1);
-    expect(onUpdateTrainingSession.mock.calls[0][0]).toBe('legacy-keytel');
+    expect(onUpdateTrainingSession.mock.calls[0][0]).toBe('watch-hr');
     expect(onUpdateTrainingSession.mock.calls[0][1]).toMatchObject({
       effortType: 'heartRate',
       averageHeartRate: 138,
-      hrBurnModel: 'keytel',
       maxHeartRate: 172,
       heartRateSource: 'healthConnect',
       heartRateCoverage: 0.92,
@@ -202,14 +199,10 @@ describe('useTrainingSessionController', () => {
     act(() => {
       result.current.controller.openEdit('modern-intensity');
     });
-    expect(result.current.controller.draft.hrBurnModel).toBe('intensity');
     act(() => {
       result.current.controller.handleSave();
     });
     expect(onUpdateTrainingSession).toHaveBeenCalledTimes(2);
-    expect(onUpdateTrainingSession.mock.calls[1][1].hrBurnModel).toBe(
-      'intensity'
-    );
 
     act(() => {
       vi.advanceTimersByTime(180);
@@ -269,7 +262,7 @@ describe('useTrainingSessionController', () => {
     });
   });
 
-  it('stamps hrBurnModel intensity on new HR saves, strips HR fields on intensity switch, and validates date/duration/HR', () => {
+  it('saves new HR sessions, strips HR fields on intensity switch, and validates date/duration/HR', () => {
     const existingHr = {
       id: 'hr-to-int',
       date: PAST_DATE,
@@ -278,7 +271,6 @@ describe('useTrainingSessionController', () => {
       activeDurationSeconds: 3600,
       intensity: 'moderate',
       effortType: 'heartRate',
-      hrBurnModel: 'keytel',
       averageHeartRate: 140,
       maxHeartRate: 168,
       heartRateSource: 'ble',
@@ -332,7 +324,7 @@ describe('useTrainingSessionController', () => {
     });
     expect(onAddTrainingSession).not.toHaveBeenCalled();
 
-    // Valid new HR session stamps hrBurnModel: 'intensity'
+    // Valid new HR session
     act(() => {
       result.current.controller.handleDraftChange((prev) => ({
         ...prev,
@@ -346,7 +338,6 @@ describe('useTrainingSessionController', () => {
     expect(onAddTrainingSession.mock.calls[0][0]).toMatchObject({
       effortType: 'heartRate',
       averageHeartRate: 144,
-      hrBurnModel: 'intensity',
     });
     expect(result.current.trainingModal.isClosing).toBe(true);
 
@@ -373,7 +364,6 @@ describe('useTrainingSessionController', () => {
     expect(saved.effortType).toBe('intensity');
     expect(saved.intensity).toBe('vigorous');
     expect('averageHeartRate' in saved).toBe(false);
-    expect('hrBurnModel' in saved).toBe(false);
     expect('maxHeartRate' in saved).toBe(false);
     expect('heartRateSource' in saved).toBe(false);
     expect('heartRateCoverage' in saved).toBe(false);

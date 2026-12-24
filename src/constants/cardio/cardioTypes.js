@@ -588,6 +588,62 @@ export const cardioStepProfiles = Object.fromEntries(
   ])
 );
 
+/**
+ * Types whose burn can be worked out from distance (ACSM). Deliberately
+ * narrower than `ambulatory`, which also covers skating, court sports, stairs
+ * and skiing. Loaded, poled, sand and snow types are left out: their cost per
+ * km is not plain walking or running. `hilly` types are never assumed flat.
+ */
+const GAIT_PROFILES = {
+  treadmill_walk: { gait: 'walk' },
+  walking_outdoor: { gait: 'walk' },
+  brisk_walking: { gait: 'walk' },
+  speed_walking: { gait: 'walk' },
+  power_walking: { gait: 'walk' },
+  desk_treadmill_walk: { gait: 'walk' },
+  race_walking: { gait: 'walk' },
+  treadmill_incline_walk: { gait: 'walk', hilly: true },
+  walking_hilly: { gait: 'walk', hilly: true },
+  incline_hike: { gait: 'walk', hilly: true },
+  power_hike: { gait: 'walk', hilly: true },
+  trail_power_hike: { gait: 'walk', hilly: true },
+  treadmill_jog: { gait: 'run' },
+  treadmill_run: { gait: 'run' },
+  jog_outdoor_easy: { gait: 'run' },
+  road_run: { gait: 'run' },
+  long_run: { gait: 'run' },
+  tempo_run: { gait: 'run' },
+  group_run: { gait: 'run' },
+  fartlek_running: { gait: 'run' },
+  running_interval: { gait: 'run' },
+  track_run_intervals: { gait: 'run' },
+  treadmill_hill_run: { gait: 'run', hilly: true },
+  running_trail: { gait: 'run', hilly: true },
+};
+
+const CYCLING_EFFICIENCY = 0.24;
+const ERG_EFFICIENCY = 0.2;
+
+/** Share of net burn that reaches the power meter; absent = ignore power. */
+const POWER_EFFICIENCIES = {
+  bike_stationary: CYCLING_EFFICIENCY,
+  bike_outdoor: CYCLING_EFFICIENCY,
+  spin_class: CYCLING_EFFICIENCY,
+  bike_commute: CYCLING_EFFICIENCY,
+  mountain_bike: CYCLING_EFFICIENCY,
+  hiit_cycling: CYCLING_EFFICIENCY,
+  peloton_ride: CYCLING_EFFICIENCY,
+  spin_intervals: CYCLING_EFFICIENCY,
+  hill_climb_cycling: CYCLING_EFFICIENCY,
+  cycling_sprints: CYCLING_EFFICIENCY,
+  rowing: ERG_EFFICIENCY,
+  rowing_sprint: ERG_EFFICIENCY,
+  rowing_crossfit: ERG_EFFICIENCY,
+  rowing_endurance: ERG_EFFICIENCY,
+  erg_intervals: ERG_EFFICIENCY,
+  ski_machine: ERG_EFFICIENCY,
+};
+
 // Public cardio map merged with overlap metadata used throughout the app.
 export const cardioTypes = Object.fromEntries(
   Object.entries(baseCardioTypes).map(([typeKey, cardioType]) => {
@@ -602,6 +658,10 @@ export const cardioTypes = Object.fromEntries(
         ...cardioType,
         ambulatory: stepProfile.ambulatory,
         cadence: stepProfile.cadence,
+        ...GAIT_PROFILES[typeKey],
+        ...(POWER_EFFICIENCIES[typeKey] && {
+          powerEfficiency: POWER_EFFICIENCIES[typeKey],
+        }),
       },
     ];
   })

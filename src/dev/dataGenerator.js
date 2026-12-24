@@ -448,7 +448,6 @@ const buildTrainingSession = ({ rng, dateKey, type, id, options }) => {
   };
   if (effortType === 'heartRate') {
     session.averageHeartRate = rng.int(90, 160);
-    session.hrBurnModel = 'intensity';
   }
   return session;
 };
@@ -795,7 +794,6 @@ export const buildQuickTrainingSession = ({
   };
   if (session.effortType === 'heartRate') {
     session.averageHeartRate = clampInt(averageHeartRate, 60, 220, 130);
-    session.hrBurnModel = 'intensity';
   }
   return session;
 };

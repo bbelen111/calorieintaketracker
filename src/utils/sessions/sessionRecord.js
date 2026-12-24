@@ -28,9 +28,8 @@ export const createSessionId = (prefix, nowMs = Date.now()) =>
 
 /**
  * An edited session REPLACES the stored one, so a field the user cleared stays
- * cleared. Only the record's identity and provenance carry over, plus:
- * - `hasDetails`, while the timing its laps / telemetry describe is unchanged
- * - the heart-rate pricing model of an edited heart-rate training session
+ * cleared. Only the record's identity and provenance carry over, plus
+ * `hasDetails` while the timing its laps / telemetry describe is unchanged.
  */
 export const buildReplacementSession = (
   existing,
@@ -49,13 +48,6 @@ export const buildReplacementSession = (
     }
   } else if (next.healthWorkoutId === existing?.healthWorkoutId) {
     delete next.hasDetails;
-  }
-  if (
-    next.effortType === 'heartRate' &&
-    next.hrBurnModel == null &&
-    existing?.hrBurnModel != null
-  ) {
-    next.hrBurnModel = existing.hrBurnModel;
   }
   return { ...next, id: existing.id, updatedAt: nowMs };
 };

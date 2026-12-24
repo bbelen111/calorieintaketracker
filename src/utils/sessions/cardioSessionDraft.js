@@ -10,6 +10,7 @@ import {
   normalizeTimeOfDay,
 } from '../formatting/time.js';
 import { normalizeDateKey } from '../measurements/weight.js';
+import { sanitizeCardioFields } from './sessionFields.js';
 import {
   getSessionActiveSeconds,
   resolveSessionTiming,
@@ -107,5 +108,5 @@ export const sanitizeCardioDraft = (draft, cardioTypes = {}) => {
     delete session.id;
   }
 
-  return session;
+  return sanitizeCardioFields(session);
 };

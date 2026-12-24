@@ -10,7 +10,6 @@ import {
 import {
   calculateCalorieBreakdown,
   calculateCardioCalories,
-  calculateTrainingSessionCalories,
 } from '../../src/utils/calculations/calculations.js';
 import { resolveCardioSessionEpoc } from '../../src/utils/calculations/epoc.js';
 import { estimateSessionStepsFromCardio } from '../../src/utils/calculations/steps.js';
@@ -58,7 +57,13 @@ test('normalizeSessionHeartRate: whole bpm inside 60-220, null otherwise', () =>
   assert.equal(normalizeSessionHeartRate(Number.NaN), null);
 });
 
-test('cardio HR burn matches the Keytel formula exactly (male + female)', () => {
+// Mifflin-St Jeor, per minute: the resting burn the day already includes.
+const restingKcalPerMin = ({ weight, height, age, gender }) =>
+  Math.round(
+    10 * weight + 6.25 * height - 5 * age + (gender === 'female' ? -161 : 5)
+  ) / 1440;
+
+test('cardio HR burn is the Keytel formula minus resting burn (male + female)', () => {
   const session = {
     activeDurationSeconds: 2700,
     effortType: 'heartRate',
@@ -69,13 +74,14 @@ test('cardio HR burn matches the Keytel formula exactly (male + female)', () => 
   assert.equal(
     calculateCardioCalories(session, MALE, CARDIO_TYPES),
     Math.round(
-      keytelKcalPerMin({ hr: 150, weight: 80, age: 30, gender: 'male' }) * 45
+      (keytelKcalPerMin({ hr: 150, ...MALE }) - restingKcalPerMin(MALE)) * 45
     )
   );
   assert.equal(
     calculateCardioCalories(session, FEMALE, CARDIO_TYPES),
     Math.round(
-      keytelKcalPerMin({ hr: 150, weight: 62, age: 41, gender: 'female' }) * 45
+      (keytelKcalPerMin({ hr: 150, ...FEMALE }) - restingKcalPerMin(FEMALE)) *
+        45
     )
   );
   // Out of range prices at 0 (unchanged behaviour, now from the shared bounds)
@@ -86,22 +92,6 @@ test('cardio HR burn matches the Keytel formula exactly (male + female)', () => 
       CARDIO_TYPES
     ),
     0
-  );
-});
-
-test('HR-mode training session uses Keytel and ignores kcal/hr', () => {
-  const session = {
-    activeDurationSeconds: 2700,
-    type: 'trainingtype_4',
-    intensity: 'vigorous',
-    effortType: 'heartRate',
-    averageHeartRate: 150,
-  };
-  assert.equal(
-    calculateTrainingSessionCalories(session, MALE, TRAINING_TYPES),
-    Math.round(
-      keytelKcalPerMin({ hr: 150, weight: 80, age: 30, gender: 'male' }) * 45
-    )
   );
 });
 
@@ -155,22 +145,23 @@ test('breakdown exposes per-session trainingDetails that sum to trainingBurn', (
     typeLabel: 'Bodybuilding',
     effortType: 'intensity',
     intensityKey: 'vigorous',
+    heartRateSource: null,
     durationMinutes: 60,
+    tier: 'intensity',
     baseCaloriesPerHour: 220,
-    intensityMultiplier: 1.25,
-    calories: 275,
+    massFactor: 80 / 75,
+    effortMultiplier: 1.25,
+    regionLabel: null,
+    regionMultiplier: 1,
+    calories: 293, // 220 x 80 / 75 x 1.25
   });
 
   assert.equal(heartRateLine.effortType, 'heartRate');
   assert.equal(heartRateLine.typeLabel, 'CrossFit');
-  assert.equal(heartRateLine.averageHeartRate, 150);
+  assert.equal(heartRateLine.heartRate, 150);
   assert.equal(heartRateLine.durationMinutes, 45);
-  assert.ok(
-    Math.abs(
-      heartRateLine.caloriesPerMinute -
-        keytelKcalPerMin({ hr: 150, weight: 80, age: 30, gender: 'male' })
-    ) < 1e-9
-  );
+  // 300 x 80 / 75 x (0.88 + 1.85 x (150 / 187 - 0.64)) x 0.75 h
+  assert.equal(heartRateLine.calories, 283);
 
   assert.equal(
     trainingDetails.reduce((sum, line) => sum + line.calories, 0),

@@ -7,6 +7,8 @@ import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
 import { ConfirmActionModal } from '../common/ConfirmActionModal';
 import { getDefaultEnergyMapData } from '../../../../utils/data/storage';
 import { useUnits } from '../../../../hooks/useUnits';
+import { resolveTrainingMassFactor } from '../../../../utils/calculations/calculations';
+import { formatTrainingRate } from '../../../../utils/formatting/trainingRate';
 
 const LONG_PRESS_DURATION = 650;
 const DEFAULT_TRAINING_TYPE_CATALOG =
@@ -27,18 +29,21 @@ export const TrainingTypeListModal = ({
   const {
     storeTrainingTypes,
     storeCustomTypes,
+    userData,
     storePinnedTrainingTypes,
     togglePinnedTrainingType,
   } = useEnergyMapStore(
     (state) => ({
       storeTrainingTypes: state.trainingTypes,
       storeCustomTypes: state.userData?.trainingType,
+      userData: state.userData,
       storePinnedTrainingTypes: state.pinnedTrainingTypes,
       togglePinnedTrainingType: state.togglePinnedTrainingType,
     }),
     shallow
   );
   const resolvedTrainingTypes = trainingTypes ?? storeTrainingTypes;
+  const massFactor = resolveTrainingMassFactor(userData);
   const resolvedCustomTypes = useMemo(() => {
     // Only entries that are NOT part of the built-in preset catalog are
     // considered user-created training types (same semantics as cardio).
@@ -233,10 +238,10 @@ export const TrainingTypeListModal = ({
           ) : (
             filteredTypes.map(([key, type]) => {
               const isActive = selectedType === key;
-              const caloriesPerHour = Number(type.caloriesPerHour);
-              const caloriesDisplay = Number.isFinite(caloriesPerHour)
-                ? `${units.energy.value(caloriesPerHour, { grouping: false })} ${units.energy.unit}/hr`
-                : `-- ${units.energy.unit}/hr`;
+              const caloriesDisplay = formatTrainingRate(type.caloriesPerHour, {
+                units,
+                massFactor,
+              });
               const isCustom = Boolean(resolvedCustomTypes?.[key]);
               const isPinned = resolvedPinnedTrainingTypes.includes(key);
               const isLongPressing = longPressingId === key;

@@ -11,7 +11,6 @@ import {
   calculateGoalSeededBreakdown,
   calculateTrainingSessionCalories,
   getTotalTrainingBurnForDate,
-  getTrainingCalories,
   resolveGoalCalorieDelta,
   resolveUserTefDisplayMode,
 } from '../../src/utils/calculations/calculations.js';
@@ -144,26 +143,20 @@ test('heart-rate calorie calculations reject out-of-range bpm values', () => {
 });
 
 test('training heart-rate effort also enforces bpm sanity bounds', () => {
-  const invalidHrTrainingCalories = getTrainingCalories(
-    {
-      ...baseUserData,
-      trainingEffortType: 'heartRate',
-      trainingHeartRate: 250,
-    },
-    trainingTypes
-  );
+  const caloriesAt = (averageHeartRate) =>
+    calculateTrainingSessionCalories(
+      {
+        type: 'trainingtype_1',
+        activeDurationSeconds: 5400,
+        effortType: 'heartRate',
+        averageHeartRate,
+      },
+      baseUserData,
+      trainingTypes
+    );
 
-  const validHrTrainingCalories = getTrainingCalories(
-    {
-      ...baseUserData,
-      trainingEffortType: 'heartRate',
-      trainingHeartRate: 160,
-    },
-    trainingTypes
-  );
-
-  assert.equal(invalidHrTrainingCalories, 0);
-  assert.ok(validHrTrainingCalories > 0);
+  assert.equal(caloriesAt(250), 0);
+  assert.ok(caloriesAt(160) > 0);
 });
 
 test('target smart TEF uses seeded refinement when target calories are not provided', () => {

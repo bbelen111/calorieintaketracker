@@ -812,6 +812,35 @@ describe('store - today snapshot refreshes on calculation mutations', () => {
     expect(get().userData.dailySnapshots[TODAY].tdee).not.toBe(afterSaveBf);
   });
 
+  it('re-prices today sessions when body fat changes', () => {
+    get().handleUserDataChange('bodyFatTrackingEnabled', false);
+    get().addTrainingSession({
+      date: TODAY,
+      type: 'trainingtype_1',
+      activeDurationSeconds: 3600,
+    });
+    get().addCardioSession({
+      date: TODAY,
+      type: 'road_run',
+      activeDurationSeconds: 3600,
+      effortType: 'heartRate',
+      averageHeartRate: 150,
+    });
+    const before = [get().trainingCalories, get().totalCardioBurn];
+
+    get().saveBodyFatEntry({ date: TODAY, bodyFat: 32 });
+    expect([get().trainingCalories, get().totalCardioBurn]).toEqual(before);
+
+    get().handleUserDataChange('bodyFatTrackingEnabled', true);
+    expect(get().trainingCalories).toBeLessThan(before[0]);
+    const tracked = [get().trainingCalories, get().totalCardioBurn];
+    expect(tracked[1]).not.toBe(before[1]);
+
+    get().saveBodyFatEntry({ date: TODAY, bodyFat: 12 });
+    expect(get().trainingCalories).toBeGreaterThan(tracked[0]);
+    expect(get().totalCardioBurn).toBeLessThan(tracked[1]);
+  });
+
   it('refreshes today snapshot on profile, activity, EPOC, Smart TEF, AT, and type catalog changes', () => {
     get().addTrainingSession({
       date: TODAY,
@@ -856,10 +885,11 @@ describe('store - today snapshot refreshes on calculation mutations', () => {
       name: 'Bodybuilding',
       calories: 500,
     });
-    expect(get().userData.dailySnapshots[TODAY].trainingBurn).toBe(500);
+    // 500 kcal/hr at 75 kg, for the default 74 kg profile
+    expect(get().userData.dailySnapshots[TODAY].trainingBurn).toBe(493);
 
     get().removeTrainingType('trainingtype_1');
-    expect(get().userData.dailySnapshots[TODAY].trainingBurn).not.toBe(500);
+    expect(get().userData.dailySnapshots[TODAY].trainingBurn).not.toBe(493);
 
     const customKey = get().addCustomCardioType({
       label: 'Test Rowing',

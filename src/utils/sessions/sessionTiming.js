@@ -139,14 +139,15 @@ export const applySessionTimingEdit = (session, changes) => {
 
 /**
  * Load-time upgrade of sessions and favourites saved before
- * `activeDurationSeconds`: both types stored `duration` in minutes.
+ * `activeDurationSeconds`: both types stored `duration` in minutes, and
+ * training carried an `hrBurnModel` for a formula that no longer exists.
  */
-export const upgradeLegacySessionDuration = (session) => {
+export const upgradeLegacySession = (session) => {
   if (!session || typeof session !== 'object') {
     return session;
   }
-  const { duration, durationHours, ...rest } = session;
-  void durationHours;
+  const { duration, ...rest } = session;
+  delete rest.hrBurnModel;
   return getSessionActiveSeconds(rest) > 0
     ? rest
     : { ...rest, activeDurationSeconds: minutesToSeconds(duration) };

@@ -1,7 +1,6 @@
 import { normalizeSessionHeartRate } from '../../constants/health/heartRate.js';
 import {
   clearHeartRateFields,
-  resolveTrainingHrBurnModel,
   sanitizeSessionHeartRateDetails,
 } from '../calculations/sessionHeartRate.js';
 import { getTodayDateKey } from '../data/dateKeys.js';
@@ -10,6 +9,7 @@ import {
   normalizeTimeOfDay,
 } from '../formatting/time.js';
 import { normalizeDateKey } from '../measurements/weight.js';
+import { sanitizeTrainingFields } from './sessionFields.js';
 import {
   getSessionActiveSeconds,
   hoursToSeconds,
@@ -87,9 +87,6 @@ export const sanitizeTrainingSession = (draft) => {
 
     Object.assign(session, sanitizeSessionHeartRateDetails(session));
     session.averageHeartRate = heartRate;
-    // New HR lifting sessions let HR pick the intensity; a session loaded for
-    // editing carries its stored model, so history never switches formula.
-    session.hrBurnModel = resolveTrainingHrBurnModel(draft);
   } else {
     const cleared = clearHeartRateFields(session);
     Object.keys(session).forEach((key) => {
@@ -103,5 +100,5 @@ export const sanitizeTrainingSession = (draft) => {
     delete session.id;
   }
 
-  return session;
+  return sanitizeTrainingFields(session);
 };

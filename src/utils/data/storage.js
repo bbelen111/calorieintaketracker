@@ -106,7 +106,7 @@ import {
 import {
   getSessionActiveSeconds,
   resolveSessionTiming,
-  upgradeLegacySessionDuration,
+  upgradeLegacySession,
 } from '../sessions/sessionTiming.js';
 import { normalizeRecipes } from '../food/recipe.js';
 import { repairDayEntryIds } from '../food/entryIds.js';
@@ -1116,7 +1116,7 @@ const normalizeCardioSessionForLoad = (session, resolvedCardioTypes) => {
     return null;
   }
 
-  const upgraded = upgradeLegacySessionDuration(session);
+  const upgraded = upgradeLegacySession(session);
   if (getSessionActiveSeconds(upgraded) <= 0) {
     return null;
   }
@@ -1148,7 +1148,7 @@ const normalizeTrainingSessionForLoad = (session) => {
     return null;
   }
 
-  const upgraded = upgradeLegacySessionDuration(session);
+  const upgraded = upgradeLegacySession(session);
   if (getSessionActiveSeconds(upgraded) <= 0) {
     return null;
   }
@@ -1933,7 +1933,7 @@ function mergeWithDefaults(data) {
       : defaults.trainingSessions,
     cardioFavourites: Array.isArray(normalizedInput.cardioFavourites)
       ? normalizedInput.cardioFavourites.map((session) => ({
-          ...upgradeLegacySessionDuration(session),
+          ...upgradeLegacySession(session),
           effortType: session?.effortType ?? 'intensity',
           stepOverlapEnabled: isStepBasedCardioType(
             session?.type,
@@ -1944,7 +1944,7 @@ function mergeWithDefaults(data) {
         }))
       : defaults.cardioFavourites,
     trainingFavourites: Array.isArray(normalizedInput.trainingFavourites)
-      ? normalizedInput.trainingFavourites.map(upgradeLegacySessionDuration)
+      ? normalizedInput.trainingFavourites.map(upgradeLegacySession)
       : defaults.trainingFavourites,
     weightEntries: sortWeightEntries(
       normalizedInput.weightEntries ?? defaults.weightEntries

@@ -50,9 +50,12 @@ export const CardioInfoModal = ({ isOpen, isClosing, onClose }) => {
             that scale with your body weight and duration:
           </p>
           <div className="p-3 bg-background/50 rounded-sm font-mono text-xs md:text-sm">
-            <p className="text-accent-blue">Burn = MET × weight × hours</p>
+            <p className="text-accent-blue">
+              Burn = (MET − 1) × weight × hours
+            </p>
           </div>
           <p className="text-xs">
+            The 1 taken off is your resting burn, which your BMR already covers.
             Higher MET values reflect harder work, and results display in{' '}
             {energy.unit}. You can also create custom cardio types with your own
             Light, Moderate, and Vigorous MET values.
@@ -66,7 +69,8 @@ export const CardioInfoModal = ({ isOpen, isClosing, onClose }) => {
             rate (typed, imported from your watch, or recorded live), cardio
             burn is estimated with the{' '}
             <span className="text-foreground font-semibold">Keytel</span>{' '}
-            equation using your heart rate, weight, age, and gender.
+            equation using your heart rate, weight, age, and gender, minus your
+            resting burn for that time.
           </p>
           <p>
             If a <span className="text-foreground font-semibold">VO2 max</span>{' '}

@@ -5,6 +5,7 @@ import { useAnimatedModal } from '../../../../hooks/useAnimatedModal';
 import { CaloriesPerHourGuideModal } from '../info/CaloriesPerHourGuideModal';
 import { CaloriesPerHourPickerModal } from '../pickers/CaloriesPerHourPickerModal';
 import { useUnits } from '../../../../hooks/useUnits';
+import { TRAINING_REFERENCE_WEIGHT_KG } from '../../../../constants/activity/trainingEffort';
 
 export const TrainingTypeEditorModal = ({
   isOpen,
@@ -61,7 +62,8 @@ export const TrainingTypeEditorModal = ({
 
         <div>
           <label className="text-foreground text-sm block mb-2">
-            {units.energy.noun} Per Hour
+            {units.energy.noun} Per Hour at{' '}
+            {units.bodyWeight.format(TRAINING_REFERENCE_WEIGHT_KG)}
           </label>
           <button
             type="button"

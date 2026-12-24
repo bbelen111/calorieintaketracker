@@ -7,11 +7,9 @@ import {
   applyWorkoutToCardioDraft,
   applyWorkoutToTrainingDraft,
   clearHeartRateFields,
-  getStoredTrainingHrBurnModel,
   isStrengthWorkout,
   mapWorkoutTypeToCardioType,
   resolveDraftWindow,
-  resolveTrainingHrBurnModel,
   sanitizeSessionHeartRateDetails,
 } from '../../src/utils/calculations/sessionHeartRate.js';
 import { WORKOUT_TYPE_TO_CARDIO_TYPE } from '../../src/constants/health/workoutTypeMap.js';
@@ -112,7 +110,6 @@ test('clearHeartRateFields + sanitizeSessionHeartRateDetails', () => {
       averageHeartRate: 140,
       maxHeartRate: 170,
       heartRateSource: 'ble',
-      hrBurnModel: 'intensity',
     }),
     { type: 'x' }
   );
@@ -126,26 +123,6 @@ test('clearHeartRateFields + sanitizeSessionHeartRateDetails', () => {
       keep: true,
     }),
     { keep: true }
-  );
-});
-
-test('training HR pricing model: new sessions intensity, stored legacy keeps Keytel', () => {
-  assert.equal(resolveTrainingHrBurnModel({}), 'intensity');
-  assert.equal(resolveTrainingHrBurnModel({ hrBurnModel: 'keytel' }), 'keytel');
-  assert.equal(
-    getStoredTrainingHrBurnModel({ effortType: 'heartRate' }),
-    'keytel'
-  );
-  assert.equal(
-    getStoredTrainingHrBurnModel({
-      effortType: 'heartRate',
-      hrBurnModel: 'intensity',
-    }),
-    'intensity'
-  );
-  assert.equal(
-    getStoredTrainingHrBurnModel({ effortType: 'intensity' }),
-    undefined
   );
 });
 
