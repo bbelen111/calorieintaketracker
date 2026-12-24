@@ -1,5 +1,19 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Dumbbell, Loader2, Watch } from 'lucide-react';
+import {
+  CheckCircle2,
+  CircleAlert,
+  Dumbbell,
+  HeartOff,
+  Loader2,
+  RefreshCw,
+  Unplug,
+  Watch,
+} from 'lucide-react';
+import {
+  EMPTY_STATE_ACTION_CLASS,
+  MODAL_LIST_MIN_HEIGHT_CLASS,
+  ModalEmptyState,
+} from '../../common/ModalEmptyState';
 import { ModalShell } from '../../common/ModalShell';
 import { SmoothHeight } from '../../common/SmoothHeight';
 import { WorkoutImportReview } from '../../common/WorkoutImportReview';
@@ -30,20 +44,32 @@ const describeConnection = (trackingEnabled, sync) => {
   const source = getHealthSourceName();
   if (!trackingEnabled) {
     return {
-      message:
-        'Heart rate is turned off. Turn it on in Settings to import workouts.',
+      icon: HeartOff,
+      iconClassName: 'text-muted',
+      title: 'Heart rate is turned off',
+      description: 'Turn it on in Settings to import workouts from your watch.',
     };
   }
   if (sync.status === HealthConnectStatus.UNAVAILABLE) {
-    return { message: `${source} isn't available on this device.` };
+    return {
+      icon: Unplug,
+      iconClassName: 'text-muted',
+      title: "Can't import here",
+      description: `${source} isn't available on this device.`,
+    };
   }
   if (sync.status === HealthConnectStatus.NOT_INSTALLED) {
     return {
-      message: `${source} isn't installed. Install it from Google Play, then come back to connect.`,
+      icon: Unplug,
+      iconClassName: 'text-muted',
+      title: `${source} isn't installed`,
+      description: 'Install it from Google Play, then come back to connect.',
     };
   }
   return {
-    message: `Connect ${source} to import workouts recorded by your watch. You review each one before it fills in the form.`,
+    icon: Watch,
+    title: 'Connect your watch data',
+    description: `Import the workouts your watch saves to ${source}. You review each one before it fills in the form.`,
     error: sync.error,
     canConnect: true,
   };
@@ -83,6 +109,12 @@ export const HealthWorkoutImportModal = ({
   const [state, setState] = useState({ status: 'loading', workouts: [] });
   const [readingId, setReadingId] = useState(null);
   const [imported, setImported] = useState(null);
+  const [readCount, setReadCount] = useState(0);
+  const dayLabel = formatDateLabel(dateKey, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  });
 
   useEffect(() => {
     if (!isConnected) {
@@ -101,7 +133,12 @@ export const HealthWorkoutImportModal = ({
     return () => {
       cancelled = true;
     };
-  }, [dateKey, isConnected]);
+  }, [dateKey, isConnected, readCount]);
+
+  const handleReload = () => {
+    setState({ status: 'loading', workouts: [] });
+    setReadCount((count) => count + 1);
+  };
 
   const handleSelect = async (workout) => {
     setReadingId(workout.id);
@@ -121,26 +158,20 @@ export const HealthWorkoutImportModal = ({
     >
       <h3 className="text-foreground font-bold text-xl">Import from watch</h3>
       <p className="text-muted text-sm mb-4">
-        {getHealthSourceName()} ·{' '}
-        {formatDateLabel(dateKey, {
-          weekday: 'short',
-          month: 'short',
-          day: 'numeric',
-        })}
+        {getHealthSourceName()} · {dayLabel}
       </p>
 
       <SmoothHeight
         swapKey={connection ? 'connect' : imported ? 'review' : 'list'}
       >
         {connection ? (
-          <div className="py-4 text-center text-sm">
-            <p className="text-muted">{connection.message}</p>
-            {connection.error && (
-              <p role="alert" className="mt-2 text-accent-orange">
-                {connection.error}
-              </p>
-            )}
-          </div>
+          <ModalEmptyState
+            icon={connection.icon}
+            iconClassName={connection.iconClassName}
+            title={connection.title}
+            description={connection.description}
+            error={connection.error}
+          />
         ) : imported ? (
           <WorkoutImportReview
             imported={imported}
@@ -150,24 +181,50 @@ export const HealthWorkoutImportModal = ({
         ) : (
           <>
             {state.status === 'loading' && (
-              <div className="flex items-center justify-center gap-2 py-8 text-muted text-sm">
-                <Loader2 size={18} className="animate-spin" /> Reading workouts…
-              </div>
+              <ModalEmptyState
+                icon={Loader2}
+                iconClassName="animate-spin text-muted"
+                title="Reading workouts…"
+              />
             )}
             {state.status === 'error' && (
-              <p className="py-6 text-center text-sm text-accent-orange">
-                Could not read workouts. Check the workout permission in{' '}
-                {getHealthSourceName()}.
-              </p>
+              <ModalEmptyState
+                icon={CircleAlert}
+                iconClassName="text-accent-orange"
+                title="Couldn't read workouts"
+                description={`Check the workout permission in ${getHealthSourceName()}, then try again.`}
+              >
+                <button
+                  type="button"
+                  onClick={handleReload}
+                  className={EMPTY_STATE_ACTION_CLASS}
+                >
+                  <RefreshCw size={16} aria-hidden="true" />
+                  Try again
+                </button>
+              </ModalEmptyState>
             )}
             {state.status === 'ready' && state.workouts.length === 0 && (
-              <p className="py-6 text-center text-sm text-muted">
-                No workouts recorded on this day.
-              </p>
+              <ModalEmptyState
+                icon={Watch}
+                title={`No workouts on ${dayLabel}`}
+                description="Just finished one? Sync your watch first, then check again."
+              >
+                <button
+                  type="button"
+                  onClick={handleReload}
+                  className={EMPTY_STATE_ACTION_CLASS}
+                >
+                  <RefreshCw size={16} aria-hidden="true" />
+                  Check again
+                </button>
+              </ModalEmptyState>
             )}
 
             {state.status === 'ready' && state.workouts.length > 0 && (
-              <ul className="max-h-[50vh] space-y-2 overflow-y-auto">
+              <ul
+                className={`max-h-[50vh] space-y-2 overflow-y-auto ${MODAL_LIST_MIN_HEIGHT_CLASS}`}
+              >
                 {state.workouts.map((workout) => {
                   const alreadyImported = importedIds?.has(workout.id);
                   const strength = isStrengthWorkout(workout.workoutType);

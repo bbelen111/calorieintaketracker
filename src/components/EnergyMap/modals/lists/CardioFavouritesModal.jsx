@@ -1,6 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Heart, Plus, Trash2 } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
+import {
+  EMPTY_STATE_ACTION_CLASS,
+  MODAL_LIST_MIN_HEIGHT_CLASS,
+  ModalEmptyState,
+} from '../../common/ModalEmptyState';
 import { ModalShell } from '../../common/ModalShell';
 import { useAnimatedModal } from '../../../../hooks/useAnimatedModal';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
@@ -173,6 +178,7 @@ export const CardioFavouritesModal = ({
   }, [resolvedCardioTypes, resolvedFavourites]);
 
   const hasFavourites = sortedFavourites.length > 0;
+  const canCreate = typeof onCreateFavourite === 'function';
 
   useEffect(() => {
     if (!isOpen) {
@@ -206,7 +212,7 @@ export const CardioFavouritesModal = ({
               Save your go-to workouts for quick reuse.
             </p>
           </div>
-          {typeof onCreateFavourite === 'function' && (
+          {canCreate && hasFavourites && (
             <button
               type="button"
               onClick={() => onCreateFavourite(currentSession)}
@@ -218,12 +224,12 @@ export const CardioFavouritesModal = ({
           )}
         </div>
 
-        <div
-          className="space-y-3 overflow-y-auto pr-1 max-h-[60vh]"
-          role="list"
-        >
-          {hasFavourites ? (
-            sortedFavourites.map((favourite) => {
+        {hasFavourites ? (
+          <div
+            className={`space-y-3 overflow-y-auto pr-1 max-h-[60vh] ${MODAL_LIST_MIN_HEIGHT_CLASS}`}
+            role="list"
+          >
+            {sortedFavourites.map((favourite) => {
               const normalizedFavourite = normalizeFavouriteSession(favourite);
               const key =
                 favourite.id ??
@@ -280,13 +286,27 @@ export const CardioFavouritesModal = ({
                   </div>
                 </button>
               );
-            })
-          ) : (
-            <div className="text-center text-muted text-sm py-10">
-              No favourites yet. Add one to reuse your preferred cardio setup.
-            </div>
-          )}
-        </div>
+            })}
+          </div>
+        ) : (
+          <ModalEmptyState
+            icon={Heart}
+            iconClassName="text-accent-red"
+            title="No favourites yet"
+            description="Save a session you repeat, like a regular walk or ride, then fill in the form with one tap."
+          >
+            {canCreate && (
+              <button
+                type="button"
+                onClick={() => onCreateFavourite(currentSession)}
+                className={EMPTY_STATE_ACTION_CLASS}
+              >
+                <Plus size={18} aria-hidden="true" />
+                Add favourite
+              </button>
+            )}
+          </ModalEmptyState>
+        )}
 
         <div className="flex gap-3">
           <button

@@ -120,6 +120,22 @@ describe('ImportWorkoutButton', () => {
     expect(screen.queryByRole('button', { name: 'Connect' })).toBeNull();
   });
 
+  it('can check again when the day has no workouts', async () => {
+    HealthMock.queryWorkouts.mockResolvedValueOnce({ workouts: [] });
+    await connectHeartRateSync();
+    HealthMock.queryWorkouts
+      .mockReset()
+      .mockResolvedValueOnce({ workouts: [] })
+      .mockResolvedValue({ workouts: [workout()] });
+    const user = await openImport();
+
+    expect(
+      await screen.findByRole('heading', { name: /no workouts on/i })
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Check again' }));
+    expect(await screen.findByText('Cycling')).toBeInTheDocument();
+  });
+
   it('points to Settings while heart rate is switched off', async () => {
     await connectHeartRateSync();
     useEnergyMapStore
