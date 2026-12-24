@@ -2376,7 +2376,7 @@ export const EnergyMapCalculator = () => {
   // result goes back through `onResult` because the confirm modal itself closes
   // as soon as the callback is invoked.
   const handleImportData = useCallback(
-    ({ data, summary }, onResult) => {
+    ({ data, sessionDetails, summary }, onResult) => {
       setConfirmActionTitle('Replace all your data?');
       setConfirmActionDescription(
         `This replaces everything in the app with the contents of this file (${describeFullExportSummary(summary)}). Your current data on this device will be lost, so export it first if you want to keep a copy.`
@@ -2384,7 +2384,7 @@ export const EnergyMapCalculator = () => {
       setConfirmActionLabel('Replace');
       setConfirmActionTone('danger');
       setConfirmActionCallback(() => async () => {
-        const applied = await importUserData(data);
+        const applied = await importUserData(data, sessionDetails);
         if (applied) {
           // A phase opened from the old Logbook would be a dangling copy.
           setSelectedPhaseId(null);

@@ -1294,7 +1294,14 @@ const collectChangedHistoryFields = (historyData) => {
   return changedHistoryData;
 };
 
+// Whether the last load really read the history table: a read error comes back
+// as an empty result, which must never be mistaken for "no sessions".
+let historyLoadSucceeded = false;
+
+export const didHistoryLoad = () => historyLoadSucceeded;
+
 export const loadEnergyMapData = async () => {
+  historyLoadSucceeded = false;
   try {
     // 1. Load profile from Capacitor Preferences
     const [profileRes, lastSelectedCardioTypeRes] = await Promise.all([
@@ -1311,6 +1318,8 @@ export const loadEnergyMapData = async () => {
 
     // 2. Load history from Dexie (field docs + sharded docs)
     const dexieDocumentsResult = await loadAllHistoryDocuments();
+    const wasHistoryRead =
+      dexieDocumentsResult.available && !dexieDocumentsResult.failed;
     const dexieResult = reconstructHistoryFromDexieDocuments(
       dexieDocumentsResult.documents
     );
@@ -1324,6 +1333,7 @@ export const loadEnergyMapData = async () => {
     ) {
       const defaults = getDefaultEnergyMapData();
       primePersistenceBaseline(defaults);
+      historyLoadSucceeded = wasHistoryRead;
       return defaults;
     }
 
@@ -1337,6 +1347,7 @@ export const loadEnergyMapData = async () => {
     // launch only writes what the user actually changes (see the identity-diff
     // contract on `lastSavedHistoryRefByField`).
     primePersistenceBaseline(merged);
+    historyLoadSucceeded = wasHistoryRead;
 
     return merged;
   } catch (error) {

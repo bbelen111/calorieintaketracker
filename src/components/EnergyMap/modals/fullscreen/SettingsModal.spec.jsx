@@ -1402,6 +1402,23 @@ describe('SettingsModal Integrations page', () => {
     );
   });
 
+  it('says so when the export could not include workout details', async () => {
+    exportAllDataAsJSON.mockResolvedValue({
+      success: true,
+      method: 'download',
+      fileName: 'x.json',
+      detailsMissing: true,
+    });
+    const user = userEvent.setup();
+    render(<SettingsHarness />);
+    await openIntegrations(user);
+
+    await user.click(screen.getByRole('button', { name: 'Export all data' }));
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Saved x.json (Imported workout details could not be read'
+    );
+  });
+
   describe('import', () => {
     const exportFile = (data = { age: 41 }) =>
       new File(

@@ -1,14 +1,16 @@
 /**
  * The "Export all data" file format and its reader (Settings -> Integrations ->
  * Your data). Build and parse live together so the two halves of the round trip
- * cannot drift: a document is `{ app, formatVersion, exportedAt, data }` where
- * `data` is the user's merged profile + history (`userData`).
+ * cannot drift: a document is
+ * `{ app, formatVersion, exportedAt, data, sessionDetails }` where `data` is
+ * the user's merged profile + history (`userData`) and `sessionDetails` holds
+ * the lazy detail records (since version 2).
  *
- * Pure and dependency-free so both test tiers can load it.
+ * Pure so both test tiers can load it.
  */
 
 export const FULL_EXPORT_APP_NAME = 'Energy Map';
-export const FULL_EXPORT_FORMAT_VERSION = 1;
+export const FULL_EXPORT_FORMAT_VERSION = 2;
 
 /**
  * Fields left out of a full export: `cachedFoods` is a re-downloadable lookup
@@ -26,12 +28,29 @@ export const DEVICE_BOUND_FIELDS = ['heartRateSensor', 'heartRateSyncEnabled'];
 const isPlainObject = (value) =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
+export const getSessionIds = (userData) =>
+  [
+    ...(userData?.cardioSessions ?? []),
+    ...(userData?.trainingSessions ?? []),
+  ].map((session) => String(session?.id));
+
+/** The detail records that belong to a session in `userData`. */
+export const keepDetailsOfSessions = (sessionDetails, userData) => {
+  const sessionIds = new Set(getSessionIds(userData));
+  return sessionDetails.filter((record) => sessionIds.has(record?.id));
+};
+
 /**
- * Builds the full-export document.
+ * Builds the full-export document. Detail records of deleted sessions are left
+ * out.
  *
  * @returns {object | null} `null` when there is nothing to export.
  */
-export const buildFullExportPayload = (userData, now = new Date()) => {
+export const buildFullExportPayload = (
+  userData,
+  now = new Date(),
+  sessionDetails = []
+) => {
   if (!isPlainObject(userData)) {
     return null;
   }
@@ -46,6 +65,7 @@ export const buildFullExportPayload = (userData, now = new Date()) => {
     formatVersion: FULL_EXPORT_FORMAT_VERSION,
     exportedAt: now.toISOString(),
     data,
+    sessionDetails: keepDetailsOfSessions(sessionDetails, userData),
   };
 };
 
@@ -90,7 +110,9 @@ const failure = (error) => ({ ok: false, error });
 /**
  * Reads and validates an export file's text. Never throws.
  *
- * @returns {{ ok: true, data: object, summary: object } | { ok: false, error: string }}
+ * `sessionDetails` is empty for a version 1 file, which predates them.
+ *
+ * @returns {{ ok: true, data: object, sessionDetails: object[], summary: object } | { ok: false, error: string }}
  */
 export const parseFullExportText = (text) => {
   let parsed;
@@ -121,6 +143,9 @@ export const parseFullExportText = (text) => {
   return {
     ok: true,
     data: parsed.data,
+    sessionDetails: Array.isArray(parsed.sessionDetails)
+      ? parsed.sessionDetails
+      : [],
     summary: summarizeFullExport(parsed),
   };
 };

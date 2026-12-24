@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ClipboardPaste, Download, HardDrive, RefreshCw } from 'lucide-react';
 import { useEnergyMapStore } from '../../store/useEnergyMapStore';
 import { buildFullExportPayload } from '../../utils/data/fullExport';
+import { loadAllSessionDetails } from '../../utils/data/sessionDetailsDatabase';
 import {
   applyDevPastedFixture,
   clearDevCachedFoods,
@@ -51,15 +52,17 @@ export const StoragePanel = ({ info, busy = false, onRefresh }) => {
     });
   };
 
-  const getExportText = () => {
+  const getExportText = async () => {
     const payload = buildFullExportPayload(
-      useEnergyMapStore.getState().userData
+      useEnergyMapStore.getState().userData,
+      new Date(),
+      (await loadAllSessionDetails()) ?? []
     );
     return JSON.stringify(payload, null, 2);
   };
 
   const handleCopyExport = async () => {
-    const ok = await copyTextToClipboard(getExportText());
+    const ok = await copyTextToClipboard(await getExportText());
     setFeedback({
       tone: ok ? 'ok' : 'error',
       text: ok
@@ -68,9 +71,11 @@ export const StoragePanel = ({ info, busy = false, onRefresh }) => {
     });
   };
 
-  const handleDownloadExport = () => {
+  const handleDownloadExport = async () => {
     try {
-      const blob = new Blob([getExportText()], { type: 'application/json' });
+      const blob = new Blob([await getExportText()], {
+        type: 'application/json',
+      });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;

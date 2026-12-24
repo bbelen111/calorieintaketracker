@@ -31,7 +31,8 @@ export const createSessionId = (prefix, nowMs = Date.now()) =>
 /**
  * An edited session REPLACES the stored one, so a field the user cleared stays
  * cleared. Only the record's identity and provenance carry over, plus
- * `hasDetails` while the timing its laps / telemetry describe is unchanged.
+ * `hasDetails` while it is the same workout with the timing its laps and
+ * telemetry describe.
  */
 export const buildReplacementSession = (
   existing,
@@ -44,11 +45,13 @@ export const buildReplacementSession = (
       next[field] = existing[field];
     }
   });
-  if (hasSameSessionTiming(existing, next)) {
-    if (existing?.hasDetails && next.hasDetails == null) {
-      next.hasDetails = true;
-    }
-  } else if (next.healthWorkoutId === existing?.healthWorkoutId) {
+  if (
+    existing?.hasDetails &&
+    next.healthWorkoutId === existing.healthWorkoutId &&
+    hasSameSessionTiming(existing, next)
+  ) {
+    next.hasDetails = true;
+  } else {
     delete next.hasDetails;
   }
   return { ...next, id: existing.id, updatedAt: nowMs };

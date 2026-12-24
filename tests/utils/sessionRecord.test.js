@@ -64,14 +64,14 @@ test('details stay linked only while the timing is unchanged', () => {
       }),
     false
   );
-  // Importing a different workout into the session brings its own details.
+  // Another workout's import replaces them, even at the same time.
   assert.equal(
-    buildReplacementSession(EXISTING, {
-      ...editOf({ activeDurationSeconds: 2400 }),
-      healthWorkoutId: 'hc-2',
-      hasDetails: true,
-    }).hasDetails,
-    true
+    'hasDetails' in
+      buildReplacementSession(EXISTING, {
+        ...editOf(),
+        healthWorkoutId: 'hc-2',
+      }),
+    false
   );
 });
 

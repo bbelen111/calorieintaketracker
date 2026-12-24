@@ -1656,6 +1656,9 @@ const IntegrationsSection = ({ userData, stepSync, openers }) => {
       ? exportAllDataAsJSON(userData, { share: true })
       : exportAllDataAsJSON(userData));
     setBusy(null);
+    const detailsNote = result.detailsMissing
+      ? ' (Imported workout details could not be read and were left out.)'
+      : '';
 
     if (!result.success) {
       setDataMessage({
@@ -1667,14 +1670,17 @@ const IntegrationsSection = ({ userData, stepSync, openers }) => {
     } else if (result.method === 'saved') {
       setDataMessage({
         tone: 'ok',
-        text: `Saved to ${result.location}/${result.fileName}`,
+        text: `Saved to ${result.location}/${result.fileName}${detailsNote}`,
       });
     } else if (result.method === 'download') {
-      setDataMessage({ tone: 'ok', text: `Saved ${result.fileName}` });
+      setDataMessage({
+        tone: 'ok',
+        text: `Saved ${result.fileName}${detailsNote}`,
+      });
     } else {
       setDataMessage({
         tone: 'ok',
-        text: 'Choose where to save or send your export (Save to Files keeps a copy on this device).',
+        text: `Choose where to save or send your export (Save to Files keeps a copy on this device).${detailsNote}`,
       });
     }
   };
