@@ -80,9 +80,26 @@ describe('ImportWorkoutButton', () => {
 
   it('prefills type, time, duration and the watch heart rate from the picked workout', async () => {
     await connectHeartRateSync();
-    HealthMock.readSamples.mockReset().mockResolvedValue({
-      samples: watchSamples(138),
-    });
+    HealthMock.readSamples
+      .mockReset()
+      .mockImplementation(async ({ dataType }) => {
+        if (dataType === 'heartRate') {
+          return { samples: watchSamples(138) };
+        }
+        if (dataType === 'steps') {
+          return {
+            samples: [
+              {
+                startDate: new Date(START).toISOString(),
+                endDate: new Date(END).toISOString(),
+                value: 120,
+                sourceId: 'phone',
+              },
+            ],
+          };
+        }
+        throw new Error('not permitted');
+      });
     const user = userEvent.setup();
     const onChange = vi.fn();
     const onNote = vi.fn();
@@ -102,6 +119,7 @@ describe('ImportWorkoutButton', () => {
       effortType: 'heartRate',
       averageHeartRate: 138,
       heartRateSource: 'healthConnect',
+      metrics: { recordedSteps: 120, recordedStepsSource: 'phone' },
     });
     // The watch's own calorie figure is never copied into the session
     expect(onChange.mock.calls[0][0]).not.toHaveProperty('calories');

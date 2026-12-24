@@ -17,6 +17,7 @@ const SINGLE_WORKOUT_FIELDS = [
   'healthWorkoutId',
   'importMeta',
   'hasDetails',
+  'pendingDetails',
   'stepOverlapMode',
   'manualSteps',
   'maxHeartRate',

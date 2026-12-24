@@ -104,9 +104,9 @@ export const sanitizeCardioDraft = (draft, cardioTypes = {}) => {
     ? Boolean(session.stepOverlapEnabled ?? true)
     : false;
 
-  if (session.id !== undefined) {
-    delete session.id;
-  }
+  // Draft-only: the store writes the details of an import separately.
+  delete session.id;
+  delete session.pendingDetails;
 
   return sanitizeCardioFields(session);
 };

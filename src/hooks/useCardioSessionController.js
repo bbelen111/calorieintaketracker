@@ -246,9 +246,9 @@ export const useCardioSessionController = ({
     };
 
     if (editingId != null) {
-      onUpdateCardioSession(editingId, resolvedSession);
+      onUpdateCardioSession(editingId, resolvedSession, draft.pendingDetails);
     } else {
-      onAddCardioSession(resolvedSession);
+      onAddCardioSession(resolvedSession, draft.pendingDetails);
     }
 
     cardioModal.requestClose();

@@ -96,9 +96,9 @@ export const sanitizeTrainingSession = (draft) => {
     });
   }
 
-  if (session.id !== undefined) {
-    delete session.id;
-  }
+  // Draft-only: the store writes the details of an import separately.
+  delete session.id;
+  delete session.pendingDetails;
 
   return sanitizeTrainingFields(session);
 };

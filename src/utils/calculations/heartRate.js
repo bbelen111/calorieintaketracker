@@ -33,6 +33,7 @@ import {
   normalizeSessionHeartRate,
   normalizeVo2Max,
 } from '../../constants/health/heartRate.js';
+import { clipIntervals, getOverlapMs } from '../sessions/intervals.js';
 
 const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -501,7 +502,11 @@ export const selectPrimaryHeartRateSource = (samples, preferredSourceId) => {
  *   plain mean of the samples; coverage and zone time are unknown (`null`).
  *
  * @param {Array<{ startDate|time|timestamp, value|bpm }>} samples
- * @param {{ start, end, zoneModel? }} window - start/end as ms, Date or ISO
+ * - Pauses (`excludeIntervals`) count for nothing: their samples are dropped
+ *   and their time leaves the average, the zones and the coverage.
+ *
+ * @param {{ start, end, zoneModel?, excludeIntervals?: Array<{ startMs, endMs }> }} window -
+ *   start/end as ms, Date or ISO
  * @returns {null | { average, min, max, sampleCount, coverage, zoneSeconds, method }}
  */
 export const computeTimeWeightedHeartRate = (samples, window = {}) => {
@@ -514,6 +519,10 @@ export const computeTimeWeightedHeartRate = (samples, window = {}) => {
   ) {
     return null;
   }
+
+  const pauses = clipIntervals(window.excludeIntervals, startMs, endMs);
+  const isPaused = (timeMs) =>
+    pauses.some((pause) => timeMs > pause.startMs && timeMs < pause.endMs);
 
   const points = (Array.isArray(samples) ? samples : [])
     .map((sample) => ({
@@ -530,7 +539,8 @@ export const computeTimeWeightedHeartRate = (samples, window = {}) => {
         Number.isFinite(point.timeMs) &&
         point.timeMs >= startMs &&
         point.timeMs <= endMs &&
-        isPlausibleSampleBpm(point.bpm)
+        isPlausibleSampleBpm(point.bpm) &&
+        !isPaused(point.timeMs)
     )
     .sort((a, b) => a.timeMs - b.timeMs);
 
@@ -569,8 +579,14 @@ export const computeTimeWeightedHeartRate = (samples, window = {}) => {
   let area = 0;
   let coveredSeconds = 0;
   for (let index = 1; index < points.length; index += 1) {
-    const dt = intervals[index - 1];
-    if (dt <= 0 || dt > MAX_SAMPLE_GAP_SECONDS) {
+    if (intervals[index - 1] > MAX_SAMPLE_GAP_SECONDS) {
+      continue;
+    }
+    const dt =
+      intervals[index - 1] -
+      getOverlapMs(pauses, points[index - 1].timeMs, points[index].timeMs) /
+        1000;
+    if (dt <= 0) {
       continue;
     }
     const meanBpm = (points[index - 1].bpm + points[index].bpm) / 2;
@@ -598,7 +614,8 @@ export const computeTimeWeightedHeartRate = (samples, window = {}) => {
     };
   }
 
-  const windowSeconds = (endMs - startMs) / 1000;
+  const windowSeconds =
+    (endMs - startMs - getOverlapMs(pauses, startMs, endMs)) / 1000;
   return {
     average: Math.round(area / coveredSeconds),
     min,

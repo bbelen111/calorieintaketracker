@@ -124,7 +124,7 @@ export const omitWindowMetrics = (session) => {
 /**
  * Applies a user's edit of date, start time and/or active duration to a draft.
  * A new duration replaces the recorded active / paused split, and any real
- * change moves the window that imported steps and floors were counted over.
+ * change moves the window that imported steps, floors and details describe.
  */
 export const applySessionTimingEdit = (session, changes) => {
   const next = { ...session, ...changes };
@@ -134,6 +134,7 @@ export const applySessionTimingEdit = (session, changes) => {
   if (getSessionActiveSeconds(session) !== getSessionActiveSeconds(next)) {
     next.pausedSeconds = 0;
   }
+  delete next.pendingDetails;
   return omitWindowMetrics(next);
 };
 

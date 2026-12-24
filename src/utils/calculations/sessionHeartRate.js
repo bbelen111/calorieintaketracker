@@ -15,10 +15,6 @@ import {
   normalizeDailyHeartRate,
   normalizeSessionHeartRate,
 } from '../../constants/health/heartRate.js';
-import {
-  STRENGTH_WORKOUT_TYPES,
-  WORKOUT_TYPE_TO_CARDIO_TYPE,
-} from '../../constants/health/workoutTypeMap.js';
 
 const DETAIL_FIELDS = [
   'maxHeartRate',
@@ -121,63 +117,6 @@ export const sanitizeSessionHeartRateDetails = (session) => {
     delete next.healthWorkoutId;
   }
   return next;
-};
-
-/** Cardio type key for a workout, or null when the user should pick. */
-export const mapWorkoutTypeToCardioType = (workoutType, cardioTypes = {}) => {
-  const key = WORKOUT_TYPE_TO_CARDIO_TYPE[workoutType];
-  return key && cardioTypes?.[key] ? key : null;
-};
-
-export const isStrengthWorkout = (workoutType) =>
-  STRENGTH_WORKOUT_TYPES.has(workoutType);
-
-const toTimeOfDay = (epochMs) => {
-  const date = new Date(epochMs);
-  return `${String(date.getHours()).padStart(2, '0')}:${String(
-    date.getMinutes()
-  ).padStart(2, '0')}`;
-};
-
-/**
- * Fills a cardio draft from an imported workout (+ its HR summary, if read).
- * Keeps the draft's type when the workout type has no honest match.
- */
-export const applyWorkoutToCardioDraft = (
-  draft,
-  workout,
-  heartRate,
-  cardioTypes
-) => {
-  const base = {
-    ...draft,
-    type:
-      mapWorkoutTypeToCardioType(workout.workoutType, cardioTypes) ??
-      draft.type,
-    startTime: toTimeOfDay(workout.startMs),
-    activeDurationSeconds: Math.max(1, workout.durationMinutes) * 60,
-    healthWorkoutId: workout.id,
-  };
-  delete base.startedAt;
-  delete base.endedAt;
-  return heartRate
-    ? applyHeartRateSummary(base, heartRate.summary, 'healthConnect')
-    : base;
-};
-
-/** Fills a training draft from an imported workout. */
-export const applyWorkoutToTrainingDraft = (draft, workout, heartRate) => {
-  const base = {
-    ...draft,
-    startTime: toTimeOfDay(workout.startMs),
-    activeDurationSeconds: Math.max(1, workout.durationMinutes) * 60,
-    healthWorkoutId: workout.id,
-  };
-  delete base.startedAt;
-  delete base.endedAt;
-  return heartRate
-    ? applyHeartRateSummary(base, heartRate.summary, 'healthConnect')
-    : base;
 };
 
 /**

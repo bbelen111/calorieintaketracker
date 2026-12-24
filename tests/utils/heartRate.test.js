@@ -436,6 +436,34 @@ test('time-weighted session HR: trapezoid, gaps excluded, zone seconds', () => {
   );
 });
 
+test('time-weighted session HR leaves pauses out', () => {
+  const start = Date.UTC(2026, 2, 10, 7, 0, 0);
+  // Work at 150, a 60 s stop at 90, work at 150: a sample every 5 s.
+  const samples = Array.from({ length: 61 }, (_, index) => ({
+    startDate: new Date(start + index * 5000).toISOString(),
+    value: index > 24 && index < 36 ? 90 : 150,
+  }));
+  const pause = { startMs: start + 120_000, endMs: start + 180_000 };
+  const window = { start, end: start + 300_000 };
+  const zoneModel = resolveHeartRateZones(
+    resolveHeartRateProfile({ age: 30 }, D)
+  );
+
+  const result = computeTimeWeightedHeartRate(samples, {
+    ...window,
+    zoneModel,
+    excludeIntervals: [pause],
+  });
+  assert.equal(result.average, 150);
+  assert.equal(result.min, 150);
+  assert.equal(result.coverage, 1);
+  assert.equal(
+    result.zoneSeconds.reduce((sum, seconds) => sum + seconds, 0),
+    240
+  );
+  assert.ok(computeTimeWeightedHeartRate(samples, window).average < 145);
+});
+
 test('time-weighted session HR: sparse samples fall back to a plain mean', () => {
   const start = Date.UTC(2026, 2, 10, 7, 0, 0);
   const samples = [0, 300, 600].map((t, index) => ({

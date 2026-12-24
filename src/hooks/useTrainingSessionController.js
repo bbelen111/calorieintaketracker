@@ -239,9 +239,9 @@ export const useTrainingSessionController = ({
       }
 
       if (editingId != null) {
-        onUpdateTrainingSession(editingId, sessionToSave);
+        onUpdateTrainingSession(editingId, sessionToSave, draft.pendingDetails);
       } else {
-        onAddTrainingSession(sessionToSave);
+        onAddTrainingSession(sessionToSave, draft.pendingDetails);
       }
 
       trainingModal.requestClose();

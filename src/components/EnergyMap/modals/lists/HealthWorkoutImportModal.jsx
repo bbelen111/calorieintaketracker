@@ -3,7 +3,7 @@ import { CheckCircle2, Dumbbell, Loader2, Watch } from 'lucide-react';
 import { ModalShell } from '../../common/ModalShell';
 import { readWorkoutsForDate } from '../../../../services/heartRateHealth';
 import { formatWorkoutTypeLabel } from '../../../../constants/health/workoutTypeMap';
-import { isStrengthWorkout } from '../../../../utils/calculations/sessionHeartRate';
+import { isStrengthWorkout } from '../../../../utils/sessions/workoutImport';
 import { getHealthSourceName } from '../../../../constants/health/healthSources';
 import { formatDateLabel } from '../../../../utils/measurements/weight';
 import { useUnits } from '../../../../hooks/useUnits';

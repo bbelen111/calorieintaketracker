@@ -203,14 +203,16 @@ export const readVo2MaxReadings = async ({ startDate, endDate }) => {
  * HR summary for a session window from raw wearable samples (one source,
  * time-weighted; see computeTimeWeightedHeartRate).
  *
- * @param {{ start, end, preferredSourceId?, zoneModel? }} params - start/end as ms/Date/ISO
- * @returns {Promise<null | { summary, source: { sourceId, sourceName, deviceType } }>}
+ * @param {{ start, end, preferredSourceId?, zoneModel?, excludeIntervals? }} params -
+ *   start/end as ms/Date/ISO; `excludeIntervals` are pauses to leave out
+ * @returns {Promise<null | { summary, samples, source: { sourceId, sourceName, deviceType } }>}
  */
 export const readSessionHeartRate = async ({
   start,
   end,
   preferredSourceId,
   zoneModel,
+  excludeIntervals,
 }) => {
   const startDate = new Date(start);
   const endDate = new Date(end);
@@ -240,12 +242,14 @@ export const readSessionHeartRate = async ({
     start: startDate.getTime(),
     end: endDate.getTime(),
     zoneModel,
+    excludeIntervals,
   });
   if (!summary) {
     return null;
   }
   return {
     summary,
+    samples: primary.samples,
     source: {
       sourceId: primary.sourceId,
       sourceName: primary.sourceName,
@@ -254,9 +258,23 @@ export const readSessionHeartRate = async ({
   };
 };
 
+const toLaps = (events) =>
+  (events ?? [])
+    .filter((event) => event?.type === 'lap' && event.durationSeconds > 0)
+    .map(({ date, durationSeconds, distanceMeters }) => {
+      const startMs = Date.parse(date);
+      return {
+        startMs,
+        endMs: startMs + durationSeconds * 1000,
+        distanceMeters,
+      };
+    });
+
 /**
  * Workouts recorded on a local day, oldest first.
- * @returns {Promise<Array<{ id, workoutType, startMs, endMs, durationMinutes, totalEnergyBurned, sourceName, sourceId }> | null>}
+ * `durationSeconds` is the platform's own figure (HealthKit leaves pauses out,
+ * Health Connect does not). `title`, `isIndoor` and `laps` only come from iOS.
+ * @returns {Promise<Array<{ id, workoutType, startMs, endMs, durationSeconds, durationMinutes, distanceMeters, totalEnergyBurned, sourceName, sourceId, title, isIndoor, laps }> | null>}
  */
 export const readWorkoutsForDate = async (dateKey, now = new Date()) => {
   const window = buildLocalDayReadWindow(dateKey, now);
@@ -281,12 +299,10 @@ export const readWorkoutsForDate = async (dateKey, now = new Date()) => {
         ) {
           return null;
         }
-        const durationSeconds = Number(workout?.duration);
-        const durationMinutes = Math.round(
-          (Number.isFinite(durationSeconds) && durationSeconds > 0
-            ? durationSeconds
-            : (endMs - startMs) / 1000) / 60
-        );
+        const reportedSeconds = Number(workout?.duration);
+        const durationSeconds =
+          reportedSeconds > 0 ? reportedSeconds : (endMs - startMs) / 1000;
+        const distance = Number(workout?.totalDistance);
         const energy = Number(workout?.totalEnergyBurned);
         return {
           id: String(
@@ -296,11 +312,16 @@ export const readWorkoutsForDate = async (dateKey, now = new Date()) => {
           workoutType: String(workout?.workoutType ?? 'other'),
           startMs,
           endMs,
-          durationMinutes,
+          durationSeconds,
+          durationMinutes: Math.round(durationSeconds / 60),
+          distanceMeters: distance > 0 ? distance : null,
           totalEnergyBurned:
             Number.isFinite(energy) && energy > 0 ? Math.round(energy) : null,
           sourceName: workout?.sourceName ?? null,
           sourceId: workout?.sourceId ?? null,
+          title: workout?.metadata?.HKWorkoutBrandName ?? null,
+          isIndoor: workout?.metadata?.HKIndoorWorkout === '1',
+          laps: toLaps(workout?.workoutEvents),
         };
       })
       .filter(Boolean);

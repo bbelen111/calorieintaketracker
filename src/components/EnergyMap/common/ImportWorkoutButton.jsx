@@ -7,14 +7,11 @@ import {
   resolveHeartRateProfile,
   resolveHeartRateZones,
 } from '../../../utils/calculations/heartRate';
-import {
-  applyWorkoutToCardioDraft,
-  applyWorkoutToTrainingDraft,
-} from '../../../utils/calculations/sessionHeartRate';
+import { applyWorkoutImport } from '../../../utils/sessions/workoutImport';
 import { HealthConnectStatus } from '../../../constants/health/healthSources';
 import { isHeartRateTrackingEnabled } from '../../../constants/health/heartRate';
 import { useHeartRateSyncState } from '../../../services/heartRateSync';
-import { readSessionHeartRate } from '../../../services/heartRateHealth';
+import { readWorkoutImport } from '../../../services/workoutImport';
 import { HealthWorkoutImportModal } from '../modals/lists/HealthWorkoutImportModal';
 
 const MODAL_CLOSE_DELAY = 180;
@@ -81,17 +78,9 @@ export const ImportWorkoutButton = ({
       const zoneModel = resolveHeartRateZones(
         resolveHeartRateProfile(userData, dateKey)
       );
-      const heartRate = await readSessionHeartRate({
-        start: workout.startMs,
-        end: workout.endMs,
-        preferredSourceId: workout.sourceId,
-        zoneModel,
-      });
-      onChange?.(
-        kind === 'training'
-          ? applyWorkoutToTrainingDraft(session, workout, heartRate)
-          : applyWorkoutToCardioDraft(session, workout, heartRate, cardioTypes)
-      );
+      const imported = await readWorkoutImport(workout, { zoneModel });
+      const { heartRate } = imported;
+      onChange?.(applyWorkoutImport(session, imported, { kind, cardioTypes }));
       onNote?.(
         heartRate
           ? `Imported · avg ${heartRate.summary.average} bpm. Review it, then save.`
