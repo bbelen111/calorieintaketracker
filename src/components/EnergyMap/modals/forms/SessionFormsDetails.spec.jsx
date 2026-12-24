@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -56,53 +56,81 @@ describe('cardio details', () => {
   const openDetails = (user) =>
     user.click(screen.getByRole('button', { name: 'Optional details' }));
 
-  it('prices by a typed distance and says so', async () => {
+  /** Picks a whole and a decimal on a field's wheels, then saves. */
+  const pick = async (user, field, whole, decimal) => {
+    await user.click(
+      screen.getByRole('button', { name: `Open ${field} picker` })
+    );
+    const [major, minor] = screen.getAllByRole('listbox');
+    await user.click(within(major).getByRole('option', { name: whole }));
+    await user.click(within(minor).getByRole('option', { name: decimal }));
+    // The form behind the picker has a Save of its own
+    await user.click(screen.getAllByRole('button', { name: 'Save' }).at(-1));
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+  };
+
+  it('prices by a picked distance and says so, until it is cleared', async () => {
     const user = userEvent.setup();
     const draft = renderForm(QuickCardioModal, RUN);
     expect(screen.getByText('Based on intensity')).toBeInTheDocument();
 
     await openDetails(user);
-    await user.type(screen.getByLabelText('Distance'), '5,25');
-    expect(draft.current.metrics).toEqual({ distanceMeters: 5250 });
+    await pick(user, 'distance', '7', '.25');
+    expect(draft.current.metrics).toEqual({ distanceMeters: 7250 });
     expect(
       screen.getByText('Based on distance, assumed flat')
     ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Affects EPOC only; burn is set by distance/)
+    ).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText('Average incline'), '0');
+    await pick(user, 'average incline', '0', '.0');
+    expect(draft.current.metrics.avgInclinePercent).toBe(0);
     expect(screen.getByText('Based on distance and climb')).toBeInTheDocument();
 
-    await user.clear(screen.getByLabelText('Distance'));
+    await user.click(screen.getByRole('button', { name: 'Clear distance' }));
     expect(draft.current.metrics).toEqual({ avgInclinePercent: 0 });
+    expect(screen.queryByRole('button', { name: 'Clear distance' })).toBeNull();
   });
 
-  it('stores a distance typed in miles as metres', async () => {
+  it('stores a distance picked in miles as metres', async () => {
     useEnergyMapStore
       .getState()
       .handleUserDataChange('unitPreferences', { distance: 'mi' });
     const user = userEvent.setup();
     const draft = renderForm(QuickCardioModal, RUN);
     await openDetails(user);
-    await user.type(screen.getByLabelText('Distance'), '3');
+    await pick(user, 'distance', '3', '.00');
     expect(draft.current.metrics.distanceMeters).toBeCloseTo(4828.03, 1);
   });
 
-  it('explains a number it cannot accept instead of dropping it silently', async () => {
+  it('keeps the exact imported distance when the picker is saved unchanged', async () => {
     const user = userEvent.setup();
-    const draft = renderForm(QuickCardioModal, RUN);
+    const draft = renderForm(QuickCardioModal, {
+      ...RUN,
+      metrics: { distanceMeters: 5247.3 },
+    });
     await openDetails(user);
-    await user.type(screen.getByLabelText('Average incline'), '90');
-    await user.tab();
-    expect(draft.current.metrics).toEqual({});
-    expect(screen.getByLabelText('Average incline')).toHaveValue('90');
-    expect(screen.getByText('Enter a number from 0 to 50.')).toBeVisible();
+    await user.click(
+      screen.getByRole('button', { name: 'Open distance picker' })
+    );
+    await user.click(screen.getAllByRole('button', { name: 'Save' }).at(-1));
+    expect(draft.current.metrics.distanceMeters).toBe(5247.3);
   });
 
   it('offers power only where it can price the session', async () => {
     const user = userEvent.setup();
-    renderForm(QuickCardioModal, { ...RUN, type: 'bike_outdoor' });
+    const draft = renderForm(QuickCardioModal, {
+      ...RUN,
+      type: 'bike_outdoor',
+    });
     await openDetails(user);
-    expect(screen.getByLabelText('Average power')).toBeInTheDocument();
-    expect(screen.queryByLabelText('Average incline')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Open average incline picker' })
+    ).toBeNull();
+    await pick(user, 'average power', '2', '15');
+    expect(draft.current.metrics.avgPowerWatts).toBe(215);
+    expect(screen.getByText('Based on power')).toBeInTheDocument();
   });
 });
 
@@ -136,6 +164,19 @@ describe('cardio session steps', () => {
     await user.click(screen.getByRole('button', { name: 'Auto' }));
     expect(draft.current).not.toHaveProperty('manualSteps');
     expect(draft.current.metrics.recordedSteps).toBe(0);
+  });
+
+  it('hides the step source while the deduction is switched off', async () => {
+    const user = userEvent.setup();
+    const draft = renderForm(QuickCardioModal, RUN);
+    const toggle = screen.getByRole('switch', {
+      name: 'Toggle avoid step double count',
+    });
+    await user.click(toggle);
+    expect(draft.current.stepOverlapEnabled).toBe(false);
+    expect(screen.queryByRole('group', { name: 'Session steps' })).toBeNull();
+    await user.click(toggle);
+    expect(screen.getByRole('group', { name: 'Session steps' })).toBeVisible();
   });
 
   it.each([

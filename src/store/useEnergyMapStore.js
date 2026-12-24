@@ -1892,6 +1892,15 @@ export const useEnergyMapStore = createWithEqualityFn(
       });
     },
 
+    markTypePinHintSeen: () => {
+      updateUserData(set, get, (prev) => {
+        if (prev.hasSeenTypePinHint === true) {
+          return prev;
+        }
+        return { ...prev, hasSeenTypePinHint: true };
+      });
+    },
+
     markCardHintSeen: (hintKey) => {
       if (!isCardHintKey(hintKey)) {
         return;

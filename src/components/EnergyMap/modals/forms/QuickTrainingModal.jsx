@@ -30,6 +30,12 @@ import { SessionDetailsSection } from '../../common/SessionDetailsSection';
 import { BodyRegionChips, RpeField } from '../../common/TrainingEffortFields';
 import { SessionEffortSection } from '../../common/SessionEffortSection';
 import {
+  describeDurationHint,
+  describeHeartRateHint,
+  describeIntensityHint,
+  describeStartHint,
+} from '../../../../utils/formatting/sessionHints';
+import {
   SessionFormSection,
   SessionFormShell,
   SessionPickerField,
@@ -350,6 +356,7 @@ export const QuickTrainingModal = ({
               value={formattedStartTime12h}
               onClick={onStartTimePickerClick}
               ariaLabel="Open start time picker"
+              hint={describeStartHint(epocEnabled)}
             />
             <SessionPickerField
               label="Duration"
@@ -357,6 +364,7 @@ export const QuickTrainingModal = ({
               isEmpty={!hasValidDuration}
               onClick={onDurationClick}
               ariaLabel="Open duration picker"
+              hint={describeDurationHint(epocEnabled)}
             />
           </div>
         </SessionFormSection>
@@ -367,7 +375,18 @@ export const QuickTrainingModal = ({
           dateKey={sessionDateKey}
           allowHeartRate={showEffortChoice}
           showHeartRatePanel={heartRateTracked}
-          heartRateHint={`Heart rate sets how hard you worked; your training type sets the base ${units.energy.unit} per hour.`}
+          intensityHint={describeIntensityHint({
+            kind: 'training',
+            intensity: intensityValue,
+            tier: pricing.tier,
+            epocEnabled,
+          })}
+          heartRateHint={describeHeartRateHint({
+            kind: 'training',
+            hasHeartRate: normalizeSessionHeartRate(heartRateValue) != null,
+            tier: pricing.tier,
+            epocEnabled,
+          })}
         >
           <RpeField session={session} onChange={onChange} />
         </SessionEffortSection>

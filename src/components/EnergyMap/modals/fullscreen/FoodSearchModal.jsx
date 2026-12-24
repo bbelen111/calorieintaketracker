@@ -23,7 +23,6 @@ import {
   CloudOff,
   Sparkles,
   Utensils,
-  Pin,
   History,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -32,6 +31,7 @@ import { useUnits } from '../../../../hooks/useUnits';
 import { resolveScrollBehavior } from '../../../../utils/visuals/motionPreference';
 import { shallow } from 'zustand/shallow';
 import { ModalShell } from '../../common/ModalShell';
+import { PinHintToast } from '../../common/PinHintToast';
 import {
   FULLSCREEN_HEADER_PILL_CLASS,
   FullscreenBackButton,
@@ -3962,39 +3962,9 @@ export const FoodSearchModal = ({
 
               {/* Search Results */}
               <div className="flex-1 min-h-0 px-4 pb-4 relative">
-                {/* One-time pin helper. Flex centering (not translate) because
-                    Motion owns the inner element's transform; pointer-
-                    transparent so it never eats a press on the list. */}
-                <div
-                  role="status"
-                  className="pointer-events-none absolute inset-x-0 bottom-6 z-10 flex justify-center"
-                >
-                  <AnimatePresence>
-                    {isPinHintVisible && canShowPinHint && (
-                      <motion.div
-                        key="pin-hint"
-                        initial={
-                          prefersReducedMotion ? false : { opacity: 0, y: 8 }
-                        }
-                        animate={{
-                          opacity: 1,
-                          y: 0,
-                          transition: { duration: 0.22, delay: 0.35 },
-                        }}
-                        exit={{
-                          opacity: 0,
-                          y: 8,
-                          transition: { duration: 0.22 },
-                        }}
-                      >
-                        <span className="flex items-center gap-1.5 rounded-full border border-border/40 bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground shadow-lg">
-                          <Pin size={14} aria-hidden="true" />
-                          Hold a food to pin it to the top
-                        </span>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
+                <PinHintToast isVisible={isPinHintVisible && canShowPinHint}>
+                  Hold a food to pin it to the top
+                </PinHintToast>
                 <div
                   ref={resultsScrollRef}
                   className="h-full overflow-y-auto overflow-x-hidden touch-action-pan-y space-y-2"

@@ -1,7 +1,20 @@
-import React from 'react';
-import { OptionalNumberField } from './OptionalNumberField';
+import React, { useMemo } from 'react';
+import { OptionalWheelField } from './OptionalWheelField';
+import { SessionFieldHint } from './SessionFormShell';
 import { useUnits } from '../../../hooks/useUnits';
 import { setSessionMetric } from '../../../utils/sessions/sessionEdits';
+import {
+  buildHundredsWheel,
+  buildHundredthsWheel,
+  buildTenthsWheel,
+} from '../../../utils/units/wheelConfigs';
+
+const MAX_WHEEL_DISTANCE = 300;
+const INCLINE_WHEEL = buildTenthsWheel({ min: 0, max: 50 });
+const POWER_WHEEL = buildHundredsWheel({ min: 1, max: 2000 });
+
+const formatIncline = (value) => `${value}%`;
+const formatPower = (value) => `${value} W`;
 
 /**
  * Distance, incline and power of a cardio session. Incline and power appear
@@ -13,57 +26,73 @@ export const CardioMetricFields = ({ session, onChange, cardioType }) => {
   const setMetric = (key, value) =>
     onChange(setSessionMetric(session, key, value));
   const climb = metrics.elevationGainMeters;
+  const shownDistance =
+    metrics.distanceMeters == null
+      ? null
+      : distance.toNumber(metrics.distanceMeters / 1000);
+  // An import may be longer than the wheel usually goes.
+  const maxDistance = Math.max(
+    MAX_WHEEL_DISTANCE,
+    Math.ceil(shownDistance ?? 0)
+  );
+  const distanceWheel = useMemo(
+    () => buildHundredthsWheel({ min: 0.01, max: maxDistance }),
+    [maxDistance]
+  );
 
   return (
     <>
-      {/* An incline only matters beside a distance, so the two share a row. */}
-      <div className={`grid gap-3 ${cardioType?.gait ? 'grid-cols-2' : ''}`}>
-        <OptionalNumberField
-          label="Distance"
-          unit={distance.unit}
-          decimals={2}
-          min={0.01}
-          max={1000}
-          value={
-            metrics.distanceMeters == null
-              ? null
-              : distance.toNumber(metrics.distanceMeters / 1000)
-          }
-          onChange={(value) =>
-            setMetric(
-              'distanceMeters',
-              value == null ? null : value * distance.kmPerUnit * 1000
-            )
-          }
-        />
-        {cardioType?.gait && (
-          <OptionalNumberField
-            label="Average incline"
-            unit="%"
-            decimals={1}
-            max={50}
-            value={metrics.avgInclinePercent}
-            onChange={(value) => setMetric('avgInclinePercent', value)}
+      <div>
+        {/* An incline only matters beside a distance, so the two share a row. */}
+        <div className={`grid gap-3 ${cardioType?.gait ? 'grid-cols-2' : ''}`}>
+          <OptionalWheelField
+            label="Distance"
+            decimals={2}
+            config={distanceWheel}
+            startAt={5}
+            format={(value) => `${value} ${distance.unit}`}
+            value={shownDistance}
+            onChange={(value) =>
+              setMetric(
+                'distanceMeters',
+                value == null ? null : value * distance.kmPerUnit * 1000
+              )
+            }
           />
+          {cardioType?.gait && (
+            <OptionalWheelField
+              label="Average incline"
+              decimals={1}
+              config={INCLINE_WHEEL}
+              startAt={0}
+              format={formatIncline}
+              value={metrics.avgInclinePercent}
+              onChange={(value) => setMetric('avgInclinePercent', value)}
+            />
+          )}
+        </div>
+        {cardioType?.gait && (
+          <SessionFieldHint>
+            {climb == null
+              ? '0% = flat ground. Distance with incline overrides heart rate.'
+              : `Recorded climb: ${stepLength.formatMeters(climb, { digits: 0 })}. Overridden by incline.`}
+          </SessionFieldHint>
         )}
       </div>
-      {cardioType?.gait && (
-        <p className="-mt-2 text-xs text-muted">
-          {climb == null
-            ? 'Enter 0 for flat ground. With both, distance prices the session instead of heart rate.'
-            : `Recorded climb: ${stepLength.formatMeters(climb, { digits: 0 })}. An incline replaces it.`}
-        </p>
-      )}
       {cardioType?.powerEfficiency && (
-        <OptionalNumberField
-          label="Average power"
-          unit="W"
-          min={1}
-          max={2000}
-          value={metrics.avgPowerWatts}
-          onChange={(value) => setMetric('avgPowerWatts', value)}
-          hint="Measured watts give the most accurate estimate."
-        />
+        <div>
+          <OptionalWheelField
+            label="Average power"
+            config={POWER_WHEEL}
+            startAt={150}
+            format={formatPower}
+            value={metrics.avgPowerWatts}
+            onChange={(value) => setMetric('avgPowerWatts', value)}
+          />
+          <SessionFieldHint>
+            Average measured output. Overrides all other inputs.
+          </SessionFieldHint>
+        </div>
       )}
     </>
   );

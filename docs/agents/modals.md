@@ -31,7 +31,10 @@
 ### `useAnimatedModal` Hook
 
 ```javascript
-const myModal = useAnimatedModal(initiallyOpen = false, animationDuration = 180);
+const myModal = useAnimatedModal(
+  (initiallyOpen = false),
+  (animationDuration = 180)
+);
 // Returns: { isOpen, isClosing, open, requestClose, forceClose }
 ```
 
@@ -51,22 +54,43 @@ const myModal = useAnimatedModal(initiallyOpen = false, animationDuration = 180)
    - `common/` — shared utility modals reused across many features (e.g. confirm dialogs)
 
 2. Create `modals/<subfolder>/MyNewModal.jsx` — note `ModalShell` is now two levels up:
+
 ```jsx
 import { ModalShell } from '../../common/ModalShell';
 
-export const MyNewModal = ({ isOpen, isClosing, onClose, onSave, /* data props */ }) => (
-  <ModalShell isOpen={isOpen} isClosing={isClosing} contentClassName="w-full md:max-w-2xl p-6">
+export const MyNewModal = ({
+  isOpen,
+  isClosing,
+  onClose,
+  onSave /* data props */,
+}) => (
+  <ModalShell
+    isOpen={isOpen}
+    isClosing={isClosing}
+    contentClassName="w-full md:max-w-2xl p-6"
+  >
     <h3 className="text-foreground font-bold text-xl mb-4">Title</h3>
     {/* Content using semantic theme classes */}
     <div className="flex gap-2 mt-4">
-      <button onClick={onClose} className="bg-surface text-muted press-feedback focus-ring">Cancel</button>
-      <button onClick={onSave} className="bg-primary text-primary-foreground press-feedback focus-ring">Save</button>
+      <button
+        onClick={onClose}
+        className="bg-surface text-muted press-feedback focus-ring"
+      >
+        Cancel
+      </button>
+      <button
+        onClick={onSave}
+        className="bg-primary text-primary-foreground press-feedback focus-ring"
+      >
+        Save
+      </button>
     </div>
   </ModalShell>
 );
 ```
 
 3. In `EnergyMapCalculator.jsx`:
+
 ```jsx
 import { MyNewModal } from './modals/<subfolder>/MyNewModal';
 // ...
@@ -77,18 +101,20 @@ const myNewModal = useAnimatedModal();
   isClosing={myNewModal.isClosing}
   onClose={myNewModal.requestClose}
   onSave={handleSave}
-/>
+/>;
 ```
 
 ### ModalShell Architecture
 
 `ModalShell` (`common/ModalShell.jsx`) uses **two singleton managers**:
+
 - **`ModalStackManager`** — Assigns wrapper z-index in **2-step lanes** (`BASE_Z_INDEX=1000`, then `+2` per stacked modal), tracks `isClosing`, resolves topmost modal, and computes stack depth.
 - **`BodyScrollLockManager`** — Reference-counted body scroll lock with scrollbar width compensation.
 
 Darkening is **per-modal overlay wrapper**, not a shared overlay singleton. Each modal calculates cumulative target darkness by depth, then converts it to a per-layer opacity (`calculateStackTargetOpacity` + `calculateLayerOpacity`) so nested stacks darken progressively without over-darkening lower layers. Overlay fade timing is `OVERLAY_FADE_MS = 180` and content motion still uses `index.css` modal animations (`modalSlideUp`/`modalSlideDown`).
 
 Additional implementation details to preserve:
+
 - **Centered card surface:** non-fullscreen modals render `rounded-2xl border border-border/60 shadow-2xl` on the card (plus the `.rounded-2xl.bg-surface` top-light), so a dialog separates from the dimmed page and a child modal reads as sitting above its parent even though both are `bg-surface`. This is applied once in `ModalShell`, never per modal; fullscreen modals opt out through their own `rounded-none border-none` content classes.
 - `overlayClassName` is sanitized to strip `bg-*` utilities so backdrop color remains controlled by inline opacity math.
 - **Entrance is staged in three phases (`prepare → entering → entered`)**, exposed as `data-modal-phase` on `.modal-content` and keyed by CSS in `index.css` for centered, fullscreen, popover and fade variants. A two-frame `requestAnimationFrame` handshake plus a 320ms fallback timer lets the first frame finish mount/layout/texture upload invisibly before the entrance keyframe starts, which is what fixed the first-open sheet flicker; `will-change` is released once `entered` so mobile WebViews drop the composited backing texture (avoiding GPU tile-reallocation flicker on resize). Motion `off` skips the entrance and lands directly in `entered`; never bypass the phase machine or start the keyframe on the same frame as mount.
@@ -99,14 +125,14 @@ Additional implementation details to preserve:
 
 The keyboard is handled by the platform and CSS — never by JS height writes:
 
-- **Android resizes the window** (`android/app/src/main/AndroidManifest.xml` → `android:windowSoftInputMode="adjustResize"`, never `adjustPan`). The layout viewport therefore *is* the visible band, so `fixed inset-0` overlays, `dvh`, `h-screen` and `ModalShell`'s `items-center p-4` centering all agree with the keyboard on their own. `adjustPan` slid the whole window up instead, which clipped a modal's header behind the status bar, exposed an undimmed band of the app between the modal and the keyboard and dragged the floating tab bar up into that band.
+- **Android resizes the window** (`android/app/src/main/AndroidManifest.xml` → `android:windowSoftInputMode="adjustResize"`, never `adjustPan`). The layout viewport therefore _is_ the visible band, so `fixed inset-0` overlays, `dvh`, `h-screen` and `ModalShell`'s `items-center p-4` centering all agree with the keyboard on their own. `adjustPan` slid the whole window up instead, which clipped a modal's header behind the status bar, exposed an undimmed band of the app between the modal and the keyboard and dragged the floating tab bar up into that band.
 - **iOS deliberately does not resize** (`plugins.Keyboard.resize: "none"` with `autoBackdropColor: "dom"` and `ios.contentInset: "never"` in `capacitor.config.json`; the iOS-only `setResizeMode`/`setScroll` calls are gated behind `isIOS()` in `main.jsx`). The keyboard overlays a full-height WebView, so the covered height arrives as `--keyboard-inset` — the mechanism every keyboard-aware surface on iOS uses. Note `setScroll({ isDisabled: true })` also disables the WKWebView root scroll view (its delegate pins the content offset to zero), so nothing on iOS may depend on root scrolling.
 - **`ModalShell` writes no inline `height`.** A previous effect locked the overlay/content to a measured `visualViewport` height behind a `120–420px` "keyboard delta" heuristic: a shorter keyboard left the overlay taller than the visible band (modal clipped behind the keyboard, action row unreachable) and a taller one was misread as a layout change and shrank the overlay, so the backdrop stopped covering the screen (app content showing through below the modal). `allowKeyboardViewportResize`, `KEYBOARD_RESIZE_MIN_DELTA` / `KEYBOARD_RESIZE_MAX_DELTA` and `VIEWPORT_WIDTH_LAYOUT_DELTA` are gone — do not reintroduce viewport-delta heuristics.
 - **`hooks/useKeyboardVisible.js` is the single keyboard signal** (module-scoped singleton; `Keyboard.addListener('keyboardDidShow' | 'keyboardDidHide')` plus the `visualViewport` shrink, resolved by the pure `utils/visuals/keyboardInset.js`). It publishes `--keyboard-inset` (px) on `:root` and returns `{ isKeyboardVisible, keyboardInset }`; `App.jsx` mounts it once as the publisher, `ScreenTabs` consumes the flag, and `ModalShell` + `.keyboard-bottom-inset` consume the variable (a second consumer costs nothing).
-- **The rule is ordering-proof:** a visual viewport that shrank below the layout viewport means the keyboard *overlays* the page (the iOS shape) → that shrink is the inset; a reported keyboard while the visual viewport still fills the layout viewport means the platform already removed the keyboard area from the layout viewport (Android `adjustResize`) → inset `0`, because padding for the keyboard height again is the phantom gap above the keyboard. A zoomed visual viewport (`scale > MAX_UNZOOMED_SCALE`) is never read as a keyboard.
+- **The rule is ordering-proof:** a visual viewport that shrank below the layout viewport means the keyboard _overlays_ the page (the iOS shape) → that shrink is the inset; a reported keyboard while the visual viewport still fills the layout viewport means the platform already removed the keyboard area from the layout viewport (Android `adjustResize`) → inset `0`, because padding for the keyboard height again is the phantom gap above the keyboard. A zoomed visual viewport (`scale > MAX_UNZOOMED_SCALE`) is never read as a keyboard.
 - **Centered modals shrink their band, never their `height`:** `ModalShell` applies `padding-bottom: max(1rem, var(--keyboard-inset, 0px))` to the centering wrapper and `max-height: min(90dvh, calc(100dvh - var(--keyboard-inset, 0px) - 2rem))` to the content, so where the keyboard overlays (iOS) the modal re-centers above it and scrolls internally instead of overflowing the band (which clipped its top and hid its action row). Both reduce to the resting `p-4` gutter / `90dvh` cap on Android, and the fullscreen modals opt out (they own their own `fixed inset-0 h-screen` layout).
-- **Keyboard changes are animated, not re-engineered.** The layout contract above is unchanged (platform + CSS own it); the *consequence* of a keyboard change is smoothed so a centred modal glides instead of snapping. **Android** (window resize): `hooks/useKeyboardGlide.js`, called from `ModalShell` for centred modals, FLIPs the sheet inside the `resize` event (before paint) from where it was to where it is - `translate: 0 <delta> -> 0 0` over `KEYBOARD_GLIDE_MS` (280ms) with `KEYBOARD_GLIDE_EASING`. It animates the individual `translate` property, **not** `transform`, because the sheet's entrance animation holds `transform` with a forwards fill; it measures with `offsetTop` (layout position, transform-proof); it only reacts to a keyboard-sized change (height >= 60px, width unchanged - a rotation is ignored); and a second resize mid-glide continues from the in-flight position. **iOS** (`--keyboard-inset`): `ModalShell` transitions the centring wrapper's `padding-bottom` and the sheet's `max-height` with the same duration/curve, and `.keyboard-bottom-inset` transitions `padding-bottom` for the fullscreen modals' bottom chrome. Both honour the Animations preference (reduced/off: no glide, no transitions). Do not move the keyboard handling into JS height writes to "animate" it, and keep the duration/curve in sync across the three places. **Known limit:** on Android a *fullscreen* modal's content is `fixed inset-0` and re-lays out with the window in one frame; only centred modals glide there.
-- **Bottom chrome clears the keyboard with `max()`, never a sum:** `.keyboard-bottom-inset` (`index.css`) = `padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--keyboard-inset, 0px))`, because while the keyboard is up the home-indicator inset sits *inside* the keyboard region. The fullscreen modals use that class instead of `pb-[env(safe-area-inset-bottom)]`.
+- **Keyboard changes are animated, not re-engineered.** The layout contract above is unchanged (platform + CSS own it); the _consequence_ of a keyboard change is smoothed so a centred modal glides instead of snapping. **Android** (window resize): `hooks/useKeyboardGlide.js`, called from `ModalShell` for centred modals, FLIPs the sheet inside the `resize` event (before paint) from where it was to where it is - `translate: 0 <delta> -> 0 0` over `KEYBOARD_GLIDE_MS` (280ms) with `KEYBOARD_GLIDE_EASING`. It animates the individual `translate` property, **not** `transform`, because the sheet's entrance animation holds `transform` with a forwards fill; it measures with `offsetTop` (layout position, transform-proof); it only reacts to a keyboard-sized change (height >= 60px, width unchanged - a rotation is ignored); and a second resize mid-glide continues from the in-flight position. **iOS** (`--keyboard-inset`): `ModalShell` transitions the centring wrapper's `padding-bottom` and the sheet's `max-height` with the same duration/curve, and `.keyboard-bottom-inset` transitions `padding-bottom` for the fullscreen modals' bottom chrome. Both honour the Animations preference (reduced/off: no glide, no transitions). Do not move the keyboard handling into JS height writes to "animate" it, and keep the duration/curve in sync across the three places. **Known limit:** on Android a _fullscreen_ modal's content is `fixed inset-0` and re-lays out with the window in one frame; only centred modals glide there.
+- **Bottom chrome clears the keyboard with `max()`, never a sum:** `.keyboard-bottom-inset` (`index.css`) = `padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--keyboard-inset, 0px))`, because while the keyboard is up the home-indicator inset sits _inside_ the keyboard region. The fullscreen modals use that class instead of `pb-[env(safe-area-inset-bottom)]`.
 - **`ScreenTabs` fades out while the keyboard is visible** — a floating bar riding on a keyboard is noise. On Android it is already behind the modal overlay (so this is mostly defensive); on iOS it would otherwise sit right on top of the keyboard.
 - Covered by `hooks/useKeyboardVisible.spec.js` (both keyboard shapes, the plugin-event/window-resize ordering, the zoom guard, the published CSS variable, listener + handle teardown), `common/ModalShell.spec.jsx` (the centered sizing values, no `height` writes, the fullscreen opt-out) and `tests/utils/keyboardInset.test.js` (the pure rule), with `src/tests/helpers/keyboardViewport.js` driving the viewport halves.
 
@@ -130,14 +156,18 @@ useEffect(() => {
 
 Both forms are built from the same pieces, so change the shared piece and not one form:
 
-- `common/SessionFormShell.jsx`: the frame. Pinned header (icon, title, `(i)`, Import | Favourites), one scrolling body, and a pinned footer with the live burn estimate above Cancel | Save. Without an estimate the footer shows a dash, never `~0`. It also exports `SessionFormSection` (titled group) and `SessionPickerField` (a field that opens a picker).
+- `common/SessionFormShell.jsx`: the frame. Pinned header (icon, title, `(i)`, Import | Favourites), one scrolling body, and a pinned footer with the live burn estimate above Cancel | Save; its numbers use `common/AnimatedNumber.jsx`. Without an estimate the footer shows a dash, never `~0`. It also exports `SessionFormSection` (titled group) and `SessionPickerField` (a field that opens a picker).
 - `common/SessionEffortSection.jsx`: intensity level or average heart rate, with its own `HeartRatePickerModal`. Its `children` share the intensity mode (training puts RPE there). Picking a level clears `rpe`.
+- **Hints:** the tiny line under a field (`SessionFieldHint`, or a picker field's `hint`) says what it changes. The words live in `utils/formatting/sessionHints.js` and take the pricing `tier`, so a field that does not set the burn never claims to. Keep them clinical: what the input measures and what it scales, no second person.
+- **Optional numbers** (distance, incline, power) are `common/OptionalWheelField.jsx`: a two-wheel picker with an inline clear button. Saving it unchanged keeps an import's exact value. Only the manual step count is typed (`OptionalNumberField`).
+- **Type lists** (`CardioTypeListModal` / `TrainingTypeListModal`): a tap only marks the type; **Save** applies it and Cancel drops it. Holding a type pins it, with a one-time `PinHintToast` (`useOneTimeHint`, `userData.hasSeenTypePinHint`, shared by both lists).
 
 An empty list modal shows `common/ModalEmptyState.jsx` (icon tile, title, one line of help, optional action), used by both favourites lists and every Import state. Give the filled list `MODAL_LIST_MIN_HEIGHT_CLASS` so the modal keeps its size. Put the action that fills the list inside the empty state, not also in the header.
 
 ### Nested Modal Timing
 
 For nested modal stacks, explicitly pass `MODAL_CLOSE_DELAY` for consistency with parent close timing:
+
 ```javascript
 const childModal = useAnimatedModal(false, MODAL_CLOSE_DELAY); // keep close timing aligned
 ```
@@ -145,6 +175,7 @@ const childModal = useAnimatedModal(false, MODAL_CLOSE_DELAY); // keep close tim
 ### Reusable Confirm Modal
 
 For delete/destructive actions, use the existing `ConfirmActionModal` pattern:
+
 ```jsx
 // Set state, then open:
 setConfirmActionTitle('Delete Entry?');

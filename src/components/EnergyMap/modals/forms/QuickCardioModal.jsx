@@ -28,6 +28,12 @@ import { SessionDetailsSection } from '../../common/SessionDetailsSection';
 import { SessionStepsCard } from '../../common/SessionStepsCard';
 import { SessionEffortSection } from '../../common/SessionEffortSection';
 import {
+  describeDurationHint,
+  describeHeartRateHint,
+  describeIntensityHint,
+  describeStartHint,
+} from '../../../../utils/formatting/sessionHints';
+import {
   SessionFormSection,
   SessionFormShell,
   SessionPickerField,
@@ -370,6 +376,7 @@ export const QuickCardioModal = ({
               value={formattedStartTime12h}
               onClick={onStartTimePickerClick}
               ariaLabel="Open start time picker"
+              hint={describeStartHint(epocEnabled)}
             />
             <SessionPickerField
               label="Duration"
@@ -381,6 +388,7 @@ export const QuickCardioModal = ({
               isEmpty={!hasValidDuration}
               onClick={openDurationPicker}
               ariaLabel="Open duration picker"
+              hint={describeDurationHint(epocEnabled)}
             />
           </div>
         </SessionFormSection>
@@ -391,6 +399,19 @@ export const QuickCardioModal = ({
           dateKey={sessionDateKey}
           allowHeartRate={showEffortChoice}
           showHeartRatePanel={heartRateTracked}
+          intensityHint={describeIntensityHint({
+            kind: 'cardio',
+            intensity: session.intensity ?? 'moderate',
+            tier: pricing.tier,
+            epocEnabled,
+          })}
+          heartRateHint={describeHeartRateHint({
+            kind: 'cardio',
+            hasHeartRate:
+              normalizeSessionHeartRate(session.averageHeartRate) != null,
+            tier: pricing.tier,
+            epocEnabled,
+          })}
         />
 
         {isStepBasedCardioType(session.type, selectedCardio) && (

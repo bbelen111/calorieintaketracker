@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Flame, Plus, Search, Trash2 } from 'lucide-react';
+import { Flame, Plus, Save, Search, Trash2 } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
 import { useAnimatedModal } from '../../../../hooks/useAnimatedModal';
 import { ModalShell } from '../../common/ModalShell';
+import { PinHintToast } from '../../common/PinHintToast';
+import { useOneTimeHint } from '../../../../hooks/useOneTimeHint';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
 import { ConfirmActionModal } from '../common/ConfirmActionModal';
 
@@ -24,12 +26,16 @@ export const CardioTypeListModal = ({
     storeCustomTypes,
     storePinnedCardioTypes,
     togglePinnedCardioType,
+    hasSeenPinHint,
+    markPinHintSeen,
   } = useEnergyMapStore(
     (state) => ({
       storeCardioTypes: state.cardioTypes,
       storeCustomTypes: state.userData?.customCardioTypes,
       storePinnedCardioTypes: state.pinnedCardioTypes,
       togglePinnedCardioType: state.togglePinnedCardioType,
+      hasSeenPinHint: state.userData?.hasSeenTypePinHint === true,
+      markPinHintSeen: state.markTypePinHintSeen,
     }),
     shallow
   );
@@ -40,6 +46,10 @@ export const CardioTypeListModal = ({
     [storePinnedCardioTypes]
   );
   const [query, setQuery] = useState('');
+  // The tapped type; it is applied only on Save.
+  const [draftType, setDraftType] = useState(null);
+  const chosenType = draftType ?? selectedType;
+  const chosenLabel = resolvedCardioTypes?.[chosenType]?.label;
   const [pendingDeleteKey, setPendingDeleteKey] = useState(null);
   const [longPressingId, setLongPressingId] = useState(null);
   const longPressTimerRef = useRef(null);
@@ -58,6 +68,7 @@ export const CardioTypeListModal = ({
       // Delay state reset until after close animation
       const timer = setTimeout(() => {
         setQuery('');
+        setDraftType(null);
         setPendingDeleteKey(null);
       }, 200); // match ModalShell exit animation duration
       forceConfirmClose();
@@ -124,6 +135,12 @@ export const CardioTypeListModal = ({
     resolvedPinnedCardioTypes,
   ]);
 
+  const pinHint = useOneTimeHint({
+    canShow: isOpen && !isClosing && filteredTypes.length > 0,
+    hasSeen: hasSeenPinHint,
+    onSeen: markPinHintSeen,
+  });
+
   const handlePressStart = (typeKey, event) => {
     if (event?.pointerType === 'mouse' && event.button !== 0) {
       return;
@@ -139,6 +156,7 @@ export const CardioTypeListModal = ({
     longPressTimerRef.current = setTimeout(() => {
       togglePinnedCardioType?.(typeKey);
       skipNextClickRef.current = true;
+      pinHint.dismiss();
       setLongPressingId(null);
     }, LONG_PRESS_DURATION);
   };
@@ -160,7 +178,7 @@ export const CardioTypeListModal = ({
       return;
     }
 
-    onSelect(typeKey);
+    setDraftType(typeKey);
   };
 
   const renderMetValue = (value) =>
@@ -205,97 +223,127 @@ export const CardioTypeListModal = ({
           </div>
         </div>
 
-        <div
-          className="space-y-3 overflow-y-auto pr-1 max-h-[60vh]"
-          role="list"
-        >
-          {filteredTypes.length === 0 ? (
-            <div className="text-center text-muted text-sm py-6">
-              No cardio types match that search. Try a different keyword.
-            </div>
-          ) : (
-            filteredTypes.map(([key, type]) => {
-              const isActive = selectedType === key;
-              const { light, moderate, vigorous } = type.met ?? {};
-              const isCustom = Boolean(resolvedCustomTypes?.[key]);
-              const isPinned = resolvedPinnedCardioTypes.includes(key);
-              const isLongPressing = longPressingId === key;
-              const baseSurfaceClass = isActive
-                ? 'border-primary bg-primary'
-                : isPinned || isLongPressing
-                  ? 'border-accent-blue bg-surface-highlight md:hover:bg-surface-highlight/60'
-                  : 'border-border bg-surface-highlight md:hover:bg-surface-highlight/60';
+        <div className="relative">
+          <PinHintToast isVisible={pinHint.isVisible}>
+            Hold a type to pin it to the top
+          </PinHintToast>
+          <div
+            className="space-y-3 overflow-y-auto pr-1 max-h-[60vh]"
+            role="list"
+          >
+            {filteredTypes.length === 0 ? (
+              <div className="text-center text-muted text-sm py-6">
+                No cardio types match that search. Try a different keyword.
+              </div>
+            ) : (
+              filteredTypes.map(([key, type]) => {
+                const isActive = chosenType === key;
+                const { light, moderate, vigorous } = type.met ?? {};
+                const isCustom = Boolean(resolvedCustomTypes?.[key]);
+                const isPinned = resolvedPinnedCardioTypes.includes(key);
+                const isLongPressing = longPressingId === key;
+                const baseSurfaceClass = isActive
+                  ? 'border-primary bg-primary'
+                  : isPinned || isLongPressing
+                    ? 'border-accent-blue bg-surface-highlight md:hover:bg-surface-highlight/60'
+                    : 'border-border bg-surface-highlight md:hover:bg-surface-highlight/60';
 
-              return (
-                <button
-                  type="button"
-                  key={key}
-                  onClick={() => handleSelectType(key)}
-                  onPointerDown={(event) => handlePressStart(key, event)}
-                  onPointerUp={() => handlePressEnd(false)}
-                  onPointerLeave={() => handlePressEnd(true)}
-                  onPointerCancel={() => handlePressEnd(true)}
-                  className={`relative w-full rounded-xl border px-4 py-4 text-left transition-all focus-ring flex flex-col gap-2 ${baseSurfaceClass} ${
-                    isLongPressing ? 'scale-[0.98]' : 'pressable-card'
-                  }`}
-                  role="listitem"
-                >
-                  {isPinned && (
-                    <div
-                      className={`absolute top-2 right-2 w-1.5 h-1.5 rounded-full ${isActive ? 'bg-primary-foreground' : 'bg-accent-blue'}`}
-                    />
-                  )}
-                  <div className="flex items-center gap-3">
-                    <div className="shrink-0 rounded-full p-1 bg-surface-highlight/20">
-                      <Flame size={24} className="text-foreground" />
-                    </div>
-                    <div className="flex-1">
-                      <p className="text-foreground font-semibold text-base md:text-lg leading-tight">
-                        {type.label}
-                      </p>
-                      <p
-                        className={`text-xs md:text-sm ${isActive ? 'text-primary-foreground' : 'text-muted'}`}
-                      >
-                        Light {renderMetValue(light)} • Moderate{' '}
-                        {renderMetValue(moderate)} • Vigorous{' '}
-                        {renderMetValue(vigorous)} METs
-                      </p>
-                    </div>
-                    {isCustom && (
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          if (!onDeleteCustomCardioType) {
-                            return;
-                          }
-                          setPendingDeleteKey(key);
-                          openConfirm();
-                        }}
-                        onPointerDown={(event) => event.stopPropagation()}
-                        onPointerUp={(event) => event.stopPropagation()}
-                        onPointerCancel={(event) => event.stopPropagation()}
-                        className="shrink-0 w-8 h-8 rounded-full bg-foreground/10 md:hover:bg-foreground/20 transition-colors flex items-center justify-center focus-ring pressable"
-                        aria-label="Delete custom cardio type"
-                      >
-                        <Trash2 size={14} />
-                      </button>
+                return (
+                  <button
+                    type="button"
+                    key={key}
+                    onClick={() => handleSelectType(key)}
+                    onPointerDown={(event) => handlePressStart(key, event)}
+                    onPointerUp={() => handlePressEnd(false)}
+                    onPointerLeave={() => handlePressEnd(true)}
+                    onPointerCancel={() => handlePressEnd(true)}
+                    className={`relative w-full rounded-xl border px-4 py-4 text-left transition-all focus-ring flex flex-col gap-2 ${baseSurfaceClass} ${
+                      isLongPressing ? 'scale-[0.98]' : 'pressable-card'
+                    }`}
+                    role="listitem"
+                    aria-current={isActive}
+                  >
+                    {isPinned && (
+                      <div
+                        className={`absolute top-2 right-2 w-1.5 h-1.5 rounded-full ${isActive ? 'bg-primary-foreground' : 'bg-accent-blue'}`}
+                      />
                     )}
-                  </div>
-                </button>
-              );
-            })
-          )}
+                    <div className="flex items-center gap-3">
+                      <div className="shrink-0 rounded-full p-1 bg-surface-highlight/20">
+                        <Flame
+                          size={24}
+                          className={
+                            isActive
+                              ? 'text-primary-foreground'
+                              : 'text-foreground'
+                          }
+                        />
+                      </div>
+                      <div className="flex-1">
+                        <p
+                          className={`font-semibold text-base md:text-lg leading-tight ${isActive ? 'text-primary-foreground' : 'text-foreground'}`}
+                        >
+                          {type.label}
+                        </p>
+                        <p
+                          className={`text-xs md:text-sm ${isActive ? 'text-primary-foreground' : 'text-muted'}`}
+                        >
+                          Light {renderMetValue(light)} • Moderate{' '}
+                          {renderMetValue(moderate)} • Vigorous{' '}
+                          {renderMetValue(vigorous)} METs
+                        </p>
+                      </div>
+                      {isCustom && (
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            if (!onDeleteCustomCardioType) {
+                              return;
+                            }
+                            setPendingDeleteKey(key);
+                            openConfirm();
+                          }}
+                          onPointerDown={(event) => event.stopPropagation()}
+                          onPointerUp={(event) => event.stopPropagation()}
+                          onPointerCancel={(event) => event.stopPropagation()}
+                          className="shrink-0 w-8 h-8 rounded-full bg-foreground/10 md:hover:bg-foreground/20 transition-colors flex items-center justify-center focus-ring pressable"
+                          aria-label="Delete custom cardio type"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </div>
         </div>
 
-        <div className="flex gap-3">
-          <button
-            onClick={onClose}
-            type="button"
-            className="flex-1 bg-surface-highlight text-foreground px-4 py-3 rounded-lg transition-all active:scale-95 font-medium"
-          >
-            Cancel
-          </button>
+        {/* The chosen row may be scrolled or searched out of view. */}
+        <div>
+          <p className="mb-2 truncate text-center text-xs text-muted">
+            {chosenLabel ? `Selected: ${chosenLabel}` : 'Nothing selected'}
+          </p>
+          <div className="flex gap-3">
+            <button
+              onClick={onClose}
+              type="button"
+              className="flex-1 bg-surface-highlight text-foreground px-4 py-3 rounded-lg font-medium focus-ring press-feedback"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={() => onSelect(chosenType)}
+              type="button"
+              disabled={!chosenLabel}
+              className="flex-1 inline-flex items-center justify-center gap-2 bg-primary text-primary-foreground px-4 py-3 rounded-lg font-medium focus-ring press-feedback disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <Save size={20} aria-hidden="true" />
+              Save
+            </button>
+          </div>
         </div>
       </div>
 
@@ -314,6 +362,9 @@ export const CardioTypeListModal = ({
         onConfirm={() => {
           if (pendingDeleteKey) {
             onDeleteCustomCardioType?.(pendingDeleteKey);
+            if (draftType === pendingDeleteKey) {
+              setDraftType(null);
+            }
           }
           requestConfirmClose();
         }}

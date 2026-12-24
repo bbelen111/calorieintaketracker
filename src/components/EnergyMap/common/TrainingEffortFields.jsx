@@ -1,5 +1,4 @@
 import React from 'react';
-import { X } from 'lucide-react';
 import {
   BODY_REGIONS,
   RPE_MAX,
@@ -35,31 +34,16 @@ export const RpeField = ({ session, onChange }) => {
 
   return (
     <div>
-      <div className="flex items-end gap-2">
-        <div className="min-w-0 flex-1">
-          <SessionPickerField
-            label="RPE (optional)"
-            value={rpe == null ? 'Not set' : `RPE ${rpe}`}
-            isEmpty={rpe == null}
-            onClick={picker.open}
-            ariaLabel="Open RPE picker"
-          />
-        </div>
-        {rpe != null && (
-          <button
-            type="button"
-            onClick={handleClear}
-            aria-label="Clear RPE"
-            className="self-stretch mt-5 rounded-lg border border-border bg-surface-highlight px-4 text-muted focus-ring pressable-inline md:hover:text-foreground"
-          >
-            <X size={16} />
-          </button>
-        )}
-      </div>
-      <p className="mt-2 text-xs text-muted">
-        How hard the session felt, from {RPE_MIN} to {RPE_MAX}. It replaces the
-        level above.
-      </p>
+      <SessionPickerField
+        label="RPE (optional)"
+        value={rpe == null ? 'Not set' : `RPE ${rpe}`}
+        isEmpty={rpe == null}
+        onClick={picker.open}
+        ariaLabel="Open RPE picker"
+        onClear={handleClear}
+        clearLabel="Clear RPE"
+        hint={`Rating of perceived exertion, ${RPE_MIN}–${RPE_MAX}. Overrides the intensity level.`}
+      />
       <NumericValuePickerModal
         isOpen={picker.isOpen}
         isClosing={picker.isClosing}

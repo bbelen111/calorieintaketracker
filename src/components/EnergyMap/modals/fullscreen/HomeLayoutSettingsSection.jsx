@@ -67,7 +67,12 @@ const HERO_SLOT_META = [
 const PREVIEW_SLOT_OUTLINE_CLASS =
   'outline-2 outline-dashed outline-offset-2 outline-accent-blue/75';
 
-const HINT_FIELDS = ['hasSeenSwipeHint', 'hasSeenMacroHint', 'hasSeenPinHint'];
+const HINT_FIELDS = [
+  'hasSeenSwipeHint',
+  'hasSeenMacroHint',
+  'hasSeenPinHint',
+  'hasSeenTypePinHint',
+];
 
 const OPTION_BY_KEY = Object.fromEntries(
   HERO_ACTION_OPTIONS.map((option) => [option.key, option])

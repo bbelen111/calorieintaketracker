@@ -1,5 +1,6 @@
-import React from 'react';
-import { ChevronsUpDown, Info, Star } from 'lucide-react';
+import React, { useCallback } from 'react';
+import { ChevronsUpDown, Info, Star, X } from 'lucide-react';
+import { AnimatedNumber } from './AnimatedNumber';
 import { ModalShell } from './ModalShell';
 import { useUnits } from '../../../hooks/useUnits';
 
@@ -34,6 +35,10 @@ export const SessionFormShell = ({
 }) => {
   const { energy } = useUnits();
   const hasEstimate = estimate.calories > 0;
+  const formatEnergy = useCallback(
+    (calories) => `~${energy.value(calories, { grouping: false })}`,
+    [energy]
+  );
 
   return (
     <ModalShell
@@ -101,16 +106,26 @@ export const SessionFormShell = ({
           </div>
           <div className="shrink-0 text-right tabular-nums">
             <p className="text-xl font-bold leading-tight text-foreground">
-              {hasEstimate
-                ? `~${energy.value(estimate.calories, { grouping: false })}`
-                : '–'}{' '}
+              {hasEstimate ? (
+                <AnimatedNumber
+                  value={estimate.calories}
+                  format={formatEnergy}
+                />
+              ) : (
+                '–'
+              )}{' '}
               <span className="text-sm font-semibold text-muted">
                 {energy.unit}
               </span>
             </p>
             {hasEstimate && estimate.epoc != null && (
               <p className="text-xs text-muted">
-                +~{energy.value(estimate.epoc, { grouping: false })} EPOC
+                +
+                <AnimatedNumber
+                  value={estimate.epoc}
+                  format={formatEnergy}
+                />{' '}
+                EPOC
               </p>
             )}
           </div>
@@ -150,38 +165,71 @@ export const SessionFormSection = ({ title, optional = false, children }) => (
   </section>
 );
 
-/** A field that opens a picker: its value, and an optional second line. */
+/** The tiny line under a field that says what it changes. */
+export const SessionFieldHint = ({ className = 'mt-1.5', children }) => (
+  <p className={`text-[10px] leading-snug text-muted ${className}`}>
+    {children}
+  </p>
+);
+
+/**
+ * A field that opens a picker: its value, and an optional second line inside or
+ * `hint` below. With `onClear`, a set value can be removed again.
+ */
 export const SessionPickerField = ({
   label,
   value,
   detail,
+  hint,
   onClick,
   ariaLabel,
   isEmpty = false,
-}) => (
-  <div className="min-w-0">
-    {label && <p className="mb-1.5 text-xs text-muted">{label}</p>}
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={ariaLabel}
-      className="flex w-full items-center justify-between gap-2 rounded-lg border border-border bg-surface-highlight px-4 py-3 text-left transition-all pressable-inline focus-ring md:hover:border-muted/50"
-    >
-      <span className="min-w-0">
-        <span
-          className={`block truncate text-base font-medium ${isEmpty ? 'text-muted' : 'text-foreground'}`}
+  onClear,
+  clearLabel,
+}) => {
+  const canClear = Boolean(onClear) && !isEmpty;
+
+  return (
+    <div className="min-w-0">
+      {label && <p className="mb-1.5 text-xs text-muted">{label}</p>}
+      <div className="relative">
+        <button
+          type="button"
+          onClick={onClick}
+          aria-label={ariaLabel}
+          className={`flex w-full items-center justify-between gap-2 rounded-lg border border-border bg-surface-highlight py-3 pl-4 text-left transition-all pressable-inline focus-ring md:hover:border-muted/50 ${canClear ? 'pr-11' : 'pr-4'}`}
         >
-          {value}
-        </span>
-        {detail && (
-          <span className="mt-0.5 block text-xs text-muted">{detail}</span>
+          <span className="min-w-0">
+            <span
+              className={`block truncate text-base font-medium ${isEmpty ? 'text-muted' : 'text-foreground'}`}
+            >
+              {value}
+            </span>
+            {detail && (
+              <span className="mt-0.5 block text-xs text-muted">{detail}</span>
+            )}
+          </span>
+          {!canClear && (
+            <ChevronsUpDown
+              size={16}
+              aria-hidden="true"
+              className="shrink-0 text-muted"
+            />
+          )}
+        </button>
+        {/* A sibling, since a button cannot hold a button. */}
+        {canClear && (
+          <button
+            type="button"
+            onClick={onClear}
+            aria-label={clearLabel}
+            className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-lg text-muted focus-ring press-feedback md:hover:text-foreground"
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
         )}
-      </span>
-      <ChevronsUpDown
-        size={16}
-        aria-hidden="true"
-        className="shrink-0 text-muted"
-      />
-    </button>
-  </div>
-);
+      </div>
+      {hint && <SessionFieldHint>{hint}</SessionFieldHint>}
+    </div>
+  );
+};

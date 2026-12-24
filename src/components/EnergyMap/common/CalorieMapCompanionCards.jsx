@@ -1,12 +1,5 @@
-import React, {
-  memo,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import { AnimatePresence, motion, useSpring } from 'framer-motion';
+import React, { memo, useCallback, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   Check,
   ChevronsUpDown,
@@ -15,6 +8,7 @@ import {
   Minus,
   Plus,
 } from 'lucide-react';
+import { AnimatedNumber } from './AnimatedNumber';
 import { useUnits } from '../../../hooks/useUnits';
 import { useAnimatedModal } from '../../../hooks/useAnimatedModal';
 import { useReducedMotionPreference } from '../../../hooks/useMotionMode';
@@ -33,7 +27,6 @@ const ESTIMATOR_MIN_STEPS = 0;
 const ESTIMATOR_MAX_STEPS = STEP_RANGE_MAX_STEPS;
 
 const INSTRUMENT_EASE = [0.32, 0.72, 0, 1];
-const NUMBER_SPRING = { stiffness: 340, damping: 32, mass: 0.55 };
 
 const clampEstimatorSteps = (value) => {
   const numeric = Number(value);
@@ -47,53 +40,6 @@ const clampEstimatorSteps = (value) => {
 };
 
 const formatWheelSteps = (value) => Math.round(Number(value)).toLocaleString();
-
-/**
- * Spring-interpolated numeric readout that updates its DOM textContent
- * directly on spring frames (zero per-frame React re-renders, interruptible
- * mid-flight, instant under reduced motion).
- */
-const AnimatedNumber = ({ value, format, className = '' }) => {
-  const reduceMotion = useReducedMotionPreference();
-  const numeric = Number.isFinite(Number(value)) ? Number(value) : 0;
-  const spring = useSpring(numeric, NUMBER_SPRING);
-  const spanRef = useRef(null);
-  const formatRef = useRef(format);
-  const [initialText] = useState(() => format(numeric));
-
-  useEffect(() => {
-    formatRef.current = format;
-    if (spanRef.current) {
-      spanRef.current.textContent = format(spring.get());
-    }
-  }, [format, spring]);
-
-  useEffect(() => {
-    const unsubscribe = spring.on('change', (latest) => {
-      if (spanRef.current) {
-        spanRef.current.textContent = formatRef.current(latest);
-      }
-    });
-    return unsubscribe;
-  }, [spring]);
-
-  useEffect(() => {
-    if (reduceMotion) {
-      spring.jump(numeric);
-      if (spanRef.current) {
-        spanRef.current.textContent = formatRef.current(numeric);
-      }
-    } else {
-      spring.set(numeric);
-    }
-  }, [numeric, reduceMotion, spring]);
-
-  return (
-    <span ref={spanRef} className={className}>
-      {initialText}
-    </span>
-  );
-};
 
 /**
  * Option A — Swipe-Safe Interactive Step Estimator.

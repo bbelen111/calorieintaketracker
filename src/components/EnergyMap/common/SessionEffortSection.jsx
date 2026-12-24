@@ -1,10 +1,15 @@
 import React from 'react';
 import { HeartRatePickerModal } from '../modals/pickers/HeartRatePickerModal';
 import { SegmentedToggle } from './SegmentedToggle';
-import { SessionFormSection, SessionPickerField } from './SessionFormShell';
+import {
+  SessionFieldHint,
+  SessionFormSection,
+  SessionPickerField,
+} from './SessionFormShell';
 import { SessionHeartRatePanel } from './SessionHeartRatePanel';
 import { SmoothHeight } from './SmoothHeight';
 import { useAnimatedModal } from '../../../hooks/useAnimatedModal';
+import { EFFORT_TYPE_HINT } from '../../../utils/formatting/sessionHints';
 import {
   applyManualHeartRate,
   clearHeartRateFields,
@@ -30,6 +35,7 @@ export const SessionEffortSection = ({
   dateKey,
   allowHeartRate,
   showHeartRatePanel,
+  intensityHint,
   heartRateHint,
   children,
 }) => {
@@ -74,23 +80,28 @@ export const SessionEffortSection = ({
   return (
     <SessionFormSection title="Effort">
       {allowHeartRate && (
-        <SegmentedToggle
-          ariaLabel="Effort tracking"
-          options={EFFORT_TYPE_OPTIONS}
-          value={effortType}
-          onChange={handleEffortTypeChange}
-          className="mb-3"
-        />
+        <div className="mb-3">
+          <SegmentedToggle
+            ariaLabel="Effort tracking"
+            options={EFFORT_TYPE_OPTIONS}
+            value={effortType}
+            onChange={handleEffortTypeChange}
+          />
+          <SessionFieldHint>{EFFORT_TYPE_HINT}</SessionFieldHint>
+        </div>
       )}
       <SmoothHeight swapKey={effortType}>
         {effortType === 'intensity' ? (
           <div className="space-y-3">
-            <SegmentedToggle
-              ariaLabel="Intensity level"
-              options={INTENSITY_OPTIONS}
-              value={intensity}
-              onChange={handleIntensityChange}
-            />
+            <div>
+              <SegmentedToggle
+                ariaLabel="Intensity level"
+                options={INTENSITY_OPTIONS}
+                value={intensity}
+                onChange={handleIntensityChange}
+              />
+              <SessionFieldHint>{intensityHint}</SessionFieldHint>
+            </div>
             {children}
           </div>
         ) : (
@@ -100,10 +111,8 @@ export const SessionEffortSection = ({
               isEmpty={heartRate == null}
               onClick={heartRatePicker.open}
               ariaLabel="Open average heart rate picker"
+              hint={heartRateHint}
             />
-            {heartRateHint && (
-              <p className="mt-2 text-xs text-muted">{heartRateHint}</p>
-            )}
             {showHeartRatePanel && (
               <SessionHeartRatePanel session={session} dateKey={dateKey} />
             )}

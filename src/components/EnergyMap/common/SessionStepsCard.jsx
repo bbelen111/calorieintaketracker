@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle } from 'lucide-react';
+import { CollapsibleSection } from './CollapsibleSection';
 import { OptionalNumberField } from './OptionalNumberField';
 import { SegmentedToggle } from './SegmentedToggle';
 import { SmoothHeight } from './SmoothHeight';
@@ -157,13 +158,15 @@ export const SessionStepsCard = ({
           </span>
         </button>
       </div>
-      {enabled && allowManual && (
-        <StepSource
-          session={session}
-          onChange={onChange}
-          cardioTypes={cardioTypes}
-          userData={userData}
-        />
+      {allowManual && (
+        <CollapsibleSection expanded={enabled}>
+          <StepSource
+            session={session}
+            onChange={onChange}
+            cardioTypes={cardioTypes}
+            userData={userData}
+          />
+        </CollapsibleSection>
       )}
     </div>
   );

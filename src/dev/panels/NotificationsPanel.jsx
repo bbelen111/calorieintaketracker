@@ -74,6 +74,7 @@ export const NotificationsPanel = () => {
       store.handleUserDataChange('hasSeenSwipeHint', false);
       store.handleUserDataChange('hasSeenMacroHint', false);
       store.handleUserDataChange('hasSeenPinHint', false);
+      store.handleUserDataChange('hasSeenTypePinHint', false);
       store.handleUserDataChange('cardHintsSeen', {});
       setFeedback({
         tone: 'ok',

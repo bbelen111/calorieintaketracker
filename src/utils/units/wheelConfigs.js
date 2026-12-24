@@ -23,6 +23,23 @@ export const buildTenthsWheel = ({ min, max, majorLabel = 'Whole' }) => ({
   minorLabel: 'Decimal',
 });
 
+/** Whole number + two decimals (distance). */
+export const buildHundredthsWheel = ({ min, max }) => ({
+  min,
+  max,
+  majorValues: range(Math.floor(min), Math.floor(max)),
+  minorValues: range(0, 99),
+  split: (value) => {
+    const hundredths = Math.round(value * 100);
+    return { major: Math.floor(hundredths / 100), minor: hundredths % 100 };
+  },
+  join: (whole, hundredths) => (whole * 100 + hundredths) / 100,
+  formatMinor: (hundredths) => `.${String(hundredths).padStart(2, '0')}`,
+  majorLabel: 'Whole',
+  minorLabel: 'Decimal',
+  minorWide: true,
+});
+
 /** Stone + pounds in half steps; the value is total pounds. */
 const buildStoneWheel = ({ min, max }) => ({
   min,
@@ -72,8 +89,8 @@ export const buildHeightWheel = ({ min, max }) => ({
 });
 
 /** Hundreds + units, for large whole numbers such as food energy in kJ. */
-export const buildHundredsWheel = ({ max }) => ({
-  min: 0,
+export const buildHundredsWheel = ({ min = 0, max }) => ({
+  min,
   max,
   majorValues: range(0, Math.floor(max / 100)),
   minorValues: range(0, 99),
