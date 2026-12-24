@@ -161,7 +161,7 @@ describe('food weights in lists', () => {
         prefersReducedMotion
       />
     );
-    expect(screen.getByText(/6oz · Lunch/)).toBeInTheDocument();
+    expect(screen.getByText('6oz · logged')).toBeInTheDocument();
     unmount();
 
     render(
