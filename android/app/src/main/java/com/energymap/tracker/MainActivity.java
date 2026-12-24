@@ -13,6 +13,7 @@ public class MainActivity extends BridgeActivity {
         // Register custom plugins
         registerPlugin(NavigationBarPlugin.class);
         registerPlugin(NotificationReliabilityPlugin.class);
+        registerPlugin(WorkoutDetailsPlugin.class);
 
         // Get the WebView and disable scrollbars
         WebView webView = this.getBridge().getWebView();

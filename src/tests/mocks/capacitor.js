@@ -44,6 +44,10 @@ export const CapacitorMock = {
 
 export const PreferencesMock = createMemoryPreferences();
 
+export const WorkoutDetailsMock = {
+  readWorkout: vi.fn(async () => ({})),
+};
+
 export const AppMock = {
   addListener: vi.fn(async () => ({
     remove: vi.fn(async () => {}),

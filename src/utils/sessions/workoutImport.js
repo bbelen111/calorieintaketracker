@@ -22,7 +22,13 @@ import {
 } from '../formatting/time.js';
 import { aggregateQuantityBySourceDetailed } from '../healthConnectWindow.js';
 import { clipIntervals, getOverlapMs } from './intervals.js';
+import { buildStoredRoute } from './routePolyline.js';
 import { sanitizeCardioMetrics } from './sessionFields.js';
+import {
+  averageOverActiveTime,
+  buildTelemetry,
+  getActiveSegments,
+} from './telemetry.js';
 
 /** The `heartRateSource` of every health store, HealthKit included. */
 const HEALTH_STORE_SOURCE = 'healthConnect';
@@ -148,30 +154,61 @@ const buildLaps = (laps, { startMs, endMs }, pauses) =>
     };
   });
 
+const getChannelMax = (values) => {
+  const known = (values ?? []).filter(Number.isFinite);
+  return known.length > 0 ? Math.max(...known) : null;
+};
+
 /**
  * Everything one workout contributes to a session, not yet tied to a draft.
  *
  * @param {object} params.workout from `readWorkoutsForDate`
+ * @param {object} params.native from `readWorkoutDetails`
  * @param {object} params.timing from `resolveWorkoutTiming`
  * @param {object | null} params.heartRate from `readSessionHeartRate`
  * @param {object} params.counts from `resolveWorkoutCounts`
  */
 export const buildWorkoutImport = ({
   workout,
+  native,
   timing,
   heartRate,
   counts,
   platform,
   nowMs = Date.now(),
 }) => {
-  const laps = buildLaps(workout.laps, workout, timing.pauses);
+  const laps = buildLaps(
+    native.laps.length > 0 ? native.laps : workout.laps,
+    workout,
+    timing.pauses
+  );
+  const segments = getActiveSegments(workout, timing.pauses);
+  const telemetry = buildTelemetry(segments, {
+    hr: heartRate?.samples.map((sample) => [
+      Date.parse(sample.startDate),
+      Number(sample.value),
+    ]),
+    speedMps: native.speed,
+    altitudeM: native.route.map(({ timeMs, altitude }) => [timeMs, altitude]),
+    powerW: native.power,
+  });
+  const route = buildStoredRoute(
+    segments.map(({ startMs, endMs }) =>
+      native.route.filter(({ timeMs }) => timeMs >= startMs && timeMs <= endMs)
+    ),
+    platform
+  );
   return {
     workout,
     timing,
     heartRate,
-    title: workout.title ?? null,
+    title: native.title ?? workout.title ?? null,
+    notes: native.notes,
     metrics: sanitizeCardioMetrics({
-      distanceMeters: workout.distanceMeters,
+      distanceMeters: workout.distanceMeters ?? native.distanceMeters,
+      elevationGainMeters: native.elevationGainMeters,
+      maxSpeedMps: getChannelMax(telemetry?.speedMps),
+      avgPowerWatts: averageOverActiveTime(segments, native.power),
       ...counts,
       lapsCount: laps.length || null,
     }),
@@ -185,6 +222,8 @@ export const buildWorkoutImport = ({
     },
     details: {
       laps,
+      telemetry,
+      route,
       pauseIntervals: timing.pauses.map(({ startMs, endMs }) => ({
         pausedAt: startMs,
         resumedAt: endMs,
@@ -204,8 +243,7 @@ export const applyWorkoutImport = (
   imported,
   { kind, cardioTypes } = {}
 ) => {
-  const { workout, timing, heartRate, title, metrics, importMeta, details } =
-    imported;
+  const { workout, timing, heartRate, title, notes, metrics } = imported;
   const next = {
     ...(draft.heartRateSource === HEALTH_STORE_SOURCE
       ? { ...clearHeartRateFields(draft), effortType: 'intensity' }
@@ -216,11 +254,14 @@ export const applyWorkoutImport = (
     activeDurationSeconds: timing.activeDurationSeconds,
     pausedSeconds: timing.pausedSeconds,
     healthWorkoutId: workout.id,
-    importMeta,
-    pendingDetails: details,
+    importMeta: imported.importMeta,
+    pendingDetails: imported.details,
   };
   if (title) {
     next.title = title;
+  }
+  if (notes) {
+    next.notes = notes;
   }
   if (kind === 'cardio') {
     next.type =

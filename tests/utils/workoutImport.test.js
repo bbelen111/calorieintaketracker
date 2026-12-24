@@ -37,16 +37,29 @@ const WORKOUT = {
   laps: [],
 };
 
+const NO_DETAILS = {
+  title: null,
+  notes: null,
+  distanceMeters: null,
+  elevationGainMeters: null,
+  pauses: [],
+  laps: [],
+  speed: [],
+  power: [],
+  route: [],
+};
+
 const importOf = ({
   workout = {},
   heartRate = null,
   counts = {},
-  pauses,
+  native = {},
 } = {}) => {
   const merged = { ...WORKOUT, ...workout };
   return buildWorkoutImport({
     workout: merged,
-    timing: resolveWorkoutTiming(merged, pauses),
+    native: { ...NO_DETAILS, ...native },
+    timing: resolveWorkoutTiming(merged, native.pauses),
     heartRate,
     counts,
     platform: 'healthConnect',
@@ -135,8 +148,8 @@ test('an import fills the draft and saves with exact seconds', () => {
         title: 'Evening run',
         laps: [{ startMs: at(0), endMs: at(900), distanceMeters: 2500 }],
       },
-      pauses: [{ startMs: at(600), endMs: at(700) }],
-      heartRate: { summary: { average: 151, max: 172 } },
+      native: { pauses: [{ startMs: at(600), endMs: at(700) }] },
+      heartRate: { summary: { average: 151, max: 172 }, samples: [] },
       counts: { recordedSteps: 0, recordedStepsSource: 'phone' },
     }),
     { kind: 'cardio', cardioTypes }
@@ -176,12 +189,61 @@ test('an import fills the draft and saves with exact seconds', () => {
   });
 });
 
+test('native details fill the gaps without inventing any', () => {
+  const everyTenSeconds = (value) =>
+    Array.from({ length: 181 }, (_, index) => [at(index * 10), value]);
+  const { metrics, details, notes } = importOf({
+    workout: { distanceMeters: null },
+    heartRate: {
+      summary: { average: 151 },
+      samples: [{ startDate: iso(3), value: 150 }],
+    },
+    native: {
+      notes: 'Windy',
+      distanceMeters: 9000,
+      elevationGainMeters: 0,
+      pauses: [{ startMs: at(600), endMs: at(700) }],
+      laps: [{ startMs: at(0), endMs: at(300) }],
+      speed: everyTenSeconds(5),
+      power: everyTenSeconds(180),
+      route: [
+        [0, 1, 50],
+        [300, 1.01, 60],
+        [650, 1.5, 70],
+        [900, 1.02, 80],
+        [1200, 1.03, null],
+      ].map(([seconds, lat, altitude]) => ({
+        timeMs: at(seconds),
+        lat,
+        lng: 2,
+        altitude,
+      })),
+    },
+  });
+  assert.equal(notes, 'Windy');
+  assert.deepEqual(metrics, {
+    distanceMeters: 9000,
+    elevationGainMeters: 0,
+    maxSpeedMps: 5,
+    avgPowerWatts: 180,
+    lapsCount: 1,
+  });
+  // One polyline a segment; the point recorded while paused is gone.
+  assert.equal(details.route.polylines.length, 2);
+  assert.equal(details.route.bounds.maxLat, 1.03);
+  assert.equal(details.telemetry.altitudeM.includes(70), false);
+  assert.equal(details.telemetry.hr[0], 150);
+
+  // Elevation is only known when a record says so.
+  assert.equal('elevationGainMeters' in importOf().metrics, false);
+});
+
 test('a second import leaves nothing of the first behind', () => {
   const options = { kind: 'cardio', cardioTypes };
   const first = applyWorkoutImport(
     { type: 'treadmill_walk', effortType: 'intensity', intensity: 'light' },
     importOf({
-      heartRate: { summary: { average: 151, max: 172 } },
+      heartRate: { summary: { average: 151, max: 172 }, samples: [] },
       counts: { recordedSteps: 4000 },
     }),
     options

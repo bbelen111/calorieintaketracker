@@ -10,7 +10,11 @@ import {
 } from '../../../services/heartRateSync';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
 import { cardioTypes } from '../../../constants/cardio/cardioTypes';
-import { CapacitorMock, HealthMock } from '../../../tests/mocks/capacitor.js';
+import {
+  CapacitorMock,
+  HealthMock,
+  WorkoutDetailsMock,
+} from '../../../tests/mocks/capacitor.js';
 
 const INITIAL_STORE = useEnergyMapStore.getState();
 
@@ -70,6 +74,7 @@ describe('ImportWorkoutButton', () => {
     HealthMock.queryWorkouts.mockReset().mockResolvedValue({
       workouts: [workout()],
     });
+    WorkoutDetailsMock.readWorkout.mockReset().mockResolvedValue({});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
 
@@ -125,6 +130,62 @@ describe('ImportWorkoutButton', () => {
     expect(onChange.mock.calls[0][0]).not.toHaveProperty('calories');
     expect(onNote).toHaveBeenLastCalledWith(
       expect.stringMatching(/Imported · avg 138 bpm/)
+    );
+  });
+
+  it('leaves the pauses the native bridge reports out of the average', async () => {
+    await connectHeartRateSync();
+    HealthMock.readSamples
+      .mockReset()
+      .mockImplementation(async ({ dataType }) => ({
+        samples:
+          dataType === 'heartRate'
+            ? watchSamples(150).map((sample, minute) =>
+                minute > 10 && minute < 20 ? { ...sample, value: 80 } : sample
+              )
+            : [],
+      }));
+    WorkoutDetailsMock.readWorkout.mockResolvedValue({
+      pauses: [{ startMs: START + 600_000, endMs: START + 1_200_000 }],
+      elevationGainMeters: 42,
+    });
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    renderButton({ onChange });
+
+    await user.click(
+      screen.getByRole('button', { name: 'Import workout from watch' })
+    );
+    await user.click(await screen.findByText('Cycling'));
+
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    expect(WorkoutDetailsMock.readWorkout).toHaveBeenCalledWith({
+      workoutId: 'w1',
+    });
+    expect(onChange.mock.calls[0][0]).toMatchObject({
+      activeDurationSeconds: 1200,
+      pausedSeconds: 600,
+      averageHeartRate: 150,
+      metrics: { elevationGainMeters: 42 },
+    });
+  });
+
+  it('still imports when the native bridge fails', async () => {
+    await connectHeartRateSync();
+    WorkoutDetailsMock.readWorkout.mockRejectedValue(new Error('no bridge'));
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    renderButton({ onChange });
+
+    await user.click(
+      screen.getByRole('button', { name: 'Import workout from watch' })
+    );
+    await user.click(await screen.findByText('Cycling'));
+
+    await waitFor(() =>
+      expect(onChange).toHaveBeenCalledWith(
+        expect.objectContaining({ activeDurationSeconds: 1800 })
+      )
     );
   });
 

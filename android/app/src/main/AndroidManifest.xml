@@ -71,7 +71,8 @@
 
     <!-- Health Connect: exactly what the app reads (steps, walking distance,
          floors climbed; heart rate, resting heart rate, VO2 max and workouts
-         for the heart-rate features) plus WRITE_STEPS for the Android debug
+         for the heart-rate features; elevation, speed, power and the GPS route
+         of a workout the user imports) plus WRITE_STEPS for the Android debug
          test-data helper. Each one must match the Play Console Health Connect
          declaration. -->
     <uses-permission android:name="android.permission.health.READ_STEPS" />
@@ -82,6 +83,11 @@
     <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
     <uses-permission android:name="android.permission.health.READ_VO2_MAX" />
     <uses-permission android:name="android.permission.health.READ_EXERCISE" />
+    <uses-permission android:name="android.permission.health.READ_ELEVATION_GAINED" />
+    <uses-permission android:name="android.permission.health.READ_SPEED" />
+    <uses-permission android:name="android.permission.health.READ_POWER" />
+    <!-- Asked for one workout at a time, on Health Connect's own screen. -->
+    <uses-permission android:name="android.permission.health.READ_EXERCISE_ROUTES" />
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
 

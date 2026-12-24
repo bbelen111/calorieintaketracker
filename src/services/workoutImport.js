@@ -15,6 +15,7 @@ import {
   resolveWorkoutTiming,
 } from '../utils/sessions/workoutImport.js';
 import { readSessionHeartRate } from './heartRateHealth.js';
+import { readWorkoutDetails } from './workoutDetails.js';
 
 const readDaySamples = async (dataType, window) => {
   if (!window) {
@@ -42,7 +43,8 @@ const readDaySamples = async (dataType, window) => {
 export const readWorkoutImport = async (workout, { zoneModel } = {}) => {
   // Pauses first: the average heart rate must leave them out, because it is
   // priced over active time.
-  const timing = resolveWorkoutTiming(workout);
+  const native = await readWorkoutDetails(workout.id);
+  const timing = resolveWorkoutTiming(workout, native.pauses);
   const dayWindow = buildLocalDayReadWindow(toLocalDateKey(workout.startMs));
   const [heartRate, stepSamples, floorSamples] = await Promise.all([
     readSessionHeartRate({
@@ -58,6 +60,7 @@ export const readWorkoutImport = async (workout, { zoneModel } = {}) => {
 
   return buildWorkoutImport({
     workout,
+    native,
     timing,
     heartRate,
     counts: resolveWorkoutCounts(workout, { stepSamples, floorSamples }),
