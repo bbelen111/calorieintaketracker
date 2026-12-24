@@ -77,6 +77,7 @@ The master **Heart rate** switch (Settings → Profile & Health, profile scope, 
 - **`pendingDetails`** carries laps, telemetry, pauses and route on the draft until save, when the store writes them to `sessionDetails` (`docs/agents/storage-and-schemas.md`). The sanitizers never let it reach the session record.
 - **Native plugin `WorkoutDetails`** (`WorkoutDetailsPlugin.java` / `.swift`, one method `readWorkout({ workoutId })`) exists because the health plugin exposes no pauses, speed, power, elevation or routes. Android asks for its extra permissions once and uses Health Connect's per-workout consent for a route. iOS requests exactly the types it queries. It leaves out heart rate, steps and flights: the health plugin reads those, and asking here could make step sync look connected. Every missing or refused part is simply empty; an import never fails because of it.
 - **Many Android apps write no pause segments.** Their whole window then counts as active time.
+- **Re-checking stays in place:** `HealthWorkoutImportModal` keeps the current empty/error state mounted while reading again — only the action button shows a pending spinner (`Checking…` / `Trying…`, disabled so a second read cannot start) — and its `SmoothHeight` key follows the rendered state. A re-check that still finds nothing never flashes the full loading sheet; one that finds workouts (or errors) fades the new content in.
 
 ### Platform
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -134,6 +134,51 @@ describe('ImportWorkoutButton', () => {
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Check again' }));
     expect(await screen.findByText('Cycling')).toBeInTheDocument();
+  });
+
+  it('re-checks in place without swapping the empty state', async () => {
+    HealthMock.queryWorkouts.mockResolvedValueOnce({ workouts: [] });
+    await connectHeartRateSync();
+    let resolveCheck;
+    HealthMock.queryWorkouts
+      .mockReset()
+      .mockResolvedValueOnce({ workouts: [] })
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveCheck = resolve;
+          })
+      );
+    const user = await openImport();
+
+    const heading = await screen.findByRole('heading', {
+      name: /no workouts on/i,
+    });
+    // heading -> empty-state root -> SmoothHeight's keyed swap wrapper
+    const swapWrapper = heading.parentElement.parentElement;
+    await user.click(screen.getByRole('button', { name: 'Check again' }));
+
+    const checking = screen.getByRole('button', { name: 'Checking…' });
+    expect(checking).toBeDisabled();
+    expect(checking).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByText('Reading workouts…')).toBeNull();
+    expect(screen.getByRole('heading', { name: /no workouts on/i })).toBe(
+      heading
+    );
+    expect(heading.parentElement.parentElement).toBe(swapWrapper);
+
+    await user.click(checking);
+    expect(HealthMock.queryWorkouts).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      resolveCheck({ workouts: [] });
+    });
+    expect(
+      await screen.findByRole('button', { name: 'Check again' })
+    ).toBeEnabled();
+    expect(screen.getByRole('heading', { name: /no workouts on/i })).toBe(
+      heading
+    );
   });
 
   it('points to Settings while heart rate is switched off', async () => {

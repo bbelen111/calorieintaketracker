@@ -39,6 +39,24 @@ const formatClock = (epochMs) =>
     minute: '2-digit',
   });
 
+/** Inline pending action for the reloadable empty states (no sheet swap). */
+const ReloadAction = ({ pending, label, pendingLabel, onClick }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    disabled={pending}
+    aria-busy={pending ? 'true' : undefined}
+    className={`${EMPTY_STATE_ACTION_CLASS} disabled:cursor-not-allowed disabled:opacity-60`}
+  >
+    {pending ? (
+      <Loader2 size={16} aria-hidden="true" className="animate-spin" />
+    ) : (
+      <RefreshCw size={16} aria-hidden="true" />
+    )}
+    {pending ? pendingLabel : label}
+  </button>
+);
+
 /** Why the list cannot be read yet, and whether connecting would help. */
 const describeConnection = (trackingEnabled, sync) => {
   const source = getHealthSourceName();
@@ -107,6 +125,7 @@ export const HealthWorkoutImportModal = ({
     ? null
     : describeConnection(trackingEnabled, sync);
   const [state, setState] = useState({ status: 'loading', workouts: [] });
+  const [isChecking, setIsChecking] = useState(false);
   const [readingId, setReadingId] = useState(null);
   const [imported, setImported] = useState(null);
   const [readCount, setReadCount] = useState(0);
@@ -128,6 +147,7 @@ export const HealthWorkoutImportModal = ({
             ? { status: 'error', workouts: [] }
             : { status: 'ready', workouts }
         );
+        setIsChecking(false);
       }
     });
     return () => {
@@ -136,9 +156,24 @@ export const HealthWorkoutImportModal = ({
   }, [dateKey, isConnected, readCount]);
 
   const handleReload = () => {
-    setState({ status: 'loading', workouts: [] });
+    if (isChecking) return;
+    setIsChecking(true);
     setReadCount((count) => count + 1);
   };
+
+  // Every real content change gets its own key so SmoothHeight fades it in;
+  // an in-place re-check keeps the same key (no full empty-state flash).
+  const contentKey = connection
+    ? 'connect'
+    : imported
+      ? 'review'
+      : state.status === 'loading'
+        ? 'loading'
+        : state.status === 'error'
+          ? 'error'
+          : state.workouts.length > 0
+            ? 'list'
+            : 'empty';
 
   const handleSelect = async (workout) => {
     setReadingId(workout.id);
@@ -161,9 +196,7 @@ export const HealthWorkoutImportModal = ({
         {getHealthSourceName()} · {dayLabel}
       </p>
 
-      <SmoothHeight
-        swapKey={connection ? 'connect' : imported ? 'review' : 'list'}
-      >
+      <SmoothHeight swapKey={contentKey}>
         {connection ? (
           <ModalEmptyState
             icon={connection.icon}
@@ -194,14 +227,12 @@ export const HealthWorkoutImportModal = ({
                 title="Couldn't read workouts"
                 description={`Check the workout permission in ${getHealthSourceName()}, then try again.`}
               >
-                <button
-                  type="button"
+                <ReloadAction
+                  pending={isChecking}
+                  label="Try again"
+                  pendingLabel="Trying…"
                   onClick={handleReload}
-                  className={EMPTY_STATE_ACTION_CLASS}
-                >
-                  <RefreshCw size={16} aria-hidden="true" />
-                  Try again
-                </button>
+                />
               </ModalEmptyState>
             )}
             {state.status === 'ready' && state.workouts.length === 0 && (
@@ -210,14 +241,12 @@ export const HealthWorkoutImportModal = ({
                 title={`No workouts on ${dayLabel}`}
                 description="Just finished one? Sync your watch first, then check again."
               >
-                <button
-                  type="button"
+                <ReloadAction
+                  pending={isChecking}
+                  label="Check again"
+                  pendingLabel="Checking…"
                   onClick={handleReload}
-                  className={EMPTY_STATE_ACTION_CLASS}
-                >
-                  <RefreshCw size={16} aria-hidden="true" />
-                  Check again
-                </button>
+                />
               </ModalEmptyState>
             )}
 
