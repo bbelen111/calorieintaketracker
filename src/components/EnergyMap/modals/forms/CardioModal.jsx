@@ -1,19 +1,17 @@
 import React from 'react';
-import { Save, Star, ChevronsUpDown, Info } from 'lucide-react';
+import { Heart } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
-import { ModalShell } from '../../common/ModalShell';
 import { useAnimatedModal } from '../../../../hooks/useAnimatedModal';
 import { CardioTypeListModal } from '../lists/CardioTypeListModal';
 import { CustomCardioTypeModal } from './CustomCardioTypeModal';
 import { DurationPickerModal } from '../pickers/DurationPickerModal';
-import { HeartRatePickerModal } from '../pickers/HeartRatePickerModal';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
 import { resolveCardioPricing } from '../../../../utils/calculations/calculations';
 import { resolveCardioSessionEpoc } from '../../../../utils/calculations/epoc';
 import {
+  formatDurationLabel,
   formatTimeOfDay12Hour,
   normalizeTimeOfDay,
-  roundDurationHours,
 } from '../../../../utils/formatting/time';
 import { describeCardioTier } from '../../../../utils/formatting/burnTier';
 import { isStepBasedCardioType } from '../../../../utils/calculations/steps';
@@ -22,36 +20,24 @@ import {
   normalizeSessionHeartRate,
 } from '../../../../constants/health/heartRate';
 import { useShowHeartRateEffort } from '../../../../hooks/useShowHeartRateEffort';
-import {
-  applyManualHeartRate,
-  clearHeartRateFields,
-} from '../../../../utils/calculations/sessionHeartRate';
 import { getTodayDateKey } from '../../../../utils/data/dateKeys';
 import { formatDateLabel } from '../../../../utils/measurements/weight';
-import { SessionHeartRatePanel } from '../../common/SessionHeartRatePanel';
 import { ImportWorkoutButton } from '../../common/ImportWorkoutButton';
 import { CardioMetricFields } from '../../common/CardioMetricFields';
 import { SessionDetailsSection } from '../../common/SessionDetailsSection';
 import { SessionStepsCard } from '../../common/SessionStepsCard';
-import { SegmentedToggle } from '../../common/SegmentedToggle';
-import { SmoothHeight } from '../../common/SmoothHeight';
-import { useUnits } from '../../../../hooks/useUnits';
+import { SessionEffortSection } from '../../common/SessionEffortSection';
+import {
+  SessionFormSection,
+  SessionFormShell,
+  SessionPickerField,
+} from '../../common/SessionFormShell';
 import {
   applySessionTimingEdit,
   getSessionActiveMinutes,
   getSessionActiveSeconds,
   minutesToSeconds,
 } from '../../../../utils/sessions/sessionTiming';
-
-const EFFORT_TYPE_OPTIONS = [
-  { id: 'intensity', label: 'Intensity' },
-  { id: 'heartRate', label: 'Average Heart Rate' },
-];
-const INTENSITY_OPTIONS = [
-  { id: 'light', label: 'Light' },
-  { id: 'moderate', label: 'Moderate' },
-  { id: 'vigorous', label: 'Vigorous' },
-];
 
 export const CardioModal = ({
   isOpen,
@@ -74,7 +60,6 @@ export const CardioModal = ({
   mode = 'session',
   isEditing: isEditingProp,
 }) => {
-  const units = useUnits();
   const {
     cardioTypes: storeCardioTypes,
     customCardioTypes: storeCustomTypes,
@@ -170,14 +155,7 @@ export const CardioModal = ({
     usesHeartRate: effortType === 'heartRate',
     trackingEnabled: heartRateTracked,
   });
-  const intensityValue = session.intensity ?? 'moderate';
-  const heartRateValue =
-    session.averageHeartRate === '' || session.averageHeartRate == null
-      ? ''
-      : session.averageHeartRate;
   const sessionDurationMinutes = Math.round(getSessionActiveMinutes(session));
-  const sessionDurationHours = sessionDurationMinutes / 60;
-
   const normalizedStartTime = React.useMemo(
     () => normalizeTimeOfDay(session.startTime, '12:00'),
     [session.startTime]
@@ -187,22 +165,6 @@ export const CardioModal = ({
     () => formatTimeOfDay12Hour(normalizedStartTime, '12:00 PM'),
     [normalizedStartTime]
   );
-
-  const formattedSessionDuration = React.useMemo(() => {
-    if (!hasValidDuration) return '--';
-    if (sessionDurationMinutes < 60) {
-      return `${sessionDurationMinutes} min`;
-    }
-    const roundedHours = roundDurationHours(sessionDurationHours);
-    return `${roundedHours.toFixed(1)}hrs`;
-  }, [hasValidDuration, sessionDurationMinutes, sessionDurationHours]);
-
-  const formattedSessionDurationMinutes = React.useMemo(() => {
-    if (sessionDurationMinutes < 60) {
-      return null;
-    }
-    return `~${sessionDurationMinutes} min`;
-  }, [sessionDurationMinutes]);
 
   const {
     isOpen: isTypePickerOpen,
@@ -224,13 +186,6 @@ export const CardioModal = ({
     open: openDurationPicker,
     requestClose: requestDurationPickerClose,
     forceClose: forceDurationPickerClose,
-  } = useAnimatedModal(false);
-  const {
-    isOpen: isHeartRatePickerOpen,
-    isClosing: isHeartRatePickerClosing,
-    open: openHeartRatePicker,
-    requestClose: requestHeartRatePickerClose,
-    forceClose: forceHeartRatePickerClose,
   } = useAnimatedModal(false);
   const [customName, setCustomName] = React.useState('');
   const [customMetLight, setCustomMetLight] = React.useState('');
@@ -269,12 +224,10 @@ export const CardioModal = ({
       forceTypePickerClose();
       forceCustomModalClose();
       forceDurationPickerClose();
-      forceHeartRatePickerClose();
     }
   }, [
     forceCustomModalClose,
     forceDurationPickerClose,
-    forceHeartRatePickerClose,
     forceTypePickerClose,
     isOpen,
   ]);
@@ -312,53 +265,6 @@ export const CardioModal = ({
     },
     [handleDurationPickerChange, requestDurationPickerClose]
   );
-
-  const handleEffortTypeChange = (nextType) => {
-    if (nextType === effortType) {
-      return;
-    }
-
-    if (nextType === 'heartRate') {
-      onChange({
-        ...session,
-        effortType: 'heartRate',
-        averageHeartRate: session.averageHeartRate ?? '',
-      });
-      return;
-    }
-
-    onChange({
-      ...clearHeartRateFields(session),
-      effortType: 'intensity',
-      intensity: session.intensity ?? 'moderate',
-      averageHeartRate: '',
-    });
-  };
-
-  const handleIntensityChange = (nextIntensity) => {
-    if (nextIntensity === intensityValue) {
-      return;
-    }
-
-    onChange({ ...session, intensity: nextIntensity });
-  };
-
-  const handleHeartRatePickerSave = React.useCallback(
-    (bpm) => {
-      // A typed average replaces the wearable's (and its peak / zone time).
-      onChange(applyManualHeartRate(session, bpm));
-      requestHeartRatePickerClose();
-    },
-    [onChange, session, requestHeartRatePickerClose]
-  );
-
-  const formattedHeartRate = React.useMemo(() => {
-    const numeric = Number(heartRateValue);
-    if (heartRateValue === '' || !Number.isFinite(numeric) || numeric <= 0) {
-      return '--';
-    }
-    return `${numeric} bpm`;
-  }, [heartRateValue]);
 
   const handleOpenCustomCardioModal = () => {
     resetCustomState();
@@ -415,262 +321,96 @@ export const CardioModal = ({
 
   return (
     <>
-      <ModalShell
+      <SessionFormShell
         isOpen={isOpen}
         isClosing={isClosing}
-        contentClassName="p-6 max-w-md w-full"
         overlayClassName={overlayClassName}
+        icon={Heart}
+        iconClassName="text-accent-red"
+        title={headerTitle}
+        dateLabel={formattedSessionDate}
+        infoLabel="About cardio sessions"
+        onOpenInfo={onOpenInfo}
+        importAction={
+          isFavouriteMode ? null : (
+            <ImportWorkoutButton
+              kind="cardio"
+              session={session}
+              onChange={onChange}
+              dateKey={sessionDateKey}
+              cardioTypes={resolvedCardioTypes}
+              onNote={setImportNote}
+            />
+          )
+        }
+        importNote={importNote}
+        onOpenFavourites={showFavouritesButton ? onOpenFavourites : null}
+        estimate={{
+          calories: estimatedBurn,
+          epoc: epocEnabled ? estimatedEpoc : null,
+          basis: describeCardioTier(pricing),
+        }}
+        canSave={canSave}
+        saveLabel={saveLabel}
+        onCancel={onCancel}
+        onSave={onSave}
       >
-        <div className="flex flex-wrap items-center justify-between mb-4 gap-x-3 gap-y-2">
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <h3 className="text-foreground font-bold text-xl">
-                {headerTitle}
-              </h3>
-              <button
-                type="button"
-                onClick={() => onOpenInfo?.()}
-                aria-label="About cardio sessions"
-                className="p-1 rounded-md text-muted md:hover:text-foreground transition-all pressable-inline focus-ring"
-              >
-                <Info size={18} />
-              </button>
-            </div>
-            {isPastSessionDate && formattedSessionDate && (
-              <p className="text-xs font-medium text-accent-blue mt-0.5">
-                {formattedSessionDate}
-              </p>
-            )}
+        <SessionFormSection title="Cardio type">
+          <SessionPickerField
+            value={selectedCardio?.label ?? 'Select cardio type'}
+            detail={selectedMetSummary}
+            onClick={() => openTypePicker()}
+          />
+        </SessionFormSection>
+
+        <SessionFormSection title="Time">
+          <div className="grid grid-cols-2 gap-3">
+            <SessionPickerField
+              label="Start"
+              value={formattedStartTime12h}
+              onClick={onStartTimePickerClick}
+              ariaLabel="Open start time picker"
+            />
+            <SessionPickerField
+              label="Duration"
+              value={
+                hasValidDuration
+                  ? formatDurationLabel(sessionDurationMinutes / 60)
+                  : 'Not set'
+              }
+              isEmpty={!hasValidDuration}
+              onClick={openDurationPicker}
+              ariaLabel="Open duration picker"
+            />
           </div>
-          {/* Wraps under the title on narrow screens, staying side by side. */}
-          <div className="ml-auto flex items-center gap-2">
-            {!isFavouriteMode && (
-              <ImportWorkoutButton
-                kind="cardio"
-                session={session}
-                onChange={onChange}
-                dateKey={sessionDateKey}
-                cardioTypes={resolvedCardioTypes}
-                onNote={setImportNote}
-              />
-            )}
-            {showFavouritesButton && typeof onOpenFavourites === 'function' && (
-              <button
-                type="button"
-                onClick={onOpenFavourites}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-highlight px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-foreground transition-colors press-feedback focus-ring md:hover:border-accent-amber"
-              >
-                <Star size={14} />
-                Favourites
-              </button>
-            )}
-          </div>
-        </div>
-        {importNote && (
-          <p aria-live="polite" className="-mt-2 mb-3 text-xs text-muted">
-            {importNote}
-          </p>
+        </SessionFormSection>
+
+        <SessionEffortSection
+          session={session}
+          onChange={onChange}
+          dateKey={sessionDateKey}
+          allowHeartRate={showEffortChoice}
+          showHeartRatePanel={heartRateTracked}
+        />
+
+        {isStepBasedCardioType(session.type, selectedCardio) && (
+          <SessionStepsCard
+            session={session}
+            onChange={onChange}
+            cardioTypes={resolvedCardioTypes}
+            userData={pricingUserData}
+            allowManual={!isFavouriteMode}
+          />
         )}
 
-        <div className="space-y-4">
-          <div>
-            <label className="text-foreground text-sm block mb-2">
-              Cardio Type
-            </label>
-            <button
-              type="button"
-              onClick={() => openTypePicker()}
-              className="w-full px-3 py-2 rounded-lg border-2 bg-primary border-primary text-primary-foreground transition-all press-feedback focus-ring flex items-start justify-between gap-3"
-            >
-              <span className="flex min-w-0 flex-1 flex-col text-left">
-                <span className="font-semibold text-sm md:text-base truncate">
-                  {selectedCardio?.label ?? 'Select Cardio Type'}
-                </span>
-                <span
-                  className="text-[11px] md:text-xs opacity-90 truncate whitespace-nowrap leading-tight"
-                  title={selectedMetSummary}
-                >
-                  {selectedMetSummary}
-                </span>
-              </span>
-              <span className="text-[11px] opacity-75 whitespace-nowrap">
-                Tap to change
-              </span>
-            </button>
-          </div>
-
-          <div>
-            <label className="text-foreground text-sm block mb-2">
-              Start Time
-            </label>
-            <button
-              type="button"
-              onClick={onStartTimePickerClick}
-              className="w-full bg-surface-highlight text-foreground px-4 py-3 rounded-lg border border-border transition-all text-left focus-ring md:hover:border-muted/50 flex items-center justify-between gap-3 pressable-inline"
-              aria-label="Open start time picker"
-            >
-              <span className="font-medium text-base">
-                <span className="text-foreground">{formattedStartTime12h}</span>
-                <span className="text-foreground/70">
-                  {' '}
-                  ({normalizedStartTime})
-                </span>
-              </span>
-              <ChevronsUpDown size={16} className="text-muted shrink-0" />
-            </button>
-            <p className="text-xs text-muted mt-2">
-              Used to place post-session carryover accurately across date
-              boundaries.
-            </p>
-          </div>
-
-          <div>
-            <label className="text-foreground text-sm block mb-2">
-              Duration (minutes)
-            </label>
-            <button
-              onClick={openDurationPicker}
-              type="button"
-              className="w-full px-3 py-2 rounded-lg border-2 bg-primary border-primary text-primary-foreground transition-all active:scale-[0.98] flex items-center justify-between focus-ring press-feedback"
-            >
-              <div className="flex items-baseline gap-x-2">
-                <span className="font-semibold text-sm md:text-base">
-                  {formattedSessionDuration}
-                </span>
-                {formattedSessionDurationMinutes && (
-                  <span className="text-xs opacity-90">
-                    {formattedSessionDurationMinutes}
-                  </span>
-                )}
-              </div>
-              <span className="text-[11px] opacity-75">Tap to change</span>
-            </button>
-          </div>
-
-          {showEffortChoice && (
-            <div>
-              <label className="text-foreground text-sm block mb-2">
-                Effort Tracking
-              </label>
-              <SegmentedToggle
-                ariaLabel="Effort tracking"
-                options={EFFORT_TYPE_OPTIONS}
-                value={effortType}
-                onChange={handleEffortTypeChange}
-              />
-              <p className="text-xs text-muted mt-2">
-                Use heart rate for wearable-based estimates or intensity for
-                quick selections.
-              </p>
-            </div>
-          )}
-
-          <SmoothHeight swapKey={effortType}>
-            {effortType === 'intensity' ? (
-              <div>
-                <label className="text-foreground text-sm block mb-2">
-                  Intensity
-                </label>
-                <SegmentedToggle
-                  ariaLabel="Intensity"
-                  options={INTENSITY_OPTIONS}
-                  value={intensityValue}
-                  onChange={handleIntensityChange}
-                />
-                <p className="text-xs text-muted mt-2">
-                  Pick the perceived exertion level that best matches the
-                  session.
-                </p>
-              </div>
-            ) : (
-              <div>
-                <label className="text-foreground text-sm block mb-2">
-                  Average Heart Rate (bpm)
-                </label>
-                <button
-                  onClick={openHeartRatePicker}
-                  type="button"
-                  className="w-full px-3 py-2 rounded-lg border-2 bg-primary border-primary text-primary-foreground transition-all active:scale-[0.98] flex items-center justify-between focus-ring press-feedback"
-                >
-                  <span className="font-semibold text-sm md:text-base">
-                    {formattedHeartRate}
-                  </span>
-                  <span className="text-[11px] opacity-75">Tap to change</span>
-                </button>
-                <p className="text-xs text-muted mt-2">
-                  Select the average beats per minute recorded during this
-                  session.
-                </p>
-                {heartRateTracked && (
-                  <SessionHeartRatePanel
-                    session={session}
-                    dateKey={sessionDateKey}
-                  />
-                )}
-              </div>
-            )}
-          </SmoothHeight>
-
-          {isStepBasedCardioType(session.type, selectedCardio) && (
-            <SessionStepsCard
-              session={session}
-              onChange={onChange}
-              cardioTypes={resolvedCardioTypes}
-              userData={pricingUserData}
-              allowManual={!isFavouriteMode}
-            />
-          )}
-
-          <SessionDetailsSection session={session} onChange={onChange}>
-            <CardioMetricFields
-              session={session}
-              onChange={onChange}
-              cardioType={selectedCardio}
-            />
-          </SessionDetailsSection>
-
-          <div className="bg-surface-highlight rounded-lg p-3">
-            <p className="text-foreground/80 text-xs text-center mb-1">
-              Estimated Burn:
-            </p>
-            <p className="text-foreground font-bold text-xl text-center">
-              ~{units.energy.value(estimatedBurn, { grouping: false })}{' '}
-              {units.energy.longUnit}
-            </p>
-            <p className="text-muted text-xs text-center mt-1">
-              {describeCardioTier(pricing)}
-            </p>
-            {epocEnabled && (
-              <p className="text-muted text-xs text-center mt-1">
-                +~{units.energy.value(estimatedEpoc, { grouping: false })} EPOC
-              </p>
-            )}
-          </div>
-        </div>
-
-        <div className="flex gap-3 mt-6">
-          <button
-            onClick={onCancel}
-            type="button"
-            className="flex-1 bg-surface-highlight text-foreground px-4 py-2 rounded-lg transition-all press-feedback focus-ring md:hover:bg-surface"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={onSave}
-            type="button"
-            disabled={!canSave}
-            className={`flex-1 text-primary-foreground px-4 py-2 rounded-lg transition-all flex items-center justify-center gap-2 focus-ring press-feedback ${
-              canSave
-                ? 'bg-primary md:hover:brightness-110'
-                : 'bg-primary/60 cursor-not-allowed opacity-70'
-            }`}
-          >
-            <Save size={20} />
-            {saveLabel}
-          </button>
-        </div>
-      </ModalShell>
+        <SessionDetailsSection session={session} onChange={onChange}>
+          <CardioMetricFields
+            session={session}
+            onChange={onChange}
+            cardioType={selectedCardio}
+          />
+        </SessionDetailsSection>
+      </SessionFormShell>
 
       <DurationPickerModal
         isOpen={isDurationPickerOpen}
@@ -708,14 +448,6 @@ export const CardioModal = ({
         onCancel={handleCustomCardioCancel}
         onSave={handleCustomCardioSave}
         canSave={customModalCanSave}
-      />
-
-      <HeartRatePickerModal
-        isOpen={isHeartRatePickerOpen}
-        isClosing={isHeartRatePickerClosing}
-        value={heartRateValue}
-        onCancel={requestHeartRatePickerClose}
-        onSave={handleHeartRatePickerSave}
       />
     </>
   );

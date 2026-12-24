@@ -126,6 +126,24 @@ describe.each([
     ).toBeInTheDocument();
   });
 
+  it('shows a dash instead of a zero burn while the heart rate is missing', () => {
+    const session = {
+      date: '2026-03-10',
+      type: name === 'CardioModal' ? 'treadmill_run' : 'trainingtype_1',
+      startTime: '07:00',
+      activeDurationSeconds: 1800,
+      effortType: 'heartRate',
+      averageHeartRate: '',
+    };
+    renderForm({ session });
+
+    const footer =
+      screen.getByText('Estimated burn').parentElement.parentElement;
+    expect(footer).toHaveTextContent('–');
+    expect(footer).not.toHaveTextContent(/~|EPOC/);
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
   describe('with heart rate tracking off', () => {
     const intensitySession = {
       date: '2026-03-10',
@@ -146,9 +164,13 @@ describe.each([
       await connectHeartRateSync();
       renderForm({ session: intensitySession });
 
-      expect(screen.queryByText('Effort Tracking')).toBeNull();
-      expect(screen.queryByText('Average Heart Rate')).toBeNull();
-      expect(screen.getByText('Intensity')).toBeInTheDocument();
+      expect(
+        screen.queryByRole('group', { name: 'Effort tracking' })
+      ).toBeNull();
+      expect(screen.queryByText('Average heart rate')).toBeNull();
+      expect(
+        screen.getByRole('group', { name: 'Intensity level' })
+      ).toBeInTheDocument();
       expect(
         screen.queryByRole('button', { name: 'Import workout from watch' })
       ).toBeNull();
@@ -156,7 +178,9 @@ describe.each([
 
     it('keeps the choice for a session that already uses heart rate', () => {
       const { rerender } = renderForm();
-      expect(screen.getByText('Effort Tracking')).toBeInTheDocument();
+      expect(
+        screen.getByRole('group', { name: 'Effort tracking' })
+      ).toBeInTheDocument();
       expect(screen.getByText('150 bpm')).toBeInTheDocument();
 
       // Switching to intensity can still be undone while the form is open.
@@ -172,7 +196,9 @@ describe.each([
           onSave={noop}
         />
       );
-      expect(screen.getByText('Effort Tracking')).toBeInTheDocument();
+      expect(
+        screen.getByRole('group', { name: 'Effort tracking' })
+      ).toBeInTheDocument();
     });
   });
 

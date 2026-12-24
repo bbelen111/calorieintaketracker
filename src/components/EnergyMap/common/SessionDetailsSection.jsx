@@ -39,7 +39,7 @@ export const SessionDetailsSection = ({ session, onChange, children }) => {
           <div>
             <label
               htmlFor={`${id}-title`}
-              className="text-foreground text-sm block mb-2"
+              className="mb-1.5 block text-xs text-muted"
             >
               Title
             </label>
@@ -57,7 +57,7 @@ export const SessionDetailsSection = ({ session, onChange, children }) => {
           <div>
             <label
               htmlFor={`${id}-notes`}
-              className="text-foreground text-sm block mb-2"
+              className="mb-1.5 block text-xs text-muted"
             >
               Notes
             </label>

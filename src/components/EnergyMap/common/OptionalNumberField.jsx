@@ -41,7 +41,7 @@ export const OptionalNumberField = ({
 
   return (
     <div>
-      <label htmlFor={id} className="text-foreground text-sm block mb-2">
+      <label htmlFor={id} className="mb-1.5 block text-xs text-muted">
         {label}
       </label>
       <div className="relative">

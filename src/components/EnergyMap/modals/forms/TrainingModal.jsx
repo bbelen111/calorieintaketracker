@@ -1,11 +1,9 @@
-import React, { useCallback, useEffect, useMemo } from 'react';
-import { Save, Star, ChevronsUpDown, Info } from 'lucide-react';
-import { ModalShell } from '../../common/ModalShell';
+import React, { useEffect, useMemo } from 'react';
+import { Dumbbell } from 'lucide-react';
 import {
   formatTimeOfDay12Hour,
   formatDurationLabel,
   normalizeTimeOfDay,
-  roundDurationHours,
 } from '../../../../utils/formatting/time';
 import {
   resolveTrainingMassFactor,
@@ -17,7 +15,6 @@ import { resolveTrainingSessionEpoc } from '../../../../utils/calculations/epoc'
 import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
 import { useAnimatedModal } from '../../../../hooks/useAnimatedModal';
-import { HeartRatePickerModal } from '../pickers/HeartRatePickerModal';
 import { TrainingTypeListModal } from '../lists/TrainingTypeListModal';
 import { TrainingTypeEditorModal } from './TrainingTypeEditorModal';
 import { getDefaultEnergyMapData } from '../../../../utils/data/storage';
@@ -26,34 +23,23 @@ import {
   normalizeSessionHeartRate,
 } from '../../../../constants/health/heartRate';
 import { useShowHeartRateEffort } from '../../../../hooks/useShowHeartRateEffort';
-import {
-  applyManualHeartRate,
-  clearHeartRateFields,
-} from '../../../../utils/calculations/sessionHeartRate';
 import { getTodayDateKey } from '../../../../utils/data/dateKeys';
 import { formatDateLabel } from '../../../../utils/measurements/weight';
-import { SessionHeartRatePanel } from '../../common/SessionHeartRatePanel';
 import { ImportWorkoutButton } from '../../common/ImportWorkoutButton';
 import { SessionDetailsSection } from '../../common/SessionDetailsSection';
 import { BodyRegionChips, RpeField } from '../../common/TrainingEffortFields';
-import { SegmentedToggle } from '../../common/SegmentedToggle';
-import { SmoothHeight } from '../../common/SmoothHeight';
+import { SessionEffortSection } from '../../common/SessionEffortSection';
+import {
+  SessionFormSection,
+  SessionFormShell,
+  SessionPickerField,
+} from '../../common/SessionFormShell';
 import { useUnits } from '../../../../hooks/useUnits';
 import { getSessionActiveHours } from '../../../../utils/sessions/sessionTiming';
 
 const DEFAULT_TRAINING_TYPE_CATALOG =
   getDefaultEnergyMapData().trainingType ?? {};
 const FALLBACK_TRAINING_TYPE = 'trainingtype_1';
-const EFFORT_TYPE_OPTIONS = [
-  { id: 'intensity', label: 'Intensity' },
-  { id: 'heartRate', label: 'Average Heart Rate' },
-];
-const INTENSITY_OPTIONS = [
-  { id: 'light', label: 'Light' },
-  { id: 'moderate', label: 'Moderate' },
-  { id: 'vigorous', label: 'Vigorous' },
-];
-
 export const TrainingModal = ({
   isOpen,
   isClosing,
@@ -201,7 +187,6 @@ export const TrainingModal = ({
     () => formatTimeOfDay12Hour(normalizedStartTime, '12:00 PM'),
     [normalizedStartTime]
   );
-  const roundedDuration = roundDurationHours(durationHours);
 
   const hasValidDuration = durationHours > 0;
   const hasValidHeartRate =
@@ -236,13 +221,6 @@ export const TrainingModal = ({
     requestClose: requestCustomModalClose,
     forceClose: forceCustomModalClose,
   } = useAnimatedModal(false);
-  const {
-    isOpen: isHeartRatePickerOpen,
-    isClosing: isHeartRatePickerClosing,
-    open: openHeartRatePicker,
-    requestClose: requestHeartRatePickerClose,
-    forceClose: forceHeartRatePickerClose,
-  } = useAnimatedModal(false);
   const [customName, setCustomName] = React.useState('');
   const [customCalories, setCustomCalories] = React.useState('');
   const resetCustomState = React.useCallback(() => {
@@ -254,14 +232,8 @@ export const TrainingModal = ({
     if (!isOpen) {
       forceTypePickerClose();
       forceCustomModalClose();
-      forceHeartRatePickerClose();
     }
-  }, [
-    forceCustomModalClose,
-    forceHeartRatePickerClose,
-    forceTypePickerClose,
-    isOpen,
-  ]);
+  }, [forceCustomModalClose, forceTypePickerClose, isOpen]);
 
   useEffect(() => {
     if (!isCustomModalOpen && !isCustomModalClosing) {
@@ -277,35 +249,6 @@ export const TrainingModal = ({
     requestTypePickerClose();
   };
 
-  const handleEffortTypeChange = (nextType) => {
-    if (nextType === effortType) {
-      return;
-    }
-
-    if (nextType === 'heartRate') {
-      onChange({
-        ...session,
-        effortType: 'heartRate',
-        averageHeartRate: session?.averageHeartRate ?? '',
-      });
-      return;
-    }
-
-    onChange({
-      ...clearHeartRateFields(session),
-      effortType: 'intensity',
-      intensity: session?.intensity ?? 'moderate',
-      averageHeartRate: '',
-    });
-  };
-
-  const handleIntensityChange = (nextIntensity) => {
-    // Picking a level replaces the RPE that was standing in for it.
-    const next = { ...session, intensity: nextIntensity };
-    delete next.rpe;
-    onChange(next);
-  };
-
   const handleBodyRegionChange = (bodyRegion) => {
     const next = { ...session, bodyRegion };
     if (!bodyRegion) {
@@ -313,22 +256,6 @@ export const TrainingModal = ({
     }
     onChange(next);
   };
-
-  const handleHeartRatePickerSave = useCallback(
-    (bpm) => {
-      onChange(applyManualHeartRate(session, bpm));
-      requestHeartRatePickerClose();
-    },
-    [onChange, requestHeartRatePickerClose, session]
-  );
-
-  const formattedHeartRate = useMemo(() => {
-    const numeric = Number(heartRateValue);
-    if (heartRateValue === '' || !Number.isFinite(numeric) || numeric <= 0) {
-      return '--';
-    }
-    return `${numeric} bpm`;
-  }, [heartRateValue]);
 
   const handleOpenCustomTrainingModal = () => {
     resetCustomState();
@@ -375,249 +302,85 @@ export const TrainingModal = ({
 
   return (
     <>
-      <ModalShell
+      <SessionFormShell
         isOpen={isOpen}
         isClosing={isClosing}
-        contentClassName="p-6 w-full max-w-md"
         overlayClassName={overlayClassName}
+        icon={Dumbbell}
+        iconClassName="text-accent-blue"
+        title={headerTitle}
+        dateLabel={formattedSessionDate}
+        infoLabel="About training sessions"
+        onOpenInfo={onOpenInfo}
+        importAction={
+          isFavouriteMode ? null : (
+            <ImportWorkoutButton
+              kind="training"
+              session={session}
+              onChange={onChange}
+              dateKey={sessionDateKey}
+              onNote={setImportNote}
+            />
+          )
+        }
+        importNote={importNote}
+        onOpenFavourites={showFavouritesButton ? onOpenFavourites : null}
+        estimate={{
+          calories: estimatedBurn,
+          epoc: epocEnabled ? estimatedEpoc : null,
+          basis: describeTrainingTier(pricing),
+        }}
+        canSave={canSave}
+        saveLabel={saveLabel}
+        onCancel={onCancel}
+        onSave={onSave}
       >
-        <div className="flex flex-wrap items-center justify-between mb-4 gap-x-3 gap-y-2">
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <h3 className="text-foreground font-bold text-xl">
-                {headerTitle}
-              </h3>
-              <button
-                type="button"
-                onClick={() => onOpenInfo?.()}
-                aria-label="About training sessions"
-                className="p-1 rounded-md text-muted md:hover:text-foreground transition-all pressable-inline focus-ring"
-              >
-                <Info size={18} />
-              </button>
-            </div>
-            {isPastSessionDate && formattedSessionDate && (
-              <p className="text-xs font-medium text-accent-blue mt-0.5">
-                {formattedSessionDate}
-              </p>
-            )}
-          </div>
-          {/* Wraps under the title on narrow screens, staying side by side. */}
-          <div className="ml-auto flex items-center gap-2">
-            {!isFavouriteMode && (
-              <ImportWorkoutButton
-                kind="training"
-                session={session}
-                onChange={onChange}
-                dateKey={sessionDateKey}
-                onNote={setImportNote}
-              />
-            )}
-            {showFavouritesButton && typeof onOpenFavourites === 'function' && (
-              <button
-                type="button"
-                onClick={onOpenFavourites}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-highlight px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-foreground transition-colors press-feedback focus-ring md:hover:border-accent-amber"
-              >
-                <Star size={14} />
-                Favourites
-              </button>
-            )}
-          </div>
-        </div>
-        {importNote && (
-          <p aria-live="polite" className="-mt-2 mb-3 text-xs text-muted">
-            {importNote}
-          </p>
-        )}
+        <SessionFormSection title="Training type">
+          <SessionPickerField
+            value={selectedTraining?.label ?? 'Select training type'}
+            detail={selectedCaloriesSummary}
+            onClick={() => openTypePicker()}
+          />
+        </SessionFormSection>
 
-        <div className="space-y-4">
-          <div>
-            <label className="text-foreground text-sm block mb-2">
-              Training Type
-            </label>
-            <button
-              type="button"
-              onClick={() => openTypePicker()}
-              className="w-full px-3 py-2 rounded-lg border-2 bg-primary border-primary text-primary-foreground transition-all press-feedback focus-ring flex items-start justify-between gap-3"
-            >
-              <span className="flex min-w-0 flex-1 flex-col text-left">
-                <span className="font-semibold text-sm md:text-base truncate">
-                  {selectedTraining?.label ?? 'Select Training Type'}
-                </span>
-                <span
-                  className="text-[11px] md:text-xs opacity-90 truncate whitespace-nowrap leading-tight"
-                  title={selectedCaloriesSummary}
-                >
-                  {selectedCaloriesSummary}
-                </span>
-              </span>
-              <span className="text-[11px] opacity-75 whitespace-nowrap">
-                Tap to change
-              </span>
-            </button>
-          </div>
-
-          <div>
-            <label className="text-foreground text-sm block mb-2">
-              Start Time
-            </label>
-            <button
-              type="button"
+        <SessionFormSection title="Time">
+          <div className="grid grid-cols-2 gap-3">
+            <SessionPickerField
+              label="Start"
+              value={formattedStartTime12h}
               onClick={onStartTimePickerClick}
-              className="w-full bg-surface-highlight text-foreground px-4 py-3 rounded-lg border border-border transition-all text-left focus-ring md:hover:border-muted/50 flex items-center justify-between gap-3 pressable-inline"
-              aria-label="Open start time picker"
-            >
-              <span className="font-medium text-base">
-                <span className="text-foreground">{formattedStartTime12h}</span>
-                <span className="text-foreground/70">
-                  {' '}
-                  ({normalizedStartTime})
-                </span>
-              </span>
-              <ChevronsUpDown size={16} className="text-muted shrink-0" />
-            </button>
-            <p className="text-xs text-muted mt-2">
-              Used to split post-workout carryover across day boundaries.
-            </p>
-          </div>
-
-          <div>
-            <label className="text-foreground text-sm block mb-2">
-              Training Duration (hours)
-            </label>
-            <button
+              ariaLabel="Open start time picker"
+            />
+            <SessionPickerField
+              label="Duration"
+              value={hasValidDuration ? formattedDuration : 'Not set'}
+              isEmpty={!hasValidDuration}
               onClick={onDurationClick}
-              type="button"
-              className="w-full px-3 py-2 rounded-lg border-2 bg-primary border-primary text-primary-foreground transition-all active:scale-[0.98] flex items-center justify-between focus-ring press-feedback"
-            >
-              <div className="flex items-baseline gap-x-2">
-                <span className="font-semibold text-sm md:text-base">
-                  {formattedDuration}
-                </span>
-                <span className="text-xs opacity-90">
-                  ~{roundedDuration.toFixed(2)} hours
-                </span>
-              </div>
-              <span className="text-[11px] opacity-75">Tap to change</span>
-            </button>
+              ariaLabel="Open duration picker"
+            />
           </div>
-          {showEffortChoice && (
-            <div>
-              <label className="text-foreground text-sm block mb-2">
-                Effort Tracking
-              </label>
-              <SegmentedToggle
-                ariaLabel="Effort tracking"
-                options={EFFORT_TYPE_OPTIONS}
-                value={effortType}
-                onChange={handleEffortTypeChange}
-              />
-              <p className="text-xs text-muted mt-2">
-                Use heart rate for wearable-based estimates or intensity for
-                quick selections.
-              </p>
-            </div>
-          )}
+        </SessionFormSection>
 
-          <SmoothHeight swapKey={effortType}>
-            {effortType === 'intensity' ? (
-              <div className="space-y-4">
-                <div>
-                  <label className="text-foreground text-sm block mb-2">
-                    Intensity
-                  </label>
-                  <SegmentedToggle
-                    ariaLabel="Intensity"
-                    options={INTENSITY_OPTIONS}
-                    value={intensityValue}
-                    onChange={handleIntensityChange}
-                  />
-                  <p className="text-xs text-muted mt-2">
-                    Pick the perceived exertion level that best matches the
-                    session.
-                  </p>
-                </div>
-                <RpeField session={session} onChange={onChange} />
-              </div>
-            ) : (
-              <div>
-                <label className="text-foreground text-sm block mb-2">
-                  Average Heart Rate (bpm)
-                </label>
-                <button
-                  onClick={openHeartRatePicker}
-                  type="button"
-                  className="w-full px-3 py-2 rounded-lg border-2 bg-primary border-primary text-primary-foreground transition-all active:scale-[0.98] flex items-center justify-between focus-ring press-feedback"
-                >
-                  <span className="font-semibold text-sm md:text-base">
-                    {formattedHeartRate}
-                  </span>
-                  <span className="text-[11px] opacity-75">Tap to change</span>
-                </button>
-                <p className="text-xs text-muted mt-2">
-                  Heart rate sets how hard you worked; your training type sets
-                  the base {units.energy.unit} per hour.
-                </p>
-                {heartRateTracked && (
-                  <SessionHeartRatePanel
-                    session={session}
-                    dateKey={sessionDateKey}
-                  />
-                )}
-              </div>
-            )}
-          </SmoothHeight>
+        <SessionEffortSection
+          session={session ?? {}}
+          onChange={onChange}
+          dateKey={sessionDateKey}
+          allowHeartRate={showEffortChoice}
+          showHeartRatePanel={heartRateTracked}
+          heartRateHint={`Heart rate sets how hard you worked; your training type sets the base ${units.energy.unit} per hour.`}
+        >
+          <RpeField session={session} onChange={onChange} />
+        </SessionEffortSection>
 
+        <SessionFormSection title="Body region" optional>
           <BodyRegionChips
             value={session?.bodyRegion}
             onChange={handleBodyRegionChange}
           />
+        </SessionFormSection>
 
-          <SessionDetailsSection session={session ?? {}} onChange={onChange} />
-
-          <div className="bg-surface-highlight rounded-lg p-3">
-            <p className="text-foreground/80 text-xs text-center mb-1">
-              Estimated Burn:
-            </p>
-            <p className="text-foreground font-bold text-xl text-center">
-              ~{units.energy.value(estimatedBurn, { grouping: false })}{' '}
-              {units.energy.longUnit}
-            </p>
-            <p className="text-muted text-xs text-center mt-1">
-              {describeTrainingTier(pricing)}
-            </p>
-            {epocEnabled && (
-              <p className="text-muted text-xs text-center mt-1">
-                +~{units.energy.value(estimatedEpoc, { grouping: false })} EPOC
-              </p>
-            )}
-          </div>
-        </div>
-
-        <div className="flex gap-3 mt-6">
-          <button
-            onClick={onCancel}
-            type="button"
-            className="flex-1 bg-surface-highlight active:bg-surface-highlight/80 text-foreground px-6 py-3 rounded-lg transition-all active:scale-95 font-medium focus-ring press-feedback"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={onSave}
-            type="button"
-            disabled={!canSave}
-            className={`flex-1 text-primary-foreground px-6 py-3 rounded-lg flex items-center justify-center gap-2 transition-all active:scale-95 font-medium focus-ring press-feedback ${
-              canSave
-                ? 'bg-primary active:brightness-110'
-                : 'bg-primary/60 cursor-not-allowed opacity-70'
-            }`}
-          >
-            <Save size={20} />
-            {saveLabel}
-          </button>
-        </div>
-      </ModalShell>
+        <SessionDetailsSection session={session ?? {}} onChange={onChange} />
+      </SessionFormShell>
 
       <TrainingTypeListModal
         isOpen={isTypePickerOpen}
@@ -641,14 +404,6 @@ export const TrainingModal = ({
         onCancel={handleCustomTrainingCancel}
         onSave={handleCustomTrainingSave}
         canSave={customModalCanSave}
-      />
-
-      <HeartRatePickerModal
-        isOpen={isHeartRatePickerOpen}
-        isClosing={isHeartRatePickerClosing}
-        value={heartRateValue}
-        onCancel={requestHeartRatePickerClose}
-        onSave={handleHeartRatePickerSave}
       />
     </>
   );

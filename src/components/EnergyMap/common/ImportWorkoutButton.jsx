@@ -12,6 +12,7 @@ import { HealthConnectStatus } from '../../../constants/health/healthSources';
 import { isHeartRateTrackingEnabled } from '../../../constants/health/heartRate';
 import { useHeartRateSyncState } from '../../../services/heartRateSync';
 import { readWorkoutImport } from '../../../services/workoutImport';
+import { SESSION_FORM_ACTION_CLASS } from './SessionFormShell';
 import { HealthWorkoutImportModal } from '../modals/lists/HealthWorkoutImportModal';
 
 const MODAL_CLOSE_DELAY = 180;
@@ -93,7 +94,7 @@ export const ImportWorkoutButton = ({
         type="button"
         onClick={openList}
         aria-label="Import workout from watch"
-        className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-highlight px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-foreground transition-colors press-feedback focus-ring md:hover:border-accent-blue"
+        className={SESSION_FORM_ACTION_CLASS}
       >
         <Download size={14} />
         Import

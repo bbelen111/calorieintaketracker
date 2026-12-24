@@ -126,6 +126,13 @@ useEffect(() => {
 }, [myModal.isClosing]);
 ```
 
+### Session Forms (`CardioModal` / `TrainingModal`)
+
+Both forms are built from the same pieces, so change the shared piece and not one form:
+
+- `common/SessionFormShell.jsx`: the frame. Pinned header (icon, title, `(i)`, Import | Favourites), one scrolling body, and a pinned footer with the live burn estimate above Cancel | Save. Without an estimate the footer shows a dash, never `~0`. It also exports `SessionFormSection` (titled group) and `SessionPickerField` (a field that opens a picker).
+- `common/SessionEffortSection.jsx`: intensity level or average heart rate, with its own `HeartRatePickerModal`. Its `children` share the intensity mode (training puts RPE there). Picking a level clears `rpe`.
+
 ### Nested Modal Timing
 
 For nested modal stacks, explicitly pass `MODAL_CLOSE_DELAY` for consistency with parent close timing:
