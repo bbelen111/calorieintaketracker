@@ -27,7 +27,7 @@ const SINGLE_WORKOUT_FIELDS = [
 ];
 
 export const createSessionId = (prefix, nowMs = Date.now()) =>
-  `${prefix}_${nowMs}_${Math.random().toString(36).slice(2, 8)}`;
+  `${prefix}_${nowMs}_${globalThis.crypto.getRandomValues(new Uint32Array(1))[0].toString(36)}`;
 
 /**
  * An edited session REPLACES the stored one, so a field the user cleared stays
