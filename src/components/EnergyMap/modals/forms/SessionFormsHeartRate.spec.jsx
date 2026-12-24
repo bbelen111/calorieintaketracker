@@ -204,6 +204,20 @@ describe.each([
     ).toBeNull();
   });
 
+  it('says "Quick" when adding, but not when editing a saved session', () => {
+    const kind = name === 'QuickCardioModal' ? 'Cardio' : 'Training';
+    const { unmount } = renderForm();
+    expect(
+      screen.getByRole('heading', { name: `Add Quick ${kind}` })
+    ).toBeInTheDocument();
+    unmount();
+
+    renderForm({ isEditing: true });
+    expect(
+      screen.getByRole('heading', { name: `Edit ${kind} Session` })
+    ).toBeInTheDocument();
+  });
+
   it('renders an info button beside the session header title and opens info on click', async () => {
     const user = userEvent.setup();
     const onOpenInfo = vi.fn();

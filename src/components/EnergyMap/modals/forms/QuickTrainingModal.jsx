@@ -108,7 +108,7 @@ export const QuickTrainingModal = ({
   const headerTitle = isFavouriteMode
     ? 'Quick Training Favourite'
     : isEditing
-      ? 'Edit Quick Training'
+      ? 'Edit Training Session'
       : 'Add Quick Training';
   const saveLabel = isFavouriteMode ? 'Save Favourite' : 'Save';
   const overlayClassName = isFavouriteMode ? 'z-80' : '';

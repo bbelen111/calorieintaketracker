@@ -84,7 +84,7 @@ export const QuickCardioModal = ({
   const headerTitle = isFavouriteMode
     ? 'Quick Cardio Favourite'
     : isEditing
-      ? 'Edit Quick Cardio'
+      ? 'Edit Cardio Session'
       : 'Add Quick Cardio';
   const saveLabel = isFavouriteMode ? 'Save Favourite' : 'Save';
   const overlayClassName = isFavouriteMode ? 'z-80' : '';
