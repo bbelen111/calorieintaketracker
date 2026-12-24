@@ -241,11 +241,11 @@ Two units are in play and both are deliberate. The rem roles resolve against a r
 
 ## Layout
 
-The shell is fixed and app-shaped, not document-shaped: `min-h-screen p-4 md:p-6` on the `app-backdrop`, with content in a `max-w-6xl` column and each screen stacked at `space-y-6` with `pb-10` for breathing room above the floating bar.
+The shell is fixed and app-shaped, not document-shaped: `min-h-screen p-4 md:p-6` on the `app-backdrop`, with content in a `max-w-6xl` column and each screen stacked at `space-y-5` with `pb-10` for breathing room above the floating bar.
 
 **Five screens, one gesture.** Logbook → Tracker → Home (default) → Activity → Insights sit in a looping horizontal carousel. All five render once; the viewport is full-bleed (`-mx-4 md:-mx-6`) and each slide is `calc(100% - 32px)` wide, so 16px of the neighbouring screen peeks in at each edge and the slide's inner `px-2` (6.75px) puts real card content into that sliver. Nothing else in the layout is full-bleed.
 
-**Cards carry the rhythm.** A screen card is `bg-surface rounded-2xl p-6 border border-border shadow-lg` (hero cards step up to `p-6 md:p-8`); rows and tiles inside it are `bg-surface-highlight/50 rounded-lg|xl border-border/50 p-3 md:p-4`. Gaps are `gap-3` inside a card, `space-y-6` between cards, `space-y-2` in a settings stack.
+**Cards carry the rhythm.** A screen card is `bg-surface rounded-2xl p-6 border border-border shadow-lg` (hero cards step up to `p-6 md:p-8`); rows and tiles inside it are `bg-surface-highlight/50 rounded-lg|xl border-border/50 p-3 md:p-4`. Gaps are `gap-3` inside a card, `space-y-5` between cards, `space-y-2` in a settings stack.
 
 **The floating bar has hard numbers.** 54px tall, fully rounded, 40px side insets plus `--sal`/`--sar`, a 36px bottom lift plus `--sab`, and a 384px maximum width so a wide viewport gets a narrower pill rather than a stretched one. Content clearance is derived from those constants (`102px` = 36 + 54 + 12), so the screen padding and the bar can never drift. Drag-linked chrome (the active circle, the swipe dots, the coach mark) is measured in inline px for the same reason — the root font is rem-based.
 

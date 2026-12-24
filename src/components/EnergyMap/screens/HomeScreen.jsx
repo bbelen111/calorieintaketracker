@@ -829,7 +829,7 @@ export const HomeScreen = memo(function HomeScreen({
   );
 
   return (
-    <div className="space-y-6 pb-10">
+    <div className="space-y-5 pb-10">
       <GoalPlanCard
         selectedGoal={selectedGoal}
         goalConfig={goalConfig}

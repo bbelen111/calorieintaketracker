@@ -235,7 +235,7 @@ export const ActivityHubView = memo(function ActivityHubView({
   }, [historyGroups, resolveSessionItem, showAllHistory, usesLazyResolution]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Header card */}
       <div className="bg-surface rounded-2xl p-6 border border-border shadow-lg">
         <div className="flex items-center justify-between gap-3">

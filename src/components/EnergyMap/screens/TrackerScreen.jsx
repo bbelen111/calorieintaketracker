@@ -865,7 +865,7 @@ export const TrackerScreen = memo(function TrackerScreen({
   );
 
   return (
-    <div ref={daySwapRef} className="space-y-6 pb-10">
+    <div ref={daySwapRef} className="space-y-5 pb-10">
       {/* Header */}
       <div className="relative p-6">
         <NotchedCardSurface

@@ -663,7 +663,7 @@ const LogbookBody = memo(function LogbookBody({
   const hasPhases = phasesWithMetrics.length > 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Empty State */}
       {!hasPhases && (
         <div className="bg-surface rounded-2xl p-8 md:p-12 border border-border text-center">
@@ -758,7 +758,7 @@ export const LogbookScreen = memo(function LogbookScreen({
   const showDetail = Boolean(activePhaseId != null && detailContent);
 
   return (
-    <div className="space-y-6 pb-10">
+    <div className="space-y-5 pb-10">
       {/* Persistent Top Logbook Header */}
       <div className="bg-surface rounded-2xl p-6 border border-border shadow-lg">
         <div className="flex items-center justify-between gap-3">

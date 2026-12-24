@@ -126,7 +126,7 @@ export const StepsHubScreen = memo(function StepsHubScreen({
     : sortedHistory.slice(0, INITIAL_HISTORY_DAYS);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Header & Quick Actions card */}
       <div className="bg-surface rounded-2xl p-6 border border-border shadow-lg">
         <div className="flex items-center justify-between gap-3">

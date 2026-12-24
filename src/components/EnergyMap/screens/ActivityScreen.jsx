@@ -762,7 +762,7 @@ const ActivityHeroList = memo(function ActivityHeroList({
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-5">
       {heroOrder.map(renderHero)}
       {onOpenActivityCalendar && (
         <ActivityCalendarCard
@@ -819,7 +819,7 @@ export const ActivityScreen = memo(function ActivityScreen({
   const showHub = Boolean(activeHub && hubContent);
 
   return (
-    <div className="space-y-6 pb-10">
+    <div className="space-y-5 pb-10">
       {/* Persistent Top Activity Header */}
       <div className="bg-surface rounded-2xl p-6 border border-border shadow-lg">
         <div className="flex items-center justify-between gap-3">

@@ -996,7 +996,7 @@ export const InsightsScreen = memo(function InsightsScreen({
   );
 
   return (
-    <div className="space-y-6 pb-10">
+    <div className="space-y-5 pb-10">
       <div className="bg-surface rounded-2xl border border-border shadow-lg">
         <div className="px-5 md:px-6 py-3.5 border-b border-border/50 flex items-center gap-2">
           <PersonStanding className="text-accent-blue shrink-0" size={20} />

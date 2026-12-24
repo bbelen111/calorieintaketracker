@@ -561,7 +561,7 @@ const GoalProgressCard = ({
   );
 
   return (
-    <div data-testid="goal-plan-band" className="pt-6 tracker-graph-switch">
+    <div data-testid="goal-plan-band" className="pt-5 tracker-graph-switch">
       <div
         data-testid="goal-plan-progress-card"
         data-state="goal"
@@ -962,7 +962,7 @@ const PhaseProgressCard = ({
   );
 
   return (
-    <div className="pt-6 tracker-graph-switch">
+    <div className="pt-5 tracker-graph-switch">
       {isInteractive ? (
         <button
           type="button"

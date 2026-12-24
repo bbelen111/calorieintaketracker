@@ -357,7 +357,7 @@ export const PhaseDetailScreen = memo(function PhaseDetailScreen({
   const weeklyRateDisplay = units.bodyWeight.formatRate(metrics.avgWeeklyRate);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Header */}
       <div className="bg-surface rounded-2xl p-6 border border-border shadow-lg">
         <div className="flex items-start justify-between gap-4 mb-4">
