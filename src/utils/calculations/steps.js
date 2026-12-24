@@ -13,6 +13,7 @@ import {
   resolveHeartRateIntensity,
   resolveHeartRateProfile,
 } from './heartRate.js';
+import { normalizeSessionStepCount } from '../sessions/sessionFields.js';
 import { getSessionActiveMinutes } from '../sessions/sessionTiming.js';
 
 const KM_PER_MILE = 1.609344;
@@ -121,6 +122,31 @@ export const estimateSessionStepsFromCardio = (
   return Math.round(Math.max(0, cadence * durationMinutes));
 };
 
+/**
+ * The steps a session took out of the daily total: the user's own count, then
+ * the count recorded during the workout, then the cadence estimate. A known 0
+ * is a real answer and deducts nothing.
+ *
+ * @returns {{ steps: number, source: 'manual' | 'recorded' | 'estimate' }}
+ */
+export const resolveSessionSteps = (session, cardioTypes, userData = null) => {
+  const manual =
+    session?.stepOverlapMode === 'manual'
+      ? normalizeSessionStepCount(session.manualSteps)
+      : null;
+  if (manual != null) {
+    return { steps: manual, source: 'manual' };
+  }
+  const recorded = normalizeSessionStepCount(session?.metrics?.recordedSteps);
+  if (recorded != null) {
+    return { steps: recorded, source: 'recorded' };
+  }
+  return {
+    steps: estimateSessionStepsFromCardio(session, cardioTypes, userData),
+    source: 'estimate',
+  };
+};
+
 export const getStepOverlapFromCardioSessions = ({
   estimatedSteps,
   cardioSessions,
@@ -143,7 +169,7 @@ export const getStepOverlapFromCardioSessions = ({
     }
 
     const enabled = session?.stepOverlapEnabled ?? true;
-    const estimatedSessionSteps = estimateSessionStepsFromCardio(
+    const { steps: sessionSteps, source: stepSource } = resolveSessionSteps(
       session,
       cardioTypes,
       userData
@@ -156,11 +182,12 @@ export const getStepOverlapFromCardioSessions = ({
       durationMinutes: getSessionActiveMinutes(session),
       effortType: session?.effortType ?? 'intensity',
       enabled,
-      estimatedSessionSteps,
+      sessionSteps,
+      stepSource,
     });
 
     if (enabled) {
-      rawDeductedSteps += estimatedSessionSteps;
+      rawDeductedSteps += sessionSteps;
     }
   });
 

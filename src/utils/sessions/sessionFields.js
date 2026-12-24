@@ -38,12 +38,19 @@ const isAccepted = (value, { min, max = Infinity, whole = false }) =>
   value <= max &&
   (!whole || Number.isInteger(value));
 
+const readNumber = (raw, rule) => {
+  const value = raw == null || raw === '' ? NaN : Number(raw);
+  return isAccepted(value, rule) ? value : null;
+};
+
+/** A whole step count, 0 included; `null` when it is missing or unusable. */
+export const normalizeSessionStepCount = (value) => readNumber(value, count);
+
 export const sanitizeCardioMetrics = (metrics) => {
   const next = {};
   Object.entries(METRIC_RULES).forEach(([key, rule]) => {
-    const raw = metrics?.[key];
-    const value = raw == null || raw === '' ? NaN : Number(raw);
-    if (isAccepted(value, rule)) {
+    const value = readNumber(metrics?.[key], rule);
+    if (value != null) {
       next[key] = value;
     }
   });
@@ -81,6 +88,16 @@ export const sanitizeCardioFields = (session) => {
     next.metrics = metrics;
   } else {
     delete next.metrics;
+  }
+  const manualSteps =
+    session.stepOverlapMode === 'manual'
+      ? normalizeSessionStepCount(session.manualSteps)
+      : null;
+  if (manualSteps == null) {
+    delete next.stepOverlapMode;
+    delete next.manualSteps;
+  } else {
+    next.manualSteps = manualSteps;
   }
   return next;
 };

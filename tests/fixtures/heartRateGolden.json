@@ -81,7 +81,8 @@
             "durationMinutes": 30,
             "effortType": "intensity",
             "enabled": true,
-            "estimatedSessionSteps": 5478
+            "sessionSteps": 5478,
+            "stepSource": "estimate"
           }
         ]
       },
@@ -99,7 +100,8 @@
           "durationMinutes": 30,
           "effortType": "intensity",
           "enabled": true,
-          "estimatedSessionSteps": 5478
+          "sessionSteps": 5478,
+          "stepSource": "estimate"
         }
       ],
       "trainingBurn": 576,
@@ -478,7 +480,8 @@
             "durationMinutes": 30,
             "effortType": "intensity",
             "enabled": true,
-            "estimatedSessionSteps": 5478
+            "sessionSteps": 5478,
+            "stepSource": "estimate"
           }
         ]
       },
@@ -496,7 +499,8 @@
           "durationMinutes": 30,
           "effortType": "intensity",
           "enabled": true,
-          "estimatedSessionSteps": 5478
+          "sessionSteps": 5478,
+          "stepSource": "estimate"
         }
       ],
       "trainingBurn": 459,

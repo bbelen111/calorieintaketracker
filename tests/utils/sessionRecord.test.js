@@ -84,6 +84,8 @@ test('a favourite keeps the plan, not the workout it came from', () => {
     effortType: 'heartRate',
     averageHeartRate: 140,
     maxHeartRate: 171,
+    stepOverlapMode: 'manual',
+    manualSteps: 3100,
     metrics: {
       distanceMeters: 2500,
       recordedSteps: 3000,

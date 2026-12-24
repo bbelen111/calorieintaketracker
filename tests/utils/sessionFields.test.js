@@ -42,6 +42,17 @@ test('empty optional cardio fields are absent, not null', () => {
   );
 });
 
+test('a manual step count is kept only with a usable number', () => {
+  const save = (fields) =>
+    sanitizeCardioFields({ stepOverlapMode: 'manual', ...fields });
+  assert.deepEqual(save({ manualSteps: '0' }), {
+    stepOverlapMode: 'manual',
+    manualSteps: 0,
+  });
+  assert.deepEqual(save({ manualSteps: '' }), {});
+  assert.deepEqual(save({ stepOverlapMode: 'auto', manualSteps: 900 }), {});
+});
+
 test('RPE sets the stored intensity, and only in intensity mode', () => {
   const at = (rpe) =>
     sanitizeTrainingFields({ rpe, intensity: 'moderate' }).intensity;
