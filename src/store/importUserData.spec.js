@@ -9,6 +9,8 @@ const { table, failures } = vi.hoisted(() => ({
 // the real adapter needs does not exist under jsdom. The adapter's public
 // surface is all `saveEnergyMapData` ever touches.
 vi.mock('../utils/data/historyDatabase.js', () => ({
+  SESSION_DETAILS_TABLE: 'sessionDetails',
+  getDatabase: () => null,
   loadAllHistoryDocuments: vi.fn(async () => ({
     available: true,
     hasAnyHistory: table.size > 0,

@@ -36,6 +36,7 @@ import {
 import { normalizeDateKey } from '../measurements/weight.js';
 import { createUnitFormatter } from '../units/unitFormatter.js';
 import { cardioTypes as baseCardioTypes } from '../../constants/cardio/cardioTypes.js';
+import { getSessionElapsedSeconds } from '../sessions/sessionTiming.js';
 
 const MS_PER_MINUTE = 60_000;
 const MS_PER_DAY = 86_400_000;
@@ -397,7 +398,11 @@ export const resolveSessionEndMs = (session, fallbackDateKey) => {
   if (!start) {
     return null;
   }
-  const durationMinutes = Math.max(1, Number(session?.duration) || 30);
+  // Wall clock, so a paused session does not "end" early.
+  const durationMinutes = Math.max(
+    1,
+    getSessionElapsedSeconds(session) / 60 || 30
+  );
   return start.getTime() + durationMinutes * MS_PER_MINUTE;
 };
 

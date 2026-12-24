@@ -5,6 +5,10 @@ import {
   normalizeTimeOfDay,
 } from '../formatting/time.js';
 import { MAX_EPOC_CARRYOVER_WINDOW_MINUTES } from './epoc.js';
+import {
+  getSessionActiveSeconds,
+  getSessionElapsedSeconds,
+} from '../sessions/sessionTiming.js';
 
 const MS_PER_MINUTE = 60 * 1000;
 
@@ -21,15 +25,16 @@ const resolveSessionWindowFromSession = (session) => {
     return null;
   }
 
-  const durationMinutes = Number(session?.duration);
-  if (!Number.isFinite(durationMinutes) || durationMinutes <= 0) {
+  if (getSessionActiveSeconds(session) <= 0) {
     return null;
   }
 
+  // Carryover starts when the session ends on the clock, pauses included.
+  const elapsedMinutes = getSessionElapsedSeconds(session) / 60;
   const derived = deriveSessionTimestamps({
     dateKey: session?.date,
     timeOfDay: normalizeTimeOfDay(session?.startTime, null),
-    durationMinutes,
+    durationMinutes: elapsedMinutes,
     fallbackStartedAt: session?.startedAt,
   });
 
@@ -39,14 +44,13 @@ const resolveSessionWindowFromSession = (session) => {
   }
 
   const fallbackEndedAt =
-    startedAt + Math.round(durationMinutes * MS_PER_MINUTE);
+    startedAt + Math.round(elapsedMinutes * MS_PER_MINUTE);
   const endedAtRaw = normalizeEpochMs(session?.endedAt) ?? fallbackEndedAt;
   const endedAt = Math.max(endedAtRaw, fallbackEndedAt);
 
   return {
     startedAt,
     endedAt,
-    durationMinutes,
     dateKey: session?.date ?? getDateKeyFromEpochMs(startedAt),
   };
 };

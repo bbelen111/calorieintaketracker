@@ -228,6 +228,3 @@ export const SESSION_HEART_RATE_SOURCES = Object.freeze([
   'healthConnect',
   'ble',
 ]);
-
-/** How a heart-rate training session is priced. Missing = 'keytel' (legacy). */
-export const TRAINING_HR_BURN_MODELS = Object.freeze(['keytel', 'intensity']);

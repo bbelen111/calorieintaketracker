@@ -5,6 +5,7 @@ import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
 import { calculateTrainingSessionCalories } from '../../../utils/calculations/calculations';
 import { resolveTrainingSessionEpoc } from '../../../utils/calculations/epoc';
 import { ActivityHubView } from '../common/ActivityHubView';
+import { getSessionActiveMinutes } from '../../../utils/sessions/sessionTiming';
 
 /**
  * In-tab Workout Hub (swaps inside the Activity tab like Logbook <-> PhaseDetail).
@@ -57,9 +58,7 @@ export const WorkoutHubScreen = memo(function WorkoutHubScreen({
       return {
         session,
         label: trainingType?.label ?? 'Unknown training type',
-        durationMinutes: Number.isFinite(Number(session.duration))
-          ? Number(session.duration)
-          : 0,
+        durationMinutes: Math.round(getSessionActiveMinutes(session)),
         calories,
         epocCalories: Number(epoc?.totalCalories) || 0,
         isMissingType: !trainingType,

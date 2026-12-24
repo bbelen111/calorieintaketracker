@@ -20,7 +20,7 @@ const SKIPPED_FOLDERS = ['src/utils/units'];
 // A unit named as a word. `g/kg` and `mL/kg/min` are never converted, so a unit
 // that follows a slash is ignored. A bare `g` is left out: macros stay in grams.
 const UNIT_WORD =
-  /(?<![\w\-./])(?:kcal|kJ|kg|lbs?|cm|km|oz|mi|ft|cal)(?![\w\-])|per 100 ?g\b/;
+  /(?<![\w\-./])(?:kcal|kJ|kg|lbs?|cm|km|oz|mi|ft|cal)(?![\w-])|per 100 ?g\b/;
 
 // Everything allowed to name a unit, one entry per literal.
 const SI_BREAKDOWN =
@@ -34,7 +34,8 @@ const ALLOWED = {
     'FFMI = lean mass (kg) ÷ height (m)²',
   ],
   // Equations defined in kcal and kg; converted values are appended.
-  [SI_BREAKDOWN]: ['kcal (', 'kcal', 'kg', 'kg'],
+  [SI_BREAKDOWN]: ['kcal (', 'kcal', 'kg'],
+  'src/components/EnergyMap/common/SessionBurnLine.jsx': ['kg', 'kcal'],
   // The ounce food unit itself, offered whatever the preference.
   'src/components/EnergyMap/modals/pickers/FoodPortionModal.jsx': ['oz'],
   // The kcal field and its label; kJ users get their own picker.

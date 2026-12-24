@@ -483,8 +483,48 @@ test('save/loadEnergyMapData round-trips trainingSessions via sharded history do
     if (historySnapshot.available) {
       assert.equal(loaded.trainingSessions.length, 1);
       assert.equal(loaded.trainingSessions[0].type, 'trainingtype_1');
-      assert.equal(loaded.trainingSessions[0].duration, 90);
+      // Saved before `activeDurationSeconds` existed (minutes).
+      assert.equal(loaded.trainingSessions[0].activeDurationSeconds, 5400);
+      assert.equal('duration' in loaded.trainingSessions[0], false);
     }
+  });
+});
+
+test('load keeps recorded pauses and upgrades sessions saved in minutes', async () => {
+  await withWindowStorage(async () => {
+    const date = getTodayDateKey();
+    const startedAt = new Date(`${date}T07:00:00`).getTime() + 12_000;
+    await Preferences.set({
+      key: PROFILE_KEY,
+      value: JSON.stringify({
+        ...getDefaultEnergyMapData(),
+        cardioSessions: [
+          {
+            id: 'crd_1',
+            date,
+            type: 'treadmill_walk',
+            startTime: '07:00',
+            startedAt,
+            endedAt: startedAt + 2_100_000,
+            activeDurationSeconds: 1800,
+            pausedSeconds: 300,
+          },
+        ],
+        trainingSessions: [
+          { id: 7, date, type: 'trainingtype_1', duration: 90 },
+        ],
+        cardioFavourites: [{ id: 1, type: 'treadmill_walk', duration: 40 }],
+        trainingFavourites: [{ id: 2, type: 'trainingtype_1', duration: 75 }],
+      }),
+    });
+
+    const loaded = await loadEnergyMapData();
+    assert.equal(loaded.cardioSessions[0].startedAt, startedAt);
+    assert.equal(loaded.cardioSessions[0].endedAt, startedAt + 2_100_000);
+    assert.equal(loaded.cardioSessions[0].elapsedDurationSeconds, 2100);
+    assert.equal(loaded.trainingSessions[0].activeDurationSeconds, 5400);
+    assert.equal(loaded.cardioFavourites[0].activeDurationSeconds, 2400);
+    assert.equal(loaded.trainingFavourites[0].activeDurationSeconds, 4500);
   });
 });
 

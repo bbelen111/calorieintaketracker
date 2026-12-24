@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Download, Loader2 } from 'lucide-react';
+import React, { useMemo } from 'react';
+import { Download } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
 import { useAnimatedModal } from '../../../hooks/useAnimatedModal';
@@ -7,25 +7,20 @@ import {
   resolveHeartRateProfile,
   resolveHeartRateZones,
 } from '../../../utils/calculations/heartRate';
-import {
-  applyWorkoutToCardioDraft,
-  applyWorkoutToTrainingDraft,
-} from '../../../utils/calculations/sessionHeartRate';
-import { HealthConnectStatus } from '../../../constants/health/healthSources';
-import { isHeartRateTrackingEnabled } from '../../../constants/health/heartRate';
-import { useHeartRateSyncState } from '../../../services/heartRateSync';
-import { readSessionHeartRate } from '../../../services/heartRateHealth';
+import { applyWorkoutImport } from '../../../utils/sessions/workoutImport';
+import { readWorkoutImport } from '../../../services/workoutImport';
+import { SESSION_FORM_ACTION_CLASS } from './SessionFormShell';
 import { HealthWorkoutImportModal } from '../modals/lists/HealthWorkoutImportModal';
 
 const MODAL_CLOSE_DELAY = 180;
 
 /**
  * "Import" button for the cardio / training form headers (it sits next to
- * Favourites). Sessions stay manual: this only PREFILLS the draft (type, start
- * time, duration and, when the watch recorded one, the average heart rate)
- * from a workout the user picks, and the user still reviews and saves it.
+ * Favourites). Sessions stay manual: this only PREFILLS the draft with what the
+ * health store knows about a workout the user picks and confirms, and the user
+ * still saves it.
  *
- * Renders nothing unless heart-rate tracking is on and its sync is connected.
+ * Always shown: without a connected watch sync, the list offers to connect.
  * `onNote` receives a one-line result message for the form to show under its
  * header.
  */
@@ -45,8 +40,6 @@ export const ImportWorkoutButton = ({
     }),
     shallow
   );
-  const sync = useHeartRateSyncState();
-  const [isImporting, setIsImporting] = useState(false);
 
   const {
     isOpen: isListOpen,
@@ -66,40 +59,22 @@ export const ImportWorkoutButton = ({
     [cardioSessions, trainingSessions]
   );
 
-  if (
-    !isHeartRateTrackingEnabled(userData) ||
-    sync.status !== HealthConnectStatus.CONNECTED
-  ) {
-    return null;
-  }
-
-  const handleSelect = async (workout) => {
-    closeList();
-    setIsImporting(true);
-    onNote?.(null);
-    try {
-      const zoneModel = resolveHeartRateZones(
+  const handleRead = (workout) =>
+    readWorkoutImport(workout, {
+      zoneModel: resolveHeartRateZones(
         resolveHeartRateProfile(userData, dateKey)
-      );
-      const heartRate = await readSessionHeartRate({
-        start: workout.startMs,
-        end: workout.endMs,
-        preferredSourceId: workout.sourceId,
-        zoneModel,
-      });
-      onChange?.(
-        kind === 'training'
-          ? applyWorkoutToTrainingDraft(session, workout, heartRate)
-          : applyWorkoutToCardioDraft(session, workout, heartRate, cardioTypes)
-      );
-      onNote?.(
-        heartRate
-          ? `Imported · avg ${heartRate.summary.average} bpm. Review it, then save.`
-          : 'Imported the time and duration — no heart rate was recorded with it.'
-      );
-    } finally {
-      setIsImporting(false);
-    }
+      ),
+    });
+
+  const handleConfirm = (imported) => {
+    const { heartRate } = imported;
+    onChange?.(applyWorkoutImport(session, imported, { kind, cardioTypes }));
+    onNote?.(
+      heartRate
+        ? `Imported · avg ${heartRate.summary.average} bpm. Review it, then save.`
+        : 'Imported. No heart rate was recorded with it.'
+    );
+    closeList();
   };
 
   return (
@@ -107,15 +82,10 @@ export const ImportWorkoutButton = ({
       <button
         type="button"
         onClick={openList}
-        disabled={isImporting}
         aria-label="Import workout from watch"
-        className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-highlight px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-foreground transition-colors press-feedback focus-ring md:hover:border-accent-blue disabled:opacity-60"
+        className={SESSION_FORM_ACTION_CLASS}
       >
-        {isImporting ? (
-          <Loader2 size={14} className="animate-spin" />
-        ) : (
-          <Download size={14} />
-        )}
+        <Download size={14} aria-hidden="true" />
         Import
       </button>
 
@@ -125,8 +95,10 @@ export const ImportWorkoutButton = ({
           isClosing={isListClosing}
           dateKey={dateKey}
           kind={kind}
+          cardioTypes={cardioTypes}
           importedIds={importedIds}
-          onSelect={handleSelect}
+          onRead={handleRead}
+          onConfirm={handleConfirm}
           onClose={closeList}
         />
       )}

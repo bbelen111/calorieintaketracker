@@ -110,7 +110,7 @@ describe('useCardioSessionController', () => {
         date: PAST_DATE,
         type: 'cycling',
         startedAt,
-        duration: 40,
+        activeDurationSeconds: 2400,
         intensity: 'vigorous',
         effortType: 'heartRate',
         averageHeartRate: 152,
@@ -121,7 +121,7 @@ describe('useCardioSessionController', () => {
         date: PAST_DATE,
         type: 'running',
         startTime: '06:30',
-        duration: 25,
+        activeDurationSeconds: 1500,
         intensity: 'moderate',
         effortType: 'intensity',
         averageHeartRate: 165,
@@ -171,11 +171,11 @@ describe('useCardioSessionController', () => {
       result.current.controller.handleDraftChange(null);
       result.current.controller.handleDraftChange((prev) => ({
         ...prev,
-        duration: 45,
+        activeDurationSeconds: 2700,
       }));
     });
     expect(result.current.controller.draft.type).toBe('running');
-    expect(result.current.controller.draft.duration).toBe(45);
+    expect(result.current.controller.draft.activeDurationSeconds).toBe(2700);
     expect(onUserDataChange).not.toHaveBeenCalled();
     expect(PreferencesMock.set).not.toHaveBeenCalled();
 
@@ -220,7 +220,7 @@ describe('useCardioSessionController', () => {
       date: PAST_DATE,
       type: 'running',
       startTime: '08:00',
-      duration: 30,
+      activeDurationSeconds: 1800,
       intensity: 'moderate',
       effortType: 'intensity',
     };
@@ -233,7 +233,7 @@ describe('useCardioSessionController', () => {
     act(() => {
       result.current.controller.handleDraftChange((prev) => ({
         ...prev,
-        duration: 0,
+        activeDurationSeconds: 0,
       }));
     });
     act(() => {
@@ -245,7 +245,7 @@ describe('useCardioSessionController', () => {
     act(() => {
       result.current.controller.handleDraftChange((prev) => ({
         ...prev,
-        duration: 35,
+        activeDurationSeconds: 2100,
         date: FUTURE_DATE,
       }));
     });
@@ -269,7 +269,7 @@ describe('useCardioSessionController', () => {
     expect(onAddCardioSession).toHaveBeenCalledTimes(1);
     expect(onAddCardioSession.mock.calls[0][0]).toMatchObject({
       date: PAST_DATE,
-      duration: 35,
+      activeDurationSeconds: 2100,
       effortType: 'heartRate',
       averageHeartRate: 145,
     });
@@ -285,7 +285,7 @@ describe('useCardioSessionController', () => {
     act(() => {
       result.current.controller.handleDraftChange((prev) => ({
         ...prev,
-        duration: 50,
+        activeDurationSeconds: 3000,
       }));
     });
     act(() => {
@@ -295,15 +295,15 @@ describe('useCardioSessionController', () => {
     expect(onUpdateCardioSession.mock.calls[0][0]).toBe('c-1');
     expect(onUpdateCardioSession.mock.calls[0][1]).toMatchObject({
       date: PAST_DATE,
-      duration: 50,
+      activeDurationSeconds: 3000,
     });
     expect(result.current.cardioModal.isClosing).toBe(true);
   });
 
   it('requests delete confirmation with exact copy and deletes only on confirm', () => {
     const sessions = [
-      { id: 's-1', type: 'running', duration: 42 },
-      { id: 's-2', type: 'unknown_type', duration: 0 },
+      { id: 's-1', type: 'running', activeDurationSeconds: 2520 },
+      { id: 's-2', type: 'unknown_type', activeDurationSeconds: 0 },
     ];
     const { result, onRequestConfirmAction, onRemoveCardioSession } =
       renderCardioController({ cardioSessions: sessions });
@@ -346,7 +346,7 @@ describe('useCardioSessionController', () => {
       date: PAST_DATE,
       type: 'running',
       startTime: '09:00',
-      duration: 20,
+      activeDurationSeconds: 1200,
       intensity: 'light',
       effortType: 'intensity',
     };
@@ -364,7 +364,7 @@ describe('useCardioSessionController', () => {
         id: 'fav-source',
         date: PAST_DATE,
         type: 'cycling',
-        duration: 30,
+        activeDurationSeconds: 1800,
         startTime: '07:15',
         effortType: 'heartRate',
         averageHeartRate: 140,
@@ -379,7 +379,7 @@ describe('useCardioSessionController', () => {
     act(() => {
       result.current.controller.handleFavouriteDraftChange((prev) => ({
         ...prev,
-        duration: 0,
+        activeDurationSeconds: 0,
       }));
     });
     act(() => {
@@ -390,7 +390,7 @@ describe('useCardioSessionController', () => {
     act(() => {
       result.current.controller.handleFavouriteDraftChange((prev) => ({
         ...prev,
-        duration: 45,
+        activeDurationSeconds: 2700,
       }));
     });
     act(() => {
@@ -399,7 +399,7 @@ describe('useCardioSessionController', () => {
     expect(onAddCardioFavourite).toHaveBeenCalledTimes(1);
     expect(onAddCardioFavourite.mock.calls[0][0]).toMatchObject({
       type: 'cycling',
-      duration: 45,
+      activeDurationSeconds: 2700,
       effortType: 'heartRate',
       averageHeartRate: 140,
     });
@@ -417,7 +417,7 @@ describe('useCardioSessionController', () => {
     act(() => {
       result.current.controller.handleApplyFavourite({
         type: 'cycling',
-        duration: 30,
+        activeDurationSeconds: 1800,
         startTime: '10:00',
         intensity: 'moderate',
         effortType: 'intensity',
@@ -427,7 +427,7 @@ describe('useCardioSessionController', () => {
     expect(onAddCardioSession.mock.calls[0][0]).toMatchObject({
       date: TODAY,
       type: 'cycling',
-      duration: 30,
+      activeDurationSeconds: 1800,
     });
     expect(onUserDataChange).toHaveBeenCalledWith(
       'lastSelectedCardioType',
@@ -449,7 +449,7 @@ describe('useCardioSessionController', () => {
     act(() => {
       result.current.controller.handleApplyFavourite({
         type: 'treadmill_walk',
-        duration: 40,
+        activeDurationSeconds: 2400,
         startTime: '11:30',
         intensity: 'vigorous',
         effortType: 'intensity',
@@ -460,7 +460,7 @@ describe('useCardioSessionController', () => {
     expect(onUpdateCardioSession.mock.calls[0][1]).toMatchObject({
       date: PAST_DATE,
       type: 'treadmill_walk',
-      duration: 40,
+      activeDurationSeconds: 2400,
     });
     expect(result.current.cardioFavouritesModal.isClosing).toBe(true);
     expect(result.current.cardioModal.isClosing).toBe(true);
@@ -491,7 +491,7 @@ describe('useCardioSessionController', () => {
           date: PAST_DATE,
           type: 'cycling',
           startTime: '19:00',
-          duration: 60,
+          activeDurationSeconds: 3600,
           intensity: 'vigorous',
           effortType: 'intensity',
         },
@@ -526,7 +526,7 @@ describe('useCardioSessionController', () => {
     expect(result.current.controller.draft.type).toBe('running');
     expect(result.current.controller.draft.date).toBe(expectedDate);
     expect(result.current.controller.draft.startTime).toBe('08:15');
-    expect(result.current.controller.draft.duration).toBe(38);
+    expect(result.current.controller.draft.activeDurationSeconds).toBe(2280);
     expect(result.current.controller.draft.effortType).toBe('heartRate');
     expect(result.current.controller.draft.averageHeartRate).toBe(148);
     expect(result.current.controller.draft.heartRateSource).toBe('ble');
@@ -545,7 +545,7 @@ describe('useCardioSessionController', () => {
     expect(result.current.controller.mode).toBe('edit');
     expect(result.current.controller.editingId).toBe('old-edit');
     expect(result.current.controller.draft.type).toBe('cycling');
-    expect(result.current.controller.draft.duration).toBe(52);
+    expect(result.current.controller.draft.activeDurationSeconds).toBe(3120);
     expect(result.current.controller.draft.averageHeartRate).toBe(155);
   });
 
@@ -566,7 +566,7 @@ describe('useCardioSessionController', () => {
     act(() => {
       result.current.controller.openFavouriteEditor({
         type: 'running',
-        duration: 30,
+        activeDurationSeconds: 1800,
         startTime: '18:05',
       });
     });
@@ -593,7 +593,7 @@ describe('useCardioSessionController', () => {
           date: PAST_DATE,
           type: 'cycling',
           startTime: '06:00',
-          duration: 55,
+          activeDurationSeconds: 3300,
           intensity: 'vigorous',
           effortType: 'intensity',
         },
@@ -604,7 +604,7 @@ describe('useCardioSessionController', () => {
       result.current.controller.openEdit('c-edit');
       result.current.controller.openFavouriteEditor({
         type: 'cycling',
-        duration: 45,
+        activeDurationSeconds: 2700,
         startTime: '17:30',
       });
     });
@@ -619,7 +619,9 @@ describe('useCardioSessionController', () => {
     expect(result.current.controller.mode).toBe('edit');
     expect(result.current.controller.editingId).toBe('c-edit');
     expect(result.current.controller.draft.type).toBe('cycling');
-    expect(result.current.controller.favouriteDraft.duration).toBe(45);
+    expect(result.current.controller.favouriteDraft.activeDurationSeconds).toBe(
+      2700
+    );
 
     rerender({ ...initialProps, lastSelectedCardioType: 'treadmill_walk' });
 
@@ -628,7 +630,9 @@ describe('useCardioSessionController', () => {
     });
     expect(result.current.controller.mode).toBe('edit');
     expect(result.current.controller.draft.type).toBe('cycling');
-    expect(result.current.controller.favouriteDraft.duration).toBe(45);
+    expect(result.current.controller.favouriteDraft.activeDurationSeconds).toBe(
+      2700
+    );
 
     act(() => {
       vi.advanceTimersByTime(1);
@@ -641,6 +645,8 @@ describe('useCardioSessionController', () => {
     expect(result.current.controller.favouriteDraft.type).toBe(
       'treadmill_walk'
     );
-    expect(result.current.controller.favouriteDraft.duration).toBe(30);
+    expect(result.current.controller.favouriteDraft.activeDurationSeconds).toBe(
+      1800
+    );
   });
 });

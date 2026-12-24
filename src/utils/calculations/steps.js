@@ -13,6 +13,8 @@ import {
   resolveHeartRateIntensity,
   resolveHeartRateProfile,
 } from './heartRate.js';
+import { normalizeSessionStepCount } from '../sessions/sessionFields.js';
+import { getSessionActiveMinutes } from '../sessions/sessionTiming.js';
 
 const KM_PER_MILE = 1.609344;
 const LBS_PER_KG = 2.20462;
@@ -90,8 +92,8 @@ export const estimateSessionStepsFromCardio = (
     return 0;
   }
 
-  const durationMinutes = Number(session.duration);
-  if (!Number.isFinite(durationMinutes) || durationMinutes <= 0) {
+  const durationMinutes = getSessionActiveMinutes(session);
+  if (durationMinutes <= 0) {
     return 0;
   }
 
@@ -120,6 +122,56 @@ export const estimateSessionStepsFromCardio = (
   return Math.round(Math.max(0, cadence * durationMinutes));
 };
 
+/**
+ * The steps a session took out of the daily total: the user's own count, then
+ * the count recorded during the workout, then the cadence estimate. A known 0
+ * is a real answer and deducts nothing.
+ *
+ * @returns {{ steps: number, source: 'manual' | 'recorded' | 'estimate' }}
+ */
+export const resolveSessionSteps = (session, cardioTypes, userData = null) => {
+  const manual =
+    session?.stepOverlapMode === 'manual'
+      ? normalizeSessionStepCount(session.manualSteps)
+      : null;
+  if (manual != null) {
+    return { steps: manual, source: 'manual' };
+  }
+  const recorded = normalizeSessionStepCount(session?.metrics?.recordedSteps);
+  if (recorded != null) {
+    return { steps: recorded, source: 'recorded' };
+  }
+  return {
+    steps: estimateSessionStepsFromCardio(session, cardioTypes, userData),
+    source: 'estimate',
+  };
+};
+
+/** Below this share of the cadence estimate, a recorded count looks partial. */
+const SUSPICIOUS_STEP_SHARE = 0.3;
+
+/**
+ * A recorded count the user should check: a walk or run with none or very few
+ * steps usually means the phone or watch had not finished syncing. Null when
+ * the count looks right, is not recorded, or does not decide the deduction.
+ *
+ * @returns {{ recordedSteps: number, estimatedSteps: number } | null}
+ */
+export const getSuspiciousStepCount = (session, cardioTypes, userData) => {
+  const { steps, source } = resolveSessionSteps(session, cardioTypes, userData);
+  if (source !== 'recorded' || !cardioTypes?.[session.type]?.gait) {
+    return null;
+  }
+  const estimatedSteps = estimateSessionStepsFromCardio(
+    session,
+    cardioTypes,
+    userData
+  );
+  return steps < estimatedSteps * SUSPICIOUS_STEP_SHARE
+    ? { recordedSteps: steps, estimatedSteps }
+    : null;
+};
+
 export const getStepOverlapFromCardioSessions = ({
   estimatedSteps,
   cardioSessions,
@@ -142,7 +194,7 @@ export const getStepOverlapFromCardioSessions = ({
     }
 
     const enabled = session?.stepOverlapEnabled ?? true;
-    const estimatedSessionSteps = estimateSessionStepsFromCardio(
+    const { steps: sessionSteps, source: stepSource } = resolveSessionSteps(
       session,
       cardioTypes,
       userData
@@ -152,14 +204,15 @@ export const getStepOverlapFromCardioSessions = ({
       id: session?.id ?? null,
       type: session?.type ?? null,
       label: cardioType?.label ?? session?.type ?? 'Cardio',
-      durationMinutes: Number(session?.duration) || 0,
+      durationMinutes: getSessionActiveMinutes(session),
       effortType: session?.effortType ?? 'intensity',
       enabled,
-      estimatedSessionSteps,
+      sessionSteps,
+      stepSource,
     });
 
     if (enabled) {
-      rawDeductedSteps += estimatedSessionSteps;
+      rawDeductedSteps += sessionSteps;
     }
   });
 

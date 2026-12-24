@@ -23,6 +23,7 @@ import { formatDateLabel } from '../../../../utils/measurements/weight';
 import { useUnits } from '../../../../hooks/useUnits';
 import { KM_PER_MILE } from '../../../../utils/units/unitFormatter';
 import { formatCustomTdeeModifierPercent } from '../../../../utils/calculations/customTdeeModifier';
+import { CardioBurnLine, TrainingBurnLine } from '../../common/SessionBurnLine';
 
 const BREAKDOWN_VIEW_OPTIONS = [
   { id: 'breakdown', label: 'Breakdown' },
@@ -364,8 +365,7 @@ export const CalorieBreakdownModal = ({
   const showAdaptiveThermogenesisItem =
     resolvedAdaptiveMode !== 'off' ||
     Math.abs(adaptiveThermogenesisCorrection) > 0;
-  // Per-session lines priced by the canonical formula (heart-rate sessions use
-  // Keytel, not kcal/hr), so the explanation always sums to trainingBurn.
+  // Per-session pricing results, so the explanation always sums to the burn.
   const trainingDetails = Array.isArray(breakdown.trainingDetails)
     ? breakdown.trainingDetails
     : [];
@@ -853,44 +853,13 @@ export const CalorieBreakdownModal = ({
                     {trainingDetails.length ? (
                       <div className="text-muted text-xs mt-2 space-y-2">
                         <p className="font-semibold text-muted">Calculation:</p>
-                        {trainingDetails.map((detail, index) =>
-                          detail.effortType === 'heartRate' &&
-                          detail.hrBurnModel === 'intensity' ? (
-                            <p key={`${detail.typeKey}-${index}`}>
-                              <strong>{detail.typeLabel}</strong> (
-                              {detail.intensityKey} from avg HR{' '}
-                              {formatWhole(detail.averageHeartRate)} bpm
-                              {detail.heartRatePercent != null &&
-                                ` · ${detail.heartRatePercent}% ${
-                                  detail.heartRateModel === 'hrr'
-                                    ? 'HRR'
-                                    : 'of max'
-                                }`}
-                              ) {roundedText(detail.baseCaloriesPerHour)}/hr ×{' '}
-                              {formatNumber(detail.intensityMultiplier, 2)} ×{' '}
-                              {formatWhole(detail.durationMinutes)} min ÷ 60 ={' '}
-                              {kcalText(detail.calories)}
-                            </p>
-                          ) : detail.effortType === 'heartRate' ? (
-                            <p key={`${detail.typeKey}-${index}`}>
-                              <strong>{detail.typeLabel}</strong>:{' '}
-                              {detailText(detail.caloriesPerMinute, 2)}{' '}
-                              {energy.unit}
-                              /min × {formatWhole(detail.durationMinutes)} min ={' '}
-                              {kcalText(detail.calories)} (avg HR{' '}
-                              {formatWhole(detail.averageHeartRate)} bpm)
-                            </p>
-                          ) : (
-                            <p key={`${detail.typeKey}-${index}`}>
-                              <strong>{detail.typeLabel}</strong> (
-                              {detail.intensityKey}){' '}
-                              {roundedText(detail.baseCaloriesPerHour)}/hr ×{' '}
-                              {formatNumber(detail.intensityMultiplier, 2)} ×{' '}
-                              {formatWhole(detail.durationMinutes)} min ÷ 60 ={' '}
-                              {kcalText(detail.calories)}
-                            </p>
-                          )
-                        )}
+                        {trainingDetails.map((detail, index) => (
+                          <TrainingBurnLine
+                            key={`${detail.typeKey}-${index}`}
+                            detail={detail}
+                            units={units}
+                          />
+                        ))}
                       </div>
                     ) : (
                       <p className="text-muted text-xs mt-2">
@@ -918,32 +887,13 @@ export const CalorieBreakdownModal = ({
                     {cardioDetails.length ? (
                       <div className="text-muted text-xs mt-2 space-y-2">
                         <p className="font-semibold text-muted">Calculation:</p>
-                        {cardioDetails.map((detail, index) =>
-                          detail.effortType === 'heartRate' ? (
-                            <p key={`${detail.typeKey}-${index}`}>
-                              <strong>{detail.typeLabel}</strong>:{' '}
-                              {detailText(detail.caloriesPerMinute, 2)}{' '}
-                              {energy.unit}
-                              /min × {formatWhole(detail.durationMinutes)} min ={' '}
-                              {kcalText(detail.calories)} (avg HR{' '}
-                              {formatWhole(detail.averageHeartRate)} bpm
-                              {detail.vo2Max != null &&
-                                `, VO2 max ${formatNumber(detail.vo2Max, 1)}`}
-                              )
-                            </p>
-                          ) : (
-                            <p key={`${detail.typeKey}-${index}`}>
-                              <strong>{detail.typeLabel}</strong> (
-                              {detail.intensityKey}) MET{' '}
-                              {formatNumber(detail.met, 1)} ×{' '}
-                              {formatNumber(detail.weightKg, 1)} kg
-                              {convertedWeight(detail.weightKg) &&
-                                ` (${convertedWeight(detail.weightKg)})`}{' '}
-                              × {formatNumber(detail.hours, 2)} hr ={' '}
-                              {equationResult(detail.calories)}
-                            </p>
-                          )
-                        )}
+                        {cardioDetails.map((detail, index) => (
+                          <CardioBurnLine
+                            key={`${detail.typeKey}-${index}`}
+                            detail={detail}
+                            units={units}
+                          />
+                        ))}
                       </div>
                     ) : (
                       <p className="text-muted text-xs mt-2">

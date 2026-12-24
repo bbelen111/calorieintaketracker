@@ -31,7 +31,6 @@ import {
 import {
   calculateCaloriesPerMinuteFromHeartRate,
   calculateCardioCalories,
-  calculateTrainingSessionCalories,
 } from '../../src/utils/calculations/calculations.js';
 import { resolveCardioSessionEpoc } from '../../src/utils/calculations/epoc.js';
 import { diffShardedHistoryField } from '../../src/utils/data/storage.js';
@@ -437,6 +436,34 @@ test('time-weighted session HR: trapezoid, gaps excluded, zone seconds', () => {
   );
 });
 
+test('time-weighted session HR leaves pauses out', () => {
+  const start = Date.UTC(2026, 2, 10, 7, 0, 0);
+  // Work at 150, a 60 s stop at 90, work at 150: a sample every 5 s.
+  const samples = Array.from({ length: 61 }, (_, index) => ({
+    startDate: new Date(start + index * 5000).toISOString(),
+    value: index > 24 && index < 36 ? 90 : 150,
+  }));
+  const pause = { startMs: start + 120_000, endMs: start + 180_000 };
+  const window = { start, end: start + 300_000 };
+  const zoneModel = resolveHeartRateZones(
+    resolveHeartRateProfile({ age: 30 }, D)
+  );
+
+  const result = computeTimeWeightedHeartRate(samples, {
+    ...window,
+    zoneModel,
+    excludeIntervals: [pause],
+  });
+  assert.equal(result.average, 150);
+  assert.equal(result.min, 150);
+  assert.equal(result.coverage, 1);
+  assert.equal(
+    result.zoneSeconds.reduce((sum, seconds) => sum + seconds, 0),
+    240
+  );
+  assert.ok(computeTimeWeightedHeartRate(samples, window).average < 145);
+});
+
 test('time-weighted session HR: sparse samples fall back to a plain mean', () => {
   const start = Date.UTC(2026, 2, 10, 7, 0, 0);
   const samples = [0, 300, 600].map((t, index) => ({
@@ -577,7 +604,7 @@ test('EPOC uses personal zones as of the session date', () => {
   const session = {
     id: 's',
     date: D,
-    duration: 45,
+    activeDurationSeconds: 2700,
     type: 'running',
     effortType: 'heartRate',
     averageHeartRate: 120,
@@ -613,35 +640,6 @@ test('EPOC uses personal zones as of the session date', () => {
   );
 });
 
-test('training hrBurnModel "intensity": HR picks the level, type keeps kcal/hr', () => {
-  const trainingTypes = {
-    lift: { label: 'Bodybuilding', caloriesPerHour: 220 },
-  };
-  const base = {
-    date: D,
-    duration: 60,
-    type: 'lift',
-    effortType: 'heartRate',
-    averageHeartRate: 140, // (140 - 60) / 127 = 63 % HRR -> vigorous
-    intensity: 'light',
-  };
-  assert.equal(
-    calculateTrainingSessionCalories(
-      { ...base, hrBurnModel: 'intensity' },
-      personalUser,
-      trainingTypes
-    ),
-    275 // 220 x 1.25 x 1 h
-  );
-  // No marker -> legacy Keytel, unchanged
-  const keytel =
-    ((-55.0969 + 0.6309 * 140 + 0.1988 * 80 + 0.2017 * 30) / 4.184) * 60;
-  assert.equal(
-    calculateTrainingSessionCalories(base, personalUser, trainingTypes),
-    Math.round(keytel)
-  );
-});
-
 test('cardio HR uses the Keytel VO2 max variant when VO2 max is known', () => {
   const kcalPerMin = (gender, weight, age, hr, vo2) =>
     gender === 'female'
@@ -674,24 +672,28 @@ test('cardio HR uses the Keytel VO2 max variant when VO2 max is known', () => {
 
   const session = {
     date: D,
-    duration: 45,
+    activeDurationSeconds: 2700,
     type: 'running',
     effortType: 'heartRate',
     averageHeartRate: 150,
   };
+  // Net of BMR: 10 x 80 + 6.25 x 180 - 5 x 30 + 5 = 1,780 kcal/day
+  const restingKcal = 1780 / 1440;
   const withVo2 = {
     ...personalUser,
     heartRateEntries: [{ date: shift(D, -3), vo2Max: 48 }],
   };
   assert.equal(
     calculateCardioCalories(session, withVo2, {}),
-    Math.round(kcalPerMin('male', 80, 30, 150, 48) * 45)
+    Math.round((kcalPerMin('male', 80, 30, 150, 48) - restingKcal) * 45)
   );
   // VO2 reading after the session does not apply to it
   assert.equal(
     calculateCardioCalories({ ...session, date: shift(D, -4) }, withVo2, {}),
     Math.round(
-      ((-55.0969 + 0.6309 * 150 + 0.1988 * 80 + 0.2017 * 30) / 4.184) * 45
+      ((-55.0969 + 0.6309 * 150 + 0.1988 * 80 + 0.2017 * 30) / 4.184 -
+        restingKcal) *
+        45
     )
   );
 });

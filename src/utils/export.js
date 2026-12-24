@@ -3,6 +3,7 @@ import {
   getNutritionTotalsForDate,
 } from './phases/phases.js';
 import { getTodayDateKey } from './data/dateKeys.js';
+import { loadAllSessionDetails } from './data/sessionDetailsDatabase.js';
 import { sortHeartRateEntries } from './measurements/heartRate.js';
 import { saveTextFile, saveTextFileToDevice } from '../services/fileShare.js';
 import {
@@ -224,21 +225,30 @@ const buildFullExportFileName = (now = new Date()) => {
  * refused. `{ share: true }` always opens the share sheet instead.
  *
  * Same delivery contract as `exportPhaseAsCSV`: resolved value, never a throw.
+ * `detailsMissing: true` marks a file written without the workout details
+ * because their table could not be read.
  */
 export const exportAllDataAsJSON = async (userData, { share = false } = {}) => {
-  const payload = buildFullExportPayload(userData);
+  const sessionDetails = await loadAllSessionDetails();
+  const payload = buildFullExportPayload(
+    userData,
+    new Date(),
+    sessionDetails ?? []
+  );
   if (!payload) {
     return { success: false, method: 'none', error: 'No data to export' };
   }
 
   const deliver = share ? saveTextFile : saveTextFileToDevice;
-  return deliver({
+  const result = await deliver({
     fileName: buildFullExportFileName(),
-    content: JSON.stringify(payload, null, 2),
+    // Compact: telemetry would grow several times over with one value a line.
+    content: JSON.stringify(payload),
     mimeType: 'application/json',
     title: 'Energy Map data export',
     dialogTitle: 'Export all data',
   });
+  return sessionDetails ? result : { ...result, detailsMissing: true };
 };
 
 /**

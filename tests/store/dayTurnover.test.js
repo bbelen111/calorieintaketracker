@@ -151,7 +151,7 @@ test('turnover reflects new data logged for the previous day', async () => {
     useEnergyMapStore.getState().addCardioSession({
       date: previousDateKey,
       type: 'treadmill_walk',
-      duration: 30,
+      activeDurationSeconds: 1800,
       intensity: 'moderate',
       effortType: 'intensity',
     });

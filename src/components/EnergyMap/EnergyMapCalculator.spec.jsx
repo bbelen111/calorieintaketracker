@@ -1736,7 +1736,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     ).toBeInTheDocument();
   });
 
-  it('opens TrainingModal and CardioModal from Home Quick Start shortcuts', async () => {
+  it('opens QuickTrainingModal and QuickCardioModal from Home Quick Start shortcuts', async () => {
     const user = userEvent.setup();
     renderApp();
     await hydrateStore();
@@ -1744,7 +1744,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
 
     await user.click(screen.getByRole('button', { name: /Start Workout/i }));
     const trainingHeading = await screen.findByRole('heading', {
-      name: 'Add Training Session',
+      name: 'Add Quick Training',
     });
     expect(trainingHeading).toBeInTheDocument();
     await user.click(
@@ -1754,13 +1754,13 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     );
     await waitFor(() =>
       expect(
-        screen.queryByRole('heading', { name: 'Add Training Session' })
+        screen.queryByRole('heading', { name: 'Add Quick Training' })
       ).toBeNull()
     );
 
     await user.click(screen.getByRole('button', { name: /Start Cardio/i }));
     expect(
-      await screen.findByRole('heading', { name: 'Add Cardio Session' })
+      await screen.findByRole('heading', { name: 'Add Quick Cardio' })
     ).toBeInTheDocument();
   });
 
@@ -1776,12 +1776,12 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       store.addTrainingSession({
         date: TODAY,
         type: store.userData.selectedTrainingType,
-        duration: 60,
+        activeDurationSeconds: 3600,
       });
       store.addCardioSession({
         date: TODAY,
         type: 'treadmill_run',
-        duration: 30,
+        activeDurationSeconds: 1800,
         effortType: 'intensity',
         intensity: 'moderate',
       });
@@ -2315,7 +2315,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       get().addTrainingSession({
         date: TODAY,
         type: 'trainingtype_1',
-        duration: 60,
+        activeDurationSeconds: 3600,
         effortType: 'duration',
       });
       trainingSessionId = get().userData.trainingSessions[0].id;
@@ -2338,7 +2338,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       get().addCardioSession({
         date: TODAY,
         type: 'bike_stationary',
-        duration: 45,
+        activeDurationSeconds: 2700,
         intensity: 'vigorous',
         effortType: 'intensity',
       });
@@ -2355,7 +2355,13 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
 
     // 2. Editing an existing training session (still a training day) updates all three.
     act(() => {
-      get().updateTrainingSession(trainingSessionId, { duration: 120 });
+      const session = get().userData.trainingSessions.find(
+        (item) => item.id === trainingSessionId
+      );
+      get().updateTrainingSession(trainingSessionId, {
+        ...session,
+        activeDurationSeconds: 7200,
+      });
     });
 
     await waitFor(() => {

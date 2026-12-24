@@ -82,7 +82,6 @@ import {
   normalizeCalorieTargetSelection,
 } from '../calculations/steps.js';
 import {
-  deriveSessionTimestamps,
   getTimeOfDayFromEpochMs,
   normalizeTimeOfDay,
 } from '../formatting/time.js';
@@ -104,6 +103,11 @@ import {
   createDefaultNotificationSettings,
   normalizeNotificationSettings,
 } from '../../constants/notifications/notificationConfig.js';
+import {
+  getSessionActiveSeconds,
+  resolveSessionTiming,
+  upgradeLegacySession,
+} from '../sessions/sessionTiming.js';
 import { normalizeRecipes } from '../food/recipe.js';
 import { repairDayEntryIds } from '../food/entryIds.js';
 import {
@@ -1084,6 +1088,16 @@ const normalizeCachedFoodsForPersistence = (
   return dedupedChronological.slice(-maxItems);
 };
 
+const resolveLoadedSessionTiming = (session, date) =>
+  resolveSessionTiming({
+    ...session,
+    date,
+    startTime: normalizeTimeOfDay(
+      session?.startTime,
+      getTimeOfDayFromEpochMs(session?.startedAt, '12:00')
+    ),
+  });
+
 const normalizeCardioSessionForLoad = (session, resolvedCardioTypes) => {
   if (!session || typeof session !== 'object') {
     return null;
@@ -1102,30 +1116,16 @@ const normalizeCardioSessionForLoad = (session, resolvedCardioTypes) => {
     return null;
   }
 
-  const duration = Number(session.duration);
-  if (!Number.isFinite(duration) || duration <= 0) {
+  const upgraded = upgradeLegacySession(session);
+  if (getSessionActiveSeconds(upgraded) <= 0) {
     return null;
   }
 
-  const normalizedStartTime = normalizeTimeOfDay(
-    session?.startTime,
-    getTimeOfDayFromEpochMs(session?.startedAt, '12:00')
-  );
-  const timestamps = deriveSessionTimestamps({
-    dateKey: date,
-    timeOfDay: normalizedStartTime,
-    durationMinutes: duration,
-    fallbackStartedAt: session?.startedAt,
-  });
-
   return {
-    ...session,
+    ...upgraded,
     date,
     type,
-    duration,
-    startTime: timestamps.startTime,
-    startedAt: timestamps.startedAt,
-    endedAt: timestamps.endedAt,
+    ...resolveLoadedSessionTiming(upgraded, date),
     effortType: session?.effortType ?? 'intensity',
     stepOverlapEnabled: isStepBasedCardioType(type, resolvedCardioTypes?.[type])
       ? Boolean(session?.stepOverlapEnabled ?? true)
@@ -1148,25 +1148,16 @@ const normalizeTrainingSessionForLoad = (session) => {
     return null;
   }
 
-  const duration = Number(session.duration);
-  if (!Number.isFinite(duration) || duration <= 0) {
+  const upgraded = upgradeLegacySession(session);
+  if (getSessionActiveSeconds(upgraded) <= 0) {
     return null;
   }
 
   return {
-    ...session,
+    ...upgraded,
     date,
     type,
-    duration,
-    ...deriveSessionTimestamps({
-      dateKey: date,
-      timeOfDay: normalizeTimeOfDay(
-        session?.startTime,
-        getTimeOfDayFromEpochMs(session?.startedAt, '12:00')
-      ),
-      durationMinutes: duration,
-      fallbackStartedAt: session?.startedAt,
-    }),
+    ...resolveLoadedSessionTiming(upgraded, date),
     effortType: session?.effortType ?? 'intensity',
     intensity: session?.intensity ?? 'moderate',
   };
@@ -1303,7 +1294,14 @@ const collectChangedHistoryFields = (historyData) => {
   return changedHistoryData;
 };
 
+// Whether the last load really read the history table: a read error comes back
+// as an empty result, which must never be mistaken for "no sessions".
+let historyLoadSucceeded = false;
+
+export const didHistoryLoad = () => historyLoadSucceeded;
+
 export const loadEnergyMapData = async () => {
+  historyLoadSucceeded = false;
   try {
     // 1. Load profile from Capacitor Preferences
     const [profileRes, lastSelectedCardioTypeRes] = await Promise.all([
@@ -1320,6 +1318,8 @@ export const loadEnergyMapData = async () => {
 
     // 2. Load history from Dexie (field docs + sharded docs)
     const dexieDocumentsResult = await loadAllHistoryDocuments();
+    const wasHistoryRead =
+      dexieDocumentsResult.available && !dexieDocumentsResult.failed;
     const dexieResult = reconstructHistoryFromDexieDocuments(
       dexieDocumentsResult.documents
     );
@@ -1333,6 +1333,7 @@ export const loadEnergyMapData = async () => {
     ) {
       const defaults = getDefaultEnergyMapData();
       primePersistenceBaseline(defaults);
+      historyLoadSucceeded = wasHistoryRead;
       return defaults;
     }
 
@@ -1346,6 +1347,7 @@ export const loadEnergyMapData = async () => {
     // launch only writes what the user actually changes (see the identity-diff
     // contract on `lastSavedHistoryRefByField`).
     primePersistenceBaseline(merged);
+    historyLoadSucceeded = wasHistoryRead;
 
     return merged;
   } catch (error) {
@@ -1942,7 +1944,7 @@ function mergeWithDefaults(data) {
       : defaults.trainingSessions,
     cardioFavourites: Array.isArray(normalizedInput.cardioFavourites)
       ? normalizedInput.cardioFavourites.map((session) => ({
-          ...session,
+          ...upgradeLegacySession(session),
           effortType: session?.effortType ?? 'intensity',
           stepOverlapEnabled: isStepBasedCardioType(
             session?.type,
@@ -1952,6 +1954,9 @@ function mergeWithDefaults(data) {
             : false,
         }))
       : defaults.cardioFavourites,
+    trainingFavourites: Array.isArray(normalizedInput.trainingFavourites)
+      ? normalizedInput.trainingFavourites.map(upgradeLegacySession)
+      : defaults.trainingFavourites,
     weightEntries: sortWeightEntries(
       normalizedInput.weightEntries ?? defaults.weightEntries
     ),

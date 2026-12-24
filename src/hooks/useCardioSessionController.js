@@ -10,6 +10,13 @@ import {
 } from '../utils/formatting/time';
 import { toLocalDateKey } from '../utils/healthConnectWindow.js';
 import { normalizeDateKey } from '../utils/measurements/weight';
+import { toFavouriteTemplate } from '../utils/sessions/sessionRecord.js';
+import {
+  applySessionTimingEdit,
+  getSessionActiveMinutes,
+  getSessionActiveSeconds,
+  minutesToSeconds,
+} from '../utils/sessions/sessionTiming.js';
 import {
   defaultCardioSession,
   getDefaultCardioSessionForType,
@@ -167,7 +174,9 @@ export const useCardioSessionController = ({
             getCurrentLocalTimeString()
           )
         ),
-        duration: existing.duration ?? defaultCardioSession.duration,
+        activeDurationSeconds:
+          getSessionActiveSeconds(existing) ||
+          defaultCardioSession.activeDurationSeconds,
         intensity: existing.intensity ?? defaultCardioSession.intensity,
         effortType: normalizedEffortType,
         averageHeartRate:
@@ -203,9 +212,8 @@ export const useCardioSessionController = ({
 
       const cardioLabel =
         cardioTypes?.[existing.type]?.label ?? 'this cardio session';
-      const duration = Number.parseInt(existing.duration, 10);
-      const durationText =
-        Number.isFinite(duration) && duration > 0 ? ` (${duration} min)` : '';
+      const duration = Math.round(getSessionActiveMinutes(existing));
+      const durationText = duration > 0 ? ` (${duration} min)` : '';
 
       onRequestConfirmAction({
         title: 'Delete Cardio Session',
@@ -238,9 +246,9 @@ export const useCardioSessionController = ({
     };
 
     if (editingId != null) {
-      onUpdateCardioSession(editingId, resolvedSession);
+      onUpdateCardioSession(editingId, resolvedSession, draft.pendingDetails);
     } else {
-      onAddCardioSession(resolvedSession);
+      onAddCardioSession(resolvedSession, draft.pendingDetails);
     }
 
     cardioModal.requestClose();
@@ -259,7 +267,7 @@ export const useCardioSessionController = ({
       return;
     }
 
-    onAddCardioFavourite(favouriteToSave);
+    onAddCardioFavourite(toFavouriteTemplate(favouriteToSave));
     cardioFavouriteEditorModal.requestClose();
   }, [
     cardioFavouriteEditorModal,
@@ -346,7 +354,7 @@ export const useCardioSessionController = ({
       const effortType = source?.effortType ?? 'intensity';
       const nextDraft = {
         ...defaultCardioSession,
-        ...source,
+        ...toFavouriteTemplate(source),
         startTime: normalizeTimeOfDay(
           source?.startTime,
           getCurrentLocalTimeString()
@@ -355,9 +363,6 @@ export const useCardioSessionController = ({
         averageHeartRate:
           effortType === 'heartRate' ? (source?.averageHeartRate ?? '') : '',
       };
-      if (nextDraft.id !== undefined) {
-        delete nextDraft.id;
-      }
       setFavouriteDraftState(nextDraft);
       cardioFavouriteEditorModal.open();
     },
@@ -386,10 +391,9 @@ export const useCardioSessionController = ({
     const normalizedStartTime = normalizeTimeOfDay(startTime, '12:00');
     setSessionState((prev) => ({
       ...prev,
-      draft: {
-        ...prev.draft,
+      draft: applySessionTimingEdit(prev.draft, {
         startTime: normalizedStartTime,
-      },
+      }),
     }));
   }, []);
 
@@ -419,7 +423,7 @@ export const useCardioSessionController = ({
             ...baseDraft,
             date: toLocalDateKey(summary.startedAt) ?? getTodayDateKey(),
             startTime: summary.startTime,
-            duration: summary.durationMinutes,
+            activeDurationSeconds: minutesToSeconds(summary.durationMinutes),
           },
           summary,
           'ble'

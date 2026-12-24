@@ -111,14 +111,17 @@ test('bulk generation counts, dates and entry shapes are valid', () => {
 
   additions.cardioSessions.forEach((session) => {
     assert.equal(session.effortType, 'intensity');
-    assert.ok(session.duration >= 20 && session.duration <= 60);
+    assert.ok(
+      session.activeDurationSeconds >= 20 * 60 &&
+        session.activeDurationSeconds <= 60 * 60
+    );
     assert.ok(session.startedAt < session.endedAt);
     assert.ok(typeof session.stepOverlapEnabled === 'boolean');
     assert.equal(typeof session.id, 'number');
   });
 
   additions.trainingSessions.forEach((session) => {
-    assert.ok(session.duration >= 45);
+    assert.ok(session.activeDurationSeconds >= 45 * 60);
     assert.ok(session.startedAt < session.endedAt);
   });
 
@@ -280,7 +283,7 @@ test('quick builders produce store-ready session objects', () => {
     averageHeartRate: 150,
   });
   assert.equal(cardio.date, END);
-  assert.equal(cardio.duration, 45);
+  assert.equal(cardio.activeDurationSeconds, 2700);
   assert.equal(cardio.effortType, 'heartRate');
   assert.equal(cardio.averageHeartRate, 150);
   assert.ok(cardio.startedAt < cardio.endedAt);
@@ -300,8 +303,7 @@ test('quick builders produce store-ready session objects', () => {
     effortType: 'heartRate',
     averageHeartRate: 135,
   });
-  assert.equal(training.duration, 120);
-  assert.equal(training.hrBurnModel, 'intensity');
+  assert.equal(training.activeDurationSeconds, 7200);
   assert.equal(training.averageHeartRate, 135);
 
   const food = buildQuickFoodEntry({ dateKey: END, foodIndex: 2, grams: 200 });

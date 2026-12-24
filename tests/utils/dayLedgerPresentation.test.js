@@ -525,7 +525,7 @@ const detailInput = (overrides = {}) => ({
       id: 'c1',
       date: '2026-03-10',
       type: 'running',
-      duration: 30,
+      activeDurationSeconds: 1800,
       intensity: 'moderate',
       effortType: 'intensity',
       startTime: '18:00',
@@ -535,7 +535,7 @@ const detailInput = (overrides = {}) => ({
       id: 'c2',
       date: '2026-03-11',
       type: 'running',
-      duration: 30,
+      activeDurationSeconds: 1800,
       intensity: 'moderate',
       effortType: 'intensity',
     },
@@ -545,7 +545,7 @@ const detailInput = (overrides = {}) => ({
       id: 't1',
       date: '2026-03-10',
       type: 'trainingtype_1',
-      duration: 75,
+      activeDurationSeconds: 4500,
       intensity: 'vigorous',
       effortType: 'intensity',
       startTime: '07:30',
@@ -583,11 +583,11 @@ test('buildDayLedgerDetailModel assembles sessions, meals and measurements', () 
   assert.equal(cardio.stepOverlapEnabled, true);
   assert.equal(training.label, 'Bodybuilding');
   assert.equal(training.effortDisplay, 'Vigorous');
-  // MET 8 x 74kg x 0.5h = 296
-  assert.equal(cardio.calories, 296);
-  // 220 cal/h x 1.25 (vigorous) x 1.25h = 343.75 -> 344
-  assert.equal(training.calories, 344);
-  assert.equal(model.sessionsTotal, 296 + 344);
+  // (MET 8 - 1 resting) x 74kg x 0.5h = 259
+  assert.equal(cardio.calories, 259);
+  // 220 cal/h x 74/75 kg x 1.25 (vigorous) x 1.25h = 339.2 -> 339
+  assert.equal(training.calories, 339);
+  assert.equal(model.sessionsTotal, 259 + 339);
 
   // Nutrition: meal rows in MEAL_TYPE_ORDER, only non-empty meals
   assert.equal(model.nutrition.hasEntries, true);
@@ -626,7 +626,7 @@ test('buildDayLedgerDetailModel HR effort copy matches HomeScreen (no "0 bpm")',
     id: `hr-${String(averageHeartRate)}`,
     date: '2026-03-10',
     type: 'running',
-    duration: 30,
+    activeDurationSeconds: 1800,
     intensity: 'moderate',
     effortType: 'heartRate',
     averageHeartRate,

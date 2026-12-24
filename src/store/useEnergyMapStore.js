@@ -30,12 +30,23 @@ import {
   normalizeSyncedDistanceMeters,
 } from '../constants/activity/stepBurn.js';
 import {
+  didHistoryLoad,
   getDefaultEnergyMapData,
   loadEnergyMapData,
   replaceEnergyMapData,
   saveEnergyMapData,
 } from '../utils/data/storage.js';
-import { applyDeviceBoundFields } from '../utils/data/fullExport.js';
+import {
+  applyDeviceBoundFields,
+  getSessionIds,
+  keepDetailsOfSessions,
+} from '../utils/data/fullExport.js';
+import {
+  deleteSessionDetails,
+  pruneSessionDetails,
+  replaceAllSessionDetails,
+  saveSessionDetails,
+} from '../utils/data/sessionDetailsDatabase.js';
 import {
   clampWeight,
   normalizeDateKey,
@@ -99,12 +110,18 @@ import {
   isCardHintKey,
   normalizeCardHintsSeen,
 } from '../constants/onboarding/cardHints.js';
+import {
+  buildReplacementSession,
+  createSessionId,
+} from '../utils/sessions/sessionRecord.js';
 
 const HERO_FIELD_TO_SLOT = Object.fromEntries(
   Object.entries(HERO_SLOT_FIELDS).map(([slot, field]) => [field, slot])
 );
 
 const SAVE_DEBOUNCE_MS = 1000;
+// Orphaned detail records are cleared well after launch work has settled.
+const DETAILS_PRUNE_DELAY_MS = 10000;
 const TODAY_SNAPSHOT_FIELDS = new Set([
   'age',
   'weight',
@@ -192,8 +209,8 @@ const stepEntriesSortCache = new WeakMap();
 // theme or fontScale toggle that cannot affect burns. Keyed on the sessions
 // array reference (replaced immutably by updateUserData — the same contract
 // the persistence diff relies on), the resolved types reference, and the
-// profile fields the burn formulas actually read (weight/age/height/gender,
-// via normalizeCalculationProfile).
+// profile fields the burn formulas actually read (via
+// normalizeCalculationProfile).
 const EMPTY_SESSIONS = [];
 const trainingBurnCache = new WeakMap();
 const cardioBurnCache = new WeakMap();
@@ -683,9 +700,10 @@ const deriveState = (userData) => {
   const todayDateKey = getTodayDateKey();
   const bmr = calculateBMR(userData);
   // Every input the burn formulas read beyond the sessions array itself:
-  // profile scalars, the HR settings, and the HR data + the OTHER session
+  // profile scalars, body fat (net burn subtracts BMR; lifting scales with
+  // lean mass), the HR settings, and the HR data + the OTHER session
   // array by reference (personal zones / observed max HR).
-  const todayBurnProfileKey = `${todayDateKey}|${userData.weight}|${userData.age}|${userData.height}|${userData.gender}|${userData.maxHeartRateCustom}|${userData.vo2MaxCustom}|${getReferenceToken(userData.heartRateEntries)}|${getReferenceToken(userData.cardioSessions)}|${getReferenceToken(userData.trainingSessions)}`;
+  const todayBurnProfileKey = `${todayDateKey}|${userData.weight}|${userData.age}|${userData.height}|${userData.gender}|${userData.bodyFatTrackingEnabled}|${userData.maxHeartRateCustom}|${userData.vo2MaxCustom}|${getReferenceToken(userData.bodyFatEntries)}|${getReferenceToken(userData.heartRateEntries)}|${getReferenceToken(userData.cardioSessions)}|${getReferenceToken(userData.trainingSessions)}`;
   const trainingCalories = getCachedDateBurn({
     cache: trainingBurnCache,
     sessions: userData.trainingSessions,
@@ -792,6 +810,86 @@ const updateUserData = (set, get, updater) => {
   });
 };
 
+/**
+ * `add…`, `update…` and `remove…` for one session list.
+ *
+ * `details` is the optional lazy record (laps, telemetry, route) of an
+ * imported workout. It is written before the session that points at it, so a
+ * session never claims details that were not saved; an interrupted save leaves
+ * an orphan record that `pruneSessionDetails` removes. Without `details` the
+ * session is written synchronously.
+ */
+const buildSessionActions = (set, get, { field, name, idPrefix }) => {
+  const findSession = (id) =>
+    (get().userData[field] ?? []).find((session) => session.id === id);
+  const writeSessions = (change) =>
+    updateUserData(set, get, (prev) => ({
+      ...prev,
+      [field]: change(prev[field] ?? []),
+    }));
+
+  return {
+    [`add${name}`]: async (session, details = null) => {
+      const date = normalizeSessionDate(session?.date);
+      if (!date) {
+        return;
+      }
+
+      const id = createSessionId(idPrefix);
+      const next = { ...session, date, id, createdAt: Date.now() };
+      delete next.hasDetails;
+      if (details && (await saveSessionDetails(id, details))) {
+        next.hasDetails = true;
+      }
+      writeSessions((sessions) => [...sessions, next]);
+      refreshSessionDateSnapshots(get, date);
+    },
+
+    /** Replaces the whole session (see `buildReplacementSession`). */
+    [`update${name}`]: async (id, edited, details = null) => {
+      const date = normalizeSessionDate(edited?.date);
+      if (!findSession(id) || !date) {
+        return;
+      }
+
+      const hasNewDetails =
+        Boolean(details) && (await saveSessionDetails(id, details));
+      const previous = findSession(id);
+      if (!previous) {
+        // Deleted while its details were being written.
+        deleteSessionDetails(id);
+        return;
+      }
+      const next = buildReplacementSession(previous, { ...edited, date });
+      if (hasNewDetails) {
+        next.hasDetails = true;
+      }
+      writeSessions((sessions) =>
+        sessions.map((session) => (session.id === id ? next : session))
+      );
+      if (previous.hasDetails && !next.hasDetails) {
+        deleteSessionDetails(id);
+      }
+      refreshSessionDateSnapshots(
+        get,
+        normalizeSessionDate(previous.date),
+        date
+      );
+    },
+
+    [`remove${name}`]: (id) => {
+      const previous = findSession(id);
+      writeSessions((sessions) =>
+        sessions.filter((session) => session.id !== id)
+      );
+      if (previous?.hasDetails) {
+        deleteSessionDetails(id);
+      }
+      refreshSessionDateSnapshots(get, normalizeSessionDate(previous?.date));
+    },
+  };
+};
+
 const togglePinnedValue = (values, nextValue) => {
   const normalizedValue = String(nextValue ?? '').trim();
   if (!normalizedValue) {
@@ -835,9 +933,13 @@ export const useEnergyMapStore = createWithEqualityFn(
      * success, so a failed write leaves the app exactly as it was. Device-bound
      * fields (paired sensor, health-sync opt-in) keep this device's values.
      *
+     * `sessionDetails` replaces every stored detail record, so an empty list (a
+     * version 1 file) clears them. Leave it out only when `importedData` is
+     * this device's own data (Developer tools), to keep the records.
+     *
      * @returns {Promise<boolean>} whether the import was applied.
      */
-    importUserData: async (importedData) => {
+    importUserData: async (importedData, sessionDetails) => {
       // A pending debounced save belongs to the state being replaced;
       // `replaceEnergyMapData` flushes that state itself before the swap.
       if (saveTimeoutId) {
@@ -852,6 +954,12 @@ export const useEnergyMapStore = createWithEqualityFn(
       });
       if (!persisted) {
         return false;
+      }
+
+      if (sessionDetails) {
+        await replaceAllSessionDetails(
+          keepDetailsOfSessions(sessionDetails, persisted)
+        );
       }
 
       const nextUserData = normalizeLoadedUserData(persisted);
@@ -1198,22 +1306,16 @@ export const useEnergyMapStore = createWithEqualityFn(
       }
     },
 
-    addCardioSession: (session) => {
-      const normalizedDate = normalizeSessionDate(session?.date);
-      if (!normalizedDate) {
-        return;
-      }
-
-      updateUserData(set, get, (prev) => ({
-        ...prev,
-        cardioSessions: [
-          ...prev.cardioSessions,
-          { ...session, date: normalizedDate, id: Date.now() },
-        ],
-      }));
-
-      refreshSessionDateSnapshots(get, normalizedDate);
-    },
+    ...buildSessionActions(set, get, {
+      field: 'cardioSessions',
+      name: 'CardioSession',
+      idPrefix: 'crd',
+    }),
+    ...buildSessionActions(set, get, {
+      field: 'trainingSessions',
+      name: 'TrainingSession',
+      idPrefix: 'trn',
+    }),
 
     addCardioFavourite: (session) => {
       updateUserData(set, get, (prev) => ({
@@ -1239,133 +1341,6 @@ export const useEnergyMapStore = createWithEqualityFn(
           },
         ],
       }));
-    },
-
-    updateCardioSession: (id, updates) => {
-      if (id == null) {
-        return;
-      }
-
-      const previousSession = (get().userData.cardioSessions ?? []).find(
-        (session) => session.id === id
-      );
-      const previousDate = normalizeSessionDate(previousSession?.date);
-
-      if (Object.prototype.hasOwnProperty.call(updates ?? {}, 'date')) {
-        const normalizedDate = normalizeSessionDate(updates?.date);
-        if (!normalizedDate) {
-          return;
-        }
-      }
-
-      updateUserData(set, get, (prev) => ({
-        ...prev,
-        cardioSessions: prev.cardioSessions.map((session) =>
-          session.id === id
-            ? {
-                ...session,
-                ...updates,
-                ...(updates?.date
-                  ? { date: normalizeSessionDate(updates.date) }
-                  : {}),
-                id: session.id,
-              }
-            : session
-        ),
-      }));
-
-      const nextDate = normalizeSessionDate(updates?.date ?? previousDate);
-      refreshSessionDateSnapshots(get, previousDate, nextDate);
-    },
-
-    addTrainingSession: (session) => {
-      const normalizedDate = normalizeSessionDate(session?.date);
-      if (!normalizedDate) {
-        return;
-      }
-
-      updateUserData(set, get, (prev) => ({
-        ...prev,
-        trainingSessions: [
-          ...(prev.trainingSessions ?? []),
-          {
-            ...session,
-            date: normalizedDate,
-            id: Date.now(),
-          },
-        ],
-      }));
-
-      refreshSessionDateSnapshots(get, normalizedDate);
-    },
-
-    updateTrainingSession: (id, updates) => {
-      if (id == null) {
-        return;
-      }
-
-      const previousSession = (get().userData.trainingSessions ?? []).find(
-        (session) => session.id === id
-      );
-      const previousDate = normalizeSessionDate(previousSession?.date);
-
-      if (Object.prototype.hasOwnProperty.call(updates ?? {}, 'date')) {
-        const normalizedDate = normalizeSessionDate(updates?.date);
-        if (!normalizedDate) {
-          return;
-        }
-      }
-
-      updateUserData(set, get, (prev) => ({
-        ...prev,
-        trainingSessions: (prev.trainingSessions ?? []).map((session) =>
-          session.id === id
-            ? {
-                ...session,
-                ...updates,
-                ...(updates?.date
-                  ? { date: normalizeSessionDate(updates.date) }
-                  : {}),
-                id: session.id,
-              }
-            : session
-        ),
-      }));
-
-      const nextDate = normalizeSessionDate(updates?.date ?? previousDate);
-      refreshSessionDateSnapshots(get, previousDate, nextDate);
-    },
-
-    removeTrainingSession: (id) => {
-      const previousSession = (get().userData.trainingSessions ?? []).find(
-        (session) => session.id === id
-      );
-      const previousDate = normalizeSessionDate(previousSession?.date);
-
-      updateUserData(set, get, (prev) => ({
-        ...prev,
-        trainingSessions: (prev.trainingSessions ?? []).filter(
-          (session) => session.id !== id
-        ),
-      }));
-
-      refreshSessionDateSnapshots(get, previousDate);
-    },
-
-    removeCardioSession: (id) => {
-      const previousSession = (get().userData.cardioSessions ?? []).find(
-        (session) => session.id === id
-      );
-      const previousDate = normalizeSessionDate(previousSession?.date);
-
-      updateUserData(set, get, (prev) => ({
-        ...prev,
-        cardioSessions: prev.cardioSessions.filter(
-          (session) => session.id !== id
-        ),
-      }));
-
-      refreshSessionDateSnapshots(get, previousDate);
     },
 
     removeCardioFavourite: (id) => {
@@ -2838,7 +2813,21 @@ export const setupEnergyMapStore = () => {
   hasSetup = true;
   lastObservedDateKey = getTodayDateKey();
 
-  useEnergyMapStore.getState().initialize();
+  const appStartedAt = Date.now();
+  useEnergyMapStore
+    .getState()
+    .initialize()
+    .then(() => {
+      if (didHistoryLoad()) {
+        setTimeout(() => {
+          pruneSessionDetails({
+            getSessionIds: () =>
+              getSessionIds(useEnergyMapStore.getState().userData),
+            appStartedAt,
+          });
+        }, DETAILS_PRUNE_DELAY_MS);
+      }
+    });
 
   useEnergyMapStore.subscribe(
     (state) => state.userData,

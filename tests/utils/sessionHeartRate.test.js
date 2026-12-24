@@ -4,18 +4,10 @@ import test from 'node:test';
 import {
   applyHeartRateSummary,
   applyManualHeartRate,
-  applyWorkoutToCardioDraft,
-  applyWorkoutToTrainingDraft,
   clearHeartRateFields,
-  getStoredTrainingHrBurnModel,
-  isStrengthWorkout,
-  mapWorkoutTypeToCardioType,
   resolveDraftWindow,
-  resolveTrainingHrBurnModel,
   sanitizeSessionHeartRateDetails,
 } from '../../src/utils/calculations/sessionHeartRate.js';
-import { WORKOUT_TYPE_TO_CARDIO_TYPE } from '../../src/constants/health/workoutTypeMap.js';
-import { cardioTypes } from '../../src/constants/cardio/cardioTypes.js';
 import {
   assessAdaptiveThermogenesisPhysiology,
   assessNeatFromHeartRate,
@@ -38,23 +30,6 @@ const shift = (dateKey, days) => {
 // ---------------------------------------------------------------------------
 // Session fields
 // ---------------------------------------------------------------------------
-
-test('every workout mapping targets a real cardio type', () => {
-  Object.entries(WORKOUT_TYPE_TO_CARDIO_TYPE).forEach(([workoutType, key]) => {
-    assert.ok(
-      cardioTypes[key],
-      `${workoutType} -> ${key} is not a cardio type`
-    );
-  });
-  assert.equal(
-    mapWorkoutTypeToCardioType('walking', cardioTypes),
-    'walking_outdoor'
-  );
-  // Plain outdoor running has no honest match: the user picks
-  assert.equal(mapWorkoutTypeToCardioType('running', cardioTypes), null);
-  assert.equal(isStrengthWorkout('traditionalStrengthTraining'), true);
-  assert.equal(isStrengthWorkout('cycling'), false);
-});
 
 test('a typed average replaces the wearable details it overrides', () => {
   const fromWatch = {
@@ -112,7 +87,6 @@ test('clearHeartRateFields + sanitizeSessionHeartRateDetails', () => {
       averageHeartRate: 140,
       maxHeartRate: 170,
       heartRateSource: 'ble',
-      hrBurnModel: 'intensity',
     }),
     { type: 'x' }
   );
@@ -127,58 +101,6 @@ test('clearHeartRateFields + sanitizeSessionHeartRateDetails', () => {
     }),
     { keep: true }
   );
-});
-
-test('training HR pricing model: new sessions intensity, stored legacy keeps Keytel', () => {
-  assert.equal(resolveTrainingHrBurnModel({}), 'intensity');
-  assert.equal(resolveTrainingHrBurnModel({ hrBurnModel: 'keytel' }), 'keytel');
-  assert.equal(
-    getStoredTrainingHrBurnModel({ effortType: 'heartRate' }),
-    'keytel'
-  );
-  assert.equal(
-    getStoredTrainingHrBurnModel({
-      effortType: 'heartRate',
-      hrBurnModel: 'intensity',
-    }),
-    'intensity'
-  );
-  assert.equal(
-    getStoredTrainingHrBurnModel({ effortType: 'intensity' }),
-    undefined
-  );
-});
-
-test('workout import fills type, time, duration and the HR summary', () => {
-  const startMs = new Date(2026, 2, 10, 6, 30).getTime();
-  const workout = {
-    id: 'w1',
-    workoutType: 'cycling',
-    startMs,
-    endMs: startMs + 45 * 60_000,
-    durationMinutes: 45,
-  };
-  const cardio = applyWorkoutToCardioDraft(
-    { type: 'treadmill_walk', startedAt: 1, endedAt: 2 },
-    workout,
-    { summary: { average: 138, max: 165 } },
-    cardioTypes
-  );
-  assert.equal(cardio.type, 'bike_outdoor');
-  assert.equal(cardio.startTime, '06:30');
-  assert.equal(cardio.duration, 45);
-  assert.equal(cardio.healthWorkoutId, 'w1');
-  assert.equal(cardio.averageHeartRate, 138);
-  assert.equal(cardio.heartRateSource, 'healthConnect');
-  assert.equal(cardio.startedAt, undefined);
-
-  const training = applyWorkoutToTrainingDraft(
-    { type: 'trainingtype_1' },
-    workout,
-    null
-  );
-  assert.equal(training.durationHours, 0.75);
-  assert.equal(training.averageHeartRate, undefined);
 });
 
 test('resolveDraftWindow builds a local window or null', () => {

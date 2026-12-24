@@ -2,13 +2,15 @@ import Dexie from 'dexie';
 
 const DB_NAME = 'energyMapHistory';
 const HISTORY_TABLE = 'historyDocuments';
+export const SESSION_DETAILS_TABLE = 'sessionDetails';
 
 let dbInstance = null;
 
 const canUseIndexedDb =
   typeof window !== 'undefined' && typeof indexedDB !== 'undefined';
 
-const getDatabase = () => {
+/** The open database, or `null` where IndexedDB does not exist. */
+export const getDatabase = () => {
   if (!canUseIndexedDb) {
     return null;
   }
@@ -20,6 +22,10 @@ const getDatabase = () => {
   const db = new Dexie(DB_NAME);
   db.version(1).stores({
     [HISTORY_TABLE]: '&id, updatedAt',
+  });
+  db.version(2).stores({
+    [HISTORY_TABLE]: '&id, updatedAt',
+    [SESSION_DETAILS_TABLE]: '&id, updatedAt',
   });
 
   dbInstance = db;
@@ -47,6 +53,7 @@ export const loadAllHistoryDocuments = async () => {
     console.warn('Failed to load all history documents from Dexie', error);
     return {
       available: true,
+      failed: true,
       hasAnyHistory: false,
       documents: [],
     };

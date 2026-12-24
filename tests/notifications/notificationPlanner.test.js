@@ -397,7 +397,7 @@ test('schedules EPOC post-workout refuel for moderate/vigorous sessions with rem
           id: 'run-1',
           date: '2026-05-10',
           type: 'treadmill_run',
-          duration: 50,
+          activeDurationSeconds: 3000,
           intensity: 'vigorous',
           startTime: '14:00',
           timestamp: sessionStart,

@@ -12,15 +12,12 @@ All calorie formulas are centralized. **Never duplicate or inline calculations.*
 | Step calories | `getStepDetails(steps, userData, options)` / `resolveStepDetailsForDay(...)` | **Lives in `utils/calculations/steps.js` + `constants/activity/stepBurn.js`**, not calculations.js. **Net** walking model above BMR (`0.48` Casual / `0.53` Normal / `0.62` Brisk kcal/kg/km) + net elevation work for synced flights climbed (`0.023` kcal/kg/flight). Prefers OS-synced walking distance when within height-relative ambulatory bounds (`[0.25, 0.70] × height`), else custom step length (`customStepLengthCm`, 40–120 cm) or pace×gender auto step length. `resolveStepDetailsForDay` is shared by `calculateCalorieBreakdown` and `StepTrackerModal`, applying profile-aware HR/intensity cardio-overlap deductions (scaling synced distance and flights proportionally). |
 | Calorie Target steps | `resolveCalorieTargetSteps(userData, referenceDateKey?)` | Resolves the estimated steps implied by the active `calorieTargetSelection` (`step_goal`, `average_steps`, or a `step_range`, with its display label); returns `available: false` for `live_steps` or an unresolvable target. Uses `calculateStepAverages` for the selected window. |
 | Step input for date | `resolveStepInputForDate({ dateKey, todayKey, userData, existingSnapshot })` | **The single resolver for TDEE / snapshots / breakdowns.** Returns `{ steps, stepMetrics, stepSource, stepSourceLabel, trackedSteps }`: a finished day with a recorded `calorie_target` snapshot freezes its steps and label; today injects the active Calorie Target's steps when `injectCalorieTargetStepsToTdee` is on and the target is non-live (with `stepMetrics: null`); everything else reads tracked entries. `trackedSteps` is always the real pedometer count, for surfaces that must never display an estimate as tracked. |
-| Cardio (single) | `calculateCardioCalories(session, userData, cardioTypes)` | MET-based (`effortType: 'intensity'`) or heart rate formula (`effortType: 'heartRate'`: Keytel, or Keytel's VO2-max equation when a VO2 max exists as of the session date) |
-| Training (single) | `calculateTrainingSessionCalories(session, userData, trainingTypes)` | kcal/hr × intensity multiplier; HR sessions with `hrBurnModel: 'intensity'` let HR pick the level (`resolveTrainingHeartRateIntensity`), legacy HR sessions use Keytel |
-| Cardio (total) | `getTotalCardioBurn(userData, cardioTypes)` | Sums `calculateCardioCalories` for **today's date** only |
+| Cardio (single) | `resolveCardioPricing(session, userData, cardioTypes)` → `{ calories, tier, inputs }`; `calculateCardioCalories` returns just the number | Net burn and the signal that priced it. See Session pricing |
+| Training (single) | `resolveTrainingPricing(session, userData, trainingTypes)` → `{ calories, tier, inputs }`; `calculateTrainingSessionCalories` returns just the number | Net type rate × body size × effort × body region × active hours |
 | Cardio (for date) | `getTotalCardioBurnForDate(userData, cardioTypes, dateKey)` | Sums cardio calories for a specific `dateKey` |
 | Training EPOC (single) | `resolveTrainingSessionEpoc({ session, exerciseCalories, trainingType, userData })` | Post-exercise burn estimate + carryover window for one training session (`utils/epoc.js`) |
 | Cardio EPOC (single) | `resolveCardioSessionEpoc({ session, exerciseCalories, cardioType, userData })` | Post-exercise burn estimate + carryover window for one cardio session (`utils/epoc.js`) |
 | Session carryover (date) | `getCarryoverForDateFromSessions({ dateKey, sessions, resolveCarryover })` | Allocates carryover calories across date boundaries (`utils/sessionCarryover.js`). **Date-distance pre-filtered:** only sessions that ended before the target day's end and within `MAX_EPOC_CARRYOVER_WINDOW_MINUTES` (exported from `epoc.js`; a session-provided `epocCarryoverMinutes` widens the per-session reach) reach the expensive `resolveCarryover` pricing pass — never revert to iterating (and re-pricing) every session in history per TDEE call. |
-| Training cal/hr | `getTrainingCaloriesPerHour(userData, trainingTypes)` | Base cal/hr × intensity multiplier (light 0.75 / moderate 1.0 / vigorous 1.25) |
-| Training (total) | `getTotalTrainingBurnForDate(userData, trainingTypes, dateKey)` | Session-first burn from `trainingSessions` (`effortType` + `averageHeartRate` or `intensity`) |
 | Training (for date) | `getTotalTrainingBurnForDate(userData, trainingTypes, dateKey)` | Sums training-session calories for a specific `dateKey` |
 | TDEE breakdown | `calculateCalorieBreakdown({...})` | BMR + activity multiplier + training + cardio + steps + EPOC. Accepts optional `tefContext`, `adaptiveThermogenesisContext`, `dateKey`, and a `stepSource`/`stepSourceLabel` pair for display provenance (the store has already resolved the step input). Returns `bmrDetails`, TEF fields when Smart TEF is enabled, AT fields, EPOC fields (`epocCalories`, `trainingEpoc`, `cardioEpoc`, carry-in/from-today details), plus step-overlap diagnostics (`originalEstimatedSteps`, `deductedSteps`, `remainingEstimatedSteps`, overlap session counts/details), and per-session `cardioDetails` / `trainingDetails` lines (each priced by the canonical session formula, so they always sum to `cardioBurn` / `trainingBurn`; `CalorieBreakdownModal` renders them). |
 | TDEE (simple) | `calculateTDEE(options)` | Convenience wrapper — returns just `calculateCalorieBreakdown(options).total` |
@@ -87,9 +84,26 @@ Do not duplicate target planning formulas in components.
 
 **Training types** are resolved at the store level (`resolveTrainingTypes`) by merging `trainingTypes` constants with `userData.trainingType` (catalog). Never use raw constants directly.
 
+**Session pricing (net of BMR):** the day already includes 24 h of BMR, so every session formula returns only the burn above it. The first usable cardio signal wins:
+
+| Tier | Needs | Net kcal |
+| --- | --- | --- |
+| `power` | `metrics.avgPowerWatts` and a type with `powerEfficiency` (cycling 0.24, rowing / SkiErg 0.20) | `W × s ÷ (4184 × efficiency)` |
+| `distance` | A type with `gait`, a plausible speed and a **known climb** (`elevationGainMeters` or `avgInclinePercent`, 0 included) | `kg × (level cost × km + climb cost × ascent m)` |
+| `heartRate` | `effortType: 'heartRate'` and a valid average | `(Keytel − BMR ÷ 1440) × min` |
+| `distance` | As above without a climb, assumed flat; never for `hilly` types | Same, 0 ascent |
+| `met` | Intensity effort | `(MET − 1) × kg × h` |
+
+- `utils/calculations/locomotionCost.js` owns the walk / run cost. Walking shares the `STEP_PACE_PRESETS` anchors, then curves to 0.95 kcal/kg/km at 2.2 m/s; running is 1.0. One run share blends the level and climb costs, so no speed has a jump.
+- Training effort is heart rate (0.65–1.35), else RPE (`0.25 + 0.10 × RPE`, held to 0.65–1.25), else intensity (0.75 / 1.0 / 1.25). Tables and body regions live in `constants/activity/trainingEffort.js`. Type rates are for a 75 kg person, or 62 kg of lean mass when body fat is tracked.
+- RPE also decides the stored `intensity`, because EPOC, the ledger, the calendar and notifications read that field.
+- The forms name the tier with `utils/formatting/burnTier.js`; the breakdown spells out the equation in `common/SessionBurnLine.jsx`. Both read the pricing result, so they cannot disagree with the total.
+- Saved snapshots from before net pricing stay as they were; session rows on those days are priced live.
+
 **Step/cardio overlap model (Option 2):** `utils/calculations/steps.js` handles overlap deduction using explicit cardio-type metadata from `constants/cardio/cardioTypes.js`.
 - `cardioTypes[<key>].ambulatory` decides whether a session is step-based.
-- `cardioTypes[<key>].cadence` is the type-specific baseline steps/min used by deduction estimates.
+- `resolveSessionSteps` picks the count: the user's `manualSteps`, else `metrics.recordedSteps`, else the cadence estimate. A known 0 deducts 0.
+- `cardioTypes[<key>].cadence` is the type-specific baseline steps/min of that estimate.
 - Session-level `stepOverlapEnabled` controls whether that specific ambulatory session deducts steps.
 - Cardio burn is preserved; only the step component is reduced to avoid double counting.
 
@@ -97,14 +111,15 @@ Do not duplicate target planning formulas in components.
 
 ## Invariants & Pitfalls
 
-- **Cardio effort types:** Check `session.effortType` — `'intensity'` uses MET-based calculation, `'heartRate'` uses gender-specific heart rate coefficients (Keytel et al. 2005; session HR bounds in `docs/agents/heart-rate.md`).
+- **Price sessions only through `resolveCardioPricing` / `resolveTrainingPricing`:** a second formula in a screen would drift from the breakdown, and a gross figure double-counts resting burn. HR bounds: `docs/agents/heart-rate.md`.
+- **`gait` is narrower than `ambulatory`:** `ambulatory` means the activity makes steps (skating, soccer and stairs too); only `gait` types may be priced by distance.
 - **Cardio overlap classification is metadata-driven:** Do not infer ambulatory cardio with string matching/keywords. Use `cardioTypes[type].ambulatory`.
 - **Cadence source of truth:** For overlap estimation, use `cardioTypes[type].cadence` (or defined fallback path in `utils/calculations/steps.js` for custom types). Do not hardcode cadence by name in UI/store code.
 - **Session-level overlap toggle:** Respect `session.stepOverlapEnabled` in overlap deduction; relevant types default on, non-ambulatory types force off.
 - **Smart TEF and NEAT:** When `userData.smartTefEnabled` is true, `calculateCalorieBreakdown()` subtracts `TEF_MULTIPLIER_OFFSET` (0.1) from the activity multiplier and adds macro-derived TEF back explicitly. The displayed NEAT multiplier in `CalorieBreakdownModal` will therefore appear lower than the user's configured value — this is intentional and explained in `TefInfoModal`. Never remove the offset without also disabling TEF.
 - **Activity multiplier clamping:** Custom activity multipliers have a floor defined by `MIN_CUSTOM_ACTIVITY_MULTIPLIER` in `activityPresets.js`. Always use `clampCustomActivityMultiplier()` when persisting custom NEAT values. The `DailyActivityCustomModal` picker starts at `MIN_CUSTOM_ACTIVITY_PERCENT` (10%), not 0.
 - **EPOC is settings-driven and persisted:** `epocEnabled` and `epocCarryoverHours` are canonical `userData` fields (profile scope). Configure from `SettingsModal`; do not duplicate per-screen global toggles.
-- **Session timing fields are first-class:** `startTime`, `startedAt`, and `endedAt` on cardio/training sessions are used for carryover allocation and day-boundary logic. Preserve these when editing sessions.
+- **`utils/sessions/sessionTiming.js` is the only reader of session duration:** burn, EPOC and step formulas use `activeDurationSeconds`; `elapsedDurationSeconds` and `endedAt` are always derived, and carryover starts at `endedAt`. Edit timing through `applySessionTimingEdit`, which resets pauses and drops counts measured over the old window.
 - **Carryover is date-keyed:** `getCarryoverForDateFromSessions()` allocates carryover by overlap windows against `dateKey`; always pass the correct `dateKey` when computing breakdowns/snapshots.
 - **EPOC UI surface exists:** `EpocInfoModal`, `EpocWindowPickerModal`, and `TimePickerModal` are active parts of the flow. Keep them wired when changing settings/session forms.
 - **Snapshot EPOC fields are intentional:** `dailySnapshots` persist `epoc`, `epocTraining`, `epocCardio`, `epocFromTodaySessions`, and `epocCarryInCalories` for historical/analytics context.

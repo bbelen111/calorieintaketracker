@@ -29,11 +29,29 @@ import {
   normalizeSessionHeartRate,
   normalizeVo2Max,
 } from '../../constants/health/heartRate.js';
-import {
-  resolveHeartRateIntensity,
-  resolveHeartRateProfile,
-} from './heartRate.js';
+import { resolveHeartRateProfile } from './heartRate.js';
 import { calculateMacroRecommendations } from './macroRecommendations.js';
+import {
+  getSessionActiveHours,
+  getSessionActiveMinutes,
+  getSessionActiveSeconds,
+} from '../sessions/sessionTiming.js';
+import {
+  getBodyRegion,
+  getMaxEffortMultiplier,
+  getReserveEffortMultiplier,
+  getRpeMultiplier,
+  normalizeRpe,
+  TRAINING_INTENSITY_MULTIPLIERS,
+  TRAINING_MASS_FACTOR_BOUNDS,
+  TRAINING_REFERENCE_LEAN_MASS_KG,
+  TRAINING_REFERENCE_WEIGHT_KG,
+} from '../../constants/activity/trainingEffort.js';
+import {
+  calculateLocomotionCalories,
+  isPlausibleClimb,
+  isPlausibleSpeed,
+} from './locomotionCost.js';
 
 const HEART_RATE_COEFFICIENTS = {
   male: {
@@ -359,19 +377,6 @@ export const calculateCaloriesPerMinuteFromHeartRate = ({
   return Math.max(0, rawCalories / 4.184);
 };
 
-/**
- * Training HR intensity for a session priced with `hrBurnModel: 'intensity'`:
- * HR picks light / moderate / vigorous from the profile as of the session's
- * date (personal %HRR zones, else the legacy %HRmax rule). HR is a poor proxy
- * for oxygen use during resistance work (straining spikes HR), so these
- * sessions keep the training type's kcal/hr and only let HR choose the level.
- */
-export const resolveTrainingHeartRateIntensity = (session, userData) =>
-  resolveHeartRateIntensity({
-    heartRate: session?.averageHeartRate,
-    profile: resolveHeartRateProfile(userData, session?.date),
-  });
-
 /** VO2 max that prices an HR cardio session (as of its date), or null. */
 export const resolveSessionVo2Max = (session, userData) =>
   resolveHeartRateProfile(userData, session?.date).vo2Max ?? null;
@@ -456,61 +461,153 @@ export const calculateBMR = ({
   );
 };
 
-export const calculateCardioCalories = (
-  cardioSession,
-  userData,
-  cardioTypes
-) => {
-  if (!cardioSession) {
-    return 0;
+const MAX_PLAUSIBLE_POWER_WATTS = 2000;
+const JOULES_PER_KCAL = 4184;
+const MINUTES_PER_DAY = 1440;
+
+/** A recorded metric, or null when absent (0 is a real reading). */
+const readMetric = (value) => {
+  if (value == null || value === '') {
+    return null;
   }
-
-  const rawDuration = Number(cardioSession.duration);
-  const durationMinutes = Number.isFinite(rawDuration) ? rawDuration : 0;
-  if (durationMinutes <= 0) {
-    return 0;
-  }
-
-  const normalizedProfile = normalizeCalculationProfile(userData);
-  const weight = normalizedProfile.weight;
-  const age = normalizedProfile.age;
-  const gender = normalizedProfile.gender;
-
-  if (cardioSession.effortType === 'heartRate') {
-    const heartRate = normalizeHeartRate(cardioSession.averageHeartRate);
-    if (heartRate == null) {
-      return 0;
-    }
-
-    const caloriesPerMinute = calculateCaloriesPerMinuteFromHeartRate({
-      heartRate,
-      weightKg: weight,
-      ageYears: age,
-      gender,
-      vo2Max: resolveSessionVo2Max(cardioSession, userData),
-    });
-
-    return Math.round(caloriesPerMinute * durationMinutes);
-  }
-
-  const cardioType = cardioTypes?.[cardioSession.type];
-  if (!cardioType) return 0;
-  const intensityKey = cardioSession.intensity ?? 'moderate';
-  const met = cardioType.met[intensityKey];
-  if (!met) return 0;
-  if (!Number.isFinite(weight) || weight <= 0) {
-    return 0;
-  }
-  const hours = durationMinutes / 60;
-  return Math.round(met * weight * hours);
+  const numeric = Number(value);
+  return Number.isFinite(numeric) && numeric >= 0 ? numeric : null;
 };
 
-export const getTotalCardioBurn = (userData, cardioTypes) =>
-  getSessionsForDate(userData.cardioSessions, getTodayDateKey()).reduce(
-    (total, session) =>
-      total + calculateCardioCalories(session, userData, cardioTypes),
-    0
-  );
+/**
+ * Distance pricing for a real walk / run type, or null when the session has no
+ * usable distance. `climbKnown` separates "flat" from "nobody recorded it".
+ */
+const resolveDistancePricing = ({ session, cardioType, weightKg }) => {
+  const seconds = getSessionActiveSeconds(session);
+  const metrics = session.metrics ?? {};
+  const distanceMeters =
+    readMetric(metrics.distanceMeters) ??
+    (readMetric(metrics.avgSpeedMps) ?? 0) * seconds;
+  const speedMps = distanceMeters / seconds;
+  if (!cardioType?.gait || !isPlausibleSpeed(speedMps)) {
+    return null;
+  }
+
+  const inclinePercent = readMetric(metrics.avgInclinePercent);
+  const recordedClimb =
+    readMetric(metrics.elevationGainMeters) ??
+    (inclinePercent != null ? (distanceMeters * inclinePercent) / 100 : null);
+  const climbKnown =
+    recordedClimb != null && isPlausibleClimb(recordedClimb, distanceMeters);
+  const climbMeters = climbKnown ? recordedClimb : 0;
+  const { calories, levelCost, climbCost } = calculateLocomotionCalories({
+    gait: cardioType.gait,
+    speedMps,
+    distanceMeters,
+    climbMeters,
+    weightKg,
+  });
+
+  return {
+    calories,
+    climbKnown,
+    inputs: {
+      distanceMeters,
+      speedMps,
+      climbMeters,
+      climbKnown,
+      levelCost,
+      climbCost,
+      weightKg,
+    },
+  };
+};
+
+/**
+ * Net burn of a cardio session (above the BMR the day already includes), with
+ * the signal that priced it. First match wins:
+ *
+ * 1. `power`     - measured watts, on types with a known efficiency
+ * 2. `distance`  - walk / run distance with a known climb
+ * 3. `heartRate` - Keytel (or its VO2 max variant) minus the resting share
+ * 4. `distance`  - the same distance assumed flat (never for hilly types)
+ * 5. `met`       - the type's MET minus the resting 1.0
+ *
+ * @returns {{ calories: number, tier: string|null, inputs: object }}
+ */
+export const resolveCardioPricing = (session, userData, cardioTypes) => {
+  const seconds = getSessionActiveSeconds(session);
+  if (seconds <= 0) {
+    return { calories: 0, tier: null, inputs: {} };
+  }
+
+  const price = (tier, calories, inputs) => ({
+    calories: Math.max(0, Math.round(calories)),
+    tier,
+    inputs,
+  });
+  const minutes = seconds / 60;
+  const cardioType = cardioTypes?.[session.type];
+  const {
+    weight: weightKg,
+    age,
+    gender,
+  } = normalizeCalculationProfile(userData);
+
+  const watts = readMetric(session.metrics?.avgPowerWatts);
+  const efficiency = cardioType?.powerEfficiency;
+  if (efficiency && watts > 0 && watts <= MAX_PLAUSIBLE_POWER_WATTS) {
+    return price('power', (watts * seconds) / (JOULES_PER_KCAL * efficiency), {
+      watts,
+      efficiency,
+    });
+  }
+
+  const distance = resolveDistancePricing({ session, cardioType, weightKg });
+  if (distance?.climbKnown) {
+    return price('distance', distance.calories, distance.inputs);
+  }
+
+  const usesHeartRate = session.effortType === 'heartRate';
+  const heartRate = usesHeartRate
+    ? normalizeHeartRate(session.averageHeartRate)
+    : null;
+  if (heartRate != null) {
+    const vo2Max = resolveSessionVo2Max(session, userData);
+    const grossPerMinute = calculateCaloriesPerMinuteFromHeartRate({
+      heartRate,
+      weightKg,
+      ageYears: age,
+      gender,
+      vo2Max,
+    });
+    const restingPerMinute = calculateBMR(userData ?? {}) / MINUTES_PER_DAY;
+    return price('heartRate', (grossPerMinute - restingPerMinute) * minutes, {
+      heartRate,
+      vo2Max,
+      grossPerMinute,
+      restingPerMinute,
+    });
+  }
+
+  if (distance && !cardioType.hilly) {
+    return price('distance', distance.calories, distance.inputs);
+  }
+
+  // A heart-rate session without a usable reading has no intensity to price:
+  // its stored level is a leftover from before the user switched modes.
+  const met = usesHeartRate
+    ? 0
+    : Number(cardioType?.met?.[session.intensity ?? 'moderate']) || 0;
+  if (met <= 0) {
+    return price(null, 0, {});
+  }
+  const netMet = Math.max(0, met - 1);
+  return price('met', (netMet * weightKg * minutes) / 60, {
+    met,
+    netMet,
+    weightKg,
+  });
+};
+
+export const calculateCardioCalories = (session, userData, cardioTypes) =>
+  resolveCardioPricing(session, userData, cardioTypes).calories;
 
 const getTotalCardioBurnFromSessions = (
   sessionsForDate,
@@ -530,106 +627,110 @@ export const getTotalCardioBurnForDate = (userData, cardioTypes, dateKey) =>
     cardioTypes
   );
 
-export const TRAINING_INTENSITY_MULTIPLIERS = {
-  light: 0.75,
-  moderate: 1.0,
-  vigorous: 1.25,
+/**
+ * How much heavier or lighter than the 75 kg reference this user lifts:
+ * lean mass when body-fat tracking knows it, else body weight.
+ */
+export const resolveTrainingMassFactor = (userData) => {
+  const { weight, leanMass } = resolveBmrDetails(userData ?? {});
+  const { min, max } = TRAINING_MASS_FACTOR_BOUNDS;
+  const ratio =
+    leanMass != null
+      ? leanMass / TRAINING_REFERENCE_LEAN_MASS_KG
+      : weight / TRAINING_REFERENCE_WEIGHT_KG;
+  return Math.min(Math.max(ratio, min), max);
 };
 
-export const getTrainingCaloriesPerHour = (userData, trainingTypes) => {
-  const selectedTrainingType = userData.selectedTrainingType;
-  const base = trainingTypes?.[selectedTrainingType]?.caloriesPerHour ?? 0;
-  const multiplier =
-    TRAINING_INTENSITY_MULTIPLIERS[userData.trainingIntensity ?? 'moderate'] ??
-    1.0;
-  return base * multiplier;
+/**
+ * Effort of a heart-rate lifting session, or null without a usable reading.
+ * Straining spikes heart rate without matching oxygen use, so heart rate only
+ * scales the type's rate here; it never prices the session directly.
+ */
+const resolveTrainingHeartRateEffort = (session, userData) => {
+  const heartRate = normalizeHeartRate(session.averageHeartRate);
+  const profile = resolveHeartRateProfile(userData, session.date);
+  if (heartRate == null || profile.maxHr == null) {
+    return null;
+  }
+  const share = profile.hasPersonalZones
+    ? (heartRate - profile.restingHr) / (profile.maxHr - profile.restingHr)
+    : heartRate / profile.maxHr;
+  return {
+    multiplier: profile.hasPersonalZones
+      ? getReserveEffortMultiplier(share)
+      : getMaxEffortMultiplier(share),
+    heartRate,
+    heartRatePercent: Math.round(share * 100),
+    heartRateModel: profile.hasPersonalZones ? 'hrr' : 'max',
+  };
 };
 
-export const getTrainingCalories = (userData, trainingTypes) => {
-  const durationHours = normalizeNonNegativeNumber(userData.trainingDuration);
-  if (durationHours <= 0) {
-    return 0;
+/**
+ * Net burn of a training session (above the BMR the day already includes):
+ * type rate at 75 kg x mass x effort x body region x active hours. Effort
+ * comes from heart rate, else RPE, else the picked intensity.
+ *
+ * @returns {{ calories: number, tier: 'heartRate'|'rpe'|'intensity'|null, inputs: object }}
+ */
+export const resolveTrainingPricing = (session, userData, trainingTypes) => {
+  const hours = getSessionActiveHours(session);
+  if (hours <= 0) {
+    return { calories: 0, tier: null, inputs: {} };
   }
 
-  const normalizedProfile = normalizeCalculationProfile(userData);
-
-  if (userData.trainingEffortType === 'heartRate') {
-    const heartRate = normalizeHeartRate(userData.trainingHeartRate);
-    if (heartRate == null) return 0;
-    const durationMinutes = durationHours * 60;
-    if (durationMinutes <= 0) return 0;
-    const calsPerMin = calculateCaloriesPerMinuteFromHeartRate({
-      heartRate,
-      weightKg: normalizedProfile.weight,
-      ageYears: normalizedProfile.age,
-      gender: normalizedProfile.gender,
-    });
-    return Math.round(calsPerMin * durationMinutes);
+  let tier;
+  let effort;
+  if (session.effortType === 'heartRate') {
+    tier = 'heartRate';
+    effort = resolveTrainingHeartRateEffort(session, userData);
+    if (!effort) {
+      return { calories: 0, tier: null, inputs: {} };
+    }
+  } else {
+    const rpe = normalizeRpe(session.rpe);
+    tier = rpe != null ? 'rpe' : 'intensity';
+    effort =
+      rpe != null
+        ? { multiplier: getRpeMultiplier(rpe), rpe }
+        : {
+            multiplier:
+              TRAINING_INTENSITY_MULTIPLIERS[session.intensity] ??
+              TRAINING_INTENSITY_MULTIPLIERS.moderate,
+          };
   }
-  return Math.round(
-    durationHours * getTrainingCaloriesPerHour(userData, trainingTypes)
-  );
+
+  const { multiplier: effortMultiplier, ...effortInputs } = effort;
+  const region = getBodyRegion(session.bodyRegion);
+  const baseCaloriesPerHour =
+    Number(trainingTypes?.[session.type]?.caloriesPerHour) || 0;
+  const massFactor = resolveTrainingMassFactor(userData);
+  const regionMultiplier = region?.multiplier ?? 1;
+
+  return {
+    calories: Math.round(
+      baseCaloriesPerHour *
+        massFactor *
+        effortMultiplier *
+        regionMultiplier *
+        hours
+    ),
+    tier,
+    inputs: {
+      ...effortInputs,
+      baseCaloriesPerHour,
+      massFactor,
+      effortMultiplier,
+      regionLabel: region?.label ?? null,
+      regionMultiplier,
+    },
+  };
 };
 
 export const calculateTrainingSessionCalories = (
-  trainingSession,
+  session,
   userData,
   trainingTypes
-) => {
-  if (!trainingSession || typeof trainingSession !== 'object') {
-    return 0;
-  }
-
-  const durationHours = normalizeNonNegativeNumber(
-    Number(trainingSession.duration) / 60
-  );
-  if (durationHours <= 0) {
-    return 0;
-  }
-
-  const normalizedProfile = normalizeCalculationProfile(userData);
-  const effortType = trainingSession.effortType ?? 'intensity';
-
-  if (effortType === 'heartRate') {
-    const heartRate = normalizeHeartRate(trainingSession.averageHeartRate);
-    if (heartRate == null) {
-      return 0;
-    }
-
-    // New HR training sessions: HR picks the intensity, the type keeps its
-    // kcal/hr. Sessions without the marker stay on Keytel so history holds.
-    if (trainingSession.hrBurnModel === 'intensity') {
-      const level =
-        resolveTrainingHeartRateIntensity(trainingSession, userData)?.level ??
-        trainingSession.intensity ??
-        'moderate';
-      const typeBase =
-        trainingTypes?.[trainingSession.type]?.caloriesPerHour ?? 0;
-      return Math.round(
-        durationHours *
-          typeBase *
-          (TRAINING_INTENSITY_MULTIPLIERS[level] ?? 1.0)
-      );
-    }
-
-    const durationMinutes = durationHours * 60;
-    const calsPerMin = calculateCaloriesPerMinuteFromHeartRate({
-      heartRate,
-      weightKg: normalizedProfile.weight,
-      ageYears: normalizedProfile.age,
-      gender: normalizedProfile.gender,
-    });
-
-    return Math.round(calsPerMin * durationMinutes);
-  }
-
-  const base = trainingTypes?.[trainingSession.type]?.caloriesPerHour ?? 0;
-  const multiplier =
-    TRAINING_INTENSITY_MULTIPLIERS[trainingSession.intensity ?? 'moderate'] ??
-    1.0;
-
-  return Math.round(durationHours * base * multiplier);
-};
+) => resolveTrainingPricing(session, userData, trainingTypes).calories;
 
 export const getTotalTrainingBurnForDate = (userData, trainingTypes, dateKey) =>
   getTotalTrainingBurnFromSessions(
@@ -667,171 +768,34 @@ const resolveStepDetailsForBreakdown = ({
     cardioTypes,
   });
 
-const resolveCardioDetails = ({
-  cardioSessions,
-  normalizedUserData,
-  normalizedProfile,
-  cardioTypes,
-}) =>
-  cardioSessions
-    .map((session) => {
-      const rawDuration = Number(session?.duration);
-      const durationMinutes = Number.isFinite(rawDuration) ? rawDuration : 0;
-      if (durationMinutes <= 0) {
-        return null;
-      }
-
-      const effortType = session?.effortType ?? 'intensity';
-      const calories = calculateCardioCalories(
-        session,
-        normalizedUserData,
-        cardioTypes
-      );
-      const typeKey = session?.type;
-      const cardioType = cardioTypes?.[typeKey];
-      const typeLabel = cardioType?.label ?? typeKey ?? 'Cardio';
-
-      if (effortType === 'heartRate') {
-        const heartRate = normalizeHeartRate(session?.averageHeartRate);
-        const weightKg = normalizedProfile.weight;
-        const ageYears = normalizedProfile.age;
-        const gender = normalizedProfile.gender;
-        const vo2Max = resolveSessionVo2Max(session, normalizedUserData);
-        const caloriesPerMinute = calculateCaloriesPerMinuteFromHeartRate({
-          heartRate,
-          weightKg,
-          ageYears,
-          gender,
-          vo2Max,
-        });
-
-        return {
-          typeKey,
-          typeLabel,
-          effortType,
-          durationMinutes,
-          averageHeartRate: heartRate ?? 0,
-          vo2Max,
-          heartRateSource: session?.heartRateSource ?? null,
-          calories,
-          caloriesPerMinute,
-          weightKg,
-          ageYears,
-          gender,
-        };
-      }
-
-      const intensityKey = session?.intensity ?? 'moderate';
-      const met = cardioType?.met?.[intensityKey] ?? null;
-      const hours = durationMinutes / 60;
-
-      return {
-        typeKey,
-        typeLabel,
-        effortType,
-        intensityKey,
-        met,
-        hours,
-        durationMinutes,
-        calories,
-        weightKg: normalizedProfile.weight,
-      };
-    })
-    .filter(Boolean);
-
 /**
- * Per-session training lines for the breakdown, mirroring `resolveCardioDetails`.
- * Each line is priced by `calculateTrainingSessionCalories` (the canonical
- * formula), so the explanation can never disagree with `trainingBurn`. Before
- * this, the breakdown could only show one blended "kcal/hr x duration" line,
- * which was wrong for heart-rate sessions and for mixed-type days.
+ * Per-session lines for the breakdown. Each one spreads the pricing result
+ * that produced its calories, so the explanation can never disagree with
+ * `cardioBurn` / `trainingBurn`.
  */
-const resolveTrainingDetails = ({
-  trainingSessions,
-  normalizedUserData,
-  normalizedProfile,
-  trainingTypes,
+const resolveSessionDetails = ({
+  sessions,
+  types,
+  fallbackLabel,
+  resolvePricing,
 }) =>
-  trainingSessions
+  sessions
+    .filter((session) => getSessionActiveSeconds(session) > 0)
     .map((session) => {
-      const rawDuration = Number(session?.duration);
-      const durationMinutes = Number.isFinite(rawDuration) ? rawDuration : 0;
-      if (durationMinutes <= 0) {
-        return null;
-      }
-
-      const effortType = session?.effortType ?? 'intensity';
-      const calories = calculateTrainingSessionCalories(
-        session,
-        normalizedUserData,
-        trainingTypes
-      );
-      const typeKey = session?.type;
-      const trainingType = trainingTypes?.[typeKey];
-      const typeLabel = trainingType?.label ?? typeKey ?? 'Training';
-
-      if (effortType === 'heartRate') {
-        const heartRate = normalizeHeartRate(session?.averageHeartRate);
-
-        if (session?.hrBurnModel === 'intensity') {
-          const hrIntensity = resolveTrainingHeartRateIntensity(
-            session,
-            normalizedUserData
-          );
-          const intensityKey =
-            hrIntensity?.level ?? session?.intensity ?? 'moderate';
-          return {
-            typeKey,
-            typeLabel,
-            effortType,
-            hrBurnModel: 'intensity',
-            averageHeartRate: heartRate ?? 0,
-            heartRatePercent: hrIntensity?.percent ?? null,
-            heartRateModel: hrIntensity?.model ?? null,
-            intensityKey,
-            durationMinutes,
-            baseCaloriesPerHour: Number(trainingType?.caloriesPerHour) || 0,
-            intensityMultiplier:
-              TRAINING_INTENSITY_MULTIPLIERS[intensityKey] ?? 1.0,
-            heartRateSource: session?.heartRateSource ?? null,
-            calories,
-          };
-        }
-
-        const caloriesPerMinute = calculateCaloriesPerMinuteFromHeartRate({
-          heartRate,
-          weightKg: normalizedProfile.weight,
-          ageYears: normalizedProfile.age,
-          gender: normalizedProfile.gender,
-        });
-
-        return {
-          typeKey,
-          typeLabel,
-          effortType,
-          hrBurnModel: 'keytel',
-          durationMinutes,
-          averageHeartRate: heartRate ?? 0,
-          heartRateSource: session?.heartRateSource ?? null,
-          calories,
-          caloriesPerMinute,
-        };
-      }
-
-      const intensityKey = session?.intensity ?? 'moderate';
+      const { calories, tier, inputs } = resolvePricing(session);
       return {
-        typeKey,
-        typeLabel,
-        effortType,
-        intensityKey,
-        durationMinutes,
-        baseCaloriesPerHour: Number(trainingType?.caloriesPerHour) || 0,
-        intensityMultiplier:
-          TRAINING_INTENSITY_MULTIPLIERS[intensityKey] ?? 1.0,
+        typeKey: session.type,
+        typeLabel:
+          types?.[session.type]?.label ?? session.type ?? fallbackLabel,
+        effortType: session.effortType ?? 'intensity',
+        intensityKey: session.intensity ?? 'moderate',
+        heartRateSource: session.heartRateSource ?? null,
+        durationMinutes: getSessionActiveMinutes(session),
         calories,
+        tier,
+        ...inputs,
       };
-    })
-    .filter(Boolean);
+    });
 
 const resolveEpocDetails = ({
   normalizedUserData,
@@ -950,13 +914,10 @@ export const calculateCalorieBreakdown = ({
     normalizedUserData?.trainingSessions,
     resolvedDateKey
   );
-  const trainingDurationMinutes = trainingSessions.reduce((total, session) => {
-    const duration = Number(session?.duration);
-    if (!Number.isFinite(duration) || duration <= 0) {
-      return total;
-    }
-    return total + duration;
-  }, 0);
+  const trainingDurationMinutes = trainingSessions.reduce(
+    (total, session) => total + getSessionActiveMinutes(session),
+    0
+  );
   const trainingDuration = roundToTenth(trainingDurationMinutes / 60);
   const cardioSessions = getSessionsForDate(
     normalizedUserData?.cardioSessions,
@@ -1009,17 +970,19 @@ export const calculateCalorieBreakdown = ({
       cardioTypes
     )
   );
-  const cardioDetails = resolveCardioDetails({
-    cardioSessions,
-    normalizedUserData,
-    normalizedProfile,
-    cardioTypes,
+  const cardioDetails = resolveSessionDetails({
+    sessions: cardioSessions,
+    types: cardioTypes,
+    fallbackLabel: 'Cardio',
+    resolvePricing: (session) =>
+      resolveCardioPricing(session, normalizedUserData, cardioTypes),
   });
-  const trainingDetails = resolveTrainingDetails({
-    trainingSessions,
-    normalizedUserData,
-    normalizedProfile,
-    trainingTypes,
+  const trainingDetails = resolveSessionDetails({
+    sessions: trainingSessions,
+    types: trainingTypes,
+    fallbackLabel: 'Training',
+    resolvePricing: (session) =>
+      resolveTrainingPricing(session, normalizedUserData, trainingTypes),
   });
   const epocDetails = resolveEpocDetails({
     normalizedUserData,

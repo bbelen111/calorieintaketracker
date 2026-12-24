@@ -23,6 +23,7 @@ Split is determined by `HISTORY_FIELDS` array: `weightEntries`, `bodyFatEntries`
 `utils/data/historyDatabase.js` manages:
 - DB name: `energyMapHistory`
 - `historyDocuments` table (`id` = history field key or sharded key, payload document)
+- `sessionDetails` table (`id` = session id): see Session details below
 
 Helper surface:
 - `loadAllHistoryDocuments()`
@@ -41,6 +42,16 @@ The save path is **O(changed), never O(entire history)** — this is what keeps 
 - **Profile change detection is reference-based too** (`collectChangedProfileFields`): the debounced save used to `JSON.stringify` the whole profile (favourites/pins lists included) on EVERY save just to compare against the last serialized payload; now an unchanged profile short-circuits to O(fields) reference comparisons (`lastSavedProfileFieldRefByField`) and the stringify only runs when a non-history top-level field's reference actually moved. Key removals are detected (baseline keys absent from the payload count as changes), and the baseline is rebuilt **wholesale** after a successful write so removed keys leave it. Same immutability contract as the history diff.
 - `primePersistenceBaseline(userData)` (called by `loadEnergyMapData` after `mergeWithDefaults`) records the loaded state as already-persisted, so the first save after launch writes only user changes. This primes BOTH scopes (history field refs + shard identities, and the profile field refs — previously the profile always wrote once on the first save because its baseline started empty). `sanitizeHistoryForPersistence` is now **load-only**; `cachedFoods` normalization lives in its shard config. `resetPersistenceTracking()` clears baselines for import/reset. `diffShardedHistoryField(...)` is the pure test seam and `getPersistenceFootprint()` reports tracked shard counts.
 - **Never** reintroduce whole-field/per-shard `JSON.stringify` diffing (or whole-profile stringify-per-save) or mutate history/profile fields in place — the identity diffs depend on immutable replacement.
+
+### Session Details (`sessionDetails` table)
+
+Laps, telemetry, pause intervals and the GPS route of an imported session. They are large and rarely read, so they live in their own table (Dexie version 2) instead of `historyDocuments`, which startup loads whole. The session record only carries `hasDetails: true`.
+
+- `utils/data/sessionDetailsDatabase.js` owns the reads and writes; `utils/sessions/sessionDetails.js` owns the shape. `loadSessionDetails(id)` returns `null` for a missing row and never throws, so a session without details opens normally.
+- Details are written **before** the session header and deleted with it. An edit that keeps the timing keeps `hasDetails`; a timing edit drops them, because laps and telemetry describe the old window.
+- Telemetry is averaged into about 720 points per channel; no bucket spans a pause. Routes are Google Encoded Polylines, one string per unpaused segment, capped at 1,000 points (`utils/sessions/routePolyline.js`).
+- **Pruning is guarded:** orphan rows are removed once, at idle after load, and never when history failed to load. A failed read looks like "no sessions", and pruning against it would delete everything.
+- **Backup format 2** adds `sessionDetails`; a version 1 file still imports and clears the existing rows. Backups therefore contain GPS routes.
 
 ### Data Integrity Helpers
 
@@ -65,6 +76,7 @@ Migration behavior is now intentionally minimal:
 1. No `localStorage` or Preferences history backfill path is used.
 2. Legacy Dexie `phases` documents are ignored (no compatibility import path).
 3. Saves persist only `phaseLogV2` for phase history.
+4. Sessions and favourites that still store `duration` (minutes) become `activeDurationSeconds` on load (`upgradeLegacySession`). Nothing else reads `duration`, and a source scan keeps it that way.
 
 ### Default Data
 
@@ -145,9 +157,10 @@ Migration behavior is now intentionally minimal:
   // History (Dexie)
   heartRateTrackingEnabled: true,   // false hides every heart-rate surface and pauses watch sync; numbers unchanged
   // HR sessions may also carry maxHeartRate, heartRateSource, heartRateCoverage,
-  // heartRateZoneSeconds, healthWorkoutId; training adds hrBurnModel (see docs/agents/heart-rate.md)
-  cardioSessions: [{ id, date, startTime, startedAt, endedAt, type, duration, intensity, effortType, averageHeartRate?, stepOverlapEnabled? }],
-  trainingSessions: [{ id, date, startTime, startedAt, endedAt, type, duration, intensity, effortType, averageHeartRate?, hrBurnModel? }],
+  // heartRateZoneSeconds, healthWorkoutId (see docs/agents/heart-rate.md). Both types may carry pausedSeconds,
+  // title, notes, importMeta and hasDetails. Unknown optional fields are absent, never null.
+  cardioSessions: [{ id, date, startTime, startedAt, endedAt, type, activeDurationSeconds, elapsedDurationSeconds, intensity, effortType, averageHeartRate?, metrics?, stepOverlapEnabled?, stepOverlapMode?, manualSteps? }], // metrics: utils/sessions/sessionFields.js
+  trainingSessions: [{ id, date, startTime, startedAt, endedAt, type, activeDurationSeconds, elapsedDurationSeconds, intensity, effortType, averageHeartRate?, rpe?, bodyRegion? }],
   heartRateEntries: [{ date, restingHr, restingHrMethod, avgHr, minHr, maxHr, wakingAvgHr, vo2Max, updatedAt }],
   weightEntries: [{ date: 'YYYY-MM-DD', weight }],
   bodyFatEntries: [{ date: 'YYYY-MM-DD', bodyFat }],

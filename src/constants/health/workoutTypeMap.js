@@ -1,16 +1,14 @@
 /**
  * Health-store workout types (`@capgo/capacitor-health` `WorkoutType`) mapped
  * onto the app's cardio type keys (constants/cardio/cardioTypes.js; verified
- * by tests/utils/sessionHeartRate.test.js). Imported sessions are priced from
- * HEART RATE, so the type mainly drives the label, step-overlap and the EPOC
- * label multiplier.
+ * by tests/utils/workoutImport.test.js). The type decides which formulas may
+ * price the session, plus the label, step overlap and EPOC multiplier.
  *
- * Deliberately unmapped (the user picks): types with no honest equivalent —
- * notably plain outdoor `running`, which would otherwise be mislabelled as a
- * treadmill or trail run.
+ * Deliberately unmapped (the user picks): types with no honest equivalent.
  */
 export const WORKOUT_TYPE_TO_CARDIO_TYPE = Object.freeze({
   walking: 'walking_outdoor',
+  running: 'road_run',
   runningTreadmill: 'treadmill_run',
   hiking: 'hiking_daypack',
   cycling: 'bike_outdoor',
@@ -51,6 +49,14 @@ export const WORKOUT_TYPE_TO_CARDIO_TYPE = Object.freeze({
   mixedCardio: 'circuit_training',
   crossTraining: 'circuit_training',
   waterFitness: 'aqua_aerobics',
+});
+
+/** Replacements when the watch marked the workout as indoor. */
+export const INDOOR_WORKOUT_CARDIO_TYPE = Object.freeze({
+  walking: 'treadmill_walk',
+  running: 'treadmill_run',
+  cycling: 'bike_stationary',
+  rowing: 'rowing',
 });
 
 /** Workout types that are resistance training (better logged as Training). */

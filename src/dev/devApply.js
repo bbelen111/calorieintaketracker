@@ -41,11 +41,11 @@ const PHASE_OWNED_FIELDS = [
 
 const getStore = () => useEnergyMapStore.getState();
 
-const replaceDevData = async ({ nextData, label }) => {
+const replaceDevData = async ({ nextData, label, sessionDetails }) => {
   const state = getStore();
   const previousBackup = getDevBackup();
   saveDevBackup(state.userData, label);
-  const ok = await state.importUserData(nextData);
+  const ok = await state.importUserData(nextData, sessionDetails);
   if (!ok) {
     // The failed attempt changed nothing, so an earlier undo point (if any)
     // is still the meaningful one. Never leave the slot empty on failure.
@@ -253,12 +253,17 @@ export const clearDevCachedFoods = async () => {
 
 export const applyDevImportedData = async (
   importedData,
-  label = 'Import fixture'
+  label = 'Import fixture',
+  sessionDetails = undefined
 ) => {
   if (!importedData || typeof importedData !== 'object') {
     return { ok: false, error: 'No valid data to import.' };
   }
-  const ok = await replaceDevData({ nextData: importedData, label });
+  const ok = await replaceDevData({
+    nextData: importedData,
+    label,
+    sessionDetails,
+  });
   return ok
     ? { ok: true }
     : { ok: false, error: 'Import failed — current data left untouched.' };
@@ -271,7 +276,8 @@ export const applyDevPastedFixture = async (text) => {
   }
   const result = await applyDevImportedData(
     parsed.data,
-    'Import pasted fixture'
+    'Import pasted fixture',
+    parsed.sessionDetails
   );
   return { ...result, summary: parsed.summary };
 };

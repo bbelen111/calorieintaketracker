@@ -169,14 +169,14 @@ const CalorieBreakdownModal = lazy(() =>
     default: module.CalorieBreakdownModal,
   }))
 );
-const TrainingModal = lazy(() =>
-  import('./modals/forms/TrainingModal').then((module) => ({
-    default: module.TrainingModal,
+const QuickTrainingModal = lazy(() =>
+  import('./modals/forms/QuickTrainingModal').then((module) => ({
+    default: module.QuickTrainingModal,
   }))
 );
-const CardioModal = lazy(() =>
-  import('./modals/forms/CardioModal').then((module) => ({
-    default: module.CardioModal,
+const QuickCardioModal = lazy(() =>
+  import('./modals/forms/QuickCardioModal').then((module) => ({
+    default: module.QuickCardioModal,
   }))
 );
 const DayLedgerModal = lazy(() =>
@@ -2376,7 +2376,7 @@ export const EnergyMapCalculator = () => {
   // result goes back through `onResult` because the confirm modal itself closes
   // as soon as the callback is invoked.
   const handleImportData = useCallback(
-    ({ data, summary }, onResult) => {
+    ({ data, sessionDetails, summary }, onResult) => {
       setConfirmActionTitle('Replace all your data?');
       setConfirmActionDescription(
         `This replaces everything in the app with the contents of this file (${describeFullExportSummary(summary)}). Your current data on this device will be lost, so export it first if you want to keep a copy.`
@@ -2384,7 +2384,7 @@ export const EnergyMapCalculator = () => {
       setConfirmActionLabel('Replace');
       setConfirmActionTone('danger');
       setConfirmActionCallback(() => async () => {
-        const applied = await importUserData(data);
+        const applied = await importUserData(data, sessionDetails);
         if (applied) {
           // A phase opened from the old Logbook would be a dangling copy.
           setSelectedPhaseId(null);
@@ -3457,7 +3457,7 @@ export const EnergyMapCalculator = () => {
 
       {(trainingModal.isOpen || trainingModal.isClosing) && (
         <Suspense fallback={null}>
-          <TrainingModal
+          <QuickTrainingModal
             isOpen={trainingModal.isOpen}
             isClosing={trainingModal.isClosing}
             mode={trainingModalMode}
@@ -3493,7 +3493,7 @@ export const EnergyMapCalculator = () => {
 
       {(cardioModal.isOpen || cardioModal.isClosing) && (
         <Suspense fallback={null}>
-          <CardioModal
+          <QuickCardioModal
             isOpen={cardioModal.isOpen}
             isClosing={cardioModal.isClosing}
             cardioTypes={cardioTypes}
@@ -3532,7 +3532,7 @@ export const EnergyMapCalculator = () => {
       {(cardioFavouriteEditorModal.isOpen ||
         cardioFavouriteEditorModal.isClosing) && (
         <Suspense fallback={null}>
-          <CardioModal
+          <QuickCardioModal
             isOpen={cardioFavouriteEditorModal.isOpen}
             isClosing={cardioFavouriteEditorModal.isClosing}
             cardioTypes={cardioTypes}
@@ -3571,7 +3571,7 @@ export const EnergyMapCalculator = () => {
       {(trainingFavouriteEditorModal.isOpen ||
         trainingFavouriteEditorModal.isClosing) && (
         <Suspense fallback={null}>
-          <TrainingModal
+          <QuickTrainingModal
             isOpen={trainingFavouriteEditorModal.isOpen}
             isClosing={trainingFavouriteEditorModal.isClosing}
             mode="favourite"

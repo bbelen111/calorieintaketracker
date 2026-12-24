@@ -50,15 +50,24 @@ test('getDefaultCardioSessionForType resolves valid types and falls back for unk
 test('sanitizeCardioDraft rejects null, invalid dates, and non-positive durations', () => {
   assert.equal(sanitizeCardioDraft(null, CARDIO_TYPES), null);
   assert.equal(
-    sanitizeCardioDraft({ date: 'not-a-date', duration: 30 }, CARDIO_TYPES),
+    sanitizeCardioDraft(
+      { date: 'not-a-date', activeDurationSeconds: 1800 },
+      CARDIO_TYPES
+    ),
     null
   );
   assert.equal(
-    sanitizeCardioDraft({ date: '', duration: 30 }, CARDIO_TYPES),
+    sanitizeCardioDraft(
+      { date: '', activeDurationSeconds: 1800 },
+      CARDIO_TYPES
+    ),
     null
   );
   assert.equal(
-    sanitizeCardioDraft({ date: '2026-04-01', duration: 0 }, CARDIO_TYPES),
+    sanitizeCardioDraft(
+      { date: '2026-04-01', activeDurationSeconds: 0 },
+      CARDIO_TYPES
+    ),
     null
   );
   assert.equal(
@@ -78,7 +87,7 @@ test('sanitizeCardioDraft clears heart-rate fields in intensity mode and strips 
       date: '2026-04-01',
       type: 'treadmill_walk',
       startTime: 'bad-time',
-      duration: '45',
+      activeDurationSeconds: '2700',
       effortType: 'intensity',
       intensity: 'vigorous',
       averageHeartRate: 150,
@@ -86,7 +95,6 @@ test('sanitizeCardioDraft clears heart-rate fields in intensity mode and strips 
       heartRateSource: 'ble',
       heartRateCoverage: 0.9,
       heartRateZoneSeconds: [0, 100, 200, 300, 0],
-      hrBurnModel: 'intensity',
       stepOverlapEnabled: false,
     },
     CARDIO_TYPES
@@ -95,7 +103,7 @@ test('sanitizeCardioDraft clears heart-rate fields in intensity mode and strips 
   assert.equal('id' in sanitized, false);
   assert.equal(sanitized.date, '2026-04-01');
   assert.equal(sanitized.startTime, '12:00');
-  assert.equal(sanitized.duration, 45);
+  assert.equal(sanitized.activeDurationSeconds, 2700);
   assert.equal(sanitized.intensity, 'vigorous');
   assert.equal(sanitized.stepOverlapEnabled, false);
   assert.equal(typeof sanitized.startedAt, 'number');
@@ -107,7 +115,6 @@ test('sanitizeCardioDraft clears heart-rate fields in intensity mode and strips 
     'heartRateSource',
     'heartRateCoverage',
     'heartRateZoneSeconds',
-    'hrBurnModel',
   ]) {
     assert.equal(field in sanitized, false, `${field} should be cleared`);
   }
@@ -118,7 +125,7 @@ test('sanitizeCardioDraft validates heart-rate mode and forces step overlap off 
     date: '2026-04-01',
     type: 'cycling_stationary',
     startTime: '08:30',
-    duration: 30,
+    activeDurationSeconds: 1800,
     effortType: 'heartRate',
     stepOverlapEnabled: true,
   };
@@ -173,51 +180,56 @@ test('getDefaultTrainingDraftForType respects custom types and duration fallback
   assert.equal(fallback.type, defaultTrainingSession.type);
   assert.equal(fallback.date, today);
   assert.match(fallback.startTime, /^([01]\d|2[0-3]):[0-5]\d$/);
-  assert.equal(fallback.durationHours, defaultTrainingSession.durationHours);
+  assert.equal(
+    fallback.activeDurationSeconds,
+    defaultTrainingSession.activeDurationSeconds
+  );
 
   const custom = getDefaultTrainingDraftForType('custom_push', {
     trainingType: { custom_push: { label: 'Push' } },
     trainingDuration: 1.5,
   });
   assert.equal(custom.type, 'custom_push');
-  assert.equal(custom.durationHours, 1.5);
+  assert.equal(custom.activeDurationSeconds, 5400);
 
   const explicitFallback = getDefaultTrainingDraftForType(
     FALLBACK_TRAINING_TYPE,
     { trainingType: {}, trainingDuration: 1 }
   );
   assert.equal(explicitFallback.type, FALLBACK_TRAINING_TYPE);
-  assert.equal(explicitFallback.durationHours, 1);
+  assert.equal(explicitFallback.activeDurationSeconds, 3600);
 });
 
-test('sanitizeTrainingSession validates duration, converts hours to minutes, and handles HR fields and model', () => {
+test('sanitizeTrainingSession validates duration, keeps a past date, and handles HR fields', () => {
   const today = getTodayDateKey();
 
   assert.equal(sanitizeTrainingSession(null), null);
   assert.equal(sanitizeTrainingSession('not-an-object'), null);
-  assert.equal(sanitizeTrainingSession({ durationHours: 0 }), null);
-  assert.equal(sanitizeTrainingSession({ durationHours: -1 }), null);
-  assert.equal(sanitizeTrainingSession({ durationHours: 'abc' }), null);
+  assert.equal(sanitizeTrainingSession({ activeDurationSeconds: 0 }), null);
+  assert.equal(sanitizeTrainingSession({ activeDurationSeconds: -3600 }), null);
+  assert.equal(sanitizeTrainingSession({ activeDurationSeconds: 'abc' }), null);
 
   const intensitySession = sanitizeTrainingSession({
     id: 't1',
     date: '2025-01-01',
     type: 'trainingtype_1',
     startTime: 'invalid',
-    durationHours: 1.25,
+    activeDurationSeconds: 4500,
     effortType: 'intensity',
     intensity: 'light',
     averageHeartRate: 140,
     maxHeartRate: 165,
     heartRateSource: 'ble',
-    hrBurnModel: 'keytel',
   });
 
   assert.equal('id' in intensitySession, false);
-  assert.equal('durationHours' in intensitySession, false);
-  assert.equal(intensitySession.date, today);
+  assert.equal(intensitySession.date, '2025-01-01');
+  assert.equal(
+    sanitizeTrainingSession({ activeDurationSeconds: 3600 }).date,
+    today
+  );
   assert.equal(intensitySession.startTime, '12:00');
-  assert.equal(intensitySession.duration, 75);
+  assert.equal(intensitySession.activeDurationSeconds, 4500);
   assert.equal(intensitySession.intensity, 'light');
   assert.equal(
     intensitySession.endedAt - intensitySession.startedAt,
@@ -226,11 +238,10 @@ test('sanitizeTrainingSession validates duration, converts hours to minutes, and
   assert.equal('averageHeartRate' in intensitySession, false);
   assert.equal('maxHeartRate' in intensitySession, false);
   assert.equal('heartRateSource' in intensitySession, false);
-  assert.equal('hrBurnModel' in intensitySession, false);
 
   assert.equal(
     sanitizeTrainingSession({
-      durationHours: 1,
+      activeDurationSeconds: 3600,
       effortType: 'heartRate',
       averageHeartRate: 50,
     }),
@@ -239,23 +250,13 @@ test('sanitizeTrainingSession validates duration, converts hours to minutes, and
 
   const newHrSession = sanitizeTrainingSession({
     id: 't2',
-    durationHours: 1,
+    activeDurationSeconds: 3600,
     effortType: 'heartRate',
     averageHeartRate: '132',
     maxHeartRate: 160,
     heartRateSource: 'manual',
   });
   assert.equal('id' in newHrSession, false);
-  assert.equal('durationHours' in newHrSession, false);
   assert.equal(newHrSession.averageHeartRate, 132);
   assert.equal(newHrSession.maxHeartRate, 160);
-  assert.equal(newHrSession.hrBurnModel, 'intensity');
-
-  const editedLegacyHrSession = sanitizeTrainingSession({
-    durationHours: 1,
-    effortType: 'heartRate',
-    averageHeartRate: 135,
-    hrBurnModel: 'keytel',
-  });
-  assert.equal(editedLegacyHrSession.hrBurnModel, 'keytel');
 });

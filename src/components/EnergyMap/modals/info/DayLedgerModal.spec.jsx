@@ -90,7 +90,7 @@ const RENDER_PROPS = {
       id: 'c1',
       date: SNAP_DATE,
       type: 'running',
-      duration: 30,
+      activeDurationSeconds: 1800,
       intensity: 'moderate',
       effortType: 'intensity',
       startTime: '18:00',
@@ -102,7 +102,7 @@ const RENDER_PROPS = {
       id: 't1',
       date: SNAP_DATE,
       type: 'trainingtype_1',
-      duration: 75,
+      activeDurationSeconds: 4500,
       intensity: 'vigorous',
       effortType: 'intensity',
       startTime: '07:30',
@@ -135,8 +135,8 @@ describe('DayLedgerModal', () => {
     // Session rows carry canonical kcal + effort labels
     expect(screen.getByText('Running')).toBeInTheDocument();
     expect(screen.getByText('Bodybuilding')).toBeInTheDocument();
-    expect(screen.getByText('~296')).toBeInTheDocument();
-    expect(screen.getByText('~344')).toBeInTheDocument();
+    expect(screen.getByText('~259')).toBeInTheDocument();
+    expect(screen.getByText('~339')).toBeInTheDocument();
     // Per-meal breakdown names the meals + item counts
     expect(screen.getByText(/Breakfast/)).toBeInTheDocument();
     expect(screen.getByText(/Lunch/)).toBeInTheDocument();
@@ -194,8 +194,8 @@ describe('DayLedgerModal', () => {
 
     expect(screen.queryByText('Body fat')).not.toBeInTheDocument();
     expect(screen.getByText('Sessions')).toBeInTheDocument();
-    // 296 + 344 = 640
-    expect(screen.getByText('640 kcal')).toBeInTheDocument();
+    // 259 + 339 = 598
+    expect(screen.getByText('598 kcal')).toBeInTheDocument();
   });
 
   it('renders fiber as a nutrient beside sugars/sodium, never as a macro', () => {

@@ -9,17 +9,12 @@
  * - `heartRateCoverage` — 0..1 share of the session the samples covered
  * - `heartRateZoneSeconds` — [z1..z5] seconds
  * - `healthWorkoutId` — the imported workout's platform id (dedupes imports)
- * - `hrBurnModel` (training only) — 'keytel' | 'intensity'
  */
 import {
   SESSION_HEART_RATE_SOURCES,
   normalizeDailyHeartRate,
   normalizeSessionHeartRate,
 } from '../../constants/health/heartRate.js';
-import {
-  STRENGTH_WORKOUT_TYPES,
-  WORKOUT_TYPE_TO_CARDIO_TYPE,
-} from '../../constants/health/workoutTypeMap.js';
 
 const DETAIL_FIELDS = [
   'maxHeartRate',
@@ -84,7 +79,7 @@ export const applyHeartRateSummary = (session, summary, source) => {
 
 /** Switching a draft to intensity effort removes every heart-rate field. */
 export const clearHeartRateFields = (session) =>
-  omitFields(session, [...DETAIL_FIELDS, 'averageHeartRate', 'hrBurnModel']);
+  omitFields(session, [...DETAIL_FIELDS, 'averageHeartRate']);
 
 /**
  * Validates the optional heart-rate detail fields on a saved session
@@ -122,85 +117,6 @@ export const sanitizeSessionHeartRateDetails = (session) => {
     delete next.healthWorkoutId;
   }
   return next;
-};
-
-/**
- * The training-HR pricing model for a save: an existing model is preserved
- * (editing a legacy Keytel session keeps it on Keytel); a session without one
- * — a NEW heart-rate session — gets 'intensity'.
- */
-export const resolveTrainingHrBurnModel = (session) =>
-  session?.hrBurnModel === 'keytel' || session?.hrBurnModel === 'intensity'
-    ? session.hrBurnModel
-    : 'intensity';
-
-/**
- * The model a stored training session is priced with (missing = legacy
- * Keytel). Used when an existing session is loaded into an edit draft so
- * saving it can never silently switch its formula.
- */
-export const getStoredTrainingHrBurnModel = (session) =>
-  session?.effortType === 'heartRate'
-    ? session?.hrBurnModel === 'intensity'
-      ? 'intensity'
-      : 'keytel'
-    : undefined;
-
-/** Cardio type key for a workout, or null when the user should pick. */
-export const mapWorkoutTypeToCardioType = (workoutType, cardioTypes = {}) => {
-  const key = WORKOUT_TYPE_TO_CARDIO_TYPE[workoutType];
-  return key && cardioTypes?.[key] ? key : null;
-};
-
-export const isStrengthWorkout = (workoutType) =>
-  STRENGTH_WORKOUT_TYPES.has(workoutType);
-
-const toTimeOfDay = (epochMs) => {
-  const date = new Date(epochMs);
-  return `${String(date.getHours()).padStart(2, '0')}:${String(
-    date.getMinutes()
-  ).padStart(2, '0')}`;
-};
-
-/**
- * Fills a cardio draft from an imported workout (+ its HR summary, if read).
- * Keeps the draft's type when the workout type has no honest match.
- */
-export const applyWorkoutToCardioDraft = (
-  draft,
-  workout,
-  heartRate,
-  cardioTypes
-) => {
-  const base = {
-    ...draft,
-    type:
-      mapWorkoutTypeToCardioType(workout.workoutType, cardioTypes) ??
-      draft.type,
-    startTime: toTimeOfDay(workout.startMs),
-    duration: Math.max(1, workout.durationMinutes),
-    healthWorkoutId: workout.id,
-  };
-  delete base.startedAt;
-  delete base.endedAt;
-  return heartRate
-    ? applyHeartRateSummary(base, heartRate.summary, 'healthConnect')
-    : base;
-};
-
-/** Fills a training draft (duration in hours) from an imported workout. */
-export const applyWorkoutToTrainingDraft = (draft, workout, heartRate) => {
-  const base = {
-    ...draft,
-    startTime: toTimeOfDay(workout.startMs),
-    durationHours: Math.max(1, workout.durationMinutes) / 60,
-    healthWorkoutId: workout.id,
-  };
-  delete base.startedAt;
-  delete base.endedAt;
-  return heartRate
-    ? applyHeartRateSummary(base, heartRate.summary, 'healthConnect')
-    : base;
 };
 
 /**

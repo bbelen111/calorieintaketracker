@@ -121,7 +121,7 @@ test('getStepOverlapFromCardioSessions deducts only enabled relevant sessions an
       {
         id: 1,
         type: 'treadmill_walk',
-        duration: 30,
+        activeDurationSeconds: 1800,
         intensity: 'moderate',
         effortType: 'intensity',
         stepOverlapEnabled: true,
@@ -129,7 +129,7 @@ test('getStepOverlapFromCardioSessions deducts only enabled relevant sessions an
       {
         id: 2,
         type: 'running_trail',
-        duration: 20,
+        activeDurationSeconds: 1200,
         intensity: 'vigorous',
         effortType: 'heartRate',
         averageHeartRate: 170,
@@ -138,7 +138,7 @@ test('getStepOverlapFromCardioSessions deducts only enabled relevant sessions an
       {
         id: 3,
         type: 'bike_stationary',
-        duration: 40,
+        activeDurationSeconds: 2400,
         intensity: 'moderate',
         effortType: 'intensity',
       },
@@ -151,6 +151,46 @@ test('getStepOverlapFromCardioSessions deducts only enabled relevant sessions an
   assert.equal(overlap.stepOverlapSessionsCount, 1);
   assert.equal(overlap.remainingEstimatedSteps, 8000 - overlap.deductedSteps);
   assert.ok(overlap.remainingEstimatedSteps >= 0);
+});
+
+test('a session deducts its manual count, then recorded steps, then the estimate', () => {
+  const cardioTypes = {
+    walk: { label: 'Walk', ambulatory: true, cadence: 100 },
+  };
+  const overlapOf = (fields, estimatedSteps = 8000) =>
+    getStepOverlapFromCardioSessions({
+      estimatedSteps,
+      cardioTypes,
+      cardioSessions: [
+        { id: 1, type: 'walk', activeDurationSeconds: 1800, ...fields },
+      ],
+    });
+  const recorded = { metrics: { recordedSteps: 2500 } };
+  const manual = { stepOverlapMode: 'manual', manualSteps: 1200 };
+  const cases = [
+    [{}, 3000, 'estimate'],
+    [recorded, 2500, 'recorded'],
+    [{ ...recorded, ...manual }, 1200, 'manual'],
+    // A known zero is an answer, not a missing value.
+    [{ metrics: { recordedSteps: 0 } }, 0, 'recorded'],
+    [{ ...recorded, ...manual, manualSteps: 0 }, 0, 'manual'],
+    // Auto mode ignores a leftover count; manual without one falls through.
+    [{ ...manual, stepOverlapMode: 'auto' }, 3000, 'estimate'],
+    [{ ...recorded, stepOverlapMode: 'manual' }, 2500, 'recorded'],
+    [{ metrics: { recordedSteps: -5 } }, 3000, 'estimate'],
+  ];
+  cases.forEach(([fields, steps, source]) => {
+    const overlap = overlapOf(fields);
+    assert.equal(overlap.deductedSteps, steps, JSON.stringify(fields));
+    assert.equal(overlap.sessionDetails[0].stepSource, source);
+  });
+
+  // Never more than the day has, and nothing when the switch is off.
+  assert.equal(overlapOf(recorded, 900).remainingEstimatedSteps, 0);
+  assert.equal(
+    overlapOf({ ...recorded, stepOverlapEnabled: false }).deductedSteps,
+    0
+  );
 });
 
 test('DEFAULT_STEP_RANGES stays in sync with storage defaults and Standard preset', () => {
@@ -375,7 +415,7 @@ test('HR cardio overlap scales cadence from the user HR profile rather than hard
     id: 'run-1',
     date: '2026-03-10',
     type: 'road_run',
-    duration: 30,
+    activeDurationSeconds: 1800,
     effortType: 'heartRate',
     averageHeartRate: 150,
     stepOverlapEnabled: true,
@@ -416,7 +456,7 @@ test('resolveStepDetailsForDay scales synced metrics on overlap and ignores them
         id: 'c1',
         date: '2026-03-10',
         type: 'treadmill_walk',
-        duration: 30,
+        activeDurationSeconds: 1800,
         intensity: 'moderate',
         effortType: 'intensity',
         stepOverlapEnabled: true,

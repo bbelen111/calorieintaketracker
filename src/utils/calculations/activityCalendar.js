@@ -19,6 +19,7 @@ import {
   resolveHeartRateZones,
 } from './heartRate.js';
 import { getStepCaloriesDetails } from './steps.js';
+import { getSessionActiveMinutes } from '../sessions/sessionTiming.js';
 
 export const ACTIVITY_CALENDAR_FILTERS = Object.freeze({
   ALL: 'all',
@@ -126,9 +127,7 @@ const resolveTrainingItem = (
   }
 ) => {
   const trainingType = trainingTypes?.[session?.type] ?? null;
-  const durationMinutes = Number.isFinite(Number(session?.duration))
-    ? Math.max(0, Math.round(Number(session.duration)))
-    : 0;
+  const durationMinutes = Math.round(getSessionActiveMinutes(session));
   const calories = Math.round(
     calculateTrainingSessionCalories(
       { ...session, date: session?.date ?? dateKey },
@@ -181,9 +180,7 @@ const resolveCardioItem = (
   }
 ) => {
   const cardioType = cardioTypes?.[session?.type] ?? null;
-  const durationMinutes = Number.isFinite(Number(session?.duration))
-    ? Math.max(0, Math.round(Number(session.duration)))
-    : 0;
+  const durationMinutes = Math.round(getSessionActiveMinutes(session));
   const calories = Math.round(
     calculateCardioCalories(
       { ...session, date: session?.date ?? dateKey },

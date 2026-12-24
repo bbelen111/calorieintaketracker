@@ -11,8 +11,8 @@ const expected = JSON.parse(
   )
 );
 
-// Captured before any heart-rate change. Every value that existed then must
-// still be exactly the same, at any depth; NEW keys (e.g. the per-session
+// Re-captured when session burns became net of BMR. Every value pinned here
+// must stay exactly the same, at any depth; NEW keys (e.g. the per-session
 // `trainingDetails`, HR provenance inside EPOC details, snapshot HR fields)
 // are allowed, because adding information is not drift. Arrays must keep
 // their length. If this fails, a change moved a user's TDEE/snapshot numbers:

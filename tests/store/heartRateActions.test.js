@@ -156,7 +156,7 @@ test('the heart rate switch keeps readings and never moves a calorie number', as
     date: today,
     startTime: '07:00',
     type: 'treadmill_run',
-    duration: 30,
+    activeDurationSeconds: 1800,
     effortType: 'heartRate',
     averageHeartRate: 150,
   });

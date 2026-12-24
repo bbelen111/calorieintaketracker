@@ -6,17 +6,21 @@ import {
 import { isStepBasedCardioType } from '../calculations/steps.js';
 import { getTodayDateKey } from '../data/dateKeys.js';
 import {
-  deriveSessionTimestamps,
   getCurrentLocalTimeString,
   normalizeTimeOfDay,
 } from '../formatting/time.js';
 import { normalizeDateKey } from '../measurements/weight.js';
+import { sanitizeCardioFields } from './sessionFields.js';
+import {
+  getSessionActiveSeconds,
+  resolveSessionTiming,
+} from './sessionTiming.js';
 
 export const defaultCardioSession = {
   date: '',
   type: 'treadmill_walk',
   startTime: '12:00',
-  duration: 30,
+  activeDurationSeconds: 1800,
   intensity: 'moderate',
   effortType: 'intensity',
   averageHeartRate: '',
@@ -53,31 +57,20 @@ export const sanitizeCardioDraft = (draft, cardioTypes = {}) => {
     return null;
   }
 
-  const parsedDuration = Number.parseInt(draft.duration, 10);
-  const duration = Number.isFinite(parsedDuration)
-    ? Math.max(parsedDuration, 0)
-    : 0;
-
-  if (!duration) {
+  if (getSessionActiveSeconds(draft) <= 0) {
     return null;
   }
 
   const effortType = draft.effortType ?? 'intensity';
-  const startTime = normalizeTimeOfDay(draft.startTime, '12:00');
-  const timestamps = deriveSessionTimestamps({
-    dateKey: normalizedDate,
-    timeOfDay: startTime,
-    durationMinutes: duration,
-    fallbackStartedAt: draft?.startedAt,
-  });
   const session = {
     ...defaultCardioSession,
     ...draft,
     date: normalizedDate,
-    startTime,
-    startedAt: timestamps.startedAt,
-    endedAt: timestamps.endedAt,
-    duration,
+    ...resolveSessionTiming({
+      ...draft,
+      date: normalizedDate,
+      startTime: normalizeTimeOfDay(draft.startTime, '12:00'),
+    }),
     intensity: draft.intensity ?? 'moderate',
     effortType,
   };
@@ -111,9 +104,9 @@ export const sanitizeCardioDraft = (draft, cardioTypes = {}) => {
     ? Boolean(session.stepOverlapEnabled ?? true)
     : false;
 
-  if (session.id !== undefined) {
-    delete session.id;
-  }
+  // Draft-only: the store writes the details of an import separately.
+  delete session.id;
+  delete session.pendingDetails;
 
-  return session;
+  return sanitizeCardioFields(session);
 };

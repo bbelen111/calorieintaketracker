@@ -3,8 +3,8 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { CardioModal } from './CardioModal';
-import { TrainingModal } from './TrainingModal';
+import { QuickCardioModal } from './QuickCardioModal';
+import { QuickTrainingModal } from './QuickTrainingModal';
 import {
   connectHeartRateSync,
   resetHeartRateSyncState,
@@ -22,7 +22,7 @@ const noop = vi.fn();
 
 const renderCardio = (props = {}) =>
   render(
-    <CardioModal
+    <QuickCardioModal
       isOpen
       isClosing={false}
       cardioTypes={cardioTypes}
@@ -31,7 +31,7 @@ const renderCardio = (props = {}) =>
         date: '2026-03-10',
         type: 'treadmill_run',
         startTime: '07:00',
-        duration: 30,
+        activeDurationSeconds: 1800,
         effortType: 'heartRate',
         averageHeartRate: 150,
       }}
@@ -46,14 +46,14 @@ const renderCardio = (props = {}) =>
 
 const renderTraining = (props = {}) =>
   render(
-    <TrainingModal
+    <QuickTrainingModal
       isOpen
       isClosing={false}
       session={{
         date: '2026-03-10',
         type: 'trainingtype_1',
         startTime: '07:00',
-        durationHours: 1,
+        activeDurationSeconds: 3600,
         effortType: 'heartRate',
         averageHeartRate: 150,
       }}
@@ -72,8 +72,8 @@ const renderTraining = (props = {}) =>
  * live" are not part of the forms (live sessions are a later addition).
  */
 describe.each([
-  ['CardioModal', renderCardio, CardioModal],
-  ['TrainingModal', renderTraining, TrainingModal],
+  ['QuickCardioModal', renderCardio, QuickCardioModal],
+  ['QuickTrainingModal', renderTraining, QuickTrainingModal],
 ])('%s heart-rate affordances', (name, renderForm, Form) => {
   beforeEach(async () => {
     useEnergyMapStore.setState(INITIAL_STORE);
@@ -115,24 +115,38 @@ describe.each([
     );
   });
 
-  it('hides Import while watch sync is not connected', () => {
+  it('shows Import beside Favourites before watch sync is connected', () => {
     renderForm();
     expect(
-      screen.queryByRole('button', { name: 'Import workout from watch' })
-    ).toBeNull();
-    // Favourites is unaffected
-    expect(
-      screen.getByRole('button', { name: /favourites/i })
-    ).toBeInTheDocument();
+      screen.getByRole('button', { name: 'Import workout from watch' })
+        .parentElement
+    ).toBe(screen.getByRole('button', { name: /favourites/i }).parentElement);
+  });
+
+  it('shows a dash instead of a zero burn while the heart rate is missing', () => {
+    const session = {
+      date: '2026-03-10',
+      type: name === 'QuickCardioModal' ? 'treadmill_run' : 'trainingtype_1',
+      startTime: '07:00',
+      activeDurationSeconds: 1800,
+      effortType: 'heartRate',
+      averageHeartRate: '',
+    };
+    renderForm({ session });
+
+    const footer =
+      screen.getByText('Estimated burn').parentElement.parentElement;
+    expect(footer).toHaveTextContent('–');
+    expect(footer).not.toHaveTextContent(/~|EPOC/);
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 
   describe('with heart rate tracking off', () => {
     const intensitySession = {
       date: '2026-03-10',
-      type: name === 'CardioModal' ? 'treadmill_run' : 'trainingtype_1',
+      type: name === 'QuickCardioModal' ? 'treadmill_run' : 'trainingtype_1',
       startTime: '07:00',
-      duration: 30,
-      durationHours: 1,
+      activeDurationSeconds: 1800,
       effortType: 'intensity',
       intensity: 'moderate',
     };
@@ -143,21 +157,24 @@ describe.each([
         .handleUserDataChange('heartRateTrackingEnabled', false);
     });
 
-    it('offers intensity only, and no Import', async () => {
+    it('offers intensity only', async () => {
       await connectHeartRateSync();
       renderForm({ session: intensitySession });
 
-      expect(screen.queryByText('Effort Tracking')).toBeNull();
-      expect(screen.queryByText('Average Heart Rate')).toBeNull();
-      expect(screen.getByText('Intensity')).toBeInTheDocument();
       expect(
-        screen.queryByRole('button', { name: 'Import workout from watch' })
+        screen.queryByRole('group', { name: 'Effort tracking' })
       ).toBeNull();
+      expect(screen.queryByText('Average heart rate')).toBeNull();
+      expect(
+        screen.getByRole('group', { name: 'Intensity level' })
+      ).toBeInTheDocument();
     });
 
     it('keeps the choice for a session that already uses heart rate', () => {
       const { rerender } = renderForm();
-      expect(screen.getByText('Effort Tracking')).toBeInTheDocument();
+      expect(
+        screen.getByRole('group', { name: 'Effort tracking' })
+      ).toBeInTheDocument();
       expect(screen.getByText('150 bpm')).toBeInTheDocument();
 
       // Switching to intensity can still be undone while the form is open.
@@ -173,7 +190,9 @@ describe.each([
           onSave={noop}
         />
       );
-      expect(screen.getByText('Effort Tracking')).toBeInTheDocument();
+      expect(
+        screen.getByRole('group', { name: 'Effort tracking' })
+      ).toBeInTheDocument();
     });
   });
 
@@ -185,19 +204,33 @@ describe.each([
     ).toBeNull();
   });
 
+  it('says "Quick" when adding, but not when editing a saved session', () => {
+    const kind = name === 'QuickCardioModal' ? 'Cardio' : 'Training';
+    const { unmount } = renderForm();
+    expect(
+      screen.getByRole('heading', { name: `Add Quick ${kind}` })
+    ).toBeInTheDocument();
+    unmount();
+
+    renderForm({ isEditing: true });
+    expect(
+      screen.getByRole('heading', { name: `Edit ${kind} Session` })
+    ).toBeInTheDocument();
+  });
+
   it('renders an info button beside the session header title and opens info on click', async () => {
     const user = userEvent.setup();
     const onOpenInfo = vi.fn();
     renderForm({ onOpenInfo });
 
     const expectedLabel =
-      name === 'CardioModal'
+      name === 'QuickCardioModal'
         ? 'About cardio sessions'
         : 'About training sessions';
     const infoButton = screen.getByRole('button', { name: expectedLabel });
     const heading = screen.getByRole('heading', {
       name:
-        name === 'CardioModal' ? 'Add Cardio Session' : 'Add Training Session',
+        name === 'QuickCardioModal' ? 'Add Quick Cardio' : 'Add Quick Training',
     });
     expect(infoButton.parentElement).toBe(heading.parentElement);
 

@@ -1,16 +1,22 @@
 import { useCallback, useMemo, useState } from 'react';
-import {
-  applyHeartRateSummary,
-  getStoredTrainingHrBurnModel,
-  sanitizeSessionHeartRateDetails,
-} from '../utils/calculations/sessionHeartRate.js';
+import { applyHeartRateSummary } from '../utils/calculations/sessionHeartRate.js';
 import { getTodayDateKey } from '../utils/data/dateKeys';
 import {
   getCurrentLocalTimeString,
   getTimeOfDayFromEpochMs,
   normalizeTimeOfDay,
 } from '../utils/formatting/time';
+import { toLocalDateKey } from '../utils/healthConnectWindow.js';
 import { normalizeDateKey } from '../utils/measurements/weight';
+import { toFavouriteTemplate } from '../utils/sessions/sessionRecord.js';
+import {
+  applySessionTimingEdit,
+  getSessionActiveHours,
+  getSessionActiveMinutes,
+  getSessionActiveSeconds,
+  hoursToSeconds,
+  minutesToSeconds,
+} from '../utils/sessions/sessionTiming.js';
 import {
   DEFAULT_TRAINING_INTENSITY,
   getDefaultTrainingDraftForType,
@@ -78,9 +84,9 @@ export const useTrainingSessionController = ({
 
   const draftDate = draft?.date;
   const draftStartTime = draft?.startTime;
-  const draftDurationHours = draft?.durationHours;
+  const draftDurationHours = getSessionActiveHours(draft);
   const favouriteStartTime = favouriteDraft?.startTime;
-  const favouriteDurationHours = favouriteDraft?.durationHours;
+  const favouriteDurationHours = getSessionActiveHours(favouriteDraft);
 
   const handleDraftChange = useCallback(
     (nextDraft) => {
@@ -153,16 +159,12 @@ export const useTrainingSessionController = ({
       }
 
       const normalizedEffortType = existing.effortType ?? 'intensity';
-      const durationMinutes = Number(existing.duration);
-      const durationHours =
-        Number.isFinite(durationMinutes) && durationMinutes > 0
-          ? Math.round((durationMinutes / 60) * 10) / 10
-          : trainingDuration;
-
       const nextDraft = {
+        ...existing,
         date: normalizeDateKey(existing.date) ?? getTodayDateKey(),
         type: existing.type ?? selectedTrainingType,
-        durationHours,
+        activeDurationSeconds:
+          getSessionActiveSeconds(existing) || hoursToSeconds(trainingDuration),
         effortType: normalizedEffortType,
         intensity: existing.intensity ?? DEFAULT_TRAINING_INTENSITY,
         startTime: normalizeTimeOfDay(
@@ -176,18 +178,6 @@ export const useTrainingSessionController = ({
           normalizedEffortType === 'heartRate'
             ? (existing.averageHeartRate ?? '')
             : '',
-        // Keep how the stored session is priced (legacy HR sessions stay on
-        // Keytel) and its wearable details.
-        ...(normalizedEffortType === 'heartRate'
-          ? sanitizeSessionHeartRateDetails({
-              hrBurnModel: getStoredTrainingHrBurnModel(existing),
-              maxHeartRate: existing.maxHeartRate,
-              heartRateSource: existing.heartRateSource,
-              heartRateCoverage: existing.heartRateCoverage,
-              heartRateZoneSeconds: existing.heartRateZoneSeconds,
-              healthWorkoutId: existing.healthWorkoutId,
-            })
-          : {}),
       };
 
       setSessionState({
@@ -211,9 +201,8 @@ export const useTrainingSessionController = ({
 
       const trainingLabel =
         trainingTypes?.[existing.type]?.label ?? 'this training session';
-      const duration = Number.parseInt(existing.duration, 10);
-      const durationText =
-        Number.isFinite(duration) && duration > 0 ? ` (${duration} min)` : '';
+      const duration = Math.round(getSessionActiveMinutes(existing));
+      const durationText = duration > 0 ? ` (${duration} min)` : '';
 
       onRequestConfirmAction({
         title: 'Delete Training Session',
@@ -250,9 +239,9 @@ export const useTrainingSessionController = ({
       }
 
       if (editingId != null) {
-        onUpdateTrainingSession(editingId, sessionToSave);
+        onUpdateTrainingSession(editingId, sessionToSave, draft.pendingDetails);
       } else {
-        onAddTrainingSession(sessionToSave);
+        onAddTrainingSession(sessionToSave, draft.pendingDetails);
       }
 
       trainingModal.requestClose();
@@ -260,7 +249,7 @@ export const useTrainingSessionController = ({
     }
 
     onUserDataChange('selectedTrainingType', draft.type);
-    onUserDataChange('trainingDuration', draft.durationHours);
+    onUserDataChange('trainingDuration', getSessionActiveHours(draft));
     trainingModal.requestClose();
   }, [
     draft,
@@ -280,7 +269,7 @@ export const useTrainingSessionController = ({
       return;
     }
 
-    onAddTrainingFavourite(favouriteToSave);
+    onAddTrainingFavourite(toFavouriteTemplate(favouriteToSave));
     trainingFavouriteEditorModal.requestClose();
   }, [favouriteDraft, onAddTrainingFavourite, trainingFavouriteEditorModal]);
 
@@ -311,15 +300,8 @@ export const useTrainingSessionController = ({
       }
 
       const effortType = sanitized.effortType ?? 'intensity';
-      const durationMinutes = Number(sanitized.duration);
-      const durationHours = Number.isFinite(durationMinutes)
-        ? Math.round((durationMinutes / 60) * 10) / 10
-        : trainingDuration;
-
       const nextDraft = {
-        date: resolvedDate,
-        type: sanitized.type,
-        durationHours,
+        ...sanitized,
         effortType,
         intensity: sanitized.intensity ?? DEFAULT_TRAINING_INTENSITY,
         startTime: normalizeTimeOfDay(
@@ -353,7 +335,6 @@ export const useTrainingSessionController = ({
       onAddTrainingSession,
       onUpdateTrainingSession,
       onUserDataChange,
-      trainingDuration,
       trainingFavouritesModal,
       trainingModal,
     ]
@@ -364,11 +345,11 @@ export const useTrainingSessionController = ({
       const source = template ?? draft;
       const effortType = source?.effortType ?? 'intensity';
       setFavouriteDraftState({
+        ...toFavouriteTemplate(source),
         date: getTodayDateKey(),
         type: source?.type ?? selectedTrainingType,
-        durationHours: Number.isFinite(Number(source?.durationHours))
-          ? Number(source.durationHours)
-          : trainingDuration,
+        activeDurationSeconds:
+          getSessionActiveSeconds(source) || hoursToSeconds(trainingDuration),
         effortType,
         intensity: source?.intensity ?? DEFAULT_TRAINING_INTENSITY,
         startTime: normalizeTimeOfDay(
@@ -410,10 +391,9 @@ export const useTrainingSessionController = ({
     const normalizedStartTime = normalizeTimeOfDay(startTime, '12:00');
     setSessionState((prev) => ({
       ...prev,
-      draft: {
-        ...prev.draft,
+      draft: applySessionTimingEdit(prev.draft, {
         startTime: normalizedStartTime,
-      },
+      }),
     }));
   }, []);
 
@@ -426,19 +406,25 @@ export const useTrainingSessionController = ({
   }, []);
 
   const setDurationHours = useCallback((nextHours) => {
-    setSessionState((prev) => ({
-      ...prev,
-      draft: {
-        ...prev.draft,
-        durationHours: nextHours,
-      },
-    }));
+    const activeDurationSeconds = hoursToSeconds(nextHours);
+    setSessionState((prev) =>
+      // Re-confirming the shown minutes keeps an import's exact seconds.
+      hoursToSeconds(getSessionActiveHours(prev.draft)) ===
+      activeDurationSeconds
+        ? prev
+        : {
+            ...prev,
+            draft: applySessionTimingEdit(prev.draft, {
+              activeDurationSeconds,
+            }),
+          }
+    );
   }, []);
 
   const setFavouriteDurationHours = useCallback((nextHours) => {
     setFavouriteDraftState((prev) => ({
       ...prev,
-      durationHours: nextHours,
+      activeDurationSeconds: hoursToSeconds(nextHours),
     }));
   }, []);
 
@@ -472,8 +458,9 @@ export const useTrainingSessionController = ({
         const nextDraft = applyHeartRateSummary(
           {
             ...baseDraft,
+            date: toLocalDateKey(summary.startedAt) ?? getTodayDateKey(),
             startTime: summary.startTime,
-            durationHours: summary.durationMinutes / 60,
+            activeDurationSeconds: minutesToSeconds(summary.durationMinutes),
           },
           summary,
           'ble'

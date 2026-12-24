@@ -42,7 +42,7 @@ const renderModal = (props = {}) =>
           id: 101,
           date: '2026-03-10',
           type: 'strength',
-          duration: 50,
+          activeDurationSeconds: 3000,
           intensity: 'moderate',
         },
       ]}
@@ -51,7 +51,7 @@ const renderModal = (props = {}) =>
           id: 202,
           date: '2026-03-10',
           type: 'running',
-          duration: 30,
+          activeDurationSeconds: 1800,
           intensity: 'moderate',
         },
       ]}

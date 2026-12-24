@@ -1,11 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Heart, Plus, Trash2 } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
+import {
+  EMPTY_STATE_ACTION_CLASS,
+  MODAL_LIST_MIN_HEIGHT_CLASS,
+  ModalEmptyState,
+} from '../../common/ModalEmptyState';
 import { ModalShell } from '../../common/ModalShell';
 import { useAnimatedModal } from '../../../../hooks/useAnimatedModal';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
 import { ConfirmActionModal } from '../common/ConfirmActionModal';
 import { useUnits } from '../../../../hooks/useUnits';
+import {
+  getSessionActiveMinutes,
+  getSessionActiveSeconds,
+} from '../../../../utils/sessions/sessionTiming';
 
 const getCardioLabel = (cardioTypes, type) =>
   cardioTypes?.[type]?.label ?? 'Custom Cardio';
@@ -15,7 +24,7 @@ const formatDuration = (value) => {
   if (!Number.isFinite(numeric) || numeric <= 0) {
     return 'Unknown duration';
   }
-  return `${numeric} min`;
+  return `${Math.round(numeric)} min`;
 };
 
 const formatEffortSummary = (session) => {
@@ -83,13 +92,10 @@ const isSameSession = (current, favourite) => {
     return false;
   }
 
-  const currentDuration = Number(normalizedCurrent.duration);
-  const favouriteDuration = Number(normalizedFavourite.duration);
-  if (Number.isFinite(currentDuration) && Number.isFinite(favouriteDuration)) {
-    if (currentDuration !== favouriteDuration) {
-      return false;
-    }
-  } else if (currentDuration !== favouriteDuration) {
+  if (
+    getSessionActiveSeconds(normalizedCurrent) !==
+    getSessionActiveSeconds(normalizedFavourite)
+  ) {
     return false;
   }
 
@@ -165,21 +171,14 @@ export const CardioFavouritesModal = ({
           b.type
         ).toLowerCase();
         if (labelA === labelB) {
-          const durationValueA = Number(a.duration);
-          const durationValueB = Number(b.duration);
-          const safeDurationA = Number.isFinite(durationValueA)
-            ? durationValueA
-            : 0;
-          const safeDurationB = Number.isFinite(durationValueB)
-            ? durationValueB
-            : 0;
-          return safeDurationA - safeDurationB;
+          return getSessionActiveSeconds(a) - getSessionActiveSeconds(b);
         }
         return labelA.localeCompare(labelB);
       });
   }, [resolvedCardioTypes, resolvedFavourites]);
 
   const hasFavourites = sortedFavourites.length > 0;
+  const canCreate = typeof onCreateFavourite === 'function';
 
   useEffect(() => {
     if (!isOpen) {
@@ -213,7 +212,7 @@ export const CardioFavouritesModal = ({
               Save your go-to workouts for quick reuse.
             </p>
           </div>
-          {typeof onCreateFavourite === 'function' && (
+          {canCreate && hasFavourites && (
             <button
               type="button"
               onClick={() => onCreateFavourite(currentSession)}
@@ -225,15 +224,16 @@ export const CardioFavouritesModal = ({
           )}
         </div>
 
-        <div
-          className="space-y-3 overflow-y-auto pr-1 max-h-[60vh]"
-          role="list"
-        >
-          {hasFavourites ? (
-            sortedFavourites.map((favourite) => {
+        {hasFavourites ? (
+          <div
+            className={`space-y-3 overflow-y-auto pr-1 max-h-[60vh] ${MODAL_LIST_MIN_HEIGHT_CLASS}`}
+            role="list"
+          >
+            {sortedFavourites.map((favourite) => {
               const normalizedFavourite = normalizeFavouriteSession(favourite);
               const key =
-                favourite.id ?? `${favourite.type}-${favourite.duration}`;
+                favourite.id ??
+                `${favourite.type}-${getSessionActiveSeconds(favourite)}`;
               const label = getCardioLabel(resolvedCardioTypes, favourite.type);
               const effortSummary = formatEffortSummary(normalizedFavourite);
               const caloriesSummary = getCaloriesSummary(
@@ -263,7 +263,8 @@ export const CardioFavouritesModal = ({
                         {label}
                       </p>
                       <p className="text-xs md:text-sm mt-0.5 truncate text-primary-foreground/80">
-                        {formatDuration(favourite.duration)} | {effortSummary}
+                        {formatDuration(getSessionActiveMinutes(favourite))} |{' '}
+                        {effortSummary}
                         {caloriesSummary ? ` | ${caloriesSummary}` : ''}
                       </p>
                     </div>
@@ -285,13 +286,27 @@ export const CardioFavouritesModal = ({
                   </div>
                 </button>
               );
-            })
-          ) : (
-            <div className="text-center text-muted text-sm py-10">
-              No favourites yet. Add one to reuse your preferred cardio setup.
-            </div>
-          )}
-        </div>
+            })}
+          </div>
+        ) : (
+          <ModalEmptyState
+            icon={Heart}
+            iconClassName="text-accent-red"
+            title="No favourites yet"
+            description="Save a session you repeat, like a regular walk or ride, then fill in the form with one tap."
+          >
+            {canCreate && (
+              <button
+                type="button"
+                onClick={() => onCreateFavourite(currentSession)}
+                className={EMPTY_STATE_ACTION_CLASS}
+              >
+                <Plus size={18} aria-hidden="true" />
+                Add favourite
+              </button>
+            )}
+          </ModalEmptyState>
+        )}
 
         <div className="flex gap-3">
           <button
