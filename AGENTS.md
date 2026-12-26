@@ -17,7 +17,7 @@ React 18 + Vite 8 single-page app for fitness calorie tracking, wrapped by Capac
 - **Orchestrator:** `src/components/EnergyMap/EnergyMapCalculator.jsx` owns top-level modal state, drafts, and navigation. Heavy modals are `React.lazy(...)` gated by `isOpen || isClosing` inside `Suspense`.
 - **Zustand:** Use selective selectors with `shallow` (or single-value selectors) — never spread the store. Mutate only through `updateUserData` → `deriveState()` (keep WeakMap hot-path caches and no-op short-circuits). Never duplicate derived math.
 - **Persistence:** Profile/settings in `@capacitor/preferences` (`energyMapData_profile`); sharded timeline history in Dexie only (no Preferences fallback or dual-write toggles). Keep the 1s debounce (`SAVE_DEBOUNCE_MS = 1000`) and async try/catch in `setupEnergyMapStore()`. Both scopes are identity-diffed — replace immutably, never mutate in place.
-- **Phases & snapshots:** `phaseLogV2` is canonical (`phases`/`activePhaseId` are derived views). Active phase goal type IS `selectedGoal` and locks goal edits (`isGoalLockedByActivePhase`). Goal sizes live only in `constants/goals/goalDefinitions.js`. `userData.dailySnapshots` is derived cache — mutate only via `upsertDailySnapshot(dateKey, options?)`.
+- **Phases & snapshots:** `phaseLogV2` is canonical (`phases`/`activePhaseId` are derived views). Active phase goal type IS `selectedGoal` and locks goal edits (`isGoalLockedByActivePhase`). Goal sizes live only in `constants/goals/goalDefinitions.ts`. `userData.dailySnapshots` is derived cache — mutate only via `upsertDailySnapshot(dateKey, options?)`.
 - **Chunking (`vite.config.js`):** Keep `manualChunks` as a **function** (object-map breaks Vite 8/Rolldown `dist/index.html`). Keep `@capacitor/barcode-scanner`, `@capacitor-community/*`, `@capacitor/{local,push}-notifications` out of `chunk-capacitor`, and `html5-qrcode` in its own chunk. Dynamically import `services/foodCatalog.js` and `services/openrouter.js` (`openrouter.js` imports only `@capacitor/core` and `ragBudget.js`). Check `dist/index.html`'s `modulepreload` list after chunking edits.
 
 ---
@@ -27,10 +27,11 @@ React 18 + Vite 8 single-page app for fitness calorie tracking, wrapped by Capac
 - **Colors:** Never hardcode palette utilities (`bg-slate-*`, `border-slate-*`, `text-blue-*`). Use semantic (`bg-background`, `bg-surface`, `bg-surface-highlight`, `bg-primary`, `text-foreground`, `text-muted`, `text-primary-foreground`, `border-border`) and `accent-*` tokens. *(Exception: `text-white` aliases `--on-accent` in `@theme inline` for icons/badges on solid accents.)*
 - **Touch & mobile:** Never use bare `hover:` — gate with `md:hover:` / `md:group-hover:`. Reuse `@utility` classes (`press-feedback`, `pressable-card`, `pressable-inline`, `focus-ring`). Target 360–390px, respect `var(--sat)`/`var(--sab)`, keep carousel/tab-bar/dot geometry in **px** (root font `13.5px` mobile / `17px` desktop).
 - **Scale & motion:** Drive scale via `--font-scale`/`--density` (`constants/appearance/uiScale.js`); register new `text-[Npx]`/`text-[Nrem]` classes in `src/index.css`'s override block (`tests/constants/uiScale.test.js`). Read motion only via `prefersReducedMotion()` / `useReducedMotionPreference()` / `resolveScrollBehavior()` (never direct `matchMedia` or framer's `useReducedMotion`).
-- **Units:** Store/compute metric (`kg`, `cm`, `km`, `g`, `kcal`). Format only via `useUnits()` / `utils/units/unitFormatter.js`; no hardcoded unit literals in `src/components` or `src/utils` (`tests/utils/unitLiterals.test.js`).
-- **Dates & platform:** Use `utils/data/dateKeys.js` (`getTodayDateKey`, `formatDateKeyLocal`, `formatDateKeyUtc`, `getWindowDateKeys`) — never `toISOString().split('T')[0]`. Gate platform checks via `utils/platform.js` — never raw `Capacitor.getPlatform()`.
-- **Energy balance & `hasLoggedFood`:** Persisted snapshots (`deficit`), `goalTarget`, `goalDailyBalanceTarget`, `rollingEnergyBalance.js`, and `dayLedgerPresentation.js` keep **positive = deficit**. UI renders **surplus = `+`, deficit = `-`** at the display boundary. Gate balance/verdict/Rolling/Smart-AT consumers on `hasLoggedFood(snapshot)` (`intake > 0`).
-- **ESM & lint:** Keep explicit `.js` extensions on relative imports in test-executed modules. Do not add new `react-hooks/set-state-in-effect` or `react-hooks/preserve-manual-memoization` violations.
+- **Units:** Store/compute metric (`kg`, `cm`, `km`, `g`, `kcal`). Format only via `useUnits()` / `utils/units/unitFormatter.ts`; no hardcoded unit literals in `src/components` or `src/utils` (`tests/utils/unitLiterals.test.js`).
+- **Dates & platform:** Use `utils/data/dateKeys.ts` (`getTodayDateKey`, `formatDateKeyLocal`, `formatDateKeyUtc`, `getWindowDateKeys`) — never `toISOString().split('T')[0]`. Gate platform checks via `utils/platform.js` — never raw `Capacitor.getPlatform()`.
+- **TypeScript:** The store, persistence and core calculation/session/phase/food helpers are strict `.ts`; screens, hooks and services are unchecked `.js`/`.jsx`. No `any`, no `@ts-*` suppressions, no enums/namespaces; `import type` for types. See `docs/agents/architecture-and-store.md`.
+- **Energy balance & `hasLoggedFood`:** Persisted snapshots (`deficit`), `goalTarget`, `goalDailyBalanceTarget`, `rollingEnergyBalance.ts`, and `dayLedgerPresentation.js` keep **positive = deficit**. UI renders **surplus = `+`, deficit = `-`** at the display boundary. Gate balance/verdict/Rolling/Smart-AT consumers on `hasLoggedFood(snapshot)` (`intake > 0`).
+- **ESM & lint:** Relative imports carry the file's real extension — `.ts` for TypeScript modules, `.js` otherwise (Node does not map one to the other). Do not add new `react-hooks/set-state-in-effect` or `react-hooks/preserve-manual-memoization` violations.
 
 ---
 
@@ -49,6 +50,7 @@ npx cap open ios       # Open in Xcode (Mac only)
 npm run lint           # ESLint strict profile (flat config, Prettier)
 npm run lint:fix       # Auto-fix lint issues
 npm run lint:ci        # CI profile (eslint.ci.config.js)
+npm run typecheck      # tsc over src/**/*.ts (CI-gated; builds and tests never check types)
 npm run format         # Prettier formatting
 npm run test           # Logic tier (node --test)
 npm run test:watch     # Logic tier watch
@@ -67,7 +69,8 @@ npm run version:bump -- <patch|minor|major|X.Y.Z> # Sync app version (--dry-run,
 src/components/EnergyMap/  # EnergyMapCalculator.jsx + common/, modals/, screens/
 src/constants/             # Canonical domain tables & foodDatabase.sqlite
 src/hooks/                 # Lifecycle, carousel, health sync, keyboard, units, food browse
-src/store/                 # useEnergyMapStore.js (state, derived cache, persistence)
+src/types/                 # Shared TypeScript types (UserData, snapshots, sessions, DateKey, DeficitKcal)
+src/store/                 # useEnergyMapStore.ts (state, derived cache, persistence)
 src/utils/                 # Pure logic: calculations/, data/, measurements/, food/, units/, visuals/, theme.js, platform.js
 src/services/              # Food catalog, cloud search, OFF, OpenRouter/RAG, HR/BLE, notifications, fileShare
 src/dev/                   # Dev-only Settings -> Developer cockpit (pruned in release)

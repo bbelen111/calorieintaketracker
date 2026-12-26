@@ -182,6 +182,7 @@ $$
 |-------|-----------|---------|
 | **Frontend** | React | 18.3.1 |
 | **Build & Dev** | Vite (Rolldown) | 8.x |
+| **Types** | TypeScript, strict (store, persistence, core logic; screens are JavaScript) | 6.0.x |
 | **Mobile Wrapper** | Capacitor | 8.x |
 | **State Management** | Zustand | 4.5.x |
 | **History Storage** | Dexie (IndexedDB) | 4.x |
@@ -283,42 +284,42 @@ src/
 │   │                              #   FullscreenHeaderButtons, FoodTagBadges, DateInput)
 │   └─ screens/                    # 5 carousel screens + PhaseDetailScreen + 3 Activity hubs (Steps/Workout/Cardio)
 ├─ store/
-│   └─ useEnergyMapStore.js        # Zustand store (state, actions, derived values, persistence)
+│   └─ useEnergyMapStore.ts        # Zustand store (state, actions, derived values, persistence)
 ├─ utils/
 │   ├─ calculations/               # Core calorie formulas and related helpers
-│   │   ├─ calculations.js         # BMR, TDEE, cardio, training, TEF, AT, EPOC
+│   │   ├─ calculations.ts         # BMR, TDEE, cardio, training, TEF, AT, EPOC
 │   │   ├─ calorieTargetPresentation.js # Shared calorie-target grouping & formatting
-│   │   ├─ adaptiveThermogenesis.js
-│   │   ├─ dailySnapshots.js       # Derived snapshot builder, equality helpers + hasLoggedFood guard
+│   │   ├─ adaptiveThermogenesis.ts
+│   │   ├─ dailySnapshots.ts       # Derived snapshot builder, equality helpers + hasLoggedFood guard
 │   │   ├─ dayLedgerPresentation.js # Daily Ledger display models (read-only snapshot projections)
-│   │   ├─ epoc.js
-│   │   ├─ goalAlignment.js
-│   │   ├─ phaseTargetPlanning.js  # Target-mode planning + goal-mode projection helpers
-│   │   ├─ macroRecommendations.js
-│   │   ├─ rollingEnergyBalance.js # 3/7/14/28-day rolling energy-balance rollup
+│   │   ├─ epoc.ts
+│   │   ├─ goalAlignment.ts
+│   │   ├─ phaseTargetPlanning.ts  # Target-mode planning + goal-mode projection helpers
+│   │   ├─ macroRecommendations.ts
+│   │   ├─ rollingEnergyBalance.ts # 3/7/14/28-day rolling energy-balance rollup
 │   │   ├─ sessionCarryover.js
-│   │   └─ steps.js
+│   │   └─ steps.ts
 │   ├─ data/                       # Persistence, date keys, phase-log normalization
-│   │   ├─ dateKeys.js
-│   │   ├─ historyDatabase.js
-│   │   ├─ phaseLogV2.js
-│   │   └─ storage.js
+│   │   ├─ dateKeys.ts
+│   │   ├─ historyDatabase.ts
+│   │   ├─ phaseLogV2.ts
+│   │   └─ storage.ts
 │   ├─ measurements/               # Weight, body fat, and profile sanitization helpers
-│   │   ├─ bodyFat.js
-│   │   ├─ profile.js
-│   │   └─ weight.js
+│   │   ├─ bodyFat.ts
+│   │   ├─ profile.ts
+│   │   └─ weight.ts
 │   ├─ food/                       # Food presentation, tags, and AI merge/normalization helpers
 │   │   ├─ aiEntryNormalization.js # Title Case, portion recovery, spelling aliases, Atwater checks
 │   │   ├─ aiFinalizedEntryState.js # Finalized chat entry card badges/labels
 │   │   ├─ aiPresentationMerge.js  # Presentation → verified merge guardrails
 │   │   ├─ foodPresentation.js
 │   │   ├─ foodTags.js
-│   │   └─ portionNormalization.js # Portion → grams normalization + per-100g scaling
+│   │   └─ portionNormalization.ts # Portion → grams normalization + per-100g scaling
 │   ├─ formatting/                 # Number/time formatting helpers
 │   │   ├─ format.js
 │   │   └─ time.js
 │   ├─ phases/                     # Phase metrics helpers
-│   │   └─ phases.js
+│   │   └─ phases.ts
 │   ├─ visuals/                    # Path, carousel, scroll, and tracker helpers
 │   │   ├─ bezierPath.js           # Bézier paths + gap-aware chart path runs
 │   │   ├─ carouselLoop.js         # Canonical swipe-shell loop math (offsets, settles, fades)
@@ -353,7 +354,7 @@ src/
 │   └─ useNetworkStatus.js         # Online/offline detection
 ├─ constants/
 │   ├─ appearance/                 # Backdrop styles + UI scale + motion + Home hero metric registry
-│   ├─ activity/                   # Activity multipliers, presets, and Activity hero ordering (`activityHeroes.js`)
+│   ├─ activity/                   # Activity multipliers, presets, and Activity hero ordering (`activityHeroes.ts`)
 │   ├─ cardio/                     # Cardio metadata and cadence/ambulatory flags
 │   ├─ food/                       # Food category metadata + bundled foodDatabase.sqlite
 │   ├─ goals/                      # Goal definitions
@@ -549,6 +550,7 @@ Notes that are easy to lose an afternoon to:
 npm run lint             # ESLint check (strict — includes pre-existing advisory errors)
 npm run lint:ci          # CI profile: the two advisory rules become warnings
 npm run lint:fix         # Auto-fix lint issues
+npm run typecheck        # tsc over src/**/*.ts (CI-gated)
 npm run format           # Prettier formatting
 npm run test             # Logic tier — node --test (tests/**)
 npm run test:watch       # Logic tier (watch mode)
@@ -613,7 +615,7 @@ const myModal = useAnimatedModal();
 
 ### Calculations
 
-Use centralized functions from `utils/calculations/calculations.js`:
+Use centralized functions from `utils/calculations/calculations.ts`:
 
 ```javascript
 const bmr = calculateBMR(userData);
@@ -621,7 +623,7 @@ const tdee = calculateTDEE({ userData, steps, isTrainingDay, tefContext });
 const breakdown = calculateCalorieBreakdown({ userData, steps, isTrainingDay });
 ```
 
-Phase creation planning/projection helpers live in `utils/calculations/phaseTargetPlanning.js`:
+Phase creation planning/projection helpers live in `utils/calculations/phaseTargetPlanning.ts`:
 
 ```javascript
 const targetPlan = estimateRequiredDailyEnergyDelta({...});
@@ -798,9 +800,9 @@ An anchor `download` click is a **silent no-op inside a native WebView** (neithe
 | Smart TEF | `calculateTefFromMacros({...})` | Protein×25% + Carbs×8% + Fats×2% |
 | Adaptive Thermogenesis | `computeAdaptiveThermogenesis({...})` | Bounded ±300 kcal/day correction |
 
-All formulas are **centralized** in `utils/calculations/calculations.js`. Never duplicate or inline calculations.
+All formulas are **centralized** in `utils/calculations/calculations.ts`. Never duplicate or inline calculations.
 
-Target/goal phase planning helpers are centralized in `utils/calculations/phaseTargetPlanning.js`, including:
+Target/goal phase planning helpers are centralized in `utils/calculations/phaseTargetPlanning.ts`, including:
 - `estimateRequiredDailyEnergyDelta(...)`
 - `buildFeasibleDateBands(...)`
 - `deriveTargetCreationModePayload(...)`
@@ -848,10 +850,10 @@ Each theme hardcodes its own accent values, so the shade differs per theme: dark
 1. **Never hardcode colors** — Use semantic tokens (`bg-surface`, `text-foreground`) and accent colors
 2. **Subscriptions must use `shallow`** — Prevents unnecessary re-renders on store updates
 3. **Async storage is always awaited** — `Preferences.get()`/`.set()` are async
-4. **Do not duplicate calculations** — Always consume from store or `utils/calculations/calculations.js`
+4. **Do not duplicate calculations** — Always consume from store or `utils/calculations/calculations.ts`
 5. **Save debounce is critical** — Removing 1-second debounce causes UI freezes on large JSON writes
 6. **Modal close must use `requestClose()`** — `forceClose()` skips exit animations
-7. **Always use the `dateKeys` helpers** — Avoid ad-hoc `toISOString().split('T')[0]` for date keys (see `utils/data/dateKeys.js`)
+7. **Always use the `dateKeys` helpers** — Avoid ad-hoc `toISOString().split('T')[0]` for date keys (see `utils/data/dateKeys.ts`)
 8. **No bare `hover:` classes** — Always gate to desktop with `md:hover:`
 9. **Preserve session timing fields** — `startTime`, `startedAt`, `endedAt` are used for carryover/boundary logic
 10. **Daily snapshots are derived cache** — Never manually edit; always use `upsertDailySnapshot(...)`
@@ -1033,9 +1035,9 @@ Mounts the real orchestrator against the real store, plus the tracker modals, th
 ## 📖 Additional Resources
 
 - See `AGENTS.md` (and the topic guides under `docs/agents/`) for comprehensive architecture & implementation guidelines
-- `utils/calculations/calculations.js` — Comment-heavy calorie formula reference
+- `utils/calculations/calculations.ts` — Comment-heavy calorie formula reference
 - `constants/cardio/cardioTypes.js` — Cardio metadata reference
-- `store/useEnergyMapStore.js` — Store structure & action patterns
+- `store/useEnergyMapStore.ts` — Store structure & action patterns
 - `tests/README.md` — Two-tier test guide (logic vs UI), coverage baselines and CI
 - [`SECURITY.md`](SECURITY.md) — Vulnerability disclosure policy, implemented controls, accepted limitations and the deployment hardening checklist
 - `tests/` — Working examples of utility usage & calculation validation
