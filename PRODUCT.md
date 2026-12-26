@@ -43,7 +43,7 @@ That history is what a neighboring tracker could not truthfully copy: the mechan
 **Capabilities (shipped):**
 - Five-screen swipeable surface — Logbook, Tracker, Home (default), Activity (with Steps, Workouts, and Cardio hubs), Insights — plus the Phase detail drill-down and fullscreen Calorie Map modal outside the carousel.
 - Food logging by local catalog search, barcode scan, or AI chat; entries may carry fiber, sodium, saturated fat and sugars, each nullable when untracked.
-- Steps manual or health-synced; cardio and training sessions by intensity or heart rate; EPOC with an adjustable carryover window.
+- Steps synced from the OS health store (never typed in); cardio and training sessions by intensity or heart rate; EPOC with an adjustable carryover window.
 - Five goals and dual-mode phases (`goal` / `target`) with smart daily-delta planning and feasible-date bands; macro targets with gram locks; an optional Calorie-Target step estimate for days with no tracked steps, always labelled as an estimate and frozen into the day's snapshot.
 - Derived daily snapshots, a Daily Ledger calendar, and rolling energy-balance windows of 3/7/14/28 days.
 - A Tracker month-pill quick date picker (6-week calendar with intake-progress rims) beside the full Calendar and an inline Active target dropdown; a **Compare Goals** tab in the calorie breakdown that computes every goal from the live target path.

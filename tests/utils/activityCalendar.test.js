@@ -284,6 +284,46 @@ describe('activityCalendar calculations', () => {
     );
   });
 
+  it('prices steps net of step-based cardio, matching the day resolver', () => {
+    const base = {
+      stepEntries: [{ date: '2026-03-01', steps: 10000 }],
+      trainingSessions: [],
+      trainingTypes: TRAINING_TYPES,
+      cardioTypes: CARDIO_TYPES,
+      userData: USER_PROFILE,
+      stepGoal: 10000,
+      todayDateKey: '2026-03-10',
+    };
+    const cardioSessions = [
+      {
+        id: 1,
+        date: '2026-03-01',
+        type: 'running',
+        activeDurationSeconds: 1800,
+        stepOverlapMode: 'manual',
+        manualSteps: 4000,
+      },
+    ];
+    const read = (sessions) =>
+      buildActivityDayIndex({ ...base, cardioSessions: sessions }).get(
+        '2026-03-01'
+      );
+    const gross = read([]);
+    const net = read(cardioSessions);
+
+    assert.equal(net.steps, 10000);
+    assert.equal(net.stepDetails.deductedSteps, 4000);
+    assert.equal(net.stepDetails.remainingEstimatedSteps, 6000);
+    assert.ok(Math.abs(net.stepCalories - gross.stepCalories * 0.6) <= 1);
+    assert.ok(Math.abs(net.stepDistanceKm - gross.stepDistanceKm * 0.6) < 1e-6);
+
+    const detail = buildActivityDayDetail('2026-03-01', {
+      ...base,
+      cardioSessions,
+    });
+    assert.equal(detail.stepCalories, net.stepCalories);
+  });
+
   it('computes 14-day card summary and consecutive movement streak', () => {
     const dayIndex = buildActivityDayIndex({
       stepEntries: [

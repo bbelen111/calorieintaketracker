@@ -1615,10 +1615,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     // 1. Steps hero -> StepsHubScreen under persistent Activity bar, and Tracker opens StepTrackerModal
     await user.click(screen.getByRole('button', { name: 'Open Hub' }));
     expect(
-      await screen.findByRole('heading', { name: 'Steps', level: 2 })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('heading', { name: 'Activity', level: 1 })
+      await screen.findByRole('heading', { name: 'Activity / Steps', level: 1 })
     ).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Back to Activity' })
@@ -1628,7 +1625,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     ).not.toBeInTheDocument();
 
     // Open Step Tracker fullscreen modal from StepsHubScreen
-    await user.click(screen.getByRole('button', { name: 'Charts & Log' }));
+    await user.click(screen.getByRole('button', { name: 'Open Step Tracker' }));
     expect(
       await screen.findByRole('heading', { name: 'Step Tracker' })
     ).toBeInTheDocument();
@@ -1647,14 +1644,14 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       expect(screen.queryByRole('heading', { name: 'Step Tracker' })).toBeNull()
     );
     expect(
-      screen.getByRole('heading', { name: 'Steps', level: 2 })
+      screen.getByRole('heading', { name: 'Activity / Steps', level: 1 })
     ).toBeInTheDocument();
 
     // Tapping persistent Back button returns to Activity hero stack
     await user.click(screen.getByRole('button', { name: 'Back to Activity' }));
     await waitFor(() =>
       expect(
-        screen.queryByRole('heading', { name: 'Steps', level: 2 })
+        screen.queryByRole('heading', { name: 'Activity / Steps', level: 1 })
       ).toBeNull()
     );
     expect(
@@ -1668,7 +1665,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     await user.click(workoutsHero);
     expect(await screen.findByText("Today's Sessions")).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { name: 'Activity', level: 1 })
+      screen.getByRole('heading', { name: 'Activity / Workouts', level: 1 })
     ).toBeInTheDocument();
 
     act(() => handler());
@@ -1791,7 +1788,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       await screen.findByRole('button', { name: 'Open Steps hub' })
     );
     expect(
-      await screen.findByRole('heading', { name: 'Steps', level: 2 })
+      await screen.findByRole('heading', { name: 'Activity / Steps', level: 1 })
     ).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Back to Activity' })

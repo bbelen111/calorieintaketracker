@@ -451,6 +451,22 @@ export const getStepCaloriesDetails = (
   };
 };
 
+/**
+ * How long a number of steps takes to walk at the profile's pace, and what it
+ * burns. Used for "steps to go" copy; never feeds a TDEE.
+ *
+ * @returns {{ minutes: number, calories: number, distanceKm: number }}
+ */
+export const estimateWalkForSteps = (stepCount, profile = {}) => {
+  const { distanceKm, calories } = getStepCaloriesDetails(stepCount, profile);
+  const { speedKmh } = getStepPaceOption(profile?.stepPace);
+  return {
+    minutes: Math.round((distanceKm / speedKmh) * 60),
+    calories: Math.round(calories),
+    distanceKm,
+  };
+};
+
 export const calculateCaloriesFromSteps = (
   stepCount,
   profile = {},

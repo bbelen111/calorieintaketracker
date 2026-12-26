@@ -2432,6 +2432,7 @@ export const EnergyMapCalculator = () => {
           onOpenStepsInfo={stepsInfoModal.open}
           onOpenStepGoalPicker={openStepGoalPicker}
           onOpenActivityCalendar={openActivityCalendar}
+          onOpenActivityDay={handleOpenActivityDay}
         />
       );
     }
@@ -2477,6 +2478,7 @@ export const EnergyMapCalculator = () => {
     cardioTypes,
     handleEditCardioSession,
     handleEditTrainingSession,
+    handleOpenActivityDay,
     handleRemoveCardioSession,
     handleRemoveTrainingSession,
     handleTrainingDayClick,

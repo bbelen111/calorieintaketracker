@@ -41,6 +41,8 @@ Always returns `'unavailable'` on **web** (and on any native platform that owns 
 
 A step-based session's steps come out of the daily total before step calories are priced (`resolveSessionSteps`, `docs/agents/calculations.md`). `common/SessionStepsCard.jsx` in the cardio form shows which count applies and offers `Auto | Manual`. When a walk or run import recorded fewer than 30% of the estimated steps (`getSuspiciousStepCount`), usually an unfinished sync, it asks: **Use estimate** drops `recordedSteps`, **Enter manually** switches the mode. `metrics.recordedStepsSource` is kept for auditing only.
 
+Every surface that shows a day's step burn or distance reads `resolveStepDetailsForDay` (TDEE, Step Tracker, the Activity steps card, Steps hub, the activity calendar), never the gross `calculateCaloriesFromSteps`, so the numbers agree. The step **count** stays gross. Where a day's burn sits next to its count, render `common/StepDeductionNote.jsx` with the resolver's result: it says how many steps a cardio session already covers and is closed when none were deducted. Keep it mounted across days: it opens and shuts through `CollapsibleSection`, which is also what animates the parent card's height.
+
 ## Invariants & Pitfalls
 
 - **Step range parsing** is complex — always use `parseStepRange()` from `utils/calculations/steps.js`. It handles `<10k`, `>20k`, `10k-15k`, `+` suffix formats.

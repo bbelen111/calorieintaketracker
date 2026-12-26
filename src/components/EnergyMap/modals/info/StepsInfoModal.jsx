@@ -108,8 +108,8 @@ export const StepsInfoModal = ({ isOpen, isClosing, onClose }) => {
           </p>
           <p>
             <span className="text-foreground font-semibold">Step length:</span>{' '}
-            estimated from your height, gender, and walking pace for estimated
-            or manual steps, or set manually (
+            estimated from your height, gender, and walking pace when no
+            distance is synced, or set your own (
             {stepLength.format(STEP_LENGTH_MIN_CM)}–
             {stepLength.format(STEP_LENGTH_MAX_CM)}) in Settings.
           </p>

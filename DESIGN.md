@@ -325,7 +325,7 @@ Iconography is Lucide at 20px by default, 16–18px inline with text, 24px in se
 
 ### Divided Stat Readouts
 
-A card's secondary readings are unboxed: `CardStatSplit` lays two metrics side by side with a vertical 1px `border-border/50` divider, and `CardStatMetric` sets a `text-xl` tabular value with a muted inline unit over a `text-xs` muted label. A text state (e.g. "None at maintenance") uses the same baseline height as the numeric row. This replaced the old per-card `surface-highlight` stat tiles on Insights, the Daily Ledger card, Steps Hub and Activity, so a card now has one surface, not a grid of mini-cards.
+A card's secondary readings are unboxed: `CardStatSplit` lays two metrics (three with `middle`) side by side with vertical 1px `border-border/50` dividers, and `CardStatMetric` sets a `text-xl` tabular value with a muted inline unit over a `text-xs` muted label. A text state (e.g. "None at maintenance") uses the same baseline height as the numeric row. This replaced the old per-card `surface-highlight` stat tiles on Insights, the Daily Ledger card, Steps Hub and Activity, so a card now has one surface, not a grid of mini-cards.
 
 ### Inputs / Fields
 

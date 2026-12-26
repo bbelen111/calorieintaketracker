@@ -178,7 +178,7 @@ export const LiveStepsCard = ({
   // brand name (constants/health/healthSources.js), so the copy cannot drift.
   const healthSourceName = getHealthSourceName();
 
-  // On ActivityScreen, fall back to a manual/logged-steps hero when no
+  // On ActivityScreen, fall back to a recorded-steps hero when no
   // platform step tracker is available so all three Activity pillars stay visible.
   if (isUnavailable) {
     if (!showUnavailableFallback) {
@@ -206,7 +206,7 @@ export const LiveStepsCard = ({
           ? stepDistanceKm > 0
             ? `≈ ${distance.format(stepDistanceKm, { digits: 1 })} · ${energy.value(stepBurn, { grouping: false })} ${energy.unit}`
             : `≈ ${energy.value(stepBurn, { grouping: false })} ${energy.unit}`
-          : 'No steps logged today';
+          : 'No steps recorded today';
 
       return (
         <div
@@ -308,9 +308,7 @@ export const LiveStepsCard = ({
             hintKey={CARD_HINT_KEYS.ACTIVITY_STEPS}
             className="flex items-center justify-between pt-3 gap-2"
           >
-            <span className="text-muted text-xs">
-              View history &amp; log steps
-            </span>
+            <span className="text-muted text-xs">View step history</span>
             <span className="inline-flex items-center gap-0.5 text-accent-blue text-xs font-medium shrink-0">
               <span>{footerActionLabel ?? 'Steps hub'}</span>
               <ChevronRight size={14} aria-hidden="true" />
@@ -349,7 +347,7 @@ export const LiveStepsCard = ({
               <p className="text-muted text-sm mt-0.5">
                 {stepBurn > 0
                   ? `~${energy.value(stepBurn, { grouping: false })} ${energy.unit} step burn`
-                  : 'Log & track daily steps'}
+                  : 'Track daily steps'}
               </p>
             </div>
           </div>
@@ -399,9 +397,7 @@ export const LiveStepsCard = ({
         )}
 
         <div className="flex items-center justify-between mt-3 pt-3 border-t border-border/50 gap-2">
-          <span className="text-muted text-xs">
-            Tap to view history &amp; log steps
-          </span>
+          <span className="text-muted text-xs">Tap to view step history</span>
           <span className="inline-flex items-center gap-1 text-accent-blue/80 text-xs tracking-wide shrink-0">
             <span>{footerActionLabel ?? 'Step tracker'}</span>
             <ChevronRight size={14} className="text-muted" aria-hidden="true" />
@@ -738,9 +734,7 @@ export const LiveStepsCard = ({
             hintKey={CARD_HINT_KEYS.ACTIVITY_STEPS}
             className="flex items-center justify-between pt-3 gap-2"
           >
-            <span className="text-muted text-xs">
-              View history &amp; log steps
-            </span>
+            <span className="text-muted text-xs">View step history</span>
             <span className="inline-flex items-center gap-0.5 text-accent-blue text-xs font-medium shrink-0">
               <span>{footerActionLabel ?? 'Steps hub'}</span>
               <ChevronRight size={14} aria-hidden="true" />

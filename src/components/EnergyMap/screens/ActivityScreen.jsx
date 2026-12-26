@@ -1,19 +1,10 @@
 import React, { memo, useMemo } from 'react';
-import {
-  Activity,
-  CalendarDays,
-  ChevronLeft,
-  ChevronRight,
-  Dumbbell,
-  Heart,
-  Plus,
-  SlidersHorizontal,
-} from 'lucide-react';
+import { ChevronRight, Dumbbell, Heart, Plus } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
 import { useUnits } from '../../../hooks/useUnits';
 import { calculateTrainingSessionCalories } from '../../../utils/calculations/calculations';
-import { getStepCaloriesDetails } from '../../../utils/calculations/steps';
+import { resolveStepDetailsForDay } from '../../../utils/calculations/steps';
 import {
   resolveCardioSessionEpoc,
   resolveTrainingSessionEpoc,
@@ -33,15 +24,9 @@ import { useCardHint } from '../../../hooks/useCardHint';
 import { LiveStepsCard } from '../common/LiveStepsCard';
 import { ActivityCalendarCard } from '../common/ActivityCalendarCard';
 import { CardHintAnchor, CardHintFooter } from '../common/CardHint';
-import {
-  TabDrillContainer,
-  TabHeaderAction,
-} from '../common/TabDrillContainer';
-import {
-  ScreenHeaderActionButton,
-  ScreenHeaderActionDivider,
-  ScreenHeaderActionGroup,
-} from '../common/ScreenHeaderActions';
+import { ActivityHeaderActions } from '../common/ActivityHeaderActions';
+import { ActivityHubTitle } from '../common/ActivityHubTitle';
+import { TabDrillContainer } from '../common/TabDrillContainer';
 import { getSessionActiveMinutes } from '../../../utils/sessions/sessionTiming';
 
 const RELATIVE_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
@@ -299,12 +284,32 @@ const ActivityHeroList = memo(function ActivityHeroList({
     return Number(entry?.steps) || 0;
   }, [resolvedUserData, todayDateKey]);
 
+  const todayCardioSessions = useMemo(
+    () =>
+      resolvedCardioSessionsList.filter(
+        (session) => toDateKey(session?.date) === todayDateKey
+      ),
+    [resolvedCardioSessionsList, todayDateKey]
+  );
+
   const todayStepDetails = useMemo(
     () =>
       todayStepCount > 0
-        ? getStepCaloriesDetails(todayStepCount, resolvedUserData)
+        ? resolveStepDetailsForDay({
+            steps: todayStepCount,
+            dateKey: todayDateKey,
+            userData: resolvedUserData,
+            cardioSessions: todayCardioSessions,
+            cardioTypes: resolvedCardioTypes,
+          })
         : null,
-    [todayStepCount, resolvedUserData]
+    [
+      resolvedCardioTypes,
+      resolvedUserData,
+      todayCardioSessions,
+      todayDateKey,
+      todayStepCount,
+    ]
   );
 
   const todayStepCalories = todayStepDetails
@@ -317,15 +322,25 @@ const ActivityHeroList = memo(function ActivityHeroList({
   const liveStepDetails = useMemo(() => {
     const liveSteps = Number(liveStepData?.stepCount) || 0;
     if (liveSteps <= 0) return null;
-    return getStepCaloriesDetails(liveSteps, resolvedUserData, {
-      distanceMeters: liveStepData?.distanceMeters,
-      flightsClimbed: liveStepData?.flightsClimbed,
+    return resolveStepDetailsForDay({
+      steps: liveSteps,
+      stepMetrics: {
+        distanceMeters: liveStepData?.distanceMeters,
+        flightsClimbed: liveStepData?.flightsClimbed,
+      },
+      dateKey: todayDateKey,
+      userData: resolvedUserData,
+      cardioSessions: todayCardioSessions,
+      cardioTypes: resolvedCardioTypes,
     });
   }, [
     liveStepData?.stepCount,
     liveStepData?.distanceMeters,
     liveStepData?.flightsClimbed,
+    resolvedCardioTypes,
     resolvedUserData,
+    todayCardioSessions,
+    todayDateKey,
   ]);
 
   const todayTrainingSessions = useMemo(
@@ -369,14 +384,6 @@ const ActivityHeroList = memo(function ActivityHeroList({
     resolvedUserData,
     todayTrainingSessions,
   ]);
-
-  const todayCardioSessions = useMemo(
-    () =>
-      resolvedCardioSessionsList.filter(
-        (session) => toDateKey(session?.date) === todayDateKey
-      ),
-    [resolvedCardioSessionsList, todayDateKey]
-  );
 
   const todayCardioSummary = useMemo(() => {
     let totalMinutes = 0;
@@ -822,58 +829,14 @@ export const ActivityScreen = memo(function ActivityScreen({
     <div className="space-y-5 pb-10">
       {/* Persistent Top Activity Header */}
       <div className="bg-surface rounded-2xl p-6 border border-border shadow-lg">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Activity
-              className="text-accent-blue shrink-0"
-              size={32}
-              aria-hidden="true"
-            />
-            <h1 className="text-2xl md:text-3xl font-black text-foreground">
-              Activity
-            </h1>
-          </div>
-          <TabHeaderAction isDetail={Boolean(activeHub)}>
-            {activeHub ? (
-              <button
-                type="button"
-                onClick={() => onBack?.()}
-                aria-label="Back to Activity"
-                className="shrink-0 px-3.5 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold transition-all inline-flex items-center justify-center gap-2 press-feedback focus-ring md:hover:brightness-110"
-              >
-                <ChevronLeft size={20} aria-hidden="true" />
-                <span className="leading-none md:leading-normal">Back</span>
-              </button>
-            ) : (
-              (onOpenActivityCalendar || onOpenActivitySettings) && (
-                <ScreenHeaderActionGroup ariaLabel="Activity actions">
-                  {onOpenActivitySettings && (
-                    <ScreenHeaderActionButton
-                      icon={SlidersHorizontal}
-                      label="Order"
-                      position={onOpenActivityCalendar ? 'first' : 'only'}
-                      onClick={() => onOpenActivitySettings()}
-                      ariaLabel="Customize Activity order"
-                      title="Customize Activity order"
-                    />
-                  )}
-                  {onOpenActivitySettings && onOpenActivityCalendar && (
-                    <ScreenHeaderActionDivider />
-                  )}
-                  {onOpenActivityCalendar && (
-                    <ScreenHeaderActionButton
-                      icon={CalendarDays}
-                      label="Calendar"
-                      position={onOpenActivitySettings ? 'last' : 'only'}
-                      onClick={() => onOpenActivityCalendar()}
-                      ariaLabel="Open Activity Calendar"
-                      title="Open Activity Calendar"
-                    />
-                  )}
-                </ScreenHeaderActionGroup>
-              )
-            )}
-          </TabHeaderAction>
+        <div className="flex items-center justify-between gap-2 md:gap-3">
+          <ActivityHubTitle activeHub={activeHub} onBack={onBack} />
+          <ActivityHeaderActions
+            isHubOpen={Boolean(activeHub)}
+            onBack={onBack}
+            onOpenSettings={onOpenActivitySettings}
+            onOpenCalendar={onOpenActivityCalendar}
+          />
         </div>
       </div>
 

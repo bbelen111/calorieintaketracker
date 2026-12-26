@@ -2955,7 +2955,7 @@ const DailyActivitySection = ({
           )}
           <p className="mt-1.5 text-xs text-muted">
             Synced walking distance from your health app is used automatically
-            when available; step length applies to estimated and manual steps.
+            when available; step length is used when no distance is synced.
           </p>
         </div>
       </div>

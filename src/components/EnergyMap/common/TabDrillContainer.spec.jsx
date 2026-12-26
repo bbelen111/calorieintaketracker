@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { TabDrillContainer, TabHeaderAction } from './TabDrillContainer';
+import { TabDrillContainer } from './TabDrillContainer';
 import { MOTION_MODES } from '../../../constants/appearance/motion';
 import {
   resetMotionMode,
@@ -110,117 +110,5 @@ describe('TabDrillContainer', () => {
     expect(container.querySelector('[data-drill-exiting]')).toBeNull();
     expect(screen.queryByText('Root view')).toBeNull();
     expect(screen.getByText('Detail view 1')).toBeInTheDocument();
-  });
-});
-
-describe('TabHeaderAction', () => {
-  it('cross-transitions forward/back only on root <-> detail toggles and cleans up exiting layer', () => {
-    vi.useFakeTimers();
-
-    const { container, rerender } = render(
-      <TabHeaderAction isDetail={false}>
-        <button type="button">Root action</button>
-      </TabHeaderAction>
-    );
-
-    expect(container.firstElementChild).toHaveClass('shrink-0');
-    let active = container.querySelector('[data-header-action-direction]');
-    expect(active).toHaveAttribute('data-header-action-direction', 'none');
-    expect(active).not.toHaveClass('tab-header-action-forward');
-    expect(active).not.toHaveClass('tab-header-action-back');
-    expect(container.querySelector('[data-header-action-exiting]')).toBeNull();
-
-    const rootButton = screen.getByRole('button', { name: 'Root action' });
-
-    // false -> true: outgoing button stays mounted under exiting layer while Back enters
-    rerender(
-      <TabHeaderAction isDetail={true}>
-        <button type="button">Back</button>
-      </TabHeaderAction>
-    );
-
-    const exiting = container.querySelector(
-      '[data-header-action-exiting="true"]'
-    );
-    expect(exiting).toBeInTheDocument();
-    expect(exiting).toHaveAttribute('aria-hidden', 'true');
-    expect(exiting).toHaveAttribute('inert');
-    expect(exiting).toHaveClass('tab-header-action-exit-forward');
-    expect(exiting.contains(rootButton)).toBe(true);
-
-    active = container.querySelector('[data-header-action-direction]');
-    expect(active).toHaveAttribute('data-header-action-direction', 'forward');
-    expect(active).toHaveClass('tab-header-action-forward');
-
-    act(() => {
-      vi.advanceTimersByTime(160);
-    });
-    expect(container.querySelector('[data-header-action-exiting]')).toBeNull();
-
-    // true -> true: preserves active wrapper without remounting
-    const prevActive = active;
-    rerender(
-      <TabHeaderAction isDetail={true}>
-        <button type="button">Back</button>
-      </TabHeaderAction>
-    );
-    expect(container.querySelector('[data-header-action-direction]')).toBe(
-      prevActive
-    );
-    expect(container.querySelector('[data-header-action-exiting]')).toBeNull();
-
-    // true -> false: back exit + enter
-    rerender(
-      <TabHeaderAction isDetail={false}>
-        <button type="button">Root action</button>
-      </TabHeaderAction>
-    );
-    const backExit = container.querySelector(
-      '[data-header-action-exiting="true"]'
-    );
-    expect(backExit).toHaveClass('tab-header-action-exit-back');
-    active = container.querySelector('[data-header-action-direction]');
-    expect(active).toHaveAttribute('data-header-action-direction', 'back');
-    expect(active).toHaveClass('tab-header-action-back');
-
-    act(() => {
-      vi.advanceTimersByTime(160);
-    });
-    expect(container.querySelector('[data-header-action-exiting]')).toBeNull();
-
-    // Falsy children returns null once no exiting layer remains
-    rerender(<TabHeaderAction isDetail={false}>{null}</TabHeaderAction>);
-    expect(container.firstElementChild).toBeNull();
-
-    // Falsy root -> detail Back skips empty exiting layer and animates Back forward
-    rerender(
-      <TabHeaderAction isDetail={true}>
-        <button type="button">Back</button>
-      </TabHeaderAction>
-    );
-    expect(container.querySelector('[data-header-action-exiting]')).toBeNull();
-    active = container.querySelector('[data-header-action-direction]');
-    expect(active).toHaveAttribute('data-header-action-direction', 'forward');
-    expect(active).toHaveClass('tab-header-action-forward');
-  });
-
-  it('skips exiting header button layer when motion mode is off', () => {
-    setMotionMode(MOTION_MODES.OFF);
-
-    const { container, rerender } = render(
-      <TabHeaderAction isDetail={false}>
-        <button type="button">Root action</button>
-      </TabHeaderAction>
-    );
-
-    rerender(
-      <TabHeaderAction isDetail={true}>
-        <button type="button">Back</button>
-      </TabHeaderAction>
-    );
-
-    expect(container.querySelector('[data-header-action-exiting]')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Root action' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
   });
 });

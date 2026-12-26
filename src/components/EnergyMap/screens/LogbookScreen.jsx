@@ -4,7 +4,6 @@ import {
   Plus,
   Calendar,
   CalendarRange,
-  ChevronLeft,
   ChevronRight,
   TrendingUp,
   Target,
@@ -26,10 +25,8 @@ import { formatDateLabel } from '../../../utils/measurements/weight';
 import { InsightStatus } from '../common/InsightHeadline';
 import { DayBalanceStrip } from '../common/DayBalanceStrip';
 import { CardStatMetric, CardStatSplit } from '../common/CardStatSplit';
-import {
-  TabDrillContainer,
-  TabHeaderAction,
-} from '../common/TabDrillContainer';
+import { HeaderMorphPill } from '../common/HeaderMorphPill';
+import { TabDrillContainer } from '../common/TabDrillContainer';
 import { normalizeOnTargetTolerance } from '../../../constants/goals/onTarget';
 import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints';
 import { useCardHint } from '../../../hooks/useCardHint';
@@ -772,28 +769,30 @@ export const LogbookScreen = memo(function LogbookScreen({
               Logbook
             </h1>
           </div>
-          <TabHeaderAction isDetail={activePhaseId != null}>
-            {activePhaseId != null ? (
-              <button
-                type="button"
-                onClick={() => onBack?.()}
-                aria-label="Back to Logbook"
-                className="shrink-0 px-3.5 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold transition-all inline-flex items-center justify-center gap-2 press-feedback focus-ring md:hover:brightness-110"
-              >
-                <ChevronLeft size={20} aria-hidden="true" />
-                <span className="leading-none md:leading-normal">Back</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={onCreatePhase}
-                className="shrink-0 px-3.5 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold transition-all inline-flex items-center justify-center gap-2 press-feedback focus-ring md:hover:brightness-110"
-              >
-                <Plus size={20} aria-hidden="true" />
-                <span className="hidden sm:inline">New Phase</span>
-              </button>
-            )}
-          </TabHeaderAction>
+          <HeaderMorphPill
+            variant="logbook"
+            isOpen={activePhaseId != null}
+            onBack={onBack}
+            backLabel="Back to Logbook"
+          >
+            <button
+              type="button"
+              onClick={onCreatePhase}
+              aria-label="New Phase"
+              className="group/btn flex w-full items-center justify-center rounded-xl py-2.5 font-semibold transition-colors active:bg-white/15 focus-ring md:hover:bg-white/10"
+            >
+              <span className="header-pill-action flex items-center gap-2">
+                <Plus
+                  size={20}
+                  aria-hidden="true"
+                  className="transition-transform group-active/btn:scale-90"
+                />
+                <span className="hidden sm:inline whitespace-nowrap">
+                  New Phase
+                </span>
+              </span>
+            </button>
+          </HeaderMorphPill>
         </div>
       </div>
 

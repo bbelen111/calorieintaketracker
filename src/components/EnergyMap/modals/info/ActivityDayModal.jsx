@@ -16,6 +16,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { ModalShell } from '../../common/ModalShell';
+import { StepDeductionNote } from '../../common/StepDeductionNote';
 import { HeartRateSourceGlyph } from '../../common/HeartRateBadges';
 import { isHeartRateTrackingEnabled } from '../../../../constants/health/heartRate';
 import {
@@ -595,7 +596,11 @@ export const ActivityDayModal = ({
 
                   <div className="grid grid-cols-2 gap-2 mt-3">
                     <div className="bg-surface rounded-lg p-2.5 border border-border/50">
-                      <p className="text-[11px] text-muted">Est. Distance</p>
+                      <p className="text-[11px] text-muted">
+                        {dayDetail.stepDetails?.distanceSource === 'synced'
+                          ? 'Distance'
+                          : 'Est. Distance'}
+                      </p>
                       <p className="text-sm font-bold text-foreground tabular-nums mt-0.5">
                         {units.distance.format(dayDetail.stepDistanceKm)}
                       </p>
@@ -613,6 +618,10 @@ export const ActivityDayModal = ({
                       </p>
                     </div>
                   </div>
+                  <StepDeductionNote
+                    details={dayDetail.stepDetails}
+                    className="mt-3"
+                  />
                 </>
               ) : (
                 <p className="text-muted text-xs mt-3">

@@ -83,12 +83,7 @@ describe('LogbookScreen Daily Ledger card', () => {
     expect(screen.getByText('Daily Ledger')).toBeInTheDocument();
     expect(screen.getByText('No days yet')).toBeInTheDocument();
     expect(screen.queryByTestId('day-ledger-strip')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'New Phase' })).toHaveClass(
-      'rounded-xl',
-      'px-3.5',
-      'py-2.5',
-      'shrink-0'
-    );
+    expect(screen.getByRole('button', { name: 'New Phase' })).toBeEnabled();
   });
 
   it('explains the empty ledger in the subtitle', () => {
@@ -386,15 +381,8 @@ describe('LogbookScreen Daily Ledger card', () => {
     expect(drillWrapper).not.toHaveClass('tab-drill-forward');
     expect(drillWrapper).not.toHaveClass('tab-drill-back');
 
-    let headerAction = container.querySelector(
-      '[data-header-action-direction]'
-    );
-    expect(headerAction).toHaveAttribute(
-      'data-header-action-direction',
-      'none'
-    );
-    expect(headerAction).not.toHaveClass('tab-header-action-forward');
-    expect(headerAction).not.toHaveClass('tab-header-action-back');
+    const pill = container.querySelector('.header-pill');
+    expect(pill).toHaveAttribute('data-open', 'false');
 
     rerender(
       <LogbookScreen
@@ -420,20 +408,10 @@ describe('LogbookScreen Daily Ledger card', () => {
     expect(drillWrapper).toHaveAttribute('data-drill-direction', 'forward');
     expect(drillWrapper).toHaveClass('tab-drill-forward');
 
-    headerAction = container.querySelector('[data-header-action-direction]');
-    expect(headerAction).toHaveAttribute(
-      'data-header-action-direction',
-      'forward'
-    );
-    expect(headerAction).toHaveClass('tab-header-action-forward');
+    // The pill stays mounted and morphs from its flag.
+    expect(pill).toHaveAttribute('data-open', 'true');
 
     const backButton = screen.getByRole('button', { name: 'Back to Logbook' });
-    expect(backButton).toHaveClass(
-      'rounded-xl',
-      'px-3.5',
-      'py-2.5',
-      'shrink-0'
-    );
     fireEvent.click(backButton);
     expect(onBack).toHaveBeenCalledTimes(1);
 
@@ -455,12 +433,8 @@ describe('LogbookScreen Daily Ledger card', () => {
     expect(drillWrapper).toHaveAttribute('data-drill-direction', 'back');
     expect(drillWrapper).toHaveClass('tab-drill-back');
 
-    headerAction = container.querySelector('[data-header-action-direction]');
-    expect(headerAction).toHaveAttribute(
-      'data-header-action-direction',
-      'back'
-    );
-    expect(headerAction).toHaveClass('tab-header-action-back');
+    expect(pill).toBeInTheDocument();
+    expect(pill).toHaveAttribute('data-open', 'false');
     expect(
       screen.getByRole('button', { name: 'New Phase' })
     ).toBeInTheDocument();

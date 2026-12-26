@@ -1,15 +1,24 @@
 import React from 'react';
 
 /**
- * Unboxed, vertically divided two-column stat layout matching the Activity
- * screen's Workouts/Cardio cards.
+ * Unboxed, vertically divided stat layout matching the Activity screen's
+ * Workouts/Cardio cards. Two columns, or three when `middle` is given.
  */
-export const CardStatSplit = ({ left, right, className = 'mt-4', testId }) => (
+export const CardStatSplit = ({
+  left,
+  middle = null,
+  right,
+  className = 'mt-4',
+  testId,
+}) => (
   <div
     data-testid={testId}
-    className={`grid grid-cols-2 items-stretch ${className}`}
+    className={`grid ${middle ? 'grid-cols-3' : 'grid-cols-2'} items-stretch ${className}`}
   >
     <div className="min-w-0 pr-4">{left}</div>
+    {middle && (
+      <div className="min-w-0 px-4 border-l border-border/50">{middle}</div>
+    )}
     <div className="min-w-0 pl-4 border-l border-border/50">{right}</div>
   </div>
 );

@@ -86,6 +86,17 @@ describe('ActivityDayModal', () => {
     expect(screen.queryByRole('button', { name: /delete step/i })).toBeNull();
   });
 
+  it('says which steps a cardio session already covers', () => {
+    const { unmount } = renderModal();
+    expect(screen.getByTestId('step-deduction-note')).toHaveTextContent(
+      /steps from Running.*Already in your cardio burn/
+    );
+    unmount();
+
+    renderModal({ cardioSessions: [] });
+    expect(screen.queryByTestId('step-deduction-note')).toBeNull();
+  });
+
   it('wires workout and cardio add/edit/delete callbacks with dateKey or sessionId', async () => {
     const user = userEvent.setup();
     const onAddTrainingSession = vi.fn();

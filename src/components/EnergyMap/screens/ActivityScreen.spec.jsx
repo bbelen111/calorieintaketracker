@@ -70,12 +70,6 @@ describe('ActivityScreen', () => {
     });
     expect(orderButton).toBeInTheDocument();
     expect(orderButton).toHaveClass('rounded-xl', 'px-3.5', 'py-2.5');
-    expect(orderButton.closest('[role="group"]')).toHaveClass(
-      'inline-flex',
-      'shrink-0',
-      'rounded-xl',
-      'bg-primary'
-    );
 
     const headings = screen
       .getAllByRole('heading', { level: 2 })
@@ -195,7 +189,7 @@ describe('ActivityScreen', () => {
     });
 
     expect(
-      screen.getByRole('heading', { name: 'Activity', level: 1 })
+      screen.getByRole('heading', { name: 'Activity / Workouts', level: 1 })
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Customize Activity order' })
@@ -203,12 +197,6 @@ describe('ActivityScreen', () => {
     expect(screen.getByText('Mock Hub Content')).toBeInTheDocument();
 
     const backButton = screen.getByRole('button', { name: 'Back to Activity' });
-    expect(backButton).toHaveClass(
-      'rounded-xl',
-      'px-3.5',
-      'py-2.5',
-      'shrink-0'
-    );
     await user.click(backButton);
     expect(onBack).toHaveBeenCalledTimes(1);
   });
@@ -237,10 +225,10 @@ describe('ActivityScreen', () => {
     const zeroPercent = within(stepsCard).getByText('0%');
     expect(zeroPercent).toHaveClass('text-muted');
     expect(
-      within(stepsCard).getByText('No steps logged today')
+      within(stepsCard).getByText('No steps recorded today')
     ).toBeInTheDocument();
     expect(
-      within(stepsCard).getByText('View history & log steps')
+      within(stepsCard).getByText('View step history')
     ).toBeInTheDocument();
     expect(within(stepsCard).getByText('Steps hub')).toBeInTheDocument();
     expect(within(stepsCard).queryByText(/Goal:/i)).not.toBeInTheDocument();
@@ -336,7 +324,7 @@ describe('ActivityScreen', () => {
     const percentEl = within(stepsCard).getByText('65%');
     expect(percentEl).toHaveClass('text-accent-green');
     expect(
-      within(stepsCard).getByText('View history & log steps')
+      within(stepsCard).getByText('View step history')
     ).toBeInTheDocument();
 
     const workoutCard = screen
@@ -439,7 +427,7 @@ describe('ActivityScreen', () => {
       within(stepsCard).getByText('No steps synced yet')
     ).toBeInTheDocument();
     expect(
-      within(stepsCard).getByText('View history & log steps')
+      within(stepsCard).getByText('View step history')
     ).toBeInTheDocument();
   });
 
@@ -588,15 +576,9 @@ describe('ActivityScreen', () => {
     expect(drillWrapper).not.toHaveClass('tab-drill-forward');
     expect(drillWrapper).not.toHaveClass('tab-drill-back');
 
-    let headerAction = container.querySelector(
-      '[data-header-action-direction]'
-    );
-    expect(headerAction).toHaveAttribute(
-      'data-header-action-direction',
-      'none'
-    );
-    expect(headerAction).not.toHaveClass('tab-header-action-forward');
-    expect(headerAction).not.toHaveClass('tab-header-action-back');
+    const pill = container.querySelector('.header-pill');
+    const title = screen.getByRole('heading', { name: 'Activity', level: 1 });
+    expect(pill).toHaveAttribute('data-open', 'false');
 
     rerender(
       <ActivityScreen
@@ -612,12 +594,9 @@ describe('ActivityScreen', () => {
     expect(drillWrapper).toHaveAttribute('data-drill-direction', 'forward');
     expect(drillWrapper).toHaveClass('tab-drill-forward');
 
-    headerAction = container.querySelector('[data-header-action-direction]');
-    expect(headerAction).toHaveAttribute(
-      'data-header-action-direction',
-      'forward'
-    );
-    expect(headerAction).toHaveClass('tab-header-action-forward');
+    // The bar's title and pill stay mounted and animate from their flags.
+    expect(pill).toHaveAttribute('data-open', 'true');
+    expect(title).toHaveAttribute('data-open', 'true');
 
     rerender(
       <ActivityScreen
@@ -633,12 +612,9 @@ describe('ActivityScreen', () => {
     expect(drillWrapper).toHaveAttribute('data-drill-direction', 'back');
     expect(drillWrapper).toHaveClass('tab-drill-back');
 
-    headerAction = container.querySelector('[data-header-action-direction]');
-    expect(headerAction).toHaveAttribute(
-      'data-header-action-direction',
-      'back'
-    );
-    expect(headerAction).toHaveClass('tab-header-action-back');
+    expect(pill).toBeInTheDocument();
+    expect(pill).toHaveAttribute('data-open', 'false');
+    expect(title).toHaveAttribute('data-open', 'false');
   });
 
   it('renders top-bar Calendar button and pinned ActivityCalendarCard below reordered heroes', async () => {

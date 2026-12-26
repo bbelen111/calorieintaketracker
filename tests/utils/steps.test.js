@@ -12,6 +12,7 @@ import {
   calculateStepAverages,
   compareStepRanges,
   estimateSessionStepsFromCardio,
+  estimateWalkForSteps,
   findActiveStepRangePreset,
   findMatchingStepRange,
   formatCompactStepCount,
@@ -849,4 +850,16 @@ test('resolveStepInputForDate handles today injection, live/manual precedence, a
       trackedSteps: 5000,
     }
   );
+});
+
+test('estimateWalkForSteps prices the walk left to a goal at the profile pace', () => {
+  const userData = { weight: 75, height: 175, gender: 'male' };
+  const walk = estimateWalkForSteps(2500, userData);
+  const details = getStepCaloriesDetails(2500, userData);
+
+  assert.equal(walk.calories, Math.round(details.calories));
+  assert.ok(Math.abs(walk.distanceKm - details.distanceKm) < 1e-9);
+  assert.ok(walk.minutes >= 15 && walk.minutes <= 40, `${walk.minutes} min`);
+  assert.ok(estimateWalkForSteps(5000, userData).minutes > walk.minutes);
+  assert.equal(estimateWalkForSteps(0, userData).minutes, 0);
 });

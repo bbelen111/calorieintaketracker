@@ -18,7 +18,7 @@ import {
   resolveHeartRateProfile,
   resolveHeartRateZones,
 } from './heartRate.js';
-import { getStepCaloriesDetails } from './steps.js';
+import { resolveStepDetailsForDay } from './steps.js';
 import { getSessionActiveMinutes } from '../sessions/sessionTiming.js';
 
 export const ACTIVITY_CALENDAR_FILTERS = Object.freeze({
@@ -63,6 +63,17 @@ const resolveSessionDotKind = (hasTraining, hasCardio) => {
   if (hasTraining) return 'training';
   if (hasCardio) return 'cardio';
   return null;
+};
+
+const indexStepEntriesByDate = (stepEntries) => {
+  const byDate = new Map();
+  if (Array.isArray(stepEntries)) {
+    for (const entry of stepEntries) {
+      const dateKey = normalizeDateKey(entry?.date);
+      if (dateKey) byDate.set(dateKey, entry);
+    }
+  }
+  return byDate;
 };
 
 /**
@@ -225,6 +236,7 @@ const resolveCardioItem = (
 const buildActivityDayRecord = ({
   dateKey,
   steps,
+  stepEntry = null,
   stepGoal,
   rawTrainingSessions,
   rawCardioSessions,
@@ -253,17 +265,23 @@ const buildActivityDayRecord = ({
     healthConnectStatus === HealthConnectStatus.CONNECTED &&
     liveStepData?.stepCount != null;
 
+  // Same resolver as TDEE and Step Tracker: steps taken inside a step-based
+  // cardio session are already priced in the cardio burn.
   const stepDetails = hasSteps
-    ? getStepCaloriesDetails(
-        resolvedSteps,
-        userData,
-        useLiveExtras
+    ? resolveStepDetailsForDay({
+        steps: resolvedSteps,
+        stepEntry: stepEntry ?? { date: dateKey, steps: resolvedSteps },
+        stepMetrics: useLiveExtras
           ? {
               distanceMeters: liveStepData?.distanceMeters,
               flightsClimbed: liveStepData?.flightsClimbed,
             }
-          : undefined
-      )
+          : undefined,
+        dateKey,
+        userData,
+        cardioSessions: rawCardioSessions,
+        cardioTypes,
+      })
     : null;
   const stepCalories = stepDetails ? Math.round(stepDetails.calories || 0) : 0;
   const stepDistanceKm = stepDetails ? Number(stepDetails.distanceKm) || 0 : 0;
@@ -344,6 +362,7 @@ const buildActivityDayRecord = ({
     stepGoalMet,
     stepCalories,
     stepDistanceKm,
+    stepDetails,
     trainingSessions: resolvedTraining,
     cardioSessions: resolvedCardio,
     trainingCount,
@@ -391,6 +410,7 @@ export const buildActivityDayIndex = ({
     healthConnectStatus,
     todayDateKey: normalizedToday,
   });
+  const stepEntryByDate = indexStepEntriesByDate(stepEntries);
 
   const trainingByDate = new Map();
   if (Array.isArray(trainingSessions)) {
@@ -431,6 +451,7 @@ export const buildActivityDayIndex = ({
     const record = buildActivityDayRecord({
       dateKey,
       steps: stepsByDate.get(dateKey) ?? 0,
+      stepEntry: stepEntryByDate.get(dateKey),
       stepGoal: resolvedGoal,
       rawTrainingSessions: trainingByDate.get(dateKey) ?? [],
       rawCardioSessions: cardioByDate.get(dateKey) ?? [],
@@ -496,6 +517,7 @@ export const buildActivityDayDetail = (
   return buildActivityDayRecord({
     dateKey: normalizedDate,
     steps: stepsByDate.get(normalizedDate) ?? 0,
+    stepEntry: indexStepEntriesByDate(stepEntries).get(normalizedDate),
     stepGoal: resolvedGoal,
     rawTrainingSessions,
     rawCardioSessions,
