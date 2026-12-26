@@ -6,7 +6,7 @@ import {
   normalizeNutrientValue,
   scaleNutrientValues,
 } from '../constants/nutrients/nutrients.js';
-import { KJ_PER_KCAL, roundTo } from '../utils/units/unitFormatter.js';
+import { KJ_PER_KCAL, roundTo } from '../utils/units/unitFormatter.ts';
 
 const API_BASE = (
   (typeof import.meta.env?.VITE_OPENFOODFACTS_API_BASE === 'string'

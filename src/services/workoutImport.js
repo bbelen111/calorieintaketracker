@@ -1,7 +1,7 @@
 /**
  * Reads everything the health store knows about one picked workout. The reads
  * are independent: whatever is missing or refused is left out of the import.
- * Assembly is pure and lives in utils/sessions/workoutImport.js.
+ * Assembly is pure and lives in utils/sessions/workoutImport.ts.
  */
 import { Health } from '@capgo/capacitor-health';
 import {
@@ -13,7 +13,7 @@ import {
   buildWorkoutImport,
   resolveWorkoutCounts,
   resolveWorkoutTiming,
-} from '../utils/sessions/workoutImport.js';
+} from '../utils/sessions/workoutImport.ts';
 import { readSessionHeartRate } from './heartRateHealth.js';
 import { readWorkoutDetails } from './workoutDetails.js';
 

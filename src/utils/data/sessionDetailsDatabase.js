@@ -6,8 +6,8 @@
  * Rows are `{ id, updatedAt, ...details }`, keyed by the session id as a
  * string. A session without a row is normal: nothing here ever throws.
  */
-import { normalizeSessionDetails } from '../sessions/sessionDetails.js';
-import { SESSION_DETAILS_TABLE, getDatabase } from './historyDatabase.js';
+import { normalizeSessionDetails } from '../sessions/sessionDetails.ts';
+import { SESSION_DETAILS_TABLE, getDatabase } from './historyDatabase.ts';
 
 /** Detail records of a session still being recorded or reviewed. */
 const DRAFT_ID_PREFIX = 'draft:';

@@ -14,7 +14,7 @@ import {
   selectPhaseLedgerInput,
   shortenVerdict,
 } from '../../src/utils/calculations/goalPlanCard.js';
-import { createUnitFormatter } from '../../src/utils/units/unitFormatter.js';
+import { createUnitFormatter } from '../../src/utils/units/unitFormatter.ts';
 
 const TODAY = '2026-11-26';
 

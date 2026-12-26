@@ -1,8 +1,8 @@
-import { getWindowDateKeys } from '../utils/data/dateKeys.js';
+import { getWindowDateKeys } from '../utils/data/dateKeys.ts';
 import {
   minutesToSeconds,
   resolveSessionTiming,
-} from '../utils/sessions/sessionTiming.js';
+} from '../utils/sessions/sessionTiming.ts';
 import { cardioTypes } from '../constants/cardio/cardioTypes.js';
 import { createDevRng } from './rng.js';
 import { dateKeyToLocalEpochMs } from './dateUtils.js';

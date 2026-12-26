@@ -11,7 +11,7 @@
  *
  * One `runShare` blends all of it, so no speed has a jump in cost.
  */
-import { STEP_PACE_PRESETS } from '../../constants/activity/stepBurn.js';
+import { STEP_PACE_PRESETS } from '../../constants/activity/stepBurn.ts';
 
 const RUN_KCAL_PER_KG_KM = 1.0;
 const WALK_CLIMB_KCAL_PER_KG_M = 0.009;

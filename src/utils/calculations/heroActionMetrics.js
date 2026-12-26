@@ -18,21 +18,21 @@
 //   different from 0 % (a goal exists and nothing is done yet).
 
 import { HERO_ACTION_METRICS } from '../../constants/appearance/heroAction.js';
-import { normalizeOnTargetTolerance } from '../../constants/goals/onTarget.js';
-import { calculateRollingEnergyBalance } from './rollingEnergyBalance.js';
+import { normalizeOnTargetTolerance } from '../../constants/goals/onTarget.ts';
+import { calculateRollingEnergyBalance } from './rollingEnergyBalance.ts';
 import {
   buildDayLedgerCardSummary,
   INTAKE_TARGET_STATUS,
   isDayOnTarget,
   judgeIntakeAgainstTarget,
 } from './dayLedgerPresentation.js';
-import { createUnitFormatter } from '../units/unitFormatter.js';
+import { createUnitFormatter } from '../units/unitFormatter.ts';
 import {
   calculateMacroRecommendations,
   normalizeMacroLocks,
   normalizeMacroRecommendationSplit,
-} from './macroRecommendations.js';
-import { getTodayDateKey } from '../data/dateKeys.js';
+} from './macroRecommendations.ts';
+import { getTodayDateKey } from '../data/dateKeys.ts';
 
 export const HERO_ROLLING_WINDOW_DAYS = 7;
 

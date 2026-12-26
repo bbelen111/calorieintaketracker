@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { getTodayDateKey } from '../../src/utils/data/dateKeys.js';
+import { getTodayDateKey } from '../../src/utils/data/dateKeys.ts';
 import {
   createDefaultPhaseDraft,
   parseNullablePhaseNumber,
-} from '../../src/utils/phases/phaseDraft.js';
+} from '../../src/utils/phases/phaseDraft.ts';
 
 test('createDefaultPhaseDraft returns the expected default shape with today startDate', () => {
   assert.deepEqual(createDefaultPhaseDraft(), {

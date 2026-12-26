@@ -13,7 +13,7 @@ import {
   assessNeatFromHeartRate,
   computeWakingHeartRate,
 } from '../../src/utils/calculations/heartRate.js';
-import { calculatePhaseRestingHeartRate } from '../../src/utils/phases/phases.js';
+import { calculatePhaseRestingHeartRate } from '../../src/utils/phases/phases.ts';
 import {
   addRecordingSample,
   createRecording,

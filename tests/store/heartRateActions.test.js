@@ -4,8 +4,8 @@ import test from 'node:test';
 import {
   setupEnergyMapStore,
   useEnergyMapStore,
-} from '../../src/store/useEnergyMapStore.js';
-import { getPreviousDateKey } from '../../src/utils/calculations/dailySnapshots.js';
+} from '../../src/store/useEnergyMapStore.ts';
+import { getPreviousDateKey } from '../../src/utils/calculations/dailySnapshots.ts';
 import {
   getTodayDateKey,
   installWindowStorage,

@@ -15,7 +15,7 @@ import {
 import {
   normalizeFlightsClimbed,
   normalizeSyncedDistanceMeters,
-} from '../constants/activity/stepBurn.js';
+} from '../constants/activity/stepBurn.ts';
 import { resolveHealthAvailability } from '../services/healthBridge.js';
 
 const STEP_READ_TYPES = ['steps', 'distance', 'flightsClimbed'];

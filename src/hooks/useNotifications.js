@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { App } from '@capacitor/app';
-import { useEnergyMapStore } from '../store/useEnergyMapStore.js';
+import { useEnergyMapStore } from '../store/useEnergyMapStore.ts';
 import {
   getHeartRateSensorState,
   subscribeHeartRateSensor,

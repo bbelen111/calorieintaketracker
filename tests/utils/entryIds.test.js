@@ -5,7 +5,7 @@ import {
   collectDayEntryIds,
   repairDayEntryIds,
   resolveEntryId,
-} from '../../src/utils/food/entryIds.js';
+} from '../../src/utils/food/entryIds.ts';
 
 const entry = (id, name = `entry ${id}`) => ({ id, name });
 

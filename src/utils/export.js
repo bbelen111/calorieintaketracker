@@ -1,16 +1,16 @@
 import {
   calculatePhaseMetrics,
   getNutritionTotalsForDate,
-} from './phases/phases.js';
-import { getTodayDateKey } from './data/dateKeys.js';
+} from './phases/phases.ts';
+import { getTodayDateKey } from './data/dateKeys.ts';
 import { loadAllSessionDetails } from './data/sessionDetailsDatabase.js';
-import { sortHeartRateEntries } from './measurements/heartRate.js';
+import { sortHeartRateEntries } from './measurements/heartRate.ts';
 import { saveTextFile, saveTextFileToDevice } from '../services/fileShare.js';
 import {
   buildFullExportPayload,
   FULL_EXPORT_FORMAT_VERSION,
 } from './data/fullExport.js';
-import { METRIC_UNITS } from './units/unitFormatter.js';
+import { METRIC_UNITS } from './units/unitFormatter.ts';
 
 /**
  * `Phase Name 1` → `Phase_Name_1_2026-09-29.csv`.

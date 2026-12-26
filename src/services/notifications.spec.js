@@ -32,7 +32,7 @@ import {
   syncLiveHeartRateGuard,
   syncRemotePushSubscription,
 } from './notifications.js';
-import { useEnergyMapStore } from '../store/useEnergyMapStore.js';
+import { useEnergyMapStore } from '../store/useEnergyMapStore.ts';
 
 describe('notifications service (Layer 1 local + Layer 2 remote push)', () => {
   beforeEach(async () => {

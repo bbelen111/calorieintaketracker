@@ -21,7 +21,7 @@ import { METRIC_UNITS } from '../units/unitFormatter';
 import {
   getGoalDirectionThreshold,
   getGoalRateBand,
-} from '../../constants/goals/goalDefinitions.js';
+} from '../../constants/goals/goalDefinitions.ts';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -56,7 +56,7 @@ export const TrendIcon = ({ direction, size = 18 }) => {
 
 /**
  * Return a Tailwind text-colour class based on how the trend aligns with the
- * selected goal.  Delegates to the shared `goalAlignment.js` utility.
+ * selected goal.  Delegates to the shared `goalAlignment.ts` utility.
  *
  * @param {object}  trend        – trend object (must have `.label`)
  * @param {string}  selectedGoal – e.g. 'bulking', 'cutting', …

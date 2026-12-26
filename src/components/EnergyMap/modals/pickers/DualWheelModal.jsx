@@ -58,7 +58,7 @@ const DualWheelBody = ({ value, config, preview, onCancel, onSave }) => {
 
 /**
  * A titled two-wheel picker sheet. `value` and the saved number are in the
- * units described by `config` (see `utils/units/wheelConfigs.js`).
+ * units described by `config` (see `utils/units/wheelConfigs.ts`).
  */
 export const DualWheelModal = ({
   isOpen,

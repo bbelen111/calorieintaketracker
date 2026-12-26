@@ -4,7 +4,7 @@ import test from 'node:test';
 import {
   setupEnergyMapStore,
   useEnergyMapStore,
-} from '../../src/store/useEnergyMapStore.js';
+} from '../../src/store/useEnergyMapStore.ts';
 import { installWindowStorage } from '../helpers/capacitorShims.js';
 
 const originalWindow = globalThis.window;

@@ -8,7 +8,7 @@ import {
   primePersistenceBaseline,
   resetPersistenceTracking,
   saveEnergyMapData,
-} from '../../src/utils/data/storage.js';
+} from '../../src/utils/data/storage.ts';
 import { withWindowStorage } from '../helpers/capacitorShims.js';
 
 /**

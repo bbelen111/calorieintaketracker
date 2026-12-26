@@ -5,7 +5,7 @@ import {
   sanitizeCardioFields,
   sanitizeCardioMetrics,
   sanitizeTrainingFields,
-} from '../../src/utils/sessions/sessionFields.js';
+} from '../../src/utils/sessions/sessionFields.ts';
 
 test('metrics keep recorded zeros and drop anything unusable', () => {
   assert.deepEqual(

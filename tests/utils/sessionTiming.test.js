@@ -11,7 +11,7 @@ import {
   hoursToSeconds,
   resolveSessionTiming,
   upgradeLegacySession,
-} from '../../src/utils/sessions/sessionTiming.js';
+} from '../../src/utils/sessions/sessionTiming.ts';
 
 const DATE = '2026-04-10';
 const START = new Date(2026, 3, 10, 18, 18, 0).getTime();
@@ -124,7 +124,10 @@ test('no source file reads a duration off a session directly', () => {
       const path = join(dir, entry.name);
       if (entry.isDirectory()) {
         visit(path);
-      } else if (/\.jsx?$/.test(entry.name) && !/\.spec\./.test(entry.name)) {
+      } else if (
+        /\.[jt]sx?$/.test(entry.name) &&
+        !/\.spec\./.test(entry.name)
+      ) {
         const source = readFileSync(path, 'utf8');
         if (
           /\b(?:\w*[sS]ession|draft|\w*[fF]avourite|existing|sanitized)\??\.(?:duration|durationHours)\b/.test(

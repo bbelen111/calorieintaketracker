@@ -8,7 +8,7 @@ import {
   PHASE_TARGET_PLANNING_ERROR,
   getAggressivenessBandDisplayLabel,
   estimateRequiredDailyEnergyDelta,
-} from '../../src/utils/calculations/phaseTargetPlanning.js';
+} from '../../src/utils/calculations/phaseTargetPlanning.ts';
 
 test('estimateRequiredDailyEnergyDelta calculates deficit for weight-loss target', () => {
   const result = estimateRequiredDailyEnergyDelta({

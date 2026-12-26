@@ -24,7 +24,7 @@ await oldDb.table('historyDocuments').put({
 oldDb.close();
 
 const { getDatabase, loadAllHistoryDocuments } =
-  await import('../../src/utils/data/historyDatabase.js');
+  await import('../../src/utils/data/historyDatabase.ts');
 const {
   loadAllSessionDetails,
   loadSessionDetails,
@@ -33,11 +33,11 @@ const {
   saveSessionDetails,
 } = await import('../../src/utils/data/sessionDetailsDatabase.js');
 const { didHistoryLoad, getDefaultEnergyMapData, loadEnergyMapData } =
-  await import('../../src/utils/data/storage.js');
+  await import('../../src/utils/data/storage.ts');
 const { buildFullExportPayload, parseFullExportText } =
   await import('../../src/utils/data/fullExport.js');
 const { useEnergyMapStore } =
-  await import('../../src/store/useEnergyMapStore.js');
+  await import('../../src/store/useEnergyMapStore.ts');
 const get = () => useEnergyMapStore.getState();
 const table = () => getDatabase().table('sessionDetails');
 const storedIds = async () =>

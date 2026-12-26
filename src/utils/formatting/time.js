@@ -47,6 +47,12 @@ const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_OF_DAY_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const MS_PER_MINUTE = 60 * 1000;
 
+/**
+ * @template {string | null} [Fallback=null]
+ * @param {unknown} value
+ * @param {Fallback} [fallback]
+ * @returns {string | Fallback} `HH:MM`, or the fallback
+ */
 export const normalizeTimeOfDay = (value, fallback = null) => {
   const normalized = String(value ?? '').trim();
   if (TIME_OF_DAY_REGEX.test(normalized)) {
@@ -103,6 +109,12 @@ export const getDateKeyFromEpochMs = (value) => {
   return `${year}-${month}-${day}`;
 };
 
+/**
+ * @template {string | null} [Fallback=null]
+ * @param {unknown} value
+ * @param {Fallback} [fallback]
+ * @returns {string | Fallback} the local `HH:MM`, or the fallback
+ */
 export const getTimeOfDayFromEpochMs = (value, fallback = null) => {
   const numeric = Number(value);
   if (!Number.isFinite(numeric) || numeric <= 0) {

@@ -386,7 +386,7 @@ export const HomeScreen = memo(function HomeScreen({
   const resolvedTrainingTypes = trainingTypes ?? store.trainingTypes;
   const resolvedCardioTypes = cardioTypes ?? store.cardioTypes;
   // Canonical local date key helper (midnight-turnover safe); see
-  // utils/data/dateKeys.js — no hand-rolled YYYY-MM-DD assembly here.
+  // utils/data/dateKeys.ts — no hand-rolled YYYY-MM-DD assembly here.
   const todayDateKey = getTodayDateKey();
   const resolvedCardioSessions = useMemo(
     () =>

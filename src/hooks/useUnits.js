@@ -1,5 +1,5 @@
-import { useEnergyMapStore } from '../store/useEnergyMapStore.js';
-import { createUnitFormatter } from '../utils/units/unitFormatter.js';
+import { useEnergyMapStore } from '../store/useEnergyMapStore.ts';
+import { createUnitFormatter } from '../utils/units/unitFormatter.ts';
 
 /**
  * The unit formatter for the user's current preferences. Subscribes to that one

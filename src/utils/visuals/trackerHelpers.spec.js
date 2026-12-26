@@ -16,7 +16,7 @@ import {
 
 /**
  * The verdict text and band labels read the goal table
- * (`constants/goals/goalDefinitions.js`). Lives in the UI tier only because
+ * (`constants/goals/goalDefinitions.ts`). Lives in the UI tier only because
  * the module is JSX; the table itself is covered by
  * `tests/constants/goalDefinitions.test.js`.
  */

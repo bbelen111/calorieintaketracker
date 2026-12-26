@@ -272,7 +272,10 @@ export const resolveHeroSlots = (slots = {}, availability) => {
   return resolved;
 };
 
-/** The three slots stored on a `userData`-shaped object, resolved. */
+/**
+ * The three slots stored on a `userData`-shaped object, resolved.
+ * @returns {{ pill: string, left: string, right: string }}
+ */
 export const readHeroSlots = (userData, options) =>
   resolveHeroSlots(
     {
@@ -286,6 +289,7 @@ export const readHeroSlots = (userData, options) =>
 /**
  * Put `metric` in `slot`. If another slot already shows it, the two swap.
  * An unknown metric or a metric whose tracking is off changes nothing.
+ * @returns {{ pill: string, left: string, right: string }}
  */
 export const assignHeroSlot = (slots, slot, metric, availability) => {
   if (!isHeroMetricAllowedInSlot(slot, metric, availability)) {

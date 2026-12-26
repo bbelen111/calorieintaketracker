@@ -81,7 +81,7 @@ import {
   registerPushDeviceWithServer,
   unregisterPushDeviceWithServer,
 } from './pushRegistration.js';
-import { useEnergyMapStore } from '../store/useEnergyMapStore.js';
+import { useEnergyMapStore } from '../store/useEnergyMapStore.ts';
 
 const NOTIFIED_WORKOUTS_KEY = 'energyMapNotifiedHealthWorkouts';
 const IN_APP_INBOX_KEY = 'energyMapInAppNotifications_v1';

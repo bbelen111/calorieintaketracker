@@ -2478,7 +2478,7 @@ export const FoodSearchModal = ({
   }, []);
 
   // Category an AI entry is saved/logged under. Shares one resolver with the chat
-  // card's tag (`utils/food/aiCategory.js`) so the two never disagree; 'custom' is
+  // card's tag (`utils/food/aiCategory.ts`) so the two never disagree; 'custom' is
   // only the *saved* fallback when nothing at all is known (the card shows no tag).
   const resolveAiCategory = useCallback(
     (entry, lookupMeta = null) =>

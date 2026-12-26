@@ -1,4 +1,4 @@
-import { getDefaultEnergyMapData } from '../utils/data/storage.js';
+import { getDefaultEnergyMapData } from '../utils/data/storage.ts';
 import {
   generateBulkAdditions,
   mergeDevAdditions,

@@ -6,11 +6,11 @@ import {
   dropRecordedSteps,
   setManualSteps,
   setSessionMetric,
-} from '../../src/utils/sessions/sessionEdits.js';
+} from '../../src/utils/sessions/sessionEdits.ts';
 import {
   getSuspiciousStepCount,
   resolveSessionSteps,
-} from '../../src/utils/calculations/steps.js';
+} from '../../src/utils/calculations/steps.ts';
 import {
   describeCardioTier,
   describeTrainingTier,
@@ -18,7 +18,7 @@ import {
 import {
   resolveCardioPricing,
   resolveTrainingPricing,
-} from '../../src/utils/calculations/calculations.js';
+} from '../../src/utils/calculations/calculations.ts';
 import { cardioTypes } from '../../src/constants/cardio/cardioTypes.js';
 
 const USER = { weight: 75, age: 30, height: 175, gender: 'male' };

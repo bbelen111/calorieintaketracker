@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { goals } from '../../src/constants/goals/goals.js';
-import { DEFAULT_UNIT_PREFERENCES } from '../../src/constants/units/units.js';
-import { createUnitFormatter } from '../../src/utils/units/unitFormatter.js';
+import { goals } from '../../src/constants/goals/goals.ts';
+import { DEFAULT_UNIT_PREFERENCES } from '../../src/constants/units/units.ts';
+import { createUnitFormatter } from '../../src/utils/units/unitFormatter.ts';
 import {
   describeActiveGoalTarget,
   describeGoal,
-} from '../../src/utils/units/goalDescription.js';
+} from '../../src/utils/units/goalDescription.ts';
 import {
   describeGoalTarget,
   formatSignedKcal,

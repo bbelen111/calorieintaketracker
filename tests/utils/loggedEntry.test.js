@@ -6,8 +6,8 @@ import {
   buildFallbackFoodFromEntry,
   pickManualRelogIdentity,
   resolveFoodForRelog,
-} from '../../src/utils/food/loggedEntry.js';
-import { scaleMacrosFromPer100g } from '../../src/utils/food/portionNormalization.js';
+} from '../../src/utils/food/loggedEntry.ts';
+import { scaleMacrosFromPer100g } from '../../src/utils/food/portionNormalization.ts';
 
 const OMELETTE_CARD = {
   name: 'egg omelette',

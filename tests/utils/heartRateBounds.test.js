@@ -10,9 +10,9 @@ import {
 import {
   calculateCalorieBreakdown,
   calculateCardioCalories,
-} from '../../src/utils/calculations/calculations.js';
-import { resolveCardioSessionEpoc } from '../../src/utils/calculations/epoc.js';
-import { estimateSessionStepsFromCardio } from '../../src/utils/calculations/steps.js';
+} from '../../src/utils/calculations/calculations.ts';
+import { resolveCardioSessionEpoc } from '../../src/utils/calculations/epoc.ts';
+import { estimateSessionStepsFromCardio } from '../../src/utils/calculations/steps.ts';
 
 const MALE = { age: 30, weight: 80, height: 180, gender: 'male' };
 const FEMALE = { age: 41, weight: 62, height: 165, gender: 'female' };

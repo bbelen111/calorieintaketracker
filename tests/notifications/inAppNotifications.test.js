@@ -10,7 +10,7 @@ import {
   createDefaultNotificationSettings,
   normalizeNotificationSettings,
 } from '../../src/constants/notifications/notificationConfig.js';
-import { DEFAULT_UNIT_PREFERENCES } from '../../src/constants/units/units.js';
+import { DEFAULT_UNIT_PREFERENCES } from '../../src/constants/units/units.ts';
 import { buildNotificationPlan } from '../../src/utils/notifications/notificationPlanner.js';
 import {
   appendInAppNotification,

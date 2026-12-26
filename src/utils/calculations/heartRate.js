@@ -15,14 +15,14 @@
  * resting baseline exists, and every profile is resolved for a specific date
  * so recomputing a past day never uses data from after it.
  */
-import { calculateTrapezoidalWindowAverage } from '../measurements/weight.js';
+import { calculateTrapezoidalWindowAverage } from '../measurements/weight.ts';
 import {
   getRestingHrMethodFamily,
   getRestingHrSeries,
   resolveRestingHrTrendFamily,
   sortHeartRateEntries,
-} from '../measurements/heartRate.js';
-import { getTodayDateKey, getWindowDateKeys } from '../data/dateKeys.js';
+} from '../measurements/heartRate.ts';
+import { getTodayDateKey, getWindowDateKeys } from '../data/dateKeys.ts';
 import {
   DAILY_HEART_RATE_MAX_BPM,
   DAILY_HEART_RATE_MIN_BPM,
@@ -33,7 +33,7 @@ import {
   normalizeSessionHeartRate,
   normalizeVo2Max,
 } from '../../constants/health/heartRate.js';
-import { clipIntervals, getOverlapMs } from '../sessions/intervals.js';
+import { clipIntervals, getOverlapMs } from '../sessions/intervals.ts';
 
 const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 

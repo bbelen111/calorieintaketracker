@@ -38,7 +38,7 @@ import {
 } from '../../../../utils/measurements/bodyFat';
 // The delta helpers are generic over a `valueField` (the same convention
 // `calculateTrapezoidalWindowAverage` uses) and live with the measurement maths
-// in weight.js, so weight and body fat cannot drift apart.
+// in weight.ts, so weight and body fat cannot drift apart.
 import {
   formatSignedDelta,
   getPreviousEntryDelta,

@@ -19,9 +19,9 @@ import {
   NOTIFICATION_ROUTES,
   normalizeNotificationSettings,
 } from '../../constants/notifications/notificationConfig.js';
-import { getAdaptiveThermogenesisSmartModeDataStatus } from '../calculations/adaptiveThermogenesis.js';
-import { normalizeDateKey } from '../measurements/weight.js';
-import { createUnitFormatter } from '../units/unitFormatter.js';
+import { getAdaptiveThermogenesisSmartModeDataStatus } from '../calculations/adaptiveThermogenesis.ts';
+import { normalizeDateKey } from '../measurements/weight.ts';
+import { createUnitFormatter } from '../units/unitFormatter.ts';
 import { cardioTypes as baseCardioTypes } from '../../constants/cardio/cardioTypes.js';
 import {
   applyQuietHours,

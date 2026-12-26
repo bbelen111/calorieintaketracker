@@ -6,12 +6,12 @@ import {
   getDefaultEnergyMapData,
   loadEnergyMapData,
   saveEnergyMapData,
-} from '../../src/utils/data/storage.js';
+} from '../../src/utils/data/storage.ts';
 import {
   buildFullExportPayload,
   parseFullExportText,
 } from '../../src/utils/data/fullExport.js';
-import { DEFAULT_UNIT_PREFERENCES } from '../../src/constants/units/units.js';
+import { DEFAULT_UNIT_PREFERENCES } from '../../src/constants/units/units.ts';
 import { withWindowStorage } from '../helpers/capacitorShims.js';
 
 const PROFILE_KEY = 'energyMapData_profile';

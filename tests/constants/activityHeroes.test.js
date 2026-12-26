@@ -7,7 +7,7 @@ import {
   isSameActivityHeroOrder,
   moveActivityHero,
   normalizeActivityHeroOrder,
-} from '../../src/constants/activity/activityHeroes.js';
+} from '../../src/constants/activity/activityHeroes.ts';
 
 const ORDER = [...DEFAULT_ACTIVITY_HERO_ORDER];
 

@@ -112,7 +112,7 @@ const SMART_ANALYSIS_MAX_SPAN_DAYS = 28;
 
 /**
  * Display-sign convention for rolling energy balance. The canonical calc in
- * rollingEnergyBalance.js keeps balance = tdee - intake (positive = deficit) and
+ * rollingEnergyBalance.ts keeps balance = tdee - intake (positive = deficit) and
  * that is what the unit tests assert; this render layer only is sign-flipped so a
  * deficit reads negative and deficit bars hang downward (surplus positive, up).
  * Negated at getBalanceForSnapshot/avgValue and the header Stats (data.* is the

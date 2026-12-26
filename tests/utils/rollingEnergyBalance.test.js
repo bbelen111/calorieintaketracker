@@ -8,7 +8,7 @@ import {
   resolveWindowDays,
   ROLLING_BALANCE_WINDOWS,
   DEFAULT_ROLLING_BALANCE_WINDOW_DAYS,
-} from '../../src/utils/calculations/rollingEnergyBalance.js';
+} from '../../src/utils/calculations/rollingEnergyBalance.ts';
 
 // Fixed reference date so tests are deterministic.
 const AS_OF = '2026-08-14';

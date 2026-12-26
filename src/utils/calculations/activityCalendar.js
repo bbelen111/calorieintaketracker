@@ -4,22 +4,22 @@ import {
   formatDateKeyUtc,
   getTodayDateKey,
   getWindowDateKeys,
-} from '../data/dateKeys.js';
+} from '../data/dateKeys.ts';
 import {
   calculateCardioCalories,
   calculateTrainingSessionCalories,
-} from './calculations.js';
+} from './calculations.ts';
 import {
   resolveCardioSessionEpoc,
   resolveTrainingSessionEpoc,
-} from './epoc.js';
+} from './epoc.ts';
 import {
   getHeartRateZone,
   resolveHeartRateProfile,
   resolveHeartRateZones,
 } from './heartRate.js';
-import { resolveStepDetailsForDay } from './steps.js';
-import { getSessionActiveMinutes } from '../sessions/sessionTiming.js';
+import { resolveStepDetailsForDay } from './steps.ts';
+import { getSessionActiveMinutes } from '../sessions/sessionTiming.ts';
 
 export const ACTIVITY_CALENDAR_FILTERS = Object.freeze({
   ALL: 'all',

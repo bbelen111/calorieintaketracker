@@ -9,7 +9,7 @@ import { clampCustomActivityMultiplier } from '../constants/activity/activityPre
  * Store action contracts.
  *
  * These run in the UI tier (Vitest + jsdom) because the store pulls in
- * `@capacitor/preferences` through `utils/data/storage.js`; the plugin doubles in
+ * `@capacitor/preferences` through `utils/data/storage.ts`; the plugin doubles in
  * `src/tests/setup.js` give it a working web-shaped backend.
  *
  * The store boots with `getDefaultEnergyMapData()` synchronously, so actions can

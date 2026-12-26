@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { clampBodyFat } from '../../src/utils/measurements/bodyFat.js';
+import { clampBodyFat } from '../../src/utils/measurements/bodyFat.ts';
 import {
   buildAddMetricDraft,
   buildEditMetricDraft,
   hasDatedMetricConflict,
   validateDatedMetricSave,
-} from '../../src/utils/measurements/datedMetricEntry.js';
-import { clampWeight } from '../../src/utils/measurements/weight.js';
+} from '../../src/utils/measurements/datedMetricEntry.ts';
+import { clampWeight } from '../../src/utils/measurements/weight.ts';
 
 test('hasDatedMetricConflict detects collisions and ignores originalDateKey during edit', () => {
   const entries = [

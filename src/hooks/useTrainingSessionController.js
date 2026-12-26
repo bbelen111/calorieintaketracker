@@ -8,7 +8,7 @@ import {
 } from '../utils/formatting/time';
 import { toLocalDateKey } from '../utils/healthConnectWindow.js';
 import { normalizeDateKey } from '../utils/measurements/weight';
-import { toFavouriteTemplate } from '../utils/sessions/sessionRecord.js';
+import { toFavouriteTemplate } from '../utils/sessions/sessionRecord.ts';
 import {
   applySessionTimingEdit,
   getSessionActiveHours,
@@ -16,7 +16,7 @@ import {
   getSessionActiveSeconds,
   hoursToSeconds,
   minutesToSeconds,
-} from '../utils/sessions/sessionTiming.js';
+} from '../utils/sessions/sessionTiming.ts';
 import {
   DEFAULT_TRAINING_INTENSITY,
   getDefaultTrainingDraftForType,

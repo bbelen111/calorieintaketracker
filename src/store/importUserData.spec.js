@@ -8,7 +8,7 @@ const { table, failures } = vi.hoisted(() => ({
 // An in-memory stand-in for the Dexie history table: the Node-style IndexedDB
 // the real adapter needs does not exist under jsdom. The adapter's public
 // surface is all `saveEnergyMapData` ever touches.
-vi.mock('../utils/data/historyDatabase.js', () => ({
+vi.mock('../utils/data/historyDatabase.ts', () => ({
   SESSION_DETAILS_TABLE: 'sessionDetails',
   getDatabase: () => null,
   loadAllHistoryDocuments: vi.fn(async () => ({

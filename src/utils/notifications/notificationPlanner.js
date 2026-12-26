@@ -23,20 +23,20 @@ import {
   NOTIFICATION_ROUTES,
   normalizeNotificationSettings,
 } from '../../constants/notifications/notificationConfig.js';
-import { getAdaptiveThermogenesisSmartModeDataStatus } from '../calculations/adaptiveThermogenesis.js';
-import { calculateRollingEnergyBalance } from '../calculations/rollingEnergyBalance.js';
+import { getAdaptiveThermogenesisSmartModeDataStatus } from '../calculations/adaptiveThermogenesis.ts';
+import { calculateRollingEnergyBalance } from '../calculations/rollingEnergyBalance.ts';
 import {
   resolveCardioSessionEpoc,
   resolveTrainingSessionEpoc,
-} from '../calculations/epoc.js';
+} from '../calculations/epoc.ts';
 import {
   calculateCardioCalories,
   calculateTrainingSessionCalories,
-} from '../calculations/calculations.js';
-import { normalizeDateKey } from '../measurements/weight.js';
-import { createUnitFormatter } from '../units/unitFormatter.js';
+} from '../calculations/calculations.ts';
+import { normalizeDateKey } from '../measurements/weight.ts';
+import { createUnitFormatter } from '../units/unitFormatter.ts';
 import { cardioTypes as baseCardioTypes } from '../../constants/cardio/cardioTypes.js';
-import { getSessionElapsedSeconds } from '../sessions/sessionTiming.js';
+import { getSessionElapsedSeconds } from '../sessions/sessionTiming.ts';
 
 const MS_PER_MINUTE = 60_000;
 const MS_PER_DAY = 86_400_000;

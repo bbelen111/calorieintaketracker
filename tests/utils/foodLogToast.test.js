@@ -6,7 +6,7 @@ import {
   buildFoodLogToast,
   mergeFoodLogToast,
 } from '../../src/utils/food/foodLogToast.js';
-import { createUnitFormatter } from '../../src/utils/units/unitFormatter.js';
+import { createUnitFormatter } from '../../src/utils/units/unitFormatter.ts';
 
 const TODAY = '2026-12-16';
 const YESTERDAY = '2026-12-15';

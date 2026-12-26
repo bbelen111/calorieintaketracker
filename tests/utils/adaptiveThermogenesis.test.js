@@ -6,7 +6,7 @@ import {
   getAdaptiveThermogenesisSmartModeDataStatus,
   resolveAdaptiveThermogenesisMode,
   SMART_WEIGHT_STALENESS_MAX_AGE_DAYS,
-} from '../../src/utils/calculations/adaptiveThermogenesis.js';
+} from '../../src/utils/calculations/adaptiveThermogenesis.ts';
 
 const padDay = (day) => String(day).padStart(2, '0');
 const makeDateKey = (day) => `2026-03-${padDay(day)}`;

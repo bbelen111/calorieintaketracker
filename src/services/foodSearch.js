@@ -1,7 +1,7 @@
 import {
   resolveEntryGrams,
   scaleMacrosFromPer100g,
-} from '../utils/food/portionNormalization.js';
+} from '../utils/food/portionNormalization.ts';
 import {
   checkEntryNutritionIntegrity,
   checkPer100gPlausibility,

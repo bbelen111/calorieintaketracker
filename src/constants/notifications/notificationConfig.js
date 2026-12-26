@@ -4,7 +4,7 @@
  * subsystem (Layer 1 local notifications + Layer 2 remote push).
  *
  * Pure & dependency-free so both test tiers (`node --test` and Vitest) and
- * persistence (`storage.js`) can consume it directly.
+ * persistence (`storage.ts`) can consume it directly.
  */
 
 export const NOTIFICATION_CHANNEL_IDS = Object.freeze({
