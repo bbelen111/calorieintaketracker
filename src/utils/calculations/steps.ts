@@ -1,4 +1,4 @@
-import { normalizeSessionHeartRate } from '../../constants/health/heartRate.js';
+import { normalizeSessionHeartRate } from '../../constants/health/heartRate.ts';
 import {
   FLIGHT_ELEVATION_NET_KCAL_PER_KG,
   SYNCED_DISTANCE_MAX_STEP_LENGTH_RATIO,
@@ -12,7 +12,7 @@ import { getDateKeyDayDifference, getTodayDateKey } from '../data/dateKeys.ts';
 import {
   resolveHeartRateIntensity,
   resolveHeartRateProfile,
-} from './heartRate.js';
+} from './heartRate.ts';
 import { normalizeSessionStepCount } from '../sessions/sessionFields.ts';
 import { getSessionActiveMinutes } from '../sessions/sessionTiming.ts';
 import type { StepEntry } from '../../types/measurements.ts';
@@ -129,7 +129,7 @@ const getHeartRateCadenceMultiplier = (
   heartRate: unknown,
   heartRateProfile: ReturnType<typeof resolveHeartRateProfile> | null = null
 ): number => {
-  // Out-of-range averages are typos (see constants/health/heartRate.js); they
+  // Out-of-range averages are typos (see constants/health/heartRate.ts); they
   // stay neutral instead of pinning the cadence to its ceiling.
   const safeHeartRate = normalizeSessionHeartRate(heartRate);
   if (safeHeartRate == null) {

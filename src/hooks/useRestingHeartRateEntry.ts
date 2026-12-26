@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import {
   DEFAULT_RESTING_HEART_RATE_BPM,
   normalizeRestingHeartRate,
-} from '../constants/health/heartRate.js';
+} from '../constants/health/heartRate.ts';
 import { getTodayDateKey } from '../utils/data/dateKeys';
 import { normalizeDateKey } from '../utils/measurements/weight';
 import type { HeartRateEntry } from '../types/measurements.ts';

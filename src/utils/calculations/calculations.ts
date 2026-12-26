@@ -28,8 +28,8 @@ import { getTodayDateKey } from '../data/dateKeys.ts';
 import {
   normalizeSessionHeartRate,
   normalizeVo2Max,
-} from '../../constants/health/heartRate.js';
-import { resolveHeartRateProfile } from './heartRate.js';
+} from '../../constants/health/heartRate.ts';
+import { resolveHeartRateProfile } from './heartRate.ts';
 import { calculateMacroRecommendations } from './macroRecommendations.ts';
 import {
   getSessionActiveHours,
@@ -273,7 +273,7 @@ const normalizeCalculationProfile = (
   bodyFatTrackingEnabled: Boolean(userData?.bodyFatTrackingEnabled),
 });
 
-// Session HR bounds are canonical in constants/health/heartRate.js.
+// Session HR bounds are canonical in constants/health/heartRate.ts.
 const normalizeHeartRate = normalizeSessionHeartRate;
 
 const resolveTefMacroDetails = ({
@@ -837,7 +837,7 @@ const resolveTrainingHeartRateEffort = (
     return null;
   }
   const share = profile.hasPersonalZones
-    ? (heartRate - profile.restingHr) / (profile.maxHr - profile.restingHr)
+    ? (heartRate - profile.restingHr!) / (profile.maxHr - profile.restingHr!)
     : heartRate / profile.maxHr;
   return {
     multiplier: profile.hasPersonalZones

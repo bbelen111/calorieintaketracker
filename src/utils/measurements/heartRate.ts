@@ -22,7 +22,7 @@ import {
   normalizeDailyHeartRate,
   normalizeRestingHeartRate,
   normalizeVo2Max,
-} from '../../constants/health/heartRate.js';
+} from '../../constants/health/heartRate.ts';
 import type {
   HeartRateEntry,
   RestingHrFamily,
@@ -69,7 +69,7 @@ export const normalizeHeartRateEntry = (
   const restingHrMethod =
     restingHr == null
       ? null
-      : RESTING_HR_METHODS.includes(entry.restingHrMethod as string)
+      : RESTING_HR_METHODS.includes(entry.restingHrMethod as RestingHrMethod)
         ? (entry.restingHrMethod as RestingHrMethod)
         : 'device';
   const avgHr = normalizeDailyHeartRate(entry.avgHr);
@@ -141,7 +141,7 @@ export const getHeartRateEntryForDate = (
 export const getRestingHrMethodFamily = (
   method: string | null | undefined
 ): RestingHrFamily | null =>
-  MEASURED_RESTING_HR_METHODS.includes(method as string)
+  MEASURED_RESTING_HR_METHODS.includes(method as RestingHrMethod)
     ? 'measured'
     : method === 'estimated'
       ? 'estimated'

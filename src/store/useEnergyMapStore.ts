@@ -46,7 +46,7 @@ import {
   pruneSessionDetails,
   replaceAllSessionDetails,
   saveSessionDetails,
-} from '../utils/data/sessionDetailsDatabase.js';
+} from '../utils/data/sessionDetailsDatabase.ts';
 import {
   clampWeight,
   normalizeDateKey,
@@ -78,11 +78,11 @@ import {
   mergeSyncedHeartRateEntry,
   sortHeartRateEntries,
 } from '../utils/measurements/heartRate.ts';
-import { resolveHeartRateProfile } from '../utils/calculations/heartRate.js';
+import { resolveHeartRateProfile } from '../utils/calculations/heartRate.ts';
 import {
   normalizeMaxHeartRate,
   normalizeVo2Max,
-} from '../constants/health/heartRate.js';
+} from '../constants/health/heartRate.ts';
 
 import { normalizeOnTargetTolerance } from '../constants/goals/onTarget.ts';
 import {

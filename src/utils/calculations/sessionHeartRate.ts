@@ -14,7 +14,7 @@ import {
   SESSION_HEART_RATE_SOURCES,
   normalizeDailyHeartRate,
   normalizeSessionHeartRate,
-} from '../../constants/health/heartRate.js';
+} from '../../constants/health/heartRate.ts';
 import type {
   HeartRateSource,
   SessionDraft,

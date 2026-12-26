@@ -7,7 +7,7 @@
 import {
   HRR_MODERATE_THRESHOLD,
   HRR_VIGOROUS_THRESHOLD,
-} from '../calculations/heartRate.js';
+} from '../calculations/heartRate.ts';
 
 const MODERATE_PERCENT = Math.round(HRR_MODERATE_THRESHOLD * 100);
 const VIGOROUS_PERCENT = Math.round(HRR_VIGOROUS_THRESHOLD * 100);

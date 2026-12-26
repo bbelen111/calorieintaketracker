@@ -13,7 +13,7 @@ import {
   resolveHeartRateProfile,
   resolveHeartRateZones,
   selectPrimaryHeartRateSource,
-} from '../../src/utils/calculations/heartRate.js';
+} from '../../src/utils/calculations/heartRate.ts';
 import {
   applyManualRestingHeartRate,
   getRestingHrSeries,
@@ -27,7 +27,7 @@ import {
   normalizeMaxHeartRate,
   normalizeRestingHeartRate,
   normalizeVo2Max,
-} from '../../src/constants/health/heartRate.js';
+} from '../../src/constants/health/heartRate.ts';
 import {
   calculateCaloriesPerMinuteFromHeartRate,
   calculateCardioCalories,

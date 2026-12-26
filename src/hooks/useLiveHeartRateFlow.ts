@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   discardInterruptedRecording,
   readInterruptedRecording,
-} from '../services/heartRateSensor.js';
+} from '../services/heartRateSensor.ts';
+import type { ModalControl, RequestConfirmAction } from '../types/ui.ts';
+import type { LiveRecordingSummary } from '../utils/calculations/sessionHeartRate.ts';
 
 export const useLiveHeartRateFlow = ({
   isLoaded,
@@ -10,13 +12,20 @@ export const useLiveHeartRateFlow = ({
   onApplyCardioRecording,
   onApplyTrainingRecording,
   onRequestConfirmAction,
+}: {
+  isLoaded: boolean;
+  modal: ModalControl;
+  onApplyCardioRecording: (summary: LiveRecordingSummary) => void;
+  onApplyTrainingRecording: (summary: LiveRecordingSummary) => void;
+  onRequestConfirmAction: RequestConfirmAction;
 }) => {
   const { open: openModal, requestClose: closeModal } = modal;
-  const [liveRecordingKind, setLiveRecordingKind] = useState('cardio');
+  const [liveRecordingKind, setLiveRecordingKind] =
+    useState<LiveRecordingSummary['kind']>('cardio');
   const hasCheckedInterruptedRef = useRef(false);
 
   const openLiveHeartRate = useCallback(
-    (kind) => {
+    (kind: string) => {
       setLiveRecordingKind(kind === 'training' ? 'training' : 'cardio');
       openModal();
     },
@@ -29,7 +38,7 @@ export const useLiveHeartRateFlow = ({
    * the form when the recording outlived it.
    */
   const applyLiveRecordingToDraft = useCallback(
-    (summary) => {
+    (summary: LiveRecordingSummary | null | undefined) => {
       if (!summary) {
         return;
       }
@@ -43,7 +52,7 @@ export const useLiveHeartRateFlow = ({
   );
 
   const handleLiveRecordingFinish = useCallback(
-    (summary) => {
+    (summary: LiveRecordingSummary | null | undefined) => {
       closeModal();
       applyLiveRecordingToDraft(summary);
     },

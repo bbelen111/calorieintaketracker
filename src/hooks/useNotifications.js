@@ -4,7 +4,7 @@ import { useEnergyMapStore } from '../store/useEnergyMapStore.ts';
 import {
   getHeartRateSensorState,
   subscribeHeartRateSensor,
-} from '../services/heartRateSensor.js';
+} from '../services/heartRateSensor.ts';
 import {
   harvestDeliveredNotifications,
   initializeNotifications,

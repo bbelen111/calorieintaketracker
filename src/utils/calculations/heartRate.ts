@@ -32,8 +32,99 @@ import {
   normalizeMaxHeartRate,
   normalizeSessionHeartRate,
   normalizeVo2Max,
-} from '../../constants/health/heartRate.js';
+} from '../../constants/health/heartRate.ts';
 import { clipIntervals, getOverlapMs } from '../sessions/intervals.ts';
+import type { HeartRateZoneDefinition } from '../../constants/health/heartRate.ts';
+import type {
+  HeartRateEntry,
+  RestingHrFamily,
+} from '../../types/measurements.ts';
+import type { DateKey, Untrusted } from '../../types/primitives.ts';
+import type {
+  Intensity,
+  SessionBase,
+  TimeWindow,
+} from '../../types/sessions.ts';
+import type { UserDataInput } from '../../types/userData.ts';
+
+/** The user's heart-rate facts as of one day; `null` = not known. */
+export interface HeartRateProfile {
+  dateKey: DateKey;
+  age: number | null;
+  predictedMaxHr: number | null;
+  observedMaxHr: number | null;
+  maxHr: number | null;
+  maxHrSource: 'custom' | 'observed' | 'predicted' | null;
+  /** Input of the legacy intensity rule: 220 - age, or the custom max. */
+  legacyMaxHr: number | null;
+  restingHr: number | null;
+  restingHrFamily: RestingHrFamily | null;
+  restingReadings: number;
+  hrReserve: number | null;
+  /** When true, `maxHr`, `restingHr` and `hrReserve` are all known. */
+  hasPersonalZones: boolean;
+  vo2Max: number | null;
+  vo2MaxSource: 'custom' | 'device' | null;
+  vo2MaxDate: DateKey | null;
+}
+
+export interface HeartRateZone extends Omit<
+  HeartRateZoneDefinition,
+  'lower' | 'upper'
+> {
+  lowerBpm: number;
+  upperBpm: number;
+}
+export interface HeartRateZoneModel {
+  model: 'hrr' | 'max';
+  zones: HeartRateZone[];
+}
+
+type Instant = Date | number | string | null | undefined;
+
+/** One reading; health stores and tests name the fields differently. */
+export interface HeartRateSample {
+  time?: Instant;
+  timestamp?: Instant;
+  startDate?: Instant;
+  endDate?: Instant;
+  bpm?: number | string;
+  value?: number | string;
+  sourceId?: string;
+  sourceName?: string;
+  deviceType?: string;
+}
+
+export interface HeartRateSampleSource<Sample = HeartRateSample> {
+  sourceId: string;
+  sourceName: string | null;
+  deviceType: string | null;
+  samples: Sample[];
+}
+
+export interface SessionHeartRateSummary {
+  average: number;
+  min: number;
+  max: number;
+  sampleCount: number;
+  /** Share of the window the samples covered; `null` when sparse. */
+  coverage: number | null;
+  zoneSeconds: number[] | null;
+  method: 'continuous' | 'sparse';
+}
+
+/** An hourly or daily aggregate from the health store. */
+export interface HeartRateBucket {
+  startDate?: Instant;
+  endDate?: Instant;
+  value?: number | null;
+  values?: { average?: number };
+}
+
+interface SessionMaxReading {
+  date: DateKey;
+  maxHeartRate: number;
+}
 
 const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -67,22 +158,22 @@ export const RESTING_ESTIMATE_MIN_HOURLY_BUCKETS = 6;
 export const RESTING_TREND_WINDOW_DAYS = 28;
 export const RESTING_TREND_MIN_READINGS = 7;
 
-const normalizeDate = (value) => {
+const normalizeDate = (value: unknown): DateKey | null => {
   const trimmed = typeof value === 'string' ? value.trim() : '';
-  return DATE_KEY_REGEX.test(trimmed) ? trimmed : null;
+  return DATE_KEY_REGEX.test(trimmed) ? (trimmed as DateKey) : null;
 };
 
-const shiftDateKey = (dateKey, days) => {
+const shiftDateKey = (dateKey: DateKey, days: number): DateKey => {
   const date = new Date(`${dateKey}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
+  return date.toISOString().slice(0, 10) as DateKey;
 };
 
 /**
  * Tanaka et al. 2001: 208 - 0.7 x age. More accurate than 220 - age for
  * adults; the legacy formula survives only inside the legacy intensity rule.
  */
-export const predictMaxHeartRate = (age) => {
+export const predictMaxHeartRate = (age: unknown): number | null => {
   const numericAge = Number(age);
   if (!Number.isFinite(numericAge) || numericAge <= 0) {
     return null;
@@ -94,12 +185,15 @@ export const predictMaxHeartRate = (age) => {
 // Profile (memoized per data references + date)
 // ---------------------------------------------------------------------------
 
-const EMPTY_LIST = [];
-const sortedEntriesCache = new WeakMap();
-const sessionMaxCache = new WeakMap();
-const profileCache = new WeakMap();
+const EMPTY_LIST: never[] = [];
+const sortedEntriesCache: WeakMap<object, HeartRateEntry[]> = new WeakMap();
+const sessionMaxCache: WeakMap<object, SessionMaxReading[]> = new WeakMap();
+const profileCache: WeakMap<
+  object,
+  WeakMap<object, WeakMap<object, Map<string, HeartRateProfile>>>
+> = new WeakMap();
 
-const getSortedEntries = (entries) => {
+const getSortedEntries = (entries: unknown): HeartRateEntry[] => {
   const ref = Array.isArray(entries) ? entries : EMPTY_LIST;
   let sorted = sortedEntriesCache.get(ref);
   if (!sorted) {
@@ -110,7 +204,9 @@ const getSortedEntries = (entries) => {
 };
 
 /** `[{ date, maxHeartRate }]` from one sessions array (cached per reference). */
-const getSessionMaxReadings = (sessions) => {
+const getSessionMaxReadings = (
+  sessions: Untrusted<SessionBase>[] | null | undefined
+): SessionMaxReading[] => {
   const ref = Array.isArray(sessions) ? sessions : EMPTY_LIST;
   let readings = sessionMaxCache.get(ref);
   if (!readings) {
@@ -119,13 +215,18 @@ const getSessionMaxReadings = (sessions) => {
         date: normalizeDate(session?.date),
         maxHeartRate: normalizeMaxHeartRate(session?.maxHeartRate),
       }))
-      .filter((reading) => reading.date && reading.maxHeartRate != null);
+      .filter(
+        (reading) => reading.date && reading.maxHeartRate != null
+      ) as SessionMaxReading[];
     sessionMaxCache.set(ref, readings);
   }
   return readings;
 };
 
-const getNestedCache = (cache, key) => {
+const getNestedCache = <Value extends object>(
+  cache: WeakMap<object, WeakMap<object, Value>>,
+  key: object
+): WeakMap<object, Value> => {
   let next = cache.get(key);
   if (!next) {
     next = new WeakMap();
@@ -139,7 +240,12 @@ const resolveObservedMaxHeartRate = ({
   trainingSessions,
   dateKey,
   predictedMaxHr,
-}) => {
+}: {
+  cardioSessions?: SessionBase[];
+  trainingSessions?: SessionBase[];
+  dateKey: DateKey;
+  predictedMaxHr: number | null;
+}): number | null => {
   const startKey = shiftDateKey(dateKey, -(OBSERVED_MAX_LOOKBACK_DAYS - 1));
   const ceiling =
     predictedMaxHr != null
@@ -160,7 +266,10 @@ const resolveObservedMaxHeartRate = ({
   return Math.max(...plausible.map((reading) => reading.maxHeartRate));
 };
 
-const resolveDeviceVo2Max = (entries, dateKey) => {
+const resolveDeviceVo2Max = (
+  entries: HeartRateEntry[],
+  dateKey: DateKey
+): { value: number; date: DateKey } | null => {
   const startKey = shiftDateKey(dateKey, -(VO2_MAX_VALIDITY_DAYS - 1));
   for (let index = entries.length - 1; index >= 0; index -= 1) {
     const entry = entries[index];
@@ -177,7 +286,10 @@ const resolveDeviceVo2Max = (entries, dateKey) => {
   return null;
 };
 
-const computeHeartRateProfile = (userData, dateKey) => {
+const computeHeartRateProfile = (
+  userData: UserDataInput,
+  dateKey: DateKey
+): HeartRateProfile => {
   const age = Number(userData?.age);
   const predictedMaxHr = predictMaxHeartRate(age);
   const customMaxHr = normalizeMaxHeartRate(userData?.maxHeartRateCustom);
@@ -194,7 +306,7 @@ const computeHeartRateProfile = (userData, dateKey) => {
   // Observed max may only RAISE the estimate: people rarely hit their true
   // max, so a lower observed peak would overstate every %HRR.
   let maxHr = null;
-  let maxHrSource = null;
+  let maxHrSource: HeartRateProfile['maxHrSource'] = null;
   if (customMaxHr != null) {
     maxHr = customMaxHr;
     maxHrSource = 'custom';
@@ -285,7 +397,10 @@ const computeHeartRateProfile = (userData, dateKey) => {
  * training pricing in every breakdown stays cheap. All three arrays are
  * replaced immutably by the store, which is what makes reference keys safe.
  */
-export const resolveHeartRateProfile = (userData, dateKey) => {
+export const resolveHeartRateProfile = (
+  userData: UserDataInput,
+  dateKey?: unknown
+): HeartRateProfile => {
   const resolvedDateKey = normalizeDate(dateKey) ?? getTodayDateKey();
   const entriesRef = Array.isArray(userData?.heartRateEntries)
     ? userData.heartRateEntries
@@ -323,10 +438,14 @@ export const resolveHeartRateProfile = (userData, dateKey) => {
  * - Personal zones (resting baseline known): %HRR with ACSM cutpoints.
  * - Otherwise: the exact legacy rule (0.70 / 0.85 of 220 - age, or of a
  *   custom max), so users without HR data see no change.
- *
- * @returns {{ level: 'light'|'moderate'|'vigorous', percent: number, model: 'hrr'|'legacy' } | null}
  */
-export const resolveHeartRateIntensity = ({ heartRate, profile }) => {
+export const resolveHeartRateIntensity = ({
+  heartRate,
+  profile,
+}: {
+  heartRate: unknown;
+  profile: HeartRateProfile | null | undefined;
+}): { level: Intensity; percent: number; model: 'hrr' | 'legacy' } | null => {
   const safeHeartRate = normalizeSessionHeartRate(heartRate);
   if (safeHeartRate == null || !profile) {
     return null;
@@ -334,7 +453,8 @@ export const resolveHeartRateIntensity = ({ heartRate, profile }) => {
 
   if (profile.hasPersonalZones) {
     const ratio =
-      (safeHeartRate - profile.restingHr) / (profile.maxHr - profile.restingHr);
+      (safeHeartRate - profile.restingHr!) /
+      (profile.maxHr! - profile.restingHr!);
     const level =
       ratio >= HRR_VIGOROUS_THRESHOLD
         ? 'vigorous'
@@ -361,19 +481,19 @@ export const resolveHeartRateIntensity = ({ heartRate, profile }) => {
 /**
  * Five zones in bpm. Karvonen (resting + pct x reserve) with personal zones,
  * otherwise pct x max HR.
- *
- * @returns {{ model: 'hrr'|'max', zones: Array<{ key, index, label, name, accent, lowerBpm, upperBpm }> } | null}
  */
-export const resolveHeartRateZones = (profile) => {
+export const resolveHeartRateZones = (
+  profile: HeartRateProfile | null | undefined
+): HeartRateZoneModel | null => {
   if (!profile || profile.maxHr == null) {
     return null;
   }
   const useReserve = Boolean(profile.hasPersonalZones);
-  const toBpm = (fraction) =>
+  const toBpm = (fraction: number) =>
     Math.round(
       useReserve
-        ? profile.restingHr + fraction * (profile.maxHr - profile.restingHr)
-        : fraction * profile.maxHr
+        ? profile.restingHr! + fraction * (profile.maxHr! - profile.restingHr!)
+        : fraction * profile.maxHr!
     );
   return {
     model: useReserve ? 'hrr' : 'max',
@@ -393,7 +513,10 @@ export const resolveHeartRateZones = (profile) => {
  * Zone for a heart rate (`null` below Zone 1). Values above the Zone 5 upper
  * bound stay in Zone 5.
  */
-export const getHeartRateZone = (heartRate, zoneModel) => {
+export const getHeartRateZone = (
+  heartRate: unknown,
+  zoneModel: HeartRateZoneModel | null | undefined
+): HeartRateZone | null => {
   const value = Number(heartRate);
   const zones = zoneModel?.zones;
   if (!Number.isFinite(value) || !Array.isArray(zones) || !zones.length) {
@@ -411,7 +534,10 @@ export const getHeartRateZone = (heartRate, zoneModel) => {
 };
 
 /** Percent of reserve (personal) or of max HR, for a "68% HRR" chip. */
-export const describeHeartRateLoad = (heartRate, profile) => {
+export const describeHeartRateLoad = (
+  heartRate: unknown,
+  profile: HeartRateProfile | null | undefined
+): { percent: number; basis: 'HRR' | 'max' } | null => {
   const value = normalizeSessionHeartRate(heartRate);
   if (value == null || !profile || profile.maxHr == null) {
     return null;
@@ -419,7 +545,7 @@ export const describeHeartRateLoad = (heartRate, profile) => {
   if (profile.hasPersonalZones) {
     return {
       percent: Math.round(
-        ((value - profile.restingHr) / (profile.maxHr - profile.restingHr)) *
+        ((value - profile.restingHr!) / (profile.maxHr - profile.restingHr!)) *
           100
       ),
       basis: 'HRR',
@@ -432,23 +558,28 @@ export const describeHeartRateLoad = (heartRate, profile) => {
 // Wearable samples
 // ---------------------------------------------------------------------------
 
-const toEpochMs = (value) => {
+const toEpochMs = (value: Instant): number => {
   if (value instanceof Date) {
     return value.getTime();
   }
   if (typeof value === 'number') {
     return value;
   }
-  const parsed = Date.parse(value);
+  const parsed = Date.parse(value as string);
   return Number.isFinite(parsed) ? parsed : NaN;
 };
 
-const isPlausibleSampleBpm = (bpm) =>
+const isPlausibleSampleBpm = (bpm: number): boolean =>
   Number.isFinite(bpm) &&
   bpm >= DAILY_HEART_RATE_MIN_BPM &&
   bpm <= DAILY_HEART_RATE_MAX_BPM;
 
-const DEVICE_TYPE_RANK = { chestStrap: 4, watch: 3, ring: 2, phone: 1 };
+const DEVICE_TYPE_RANK: Record<string, number> = {
+  chestStrap: 4,
+  watch: 3,
+  ring: 2,
+  phone: 1,
+};
 
 /**
  * Picks ONE source's samples (never averages across devices: the denser
@@ -456,14 +587,15 @@ const DEVICE_TYPE_RANK = { chestStrap: 4, watch: 3, ring: 2, phone: 1 };
  * - The preferred source (e.g. the workout's own source) wins when present.
  * - Otherwise the source with the most samples; ties broken by device type
  *   (chest strap > watch > ring > phone; Android only reports device type).
- *
- * @returns {{ sourceId: string, sourceName: string|null, deviceType: string|null, samples: Array } | null}
  */
-export const selectPrimaryHeartRateSource = (samples, preferredSourceId) => {
+export const selectPrimaryHeartRateSource = <Sample extends HeartRateSample>(
+  samples: Sample[] | null | undefined,
+  preferredSourceId?: string | null
+): HeartRateSampleSource<Sample> | null => {
   if (!Array.isArray(samples) || !samples.length) {
     return null;
   }
-  const groups = new Map();
+  const groups = new Map<string, HeartRateSampleSource<Sample>>();
   samples.forEach((sample) => {
     const sourceId = sample?.sourceId || sample?.sourceName || 'unknown';
     if (!groups.has(sourceId)) {
@@ -474,11 +606,11 @@ export const selectPrimaryHeartRateSource = (samples, preferredSourceId) => {
         samples: [],
       });
     }
-    groups.get(sourceId).samples.push(sample);
+    groups.get(sourceId)!.samples.push(sample);
   });
 
   if (preferredSourceId && groups.has(preferredSourceId)) {
-    return groups.get(preferredSourceId);
+    return groups.get(preferredSourceId)!;
   }
 
   return Array.from(groups.values()).sort((a, b) => {
@@ -486,8 +618,8 @@ export const selectPrimaryHeartRateSource = (samples, preferredSourceId) => {
       return b.samples.length - a.samples.length;
     }
     return (
-      (DEVICE_TYPE_RANK[b.deviceType] ?? 0) -
-      (DEVICE_TYPE_RANK[a.deviceType] ?? 0)
+      (DEVICE_TYPE_RANK[b.deviceType!] ?? 0) -
+      (DEVICE_TYPE_RANK[a.deviceType!] ?? 0)
     );
   })[0];
 };
@@ -500,16 +632,18 @@ export const selectPrimaryHeartRateSource = (samples, preferredSourceId) => {
  * - `sparse`: when the median sample interval itself exceeds the gap limit
  *   (e.g. an Apple Watch outside a workout samples about every 5 min), a
  *   plain mean of the samples; coverage and zone time are unknown (`null`).
- *
- * @param {Array<{ startDate|time|timestamp, value|bpm }>} samples
  * - Pauses (`excludeIntervals`) count for nothing: their samples are dropped
  *   and their time leaves the average, the zones and the coverage.
- *
- * @param {{ start, end, zoneModel?, excludeIntervals?: Array<{ startMs, endMs }> }} window -
- *   start/end as ms, Date or ISO
- * @returns {null | { average, min, max, sampleCount, coverage, zoneSeconds, method }}
  */
-export const computeTimeWeightedHeartRate = (samples, window = {}) => {
+export const computeTimeWeightedHeartRate = (
+  samples: HeartRateSample[] | null | undefined,
+  window: {
+    start?: Instant;
+    end?: Instant;
+    zoneModel?: HeartRateZoneModel | null;
+    excludeIntervals?: TimeWindow[] | null;
+  } = {}
+): SessionHeartRateSummary | null => {
   const startMs = toEpochMs(window.start);
   const endMs = toEpochMs(window.end);
   if (
@@ -521,7 +655,7 @@ export const computeTimeWeightedHeartRate = (samples, window = {}) => {
   }
 
   const pauses = clipIntervals(window.excludeIntervals, startMs, endMs);
-  const isPaused = (timeMs) =>
+  const isPaused = (timeMs: number) =>
     pauses.some((pause) => timeMs > pause.startMs && timeMs < pause.endMs);
 
   const points = (Array.isArray(samples) ? samples : [])
@@ -551,7 +685,7 @@ export const computeTimeWeightedHeartRate = (samples, window = {}) => {
   const bpms = points.map((point) => point.bpm);
   const min = Math.round(Math.min(...bpms));
   const max = Math.round(Math.max(...bpms));
-  const intervals = [];
+  const intervals: number[] = [];
   for (let index = 1; index < points.length; index += 1) {
     intervals.push((points[index].timeMs - points[index - 1].timeMs) / 1000);
   }
@@ -637,11 +771,10 @@ export const computeTimeWeightedHeartRate = (samples, window = {}) => {
  * average. Reads high versus a device's own resting record (it is an hour,
  * not the quietest minutes), which is why it is stored as 'estimated' and
  * never trended together with measured readings.
- *
- * @param {Array<{ value?, values?: { average? } }>} buckets - Hourly aggregates
- * @returns {number|null}
  */
-export const estimateRestingHrFromHourly = (buckets) => {
+export const estimateRestingHrFromHourly = (
+  buckets: HeartRateBucket[] | null | undefined
+): number | null => {
   if (!Array.isArray(buckets)) {
     return null;
   }
@@ -657,14 +790,17 @@ export const estimateRestingHrFromHourly = (buckets) => {
 /**
  * Resting-HR change over a window, from a least-squares slope over ONE method
  * family (measured or estimated, never mixed).
- *
- * @returns {null | { deltaBpm, readings, family, windowDays }}
  */
 export const calculateRestingHrTrend = (
-  entries,
-  dateKey,
+  entries: unknown,
+  dateKey?: unknown,
   windowDays = RESTING_TREND_WINDOW_DAYS
-) => {
+): {
+  deltaBpm: number;
+  readings: number;
+  family: RestingHrFamily;
+  windowDays: number;
+} | null => {
   const endKey = normalizeDate(dateKey) ?? getTodayDateKey();
   const keys = getWindowDateKeys(endKey, windowDays);
   if (!keys.length) {
@@ -731,12 +867,11 @@ export const NEAT_ADVISORY_DOWN_DELTA_BPM = -6;
  * Mean of a day's hourly HR averages between WAKING_HOUR_START and
  * WAKING_HOUR_END (local), skipping any hour that overlaps a logged session
  * (exercise is priced by the session; counting it here would double it).
- *
- * @param {Array<{ startDate, endDate?, value?, values?: { average? } }>} buckets
- * @param {{ excludeIntervals?: Array<{ startMs: number, endMs: number }> }} [options]
- * @returns {number|null}
  */
-export const computeWakingHeartRate = (buckets, options = {}) => {
+export const computeWakingHeartRate = (
+  buckets: HeartRateBucket[] | null | undefined,
+  options: { excludeIntervals?: TimeWindow[] | null } = {}
+): number | null => {
   if (!Array.isArray(buckets)) {
     return null;
   }
@@ -774,7 +909,7 @@ export const computeWakingHeartRate = (buckets, options = {}) => {
   );
 };
 
-const median = (values) => {
+const median = (values: number[]): number => {
   const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
   return sorted.length % 2
@@ -792,14 +927,20 @@ const median = (values) => {
  *   28-day median (steps already price walking; an elevated HR on a high-step
  *   day is the walking, not extra NEAT).
  * - "down" when today runs >= 6 bpm below it.
- *
- * @returns {null | { direction: 'up' | 'down', deltaBpm: number, baselineDays: number }}
  */
 export const assessNeatFromHeartRate = ({
   heartRateEntries,
   stepEntries,
   dateKey,
-}) => {
+}: {
+  heartRateEntries: unknown;
+  stepEntries?: Untrusted<{ date: string; steps: number }>[] | null;
+  dateKey?: unknown;
+}): {
+  direction: 'up' | 'down';
+  deltaBpm: number;
+  baselineDays: number;
+} | null => {
   const endKey = normalizeDate(dateKey) ?? getTodayDateKey();
   const entries = getSortedEntries(heartRateEntries);
   const today = entries.find((entry) => entry.date === endKey)?.wakingAvgHr;
@@ -814,7 +955,7 @@ export const assessNeatFromHeartRate = ({
         entry.date < endKey &&
         Number.isFinite(entry.wakingAvgHr)
     )
-    .map((entry) => entry.wakingAvgHr);
+    .map((entry) => entry.wakingAvgHr as number);
   if (baseline.length < NEAT_ADVISORY_MIN_BASELINE_DAYS) {
     return null;
   }
@@ -826,7 +967,11 @@ export const assessNeatFromHeartRate = ({
       steps.find((entry) => entry?.date === endKey)?.steps
     );
     const pastSteps = steps
-      .filter((entry) => entry?.date >= startKey && entry?.date < endKey)
+      .filter(
+        (entry) =>
+          (entry?.date as string) >= startKey &&
+          (entry?.date as string) < endKey
+      )
       .map((entry) => Number(entry?.steps))
       .filter(Number.isFinite);
     const stepsAboveUsual =
@@ -854,20 +999,26 @@ export const PHYSIOLOGY_MIN_DRIFT_BPM = 2;
  * correction, its confidence, or TDEE — resting HR is moved by too many other
  * things (illness, alcohol, sleep, training load) to price energy from.
  * Only measured readings (device / manual) count.
- *
- * @returns {null | { restingHrDeltaBpm: number, readings: number, agreement: 'agrees' | 'disagrees' | 'neutral' }}
  */
 export const assessAdaptiveThermogenesisPhysiology = ({
   correction,
   heartRateEntries,
   dateKey,
-}) => {
+}: {
+  correction: unknown;
+  heartRateEntries: unknown;
+  dateKey?: unknown;
+}): {
+  restingHrDeltaBpm: number;
+  readings: number;
+  agreement: 'agrees' | 'disagrees' | 'neutral';
+} | null => {
   const trend = calculateRestingHrTrend(heartRateEntries, dateKey);
   if (!trend || trend.family !== 'measured') {
     return null;
   }
   const numericCorrection = Number(correction) || 0;
-  let agreement = 'neutral';
+  let agreement: 'agrees' | 'disagrees' | 'neutral' = 'neutral';
   if (
     Math.abs(trend.deltaBpm) >= PHYSIOLOGY_MIN_DRIFT_BPM &&
     Math.abs(numericCorrection) >= 10
@@ -893,11 +1044,15 @@ export const assessAdaptiveThermogenesisPhysiology = ({
  * Flags byte: bit0 = bpm is uint16 (else uint8); bits1-2 = sensor contact
  * (bit2 = supported, bit1 = detected); bit3 = energy expended (uint16 kJ)
  * present; bit4 = RR intervals present (uint16 each, units of 1/1024 s).
- *
- * @param {DataView} dataView
- * @returns {null | { bpm, contactDetected: boolean|null, energyExpendedKj: number|null, rrIntervalsMs: number[] }}
  */
-export const parseHeartRateMeasurement = (dataView) => {
+export const parseHeartRateMeasurement = (
+  dataView: DataView | null | undefined
+): {
+  bpm: number;
+  contactDetected: boolean | null;
+  energyExpendedKj: number | null;
+  rrIntervalsMs: number[];
+} | null => {
   if (!dataView || typeof dataView.getUint8 !== 'function') {
     return null;
   }
@@ -934,7 +1089,7 @@ export const parseHeartRateMeasurement = (dataView) => {
     offset += 2;
   }
 
-  const rrIntervalsMs = [];
+  const rrIntervalsMs: number[] = [];
   if (hasRr) {
     while (offset + 2 <= length) {
       rrIntervalsMs.push(

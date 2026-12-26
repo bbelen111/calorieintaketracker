@@ -37,7 +37,7 @@ import {
   getHeartRateZone,
   resolveHeartRateProfile,
   resolveHeartRateZones,
-} from './heartRate.js';
+} from './heartRate.ts';
 import { getSessionActiveMinutes } from '../sessions/sessionTiming.ts';
 
 /**

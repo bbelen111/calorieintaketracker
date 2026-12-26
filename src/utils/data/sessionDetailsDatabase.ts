@@ -8,13 +8,27 @@
  */
 import { normalizeSessionDetails } from '../sessions/sessionDetails.ts';
 import { SESSION_DETAILS_TABLE, getDatabase } from './historyDatabase.ts';
+import type { Table } from 'dexie';
+import type { EntityId, Untrusted } from '../../types/primitives.ts';
+import type {
+  SessionDetails,
+  SessionDetailsRecord,
+} from '../../types/sessions.ts';
+
+type DetailsTable = Table<SessionDetailsRecord, string>;
 
 /** Detail records of a session still being recorded or reviewed. */
 const DRAFT_ID_PREFIX = 'draft:';
 
-const runOnTable = async (label, fallback, run) => {
+const runOnTable = async <Result>(
+  label: string,
+  fallback: Result,
+  run: (table: DetailsTable) => Result | PromiseLike<Result>
+): Promise<Result> => {
   try {
-    const table = getDatabase()?.table(SESSION_DETAILS_TABLE);
+    const table = getDatabase()?.table<SessionDetailsRecord, string>(
+      SESSION_DETAILS_TABLE
+    );
     return table ? await run(table) : fallback;
   } catch (error) {
     console.warn(`Failed to ${label} session details`, error);
@@ -22,13 +36,20 @@ const runOnTable = async (label, fallback, run) => {
   }
 };
 
-const toRow = (sessionId, details, updatedAt) => {
+const toRow = (
+  sessionId: EntityId,
+  details: Untrusted<SessionDetails>,
+  updatedAt: number
+): SessionDetailsRecord | null => {
   const normalized = normalizeSessionDetails(details);
   return normalized && { id: String(sessionId), updatedAt, ...normalized };
 };
 
-/** @returns {Promise<boolean>} whether a record now exists for the session. */
-export const saveSessionDetails = async (sessionId, details) => {
+/** Resolves to whether a record now exists for the session. */
+export const saveSessionDetails = async (
+  sessionId: EntityId,
+  details: Untrusted<SessionDetails>
+): Promise<boolean> => {
   const row = toRow(sessionId, details, Date.now());
   return row
     ? runOnTable('save', false, async (table) => {
@@ -38,26 +59,31 @@ export const saveSessionDetails = async (sessionId, details) => {
     : false;
 };
 
-/** @returns {Promise<object | null>} */
-export const loadSessionDetails = (sessionId) =>
+export const loadSessionDetails = (
+  sessionId: EntityId
+): Promise<SessionDetailsRecord | null> =>
   runOnTable(
     'load',
     null,
     async (table) => (await table.get(String(sessionId))) ?? null
   );
 
-export const deleteSessionDetails = (sessionId) =>
+export const deleteSessionDetails = (sessionId: EntityId): Promise<boolean> =>
   runOnTable('delete', false, async (table) => {
     await table.delete(String(sessionId));
     return true;
   });
 
-/** @returns {Promise<object[] | null>} `null` when the table can't be read. */
-export const loadAllSessionDetails = async () =>
+/** `null` when the table can't be read. */
+export const loadAllSessionDetails = async (): Promise<
+  SessionDetailsRecord[] | null
+> =>
   getDatabase() ? runOnTable('read all', null, (table) => table.toArray()) : [];
 
 /** Swaps the whole table for the records of an imported backup. */
-export const replaceAllSessionDetails = (records) =>
+export const replaceAllSessionDetails = (
+  records: SessionDetailsRecord[]
+): Promise<boolean> =>
   runOnTable('replace', false, async (table) => {
     const now = Date.now();
     const rows = records
@@ -79,7 +105,13 @@ export const replaceAllSessionDetails = (records) =>
  * Only call this after history loaded successfully: a failed load looks like
  * an empty one, and would make every record an orphan.
  */
-export const pruneSessionDetails = ({ getSessionIds, appStartedAt }) =>
+export const pruneSessionDetails = ({
+  getSessionIds,
+  appStartedAt,
+}: {
+  getSessionIds: () => Iterable<string>;
+  appStartedAt: number;
+}): Promise<number> =>
   runOnTable('prune', 0, (table) =>
     table.db.transaction('rw', table, async () => {
       // Keys only: the records themselves are large.

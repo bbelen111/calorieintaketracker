@@ -49,7 +49,7 @@ The save path is **O(changed), never O(entire history)** — this is what keeps 
 
 Laps, telemetry, pause intervals and the GPS route of an imported session. They are large and rarely read, so they live in their own table (Dexie version 2) instead of `historyDocuments`, which startup loads whole. The session record only carries `hasDetails: true`.
 
-- `utils/data/sessionDetailsDatabase.js` owns the reads and writes; `utils/sessions/sessionDetails.ts` owns the shape. `loadSessionDetails(id)` returns `null` for a missing row and never throws, so a session without details opens normally.
+- `utils/data/sessionDetailsDatabase.ts` owns the reads and writes; `utils/sessions/sessionDetails.ts` owns the shape. `loadSessionDetails(id)` returns `null` for a missing row and never throws, so a session without details opens normally.
 - Details are written **before** the session header and deleted with it. An edit that keeps the timing keeps `hasDetails`; a timing edit drops them, because laps and telemetry describe the old window.
 - Telemetry is averaged into about 720 points per channel; no bucket spans a pause. Routes are Google Encoded Polylines, one string per unpaused segment, capped at 1,000 points (`utils/sessions/routePolyline.ts`).
 - **Pruning is guarded:** orphan rows are removed once, at idle after load, and never when history failed to load. A failed read looks like "no sessions", and pruning against it would delete everything.

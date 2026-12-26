@@ -1,6 +1,6 @@
 /**
  * Display helpers for heart-rate values (presentation only; the numbers come
- * from utils/calculations/heartRate.js and the stored entries).
+ * from utils/calculations/heartRate.ts and the stored entries).
  */
 
 export const formatBpm = (value, fallback = '—') => {

@@ -1,18 +1,19 @@
 import { useEffect } from 'react';
 import { App } from '@capacitor/app';
-import { HealthConnectStatus } from '../constants/health/healthSources.js';
+import { HealthConnectStatus } from '../constants/health/healthSources.ts';
 import {
   getHeartRateSyncState,
   initializeHeartRateSync,
   refreshHeartRateSync,
   suspendHeartRateSync,
-} from '../services/heartRateSync.js';
-import { isHealthPlatform } from '../services/healthBridge.js';
+} from '../services/heartRateSync.ts';
+import { isHealthPlatform } from '../services/healthBridge.ts';
+import type { PluginListenerHandle } from '@capacitor/core';
 
 /**
  * Lifecycle driver for the heart-rate sync (mounted ONCE, in the
  * orchestrator, after store hydration). The sync state itself lives in
- * `services/heartRateSync.js` and is read anywhere via `useHeartRateSyncState`.
+ * `services/heartRateSync.ts` and is read anywhere via `useHeartRateSyncState`.
  *
  * - On hydration: resolve availability + permission and run the routine sync
  *   (or the first back-fill).
@@ -20,10 +21,14 @@ import { isHealthPlatform } from '../services/healthBridge.js';
  *   rolled over while backgrounded gets its finalized resting HR.
  * - While heart-rate tracking is off (`enabled: false`) nothing is read; turning
  *   it back on runs the hydration path again.
- *
- * @param {{ isLoaded: boolean, enabled?: boolean }} params
  */
-export const useHeartRateSync = ({ isLoaded, enabled = true }) => {
+export const useHeartRateSync = ({
+  isLoaded,
+  enabled = true,
+}: {
+  isLoaded: boolean;
+  enabled?: boolean;
+}) => {
   useEffect(() => {
     if (!isLoaded) {
       return;
@@ -42,7 +47,7 @@ export const useHeartRateSync = ({ isLoaded, enabled = true }) => {
       return undefined;
     }
 
-    let handle = null;
+    let handle: PluginListenerHandle | null = null;
     let isCancelled = false;
     App.addListener('appStateChange', ({ isActive }) => {
       if (

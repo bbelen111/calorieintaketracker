@@ -69,7 +69,7 @@ import {
   isHeartRateTrackingEnabled,
   normalizeMaxHeartRate,
   normalizeVo2Max,
-} from '../../constants/health/heartRate.js';
+} from '../../constants/health/heartRate.ts';
 import {
   DEFAULT_CALENDAR_VIEW_TAB,
   normalizeCalendarViewTab,

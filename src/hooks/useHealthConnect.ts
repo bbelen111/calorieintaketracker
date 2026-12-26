@@ -5,7 +5,7 @@ import { isAndroid, isIOS } from '../utils/platform.js';
 import {
   HealthConnectStatus,
   getHealthSourceName,
-} from '../constants/health/healthSources.js';
+} from '../constants/health/healthSources.ts';
 import {
   aggregateQuantityBySourceDetailed,
   buildHealthConnectFallbackReadWindow,
@@ -16,9 +16,34 @@ import {
   normalizeFlightsClimbed,
   normalizeSyncedDistanceMeters,
 } from '../constants/activity/stepBurn.ts';
-import { resolveHealthAvailability } from '../services/healthBridge.js';
+import { resolveHealthAvailability } from '../services/healthBridge.ts';
+import type { PluginListenerHandle } from '@capacitor/core';
+import type {
+  AuthorizationOptions,
+  AuthorizationStatus,
+  HealthDataType,
+  ReadSamplesResult,
+} from '@capgo/capacitor-health';
+import type { HealthStatus } from '../constants/health/healthSources.ts';
+import type { ReadWindow } from '../utils/healthConnectWindow.ts';
 
-const STEP_READ_TYPES = ['steps', 'distance', 'flightsClimbed'];
+/** The step reads that may be refused without losing the steps. */
+interface OptionalAccess {
+  distance: boolean;
+  flightsClimbed: boolean;
+}
+
+interface StepReading {
+  steps: number;
+  distanceMeters: number | null;
+  flightsClimbed: number | null;
+}
+
+const STEP_READ_TYPES: HealthDataType[] = [
+  'steps',
+  'distance',
+  'flightsClimbed',
+];
 
 /**
  * The plugin's read/write scope request for the current platform.
@@ -34,12 +59,14 @@ const STEP_READ_TYPES = ['steps', 'distance', 'flightsClimbed'];
  * use. Omitting the key is safe — the plugin's Swift side defaults a missing
  * array to `[]` for both `requestAuthorization` and `checkAuthorization`.
  */
-const buildPermissionRequest = () =>
+const buildPermissionRequest = (): AuthorizationOptions =>
   isAndroid()
     ? { read: [...STEP_READ_TYPES], write: ['steps'] }
     : { read: [...STEP_READ_TYPES] };
 
-const parseAuthorizationFlags = (result) => {
+const parseAuthorizationFlags = (
+  result: AuthorizationStatus | null | undefined
+) => {
   const readAuthorized = Array.isArray(result?.readAuthorized)
     ? result.readAuthorized
     : [];
@@ -56,34 +83,21 @@ const parseAuthorizationFlags = (result) => {
  *
  * Android → Health Connect (`@capgo/capacitor-health`).
  * iOS     → HealthKit, through the same plugin. Read-only on iOS.
- *
- * @returns {{
- *   status: string,
- *   steps: number | null,
- *   distanceMeters: number | null,
- *   flightsClimbed: number | null,
- *   hasDistanceAccess: boolean,
- *   hasFlightsAccess: boolean,
- *   lastSynced: Date | null,
- *   isLoading: boolean,
- *   error: string | null,
- *   connect: () => Promise<void>,
- *   refresh: () => Promise<void>,
- *   disconnect: () => void,
- * }}
  */
 export const useHealthConnect = () => {
-  const [status, setStatus] = useState(HealthConnectStatus.UNAVAILABLE);
-  const [steps, setSteps] = useState(null);
-  const [distanceMeters, setDistanceMeters] = useState(null);
-  const [flightsClimbed, setFlightsClimbed] = useState(null);
+  const [status, setStatus] = useState<HealthStatus>(
+    HealthConnectStatus.UNAVAILABLE
+  );
+  const [steps, setSteps] = useState<number | null>(null);
+  const [distanceMeters, setDistanceMeters] = useState<number | null>(null);
+  const [flightsClimbed, setFlightsClimbed] = useState<number | null>(null);
   const [authorizedMetrics, setAuthorizedMetrics] = useState({
     distance: false,
     flightsClimbed: false,
   });
-  const [lastSynced, setLastSynced] = useState(null);
+  const [lastSynced, setLastSynced] = useState<Date | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState<string | null>(null);
 
   const isInitializedRef = useRef(false);
   const authorizedMetricsRef = useRef({
@@ -150,151 +164,165 @@ export const useHealthConnect = () => {
    * Distance and flights are strictly optional enrichments: if denied or
    * unavailable they resolve to `null` and step sync still succeeds.
    */
-  const fetchStepMetrics = useCallback(async (authFlags = null) => {
-    const stepReadWindow = buildHealthConnectStepReadWindow();
-    const fallbackReadWindow = buildHealthConnectFallbackReadWindow();
+  const fetchStepMetrics = useCallback(
+    async (
+      authFlags: OptionalAccess | null = null
+    ): Promise<StepReading | null> => {
+      const stepReadWindow = buildHealthConnectStepReadWindow();
+      const fallbackReadWindow = buildHealthConnectFallbackReadWindow();
 
-    if (!stepReadWindow) {
-      throw new Error('Failed to build Health Connect step read window');
-    }
-
-    const readMetric = async (dataType, window = null) =>
-      Health.readSamples({
-        dataType,
-        ...(window
-          ? {
-              startDate: window.startDate,
-              endDate: window.endDate,
-            }
-          : {}),
-        limit: 1000,
-        ascending: false,
-      });
-
-    const readOptionalMetrics = async (usedWindow, preferredSourceKey) => {
-      const flags = authFlags ?? authorizedMetricsRef.current;
-      let resolvedDistanceMeters = null;
-      let resolvedFlightsClimbed = null;
-
-      const tasks = [];
-      if (flags?.distance) {
-        tasks.push(
-          readMetric('distance', usedWindow)
-            .then((res) => {
-              const raw = resolveQuantityForPreferredSource(
-                res,
-                preferredSourceKey
-              );
-              resolvedDistanceMeters = normalizeSyncedDistanceMeters(raw);
-            })
-            .catch((err) => {
-              console.info(
-                '[HealthConnect] Optional distance read skipped:',
-                err?.message || err
-              );
-            })
-        );
+      if (!stepReadWindow) {
+        throw new Error('Failed to build Health Connect step read window');
       }
 
-      if (flags?.flightsClimbed) {
-        tasks.push(
-          readMetric('flightsClimbed', usedWindow)
-            .then((res) => {
-              const raw = resolveQuantityForPreferredSource(
-                res,
-                preferredSourceKey
-              );
-              resolvedFlightsClimbed = normalizeFlightsClimbed(raw);
-            })
-            .catch((err) => {
-              console.info(
-                '[HealthConnect] Optional flights read skipped:',
-                err?.message || err
-              );
-            })
-        );
-      }
+      const readMetric = async (
+        dataType: HealthDataType,
+        window: ReadWindow | null = null
+      ) =>
+        Health.readSamples({
+          dataType,
+          ...(window
+            ? {
+                startDate: window.startDate,
+                endDate: window.endDate,
+              }
+            : {}),
+          limit: 1000,
+          ascending: false,
+        });
 
-      if (tasks.length > 0) {
-        await Promise.all(tasks);
-      }
+      const readOptionalMetrics = async (
+        usedWindow: ReadWindow | null,
+        preferredSourceKey: string | null
+      ) => {
+        const flags = authFlags ?? authorizedMetricsRef.current;
+        let resolvedDistanceMeters: number | null = null;
+        let resolvedFlightsClimbed: number | null = null;
 
-      return {
-        distanceMeters: resolvedDistanceMeters,
-        flightsClimbed: resolvedFlightsClimbed,
+        const tasks: Promise<void>[] = [];
+        if (flags?.distance) {
+          tasks.push(
+            readMetric('distance', usedWindow)
+              .then((res) => {
+                const raw = resolveQuantityForPreferredSource(
+                  res,
+                  preferredSourceKey
+                );
+                resolvedDistanceMeters = normalizeSyncedDistanceMeters(raw);
+              })
+              .catch((err) => {
+                console.info(
+                  '[HealthConnect] Optional distance read skipped:',
+                  err?.message || err
+                );
+              })
+          );
+        }
+
+        if (flags?.flightsClimbed) {
+          tasks.push(
+            readMetric('flightsClimbed', usedWindow)
+              .then((res) => {
+                const raw = resolveQuantityForPreferredSource(
+                  res,
+                  preferredSourceKey
+                );
+                resolvedFlightsClimbed = normalizeFlightsClimbed(raw);
+              })
+              .catch((err) => {
+                console.info(
+                  '[HealthConnect] Optional flights read skipped:',
+                  err?.message || err
+                );
+              })
+          );
+        }
+
+        if (tasks.length > 0) {
+          await Promise.all(tasks);
+        }
+
+        return {
+          distanceMeters: resolvedDistanceMeters,
+          flightsClimbed: resolvedFlightsClimbed,
+        };
       };
-    };
 
-    const buildMetricsPayload = async (stepResult, usedWindow) => {
-      const detailed = aggregateQuantityBySourceDetailed(stepResult);
-      const optional = await readOptionalMetrics(
-        usedWindow,
-        detailed.sourceKey
-      );
-      return {
-        steps: Math.round(detailed.total),
-        distanceMeters: optional.distanceMeters,
-        flightsClimbed: optional.flightsClimbed,
+      const buildMetricsPayload = async (
+        stepResult: ReadSamplesResult,
+        usedWindow: ReadWindow | null
+      ): Promise<StepReading> => {
+        const detailed = aggregateQuantityBySourceDetailed(stepResult);
+        const optional = await readOptionalMetrics(
+          usedWindow,
+          detailed.sourceKey
+        );
+        return {
+          steps: Math.round(detailed.total),
+          distanceMeters: optional.distanceMeters,
+          flightsClimbed: optional.flightsClimbed,
+        };
       };
-    };
 
-    // Primary path: today-scoped window (local midnight -> now) so steps from
-    // previous days are never included in today's live count.
-    let primaryError = null;
-    try {
-      const result = await readMetric('steps', stepReadWindow);
-      // Group by source to prevent double counting from multiple apps (e.g. Samsung Health + Google Fit)
-      return await buildMetricsPayload(result, stepReadWindow);
-    } catch (err) {
-      primaryError = err;
-      console.warn('[HealthConnect] Today-scoped step read failed:', {
-        error: err,
-        startDate: stepReadWindow.startDate,
-        endDate: stepReadWindow.endDate,
-      });
-    }
-
-    // Degraded path: native default range (rolling 24h). Only used when the
-    // explicit today window fails; logged so overcount risk stays visible.
-    try {
-      const result = await readMetric('steps', null);
-      return await buildMetricsPayload(result, null);
-    } catch (nativeErr) {
-      console.warn('[HealthConnect] Native default step read failed:', {
-        error: nativeErr,
-      });
-    }
-
-    // Exact-midnight window-build edge case: retry with a rolling 24h fallback.
-    const shouldRetryWithFallback =
-      String(primaryError?.message ?? primaryError ?? '').includes(
-        'startTime must be before endTime'
-      ) ||
-      String(primaryError?.message ?? primaryError ?? '').includes(
-        'endDate must be greater than or equal to startDate'
-      );
-
-    if (shouldRetryWithFallback && fallbackReadWindow) {
+      // Primary path: today-scoped window (local midnight -> now) so steps from
+      // previous days are never included in today's live count.
+      let primaryError: unknown = null;
       try {
-        const fallbackResult = await readMetric('steps', fallbackReadWindow);
-        return await buildMetricsPayload(fallbackResult, fallbackReadWindow);
-      } catch {
-        console.info('[HealthConnect] Fallback step read unavailable:', {
-          startDate: fallbackReadWindow?.startDate ?? null,
-          endDate: fallbackReadWindow?.endDate ?? null,
+        const result = await readMetric('steps', stepReadWindow);
+        // Group by source to prevent double counting from multiple apps (e.g. Samsung Health + Google Fit)
+        return await buildMetricsPayload(result, stepReadWindow);
+      } catch (err) {
+        primaryError = err;
+        console.warn('[HealthConnect] Today-scoped step read failed:', {
+          error: err,
+          startDate: stepReadWindow.startDate,
+          endDate: stepReadWindow.endDate,
         });
       }
-    }
 
-    console.info(
-      '[HealthConnect] Step read unavailable; using manual or cached steps.',
-      {
-        startDate: stepReadWindow?.startDate ?? null,
-        endDate: null,
+      // Degraded path: native default range (rolling 24h). Only used when the
+      // explicit today window fails; logged so overcount risk stays visible.
+      try {
+        const result = await readMetric('steps', null);
+        return await buildMetricsPayload(result, null);
+      } catch (nativeErr) {
+        console.warn('[HealthConnect] Native default step read failed:', {
+          error: nativeErr,
+        });
       }
-    );
-    return null;
-  }, []);
+
+      // Exact-midnight window-build edge case: retry with a rolling 24h fallback.
+      const shouldRetryWithFallback =
+        String((primaryError as Error)?.message ?? primaryError ?? '').includes(
+          'startTime must be before endTime'
+        ) ||
+        String((primaryError as Error)?.message ?? primaryError ?? '').includes(
+          'endDate must be greater than or equal to startDate'
+        );
+
+      if (shouldRetryWithFallback && fallbackReadWindow) {
+        try {
+          const fallbackResult = await readMetric('steps', fallbackReadWindow);
+          return await buildMetricsPayload(fallbackResult, fallbackReadWindow);
+        } catch {
+          console.info('[HealthConnect] Fallback step read unavailable:', {
+            startDate: fallbackReadWindow?.startDate ?? null,
+            endDate: fallbackReadWindow?.endDate ?? null,
+          });
+        }
+      }
+
+      console.info(
+        '[HealthConnect] Step read unavailable; using manual or cached steps.',
+        {
+          startDate: stepReadWindow?.startDate ?? null,
+          endDate: null,
+        }
+      );
+      return null;
+    },
+    []
+  );
 
   /**
    * Initialize the hook - check availability and authorization
@@ -337,7 +365,7 @@ export const useHealthConnect = () => {
       }
     } catch (err) {
       console.error('[HealthConnect] Initialization failed:', err);
-      setError(err.message || 'Failed to initialize Health Connect');
+      setError((err as Error).message || 'Failed to initialize Health Connect');
       setStatus(HealthConnectStatus.ERROR);
     } finally {
       setIsLoading(false);
@@ -383,7 +411,10 @@ export const useHealthConnect = () => {
       }
     } catch (err) {
       console.error('[HealthConnect] Connect failed:', err);
-      setError(err.message || `Failed to connect to ${getHealthSourceName()}`);
+      setError(
+        (err as Error).message ||
+          `Failed to connect to ${getHealthSourceName()}`
+      );
       setStatus(HealthConnectStatus.ERROR);
     } finally {
       setIsLoading(false);
@@ -411,7 +442,7 @@ export const useHealthConnect = () => {
       }
     } catch (err) {
       console.error('[HealthConnect] Refresh failed:', err);
-      setError(err.message || 'Failed to refresh step data');
+      setError((err as Error).message || 'Failed to refresh step data');
     } finally {
       setIsLoading(false);
     }
@@ -497,7 +528,8 @@ export const useHealthConnect = () => {
     } catch (err) {
       console.error('[HealthConnect] Failed to write test data:', err);
       setError(
-        'Failed to write test data: ' + (err.message || 'Unknown error')
+        'Failed to write test data: ' +
+          ((err as Error).message || 'Unknown error')
       );
       return false;
     }
@@ -516,7 +548,7 @@ export const useHealthConnect = () => {
       return;
     }
 
-    let appStateListener = null;
+    let appStateListener: PluginListenerHandle | null = null;
 
     const setupListener = async () => {
       appStateListener = await App.addListener(

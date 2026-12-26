@@ -2,7 +2,7 @@
 
 > **See also:** `docs/agents/calculations.md`, `docs/agents/screens-and-cards.md`, `docs/agents/trends-and-charts.md`, `docs/agents/heart-rate.md`, `docs/agents/architecture-and-store.md`
 
-## Step Sync Integration (`hooks/useHealthConnect.js`)
+## Step Sync Integration (`hooks/useHealthConnect.ts`)
 
 Native step data sync via `@capgo/capacitor-health` on **both** native platforms: Health Connect on Android, HealthKit on iOS. The hook is gated by `isAndroid() || isIOS()` from `src/utils/platform.js` — never by an inline `Capacitor.getPlatform() === 'android'`.
 
@@ -10,7 +10,7 @@ Native step data sync via `@capgo/capacitor-health` on **both** native platforms
 
 Returns `{ status, steps, distanceMeters, flightsClimbed, hasDistanceAccess, hasFlightsAccess, lastSynced, isLoading, error, connect, refresh, disconnect, openSettings, writeTestData }`.
 
-- Status vocabulary and the brand name are canonical in `src/constants/health/healthSources.js` (`HealthConnectStatus`, `getHealthSourceName()` → `'Apple Health'` on iOS, `'Health Connect'` elsewhere). Both the hook and `LiveStepsCard` (rendered by `ActivityScreen`) read them from there — the screen used to keep an inline copy that could drift. Do not re-declare either.
+- Status vocabulary and the brand name are canonical in `src/constants/health/healthSources.ts` (`HealthConnectStatus`, `getHealthSourceName()` → `'Apple Health'` on iOS, `'Health Connect'` elsewhere). Both the hook and `LiveStepsCard` (rendered by `ActivityScreen`) read them from there — the screen used to keep an inline copy that could drift. Do not re-declare either.
 - `openSettings()` — Opens Health Connect settings on Android; on iOS it is an explicit no-op with an info log (the plugin documents the method as Android-only and Capacitor exposes no API for launching the Health app).
 - `writeTestData()` — Android-only debug helper (writes 1000 test steps). iOS is read-only, so it returns `false` without touching the plugin.
 - Step aggregation uses max-per-source strategy to prevent double counting from multiple health apps (on iOS this covers iPhone + Apple Watch).
@@ -26,7 +26,7 @@ Returns `{ status, steps, distanceMeters, flightsClimbed, hasDistanceAccess, has
 - **Authorization semantics (iOS):** HealthKit never reveals whether READ access was granted (deliberate Apple privacy design). The plugin maps `getRequestStatusForAuthorization` (`unnecessary` → authorized), so `checkAuthorization()` answers *"has the user already been asked?"* — exactly what `initialize()` needs to avoid re-prompting on every launch. A user who denied access still reads back as authorized and simply gets zero samples; that is a HealthKit limitation, not an app bug to paper over.
 - **Entitlement:** HealthKit requires `ios/App/App/App.entitlements` (`com.apple.developer.healthkit`), wired through `CODE_SIGN_ENTITLEMENTS` in both App build configs. When it is absent (e.g. an unsigned build) the plugin fails with `Missing com.apple.developer.healthkit entitlement` and the hook degrades to `UNAVAILABLE` — this path must never crash the app.
 
-Always returns `'unavailable'` on **web** (and on any native platform that owns no health store). Status constants live in `src/constants/health/healthSources.js`. Availability mapping (UNAVAILABLE vs NOT_INSTALLED) is shared with the heart-rate sync through `services/healthBridge.js` (`resolveHealthAvailability`).
+Always returns `'unavailable'` on **web** (and on any native platform that owns no health store). Status constants live in `src/constants/health/healthSources.ts`. Availability mapping (UNAVAILABLE vs NOT_INSTALLED) is shared with the heart-rate sync through `services/healthBridge.ts` (`resolveHealthAvailability`).
 
 ---
 
@@ -53,4 +53,4 @@ Every surface that shows a day's step burn or distance reads `resolveStepDetails
 ## Related Modules
 
 - `src/components/EnergyMap/common/LiveStepsCard.jsx` — Live steps card rendered by `ActivityScreen`
-- `src/constants/health/healthSources.js` — Health-store vocabulary shared by the bridge hook and the UI (`HealthConnectStatus` + `getHealthSourceName` → `"Apple Health"` / `"Health Connect"`)
+- `src/constants/health/healthSources.ts` — Health-store vocabulary shared by the bridge hook and the UI (`HealthConnectStatus` + `getHealthSourceName` → `"Apple Health"` / `"Health Connect"`)

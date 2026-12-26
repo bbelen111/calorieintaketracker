@@ -1,7 +1,7 @@
 /**
  * Unified Notification Subsystem (Layer 1 Local + Layer 2 Remote Push).
  *
- * A module singleton mirroring `services/heartRateSync.js`, exposed to React
+ * A module singleton mirroring `services/heartRateSync.ts`, exposed to React
  * via `useNotificationState()` (`useSyncExternalStore`).
  *
  * Responsibilities:
@@ -30,7 +30,7 @@ import {
   PUSH_TOPICS,
   normalizeNotificationSettings,
 } from '../constants/notifications/notificationConfig.js';
-import { isHeartRateTrackingEnabled } from '../constants/health/heartRate.js';
+import { isHeartRateTrackingEnabled } from '../constants/health/heartRate.ts';
 import {
   buildLiveHrGuardNotifications,
   buildNotificationPlan,

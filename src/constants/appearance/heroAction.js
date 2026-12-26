@@ -19,7 +19,7 @@
 // `HomeLayoutSettingsSection`); this module is plain data so storage and the
 // store can import it without pulling React in.
 
-import { isHeartRateTrackingEnabled } from '../health/heartRate.js';
+import { isHeartRateTrackingEnabled } from '../health/heartRate.ts';
 
 export const HERO_ACTION_METRICS = {
   CALORIES: 'calories',

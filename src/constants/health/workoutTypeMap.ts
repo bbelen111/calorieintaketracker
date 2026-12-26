@@ -6,7 +6,9 @@
  *
  * Deliberately unmapped (the user picks): types with no honest equivalent.
  */
-export const WORKOUT_TYPE_TO_CARDIO_TYPE = Object.freeze({
+export const WORKOUT_TYPE_TO_CARDIO_TYPE = Object.freeze<
+  Record<string, string>
+>({
   walking: 'walking_outdoor',
   running: 'road_run',
   runningTreadmill: 'treadmill_run',
@@ -52,12 +54,14 @@ export const WORKOUT_TYPE_TO_CARDIO_TYPE = Object.freeze({
 });
 
 /** Replacements when the watch marked the workout as indoor. */
-export const INDOOR_WORKOUT_CARDIO_TYPE = Object.freeze({
-  walking: 'treadmill_walk',
-  running: 'treadmill_run',
-  cycling: 'bike_stationary',
-  rowing: 'rowing',
-});
+export const INDOOR_WORKOUT_CARDIO_TYPE = Object.freeze<Record<string, string>>(
+  {
+    walking: 'treadmill_walk',
+    running: 'treadmill_run',
+    cycling: 'bike_stationary',
+    rowing: 'rowing',
+  }
+);
 
 /** Workout types that are resistance training (better logged as Training). */
 export const STRENGTH_WORKOUT_TYPES = Object.freeze(
@@ -90,7 +94,7 @@ export const STRENGTH_WORKOUT_TYPES = Object.freeze(
 );
 
 /** "highIntensityIntervalTraining" -> "High intensity interval training". */
-export const formatWorkoutTypeLabel = (workoutType) => {
+export const formatWorkoutTypeLabel = (workoutType: unknown): string => {
   const spaced = String(workoutType ?? 'other')
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .toLowerCase();

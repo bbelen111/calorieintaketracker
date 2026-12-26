@@ -14,10 +14,20 @@ import {
   resolveWorkoutCounts,
   resolveWorkoutTiming,
 } from '../utils/sessions/workoutImport.ts';
-import { readSessionHeartRate } from './heartRateHealth.js';
-import { readWorkoutDetails } from './workoutDetails.js';
+import { readSessionHeartRate } from './heartRateHealth.ts';
+import { readWorkoutDetails } from './workoutDetails.ts';
+import type { HealthDataType, HealthSample } from '@capgo/capacitor-health';
+import type { HeartRateZoneModel } from '../utils/calculations/heartRate.ts';
+import type { ReadWindow } from '../utils/healthConnectWindow.ts';
+import type {
+  HealthWorkout,
+  WorkoutImport,
+} from '../utils/sessions/workoutImport.ts';
 
-const readDaySamples = async (dataType, window) => {
+const readDaySamples = async (
+  dataType: HealthDataType,
+  window: ReadWindow | null
+): Promise<HealthSample[] | null> => {
   if (!window) {
     return null;
   }
@@ -33,14 +43,17 @@ const readDaySamples = async (dataType, window) => {
   } catch (error) {
     console.info(
       `[WorkoutImport] Optional ${dataType} read skipped:`,
-      error?.message ?? error
+      (error as Error)?.message ?? error
     );
     return null;
   }
 };
 
-/** @param {object} workout one entry of `readWorkoutsForDate` */
-export const readWorkoutImport = async (workout, { zoneModel } = {}) => {
+/** `workout` is one entry of `readWorkoutsForDate`. */
+export const readWorkoutImport = async (
+  workout: HealthWorkout,
+  { zoneModel }: { zoneModel?: HeartRateZoneModel | null } = {}
+): Promise<WorkoutImport> => {
   // Pauses first: the average heart rate must leave them out, because it is
   // priced over active time.
   const native = await readWorkoutDetails(workout.id);

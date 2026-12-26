@@ -1,7 +1,7 @@
 /**
  * Turns a workout read from the health store into a session draft (pure;
  * Node-tested in tests/utils/workoutImport.test.js). The reads live in
- * services/workoutImport.js.
+ * services/workoutImport.ts.
  *
  * An import only prefills a draft: the user reviews and saves it. A value the
  * health store did not provide stays absent, so it is never mistaken for a
@@ -11,7 +11,7 @@ import {
   INDOOR_WORKOUT_CARDIO_TYPE,
   STRENGTH_WORKOUT_TYPES,
   WORKOUT_TYPE_TO_CARDIO_TYPE,
-} from '../../constants/health/workoutTypeMap.js';
+} from '../../constants/health/workoutTypeMap.ts';
 import {
   applyHeartRateSummary,
   clearHeartRateFields,

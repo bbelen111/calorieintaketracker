@@ -6,7 +6,7 @@ import {
   SESSION_HEART_RATE_MAX_BPM,
   SESSION_HEART_RATE_MIN_BPM,
   normalizeSessionHeartRate,
-} from '../../src/constants/health/heartRate.js';
+} from '../../src/constants/health/heartRate.ts';
 import {
   calculateCalorieBreakdown,
   calculateCardioCalories,

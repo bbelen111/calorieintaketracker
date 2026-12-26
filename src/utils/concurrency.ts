@@ -7,12 +7,16 @@
  * service boundary in a way that would create a module cycle.
  */
 
-export const mapWithConcurrencyLimit = async (items, limit, mapper) => {
+export const mapWithConcurrencyLimit = async <Item, Result>(
+  items: Item[] | null | undefined,
+  limit: number,
+  mapper: (item: Item, index: number) => Result | Promise<Result>
+): Promise<Result[]> => {
   const safeItems = Array.isArray(items) ? items : [];
 
   const normalizedLimit = Math.max(1, Math.floor(Number(limit) || 1));
 
-  const results = new Array(safeItems.length);
+  const results = new Array<Result>(safeItems.length);
 
   let cursor = 0;
 

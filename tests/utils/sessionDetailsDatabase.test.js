@@ -31,7 +31,7 @@ const {
   pruneSessionDetails,
   replaceAllSessionDetails,
   saveSessionDetails,
-} = await import('../../src/utils/data/sessionDetailsDatabase.js');
+} = await import('../../src/utils/data/sessionDetailsDatabase.ts');
 const { didHistoryLoad, getDefaultEnergyMapData, loadEnergyMapData } =
   await import('../../src/utils/data/storage.ts');
 const { buildFullExportPayload, parseFullExportText } =

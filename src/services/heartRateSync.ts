@@ -4,7 +4,7 @@
  * A module singleton (not hook state) so any surface — Settings, the Insights
  * card, the HR tracker, the cardio/training forms — can read the connection
  * status (`useHeartRateSyncState`) and trigger connect/refresh without
- * threading props through the orchestrator. `hooks/useHeartRateSync.js`
+ * threading props through the orchestrator. `hooks/useHeartRateSync.ts`
  * drives the lifecycle (initialize after hydration, refresh on foreground).
  *
  * Sync rules:
@@ -22,24 +22,38 @@ import { useSyncExternalStore } from 'react';
 import {
   HealthConnectStatus,
   getHealthSourceName,
-} from '../constants/health/healthSources.js';
+} from '../constants/health/healthSources.ts';
 import {
   checkHealthReadTypes,
   requestHealthReadTypes,
   resolveHealthAvailability,
-} from './healthBridge.js';
+} from './healthBridge.ts';
 import {
   HEART_RATE_READ_TYPES,
   readDailyHeartRate,
   readVo2MaxReadings,
   readWorkoutsForDate,
-} from './heartRateHealth.js';
+} from './heartRateHealth.ts';
 import { notifyUnimportedHealthWorkouts } from './notifications.js';
-import { mapWithConcurrencyLimit } from '../utils/concurrency.js';
+import { mapWithConcurrencyLimit } from '../utils/concurrency.ts';
 import { toLocalDateKey } from '../utils/healthConnectWindow.ts';
 import { isIOS } from '../utils/platform.js';
 import { useEnergyMapStore } from '../store/useEnergyMapStore.ts';
-import { isHeartRateTrackingEnabled } from '../constants/health/heartRate.js';
+import { isHeartRateTrackingEnabled } from '../constants/health/heartRate.ts';
+import type { HealthDataType } from '@capgo/capacitor-health';
+import type { HealthStatus } from '../constants/health/healthSources.ts';
+import type { HeartRateEntry } from '../types/measurements.ts';
+import type { DateKey } from '../types/primitives.ts';
+import type { TimeWindow } from '../types/sessions.ts';
+import type { UserDataInput } from '../types/userData.ts';
+
+export interface HeartRateSyncState {
+  status: HealthStatus;
+  isLoading: boolean;
+  error: string | null;
+  lastSynced: Date | null;
+  grantedTypes: HealthDataType[];
+}
 
 export const HEART_RATE_BACKFILL_DAYS_ANDROID = 30;
 export const HEART_RATE_BACKFILL_DAYS_IOS = 90;
@@ -47,7 +61,7 @@ export const HEART_RATE_ROUTINE_SYNC_DAYS = 2;
 const VO2_MAX_LOOKBACK_DAYS = 180;
 const READ_CONCURRENCY = 3;
 
-const INITIAL_STATE = Object.freeze({
+const INITIAL_STATE: Readonly<HeartRateSyncState> = Object.freeze({
   status: HealthConnectStatus.UNAVAILABLE,
   isLoading: false,
   error: null,
@@ -55,17 +69,17 @@ const INITIAL_STATE = Object.freeze({
   grantedTypes: [],
 });
 
-let state = INITIAL_STATE;
-const listeners = new Set();
+let state: HeartRateSyncState = INITIAL_STATE;
+const listeners = new Set<() => void>();
 
-const setState = (patch) => {
+const setState = (patch: Partial<HeartRateSyncState>) => {
   state = { ...state, ...patch };
   listeners.forEach((listener) => listener());
 };
 
 export const getHeartRateSyncState = () => state;
 
-export const subscribeHeartRateSync = (listener) => {
+export const subscribeHeartRateSync = (listener: () => void) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
 };
@@ -89,21 +103,24 @@ export const resetHeartRateSyncState = () => {
 const isTrackingEnabled = () =>
   isHeartRateTrackingEnabled(useEnergyMapStore.getState().userData);
 
-const setSyncEnabled = (enabled) => {
+const setSyncEnabled = (enabled: boolean) => {
   const store = useEnergyMapStore.getState();
   if (Boolean(store.userData?.heartRateSyncEnabled) !== enabled) {
     store.handleUserDataChange('heartRateSyncEnabled', enabled);
   }
 };
 
-const shiftLocalDateKey = (dateKey, days) => {
+const shiftLocalDateKey = (dateKey: DateKey, days: number): DateKey => {
   const [year, month, day] = dateKey.split('-').map(Number);
-  return toLocalDateKey(new Date(year, month - 1, day + days));
+  return toLocalDateKey(new Date(year, month - 1, day + days))!;
 };
 
 /** `count` local date keys ending at `endDateKey` (oldest first). */
-export const buildSyncDateKeys = (endDateKey, count) => {
-  const keys = [];
+export const buildSyncDateKeys = (
+  endDateKey: DateKey,
+  count: number
+): DateKey[] => {
+  const keys: DateKey[] = [];
   for (let offset = count - 1; offset >= 0; offset -= 1) {
     keys.push(shiftLocalDateKey(endDateKey, -offset));
   }
@@ -127,8 +144,8 @@ const hasSyncedHistory = () => {
  * (advisory NEAT suggestion) leaves exercise out: sessions are priced by
  * their own formulas.
  */
-export const buildSessionIntervalsByDate = (userData) => {
-  const byDate = new Map();
+export const buildSessionIntervalsByDate = (userData: UserDataInput) => {
+  const byDate = new Map<DateKey, TimeWindow[]>();
   [
     ...(userData?.cardioSessions ?? []),
     ...(userData?.trainingSessions ?? []),
@@ -142,27 +159,25 @@ export const buildSessionIntervalsByDate = (userData) => {
     ) {
       return;
     }
-    const dateKey = toLocalDateKey(startMs);
+    const dateKey = toLocalDateKey(startMs)!;
     if (!byDate.has(dateKey)) {
       byDate.set(dateKey, []);
     }
-    byDate.get(dateKey).push({ startMs, endMs });
+    byDate.get(dateKey)!.push({ startMs, endMs });
   });
   return byDate;
 };
 
-let syncPromise = null;
+let syncPromise: Promise<DateKey[] | null> | null = null;
 
 /**
  * Reads the window and merges it into the store. Returns the dates whose
  * entries changed, or `null` when not connected / the read failed.
- *
- * @param {{ backfill?: boolean, now?: Date }} [options]
  */
 export const runHeartRateSync = ({
   backfill = false,
   now = new Date(),
-} = {}) => {
+}: { backfill?: boolean; now?: Date } = {}): Promise<DateKey[] | null> => {
   if (state.status !== HealthConnectStatus.CONNECTED) {
     return Promise.resolve(null);
   }
@@ -173,7 +188,7 @@ export const runHeartRateSync = ({
   syncPromise = (async () => {
     setState({ isLoading: true, error: null });
     try {
-      const todayKey = toLocalDateKey(now);
+      const todayKey = toLocalDateKey(now)!;
       const days = backfill
         ? isIOS()
           ? HEART_RATE_BACKFILL_DAYS_IOS
@@ -182,7 +197,8 @@ export const runHeartRateSync = ({
       const granted = state.grantedTypes;
       // iOS cannot report a READ grant (a denial reads as "asked"); asking is
       // the best signal available, so iOS reads every type it asked for.
-      const canRead = (type) => isIOS() || granted.includes(type);
+      const canRead = (type: HealthDataType) =>
+        isIOS() || granted.includes(type);
       const sessionIntervalsByDate = buildSessionIntervalsByDate(
         useEnergyMapStore.getState().userData
       );
@@ -197,7 +213,7 @@ export const runHeartRateSync = ({
             sessionIntervals: sessionIntervalsByDate.get(dateKey) ?? [],
           })
       );
-      const entriesByDate = new Map();
+      const entriesByDate = new Map<DateKey, Partial<HeartRateEntry>>();
       dailyReadings.filter(Boolean).forEach((entry) => {
         entriesByDate.set(entry.date, { ...entry });
       });
@@ -322,7 +338,7 @@ export const connectHeartRateSync = async () => {
   }
 
   setState({ status: HealthConnectStatus.CONNECTING, error: null });
-  let granted;
+  let granted: HealthDataType[];
   try {
     granted = await requestHealthReadTypes([...HEART_RATE_READ_TYPES]);
   } catch (error) {

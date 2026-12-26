@@ -1,4 +1,4 @@
-import { normalizeSessionHeartRate } from '../../constants/health/heartRate.js';
+import { normalizeSessionHeartRate } from '../../constants/health/heartRate.ts';
 import {
   clearHeartRateFields,
   sanitizeSessionHeartRateDetails,

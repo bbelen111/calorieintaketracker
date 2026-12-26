@@ -24,28 +24,57 @@ import {
   computeWakingHeartRate,
   estimateRestingHrFromHourly,
   selectPrimaryHeartRateSource,
-} from '../utils/calculations/heartRate.js';
+} from '../utils/calculations/heartRate.ts';
 import {
   normalizeDailyHeartRate,
   normalizeRestingHeartRate,
   normalizeVo2Max,
-} from '../constants/health/heartRate.js';
+} from '../constants/health/heartRate.ts';
+import type {
+  AggregatedSample,
+  AggregationType,
+  HealthDataType,
+  HealthSample,
+  QueryAggregatedOptions,
+  QueryOptions,
+  WorkoutEvent,
+} from '@capgo/capacitor-health';
+import type { HeartRateEntry } from '../types/measurements.ts';
+import type { DateKey } from '../types/primitives.ts';
+import type { TimeWindow } from '../types/sessions.ts';
+import type {
+  HeartRateSampleSource,
+  HeartRateZoneModel,
+  SessionHeartRateSummary,
+} from '../utils/calculations/heartRate.ts';
+import type { HealthWorkout } from '../utils/sessions/workoutImport.ts';
+
+export type DailyHeartRate = Omit<HeartRateEntry, 'vo2Max' | 'updatedAt'>;
+
+export interface SessionHeartRateRead {
+  summary: SessionHeartRateSummary;
+  samples: HealthSample[];
+  source: Omit<HeartRateSampleSource, 'samples'>;
+}
 
 /** Health read types the heart-rate features ask for (read-only). */
-export const HEART_RATE_READ_TYPES = Object.freeze([
+export const HEART_RATE_READ_TYPES: readonly HealthDataType[] = Object.freeze([
   'heartRate',
   'restingHeartRate',
   'vo2Max',
   'workouts',
 ]);
 
-const warn = (message, error) =>
-  console.warn(`[HeartRate] ${message}:`, error?.message ?? error);
+const warn = (message: string, error: unknown) =>
+  console.warn(`[HeartRate] ${message}:`, (error as Error)?.message ?? error);
 
-const toSamples = (result) =>
-  Array.isArray(result?.samples) ? result.samples : [];
+const toSamples = <Sample>(
+  result: { samples?: Sample[] } | null | undefined
+): Sample[] => (Array.isArray(result?.samples) ? result.samples : []);
 
-const readAggregated = async (options) => {
+const readAggregated = async (
+  options: QueryAggregatedOptions
+): Promise<AggregatedSample[] | null> => {
   try {
     return toSamples(await Health.queryAggregated(options));
   } catch (error) {
@@ -54,7 +83,9 @@ const readAggregated = async (options) => {
   }
 };
 
-const readSamples = async (options) => {
+const readSamples = async (
+  options: QueryOptions
+): Promise<HealthSample[] | null> => {
   try {
     return toSamples(await Health.readSamples(options));
   } catch (error) {
@@ -63,19 +94,22 @@ const readSamples = async (options) => {
   }
 };
 
-const bucketValue = (bucket, key) =>
+const bucketValue = (bucket: AggregatedSample, key: AggregationType): number =>
   Number(bucket?.values?.[key] ?? (key === 'average' ? bucket?.value : NaN));
 
 /**
- * One local day's heart-rate summary.
- *
- * @param {string} dateKey - `YYYY-MM-DD`
- * @param {{ canReadResting?: boolean, now?: Date, sessionIntervals?: Array<{ startMs, endMs }> }} [options]
- *   `sessionIntervals`: the day's logged sessions, left out of the waking HR
- * @returns {Promise<null | { date, avgHr, minHr, maxHr, wakingAvgHr, restingHr, restingHrMethod }>}
- *   `null` when the day has not started or every read failed.
+ * One local day's heart-rate summary, or `null` when the day has not started or
+ * every read failed. `sessionIntervals` are the day's logged sessions, left out
+ * of the waking HR.
  */
-export const readDailyHeartRate = async (dateKey, options = {}) => {
+export const readDailyHeartRate = async (
+  dateKey: DateKey,
+  options: {
+    canReadResting?: boolean;
+    now?: Date;
+    sessionIntervals?: TimeWindow[];
+  } = {}
+): Promise<DailyHeartRate | null> => {
   const { canReadResting = true, now = new Date() } = options;
   const window = buildLocalDayReadWindow(dateKey, now);
   if (!window) {
@@ -114,7 +148,7 @@ export const readDailyHeartRate = async (dateKey, options = {}) => {
   }
 
   let restingHr = null;
-  let restingHrMethod = null;
+  let restingHrMethod: DailyHeartRate['restingHrMethod'] = null;
   if (canReadResting) {
     const restingSamples = await readSamples({
       dataType: 'restingHeartRate',
@@ -178,9 +212,13 @@ export const readDailyHeartRate = async (dateKey, options = {}) => {
 
 /**
  * VO2 max readings (newest first) between two instants, one per local day.
- * @returns {Promise<Array<{ date: string, vo2Max: number }>>}
  */
-export const readVo2MaxReadings = async ({ startDate, endDate }) => {
+export const readVo2MaxReadings = async ({
+  startDate,
+  endDate,
+}: Record<'startDate' | 'endDate', Date | string | number>): Promise<
+  { date: DateKey; vo2Max: number }[]
+> => {
   const samples = await readSamples({
     dataType: 'vo2Max',
     startDate: new Date(startDate).toISOString(),
@@ -188,7 +226,7 @@ export const readVo2MaxReadings = async ({ startDate, endDate }) => {
     limit: 60,
     ascending: false,
   });
-  const byDate = new Map();
+  const byDate = new Map<DateKey, number>();
   (samples ?? []).forEach((sample) => {
     const date = toLocalDateKey(sample?.startDate ?? sample?.endDate);
     const vo2Max = normalizeVo2Max(sample?.value);
@@ -202,10 +240,7 @@ export const readVo2MaxReadings = async ({ startDate, endDate }) => {
 /**
  * HR summary for a session window from raw wearable samples (one source,
  * time-weighted; see computeTimeWeightedHeartRate).
- *
- * @param {{ start, end, preferredSourceId?, zoneModel?, excludeIntervals? }} params -
- *   start/end as ms/Date/ISO; `excludeIntervals` are pauses to leave out
- * @returns {Promise<null | { summary, samples, source: { sourceId, sourceName, deviceType } }>}
+ * `excludeIntervals` are pauses to leave out.
  */
 export const readSessionHeartRate = async ({
   start,
@@ -213,7 +248,13 @@ export const readSessionHeartRate = async ({
   preferredSourceId,
   zoneModel,
   excludeIntervals,
-}) => {
+}: {
+  start: Date | string | number;
+  end: Date | string | number;
+  preferredSourceId?: string | null;
+  zoneModel?: HeartRateZoneModel | null;
+  excludeIntervals?: TimeWindow[] | null;
+}): Promise<SessionHeartRateRead | null> => {
   const startDate = new Date(start);
   const endDate = new Date(end);
   if (
@@ -258,14 +299,16 @@ export const readSessionHeartRate = async ({
   };
 };
 
-const toLaps = (events) =>
+const toLaps = (
+  events: WorkoutEvent[] | undefined
+): NonNullable<HealthWorkout['laps']> =>
   (events ?? [])
-    .filter((event) => event?.type === 'lap' && event.durationSeconds > 0)
+    .filter((event) => event?.type === 'lap' && event.durationSeconds! > 0)
     .map(({ date, durationSeconds, distanceMeters }) => {
       const startMs = Date.parse(date);
       return {
         startMs,
-        endMs: startMs + durationSeconds * 1000,
+        endMs: startMs + durationSeconds! * 1000,
         distanceMeters,
       };
     });
@@ -274,9 +317,11 @@ const toLaps = (events) =>
  * Workouts recorded on a local day, oldest first.
  * `durationSeconds` is the platform's own figure (HealthKit leaves pauses out,
  * Health Connect does not). `title`, `isIndoor` and `laps` only come from iOS.
- * @returns {Promise<Array<{ id, workoutType, startMs, endMs, durationSeconds, durationMinutes, distanceMeters, totalEnergyBurned, sourceName, sourceId, title, isIndoor, laps }> | null>}
  */
-export const readWorkoutsForDate = async (dateKey, now = new Date()) => {
+export const readWorkoutsForDate = async (
+  dateKey: DateKey,
+  now = new Date()
+): Promise<HealthWorkout[] | null> => {
   const window = buildLocalDayReadWindow(dateKey, now);
   if (!window) {
     return [];

@@ -15,6 +15,23 @@
  * sensor glitch, not a measurement.
  */
 
+import type { RestingHrMethod } from '../../types/measurements.ts';
+import type { HeartRateSource } from '../../types/sessions.ts';
+import type { UserDataInput } from '../../types/userData.ts';
+
+export type HeartRateZoneKey = 'z1' | 'z2' | 'z3' | 'z4' | 'z5';
+
+export interface HeartRateZoneDefinition {
+  key: HeartRateZoneKey;
+  index: number;
+  label: string;
+  name: string;
+  /** Bounds as fractions, 0..1. */
+  lower: number;
+  upper: number;
+  accent: string;
+}
+
 /**
  * The master "Heart rate" switch (Settings -> Profile & Health). Only an
  * explicit `false` turns it off, so profiles saved before it existed keep
@@ -23,11 +40,8 @@
  * It decides what is SHOWN and whether the watch is READ. It is deliberately
  * not a calculation input: saved readings are kept and sessions logged with a
  * heart rate keep their numbers.
- *
- * @param {object} [userData]
- * @returns {boolean}
  */
-export const isHeartRateTrackingEnabled = (userData) =>
+export const isHeartRateTrackingEnabled = (userData?: UserDataInput): boolean =>
   userData?.heartRateTrackingEnabled !== false;
 
 /** Average heart rate of an exercise session, in bpm. */
@@ -58,7 +72,11 @@ export const DAILY_HEART_RATE_MAX_BPM = 240;
 export const VO2_MAX_MIN = 15;
 export const VO2_MAX_MAX = 90;
 
-const normalizeWholeInRange = (value, min, max) => {
+const normalizeWholeInRange = (
+  value: unknown,
+  min: number,
+  max: number
+): number | null => {
   if (value === null || value === undefined || value === '') {
     return null;
   }
@@ -75,39 +93,37 @@ const normalizeWholeInRange = (value, min, max) => {
 
 /**
  * Normalizes a session average heart rate.
- *
- * @param {unknown} value - Raw value (number, numeric string, '' or nullish)
- * @returns {number|null} Whole bpm inside the session bounds, or `null`.
+ * Whole bpm inside the session bounds, or `null`.
  */
-export const normalizeSessionHeartRate = (value) =>
+export const normalizeSessionHeartRate = (value: unknown): number | null =>
   normalizeWholeInRange(
     value,
     SESSION_HEART_RATE_MIN_BPM,
     SESSION_HEART_RATE_MAX_BPM
   );
 
-/** @returns {number|null} Whole bpm inside the resting bounds, or `null`. */
-export const normalizeRestingHeartRate = (value) =>
+/** Whole bpm inside the resting bounds, or `null`. */
+export const normalizeRestingHeartRate = (value: unknown): number | null =>
   normalizeWholeInRange(
     value,
     RESTING_HEART_RATE_MIN_BPM,
     RESTING_HEART_RATE_MAX_BPM
   );
 
-/** @returns {number|null} Whole bpm inside the max-HR bounds, or `null`. */
-export const normalizeMaxHeartRate = (value) =>
+/** Whole bpm inside the max-HR bounds, or `null`. */
+export const normalizeMaxHeartRate = (value: unknown): number | null =>
   normalizeWholeInRange(value, MAX_HEART_RATE_MIN_BPM, MAX_HEART_RATE_MAX_BPM);
 
-/** @returns {number|null} Whole bpm inside the daily-reading bounds, or `null`. */
-export const normalizeDailyHeartRate = (value) =>
+/** Whole bpm inside the daily-reading bounds, or `null`. */
+export const normalizeDailyHeartRate = (value: unknown): number | null =>
   normalizeWholeInRange(
     value,
     DAILY_HEART_RATE_MIN_BPM,
     DAILY_HEART_RATE_MAX_BPM
   );
 
-/** @returns {number|null} VO2 max rounded to 1 decimal inside bounds, or `null`. */
-export const normalizeVo2Max = (value) => {
+/** VO2 max rounded to 1 decimal inside bounds, or `null`. */
+export const normalizeVo2Max = (value: unknown): number | null => {
   if (value === null || value === undefined || value === '') {
     return null;
   }
@@ -131,70 +147,74 @@ export const normalizeVo2Max = (value) => {
  *   wearable writes no resting-HR record. Reads high versus `device`, so it is
  *   never mixed into the same trend as device/manual readings.
  */
-export const RESTING_HR_METHODS = Object.freeze([
+export const RESTING_HR_METHODS: readonly RestingHrMethod[] = Object.freeze([
   'device',
   'manual',
   'estimated',
 ]);
 
 /** Device and manual readings are both real measurements and may share a trend. */
-export const MEASURED_RESTING_HR_METHODS = Object.freeze(['device', 'manual']);
+export const MEASURED_RESTING_HR_METHODS: readonly RestingHrMethod[] =
+  Object.freeze(['device', 'manual']);
 
 /**
  * Five-zone model. Bounds are fractions of heart-rate reserve (Karvonen) when
  * the user has personal zones (a resting baseline), otherwise of max HR.
  * `accent` is a semantic accent token name (never a raw colour).
  */
-export const HEART_RATE_ZONES = Object.freeze([
-  {
-    key: 'z1',
-    index: 1,
-    label: 'Zone 1',
-    name: 'Very light',
-    lower: 0.5,
-    upper: 0.6,
-    accent: 'accent-slate',
-  },
-  {
-    key: 'z2',
-    index: 2,
-    label: 'Zone 2',
-    name: 'Light',
-    lower: 0.6,
-    upper: 0.7,
-    accent: 'accent-blue',
-  },
-  {
-    key: 'z3',
-    index: 3,
-    label: 'Zone 3',
-    name: 'Moderate',
-    lower: 0.7,
-    upper: 0.8,
-    accent: 'accent-green',
-  },
-  {
-    key: 'z4',
-    index: 4,
-    label: 'Zone 4',
-    name: 'Hard',
-    lower: 0.8,
-    upper: 0.9,
-    accent: 'accent-amber',
-  },
-  {
-    key: 'z5',
-    index: 5,
-    label: 'Zone 5',
-    name: 'Maximum',
-    lower: 0.9,
-    upper: 1.0,
-    accent: 'accent-red',
-  },
-]);
+export const HEART_RATE_ZONES: readonly HeartRateZoneDefinition[] =
+  Object.freeze([
+    {
+      key: 'z1',
+      index: 1,
+      label: 'Zone 1',
+      name: 'Very light',
+      lower: 0.5,
+      upper: 0.6,
+      accent: 'accent-slate',
+    },
+    {
+      key: 'z2',
+      index: 2,
+      label: 'Zone 2',
+      name: 'Light',
+      lower: 0.6,
+      upper: 0.7,
+      accent: 'accent-blue',
+    },
+    {
+      key: 'z3',
+      index: 3,
+      label: 'Zone 3',
+      name: 'Moderate',
+      lower: 0.7,
+      upper: 0.8,
+      accent: 'accent-green',
+    },
+    {
+      key: 'z4',
+      index: 4,
+      label: 'Zone 4',
+      name: 'Hard',
+      lower: 0.8,
+      upper: 0.9,
+      accent: 'accent-amber',
+    },
+    {
+      key: 'z5',
+      index: 5,
+      label: 'Zone 5',
+      name: 'Maximum',
+      lower: 0.9,
+      upper: 1.0,
+      accent: 'accent-red',
+    },
+  ]);
 
 /** Text / background utility classes per zone accent (static strings for Tailwind). */
-export const HEART_RATE_ZONE_CLASSES = Object.freeze({
+export const HEART_RATE_ZONE_CLASSES: Readonly<
+  Record<HeartRateZoneKey, { text: string; bg: string; soft: string }>
+> = Object.freeze({
   z1: {
     text: 'text-accent-slate',
     bg: 'bg-accent-slate',
@@ -223,8 +243,5 @@ export const HEART_RATE_ZONE_CLASSES = Object.freeze({
 });
 
 /** Where a session's heart rate came from. */
-export const SESSION_HEART_RATE_SOURCES = Object.freeze([
-  'manual',
-  'healthConnect',
-  'ble',
-]);
+export const SESSION_HEART_RATE_SOURCES: readonly HeartRateSource[] =
+  Object.freeze(['manual', 'healthConnect', 'ble']);

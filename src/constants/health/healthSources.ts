@@ -2,7 +2,7 @@
  * Health-store vocabulary shared by the bridge hook and the UI.
  *
  * This module is deliberately leaf-level (it imports only the platform helper),
- * so `hooks/useHealthConnect.js` and
+ * so `hooks/useHealthConnect.ts` and
  * `components/EnergyMap/screens/CalorieMapScreen.jsx` can both consume it with no
  * possibility of a circular import — which is the reason the screen used to keep
  * its own inline copy of the status constants (a copy that could silently drift
@@ -18,8 +18,6 @@ import { isIOS } from '../../utils/platform.js';
  * is the single "no usable health store here" state on iOS (where the user
  * cannot install one); `NOT_INSTALLED` only ever comes from Android, where
  * Health Connect is a separate Play Store app.
- *
- * @type {Object}
  */
 export const HealthConnectStatus = {
   UNAVAILABLE: 'unavailable', // No health store on this platform (web, iPad, old Android)
@@ -28,12 +26,14 @@ export const HealthConnectStatus = {
   CONNECTING: 'connecting', // Requesting permissions
   CONNECTED: 'connected', // Authorized and ready
   ERROR: 'error', // An error occurred
-};
+} as const;
+export type HealthStatus =
+  (typeof HealthConnectStatus)[keyof typeof HealthConnectStatus];
 
 /**
  * User-facing name of the on-device health store for the current platform.
  * Resolved lazily so specs can drive both branches and so the label can never be
  * frozen before the native bridge boots.
  */
-export const getHealthSourceName = () =>
+export const getHealthSourceName = (): string =>
   isIOS() ? 'Apple Health' : 'Health Connect';

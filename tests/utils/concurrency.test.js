@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { mapWithConcurrencyLimit } from '../../src/utils/concurrency.js';
+import { mapWithConcurrencyLimit } from '../../src/utils/concurrency.ts';
 
 test('mapWithConcurrencyLimit preserves input order regardless of completion order', async () => {
   const results = await mapWithConcurrencyLimit(

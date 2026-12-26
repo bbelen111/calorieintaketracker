@@ -348,7 +348,7 @@ src/
 │   ├─ useAnimatedModal.ts         # Modal lifecycle (isOpen/isClosing/requestClose)
 │   ├─ useHardwareBackButton.js    # Android back handling (home-first + double-exit; no-op on iOS)
 │   ├─ useSwipeableScreens.js      # 5-screen looping carousel (edge peek, compositor settles)
-│   ├─ useHealthConnect.js         # Step sync (Health Connect on Android, read-only HealthKit on iOS)
+│   ├─ useHealthConnect.ts         # Step sync (Health Connect on Android, read-only HealthKit on iOS)
 │   ├─ useFirstFit.js              # First child layout that fits its frame (GoalPlanCard, burn legend)
 │   ├─ useContentRefresh.js        # Subtle refresh cue for always-mounted dual panels
 │   └─ useNetworkStatus.js         # Online/offline detection
@@ -573,7 +573,7 @@ What actually differs, and where each difference is owned:
 | Keyboard resize/scroll | handled natively | `setResizeMode` / `setScroll` are iOS-only APIs | `main.jsx` |
 | Context-menu suppression | suppresses the broken WebView menu | **not** applied — it would remove the long-press callout/copy-paste in inputs | `main.jsx` |
 | Hardware back button | modal → Home → double-press to exit | the `backButton` event does not exist; nothing is registered | `hooks/useHardwareBackButton.js` |
-| Step sync | Health Connect (read; write scope only for the debug test helper) | HealthKit (read-only) | `hooks/useHealthConnect.js` |
+| Step sync | Health Connect (read; write scope only for the debug test helper) | HealthKit (read-only) | `hooks/useHealthConnect.ts` |
 | File export | Full export → public Documents folder (or share sheet); phase export → share sheet | Share sheet only | `services/fileShare.js` |
 
 **Rule:** new platform branches must consume the helpers and only call APIs the platform actually owns. Gating beats `try`/`catch` here — an `await` that always rejects is a silent failure on every launch rather than a bug anybody notices.
@@ -759,7 +759,7 @@ const health = useHealthConnect();
 - Samples are deduped **max-per-source** (iPhone + Apple Watch, or Samsung Health + Google Fit, both record the same walk — summing them would double count).
 - iOS is **read-only**: no `NSHealthUpdateUsageDescription`, no write scope, and `writeTestData` / `openSettings` are Android-only.
 - HealthKit is the one place the two APIs genuinely disagree: it never reveals whether **read** access was granted. The plugin maps `getRequestStatusForAuthorization`, so `checkAuthorization` answers *"has the user already been asked?"* — which is what `initialize()` needs to avoid re-prompting on every launch. A user who denied access still reads back as authorized and simply gets zero samples; that is a HealthKit limitation, not an app bug.
-- Status vocabulary and the brand name live in `src/constants/health/healthSources.js` (`HealthConnectStatus`, `getHealthSourceName()` → "Health Connect" / "Apple Health"), shared by the hook and the screen so the copy cannot drift.
+- Status vocabulary and the brand name live in `src/constants/health/healthSources.ts` (`HealthConnectStatus`, `getHealthSourceName()` → "Health Connect" / "Apple Health"), shared by the hook and the screen so the copy cannot drift.
 
 ### File Delivery (Export)
 

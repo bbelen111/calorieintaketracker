@@ -3,7 +3,7 @@ import {
   getNutritionTotalsForDate,
 } from './phases/phases.ts';
 import { getTodayDateKey } from './data/dateKeys.ts';
-import { loadAllSessionDetails } from './data/sessionDetailsDatabase.js';
+import { loadAllSessionDetails } from './data/sessionDetailsDatabase.ts';
 import { sortHeartRateEntries } from './measurements/heartRate.ts';
 import { saveTextFile, saveTextFileToDevice } from '../services/fileShare.js';
 import {

@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { goals } from '../constants/goals/goals';
 import { isGoalKey } from '../constants/goals/goalDefinitions';
-import { HealthConnectStatus } from '../constants/health/healthSources.js';
+import { HealthConnectStatus } from '../constants/health/healthSources.ts';
 import {
   STEP_SOURCES,
   calculateStepAverages,

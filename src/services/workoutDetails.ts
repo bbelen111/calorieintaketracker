@@ -8,27 +8,42 @@
  */
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { isNative } from '../utils/platform.js';
+import type { TelemetrySample, TimeWindow } from '../types/sessions.ts';
+import type { HealthWorkoutDetails } from '../utils/sessions/workoutImport.ts';
+
+/** What native code answers; every part is checked before use. */
+type NativeWorkoutDetails = {
+  [Part in keyof HealthWorkoutDetails]?: unknown;
+};
+
+interface WorkoutDetailsPlugin {
+  readWorkout: (options: {
+    workoutId: string;
+  }) => Promise<NativeWorkoutDetails>;
+}
 
 const PLUGIN_NAME = 'WorkoutDetails';
 
-let plugin = null;
-const getPlugin = () => {
+let plugin: WorkoutDetailsPlugin | null = null;
+const getPlugin = (): WorkoutDetailsPlugin | null => {
   if (!isNative() || !Capacitor.isPluginAvailable(PLUGIN_NAME)) {
     return null;
   }
-  plugin ??= registerPlugin(PLUGIN_NAME);
+  plugin ??= registerPlugin<WorkoutDetailsPlugin>(PLUGIN_NAME);
   return plugin;
 };
 
-const toList = (value) => (Array.isArray(value) ? value : []);
+const toList = <Item>(value: unknown): Item[] =>
+  Array.isArray(value) ? (value as Item[]) : [];
 
-const toText = (value) =>
+const toText = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() ? value.trim() : null;
 
-const toNumber = (value) => (Number.isFinite(value) ? value : null);
+const toNumber = (value: unknown): number | null =>
+  Number.isFinite(value) ? value : null;
 
-const toIntervals = (value) =>
-  toList(value).filter(
+const toIntervals = (value: unknown): TimeWindow[] =>
+  toList<TimeWindow>(value).filter(
     (item) =>
       Number.isFinite(item?.startMs) &&
       Number.isFinite(item?.endMs) &&
@@ -36,25 +51,26 @@ const toIntervals = (value) =>
   );
 
 /** `[timeMs, value]` pairs. */
-const toSeries = (value) =>
-  toList(value).filter(
+const toSeries = (value: unknown): TelemetrySample[] =>
+  toList<TelemetrySample>(value).filter(
     (item) => Number.isFinite(item?.[0]) && Number.isFinite(item?.[1])
   );
 
 /**
  * May show the permission sheet (once) and, on Android, Health Connect's own
  * route consent for this workout.
- *
- * @param {string} workoutId the platform id from `readWorkoutsForDate`
+ * `workoutId` is the platform id from `readWorkoutsForDate`.
  */
-export const readWorkoutDetails = async (workoutId) => {
-  let result = null;
+export const readWorkoutDetails = async (
+  workoutId: string
+): Promise<HealthWorkoutDetails> => {
+  let result: NativeWorkoutDetails | null | undefined = null;
   try {
     result = await getPlugin()?.readWorkout({ workoutId });
   } catch (error) {
     console.warn(
       '[WorkoutDetails] Read failed; importing without details:',
-      error?.message ?? error
+      (error as Error)?.message ?? error
     );
   }
   return {
@@ -66,11 +82,13 @@ export const readWorkoutDetails = async (workoutId) => {
     laps: toIntervals(result?.laps),
     speed: toSeries(result?.speed),
     power: toSeries(result?.power),
-    route: toList(result?.route).map(([timeMs, lat, lng, altitude]) => ({
-      timeMs,
-      lat,
-      lng,
-      altitude,
-    })),
+    route: toList<[number, number, number, number?]>(result?.route).map(
+      ([timeMs, lat, lng, altitude]) => ({
+        timeMs,
+        lat,
+        lng,
+        altitude,
+      })
+    ),
   };
 };

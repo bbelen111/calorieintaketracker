@@ -1,7 +1,7 @@
 import {
   resolveHeartRateIntensity,
   resolveHeartRateProfile,
-} from './heartRate.js';
+} from './heartRate.ts';
 import { getSessionActiveMinutes } from '../sessions/sessionTiming.ts';
 import type { EntityId } from '../../types/primitives.ts';
 import type { Intensity, SessionDraft } from '../../types/sessions.ts';
@@ -169,10 +169,10 @@ const resolveSessionIntensity = ({
     });
     if (fromHeartRate) {
       return {
-        level: fromHeartRate.level as Intensity,
+        level: fromHeartRate.level,
         heartRate: {
           percent: fromHeartRate.percent,
-          model: fromHeartRate.model as HeartRateIntensity['model'],
+          model: fromHeartRate.model,
         },
       };
     }

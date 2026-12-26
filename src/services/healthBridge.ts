@@ -1,7 +1,7 @@
 /**
  * Shared health-store plumbing (Health Connect on Android, HealthKit on iOS)
- * for the step bridge (`hooks/useHealthConnect.js`) and the heart-rate sync
- * (`services/heartRateSync.js`), so both map availability identically.
+ * for the step bridge (`hooks/useHealthConnect.ts`) and the heart-rate sync
+ * (`services/heartRateSync.ts`), so both map availability identically.
  *
  * Platform gating goes through `utils/platform.js` (never an inline
  * `Capacitor.getPlatform()`); see `docs/agents/steps-and-targets.md` for the
@@ -9,10 +9,12 @@
  */
 import { Health } from '@capgo/capacitor-health';
 import { isAndroid, isIOS } from '../utils/platform.js';
-import { HealthConnectStatus } from '../constants/health/healthSources.js';
+import { HealthConnectStatus } from '../constants/health/healthSources.ts';
+import type { HealthDataType } from '@capgo/capacitor-health';
+import type { HealthStatus } from '../constants/health/healthSources.ts';
 
 /** True when this platform owns a health store the plugin can talk to. */
-export const isHealthPlatform = () => isAndroid() || isIOS();
+export const isHealthPlatform = (): boolean => isAndroid() || isIOS();
 
 /**
  * Resolves whether a usable health store exists.
@@ -22,11 +24,14 @@ export const isHealthPlatform = () => isAndroid() || isIOS();
  * - iOS without HealthKit (iPad / restricted) -> UNAVAILABLE (nothing to install).
  * - A throwing check -> UNAVAILABLE.
  *
- * @param {string} [logTag] - Prefix for the warning on a failed check
- * @returns {Promise<{ available: boolean, status: string | null }>} `status`
- *   is the status to show when unavailable, `null` when available.
+ * `status` is the one to show when unavailable, `null` when available. `logTag`
+ * prefixes the warning of a failed check.
  */
-export const resolveHealthAvailability = async (logTag = '[Health]') => {
+export const resolveHealthAvailability = async (
+  logTag = '[Health]'
+): Promise<
+  { available: true; status: null } | { available: false; status: HealthStatus }
+> => {
   if (!isHealthPlatform()) {
     return { available: false, status: HealthConnectStatus.UNAVAILABLE };
   }
@@ -50,9 +55,10 @@ export const resolveHealthAvailability = async (logTag = '[Health]') => {
 
 /**
  * Read types the user has (on iOS: has been asked for) access to.
- * @returns {Promise<string[]>}
  */
-export const checkHealthReadTypes = async (types) => {
+export const checkHealthReadTypes = async (
+  types: HealthDataType[]
+): Promise<HealthDataType[]> => {
   try {
     const result = await Health.checkAuthorization({ read: types });
     return Array.isArray(result?.readAuthorized) ? result.readAuthorized : [];
@@ -64,10 +70,12 @@ export const checkHealthReadTypes = async (types) => {
 
 /**
  * Asks for read access to `types` (read-only on both platforms; Health
- * Connect only shows the types not granted yet).
- * @returns {Promise<string[]>} The read types now authorized.
+ * Connect only shows the types not granted yet). Resolves to the
+ * read types now authorized.
  */
-export const requestHealthReadTypes = async (types) => {
+export const requestHealthReadTypes = async (
+  types: HealthDataType[]
+): Promise<HealthDataType[]> => {
   const result = await Health.requestAuthorization({ read: types });
   return Array.isArray(result?.readAuthorized) ? result.readAuthorized : [];
 };

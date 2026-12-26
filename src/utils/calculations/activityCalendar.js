@@ -1,5 +1,5 @@
-import { HealthConnectStatus } from '../../constants/health/healthSources.js';
-import { isHeartRateTrackingEnabled } from '../../constants/health/heartRate.js';
+import { HealthConnectStatus } from '../../constants/health/healthSources.ts';
+import { isHeartRateTrackingEnabled } from '../../constants/health/heartRate.ts';
 import {
   formatDateKeyUtc,
   getTodayDateKey,
@@ -17,7 +17,7 @@ import {
   getHeartRateZone,
   resolveHeartRateProfile,
   resolveHeartRateZones,
-} from './heartRate.js';
+} from './heartRate.ts';
 import { resolveStepDetailsForDay } from './steps.ts';
 import { getSessionActiveMinutes } from '../sessions/sessionTiming.ts';
 

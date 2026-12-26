@@ -55,7 +55,7 @@ const resolveWheelValue = (value, defaultValue, min, max) =>
  * The heart-rate wheel on its own, so it can sit inside a larger modal (the
  * resting-HR entry modal) the way `BodyFatPicker` / `WeightPicker` do.
  * Defaults to the session-average range; callers pass their own `min` / `max` /
- * `defaultValue` (bounds from constants/health/heartRate.js).
+ * `defaultValue` (bounds from constants/health/heartRate.ts).
  *
  * `onChange` fires for every scroll frame and click with the clamped bpm. The
  * wheel keeps its own live selection, and a `value` that merely echoes that

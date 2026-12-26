@@ -5,7 +5,7 @@ import { cardioTypes } from '../../src/constants/cardio/cardioTypes.js';
 import {
   INDOOR_WORKOUT_CARDIO_TYPE,
   WORKOUT_TYPE_TO_CARDIO_TYPE,
-} from '../../src/constants/health/workoutTypeMap.js';
+} from '../../src/constants/health/workoutTypeMap.ts';
 import { sanitizeCardioDraft } from '../../src/utils/sessions/cardioSessionDraft.ts';
 import { clipIntervals } from '../../src/utils/sessions/intervals.ts';
 import { applySessionTimingEdit } from '../../src/utils/sessions/sessionTiming.ts';
