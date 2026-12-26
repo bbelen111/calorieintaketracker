@@ -20,7 +20,7 @@ import type { Untrusted } from '../../types/primitives.ts';
 type EntryInput = Untrusted<FoodEntry>;
 
 /** A food to log again, with the entry details the picker can't rebuild. */
-type RelogFood = FoodItem & { entryMetadata?: Partial<FoodEntry> };
+export type RelogFood = FoodItem & { entryMetadata?: Partial<FoodEntry> };
 
 interface RelogSources {
   recipes?: Recipe[] | null;

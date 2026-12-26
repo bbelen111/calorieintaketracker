@@ -18,7 +18,7 @@ import {
 import {
   calculateCustomTdeeModifierCalories,
   resolveCustomTdeeModifier,
-} from './customTdeeModifier.js';
+} from './customTdeeModifier.ts';
 import {
   resolveCardioSessionEpoc,
   resolveTrainingSessionEpoc,

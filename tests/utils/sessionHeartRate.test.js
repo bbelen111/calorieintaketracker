@@ -7,7 +7,7 @@ import {
   clearHeartRateFields,
   resolveDraftWindow,
   sanitizeSessionHeartRateDetails,
-} from '../../src/utils/calculations/sessionHeartRate.js';
+} from '../../src/utils/calculations/sessionHeartRate.ts';
 import {
   assessAdaptiveThermogenesisPhysiology,
   assessNeatFromHeartRate,

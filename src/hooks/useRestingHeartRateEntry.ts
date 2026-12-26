@@ -5,19 +5,40 @@ import {
 } from '../constants/health/heartRate.js';
 import { getTodayDateKey } from '../utils/data/dateKeys';
 import { normalizeDateKey } from '../utils/measurements/weight';
+import type { HeartRateEntry } from '../types/measurements.ts';
+import type { EnergyMapActions } from '../types/store.ts';
+import type {
+  EntryMode,
+  ModalControl,
+  RequestConfirmAction,
+} from '../types/ui.ts';
+
+interface RestingHeartRateDraft {
+  version: number;
+  mode: EntryMode;
+  date: string | null;
+  originalDate: string | null;
+  bpm: number;
+  error: string;
+}
 
 export const useRestingHeartRateEntry = ({
   modal,
   getHeartRateEntries,
   onSaveManualRestingHeartRate,
   onRequestConfirmAction,
+}: {
+  modal: ModalControl;
+  getHeartRateEntries: () => HeartRateEntry[] | null | undefined;
+  onSaveManualRestingHeartRate: EnergyMapActions['setManualRestingHeartRate'];
+  onRequestConfirmAction: RequestConfirmAction;
 }) => {
   const { open: openModal, requestClose: closeModal } = modal;
 
   // The entry draft follows the weight / body fat entry modals (`mode`, `date`,
   // `originalDate`, `error`); the sheet is also keyed by `version` so each open
   // starts with fresh camera state.
-  const [entry, setEntry] = useState({
+  const [entry, setEntry] = useState<RestingHeartRateDraft>({
     version: 0,
     mode: 'add',
     date: null,
@@ -32,7 +53,7 @@ export const useRestingHeartRateEntry = ({
   // opens an edit (date locked, delete offered) of that day's MANUAL reading.
   // Watch-only days are never edited; the manual value layers over them.
   const openDraft = useCallback(
-    (dateKey, wantsEdit) => {
+    (dateKey: string | null | undefined, wantsEdit: boolean) => {
       const date = normalizeDateKey(dateKey) ?? getTodayDateKey();
       const existing =
         (getHeartRateEntries() ?? []).find(
@@ -56,12 +77,12 @@ export const useRestingHeartRateEntry = ({
   );
 
   const openAdd = useCallback(
-    (dateKey) => openDraft(dateKey, false),
+    (dateKey?: string | null) => openDraft(dateKey, false),
     [openDraft]
   );
 
   const openEdit = useCallback(
-    (dateKey) => openDraft(dateKey, true),
+    (dateKey?: string | null) => openDraft(dateKey, true),
     [openDraft]
   );
 
@@ -69,7 +90,7 @@ export const useRestingHeartRateEntry = ({
   // settle debounce, so it can lag one settle window behind). Falls back to
   // the draft when omitted.
   const handleSave = useCallback(
-    (nextBpm) => {
+    (nextBpm?: unknown) => {
       const normalizedDate = normalizeDateKey(entry.date);
       if (!normalizedDate) {
         setEntry((previous) => ({
@@ -145,7 +166,7 @@ export const useRestingHeartRateEntry = ({
     onSaveManualRestingHeartRate,
   ]);
 
-  const handleDateChange = useCallback((value) => {
+  const handleDateChange = useCallback((value: string) => {
     if (!value) {
       return;
     }
@@ -156,7 +177,7 @@ export const useRestingHeartRateEntry = ({
     }));
   }, []);
 
-  const handleBpmChange = useCallback((value) => {
+  const handleBpmChange = useCallback((value: unknown) => {
     const sanitized = normalizeRestingHeartRate(value);
     if (sanitized == null) {
       return;

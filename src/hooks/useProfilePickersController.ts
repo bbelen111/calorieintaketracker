@@ -7,6 +7,22 @@ import {
   normalizeMacroLocks,
   normalizeMacroRecommendationSplit,
 } from '../utils/calculations/macroRecommendations';
+import type { MacroLocks, MacroMap } from '../types/food.ts';
+import type { EnergyMapActions } from '../types/store.ts';
+import type { ModalControl } from '../types/ui.ts';
+import type { UserData } from '../types/userData.ts';
+
+interface ProfilePickersOptions {
+  userData: UserData;
+  ageModal: ModalControl;
+  heightModal: ModalControl;
+  epocWindowPickerModal: ModalControl;
+  customTdeeModifierPickerModal: ModalControl;
+  macroPickerModal: ModalControl;
+  stepGoalPickerModal: ModalControl;
+  onUserDataChange: EnergyMapActions['handleUserDataChange'];
+  onSetStepGoal: EnergyMapActions['setStepGoal'];
+}
 
 export const useProfilePickersController = ({
   userData,
@@ -18,7 +34,7 @@ export const useProfilePickersController = ({
   stepGoalPickerModal,
   onUserDataChange,
   onSetStepGoal,
-}) => {
+}: ProfilePickersOptions) => {
   const {
     isOpen: isAgeOpen,
     isClosing: isAgeClosing,
@@ -99,7 +115,7 @@ export const useProfilePickersController = ({
   }, [openAgeSheet, userData.age]);
 
   const handleAgeSave = useCallback(
-    (value) => {
+    (value?: number | null) => {
       // Accept value from picker or fallback to temp state
       const age = value ?? tempAge;
       onUserDataChange('age', age);
@@ -114,7 +130,7 @@ export const useProfilePickersController = ({
   }, [openHeightSheet, userData.height]);
 
   const handleHeightSave = useCallback(
-    (value) => {
+    (value?: number | null) => {
       // Accept value from picker or fallback to temp state
       const height = value ?? tempHeight;
       onUserDataChange('height', height);
@@ -129,7 +145,7 @@ export const useProfilePickersController = ({
   }, [liveEpocWindowValue, openEpocSheet]);
 
   const handleEpocWindowSave = useCallback(
-    (value) => {
+    (value: number) => {
       const clamped = Math.min(Math.max(Math.round(value), 1), 24);
       onUserDataChange('epocCarryoverHours', clamped);
       closeEpocSheet();
@@ -147,7 +163,7 @@ export const useProfilePickersController = ({
   }, [liveCustomTdeeModifierPercent, openCustomTdeeSheet]);
 
   const handleCustomTdeeModifierSave = useCallback(
-    (value) => {
+    (value: number) => {
       const clamped = clampCustomTdeeModifierPercent(
         value,
         DEFAULT_CUSTOM_TDEE_MODIFIER_PERCENT
@@ -168,16 +184,16 @@ export const useProfilePickersController = ({
     openMacroSheet();
   }, [liveMacroLocks, liveMacroSplit, openMacroSheet]);
 
-  const handleMacroPickerChange = useCallback((nextSplit) => {
+  const handleMacroPickerChange = useCallback((nextSplit: MacroMap) => {
     setMacroSplitDraft(normalizeMacroRecommendationSplit(nextSplit));
   }, []);
 
-  const handleMacroLocksChange = useCallback((nextLocks) => {
+  const handleMacroLocksChange = useCallback((nextLocks: MacroLocks) => {
     setMacroLocksDraft(normalizeMacroLocks(nextLocks));
   }, []);
 
   const handleMacroPickerSave = useCallback(
-    (nextSplit) => {
+    (nextSplit: MacroMap) => {
       const normalized = normalizeMacroRecommendationSplit(nextSplit);
       setMacroSplitDraft(normalized);
       onUserDataChange('macroRecommendationSplit', normalized);
@@ -188,7 +204,7 @@ export const useProfilePickersController = ({
   );
 
   const handleToggleSmartTefLiveTargetMode = useCallback(
-    (nextEnabled) => {
+    (nextEnabled: boolean) => {
       if (nextEnabled) {
         onUserDataChange('smartTefQuickEstimatesTargetMode', true);
         onUserDataChange('smartTefLiveCardTargetMode', true);
@@ -204,7 +220,7 @@ export const useProfilePickersController = ({
   }, [openStepGoalSheet]);
 
   const handleStepGoalSave = useCallback(
-    (newGoal) => {
+    (newGoal: number) => {
       onSetStepGoal(newGoal);
       closeStepGoalSheet();
     },

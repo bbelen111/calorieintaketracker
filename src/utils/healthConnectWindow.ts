@@ -1,13 +1,31 @@
+import type { DateKey, Untrusted } from '../types/primitives.ts';
+
+/** ISO timestamps, as the health plugin takes them. */
+export interface ReadWindow {
+  startDate: string;
+  endDate: string;
+}
+
+export interface QuantitySample {
+  value: number | string;
+  count: number | string;
+  sourceId: string;
+  sourceName: string;
+}
+export interface QuantitySamples {
+  samples?: Untrusted<QuantitySample>[] | null;
+}
+
 const MS_PER_MILLISECOND = 1;
 const MS_PER_SECOND = 1000;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
-const getStartOfLocalDay = (date) =>
+const getStartOfLocalDay = (date: Date) =>
   new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0, 0);
 
 export const buildHealthConnectStepReadWindow = (
-  referenceDate = new Date()
-) => {
+  referenceDate: Date | string | number = new Date()
+): ReadWindow | null => {
   const resolvedReferenceDate =
     referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
 
@@ -31,8 +49,8 @@ export const buildHealthConnectStepReadWindow = (
 };
 
 export const buildHealthConnectFallbackReadWindow = (
-  referenceDate = new Date()
-) => {
+  referenceDate: Date | string | number = new Date()
+): ReadWindow | null => {
   const resolvedReferenceDate =
     referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
 
@@ -60,10 +78,12 @@ export const buildHealthConnectFallbackReadWindow = (
  * call for exactly this reason: a multi-day `bucket: 'day'` aggregate is a
  * fixed 24 h duration on Android and drifts an hour across a DST change.
  *
- * @returns {{ startDate: string, endDate: string } | null} ISO strings, or
- *   `null` for an invalid key or a day that has not started yet.
+ * Returns `null` for an invalid key or a day that has not started yet.
  */
-export const buildLocalDayReadWindow = (dateKey, now = new Date()) => {
+export const buildLocalDayReadWindow = (
+  dateKey: unknown,
+  now: Date | number = new Date()
+): ReadWindow | null => {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateKey ?? '').trim());
   if (!match) {
     return null;
@@ -89,31 +109,38 @@ export const buildLocalDayReadWindow = (dateKey, now = new Date()) => {
 };
 
 /** Local `YYYY-MM-DD` of an ISO timestamp / Date / epoch ms (null if invalid). */
-export const toLocalDateKey = (value) => {
-  const date = value instanceof Date ? value : new Date(value);
+export const toLocalDateKey = (
+  value: Date | string | number | null | undefined
+): DateKey | null => {
+  const date =
+    value instanceof Date ? value : new Date(value as string | number);
   if (Number.isNaN(date.getTime())) {
     return null;
   }
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+  return `${year}-${month}-${day}` as DateKey;
 };
 
 /**
  * Aggregate Health Connect / HealthKit quantity samples by source, picking the
  * single source with the highest total so overlapping apps (e.g. Samsung Health
  * + Google Fit, or iPhone + Apple Watch) are never double-counted.
- *
- * @param {{ samples?: Array<{ value?: number|string, count?: number|string, sourceId?: string, sourceName?: string }> }} result
- * @returns {{ total: number, sourceKey: string | null, bySource: Record<string, number>, hasSamples: boolean }}
  */
-export const aggregateQuantityBySourceDetailed = (result) => {
+export const aggregateQuantityBySourceDetailed = (
+  result: QuantitySamples | null | undefined
+): {
+  total: number;
+  sourceKey: string | null;
+  bySource: Record<string, number>;
+  hasSamples: boolean;
+} => {
   if (!result?.samples || !Array.isArray(result.samples)) {
     return { total: 0, sourceKey: null, bySource: {}, hasSamples: false };
   }
 
-  const bySource = {};
+  const bySource: Record<string, number> = {};
   let hasSamples = false;
 
   result.samples.forEach((sample) => {
@@ -126,11 +153,13 @@ export const aggregateQuantityBySourceDetailed = (result) => {
     }
 
     hasSamples = true;
-    const sourceKey = sample.sourceId || sample.sourceName || 'unknown';
+    const sourceKey = (sample!.sourceId ||
+      sample!.sourceName ||
+      'unknown') as string;
     bySource[sourceKey] = (bySource[sourceKey] || 0) + rawValue;
   });
 
-  let bestSourceKey = null;
+  let bestSourceKey: string | null = null;
   let bestTotal = 0;
   Object.entries(bySource).forEach(([sourceKey, total]) => {
     if (bestSourceKey === null || total > bestTotal) {
@@ -154,9 +183,9 @@ export const aggregateQuantityBySourceDetailed = (result) => {
  * samples are present.
  */
 export const resolveQuantityForPreferredSource = (
-  result,
-  preferredSourceKey = null
-) => {
+  result: QuantitySamples | null | undefined,
+  preferredSourceKey: string | null = null
+): number | null => {
   const { total, bySource, hasSamples } =
     aggregateQuantityBySourceDetailed(result);
   if (!hasSamples) {
@@ -180,9 +209,8 @@ export const resolveQuantityForPreferredSource = (
  * Health Connect may return overlapping records from several apps
  * (e.g. Samsung Health + Google Fit), so we group by source package/id and
  * take the maximum total from any single source to avoid double counting.
- *
- * @param {{ samples?: Array<{ value?: number|string, count?: number|string, sourceId?: string, sourceName?: string }> }} result
- * @returns {number} The max step total from a single source (0 if none).
+ * Returns 0 when there are none.
  */
-export const aggregateStepsBySource = (result) =>
-  aggregateQuantityBySourceDetailed(result).total;
+export const aggregateStepsBySource = (
+  result: QuantitySamples | null | undefined
+): number => aggregateQuantityBySourceDetailed(result).total;

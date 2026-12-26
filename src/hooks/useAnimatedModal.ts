@@ -9,7 +9,7 @@ export const useAnimatedModal = (
 ) => {
   const [isOpen, setIsOpen] = useState(initiallyOpen);
   const [isClosing, setIsClosing] = useState(false);
-  const closeTimeoutRef = useRef(null);
+  const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const clearCloseTimeout = useCallback(() => {
     if (closeTimeoutRef.current) {
@@ -53,3 +53,5 @@ export const useAnimatedModal = (
     forceClose,
   };
 };
+
+export type AnimatedModal = ReturnType<typeof useAnimatedModal>;

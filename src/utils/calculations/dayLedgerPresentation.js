@@ -8,7 +8,7 @@ import { DEFAULT_ON_TARGET_TOLERANCE_KCAL } from '../../constants/goals/onTarget
 import {
   clampCustomTdeeModifierPercent,
   formatCustomTdeeModifierPercent,
-} from './customTdeeModifier.js';
+} from './customTdeeModifier.ts';
 import {
   calculateCardioCalories,
   calculateTrainingSessionCalories,

@@ -1,6 +1,40 @@
 import { useCallback, useMemo, useState } from 'react';
 import { getTodayDateKey } from '../utils/data/dateKeys';
 import { hasNutritionEntriesForDate } from '../utils/phases/phases';
+import type { NutritionData } from '../types/food.ts';
+import type { BodyFatEntry, WeightEntry } from '../types/measurements.ts';
+import type { PhaseDailyLog } from '../types/phases.ts';
+import type { DateKey, EntityId } from '../types/primitives.ts';
+import type { EnergyMapActions } from '../types/store.ts';
+import type {
+  EntryMode,
+  ModalControl,
+  RequestConfirmAction,
+} from '../types/ui.ts';
+
+interface DailyLogDraft extends Pick<
+  PhaseDailyLog,
+  'weightRef' | 'bodyFatRef' | 'nutritionRef' | 'notes' | 'completed'
+> {
+  /** Empty until a day is picked. */
+  date: DateKey | '';
+  mode: EntryMode;
+  error: string;
+  isDateLocked: boolean;
+}
+
+interface PhaseDailyLogOptions {
+  modal: ModalControl;
+  selectedPhase: { id: EntityId } | null | undefined;
+  nutritionData: NutritionData;
+  weightEntries: WeightEntry[];
+  bodyFatEntries: BodyFatEntry[];
+  onAddDailyLog: EnergyMapActions['addDailyLog'];
+  onUpdateDailyLog: EnergyMapActions['updateDailyLog'];
+  onDeleteDailyLog: EnergyMapActions['deleteDailyLog'];
+  onRequestConfirmAction: RequestConfirmAction;
+  onNavigateToTrackerDate: (date: DateKey) => void;
+}
 
 export const usePhaseDailyLogController = ({
   modal,
@@ -13,8 +47,8 @@ export const usePhaseDailyLogController = ({
   onDeleteDailyLog,
   onRequestConfirmAction,
   onNavigateToTrackerDate,
-}) => {
-  const idleState = useMemo(
+}: PhaseDailyLogOptions) => {
+  const idleState = useMemo<DailyLogDraft>(
     () => ({
       date: getTodayDateKey(),
       weightRef: '',
@@ -34,32 +68,32 @@ export const usePhaseDailyLogController = ({
   const isModalActive = modal.isOpen || modal.isClosing;
   const state = isModalActive ? formState : idleState;
 
-  const setDate = useCallback((value) => {
+  const setDate = useCallback((value: DateKey | '') => {
     setFormState((prev) => ({ ...prev, date: value }));
   }, []);
 
-  const setWeightRef = useCallback((value) => {
+  const setWeightRef = useCallback((value: string) => {
     setFormState((prev) => ({ ...prev, weightRef: value }));
   }, []);
 
-  const setBodyFatRef = useCallback((value) => {
+  const setBodyFatRef = useCallback((value: string) => {
     setFormState((prev) => ({ ...prev, bodyFatRef: value }));
   }, []);
 
-  const setNutritionRef = useCallback((value) => {
+  const setNutritionRef = useCallback((value: string) => {
     setFormState((prev) => ({ ...prev, nutritionRef: value }));
   }, []);
 
-  const setNotes = useCallback((value) => {
+  const setNotes = useCallback((value: string) => {
     setFormState((prev) => ({ ...prev, notes: value }));
   }, []);
 
-  const setCompleted = useCallback((value) => {
+  const setCompleted = useCallback((value: boolean) => {
     setFormState((prev) => ({ ...prev, completed: value }));
   }, []);
 
   const openAdd = useCallback(
-    (date = null) => {
+    (date: DateKey | null = null) => {
       const targetDate = date || getTodayDateKey();
       setFormState({
         date: targetDate,
@@ -80,7 +114,7 @@ export const usePhaseDailyLogController = ({
   );
 
   const openEdit = useCallback(
-    (log) => {
+    (log: PhaseDailyLog | null | undefined) => {
       if (!log) return;
 
       setFormState({

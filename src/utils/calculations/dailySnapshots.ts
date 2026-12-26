@@ -6,7 +6,7 @@ import {
   isGoalKey,
   resolveGoalCalorieDelta,
 } from './calculations.ts';
-import { clampCustomTdeeModifierPercent } from './customTdeeModifier.js';
+import { clampCustomTdeeModifierPercent } from './customTdeeModifier.ts';
 import { getTodayDateKey } from '../data/dateKeys.ts';
 import { resolveStepInputForDate } from './steps.ts';
 import { getNutritionTotalsForDate } from '../phases/phases.ts';

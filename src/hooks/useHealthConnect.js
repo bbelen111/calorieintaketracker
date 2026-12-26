@@ -11,7 +11,7 @@ import {
   buildHealthConnectFallbackReadWindow,
   buildHealthConnectStepReadWindow,
   resolveQuantityForPreferredSource,
-} from '../utils/healthConnectWindow.js';
+} from '../utils/healthConnectWindow.ts';
 import {
   normalizeFlightsClimbed,
   normalizeSyncedDistanceMeters,

@@ -15,12 +15,12 @@ import {
 import {
   applyHeartRateSummary,
   clearHeartRateFields,
-} from '../calculations/sessionHeartRate.js';
+} from '../calculations/sessionHeartRate.ts';
 import {
   getDateKeyFromEpochMs,
   getTimeOfDayFromEpochMs,
 } from '../formatting/time.js';
-import { aggregateQuantityBySourceDetailed } from '../healthConnectWindow.js';
+import { aggregateQuantityBySourceDetailed } from '../healthConnectWindow.ts';
 import { clipIntervals, getOverlapMs } from './intervals.ts';
 import { buildStoredRoute } from './routePolyline.ts';
 import { sanitizeCardioMetrics } from './sessionFields.ts';
@@ -369,8 +369,8 @@ export const applyWorkoutImport = (
     ...(draft.heartRateSource === HEALTH_STORE_SOURCE
       ? { ...clearHeartRateFields(draft), effortType: 'intensity' }
       : draft),
-    date: getDateKeyFromEpochMs(workout.startMs),
-    startTime: getTimeOfDayFromEpochMs(workout.startMs),
+    date: getDateKeyFromEpochMs(workout.startMs)!,
+    startTime: getTimeOfDayFromEpochMs(workout.startMs)!,
     startedAt: workout.startMs,
     activeDurationSeconds: timing.activeDurationSeconds,
     pausedSeconds: timing.pausedSeconds,

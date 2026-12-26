@@ -66,7 +66,7 @@ export interface FoodFavourite extends Partial<Omit<FoodEntry, 'id'>> {
   tags?: string[];
   isCustom?: boolean;
   isRecipe?: boolean;
-  per100g?: FoodItem['per100g'];
+  per100g?: FoodItem['per100g'] | null;
   portions?: FoodPortion[];
 }
 

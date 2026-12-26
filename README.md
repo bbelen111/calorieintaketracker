@@ -326,7 +326,7 @@ src/
 │   │   ├─ modalStack.js           # Modal z-lane + backdrop opacity math
 │   │   ├─ scroll.js
 │   │   └─ trackerHelpers.jsx
-│   ├─ healthConnectWindow.js      # Health read-window building + max-per-source step aggregation
+│   ├─ healthConnectWindow.ts      # Health read-window building + max-per-source step aggregation
 │   ├─ platform.js                 # Canonical platform resolution (getPlatform/isNative/isIOS/isAndroid)
 │   ├─ theme.js                    # Native theme application (per-platform appliers)
 │   └─ export.js                   # CSV/JSON export generation
@@ -345,7 +345,7 @@ src/
 │   ├─ barcodeScanner.js           # Capacitor barcode-scanner wrapper
 │   └─ fileShare.js                # Export delivery (web download / native share sheet)
 ├─ hooks/
-│   ├─ useAnimatedModal.js         # Modal lifecycle (isOpen/isClosing/requestClose)
+│   ├─ useAnimatedModal.ts         # Modal lifecycle (isOpen/isClosing/requestClose)
 │   ├─ useHardwareBackButton.js    # Android back handling (home-first + double-exit; no-op on iOS)
 │   ├─ useSwipeableScreens.js      # 5-screen looping carousel (edge peek, compositor settles)
 │   ├─ useHealthConnect.js         # Step sync (Health Connect on Android, read-only HealthKit on iOS)

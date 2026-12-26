@@ -1,3 +1,11 @@
+import type { UserDataInput } from '../../types/userData.ts';
+
+/** Replaces the stored modifier for one calculation. */
+export interface CustomTdeeModifierContext {
+  enabled?: boolean;
+  percent?: number | null;
+}
+
 export const MIN_CUSTOM_TDEE_MODIFIER_PERCENT = -25;
 export const MAX_CUSTOM_TDEE_MODIFIER_PERCENT = 25;
 export const DEFAULT_CUSTOM_TDEE_MODIFIER_PERCENT = 0;
@@ -7,9 +15,9 @@ export const DEFAULT_CUSTOM_TDEE_MODIFIER_PERCENT = 0;
  * Normalizes `-0` to `0` and falls back for null, undefined, empty string, or NaN.
  */
 export const clampCustomTdeeModifierPercent = (
-  value,
+  value: unknown,
   fallback = DEFAULT_CUSTOM_TDEE_MODIFIER_PERCENT
-) => {
+): number => {
   if (value === null || value === undefined || value === '') {
     return fallback;
   }
@@ -28,7 +36,7 @@ export const clampCustomTdeeModifierPercent = (
 };
 
 /** Format a percentage modifier with an explicit sign for positive values. */
-export const formatCustomTdeeModifierPercent = (percent) => {
+export const formatCustomTdeeModifierPercent = (percent: unknown): string => {
   const normalized = clampCustomTdeeModifierPercent(percent);
   return normalized > 0 ? `+${normalized}%` : `${normalized}%`;
 };
@@ -40,7 +48,10 @@ export const formatCustomTdeeModifierPercent = (percent) => {
 export const resolveCustomTdeeModifier = ({
   userData,
   customTdeeModifierContext,
-} = {}) => {
+}: {
+  userData?: UserDataInput;
+  customTdeeModifierContext?: CustomTdeeModifierContext | null;
+} = {}): { enabled: boolean; percent: number } => {
   if (
     customTdeeModifierContext &&
     typeof customTdeeModifierContext === 'object'
@@ -77,9 +88,9 @@ export const resolveCustomTdeeModifier = ({
  * Compute the rounded calorie delta applied to an unmodified baseline TDEE.
  */
 export const calculateCustomTdeeModifierCalories = (
-  unmodifiedBaselineTdee,
-  percent
-) => {
+  unmodifiedBaselineTdee: unknown,
+  percent: unknown
+): number => {
   const base = Number(unmodifiedBaselineTdee);
   const normalizedPercent = clampCustomTdeeModifierPercent(percent, 0);
   if (!Number.isFinite(base) || base <= 0 || normalizedPercent === 0) {

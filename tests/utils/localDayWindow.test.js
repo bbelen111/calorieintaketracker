@@ -6,7 +6,7 @@ import test from 'node:test';
 process.env.TZ = 'America/New_York';
 
 const { buildLocalDayReadWindow, toLocalDateKey } =
-  await import('../../src/utils/healthConnectWindow.js');
+  await import('../../src/utils/healthConnectWindow.ts');
 
 const HOUR = 3_600_000;
 const span = (window) =>

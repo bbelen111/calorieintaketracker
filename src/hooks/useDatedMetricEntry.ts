@@ -7,8 +7,51 @@ import {
   validateDatedMetricSave,
 } from '../utils/measurements/datedMetricEntry';
 import { normalizeDateKey } from '../utils/measurements/weight';
+import type { DateKey } from '../types/primitives.ts';
+import type {
+  EntryMode,
+  ModalControl,
+  RequestConfirmAction,
+} from '../types/ui.ts';
 
-export const useDatedMetricEntry = ({
+interface MetricSession {
+  mode: EntryMode;
+  date: string;
+  value: number;
+  originalDate: string | null;
+  isDateLocked: boolean;
+  error: string;
+}
+
+interface MetricEntryCopy {
+  invalidDateError?: string;
+  invalidValueError?: string;
+  overwriteTitle: string;
+  overwriteDescription: string;
+  overwriteLabel: string;
+  overwriteTone: 'default' | 'danger' | 'success';
+  editConflictError: string;
+}
+
+interface DatedMetricOptions<Key extends string> {
+  entries: { date: DateKey }[];
+  valueKey: Key;
+  clampValue: (value: unknown) => number | null;
+  addFallbackValue: number;
+  editFallbackValue: number;
+  resetFallbackValue: number;
+  defaultValue: number;
+  modal: ModalControl;
+  onSaveEntry: (
+    entry: { date: string } & Record<Key, number>,
+    originalDate: string | null
+  ) => void;
+  onDeleteEntry: (date: DateKey) => void;
+  onRequestOverwriteConfirm: RequestConfirmAction;
+  copy: MetricEntryCopy;
+}
+
+export const useDatedMetricEntry = <Key extends string>({
   entries,
   valueKey,
   clampValue,
@@ -21,8 +64,8 @@ export const useDatedMetricEntry = ({
   onDeleteEntry,
   onRequestOverwriteConfirm,
   copy,
-}) => {
-  const [session, setSession] = useState(() => ({
+}: DatedMetricOptions<Key>) => {
+  const [session, setSession] = useState<MetricSession>(() => ({
     mode: 'add',
     date: getTodayDateKey(),
     value: clampValue(resetFallbackValue) ?? defaultValue,
@@ -43,7 +86,7 @@ export const useDatedMetricEntry = ({
   const error = isModalActive ? session.error : '';
 
   const openAdd = useCallback(
-    (prefillDate) => {
+    (prefillDate?: string | null) => {
       const draft = buildAddMetricDraft({
         prefillDate,
         todayDateKey: getTodayDateKey(),
@@ -66,7 +109,7 @@ export const useDatedMetricEntry = ({
   );
 
   const openEdit = useCallback(
-    (entry) => {
+    (entry: Record<string, unknown> | null | undefined) => {
       const draft = buildEditMetricDraft({
         entry,
         valueKey,
@@ -95,12 +138,12 @@ export const useDatedMetricEntry = ({
     setSession((prev) => (prev.error ? { ...prev, error: '' } : prev));
   }, []);
 
-  const handleDateChange = useCallback((nextDate) => {
+  const handleDateChange = useCallback((nextDate: string) => {
     setSession((prev) => ({ ...prev, date: nextDate, error: '' }));
   }, []);
 
   const handleValueChange = useCallback(
-    (nextValue) => {
+    (nextValue: unknown) => {
       const sanitized = clampValue(nextValue);
       if (sanitized == null) {
         return;
@@ -115,7 +158,7 @@ export const useDatedMetricEntry = ({
   // window behind the picker when Save is tapped right after a flick). Falls
   // back to the draft when called without an argument.
   const handleSave = useCallback(
-    (nextValue) => {
+    (nextValue?: unknown) => {
       const result = validateDatedMetricSave({
         date: session.date,
         value: session.value,
@@ -140,7 +183,9 @@ export const useDatedMetricEntry = ({
 
       const saveEntry = () => {
         onSaveEntry(
-          { date: result.date, [valueKey]: result.value },
+          { date: result.date, [valueKey]: result.value } as {
+            date: string;
+          } & Record<Key, number>,
           originalDateKey
         );
         setSession((prev) => (prev.error ? { ...prev, error: '' } : prev));

@@ -2,7 +2,7 @@ import { normalizeSessionHeartRate } from '../../constants/health/heartRate.js';
 import {
   clearHeartRateFields,
   sanitizeSessionHeartRateDetails,
-} from '../calculations/sessionHeartRate.js';
+} from '../calculations/sessionHeartRate.ts';
 import { getTodayDateKey } from '../data/dateKeys.ts';
 import {
   getCurrentLocalTimeString,

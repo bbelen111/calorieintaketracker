@@ -9,7 +9,7 @@ import {
   clampCustomTdeeModifierPercent,
   formatCustomTdeeModifierPercent,
   resolveCustomTdeeModifier,
-} from '../../src/utils/calculations/customTdeeModifier.js';
+} from '../../src/utils/calculations/customTdeeModifier.ts';
 
 test('clampCustomTdeeModifierPercent clamps within [-25, 25], avoids -0, and falls back cleanly', () => {
   assert.equal(MIN_CUSTOM_TDEE_MODIFIER_PERCENT, -25);

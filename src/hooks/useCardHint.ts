@@ -9,7 +9,7 @@ import { isCardHintKey } from '../constants/onboarding/cardHints';
  * Returns `{ isSeen, markSeen }`. `markSeen` is idempotent and safe to call
  * from a card's activation handler right before its existing opener runs.
  */
-export const useCardHint = (hintKey) => {
+export const useCardHint = (hintKey: string) => {
   const validKey = isCardHintKey(hintKey) ? hintKey : null;
   const isSeen = useEnergyMapStore((state) =>
     validKey ? state.userData?.cardHintsSeen?.[validKey] === true : false

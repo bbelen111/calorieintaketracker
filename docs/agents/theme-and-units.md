@@ -216,7 +216,7 @@ Users choose a unit per quantity under **Settings -> Units**. It changes display
 
 ## Related Modules
 
-- `src/hooks/useUnits.js` — Unit formatter for the current preferences (see Measurement Units above)
+- `src/hooks/useUnits.ts` — Unit formatter for the current preferences (see Measurement Units above)
 - `src/utils/formatting/format.js` — Number formatting (`formatOne`: 1 decimal place)
 - `src/utils/formatting/time.js` — Time/duration helpers (normalize, round, format, split)
 - `src/utils/units/goalDescription.ts` — Goal energy change in the user's unit

@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { applyHeartRateSummary } from '../utils/calculations/sessionHeartRate.js';
+import { applyHeartRateSummary } from '../utils/calculations/sessionHeartRate.ts';
 import { isStepBasedCardioType } from '../utils/calculations/steps';
 import { getTodayDateKey } from '../utils/data/dateKeys';
 import { saveLastSelectedCardioType } from '../utils/data/storage';
@@ -8,7 +8,7 @@ import {
   getTimeOfDayFromEpochMs,
   normalizeTimeOfDay,
 } from '../utils/formatting/time';
-import { toLocalDateKey } from '../utils/healthConnectWindow.js';
+import { toLocalDateKey } from '../utils/healthConnectWindow.ts';
 import { normalizeDateKey } from '../utils/measurements/weight';
 import { toFavouriteTemplate } from '../utils/sessions/sessionRecord.ts';
 import {
@@ -22,6 +22,45 @@ import {
   getDefaultCardioSessionForType,
   sanitizeCardioDraft,
 } from '../utils/sessions/cardioSessionDraft';
+import type { EntityId } from '../types/primitives.ts';
+import type {
+  CardioSession,
+  CardioTypeCatalog,
+  SessionDraft,
+} from '../types/sessions.ts';
+import type { EnergyMapActions } from '../types/store.ts';
+import type {
+  EntryMode,
+  ModalControl,
+  RequestConfirmAction,
+} from '../types/ui.ts';
+import type { LiveRecordingSummary } from '../utils/calculations/sessionHeartRate.ts';
+
+type CardioDraft = SessionDraft<CardioSession>;
+type NextCardioDraft = CardioDraft | ((previous: CardioDraft) => CardioDraft);
+
+interface CardioFormState {
+  draft: CardioDraft;
+  mode: EntryMode;
+  editingId: EntityId | null;
+}
+
+interface CardioSessionOptions {
+  cardioSessions: CardioSession[];
+  cardioTypes: CardioTypeCatalog;
+  lastSelectedCardioType: string;
+  cardioModal: ModalControl;
+  cardioFavouritesModal: ModalControl;
+  cardioFavouriteEditorModal: ModalControl;
+  onUserDataChange: EnergyMapActions['handleUserDataChange'];
+  onAddCardioSession: EnergyMapActions['addCardioSession'];
+  onUpdateCardioSession: EnergyMapActions['updateCardioSession'];
+  onRemoveCardioSession: EnergyMapActions['removeCardioSession'];
+  onAddCardioFavourite: EnergyMapActions['addCardioFavourite'];
+  onRemoveCardioFavourite: EnergyMapActions['removeCardioFavourite'];
+  onRequestConfirmAction: RequestConfirmAction;
+  onOpenTimePicker?: (target: string, initialTime: string) => void;
+}
 
 export const useCardioSessionController = ({
   cardioSessions,
@@ -38,18 +77,18 @@ export const useCardioSessionController = ({
   onRemoveCardioFavourite,
   onRequestConfirmAction,
   onOpenTimePicker,
-}) => {
+}: CardioSessionOptions) => {
   const idleCardioDraft = useMemo(
     () => getDefaultCardioSessionForType(lastSelectedCardioType, cardioTypes),
     [cardioTypes, lastSelectedCardioType]
   );
 
-  const [sessionState, setSessionState] = useState(() => ({
+  const [sessionState, setSessionState] = useState<CardioFormState>(() => ({
     draft: idleCardioDraft,
     mode: 'add',
     editingId: null,
   }));
-  const [favouriteDraftState, setFavouriteDraftState] = useState(
+  const [favouriteDraftState, setFavouriteDraftState] = useState<CardioDraft>(
     () => idleCardioDraft
   );
 
@@ -71,7 +110,7 @@ export const useCardioSessionController = ({
   const favouriteStartTime = favouriteDraft?.startTime;
 
   const persistLastSelectedCardioType = useCallback(
-    (typeKey) => {
+    (typeKey: unknown) => {
       const normalizedTypeKey = String(typeKey ?? '').trim();
       if (!normalizedTypeKey) {
         return;
@@ -84,7 +123,7 @@ export const useCardioSessionController = ({
   );
 
   const handleDraftChange = useCallback(
-    (nextDraft) => {
+    (nextDraft: NextCardioDraft | null | undefined) => {
       setSessionState((prev) => {
         const resolvedNextDraft =
           typeof nextDraft === 'function' ? nextDraft(prev.draft) : nextDraft;
@@ -109,7 +148,7 @@ export const useCardioSessionController = ({
   );
 
   const handleFavouriteDraftChange = useCallback(
-    (nextDraft) => {
+    (nextDraft: NextCardioDraft | null | undefined) => {
       setFavouriteDraftState((prevDraft) => {
         const resolvedNextDraft =
           typeof nextDraft === 'function' ? nextDraft(prevDraft) : nextDraft;
@@ -131,7 +170,7 @@ export const useCardioSessionController = ({
   );
 
   const openAdd = useCallback(
-    (targetDateKey) => {
+    (targetDateKey?: unknown) => {
       const resolvedDate =
         typeof targetDateKey === 'string'
           ? (normalizeDateKey(targetDateKey) ?? getTodayDateKey())
@@ -154,7 +193,7 @@ export const useCardioSessionController = ({
   );
 
   const openEdit = useCallback(
-    (sessionId) => {
+    (sessionId: EntityId) => {
       const existing = cardioSessions.find(
         (session) => session.id === sessionId
       );
@@ -163,7 +202,7 @@ export const useCardioSessionController = ({
       }
 
       const normalizedEffortType = existing.effortType ?? 'intensity';
-      const nextDraft = {
+      const nextDraft: CardioDraft = {
         ...defaultCardioSession,
         ...existing,
         type: existing.type ?? defaultCardioSession.type,
@@ -202,7 +241,7 @@ export const useCardioSessionController = ({
   );
 
   const requestDelete = useCallback(
-    (sessionId) => {
+    (sessionId: EntityId) => {
       const existing = cardioSessions.find(
         (session) => session.id === sessionId
       );
@@ -277,7 +316,7 @@ export const useCardioSessionController = ({
   ]);
 
   const handleApplyFavourite = useCallback(
-    (favourite) => {
+    (favourite: CardioDraft) => {
       const resolvedDate = isCardioModalActive
         ? (normalizeDateKey(draftDate) ?? getTodayDateKey())
         : getTodayDateKey();
@@ -349,7 +388,7 @@ export const useCardioSessionController = ({
   }, [cardioFavouritesModal]);
 
   const openFavouriteEditor = useCallback(
-    (template) => {
+    (template?: CardioDraft | null) => {
       const source = template ?? draft;
       const effortType = source?.effortType ?? 'intensity';
       const nextDraft = {
@@ -370,7 +409,7 @@ export const useCardioSessionController = ({
   );
 
   const handleRemoveFavourite = useCallback(
-    (id) => {
+    (id: EntityId) => {
       onRemoveCardioFavourite(id);
     },
     [onRemoveCardioFavourite]
@@ -387,7 +426,7 @@ export const useCardioSessionController = ({
     );
   }, [favouriteStartTime, onOpenTimePicker]);
 
-  const setStartTime = useCallback((startTime) => {
+  const setStartTime = useCallback((startTime: unknown) => {
     const normalizedStartTime = normalizeTimeOfDay(startTime, '12:00');
     setSessionState((prev) => ({
       ...prev,
@@ -397,7 +436,7 @@ export const useCardioSessionController = ({
     }));
   }, []);
 
-  const setFavouriteStartTime = useCallback((startTime) => {
+  const setFavouriteStartTime = useCallback((startTime: unknown) => {
     const normalizedStartTime = normalizeTimeOfDay(startTime, '12:00');
     setFavouriteDraftState((prev) => ({
       ...prev,
@@ -406,7 +445,7 @@ export const useCardioSessionController = ({
   }, []);
 
   const applyLiveRecording = useCallback(
-    (summary) => {
+    (summary: LiveRecordingSummary | null | undefined) => {
       if (!summary) {
         return;
       }

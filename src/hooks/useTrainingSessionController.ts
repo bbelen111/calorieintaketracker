@@ -1,12 +1,12 @@
 import { useCallback, useMemo, useState } from 'react';
-import { applyHeartRateSummary } from '../utils/calculations/sessionHeartRate.js';
+import { applyHeartRateSummary } from '../utils/calculations/sessionHeartRate.ts';
 import { getTodayDateKey } from '../utils/data/dateKeys';
 import {
   getCurrentLocalTimeString,
   getTimeOfDayFromEpochMs,
   normalizeTimeOfDay,
 } from '../utils/formatting/time';
-import { toLocalDateKey } from '../utils/healthConnectWindow.js';
+import { toLocalDateKey } from '../utils/healthConnectWindow.ts';
 import { normalizeDateKey } from '../utils/measurements/weight';
 import { toFavouriteTemplate } from '../utils/sessions/sessionRecord.ts';
 import {
@@ -22,6 +22,49 @@ import {
   getDefaultTrainingDraftForType,
   sanitizeTrainingSession,
 } from '../utils/sessions/trainingSessionDraft';
+import type { EntityId } from '../types/primitives.ts';
+import type {
+  SessionDraft,
+  TrainingSession,
+  TrainingTypeCatalog,
+} from '../types/sessions.ts';
+import type { EnergyMapActions } from '../types/store.ts';
+import type { ModalControl, RequestConfirmAction } from '../types/ui.ts';
+import type { LiveRecordingSummary } from '../utils/calculations/sessionHeartRate.ts';
+
+type TrainingDraft = SessionDraft<TrainingSession>;
+type NextTrainingDraft =
+  TrainingDraft | ((previous: TrainingDraft) => TrainingDraft);
+
+interface TrainingFormState {
+  draft: TrainingDraft;
+  mode: string;
+  editingId: EntityId | null;
+}
+
+interface TrainingSessionOptions {
+  trainingSessions: TrainingSession[];
+  trainingTypes: TrainingTypeCatalog;
+  trainingTypeMap: TrainingTypeCatalog;
+  selectedTrainingType: string;
+  /** Hours. */
+  trainingDuration: number;
+  trainingModal: ModalControl;
+  trainingFavouritesModal: ModalControl;
+  trainingFavouriteEditorModal: ModalControl;
+  onUserDataChange: EnergyMapActions['handleUserDataChange'];
+  onAddTrainingSession: EnergyMapActions['addTrainingSession'];
+  onUpdateTrainingSession: EnergyMapActions['updateTrainingSession'];
+  onRemoveTrainingSession: EnergyMapActions['removeTrainingSession'];
+  onAddTrainingFavourite: EnergyMapActions['addTrainingFavourite'];
+  onRemoveTrainingFavourite: EnergyMapActions['removeTrainingFavourite'];
+  onRequestConfirmAction: RequestConfirmAction;
+  onOpenTimePicker?: (target: string, initialTime: string) => void;
+  onOpenDurationPicker?: (
+    initialHours: number,
+    onConfirm: (hours: number) => void
+  ) => void;
+}
 
 export const useTrainingSessionController = ({
   trainingSessions,
@@ -41,7 +84,7 @@ export const useTrainingSessionController = ({
   onRequestConfirmAction,
   onOpenTimePicker,
   onOpenDurationPicker,
-}) => {
+}: TrainingSessionOptions) => {
   const trainingDefaultConfig = useMemo(
     () => ({
       trainingType: trainingTypeMap,
@@ -59,12 +102,12 @@ export const useTrainingSessionController = ({
     [selectedTrainingType, trainingDefaultConfig]
   );
 
-  const [sessionState, setSessionState] = useState(() => ({
+  const [sessionState, setSessionState] = useState<TrainingFormState>(() => ({
     draft: idleTrainingDraft,
     mode: 'session',
     editingId: null,
   }));
-  const [favouriteDraftState, setFavouriteDraftState] = useState(
+  const [favouriteDraftState, setFavouriteDraftState] = useState<TrainingDraft>(
     () => idleTrainingDraft
   );
 
@@ -89,7 +132,7 @@ export const useTrainingSessionController = ({
   const favouriteDurationHours = getSessionActiveHours(favouriteDraft);
 
   const handleDraftChange = useCallback(
-    (nextDraft) => {
+    (nextDraft: NextTrainingDraft | null | undefined) => {
       setSessionState((prev) => {
         const resolvedNextDraft =
           typeof nextDraft === 'function' ? nextDraft(prev.draft) : nextDraft;
@@ -113,21 +156,24 @@ export const useTrainingSessionController = ({
     [onUserDataChange]
   );
 
-  const handleFavouriteDraftChange = useCallback((nextDraft) => {
-    setFavouriteDraftState((prevDraft) => {
-      const resolvedNextDraft =
-        typeof nextDraft === 'function' ? nextDraft(prevDraft) : nextDraft;
+  const handleFavouriteDraftChange = useCallback(
+    (nextDraft: NextTrainingDraft | null | undefined) => {
+      setFavouriteDraftState((prevDraft) => {
+        const resolvedNextDraft =
+          typeof nextDraft === 'function' ? nextDraft(prevDraft) : nextDraft;
 
-      if (!resolvedNextDraft || typeof resolvedNextDraft !== 'object') {
-        return prevDraft;
-      }
+        if (!resolvedNextDraft || typeof resolvedNextDraft !== 'object') {
+          return prevDraft;
+        }
 
-      return resolvedNextDraft;
-    });
-  }, []);
+        return resolvedNextDraft;
+      });
+    },
+    []
+  );
 
   const openAdd = useCallback(
-    (targetDateKey) => {
+    (targetDateKey?: unknown) => {
       const resolvedDate =
         typeof targetDateKey === 'string'
           ? (normalizeDateKey(targetDateKey) ?? getTodayDateKey())
@@ -150,7 +196,7 @@ export const useTrainingSessionController = ({
   );
 
   const openEdit = useCallback(
-    (sessionId) => {
+    (sessionId: EntityId) => {
       const existing = trainingSessions.find(
         (session) => session.id === sessionId
       );
@@ -159,7 +205,7 @@ export const useTrainingSessionController = ({
       }
 
       const normalizedEffortType = existing.effortType ?? 'intensity';
-      const nextDraft = {
+      const nextDraft: TrainingDraft = {
         ...existing,
         date: normalizeDateKey(existing.date) ?? getTodayDateKey(),
         type: existing.type ?? selectedTrainingType,
@@ -191,7 +237,7 @@ export const useTrainingSessionController = ({
   );
 
   const requestDelete = useCallback(
-    (sessionId) => {
+    (sessionId: EntityId) => {
       const existing = trainingSessions.find(
         (session) => session.id === sessionId
       );
@@ -248,7 +294,7 @@ export const useTrainingSessionController = ({
       return;
     }
 
-    onUserDataChange('selectedTrainingType', draft.type);
+    onUserDataChange('selectedTrainingType', draft.type as string);
     onUserDataChange('trainingDuration', getSessionActiveHours(draft));
     trainingModal.requestClose();
   }, [
@@ -287,7 +333,7 @@ export const useTrainingSessionController = ({
   }, [trainingFavouritesModal]);
 
   const handleApplyFavourite = useCallback(
-    (favourite) => {
+    (favourite: TrainingDraft) => {
       const resolvedDate = isTrainingModalActive
         ? (normalizeDateKey(draftDate) ?? getTodayDateKey())
         : getTodayDateKey();
@@ -323,7 +369,7 @@ export const useTrainingSessionController = ({
         onAddTrainingSession(sanitized);
       }
 
-      onUserDataChange('selectedTrainingType', sanitized.type);
+      onUserDataChange('selectedTrainingType', sanitized.type as string);
 
       trainingFavouritesModal.requestClose();
       trainingModal.requestClose();
@@ -341,7 +387,7 @@ export const useTrainingSessionController = ({
   );
 
   const openFavouriteEditor = useCallback(
-    (template) => {
+    (template?: TrainingDraft | null) => {
       const source = template ?? draft;
       const effortType = source?.effortType ?? 'intensity';
       setFavouriteDraftState({
@@ -370,7 +416,7 @@ export const useTrainingSessionController = ({
   );
 
   const handleRemoveFavourite = useCallback(
-    (id) => {
+    (id: EntityId) => {
       onRemoveTrainingFavourite(id);
     },
     [onRemoveTrainingFavourite]
@@ -387,7 +433,7 @@ export const useTrainingSessionController = ({
     );
   }, [favouriteStartTime, onOpenTimePicker]);
 
-  const setStartTime = useCallback((startTime) => {
+  const setStartTime = useCallback((startTime: unknown) => {
     const normalizedStartTime = normalizeTimeOfDay(startTime, '12:00');
     setSessionState((prev) => ({
       ...prev,
@@ -397,7 +443,7 @@ export const useTrainingSessionController = ({
     }));
   }, []);
 
-  const setFavouriteStartTime = useCallback((startTime) => {
+  const setFavouriteStartTime = useCallback((startTime: unknown) => {
     const normalizedStartTime = normalizeTimeOfDay(startTime, '12:00');
     setFavouriteDraftState((prev) => ({
       ...prev,
@@ -405,7 +451,7 @@ export const useTrainingSessionController = ({
     }));
   }, []);
 
-  const setDurationHours = useCallback((nextHours) => {
+  const setDurationHours = useCallback((nextHours: number) => {
     const activeDurationSeconds = hoursToSeconds(nextHours);
     setSessionState((prev) =>
       // Re-confirming the shown minutes keeps an import's exact seconds.
@@ -421,7 +467,7 @@ export const useTrainingSessionController = ({
     );
   }, []);
 
-  const setFavouriteDurationHours = useCallback((nextHours) => {
+  const setFavouriteDurationHours = useCallback((nextHours: number) => {
     setFavouriteDraftState((prev) => ({
       ...prev,
       activeDurationSeconds: hoursToSeconds(nextHours),
@@ -437,7 +483,7 @@ export const useTrainingSessionController = ({
   }, [favouriteDurationHours, onOpenDurationPicker, setFavouriteDurationHours]);
 
   const applyLiveRecording = useCallback(
-    (summary) => {
+    (summary: LiveRecordingSummary | null | undefined) => {
       if (!summary) {
         return;
       }

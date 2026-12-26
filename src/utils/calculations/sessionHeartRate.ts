@@ -15,15 +15,47 @@ import {
   normalizeDailyHeartRate,
   normalizeSessionHeartRate,
 } from '../../constants/health/heartRate.js';
+import type {
+  HeartRateSource,
+  SessionDraft,
+  TimeWindow,
+} from '../../types/sessions.ts';
 
-const DETAIL_FIELDS = [
+type DetailField =
+  | 'maxHeartRate'
+  | 'heartRateSource'
+  | 'heartRateCoverage'
+  | 'heartRateZoneSeconds';
+
+/** What a watch read or a live recording reports; either spelling is used. */
+export interface HeartRateSummary {
+  average?: number | null;
+  averageHeartRate?: number | null;
+  max?: number | null;
+  maxHeartRate?: number | null;
+  coverage?: number | null;
+  zoneSeconds?: number[] | null;
+}
+
+/** A finished live recording, ready to fill a session form. */
+export interface LiveRecordingSummary extends HeartRateSummary {
+  kind: 'cardio' | 'training';
+  startedAt: number;
+  startTime: string;
+  durationMinutes: number;
+}
+
+const DETAIL_FIELDS: DetailField[] = [
   'maxHeartRate',
   'heartRateSource',
   'heartRateCoverage',
   'heartRateZoneSeconds',
 ];
 
-const omitFields = (session, fields) => {
+const omitFields = <S extends SessionDraft>(
+  session: S,
+  fields: (keyof SessionDraft)[]
+): S => {
   const next = { ...session };
   fields.forEach((field) => {
     delete next[field];
@@ -32,7 +64,10 @@ const omitFields = (session, fields) => {
 };
 
 /** The user typed / picked an average: drop the wearable details it replaces. */
-export const applyManualHeartRate = (session, bpm) => ({
+export const applyManualHeartRate = <S extends SessionDraft>(
+  session: S,
+  bpm: S['averageHeartRate']
+): S => ({
   ...omitFields(session, DETAIL_FIELDS),
   averageHeartRate: bpm,
   heartRateSource: 'manual',
@@ -42,7 +77,11 @@ export const applyManualHeartRate = (session, bpm) => ({
  * Fills a draft from a wearable / sensor summary (readSessionHeartRate or a
  * live recording). Switches the draft to heart-rate effort.
  */
-export const applyHeartRateSummary = (session, summary, source) => {
+export const applyHeartRateSummary = <S extends SessionDraft>(
+  session: S,
+  summary: HeartRateSummary | null | undefined,
+  source: unknown
+): S => {
   const average = normalizeSessionHeartRate(
     summary?.average ?? summary?.averageHeartRate
   );
@@ -53,7 +92,9 @@ export const applyHeartRateSummary = (session, summary, source) => {
     ...omitFields(session, DETAIL_FIELDS),
     effortType: 'heartRate',
     averageHeartRate: average,
-    heartRateSource: SESSION_HEART_RATE_SOURCES.includes(source)
+    heartRateSource: SESSION_HEART_RATE_SOURCES.includes(
+      source as HeartRateSource
+    )
       ? source
       : 'manual',
   };
@@ -78,7 +119,7 @@ export const applyHeartRateSummary = (session, summary, source) => {
 };
 
 /** Switching a draft to intensity effort removes every heart-rate field. */
-export const clearHeartRateFields = (session) =>
+export const clearHeartRateFields = <S extends SessionDraft>(session: S): S =>
   omitFields(session, [...DETAIL_FIELDS, 'averageHeartRate']);
 
 /**
@@ -86,7 +127,9 @@ export const clearHeartRateFields = (session) =>
  * (orchestrator sanitizers + storage load). Invalid values are dropped, never
  * clamped; the canonical `averageHeartRate` is validated by the caller.
  */
-export const sanitizeSessionHeartRateDetails = (session) => {
+export const sanitizeSessionHeartRateDetails = <S extends SessionDraft>(
+  session: S
+): S => {
   const next = { ...session };
   const max = normalizeDailyHeartRate(next.maxHeartRate);
   if (max == null) {
@@ -94,7 +137,11 @@ export const sanitizeSessionHeartRateDetails = (session) => {
   } else {
     next.maxHeartRate = max;
   }
-  if (!SESSION_HEART_RATE_SOURCES.includes(next.heartRateSource)) {
+  if (
+    !SESSION_HEART_RATE_SOURCES.includes(
+      next.heartRateSource as HeartRateSource
+    )
+  ) {
     delete next.heartRateSource;
   }
   const coverage = Number(next.heartRateCoverage);
@@ -124,7 +171,15 @@ export const sanitizeSessionHeartRateDetails = (session) => {
  * null when incomplete. `durationMinutes` is minutes for cardio, the caller
  * converts training hours.
  */
-export const resolveDraftWindow = ({ dateKey, startTime, durationMinutes }) => {
+export const resolveDraftWindow = ({
+  dateKey,
+  startTime,
+  durationMinutes,
+}: {
+  dateKey: unknown;
+  startTime: unknown;
+  durationMinutes: unknown;
+}): TimeWindow | null => {
   const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateKey ?? ''));
   const timeMatch = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(
     String(startTime ?? '').trim()

@@ -7,7 +7,7 @@ import { Health } from '@capgo/capacitor-health';
 import {
   buildLocalDayReadWindow,
   toLocalDateKey,
-} from '../utils/healthConnectWindow.js';
+} from '../utils/healthConnectWindow.ts';
 import { isIOS } from '../utils/platform.js';
 import {
   buildWorkoutImport,

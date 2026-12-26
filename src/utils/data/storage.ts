@@ -113,7 +113,7 @@ import { repairDayEntryIds } from '../food/entryIds.ts';
 import {
   clampCustomTdeeModifierPercent,
   DEFAULT_CUSTOM_TDEE_MODIFIER_PERCENT,
-} from '../calculations/customTdeeModifier.js';
+} from '../calculations/customTdeeModifier.ts';
 import { normalizeDismissedGoalNudge } from '../calculations/goalPlanCard.js';
 import type {
   DayMeals,

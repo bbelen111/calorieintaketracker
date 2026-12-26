@@ -6,10 +6,67 @@ import {
   resolveFoodForRelog,
 } from '../utils/food/loggedEntry';
 import { buildRecipeFood, getRecipeStartGrams } from '../utils/food/recipe';
+import type {
+  FoodEntry,
+  FoodFavourite,
+  FoodItem,
+  NutritionData,
+  Recipe,
+} from '../types/food.ts';
+import type { DateKey, EntityId } from '../types/primitives.ts';
+import type { EnergyMapActions } from '../types/store.ts';
+import type { ModalControl } from '../types/ui.ts';
+import type { RelogFood } from '../utils/food/loggedEntry.ts';
+import type { UnitFormatter } from '../utils/units/unitFormatter.ts';
+
+/** What the portion modal edits; its entry also names the meal it is in. */
+type EditingEntry = FoodEntry & { mealType: string };
+
+interface PortionState {
+  selectedFood: RelogFood | null;
+  editingEntry: EditingEntry | null;
+  initialGrams: number | null | undefined;
+}
+
+/** `closeModal` is the default for both modals. */
+interface ClosePortionOptions {
+  closeModal?: boolean;
+  closePortionModal?: boolean;
+  closeSearchModal?: boolean;
+}
+
+interface FoodLoggingOptions {
+  mealType: string | null;
+  setMealType: (mealType: string) => void;
+  trackerSelectedDate: DateKey;
+  onSetTrackerSelectedDate: (date: DateKey) => void;
+  nutritionData: NutritionData;
+  getNutritionData: () => NutritionData | null | undefined;
+  recipes: Recipe[];
+  foodFavourites: FoodFavourite[];
+  cachedFoods: FoodItem[];
+  units: UnitFormatter;
+  mealTypePickerModal: ModalControl;
+  foodSearchModal: ModalControl;
+  foodPortionModal: ModalControl;
+  onAddFoodEntry: EnergyMapActions['addFoodEntry'];
+  onUpdateFoodEntry: EnergyMapActions['updateFoodEntry'];
+  onDeleteFoodEntry: EnergyMapActions['deleteFoodEntry'];
+  onDeleteMeal: EnergyMapActions['deleteMeal'];
+  onAddFoodFavourite: EnergyMapActions['addFoodFavourite'];
+  onUpdateFoodFavourite: EnergyMapActions['updateFoodFavourite'];
+  onRemoveFoodFavourite: EnergyMapActions['removeFoodFavourite'];
+  onAddRecipe: EnergyMapActions['addRecipe'];
+  onUpdateRecipe: EnergyMapActions['updateRecipe'];
+  onResetManualEntry: () => void;
+  onOpenManualEdit: (entry: FoodEntry, mealType: string) => void;
+  onOpenManualRelog: (entry: Partial<FoodEntry>) => void;
+  onOpenManualEditFavourite: (favourite: FoodFavourite) => void;
+}
 
 const DEFAULT_PORTION_GRAMS = 100;
 
-const IDLE_PORTION_STATE = {
+const IDLE_PORTION_STATE: PortionState = {
   selectedFood: null,
   editingEntry: null,
   initialGrams: null,
@@ -42,9 +99,9 @@ export const useFoodLoggingFlow = ({
   onOpenManualEdit,
   onOpenManualRelog,
   onOpenManualEditFavourite,
-}) => {
+}: FoodLoggingOptions) => {
   const [portionState, setPortionState] = useState(IDLE_PORTION_STATE);
-  const [customFoods, setCustomFoods] = useState([]);
+  const [customFoods, setCustomFoods] = useState<FoodItem[]>([]);
 
   const isPortionModalActive =
     foodPortionModal.isOpen || foodPortionModal.isClosing;
@@ -80,7 +137,7 @@ export const useFoodLoggingFlow = ({
   }, [onSetTrackerSelectedDate, startMealEntryFlow]);
 
   const handleMealTypeSelect = useCallback(
-    (nextMealType) => {
+    (nextMealType: string) => {
       if (!nextMealType) {
         return;
       }
@@ -92,7 +149,7 @@ export const useFoodLoggingFlow = ({
   );
 
   const openFoodSearchForMeal = useCallback(
-    (nextMealType) => {
+    (nextMealType: string) => {
       startMealEntryFlow(nextMealType);
     },
     [startMealEntryFlow]
@@ -103,7 +160,7 @@ export const useFoodLoggingFlow = ({
   }, [foodSearchModal]);
 
   const handleSelectFoodFromSearch = useCallback(
-    (food) => {
+    (food: FoodItem) => {
       setPortionState({
         selectedFood: food,
         editingEntry: null,
@@ -117,7 +174,7 @@ export const useFoodLoggingFlow = ({
   );
 
   const handleAddFoodFromPortion = useCallback(
-    (foodEntry, options = {}) => {
+    (foodEntry: FoodEntry, options: ClosePortionOptions = {}) => {
       const shouldClosePortionModal =
         options?.closePortionModal ?? options?.closeModal !== false;
       const shouldCloseSearchModal =
@@ -131,7 +188,9 @@ export const useFoodLoggingFlow = ({
 
         // The portion modal only rebuilds the food and portion, so everything
         // else on the logged entry (category, source...) is carried over.
-        const previousEntry = { ...editingPortionEntry };
+        const previousEntry: FoodEntry & { mealType?: string } = {
+          ...editingPortionEntry,
+        };
         delete previousEntry.mealType;
 
         const updatedEntry = {
@@ -210,7 +269,7 @@ export const useFoodLoggingFlow = ({
   );
 
   const handleEditFoodEntry = useCallback(
-    async (targetMealType, entryId) => {
+    async (targetMealType: string, entryId: EntityId) => {
       const dateData = nutritionData[trackerSelectedDate] || {};
       const mealEntries = Array.isArray(dateData[targetMealType])
         ? dateData[targetMealType]
@@ -236,7 +295,7 @@ export const useFoodLoggingFlow = ({
       const recipeFood = existing.foodId
         ? buildRecipeFood((recipes ?? []).find((r) => r.id === existing.foodId))
         : null;
-      let resolvedFood = recipeFood;
+      let resolvedFood: FoodItem | null = recipeFood;
       if (!resolvedFood) {
         const { getFoodById: getFoodByIdFromCatalog } =
           await import('../services/foodCatalog');
@@ -266,7 +325,7 @@ export const useFoodLoggingFlow = ({
   );
 
   const handleSelectRecentFood = useCallback(
-    async (recentEntry) => {
+    async (recentEntry: Partial<FoodEntry> | null | undefined) => {
       if (!recentEntry) {
         return;
       }
@@ -297,7 +356,14 @@ export const useFoodLoggingFlow = ({
   );
 
   const handleAddCustomFood = useCallback(
-    (customFood, options = {}) => {
+    (
+      customFood: FoodItem,
+      options: {
+        isEditing?: boolean;
+        favouriteId?: EntityId | null;
+        log?: boolean;
+      } = {}
+    ) => {
       const favourite = {
         foodId: customFood.id,
         name: customFood.name,
@@ -357,7 +423,7 @@ export const useFoodLoggingFlow = ({
   );
 
   const handleDeleteFoodFavourite = useCallback(
-    (favouriteId) => {
+    (favouriteId: EntityId) => {
       const target = (foodFavourites ?? []).find(
         (fav) => fav.id === favouriteId
       );
@@ -372,7 +438,7 @@ export const useFoodLoggingFlow = ({
   );
 
   const handleSaveRecipe = useCallback(
-    (recipe, options = {}) => {
+    (recipe: Recipe, options: { isEditing?: boolean; log?: boolean } = {}) => {
       const saved = options.isEditing
         ? onUpdateRecipe(recipe.id, recipe)
         : onAddRecipe(recipe);
@@ -395,7 +461,7 @@ export const useFoodLoggingFlow = ({
   );
 
   const handleSelectFoodFavourite = useCallback(
-    (foodEntry, options = {}) => {
+    (foodEntry: FoodEntry, options: { closeModal?: boolean } = {}) => {
       if (!mealType) {
         return;
       }
@@ -424,7 +490,7 @@ export const useFoodLoggingFlow = ({
   );
 
   const checkFoodExistsInFavourites = useCallback(
-    (name) => {
+    (name: string | null | undefined) => {
       if (!name) return false;
       const lowerName = name.toLowerCase().trim();
       return foodFavourites.some(
@@ -435,7 +501,7 @@ export const useFoodLoggingFlow = ({
   );
 
   const handleEditFoodFavourite = useCallback(
-    (displayFood, favourite) => {
+    (displayFood: FoodItem, favourite: FoodFavourite) => {
       if (favourite?.source === 'manual' || favourite?.category === 'manual') {
         onOpenManualEditFavourite(favourite);
         return;
@@ -452,7 +518,7 @@ export const useFoodLoggingFlow = ({
   );
 
   const handleDeleteFoodEntry = useCallback(
-    (date, targetMealType, entryId) => {
+    (date: DateKey, targetMealType: string, entryId: EntityId) => {
       if (!date || !targetMealType || entryId == null) {
         return;
       }
@@ -480,7 +546,7 @@ export const useFoodLoggingFlow = ({
   );
 
   const handleDeleteMeal = useCallback(
-    (date, targetMealType) => {
+    (date: DateKey, targetMealType: string) => {
       if (!date || !targetMealType) {
         return;
       }
@@ -506,14 +572,17 @@ export const useFoodLoggingFlow = ({
   );
 
   const handleDeleteFoodEntryFromSearch = useCallback(
-    (targetMealType, entryId) => {
+    (targetMealType: string, entryId: EntityId) => {
       handleDeleteFoodEntry(trackerSelectedDate, targetMealType, entryId);
     },
     [handleDeleteFoodEntry, trackerSelectedDate]
   );
 
   const handleCreateFoodFavourite = useCallback(
-    (foodEntry, sourceFood) => {
+    (
+      foodEntry: (FoodEntry & { portionInfo?: unknown }) | null | undefined,
+      sourceFood?: FoodItem | null
+    ) => {
       if (!foodEntry) return;
 
       const source = foodEntry.source || sourceFood?.source || null;
@@ -536,7 +605,9 @@ export const useFoodLoggingFlow = ({
         source,
         per100g: sourceFood?.per100g || null,
         portions: sourceFood?.portions || [],
-        ...(foodEntry.portionInfo && { portionInfo: foodEntry.portionInfo }),
+        ...((foodEntry.portionInfo && {
+          portionInfo: foodEntry.portionInfo,
+        }) as object),
       };
 
       onAddFoodFavourite(favourite);

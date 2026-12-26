@@ -36,7 +36,7 @@ import {
 } from './heartRateHealth.js';
 import { notifyUnimportedHealthWorkouts } from './notifications.js';
 import { mapWithConcurrencyLimit } from '../utils/concurrency.js';
-import { toLocalDateKey } from '../utils/healthConnectWindow.js';
+import { toLocalDateKey } from '../utils/healthConnectWindow.ts';
 import { isIOS } from '../utils/platform.js';
 import { useEnergyMapStore } from '../store/useEnergyMapStore.ts';
 import { isHeartRateTrackingEnabled } from '../constants/health/heartRate.js';

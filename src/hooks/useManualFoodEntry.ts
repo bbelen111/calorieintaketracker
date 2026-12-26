@@ -1,8 +1,49 @@
 import { useCallback, useMemo, useState } from 'react';
 import { showFoodLogToast } from '../services/toast';
 import { pickManualRelogIdentity } from '../utils/food/loggedEntry';
+import type {
+  FoodEntry,
+  FoodFavourite,
+  MacroKey,
+  NutrientKey,
+} from '../types/food.ts';
+import type { DateKey, EntityId } from '../types/primitives.ts';
+import type { EnergyMapActions } from '../types/store.ts';
+import type { EntryMode, ModalControl } from '../types/ui.ts';
+import type { UnitFormatter } from '../utils/units/unitFormatter.ts';
 
-const IDLE_STATE = {
+export type NutrientFieldKey = 'calories' | MacroKey | NutrientKey;
+
+/** The form's text fields; empty = not entered. */
+type ManualEntryFields = { name: string } & Record<NutrientFieldKey, string>;
+
+interface ManualEntryState extends ManualEntryFields {
+  mode: EntryMode;
+  editingFoodEntryId: EntityId | null;
+  editingMealType: string | null;
+  editingManualFavouriteId: EntityId | null;
+  manualRelogEntry: Partial<FoodEntry> | null;
+}
+
+/** `closeModal` is the default for both modals. */
+export interface CloseEntryOptions {
+  closeModal?: boolean;
+  closeEntryModal?: boolean;
+  closeSearchModal?: boolean;
+}
+
+interface ManualFoodEntryOptions {
+  modal: ModalControl;
+  searchModal: ModalControl;
+  foodMealType: string | null;
+  trackerSelectedDate: DateKey;
+  units: UnitFormatter;
+  onAddFoodEntry: EnergyMapActions['addFoodEntry'];
+  onUpdateFoodEntry: EnergyMapActions['updateFoodEntry'];
+  onUpdateFoodFavourite: EnergyMapActions['updateFoodFavourite'];
+}
+
+const IDLE_STATE: ManualEntryState = {
   name: '',
   calories: '',
   protein: '',
@@ -19,7 +60,7 @@ const IDLE_STATE = {
   manualRelogEntry: null,
 };
 
-const NUTRIENT_FIELD_KEYS = new Set([
+const NUTRIENT_FIELD_KEYS = new Set<string>([
   'calories',
   'protein',
   'carbs',
@@ -30,7 +71,9 @@ const NUTRIENT_FIELD_KEYS = new Set([
   'sugars',
 ]);
 
-const buildFieldsFromEntry = (entry = {}) => ({
+const buildFieldsFromEntry = (
+  entry: Partial<FoodEntry> | FoodFavourite = {}
+): ManualEntryFields => ({
   name: entry.name || '',
   calories: String(entry.calories || ''),
   protein: String(entry.protein || ''),
@@ -51,7 +94,7 @@ export const useManualFoodEntry = ({
   onAddFoodEntry,
   onUpdateFoodEntry,
   onUpdateFoodFavourite,
-}) => {
+}: ManualFoodEntryOptions) => {
   const [formState, setFormState] = useState(IDLE_STATE);
 
   const isModalActive = modal.isOpen || modal.isClosing;
@@ -84,22 +127,28 @@ export const useManualFoodEntry = ({
     setFormState(IDLE_STATE);
   }, []);
 
-  const setName = useCallback((nextName) => {
-    setFormState((prev) => ({
-      ...prev,
-      name: typeof nextName === 'function' ? nextName(prev.name) : nextName,
-    }));
-  }, []);
+  const setName = useCallback(
+    (nextName: string | ((previousName: string) => string)) => {
+      setFormState((prev) => ({
+        ...prev,
+        name: typeof nextName === 'function' ? nextName(prev.name) : nextName,
+      }));
+    },
+    []
+  );
 
-  const setNutrientField = useCallback((fieldKey, nextValue) => {
-    if (!NUTRIENT_FIELD_KEYS.has(fieldKey)) {
-      return;
-    }
-    setFormState((prev) => ({
-      ...prev,
-      [fieldKey]: nextValue,
-    }));
-  }, []);
+  const setNutrientField = useCallback(
+    (fieldKey: string, nextValue: string) => {
+      if (!NUTRIENT_FIELD_KEYS.has(fieldKey)) {
+        return;
+      }
+      setFormState((prev) => ({
+        ...prev,
+        [fieldKey]: nextValue,
+      }));
+    },
+    []
+  );
 
   const openAdd = useCallback(() => {
     setFormState(IDLE_STATE);
@@ -107,7 +156,7 @@ export const useManualFoodEntry = ({
   }, [modal]);
 
   const openEditEntry = useCallback(
-    (entry, mealType) => {
+    (entry: FoodEntry, mealType: string) => {
       setFormState({
         ...IDLE_STATE,
         ...buildFieldsFromEntry(entry),
@@ -121,7 +170,7 @@ export const useManualFoodEntry = ({
   );
 
   const openRelogRecent = useCallback(
-    (recentEntry) => {
+    (recentEntry: Partial<FoodEntry>) => {
       setFormState({
         ...IDLE_STATE,
         ...buildFieldsFromEntry(recentEntry),
@@ -134,7 +183,7 @@ export const useManualFoodEntry = ({
   );
 
   const openEditFavourite = useCallback(
-    (favourite) => {
+    (favourite: FoodFavourite) => {
       setFormState({
         ...IDLE_STATE,
         ...buildFieldsFromEntry(favourite),
@@ -147,7 +196,7 @@ export const useManualFoodEntry = ({
   );
 
   const handleSave = useCallback(
-    (options = {}) => {
+    (options: CloseEntryOptions = {}) => {
       const shouldCloseEntryModal =
         options?.closeEntryModal ?? options?.closeModal !== false;
       const shouldCloseSearchModal =

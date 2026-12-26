@@ -348,6 +348,10 @@ export const searchFoods = async ({
   );
 };
 
+/**
+ * @param {string} id
+ * @returns {Promise<import('../types/food.ts').FoodItem | null>}
+ */
 export const getFoodById = async (id) => {
   const normalizedId = String(id ?? '').trim();
   if (!normalizedId) {

@@ -13,7 +13,7 @@ import {
   isGoalKey,
   resolveGoalCalorieDelta,
 } from '../utils/calculations/calculations.ts';
-import { clampCustomTdeeModifierPercent } from '../utils/calculations/customTdeeModifier.js';
+import { clampCustomTdeeModifierPercent } from '../utils/calculations/customTdeeModifier.ts';
 import { normalizeDismissedGoalNudge } from '../utils/calculations/goalPlanCard.js';
 import { deriveTargetCreationModePayload } from '../utils/calculations/phaseTargetPlanning.ts';
 import {

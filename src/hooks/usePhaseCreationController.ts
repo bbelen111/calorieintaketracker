@@ -7,6 +7,22 @@ import {
   createDefaultPhaseDraft,
   parseNullablePhaseNumber,
 } from '../utils/phases/phaseDraft';
+import type { PhaseTemplate } from '../constants/phases/phaseTemplates.ts';
+import type { DateKey } from '../types/primitives.ts';
+import type { EnergyMapActions } from '../types/store.ts';
+import type { ModalControl } from '../types/ui.ts';
+import type { PhaseDraft } from '../utils/phases/phaseDraft.ts';
+import type { UnitFormatter } from '../utils/units/unitFormatter.ts';
+
+interface PhaseCreationOptions {
+  modal: ModalControl;
+  units: UnitFormatter;
+  bodyFatTrackingEnabled: boolean;
+  userWeight: number;
+  latestWeight?: number | null;
+  latestBodyFat?: number | null;
+  onCreatePhase: EnergyMapActions['createPhase'];
+}
 
 export const usePhaseCreationController = ({
   modal,
@@ -16,7 +32,7 @@ export const usePhaseCreationController = ({
   latestWeight,
   latestBodyFat,
   onCreatePhase,
-}) => {
+}: PhaseCreationOptions) => {
   const idleDraft = useMemo(() => createDefaultPhaseDraft(), []);
   const [state, setState] = useState(() => ({ draft: idleDraft, error: '' }));
 
@@ -30,17 +46,23 @@ export const usePhaseCreationController = ({
     openModal();
   }, [openModal]);
 
-  const setField = useCallback((field, value) => {
-    setState((prev) => ({
-      ...prev,
-      draft: {
-        ...prev.draft,
-        [field]: value,
-      },
-    }));
-  }, []);
+  const setField = useCallback(
+    <Field extends keyof PhaseDraft>(
+      field: Field,
+      value: PhaseDraft[Field]
+    ) => {
+      setState((prev) => ({
+        ...prev,
+        draft: {
+          ...prev.draft,
+          [field]: value,
+        },
+      }));
+    },
+    []
+  );
 
-  const setCreationMode = useCallback((nextMode) => {
+  const setCreationMode = useCallback((nextMode: string) => {
     const mode = nextMode === 'target' ? 'target' : 'goal';
     setState((prev) => ({
       ...prev,
@@ -86,7 +108,7 @@ export const usePhaseCreationController = ({
       const { bodyWeight } = units;
       const lowest = bodyWeight.isStone
         ? bodyWeight.format(MIN_WEIGHT_KG)
-        : bodyWeight.parts(MIN_WEIGHT_KG).value;
+        : bodyWeight.parts(MIN_WEIGHT_KG)!.value;
       setState((prev) => ({
         ...prev,
         error: `Target weight must be between ${lowest} and ${bodyWeight.format(MAX_WEIGHT_KG)}`,
@@ -106,7 +128,7 @@ export const usePhaseCreationController = ({
       return;
     }
 
-    let resolvedGoalType = phaseGoalType;
+    let resolvedGoalType: string = phaseGoalType;
 
     if (phaseCreationMode === 'target') {
       if (!phaseEndDate) {
@@ -172,9 +194,10 @@ export const usePhaseCreationController = ({
 
     onCreatePhase({
       name: phaseName.trim(),
-      startDate: phaseStartDate,
-      endDate:
-        phaseCreationMode === 'target' ? phaseEndDate : phaseEndDate || null,
+      startDate: phaseStartDate as DateKey,
+      endDate: (phaseCreationMode === 'target'
+        ? phaseEndDate
+        : phaseEndDate || null) as DateKey | null,
       goalType: resolvedGoalType,
       creationMode: phaseCreationMode,
       targetWeight,
@@ -195,7 +218,7 @@ export const usePhaseCreationController = ({
   ]);
 
   const handleTemplateSelect = useCallback(
-    (template) => {
+    (template: PhaseTemplate | null | undefined) => {
       if (!template) return;
 
       const today = new Date();
@@ -217,7 +240,7 @@ export const usePhaseCreationController = ({
           name: template.defaultName,
           creationMode: template.creationMode === 'goal' ? 'goal' : 'target',
           startDate,
-          endDate: formatDateKeyUtc(endDate),
+          endDate: formatDateKeyUtc(endDate) as DateKey,
           goalType: template.goalType,
           targetWeight,
           targetBodyFat: '',
