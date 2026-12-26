@@ -5,7 +5,7 @@ import { cardioTypes } from '../../src/constants/cardio/cardioTypes.js';
 import {
   resolveCardioPricing,
   resolveTrainingPricing,
-} from '../../src/utils/calculations/calculations.js';
+} from '../../src/utils/calculations/calculations.ts';
 
 // Expected calories are worked out by hand, not read back from the code.
 // This user's BMR is 1,699 kcal/day = 1.1799 kcal/min.

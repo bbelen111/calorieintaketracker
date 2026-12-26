@@ -10,12 +10,12 @@ import {
   getTrendLabelThresholds,
   kcalPerDayToKgPerWeek,
   resolveGoalForDailyDelta,
-} from '../../src/constants/goals/goalDefinitions.js';
-import { resolveGoalCalorieDelta } from '../../src/utils/calculations/calculations.js';
-import { calculateGoalAlignment } from '../../src/utils/calculations/goalAlignment.js';
-import { PHASE_TEMPLATES } from '../../src/constants/phases/phaseTemplates.js';
-import { calculateBodyFatTrend } from '../../src/utils/measurements/bodyFat.js';
-import { calculateWeightTrend } from '../../src/utils/measurements/weight.js';
+} from '../../src/constants/goals/goalDefinitions.ts';
+import { resolveGoalCalorieDelta } from '../../src/utils/calculations/calculations.ts';
+import { calculateGoalAlignment } from '../../src/utils/calculations/goalAlignment.ts';
+import { PHASE_TEMPLATES } from '../../src/constants/phases/phaseTemplates.ts';
+import { calculateBodyFatTrend } from '../../src/utils/measurements/bodyFat.ts';
+import { calculateWeightTrend } from '../../src/utils/measurements/weight.ts';
 
 // The verdict text and band labels (`trackerHelpers.jsx`) are pinned against
 // this table in `src/utils/visuals/trackerHelpers.spec.js` (UI tier: JSX).

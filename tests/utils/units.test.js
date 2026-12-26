@@ -7,13 +7,13 @@ import {
   areUnitPreferencesEqual,
   matchUnitPreset,
   normalizeUnitPreferences,
-} from '../../src/constants/units/units.js';
+} from '../../src/constants/units/units.ts';
 import {
   METRIC_UNITS,
   createUnitFormatter,
   kgToStoneParts,
   roundTo,
-} from '../../src/utils/units/unitFormatter.js';
+} from '../../src/utils/units/unitFormatter.ts';
 import { formatOne } from '../../src/utils/formatting/format.js';
 import {
   clampWeight,
@@ -21,8 +21,8 @@ import {
   formatWeight,
   getPreviousEntryDelta,
   groupWeightEntriesByMonth,
-} from '../../src/utils/measurements/weight.js';
-import { sanitizeHeight } from '../../src/utils/measurements/profile.js';
+} from '../../src/utils/measurements/weight.ts';
+import { sanitizeHeight } from '../../src/utils/measurements/profile.ts';
 
 const units = (overrides) =>
   createUnitFormatter({ ...DEFAULT_UNIT_PREFERENCES, ...overrides });

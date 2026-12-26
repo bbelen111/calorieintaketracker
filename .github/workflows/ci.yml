@@ -75,6 +75,11 @@ jobs:
       - name: Lint
         run: npm run lint:ci
 
+      # Vite and Node both strip types without checking them, so this is the
+      # only step that fails on a type error.
+      - name: Typecheck
+        run: npm run typecheck
+
       # Runs the logic tier with the same coverage floors CI enforces.
       - name: Logic tests + coverage floors
         run: npm run test:coverage

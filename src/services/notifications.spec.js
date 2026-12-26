@@ -11,7 +11,7 @@ import {
   NOTIFICATION_ID_RANGES,
   NOTIFICATION_ROUTES,
   createDefaultNotificationSettings,
-} from '../constants/notifications/notificationConfig.js';
+} from '../constants/notifications/notificationConfig.ts';
 import {
   clearAllInAppNotifications,
   dismissInAppNotification,
@@ -31,8 +31,9 @@ import {
   sendTestNotification,
   syncLiveHeartRateGuard,
   syncRemotePushSubscription,
-} from './notifications.js';
-import { useEnergyMapStore } from '../store/useEnergyMapStore.js';
+} from './notifications.ts';
+import { useEnergyMapStore } from '../store/useEnergyMapStore.ts';
+import { sanitizeCardioDraft } from '../utils/sessions/cardioSessionDraft.ts';
 
 describe('notifications service (Layer 1 local + Layer 2 remote push)', () => {
   beforeEach(async () => {
@@ -214,6 +215,45 @@ describe('notifications service (Layer 1 local + Layer 2 remote push)', () => {
     const secondCount = await notifyUnimportedHealthWorkouts(workouts);
     expect(secondCount).toBe(0);
     expect(LocalNotificationsMock.schedule).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not report a workout the user already logged by hand (#11)', async () => {
+    await initializeNotifications();
+    const store = useEnergyMapStore.getState();
+    store.handleUserDataChange('notifications', {
+      ...createDefaultNotificationSettings(),
+      enabled: true,
+    });
+    // Saved the way the form saves it, so it has the fields real sessions have.
+    store.addCardioSession(
+      sanitizeCardioDraft(
+        {
+          date: '2026-05-10',
+          startTime: '10:00',
+          type: 'treadmill_run',
+          activeDurationSeconds: 1800,
+        },
+        store.cardioTypes
+      )
+    );
+
+    const workoutAt = (id, hour) => {
+      const startMs = new Date(2026, 4, 10, hour, 5).getTime();
+      return {
+        id,
+        workoutType: 'running',
+        startMs,
+        endMs: startMs + 30 * 60_000,
+        durationMinutes: 30,
+      };
+    };
+
+    expect(
+      await notifyUnimportedHealthWorkouts([workoutAt('same-run', 10)])
+    ).toBe(0);
+    expect(
+      await notifyUnimportedHealthWorkouts([workoutAt('other-run', 15)])
+    ).toBe(1);
   });
 
   it('arms and clears live BLE heart-rate recording guard notifications (#12)', async () => {

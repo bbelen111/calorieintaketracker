@@ -1,5 +1,5 @@
-import { METRIC_UNITS } from '../units/unitFormatter.js';
-import { getTodayDateKey } from '../data/dateKeys.js';
+import { METRIC_UNITS } from '../units/unitFormatter.ts';
+import { getTodayDateKey } from '../data/dateKeys.ts';
 
 export const FOOD_LOG_TOAST_DURATION_MS = 3200;
 

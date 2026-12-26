@@ -12,11 +12,11 @@ import {
 import {
   getDefaultEnergyMapData,
   loadEnergyMapData,
-} from '../../src/utils/data/storage.js';
+} from '../../src/utils/data/storage.ts';
 import {
   deleteHistoryDocumentsFromDexie,
   loadAllHistoryDocuments,
-} from '../../src/utils/data/historyDatabase.js';
+} from '../../src/utils/data/historyDatabase.ts';
 import { withWindowStorage } from '../helpers/capacitorShims.js';
 
 const PROFILE_KEY = 'energyMapData_profile';

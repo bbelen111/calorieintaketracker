@@ -5,7 +5,7 @@ import {
   buildReplacementSession,
   createSessionId,
   toFavouriteTemplate,
-} from '../../src/utils/sessions/sessionRecord.js';
+} from '../../src/utils/sessions/sessionRecord.ts';
 
 const EXISTING = {
   id: 'crd_1',

@@ -30,8 +30,8 @@ import { useAnimatedModal } from '../../hooks/useAnimatedModal';
 import { useHardwareBackButton } from '../../hooks/useHardwareBackButton';
 import { useHealthConnect } from '../../hooks/useHealthConnect';
 import { useFoodCatalogWarmUp } from '../../hooks/useFoodCatalogWarmUp';
-import { HealthConnectStatus } from '../../constants/health/healthSources.js';
-import { isHeartRateTrackingEnabled } from '../../constants/health/heartRate.js';
+import { HealthConnectStatus } from '../../constants/health/healthSources.ts';
+import { isHeartRateTrackingEnabled } from '../../constants/health/heartRate.ts';
 import {
   getSettingsParentPage,
   SETTINGS_HOME_PAGE,
@@ -104,8 +104,8 @@ import {
   MAX_HEART_RATE_MIN_BPM,
   VO2_MAX_MAX,
   VO2_MAX_MIN,
-} from '../../constants/health/heartRate.js';
-import { assessNeatFromHeartRate } from '../../utils/calculations/heartRate.js';
+} from '../../constants/health/heartRate.ts';
+import { assessNeatFromHeartRate } from '../../utils/calculations/heartRate.ts';
 import { FoodEntryModal } from './modals/forms/FoodEntryModal';
 import { MealTypePickerModal } from './modals/pickers/MealTypePickerModal';
 import { StepGoalPickerModal } from './modals/pickers/StepGoalPickerModal';
@@ -428,7 +428,7 @@ export const EnergyMapCalculator = () => {
   // Health Connect integration for live step tracking
   const healthConnect = useHealthConnect();
 
-  // Heart-rate sync lifecycle (status lives in services/heartRateSync.js).
+  // Heart-rate sync lifecycle (status lives in services/heartRateSync.ts).
   const heartRateTrackingEnabled = isHeartRateTrackingEnabled(userData);
   useHeartRateSync({ isLoaded, enabled: heartRateTrackingEnabled });
   // Memoized in the store on its inputs, so this rarely changes identity.
@@ -2273,6 +2273,7 @@ export const EnergyMapCalculator = () => {
   useNotifications({
     isLoaded,
     onAction: handleNotificationAction,
+    todayCalorieTarget: selectedCalorieTargetData.targetCalories,
   });
 
   const handleSelectTrackerDate = useCallback((nextDate) => {

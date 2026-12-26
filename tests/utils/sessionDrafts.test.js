@@ -1,19 +1,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { getTodayDateKey } from '../../src/utils/data/dateKeys.js';
+import { getTodayDateKey } from '../../src/utils/data/dateKeys.ts';
 import {
   defaultCardioSession,
   getDefaultCardioSessionForType,
   sanitizeCardioDraft,
-} from '../../src/utils/sessions/cardioSessionDraft.js';
+} from '../../src/utils/sessions/cardioSessionDraft.ts';
 import {
   DEFAULT_TRAINING_INTENSITY,
   FALLBACK_TRAINING_TYPE,
   defaultTrainingSession,
   getDefaultTrainingDraftForType,
   sanitizeTrainingSession,
-} from '../../src/utils/sessions/trainingSessionDraft.js';
+} from '../../src/utils/sessions/trainingSessionDraft.ts';
 
 const CARDIO_TYPES = {
   treadmill_walk: { label: 'Treadmill Walk', cadence: 110, ambulatory: true },

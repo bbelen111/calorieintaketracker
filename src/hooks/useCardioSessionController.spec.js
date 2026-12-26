@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PreferencesMock } from '../tests/mocks/capacitor.js';
 import { getTodayDateKey } from '../utils/data/dateKeys';
 import { getTimeOfDayFromEpochMs } from '../utils/formatting/time';
-import { toLocalDateKey } from '../utils/healthConnectWindow.js';
+import { toLocalDateKey } from '../utils/healthConnectWindow.ts';
 import { useAnimatedModal } from './useAnimatedModal';
 import { useCardioSessionController } from './useCardioSessionController';
 

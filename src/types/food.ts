@@ -1,0 +1,97 @@
+import type { DateKey, EntityId } from './primitives.ts';
+
+export type MacroKey = 'protein' | 'carbs' | 'fats';
+export type NutrientKey = 'fiber' | 'sodium' | 'saturatedFats' | 'sugars';
+
+/** One number per macro: grams, calories or a ratio, depending on the owner. */
+export type MacroMap = Record<MacroKey, number>;
+/** Grams each macro is pinned to; `null` = not pinned. */
+export type MacroLocks = Record<MacroKey, number | null>;
+
+export interface MacroValues extends MacroMap {
+  calories: number;
+}
+
+/** `null` = untracked, `0` = measured zero. */
+export type MicroValues = Record<NutrientKey, number | null>;
+
+export type NutritionValues = MacroValues & MicroValues;
+
+export interface FoodPortion {
+  id: string;
+  label: string;
+  grams: number;
+}
+
+/** A food that can be picked: catalog row, cached food, custom food, recipe. */
+export interface FoodItem {
+  id: string;
+  name: string;
+  brand?: string | null;
+  category?: string | null;
+  subcategory?: string | null;
+  tags?: string[];
+  source?: string | null;
+  isCustom?: boolean;
+  isRecipe?: boolean;
+  per100g: MacroValues & Partial<MicroValues>;
+  portions: FoodPortion[];
+  /** Recipes only. */
+  servingGrams?: number;
+}
+
+/** A logged food: a snapshot of what the user saw when logging it. */
+export interface FoodEntry extends MacroValues, Partial<MicroValues> {
+  id: EntityId;
+  name: string;
+  /** `null` when it was logged without a weight. */
+  grams: number | null;
+  foodId?: string | null;
+  brand?: string | null;
+  category?: string | null;
+  subcategory?: string | null;
+  source?: string | null;
+  timestamp?: string | number;
+  aiLookupUsed?: boolean;
+  aiLookupSource?: string | null;
+}
+
+/** One day's entries per meal type (`constants/meal/mealTypes.js`). */
+export type DayMeals = Record<string, FoodEntry[]>;
+export type NutritionData = Record<DateKey, DayMeals>;
+
+/** Older favourites hold only the values of the grams they were saved at. */
+export interface FoodFavourite extends Partial<Omit<FoodEntry, 'id'>> {
+  id: EntityId;
+  tags?: string[];
+  isCustom?: boolean;
+  isRecipe?: boolean;
+  per100g?: FoodItem['per100g'] | null;
+  portions?: FoodPortion[];
+}
+
+export interface RecipeIngredient {
+  id: string;
+  foodId: string | null;
+  name: string;
+  brand: string | null;
+  source: string | null;
+  category: string | null;
+  grams: number;
+  per100g: NutritionValues;
+  portionLabel: string | null;
+}
+
+/** The only persisted form of a recipe; see `buildRecipeFood`. */
+export interface Recipe {
+  id: string;
+  name: string;
+  category: string;
+  tags: string[];
+  servings: number;
+  cookedWeightGrams: number | null;
+  ingredients: RecipeIngredient[];
+  portions: FoodPortion[];
+  createdAt: number | string | null;
+  updatedAt: number | string | null;
+}

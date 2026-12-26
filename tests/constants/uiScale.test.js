@@ -21,11 +21,11 @@ import {
 import {
   getDefaultEnergyMapData,
   loadEnergyMapData,
-} from '../../src/utils/data/storage.js';
+} from '../../src/utils/data/storage.ts';
 import {
   deleteHistoryDocumentsFromDexie,
   loadAllHistoryDocuments,
-} from '../../src/utils/data/historyDatabase.js';
+} from '../../src/utils/data/historyDatabase.ts';
 import { withWindowStorage } from '../helpers/capacitorShims.js';
 
 const PROFILE_KEY = 'energyMapData_profile';
@@ -110,7 +110,7 @@ const collectSourceFiles = (dir, out = []) => {
     if (entry.isDirectory()) {
       collectSourceFiles(full, out);
     } else if (
-      /\.(jsx?|mjs)$/.test(entry.name) &&
+      /\.([jt]sx?|mjs)$/.test(entry.name) &&
       !/\.spec\./.test(entry.name)
     ) {
       out.push(full);

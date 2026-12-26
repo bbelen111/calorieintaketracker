@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import {
   createDefaultNotificationSettings,
   normalizeNotificationSettings,
-} from '../../src/constants/notifications/notificationConfig.js';
-import { DEFAULT_UNIT_PREFERENCES } from '../../src/constants/units/units.js';
-import { buildNotificationPlan } from '../../src/utils/notifications/notificationPlanner.js';
+} from '../../src/constants/notifications/notificationConfig.ts';
+import { DEFAULT_UNIT_PREFERENCES } from '../../src/constants/units/units.ts';
+import { buildNotificationPlan } from '../../src/utils/notifications/notificationPlanner.ts';
 import { searchBarcode } from '../../src/services/openFoodFacts.js';
 
 const NOW = new Date(2026, 2, 10, 12, 0, 0);
@@ -28,7 +28,7 @@ const plan = (unitPreferences) => {
         '2026-03-10': { lunch: [{ id: 1, calories: 500 }] },
       },
     },
-    derivedState: { goalCalories: 2000 },
+    todayCalorieTarget: 2000,
     now: NOW,
   });
 };

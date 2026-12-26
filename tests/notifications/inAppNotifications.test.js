@@ -9,9 +9,9 @@ import {
   NOTIFICATION_ROUTES,
   createDefaultNotificationSettings,
   normalizeNotificationSettings,
-} from '../../src/constants/notifications/notificationConfig.js';
-import { DEFAULT_UNIT_PREFERENCES } from '../../src/constants/units/units.js';
-import { buildNotificationPlan } from '../../src/utils/notifications/notificationPlanner.js';
+} from '../../src/constants/notifications/notificationConfig.ts';
+import { DEFAULT_UNIT_PREFERENCES } from '../../src/constants/units/units.ts';
+import { buildNotificationPlan } from '../../src/utils/notifications/notificationPlanner.ts';
 import {
   appendInAppNotification,
   buildDueInAppNotifications,
@@ -23,7 +23,7 @@ import {
   normalizePersistedInAppInbox,
   reconcileInAppInbox,
   removeInAppItemsByKinds,
-} from '../../src/utils/notifications/inAppNotifications.js';
+} from '../../src/utils/notifications/inAppNotifications.ts';
 
 const buildSettings = (overrides = {}) => {
   const base = createDefaultNotificationSettings();
@@ -120,7 +120,7 @@ test('buildDueInAppNotifications covers reminders, milestones, digests, stale we
   const now = new Date(2026, 4, 10, 21, 30, 0, 0);
   const { dueItems } = buildDueInAppNotifications({
     now,
-    derivedState: { goalCalories: 2200 },
+    todayCalorieTarget: 2200,
     userData: {
       unitPreferences: { ...DEFAULT_UNIT_PREFERENCES, energy: 'kJ' },
       stepGoal: 10000,

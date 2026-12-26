@@ -2,14 +2,14 @@ import {
   formatDateKeyUtc,
   getDateKeyDayDifference,
   getTodayDateKey,
-} from '../data/dateKeys.js';
+} from '../data/dateKeys.ts';
 import {
   calculateWeightTrend,
   sortWeightEntries,
-} from '../measurements/weight.js';
-import { resolveGoalCalorieDelta } from './calculations.js';
-import { METRIC_UNITS } from '../units/unitFormatter.js';
-import { hasTrendData } from './goalAlignment.js';
+} from '../measurements/weight.ts';
+import { resolveGoalCalorieDelta } from './calculations.ts';
+import { METRIC_UNITS } from '../units/unitFormatter.ts';
+import { hasTrendData } from './goalAlignment.ts';
 
 /**
  * Display model for the Home "Your Goal" card.

@@ -5,7 +5,7 @@ import {
   buildStoredRoute,
   decodePolyline,
   encodePolyline,
-} from '../../src/utils/sessions/routePolyline.js';
+} from '../../src/utils/sessions/routePolyline.ts';
 
 test('encodes the published Google example', () => {
   const points = [

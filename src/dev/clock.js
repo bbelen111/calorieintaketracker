@@ -1,4 +1,4 @@
-import { formatDateKeyLocal } from '../utils/data/dateKeys.js';
+import { formatDateKeyLocal } from '../utils/data/dateKeys.ts';
 
 /**
  * Session-only time machine: replaces global `Date` with a shim that shifts

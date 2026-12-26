@@ -6,8 +6,8 @@ import {
   formatDateKeyUtc,
   getDateKeyDayDifference,
   getWindowDateKeys,
-} from '../../src/utils/data/dateKeys.js';
-import { formatDateLabel } from '../../src/utils/measurements/weight.js';
+} from '../../src/utils/data/dateKeys.ts';
+import { formatDateLabel } from '../../src/utils/measurements/weight.ts';
 
 test('formatDateKeyLocal matches JS local calendar components', () => {
   const date = new Date('2026-03-01T23:30:00-08:00');

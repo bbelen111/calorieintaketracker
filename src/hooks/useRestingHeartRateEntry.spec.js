@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { DEFAULT_RESTING_HEART_RATE_BPM } from '../constants/health/heartRate.js';
+import { DEFAULT_RESTING_HEART_RATE_BPM } from '../constants/health/heartRate.ts';
 import { getTodayDateKey } from '../utils/data/dateKeys';
 import { useAnimatedModal } from './useAnimatedModal';
 import { useRestingHeartRateEntry } from './useRestingHeartRateEntry';

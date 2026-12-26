@@ -9,10 +9,10 @@ import {
   reconcileSnapshotGoalsWithPhases,
   resolveSnapshotBreakdownContexts,
   resolveSnapshotGoalTarget,
-} from '../../src/utils/calculations/dailySnapshots.js';
-import { calculateGoalSeededBreakdown } from '../../src/utils/calculations/calculations.js';
-import { getNutritionTotalsForDate } from '../../src/utils/phases/phases.js';
-import { DEFAULT_ACTIVITY_MULTIPLIERS } from '../../src/constants/activity/activityPresets.js';
+} from '../../src/utils/calculations/dailySnapshots.ts';
+import { calculateGoalSeededBreakdown } from '../../src/utils/calculations/calculations.ts';
+import { getNutritionTotalsForDate } from '../../src/utils/phases/phases.ts';
+import { DEFAULT_ACTIVITY_MULTIPLIERS } from '../../src/constants/activity/activityPresets.ts';
 
 const dateKey = '2026-03-21';
 

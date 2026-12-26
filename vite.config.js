@@ -175,7 +175,7 @@ export default defineConfig(({ mode }) => {
               }
 
               // The live heart-rate sensor (Bluetooth LE) and keep-awake
-              // plugins are dynamically imported by services/heartRateSensor.js
+              // plugins are dynamically imported by services/heartRateSensor.ts
               // only when the user pairs or records. Keep them in their own
               // async chunks — never in the boot-critical capacitor chunk.
               if (id.includes('/@capacitor-community/')) {
@@ -183,7 +183,7 @@ export default defineConfig(({ mode }) => {
               }
 
               // Local and remote push notification plugins are dynamically
-              // imported by services/notificationBridge.js so they never enter
+              // imported by services/notificationBridge.ts so they never enter
               // the boot-critical capacitor chunk.
               if (
                 id.includes('/@capacitor/local-notifications') ||

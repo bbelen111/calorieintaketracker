@@ -48,7 +48,7 @@ const listSourceFiles = (folder) =>
     if (entry.isDirectory()) {
       return SKIPPED_FOLDERS.includes(path) ? [] : listSourceFiles(path);
     }
-    return /\.jsx?$/.test(entry.name) && !/\.spec\.jsx?$/.test(entry.name)
+    return /\.[jt]sx?$/.test(entry.name) && !/\.spec\.[jt]sx?$/.test(entry.name)
       ? [path]
       : [];
   });
@@ -67,13 +67,23 @@ const isComparison = (node, parent) =>
   (parent?.type === 'BinaryExpression' && /^[!=]==?$/.test(parent.operator)) ||
   (parent?.type === 'SwitchCase' && parent.test === node);
 
+// Types are erased, so `unit: 'kg' | 'lb'` shows nothing. These wrap a value
+// that is kept, so they are still walked.
+const TS_VALUE_WRAPPERS = new Set([
+  'TSAsExpression',
+  'TSSatisfiesExpression',
+  'TSNonNullExpression',
+]);
+const isTypeOnly = (node) =>
+  node.type.startsWith('TS') && !TS_VALUE_WRAPPERS.has(node.type);
+
 const collectLiterals = (node, parent, found) => {
   if (Array.isArray(node)) {
     node.forEach((child) => collectLiterals(child, parent, found));
     return found;
   }
   if (!node || typeof node.type !== 'string') return found;
-  if (node.type === 'ImportDeclaration') return found;
+  if (node.type === 'ImportDeclaration' || isTypeOnly(node)) return found;
 
   const text = readableText(node).replace(/\s+/g, ' ').trim();
   if (text && UNIT_WORD.test(text) && !isComparison(node, parent)) {
@@ -94,7 +104,11 @@ const findUnitLiterals = (path) => {
     filename: path,
     babelrc: false,
     configFile: false,
-    parserOpts: { plugins: ['jsx'] },
+    parserOpts: {
+      plugins: /\.tsx?$/.test(path)
+        ? ['typescript', ...(path.endsWith('x') ? ['jsx'] : [])]
+        : ['jsx'],
+    },
   });
   return collectLiterals(ast.program, null, []);
 };

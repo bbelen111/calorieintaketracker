@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createUnitFormatter } from '../../src/utils/units/unitFormatter.js';
+import { createUnitFormatter } from '../../src/utils/units/unitFormatter.ts';
 import {
   buildCalendarDayTargetVerdict,
   buildDayLedgerCardSummary,

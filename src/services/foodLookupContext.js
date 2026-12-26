@@ -5,7 +5,7 @@
   resolveSourceTrustMultiplier,
 } from './foodSearch.js';
 import { getRagSourcePreferenceWeightsForCategory } from './ragTelemetry.js';
-import { mapWithConcurrencyLimit } from '../utils/concurrency.js';
+import { mapWithConcurrencyLimit } from '../utils/concurrency.ts';
 import {
   DEFAULT_ERROR_REASON_BY_SOURCE,
   FOOD_LOOKUP_ERROR_REASONS,

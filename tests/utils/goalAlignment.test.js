@@ -5,8 +5,8 @@ import {
   calculateGoalAlignment,
   getGoalAlignedStyle,
   hasTrendData,
-} from '../../src/utils/calculations/goalAlignment.js';
-import { calculateWeightTrend } from '../../src/utils/measurements/weight.js';
+} from '../../src/utils/calculations/goalAlignment.ts';
+import { calculateWeightTrend } from '../../src/utils/measurements/weight.ts';
 
 const trend = (overrides = {}) => ({
   label: 'Stable',

@@ -1,44 +1,44 @@
 import {
   getDailyBalanceKind,
   ESTIMATED_ENERGY_PER_KG,
-} from './rollingEnergyBalance.js';
-import { METRIC_UNITS, createUnitFormatter } from '../units/unitFormatter.js';
-import { hasLoggedFood, resolveSnapshotGoalTarget } from './dailySnapshots.js';
-import { DEFAULT_ON_TARGET_TOLERANCE_KCAL } from '../../constants/goals/onTarget.js';
+} from './rollingEnergyBalance.ts';
+import { METRIC_UNITS, createUnitFormatter } from '../units/unitFormatter.ts';
+import { hasLoggedFood, resolveSnapshotGoalTarget } from './dailySnapshots.ts';
+import { DEFAULT_ON_TARGET_TOLERANCE_KCAL } from '../../constants/goals/onTarget.ts';
 import {
   clampCustomTdeeModifierPercent,
   formatCustomTdeeModifierPercent,
-} from './customTdeeModifier.js';
+} from './customTdeeModifier.ts';
 import {
   calculateCardioCalories,
   calculateTrainingSessionCalories,
-} from './calculations.js';
-import { STEP_SOURCES } from './steps.js';
+} from './calculations.ts';
+import { STEP_SOURCES } from './steps.ts';
 import {
   getPreviousEntryDelta,
   normalizeDateKey,
-} from '../measurements/weight.js';
+} from '../measurements/weight.ts';
 import {
   formatDateKeyUtc,
   getTodayDateKey,
   getWindowDateKeys,
-} from '../data/dateKeys.js';
+} from '../data/dateKeys.ts';
 import { MEAL_TYPE_ORDER, MEAL_TYPES } from '../../constants/meal/mealTypes.js';
 import {
   deriveDailyLogStatus,
   LOG_COMPLETION_STATUS,
-} from '../data/phaseLogV2.js';
+} from '../data/phaseLogV2.ts';
 import {
   getRestingHrMethodFamily,
   getRestingHrSeries,
   sortHeartRateEntries,
-} from '../measurements/heartRate.js';
+} from '../measurements/heartRate.ts';
 import {
   getHeartRateZone,
   resolveHeartRateProfile,
   resolveHeartRateZones,
-} from './heartRate.js';
-import { getSessionActiveMinutes } from '../sessions/sessionTiming.js';
+} from './heartRate.ts';
+import { getSessionActiveMinutes } from '../sessions/sessionTiming.ts';
 
 /**
  * Daily Ledger presentation helpers.
@@ -608,6 +608,12 @@ export const describeIntakeRemaining = (
  * than `goalTarget`). Today, a future date and a finished day with no usable
  * snapshot use the live target the user picked.
  *
+ * @param {{
+ *   dateKey: string,
+ *   todayKey: string,
+ *   snapshot?: Partial<import('../../types/snapshots.ts').DailySnapshot>|null,
+ *   liveTargetCalories?: number,
+ * }} [input]
  * @returns {{ targetCalories: number|undefined, isSaved: boolean }}
  */
 export const resolveDayCalorieTarget = ({

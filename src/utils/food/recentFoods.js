@@ -1,9 +1,9 @@
 // "Recents" is derived from the food log. Nothing extra is stored, so the list
 // always follows edits and deletes.
 
-import { getTodayDateKey, getWindowDateKeys } from '../data/dateKeys.js';
+import { getTodayDateKey, getWindowDateKeys } from '../data/dateKeys.ts';
 import { matchesFoodSearchQuery, parseSearchQuery } from './foodSearchQuery.js';
-import { isRecipeId } from './recipe.js';
+import { isRecipeId } from './recipe.ts';
 
 export const RECENT_FOODS_LIMIT = 50;
 

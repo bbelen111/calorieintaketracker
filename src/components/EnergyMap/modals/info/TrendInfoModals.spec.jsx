@@ -8,7 +8,7 @@ import { WeightTrendInfoModal } from './WeightTrendInfoModal';
 /**
  * The trend info sheets print the goal band and the label edges the trend
  * calculators actually use, both read from the goal table
- * (`constants/goals/goalDefinitions.js`), never their own copies.
+ * (`constants/goals/goalDefinitions.ts`), never their own copies.
  */
 const row = (label) => screen.getByText(label).parentElement;
 

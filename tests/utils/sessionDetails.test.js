@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { normalizeSessionDetails } from '../../src/utils/sessions/sessionDetails.js';
+import { normalizeSessionDetails } from '../../src/utils/sessions/sessionDetails.ts';
 
 test('keeps usable parts and drops the rest', () => {
   assert.deepEqual(

@@ -16,8 +16,8 @@
 import {
   calculateBMR,
   calculateCalorieBreakdown,
-} from '../../src/utils/calculations/calculations.js';
-import { buildDailySnapshot } from '../../src/utils/calculations/dailySnapshots.js';
+} from '../../src/utils/calculations/calculations.ts';
+import { buildDailySnapshot } from '../../src/utils/calculations/dailySnapshots.ts';
 import { cardioTypes } from '../../src/constants/cardio/cardioTypes.js';
 
 export const GOLDEN_DATE_KEY = '2026-03-10';

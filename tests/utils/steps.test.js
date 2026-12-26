@@ -29,7 +29,7 @@ import {
   resolveStepDetailsForDay,
   resolveStepInputForDate,
   sortAndDedupeStepRanges,
-} from '../../src/utils/calculations/steps.js';
+} from '../../src/utils/calculations/steps.ts';
 import {
   DEFAULT_STEP_PACE,
   estimateAutoStepLengthCm,
@@ -37,8 +37,8 @@ import {
   normalizeFlightsClimbed,
   normalizeStepPace,
   normalizeSyncedDistanceMeters,
-} from '../../src/constants/activity/stepBurn.js';
-import { getDefaultEnergyMapData } from '../../src/utils/data/storage.js';
+} from '../../src/constants/activity/stepBurn.ts';
+import { getDefaultEnergyMapData } from '../../src/utils/data/storage.ts';
 
 test('getStepDetails keeps rounded calories value', () => {
   const userData = { weight: 74, height: 168, gender: 'male' };

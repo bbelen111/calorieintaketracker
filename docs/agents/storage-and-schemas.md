@@ -2,7 +2,9 @@
 
 > **See also:** `docs/agents/architecture-and-store.md`, `docs/agents/daily-ledger-and-calendar.md`, `docs/agents/food-catalogs.md`
 
-## Storage Architecture (`utils/data/storage.js`, `utils/data/historyDatabase.js`)
+## Storage Architecture (`utils/data/storage.ts`, `utils/data/historyDatabase.ts`)
+
+Record shapes are typed in `src/types/` (`UserData`, `DailySnapshot`, `CardioSession`, `PhaseLogV2`, …). When a schema below changes, update its type in the same change; `npm run typecheck` then lists the TypeScript code that still expects the old shape.
 
 ### Split Storage Keys
 
@@ -20,7 +22,7 @@ Split is determined by `HISTORY_FIELDS` array: `weightEntries`, `bodyFatEntries`
 
 ### Dexie History Store
 
-`utils/data/historyDatabase.js` manages:
+`utils/data/historyDatabase.ts` manages:
 - DB name: `energyMapHistory`
 - `historyDocuments` table (`id` = history field key or sharded key, payload document)
 - `sessionDetails` table (`id` = session id): see Session details below
@@ -37,7 +39,7 @@ Return semantics are intentionally boolean-oriented for save helpers (`true`/`fa
 
 The save path is **O(changed), never O(entire history)** — this is what keeps the app responsive as the log grows. The old path `JSON.stringify`-ed every history field and rebuilt every shard on each debounced save, so a single logged food re-serialized the whole nutrition log and every snapshot.
 
-- History fields are replaced **immutably** by the store, so `storage.js` tracks a per-field value **reference** (`lastSavedHistoryRefByField`). An unchanged field is skipped entirely (no normalization, no shard build, no serialization).
+- History fields are replaced **immutably** by the store, so `storage.ts` tracks a per-field value **reference** (`lastSavedHistoryRefByField`). An unchanged field is skipped entirely (no normalization, no shard build, no serialization).
 - Sharded fields diff **per shard** via `SHARDED_HISTORY_FIELD_CONFIG[field].shardEntries(value)` → `{ key, source, sourceRef, order }`; a shard is rewritten only when `sourceRef`/`order` moved, then compared structurally (`areShardPayloadsEqual`) so a rebuilt-but-identical payload is not rewritten. Deletes are the previously-tracked shards that are now absent.
 - **Profile change detection is reference-based too** (`collectChangedProfileFields`): the debounced save used to `JSON.stringify` the whole profile (favourites/pins lists included) on EVERY save just to compare against the last serialized payload; now an unchanged profile short-circuits to O(fields) reference comparisons (`lastSavedProfileFieldRefByField`) and the stringify only runs when a non-history top-level field's reference actually moved. Key removals are detected (baseline keys absent from the payload count as changes), and the baseline is rebuilt **wholesale** after a successful write so removed keys leave it. Same immutability contract as the history diff.
 - `primePersistenceBaseline(userData)` (called by `loadEnergyMapData` after `mergeWithDefaults`) records the loaded state as already-persisted, so the first save after launch writes only user changes. This primes BOTH scopes (history field refs + shard identities, and the profile field refs — previously the profile always wrote once on the first save because its baseline started empty). `sanitizeHistoryForPersistence` is now **load-only**; `cachedFoods` normalization lives in its shard config. `resetPersistenceTracking()` clears baselines for import/reset. `diffShardedHistoryField(...)` is the pure test seam and `getPersistenceFootprint()` reports tracked shard counts.
@@ -47,9 +49,9 @@ The save path is **O(changed), never O(entire history)** — this is what keeps 
 
 Laps, telemetry, pause intervals and the GPS route of an imported session. They are large and rarely read, so they live in their own table (Dexie version 2) instead of `historyDocuments`, which startup loads whole. The session record only carries `hasDetails: true`.
 
-- `utils/data/sessionDetailsDatabase.js` owns the reads and writes; `utils/sessions/sessionDetails.js` owns the shape. `loadSessionDetails(id)` returns `null` for a missing row and never throws, so a session without details opens normally.
+- `utils/data/sessionDetailsDatabase.ts` owns the reads and writes; `utils/sessions/sessionDetails.ts` owns the shape. `loadSessionDetails(id)` returns `null` for a missing row and never throws, so a session without details opens normally.
 - Details are written **before** the session header and deleted with it. An edit that keeps the timing keeps `hasDetails`; a timing edit drops them, because laps and telemetry describe the old window.
-- Telemetry is averaged into about 720 points per channel; no bucket spans a pause. Routes are Google Encoded Polylines, one string per unpaused segment, capped at 1,000 points (`utils/sessions/routePolyline.js`).
+- Telemetry is averaged into about 720 points per channel; no bucket spans a pause. Routes are Google Encoded Polylines, one string per unpaused segment, capped at 1,000 points (`utils/sessions/routePolyline.ts`).
 - **Pruning is guarded:** orphan rows are removed once, at idle after load, and never when history failed to load. A failed read looks like "no sessions", and pruning against it would delete everything.
 - **Backup format 2** adds `sessionDetails`; a version 1 file still imports and clears the existing rows. Backups therefore contain GPS routes.
 
@@ -57,18 +59,18 @@ Laps, telemetry, pause intervals and the GPS route of an imported session. They 
 
 | Utility | Module | Purpose |
 |---------|--------|---------|
-| `normalizeDateKey(value)` | `utils/weight.js` | Validates `YYYY-MM-DD` format, returns `null` on invalid |
-| `clampWeight(value)` | `utils/weight.js` | Clamps to 30-210 kg, rounds to **2 decimals** (so a weight entered in lb or st reads back unchanged); `formatWeight` rounds to 1 and clamps, so never use it for a weight *change* |
-| `sortWeightEntries(entries)` | `utils/weight.js` | Filters invalid entries, sorts by date ascending |
-| `clampBodyFat(value)` | `utils/bodyFat.js` | Validates body fat percentage |
-| `sortBodyFatEntries(entries)` | `utils/bodyFat.js` | Filters and sorts body fat entries |
-| `parseStepRange(range)` | `utils/calculations/steps.js` | Parses `<10k`, `>20k`, `10k-15k` formats → `{ min, max, operator }` |
-| `mergeWithDefaults(data)` | `utils/data/storage.js` | Deep-merges loaded data with defaults, normalizes nutrition entries |
-| `sanitizeAge(value, fallback)` | `utils/profile.js` | Clamps and rounds age to 1–100 range |
-| `sanitizeHeight(value, fallback)` | `utils/profile.js` | Clamps and rounds height to 120–220 cm range |
-| `getWindowDateKeys(endDateKey, n)` | `utils/data/dateKeys.js` | Exactly `n` consecutive UTC date keys ending at `endDateKey`; validates canonical round-trip; `[]` on invalid |
-| `calculateTrapezoidalWindowAverage(sortedEntries, n, anchorKey, valueField)` | `utils/weight.js` | Time-weighted (trapezoidal) average over an exact n-day UTC window; `null` on empty window |
-| `calculateNDayWeightAverage(entries, n, endDateKey?)` / `calculateNDayBodyFatAverage(entries, n, endDateKey?)` | `utils/weight.js` / `utils/bodyFat.js` | Today-anchored trapezoidal N-day averages delegating to the shared window helper |
+| `normalizeDateKey(value)` | `utils/weight.ts` | Validates `YYYY-MM-DD` format, returns `null` on invalid |
+| `clampWeight(value)` | `utils/weight.ts` | Clamps to 30-210 kg, rounds to **2 decimals** (so a weight entered in lb or st reads back unchanged); `formatWeight` rounds to 1 and clamps, so never use it for a weight *change* |
+| `sortWeightEntries(entries)` | `utils/weight.ts` | Filters invalid entries, sorts by date ascending |
+| `clampBodyFat(value)` | `utils/bodyFat.ts` | Validates body fat percentage |
+| `sortBodyFatEntries(entries)` | `utils/bodyFat.ts` | Filters and sorts body fat entries |
+| `parseStepRange(range)` | `utils/calculations/steps.ts` | Parses `<10k`, `>20k`, `10k-15k` formats → `{ min, max, operator }` |
+| `mergeWithDefaults(data)` | `utils/data/storage.ts` | Deep-merges loaded data with defaults, normalizes nutrition entries |
+| `sanitizeAge(value, fallback)` | `utils/profile.ts` | Clamps and rounds age to 1–100 range |
+| `sanitizeHeight(value, fallback)` | `utils/profile.ts` | Clamps and rounds height to 120–220 cm range |
+| `getWindowDateKeys(endDateKey, n)` | `utils/data/dateKeys.ts` | Exactly `n` consecutive UTC date keys ending at `endDateKey`; validates canonical round-trip; `[]` on invalid |
+| `calculateTrapezoidalWindowAverage(sortedEntries, n, anchorKey, valueField)` | `utils/weight.ts` | Time-weighted (trapezoidal) average over an exact n-day UTC window; `null` on empty window |
+| `calculateNDayWeightAverage(entries, n, endDateKey?)` / `calculateNDayBodyFatAverage(entries, n, endDateKey?)` | `utils/weight.ts` / `utils/bodyFat.ts` | Today-anchored trapezoidal N-day averages delegating to the shared window helper |
 
 ### Migration
 
@@ -80,12 +82,12 @@ Migration behavior is now intentionally minimal:
 
 ### Default Data
 
-`getDefaultEnergyMapData()` in `utils/data/storage.js` defines the full schema with defaults. Key defaults:
+`getDefaultEnergyMapData()` in `utils/data/storage.ts` defines the full schema with defaults. Key defaults:
 - `age: 21`, `weight: 74`, `height: 168`, `gender: 'male'`, `theme: 'auto'`, `backdropStyle: 'spotlight'` (normalized by `constants/appearance/backdrop.js`), `fontScale: 'default'`, `uiDensity: 'default'`, `motionPreference: 'system'`, `onTargetToleranceKcal: 100`, `unitPreferences` all metric (`kg`, `cm`, `km`, `g`, `kcal`), `screenOrder` = `DEFAULT_SCREEN_ORDER`, `screenLoopEnabled: true`, `homePhasePromptEnabled: true`, `injectCalorieTargetStepsToTdee: false`, `cardHintsSeen: {}` (normalized by `constants/onboarding/cardHints.js`)
 - `selectedGoal: 'maintenance'`, `goalChangedAt: Date.now()`
 - `stepGoal: 10000`, `selectedTrainingType: 'trainingtype_1'`, `trainingDuration: 2`
 - 6 preset training types in `trainingType` with calories/hour values (`trainingtype_1..6` → bodybuilding 220, powerlifting 180, strongman 280, crossfit 300, calisthenics 240, custom 220)
-- `activityMultipliers: { training: 0.2, rest: 0.22 }` (canonical `DEFAULT_ACTIVITY_MULTIPLIERS` in `constants/activity/activityPresets.js`)
+- `activityMultipliers: { training: 0.2, rest: 0.22 }` (canonical `DEFAULT_ACTIVITY_MULTIPLIERS` in `constants/activity/activityPresets.ts`)
 - `activityPresets: { training: 'default', rest: 'default' }`
 - `customActivityMultipliers: { training: 0.2, rest: 0.22 }`
 - `smartTefEnabled: false`
@@ -159,7 +161,7 @@ Migration behavior is now intentionally minimal:
   // HR sessions may also carry maxHeartRate, heartRateSource, heartRateCoverage,
   // heartRateZoneSeconds, healthWorkoutId (see docs/agents/heart-rate.md). Both types may carry pausedSeconds,
   // title, notes, importMeta and hasDetails. Unknown optional fields are absent, never null.
-  cardioSessions: [{ id, date, startTime, startedAt, endedAt, type, activeDurationSeconds, elapsedDurationSeconds, intensity, effortType, averageHeartRate?, metrics?, stepOverlapEnabled?, stepOverlapMode?, manualSteps? }], // metrics: utils/sessions/sessionFields.js
+  cardioSessions: [{ id, date, startTime, startedAt, endedAt, type, activeDurationSeconds, elapsedDurationSeconds, intensity, effortType, averageHeartRate?, metrics?, stepOverlapEnabled?, stepOverlapMode?, manualSteps? }], // metrics: utils/sessions/sessionFields.ts
   trainingSessions: [{ id, date, startTime, startedAt, endedAt, type, activeDurationSeconds, elapsedDurationSeconds, intensity, effortType, averageHeartRate?, rpe?, bodyRegion? }],
   heartRateEntries: [{ date, restingHr, restingHrMethod, avgHr, minHr, maxHr, wakingAvgHr, vo2Max, updatedAt }],
   weightEntries: [{ date: 'YYYY-MM-DD', weight }],
@@ -223,7 +225,7 @@ Migration behavior is now intentionally minimal:
   timestamp: 1699876543210 }                             // ISO string or epoch ms
 ```
 
-**`id` is unique within its day, and the store guarantees it** (`utils/food/entryIds.js`): `addFoodEntry` keeps a requested id only if no entry that day has it (`resolveEntryId`), and `normalizeNutritionData` renumbers repeats left by older builds on load (`repairDayEntryIds` - deterministic, because the repair is only written back when that day next changes).
+**`id` is unique within its day, and the store guarantees it** (`utils/food/entryIds.ts`): `addFoodEntry` keeps a requested id only if no entry that day has it (`resolveEntryId`), and `normalizeNutritionData` renumbers repeats left by older builds on load (`repairDayEntryIds` - deterministic, because the repair is only written back when that day next changes).
 
 **Micro nutrients (fiber, sodium, saturatedFats, sugars) are optional and NULL
 semantic.** `null`/absent = untracked (rendered as —); `0` = measured zero. The
@@ -275,9 +277,9 @@ Daily logs store reference keys (`weightRef`, `bodyFatRef`, `nutritionRef`) poin
 }
 ```
 
-Use `calculatePhaseMetrics()` from `utils/phases.js` for weight change, weekly rate, completion stats, and nutrition rollups (`avgCalories`, `avgProtein`, `avgCarbs`, `avgFats`, `nutritionDays`).
+Use `calculatePhaseMetrics()` from `utils/phases.ts` for weight change, weekly rate, completion stats, and nutrition rollups (`avgCalories`, `avgProtein`, `avgCarbs`, `avgFats`, `nutritionDays`).
 
-### Phase/Logbook v2 Model (`utils/phaseLogV2.js`)
+### Phase/Logbook v2 Model (`utils/phaseLogV2.ts`)
 
 The app now uses a **v2-native model**:
 
@@ -304,11 +306,11 @@ When editing phase logic:
 - **Food cache retention is intentional:** `cachedFoods` is history-scoped and persisted with dedupe + max cap (currently 500). Keep retention logic if changing cache schema.
 - **No dual-write toggle exists anymore:** Do not add `VITE_ENABLE_HISTORY_DUAL_WRITE`-style rollback flags back into normal save flow.
 - **Snapshot persistence is sharded by date:** Keep `dailySnapshots` in Dexie sharded documents (`dailySnapshots:<date>`), not in profile payload and not as one monolithic history blob.
-- **Date keys must use shared helpers:** Avoid ad-hoc `toISOString().split('T')[0]` for app logic. Use `utils/data/dateKeys.js` (`getTodayDateKey`, `formatDateKeyLocal`, `formatDateKeyUtc`) to prevent mixed local/UTC behavior. A date key parsed as UTC midnight (`...T00:00:00Z`) must be formatted with `timeZone: 'UTC'`, or it names the previous day in time zones behind UTC.
+- **Date keys must use shared helpers:** Avoid ad-hoc `toISOString().split('T')[0]` for app logic. Use `utils/data/dateKeys.ts` (`getTodayDateKey`, `formatDateKeyLocal`, `formatDateKeyUtc`) to prevent mixed local/UTC behavior. A date key parsed as UTC midnight (`...T00:00:00Z`) must be formatted with `timeZone: 'UTC'`, or it names the previous day in time zones behind UTC.
 - **Startup profile reads are parallelized:** Keep profile and last selected cardio-type `Preferences.get(...)` calls parallelized during hydration.
 - **History persistence is incremental (identity-diffed) — keep it O(changed):** `saveEnergyMapData` gates each history field on its **object reference** (`lastSavedHistoryRefByField`) and each shard on `(sourceRef, order)`, so an unchanged field costs O(1) and a single-day edit writes exactly one shard (e.g. `nutritionData:<day>`). Do **not** reintroduce whole-field/per-shard `JSON.stringify` diffing, do not mutate history arrays/objects in place (the diff relies on immutable replacement — the store's `updateUserData` spread is what makes it correct), and call `resetPersistenceTracking()` after any wholesale import/reset. `sanitizeHistoryForPersistence` is now load-only, and `primePersistenceBaseline()` runs after `mergeWithDefaults` on load so the first save writes only what the user changes.
 
 ## Related Modules
 
-- `src/utils/measurements/profile.js` — Age/height sanitization helpers (`sanitizeAge`, `sanitizeHeight`, `AGE`/`HEIGHT` min/max constants)
+- `src/utils/measurements/profile.ts` — Age/height sanitization helpers (`sanitizeAge`, `sanitizeHeight`, `AGE`/`HEIGHT` min/max constants)
 - `src/services/foodCache.js` — Cached food dedupe/trim helpers

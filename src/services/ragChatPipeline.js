@@ -29,11 +29,11 @@ import {
   formatAiFoodEntryName,
   formatFoodTitleCase,
 } from '../utils/food/aiEntryNormalization.js';
-import { scaleMacrosFromPer100g } from '../utils/food/portionNormalization.js';
+import { scaleMacrosFromPer100g } from '../utils/food/portionNormalization.ts';
 import {
   buildDisplayUnitsBlock,
   buildDisplayValues,
-} from '../utils/units/aiDisplayUnits.js';
+} from '../utils/units/aiDisplayUnits.ts';
 import {
   RAG_GROUNDING_BATCH_MAX_NAMES,
   RAG_TIMING,

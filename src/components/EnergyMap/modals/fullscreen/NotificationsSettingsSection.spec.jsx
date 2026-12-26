@@ -8,11 +8,11 @@ import {
   NotificationReliabilityMock,
   PreferencesMock,
 } from '../../../../tests/mocks/capacitor.js';
-import { createDefaultNotificationSettings } from '../../../../constants/notifications/notificationConfig.js';
+import { createDefaultNotificationSettings } from '../../../../constants/notifications/notificationConfig.ts';
 import {
   initializeNotifications,
   resetNotificationState,
-} from '../../../../services/notifications.js';
+} from '../../../../services/notifications.ts';
 import { NotificationsSettingsSection } from './NotificationsSettingsSection.jsx';
 
 describe('NotificationsSettingsSection reliability banners', () => {

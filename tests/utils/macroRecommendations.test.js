@@ -22,7 +22,7 @@ import {
   normalizeMacroRecommendationSplit,
   projectMacroSplitToConstraints,
   updateMacroSplitForGrams,
-} from '../../src/utils/calculations/macroRecommendations.js';
+} from '../../src/utils/calculations/macroRecommendations.ts';
 
 test('normalizeMacroRecommendationSplit falls back to defaults when invalid', () => {
   const split = normalizeMacroRecommendationSplit({

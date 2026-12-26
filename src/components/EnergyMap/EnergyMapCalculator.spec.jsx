@@ -22,11 +22,12 @@ import {
   IN_APP_NOTIFICATION_KINDS,
   NOTIFICATION_CHANNEL_IDS,
   NOTIFICATION_ROUTES,
-} from '../../constants/notifications/notificationConfig.js';
+} from '../../constants/notifications/notificationConfig.ts';
 import {
   pushInAppNotification,
+  reconcileNotifications,
   resetNotificationState,
-} from '../../services/notifications.js';
+} from '../../services/notifications.ts';
 import { resetToastState } from '../../services/toast.js';
 
 // The orchestrator schedules an idle food-catalog warm-up a few seconds after
@@ -1552,6 +1553,47 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     expect(
       await screen.findByRole('heading', { name: 'Step Tracker' })
     ).toBeInTheDocument();
+  });
+
+  it('counts the evening reminder down from the target the app shows', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await hydrateStore();
+    await findTabBar();
+    await tapTab(user, 'Tracker');
+
+    const { notifications } = get().userData;
+    await act(async () => {
+      get().handleUserDataChange('notifications', {
+        ...notifications,
+        enabled: true,
+      });
+      get().addFoodEntry(TODAY, 'lunch', {
+        id: 'evening-entry',
+        name: 'Chicken breast, raw',
+        grams: 150,
+        calories: 500,
+        timestamp: Date.now(),
+      });
+    });
+
+    const stat = await findHeaderStat(/^500 \/ [\d,]+ – [\d,]+ kcal/);
+    const [low, high] = stat.textContent
+      .match(/([\d,]+) – ([\d,]+)/)
+      .slice(1)
+      .map((value) => Number(value.replaceAll(',', '')));
+    const remaining = ((low + high) / 2 - 500).toLocaleString('en-US');
+
+    // No arguments, as the notification center calls it: the target has to
+    // come from what the app shows.
+    let plan;
+    await act(async () => {
+      plan = await reconcileNotifications();
+    });
+    expect(
+      plan.scheduled.find((item) => item.title === 'Evening ledger close-out')
+        .body
+    ).toBe(`1 meal logged (500 kcal) · ${remaining} kcal remaining vs target.`);
   });
 
   it('opens CalorieMapModal from Home and peels child modal then CalorieMapModal on Android back', async () => {

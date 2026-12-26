@@ -5,7 +5,7 @@ import {
   averageOverActiveTime,
   buildTelemetry,
   getActiveSegments,
-} from '../../src/utils/sessions/telemetry.js';
+} from '../../src/utils/sessions/telemetry.ts';
 
 const at = (seconds) => 1_000_000 + seconds * 1000;
 const windowOf = (seconds) => ({ startMs: at(0), endMs: at(seconds) });

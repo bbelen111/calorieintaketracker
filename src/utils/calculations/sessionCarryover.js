@@ -4,11 +4,11 @@ import {
   getEpochMsFromDateAndTime,
   normalizeTimeOfDay,
 } from '../formatting/time.js';
-import { MAX_EPOC_CARRYOVER_WINDOW_MINUTES } from './epoc.js';
+import { MAX_EPOC_CARRYOVER_WINDOW_MINUTES } from './epoc.ts';
 import {
   getSessionActiveSeconds,
   getSessionElapsedSeconds,
-} from '../sessions/sessionTiming.js';
+} from '../sessions/sessionTiming.ts';
 
 const MS_PER_MINUTE = 60 * 1000;
 
@@ -161,7 +161,7 @@ export const getCarryoverForDateFromSessions = ({
   // history — O(all sessions) per TDEE call, growing with app usage.
   //
   // The bound must cover both carryover sources:
-  //  - the resolved EPOC window (clamped by epoc.js to
+  //  - the resolved EPOC window (clamped by epoc.ts to
   //    MAX_EPOC_CARRYOVER_WINDOW_MINUTES), and
   //  - a session-provided carryoverMinutesField value (legacy/stored), which
   //    is taken verbatim — so it widens the per-session bound when present.

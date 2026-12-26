@@ -5,10 +5,10 @@ import { cardioTypes } from '../../src/constants/cardio/cardioTypes.js';
 import {
   INDOOR_WORKOUT_CARDIO_TYPE,
   WORKOUT_TYPE_TO_CARDIO_TYPE,
-} from '../../src/constants/health/workoutTypeMap.js';
-import { sanitizeCardioDraft } from '../../src/utils/sessions/cardioSessionDraft.js';
-import { clipIntervals } from '../../src/utils/sessions/intervals.js';
-import { applySessionTimingEdit } from '../../src/utils/sessions/sessionTiming.js';
+} from '../../src/constants/health/workoutTypeMap.ts';
+import { sanitizeCardioDraft } from '../../src/utils/sessions/cardioSessionDraft.ts';
+import { clipIntervals } from '../../src/utils/sessions/intervals.ts';
+import { applySessionTimingEdit } from '../../src/utils/sessions/sessionTiming.ts';
 import {
   applyWorkoutImport,
   buildWorkoutImport,
@@ -16,7 +16,7 @@ import {
   mapWorkoutTypeToCardioType,
   resolveWorkoutCounts,
   resolveWorkoutTiming,
-} from '../../src/utils/sessions/workoutImport.js';
+} from '../../src/utils/sessions/workoutImport.ts';
 
 const START = new Date(2026, 2, 10, 18, 18, 42).getTime();
 const at = (seconds) => START + seconds * 1000;

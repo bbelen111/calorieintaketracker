@@ -13,8 +13,8 @@ import {
   getTotalTrainingBurnForDate,
   resolveGoalCalorieDelta,
   resolveUserTefDisplayMode,
-} from '../../src/utils/calculations/calculations.js';
-import { DEFAULT_ACTIVITY_MULTIPLIERS } from '../../src/constants/activity/activityPresets.js';
+} from '../../src/utils/calculations/calculations.ts';
+import { DEFAULT_ACTIVITY_MULTIPLIERS } from '../../src/constants/activity/activityPresets.ts';
 
 const getTodayDateKey = () => {
   const now = new Date();

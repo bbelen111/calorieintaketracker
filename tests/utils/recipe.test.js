@@ -19,8 +19,8 @@ import {
   normalizeRecipe,
   normalizeRecipes,
   validateRecipeDraft,
-} from '../../src/utils/food/recipe.js';
-import { scaleMacrosFromPer100g } from '../../src/utils/food/portionNormalization.js';
+} from '../../src/utils/food/recipe.ts';
+import { scaleMacrosFromPer100g } from '../../src/utils/food/portionNormalization.ts';
 
 const BEEF_PER_100G = {
   calories: 250,

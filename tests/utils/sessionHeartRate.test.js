@@ -7,18 +7,18 @@ import {
   clearHeartRateFields,
   resolveDraftWindow,
   sanitizeSessionHeartRateDetails,
-} from '../../src/utils/calculations/sessionHeartRate.js';
+} from '../../src/utils/calculations/sessionHeartRate.ts';
 import {
   assessAdaptiveThermogenesisPhysiology,
   assessNeatFromHeartRate,
   computeWakingHeartRate,
-} from '../../src/utils/calculations/heartRate.js';
-import { calculatePhaseRestingHeartRate } from '../../src/utils/phases/phases.js';
+} from '../../src/utils/calculations/heartRate.ts';
+import { calculatePhaseRestingHeartRate } from '../../src/utils/phases/phases.ts';
 import {
   addRecordingSample,
   createRecording,
   summarizeRecording,
-} from '../../src/services/heartRateSensor.js';
+} from '../../src/services/heartRateSensor.ts';
 
 const D = '2026-03-10';
 const shift = (dateKey, days) => {

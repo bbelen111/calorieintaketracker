@@ -1,4 +1,4 @@
-import { TRAINING_REFERENCE_WEIGHT_KG } from '../../constants/activity/trainingEffort.js';
+import { TRAINING_REFERENCE_WEIGHT_KG } from '../../constants/activity/trainingEffort.ts';
 
 /**
  * A training type's hourly rate. Types store it for a 75 kg person, so the

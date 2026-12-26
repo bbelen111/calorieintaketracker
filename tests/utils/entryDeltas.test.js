@@ -5,7 +5,7 @@ import {
   formatSignedDelta,
   getPreviousEntryDelta,
   getWindowAverageDeviation,
-} from '../../src/utils/measurements/weight.js';
+} from '../../src/utils/measurements/weight.ts';
 
 const weightEntries = [
   { date: '2026-01-01', weight: 74 },

@@ -6,7 +6,7 @@ import {
   describeIntensityHint,
   describeTimeHint,
 } from '../../src/utils/formatting/sessionHints.js';
-import { buildHundredthsWheel } from '../../src/utils/units/wheelConfigs.js';
+import { buildHundredthsWheel } from '../../src/utils/units/wheelConfigs.ts';
 
 const intensity = (overrides) =>
   describeIntensityHint({

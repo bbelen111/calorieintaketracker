@@ -203,5 +203,5 @@ confirmActionModal.open();
 ## Related Modules
 
 - `src/components/EnergyMap/modals/` — subfolders: `fullscreen/`, `pickers/`, `info/`, `forms/` (`AddCustomFoodModal` = Food | Recipe; `RecipeIngredientsSection` = its Recipe body, not a modal), `lists/`, `common/` (`ConfirmActionModal`, `CalendarModal` + `CalendarSummaryTile` / `calendarTrackerMode` / `calendarLedgerMode`)
-- `src/hooks/useAnimatedModal.js` — Modal lifecycle (`isOpen`/`isClosing`/`requestClose`)
+- `src/hooks/useAnimatedModal.ts` — Modal lifecycle (`isOpen`/`isClosing`/`requestClose`)
 - `src/utils/visuals/scroll.js` — Scroll utilities

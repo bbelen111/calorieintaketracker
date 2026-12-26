@@ -1,7 +1,7 @@
 import {
   loadHistoryDocumentsByIds,
   saveHistoryDocumentsToDexie,
-} from '../utils/data/historyDatabase.js';
+} from '../utils/data/historyDatabase.ts';
 
 const RAG_TELEMETRY_AGGREGATE_DOC_ID = 'ragTelemetryAggregate';
 const RAG_TELEMETRY_SESSIONS_DOC_ID = 'ragTelemetrySessions';

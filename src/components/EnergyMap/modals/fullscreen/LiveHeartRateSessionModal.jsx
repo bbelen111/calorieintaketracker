@@ -43,7 +43,7 @@ const CONNECTION_COPY = {
 
 /**
  * Live heart-rate recording from a paired Bluetooth sensor (fullscreen, lazy).
- * The recording lives in services/heartRateSensor.js, so closing this view
+ * The recording lives in services/heartRateSensor.ts, so closing this view
  * (back / Escape) keeps it running; the header pill reopens it. "Finish"
  * hands a session summary to the orchestrator, which fills the cardio or
  * training form so the user saves it the normal way.

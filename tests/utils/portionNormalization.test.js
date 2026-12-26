@@ -5,7 +5,7 @@ import {
   normalizePortionUnit,
   resolveEntryGrams,
   scaleMacrosFromPer100g,
-} from '../../src/utils/food/portionNormalization.js';
+} from '../../src/utils/food/portionNormalization.ts';
 
 test('normalizePortionUnit lowercases and trims values', () => {
   assert.equal(normalizePortionUnit('  TbSp  '), 'tbsp');

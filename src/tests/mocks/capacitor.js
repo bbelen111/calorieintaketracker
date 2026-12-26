@@ -124,7 +124,7 @@ export const HealthMock = {
 
 /**
  * `@capacitor-community/bluetooth-le` double — only the BleClient calls
- * services/heartRateSensor.js makes. `startNotifications` keeps the callback
+ * services/heartRateSensor.ts makes. `startNotifications` keeps the callback
  * on `BluetoothLeMock.__notify` so a spec can push heart-rate frames.
  */
 export const BluetoothLeMock = {

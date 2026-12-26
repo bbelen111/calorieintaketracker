@@ -20,6 +20,19 @@ const DEFAULT_PUSH_API_BASE =
   'https://calorieintaketracker.vercel.app/api/push';
 const REQUEST_TIMEOUT_MS = 12_000;
 
+/**
+ * What this device last told the push service.
+ *
+ * @typedef {{
+ *   installationId: string,
+ *   platform: string,
+ *   token: string,
+ *   topics: string[],
+ *   synced: boolean,
+ *   updatedAt: number,
+ * }} PushRegistration
+ */
+
 export const resolvePushApiBase = () => {
   const configured =
     typeof import.meta.env?.VITE_PUSH_API_BASE === 'string'
@@ -68,6 +81,7 @@ export const getOrCreatePushInstallationId = async () => {
   return nextId;
 };
 
+/** @returns {Promise<PushRegistration|null>} */
 export const loadPushRegistrationCache = async () => {
   try {
     const { value } = await Preferences.get({
@@ -83,6 +97,7 @@ export const loadPushRegistrationCache = async () => {
   }
 };
 
+/** @param {PushRegistration|null} record */
 export const savePushRegistrationCache = async (record) => {
   try {
     if (!record) {
@@ -132,6 +147,9 @@ const postJson = async (url, body) => {
 
 /**
  * Registers or updates this device's push token and topic list with the backend.
+ *
+ * @param {{ token: string, topics?: string[], platform?: string, appVersion?: string }} registration
+ * @returns {Promise<{ ok: boolean, installationId?: string, cached?: boolean, error?: string }>}
  */
 export const registerPushDeviceWithServer = async ({
   token,
@@ -208,6 +226,8 @@ export const registerPushDeviceWithServer = async ({
 
 /**
  * Unregisters this device from remote push on the backend.
+ *
+ * @returns {Promise<{ ok: boolean, error?: string }>}
  */
 export const unregisterPushDeviceWithServer = async () => {
   const cached = await loadPushRegistrationCache();

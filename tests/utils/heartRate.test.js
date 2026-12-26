@@ -13,7 +13,7 @@ import {
   resolveHeartRateProfile,
   resolveHeartRateZones,
   selectPrimaryHeartRateSource,
-} from '../../src/utils/calculations/heartRate.js';
+} from '../../src/utils/calculations/heartRate.ts';
 import {
   applyManualRestingHeartRate,
   getRestingHrSeries,
@@ -21,20 +21,20 @@ import {
   normalizeHeartRateEntry,
   resolveRestingHrTrendFamily,
   sortHeartRateEntries,
-} from '../../src/utils/measurements/heartRate.js';
+} from '../../src/utils/measurements/heartRate.ts';
 import {
   normalizeDailyHeartRate,
   normalizeMaxHeartRate,
   normalizeRestingHeartRate,
   normalizeVo2Max,
-} from '../../src/constants/health/heartRate.js';
+} from '../../src/constants/health/heartRate.ts';
 import {
   calculateCaloriesPerMinuteFromHeartRate,
   calculateCardioCalories,
-} from '../../src/utils/calculations/calculations.js';
-import { resolveCardioSessionEpoc } from '../../src/utils/calculations/epoc.js';
-import { diffShardedHistoryField } from '../../src/utils/data/storage.js';
-import { buildSnapshotHeartRateFields } from '../../src/utils/calculations/dailySnapshots.js';
+} from '../../src/utils/calculations/calculations.ts';
+import { resolveCardioSessionEpoc } from '../../src/utils/calculations/epoc.ts';
+import { diffShardedHistoryField } from '../../src/utils/data/storage.ts';
+import { buildSnapshotHeartRateFields } from '../../src/utils/calculations/dailySnapshots.ts';
 
 const D = '2026-03-10';
 const shift = (dateKey, days) => {

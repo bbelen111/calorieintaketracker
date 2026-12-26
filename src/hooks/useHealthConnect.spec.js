@@ -5,7 +5,7 @@ import { useHealthConnect } from './useHealthConnect';
 import {
   HealthConnectStatus,
   getHealthSourceName,
-} from '../constants/health/healthSources.js';
+} from '../constants/health/healthSources.ts';
 import {
   AppMock,
   CapacitorMock,

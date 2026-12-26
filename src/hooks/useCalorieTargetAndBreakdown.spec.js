@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { HealthConnectStatus } from '../constants/health/healthSources.js';
+import { HealthConnectStatus } from '../constants/health/healthSources.ts';
 import { STEP_SOURCES } from '../utils/calculations/steps';
 import { getTodayDateKey } from '../utils/data/dateKeys';
 import { useAnimatedModal } from './useAnimatedModal';

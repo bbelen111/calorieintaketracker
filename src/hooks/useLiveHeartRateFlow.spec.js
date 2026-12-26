@@ -4,11 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   discardInterruptedRecording,
   readInterruptedRecording,
-} from '../services/heartRateSensor.js';
+} from '../services/heartRateSensor.ts';
 import { useAnimatedModal } from './useAnimatedModal';
 import { useLiveHeartRateFlow } from './useLiveHeartRateFlow';
 
-vi.mock('../services/heartRateSensor.js', () => ({
+vi.mock('../services/heartRateSensor.ts', () => ({
   readInterruptedRecording: vi.fn(),
   discardInterruptedRecording: vi.fn(),
 }));

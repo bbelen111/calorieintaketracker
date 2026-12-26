@@ -8,14 +8,14 @@ import {
   NOTIFICATION_ROUTES,
   createDefaultNotificationSettings,
   normalizeNotificationSettings,
-} from '../../src/constants/notifications/notificationConfig.js';
+} from '../../src/constants/notifications/notificationConfig.ts';
 import {
   applyQuietHours,
   buildLiveHrGuardNotifications,
   buildNotificationPlan,
   findUnimportedHealthWorkouts,
   isWithinQuietHours,
-} from '../../src/utils/notifications/notificationPlanner.js';
+} from '../../src/utils/notifications/notificationPlanner.ts';
 
 const buildSettings = (overrides = {}) => {
   const base = createDefaultNotificationSettings();
@@ -167,7 +167,7 @@ test('evening ledger copy includes logged meals and remaining calorie gap for to
   const plan = buildNotificationPlan({
     now,
     horizonDays: 2,
-    derivedState: { goalCalories: 2400 },
+    todayCalorieTarget: 2400,
     userData: {
       nutritionData: {
         '2026-05-10': {
@@ -400,8 +400,8 @@ test('schedules EPOC post-workout refuel for moderate/vigorous sessions with rem
           activeDurationSeconds: 3000,
           intensity: 'vigorous',
           startTime: '14:00',
-          timestamp: sessionStart,
-          endTimestamp: sessionEnd,
+          startedAt: sessionStart,
+          endedAt: sessionEnd,
         },
       ],
       notifications: buildSettings({
@@ -510,8 +510,8 @@ test('findUnimportedHealthWorkouts filters out already-logged, overlapping, shor
       { id: 'c1', healthWorkoutId: 'w-logged-id' },
       {
         id: 'c2',
-        timestamp: baseStart + 122 * 60_000,
-        endTimestamp: baseStart + 148 * 60_000,
+        startedAt: baseStart + 122 * 60_000,
+        endedAt: baseStart + 148 * 60_000,
       },
     ],
     trainingSessions: [],
@@ -520,6 +520,23 @@ test('findUnimportedHealthWorkouts filters out already-logged, overlapping, shor
 
   assert.equal(unimported.length, 1);
   assert.equal(unimported[0].id, 'w-new');
+});
+
+test('a session with no recorded times does not hide an unimported workout', () => {
+  const startMs = new Date(2026, 4, 10, 10, 0, 0, 0).getTime();
+  const unimported = findUnimportedHealthWorkouts({
+    workouts: [
+      {
+        id: 'w1',
+        workoutType: 'running',
+        startMs,
+        endMs: startMs + 30 * 60_000,
+        durationMinutes: 30,
+      },
+    ],
+    cardioSessions: [{ id: 'c1', startedAt: null, endedAt: null }],
+  });
+  assert.equal(unimported.length, 1);
 });
 
 test('buildLiveHrGuardNotifications builds ongoing banner and 2.5h forgot-to-stop alert', () => {

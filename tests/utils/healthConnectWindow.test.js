@@ -5,7 +5,7 @@ import {
   aggregateStepsBySource,
   buildHealthConnectFallbackReadWindow,
   buildHealthConnectStepReadWindow,
-} from '../../src/utils/healthConnectWindow.js';
+} from '../../src/utils/healthConnectWindow.ts';
 
 test('buildHealthConnectStepReadWindow returns a same-day window for normal times', () => {
   const referenceDate = new Date(2026, 0, 15, 14, 30, 45, 123);

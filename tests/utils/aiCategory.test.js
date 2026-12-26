@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   inferCategoryFromMacros,
   resolveAiEntryCategory,
-} from '../../src/utils/food/aiCategory.js';
+} from '../../src/utils/food/aiCategory.ts';
 
 // The regression this guards: "3 egg omelette" (18g protein, no category from the
 // model, no category on the matched food) was tagged "Custom".

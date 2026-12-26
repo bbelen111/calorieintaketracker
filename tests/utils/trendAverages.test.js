@@ -4,12 +4,12 @@ import test from 'node:test';
 import {
   calculateNDayWeightAverage,
   calculateWeightTrend,
-} from '../../src/utils/measurements/weight.js';
+} from '../../src/utils/measurements/weight.ts';
 import {
   calculateNDayBodyFatAverage,
   calculateBodyFatTrend,
-} from '../../src/utils/measurements/bodyFat.js';
-import { getTodayDateKey } from '../../src/utils/data/dateKeys.js';
+} from '../../src/utils/measurements/bodyFat.ts';
+import { getTodayDateKey } from '../../src/utils/data/dateKeys.ts';
 
 const addDays = (dateKey, days) => {
   const d = new Date(`${dateKey}T00:00:00Z`);

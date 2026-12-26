@@ -8,7 +8,7 @@ const { table, failures } = vi.hoisted(() => ({
   failures: { saveDocuments: false },
 }));
 
-vi.mock('../utils/data/historyDatabase.js', () => ({
+vi.mock('../utils/data/historyDatabase.ts', () => ({
   SESSION_DETAILS_TABLE: 'sessionDetails',
   getDatabase: () => null,
   loadAllHistoryDocuments: vi.fn(async () => ({

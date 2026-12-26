@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { HealthConnectStatus } from '../../src/constants/health/healthSources.js';
+import { HealthConnectStatus } from '../../src/constants/health/healthSources.ts';
 import {
   ACTIVITY_CALENDAR_FILTERS,
   buildActivityBurnSegments,

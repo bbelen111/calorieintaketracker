@@ -13,7 +13,7 @@ import {
 import {
   HealthConnectStatus,
   getHealthSourceName,
-} from '../../../constants/health/healthSources.js';
+} from '../../../constants/health/healthSources.ts';
 import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints.js';
 import { useUnits } from '../../../hooks/useUnits';
 import { CardHintAnchor, CardHintFooter } from './CardHint';
@@ -175,7 +175,7 @@ export const LiveStepsCard = ({
   const isConnecting = healthConnectStatus === HealthConnectStatus.CONNECTING;
   const hasError = healthConnectStatus === HealthConnectStatus.ERROR;
   // "Health Connect" on Android, "Apple Health" on iOS. Single source of the
-  // brand name (constants/health/healthSources.js), so the copy cannot drift.
+  // brand name (constants/health/healthSources.ts), so the copy cannot drift.
   const healthSourceName = getHealthSourceName();
 
   // On ActivityScreen, fall back to a recorded-steps hero when no

@@ -1,0 +1,30 @@
+{
+  // Type-check only: Vite strips types for the app and Node strips them for
+  // `node --test`, so nothing is ever emitted from here.
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "types": ["vite/client"],
+    "noEmit": true,
+    "skipLibCheck": true,
+
+    "strict": true,
+    "noFallthroughCasesInSwitch": true,
+
+    // Unconverted JavaScript is read for its inferred types but not checked.
+    // Opt a file in with `// @ts-check`.
+    "allowJs": true,
+    "checkJs": false,
+
+    // Node's type stripping needs real `.ts` specifiers, `import type` for
+    // types, and no syntax that compiles to code (enums, namespaces).
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    "isolatedModules": true
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx"]
+}

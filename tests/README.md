@@ -28,7 +28,7 @@ Measured on 2026-12-12 (`npm run test:coverage`, 910 tests):
 
 **Read this number carefully.** Node's coverage is V8-based and only reports modules that were actually
 loaded during the run. Files no test imports do **not** appear in the report — they are silently omitted
-rather than shown at 0%. The repo now contains 272 non-spec `src/**/*.{js,jsx}` modules, and the report
+rather than shown at 0%. The repo now contains 272 non-spec `src/**/*.{js,jsx,ts}` modules, and the report
 still omits all of:
 
 - `src/components/**` (screens, 76 modal components + 6 sections + 8 panels, `common/` chrome)
@@ -145,6 +145,7 @@ Two jobs.
 | --- | --- | --- |
 | Install | `npm ci` | Also proves `package-lock.json` is in sync with `package.json` (npm errors if not) |
 | Lint | `npm run lint:ci` | Blocking — see the profile note below |
+| Typecheck | `npm run typecheck` | Blocking — `tsc` over `src/**/*.ts`; no test runner checks types |
 | Logic tier | `npm run test:coverage` | The 910 tests **and** the coverage floors |
 | UI tier | `npm run test:ui` | Vitest + jsdom (`test:ui` runs the specs; the UI floors apply to `test:ui:coverage`) |
 | Build | `npm run build` | Must emit `dist/index.html` |

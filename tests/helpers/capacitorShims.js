@@ -3,7 +3,7 @@
  *
  * `@capacitor/preferences`' web implementation reads `window.localStorage`,
  * which does not exist in Node. Logic specs that hydrate the store or exercise
- * `utils/data/storage.js` need an in-memory LocalStorage shim; it used to be
+ * `utils/data/storage.ts` need an in-memory LocalStorage shim; it used to be
  * copy-pasted per spec file, so keep this the single source of truth.
  *
  * This module intentionally lives in `tests/helpers/` and carries no
