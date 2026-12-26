@@ -2273,6 +2273,7 @@ export const EnergyMapCalculator = () => {
   useNotifications({
     isLoaded,
     onAction: handleNotificationAction,
+    todayCalorieTarget: selectedCalorieTargetData.targetCalories,
   });
 
   const handleSelectTrackerDate = useCallback((nextDate) => {

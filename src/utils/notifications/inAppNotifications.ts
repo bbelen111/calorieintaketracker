@@ -41,10 +41,9 @@ import {
 import type { NotificationChannelId } from '../../constants/notifications/notificationConfig.ts';
 import type { DateKey, Untrusted } from '../../types/primitives.ts';
 import type { CardioSession, TrainingSession } from '../../types/sessions.ts';
-import type { UserDataInput } from '../../types/userData.ts';
 import type {
-  NotificationDerivedState,
   NotificationExtra,
+  NotificationInputs,
   SessionKind,
 } from './notificationPlanner.ts';
 
@@ -246,10 +245,9 @@ export const countUnreadInAppNotifications = (
 export const buildDueInAppNotifications = ({
   userData = {},
   derivedState = {},
+  todayCalorieTarget = null,
   now = new Date(),
-}: {
-  userData?: UserDataInput;
-  derivedState?: NotificationDerivedState;
+}: NotificationInputs & {
   now?: Date | number | string;
 } = {}): { dueItems: InAppNotification[]; todayKey: DateKey } => {
   const settings = normalizeNotificationSettings(userData?.notifications);
@@ -422,7 +420,7 @@ export const buildDueInAppNotifications = ({
           title: 'Evening ledger close-out',
           body: buildEveningLedgerTodayBody({
             userData,
-            derivedState,
+            todayCalorieTarget,
             todayKey,
           }),
           channelId: NOTIFICATION_CHANNEL_IDS.REMINDERS,
@@ -617,7 +615,7 @@ export const buildDueInAppNotifications = ({
   // 9. Post-Workout EPOC Refuel Window
   if (rules.epocRefuel.enabled && Boolean(userData?.epocEnabled ?? true)) {
     const resolvedTrainingTypes =
-      derivedState?.resolvedTrainingTypes ?? userData?.trainingType ?? {};
+      derivedState?.trainingTypes ?? userData?.trainingType ?? {};
     const resolvedCardioTypes = {
       ...baseCardioTypes,
       ...(userData?.customCardioTypes ?? {}),

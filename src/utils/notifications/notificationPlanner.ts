@@ -36,7 +36,10 @@ import {
 import { normalizeDateKey } from '../measurements/weight.ts';
 import { createUnitFormatter } from '../units/unitFormatter.ts';
 import { cardioTypes as baseCardioTypes } from '../../constants/cardio/cardioTypes.js';
-import { getSessionElapsedSeconds } from '../sessions/sessionTiming.ts';
+import {
+  getSessionElapsedSeconds,
+  getSessionWindow,
+} from '../sessions/sessionTiming.ts';
 import type {
   NotificationChannelId,
   NotificationRoute,
@@ -92,40 +95,29 @@ export interface NotificationPlan {
 }
 
 /** The store fields the reminders read; `userData` fills in for missing ones. */
-export type NotificationDerivedState =
-  | (Partial<
-      Pick<
-        EnergyMapState,
-        | 'phases'
-        | 'weightEntries'
-        | 'bodyFatEntries'
-        | 'stepEntries'
-        | 'goalDailyBalanceTarget'
-      >
-    > & {
-      /** The store has no such field: only tests pass it today. */
-      goalCalories?: number;
-      /** The store has no such field: only tests pass it today. */
-      resolvedTrainingTypes?: TrainingTypeCatalog;
-    })
-  | null;
+export type NotificationDerivedState = Partial<
+  Pick<
+    EnergyMapState,
+    | 'phases'
+    | 'weightEntries'
+    | 'bodyFatEntries'
+    | 'stepEntries'
+    | 'goalDailyBalanceTarget'
+    | 'trainingTypes'
+  >
+> | null;
 
-interface NotificationInputs {
+export interface NotificationInputs {
   userData?: UserDataInput;
   derivedState?: NotificationDerivedState;
+  /** Kcal: the target the app shows for today. The store does not hold it. */
+  todayCalorieTarget?: number | null;
 }
 
 type QuietHours = NotificationSettings['quietHours'];
 export type SessionKind = 'cardio' | 'training';
 
-/** Current sessions carry `startedAt` and `endedAt` instead of these. */
-export interface OlderSessionFields {
-  timestamp: number;
-  startTimestamp: number;
-  endTimestamp: number;
-  importedWorkoutId: string;
-}
-type LoggedSession = Untrusted<SessionBase & OlderSessionFields>;
+type LoggedSession = Untrusted<SessionBase>;
 
 export interface PhaseMilestone {
   type: 'start_eve' | 'midpoint' | 'three_days_left' | 'completion';
@@ -406,19 +398,16 @@ export const formatSignedKcal = (
 
 export const buildEveningLedgerTodayBody = ({
   userData,
-  derivedState,
+  todayCalorieTarget,
   todayKey,
-}: NotificationInputs & { todayKey: DateKey }): string => {
+}: Omit<NotificationInputs, 'derivedState'> & {
+  todayKey: DateKey;
+}): string => {
   const nutritionData = userData?.nutritionData ?? {};
   const { loggedMealSlots } = countTodayLoggedMeals(nutritionData, todayKey);
   const todayIntake = getTodayIntakeCalories(nutritionData, todayKey);
-  const todaySnapshot = userData?.dailySnapshots?.[todayKey] as Untrusted<{
-    targetCalories: number;
-  }>;
   const { energy } = createUnitFormatter(userData?.unitPreferences);
-  const targetCalories = Number(
-    derivedState?.goalCalories ?? todaySnapshot?.targetCalories ?? NaN
-  );
+  const targetCalories = Number(todayCalorieTarget ?? NaN);
 
   if (loggedMealSlots === 0) {
     return 'No meals logged today yet. Close out your food log before midnight.';
@@ -542,9 +531,9 @@ export const resolveSessionEndMs = (
   session: LoggedSession,
   fallbackDateKey: DateKey
 ): number | null => {
-  const endTimestamp = Number(session?.endTimestamp);
-  if (Number.isFinite(endTimestamp) && endTimestamp > 0) {
-    return endTimestamp;
+  const recorded = getSessionWindow(session);
+  if (recorded) {
+    return recorded.endMs;
   }
   const dateKey = normalizeDateKey(session?.date) || fallbackDateKey;
   const start = combineDateKeyAndTime(dateKey, session?.startTime || '12:00');
@@ -629,6 +618,7 @@ export const resolveSessionEpocForAlert = ({
 export const buildNotificationPlan = ({
   userData = {},
   derivedState = {},
+  todayCalorieTarget = null,
   now = new Date(),
   horizonDays = 7,
 }: NotificationInputs & {
@@ -785,7 +775,11 @@ export const buildNotificationPlan = ({
       const at = combineDateKeyAndTime(dateKey, rules.eveningLedger.time);
       const body =
         offset === 0
-          ? buildEveningLedgerTodayBody({ userData, derivedState, todayKey })
+          ? buildEveningLedgerTodayBody({
+              userData,
+              todayCalorieTarget,
+              todayKey,
+            })
           : 'Review today’s intake, activity, and expenditure before midnight finalizes the ledger.';
       pushCandidate(
         createScheduledItem({
@@ -983,7 +977,7 @@ export const buildNotificationPlan = ({
   // 9. EPOC Window / Post-Workout Refuel
   if (rules.epocRefuel.enabled && Boolean(userData?.epocEnabled ?? true)) {
     const resolvedTrainingTypes =
-      derivedState?.resolvedTrainingTypes ?? userData?.trainingType ?? {};
+      derivedState?.trainingTypes ?? userData?.trainingType ?? {};
     const resolvedCardioTypes = {
       ...baseCardioTypes,
       ...(userData?.customCardioTypes ?? {}),
@@ -1131,24 +1125,14 @@ export const findUnimportedHealthWorkouts = <
       if (!session || typeof session !== 'object') {
         return false;
       }
-      if (
-        workoutId &&
-        (session.healthWorkoutId === workoutId ||
-          session.importedWorkoutId === workoutId)
-      ) {
+      if (workoutId && session.healthWorkoutId === workoutId) {
         return true;
       }
-      const sStart = Number(session.timestamp ?? session.startTimestamp);
-      const sEnd = Number(session.endTimestamp);
-      if (
-        Number.isFinite(wStart) &&
-        Number.isFinite(wEnd) &&
-        Number.isFinite(sStart) &&
-        Number.isFinite(sEnd)
-      ) {
+      const logged = getSessionWindow(session);
+      if (logged && Number.isFinite(wStart) && Number.isFinite(wEnd)) {
         return (
-          sStart <= wEnd + WORKOUT_OVERLAP_TOLERANCE_MS &&
-          sEnd >= wStart - WORKOUT_OVERLAP_TOLERANCE_MS
+          logged.startMs <= wEnd + WORKOUT_OVERLAP_TOLERANCE_MS &&
+          logged.endMs >= wStart - WORKOUT_OVERLAP_TOLERANCE_MS
         );
       }
       return false;

@@ -120,7 +120,7 @@ test('buildDueInAppNotifications covers reminders, milestones, digests, stale we
   const now = new Date(2026, 4, 10, 21, 30, 0, 0);
   const { dueItems } = buildDueInAppNotifications({
     now,
-    derivedState: { goalCalories: 2200 },
+    todayCalorieTarget: 2200,
     userData: {
       unitPreferences: { ...DEFAULT_UNIT_PREFERENCES, energy: 'kJ' },
       stepGoal: 10000,

@@ -10,6 +10,7 @@ import {
   initializeNotifications,
   reconcileNotifications,
   registerNotificationTapHandler,
+  setTodayCalorieTarget,
   syncLiveHeartRateGuard,
   syncRemotePushSubscription,
 } from '../services/notifications.ts';
@@ -30,6 +31,7 @@ const IN_APP_TICK_MS = 60_000;
  * - Reconciles scheduled local notifications on debounced store updates
  *   (meals, weight, steps, phases, workouts, notification preferences) and
  *   on app foreground/background transitions.
+ * - Hands the service today's calorie target, which only the UI knows.
  * - Syncs Layer 2 remote push registration whenever the announcements opt-in
  *   or master switch changes.
  * - Watches live BLE HR sensor state to arm/clear the recording guard (#12).
@@ -37,16 +39,27 @@ const IN_APP_TICK_MS = 60_000;
 export const useNotifications = ({
   isLoaded,
   onAction,
+  todayCalorieTarget,
 }: {
   isLoaded: boolean;
   onAction?: (extra: NotificationExtra) => void;
+  /** Kcal: today's target as the app shows it. */
+  todayCalorieTarget?: number | null;
 }) => {
   const onActionRef = useRef(onAction);
   const reconcileTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const scheduleReconcileRef = useRef<(() => void) | null>(null);
+
   useEffect(() => {
     onActionRef.current = onAction;
   }, [onAction]);
+
+  // Declared before the effect below, so its first reconcile has the target.
+  useEffect(() => {
+    setTodayCalorieTarget(todayCalorieTarget);
+    scheduleReconcileRef.current?.();
+  }, [todayCalorieTarget]);
 
   useEffect(() => {
     if (!isLoaded) {
@@ -75,6 +88,7 @@ export const useNotifications = ({
         );
       }, RECONCILE_DEBOUNCE_MS);
     };
+    scheduleReconcileRef.current = scheduleReconcile;
 
     initializeNotifications()
       .then(() => {
@@ -213,6 +227,7 @@ export const useNotifications = ({
 
     return () => {
       isCancelled = true;
+      scheduleReconcileRef.current = null;
       window.clearInterval(tickIntervalId);
       if (typeof document !== 'undefined') {
         document.removeEventListener(

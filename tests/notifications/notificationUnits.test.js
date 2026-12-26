@@ -28,7 +28,7 @@ const plan = (unitPreferences) => {
         '2026-03-10': { lunch: [{ id: 1, calories: 500 }] },
       },
     },
-    derivedState: { goalCalories: 2000 },
+    todayCalorieTarget: 2000,
     now: NOW,
   });
 };

@@ -83,6 +83,7 @@ import {
   unregisterPushDeviceWithServer,
 } from './pushRegistration.js';
 import { useEnergyMapStore } from '../store/useEnergyMapStore.ts';
+import { getSessionWindow } from '../utils/sessions/sessionTiming.ts';
 import type {
   ActionPerformed,
   DeliveredNotificationSchema,
@@ -111,7 +112,6 @@ import type {
   NotificationDerivedState,
   NotificationExtra,
   NotificationPlan,
-  OlderSessionFields,
 } from '../utils/notifications/notificationPlanner.ts';
 import type { HealthWorkout } from '../utils/sessions/workoutImport.ts';
 import type { HeartRateRecording } from './heartRateSensor.ts';
@@ -214,10 +214,22 @@ let dismissedInAppKeys: DismissedInAppKey[] = [];
 let hasHydratedInAppInbox = false;
 let hasCompletedInitialReconcile = false;
 let lastTestInAppAt = 0;
+let todayCalorieTarget: number | null = null;
 
 const setState = (patch: Partial<NotificationState>) => {
   state = { ...state, ...patch };
   listeners.forEach((listener) => listener());
+};
+
+/**
+ * Kcal: the target the app shows for today, for the evening reminder. The app
+ * works it out from the picked target and live steps, so the store does not
+ * have it. Takes effect at the next reconcile.
+ */
+export const setTodayCalorieTarget = (
+  targetCalories: number | null | undefined
+) => {
+  todayCalorieTarget = targetCalories ?? null;
 };
 
 export const getNotificationState = (): NotificationState => state;
@@ -950,7 +962,7 @@ const buildBackgroundWorkoutSyncPayload = ({
     isHeartRateTrackingEnabled(userData)
   );
 
-  const allSessions: Untrusted<SessionBase & OlderSessionFields>[] = [
+  const allSessions: Untrusted<SessionBase>[] = [
     ...(Array.isArray(userData.cardioSessions) ? userData.cardioSessions : []),
     ...(Array.isArray(userData.trainingSessions)
       ? userData.trainingSessions
@@ -966,23 +978,13 @@ const buildBackgroundWorkoutSyncPayload = ({
     if (!session || typeof session !== 'object') {
       return;
     }
-    const workoutId = String(
-      session.healthWorkoutId ?? session.importedWorkoutId ?? ''
-    ).trim();
+    const workoutId = String(session.healthWorkoutId ?? '').trim();
     if (workoutId) {
       loggedIdSet.add(workoutId);
     }
-    const startMs = Number(
-      session.timestamp ?? session.startTimestamp ?? session.startedAt
-    );
-    const endMs = Number(session.endTimestamp ?? session.endedAt);
-    if (
-      Number.isFinite(startMs) &&
-      Number.isFinite(endMs) &&
-      endMs > startMs &&
-      endMs >= cutoffMs
-    ) {
-      loggedSessionWindows.push({ startMs, endMs });
+    const logged = getSessionWindow(session);
+    if (logged && logged.endMs >= cutoffMs) {
+      loggedSessionWindows.push(logged);
     }
   });
 
@@ -1290,6 +1292,7 @@ export const reconcileNotifications = async ({
   const plan = buildNotificationPlan({
     userData: resolvedUserData,
     derivedState: resolvedDerived,
+    todayCalorieTarget,
     now: nowDate,
   });
 
@@ -1300,6 +1303,7 @@ export const reconcileNotifications = async ({
     const { dueItems, todayKey } = buildDueInAppNotifications({
       userData: resolvedUserData,
       derivedState: resolvedDerived,
+      todayCalorieTarget,
       now: nowDate,
     });
     atUnlockHandledInApp = dueItems.some(
@@ -1847,6 +1851,7 @@ export const resetNotificationState = async () => {
   hasHydratedInAppInbox = false;
   hasCompletedInitialReconcile = false;
   lastTestInAppAt = 0;
+  todayCalorieTarget = null;
   state = INITIAL_STATE;
   listeners.forEach((listener) => listener());
 };

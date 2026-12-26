@@ -22,6 +22,7 @@ import type {
   CardioMetrics,
   SessionDraft,
   SessionTiming,
+  TimeWindow,
 } from '../../types/sessions.ts';
 
 /** A stored, imported or half-filled session; the getters validate it. */
@@ -53,6 +54,13 @@ export const getSessionPausedSeconds = (session: TimedSession): number =>
 /** Wall-clock length: active time plus pauses. */
 export const getSessionElapsedSeconds = (session: TimedSession): number =>
   getSessionActiveSeconds(session) + getSessionPausedSeconds(session);
+
+/** When a saved session ran, or `null` when its times are not known. */
+export const getSessionWindow = (session: TimedSession): TimeWindow | null => {
+  const startMs = Number(session?.startedAt);
+  const endMs = Number(session?.endedAt);
+  return startMs > 0 && endMs > startMs ? { startMs, endMs } : null;
+};
 
 export const minutesToSeconds = (minutes: unknown): number =>
   toWholeSeconds(Number(minutes) * SECONDS_PER_MINUTE);
