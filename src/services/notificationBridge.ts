@@ -10,6 +10,52 @@
  */
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { isAndroid, isNative } from '../utils/platform.js';
+import type { PluginListenerHandle } from '@capacitor/core';
+import type {
+  ActionPerformed,
+  Channel,
+  DeliveredNotificationSchema,
+  LocalNotificationSchema,
+} from '@capacitor/local-notifications';
+import type {
+  ActionPerformed as PushActionPerformed,
+  PushNotificationSchema,
+  RegistrationError,
+  Token,
+} from '@capacitor/push-notifications';
+
+export type PermissionValue = 'granted' | 'denied' | 'prompt';
+export type BackgroundHealthPermission = 'granted' | 'denied' | 'unavailable';
+
+/** What the native background check compares new workouts against. */
+export interface BackgroundWorkoutContext {
+  enabled: boolean;
+  loggedWorkoutIds: string[];
+  loggedSessionWindows: { startMs: number; endMs: number }[];
+  notifiedWorkoutIds: string[];
+}
+export interface BackgroundWorkoutSync {
+  scheduled: boolean;
+  backgroundPermission: BackgroundHealthPermission;
+}
+
+/** The app's own plugin. A method may be missing in an older native build. */
+interface NotificationReliabilityPlugin {
+  isIgnoringBatteryOptimizations?: () => Promise<{ ignoring?: boolean }>;
+  openBatteryOptimizationSettings?: () => Promise<{ opened?: boolean }>;
+  checkHealthBackgroundPermission?: () => Promise<{ status?: string }>;
+  requestHealthBackgroundPermission?: () => Promise<{ status?: string }>;
+  syncBackgroundWorkoutContext?: (
+    context: BackgroundWorkoutContext
+  ) => Promise<{ scheduled?: boolean; backgroundPermission?: string }>;
+}
+
+interface PushListeners {
+  onRegistration?: (token: Token) => void;
+  onRegistrationError?: (error: RegistrationError) => void;
+  onReceived?: (notification: PushNotificationSchema) => void;
+  onActionPerformed?: (action: PushActionPerformed) => void;
+}
 
 // Return the ES module namespace (NOT the plugin proxy itself!) from these
 // loaders. Capacitor plugins are JS `Proxy` objects: returning a proxy directly
@@ -19,13 +65,15 @@ import { isAndroid, isNative } from '../utils/platform.js';
 const loadLocalPluginModule = () => import('@capacitor/local-notifications');
 const loadPushPluginModule = () => import('@capacitor/push-notifications');
 
-let reliabilityPlugin = null;
-const getReliabilityPlugin = () => {
+let reliabilityPlugin: NotificationReliabilityPlugin | null = null;
+const getReliabilityPlugin = (): NotificationReliabilityPlugin | null => {
   if (!isNative()) {
     return null;
   }
   if (!reliabilityPlugin && typeof registerPlugin === 'function') {
-    reliabilityPlugin = registerPlugin('NotificationReliability');
+    reliabilityPlugin = registerPlugin<NotificationReliabilityPlugin>(
+      'NotificationReliability'
+    );
   }
   if (
     reliabilityPlugin &&
@@ -37,8 +85,13 @@ const getReliabilityPlugin = () => {
   return reliabilityPlugin;
 };
 
-export const normalizePermissionState = (raw) => {
-  const value = String(raw?.display ?? raw?.receive ?? raw ?? '')
+export const normalizePermissionState = (raw: unknown): PermissionValue => {
+  const value = String(
+    (raw as { display?: unknown } | null)?.display ??
+      (raw as { receive?: unknown } | null)?.receive ??
+      raw ??
+      ''
+  )
     .trim()
     .toLowerCase();
   if (value === 'granted') {
@@ -53,15 +106,23 @@ export const normalizePermissionState = (raw) => {
   return 'prompt';
 };
 
-export const normalizeExactAlarmState = (raw) => {
-  const value = String(raw?.exact_alarm ?? raw ?? '')
+export const normalizeExactAlarmState = (
+  raw: unknown
+): 'granted' | 'denied' => {
+  const value = String(
+    (raw as { exact_alarm?: unknown } | null)?.exact_alarm ?? raw ?? ''
+  )
     .trim()
     .toLowerCase();
   return value === 'granted' ? 'granted' : 'denied';
 };
 
-export const normalizeBackgroundHealthState = (raw) => {
-  const value = String(raw?.status ?? raw ?? '')
+export const normalizeBackgroundHealthState = (
+  raw: unknown
+): BackgroundHealthPermission => {
+  const value = String(
+    (raw as { status?: unknown } | null)?.status ?? raw ?? ''
+  )
     .trim()
     .toLowerCase();
   if (value === 'granted') {
@@ -79,7 +140,9 @@ export const isNotificationPlatform = () => isNative();
 // Layer 1: Local Notifications
 // ---------------------------------------------------------------------------
 
-export const checkLocalNotificationPermission = async () => {
+export const checkLocalNotificationPermission = async (): Promise<
+  PermissionValue | 'unavailable'
+> => {
   if (!isNotificationPlatform()) {
     return 'unavailable';
   }
@@ -88,7 +151,9 @@ export const checkLocalNotificationPermission = async () => {
   return normalizePermissionState(result);
 };
 
-export const requestLocalNotificationPermission = async () => {
+export const requestLocalNotificationPermission = async (): Promise<
+  PermissionValue | 'unavailable'
+> => {
   if (!isNotificationPlatform()) {
     return 'unavailable';
   }
@@ -97,52 +162,59 @@ export const requestLocalNotificationPermission = async () => {
   return normalizePermissionState(result);
 };
 
-export const checkExactAlarmPermission = async () => {
-  if (!isNotificationPlatform()) {
-    return 'unavailable';
-  }
-  if (!isAndroid()) {
-    // iOS UNUserNotificationCenter triggers are exact by default.
-    return 'granted';
-  }
-  try {
-    const { LocalNotifications } = await loadLocalPluginModule();
-    if (
-      typeof LocalNotifications.checkExactNotificationSetting !== 'function'
-    ) {
+export const checkExactAlarmPermission =
+  async (): Promise<BackgroundHealthPermission> => {
+    if (!isNotificationPlatform()) {
+      return 'unavailable';
+    }
+    if (!isAndroid()) {
+      // iOS UNUserNotificationCenter triggers are exact by default.
+      return 'granted';
+    }
+    try {
+      const { LocalNotifications } = await loadLocalPluginModule();
+      if (
+        typeof LocalNotifications.checkExactNotificationSetting !== 'function'
+      ) {
+        return 'denied';
+      }
+      const result = await LocalNotifications.checkExactNotificationSetting();
+      return normalizeExactAlarmState(result);
+    } catch (error) {
+      console.warn('[Notifications] Exact alarm check failed:', error);
       return 'denied';
     }
-    const result = await LocalNotifications.checkExactNotificationSetting();
-    return normalizeExactAlarmState(result);
-  } catch (error) {
-    console.warn('[Notifications] Exact alarm check failed:', error);
-    return 'denied';
-  }
-};
+  };
 
-export const openExactAlarmSettings = async () => {
-  if (!isNotificationPlatform()) {
-    return 'unavailable';
-  }
-  if (!isAndroid()) {
-    return 'granted';
-  }
-  try {
-    const { LocalNotifications } = await loadLocalPluginModule();
-    if (
-      typeof LocalNotifications.changeExactNotificationSetting !== 'function'
-    ) {
+export const openExactAlarmSettings =
+  async (): Promise<BackgroundHealthPermission> => {
+    if (!isNotificationPlatform()) {
+      return 'unavailable';
+    }
+    if (!isAndroid()) {
+      return 'granted';
+    }
+    try {
+      const { LocalNotifications } = await loadLocalPluginModule();
+      if (
+        typeof LocalNotifications.changeExactNotificationSetting !== 'function'
+      ) {
+        return checkExactAlarmPermission();
+      }
+      const result = await LocalNotifications.changeExactNotificationSetting();
+      return normalizeExactAlarmState(result);
+    } catch (error) {
+      console.warn(
+        '[Notifications] Could not open exact alarm settings:',
+        error
+      );
       return checkExactAlarmPermission();
     }
-    const result = await LocalNotifications.changeExactNotificationSetting();
-    return normalizeExactAlarmState(result);
-  } catch (error) {
-    console.warn('[Notifications] Could not open exact alarm settings:', error);
-    return checkExactAlarmPermission();
-  }
-};
+  };
 
-export const createNotificationChannels = async (channels = []) => {
+export const createNotificationChannels = async (
+  channels: readonly Channel[] = []
+) => {
   if (!isAndroid() || !Array.isArray(channels) || channels.length === 0) {
     return;
   }
@@ -168,7 +240,9 @@ export const getPendingLocalNotifications = async () => {
   return Array.isArray(result?.notifications) ? result.notifications : [];
 };
 
-export const scheduleLocalNotifications = async (notifications = []) => {
+export const scheduleLocalNotifications = async (
+  notifications: LocalNotificationSchema[] = []
+) => {
   if (
     !isNotificationPlatform() ||
     !Array.isArray(notifications) ||
@@ -188,7 +262,7 @@ export const scheduleLocalNotifications = async (notifications = []) => {
   await LocalNotifications.schedule({ notifications: normalized });
 };
 
-export const cancelLocalNotifications = async (ids = []) => {
+export const cancelLocalNotifications = async (ids: number[] = []) => {
   if (!isNotificationPlatform() || !Array.isArray(ids) || ids.length === 0) {
     return;
   }
@@ -198,7 +272,7 @@ export const cancelLocalNotifications = async (ids = []) => {
   });
 };
 
-export const removeDeliveredLocalNotifications = async (ids = []) => {
+export const removeDeliveredLocalNotifications = async (ids: number[] = []) => {
   if (!isNotificationPlatform() || !Array.isArray(ids) || ids.length === 0) {
     return;
   }
@@ -206,8 +280,9 @@ export const removeDeliveredLocalNotifications = async (ids = []) => {
   if (typeof LocalNotifications.removeDeliveredNotifications !== 'function') {
     return;
   }
+  // Both platforms remove by id alone, though the plugin's type asks for more.
   await LocalNotifications.removeDeliveredNotifications({
-    notifications: ids.map((id) => ({ id })),
+    notifications: ids.map((id) => ({ id })) as DeliveredNotificationSchema[],
   });
 };
 
@@ -223,7 +298,9 @@ export const getDeliveredLocalNotifications = async () => {
   return Array.isArray(result?.notifications) ? result.notifications : [];
 };
 
-export const addLocalNotificationReceivedListener = async (callback) => {
+export const addLocalNotificationReceivedListener = async (
+  callback: (notification: LocalNotificationSchema) => void
+) => {
   if (!isNotificationPlatform()) {
     return { remove: async () => {} };
   }
@@ -231,7 +308,9 @@ export const addLocalNotificationReceivedListener = async (callback) => {
   return LocalNotifications.addListener('localNotificationReceived', callback);
 };
 
-export const addLocalNotificationActionListener = async (callback) => {
+export const addLocalNotificationActionListener = async (
+  callback: (action: ActionPerformed) => void
+) => {
   if (!isNotificationPlatform()) {
     return { remove: async () => {} };
   }
@@ -280,47 +359,51 @@ export const openBatteryOptimizationSettings = async () => {
   }
 };
 
-export const checkHealthBackgroundPermission = async () => {
-  if (!isNotificationPlatform()) {
-    return 'unavailable';
-  }
-  const plugin = getReliabilityPlugin();
-  if (typeof plugin?.checkHealthBackgroundPermission !== 'function') {
-    return 'unavailable';
-  }
-  try {
-    const result = await plugin.checkHealthBackgroundPermission();
-    return normalizeBackgroundHealthState(result);
-  } catch (error) {
-    console.warn(
-      '[Notifications] Background health permission check failed:',
-      error
-    );
-    return 'unavailable';
-  }
-};
+export const checkHealthBackgroundPermission =
+  async (): Promise<BackgroundHealthPermission> => {
+    if (!isNotificationPlatform()) {
+      return 'unavailable';
+    }
+    const plugin = getReliabilityPlugin();
+    if (typeof plugin?.checkHealthBackgroundPermission !== 'function') {
+      return 'unavailable';
+    }
+    try {
+      const result = await plugin.checkHealthBackgroundPermission();
+      return normalizeBackgroundHealthState(result);
+    } catch (error) {
+      console.warn(
+        '[Notifications] Background health permission check failed:',
+        error
+      );
+      return 'unavailable';
+    }
+  };
 
-export const requestHealthBackgroundPermission = async () => {
-  if (!isNotificationPlatform()) {
-    return 'unavailable';
-  }
-  const plugin = getReliabilityPlugin();
-  if (typeof plugin?.requestHealthBackgroundPermission !== 'function') {
-    return 'unavailable';
-  }
-  try {
-    const result = await plugin.requestHealthBackgroundPermission();
-    return normalizeBackgroundHealthState(result);
-  } catch (error) {
-    console.warn(
-      '[Notifications] Background health permission request failed:',
-      error
-    );
-    return 'denied';
-  }
-};
+export const requestHealthBackgroundPermission =
+  async (): Promise<BackgroundHealthPermission> => {
+    if (!isNotificationPlatform()) {
+      return 'unavailable';
+    }
+    const plugin = getReliabilityPlugin();
+    if (typeof plugin?.requestHealthBackgroundPermission !== 'function') {
+      return 'unavailable';
+    }
+    try {
+      const result = await plugin.requestHealthBackgroundPermission();
+      return normalizeBackgroundHealthState(result);
+    } catch (error) {
+      console.warn(
+        '[Notifications] Background health permission request failed:',
+        error
+      );
+      return 'denied';
+    }
+  };
 
-export const syncBackgroundWorkoutContext = async (payload) => {
+export const syncBackgroundWorkoutContext = async (
+  payload: BackgroundWorkoutContext
+): Promise<BackgroundWorkoutSync> => {
   if (!isNotificationPlatform()) {
     return { scheduled: false, backgroundPermission: 'unavailable' };
   }
@@ -349,7 +432,9 @@ export const syncBackgroundWorkoutContext = async (payload) => {
 // Layer 2: Remote Push Notifications (FCM / APNs)
 // ---------------------------------------------------------------------------
 
-export const checkPushNotificationPermission = async () => {
+export const checkPushNotificationPermission = async (): Promise<
+  PermissionValue | 'unavailable'
+> => {
   if (!isNotificationPlatform()) {
     return 'unavailable';
   }
@@ -358,7 +443,9 @@ export const checkPushNotificationPermission = async () => {
   return normalizePermissionState(result);
 };
 
-export const requestPushNotificationPermission = async () => {
+export const requestPushNotificationPermission = async (): Promise<
+  PermissionValue | 'unavailable'
+> => {
   if (!isNotificationPlatform()) {
     return 'unavailable';
   }
@@ -402,12 +489,12 @@ export const addPushNotificationListeners = async ({
   onRegistrationError,
   onReceived,
   onActionPerformed,
-} = {}) => {
+}: PushListeners = {}): Promise<{ removeAll: () => Promise<void> }> => {
   if (!isNotificationPlatform()) {
     return { removeAll: async () => {} };
   }
   const { PushNotifications } = await loadPushPluginModule();
-  const handles = [];
+  const handles: PluginListenerHandle[] = [];
 
   if (typeof onRegistration === 'function') {
     handles.push(

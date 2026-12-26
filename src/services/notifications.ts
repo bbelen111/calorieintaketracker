@@ -17,6 +17,7 @@
  * - Tap deep-link routing with cold-start buffering until the UI mounts
  */
 import { useSyncExternalStore } from 'react';
+import type { PluginListenerHandle } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 import {
   IN_APP_NOTIFICATION_KINDS,
@@ -29,7 +30,7 @@ import {
   NOTIFICATION_ROUTES,
   PUSH_TOPICS,
   normalizeNotificationSettings,
-} from '../constants/notifications/notificationConfig.js';
+} from '../constants/notifications/notificationConfig.ts';
 import { isHeartRateTrackingEnabled } from '../constants/health/heartRate.ts';
 import {
   buildLiveHrGuardNotifications,
@@ -37,7 +38,7 @@ import {
   findUnimportedHealthWorkouts,
   isWithinQuietHours,
   toLocalDateKey,
-} from '../utils/notifications/notificationPlanner.js';
+} from '../utils/notifications/notificationPlanner.ts';
 import {
   appendInAppNotification,
   buildDueInAppNotifications,
@@ -49,7 +50,7 @@ import {
   normalizePersistedInAppInbox,
   reconcileInAppInbox,
   removeInAppItemsByKinds,
-} from '../utils/notifications/inAppNotifications.js';
+} from '../utils/notifications/inAppNotifications.ts';
 import {
   addLocalNotificationActionListener,
   addLocalNotificationReceivedListener,
@@ -75,13 +76,101 @@ import {
   scheduleLocalNotifications,
   syncBackgroundWorkoutContext,
   unregisterFromRemotePush,
-} from './notificationBridge.js';
+} from './notificationBridge.ts';
 import {
   loadPushRegistrationCache,
   registerPushDeviceWithServer,
   unregisterPushDeviceWithServer,
 } from './pushRegistration.js';
 import { useEnergyMapStore } from '../store/useEnergyMapStore.ts';
+import type {
+  ActionPerformed,
+  DeliveredNotificationSchema,
+  LocalNotificationSchema,
+} from '@capacitor/local-notifications';
+import type {
+  ActionPerformed as PushActionPerformed,
+  PushNotificationSchema,
+  RegistrationError,
+  Token,
+} from '@capacitor/push-notifications';
+import type { NotificationChannelId } from '../constants/notifications/notificationConfig.ts';
+import type { DateKey, Untrusted } from '../types/primitives.ts';
+import type { SessionBase } from '../types/sessions.ts';
+import type {
+  NotificationSettings,
+  UserData,
+  UserDataInput,
+} from '../types/userData.ts';
+import type {
+  DismissedInAppKey,
+  InAppNotification,
+  InAppNotificationInput,
+} from '../utils/notifications/inAppNotifications.ts';
+import type {
+  NotificationDerivedState,
+  NotificationExtra,
+  NotificationPlan,
+  OlderSessionFields,
+} from '../utils/notifications/notificationPlanner.ts';
+import type { HealthWorkout } from '../utils/sessions/workoutImport.ts';
+import type { HeartRateRecording } from './heartRateSensor.ts';
+import type {
+  BackgroundHealthPermission,
+  BackgroundWorkoutContext,
+  BackgroundWorkoutSync,
+  PermissionValue,
+} from './notificationBridge.ts';
+
+export interface NotificationState {
+  platformSupported: boolean;
+  permission: PermissionValue | 'unavailable';
+  exactAlarmPermission: BackgroundHealthPermission;
+  /** Android only. */
+  batteryOptimizationIgnored: boolean | null;
+  backgroundHealthPermission: BackgroundHealthPermission;
+  pushPermission: PermissionValue | 'unavailable';
+  pushStatus: 'idle' | 'registering' | 'registered' | 'pending_sync' | 'error';
+  pushToken: string | null;
+  pushError: string | null;
+  pendingCount: number;
+  lastReconciledAt: Date | null;
+  lastTestSentAt: Date | null;
+  /** Web dev only, so test and immediate alerts can be seen. */
+  lastBannerPreview: { title: string; body: string; sentAt: number } | null;
+  inAppNotifications: InAppNotification[];
+  unreadCount: number;
+  activeBanner: InAppNotification | null;
+  error: string | null;
+}
+
+type TapHandler = (extra: NotificationExtra) => void;
+type OsNotification = LocalNotificationSchema | DeliveredNotificationSchema;
+
+/** How an OS notification shows up in the in-app inbox. */
+interface LocalNotificationMeta {
+  skipInApp?: boolean;
+  /** The OS copy of a test the app has already shown. */
+  isTestEcho?: boolean;
+  kind?: string;
+  dedupeKey?: string;
+  channelId?: NotificationChannelId;
+  autoResolve?: boolean;
+  dateKey?: DateKey;
+}
+
+interface ReconcileInput {
+  userData?: UserDataInput;
+  derivedState?: NotificationDerivedState;
+  now?: Date | number | string;
+}
+
+interface BackgroundSyncInput {
+  userData?: UserDataInput;
+  permission?: NotificationState['permission'];
+  notifiedWorkoutIds?: string[];
+  nowMs?: number;
+}
 
 const NOTIFIED_WORKOUTS_KEY = 'energyMapNotifiedHealthWorkouts';
 const IN_APP_INBOX_KEY = 'energyMapInAppNotifications_v1';
@@ -89,7 +178,7 @@ const MAX_STORED_WORKOUT_IDS = 80;
 const BG_SESSION_LOOKBACK_MS = 72 * 3600_000;
 const TEST_EVENT_ECHO_WINDOW_MS = 5000;
 
-const INITIAL_STATE = Object.freeze({
+const INITIAL_STATE: Readonly<NotificationState> = Object.freeze({
   platformSupported: false,
   permission: 'unavailable', // 'unavailable' | 'prompt' | 'granted' | 'denied'
   exactAlarmPermission: 'unavailable', // 'unavailable' | 'granted' | 'denied'
@@ -109,31 +198,31 @@ const INITIAL_STATE = Object.freeze({
   error: null,
 });
 
-let state = INITIAL_STATE;
-const listeners = new Set();
+let state: NotificationState = INITIAL_STATE;
+const listeners = new Set<() => void>();
 
 let isInitialized = false;
-let localReceivedHandle = null;
-let localActionHandle = null;
-let pushListenerHandles = null;
-let tapHandler = null;
-let bufferedTapAction = null;
-let lastScheduleSignatureMap = new Map();
-let activeLiveHrSessionStartedAt = null;
+let localReceivedHandle: PluginListenerHandle | null = null;
+let localActionHandle: PluginListenerHandle | null = null;
+let pushListenerHandles: { removeAll: () => Promise<void> } | null = null;
+let tapHandler: TapHandler | null = null;
+let bufferedTapAction: NotificationExtra | null = null;
+let lastScheduleSignatureMap = new Map<number, string>();
+let activeLiveHrSessionStartedAt: number | null = null;
 let unimportedWorkoutSeq = 0;
-let dismissedInAppKeys = [];
+let dismissedInAppKeys: DismissedInAppKey[] = [];
 let hasHydratedInAppInbox = false;
 let hasCompletedInitialReconcile = false;
 let lastTestInAppAt = 0;
 
-const setState = (patch) => {
+const setState = (patch: Partial<NotificationState>) => {
   state = { ...state, ...patch };
   listeners.forEach((listener) => listener());
 };
 
-export const getNotificationState = () => state;
+export const getNotificationState = (): NotificationState => state;
 
-export const subscribeNotificationState = (listener) => {
+export const subscribeNotificationState = (listener: () => void) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
 };
@@ -145,7 +234,7 @@ export const useNotificationState = () =>
     getNotificationState
   );
 
-const buildSignature = (item) =>
+const buildSignature = (item: LocalNotificationSchema): string =>
   JSON.stringify({
     title: item.title,
     body: item.body,
@@ -155,7 +244,7 @@ const buildSignature = (item) =>
     extra: item.extra ?? null,
   });
 
-const dispatchTapAction = (extra) => {
+const dispatchTapAction = (extra: NotificationExtra | null | undefined) => {
   if (!extra || typeof extra !== 'object') {
     return;
   }
@@ -174,7 +263,7 @@ const dispatchTapAction = (extra) => {
  * Registers the UI orchestrator's tap handler and immediately flushes any
  * cold-start notification tap that arrived before hydration completed.
  */
-export const registerNotificationTapHandler = (handler) => {
+export const registerNotificationTapHandler = (handler: TapHandler | null) => {
   tapHandler = typeof handler === 'function' ? handler : null;
   if (tapHandler && bufferedTapAction) {
     const pending = bufferedTapAction;
@@ -188,7 +277,7 @@ export const registerNotificationTapHandler = (handler) => {
   };
 };
 
-const handleRemotePushRegistrationToken = async (tokenEvent) => {
+const handleRemotePushRegistrationToken = async (tokenEvent: Token) => {
   const token = String(tokenEvent?.value ?? '').trim();
   if (!token) {
     return;
@@ -216,14 +305,19 @@ const handleRemotePushRegistrationToken = async (tokenEvent) => {
   }
 };
 
-const handleRemotePushRegistrationError = (errorEvent) => {
+const handleRemotePushRegistrationError = (
+  errorEvent: RegistrationError & { message?: string }
+) => {
   const message =
     String(errorEvent?.error ?? errorEvent?.message ?? '').trim() ||
     'Remote push registration failed on this device.';
   setState({ pushStatus: 'error', pushError: message });
 };
 
-const persistInAppInbox = async (items, dismissedKeys) => {
+const persistInAppInbox = async (
+  items: InAppNotification[],
+  dismissedKeys: DismissedInAppKey[]
+) => {
   try {
     await Preferences.set({
       key: IN_APP_INBOX_KEY,
@@ -239,10 +333,15 @@ const commitInAppInbox = async ({
   dismissedKeys = dismissedInAppKeys,
   banner = undefined,
   persist = true,
+}: {
+  items: InAppNotification[];
+  dismissedKeys?: DismissedInAppKey[];
+  banner?: InAppNotification | null;
+  persist?: boolean;
 }) => {
   dismissedInAppKeys = dismissedKeys;
   const unreadCount = countUnreadInAppNotifications(items);
-  const patch = {
+  const patch: Partial<NotificationState> = {
     inAppNotifications: items,
     unreadCount,
   };
@@ -250,7 +349,7 @@ const commitInAppInbox = async ({
     patch.activeBanner = banner;
   } else if (
     state.activeBanner &&
-    !items.some((item) => item.id === state.activeBanner.id)
+    !items.some((item) => item.id === state.activeBanner!.id)
   ) {
     patch.activeBanner = null;
   }
@@ -290,7 +389,10 @@ const getCurrentNotificationSettings = () =>
     useEnergyMapStore.getState().userData?.notifications
   );
 
-const deriveLocalNotificationMeta = (notification, nowMs = Date.now()) => {
+const deriveLocalNotificationMeta = (
+  notification: OsNotification,
+  nowMs = Date.now()
+): LocalNotificationMeta => {
   const numericId = Number(notification?.id);
   const extra =
     notification?.extra && typeof notification.extra === 'object'
@@ -300,7 +402,7 @@ const deriveLocalNotificationMeta = (notification, nowMs = Date.now()) => {
     typeof extra.dateKey === 'string' && extra.dateKey
       ? extra.dateKey
       : toLocalDateKey(new Date(nowMs));
-  const inRange = (base, span = 99) =>
+  const inRange = (base: number, span = 99) =>
     Number.isInteger(numericId) &&
     numericId >= base &&
     numericId <= base + span;
@@ -455,7 +557,8 @@ const deriveLocalNotificationMeta = (notification, nowMs = Date.now()) => {
   return {
     kind: IN_APP_NOTIFICATION_KINDS.ANNOUNCEMENT,
     dedupeKey: `local:${Number.isFinite(numericId) ? numericId : nowMs}:${notification?.title ?? ''}`,
-    channelId: notification?.channelId || NOTIFICATION_CHANNEL_IDS.REMINDERS,
+    channelId: ((notification as LocalNotificationSchema)?.channelId ||
+      NOTIFICATION_CHANNEL_IDS.REMINDERS) as NotificationChannelId,
     autoResolve: false,
     dateKey,
   };
@@ -466,14 +569,19 @@ const deriveLocalNotificationMeta = (notification, nowMs = Date.now()) => {
  * foreground banner.
  */
 export const pushInAppNotification = async (
-  notification,
+  notification: InAppNotificationInput,
   {
     showBanner = true,
     markRead = false,
     allowIfDismissed = false,
     nowMs = Date.now(),
+  }: {
+    showBanner?: boolean;
+    markRead?: boolean;
+    allowIfDismissed?: boolean;
+    nowMs?: number;
   } = {}
-) => {
+): Promise<InAppNotification | null> => {
   await ensureInAppInboxHydrated(nowMs);
   const settings = getCurrentNotificationSettings();
   const { items, dismissedKeys, inserted, changed } = appendInAppNotification({
@@ -504,7 +612,9 @@ export const pushInAppNotification = async (
   return inserted;
 };
 
-const handleLocalNotificationReceived = (notification) => {
+const handleLocalNotificationReceived = (
+  notification: LocalNotificationSchema
+) => {
   if (!notification || typeof notification !== 'object') {
     return;
   }
@@ -536,7 +646,7 @@ const handleLocalNotificationReceived = (notification) => {
   );
 };
 
-const handleLocalNotificationAction = (event) => {
+const handleLocalNotificationAction = (event: ActionPerformed) => {
   const notification = event?.notification;
   const extra = notification?.extra;
   if (notification && (notification.title || notification.body)) {
@@ -565,7 +675,7 @@ const handleLocalNotificationAction = (event) => {
   }
 };
 
-const handleRemotePushReceived = (notification) => {
+const handleRemotePushReceived = (notification: PushNotificationSchema) => {
   if (!notification || typeof notification !== 'object') {
     return;
   }
@@ -606,7 +716,7 @@ const handleRemotePushReceived = (notification) => {
   );
 };
 
-const handleRemotePushAction = (actionEvent) => {
+const handleRemotePushAction = (actionEvent: PushActionPerformed) => {
   const notification = actionEvent?.notification;
   const data = notification?.data;
   const title = String(notification?.title ?? data?.title ?? '').trim();
@@ -675,7 +785,8 @@ export const harvestDeliveredNotifications = async () => {
           kind: meta.kind,
           title: item.title,
           body: item.body,
-          channelId: item.channelId || meta.channelId,
+          channelId:
+            (item as LocalNotificationSchema).channelId || meta.channelId,
           createdAt: nowMs,
           autoResolve: meta.autoResolve,
           dateKey: meta.dateKey ?? toLocalDateKey(new Date(nowMs)),
@@ -721,7 +832,7 @@ export const harvestDeliveredNotifications = async () => {
   return addedCount;
 };
 
-export const markInAppNotificationRead = async (id) => {
+export const markInAppNotificationRead = async (id: string) => {
   await ensureInAppInboxHydrated();
   const { items, changed } = markInAppItemRead(state.inAppNotifications, id);
   const banner =
@@ -741,7 +852,10 @@ export const markAllInAppNotificationsRead = async () => {
   }
 };
 
-export const dismissInAppNotification = async (id, nowMs = Date.now()) => {
+export const dismissInAppNotification = async (
+  id: string,
+  nowMs = Date.now()
+) => {
   await ensureInAppInboxHydrated(nowMs);
   const { items, dismissedKeys, changed } = dismissInAppItem({
     items: state.inAppNotifications,
@@ -786,7 +900,7 @@ export const dismissActiveBanner = () => {
   }
 };
 
-export const openInAppNotification = async (item) => {
+export const openInAppNotification = async (item: InAppNotification) => {
   if (!item || typeof item !== 'object') {
     return;
   }
@@ -796,17 +910,17 @@ export const openInAppNotification = async (item) => {
   }
 };
 
-const loadNotifiedWorkoutIds = async () => {
+const loadNotifiedWorkoutIds = async (): Promise<string[]> => {
   try {
     const { value } = await Preferences.get({ key: NOTIFIED_WORKOUTS_KEY });
     const parsed = value ? JSON.parse(value) : [];
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed) ? (parsed as string[]) : [];
   } catch {
     return [];
   }
 };
 
-const saveNotifiedWorkoutIds = async (ids) => {
+const saveNotifiedWorkoutIds = async (ids: string[]) => {
   try {
     const trimmed = ids.slice(-MAX_STORED_WORKOUT_IDS);
     await Preferences.set({
@@ -823,7 +937,9 @@ const buildBackgroundWorkoutSyncPayload = ({
   permission = state.permission,
   notifiedWorkoutIds = [],
   nowMs = Date.now(),
-} = {}) => {
+}: BackgroundSyncInput & {
+  userData?: Partial<UserData>;
+} = {}): BackgroundWorkoutContext => {
   const settings = normalizeNotificationSettings(userData.notifications);
   const enabled = Boolean(
     settings.enabled &&
@@ -834,15 +950,16 @@ const buildBackgroundWorkoutSyncPayload = ({
     isHeartRateTrackingEnabled(userData)
   );
 
-  const allSessions = [
+  const allSessions: Untrusted<SessionBase & OlderSessionFields>[] = [
     ...(Array.isArray(userData.cardioSessions) ? userData.cardioSessions : []),
     ...(Array.isArray(userData.trainingSessions)
       ? userData.trainingSessions
       : []),
   ];
 
-  const loggedIdSet = new Set();
-  const loggedSessionWindows = [];
+  const loggedIdSet = new Set<string>();
+  const loggedSessionWindows: BackgroundWorkoutContext['loggedSessionWindows'] =
+    [];
   const cutoffMs = nowMs - BG_SESSION_LOOKBACK_MS;
 
   allSessions.forEach((session) => {
@@ -884,7 +1001,7 @@ const pushBackgroundWorkoutSyncContext = async ({
   permission,
   notifiedWorkoutIds,
   nowMs,
-} = {}) => {
+}: BackgroundSyncInput = {}): Promise<BackgroundWorkoutSync> => {
   if (!isNotificationPlatform()) {
     return { scheduled: false, backgroundPermission: 'unavailable' };
   }
@@ -978,7 +1095,7 @@ export const initializeNotifications = async () => {
     console.warn('[Notifications] Initialization failed:', error);
     setState({
       platformSupported: supported,
-      error: error?.message || 'Could not initialize notifications.',
+      error: (error as Error)?.message || 'Could not initialize notifications.',
     });
     return false;
   }
@@ -1053,7 +1170,9 @@ export const requestBackgroundWorkoutPermission = async () => {
 /**
  * Coordinates Layer 2 remote push opt-in/out with OS registration + backend.
  */
-export const syncRemotePushSubscription = async (notificationsSettings) => {
+export const syncRemotePushSubscription = async (
+  notificationsSettings: NotificationSettings | null | undefined
+) => {
   const settings = normalizeNotificationSettings(notificationsSettings);
   const wantsRemote =
     settings.enabled && settings.remotePush.announcementsEnabled;
@@ -1122,7 +1241,8 @@ export const syncRemotePushSubscription = async (notificationsSettings) => {
     console.warn('[Notifications] Remote push sync failed:', error);
     setState({
       pushStatus: 'error',
-      pushError: error?.message || 'Remote push registration failed.',
+      pushError:
+        (error as Error)?.message || 'Remote push registration failed.',
     });
     return false;
   }
@@ -1153,7 +1273,7 @@ export const reconcileNotifications = async ({
   userData,
   derivedState,
   now = new Date(),
-} = {}) => {
+}: ReconcileInput = {}): Promise<NotificationPlan> => {
   const nowDate = now instanceof Date ? now : new Date(now);
   const nowMs = nowDate.getTime();
   await ensureInAppInboxHydrated(nowMs);
@@ -1194,7 +1314,7 @@ export const reconcileNotifications = async ({
     });
     const nowMinutes = nowDate.getHours() * 60 + nowDate.getMinutes();
     const quietNow = isWithinQuietHours(nowMinutes, settings.quietHours);
-    let nextBanner;
+    let nextBanner: InAppNotification | undefined;
     if (settings.inApp.bannersEnabled && addedItems.length > 0 && !quietNow) {
       const preferred = addedItems.find((item) => item.preferBanner);
       if (preferred) {
@@ -1298,9 +1418,9 @@ export const reconcileNotifications = async ({
       )
   );
 
-  const nextSignatureMap = new Map();
-  const toSchedule = [];
-  const toCancel = [];
+  const nextSignatureMap = new Map<number, string>();
+  const toSchedule: LocalNotificationSchema[] = [];
+  const toCancel: number[] = [];
 
   resolvedScheduled.forEach((item) => {
     const signature = buildSignature(item);
@@ -1368,12 +1488,16 @@ export const reconcileNotifications = async ({
  * Fires a quick test notification so the user can verify both in-app and OS
  * banners/sounds.
  */
-export const sendTestNotification = async () => {
+export const sendTestNotification = async (): Promise<{
+  ok: boolean;
+  mode?: 'preview' | 'in_app' | 'native';
+  error?: string;
+}> => {
   const now = new Date();
   const nowMs = now.getTime();
   const settings = getCurrentNotificationSettings();
 
-  const pushInAppTest = async (body) => {
+  const pushInAppTest = async (body: string) => {
     if (!settings.inApp.enabled && isNotificationPlatform()) {
       return;
     }
@@ -1480,7 +1604,7 @@ export const sendTestNotification = async () => {
   } catch (error) {
     console.warn('[Notifications] Test notification failed:', error);
     const message =
-      error?.message || 'Could not deliver the test notification.';
+      (error as Error)?.message || 'Could not deliver the test notification.';
     setState({ error: message });
     return { ok: false, error: message };
   }
@@ -1494,7 +1618,9 @@ export const sendTestNotification = async () => {
  * Inspects newly synced health workouts and fires local + in-app alerts for
  * any unimported workout not previously notified.
  */
-export const notifyUnimportedHealthWorkouts = async (workouts = []) => {
+export const notifyUnimportedHealthWorkouts = async (
+  workouts: HealthWorkout[] = []
+): Promise<number> => {
   const storeState = useEnergyMapStore.getState();
   const userData = storeState.userData ?? {};
   const settings = normalizeNotificationSettings(userData.notifications);
@@ -1594,7 +1720,9 @@ export const notifyUnimportedHealthWorkouts = async (workouts = []) => {
  * Synchronizes the live BLE HR recording ongoing status notification and
  * 2.5-hour forgot-to-stop alert whenever recording state changes.
  */
-export const syncLiveHeartRateGuard = async (recording) => {
+export const syncLiveHeartRateGuard = async (
+  recording: HeartRateRecording | null | undefined
+) => {
   const storeState = useEnergyMapStore.getState();
   const settings = normalizeNotificationSettings(
     storeState.userData?.notifications
@@ -1674,7 +1802,7 @@ export const syncLiveHeartRateGuard = async (recording) => {
     kind: recording.kind,
   });
 
-  const batch = [];
+  const batch: LocalNotificationSchema[] = [];
   if (ongoing) {
     batch.push(ongoing);
   }

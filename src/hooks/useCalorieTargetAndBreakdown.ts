@@ -18,6 +18,90 @@ import { resolveDayCalorieTarget } from '../utils/calculations/dayLedgerPresenta
 import { getTodayDateKey } from '../utils/data/dateKeys';
 import { normalizeDateKey } from '../utils/measurements/weight';
 import { getNutritionTotalsForDate } from '../utils/phases/phases';
+import type { DateKey, DayType } from '../types/primitives.ts';
+import type {
+  CardioTypeCatalog,
+  TrainingSession,
+  TrainingTypeCatalog,
+} from '../types/sessions.ts';
+import type { NutritionData } from '../types/food.ts';
+import type { StepEntry } from '../types/measurements.ts';
+import type { GoalKey } from '../types/phases.ts';
+import type {
+  AdaptiveThermogenesisMode,
+  StepSource,
+} from '../types/snapshots.ts';
+import type { BreakdownOverrides, EnergyMapActions } from '../types/store.ts';
+import type { ModalControl } from '../types/ui.ts';
+import type {
+  AverageStepWindow,
+  CalorieTargetType,
+  UserData,
+} from '../types/userData.ts';
+import type {
+  BreakdownOptions,
+  TefContext,
+} from '../utils/calculations/calculations.ts';
+import type { HeartRateProfile } from '../utils/calculations/heartRate.ts';
+import type { useHealthConnect } from './useHealthConnect.ts';
+
+/** What the calorie breakdown sheet was opened for. */
+export interface BreakdownRequest extends BreakdownOverrides {
+  steps: BreakdownOptions['steps'];
+  stepSource?: StepSource | 'estimate';
+  stepSourceLabel?: string | null;
+  isToday?: boolean;
+  /** Set for a past day from the Daily Ledger. */
+  dateKey?: DateKey;
+}
+
+/** A calorie target the user can pick, priced for today. */
+export interface CalorieTargetOption {
+  id: string | null;
+  key: string | null;
+  type: CalorieTargetType;
+  label: string;
+  /** A count, or a step range such as `10k-12k`. */
+  steps: string | number | null;
+  targetCalories: number;
+  tdee: number | null;
+  difference?: number;
+  windowKey?: AverageStepWindow;
+  dayCount?: number;
+  badge?: string;
+  badgeTone?: string;
+}
+
+type TargetDetails = ReturnType<EnergyMapActions['calculateTargetForGoal']>;
+
+interface CalorieTargetAndBreakdownOptions extends Pick<
+  EnergyMapActions,
+  'calculateTargetForGoal' | 'setCalorieTargetSelection'
+> {
+  userData: UserData;
+  bmr: number;
+  cardioTypes: CardioTypeCatalog;
+  trainingTypes: TrainingTypeCatalog;
+  trainingSessions: TrainingSession[];
+  stepEntries: StepEntry[];
+  stepGoal: number;
+  nutritionData: NutritionData;
+  heartRateProfile: HeartRateProfile | null;
+  isGoalLockedByActivePhase: boolean;
+  activePhaseId: UserData['phaseLogV2']['activePhaseId'];
+  todayDateKey: DateKey;
+  trackerSelectedDate: DateKey;
+  selectedDay: DayType;
+  selectedGoal: GoalKey;
+  healthConnect: Pick<
+    ReturnType<typeof useHealthConnect>,
+    'status' | 'steps' | 'distanceMeters' | 'flightsClimbed' | 'lastSynced'
+  > | null;
+  calorieBreakdownModal: ModalControl;
+  goalModal: Pick<ModalControl, 'isOpen' | 'isClosing' | 'requestClose'>;
+  openGoalModal: (initialGoalKey?: unknown) => void;
+  setTempSelectedGoal: (goalKey: string) => void;
+}
 
 export const useCalorieTargetAndBreakdown = ({
   userData,
@@ -42,14 +126,14 @@ export const useCalorieTargetAndBreakdown = ({
   goalModal,
   openGoalModal,
   setTempSelectedGoal,
-}) => {
+}: CalorieTargetAndBreakdownOptions) => {
   const {
     status: healthStatus,
     steps: healthSteps,
     distanceMeters: healthDistanceMeters,
     flightsClimbed: healthFlightsClimbed,
     lastSynced: healthLastSynced,
-  } = healthConnect ?? {};
+  } = healthConnect ?? ({} as Partial<NonNullable<typeof healthConnect>>);
 
   const {
     isOpen: isBreakdownOpen,
@@ -64,7 +148,8 @@ export const useCalorieTargetAndBreakdown = ({
     requestClose: closeGoalSheet,
   } = goalModal;
 
-  const [breakdownRequestState, setBreakdownRequestState] = useState(null);
+  const [breakdownRequestState, setBreakdownRequestState] =
+    useState<BreakdownRequest | null>(null);
   const isBreakdownActive = isBreakdownOpen || isBreakdownClosing;
   const selectedBreakdownRequest = isBreakdownActive
     ? breakdownRequestState
@@ -82,7 +167,7 @@ export const useCalorieTargetAndBreakdown = ({
     (userData.smartTefLiveCardTargetMode ?? false);
 
   const quickEstimateTefContext = useMemo(
-    () =>
+    (): TefContext =>
       useTargetModeForQuickEstimates
         ? { mode: 'target' }
         : {
@@ -93,7 +178,7 @@ export const useCalorieTargetAndBreakdown = ({
   );
 
   const liveCardTefContext = useMemo(
-    () =>
+    (): TefContext =>
       useTargetModeForLiveCard
         ? { mode: 'target' }
         : {
@@ -103,16 +188,17 @@ export const useCalorieTargetAndBreakdown = ({
     [todayNutritionTotals, useTargetModeForLiveCard]
   );
 
-  const defaultAdaptiveThermogenesisMode = useMemo(() => {
-    if (!userData.adaptiveThermogenesisEnabled) {
-      return 'off';
-    }
+  const defaultAdaptiveThermogenesisMode =
+    useMemo((): AdaptiveThermogenesisMode => {
+      if (!userData.adaptiveThermogenesisEnabled) {
+        return 'off';
+      }
 
-    return userData.adaptiveThermogenesisSmartMode ? 'smart' : 'crude';
-  }, [
-    userData.adaptiveThermogenesisEnabled,
-    userData.adaptiveThermogenesisSmartMode,
-  ]);
+      return userData.adaptiveThermogenesisSmartMode ? 'smart' : 'crude';
+    }, [
+      userData.adaptiveThermogenesisEnabled,
+      userData.adaptiveThermogenesisSmartMode,
+    ]);
 
   const defaultCustomTdeeModifierContext = useMemo(() => {
     const enabled = Boolean(userData.customTdeeModifierEnabled);
@@ -126,8 +212,8 @@ export const useCalorieTargetAndBreakdown = ({
   }, [userData.customTdeeModifierEnabled, userData.customTdeeModifierPercent]);
 
   const openCalorieBreakdown = useCallback(
-    (requestOrSteps) => {
-      const normalizedRequest =
+    (requestOrSteps: BreakdownRequest | BreakdownOptions['steps']) => {
+      const normalizedRequest: BreakdownRequest =
         requestOrSteps && typeof requestOrSteps === 'object'
           ? {
               ...requestOrSteps,
@@ -200,7 +286,7 @@ export const useCalorieTargetAndBreakdown = ({
   // that date's steps/sessions/nutrition totals with current formulas.
   // The store action applies date-scoped NEAT overrides via options.dateKey.
   const handleOpenDayLedgerBreakdown = useCallback(
-    (dateKey) => {
+    (dateKey: unknown) => {
       const normalized = normalizeDateKey(dateKey);
       const snapshot = normalized
         ? userData.dailySnapshots?.[normalized]
@@ -264,7 +350,7 @@ export const useCalorieTargetAndBreakdown = ({
   );
   const isHistoricalBreakdownRequest = Boolean(breakdownRequestDateKey);
   const historicalSnapshotGoalRaw = isHistoricalBreakdownRequest
-    ? userData.dailySnapshots?.[breakdownRequestDateKey]?.goalAtSnapshot
+    ? userData.dailySnapshots?.[breakdownRequestDateKey!]?.goalAtSnapshot
     : null;
   const historicalSnapshotGoal =
     historicalSnapshotGoalRaw && goals[historicalSnapshotGoalRaw]
@@ -300,8 +386,12 @@ export const useCalorieTargetAndBreakdown = ({
   );
 
   const runCalculateTargetForGoal = useCallback(
-    (steps, isTrainingDay, goalKey, options) =>
-      calculateTargetForGoal(steps, isTrainingDay, goalKey, options),
+    (
+      steps: BreakdownOptions['steps'],
+      isTrainingDay: boolean,
+      goalKey: string,
+      options?: BreakdownOverrides
+    ) => calculateTargetForGoal(steps, isTrainingDay, goalKey, options),
     // targetCalcDeps carries reactive store state read inside calculateTargetForGoal via get().
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [calculateTargetForGoal, targetCalcDeps]
@@ -345,7 +435,7 @@ export const useCalorieTargetAndBreakdown = ({
   ]);
 
   const getRangeDetails = useCallback(
-    (steps) =>
+    (steps: BreakdownOptions['steps']): TargetDetails =>
       runCalculateTargetForGoal(
         steps,
         selectedDay === 'training',
@@ -370,7 +460,7 @@ export const useCalorieTargetAndBreakdown = ({
   );
 
   const isSelectedRange = useCallback(
-    (range) =>
+    (range: string) =>
       isBreakdownOpen &&
       selectedBreakdownRequest?.steps === range &&
       (selectedBreakdownRequest?.tefContext?.mode ??
@@ -448,7 +538,7 @@ export const useCalorieTargetAndBreakdown = ({
     [normalizedStepRanges, trackerStepRange]
   );
 
-  const averageStepTargets = useMemo(() => {
+  const averageStepTargets = useMemo((): CalorieTargetOption[] => {
     const averages = calculateStepAverages(stepEntries, todayDateKey);
     return averages.map((entry) => {
       const details = getRangeDetails(entry.averageSteps);
@@ -477,7 +567,7 @@ export const useCalorieTargetAndBreakdown = ({
     return {
       id: 'step_goal',
       key: 'step_goal',
-      type: 'step_goal',
+      type: 'step_goal' as const,
       label: 'Daily Step Target',
       steps: numericGoal,
       targetCalories: details?.targetCalories ?? 0,
@@ -521,7 +611,7 @@ export const useCalorieTargetAndBreakdown = ({
     return getRangeDetails(effectiveTrackerStepRange);
   }, [getRangeDetails, effectiveTrackerStepRange]);
 
-  const selectedCalorieTargetData = useMemo(() => {
+  const selectedCalorieTargetData = useMemo((): CalorieTargetOption => {
     if (selectedCalorieTargetType === 'live_steps' && liveStepData) {
       return {
         type: 'live_steps',
@@ -556,7 +646,7 @@ export const useCalorieTargetAndBreakdown = ({
         key: activeAverageStepTarget.key,
         windowKey: activeAverageStepTarget.windowKey,
         steps: activeAverageStepTarget.steps,
-        label: `${activeAverageStepTarget.steps.toLocaleString()} steps · ${activeAverageStepTarget.windowKey} avg`,
+        label: `${activeAverageStepTarget.steps!.toLocaleString()} steps · ${activeAverageStepTarget.windowKey} avg`,
         targetCalories: activeAverageStepTarget.targetCalories,
         tdee: activeAverageStepTarget.tdee ?? null,
       };
@@ -664,7 +754,7 @@ export const useCalorieTargetAndBreakdown = ({
   ]);
 
   const handleOpenGoalModalFromBreakdown = useCallback(
-    (initialGoalKey) => {
+    (initialGoalKey?: unknown) => {
       if (isGoalLockedByActivePhase) {
         return;
       }
@@ -719,29 +809,31 @@ export const useCalorieTargetAndBreakdown = ({
   // consumer (Calorie Map cards + calorie target options). Consumers must read
   // from this map instead of re-running `getRangeDetails` per render.
   const stepRangeDetailsBySteps = useMemo(() => {
-    const detailsBySteps = {};
+    const detailsBySteps: Record<string, TargetDetails> = {};
     normalizedStepRanges.forEach((range) => {
       detailsBySteps[range] = getRangeDetails(range);
     });
     return detailsBySteps;
   }, [getRangeDetails, normalizedStepRanges]);
 
-  const calorieTargetOptions = useMemo(() => {
-    const stepRangeOptions = normalizedStepRanges.map((range) => {
-      const details = stepRangeDetailsBySteps[range];
-      return {
-        id: `step_range:${range}`,
-        key: `step_range:${range}`,
-        type: 'step_range',
-        label: 'Step Range',
-        steps: range,
-        targetCalories: details?.targetCalories ?? 0,
-        tdee: details?.breakdown?.total ?? 0,
-        difference: details?.difference ?? 0,
-      };
-    });
+  const calorieTargetOptions = useMemo((): CalorieTargetOption[] => {
+    const stepRangeOptions: CalorieTargetOption[] = normalizedStepRanges.map(
+      (range) => {
+        const details = stepRangeDetailsBySteps[range];
+        return {
+          id: `step_range:${range}`,
+          key: `step_range:${range}`,
+          type: 'step_range',
+          label: 'Step Range',
+          steps: range,
+          targetCalories: details?.targetCalories ?? 0,
+          tdee: details?.breakdown?.total ?? 0,
+          difference: details?.difference ?? 0,
+        };
+      }
+    );
 
-    const syncedStepOptions = [];
+    const syncedStepOptions: CalorieTargetOption[] = [];
     if (liveStepData) {
       syncedStepOptions.push({
         id: 'live_steps',
@@ -775,7 +867,7 @@ export const useCalorieTargetAndBreakdown = ({
   ]);
 
   const handleCalorieTargetSelect = useCallback(
-    (option) => {
+    (option: CalorieTargetOption | null | undefined) => {
       if (!option) {
         return;
       }
@@ -796,7 +888,9 @@ export const useCalorieTargetAndBreakdown = ({
           String(option.key ?? option.id ?? '').replace(/^average_steps:/, '');
         setCalorieTargetSelection({
           type: 'average_steps',
-          ...(nextWindow ? { averageWindow: nextWindow } : {}),
+          ...(nextWindow
+            ? { averageWindow: nextWindow as AverageStepWindow }
+            : {}),
         });
         return;
       }
@@ -814,7 +908,7 @@ export const useCalorieTargetAndBreakdown = ({
   );
 
   const handleSelectActiveStepRange = useCallback(
-    (nextRange) => {
+    (nextRange: unknown) => {
       const trimmed = String(nextRange ?? '').trim();
       if (!trimmed) {
         return;

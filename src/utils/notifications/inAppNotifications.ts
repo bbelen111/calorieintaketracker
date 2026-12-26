@@ -18,7 +18,7 @@ import {
   NOTIFICATION_CHANNEL_IDS,
   NOTIFICATION_ROUTES,
   normalizeNotificationSettings,
-} from '../../constants/notifications/notificationConfig.js';
+} from '../../constants/notifications/notificationConfig.ts';
 import { getAdaptiveThermogenesisSmartModeDataStatus } from '../calculations/adaptiveThermogenesis.ts';
 import { normalizeDateKey } from '../measurements/weight.ts';
 import { createUnitFormatter } from '../units/unitFormatter.ts';
@@ -37,21 +37,63 @@ import {
   resolvePhasesList,
   resolveSessionEpocForAlert,
   toLocalDateKey,
-} from './notificationPlanner.js';
+} from './notificationPlanner.ts';
+import type { NotificationChannelId } from '../../constants/notifications/notificationConfig.ts';
+import type { DateKey, Untrusted } from '../../types/primitives.ts';
+import type { CardioSession, TrainingSession } from '../../types/sessions.ts';
+import type { UserDataInput } from '../../types/userData.ts';
+import type {
+  NotificationDerivedState,
+  NotificationExtra,
+  SessionKind,
+} from './notificationPlanner.ts';
+
+export interface InAppNotification {
+  id: string;
+  /** Same key = same reminder: it is shown once and stays dismissed. */
+  dedupeKey: string;
+  /** Usually an `IN_APP_NOTIFICATION_KINDS` value. */
+  kind: string;
+  title: string;
+  body: string;
+  channelId: NotificationChannelId;
+  createdAt: number;
+  read: boolean;
+  /** Goes away by itself once its task is done or its day is over. */
+  autoResolve: boolean;
+  dateKey: DateKey | null;
+  extra: NotificationExtra;
+  preferBanner: boolean;
+}
+export type InAppNotificationInput = Untrusted<InAppNotification>;
+
+/** A dismissed `dedupeKey`, remembered so the item does not come back. */
+export interface DismissedInAppKey {
+  key: string;
+  dismissedAt: number;
+}
+
+interface InAppInbox {
+  items: InAppNotification[];
+  dismissedKeys: DismissedInAppKey[];
+}
+type InboxInput = Partial<InAppInbox> & { nowMs?: number };
 
 const MS_PER_DAY = 86_400_000;
 
-const VALID_CHANNEL_IDS = new Set(Object.values(NOTIFICATION_CHANNEL_IDS));
+const VALID_CHANNEL_IDS: Set<unknown> = new Set(
+  Object.values(NOTIFICATION_CHANNEL_IDS)
+);
 
-const isPlainObject = (value) =>
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
-const normalizeChannelId = (channelId) =>
+const normalizeChannelId = (channelId: unknown): NotificationChannelId =>
   VALID_CHANNEL_IDS.has(channelId)
-    ? channelId
+    ? (channelId as NotificationChannelId)
     : NOTIFICATION_CHANNEL_IDS.REMINDERS;
 
-const normalizeExtra = (extra) => {
+const normalizeExtra = (extra: unknown): NotificationExtra => {
   if (!isPlainObject(extra)) {
     return { route: NOTIFICATION_ROUTES.OPEN_HOME };
   }
@@ -65,7 +107,10 @@ const normalizeExtra = (extra) => {
 /**
  * Sanitizes a single persisted or incoming in-app notification record.
  */
-export const normalizeInAppNotification = (raw, fallbackNowMs = Date.now()) => {
+export const normalizeInAppNotification = (
+  raw: unknown,
+  fallbackNowMs = Date.now()
+): InAppNotification | null => {
   if (!isPlainObject(raw)) {
     return null;
   }
@@ -106,12 +151,15 @@ export const normalizeInAppNotification = (raw, fallbackNowMs = Date.now()) => {
 /**
  * Sanitizes persisted dismissed dedupe-key tombstones and prunes expired ones.
  */
-export const normalizeDismissedInAppKeys = (raw, nowMs = Date.now()) => {
+export const normalizeDismissedInAppKeys = (
+  raw: unknown,
+  nowMs = Date.now()
+): DismissedInAppKey[] => {
   if (!Array.isArray(raw)) {
     return [];
   }
   const cutoffMs = nowMs - DISMISSED_IN_APP_KEY_TTL_DAYS * MS_PER_DAY;
-  const seen = new Map();
+  const seen = new Map<string, number>();
 
   raw.forEach((entry) => {
     if (typeof entry === 'string' && entry.trim()) {
@@ -143,10 +191,13 @@ export const normalizeDismissedInAppKeys = (raw, nowMs = Date.now()) => {
     .slice(0, MAX_DISMISSED_IN_APP_KEYS);
 };
 
-export const normalizePersistedInAppInbox = (raw, nowMs = Date.now()) => {
+export const normalizePersistedInAppInbox = (
+  raw: unknown,
+  nowMs = Date.now()
+): InAppInbox => {
   const safeRaw = isPlainObject(raw) ? raw : {};
   const rawItems = Array.isArray(safeRaw.items) ? safeRaw.items : [];
-  const deduped = new Map();
+  const deduped = new Map<string, InAppNotification>();
 
   rawItems.forEach((item) => {
     const normalized = normalizeInAppNotification(item, nowMs);
@@ -170,7 +221,9 @@ export const normalizePersistedInAppInbox = (raw, nowMs = Date.now()) => {
   return { items, dismissedKeys };
 };
 
-export const sortInAppNotifications = (items = []) =>
+export const sortInAppNotifications = (
+  items: InAppNotification[] = []
+): InAppNotification[] =>
   [...items].sort((a, b) => {
     const diff = (b.createdAt ?? 0) - (a.createdAt ?? 0);
     if (diff !== 0) {
@@ -179,7 +232,9 @@ export const sortInAppNotifications = (items = []) =>
     return String(a.id ?? '').localeCompare(String(b.id ?? ''));
   });
 
-export const countUnreadInAppNotifications = (items = []) =>
+export const countUnreadInAppNotifications = (
+  items: InAppNotification[] = []
+): number =>
   Array.isArray(items)
     ? items.reduce((count, item) => count + (item && !item.read ? 1 : 0), 0)
     : 0;
@@ -192,7 +247,11 @@ export const buildDueInAppNotifications = ({
   userData = {},
   derivedState = {},
   now = new Date(),
-} = {}) => {
+}: {
+  userData?: UserDataInput;
+  derivedState?: NotificationDerivedState;
+  now?: Date | number | string;
+} = {}): { dueItems: InAppNotification[]; todayKey: DateKey } => {
   const settings = normalizeNotificationSettings(userData?.notifications);
   if (!settings.enabled || !settings.inApp.enabled) {
     return {
@@ -216,9 +275,13 @@ export const buildDueInAppNotifications = ({
   const nutritionData = userData?.nutritionData ?? {};
   const dailyNeatOverrides = userData?.dailyNeatOverrides ?? {};
 
-  const dueItems = [];
+  const dueItems: (InAppNotification | null)[] = [];
 
-  const resolveDueAtMs = (dateKey, timeStr, respectQuietHours = true) => {
+  const resolveDueAtMs = (
+    dateKey: DateKey,
+    timeStr: string,
+    respectQuietHours = true
+  ): number | null => {
     const rawDate = combineDateKeyAndTime(dateKey, timeStr);
     if (!rawDate) {
       return null;
@@ -293,7 +356,11 @@ export const buildDueInAppNotifications = ({
   }
 
   // 2. Meal Logging Nudges (Breakfast / Lunch / Dinner)
-  const mealConfigs = [
+  const mealConfigs: {
+    key: 'breakfast' | 'lunch' | 'dinner';
+    label: string;
+    kind: string;
+  }[] = [
     {
       key: 'breakfast',
       label: 'Breakfast',
@@ -513,7 +580,7 @@ export const buildDueInAppNotifications = ({
     const sortedWeights = [...weightEntries]
       .filter((entry) => normalizeDateKey(entry?.date))
       .sort((a, b) =>
-        normalizeDateKey(a.date).localeCompare(normalizeDateKey(b.date))
+        normalizeDateKey(a.date)!.localeCompare(normalizeDateKey(b.date)!)
       );
     const latestWeight = sortedWeights[sortedWeights.length - 1];
     const latestDateKey = normalizeDateKey(latestWeight?.date);
@@ -563,7 +630,11 @@ export const buildDueInAppNotifications = ({
     );
     const { energy } = createUnitFormatter(userData?.unitPreferences);
 
-    const inspectSession = (session, kind, index) => {
+    const inspectSession = (
+      session: CardioSession | TrainingSession,
+      kind: SessionKind,
+      index: number
+    ) => {
       const resolved = resolveSessionEpocForAlert({
         session,
         kind,
@@ -645,12 +716,15 @@ export const buildDueInAppNotifications = ({
   }
 
   return {
-    dueItems: dueItems.filter(Boolean),
+    dueItems: dueItems.filter(Boolean) as InAppNotification[],
     todayKey,
   };
 };
 
-const areNotificationContentEqual = (a, b) =>
+const areNotificationContentEqual = (
+  a: InAppNotification,
+  b: InAppNotification
+): boolean =>
   a.title === b.title &&
   a.body === b.body &&
   a.channelId === b.channelId &&
@@ -669,10 +743,13 @@ export const reconcileInAppInbox = ({
   dueItems = [],
   nowMs = Date.now(),
   todayKey = toLocalDateKey(new Date(nowMs)),
-} = {}) => {
+}: InboxInput & {
+  dueItems?: InAppNotification[];
+  todayKey?: DateKey;
+} = {}): InAppInbox & { addedItems: InAppNotification[]; changed: boolean } => {
   const cleanDismissed = normalizeDismissedInAppKeys(dismissedKeys, nowMs);
   const dismissedSet = new Set(cleanDismissed.map((entry) => entry.key));
-  const dueByKey = new Map();
+  const dueByKey = new Map<string, InAppNotification>();
   dueItems.forEach((item) => {
     const normalized = normalizeInAppNotification(item, nowMs);
     if (normalized) {
@@ -680,7 +757,7 @@ export const reconcileInAppInbox = ({
     }
   });
 
-  const nextByKey = new Map();
+  const nextByKey = new Map<string, InAppNotification>();
   let changed = cleanDismissed.length !== dismissedKeys.length;
 
   items.forEach((raw) => {
@@ -722,7 +799,7 @@ export const reconcileInAppInbox = ({
     nextByKey.set(item.dedupeKey, item);
   });
 
-  const addedItems = [];
+  const addedItems: InAppNotification[] = [];
   dueByKey.forEach((dueItem, key) => {
     if (nextByKey.has(key) || dismissedSet.has(key)) {
       return;
@@ -759,7 +836,14 @@ export const appendInAppNotification = ({
   nowMs = Date.now(),
   markRead = false,
   allowIfDismissed = false,
-} = {}) => {
+}: InboxInput & {
+  notification?: InAppNotificationInput;
+  markRead?: boolean;
+  allowIfDismissed?: boolean;
+} = {}): InAppInbox & {
+  inserted: InAppNotification | null;
+  changed: boolean;
+} => {
   const cleanDismissed = normalizeDismissedInAppKeys(dismissedKeys, nowMs);
   const normalized = normalizeInAppNotification(
     { ...notification, read: markRead ? true : Boolean(notification?.read) },
@@ -836,7 +920,10 @@ export const appendInAppNotification = ({
   };
 };
 
-export const markInAppItemRead = (items = [], id) => {
+export const markInAppItemRead = (
+  items: InAppNotification[] = [],
+  id: unknown
+) => {
   const targetId = String(id ?? '');
   let changed = false;
   const nextItems = items.map((item) => {
@@ -849,7 +936,7 @@ export const markInAppItemRead = (items = [], id) => {
   return { items: changed ? nextItems : items, changed };
 };
 
-export const markAllInAppItemsRead = (items = []) => {
+export const markAllInAppItemsRead = (items: InAppNotification[] = []) => {
   let changed = false;
   const nextItems = items.map((item) => {
     if (item && !item.read) {
@@ -866,7 +953,7 @@ export const dismissInAppItem = ({
   dismissedKeys = [],
   id,
   nowMs = Date.now(),
-} = {}) => {
+}: InboxInput & { id?: unknown } = {}): InAppInbox & { changed: boolean } => {
   const targetId = String(id ?? '');
   const target = items.find((item) => item && String(item.id) === targetId);
   if (!target) {
@@ -886,7 +973,7 @@ export const clearAllInAppItems = ({
   items = [],
   dismissedKeys = [],
   nowMs = Date.now(),
-} = {}) => {
+}: InboxInput = {}): InAppInbox & { changed: boolean } => {
   if (!Array.isArray(items) || items.length === 0) {
     return { items: [], dismissedKeys, changed: false };
   }
@@ -901,7 +988,10 @@ export const clearAllInAppItems = ({
   return { items: [], dismissedKeys: nextDismissed, changed: true };
 };
 
-export const removeInAppItemsByKinds = (items = [], kinds = []) => {
+export const removeInAppItemsByKinds = (
+  items: InAppNotification[] = [],
+  kinds: string[] = []
+) => {
   const kindSet = new Set(kinds);
   const nextItems = items.filter((item) => !kindSet.has(item?.kind));
   return {

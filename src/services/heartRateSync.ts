@@ -34,7 +34,7 @@ import {
   readVo2MaxReadings,
   readWorkoutsForDate,
 } from './heartRateHealth.ts';
-import { notifyUnimportedHealthWorkouts } from './notifications.js';
+import { notifyUnimportedHealthWorkouts } from './notifications.ts';
 import { mapWithConcurrencyLimit } from '../utils/concurrency.ts';
 import { toLocalDateKey } from '../utils/healthConnectWindow.ts';
 import { isIOS } from '../utils/platform.js';

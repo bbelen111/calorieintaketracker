@@ -11,7 +11,7 @@ import {
   NOTIFICATION_ID_RANGES,
   NOTIFICATION_ROUTES,
   createDefaultNotificationSettings,
-} from '../constants/notifications/notificationConfig.js';
+} from '../constants/notifications/notificationConfig.ts';
 import {
   clearAllInAppNotifications,
   dismissInAppNotification,
@@ -31,7 +31,7 @@ import {
   sendTestNotification,
   syncLiveHeartRateGuard,
   syncRemotePushSubscription,
-} from './notifications.js';
+} from './notifications.ts';
 import { useEnergyMapStore } from '../store/useEnergyMapStore.ts';
 
 describe('notifications service (Layer 1 local + Layer 2 remote push)', () => {

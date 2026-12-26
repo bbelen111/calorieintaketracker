@@ -8,14 +8,14 @@ import {
   NOTIFICATION_ROUTES,
   createDefaultNotificationSettings,
   normalizeNotificationSettings,
-} from '../../src/constants/notifications/notificationConfig.js';
+} from '../../src/constants/notifications/notificationConfig.ts';
 import {
   applyQuietHours,
   buildLiveHrGuardNotifications,
   buildNotificationPlan,
   findUnimportedHealthWorkouts,
   isWithinQuietHours,
-} from '../../src/utils/notifications/notificationPlanner.js';
+} from '../../src/utils/notifications/notificationPlanner.ts';
 
 const buildSettings = (overrides = {}) => {
   const base = createDefaultNotificationSettings();

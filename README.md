@@ -182,7 +182,7 @@ $$
 |-------|-----------|---------|
 | **Frontend** | React | 18.3.1 |
 | **Build & Dev** | Vite (Rolldown) | 8.x |
-| **Types** | TypeScript, strict (store, persistence, core logic; screens are JavaScript) | 6.0.x |
+| **Types** | TypeScript, strict (store, persistence, core logic, health sync, notifications; screens are JavaScript) | 6.0.x |
 | **Mobile Wrapper** | Capacitor | 8.x |
 | **State Management** | Zustand | 4.5.x |
 | **History Storage** | Dexie (IndexedDB) | 4.x |
@@ -778,7 +778,7 @@ An anchor `download` click is a **silent no-op inside a native WebView** (neithe
 
 ### Notifications (Layer 1 Local + Layer 2 Remote Push)
 
-- **Layer 1 (`@capacitor/local-notifications`):** All personal reminders, phase milestones, weekly rolling-balance digests, Smart AT unlock alerts, EPOC refuel prompts, unimported health-workout alerts, and live BLE HR recording guards are planned and scheduled **on-device** (`utils/notifications/notificationPlanner.js` + `services/notifications.js` + `hooks/useNotifications.js`). Works 100% offline with quiet hours, smart suppression when already logged, and a 60-item cap under iOS's 64-notification limit. Android starts with inexact alarms and upgrades to exact scheduling only after the user grants **Alarms & reminders** (`SCHEDULE_EXACT_ALARM` is merged from the plugin, never requested by the app). Configured in **Settings → Notifications**.
+- **Layer 1 (`@capacitor/local-notifications`):** All personal reminders, phase milestones, weekly rolling-balance digests, Smart AT unlock alerts, EPOC refuel prompts, unimported health-workout alerts, and live BLE HR recording guards are planned and scheduled **on-device** (`utils/notifications/notificationPlanner.ts` + `services/notifications.ts` + `hooks/useNotifications.ts`). Works 100% offline with quiet hours, smart suppression when already logged, and a 60-item cap under iOS's 64-notification limit. Android starts with inexact alarms and upgrades to exact scheduling only after the user grants **Alarms & reminders** (`SCHEDULE_EXACT_ALARM` is merged from the plugin, never requested by the app). Configured in **Settings → Notifications**.
 - **Layer 2 (`@capacitor/push-notifications`):** Optional opt-in for anonymous app & food-catalog announcements. Registers only a random device `installation_id` UUID, platform (`ios`/`android`), push token, and topic list via Upstash-rate-limited `api/push/register.js` / `api/push/unregister.js`, which invoke narrow `SECURITY DEFINER` RPCs (`register_push_device` / `unregister_push_device`) using `SUPABASE_ANON_KEY` + server-only `PUSH_RPC_SECRET` (`scripts/push/push_devices.sql`). `SUPABASE_SERVICE_ROLE_KEY` stays off Vercel and is used only locally by `scripts/push/send-announcement.js`.
   - **Android (FCM):** place `google-services.json` in `android/app/` (applied conditionally by `android/app/build.gradle`).
   - **iOS (APNs):** enable **+ Capability → Push Notifications** in Xcode on signed release builds (`AppDelegate.swift` forwards token callbacks to Capacitor).

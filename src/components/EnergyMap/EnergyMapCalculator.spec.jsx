@@ -22,11 +22,11 @@ import {
   IN_APP_NOTIFICATION_KINDS,
   NOTIFICATION_CHANNEL_IDS,
   NOTIFICATION_ROUTES,
-} from '../../constants/notifications/notificationConfig.js';
+} from '../../constants/notifications/notificationConfig.ts';
 import {
   pushInAppNotification,
   resetNotificationState,
-} from '../../services/notifications.js';
+} from '../../services/notifications.ts';
 import { resetToastState } from '../../services/toast.js';
 
 // The orchestrator schedules an idle food-catalog warm-up a few seconds after

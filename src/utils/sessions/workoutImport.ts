@@ -52,6 +52,8 @@ export interface HealthWorkout extends TimeWindow {
   id: string;
   workoutType: string;
   durationSeconds?: number | null;
+  /** Whole minutes, for display and the unimported-workout reminder. */
+  durationMinutes?: number;
   distanceMeters?: number | null;
   totalEnergyBurned?: number | null;
   sourceName?: string | null;

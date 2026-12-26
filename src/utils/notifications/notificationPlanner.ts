@@ -22,7 +22,7 @@ import {
   NOTIFICATION_ID_RANGES,
   NOTIFICATION_ROUTES,
   normalizeNotificationSettings,
-} from '../../constants/notifications/notificationConfig.js';
+} from '../../constants/notifications/notificationConfig.ts';
 import { getAdaptiveThermogenesisSmartModeDataStatus } from '../calculations/adaptiveThermogenesis.ts';
 import { calculateRollingEnergyBalance } from '../calculations/rollingEnergyBalance.ts';
 import {
@@ -37,6 +37,103 @@ import { normalizeDateKey } from '../measurements/weight.ts';
 import { createUnitFormatter } from '../units/unitFormatter.ts';
 import { cardioTypes as baseCardioTypes } from '../../constants/cardio/cardioTypes.js';
 import { getSessionElapsedSeconds } from '../sessions/sessionTiming.ts';
+import type {
+  NotificationChannelId,
+  NotificationRoute,
+} from '../../constants/notifications/notificationConfig.ts';
+import type { EnergyMapState } from '../../store/useEnergyMapStore.ts';
+import type { NutritionData } from '../../types/food.ts';
+import type { StepEntry } from '../../types/measurements.ts';
+import type { Phase, PhaseView } from '../../types/phases.ts';
+import type {
+  DateKey,
+  DeficitKcal,
+  Untrusted,
+} from '../../types/primitives.ts';
+import type {
+  CardioSession,
+  CardioTypeCatalog,
+  SessionBase,
+  TrainingSession,
+  TrainingTypeCatalog,
+} from '../../types/sessions.ts';
+import type {
+  NotificationSettings,
+  UserDataInput,
+} from '../../types/userData.ts';
+import type { EpocResult } from '../calculations/epoc.ts';
+import type { HealthWorkout } from '../sessions/workoutImport.ts';
+import type { UnitFormatter } from '../units/unitFormatter.ts';
+
+/** What a tap needs to open the right screen. */
+export interface NotificationExtra {
+  route?: string;
+  [key: string]: unknown;
+}
+
+export interface ImmediateNotification {
+  key: string;
+  id: number;
+  title: string;
+  body: string;
+  channelId: NotificationChannelId;
+  extra: NotificationExtra;
+}
+export interface PlannedNotification extends Omit<
+  ImmediateNotification,
+  'key'
+> {
+  isExactNotification: boolean;
+  schedule: { at: Date; allowWhileIdle: boolean };
+}
+export interface NotificationPlan {
+  scheduled: PlannedNotification[];
+  immediateEvents: ImmediateNotification[];
+}
+
+/** The store fields the reminders read; `userData` fills in for missing ones. */
+export type NotificationDerivedState =
+  | (Partial<
+      Pick<
+        EnergyMapState,
+        | 'phases'
+        | 'weightEntries'
+        | 'bodyFatEntries'
+        | 'stepEntries'
+        | 'goalDailyBalanceTarget'
+      >
+    > & {
+      /** The store has no such field: only tests pass it today. */
+      goalCalories?: number;
+      /** The store has no such field: only tests pass it today. */
+      resolvedTrainingTypes?: TrainingTypeCatalog;
+    })
+  | null;
+
+interface NotificationInputs {
+  userData?: UserDataInput;
+  derivedState?: NotificationDerivedState;
+}
+
+type QuietHours = NotificationSettings['quietHours'];
+export type SessionKind = 'cardio' | 'training';
+
+/** Current sessions carry `startedAt` and `endedAt` instead of these. */
+export interface OlderSessionFields {
+  timestamp: number;
+  startTimestamp: number;
+  endTimestamp: number;
+  importedWorkoutId: string;
+}
+type LoggedSession = Untrusted<SessionBase & OlderSessionFields>;
+
+export interface PhaseMilestone {
+  type: 'start_eve' | 'midpoint' | 'three_days_left' | 'completion';
+  dateKey: DateKey;
+  time: string;
+  title: string;
+  body: string;
+}
 
 const MS_PER_MINUTE = 60_000;
 const MS_PER_DAY = 86_400_000;
@@ -44,14 +141,14 @@ const MIN_SCHEDULE_LEAD_MS = 15_000;
 const EPOC_REFUEL_OFFSET_MINUTES = 45;
 const WORKOUT_OVERLAP_TOLERANCE_MS = 5 * MS_PER_MINUTE;
 
-export const toLocalDateKey = (date) => {
+export const toLocalDateKey = (date: Date): DateKey => {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+  return `${year}-${month}-${day}` as DateKey;
 };
 
-export const parseLocalDateKey = (dateKey) => {
+export const parseLocalDateKey = (dateKey: unknown): Date | null => {
   const normalized = normalizeDateKey(dateKey);
   if (!normalized) {
     return null;
@@ -60,7 +157,10 @@ export const parseLocalDateKey = (dateKey) => {
   return new Date(year, month - 1, day, 0, 0, 0, 0);
 };
 
-export const shiftDateKey = (dateKey, deltaDays) => {
+export const shiftDateKey = (
+  dateKey: unknown,
+  deltaDays: number
+): DateKey | null => {
   const base = parseLocalDateKey(dateKey);
   if (!base) {
     return null;
@@ -69,7 +169,10 @@ export const shiftDateKey = (dateKey, deltaDays) => {
   return toLocalDateKey(base);
 };
 
-export const diffDateKeysInDays = (fromKey, toKey) => {
+export const diffDateKeysInDays = (
+  fromKey: unknown,
+  toKey: unknown
+): number | null => {
   const from = parseLocalDateKey(fromKey);
   const to = parseLocalDateKey(toKey);
   if (!from || !to) {
@@ -80,7 +183,10 @@ export const diffDateKeysInDays = (fromKey, toKey) => {
   return Math.round((utcTo - utcFrom) / MS_PER_DAY);
 };
 
-const parseTimeToMinutes = (timeStr, fallbackMinutes = 9 * 60) => {
+const parseTimeToMinutes = (
+  timeStr: unknown,
+  fallbackMinutes = 9 * 60
+): number => {
   const match = String(timeStr ?? '').match(/^(\d{1,2}):(\d{2})$/);
   if (!match) {
     return fallbackMinutes;
@@ -100,7 +206,10 @@ const parseTimeToMinutes = (timeStr, fallbackMinutes = 9 * 60) => {
   return hours * 60 + minutes;
 };
 
-export const combineDateKeyAndTime = (dateKey, timeStr) => {
+export const combineDateKeyAndTime = (
+  dateKey: unknown,
+  timeStr: unknown
+): Date | null => {
   const base = parseLocalDateKey(dateKey);
   if (!base) {
     return null;
@@ -114,7 +223,10 @@ export const combineDateKeyAndTime = (dateKey, timeStr) => {
  * Returns true if `minutesOfDay` (0..1439) falls inside `[start, end)` quiet
  * hours, correctly handling overnight spans such as `22:30` -> `07:00`.
  */
-export const isWithinQuietHours = (minutesOfDay, quietHours) => {
+export const isWithinQuietHours = (
+  minutesOfDay: number,
+  quietHours: QuietHours | null | undefined
+): boolean => {
   if (!quietHours?.enabled) {
     return false;
   }
@@ -134,7 +246,10 @@ export const isWithinQuietHours = (minutesOfDay, quietHours) => {
  * Shifts a target `Date` out of quiet hours to the end of the quiet window
  * (e.g. `07:00` the next morning) when quiet hours are enabled.
  */
-export const applyQuietHours = (targetDate, quietHours) => {
+export const applyQuietHours = (
+  targetDate: Date,
+  quietHours: QuietHours | null | undefined
+): Date | null => {
   if (!(targetDate instanceof Date) || Number.isNaN(targetDate.getTime())) {
     return null;
   }
@@ -159,11 +274,17 @@ export const applyQuietHours = (targetDate, quietHours) => {
   return shifted;
 };
 
-export const hasEntriesOnDate = (entries, dateKey) =>
+export const hasEntriesOnDate = (
+  entries: Untrusted<{ date: string }>[] | null | undefined,
+  dateKey: DateKey
+): boolean =>
   Array.isArray(entries) &&
   entries.some((entry) => normalizeDateKey(entry?.date) === dateKey);
 
-const countTodayLoggedMeals = (nutritionData, dateKey) => {
+const countTodayLoggedMeals = (
+  nutritionData: NutritionData | null | undefined,
+  dateKey: DateKey
+) => {
   const dayMeals = nutritionData?.[dateKey];
   if (!dayMeals || typeof dayMeals !== 'object') {
     return { loggedMealSlots: 0, totalItems: 0 };
@@ -179,7 +300,10 @@ const countTodayLoggedMeals = (nutritionData, dateKey) => {
   return { loggedMealSlots, totalItems };
 };
 
-const getTodayIntakeCalories = (nutritionData, dateKey) => {
+const getTodayIntakeCalories = (
+  nutritionData: NutritionData | null | undefined,
+  dateKey: DateKey
+): number => {
   const dayMeals = nutritionData?.[dateKey];
   if (!dayMeals || typeof dayMeals !== 'object') {
     return 0;
@@ -197,7 +321,10 @@ const getTodayIntakeCalories = (nutritionData, dateKey) => {
   return Math.round(total);
 };
 
-export const getTodaySteps = (stepEntries, dateKey) => {
+export const getTodaySteps = (
+  stepEntries: Untrusted<StepEntry>[] | null | undefined,
+  dateKey: DateKey
+): number => {
   if (!Array.isArray(stepEntries)) {
     return 0;
   }
@@ -208,7 +335,10 @@ export const getTodaySteps = (stepEntries, dateKey) => {
   return Number.isFinite(steps) && steps > 0 ? Math.round(steps) : 0;
 };
 
-export const resolvePhasesList = (userData, derivedState) => {
+export const resolvePhasesList = (
+  userData: UserDataInput,
+  derivedState: NotificationDerivedState | undefined
+): (Phase | PhaseView)[] => {
   if (Array.isArray(derivedState?.phases) && derivedState.phases.length > 0) {
     return derivedState.phases;
   }
@@ -232,7 +362,14 @@ const createScheduledItem = ({
   quietHours,
   nowMs,
   respectQuietHours = true,
-}) => {
+}: Omit<ImmediateNotification, 'key' | 'extra'> & {
+  at: Date | null;
+  route: NotificationRoute;
+  payload?: Record<string, unknown>;
+  quietHours: QuietHours;
+  nowMs: number;
+  respectQuietHours?: boolean;
+}): PlannedNotification | null => {
   if (!(at instanceof Date) || Number.isNaN(at.getTime())) {
     return null;
   }
@@ -257,7 +394,10 @@ const createScheduledItem = ({
   };
 };
 
-export const formatSignedKcal = (value, energy) => {
+export const formatSignedKcal = (
+  value: unknown,
+  energy: UnitFormatter['energy']
+): string => {
   const rounded = Math.round(Number(value) || 0);
   if (rounded === 0) return `0 ${energy.unit}`;
   const sign = rounded > 0 ? '+' : '-';
@@ -268,11 +408,13 @@ export const buildEveningLedgerTodayBody = ({
   userData,
   derivedState,
   todayKey,
-}) => {
+}: NotificationInputs & { todayKey: DateKey }): string => {
   const nutritionData = userData?.nutritionData ?? {};
   const { loggedMealSlots } = countTodayLoggedMeals(nutritionData, todayKey);
   const todayIntake = getTodayIntakeCalories(nutritionData, todayKey);
-  const todaySnapshot = userData?.dailySnapshots?.[todayKey];
+  const todaySnapshot = userData?.dailySnapshots?.[todayKey] as Untrusted<{
+    targetCalories: number;
+  }>;
   const { energy } = createUnitFormatter(userData?.unitPreferences);
   const targetCalories = Number(
     derivedState?.goalCalories ?? todaySnapshot?.targetCalories ?? NaN
@@ -292,14 +434,16 @@ export const buildEveningLedgerTodayBody = ({
   return `${loggedMealSlots} ${loggedMealSlots === 1 ? 'meal' : 'meals'} logged today (${energy.format(todayIntake)}). Review your ledger before midnight.`;
 };
 
-export const buildPhaseMilestonesForPhase = (phase) => {
+export const buildPhaseMilestonesForPhase = (
+  phase: Phase | PhaseView | null | undefined
+): PhaseMilestone[] => {
   if (!phase || phase.status === 'completed' || phase.status === 'archived') {
     return [];
   }
   const startKey = normalizeDateKey(phase.startDate);
   const endKey = normalizeDateKey(phase.endDate);
   const phaseName = String(phase.name || 'Your phase').trim();
-  const milestones = [];
+  const milestones: PhaseMilestone[] = [];
 
   if (startKey) {
     const eveKey = shiftDateKey(startKey, -1);
@@ -352,14 +496,20 @@ export const buildPhaseMilestonesForPhase = (phase) => {
   return milestones;
 };
 
-export const buildWeeklyDigestBody = ({ userData, derivedState, todayKey }) => {
+export const buildWeeklyDigestBody = ({
+  userData,
+  derivedState,
+  todayKey,
+}: NotificationInputs & { todayKey: DateKey }): string => {
   const { energy } = createUnitFormatter(userData?.unitPreferences);
   const goalTarget = Number(derivedState?.goalDailyBalanceTarget);
   const summary = calculateRollingEnergyBalance({
     snapshots: userData?.dailySnapshots ?? {},
     windowDays: 7,
     asOfDate: todayKey,
-    goalDailyBalanceTarget: Number.isFinite(goalTarget) ? goalTarget : null,
+    goalDailyBalanceTarget: Number.isFinite(goalTarget)
+      ? (goalTarget as DeficitKcal)
+      : null,
   });
 
   if (!summary.hasData || summary.averageDailyBalance == null) {
@@ -388,7 +538,10 @@ export const buildWeeklyDigestBody = ({ userData, derivedState, todayKey }) => {
   return `7-day avg: ${avgPhrase} (${daysLabel}). Tap to inspect trends.`;
 };
 
-export const resolveSessionEndMs = (session, fallbackDateKey) => {
+export const resolveSessionEndMs = (
+  session: LoggedSession,
+  fallbackDateKey: DateKey
+): number | null => {
   const endTimestamp = Number(session?.endTimestamp);
   if (Number.isFinite(endTimestamp) && endTimestamp > 0) {
     return endTimestamp;
@@ -413,7 +566,19 @@ export const resolveSessionEpocForAlert = ({
   resolvedTrainingTypes,
   resolvedCardioTypes,
   todayKey,
-}) => {
+}: {
+  session: CardioSession | TrainingSession;
+  kind: SessionKind;
+  userData: UserDataInput;
+  resolvedTrainingTypes: TrainingTypeCatalog;
+  resolvedCardioTypes: CardioTypeCatalog;
+  todayKey: DateKey;
+}): {
+  endMs: number;
+  windowEndMs: number;
+  refuelAtMs: number;
+  epoc: EpocResult;
+} | null => {
   const endMs = resolveSessionEndMs(session, todayKey);
   if (!endMs) {
     return null;
@@ -460,24 +625,16 @@ export const resolveSessionEpocForAlert = ({
 
 /**
  * Builds the full local notification schedule and immediate one-shot events.
- *
- * @param {{
- *   userData: object,
- *   derivedState?: object,
- *   now?: Date,
- *   horizonDays?: number,
- * }} params
- * @returns {{
- *   scheduled: Array<{ id: number, title: string, body: string, channelId: string, schedule: { at: Date, allowWhileIdle: boolean }, extra: object }>,
- *   immediateEvents: Array<{ key: string, id: number, title: string, body: string, channelId: string, extra: object }>,
- * }}
  */
 export const buildNotificationPlan = ({
   userData = {},
   derivedState = {},
   now = new Date(),
   horizonDays = 7,
-} = {}) => {
+}: NotificationInputs & {
+  now?: Date | number | string;
+  horizonDays?: number;
+} = {}): NotificationPlan => {
   const settings = normalizeNotificationSettings(userData?.notifications);
   if (!settings.enabled || !settings.deviceEnabled) {
     return { scheduled: [], immediateEvents: [] };
@@ -497,8 +654,8 @@ export const buildNotificationPlan = ({
   const nutritionData = userData?.nutritionData ?? {};
   const dailyNeatOverrides = userData?.dailyNeatOverrides ?? {};
 
-  const candidates = [];
-  const pushCandidate = (item) => {
+  const candidates: PlannedNotification[] = [];
+  const pushCandidate = (item: PlannedNotification | null) => {
     if (item) {
       candidates.push(item);
     }
@@ -568,7 +725,11 @@ export const buildNotificationPlan = ({
   }
 
   // 2. Smart Meal Logging Nudges (Breakfast / Lunch / Dinner)
-  const mealConfigs = [
+  const mealConfigs: {
+    key: 'breakfast' | 'lunch' | 'dinner';
+    label: string;
+    idBase: number;
+  }[] = [
     {
       key: 'breakfast',
       label: 'Breakfast',
@@ -715,7 +876,7 @@ export const buildNotificationPlan = ({
   }
 
   // 6. Smart Adaptive Thermogenesis Unlocked (one-shot immediate event)
-  const immediateEvents = [];
+  const immediateEvents: ImmediateNotification[] = [];
   if (rules.atUnlockAlert.enabled && !meta.atUnlockNotified) {
     const atStatus = getAdaptiveThermogenesisSmartModeDataStatus({
       dateKey: todayKey,
@@ -779,7 +940,7 @@ export const buildNotificationPlan = ({
     const sortedWeights = [...weightEntries]
       .filter((entry) => normalizeDateKey(entry?.date))
       .sort((a, b) =>
-        normalizeDateKey(a.date).localeCompare(normalizeDateKey(b.date))
+        normalizeDateKey(a.date)!.localeCompare(normalizeDateKey(b.date)!)
       );
     const latestWeight = sortedWeights[sortedWeights.length - 1];
     const latestDateKey = normalizeDateKey(latestWeight?.date);
@@ -836,7 +997,10 @@ export const buildNotificationPlan = ({
 
     let epocOffset = 0;
 
-    const inspectSession = (session, kind) => {
+    const inspectSession = (
+      session: CardioSession | TrainingSession,
+      kind: SessionKind
+    ) => {
       const resolved = resolveSessionEpocForAlert({
         session,
         kind,
@@ -935,12 +1099,19 @@ export const buildNotificationPlan = ({
  * workouts that do not match any already-logged cardio or training session and
  * have not already been notified.
  */
-export const findUnimportedHealthWorkouts = ({
+export const findUnimportedHealthWorkouts = <
+  Workout extends Partial<HealthWorkout>,
+>({
   workouts = [],
   cardioSessions = [],
   trainingSessions = [],
   notifiedIds = [],
-} = {}) => {
+}: {
+  workouts?: Workout[];
+  cardioSessions?: LoggedSession[];
+  trainingSessions?: LoggedSession[];
+  notifiedIds?: string[];
+} = {}): Workout[] => {
   if (!Array.isArray(workouts) || workouts.length === 0) {
     return [];
   }
@@ -951,7 +1122,7 @@ export const findUnimportedHealthWorkouts = ({
     ...(Array.isArray(trainingSessions) ? trainingSessions : []),
   ];
 
-  const isAlreadyLogged = (workout) => {
+  const isAlreadyLogged = (workout: Partial<HealthWorkout>): boolean => {
     const workoutId = String(workout?.id ?? '').trim();
     const wStart = Number(workout?.startMs);
     const wEnd = Number(workout?.endMs);
@@ -1005,12 +1176,12 @@ export const buildLiveHrGuardNotifications = ({
   startedAtMs,
   kind = 'cardio',
   nowMs = Date.now(),
-} = {}) => {
-  if (!Number.isFinite(startedAtMs) || startedAtMs <= 0) {
+}: { startedAtMs?: number; kind?: SessionKind; nowMs?: number } = {}) => {
+  if (!Number.isFinite(startedAtMs) || startedAtMs! <= 0) {
     return { ongoing: null, forgotAlert: null };
   }
   const label = kind === 'training' ? 'training' : 'cardio';
-  const forgotAtMs = startedAtMs + LIVE_HR_FORGOT_HOURS * 60 * MS_PER_MINUTE;
+  const forgotAtMs = startedAtMs! + LIVE_HR_FORGOT_HOURS * 60 * MS_PER_MINUTE;
 
   const ongoing = {
     id: NOTIFICATION_ID_RANGES.LIVE_HR_ONGOING,

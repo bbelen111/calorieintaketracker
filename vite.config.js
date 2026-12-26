@@ -183,7 +183,7 @@ export default defineConfig(({ mode }) => {
               }
 
               // Local and remote push notification plugins are dynamically
-              // imported by services/notificationBridge.js so they never enter
+              // imported by services/notificationBridge.ts so they never enter
               // the boot-critical capacitor chunk.
               if (
                 id.includes('/@capacitor/local-notifications') ||

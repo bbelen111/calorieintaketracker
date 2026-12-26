@@ -9,9 +9,9 @@ import {
   NOTIFICATION_ROUTES,
   createDefaultNotificationSettings,
   normalizeNotificationSettings,
-} from '../../src/constants/notifications/notificationConfig.js';
+} from '../../src/constants/notifications/notificationConfig.ts';
 import { DEFAULT_UNIT_PREFERENCES } from '../../src/constants/units/units.ts';
-import { buildNotificationPlan } from '../../src/utils/notifications/notificationPlanner.js';
+import { buildNotificationPlan } from '../../src/utils/notifications/notificationPlanner.ts';
 import {
   appendInAppNotification,
   buildDueInAppNotifications,
@@ -23,7 +23,7 @@ import {
   normalizePersistedInAppInbox,
   reconcileInAppInbox,
   removeInAppItemsByKinds,
-} from '../../src/utils/notifications/inAppNotifications.js';
+} from '../../src/utils/notifications/inAppNotifications.ts';
 
 const buildSettings = (overrides = {}) => {
   const base = createDefaultNotificationSettings();

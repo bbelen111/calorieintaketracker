@@ -23,14 +23,14 @@ main.jsx
 
 ### TypeScript Boundary
 
-The store, persistence and the core helpers under `utils/` and `constants/` are strict TypeScript; screens, hooks, services and the remaining helpers are JavaScript. `tsconfig.json` reads the JavaScript for its inferred types but does not check it (`allowJs`, `checkJs: false`), so **a wrong call from a `.jsx` file is not reported**. Editors still show the types on hover, and `// @ts-check` opts a single file in.
+The store, persistence, the core helpers under `utils/` and `constants/`, and the hooks and services that write to the store (data entry, heart-rate and health sync, notifications, calorie targets) are strict TypeScript. Screens, food search, AI, the remaining UI hooks and the other helpers are JavaScript. `tsconfig.json` reads the JavaScript for its inferred types but does not check it (`allowJs`, `checkJs: false`), so **a wrong call from a `.jsx` file is not reported**. Editors still show the types on hover, and `// @ts-check` opts a single file in.
 
-- **Shared types live in `src/types/`**: `userData.ts` (`UserData`), `snapshots.ts`, `sessions.ts`, `phases.ts`, `food.ts`, `measurements.ts`, `store.ts` (the store's actions) and `primitives.ts`.
+- **Shared types live in `src/types/`**: `userData.ts` (`UserData`), `snapshots.ts`, `sessions.ts`, `phases.ts`, `food.ts`, `measurements.ts`, `store.ts` (the store's actions), `ui.ts` (modal controls, the confirm dialog) and `primitives.ts`.
 - **Balance signs are types.** `DeficitKcal` is positive = deficit (snapshots, `goalTarget`, rolling balance); `SurplusKcal` is positive = surplus (`resolveGoalCalorieDelta`, `phaseGoalCalorieDelta`). Mixing them is a type error. Cast only where the sign is actually decided or flipped.
 - **`DateKey` is a type too.** Get one from `utils/data/dateKeys.ts` or a normalizer; a raw string, including `toISOString().split('T')[0]`, is rejected.
 - **Unvalidated input is `Untrusted<T>`** (`primitives.ts`): imported files, stored documents and form drafts. Sanitizers take it and return the clean type.
 - **Types must erase.** Node runs these files by stripping types, so no enums, namespaces or parameter properties (`erasableSyntaxOnly`), and types come in through `import type` (`verbatimModuleSyntax`).
-- **A JavaScript helper called from TypeScript** gets its type from JSDoc (`@param`/`@returns`) when inference is too loose, as in `utils/formatting/time.js`.
+- **A JavaScript helper called from TypeScript** gets its type from JSDoc (`@param`/`@returns`) when inference is too loose, as in `utils/formatting/time.js`. `services/pushRegistration.js` stays JavaScript because `scripts/release/bump-version.js` edits it by path.
 
 ### Data Flow
 

@@ -12,8 +12,12 @@ import {
   registerNotificationTapHandler,
   syncLiveHeartRateGuard,
   syncRemotePushSubscription,
-} from '../services/notifications.js';
-import { isNotificationPlatform } from '../services/notificationBridge.js';
+} from '../services/notifications.ts';
+import { isNotificationPlatform } from '../services/notificationBridge.ts';
+import type { AppState } from '@capacitor/app';
+import type { PluginListenerHandle } from '@capacitor/core';
+import type { NotificationSettings } from '../types/userData.ts';
+import type { NotificationExtra } from '../utils/notifications/notificationPlanner.ts';
 
 const RECONCILE_DEBOUNCE_MS = 600;
 const IN_APP_TICK_MS = 60_000;
@@ -29,12 +33,16 @@ const IN_APP_TICK_MS = 60_000;
  * - Syncs Layer 2 remote push registration whenever the announcements opt-in
  *   or master switch changes.
  * - Watches live BLE HR sensor state to arm/clear the recording guard (#12).
- *
- * @param {{ isLoaded: boolean, onAction?: (extra: object) => void }} params
  */
-export const useNotifications = ({ isLoaded, onAction }) => {
+export const useNotifications = ({
+  isLoaded,
+  onAction,
+}: {
+  isLoaded: boolean;
+  onAction?: (extra: NotificationExtra) => void;
+}) => {
   const onActionRef = useRef(onAction);
-  const reconcileTimerRef = useRef(null);
+  const reconcileTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     onActionRef.current = onAction;
@@ -87,7 +95,9 @@ export const useNotifications = ({ isLoaded, onAction }) => {
     // Reconcile when relevant userData changes (debounced so rapid food/macro
     // edits coalesce into one OS scheduling diff).
     let lastRemoteKey = '';
-    const getRemoteKey = (notifications) =>
+    const getRemoteKey = (
+      notifications: NotificationSettings | null | undefined
+    ) =>
       `${Boolean(notifications?.enabled)}:${Boolean(
         notifications?.remotePush?.announcementsEnabled
       )}`;
@@ -124,28 +134,31 @@ export const useNotifications = ({ isLoaded, onAction }) => {
     // Reconcile on foreground/background transitions (catches midnight rollover,
     // harvests delivered push/local alerts, and keeps pending notifications
     // fresh before the app sleeps).
-    let appStateHandle = null;
+    let appStateHandle: PluginListenerHandle | null = null;
     let isCancelled = false;
     if (isNotificationPlatform()) {
-      App.addListener('appStateChange', ({ isActive } = {}) => {
-        const store = useEnergyMapStore.getState();
-        if (!store.isLoaded) {
-          return;
+      App.addListener(
+        'appStateChange',
+        ({ isActive }: Partial<AppState> = {}) => {
+          const store = useEnergyMapStore.getState();
+          if (!store.isLoaded) {
+            return;
+          }
+          const tasks: Promise<unknown>[] = [
+            reconcileNotifications({
+              userData: store.userData,
+              derivedState: store,
+            }),
+            syncLiveHeartRateGuard(getHeartRateSensorState().recording),
+          ];
+          if (isActive) {
+            tasks.push(harvestDeliveredNotifications());
+          }
+          Promise.all(tasks).catch((error) =>
+            console.warn('[Notifications] App-state reconcile failed:', error)
+          );
         }
-        const tasks = [
-          reconcileNotifications({
-            userData: store.userData,
-            derivedState: store,
-          }),
-          syncLiveHeartRateGuard(getHeartRateSensorState().recording),
-        ];
-        if (isActive) {
-          tasks.push(harvestDeliveredNotifications());
-        }
-        Promise.all(tasks).catch((error) =>
-          console.warn('[Notifications] App-state reconcile failed:', error)
-        );
-      })
+      )
         .then((handle) => {
           if (isCancelled) {
             handle.remove();

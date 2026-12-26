@@ -1,4 +1,4 @@
-import type { createDefaultNotificationSettings } from '../constants/notifications/notificationConfig.js';
+import type { createDefaultNotificationSettings } from '../constants/notifications/notificationConfig.ts';
 import type {
   FoodFavourite,
   FoodItem,

@@ -7,6 +7,18 @@
  * persistence (`storage.ts`) can consume it directly.
  */
 
+import type { Channel } from '@capacitor/local-notifications';
+import type { NotificationSettings } from '../../types/userData.ts';
+
+export type NotificationChannelId =
+  (typeof NOTIFICATION_CHANNEL_IDS)[keyof typeof NOTIFICATION_CHANNEL_IDS];
+export type NotificationKind =
+  (typeof IN_APP_NOTIFICATION_KINDS)[keyof typeof IN_APP_NOTIFICATION_KINDS];
+export type NotificationRoute =
+  (typeof NOTIFICATION_ROUTES)[keyof typeof NOTIFICATION_ROUTES];
+export type DailyNeatDaysMode = 'daily' | 'weekends';
+type MealReminder = keyof NotificationSettings['rules']['meals'];
+
 export const NOTIFICATION_CHANNEL_IDS = Object.freeze({
   REMINDERS: 'energy_map_reminders_v2',
   INSIGHTS: 'energy_map_insights_v2',
@@ -17,7 +29,7 @@ export const NOTIFICATION_CHANNEL_IDS = Object.freeze({
 // Note: omit `sound` on Android channels so Android uses the system default
 // notification tone. Passing `sound: 'default'` tells Capacitor to look up
 // `res/raw/default`, which does not exist and mutes/breaks channel alerts.
-export const NOTIFICATION_CHANNELS = Object.freeze([
+export const NOTIFICATION_CHANNELS: readonly Channel[] = Object.freeze([
   {
     id: NOTIFICATION_CHANNEL_IDS.REMINDERS,
     name: 'Daily Reminders',
@@ -154,11 +166,15 @@ export const WEEKDAY_OPTIONS = Object.freeze([
 
 export const STALE_WEIGH_IN_DAY_OPTIONS = Object.freeze([3, 4, 5, 7]);
 
-export const DAILY_NEAT_DAYS_MODES = Object.freeze(['daily', 'weekends']);
+export const DAILY_NEAT_DAYS_MODES: readonly DailyNeatDaysMode[] =
+  Object.freeze(['daily', 'weekends']);
 
 const TIME_24H_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
-export const normalizeNotificationTime = (value, fallback) => {
+export const normalizeNotificationTime = (
+  value: unknown,
+  fallback: string
+): string => {
   const raw = String(value ?? '').trim();
   if (TIME_24H_PATTERN.test(raw)) {
     return raw;
@@ -181,7 +197,7 @@ export const normalizeNotificationTime = (value, fallback) => {
   return fallback;
 };
 
-export const normalizeWeekday = (value, fallback = 0) => {
+export const normalizeWeekday = (value: unknown, fallback = 0): number => {
   const numeric = Number(value);
   if (Number.isInteger(numeric) && numeric >= 0 && numeric <= 6) {
     return numeric;
@@ -189,7 +205,10 @@ export const normalizeWeekday = (value, fallback = 0) => {
   return fallback;
 };
 
-export const normalizeStaleWeighInDays = (value, fallback = 4) => {
+export const normalizeStaleWeighInDays = (
+  value: unknown,
+  fallback = 4
+): number => {
   const numeric = Number(value);
   if (Number.isFinite(numeric)) {
     const rounded = Math.round(numeric);
@@ -247,7 +266,7 @@ export const createDefaultNotificationSettings = () => ({
     dailyNeatCheckIn: {
       enabled: false,
       time: '18:30',
-      daysMode: 'weekends', // 'daily' | 'weekends'
+      daysMode: 'weekends' as DailyNeatDaysMode,
     },
     phaseMilestones: {
       enabled: true,
@@ -287,14 +306,16 @@ export const createDefaultNotificationSettings = () => ({
   },
 });
 
-const isPlainObject = (value) =>
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /**
  * Deeply normalizes persisted or imported notification settings against the
  * current schema. Missing or invalid fields fall back safely to defaults.
  */
-export const normalizeNotificationSettings = (raw) => {
+export const normalizeNotificationSettings = (
+  raw: unknown
+): NotificationSettings => {
   const defaults = createDefaultNotificationSettings();
   if (!isPlainObject(raw)) {
     return defaults;
@@ -307,7 +328,7 @@ export const normalizeNotificationSettings = (raw) => {
   const rawRemote = isPlainObject(raw.remotePush) ? raw.remotePush : {};
   const rawMeta = isPlainObject(raw.meta) ? raw.meta : {};
 
-  const normalizeMealRule = (mealKey) => {
+  const normalizeMealRule = (mealKey: MealReminder) => {
     const def = defaults.rules.meals[mealKey];
     const src = isPlainObject(rawMeals[mealKey]) ? rawMeals[mealKey] : {};
     return {
@@ -352,8 +373,10 @@ export const normalizeNotificationSettings = (raw) => {
     ? rawRules.liveHrGuard
     : {};
 
-  const daysMode = DAILY_NEAT_DAYS_MODES.includes(rawNeat.daysMode)
-    ? rawNeat.daysMode
+  const daysMode = DAILY_NEAT_DAYS_MODES.includes(
+    rawNeat.daysMode as DailyNeatDaysMode
+  )
+    ? (rawNeat.daysMode as DailyNeatDaysMode)
     : defaults.rules.dailyNeatCheckIn.daysMode;
 
   return {

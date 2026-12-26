@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import {
   createDefaultNotificationSettings,
   normalizeNotificationSettings,
-} from '../../src/constants/notifications/notificationConfig.js';
+} from '../../src/constants/notifications/notificationConfig.ts';
 import { DEFAULT_UNIT_PREFERENCES } from '../../src/constants/units/units.ts';
-import { buildNotificationPlan } from '../../src/utils/notifications/notificationPlanner.js';
+import { buildNotificationPlan } from '../../src/utils/notifications/notificationPlanner.ts';
 import { searchBarcode } from '../../src/services/openFoodFacts.js';
 
 const NOW = new Date(2026, 2, 10, 12, 0, 0);

@@ -608,6 +608,12 @@ export const describeIntakeRemaining = (
  * than `goalTarget`). Today, a future date and a finished day with no usable
  * snapshot use the live target the user picked.
  *
+ * @param {{
+ *   dateKey: string,
+ *   todayKey: string,
+ *   snapshot?: Partial<import('../../types/snapshots.ts').DailySnapshot>|null,
+ *   liveTargetCalories?: number,
+ * }} [input]
  * @returns {{ targetCalories: number|undefined, isSaved: boolean }}
  */
 export const resolveDayCalorieTarget = ({

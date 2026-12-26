@@ -102,7 +102,7 @@ import {
 import {
   createDefaultNotificationSettings,
   normalizeNotificationSettings,
-} from '../../constants/notifications/notificationConfig.js';
+} from '../../constants/notifications/notificationConfig.ts';
 import {
   getSessionActiveSeconds,
   resolveSessionTiming,
