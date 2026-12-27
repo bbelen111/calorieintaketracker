@@ -1876,6 +1876,13 @@ export const FoodSearchModal = ({
     onEditFavourite?.(displayFood, favourite);
   };
 
+  // An AI estimate without a weight has no per-100 g values, so the portion
+  // wheel would scale it to zero: it is logged as saved, like a manual one.
+  const hasPortionBasis = (favourite: FoodFavourite) =>
+    Boolean(favourite.per100g) ||
+    Number(favourite.grams) > 0 ||
+    resolveFoodById(favourite.foodId) != null;
+
   const handleFavouriteCardClick = (
     favourite: FoodFavourite,
     isManual: boolean,
@@ -1883,7 +1890,7 @@ export const FoodSearchModal = ({
   ) => {
     event?.stopPropagation();
 
-    if (isManual) {
+    if (isManual || !hasPortionBasis(favourite)) {
       setPendingManualAdd(favourite);
       openManualAddConfirm();
       return;
@@ -4317,8 +4324,8 @@ export const FoodSearchModal = ({
       <ConfirmActionModal
         isOpen={isManualAddConfirmOpen}
         isClosing={isManualAddConfirmClosing}
-        title="Add manual food now?"
-        description="This will add the manual favourite to the current meal."
+        title="Add this food now?"
+        description="This will add the favourite to the current meal as it was saved."
         confirmLabel="Add"
         cancelLabel="Cancel"
         tone="success"

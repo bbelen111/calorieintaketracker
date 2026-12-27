@@ -377,4 +377,61 @@ describe('FoodSearchModal - skeletons and infinite scroll', () => {
     await user.click(screen.getByRole('button', { name: 'Local' }));
     expect(screen.getByText('Oatmeal local')).toBeInTheDocument();
   });
+
+  it('logs a favourite saved without a weight with its own values', async () => {
+    const user = userEvent.setup();
+    const onSelectFavourite = vi.fn();
+    const onEditFavourite = vi.fn();
+
+    render(
+      <FoodSearchModal
+        isOpen
+        isClosing={false}
+        onClose={vi.fn()}
+        {...STABLE_LISTS}
+        onSelectFavourite={onSelectFavourite}
+        onEditFavourite={onEditFavourite}
+        favourites={[
+          {
+            id: 1,
+            foodId: 'ai_1_0',
+            name: 'Bean chili',
+            source: 'ai',
+            category: 'protein',
+            isCustom: false,
+            grams: null,
+            per100g: null,
+            calories: 420,
+            protein: 24,
+            carbs: 48,
+            fats: 12,
+            fiber: 14.5,
+            sodium: 900,
+            saturatedFats: null,
+            sugars: 6,
+          },
+        ]}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Favorites' }));
+    await user.click(screen.getByRole('button', { name: /Bean chili/i }));
+
+    // The portion wheel has nothing to scale, so it must not open.
+    expect(onEditFavourite).not.toHaveBeenCalled();
+    await user.click(await screen.findByRole('button', { name: 'Add' }));
+
+    expect(onSelectFavourite).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Bean chili',
+        grams: null,
+        calories: 420,
+        protein: 24,
+        fiber: 14.5,
+        sodium: 900,
+        saturatedFats: null,
+        sugars: 6,
+      })
+    );
+  });
 });

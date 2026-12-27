@@ -435,6 +435,35 @@ describe('useFoodLoggingFlow', () => {
     );
   });
 
+  it('saves a favourite with its fiber, sodium, saturated fat and sugars', () => {
+    const { result, onAddFoodFavourite } = renderFoodFlow();
+
+    act(() => {
+      result.current.flow.handleCreateFoodFavourite({
+        name: 'Bean chili',
+        grams: null,
+        calories: 420,
+        protein: 24,
+        carbs: 48,
+        fats: 12,
+        fiber: 14.5,
+        sodium: 0,
+        sugars: 6,
+        source: 'ai',
+      });
+    });
+
+    // Zero is a measured value; a missing one stays untracked.
+    expect(onAddFoodFavourite).toHaveBeenCalledWith(
+      expect.objectContaining({
+        fiber: 14.5,
+        sodium: 0,
+        saturatedFats: null,
+        sugars: 6,
+      })
+    );
+  });
+
   it('retains portion state through 179ms of close animation then resets at 180ms', () => {
     const food = { id: 'f-2', name: 'Salmon' } as FoodItem;
     const { result } = renderFoodFlow();
