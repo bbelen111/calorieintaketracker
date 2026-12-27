@@ -7,7 +7,13 @@ import {
   captureMealPhoto,
 } from '../../../../../services/cameraCapture';
 
-const CAMERA_ERROR_MESSAGES = {
+interface FoodSearchCameraViewfinderProps {
+  onCapture: (photo: File) => void;
+  onClose: () => void;
+  onUseSystemCamera: () => void;
+}
+
+const CAMERA_ERROR_MESSAGES: Record<string, string> = {
   [CAMERA_ERROR.PERMISSION]:
     'Camera access is off. Allow it for Energy Map in your device settings, then try again.',
   [CAMERA_ERROR.UNAVAILABLE]: 'No camera was found on this device.',
@@ -35,7 +41,7 @@ export const FoodSearchCameraViewfinder = ({
   onCapture,
   onClose,
   onUseSystemCamera,
-}) => {
+}: FoodSearchCameraViewfinderProps) => {
   const isPresent = useIsPresent();
   const {
     videoRef,
@@ -133,7 +139,7 @@ export const FoodSearchCameraViewfinder = ({
         >
           <AlertCircle size={22} className="text-accent-amber" />
           <p className="text-foreground text-[13px] leading-relaxed">
-            {CAMERA_ERROR_MESSAGES[errorReason] ??
+            {CAMERA_ERROR_MESSAGES[errorReason!] ??
               CAMERA_ERROR_MESSAGES[CAMERA_ERROR.UNKNOWN]}
           </p>
           <div className="flex flex-wrap justify-center gap-2">

@@ -11,6 +11,28 @@ import {
   FOOD_SOURCE_TYPES,
   resolveFoodSourceType,
 } from '../../../../../utils/food/foodTags';
+import type { KeyboardEvent, MouseEvent } from 'react';
+import type { FoodFavourite, MacroValues } from '../../../../../types/food.ts';
+import type { EntityId } from '../../../../../types/primitives.ts';
+
+type CardEvent = MouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>;
+
+interface FoodSearchFavouritesPanelProps {
+  sortedFavourites: FoodFavourite[];
+  hasFavourites: boolean;
+  handleFavouriteCardClick: (
+    favourite: FoodFavourite,
+    isManual: boolean,
+    event: CardEvent
+  ) => void;
+  handleFavouriteEdit: (favourite: FoodFavourite, event: CardEvent) => void;
+  onEditCustomFood?: (favourite: FoodFavourite, event: CardEvent) => void;
+  onEditRecipe?: (favourite: FoodFavourite, event: CardEvent) => void;
+  onDeleteFavourite?: (id: EntityId) => void;
+  onRequestDeleteFavourite?: (favourite: FoodFavourite) => void;
+  setPendingDeleteId?: (id: EntityId) => void;
+  openDeleteConfirm?: () => void;
+}
 
 export const FoodSearchFavouritesPanel = ({
   sortedFavourites,
@@ -23,7 +45,7 @@ export const FoodSearchFavouritesPanel = ({
   onRequestDeleteFavourite,
   setPendingDeleteId,
   openDeleteConfirm,
-}) => {
+}: FoodSearchFavouritesPanelProps) => {
   const { food: foodUnit, energy } = useUnits();
 
   if (!hasFavourites) {
@@ -57,7 +79,7 @@ export const FoodSearchFavouritesPanel = ({
                 ? foodUnit.format(favourite.grams, { space: false })
                 : null;
         // A custom food's row is its per-amount nutrition, not a logged portion.
-        const rowValue = (key) =>
+        const rowValue = (key: keyof MacroValues) =>
           isCustom && favourite.per100g
             ? foodUnit.perBasis(favourite.per100g[key])
             : favourite[key] || 0;

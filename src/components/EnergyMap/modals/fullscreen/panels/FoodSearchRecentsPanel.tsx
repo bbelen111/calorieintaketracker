@@ -13,11 +13,21 @@ import {
   searchRecentFoods,
   toRecentDisplayFood,
 } from '../../../../../utils/food/recentFoods';
+import type { Easing } from 'framer-motion';
+import type { FoodEntry } from '../../../../../types/food.ts';
+import type { RecentFood } from '../../../../../utils/food/recentFoods.ts';
 
-const STAGGER_EASE = [0.32, 0.72, 0, 1];
-const getRowDelay = (index) => Math.min(index * 0.018, 0.12);
+interface FoodSearchRecentsPanelProps {
+  searchQuery: string;
+  onSearchQueryChange: (query: string) => void;
+  onSelectRecent?: (entry: FoodEntry) => void;
+  prefersReducedMotion: boolean;
+}
 
-const describeLastLog = ({ mealType, dateKey }) =>
+const STAGGER_EASE: Easing = [0.32, 0.72, 0, 1];
+const getRowDelay = (index: number) => Math.min(index * 0.018, 0.12);
+
+const describeLastLog = ({ mealType, dateKey }: RecentFood) =>
   [getMealTypeById(mealType).label, formatRecentDayLabel(dateKey)]
     .filter(Boolean)
     .join(' · ');
@@ -27,7 +37,7 @@ export const FoodSearchRecentsPanel = ({
   onSearchQueryChange,
   onSelectRecent,
   prefersReducedMotion,
-}) => {
+}: FoodSearchRecentsPanelProps) => {
   const { food: foodUnit, energy } = useUnits();
   const nutritionData = useEnergyMapStore(
     (state) => state.userData?.nutritionData
@@ -134,7 +144,7 @@ export const FoodSearchRecentsPanel = ({
 
                     <div className="flex flex-col items-end gap-1 shrink-0">
                       <span className="text-muted text-[10px] font-medium whitespace-nowrap">
-                        {entry.grams > 0
+                        {entry.grams! > 0
                           ? `${foodUnit.format(entry.grams, { space: false })} · logged`
                           : 'logged'}
                       </span>

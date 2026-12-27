@@ -12,11 +12,12 @@ import {
   Percent,
 } from 'lucide-react';
 import { HERO_ACTION_METRICS } from '../../../constants/appearance/heroAction';
+import type { LucideIcon } from 'lucide-react';
 
 // Presentation only: the metric list and copy live in
 // `constants/appearance/heroAction.ts`. The pill reads the icon off the display
 // model's `iconKey`; Settings looks it up by metric key.
-export const HERO_ACTION_ICONS_BY_KEY = {
+export const HERO_ACTION_ICONS_BY_KEY: Record<string, LucideIcon> = {
   utensils: Utensils,
   beef: Beef,
   footprints: Footprints,
@@ -30,7 +31,7 @@ export const HERO_ACTION_ICONS_BY_KEY = {
   percent: Percent,
 };
 
-export const HERO_ACTION_ICON_KEY_BY_METRIC = {
+export const HERO_ACTION_ICON_KEY_BY_METRIC: Record<string, string> = {
   [HERO_ACTION_METRICS.CALORIES]: 'utensils',
   [HERO_ACTION_METRICS.CALORIES_LEFT]: 'utensils',
   [HERO_ACTION_METRICS.PROTEIN]: 'beef',

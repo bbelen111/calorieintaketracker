@@ -13,7 +13,7 @@ import {
   initializeNotifications,
   resetNotificationState,
 } from '../../../../services/notifications.ts';
-import { NotificationsSettingsSection } from './NotificationsSettingsSection.jsx';
+import { NotificationsSettingsSection } from './NotificationsSettingsSection.tsx';
 
 describe('NotificationsSettingsSection reliability banners', () => {
   beforeEach(async () => {

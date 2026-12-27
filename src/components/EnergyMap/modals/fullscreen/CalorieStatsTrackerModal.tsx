@@ -2,8 +2,13 @@ import React from 'react';
 import { ChartColumnBig } from 'lucide-react';
 import { ModalShell } from '../../common/ModalShell';
 import { FullscreenBackButton } from '../../common/FullscreenHeaderButtons';
+import type { ModalBaseProps } from '../../../../types/ui.ts';
 
-export const CalorieStatsTrackerModal = ({ isOpen, isClosing, onClose }) => {
+export const CalorieStatsTrackerModal = ({
+  isOpen,
+  isClosing,
+  onClose,
+}: ModalBaseProps) => {
   return (
     <ModalShell
       isOpen={isOpen}

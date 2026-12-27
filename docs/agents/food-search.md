@@ -8,14 +8,14 @@
 - `FoodFavouritesModal` was removed as redundant and should **not** be reintroduced.
 - `FoodSearchModal` is now a **5-mode surface**: local search, online search, favourites, recents, and AI chat (`viewMode` + `searchMode` state machine).
 - `FoodSearchModal` now composes focused panel components from `modals/fullscreen/panels/`:
-  - `FoodSearchChatPanel.jsx`
-  - `FoodSearchCameraViewfinder.jsx` (see `docs/agents/ai-parsing.md`)
-  - `FoodSearchFilterControls.jsx`
-  - `FoodSearchMealPreviewPanel.jsx`
-  - `FoodSearchResultsPanel.jsx`
-  - `FoodSearchFavouritesPanel.jsx`
-  - `FoodSearchRecentsPanel.jsx` (see "Food Search Recents")
-  - `FoodSearchEntryCard.jsx` — renders one finalized chat entry card (primary badge + disclosure chip labels) from `buildFinalizedEntryCardState()` in `utils/food/aiFinalizedEntryState.ts` The card's category tag comes from the shared `resolveAiEntryCategory(entry, lookupMeta)` in `utils/food/aiCategory.ts` - the same resolver the modal logs with (model food-type category -> matched food's category -> dominant macro; the model's `custom`/`manual` are ignored because they describe provenance, not the food). It returns `null` when nothing is known and the card then shows **no** category tag; never hard-code a `'custom'` fallback for the tag (an omelette used to be labelled "Custom"). Micronutrients render on the right of that tag row (`Fiber / Sodium / Sat. Fat / Sugars`, Tracker colours); the other Food Search item cards (results, favourites, meal preview) deliberately show none.
+  - `FoodSearchChatPanel.tsx`
+  - `FoodSearchCameraViewfinder.tsx` (see `docs/agents/ai-parsing.md`)
+  - `FoodSearchFilterControls.tsx`
+  - `FoodSearchMealPreviewPanel.tsx`
+  - `FoodSearchResultsPanel.tsx`
+  - `FoodSearchFavouritesPanel.tsx`
+  - `FoodSearchRecentsPanel.tsx` (see "Food Search Recents")
+  - `FoodSearchEntryCard.tsx` — renders one finalized chat entry card (primary badge + disclosure chip labels) from `buildFinalizedEntryCardState()` in `utils/food/aiFinalizedEntryState.ts` The card's category tag comes from the shared `resolveAiEntryCategory(entry, lookupMeta)` in `utils/food/aiCategory.ts` - the same resolver the modal logs with (model food-type category -> matched food's category -> dominant macro; the model's `custom`/`manual` are ignored because they describe provenance, not the food). It returns `null` when nothing is known and the card then shows **no** category tag; never hard-code a `'custom'` fallback for the tag (an omelette used to be labelled "Custom"). Micronutrients render on the right of that tag row (`Fiber / Sodium / Sat. Fat / Sugars`, Tracker colours); the other Food Search item cards (results, favourites, meal preview) deliberately show none.
   Keep panel responsibilities isolated and avoid moving large inline JSX blocks back into `FoodSearchModal`.
 - The **RAG chat request flow is decoupled from the modal**: `FoodSearchModal` calls `runRagChatPipeline(...)` in `services/ragChatPipeline.ts` (with injected OpenRouter `modules` + `telemetry`). The modal owns only the chat state machine, stage pill, abort controller, and assistant-bubble entry rendering. Do not re-inline extraction/retrieval/verification/presentation steps into the modal.
 - **Food Portion modal (`modals/pickers/FoodPortionModal.tsx`):**
@@ -102,7 +102,7 @@ FoodSearchModal (chat state machine, stage pill, abort controller, entry renderi
   -> pipeline returns { result, lookupContext, schemaVersion, extractionSchemaVersion, presentationSkipped, mode }
   -> final lookup-context reconciliation for any branch that produced entries without pre-resolved context
   -> assistant entries hydrated via mergeEntriesWithLookupContext(messagesId-keyed stable keys)
-  -> entry cards finalized via buildFinalizedEntryCardState(...) in utils/food/aiFinalizedEntryState.ts, rendered by FoodSearchEntryCard.jsx
+  -> entry cards finalized via buildFinalizedEntryCardState(...) in utils/food/aiFinalizedEntryState.ts, rendered by FoodSearchEntryCard.tsx
      (verificationFallbackUsed resolves to AI estimate, never Verified match)
   -> provenance-first rendering in FoodSearchChatPanel (Verified Database / Reused / Web Estimate / AI Estimate)
   -> reason-coded trace diagnostics + recovery hints (canonical registry services/foodLookupReasons.ts; re-exported by services/foodLookupContext.ts)

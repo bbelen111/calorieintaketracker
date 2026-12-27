@@ -45,6 +45,67 @@ import {
   formatPanelDate,
   getOldDataWarning,
 } from '../../../../utils/visuals/trackerHelpers';
+import type { CSSProperties, ReactNode } from 'react';
+import type { LucideIcon } from 'lucide-react';
+import type {
+  HeroSlot,
+  HeroSlots,
+} from '../../../../constants/appearance/heroAction.ts';
+import type {
+  BodyFatEntry,
+  WeightEntry,
+} from '../../../../types/measurements.ts';
+import type { GoalKey } from '../../../../types/phases.ts';
+import type { UserData } from '../../../../types/userData.ts';
+import type { UnitFormatter } from '../../../../utils/units/unitFormatter.ts';
+import type {
+  BinarySwitchComponent,
+  SettingsFieldChange,
+} from './settingsTypes.ts';
+
+type HintField =
+  | 'hasSeenSwipeHint'
+  | 'hasSeenMacroHint'
+  | 'hasSeenPinHint'
+  | 'hasSeenTypePinHint';
+
+interface LiveHeroInput {
+  userData?: UserData;
+  weightEntries?: WeightEntry[];
+  bodyFatEntries?: BodyFatEntry[];
+  bodyFatTrackingEnabled?: boolean;
+  calorieTargetCalories?: number | null;
+  heroSlots: HeroSlots;
+}
+
+interface HomeLayoutSettingsSectionProps extends Omit<
+  LiveHeroInput,
+  'heroSlots'
+> {
+  onFieldChange?: SettingsFieldChange;
+  onOpenSlotPicker?: (slot: HeroSlot) => void;
+  BinarySwitch: BinarySwitchComponent;
+}
+
+interface MetricChoiceCardProps {
+  icon?: LucideIcon;
+  label: string;
+  description: string;
+  active: boolean;
+  unavailable: boolean;
+  unavailableReason?: string;
+  statusBadge: string | null;
+  showSwapIcon?: boolean;
+  onClick: () => void;
+}
+
+interface HeroMetricPickerPageProps {
+  activeSlot: HeroSlot;
+  userData?: UserData;
+  bodyFatTrackingEnabled?: boolean;
+  onSelectSlot?: (slot: HeroSlot) => void;
+  onFieldChange?: SettingsFieldChange;
+}
 
 const HERO_SLOT_META = [
   {
@@ -67,7 +128,7 @@ const HERO_SLOT_META = [
 const PREVIEW_SLOT_OUTLINE_CLASS =
   'outline-2 outline-dashed outline-offset-2 outline-accent-blue/75';
 
-const HINT_FIELDS = [
+const HINT_FIELDS: HintField[] = [
   'hasSeenSwipeHint',
   'hasSeenMacroHint',
   'hasSeenPinHint',
@@ -78,23 +139,23 @@ const OPTION_BY_KEY = Object.fromEntries(
   HERO_ACTION_OPTIONS.map((option) => [option.key, option])
 );
 
-const toDateKey = (value) => {
+const toDateKey = (value: unknown) => {
   if (value == null) return null;
   const normalized = String(value).trim();
   return /^\d{4}-\d{2}-\d{2}$/.test(normalized) ? normalized : null;
 };
 
 // Why a metric can't be picked right now (its tracking switch is off).
-const UNAVAILABLE_REASON_BY_METRIC = {
+const UNAVAILABLE_REASON_BY_METRIC: Record<string, string> = {
   [HERO_ACTION_METRICS.BODY_FAT]: 'Body fat tracking is off',
   [HERO_ACTION_METRICS.RESTING_HR]: 'Heart rate tracking is off',
 };
 
 // Energy metrics are named for the unit: "Energy" in kJ mode.
-const metricLabel = (label, energy) =>
+const metricLabel = (label: string, energy: UnitFormatter['energy']) =>
   energy.isKj ? label?.replace(/^Calories/, energy.noun) : label;
 
-const SettingLabel = ({ children }) => (
+const SettingLabel = ({ children }: { children: ReactNode }) => (
   <label className="text-foreground/80 text-sm block mb-2">{children}</label>
 );
 
@@ -105,7 +166,7 @@ const useLiveHeroModels = ({
   bodyFatTrackingEnabled,
   calorieTargetCalories,
   heroSlots,
-}) => {
+}: LiveHeroInput) => {
   const store = useEnergyMapStore(
     (state) => ({
       trainingCalories: state.trainingCalories,
@@ -257,7 +318,7 @@ const useLiveHeroModels = ({
   const resolvedCalorieTarget = Number.isFinite(Number(calorieTargetCalories))
     ? Math.round(Number(calorieTargetCalories))
     : Number.isFinite(Number(todayTargetCalculation?.targetCalories))
-      ? Math.round(Number(todayTargetCalculation.targetCalories))
+      ? Math.round(Number(todayTargetCalculation!.targetCalories))
       : null;
 
   const todayIntakeCalories = Math.round(
@@ -319,7 +380,7 @@ export const HomeLayoutSettingsSection = ({
   onFieldChange,
   onOpenSlotPicker,
   BinarySwitch,
-}) => {
+}: HomeLayoutSettingsSectionProps) => {
   const units = useUnits();
   const phasePromptEnabled = userData?.homePhasePromptEnabled !== false;
   const resolvedBodyFatEnabled = bodyFatTrackingEnabled !== false;
@@ -345,12 +406,13 @@ export const HomeLayoutSettingsSection = ({
   const heroStyleKey = normalizeHomeHeroStyleKey(userData?.homeHeroStyle);
   const isSurfaceNative = isSurfaceNativeHomeHeroStyle(heroStyleKey);
   const previewGoal =
-    GOAL_DEFINITIONS[userData?.selectedGoal] ?? GOAL_DEFINITIONS.maintenance;
+    GOAL_DEFINITIONS[userData?.selectedGoal as GoalKey] ??
+    GOAL_DEFINITIONS.maintenance;
   const { colorVar, inkVar } = resolveGoalCapTokenVars(previewGoal.color);
   const previewCapVars = {
     '--hero-goal-rgb': `var(${colorVar})`,
     '--hero-goal-ink': `var(${inkVar})`,
-  };
+  } as CSSProperties;
   const previewCalories =
     calorieTargetCalories != null &&
     Number.isFinite(Number(calorieTargetCalories))
@@ -605,7 +667,7 @@ const MetricChoiceCard = ({
   statusBadge,
   showSwapIcon = false,
   onClick,
-}) => (
+}: MetricChoiceCardProps) => (
   <button
     type="button"
     aria-pressed={active}
@@ -663,7 +725,7 @@ export const HeroMetricPickerPage = ({
   bodyFatTrackingEnabled,
   onSelectSlot,
   onFieldChange,
-}) => {
+}: HeroMetricPickerPageProps) => {
   const availability = {
     ...getHeroAvailability(userData),
     bodyFatTrackingEnabled: bodyFatTrackingEnabled !== false,

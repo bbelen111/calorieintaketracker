@@ -25,7 +25,7 @@ Three-surface design that keeps personal tracking reminders 100% on-device while
   - `services/notificationBridge.ts` dynamically imports both Capacitor plugins (`vite.config.js` keeps them out of `chunk-capacitor`).
   - `services/notifications.ts` (module singleton + `useNotificationState()`) owns permission state, channel creation, idempotent diff-and-reconcile scheduling, in-app inbox persistence/mutations, live foreground banner state, test notifications, and cold-start tap buffering.
   - `hooks/useNotifications.ts` (mounted once in `EnergyMapCalculator.jsx`) reconciles on hydration, debounced store updates, 60s foreground ticks, `visibilitychange`, `appStateChange` (harvesting delivered alerts), and live HR sensor transitions, routing notification taps to the target screen/modal.
-  - Settings page: `NotificationsSettingsSection.jsx` inside `SettingsModal.jsx` exposes Delivery toggles (`In-app notifications`, `Show live banners`, `Device alerts`), Quiet hours, all tracking rules, remote push opt-in, and test notifications, reusing `TimePickerModal` for all time chips.
+  - Settings page: `NotificationsSettingsSection.tsx` inside `SettingsModal.jsx` exposes Delivery toggles (`In-app notifications`, `Show live banners`, `Device alerts`), Quiet hours, all tracking rules, remote push opt-in, and test notifications, reusing `TimePickerModal` for all time chips.
 
 ---
 

@@ -2,6 +2,53 @@ import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { SlidersHorizontal, X } from 'lucide-react';
 import { useUnits } from '../../../../../hooks/useUnits';
+import type { RefObject } from 'react';
+import type { FoodItem } from '../../../../../types/food.ts';
+import type {
+  FoodFilterOption,
+  FoodSortKey,
+  FoodSortOrder,
+} from '../../../../../utils/food/foodListing.ts';
+
+interface FoodSearchFilterControlsProps {
+  viewMode: string;
+  searchMode: string;
+  displayResults: FoodItem[];
+  visibleResultsCount?: number;
+  sortedFavourites: unknown[];
+  favouritesSearchQuery: string;
+  resolvedFavourites: unknown[];
+  isSearching: boolean;
+  isLocalSearching: boolean;
+  resolvedCachedFoods: FoodItem[];
+  favouritesDropdownRef: RefObject<HTMLDivElement>;
+  dropdownRef: RefObject<HTMLDivElement>;
+  isFavouritesFilterOpen: boolean;
+  setIsFavouritesFilterOpen: (isOpen: boolean) => void;
+  hasActiveFavouritesFilters: boolean;
+  clearFavouritesFilters: () => void;
+  favouritesSortBy: FoodSortKey;
+  setFavouritesSortBy: (sortBy: FoodSortKey) => void;
+  favouritesSortOrder: FoodSortOrder;
+  setFavouritesSortOrder: (sortOrder: FoodSortOrder) => void;
+  getFavouritesSortLabel: () => string;
+  isFilterOpen: boolean;
+  setIsFilterOpen: (isOpen: boolean) => void;
+  hasActiveFilters: boolean;
+  clearFilters: () => void;
+  selectedCategory: string | null;
+  setSelectedCategory: (category: string | null) => void;
+  selectedSubcategory: string | null;
+  setSelectedSubcategory: (subcategory: string | null) => void;
+  categoryOptions: Record<string, FoodFilterOption>;
+  availableSubcategories: string[];
+  sortBy: FoodSortKey;
+  setSortBy: (sortBy: FoodSortKey) => void;
+  sortOrder: FoodSortOrder;
+  setSortOrder: (sortOrder: FoodSortOrder) => void;
+  getFilterActiveClass: (color: string) => string;
+  getSortLabel: () => string;
+}
 
 export const FoodSearchFilterControls = ({
   viewMode,
@@ -41,7 +88,7 @@ export const FoodSearchFilterControls = ({
   setSortOrder,
   getFilterActiveClass,
   getSortLabel,
-}) => {
+}: FoodSearchFilterControlsProps) => {
   const { energy } = useUnits();
 
   if (viewMode === 'chat') {
@@ -137,7 +184,9 @@ export const FoodSearchFilterControls = ({
                       ].map((option) => (
                         <button
                           key={option.value}
-                          onClick={() => setFavouritesSortBy(option.value)}
+                          onClick={() =>
+                            setFavouritesSortBy(option.value as FoodSortKey)
+                          }
                           className={`w-full px-3 py-2 rounded-lg text-left text-sm font-medium transition-all ${
                             favouritesSortBy === option.value
                               ? 'bg-accent-emerald text-primary-foreground'
@@ -322,7 +371,7 @@ export const FoodSearchFilterControls = ({
                       ].map((option) => (
                         <button
                           key={option.value}
-                          onClick={() => setSortBy(option.value)}
+                          onClick={() => setSortBy(option.value as FoodSortKey)}
                           className={`w-full px-3 py-2 rounded-lg text-left text-sm font-medium transition-all ${
                             sortBy === option.value
                               ? 'bg-accent-emerald text-primary-foreground'
