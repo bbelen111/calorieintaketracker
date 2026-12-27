@@ -17,6 +17,7 @@ import {
   hasTrendData,
   getGoalAlignedTextClass,
 } from '../calculations/goalAlignment';
+import { getDateKeyDayDifference, getTodayDateKey } from '../data/dateKeys';
 import { METRIC_UNITS } from '../units/unitFormatter';
 import {
   getGoalDirectionThreshold,
@@ -53,7 +54,6 @@ export const OLD_DATA_WARNING_SEVERITY = Object.freeze({
   WARNING: 'warning',
   CRITICAL: 'critical',
 });
-const MS_PER_DAY = 1000 * 60 * 60 * 24;
 
 // Goal rate bands (verdicts, "Goal:" labels, the trend info sheets) all come
 // from the goal table via `getGoalRateBand`, the same bands the trend colours
@@ -268,6 +268,7 @@ const PANEL_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
   day: 'numeric',
   month: 'short',
   year: 'numeric',
+  timeZone: 'UTC',
 });
 
 /**
@@ -291,37 +292,25 @@ export const formatSnapshotDate = (dateStr: string): string => {
   const date = new Date(dateStr + 'T00:00:00Z');
   if (Number.isNaN(date.getTime())) return '';
   const currentYear = new Date().getFullYear();
-  const year = date.getFullYear();
+  const year = date.getUTCFullYear();
   const base = date.toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
+    timeZone: 'UTC',
   });
   return year === currentYear ? base : `${base}, ${year}`;
 };
 
 /**
- * How many full days ago was `dateKey` (YYYY-MM-DD)?
+ * How many calendar days ago was `dateKey` (YYYY-MM-DD), from the user's local
+ * today?
  * Returns `null` for invalid / missing input.
  */
 export const getDataAgeInDays = (
   dateKey: string | null | undefined
 ): number | null => {
-  if (!dateKey) return null;
-  const entryDate = new Date(`${dateKey}T00:00:00Z`);
-  if (Number.isNaN(entryDate.getTime())) return null;
-
-  const now = new Date();
-  const utcToday = Date.UTC(
-    now.getUTCFullYear(),
-    now.getUTCMonth(),
-    now.getUTCDate()
-  );
-  const utcEntry = Date.UTC(
-    entryDate.getUTCFullYear(),
-    entryDate.getUTCMonth(),
-    entryDate.getUTCDate()
-  );
-  return Math.max(0, Math.floor((utcToday - utcEntry) / MS_PER_DAY));
+  const ageDays = getDateKeyDayDifference(dateKey, getTodayDateKey());
+  return ageDays === null ? null : Math.max(0, ageDays);
 };
 
 /**

@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { goals } from '../constants/goals/goals';
 import { estimateRequiredDailyEnergyDelta } from '../utils/calculations/phaseTargetPlanning';
-import { formatDateKeyUtc, getTodayDateKey } from '../utils/data/dateKeys';
+import { formatDateKeyLocal, getTodayDateKey } from '../utils/data/dateKeys';
 import { MAX_WEIGHT_KG, MIN_WEIGHT_KG } from '../utils/measurements/weight';
 import {
   createDefaultPhaseDraft,
@@ -240,7 +240,7 @@ export const usePhaseCreationController = ({
           name: template.defaultName,
           creationMode: template.creationMode === 'goal' ? 'goal' : 'target',
           startDate,
-          endDate: formatDateKeyUtc(endDate) as DateKey,
+          endDate: formatDateKeyLocal(endDate) as DateKey,
           goalType: template.goalType,
           targetWeight,
           targetBodyFat: '',

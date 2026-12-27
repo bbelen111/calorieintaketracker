@@ -12,7 +12,10 @@ import {
 } from 'lucide-react';
 import { goals } from '../../../constants/goals/goals';
 import { useUnits } from '../../../hooks/useUnits';
-import { calculatePhaseMetrics } from '../../../utils/phases/phases';
+import {
+  calculatePhaseMetrics,
+  getPhaseDayNumber,
+} from '../../../utils/phases/phases';
 import {
   buildDayLedgerCardSummary,
   DAY_LEDGER_BALANCE_META,
@@ -104,6 +107,7 @@ const LONG_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
   month: 'short',
   day: 'numeric',
   year: 'numeric',
+  timeZone: 'UTC',
 });
 
 const formatDate = (dateStr: string | null) => {
@@ -117,16 +121,6 @@ const calculatePhaseDays = (startDate: string, endDate: string | null) => {
   const end = endDate ? new Date(endDate + 'T00:00:00Z') : new Date();
   const diffTime = Math.abs(
     (end as unknown as number) - (start as unknown as number)
-  );
-  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-  return diffDays;
-};
-
-const calculateCurrentDay = (startDate: string) => {
-  const start = new Date(startDate + 'T00:00:00Z');
-  const now = new Date();
-  const diffTime = Math.abs(
-    (now as unknown as number) - (start as unknown as number)
   );
   const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
   return diffDays;
@@ -148,7 +142,7 @@ const PhaseCard = memo(function PhaseCard({
   const totalDays = phase.endDate
     ? calculatePhaseDays(phase.startDate, phase.endDate)
     : null;
-  const currentDay = calculateCurrentDay(phase.startDate);
+  const currentDay = getPhaseDayNumber(phase.startDate);
 
   const weightChange = phase.metrics?.weightChange || 0;
   const weightChangeDisplay =

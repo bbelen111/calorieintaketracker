@@ -1,5 +1,9 @@
 import { MEAL_TYPE_ORDER } from '../../constants/meal/mealTypes.ts';
-import { formatDateKeyUtc } from '../data/dateKeys.ts';
+import {
+  formatDateKeyUtc,
+  getDateKeyDayDifference,
+  getTodayDateKey,
+} from '../data/dateKeys.ts';
 import {
   getRestingHrSeries,
   resolveRestingHrTrendFamily,
@@ -179,6 +183,15 @@ export const getNutritionTotalsForDate = (
 };
 
 /**
+ * Which day of the phase today is: 1 on the start date. Counts calendar dates
+ * from the user's local today, so it changes at local midnight.
+ */
+export const getPhaseDayNumber = (
+  startDate: string | null | undefined
+): number =>
+  Math.max(1, (getDateKeyDayDifference(startDate, getTodayDateKey()) ?? 0) + 1);
+
+/**
  * Calculate comprehensive metrics for a phase based on daily logs and weight entries
  * NOTE: Uses reference-based system - logs store weightRef/nutritionRef, not raw data
  */
@@ -209,7 +222,7 @@ export const calculatePhaseMetrics = (
     };
   }
 
-  const todayKey = phase.endDate ? null : formatDateKeyUtc(new Date());
+  const todayKey = phase.endDate ? null : getTodayDateKey();
   const cached = phaseMetricsCache.get(phase);
   if (
     cached &&
@@ -280,14 +293,11 @@ export const calculatePhaseMetrics = (
   const avgSteps = 0;
 
   // Calculate total days (from start date to end date or today)
-  const startDate = new Date(phase.startDate + 'T00:00:00Z');
-  const endDate = phase.endDate
-    ? new Date(phase.endDate + 'T00:00:00Z')
-    : new Date();
-  const diffTime = Math.abs(
-    (endDate as unknown as number) - (startDate as unknown as number)
+  const daySpan = getDateKeyDayDifference(
+    phase.startDate,
+    phase.endDate || todayKey
   );
-  const totalDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1; // +1 to include start day
+  const totalDays = daySpan === null ? 0 : Math.abs(daySpan) + 1; // +1 to include start day
 
   // Calculate completion rate
   const completionRate =
@@ -420,7 +430,7 @@ export const getPhaseCalendarData = (
     return [];
   }
 
-  const todayKey = phase.endDate ? null : formatDateKeyUtc(new Date());
+  const todayKey = phase.endDate ? null : getTodayDateKey();
   const cached = phaseCalendarCache.get(phase);
   if (
     cached &&
@@ -430,10 +440,10 @@ export const getPhaseCalendarData = (
     return cached.result;
   }
 
+  // UTC-midnight dates stepped and read in UTC: local getters would name the
+  // previous day behind UTC and repeat a day when the clocks change.
   const startDate = new Date(phase.startDate + 'T00:00:00Z');
-  const endDate = phase.endDate
-    ? new Date(phase.endDate + 'T00:00:00Z')
-    : new Date();
+  const endDate = new Date((phase.endDate || todayKey) + 'T00:00:00Z');
 
   const calendar: PhaseCalendarDay[] = [];
   const currentDate = new Date(startDate);
@@ -467,13 +477,13 @@ export const getPhaseCalendarData = (
 
     calendar.push({
       date: dateStr,
-      dayOfWeek: currentDate.getDay(),
-      dayOfMonth: currentDate.getDate(),
+      dayOfWeek: currentDate.getUTCDay(),
+      dayOfMonth: currentDate.getUTCDate(),
       status,
       log,
     });
 
-    currentDate.setDate(currentDate.getDate() + 1);
+    currentDate.setUTCDate(currentDate.getUTCDate() + 1);
   }
 
   phaseCalendarCache.set(phase, {

@@ -15,6 +15,7 @@ import {
   calculatePhaseMetrics,
   getNutritionTotalsForDate,
   getPhaseCalendarData,
+  getPhaseDayNumber,
   getRecentDailyLogs,
 } from '../../../utils/phases/phases';
 import { shallow } from 'zustand/shallow';
@@ -59,11 +60,13 @@ const LONG_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
   month: 'short',
   day: 'numeric',
   year: 'numeric',
+  timeZone: 'UTC',
 });
 
 const SHORT_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
   month: 'short',
   day: 'numeric',
+  timeZone: 'UTC',
 });
 
 const formatDate = (dateStr: string | null) => {
@@ -374,16 +377,7 @@ export const PhaseDetailScreen = memo(function PhaseDetailScreen({
     [onAddLog, onEditLog]
   );
 
-  const currentDay = useMemo(() => {
-    if (!phase.startDate) return 1;
-    const start = new Date(phase.startDate + 'T00:00:00Z');
-    const now = new Date();
-    const diffTime = Math.abs(
-      (now as unknown as number) - (start as unknown as number)
-    );
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    return diffDays;
-  }, [phase.startDate]);
+  const currentDay = getPhaseDayNumber(phase.startDate);
 
   const weightChangeDisplay =
     metrics.weightChange === 0
