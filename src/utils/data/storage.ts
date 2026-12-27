@@ -226,7 +226,6 @@ interface ShardDiff {
 const PROFILE_KEY = 'energyMapData_profile'; // Settings, preferences, small lists
 const LAST_SELECTED_CARDIO_TYPE_KEY = 'energyMapLastSelectedCardioType';
 
-const SELECTED_DAY_KEY = 'energyMapSelectedDay';
 const MAX_CACHED_FOODS = 500;
 
 const HISTORY_FIELDS: string[] = [
@@ -1669,24 +1668,6 @@ export const replaceEnergyMapData = async ({
   } catch (error) {
     console.warn('Failed to replace energy map data', error);
     return null;
-  }
-};
-
-export const loadSelectedDay = async (): Promise<DayType> => {
-  try {
-    const { value } = await Preferences.get({ key: SELECTED_DAY_KEY });
-    return value === 'rest' ? 'rest' : 'training';
-  } catch (error) {
-    console.warn('Failed to load selected day from storage', error);
-    return 'training';
-  }
-};
-
-export const saveSelectedDay = async (day: DayType): Promise<void> => {
-  try {
-    await Preferences.set({ key: SELECTED_DAY_KEY, value: day });
-  } catch (error) {
-    console.warn('Failed to save selected day to storage', error);
   }
 };
 

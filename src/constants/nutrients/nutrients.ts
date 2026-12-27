@@ -60,14 +60,6 @@ export const NUTRIENT_KEYS: NutrientKey[] = [
   'sugars',
 ];
 
-export const NUTRIENT_UNIT: Readonly<Record<NutrientKey, string>> =
-  Object.freeze({
-    fiber: 'g',
-    sodium: 'mg',
-    saturatedFats: 'g',
-    sugars: 'g',
-  });
-
 export const NUTRIENT_DECIMALS: Readonly<Record<NutrientKey, number>> =
   Object.freeze({
     fiber: 1,

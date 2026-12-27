@@ -13,6 +13,7 @@ import {
   runRagChatPipeline,
   shouldSkipPresentationPass,
 } from '../../src/services/ragChatPipeline.ts';
+import { assertRagTimingInvariants } from '../../src/services/ragBudget.ts';
 import type { ChatMessage } from '../../src/services/ragChatPipeline.ts';
 import type {
   AiChatResult,
@@ -83,6 +84,10 @@ test('RAG_PIPELINE_LIMITS mirrors the centralized ragBudget constants', () => {
   assert.equal(RAG_PIPELINE_LIMITS.groundingBatchMaxNames, 10);
   assert.equal(RAG_PIPELINE_LIMITS.lookupConcurrency, 10);
   assert.equal(RAG_PIPELINE_LIMITS.timing.groundingBatchMs, 90000);
+});
+
+test('the grounding batch budget covers its worst case', () => {
+  assert.doesNotThrow(assertRagTimingInvariants);
 });
 
 test('buildStructuredChatHistory keeps sent user/assistant messages up to beforeMessageId', () => {

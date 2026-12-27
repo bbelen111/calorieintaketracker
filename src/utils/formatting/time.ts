@@ -35,17 +35,6 @@ export const formatDurationLabel = (value: unknown): string => {
   return `${minutes}m`;
 };
 
-export const splitDurationIntoParts = (value: unknown) => {
-  const normalized = normalizeDurationHours(value);
-  const totalMinutes = Math.round(normalized * 60);
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  return {
-    hours,
-    minutes,
-  };
-};
-
 const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_OF_DAY_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const MS_PER_MINUTE = 60 * 1000;

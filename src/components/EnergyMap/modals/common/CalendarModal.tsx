@@ -522,12 +522,6 @@ export const CalendarModal = ({
             if (isLedger) {
               if (selectedDate === focusedDate) {
                 onOpenDayDetail?.(focusedDate);
-              } else if (isActivity) {
-                if (previewDate === focusedDate) {
-                  onOpenActivityDay?.(focusedDate);
-                } else {
-                  setPreviewDate(focusedDate);
-                }
               } else {
                 onSelectDay?.(focusedDate);
               }
@@ -538,38 +532,14 @@ export const CalendarModal = ({
                   if (measurementMetric === 'heartRate') {
                     if (entry.restingHrMethod === 'manual') {
                       onEditMeasurement?.(entry.date);
-                    } else if (isActivity) {
-                      if (previewDate === focusedDate) {
-                        onOpenActivityDay?.(focusedDate);
-                      } else {
-                        setPreviewDate(focusedDate);
-                      }
                     } else {
                       onAddMeasurement?.(entry.date);
-                    }
-                  } else if (isActivity) {
-                    if (previewDate === focusedDate) {
-                      onOpenActivityDay?.(focusedDate);
-                    } else {
-                      setPreviewDate(focusedDate);
                     }
                   } else {
                     onEditMeasurement?.(entry);
                   }
-                } else if (isActivity) {
-                  if (previewDate === focusedDate) {
-                    onOpenActivityDay?.(focusedDate);
-                  } else {
-                    setPreviewDate(focusedDate);
-                  }
                 } else {
                   onAddMeasurement?.(focusedDate);
-                }
-              } else if (isActivity) {
-                if (previewDate === focusedDate) {
-                  onOpenActivityDay?.(focusedDate);
-                } else {
-                  setPreviewDate(focusedDate);
                 }
               } else {
                 setPreviewDate(focusedDate);

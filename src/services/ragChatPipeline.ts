@@ -85,8 +85,6 @@ interface PipelineModules {
     signal: AbortSignal | null | undefined,
     timeoutMs: number
   ) => Promise<GroundedEstimate>;
-  /** Passed by the chat, not read. */
-  OpenRouterError?: unknown;
 }
 
 export type PipelineTelemetry = Partial<

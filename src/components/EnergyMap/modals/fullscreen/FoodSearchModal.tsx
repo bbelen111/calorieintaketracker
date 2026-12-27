@@ -1804,18 +1804,7 @@ export const FoodSearchModal = ({
     if (favourite.foodId) {
       const dbFood = resolveFoodById(favourite.foodId);
       if (dbFood) {
-        return {
-          ...dbFood,
-          savedGrams: favourite.grams,
-          savedCalories: favourite.calories,
-          savedProtein: favourite.protein,
-          savedCarbs: favourite.carbs,
-          savedFats: favourite.fats,
-          savedFiber: favourite.fiber ?? null,
-          savedSodium: favourite.sodium ?? null,
-          savedSaturatedFats: favourite.saturatedFats ?? null,
-          savedSugars: favourite.sugars ?? null,
-        };
+        return dbFood;
       }
     }
 
@@ -1855,15 +1844,6 @@ export const FoodSearchModal = ({
             : null,
       },
       portions: favourite.portions || [],
-      savedGrams: favourite.grams,
-      savedCalories: favourite.calories,
-      savedProtein: favourite.protein,
-      savedCarbs: favourite.carbs,
-      savedFats: favourite.fats,
-      savedFiber: favourite.fiber ?? null,
-      savedSodium: favourite.sodium ?? null,
-      savedSaturatedFats: favourite.saturatedFats ?? null,
-      savedSugars: favourite.sugars ?? null,
     };
   };
 
@@ -2906,7 +2886,6 @@ export const FoodSearchModal = ({
             sendOpenRouterMessage,
             sendOpenRouterExtraction,
             sendOpenRouterPresentation,
-            OpenRouterError,
           },
           lookupOptions: {
             allowGroundingFallback: false,

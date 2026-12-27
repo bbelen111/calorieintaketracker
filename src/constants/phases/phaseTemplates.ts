@@ -7,7 +7,6 @@
  * the label, the plan and the tips' pace from drifting apart again.
  */
 
-import { formatDateKeyLocal } from '../../utils/data/dateKeys.ts';
 import type { GoalKey, PhaseCreationMode } from '../../types/phases.ts';
 
 export interface PhaseTemplate {
@@ -127,44 +126,3 @@ export const PHASE_TEMPLATES: PhaseTemplate[] = [
     ],
   },
 ];
-
-/**
- * Get template by ID
- */
-export const getTemplateById = (id: string): PhaseTemplate | undefined => {
-  return PHASE_TEMPLATES.find((t) => t.id === id);
-};
-
-/**
- * Apply template to phase creation form
- * Returns object with pre-filled form values
- */
-export const applyTemplate = (
-  template: PhaseTemplate | null | undefined,
-  currentWeight?: number | null
-) => {
-  if (!template) return {};
-
-  const today = new Date();
-  const startDate = formatDateKeyLocal(today);
-
-  const endDate = new Date(today);
-  endDate.setDate(endDate.getDate() + template.suggestedDuration);
-
-  let targetWeight = null;
-  if (currentWeight && template.targetWeightChange !== 0) {
-    targetWeight = currentWeight + template.targetWeightChange;
-    // Clamp to valid range
-    targetWeight = Math.max(30, Math.min(210, targetWeight));
-  }
-
-  return {
-    name: template.defaultName,
-    creationMode: template.creationMode === 'goal' ? 'goal' : 'target',
-    startDate,
-    endDate: formatDateKeyLocal(endDate),
-    goalType: template.goalType,
-    targetWeight,
-    targetBodyFat: null,
-  };
-};

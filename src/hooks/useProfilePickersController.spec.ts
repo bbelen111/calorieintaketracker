@@ -68,7 +68,7 @@ describe('useProfilePickersController', () => {
     vi.useRealTimers();
   });
 
-  it('uses derived idle state for age and height and saves explicit or draft values', () => {
+  it('uses derived idle state for age and height and saves the picked value', () => {
     const { result, rerender, onUserDataChange } = renderPickers();
 
     expect(result.current.controller.tempAge).toBe(30);
@@ -79,23 +79,19 @@ describe('useProfilePickersController', () => {
     expect(result.current.controller.tempAge).toBe(34);
     expect(result.current.controller.tempHeight).toBe(182);
 
-    // Open age picker and stage edit: stays isolated from external changes while open & closing
+    // The open picker keeps its starting value while external changes come in
     act(() => {
       result.current.controller.openAgeModal();
     });
-    act(() => {
-      result.current.controller.setTempAge(40);
-    });
     rerender({ userData: buildUserData({ age: 35, height: 182 }) });
-    expect(result.current.controller.tempAge).toBe(40);
+    expect(result.current.controller.tempAge).toBe(34);
 
-    // Save fallback to tempAge
     act(() => {
-      result.current.controller.handleAgeSave();
+      result.current.controller.handleAgeSave(40);
     });
     expect(onUserDataChange).toHaveBeenCalledWith('age', 40);
     expect(result.current.ageModal.isClosing).toBe(true);
-    expect(result.current.controller.tempAge).toBe(40);
+    expect(result.current.controller.tempAge).toBe(34);
 
     // After close settles, derives back to live userData
     act(() => {
@@ -103,12 +99,10 @@ describe('useProfilePickersController', () => {
     });
     expect(result.current.controller.tempAge).toBe(35);
 
-    // Explicit value overrides draft on save for height
     act(() => {
       result.current.controller.openHeightModal();
     });
     act(() => {
-      result.current.controller.setTempHeight(190);
       result.current.controller.handleHeightSave(188);
     });
     expect(onUserDataChange).toHaveBeenCalledWith('height', 188);

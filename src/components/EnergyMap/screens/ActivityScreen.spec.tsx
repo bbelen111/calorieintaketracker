@@ -34,7 +34,6 @@ const renderActivityScreen = (props = {}) =>
       healthConnectStatus={HealthConnectStatus.UNAVAILABLE}
       onOpenStepTracker={vi.fn()}
       onOpenStepsHub={vi.fn()}
-      onOpenCalorieMap={vi.fn()}
       onOpenWorkoutHub={vi.fn()}
       onOpenCardioHub={vi.fn()}
       onAddTrainingSession={vi.fn()}

@@ -3,13 +3,6 @@
  * from utils/calculations/heartRate.ts and the stored entries).
  */
 
-export const formatBpm = (value: unknown, fallback = '—'): string => {
-  const numeric = Number(value);
-  return Number.isFinite(numeric) && numeric > 0
-    ? `${Math.round(numeric)} bpm`
-    : fallback;
-};
-
 const RESTING_METHOD_LABELS: Record<string, string> = {
   device: 'watch',
   manual: 'manual',
@@ -61,13 +54,4 @@ export const formatElapsed = (totalSeconds: unknown): string => {
   const mm = String(minutes).padStart(hours ? 2 : 1, '0');
   const ss = String(remainder).padStart(2, '0');
   return hours ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`;
-};
-
-/** "12 min" / "1 h 05 min" for zone time. */
-export const formatZoneDuration = (totalSeconds: unknown): string => {
-  const minutes = Math.round((Number(totalSeconds) || 0) / 60);
-  if (minutes < 60) {
-    return `${minutes} min`;
-  }
-  return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min`;
 };

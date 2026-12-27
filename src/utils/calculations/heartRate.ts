@@ -33,7 +33,6 @@ import {
   DAILY_HEART_RATE_MIN_BPM,
   HEART_RATE_ZONES,
   MAX_HEART_RATE_MAX_BPM,
-  MAX_HEART_RATE_MIN_BPM,
   normalizeMaxHeartRate,
   normalizeSessionHeartRate,
   normalizeVo2Max,
@@ -1097,9 +1096,3 @@ export const parseHeartRateMeasurement = (
 
   return { bpm, contactDetected, energyExpendedKj, rrIntervalsMs };
 };
-
-/** Max-HR picker range, re-exported for UI convenience. */
-export const MAX_HEART_RATE_RANGE = Object.freeze({
-  min: MAX_HEART_RATE_MIN_BPM,
-  max: MAX_HEART_RATE_MAX_BPM,
-});

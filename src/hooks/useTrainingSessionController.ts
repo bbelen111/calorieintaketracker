@@ -37,7 +37,6 @@ type NextTrainingDraft =
 
 interface TrainingFormState {
   draft: TrainingDraft;
-  mode: 'session' | 'favourite';
   editingId: EntityId | null;
 }
 
@@ -103,7 +102,6 @@ export const useTrainingSessionController = ({
 
   const [sessionState, setSessionState] = useState<TrainingFormState>(() => ({
     draft: idleTrainingDraft,
-    mode: 'session',
     editingId: null,
   }));
   const [favouriteDraftState, setFavouriteDraftState] = useState<TrainingDraft>(
@@ -116,7 +114,6 @@ export const useTrainingSessionController = ({
     trainingFavouriteEditorModal.isClosing;
 
   const draft = isTrainingModalActive ? sessionState.draft : idleTrainingDraft;
-  const mode = isTrainingModalActive ? sessionState.mode : 'session';
   const editingId = isTrainingModalActive ? sessionState.editingId : null;
   const favouriteDraft = isFavouriteEditorActive
     ? favouriteDraftState
@@ -186,7 +183,6 @@ export const useTrainingSessionController = ({
           ),
           date: resolvedDate,
         },
-        mode: 'session',
         editingId: null,
       });
       trainingModal.open();
@@ -227,7 +223,6 @@ export const useTrainingSessionController = ({
 
       setSessionState({
         draft: nextDraft,
-        mode: 'session',
         editingId: sessionId,
       });
       trainingModal.open();
@@ -268,43 +263,32 @@ export const useTrainingSessionController = ({
   );
 
   const handleSave = useCallback(() => {
-    if (mode === 'session') {
-      const todayDate = getTodayDateKey();
-      const resolvedDate = normalizeDateKey(draft?.date) ?? todayDate;
-      if (resolvedDate > todayDate) {
-        return;
-      }
-
-      const sessionToSave = sanitizeTrainingSession({
-        ...draft,
-        date: resolvedDate,
-      });
-      if (!sessionToSave) {
-        return;
-      }
-
-      if (editingId != null) {
-        onUpdateTrainingSession(editingId, sessionToSave, draft.pendingDetails);
-      } else {
-        onAddTrainingSession(sessionToSave, draft.pendingDetails);
-      }
-
-      trainingModal.requestClose();
+    const todayDate = getTodayDateKey();
+    const resolvedDate = normalizeDateKey(draft?.date) ?? todayDate;
+    if (resolvedDate > todayDate) {
       return;
     }
 
-    if (draft.type) {
-      onUserDataChange('selectedTrainingType', draft.type);
+    const sessionToSave = sanitizeTrainingSession({
+      ...draft,
+      date: resolvedDate,
+    });
+    if (!sessionToSave) {
+      return;
     }
-    onUserDataChange('trainingDuration', getSessionActiveHours(draft));
+
+    if (editingId != null) {
+      onUpdateTrainingSession(editingId, sessionToSave, draft.pendingDetails);
+    } else {
+      onAddTrainingSession(sessionToSave, draft.pendingDetails);
+    }
+
     trainingModal.requestClose();
   }, [
     draft,
     editingId,
-    mode,
     onAddTrainingSession,
     onUpdateTrainingSession,
-    onUserDataChange,
     trainingModal,
   ]);
 
@@ -328,7 +312,6 @@ export const useTrainingSessionController = ({
     setSessionState((prev) => ({
       ...prev,
       editingId: null,
-      mode: 'session',
     }));
     trainingFavouritesModal.open();
   }, [trainingFavouritesModal]);
@@ -518,7 +501,6 @@ export const useTrainingSessionController = ({
         if (shouldOpenModal) {
           return {
             draft: nextDraft,
-            mode: 'session',
             editingId: null,
           };
         }
@@ -544,7 +526,6 @@ export const useTrainingSessionController = ({
   return {
     draft,
     favouriteDraft,
-    mode,
     editingId,
     showFavouritesButton,
     handleDraftChange,

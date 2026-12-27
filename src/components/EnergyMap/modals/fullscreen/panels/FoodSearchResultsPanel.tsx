@@ -36,8 +36,6 @@ interface FoodSearchResultsPanelProps {
   performOnlineSearch: (query: string) => void;
   prefersReducedMotion: boolean;
   onEditRecipe?: (food: FoodItem) => void;
-  /** Passed by both callers, not read. */
-  animatedFoodIds?: unknown;
 }
 
 const SKELETON_ROW_COUNT = 8;

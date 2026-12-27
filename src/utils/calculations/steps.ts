@@ -571,19 +571,6 @@ export const estimateWalkForSteps = (
   };
 };
 
-export const calculateCaloriesFromSteps = (
-  stepCount: number | null | undefined,
-  profile: StepProfile = {},
-  options: StepMetrics | null = {}
-): number => {
-  if (!stepCount || stepCount <= 0) {
-    return 0;
-  }
-
-  const details = getStepCaloriesDetails(stepCount, profile, options);
-  return details.calories;
-};
-
 export const getStepDetails = (
   stepRange: string | number | null | undefined,
   userData: StepProfile = {},

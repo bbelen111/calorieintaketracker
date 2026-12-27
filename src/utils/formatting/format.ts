@@ -13,5 +13,3 @@ export function formatOne(v: unknown): unknown {
   // Otherwise show one decimal place (e.g. 12.5)
   return v.toFixed(1);
 }
-
-export default formatOne;

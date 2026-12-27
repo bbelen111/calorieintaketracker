@@ -89,7 +89,6 @@ describe('useTrainingSessionController', () => {
     });
 
     expect(result.current.trainingModal.isOpen).toBe(true);
-    expect(result.current.controller.mode).toBe('session');
     expect(result.current.controller.editingId).toBe(null);
     expect(result.current.controller.showFavouritesButton).toBe(true);
     expect(result.current.controller.draft.type).toBe('trainingtype_2');
@@ -634,7 +633,6 @@ describe('useTrainingSessionController', () => {
       result.current.controller.applyLiveRecording(summary);
     });
     expect(result.current.trainingModal.isOpen).toBe(true);
-    expect(result.current.controller.mode).toBe('session');
     expect(result.current.controller.editingId).toBe(null);
     expect(result.current.controller.draft.type).toBe('trainingtype_1');
     expect(result.current.controller.draft.startTime).toBe('07:10');
@@ -771,7 +769,6 @@ describe('useTrainingSessionController', () => {
     });
     expect(result.current.trainingModal.isOpen).toBe(false);
     expect(result.current.trainingModal.isClosing).toBe(false);
-    expect(result.current.controller.mode).toBe('session');
     expect(result.current.controller.editingId).toBe(null);
     expect(result.current.controller.draft.type).toBe('trainingtype_2');
     expect(result.current.controller.draft.activeDurationSeconds).toBe(3600);

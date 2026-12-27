@@ -320,16 +320,6 @@ export const createSparklinePoints = (
   };
 };
 
-export const getTotalWeightChange = (entries: unknown): number => {
-  const sorted = sortWeightEntries(entries);
-  if (sorted.length < 2) {
-    return 0;
-  }
-  const first = sorted[0];
-  const last = sorted[sorted.length - 1];
-  return last.weight - first.weight;
-};
-
 // ---------------------------------------------------------------------------
 // Entry deltas (tracker selection-card detail)
 // ---------------------------------------------------------------------------

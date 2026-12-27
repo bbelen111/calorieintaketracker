@@ -115,13 +115,11 @@ export const useProfilePickersController = ({
   }, [openAgeSheet, userData.age]);
 
   const handleAgeSave = useCallback(
-    (value?: number | null) => {
-      // Accept value from picker or fallback to temp state
-      const age = value ?? tempAge;
+    (age: number) => {
       onUserDataChange('age', age);
       closeAgeSheet();
     },
-    [closeAgeSheet, onUserDataChange, tempAge]
+    [closeAgeSheet, onUserDataChange]
   );
 
   const openHeightModal = useCallback(() => {
@@ -130,13 +128,11 @@ export const useProfilePickersController = ({
   }, [openHeightSheet, userData.height]);
 
   const handleHeightSave = useCallback(
-    (value?: number | null) => {
-      // Accept value from picker or fallback to temp state
-      const height = value ?? tempHeight;
+    (height: number) => {
       onUserDataChange('height', height);
       closeHeightSheet();
     },
-    [closeHeightSheet, onUserDataChange, tempHeight]
+    [closeHeightSheet, onUserDataChange]
   );
 
   const openEpocWindowPickerModal = useCallback(() => {
@@ -229,11 +225,9 @@ export const useProfilePickersController = ({
 
   return {
     tempAge,
-    setTempAge: setAgeDraft,
     openAgeModal,
     handleAgeSave,
     tempHeight,
-    setTempHeight: setHeightDraft,
     openHeightModal,
     handleHeightSave,
     tempEpocWindowValue,

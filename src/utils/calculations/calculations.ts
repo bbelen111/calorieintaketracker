@@ -167,9 +167,6 @@ export type TrainingPricing =
   | Priced<'intensity', TrainingInputs>
   | Priced<null>;
 export type SessionPricing = CardioPricing | TrainingPricing;
-export type CardioTier = NonNullable<CardioPricing['tier']>;
-export type TrainingTier = NonNullable<TrainingPricing['tier']>;
-
 interface TrainingHeartRateEffort extends TrainingHeartRateInputs {
   multiplier: number;
 }
@@ -395,28 +392,6 @@ export const calculateTefFromMacros = ({
     carbsGrams,
     fatsGrams,
   }).totalCalories;
-
-export const calculateTargetTef = ({
-  targetCalories,
-  weightKg,
-}: {
-  targetCalories: unknown;
-  weightKg?: unknown;
-}): number => {
-  const macroTargets = resolveTargetMacroDetails({ targetCalories, weightKg });
-  return calculateTefFromMacros(macroTargets);
-};
-
-export const calculateDynamicTef = ({
-  totals,
-}: {
-  totals?: NutritionTotalsInput | null;
-}): number =>
-  calculateTefFromMacros({
-    proteinGrams: totals?.proteinGrams ?? totals?.protein ?? 0,
-    carbsGrams: totals?.carbsGrams ?? totals?.carbs ?? 0,
-    fatsGrams: totals?.fatsGrams ?? totals?.fats ?? 0,
-  });
 
 const resolveSmartTef = ({
   tefContext,
@@ -1380,9 +1355,6 @@ export const calculateCalorieBreakdown = ({
     bmrDetails,
   };
 };
-
-export const calculateTDEE = (options: BreakdownOptions): number =>
-  calculateCalorieBreakdown(options).total;
 
 export { isGoalKey };
 

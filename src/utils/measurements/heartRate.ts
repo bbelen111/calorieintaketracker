@@ -125,17 +125,6 @@ export const sortHeartRateEntries = (entries: unknown): HeartRateEntry[] => {
   );
 };
 
-export const getHeartRateEntryForDate = (
-  entries: HeartRateEntry[] | null | undefined,
-  dateKey: unknown
-): HeartRateEntry | null => {
-  const normalized = normalizeDateKey(dateKey);
-  if (!normalized || !Array.isArray(entries)) {
-    return null;
-  }
-  return entries.find((entry) => entry?.date === normalized) ?? null;
-};
-
 /** 'measured' (device + manual) vs 'estimated' — the two never share a trend. */
 export const getRestingHrMethodFamily = (
   method: string | null | undefined

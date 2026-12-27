@@ -7,8 +7,6 @@ import type { ModalBaseProps } from '../../../../types/ui.ts';
 import type { UnitFormatter } from '../../../../utils/units/unitFormatter.ts';
 
 interface TemplatePickerModalProps extends ModalBaseProps {
-  /** Passed by the phase layer, not read. */
-  selectedMode?: PhaseTemplate['creationMode'];
   onSelectTemplate: (template: PhaseTemplate) => void;
 }
 

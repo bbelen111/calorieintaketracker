@@ -17,7 +17,6 @@ Food search now reads from `src/constants/food/foodDatabase.sqlite` through `src
 
 **Canonical module note:**
 - Use `src/constants/food/foodDatabase.ts` as the only JS catalog entrypoint.
-- `FOOD_DATABASE` remains an intentionally empty compatibility array inside the canonical module; do not repopulate static inline food data.
 - Root-level `src/constants/foodDatabase.ts` no longer exists.
 
 **Offline cleanup pipeline:**
@@ -86,7 +85,7 @@ Search results are cached at two layers:
 
 ## Invariants & Pitfalls
 
-- **Local food catalog is SQLite-first:** Query local foods via `services/foodCatalog.ts`; do not reintroduce full in-memory `FOOD_DATABASE` scans as a primary path.
+- **Local food catalog is SQLite-first:** Query local foods via `services/foodCatalog.ts`; do not reintroduce full in-memory scans as a primary path.
 - **Food data hygiene is offline-first:** Keep taxonomy/portion normalization in `scripts/food-db` pipeline and avoid adding query-time normalization layers for category/subcategory cleanup.
 - **Backup/report artifacts are generated files:** `src/constants/*.backup.sqlite` and `scripts/food-db/reports/*.json` should remain ignored and not committed.
 - **Idle warm-up cleanup & dev-server 304 guard:** `useFoodCatalogWarmUp` wraps `window.cancelIdleCallback` / `window.clearTimeout` in arrow functions so teardown never calls them with `this === idleHandle` (`TypeError: Illegal invocation`). `vite.config.ts` includes dev-only `disableDev304Plugin` (`configureServer`) to prevent Chrome `net::ERR_CACHE_READ_FAILURE` on `304 Not Modified` lazy dev module requests; production builds are unaffected.

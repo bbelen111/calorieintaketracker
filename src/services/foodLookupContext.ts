@@ -8,7 +8,6 @@ import { getRagSourcePreferenceWeightsForCategory } from './ragTelemetry.ts';
 import { mapWithConcurrencyLimit } from '../utils/concurrency.ts';
 import {
   DEFAULT_ERROR_REASON_BY_SOURCE,
-  FOOD_LOOKUP_ERROR_REASONS,
   getLookupErrorRecoveryHint as resolveCanonicalRecoveryHint,
   getLookupErrorReasonMessage as resolveCanonicalReasonMessage,
 } from './foodLookupReasons.ts';
@@ -60,9 +59,6 @@ export const getLookupErrorReasonMessage = (
 export const getLookupErrorRecoveryHint = (
   reasonCode: ReasonCode
 ): string | null => resolveCanonicalRecoveryHint(reasonCode);
-
-export const getLookupErrorReasonsRegistry = () =>
-  Object.freeze({ ...FOOD_LOOKUP_ERROR_REASONS });
 
 export const normalizeAiLookupResult = (
   result: Partial<FoodLookupResult> | null | undefined,
@@ -338,32 +334,6 @@ export const parseLookupContextEntryKeyMessageId = (
   } catch {
     return encodedMessageId;
   }
-};
-
-export const parseLookupContextEntryKeyIndex = (
-  entryKey: unknown
-): number | null => {
-  const normalizedKey = String(entryKey || '').trim();
-  if (!normalizedKey) {
-    return null;
-  }
-
-  const keyWithoutToken = stripLookupContextToken(normalizedKey);
-  const separatorIndex = keyWithoutToken.lastIndexOf('::');
-  if (separatorIndex < 0) {
-    return null;
-  }
-
-  const rawIndex = keyWithoutToken.slice(separatorIndex + 2).trim();
-  const parsed = Number(rawIndex);
-  return Number.isInteger(parsed) && parsed >= 0 ? parsed : null;
-};
-
-export const parseLookupContextEntryKeyStableToken = (
-  entryKey: unknown
-): string | null => {
-  const match = STABLE_ENTRY_TOKEN_PATTERN.exec(String(entryKey || '').trim());
-  return match ? match[1] : null;
 };
 
 export const resolveFoodLookupContext = async ({

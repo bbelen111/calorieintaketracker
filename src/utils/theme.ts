@@ -249,28 +249,6 @@ export const applyNativeTheme = async (theme: string) => {
 };
 
 /**
- * Get CSS custom property value for vignette gradient
- * Returns the appropriate RGB color for the status bar vignette based on theme
- * @param theme Theme key
- * @returns RGB color string for use in gradients
- */
-export const getVignetteColor = (theme: string): string => {
-  const resolvedTheme = resolveTheme(theme);
-  const rgb = NATIVE_THEME_RGB[resolvedTheme] ?? NATIVE_THEME_RGB.dark;
-  return rgb.join(', ');
-};
-
-/**
- * Check if theme is a dark variant
- * @param theme Theme key
- */
-export const isDarkTheme = (theme: string): boolean => {
-  const resolvedTheme = resolveTheme(theme);
-  const config = THEME_CONFIG[resolvedTheme];
-  return config?.isDark ?? true;
-};
-
-/**
  * Get the CSS class name for a theme
  * @param theme Theme key including 'auto'
  * @returns CSS class name or null for default dark theme

@@ -464,13 +464,3 @@ export const DurationPickerModal = ({
     </ModalShell>
   );
 };
-
-/** @deprecated Use DurationPickerModal with mode="minutes" instead */
-export const CardioDurationPickerModal = (props: DurationPickerModalProps) => (
-  <DurationPickerModal {...props} mode="minutes" />
-);
-
-/** @deprecated Use DurationPickerModal with mode="hours" instead */
-export const TrainingDurationPickerModal = (
-  props: DurationPickerModalProps
-) => <DurationPickerModal {...props} mode="hours" />;

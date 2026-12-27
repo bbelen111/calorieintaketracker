@@ -22,7 +22,6 @@ const counts = {
   errors: 0,
   rejections: 0,
   storeUpdates: 0,
-  saveFailures: 0,
 };
 const listeners = new Set<() => void>();
 
@@ -72,11 +71,6 @@ export const recordDevError = (
     counts.errors += 1;
   }
   logDevEvent(kind, message, meta);
-};
-
-export const recordDevSaveFailure = (message: string) => {
-  counts.saveFailures += 1;
-  logDevEvent('save', message || 'Persistence save failed');
 };
 
 export const resetDevDiagnostics = () => {

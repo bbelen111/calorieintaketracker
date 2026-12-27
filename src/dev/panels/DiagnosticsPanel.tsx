@@ -198,7 +198,6 @@ export const DiagnosticsPanel = () => {
             value={diag.counts.storeUpdates}
             tone="blue"
           />
-          <DevStat label="Save failures" value={diag.counts.saveFailures} />
         </div>
         <DevFeedback feedback={feedback} />
       </DevCard>

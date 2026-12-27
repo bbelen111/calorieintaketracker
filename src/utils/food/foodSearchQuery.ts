@@ -179,11 +179,6 @@ export const normalizeSearchText = (value: unknown): string =>
     .replace(/\s+/g, ' ')
     .trim();
 
-export const tokenizeSearchText = (value: unknown): string[] => {
-  const normalized = normalizeSearchText(value);
-  return normalized ? normalized.split(' ') : [];
-};
-
 /**
  * Light symmetric stemmer for food-search matching.
  *

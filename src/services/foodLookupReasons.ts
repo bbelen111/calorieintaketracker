@@ -171,9 +171,6 @@ export const getLookupDecisionReasonChipLabel = (
   return LOOKUP_DECISION_REASON_LABELS[normalizedReason] || null;
 };
 
-export const getLookupDecisionReasonLabels = () =>
-  Object.freeze({ ...LOOKUP_DECISION_REASON_LABELS });
-
 /**
  * Identity map of error-reason code → code string. Kept in the same module as
  * the descriptive registry so consumers that need a raw code value (e.g.

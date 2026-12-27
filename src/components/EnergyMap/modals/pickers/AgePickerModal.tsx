@@ -19,8 +19,6 @@ import type { PickerModalBaseProps } from '../../../../types/ui.ts';
 
 interface AgePickerModalProps extends PickerModalBaseProps {
   value: number;
-  /** Passed by the caller, not read: the value is saved in one step. */
-  onChange?: (value: number) => void;
   onSave?: (value: number) => void;
 }
 

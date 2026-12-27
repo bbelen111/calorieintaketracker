@@ -1378,7 +1378,6 @@ export const EnergyMapCalculator = () => {
   const {
     draft: trainingDraft,
     favouriteDraft: trainingFavouriteDraft,
-    mode: trainingModalMode,
     editingId: editingTrainingSessionId,
     showFavouritesButton: showTrainingFavouritesButton,
     handleDraftChange: handleTrainingDraftChange,
@@ -1988,11 +1987,9 @@ export const EnergyMapCalculator = () => {
 
   const {
     tempAge,
-    setTempAge,
     openAgeModal,
     handleAgeSave,
     tempHeight,
-    setTempHeight,
     openHeightModal,
     handleHeightSave,
     tempEpocWindowValue,
@@ -2692,7 +2689,6 @@ export const EnergyMapCalculator = () => {
         onRefreshSteps={healthConnect.refresh}
         onOpenBreakdown={openCalorieBreakdown}
         onOpenStepTracker={openStepTracker}
-        onOpenCalorieMap={calorieMapModal.open}
         onOpenStepsHub={openStepsHub}
         onOpenWorkoutHub={openWorkoutHub}
         onOpenCardioHub={openCardioHub}
@@ -2970,7 +2966,6 @@ export const EnergyMapCalculator = () => {
         isOpen={ageModal.isOpen}
         isClosing={ageModal.isClosing}
         value={tempAge}
-        onChange={setTempAge}
         onCancel={ageModal.requestClose}
         onSave={handleAgeSave}
       />
@@ -2979,7 +2974,6 @@ export const EnergyMapCalculator = () => {
         isOpen={heightModal.isOpen}
         isClosing={heightModal.isClosing}
         value={tempHeight}
-        onChange={setTempHeight}
         onCancel={heightModal.requestClose}
         onSave={handleHeightSave}
       />
@@ -3509,7 +3503,6 @@ export const EnergyMapCalculator = () => {
           <QuickTrainingModal
             isOpen={trainingModal.isOpen}
             isClosing={trainingModal.isClosing}
-            mode={trainingModalMode}
             trainingTypes={trainingTypes}
             session={trainingDraft}
             onChange={handleTrainingDraftChange}
@@ -3839,7 +3832,6 @@ export const EnergyMapCalculator = () => {
         isClosing={mealTypePickerModal.isClosing}
         onClose={mealTypePickerModal.requestClose}
         onSelect={handleMealTypeSelect}
-        selectedMealType={foodMealType}
         mealTypeItemCounts={selectedDateMealTypeItemCounts}
       />
 

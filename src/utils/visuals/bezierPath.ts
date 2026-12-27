@@ -36,9 +36,6 @@ export interface BezierPathOptions {
   singlePointStretch?: boolean;
 }
 
-/** Default tension for control-point spacing (0–0.5). */
-const DEFAULT_TENSION = 0.4;
-
 /** Gaps up to this many days are bridged with a solid line. */
 export const GAP_SOLID_MAX_DAYS = 7;
 
@@ -53,28 +50,9 @@ export const GAP_DASHED_MAX_DAYS = Infinity;
 export const GAP_DASH_PATTERN = '4 6';
 
 /**
- * Build a cubic Bézier control-point pair for segment `current → next`.
- *
- * @param tension Horizontal control-point offset as a fraction of dx.
- */
-export const bezierControlPoints = (
-  current: ChartPoint,
-  next: ChartPoint,
-  tension = DEFAULT_TENSION
-) => {
-  const dx = next.x - current.x;
-  return {
-    cp1x: current.x + dx * tension,
-    cp1y: current.y,
-    cp2x: next.x - dx * tension,
-    cp2y: next.y,
-  };
-};
-
-/**
  * Fritsch–Carlson monotone tangents (dy/dx at each point).
  *
- * Horizontal control points (see `bezierControlPoints`) make every data point
+ * Horizontal control points make every data point
  * a flat spot, so a dense sloped line turns into a staircase of S-curves.
  * Monotone tangents follow the data instead: collinear points stay a straight
  * line, and the curve never overshoots a local extremum.

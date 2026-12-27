@@ -106,10 +106,6 @@ export const TARGET_METRICS = {
   WEIGHT_AND_BODY_FAT: 'weight_and_body_fat',
 } as const;
 
-export const LEGACY_TARGET_METRICS = {
-  WEIGHT_AND_BODY_FAT: 'weight_and_bodyFat',
-};
-
 export const PHASE_TARGET_PLANNING_ERROR = {
   NONE: null,
   MISSING_DATE: 'MISSING_DATE',

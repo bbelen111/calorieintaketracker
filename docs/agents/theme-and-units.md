@@ -116,8 +116,6 @@ A persisted profile setting, `userData.motionPreference` (`system | full | reduc
 | `applyNativeTheme(theme)` | Updates status bar, nav bar, keyboard appearance |
 | `resolveTheme(theme)` | Resolves `'auto'` → `'dark'` or `'light'` based on system |
 | `getThemeClass(theme)` | Returns CSS class name for `<body>` |
-| `isDarkTheme(theme)` | Boolean check for dark variants |
-| `getVignetteColor(theme)` | Returns RGB string for gradient vignettes |
 
 ---
 

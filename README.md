@@ -619,8 +619,8 @@ Use centralized functions from `utils/calculations/calculations.ts`:
 
 ```javascript
 const bmr = calculateBMR(userData);
-const tdee = calculateTDEE({ userData, steps, isTrainingDay, tefContext });
-const breakdown = calculateCalorieBreakdown({ userData, steps, isTrainingDay });
+const breakdown = calculateCalorieBreakdown({ userData, steps, isTrainingDay, tefContext });
+const tdee = breakdown.total;
 ```
 
 Phase creation planning/projection helpers live in `utils/calculations/phaseTargetPlanning.ts`:
@@ -795,7 +795,6 @@ An anchor `download` click is a **silent no-op inside a native WebView** (neithe
 | Cardio | `calculateCardioCalories(session, userData, cardioTypes)` | MET-based or heart rate formula |
 | Training EPOC | `resolveTrainingSessionEpoc({...})` | Post-exercise burn + carryover window |
 | Cardio EPOC | `resolveCardioSessionEpoc({...})` | Post-exercise burn + carryover window |
-| TDEE | `calculateTDEE({...})` | BMR + activity + training + cardio + steps + EPOC |
 | Breakdown | `calculateCalorieBreakdown({...})` | Full TDEE with all components & diagnostics |
 | Smart TEF | `calculateTefFromMacros({...})` | Protein×25% + Carbs×8% + Fats×2% |
 | Adaptive Thermogenesis | `computeAdaptiveThermogenesis({...})` | Bounded ±300 kcal/day correction |

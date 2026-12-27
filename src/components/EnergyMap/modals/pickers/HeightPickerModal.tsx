@@ -23,8 +23,6 @@ import type { PickerModalBaseProps } from '../../../../types/ui.ts';
 
 interface HeightPickerModalProps extends PickerModalBaseProps {
   value: number;
-  /** Passed by the caller, not read: the value is saved in one step. */
-  onChange?: (value: number) => void;
   onSave?: (value: number) => void;
 }
 
@@ -52,12 +50,7 @@ const CentimetreHeightPickerModal = ({
     () => () => {}
   );
 
-  useEffect(() => {
-    let timeout = timeoutRef.current;
-    return () => {
-      clearTimeout(timeout);
-    };
-  }, []);
+  useEffect(() => () => clearTimeout(timeoutRef.current), []);
 
   useEffect(() => {
     if (!isOpen || !scrollRef.current) {

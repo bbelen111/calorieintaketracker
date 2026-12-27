@@ -92,7 +92,6 @@ export const PhaseModalsLayer = ({
     <TemplatePickerModal
       isOpen={modals.templatePicker.isOpen}
       isClosing={modals.templatePicker.isClosing}
-      selectedMode={phaseCreation.draft.creationMode}
       onSelectTemplate={(template) => {
         phaseCreation.handleTemplateSelect(template);
         modals.templatePicker.requestClose();

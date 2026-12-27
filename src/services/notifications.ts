@@ -905,16 +905,6 @@ export const dismissActiveBanner = () => {
   }
 };
 
-export const openInAppNotification = async (item: InAppNotification) => {
-  if (!item || typeof item !== 'object') {
-    return;
-  }
-  await markInAppNotificationRead(item.id);
-  if (item.extra) {
-    dispatchTapAction(item.extra);
-  }
-};
-
 const loadNotifiedWorkoutIds = async (): Promise<string[]> => {
   try {
     const { value } = await Preferences.get({ key: NOTIFIED_WORKOUTS_KEY });

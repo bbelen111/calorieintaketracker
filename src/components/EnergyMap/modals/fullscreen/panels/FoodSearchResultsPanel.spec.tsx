@@ -60,7 +60,6 @@ const renderPanel = (displayResults: object[], props = {}) => {
       loadingFoodId={null}
       resolvedPinnedFoods={[]}
       longPressingId={null}
-      animatedFoodIds={{}}
       prefersReducedMotion
       {...handlers}
       {...props}
@@ -168,7 +167,6 @@ describe('FoodSearchResultsPanel - skeletons and refreshing state', () => {
         loadingFoodId={null}
         resolvedPinnedFoods={[]}
         longPressingId={null}
-        animatedFoodIds={{}}
         prefersReducedMotion
         handleFoodClick={vi.fn()}
         handlePressStart={vi.fn()}
@@ -204,7 +202,6 @@ describe('FoodSearchResultsPanel - skeletons and refreshing state', () => {
         loadingFoodId={null}
         resolvedPinnedFoods={[]}
         longPressingId={null}
-        animatedFoodIds={{}}
         prefersReducedMotion
         handleFoodClick={vi.fn()}
         handlePressStart={vi.fn()}

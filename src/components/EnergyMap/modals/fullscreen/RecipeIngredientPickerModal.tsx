@@ -78,7 +78,6 @@ const MODAL_CLOSE_DELAY = 180;
 const CACHE_LIMIT = 200; // same cap FoodSearchModal applies on cache-on-select
 const ADDED_TOAST_MS = 2400;
 const COUNT_FLASH_MS = 420;
-const MAX_ANIMATED_ROWS = 16;
 const PANEL_EASE: Easing = [0.32, 0.72, 0, 1];
 const EMPTY: never[] = [];
 const NOOP = () => {};
@@ -227,18 +226,6 @@ export const RecipeIngredientPickerModal = ({
     const timer = setTimeout(() => setLastAdded(null), ADDED_TOAST_MS);
     return () => clearTimeout(timer);
   }, [lastAdded]);
-
-  // Only the first screenful of rows plays the staggered rise-in; rows below
-  // simply appear (they are off-screen and there is no delay worth staggering).
-  const animatedFoodIds = useMemo(
-    () =>
-      Object.fromEntries(
-        browser.visibleFoods
-          .slice(0, MAX_ANIMATED_ROWS)
-          .map((food) => [food.id, true])
-      ),
-    [browser.visibleFoods]
-  );
 
   const previewEntries = useMemo(
     () =>
@@ -551,7 +538,6 @@ export const RecipeIngredientPickerModal = ({
                     handlePressStart={NOOP}
                     handlePressEnd={NOOP}
                     performOnlineSearch={browser.retryOnline}
-                    animatedFoodIds={animatedFoodIds}
                     prefersReducedMotion={prefersReducedMotion}
                   />
                 </motion.div>

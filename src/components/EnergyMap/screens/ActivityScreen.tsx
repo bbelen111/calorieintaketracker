@@ -98,8 +98,6 @@ interface ActivityScreenProps extends ActivityHeroListProps {
   hubContent?: ReactNode;
   onBack?: () => void;
   onOpenActivitySettings?: () => void;
-  /** Passed by the caller, not read. */
-  onOpenCalorieMap?: () => void;
 }
 
 const RELATIVE_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {

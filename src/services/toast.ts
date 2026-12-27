@@ -72,34 +72,6 @@ export const useToastState = () =>
   useSyncExternalStore(subscribeToast, getToastState, getServerSnapshot);
 
 /**
- * Displays a toast directly, replacing any active toast and resetting the
- * auto-dismiss timer.
- */
-export const showToast = (
-  toast:
-    | (Omit<FoodLogToast, 'id' | 'tone'> &
-        Partial<Pick<FoodLogToast, 'id' | 'tone'>>)
-    | null
-    | undefined,
-  { durationMs = FOOD_LOG_TOAST_DURATION_MS }: { durationMs?: number } = {}
-): FoodLogToast | null => {
-  if (!toast || typeof toast !== 'object') {
-    return null;
-  }
-
-  const next: FoodLogToast = {
-    ...toast,
-    id: toast.id ?? nextToastId(),
-    tone: toast.tone ?? 'success',
-  };
-
-  activeToast = next;
-  scheduleDismiss(durationMs);
-  notifyListeners();
-  return next;
-};
-
-/**
  * Shows or coalesces a food-logging toast and resets its auto-dismiss timer.
  */
 export const showFoodLogToast = (
