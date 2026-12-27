@@ -12,6 +12,7 @@ import {
 import { RAG_GROUNDING_BATCH_MAX_NAMES, RAG_TIMING } from './ragBudget.ts';
 import { FOOD_LOOKUP_ERROR_REASON_CODES } from './foodLookupReasons.ts';
 import { getRagSourcePreferenceWeightsForCategory } from './ragTelemetry.ts';
+import { isRecord, cloneJson } from '../utils/data/typedObject.ts';
 import type {
   AiFoodEntry,
   AiLookupMeta,
@@ -153,7 +154,10 @@ type LookupError = {
   status?: unknown;
   details?: unknown;
   name?: unknown;
-} | null;
+};
+
+const readLookupError = (error: unknown): LookupError =>
+  isRecord(error) ? error : {};
 
 export const FOOD_SEARCH_SOURCE = Object.freeze({
   LOCAL: 'local',
@@ -368,11 +372,11 @@ const SIGNIFICANT_QUERY_STOPWORDS = new Set([
 ]);
 
 const getAiLookupSessionCacheValue = (key: string) => {
-  if (!aiLookupSessionCache.has(key)) {
+  const value = aiLookupSessionCache.get(key);
+  if (!value) {
     return null;
   }
 
-  const value = aiLookupSessionCache.get(key)!;
   aiLookupSessionCache.delete(key);
   aiLookupSessionCache.set(key, value);
   return value;
@@ -397,11 +401,11 @@ const setAiLookupSessionCacheValue = (
 };
 
 const getAcceptedAiLookupReuseValue = (key: string) => {
-  if (!acceptedAiLookupReuseCache.has(key)) {
+  const value = acceptedAiLookupReuseCache.get(key);
+  if (!value) {
     return null;
   }
 
-  const value = acceptedAiLookupReuseCache.get(key)!;
   acceptedAiLookupReuseCache.delete(key);
   acceptedAiLookupReuseCache.set(key, value);
   return value;
@@ -594,7 +598,7 @@ const cloneLookupResult = <T>(result: T): T => {
     return globalThis.structuredClone(result);
   }
 
-  return JSON.parse(JSON.stringify(result));
+  return cloneJson(result);
 };
 
 const resolveWeightedConfidence = ({
@@ -1237,14 +1241,15 @@ export const recordAcceptedAiFoodLookup = ({
   return true;
 };
 
-const toErrorMessage = (error: LookupError, fallbackMessage: string) => {
-  const message = String(error?.message ?? '').trim();
+const toErrorMessage = (error: unknown, fallbackMessage: string) => {
+  const message = String(readLookupError(error).message ?? '').trim();
   return message || fallbackMessage;
 };
 
-const shouldForceGroundingFallbackFromCloudError = (error: LookupError) => {
-  const statusCode = Number(error?.status);
-  const message = String(error?.message || '')
+const shouldForceGroundingFallbackFromCloudError = (error: unknown) => {
+  const { status, message: rawMessage } = readLookupError(error);
+  const statusCode = Number(status);
+  const message = String(rawMessage || '')
     .toLowerCase()
     .trim();
 
@@ -1277,15 +1282,16 @@ const shouldForceGroundingFallbackFromCloudError = (error: LookupError) => {
   );
 };
 
-const resolveGroundingFailureReason = (error: LookupError): string => {
-  const statusCode = Number(error?.status);
-  const message = String(error?.message || '')
+const resolveGroundingFailureReason = (failure: unknown): string => {
+  const error = readLookupError(failure);
+  const statusCode = Number(error.status);
+  const message = String(error.message || '')
     .toLowerCase()
     .trim();
   const details =
-    error?.details && typeof error.details === 'object'
+    error.details && typeof error.details === 'object'
       ? JSON.stringify(error.details).toLowerCase()
-      : String(error?.details || '').toLowerCase();
+      : String(error.details || '').toLowerCase();
   const errorText = `${message} ${details}`.trim();
 
   const hasQuotaSignal =
@@ -1303,7 +1309,7 @@ const resolveGroundingFailureReason = (error: LookupError): string => {
     return SOURCE_ERROR_REASON.GROUNDING_RATE_LIMIT;
   }
 
-  if (statusCode === 408 || error?.name === 'AbortError') {
+  if (statusCode === 408 || error.name === 'AbortError') {
     return SOURCE_ERROR_REASON.GROUNDING_TIMEOUT;
   }
 
@@ -1547,7 +1553,7 @@ const searchOnlineHierarchy = async ({
     }
   } catch (error) {
     errorsBySource[FOOD_SEARCH_SOURCE.CLOUD] = toErrorMessage(
-      error as LookupError,
+      error,
       'Online database search failed.'
     );
     errorReasonsBySource[FOOD_SEARCH_SOURCE.CLOUD] =
@@ -1630,7 +1636,9 @@ export const searchFoodsLocal = async ({
     dependencies,
   });
 
-  const localResults = await resolvedDependencies.searchLocal!({
+  const searchLocal =
+    resolvedDependencies.searchLocal ?? (await loadSearchLocal());
+  const localResults = await searchLocal({
     query: normalizedQuery,
     category,
     subcategory,
@@ -1914,9 +1922,11 @@ export const resolveAiFoodLookup = async ({
   // Per-term lookups run in parallel (terms are capped at 6): the serial loop
   // used to cost one full round trip per term, which dominated retrieval
   // latency whenever a lookup escalated past local.
+  const searchLocal =
+    resolvedDependencies.searchLocal ?? (await loadSearchLocal());
   const localTermResults = await Promise.allSettled(
     terms.map((term) =>
-      resolvedDependencies.searchLocal!({
+      searchLocal({
         query: term,
         limit: resolvedLocalLimit,
         preferBrandMatches,
@@ -2145,7 +2155,7 @@ export const resolveAiFoodLookup = async ({
         AI_GROUNDED_LOOKUP_TIMEOUT_MS
       );
 
-      if (hasUsablePer100g(groundedEstimate?.per100g)) {
+      if (groundedEstimate && hasUsablePer100g(groundedEstimate.per100g)) {
         const groundedScore = resolveGroundedScoreFromConfidence(
           groundedEstimate?.confidence
         );
@@ -2157,7 +2167,7 @@ export const resolveAiFoodLookup = async ({
             brand: null,
             category: null,
             subcategory: 'grounded_estimate',
-            per100g: groundedEstimate!.per100g,
+            per100g: groundedEstimate.per100g,
           },
           score: groundedScore,
           sourcePreferenceWeights: effectiveSourcePreferenceWeights,
@@ -2173,7 +2183,8 @@ export const resolveAiFoodLookup = async ({
           decisionMeta: buildLookupDecisionMeta({
             decision: LOOKUP_DECISION.TRY_GROUNDING,
             decisionReason: LOOKUP_DECISION_REASON.GROUNDING_REQUIRED,
-            dataQuality: groundedCandidate!.dataQuality,
+            dataQuality:
+              groundedCandidate?.dataQuality ?? LOOKUP_DATA_QUALITY.MISSING,
             escalationAttempted: true,
             escalationReason:
               localDecision.escalationReason || localDecision.decisionReason,
@@ -2185,11 +2196,11 @@ export const resolveAiFoodLookup = async ({
       }
     } catch (error) {
       errorsBySource[FOOD_SEARCH_SOURCE.AI_WEB_SEARCH] = toErrorMessage(
-        error as LookupError,
+        error,
         'Grounded web lookup failed.'
       );
       errorReasonsBySource[FOOD_SEARCH_SOURCE.AI_WEB_SEARCH] =
-        resolveGroundingFailureReason(error as LookupError);
+        resolveGroundingFailureReason(error);
     }
   }
 
@@ -2397,7 +2408,7 @@ export const resolveAiGroundedBatch = async ({
 
   const resolveFailure = (
     request: GroundingRequest,
-    errorOrMessage: LookupError | string,
+    errorOrMessage: unknown,
     reasonCode?: string
   ): FoodLookupResult => {
     const errorMessage =
@@ -2452,8 +2463,10 @@ export const resolveAiGroundedBatch = async ({
     };
   };
 
+  const { searchGrounded, searchGroundedBatch } = resolvedDependencies;
+
   try {
-    if (typeof resolvedDependencies.searchGroundedBatch === 'function') {
+    if (typeof searchGroundedBatch === 'function') {
       // The batch LLM call carries at most RAG_GROUNDING_BATCH_MAX_NAMES
       // names. Requests beyond one batch are chunked into parallel waves so
       // a full RAG_MAX_DEFERRED_GROUNDING_ENTRIES batch resolves every entry
@@ -2474,7 +2487,7 @@ export const resolveAiGroundedBatch = async ({
 
       const chunkSettled = await Promise.allSettled(
         chunks.map((chunk) =>
-          resolvedDependencies.searchGroundedBatch!(
+          searchGroundedBatch(
             chunk.map((request) => request.groundingQuery),
             undefined,
             resolvedTimeoutMs
@@ -2522,14 +2535,10 @@ export const resolveAiGroundedBatch = async ({
       return Object.fromEntries(resultsByEntryKey);
     }
 
-    if (typeof resolvedDependencies.searchGrounded === 'function') {
+    if (typeof searchGrounded === 'function') {
       const settledResults = await Promise.allSettled(
         withGroundingSource.map((request) =>
-          resolvedDependencies.searchGrounded!(
-            request.groundingQuery,
-            undefined,
-            resolvedTimeoutMs
-          )
+          searchGrounded(request.groundingQuery, undefined, resolvedTimeoutMs)
         )
       );
 
@@ -2548,7 +2557,7 @@ export const resolveAiGroundedBatch = async ({
             request.entryKey,
             resolveFailure(
               request,
-              (settled as PromiseRejectedResult)?.reason || null
+              settled?.status === 'rejected' ? settled.reason : null
             ),
           ];
         })
@@ -2569,7 +2578,7 @@ export const resolveAiGroundedBatch = async ({
     return Object.fromEntries(
       withGroundingSource.map((request) => [
         request.entryKey,
-        resolveFailure(request, error as LookupError),
+        resolveFailure(request, error),
       ])
     );
   }
@@ -2623,10 +2632,11 @@ export const resolveAiFoodEntry = async ({
   });
   const grams = gramsResolution.grams;
 
-  const hasLookupPer100g =
-    resolvedLookupMeta?.status === 'resolved' &&
-    resolvedLookupMeta?.matchedFood?.per100g &&
-    grams > 0;
+  const lookupPer100g =
+    resolvedLookupMeta?.status === 'resolved' && grams > 0
+      ? resolvedLookupMeta.matchedFood?.per100g
+      : null;
+  const hasLookupPer100g = Boolean(lookupPer100g);
 
   const fallbackVerificationUsed = !hasLookupPer100g;
   const originalConfidence = hasLookupPer100g
@@ -2649,8 +2659,8 @@ export const resolveAiFoodEntry = async ({
     ).toFixed(4)
   );
 
-  const basePer100g = hasLookupPer100g
-    ? resolvedLookupMeta.matchedFood!.per100g!
+  const basePer100g = lookupPer100g
+    ? lookupPer100g
     : {
         calories:
           grams > 0

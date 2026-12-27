@@ -7,8 +7,9 @@ import {
   parseSearchQuery,
   scoreFoodSearchRelevance,
 } from '../utils/food/foodSearchQuery.ts';
+import { parseStoredPortions } from '../utils/food/portionNormalization.ts';
 import type { ParsedSearchQuery } from '../utils/food/foodSearchQuery.ts';
-import type { FoodItem, FoodPortion, NutritionValues } from '../types/food.ts';
+import type { FoodItem } from '../types/food.ts';
 import type { Database, SqlRow, SqlValue } from 'sql.js';
 
 type SqlParams = Record<string, SqlValue>;
@@ -48,19 +49,6 @@ let foodsTableColumnsPromise: Promise<Set<string>> | null = null;
 const escapeSqlLike = (value: unknown) =>
   String(value ?? '').replace(/[\\%_]/g, '\\$&');
 
-const parsePortions = (rawPortions: unknown): FoodPortion[] => {
-  if (!rawPortions) {
-    return [];
-  }
-
-  try {
-    const parsed = JSON.parse(rawPortions as string);
-    return Array.isArray(parsed) ? (parsed as FoodPortion[]) : [];
-  } catch {
-    return [];
-  }
-};
-
 const mapFoodRow = (row: SqlRow): FoodItem => ({
   id: String(row.id ?? ''),
   name: String(row.name ?? ''),
@@ -78,7 +66,7 @@ const mapFoodRow = (row: SqlRow): FoodItem => ({
       row.saturated_fats == null ? null : Number(row.saturated_fats),
     sugars: row.sugars == null ? null : Number(row.sugars),
   },
-  portions: parsePortions(row.portions),
+  portions: parseStoredPortions(row.portions),
 });
 
 const runSelect = (db: Database, sql: string, params: SqlParams = {}) => {
@@ -354,9 +342,11 @@ export const searchFoods = async ({
   }
 
   const isDesc = sortDirection === 'DESC';
+  const readSortValue = ({ per100g }: FoodItem): number =>
+    Number((Object.hasOwn(per100g, sortBy) && per100g[sortBy]) || 0);
   matchedFoods.sort((a, b) => {
-    const aValue = Number(a?.per100g?.[sortBy as keyof NutritionValues] ?? 0);
-    const bValue = Number(b?.per100g?.[sortBy as keyof NutritionValues] ?? 0);
+    const aValue = readSortValue(a);
+    const bValue = readSortValue(b);
     if (aValue !== bValue) {
       return isDesc ? bValue - aValue : aValue - bValue;
     }

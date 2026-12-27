@@ -15,6 +15,7 @@ import {
   getTodayDateKey,
   withWindowStorage,
 } from '../helpers/capacitorShims.ts';
+import { parseJson } from '../helpers/parseJson.ts';
 import type { DailyNeatOverride, UserData } from '../../src/types/userData.ts';
 import type { WeightEntry } from '../../src/types/measurements.ts';
 import type { CardioSession } from '../../src/types/sessions.ts';
@@ -69,7 +70,7 @@ test('saveEnergyMapData writes profile payload and attempts Dexie history persis
 
     assert.ok(profileRes.value, 'Expected profile payload to be persisted');
 
-    const profile = JSON.parse(profileRes.value);
+    const profile = parseJson<Partial<UserData>>(profileRes.value);
 
     assert.equal(profile.age, 29);
     assert.equal(profile.theme, 'dark');
@@ -264,7 +265,7 @@ test('saveEnergyMapData trims and deduplicates cached foods before Dexie persist
 
     assert.ok(profileRes.value, 'Expected profile payload to be persisted');
 
-    const profile = JSON.parse(profileRes.value);
+    const profile = parseJson<Partial<UserData>>(profileRes.value);
 
     assert.equal(
       profile.cachedFoods,

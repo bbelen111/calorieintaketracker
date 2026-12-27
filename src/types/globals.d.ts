@@ -48,3 +48,21 @@ interface Set<T> {
 interface ObjectConstructor {
   hasOwn<T extends object>(table: T, key: PropertyKey): key is keyof T;
 }
+
+/** Parsed text can hold anything: check it before use. */
+interface JSON {
+  parse(text: string): unknown;
+}
+
+interface Body {
+  json(): Promise<unknown>;
+}
+
+/** Phone browsers support it; the DOM types do not list it. */
+interface MediaTrackCapabilities {
+  torch?: boolean;
+}
+
+interface MediaTrackConstraintSet {
+  torch?: boolean;
+}

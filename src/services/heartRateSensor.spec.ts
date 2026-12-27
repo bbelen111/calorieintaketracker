@@ -115,4 +115,19 @@ describe('heartRateSensor', () => {
       deviceName: 'Strap',
     });
   });
+
+  it.each([
+    ['is not an object', 'null'],
+    ['has no recording', '{"savedAt":1773900000000}'],
+    [
+      'has unusable numbers',
+      '{"recording":{"kind":"cardio","startedAt":1,"areaBpmSeconds":null,"coveredSeconds":600},"savedAt":900000}',
+    ],
+  ])('drops a checkpoint that %s', async (_case, value) => {
+    await PreferencesMock.set({ key: CHECKPOINT_KEY, value });
+    expect(await readInterruptedRecording()).toBeNull();
+    expect(
+      (await PreferencesMock.get({ key: CHECKPOINT_KEY })).value
+    ).toBeNull();
+  });
 });

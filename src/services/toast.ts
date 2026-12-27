@@ -76,18 +76,22 @@ export const useToastState = () =>
  * auto-dismiss timer.
  */
 export const showToast = (
-  toast: Partial<FoodLogToast> | null | undefined,
+  toast:
+    | (Omit<FoodLogToast, 'id' | 'tone'> &
+        Partial<Pick<FoodLogToast, 'id' | 'tone'>>)
+    | null
+    | undefined,
   { durationMs = FOOD_LOG_TOAST_DURATION_MS }: { durationMs?: number } = {}
 ): FoodLogToast | null => {
   if (!toast || typeof toast !== 'object') {
     return null;
   }
 
-  const next = {
+  const next: FoodLogToast = {
+    ...toast,
     id: toast.id ?? nextToastId(),
     tone: toast.tone ?? 'success',
-    ...toast,
-  } as FoodLogToast;
+  };
 
   activeToast = next;
   scheduleDismiss(durationMs);

@@ -8,6 +8,8 @@
  */
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { isNative } from '../utils/platform.ts';
+import { isRecord } from '../utils/data/typedObject.ts';
+import { getErrorMessage } from '../utils/formatting/errorMessage.ts';
 import type { TelemetrySample, TimeWindow } from '../types/sessions.ts';
 import type { HealthWorkoutDetails } from '../utils/sessions/workoutImport.ts';
 
@@ -33,8 +35,8 @@ const getPlugin = (): WorkoutDetailsPlugin | null => {
   return plugin;
 };
 
-const toList = <Item>(value: unknown): Item[] =>
-  Array.isArray(value) ? (value as Item[]) : [];
+const toList = (value: unknown): unknown[] =>
+  Array.isArray(value) ? value : [];
 
 const toText = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() ? value.trim() : null;
@@ -43,18 +45,33 @@ const toNumber = (value: unknown): number | null =>
   Number.isFinite(value) ? value : null;
 
 const toIntervals = (value: unknown): TimeWindow[] =>
-  toList<TimeWindow>(value).filter(
-    (item) =>
-      Number.isFinite(item?.startMs) &&
-      Number.isFinite(item?.endMs) &&
+  toList(value).filter(
+    (item): item is TimeWindow =>
+      isRecord(item) &&
+      Number.isFinite(item.startMs) &&
+      Number.isFinite(item.endMs) &&
       item.endMs > item.startMs
   );
 
 /** `[timeMs, value]` pairs. */
 const toSeries = (value: unknown): TelemetrySample[] =>
-  toList<TelemetrySample>(value).filter(
-    (item) => Number.isFinite(item?.[0]) && Number.isFinite(item?.[1])
+  toList(value).filter(
+    (item): item is TelemetrySample =>
+      Array.isArray(item) &&
+      Number.isFinite(item[0]) &&
+      Number.isFinite(item[1])
   );
+
+/** `[timeMs, latitude, longitude, altitude?]` points. */
+const toRoute = (value: unknown): HealthWorkoutDetails['route'] =>
+  toList(value).flatMap((point) => {
+    const [timeMs, lat, lng, altitude] = toList(point);
+    return Number.isFinite(timeMs) &&
+      Number.isFinite(lat) &&
+      Number.isFinite(lng)
+      ? [{ timeMs, lat, lng, altitude: toNumber(altitude) }]
+      : [];
+  });
 
 /**
  * May show the permission sheet (once) and, on Android, Health Connect's own
@@ -70,7 +87,7 @@ export const readWorkoutDetails = async (
   } catch (error) {
     console.warn(
       '[WorkoutDetails] Read failed; importing without details:',
-      (error as Error)?.message ?? error
+      getErrorMessage(error, String(error))
     );
   }
   return {
@@ -82,13 +99,6 @@ export const readWorkoutDetails = async (
     laps: toIntervals(result?.laps),
     speed: toSeries(result?.speed),
     power: toSeries(result?.power),
-    route: toList<[number, number, number, number?]>(result?.route).map(
-      ([timeMs, lat, lng, altitude]) => ({
-        timeMs,
-        lat,
-        lng,
-        altitude,
-      })
-    ),
+    route: toRoute(result?.route),
   };
 };

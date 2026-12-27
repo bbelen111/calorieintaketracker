@@ -5,6 +5,7 @@ import registerHandler, {
   validateRegisterPayload,
 } from '../../api/push/register.ts';
 import unregisterHandler from '../../api/push/unregister.ts';
+import { parseJson } from '../helpers/parseJson.ts';
 
 interface PushPayload {
   ok: boolean;
@@ -160,7 +161,9 @@ test('POST /api/push/register invokes register_push_device RPC with anon key and
         capturedOptions!.headers.Authorization,
         'Bearer anon-public-key'
       );
-      const sentBody = JSON.parse(capturedOptions!.body);
+      const sentBody = parseJson<Record<string, unknown>>(
+        capturedOptions!.body
+      );
       assert.equal(sentBody.p_secret, 'shared-rpc-secret-xyz');
       assert.equal(sentBody.p_installation_id, VALID_UUID);
       assert.equal(sentBody.p_platform, 'android');

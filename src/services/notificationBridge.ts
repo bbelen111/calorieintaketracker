@@ -10,6 +10,7 @@
  */
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { isAndroid, isNative } from '../utils/platform.ts';
+import { isRecord } from '../utils/data/typedObject.ts';
 import type { PluginListenerHandle } from '@capacitor/core';
 import type {
   ActionPerformed,
@@ -86,12 +87,8 @@ const getReliabilityPlugin = (): NotificationReliabilityPlugin | null => {
 };
 
 export const normalizePermissionState = (raw: unknown): PermissionValue => {
-  const value = String(
-    (raw as { display?: unknown } | null)?.display ??
-      (raw as { receive?: unknown } | null)?.receive ??
-      raw ??
-      ''
-  )
+  const { display, receive } = isRecord(raw) ? raw : {};
+  const value = String(display ?? receive ?? raw ?? '')
     .trim()
     .toLowerCase();
   if (value === 'granted') {
@@ -109,9 +106,7 @@ export const normalizePermissionState = (raw: unknown): PermissionValue => {
 export const normalizeExactAlarmState = (
   raw: unknown
 ): 'granted' | 'denied' => {
-  const value = String(
-    (raw as { exact_alarm?: unknown } | null)?.exact_alarm ?? raw ?? ''
-  )
+  const value = String((isRecord(raw) ? raw.exact_alarm : null) ?? raw ?? '')
     .trim()
     .toLowerCase();
   return value === 'granted' ? 'granted' : 'denied';
@@ -120,9 +115,7 @@ export const normalizeExactAlarmState = (
 export const normalizeBackgroundHealthState = (
   raw: unknown
 ): BackgroundHealthPermission => {
-  const value = String(
-    (raw as { status?: unknown } | null)?.status ?? raw ?? ''
-  )
+  const value = String((isRecord(raw) ? raw.status : null) ?? raw ?? '')
     .trim()
     .toLowerCase();
   if (value === 'granted') {

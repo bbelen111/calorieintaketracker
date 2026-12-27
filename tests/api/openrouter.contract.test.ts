@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import handler from '../../api/openrouter.ts';
+import { parseJson } from '../helpers/parseJson.ts';
 
 /** The error answers; a success passes the model's own payload through. */
 interface ProxyPayload {
@@ -90,7 +91,7 @@ test('OpenRouter proxy enables web search only for grounded lookup requests', as
   process.env.OPENROUTER_API_KEY = 'test-key';
   const payloads: { tools?: unknown[] }[] = [];
   globalThis.fetch = (async (_url, options) => {
-    payloads.push(JSON.parse(options!.body as string));
+    payloads.push(parseJson(options!.body as string));
     return { ok: true, status: 200, json: async () => ({ choices: [] }) };
   }) as typeof fetch;
   try {
@@ -114,7 +115,9 @@ test('OpenRouter proxy applies per-mode temperatures: extraction 0.3, presentati
   process.env.OPENROUTER_API_KEY = 'test-key';
   const temperatures: number[] = [];
   globalThis.fetch = (async (_url, options) => {
-    temperatures.push(JSON.parse(options!.body as string).temperature);
+    temperatures.push(
+      parseJson<{ temperature: number }>(options!.body as string).temperature
+    );
     return { ok: true, status: 200, json: async () => ({ choices: [] }) };
   }) as typeof fetch;
   try {
@@ -279,7 +282,7 @@ const stubFetch = ({ count = 1, ttl = 42, failUpstash = false } = {}) => {
     const target = String(url);
     calls.push({
       url: target,
-      body: options.body ? JSON.parse(options.body as string) : undefined,
+      body: options.body ? parseJson(options.body as string) : undefined,
     });
 
     if (target.endsWith('/pipeline')) {
@@ -518,7 +521,9 @@ test('OpenRouter system prompts keep the payload in kcal and grams for other uni
     for (const mode of ['extraction', 'presentation', 'grounding_lookup']) {
       globalThis.fetch = (async (_url, options) => {
         prompts[mode] = JSON.stringify(
-          JSON.parse(options!.body as string).messages[0]
+          parseJson<{ messages: { content: string }[] }>(
+            options!.body as string
+          ).messages[0]
         );
         return { ok: true, status: 200, json: async () => ({ choices: [] }) };
       }) as typeof fetch;

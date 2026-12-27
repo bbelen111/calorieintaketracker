@@ -47,14 +47,11 @@ export const isCameraPulseSupported = () =>
 
 const enableTorch = async (track: MediaStreamTrack) => {
   try {
-    const capabilities = (track.getCapabilities?.() ?? {}) as {
-      torch?: boolean;
-    };
-    if (!capabilities.torch) {
+    if (!track.getCapabilities?.()?.torch) {
       return false;
     }
     await track.applyConstraints({
-      advanced: [{ torch: true } as MediaTrackConstraintSet],
+      advanced: [{ torch: true }],
     });
     return true;
   } catch {
@@ -113,13 +110,14 @@ export const measureRestingPulse = ({
     const [track] = stream.getVideoTracks();
     const torch = track ? await enableTorch(track) : false;
 
-    video = document.createElement('video');
-    video.muted = true;
-    video.playsInline = true;
-    video.setAttribute('playsinline', '');
-    video.srcObject = stream;
+    const preview = document.createElement('video');
+    video = preview;
+    preview.muted = true;
+    preview.playsInline = true;
+    preview.setAttribute('playsinline', '');
+    preview.srcObject = stream;
     try {
-      await video.play();
+      await preview.play();
     } catch {
       cleanup();
       return { bpm: null, quality: 0, torch, reason: 'camera' };
@@ -148,7 +146,7 @@ export const measureRestingPulse = ({
           finish({ bpm: null, quality: 0, torch, reason: 'cancelled' });
           return;
         }
-        context.drawImage(video!, 0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+        context.drawImage(preview, 0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
         const { data } = context.getImageData(
           0,
           0,
@@ -177,11 +175,10 @@ export const measureRestingPulse = ({
           firstCoveredAt = null;
           onUpdate?.({ phase: 'no-finger', progress: 0, torch });
         } else {
-          if (firstCoveredAt == null) {
-            firstCoveredAt = now;
-          }
+          const coveredSince = firstCoveredAt ?? now;
+          firstCoveredAt = coveredSince;
           samples.push({ t: now, v: frame.red });
-          const elapsedSeconds = (now - firstCoveredAt) / 1000;
+          const elapsedSeconds = (now - coveredSince) / 1000;
           onUpdate?.({
             phase: 'measuring',
             progress: Math.min(1, elapsedSeconds / CAMERA_PULSE_TARGET_SECONDS),
@@ -191,7 +188,7 @@ export const measureRestingPulse = ({
             // Drop the first seconds: the finger settles and the sensor
             // re-exposes right after contact.
             const settled = samples.filter(
-              (sample) => sample.t - firstCoveredAt! >= 3000
+              (sample) => sample.t - coveredSince >= 3000
             );
             const estimate = estimatePulseFromSignal(settled);
             finish({

@@ -27,6 +27,7 @@ import {
   useDevVersion,
 } from '../ui.tsx';
 import { getSessionActiveMinutes } from '../../utils/sessions/sessionTiming.ts';
+import { cloneJson } from '../../utils/data/typedObject.ts';
 import type { ReactNode } from 'react';
 import type { Intensity } from '../../types/sessions.ts';
 import type { BulkOptionsInput, BulkStats } from '../dataGenerator.ts';
@@ -179,9 +180,6 @@ const BULK_PRESETS: { id: string; label: string; options: BulkForm }[] = [
   },
 ];
 
-const cloneOptions = (options: BulkForm): BulkForm =>
-  JSON.parse(JSON.stringify(options));
-
 const toInt = (value: unknown, fallback = 0) => {
   const numeric = Number(value);
   return Number.isFinite(numeric) ? Math.round(numeric) : fallback;
@@ -256,7 +254,7 @@ export const DataPanel = () => {
   const [quickBodyFat, setQuickBodyFat] = useState<number | string>(22);
   const [quickRestingHr, setQuickRestingHr] = useState<number | string>(60);
 
-  const [bulk, setBulk] = useState(() => cloneOptions(INITIAL_BULK_INPUT));
+  const [bulk, setBulk] = useState(() => cloneJson(INITIAL_BULK_INPUT));
   const [lastStats, setLastStats] = useState<
     (BulkStats & { durationMs: number }) | null
   >(null);
@@ -755,7 +753,7 @@ export const DataPanel = () => {
               <DevButton
                 key={preset.id}
                 variant="secondary"
-                onClick={() => setBulk(cloneOptions(preset.options))}
+                onClick={() => setBulk(cloneJson(preset.options))}
               >
                 <Sparkles size={14} aria-hidden="true" />
                 {preset.label}

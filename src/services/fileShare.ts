@@ -19,6 +19,7 @@
  * `foodCatalog` and `openrouter` in heavy UI flows.
  */
 import { isAndroid, isNative } from '../utils/platform.ts';
+import { getErrorMessage } from '../utils/formatting/errorMessage.ts';
 
 export interface TextFile {
   fileName?: string;
@@ -40,7 +41,7 @@ export interface FileDelivery {
   error?: string;
 }
 
-type NamedTextFile = TextFile & { fileName: string };
+type NamedTextFile = TextFile & { fileName: string; content: string };
 
 /**
  * The iOS Share plugin rejects with `"Share canceled"` when the user dismisses
@@ -64,16 +65,14 @@ export const sanitizeExportFileName = (fileName: unknown): string => {
 };
 
 const isShareDismissed = (error: unknown) =>
-  SHARE_CANCEL_TEST.test(
-    String((error as Error | null)?.message ?? error ?? '')
-  );
+  SHARE_CANCEL_TEST.test(getErrorMessage(error));
 
 const deliverOnWeb = ({
   fileName,
   content,
   mimeType,
 }: NamedTextFile): FileDelivery => {
-  const blob = new Blob([content!], { type: mimeType });
+  const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.setAttribute('href', url);
@@ -105,7 +104,7 @@ const deliverOnNative = async ({
   // reclaim it once the share completes).
   const { uri } = await Filesystem.writeFile({
     path: fileName,
-    data: content!,
+    data: content,
     directory: Directory.Cache,
     encoding: Encoding.UTF8,
   });
@@ -131,7 +130,7 @@ const deliverOnNative = async ({
  */
 export const saveTextFile = async ({
   fileName,
-  content,
+  content = '',
   mimeType = 'text/plain;charset=utf-8;',
   title,
   dialogTitle,
@@ -155,7 +154,7 @@ export const saveTextFile = async ({
       success: false,
       method: 'none',
       fileName: safeName,
-      error: (error as Error | null)?.message ?? String(error),
+      error: getErrorMessage(error, String(error)),
     };
   }
 };
@@ -176,7 +175,7 @@ const deliverToAndroidDocuments = async ({
 
   const { uri } = await Filesystem.writeFile({
     path: fileName,
-    data: content!,
+    data: content,
     directory: Directory.Documents,
     encoding: Encoding.UTF8,
   });
@@ -209,7 +208,7 @@ export const saveTextFileToDevice = async (
     try {
       return await deliverToAndroidDocuments({
         fileName: sanitizeExportFileName(options.fileName),
-        content: options.content,
+        content: options.content ?? '',
       });
     } catch (error) {
       console.warn(

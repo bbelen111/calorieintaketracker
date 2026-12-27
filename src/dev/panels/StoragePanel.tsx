@@ -29,6 +29,7 @@ import {
 } from '../ui.tsx';
 import { subscribeDevBackup } from '../devBackup.ts';
 import { formatBytes } from '../storageTools.ts';
+import { isRecord } from '../../utils/data/typedObject.ts';
 import type { ChangeEvent } from 'react';
 import type { DevStorageInfo } from '../storageTools.ts';
 import type { DevFeedbackMessage } from '../ui.tsx';
@@ -159,14 +160,14 @@ export const StoragePanel = ({
     }
     try {
       const parsedDoc = JSON.parse(fixtureText);
-      if (!parsedDoc || typeof parsedDoc !== 'object') {
+      if (!isRecord(parsedDoc)) {
         setFeedback({ tone: 'error', text: 'That is not a JSON object.' });
         return;
       }
       setPendingImport({
         text: fixtureText,
-        app: parsedDoc.app,
-        exportedAt: parsedDoc.exportedAt,
+        app: String(parsedDoc.app ?? ''),
+        exportedAt: String(parsedDoc.exportedAt ?? ''),
       });
       setFeedback({
         tone: 'info',

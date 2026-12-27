@@ -11,6 +11,12 @@
  */
 import { Preferences } from '@capacitor/preferences';
 import { getPlatform, isNative } from '../utils/platform.ts';
+import { isRecord } from '../utils/data/typedObject.ts';
+import {
+  getErrorMessage,
+  getApiErrorText,
+} from '../utils/formatting/errorMessage.ts';
+import type { Untrusted } from '../types/primitives.ts';
 
 export const PUSH_INSTALLATION_ID_KEY = 'energyMapPushInstallationId';
 export const PUSH_REGISTRATION_CACHE_KEY = 'energyMapPushRegistrationCache';
@@ -78,21 +84,22 @@ export const getOrCreatePushInstallationId = async () => {
   return nextId;
 };
 
-export const loadPushRegistrationCache =
-  async (): Promise<PushRegistration | null> => {
-    try {
-      const { value } = await Preferences.get({
-        key: PUSH_REGISTRATION_CACHE_KEY,
-      });
-      if (!value) {
-        return null;
-      }
-      const parsed = JSON.parse(value);
-      return parsed && typeof parsed === 'object' ? parsed : null;
-    } catch {
+export const loadPushRegistrationCache = async (): Promise<
+  Untrusted<PushRegistration>
+> => {
+  try {
+    const { value } = await Preferences.get({
+      key: PUSH_REGISTRATION_CACHE_KEY,
+    });
+    if (!value) {
       return null;
     }
-  };
+    const parsed = JSON.parse(value);
+    return isRecord(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+};
 
 export const savePushRegistrationCache = async (
   record: PushRegistration | null
@@ -130,7 +137,7 @@ const postJson = async (url: string, body: unknown) => {
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
       const error: Error & { status?: number } = new Error(
-        payload?.error || `Push API request failed (${response.status})`
+        getApiErrorText(payload, `Push API request failed (${response.status})`)
       );
       error.status = response.status;
       throw error;
@@ -224,9 +231,10 @@ export const registerPushDeviceWithServer = async ({
     });
     return {
       ok: false,
-      error:
-        (error as Error)?.message ||
-        'Could not reach the push registration service.',
+      error: getErrorMessage(
+        error,
+        'Could not reach the push registration service.'
+      ),
     };
   }
 };
@@ -253,7 +261,7 @@ export const unregisterPushDeviceWithServer = async (): Promise<{
   } catch (error) {
     return {
       ok: false,
-      error: (error as Error)?.message || 'Could not unregister push device.',
+      error: getErrorMessage(error, 'Could not unregister push device.'),
     };
   }
 };

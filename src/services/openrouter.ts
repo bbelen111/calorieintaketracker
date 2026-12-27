@@ -9,6 +9,7 @@ import type {
   FoodParserPayload,
   GroundedBatch,
   GroundedEstimate,
+  LookupConfidence,
 } from '../types/ai.ts';
 import type { NutrientKey } from '../types/food.ts';
 import type { Untrusted } from '../types/primitives.ts';
@@ -17,6 +18,9 @@ import type { Untrusted } from '../types/primitives.ts';
 declare const Buffer: {
   from(data: string, encoding: string): { toString(encoding: string): string };
 };
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
 
 interface InlineData {
   mimeType: string;
@@ -101,7 +105,20 @@ export const MAX_IMAGE_COUNT = 3;
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 export const FOOD_PARSER_SCHEMA_VERSION = '1.1.0';
 const FOOD_PARSER_JSON_TAG = 'food_parser_json';
-const FOOD_ENTRY_CONFIDENCE = new Set(['high', 'medium', 'low']);
+const FOOD_ENTRY_CONFIDENCE = new Set<LookupConfidence>([
+  'high',
+  'medium',
+  'low',
+]);
+const FOOD_ENTRY_CATEGORIES = new Set([
+  'protein',
+  'carbs',
+  'vegetables',
+  'fats',
+  'supplements',
+  'custom',
+  'manual',
+]);
 const FOOD_MESSAGE_TYPES = new Set([
   'food_entries',
   'clarification',
@@ -165,9 +182,12 @@ function extractOpenRouterText(data: ProviderResponse | null): string {
   if (typeof content === 'string') return content.trim();
 
   if (Array.isArray(content)) {
-    return (content as { type?: unknown; text: string }[])
-      .filter((part) => part?.type === 'text' && typeof part.text === 'string')
-      .map((part) => part.text.trim())
+    return content
+      .map((part) =>
+        isRecord(part) && part.type === 'text'
+          ? asNonEmptyString(part.text)
+          : null
+      )
       .filter(Boolean)
       .join('\n\n');
   }
@@ -177,8 +197,7 @@ function extractOpenRouterText(data: ProviderResponse | null): string {
     : [];
   return legacyCandidates
     .flatMap((candidate) => candidate?.content?.parts || [])
-    .filter((part) => typeof part?.text === 'string')
-    .map((part) => (part.text as string).trim())
+    .map((part) => asNonEmptyString(part?.text))
     .filter(Boolean)
     .join('\n\n');
 }
@@ -236,22 +255,9 @@ function normalizeInlineHistoryPart(
     return { text };
   }
 
-  const inlineData = part.inlineData;
-  if (
-    inlineData &&
-    typeof inlineData === 'object' &&
-    asNonEmptyString(inlineData.mimeType) &&
-    asNonEmptyString(inlineData.data)
-  ) {
-    return {
-      inlineData: {
-        mimeType: inlineData.mimeType!,
-        data: inlineData.data!,
-      },
-    };
-  }
-
-  return null;
+  const mimeType = asNonEmptyString(part.inlineData?.mimeType);
+  const data = asNonEmptyString(part.inlineData?.data);
+  return mimeType && data ? { inlineData: { mimeType, data } } : null;
 }
 
 async function normalizeAsyncHistoryPart(
@@ -294,7 +300,7 @@ function normalizeFoodParserEntryV1(entry: RawEntry): AiFoodEntry | null {
 
   const grams = clampNumber(entry.grams, { min: 1, max: 2000 });
   const confidenceRaw = asNonEmptyString(entry.confidence)?.toLowerCase();
-  const confidence = FOOD_ENTRY_CONFIDENCE.has(confidenceRaw!)
+  const confidence = FOOD_ENTRY_CONFIDENCE.has(confidenceRaw)
     ? confidenceRaw
     : 'medium';
 
@@ -318,17 +324,7 @@ function normalizeFoodParserEntryV1(entry: RawEntry): AiFoodEntry | null {
       : [];
 
   const rawCategory = asNonEmptyString(entry.category)?.toLowerCase();
-  const category = [
-    'protein',
-    'carbs',
-    'vegetables',
-    'fats',
-    'supplements',
-    'custom',
-    'manual',
-  ].includes(rawCategory!)
-    ? rawCategory
-    : null;
+  const category = FOOD_ENTRY_CATEGORIES.has(rawCategory) ? rawCategory : null;
 
   return {
     name,
@@ -355,6 +351,12 @@ const MICRO_NUTRIENT_CLAMPS = {
   saturatedFats: { min: 0, max: 1000 },
   sugars: { min: 0, max: 1000 },
 };
+const MICRO_NUTRIENT_KEYS: NutrientKey[] = [
+  'fiber',
+  'sodium',
+  'saturatedFats',
+  'sugars',
+];
 
 const roundMicroValue = (value: number, key: string) => {
   const decimals = key === 'sodium' ? 0 : 1;
@@ -374,16 +376,16 @@ function normalizeFoodParserEntryV1Dot1(entry: RawEntry): AiFoodEntry | null {
   }
 
   const micros: Partial<Record<NutrientKey, number>> = {};
-  Object.entries(MICRO_NUTRIENT_CLAMPS).forEach(([key, bounds]) => {
-    const raw = entry?.[key as NutrientKey];
+  MICRO_NUTRIENT_KEYS.forEach((key) => {
+    const raw = entry?.[key];
     if (raw == null || raw === '') {
       return;
     }
-    const numeric = clampNumber(raw, bounds);
+    const numeric = clampNumber(raw, MICRO_NUTRIENT_CLAMPS[key]);
     if (numeric == null) {
       return;
     }
-    micros[key as NutrientKey] = roundMicroValue(numeric, key);
+    micros[key] = roundMicroValue(numeric, key);
   });
 
   return {
@@ -407,11 +409,8 @@ export function registerFoodParserVersion(
 
 function resolveFoodParserEntryNormalizer(version: unknown): EntryNormalizer {
   const normalizedVersion = normalizeSchemaVersion(version);
-  if (normalizedVersion && foodParserRegistry.has(normalizedVersion)) {
-    return foodParserRegistry.get(normalizedVersion)!;
-  }
-
   return (
+    (normalizedVersion && foodParserRegistry.get(normalizedVersion)) ||
     foodParserRegistry.get(FOOD_PARSER_SCHEMA_VERSION) ||
     normalizeFoodParserEntryV1
   );
@@ -474,13 +473,13 @@ export function parseFoodParserPayloadFromText(text: unknown): {
 
   try {
     const parsed = JSON.parse(match[1]);
-    if (!parsed || typeof parsed !== 'object') {
+    if (!isRecord(parsed)) {
       return fallback;
     }
 
     const messageTypeRaw =
       asNonEmptyString(parsed.messageType)?.toLowerCase() ?? null;
-    const messageType = FOOD_MESSAGE_TYPES.has(messageTypeRaw!)
+    const messageType = FOOD_MESSAGE_TYPES.has(messageTypeRaw)
       ? messageTypeRaw
       : null;
     if (!messageType) {
@@ -491,7 +490,11 @@ export function parseFoodParserPayloadFromText(text: unknown): {
     const normalizeFoodParserEntry =
       resolveFoodParserEntryNormalizer(parsedVersion);
     const entries = Array.isArray(parsed.entries)
-      ? parsed.entries.map(normalizeFoodParserEntry).filter(Boolean)
+      ? parsed.entries
+          .map((entry) =>
+            normalizeFoodParserEntry(isRecord(entry) ? entry : null)
+          )
+          .filter(Boolean)
       : [];
 
     const assistantMessageFromPayload = asNonEmptyString(
@@ -512,7 +515,7 @@ export function parseFoodParserPayloadFromText(text: unknown): {
         // the raw user text. Absent on older schemas — normalized to [].
         lookupTerms: Array.isArray(parsed.lookupTerms)
           ? parsed.lookupTerms
-              .map((item: unknown) => asNonEmptyString(item))
+              .map((item) => asNonEmptyString(item))
               .filter(Boolean)
               .slice(0, 6)
           : [],
@@ -714,15 +717,12 @@ function isQuotaExhaustedSignal(
     return false;
   }
 
+  const providerError = isRecord(data?.error) ? data.error : {};
   const errorText = String(data?.error || '').toLowerCase();
-  const statusText = String(
-    data?.status || (data?.error as ProviderResponse | undefined)?.status || ''
-  )
+  const statusText = String(data?.status || providerError.status || '')
     .toLowerCase()
     .trim();
-  const codeText = String(
-    data?.code || (data?.error as ProviderResponse | undefined)?.code || ''
-  )
+  const codeText = String(data?.code || providerError.code || '')
     .toLowerCase()
     .trim();
   const detailsText =
@@ -763,7 +763,9 @@ async function requestOpenRouter({
     body: JSON.stringify(body),
   });
 
-  const data = await response.json().catch(() => ({}));
+  const payload = await response.json().catch(() => null);
+  // Every value inside is `unknown`, so readers still have to check it.
+  const data = (isRecord(payload) ? payload : {}) as ProviderResponse;
 
   return { response, data };
 }
@@ -1067,7 +1069,7 @@ export async function sendOpenRouterMessage({
         }
 
         throw new OpenRouterError(
-          (data?.error as string) ||
+          asNonEmptyString(data?.error) ||
             `OpenRouter request failed (${response.status})`,
           response.status,
           data
@@ -1118,14 +1120,14 @@ export async function sendOpenRouterMessage({
       throw error;
     }
 
-    if ((error as Error)?.name === 'AbortError') {
+    if (isRecord(error) && error.name === 'AbortError') {
       throw new OpenRouterError('Request timed out. Please try again.', 408);
     }
 
     throw new OpenRouterError(
       'Network error - check your connection',
       0,
-      (error as Error)?.message || null
+      isRecord(error) ? asNonEmptyString(error.message) : null
     );
   } finally {
     cleanup();

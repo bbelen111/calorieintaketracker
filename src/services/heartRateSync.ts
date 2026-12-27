@@ -40,6 +40,7 @@ import { toLocalDateKey } from '../utils/healthConnectWindow.ts';
 import { isIOS } from '../utils/platform.ts';
 import { useEnergyMapStore } from '../store/useEnergyMapStore.ts';
 import { isHeartRateTrackingEnabled } from '../constants/health/heartRate.ts';
+import { getTodayDateKey, shiftDateKey } from '../utils/data/dateKeys.ts';
 import type { HealthDataType } from '@capgo/capacitor-health';
 import type { HealthStatus } from '../constants/health/healthSources.ts';
 import type { HeartRateEntry } from '../types/measurements.ts';
@@ -110,11 +111,6 @@ const setSyncEnabled = (enabled: boolean) => {
   }
 };
 
-const shiftLocalDateKey = (dateKey: DateKey, days: number): DateKey => {
-  const [year, month, day] = dateKey.split('-').map(Number);
-  return toLocalDateKey(new Date(year, month - 1, day + days))!;
-};
-
 /** `count` local date keys ending at `endDateKey` (oldest first). */
 export const buildSyncDateKeys = (
   endDateKey: DateKey,
@@ -122,7 +118,10 @@ export const buildSyncDateKeys = (
 ): DateKey[] => {
   const keys: DateKey[] = [];
   for (let offset = count - 1; offset >= 0; offset -= 1) {
-    keys.push(shiftLocalDateKey(endDateKey, -offset));
+    const dateKey = shiftDateKey(endDateKey, -offset);
+    if (dateKey) {
+      keys.push(dateKey);
+    }
   }
   return keys;
 };
@@ -152,18 +151,13 @@ export const buildSessionIntervalsByDate = (userData: UserDataInput) => {
   ].forEach((session) => {
     const startMs = Number(session?.startedAt);
     const endMs = Number(session?.endedAt);
-    if (
-      !Number.isFinite(startMs) ||
-      !Number.isFinite(endMs) ||
-      endMs <= startMs
-    ) {
+    const dateKey = toLocalDateKey(startMs);
+    if (!dateKey || !Number.isFinite(endMs) || endMs <= startMs) {
       return;
     }
-    const dateKey = toLocalDateKey(startMs)!;
-    if (!byDate.has(dateKey)) {
-      byDate.set(dateKey, []);
-    }
-    byDate.get(dateKey)!.push({ startMs, endMs });
+    const windows = byDate.get(dateKey) ?? [];
+    windows.push({ startMs, endMs });
+    byDate.set(dateKey, windows);
   });
   return byDate;
 };
@@ -188,7 +182,7 @@ export const runHeartRateSync = ({
   syncPromise = (async () => {
     setState({ isLoading: true, error: null });
     try {
-      const todayKey = toLocalDateKey(now)!;
+      const todayKey = toLocalDateKey(now) ?? getTodayDateKey();
       const days = backfill
         ? isIOS()
           ? HEART_RATE_BACKFILL_DAYS_IOS

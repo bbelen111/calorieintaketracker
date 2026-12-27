@@ -6,6 +6,7 @@ import {
   CapacitorBarcodeScannerScanOrientation,
   CapacitorBarcodeScannerTypeHint,
 } from '@capacitor/barcode-scanner';
+import { getErrorMessage } from '../utils/formatting/errorMessage.ts';
 
 export class BarcodeScannerError extends Error {
   declare code: string;
@@ -63,16 +64,14 @@ export async function scanNativeBarcode() {
 
     return {
       barcode,
-      format: (result as { format?: unknown })?.format ?? null,
+      format: result.format ?? null,
     };
   } catch (error) {
     if (error instanceof BarcodeScannerError) {
       throw error;
     }
 
-    const message = String(
-      (error as Error)?.message ?? error ?? ''
-    ).toLowerCase();
+    const message = getErrorMessage(error).toLowerCase();
     if (message.includes('cancel')) {
       throw new BarcodeScannerError(
         'Barcode scan canceled.',

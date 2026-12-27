@@ -1,5 +1,30 @@
 import { scaleNutrientValues } from '../../constants/nutrients/nutrients.ts';
-import type { FoodItem, NutritionValues } from '../../types/food.ts';
+import { isRecord } from '../data/typedObject.ts';
+import type {
+  FoodItem,
+  NutritionValues,
+  FoodPortion,
+} from '../../types/food.ts';
+
+/** A catalog row's portions: a list, or the JSON text of one. */
+export const parseStoredPortions = (value: unknown): FoodPortion[] => {
+  let list = value;
+  if (typeof value === 'string') {
+    try {
+      list = JSON.parse(value);
+    } catch {
+      return [];
+    }
+  }
+  return (Array.isArray(list) ? list : [])
+    .filter(isRecord)
+    .map(({ id, label, grams }) => ({
+      id: String(id ?? ''),
+      label: String(label ?? ''),
+      grams: Number(grams) || 0,
+    }))
+    .filter(({ id, grams }) => id && grams > 0);
+};
 
 interface EntryAmount {
   grams?: unknown;

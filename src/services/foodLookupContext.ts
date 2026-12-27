@@ -13,6 +13,9 @@ import {
   getLookupErrorReasonMessage as resolveCanonicalReasonMessage,
 } from './foodLookupReasons.ts';
 import { RAG_TIMING } from './ragBudget.ts';
+import { isRecord } from '../utils/data/typedObject.ts';
+import { getErrorMessage } from '../utils/formatting/errorMessage.ts';
+import { NUTRIENT_KEYS } from '../constants/nutrients/nutrients.ts';
 import type {
   AiFoodEntry,
   AiLookupMeta,
@@ -20,14 +23,11 @@ import type {
   FoodLookupResult,
   SourceWeights,
 } from '../types/ai.ts';
-import type { NutrientKey } from '../types/food.ts';
 import type { AiFoodLookupOptions, GroundingRequest } from './foodSearch.ts';
 
 type LookupMeta = FoodLookupResult & { entryName: string | null };
 type ReasonCode = string | null | undefined;
 /** A lookup error may say which source failed. */
-type SourceError = Error & { failedSource?: string };
-
 export interface LookupContextOptions {
   allowGroundingFallback?: boolean;
   enableDeferredGrounding?: boolean;
@@ -69,6 +69,7 @@ export const normalizeAiLookupResult = (
   { entryName = '' }: { entryName?: string | null } = {}
 ): LookupMeta => {
   const normalizedSource = result?.usedSource || FOOD_SEARCH_SOURCE.LOCAL;
+  const matchedPer100g = result?.matchedFood?.per100g;
 
   return {
     status: result?.status || 'no_match',
@@ -151,43 +152,28 @@ export const normalizeAiLookupResult = (
           subcategory: result.matchedFood.subcategory || null,
 
           per100g:
-            result.matchedFood.per100g &&
-            typeof result.matchedFood.per100g === 'object'
+            matchedPer100g && typeof matchedPer100g === 'object'
               ? {
-                  calories: Number(result.matchedFood.per100g.calories) || 0,
+                  calories: Number(matchedPer100g.calories) || 0,
 
-                  protein: Number(result.matchedFood.per100g.protein) || 0,
+                  protein: Number(matchedPer100g.protein) || 0,
 
-                  carbs: Number(result.matchedFood.per100g.carbs) || 0,
+                  carbs: Number(matchedPer100g.carbs) || 0,
 
-                  fats: Number(result.matchedFood.per100g.fats) || 0,
+                  fats: Number(matchedPer100g.fats) || 0,
 
                   // Micro passthrough is null-preserving: a nutrient the
                   // lookup source did not provide stays absent, so
                   // verification keeps it untracked instead of zero-filling.
                   ...Object.fromEntries(
-                    (
-                      [
-                        'fiber',
-                        'sodium',
-                        'saturatedFats',
-                        'sugars',
-                      ] as NutrientKey[]
-                    )
-                      .filter((key) => {
-                        const raw = result.matchedFood!.per100g![
-                          key
-                        ] as unknown;
-                        return (
-                          raw != null &&
-                          raw !== '' &&
-                          Number.isFinite(Number(raw))
-                        );
-                      })
-                      .map((key) => [
-                        key,
-                        Number(result.matchedFood!.per100g![key]),
-                      ])
+                    NUTRIENT_KEYS.flatMap((key) => {
+                      const raw: unknown = matchedPer100g[key];
+                      return raw != null &&
+                        raw !== '' &&
+                        Number.isFinite(Number(raw))
+                        ? [[key, Number(raw)]]
+                        : [];
+                    })
                   ),
                 }
               : null,
@@ -252,7 +238,7 @@ const buildLookupErrorMeta = (
     matchedFood: null,
 
     errorsBySource: {
-      [failedSource]: (error as Error | null)?.message || 'AI lookup failed.',
+      [failedSource]: getErrorMessage(error, 'AI lookup failed.'),
     },
 
     errorReasonsBySource: {
@@ -493,13 +479,12 @@ export const resolveFoodLookupContext = async ({
 
         return [entryKey, normalizeAiLookupResult(result, { entryName })];
       } catch (error) {
-        const failedSource =
-          (error as SourceError)?.failedSource &&
-          (Object.values(FOOD_SEARCH_SOURCE) as string[]).includes(
-            (error as SourceError).failedSource!
-          )
-            ? (error as SourceError).failedSource!
-            : FOOD_SEARCH_SOURCE.LOCAL;
+        const claimedSource = isRecord(error) ? error.failedSource : null;
+        const failedSource = Object.values(FOOD_SEARCH_SOURCE).includes(
+          claimedSource
+        )
+          ? claimedSource
+          : FOOD_SEARCH_SOURCE.LOCAL;
 
         return [entryKey, buildLookupErrorMeta(error, entryName, failedSource)];
       }

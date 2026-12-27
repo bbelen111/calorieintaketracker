@@ -15,7 +15,10 @@ export const parseRequestBody = (
   }
   if (typeof req?.body === 'string' && req.body.trim()) {
     try {
-      return JSON.parse(req.body);
+      const parsed: unknown = JSON.parse(req.body);
+      return parsed && typeof parsed === 'object'
+        ? (parsed as Record<string, unknown>)
+        : null;
     } catch {
       return null;
     }

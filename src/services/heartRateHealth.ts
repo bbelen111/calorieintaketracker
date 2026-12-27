@@ -30,6 +30,7 @@ import {
   normalizeRestingHeartRate,
   normalizeVo2Max,
 } from '../constants/health/heartRate.ts';
+import { getErrorMessage } from '../utils/formatting/errorMessage.ts';
 import type {
   AggregatedSample,
   AggregationType,
@@ -66,7 +67,10 @@ export const HEART_RATE_READ_TYPES: readonly HealthDataType[] = Object.freeze([
 ]);
 
 const warn = (message: string, error: unknown) =>
-  console.warn(`[HeartRate] ${message}:`, (error as Error)?.message ?? error);
+  console.warn(
+    `[HeartRate] ${message}:`,
+    getErrorMessage(error, String(error))
+  );
 
 const toSamples = <Sample>(
   result: { samples?: Sample[] } | null | undefined
@@ -302,16 +306,16 @@ export const readSessionHeartRate = async ({
 const toLaps = (
   events: WorkoutEvent[] | undefined
 ): NonNullable<HealthWorkout['laps']> =>
-  (events ?? [])
-    .filter((event) => event?.type === 'lap' && event.durationSeconds! > 0)
-    .map(({ date, durationSeconds, distanceMeters }) => {
-      const startMs = Date.parse(date);
-      return {
-        startMs,
-        endMs: startMs + durationSeconds! * 1000,
-        distanceMeters,
-      };
-    });
+  (events ?? []).flatMap((event) => {
+    if (event?.type !== 'lap' || !((event.durationSeconds ?? 0) > 0)) {
+      return [];
+    }
+    const { date, durationSeconds = 0, distanceMeters } = event;
+    const startMs = Date.parse(date);
+    return [
+      { startMs, endMs: startMs + durationSeconds * 1000, distanceMeters },
+    ];
+  });
 
 /**
  * Workouts recorded on a local day, oldest first.

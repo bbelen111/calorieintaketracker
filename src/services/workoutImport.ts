@@ -16,6 +16,7 @@ import {
 } from '../utils/sessions/workoutImport.ts';
 import { readSessionHeartRate } from './heartRateHealth.ts';
 import { readWorkoutDetails } from './workoutDetails.ts';
+import { getErrorMessage } from '../utils/formatting/errorMessage.ts';
 import type { HealthDataType, HealthSample } from '@capgo/capacitor-health';
 import type { HeartRateZoneModel } from '../utils/calculations/heartRate.ts';
 import type { ReadWindow } from '../utils/healthConnectWindow.ts';
@@ -43,7 +44,7 @@ const readDaySamples = async (
   } catch (error) {
     console.info(
       `[WorkoutImport] Optional ${dataType} read skipped:`,
-      (error as Error)?.message ?? error
+      getErrorMessage(error, String(error))
     );
     return null;
   }

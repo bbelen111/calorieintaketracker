@@ -24,3 +24,7 @@ export const recordOf = <Key extends string, Value>(
     Key,
     Value
   >;
+
+/** A deep copy of plain data, for engines without `structuredClone`. */
+export const cloneJson = <T>(value: T): T =>
+  JSON.parse(JSON.stringify(value)) as T;

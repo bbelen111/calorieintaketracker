@@ -6,6 +6,12 @@ import {
   scaleNutrientValues,
 } from '../constants/nutrients/nutrients.ts';
 import { KJ_PER_KCAL, roundTo } from '../utils/units/unitFormatter.ts';
+import { isRecord } from '../utils/data/typedObject.ts';
+import {
+  getErrorMessage,
+  isAbortError,
+  getApiErrorText,
+} from '../utils/formatting/errorMessage.ts';
 import type { OpenFoodFactsSodium } from '../constants/nutrients/nutrients.ts';
 import type {
   FoodItem,
@@ -232,17 +238,18 @@ async function apiRequest(
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
       throw new OpenFoodFactsError(
-        errorData.error || `Request failed: ${response.status}`,
+        getApiErrorText(errorData, `Request failed: ${response.status}`),
         response.status,
         errorData
       );
     }
 
-    return response.json();
+    const payload = await response.json();
+    return isRecord(payload) ? payload : null;
   } catch (error) {
     clearTimeout(timeoutId);
 
-    if ((error as Error)?.name === 'AbortError') {
+    if (isAbortError(error)) {
       throw new OpenFoodFactsError('Request timed out', 408);
     }
 
@@ -253,7 +260,7 @@ async function apiRequest(
     throw new OpenFoodFactsError(
       'Network error - check your connection',
       0,
-      (error as Error)?.message
+      getErrorMessage(error)
     );
   }
 }

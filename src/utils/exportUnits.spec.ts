@@ -35,6 +35,12 @@ const NUTRITION = {
 const lastContent = () =>
   (saveTextFile as Mock<typeof saveTextFile>).mock.calls.at(-1)![0]!.content!;
 
+const lastDocument = () =>
+  JSON.parse(lastContent()) as {
+    phase: PhaseView;
+    weightEntries: WeightEntry[];
+  };
+
 describe('phase export units', () => {
   beforeEach(() => (saveTextFile as Mock).mockClear());
 
@@ -68,7 +74,7 @@ describe('phase export units', () => {
   it('keeps the JSON export in stored units', async () => {
     await exportPhaseAsJSON(PHASE, WEIGHTS, NUTRITION, []);
 
-    const data = JSON.parse(lastContent());
+    const data = lastDocument();
     expect(data.phase.targetWeight).toBe(75);
     expect(data.weightEntries[0].weight).toBe(80);
   });
@@ -87,7 +93,7 @@ describe('phase export status', () => {
     expect(lastContent()).toContain(`Status,${label}\n`);
 
     await exportPhaseAsJSON(phase, WEIGHTS, NUTRITION, []);
-    expect(JSON.parse(lastContent()).phase.status).toBe(status);
+    expect(lastDocument().phase.status).toBe(status);
   });
 
   it('only calls a phase without an end date ongoing while it is active', async () => {

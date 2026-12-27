@@ -2,6 +2,7 @@ import {
   loadHistoryDocumentsByIds,
   saveHistoryDocumentsToDexie,
 } from '../utils/data/historyDatabase.ts';
+import { isRecord, cloneJson } from '../utils/data/typedObject.ts';
 import type {
   AiFoodEntry,
   AiLookupMeta,
@@ -276,8 +277,6 @@ let aggregateState = createEmptySnapshot();
 let sessionsState: RagTelemetrySession[] = [];
 let initialized = false;
 let hydratePromise: Promise<void> | null = null;
-
-const deepClone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
 const asNonNegativeNumber = (value: unknown) => {
   const parsed = Number(value);
@@ -738,10 +737,9 @@ const schedulePersistTelemetry = () => {
 
   // Never keep a Node test process (or a backgrounded worker) alive just for
   // a telemetry flush; the next mutation re-arms the timer anyway.
-  if (
-    typeof (persistTimer as { unref?: unknown } | null)?.unref === 'function'
-  ) {
-    (persistTimer as unknown as { unref: () => void }).unref();
+  const timer: unknown = persistTimer;
+  if (isRecord(timer) && typeof timer.unref === 'function') {
+    timer.unref();
   }
 };
 
@@ -754,7 +752,7 @@ const persistTelemetry = async () => {
     sessionId: sessionState.sessionId,
     startedAt: sessionState.startedAt,
     updatedAt: sessionState.updatedAt,
-    metrics: deepClone(sessionState.metrics),
+    metrics: cloneJson(sessionState.metrics),
   };
 
   sessionsState = [
@@ -769,14 +767,14 @@ const persistTelemetry = async () => {
       id: RAG_TELEMETRY_AGGREGATE_DOC_ID,
       payload: {
         updatedAt: Date.now(),
-        metrics: deepClone(aggregateState),
+        metrics: cloneJson(aggregateState),
       },
     },
     {
       id: RAG_TELEMETRY_SESSIONS_DOC_ID,
       payload: {
         updatedAt: Date.now(),
-        sessions: deepClone(sessionsState),
+        sessions: cloneJson(sessionsState),
       },
     },
   ]);
@@ -800,6 +798,7 @@ const ensureHydrated = async () => {
     const docsById = new Map(
       (loaded?.documents || []).map((doc) => [
         doc.id,
+        // Written by `persistTelemetry` above; nothing else uses these ids.
         doc.payload as {
           metrics?: Partial<RagTelemetryMetrics>;
           sessions?: RagTelemetrySession[];
@@ -1071,7 +1070,7 @@ export const getRagSourcePreferenceWeightsForCategory = async (
 };
 
 export const getRagTelemetrySessionSnapshot = () => {
-  const snapshot = deepClone(sessionState);
+  const snapshot = cloneJson(sessionState);
   const compared = snapshot.metrics.presentationNameDrift.compared;
   const drifted = snapshot.metrics.presentationNameDrift.drifted;
   snapshot.metrics.presentationNameDrift.rate =
@@ -1097,7 +1096,7 @@ export const getRagTelemetrySessionSnapshot = () => {
 
 export const getRagTelemetryAggregateSnapshot = async () => {
   await ensureHydrated();
-  return deepClone({
+  return cloneJson({
     metrics: aggregateState,
     sessions: sessionsState,
   });

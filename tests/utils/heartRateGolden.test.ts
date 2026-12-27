@@ -3,8 +3,9 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { computeGoldenOutputs } from '../helpers/heartRateGoldenFixture.ts';
+import { parseJson } from '../helpers/parseJson.ts';
 
-const expected = JSON.parse(
+const expected = parseJson<ReturnType<typeof computeGoldenOutputs>>(
   readFileSync(
     new URL('../fixtures/heartRateGolden.json', import.meta.url),
     'utf8'

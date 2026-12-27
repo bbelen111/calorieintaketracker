@@ -13,6 +13,7 @@ import {
   sendOpenRouterMessage,
   sendOpenRouterPresentation,
 } from '../../src/services/openrouter.ts';
+import { parseJson } from '../helpers/parseJson.ts';
 
 test.beforeEach(() => {
   __resetOpenRouterRateLimitQueueForTests();
@@ -69,15 +70,17 @@ test('sendOpenRouterMessage sends messages and reads chat-completions output', a
   }
 });
 
+type SentBody = { messages: { content: { text: string }[] }[] };
+
 test('parser payload validation and correction retry use OpenRouter messages', async () => {
   const originalFetch = globalThis.fetch;
   let calls = 0;
   globalThis.fetch = (async (_url, options = {}) => {
     calls += 1;
-    const body = JSON.parse(options.body as string);
+    const body = parseJson<SentBody>(options.body as string);
     if (calls === 2) {
       assert.ok(
-        body.messages.at(-1).content[0].text.includes('FORMAT CORRECTION')
+        body.messages.at(-1)!.content[0].text.includes('FORMAT CORRECTION')
       );
     }
     const content =
@@ -228,8 +231,8 @@ test('a units note follows the prompt, and metric requests carry none', async ()
   const originalFetch = globalThis.fetch;
   const prompts: string[] = [];
   globalThis.fetch = (async (_url, options = {}) => {
-    const body = JSON.parse(options.body as string);
-    prompts.push(body.messages.at(-1).content[0].text);
+    const body = parseJson<SentBody>(options.body as string);
+    prompts.push(body.messages.at(-1)!.content[0].text);
     return {
       ok: true,
       status: 200,

@@ -102,9 +102,19 @@ const buildLocalKey = ({
     pinnedFoodIds,
   ]);
 
+// Both keys are read back only from what the builders above and below wrote.
+type LocalKeyParts = [
+  LocalRequest['query'],
+  LocalRequest['category'],
+  LocalRequest['subcategory'],
+  LocalRequest['sortBy'],
+  LocalRequest['sortOrder'],
+  LocalRequest['pinnedFoodIds'],
+];
+
 const parseLocalKey = (key: string): LocalRequest => {
   const [query, category, subcategory, sortBy, sortOrder, pinnedFoodIds] =
-    JSON.parse(key);
+    JSON.parse(key) as LocalKeyParts;
   return { query, category, subcategory, sortBy, sortOrder, pinnedFoodIds };
 };
 
@@ -115,6 +125,9 @@ const buildOnlineKey = ({
   query: string;
   nonce: number;
 }): string => JSON.stringify([query, nonce]);
+
+const parseOnlineQuery = (key: string): string =>
+  (JSON.parse(key) as [string, number])[0];
 
 const firstSourceError = (
   errorsBySource: object | null | undefined
@@ -275,7 +288,7 @@ export const useFoodBrowser = ({
     let cancelled = false;
 
     const timer = setTimeout(async () => {
-      const [onlineQuery] = JSON.parse(onlineKey);
+      const onlineQuery = parseOnlineQuery(onlineKey);
       try {
         const result = await searchFoodsOnline({
           query: onlineQuery,
@@ -479,7 +492,7 @@ export const useFoodBrowser = ({
     try {
       if (isOnlineMode) {
         const requestKey = onlineKey;
-        const [onlineQuery] = JSON.parse(requestKey);
+        const onlineQuery = parseOnlineQuery(requestKey);
         const page = (onlineState?.page ?? 1) + 1;
         const result = await searchFoodsOnline({
           query: onlineQuery,

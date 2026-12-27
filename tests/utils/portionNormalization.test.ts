@@ -2,10 +2,26 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  parseStoredPortions,
   normalizePortionUnit,
   resolveEntryGrams,
   scaleMacrosFromPer100g,
 } from '../../src/utils/food/portionNormalization.ts';
+
+test('parseStoredPortions reads a list or its JSON text and drops unusable rows', () => {
+  const rows = [
+    { id: 'cup', label: '1 cup', grams: '240' },
+    { id: 'bad', label: 'No weight', grams: 0 },
+    { label: 'No id', grams: 10 },
+    null,
+  ];
+  const expected = [{ id: 'cup', label: '1 cup', grams: 240 }];
+  assert.deepEqual(parseStoredPortions(rows), expected);
+  assert.deepEqual(parseStoredPortions(JSON.stringify(rows)), expected);
+  for (const value of [null, '', 'not json', '{}', 5]) {
+    assert.deepEqual(parseStoredPortions(value), []);
+  }
+});
 
 test('normalizePortionUnit lowercases and trims values', () => {
   assert.equal(normalizePortionUnit('  TbSp  '), 'tbsp');

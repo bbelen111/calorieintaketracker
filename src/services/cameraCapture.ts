@@ -11,6 +11,7 @@ import {
   computeCoverCrop,
   fitWithinMaxEdge,
 } from '../utils/visuals/cameraFrame.ts';
+import { isRecord } from '../utils/data/typedObject.ts';
 import type { CropRect } from '../utils/visuals/cameraFrame.ts';
 
 type CanvasSource = HTMLVideoElement | HTMLCanvasElement;
@@ -60,7 +61,7 @@ export const stopCameraStream = (stream: MediaStream | null | undefined) => {
 };
 
 export const classifyCameraError = (error: unknown): string => {
-  switch ((error as Error | null)?.name) {
+  switch (isRecord(error) ? error.name : null) {
     case 'NotAllowedError':
     case 'SecurityError':
       return CAMERA_ERROR.PERMISSION;
@@ -86,15 +87,13 @@ export const countCameras = async () => {
 };
 
 export const supportsTorch = (track: MediaStreamTrack | null | undefined) =>
-  Boolean(
-    (track?.getCapabilities?.() as { torch?: boolean } | undefined)?.torch
-  );
+  Boolean(track?.getCapabilities?.()?.torch);
 
 /** Resolves to whether the torch accepted the change. */
 export const setTorch = async (track: MediaStreamTrack, enabled: boolean) => {
   try {
     await track.applyConstraints({
-      advanced: [{ torch: enabled } as MediaTrackConstraintSet],
+      advanced: [{ torch: enabled }],
     });
     return true;
   } catch {
@@ -153,10 +152,7 @@ export const captureMealPhoto = async (
   {
     viewportWidth,
     viewportHeight,
-  }: { viewportWidth: number; viewportHeight: number } = {} as {
-    viewportWidth: number;
-    viewportHeight: number;
-  }
+  }: { viewportWidth: number; viewportHeight: number }
 ): Promise<File> => {
   const crop = computeCoverCrop(
     video?.videoWidth,
@@ -186,7 +182,11 @@ export const captureMealPhoto = async (
     if (blob.size <= CAMERA_CAPTURE_MAX_BYTES) break;
   }
 
-  return new File([blob!], `meal-photo-${Date.now()}.jpg`, {
+  if (!blob) {
+    throw new Error('Could not encode the photo');
+  }
+
+  return new File([blob], `meal-photo-${Date.now()}.jpg`, {
     type: 'image/jpeg',
   });
 };

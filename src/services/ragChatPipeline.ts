@@ -41,6 +41,8 @@ import {
   RAG_LOOKUP_CONCURRENCY_LIMIT,
   resolveRagStageTimeoutMs,
 } from './ragBudget.ts';
+import { isRecord } from '../utils/data/typedObject.ts';
+import { getErrorMessage } from '../utils/formatting/errorMessage.ts';
 import type {
   AiChatResult,
   AiFoodEntry,
@@ -342,13 +344,8 @@ const fireAndForgetTelemetry = (promise: Promise<void>) => {
  * discarded). Returns null when the response carries no usage block.
  */
 const extractUsageStats = (raw: unknown): TokenUsage | null => {
-  const usage = (
-    (raw as { usage?: unknown } | null)?.usage &&
-    typeof (raw as { usage?: unknown }).usage === 'object'
-      ? (raw as { usage?: unknown }).usage
-      : null
-  ) as Record<string, unknown> | null;
-  if (!usage) {
+  const usage = isRecord(raw) ? raw.usage : null;
+  if (!isRecord(usage)) {
     return null;
   }
 
@@ -400,6 +397,8 @@ const formatMacroGramsForSummary = (value: unknown) => {
   return `${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)}g`;
 };
 
+const MACRO_KEYS: MacroKey[] = ['protein', 'carbs', 'fats'];
+
 const didVerificationMateriallyChangeEntries = (
   extractedEntries: AiFoodEntry[] = [],
   verifiedEntries: AiFoodEntry[] = []
@@ -427,7 +426,7 @@ const didVerificationMateriallyChangeEntries = (
       return true;
     }
 
-    return (['protein', 'carbs', 'fats'] as MacroKey[]).some((key) => {
+    return MACRO_KEYS.some((key) => {
       const verifiedVal = Math.max(0, Number(verified[key]) || 0);
       const extractedVal = Math.max(0, Number(extracted[key]) || 0);
       return (
@@ -577,15 +576,17 @@ export const runRagChatPipeline = async ({
 
   /** Fail-closed guard: without a usable extraction module, fall back to the
    *  legacy single-call processing path instead of throwing mid-request. */
-  if (enableRag && typeof sendOpenRouterExtraction !== 'function') {
-    enableRag = false;
-  }
-  if (enableRag) {
+  const sendExtraction =
+    enableRag && typeof sendOpenRouterExtraction === 'function'
+      ? sendOpenRouterExtraction
+      : null;
+  enableRag = Boolean(sendExtraction);
+  if (sendExtraction) {
     transitionStage(CHAT_PIPELINE_STAGE.EXTRACTION);
     const extractionStartedAt = getNowMs();
 
     const runExtractionAttempt = async (messageOverride = trimmedText) =>
-      sendOpenRouterExtraction!({
+      sendExtraction({
         message: messageOverride,
         foodContextSummary: rollingFoodContextSummary,
         unitsNote,
@@ -989,7 +990,7 @@ export const runRagChatPipeline = async ({
             typeof console.warn === 'function'
           ) {
             console.warn('Presentation fallback to verified entries', {
-              message: (presentationError as Error)?.message || 'Unknown error',
+              message: getErrorMessage(presentationError, 'Unknown error'),
             });
           }
 
@@ -1092,13 +1093,14 @@ export const runRagChatPipeline = async ({
         result.foodParser.entries,
         trimmedText
       );
-      lookupContext = await resolveFoodLookupContext({
+      const legacyContext = await resolveFoodLookupContext({
         messageId: resolvedAssistantMessageId,
         entries: normalizedLegacyEntries,
         isOnline,
         lookupOptions: normalizedLookupOptions,
         groundedBatchTimeoutMs: resolveStageTimeout('groundingBatch'),
       });
+      lookupContext = legacyContext;
 
       const verifiedLegacyResults = await Promise.all(
         normalizedLegacyEntries.map((entry, index) => {
@@ -1110,7 +1112,7 @@ export const runRagChatPipeline = async ({
           return resolveAiFoodEntry({
             entry,
             isOnline,
-            lookupMeta: lookupContext![entryKey] || null,
+            lookupMeta: legacyContext[entryKey] || null,
           });
         })
       );
@@ -1126,7 +1128,7 @@ export const runRagChatPipeline = async ({
           normalizedLegacyEntries[index]?.name
         );
         if (item?.lookupMeta) {
-          lookupContext![entryKey] = item.lookupMeta;
+          legacyContext[entryKey] = item.lookupMeta;
         }
       });
 

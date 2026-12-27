@@ -102,6 +102,14 @@ function validateVersionCode(versionCode: number) {
   }
 }
 
+/** The fields read back from package.json and package-lock.json. */
+interface PackageVersions {
+  version?: string;
+  packages?: Record<string, { version?: string }>;
+}
+
+const parseVersions = (text: string) => JSON.parse(text) as PackageVersions;
+
 export function applyVersionToPackageJson(text: string, version: string) {
   const pattern = /^ {2}"version": "[^"]+"/m;
   if (!pattern.test(text)) {
@@ -111,7 +119,7 @@ export function applyVersionToPackageJson(text: string, version: string) {
   }
 
   const next = text.replace(pattern, `  "version": "${version}"`);
-  const parsed = JSON.parse(next);
+  const parsed = parseVersions(next);
   if (parsed.version !== version) {
     throw new Error(
       `Failed to verify updated version in package.json (got "${parsed.version}")`
@@ -140,7 +148,7 @@ export function applyVersionToPackageLock(text: string, version: string) {
 
   next = next.replace(rootPkgPattern, `$1${version}$2`);
 
-  const parsed = JSON.parse(next);
+  const parsed = parseVersions(next);
   if (
     parsed.version !== version ||
     parsed.packages?.['']?.version !== version
@@ -226,7 +234,7 @@ export function bumpVersionInDirectory(
 ) {
   const pkgPath = join(rootDir, 'package.json');
   const pkgText = readFileSync(pkgPath, 'utf8');
-  const previousVersion = JSON.parse(pkgText).version;
+  const previousVersion = parseVersions(pkgText).version ?? '';
 
   const version = computeNextVersion(previousVersion, spec);
   const versionCode = codeOverride ?? computeVersionCode(version);

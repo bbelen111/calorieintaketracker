@@ -24,6 +24,8 @@ import {
   parseHeartRateMeasurement,
 } from '../utils/calculations/heartRate.ts';
 import { isNative } from '../utils/platform.ts';
+import { isRecord } from '../utils/data/typedObject.ts';
+import { getErrorMessage } from '../utils/formatting/errorMessage.ts';
 import type { BleClientInterface } from '@capacitor-community/bluetooth-le';
 import type { HeartRateSensor } from '../types/userData.ts';
 import type { HeartRateZoneModel } from '../utils/calculations/heartRate.ts';
@@ -109,9 +111,9 @@ const INITIAL_STATE: Readonly<HeartRateSensorState> = Object.freeze({
 let state: HeartRateSensorState = INITIAL_STATE;
 const listeners = new Set<() => void>();
 let isBleInitialized = false;
-let scanTimer: ReturnType<typeof setTimeout> | null = null;
-let checkpointTimer: ReturnType<typeof setInterval> | null = null;
-let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+let scanTimer: ReturnType<typeof setTimeout> | undefined;
+let checkpointTimer: ReturnType<typeof setInterval> | undefined;
+let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
 let reconnectAttempts = 0;
 let intentionalDisconnect = false;
 let recordingZoneModel: HeartRateZoneModel | null = null;
@@ -134,7 +136,7 @@ export const useHeartRateSensorState = () =>
   );
 
 const describeError = (error: unknown, fallback: string): string => {
-  const message = String((error as Error)?.message ?? error ?? '').trim();
+  const message = getErrorMessage(error).trim();
   if (/disabled|not enabled|powered off/i.test(message)) {
     return 'Bluetooth is off. Turn it on and try again.';
   }
@@ -297,6 +299,41 @@ const clearCheckpoint = async () => {
   }
 };
 
+const toNumberOrNull = (value: unknown): number | null =>
+  Number.isFinite(value) ? value : null;
+
+/** A checkpointed recording, or `null` when it can't be summarized. */
+const readRecording = (value: unknown): HeartRateRecording | null => {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const { kind, startedAt, areaBpmSeconds, coveredSeconds } = value;
+  if (
+    (kind !== 'cardio' && kind !== 'training') ||
+    !Number.isFinite(startedAt) ||
+    !Number.isFinite(areaBpmSeconds) ||
+    !Number.isFinite(coveredSeconds)
+  ) {
+    return null;
+  }
+  const lastSample = isRecord(value.lastSample) ? value.lastSample : {};
+  const { timeMs, bpm } = lastSample;
+  return {
+    kind,
+    startedAt,
+    areaBpmSeconds,
+    coveredSeconds,
+    sampleCount: toNumberOrNull(value.sampleCount) ?? 0,
+    minBpm: toNumberOrNull(value.minBpm),
+    maxBpm: toNumberOrNull(value.maxBpm),
+    zoneSeconds: Array.isArray(value.zoneSeconds)
+      ? value.zoneSeconds.map((seconds) => toNumberOrNull(seconds) ?? 0)
+      : [],
+    lastSample:
+      Number.isFinite(timeMs) && Number.isFinite(bpm) ? { timeMs, bpm } : null,
+  };
+};
+
 /**
  * A recording interrupted by an app kill, as a session summary ending at the
  * last checkpoint, or `null`. Call once on launch; `discardInterruptedRecording`
@@ -311,14 +348,19 @@ export const readInterruptedRecording = async (): Promise<
       return null;
     }
     const parsed = JSON.parse(value);
-    const recording = parsed?.recording;
-    const endedAt = Number(recording?.lastSample?.timeMs ?? parsed?.savedAt);
+    const checkpoint = isRecord(parsed) ? parsed : {};
+    const recording = readRecording(checkpoint.recording);
+    const endedAt = Number(recording?.lastSample?.timeMs ?? checkpoint.savedAt);
     const summary = summarizeRecording(recording, endedAt);
     if (!summary) {
       await clearCheckpoint();
       return null;
     }
-    return { ...summary, deviceName: parsed?.deviceName ?? null };
+    const { deviceName } = checkpoint;
+    return {
+      ...summary,
+      deviceName: typeof deviceName === 'string' ? deviceName : null,
+    };
   } catch {
     await clearCheckpoint();
     return null;
@@ -376,7 +418,7 @@ const subscribeMeasurements = async (
 };
 
 const scheduleReconnect = () => {
-  clearTimeout(reconnectTimer!);
+  clearTimeout(reconnectTimer);
   if (reconnectAttempts >= RECONNECT_ATTEMPTS || !state.deviceId) {
     setState({
       connection: 'disconnected',
@@ -387,11 +429,12 @@ const scheduleReconnect = () => {
   reconnectAttempts += 1;
   setState({ connection: 'reconnecting' });
   reconnectTimer = setTimeout(async () => {
+    const { deviceId, deviceName } = state;
+    if (!deviceId) {
+      return;
+    }
     try {
-      await connectToDevice({
-        deviceId: state.deviceId!,
-        name: state.deviceName,
-      });
+      await connectToDevice({ deviceId, name: deviceName });
     } catch {
       scheduleReconnect();
     }
@@ -474,7 +517,7 @@ export const startSensorScan = async () => {
         setState({ scanResults: [...others, entry] });
       }
     );
-    clearTimeout(scanTimer!);
+    clearTimeout(scanTimer);
     scanTimer = setTimeout(() => {
       stopSensorScan();
     }, SCAN_DURATION_MS);
@@ -487,7 +530,7 @@ export const startSensorScan = async () => {
 };
 
 export const stopSensorScan = async () => {
-  clearTimeout(scanTimer!);
+  clearTimeout(scanTimer);
   if (state.connection === 'scanning') {
     setState({ connection: state.deviceId ? 'disconnected' : 'idle' });
   }
@@ -534,7 +577,7 @@ export const connectSensor = async ({
 
 export const disconnectSensor = async () => {
   intentionalDisconnect = true;
-  clearTimeout(reconnectTimer!);
+  clearTimeout(reconnectTimer);
   const { deviceId } = state;
   setState({ connection: 'idle', currentBpm: null, battery: null });
   if (!deviceId) {
@@ -578,7 +621,7 @@ export const startRecording = ({
   recordingZoneModel = zoneModel;
   setState({ recording: createRecording({ kind, startedAt: Date.now() }) });
   setKeepAwake(true);
-  clearInterval(checkpointTimer!);
+  clearInterval(checkpointTimer);
   checkpointTimer = setInterval(writeCheckpoint, CHECKPOINT_INTERVAL_MS);
   return true;
 };
@@ -586,7 +629,7 @@ export const startRecording = ({
 /** Stops the recording and returns its session summary (or null if too short). */
 export const finishRecording = () => {
   const summary = summarizeRecording(state.recording, Date.now());
-  clearInterval(checkpointTimer!);
+  clearInterval(checkpointTimer);
   recordingZoneModel = null;
   setState({ recording: null });
   setKeepAwake(false);
@@ -595,7 +638,7 @@ export const finishRecording = () => {
 };
 
 export const cancelRecording = () => {
-  clearInterval(checkpointTimer!);
+  clearInterval(checkpointTimer);
   recordingZoneModel = null;
   setState({ recording: null });
   setKeepAwake(false);
@@ -604,9 +647,9 @@ export const cancelRecording = () => {
 
 /** Test seam. */
 export const resetHeartRateSensorState = () => {
-  clearTimeout(scanTimer!);
-  clearInterval(checkpointTimer!);
-  clearTimeout(reconnectTimer!);
+  clearTimeout(scanTimer);
+  clearInterval(checkpointTimer);
+  clearTimeout(reconnectTimer);
   reconnectAttempts = 0;
   intentionalDisconnect = false;
   recordingZoneModel = null;

@@ -155,7 +155,10 @@ const applyStatusBarTheme = async (
     results.statusBar = { success: true };
   } catch (error) {
     console.warn('Failed to set status bar style:', error);
-    results.statusBar = { success: false, error: getErrorMessage(error) };
+    results.statusBar = {
+      success: false,
+      error: getErrorMessage(error, String(error)),
+    };
   }
 };
 
@@ -184,7 +187,10 @@ const applyNavigationBarTheme = async (
     results.navigationBar = { success: true };
   } catch (error) {
     console.warn('Failed to set navigation bar style:', error);
-    results.navigationBar = { success: false, error: getErrorMessage(error) };
+    results.navigationBar = {
+      success: false,
+      error: getErrorMessage(error, String(error)),
+    };
   }
 };
 
@@ -206,7 +212,10 @@ const applyKeyboardTheme = async (
     results.keyboard = { success: true };
   } catch (error) {
     console.warn('Failed to set keyboard style:', error);
-    results.keyboard = { success: false, error: getErrorMessage(error) };
+    results.keyboard = {
+      success: false,
+      error: getErrorMessage(error, String(error)),
+    };
   }
 };
 

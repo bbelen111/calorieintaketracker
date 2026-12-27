@@ -5,6 +5,7 @@
  * reload.
  */
 
+import { cloneJson } from '../utils/data/typedObject.ts';
 import type { UserData } from '../types/userData.ts';
 
 export interface DevBackup {
@@ -26,7 +27,7 @@ const clone = <T>(value: T): T => {
     // Fall through to JSON clone for unusual values.
   }
   try {
-    return JSON.parse(JSON.stringify(value));
+    return cloneJson(value);
   } catch {
     return value;
   }

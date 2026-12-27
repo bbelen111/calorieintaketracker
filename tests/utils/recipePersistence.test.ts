@@ -12,7 +12,9 @@ import {
   loadAllHistoryDocuments,
 } from '../../src/utils/data/historyDatabase.ts';
 import { withWindowStorage } from '../helpers/capacitorShims.ts';
+import { parseJson } from '../helpers/parseJson.ts';
 import type { Recipe } from '../../src/types/food.ts';
+import type { UserData } from '../../src/types/userData.ts';
 
 const PROFILE_KEY = 'energyMapData_profile';
 
@@ -77,7 +79,7 @@ test('recipes persist in the profile payload (not Dexie history) and load back',
     });
 
     const stored = await Preferences.get({ key: PROFILE_KEY });
-    const profile = JSON.parse(stored.value!);
+    const profile = parseJson<UserData>(stored.value!);
     assert.equal(profile.recipes.length, 1);
     assert.equal(profile.recipes[0].name, 'Rice bowl');
 

@@ -1,4 +1,11 @@
 ﻿import { Capacitor } from '@capacitor/core';
+import { parseStoredPortions } from '../utils/food/portionNormalization.ts';
+import { isRecord } from '../utils/data/typedObject.ts';
+import {
+  getErrorMessage,
+  isAbortError,
+  getApiErrorText,
+} from '../utils/formatting/errorMessage.ts';
 import type { OnlineFood } from '../types/food.ts';
 
 interface RetryOptions {
@@ -153,21 +160,6 @@ function round2(num: unknown) {
 // portions, previewMacros, type/source/brand) so no downstream consumer needs
 // special-casing.
 
-const parsePortions = (value: unknown): Record<string, unknown>[] => {
-  if (Array.isArray(value)) {
-    return value as Record<string, unknown>[];
-  }
-  if (!value) {
-    return [];
-  }
-  try {
-    const parsed = JSON.parse(value as string);
-    return Array.isArray(parsed) ? (parsed as Record<string, unknown>[]) : [];
-  } catch {
-    return [];
-  }
-};
-
 export const mapCatalogFoodToFood = (
   row: Record<string, unknown> | null | undefined,
   index = 0
@@ -186,24 +178,21 @@ export const mapCatalogFoodToFood = (
     return Math.max(0, Number(row[key]) || 0);
   };
 
+  const sodium = micro('sodium');
   const per100g = {
     calories: Math.round(macro('calories')),
     protein: round2(macro('protein')),
     carbs: round2(macro('carbs')),
     fats: round2(macro('fats')),
     fiber: micro('fiber'),
-    sodium: micro('sodium') == null ? null : Math.round(micro('sodium')!),
+    sodium: sodium == null ? null : Math.round(sodium),
     saturatedFats: micro('saturated_fats'),
     sugars: micro('sugars'),
   };
 
-  const portions = parsePortions(row?.portions)
-    .map((p) => ({
-      id: String(p?.id ?? ''),
-      label: String(p?.label ?? ''),
-      grams: Math.round(Number(p?.grams) || 0),
-    }))
-    .filter((p) => p.id && p.grams > 0);
+  const portions = parseStoredPortions(row?.portions)
+    .map((p) => ({ ...p, grams: Math.round(p.grams) }))
+    .filter((p) => p.grams > 0);
 
   const servingPortion = portions.find((p) => p.grams !== 100) || null;
 
@@ -265,7 +254,7 @@ async function apiRequest(
   action: string,
   params: Record<string, unknown> = {},
   options: { signal?: AbortSignal; retry?: RetryOptions } = {}
-): Promise<FoodsResponse | null | undefined> {
+): Promise<FoodsResponse | null> {
   const resolvedBase = API_BASE || '/api/foods';
 
   if (Capacitor.isNativePlatform() && resolvedBase.startsWith('/')) {
@@ -311,17 +300,18 @@ async function apiRequest(
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
         lastError = new FoodsApiError(
-          errorData.error || `Request failed: ${response.status}`,
+          getApiErrorText(errorData, `Request failed: ${response.status}`),
           response.status,
           errorData
         );
       } else {
-        return response.json();
+        const payload = await response.json();
+        return isRecord(payload) ? payload : null;
       }
     } catch (error) {
       cleanup();
 
-      if ((error as Error)?.name === 'AbortError') {
+      if (isAbortError(error)) {
         // A caller-initiated abort must never be retried; only the per-attempt
         // timeout is treated as transient (408).
         const externallyAborted = Boolean(options.signal?.aborted);
@@ -338,7 +328,7 @@ async function apiRequest(
         lastError = new FoodsApiError(
           'Network error - check your connection',
           0,
-          (error as Error)?.message
+          getErrorMessage(error)
         );
       }
     }
@@ -353,6 +343,8 @@ async function apiRequest(
 
     throw lastError;
   }
+
+  throw new FoodsApiError('Request failed');
 }
 
 export async function searchFoods(
@@ -408,7 +400,7 @@ export async function searchFoods(
     ? data.catalogFoods
     : [];
   const foods = catalogRows.map((row, index) =>
-    mapCatalogFoodToFood(row as Record<string, unknown> | null, index)
+    mapCatalogFoodToFood(isRecord(row) ? row : null, index)
   );
 
   const totalResults = Number.parseInt(

@@ -84,6 +84,9 @@ import {
 } from './pushRegistration.ts';
 import { useEnergyMapStore } from '../store/useEnergyMapStore.ts';
 import { getSessionWindow } from '../utils/sessions/sessionTiming.ts';
+import { isRecord } from '../utils/data/typedObject.ts';
+import { getErrorMessage } from '../utils/formatting/errorMessage.ts';
+import { normalizeDateKey } from '../utils/data/dateKeys.ts';
 import type {
   ActionPerformed,
   DeliveredNotificationSchema,
@@ -256,6 +259,44 @@ const buildSignature = (item: LocalNotificationSchema): string =>
     extra: item.extra ?? null,
   });
 
+/** What a notification carries for a tap on it; plugins leave it untyped. */
+const readExtra = (value: unknown): NotificationExtra =>
+  isRecord(value)
+    ? {
+        ...value,
+        route: typeof value.route === 'string' ? value.route : undefined,
+      }
+    : {};
+
+const isChannelId = (value: unknown): value is NotificationChannelId =>
+  Object.values(NOTIFICATION_CHANNEL_IDS).includes(value);
+
+/** A remote push as an inbox item, or `null` when it has no text. */
+const toPushInboxItem = (
+  notification: PushNotificationSchema | null | undefined,
+  nowMs: number
+) => {
+  const data = readExtra(notification?.data);
+  const title = String(notification?.title ?? data.title ?? '').trim();
+  const body = String(notification?.body ?? data.body ?? '').trim();
+  if (!title && !body) {
+    return null;
+  }
+  const dedupeKey = `push:${String(notification?.id || `${title}:${body}`).trim()}`;
+  return {
+    id: dedupeKey,
+    dedupeKey,
+    kind: IN_APP_NOTIFICATION_KINDS.ANNOUNCEMENT,
+    title: title || 'Energy Map update',
+    body,
+    channelId: NOTIFICATION_CHANNEL_IDS.ANNOUNCEMENTS,
+    createdAt: nowMs,
+    autoResolve: false,
+    dateKey: toLocalDateKey(new Date(nowMs)),
+    extra: { ...data, route: data.route || NOTIFICATION_ROUTES.OPEN_HOME },
+  };
+};
+
 const dispatchTapAction = (extra: NotificationExtra | null | undefined) => {
   if (!extra || typeof extra !== 'object') {
     return;
@@ -361,7 +402,7 @@ const commitInAppInbox = async ({
     patch.activeBanner = banner;
   } else if (
     state.activeBanner &&
-    !items.some((item) => item.id === state.activeBanner!.id)
+    !items.some(({ id }) => id === state.activeBanner?.id)
   ) {
     patch.activeBanner = null;
   }
@@ -401,19 +442,20 @@ const getCurrentNotificationSettings = () =>
     useEnergyMapStore.getState().userData?.notifications
   );
 
+/** iOS leaves the channel out. */
+const readChannelId = (notification: OsNotification | null | undefined) =>
+  notification && 'channelId' in notification
+    ? notification.channelId
+    : undefined;
+
 const deriveLocalNotificationMeta = (
   notification: OsNotification,
   nowMs = Date.now()
 ): LocalNotificationMeta => {
   const numericId = Number(notification?.id);
-  const extra =
-    notification?.extra && typeof notification.extra === 'object'
-      ? notification.extra
-      : {};
+  const extra = readExtra(notification?.extra);
   const dateKey =
-    typeof extra.dateKey === 'string' && extra.dateKey
-      ? extra.dateKey
-      : toLocalDateKey(new Date(nowMs));
+    normalizeDateKey(extra.dateKey) ?? toLocalDateKey(new Date(nowMs));
   const inRange = (base: number, span = 99) =>
     Number.isInteger(numericId) &&
     numericId >= base &&
@@ -566,11 +608,13 @@ const deriveLocalNotificationMeta = (
       dateKey,
     };
   }
+  const channelId = readChannelId(notification);
   return {
     kind: IN_APP_NOTIFICATION_KINDS.ANNOUNCEMENT,
     dedupeKey: `local:${Number.isFinite(numericId) ? numericId : nowMs}:${notification?.title ?? ''}`,
-    channelId: ((notification as LocalNotificationSchema)?.channelId ||
-      NOTIFICATION_CHANNEL_IDS.REMINDERS) as NotificationChannelId,
+    channelId: isChannelId(channelId)
+      ? channelId
+      : NOTIFICATION_CHANNEL_IDS.REMINDERS,
     autoResolve: false,
     dateKey,
   };
@@ -660,7 +704,7 @@ const handleLocalNotificationReceived = (
 
 const handleLocalNotificationAction = (event: ActionPerformed) => {
   const notification = event?.notification;
-  const extra = notification?.extra;
+  const extra: unknown = notification?.extra;
   if (notification && (notification.title || notification.body)) {
     const nowMs = Date.now();
     const meta = deriveLocalNotificationMeta(notification, nowMs);
@@ -682,8 +726,8 @@ const handleLocalNotificationAction = (event: ActionPerformed) => {
       ).catch(() => {});
     }
   }
-  if (extra) {
-    dispatchTapAction(extra);
+  if (isRecord(extra)) {
+    dispatchTapAction(readExtra(extra));
   }
 };
 
@@ -695,70 +739,36 @@ const handleRemotePushReceived = (notification: PushNotificationSchema) => {
   if (!settings.enabled || !settings.inApp.enabled) {
     return;
   }
-  const data =
-    notification.data && typeof notification.data === 'object'
-      ? notification.data
-      : {};
-  const title = String(notification.title ?? data.title ?? '').trim();
-  const body = String(notification.body ?? data.body ?? '').trim();
-  if (!title && !body) {
+  const nowMs = Date.now();
+  const item = toPushInboxItem(notification, nowMs);
+  if (!item) {
     return;
   }
-  const nowMs = Date.now();
-  const dedupeKey = `push:${String(notification.id || `${title}:${body}`).trim()}`;
-  pushInAppNotification(
-    {
-      id: dedupeKey,
-      dedupeKey,
-      kind: IN_APP_NOTIFICATION_KINDS.ANNOUNCEMENT,
-      title: title || 'Energy Map update',
-      body,
-      channelId: NOTIFICATION_CHANNEL_IDS.ANNOUNCEMENTS,
-      createdAt: nowMs,
-      autoResolve: false,
-      dateKey: toLocalDateKey(new Date(nowMs)),
-      extra: {
-        route: data.route || NOTIFICATION_ROUTES.OPEN_HOME,
-        ...data,
-      },
-    },
-    { showBanner: true, markRead: false, nowMs }
-  ).catch((error) =>
+  pushInAppNotification(item, {
+    showBanner: true,
+    markRead: false,
+    nowMs,
+  }).catch((error) =>
     console.warn('[Notifications] Could not record push alert in-app:', error)
   );
 };
 
 const handleRemotePushAction = (actionEvent: PushActionPerformed) => {
   const notification = actionEvent?.notification;
-  const data = notification?.data;
-  const title = String(notification?.title ?? data?.title ?? '').trim();
-  const body = String(notification?.body ?? data?.body ?? '').trim();
-  if (title || body) {
-    const nowMs = Date.now();
-    const dedupeKey = `push:${String(notification?.id || `${title}:${body}`).trim()}`;
-    pushInAppNotification(
-      {
-        id: dedupeKey,
-        dedupeKey,
-        kind: IN_APP_NOTIFICATION_KINDS.ANNOUNCEMENT,
-        title: title || 'Energy Map update',
-        body,
-        channelId: NOTIFICATION_CHANNEL_IDS.ANNOUNCEMENTS,
-        createdAt: nowMs,
-        autoResolve: false,
-        dateKey: toLocalDateKey(new Date(nowMs)),
-        extra: {
-          route: data?.route || NOTIFICATION_ROUTES.OPEN_HOME,
-          ...(data && typeof data === 'object' ? data : {}),
-        },
-      },
-      { showBanner: false, markRead: true, nowMs }
-    ).catch(() => {});
+  const nowMs = Date.now();
+  const item = toPushInboxItem(notification, nowMs);
+  if (item) {
+    pushInAppNotification(item, {
+      showBanner: false,
+      markRead: true,
+      nowMs,
+    }).catch(() => {});
   }
-  if (data && typeof data === 'object') {
+  if (isRecord(notification?.data)) {
+    const extra = readExtra(notification.data);
     dispatchTapAction({
-      route: data.route || NOTIFICATION_ROUTES.OPEN_HOME,
-      ...data,
+      ...extra,
+      route: extra.route || NOTIFICATION_ROUTES.OPEN_HOME,
     });
   }
 };
@@ -797,8 +807,7 @@ export const harvestDeliveredNotifications = async () => {
           kind: meta.kind,
           title: item.title,
           body: item.body,
-          channelId:
-            (item as LocalNotificationSchema).channelId || meta.channelId,
+          channelId: readChannelId(item) || meta.channelId,
           createdAt: nowMs,
           autoResolve: meta.autoResolve,
           dateKey: meta.dateKey ?? toLocalDateKey(new Date(nowMs)),
@@ -809,30 +818,14 @@ export const harvestDeliveredNotifications = async () => {
       if (inserted) addedCount += 1;
     }
 
-    for (const item of deliveredPush) {
-      const data = item?.data && typeof item.data === 'object' ? item.data : {};
-      const title = String(item?.title ?? data.title ?? '').trim();
-      const body = String(item?.body ?? data.body ?? '').trim();
-      if (!title && !body) continue;
-      const dedupeKey = `push:${String(item?.id || `${title}:${body}`).trim()}`;
-      const inserted = await pushInAppNotification(
-        {
-          id: dedupeKey,
-          dedupeKey,
-          kind: IN_APP_NOTIFICATION_KINDS.ANNOUNCEMENT,
-          title: title || 'Energy Map update',
-          body,
-          channelId: NOTIFICATION_CHANNEL_IDS.ANNOUNCEMENTS,
-          createdAt: nowMs,
-          autoResolve: false,
-          dateKey: toLocalDateKey(new Date(nowMs)),
-          extra: {
-            route: data.route || NOTIFICATION_ROUTES.OPEN_HOME,
-            ...data,
-          },
-        },
-        { showBanner: false, markRead: false, nowMs }
-      );
+    for (const notification of deliveredPush) {
+      const item = toPushInboxItem(notification, nowMs);
+      if (!item) continue;
+      const inserted = await pushInAppNotification(item, {
+        showBanner: false,
+        markRead: false,
+        nowMs,
+      });
       if (inserted) addedCount += 1;
     }
   } catch (error) {
@@ -926,7 +919,9 @@ const loadNotifiedWorkoutIds = async (): Promise<string[]> => {
   try {
     const { value } = await Preferences.get({ key: NOTIFIED_WORKOUTS_KEY });
     const parsed = value ? JSON.parse(value) : [];
-    return Array.isArray(parsed) ? (parsed as string[]) : [];
+    return Array.isArray(parsed)
+      ? parsed.filter((id) => typeof id === 'string')
+      : [];
   } catch {
     return [];
   }
@@ -1063,7 +1058,10 @@ export const initializeNotifications = async () => {
       batteryOptimizationIgnored,
       backgroundHealthPermission,
       pushPermission,
-      pushToken: cachedPush?.token ?? state.pushToken,
+      pushToken:
+        typeof cachedPush?.token === 'string'
+          ? cachedPush.token
+          : state.pushToken,
       pushStatus:
         cachedPush?.synced === true
           ? 'registered'
@@ -1097,7 +1095,7 @@ export const initializeNotifications = async () => {
     console.warn('[Notifications] Initialization failed:', error);
     setState({
       platformSupported: supported,
-      error: (error as Error)?.message || 'Could not initialize notifications.',
+      error: getErrorMessage(error, 'Could not initialize notifications.'),
     });
     return false;
   }
@@ -1243,8 +1241,7 @@ export const syncRemotePushSubscription = async (
     console.warn('[Notifications] Remote push sync failed:', error);
     setState({
       pushStatus: 'error',
-      pushError:
-        (error as Error)?.message || 'Remote push registration failed.',
+      pushError: getErrorMessage(error, 'Remote push registration failed.'),
     });
     return false;
   }
@@ -1607,8 +1604,10 @@ export const sendTestNotification = async (): Promise<{
     return { ok: true, mode: 'native' };
   } catch (error) {
     console.warn('[Notifications] Test notification failed:', error);
-    const message =
-      (error as Error)?.message || 'Could not deliver the test notification.';
+    const message = getErrorMessage(
+      error,
+      'Could not deliver the test notification.'
+    );
     setState({ error: message });
     return { ok: false, error: message };
   }

@@ -20,6 +20,7 @@ import {
   computeVersionCode,
   parseSemver,
 } from '../../scripts/release/bump-version.ts';
+import { parseJson } from '../helpers/parseJson.ts';
 
 const SAMPLE_PACKAGE_JSON = `{
   "name": "energy-map-calculator",
@@ -116,6 +117,11 @@ test('computeVersionCode matches the Android release formula', () => {
   assert.equal(computeVersionCode('v2.15.9'), 21509);
 });
 
+type PackageFile = {
+  version: string;
+  packages: Record<string, { version: string }>;
+};
+
 test('computeNextVersion handles patch, minor, major, and explicit versions', () => {
   assert.equal(computeNextVersion('0.1.0', 'patch'), '0.1.1');
   assert.equal(computeNextVersion('0.1.5', 'minor'), '0.2.0');
@@ -127,11 +133,11 @@ test('computeNextVersion handles patch, minor, major, and explicit versions', ()
 
 test('applyVersionTo* helpers update target fields and fail loudly when missing', () => {
   const pkgNext = applyVersionToPackageJson(SAMPLE_PACKAGE_JSON, '0.2.0');
-  assert.equal(JSON.parse(pkgNext).version, '0.2.0');
+  assert.equal(parseJson<PackageFile>(pkgNext).version, '0.2.0');
   assert.throws(() => applyVersionToPackageJson('{}', '0.2.0'), /top-level/);
 
   const lockNext = applyVersionToPackageLock(SAMPLE_PACKAGE_LOCK, '0.2.0');
-  const lockParsed = JSON.parse(lockNext);
+  const lockParsed = parseJson<PackageFile>(lockNext);
   assert.equal(lockParsed.version, '0.2.0');
   assert.equal(lockParsed.packages[''].version, '0.2.0');
   assert.equal(lockParsed.packages['node_modules/react'].version, '18.3.1');
@@ -203,7 +209,8 @@ test('bumpVersionInDirectory supports dryRun, full bump, and codeOverride', () =
     assert.equal(dry.dryRun, true);
     assert.equal(dry.files.length, 5);
     assert.equal(
-      JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).version,
+      parseJson<PackageFile>(readFileSync(join(dir, 'package.json'), 'utf8'))
+        .version,
       '0.1.0'
     );
 
@@ -211,10 +218,11 @@ test('bumpVersionInDirectory supports dryRun, full bump, and codeOverride', () =
     assert.equal(applied.version, '0.2.0');
     assert.equal(applied.versionCode, 200);
     assert.equal(
-      JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).version,
+      parseJson<PackageFile>(readFileSync(join(dir, 'package.json'), 'utf8'))
+        .version,
       '0.2.0'
     );
-    const lock = JSON.parse(
+    const lock = parseJson<PackageFile>(
       readFileSync(join(dir, 'package-lock.json'), 'utf8')
     );
     assert.equal(lock.version, '0.2.0');
