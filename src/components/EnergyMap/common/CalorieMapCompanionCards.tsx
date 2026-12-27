@@ -22,13 +22,37 @@ import {
   buildStepRangeLabel,
   findMatchingStepRange,
 } from '../../../utils/calculations/steps';
+import type { Easing } from 'framer-motion';
+import type { BreakdownRequest } from '../../../hooks/useCalorieTargetAndBreakdown.ts';
+import type { CalorieBreakdown } from '../../../utils/calculations/calculations.ts';
+import type { DayType } from '../../../types/primitives.ts';
+import type { AdaptiveThermogenesisMode } from '../../../types/snapshots.ts';
+import type { EnergyMapActions } from '../../../types/store.ts';
+
+type EstimatorBreakdown = Pick<CalorieBreakdown, 'total'> &
+  Partial<CalorieBreakdown>;
+
+interface StepEstimatorCardProps {
+  variant?: 'hero' | 'card';
+  selectedGoal: string;
+  selectedDay: DayType;
+  stepGoal?: number;
+  stepRanges?: string[];
+  tefContext?: BreakdownRequest['tefContext'];
+  adaptiveThermogenesisMode?: AdaptiveThermogenesisMode;
+  calculateTargetForGoal?: EnergyMapActions['calculateTargetForGoal'];
+  /** Changes whenever the numbers behind `calculateTargetForGoal` do. */
+  calcDeps?: unknown;
+  onOpenBreakdown?: (request: BreakdownRequest) => void;
+  onAddStepRange?: (range: string) => void;
+}
 
 const ESTIMATOR_MIN_STEPS = 0;
 const ESTIMATOR_MAX_STEPS = STEP_RANGE_MAX_STEPS;
 
-const INSTRUMENT_EASE = [0.32, 0.72, 0, 1];
+const INSTRUMENT_EASE: Easing = [0.32, 0.72, 0, 1];
 
-const clampEstimatorSteps = (value) => {
+const clampEstimatorSteps = (value: unknown) => {
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) {
     return 10000;
@@ -39,7 +63,8 @@ const clampEstimatorSteps = (value) => {
   return Math.min(Math.max(snapped, ESTIMATOR_MIN_STEPS), ESTIMATOR_MAX_STEPS);
 };
 
-const formatWheelSteps = (value) => Math.round(Number(value)).toLocaleString();
+const formatWheelSteps = (value: unknown) =>
+  Math.round(Number(value)).toLocaleString();
 
 /**
  * Option A — Swipe-Safe Interactive Step Estimator.
@@ -61,7 +86,7 @@ export const StepEstimatorCard = memo(function StepEstimatorCard({
   calcDeps,
   onOpenBreakdown,
   onAddStepRange,
-}) {
+}: StepEstimatorCardProps) {
   const units = useUnits();
   const reduceMotion = useReducedMotionPreference();
   const wheelModal = useAnimatedModal(false, 220);
@@ -92,12 +117,17 @@ export const StepEstimatorCard = memo(function StepEstimatorCard({
     tefContext,
   ]);
 
-  const breakdown = details?.breakdown ?? { total: 0, stepCalories: 0 };
+  const breakdown: EstimatorBreakdown = details?.breakdown ?? {
+    total: 0,
+    stepCalories: 0,
+  };
   const targetCalories = details?.targetCalories ?? 0;
   const difference = details?.difference ?? 0;
   const stepCalories = Math.round(Number(breakdown.stepCalories) || 0);
   const deductedSteps = Math.round(Number(breakdown.deductedSteps) || 0);
-  const stepDetails = breakdown.stepDetails ?? {};
+  const stepDetails =
+    breakdown.stepDetails ??
+    ({} as Partial<NonNullable<EstimatorBreakdown['stepDetails']>>);
   const milesToUnit = KM_PER_MILE / units.distance.kmPerUnit;
   const distanceValue = (Number(stepDetails.distanceMiles) || 0) * milesToUnit;
 
@@ -117,7 +147,7 @@ export const StepEstimatorCard = memo(function StepEstimatorCard({
     [candidateLabel, stepRanges]
   );
 
-  const handleNudge = (delta) => {
+  const handleNudge = (delta: number) => {
     setEstimatedSteps((prev) => {
       const next =
         delta > 0
@@ -131,22 +161,25 @@ export const StepEstimatorCard = memo(function StepEstimatorCard({
     });
   };
 
-  const handleWheelSave = (pickedValue) => {
+  const handleWheelSave = (pickedValue: number) => {
     setEstimatedSteps(clampEstimatorSteps(pickedValue));
     wheelModal.requestClose();
   };
 
-  const formatSteps = useCallback((v) => Math.round(v).toLocaleString(), []);
+  const formatSteps = useCallback(
+    (v: number) => Math.round(v).toLocaleString(),
+    []
+  );
   const formatDistance = useCallback(
-    (v) => `${Math.max(0, v).toFixed(1)} ${units.distance.unit}`,
+    (v: number) => `${Math.max(0, v).toFixed(1)} ${units.distance.unit}`,
     [units.distance.unit]
   );
   const formatEnergyValue = useCallback(
-    (v) => units.energy.value(Math.round(v)),
+    (v: number) => units.energy.value(Math.round(v)),
     [units.energy]
   );
   const formatSignedEnergyValue = useCallback(
-    (v) => units.energy.value(Math.round(v), { signed: true }),
+    (v: number) => units.energy.value(Math.round(v), { signed: true }),
     [units.energy]
   );
 
@@ -210,7 +243,7 @@ export const StepEstimatorCard = memo(function StepEstimatorCard({
                 exit={actionSwapMotion.exit}
                 transition={actionSwapMotion.transition}
                 whileTap={reduceMotion ? undefined : { scale: 0.94 }}
-                onClick={() => onAddStepRange(candidateLabel)}
+                onClick={() => onAddStepRange(candidateLabel!)}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-accent-blue/35 bg-accent-blue/15 px-3 py-1.5 text-sm font-semibold text-accent-blue transition-colors focus-ring md:hover:bg-accent-blue/25"
               >
                 <Plus size={15} aria-hidden="true" />

@@ -11,16 +11,34 @@ import { useCardHint } from '../../../hooks/useCardHint';
 import { CardStatMetric, CardStatSplit } from './CardStatSplit';
 import { InsightStatus } from './InsightHeadline';
 import { CardHintAnchor, CardHintFooter } from './CardHint';
+import type { buildActivityDayIndex as BuildActivityDayIndex } from '../../../utils/calculations/activityCalendar.ts';
+
+type ActivityInput = NonNullable<Parameters<typeof BuildActivityDayIndex>[0]>;
+
+interface ActivityCalendarCardProps extends Pick<
+  ActivityInput,
+  | 'userData'
+  | 'stepEntries'
+  | 'stepGoal'
+  | 'liveStepData'
+  | 'healthConnectStatus'
+  | 'trainingSessions'
+  | 'cardioSessions'
+  | 'trainingTypes'
+  | 'cardioTypes'
+> {
+  onOpen?: () => void;
+}
 
 const SPLIT_DOT_STYLE = {
   background:
     'linear-gradient(135deg, rgb(var(--accent-blue)) 50%, rgb(var(--accent-red)) 50%)',
 };
 
-const formatStripDay = (dateKey) =>
+const formatStripDay = (dateKey: string) =>
   formatDateLabel(dateKey, { month: 'short', day: 'numeric' });
 
-const formatSinceDate = (dateKey) => {
+const formatSinceDate = (dateKey: string) => {
   const currentYear = String(new Date().getFullYear());
   if (dateKey.slice(0, 4) === currentYear) {
     return formatDateLabel(dateKey, { month: 'short', day: 'numeric' });
@@ -32,7 +50,7 @@ const formatSinceDate = (dateKey) => {
   });
 };
 
-const formatDurationCompact = (totalMinutes) => {
+const formatDurationCompact = (totalMinutes: number) => {
   const safe = Math.max(0, Math.round(Number(totalMinutes) || 0));
   if (safe < 60) {
     return `${safe}m`;
@@ -42,7 +60,13 @@ const formatDurationCompact = (totalMinutes) => {
   return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
 };
 
-const ActivityHeadline = ({ value, singular }) => (
+const ActivityHeadline = ({
+  value,
+  singular,
+}: {
+  value: string;
+  singular: boolean;
+}) => (
   <span
     data-testid="activity-calendar-headline"
     className="flex items-stretch justify-end gap-1.5"
@@ -71,7 +95,7 @@ export const ActivityCalendarCard = memo(function ActivityCalendarCard({
   trainingTypes,
   cardioTypes,
   onOpen,
-}) {
+}: ActivityCalendarCardProps) {
   const todayDateKey = getTodayDateKey();
   const { isSeen: hintSeen, markSeen: markHintSeen } = useCardHint(
     CARD_HINT_KEYS.ACTIVITY_CALENDAR

@@ -52,5 +52,5 @@ Every surface that shows a day's step burn or distance reads `resolveStepDetails
 
 ## Related Modules
 
-- `src/components/EnergyMap/common/LiveStepsCard.jsx` — Live steps card rendered by `ActivityScreen`
+- `src/components/EnergyMap/common/LiveStepsCard.tsx` — Live steps card rendered by `ActivityScreen`
 - `src/constants/health/healthSources.ts` — Health-store vocabulary shared by the bridge hook and the UI (`HealthConnectStatus` + `getHealthSourceName` → `"Apple Health"` / `"Health Connect"`)

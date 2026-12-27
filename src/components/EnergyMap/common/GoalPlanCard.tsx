@@ -47,15 +47,118 @@ import { goals } from '../../../constants/goals/goals';
 import { DayBalanceStrip } from './DayBalanceStrip';
 import { CardHintAnchor, CardHintFooter } from './CardHint';
 import { CardStatSplit } from './CardStatSplit';
+import type {
+  CSSProperties,
+  MouseEvent,
+  ReactNode,
+  TransitionEvent,
+} from 'react';
+import type { DayLedgerCardSummary } from '../../../utils/calculations/dayLedgerPresentation.ts';
+import type {
+  buildGoalTileCalorieSummary as BuildGoalTileCalorieSummary,
+  GoalPlanGoalModel,
+  GoalPlanNudgeKind,
+  GoalPlanPhaseModel,
+} from '../../../utils/calculations/goalPlanCard.ts';
+import type { UnitFormatter } from '../../../utils/units/unitFormatter.ts';
+import type { WeightEntry } from '../../../types/measurements.ts';
+import type { GoalKey, PhaseView } from '../../../types/phases.ts';
+import type { DeficitKcal } from '../../../types/primitives.ts';
+import type { DailySnapshots } from '../../../types/snapshots.ts';
 
-const SHORT_DATE = { month: 'short', day: 'numeric' };
+type GoalConfig = (typeof goals)[GoalKey];
+type GoalTileInput = NonNullable<
+  Parameters<typeof BuildGoalTileCalorieSummary>[0]
+>;
+
+interface NudgeProps {
+  children: ReactNode;
+  tone?: 'amber' | 'orange';
+  onDismiss?: () => void;
+  dismissDisabled?: boolean;
+}
+
+interface GoalCapReadoutProps {
+  goalConfig: GoalConfig;
+  description?: string;
+  calorieSummary: ReturnType<typeof BuildGoalTileCalorieSummary>;
+  onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
+  isSurfaceNative?: boolean;
+}
+
+interface AdherenceSplitCellProps {
+  ledger: DayLedgerCardSummary;
+  showChevron?: boolean;
+  emptyText?: string;
+}
+
+interface GoalProgressCardProps {
+  selectedGoal: string;
+  goalConfig: GoalConfig;
+  model: GoalPlanGoalModel;
+  ledger: DayLedgerCardSummary;
+  units: UnitFormatter;
+  showPhasePrompt: boolean;
+  onStartPhase?: () => void;
+  onDismissPhasePrompt?: () => void;
+  onOpenWeightTracker?: (() => void) | null;
+  onOpenDayLedger?: (() => void) | null;
+  dismissedGoalNudge?: GoalPlanNudgeKind | null;
+  onDismissGoalNudge?: (kind: GoalPlanNudgeKind | null) => void;
+}
+
+interface PhaseProgressCardProps {
+  model: GoalPlanPhaseModel;
+  ledger: DayLedgerCardSummary;
+  goalType: string;
+  units: UnitFormatter;
+  onOpenActivePhase?: () => void;
+}
+
+interface GoalPlanCardProps extends Pick<
+  GoalProgressCardProps,
+  | 'selectedGoal'
+  | 'onStartPhase'
+  | 'onDismissPhasePrompt'
+  | 'onOpenWeightTracker'
+  | 'onOpenDayLedger'
+  | 'dismissedGoalNudge'
+  | 'onDismissGoalNudge'
+> {
+  goalConfig?: GoalConfig | null;
+  goalDurationDays?: number;
+  isGoalLocked?: boolean;
+  activePhase?: PhaseView | null;
+  balanceTarget?: DeficitKcal | null;
+  calorieTarget?: GoalTileInput['calorieTarget'];
+  todayCalorieTarget?: number | null;
+  todayTdee?: number | null;
+  weightEntries?: WeightEntry[];
+  dailySnapshots?: DailySnapshots | null;
+  onTargetTolerance?: number;
+  onGoalClick?: () => void;
+  onOpenBreakdown?: GoalCapReadoutProps['onClick'];
+  onOpenGoalInfo?: () => void;
+  onOpenActivePhase?: () => void;
+  showPhasePrompt?: boolean;
+  heroStyle?: string;
+  heroTopTile?: ReactNode;
+  heroActionPill?: ReactNode;
+  straddlingTiles?: ReactNode;
+  activityBurnSection?: ReactNode;
+}
+
+const SHORT_DATE: Intl.DateTimeFormatOptions = {
+  month: 'short',
+  day: 'numeric',
+};
 const PHASE_PROMPT_EXIT_MS = 240;
 
 /**
  * Shared cap backdrop layer for the 3 locked-in Appearance -> Home card styles.
  * Reused by `HomeLayoutSettingsSection` so its live preview always stays 1:1.
  */
-export const GoalCapBackdrop = ({ heroStyle }) => {
+export const GoalCapBackdrop = ({ heroStyle }: { heroStyle?: string }) => {
   const styleKey = normalizeHomeHeroStyleKey(heroStyle);
 
   if (styleKey === 'arch') {
@@ -98,14 +201,15 @@ export const GoalCapBackdrop = ({ heroStyle }) => {
   );
 };
 
-const formatShortDate = (dateKey) => formatDateLabel(dateKey, SHORT_DATE);
+const formatShortDate = (dateKey: string | null) =>
+  formatDateLabel(dateKey!, SHORT_DATE);
 
 const Nudge = ({
   children,
   tone = 'amber',
   onDismiss,
   dismissDisabled = false,
-}) => (
+}: NudgeProps) => (
   <div
     data-testid="goal-plan-nudge"
     className={`relative flex items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-center text-[11px] ${
@@ -133,7 +237,7 @@ const Nudge = ({
   </div>
 );
 
-const describeNudge = (nudge) => {
+const describeNudge = (nudge: GoalPlanGoalModel['nudge']) => {
   switch (nudge?.kind) {
     case GOAL_PLAN_NUDGE.STALE_WEIGH_IN:
       return `No weigh-in for ${nudge.days} days. Log one to update your trend.`;
@@ -147,19 +251,19 @@ const describeNudge = (nudge) => {
 };
 
 /** "Day 18 of 56", "Day 18" (open-ended) or "Starts in 4 days". */
-const describePhaseTiming = (model) => {
+const describePhaseTiming = (model: GoalPlanPhaseModel) => {
   if (model.startsInDays > 0) {
     return model.startsInDays === 1
       ? 'Starts tomorrow'
       : `Starts in ${model.startsInDays} days`;
   }
   if (model.totalDays !== null) {
-    return `Day ${Math.min(model.dayNumber, model.totalDays)} of ${model.totalDays}`;
+    return `Day ${Math.min(model.dayNumber!, model.totalDays)} of ${model.totalDays}`;
   }
   return `Day ${model.dayNumber}`;
 };
 
-const describePhaseEnd = (model) => {
+const describePhaseEnd = (model: GoalPlanPhaseModel) => {
   if (model.state === GOAL_PLAN_STATE.PHASE_OVERDUE) {
     return `Ended ${formatShortDate(model.endDate)}. Open it to mark it complete.`;
   }
@@ -185,11 +289,11 @@ const GoalCapReadout = ({
   calorieSummary,
   onClick,
   isSurfaceNative = false,
-}) => {
+}: GoalCapReadoutProps) => {
   const { isSeen: hintSeen, markSeen: markHintSeen } = useCardHint(
     CARD_HINT_KEYS.HOME_GOAL
   );
-  const handleClick = (event) => {
+  const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
     markHintSeen();
     onClick?.(event);
   };
@@ -291,7 +395,7 @@ const AdherenceSplitCell = ({
   ledger,
   showChevron = false,
   emptyText = 'No logs yet',
-}) => {
+}: AdherenceSplitCellProps) => {
   const hasLoggedDays = ledger.loggedDays > 0;
   const readout =
     ledger.judgedDays > 0
@@ -349,7 +453,10 @@ const AdherenceSplitCell = ({
  * weight-based phases use 8 blocks labeled `start → target`; time-based phases
  * use 1 block per week up to 12 weeks, or 10 grouped blocks beyond 12 weeks.
  */
-const buildPhaseProgressBlocks = (model, units) => {
+const buildPhaseProgressBlocks = (
+  model: GoalPlanPhaseModel,
+  units: UnitFormatter
+) => {
   const { progress } = model;
   if (!progress || model.startsInDays !== 0) {
     return null;
@@ -361,8 +468,8 @@ const buildPhaseProgressBlocks = (model, units) => {
   if (progress.kind === 'weight') {
     label = `${units.bodyWeight.format(model.weight.startKg)} → ${units.bodyWeight.format(model.weight.targetKg)}`;
     segmentCount = 8;
-  } else if (model.totalDays > 0) {
-    const weeksTotal = Math.max(1, Math.round(model.totalDays / 7));
+  } else if (model.totalDays! > 0) {
+    const weeksTotal = Math.max(1, Math.round(model.totalDays! / 7));
     const currentWeek = Math.min(
       weeksTotal,
       Math.max(1, Math.ceil((model.dayNumber ?? 1) / 7))
@@ -398,7 +505,7 @@ const GoalProgressCard = ({
   onOpenDayLedger,
   dismissedGoalNudge,
   onDismissGoalNudge,
-}) => {
+}: GoalProgressCardProps) => {
   const { trend, projection } = model;
   const hasLoggedDays = ledger.loggedDays > 0;
   const nudgeText = describeNudge(model.nudge);
@@ -448,7 +555,7 @@ const GoalProgressCard = ({
   }, [isNudgeExiting]);
 
   const handleNudgeTransitionEnd = useCallback(
-    (event) => {
+    (event: TransitionEvent) => {
       if (
         !isNudgeExiting ||
         event.target !== event.currentTarget ||
@@ -494,7 +601,7 @@ const GoalProgressCard = ({
   }, [isPromptExiting]);
 
   const handlePromptTransitionEnd = useCallback(
-    (event) => {
+    (event: TransitionEvent) => {
       if (
         !isPromptExiting ||
         event.target !== event.currentTarget ||
@@ -733,7 +840,7 @@ const GoalProgressCard = ({
   );
 };
 
-const Value = ({ children }) => (
+const Value = ({ children }: { children: ReactNode }) => (
   <span className="font-semibold text-foreground">{children}</span>
 );
 
@@ -744,7 +851,7 @@ const PhaseProgressCard = ({
   goalType,
   units,
   onOpenActivePhase,
-}) => {
+}: PhaseProgressCardProps) => {
   const { progress } = model;
   const { startKg, currentKg, changeKg, targetKg } = model.weight;
   const { plannedWeeklyRateKg, trend } = model.pace;
@@ -774,7 +881,7 @@ const PhaseProgressCard = ({
     : trend && getGoalAlignmentText(trend, goalType);
 
   const hasWeights = startKg !== null || currentKg !== null;
-  let footerLeft = null;
+  let footerLeft: ReactNode = null;
   if (hasWeights) {
     footerLeft = (
       <>
@@ -797,7 +904,7 @@ const PhaseProgressCard = ({
     footerLeft = `Since ${formatDateLabel(model.startDate)}`;
   }
 
-  let footerRight = null;
+  let footerRight: ReactNode = null;
   if (target) {
     footerRight = (
       <>
@@ -850,9 +957,9 @@ const PhaseProgressCard = ({
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={100}
-          aria-valuenow={progress.percent}
+          aria-valuenow={progress!.percent}
           aria-label={
-            progress.kind === 'weight'
+            progress!.kind === 'weight'
               ? 'Progress toward target weight'
               : 'Phase time elapsed'
           }
@@ -861,7 +968,7 @@ const PhaseProgressCard = ({
           <div className="flex items-baseline justify-between gap-2 text-[11px] tabular-nums mb-1.5">
             <span className="text-muted truncate">{progressBlocks.label}</span>
             <span className="font-semibold text-foreground shrink-0">
-              {progress.percent}%
+              {progress!.percent}%
             </span>
           </div>
           <div className="flex items-center gap-1">
@@ -1026,7 +1133,7 @@ export const GoalPlanCard = ({
   heroActionPill = null,
   straddlingTiles = null,
   activityBurnSection = null,
-}) => {
+}: GoalPlanCardProps) => {
   const topTile = heroTopTile ?? heroActionPill;
   const units = useUnits();
   const todayKey = getTodayDateKey();
@@ -1067,7 +1174,7 @@ export const GoalPlanCard = ({
         ...(isGoalState
           ? { snapshots: dailySnapshots, todayKey }
           : selectPhaseLedgerInput({
-              phase: activePhase,
+              phase: activePhase!,
               snapshots: dailySnapshots,
               todayKey,
             })),
@@ -1139,7 +1246,7 @@ export const GoalPlanCard = ({
   const capVars = {
     '--hero-goal-rgb': `var(${colorVar})`,
     '--hero-goal-ink': `var(${inkVar})`,
-  };
+  } as CSSProperties;
   const capInkStyle = isSurfaceNative
     ? undefined
     : { color: 'rgb(var(--hero-goal-ink))' };
@@ -1318,7 +1425,7 @@ export const GoalPlanCard = ({
           key={model.state}
           model={model}
           ledger={ledger}
-          goalType={activePhase.goalType}
+          goalType={activePhase!.goalType}
           units={units}
           onOpenActivePhase={onOpenActivePhase}
         />

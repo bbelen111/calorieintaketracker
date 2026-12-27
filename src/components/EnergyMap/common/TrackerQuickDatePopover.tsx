@@ -26,6 +26,47 @@ import {
 } from '../../../utils/visuals/modalStack.ts';
 import { HeroProgressOutline } from './HeroProgressOutline';
 import { SmoothHeight } from './SmoothHeight';
+import type {
+  MouseEvent,
+  PointerEvent,
+  RefObject,
+  TouchEvent,
+  WheelEvent,
+} from 'react';
+import type { Easing } from 'framer-motion';
+import type { NutritionData } from '../../../types/food.ts';
+import type { DateKey } from '../../../types/primitives.ts';
+import type { DailySnapshots } from '../../../types/snapshots.ts';
+
+type SubPicker = 'month' | 'year';
+
+interface CalendarCell {
+  dateKey: DateKey;
+  day: number;
+  isGhost: boolean;
+  ghostMonthAbbr: string;
+  isFuture: boolean;
+}
+
+interface CellMetadata {
+  hasEntries: boolean;
+  progress: number | null;
+}
+
+interface TrackerQuickDatePopoverProps {
+  isOpen: boolean;
+  onClose?: () => void;
+  anchorRef?: RefObject<HTMLElement | null>;
+  selectedDate?: string | null;
+  todayKey: DateKey;
+  onSelectDate?: (dateKey: DateKey) => void;
+  onOpenCalendar?: () => void;
+  onOpenStats?: () => void;
+  nutritionData?: NutritionData;
+  dailySnapshots?: DailySnapshots;
+  liveTargetCalories?: number;
+  reducedMotion?: boolean;
+}
 
 const MONTH_NAMES = [
   'January',
@@ -51,10 +92,10 @@ const FALLBACK_ANCHOR_BOX = { top: 80, left: 16, width: 320 };
 const SWIPE_THRESHOLD_PX = 40;
 const DISMISS_SWIPE_PX = 10;
 const YEAR_GRID_SIZE = 8;
-const MONTH_SLIDE_EASE = [0.22, 1, 0.36, 1];
+const MONTH_SLIDE_EASE: Easing = [0.22, 1, 0.36, 1];
 
 const monthGridVariants = {
-  enter: (dir) => ({
+  enter: (dir: number) => ({
     opacity: 0,
     x: dir ? dir * 24 : 0,
   }),
@@ -62,14 +103,14 @@ const monthGridVariants = {
     opacity: 1,
     x: 0,
   },
-  exit: (dir) => ({
+  exit: (dir: number) => ({
     opacity: 0,
     x: dir ? dir * -24 : 0,
   }),
 };
 
 const headerTextVariants = {
-  enter: (dir) => ({
+  enter: (dir: number) => ({
     opacity: 0,
     y: dir ? dir * 8 : 0,
   }),
@@ -77,14 +118,14 @@ const headerTextVariants = {
     opacity: 1,
     y: 0,
   },
-  exit: (dir) => ({
+  exit: (dir: number) => ({
     opacity: 0,
     y: dir ? dir * -8 : 0,
   }),
 };
 
 const modeVariants = {
-  enter: (dir) => ({
+  enter: (dir: number) => ({
     opacity: 0,
     scale: dir > 0 ? 0.94 : dir < 0 ? 1.03 : 0.97,
   }),
@@ -92,13 +133,13 @@ const modeVariants = {
     opacity: 1,
     scale: 1,
   },
-  exit: (dir) => ({
+  exit: (dir: number) => ({
     opacity: 0,
     scale: dir > 0 ? 1.03 : dir < 0 ? 0.94 : 0.97,
   }),
 };
 
-const parseYearMonth = (dateKey) => {
+const parseYearMonth = (dateKey: string | null | undefined) => {
   const [yearStr, monthStr] = String(dateKey || '').split('-');
   const year = Number(yearStr);
   const month = Number(monthStr) - 1;
@@ -108,7 +149,10 @@ const parseYearMonth = (dateKey) => {
   return { year, month: Math.max(0, Math.min(11, month)) };
 };
 
-const hasEntriesForDate = (nutritionData, dateKey) => {
+const hasEntriesForDate = (
+  nutritionData: NutritionData | null | undefined,
+  dateKey: DateKey
+) => {
   const dayData = nutritionData?.[dateKey];
   if (!dayData || typeof dayData !== 'object') return false;
   return MEAL_TYPE_ORDER.some((mealTypeId) => {
@@ -117,7 +161,7 @@ const hasEntriesForDate = (nutritionData, dateKey) => {
   });
 };
 
-const formatCellAriaDate = (dateKey) =>
+const formatCellAriaDate = (dateKey: string) =>
   new Date(`${dateKey}T00:00:00Z`).toLocaleDateString('en-US', {
     month: 'long',
     day: 'numeric',
@@ -125,12 +169,12 @@ const formatCellAriaDate = (dateKey) =>
     timeZone: 'UTC',
   });
 
-const buildCalendarCells = (year, month, todayKey) => {
+const buildCalendarCells = (year: number, month: number, todayKey: string) => {
   const firstDay = new Date(Date.UTC(year, month, 1));
   const lastDay = new Date(Date.UTC(year, month + 1, 0));
   const daysInMonth = lastDay.getUTCDate();
   const startingDayOfWeek = firstDay.getUTCDay();
-  const cells = [];
+  const cells: CalendarCell[] = [];
 
   const prevMonth = month === 0 ? 11 : month - 1;
   const prevYear = month === 0 ? year - 1 : year;
@@ -142,7 +186,7 @@ const buildCalendarCells = (year, month, todayKey) => {
     const day = prevMonthDays - i;
     const dateKey = formatDateKeyUtc(
       new Date(Date.UTC(prevYear, prevMonth, day))
-    );
+    )!;
     cells.push({
       dateKey,
       day,
@@ -153,7 +197,7 @@ const buildCalendarCells = (year, month, todayKey) => {
   }
 
   for (let day = 1; day <= daysInMonth; day++) {
-    const dateKey = formatDateKeyUtc(new Date(Date.UTC(year, month, day)));
+    const dateKey = formatDateKeyUtc(new Date(Date.UTC(year, month, day)))!;
     cells.push({
       dateKey,
       day,
@@ -170,7 +214,7 @@ const buildCalendarCells = (year, month, todayKey) => {
   for (let day = 1; day <= remaining; day++) {
     const dateKey = formatDateKeyUtc(
       new Date(Date.UTC(nextYear, nextMonth, day))
-    );
+    )!;
     cells.push({
       dateKey,
       day,
@@ -183,7 +227,7 @@ const buildCalendarCells = (year, month, todayKey) => {
   return cells;
 };
 
-const computeYearOptions = (viewYear, todayYear) => {
+const computeYearOptions = (viewYear: number, todayYear: number) => {
   const endYear = Math.min(todayYear, Math.max(viewYear + 2, todayYear));
   const startYear = endYear - (YEAR_GRID_SIZE - 1);
   return Array.from({ length: YEAR_GRID_SIZE }, (_, idx) => startYear + idx);
@@ -202,7 +246,7 @@ export const TrackerQuickDatePopover = ({
   dailySnapshots = {},
   liveTargetCalories = 2500,
   reducedMotion = false,
-}) => {
+}: TrackerQuickDatePopoverProps) => {
   const { year: todayYear, month: todayMonth } = useMemo(
     () => parseYearMonth(todayKey),
     [todayKey]
@@ -211,15 +255,15 @@ export const TrackerQuickDatePopover = ({
   const initialYM = parseYearMonth(selectedDate || todayKey);
   const [viewYear, setViewYear] = useState(initialYM.year);
   const [viewMonth, setViewMonth] = useState(initialYM.month);
-  const [subPicker, setSubPicker] = useState(null); // null | 'month' | 'year'
+  const [subPicker, setSubPicker] = useState<SubPicker | null>(null); // null | 'month' | 'year'
   const [monthDirection, setMonthDirection] = useState(0);
   const [modeDirection, setModeDirection] = useState(0);
   const [wasOpen, setWasOpen] = useState(false);
   const [anchorBox, setAnchorBox] = useState(FALLBACK_ANCHOR_BOX);
   const [zIndex, setZIndex] = useState(BASE_Z_INDEX + 2);
 
-  const touchStartXRef = useRef(null);
-  const touchEndXRef = useRef(null);
+  const touchStartXRef = useRef<number | null>(null);
+  const touchEndXRef = useRef<number | null>(null);
   const backdropGestureRef = useRef({
     active: false,
     startX: 0,
@@ -295,7 +339,7 @@ export const TrackerQuickDatePopover = ({
       return true;
     });
 
-    const handleKeyDown = (event) => {
+    const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       if (modalStackManager.getTopModal().id === id) {
         event.preventDefault();
@@ -337,7 +381,7 @@ export const TrackerQuickDatePopover = ({
     });
   }, [canGoNextMonth]);
 
-  const handleToggleSubPicker = useCallback((target) => {
+  const handleToggleSubPicker = useCallback((target: SubPicker) => {
     setSubPicker((prev) => {
       const next = prev === target ? null : target;
       if (next === null) {
@@ -351,7 +395,7 @@ export const TrackerQuickDatePopover = ({
     });
   }, []);
 
-  const handleMonthPick = (monthIndex) => {
+  const handleMonthPick = (monthIndex: number) => {
     const isFutureMonth =
       viewYear > todayYear ||
       (viewYear === todayYear && monthIndex > todayMonth);
@@ -364,7 +408,7 @@ export const TrackerQuickDatePopover = ({
     setSubPicker(null);
   };
 
-  const handleYearPick = (year) => {
+  const handleYearPick = (year: number) => {
     if (year > todayYear) return;
     setMonthDirection(year > viewYear ? 1 : year < viewYear ? -1 : 0);
     setModeDirection(-1);
@@ -375,7 +419,7 @@ export const TrackerQuickDatePopover = ({
     setSubPicker(null);
   };
 
-  const handleDaySelect = (dateKey) => {
+  const handleDaySelect = (dateKey: DateKey) => {
     if (!dateKey || dateKey > todayKey) return;
     onSelectDate?.(dateKey);
     onClose?.();
@@ -396,18 +440,18 @@ export const TrackerQuickDatePopover = ({
     onOpenStats?.();
   };
 
-  const handleTouchStart = (event) => {
+  const handleTouchStart = (event: TouchEvent) => {
     event.stopPropagation();
     touchEndXRef.current = null;
     touchStartXRef.current = event.targetTouches?.[0]?.clientX ?? null;
   };
 
-  const handleTouchMove = (event) => {
+  const handleTouchMove = (event: TouchEvent) => {
     event.stopPropagation();
     touchEndXRef.current = event.targetTouches?.[0]?.clientX ?? null;
   };
 
-  const handleTouchEnd = (event) => {
+  const handleTouchEnd = (event: TouchEvent) => {
     event.stopPropagation();
     const startX = touchStartXRef.current;
     const endX = touchEndXRef.current;
@@ -434,7 +478,7 @@ export const TrackerQuickDatePopover = ({
 
   const cellMetadata = useMemo(() => {
     let loggedDaysCount = 0;
-    const byDate = {};
+    const byDate: Record<string, CellMetadata> = {};
 
     calendarCells.forEach((cell) => {
       if (cell.isGhost || cell.isFuture) return;
@@ -459,7 +503,7 @@ export const TrackerQuickDatePopover = ({
     todayKey,
   ]);
 
-  const handleBackdropTouchStart = (event) => {
+  const handleBackdropTouchStart = (event: TouchEvent) => {
     event.stopPropagation();
     const touch = event.touches?.[0] ?? event.targetTouches?.[0];
     backdropGestureRef.current = {
@@ -470,7 +514,7 @@ export const TrackerQuickDatePopover = ({
     };
   };
 
-  const handleBackdropTouchMove = (event) => {
+  const handleBackdropTouchMove = (event: TouchEvent) => {
     event.stopPropagation();
     const state = backdropGestureRef.current;
     if (!state.active || state.dismissed) return;
@@ -487,7 +531,7 @@ export const TrackerQuickDatePopover = ({
     }
   };
 
-  const handleBackdropTouchEnd = (event) => {
+  const handleBackdropTouchEnd = (event: TouchEvent) => {
     event.stopPropagation();
     const state = backdropGestureRef.current;
     if (!state.active || state.dismissed) return;
@@ -497,7 +541,7 @@ export const TrackerQuickDatePopover = ({
     onClose?.();
   };
 
-  const handleBackdropPointerDown = (event) => {
+  const handleBackdropPointerDown = (event: PointerEvent) => {
     if (event.pointerType === 'touch') return;
     event.stopPropagation();
     backdropGestureRef.current = {
@@ -508,7 +552,7 @@ export const TrackerQuickDatePopover = ({
     };
   };
 
-  const handleBackdropPointerMove = (event) => {
+  const handleBackdropPointerMove = (event: PointerEvent) => {
     if (event.pointerType === 'touch') return;
     const state = backdropGestureRef.current;
     if (!state.active || state.dismissed) return;
@@ -527,7 +571,7 @@ export const TrackerQuickDatePopover = ({
     backdropGestureRef.current.active = false;
   };
 
-  const handleBackdropClick = (event) => {
+  const handleBackdropClick = (event: MouseEvent) => {
     event.stopPropagation();
     if (backdropGestureRef.current.dismissed) {
       backdropGestureRef.current.dismissed = false;
@@ -536,7 +580,7 @@ export const TrackerQuickDatePopover = ({
     onClose?.();
   };
 
-  const handleBackdropWheel = (event) => {
+  const handleBackdropWheel = (event: WheelEvent) => {
     event.stopPropagation();
     if (wheelDismissedRef.current) return;
     wheelDismissedRef.current = true;
@@ -881,7 +925,8 @@ export const TrackerQuickDatePopover = ({
                               const isSelected = cell.dateKey === selectedDate;
                               const isToday = cell.dateKey === todayKey;
                               const meta =
-                                cellMetadata.byDate[cell.dateKey] || {};
+                                cellMetadata.byDate[cell.dateKey] ||
+                                ({} as Partial<CellMetadata>);
                               const hasEntries = Boolean(meta.hasEntries);
                               const progress = meta.progress ?? null;
                               const hasProgress =

@@ -30,8 +30,44 @@ import {
   modalStackManager,
   queueTask,
 } from '../../../utils/visuals/modalStack.ts';
+import type {
+  KeyboardEvent as ReactKeyboardEvent,
+  MouseEvent,
+  PointerEvent,
+  RefObject,
+  TouchEvent,
+  WheelEvent,
+} from 'react';
+import type { Easing } from 'framer-motion';
+import type { CalorieTargetOption } from '../../../hooks/useCalorieTargetAndBreakdown.ts';
 
-const FALLBACK_ANCHOR_BOX = {
+interface AnchorBox {
+  placement: string;
+  top: number | null;
+  bottom: number | null;
+  left: number;
+  width: number;
+  maxListHeight: number;
+}
+
+interface CalorieTargetDropdownLayerProps {
+  onClose?: () => void;
+  anchorRef?: RefObject<HTMLElement | null>;
+  options: CalorieTargetOption[];
+  selectedKey: string | null;
+  onSelect?: (option: CalorieTargetOption) => void;
+  pinnedCalorieTargets?: string[];
+  onTargetToleranceKcal?: number;
+  onOpenFullModal?: () => void;
+  onManageStepRanges?: () => void;
+  reducedMotion?: boolean;
+}
+
+interface TrackerCalorieTargetDropdownProps extends Partial<CalorieTargetDropdownLayerProps> {
+  isOpen: boolean;
+}
+
+const FALLBACK_ANCHOR_BOX: AnchorBox = {
   placement: 'bottom',
   top: 200,
   bottom: null,
@@ -40,7 +76,7 @@ const FALLBACK_ANCHOR_BOX = {
   maxListHeight: 320,
 };
 const DISMISS_SWIPE_PX = 10;
-const DROPDOWN_EASE = [0.22, 1, 0.36, 1];
+const DROPDOWN_EASE: Easing = [0.22, 1, 0.36, 1];
 
 const CalorieTargetDropdownLayer = ({
   onClose,
@@ -53,7 +89,7 @@ const CalorieTargetDropdownLayer = ({
   onOpenFullModal,
   onManageStepRanges,
   reducedMotion,
-}) => {
+}: CalorieTargetDropdownLayerProps) => {
   const units = useUnits();
   const prefersReducedMotion = useReducedMotionPreference();
   const isReducedMotion = Boolean(reducedMotion ?? prefersReducedMotion);
@@ -84,8 +120,8 @@ const CalorieTargetDropdownLayer = ({
   const [anchorBox, setAnchorBox] = useState(FALLBACK_ANCHOR_BOX);
   const [zIndex, setZIndex] = useState(BASE_Z_INDEX + 2);
 
-  const listboxRef = useRef(null);
-  const selectedOptionRef = useRef(null);
+  const listboxRef = useRef<HTMLDivElement>(null);
+  const selectedOptionRef = useRef<HTMLButtonElement>(null);
   const backdropGestureRef = useRef({
     active: false,
     startX: 0,
@@ -171,7 +207,7 @@ const CalorieTargetDropdownLayer = ({
       return true;
     });
 
-    const handleKeyDown = (event) => {
+    const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       if (modalStackManager.getTopModal().id === id) {
         event.preventDefault();
@@ -191,7 +227,7 @@ const CalorieTargetDropdownLayer = ({
   const { trackedOptions, quickEstimateOptions, rangeTextByKey } =
     useMemo(() => {
       const grouped = groupCalorieTargetOptions(options, resolvedPinned);
-      const ranges = {};
+      const ranges: Record<string, string | null> = {};
 
       [...grouped.trackedOptions, ...grouped.quickEstimateOptions].forEach(
         (option) => {
@@ -199,7 +235,7 @@ const CalorieTargetDropdownLayer = ({
             targetCalories: option.targetCalories,
             tolerance: resolvedTolerance,
           });
-          ranges[option.key] = range ? formatIntakeRange(range, units) : null;
+          ranges[option.key!] = range ? formatIntakeRange(range, units) : null;
         }
       );
 
@@ -211,7 +247,7 @@ const CalorieTargetDropdownLayer = ({
   const showQuickEstimatesDivider =
     trackedOptions.length > 0 && quickEstimateOptions.length > 0;
 
-  const handleOptionClick = (option) => {
+  const handleOptionClick = (option: CalorieTargetOption) => {
     if (option?.key !== selectedKey) {
       onSelect?.(option);
     }
@@ -228,7 +264,7 @@ const CalorieTargetDropdownLayer = ({
     onOpenFullModal?.();
   };
 
-  const handleDialogKeyDown = (event) => {
+  const handleDialogKeyDown = (event: ReactKeyboardEvent) => {
     if (
       event.key !== 'ArrowDown' &&
       event.key !== 'ArrowUp' &&
@@ -239,12 +275,14 @@ const CalorieTargetDropdownLayer = ({
     }
 
     const optionButtons = Array.from(
-      listboxRef.current?.querySelectorAll('[role="option"]') ?? []
+      listboxRef.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? []
     );
     if (optionButtons.length === 0) return;
 
     event.preventDefault();
-    const currentIndex = optionButtons.indexOf(document.activeElement);
+    const currentIndex = optionButtons.indexOf(
+      document.activeElement as HTMLElement
+    );
     let nextIndex = 0;
 
     if (event.key === 'ArrowDown') {
@@ -260,7 +298,7 @@ const CalorieTargetDropdownLayer = ({
     optionButtons[nextIndex]?.focus();
   };
 
-  const handleBackdropTouchStart = (event) => {
+  const handleBackdropTouchStart = (event: TouchEvent) => {
     event.stopPropagation();
     const touch = event.touches?.[0] ?? event.targetTouches?.[0];
     backdropGestureRef.current = {
@@ -271,7 +309,7 @@ const CalorieTargetDropdownLayer = ({
     };
   };
 
-  const handleBackdropTouchMove = (event) => {
+  const handleBackdropTouchMove = (event: TouchEvent) => {
     event.stopPropagation();
     const state = backdropGestureRef.current;
     if (!state.active || state.dismissed) return;
@@ -288,7 +326,7 @@ const CalorieTargetDropdownLayer = ({
     }
   };
 
-  const handleBackdropTouchEnd = (event) => {
+  const handleBackdropTouchEnd = (event: TouchEvent) => {
     event.stopPropagation();
     const state = backdropGestureRef.current;
     if (!state.active || state.dismissed) return;
@@ -298,7 +336,7 @@ const CalorieTargetDropdownLayer = ({
     onClose?.();
   };
 
-  const handleBackdropPointerDown = (event) => {
+  const handleBackdropPointerDown = (event: PointerEvent) => {
     if (event.pointerType === 'touch') return;
     event.stopPropagation();
     backdropGestureRef.current = {
@@ -309,7 +347,7 @@ const CalorieTargetDropdownLayer = ({
     };
   };
 
-  const handleBackdropPointerMove = (event) => {
+  const handleBackdropPointerMove = (event: PointerEvent) => {
     if (event.pointerType === 'touch') return;
     const state = backdropGestureRef.current;
     if (!state.active || state.dismissed) return;
@@ -328,7 +366,7 @@ const CalorieTargetDropdownLayer = ({
     backdropGestureRef.current.active = false;
   };
 
-  const handleBackdropClick = (event) => {
+  const handleBackdropClick = (event: MouseEvent) => {
     event.stopPropagation();
     if (backdropGestureRef.current.dismissed) {
       backdropGestureRef.current.dismissed = false;
@@ -337,20 +375,20 @@ const CalorieTargetDropdownLayer = ({
     onClose?.();
   };
 
-  const handleBackdropWheel = (event) => {
+  const handleBackdropWheel = (event: WheelEvent) => {
     event.stopPropagation();
     if (wheelDismissedRef.current) return;
     wheelDismissedRef.current = true;
     onClose?.();
   };
 
-  const renderOptionRow = (option) => {
+  const renderOptionRow = (option: CalorieTargetOption) => {
     const isSelected = option.key === selectedKey;
     const optionId = String(option.id ?? option.key ?? '').trim();
     const isPinned = resolvedPinned.includes(optionId);
     const badge = getOptionBadge(option);
     const isLiveBadge = isLiveStepOption(option);
-    const targetRangeText = rangeTextByKey[option.key];
+    const targetRangeText = rangeTextByKey[option.key!];
 
     const rowSurfaceClass = isSelected
       ? 'border-primary bg-primary text-primary-foreground'
@@ -640,7 +678,7 @@ export const TrackerCalorieTargetDropdown = memo(
     onOpenFullModal,
     onManageStepRanges,
     reducedMotion,
-  }) {
+  }: TrackerCalorieTargetDropdownProps) {
     if (typeof document === 'undefined') return null;
 
     return createPortal(

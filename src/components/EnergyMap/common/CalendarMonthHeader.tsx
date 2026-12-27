@@ -2,6 +2,27 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useReducedMotionPreference } from '../../../hooks/useMotionMode';
+import type { MouseEvent, PointerEvent, TouchEvent, WheelEvent } from 'react';
+import type { Easing } from 'framer-motion';
+
+interface CalendarMonthHeaderProps {
+  /** 0-11. */
+  currentMonth: number;
+  currentYear: number;
+  yearRange: number[];
+  monthNames?: string[];
+  monthCounts?: Record<number, number> | null;
+  slideDirection?: number;
+  canGoNextMonth?: boolean;
+  maxYear?: number | null;
+  maxMonth?: number | null;
+  isModalOpen?: boolean;
+  onPrevMonth: () => void;
+  onNextMonth: () => void;
+  onSelectMonth?: (month: number) => void;
+  onSelectYear?: (year: number) => void;
+  className?: string;
+}
 
 const DEFAULT_MONTH_NAMES = [
   'January',
@@ -18,11 +39,11 @@ const DEFAULT_MONTH_NAMES = [
   'December',
 ];
 
-const HEADER_EASE = [0.22, 1, 0.36, 1];
+const HEADER_EASE: Easing = [0.22, 1, 0.36, 1];
 const DISMISS_SWIPE_PX = 10;
 
 const headerTextVariants = {
-  enter: (dir) => ({
+  enter: (dir: number) => ({
     opacity: 0,
     y: dir ? dir * 8 : 0,
   }),
@@ -30,7 +51,7 @@ const headerTextVariants = {
     opacity: 1,
     y: 0,
   },
-  exit: (dir) => ({
+  exit: (dir: number) => ({
     opacity: 0,
     y: dir ? dir * -8 : 0,
   }),
@@ -52,9 +73,11 @@ export const CalendarMonthHeader = ({
   onSelectMonth,
   onSelectYear,
   className = 'mb-4',
-}) => {
+}: CalendarMonthHeaderProps) => {
   const reducedMotion = useReducedMotionPreference();
-  const [activePicker, setActivePicker] = useState(null); // null | 'month' | 'year'
+  const [activePicker, setActivePicker] = useState<'month' | 'year' | null>(
+    null
+  ); // null | 'month' | 'year'
   const [wasModalOpen, setWasModalOpen] = useState(isModalOpen);
 
   if (wasModalOpen !== isModalOpen) {
@@ -88,7 +111,7 @@ export const CalendarMonthHeader = ({
 
   const closePicker = () => setActivePicker(null);
 
-  const handleBackdropTouchStart = (event) => {
+  const handleBackdropTouchStart = (event: TouchEvent) => {
     event.stopPropagation();
     const touch = event.touches?.[0] ?? event.targetTouches?.[0];
     backdropGestureRef.current = {
@@ -99,7 +122,7 @@ export const CalendarMonthHeader = ({
     };
   };
 
-  const handleBackdropTouchMove = (event) => {
+  const handleBackdropTouchMove = (event: TouchEvent) => {
     event.stopPropagation();
     const state = backdropGestureRef.current;
     if (!state.active || state.dismissed) return;
@@ -116,7 +139,7 @@ export const CalendarMonthHeader = ({
     }
   };
 
-  const handleBackdropTouchEnd = (event) => {
+  const handleBackdropTouchEnd = (event: TouchEvent) => {
     event.stopPropagation();
     const state = backdropGestureRef.current;
     if (!state.active || state.dismissed) return;
@@ -126,7 +149,7 @@ export const CalendarMonthHeader = ({
     closePicker();
   };
 
-  const handleBackdropPointerDown = (event) => {
+  const handleBackdropPointerDown = (event: PointerEvent) => {
     if (event.pointerType === 'touch') return;
     event.stopPropagation();
     backdropGestureRef.current = {
@@ -137,7 +160,7 @@ export const CalendarMonthHeader = ({
     };
   };
 
-  const handleBackdropPointerMove = (event) => {
+  const handleBackdropPointerMove = (event: PointerEvent) => {
     if (event.pointerType === 'touch') return;
     const state = backdropGestureRef.current;
     if (!state.active || state.dismissed) return;
@@ -156,7 +179,7 @@ export const CalendarMonthHeader = ({
     backdropGestureRef.current.active = false;
   };
 
-  const handleBackdropClick = (event) => {
+  const handleBackdropClick = (event: MouseEvent) => {
     event.stopPropagation();
     if (backdropGestureRef.current.dismissed) {
       backdropGestureRef.current.dismissed = false;
@@ -165,7 +188,7 @@ export const CalendarMonthHeader = ({
     closePicker();
   };
 
-  const handleBackdropWheel = (event) => {
+  const handleBackdropWheel = (event: WheelEvent) => {
     event.stopPropagation();
     if (wheelDismissedRef.current) return;
     wheelDismissedRef.current = true;

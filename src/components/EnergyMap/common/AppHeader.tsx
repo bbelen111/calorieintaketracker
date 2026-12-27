@@ -38,10 +38,43 @@ import {
   clampCustomTdeeModifierPercent,
   formatCustomTdeeModifierPercent,
 } from '../../../utils/calculations/customTdeeModifier';
+import type { ScreenKey } from '../../../constants/navigation/screens.ts';
+import type { NutritionData } from '../../../types/food.ts';
+import type { WeightEntry } from '../../../types/measurements.ts';
+import type { PhaseView } from '../../../types/phases.ts';
+import type { DailySnapshot } from '../../../types/snapshots.ts';
+import type { SessionKind } from '../../../utils/notifications/notificationPlanner.ts';
+
+interface SwipeDotsProps {
+  count: number;
+  activeScreen: number;
+  loop: boolean;
+}
+
+interface AppHeaderProps {
+  activeScreen: number;
+  activeScreenKey: ScreenKey;
+  screenCount: number;
+  loopScreens?: boolean;
+  nutritionData?: NutritionData | null;
+  trackerSelectedDate: string;
+  calorieTargetCalories?: number;
+  onTargetToleranceKcal?: number;
+  phases?: PhaseView[] | null;
+  weightEntries?: WeightEntry[] | null;
+  todaySnapshot?: DailySnapshot | null;
+  todayTrackedSteps?: number | null;
+  showSwipeHint: boolean;
+  onDismissSwipeHint: () => void;
+  onOpenNotifications: () => void;
+  unreadNotificationCount?: number;
+  onOpenSettings: () => void;
+  onOpenLiveHeartRate: (kind: SessionKind) => void;
+}
 
 const MINUTE_MS = 60_000;
 
-const getGreeting = (hour) => {
+const getGreeting = (hour: number) => {
   if (hour < 12) return 'Good morning';
   if (hour < 18) return 'Good afternoon';
   return 'Good evening';
@@ -53,7 +86,7 @@ const getGreeting = (hour) => {
 const DOT_SIZE_PX = 6;
 const DOT_STEP_PX = 12; // 6px dot + 6px spacing
 
-const SwipeDots = ({ count, activeScreen, loop }) => {
+const SwipeDots = ({ count, activeScreen, loop }: SwipeDotsProps) => {
   // The dots row (and its ring copies) reads the live drag variables; they are
   // written onto this element instead of `:root` so a drag frame only invalidates
   // this tiny subtree — see utils/visuals/carouselDragVars.ts.
@@ -130,7 +163,7 @@ export const AppHeader = ({
   unreadNotificationCount,
   onOpenSettings,
   onOpenLiveHeartRate,
-}) => {
+}: AppHeaderProps) => {
   const [now, setNow] = useState(() => new Date());
   const units = useUnits();
 

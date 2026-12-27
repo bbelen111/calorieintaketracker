@@ -25,6 +25,36 @@ import {
 } from '../../../../utils/calculations/dayLedgerPresentation';
 import { getDailyBalanceKind } from '../../../../utils/calculations/rollingEnergyBalance';
 import { formatCustomTdeeModifierPercent } from '../../../../utils/calculations/customTdeeModifier';
+import type {
+  DaySnapshotPreview,
+  MonthSummary,
+} from '../../../../utils/calculations/dayLedgerPresentation.ts';
+import type { UnitFormatter } from '../../../../utils/units/unitFormatter.ts';
+import type { GoalKey } from '../../../../types/phases.ts';
+import type { DailySnapshots } from '../../../../types/snapshots.ts';
+import type {
+  CalendarBaseCell,
+  CalendarCellProps,
+  CalendarMonthProps,
+} from './calendarTypes.ts';
+
+export type LedgerCell = ReturnType<typeof enrichLedgerCalendarCells>[number];
+
+interface LedgerDayPreviewContentProps {
+  dayPanelPreview: DaySnapshotPreview | null;
+  todayStr: string;
+  showBodyFat: boolean;
+  pickedSessionBurn: number;
+  previewMeasurements: { weight: number | null; bodyFat: number | null };
+  onTargetTolerance: number;
+  units: UnitFormatter;
+}
+
+interface LedgerMonthSummaryContentProps extends CalendarMonthProps {
+  monthSummary: MonthSummary;
+  showBodyFat: boolean;
+  units: UnitFormatter;
+}
 
 // Mirrors DailyNeatOverrideModal's day-pill convention.
 const DAY_PILL_CLASS = {
@@ -32,7 +62,10 @@ const DAY_PILL_CLASS = {
   rest: 'text-accent-indigo border-accent-indigo/20 bg-accent-indigo/10',
 };
 
-export const enrichLedgerCalendarCells = (baseCells, { dailySnapshots = {} }) =>
+export const enrichLedgerCalendarCells = (
+  baseCells: CalendarBaseCell[],
+  { dailySnapshots = {} }: { dailySnapshots?: DailySnapshots }
+) =>
   baseCells.map((cell) => {
     const hasSnapshot =
       !cell.isGhost &&
@@ -45,7 +78,14 @@ export const enrichLedgerCalendarCells = (baseCells, { dailySnapshots = {} }) =>
     };
   });
 
-const getLedgerCellClass = (day, { dailySnapshots, isSelected, isFocused }) => {
+const getLedgerCellClass = (
+  day: LedgerCell,
+  {
+    dailySnapshots,
+    isSelected,
+    isFocused,
+  }: { dailySnapshots: DailySnapshots; isSelected: boolean; isFocused: boolean }
+) => {
   if (day.isGhost) {
     return 'bg-surface/30 border-border/30 cursor-default';
   }
@@ -60,7 +100,7 @@ const getLedgerCellClass = (day, { dailySnapshots, isSelected, isFocused }) => {
     return `bg-surface-highlight/40 border-dashed border-border${isFocused ? ' ring-2 ring-border' : ''} cursor-pointer`;
   }
   const meta =
-    (preview && DAY_LEDGER_BALANCE_META[preview.balanceKind]) ??
+    (preview && DAY_LEDGER_BALANCE_META[preview.balanceKind!]) ??
     DAY_LEDGER_BALANCE_META.maintenance;
   return `${meta.cellClass}${isFocused ? ' ring-2 ring-border' : ''} cursor-pointer`;
 };
@@ -73,7 +113,7 @@ export const LedgerCalendarCell = ({
   isFocused,
   onSelectCell,
   onFocusCell,
-}) => {
+}: CalendarCellProps<LedgerCell> & { dailySnapshots: DailySnapshots }) => {
   const isDisabled = !day.isSelectable;
   const ghostMonthAbbr = day.isGhost
     ? monthNames[new Date(`${day.date}T00:00:00Z`).getUTCMonth()].slice(0, 3)
@@ -122,7 +162,7 @@ export const LedgerCalendarCell = ({
 
 export const LedgerCalendarLegend = () => (
   <>
-    {['deficit', 'surplus', 'maintenance'].map((kind) => (
+    {(['deficit', 'surplus', 'maintenance'] as const).map((kind) => (
       <span key={kind} className="inline-flex items-center gap-1">
         <span
           className={`w-2 h-2 rounded-xs ${DAY_LEDGER_BALANCE_META[kind].dotClass}`}
@@ -149,7 +189,7 @@ export const LedgerDayPreviewContent = ({
   previewMeasurements,
   onTargetTolerance,
   units,
-}) => (
+}: LedgerDayPreviewContentProps) => (
   <>
     <div className="flex items-start justify-between gap-2 mb-1.5 min-h-[calc(38px*var(--density))]">
       <div className="min-w-0">
@@ -177,7 +217,7 @@ export const LedgerDayPreviewContent = ({
           <>
             {(() => {
               const goalMeta =
-                baseGoals[dayPanelPreview.goalAtSnapshot] ?? null;
+                baseGoals[dayPanelPreview.goalAtSnapshot as GoalKey] ?? null;
               if (!goalMeta) return null;
               return (
                 <span
@@ -228,7 +268,7 @@ export const LedgerDayPreviewContent = ({
               <p
                 className={`text-xl font-black leading-none whitespace-nowrap ${
                   (
-                    DAY_LEDGER_BALANCE_META[dayPanelPreview.balanceKind] ??
+                    DAY_LEDGER_BALANCE_META[dayPanelPreview.balanceKind!] ??
                     DAY_LEDGER_BALANCE_META.maintenance
                   ).textClass
                 }`}
@@ -238,14 +278,14 @@ export const LedgerDayPreviewContent = ({
               <p
                 className={`text-[10px] font-semibold mt-1 truncate ${
                   (
-                    DAY_LEDGER_BALANCE_META[dayPanelPreview.balanceKind] ??
+                    DAY_LEDGER_BALANCE_META[dayPanelPreview.balanceKind!] ??
                     DAY_LEDGER_BALANCE_META.maintenance
                   ).textClass
                 }`}
               >
                 {
                   (
-                    DAY_LEDGER_BALANCE_META[dayPanelPreview.balanceKind] ??
+                    DAY_LEDGER_BALANCE_META[dayPanelPreview.balanceKind!] ??
                     DAY_LEDGER_BALANCE_META.maintenance
                   ).label
                 }
@@ -396,7 +436,7 @@ export const LedgerMonthSummaryContent = ({
   monthSummary,
   showBodyFat,
   units,
-}) => (
+}: LedgerMonthSummaryContentProps) => (
   <>
     <div className="flex items-center justify-between gap-2 mb-2">
       <div className="min-w-0">

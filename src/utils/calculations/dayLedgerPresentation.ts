@@ -97,7 +97,7 @@ interface MonthSummaryOptions {
   weightPrecision?: number;
 }
 
-interface MonthSummary {
+export interface MonthSummary {
   year: number;
   month: number;
   daysInMonth: number;
@@ -154,7 +154,7 @@ export type DaySnapshotPreview = NonNullable<
   ReturnType<typeof buildDaySnapshotPreview>
 >;
 
-interface DayLedgerCardSummary {
+export interface DayLedgerCardSummary {
   trackedDays: number;
   firstLoggedDate: DateKey | null;
   windowDays: number;

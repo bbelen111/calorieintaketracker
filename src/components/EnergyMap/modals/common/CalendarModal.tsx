@@ -86,6 +86,94 @@ import {
   enrichMeasurementCalendarCells,
   getMeasurementMeta,
 } from './calendarMeasurementMode';
+import type { ReactNode, TouchEvent } from 'react';
+import type { Easing, Variants } from 'framer-motion';
+import type {
+  ActivityDayIndex,
+  ActivityDayRecord,
+  buildActivityDayIndex as BuildActivityDayIndex,
+} from '../../../../utils/calculations/activityCalendar.ts';
+import type { DatedItem } from '../../../../utils/visuals/calendarList.ts';
+import type { DayMeals, NutritionData } from '../../../../types/food.ts';
+import type {
+  BodyFatEntry,
+  HeartRateEntry,
+  WeightEntry,
+} from '../../../../types/measurements.ts';
+import type { DateKey } from '../../../../types/primitives.ts';
+import type { DailySnapshots } from '../../../../types/snapshots.ts';
+import type { DailyNeatOverride } from '../../../../types/userData.ts';
+import type { CalendarListScope } from './CalendarListView.tsx';
+import type { ActivityCell } from './calendarActivityMode.tsx';
+import type { LedgerCell } from './calendarLedgerMode.tsx';
+import type { MeasurementCell } from './calendarMeasurementMode.tsx';
+import type { TrackerCell } from './calendarTrackerMode.tsx';
+import type {
+  CalendarBaseCell,
+  MeasurementEntry,
+  MeasurementMetric,
+} from './calendarTypes.ts';
+
+type AnyCalendarCell =
+  ActivityCell | LedgerCell | MeasurementCell | TrackerCell;
+
+type ActivityInput = NonNullable<Parameters<typeof BuildActivityDayIndex>[0]>;
+
+/** What the list view shows; each mode reads its own kind of item. */
+interface ListDescriptor {
+  items: DatedItem[];
+  filterSlot: ReactNode;
+  renderRow(item: DatedItem): ReactNode;
+  onRowClick(item: DatedItem): void;
+  getRowAriaLabel(item: DatedItem): string;
+  emptyMessage: string;
+  onAddClick: () => void;
+  addAriaLabel: string;
+}
+
+interface CalendarModalProps extends Pick<
+  ActivityInput,
+  | 'stepEntries'
+  | 'liveStepData'
+  | 'healthConnectStatus'
+  | 'trainingSessions'
+  | 'cardioSessions'
+  | 'trainingTypes'
+  | 'cardioTypes'
+  | 'userData'
+> {
+  mode?: 'tracker' | 'ledger' | 'measurement' | 'activity';
+  isOpen: boolean;
+  isClosing: boolean;
+  onClose: () => void;
+  /** 0-based. */
+  currentMonth: number;
+  currentYear: number;
+  onMonthChange: (month: number, year: number) => void;
+  dailySnapshots?: DailySnapshots;
+  onTargetTolerance?: number;
+  selectedDate?: DateKey | null;
+  activeViewTab?: string;
+  onViewTabChange?: (tab: string) => void;
+  onSelectDate?: (date: DateKey) => void;
+  onOpenStats?: () => void;
+  nutritionData?: NutritionData;
+  liveTargetCalories?: number;
+  weightEntries?: WeightEntry[];
+  bodyFatEntries?: BodyFatEntry[];
+  bodyFatTrackingEnabled?: boolean;
+  onSelectDay?: (date: DateKey | null) => void;
+  onOpenDayDetail?: (date: DateKey) => void;
+  onOpenRollingBalance?: () => void;
+  measurementMetric?: MeasurementMetric;
+  measurementEntries?: WeightEntry[] | BodyFatEntry[] | HeartRateEntry[];
+  /** Heart rate passes the reading's date, the others the entry. */
+  onEditMeasurement?: (entryOrDate: MeasurementEntry | string) => void;
+  onAddMeasurement?: (date: string) => void;
+  stepGoal?: number;
+  dailyNeatOverrides?: Record<string, DailyNeatOverride> | null;
+  onOpenActivityDay?: (date: string) => void;
+}
 
 const MONTH_NAMES = [
   'January',
@@ -105,10 +193,10 @@ const MONTH_NAMES = [
 const WEEKDAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const DAYS_IN_GRID = 42; // Always 6 weeks
 const MIN_SWIPE_DISTANCE = 50;
-const VIEW_TRANSITION_EASE = [0.22, 1, 0.36, 1];
+const VIEW_TRANSITION_EASE: Easing = [0.22, 1, 0.36, 1];
 const SLIDING_PILL_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
 
-const MONTH_GRID_VARIANTS = {
+const MONTH_GRID_VARIANTS: Variants = {
   enter: ({ dir, reduced }) => ({
     opacity: 0,
     x: reduced ? 0 : dir * 24,
@@ -167,7 +255,7 @@ export const CalendarModal = ({
   userData = {},
   dailyNeatOverrides = {},
   onOpenActivityDay,
-}) => {
+}: CalendarModalProps) => {
   const isLedger = mode === 'ledger';
   const isMeasurement = mode === 'measurement';
   const isActivity = mode === 'activity';
@@ -175,21 +263,21 @@ export const CalendarModal = ({
   const reducedMotion = useReducedMotionPreference();
   const resolvedTolerance = normalizeOnTargetTolerance(onTargetTolerance);
 
-  const [touchStart, setTouchStart] = useState(null);
-  const [touchEnd, setTouchEnd] = useState(null);
+  const [touchStart, setTouchStart] = useState<number | null>(null);
+  const [touchEnd, setTouchEnd] = useState<number | null>(null);
   const [slideDirection, setSlideDirection] = useState(0);
-  const todayTimeoutRef = useRef(null);
-  const calendarPaneRef = useRef(null);
+  const todayTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const calendarPaneRef = useRef<HTMLDivElement>(null);
 
   const [internalViewTab, setInternalViewTab] = useState('calendar');
-  const [listScope, setListScope] = useState('all'); // 'all' | 'month'
+  const [listScope, setListScope] = useState<CalendarListScope>('all'); // 'all' | 'month'
   const [hrListFilter, setHrListFilter] = useState('all'); // 'all' | 'manual'
 
   // Tracker / Measurement / Activity local preview state; retained across deselects via
   // render-phase state sync so the stacked dual-panel keeps constant height.
-  const [previewDate, setPreviewDate] = useState(null);
-  const [lastPreviewDate, setLastPreviewDate] = useState(null);
-  const [previewSource, setPreviewSource] = useState(null);
+  const [previewDate, setPreviewDate] = useState<DateKey | null>(null);
+  const [lastPreviewDate, setLastPreviewDate] = useState<DateKey | null>(null);
+  const [previewSource, setPreviewSource] = useState<DateKey | null>(null);
   const [lastMode, setLastMode] = useState(mode);
   const [lastMetric, setLastMetric] = useState(measurementMetric);
 
@@ -234,7 +322,7 @@ export const CalendarModal = ({
   );
 
   const handleViewTabChange = useCallback(
-    (nextTab) => {
+    (nextTab: string) => {
       const normalized = normalizeCalendarViewTab(nextTab);
       if (activeViewTab === undefined) {
         setInternalViewTab(normalized);
@@ -262,7 +350,7 @@ export const CalendarModal = ({
     (currentYear === todayYear && currentMonth < todayMonth);
 
   const yearRange = useMemo(() => {
-    const years = [];
+    const years: number[] = [];
     for (let i = currentYear - 4; i <= currentYear + 3; i += 1) {
       years.push(i);
     }
@@ -271,7 +359,7 @@ export const CalendarModal = ({
 
   // Fixed 42-cell grid (leading/trailing ghost cells included), enriched per mode.
   const baseCells = useMemo(() => {
-    const data = [];
+    const data: CalendarBaseCell[] = [];
     const startOffset = new Date(
       Date.UTC(currentYear, currentMonth, 1)
     ).getUTCDay();
@@ -279,7 +367,7 @@ export const CalendarModal = ({
       const date = new Date(
         Date.UTC(currentYear, currentMonth, 1 - startOffset + i)
       );
-      const dateStr = formatDateKeyUtc(date);
+      const dateStr = formatDateKeyUtc(date)!;
       data.push({
         date: dateStr,
         dayNum: date.getUTCDate(),
@@ -290,7 +378,7 @@ export const CalendarModal = ({
     return data;
   }, [currentMonth, currentYear, todayStr]);
 
-  const sortedMeasurementEntries = useMemo(() => {
+  const sortedMeasurementEntries = useMemo((): MeasurementEntry[] => {
     if (!isMeasurement) return [];
     if (measurementMetric === 'bodyFat') {
       return sortBodyFatEntries(measurementEntries);
@@ -302,7 +390,7 @@ export const CalendarModal = ({
   }, [isMeasurement, measurementEntries, measurementMetric]);
 
   const measurementEntryMap = useMemo(() => {
-    const map = new Map();
+    const map = new Map<string, MeasurementEntry>();
     if (!isMeasurement) return map;
     sortedMeasurementEntries.forEach((entry) => {
       if (entry?.date) {
@@ -315,7 +403,7 @@ export const CalendarModal = ({
   const measurementHrSeries = useMemo(
     () =>
       isMeasurement && measurementMetric === 'heartRate'
-        ? getRestingHrSeries(sortedMeasurementEntries)
+        ? getRestingHrSeries(sortedMeasurementEntries as HeartRateEntry[])
         : [],
     [isMeasurement, measurementMetric, sortedMeasurementEntries]
   );
@@ -335,7 +423,7 @@ export const CalendarModal = ({
             stepGoal,
             todayDateKey: todayStr,
           })
-        : new Map(),
+        : (new Map() as ActivityDayIndex),
     [
       cardioSessions,
       cardioTypes,
@@ -351,7 +439,7 @@ export const CalendarModal = ({
     ]
   );
 
-  const calendarCells = useMemo(() => {
+  const calendarCells = useMemo((): AnyCalendarCell[] => {
     if (isLedger) {
       return enrichLedgerCalendarCells(baseCells, { dailySnapshots });
     }
@@ -387,7 +475,7 @@ export const CalendarModal = ({
   ]);
 
   const weeks = useMemo(() => {
-    const weekArray = [];
+    const weekArray: AnyCalendarCell[][] = [];
     for (let i = 0; i < 6; i += 1) {
       weekArray.push(calendarCells.slice(i * 7, i * 7 + 7));
     }
@@ -402,7 +490,7 @@ export const CalendarModal = ({
   useEffect(() => {
     if (!isOpen) return undefined;
 
-    const handleKeyDown = (event) => {
+    const handleKeyDown = (event: KeyboardEvent) => {
       if (!focusedDate) return;
 
       const currentDate = new Date(`${focusedDate}T00:00:00Z`);
@@ -503,7 +591,7 @@ export const CalendarModal = ({
           return;
       }
 
-      const nextDateStr = formatDateKeyUtc(nextDate);
+      const nextDateStr = formatDateKeyUtc(nextDate)!;
       const targetDay = calendarCells.find((day) => day.date === nextDateStr);
       if (targetDay && !targetDay.isGhost && !targetDay.isFuture) {
         setFocusedDate(nextDateStr);
@@ -715,7 +803,7 @@ export const CalendarModal = ({
       : null;
 
   const getDeltaForMeasurement = useCallback(
-    (dateKey) => {
+    (dateKey: string) => {
       if (!isMeasurement || !dateKey) return null;
       if (measurementMetric === 'weight') {
         return getPreviousEntryDelta(
@@ -750,7 +838,7 @@ export const CalendarModal = ({
   );
 
   const openMeasurementForEntry = useCallback(
-    (entry) => {
+    (entry: MeasurementEntry) => {
       if (!entry) return;
       if (measurementMetric === 'heartRate') {
         if (entry.restingHrMethod === 'manual') {
@@ -765,14 +853,14 @@ export const CalendarModal = ({
     [measurementMetric, onAddMeasurement, onEditMeasurement]
   );
 
-  const listDescriptor = useMemo(() => {
+  const listDescriptor = useMemo((): ListDescriptor | null => {
     if (isActivity) {
       const epocEnabled = userData?.epocEnabled ?? true;
 
       return {
         items: activityListItems,
         filterSlot: null,
-        renderRow: (record) => (
+        renderRow: (record: ActivityDayRecord) => (
           <ActivityListRowContent
             record={record}
             epocEnabled={epocEnabled}
@@ -845,7 +933,7 @@ export const CalendarModal = ({
     return {
       items: filteredItems,
       filterSlot,
-      renderRow: (entry) => (
+      renderRow: (entry: MeasurementEntry) => (
         <MeasurementListRowContent
           metric={measurementMetric}
           entry={entry}
@@ -899,7 +987,7 @@ export const CalendarModal = ({
 
   const hasDayData = useMemo(() => {
     if (isLedger || isMeasurement || !dayPanelDate) return false;
-    const dateData = nutritionData[dayPanelDate] || {};
+    const dateData = nutritionData[dayPanelDate] || ({} as DayMeals);
     return Object.values(dateData).some(
       (entries) => Array.isArray(entries) && entries.length > 0
     );
@@ -907,7 +995,7 @@ export const CalendarModal = ({
 
   const dayEntryCount = useMemo(() => {
     if (isLedger || isMeasurement || !dayPanelDate) return 0;
-    const dateData = nutritionData[dayPanelDate] || {};
+    const dateData = nutritionData[dayPanelDate] || ({} as DayMeals);
     return Object.values(dateData).reduce(
       (sum, entries) => sum + (Array.isArray(entries) ? entries.length : 0),
       0
@@ -979,7 +1067,7 @@ export const CalendarModal = ({
   });
 
   // --- Shared Month Navigation & Clamp ---
-  const changeMonth = (month, year) => {
+  const changeMonth = (month: number, year: number) => {
     if (isLedger) {
       onSelectDay?.(null);
     } else {
@@ -1007,7 +1095,7 @@ export const CalendarModal = ({
     }
   };
 
-  const handleMonthSelect = (month) => {
+  const handleMonthSelect = (month: number) => {
     if (
       currentYear > todayYear ||
       (currentYear === todayYear && month > todayMonth)
@@ -1018,7 +1106,7 @@ export const CalendarModal = ({
     changeMonth(month, currentYear);
   };
 
-  const handleYearSelect = (year) => {
+  const handleYearSelect = (year: number) => {
     if (year > todayYear) return;
     const nextMonth =
       year === todayYear && currentMonth > todayMonth
@@ -1061,7 +1149,7 @@ export const CalendarModal = ({
   };
 
   // --- Cell & Dual-Panel Interactions ---
-  const handleCellClick = (dateStr) => {
+  const handleCellClick = (dateStr: DateKey) => {
     if (!dateStr || dateStr > todayStr) return;
     setFocusedDate(dateStr);
     if (isLedger) {
@@ -1096,7 +1184,7 @@ export const CalendarModal = ({
   }, [handleViewTabChange]);
 
   const handleJumpToMonth = useCallback(
-    (month, year) => {
+    (month: number, year: number) => {
       const dir =
         year > currentYear || (year === currentYear && month > currentMonth)
           ? 1
@@ -1109,12 +1197,12 @@ export const CalendarModal = ({
   );
 
   // --- Shared Touch Swipe ---
-  const onTouchStart = (event) => {
+  const onTouchStart = (event: TouchEvent) => {
     setTouchEnd(null);
     setTouchStart(event.targetTouches[0].clientX);
   };
 
-  const onTouchMove = (event) => {
+  const onTouchMove = (event: TouchEvent) => {
     setTouchEnd(event.targetTouches[0].clientX);
   };
 
@@ -1386,11 +1474,12 @@ export const CalendarModal = ({
                           isLedger ? (
                             <LedgerCalendarCell
                               key={day.date}
-                              day={day}
+                              day={day as LedgerCell}
                               monthNames={MONTH_NAMES}
                               dailySnapshots={dailySnapshots}
                               isSelected={
-                                day.hasSnapshot && day.date === selectedDate
+                                (day as LedgerCell).hasSnapshot &&
+                                day.date === selectedDate
                               }
                               isFocused={day.date === focusedDate}
                               onSelectCell={handleCellClick}
@@ -1399,7 +1488,7 @@ export const CalendarModal = ({
                           ) : isActivity ? (
                             <ActivityCalendarCell
                               key={day.date}
-                              day={day}
+                              day={day as ActivityCell}
                               monthNames={MONTH_NAMES}
                               todayStr={todayStr}
                               isSelected={day.date === previewDate}
@@ -1410,7 +1499,7 @@ export const CalendarModal = ({
                           ) : isMeasurement ? (
                             <MeasurementCalendarCell
                               key={day.date}
-                              day={day}
+                              day={day as MeasurementCell}
                               monthNames={MONTH_NAMES}
                               todayStr={todayStr}
                               isSelected={day.date === previewDate}
@@ -1421,7 +1510,7 @@ export const CalendarModal = ({
                           ) : (
                             <TrackerCalendarCell
                               key={day.date}
-                              day={day}
+                              day={day as TrackerCell}
                               monthNames={MONTH_NAMES}
                               todayStr={todayStr}
                               isSelected={day.date === selectedDate}
@@ -1479,7 +1568,7 @@ export const CalendarModal = ({
                       showBodyFat={showBodyFat}
                       pickedSessionBurn={pickedSessionBurn}
                       previewMeasurements={previewMeasurements}
-                      onTargetTolerance={onTargetTolerance}
+                      onTargetTolerance={onTargetTolerance!}
                       units={units}
                     />
                   ) : isActivity ? (
@@ -1535,7 +1624,7 @@ export const CalendarModal = ({
                       monthNames={MONTH_NAMES}
                       currentMonth={currentMonth}
                       currentYear={currentYear}
-                      monthSummary={monthTargetSummary}
+                      monthSummary={monthTargetSummary!}
                       showBodyFat={showBodyFat}
                       units={units}
                     />
@@ -1544,7 +1633,7 @@ export const CalendarModal = ({
                       monthNames={MONTH_NAMES}
                       currentMonth={currentMonth}
                       currentYear={currentYear}
-                      monthSummary={activityMonthSummary}
+                      monthSummary={activityMonthSummary!}
                       nearestMonths={activityNearestMonths}
                       units={units}
                       onJumpToMonth={handleJumpToMonth}
@@ -1556,7 +1645,7 @@ export const CalendarModal = ({
                       monthNames={MONTH_NAMES}
                       currentMonth={currentMonth}
                       currentYear={currentYear}
-                      monthStats={measurementMonthStats}
+                      monthStats={measurementMonthStats!}
                       nearestMonths={measurementNearestMonths}
                       units={units}
                       onJumpToMonth={handleJumpToMonth}
@@ -1567,8 +1656,8 @@ export const CalendarModal = ({
                       monthNames={MONTH_NAMES}
                       currentMonth={currentMonth}
                       currentYear={currentYear}
-                      monthTargetSummary={monthTargetSummary}
-                      monthlyInsights={trackerMonthlyInsights}
+                      monthTargetSummary={monthTargetSummary!}
+                      monthlyInsights={trackerMonthlyInsights!}
                       units={units}
                     />
                   )}

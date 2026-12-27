@@ -6,6 +6,30 @@ import React, {
   useState,
 } from 'react';
 
+interface HostMetrics {
+  cardWidth: number;
+  padLeft: number;
+  padRight: number;
+  cornerRadius: number;
+}
+
+interface NotchInput extends Pick<HostMetrics, 'cardWidth' | 'padLeft'> {
+  padRight?: number;
+  cornerRadius?: number;
+  activeIndex: number;
+  count?: number;
+  notchDepth?: number;
+}
+
+type NotchGeometry = NonNullable<ReturnType<typeof computeNotchGeometry>>;
+
+interface NotchedCardSurfaceProps {
+  activeIndex: number;
+  weekKey: string | null;
+  count?: number;
+  reducedMotion?: boolean;
+}
+
 export const NOTCH_DEPTH_PX = 10;
 export const WEEK_PHASE_MS = 200;
 export const NOTCH_TRANSITION =
@@ -13,7 +37,7 @@ export const NOTCH_TRANSITION =
 
 const DEFAULT_CORNER_RADIUS_PX = 13.5;
 
-const easeOutCubic = (t) => 1 - (1 - t) ** 3;
+const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
 
 /**
  * Pure geometry for the Calorie Tracker header card's sliding bottom indent.
@@ -28,14 +52,14 @@ export const computeNotchGeometry = ({
   activeIndex,
   count = 7,
   notchDepth = NOTCH_DEPTH_PX,
-}) => {
+}: NotchInput) => {
   if (!Number.isFinite(cardWidth) || cardWidth <= 0 || count <= 0) {
     return null;
   }
 
   const safeCornerRadius =
-    Number.isFinite(cornerRadius) && cornerRadius > 0
-      ? cornerRadius
+    Number.isFinite(cornerRadius) && cornerRadius! > 0
+      ? cornerRadius!
       : DEFAULT_CORNER_RADIUS_PX;
   const cornerSpan = Math.ceil(safeCornerRadius) + 1;
   const windowInset = Math.max(0, cornerSpan - 1);
@@ -85,7 +109,7 @@ export const computeNotchGeometry = ({
  * Builds the rounded-trapezoid SVG path strings for a given `depthFactor`
  * (`1` = full indent, `0` = completely flat bottom edge).
  */
-export const buildNotchPaths = (geometry, depthFactor = 1) => {
+export const buildNotchPaths = (geometry: NotchGeometry, depthFactor = 1) => {
   const factor = Math.min(
     1,
     Math.max(0, Number.isFinite(depthFactor) ? depthFactor : 1)
@@ -113,7 +137,7 @@ export const buildNotchPaths = (geometry, depthFactor = 1) => {
   };
 };
 
-const readHostMetrics = (card) => {
+const readHostMetrics = (card: Element): HostMetrics | null => {
   if (!card || card.clientWidth <= 0) {
     return null;
   }
@@ -133,7 +157,7 @@ const readHostMetrics = (card) => {
   };
 };
 
-const areMetricsEqual = (a, b) =>
+const areMetricsEqual = (a: HostMetrics | null, b: HostMetrics | null) =>
   a === b ||
   (a != null &&
     b != null &&
@@ -158,21 +182,21 @@ export const NotchedCardSurface = ({
   weekKey,
   count = 7,
   reducedMotion = false,
-}) => {
+}: NotchedCardSurfaceProps) => {
   const glowGradId = useId();
-  const surfaceRef = useRef(null);
-  const fillPathRef = useRef(null);
-  const shadowPathRef = useRef(null);
-  const borderPathRef = useRef(null);
-  const glowPathRef = useRef(null);
-  const geometryRef = useRef(null);
+  const surfaceRef = useRef<HTMLDivElement>(null);
+  const fillPathRef = useRef<SVGPathElement>(null);
+  const shadowPathRef = useRef<SVGPathElement>(null);
+  const borderPathRef = useRef<SVGPathElement>(null);
+  const glowPathRef = useRef<SVGPathElement>(null);
+  const geometryRef = useRef<NotchGeometry | null>(null);
   const depthFactorRef = useRef(1);
   const prevWeekKeyRef = useRef(weekKey);
-  const [metrics, setMetrics] = useState(null);
+  const [metrics, setMetrics] = useState<HostMetrics | null>(null);
 
   const [syncedWeek, setSyncedWeek] = useState(weekKey);
   const [displayedIndex, setDisplayedIndex] = useState(activeIndex);
-  const [pendingWeekIndex, setPendingWeekIndex] = useState(null);
+  const [pendingWeekIndex, setPendingWeekIndex] = useState<number | null>(null);
   const [snapHorizontal, setSnapHorizontal] = useState(false);
 
   if (weekKey !== syncedWeek) {
@@ -236,7 +260,7 @@ export const NotchedCardSurface = ({
       })
     : null;
 
-  const applyDepth = (geom, depth) => {
+  const applyDepth = (geom: NotchGeometry | null, depth: number) => {
     depthFactorRef.current = depth;
     if (!geom) return;
     const paths = buildNotchPaths(geom, depth);
@@ -272,11 +296,11 @@ export const NotchedCardSurface = ({
     }
 
     const startDepth = depthFactorRef.current;
-    let startTime = null;
+    let startTime: number | null = null;
     let didMidpointSnap = false;
-    let rafId = null;
+    let rafId: number | null = null;
 
-    const tick = (now) => {
+    const tick = (now: number) => {
       if (startTime === null) {
         startTime = now;
       }

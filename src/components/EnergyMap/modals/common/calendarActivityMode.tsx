@@ -16,6 +16,53 @@ import { HeroProgressOutline } from '../../common/HeroProgressOutline';
 import { CalendarSummaryTile } from './CalendarSummaryTile';
 import { buildActivityBurnSegments } from '../../../../utils/calculations/activityCalendar';
 import { formatDateLabel } from '../../../../utils/measurements/weight';
+import type {
+  ActivityDayIndex,
+  ActivityDayRecord,
+  ActivityMonthSummary,
+} from '../../../../utils/calculations/activityCalendar.ts';
+import type { UnitFormatter } from '../../../../utils/units/unitFormatter.ts';
+import type { DailyNeatOverride } from '../../../../types/userData.ts';
+import type {
+  CalendarBaseCell,
+  CalendarCellProps,
+  CalendarMonthProps,
+  MonthNavigationProps,
+} from './calendarTypes.ts';
+
+export type ActivityCell = ReturnType<
+  typeof enrichActivityCalendarCells
+>[number];
+
+interface ActivityCellState {
+  isSelected: boolean;
+  isFocused: boolean;
+  isGhost: boolean;
+  isFuture: boolean;
+  hasProgress: boolean;
+  hasActivity: boolean;
+}
+
+interface ActivityMonthSummaryContentProps
+  extends CalendarMonthProps, MonthNavigationProps {
+  monthSummary: ActivityMonthSummary;
+  units: UnitFormatter;
+}
+
+interface ActivityDayPreviewContentProps {
+  dayDetail: ActivityDayRecord | null;
+  todayStr: string;
+  neatOverride?: DailyNeatOverride | null;
+  epocEnabled?: boolean;
+  units: UnitFormatter;
+}
+
+interface ActivityListRowContentProps {
+  record: ActivityDayRecord;
+  epocEnabled?: boolean;
+  units: UnitFormatter;
+  todayStr: string;
+}
 
 const CALENDAR_RIM_STROKE_PX = 2;
 const CALENDAR_RIM_RADIUS_PX = 5.75;
@@ -25,7 +72,7 @@ const SPLIT_DOT_STYLE = {
     'linear-gradient(135deg, rgb(var(--accent-blue)) 50%, rgb(var(--accent-red)) 50%)',
 };
 
-const formatDurationCompact = (totalMinutes) => {
+const formatDurationCompact = (totalMinutes: number) => {
   const safe = Math.max(0, Math.round(Number(totalMinutes) || 0));
   if (safe < 60) {
     return `${safe}m`;
@@ -36,8 +83,8 @@ const formatDurationCompact = (totalMinutes) => {
 };
 
 export const enrichActivityCalendarCells = (
-  baseCells,
-  { dayIndex = new Map() } = {}
+  baseCells: CalendarBaseCell[],
+  { dayIndex = new Map() }: { dayIndex?: ActivityDayIndex } = {}
 ) =>
   baseCells.map((cell) => {
     if (cell.isGhost || cell.isFuture) {
@@ -88,7 +135,7 @@ const getActivityCellClass = ({
   isFuture,
   hasProgress,
   hasActivity,
-}) => {
+}: ActivityCellState) => {
   if (isGhost) {
     return 'border-2 bg-surface/30 border-border/25 cursor-default';
   }
@@ -122,7 +169,7 @@ export const ActivityCalendarCell = ({
   isFocused,
   onSelectCell,
   onFocusCell,
-}) => {
+}: CalendarCellProps<ActivityCell> & { todayStr: string }) => {
   const isGhost = day.isGhost;
   const isFuture = Boolean(day.isFuture);
   const isDisabled = !day.isSelectable;
@@ -249,7 +296,7 @@ export const ActivityMonthSummaryContent = ({
   units,
   onJumpToMonth,
   onOpenMonthList,
-}) => {
+}: ActivityMonthSummaryContentProps) => {
   const hasData = monthSummary.activeDays > 0;
   const elapsedSafe = Math.max(monthSummary.elapsedDays, 1);
 
@@ -304,8 +351,8 @@ export const ActivityMonthSummaryContent = ({
                   type="button"
                   onClick={() =>
                     onJumpToMonth?.(
-                      nearestMonths.prev.month,
-                      nearestMonths.prev.year
+                      nearestMonths.prev!.month,
+                      nearestMonths.prev!.year
                     )
                   }
                   className="px-2.5 py-1 rounded-lg border border-border bg-surface text-foreground text-xs font-semibold tabular md:hover:border-accent-blue/60 transition-colors focus-ring pressable-inline"
@@ -319,8 +366,8 @@ export const ActivityMonthSummaryContent = ({
                   type="button"
                   onClick={() =>
                     onJumpToMonth?.(
-                      nearestMonths.next.month,
-                      nearestMonths.next.year
+                      nearestMonths.next!.month,
+                      nearestMonths.next!.year
                     )
                   }
                   className="px-2.5 py-1 rounded-lg border border-border bg-surface text-foreground text-xs font-semibold tabular md:hover:border-accent-blue/60 transition-colors focus-ring pressable-inline"
@@ -419,7 +466,7 @@ export const ActivityDayPreviewContent = ({
   neatOverride,
   epocEnabled = true,
   units,
-}) => {
+}: ActivityDayPreviewContentProps) => {
   const isActive = Boolean(dayDetail?.hasAnyActivity);
   const isToday = dayDetail?.date === todayStr;
   const hasSteps = Boolean(dayDetail?.hasSteps);
@@ -565,11 +612,11 @@ export const ActivityDayPreviewContent = ({
                       : 'text-muted'
                 }`}
               >
-                {hasSteps ? dayDetail.steps.toLocaleString() : '—'}
+                {hasSteps ? dayDetail!.steps.toLocaleString() : '—'}
               </p>
               <p className="text-muted text-[11px] font-medium leading-tight truncate tabular-nums">
                 {hasSteps
-                  ? `${stepPercent}% · ${units.distance.format(dayDetail.stepDistanceKm)}`
+                  ? `${stepPercent}% · ${units.distance.format(dayDetail!.stepDistanceKm)}`
                   : 'No steps tracked'}
               </p>
             </CalendarSummaryTile>
@@ -581,14 +628,14 @@ export const ActivityDayPreviewContent = ({
                 }`}
               >
                 {hasTraining
-                  ? dayDetail.trainingCount === 1
-                    ? firstWorkout.label
-                    : `${dayDetail.trainingCount} sessions`
+                  ? dayDetail!.trainingCount === 1
+                    ? firstWorkout!.label
+                    : `${dayDetail!.trainingCount} sessions`
                   : '—'}
               </p>
               <p className="text-muted text-[11px] font-medium leading-tight truncate tabular-nums">
                 {hasTraining
-                  ? `${formatDurationCompact(dayDetail.trainingMinutes)} · ~${units.energy.value(dayDetail.trainingCalories, { grouping: false })} ${units.energy.unit}`
+                  ? `${formatDurationCompact(dayDetail!.trainingMinutes)} · ~${units.energy.value(dayDetail!.trainingCalories, { grouping: false })} ${units.energy.unit}`
                   : 'Rest'}
               </p>
             </CalendarSummaryTile>
@@ -600,14 +647,14 @@ export const ActivityDayPreviewContent = ({
                 }`}
               >
                 {hasCardio
-                  ? dayDetail.cardioCount === 1
-                    ? firstCardio.label
-                    : `${dayDetail.cardioCount} sessions`
+                  ? dayDetail!.cardioCount === 1
+                    ? firstCardio!.label
+                    : `${dayDetail!.cardioCount} sessions`
                   : '—'}
               </p>
               <p className="text-muted text-[11px] font-medium leading-tight truncate tabular-nums">
                 {hasCardio
-                  ? `${formatDurationCompact(dayDetail.cardioMinutes)}${firstCardioZone} · ~${units.energy.value(dayDetail.cardioCalories, { grouping: false })} ${units.energy.unit}`
+                  ? `${formatDurationCompact(dayDetail!.cardioMinutes)}${firstCardioZone} · ~${units.energy.value(dayDetail!.cardioCalories, { grouping: false })} ${units.energy.unit}`
                   : 'Rest'}
               </p>
             </CalendarSummaryTile>
@@ -645,7 +692,7 @@ export const ActivityListRowContent = ({
   epocEnabled = true,
   units,
   todayStr,
-}) => {
+}: ActivityListRowContentProps) => {
   const isToday = record.date === todayStr;
   const dateLabel = formatDateLabel(record.date, {
     weekday: 'short',

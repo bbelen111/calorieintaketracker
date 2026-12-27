@@ -17,11 +17,57 @@ import {
 import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints.ts';
 import { useUnits } from '../../../hooks/useUnits';
 import { CardHintAnchor, CardHintFooter } from './CardHint';
+import type { KeyboardEvent } from 'react';
+import type {
+  BreakdownRequest,
+  useCalorieTargetAndBreakdown,
+} from '../../../hooks/useCalorieTargetAndBreakdown.ts';
 
-const formatLastSynced = (date) => {
+interface WeeklySteps {
+  days: {
+    dateKey: string;
+    steps: number;
+    isToday: boolean;
+    goalMet: boolean;
+  }[];
+  averageSteps: number;
+  goalHitDays: number;
+  maxSteps: number;
+}
+
+interface LiveStepsCardProps {
+  liveStepData?: ReturnType<
+    typeof useCalorieTargetAndBreakdown
+  >['liveStepData'];
+  healthConnectStatus?: string;
+  healthConnectLoading?: boolean;
+  healthConnectError?: string | null;
+  isTarget?: boolean;
+  onConnectHealth?: () => void;
+  onRefreshSteps?: () => void;
+  onOpenBreakdown?: (request: BreakdownRequest) => void;
+  onOpenStepTracker?: () => void;
+  onOpenStepTrackerShortcut?: (() => void) | null;
+  onOpenCalorieMap?: (() => void) | null;
+  showUnavailableFallback?: boolean;
+  fallbackStepCount?: number;
+  fallbackStepCalories?: number;
+  fallbackDistanceKm?: number;
+  liveDistanceKm?: number;
+  liveStepCalories?: number;
+  weeklySteps?: WeeklySteps | null;
+  stepGoal?: number;
+  variant?: 'default' | 'activity';
+  className?: string;
+  footerActionLabel?: string | null;
+  hintSeen?: boolean;
+  onHintSeen?: (() => void) | null;
+}
+
+const formatLastSynced = (date: Date | null) => {
   if (!date) return '';
   const now = new Date();
-  const diffMs = now - date;
+  const diffMs = (now as unknown as number) - (date as unknown as number);
   const diffMins = Math.floor(diffMs / 60000);
 
   if (diffMins < 1) return 'Just now';
@@ -33,6 +79,9 @@ const formatLastSynced = (date) => {
 const CalorieMapShortcutButton = ({
   onOpenCalorieMap,
   roundedClass = 'rounded-lg',
+}: {
+  onOpenCalorieMap?: (() => void) | null;
+  roundedClass?: string;
 }) => {
   if (!onOpenCalorieMap) return null;
   return (
@@ -51,7 +100,11 @@ const CalorieMapShortcutButton = ({
   );
 };
 
-const StepTrackerShortcutButton = ({ onOpenStepTracker }) => {
+const StepTrackerShortcutButton = ({
+  onOpenStepTracker,
+}: {
+  onOpenStepTracker?: (() => void) | null;
+}) => {
   if (!onOpenStepTracker) return null;
   return (
     <button
@@ -69,7 +122,13 @@ const StepTrackerShortcutButton = ({ onOpenStepTracker }) => {
   );
 };
 
-const ActivityStepsWeeklyStrip = ({ weeklySteps, stepGoal }) => {
+const ActivityStepsWeeklyStrip = ({
+  weeklySteps,
+  stepGoal,
+}: {
+  weeklySteps: WeeklySteps | null;
+  stepGoal: number;
+}) => {
   if (!Array.isArray(weeklySteps?.days) || weeklySteps.days.length !== 7) {
     return null;
   }
@@ -161,7 +220,7 @@ export const LiveStepsCard = ({
   footerActionLabel = null,
   hintSeen = false,
   onHintSeen = null,
-}) => {
+}: LiveStepsCardProps) => {
   const { energy, distance } = useUnits();
   const isActivityVariant = variant === 'activity';
   const isConnected = healthConnectStatus === HealthConnectStatus.CONNECTED;
@@ -192,7 +251,7 @@ export const LiveStepsCard = ({
       onHintSeen?.();
       onOpenStepTracker?.();
     };
-    const handleFallbackKeyDown = (event) => {
+    const handleFallbackKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
         handleFallbackActivate();
@@ -589,7 +648,7 @@ export const LiveStepsCard = ({
       onHintSeen?.();
       onOpenStepTracker?.();
     };
-    const handleCardKeyDown = (event) => {
+    const handleCardKeyDown = (event: KeyboardEvent) => {
       if (event.target !== event.currentTarget) {
         return;
       }

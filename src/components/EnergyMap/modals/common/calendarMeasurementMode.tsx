@@ -20,8 +20,55 @@ import {
 } from '../../../../utils/formatting/heartRate';
 import { getTodayDateKey } from '../../../../utils/data/dateKeys';
 import { METRIC_UNITS } from '../../../../utils/units/unitFormatter';
+import type { getPreviousEntryDelta } from '../../../../utils/measurements/weight.ts';
+import type { UnitFormatter } from '../../../../utils/units/unitFormatter.ts';
+import type {
+  CalendarBaseCell,
+  CalendarCellProps,
+  CalendarMonthProps,
+  MeasurementEntry,
+  MeasurementMetric,
+  MonthNavigationProps,
+} from './calendarTypes.ts';
 
-const MEASUREMENT_META = {
+interface MeasurementMeta {
+  title: string;
+  singular: string;
+  emptyLabel: string;
+  emptyListMessage: string;
+  valueField: 'weight' | 'bodyFat' | 'restingHr';
+}
+
+type DotTone = 'logged' | 'manual' | 'device' | 'estimated' | 'daily';
+type PreviousDelta = ReturnType<typeof getPreviousEntryDelta>;
+
+export type MeasurementCell = ReturnType<
+  typeof enrichMeasurementCalendarCells
+>[number];
+
+interface MeasurementMonthSummaryContentProps
+  extends CalendarMonthProps, MonthNavigationProps {
+  metric?: MeasurementMetric;
+  monthStats: ReturnType<typeof computeMeasurementMonthStats>;
+  units?: UnitFormatter;
+}
+
+interface MeasurementDayPreviewContentProps {
+  metric?: MeasurementMetric;
+  dateKey: string | null;
+  entry: MeasurementEntry | null;
+  previousDelta: PreviousDelta;
+  units?: UnitFormatter;
+}
+
+interface MeasurementListRowContentProps {
+  metric?: MeasurementMetric;
+  entry: MeasurementEntry;
+  previousDelta: PreviousDelta;
+  units?: UnitFormatter;
+}
+
+const MEASUREMENT_META: Record<MeasurementMetric, MeasurementMeta> = {
   weight: {
     title: 'Weight',
     singular: 'weight entry',
@@ -45,10 +92,12 @@ const MEASUREMENT_META = {
   },
 };
 
-export const getMeasurementMeta = (metric) =>
+export const getMeasurementMeta = (metric: MeasurementMetric) =>
   MEASUREMENT_META[metric] ?? MEASUREMENT_META.weight;
 
-export const resolveHrDotTone = (entry) => {
+export const resolveHrDotTone = (
+  entry: MeasurementEntry | null | undefined
+): DotTone | null => {
   if (!entry) return null;
   if (entry.restingHrMethod === 'manual') return 'manual';
   if (entry.restingHrMethod === 'device') return 'device';
@@ -56,7 +105,7 @@ export const resolveHrDotTone = (entry) => {
   return 'daily';
 };
 
-const DOT_TONE_CLASSES = {
+const DOT_TONE_CLASSES: Record<DotTone, string> = {
   logged: 'bg-accent-blue',
   manual: 'bg-accent-blue',
   device: 'bg-accent-green',
@@ -64,7 +113,7 @@ const DOT_TONE_CLASSES = {
   daily: 'bg-muted',
 };
 
-const HR_BADGE_CLASSES = {
+const HR_BADGE_CLASSES: Partial<Record<DotTone, string>> = {
   manual: 'bg-accent-blue/15 text-accent-blue',
   device: 'bg-accent-green/15 text-accent-green',
   estimated: 'bg-accent-yellow/15 text-accent-yellow',
@@ -72,8 +121,18 @@ const HR_BADGE_CLASSES = {
 };
 
 export const computeMeasurementMonthStats = (
-  entries = [],
-  { metric = 'weight', year, month, todayStr = getTodayDateKey() }
+  entries: MeasurementEntry[] = [],
+  {
+    metric = 'weight',
+    year,
+    month,
+    todayStr = getTodayDateKey(),
+  }: {
+    metric?: MeasurementMetric;
+    year: number;
+    month: number;
+    todayStr?: string;
+  }
 ) => {
   const ym = `${year}-${String(month + 1).padStart(2, '0')}`;
   const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
@@ -104,7 +163,11 @@ export const computeMeasurementMonthStats = (
   };
 };
 
-export const formatMeasurementValue = (metric, value, units) => {
+export const formatMeasurementValue = (
+  metric: MeasurementMetric,
+  value: unknown,
+  units?: UnitFormatter
+) => {
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) return '—';
   const resolvedUnits = units ?? METRIC_UNITS;
@@ -117,7 +180,11 @@ export const formatMeasurementValue = (metric, value, units) => {
   return `${Math.round(numeric)} bpm`;
 };
 
-const formatMeasurementCompact = (metric, value, units) => {
+const formatMeasurementCompact = (
+  metric: MeasurementMetric,
+  value: unknown,
+  units?: UnitFormatter
+) => {
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) return '—';
   const resolvedUnits = units ?? METRIC_UNITS;
@@ -130,7 +197,11 @@ const formatMeasurementCompact = (metric, value, units) => {
   return `${Math.round(numeric)}`;
 };
 
-const formatMeasurementDelta = (metric, delta, units) => {
+const formatMeasurementDelta = (
+  metric: MeasurementMetric,
+  delta: number,
+  units?: UnitFormatter
+) => {
   if (!Number.isFinite(Number(delta))) return '';
   const resolvedUnits = units ?? METRIC_UNITS;
   if (metric === 'weight') {
@@ -143,8 +214,11 @@ const formatMeasurementDelta = (metric, delta, units) => {
 };
 
 export const enrichMeasurementCalendarCells = (
-  baseCells,
-  { metric = 'weight', entryMap = new Map() }
+  baseCells: CalendarBaseCell[],
+  {
+    metric = 'weight',
+    entryMap = new Map(),
+  }: { metric?: MeasurementMetric; entryMap?: Map<string, MeasurementEntry> }
 ) =>
   baseCells.map((cell) => {
     const entry =
@@ -166,7 +240,10 @@ export const enrichMeasurementCalendarCells = (
     };
   });
 
-const getMeasurementCellClass = (day, { isSelected, isToday }) => {
+const getMeasurementCellClass = (
+  day: MeasurementCell,
+  { isSelected, isToday }: { isSelected: boolean; isToday: boolean }
+) => {
   if (day.isGhost) {
     return 'bg-surface/30 border-border/30 cursor-default';
   }
@@ -193,7 +270,7 @@ export const MeasurementCalendarCell = ({
   isFocused,
   onSelectCell,
   onFocusCell,
-}) => {
+}: CalendarCellProps<MeasurementCell> & { todayStr: string }) => {
   const isDisabled = !day.isSelectable;
   const isToday = !day.isGhost && day.date === todayStr;
   const ghostMonthAbbr = day.isGhost
@@ -253,7 +330,11 @@ export const MeasurementCalendarCell = ({
   );
 };
 
-export const MeasurementCalendarLegend = ({ metric = 'weight' }) => (
+export const MeasurementCalendarLegend = ({
+  metric = 'weight',
+}: {
+  metric?: MeasurementMetric;
+}) => (
   <>
     {metric === 'heartRate' ? (
       <>
@@ -297,7 +378,7 @@ export const MeasurementMonthSummaryContent = ({
   units,
   onJumpToMonth,
   onOpenMonthList,
-}) => {
+}: MeasurementMonthSummaryContentProps) => {
   const MetricIcon =
     metric === 'bodyFat'
       ? Percent
@@ -323,8 +404,8 @@ export const MeasurementMonthSummaryContent = ({
               type="button"
               onClick={() =>
                 onJumpToMonth?.(
-                  nearestMonths.prev.month,
-                  nearestMonths.prev.year
+                  nearestMonths.prev!.month,
+                  nearestMonths.prev!.year
                 )
               }
               className="px-2.5 py-1 rounded-lg border border-border bg-surface text-foreground text-xs font-semibold tabular md:hover:border-accent-blue/60 transition-colors focus-ring pressable-inline"
@@ -338,8 +419,8 @@ export const MeasurementMonthSummaryContent = ({
               type="button"
               onClick={() =>
                 onJumpToMonth?.(
-                  nearestMonths.next.month,
-                  nearestMonths.next.year
+                  nearestMonths.next!.month,
+                  nearestMonths.next!.year
                 )
               }
               className="px-2.5 py-1 rounded-lg border border-border bg-surface text-foreground text-xs font-semibold tabular md:hover:border-accent-blue/60 transition-colors focus-ring pressable-inline"
@@ -398,7 +479,7 @@ export const MeasurementDayPreviewContent = ({
   entry,
   previousDelta,
   units,
-}) => {
+}: MeasurementDayPreviewContentProps) => {
   const meta = getMeasurementMeta(metric);
   const valueField = meta.valueField;
   const rawValue = entry?.[valueField];
@@ -443,7 +524,7 @@ export const MeasurementDayPreviewContent = ({
                   {hrMethodLabel && (
                     <span
                       className={`px-2 py-0.5 rounded-md text-[11px] font-semibold capitalize ${
-                        HR_BADGE_CLASSES[hrTone] ?? HR_BADGE_CLASSES.daily
+                        HR_BADGE_CLASSES[hrTone!] ?? HR_BADGE_CLASSES.daily
                       }`}
                     >
                       {hrMethodLabel}
@@ -491,7 +572,7 @@ export const MeasurementListRowContent = ({
   entry,
   previousDelta,
   units,
-}) => {
+}: MeasurementListRowContentProps) => {
   const valueField = getMeasurementMeta(metric).valueField;
   const rawValue = entry?.[valueField];
   const hasPrimaryValue = Number.isFinite(Number(rawValue));
@@ -519,7 +600,7 @@ export const MeasurementListRowContent = ({
               {hrMethodLabel && (
                 <span
                   className={`px-1.5 py-0.5 rounded text-[11px] font-semibold capitalize ${
-                    HR_BADGE_CLASSES[hrTone] ?? HR_BADGE_CLASSES.daily
+                    HR_BADGE_CLASSES[hrTone!] ?? HR_BADGE_CLASSES.daily
                   }`}
                 >
                   {hrMethodLabel}

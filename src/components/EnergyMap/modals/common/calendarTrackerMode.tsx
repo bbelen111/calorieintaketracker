@@ -21,6 +21,54 @@ import {
   formatIntakeRange,
   getDayIntakeProgress,
 } from '../../../../utils/calculations/dayLedgerPresentation';
+import type { LucideIcon } from 'lucide-react';
+import type {
+  MonthSummary,
+  buildCalendarDayTargetVerdict,
+} from '../../../../utils/calculations/dayLedgerPresentation.ts';
+import type { UnitFormatter } from '../../../../utils/units/unitFormatter.ts';
+import type { DayMeals, NutritionData } from '../../../../types/food.ts';
+import type { DateKey } from '../../../../types/primitives.ts';
+import type { DailySnapshots } from '../../../../types/snapshots.ts';
+import type {
+  CalendarBaseCell,
+  CalendarCellProps,
+  CalendarMonthProps,
+} from './calendarTypes.ts';
+
+export type TrackerCell = ReturnType<typeof enrichTrackerCalendarCells>[number];
+
+interface TrackerCellsInput {
+  nutritionData?: NutritionData;
+  dailySnapshots?: DailySnapshots;
+  liveTargetCalories?: number;
+  todayStr: DateKey;
+}
+
+interface TrackerCellState {
+  isSelected: boolean;
+  isFocused: boolean;
+  isGhost: boolean;
+  isFuture: boolean;
+  hasEntries: boolean;
+  hasProgress: boolean;
+}
+
+interface TrackerDayPreviewContentProps {
+  dayPanelDate: string | null;
+  todayStr: string;
+  hasDayData: boolean;
+  dayEntryCount: number;
+  dayMacros: ReturnType<typeof getMacrosForDate>;
+  dayTargetVerdict: ReturnType<typeof buildCalendarDayTargetVerdict>;
+  units: UnitFormatter;
+}
+
+interface TrackerMonthSummaryContentProps extends CalendarMonthProps {
+  monthTargetSummary: MonthSummary;
+  monthlyInsights: ReturnType<typeof computeTrackerMonthInsights>;
+  units: UnitFormatter;
+}
 
 const CALENDAR_RIM_STROKE_PX = 2;
 const CALENDAR_RIM_RADIUS_PX = 5.75; // concentric inside `rounded-lg` (6.75px at 13.5px root) with border-0
@@ -33,20 +81,26 @@ const DAY_INTAKE_TONE = {
 
 // Count-up number for tile values. Module-scope so the RAF tween survives
 // parent re-renders and plays smoothly across date switches.
-function AnimatedNumber({ value, duration = 500 }) {
+function AnimatedNumber({
+  value,
+  duration = 500,
+}: {
+  value: number;
+  duration?: number;
+}) {
   const [displayValue, setDisplayValue] = useState(value);
-  const rafRef = useRef();
+  const rafRef = useRef<number>();
   const currentValueRef = useRef(value);
   const startValueRef = useRef(value);
-  const startTimeRef = useRef();
+  const startTimeRef = useRef<number>();
 
   useEffect(() => {
     if (value === currentValueRef.current) return undefined;
     startValueRef.current = currentValueRef.current;
     startTimeRef.current = window.performance.now();
 
-    const animate = (now) => {
-      const elapsed = now - startTimeRef.current;
+    const animate = (now: number) => {
+      const elapsed = now - startTimeRef.current!;
       if (elapsed >= duration) {
         currentValueRef.current = value;
         setDisplayValue(value);
@@ -61,14 +115,17 @@ function AnimatedNumber({ value, duration = 500 }) {
       rafRef.current = requestAnimationFrame(animate);
     };
     rafRef.current = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(rafRef.current);
+    return () => cancelAnimationFrame(rafRef.current!);
   }, [value, duration]);
 
   return <span>{displayValue}</span>;
 }
 
-export const getMacrosForDate = (date, nutritionData) => {
-  const dateData = nutritionData[date] || {};
+export const getMacrosForDate = (
+  date: DateKey,
+  nutritionData: NutritionData
+) => {
+  const dateData = nutritionData[date] || ({} as DayMeals);
   const allEntries = Object.values(dateData).flat();
   if (allEntries.length === 0) {
     return { calories: 0, protein: 0, carbs: 0, fats: 0 };
@@ -86,8 +143,13 @@ export const getMacrosForDate = (date, nutritionData) => {
 };
 
 export const enrichTrackerCalendarCells = (
-  baseCells,
-  { nutritionData = {}, dailySnapshots = {}, liveTargetCalories, todayStr }
+  baseCells: CalendarBaseCell[],
+  {
+    nutritionData = {},
+    dailySnapshots = {},
+    liveTargetCalories,
+    todayStr,
+  }: TrackerCellsInput
 ) =>
   baseCells.map((cell) => {
     if (cell.isGhost) {
@@ -99,7 +161,7 @@ export const enrichTrackerCalendarCells = (
       };
     }
 
-    const dateData = nutritionData[cell.date] || {};
+    const dateData = nutritionData[cell.date] || ({} as DayMeals);
     const hasEntries = Object.values(dateData).some(
       (entries) => Array.isArray(entries) && entries.length > 0
     );
@@ -122,9 +184,9 @@ export const enrichTrackerCalendarCells = (
   });
 
 export const computeTrackerMonthInsights = (
-  currentYear,
-  currentMonth,
-  nutritionData = {}
+  currentYear: number,
+  currentMonth: number,
+  nutritionData: NutritionData = {}
 ) => {
   const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
 
@@ -136,8 +198,8 @@ export const computeTrackerMonthInsights = (
 
   for (let day = 1; day <= daysInMonth; day += 1) {
     const date = new Date(Date.UTC(currentYear, currentMonth, day));
-    const dateStr = formatDateKeyUtc(date);
-    const dateData = nutritionData[dateStr] || {};
+    const dateStr = formatDateKeyUtc(date)!;
+    const dateData = nutritionData[dateStr] || ({} as DayMeals);
     const allEntries = Object.values(dateData).flat();
 
     if (allEntries.length > 0) {
@@ -182,6 +244,9 @@ export const computeTrackerMonthInsights = (
 export const TrackerHeaderActions = ({
   onOpenStats,
   icon: Icon = ChartColumnBig,
+}: {
+  onOpenStats?: () => void;
+  icon?: LucideIcon;
 }) => (
   <motion.button
     type="button"
@@ -202,7 +267,7 @@ const getTrackerCellClass = ({
   isFuture,
   hasEntries,
   hasProgress,
-}) => {
+}: TrackerCellState) => {
   if (isGhost) {
     return 'border-2 bg-surface/30 border-border/25 cursor-default';
   }
@@ -236,7 +301,7 @@ export const TrackerCalendarCell = ({
   isFocused,
   onSelectCell,
   onFocusCell,
-}) => {
+}: CalendarCellProps<TrackerCell> & { todayStr: string }) => {
   const hasData = Boolean(day.hasEntries);
   const isGhost = day.isGhost;
   const isFuture = Boolean(day.isFuture);
@@ -345,7 +410,7 @@ export const TrackerDayPreviewContent = ({
   dayMacros,
   dayTargetVerdict,
   units,
-}) => (
+}: TrackerDayPreviewContentProps) => (
   <>
     {/* Header row: date + pill chips */}
     <div className="flex items-start justify-between gap-2 mb-2">
@@ -506,7 +571,7 @@ export const TrackerMonthSummaryContent = ({
   monthTargetSummary,
   monthlyInsights,
   units,
-}) => (
+}: TrackerMonthSummaryContentProps) => (
   <>
     {/* Header row: title + target & days-tracked pills */}
     <div className="flex items-center justify-between gap-2 mb-2">

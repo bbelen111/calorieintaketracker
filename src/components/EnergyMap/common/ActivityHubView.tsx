@@ -17,10 +17,67 @@ import {
 import { formatPanelDate } from '../../../utils/visuals/trackerHelpers';
 import { getTodayDateKey } from '../../../utils/data/dateKeys';
 import { HeartRateSourceGlyph } from './HeartRateBadges';
+import type { LucideIcon } from 'lucide-react';
+import type { UnitFormatter } from '../../../utils/units/unitFormatter.ts';
+import type {
+  HeartRateProfile,
+  HeartRateZoneModel,
+} from '../../../utils/calculations/heartRate.ts';
+import type { EntityId } from '../../../types/primitives.ts';
+import type { Session, TrainingSession } from '../../../types/sessions.ts';
+import type { UserDataInput } from '../../../types/userData.ts';
+
+/** One logged session with its label and burn worked out. */
+export interface HubSessionItem {
+  session: Session & Pick<Partial<TrainingSession>, 'rpe'>;
+  label: string;
+  durationMinutes: number;
+  calories: number;
+  epocCalories: number;
+  isMissingType: boolean;
+}
+
+interface SessionRowProps {
+  item: HubSessionItem;
+  units: UnitFormatter;
+  epocEnabled: boolean;
+  hrTrackingEnabled: boolean;
+  heartRateZoneModel: HeartRateZoneModel | null;
+  missingTypeWarning?: string;
+  onEdit?: (id: EntityId) => void;
+  onRemove?: (id: EntityId) => void;
+}
+
+interface ActivityHubViewProps {
+  title: string;
+  subtitle: string;
+  icon: LucideIcon;
+  iconClass: string;
+  infoLabel?: string;
+  addButtonLabel: string;
+  emptyTitle: string;
+  emptyDescription: string;
+  missingTypeWarning?: string;
+  /** Items worked out by the caller... */
+  items?: HubSessionItem[];
+  /** ...or raw sessions, resolved only for the days on screen. */
+  sessions?: Session[];
+  resolveSessionItem?(session: Session): HubSessionItem;
+  userData?: UserDataInput;
+  heartRateProfile?: HeartRateProfile | null;
+  onOpenInfo?: () => void;
+  onAddSession: () => void;
+  onEditSession?: (id: EntityId) => void;
+  onRemoveSession?: (id: EntityId) => void;
+  onOpenLiveHeartRate?: (() => void) | null;
+  onOpenFavourites?: () => void;
+  onOpenCalendar?: (() => void) | null;
+  calendarLabel?: string;
+}
 
 const INITIAL_HISTORY_DAYS = 7;
 
-const toDateKey = (value) => {
+const toDateKey = (value: unknown) => {
   if (value == null) return null;
   const normalized = String(value).trim();
   return /^\d{4}-\d{2}-\d{2}$/.test(normalized) ? normalized : null;
@@ -35,7 +92,7 @@ const SessionRow = memo(function SessionRow({
   missingTypeWarning,
   onEdit,
   onRemove,
-}) {
+}: SessionRowProps) {
   const effortType = item.session?.effortType ?? 'intensity';
   const heartRate = Number(item.session?.averageHeartRate);
   const hasHeartRate = Number.isFinite(heartRate) && heartRate > 0;
@@ -147,7 +204,7 @@ export const ActivityHubView = memo(function ActivityHubView({
   onOpenFavourites,
   onOpenCalendar,
   calendarLabel = 'Open activity calendar',
-}) {
+}: ActivityHubViewProps) {
   const units = useUnits();
   const [showAllHistory, setShowAllHistory] = useState(false);
   const todayDateKey = getTodayDateKey();
@@ -162,8 +219,8 @@ export const ActivityHubView = memo(function ActivityHubView({
     Array.isArray(sessions) && typeof resolveSessionItem === 'function';
 
   const { todayEntries, historyGroups } = useMemo(() => {
-    const today = [];
-    const pastByDate = new Map();
+    const today: (Session | HubSessionItem)[] = [];
+    const pastByDate = new Map<string, (Session | HubSessionItem)[]>();
 
     if (usesLazyResolution) {
       for (const session of sessions) {
@@ -203,14 +260,16 @@ export const ActivityHubView = memo(function ActivityHubView({
       historyGroups: sortedDates.map((dateKey) => ({
         dateKey,
         label: formatPanelDate(dateKey),
-        entries: pastByDate.get(dateKey),
+        entries: pastByDate.get(dateKey)!,
       })),
     };
   }, [items, sessions, todayDateKey, usesLazyResolution]);
 
   const todayItems = useMemo(
     () =>
-      usesLazyResolution ? todayEntries.map(resolveSessionItem) : todayEntries,
+      usesLazyResolution
+        ? (todayEntries as Session[]).map(resolveSessionItem!)
+        : (todayEntries as HubSessionItem[]),
     [resolveSessionItem, todayEntries, usesLazyResolution]
   );
 
@@ -223,14 +282,14 @@ export const ActivityHubView = memo(function ActivityHubView({
       return sliced.map((group) => ({
         dateKey: group.dateKey,
         label: group.label,
-        items: group.entries,
+        items: group.entries as HubSessionItem[],
       }));
     }
 
     return sliced.map((group) => ({
       dateKey: group.dateKey,
       label: group.label,
-      items: group.entries.map(resolveSessionItem),
+      items: (group.entries as Session[]).map(resolveSessionItem!),
     }));
   }, [historyGroups, resolveSessionItem, showAllHistory, usesLazyResolution]);
 
