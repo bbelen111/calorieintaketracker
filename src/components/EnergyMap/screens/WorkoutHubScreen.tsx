@@ -6,6 +6,27 @@ import { calculateTrainingSessionCalories } from '../../../utils/calculations/ca
 import { resolveTrainingSessionEpoc } from '../../../utils/calculations/epoc';
 import { ActivityHubView } from '../common/ActivityHubView';
 import { getSessionActiveMinutes } from '../../../utils/sessions/sessionTiming';
+import type { ComponentProps } from 'react';
+import type {
+  TrainingSession,
+  TrainingTypeCatalog,
+} from '../../../types/sessions.ts';
+import type { UserData } from '../../../types/userData.ts';
+
+type HubViewProps = ComponentProps<typeof ActivityHubView>;
+
+interface WorkoutHubScreenProps {
+  userData?: UserData;
+  trainingSessions?: TrainingSession[];
+  trainingTypes?: TrainingTypeCatalog;
+  onAddTrainingSession: HubViewProps['onAddSession'];
+  onEditTrainingSession?: HubViewProps['onEditSession'];
+  onRemoveTrainingSession?: HubViewProps['onRemoveSession'];
+  onOpenTrainingInfo?: () => void;
+  onOpenLiveHeartRate?: (kind: 'training') => void;
+  onOpenTrainingFavourites?: () => void;
+  onOpenActivityCalendar?: () => void;
+}
 
 /**
  * In-tab Workout Hub (swaps inside the Activity tab like Logbook <-> PhaseDetail).
@@ -23,7 +44,7 @@ export const WorkoutHubScreen = memo(function WorkoutHubScreen({
   onOpenLiveHeartRate,
   onOpenTrainingFavourites,
   onOpenActivityCalendar,
-}) {
+}: WorkoutHubScreenProps) {
   const store = useEnergyMapStore(
     (state) => ({
       userData: state.userData,
@@ -40,7 +61,7 @@ export const WorkoutHubScreen = memo(function WorkoutHubScreen({
   const epocEnabled = resolvedUserData?.epocEnabled ?? true;
 
   const resolveSessionItem = useCallback(
-    (session) => {
+    (session: TrainingSession) => {
       const trainingType = resolvedTypes[session.type];
       const calories = calculateTrainingSessionCalories(
         session,

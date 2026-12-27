@@ -33,6 +33,44 @@ import {
 } from '../../../constants/health/healthSources';
 import { CardStatMetric, CardStatSplit } from '../common/CardStatSplit';
 import { StepDeductionNote } from '../common/StepDeductionNote';
+import type { ComponentProps } from 'react';
+import type { LiveStepsCard } from '../common/LiveStepsCard';
+import type { StepEntry } from '../../../types/measurements.ts';
+import type { DateKey } from '../../../types/primitives.ts';
+import type { UserData } from '../../../types/userData.ts';
+
+/** One day of the week bars and the month strip; `null` = nothing recorded. */
+interface StepDay {
+  dateKey: DateKey;
+  isToday: boolean;
+  steps: number | null;
+}
+
+interface WeekBarsProps {
+  days: StepDay[];
+  stepGoal: number;
+  selectedDate: DateKey;
+  onSelect: (dateKey: DateKey) => void;
+}
+
+interface StepsHubScreenProps extends Pick<
+  ComponentProps<typeof LiveStepsCard>,
+  | 'liveStepData'
+  | 'healthConnectStatus'
+  | 'healthConnectLoading'
+  | 'onConnectHealth'
+  | 'onRefreshSteps'
+> {
+  userData?: UserData;
+  stepEntries?: StepEntry[];
+  stepGoal?: number;
+  onOpenStepTracker?: () => void;
+  onOpenCalorieMap?: () => void;
+  onOpenStepsInfo?: () => void;
+  onOpenStepGoalPicker?: () => void;
+  onOpenActivityCalendar?: () => void;
+  onOpenActivityDay?: (dateKey: DateKey) => void;
+}
 
 const WEEKDAY_FORMATTER = new Intl.DateTimeFormat('en-US', {
   weekday: 'short',
@@ -53,18 +91,18 @@ const HEALTH_CONNECT_STORE_URL =
 const SYNC_ACTION_CLASS =
   'mt-4 flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition-all press-feedback focus-ring md:hover:brightness-110';
 
-const formatWeekday = (dateKey) =>
+const formatWeekday = (dateKey: DateKey) =>
   WEEKDAY_FORMATTER.format(new Date(`${dateKey}T00:00:00Z`));
 
-const formatDayTitle = (dateKey) =>
+const formatDayTitle = (dateKey: DateKey) =>
   DAY_TITLE_FORMATTER.format(new Date(`${dateKey}T00:00:00Z`));
 
-const formatWalkTime = (minutes) =>
+const formatWalkTime = (minutes: number) =>
   minutes < 60
     ? `${Math.max(1, minutes)} min`
     : formatDurationLabel(minutes / 60);
 
-const OFFLINE_SUBTITLES = {
+const OFFLINE_SUBTITLES: Record<string, string> = {
   [HealthConnectStatus.CONNECTING]: 'Connecting...',
   [HealthConnectStatus.DISCONNECTED]: 'Step sync is off',
   [HealthConnectStatus.ERROR]: 'Step sync failed',
@@ -72,12 +110,17 @@ const OFFLINE_SUBTITLES = {
 };
 
 /** Step Tracker's bar colours: green once the goal is met, blue below it. */
-const getStepFill = (steps, goal) => {
+const getStepFill = (steps: number | null, goal: number) => {
   if (steps == null) return 'bg-surface-highlight';
   return steps >= goal ? 'bg-accent-green' : 'bg-accent-blue';
 };
 
-const WeekBars = ({ days, stepGoal, selectedDate, onSelect }) => {
+const WeekBars = ({
+  days,
+  stepGoal,
+  selectedDate,
+  onSelect,
+}: WeekBarsProps) => {
   const scaleMax =
     Math.max(stepGoal, ...days.map((day) => day.steps ?? 0)) * 1.08;
   const goalPercent = (stepGoal / scaleMax) * 100;
@@ -161,9 +204,9 @@ export const StepsHubScreen = memo(function StepsHubScreen({
   onOpenStepGoalPicker,
   onOpenActivityCalendar,
   onOpenActivityDay,
-}) {
+}: StepsHubScreenProps) {
   const units = useUnits();
-  const [pickedDate, setPickedDate] = useState(null);
+  const [pickedDate, setPickedDate] = useState<DateKey | null>(null);
 
   const store = useEnergyMapStore(
     (state) => ({
@@ -194,7 +237,7 @@ export const StepsHubScreen = memo(function StepsHubScreen({
       [...stepsByDate].map(([date, steps]) => ({ date, steps })),
       todayDateKey
     );
-    const toDays = (count) =>
+    const toDays = (count: number) =>
       getWindowDateKeys(todayDateKey, count).map((dateKey) => ({
         dateKey,
         isToday: dateKey === todayDateKey,
@@ -219,7 +262,7 @@ export const StepsHubScreen = memo(function StepsHubScreen({
 
   // A day that has left the week (the app stayed open overnight) falls back to today.
   const selectedDay =
-    weekDays.find((day) => day.dateKey === pickedDate) ?? weekDays.at(-1);
+    weekDays.find((day) => day.dateKey === pickedDate) ?? weekDays.at(-1)!;
   const { dateKey: selectedDate, steps, isToday } = selectedDay;
   const hasSteps = steps != null;
   const isGoalMet = hasSteps && steps >= resolvedStepGoal;
@@ -229,7 +272,7 @@ export const StepsHubScreen = memo(function StepsHubScreen({
 
   const details = useMemo(
     () =>
-      steps > 0
+      steps! > 0
         ? resolveStepDetailsForDay({
             steps,
             stepEntry:
@@ -261,9 +304,9 @@ export const StepsHubScreen = memo(function StepsHubScreen({
   );
   const floors = Math.round(Number(details?.originalFlightsClimbed) || 0);
 
-  const loggedMonthDays = monthDays.filter((day) => day.steps > 0);
+  const loggedMonthDays = monthDays.filter((day) => day.steps! > 0);
   const monthGoalDays = loggedMonthDays.filter(
-    (day) => day.steps >= resolvedStepGoal
+    (day) => day.steps! >= resolvedStepGoal
   ).length;
 
   let subtitle;
@@ -280,13 +323,13 @@ export const StepsHubScreen = memo(function StepsHubScreen({
       '$1$2'
     );
     subtitle =
-      steps > 0
+      steps! > 0
         ? syncedAgo
           ? `Synced ${syncedAgo}`
           : 'Synced'
         : 'Nothing synced';
   } else {
-    subtitle = OFFLINE_SUBTITLES[healthConnectStatus] ?? 'Sync unavailable';
+    subtitle = OFFLINE_SUBTITLES[healthConnectStatus!] ?? 'Sync unavailable';
   }
 
   const canConnect =
@@ -483,7 +526,7 @@ export const StepsHubScreen = memo(function StepsHubScreen({
                 value={
                   hasSteps
                     ? units.distance
-                        .toNumber(details?.distanceKm ?? 0)
+                        .toNumber(details?.distanceKm ?? 0)!
                         .toFixed(1)
                     : '—'
                 }
@@ -570,7 +613,7 @@ export const StepsHubScreen = memo(function StepsHubScreen({
             <span
               key={day.dateKey}
               className={`h-3.5 rounded-sm ${getStepFill(
-                day.steps > 0 ? day.steps : null,
+                day.steps! > 0 ? day.steps : null,
                 resolvedStepGoal
               )}`}
             />

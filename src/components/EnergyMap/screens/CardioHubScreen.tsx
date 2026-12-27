@@ -5,6 +5,28 @@ import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
 import { resolveCardioSessionEpoc } from '../../../utils/calculations/epoc';
 import { ActivityHubView } from '../common/ActivityHubView';
 import { getSessionActiveMinutes } from '../../../utils/sessions/sessionTiming';
+import type { ComponentProps } from 'react';
+import type {
+  CardioSession,
+  CardioTypeCatalog,
+} from '../../../types/sessions.ts';
+import type { UserData } from '../../../types/userData.ts';
+
+type HubViewProps = ComponentProps<typeof ActivityHubView>;
+
+interface CardioHubScreenProps {
+  userData?: UserData;
+  cardioSessions?: CardioSession[];
+  cardioTypes?: CardioTypeCatalog;
+  calculateCardioCalories?: (session: CardioSession) => number;
+  onAddCardioSession: HubViewProps['onAddSession'];
+  onEditCardioSession?: HubViewProps['onEditSession'];
+  onRemoveCardioSession?: HubViewProps['onRemoveSession'];
+  onOpenCardioInfo?: () => void;
+  onOpenLiveHeartRate?: (kind: 'cardio') => void;
+  onOpenCardioFavourites?: () => void;
+  onOpenActivityCalendar?: () => void;
+}
 
 /**
  * In-tab Cardio Hub (swaps inside the Activity tab like Logbook <-> PhaseDetail).
@@ -23,7 +45,7 @@ export const CardioHubScreen = memo(function CardioHubScreen({
   onOpenLiveHeartRate,
   onOpenCardioFavourites,
   onOpenActivityCalendar,
-}) {
+}: CardioHubScreenProps) {
   const store = useEnergyMapStore(
     (state) => ({
       userData: state.userData,
@@ -40,7 +62,7 @@ export const CardioHubScreen = memo(function CardioHubScreen({
   const epocEnabled = resolvedUserData?.epocEnabled ?? true;
 
   const resolveSessionItem = useCallback(
-    (session) => {
+    (session: CardioSession) => {
       const cardioType = resolvedTypes[session.type];
       const calories =
         typeof calculateCardioCalories === 'function'
