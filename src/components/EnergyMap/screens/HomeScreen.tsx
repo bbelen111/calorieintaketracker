@@ -9,7 +9,10 @@ import {
   Plus,
 } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
-import { goals as baseGoals } from '../../../constants/goals/goals.ts';
+import {
+  goals as baseGoals,
+  getGoalMeta,
+} from '../../../constants/goals/goals.ts';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
 import { useUnits } from '../../../hooks/useUnits.ts';
 import { useFirstFit } from '../../../hooks/useFirstFit.ts';
@@ -51,10 +54,10 @@ import {
   clampCustomTdeeModifierPercent,
   formatCustomTdeeModifierPercent,
 } from '../../../utils/calculations/customTdeeModifier.ts';
+import { normalizeDismissedGoalNudge } from '../../../utils/calculations/goalPlanCard.ts';
 import type { ComponentProps, MouseEvent, ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { BodyFatEntry, WeightEntry } from '../../../types/measurements.ts';
-import type { GoalKey } from '../../../types/phases.ts';
 import type {
   CardioSession,
   CardioTypeCatalog,
@@ -351,15 +354,14 @@ const ActivityBurnSegments = ({
       </>
     );
 
+    const { hub } = segment;
     if (interactive && segment.isClickable) {
       return (
         <button
           key={segment.key}
           type="button"
-          onClick={
-            segment.isNeat
-              ? onOpenDailyActivityOverride
-              : () => onOpenActivityHub!(segment.hub!)
+          onClick={() =>
+            hub ? onOpenActivityHub?.(hub) : onOpenDailyActivityOverride?.()
           }
           className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-0.5 py-0.5 pressable-inline focus-ring ${segment.accentTextClass} ${segment.hoverBgClass}`}
           aria-label={segment.ariaLabel}
@@ -920,7 +922,7 @@ export const HomeScreen = memo(function HomeScreen({
   const burnPercent =
     todayTdee > 0 ? Math.round((activeBurnTotal / todayTdee) * 100) : null;
 
-  const goalConfig = resolvedGoals[selectedGoal as GoalKey];
+  const goalConfig = getGoalMeta(selectedGoal, resolvedGoals);
   const onTargetTolerance = normalizeOnTargetTolerance(
     resolvedUserData?.onTargetToleranceKcal
   );
@@ -949,10 +951,9 @@ export const HomeScreen = memo(function HomeScreen({
         onOpenDayLedger={heroActionOpeners?.streak}
         onDismissPhasePrompt={handleDismissPhasePrompt}
         showPhasePrompt={resolvedUserData?.homePhasePromptEnabled !== false}
-        dismissedGoalNudge={
-          (resolvedUserData?.dismissedGoalNudge ??
-            null) as GoalCardProps['dismissedGoalNudge']
-        }
+        dismissedGoalNudge={normalizeDismissedGoalNudge(
+          resolvedUserData?.dismissedGoalNudge
+        )}
         onDismissGoalNudge={handleDismissGoalNudge}
         heroStyle={resolvedUserData?.homeHeroStyle}
         heroActionPill={

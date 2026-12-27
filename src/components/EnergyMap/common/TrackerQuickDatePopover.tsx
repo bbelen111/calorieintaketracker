@@ -16,7 +16,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { MEAL_TYPE_ORDER } from '../../../constants/meal/mealTypes.ts';
-import { formatDateKeyUtc } from '../../../utils/data/dateKeys.ts';
+import { toDateKeyUtc } from '../../../utils/data/dateKeys.ts';
 import { getDayIntakeProgress } from '../../../utils/calculations/dayLedgerPresentation.ts';
 import { getNutritionTotalsForDate } from '../../../utils/phases/phases.ts';
 import {
@@ -184,9 +184,7 @@ const buildCalendarCells = (year: number, month: number, todayKey: string) => {
 
   for (let i = startingDayOfWeek - 1; i >= 0; i--) {
     const day = prevMonthDays - i;
-    const dateKey = formatDateKeyUtc(
-      new Date(Date.UTC(prevYear, prevMonth, day))
-    )!;
+    const dateKey = toDateKeyUtc(new Date(Date.UTC(prevYear, prevMonth, day)));
     cells.push({
       dateKey,
       day,
@@ -197,7 +195,7 @@ const buildCalendarCells = (year: number, month: number, todayKey: string) => {
   }
 
   for (let day = 1; day <= daysInMonth; day++) {
-    const dateKey = formatDateKeyUtc(new Date(Date.UTC(year, month, day)))!;
+    const dateKey = toDateKeyUtc(new Date(Date.UTC(year, month, day)));
     cells.push({
       dateKey,
       day,
@@ -212,9 +210,7 @@ const buildCalendarCells = (year: number, month: number, todayKey: string) => {
   const nextYear = month === 11 ? year + 1 : year;
 
   for (let day = 1; day <= remaining; day++) {
-    const dateKey = formatDateKeyUtc(
-      new Date(Date.UTC(nextYear, nextMonth, day))
-    )!;
+    const dateKey = toDateKeyUtc(new Date(Date.UTC(nextYear, nextMonth, day)));
     cells.push({
       dateKey,
       day,
@@ -478,7 +474,7 @@ export const TrackerQuickDatePopover = ({
 
   const cellMetadata = useMemo(() => {
     let loggedDaysCount = 0;
-    const byDate: Record<string, CellMetadata> = {};
+    const byDate: Partial<Record<string, CellMetadata>> = {};
 
     calendarCells.forEach((cell) => {
       if (cell.isGhost || cell.isFuture) return;
@@ -924,11 +920,9 @@ export const TrackerQuickDatePopover = ({
 
                               const isSelected = cell.dateKey === selectedDate;
                               const isToday = cell.dateKey === todayKey;
-                              const meta =
-                                cellMetadata.byDate[cell.dateKey] ||
-                                ({} as Partial<CellMetadata>);
-                              const hasEntries = Boolean(meta.hasEntries);
-                              const progress = meta.progress ?? null;
+                              const meta = cellMetadata.byDate[cell.dateKey];
+                              const hasEntries = Boolean(meta?.hasEntries);
+                              const progress = meta?.progress ?? null;
                               const hasProgress =
                                 !cell.isFuture && progress != null;
 

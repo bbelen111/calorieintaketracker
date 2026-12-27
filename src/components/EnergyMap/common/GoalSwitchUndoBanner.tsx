@@ -4,7 +4,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { RotateCcw, Target, X } from 'lucide-react';
 import { goals as baseGoals } from '../../../constants/goals/goals.ts';
 import { useMotionMode } from '../../../hooks/useMotionMode.ts';
-import type { CSSProperties } from 'react';
 import type { MotionProps } from 'framer-motion';
 import type { GoalKey } from '../../../types/phases.ts';
 
@@ -138,7 +137,7 @@ export const GoalSwitchUndoBanner = ({
 
   const NextIcon = nextGoalMeta?.icon ?? Target;
   const badgeClass =
-    GOAL_BADGE_CLASS_BY_BG[nextGoalMeta?.color as string] ??
+    GOAL_BADGE_CLASS_BY_BG[nextGoalMeta?.color ?? ''] ??
     'bg-accent-blue/15 text-accent-blue ring-1 ring-accent-blue/25';
   const progressColorClass = nextGoalMeta?.color ?? 'bg-primary/70';
 
@@ -265,12 +264,10 @@ export const GoalSwitchUndoBanner = ({
                 <span
                   data-testid="goal-switch-undo-progress"
                   className={`notif-banner-progress pointer-events-none absolute inset-x-0 bottom-0 h-[2px] ${progressColorClass}`}
-                  style={
-                    {
-                      '--notif-banner-ms': `${GOAL_SWITCH_UNDO_DURATION_MS}ms`,
-                      animationPlayState: isPaused ? 'paused' : 'running',
-                    } as CSSProperties
-                  }
+                  style={{
+                    '--notif-banner-ms': `${GOAL_SWITCH_UNDO_DURATION_MS}ms`,
+                    animationPlayState: isPaused ? 'paused' : 'running',
+                  }}
                 />
               </div>
             ) : null}

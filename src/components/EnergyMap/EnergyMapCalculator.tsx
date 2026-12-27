@@ -137,7 +137,6 @@ import type { TimePickerRequest } from './modals/fullscreen/settingsTypes.ts';
 import type { FullExportSummary } from '../../utils/data/fullExport.ts';
 import type { NotificationExtra } from '../../utils/notifications/notificationPlanner.ts';
 import type { ScreenKey } from '../../constants/navigation/screens.ts';
-import type { BodyFatEntry, WeightEntry } from '../../types/measurements.ts';
 import type { GoalKey } from '../../types/phases.ts';
 import type { DateKey, DayType, EntityId } from '../../types/primitives.ts';
 import type { EnergyMapActions } from '../../types/store.ts';
@@ -1828,12 +1827,12 @@ export const EnergyMapCalculator = () => {
         NonNullable<CalendarProps['onEditMeasurement']>
       >[0]
     ) => {
-      if (measurementHistoryMetric === 'bodyFat') {
-        bodyFatEntry.openEdit(entryOrDate as BodyFatEntry);
-      } else if (measurementHistoryMetric === 'heartRate') {
-        editRestingHeartRateEntry(entryOrDate as string);
+      if (typeof entryOrDate === 'string') {
+        editRestingHeartRateEntry(entryOrDate);
+      } else if (measurementHistoryMetric === 'bodyFat') {
+        bodyFatEntry.openEdit(entryOrDate);
       } else {
-        weightEntry.openEdit(entryOrDate as WeightEntry);
+        weightEntry.openEdit(entryOrDate);
       }
     },
     [
@@ -2088,7 +2087,7 @@ export const EnergyMapCalculator = () => {
     }
     setSelectedGoal(
       goalSwitchUndo.previousGoal,
-      goalSwitchUndo.previousGoalChangedAt!
+      goalSwitchUndo.previousGoalChangedAt ?? undefined
     );
     setGoalSwitchUndo(null);
   }, [goalSwitchUndo, isGoalLockedByActivePhase, setSelectedGoal]);
@@ -2277,13 +2276,15 @@ export const EnergyMapCalculator = () => {
 
       switch (route) {
         case NOTIFICATION_ROUTES.OPEN_WEIGHT_ENTRY:
-          weightEntry.openAdd(extra.dateKey as DateKey);
+          weightEntry.openAdd(normalizeDateKey(extra.dateKey));
           break;
         case NOTIFICATION_ROUTES.OPEN_BODY_FAT_ENTRY:
-          bodyFatEntry.openAdd(extra.dateKey as DateKey);
+          bodyFatEntry.openAdd(normalizeDateKey(extra.dateKey));
           break;
         case NOTIFICATION_ROUTES.OPEN_FOOD_SEARCH:
-          openFoodSearchForMeal((extra.mealType as string) || 'lunch');
+          openFoodSearchForMeal(
+            (typeof extra.mealType === 'string' && extra.mealType) || 'lunch'
+          );
           break;
         case NOTIFICATION_ROUTES.OPEN_DAY_LEDGER:
           handleOpenDayLedgerDetail(extra.dateKey || getTodayDateKey());

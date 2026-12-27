@@ -197,9 +197,11 @@ export class ModalStackManager {
     return orderedIds.indexOf(id) + 1;
   }
 
-  subscribe(listener: () => void): () => boolean {
+  subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
   }
 
   notifyListeners() {

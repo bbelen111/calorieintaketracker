@@ -38,10 +38,7 @@ import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
 import { ConfirmActionModal } from '../modals/common/ConfirmActionModal.tsx';
 import { useAnimatedModal } from '../../../hooks/useAnimatedModal.ts';
 import { useDaySwapAnimation } from '../../../hooks/useDaySwapAnimation.ts';
-import {
-  formatDateKeyUtc,
-  getTodayDateKey,
-} from '../../../utils/data/dateKeys.ts';
+import { getTodayDateKey, toDateKeyUtc } from '../../../utils/data/dateKeys.ts';
 import {
   calculateMacroRecommendations,
   normalizeMacroRecommendationSplit,
@@ -217,8 +214,6 @@ const shortenName = (name: string, maxLength = 36) => {
 
 const parseDateKey = (dateStr: string) => new Date(`${dateStr}T00:00:00Z`);
 
-const toDateKey = (date: Date) => formatDateKeyUtc(date)!;
-
 const getWeekStartDate = (dateStr: string) => {
   const date = parseDateKey(dateStr);
   const day = date.getUTCDay();
@@ -314,7 +309,8 @@ export const TrackerScreen = memo(function TrackerScreen({
     selectedDateProp !== undefined && typeof onSelectedDateChange === 'function'
   );
 
-  const selectedDate = isControlled ? selectedDateProp! : internalSelectedDate;
+  const selectedDate =
+    (isControlled ? selectedDateProp : null) ?? internalSelectedDate;
   const reducedMotion = useReducedMotionPreference();
   const monthBarRef = useRef<HTMLDivElement>(null);
   const targetRowRef = useRef<HTMLDivElement & HTMLButtonElement>(null);
@@ -407,10 +403,10 @@ export const TrackerScreen = memo(function TrackerScreen({
   const handleJumpToToday = useCallback(() => {
     handleQuickDateSelect(todayKey);
   }, [handleQuickDateSelect, todayKey]);
-  const todayWeekStartKey = toDateKey(getWeekStartDate(todayKey));
+  const todayWeekStartKey = toDateKeyUtc(getWeekStartDate(todayKey));
   const weekStartKey = useMemo(() => {
     const start = getWeekStartDate(selectedDate);
-    return toDateKey(start);
+    return toDateKeyUtc(start);
   }, [selectedDate]);
   const canGoNextWeek = weekStartKey < todayWeekStartKey;
   const weekDates = useMemo(() => {
@@ -419,7 +415,7 @@ export const TrackerScreen = memo(function TrackerScreen({
       const date = new Date(start);
       date.setUTCDate(start.getUTCDate() + index);
       return {
-        key: toDateKey(date),
+        key: toDateKeyUtc(date),
         day: date.getUTCDate(),
         weekday: date.toLocaleDateString('en-US', {
           weekday: 'short',
@@ -562,7 +558,9 @@ export const TrackerScreen = memo(function TrackerScreen({
       liveTargetCalories,
     ]
   );
-  const caloriesPercent = Math.round((totals.calories / targetCalories!) * 100);
+  const caloriesPercent = Math.round(
+    (totals.calories / (targetCalories ?? liveTargetCalories)) * 100
+  );
 
   // The target is a band (the "On-target range" setting). One verdict colours
   // the bar, the % and the amount so they can never disagree.
@@ -697,7 +695,7 @@ export const TrackerScreen = memo(function TrackerScreen({
     const base = selectedDate || getTodayDate();
     const date = new Date(base + 'T00:00:00Z');
     date.setUTCDate(date.getUTCDate() + offset);
-    const rawIso = formatDateKeyUtc(date)!;
+    const rawIso = toDateKeyUtc(date);
     const iso = offset > 0 && rawIso > todayKey ? todayKey : rawIso;
     setWeekSlideDirection(offset >= 0 ? 1 : -1);
     if (typeof onSelectedDateChange === 'function') {

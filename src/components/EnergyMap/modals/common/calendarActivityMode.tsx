@@ -15,6 +15,7 @@ import { HeroProgressOutline } from '../../common/HeroProgressOutline.tsx';
 import { CalendarSummaryTile } from './CalendarSummaryTile.tsx';
 import { buildActivityBurnSegments } from '../../../../utils/calculations/activityCalendar.ts';
 import { formatDateLabel } from '../../../../utils/measurements/weight.ts';
+import { NearestMonthButtons } from './NearestMonthButtons.tsx';
 import type {
   ActivityDayIndex,
   ActivityDayRecord,
@@ -89,6 +90,7 @@ export const enrichActivityCalendarCells = (
     if (cell.isGhost || cell.isFuture) {
       return {
         ...cell,
+        kind: 'activity' as const,
         record: null,
         stepProgress: null,
         stepGoalMet: false,
@@ -116,6 +118,7 @@ export const enrichActivityCalendarCells = (
 
     return {
       ...cell,
+      kind: 'activity' as const,
       record,
       stepProgress,
       stepGoalMet,
@@ -350,36 +353,11 @@ export const ActivityMonthSummaryContent = ({
           </p>
           {(nearestMonths?.prev || nearestMonths?.next) && (
             <div className="flex flex-wrap items-center justify-center gap-2 mt-2.5">
-              {nearestMonths.prev && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    onJumpToMonth?.(
-                      nearestMonths.prev!.month,
-                      nearestMonths.prev!.year
-                    )
-                  }
-                  className="px-2.5 py-1 rounded-lg border border-border bg-surface text-foreground text-xs font-semibold tabular md:hover:border-accent-blue/60 transition-colors focus-ring pressable-inline"
-                >
-                  ← {(monthNames[nearestMonths.prev.month] ?? '').slice(0, 3)} (
-                  {nearestMonths.prev.count})
-                </button>
-              )}
-              {nearestMonths.next && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    onJumpToMonth?.(
-                      nearestMonths.next!.month,
-                      nearestMonths.next!.year
-                    )
-                  }
-                  className="px-2.5 py-1 rounded-lg border border-border bg-surface text-foreground text-xs font-semibold tabular md:hover:border-accent-blue/60 transition-colors focus-ring pressable-inline"
-                >
-                  {(monthNames[nearestMonths.next.month] ?? '').slice(0, 3)} (
-                  {nearestMonths.next.count}) →
-                </button>
-              )}
+              <NearestMonthButtons
+                nearestMonths={nearestMonths}
+                monthNames={monthNames}
+                onJumpToMonth={onJumpToMonth}
+              />
             </div>
           )}
         </motion.div>
@@ -473,9 +451,9 @@ export const ActivityDayPreviewContent = ({
 }: ActivityDayPreviewContentProps) => {
   const isActive = Boolean(dayDetail?.hasAnyActivity);
   const isToday = dayDetail?.date === todayStr;
-  const hasSteps = Boolean(dayDetail?.hasSteps);
-  const hasTraining = Boolean(dayDetail?.hasTraining);
-  const hasCardio = Boolean(dayDetail?.hasCardio);
+  const stepDay = dayDetail?.hasSteps ? dayDetail : null;
+  const trainingDay = dayDetail?.hasTraining ? dayDetail : null;
+  const cardioDay = dayDetail?.hasCardio ? dayDetail : null;
 
   const stepPercent =
     dayDetail && dayDetail.stepGoal > 0
@@ -611,16 +589,16 @@ export const ActivityDayPreviewContent = ({
                 className={`font-bold text-sm leading-tight whitespace-nowrap truncate tabular-nums ${
                   dayDetail?.stepGoalMet
                     ? 'text-accent-green'
-                    : hasSteps
+                    : stepDay
                       ? 'text-foreground'
                       : 'text-muted'
                 }`}
               >
-                {hasSteps ? dayDetail!.steps.toLocaleString() : '—'}
+                {stepDay ? stepDay.steps.toLocaleString() : '—'}
               </p>
               <p className="text-muted text-[11px] font-medium leading-tight truncate tabular-nums">
-                {hasSteps
-                  ? `${stepPercent}% · ${units.distance.format(dayDetail!.stepDistanceKm)}`
+                {stepDay
+                  ? `${stepPercent}% · ${units.distance.format(stepDay.stepDistanceKm)}`
                   : 'No steps tracked'}
               </p>
             </CalendarSummaryTile>
@@ -628,18 +606,18 @@ export const ActivityDayPreviewContent = ({
             <CalendarSummaryTile icon={Dumbbell} label="Workouts">
               <p
                 className={`font-bold text-sm leading-tight whitespace-nowrap truncate ${
-                  hasTraining ? 'text-foreground' : 'text-muted'
+                  trainingDay ? 'text-foreground' : 'text-muted'
                 }`}
               >
-                {hasTraining
-                  ? dayDetail!.trainingCount === 1
-                    ? firstWorkout!.label
-                    : `${dayDetail!.trainingCount} sessions`
+                {trainingDay
+                  ? trainingDay.trainingCount === 1
+                    ? firstWorkout?.label
+                    : `${trainingDay.trainingCount} sessions`
                   : '—'}
               </p>
               <p className="text-muted text-[11px] font-medium leading-tight truncate tabular-nums">
-                {hasTraining
-                  ? `${formatDurationCompact(dayDetail!.trainingMinutes)} · ~${units.energy.value(dayDetail!.trainingCalories, { grouping: false })} ${units.energy.unit}`
+                {trainingDay
+                  ? `${formatDurationCompact(trainingDay.trainingMinutes)} · ~${units.energy.value(trainingDay.trainingCalories, { grouping: false })} ${units.energy.unit}`
                   : 'Rest'}
               </p>
             </CalendarSummaryTile>
@@ -647,18 +625,18 @@ export const ActivityDayPreviewContent = ({
             <CalendarSummaryTile icon={Heart} label="Cardio">
               <p
                 className={`font-bold text-sm leading-tight whitespace-nowrap truncate ${
-                  hasCardio ? 'text-foreground' : 'text-muted'
+                  cardioDay ? 'text-foreground' : 'text-muted'
                 }`}
               >
-                {hasCardio
-                  ? dayDetail!.cardioCount === 1
-                    ? firstCardio!.label
-                    : `${dayDetail!.cardioCount} sessions`
+                {cardioDay
+                  ? cardioDay.cardioCount === 1
+                    ? firstCardio?.label
+                    : `${cardioDay.cardioCount} sessions`
                   : '—'}
               </p>
               <p className="text-muted text-[11px] font-medium leading-tight truncate tabular-nums">
-                {hasCardio
-                  ? `${formatDurationCompact(dayDetail!.cardioMinutes)}${firstCardioZone} · ~${units.energy.value(dayDetail!.cardioCalories, { grouping: false })} ${units.energy.unit}`
+                {cardioDay
+                  ? `${formatDurationCompact(cardioDay.cardioMinutes)}${firstCardioZone} · ~${units.energy.value(cardioDay.cardioCalories, { grouping: false })} ${units.energy.unit}`
                   : 'Rest'}
               </p>
             </CalendarSummaryTile>

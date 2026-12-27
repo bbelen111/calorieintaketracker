@@ -90,7 +90,7 @@ export const DayBalanceStrip = ({
                 height:
                   variant === 'flat'
                     ? '100%'
-                    : `${getStripBarHeightPercent(day.balance!)}%`,
+                    : `${getStripBarHeightPercent(day.balance ?? 0)}%`,
               }}
             />
           ) : (

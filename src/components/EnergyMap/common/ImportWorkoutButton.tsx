@@ -17,7 +17,6 @@ import type {
   SessionDraft,
 } from '../../../types/sessions.ts';
 import type { SessionKind } from '../../../utils/notifications/notificationPlanner.ts';
-import type { SessionHeartRateSummary } from '../../../utils/calculations/heartRate.ts';
 import type {
   HealthWorkout,
   WorkoutImport,
@@ -91,7 +90,7 @@ export const ImportWorkoutButton = ({
     onChange?.(applyWorkoutImport(session, imported, { kind, cardioTypes }));
     onNote?.(
       heartRate
-        ? `Imported · avg ${(heartRate.summary as SessionHeartRateSummary).average} bpm. Review it, then save.`
+        ? `Imported · avg ${heartRate.summary.average} bpm. Review it, then save.`
         : 'Imported. No heart rate was recorded with it.'
     );
     closeList();

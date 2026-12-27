@@ -19,6 +19,7 @@ import {
 } from '../../../../utils/formatting/heartRate.ts';
 import { getTodayDateKey } from '../../../../utils/data/dateKeys.ts';
 import { METRIC_UNITS } from '../../../../utils/units/unitFormatter.ts';
+import { NearestMonthButtons } from './NearestMonthButtons.tsx';
 import type { getPreviousEntryDelta } from '../../../../utils/measurements/weight.ts';
 import type { UnitFormatter } from '../../../../utils/units/unitFormatter.ts';
 import type {
@@ -232,6 +233,7 @@ export const enrichMeasurementCalendarCells = (
 
     return {
       ...cell,
+      kind: 'measurement' as const,
       entry,
       hasEntry: Boolean(entry),
       dotTone,
@@ -398,36 +400,11 @@ export const MeasurementMonthSummaryContent = ({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {nearestMonths?.prev && (
-            <button
-              type="button"
-              onClick={() =>
-                onJumpToMonth?.(
-                  nearestMonths.prev!.month,
-                  nearestMonths.prev!.year
-                )
-              }
-              className="px-2.5 py-1 rounded-lg border border-border bg-surface text-foreground text-xs font-semibold tabular md:hover:border-accent-blue/60 transition-colors focus-ring pressable-inline"
-            >
-              ← {(monthNames[nearestMonths.prev.month] ?? '').slice(0, 3)} (
-              {nearestMonths.prev.count})
-            </button>
-          )}
-          {nearestMonths?.next && (
-            <button
-              type="button"
-              onClick={() =>
-                onJumpToMonth?.(
-                  nearestMonths.next!.month,
-                  nearestMonths.next!.year
-                )
-              }
-              className="px-2.5 py-1 rounded-lg border border-border bg-surface text-foreground text-xs font-semibold tabular md:hover:border-accent-blue/60 transition-colors focus-ring pressable-inline"
-            >
-              {(monthNames[nearestMonths.next.month] ?? '').slice(0, 3)} (
-              {nearestMonths.next.count}) →
-            </button>
-          )}
+          <NearestMonthButtons
+            nearestMonths={nearestMonths}
+            monthNames={monthNames}
+            onJumpToMonth={onJumpToMonth}
+          />
         </div>
       </div>
     );
@@ -523,7 +500,8 @@ export const MeasurementDayPreviewContent = ({
                   {hrMethodLabel && (
                     <span
                       className={`px-2 py-0.5 rounded-md text-[11px] font-semibold capitalize ${
-                        HR_BADGE_CLASSES[hrTone!] ?? HR_BADGE_CLASSES.daily
+                        HR_BADGE_CLASSES[hrTone ?? 'daily'] ??
+                        HR_BADGE_CLASSES.daily
                       }`}
                     >
                       {hrMethodLabel}
@@ -599,7 +577,8 @@ export const MeasurementListRowContent = ({
               {hrMethodLabel && (
                 <span
                   className={`px-1.5 py-0.5 rounded text-[11px] font-semibold capitalize ${
-                    HR_BADGE_CLASSES[hrTone!] ?? HR_BADGE_CLASSES.daily
+                    HR_BADGE_CLASSES[hrTone ?? 'daily'] ??
+                    HR_BADGE_CLASSES.daily
                   }`}
                 >
                   {hrMethodLabel}

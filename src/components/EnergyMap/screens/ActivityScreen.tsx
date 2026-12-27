@@ -146,8 +146,8 @@ const buildSessionWeeklyContext = <Item extends Session>({
       latestDateKey = dateKey;
       latestSession = session;
     }
-    if (!dateKey || !byDate.has(dateKey)) continue;
-    const bucket = byDate.get(dateKey)!;
+    const bucket = dateKey ? byDate.get(dateKey) : undefined;
+    if (!bucket) continue;
     const minutes = getSessionActiveMinutes(session);
     bucket.count += 1;
     bucket.minutes += minutes;

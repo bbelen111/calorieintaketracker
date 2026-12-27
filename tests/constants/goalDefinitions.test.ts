@@ -11,6 +11,7 @@ import {
   kcalPerDayToKgPerWeek,
   resolveGoalForDailyDelta,
 } from '../../src/constants/goals/goalDefinitions.ts';
+import { getGoalMeta, goals } from '../../src/constants/goals/goals.ts';
 import { resolveGoalCalorieDelta } from '../../src/utils/calculations/calculations.ts';
 import { calculateGoalAlignment } from '../../src/utils/calculations/goalAlignment.ts';
 import { PHASE_TEMPLATES } from '../../src/constants/phases/phaseTemplates.ts';
@@ -197,4 +198,12 @@ test('weight trend labels keep their long-standing edges', () => {
   assert.equal(trend(80, 81, 14).label, 'Moderate weight gain'); // 0.5
   assert.equal(trend(80, 78, 14).label, 'Aggressive weight loss'); // -1.0
   assert.equal(trend(80, 77, 14).label, 'Severe weight loss'); // -1.5
+});
+
+test('getGoalMeta finds a goal and gives null for a key no goal has', () => {
+  assert.equal(getGoalMeta('cutting'), goals.cutting);
+  assert.equal(getGoalMeta('toString'), null);
+  assert.equal(getGoalMeta('old_goal'), null);
+  assert.equal(getGoalMeta(undefined), null);
+  assert.equal(getGoalMeta('bulking', { cutting: goals.cutting }), null);
 });

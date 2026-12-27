@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { HeroProgressOutline } from '../../common/HeroProgressOutline.tsx';
 import { CalendarSummaryTile } from './CalendarSummaryTile.tsx';
-import { formatDateKeyUtc } from '../../../../utils/data/dateKeys.ts';
+import { toDateKeyUtc } from '../../../../utils/data/dateKeys.ts';
 import { formatDateLabel } from '../../../../utils/measurements/weight.ts';
 import {
   INTAKE_TARGET_STATUS,
@@ -27,7 +27,7 @@ import type {
   buildCalendarDayTargetVerdict,
 } from '../../../../utils/calculations/dayLedgerPresentation.ts';
 import type { UnitFormatter } from '../../../../utils/units/unitFormatter.ts';
-import type { DayMeals, NutritionData } from '../../../../types/food.ts';
+import type { NutritionData } from '../../../../types/food.ts';
 import type { DateKey } from '../../../../types/primitives.ts';
 import type { DailySnapshots } from '../../../../types/snapshots.ts';
 import type {
@@ -89,18 +89,17 @@ function AnimatedNumber({
   duration?: number;
 }) {
   const [displayValue, setDisplayValue] = useState(value);
-  const rafRef = useRef<number>();
   const currentValueRef = useRef(value);
   const startValueRef = useRef(value);
-  const startTimeRef = useRef<number>();
 
   useEffect(() => {
     if (value === currentValueRef.current) return undefined;
     startValueRef.current = currentValueRef.current;
-    startTimeRef.current = window.performance.now();
+    const startTime = window.performance.now();
+    let frame = 0;
 
     const animate = (now: number) => {
-      const elapsed = now - startTimeRef.current!;
+      const elapsed = now - startTime;
       if (elapsed >= duration) {
         currentValueRef.current = value;
         setDisplayValue(value);
@@ -112,10 +111,10 @@ function AnimatedNumber({
       );
       currentValueRef.current = newValue;
       setDisplayValue(newValue);
-      rafRef.current = requestAnimationFrame(animate);
+      frame = requestAnimationFrame(animate);
     };
-    rafRef.current = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(rafRef.current!);
+    frame = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(frame);
   }, [value, duration]);
 
   return <span>{displayValue}</span>;
@@ -125,7 +124,7 @@ export const getMacrosForDate = (
   date: DateKey,
   nutritionData: NutritionData
 ) => {
-  const dateData = nutritionData[date] || ({} as DayMeals);
+  const dateData = nutritionData[date] || {};
   const allEntries = Object.values(dateData).flat();
   if (allEntries.length === 0) {
     return { calories: 0, protein: 0, carbs: 0, fats: 0 };
@@ -155,13 +154,14 @@ export const enrichTrackerCalendarCells = (
     if (cell.isGhost) {
       return {
         ...cell,
+        kind: 'tracker' as const,
         hasEntries: false,
         progress: null,
         isSelectable: false,
       };
     }
 
-    const dateData = nutritionData[cell.date] || ({} as DayMeals);
+    const dateData = nutritionData[cell.date] || {};
     const hasEntries = Object.values(dateData).some(
       (entries) => Array.isArray(entries) && entries.length > 0
     );
@@ -177,6 +177,7 @@ export const enrichTrackerCalendarCells = (
 
     return {
       ...cell,
+      kind: 'tracker' as const,
       hasEntries,
       progress,
       isSelectable: !cell.isFuture,
@@ -198,8 +199,8 @@ export const computeTrackerMonthInsights = (
 
   for (let day = 1; day <= daysInMonth; day += 1) {
     const date = new Date(Date.UTC(currentYear, currentMonth, day));
-    const dateStr = formatDateKeyUtc(date)!;
-    const dateData = nutritionData[dateStr] || ({} as DayMeals);
+    const dateStr = toDateKeyUtc(date);
+    const dateData = nutritionData[dateStr] || {};
     const allEntries = Object.values(dateData).flat();
 
     if (allEntries.length > 0) {

@@ -61,11 +61,9 @@ interface ActivityHubViewProps {
   emptyTitle: string;
   emptyDescription: string;
   missingTypeWarning?: string;
-  /** Items worked out by the caller... */
-  items?: HubSessionItem[];
-  /** ...or raw sessions, resolved only for the days on screen. */
-  sessions?: Session[];
-  resolveSessionItem?(session: Session): HubSessionItem;
+  sessions: Session[];
+  /** Called only for the days on screen. */
+  resolveSessionItem(session: Session): HubSessionItem;
   userData?: UserDataInput;
   heartRateProfile?: HeartRateProfile | null;
   onOpenInfo?: () => void;
@@ -188,7 +186,6 @@ export const ActivityHubView = memo(function ActivityHubView({
   emptyTitle,
   emptyDescription,
   missingTypeWarning,
-  items,
   sessions,
   resolveSessionItem,
   userData,
@@ -212,83 +209,53 @@ export const ActivityHubView = memo(function ActivityHubView({
     [heartRateProfile]
   );
 
-  const usesLazyResolution =
-    Array.isArray(sessions) && typeof resolveSessionItem === 'function';
+  const { todaySessions, historyGroups } = useMemo(() => {
+    const today: Session[] = [];
+    const pastByDate = new Map<string, Session[]>();
 
-  const { todayEntries, historyGroups } = useMemo(() => {
-    const today: (Session | HubSessionItem)[] = [];
-    const pastByDate = new Map<string, (Session | HubSessionItem)[]>();
-
-    if (usesLazyResolution) {
-      for (const session of sessions) {
-        const dateKey = normalizeDateKey(session?.date);
-        if (dateKey === todayDateKey) {
-          today.push(session);
-        } else if (dateKey) {
-          let group = pastByDate.get(dateKey);
-          if (!group) {
-            group = [];
-            pastByDate.set(dateKey, group);
-          }
+    for (const session of sessions) {
+      const dateKey = normalizeDateKey(session?.date);
+      if (dateKey === todayDateKey) {
+        today.push(session);
+      } else if (dateKey) {
+        const group = pastByDate.get(dateKey);
+        if (group) {
           group.push(session);
-        }
-      }
-    } else if (Array.isArray(items)) {
-      for (const item of items) {
-        const dateKey = normalizeDateKey(item.session?.date);
-        if (dateKey === todayDateKey) {
-          today.push(item);
-        } else if (dateKey) {
-          let group = pastByDate.get(dateKey);
-          if (!group) {
-            group = [];
-            pastByDate.set(dateKey, group);
-          }
-          group.push(item);
+        } else {
+          pastByDate.set(dateKey, [session]);
         }
       }
     }
 
-    const sortedDates = [...pastByDate.keys()].sort((a, b) =>
-      b.localeCompare(a)
-    );
     return {
-      todayEntries: today,
-      historyGroups: sortedDates.map((dateKey) => ({
-        dateKey,
-        label: formatPanelDate(dateKey),
-        entries: pastByDate.get(dateKey)!,
-      })),
+      todaySessions: today,
+      historyGroups: [...pastByDate]
+        .sort(([a], [b]) => b.localeCompare(a))
+        .map(([dateKey, group]) => ({
+          dateKey,
+          label: formatPanelDate(dateKey),
+          sessions: group,
+        })),
     };
-  }, [items, sessions, todayDateKey, usesLazyResolution]);
+  }, [sessions, todayDateKey]);
 
   const todayItems = useMemo(
-    () =>
-      usesLazyResolution
-        ? (todayEntries as Session[]).map(resolveSessionItem)
-        : (todayEntries as HubSessionItem[]),
-    [resolveSessionItem, todayEntries, usesLazyResolution]
+    () => todaySessions.map((session) => resolveSessionItem(session)),
+    [resolveSessionItem, todaySessions]
   );
 
-  const visibleHistoryGroups = useMemo(() => {
-    const sliced = showAllHistory
-      ? historyGroups
-      : historyGroups.slice(0, INITIAL_HISTORY_DAYS);
-
-    if (!usesLazyResolution) {
-      return sliced.map((group) => ({
+  const visibleHistoryGroups = useMemo(
+    () =>
+      (showAllHistory
+        ? historyGroups
+        : historyGroups.slice(0, INITIAL_HISTORY_DAYS)
+      ).map((group) => ({
         dateKey: group.dateKey,
         label: group.label,
-        items: group.entries as HubSessionItem[],
-      }));
-    }
-
-    return sliced.map((group) => ({
-      dateKey: group.dateKey,
-      label: group.label,
-      items: (group.entries as Session[]).map(resolveSessionItem),
-    }));
-  }, [historyGroups, resolveSessionItem, showAllHistory, usesLazyResolution]);
+        items: group.sessions.map((session) => resolveSessionItem(session)),
+      })),
+    [historyGroups, resolveSessionItem, showAllHistory]
+  );
 
   return (
     <div className="space-y-5">

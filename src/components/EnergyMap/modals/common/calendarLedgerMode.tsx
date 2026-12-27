@@ -12,7 +12,7 @@ import {
   Utensils,
 } from 'lucide-react';
 import { CalendarSummaryTile } from './CalendarSummaryTile.tsx';
-import { goals as baseGoals } from '../../../../constants/goals/goals.ts';
+import { getGoalMeta } from '../../../../constants/goals/goals.ts';
 import { formatDateLabel } from '../../../../utils/measurements/weight.ts';
 import { formatBodyFat } from '../../../../utils/measurements/bodyFat.ts';
 import {
@@ -21,6 +21,7 @@ import {
   formatSignedBalance,
   isDayOnTarget,
   isValidDaySnapshot,
+  getDayBalanceMeta,
 } from '../../../../utils/calculations/dayLedgerPresentation.ts';
 import { getDailyBalanceKind } from '../../../../utils/calculations/rollingEnergyBalance.ts';
 import { formatCustomTdeeModifierPercent } from '../../../../utils/calculations/customTdeeModifier.ts';
@@ -29,7 +30,6 @@ import type {
   MonthSummary,
 } from '../../../../utils/calculations/dayLedgerPresentation.ts';
 import type { UnitFormatter } from '../../../../utils/units/unitFormatter.ts';
-import type { GoalKey } from '../../../../types/phases.ts';
 import type { DailySnapshots } from '../../../../types/snapshots.ts';
 import type {
   CalendarBaseCell,
@@ -72,6 +72,7 @@ export const enrichLedgerCalendarCells = (
       isValidDaySnapshot(dailySnapshots[cell.date]);
     return {
       ...cell,
+      kind: 'ledger' as const,
       hasSnapshot,
       isSelectable: hasSnapshot,
     };
@@ -98,9 +99,7 @@ const getLedgerCellClass = (
   if (preview && !preview.hasLoggedFood) {
     return `bg-surface-highlight/40 border-dashed border-border${isFocused ? ' ring-2 ring-border' : ''} cursor-pointer`;
   }
-  const meta =
-    (preview && DAY_LEDGER_BALANCE_META[preview.balanceKind!]) ??
-    DAY_LEDGER_BALANCE_META.maintenance;
+  const meta = getDayBalanceMeta(preview?.balanceKind);
   return `${meta.cellClass}${isFocused ? ' ring-2 ring-border' : ''} cursor-pointer`;
 };
 
@@ -215,8 +214,7 @@ export const LedgerDayPreviewContent = ({
         {dayPanelPreview && (
           <>
             {(() => {
-              const goalMeta =
-                baseGoals[dayPanelPreview.goalAtSnapshot as GoalKey] ?? null;
+              const goalMeta = getGoalMeta(dayPanelPreview.goalAtSnapshot);
               if (!goalMeta) return null;
               return (
                 <span
@@ -266,28 +264,17 @@ export const LedgerDayPreviewContent = ({
             <>
               <p
                 className={`text-xl font-black leading-none whitespace-nowrap ${
-                  (
-                    DAY_LEDGER_BALANCE_META[dayPanelPreview.balanceKind!] ??
-                    DAY_LEDGER_BALANCE_META.maintenance
-                  ).textClass
+                  getDayBalanceMeta(dayPanelPreview.balanceKind).textClass
                 }`}
               >
                 {formatSignedBalance(dayPanelPreview.deficit, units)}
               </p>
               <p
                 className={`text-[10px] font-semibold mt-1 truncate ${
-                  (
-                    DAY_LEDGER_BALANCE_META[dayPanelPreview.balanceKind!] ??
-                    DAY_LEDGER_BALANCE_META.maintenance
-                  ).textClass
+                  getDayBalanceMeta(dayPanelPreview.balanceKind).textClass
                 }`}
               >
-                {
-                  (
-                    DAY_LEDGER_BALANCE_META[dayPanelPreview.balanceKind!] ??
-                    DAY_LEDGER_BALANCE_META.maintenance
-                  ).label
-                }
+                {getDayBalanceMeta(dayPanelPreview.balanceKind).label}
                 {dayPanelPreview.targetDeviation !== null && (
                   <span
                     className={`whitespace-nowrap ${

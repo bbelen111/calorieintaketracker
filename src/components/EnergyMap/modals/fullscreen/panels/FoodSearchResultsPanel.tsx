@@ -71,7 +71,7 @@ const SkeletonResultRow = ({
   const variant = SKELETON_ROW_VARIANTS[index % SKELETON_ROW_VARIANTS.length];
   const shimmerStyle = {
     '--skeleton-delay': `${(index % SKELETON_ROW_VARIANTS.length) * SKELETON_STAGGER_MS}ms`,
-  } as CSSProperties;
+  };
 
   return (
     <div

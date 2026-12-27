@@ -125,11 +125,9 @@ export const StepEstimatorCard = memo(function StepEstimatorCard({
   const difference = details?.difference ?? 0;
   const stepCalories = Math.round(Number(breakdown.stepCalories) || 0);
   const deductedSteps = Math.round(Number(breakdown.deductedSteps) || 0);
-  const stepDetails =
-    breakdown.stepDetails ??
-    ({} as Partial<NonNullable<EstimatorBreakdown['stepDetails']>>);
   const milesToUnit = KM_PER_MILE / units.distance.kmPerUnit;
-  const distanceValue = (Number(stepDetails.distanceMiles) || 0) * milesToUnit;
+  const distanceValue =
+    (Number(breakdown.stepDetails?.distanceMiles) || 0) * milesToUnit;
 
   const candidateLabel = useMemo(() => {
     if (estimatedSteps < STEP_RANGE_MIN_STEPS) {
@@ -234,7 +232,9 @@ export const StepEstimatorCard = memo(function StepEstimatorCard({
 
         <div className="shrink-0">
           <AnimatePresence mode="wait" initial={false}>
-            {actionState === 'save' && typeof onAddStepRange === 'function' ? (
+            {actionState === 'save' &&
+            candidateLabel &&
+            typeof onAddStepRange === 'function' ? (
               <motion.button
                 key={`save-${candidateLabel}`}
                 type="button"
@@ -243,7 +243,7 @@ export const StepEstimatorCard = memo(function StepEstimatorCard({
                 exit={actionSwapMotion.exit}
                 transition={actionSwapMotion.transition}
                 whileTap={reduceMotion ? undefined : { scale: 0.94 }}
-                onClick={() => onAddStepRange(candidateLabel!)}
+                onClick={() => onAddStepRange(candidateLabel)}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-accent-blue/35 bg-accent-blue/15 px-3 py-1.5 text-sm font-semibold text-accent-blue transition-colors focus-ring md:hover:bg-accent-blue/25"
               >
                 <Plus size={15} aria-hidden="true" />

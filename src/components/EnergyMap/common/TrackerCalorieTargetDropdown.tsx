@@ -231,11 +231,14 @@ const CalorieTargetDropdownLayer = ({
 
       [...grouped.trackedOptions, ...grouped.quickEstimateOptions].forEach(
         (option) => {
+          if (!option.key) {
+            return;
+          }
           const { range } = judgeIntakeAgainstTarget({
             targetCalories: option.targetCalories,
             tolerance: resolvedTolerance,
           });
-          ranges[option.key!] = range ? formatIntakeRange(range, units) : null;
+          ranges[option.key] = range ? formatIntakeRange(range, units) : null;
         }
       );
 
@@ -280,8 +283,8 @@ const CalorieTargetDropdownLayer = ({
     if (optionButtons.length === 0) return;
 
     event.preventDefault();
-    const currentIndex = optionButtons.indexOf(
-      document.activeElement as HTMLElement
+    const currentIndex = optionButtons.findIndex(
+      (button) => button === document.activeElement
     );
     let nextIndex = 0;
 
@@ -388,7 +391,7 @@ const CalorieTargetDropdownLayer = ({
     const isPinned = resolvedPinned.includes(optionId);
     const badge = getOptionBadge(option);
     const isLiveBadge = isLiveStepOption(option);
-    const targetRangeText = rangeTextByKey[option.key!];
+    const targetRangeText = option.key ? rangeTextByKey[option.key] : null;
 
     const rowSurfaceClass = isSelected
       ? 'border-primary bg-primary text-primary-foreground'

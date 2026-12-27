@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Check, ChevronDown, Scale } from 'lucide-react';
 import { useReducedMotionPreference } from '../../../hooks/useMotionMode.ts';
+import { isEventInside } from '../../../utils/visuals/domEvents.ts';
 
 interface PortionUnitOption {
   id: string;
@@ -47,7 +48,7 @@ export const PortionUnitSelect = ({
     if (!open) return undefined;
 
     const handlePointerDown = (event: PointerEvent) => {
-      if (!containerRef.current?.contains(event.target as Node)) {
+      if (!isEventInside(event, containerRef.current)) {
         setOpen(false);
       }
     };

@@ -9,7 +9,7 @@ import {
   Archive,
   Trash2,
 } from 'lucide-react';
-import { goals } from '../../../constants/goals/goals.ts';
+import { goals, getGoalMeta } from '../../../constants/goals/goals.ts';
 import { useUnits } from '../../../hooks/useUnits.ts';
 import {
   calculatePhaseMetrics,
@@ -24,11 +24,7 @@ import { isHeartRateTrackingEnabled } from '../../../constants/health/heartRate.
 import type { NutritionTotals } from '../../../utils/phases/phases.ts';
 import type { WeightEntry } from '../../../types/measurements.ts';
 import type { NutritionData } from '../../../types/food.ts';
-import type {
-  GoalKey,
-  PhaseDailyLog,
-  PhaseView,
-} from '../../../types/phases.ts';
+import type { PhaseDailyLog, PhaseView } from '../../../types/phases.ts';
 import type { DateKey } from '../../../types/primitives.ts';
 
 type CalendarData = ReturnType<typeof getPhaseCalendarData>;
@@ -357,7 +353,7 @@ export const PhaseDetailScreen = memo(function PhaseDetailScreen({
     [phase, resolvedNutritionData]
   );
 
-  const goal = goals[phase.goalType as GoalKey] || goals.maintenance;
+  const goal = getGoalMeta(phase.goalType) ?? goals.maintenance;
   // Helper for goal badge color classes
   const getGoalBadgeClass = () => {
     if (!goal || !goal.color)

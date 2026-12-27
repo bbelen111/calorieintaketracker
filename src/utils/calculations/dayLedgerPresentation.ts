@@ -288,6 +288,11 @@ export const DAY_LEDGER_BALANCE_META = {
   },
 };
 
+/** A day with no food logged has no balance kind and reads as maintenance. */
+export const getDayBalanceMeta = (
+  kind: keyof typeof DAY_LEDGER_BALANCE_META | null | undefined
+) => DAY_LEDGER_BALANCE_META[kind ?? 'maintenance'];
+
 /**
  * Signed whole-number energy ("+350", "-120", "0", "—" for invalid), in the
  * user's energy unit. The input is kcal.

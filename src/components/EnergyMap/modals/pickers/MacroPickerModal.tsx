@@ -52,7 +52,6 @@ import {
 } from '../../../../utils/calculations/macroRecommendations.ts';
 import type { Easing } from 'framer-motion';
 import type {
-  CSSProperties,
   ChangeEvent,
   KeyboardEvent,
   PointerEvent,
@@ -1579,12 +1578,10 @@ function renderTrayBody({
             handleCommitGrams(selectedMacroKey, Number(event.target.value))
           }
           aria-label={`Adjust ${selectedMeta.label} grams`}
-          style={
-            {
-              '--value': `${traySliderPercent}%`,
-              background: `linear-gradient(to right, ${selectedMeta.colorVar} 0%, ${selectedMeta.colorVar} ${traySliderPercent}%, rgb(var(--foreground) / 0.14) ${traySliderPercent}%, rgb(var(--foreground) / 0.14) 100%)`,
-            } as CSSProperties
-          }
+          style={{
+            '--value': `${traySliderPercent}%`,
+            background: `linear-gradient(to right, ${selectedMeta.colorVar} 0%, ${selectedMeta.colorVar} ${traySliderPercent}%, rgb(var(--foreground) / 0.14) ${traySliderPercent}%, rgb(var(--foreground) / 0.14) 100%)`,
+          }}
           className="w-full h-2 rounded-full appearance-none cursor-pointer"
         />
         <div className="flex items-center justify-between text-[11px] text-muted tabular-nums mt-1.5">

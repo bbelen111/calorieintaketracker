@@ -309,8 +309,7 @@ export const ModalShell = ({
     updateStackState();
 
     // Subscribe to changes
-    const unsubscribe = modalStackManager.subscribe(updateStackState);
-    return unsubscribe as () => void;
+    return modalStackManager.subscribe(updateStackState);
   }, [isOpen]);
 
   // Handle escape key

@@ -261,8 +261,8 @@ export const StepsHubScreen = memo(function StepsHubScreen({
   ]);
 
   // A day that has left the week (the app stayed open overnight) falls back to today.
-  const selectedDay =
-    weekDays.find((day) => day.dateKey === pickedDate) ?? weekDays.at(-1)!;
+  const selectedDay = weekDays.find((day) => day.dateKey === pickedDate) ??
+    weekDays.at(-1) ?? { dateKey: todayDateKey, isToday: true, steps: null };
   const { dateKey: selectedDate, steps, isToday } = selectedDay;
   const hasSteps = steps != null;
   const isGoalMet = hasSteps && steps >= resolvedStepGoal;
@@ -272,7 +272,7 @@ export const StepsHubScreen = memo(function StepsHubScreen({
 
   const details = useMemo(
     () =>
-      steps! > 0
+      steps
         ? resolveStepDetailsForDay({
             steps,
             stepEntry:
@@ -304,9 +304,9 @@ export const StepsHubScreen = memo(function StepsHubScreen({
   );
   const floors = Math.round(Number(details?.originalFlightsClimbed) || 0);
 
-  const loggedMonthDays = monthDays.filter((day) => day.steps! > 0);
+  const loggedMonthDays = monthDays.filter((day) => day.steps);
   const monthGoalDays = loggedMonthDays.filter(
-    (day) => day.steps! >= resolvedStepGoal
+    (day) => (day.steps ?? 0) >= resolvedStepGoal
   ).length;
 
   let subtitle;
@@ -322,14 +322,14 @@ export const StepsHubScreen = memo(function StepsHubScreen({
       /(\d+) ([mhd])(?:in)?/,
       '$1$2'
     );
-    subtitle =
-      steps! > 0
-        ? syncedAgo
-          ? `Synced ${syncedAgo}`
-          : 'Synced'
-        : 'Nothing synced';
+    subtitle = steps
+      ? syncedAgo
+        ? `Synced ${syncedAgo}`
+        : 'Synced'
+      : 'Nothing synced';
   } else {
-    subtitle = OFFLINE_SUBTITLES[healthConnectStatus!] ?? 'Sync unavailable';
+    subtitle =
+      OFFLINE_SUBTITLES[healthConnectStatus ?? ''] ?? 'Sync unavailable';
   }
 
   const canConnect =
@@ -525,9 +525,9 @@ export const StepsHubScreen = memo(function StepsHubScreen({
                 }
                 value={
                   hasSteps
-                    ? units.distance
-                        .toNumber(details?.distanceKm ?? 0)!
-                        .toFixed(1)
+                    ? (
+                        units.distance.toNumber(details?.distanceKm) ?? 0
+                      ).toFixed(1)
                     : '—'
                 }
                 unit={hasSteps ? units.distance.unit : null}
@@ -613,7 +613,7 @@ export const StepsHubScreen = memo(function StepsHubScreen({
             <span
               key={day.dateKey}
               className={`h-3.5 rounded-sm ${getStepFill(
-                day.steps! > 0 ? day.steps : null,
+                day.steps || null,
                 resolvedStepGoal
               )}`}
             />

@@ -10,7 +10,7 @@ import {
   Play,
   Archive,
 } from 'lucide-react';
-import { goals } from '../../../constants/goals/goals.ts';
+import { goals, getGoalMeta } from '../../../constants/goals/goals.ts';
 import { useUnits } from '../../../hooks/useUnits.ts';
 import {
   calculatePhaseMetrics,
@@ -38,10 +38,13 @@ import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
 import type { ReactNode } from 'react';
 import type { PhaseMetrics } from '../../../utils/phases/phases.ts';
-import type { BalanceKind } from '../../../utils/calculations/dayLedgerPresentation.ts';
+import type {
+  BalanceKind,
+  DaySnapshotPreview,
+} from '../../../utils/calculations/dayLedgerPresentation.ts';
 import type { WeightEntry } from '../../../types/measurements.ts';
 import type { NutritionData } from '../../../types/food.ts';
-import type { GoalKey, PhaseView } from '../../../types/phases.ts';
+import type { PhaseView } from '../../../types/phases.ts';
 import type { DateKey, EntityId } from '../../../types/primitives.ts';
 import type { UserData } from '../../../types/userData.ts';
 
@@ -121,7 +124,7 @@ const PhaseCard = memo(function PhaseCard({
   onPhaseClick,
 }: PhaseCardProps) {
   const { bodyWeight, energy } = useUnits();
-  const goal = goals[phase.goalType as GoalKey] || goals.maintenance;
+  const goal = getGoalMeta(phase.goalType) ?? goals.maintenance;
   // Helper for goal badge color classes
   const getGoalBadgeClass = () => {
     if (!goal || !goal.color)
@@ -189,7 +192,7 @@ const PhaseCard = memo(function PhaseCard({
           <TrendingUp size={14} className="text-muted" />
           <span>
             {bodyWeight.format(phase.startingWeight)} → {weightChangeDisplay}
-            {phase.targetWeight! > 0 &&
+            {(phase.targetWeight ?? 0) > 0 &&
               ` (Target: ${bodyWeight.format(phase.targetWeight)})`}
           </span>
         </div>
@@ -367,18 +370,18 @@ const DayLedgerCard = memo(function DayLedgerCard({
     ? yesterdayPreview.barSegments.reduce((sum, seg) => sum + seg.value, 0)
     : 0;
 
-  const renderYesterdayVerdict = () => {
-    if (!yesterdayPreview!.hasLoggedFood) {
+  const renderVerdict = (preview: DaySnapshotPreview) => {
+    if (!preview.hasLoggedFood) {
       return (
         <span className="text-[11px] font-medium text-muted">
           No food logged
         </span>
       );
     }
-    if (yesterdayPreview!.targetDeviation === null) {
+    if (preview.targetDeviation === null) {
       return <span className="text-[11px] text-muted">No target recorded</span>;
     }
-    if (isDayOnTarget(yesterdayPreview!.targetDeviation, tolerance)) {
+    if (isDayOnTarget(preview.targetDeviation, tolerance)) {
       return (
         <span className="text-[11px] font-semibold text-accent-green">
           On target
@@ -387,8 +390,7 @@ const DayLedgerCard = memo(function DayLedgerCard({
     }
     return (
       <span className="text-[11px] font-semibold text-accent-orange">
-        {formatSignedBalance(yesterdayPreview!.targetDeviation, units)} vs
-        target
+        {formatSignedBalance(preview.targetDeviation, units)} vs target
       </span>
     );
   };
@@ -522,7 +524,9 @@ const DayLedgerCard = memo(function DayLedgerCard({
           {yesterdayPreview ? (
             <button
               type="button"
-              onClick={() => onOpenDayDetail?.(yesterdayPreview.date!)}
+              onClick={() =>
+                yesterdayDateKey && onOpenDayDetail?.(yesterdayDateKey)
+              }
               aria-label={`Yesterday, ${yesterdayShortDate}. TDEE ${units.energy.value(yesterdayPreview.tdee)} ${units.energy.unit}. Open ledger`}
               className="w-full text-left rounded-xl transition-all group pressable-card focus-ring"
             >
@@ -537,7 +541,7 @@ const DayLedgerCard = memo(function DayLedgerCard({
                   )}
                 </p>
                 <div className="flex items-center gap-1.5 shrink-0">
-                  {renderYesterdayVerdict()}
+                  {renderVerdict(yesterdayPreview)}
                   <ChevronRight
                     size={16}
                     className="text-muted transition-colors md:group-hover:text-primary"

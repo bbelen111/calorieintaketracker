@@ -55,35 +55,38 @@ export const FoodTagBadges = ({
   const isImplicitRecipeCategory =
     sourceType === FOOD_SOURCE_TYPES.RECIPE && categoryMeta?.key === 'custom';
 
-  const shouldShowCategory =
+  const shownCategory =
     showCategory &&
-    Boolean(categoryMeta) &&
     !isImplicitRecipeCategory &&
     sourceType !== FOOD_SOURCE_TYPES.CACHED &&
-    sourceType !== FOOD_SOURCE_TYPES.MANUAL;
+    sourceType !== FOOD_SOURCE_TYPES.MANUAL
+      ? categoryMeta
+      : null;
 
   const shouldShowSource = showSource && sourceType !== FOOD_SOURCE_TYPES.LOCAL;
 
+  const servingCount = food.servings ?? 0;
+  const portionCount = food.portions?.length ?? 0;
   const resolvedPortionText =
     portionText ||
     formatFavouritePortion(food, foodUnit) ||
-    (sourceType === FOOD_SOURCE_TYPES.RECIPE && food?.servings! > 0
-      ? `${food.servings} ${food.servings === 1 ? 'serving' : 'servings'}`
-      : food?.portions?.length! > 0
-        ? `${food.portions!.length} ${food.portions!.length === 1 ? 'portion' : 'portions'}`
+    (sourceType === FOOD_SOURCE_TYPES.RECIPE && servingCount > 0
+      ? `${servingCount} ${servingCount === 1 ? 'serving' : 'servings'}`
+      : portionCount > 0
+        ? `${portionCount} ${portionCount === 1 ? 'portion' : 'portions'}`
         : sourceType !== FOOD_SOURCE_TYPES.MANUAL && food?.grams
           ? foodUnit.format(food.grams, { space: false })
           : null);
 
   return (
     <div className={`${DEFAULT_CONTAINER_CLASS} ${className}`.trim()}>
-      {shouldShowCategory ? (
+      {shownCategory ? (
         <span
           className={`text-xs px-2 py-0.5 rounded ${getFoodTagClassByColor(
-            categoryMeta!.color
+            shownCategory.color
           )}`}
         >
-          {categoryMeta!.label}
+          {shownCategory.label}
         </span>
       ) : null}
 

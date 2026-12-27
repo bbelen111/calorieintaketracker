@@ -48,7 +48,7 @@ import {
   formatPanelDate,
   getOldDataWarning,
 } from '../../../../utils/visuals/trackerHelpers.tsx';
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type {
   HeroSlot,
@@ -409,7 +409,7 @@ export const HomeLayoutSettingsSection = ({
   const previewCapVars = {
     '--hero-goal-rgb': `var(${colorVar})`,
     '--hero-goal-ink': `var(${inkVar})`,
-  } as CSSProperties;
+  };
   const previewCalories =
     calorieTargetCalories != null &&
     Number.isFinite(Number(calorieTargetCalories))

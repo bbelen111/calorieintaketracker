@@ -14,14 +14,15 @@ const buildDateKey = (year: number, month: number, day: number): DateKey =>
 const toLocalKey = (date: Date): DateKey =>
   buildDateKey(date.getFullYear(), date.getMonth(), date.getDate());
 
-const toUtcKey = (date: Date): DateKey =>
+/** For a date known to be valid; otherwise use `formatDateKeyUtc`. */
+export const toDateKeyUtc = (date: Date): DateKey =>
   buildDateKey(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
 
 export const formatDateKeyLocal = (date: unknown): DateKey | null =>
   isValidDate(date) ? toLocalKey(date) : null;
 
 export const formatDateKeyUtc = (date: unknown): DateKey | null =>
-  isValidDate(date) ? toUtcKey(date) : null;
+  isValidDate(date) ? toDateKeyUtc(date) : null;
 
 export const getTodayDateKey = (): DateKey => toLocalKey(new Date());
 
@@ -83,7 +84,7 @@ export const getWindowDateKeys = (
   for (let offset = count - 1; offset >= 0; offset -= 1) {
     const day = new Date(endDate);
     day.setUTCDate(day.getUTCDate() - offset);
-    keys.push(toUtcKey(day));
+    keys.push(toDateKeyUtc(day));
   }
   return keys;
 };

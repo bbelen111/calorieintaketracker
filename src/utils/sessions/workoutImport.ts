@@ -41,6 +41,7 @@ import type {
   TelemetrySample,
   TimeWindow,
 } from '../../types/sessions.ts';
+import type { SessionHeartRateSummary } from '../calculations/heartRate.ts';
 
 interface WorkoutLap
   extends
@@ -79,7 +80,7 @@ export interface HealthWorkoutDetails {
 /** From `readSessionHeartRate`. */
 export interface WorkoutHeartRate {
   samples: { startDate: string; value: number | string }[];
-  summary: object;
+  summary: SessionHeartRateSummary;
 }
 
 interface QuantitySample {

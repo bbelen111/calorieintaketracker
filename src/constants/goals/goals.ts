@@ -1,4 +1,5 @@
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
+import { isGoalKey } from './goalDefinitions.ts';
 import type { LucideIcon } from 'lucide-react';
 import type { GoalKey } from '../../types/phases.ts';
 
@@ -45,3 +46,10 @@ export const goals: Record<GoalKey, GoalAppearance> = {
     desc: '-500 kcal deficit',
   },
 };
+
+/** A goal's look, or `null` for a key no goal has (an old or missing one). */
+export const getGoalMeta = (
+  goalKey: unknown,
+  table: Partial<Record<GoalKey, GoalAppearance>> = goals
+): GoalAppearance | null =>
+  isGoalKey(goalKey) ? (table[goalKey] ?? null) : null;

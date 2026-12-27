@@ -2,7 +2,6 @@ import { useUnits } from '../../../hooks/useUnits.ts';
 import { formatWorkoutTypeLabel } from '../../../constants/health/workoutTypeMap.ts';
 import { mapWorkoutTypeToCardioType } from '../../../utils/sessions/workoutImport.ts';
 import type { CardioTypeCatalog } from '../../../types/sessions.ts';
-import type { SessionHeartRateSummary } from '../../../utils/calculations/heartRate.ts';
 import type { SessionKind } from '../../../utils/notifications/notificationPlanner.ts';
 import type {
   HealthWorkout,
@@ -35,7 +34,7 @@ const describeHeartRate = (heartRate: WorkoutImport['heartRate']) => {
   if (!heartRate) {
     return 'Not recorded';
   }
-  const { average, max } = heartRate.summary as SessionHeartRateSummary;
+  const { average, max } = heartRate.summary;
   return max ? `avg ${average}, peak ${max} bpm` : `avg ${average} bpm`;
 };
 
@@ -82,7 +81,9 @@ const getCardioTypeLabel = (
     cardioTypes,
     workout.isIndoor
   );
-  return key ? cardioTypes![key].label : 'No match, keeps your current type';
+  return (
+    (key && cardioTypes?.[key]?.label) || 'No match, keeps your current type'
+  );
 };
 
 /** Everything one workout would bring into the draft, before it is applied. */
@@ -94,6 +95,7 @@ export const WorkoutImportReview = ({
   const units = useUnits();
   const { workout, timing, details } = imported;
   const isCardio = kind === 'cardio';
+  const lapCount = details.laps?.length ?? 0;
   const rows = (
     [
       ['Logged as', isCardio && getCardioTypeLabel(workout, cardioTypes)],
@@ -108,7 +110,7 @@ export const WorkoutImportReview = ({
       ],
       ['Heart rate', describeHeartRate(imported.heartRate)],
       ...(isCardio ? getCardioRows(imported, units) : []),
-      ['Laps', details.laps!.length > 0 && String(details.laps!.length)],
+      ['Laps', lapCount > 0 && String(lapCount)],
       ['Route', Boolean(details.route) && 'Saved with this session'],
       ['Title', imported.title],
       ['Notes', imported.notes],

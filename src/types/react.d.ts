@@ -7,4 +7,9 @@ declare module 'react' {
     /** React 18 passes `inert` through as a string: `''` turns it on. */
     inert?: '';
   }
+
+  /** Lets `style` set CSS custom properties. */
+  interface CSSProperties {
+    [customProperty: `--${string}`]: string | number | undefined;
+  }
 }

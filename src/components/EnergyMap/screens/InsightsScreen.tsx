@@ -463,10 +463,10 @@ function RollingBalancePreviewSection({
               hintKey={CARD_HINT_KEYS.INSIGHTS_ROLLING_BALANCE}
             />
           </span>
-          {hasData && (
+          {hasData && summary?.averageDailyBalance != null && (
             <span className="text-[11px] text-muted">
               avg{' '}
-              {units.energy.value(-(summary?.averageDailyBalance as number), {
+              {units.energy.value(-summary.averageDailyBalance, {
                 grouping: false,
                 signed: true,
               })}{' '}
@@ -615,12 +615,12 @@ function MeasurementTrendSection({
         <div className="min-w-0 flex-1">
           <h3 className="text-lg font-bold text-foreground">{title}</h3>
           <p className="text-muted text-sm leading-snug flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-            {entryCount === 0 ? (
+            {entryCount === 0 || !latestDate ? (
               <span>{emptyTitle}</span>
             ) : (
               <>
                 <span className="whitespace-nowrap">
-                  Latest · {formatSnapshotDate(latestDate!)}
+                  Latest · {formatSnapshotDate(latestDate)}
                 </span>
                 {oldDataWarning && (
                   <span

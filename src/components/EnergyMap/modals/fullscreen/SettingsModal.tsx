@@ -2828,11 +2828,9 @@ const AdaptiveThermogenesisSection = ({
                   onPointerUp={commitWindowDays}
                   onKeyUp={commitWindowDays}
                   onBlur={commitWindowDays}
-                  style={
-                    {
-                      '--value': `${((resolvedWindowDays - 3) / 11) * 100}%`,
-                    } as CSSProperties
-                  }
+                  style={{
+                    '--value': `${((resolvedWindowDays - 3) / 11) * 100}%`,
+                  }}
                   className="w-full cursor-pointer transition-all"
                   aria-label="Adaptive thermogenesis smoothing window"
                 />

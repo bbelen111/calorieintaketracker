@@ -19,7 +19,9 @@ import type { RestingHrMethod } from '../../types/measurements.ts';
 import type { HeartRateSource } from '../../types/sessions.ts';
 import type { UserDataInput } from '../../types/userData.ts';
 
-export type HeartRateZoneKey = 'z1' | 'z2' | 'z3' | 'z4' | 'z5';
+/** Easiest zone first. */
+export const HEART_RATE_ZONE_KEYS = ['z1', 'z2', 'z3', 'z4', 'z5'] as const;
+export type HeartRateZoneKey = (typeof HEART_RATE_ZONE_KEYS)[number];
 
 export interface HeartRateZoneDefinition {
   key: HeartRateZoneKey;

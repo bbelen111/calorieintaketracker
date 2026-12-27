@@ -11,7 +11,6 @@ import {
 import { getNotificationPresentation } from '../../../utils/notifications/notificationPresentation.ts';
 import { useMotionMode } from '../../../hooks/useMotionMode.ts';
 import type { MotionProps } from 'framer-motion';
-import type { CSSProperties } from 'react';
 import type { NotificationExtra } from '../../../utils/notifications/notificationPlanner.ts';
 
 interface CountdownState {
@@ -242,12 +241,10 @@ export const InAppNotificationBanner = ({
                 <span
                   data-testid="notification-banner-progress"
                   className="notif-banner-progress pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-primary/70"
-                  style={
-                    {
-                      '--notif-banner-ms': `${IN_APP_BANNER_DURATION_MS}ms`,
-                      animationPlayState: isPaused ? 'paused' : 'running',
-                    } as CSSProperties
-                  }
+                  style={{
+                    '--notif-banner-ms': `${IN_APP_BANNER_DURATION_MS}ms`,
+                    animationPlayState: isPaused ? 'paused' : 'running',
+                  }}
                 />
               </div>
             ) : null}

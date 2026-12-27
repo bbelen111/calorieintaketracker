@@ -1,6 +1,8 @@
 import { Bluetooth, Watch } from 'lucide-react';
-import { HEART_RATE_ZONE_CLASSES } from '../../../constants/health/heartRate.ts';
-import type { HeartRateZoneKey } from '../../../constants/health/heartRate.ts';
+import {
+  HEART_RATE_ZONE_CLASSES,
+  HEART_RATE_ZONE_KEYS,
+} from '../../../constants/health/heartRate.ts';
 import type {
   HeartRateZone,
   describeHeartRateLoad,
@@ -108,7 +110,7 @@ export const HeartRateZoneBars = ({
         if (share <= 0) {
           return null;
         }
-        const zoneKey = `z${index + 1}` as HeartRateZoneKey;
+        const zoneKey = HEART_RATE_ZONE_KEYS[index];
         return (
           <span
             key={zoneKey}

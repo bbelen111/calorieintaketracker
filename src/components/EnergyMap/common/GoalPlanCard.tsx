@@ -47,12 +47,7 @@ import { goals } from '../../../constants/goals/goals.ts';
 import { DayBalanceStrip } from './DayBalanceStrip.tsx';
 import { CardHintAnchor, CardHintFooter } from './CardHint.tsx';
 import { CardStatSplit } from './CardStatSplit.tsx';
-import type {
-  CSSProperties,
-  MouseEvent,
-  ReactNode,
-  TransitionEvent,
-} from 'react';
+import type { MouseEvent, ReactNode, TransitionEvent } from 'react';
 import type { DayLedgerCardSummary } from '../../../utils/calculations/dayLedgerPresentation.ts';
 import type {
   buildGoalTileCalorieSummary as BuildGoalTileCalorieSummary,
@@ -202,7 +197,7 @@ export const GoalCapBackdrop = ({ heroStyle }: { heroStyle?: string }) => {
 };
 
 const formatShortDate = (dateKey: string | null) =>
-  formatDateLabel(dateKey!, SHORT_DATE);
+  formatDateLabel(dateKey, SHORT_DATE);
 
 const Nudge = ({
   children,
@@ -258,7 +253,7 @@ const describePhaseTiming = (model: GoalPlanPhaseModel) => {
       : `Starts in ${model.startsInDays} days`;
   }
   if (model.totalDays !== null) {
-    return `Day ${Math.min(model.dayNumber!, model.totalDays)} of ${model.totalDays}`;
+    return `Day ${Math.min(model.dayNumber ?? 1, model.totalDays)} of ${model.totalDays}`;
   }
   return `Day ${model.dayNumber}`;
 };
@@ -468,8 +463,8 @@ const buildPhaseProgressBlocks = (
   if (progress.kind === 'weight') {
     label = `${units.bodyWeight.format(model.weight.startKg)} → ${units.bodyWeight.format(model.weight.targetKg)}`;
     segmentCount = 8;
-  } else if (model.totalDays! > 0) {
-    const weeksTotal = Math.max(1, Math.round(model.totalDays! / 7));
+  } else if (model.totalDays) {
+    const weeksTotal = Math.max(1, Math.round(model.totalDays / 7));
     const currentWeek = Math.min(
       weeksTotal,
       Math.max(1, Math.ceil((model.dayNumber ?? 1) / 7))
@@ -952,14 +947,14 @@ const PhaseProgressCard = ({
         )}
       </div>
 
-      {progressBlocks && (
+      {progress && progressBlocks && (
         <div
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={100}
-          aria-valuenow={progress!.percent}
+          aria-valuenow={progress.percent}
           aria-label={
-            progress!.kind === 'weight'
+            progress.kind === 'weight'
               ? 'Progress toward target weight'
               : 'Phase time elapsed'
           }
@@ -968,7 +963,7 @@ const PhaseProgressCard = ({
           <div className="flex items-baseline justify-between gap-2 text-[11px] tabular-nums mb-1.5">
             <span className="text-muted truncate">{progressBlocks.label}</span>
             <span className="font-semibold text-foreground shrink-0">
-              {progress!.percent}%
+              {progress.percent}%
             </span>
           </div>
           <div className="flex items-center gap-1">
@@ -1171,10 +1166,10 @@ export const GoalPlanCard = ({
   const ledger = useMemo(
     () =>
       buildDayLedgerCardSummary({
-        ...(isGoalState
+        ...(isGoalState || !activePhase
           ? { snapshots: dailySnapshots, todayKey }
           : selectPhaseLedgerInput({
-              phase: activePhase!,
+              phase: activePhase,
               snapshots: dailySnapshots,
               todayKey,
             })),
@@ -1246,7 +1241,7 @@ export const GoalPlanCard = ({
   const capVars = {
     '--hero-goal-rgb': `var(${colorVar})`,
     '--hero-goal-ink': `var(${inkVar})`,
-  } as CSSProperties;
+  };
   const capInkStyle = isSurfaceNative
     ? undefined
     : { color: 'rgb(var(--hero-goal-ink))' };
@@ -1425,7 +1420,7 @@ export const GoalPlanCard = ({
           key={model.state}
           model={model}
           ledger={ledger}
-          goalType={activePhase!.goalType}
+          goalType={activePhase?.goalType ?? ''}
           units={units}
           onOpenActivePhase={onOpenActivePhase}
         />
