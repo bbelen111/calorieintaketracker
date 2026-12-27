@@ -109,9 +109,9 @@ export const useDatedMetricEntry = <Key extends string>({
   );
 
   const openEdit = useCallback(
-    (entry: Record<string, unknown> | null | undefined) => {
+    (entry: object | null | undefined) => {
       const draft = buildEditMetricDraft({
-        entry,
+        entry: entry as Record<string, unknown> | null | undefined,
         valueKey,
         todayDateKey: getTodayDateKey(),
         clampValue,

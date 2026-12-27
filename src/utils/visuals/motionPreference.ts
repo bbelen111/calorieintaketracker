@@ -15,7 +15,7 @@ import {
 } from '../../constants/appearance/motion.ts';
 import type { MotionMode } from '../../constants/appearance/motion.ts';
 
-// Set by App.jsx once the persisted preference is known (and re-set whenever the
+// Set by App.tsx once the persisted preference is known (and re-set whenever the
 // preference or the device setting changes). Until then the device setting is read
 // live, which is exactly the app's previous behaviour.
 let resolvedMode: MotionMode | null = null;

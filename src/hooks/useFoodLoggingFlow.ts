@@ -438,7 +438,10 @@ export const useFoodLoggingFlow = ({
   );
 
   const handleSaveRecipe = useCallback(
-    (recipe: Recipe, options: { isEditing?: boolean; log?: boolean } = {}) => {
+    (
+      recipe: Omit<Recipe, 'updatedAt'>,
+      options: { isEditing?: boolean; log?: boolean } = {}
+    ) => {
       const saved = options.isEditing
         ? onUpdateRecipe(recipe.id, recipe)
         : onAddRecipe(recipe);
@@ -580,7 +583,8 @@ export const useFoodLoggingFlow = ({
 
   const handleCreateFoodFavourite = useCallback(
     (
-      foodEntry: (FoodEntry & { portionInfo?: unknown }) | null | undefined,
+      foodEntry:
+        (Omit<FoodEntry, 'id'> & { portionInfo?: unknown }) | null | undefined,
       sourceFood?: FoodItem | null
     ) => {
       if (!foodEntry) return;

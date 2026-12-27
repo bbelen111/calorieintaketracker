@@ -33,8 +33,47 @@ import { useCardHint } from '../../../hooks/useCardHint';
 import { CardHintAnchor, CardHintFooter } from '../common/CardHint';
 import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
+import type { ReactNode } from 'react';
+import type { PhaseMetrics } from '../../../utils/phases/phases.ts';
+import type { BalanceKind } from '../../../utils/calculations/dayLedgerPresentation.ts';
+import type { WeightEntry } from '../../../types/measurements.ts';
+import type { NutritionData } from '../../../types/food.ts';
+import type { GoalKey, PhaseView } from '../../../types/phases.ts';
+import type { DateKey, EntityId } from '../../../types/primitives.ts';
+import type { UserData } from '../../../types/userData.ts';
 
-const getPhaseStatusBadge = (status) => {
+type PhaseWithMetrics = Omit<PhaseView, 'metrics'> & { metrics: PhaseMetrics };
+
+interface PhaseCardProps {
+  phase: PhaseWithMetrics;
+  onPhaseClick: (phase: Pick<PhaseView, 'id'>) => void;
+}
+
+interface DayLedgerCardProps {
+  dailySnapshots: UserData['dailySnapshots'];
+  tolerance: number;
+  onOpen?: () => void;
+  onOpenDayDetail?: (dateKey: DateKey) => void;
+}
+
+interface LogbookBodyProps {
+  phases?: PhaseView[];
+  weightEntries?: WeightEntry[];
+  nutritionData?: NutritionData;
+  onCreatePhase?: () => void;
+  onPhaseClick: (phase: Pick<PhaseView, 'id'>) => void;
+  onOpenDayLedger?: () => void;
+  onOpenDayDetail?: (dateKey: DateKey) => void;
+}
+
+interface LogbookScreenProps extends LogbookBodyProps {
+  /** The phase open inside the tab, and what it shows. */
+  activePhaseId?: EntityId | null;
+  detailContent?: ReactNode;
+  onBack?: () => void;
+}
+
+const getPhaseStatusBadge = (status: string) => {
   switch (status) {
     case 'active':
       return (
@@ -67,31 +106,38 @@ const LONG_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
   year: 'numeric',
 });
 
-const formatDate = (dateStr) => {
+const formatDate = (dateStr: string | null) => {
   if (!dateStr) return '';
   const date = new Date(dateStr + 'T00:00:00Z');
   return LONG_DATE_FORMATTER.format(date);
 };
 
-const calculatePhaseDays = (startDate, endDate) => {
+const calculatePhaseDays = (startDate: string, endDate: string | null) => {
   const start = new Date(startDate + 'T00:00:00Z');
   const end = endDate ? new Date(endDate + 'T00:00:00Z') : new Date();
-  const diffTime = Math.abs(end - start);
+  const diffTime = Math.abs(
+    (end as unknown as number) - (start as unknown as number)
+  );
   const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
   return diffDays;
 };
 
-const calculateCurrentDay = (startDate) => {
+const calculateCurrentDay = (startDate: string) => {
   const start = new Date(startDate + 'T00:00:00Z');
   const now = new Date();
-  const diffTime = Math.abs(now - start);
+  const diffTime = Math.abs(
+    (now as unknown as number) - (start as unknown as number)
+  );
   const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
   return diffDays;
 };
 
-const PhaseCard = memo(function PhaseCard({ phase, onPhaseClick }) {
+const PhaseCard = memo(function PhaseCard({
+  phase,
+  onPhaseClick,
+}: PhaseCardProps) {
   const { bodyWeight, energy } = useUnits();
-  const goal = goals[phase.goalType] || goals.maintenance;
+  const goal = goals[phase.goalType as GoalKey] || goals.maintenance;
   // Helper for goal badge color classes
   const getGoalBadgeClass = () => {
     if (!goal || !goal.color)
@@ -161,7 +207,7 @@ const PhaseCard = memo(function PhaseCard({ phase, onPhaseClick }) {
           <TrendingUp size={14} className="text-muted" />
           <span>
             {bodyWeight.format(phase.startingWeight)} → {weightChangeDisplay}
-            {phase.targetWeight > 0 &&
+            {phase.targetWeight! > 0 &&
               ` (Target: ${bodyWeight.format(phase.targetWeight)})`}
           </span>
         </div>
@@ -193,11 +239,11 @@ const PhaseCard = memo(function PhaseCard({ phase, onPhaseClick }) {
   );
 });
 
-const formatStripDay = (dateKey) =>
+const formatStripDay = (dateKey: string) =>
   formatDate(dateKey).replace(/,\s*\d{4}$/, '');
 
 /** "Oct 3", or "Oct 3, 2025" when it is not this year. */
-const formatSinceDate = (dateKey) => {
+const formatSinceDate = (dateKey: string) => {
   const full = formatDate(dateKey);
   return dateKey.slice(0, 4) === String(new Date().getFullYear())
     ? full.replace(/,\s*\d{4}$/, '')
@@ -210,7 +256,13 @@ const formatSinceDate = (dateKey) => {
  * lines tight (a small gap, not spread across the full block), so it reads as
  * one compact block at any text size (both scale with Text size).
  */
-const LedgerHeadline = ({ value, singular }) => (
+const LedgerHeadline = ({
+  value,
+  singular,
+}: {
+  value: string;
+  singular: boolean;
+}) => (
   <span
     data-testid="day-ledger-headline"
     className="flex items-stretch justify-end gap-1.5"
@@ -228,7 +280,11 @@ const LedgerHeadline = ({ value, singular }) => (
   </span>
 );
 
-const BALANCE_BREAKDOWN_ORDER = [
+const BALANCE_BREAKDOWN_ORDER: {
+  kind: BalanceKind;
+  key: 'deficitDays' | 'surplusDays' | 'maintenanceDays';
+  shortLabel: string;
+}[] = [
   { kind: 'deficit', key: 'deficitDays', shortLabel: 'deficit' },
   { kind: 'surplus', key: 'surplusDays', shortLabel: 'surplus' },
   { kind: 'maintenance', key: 'maintenanceDays', shortLabel: 'maint' },
@@ -251,7 +307,7 @@ const DayLedgerCard = memo(function DayLedgerCard({
   tolerance,
   onOpen,
   onOpenDayDetail,
-}) {
+}: DayLedgerCardProps) {
   const units = useUnits();
   const { isSeen: hintSeen, markSeen: markHintSeen } = useCardHint(
     CARD_HINT_KEYS.LOGBOOK_DAILY_LEDGER
@@ -298,7 +354,7 @@ const DayLedgerCard = memo(function DayLedgerCard({
     ? `Tracking since ${formatSinceDate(firstLoggedDate)}`
     : 'Browse your day-by-day energy history';
 
-  const renderAverageMetric = (label, value) => {
+  const renderAverageMetric = (label: string, value: number | null) => {
     const meta =
       value !== null
         ? DAY_LEDGER_BALANCE_META[getDailyBalanceKind(value)]
@@ -330,17 +386,17 @@ const DayLedgerCard = memo(function DayLedgerCard({
     : 0;
 
   const renderYesterdayVerdict = () => {
-    if (!yesterdayPreview.hasLoggedFood) {
+    if (!yesterdayPreview!.hasLoggedFood) {
       return (
         <span className="text-[11px] font-medium text-muted">
           No food logged
         </span>
       );
     }
-    if (yesterdayPreview.targetDeviation === null) {
+    if (yesterdayPreview!.targetDeviation === null) {
       return <span className="text-[11px] text-muted">No target recorded</span>;
     }
-    if (isDayOnTarget(yesterdayPreview.targetDeviation, tolerance)) {
+    if (isDayOnTarget(yesterdayPreview!.targetDeviation, tolerance)) {
       return (
         <span className="text-[11px] font-semibold text-accent-green">
           On target
@@ -349,7 +405,8 @@ const DayLedgerCard = memo(function DayLedgerCard({
     }
     return (
       <span className="text-[11px] font-semibold text-accent-orange">
-        {formatSignedBalance(yesterdayPreview.targetDeviation, units)} vs target
+        {formatSignedBalance(yesterdayPreview!.targetDeviation, units)} vs
+        target
       </span>
     );
   };
@@ -483,7 +540,7 @@ const DayLedgerCard = memo(function DayLedgerCard({
           {yesterdayPreview ? (
             <button
               type="button"
-              onClick={() => onOpenDayDetail?.(yesterdayPreview.date)}
+              onClick={() => onOpenDayDetail?.(yesterdayPreview.date!)}
               aria-label={`Yesterday, ${yesterdayShortDate}. TDEE ${units.energy.value(yesterdayPreview.tdee)} ${units.energy.unit}. Open ledger`}
               className="w-full text-left rounded-xl transition-all group pressable-card focus-ring"
             >
@@ -618,7 +675,7 @@ const LogbookBody = memo(function LogbookBody({
   onPhaseClick,
   onOpenDayLedger,
   onOpenDayDetail,
-}) {
+}: LogbookBodyProps) {
   const store = useEnergyMapStore(
     (state) => ({
       phases: state.phases ?? [],
@@ -751,7 +808,7 @@ export const LogbookScreen = memo(function LogbookScreen({
   onPhaseClick,
   onOpenDayLedger,
   onOpenDayDetail,
-}) {
+}: LogbookScreenProps) {
   const showDetail = Boolean(activePhaseId != null && detailContent);
 
   return (

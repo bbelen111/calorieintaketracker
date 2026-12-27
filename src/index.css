@@ -239,7 +239,7 @@
     color-scheme: dark;
 
     /* Display scale (Settings -> Appearance). `--font-scale` / `--density` are
-       published on <html> by App.jsx from the persisted `fontScale` / `uiDensity`
+       published on <html> by App.tsx from the persisted `fontScale` / `uiDensity`
        (constants/appearance/uiScale.ts); these are the defaults.
 
        Tailwind v4 derives every numeric spacing/size utility (p-4, gap-2, h-10,
@@ -1219,7 +1219,7 @@
     }
   }
 
-  /* Theme change cross-fade (View Transition API; see App.jsx). Unsupported
+  /* Theme change cross-fade (View Transition API; see App.tsx). Unsupported
      engines simply switch instantly. */
   ::view-transition-old(root),
   ::view-transition-new(root) {
@@ -2485,7 +2485,7 @@
 
   /*
     Motion modes (Settings -> Appearance -> Animations). `<html data-motion>` is the
-    resolved mode - set by main.jsx at startup and by App.jsx from the saved
+    resolved mode - set by main.tsx at startup and by App.tsx from the saved
     preference (constants/appearance/motion.ts). Replaces the old device-only
     `@media (prefers-reduced-motion)` block: `system` now resolves from that same
     media query in JS, so a device that asks for reduced motion still gets it, but a

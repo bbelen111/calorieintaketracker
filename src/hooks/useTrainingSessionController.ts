@@ -38,7 +38,7 @@ type NextTrainingDraft =
 
 interface TrainingFormState {
   draft: TrainingDraft;
-  mode: string;
+  mode: 'session' | 'favourite';
   editingId: EntityId | null;
 }
 

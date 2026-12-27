@@ -66,7 +66,7 @@ export const StatusBarMock = {
 
 export const KeyboardMock = {
   setStyle: vi.fn(async () => {}),
-  // Called from `main.jsx` inside `if (isIOS())`; the resize mode itself lives in
+  // Called from `main.tsx` inside `if (isIOS())`; the resize mode itself lives in
   // capacitor.config.json and these only keep a long-lived session honest.
   setResizeMode: vi.fn(async () => {}),
   setScroll: vi.fn(async () => {}),

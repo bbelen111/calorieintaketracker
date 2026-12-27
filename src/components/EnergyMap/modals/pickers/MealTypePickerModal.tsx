@@ -13,6 +13,8 @@ import type { ModalBaseProps } from '../../../../types/ui.ts';
 interface MealTypePickerModalProps extends ModalBaseProps {
   onSelect?: (mealTypeId: string) => void;
   mealTypeItemCounts?: Record<string, number>;
+  /** Passed by the caller, not read. */
+  selectedMealType?: string;
 }
 
 // Also consumed by Settings -> Food & Macros so the two surfaces share one list.

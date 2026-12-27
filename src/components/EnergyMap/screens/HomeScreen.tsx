@@ -48,6 +48,101 @@ import {
   clampCustomTdeeModifierPercent,
   formatCustomTdeeModifierPercent,
 } from '../../../utils/calculations/customTdeeModifier';
+import type { ComponentProps, MouseEvent, ReactNode } from 'react';
+import type { LucideIcon } from 'lucide-react';
+import type { BodyFatEntry, WeightEntry } from '../../../types/measurements.ts';
+import type { GoalKey } from '../../../types/phases.ts';
+import type { DateKey } from '../../../types/primitives.ts';
+import type {
+  CardioSession,
+  CardioTypeCatalog,
+  TrainingSession,
+  TrainingTypeCatalog,
+} from '../../../types/sessions.ts';
+import type { UserData } from '../../../types/userData.ts';
+import type { UnitFormatter } from '../../../utils/units/unitFormatter.ts';
+
+type GoalCardProps = ComponentProps<typeof GoalPlanCard>;
+type ActivityHub = 'steps' | 'workout' | 'cardio';
+type SegmentMode = 'full' | 'values' | 'icons';
+
+interface ActivityBurnHeaderProps {
+  /** `null` without a TDEE to compare with. */
+  burnPercent: number | null;
+  todayTdee: number;
+  customTdeeModifierPercent: number;
+  totalEpoc: number;
+  activeBurnTotal: number;
+  energyUnit: string;
+  formatEnergyValue: UnitFormatter['energy']['value'];
+  onOpenTodayBreakdown?: (event: MouseEvent<HTMLButtonElement>) => void;
+}
+
+interface BurnSegment {
+  key: string;
+  label: string;
+  kcal: number;
+  exact: number;
+  colorClass: string;
+  textClass: string;
+  hoverBgClass: string | null;
+  /** `null` for NEAT, which opens its own editor instead of a hub. */
+  hub: ActivityHub | null;
+  ariaLabel: string;
+  icon: LucideIcon;
+}
+
+interface BurnSegmentItem extends BurnSegment {
+  isNeat: boolean;
+  isClickable: boolean;
+  accentTextClass: string;
+  valueText: ReactNode;
+}
+
+interface ActivityBurnSegmentsProps {
+  segments: BurnSegmentItem[];
+  onOpenDailyActivityOverride?: () => void;
+  onOpenActivityHub?: (hub: ActivityHub) => void;
+}
+
+interface HomeScreenProps
+  extends
+    Pick<
+      GoalCardProps,
+      | 'selectedGoal'
+      | 'isGoalLocked'
+      | 'onGoalClick'
+      | 'onOpenGoalInfo'
+      | 'onOpenActivePhase'
+      | 'onStartPhase'
+      | 'onDismissPhasePrompt'
+    >,
+    Pick<
+      ActivityBurnSegmentsProps,
+      'onOpenDailyActivityOverride' | 'onOpenActivityHub'
+    > {
+  userData?: UserData;
+  goals?: typeof baseGoals;
+  bodyFatTrackingEnabled?: boolean;
+  onTrainingDayClick?: () => void;
+  trainingCalories?: number;
+  trainingSessions?: TrainingSession[];
+  trainingTypes?: TrainingTypeCatalog;
+  cardioTypes?: CardioTypeCatalog;
+  onAddCardioClick?: () => void;
+  cardioSessions?: CardioSession[];
+  calculateCardioCalories: (session: CardioSession) => number;
+  totalCardioBurn?: number;
+  weightEntries?: WeightEntry[];
+  bodyFatEntries?: BodyFatEntry[];
+  onOpenTodayBreakdown?: () => void;
+  onOpenGoalBreakdown?: () => void;
+  onOpenCalorieMap?: () => void;
+  calorieTarget?: GoalCardProps['calorieTarget'];
+  calorieTargetCalories?: number | null;
+  /** What tapping each hero metric opens, by metric key. */
+  heroActionOpeners?: Record<string, () => void>;
+}
 
 const BURN_HEADER_MODES = ['full', 'short'];
 
@@ -66,7 +161,7 @@ const ActivityBurnHeader = ({
   energyUnit,
   formatEnergyValue,
   onOpenTodayBreakdown,
-}) => {
+}: ActivityBurnHeaderProps) => {
   const totalText = formatEnergyValue(activeBurnTotal);
   const tdeeText = formatEnergyValue(todayTdee);
   const epocText = totalEpoc > 0 ? formatEnergyValue(totalEpoc) : '';
@@ -84,7 +179,7 @@ const ActivityBurnHeader = ({
   const epocMode =
     totalEpoc > 0 ? (BURN_HEADER_MODES[firstFit] ?? 'short') : 'off';
 
-  const renderRow = (mode, interactive) => {
+  const renderRow = (mode: string, interactive: boolean) => {
     const pillClass = `inline-flex shrink-0 items-center gap-0.5 rounded-full border border-accent-blue/20 bg-accent-blue/10 px-1.5 py-0.5 text-[10px] font-medium leading-tight text-accent-blue tabular-nums ${
       interactive
         ? 'transition-all pressable-inline focus-ring md:hover:bg-accent-blue/20'
@@ -178,8 +273,8 @@ const ActivityBurnHeader = ({
   );
 };
 
-const BURN_SEGMENT_MODES = ['full', 'values', 'icons'];
-const BURN_SEGMENT_CANDIDATES = ['full', 'values'];
+const BURN_SEGMENT_MODES: SegmentMode[] = ['full', 'values', 'icons'];
+const BURN_SEGMENT_CANDIDATES: SegmentMode[] = ['full', 'values'];
 
 /**
  * Single-line activity burn legend that progressively sheds labels, then
@@ -191,7 +286,7 @@ const ActivityBurnSegments = ({
   segments,
   onOpenDailyActivityOverride,
   onOpenActivityHub,
-}) => {
+}: ActivityBurnSegmentsProps) => {
   const measureKey = segments
     .map(
       (segment) =>
@@ -206,7 +301,11 @@ const ActivityBurnSegments = ({
 
   const activeMode = BURN_SEGMENT_MODES[firstFit] ?? 'icons';
 
-  const renderItem = (segment, mode, interactive) => {
+  const renderItem = (
+    segment: BurnSegmentItem,
+    mode: SegmentMode,
+    interactive: boolean
+  ) => {
     const SegIcon = segment.icon;
     const showIcon = mode === 'icons';
     const showValue = mode !== 'icons';
@@ -258,7 +357,7 @@ const ActivityBurnSegments = ({
           onClick={
             segment.isNeat
               ? onOpenDailyActivityOverride
-              : () => onOpenActivityHub(segment.hub)
+              : () => onOpenActivityHub!(segment.hub!)
           }
           className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-0.5 py-0.5 pressable-inline focus-ring ${segment.accentTextClass} ${segment.hoverBgClass}`}
           aria-label={segment.ariaLabel}
@@ -312,10 +411,12 @@ const ActivityBurnSegments = ({
 
 // Pure date-key validator (module scope — the component body used to rebuild
 // this closure on every render).
-const toDateKey = (value) => {
+const toDateKey = (value: unknown) => {
   if (value == null) return null;
   const normalized = String(value).trim();
-  return /^\d{4}-\d{2}-\d{2}$/.test(normalized) ? normalized : null;
+  return /^\d{4}-\d{2}-\d{2}$/.test(normalized)
+    ? (normalized as DateKey)
+    : null;
 };
 
 // Memoized: the orchestrator's local state churn (modal opens, drafts,
@@ -351,7 +452,7 @@ export const HomeScreen = memo(function HomeScreen({
   calorieTarget,
   calorieTargetCalories,
   heroActionOpeners,
-}) {
+}: HomeScreenProps) {
   const units = useUnits();
   const store = useEnergyMapStore(
     (state) => ({
@@ -407,7 +508,9 @@ export const HomeScreen = memo(function HomeScreen({
     }
     handleUserDataChange?.('homePhasePromptEnabled', false);
   }, [onDismissPhasePrompt, handleUserDataChange]);
-  const handleDismissGoalNudge = useCallback(
+  const handleDismissGoalNudge = useCallback<
+    NonNullable<GoalCardProps['onDismissGoalNudge']>
+  >(
     (kind) => {
       if (kind == null) {
         clearGoalNudgeDismissal?.();
@@ -735,7 +838,7 @@ export const HomeScreen = memo(function HomeScreen({
   const hasTodayNeatOverride =
     todayNeatOverride != null &&
     Number.isFinite(Number(todayNeatOverride?.multiplier));
-  const burnSegments = [
+  const burnSegments: BurnSegment[] = [
     {
       key: 'steps',
       label: isInjectedSteps ? 'Steps (Est.)' : 'Steps',
@@ -823,7 +926,7 @@ export const HomeScreen = memo(function HomeScreen({
   const burnPercent =
     todayTdee > 0 ? Math.round((activeBurnTotal / todayTdee) * 100) : null;
 
-  const goalConfig = resolvedGoals[selectedGoal];
+  const goalConfig = resolvedGoals[selectedGoal as GoalKey];
   const onTargetTolerance = normalizeOnTargetTolerance(
     resolvedUserData?.onTargetToleranceKcal
   );
@@ -852,7 +955,10 @@ export const HomeScreen = memo(function HomeScreen({
         onOpenDayLedger={heroActionOpeners?.streak}
         onDismissPhasePrompt={handleDismissPhasePrompt}
         showPhasePrompt={resolvedUserData?.homePhasePromptEnabled !== false}
-        dismissedGoalNudge={resolvedUserData?.dismissedGoalNudge ?? null}
+        dismissedGoalNudge={
+          (resolvedUserData?.dismissedGoalNudge ??
+            null) as GoalCardProps['dismissedGoalNudge']
+        }
         onDismissGoalNudge={handleDismissGoalNudge}
         heroStyle={resolvedUserData?.homeHeroStyle}
         heroActionPill={

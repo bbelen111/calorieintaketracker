@@ -18,7 +18,8 @@ import type { DayType } from '../../../../types/primitives.ts';
 import type { PickerModalBaseProps } from '../../../../types/ui.ts';
 
 interface DailyActivityCustomModalProps extends PickerModalBaseProps {
-  dayType: DayType;
+  /** `null` until a day type is opened; nothing is shown without one. */
+  dayType: DayType | null;
   value: number;
   onSave?: (percent: number) => void;
 }

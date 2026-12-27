@@ -6,7 +6,7 @@
 
 ### Modal Inventory & Subfolders
 
-- **Top-level `useAnimatedModal()` instances** live in `EnergyMapCalculator.jsx` (top-level orchestrator)
+- **Top-level `useAnimatedModal()` instances** live in `EnergyMapCalculator.tsx` (top-level orchestrator)
 - **Child-level modal instances** live inside modal, common, and screen components (e.g., delete confirmations, sub-pickers including `StepRangesModal`'s wheel picker, the workout import list, the recipe ingredient picker + its portion sheet, and `MacroPickerModal`'s `MacroInfoModal`)
 - **Modal components** are organised into 6 subfolders inside `src/components/EnergyMap/modals/`, plus section modules (`HomeLayoutSettingsSection`, `NavigationSettingsSection`, `NotificationsSettingsSection`, `UnitsSettingsSection`, `SettingsReveal`, `forms/RecipeIngredientsSection`), shared calendar helper modules (`CalendarSummaryTile`, `calendarTrackerMode`, `calendarLedgerMode`), `pickers/MacroPresetSelect`, and supporting panel components under `fullscreen/panels/`:
   - `fullscreen/` — WeightTrackerModal, BodyFatTrackerModal, StepTrackerModal, **CalorieMapModal**, **CalorieStatsTrackerModal**, SettingsModal, **NotificationsModal**, FoodSearchModal, AdaptiveThermogenesisModal, RollingEnergyBalanceModal, **HeartRateTrackerModal**, **LiveHeartRateSessionModal**, **RecipeIngredientPickerModal** (the recipe builder's "Add ingredient" page: a child of `AddCustomFoodModal`, lazy-loaded, same fullscreen chrome as Food Search)
@@ -53,7 +53,7 @@ const myModal = useAnimatedModal(
    - `lists/` — browseable/selectable lists of items
    - `common/` — shared utility modals reused across many features (e.g. confirm dialogs)
 
-2. Create `modals/<subfolder>/MyNewModal.jsx` — note `ModalShell` is now two levels up:
+2. Create `modals/<subfolder>/MyNewModal.tsx` — note `ModalShell` is now two levels up:
 
 ```jsx
 import { ModalShell } from '../../common/ModalShell';
@@ -89,7 +89,7 @@ export const MyNewModal = ({
 );
 ```
 
-3. In `EnergyMapCalculator.jsx`:
+3. In `EnergyMapCalculator.tsx`:
 
 ```jsx
 import { MyNewModal } from './modals/<subfolder>/MyNewModal';
@@ -126,9 +126,9 @@ Additional implementation details to preserve:
 The keyboard is handled by the platform and CSS — never by JS height writes:
 
 - **Android resizes the window** (`android/app/src/main/AndroidManifest.xml` → `android:windowSoftInputMode="adjustResize"`, never `adjustPan`). The layout viewport therefore _is_ the visible band, so `fixed inset-0` overlays, `dvh`, `h-screen` and `ModalShell`'s `items-center p-4` centering all agree with the keyboard on their own. `adjustPan` slid the whole window up instead, which clipped a modal's header behind the status bar, exposed an undimmed band of the app between the modal and the keyboard and dragged the floating tab bar up into that band.
-- **iOS deliberately does not resize** (`plugins.Keyboard.resize: "none"` with `autoBackdropColor: "dom"` and `ios.contentInset: "never"` in `capacitor.config.json`; the iOS-only `setResizeMode`/`setScroll` calls are gated behind `isIOS()` in `main.jsx`). The keyboard overlays a full-height WebView, so the covered height arrives as `--keyboard-inset` — the mechanism every keyboard-aware surface on iOS uses. Note `setScroll({ isDisabled: true })` also disables the WKWebView root scroll view (its delegate pins the content offset to zero), so nothing on iOS may depend on root scrolling.
+- **iOS deliberately does not resize** (`plugins.Keyboard.resize: "none"` with `autoBackdropColor: "dom"` and `ios.contentInset: "never"` in `capacitor.config.json`; the iOS-only `setResizeMode`/`setScroll` calls are gated behind `isIOS()` in `main.tsx`). The keyboard overlays a full-height WebView, so the covered height arrives as `--keyboard-inset` — the mechanism every keyboard-aware surface on iOS uses. Note `setScroll({ isDisabled: true })` also disables the WKWebView root scroll view (its delegate pins the content offset to zero), so nothing on iOS may depend on root scrolling.
 - **`ModalShell` writes no inline `height`.** A previous effect locked the overlay/content to a measured `visualViewport` height behind a `120–420px` "keyboard delta" heuristic: a shorter keyboard left the overlay taller than the visible band (modal clipped behind the keyboard, action row unreachable) and a taller one was misread as a layout change and shrank the overlay, so the backdrop stopped covering the screen (app content showing through below the modal). `allowKeyboardViewportResize`, `KEYBOARD_RESIZE_MIN_DELTA` / `KEYBOARD_RESIZE_MAX_DELTA` and `VIEWPORT_WIDTH_LAYOUT_DELTA` are gone — do not reintroduce viewport-delta heuristics.
-- **`hooks/useKeyboardVisible.ts` is the single keyboard signal** (module-scoped singleton; `Keyboard.addListener('keyboardDidShow' | 'keyboardDidHide')` plus the `visualViewport` shrink, resolved by the pure `utils/visuals/keyboardInset.ts`). It publishes `--keyboard-inset` (px) on `:root` and returns `{ isKeyboardVisible, keyboardInset }`; `App.jsx` mounts it once as the publisher, `ScreenTabs` consumes the flag, and `ModalShell` + `.keyboard-bottom-inset` consume the variable (a second consumer costs nothing).
+- **`hooks/useKeyboardVisible.ts` is the single keyboard signal** (module-scoped singleton; `Keyboard.addListener('keyboardDidShow' | 'keyboardDidHide')` plus the `visualViewport` shrink, resolved by the pure `utils/visuals/keyboardInset.ts`). It publishes `--keyboard-inset` (px) on `:root` and returns `{ isKeyboardVisible, keyboardInset }`; `App.tsx` mounts it once as the publisher, `ScreenTabs` consumes the flag, and `ModalShell` + `.keyboard-bottom-inset` consume the variable (a second consumer costs nothing).
 - **The rule is ordering-proof:** a visual viewport that shrank below the layout viewport means the keyboard _overlays_ the page (the iOS shape) → that shrink is the inset; a reported keyboard while the visual viewport still fills the layout viewport means the platform already removed the keyboard area from the layout viewport (Android `adjustResize`) → inset `0`, because padding for the keyboard height again is the phantom gap above the keyboard. A zoomed visual viewport (`scale > MAX_UNZOOMED_SCALE`) is never read as a keyboard.
 - **Centered modals shrink their band, never their `height`:** `ModalShell` applies `padding-bottom: max(1rem, var(--keyboard-inset, 0px))` to the centering wrapper and `max-height: min(90dvh, calc(100dvh - var(--keyboard-inset, 0px) - 2rem))` to the content, so where the keyboard overlays (iOS) the modal re-centers above it and scrolls internally instead of overflowing the band (which clipped its top and hid its action row). Both reduce to the resting `p-4` gutter / `90dvh` cap on Android, and the fullscreen modals opt out (they own their own `fixed inset-0 h-screen` layout).
 - **Keyboard changes are animated, not re-engineered.** The layout contract above is unchanged (platform + CSS own it); the _consequence_ of a keyboard change is smoothed so a centred modal glides instead of snapping. **Android** (window resize): `hooks/useKeyboardGlide.ts`, called from `ModalShell` for centred modals, FLIPs the sheet inside the `resize` event (before paint) from where it was to where it is - `translate: 0 <delta> -> 0 0` over `KEYBOARD_GLIDE_MS` (280ms) with `KEYBOARD_GLIDE_EASING`. It animates the individual `translate` property, **not** `transform`, because the sheet's entrance animation holds `transform` with a forwards fill; it measures with `offsetTop` (layout position, transform-proof); it only reacts to a keyboard-sized change (height >= 60px, width unchanged - a rotation is ignored); and a second resize mid-glide continues from the in-flight position. **iOS** (`--keyboard-inset`): `ModalShell` transitions the centring wrapper's `padding-bottom` and the sheet's `max-height` with the same duration/curve, and `.keyboard-bottom-inset` transitions `padding-bottom` for the fullscreen modals' bottom chrome. Both honour the Animations preference (reduced/off: no glide, no transitions). Do not move the keyboard handling into JS height writes to "animate" it, and keep the duration/curve in sync across the three places. **Known limit:** on Android a _fullscreen_ modal's content is `fixed inset-0` and re-lays out with the window in one frame; only centred modals glide there.
@@ -141,7 +141,7 @@ The keyboard is handled by the platform and CSS — never by JS height writes:
 Temp state for modal forms lives in `EnergyMapCalculator`, **not** in the modal component:
 
 ```jsx
-// In EnergyMapCalculator.jsx
+// In EnergyMapCalculator.tsx
 const [tempDraft, setTempDraft] = useState(null);
 
 // Reset temp state on close — delay matches animation duration

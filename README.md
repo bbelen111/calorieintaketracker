@@ -204,8 +204,8 @@ $$
 ### Store + Orchestrator Pattern
 
 ```
-App.jsx (theme + backdrop management, store hydration gate)
-  └─ EnergyMapCalculator.jsx (orchestrator, ~6,741 lines)
+App.tsx (theme + backdrop management, store hydration gate)
+  └─ EnergyMapCalculator.tsx (orchestrator)
       ├─ 5-screen carousel (`useSwipeableScreens`)
       │   ├─ LogbookScreen
       │   ├─ TrackerScreen
@@ -266,7 +266,7 @@ The store's canonical fields (computed via `deriveState`) are:
 ```
 src/
 ├─ components/EnergyMap/
-│   ├─ EnergyMapCalculator.jsx    # Main orchestrator
+│   ├─ EnergyMapCalculator.tsx    # Main orchestrator
 │   ├─ modals/                     # 75 modal components (6 subfolders) + 6 section modules + 3 calendar helper modules + 8 panel helpers
 │   │   ├─ fullscreen/             # WeightTracker, BodyFatTracker, StepTracker, CalorieMap, CalorieStats, Settings,
 │   │   │                          #   FoodSearch, Notifications, AdaptiveThermogenesis, RollingEnergyBalance, ...
@@ -570,8 +570,8 @@ What actually differs, and where each difference is owned:
 | Status bar | WebView **inset** below an opaque bar painted with the theme colour | WebView **overlays** the bar; the app's own vignette plus `env(safe-area-inset-*)` insets do the work | `utils/theme.ts` |
 | Navigation-bar theming | transparent + theme colour | not applicable | `utils/theme.ts` |
 | Keyboard style | not applicable | `Keyboard.setStyle` is an iOS-only API | `utils/theme.ts` |
-| Keyboard resize/scroll | handled natively | `setResizeMode` / `setScroll` are iOS-only APIs | `main.jsx` |
-| Context-menu suppression | suppresses the broken WebView menu | **not** applied — it would remove the long-press callout/copy-paste in inputs | `main.jsx` |
+| Keyboard resize/scroll | handled natively | `setResizeMode` / `setScroll` are iOS-only APIs | `main.tsx` |
+| Context-menu suppression | suppresses the broken WebView menu | **not** applied — it would remove the long-press callout/copy-paste in inputs | `main.tsx` |
 | Hardware back button | modal → Home → double-press to exit | the `backButton` event does not exist; nothing is registered | `hooks/useHardwareBackButton.ts` |
 | Step sync | Health Connect (read; write scope only for the debug test helper) | HealthKit (read-only) | `hooks/useHealthConnect.ts` |
 | File export | Full export → public Documents folder (or share sheet); phase export → share sheet | Share sheet only | `services/fileShare.ts` |
@@ -823,7 +823,7 @@ Target/goal phase planning helpers are centralized in `utils/calculations/phaseT
 
 Theme keys, CSS classes and native colors are defined together in `SettingsModal` (`THEME_OPTIONS`), `utils/theme.ts` (`THEME_CONFIG` / `NATIVE_THEME_RGB` / `getThemeClass`) and `index.css` (`.theme-*` blocks).
 
-**Screen background** is a separate preference (`userData.backdropStyle`, Settings → Appearance → Background): **Spotlight** (default — a primary zenith halo over a dissolving dot matrix), **Gradient** (the original diagonal slate wash) or **Plain** (flat theme background). `App.jsx` publishes it as `data-backdrop` on `<html>`; all three variants resolve from the active theme's tokens, so adding a theme does not require new backdrop artwork.
+**Screen background** is a separate preference (`userData.backdropStyle`, Settings → Appearance → Background): **Spotlight** (default — a primary zenith halo over a dissolving dot matrix), **Gradient** (the original diagonal slate wash) or **Plain** (flat theme background). `App.tsx` publishes it as `data-backdrop` on `<html>`; all three variants resolve from the active theme's tokens, so adding a theme does not require new backdrop artwork.
 
 ### Semantic Tokens
 

@@ -12,7 +12,8 @@ interface DateInputProps {
   min?: string | null;
   max?: string | null;
   placeholder?: string;
-  markedDates?: Set<string> | null;
+  /** Days that already have an entry; a Map also gives each one a label. */
+  markedDates?: Set<string> | Map<string, string> | null;
   markedLegendLabel?: string;
 }
 

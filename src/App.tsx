@@ -53,7 +53,7 @@ const App = () => {
   useEffect(() => {
     if (!DEV_TOOLS_ENABLED) return undefined;
     let cancelled = false;
-    let cleanup = null;
+    let cleanup: (() => void) | null = null;
     import('./dev/runtime')
       .then((module) => {
         if (cancelled) return;
@@ -72,35 +72,38 @@ const App = () => {
   // picking a theme in Settings) cross-fades - the initial paint never does.
   const hasAppliedThemeRef = useRef(false);
 
-  const applyTheme = useCallback((themeValue, { animate = false } = {}) => {
-    const swapThemeClass = () => {
-      // Remove all theme classes first
-      document.body.classList.remove(...THEME_CLASSES);
+  const applyTheme = useCallback(
+    (themeValue: string, { animate = false } = {}) => {
+      const swapThemeClass = () => {
+        // Remove all theme classes first
+        document.body.classList.remove(...THEME_CLASSES);
 
-      // Get the appropriate class for the theme (resolves 'auto' to system preference)
-      const themeClass = getThemeClass(themeValue);
-      if (themeClass) {
-        document.body.classList.add(themeClass);
+        // Get the appropriate class for the theme (resolves 'auto' to system preference)
+        const themeClass = getThemeClass(themeValue);
+        if (themeClass) {
+          document.body.classList.add(themeClass);
+        }
+      };
+
+      // Cross-fade the whole page between palettes where the View Transition API
+      // exists; everywhere else (and under reduced motion) it is the same instant
+      // class swap as before. The swap itself is synchronous either way.
+      const canCrossFade =
+        animate &&
+        typeof document.startViewTransition === 'function' &&
+        !prefersReducedMotion();
+
+      if (canCrossFade) {
+        document.startViewTransition(swapThemeClass);
+      } else {
+        swapThemeClass();
       }
-    };
 
-    // Cross-fade the whole page between palettes where the View Transition API
-    // exists; everywhere else (and under reduced motion) it is the same instant
-    // class swap as before. The swap itself is synchronous either way.
-    const canCrossFade =
-      animate &&
-      typeof document.startViewTransition === 'function' &&
-      !prefersReducedMotion();
-
-    if (canCrossFade) {
-      document.startViewTransition(swapThemeClass);
-    } else {
-      swapThemeClass();
-    }
-
-    // Apply native platform theme (status bar, nav bar, keyboard)
-    applyNativeTheme(themeValue);
-  }, []);
+      // Apply native platform theme (status bar, nav bar, keyboard)
+      applyNativeTheme(themeValue);
+    },
+    []
+  );
 
   // Text size + density are plain CSS variables on <html>, consumed by index.css;
   // no re-render of the tree is involved when they change.

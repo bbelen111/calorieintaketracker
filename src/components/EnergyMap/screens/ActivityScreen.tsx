@@ -28,6 +28,78 @@ import { ActivityHeaderActions } from '../common/ActivityHeaderActions';
 import { ActivityHubTitle } from '../common/ActivityHubTitle';
 import { TabDrillContainer } from '../common/TabDrillContainer';
 import { getSessionActiveMinutes } from '../../../utils/sessions/sessionTiming';
+import type { ComponentProps, KeyboardEvent, ReactNode } from 'react';
+import type {
+  CardioSession,
+  CardioTypeCatalog,
+  Session,
+  TrainingSession,
+  TrainingTypeCatalog,
+} from '../../../types/sessions.ts';
+import type { DateKey } from '../../../types/primitives.ts';
+import type { ActivityHeroKey, UserData } from '../../../types/userData.ts';
+
+interface WeekSummary {
+  days: {
+    dateKey: DateKey;
+    isToday: boolean;
+    count: number;
+    minutes: number;
+  }[];
+  sessionCount: number;
+  totalMinutes: number;
+}
+
+interface LatestSession {
+  label: string;
+  dateKey: DateKey | null;
+  relativeDate: string;
+}
+
+interface WeeklyStripProps {
+  weekSummary: WeekSummary;
+  latestContext: LatestSession | null;
+  accent: 'red' | 'blue';
+}
+
+interface ActivityHeroListProps extends Pick<
+  ComponentProps<typeof LiveStepsCard>,
+  | 'liveStepData'
+  | 'healthConnectStatus'
+  | 'healthConnectLoading'
+  | 'healthConnectError'
+  | 'onConnectHealth'
+  | 'onRefreshSteps'
+  | 'onOpenBreakdown'
+  | 'onOpenStepTracker'
+  | 'stepGoal'
+> {
+  userData?: UserData;
+  isLiveStepsTarget?: boolean;
+  onOpenStepsHub?: () => void;
+  onOpenWorkoutHub?: () => void;
+  onOpenCardioHub?: () => void;
+  onAddTrainingSession?: () => void;
+  onAddCardioSession?: () => void;
+  onOpenActivityCalendar?: () => void;
+  trainingCalories?: number;
+  trainingSessions?: TrainingSession[];
+  trainingTypes?: TrainingTypeCatalog;
+  cardioTypes?: CardioTypeCatalog;
+  cardioSessions?: CardioSession[];
+  calculateCardioCalories?: (session: CardioSession) => number;
+  totalCardioBurn?: number;
+}
+
+interface ActivityScreenProps extends ActivityHeroListProps {
+  /** The hub open inside the tab, and what it shows. */
+  activeHub?: ComponentProps<typeof ActivityHubTitle>['activeHub'];
+  hubContent?: ReactNode;
+  onBack?: () => void;
+  onOpenActivitySettings?: () => void;
+  /** Passed by the caller, not read. */
+  onOpenCalorieMap?: () => void;
+}
 
 const RELATIVE_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
   month: 'short',
@@ -35,13 +107,18 @@ const RELATIVE_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
 });
 
-const toDateKey = (value) => {
+const toDateKey = (value: unknown) => {
   if (value == null) return null;
   const normalized = String(value).trim();
-  return /^\d{4}-\d{2}-\d{2}$/.test(normalized) ? normalized : null;
+  return /^\d{4}-\d{2}-\d{2}$/.test(normalized)
+    ? (normalized as DateKey)
+    : null;
 };
 
-const formatRelativeSessionDate = (dateKey, todayDateKey) => {
+const formatRelativeSessionDate = (
+  dateKey: DateKey | null,
+  todayDateKey: DateKey
+) => {
   const diff = getDateKeyDayDifference(dateKey, todayDateKey);
   if (diff === 0) return 'Today';
   if (diff === 1) return 'Yesterday';
@@ -51,19 +128,24 @@ const formatRelativeSessionDate = (dateKey, todayDateKey) => {
   return RELATIVE_DATE_FORMATTER.format(date);
 };
 
-const buildSessionWeeklyContext = ({
+const buildSessionWeeklyContext = <Item extends Session>({
   sessions,
   windowDateKeys,
   todayDateKey,
   getLabel,
+}: {
+  sessions: Item[];
+  windowDateKeys: DateKey[];
+  todayDateKey: DateKey;
+  getLabel: (session: Item) => string;
 }) => {
   const byDate = new Map(
     windowDateKeys.map((dateKey) => [dateKey, { count: 0, minutes: 0 }])
   );
   let sessionCount = 0;
   let totalMinutes = 0;
-  let latestSession = null;
-  let latestDateKey = null;
+  let latestSession: Item | null = null;
+  let latestDateKey: DateKey | null = null;
 
   for (const session of sessions) {
     const dateKey = toDateKey(session?.date);
@@ -72,7 +154,7 @@ const buildSessionWeeklyContext = ({
       latestSession = session;
     }
     if (!dateKey || !byDate.has(dateKey)) continue;
-    const bucket = byDate.get(dateKey);
+    const bucket = byDate.get(dateKey)!;
     const minutes = getSessionActiveMinutes(session);
     bucket.count += 1;
     bucket.minutes += minutes;
@@ -108,7 +190,11 @@ const buildSessionWeeklyContext = ({
   };
 };
 
-const ActivitySessionWeeklyStrip = ({ weekSummary, latestContext, accent }) => {
+const ActivitySessionWeeklyStrip = ({
+  weekSummary,
+  latestContext,
+  accent,
+}: WeeklyStripProps) => {
   const activePillClass = accent === 'red' ? 'bg-accent-red' : 'bg-accent-blue';
 
   let rightCaption = '0 this week';
@@ -179,7 +265,7 @@ const ActivityHeroList = memo(function ActivityHeroList({
   calculateCardioCalories,
   totalCardioBurn,
   stepGoal,
-}) {
+}: ActivityHeroListProps) {
   const units = useUnits();
   const store = useEnergyMapStore(
     (state) => ({
@@ -459,7 +545,7 @@ const ActivityHeroList = memo(function ActivityHeroList({
     [resolvedUserData?.activityHeroOrder]
   );
 
-  const handleCardKeyDown = (event, action) => {
+  const handleCardKeyDown = (event: KeyboardEvent, action: () => void) => {
     if (event.target !== event.currentTarget) {
       return;
     }
@@ -469,7 +555,7 @@ const ActivityHeroList = memo(function ActivityHeroList({
     }
   };
 
-  const renderHero = (heroKey) => {
+  const renderHero = (heroKey: ActivityHeroKey) => {
     switch (heroKey) {
       case ACTIVITY_HERO_KEYS.STEPS:
         return (
@@ -822,7 +908,7 @@ export const ActivityScreen = memo(function ActivityScreen({
   calculateCardioCalories,
   totalCardioBurn,
   stepGoal,
-}) {
+}: ActivityScreenProps) {
   const showHub = Boolean(activeHub && hubContent);
 
   return (

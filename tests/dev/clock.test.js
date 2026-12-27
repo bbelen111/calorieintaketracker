@@ -105,7 +105,7 @@ test('network service detection maps app API URLs and ignores others', () => {
     detectDevApiService('https://example.com/api/push/register'),
     'push'
   );
-  assert.equal(detectDevApiService('/src/main.jsx'), null);
+  assert.equal(detectDevApiService('/src/main.tsx'), null);
   assert.equal(detectDevApiService('https://fonts.googleapis.com/css'), null);
   assert.equal(
     detectDevApiService('/node_modules/.vite/deps/api/foods.js'),

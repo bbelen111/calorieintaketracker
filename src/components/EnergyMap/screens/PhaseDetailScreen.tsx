@@ -20,6 +20,40 @@ import {
 import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
 import { isHeartRateTrackingEnabled } from '../../../constants/health/heartRate';
+import type { NutritionTotals } from '../../../utils/phases/phases.ts';
+import type { WeightEntry } from '../../../types/measurements.ts';
+import type { NutritionData } from '../../../types/food.ts';
+import type {
+  GoalKey,
+  PhaseDailyLog,
+  PhaseView,
+} from '../../../types/phases.ts';
+import type { DateKey } from '../../../types/primitives.ts';
+
+type CalendarData = ReturnType<typeof getPhaseCalendarData>;
+
+interface CalendarHeatmapProps {
+  calendarData: CalendarData;
+  onDateClick: (date: DateKey, log: CalendarData[number]['log']) => void;
+}
+
+interface DailyLogCardProps {
+  log: PhaseDailyLog;
+  nutritionTotals: NutritionTotals;
+  onEdit: (log: PhaseDailyLog) => void;
+}
+
+interface PhaseDetailScreenProps {
+  phase: PhaseView;
+  weightEntries?: WeightEntry[];
+  nutritionData?: NutritionData;
+  onAddLog: (date?: DateKey) => void;
+  onEditLog: (log: PhaseDailyLog) => void;
+  /** Passed by the caller, not read: the screen has no export button. */
+  onExport?: () => void;
+  onArchive?: () => void;
+  onDelete?: () => void;
+}
 
 const LONG_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
   month: 'short',
@@ -32,13 +66,13 @@ const SHORT_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
   day: 'numeric',
 });
 
-const formatDate = (dateStr) => {
+const formatDate = (dateStr: string | null) => {
   if (!dateStr) return '';
   const date = new Date(dateStr + 'T00:00:00Z');
   return LONG_DATE_FORMATTER.format(date);
 };
 
-const formatDateShort = (dateStr) => {
+const formatDateShort = (dateStr: string | null) => {
   if (!dateStr) return '';
   const date = new Date(dateStr + 'T00:00:00Z');
   return SHORT_DATE_FORMATTER.format(date);
@@ -47,11 +81,11 @@ const formatDateShort = (dateStr) => {
 const CalendarHeatmap = memo(function CalendarHeatmap({
   calendarData,
   onDateClick,
-}) {
+}: CalendarHeatmapProps) {
   // Group by weeks
   const weeks = useMemo(() => {
-    const weekArray = [];
-    let currentWeek = [];
+    const weekArray: CalendarData[] = [];
+    let currentWeek: CalendarData = [];
 
     calendarData.forEach((day) => {
       // Start new week on Sunday (dayOfWeek === 0)
@@ -70,7 +104,7 @@ const CalendarHeatmap = memo(function CalendarHeatmap({
     return weekArray;
   }, [calendarData]);
 
-  const getStatusColor = (status) => {
+  const getStatusColor = (status: string) => {
     switch (status) {
       case 'completed':
         return 'bg-accent-green border-accent-green md:hover:brightness-110';
@@ -82,7 +116,7 @@ const CalendarHeatmap = memo(function CalendarHeatmap({
     }
   };
 
-  const getStatusSymbol = (status) => {
+  const getStatusSymbol = (status: string) => {
     switch (status) {
       case 'completed':
         return '✓';
@@ -162,7 +196,7 @@ const DailyLogCard = memo(function DailyLogCard({
   log,
   nutritionTotals,
   onEdit,
-}) {
+}: DailyLogCardProps) {
   const { energy } = useUnits();
   const hasWeightRef = Boolean(log.weightRef?.trim());
   const hasBodyFatRef = Boolean(log.bodyFatRef?.trim());
@@ -271,7 +305,7 @@ export const PhaseDetailScreen = memo(function PhaseDetailScreen({
   onEditLog,
   onArchive,
   onDelete,
-}) {
+}: PhaseDetailScreenProps) {
   const store = useEnergyMapStore(
     (state) => ({
       weightEntries: state.weightEntries ?? [],
@@ -320,7 +354,7 @@ export const PhaseDetailScreen = memo(function PhaseDetailScreen({
     [phase, resolvedNutritionData]
   );
 
-  const goal = goals[phase.goalType] || goals.maintenance;
+  const goal = goals[phase.goalType as GoalKey] || goals.maintenance;
   // Helper for goal badge color classes
   const getGoalBadgeClass = () => {
     if (!goal || !goal.color)
@@ -330,7 +364,7 @@ export const PhaseDetailScreen = memo(function PhaseDetailScreen({
   const isActive = phase.status === 'active';
 
   const handleCalendarDateClick = useCallback(
-    (date, existingLog) => {
+    (date: DateKey, existingLog: CalendarData[number]['log']) => {
       if (existingLog) {
         onEditLog(existingLog);
       } else {
@@ -344,7 +378,9 @@ export const PhaseDetailScreen = memo(function PhaseDetailScreen({
     if (!phase.startDate) return 1;
     const start = new Date(phase.startDate + 'T00:00:00Z');
     const now = new Date();
-    const diffTime = Math.abs(now - start);
+    const diffTime = Math.abs(
+      (now as unknown as number) - (start as unknown as number)
+    );
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
     return diffDays;
   }, [phase.startDate]);

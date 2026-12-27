@@ -1,6 +1,6 @@
 // Screen backdrop preference (Settings -> Appearance -> Background).
 //
-// Applied as the `data-backdrop` attribute on <html> by App.jsx and consumed
+// Applied as the `data-backdrop` attribute on <html> by App.tsx and consumed
 // by `.app-backdrop` in src/index.css:
 //
 //   - 'spotlight' (default): Zenith primary halo + dissolving 22px dot matrix
