@@ -6,6 +6,7 @@ import {
   alignScrollContainerToValue,
   createPickerScrollHandler,
 } from '../../../../utils/visuals/scroll';
+import { usePickerAlignment } from '../../../../hooks/usePickerAlignment';
 import {
   MAX_BODY_FAT_PERCENT,
   MIN_BODY_FAT_PERCENT,
@@ -94,6 +95,7 @@ export const BodyFatPicker = ({ value, onChange }: BodyFatPickerProps) => {
   const wholeTimeoutRef = useRef<ScrollTimer | null>(null);
   const decimalTimeoutRef = useRef<ScrollTimer | null>(null);
   const hasAlignedRef = useRef(false);
+  const { alignNextFrame, alignNow } = usePickerAlignment();
   const selectionRef = useRef({ whole: MIN_BODY_FAT, decimal: 0 });
   const isUserDrivenRef = useRef(false);
   const userDrivenTimeoutRef = useRef<ScrollTimer | null>(null);
@@ -173,7 +175,7 @@ export const BodyFatPicker = ({ value, onChange }: BodyFatPickerProps) => {
 
     const parts = convertBodyFatToParts(value!);
 
-    const frame = requestAnimationFrame(() => {
+    return alignNextFrame(() => {
       selectionRef.current = { whole: parts.whole, decimal: parts.decimal };
       setSelectedWhole(parts.whole);
       setSelectedDecimal(parts.decimal);
@@ -200,9 +202,7 @@ export const BodyFatPicker = ({ value, onChange }: BodyFatPickerProps) => {
         );
       }
     });
-
-    return () => cancelAnimationFrame(frame);
-  }, [value]);
+  }, [alignNextFrame, value]);
 
   const handleWholeChange = useCallback(
     (nextWhole: number) => {
@@ -293,14 +293,15 @@ export const BodyFatPicker = ({ value, onChange }: BodyFatPickerProps) => {
               <div
                 key={bodyFatValue}
                 data-value={bodyFatValue}
-                onClick={() =>
+                onClick={() => {
+                  alignNow();
                   applySelection(
                     bodyFatValue,
                     selectionRef.current.decimal,
                     'smooth',
                     true
-                  )
-                }
+                  );
+                }}
                 className={`h-16 flex items-center justify-center text-2xl font-bold snap-center cursor-pointer transition-all ${
                   selectedWhole === bodyFatValue
                     ? 'text-foreground scale-110'
@@ -339,6 +340,7 @@ export const BodyFatPicker = ({ value, onChange }: BodyFatPickerProps) => {
                   data-value={decimal}
                   onClick={() => {
                     if (isDisabled) return;
+                    alignNow();
                     applySelection(
                       selectionRef.current.whole,
                       decimal,

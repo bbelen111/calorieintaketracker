@@ -11,6 +11,7 @@ import {
   alignScrollContainerToValue,
   createPickerScrollHandler,
 } from '../../../../utils/visuals/scroll';
+import { usePickerAlignment } from '../../../../hooks/usePickerAlignment';
 import type {
   PickerScrollHandler,
   ScrollTimer,
@@ -61,6 +62,7 @@ export const MetValuePickerModal = ({
   const scrollRef = useRef<HTMLDivElement>(null);
   const timeoutRef = useRef<ScrollTimer | null>(null);
   const hasAlignedRef = useRef(false);
+  const { alignNextFrame, alignNow } = usePickerAlignment();
 
   const decimals = useMemo(() => determineDecimalPlaces(step), [step]);
 
@@ -113,19 +115,18 @@ export const MetValuePickerModal = ({
     const behavior = hasAlignedRef.current ? 'smooth' : 'instant';
     hasAlignedRef.current = true;
 
-    const frame = requestAnimationFrame(() => {
+    return alignNextFrame(() => {
       setSelectedValue(normalizedValue);
       if (scrollRef.current) {
         const formatted = formatValue(normalizedValue, decimals);
         alignScrollContainerToValue(scrollRef.current, formatted, behavior);
       }
     });
-
-    return () => cancelAnimationFrame(frame);
-  }, [isOpen, normalizedValue, decimals]);
+  }, [alignNextFrame, isOpen, normalizedValue, decimals]);
 
   const handleItemClick = useCallback(
     (option: number) => {
+      alignNow();
       const clamped = clampValue(option, min, max);
       setSelectedValue(clamped);
       if (scrollRef.current) {
@@ -133,7 +134,7 @@ export const MetValuePickerModal = ({
         alignScrollContainerToValue(scrollRef.current, formatted, 'smooth');
       }
     },
-    [min, max, decimals]
+    [alignNow, min, max, decimals]
   );
 
   const handleSave = useCallback(() => {

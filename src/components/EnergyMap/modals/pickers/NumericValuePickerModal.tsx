@@ -11,6 +11,7 @@ import {
   alignScrollContainerToValue,
   createPickerScrollHandler,
 } from '../../../../utils/visuals/scroll';
+import { usePickerAlignment } from '../../../../hooks/usePickerAlignment';
 import type { UIEvent } from 'react';
 import type { ScrollTimer } from '../../../../utils/visuals/scroll.ts';
 
@@ -98,6 +99,7 @@ export const NumericValuePickerModal = ({
   const scrollRef = useRef<HTMLDivElement>(null);
   const timeoutRef = useRef<ScrollTimer | null>(null);
   const hasAlignedRef = useRef(false);
+  const { alignNextFrame, alignNow } = usePickerAlignment();
 
   const precision = useMemo(() => getPrecisionFromStep(step), [step]);
 
@@ -150,7 +152,7 @@ export const NumericValuePickerModal = ({
     const behavior = hasAlignedRef.current ? 'smooth' : 'instant';
     hasAlignedRef.current = true;
 
-    const frame = requestAnimationFrame(() => {
+    return alignNextFrame(() => {
       setSelectedValue(normalizedValue);
       if (scrollRef.current) {
         alignScrollContainerToValue(
@@ -160,12 +162,11 @@ export const NumericValuePickerModal = ({
         );
       }
     });
-
-    return () => cancelAnimationFrame(frame);
-  }, [isOpen, normalizedValue, precision]);
+  }, [alignNextFrame, isOpen, normalizedValue, precision]);
 
   const handleItemClick = useCallback(
     (nextValue: number) => {
+      alignNow();
       const normalized = normalizeToStep(nextValue, min, max, step);
       setSelectedValue(normalized);
 
@@ -177,7 +178,7 @@ export const NumericValuePickerModal = ({
         );
       }
     },
-    [max, min, precision, step]
+    [alignNow, max, min, precision, step]
   );
 
   const handleSave = useCallback(() => {

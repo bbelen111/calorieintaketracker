@@ -5,6 +5,7 @@ import {
   alignScrollContainerToValue,
   createPickerScrollHandler,
 } from '../../../../utils/visuals/scroll';
+import { usePickerAlignment } from '../../../../hooks/usePickerAlignment';
 import type {
   PickerScrollHandler,
   ScrollTimer,
@@ -45,6 +46,7 @@ export const StepGoalPickerModal = ({
   const scrollRef = useRef<HTMLDivElement>(null);
   const timeoutRef = useRef<ScrollTimer | null>(null);
   const hasAlignedRef = useRef(false);
+  const { alignNextFrame, alignNow } = usePickerAlignment();
   const selectionRef = useRef(10000);
 
   const [selectedGoal, setSelectedGoal] = useState(10000);
@@ -86,7 +88,7 @@ export const StepGoalPickerModal = ({
     const initialValue = clampGoal(value ?? 10000);
     selectionRef.current = initialValue;
 
-    const frame = requestAnimationFrame(() => {
+    return alignNextFrame(() => {
       setSelectedGoal(initialValue);
       if (scrollRef.current) {
         alignScrollContainerToValue(
@@ -96,9 +98,7 @@ export const StepGoalPickerModal = ({
         );
       }
     });
-
-    return () => cancelAnimationFrame(frame);
-  }, [isOpen, value]);
+  }, [alignNextFrame, isOpen, value]);
 
   const handleGoalChange = useCallback((nextGoal: number) => {
     const clampedGoal = clampGoal(nextGoal);
@@ -154,7 +154,10 @@ export const StepGoalPickerModal = ({
                 <div
                   key={goal}
                   data-value={goal}
-                  onClick={() => applySelection(goal, 'smooth')}
+                  onClick={() => {
+                    alignNow();
+                    applySelection(goal, 'smooth');
+                  }}
                   className={`h-16 flex items-center justify-center text-2xl font-bold snap-center cursor-pointer transition-all ${
                     selectedGoal === goal
                       ? 'text-foreground scale-110'

@@ -9,6 +9,7 @@ import {
   alignScrollContainerToValue,
   createPickerScrollHandler,
 } from '../../../../utils/visuals/scroll';
+import { usePickerAlignment } from '../../../../hooks/usePickerAlignment';
 import type {
   PickerScrollHandler,
   ScrollTimer,
@@ -49,6 +50,7 @@ export const DailyActivityCustomModal = ({
   const scrollRef = useRef<HTMLDivElement>(null);
   const timeoutRef = useRef<ScrollTimer | null>(null);
   const hasAlignedRef = useRef(false);
+  const { alignNextFrame, alignNow } = usePickerAlignment();
   const [selectedValue, setSelectedValue] = useState(() =>
     clampNeat(value ?? 0)
   );
@@ -69,11 +71,10 @@ export const DailyActivityCustomModal = ({
     const behavior = hasAlignedRef.current ? 'smooth' : 'instant';
     hasAlignedRef.current = true;
 
-    const frame = requestAnimationFrame(() => {
+    return alignNextFrame(() => {
       alignScrollContainerToValue(scrollRef.current, initial, behavior);
     });
-    return () => cancelAnimationFrame(frame);
-  }, [isOpen, value]);
+  }, [alignNextFrame, isOpen, value]);
 
   const handleValueChange = useCallback((next: number) => {
     setSelectedValue(next);
@@ -90,12 +91,16 @@ export const DailyActivityCustomModal = ({
     );
   }, [handleValueChange]);
 
-  const handleItemClick = useCallback((val: number) => {
-    setSelectedValue(val);
-    if (scrollRef.current) {
-      alignScrollContainerToValue(scrollRef.current, val, 'smooth');
-    }
-  }, []);
+  const handleItemClick = useCallback(
+    (val: number) => {
+      alignNow();
+      setSelectedValue(val);
+      if (scrollRef.current) {
+        alignScrollContainerToValue(scrollRef.current, val, 'smooth');
+      }
+    },
+    [alignNow]
+  );
 
   const handleSave = useCallback(() => {
     onSave?.(selectedValue);
