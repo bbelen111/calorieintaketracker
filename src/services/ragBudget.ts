@@ -85,10 +85,8 @@ export const assertRagTimingInvariants = () => {
 /**
  * Resolves the default timeout for a pipeline stage, honoring per-stage
  * overrides passed via `timeoutMs`.
- *
- * @param {'extraction'|'retrieval'|'verification'|'presentation'|'processing'|'groundingLookup'|'groundingBatch'} stage
  */
-export const resolveRagStageTimeoutMs = (stage) => {
+export const resolveRagStageTimeoutMs = (stage: string): number => {
   switch (stage) {
     case 'extraction':
       return RAG_TIMING.extractionMs;

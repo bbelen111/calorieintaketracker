@@ -1,7 +1,7 @@
 import {
   getFoodById as getFoodByIdFromCatalog,
   searchFoods as searchFoodsFromCatalog,
-} from '../../services/foodCatalog.js';
+} from '../../services/foodCatalog.ts';
 import type { FoodItem } from '../../types/food.ts';
 
 // Compatibility export retained for legacy call sites.

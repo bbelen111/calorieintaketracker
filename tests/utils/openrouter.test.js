@@ -12,7 +12,7 @@ import {
   parseFoodParserPayloadFromText,
   sendOpenRouterMessage,
   sendOpenRouterPresentation,
-} from '../../src/services/openrouter.js';
+} from '../../src/services/openrouter.ts';
 
 test.beforeEach(() => {
   __resetOpenRouterRateLimitQueueForTests();
@@ -150,7 +150,11 @@ test('parses food parser payload and preserves food context prompts', () => {
     '<food_parser_json>{"messageType":"clarification","assistantMessage":"Which size?","followUpQuestion":"Which size?","entries":[]}</food_parser_json>'
   );
   assert.equal(parsed.payload.messageType, 'clarification');
-  assert.ok(composeExtractionMessage('same as before', '1. Rice').includes('[RECENT_FOOD_CONTEXT]'));
+  assert.ok(
+    composeExtractionMessage('same as before', '1. Rice').includes(
+      '[RECENT_FOOD_CONTEXT]'
+    )
+  );
 });
 
 test('parser normalizes top-level lookupTerms on clarification payloads', () => {
@@ -271,13 +275,18 @@ test('a units note follows the prompt, and metric requests carry none', async ()
 // app code would make the chunk load at launch.
 test('the OpenRouter client imports no app code the boot bundle uses', () => {
   const source = readFileSync(
-    new URL('../../src/services/openrouter.js', import.meta.url),
+    new URL('../../src/services/openrouter.ts', import.meta.url),
     'utf8'
   );
-  const imports = [...source.matchAll(/\bfrom '([^']+)';/g)];
+  // `import type` is erased, so only the other imports reach the bundle.
+  const imports = [
+    ...source.matchAll(
+      /^(?:import|export)\b(?! type\b)[^;]*?\bfrom '([^']+)';/gm
+    ),
+  ];
 
   assert.deepEqual(
     imports.map((match) => match[1]),
-    ['@capacitor/core', './ragBudget.js']
+    ['@capacitor/core', './ragBudget.ts']
   );
 });

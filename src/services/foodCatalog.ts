@@ -7,9 +7,25 @@ import {
   parseSearchQuery,
   scoreFoodSearchRelevance,
 } from '../utils/food/foodSearchQuery.ts';
+import type { ParsedSearchQuery } from '../utils/food/foodSearchQuery.ts';
+import type { FoodItem, FoodPortion, NutritionValues } from '../types/food.ts';
+import type { Database, SqlRow, SqlValue } from 'sql.js';
+
+type SqlParams = Record<string, SqlValue>;
+
+export interface CatalogSearchOptions {
+  query?: string;
+  category?: string | null;
+  subcategory?: string | null;
+  sortBy?: string;
+  sortOrder?: string;
+  preferBrandMatches?: boolean;
+  limit?: number;
+  offset?: number;
+}
 
 const DEFAULT_LIMIT = 300;
-const SORTABLE_COLUMNS = {
+const SORTABLE_COLUMNS: Record<string, string> = {
   name: 'name',
   calories: 'calories',
   protein: 'protein',
@@ -26,25 +42,26 @@ const SORTABLE_COLUMNS = {
 // UI renders "—" instead of misleading zeros.
 const MICRO_SELECT = ', fiber, sodium, saturated_fats, sugars';
 
-let dbPromise = null;
-let foodsTableColumnsPromise = null;
+let dbPromise: Promise<Database> | null = null;
+let foodsTableColumnsPromise: Promise<Set<string>> | null = null;
 
-const escapeSqlLike = (value) => String(value ?? '').replace(/[\\%_]/g, '\\$&');
+const escapeSqlLike = (value: unknown) =>
+  String(value ?? '').replace(/[\\%_]/g, '\\$&');
 
-const parsePortions = (rawPortions) => {
+const parsePortions = (rawPortions: unknown): FoodPortion[] => {
   if (!rawPortions) {
     return [];
   }
 
   try {
-    const parsed = JSON.parse(rawPortions);
-    return Array.isArray(parsed) ? parsed : [];
+    const parsed = JSON.parse(rawPortions as string);
+    return Array.isArray(parsed) ? (parsed as FoodPortion[]) : [];
   } catch {
     return [];
   }
 };
 
-const mapFoodRow = (row) => ({
+const mapFoodRow = (row: SqlRow): FoodItem => ({
   id: String(row.id ?? ''),
   name: String(row.name ?? ''),
   brand: row.brand ? String(row.brand) : null,
@@ -64,12 +81,12 @@ const mapFoodRow = (row) => ({
   portions: parsePortions(row.portions),
 });
 
-const runSelect = (db, sql, params = {}) => {
+const runSelect = (db: Database, sql: string, params: SqlParams = {}) => {
   const statement = db.prepare(sql);
   try {
     statement.bind(params);
 
-    const rows = [];
+    const rows: SqlRow[] = [];
     while (statement.step()) {
       rows.push(statement.getAsObject());
     }
@@ -148,24 +165,28 @@ export const warmUpFoodCatalog = async () => {
   await getFoodsTableColumns();
 };
 
-const getSortColumn = (sortBy) => SORTABLE_COLUMNS[sortBy] ?? 'name';
-const getSortDirection = (sortOrder) =>
+const getSortColumn = (sortBy: string) => SORTABLE_COLUMNS[sortBy] ?? 'name';
+const getSortDirection = (sortOrder: unknown) =>
   String(sortOrder).toLowerCase() === 'desc' ? 'DESC' : 'ASC';
 
-const buildSqliteQueryClause = (parsedQuery, hasBrandColumn, params) => {
+const buildSqliteQueryClause = (
+  parsedQuery: ParsedSearchQuery,
+  hasBrandColumn: boolean,
+  params: SqlParams
+) => {
   const combinedExpr = hasBrandColumn
     ? "LOWER(COALESCE(name, '') || ' ' || COALESCE(brand, '') || ' ' || COALESCE(category, '') || ' ' || COALESCE(subcategory, ''))"
     : "LOWER(COALESCE(name, '') || ' ' || COALESCE(category, '') || ' ' || COALESCE(subcategory, ''))";
 
   let paramIndex = 0;
-  const addLikeParam = (root) => {
+  const addLikeParam = (root: string) => {
     const key = `:tok_${paramIndex}`;
     paramIndex += 1;
     params[key] = `%${escapeSqlLike(root)}%`;
     return `${combinedExpr} LIKE ${key} ESCAPE '\\'`;
   };
 
-  const buildTokenGroup = (token) => {
+  const buildTokenGroup = (token: string) => {
     const roots = getSqliteTokenRoots(token);
     if (roots.length === 0) {
       return null;
@@ -215,7 +236,7 @@ export const searchFoods = async ({
   preferBrandMatches = false,
   limit = DEFAULT_LIMIT,
   offset = 0,
-} = {}) => {
+}: CatalogSearchOptions = {}): Promise<FoodItem[]> => {
   const db = await getDatabase();
   const foodsTableColumns = await getFoodsTableColumns();
   const hasBrandColumn = foodsTableColumns.has('brand');
@@ -231,7 +252,7 @@ export const searchFoods = async ({
   const normalizedOffset = Math.max(0, Math.floor(Number(offset) || 0));
 
   const clauses = ['1 = 1'];
-  const params = {};
+  const params: SqlParams = {};
 
   if (parsedQuery) {
     clauses.push(buildSqliteQueryClause(parsedQuery, hasBrandColumn, params));
@@ -334,8 +355,8 @@ export const searchFoods = async ({
 
   const isDesc = sortDirection === 'DESC';
   matchedFoods.sort((a, b) => {
-    const aValue = Number(a?.per100g?.[sortBy] ?? 0);
-    const bValue = Number(b?.per100g?.[sortBy] ?? 0);
+    const aValue = Number(a?.per100g?.[sortBy as keyof NutritionValues] ?? 0);
+    const bValue = Number(b?.per100g?.[sortBy as keyof NutritionValues] ?? 0);
     if (aValue !== bValue) {
       return isDesc ? bValue - aValue : aValue - bValue;
     }
@@ -348,11 +369,7 @@ export const searchFoods = async ({
   );
 };
 
-/**
- * @param {string} id
- * @returns {Promise<import('../types/food.ts').FoodItem | null>}
- */
-export const getFoodById = async (id) => {
+export const getFoodById = async (id: unknown): Promise<FoodItem | null> => {
   const normalizedId = String(id ?? '').trim();
   if (!normalizedId) {
     return null;
@@ -381,7 +398,9 @@ export const getFoodById = async (id) => {
   return mapFoodRow(rows[0]);
 };
 
-export const getFoodsByIds = async (ids = []) => {
+export const getFoodsByIds = async (
+  ids: unknown[] | null = []
+): Promise<FoodItem[]> => {
   const normalizedIds = Array.from(
     new Set(
       (Array.isArray(ids) ? ids : [])
@@ -400,7 +419,7 @@ export const getFoodsByIds = async (ids = []) => {
     ? 'brand'
     : 'NULL AS brand';
   const placeholders = normalizedIds.map((_, index) => `:id_${index}`);
-  const params = normalizedIds.reduce((acc, id, index) => {
+  const params = normalizedIds.reduce<SqlParams>((acc, id, index) => {
     acc[`:id_${index}`] = id;
     return acc;
   }, {});
@@ -423,7 +442,9 @@ export const getFoodsByIds = async (ids = []) => {
     .map(mapFoodRow);
 };
 
-export const getDistinctSubcategories = async (category) => {
+export const getDistinctSubcategories = async (
+  category: unknown
+): Promise<string[]> => {
   const normalizedCategory = String(category ?? '').trim();
   if (!normalizedCategory) {
     return [];

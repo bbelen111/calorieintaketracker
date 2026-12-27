@@ -1,9 +1,100 @@
-/* eslint-disable no-undef */
 // This file has its own manual chunk, which absorbs whatever it imports. Never
 // import app modules the boot bundle also uses: the chunk would then load at
 // launch. Callers pass in anything derived from app code (e.g. `unitsNote`).
 import { Capacitor } from '@capacitor/core';
-import { RAG_GROUNDING_BATCH_MAX_NAMES } from './ragBudget.js';
+import { RAG_GROUNDING_BATCH_MAX_NAMES } from './ragBudget.ts';
+import type {
+  AiChatResult,
+  AiFoodEntry,
+  FoodParserPayload,
+  GroundedBatch,
+  GroundedEstimate,
+} from '../types/ai.ts';
+import type { NutrientKey } from '../types/food.ts';
+import type { Untrusted } from '../types/primitives.ts';
+
+// Only used where `btoa` is missing (Node).
+declare const Buffer: {
+  from(data: string, encoding: string): { toString(encoding: string): string };
+};
+
+interface InlineData {
+  mimeType: string;
+  data: string;
+}
+
+type ContentPart =
+  | { text: string; inlineData?: undefined }
+  | { text?: undefined; inlineData: InlineData };
+
+type MessagePart =
+  | { type: 'text'; text: string }
+  | { type: 'image_url'; image_url: { url: string } };
+
+interface OutgoingMessage {
+  role: string;
+  content: MessagePart[];
+}
+
+interface HistoryPart {
+  text?: unknown;
+  inlineData?: Partial<InlineData>;
+  file?: unknown;
+}
+
+/** An earlier chat message; plain text, or parts with images. */
+export interface ChatHistoryItem {
+  role?: string;
+  content?: unknown;
+  text?: unknown;
+  parts?: HistoryPart[];
+  files?: File[];
+}
+
+/** The proxy's reply, unvalidated. */
+interface ProviderResponse {
+  choices?: { finish_reason?: unknown; message?: { content?: unknown } }[];
+  candidates?: { content?: { parts?: { text?: unknown }[] } }[];
+  error?: unknown;
+  status?: unknown;
+  code?: unknown;
+}
+
+interface RequestBody {
+  messages: OutgoingMessage[];
+  model?: string;
+  mode: string;
+  useGrounding: boolean;
+}
+
+type RawEntry = Untrusted<AiFoodEntry>;
+type EntryNormalizer = (entry: RawEntry) => AiFoodEntry | null;
+
+interface RequestOptions {
+  message?: string | null;
+  history?: ChatHistoryItem[];
+  model?: string;
+  signal?: AbortSignal | null;
+  timeoutMs?: number;
+}
+
+export interface MessageOptions extends RequestOptions {
+  files?: File[];
+  mode?: string;
+  expectFoodParser?: boolean;
+  useGrounding?: boolean;
+}
+
+export interface ExtractionOptions extends RequestOptions {
+  files?: File[];
+  foodContextSummary?: string;
+  unitsNote?: string;
+}
+
+export interface PresentationOptions extends RequestOptions {
+  systemData?: unknown;
+  unitsNote?: string;
+}
 
 export const SUPPORTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 export const MAX_IMAGE_COUNT = 3;
@@ -52,13 +143,16 @@ const TRANSIENT_HTTP_BACKOFF_BASE_MS = 250;
 const TRANSIENT_HTTP_RETRY_STATUSES = new Set([502, 503, 504]);
 const NO_TEXT_MAX_RETRIES = 1;
 const MALFORMED_PARSER_MAX_RETRIES = 1;
-let rateLimitBackoffQueue = Promise.resolve();
-let requestSlotQueue = Promise.resolve();
-let requestTimestampsMs = [];
-const foodParserRegistry = new Map();
+let rateLimitBackoffQueue: Promise<void> = Promise.resolve();
+let requestSlotQueue: Promise<void> = Promise.resolve();
+let requestTimestampsMs: number[] = [];
+const foodParserRegistry: Map<string, EntryNormalizer> = new Map();
 
 export class OpenRouterError extends Error {
-  constructor(message, status = 0, details = null) {
+  declare status: number;
+  declare details: unknown;
+
+  constructor(message: string, status = 0, details: unknown = null) {
     super(message);
     this.name = 'OpenRouterError';
     this.status = status;
@@ -66,12 +160,12 @@ export class OpenRouterError extends Error {
   }
 }
 
-function extractOpenRouterText(data) {
+function extractOpenRouterText(data: ProviderResponse | null): string {
   const content = data?.choices?.[0]?.message?.content;
   if (typeof content === 'string') return content.trim();
 
   if (Array.isArray(content)) {
-    return content
+    return (content as { type?: unknown; text: string }[])
       .filter((part) => part?.type === 'text' && typeof part.text === 'string')
       .map((part) => part.text.trim())
       .filter(Boolean)
@@ -84,12 +178,18 @@ function extractOpenRouterText(data) {
   return legacyCandidates
     .flatMap((candidate) => candidate?.content?.parts || [])
     .filter((part) => typeof part?.text === 'string')
-    .map((part) => part.text.trim())
+    .map((part) => (part.text as string).trim())
     .filter(Boolean)
     .join('\n\n');
 }
 
-function clampNumber(value, { min = 0, max = Number.POSITIVE_INFINITY } = {}) {
+function clampNumber(
+  value: unknown,
+  {
+    min = 0,
+    max = Number.POSITIVE_INFINITY,
+  }: { min?: number; max?: number } = {}
+): number | null {
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) {
     return null;
@@ -98,7 +198,7 @@ function clampNumber(value, { min = 0, max = Number.POSITIVE_INFINITY } = {}) {
   return Math.min(Math.max(parsed, min), max);
 }
 
-function asNonEmptyString(value) {
+function asNonEmptyString(value: unknown): string | null {
   if (typeof value !== 'string') {
     return null;
   }
@@ -107,7 +207,7 @@ function asNonEmptyString(value) {
   return trimmed.length > 0 ? trimmed : null;
 }
 
-function normalizeSchemaVersion(value) {
+function normalizeSchemaVersion(value: unknown): string | null {
   const parsed = asNonEmptyString(value);
   if (!parsed) {
     return null;
@@ -120,11 +220,13 @@ function normalizeSchemaVersion(value) {
   return parsed;
 }
 
-function normalizeHistoryRole(role) {
+function normalizeHistoryRole(role: unknown) {
   return role === 'assistant' || role === 'model' ? 'model' : 'user';
 }
 
-function normalizeInlineHistoryPart(part) {
+function normalizeInlineHistoryPart(
+  part: HistoryPart | null
+): ContentPart | null {
   if (!part || typeof part !== 'object') {
     return null;
   }
@@ -143,8 +245,8 @@ function normalizeInlineHistoryPart(part) {
   ) {
     return {
       inlineData: {
-        mimeType: inlineData.mimeType,
-        data: inlineData.data,
+        mimeType: inlineData.mimeType!,
+        data: inlineData.data!,
       },
     };
   }
@@ -152,7 +254,9 @@ function normalizeInlineHistoryPart(part) {
   return null;
 }
 
-async function normalizeAsyncHistoryPart(part) {
+async function normalizeAsyncHistoryPart(
+  part: HistoryPart | null
+): Promise<ContentPart | null> {
   if (!part || typeof part !== 'object') {
     return null;
   }
@@ -169,7 +273,7 @@ async function normalizeAsyncHistoryPart(part) {
   return null;
 }
 
-function normalizeFoodParserEntryV1(entry) {
+function normalizeFoodParserEntryV1(entry: RawEntry): AiFoodEntry | null {
   if (!entry || typeof entry !== 'object') {
     return null;
   }
@@ -190,7 +294,7 @@ function normalizeFoodParserEntryV1(entry) {
 
   const grams = clampNumber(entry.grams, { min: 1, max: 2000 });
   const confidenceRaw = asNonEmptyString(entry.confidence)?.toLowerCase();
-  const confidence = FOOD_ENTRY_CONFIDENCE.has(confidenceRaw)
+  const confidence = FOOD_ENTRY_CONFIDENCE.has(confidenceRaw!)
     ? confidenceRaw
     : 'medium';
 
@@ -222,7 +326,7 @@ function normalizeFoodParserEntryV1(entry) {
     'supplements',
     'custom',
     'manual',
-  ].includes(rawCategory)
+  ].includes(rawCategory!)
     ? rawCategory
     : null;
 
@@ -252,7 +356,7 @@ const MICRO_NUTRIENT_CLAMPS = {
   sugars: { min: 0, max: 1000 },
 };
 
-const roundMicroValue = (value, key) => {
+const roundMicroValue = (value: number, key: string) => {
   const decimals = key === 'sodium' ? 0 : 1;
   const factor = 10 ** decimals;
   return Math.round(value * factor) / factor;
@@ -263,15 +367,15 @@ const roundMicroValue = (value, key) => {
  * saturatedFats/sugars fields (omitted = untracked, never zero-invented).
  * Macros and the rest of the payload stay byte-for-byte compatible with v1.
  */
-function normalizeFoodParserEntryV1Dot1(entry) {
+function normalizeFoodParserEntryV1Dot1(entry: RawEntry): AiFoodEntry | null {
   const base = normalizeFoodParserEntryV1(entry);
   if (!base) {
     return null;
   }
 
-  const micros = {};
+  const micros: Partial<Record<NutrientKey, number>> = {};
   Object.entries(MICRO_NUTRIENT_CLAMPS).forEach(([key, bounds]) => {
-    const raw = entry?.[key];
+    const raw = entry?.[key as NutrientKey];
     if (raw == null || raw === '') {
       return;
     }
@@ -279,7 +383,7 @@ function normalizeFoodParserEntryV1Dot1(entry) {
     if (numeric == null) {
       return;
     }
-    micros[key] = roundMicroValue(numeric, key);
+    micros[key as NutrientKey] = roundMicroValue(numeric, key);
   });
 
   return {
@@ -288,7 +392,10 @@ function normalizeFoodParserEntryV1Dot1(entry) {
   };
 }
 
-export function registerFoodParserVersion(version, normalizer) {
+export function registerFoodParserVersion(
+  version: string,
+  normalizer: EntryNormalizer
+): boolean {
   const normalizedVersion = normalizeSchemaVersion(version);
   if (!normalizedVersion || typeof normalizer !== 'function') {
     return false;
@@ -298,10 +405,10 @@ export function registerFoodParserVersion(version, normalizer) {
   return true;
 }
 
-function resolveFoodParserEntryNormalizer(version) {
+function resolveFoodParserEntryNormalizer(version: unknown): EntryNormalizer {
   const normalizedVersion = normalizeSchemaVersion(version);
   if (normalizedVersion && foodParserRegistry.has(normalizedVersion)) {
-    return foodParserRegistry.get(normalizedVersion);
+    return foodParserRegistry.get(normalizedVersion)!;
   }
 
   return (
@@ -318,7 +425,7 @@ registerFoodParserVersion(
 // old cached / in-flight extraction results never break.
 registerFoodParserVersion('1.0.0', normalizeFoodParserEntryV1);
 
-function stripFoodParserPayload(text) {
+function stripFoodParserPayload(text: unknown): string {
   if (typeof text !== 'string' || !text.trim()) {
     return '';
   }
@@ -342,7 +449,10 @@ function stripFoodParserPayload(text) {
   return withoutCompleteBlocks.slice(0, danglingStartIndex).trim();
 }
 
-export function parseFoodParserPayloadFromText(text) {
+export function parseFoodParserPayloadFromText(text: unknown): {
+  displayText: string;
+  payload: FoodParserPayload | null;
+} {
   const fallback = {
     displayText: stripFoodParserPayload(text),
     payload: null,
@@ -370,7 +480,7 @@ export function parseFoodParserPayloadFromText(text) {
 
     const messageTypeRaw =
       asNonEmptyString(parsed.messageType)?.toLowerCase() ?? null;
-    const messageType = FOOD_MESSAGE_TYPES.has(messageTypeRaw)
+    const messageType = FOOD_MESSAGE_TYPES.has(messageTypeRaw!)
       ? messageTypeRaw
       : null;
     if (!messageType) {
@@ -402,7 +512,7 @@ export function parseFoodParserPayloadFromText(text) {
         // the raw user text. Absent on older schemas — normalized to [].
         lookupTerms: Array.isArray(parsed.lookupTerms)
           ? parsed.lookupTerms
-              .map((item) => asNonEmptyString(item))
+              .map((item: unknown) => asNonEmptyString(item))
               .filter(Boolean)
               .slice(0, 6)
           : [],
@@ -413,7 +523,7 @@ export function parseFoodParserPayloadFromText(text) {
   }
 }
 
-function resolveNoTextReason(data) {
+function resolveNoTextReason(data: ProviderResponse | null) {
   const finishReason = String(data?.choices?.[0]?.finish_reason || '');
   if (finishReason.toLowerCase() === 'content_filter') {
     return 'Response blocked by safety filters. Try rephrasing your request or using a different image.';
@@ -430,7 +540,7 @@ function resolveNoTextReason(data) {
   return 'The assistant returned no readable text. Please try again with a clearer prompt or different image.';
 }
 
-function shouldRetryNoTextResponse(data) {
+function shouldRetryNoTextResponse(data: ProviderResponse | null) {
   const hasChoices = Array.isArray(data?.choices) && data.choices.length > 0;
   if (hasChoices) {
     return false;
@@ -438,7 +548,7 @@ function shouldRetryNoTextResponse(data) {
   return true;
 }
 
-function getFormatCorrectionHint(mode) {
+function getFormatCorrectionHint(mode: string) {
   if (mode === OPENROUTER_REQUEST_MODE.PRESENTATION) {
     return 'FORMAT CORRECTION: Respond with concise text plus a valid <food_parser_json> block matching the presentation schema exactly.';
   }
@@ -450,7 +560,10 @@ function getFormatCorrectionHint(mode) {
   return 'FORMAT CORRECTION: Respond with concise text plus valid <food_parser_json> matching the extraction schema exactly.';
 }
 
-function appendFormatCorrectionHint(requestBody, mode) {
+function appendFormatCorrectionHint(
+  requestBody: RequestBody,
+  mode: string
+): RequestBody {
   return {
     ...requestBody,
     messages: [
@@ -463,12 +576,12 @@ function appendFormatCorrectionHint(requestBody, mode) {
   };
 }
 
-async function sleepWithSignal(ms, signal) {
+async function sleepWithSignal(ms: number, signal: AbortSignal | null) {
   if (!Number.isFinite(ms) || ms <= 0) {
     return;
   }
 
-  await new Promise((resolve, reject) => {
+  await new Promise<void>((resolve, reject) => {
     const timeoutId = setTimeout(resolve, ms);
 
     if (!signal) {
@@ -491,9 +604,12 @@ async function sleepWithSignal(ms, signal) {
   });
 }
 
-async function queueRateLimitBackoff(delayMs, signal) {
-  let release;
-  const gate = new Promise((resolve) => {
+async function queueRateLimitBackoff(
+  delayMs: number,
+  signal: AbortSignal | null
+) {
+  let release: () => void;
+  const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
 
@@ -504,7 +620,7 @@ async function queueRateLimitBackoff(delayMs, signal) {
   try {
     await sleepWithSignal(delayMs, signal);
   } finally {
-    release();
+    release!();
     if (rateLimitBackoffQueue === gate) {
       rateLimitBackoffQueue = Promise.resolve();
     }
@@ -518,7 +634,7 @@ function pruneRequestTimestamps(nowMs = Date.now()) {
   );
 }
 
-function resolveRetryAfterMs(response) {
+function resolveRetryAfterMs(response: Response): number | null {
   const retryAfterRaw = response?.headers?.get?.('retry-after');
   if (!retryAfterRaw) {
     return null;
@@ -537,7 +653,7 @@ function resolveRetryAfterMs(response) {
   return null;
 }
 
-async function waitForClientRateLimitSlot(signal) {
+async function waitForClientRateLimitSlot(signal: AbortSignal | null) {
   while (true) {
     const nowMs = Date.now();
     pruneRequestTimestamps(nowMs);
@@ -570,9 +686,9 @@ async function waitForClientRateLimitSlot(signal) {
   }
 }
 
-async function acquireClientRateLimitSlot(signal) {
-  let release;
-  const gate = new Promise((resolve) => {
+async function acquireClientRateLimitSlot(signal: AbortSignal | null) {
+  let release: () => void;
+  const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
 
@@ -583,23 +699,30 @@ async function acquireClientRateLimitSlot(signal) {
   try {
     await waitForClientRateLimitSlot(signal);
   } finally {
-    release();
+    release!();
     if (requestSlotQueue === gate) {
       requestSlotQueue = Promise.resolve();
     }
   }
 }
 
-function isQuotaExhaustedSignal(status, data) {
+function isQuotaExhaustedSignal(
+  status: unknown,
+  data: ProviderResponse | null
+) {
   if (Number(status) !== 429) {
     return false;
   }
 
   const errorText = String(data?.error || '').toLowerCase();
-  const statusText = String(data?.status || data?.error?.status || '')
+  const statusText = String(
+    data?.status || (data?.error as ProviderResponse | undefined)?.status || ''
+  )
     .toLowerCase()
     .trim();
-  const codeText = String(data?.code || data?.error?.code || '')
+  const codeText = String(
+    data?.code || (data?.error as ProviderResponse | undefined)?.code || ''
+  )
     .toLowerCase()
     .trim();
   const detailsText =
@@ -615,7 +738,13 @@ function isQuotaExhaustedSignal(status, data) {
   );
 }
 
-async function requestOpenRouter({ body, signal }) {
+async function requestOpenRouter({
+  body,
+  signal,
+}: {
+  body: RequestBody;
+  signal: AbortSignal;
+}): Promise<{ response: Response; data: ProviderResponse }> {
   const resolvedBase = API_BASE || '/api/openrouter';
 
   if (Capacitor.isNativePlatform() && resolvedBase.startsWith('/')) {
@@ -639,7 +768,10 @@ async function requestOpenRouter({ body, signal }) {
   return { response, data };
 }
 
-function createCombinedAbortSignal(externalSignal, timeoutMs) {
+function createCombinedAbortSignal(
+  externalSignal: AbortSignal | null | undefined,
+  timeoutMs: number
+) {
   const timeoutController = new AbortController();
   const timeoutId = setTimeout(() => timeoutController.abort(), timeoutMs);
 
@@ -670,7 +802,7 @@ function createCombinedAbortSignal(externalSignal, timeoutMs) {
   };
 }
 
-export function validateAttachmentFile(file) {
+export function validateAttachmentFile(file: unknown) {
   if (!(file instanceof File)) {
     throw new OpenRouterError('Invalid file attachment', 400);
   }
@@ -689,7 +821,7 @@ export function validateAttachmentFile(file) {
   return true;
 }
 
-export async function fileToInlineData(file) {
+export async function fileToInlineData(file: File): Promise<InlineData> {
   validateAttachmentFile(file);
 
   const buffer = await file.arrayBuffer();
@@ -708,7 +840,7 @@ export async function fileToInlineData(file) {
   };
 }
 
-function toOpenRouterContentPart(part) {
+function toOpenRouterContentPart(part: ContentPart): MessagePart {
   if (typeof part?.text === 'string') {
     return { type: 'text', text: part.text };
   }
@@ -716,12 +848,18 @@ function toOpenRouterContentPart(part) {
   return {
     type: 'image_url',
     image_url: {
-      url: `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`,
+      url: `data:${part.inlineData!.mimeType};base64,${part.inlineData!.data}`,
     },
   };
 }
 
-export async function buildUserContent({ message, files = [] }) {
+export async function buildUserContent({
+  message,
+  files = [],
+}: {
+  message?: string | null;
+  files?: File[];
+}): Promise<OutgoingMessage> {
   const text = typeof message === 'string' ? message.trim() : '';
 
   if (!text && files.length === 0) {
@@ -747,7 +885,10 @@ export async function buildUserContent({ message, files = [] }) {
   };
 }
 
-export function buildOpenRouterContents(history = [], latestUserContent) {
+export function buildOpenRouterContents(
+  history: ChatHistoryItem[] | null = [],
+  latestUserContent: OutgoingMessage
+): OutgoingMessage[] {
   const normalizedHistory = Array.isArray(history)
     ? history
         .map((item) => {
@@ -780,9 +921,9 @@ export function buildOpenRouterContents(history = [], latestUserContent) {
 }
 
 async function buildOpenRouterContentsForRequest(
-  history = [],
-  latestUserContent
-) {
+  history: ChatHistoryItem[] | null = [],
+  latestUserContent: OutgoingMessage
+): Promise<OutgoingMessage[]> {
   const normalizedHistory = Array.isArray(history)
     ? (
         await Promise.all(
@@ -850,7 +991,7 @@ export async function sendOpenRouterMessage({
   useGrounding = false,
   signal,
   timeoutMs = 30000,
-}) {
+}: MessageOptions): Promise<AiChatResult> {
   const latestUserContent = await buildUserContent({ message, files });
   const messages = await buildOpenRouterContentsForRequest(
     history,
@@ -863,7 +1004,7 @@ export async function sendOpenRouterMessage({
   );
 
   try {
-    let requestBody = {
+    let requestBody: RequestBody = {
       messages,
       model,
       mode,
@@ -926,7 +1067,8 @@ export async function sendOpenRouterMessage({
         }
 
         throw new OpenRouterError(
-          data?.error || `OpenRouter request failed (${response.status})`,
+          (data?.error as string) ||
+            `OpenRouter request failed (${response.status})`,
           response.status,
           data
         );
@@ -976,14 +1118,14 @@ export async function sendOpenRouterMessage({
       throw error;
     }
 
-    if (error?.name === 'AbortError') {
+    if ((error as Error)?.name === 'AbortError') {
       throw new OpenRouterError('Request timed out. Please try again.', 408);
     }
 
     throw new OpenRouterError(
       'Network error - check your connection',
       0,
-      error?.message || null
+      (error as Error)?.message || null
     );
   } finally {
     cleanup();
@@ -999,7 +1141,7 @@ export async function sendOpenRouterExtraction({
   model,
   signal,
   timeoutMs = 30000,
-}) {
+}: ExtractionOptions): Promise<AiChatResult> {
   const composedMessage = composeExtractionMessage(
     message,
     foodContextSummary,
@@ -1020,10 +1162,10 @@ export async function sendOpenRouterExtraction({
 }
 
 export function composeExtractionMessage(
-  message,
+  message: unknown,
   foodContextSummary = '',
   unitsNote = ''
-) {
+): string {
   const baseMessage = String(message ?? '').trim();
   const normalizedContext = String(foodContextSummary ?? '').trim();
 
@@ -1044,7 +1186,7 @@ export async function sendOpenRouterPresentation({
   model,
   signal,
   timeoutMs = 30000,
-}) {
+}: PresentationOptions): Promise<AiChatResult> {
   const systemDataBlock =
     systemData && typeof systemData === 'object'
       ? `\n\n[SYSTEM_DATA]: ${JSON.stringify(systemData)}`
@@ -1067,11 +1209,11 @@ export async function sendOpenRouterPresentation({
 }
 
 export async function fetchMacrosWithGrounding(
-  foodName,
-  signal,
+  foodName: unknown,
+  signal?: AbortSignal | null,
   timeoutMs = 20000,
-  model = GROUNDING_MODEL_OVERRIDE
-) {
+  model: string | undefined = GROUNDING_MODEL_OVERRIDE
+): Promise<GroundedEstimate> {
   const normalizedFoodName = String(foodName ?? '').trim();
   if (!normalizedFoodName) {
     throw new OpenRouterError(
@@ -1110,7 +1252,7 @@ export async function fetchMacrosWithGrounding(
   return buildGroundedEstimateFromEntry(firstEntry, normalizedFoodName);
 }
 
-const normalizeFoodLabel = (value) =>
+const normalizeFoodLabel = (value: unknown) =>
   String(value ?? '')
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, ' ')
@@ -1125,7 +1267,10 @@ const normalizeFoodLabel = (value) =>
 const GROUNDED_PORTION_MIN_GRAMS = 1;
 const GROUNDED_PORTION_MAX_GRAMS = 2000;
 
-const buildGroundedEstimateFromEntry = (entry, fallbackName) => {
+const buildGroundedEstimateFromEntry = (
+  entry: AiFoodEntry | undefined,
+  fallbackName: string
+): GroundedEstimate => {
   const portionGrams = Math.min(
     GROUNDED_PORTION_MAX_GRAMS,
     Math.max(
@@ -1135,7 +1280,7 @@ const buildGroundedEstimateFromEntry = (entry, fallbackName) => {
   );
   const per100gFactor = 100 / portionGrams;
 
-  const scalePer100g = (value) => {
+  const scalePer100g = (value: unknown) => {
     const numeric = Number(value);
     if (!Number.isFinite(numeric) || numeric < 0) {
       return 0;
@@ -1145,7 +1290,7 @@ const buildGroundedEstimateFromEntry = (entry, fallbackName) => {
 
   // Micro nutrients are null-preserving: omitted/non-finite stays undefined
   // (untracked), never coerced to zero.
-  const passthroughMicroPer100g = (value) => {
+  const passthroughMicroPer100g = (value: unknown) => {
     if (value == null || value === '') {
       return undefined;
     }
@@ -1178,11 +1323,11 @@ const buildGroundedEstimateFromEntry = (entry, fallbackName) => {
 };
 
 export async function fetchMacrosWithGroundingBatch(
-  foodNames,
-  signal,
+  foodNames: unknown[] | null,
+  signal?: AbortSignal | null,
   timeoutMs = 25000,
-  model = GROUNDING_MODEL_OVERRIDE
-) {
+  model: string | undefined = GROUNDING_MODEL_OVERRIDE
+): Promise<GroundedBatch> {
   const normalizedFoodNames = Array.isArray(foodNames)
     ? foodNames
         .map((item) => String(item ?? '').trim())
@@ -1226,7 +1371,7 @@ export async function fetchMacrosWithGroundingBatch(
     ? result.foodParser.entries
     : [];
 
-  const usedEntryIndexes = new Set();
+  const usedEntryIndexes: Set<number> = new Set();
   const estimates = normalizedFoodNames.map((requestedName, index) => {
     const normalizedRequestedName = normalizeFoodLabel(requestedName);
 

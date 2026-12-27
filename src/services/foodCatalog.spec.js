@@ -38,7 +38,7 @@ beforeAll(async () => {
   );
 
   // Import after stubbing fetch so sql.js loads the real bundled catalog.
-  const catalog = await import('./foodCatalog.js');
+  const catalog = await import('./foodCatalog.ts');
   searchFoods = catalog.searchFoods;
 });
 

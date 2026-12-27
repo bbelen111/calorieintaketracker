@@ -9,9 +9,151 @@ import {
   normalizeFoodSpelling,
   stripQuantityForLookup,
 } from '../utils/food/aiEntryNormalization.ts';
-import { RAG_GROUNDING_BATCH_MAX_NAMES, RAG_TIMING } from './ragBudget.js';
-import { FOOD_LOOKUP_ERROR_REASON_CODES } from './foodLookupReasons.js';
-import { getRagSourcePreferenceWeightsForCategory } from './ragTelemetry.js';
+import { RAG_GROUNDING_BATCH_MAX_NAMES, RAG_TIMING } from './ragBudget.ts';
+import { FOOD_LOOKUP_ERROR_REASON_CODES } from './foodLookupReasons.ts';
+import { getRagSourcePreferenceWeightsForCategory } from './ragTelemetry.ts';
+import type {
+  AiFoodEntry,
+  AiLookupMeta,
+  ConfidenceComponents,
+  FoodLookupResult,
+  GroundedBatch,
+  GroundedEstimate,
+  LookupCandidateFood,
+  LookupConfidence,
+  LookupDecision,
+  LookupPer100g,
+  MatchedFood,
+  SourceWeights,
+} from '../types/ai.ts';
+import type { FoodItem, NutrientKey, OnlineFood } from '../types/food.ts';
+import type { Untrusted } from '../types/primitives.ts';
+import type { CatalogSearchOptions } from './foodCatalog.ts';
+
+type SearchLocal = (
+  options: CatalogSearchOptions
+) => Promise<FoodItem[] | null | undefined>;
+type SearchCloud = (
+  query: string,
+  options: { page?: number; pageSize?: number }
+) => Promise<{ foods?: OnlineFood[] } | null | undefined>;
+type SearchGrounded = (
+  query: string,
+  signal: AbortSignal | undefined,
+  timeoutMs: number
+) => Promise<GroundedEstimate | null>;
+type SearchGroundedBatch = (
+  queries: string[],
+  signal: AbortSignal | undefined,
+  timeoutMs: number
+) => Promise<GroundedBatch | null>;
+
+/** The searches a lookup calls; tests pass their own. */
+export interface FoodSearchDependencies {
+  searchLocal?: SearchLocal;
+  searchCloud?: SearchCloud;
+  getFoodsByIds?: (ids: string[]) => Promise<FoodItem[]>;
+  searchGrounded?: SearchGrounded;
+  searchGroundedBatch?: SearchGroundedBatch;
+}
+
+interface FoodSearchPage<Food> {
+  results: Food[];
+  source: string;
+  sourcesTried: string[];
+  fallbackUsed: boolean;
+  errorsBySource: Record<string, string>;
+  errorReasonsBySource: Record<string, string>;
+}
+
+export interface LocalFoodPage extends FoodSearchPage<FoodItem> {
+  localRowsCount: number;
+  localOffset: number;
+  nextOffset: number;
+  hasMoreLocal: boolean;
+}
+
+export interface LocalSearchOptions extends CatalogSearchOptions {
+  /** Foods to put on the first page whatever the query is. */
+  pinnedFoodIds?: string[];
+  dependencies?: FoodSearchDependencies;
+}
+
+export interface OnlineSearchOptions {
+  query?: string;
+  onlinePage?: number;
+  onlinePageSize?: number;
+  dependencies?: FoodSearchDependencies;
+}
+
+/** What identifies the food an entry is about. */
+interface EntryQuery {
+  entryName?: string;
+  lookupTerms?: string[];
+  entryCategory?: string | null;
+  preferBrandMatches?: boolean;
+  sourcePreferenceWeights?: SourceWeights | null;
+}
+
+interface LookupOptions extends Omit<EntryQuery, 'preferBrandMatches'> {
+  isOnline?: boolean;
+  allowGroundingFallback?: boolean;
+  localLimit?: number;
+  onlinePageSize?: number;
+}
+
+export interface AiFoodLookupOptions extends LookupOptions {
+  dependencies?: FoodSearchDependencies;
+}
+
+/** One food compared with one search term. */
+interface Candidate {
+  source: string;
+  queryUsed: string;
+  food: LookupCandidateFood;
+  score: number;
+  confidence: LookupConfidence;
+  weightedScore: number;
+  confidenceComponents: ConfidenceComponents;
+  dataQuality: string;
+  hasUsableData: boolean;
+}
+
+/** A match the user accepted earlier in this session. */
+interface AcceptedLookup {
+  usedSource: string;
+  queryUsed: string;
+  matchScore: number;
+  matchConfidence: LookupConfidence;
+  matchedFood: MatchedFood;
+  queryTokens: string[];
+  recordedAt: number;
+}
+
+interface AcceptedHistoryMatch {
+  cacheKey: string;
+  record: AcceptedLookup | null;
+  candidate: Candidate;
+}
+
+/** An entry that no food source could answer, queued for one web search. */
+export interface GroundingRequest {
+  entryKey: string;
+  entryName: string;
+  groundingQuery: string;
+  sourcesTried: string[];
+  errorsBySource: Record<string, string>;
+  errorReasonsBySource: Record<string, string>;
+  sourcePreferenceWeights: SourceWeights | null;
+}
+
+/** What a failed request may carry. */
+type LookupError = {
+  message?: unknown;
+  status?: unknown;
+  details?: unknown;
+  name?: unknown;
+} | null;
 
 export const FOOD_SEARCH_SOURCE = Object.freeze({
   LOCAL: 'local',
@@ -19,13 +161,14 @@ export const FOOD_SEARCH_SOURCE = Object.freeze({
   AI_WEB_SEARCH: 'ai_web_search',
 });
 
-export const FOOD_SEARCH_SOURCE_LABELS = Object.freeze({
-  [FOOD_SEARCH_SOURCE.LOCAL]: 'Local',
-  [FOOD_SEARCH_SOURCE.CLOUD]: 'Online database',
-  [FOOD_SEARCH_SOURCE.AI_WEB_SEARCH]: 'Web',
-});
+export const FOOD_SEARCH_SOURCE_LABELS: Readonly<Record<string, string>> =
+  Object.freeze({
+    [FOOD_SEARCH_SOURCE.LOCAL]: 'Local',
+    [FOOD_SEARCH_SOURCE.CLOUD]: 'Online database',
+    [FOOD_SEARCH_SOURCE.AI_WEB_SEARCH]: 'Web',
+  });
 
-export const getFoodSearchSourceLabel = (source) => {
+export const getFoodSearchSourceLabel = (source: string): string => {
   return FOOD_SEARCH_SOURCE_LABELS[source] || 'Unknown';
 };
 
@@ -48,18 +191,19 @@ const AI_SCORE_THRESHOLD = Object.freeze({
  * the two paths cannot drift (the batch used to flat-score every estimate at
  * the low threshold regardless of the model's stated confidence).
  */
-const GROUNDED_CONFIDENCE_SCORE_MAP = Object.freeze({
-  high: 0.78,
-  medium: 0.64,
-  low: AI_SCORE_THRESHOLD.low,
-});
+const GROUNDED_CONFIDENCE_SCORE_MAP: Readonly<Record<string, number>> =
+  Object.freeze({
+    high: 0.78,
+    medium: 0.64,
+    low: AI_SCORE_THRESHOLD.low,
+  });
 
-const resolveGroundedScoreFromConfidence = (confidence) => {
+const resolveGroundedScoreFromConfidence = (confidence: unknown) => {
   const key = String(confidence || '').toLowerCase();
   return GROUNDED_CONFIDENCE_SCORE_MAP[key] || AI_SCORE_THRESHOLD.low;
 };
 
-const DEDUPE_NAME_ALIAS_MAP = Object.freeze({
+const DEDUPE_NAME_ALIAS_MAP: Readonly<Record<string, string>> = Object.freeze({
   kanin: 'rice',
   sinangag: 'rice',
   'garlic fried rice': 'rice',
@@ -76,7 +220,7 @@ const DEDUPE_NAME_ALIAS_MAP = Object.freeze({
  * same token; anything unusual is left untouched (both sides normalize
  * identically, so unmatched words never regress).
  */
-const stemPluralToken = (token) => {
+const stemPluralToken = (token: string) => {
   if (token.length <= 3) {
     return token;
   }
@@ -130,16 +274,18 @@ const BRAND_INTENT_TOKEN_HINTS = new Set(
   ].map(stemPluralToken)
 );
 
-const SOURCE_TRUST_MULTIPLIER = Object.freeze({
-  [FOOD_SEARCH_SOURCE.LOCAL]: 1,
-  [FOOD_SEARCH_SOURCE.CLOUD]: 0.98,
-  [FOOD_SEARCH_SOURCE.AI_WEB_SEARCH]: 0.75,
-  estimate: 0.55,
-});
+const SOURCE_TRUST_MULTIPLIER: Readonly<Record<string, number>> = Object.freeze(
+  {
+    [FOOD_SEARCH_SOURCE.LOCAL]: 1,
+    [FOOD_SEARCH_SOURCE.CLOUD]: 0.98,
+    [FOOD_SEARCH_SOURCE.AI_WEB_SEARCH]: 0.75,
+    estimate: 0.55,
+  }
+);
 
-// Single canonical definition — foodLookupContext.js imports this instead of
+// Single canonical definition — foodLookupContext.ts imports this instead of
 // keeping a drifting copy.
-export const resolveSourceTrustMultiplier = (source) => {
+export const resolveSourceTrustMultiplier = (source: string): number => {
   return SOURCE_TRUST_MULTIPLIER[source] || SOURCE_TRUST_MULTIPLIER.estimate;
 };
 
@@ -160,9 +306,9 @@ const SOURCE_ERROR_REASON = Object.freeze({
   GROUNDING_UNKNOWN: FOOD_LOOKUP_ERROR_REASON_CODES.grounding_unknown_error,
 });
 
-let aiLookupSessionCache = new Map();
+let aiLookupSessionCache: Map<string, FoodLookupResult | null> = new Map();
 const AI_LOOKUP_SESSION_CACHE_MAX_ENTRIES = 200;
-let acceptedAiLookupReuseCache = new Map();
+let acceptedAiLookupReuseCache: Map<string, AcceptedLookup> = new Map();
 const ACCEPTED_AI_LOOKUP_REUSE_CACHE_MAX_ENTRIES = 300;
 
 const LOOKUP_DECISION = Object.freeze({
@@ -221,18 +367,21 @@ const SIGNIFICANT_QUERY_STOPWORDS = new Set([
   'with',
 ]);
 
-const getAiLookupSessionCacheValue = (key) => {
+const getAiLookupSessionCacheValue = (key: string) => {
   if (!aiLookupSessionCache.has(key)) {
     return null;
   }
 
-  const value = aiLookupSessionCache.get(key);
+  const value = aiLookupSessionCache.get(key)!;
   aiLookupSessionCache.delete(key);
   aiLookupSessionCache.set(key, value);
   return value;
 };
 
-const setAiLookupSessionCacheValue = (key, value) => {
+const setAiLookupSessionCacheValue = (
+  key: string,
+  value: FoodLookupResult | null
+) => {
   if (aiLookupSessionCache.has(key)) {
     aiLookupSessionCache.delete(key);
   }
@@ -247,18 +396,18 @@ const setAiLookupSessionCacheValue = (key, value) => {
   }
 };
 
-const getAcceptedAiLookupReuseValue = (key) => {
+const getAcceptedAiLookupReuseValue = (key: string) => {
   if (!acceptedAiLookupReuseCache.has(key)) {
     return null;
   }
 
-  const value = acceptedAiLookupReuseCache.get(key);
+  const value = acceptedAiLookupReuseCache.get(key)!;
   acceptedAiLookupReuseCache.delete(key);
   acceptedAiLookupReuseCache.set(key, value);
   return value;
 };
 
-const setAcceptedAiLookupReuseValue = (key, value) => {
+const setAcceptedAiLookupReuseValue = (key: string, value: AcceptedLookup) => {
   if (acceptedAiLookupReuseCache.has(key)) {
     acceptedAiLookupReuseCache.delete(key);
   }
@@ -275,16 +424,16 @@ const setAcceptedAiLookupReuseValue = (key, value) => {
   }
 };
 
-const normalizeQuery = (query) => String(query ?? '').trim();
+const normalizeQuery = (query: unknown) => String(query ?? '').trim();
 
-const normalizeTokenString = (value) =>
+const normalizeTokenString = (value: unknown) =>
   String(value ?? '')
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 
-const tokenize = (value) => {
+const tokenize = (value: unknown) => {
   const normalized = normalizeTokenString(value);
   if (!normalized) {
     return [];
@@ -299,16 +448,16 @@ const tokenize = (value) => {
   });
 };
 
-const toSortedUniqueTokens = (value) =>
+const toSortedUniqueTokens = (value: unknown) =>
   [...new Set(tokenize(value))].sort((a, b) => a.localeCompare(b));
 
-const toSignificantTokens = (value) =>
+const toSignificantTokens = (value: unknown) =>
   toSortedUniqueTokens(value).filter(
     (token) => token.length > 2 && !SIGNIFICANT_QUERY_STOPWORDS.has(token)
   );
 
-const dedupeTerms = (terms) => {
-  const unique = [];
+const dedupeTerms = (terms: string[]) => {
+  const unique: string[] = [];
   const seen = new Set();
 
   terms.forEach((term) => {
@@ -323,7 +472,7 @@ const dedupeTerms = (terms) => {
   return unique;
 };
 
-const resolveConfidencePenalty = (confidence) => {
+const resolveConfidencePenalty = (confidence: unknown) => {
   const normalized = String(confidence || '')
     .trim()
     .toLowerCase();
@@ -333,13 +482,14 @@ const resolveConfidencePenalty = (confidence) => {
 };
 
 /** Numeric fallback score used when only a categorical confidence is available. */
-const AI_CONFIDENCE_CATEGORY_SCORE = Object.freeze({
-  high: 0.9,
-  medium: 0.74,
-  low: 0.58,
-});
+const AI_CONFIDENCE_CATEGORY_SCORE: Readonly<Record<string, number>> =
+  Object.freeze({
+    high: 0.9,
+    medium: 0.74,
+    low: 0.58,
+  });
 
-const resolveConfidenceScore = (confidence) => {
+const resolveConfidenceScore = (confidence: unknown) => {
   const normalized = String(confidence || '')
     .trim()
     .toLowerCase();
@@ -355,7 +505,7 @@ const resolveConfidenceScore = (confidence) => {
  */
 const AI_CONFIDENCE_FALLBACK_PENALTY_MULTIPLIER = 0.7;
 
-const resolveCanonicalFoodLabel = (value) => {
+const resolveCanonicalFoodLabel = (value: unknown) => {
   const normalized = normalizeTokenString(value);
   if (!normalized) {
     return '';
@@ -374,12 +524,14 @@ const resolveCanonicalFoodLabel = (value) => {
   return normalized;
 };
 
-export const dedupeExtractedFoodEntries = (entries = []) => {
+export const dedupeExtractedFoodEntries = (
+  entries: AiFoodEntry[] | null = []
+): AiFoodEntry[] => {
   if (!Array.isArray(entries) || entries.length === 0) {
     return [];
   }
 
-  const byCanonicalKey = new Map();
+  const byCanonicalKey: Map<string, AiFoodEntry> = new Map();
 
   entries.forEach((entry) => {
     if (!entry || typeof entry !== 'object') {
@@ -437,7 +589,7 @@ export const dedupeExtractedFoodEntries = (entries = []) => {
   return Array.from(byCanonicalKey.values());
 };
 
-const cloneLookupResult = (result) => {
+const cloneLookupResult = <T>(result: T): T => {
   if (typeof globalThis.structuredClone === 'function') {
     return globalThis.structuredClone(result);
   }
@@ -449,6 +601,10 @@ const resolveWeightedConfidence = ({
   score,
   source,
   sourcePreferenceWeights = null,
+}: {
+  score: number;
+  source: string;
+  sourcePreferenceWeights?: SourceWeights | null;
 }) => {
   const rawScore = Number.isFinite(score) ? Math.max(0, Math.min(1, score)) : 0;
   const baseTrustMultiplier = resolveSourceTrustMultiplier(source);
@@ -485,7 +641,7 @@ const buildAiLookupCacheKey = ({
   onlinePageSize = AI_ONLINE_PAGE_SIZE,
   sourcePreferenceWeights = null,
   preferBrandMatches = false,
-} = {}) => {
+}: LookupOptions & { preferBrandMatches?: boolean } = {}) => {
   const normalizedEntry = normalizeTokenString(entryName);
   const normalizedTerms = dedupeTerms(
     (Array.isArray(lookupTerms) ? lookupTerms : []).map((term) =>
@@ -534,7 +690,7 @@ const buildAcceptedReuseCacheKey = ({
   entryName = '',
   entryCategory = null,
   preferBrandMatches = false,
-} = {}) => {
+}: EntryQuery = {}) => {
   const normalizedEntry = normalizeTokenString(entryName) || 'unknown_food';
   const normalizedCategory =
     String(entryCategory || '')
@@ -548,7 +704,7 @@ const buildAcceptedReuseCacheKey = ({
   ].join('::');
 };
 
-const cloneAcceptedReuseRecord = (record) => {
+const cloneAcceptedReuseRecord = (record: AcceptedLookup | null) => {
   if (!record || typeof record !== 'object') {
     return null;
   }
@@ -556,7 +712,10 @@ const cloneAcceptedReuseRecord = (record) => {
   return cloneLookupResult(record);
 };
 
-const detectBrandIntent = ({ entryName = '', lookupTerms = [] } = {}) => {
+const detectBrandIntent = ({
+  entryName = '',
+  lookupTerms = [],
+}: EntryQuery = {}) => {
   const normalizedEntryName = normalizeTokenString(entryName);
   const normalizedTerms = (Array.isArray(lookupTerms) ? lookupTerms : [])
     .map((term) => normalizeTokenString(term))
@@ -593,10 +752,10 @@ const detectBrandIntent = ({ entryName = '', lookupTerms = [] } = {}) => {
   return combinedTokens.some((token) => BRAND_INTENT_TOKEN_HINTS.has(token));
 };
 
-const hasUsablePer100g = (per100g, foodName = '') =>
+const hasUsablePer100g = (per100g: Untrusted<LookupPer100g>, foodName = '') =>
   checkPer100gPlausibility(per100g, foodName).valid;
 
-const resolveDataQuality = (food) => {
+const resolveDataQuality = (food: LookupCandidateFood | null) => {
   if (!food || typeof food !== 'object') {
     return LOOKUP_DATA_QUALITY.MISSING;
   }
@@ -611,13 +770,13 @@ const resolveDataQuality = (food) => {
     : LOOKUP_DATA_QUALITY.INCOMPLETE_PER_100G;
 };
 
-const isDataQualityUsable = (dataQuality) =>
+const isDataQualityUsable = (dataQuality: string) =>
   dataQuality === LOOKUP_DATA_QUALITY.COMPLETE;
 
 const hasMaterialNewTokens = ({
   currentTokens = [],
   acceptedTokens = [],
-} = {}) => {
+}: { currentTokens?: string[]; acceptedTokens?: string[] } = {}) => {
   const acceptedTokenSet = new Set(acceptedTokens);
   return currentTokens.some((token) => !acceptedTokenSet.has(token));
 };
@@ -629,7 +788,7 @@ const buildLookupDecisionMeta = ({
   acceptedFromHistory = false,
   escalationAttempted = false,
   escalationReason = null,
-} = {}) => ({
+}: Partial<LookupDecision> = {}): LookupDecision => ({
   decision,
   decisionReason,
   dataQuality,
@@ -642,14 +801,21 @@ const buildLookupDecisionMeta = ({
 // always present; micro nutrients only appear when the source actually
 // provided one (grounded estimates with micro support). Untracked stays
 // absent, never zero.
-const MATCHED_FOOD_MICRO_KEYS = ['fiber', 'sodium', 'saturatedFats', 'sugars'];
+const MATCHED_FOOD_MICRO_KEYS: NutrientKey[] = [
+  'fiber',
+  'sodium',
+  'saturatedFats',
+  'sugars',
+];
 
-const buildMatchedFoodPer100g = (per100g) => {
+const buildMatchedFoodPer100g = (
+  per100g: LookupPer100g | null | undefined
+): LookupPer100g | null => {
   if (!per100g || typeof per100g !== 'object') {
     return null;
   }
 
-  const normalized = {
+  const normalized: LookupPer100g = {
     calories: Number(per100g.calories) || 0,
     protein: Number(per100g.protein) || 0,
     carbs: Number(per100g.carbs) || 0,
@@ -658,7 +824,7 @@ const buildMatchedFoodPer100g = (per100g) => {
 
   MATCHED_FOOD_MICRO_KEYS.forEach((key) => {
     const raw = per100g[key];
-    if (raw == null || raw === '') {
+    if (raw == null || (raw as unknown) === '') {
       return;
     }
     const numeric = Number(raw);
@@ -677,7 +843,13 @@ const buildCandidate = ({
   food,
   score,
   sourcePreferenceWeights = null,
-}) => {
+}: {
+  source: string;
+  queryUsed: string;
+  food: LookupCandidateFood | null;
+  score: number;
+  sourcePreferenceWeights?: SourceWeights | null;
+}): Candidate | null => {
   if (!food) {
     return null;
   }
@@ -729,7 +901,7 @@ const CONFECTIONERY_BRAND_PATTERN =
 const CONFECTIONERY_QUERY_PATTERN =
   /\b(chocolate|candy|sweet|easter|peanut butter cup|reese|hershey|mars|cocktail|bar|truffle|fudge|caramel|marshmallow)\b/i;
 
-const isGenericBrandPlaceholder = (brand) => {
+const isGenericBrandPlaceholder = (brand: unknown) => {
   const normalized = normalizeTokenString(brand);
   return !normalized || normalized === 'not a branded item';
 };
@@ -741,7 +913,14 @@ const collectTopCandidates = ({
   source,
   preferBrandMatches = false,
   sourcePreferenceWeights = null,
-}) => {
+}: {
+  query: string;
+  primaryQuery?: string;
+  foods?: LookupCandidateFood[] | null;
+  source: string;
+  preferBrandMatches?: boolean;
+  sourcePreferenceWeights?: SourceWeights | null;
+}): Candidate[] => {
   const queryTokens = [...new Set(tokenize(query))];
   const primaryTokens = new Set(tokenize(primaryQuery));
   // A secondary lookupTerm that drops core tokens from the primary dish (e.g.
@@ -789,7 +968,7 @@ const collectTopCandidates = ({
     });
 };
 
-const pickTopCandidateAcrossTerms = (candidateGroups = []) => {
+const pickTopCandidateAcrossTerms = (candidateGroups: Candidate[][] = []) => {
   const ranked = candidateGroups
     .flat()
     .filter(Boolean)
@@ -803,7 +982,7 @@ const pickTopCandidateAcrossTerms = (candidateGroups = []) => {
 
   // Dedupe identical foods found across multiple lookup terms so a strong
   // match retrieved by two queries is never treated as ambiguous with itself.
-  const uniqueRanked = [];
+  const uniqueRanked: Candidate[] = [];
   const seenFoodKeys = new Set();
   ranked.forEach((candidate) => {
     const foodKey = candidate.food?.id
@@ -828,6 +1007,11 @@ const resolveLocalDecision = ({
   secondLocal = null,
   preferBrandMatches = false,
   acceptedHistoryMatch = null,
+}: {
+  bestLocal?: Candidate | null;
+  secondLocal?: Candidate | null;
+  preferBrandMatches?: boolean;
+  acceptedHistoryMatch?: AcceptedHistoryMatch | null;
 } = {}) => {
   if (acceptedHistoryMatch?.candidate?.hasUsableData) {
     return buildLookupDecisionMeta({
@@ -933,7 +1117,16 @@ const buildResolvedLookupResult = ({
   sourcePreferenceWeights = null,
   decisionMeta = {},
   status = 'resolved',
-} = {}) => {
+}: {
+  candidate?: Candidate | null;
+  sourcesTried?: string[];
+  errorsBySource?: Record<string, string>;
+  errorReasonsBySource?: Record<string, string>;
+  fallbackUsed?: boolean;
+  sourcePreferenceWeights?: SourceWeights | null;
+  decisionMeta?: Partial<LookupDecision>;
+  status?: string;
+} = {}): FoodLookupResult | null => {
   if (!candidate?.food) {
     return null;
   }
@@ -982,7 +1175,10 @@ export const resetAcceptedAiLookupReuseCache = () => {
 export const recordAcceptedAiFoodLookup = ({
   entry = null,
   lookupMeta = null,
-} = {}) => {
+}: {
+  entry?: Partial<AiFoodEntry> | null;
+  lookupMeta?: AiLookupMeta | null;
+} = {}): boolean => {
   const entryName = String(entry?.name || lookupMeta?.entryName || '').trim();
   if (!entryName) {
     return false;
@@ -1041,12 +1237,12 @@ export const recordAcceptedAiFoodLookup = ({
   return true;
 };
 
-const toErrorMessage = (error, fallbackMessage) => {
+const toErrorMessage = (error: LookupError, fallbackMessage: string) => {
   const message = String(error?.message ?? '').trim();
   return message || fallbackMessage;
 };
 
-const shouldForceGroundingFallbackFromCloudError = (error) => {
+const shouldForceGroundingFallbackFromCloudError = (error: LookupError) => {
   const statusCode = Number(error?.status);
   const message = String(error?.message || '')
     .toLowerCase()
@@ -1081,7 +1277,7 @@ const shouldForceGroundingFallbackFromCloudError = (error) => {
   );
 };
 
-const resolveGroundingFailureReason = (error) => {
+const resolveGroundingFailureReason = (error: LookupError): string => {
   const statusCode = Number(error?.status);
   const message = String(error?.message || '')
     .toLowerCase()
@@ -1153,17 +1349,17 @@ const buildDefaultResult = () => ({
 });
 
 const loadSearchLocal = async () =>
-  (await import('./foodCatalog.js')).searchFoods;
+  (await import('./foodCatalog.ts')).searchFoods;
 const loadGetFoodsByIds = async () =>
-  (await import('./foodCatalog.js')).getFoodsByIds;
+  (await import('./foodCatalog.ts')).getFoodsByIds;
 const loadSearchCloud = async () =>
-  (await import('./foodCloud.js')).searchFoods;
+  (await import('./foodCloud.ts')).searchFoods;
 const loadGroundedMacroLookup = async () =>
-  (await import('./openrouter.js')).fetchMacrosWithGrounding;
+  (await import('./openrouter.ts')).fetchMacrosWithGrounding;
 const loadGroundedMacroLookupBatch = async () =>
-  (await import('./openrouter.js')).fetchMacrosWithGroundingBatch;
+  (await import('./openrouter.ts')).fetchMacrosWithGroundingBatch;
 
-const resolveAiConfidence = (score) => {
+const resolveAiConfidence = (score: number): LookupConfidence => {
   if (!Number.isFinite(score) || score <= 0) {
     return 'low';
   }
@@ -1176,7 +1372,11 @@ const resolveAiConfidence = (score) => {
   return 'low';
 };
 
-const buildNameMatchScore = (query, food, options = {}) => {
+const buildNameMatchScore = (
+  query: string,
+  food: LookupCandidateFood | null,
+  options: { preferBrandMatches?: boolean } = {}
+) => {
   const normalizedQuery = normalizeTokenString(query);
   if (!normalizedQuery) {
     return 0;
@@ -1316,10 +1516,15 @@ const searchOnlineHierarchy = async ({
   page,
   pageSize,
   dependencies,
-}) => {
-  const sourcesTried = [];
-  const errorsBySource = {};
-  const errorReasonsBySource = {};
+}: {
+  query: string;
+  page: number;
+  pageSize: number;
+  dependencies: { searchCloud: SearchCloud };
+}): Promise<Omit<FoodSearchPage<OnlineFood>, 'fallbackUsed'>> => {
+  const sourcesTried: string[] = [];
+  const errorsBySource: Record<string, string> = {};
+  const errorReasonsBySource: Record<string, string> = {};
 
   sourcesTried.push(FOOD_SEARCH_SOURCE.CLOUD);
   try {
@@ -1342,7 +1547,7 @@ const searchOnlineHierarchy = async ({
     }
   } catch (error) {
     errorsBySource[FOOD_SEARCH_SOURCE.CLOUD] = toErrorMessage(
-      error,
+      error as LookupError,
       'Online database search failed.'
     );
     errorReasonsBySource[FOOD_SEARCH_SOURCE.CLOUD] =
@@ -1364,6 +1569,12 @@ const loadDependencies = async ({
   includeGrounding = false,
   includeGroundingBatch = false,
   dependencies = {},
+}: {
+  includeLocal?: boolean;
+  includeGetFoodsByIds?: boolean;
+  includeGrounding?: boolean;
+  includeGroundingBatch?: boolean;
+  dependencies?: FoodSearchDependencies;
 } = {}) => {
   const resolvedSearchLocal = includeLocal
     ? dependencies.searchLocal || (await loadSearchLocal())
@@ -1390,14 +1601,6 @@ const loadDependencies = async ({
   };
 };
 
-/**
- * @param {{ query?: string, category?: string|null, subcategory?: string|null,
- *   sortBy?: string, sortOrder?: string, preferBrandMatches?: boolean,
- *   limit?: number, offset?: number, pinnedFoodIds?: string[],
- *   dependencies?: object }} [options]
- * @returns {Promise<{ results: import('../types/food.ts').FoodItem[], nextOffset: number,
- *   hasMoreLocal: boolean }>}
- */
 export const searchFoodsLocal = async ({
   query = '',
   category = null,
@@ -1409,7 +1612,7 @@ export const searchFoodsLocal = async ({
   offset = 0,
   pinnedFoodIds = [],
   dependencies = {},
-} = {}) => {
+}: LocalSearchOptions = {}): Promise<LocalFoodPage> => {
   const normalizedQuery = normalizeQuery(query);
   const normalizedOffset = Math.max(0, Math.floor(Number(offset) || 0));
   const normalizedLimit = Math.max(1, Math.floor(Number(limit) || 500));
@@ -1427,7 +1630,7 @@ export const searchFoodsLocal = async ({
     dependencies,
   });
 
-  const localResults = await resolvedDependencies.searchLocal({
+  const localResults = await resolvedDependencies.searchLocal!({
     query: normalizedQuery,
     category,
     subcategory,
@@ -1447,7 +1650,7 @@ export const searchFoodsLocal = async ({
 
   const safeLocalResults = Array.isArray(localResults) ? localResults : [];
 
-  const mergedById = new Map();
+  const mergedById: Map<string, FoodItem> = new Map();
   (Array.isArray(pinnedRows) ? pinnedRows : []).forEach((food) => {
     if (!food?.id) return;
     mergedById.set(food.id, food);
@@ -1474,17 +1677,12 @@ export const searchFoodsLocal = async ({
   };
 };
 
-/**
- * @param {{ query?: string, onlinePage?: number, onlinePageSize?: number,
- *   dependencies?: object }} [options]
- * @returns {Promise<{ results: import('../types/food.ts').OnlineFood[], errorsBySource: object }>}
- */
 export const searchFoodsOnline = async ({
   query = '',
   onlinePage = 1,
   onlinePageSize = 20,
   dependencies = {},
-} = {}) => {
+}: OnlineSearchOptions = {}): Promise<FoodSearchPage<OnlineFood>> => {
   const normalizedQuery = normalizeQuery(query);
   const resolvedDependencies = await loadDependencies({
     includeLocal: false,
@@ -1521,7 +1719,7 @@ const resolveAcceptedHistoryMatch = ({
   entryCategory = null,
   preferBrandMatches = false,
   sourcePreferenceWeights = null,
-} = {}) => {
+}: EntryQuery = {}): AcceptedHistoryMatch | null => {
   const reuseKey = buildAcceptedReuseCacheKey({
     entryName,
     entryCategory,
@@ -1578,7 +1776,7 @@ export const resolveAiFoodLookup = async ({
   onlinePageSize,
   sourcePreferenceWeights = null,
   dependencies = {},
-} = {}) => {
+}: AiFoodLookupOptions = {}): Promise<FoodLookupResult | null> => {
   const resolvedLocalLimit = Number.isFinite(Number(localLimit))
     ? Math.max(1, Math.round(Number(localLimit)))
     : AI_LOCAL_LIMIT;
@@ -1703,12 +1901,12 @@ export const resolveAiFoodLookup = async ({
     return cloneLookupResult(historyResult);
   }
 
-  const sourcesTried = [];
-  const errorsBySource = {};
-  const errorReasonsBySource = {};
+  const sourcesTried: string[] = [];
+  const errorsBySource: Record<string, string> = {};
+  const errorReasonsBySource: Record<string, string> = {};
   let shouldForceGroundingFallback = false;
 
-  const localCandidateGroups = [];
+  const localCandidateGroups: Candidate[][] = [];
   if (!sourcesTried.includes(FOOD_SEARCH_SOURCE.LOCAL)) {
     sourcesTried.push(FOOD_SEARCH_SOURCE.LOCAL);
   }
@@ -1718,7 +1916,7 @@ export const resolveAiFoodLookup = async ({
   // latency whenever a lookup escalated past local.
   const localTermResults = await Promise.allSettled(
     terms.map((term) =>
-      resolvedDependencies.searchLocal({
+      resolvedDependencies.searchLocal!({
         query: term,
         limit: resolvedLocalLimit,
         preferBrandMatches,
@@ -1813,7 +2011,7 @@ export const resolveAiFoodLookup = async ({
     return cloneLookupResult(offlineResult);
   }
 
-  const cloudCandidateGroups = [];
+  const cloudCandidateGroups: Candidate[][] = [];
   if (!sourcesTried.includes(FOOD_SEARCH_SOURCE.CLOUD)) {
     sourcesTried.push(FOOD_SEARCH_SOURCE.CLOUD);
   }
@@ -1959,7 +2157,7 @@ export const resolveAiFoodLookup = async ({
             brand: null,
             category: null,
             subcategory: 'grounded_estimate',
-            per100g: groundedEstimate.per100g,
+            per100g: groundedEstimate!.per100g,
           },
           score: groundedScore,
           sourcePreferenceWeights: effectiveSourcePreferenceWeights,
@@ -1975,7 +2173,7 @@ export const resolveAiFoodLookup = async ({
           decisionMeta: buildLookupDecisionMeta({
             decision: LOOKUP_DECISION.TRY_GROUNDING,
             decisionReason: LOOKUP_DECISION_REASON.GROUNDING_REQUIRED,
-            dataQuality: groundedCandidate.dataQuality,
+            dataQuality: groundedCandidate!.dataQuality,
             escalationAttempted: true,
             escalationReason:
               localDecision.escalationReason || localDecision.decisionReason,
@@ -1987,11 +2185,11 @@ export const resolveAiFoodLookup = async ({
       }
     } catch (error) {
       errorsBySource[FOOD_SEARCH_SOURCE.AI_WEB_SEARCH] = toErrorMessage(
-        error,
+        error as LookupError,
         'Grounded web lookup failed.'
       );
       errorReasonsBySource[FOOD_SEARCH_SOURCE.AI_WEB_SEARCH] =
-        resolveGroundingFailureReason(error);
+        resolveGroundingFailureReason(error as LookupError);
     }
   }
 
@@ -2092,7 +2290,11 @@ export const resolveAiGroundedBatch = async ({
   requests = [],
   timeoutMs,
   dependencies = {},
-} = {}) => {
+}: {
+  requests?: Partial<GroundingRequest>[] | null;
+  timeoutMs?: number;
+  dependencies?: FoodSearchDependencies;
+} = {}): Promise<Record<string, FoodLookupResult>> => {
   const resolvedTimeoutMs = Number.isFinite(Number(timeoutMs))
     ? Math.max(1000, Math.round(Number(timeoutMs)))
     : AI_GROUNDED_BATCH_TIMEOUT_MS;
@@ -2147,7 +2349,10 @@ export const resolveAiGroundedBatch = async ({
       : [...request.sourcesTried, FOOD_SEARCH_SOURCE.AI_WEB_SEARCH],
   }));
 
-  const resolveSuccess = (request, estimate) => {
+  const resolveSuccess = (
+    request: GroundingRequest,
+    estimate: GroundedEstimate
+  ): FoodLookupResult => {
     const groundedScore = resolveGroundedScoreFromConfidence(
       estimate?.confidence
     );
@@ -2190,7 +2395,11 @@ export const resolveAiGroundedBatch = async ({
     };
   };
 
-  const resolveFailure = (request, errorOrMessage, reasonCode) => {
+  const resolveFailure = (
+    request: GroundingRequest,
+    errorOrMessage: LookupError | string,
+    reasonCode?: string
+  ): FoodLookupResult => {
     const errorMessage =
       typeof errorOrMessage === 'string'
         ? errorOrMessage
@@ -2254,7 +2463,7 @@ export const resolveAiGroundedBatch = async ({
         1,
         Math.min(RAG_GROUNDING_BATCH_MAX_NAMES, withGroundingSource.length)
       );
-      const chunks = [];
+      const chunks: GroundingRequest[][] = [];
       for (
         let offset = 0;
         offset < withGroundingSource.length;
@@ -2265,7 +2474,7 @@ export const resolveAiGroundedBatch = async ({
 
       const chunkSettled = await Promise.allSettled(
         chunks.map((chunk) =>
-          resolvedDependencies.searchGroundedBatch(
+          resolvedDependencies.searchGroundedBatch!(
             chunk.map((request) => request.groundingQuery),
             undefined,
             resolvedTimeoutMs
@@ -2273,7 +2482,7 @@ export const resolveAiGroundedBatch = async ({
         )
       );
 
-      const resultsByEntryKey = [];
+      const resultsByEntryKey: [string, FoodLookupResult][] = [];
       chunks.forEach((chunk, waveIndex) => {
         const settled = chunkSettled[waveIndex];
 
@@ -2316,7 +2525,7 @@ export const resolveAiGroundedBatch = async ({
     if (typeof resolvedDependencies.searchGrounded === 'function') {
       const settledResults = await Promise.allSettled(
         withGroundingSource.map((request) =>
-          resolvedDependencies.searchGrounded(
+          resolvedDependencies.searchGrounded!(
             request.groundingQuery,
             undefined,
             resolvedTimeoutMs
@@ -2337,7 +2546,10 @@ export const resolveAiGroundedBatch = async ({
 
           return [
             request.entryKey,
-            resolveFailure(request, settled?.reason || null),
+            resolveFailure(
+              request,
+              (settled as PromiseRejectedResult)?.reason || null
+            ),
           ];
         })
       );
@@ -2357,7 +2569,7 @@ export const resolveAiGroundedBatch = async ({
     return Object.fromEntries(
       withGroundingSource.map((request) => [
         request.entryKey,
-        resolveFailure(request, error),
+        resolveFailure(request, error as LookupError),
       ])
     );
   }
@@ -2366,7 +2578,7 @@ export const resolveAiGroundedBatch = async ({
 // Per-100g derivation used when no verified lookup exists: micro nutrients from
 // the AI extraction are rescaled to per-100g so the shared scaling helper can
 // later convert them to the entry's actual gram amount. Null = untracked.
-const derivePer100gNutrient = (value, grams) => {
+const derivePer100gNutrient = (value: unknown, grams: number) => {
   if (value == null || value === '') {
     return null;
   }
@@ -2381,7 +2593,15 @@ export const resolveAiFoodEntry = async ({
   isOnline = true,
   lookupMeta = null,
   dependencies = {},
-} = {}) => {
+}: {
+  entry?: AiFoodEntry | null;
+  isOnline?: boolean;
+  lookupMeta?: AiLookupMeta | null;
+  dependencies?: FoodSearchDependencies;
+} = {}): Promise<{
+  verifiedEntry: AiFoodEntry | null;
+  lookupMeta: AiLookupMeta | null;
+}> => {
   if (!entry || typeof entry !== 'object') {
     return {
       verifiedEntry: null,
@@ -2430,7 +2650,7 @@ export const resolveAiFoodEntry = async ({
   );
 
   const basePer100g = hasLookupPer100g
-    ? resolvedLookupMeta.matchedFood.per100g
+    ? resolvedLookupMeta.matchedFood!.per100g!
     : {
         calories:
           grams > 0
@@ -2540,7 +2760,7 @@ export const searchFoodsHierarchically = async ({
   onlinePage = 1,
   onlinePageSize = 20,
   dependencies = {},
-} = {}) => {
+}: LocalSearchOptions & OnlineSearchOptions & { mode?: string } = {}) => {
   // Legacy wrapper kept for compatibility while call sites migrate.
   if (typeof console !== 'undefined' && typeof console.warn === 'function') {
     console.warn(

@@ -3,29 +3,71 @@
   resolveAiFoodLookup,
   resolveAiGroundedBatch,
   resolveSourceTrustMultiplier,
-} from './foodSearch.js';
-import { getRagSourcePreferenceWeightsForCategory } from './ragTelemetry.js';
+} from './foodSearch.ts';
+import { getRagSourcePreferenceWeightsForCategory } from './ragTelemetry.ts';
 import { mapWithConcurrencyLimit } from '../utils/concurrency.ts';
 import {
   DEFAULT_ERROR_REASON_BY_SOURCE,
   FOOD_LOOKUP_ERROR_REASONS,
   getLookupErrorRecoveryHint as resolveCanonicalRecoveryHint,
   getLookupErrorReasonMessage as resolveCanonicalReasonMessage,
-} from './foodLookupReasons.js';
-import { RAG_TIMING } from './ragBudget.js';
+} from './foodLookupReasons.ts';
+import { RAG_TIMING } from './ragBudget.ts';
+import type {
+  AiFoodEntry,
+  AiLookupMeta,
+  FoodLookupContext,
+  FoodLookupResult,
+  SourceWeights,
+} from '../types/ai.ts';
+import type { NutrientKey } from '../types/food.ts';
+import type { AiFoodLookupOptions, GroundingRequest } from './foodSearch.ts';
+
+type LookupMeta = FoodLookupResult & { entryName: string | null };
+type ReasonCode = string | null | undefined;
+/** A lookup error may say which source failed. */
+type SourceError = Error & { failedSource?: string };
+
+export interface LookupContextOptions {
+  allowGroundingFallback?: boolean;
+  enableDeferredGrounding?: boolean;
+  localLimit?: number;
+  onlinePageSize?: number;
+  sourcePreferenceWeights?: SourceWeights | null;
+}
+
+interface ResolveContextOptions {
+  messageId?: string | null;
+  entries?: AiFoodEntry[] | null;
+  isOnline?: boolean;
+  lookupOptions?: LookupContextOptions | null;
+  groundedBatchTimeoutMs?: number;
+  resolveLookup?: (
+    options: AiFoodLookupOptions
+  ) => Promise<Partial<FoodLookupResult> | null>;
+  resolveGroundedBatch?: (options: {
+    requests: GroundingRequest[];
+    timeoutMs: number;
+  }) => Promise<Record<string, Partial<FoodLookupResult>> | null>;
+}
 
 const LOOKUP_CONCURRENCY_LIMIT = 10;
 
-export const getLookupErrorReasonMessage = (reasonCode) =>
-  resolveCanonicalReasonMessage(reasonCode);
+export const getLookupErrorReasonMessage = (
+  reasonCode: ReasonCode
+): string | null => resolveCanonicalReasonMessage(reasonCode);
 
-export const getLookupErrorRecoveryHint = (reasonCode) =>
-  resolveCanonicalRecoveryHint(reasonCode);
+export const getLookupErrorRecoveryHint = (
+  reasonCode: ReasonCode
+): string | null => resolveCanonicalRecoveryHint(reasonCode);
 
 export const getLookupErrorReasonsRegistry = () =>
   Object.freeze({ ...FOOD_LOOKUP_ERROR_REASONS });
 
-export const normalizeAiLookupResult = (result, { entryName = '' } = {}) => {
+export const normalizeAiLookupResult = (
+  result: Partial<FoodLookupResult> | null | undefined,
+  { entryName = '' }: { entryName?: string | null } = {}
+): LookupMeta => {
   const normalizedSource = result?.usedSource || FOOD_SEARCH_SOURCE.LOCAL;
 
   return {
@@ -124,9 +166,18 @@ export const normalizeAiLookupResult = (result, { entryName = '' } = {}) => {
                   // lookup source did not provide stays absent, so
                   // verification keeps it untracked instead of zero-filling.
                   ...Object.fromEntries(
-                    ['fiber', 'sodium', 'saturatedFats', 'sugars']
+                    (
+                      [
+                        'fiber',
+                        'sodium',
+                        'saturatedFats',
+                        'sugars',
+                      ] as NutrientKey[]
+                    )
                       .filter((key) => {
-                        const raw = result.matchedFood.per100g[key];
+                        const raw = result.matchedFood!.per100g![
+                          key
+                        ] as unknown;
                         return (
                           raw != null &&
                           raw !== '' &&
@@ -135,7 +186,7 @@ export const normalizeAiLookupResult = (result, { entryName = '' } = {}) => {
                       })
                       .map((key) => [
                         key,
-                        Number(result.matchedFood.per100g[key]),
+                        Number(result.matchedFood!.per100g![key]),
                       ])
                   ),
                 }
@@ -152,12 +203,12 @@ export const normalizeAiLookupResult = (result, { entryName = '' } = {}) => {
 };
 
 const buildLookupErrorMeta = (
-  error,
+  error: unknown,
 
   entryName = '',
 
-  failedSource = FOOD_SEARCH_SOURCE.LOCAL
-) => {
+  failedSource: string = FOOD_SEARCH_SOURCE.LOCAL
+): LookupMeta => {
   const reasonCode =
     DEFAULT_ERROR_REASON_BY_SOURCE[failedSource] || 'local_search_failed';
 
@@ -201,7 +252,7 @@ const buildLookupErrorMeta = (
     matchedFood: null,
 
     errorsBySource: {
-      [failedSource]: error?.message || 'AI lookup failed.',
+      [failedSource]: (error as Error | null)?.message || 'AI lookup failed.',
     },
 
     errorReasonsBySource: {
@@ -212,7 +263,7 @@ const buildLookupErrorMeta = (
   };
 };
 
-const resolveEntryLookupTerms = (entry) => {
+const resolveEntryLookupTerms = (entry: AiFoodEntry | null) => {
   if (Array.isArray(entry?.lookupTerms)) {
     return entry.lookupTerms;
   }
@@ -227,7 +278,9 @@ const resolveEntryLookupTerms = (entry) => {
 const STABLE_ENTRY_TOKEN_PATTERN = /:([a-z0-9]{4,16})$/;
 
 /** Deterministic short token (6 hex chars) derived from an entry name. */
-export const buildLookupContextStableToken = (value) => {
+export const buildLookupContextStableToken = (
+  value: unknown
+): string | null => {
   const normalized = String(value || '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '')
@@ -255,10 +308,10 @@ export const buildLookupContextStableToken = (value) => {
  * Two-argument callers keep the historical positional key format unchanged.
  */
 export const buildLookupContextEntryKey = (
-  messageId,
-  index,
-  entryName = ''
-) => {
+  messageId: unknown,
+  index: unknown,
+  entryName: unknown = ''
+): string => {
   const normalizedMessageId = String(messageId || '').trim();
   const normalizedIndex = Math.max(0, Math.floor(Number(index) || 0));
 
@@ -270,12 +323,14 @@ export const buildLookupContextEntryKey = (
   return token ? `${base}:${token}` : base;
 };
 
-const stripLookupContextToken = (entryKey) =>
+const stripLookupContextToken = (entryKey: unknown) =>
   String(entryKey || '')
     .trim()
     .replace(STABLE_ENTRY_TOKEN_PATTERN, '');
 
-export const parseLookupContextEntryKeyMessageId = (entryKey) => {
+export const parseLookupContextEntryKeyMessageId = (
+  entryKey: unknown
+): string | null => {
   const normalizedKey = String(entryKey || '').trim();
   if (!normalizedKey) {
     return null;
@@ -299,7 +354,9 @@ export const parseLookupContextEntryKeyMessageId = (entryKey) => {
   }
 };
 
-export const parseLookupContextEntryKeyIndex = (entryKey) => {
+export const parseLookupContextEntryKeyIndex = (
+  entryKey: unknown
+): number | null => {
   const normalizedKey = String(entryKey || '').trim();
   if (!normalizedKey) {
     return null;
@@ -316,7 +373,9 @@ export const parseLookupContextEntryKeyIndex = (entryKey) => {
   return Number.isInteger(parsed) && parsed >= 0 ? parsed : null;
 };
 
-export const parseLookupContextEntryKeyStableToken = (entryKey) => {
+export const parseLookupContextEntryKeyStableToken = (
+  entryKey: unknown
+): string | null => {
   const match = STABLE_ENTRY_TOKEN_PATTERN.exec(String(entryKey || '').trim());
   return match ? match[1] : null;
 };
@@ -335,7 +394,7 @@ export const resolveFoodLookupContext = async ({
   resolveLookup = resolveAiFoodLookup,
 
   resolveGroundedBatch = resolveAiGroundedBatch,
-} = {}) => {
+}: ResolveContextOptions = {}): Promise<FoodLookupContext> => {
   const normalizedMessageId = String(messageId || '').trim();
 
   if (!normalizedMessageId || !Array.isArray(entries) || entries.length === 0) {
@@ -367,9 +426,11 @@ export const resolveFoodLookupContext = async ({
   // Keyed by category, holding the in-flight PROMISE: entries run under a
   // concurrency limit, so caching the resolved value would let two workers
   // for the same category each start their own read.
-  const weightsByCategory = new Map();
+  const weightsByCategory: Map<string, Promise<SourceWeights>> = new Map();
 
-  const resolveSourcePreferenceWeightsForCategory = async (category) => {
+  const resolveSourcePreferenceWeightsForCategory = async (
+    category: unknown
+  ) => {
     if (callerSourcePreferenceWeights) {
       return callerSourcePreferenceWeights;
     }
@@ -393,7 +454,7 @@ export const resolveFoodLookupContext = async ({
 
     LOOKUP_CONCURRENCY_LIMIT,
 
-    async (entry, index) => {
+    async (entry, index): Promise<[string, AiLookupMeta]> => {
       const entryKey = buildLookupContextEntryKey(
         normalizedMessageId,
         index,
@@ -433,9 +494,11 @@ export const resolveFoodLookupContext = async ({
         return [entryKey, normalizeAiLookupResult(result, { entryName })];
       } catch (error) {
         const failedSource =
-          error?.failedSource &&
-          Object.values(FOOD_SEARCH_SOURCE).includes(error.failedSource)
-            ? error.failedSource
+          (error as SourceError)?.failedSource &&
+          (Object.values(FOOD_SEARCH_SOURCE) as string[]).includes(
+            (error as SourceError).failedSource!
+          )
+            ? (error as SourceError).failedSource!
             : FOOD_SEARCH_SOURCE.LOCAL;
 
         return [entryKey, buildLookupErrorMeta(error, entryName, failedSource)];
@@ -443,7 +506,7 @@ export const resolveFoodLookupContext = async ({
     }
   );
 
-  const contextByKey = Object.fromEntries(pairs);
+  const contextByKey: FoodLookupContext = Object.fromEntries(pairs);
 
   if (
     !isOnline ||

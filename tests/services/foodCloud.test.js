@@ -10,7 +10,7 @@ import {
   FoodsApiError,
   clearFoodsSearchCache,
   getFoodsSearchCacheSize,
-} from '../../src/services/foodCloud.js';
+} from '../../src/services/foodCloud.ts';
 
 // The in-memory query-result cache is a session-level concern; every test
 // starts with an empty cache so tests keep their fetch-isolation contract.

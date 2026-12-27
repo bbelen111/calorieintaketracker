@@ -252,7 +252,7 @@ Keeps the paid OpenRouter key server-side. Controls, in request order:
 
 | Threat | Mitigation | Where |
 | --- | --- | --- |
-| API key theft from the shipped app | The key is never in the bundle — all AI calls go through the serverless proxy | `api/openrouter.js`, `src/services/openrouter.js` |
+| API key theft from the shipped app | The key is never in the bundle — all AI calls go through the serverless proxy | `api/openrouter.js`, `src/services/openrouter.ts` |
 | LLM credit abuse / cost exhaustion | Per-IP throttle via Upstash, with `Retry-After` and optional fail-closed | `checkRequestRateLimit` |
 | Rate-limit bypass by forging client IP | Bucket key prefers `x-real-ip` and takes the **last** `x-forwarded-for` hop, never the first | `resolveClientIp` |
 | Oversized or malformed prompts (cost/DoS) | 30-message cap, 500 000-byte cap, per-message validation, fixed per-mode `max_tokens` | `MAX_CONTENT_ITEMS`, `MAX_CONTENTS_PAYLOAD_BYTES`, `isValidMessage` |

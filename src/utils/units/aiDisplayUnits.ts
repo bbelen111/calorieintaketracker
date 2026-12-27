@@ -1,7 +1,7 @@
 /**
  * How the user's units reach the AI food chat. The machine payload always stays
  * kcal and grams; only the model's prose follows the display units. Kept apart
- * from `services/openrouter.js` so the pipeline can use it without pulling the
+ * from `services/openrouter.ts` so the pipeline can use it without pulling the
  * lazy-loaded client into its static imports.
  */
 

@@ -42,7 +42,7 @@ coverage table" as 0%, not as covered.
 ## Coverage — UI Tier
 
 `npm run test:ui:coverage` reports only what the UI tier owns (`src/components/**`, `src/hooks/**`,
-`src/utils/visuals/modalStack.ts`, `src/services/barcodeScanner.js`), because the logic-only modules are the
+`src/utils/visuals/modalStack.ts`, `src/services/barcodeScanner.ts`), because the logic-only modules are the
 Node tier's job and would otherwise show as 0% and drown the headline number.
 
 Measured on 2026-12-12: **lines 71.72% / branches 60.16% / functions 66.94%** across the UI-owned

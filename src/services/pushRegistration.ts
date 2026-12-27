@@ -20,18 +20,15 @@ const DEFAULT_PUSH_API_BASE =
   'https://calorieintaketracker.vercel.app/api/push';
 const REQUEST_TIMEOUT_MS = 12_000;
 
-/**
- * What this device last told the push service.
- *
- * @typedef {{
- *   installationId: string,
- *   platform: string,
- *   token: string,
- *   topics: string[],
- *   synced: boolean,
- *   updatedAt: number,
- * }} PushRegistration
- */
+/** What this device last told the push service. */
+interface PushRegistration {
+  installationId: string;
+  platform: string;
+  token: string;
+  topics: string[];
+  synced: boolean;
+  updatedAt: number;
+}
 
 export const resolvePushApiBase = () => {
   const configured =
@@ -81,24 +78,25 @@ export const getOrCreatePushInstallationId = async () => {
   return nextId;
 };
 
-/** @returns {Promise<PushRegistration|null>} */
-export const loadPushRegistrationCache = async () => {
-  try {
-    const { value } = await Preferences.get({
-      key: PUSH_REGISTRATION_CACHE_KEY,
-    });
-    if (!value) {
+export const loadPushRegistrationCache =
+  async (): Promise<PushRegistration | null> => {
+    try {
+      const { value } = await Preferences.get({
+        key: PUSH_REGISTRATION_CACHE_KEY,
+      });
+      if (!value) {
+        return null;
+      }
+      const parsed = JSON.parse(value);
+      return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch {
       return null;
     }
-    const parsed = JSON.parse(value);
-    return parsed && typeof parsed === 'object' ? parsed : null;
-  } catch {
-    return null;
-  }
-};
+  };
 
-/** @param {PushRegistration|null} record */
-export const savePushRegistrationCache = async (record) => {
+export const savePushRegistrationCache = async (
+  record: PushRegistration | null
+) => {
   try {
     if (!record) {
       await Preferences.remove({ key: PUSH_REGISTRATION_CACHE_KEY });
@@ -113,7 +111,7 @@ export const savePushRegistrationCache = async (record) => {
   }
 };
 
-const postJson = async (url, body) => {
+const postJson = async (url: string, body: unknown) => {
   const controller =
     typeof globalThis.AbortController === 'function'
       ? new globalThis.AbortController()
@@ -131,7 +129,7 @@ const postJson = async (url, body) => {
     });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const error = new Error(
+      const error: Error & { status?: number } = new Error(
         payload?.error || `Push API request failed (${response.status})`
       );
       error.status = response.status;
@@ -147,16 +145,23 @@ const postJson = async (url, body) => {
 
 /**
  * Registers or updates this device's push token and topic list with the backend.
- *
- * @param {{ token: string, topics?: string[], platform?: string, appVersion?: string }} registration
- * @returns {Promise<{ ok: boolean, installationId?: string, cached?: boolean, error?: string }>}
  */
 export const registerPushDeviceWithServer = async ({
   token,
   topics = [],
   platform = getPlatform(),
   appVersion = APP_VERSION_LABEL,
-}) => {
+}: {
+  token: string;
+  topics?: string[];
+  platform?: string;
+  appVersion?: string;
+}): Promise<{
+  ok: boolean;
+  installationId?: string;
+  cached?: boolean;
+  error?: string;
+}> => {
   const normalizedToken = String(token ?? '').trim();
   if (!normalizedToken) {
     return { ok: false, error: 'Missing push token.' };
@@ -219,17 +224,20 @@ export const registerPushDeviceWithServer = async ({
     });
     return {
       ok: false,
-      error: error?.message || 'Could not reach the push registration service.',
+      error:
+        (error as Error)?.message ||
+        'Could not reach the push registration service.',
     };
   }
 };
 
 /**
  * Unregisters this device from remote push on the backend.
- *
- * @returns {Promise<{ ok: boolean, error?: string }>}
  */
-export const unregisterPushDeviceWithServer = async () => {
+export const unregisterPushDeviceWithServer = async (): Promise<{
+  ok: boolean;
+  error?: string;
+}> => {
   const cached = await loadPushRegistrationCache();
   const installationId =
     cached?.installationId || (await getOrCreatePushInstallationId());
@@ -245,7 +253,7 @@ export const unregisterPushDeviceWithServer = async () => {
   } catch (error) {
     return {
       ok: false,
-      error: error?.message || 'Could not unregister push device.',
+      error: (error as Error)?.message || 'Could not unregister push device.',
     };
   }
 };

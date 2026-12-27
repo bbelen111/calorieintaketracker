@@ -8,7 +8,9 @@ import {
 } from '@capacitor/barcode-scanner';
 
 export class BarcodeScannerError extends Error {
-  constructor(message, code = 'UNKNOWN', cause = null) {
+  declare code: string;
+
+  constructor(message: string, code = 'UNKNOWN', cause: unknown = null) {
     super(message);
     this.name = 'BarcodeScannerError';
     this.code = code;
@@ -20,7 +22,7 @@ export function canUseNativeBarcodeScanner() {
   return Capacitor.isNativePlatform();
 }
 
-function normalizeBarcodeValue(value) {
+function normalizeBarcodeValue(value: unknown) {
   return String(value ?? '')
     .replace(/\D/g, '')
     .trim();
@@ -61,14 +63,16 @@ export async function scanNativeBarcode() {
 
     return {
       barcode,
-      format: result?.format ?? null,
+      format: (result as { format?: unknown })?.format ?? null,
     };
   } catch (error) {
     if (error instanceof BarcodeScannerError) {
       throw error;
     }
 
-    const message = String(error?.message ?? error ?? '').toLowerCase();
+    const message = String(
+      (error as Error)?.message ?? error ?? ''
+    ).toLowerCase();
     if (message.includes('cancel')) {
       throw new BarcodeScannerError(
         'Barcode scan canceled.',

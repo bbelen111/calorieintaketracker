@@ -13,7 +13,7 @@ import {
   recordRagPresentationNameDrift,
   recordRagStageLatency,
   recordRagTokenUsage,
-} from '../../src/services/ragTelemetry.js';
+} from '../../src/services/ragTelemetry.ts';
 
 test.beforeEach(() => {
   __resetRagTelemetryForTests();

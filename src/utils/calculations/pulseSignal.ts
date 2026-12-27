@@ -2,7 +2,7 @@
  * Pulse estimation from a camera photoplethysmography (PPG) signal: the mean
  * red intensity of frames from a fingertip held over the lens + torch. Pure
  * and Node-tested (tests/utils/pulseSignal.test.js); the camera plumbing lives
- * in services/cameraPulse.js.
+ * in services/cameraPulse.ts.
  *
  * Method: resample to a uniform rate, remove the slow baseline (moving-average
  * detrend), then pick the strongest autocorrelation lag inside the plausible

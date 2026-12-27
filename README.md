@@ -331,18 +331,18 @@ src/
 │   ├─ theme.ts                    # Native theme application (per-platform appliers)
 │   └─ export.ts                   # CSV/JSON export generation
 ├─ services/
-│   ├─ foodCatalog.js              # SQLite local food search (sql.js)
-│   ├─ foodCache.js                # Cache dedupe/trim helpers
-│   ├─ foodCloud.js                # Supabase catalog online search
-│   ├─ foodLookupContext.js        # AI lookup context + diagnostics metadata
-│   ├─ foodLookupReasons.js        # Canonical lookup reason codes/labels
-│   ├─ foodSearch.js               # Local/online-catalog/grounded lookup orchestration
-│   ├─ openFoodFacts.js            # OpenFoodFacts barcode lookup
-│   ├─ openrouter.js               # AI food parsing client (extraction/presentation/grounding)
-│   ├─ ragBudget.js                # RAG stage timing/budget constants
-│   ├─ ragChatPipeline.js          # Extraction → retrieval → verification → presentation
-│   ├─ ragTelemetry.js             # RAG telemetry aggregation
-│   ├─ barcodeScanner.js           # Capacitor barcode-scanner wrapper
+│   ├─ foodCatalog.ts              # SQLite local food search (sql.js)
+│   ├─ foodCache.ts                # Cache dedupe/trim helpers
+│   ├─ foodCloud.ts                # Supabase catalog online search
+│   ├─ foodLookupContext.ts        # AI lookup context + diagnostics metadata
+│   ├─ foodLookupReasons.ts        # Canonical lookup reason codes/labels
+│   ├─ foodSearch.ts               # Local/online-catalog/grounded lookup orchestration
+│   ├─ openFoodFacts.ts            # OpenFoodFacts barcode lookup
+│   ├─ openrouter.ts               # AI food parsing client (extraction/presentation/grounding)
+│   ├─ ragBudget.ts                # RAG stage timing/budget constants
+│   ├─ ragChatPipeline.ts          # Extraction → retrieval → verification → presentation
+│   ├─ ragTelemetry.ts             # RAG telemetry aggregation
+│   ├─ barcodeScanner.ts           # Capacitor barcode-scanner wrapper
 │   └─ fileShare.ts                # Export delivery (web download / native share sheet)
 ├─ hooks/
 │   ├─ useAnimatedModal.ts         # Modal lifecycle (isOpen/isClosing/requestClose)
@@ -396,13 +396,13 @@ npx cap open ios         # Open in Xcode (macOS only)
 
 ### Android Releases & Versioning
 
-- **Version bumping (`npm run version:bump`):** keeps all 5 version locations in sync in one step — `package.json`, `package-lock.json` (when present), `android/app/build.gradle` (`versionCode` + `versionName`), `ios/App/App.xcodeproj/project.pbxproj` (`CURRENT_PROJECT_VERSION` + `MARKETING_VERSION` for Debug and Release), and `APP_VERSION_LABEL` in `src/services/pushRegistration.js` — using `versionCode = major * 10000 + minor * 100 + patch`. Accepts `patch`, `minor`, `major`, or an explicit `X.Y.Z` / `vX.Y.Z`, plus `--dry-run` and `--code <int>`.
+- **Version bumping (`npm run version:bump`):** keeps all 5 version locations in sync in one step — `package.json`, `package-lock.json` (when present), `android/app/build.gradle` (`versionCode` + `versionName`), `ios/App/App.xcodeproj/project.pbxproj` (`CURRENT_PROJECT_VERSION` + `MARKETING_VERSION` for Debug and Release), and `APP_VERSION_LABEL` in `src/services/pushRegistration.ts` — using `versionCode = major * 10000 + minor * 100 + patch`. Accepts `patch`, `minor`, `major`, or an explicit `X.Y.Z` / `vX.Y.Z`, plus `--dry-run` and `--code <int>`.
 - **Signed Release APK (`.github/workflows/android-release.yml`):** triggered automatically on `v*` tag pushes. Builds the release web bundle (asserting no dev-tools chunks or `"Dev runtime started"` leaked), derives `versionName`/`versionCode` from the tag, signs using 4 GitHub Actions repository secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`), wipes temporary signing files in an `if: always()` step, uploads a 90-day artifact, and publishes a GitHub Release with auto-generated release notes and `energy-map-<tag>.apk`.
 - **Manual Dev APK (`.github/workflows/android-dev.yml`):** triggered manually (`workflow_dispatch`) from the Actions tab with an optional `publish_prerelease` toggle (default `true`). Builds with `VITE_DEV_TOOLS=true`, stamps a monotonic `versionCode` (`10000000 + run_number`) and `<version>+<short_sha>` `versionName` (rendered as `<version>+<short_sha>-debug` under `com.energymap.tracker.debug`, so it installs side-by-side with release), uploads a 30-day artifact, and optionally publishes a GitHub pre-release with auto-generated notes.
 
 ```bash
 npm run version:bump -- minor   # or patch / major / 0.2.0 (add --dry-run to preview)
-git add package.json package-lock.json android/app/build.gradle ios/App/App.xcodeproj/project.pbxproj src/services/pushRegistration.js
+git add package.json package-lock.json android/app/build.gradle ios/App/App.xcodeproj/project.pbxproj src/services/pushRegistration.ts
 git commit -m "chore(release): bump version to v0.2.0"
 git tag v0.2.0
 git push origin main v0.2.0
@@ -988,8 +988,8 @@ manualChunks(id) {
     if (id.includes('/sql.js/')) return 'chunk-sql-vendor';
   }
 
-  if (id.includes('/src/services/foodCatalog.js')) return 'chunk-food-catalog';
-  if (id.includes('/src/services/openrouter.js')) return 'chunk-openrouter';
+  if (id.includes('/src/services/foodCatalog.ts')) return 'chunk-food-catalog';
+  if (id.includes('/src/services/openrouter.ts')) return 'chunk-openrouter';
 
   return undefined;
 }

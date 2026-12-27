@@ -7,7 +7,18 @@
  * reason codes through these helpers so the registries cannot drift apart.
  */
 
-export const FOOD_LOOKUP_ERROR_REASONS = Object.freeze({
+interface LookupErrorReason {
+  message: string;
+  recoveryHint: string;
+  chipLabel: string;
+  defaultSource: string;
+}
+
+type ReasonCode = string | null | undefined;
+
+export const FOOD_LOOKUP_ERROR_REASONS: Readonly<
+  Record<string, LookupErrorReason>
+> = Object.freeze({
   local_search_failed: {
     message: "We couldn't find a match in the local food database.",
     recoveryHint: 'Try again in a moment, or log manually if needed.',
@@ -72,39 +83,44 @@ export const FOOD_LOOKUP_ERROR_REASONS = Object.freeze({
   },
 });
 
-export const LOOKUP_STATUS_CHIP_LABELS = Object.freeze({
-  needs_grounding: 'Grounded fallback',
-  no_match: 'No close match',
-  error: 'Lookup issue',
-});
+export const LOOKUP_STATUS_CHIP_LABELS: Readonly<Record<string, string>> =
+  Object.freeze({
+    needs_grounding: 'Grounded fallback',
+    no_match: 'No close match',
+    error: 'Lookup issue',
+  });
 
-export const LOOKUP_DECISION_REASON_LABELS = Object.freeze({
-  accepted_history_match: 'Reused accepted match',
-  strong_local_match: 'Strong local match',
-  dominant_local_match: 'Strong local match',
-  local_retained_after_cloud: 'Kept local match',
-  cloud_resolved_ambiguity: 'Resolved online',
-  cloud_completed_missing_macros: 'Completed nutrition',
-  cloud_better_match: 'Better online match',
-  cloud_no_better_match: 'Kept local result',
-  cloud_no_close_match: 'No close match',
-  local_ambiguous: 'Local ambiguity',
-  missing_macros: 'Missing local macros',
-  brand_mismatch: 'Brand mismatch',
-  weak_local_match: 'Weak local match',
-  no_close_match: 'No close match',
-  grounding_required: 'Grounded fallback',
-});
+export const LOOKUP_DECISION_REASON_LABELS: Readonly<Record<string, string>> =
+  Object.freeze({
+    accepted_history_match: 'Reused accepted match',
+    strong_local_match: 'Strong local match',
+    dominant_local_match: 'Strong local match',
+    local_retained_after_cloud: 'Kept local match',
+    cloud_resolved_ambiguity: 'Resolved online',
+    cloud_completed_missing_macros: 'Completed nutrition',
+    cloud_better_match: 'Better online match',
+    cloud_no_better_match: 'Kept local result',
+    cloud_no_close_match: 'No close match',
+    local_ambiguous: 'Local ambiguity',
+    missing_macros: 'Missing local macros',
+    brand_mismatch: 'Brand mismatch',
+    weak_local_match: 'Weak local match',
+    no_close_match: 'No close match',
+    grounding_required: 'Grounded fallback',
+  });
 
-export const DEFAULT_ERROR_REASON_BY_SOURCE = Object.freeze({
-  local: 'local_search_failed',
-  cloud: 'cloud_search_failed',
-  ai_web_search: 'grounding_unknown_error',
-});
+export const DEFAULT_ERROR_REASON_BY_SOURCE: Readonly<Record<string, string>> =
+  Object.freeze({
+    local: 'local_search_failed',
+    cloud: 'cloud_search_failed',
+    ai_web_search: 'grounding_unknown_error',
+  });
 
-const normalizeReasonCode = (value) => String(value || '').trim();
+const normalizeReasonCode = (value: ReasonCode) => String(value || '').trim();
 
-export const getLookupErrorReasonMessage = (reasonCode) => {
+export const getLookupErrorReasonMessage = (
+  reasonCode: ReasonCode
+): string | null => {
   const normalizedReason = normalizeReasonCode(reasonCode);
   if (!normalizedReason) {
     return null;
@@ -113,7 +129,9 @@ export const getLookupErrorReasonMessage = (reasonCode) => {
   return entry?.message || null;
 };
 
-export const getLookupErrorRecoveryHint = (reasonCode) => {
+export const getLookupErrorRecoveryHint = (
+  reasonCode: ReasonCode
+): string | null => {
   const normalizedReason = normalizeReasonCode(reasonCode);
   if (!normalizedReason) {
     return null;
@@ -122,7 +140,9 @@ export const getLookupErrorRecoveryHint = (reasonCode) => {
   return entry?.recoveryHint || null;
 };
 
-export const getFallbackReasonChipLabel = (reasonCode) => {
+export const getFallbackReasonChipLabel = (
+  reasonCode: ReasonCode
+): string | null => {
   const normalizedReason = normalizeReasonCode(reasonCode);
   if (!normalizedReason) {
     return null;
@@ -131,7 +151,7 @@ export const getFallbackReasonChipLabel = (reasonCode) => {
   return entry?.chipLabel || null;
 };
 
-export const getLookupStatusChipLabel = (status) => {
+export const getLookupStatusChipLabel = (status: ReasonCode): string | null => {
   const normalizedStatus = String(status || '')
     .trim()
     .toLowerCase();
@@ -141,7 +161,9 @@ export const getLookupStatusChipLabel = (status) => {
   return LOOKUP_STATUS_CHIP_LABELS[normalizedStatus] || null;
 };
 
-export const getLookupDecisionReasonChipLabel = (reasonCode) => {
+export const getLookupDecisionReasonChipLabel = (
+  reasonCode: ReasonCode
+): string | null => {
   const normalizedReason = normalizeReasonCode(reasonCode).toLowerCase();
   if (!normalizedReason) {
     return null;
@@ -158,11 +180,12 @@ export const getLookupDecisionReasonLabels = () =>
  * `SOURCE_ERROR_REASON` identifiers in foodSearch) can never drift from the
  * canonical key set.
  */
-export const FOOD_LOOKUP_ERROR_REASON_CODES = Object.freeze(
-  Object.fromEntries(
-    Object.keys(FOOD_LOOKUP_ERROR_REASONS).map((reasonCode) => [
-      reasonCode,
-      reasonCode,
-    ])
-  )
-);
+export const FOOD_LOOKUP_ERROR_REASON_CODES: Readonly<Record<string, string>> =
+  Object.freeze(
+    Object.fromEntries(
+      Object.keys(FOOD_LOOKUP_ERROR_REASONS).map((reasonCode) => [
+        reasonCode,
+        reasonCode,
+      ])
+    )
+  );

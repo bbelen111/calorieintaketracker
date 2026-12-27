@@ -2,26 +2,147 @@ import {
   loadHistoryDocumentsByIds,
   saveHistoryDocumentsToDexie,
 } from '../utils/data/historyDatabase.ts';
+import type {
+  AiFoodEntry,
+  AiLookupMeta,
+  LookupConfidence,
+  SourceWeights,
+} from '../types/ai.ts';
+import type { Untrusted } from '../types/primitives.ts';
+
+type EntrySource = 'local' | 'cloud' | 'ai_web_search' | 'estimate';
+type ConfidenceLevel = 'high' | 'medium' | 'low';
+
+interface LatencyBucket {
+  count: number;
+  totalMs: number;
+  minMs: number | null;
+  maxMs: number | null;
+}
+
+interface TokenUsageBucket {
+  count: number;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+}
+
+interface FeedbackCounts {
+  accepted: number;
+  rejected: number;
+}
+
+interface MessageFeedback extends FeedbackCounts {
+  events: number;
+  lastEventType: string | null;
+  lastEntryKey: string | null;
+}
+
+export interface RagTelemetryMetrics {
+  stageLatency: Record<string, LatencyBucket>;
+  /** `nonFoodEntriesRate` is added when a snapshot is read. */
+  extractionOutcomes: Record<
+    'food_entries' | 'clarification' | 'error' | 'no_entries',
+    number
+  > & { nonFoodEntriesRate?: number };
+  retrievalSourceHits: Record<EntrySource, number>;
+  groundedFallbackCount: number;
+  lookupDecisionCounts: Record<
+    'accept_local' | 'try_cloud' | 'try_grounding' | 'no_match',
+    number
+  >;
+  escalationReasonCounts: Record<string, number>;
+  shortCircuitCounts: {
+    acceptedLocal: number;
+    acceptedHistoryReuse: number;
+    ambiguityTriggeredCloud: number;
+    avoidedOnlineStrongLocal: number;
+  };
+  confidenceBySource: Record<EntrySource, Record<ConfidenceLevel, number>>;
+  /** `rate` is added when a snapshot is read. */
+  presentationNameDrift: { compared: number; drifted: number; rate?: number };
+  tokenUsage: Record<string, TokenUsageBucket>;
+  presentationIssues: {
+    lengthMismatch: number;
+    sparseEntries: number;
+    suppressedRewrites: number;
+    integrityIssues: number;
+    presentationFailures: number;
+    presentationSkipped: number;
+  };
+  implicitFeedback: {
+    events: Record<string, number>;
+    confidenceCorrections: Record<ConfidenceLevel, FeedbackCounts>;
+    feedbackByMessageId: Record<string, MessageFeedback>;
+    sourceValidationByCategory: Record<
+      string,
+      Record<EntrySource, FeedbackCounts>
+    >;
+  };
+  schemaVersionCounts: Record<string, number>;
+}
+
+export interface RagTelemetrySession {
+  sessionId: string;
+  startedAt: number;
+  updatedAt: number;
+  metrics: RagTelemetryMetrics;
+}
+
+interface Versioned {
+  schemaVersion?: string | null;
+}
+
+export interface TokenUsage {
+  promptTokens?: number;
+  completionTokens?: number;
+  totalTokens?: number;
+}
+
+interface TokenUsageEvent extends TokenUsage {
+  stage?: string;
+}
+
+interface PresentationIssues {
+  lengthMismatch?: boolean;
+  sparseEntryCount?: number;
+  suppressedRewriteCount?: number;
+  integrityIssueCount?: number;
+  presentationFailed?: boolean;
+  presentationSkipped?: boolean;
+}
+
+interface ImplicitFeedback {
+  eventType?: string;
+  messageId?: string | null;
+  entryKey?: string | null;
+  source?: string | null;
+  confidence?: LookupConfidence | null;
+  category?: string | null;
+}
+
+type LookupContextInput = Record<string, AiLookupMeta | null> | null;
+type NamedEntries = Untrusted<AiFoodEntry>[] | null;
 
 const RAG_TELEMETRY_AGGREGATE_DOC_ID = 'ragTelemetryAggregate';
 const RAG_TELEMETRY_SESSIONS_DOC_ID = 'ragTelemetrySessions';
 const MAX_PERSISTED_SESSION_SUMMARIES = 120;
 
-const createLatencyBucket = () => ({
+const createLatencyBucket = (): LatencyBucket => ({
   count: 0,
   totalMs: 0,
   minMs: null,
   maxMs: null,
 });
 
-const createTokenUsageBucket = () => ({
+const createTokenUsageBucket = (): TokenUsageBucket => ({
   count: 0,
   promptTokens: 0,
   completionTokens: 0,
   totalTokens: 0,
 });
 
-const createEmptySnapshot = () => ({
+const createEmptySnapshot = (): RagTelemetryMetrics => ({
   stageLatency: {
     extraction: createLatencyBucket(),
     retrieval: createLatencyBucket(),
@@ -143,7 +264,7 @@ const createTelemetrySessionId = () => {
   return `rag-${Date.now()}-${telemetrySessionSequence}`;
 };
 
-const createEmptySession = () => ({
+const createEmptySession = (): RagTelemetrySession => ({
   sessionId: createTelemetrySessionId(),
   startedAt: Date.now(),
   updatedAt: Date.now(),
@@ -152,13 +273,13 @@ const createEmptySession = () => ({
 
 let sessionState = createEmptySession();
 let aggregateState = createEmptySnapshot();
-let sessionsState = [];
+let sessionsState: RagTelemetrySession[] = [];
 let initialized = false;
-let hydratePromise = null;
+let hydratePromise: Promise<void> | null = null;
 
-const deepClone = (value) => JSON.parse(JSON.stringify(value));
+const deepClone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
-const asNonNegativeNumber = (value) => {
+const asNonNegativeNumber = (value: unknown) => {
   const parsed = Number(value);
   if (!Number.isFinite(parsed) || parsed < 0) {
     return null;
@@ -166,7 +287,7 @@ const asNonNegativeNumber = (value) => {
   return parsed;
 };
 
-const normalizeSource = (value) => {
+const normalizeSource = (value: unknown): EntrySource | null => {
   const normalized = String(value || '')
     .trim()
     .toLowerCase();
@@ -181,7 +302,7 @@ const normalizeSource = (value) => {
   return null;
 };
 
-const normalizeConfidence = (value) => {
+const normalizeConfidence = (value: unknown): ConfidenceLevel => {
   const normalized = String(value || '')
     .trim()
     .toLowerCase();
@@ -195,7 +316,7 @@ const normalizeConfidence = (value) => {
   return 'low';
 };
 
-const normalizeLookupDecision = (value) => {
+const normalizeLookupDecision = (value: unknown) => {
   const normalized = String(value || '')
     .trim()
     .toLowerCase();
@@ -210,19 +331,19 @@ const normalizeLookupDecision = (value) => {
   return 'no_match';
 };
 
-const normalizeDecisionReason = (value) => {
+const normalizeDecisionReason = (value: unknown) => {
   const normalized = String(value || '')
     .trim()
     .toLowerCase();
   return normalized || null;
 };
 
-const normalizeSchemaVersion = (value) => {
+const normalizeSchemaVersion = (value: unknown) => {
   const normalized = String(value || '').trim();
   return normalized || 'unknown';
 };
 
-const normalizeCategory = (value) => {
+const normalizeCategory = (value: unknown) => {
   const normalized = String(value || '')
     .toLowerCase()
     .replace(/[^a-z0-9\s_-]/g, ' ')
@@ -231,14 +352,17 @@ const normalizeCategory = (value) => {
   return normalized || 'uncategorized';
 };
 
-const normalizeName = (value) =>
+const normalizeName = (value: unknown) =>
   String(value || '')
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 
-const isSignificantNameDrift = (verifiedName, presentedName) => {
+const isSignificantNameDrift = (
+  verifiedName: unknown,
+  presentedName: unknown
+) => {
   const a = normalizeName(verifiedName);
   const b = normalizeName(presentedName);
   if (!a || !b) {
@@ -270,7 +394,11 @@ const isSignificantNameDrift = (verifiedName, presentedName) => {
   return tokenSimilarity < 0.5;
 };
 
-const applyStageLatency = (targetMetrics, stage, durationMs) => {
+const applyStageLatency = (
+  targetMetrics: RagTelemetryMetrics,
+  stage: unknown,
+  durationMs: unknown
+) => {
   const normalizedStage = String(stage || '').trim();
   if (!targetMetrics.stageLatency[normalizedStage]) {
     return;
@@ -290,13 +418,20 @@ const applyStageLatency = (targetMetrics, stage, durationMs) => {
     bucket.maxMs == null ? duration : Math.max(bucket.maxMs, duration);
 };
 
-const applySchemaVersionCount = (targetMetrics, schemaVersion) => {
+const applySchemaVersionCount = (
+  targetMetrics: RagTelemetryMetrics,
+  schemaVersion: unknown
+) => {
   const normalizedVersion = normalizeSchemaVersion(schemaVersion);
   targetMetrics.schemaVersionCounts[normalizedVersion] =
     (targetMetrics.schemaVersionCounts[normalizedVersion] || 0) + 1;
 };
 
-const applyExtractionOutcome = (targetMetrics, messageType, entriesCount) => {
+const applyExtractionOutcome = (
+  targetMetrics: RagTelemetryMetrics,
+  messageType: unknown,
+  entriesCount: unknown
+) => {
   const normalizedMessageType = String(messageType || '')
     .trim()
     .toLowerCase();
@@ -315,7 +450,10 @@ const applyExtractionOutcome = (targetMetrics, messageType, entriesCount) => {
   targetMetrics.extractionOutcomes.no_entries += 1;
 };
 
-const applyLookupContext = (targetMetrics, lookupContext = {}) => {
+const applyLookupContext = (
+  targetMetrics: RagTelemetryMetrics,
+  lookupContext: LookupContextInput = {}
+) => {
   Object.values(lookupContext || {}).forEach((meta) => {
     const source = normalizeSource(meta?.usedSource) || 'estimate';
     const confidence = normalizeConfidence(meta?.matchConfidence);
@@ -364,7 +502,7 @@ const applyLookupContext = (targetMetrics, lookupContext = {}) => {
   });
 };
 
-const asNonNegativeTokenCount = (value) => {
+const asNonNegativeTokenCount = (value: unknown) => {
   const parsed = Number(value);
   if (!Number.isFinite(parsed) || parsed < 0) {
     return 0;
@@ -380,8 +518,8 @@ const TOKEN_USAGE_STAGES = new Set([
 ]);
 
 const applyTokenUsage = (
-  targetMetrics,
-  { stage, promptTokens, completionTokens, totalTokens } = {}
+  targetMetrics: RagTelemetryMetrics,
+  { stage, promptTokens, completionTokens, totalTokens }: TokenUsageEvent = {}
 ) => {
   const normalizedStage = String(stage || '').trim();
   if (!TOKEN_USAGE_STAGES.has(normalizedStage)) {
@@ -396,9 +534,9 @@ const applyTokenUsage = (
 };
 
 const applyNameDrift = (
-  targetMetrics,
-  verifiedEntries = [],
-  presentationEntries = []
+  targetMetrics: RagTelemetryMetrics,
+  verifiedEntries: NamedEntries = [],
+  presentationEntries: NamedEntries = []
 ) => {
   const maxLength = Math.max(
     Array.isArray(verifiedEntries) ? verifiedEntries.length : 0,
@@ -421,7 +559,7 @@ const applyNameDrift = (
 };
 
 const applyPresentationIssues = (
-  targetMetrics,
+  targetMetrics: RagTelemetryMetrics,
   {
     lengthMismatch = false,
     sparseEntryCount = 0,
@@ -429,7 +567,7 @@ const applyPresentationIssues = (
     integrityIssueCount = 0,
     presentationFailed = false,
     presentationSkipped = false,
-  } = {}
+  }: PresentationIssues = {}
 ) => {
   const issues = targetMetrics.presentationIssues;
 
@@ -447,7 +585,7 @@ const applyPresentationIssues = (
   }
 };
 
-const isAcceptedFeedbackEvent = (eventType) => {
+const isAcceptedFeedbackEvent = (eventType: string) => {
   return (
     eventType === 'log_accept' ||
     eventType === 'log_exit_accept' ||
@@ -455,7 +593,7 @@ const isAcceptedFeedbackEvent = (eventType) => {
   );
 };
 
-const isRejectedFeedbackEvent = (eventType) => {
+const isRejectedFeedbackEvent = (eventType: string) => {
   return (
     eventType === 'ignored_no_action' ||
     eventType === 'query_again_reject' ||
@@ -463,7 +601,11 @@ const isRejectedFeedbackEvent = (eventType) => {
   );
 };
 
-const getCategorySourceBucket = (targetMetrics, category, source) => {
+const getCategorySourceBucket = (
+  targetMetrics: RagTelemetryMetrics,
+  category: unknown,
+  source: unknown
+) => {
   const normalizedCategory = normalizeCategory(category);
   const normalizedSource = normalizeSource(source) || 'estimate';
 
@@ -488,8 +630,15 @@ const getCategorySourceBucket = (targetMetrics, category, source) => {
 };
 
 const applyImplicitFeedback = (
-  targetMetrics,
-  { eventType, messageId, entryKey, source, confidence, category } = {}
+  targetMetrics: RagTelemetryMetrics,
+  {
+    eventType,
+    messageId,
+    entryKey,
+    source,
+    confidence,
+    category,
+  }: ImplicitFeedback = {}
 ) => {
   const normalizedEventType = String(eventType || '')
     .trim()
@@ -568,7 +717,7 @@ const applyImplicitFeedback = (
  * the write is coalesced into one trailing flush per debounce window.
  */
 const PERSIST_DEBOUNCE_MS = 1500;
-let persistTimer = null;
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
 
 const clearPersistTimer = () => {
   if (persistTimer) {
@@ -589,8 +738,10 @@ const schedulePersistTelemetry = () => {
 
   // Never keep a Node test process (or a backgrounded worker) alive just for
   // a telemetry flush; the next mutation re-arms the timer anyway.
-  if (typeof persistTimer?.unref === 'function') {
-    persistTimer.unref();
+  if (
+    typeof (persistTimer as { unref?: unknown } | null)?.unref === 'function'
+  ) {
+    (persistTimer as unknown as { unref: () => void }).unref();
   }
 };
 
@@ -647,7 +798,13 @@ const ensureHydrated = async () => {
       RAG_TELEMETRY_SESSIONS_DOC_ID,
     ]);
     const docsById = new Map(
-      (loaded?.documents || []).map((doc) => [doc.id, doc.payload])
+      (loaded?.documents || []).map((doc) => [
+        doc.id,
+        doc.payload as {
+          metrics?: Partial<RagTelemetryMetrics>;
+          sessions?: RagTelemetrySession[];
+        } | null,
+      ])
     );
 
     const aggregatePayload = docsById.get(RAG_TELEMETRY_AGGREGATE_DOC_ID);
@@ -679,7 +836,9 @@ const ensureHydrated = async () => {
   }
 };
 
-const applyMutation = async (mutator) => {
+const applyMutation = async (
+  mutator: (metrics: RagTelemetryMetrics) => void
+) => {
   await ensureHydrated();
   mutator(sessionState.metrics);
   mutator(aggregateState);
@@ -691,7 +850,7 @@ export const recordRagStageLatency = async ({
   stage,
   durationMs,
   schemaVersion = null,
-} = {}) => {
+}: Versioned & { stage?: string; durationMs?: number } = {}) => {
   await applyMutation((metrics) => {
     applyStageLatency(metrics, stage, durationMs);
     if (schemaVersion) {
@@ -704,7 +863,7 @@ export const recordRagExtractionOutcome = async ({
   messageType,
   entriesCount,
   schemaVersion = null,
-} = {}) => {
+}: Versioned & { messageType?: string; entriesCount?: number } = {}) => {
   await applyMutation((metrics) => {
     applyExtractionOutcome(metrics, messageType, entriesCount);
     applySchemaVersionCount(metrics, schemaVersion);
@@ -714,7 +873,7 @@ export const recordRagExtractionOutcome = async ({
 export const recordRagLookupStats = async ({
   lookupContext,
   schemaVersion = null,
-} = {}) => {
+}: Versioned & { lookupContext?: LookupContextInput } = {}) => {
   await applyMutation((metrics) => {
     applyLookupContext(metrics, lookupContext);
     if (schemaVersion) {
@@ -727,6 +886,9 @@ export const recordRagPresentationNameDrift = async ({
   verifiedEntries,
   presentationEntries,
   schemaVersion = null,
+}: Versioned & {
+  verifiedEntries?: NamedEntries;
+  presentationEntries?: NamedEntries;
 } = {}) => {
   await applyMutation((metrics) => {
     applyNameDrift(metrics, verifiedEntries, presentationEntries);
@@ -744,7 +906,7 @@ export const recordRagPresentationIssues = async ({
   presentationFailed = false,
   presentationSkipped = false,
   schemaVersion = null,
-} = {}) => {
+}: Versioned & PresentationIssues = {}) => {
   await applyMutation((metrics) => {
     applyPresentationIssues(metrics, {
       lengthMismatch,
@@ -768,7 +930,7 @@ export const recordRagImplicitFeedback = async ({
   confidence,
   category,
   schemaVersion = null,
-} = {}) => {
+}: Versioned & ImplicitFeedback = {}) => {
   await applyMutation((metrics) => {
     applyImplicitFeedback(metrics, {
       eventType,
@@ -790,7 +952,7 @@ export const recordRagTokenUsage = async ({
   completionTokens,
   totalTokens,
   schemaVersion = null,
-} = {}) => {
+}: Versioned & TokenUsageEvent = {}) => {
   await applyMutation((metrics) => {
     applyTokenUsage(metrics, {
       stage,
@@ -804,7 +966,9 @@ export const recordRagTokenUsage = async ({
   });
 };
 
-const computeConfidenceRejectionRate = (bucket = {}) => {
+const computeConfidenceRejectionRate = (
+  bucket: Partial<FeedbackCounts> = {}
+) => {
   const accepted = Number(bucket.accepted) || 0;
   const rejected = Number(bucket.rejected) || 0;
   const total = accepted + rejected;
@@ -814,7 +978,7 @@ const computeConfidenceRejectionRate = (bucket = {}) => {
   return rejected / total;
 };
 
-const clampThreshold = (value, min, max) => {
+const clampThreshold = (value: number, min: number, max: number) => {
   return Math.max(min, Math.min(max, value));
 };
 
@@ -877,8 +1041,8 @@ export const getRagConfidenceCalibrationSuggestion = async () => {
 };
 
 export const getRagSourcePreferenceWeightsForCategory = async (
-  category = 'uncategorized'
-) => {
+  category: unknown = 'uncategorized'
+): Promise<SourceWeights> => {
   await ensureHydrated();
 
   const normalizedCategory = normalizeCategory(category);
@@ -890,7 +1054,7 @@ export const getRagSourcePreferenceWeightsForCategory = async (
     estimate: { accepted: 0, rejected: 0 },
   };
 
-  const resolveWeight = (bucket) => {
+  const resolveWeight = (bucket: FeedbackCounts) => {
     const accepted = Number(bucket?.accepted) || 0;
     const rejected = Number(bucket?.rejected) || 0;
     const smoothedAcceptanceRate = (accepted + 1) / (accepted + rejected + 2);
