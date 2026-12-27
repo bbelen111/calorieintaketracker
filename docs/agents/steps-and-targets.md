@@ -17,7 +17,7 @@ Returns `{ status, steps, distanceMeters, flightsClimbed, hasDistanceAccess, has
 - Auto-refreshes on app foreground via `App.addListener('appStateChange')` on both platforms.
 - Read windows are built through `buildHealthConnectStepReadWindow()` in `src/utils/healthConnectWindow.ts`; keep that helper the single source of truth for explicit `startDate`/`endDate` normalization and strict `end > start` validation.
 - `fetchSteps()` must use the **today-scoped window** (`buildHealthConnectStepReadWindow()`, local midnight → now) as the primary read path. The plugin's native default range is a rolling 24 hours and would include previous-day steps in today's live count, so it must only be used as a degraded fallback when the explicit today window fails. If all reads fail, return `null` and degrade gracefully rather than throwing a connection error into the live card flow.
-- Step aggregation is centralized in `aggregateStepsBySource()` in `src/utils/healthConnectWindow.ts`; use it for all read paths (today-scoped, native default, and rolling fallback) to keep max-per-source dedup consistent.
+- Step aggregation is centralized in `aggregateQuantityBySourceDetailed()` in `src/utils/healthConnectWindow.ts`; use it for all read paths (today-scoped, native default, and rolling fallback) to keep max-per-source dedup consistent.
 
 **Platform differences that are load-bearing:**
 

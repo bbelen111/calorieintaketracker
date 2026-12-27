@@ -5,7 +5,6 @@ import {
   applyHeartRateSummary,
   applyManualHeartRate,
   clearHeartRateFields,
-  resolveDraftWindow,
   sanitizeSessionHeartRateDetails,
 } from '../../src/utils/calculations/sessionHeartRate.ts';
 import {
@@ -110,24 +109,6 @@ test('clearHeartRateFields + sanitizeSessionHeartRateDetails', () => {
       keep: true,
     }),
     { keep: true }
-  );
-});
-
-test('resolveDraftWindow builds a local window or null', () => {
-  const window = resolveDraftWindow({
-    dateKey: D,
-    startTime: '07:15',
-    durationMinutes: 30,
-  });
-  assert.equal(window!.endMs - window!.startMs, 30 * 60_000);
-  assert.equal(new Date(window!.startMs).getHours(), 7);
-  assert.equal(
-    resolveDraftWindow({ dateKey: D, startTime: '7:15', durationMinutes: 30 }),
-    null
-  );
-  assert.equal(
-    resolveDraftWindow({ dateKey: D, startTime: '07:15', durationMinutes: 0 }),
-    null
   );
 });
 

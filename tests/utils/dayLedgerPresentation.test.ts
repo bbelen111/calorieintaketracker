@@ -12,7 +12,6 @@ import {
   formatIntakeRange,
   buildDaySnapshotPreview,
   formatSignedBalance,
-  formatSignedKcal,
   getAdjacentTrackedDates,
   getDayIntakeProgress,
   getMeasurementForDate,
@@ -416,14 +415,6 @@ test('getMeasurementForDate resolves tracker entries per exact date', () => {
     getMeasurementForDate(weightEntries, 'bad-date', 'weight'),
     null
   );
-});
-
-test('formatSignedKcal renders sign-aware kcal labels', () => {
-  assert.equal(formatSignedKcal(500), '+500');
-  assert.equal(formatSignedKcal(-120), '-120');
-  assert.equal(formatSignedKcal(0), '0');
-  assert.equal(formatSignedKcal(Number.NaN), '\u2014');
-  assert.equal(formatSignedKcal(undefined), '\u2014');
 });
 
 test('formatSignedBalance renders display-sign labels (surplus +, deficit -)', () => {

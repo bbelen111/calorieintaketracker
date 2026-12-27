@@ -4,20 +4,22 @@ import assert from 'node:assert/strict';
 import {
   buildFinalizedEntryCardState,
   getFallbackReasonChipLabel,
-  getFinalizedSourceBadge,
   getLookupStatusChipLabel,
+  resolveFinalizedEntryPrimaryBadge,
 } from '../../src/utils/food/aiFinalizedEntryState.ts';
 
-test('getFinalizedSourceBadge returns calm primary badge labels for known sources', () => {
-  assert.deepEqual(getFinalizedSourceBadge('local'), {
+test('resolveFinalizedEntryPrimaryBadge returns calm primary badge labels for known sources', () => {
+  const badgeOf = (source: string) =>
+    resolveFinalizedEntryPrimaryBadge({ entry: { source } });
+  assert.deepEqual(badgeOf('local'), {
     label: 'Verified match',
     className: 'bg-accent-green/20 text-accent-green',
   });
-  assert.deepEqual(getFinalizedSourceBadge('cloud'), {
+  assert.deepEqual(badgeOf('cloud'), {
     label: 'Verified match',
     className: 'bg-accent-green/20 text-accent-green',
   });
-  assert.deepEqual(getFinalizedSourceBadge('estimate'), {
+  assert.deepEqual(badgeOf('estimate'), {
     label: 'AI estimate',
     className: 'bg-accent-slate/20 text-accent-slate',
   });

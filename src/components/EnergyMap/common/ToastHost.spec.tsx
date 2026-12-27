@@ -4,7 +4,6 @@ import {
   getToastState,
   resetToastState,
   showFoodLogToast,
-  dismissToast,
 } from '../../../services/toast.ts';
 import { FOOD_LOG_TOAST_DURATION_MS } from '../../../utils/food/foodLogToast.ts';
 import {
@@ -202,7 +201,7 @@ describe('ToastHost', () => {
     expect(screen.getByText('Logged Banana')).toBeInTheDocument();
 
     act(() => {
-      dismissToast();
+      resetToastState();
     });
     expect(getToastState()).toBeNull();
     await waitFor(() =>

@@ -43,9 +43,6 @@ const WARNING_PRIMARY_BADGE = Object.freeze({
 const getPrimaryBadgeForSource = (source: string): EntryBadge =>
   PRIMARY_BADGE_BY_SOURCE[source] || PRIMARY_BADGE_BY_SOURCE.estimate;
 
-export const getFinalizedSourceBadge = (source: string): EntryBadge =>
-  getPrimaryBadgeForSource(source);
-
 export const getFallbackReasonChipLabel = (
   reasonCode: string | null | undefined
 ) => resolveCanonicalFallbackReasonLabel(reasonCode);

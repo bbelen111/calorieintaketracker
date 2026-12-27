@@ -34,13 +34,7 @@ import {
   buildDisplayUnitsBlock,
   buildDisplayValues,
 } from '../utils/units/aiDisplayUnits.ts';
-import {
-  RAG_GROUNDING_BATCH_MAX_NAMES,
-  RAG_TIMING,
-  RAG_MAX_DEFERRED_GROUNDING_ENTRIES,
-  RAG_LOOKUP_CONCURRENCY_LIMIT,
-  resolveRagStageTimeoutMs,
-} from './ragBudget.ts';
+import { resolveRagStageTimeoutMs } from './ragBudget.ts';
 import { isRecord } from '../utils/data/typedObject.ts';
 import { getErrorMessage } from '../utils/formatting/errorMessage.ts';
 import type {
@@ -1185,10 +1179,3 @@ export const runRagChatPipeline = async ({
     mode: enableRag ? 'rag' : 'legacy',
   };
 };
-
-export const RAG_PIPELINE_LIMITS = Object.freeze({
-  maxDeferredGroundingEntries: RAG_MAX_DEFERRED_GROUNDING_ENTRIES,
-  groundingBatchMaxNames: RAG_GROUNDING_BATCH_MAX_NAMES,
-  lookupConcurrency: RAG_LOOKUP_CONCURRENCY_LIMIT,
-  timing: RAG_TIMING,
-});

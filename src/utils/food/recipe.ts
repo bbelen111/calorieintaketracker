@@ -18,7 +18,6 @@ import {
   NUTRIENT_BOUNDS,
   NUTRIENT_KEYS,
 } from '../../constants/nutrients/nutrients.ts';
-import { scaleMacrosFromPer100g } from './portionNormalization.ts';
 import { METRIC_UNITS } from '../units/unitFormatter.ts';
 import { recordOf } from '../data/typedObject.ts';
 import type {
@@ -353,21 +352,6 @@ export const computeRecipeTotals = (
   };
 };
 
-export const getRecipeServings = (
-  recipe: { servings?: unknown } | null | undefined
-): number =>
-  Math.min(
-    RECIPE_MAX_SERVINGS,
-    Math.max(RECIPE_MIN_SERVINGS, Math.round(Number(recipe?.servings) || 1))
-  );
-
-export const getRecipeServingGrams = (
-  recipe: (RecipeAmounts & { servings?: unknown }) | null | undefined
-): number => {
-  const { totalGrams } = computeRecipeTotals(recipe);
-  return totalGrams > 0 ? totalGrams / getRecipeServings(recipe) : 0;
-};
-
 /**
  * Derive the ordinary food object for a recipe. Returns `null` when the recipe
  * is invalid or weighs nothing. `isCustom: true` marks it as user-owned data;
@@ -428,21 +412,6 @@ export const buildRecipeFood = (
     ],
     createdAt: normalized.createdAt,
   };
-};
-
-/**
- * Macros + micros for ONE serving, produced by the same scaling the portion
- * modal applies when that serving is logged, so the builder preview and the
- * logged entry agree (to the whole kilocalorie the modal rounds to).
- */
-export const getRecipePerServing = (
-  recipe: Untrusted<Recipe>
-): NutritionValues | null => {
-  const food = buildRecipeFood(recipe);
-  if (!food) {
-    return null;
-  }
-  return scaleMacrosFromPer100g(food.per100g, food.servingGrams);
 };
 
 /**
@@ -515,14 +484,6 @@ export const getRecipeStartGrams = (
   return servingGrams == null
     ? null
     : Math.min(servingGrams, RECIPE_MAX_SERVING_GRAMS);
-};
-
-export const getRecipeIngredientCalories = (
-  ingredient: IngredientAmount | null | undefined
-): number => {
-  const grams = toFiniteNumberOrNull(ingredient?.grams) ?? 0;
-  const calories = toFiniteNumberOrNull(ingredient?.per100g?.calories) ?? 0;
-  return Math.max(0, Math.round((calories * grams) / 100));
 };
 
 /**

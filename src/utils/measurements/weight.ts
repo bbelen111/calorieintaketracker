@@ -94,15 +94,6 @@ const getDateFromKey = (dateKey: unknown): Date | null => {
   return date;
 };
 
-export const formatWeight = (value: unknown): string | null => {
-  const numeric = clampWeight(value);
-  if (numeric == null) {
-    return null;
-  }
-  const shown = roundToPrecision(numeric, 1);
-  return Number.isInteger(shown) ? shown.toFixed(0) : shown.toFixed(1);
-};
-
 export const formatDateLabel = (
   dateKey: unknown,
   options?: Intl.DateTimeFormatOptions

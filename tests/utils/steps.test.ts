@@ -22,7 +22,6 @@ import {
   getStepDetails,
   getStepOverlapFromCardioSessions,
   isStepBasedCardioType,
-  isStepGoalMatchedByRange,
   normalizeCalorieTargetSelection,
   resolveCalorieTargetSteps,
   resolveClosestStepRange,
@@ -284,22 +283,6 @@ test('getNextSuggestedStepCount skips existing ranges', () => {
     getNextSuggestedStepCount([...DEFAULT_STEP_RANGES, '15k']),
     8000
   );
-});
-
-test('isStepGoalMatchedByRange highlights exact match or single containing bracket', () => {
-  assert.equal(
-    isStepGoalMatchedByRange('10k', 10000, DEFAULT_STEP_RANGES),
-    true
-  );
-  assert.equal(
-    isStepGoalMatchedByRange('12k', 10000, DEFAULT_STEP_RANGES),
-    false
-  );
-
-  const banded = ['<6k', '6k-8k', '8k-10k', '10k-12k', '12k-15k', '>15k'];
-  assert.equal(isStepGoalMatchedByRange('8k-10k', 10000, banded), false);
-  assert.equal(isStepGoalMatchedByRange('10k-12k', 10000, banded), true);
-  assert.equal(isStepGoalMatchedByRange('12k-15k', 15000, banded), true);
 });
 
 test('formatStepRangeEstimate distinguishes exact counts from approximations', () => {

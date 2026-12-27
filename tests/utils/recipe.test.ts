@@ -10,9 +10,6 @@ import {
   computeRecipeTotals,
   createRecipeId,
   favouriteToIngredientFood,
-  getRecipeIngredientCalories,
-  getRecipePerServing,
-  getRecipeServingGrams,
   getRecipeStartGrams,
   isRecipeFood,
   isRecipeId,
@@ -189,7 +186,6 @@ test('logging one serving gives the per-serving calories within rounding', () =>
   // 635 / 2 = 317.5; the portion modal rounds to whole kcal.
   assert.ok(Math.abs(logged.calories - 317.5) <= 1);
   approx(logged.protein, 22.2, 0.1);
-  assert.deepEqual(getRecipePerServing(recipe), logged);
 });
 
 test('the cooked weight changes per-100g values but not the serving', () => {
@@ -199,12 +195,12 @@ test('the cooked weight changes per-100g values but not the serving', () => {
   assert.notEqual(raw!.per100g.calories, cooked!.per100g.calories);
   assert.equal(cooked!.servingGrams, 150);
 
-  const rawServing = getRecipePerServing(beefBowl());
-  const cookedServing = getRecipePerServing(
-    beefBowl({ cookedWeightGrams: 300 })
+  const rawServing = scaleMacrosFromPer100g(raw!.per100g, raw!.servingGrams);
+  const cookedServing = scaleMacrosFromPer100g(
+    cooked!.per100g,
+    cooked!.servingGrams
   );
-  assert.ok(Math.abs(rawServing!.calories - cookedServing!.calories) <= 1);
-  approx(getRecipeServingGrams(beefBowl({ cookedWeightGrams: 300 })), 150);
+  assert.ok(Math.abs(rawServing.calories - cookedServing.calories) <= 1);
 });
 
 test('buildRecipeFood keeps extra user portions after the serving portion', () => {
@@ -514,17 +510,4 @@ test('favouriteToIngredientFood skips weightless manual entries and recipes', ()
     null
   );
   assert.equal(favouriteToIngredientFood(null), null);
-});
-
-test('getRecipeIngredientCalories rounds to whole kcal and never goes negative', () => {
-  assert.equal(
-    getRecipeIngredientCalories(ingredient('beef', 'Beef', 150, BEEF_PER_100G)),
-    375
-  );
-  assert.equal(
-    getRecipeIngredientCalories(ingredient('rice', 'Rice', 33, RICE_PER_100G)),
-    43
-  );
-  assert.equal(getRecipeIngredientCalories({ grams: 100 }), 0);
-  assert.equal(getRecipeIngredientCalories(null), 0);
 });

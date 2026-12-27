@@ -99,12 +99,6 @@ const KCAL_PER_GRAM: MacroMap = {
   fats: FAT_CALORIES_PER_GRAM,
 };
 
-export const hasAnyMacroLock = (macroLocks: LocksInput): boolean =>
-  MACRO_KEYS.some((key) => {
-    const value = macroLocks?.[key];
-    return value != null && Number.isFinite(Number(value));
-  });
-
 export const normalizeMacroLocks = (value: LocksInput): MacroLocks => {
   const normalized = { ...EMPTY_MACRO_LOCKS };
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -144,78 +138,6 @@ export const getUnlockedMacroKeys = (macroLocks: LocksInput): MacroKey[] => {
   return MACRO_KEYS.filter((key) => normalized[key] == null);
 };
 
-/**
- * Returns the calorie-weighted ratio (0-1) of the first unlocked macro
- * relative to the other unlocked macro, based on the final grams output.
- * Used to drive the 1D horizontal slider when exactly one macro is locked.
- */
-export const getUnlockedMacroRatio = ({
-  grams,
-  macroLocks,
-}: {
-  grams: GramsInput;
-  macroLocks: LocksInput;
-}): number => {
-  const unlockedKeys = getUnlockedMacroKeys(macroLocks);
-  if (unlockedKeys.length < 2) {
-    return 0.5;
-  }
-
-  const [first, second] = unlockedKeys;
-  const firstKcal = toSafeRatio(grams?.[first]) * KCAL_PER_GRAM[first];
-  const secondKcal = toSafeRatio(grams?.[second]) * KCAL_PER_GRAM[second];
-  const total = firstKcal + secondKcal;
-
-  if (total <= 0) {
-    return 0.5;
-  }
-
-  return clamp01(firstKcal / total);
-};
-
-/**
- * Builds a normalized macro split where the two unlocked macros sit at
- * `ratio : (1 - ratio)` calorie split while preserving the locked macro's
- * calorie share. Falls back to the normalized input split unless exactly
- * one macro is locked (i.e. exactly two macros are unlocked).
- */
-export const macroSplitFromUnlockedRatio = ({
-  macroSplit,
-  macroLocks,
-  ratio,
-}: Pick<MacroRequest, 'macroSplit' | 'macroLocks'> & {
-  ratio: unknown;
-}): MacroMap => {
-  const normalizedSplit = normalizeMacroRecommendationSplit(macroSplit);
-  const unlockedKeys = getUnlockedMacroKeys(macroLocks);
-  if (unlockedKeys.length !== 2) {
-    return normalizedSplit;
-  }
-
-  const [first, second] = unlockedKeys;
-  const normalizedLocks = normalizeMacroLocks(macroLocks);
-  const lockedKey = MACRO_KEYS.find((key) => normalizedLocks[key] != null);
-  const safeRatio = clamp01(ratio);
-  const next = { ...normalizedSplit };
-
-  if (lockedKey) {
-    const lockedShare = normalizedSplit[lockedKey];
-    const remaining = Math.max(0, 1 - lockedShare);
-    if (remaining <= 0) {
-      next[first] = 0.5;
-      next[second] = 0.5;
-    } else {
-      next[first] = remaining * safeRatio;
-      next[second] = remaining * (1 - safeRatio);
-    }
-  } else {
-    next[first] = safeRatio;
-    next[second] = 1 - safeRatio;
-  }
-
-  return normalizeMacroRecommendationSplit(next);
-};
-
 const toSafeRatio = (value: unknown): number => {
   const numeric = Number(value);
   if (!Number.isFinite(numeric) || numeric < 0) {
@@ -225,8 +147,6 @@ const toSafeRatio = (value: unknown): number => {
 };
 
 const roundToTenth = (value: number): number => Math.round(value * 10) / 10;
-const roundToHundredth = (value: number): number =>
-  Math.round(value * 100) / 100;
 const clamp01 = (value: unknown): number =>
   Math.min(1, Math.max(0, Number(value) || 0));
 
@@ -475,17 +395,6 @@ const projectSplitToConstrainedGrams = ({
     calorieDelta: Math.round(totalCalories - safeTargetCalories),
   };
 };
-
-export const projectMacroSplitToConstraints = ({
-  targetCalories,
-  macroSplit,
-  userData,
-}: Omit<MacroRequest, 'macroLocks'>) =>
-  projectSplitToConstrainedGrams({
-    targetCalories,
-    macroSplit,
-    userData,
-  });
 
 const applyMacroLocks = ({
   grams,
@@ -759,21 +668,6 @@ export const projectPointToMacroTriangle = (
   return fromBarycentric(barycentric, geometry.vertices);
 };
 
-export const macroSplitFromTrianglePoint = (
-  point: Point,
-  geometry: TriangleInput
-): MacroMap => {
-  const projected = projectPointToMacroTriangle(point, geometry);
-  const raw = toBarycentric(projected, geometry.vertices);
-  const normalized = normalizeMacroRecommendationSplit(raw);
-
-  return {
-    protein: roundToHundredth(normalized.protein),
-    carbs: roundToHundredth(normalized.carbs),
-    fats: roundToHundredth(normalized.fats),
-  };
-};
-
 let cachedVertexKey: string | null = null;
 let cachedVertexMacros: Record<MacroKey, MacroMap> | null = null;
 
@@ -935,37 +829,6 @@ export const macroSplitToConstrainedTrianglePoint = (
   });
 
   return fromBarycentric(barycentric, geometry.vertices);
-};
-
-export const constrainMacroSplitForTarget = ({
-  macroSplit,
-  targetCalories,
-  userData,
-}: Omit<MacroRequest, 'macroLocks'>): MacroMap => {
-  const recommendation = calculateMacroRecommendations({
-    targetCalories,
-    macroSplit,
-    userData,
-  });
-  return {
-    ...recommendation.constrainedSplit,
-  };
-};
-
-export const macroSplitToTrianglePoint = (
-  macroSplit: SplitInput,
-  geometry: TriangleInput,
-  options: MacroTarget = {}
-): Point => {
-  const constrained = options?.targetCalories
-    ? constrainMacroSplitForTarget({
-        macroSplit,
-        targetCalories: options.targetCalories,
-        userData: options.userData,
-      })
-    : normalizeMacroRecommendationSplit(macroSplit);
-  const normalized = normalizeMacroRecommendationSplit(constrained);
-  return fromBarycentric(normalized, geometry.vertices);
 };
 
 export const formatMacroSplitPercent = (macroSplit: SplitInput): MacroMap => {

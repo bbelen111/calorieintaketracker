@@ -9,7 +9,6 @@ import {
   convertOpenFoodFactsSodium,
   accumulateNutrientTotals,
   computeNutrientCoverage,
-  formatNutrientValue,
 } from '../../src/constants/nutrients/nutrients.ts';
 import type { OpenFoodFactsSodium } from '../../src/constants/nutrients/nutrients.ts';
 
@@ -191,12 +190,4 @@ test('computeNutrientCoverage flags partial sums when entries mix known + null',
     untrackedCount: 3,
     hasUntracked: false,
   });
-});
-
-test('formatNutrientValue renders units, blanks and decimals per canonical meta', () => {
-  assert.equal(formatNutrientValue(null, 'sodium'), '—');
-  assert.equal(formatNutrientValue(200, 'sodium'), '200 mg');
-  assert.equal(formatNutrientValue(3.25, 'fiber'), '3.3 g');
-  assert.equal(formatNutrientValue(0, 'saturatedFats'), '0.0 g');
-  assert.equal(formatNutrientValue(0, 'sodium', { unit: false }), '0');
 });

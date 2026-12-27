@@ -198,15 +198,3 @@ export const resolveQuantityForPreferredSource = (
 
   return total;
 };
-
-/**
- * Aggregate Health Connect step samples, deduping across multiple sources.
- *
- * Health Connect may return overlapping records from several apps
- * (e.g. Samsung Health + Google Fit), so we group by source package/id and
- * take the maximum total from any single source to avoid double counting.
- * Returns 0 when there are none.
- */
-export const aggregateStepsBySource = (
-  result: QuantitySamples | null | undefined
-): number => aggregateQuantityBySourceDetailed(result).total;

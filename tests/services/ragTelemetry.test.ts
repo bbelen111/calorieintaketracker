@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 
 import {
   __resetRagTelemetryForTests,
-  getRagConfidenceCalibrationSuggestion,
   getRagSourcePreferenceWeightsForCategory,
   getRagTelemetryAggregateSnapshot,
   getRagTelemetrySessionSnapshot,
@@ -221,7 +220,7 @@ test('records per-stage token usage from OpenRouter completion responses', async
   assert.equal(afterInvalid.metrics.tokenUsage.extraction.totalTokens, 260);
 });
 
-test('confidence calibration and source weights reflect implicit feedback trends', async () => {
+test('source weights reflect implicit feedback trends', async () => {
   await recordRagImplicitFeedback({
     eventType: 'query_again_reject',
     messageId: 'assistant-a',
@@ -246,9 +245,6 @@ test('confidence calibration and source weights reflect implicit feedback trends
     confidence: 'high',
     category: 'dessert',
   });
-
-  const calibration = await getRagConfidenceCalibrationSuggestion();
-  assert.ok(calibration.recommended.high > calibration.base.high);
 
   const weights = await getRagSourcePreferenceWeightsForCategory('dessert');
   assert.ok(weights.local > weights.estimate);

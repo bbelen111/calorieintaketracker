@@ -18,7 +18,6 @@ import { formatOne } from '../../src/utils/formatting/format.ts';
 import {
   clampWeight,
   formatSignedDelta,
-  formatWeight,
   getPreviousEntryDelta,
   groupWeightEntriesByMonth,
 } from '../../src/utils/measurements/weight.ts';
@@ -82,7 +81,10 @@ test('formatters are cached by preference object', () => {
 
 test('metric output matches the formatting used before units existed', () => {
   for (const kg of range(30, 210, 0.1)) {
-    assert.equal(METRIC_UNITS.bodyWeight.format(kg), `${formatWeight(kg)} kg`);
+    assert.equal(
+      METRIC_UNITS.bodyWeight.format(kg),
+      `${formatOne(Math.round(kg * 10) / 10)} kg`
+    );
   }
   assert.equal(
     METRIC_UNITS.bodyWeight.format(74.5, { space: false }),
@@ -249,8 +251,8 @@ test('every whole kJ round-trips through stored kcal', () => {
 
 test('stored weights keep two decimals while kg displays keep one', () => {
   assert.equal(clampWeight(81.6466), 81.65);
-  assert.equal(formatWeight(81.65), '81.7');
-  assert.equal(formatWeight(80.001), '80');
+  assert.equal(METRIC_UNITS.bodyWeight.format(81.65), '81.7 kg');
+  assert.equal(METRIC_UNITS.bodyWeight.format(80.001), '80 kg');
 });
 
 test('weight deltas keep the requested precision', () => {

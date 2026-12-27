@@ -219,17 +219,6 @@ const FALLBACK_ORDER = [
   ...ALL_KEYS,
 ];
 
-/** A valid metric key, or `fallback` for anything else. */
-export const normalizeHeroMetric = (
-  value: unknown,
-  fallback: string = DEFAULT_HERO_ACTION_METRIC
-): string =>
-  typeof value === 'string' && VALID_KEYS.has(value) ? value : fallback;
-
-/** A valid top-tile metric key, or the top-tile default. */
-export const normalizeHeroActionMetric = (value: unknown): string =>
-  normalizeHeroMetric(value, DEFAULT_HERO_ACTION_METRIC);
-
 /**
  * The tracking switches that decide which metrics a user may pick. Every
  * function below takes this shape as its optional last argument; a switch left

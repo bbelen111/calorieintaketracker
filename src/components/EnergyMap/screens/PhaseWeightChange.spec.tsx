@@ -19,7 +19,7 @@ const PHASE = {
   dailyLogs: {},
 } as unknown as PhaseView;
 
-// A 2 kg loss: far below the 30 kg floor `formatWeight` clamps to.
+// A 2 kg loss: far below the 30 kg floor a stored weight is clamped to.
 const WEIGHTS = [
   { date: '2026-01-01', weight: 80 },
   { date: '2026-02-01', weight: 78 },

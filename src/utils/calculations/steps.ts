@@ -945,54 +945,6 @@ export const getNextSuggestedStepCount = (
   return 15000;
 };
 
-export const isStepGoalMatchedByRange = (
-  range: string | null | undefined,
-  stepGoal: unknown,
-  allRanges: string[] | null = []
-): boolean => {
-  const numericGoal = Number(stepGoal);
-  if (!Number.isFinite(numericGoal) || numericGoal <= 0 || !range) {
-    return false;
-  }
-
-  const parsed = parseStepRange(range);
-  if (parsed.operator === 'exact') {
-    return parsed.min === numericGoal;
-  }
-
-  if (parsed.operator !== 'range' || parsed.min == null || parsed.max == null) {
-    return false;
-  }
-
-  const safeAll = Array.isArray(allRanges) ? allRanges : [];
-  const hasExactMatch = safeAll.some((item) => {
-    const parsedItem = parseStepRange(item);
-    return parsedItem.operator === 'exact' && parsedItem.min === numericGoal;
-  });
-  if (hasExactMatch) {
-    return false;
-  }
-
-  if (numericGoal >= parsed.min && numericGoal < parsed.max) {
-    return true;
-  }
-
-  const hasHalfOpenMatch = safeAll.some((item) => {
-    const parsedItem = parseStepRange(item);
-    return (
-      parsedItem.operator === 'range' &&
-      parsedItem.min != null &&
-      parsedItem.max != null &&
-      numericGoal >= parsedItem.min &&
-      numericGoal < parsedItem.max
-    );
-  });
-
-  return (
-    !hasHalfOpenMatch && numericGoal >= parsed.min && numericGoal <= parsed.max
-  );
-};
-
 export const formatStepRangeEstimate = (
   parsedRange: StepRange | null | undefined,
   estimatedSteps: unknown

@@ -1,10 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  checkNetworkStatus,
-  useNetworkStatus,
-} from '../hooks/useNetworkStatus.ts';
+import { useNetworkStatus } from '../hooks/useNetworkStatus.ts';
 
 /**
  * `useNetworkStatus` gates online-only UI (online food search, barcode lookup).
@@ -138,13 +135,5 @@ describe('useNetworkStatus', () => {
     expect(removeDocumentListener.mock.calls.map((call) => call[0])).toContain(
       'visibilitychange'
     );
-  });
-
-  it('checkNetworkStatus mirrors navigator.onLine for non-hook callers', () => {
-    setOnLine(false);
-    expect(checkNetworkStatus()).toBe(false);
-
-    setOnLine(true);
-    expect(checkNetworkStatus()).toBe(true);
   });
 });

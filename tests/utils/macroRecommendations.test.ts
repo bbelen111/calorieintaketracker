@@ -4,23 +4,16 @@ import test from 'node:test';
 import {
   applyMacroPreset,
   calculateMacroRecommendations,
-  constrainMacroSplitForTarget,
   createMacroTriangleGeometry,
   EMPTY_MACRO_LOCKS,
   getMacroPresets,
   getSingleMacroGramRange,
   getUnlockedMacroKeys,
-  getUnlockedMacroRatio,
-  hasAnyMacroLock,
   macroSplitFromConstrainedTrianglePoint,
-  macroSplitFromTrianglePoint,
-  macroSplitFromUnlockedRatio,
   macroSplitToConstrainedTrianglePoint,
-  macroSplitToTrianglePoint,
   matchActiveMacroPreset,
   normalizeMacroLocks,
   normalizeMacroRecommendationSplit,
-  projectMacroSplitToConstraints,
   updateMacroSplitForGrams,
 } from '../../src/utils/calculations/macroRecommendations.ts';
 import type { BodyFatEntry } from '../../src/types/measurements.ts';
@@ -78,19 +71,8 @@ test('calculateMacroRecommendations uses body-fat-derived lean mass for protein 
   assert.equal(recommendation.ranges.protein.max, 179);
 });
 
-test('macro triangle conversion keeps split stable through point conversion', () => {
-  const geometry = createMacroTriangleGeometry();
-  const inputSplit = { protein: 0.25, carbs: 0.45, fats: 0.3 };
-  const point = macroSplitToTrianglePoint(inputSplit, geometry);
-  const outputSplit = macroSplitFromTrianglePoint(point, geometry);
-
-  assert.ok(Math.abs(outputSplit.protein - inputSplit.protein) < 0.02);
-  assert.ok(Math.abs(outputSplit.carbs - inputSplit.carbs) < 0.02);
-  assert.ok(Math.abs(outputSplit.fats - inputSplit.fats) < 0.02);
-});
-
 test('constraint projection preserves protein-first then fat floor and relaxes carb floor when needed', () => {
-  const constrained = projectMacroSplitToConstraints({
+  const constrained = calculateMacroRecommendations({
     targetCalories: 900,
     macroSplit: { protein: 0.1, carbs: 0.8, fats: 0.1 },
     userData: {
@@ -112,7 +94,7 @@ test('constraint projection preserves protein-first then fat floor and relaxes c
 });
 
 test('triangle split can be constrained for a target before persistence', () => {
-  const constrainedSplit = constrainMacroSplitForTarget({
+  const { constrainedSplit } = calculateMacroRecommendations({
     targetCalories: 2200,
     macroSplit: { protein: 0.05, carbs: 0.85, fats: 0.1 },
     userData: { weight: 75 },
@@ -197,13 +179,11 @@ test('constrained triangle has stable point conversion for constrained split', (
 test('normalizeMacroLocks coerces values and enforces max two locks', () => {
   const empty = normalizeMacroLocks(undefined);
   assert.deepEqual(empty, EMPTY_MACRO_LOCKS);
-  assert.equal(hasAnyMacroLock(empty), false);
 
   const single = normalizeMacroLocks({ protein: 180, carbs: null, fats: 0 });
   assert.equal(single.protein, 180);
   assert.equal(single.fats, 0);
   assert.equal(single.carbs, null);
-  assert.equal(hasAnyMacroLock(single), true);
 
   // More than 2 locks: later keys dropped (protein/carbs win)
   const three = normalizeMacroLocks({ protein: 1, carbs: 2, fats: 3 });
@@ -375,81 +355,6 @@ test('getUnlockedMacroKeys returns the two unlocked macros in canonical order', 
     getUnlockedMacroKeys({ protein: 180, carbs: 200, fats: null }),
     ['fats']
   );
-});
-
-test('getUnlockedMacroRatio extracts calorie-weighted ratio from final grams', () => {
-  // Protein locked; carbs 200g (800 kcal) vs fats 100g (900 kcal) → 800/1700
-  const ratio = getUnlockedMacroRatio({
-    grams: { protein: 180, carbs: 200, fats: 100 },
-    macroLocks: { protein: 180, carbs: null, fats: null },
-  });
-  assert.ok(Math.abs(ratio - 800 / 1700) < 1e-6);
-
-  // Fats locked; protein 150g (600 kcal) vs carbs 250g (1000 kcal) → 600/1600
-  const ratio2 = getUnlockedMacroRatio({
-    grams: { protein: 150, carbs: 250, fats: 70 },
-    macroLocks: { protein: null, carbs: null, fats: 70 },
-  });
-  assert.ok(Math.abs(ratio2 - 600 / 1600) < 1e-6);
-
-  // Zero unlocked grams falls back to 0.5
-  assert.equal(
-    getUnlockedMacroRatio({
-      grams: { protein: 180, carbs: 0, fats: 0 },
-      macroLocks: { protein: 180, carbs: null, fats: null },
-    }),
-    0.5
-  );
-
-  // Fewer than two unlocked macros falls back to 0.5
-  assert.equal(
-    getUnlockedMacroRatio({
-      grams: { protein: 180, carbs: 200, fats: 100 },
-      macroLocks: { protein: 180, carbs: 200, fats: null },
-    }),
-    0.5
-  );
-});
-
-test('macroSplitFromUnlockedRatio builds split with locked share preserved', () => {
-  const split = macroSplitFromUnlockedRatio({
-    macroSplit: { protein: 0.3, carbs: 0.4, fats: 0.3 },
-    macroLocks: { protein: 180, carbs: null, fats: null },
-    ratio: 0.25,
-  });
-
-  // Protein share preserved (0.3), carbs/fats split 25/75 of remaining 0.7
-  assert.ok(Math.abs(split.protein - 0.3) < 1e-6);
-  assert.ok(Math.abs(split.carbs - 0.7 * 0.25) < 1e-6);
-  assert.ok(Math.abs(split.fats - 0.7 * 0.75) < 1e-6);
-  assert.ok(Math.abs(split.protein + split.carbs + split.fats - 1) < 1e-6);
-});
-
-test('macroSplitFromUnlockedRatio clamps ratio and handles edge cases', () => {
-  // Ratio clamped to [0, 1]
-  const clamped = macroSplitFromUnlockedRatio({
-    macroSplit: { protein: 0.3, carbs: 0.4, fats: 0.3 },
-    macroLocks: { protein: 180, carbs: null, fats: null },
-    ratio: 1.5,
-  });
-  assert.equal(clamped.carbs, 0.7);
-  assert.equal(clamped.fats, 0);
-
-  // Fewer than two unlocked macros returns normalized input split
-  const twoLocks = macroSplitFromUnlockedRatio({
-    macroSplit: { protein: 0.3, carbs: 0.4, fats: 0.3 },
-    macroLocks: { protein: 180, carbs: 200, fats: null },
-    ratio: 0.5,
-  });
-  assert.deepEqual(twoLocks, { protein: 0.3, carbs: 0.4, fats: 0.3 });
-
-  // No locks (3 unlocked): returns normalized input split unchanged
-  const noLocks = macroSplitFromUnlockedRatio({
-    macroSplit: { protein: 0.3, carbs: 0.4, fats: 0.3 },
-    macroLocks: EMPTY_MACRO_LOCKS,
-    ratio: 0.2,
-  });
-  assert.deepEqual(noLocks, { protein: 0.3, carbs: 0.4, fats: 0.3 });
 });
 
 test('getMacroPresets returns 5 flexible and 2 anchored goal-aware presets', () => {

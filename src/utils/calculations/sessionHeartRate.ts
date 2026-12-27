@@ -15,7 +15,7 @@ import {
   normalizeDailyHeartRate,
   normalizeSessionHeartRate,
 } from '../../constants/health/heartRate.ts';
-import type { SessionDraft, TimeWindow } from '../../types/sessions.ts';
+import type { SessionDraft } from '../../types/sessions.ts';
 
 type DetailField =
   | 'maxHeartRate'
@@ -154,36 +154,4 @@ export const sanitizeSessionHeartRateDetails = <S extends SessionDraft>(
     delete next.healthWorkoutId;
   }
   return next;
-};
-
-/**
- * [start, end] epoch ms of a draft from its date + start time + duration, or
- * null when incomplete. `durationMinutes` is minutes for cardio, the caller
- * converts training hours.
- */
-export const resolveDraftWindow = ({
-  dateKey,
-  startTime,
-  durationMinutes,
-}: {
-  dateKey: unknown;
-  startTime: unknown;
-  durationMinutes: unknown;
-}): TimeWindow | null => {
-  const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateKey ?? ''));
-  const timeMatch = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(
-    String(startTime ?? '').trim()
-  );
-  const minutes = Number(durationMinutes);
-  if (!dateMatch || !timeMatch || !Number.isFinite(minutes) || minutes <= 0) {
-    return null;
-  }
-  const start = new Date(
-    Number(dateMatch[1]),
-    Number(dateMatch[2]) - 1,
-    Number(dateMatch[3]),
-    Number(timeMatch[1]),
-    Number(timeMatch[2])
-  ).getTime();
-  return { startMs: start, endMs: start + minutes * 60_000 };
 };

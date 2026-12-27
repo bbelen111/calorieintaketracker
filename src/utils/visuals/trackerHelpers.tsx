@@ -341,18 +341,6 @@ export const getOldDataWarning = (
   };
 };
 
-/**
- * Return a compact "Xd old" warning string, or `null` if the data is
- * fresh (< thresholdDays).
- *
- * @param dateKey `YYYY-MM-DD` of the latest data point
- * @param thresholdDays staleness threshold in days
- */
-export const getOldDataWarningText = (
-  dateKey: string | null | undefined,
-  thresholdDays?: number
-): string | null => getOldDataWarning(dateKey, thresholdDays)?.text ?? null;
-
 // ---------------------------------------------------------------------------
 // Gap-aware chart slot builder
 // ---------------------------------------------------------------------------

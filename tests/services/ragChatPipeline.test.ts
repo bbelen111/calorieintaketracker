@@ -6,7 +6,6 @@ import {
   CHAT_HISTORY_MESSAGE_LIMIT,
   CHAT_REQUEST_HISTORY_MESSAGE_LIMIT,
   CHAT_PIPELINE_STAGE,
-  RAG_PIPELINE_LIMITS,
   buildRollingFoodContextSummary,
   buildStructuredChatHistory,
   mergeEntriesWithLookupContext,
@@ -77,13 +76,6 @@ test('CHAT_PIPELINE_STAGE exposes the documented stage keys and is frozen', () =
     PROCESSING: 'processing',
   });
   assert.equal(Object.isFrozen(CHAT_PIPELINE_STAGE), true);
-});
-
-test('RAG_PIPELINE_LIMITS mirrors the centralized ragBudget constants', () => {
-  assert.equal(RAG_PIPELINE_LIMITS.maxDeferredGroundingEntries, 20);
-  assert.equal(RAG_PIPELINE_LIMITS.groundingBatchMaxNames, 10);
-  assert.equal(RAG_PIPELINE_LIMITS.lookupConcurrency, 10);
-  assert.equal(RAG_PIPELINE_LIMITS.timing.groundingBatchMs, 90000);
 });
 
 test('the grounding batch budget covers its worst case', () => {

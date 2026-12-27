@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  DEFAULT_HERO_ACTION_METRIC,
   HERO_ACTION_CATEGORIES,
   HERO_ACTION_METRICS,
   HERO_ACTION_OPTIONS,
@@ -12,7 +11,6 @@ import {
   getHeroAvailability,
   getHeroOptionGroupsForSlot,
   getHeroOptionsForSlot,
-  normalizeHeroActionMetric,
   readHeroSlots,
   resolveHeroSlots,
 } from '../../src/constants/appearance/heroAction.ts';
@@ -76,14 +74,6 @@ test('every option has a distinct key and a builder', () => {
     assert.ok(model.ariaLabel.length > 0);
     assert.ok(model.shortLabel.length > 0);
   });
-});
-
-test('the top-tile normalizer accepts all valid metrics and rejects unknown ones', () => {
-  assert.equal(normalizeHeroActionMetric('steps'), 'steps');
-  assert.equal(normalizeHeroActionMetric('weight'), 'weight');
-  assert.equal(normalizeHeroActionMetric('bodyFat'), 'bodyFat');
-  assert.equal(normalizeHeroActionMetric('nope'), DEFAULT_HERO_ACTION_METRIC);
-  assert.equal(normalizeHeroActionMetric(null), DEFAULT_HERO_ACTION_METRIC);
 });
 
 test('getHeroOptionsForSlot returns all 12 metrics for every slot', () => {

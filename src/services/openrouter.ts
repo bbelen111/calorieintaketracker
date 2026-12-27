@@ -887,41 +887,6 @@ export async function buildUserContent({
   };
 }
 
-export function buildOpenRouterContents(
-  history: ChatHistoryItem[] | null = [],
-  latestUserContent: OutgoingMessage
-): OutgoingMessage[] {
-  const normalizedHistory = Array.isArray(history)
-    ? history
-        .map((item) => {
-          if (!item || typeof item !== 'object') return null;
-
-          const role = normalizeHistoryRole(item.role);
-          const contentText = asNonEmptyString(item.content ?? item.text);
-          const explicitParts = Array.isArray(item.parts)
-            ? item.parts.map(normalizeInlineHistoryPart).filter(Boolean)
-            : [];
-          const parts =
-            explicitParts.length > 0
-              ? explicitParts
-              : contentText
-                ? [{ text: contentText }]
-                : [];
-
-          if (parts.length === 0) return null;
-
-          return {
-            role: role === 'model' ? 'assistant' : 'user',
-            content: parts.map(toOpenRouterContentPart),
-          };
-        })
-        .filter(Boolean)
-        .slice(-12)
-    : [];
-
-  return [...normalizedHistory, latestUserContent];
-}
-
 async function buildOpenRouterContentsForRequest(
   history: ChatHistoryItem[] | null = [],
   latestUserContent: OutgoingMessage

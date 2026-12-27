@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs';
 
 import {
   __resetOpenRouterRateLimitQueueForTests,
-  buildOpenRouterContents,
   composeExtractionMessage,
   fetchMacrosWithGrounding,
   FOOD_PARSER_SCHEMA_VERSION,
@@ -17,30 +16,6 @@ import { parseJson } from '../helpers/parseJson.ts';
 
 test.beforeEach(() => {
   __resetOpenRouterRateLimitQueueForTests();
-});
-
-test('buildOpenRouterContents creates OpenAI-compatible roles and multimodal content', () => {
-  const messages = buildOpenRouterContents(
-    [
-      { role: 'assistant', content: 'What did you eat?' },
-      {
-        role: 'user',
-        parts: [
-          { text: 'This meal' },
-          { inlineData: { mimeType: 'image/jpeg', data: 'abc123' } },
-        ],
-      },
-    ],
-    { role: 'user', content: [{ type: 'text', text: 'latest prompt' }] }
-  );
-
-  assert.equal(messages[0].role, 'assistant');
-  assert.deepEqual(messages[1].content[0], { type: 'text', text: 'This meal' });
-  assert.equal(messages[1].content[1].type, 'image_url');
-  assert.equal(
-    (messages.at(-1)!.content[0] as { text: string }).text,
-    'latest prompt'
-  );
 });
 
 test('sendOpenRouterMessage sends messages and reads chat-completions output', async () => {
@@ -65,6 +40,66 @@ test('sendOpenRouterMessage sends messages and reads chat-completions output', a
     assert.equal(result.text, 'Use a 120g serving.');
     assert.equal(capturedBody!.messages.at(-1).role, 'user');
     assert.equal(capturedBody!.messages.at(-1).content[0].type, 'text');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('sendOpenRouterMessage sends the chat history with its photos, newest last', async () => {
+  const originalFetch = globalThis.fetch;
+  let messages: { role: string; content: Record<string, unknown>[] }[] = [];
+  globalThis.fetch = (async (_url, options = {}) => {
+    messages = parseJson<{ messages: typeof messages }>(
+      options.body as string
+    ).messages;
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ choices: [{ message: { content: 'ok' } }] }),
+    };
+  }) as typeof fetch;
+
+  try {
+    await sendOpenRouterMessage({
+      message: 'latest prompt',
+      history: [
+        { role: 'user', content: 'too old to send' },
+        ...Array.from({ length: 9 }, () => ({ role: 'user', content: 'hi' })),
+        { role: 'user', content: '   ' },
+        { role: 'assistant', content: 'What did you eat?' },
+        {
+          role: 'user',
+          parts: [
+            { text: 'This meal' },
+            { inlineData: { mimeType: 'image/jpeg', data: 'abc123' } },
+          ],
+        },
+        {
+          role: 'user',
+          files: [new File(['photo'], 'meal.png', { type: 'image/png' })],
+        },
+      ],
+    });
+
+    // The last 12 usable messages, then the new one; the blank one is dropped.
+    assert.equal(messages.length, 13);
+    assert.deepEqual(messages[0].content, [{ type: 'text', text: 'hi' }]);
+    assert.deepEqual(messages[9], {
+      role: 'assistant',
+      content: [{ type: 'text', text: 'What did you eat?' }],
+    });
+    assert.deepEqual(messages[10].content, [
+      { type: 'text', text: 'This meal' },
+      {
+        type: 'image_url',
+        image_url: { url: 'data:image/jpeg;base64,abc123' },
+      },
+    ]);
+    assert.equal(messages[11].content[0].type, 'image_url');
+    assert.deepEqual(messages[12].content[0], {
+      type: 'text',
+      text: 'latest prompt',
+    });
   } finally {
     globalThis.fetch = originalFetch;
   }

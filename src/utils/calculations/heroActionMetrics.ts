@@ -741,8 +741,8 @@ const buildBurnModel = ({
 };
 
 // Weight / Body Fat are readings, not goals: no progress outline. The caller
-// formats them (`formatWeight`, `formatPanelDate`, the old-data warning live in
-// view helpers) so this module stays free of React/view imports.
+// formats them (`formatPanelDate` and the old-data warning live in view
+// helpers) so this module stays free of React/view imports.
 const buildMeasurementModel = ({
   metric,
   iconKey,

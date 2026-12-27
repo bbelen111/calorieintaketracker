@@ -12,7 +12,6 @@ import {
   resolveAiFoodLookup,
   searchFoodsLocal,
   searchFoodsOnline,
-  searchFoodsHierarchically,
 } from '../../src/services/foodSearch.ts';
 import type { FoodItem, OnlineFood } from '../../src/types/food.ts';
 import type {
@@ -1269,32 +1268,6 @@ test('dedupeExtractedFoodEntries collapses near-duplicate rice aliases and merge
   assert.ok(deduped[0].lookupTerms.length >= 3);
   assert.ok(Array.isArray(deduped[0].assumptions));
   assert.ok(deduped[0].assumptions.length >= 3);
-});
-
-test('searchFoodsHierarchically local wrapper maps to local-only behavior', async () => {
-  // Suppress the intentional deprecation warning emitted by
-  // searchFoodsHierarchically so it does not pollute test output.
-  const originalWarn = console.warn;
-  console.warn = () => {};
-  try {
-    const result = await searchFoodsHierarchically({
-      mode: 'local',
-      query: 'oats',
-      dependencies: {
-        searchLocal: async () =>
-          [{ id: 'oats_1', name: 'Rolled Oats' }] as FoodItem[],
-        searchCloud: async () => ({
-          foods: [{ id: 'usda_1', name: 'Oats Product' }] as OnlineFood[],
-        }),
-      },
-    });
-
-    assert.equal(result.source, FOOD_SEARCH_SOURCE.LOCAL);
-    assert.equal(result.results.length, 1);
-    assert.equal(result.fallbackUsed, false);
-  } finally {
-    console.warn = originalWarn;
-  }
 });
 
 test('match scoring collapses plurals so "eggs" matches catalog "Egg"', async () => {

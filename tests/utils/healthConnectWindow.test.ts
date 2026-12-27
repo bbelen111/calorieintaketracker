@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  aggregateStepsBySource,
+  aggregateQuantityBySourceDetailed,
   buildHealthConnectFallbackReadWindow,
   buildHealthConnectStepReadWindow,
 } from '../../src/utils/healthConnectWindow.ts';
@@ -56,13 +56,13 @@ test('buildHealthConnectFallbackReadWindow returns a rolling 24 hour window', ()
   assert.equal(end.getTime() - start.getTime(), 24 * 60 * 60 * 1000);
 });
 
-test('aggregateStepsBySource returns 0 for empty or missing samples', () => {
-  assert.equal(aggregateStepsBySource(null), 0);
-  assert.equal(aggregateStepsBySource({}), 0);
-  assert.equal(aggregateStepsBySource({ samples: [] }), 0);
+test('aggregateQuantityBySourceDetailed returns 0 for empty or missing samples', () => {
+  assert.equal(aggregateQuantityBySourceDetailed(null).total, 0);
+  assert.equal(aggregateQuantityBySourceDetailed({}).total, 0);
+  assert.equal(aggregateQuantityBySourceDetailed({ samples: [] }).total, 0);
 });
 
-test('aggregateStepsBySource sums steps within a single source', () => {
+test('aggregateQuantityBySourceDetailed sums steps within a single source', () => {
   const result = {
     samples: [
       { value: 1000, sourceId: 'com.samsung.health' },
@@ -70,10 +70,10 @@ test('aggregateStepsBySource sums steps within a single source', () => {
     ],
   };
 
-  assert.equal(aggregateStepsBySource(result), 1500);
+  assert.equal(aggregateQuantityBySourceDetailed(result).total, 1500);
 });
 
-test('aggregateStepsBySource takes the max across multiple sources to avoid double counting', () => {
+test('aggregateQuantityBySourceDetailed takes the max across multiple sources to avoid double counting', () => {
   const result = {
     samples: [
       { value: 3000, sourceId: 'com.samsung.health' },
@@ -82,13 +82,13 @@ test('aggregateStepsBySource takes the max across multiple sources to avoid doub
     ],
   };
 
-  assert.equal(aggregateStepsBySource(result), 3000);
+  assert.equal(aggregateQuantityBySourceDetailed(result).total, 3000);
 });
 
-test('aggregateStepsBySource falls back to count field and unknown source key', () => {
+test('aggregateQuantityBySourceDetailed falls back to count field and unknown source key', () => {
   const result = {
     samples: [{ count: 1200 }, { count: 800 }],
   };
 
-  assert.equal(aggregateStepsBySource(result), 2000);
+  assert.equal(aggregateQuantityBySourceDetailed(result).total, 2000);
 });

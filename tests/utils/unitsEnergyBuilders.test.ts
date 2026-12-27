@@ -8,10 +8,7 @@ import {
   describeActiveGoalTarget,
   describeGoal,
 } from '../../src/utils/units/goalDescription.ts';
-import {
-  describeGoalTarget,
-  formatSignedKcal,
-} from '../../src/utils/calculations/dayLedgerPresentation.ts';
+import { describeGoalTarget } from '../../src/utils/calculations/dayLedgerPresentation.ts';
 import { buildHeroActionModel } from '../../src/utils/calculations/heroActionMetrics.ts';
 import { formatEnergyFieldValue } from '../../src/utils/food/nutrientPicker.ts';
 import { getSortLabel } from '../../src/utils/food/foodListing.ts';
@@ -89,10 +86,10 @@ test('hero energy metrics are unchanged in kcal', () => {
 });
 
 test('ledger text converts from kcal', () => {
-  assert.equal(formatSignedKcal(300), '+300');
-  assert.equal(formatSignedKcal(300, KJ), '+1,255');
-  assert.equal(formatSignedKcal(-120, KJ), '-502');
-  assert.equal(formatSignedKcal(undefined, KJ), '—');
+  assert.equal(METRIC.energy.value(300, { signed: true }), '+300');
+  assert.equal(KJ.energy.value(300, { signed: true }), '+1,255');
+  assert.equal(KJ.energy.value(-120, { signed: true }), '-502');
+  assert.equal(KJ.energy.value(null, { signed: true }), '—');
   assert.equal(describeGoalTarget(300), '300 kcal deficit');
   assert.equal(describeGoalTarget(-500, KJ), '2,092 kJ surplus');
 });

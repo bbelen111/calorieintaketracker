@@ -295,18 +295,6 @@ export const getDayBalanceMeta = (
 ) => DAY_LEDGER_BALANCE_META[kind ?? 'maintenance'];
 
 /**
- * Signed whole-number energy ("+350", "-120", "0", "—" for invalid), in the
- * user's energy unit. The input is kcal.
- */
-export const formatSignedKcal = (
-  value: unknown,
-  units: UnitFormatter = METRIC_UNITS
-): string =>
-  units.energy.value(Number.isFinite(Number(value)) ? Number(value) : null, {
-    signed: true,
-  });
-
-/**
  * Display-sign energy balance (surplus = +, deficit = -, matching
  * `RollingEnergyBalanceModal`). Converts a canonical deficit-positive value
  * (balance, goalTarget, or targetDeviation = deficit - goalTarget) at the

@@ -5,7 +5,6 @@ import {
   getGoalRateRangeText,
   getGoalWeeklyTarget,
   getOldDataWarning,
-  getOldDataWarningText,
 } from './trackerHelpers.tsx';
 import { calculateGoalAlignment } from '../calculations/goalAlignment.ts';
 import {
@@ -121,7 +120,7 @@ describe('trackerHelpers goal bands', () => {
   });
 });
 
-describe('getOldDataWarning / getOldDataWarningText', () => {
+describe('getOldDataWarning', () => {
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -131,7 +130,6 @@ describe('getOldDataWarning / getOldDataWarningText', () => {
     vi.setSystemTime(new Date('2026-12-23T12:00:00Z'));
 
     expect(getOldDataWarning('2026-12-23')).toBeNull();
-    expect(getOldDataWarningText('2026-12-23')).toBeNull();
 
     expect(getOldDataWarning('2026-12-22')).toEqual({
       text: '1d old',
@@ -158,7 +156,6 @@ describe('getOldDataWarning / getOldDataWarningText', () => {
       ageDays: 30,
       severity: 'critical',
     });
-    expect(getOldDataWarningText('2026-11-23')).toBe('30d old');
 
     expect(getOldDataWarning('2026-12-20', 5, 10)).toBeNull();
     expect(getOldDataWarning('2026-12-13', 5, 10)).toEqual({

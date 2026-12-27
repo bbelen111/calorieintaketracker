@@ -2,7 +2,6 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_CALENDAR_VIEW_TAB,
-  CALENDAR_VIEW_TABS,
   normalizeCalendarViewTab,
   groupDatedItemsByMonth,
   countItemsByMonthForYear,
@@ -13,7 +12,6 @@ import type { DatedItem } from '../../src/utils/visuals/calendarList.ts';
 describe('calendarList helpers', () => {
   it('normalizes calendar view tabs safely to calendar or list', () => {
     assert.equal(DEFAULT_CALENDAR_VIEW_TAB, 'calendar');
-    assert.deepEqual(CALENDAR_VIEW_TABS, ['calendar', 'list']);
     assert.equal(normalizeCalendarViewTab('calendar'), 'calendar');
     assert.equal(normalizeCalendarViewTab('list'), 'list');
     assert.equal(normalizeCalendarViewTab(null), 'calendar');

@@ -34,15 +34,6 @@ const clearDismissTimer = () => {
   }
 };
 
-export const dismissToast = () => {
-  clearDismissTimer();
-  if (activeToast === null) {
-    return;
-  }
-  activeToast = null;
-  notifyListeners();
-};
-
 const scheduleDismiss = (durationMs: number) => {
   clearDismissTimer();
   if (!(durationMs > 0)) {

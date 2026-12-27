@@ -327,25 +327,3 @@ export const computeNutrientCoverage = (
     };
   });
 };
-
-/**
- * Display helper. Returns '—' for untracked values, otherwise the rounded
- * value with its canonical unit (e.g. '200 mg', '3.5 g').
- */
-export const formatNutrientValue = (
-  value: unknown,
-  key: NutrientKey,
-  options: { emptyText?: string; decimals?: number; unit?: boolean } = {}
-): string => {
-  const meta = NUTRIENT_META[key];
-  if (!meta) {
-    return options.emptyText ?? '—';
-  }
-  const normalized = normalizeNutrientValue(value, key);
-  if (normalized == null) {
-    return options.emptyText ?? '—';
-  }
-  const decimals = options.decimals ?? meta.decimals;
-  const unitText = options.unit === false ? '' : ` ${meta.unit}`;
-  return `${normalized.toFixed(decimals)}${unitText}`;
-};

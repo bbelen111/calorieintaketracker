@@ -20,8 +20,6 @@ export interface PopulatedMonth {
 const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 export const DEFAULT_CALENDAR_VIEW_TAB = 'calendar';
-export const CALENDAR_VIEW_TABS: string[] = ['calendar', 'list'];
-
 /**
  * Normalizes a persisted or incoming CalendarModal view tab to 'calendar' | 'list'.
  */

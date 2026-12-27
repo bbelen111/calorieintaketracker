@@ -1431,9 +1431,9 @@ export const diffShardedHistoryField = (
 };
 
 /**
- * Drop every persistence baseline so the next save rewrites the full history.
- * Call this after an import or a data reset, where a wholesale replacement
- * means reference identity can no longer describe what changed.
+ * Test seam: drop every persistence baseline, so the next save rewrites the
+ * full history. An import does not need it: `replaceEnergyMapData` saves the
+ * current data first, so the diff against it writes and deletes what changed.
  */
 export const resetPersistenceTracking = () => {
   lastSavedProfileFieldRefByField = new Map();

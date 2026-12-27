@@ -96,7 +96,7 @@ interface WeightTrackerModalProps extends ModalBaseProps {
 // Local helpers that remain specific to this modal are below.
 // Shared helpers (TrendIcon, getTrendToneClass, getGoalAlignmentText,
 // getGoalWeeklyTarget, formatWeeklyRate, formatPanelDate,
-// getOldDataWarningText) are imported from utils/trackerHelpers.
+// getOldDataWarning) are imported from utils/trackerHelpers.
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -213,8 +213,6 @@ const getTrackedDaysCount = (entries: WeightEntry[] = []) => {
   if (!entries.length) return 0;
   return new Set(entries.map((entry) => entry?.date).filter(Boolean)).size;
 };
-
-// getDataAgeInDays + getOldDataWarningText are now imported from utils/trackerHelpers
 
 // ---------------------------------------------------------------------------
 // Page generation helpers

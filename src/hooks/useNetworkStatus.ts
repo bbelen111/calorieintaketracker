@@ -54,12 +54,3 @@ export function useNetworkStatus() {
 
   return { isOnline, lastChecked, refresh };
 }
-
-/**
- * Simple non-hook check for network status
- * Useful in callbacks or outside React components
- */
-export function checkNetworkStatus(): boolean {
-  if (typeof navigator === 'undefined') return true;
-  return navigator.onLine;
-}
