@@ -293,7 +293,7 @@ const ActivityHeroList = memo(function ActivityHeroList({
   );
 
   const stepsWeekSummary = useMemo(() => {
-    const stepsByDate = new Map();
+    const stepsByDate = new Map<DateKey, number>();
     if (Array.isArray(resolvedUserData?.stepEntries)) {
       for (const entry of resolvedUserData.stepEntries) {
         const dateKey = normalizeDateKey(entry?.date);

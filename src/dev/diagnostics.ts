@@ -1,3 +1,5 @@
+import { keysOf } from '../utils/data/typedObject.ts';
+
 /**
  * In-app diagnostics ring buffer: runtime errors, console errors, store
  * updates, and developer actions. Session-only, never persisted.
@@ -81,7 +83,7 @@ export const resetDevDiagnostics = () => {
   events.length = 0;
   eventCounter = 0;
   startedAtMs = Date.now();
-  (Object.keys(counts) as (keyof typeof counts)[]).forEach((key) => {
+  keysOf(counts).forEach((key) => {
     counts[key] = 0;
   });
   notify();

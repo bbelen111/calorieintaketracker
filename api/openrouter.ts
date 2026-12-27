@@ -1,6 +1,7 @@
 // Vercel Serverless Function: OpenRouter API Proxy
 // Keeps the OpenRouter API key server-side and proxies chat requests.
 
+import { firstText, isRecord, readPipelineResult } from './_values.ts';
 import type { ApiRequest, ApiResponse, RateLimitResult } from './_types.ts';
 
 const OPENROUTER_CHAT_COMPLETIONS_URL =
@@ -232,28 +233,16 @@ function resolveSystemInstruction(mode: OpenRouterMode) {
   }
 }
 
-/** A chat message as the caller sent it, before it is checked. */
-interface UncheckedMessage {
-  role?: unknown;
-  content?: unknown;
-}
-
-interface UncheckedMessagePart {
-  type?: unknown;
-  text?: unknown;
-  image_url?: { url?: unknown };
-}
-
 const VALID_ROLES: ReadonlySet<unknown> = new Set(['user', 'assistant']);
 
-function isValidMessagePart(part: UncheckedMessagePart | null | undefined) {
-  if (!part || typeof part !== 'object') return false;
+function isValidMessagePart(part: unknown) {
+  if (!isRecord(part)) return false;
 
   if (part.type === 'text' && typeof part.text === 'string') {
     return part.text.trim().length > 0;
   }
 
-  const imageUrl = part.image_url?.url;
+  const imageUrl = isRecord(part.image_url) ? part.image_url.url : null;
   return (
     part.type === 'image_url' &&
     typeof imageUrl === 'string' &&
@@ -261,12 +250,12 @@ function isValidMessagePart(part: UncheckedMessagePart | null | undefined) {
   );
 }
 
-function isValidMessage(message: UncheckedMessage | null | undefined) {
-  if (!message || typeof message !== 'object') return false;
+function isValidMessage(message: unknown) {
+  if (!isRecord(message)) return false;
   if (!VALID_ROLES.has(message.role)) return false;
   if (!Array.isArray(message.content) || message.content.length === 0)
     return false;
-  return (message.content as UncheckedMessagePart[]).every(isValidMessagePart);
+  return message.content.every(isValidMessagePart);
 }
 
 const resolveAllowedOrigins = () => {
@@ -435,11 +424,9 @@ const checkRequestRateLimit = async (
       throw new Error(`Rate limit backend failed (${pipelineResponse.status})`);
     }
 
-    const pipelineData = (await pipelineResponse.json().catch(() => [])) as {
-      result?: unknown;
-    }[];
-    const currentCount = Number(pipelineData?.[0]?.result ?? 0);
-    const ttl = Number(pipelineData?.[2]?.result ?? windowSeconds);
+    const pipelineData: unknown = await pipelineResponse.json().catch(() => []);
+    const currentCount = Number(readPipelineResult(pipelineData, 0) ?? 0);
+    const ttl = Number(readPipelineResult(pipelineData, 2) ?? windowSeconds);
 
     if (currentCount > maxRequests) {
       return {
@@ -549,24 +536,22 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return res.status(500).json({ error: 'OpenRouter API key not configured' });
   }
 
-  const body = (req.body || {}) as {
-    mode?: unknown;
-    useGrounding?: unknown;
-    model?: unknown;
-    messages?: unknown;
-  };
-  const modeRaw = String(body.mode || '')
+  const body = isRecord(req.body) ? req.body : {};
+  const requestedMode = String(body.mode || '')
     .trim()
-    .toLowerCase() as OpenRouterMode | '';
+    .toLowerCase();
+  const knownMode = Object.values(OPENROUTER_MODES).find(
+    (candidate) => candidate === requestedMode
+  );
 
-  if (modeRaw && !Object.values(OPENROUTER_MODES).includes(modeRaw)) {
+  if (requestedMode && !knownMode) {
     return res.status(400).json({
       error: 'Invalid mode',
       validModes: Object.values(OPENROUTER_MODES),
     });
   }
 
-  const mode = modeRaw || OPENROUTER_MODES.EXTRACTION;
+  const mode = knownMode ?? OPENROUTER_MODES.EXTRACTION;
   const useGrounding = body.useGrounding === true;
   const defaultModel = process.env.OPENROUTER_MODEL || FALLBACK_MODEL;
   const defaultGroundingModelRaw = process.env.OPENROUTER_GROUNDING_MODEL || '';
@@ -596,7 +581,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     model
   );
 
-  const messages = body.messages;
+  const messages: unknown = body.messages;
 
   if (!Array.isArray(messages) || messages.length === 0) {
     return res.status(400).json({ error: 'messages array is required' });
@@ -617,7 +602,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     });
   }
 
-  if (!(messages as UncheckedMessage[]).every(isValidMessage)) {
+  if (!messages.every(isValidMessage)) {
     return res.status(400).json({
       error:
         'Invalid messages payload. Each message must include role (user|assistant) and non-empty text or supported image content.',
@@ -683,13 +668,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       signal: upstreamController.signal,
     });
 
-    const responseData = (await response.json().catch(() => ({}))) as {
-      error?: { message?: string };
-    };
+    const responseData: unknown = await response.json().catch(() => ({}));
 
     if (!response.ok) {
+      const upstreamError = isRecord(responseData) ? responseData.error : null;
       const upstreamMessage =
-        responseData?.error?.message ||
+        firstText(isRecord(upstreamError) && upstreamError.message) ??
         `OpenRouter request failed (${response.status})`;
 
       return res.status(response.status).json({
@@ -700,7 +684,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
     return res.status(200).json(responseData);
   } catch (error) {
-    if ((error as Error)?.name === 'AbortError') {
+    if (isRecord(error) && error.name === 'AbortError') {
       return res.status(504).json({
         error: 'Upstream model request timed out.',
         timeoutMs: upstreamTimeoutMs,
@@ -712,7 +696,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       error: 'Internal server error',
       message:
         process.env.NODE_ENV === 'development'
-          ? (error as Error).message
+          ? firstText(isRecord(error) && error.message)
           : undefined,
     });
   } finally {

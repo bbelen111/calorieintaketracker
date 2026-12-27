@@ -15,6 +15,8 @@ import {
 } from '../../constants/notifications/notificationConfig.ts';
 import { getTodayDateKey } from '../../utils/data/dateKeys.ts';
 import { DevButton, DevCard, DevFeedback, DevStat } from '../ui.tsx';
+import { getErrorMessage } from '../../utils/formatting/errorMessage.ts';
+import { isRecord } from '../../utils/data/typedObject.ts';
 import type { DevFeedbackMessage } from '../ui.tsx';
 
 interface SimulatedNotification {
@@ -23,9 +25,6 @@ interface SimulatedNotification {
   title: string;
   body: string;
 }
-
-/** What the notification actions may report back. */
-type ActionReport = { ok?: boolean; error?: string } | null | undefined;
 
 const pushSimulated = async ({
   showBanner,
@@ -71,17 +70,19 @@ export const NotificationsPanel = () => {
     setFeedback(null);
     try {
       const result = await action();
+      // Some actions report `{ ok, error }`, others nothing.
+      const report: Record<string, unknown> = isRecord(result) ? result : {};
       setFeedback({
-        tone: (result as ActionReport)?.ok === false ? 'error' : 'ok',
+        tone: report.ok === false ? 'error' : 'ok',
         text:
           typeof successText === 'function'
             ? successText(result)
-            : ((result as ActionReport)?.error ?? successText),
+            : getErrorMessage(report.error, successText),
       });
     } catch (error) {
       setFeedback({
         tone: 'error',
-        text: (error as Error)?.message ?? String(error),
+        text: getErrorMessage(error, String(error)),
       });
     } finally {
       setBusy(null);
@@ -103,7 +104,7 @@ export const NotificationsPanel = () => {
     } catch (error) {
       setFeedback({
         tone: 'error',
-        text: (error as Error)?.message ?? String(error),
+        text: getErrorMessage(error, String(error)),
       });
     }
   };

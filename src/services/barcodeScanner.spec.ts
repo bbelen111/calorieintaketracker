@@ -99,12 +99,19 @@ describe('barcodeScanner', () => {
   });
 
   describe('failure mapping', () => {
+    const scanFailure = async (): Promise<BarcodeScannerError> => {
+      const error: unknown = await scanNativeBarcode().catch((err) => err);
+      if (!(error instanceof BarcodeScannerError)) {
+        throw new Error('Expected the scan to fail with BarcodeScannerError');
+      }
+      return error;
+    };
+
     const expectCode = async (pluginError: unknown, code: string) => {
       scanBarcode.mockReset();
       scanBarcode.mockRejectedValue(pluginError);
 
-      const error = await scanNativeBarcode().catch((err) => err);
-      expect(error).toBeInstanceOf(BarcodeScannerError);
+      const error = await scanFailure();
       expect(error.code).toBe(code);
       return error;
     };
@@ -119,9 +126,8 @@ describe('barcodeScanner', () => {
         scanBarcode.mockReset();
         scanBarcode.mockResolvedValue(pluginResult);
 
-        const error = await scanNativeBarcode().catch((err) => err);
+        const error = await scanFailure();
 
-        expect(error).toBeInstanceOf(BarcodeScannerError);
         expect(error.code).toBe('NO_RESULT');
       }
     });

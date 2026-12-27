@@ -2,6 +2,7 @@
 // and `api/push/unregister.ts`). Leading underscore keeps Vercel from
 // exposing this module as a standalone route.
 
+import { isRecord, readPipelineResult } from '../_values.ts';
 import type { ApiRequest, RateLimitResult } from '../_types.ts';
 
 export const UUID_PATTERN =
@@ -10,15 +11,13 @@ export const UUID_PATTERN =
 export const parseRequestBody = (
   req: ApiRequest
 ): Record<string, unknown> | null => {
-  if (req?.body && typeof req.body === 'object') {
-    return req.body as Record<string, unknown>;
+  if (isRecord(req?.body)) {
+    return req.body;
   }
   if (typeof req?.body === 'string' && req.body.trim()) {
     try {
       const parsed: unknown = JSON.parse(req.body);
-      return parsed && typeof parsed === 'object'
-        ? (parsed as Record<string, unknown>)
-        : null;
+      return isRecord(parsed) ? parsed : null;
     } catch {
       return null;
     }
@@ -118,11 +117,9 @@ export const checkPushRateLimit = async (
       throw new Error(`Rate limit backend failed (${pipelineResponse.status})`);
     }
 
-    const pipelineData = (await pipelineResponse.json().catch(() => [])) as {
-      result?: unknown;
-    }[];
-    const currentCount = Number(pipelineData?.[0]?.result ?? 0);
-    const ttl = Number(pipelineData?.[2]?.result ?? windowSeconds);
+    const pipelineData: unknown = await pipelineResponse.json().catch(() => []);
+    const currentCount = Number(readPipelineResult(pipelineData, 0) ?? 0);
+    const ttl = Number(readPipelineResult(pipelineData, 2) ?? windowSeconds);
 
     if (currentCount > maxRequests) {
       return {

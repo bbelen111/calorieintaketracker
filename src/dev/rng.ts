@@ -51,8 +51,8 @@ export const createDevRng = (seed: unknown = 'dev-seed') => {
 
   const chance = (probability: number) => next() < probability;
 
-  const pick = <T>(list: readonly T[]): T | undefined => {
-    if (!Array.isArray(list) || list.length === 0) return undefined;
+  const pick = <T>(list: readonly T[]): T => {
+    if (list.length === 0) throw new Error('Nothing to pick from.');
     return list[Math.floor(next() * list.length)];
   };
 

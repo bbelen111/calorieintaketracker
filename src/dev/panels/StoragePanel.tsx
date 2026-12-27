@@ -30,6 +30,7 @@ import {
 import { subscribeDevBackup } from '../devBackup.ts';
 import { formatBytes } from '../storageTools.ts';
 import { isRecord } from '../../utils/data/typedObject.ts';
+import { getErrorMessage } from '../../utils/formatting/errorMessage.ts';
 import type { ChangeEvent } from 'react';
 import type { DevStorageInfo } from '../storageTools.ts';
 import type { DevFeedbackMessage } from '../ui.tsx';
@@ -67,10 +68,10 @@ export const StoragePanel = ({
   );
 
   const report = <Result extends ActionResult>(
-    result: Result | undefined,
+    result: Result,
     successText: string | ((result: Result) => string)
   ) => {
-    if (result?.ok === false) {
+    if (result.ok === false) {
       setFeedback({
         tone: 'error',
         text: result.error ?? 'Operation failed.',
@@ -80,9 +81,7 @@ export const StoragePanel = ({
     setFeedback({
       tone: 'ok',
       text:
-        typeof successText === 'function'
-          ? successText(result!)
-          : (successText ?? 'Done.'),
+        typeof successText === 'function' ? successText(result) : successText,
     });
   };
 
@@ -125,7 +124,7 @@ export const StoragePanel = ({
     } catch (error) {
       setFeedback({
         tone: 'error',
-        text: `Download failed: ${(error as Error)?.message ?? String(error)}`,
+        text: `Download failed: ${getErrorMessage(error, String(error))}`,
       });
     }
   };
@@ -145,7 +144,7 @@ export const StoragePanel = ({
     } catch (error) {
       setFeedback({
         tone: 'error',
-        text: `Could not read file: ${(error as Error)?.message ?? String(error)}`,
+        text: `Could not read file: ${getErrorMessage(error, String(error))}`,
       });
     }
   };
@@ -176,7 +175,7 @@ export const StoragePanel = ({
     } catch (error) {
       setFeedback({
         tone: 'error',
-        text: `Invalid JSON: ${(error as Error)?.message ?? String(error)}`,
+        text: `Invalid JSON: ${getErrorMessage(error, String(error))}`,
       });
     }
   };

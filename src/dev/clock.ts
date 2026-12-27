@@ -1,4 +1,4 @@
-import { formatDateKeyLocal } from '../utils/data/dateKeys.ts';
+import { formatDateKeyLocal, getTodayDateKey } from '../utils/data/dateKeys.ts';
 import type { DateKey } from '../types/primitives.ts';
 
 interface ClockState {
@@ -110,7 +110,7 @@ export const getDevClockState = (): DevClockState => {
       state.installed && state.mode === 'frozen' ? state.frozenAtMs : 0,
     nowMs,
     realMs: realNow(),
-    dateKey: formatDateKeyLocal(new RealDate(nowMs)) as DateKey,
+    dateKey: formatDateKeyLocal(new RealDate(nowMs)) ?? getTodayDateKey(),
     timeLabel: formatTimeLabel(nowMs),
     isMocked: state.installed,
   };

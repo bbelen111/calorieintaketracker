@@ -28,6 +28,8 @@ import {
 } from '../ui.tsx';
 import { getSessionActiveMinutes } from '../../utils/sessions/sessionTiming.ts';
 import { cloneJson } from '../../utils/data/typedObject.ts';
+import { getErrorMessage } from '../../utils/formatting/errorMessage.ts';
+import { matchOption } from '../options.ts';
 import type { ReactNode } from 'react';
 import type { Intensity } from '../../types/sessions.ts';
 import type { BulkOptionsInput, BulkStats } from '../dataGenerator.ts';
@@ -42,6 +44,8 @@ type BulkForm = {
 } & { seed: string; days: number | string };
 
 /** What a quick-add action reports; nothing at all means it worked. */
+const INTENSITIES: Intensity[] = ['light', 'moderate', 'vigorous'];
+
 interface QuickResult {
   ok?: boolean;
   error?: string;
@@ -327,7 +331,7 @@ export const DataPanel = () => {
     } catch (error) {
       setQuickFeedback({
         tone: 'error',
-        text: `${label} failed: ${(error as Error)?.message ?? String(error)}`,
+        text: `${label} failed: ${getErrorMessage(error, String(error))}`,
       });
     }
   };
@@ -579,9 +583,10 @@ export const DataPanel = () => {
               <DevField label="Intensity">
                 <select
                   value={quickCardioIntensity}
-                  onChange={(event) =>
-                    setQuickCardioIntensity(event.target.value as Intensity)
-                  }
+                  onChange={(event) => {
+                    const next = matchOption(INTENSITIES, event.target.value);
+                    if (next) setQuickCardioIntensity(next);
+                  }}
                   className={DEV_INPUT_CLASS}
                 >
                   <option value="light">light</option>
@@ -652,9 +657,10 @@ export const DataPanel = () => {
               <DevField label="Intensity">
                 <select
                   value={quickTrainingIntensity}
-                  onChange={(event) =>
-                    setQuickTrainingIntensity(event.target.value as Intensity)
-                  }
+                  onChange={(event) => {
+                    const next = matchOption(INTENSITIES, event.target.value);
+                    if (next) setQuickTrainingIntensity(next);
+                  }}
                   className={DEV_INPUT_CLASS}
                 >
                   <option value="light">light</option>

@@ -32,6 +32,7 @@ import {
   formatDevTimestamp,
   useDevVersion,
 } from './ui.tsx';
+import { getErrorMessage } from '../utils/formatting/errorMessage.ts';
 import type { DevActions } from './panels/LauncherPanel.tsx';
 import type { DevStorageInfo } from './storageTools.ts';
 import type { DevFeedbackMessage } from './ui.tsx';
@@ -83,7 +84,7 @@ export const DeveloperSettingsSection = ({
         preferences: { keys: [], totalBytes: 0, entries: [] },
         footprint: 0,
         persistence: null,
-        error: (error as Error)?.message ?? String(error),
+        error: getErrorMessage(error, String(error)),
       });
     } finally {
       setStorageBusy(false);
@@ -112,7 +113,7 @@ export const DeveloperSettingsSection = ({
     } catch (error) {
       setTopFeedback({
         tone: 'error',
-        text: `Undo failed: ${(error as Error)?.message ?? String(error)}`,
+        text: `Undo failed: ${getErrorMessage(error, String(error))}`,
       });
     } finally {
       setUndoBusy(false);

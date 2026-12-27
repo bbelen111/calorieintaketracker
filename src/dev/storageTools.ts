@@ -13,6 +13,7 @@ import {
   deleteHistoryDatabase,
   loadAllHistoryDocuments,
 } from '../utils/data/historyDatabase.ts';
+import { getErrorMessage } from '../utils/formatting/errorMessage.ts';
 
 interface StoredItem {
   sizeBytes: number;
@@ -80,7 +81,7 @@ export const inspectDevStorage = async () => {
       documents,
     };
   } catch (error) {
-    result.error = (error as Error)?.message ?? String(error);
+    result.error = getErrorMessage(error, String(error));
   }
 
   try {
@@ -133,7 +134,7 @@ export const forceDevSave = async () => {
   try {
     ok = await saveEnergyMapData(state.userData);
   } catch (caught) {
-    error = (caught as Error)?.message ?? String(caught);
+    error = getErrorMessage(caught, String(caught));
   }
   const ended =
     typeof performance !== 'undefined' && performance.now

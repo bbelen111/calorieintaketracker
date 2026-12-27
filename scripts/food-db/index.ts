@@ -90,7 +90,7 @@ const parsePortions = (rawPortions: unknown): RawPortion[] => {
   }
 
   try {
-    const parsed = JSON.parse(rawPortions as string);
+    const parsed: unknown = JSON.parse(String(rawPortions));
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
@@ -567,7 +567,7 @@ const cleanRows = (rows: SqlRow[]) => {
         id: String(row.id ?? ''),
         name: String(row.name ?? ''),
         field: 'category',
-        reason: categoryResult.reason!,
+        reason: categoryResult.reason ?? 'unknown_category',
         value: categoryResult.original ?? row.category ?? null,
       });
       stats.rowsDropped += 1;

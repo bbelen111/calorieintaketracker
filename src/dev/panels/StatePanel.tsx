@@ -14,6 +14,8 @@ import {
   DEV_INPUT_CLASS,
   copyTextToClipboard,
 } from '../ui.tsx';
+import { getErrorMessage } from '../../utils/formatting/errorMessage.ts';
+import { matchOption } from '../options.ts';
 import type { NutritionData } from '../../types/food.ts';
 import type { GoalKey } from '../../types/phases.ts';
 import type { Gender } from '../../types/primitives.ts';
@@ -32,7 +34,9 @@ interface ProfileDraft {
   gender: Gender;
 }
 
-type Recompute = ReturnType<EnergyMapActions['calculateBreakdown']> & {
+const GENDERS: Gender[] = ['male', 'female'];
+
+type Recompute = Partial<ReturnType<EnergyMapActions['calculateBreakdown']>> & {
   error?: string;
 };
 
@@ -115,8 +119,8 @@ export const StatePanel = () => {
       );
     } catch (error) {
       return {
-        error: (error as Error)?.message ?? String(error),
-      } as Recompute;
+        error: getErrorMessage(error, String(error)),
+      };
     }
   }, [state, todayKey, todaySnapshot, todayStepEntry]);
 
@@ -197,7 +201,7 @@ export const StatePanel = () => {
     } catch (error) {
       setFeedback({
         tone: 'error',
-        text: (error as Error)?.message ?? String(error),
+        text: getErrorMessage(error, String(error)),
       });
     }
   };
@@ -209,7 +213,7 @@ export const StatePanel = () => {
     } catch (error) {
       setFeedback({
         tone: 'error',
-        text: (error as Error)?.message ?? String(error),
+        text: getErrorMessage(error, String(error)),
       });
     }
   };
@@ -225,8 +229,8 @@ export const StatePanel = () => {
   const recomputeDelta =
     todaySnapshot &&
     Number.isFinite(Number(todaySnapshot.tdee)) &&
-    Number.isFinite(Number(todayBasicRecompute?.total))
-      ? Math.round(todayBasicRecompute!.total - Number(todaySnapshot.tdee))
+    todayBasicRecompute?.total !== undefined
+      ? Math.round(todayBasicRecompute.total - Number(todaySnapshot.tdee))
       : null;
 
   return (
@@ -338,7 +342,8 @@ export const StatePanel = () => {
               onChange={(event) =>
                 setProfileDraft((prev) => ({
                   ...prev,
-                  gender: event.target.value as Gender,
+                  gender:
+                    matchOption(GENDERS, event.target.value) ?? prev.gender,
                 }))
               }
               className={DEV_INPUT_CLASS}
@@ -361,9 +366,10 @@ export const StatePanel = () => {
               <select
                 value={state.selectedGoal}
                 disabled={Boolean(state.isGoalLockedByActivePhase)}
-                onChange={(event) =>
-                  handleGoalChange(event.target.value as GoalKey)
-                }
+                onChange={(event) => {
+                  const goalKey = matchOption(GOAL_KEYS, event.target.value);
+                  if (goalKey) handleGoalChange(goalKey);
+                }}
                 className={`${DEV_INPUT_CLASS} disabled:opacity-60`}
               >
                 {GOAL_KEYS.map((goalKey) => (

@@ -214,7 +214,7 @@ export const useHealthConnect = () => {
               .catch((err) => {
                 console.info(
                   '[HealthConnect] Optional distance read skipped:',
-                  err?.message || err
+                  getErrorMessage(err) || err
                 );
               })
           );
@@ -233,7 +233,7 @@ export const useHealthConnect = () => {
               .catch((err) => {
                 console.info(
                   '[HealthConnect] Optional flights read skipped:',
-                  err?.message || err
+                  getErrorMessage(err) || err
                 );
               })
           );

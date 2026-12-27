@@ -217,9 +217,13 @@ function main() {
   for (const r of records) {
     if (!r.text) continue;
     const key = `${r.license}\n${r.text}`;
-    if (!textGroups.has(key))
-      textGroups.set(key, { license: r.license, text: r.text, packages: [] });
-    textGroups.get(key)!.packages.push(`${r.name}@${r.version}`);
+    const group = textGroups.get(key) ?? {
+      license: r.license,
+      text: r.text,
+      packages: [],
+    };
+    group.packages.push(`${r.name}@${r.version}`);
+    textGroups.set(key, group);
   }
   const groups = [...textGroups.values()].sort((a, b) =>
     a.license.localeCompare(b.license)

@@ -190,8 +190,14 @@ const MIN_SWIPE_DISTANCE = 50;
 const VIEW_TRANSITION_EASE: Easing = [0.22, 1, 0.36, 1];
 const SLIDING_PILL_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
 
+/** Which way the month grid slides, passed to the variants as `custom`. */
+interface MonthSlide {
+  dir: number;
+  reduced: boolean;
+}
+
 const MONTH_GRID_VARIANTS: Variants = {
-  enter: ({ dir, reduced }) => ({
+  enter: ({ dir, reduced }: MonthSlide) => ({
     opacity: 0,
     x: reduced ? 0 : dir * 24,
   }),
@@ -199,7 +205,7 @@ const MONTH_GRID_VARIANTS: Variants = {
     opacity: 1,
     x: 0,
   },
-  exit: ({ dir, reduced }) => ({
+  exit: ({ dir, reduced }: MonthSlide) => ({
     opacity: 0,
     x: reduced ? 0 : dir * -24,
     pointerEvents: 'none',

@@ -60,7 +60,7 @@ export const toCatalogPayloadRows = (
         out[key] = null;
       } else if (key === 'portions' && typeof value === 'string') {
         try {
-          const parsed = JSON.parse(value);
+          const parsed: unknown = JSON.parse(value);
           out[key] = Array.isArray(parsed) ? parsed : [];
         } catch {
           out[key] = [];

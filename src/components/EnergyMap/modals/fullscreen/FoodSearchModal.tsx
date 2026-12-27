@@ -1247,19 +1247,20 @@ export const FoodSearchModal = ({
     let cancelled = false;
 
     Promise.all(
-      uniqueFoodIds.map(async (foodId) => [
+      uniqueFoodIds.map(async (foodId) => ({
         foodId,
-        await fetchLocalFoodById(foodId),
-      ])
+        food: await fetchLocalFoodById(foodId),
+      }))
     )
-      .then((pairs) => {
+      .then((found) => {
         if (cancelled) {
           return;
         }
 
-        const nextLookup = Object.fromEntries(
-          pairs.filter(([, food]) => Boolean(food))
-        );
+        const nextLookup: Record<string, FoodItem> = {};
+        found.forEach(({ foodId, food }) => {
+          if (food) nextLookup[foodId] = food;
+        });
         setFavouriteFoodLookup(nextLookup);
       })
       .catch((error) => {

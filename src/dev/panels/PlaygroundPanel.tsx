@@ -1,7 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Copy, RefreshCw } from 'lucide-react';
 import { useEnergyMapStore } from '../../store/useEnergyMapStore.ts';
-import { getTodayDateKey } from '../../utils/data/dateKeys.ts';
+import {
+  getTodayDateKey,
+  normalizeDateKey,
+} from '../../utils/data/dateKeys.ts';
 import { goals as GOAL_LABELS } from '../../constants/goals/goals.ts';
 import { subscribeDevClock } from '../clock.ts';
 import {
@@ -15,13 +18,14 @@ import {
   copyTextToClipboard,
   useDevVersion,
 } from '../ui.tsx';
+import { getErrorMessage } from '../../utils/formatting/errorMessage.ts';
 import type { DateKey } from '../../types/primitives.ts';
 import type { EnergyMapActions } from '../../types/store.ts';
 import type { DevFeedbackMessage } from '../ui.tsx';
 
 /** A result, or the message of the error thrown while computing it. */
 type Computed<Name extends 'calculateBreakdown' | 'calculateTargetForGoal'> =
-  ReturnType<EnergyMapActions[Name]> & { error?: string };
+  Partial<ReturnType<EnergyMapActions[Name]>> & { error?: string };
 
 const safeJson = (value: unknown) => {
   try {
@@ -62,8 +66,8 @@ export const PlaygroundPanel = () => {
       return state.calculateBreakdown(stepsValue, trainingValue, { dateKey });
     } catch (error) {
       return {
-        error: (error as Error)?.message ?? String(error),
-      } as Computed<'calculateBreakdown'>;
+        error: getErrorMessage(error, String(error)),
+      };
     }
   }, [state, stepsValue, trainingValue, dateKey]);
 
@@ -77,8 +81,8 @@ export const PlaygroundPanel = () => {
       );
     } catch (error) {
       return {
-        error: (error as Error)?.message ?? String(error),
-      } as Computed<'calculateTargetForGoal'>;
+        error: getErrorMessage(error, String(error)),
+      };
     }
   }, [state, stepsValue, trainingValue, userData.selectedGoal, dateKey]);
 
@@ -127,9 +131,10 @@ export const PlaygroundPanel = () => {
             <input
               type="date"
               value={dateKey}
-              onChange={(event) =>
-                handleDateChange(event.target.value as DateKey)
-              }
+              onChange={(event) => {
+                const nextDateKey = normalizeDateKey(event.target.value);
+                if (nextDateKey) handleDateChange(nextDateKey);
+              }}
               className={DEV_INPUT_CLASS}
             />
           </DevField>
@@ -227,7 +232,8 @@ export const PlaygroundPanel = () => {
                 value={breakdown.estimatedSteps}
               />
             </div>
-            {breakdown.trainingBurn > 0 || breakdown.cardioBurn > 0 ? (
+            {(breakdown.trainingBurn ?? 0) > 0 ||
+            (breakdown.cardioBurn ?? 0) > 0 ? (
               <p className="text-[11px] leading-relaxed text-muted">
                 Sessions: {breakdown.trainingDetails?.length ?? 0} training,{' '}
                 {breakdown.cardioDetails?.length ?? 0} cardio for this date.

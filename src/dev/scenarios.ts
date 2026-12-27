@@ -5,9 +5,11 @@ import {
   normalizeBulkOptions,
 } from './dataGenerator.ts';
 import { shiftDateKey } from './dateUtils.ts';
+import { getTodayDateKey, normalizeDateKey } from '../utils/data/dateKeys.ts';
 import type { NewPhase } from '../types/store.ts';
 import type { UserData } from '../types/userData.ts';
 import type { BulkOptionsInput } from './dataGenerator.ts';
+import type { DateKey } from '../types/primitives.ts';
 
 export interface DevScenario {
   id: string;
@@ -16,7 +18,7 @@ export interface DevScenario {
   profile: Partial<UserData>;
   goalAgeDays: number;
   options: BulkOptionsInput;
-  phase?: (endDateKey: unknown) => NewPhase;
+  phase?: (endDateKey: DateKey) => NewPhase;
 }
 
 interface ScenarioRequest {
@@ -108,7 +110,7 @@ export const DEV_SCENARIOS: DevScenario[] = [
       name: 'Lean Bulk Phase',
       creationMode: 'goal',
       goalType: 'bulking',
-      startDate: shiftDateKey(endDateKey, -42)!,
+      startDate: shiftDateKey(endDateKey, -42) ?? endDateKey,
       endDate: shiftDateKey(endDateKey, 14),
     }),
   },
@@ -368,7 +370,7 @@ export const buildScenarioData = ({
   });
   const data = mergeDevAdditions(baseData, additions);
   const phaseSpec =
-    typeof scenario.phase === 'function' ? scenario.phase(endDateKey) : null;
+    scenario.phase?.(normalizeDateKey(endDateKey) ?? getTodayDateKey()) ?? null;
 
   return {
     scenario,

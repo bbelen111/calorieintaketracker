@@ -1,4 +1,4 @@
-import { getWindowDateKeys } from '../utils/data/dateKeys.ts';
+import { getWindowDateKeys, getTodayDateKey } from '../utils/data/dateKeys.ts';
 import {
   minutesToSeconds,
   resolveSessionTiming,
@@ -6,6 +6,7 @@ import {
 import { cardioTypes } from '../constants/cardio/cardioTypes.ts';
 import { createDevRng } from './rng.ts';
 import { dateKeyToLocalEpochMs } from './dateUtils.ts';
+import { entriesOf } from '../utils/data/typedObject.ts';
 import type {
   DayMeals,
   FoodEntry,
@@ -526,7 +527,7 @@ const buildSyntheticFoodEntry = ({
 
 const randomTimeOfDay = (rng: DevRng) => {
   const hour = rng.int(6, 20);
-  const minute = rng.pick([0, 15, 30, 45])!;
+  const minute = rng.pick([0, 15, 30, 45]);
   return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 };
 
@@ -549,7 +550,7 @@ const buildCardioSession = ({
   });
   const effortType =
     options.heartRateEffort && rng.chance(0.25) ? 'heartRate' : 'intensity';
-  const intensity = rng.pick<Intensity>(['light', 'moderate', 'vigorous'])!;
+  const intensity = rng.pick<Intensity>(['light', 'moderate', 'vigorous']);
   const session: CardioSession = {
     id,
     date: dateKey,
@@ -582,7 +583,7 @@ const buildTrainingSession = ({
   });
   const effortType =
     options.heartRateEffort && rng.chance(0.25) ? 'heartRate' : 'intensity';
-  const intensity = rng.pick<Intensity>(['light', 'moderate', 'vigorous'])!;
+  const intensity = rng.pick<Intensity>(['light', 'moderate', 'vigorous']);
   const session: TrainingSession = {
     id,
     date: dateKey,
@@ -658,8 +659,8 @@ export const generateBulkAdditions = ({
     additions.cardioSessions = Array.from(
       { length: options.cardio.count },
       () => {
-        const date = rng.pick(dates)!;
-        const type = rng.pick(options.cardio.types)!;
+        const date = rng.pick(dates);
+        const type = rng.pick(options.cardio.types);
         const session = buildCardioSession({
           rng,
           dateKey: date,
@@ -678,8 +679,8 @@ export const generateBulkAdditions = ({
     additions.trainingSessions = Array.from(
       { length: options.training.count },
       () => {
-        const date = rng.pick(dates)!;
-        const type = rng.pick(options.training.types)!;
+        const date = rng.pick(dates);
+        const type = rng.pick(options.training.types);
         const session = buildTrainingSession({
           rng,
           dateKey: date,
@@ -699,8 +700,8 @@ export const generateBulkAdditions = ({
     dates.forEach((date) => {
       const meals: DayMeals = {};
       for (let index = 0; index < options.food.perDay; index += 1) {
-        const food = rng.pick(SYNTHETIC_FOODS)!;
-        const mealType = rng.pick(MEAL_TYPE_KEYS)!;
+        const food = rng.pick(SYNTHETIC_FOODS);
+        const mealType = rng.pick(MEAL_TYPE_KEYS);
         const grams = rng.int(40, 320);
         const baseHour = MEAL_HOURS[mealType] ?? 12;
         const timestamp = dateKeyToLocalEpochMs(
@@ -708,7 +709,8 @@ export const generateBulkAdditions = ({
           baseHour,
           rng.int(0, 55),
           rng.int(0, 59)
-        )!;
+        );
+        if (timestamp === null) continue;
         const entry = buildSyntheticFoodEntry({
           food,
           grams,
@@ -791,7 +793,7 @@ export const generateBulkAdditions = ({
           'device',
           'device',
           'estimated',
-        ])!,
+        ]),
         avgHr,
         minHr,
         maxHr,
@@ -860,21 +862,19 @@ export const mergeDevAdditions = (
     const mergedNutrition: NutritionData = {
       ...(currentData.nutritionData ?? {}),
     };
-    (Object.entries(additions.nutritionData) as [DateKey, DayMeals][]).forEach(
-      ([date, meals]) => {
-        const existingDay = mergedNutrition[date] ?? {};
-        const nextDay = { ...existingDay };
-        Object.entries(meals).forEach(([mealType, entries]) => {
-          nextDay[mealType] = [
-            ...(Array.isArray(existingDay[mealType])
-              ? existingDay[mealType]
-              : []),
-            ...entries,
-          ];
-        });
-        mergedNutrition[date] = nextDay;
-      }
-    );
+    entriesOf(additions.nutritionData).forEach(([date, meals]) => {
+      const existingDay = mergedNutrition[date] ?? {};
+      const nextDay = { ...existingDay };
+      Object.entries(meals).forEach(([mealType, entries]) => {
+        nextDay[mealType] = [
+          ...(Array.isArray(existingDay[mealType])
+            ? existingDay[mealType]
+            : []),
+          ...entries,
+        ];
+      });
+      mergedNutrition[date] = nextDay;
+    });
     next.nutritionData = mergedNutrition;
   }
 
@@ -901,7 +901,7 @@ export const mergeDevAdditions = (
 
 /** Quick-add builders used by the Developer page's today controls. */
 export const buildQuickCardioSession = ({
-  dateKey,
+  dateKey = getTodayDateKey(),
   type = 'treadmill_walk',
   durationMinutes = 30,
   intensity = 'moderate',
@@ -917,7 +917,7 @@ export const buildQuickCardioSession = ({
     activeDurationSeconds: minutesToSeconds(duration),
   });
   const session: Omit<CardioSession, 'id'> = {
-    date: dateKey!,
+    date: dateKey,
     type: resolvedType,
     ...timing,
     intensity,
@@ -931,7 +931,7 @@ export const buildQuickCardioSession = ({
 };
 
 export const buildQuickTrainingSession = ({
-  dateKey,
+  dateKey = getTodayDateKey(),
   type = 'trainingtype_1',
   durationHours = 1.5,
   intensity = 'moderate',
@@ -947,7 +947,7 @@ export const buildQuickTrainingSession = ({
     activeDurationSeconds: minutesToSeconds(duration),
   });
   const session: Omit<TrainingSession, 'id'> = {
-    date: dateKey!,
+    date: dateKey,
     type,
     ...timing,
     intensity,

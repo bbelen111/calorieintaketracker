@@ -1,6 +1,7 @@
 // Vercel Serverless Function: OpenFoodFacts API Proxy
 // Proxies barcode lookups and keeps request headers/config centralized.
 
+import { firstText, isRecord } from './_values.ts';
 import type { ApiRequest, ApiResponse } from './_types.ts';
 
 const OPENFOODFACTS_API_BASE =
@@ -41,11 +42,7 @@ async function fetchProductByBarcode(barcode: string) {
     },
   });
 
-  const payload = (await response.json().catch(() => ({}))) as {
-    status?: number;
-    status_verbose?: string;
-    product?: unknown;
-  };
+  const payload: unknown = await response.json().catch(() => ({}));
   return { response, payload };
 }
 
@@ -62,7 +59,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const { action, barcode } = req.query!;
+  const { action, barcode } = req.query ?? {};
   const normalizedAction = String(action || 'barcode').toLowerCase();
 
   if (normalizedAction !== 'barcode') {
@@ -80,16 +77,18 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   try {
     const { response, payload } =
       await fetchProductByBarcode(normalizedBarcode);
+    const reply = isRecord(payload) ? payload : {};
 
     if (!response.ok) {
       return res.status(response.status).json({
         error:
-          payload?.status_verbose || `OpenFoodFacts error: ${response.status}`,
+          firstText(reply.status_verbose) ??
+          `OpenFoodFacts error: ${response.status}`,
         details: payload,
       });
     }
 
-    if (payload?.status !== 1 || !payload?.product) {
+    if (reply.status !== 1 || !reply.product) {
       return res.status(404).json({
         error: 'Barcode not found in OpenFoodFacts database',
         details: payload,
@@ -103,7 +102,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       error: 'Internal server error',
       message:
         process.env.NODE_ENV === 'development'
-          ? (error as Error).message
+          ? firstText(isRecord(error) && error.message)
           : undefined,
     });
   }

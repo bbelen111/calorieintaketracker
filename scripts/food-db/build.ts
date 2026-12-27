@@ -468,8 +468,9 @@ const loadDataset = async (
       description: getCsvValue(row, pDescIdx) ?? '',
       gramWeight: getCsvValue(row, pGramsIdx) ?? '',
     };
-    if (!portionsByFdc.has(fdcId)) portionsByFdc.set(fdcId, []);
-    portionsByFdc.get(fdcId)!.push(portion);
+    const portions = portionsByFdc.get(fdcId);
+    if (portions) portions.push(portion);
+    else portionsByFdc.set(fdcId, [portion]);
   }
 
   return { foods, nutrients, units, portionsByFdc } as Dataset;
@@ -763,7 +764,10 @@ const buildGroupKey = (
   category: string,
   subcategory: string | null
 ) => {
-  if (!CURATION.collapseEnabledSubcategories.includes(subcategory!)) {
+  if (
+    subcategory === null ||
+    !CURATION.collapseEnabledSubcategories.includes(subcategory)
+  ) {
     return `kept|${category}|${subcategory}|${String(name).toLowerCase()}`;
   }
   let key = String(name).toLowerCase();
@@ -788,9 +792,10 @@ const pickGroupRepresentatives = (members: Candidate[]) => {
 
   for (const member of members) {
     const state = member.state.state;
-    if (!byState[state]) {
+    const picked = byState[state];
+    if (!picked) {
       byState[state] = member;
-    } else if (state === 'cooked' && rank(member) < rank(byState[state]!)) {
+    } else if (state === 'cooked' && rank(member) < rank(picked)) {
       byState[state] = member;
     }
   }
@@ -964,8 +969,8 @@ const collapseCandidates = (candidates: Candidate[]) => {
 
   for (const candidate of candidates) {
     if (candidate.groupKey.startsWith('collapse')) {
-      if (!groups.has(candidate.groupKey)) groups.set(candidate.groupKey, []);
-      const list = groups.get(candidate.groupKey)!;
+      const list = groups.get(candidate.groupKey) ?? [];
+      groups.set(candidate.groupKey, list);
       const existing = list.some((member) => member.id === candidate.id);
       if (!existing) list.push(candidate);
       else collapseStats.collapsedMembers += 1;
@@ -1186,7 +1191,8 @@ const main = async () => {
   const datasets: Dataset[] = [];
   for (const key of datasetKeys) {
     const kind = DATASET_KINDS.find((entry) => entry.label === key);
-    const dataset = await loadDataset(dirs[key], kind!.dataType);
+    if (!kind) throw new Error(`Unknown dataset: ${key}`);
+    const dataset = await loadDataset(dirs[key], kind.dataType);
     dataset.label = key;
     datasets.push(dataset);
     console.log(`Loaded ${key}: ${dataset.foods.length} foods`);

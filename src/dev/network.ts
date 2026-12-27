@@ -1,3 +1,7 @@
+import { getErrorMessage } from '../utils/formatting/errorMessage.ts';
+import { entriesOf, keysOf } from '../utils/data/typedObject.ts';
+import { matchOption } from './options.ts';
+
 /**
  * Developer Network Lab: a dev-only `fetch` wrapper around app API calls with
  * a request log, offline toggle, latency injection and per-service fault rules.
@@ -48,6 +52,8 @@ export const DEV_NETWORK_RULES: readonly {
   { id: 'offline', label: 'Network fail' },
 ]);
 
+const RULE_IDS = DEV_NETWORK_RULES.map((option) => option.id);
+
 const SERVICE_PATH_HINTS: [DevApiService, string[]][] = [
   ['openfoodfacts', ['/api/openfoodfacts']],
   ['openrouter', ['/api/openrouter']],
@@ -86,10 +92,7 @@ export const detectDevApiService = (url: unknown): DevApiService | null => {
     return null;
   }
 
-  for (const [service, bases] of Object.entries(SERVICE_BASE_ENV_KEYS) as [
-    DevApiService,
-    string[],
-  ][]) {
+  for (const [service, bases] of entriesOf(SERVICE_BASE_ENV_KEYS)) {
     for (const envKey of bases) {
       const base = readEnvBase(envKey);
       if (base && text.startsWith(base)) return service;
@@ -162,15 +165,13 @@ const getUrl = (input: RequestInfo | URL) => {
   if (typeof input === 'string') return input;
   if (typeof URL !== 'undefined' && input instanceof URL)
     return input.toString();
-  if (input && typeof (input as Request).url === 'string')
-    return (input as Request).url;
-  return String(input ?? '');
+  return 'url' in input ? input.url : String(input);
 };
 
 const getMethod = (input: RequestInfo | URL, init: RequestInit | undefined) => {
   if (init?.method) return String(init.method).toUpperCase();
-  if (input && typeof input === 'object' && (input as Request).method) {
-    return String((input as Request).method).toUpperCase();
+  if (typeof input === 'object' && 'method' in input) {
+    return input.method.toUpperCase();
   }
   return 'GET';
 };
@@ -280,7 +281,7 @@ async function devFetch(
         durationMs: elapsed(),
         simulated,
         rule,
-        error: (error as Error)?.message ?? 'Network error',
+        error: getErrorMessage(error, 'Network error'),
       });
     }
     throw error;
@@ -327,11 +328,12 @@ export const setDevNetworkConfig = (patch: DevNetworkPatch = {}) => {
   if (patch.latencyMs !== undefined) {
     config.latencyMs = clampLatency(patch.latencyMs);
   }
-  if (patch.rules && typeof patch.rules === 'object') {
+  const { rules } = patch;
+  if (rules && typeof rules === 'object') {
     DEV_NETWORK_SERVICES.forEach(({ id }) => {
-      const rule = patch.rules![id];
-      if (DEV_NETWORK_RULES.some((option) => option.id === rule)) {
-        config.rules[id] = rule as DevNetworkRule;
+      const rule = matchOption(RULE_IDS, rules[id]);
+      if (rule) {
+        config.rules[id] = rule;
       }
     });
   }
@@ -339,16 +341,17 @@ export const setDevNetworkConfig = (patch: DevNetworkPatch = {}) => {
 };
 
 export const setDevNetworkRule = (service: string, rule: string) => {
-  if (!Object.prototype.hasOwnProperty.call(config.rules, service)) return;
-  if (!DEV_NETWORK_RULES.some((option) => option.id === rule)) return;
-  config.rules[service as DevApiService] = rule as DevNetworkRule;
+  const knownService = matchOption(keysOf(config.rules), service);
+  const knownRule = matchOption(RULE_IDS, rule);
+  if (!knownService || !knownRule) return;
+  config.rules[knownService] = knownRule;
   notify();
 };
 
 export const resetDevNetworkConfig = () => {
   config.offline = false;
   config.latencyMs = 0;
-  (Object.keys(config.rules) as DevApiService[]).forEach((service) => {
+  keysOf(config.rules).forEach((service) => {
     config.rules[service] = 'normal';
   });
   notify();

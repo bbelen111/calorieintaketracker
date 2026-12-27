@@ -51,4 +51,12 @@ export default [
       },
     },
   },
+  // The app checks a value that may be missing; only tests may assert it with `!`.
+  {
+    files: ['**/*.ts', '**/*.tsx'],
+    ignores: ['tests/**', 'src/tests/**', '**/*.spec.ts', '**/*.spec.tsx'],
+    rules: {
+      '@typescript-eslint/no-non-null-assertion': 'error',
+    },
+  },
 ];

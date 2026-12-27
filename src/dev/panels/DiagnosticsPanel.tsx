@@ -17,6 +17,7 @@ import {
   formatDevTimestamp,
   useDevVersion,
 } from '../ui.tsx';
+import { getErrorMessage } from '../../utils/formatting/errorMessage.ts';
 import type { DevFeedbackMessage } from '../ui.tsx';
 
 const readEnv = (key: string, fallback = '') => {
@@ -103,7 +104,7 @@ export const DiagnosticsPanel = () => {
     } catch (error) {
       setFeedback({
         tone: 'error',
-        text: `Could not build report JSON: ${(error as Error)?.message ?? String(error)}`,
+        text: `Could not build report JSON: ${getErrorMessage(error, String(error))}`,
       });
     }
   };

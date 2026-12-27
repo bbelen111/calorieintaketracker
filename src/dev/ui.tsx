@@ -48,8 +48,8 @@ interface DevConfirmButtonProps<Result> {
   confirmLabel?: string;
   cancelLabel?: string;
   prompt?: string;
-  onConfirm?: () => Promise<Result>;
-  onResult?: (result: Awaited<Result> | undefined) => void;
+  onConfirm: () => Promise<Result>;
+  onResult?: (result: Awaited<Result>) => void;
   disabled?: boolean;
   tone?: DevButtonVariant;
   className?: string;
@@ -281,7 +281,7 @@ export const DevConfirmButton = <Result,>({
           onClick={async () => {
             setBusy(true);
             try {
-              const result = await onConfirm?.();
+              const result = await onConfirm();
               onResult?.(result);
             } finally {
               setBusy(false);

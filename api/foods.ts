@@ -13,6 +13,7 @@
 //     already-shipped native builds keep their FDC envelope + real totalHits)
 
 import { toCatalogPayloadRows, toLegacyFdcRows } from './foodRows.ts';
+import { firstText, isRecord } from './_values.ts';
 import type { CatalogRow } from './foodRows.ts';
 import type { ApiRequest, ApiResponse } from './_types.ts';
 
@@ -26,9 +27,15 @@ const resolveAnonKey = () =>
   ).trim();
 
 /** What the search throws when Supabase answers with an error. */
-interface UpstreamError extends Error {
-  status?: number;
-  details?: unknown;
+class UpstreamError extends Error {
+  status: number;
+  details: unknown;
+
+  constructor(message: string, status: number, details: unknown) {
+    super(message);
+    this.status = status;
+    this.details = details;
+  }
 }
 
 const DEFAULT_MAX_ATTEMPTS = 3;
@@ -76,7 +83,11 @@ const resolveRetryDelayMs = (attempt: number) => {
   return exponential + Math.random() * RETRY_JITTER_MS;
 };
 
-async function fetchSupabaseJson(url: URL, apiKey: string, label: string) {
+async function fetchSupabaseJson(
+  url: URL,
+  apiKey: string,
+  label: string
+): Promise<unknown> {
   const maxAttempts = resolveMaxAttempts();
 
   for (let attempt = 1; ; attempt += 1) {
@@ -89,10 +100,7 @@ async function fetchSupabaseJson(url: URL, apiKey: string, label: string) {
       },
     });
 
-    const payload = (await response.json().catch(() => ({}))) as {
-      message?: string;
-      error?: string;
-    };
+    const payload: unknown = await response.json().catch(() => ({}));
 
     if (response.ok) {
       return payload;
@@ -100,14 +108,13 @@ async function fetchSupabaseJson(url: URL, apiKey: string, label: string) {
 
     const transient = isTransientStatus(response.status);
     if (!transient || attempt >= maxAttempts) {
-      const error: UpstreamError = new Error(
-        payload?.message ||
-          payload?.error ||
-          `${label} error: ${response.status}`
+      const reply = isRecord(payload) ? payload : {};
+      throw new UpstreamError(
+        firstText(reply.message, reply.error) ??
+          `${label} error: ${response.status}`,
+        response.status,
+        payload
       );
-      error.status = response.status;
-      error.details = payload;
-      throw error;
     }
 
     await sleep(resolveRetryDelayMs(attempt));
@@ -125,8 +132,8 @@ async function searchCatalogRows(
   url.searchParams.set('p_query', query);
   url.searchParams.set('p_limit', String(limit));
   url.searchParams.set('p_offset', String(offset));
-  const payload: unknown = await fetchSupabaseJson(url, apiKey, 'food search');
-  return Array.isArray(payload) ? (payload as CatalogRow[]) : [];
+  const payload = await fetchSupabaseJson(url, apiKey, 'food search');
+  return Array.isArray(payload) ? payload.filter(isRecord) : [];
 }
 
 async function searchCatalogTotal(
@@ -141,13 +148,10 @@ async function searchCatalogTotal(
 
     // PostgREST returns scalar RPC results as a bare value (`44`), but be
     // tolerant of array/object wrappers from older gateways.
-    const first = (
-      Array.isArray(payload) ? (payload[0] ?? payload) : payload
-    ) as { search_foods_total?: unknown } | number | null;
-    const value =
-      first !== null && typeof first === 'object'
-        ? (first.search_foods_total ?? first)
-        : first;
+    const first: unknown = Array.isArray(payload)
+      ? (payload[0] ?? payload)
+      : payload;
+    const value = isRecord(first) ? (first.search_foods_total ?? first) : first;
     const total = Number(value);
 
     return Number.isFinite(total) ? Math.max(0, total) : null;
@@ -188,7 +192,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     });
   }
 
-  const { action, query, page, pageSize, legacy } = req.query!;
+  const { action, query, page, pageSize, legacy } = req.query ?? {};
   // The legacy FDC envelope + real totalHits are opt-in: only already-shipped
   // native builds (via `legacy=1` or the /api/usda route) still need them, so
   // modern clients skip the duplicate payload and the extra count RPC.
@@ -254,11 +258,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return res.status(200).json(payload);
   } catch (error) {
     console.error('food search proxy error:', error);
-    return res.status((error as UpstreamError)?.status || 500).json({
-      error: (error as UpstreamError)?.message || 'Internal server error',
-      details: (error as UpstreamError)?.status
-        ? (error as UpstreamError).details
-        : undefined,
+    const upstream = error instanceof UpstreamError ? error : null;
+    return res.status(upstream?.status || 500).json({
+      error:
+        (error instanceof Error && error.message) || 'Internal server error',
+      details: upstream?.details,
     });
   }
 }

@@ -5,8 +5,9 @@
  * `unknown`), and stays a plain boolean for something already typed `number`,
  * where "not finite" still means NaN or Infinity; `Number.isInteger` is the same.
  * `filter(Boolean)` drops the empty values from the element type.
- * `Array.isArray` gives `unknown[]` rather than `any[]` for untyped input. `includes`, `Set.has` and `Object.hasOwn`
- * narrow a wider value (a stored string, `unknown`) to the known ones.
+ * `Array.isArray` gives `unknown[]` rather than `any[]` for untyped input.
+ * `includes`, `Set.has` and `Object.hasOwn` narrow a wider value (a stored
+ * string, `unknown`) to the known ones.
  */
 interface NumberConstructor {
   isFinite(value: number): boolean;
@@ -56,6 +57,13 @@ interface JSON {
 
 interface Body {
   json(): Promise<unknown>;
+}
+
+/** Anything can be thrown: read its text with `getErrorMessage`. */
+interface Promise<T> {
+  catch<Result = never>(
+    onrejected?: ((reason: unknown) => Result | PromiseLike<Result>) | null
+  ): Promise<T | Result>;
 }
 
 /** Phone browsers support it; the DOM types do not list it. */

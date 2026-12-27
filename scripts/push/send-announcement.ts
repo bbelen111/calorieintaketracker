@@ -323,7 +323,9 @@ const main = async () => {
   }
 
   const fcmJson = process.env.FCM_SERVICE_ACCOUNT_JSON;
-  const serviceAccount = fcmJson ? JSON.parse(fcmJson) : null;
+  const serviceAccount: ServiceAccount | null = fcmJson
+    ? JSON.parse(fcmJson)
+    : null;
   const fcmAccessToken = serviceAccount
     ? await mintFcmAccessToken(serviceAccount)
     : null;
@@ -352,14 +354,14 @@ const main = async () => {
   for (const device of devices) {
     let result: SendResult = { ok: false, invalidToken: false };
     if (device.platform === 'android') {
-      if (!fcmAccessToken) {
+      if (!serviceAccount || !fcmAccessToken) {
         console.warn(
           'Skipping Android device: FCM_SERVICE_ACCOUNT_JSON unset.'
         );
         continue;
       }
       result = await sendFcmMessage({
-        projectId: serviceAccount!.project_id,
+        projectId: serviceAccount.project_id,
         accessToken: fcmAccessToken,
         token: device.token,
         title: args.title,

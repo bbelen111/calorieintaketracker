@@ -53,7 +53,7 @@ export const validateRegisterPayload = (
     };
   }
 
-  const rawTopics = Array.isArray(body.topics) ? body.topics : [];
+  const rawTopics: unknown[] = Array.isArray(body.topics) ? body.topics : [];
   const topics = Array.from(
     new Set(
       rawTopics
