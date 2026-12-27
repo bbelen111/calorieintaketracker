@@ -72,6 +72,25 @@ describe('TrackerScreen target range', () => {
     expect(targetRow()).toHaveTextContent('2,400 – 2,600 kcal(Maintenance)');
   });
 
+  it('gives a meal a clock time only when an entry has one', () => {
+    const day = getTodayDateKey();
+    const entry = eatenToday(500)[day].lunch[0];
+    const mealHeader = () =>
+      screen.getByRole('heading', { name: 'Lunch' }).parentElement;
+
+    const { unmount } = renderScreen({ nutritionData: eatenToday(500) });
+    expect(mealHeader()).toHaveTextContent('1 item');
+    expect(mealHeader()).not.toHaveTextContent(/\d:\d\d/);
+    unmount();
+
+    renderScreen({
+      nutritionData: {
+        [day]: { lunch: [{ ...entry, timestamp: `${day}T12:34:00` }] },
+      },
+    });
+    expect(mealHeader()).toHaveTextContent('12:34 PM');
+  });
+
   it('follows the On-target range setting as it changes', async () => {
     seedStore({ onTargetToleranceKcal: 250 });
     renderScreen();

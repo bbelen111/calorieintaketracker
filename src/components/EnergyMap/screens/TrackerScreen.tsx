@@ -749,13 +749,17 @@ export const TrackerScreen = memo(function TrackerScreen({
     );
 
     const latestTimestamp = mealEntries.reduce((latest, entry) => {
-      const entryTime = new Date(entry.timestamp!).getTime();
+      const entryTime = new Date(entry.timestamp ?? Number.NaN).getTime();
       return entryTime > latest ? entryTime : latest;
     }, 0);
-    const mealTime = new Date(latestTimestamp).toLocaleTimeString('en-US', {
-      hour: 'numeric',
-      minute: '2-digit',
-    });
+    // Older entries were saved without a time.
+    const mealTime =
+      latestTimestamp > 0
+        ? new Date(latestTimestamp).toLocaleTimeString('en-US', {
+            hour: 'numeric',
+            minute: '2-digit',
+          })
+        : null;
 
     return (
       <div
@@ -791,7 +795,7 @@ export const TrackerScreen = memo(function TrackerScreen({
                   {units.energy.compact(mealTotals.calories)}{' '}
                   {units.energy.unit}
                 </span>
-                <span>{` - ${mealTime}`}</span>
+                {mealTime && <span>{` - ${mealTime}`}</span>}
               </p>
               <p className="text-muted text-xs mt-0.5">
                 <span className="text-accent-red">
