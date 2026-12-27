@@ -8,7 +8,7 @@ React 18 + Vite 8 single-page app for fitness calorie tracking, wrapped by Capac
 
 **Capacitor plugins:** `@capacitor/preferences`, `@capacitor/app`, `@capacitor/status-bar`, `@capacitor/keyboard`, `@capacitor/splash-screen`, `@capacitor/barcode-scanner`, `@capgo/capacitor-health`, `@capgo/capacitor-navigation-bar`, `@capacitor/filesystem`, `@capacitor/share`. **Dynamically imported only:** `@capacitor-community/bluetooth-le`, `@capacitor-community/keep-awake`, `@capacitor/local-notifications`, `@capacitor/push-notifications`.
 
-**Tests & nav:** Two CI-gated tiers — `node --test` (`tests/**/*.test.js`) and Vitest/jsdom (`src/**/*.spec.{js,jsx}`). `npm run lint:ci` gates CI. No router — 5-screen looping swipe carousel (`PhaseDetailScreen` sits outside it).
+**Tests & nav:** Two CI-gated tiers — `node --test` (`tests/**/*.test.js`) and Vitest/jsdom (`src/**/*.spec.{ts,tsx}`). `npm run lint:ci` gates CI. No router — 5-screen looping swipe carousel (`PhaseDetailScreen` sits outside it).
 
 ---
 
@@ -29,7 +29,7 @@ React 18 + Vite 8 single-page app for fitness calorie tracking, wrapped by Capac
 - **Scale & motion:** Drive scale via `--font-scale`/`--density` (`constants/appearance/uiScale.ts`); register new `text-[Npx]`/`text-[Nrem]` classes in `src/index.css`'s override block (`tests/constants/uiScale.test.js`). Read motion only via `prefersReducedMotion()` / `useReducedMotionPreference()` / `resolveScrollBehavior()` (never direct `matchMedia` or framer's `useReducedMotion`).
 - **Units:** Store/compute metric (`kg`, `cm`, `km`, `g`, `kcal`). Format only via `useUnits()` / `utils/units/unitFormatter.ts`; no hardcoded unit literals in `src/components` or `src/utils` (`tests/utils/unitLiterals.test.js`).
 - **Dates & platform:** Use `utils/data/dateKeys.ts` (`getTodayDateKey`, `formatDateKeyLocal`, `formatDateKeyUtc`, `getWindowDateKeys`) — never `toISOString().split('T')[0]`. Gate platform checks via `utils/platform.ts` — never raw `Capacitor.getPlatform()`.
-- **TypeScript:** Everything in `src` is strict `.ts`/`.tsx`, except the specs and `src/tests`, which are still unchecked `.js`/`.jsx` and are being converted. `tests/scripts/remainingJavaScript.test.js` fails on any other JavaScript in `src`. No `any`, no `@ts-*` suppressions, no enums/namespaces; `import type` for types. See `docs/agents/architecture-and-store.md`.
+- **TypeScript:** Everything in `src`, specs included, is strict `.ts`/`.tsx`; `tests/scripts/remainingJavaScript.test.js` fails on any JavaScript there. `tests/`, `api/` and `scripts/` are still JavaScript. No `any`, no `@ts-*` suppressions, no enums/namespaces; `import type` for types. See `docs/agents/architecture-and-store.md`.
 - **Energy balance & `hasLoggedFood`:** Persisted snapshots (`deficit`), `goalTarget`, `goalDailyBalanceTarget`, `rollingEnergyBalance.ts`, and `dayLedgerPresentation.ts` keep **positive = deficit**. UI renders **surplus = `+`, deficit = `-`** at the display boundary. Gate balance/verdict/Rolling/Smart-AT consumers on `hasLoggedFood(snapshot)` (`intake > 0`).
 - **ESM & lint:** Relative imports carry the file's real extension — `.ts` for TypeScript modules, `.js` otherwise (Node does not map one to the other). Do not add new `react-hooks/set-state-in-effect` or `react-hooks/preserve-manual-memoization` violations.
 
@@ -55,7 +55,7 @@ npm run format         # Prettier formatting
 npm run test           # Logic tier (node --test)
 npm run test:watch     # Logic tier watch
 npm run test:coverage  # Logic tier + coverage floors
-npm run test:ui        # UI tier (Vitest/jsdom, src/**/*.spec.{js,jsx})
+npm run test:ui        # UI tier (Vitest/jsdom, src/**/*.spec.{ts,tsx})
 npm run test:ui:watch  # UI tier watch
 npm run test:ui:coverage # UI tier + coverage floors
 npm run version:bump -- <patch|minor|major|X.Y.Z> # Sync app version (--dry-run, --code)

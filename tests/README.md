@@ -9,10 +9,10 @@ Two test tiers run side by side. They never see each other's files — keep it t
 | `npm test` | `node --test` | `tests/**/*.test.js` | Pure logic: calculations, services, storage, store, API handler contracts |
 | `npm run test:watch` | `node --test --watch` | `tests/**/*.test.js` | Watch mode for the logic tier |
 | `npm run test:coverage` | `node --test --experimental-test-coverage` | `tests/**/*.test.js` | Line/branch/function coverage for `src/**` |
-| `npm run test:ui` | Vitest (jsdom) | `src/**/*.spec.{js,jsx}` | Components, hooks, plugin bridges **and** orchestrator/screen integration |
-| `npm run test:ui:coverage` | Vitest + v8 coverage | `src/**/*.spec.{js,jsx}` | Coverage + floors for the UI-owned surface (see `vitest.config.js`) |
+| `npm run test:ui` | Vitest (jsdom) | `src/**/*.spec.{ts,tsx}` | Components, hooks, plugin bridges **and** orchestrator/screen integration |
+| `npm run test:ui:coverage` | Vitest + v8 coverage | `src/**/*.spec.{ts,tsx}` | Coverage + floors for the UI-owned surface (see `vitest.config.js`) |
 
-**Naming rule (hard requirement):** UI specs are `*.spec.jsx` / `*.spec.js` under `src/`. Logic specs are
+**Naming rule (hard requirement):** UI specs are `*.spec.tsx` / `*.spec.ts` under `src/`. Logic specs are
 `*.test.js` under `tests/`. `node --test` discovery matches `*.test.js` only, so a UI spec can never be
 picked up by the Node runner (and vice versa). Do not add `*.test.js` under `src/`.
 
@@ -34,7 +34,7 @@ still omits all of:
 - `src/components/**` (screens, 76 modal components + 6 sections + 8 panels, `common/` chrome)
 - most of `src/hooks/**`
 - `src/App.tsx`, `src/main.tsx`
-- the UI-tier specs and harness themselves (`src/**/*.spec.{js,jsx}`, `src/tests/**`) — this tier does not run them
+- the UI-tier specs and harness themselves (`src/**/*.spec.{ts,tsx}`, `src/tests/**`) — this tier does not run them
 
 So the reported 85% describes the pure-logic slice of the codebase. Treat "absent from the
 coverage table" as 0%, not as covered.
@@ -64,10 +64,10 @@ Representative surfaces with behaviour specs today (not a per-file percentage sn
 directly asserted, and its pure loop math belongs to `tests/utils/carouselLoop.test.js`. `PhaseDetailScreen`
 is the remaining screen with only light coverage — extend it with the next Phase-detail change.
 
-**Platform specs live beside their sources, not in the Node tier.** `src/utils/platform.spec.js`,
-`src/utils/theme.spec.js` and `src/services/fileShare.spec.js` are UI-tier specs even though they cover
+**Platform specs live beside their sources, not in the Node tier.** `src/utils/platform.spec.ts`,
+`src/utils/theme.spec.ts` and `src/services/fileShare.spec.ts` are UI-tier specs even though they cover
 `src/utils/**` and `src/services/**`: driving them needs the Capacitor plugin doubles, which only exist in
-this tier (`src/tests/mocks/capacitor.js`). None of them is in the UI coverage include list, so the
+this tier (`src/tests/mocks/capacitor.ts`). None of them is in the UI coverage include list, so the
 headline number above stays a statement about components/hooks. Pure-logic `src/utils/**` modules
 (everything that does not touch a plugin) still belong in `tests/**/*.test.js`.
 
@@ -76,7 +76,7 @@ have a mount spec — extend it per surface rather than chasing the number.
 
 ## Orchestrator Integration Tier
 
-`src/components/EnergyMap/EnergyMapCalculator.spec.jsx` mounts the **real** orchestrator
+`src/components/EnergyMap/EnergyMapCalculator.spec.tsx` mounts the **real** orchestrator
 against the **real** store (Capacitor doubles supply the web-shaped platform). It covers what no unit
 spec can and is the reason the orchestrator/screens are no longer at 0%:
 
@@ -86,7 +86,7 @@ spec can and is the reason the orchestrator/screens are no longer at 0%:
   screens render their own summary copy);
 - store → screen propagation (a logged food appears in the Tracker's rendered totals);
 - a lazy `SettingsModal` open/close round trip through the shared modal stack (Suspense included);
-- Settings hub-to-subpage navigation and immediate change callbacks (`SettingsModal.spec.jsx`), plus Android back returning from a Settings subpage and child-picker-first closing (`EnergyMapCalculator.spec.jsx`).
+- Settings hub-to-subpage navigation and immediate change callbacks (`SettingsModal.spec.tsx`), plus Android back returning from a Settings subpage and child-picker-first closing (`EnergyMapCalculator.spec.tsx`).
 
 **Two lessons to keep:**
 
@@ -107,16 +107,16 @@ IndexedDB persistence across a reload, and visual regression.
 
 ## Plugin Boundary Tier
 
-Capacitor plugins are mocked at the module boundary in `src/tests/mocks/capacitor.js` (registered by
-`src/tests/setup.js`), so these specs drive the real callbacks and options the app hands to the plugins.
+Capacitor plugins are mocked at the module boundary in `src/tests/mocks/capacitor.ts` (registered by
+`src/tests/setup.ts`), so these specs drive the real callbacks and options the app hands to the plugins.
 Mock surfaces mirror only the API the app actually calls, so an uncovered plugin call fails loudly rather
 than silently returning `undefined`.
 
 | Plugin | Spec | Invariants pinned |
 | --- | --- | --- |
-| `@capacitor/barcode-scanner` | `services/barcodeScanner.spec.js` | Off-platform throws `UNSUPPORTED` **without invoking the plugin**; digits are normalised; empty result → `NO_RESULT`, cancel → `CANCELLED`, permission → `PERMISSION_DENIED`, else `SCAN_FAILED`; already-mapped errors pass through; the exact scanner option payload is asserted |
-| `@capacitor/app` (back button) | `hooks/useHardwareBackButton.spec.js` | Nothing is registered off-platform; topmost modal wins; otherwise navigate home; from Home a second press inside the confirm window exits, outside it re-shows the hint; hint auto-hides; leaving Home resets the pending exit; listener removed on unmount |
-| `@capacitor/app` + `@capgo/capacitor-health` | `hooks/useHealthConnect.spec.js` | Platform/availability gating; **today-scoped read window is primary** (asserted to start at local midnight, i.e. not the plugin's rolling 24h default); plugin default is the degraded fallback and omits the window; exact-midnight error retries a rolling window; total failure degrades to `null` instead of throwing; samples are deduped **max-per-source, never summed**; refresh only while connected; foreground refreshes only when `isActive` |
+| `@capacitor/barcode-scanner` | `services/barcodeScanner.spec.ts` | Off-platform throws `UNSUPPORTED` **without invoking the plugin**; digits are normalised; empty result → `NO_RESULT`, cancel → `CANCELLED`, permission → `PERMISSION_DENIED`, else `SCAN_FAILED`; already-mapped errors pass through; the exact scanner option payload is asserted |
+| `@capacitor/app` (back button) | `hooks/useHardwareBackButton.spec.ts` | Nothing is registered off-platform; topmost modal wins; otherwise navigate home; from Home a second press inside the confirm window exits, outside it re-shows the hint; hint auto-hides; leaving Home resets the pending exit; listener removed on unmount |
+| `@capacitor/app` + `@capgo/capacitor-health` | `hooks/useHealthConnect.spec.ts` | Platform/availability gating; **today-scoped read window is primary** (asserted to start at local midnight, i.e. not the plugin's rolling 24h default); plugin default is the degraded fallback and omits the window; exact-midnight error retries a rolling window; total failure degrades to `null` instead of throwing; samples are deduped **max-per-source, never summed**; refresh only while connected; foreground refreshes only when `isActive` |
 
 `hooks/useSwipeableScreens.ts` is now reached indirectly (47% lines) through the orchestrator's tab bar,
 but its DOM drag/settle wiring is still not directly asserted — its pure loop math remains the Node
@@ -124,7 +124,7 @@ tier's job (`tests/utils/carouselLoop.test.js`).
 
 ## Known Defect Documented By A Test
 
-`DailyNeatOverrideModal.spec.jsx` contains an `it.fails` case (**"clears the override when the 'Use my
+`DailyNeatOverrideModal.spec.tsx` contains an `it.fails` case (**"clears the override when the 'Use my
 settings (default)' card is applied"**). The clear card is staged under the key `'default'`, which
 collides with the `'default'` preset inside `ACTIVITY_PRESET_OPTIONS`, so `handleApply` finds a preset
 and calls `onApply` instead of `onClear`. For a user whose global NEAT multiplier is customised (e.g.

@@ -86,7 +86,7 @@ If adjusting OpenRouter behavior, update the mode-specific instruction in `api/o
 - **The photo is what the preview shows**, JPEG, longest edge 1024 px, at most `CAMERA_CAPTURE_MAX_BYTES` (110 KiB): the proxy caps `messages` at 500,000 bytes and a message holds 3 base64 images. Gallery, paste and camera-app images are **not** downscaled yet.
 - **The camera is released** on capture, close, Attach, Send, text-box focus (keyboard and viewfinder never share the screen), any header or action-row tap (the barcode scanner needs the camera), leaving the chat view, sending, a full set of photos, modal close and app backgrounding. `FoodSearchModal` owns `isCameraOpen`; Escape and Android back close the viewfinder first (`handleShellDismiss`).
 - The hidden `capture="environment"` input remains only as the fallback: no `getUserMedia`, or "Use camera app" after a preview error.
-- Covered by `tests/utils/cameraFrame.test.js`, `services/cameraCapture.spec.js`, `panels/FoodSearchCameraViewfinder.spec.jsx`, `panels/FoodSearchChatPanel.camera.spec.jsx` and `FoodSearchModal.camera.spec.jsx` (camera double: `src/tests/helpers/fakeCamera.js`).
+- Covered by `tests/utils/cameraFrame.test.js`, `services/cameraCapture.spec.ts`, `panels/FoodSearchCameraViewfinder.spec.tsx`, `panels/FoodSearchChatPanel.camera.spec.tsx` and `FoodSearchModal.camera.spec.tsx` (camera double: `src/tests/helpers/fakeCamera.ts`).
 
 ## Invariants & Pitfalls
 
