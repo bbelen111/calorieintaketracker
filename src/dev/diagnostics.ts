@@ -3,9 +3,17 @@
  * updates, and developer actions. Session-only, never persisted.
  */
 
+export interface DevEvent {
+  id: number;
+  at: number;
+  kind: string;
+  message: string;
+  meta: unknown;
+}
+
 const MAX_EVENTS = 200;
 
-const events = [];
+const events: DevEvent[] = [];
 let eventCounter = 0;
 let startedAtMs = Date.now();
 const counts = {
@@ -14,7 +22,7 @@ const counts = {
   storeUpdates: 0,
   saveFailures: 0,
 };
-const listeners = new Set();
+const listeners = new Set<() => void>();
 
 const notify = () => {
   listeners.forEach((listener) => {
@@ -26,7 +34,11 @@ const notify = () => {
   });
 };
 
-export const logDevEvent = (kind, message, meta = null) => {
+export const logDevEvent = (
+  kind: string,
+  message: unknown,
+  meta: unknown = null
+) => {
   eventCounter += 1;
   const entry = {
     id: eventCounter,
@@ -47,7 +59,11 @@ export const recordDevStoreUpdate = () => {
   counts.storeUpdates += 1;
 };
 
-export const recordDevError = (kind, message, meta = null) => {
+export const recordDevError = (
+  kind: string,
+  message: unknown,
+  meta: unknown = null
+) => {
   if (kind === 'rejection') {
     counts.rejections += 1;
   } else {
@@ -56,7 +72,7 @@ export const recordDevError = (kind, message, meta = null) => {
   logDevEvent(kind, message, meta);
 };
 
-export const recordDevSaveFailure = (message) => {
+export const recordDevSaveFailure = (message: string) => {
   counts.saveFailures += 1;
   logDevEvent('save', message || 'Persistence save failed');
 };
@@ -65,7 +81,7 @@ export const resetDevDiagnostics = () => {
   events.length = 0;
   eventCounter = 0;
   startedAtMs = Date.now();
-  Object.keys(counts).forEach((key) => {
+  (Object.keys(counts) as (keyof typeof counts)[]).forEach((key) => {
     counts[key] = 0;
   });
   notify();
@@ -77,7 +93,7 @@ export const getDevDiagnosticsState = () => ({
   events: events.slice(0, 100),
 });
 
-export const subscribeDevDiagnostics = (listener) => {
+export const subscribeDevDiagnostics = (listener: () => void) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
 };

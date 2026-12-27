@@ -8,12 +8,12 @@ import {
   generateBulkAdditions,
   mergeDevAdditions,
   normalizeBulkOptions,
-} from '../../src/dev/dataGenerator.js';
-import { createDevRng, hashSeed } from '../../src/dev/rng.js';
+} from '../../src/dev/dataGenerator.ts';
+import { createDevRng, hashSeed } from '../../src/dev/rng.ts';
 import {
   dateKeyToLocalEpochMs,
   shiftDateKey,
-} from '../../src/dev/dateUtils.js';
+} from '../../src/dev/dateUtils.ts';
 
 const END = '2026-03-31';
 const NOW = Date.UTC(2026, 2, 31, 12, 0, 0);

@@ -7,7 +7,7 @@ import {
   restoreDevBackup,
   saveDevBackup,
   subscribeDevBackup,
-} from '../../src/dev/devBackup.js';
+} from '../../src/dev/devBackup.ts';
 
 test.afterEach(() => clearDevBackup());
 

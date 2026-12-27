@@ -9,7 +9,7 @@ import {
   setDevNetworkConfig,
   setDevNetworkRule,
   uninstallDevNetwork,
-} from '../../src/dev/network.js';
+} from '../../src/dev/network.ts';
 
 const realFetch = globalThis.fetch;
 

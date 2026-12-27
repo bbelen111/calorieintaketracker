@@ -9,7 +9,7 @@ import {
   resumeDevClock,
   shiftDevClockDays,
   subscribeDevClock,
-} from '../../src/dev/clock.js';
+} from '../../src/dev/clock.ts';
 import {
   clearDevNetworkLog,
   detectDevApiService,
@@ -17,7 +17,7 @@ import {
   resetDevNetworkConfig,
   setDevNetworkConfig,
   setDevNetworkRule,
-} from '../../src/dev/network.js';
+} from '../../src/dev/network.ts';
 
 test.afterEach(() => {
   resetDevClock();

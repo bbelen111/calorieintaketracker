@@ -1,13 +1,5 @@
 [
   "src/dev/DeveloperSettingsSection.jsx",
-  "src/dev/clock.js",
-  "src/dev/dataGenerator.js",
-  "src/dev/dateUtils.js",
-  "src/dev/devApply.js",
-  "src/dev/devBackup.js",
-  "src/dev/devToolsFlag.js",
-  "src/dev/diagnostics.js",
-  "src/dev/network.js",
   "src/dev/panels/DataPanel.jsx",
   "src/dev/panels/DiagnosticsPanel.jsx",
   "src/dev/panels/LauncherPanel.jsx",
@@ -18,9 +10,5 @@
   "src/dev/panels/StatePanel.jsx",
   "src/dev/panels/StoragePanel.jsx",
   "src/dev/panels/TimePanel.jsx",
-  "src/dev/rng.js",
-  "src/dev/runtime.js",
-  "src/dev/scenarios.js",
-  "src/dev/storageTools.js",
   "src/dev/ui.jsx"
 ]

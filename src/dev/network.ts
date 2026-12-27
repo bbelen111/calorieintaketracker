@@ -4,21 +4,51 @@
  * Non-API requests (Vite modules, assets, etc.) pass through untouched.
  */
 
-export const DEV_NETWORK_SERVICES = Object.freeze([
+export type DevApiService = 'foods' | 'openfoodfacts' | 'openrouter' | 'push';
+export type DevNetworkRule = 'normal' | 'error' | 'rate_limit' | 'offline';
+
+export interface DevNetworkLogEntry {
+  id: number;
+  at: number;
+  service: DevApiService;
+  method: string;
+  url: string;
+  /** 0 when no response arrived. */
+  status: number;
+  ok: boolean;
+  durationMs: number;
+  simulated: boolean;
+  rule?: DevNetworkRule;
+  error?: string;
+}
+
+interface DevNetworkPatch {
+  offline?: boolean;
+  latencyMs?: number | string;
+  rules?: Partial<Record<DevApiService, string>>;
+}
+
+export const DEV_NETWORK_SERVICES: readonly {
+  id: DevApiService;
+  label: string;
+}[] = Object.freeze([
   { id: 'foods', label: 'Food catalog' },
   { id: 'openfoodfacts', label: 'OpenFoodFacts' },
   { id: 'openrouter', label: 'OpenRouter AI' },
   { id: 'push', label: 'Push API' },
 ]);
 
-export const DEV_NETWORK_RULES = Object.freeze([
+export const DEV_NETWORK_RULES: readonly {
+  id: DevNetworkRule;
+  label: string;
+}[] = Object.freeze([
   { id: 'normal', label: 'Normal' },
   { id: 'error', label: 'Server error (500)' },
   { id: 'rate_limit', label: 'Rate limit (429)' },
   { id: 'offline', label: 'Network fail' },
 ]);
 
-const SERVICE_PATH_HINTS = [
+const SERVICE_PATH_HINTS: [DevApiService, string[]][] = [
   ['openfoodfacts', ['/api/openfoodfacts']],
   ['openrouter', ['/api/openrouter']],
   ['push', ['/api/push']],
@@ -27,7 +57,7 @@ const SERVICE_PATH_HINTS = [
 
 const MAX_LOG_ENTRIES = 100;
 
-const readEnvBase = (key) => {
+const readEnvBase = (key: string) => {
   try {
     const value = import.meta.env?.[key];
     return typeof value === 'string' && value.trim() ? value.trim() : null;
@@ -36,7 +66,7 @@ const readEnvBase = (key) => {
   }
 };
 
-const SERVICE_BASE_ENV_KEYS = {
+const SERVICE_BASE_ENV_KEYS: Record<DevApiService, string[]> = {
   foods: ['VITE_FOODS_API_BASE', 'VITE_USDA_API_BASE'],
   openfoodfacts: ['VITE_OPENFOODFACTS_API_BASE'],
   openrouter: ['VITE_OPENROUTER_API_BASE'],
@@ -44,7 +74,7 @@ const SERVICE_BASE_ENV_KEYS = {
 };
 
 /** Pure-ish service detector for the app's four API surfaces. */
-export const detectDevApiService = (url) => {
+export const detectDevApiService = (url: unknown): DevApiService | null => {
   const text = String(url ?? '');
   if (!text) return null;
   if (
@@ -56,7 +86,10 @@ export const detectDevApiService = (url) => {
     return null;
   }
 
-  for (const [service, bases] of Object.entries(SERVICE_BASE_ENV_KEYS)) {
+  for (const [service, bases] of Object.entries(SERVICE_BASE_ENV_KEYS) as [
+    DevApiService,
+    string[],
+  ][]) {
     for (const envKey of bases) {
       const base = readEnvBase(envKey);
       if (base && text.startsWith(base)) return service;
@@ -69,7 +102,11 @@ export const detectDevApiService = (url) => {
   return null;
 };
 
-const config = {
+const config: {
+  offline: boolean;
+  latencyMs: number;
+  rules: Record<DevApiService, DevNetworkRule>;
+} = {
   offline: false,
   latencyMs: 0,
   rules: {
@@ -81,10 +118,10 @@ const config = {
 };
 
 let installed = false;
-let originalFetch = null;
+let originalFetch: typeof fetch | null = null;
 let logCounter = 0;
-const log = [];
-const listeners = new Set();
+const log: DevNetworkLogEntry[] = [];
+const listeners = new Set<() => void>();
 
 const notify = () => {
   listeners.forEach((listener) => {
@@ -96,13 +133,13 @@ const notify = () => {
   });
 };
 
-const clampLatency = (value) => {
+const clampLatency = (value: unknown) => {
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) return 0;
   return Math.min(Math.max(Math.round(numeric), 0), 30000);
 };
 
-const sleep = (ms) =>
+const sleep = (ms: number) =>
   new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
@@ -112,7 +149,7 @@ const measureNow = () =>
     ? performance.now()
     : Date.now();
 
-const pushLogEntry = (entry) => {
+const pushLogEntry = (entry: Omit<DevNetworkLogEntry, 'id' | 'at'>) => {
   logCounter += 1;
   log.unshift({ id: logCounter, at: Date.now(), ...entry });
   if (log.length > MAX_LOG_ENTRIES) {
@@ -121,23 +158,28 @@ const pushLogEntry = (entry) => {
   notify();
 };
 
-const getUrl = (input) => {
+const getUrl = (input: RequestInfo | URL) => {
   if (typeof input === 'string') return input;
   if (typeof URL !== 'undefined' && input instanceof URL)
     return input.toString();
-  if (input && typeof input.url === 'string') return input.url;
+  if (input && typeof (input as Request).url === 'string')
+    return (input as Request).url;
   return String(input ?? '');
 };
 
-const getMethod = (input, init) => {
+const getMethod = (input: RequestInfo | URL, init: RequestInit | undefined) => {
   if (init?.method) return String(init.method).toUpperCase();
-  if (input && typeof input === 'object' && input.method) {
-    return String(input.method).toUpperCase();
+  if (input && typeof input === 'object' && (input as Request).method) {
+    return String((input as Request).method).toUpperCase();
   }
   return 'GET';
 };
 
-const makeJsonResponse = (status, payload, headers = {}) => {
+const makeJsonResponse = (
+  status: number,
+  payload: unknown,
+  headers: Record<string, string> = {}
+): Response => {
   const body = JSON.stringify(payload);
   if (typeof globalThis.Response === 'function') {
     return new globalThis.Response(body, {
@@ -151,10 +193,13 @@ const makeJsonResponse = (status, payload, headers = {}) => {
     headers: { get: () => 'application/json' },
     json: async () => payload,
     text: async () => body,
-  };
+  } as unknown as Response;
 };
 
-async function devFetch(input, init) {
+async function devFetch(
+  input: RequestInfo | URL,
+  init?: RequestInit
+): Promise<Response> {
   const realFetch = originalFetch ?? globalThis.fetch;
   const url = getUrl(input);
   const service = detectDevApiService(url);
@@ -235,7 +280,7 @@ async function devFetch(input, init) {
         durationMs: elapsed(),
         simulated,
         rule,
-        error: error?.message ?? 'Network error',
+        error: (error as Error)?.message ?? 'Network error',
       });
     }
     throw error;
@@ -270,12 +315,12 @@ export const getDevNetworkState = () => ({
   log: log.slice(0, 50),
 });
 
-export const subscribeDevNetwork = (listener) => {
+export const subscribeDevNetwork = (listener: () => void) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
 };
 
-export const setDevNetworkConfig = (patch = {}) => {
+export const setDevNetworkConfig = (patch: DevNetworkPatch = {}) => {
   if (typeof patch.offline === 'boolean') {
     config.offline = patch.offline;
   }
@@ -284,26 +329,26 @@ export const setDevNetworkConfig = (patch = {}) => {
   }
   if (patch.rules && typeof patch.rules === 'object') {
     DEV_NETWORK_SERVICES.forEach(({ id }) => {
-      const rule = patch.rules[id];
+      const rule = patch.rules![id];
       if (DEV_NETWORK_RULES.some((option) => option.id === rule)) {
-        config.rules[id] = rule;
+        config.rules[id] = rule as DevNetworkRule;
       }
     });
   }
   notify();
 };
 
-export const setDevNetworkRule = (service, rule) => {
+export const setDevNetworkRule = (service: string, rule: string) => {
   if (!Object.prototype.hasOwnProperty.call(config.rules, service)) return;
   if (!DEV_NETWORK_RULES.some((option) => option.id === rule)) return;
-  config.rules[service] = rule;
+  config.rules[service as DevApiService] = rule as DevNetworkRule;
   notify();
 };
 
 export const resetDevNetworkConfig = () => {
   config.offline = false;
   config.latencyMs = 0;
-  Object.keys(config.rules).forEach((service) => {
+  (Object.keys(config.rules) as DevApiService[]).forEach((service) => {
     config.rules[service] = 'normal';
   });
   notify();
