@@ -71,6 +71,37 @@ describe('FoodTagBadges', () => {
     expect(screen.getByText('1 serving')).toBeInTheDocument();
   });
 
+  it.each([
+    ['its saved name', { portionName: '1 cup' }, [], '2 × 1 cup'],
+    [
+      'the name in the food portions when none was saved',
+      {},
+      [{ id: 'cup', label: '1 cup', grams: 158 }],
+      '2 × 1 cup',
+    ],
+    ['grams when the name is nowhere', {}, [], '316g'],
+  ])('shows a favourite portion by %s', (_, saved, portions, expected) => {
+    render(
+      <FoodTagBadges
+        food={{
+          name: 'Rice',
+          source: 'local',
+          grams: 316,
+          portions,
+          portionInfo: {
+            portionId: 'cup',
+            portionMultiplier: 2,
+            portionGrams: 158,
+            ...saved,
+          },
+        }}
+      />
+    );
+
+    expect(screen.getByText(expected)).toBeInTheDocument();
+    expect(screen.queryByText(/undefined/)).not.toBeInTheDocument();
+  });
+
   it('keeps showing portions for foods that are not recipes', () => {
     render(
       <FoodTagBadges

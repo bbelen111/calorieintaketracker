@@ -145,8 +145,13 @@ export const DualWheel = ({ value, config, onChange }: DualWheelProps) => {
     const behavior = hasAlignedRef.current ? 'smooth' : 'instant';
     hasAlignedRef.current = true;
     const parts = resolveParts(config, value);
+    const selectionBefore = selectionRef.current;
 
     const frame = requestAnimationFrame(() => {
+      // A pick made while this frame was pending is newer than `value`.
+      if (selectionRef.current !== selectionBefore) {
+        return;
+      }
       selectionRef.current = parts;
       setSelection(parts);
       if (isUserDrivenRef.current) {

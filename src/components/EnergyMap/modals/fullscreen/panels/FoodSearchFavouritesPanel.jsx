@@ -3,7 +3,10 @@ import { Heart, Edit3, Trash2 } from 'lucide-react';
 import { FoodTagBadges } from '../../../common/FoodTagBadges';
 import { formatOne } from '../../../../../utils/formatting/format';
 import { useUnits } from '../../../../../hooks/useUnits';
-import { formatFoodDisplayName } from '../../../../../utils/food/foodPresentation';
+import {
+  formatFavouritePortion,
+  formatFoodDisplayName,
+} from '../../../../../utils/food/foodPresentation';
 import {
   FOOD_SOURCE_TYPES,
   resolveFoodSourceType,
@@ -44,7 +47,8 @@ export const FoodSearchFavouritesPanel = ({
         const isCustom = sourceType === FOOD_SOURCE_TYPES.CUSTOM;
         const isRecipe = sourceType === FOOD_SOURCE_TYPES.RECIPE;
         const favouritePortionText = favourite.portionInfo
-          ? `${favourite.portionInfo.portionMultiplier} ${favourite.portionInfo.portionName}`
+          ? (formatFavouritePortion(favourite, foodUnit) ??
+            foodUnit.format(favourite.grams, { space: false }))
           : isRecipe
             ? 'per serving'
             : isCustom && favourite.per100g

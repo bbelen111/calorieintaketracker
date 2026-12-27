@@ -6,17 +6,16 @@ import {
   getFoodSourceBadgeMeta,
   getFoodTagClassByColor,
 } from '../../../utils/food/foodTags';
+import { formatFavouritePortion } from '../../../utils/food/foodPresentation';
+import type { FavouritePortion, FoodPortion } from '../../../types/food.ts';
 import type { FoodOrigin } from '../../../utils/food/foodTags.ts';
 
 /** The fields of a catalog food, recipe, favourite or logged entry it reads. */
 interface TaggedFood extends FoodOrigin {
   category?: string | null;
-  portionInfo?: {
-    portionMultiplier: number;
-    portionName: string;
-  } | null;
+  portionInfo?: Partial<FavouritePortion> | null;
   servings?: number;
-  portions?: unknown[];
+  portions?: Partial<FoodPortion>[];
   grams?: number | null;
 }
 
@@ -68,15 +67,14 @@ export const FoodTagBadges = ({
 
   const resolvedPortionText =
     portionText ||
-    (food?.portionInfo
-      ? `${food.portionInfo.portionMultiplier} ${food.portionInfo.portionName}`
-      : sourceType === FOOD_SOURCE_TYPES.RECIPE && food?.servings! > 0
-        ? `${food.servings} ${food.servings === 1 ? 'serving' : 'servings'}`
-        : food?.portions?.length! > 0
-          ? `${food.portions!.length} ${food.portions!.length === 1 ? 'portion' : 'portions'}`
-          : sourceType !== FOOD_SOURCE_TYPES.MANUAL && food?.grams
-            ? foodUnit.format(food.grams, { space: false })
-            : null);
+    formatFavouritePortion(food, foodUnit) ||
+    (sourceType === FOOD_SOURCE_TYPES.RECIPE && food?.servings! > 0
+      ? `${food.servings} ${food.servings === 1 ? 'serving' : 'servings'}`
+      : food?.portions?.length! > 0
+        ? `${food.portions!.length} ${food.portions!.length === 1 ? 'portion' : 'portions'}`
+        : sourceType !== FOOD_SOURCE_TYPES.MANUAL && food?.grams
+          ? foodUnit.format(food.grams, { space: false })
+          : null);
 
   return (
     <div className={`${DEFAULT_CONTAINER_CLASS} ${className}`.trim()}>

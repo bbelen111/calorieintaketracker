@@ -67,6 +67,15 @@ export interface FoodEntry extends MacroValues, Partial<MicroValues> {
 export type DayMeals = Record<string, FoodEntry[]>;
 export type NutritionData = Record<DateKey, DayMeals>;
 
+/** The named portion a favourite was saved with. */
+export interface FavouritePortion {
+  portionId: string;
+  /** Missing on favourites saved before December 2026. */
+  portionName?: string;
+  portionMultiplier: number;
+  portionGrams: number;
+}
+
 /** Older favourites hold only the values of the grams they were saved at. */
 export interface FoodFavourite extends Partial<Omit<FoodEntry, 'id'>> {
   id: EntityId;
@@ -75,6 +84,7 @@ export interface FoodFavourite extends Partial<Omit<FoodEntry, 'id'>> {
   isRecipe?: boolean;
   per100g?: FoodItem['per100g'] | null;
   portions?: FoodPortion[];
+  portionInfo?: FavouritePortion | null;
 }
 
 export interface RecipeIngredient {

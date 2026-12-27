@@ -1179,7 +1179,7 @@ export const CalorieBreakdownModal = ({
                         <p className="text-muted text-xs mt-2">
                           {adaptiveThermogenesis.mode === 'smart'
                             ? `Confidence: ${Math.round((adaptiveThermogenesis.confidence ?? 0) * 100)}%`
-                            : `Goal duration: ${(adaptiveThermogenesis.details as { goalDurationDays?: number }).goalDurationDays ?? 0} days`}
+                            : `Goal history used: ${adaptiveThermogenesis.details.windowDays ?? 0} ${adaptiveThermogenesis.details.windowDays === 1 ? 'day' : 'days'}`}
                         </p>
                       )}
                       {adaptiveThermogenesis?.insufficientData && (

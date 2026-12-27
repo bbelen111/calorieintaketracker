@@ -33,7 +33,7 @@ import type {
   ScrollTimer,
 } from '../../../../utils/visuals/scroll.ts';
 import type { ClosePortionOptions } from '../../../../hooks/useFoodLoggingFlow.ts';
-import type { FoodEntry, FoodPortion } from '../../../../types/food.ts';
+import type { FoodEntry } from '../../../../types/food.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 import type { RelogFood } from '../../../../utils/food/loggedEntry.ts';
 
@@ -532,7 +532,7 @@ export const FoodPortionModal = ({
     const portionInfo = currentPortion
       ? {
           portionId: currentPortion.id,
-          portionName: (currentPortion as FoodPortion & { name?: string }).name,
+          portionName: currentPortion.label,
           portionMultiplier: buildQuantity(
             selectedWhole,
             selectedDecimal,

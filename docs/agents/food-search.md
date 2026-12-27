@@ -117,6 +117,7 @@ FoodSearchModal (chat state machine, stage pill, abort controller, entry renderi
 
 ## Invariants & Pitfalls
 
+- **A favourite's portion text comes from `formatFavouritePortion()`** (`utils/food/foodPresentation.ts`): the saved `portionInfo.portionName`, else the label found by `portionId` in the favourite's own `portions` (favourites saved before December 2026 have no name), else grams. A `FoodPortion` has a `label`, never a `name`.
 - **Food favourites surface is unified:** Use `FoodSearchModal` favourites mode for favourites UX. Do not recreate a standalone `FoodFavouritesModal` surface.
 - **Food tags are centralized:** Reuse `FoodTagBadges` + `foodTags` helpers; do not add per-modal ad-hoc tag/source logic.
 - **Brand display in food cards is name-first:** Use `formatFoodDisplayName` and avoid rendering brand as a separate chip in food list cards.
