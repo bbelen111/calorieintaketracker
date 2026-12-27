@@ -111,7 +111,6 @@ export const PhaseModalsLayer = ({
           bodyFatRef={phaseDailyLog.bodyFatRef}
           nutritionRef={phaseDailyLog.nutritionRef}
           notes={phaseDailyLog.notes}
-          completed={phaseDailyLog.completed}
           availableWeightEntries={weightEntries}
           availableBodyFatEntries={bodyFatEntries}
           availableNutritionData={nutritionData}
@@ -120,7 +119,6 @@ export const PhaseModalsLayer = ({
           onBodyFatRefChange={phaseDailyLog.setBodyFatRef}
           onNutritionRefChange={phaseDailyLog.setNutritionRef}
           onNotesChange={phaseDailyLog.setNotes}
-          onCompletedChange={phaseDailyLog.setCompleted}
           onManageWeightClick={onManageWeight}
           onManageBodyFatClick={
             userData.bodyFatTrackingEnabled ? onManageBodyFat : undefined

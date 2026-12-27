@@ -6,15 +6,15 @@ Two test tiers run side by side. They never see each other's files — keep it t
 
 | Command | Runner | Location | Purpose |
 | --- | --- | --- | --- |
-| `npm test` | `node --test` | `tests/**/*.test.js` | Pure logic: calculations, services, storage, store, API handler contracts |
-| `npm run test:watch` | `node --test --watch` | `tests/**/*.test.js` | Watch mode for the logic tier |
-| `npm run test:coverage` | `node --test --experimental-test-coverage` | `tests/**/*.test.js` | Line/branch/function coverage for `src/**` |
+| `npm test` | `node --test` | `tests/**/*.test.ts` | Pure logic: calculations, services, storage, store, API handler contracts |
+| `npm run test:watch` | `node --test --watch` | `tests/**/*.test.ts` | Watch mode for the logic tier |
+| `npm run test:coverage` | `node --test --experimental-test-coverage` | `tests/**/*.test.ts` | Line/branch/function coverage for `src/**` |
 | `npm run test:ui` | Vitest (jsdom) | `src/**/*.spec.{ts,tsx}` | Components, hooks, plugin bridges **and** orchestrator/screen integration |
 | `npm run test:ui:coverage` | Vitest + v8 coverage | `src/**/*.spec.{ts,tsx}` | Coverage + floors for the UI-owned surface (see `vitest.config.js`) |
 
 **Naming rule (hard requirement):** UI specs are `*.spec.tsx` / `*.spec.ts` under `src/`. Logic specs are
-`*.test.js` under `tests/`. `node --test` discovery matches `*.test.js` only, so a UI spec can never be
-picked up by the Node runner (and vice versa). Do not add `*.test.js` under `src/`.
+`*.test.ts` under `tests/`. `node --test` discovery matches `*.test.ts` only, so a UI spec can never be
+picked up by the Node runner (and vice versa). Do not add `*.test.ts` under `src/`.
 
 ## Coverage Baseline
 
@@ -61,7 +61,7 @@ Representative surfaces with behaviour specs today (not a per-file percentage sn
 | Screens / integration | the real orchestrator plus `InsightsScreen`, `TrackerScreen`, `HomeScreen`, `LogbookScreen`, `ActivityScreen`, `StepsHubScreen` and the other carousel screens (mounted through the orchestrator) |
 
 `hooks/useSwipeableScreens.ts` is driven through the tab bar; its DOM drag/settle wiring is still not
-directly asserted, and its pure loop math belongs to `tests/utils/carouselLoop.test.js`. `PhaseDetailScreen`
+directly asserted, and its pure loop math belongs to `tests/utils/carouselLoop.test.ts`. `PhaseDetailScreen`
 is the remaining screen with only light coverage — extend it with the next Phase-detail change.
 
 **Platform specs live beside their sources, not in the Node tier.** `src/utils/platform.spec.ts`,
@@ -69,7 +69,7 @@ is the remaining screen with only light coverage — extend it with the next Pha
 `src/utils/**` and `src/services/**`: driving them needs the Capacitor plugin doubles, which only exist in
 this tier (`src/tests/mocks/capacitor.ts`). None of them is in the UI coverage include list, so the
 headline number above stays a statement about components/hooks. Pure-logic `src/utils/**` modules
-(everything that does not touch a plugin) still belong in `tests/**/*.test.js`.
+(everything that does not touch a plugin) still belong in `tests/**/*.test.ts`.
 
 The remaining modals are mostly untouched, so the tier's aggregate is still carried by the surfaces that
 have a mount spec — extend it per surface rather than chasing the number.
@@ -120,7 +120,7 @@ than silently returning `undefined`.
 
 `hooks/useSwipeableScreens.ts` is now reached indirectly (47% lines) through the orchestrator's tab bar,
 but its DOM drag/settle wiring is still not directly asserted — its pure loop math remains the Node
-tier's job (`tests/utils/carouselLoop.test.js`).
+tier's job (`tests/utils/carouselLoop.test.ts`).
 
 ## Known Defect Documented By A Test
 
@@ -145,7 +145,7 @@ Two jobs.
 | --- | --- | --- |
 | Install | `npm ci` | Also proves `package-lock.json` is in sync with `package.json` (npm errors if not) |
 | Lint | `npm run lint:ci` | Blocking — see the profile note below |
-| Typecheck | `npm run typecheck` | Blocking — `tsc` over `src/**/*.ts`; no test runner checks types |
+| Typecheck | `npm run typecheck` | Blocking — `tsc` over `src`, then over `tests` (`tests/tsconfig.json`); no test runner checks types |
 | Logic tier | `npm run test:coverage` | The 910 tests **and** the coverage floors |
 | UI tier | `npm run test:ui` | Vitest + jsdom (`test:ui` runs the specs; the UI floors apply to `test:ui:coverage`) |
 | Build | `npm run build` | Must emit `dist/index.html` |
@@ -200,12 +200,12 @@ the repo.
 ## Conventions
 
 - ESM with explicit `.js` file extensions on relative imports (test-executed modules are resolved by Node directly).
-- Node-environment shims for Capacitor plugins live in `tests/helpers/capacitorShims.js` — import them,
+- Node-environment shims for Capacitor plugins live in `tests/helpers/capacitorShims.ts` — import them,
   do not re-declare `window.localStorage` shims per file.
 - Tests must not call external services (Supabase catalog, OpenFoodFacts, OpenRouter). Stub at the module
   boundary; live contracts are asserted in `tests/services/**` and `tests/api/**` with injected stubs.
 - Store specs rely on the 1s save debounce settling; keep the suppression window in
-  `tests/store/dayTurnover.test.js` intact when adding store tests.
+  `tests/store/dayTurnover.test.ts` intact when adding store tests.
 - Do not duplicate math already covered elsewhere: carousel loop geometry lives in
-  `tests/utils/carouselLoop.test.js`, chart gap tiering in `tests/utils/bezierPath.test.js`, measurement
-  averages in `tests/utils/trendAverages.test.js`.
+  `tests/utils/carouselLoop.test.ts`, chart gap tiering in `tests/utils/bezierPath.test.ts`, measurement
+  averages in `tests/utils/trendAverages.test.ts`.

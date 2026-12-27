@@ -6,7 +6,7 @@ export interface PricedBy {
 
 /**
  * Which signal priced a session, in the words the forms show beside the
- * estimate (pure; Node-tested in tests/utils/burnTier.test.js).
+ * estimate (pure; Node-tested in tests/utils/burnTier.test.ts).
  */
 const NOT_ENOUGH_DATA = 'Not enough data to estimate';
 

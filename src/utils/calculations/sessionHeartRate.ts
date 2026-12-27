@@ -1,6 +1,6 @@
 /**
  * Heart-rate fields on cardio / training sessions (pure; Node-tested in
- * tests/utils/sessionHeartRate.test.js).
+ * tests/utils/sessionHeartRate.test.ts).
  *
  * Optional session fields (all absent for intensity sessions):
  * - `averageHeartRate` (canonical, priced) — whole bpm, 60-220

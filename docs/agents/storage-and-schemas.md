@@ -271,7 +271,7 @@ Daily logs store reference keys (`weightRef`, `bodyFatRef`, `nutritionRef`) poin
       bodyFatRef: 'YYYY-MM-DD',
       nutritionRef: 'YYYY-MM-DD',
       notes: 'Optional',
-      completed: false
+      completed: false // derived from the links, never set by hand
     }
   }
 }
@@ -306,7 +306,7 @@ When editing phase logic:
 - **Food cache retention is intentional:** `cachedFoods` is history-scoped and persisted with dedupe + max cap (currently 500). Keep retention logic if changing cache schema.
 - **No dual-write toggle exists anymore:** Do not add `VITE_ENABLE_HISTORY_DUAL_WRITE`-style rollback flags back into normal save flow.
 - **Snapshot persistence is sharded by date:** Keep `dailySnapshots` in Dexie sharded documents (`dailySnapshots:<date>`), not in profile payload and not as one monolithic history blob.
-- **Date keys must use shared helpers:** Avoid ad-hoc `toISOString().split('T')[0]` for app logic. Use `utils/data/dateKeys.ts` (`getTodayDateKey`, `formatDateKeyLocal`, `formatDateKeyUtc`) to prevent mixed local/UTC behavior. A date key parsed as UTC midnight (`...T00:00:00Z`) must be formatted with `timeZone: 'UTC'`, or it names the previous day in time zones behind UTC; read and step it with the `getUTC*`/`setUTC*` methods for the same reason. "Today" is always the local `getTodayDateKey()`, and day counts come from `getDateKeyDayDifference`, never from `new Date()` minus a parsed key. `tests/utils/dateTimeZones.test.js` and `src/tests/dateTimeZones.spec.tsx` run these rules in several time zones.
+- **Date keys must use shared helpers:** Avoid ad-hoc `toISOString().split('T')[0]` for app logic. Use `utils/data/dateKeys.ts` (`getTodayDateKey`, `formatDateKeyLocal`, `formatDateKeyUtc`) to prevent mixed local/UTC behavior. A date key parsed as UTC midnight (`...T00:00:00Z`) must be formatted with `timeZone: 'UTC'`, or it names the previous day in time zones behind UTC; read and step it with the `getUTC*`/`setUTC*` methods for the same reason. "Today" is always the local `getTodayDateKey()`, and day counts come from `getDateKeyDayDifference`, never from `new Date()` minus a parsed key. `tests/utils/dateTimeZones.test.ts` and `src/tests/dateTimeZones.spec.tsx` run these rules in several time zones.
 - **Startup profile reads are parallelized:** Keep profile and last selected cardio-type `Preferences.get(...)` calls parallelized during hydration.
 - **History persistence is incremental (identity-diffed) — keep it O(changed):** `saveEnergyMapData` gates each history field on its **object reference** (`lastSavedHistoryRefByField`) and each shard on `(sourceRef, order)`, so an unchanged field costs O(1) and a single-day edit writes exactly one shard (e.g. `nutritionData:<day>`). Do **not** reintroduce whole-field/per-shard `JSON.stringify` diffing, do not mutate history arrays/objects in place (the diff relies on immutable replacement — the store's `updateUserData` spread is what makes it correct), and call `resetPersistenceTracking()` after any wholesale import/reset. `sanitizeHistoryForPersistence` is now load-only, and `primePersistenceBaseline()` runs after `mergeWithDefaults` on load so the first save writes only what the user changes.
 

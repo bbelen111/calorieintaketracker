@@ -27,7 +27,7 @@
  * screen, and a drag past an end meets resistance.
  *
  * No React imports here on purpose: these helpers are unit-tested directly with
- * the Node test runner (tests/utils/carouselLoop.test.js).
+ * the Node test runner (tests/utils/carouselLoop.test.ts).
  */
 
 /** Whether the track wraps around; without the loop it has two ends. */

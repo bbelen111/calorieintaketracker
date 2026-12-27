@@ -101,7 +101,7 @@ configure({ asyncUtilTimeout: 5000 });
  * open/close round trip through the shared modal stack.
  *
  * Behaviour only on purpose: jsdom has no layout or paint, so anything purely
- * geometric stays with the pure-math specs (`tests/utils/carouselLoop.test.js`)
+ * geometric stays with the pure-math specs (`tests/utils/carouselLoop.test.ts`)
  * rather than being asserted here.
  */
 const INITIAL_STATE = useEnergyMapStore.getState();

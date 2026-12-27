@@ -182,7 +182,7 @@ $$
 |-------|-----------|---------|
 | **Frontend** | React | 18.3.1 |
 | **Build & Dev** | Vite (Rolldown) | 8.x |
-| **Types** | TypeScript, strict (all of `src`, UI specs included) | 6.0.x |
+| **Types** | TypeScript, strict (all of `src` and `tests`) | 6.0.x |
 | **Mobile Wrapper** | Capacitor | 8.x |
 | **State Management** | Zustand | 4.5.x |
 | **History Storage** | Dexie (IndexedDB) | 4.x |
@@ -365,7 +365,7 @@ src/
 └─ tests/                          # UI-tier harness only (Capacitor doubles + jsdom setup)
 ```
 
-The **logic tier lives at the repo root** (`tests/**/*.test.js`, run by `node --test`); UI specs live beside their
+The **logic tier lives at the repo root** (`tests/**/*.test.ts`, run by `node --test`); UI specs live beside their
 sources as `src/**/*.spec.{ts,tsx}` (Vitest). Offline catalog tooling sits in `scripts/food-db/`; release versioning sits in `scripts/release/bump-version.js`.
 
 ## 🚀 Getting Started
@@ -550,7 +550,7 @@ Notes that are easy to lose an afternoon to:
 npm run lint             # ESLint check (strict — includes pre-existing advisory errors)
 npm run lint:ci          # CI profile: the two advisory rules become warnings
 npm run lint:fix         # Auto-fix lint issues
-npm run typecheck        # tsc over src/**/*.ts (CI-gated)
+npm run typecheck        # tsc over src and tests (CI-gated)
 npm run format           # Prettier formatting
 npm run test             # Logic tier — node --test (tests/**)
 npm run test:watch       # Logic tier (watch mode)
@@ -1011,7 +1011,7 @@ CI asserts that `dist/index.html` plus the expected `chunk-*` vendor bundles are
 
 Two tiers run side by side and never see each other's files — see `tests/README.md` for the full guide.
 
-**Logic tier — `node --test` over `tests/**/*.test.js`** (921 tests in 80 files, ESM):
+**Logic tier — `node --test` over `tests/**/*.test.ts`** (1,090 tests in 114 files, ESM):
 
 ```bash
 npm test                 # run once

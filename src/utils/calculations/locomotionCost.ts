@@ -1,6 +1,6 @@
 /**
  * Net energy cost of level and uphill walking / running (pure; Node-tested in
- * tests/utils/locomotionCost.test.js). Everything is NET of resting burn, like
+ * tests/utils/locomotionCost.test.ts). Everything is NET of resting burn, like
  * the step formula, whose pace anchors this shares.
  *
  * - Walking follows `STEP_PACE_PRESETS`, then a curve that leaves the brisk

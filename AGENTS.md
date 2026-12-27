@@ -8,7 +8,7 @@ React 18 + Vite 8 single-page app for fitness calorie tracking, wrapped by Capac
 
 **Capacitor plugins:** `@capacitor/preferences`, `@capacitor/app`, `@capacitor/status-bar`, `@capacitor/keyboard`, `@capacitor/splash-screen`, `@capacitor/barcode-scanner`, `@capgo/capacitor-health`, `@capgo/capacitor-navigation-bar`, `@capacitor/filesystem`, `@capacitor/share`. **Dynamically imported only:** `@capacitor-community/bluetooth-le`, `@capacitor-community/keep-awake`, `@capacitor/local-notifications`, `@capacitor/push-notifications`.
 
-**Tests & nav:** Two CI-gated tiers — `node --test` (`tests/**/*.test.js`) and Vitest/jsdom (`src/**/*.spec.{ts,tsx}`). `npm run lint:ci` gates CI. No router — 5-screen looping swipe carousel (`PhaseDetailScreen` sits outside it).
+**Tests & nav:** Two CI-gated tiers — `node --test` (`tests/**/*.test.ts`) and Vitest/jsdom (`src/**/*.spec.{ts,tsx}`). `npm run lint:ci` gates CI. No router — 5-screen looping swipe carousel (`PhaseDetailScreen` sits outside it).
 
 ---
 
@@ -26,10 +26,10 @@ React 18 + Vite 8 single-page app for fitness calorie tracking, wrapped by Capac
 
 - **Colors:** Never hardcode palette utilities (`bg-slate-*`, `border-slate-*`, `text-blue-*`). Use semantic (`bg-background`, `bg-surface`, `bg-surface-highlight`, `bg-primary`, `text-foreground`, `text-muted`, `text-primary-foreground`, `border-border`) and `accent-*` tokens. *(Exception: `text-white` aliases `--on-accent` in `@theme inline` for icons/badges on solid accents.)*
 - **Touch & mobile:** Never use bare `hover:` — gate with `md:hover:` / `md:group-hover:`. Reuse `@utility` classes (`press-feedback`, `pressable-card`, `pressable-inline`, `focus-ring`). Target 360–390px, respect `var(--sat)`/`var(--sab)`, keep carousel/tab-bar/dot geometry in **px** (root font `13.5px` mobile / `17px` desktop).
-- **Scale & motion:** Drive scale via `--font-scale`/`--density` (`constants/appearance/uiScale.ts`); register new `text-[Npx]`/`text-[Nrem]` classes in `src/index.css`'s override block (`tests/constants/uiScale.test.js`). Read motion only via `prefersReducedMotion()` / `useReducedMotionPreference()` / `resolveScrollBehavior()` (never direct `matchMedia` or framer's `useReducedMotion`).
-- **Units:** Store/compute metric (`kg`, `cm`, `km`, `g`, `kcal`). Format only via `useUnits()` / `utils/units/unitFormatter.ts`; no hardcoded unit literals in `src/components` or `src/utils` (`tests/utils/unitLiterals.test.js`).
+- **Scale & motion:** Drive scale via `--font-scale`/`--density` (`constants/appearance/uiScale.ts`); register new `text-[Npx]`/`text-[Nrem]` classes in `src/index.css`'s override block (`tests/constants/uiScale.test.ts`). Read motion only via `prefersReducedMotion()` / `useReducedMotionPreference()` / `resolveScrollBehavior()` (never direct `matchMedia` or framer's `useReducedMotion`).
+- **Units:** Store/compute metric (`kg`, `cm`, `km`, `g`, `kcal`). Format only via `useUnits()` / `utils/units/unitFormatter.ts`; no hardcoded unit literals in `src/components` or `src/utils` (`tests/utils/unitLiterals.test.ts`).
 - **Dates & platform:** Use `utils/data/dateKeys.ts` (`getTodayDateKey`, `formatDateKeyLocal`, `formatDateKeyUtc`, `getWindowDateKeys`) — never `toISOString().split('T')[0]`. Gate platform checks via `utils/platform.ts` — never raw `Capacitor.getPlatform()`.
-- **TypeScript:** Everything in `src`, specs included, is strict `.ts`/`.tsx`; `tests/scripts/remainingJavaScript.test.js` fails on any JavaScript there. `tests/`, `api/` and `scripts/` are still JavaScript. No `any`, no `@ts-*` suppressions, no enums/namespaces; `import type` for types. See `docs/agents/architecture-and-store.md`.
+- **TypeScript:** Everything in `src` and `tests` is strict `.ts`/`.tsx`; `tests/scripts/remainingJavaScript.test.ts` fails on any JavaScript there. `api/` and `scripts/` are still JavaScript. No `any`, no `@ts-*` suppressions, no enums/namespaces; `import type` for types. See `docs/agents/architecture-and-store.md`.
 - **Energy balance & `hasLoggedFood`:** Persisted snapshots (`deficit`), `goalTarget`, `goalDailyBalanceTarget`, `rollingEnergyBalance.ts`, and `dayLedgerPresentation.ts` keep **positive = deficit**. UI renders **surplus = `+`, deficit = `-`** at the display boundary. Gate balance/verdict/Rolling/Smart-AT consumers on `hasLoggedFood(snapshot)` (`intake > 0`).
 - **ESM & lint:** Relative imports carry the file's real extension — `.ts` for TypeScript modules, `.js` otherwise (Node does not map one to the other). Do not add new `react-hooks/set-state-in-effect` or `react-hooks/preserve-manual-memoization` violations.
 
@@ -50,7 +50,7 @@ npx cap open ios       # Open in Xcode (Mac only)
 npm run lint           # ESLint strict profile (flat config, Prettier)
 npm run lint:fix       # Auto-fix lint issues
 npm run lint:ci        # CI profile (eslint.ci.config.js)
-npm run typecheck      # tsc over src/**/*.ts (CI-gated; builds and tests never check types)
+npm run typecheck      # tsc over src and tests (CI-gated; builds and tests never check types)
 npm run format         # Prettier formatting
 npm run test           # Logic tier (node --test)
 npm run test:watch     # Logic tier watch
@@ -77,7 +77,7 @@ src/dev/                   # Dev-only Settings -> Developer cockpit (pruned in r
 src/tests/                 # Vitest harness & Capacitor doubles (specs live beside src files)
 api/                       # Vercel API-only endpoints (foods, openfoodfacts, openrouter, push/*)
 scripts/                   # Offline food-db pipeline & release/bump-version.js
-tests/                     # node --test logic suite (*.test.js), README.md, golden fixtures
+tests/                     # node --test logic suite (*.test.ts), README.md, golden fixtures
 android/ , ios/            # Capacitor native projects (iOS SPM)
 docs/agents/               # Topic guides (see below)
 ```
@@ -116,6 +116,6 @@ docs/agents/               # Topic guides (see below)
 
 ## Doc Maintenance Contract
 
-- Keep root `AGENTS.md` **`<= 15,360` bytes** (`tests/scripts/agentsDocs.test.js` enforces size + routing-table sync).
+- Keep root `AGENTS.md` **`<= 15,360` bytes** (`tests/scripts/agentsDocs.test.ts` enforces size + routing-table sync).
 - Add new feature docs and pitfalls to the owning `docs/agents/<topic>.md` — never grow root `AGENTS.md`.
 - Register any new guide in the table above with `See also:` links; avoid fast-rotting raw counts.

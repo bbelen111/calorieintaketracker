@@ -72,7 +72,6 @@ describe('usePhaseDailyLogController', () => {
 
     act(() => {
       result.current.controller.setNotes('  Strong session  ');
-      result.current.controller.setCompleted(true);
     });
     act(() => {
       result.current.controller.handleSave();
@@ -83,7 +82,6 @@ describe('usePhaseDailyLogController', () => {
       bodyFatRef: PAST_DATE,
       nutritionRef: PAST_DATE,
       notes: 'Strong session',
-      completed: true,
     });
     expect(result.current.modal.isClosing).toBe(true);
   });
@@ -219,7 +217,6 @@ describe('usePhaseDailyLogController', () => {
     expect(result.current.controller.mode).toBe('add');
     expect(result.current.controller.date).toBe(TODAY);
     expect(result.current.controller.notes).toBe('');
-    expect(result.current.controller.completed).toBe(false);
     expect(result.current.controller.isDateLocked).toBe(false);
   });
 });

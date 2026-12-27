@@ -1,6 +1,6 @@
 /**
  * Rules for writing cardio / training session records (pure; Node-tested in
- * tests/utils/sessionRecord.test.js).
+ * tests/utils/sessionRecord.test.ts).
  */
 import { hasSameSessionTiming, omitWindowMetrics } from './sessionTiming.ts';
 import type { AnySessionFields, SessionDraft } from '../../types/sessions.ts';

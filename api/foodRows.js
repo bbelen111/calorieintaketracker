@@ -11,7 +11,7 @@
 //                     /api/usda route
 //
 // Keep this module dependency-free and pure so it stays unit-testable under
-// `node --test` (see tests/api/usdaRows.test.js).
+// `node --test` (see tests/api/usdaRows.test.ts).
 
 export const CATALOG_FIELD_KEYS = [
   'id',

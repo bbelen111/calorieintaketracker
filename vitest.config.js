@@ -13,7 +13,7 @@ export default defineConfig({
     environment: 'jsdom',
     globals: false,
     // UI specs live next to their source and use `.spec.*`; the Node runner
-    // owns `tests/**/*.test.js`. The two never overlap.
+    // owns `tests/**/*.test.ts`. The two never overlap.
     include: ['src/**/*.spec.{ts,tsx}'],
     setupFiles: ['src/tests/setup.ts'],
     css: false,

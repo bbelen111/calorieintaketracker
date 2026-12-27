@@ -7,7 +7,7 @@ import type {
 
 /**
  * Downsamples a workout's raw series into one shared time base (pure;
- * Node-tested in tests/utils/telemetry.test.js).
+ * Node-tested in tests/utils/telemetry.test.ts).
  *
  * `t` is active seconds since the start. Every unpaused segment is averaged
  * into buckets of its own, so no bucket mixes the two sides of a pause, and an

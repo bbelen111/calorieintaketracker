@@ -20,7 +20,7 @@ import type { MetricTrend } from '../../types/measurements.ts';
  * The verdict text and band labels read the goal table
  * (`constants/goals/goalDefinitions.ts`). Lives in the UI tier only because
  * the module is JSX; the table itself is covered by
- * `tests/constants/goalDefinitions.test.js`.
+ * `tests/constants/goalDefinitions.test.ts`.
  */
 const trend = (weeklyRate: number) =>
   ({ label: 'Trend', weeklyRate }) as MetricTrend<unknown>;

@@ -1,6 +1,6 @@
 /**
  * The one owner of cardio / training session timing (pure; Node-tested in
- * tests/utils/sessionTiming.test.js).
+ * tests/utils/sessionTiming.test.ts).
  *
  * Stored on every session:
  * - `activeDurationSeconds` — time actually spent working; the only duration

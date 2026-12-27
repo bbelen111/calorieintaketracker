@@ -26,7 +26,7 @@
  *     for the keyboard height again is the phantom gap above the keyboard.
  *
  * No React/DOM imports here on purpose: these helpers are unit-tested directly
- * with the Node test runner (tests/utils/keyboardInset.test.js).
+ * with the Node test runner (tests/utils/keyboardInset.test.ts).
  */
 
 // CSS custom property published on `:root` by `hooks/useKeyboardVisible.ts` and

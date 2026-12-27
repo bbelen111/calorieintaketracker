@@ -1,6 +1,6 @@
 /**
  * Draft edits the cardio form makes to optional fields (pure; Node-tested in
- * tests/utils/sessionEdits.test.js). A cleared field is removed, never null.
+ * tests/utils/sessionEdits.test.ts). A cleared field is removed, never null.
  */
 
 import type { CardioMetrics, SessionDraft } from '../../types/sessions.ts';

@@ -9,7 +9,6 @@ import {
   Target,
   Utensils,
   StickyNote,
-  CheckCircle2,
 } from 'lucide-react';
 import { useUnits } from '../../../../hooks/useUnits';
 import { formatBodyFat } from '../../../../utils/measurements/bodyFat';
@@ -35,7 +34,6 @@ interface DailyLogModalProps extends PickerModalBaseProps {
   bodyFatRef?: string;
   nutritionRef?: string;
   notes?: string;
-  completed?: boolean;
   availableWeightEntries?: WeightEntry[];
   availableBodyFatEntries?: BodyFatEntry[];
   availableNutritionData?: NutritionData;
@@ -44,7 +42,6 @@ interface DailyLogModalProps extends PickerModalBaseProps {
   onBodyFatRefChange?: (date: string) => void;
   onNutritionRefChange?: (date: string) => void;
   onNotesChange: (notes: string) => void;
-  onCompletedChange: (completed: boolean) => void;
   onManageWeightClick?: () => void;
   onManageBodyFatClick?: () => void;
   onManageNutritionClick?: () => void;
@@ -64,7 +61,6 @@ export const DailyLogModal = ({
   bodyFatRef,
   nutritionRef,
   notes,
-  completed,
   availableWeightEntries = [],
   availableBodyFatEntries = [],
   availableNutritionData = {},
@@ -73,7 +69,6 @@ export const DailyLogModal = ({
   onBodyFatRefChange,
   onNutritionRefChange,
   onNotesChange,
-  onCompletedChange,
   onManageWeightClick,
   onManageBodyFatClick,
   onManageNutritionClick,
@@ -430,28 +425,6 @@ export const DailyLogModal = ({
             </div>
           </div>
         </div>
-
-        {/* Mark as Completed Button */}
-        <button
-          type="button"
-          onClick={() => onCompletedChange(!completed)}
-          className={`w-full px-4 py-4 rounded-lg border-2 transition-all press-feedback focus-ring flex items-center gap-3 font-semibold ${
-            completed
-              ? 'bg-accent-green border-accent-green/70 text-primary-foreground'
-              : 'bg-surface border-border text-foreground md:hover:bg-surface-highlight'
-          }`}
-        >
-          <CheckCircle2
-            size={20}
-            className={
-              completed ? 'text-primary-foreground' : 'text-accent-green'
-            }
-          />
-          <span>
-            {completed ? 'Day Marked as Completed' : 'Mark Day as Completed'}
-          </span>
-          {completed && <span className="ml-auto text-xs opacity-90">✓</span>}
-        </button>
 
         <div className="bg-surface-highlight/60 border border-border rounded-lg px-3 py-2 text-xs text-muted">
           Linked sources:{' '}

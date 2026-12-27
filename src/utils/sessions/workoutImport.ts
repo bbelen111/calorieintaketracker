@@ -1,6 +1,6 @@
 /**
  * Turns a workout read from the health store into a session draft (pure;
- * Node-tested in tests/utils/workoutImport.test.js). The reads live in
+ * Node-tested in tests/utils/workoutImport.test.ts). The reads live in
  * services/workoutImport.ts.
  *
  * An import only prefills a draft: the user reviews and saves it. A value the
