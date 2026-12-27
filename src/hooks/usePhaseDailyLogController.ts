@@ -14,7 +14,7 @@ import type {
 
 interface DailyLogDraft extends Pick<
   PhaseDailyLog,
-  'weightRef' | 'bodyFatRef' | 'nutritionRef' | 'notes' | 'completed'
+  'weightRef' | 'bodyFatRef' | 'nutritionRef' | 'notes'
 > {
   /** Empty until a day is picked. */
   date: DateKey | '';
@@ -55,7 +55,6 @@ export const usePhaseDailyLogController = ({
       bodyFatRef: '',
       nutritionRef: '',
       notes: '',
-      completed: false,
       mode: 'add',
       error: '',
       isDateLocked: false,
@@ -88,10 +87,6 @@ export const usePhaseDailyLogController = ({
     setFormState((prev) => ({ ...prev, notes: value }));
   }, []);
 
-  const setCompleted = useCallback((value: boolean) => {
-    setFormState((prev) => ({ ...prev, completed: value }));
-  }, []);
-
   const openAdd = useCallback(
     (date: DateKey | null = null) => {
       const targetDate = date || getTodayDateKey();
@@ -103,7 +98,6 @@ export const usePhaseDailyLogController = ({
           ? targetDate
           : '',
         notes: '',
-        completed: false,
         mode: 'add',
         error: '',
         isDateLocked: false,
@@ -125,7 +119,6 @@ export const usePhaseDailyLogController = ({
           log.nutritionRef ||
           (hasNutritionEntriesForDate(nutritionData, log.date) ? log.date : ''),
         notes: log.notes || '',
-        completed: log.completed || false,
         mode: 'edit',
         error: '',
         isDateLocked: true,
@@ -171,7 +164,6 @@ export const usePhaseDailyLogController = ({
       bodyFatRef: finalBodyFatRef,
       nutritionRef: finalNutritionRef,
       notes: state.notes.trim(),
-      completed: state.completed,
     };
 
     if (state.mode === 'add') {
@@ -234,7 +226,6 @@ export const usePhaseDailyLogController = ({
     bodyFatRef: state.bodyFatRef,
     nutritionRef: state.nutritionRef,
     notes: state.notes,
-    completed: state.completed,
     mode: state.mode,
     error: state.error,
     isDateLocked: state.isDateLocked,
@@ -243,7 +234,6 @@ export const usePhaseDailyLogController = ({
     setBodyFatRef,
     setNutritionRef,
     setNotes,
-    setCompleted,
     openAdd,
     openEdit,
     handleSave,

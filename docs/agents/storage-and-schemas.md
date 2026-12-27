@@ -271,7 +271,7 @@ Daily logs store reference keys (`weightRef`, `bodyFatRef`, `nutritionRef`) poin
       bodyFatRef: 'YYYY-MM-DD',
       nutritionRef: 'YYYY-MM-DD',
       notes: 'Optional',
-      completed: false
+      completed: false // derived from the links, never set by hand
     }
   }
 }
