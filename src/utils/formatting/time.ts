@@ -1,3 +1,5 @@
+import type { DateKey } from '../../types/primitives.ts';
+
 export const normalizeDurationHours = (value: unknown): number => {
   if (!Number.isFinite(value) || value <= 0) {
     return 0;
@@ -93,7 +95,7 @@ export const formatTimeOfDay12Hour = (
   return `${String(hours12).padStart(2, '0')}:${String(minutes).padStart(2, '0')} ${amPm}`;
 };
 
-export const getDateKeyFromEpochMs = (value: unknown): string | null => {
+export const getDateKeyFromEpochMs = (value: unknown): DateKey | null => {
   const numeric = Number(value);
   if (!Number.isFinite(numeric) || numeric <= 0) {
     return null;
@@ -107,7 +109,7 @@ export const getDateKeyFromEpochMs = (value: unknown): string | null => {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+  return `${year}-${month}-${day}` as DateKey;
 };
 
 /** The local `HH:MM`, or the fallback. */

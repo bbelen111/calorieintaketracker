@@ -14,7 +14,7 @@ import {
   mergeFoodsById,
   normalizeSearchText,
   scoreLocalNameRelevance,
-} from '../../src/utils/food/foodListing.js';
+} from '../../src/utils/food/foodListing.ts';
 
 const food = (id, name, extra = {}) => ({
   id,

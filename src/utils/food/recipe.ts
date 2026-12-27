@@ -133,7 +133,7 @@ export const createRecipeId = () =>
 export const isRecipeFood = (food: Untrusted<FoodItem>): boolean =>
   food?.isRecipe === true || food?.source === RECIPE_SOURCE;
 
-export const isRecipeId = (value: unknown): value is string =>
+export const isRecipeId = (value: unknown): boolean =>
   typeof value === 'string' && value.startsWith(RECIPE_ID_PREFIX);
 
 // --- Normalisation -----------------------------------------------------------

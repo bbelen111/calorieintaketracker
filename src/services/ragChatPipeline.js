@@ -24,11 +24,11 @@ import {
   buildLookupContextEntryKey,
   resolveFoodLookupContext,
 } from './foodLookupContext.js';
-import { mergePresentationEntriesWithVerified } from '../utils/food/aiPresentationMerge.js';
+import { mergePresentationEntriesWithVerified } from '../utils/food/aiPresentationMerge.ts';
 import {
   formatAiFoodEntryName,
   formatFoodTitleCase,
-} from '../utils/food/aiEntryNormalization.js';
+} from '../utils/food/aiEntryNormalization.ts';
 import { scaleMacrosFromPer100g } from '../utils/food/portionNormalization.ts';
 import {
   buildDisplayUnitsBlock,

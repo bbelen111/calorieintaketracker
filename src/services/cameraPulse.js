@@ -2,7 +2,7 @@
  * EXPERIMENTAL camera pulse measurement (photoplethysmography): the user
  * covers the rear camera + torch with a fingertip, and each frame's mean red
  * intensity rises and falls with blood volume. The signal processing is in
- * utils/calculations/pulseSignal.js (pure, tested); this module only owns the
+ * utils/calculations/pulseSignal.ts (pure, tested); this module only owns the
  * camera.
  *
  * Honest limits, surfaced in the UI:
@@ -18,7 +18,7 @@ import {
   PULSE_MIN_DURATION_SECONDS,
   estimatePulseFromSignal,
   isFingerCovering,
-} from '../utils/calculations/pulseSignal.js';
+} from '../utils/calculations/pulseSignal.ts';
 
 export const CAMERA_PULSE_TARGET_SECONDS = 25;
 const CANVAS_WIDTH = 32;

@@ -39,7 +39,7 @@ const ALLOWED = {
   // The ounce food unit itself, offered whatever the preference.
   'src/components/EnergyMap/modals/pickers/FoodPortionModal.jsx': ['oz'],
   // The kcal field and its label; kJ users get their own picker.
-  'src/utils/food/nutrientPicker.js': ['kcal', 'kcal'],
+  'src/utils/food/nutrientPicker.ts': ['kcal', 'kcal'],
 };
 
 const listSourceFiles = (folder) =>

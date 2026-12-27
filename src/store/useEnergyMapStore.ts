@@ -14,7 +14,7 @@ import {
   resolveGoalCalorieDelta,
 } from '../utils/calculations/calculations.ts';
 import { clampCustomTdeeModifierPercent } from '../utils/calculations/customTdeeModifier.ts';
-import { normalizeDismissedGoalNudge } from '../utils/calculations/goalPlanCard.js';
+import { normalizeDismissedGoalNudge } from '../utils/calculations/goalPlanCard.ts';
 import { deriveTargetCreationModePayload } from '../utils/calculations/phaseTargetPlanning.ts';
 import {
   compareStepRanges,

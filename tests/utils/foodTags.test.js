@@ -5,8 +5,8 @@ import {
   FOOD_SOURCE_TYPES,
   getFoodSourceBadgeMeta,
   resolveFoodSourceType,
-} from '../../src/utils/food/foodTags.js';
-import { formatFoodDisplayName } from '../../src/utils/food/foodPresentation.js';
+} from '../../src/utils/food/foodTags.ts';
+import { formatFoodDisplayName } from '../../src/utils/food/foodPresentation.ts';
 
 test('resolveFoodSourceType maps cached sources consistently', () => {
   assert.equal(

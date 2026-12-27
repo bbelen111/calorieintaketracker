@@ -71,7 +71,7 @@ const ingredientToPortionFood = (ingredient) => ({
  * offered (no nesting).
  *
  * The filter / sort / merge logic is the search modal's own
- * (`utils/food/foodListing.js`) and the stateful half is `useFoodBrowser`; the
+ * (`utils/food/foodListing.ts`) and the stateful half is `useFoodBrowser`; the
  * rows are the search modal's `FoodSearchResultsPanel`. Picking a row opens the
  * Food Portion modal in ingredient mode; the page stays open after each add so
  * several ingredients can go in one visit.

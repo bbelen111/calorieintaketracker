@@ -8,7 +8,7 @@ import {
   getRecentFoodKey,
   searchRecentFoods,
   toRecentDisplayFood,
-} from '../../src/utils/food/recentFoods.js';
+} from '../../src/utils/food/recentFoods.ts';
 
 const logged = (name, timestamp, overrides = {}) => ({
   id: timestamp,

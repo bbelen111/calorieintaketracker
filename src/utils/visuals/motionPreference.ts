@@ -2,7 +2,7 @@
 // the preference -> mode model).
 //
 // Framework-free on purpose: CSS reads the mode from the `data-motion` attribute,
-// React reads it through `hooks/useMotionMode.js`, and imperative code (the card
+// React reads it through `hooks/useMotionMode.ts`, and imperative code (the card
 // flight, the keyboard glide) calls `prefersReducedMotion()`
 // directly. One source of truth replaces the dozen independent
 // `matchMedia('(prefers-reduced-motion)')` reads that used to be scattered through

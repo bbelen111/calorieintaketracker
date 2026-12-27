@@ -11,9 +11,9 @@ Food search now reads from `src/constants/food/foodDatabase.sqlite` through `src
 - `getFoodById(id)`
 - `getFoodsByIds(ids)`
 - `getDistinctSubcategories(category)`
-- `warmUpFoodCatalog()` — initialises the sql.js WASM engine + fetches/parses the bundled SQLite DB + primes the `foods` table-column detection (best-effort, singleton-backed; failures fall back to the lazy first-query path). Called from `hooks/useFoodCatalogWarmUp.js` during idle time after hydration so the first Food Search open does not pay all of it at once. The import in that hook must stay **dynamic** — a static import anywhere on the boot path would pull the catalog back into the eager bundle.
+- `warmUpFoodCatalog()` — initialises the sql.js WASM engine + fetches/parses the bundled SQLite DB + primes the `foods` table-column detection (best-effort, singleton-backed; failures fall back to the lazy first-query path). Called from `hooks/useFoodCatalogWarmUp.ts` during idle time after hydration so the first Food Search open does not pay all of it at once. The import in that hook must stay **dynamic** — a static import anywhere on the boot path would pull the catalog back into the eager bundle.
 
-`searchFoods(...)`, `buildLocalFoodList(...)`, Favourites search, and `searchRecentFoods(...)` share `src/utils/food/foodSearchQuery.js` (`parseSearchQuery`, `matchesFoodSearchQuery`, `scoreFoodSearchRelevance`) so multi-word order-independent queries (`"ground beef"` → `"Beef, ground, ..."`), ratios (`"93/7 ground beef"`), singular/plural pairs (`"egg whites"` → `"Egg, white, ..."`), US/UK spelling aliases (`"yoghurt"`, `"omelette"`), and culinary compounds (`"low fat"` ↔ `"lowfat"`) match and rank consistently across SQLite, local UI filtering, and AI lookup.
+`searchFoods(...)`, `buildLocalFoodList(...)`, Favourites search, and `searchRecentFoods(...)` share `src/utils/food/foodSearchQuery.ts` (`parseSearchQuery`, `matchesFoodSearchQuery`, `scoreFoodSearchRelevance`) so multi-word order-independent queries (`"ground beef"` → `"Beef, ground, ..."`), ratios (`"93/7 ground beef"`), singular/plural pairs (`"egg whites"` → `"Egg, white, ..."`), US/UK spelling aliases (`"yoghurt"`, `"omelette"`), and culinary compounds (`"low fat"` ↔ `"lowfat"`) match and rank consistently across SQLite, local UI filtering, and AI lookup.
 
 **Canonical module note:**
 - Use `src/constants/food/foodDatabase.ts` as the only JS catalog entrypoint.
@@ -93,6 +93,6 @@ Search results are cached at two layers:
 
 ## Related Modules
 
-- `src/hooks/useFoodCatalogWarmUp.js` — Idle warm-up for the local food catalog (`sql.js` WASM + bundled SQLite); dynamic import only — must never enter the boot-critical bundle
-- `src/hooks/useNetworkStatus.js` — Online/offline detection
+- `src/hooks/useFoodCatalogWarmUp.ts` — Idle warm-up for the local food catalog (`sql.js` WASM + bundled SQLite); dynamic import only — must never enter the boot-critical bundle
+- `src/hooks/useNetworkStatus.ts` — Online/offline detection
 - `scripts/food-db/enrich-nutrients.js` — FDC bulk CSV join -> backfills `fiber`/`sodium`/`saturated_fats`/`sugars` by `fdc_id`

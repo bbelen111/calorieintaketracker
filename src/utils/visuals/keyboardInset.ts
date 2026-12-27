@@ -29,7 +29,7 @@
  * with the Node test runner (tests/utils/keyboardInset.test.js).
  */
 
-// CSS custom property published on `:root` by `hooks/useKeyboardVisible.js` and
+// CSS custom property published on `:root` by `hooks/useKeyboardVisible.ts` and
 // consumed by `.keyboard-bottom-inset` (index.css) / any inline padding calc.
 export const KEYBOARD_INSET_CSS_VAR = '--keyboard-inset';
 

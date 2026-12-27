@@ -169,7 +169,7 @@
     would leave a phantom gap above the keyboard. `--keyboard-inset` is 0 on
     Android (the window itself resizes) and carries the covered height on iOS,
     where `resize: "none"` lets the keyboard overlay a full-height WebView.
-    Published by hooks/useKeyboardVisible.js.
+    Published by hooks/useKeyboardVisible.ts.
   */
   padding-bottom: max(
     env(safe-area-inset-bottom, 0px),
@@ -177,7 +177,7 @@
   );
   /* The inset arrives as a jump (the keyboard is done by then); glide the chrome
      up to it instead of snapping. Same duration/curve as ModalShell's centred
-     modals (KEYBOARD_GLIDE_* in hooks/useKeyboardGlide.js). */
+     modals (KEYBOARD_GLIDE_* in hooks/useKeyboardGlide.ts). */
   transition: padding-bottom 0.28s cubic-bezier(0.25, 0.8, 0.25, 1);
 }
 

@@ -288,16 +288,16 @@ src/
 ├─ utils/
 │   ├─ calculations/               # Core calorie formulas and related helpers
 │   │   ├─ calculations.ts         # BMR, TDEE, cardio, training, TEF, AT, EPOC
-│   │   ├─ calorieTargetPresentation.js # Shared calorie-target grouping & formatting
+│   │   ├─ calorieTargetPresentation.ts # Shared calorie-target grouping & formatting
 │   │   ├─ adaptiveThermogenesis.ts
 │   │   ├─ dailySnapshots.ts       # Derived snapshot builder, equality helpers + hasLoggedFood guard
-│   │   ├─ dayLedgerPresentation.js # Daily Ledger display models (read-only snapshot projections)
+│   │   ├─ dayLedgerPresentation.ts # Daily Ledger display models (read-only snapshot projections)
 │   │   ├─ epoc.ts
 │   │   ├─ goalAlignment.ts
 │   │   ├─ phaseTargetPlanning.ts  # Target-mode planning + goal-mode projection helpers
 │   │   ├─ macroRecommendations.ts
 │   │   ├─ rollingEnergyBalance.ts # 3/7/14/28-day rolling energy-balance rollup
-│   │   ├─ sessionCarryover.js
+│   │   ├─ sessionCarryover.ts
 │   │   └─ steps.ts
 │   ├─ data/                       # Persistence, date keys, phase-log normalization
 │   │   ├─ dateKeys.ts
@@ -309,11 +309,11 @@ src/
 │   │   ├─ profile.ts
 │   │   └─ weight.ts
 │   ├─ food/                       # Food presentation, tags, and AI merge/normalization helpers
-│   │   ├─ aiEntryNormalization.js # Title Case, portion recovery, spelling aliases, Atwater checks
-│   │   ├─ aiFinalizedEntryState.js # Finalized chat entry card badges/labels
-│   │   ├─ aiPresentationMerge.js  # Presentation → verified merge guardrails
-│   │   ├─ foodPresentation.js
-│   │   ├─ foodTags.js
+│   │   ├─ aiEntryNormalization.ts # Title Case, portion recovery, spelling aliases, Atwater checks
+│   │   ├─ aiFinalizedEntryState.ts # Finalized chat entry card badges/labels
+│   │   ├─ aiPresentationMerge.ts  # Presentation → verified merge guardrails
+│   │   ├─ foodPresentation.ts
+│   │   ├─ foodTags.ts
 │   │   └─ portionNormalization.ts # Portion → grams normalization + per-100g scaling
 │   ├─ formatting/                 # Number/time formatting helpers
 │   │   ├─ format.ts
@@ -346,12 +346,12 @@ src/
 │   └─ fileShare.ts                # Export delivery (web download / native share sheet)
 ├─ hooks/
 │   ├─ useAnimatedModal.ts         # Modal lifecycle (isOpen/isClosing/requestClose)
-│   ├─ useHardwareBackButton.js    # Android back handling (home-first + double-exit; no-op on iOS)
-│   ├─ useSwipeableScreens.js      # 5-screen looping carousel (edge peek, compositor settles)
+│   ├─ useHardwareBackButton.ts    # Android back handling (home-first + double-exit; no-op on iOS)
+│   ├─ useSwipeableScreens.ts      # 5-screen looping carousel (edge peek, compositor settles)
 │   ├─ useHealthConnect.ts         # Step sync (Health Connect on Android, read-only HealthKit on iOS)
-│   ├─ useFirstFit.js              # First child layout that fits its frame (GoalPlanCard, burn legend)
-│   ├─ useContentRefresh.js        # Subtle refresh cue for always-mounted dual panels
-│   └─ useNetworkStatus.js         # Online/offline detection
+│   ├─ useFirstFit.ts              # First child layout that fits its frame (GoalPlanCard, burn legend)
+│   ├─ useContentRefresh.ts        # Subtle refresh cue for always-mounted dual panels
+│   └─ useNetworkStatus.ts         # Online/offline detection
 ├─ constants/
 │   ├─ appearance/                 # Backdrop styles + UI scale + motion + Home hero metric registry
 │   ├─ activity/                   # Activity multipliers, presets, and Activity hero ordering (`activityHeroes.ts`)
@@ -572,7 +572,7 @@ What actually differs, and where each difference is owned:
 | Keyboard style | not applicable | `Keyboard.setStyle` is an iOS-only API | `utils/theme.ts` |
 | Keyboard resize/scroll | handled natively | `setResizeMode` / `setScroll` are iOS-only APIs | `main.jsx` |
 | Context-menu suppression | suppresses the broken WebView menu | **not** applied — it would remove the long-press callout/copy-paste in inputs | `main.jsx` |
-| Hardware back button | modal → Home → double-press to exit | the `backButton` event does not exist; nothing is registered | `hooks/useHardwareBackButton.js` |
+| Hardware back button | modal → Home → double-press to exit | the `backButton` event does not exist; nothing is registered | `hooks/useHardwareBackButton.ts` |
 | Step sync | Health Connect (read; write scope only for the debug test helper) | HealthKit (read-only) | `hooks/useHealthConnect.ts` |
 | File export | Full export → public Documents folder (or share sheet); phase export → share sheet | Share sheet only | `services/fileShare.ts` |
 
@@ -674,7 +674,7 @@ The app ships native-only, so cold-start JS and per-frame render cost are the tw
 - **Step provenance is resolved once:** `resolveStepInputForDate` can inject today's Calorie Target estimate behind an opt-in, freezes a `calorie_target` day into its snapshot, and still exposes `trackedSteps` so estimates never masquerade as pedometer data.
 - **Persistence is identity-diffed on both scopes:** history fields diff per reference + per shard, and the profile gates its `JSON.stringify` on per-field reference movement — an unchanged payload costs no serialization on the 1s debounced save.
 - **High-frequency input never writes the store per frame:** the weight/body-fat entry wheels relay drafts on a settle debounce (Save passes the live value), and the Settings smoothing-window slider commits on release.
-- **The food catalog warms up during idle time** (`hooks/useFoodCatalogWarmUp.js`, dynamic import only), so the first Food Search open does not pay the sql.js WASM compile + SQLite parse.
+- **The food catalog warms up during idle time** (`hooks/useFoodCatalogWarmUp.ts`, dynamic import only), so the first Food Search open does not pay the sql.js WASM compile + SQLite parse.
 
 ## 💾 Storage Architecture
 

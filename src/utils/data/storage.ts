@@ -114,7 +114,7 @@ import {
   clampCustomTdeeModifierPercent,
   DEFAULT_CUSTOM_TDEE_MODIFIER_PERCENT,
 } from '../calculations/customTdeeModifier.ts';
-import { normalizeDismissedGoalNudge } from '../calculations/goalPlanCard.js';
+import { normalizeDismissedGoalNudge } from '../calculations/goalPlanCard.ts';
 import type {
   DayMeals,
   FoodEntry,

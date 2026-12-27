@@ -31,7 +31,7 @@ const TONE_STYLES = {
  * warning chip.
  *
  * It renders a display model from `buildHeroActionModel`
- * (`utils/calculations/heroActionMetrics.js`) and, like the pill, knows nothing
+ * (`utils/calculations/heroActionMetrics.ts`) and, like the pill, knows nothing
  * about which metric it is: `shortLabel` / `primary` / `primaryUnit` /
  * `caption` / `warning` / `progress` / `actionKind` are all it needs
  * (`actionKind: 'add'` renders a `+` icon; `'navigate'` renders a chevron). A

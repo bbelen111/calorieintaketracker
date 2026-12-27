@@ -28,7 +28,7 @@ import {
   HERO_ACTION_TONES,
   buildHeroActionModel,
   getProgressPercent,
-} from '../../src/utils/calculations/heroActionMetrics.js';
+} from '../../src/utils/calculations/heroActionMetrics.ts';
 
 const fmt = (n) => Math.round(n).toLocaleString();
 const TODAY = '2026-11-24';

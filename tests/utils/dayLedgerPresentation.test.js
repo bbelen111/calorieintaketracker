@@ -21,7 +21,7 @@ import {
   judgeIntakeAgainstTarget,
   isValidDaySnapshot,
   summarizeMonthSnapshots,
-} from '../../src/utils/calculations/dayLedgerPresentation.js';
+} from '../../src/utils/calculations/dayLedgerPresentation.ts';
 
 const makeSnapshot = (overrides = {}) => ({
   date: '2026-03-10',
@@ -446,7 +446,7 @@ test('summarizeMonthSnapshots keeps measurement fields null without input', () =
   assert.equal(degraded.avgWeightKg, null);
   assert.equal(degraded.avgBodyFatPercent, null);
 });
-import { buildDayLedgerDetailModel } from '../../src/utils/calculations/dayLedgerPresentation.js';
+import { buildDayLedgerDetailModel } from '../../src/utils/calculations/dayLedgerPresentation.ts';
 
 const detailSnapshot = (overrides = {}) => ({
   date: '2026-03-10',

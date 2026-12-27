@@ -5,7 +5,7 @@ import {
   isSignificantNameRewrite,
   mergePresentationEntriesWithVerified,
   resolveEntryNutritionFromPresentation,
-} from '../../src/utils/food/aiPresentationMerge.js';
+} from '../../src/utils/food/aiPresentationMerge.ts';
 
 test('isSignificantNameRewrite detects low-overlap rewrites', () => {
   assert.equal(

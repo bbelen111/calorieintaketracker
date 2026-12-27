@@ -31,7 +31,7 @@ import {
 import { resetToastState } from '../../services/toast.js';
 
 // The orchestrator schedules an idle food-catalog warm-up a few seconds after
-// hydration (hooks/useFoodCatalogWarmUp.js, covered by its own spec). Under
+// hydration (hooks/useFoodCatalogWarmUp.ts, covered by its own spec). Under
 // jsdom it tries to load the sql.js WASM from a path that does not exist here,
 // which (a) burns CPU in the middle of a test and (b) surfaces as an unhandled
 // rejection that vitest warns "might cause false positive tests". Nothing in

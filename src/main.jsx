@@ -57,7 +57,7 @@ if (isIOS()) {
 }
 
 // `resize: "none"` (iOS) means the keyboard OVERLAYS a full-height WebView, so
-// nothing resizes for it there: `hooks/useKeyboardVisible.js` publishes
+// nothing resizes for it there: `hooks/useKeyboardVisible.ts` publishes
 // `--keyboard-inset` and `.keyboard-bottom-inset` / `ModalShell` use it to lift
 // bottom chrome and the modal centering band clear of the keyboard. Android
 // needs none of that — its `android:windowSoftInputMode="adjustResize"`

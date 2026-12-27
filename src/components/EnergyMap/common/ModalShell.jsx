@@ -366,7 +366,7 @@ export const ModalShell = ({
     On Android the manifest's `adjustResize` makes the layout viewport the visible
     band, so everything below is inert there. On iOS the keyboard overlays a
     full-height WebView (`resize: "none"`), so the covered height arrives as
-    `--keyboard-inset` (hooks/useKeyboardVisible.js) and is applied as *padding* on
+    `--keyboard-inset` (hooks/useKeyboardVisible.ts) and is applied as *padding* on
     the centering wrapper plus a `min()` cap on the content — never as a measured
     `height` write, which is what used to make the backdrop stop covering the
     screen (app content showing through below the modal) and leave the modal's
