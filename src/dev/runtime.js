@@ -1,5 +1,5 @@
 /**
- * Dev runtime booted once by App.jsx when DEV_TOOLS_ENABLED is true. Installs
+ * Dev runtime booted once by App.tsx when DEV_TOOLS_ENABLED is true. Installs
  * the network lab's fetch wrapper, counts store updates, and captures runtime
  * errors into the diagnostics ring buffer. Returns a cleanup function.
  */

@@ -100,7 +100,7 @@ interface CalorieTargetAndBreakdownOptions extends Pick<
   calorieBreakdownModal: ModalControl;
   goalModal: Pick<ModalControl, 'isOpen' | 'isClosing' | 'requestClose'>;
   openGoalModal: (initialGoalKey?: unknown) => void;
-  setTempSelectedGoal: (goalKey: string) => void;
+  setTempSelectedGoal: (goalKey: GoalKey) => void;
 }
 
 export const useCalorieTargetAndBreakdown = ({

@@ -1,15 +1,16 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { Keyboard } from '@capacitor/keyboard';
-import App from './App.jsx';
+import App from './App.tsx';
 import { isAndroid, isIOS } from './utils/platform.ts';
 import { resolveMotionMode } from './constants/appearance/motion.ts';
 import { setMotionMode } from './utils/visuals/motionPreference.ts';
 import './index.css';
+import type { KeyboardResize } from '@capacitor/keyboard';
 
 // Publish a motion mode BEFORE React renders: index.css keys its reduced/off rules
 // on `<html data-motion>`, so without this a device that asks for reduced motion
-// would see one un-reduced first frame. This is the device default (`system`); App.jsx
+// would see one un-reduced first frame. This is the device default (`system`); App.tsx
 // replaces it with the user's saved preference as soon as the store has hydrated.
 if (typeof document !== 'undefined') {
   const deviceQuery =
@@ -23,7 +24,7 @@ if (typeof document !== 'undefined') {
 }
 
 if (typeof document !== 'undefined') {
-  const preventGesture = (event) => event.preventDefault();
+  const preventGesture = (event: Event) => event.preventDefault();
 
   // `gesture*` is a WebKit-only event set, so this is the iOS/WKWebView
   // pinch-to-zoom guard. Everywhere else the CSS `touch-action: pan-x pan-y`
@@ -52,7 +53,7 @@ if (typeof document !== 'undefined') {
 // already applied before the WebView first lays out; these calls keep a
 // long-lived session honest if the mode is ever changed at runtime.
 if (isIOS()) {
-  Keyboard.setResizeMode({ mode: 'none' }).catch(() => null);
+  Keyboard.setResizeMode({ mode: 'none' as KeyboardResize }).catch(() => null);
   Keyboard.setScroll({ isDisabled: true }).catch(() => null);
 }
 
@@ -71,4 +72,4 @@ if (isAndroid()) {
   document.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
-ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+ReactDOM.createRoot(document.getElementById('root')!).render(<App />);

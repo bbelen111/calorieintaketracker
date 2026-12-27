@@ -123,6 +123,32 @@ import { describeFullExportSummary } from '../../utils/data/fullExport';
 import { normalizeTimeOfDay } from '../../utils/formatting/time';
 import { getTodayDateKey } from '../../utils/data/dateKeys';
 import { closeTopmostStackedModal } from '../../utils/visuals/modalStack';
+import type { ComponentProps, JSX } from 'react';
+import type { PluginListenerHandle } from '@capacitor/core';
+import type { ActivityHubTitle } from './common/ActivityHubTitle.tsx';
+import type { GoalSwitchUndo } from './common/GoalSwitchUndoBanner.tsx';
+import type { TimePickerRequest } from './modals/fullscreen/settingsTypes.ts';
+import type { FullExportSummary } from '../../utils/data/fullExport.ts';
+import type { NotificationExtra } from '../../utils/notifications/notificationPlanner.ts';
+import type { ScreenKey } from '../../constants/navigation/screens.ts';
+import type { BodyFatEntry, WeightEntry } from '../../types/measurements.ts';
+import type { GoalKey } from '../../types/phases.ts';
+import type { DateKey, DayType, EntityId } from '../../types/primitives.ts';
+import type { EnergyMapActions } from '../../types/store.ts';
+import type {
+  ConfirmActionRequest,
+  RequestConfirmAction,
+} from '../../types/ui.ts';
+
+type ActivityHub = ComponentProps<typeof ActivityHubTitle>['activeHub'];
+type CalendarProps = ComponentProps<typeof CalendarModal>;
+type FoodSearchProps = ComponentProps<typeof FoodSearchModal>;
+type MeasurementMetric = NonNullable<CalendarProps['measurementMetric']>;
+type AnalysisContext = ComponentProps<
+  typeof RollingEnergyBalanceModal
+>['analysisContext'];
+type MetricEntryCopy = Parameters<typeof useDatedMetricEntry>[0]['copy'];
+type ImportArgs = Parameters<EnergyMapActions['importUserData']>;
 
 const WeightTrackerModal = lazy(() =>
   import('./modals/fullscreen/WeightTrackerModal').then((module) => ({
@@ -239,7 +265,7 @@ const MODAL_CLOSE_DELAY = 180; // Match CSS animation duration (150ms) + buffer
 
 const getTodayDateString = () => getTodayDateKey();
 
-const WEIGHT_ENTRY_COPY = {
+const WEIGHT_ENTRY_COPY: MetricEntryCopy = {
   invalidDateError: 'Select a valid date.',
   invalidValueError: 'Select a valid weight.',
   editConflictError:
@@ -251,7 +277,7 @@ const WEIGHT_ENTRY_COPY = {
   overwriteTone: 'default',
 };
 
-const BODY_FAT_ENTRY_COPY = {
+const BODY_FAT_ENTRY_COPY: MetricEntryCopy = {
   invalidDateError: 'Select a valid date.',
   invalidValueError: 'Select a valid body fat percentage.',
   editConflictError:
@@ -452,7 +478,7 @@ export const EnergyMapCalculator = () => {
   const trackerIndex = screenOrder.indexOf(SCREEN_KEYS.TRACKER);
   const activityIndex = screenOrder.indexOf(SCREEN_KEYS.ACTIVITY);
 
-  const viewportRef = useRef(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
   const {
     currentScreen,
     visibleScreen,
@@ -475,7 +501,7 @@ export const EnergyMapCalculator = () => {
   }, [hasSeenSwipeHint, isSwiping, markSwipeHintSeen]);
 
   const handleTabSelect = useCallback(
-    (index) => {
+    (index: number) => {
       if (!hasSeenSwipeHint) {
         markSwipeHintSeen();
       }
@@ -491,14 +517,21 @@ export const EnergyMapCalculator = () => {
   const todaySnapshot = userData.dailySnapshots?.[todayDateKey] ?? null;
 
   const selectedGoal = userData.selectedGoal ?? 'maintenance';
-  const [tempSelectedGoal, setTempSelectedGoal] = useState('maintenance');
-  const [goalSwitchUndo, setGoalSwitchUndo] = useState(null);
+  const [tempSelectedGoal, setTempSelectedGoal] =
+    useState<GoalKey>('maintenance');
+  const [goalSwitchUndo, setGoalSwitchUndo] = useState<GoalSwitchUndo | null>(
+    null
+  );
   const goalSwitchUndoSeqRef = useRef(0);
   const [tempTimePickerValue, setTempTimePickerValue] = useState('12:00');
-  const [timePickerTarget, setTimePickerTarget] = useState(null);
+  const [timePickerTarget, setTimePickerTarget] = useState<string | null>(null);
   const [timePickerTitle, setTimePickerTitle] = useState('Select Time');
-  const notificationTimePickerCallbackRef = useRef(null);
-  const [activityEditorDay, setActivityEditorDay] = useState(null);
+  const notificationTimePickerCallbackRef = useRef<
+    TimePickerRequest['onSave'] | null
+  >(null);
+  const [activityEditorDay, setActivityEditorDay] = useState<DayType | null>(
+    null
+  );
   const [dailyNeatOverrideVersion, setDailyNeatOverrideVersion] = useState(0);
   const [customActivityPercent, setCustomActivityPercent] = useState(
     Math.round(DEFAULT_ACTIVITY_MULTIPLIERS.training * 100)
@@ -508,11 +541,13 @@ export const EnergyMapCalculator = () => {
   );
   const [durationPickerTitle, setDurationPickerTitle] =
     useState('Training Duration');
-  const durationPickerOnSaveRef = useRef(null);
+  const durationPickerOnSaveRef = useRef<((duration: number) => void) | null>(
+    null
+  );
 
   // Phase-related state
-  const [selectedPhaseId, setSelectedPhaseId] = useState(null);
-  const [activeActivityHub, setActiveActivityHub] = useState(null);
+  const [selectedPhaseId, setSelectedPhaseId] = useState<EntityId | null>(null);
+  const [activeActivityHub, setActiveActivityHub] = useState<ActivityHub>(null);
 
   const selectedPhase = useMemo(
     () =>
@@ -529,7 +564,8 @@ export const EnergyMapCalculator = () => {
   const [calendarYear, setCalendarYear] = useState(new Date().getFullYear());
 
   // Day Ledger state (daily snapshot browser; picked calendar day)
-  const [dayLedgerSelectedDate, setDayLedgerSelectedDate] = useState(null);
+  const [dayLedgerSelectedDate, setDayLedgerSelectedDate] =
+    useState<DateKey | null>(null);
 
   // Food entry state
   const [foodMealType, setFoodMealType] = useState('');
@@ -549,8 +585,11 @@ export const EnergyMapCalculator = () => {
   const [confirmActionTitle, setConfirmActionTitle] = useState('');
   const [confirmActionDescription, setConfirmActionDescription] = useState('');
   const [confirmActionLabel, setConfirmActionLabel] = useState('Confirm');
-  const [confirmActionTone, setConfirmActionTone] = useState('danger');
-  const [confirmActionCallback, setConfirmActionCallback] = useState(null);
+  const [confirmActionTone, setConfirmActionTone] =
+    useState<ConfirmActionRequest['tone']>('danger');
+  const [confirmActionCallback, setConfirmActionCallback] = useState<
+    (() => void) | null
+  >(null);
   const confirmActionModal = useAnimatedModal();
 
   const handleConfirmAction = useCallback(() => {
@@ -574,7 +613,7 @@ export const EnergyMapCalculator = () => {
       label = 'Confirm',
       tone = 'default',
       onConfirm,
-    }) => {
+    }: Parameters<RequestConfirmAction>[0]) => {
       setConfirmActionTitle(title);
       setConfirmActionDescription(description);
       setConfirmActionLabel(label);
@@ -656,9 +695,10 @@ export const EnergyMapCalculator = () => {
   const templatePickerModal = useAnimatedModal();
   const dailyLogModal = useAnimatedModal();
   const calendarModal = useAnimatedModal();
-  const [calendarModalMode, setCalendarModalMode] = useState('tracker');
+  const [calendarModalMode, setCalendarModalMode] =
+    useState<NonNullable<CalendarProps['mode']>>('tracker');
   const [measurementHistoryMetric, setMeasurementHistoryMetric] =
-    useState('weight');
+    useState<MeasurementMetric>('weight');
   const { open: openCalendarModal } = calendarModal;
   const openTrackerCalendar = useCallback(() => {
     setCalendarModalMode('tracker');
@@ -687,7 +727,7 @@ export const EnergyMapCalculator = () => {
     openCalendarModal();
   }, [openCalendarModal]);
   const openMeasurementHistory = useCallback(
-    (metric) => {
+    (metric: MeasurementMetric) => {
       const storeState = useEnergyMapStore.getState();
       const entriesForMetric =
         metric === 'bodyFat'
@@ -734,7 +774,7 @@ export const EnergyMapCalculator = () => {
   const calorieStatsTrackerModal = useAnimatedModal();
   const dayLedgerModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
   const activityDayModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
-  const [activityDayDate, setActivityDayDate] = useState(null);
+  const [activityDayDate, setActivityDayDate] = useState<DateKey | null>(null);
   const foodEntryModal = useAnimatedModal();
   const foodNutrientPickerModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
   const mealTypePickerModal = useAnimatedModal();
@@ -763,14 +803,18 @@ export const EnergyMapCalculator = () => {
   // Transient, parent-owned analysis context. It pins Rolling Energy Balance to
   // the Smart signal's exact 28-calendar-day source range; it never changes any
   // calculation, only which days the ledger is viewing.
-  const [energyAnalysisContext, setEnergyAnalysisContext] = useState(null);
+  const [energyAnalysisContext, setEnergyAnalysisContext] =
+    useState<AnalysisContext>(null);
 
   const dismissEnergyAnalysisContext = useCallback(() => {
     setEnergyAnalysisContext(null);
   }, []);
 
   const handleOpenRollingBalanceFromThermogenesis = useCallback(
-    (smartDetails) => {
+    (smartDetails?: {
+      windowStart?: string | null;
+      windowEnd?: string | null;
+    }) => {
       const rangeStart = normalizeDateKey(smartDetails?.windowStart);
       const rangeEnd = normalizeDateKey(smartDetails?.windowEnd);
       if (rangeStart && rangeEnd && rangeStart <= rangeEnd) {
@@ -793,13 +837,13 @@ export const EnergyMapCalculator = () => {
 
   // --- Day Ledger (daily snapshot browser) ---
   // Toggle contract: same date again clears the selection (null).
-  const handleDayLedgerSelectDay = useCallback((dateKey) => {
+  const handleDayLedgerSelectDay = useCallback((dateKey: unknown) => {
     setDayLedgerSelectedDate(normalizeDateKey(dateKey));
   }, []);
 
   // The detail modal opens ONLY from the tappable preview panel.
   const handleOpenDayLedgerDetail = useCallback(
-    (dateKey) => {
+    (dateKey: unknown) => {
       const normalized = normalizeDateKey(dateKey);
       if (!normalized) {
         return;
@@ -837,7 +881,7 @@ export const EnergyMapCalculator = () => {
   }, [calendarModal.isClosing, calendarModal.isOpen, dayLedgerModal.isClosing]);
 
   const handleOpenActivityDay = useCallback(
-    (dateKey) => {
+    (dateKey: unknown) => {
       const normalized = normalizeDateKey(dateKey);
       if (!normalized) {
         return;
@@ -1157,7 +1201,7 @@ export const EnergyMapCalculator = () => {
       return undefined;
     }
 
-    let appStateListener = null;
+    let appStateListener: PluginListenerHandle | null = null;
 
     const setup = async () => {
       appStateListener = await App.addListener(
@@ -1260,7 +1304,7 @@ export const EnergyMapCalculator = () => {
   });
 
   const openSessionTimePicker = useCallback(
-    (target, initialValue) => {
+    (target: string, initialValue: unknown) => {
       setTempTimePickerValue(normalizeTimeOfDay(initialValue, '12:00'));
       setTimePickerTarget(target);
       timePickerModal.open();
@@ -1269,7 +1313,11 @@ export const EnergyMapCalculator = () => {
   );
 
   const openDurationPicker = useCallback(
-    (initialValue, onConfirm, title = 'Training Duration') => {
+    (
+      initialValue: number,
+      onConfirm: (duration: number) => void,
+      title: string | null = 'Training Duration'
+    ) => {
       const sanitizedInitial = Number.isFinite(initialValue) ? initialValue : 0;
       setDurationPickerValue(sanitizedInitial);
       setDurationPickerTitle(title ?? 'Training Duration');
@@ -1455,7 +1503,7 @@ export const EnergyMapCalculator = () => {
   });
 
   const handleNavigateToTrackerDate = useCallback(
-    (targetDate) => {
+    (targetDate: DateKey) => {
       setTrackerSelectedDate(targetDate);
       goToScreen(trackerIndex);
     },
@@ -1486,7 +1534,7 @@ export const EnergyMapCalculator = () => {
   ]);
 
   const weightMarkedDates = useMemo(() => {
-    const map = new Map();
+    const map = new Map<string, string>();
     weightEntries.forEach((entry) => {
       if (entry?.date && Number.isFinite(Number(entry.weight))) {
         map.set(entry.date, units.bodyWeight.format(entry.weight));
@@ -1496,7 +1544,7 @@ export const EnergyMapCalculator = () => {
   }, [units.bodyWeight, weightEntries]);
 
   const bodyFatMarkedDates = useMemo(() => {
-    const map = new Map();
+    const map = new Map<string, string>();
     bodyFatEntries.forEach((entry) => {
       if (entry?.date && Number.isFinite(Number(entry.bodyFat))) {
         map.set(entry.date, `${formatBodyFat(entry.bodyFat)}%`);
@@ -1506,7 +1554,7 @@ export const EnergyMapCalculator = () => {
   }, [bodyFatEntries]);
 
   const heartRateMarkedDates = useMemo(() => {
-    const map = new Map();
+    const map = new Map<string, string>();
     (userData.heartRateEntries ?? []).forEach((entry) => {
       if (entry?.date && entry.restingHr != null) {
         map.set(entry.date, `${Math.round(entry.restingHr)} bpm`);
@@ -1516,7 +1564,7 @@ export const EnergyMapCalculator = () => {
   }, [userData.heartRateEntries]);
 
   const handleAddCustomTrainingType = useCallback(
-    ({ name, calories }) => {
+    ({ name, calories }: { name: string; calories: number }) => {
       const fallbackLabel = 'Custom Training';
       const sanitizedLabel = String(name ?? '').trim() || fallbackLabel;
       const numericCalories = Number(calories);
@@ -1536,7 +1584,7 @@ export const EnergyMapCalculator = () => {
   );
 
   const handleDeleteCustomTrainingType = useCallback(
-    (typeKey) => {
+    (typeKey: string) => {
       removeTrainingType(typeKey);
     },
     [removeTrainingType]
@@ -1544,7 +1592,7 @@ export const EnergyMapCalculator = () => {
 
   const openGoalSheet = goalModal.open;
   const openGoalModal = useCallback(
-    (initialGoalKey) => {
+    (initialGoalKey?: unknown) => {
       if (isGoalLockedByActivePhase) {
         return;
       }
@@ -1559,7 +1607,7 @@ export const EnergyMapCalculator = () => {
   );
 
   const openDailyActivityEditor = useCallback(
-    (dayType) => {
+    (dayType: DayType) => {
       setActivityEditorDay(dayType);
       dailyActivityEditorModal.open();
     },
@@ -1576,7 +1624,7 @@ export const EnergyMapCalculator = () => {
   }, [dailyActivityCustomModal.isOpen, dailyActivityEditorModal]);
 
   const handleDailyActivityPresetSelect = useCallback(
-    (dayType, presetKey, multiplier) => {
+    (dayType: DayType, presetKey: string, multiplier?: number) => {
       const nextPresets = {
         ...(userData.activityPresets ?? {
           training: 'default',
@@ -1619,7 +1667,7 @@ export const EnergyMapCalculator = () => {
   );
 
   const handleDailyActivityCustomSelect = useCallback(
-    (dayType, alreadySelected) => {
+    (dayType: DayType, alreadySelected: boolean) => {
       const existingCustom = userData.customActivityMultipliers?.[dayType];
       const fallback =
         userData.activityMultipliers?.[dayType] ??
@@ -1646,7 +1694,7 @@ export const EnergyMapCalculator = () => {
   }, [dailyActivityCustomModal]);
 
   const handleCustomActivitySave = useCallback(
-    (percentValue) => {
+    (percentValue: number) => {
       if (!activityEditorDay) {
         dailyActivityCustomModal.requestClose();
         return;
@@ -1703,7 +1751,15 @@ export const EnergyMapCalculator = () => {
   }, [dailyNeatOverrideModal]);
 
   const handleDailyNeatOverrideApply = useCallback(
-    ({ multiplier, presetKey, label }) => {
+    ({
+      multiplier,
+      presetKey,
+      label,
+    }: {
+      multiplier: number;
+      presetKey: string;
+      label: string;
+    }) => {
       if (!Number.isFinite(Number(multiplier))) {
         return;
       }
@@ -1733,7 +1789,9 @@ export const EnergyMapCalculator = () => {
     []
   );
 
-  const saveManualRestingHeartRate = useCallback((dateKey, bpmOrNull) => {
+  const saveManualRestingHeartRate = useCallback<
+    EnergyMapActions['setManualRestingHeartRate']
+  >((dateKey, bpmOrNull) => {
     useEnergyMapStore.getState().setManualRestingHeartRate(dateKey, bpmOrNull);
   }, []);
 
@@ -1753,13 +1811,17 @@ export const EnergyMapCalculator = () => {
   });
 
   const handleEditMeasurementFromCalendar = useCallback(
-    (entryOrDate) => {
+    (
+      entryOrDate: Parameters<
+        NonNullable<CalendarProps['onEditMeasurement']>
+      >[0]
+    ) => {
       if (measurementHistoryMetric === 'bodyFat') {
-        bodyFatEntry.openEdit(entryOrDate);
+        bodyFatEntry.openEdit(entryOrDate as BodyFatEntry);
       } else if (measurementHistoryMetric === 'heartRate') {
-        editRestingHeartRateEntry(entryOrDate);
+        editRestingHeartRateEntry(entryOrDate as string);
       } else {
-        weightEntry.openEdit(entryOrDate);
+        weightEntry.openEdit(entryOrDate as WeightEntry);
       }
     },
     [
@@ -1771,7 +1833,7 @@ export const EnergyMapCalculator = () => {
   );
 
   const handleAddMeasurementFromCalendar = useCallback(
-    (dateKey) => {
+    (dateKey: string) => {
       if (measurementHistoryMetric === 'bodyFat') {
         bodyFatEntry.openAdd(dateKey);
       } else if (measurementHistoryMetric === 'heartRate') {
@@ -2014,7 +2076,7 @@ export const EnergyMapCalculator = () => {
     }
     setSelectedGoal(
       goalSwitchUndo.previousGoal,
-      goalSwitchUndo.previousGoalChangedAt
+      goalSwitchUndo.previousGoalChangedAt!
     );
     setGoalSwitchUndo(null);
   }, [goalSwitchUndo, isGoalLockedByActivePhase, setSelectedGoal]);
@@ -2034,7 +2096,7 @@ export const EnergyMapCalculator = () => {
       : null;
 
   const handleTimePickerSave = useCallback(
-    (value) => {
+    (value: string) => {
       const normalizedValue = normalizeTimeOfDay(value, '12:00');
       setTempTimePickerValue(normalizedValue);
 
@@ -2075,7 +2137,7 @@ export const EnergyMapCalculator = () => {
   }, [timePickerModal]);
 
   const openNotificationTimePicker = useCallback(
-    ({ title, value, onSave } = {}) => {
+    ({ title, value, onSave }: Partial<TimePickerRequest> = {}) => {
       setTempTimePickerValue(normalizeTimeOfDay(value, '09:00'));
       setTimePickerTitle(title || 'Select Time');
       notificationTimePickerCallbackRef.current =
@@ -2092,7 +2154,7 @@ export const EnergyMapCalculator = () => {
   }, [durationPickerModal]);
 
   const handleDurationPickerSave = useCallback(
-    (nextDuration) => {
+    (nextDuration: number) => {
       if (typeof durationPickerOnSaveRef.current === 'function') {
         durationPickerOnSaveRef.current(nextDuration);
       }
@@ -2102,7 +2164,7 @@ export const EnergyMapCalculator = () => {
     [durationPickerModal]
   );
 
-  const handlePhaseClick = useCallback((phase) => {
+  const handlePhaseClick = useCallback((phase: { id: EntityId } | null) => {
     setSelectedPhaseId(phase?.id ?? null);
   }, []);
 
@@ -2143,7 +2205,7 @@ export const EnergyMapCalculator = () => {
   }, [goToScreen, logbookIndex]);
 
   const openActivityHubFromHome = useCallback(
-    (hub) => {
+    (hub: string) => {
       setActiveActivityHub(
         hub === 'steps' || hub === 'workout' || hub === 'cardio' ? hub : null
       );
@@ -2195,7 +2257,7 @@ export const EnergyMapCalculator = () => {
 
   // Notification tap deep-link router (Layer 1 local + Layer 2 remote push).
   const handleNotificationAction = useCallback(
-    (extra) => {
+    (extra?: NotificationExtra) => {
       const route = extra?.route;
       if (!route) {
         return;
@@ -2203,13 +2265,13 @@ export const EnergyMapCalculator = () => {
 
       switch (route) {
         case NOTIFICATION_ROUTES.OPEN_WEIGHT_ENTRY:
-          weightEntry.openAdd(extra.dateKey);
+          weightEntry.openAdd(extra.dateKey as DateKey);
           break;
         case NOTIFICATION_ROUTES.OPEN_BODY_FAT_ENTRY:
-          bodyFatEntry.openAdd(extra.dateKey);
+          bodyFatEntry.openAdd(extra.dateKey as DateKey);
           break;
         case NOTIFICATION_ROUTES.OPEN_FOOD_SEARCH:
-          openFoodSearchForMeal(extra.mealType || 'lunch');
+          openFoodSearchForMeal((extra.mealType as string) || 'lunch');
           break;
         case NOTIFICATION_ROUTES.OPEN_DAY_LEDGER:
           handleOpenDayLedgerDetail(extra.dateKey || getTodayDateKey());
@@ -2276,7 +2338,7 @@ export const EnergyMapCalculator = () => {
     todayCalorieTarget: selectedCalorieTargetData.targetCalories,
   });
 
-  const handleSelectTrackerDate = useCallback((nextDate) => {
+  const handleSelectTrackerDate = useCallback((nextDate: DateKey) => {
     const todayKey = getTodayDateString();
     if (!nextDate || nextDate > todayKey) {
       return;
@@ -2288,7 +2350,7 @@ export const EnergyMapCalculator = () => {
   // Phase insights modal removed
 
   const handleExportPhase = useCallback(
-    (format = 'csv') => {
+    (format: 'csv' | 'json' = 'csv') => {
       if (!selectedPhase) return;
 
       const heartRateEntries = userData.heartRateEntries ?? [];
@@ -2377,7 +2439,18 @@ export const EnergyMapCalculator = () => {
   // result goes back through `onResult` because the confirm modal itself closes
   // as soon as the callback is invoked.
   const handleImportData = useCallback(
-    ({ data, sessionDetails, summary }, onResult) => {
+    (
+      {
+        data,
+        sessionDetails,
+        summary,
+      }: {
+        data: ImportArgs[0];
+        sessionDetails: ImportArgs[1];
+        summary: FullExportSummary;
+      },
+      onResult?: (applied: boolean) => void
+    ) => {
       setConfirmActionTitle('Replace all your data?');
       setConfirmActionDescription(
         `This replaces everything in the app with the contents of this file (${describeFullExportSummary(summary)}). Your current data on this device will be lost, so export it first if you want to keep a copy.`
@@ -2530,7 +2603,7 @@ export const EnergyMapCalculator = () => {
 
   const selectedDateMealTypeItemCounts = useMemo(() => {
     const dateData = nutritionData?.[trackerSelectedDate] || {};
-    const counts = {};
+    const counts: Record<string, number> = {};
     for (const mealTypeId of MEAL_TYPE_ORDER) {
       counts[mealTypeId] = Array.isArray(dateData[mealTypeId])
         ? dateData[mealTypeId].length
@@ -2559,7 +2632,7 @@ export const EnergyMapCalculator = () => {
   }
 
   // One entry per screen; the carousel renders them in the user's order.
-  const screenContent = {
+  const screenContent: Record<ScreenKey, JSX.Element> = {
     [SCREEN_KEYS.LOGBOOK]: (
       <LogbookScreen
         phases={phases}
@@ -3226,14 +3299,14 @@ export const EnergyMapCalculator = () => {
             devActions={
               DEV_TOOLS_ENABLED
                 ? {
-                    goToScreen: (screenKey) => {
+                    goToScreen: (screenKey: ScreenKey) => {
                       const targetIndex = screenOrder.indexOf(screenKey);
                       if (targetIndex < 0) return;
                       setSettingsPage(SETTINGS_HOME_PAGE);
                       settingsModal.requestClose();
                       goToScreen(targetIndex);
                     },
-                    setSelectedDate: (dateKey) => {
+                    setSelectedDate: (dateKey: unknown) => {
                       const normalized = normalizeDateKey(dateKey);
                       if (!normalized) return;
                       setSettingsPage(SETTINGS_HOME_PAGE);
@@ -3815,7 +3888,9 @@ export const EnergyMapCalculator = () => {
             cachedFoods={cachedFoods}
             onUpdateCachedFoods={updateCachedFoods}
             customFoods={customFoods}
-            onAddCustomFood={handleAddCustomFood}
+            onAddCustomFood={
+              handleAddCustomFood as FoodSearchProps['onAddCustomFood']
+            }
             onSaveRecipe={handleSaveRecipe}
             onSaveAsFavourite={handleCreateFoodFavourite}
             selectedMealType={foodMealType}

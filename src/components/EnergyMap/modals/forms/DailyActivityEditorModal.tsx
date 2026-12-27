@@ -13,7 +13,8 @@ import type { DayType } from '../../../../types/primitives.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 
 interface DailyActivityEditorModalProps extends ModalBaseProps {
-  dayType: DayType;
+  /** `null` until a day type is opened; nothing is shown without one. */
+  dayType: DayType | null;
   currentPreset?: string;
   currentMultiplier?: number;
   onSelectPreset: (

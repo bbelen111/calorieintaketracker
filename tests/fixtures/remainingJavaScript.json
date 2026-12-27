@@ -1,6 +1,4 @@
 [
-  "src/App.jsx",
-  "src/components/EnergyMap/EnergyMapCalculator.jsx",
   "src/dev/DeveloperSettingsSection.jsx",
   "src/dev/clock.js",
   "src/dev/dataGenerator.js",
@@ -24,6 +22,5 @@
   "src/dev/runtime.js",
   "src/dev/scenarios.js",
   "src/dev/storageTools.js",
-  "src/dev/ui.jsx",
-  "src/main.jsx"
+  "src/dev/ui.jsx"
 ]

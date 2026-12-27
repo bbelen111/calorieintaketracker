@@ -26,7 +26,8 @@ interface TrackerEntryModalProps<PickerProps extends object> {
   isDateLocked?: boolean;
   dateMax?: string;
   dateNote?: ReactNode;
-  markedDates?: Set<string> | null;
+  /** Days that already have an entry; a Map also gives each one a label. */
+  markedDates?: Set<string> | Map<string, string> | null;
   markedLegendLabel?: string;
   error?: string | null;
   canDelete?: boolean;

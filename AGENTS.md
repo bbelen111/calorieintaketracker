@@ -14,7 +14,7 @@ React 18 + Vite 8 single-page app for fitness calorie tracking, wrapped by Capac
 
 ## Core Architecture & Store Invariants
 
-- **Orchestrator:** `src/components/EnergyMap/EnergyMapCalculator.jsx` owns top-level modal state, drafts, and navigation. Heavy modals are `React.lazy(...)` gated by `isOpen || isClosing` inside `Suspense`.
+- **Orchestrator:** `src/components/EnergyMap/EnergyMapCalculator.tsx` owns top-level modal state, drafts, and navigation. Heavy modals are `React.lazy(...)` gated by `isOpen || isClosing` inside `Suspense`.
 - **Zustand:** Use selective selectors with `shallow` (or single-value selectors) — never spread the store. Mutate only through `updateUserData` → `deriveState()` (keep WeakMap hot-path caches and no-op short-circuits). Never duplicate derived math.
 - **Persistence:** Profile/settings in `@capacitor/preferences` (`energyMapData_profile`); sharded timeline history in Dexie only (no Preferences fallback or dual-write toggles). Keep the 1s debounce (`SAVE_DEBOUNCE_MS = 1000`) and async try/catch in `setupEnergyMapStore()`. Both scopes are identity-diffed — replace immutably, never mutate in place.
 - **Phases & snapshots:** `phaseLogV2` is canonical (`phases`/`activePhaseId` are derived views). Active phase goal type IS `selectedGoal` and locks goal edits (`isGoalLockedByActivePhase`). Goal sizes live only in `constants/goals/goalDefinitions.ts`. `userData.dailySnapshots` is derived cache — mutate only via `upsertDailySnapshot(dateKey, options?)`.
@@ -29,7 +29,7 @@ React 18 + Vite 8 single-page app for fitness calorie tracking, wrapped by Capac
 - **Scale & motion:** Drive scale via `--font-scale`/`--density` (`constants/appearance/uiScale.ts`); register new `text-[Npx]`/`text-[Nrem]` classes in `src/index.css`'s override block (`tests/constants/uiScale.test.js`). Read motion only via `prefersReducedMotion()` / `useReducedMotionPreference()` / `resolveScrollBehavior()` (never direct `matchMedia` or framer's `useReducedMotion`).
 - **Units:** Store/compute metric (`kg`, `cm`, `km`, `g`, `kcal`). Format only via `useUnits()` / `utils/units/unitFormatter.ts`; no hardcoded unit literals in `src/components` or `src/utils` (`tests/utils/unitLiterals.test.js`).
 - **Dates & platform:** Use `utils/data/dateKeys.ts` (`getTodayDateKey`, `formatDateKeyLocal`, `formatDateKeyUtc`, `getWindowDateKeys`) — never `toISOString().split('T')[0]`. Gate platform checks via `utils/platform.ts` — never raw `Capacitor.getPlatform()`.
-- **TypeScript:** All of `constants/`, `utils/`, `hooks/`, `services/`, `store/` and `types/` is strict `.ts`, and shared components and all modals are `.tsx`; the screens, `EnergyMapCalculator.jsx` and `src/dev` are still unchecked `.js`/`.jsx` and are being converted. Write new `src` files as `.ts`/`.tsx` (`tests/scripts/remainingJavaScript.test.js` fails otherwise). No `any`, no `@ts-*` suppressions, no enums/namespaces; `import type` for types. See `docs/agents/architecture-and-store.md`.
+- **TypeScript:** All of `constants/`, `utils/`, `hooks/`, `services/`, `store/` and `types/` is strict `.ts`, and every component is `.tsx`; only `src/dev` and the specs are still unchecked `.js`/`.jsx` and are being converted. Write new `src` files as `.ts`/`.tsx` (`tests/scripts/remainingJavaScript.test.js` fails otherwise). No `any`, no `@ts-*` suppressions, no enums/namespaces; `import type` for types. See `docs/agents/architecture-and-store.md`.
 - **Energy balance & `hasLoggedFood`:** Persisted snapshots (`deficit`), `goalTarget`, `goalDailyBalanceTarget`, `rollingEnergyBalance.ts`, and `dayLedgerPresentation.ts` keep **positive = deficit**. UI renders **surplus = `+`, deficit = `-`** at the display boundary. Gate balance/verdict/Rolling/Smart-AT consumers on `hasLoggedFood(snapshot)` (`intake > 0`).
 - **ESM & lint:** Relative imports carry the file's real extension — `.ts` for TypeScript modules, `.js` otherwise (Node does not map one to the other). Do not add new `react-hooks/set-state-in-effect` or `react-hooks/preserve-manual-memoization` violations.
 
@@ -66,7 +66,7 @@ npm run version:bump -- <patch|minor|major|X.Y.Z> # Sync app version (--dry-run,
 ## Top-Level Directory Map
 
 ```text
-src/components/EnergyMap/  # EnergyMapCalculator.jsx + common/, modals/, screens/
+src/components/EnergyMap/  # EnergyMapCalculator.tsx + common/, modals/, screens/
 src/constants/             # Canonical domain tables & foodDatabase.sqlite
 src/hooks/                 # Lifecycle, carousel, health sync, keyboard, units, food browse
 src/types/                 # Shared TypeScript types (UserData, snapshots, sessions, DateKey, DeficitKcal)

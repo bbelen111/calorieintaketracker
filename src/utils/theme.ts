@@ -138,7 +138,7 @@ export const resolveTheme = (theme: string): string => {
  * platform-agnostic `overlay: false` produced a flat opaque bar (killing the
  * vignette), zeroed `--sat`, and shifted the whole layout down mid-launch
  * because iOS boots with `overlaysWebView: true` and only flipped it once
- * `App.jsx` had hydrated. `setBackgroundColor` is skipped on iOS: it only ever
+ * `App.tsx` had hydrated. `setBackgroundColor` is skipped on iOS: it only ever
  * tinted that plugin-owned background view.
  */
 const applyStatusBarTheme = async (

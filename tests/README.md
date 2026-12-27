@@ -33,7 +33,7 @@ still omits all of:
 
 - `src/components/**` (screens, 76 modal components + 6 sections + 8 panels, `common/` chrome)
 - most of `src/hooks/**`
-- `src/App.jsx`, `src/main.jsx`
+- `src/App.tsx`, `src/main.tsx`
 - the UI-tier specs and harness themselves (`src/**/*.spec.{js,jsx}`, `src/tests/**`) — this tier does not run them
 
 So the reported 85% describes the pure-logic slice of the codebase. Treat "absent from the

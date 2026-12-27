@@ -157,7 +157,7 @@ export default defineConfig(({ mode }) => {
               // ("web: () => import('./web')"). It is only reachable through the
               // lazy Food Search chunk and never runs on native — keep it OUT
               // of the boot-critical capacitor chunk (pulled in at launch via
-              // the static @capacitor/keyboard import in main.jsx) so rolldown
+              // the static @capacitor/keyboard import in main.tsx) so rolldown
               // preserves its own async chunk. Check this BEFORE the generic
               // @capacitor rule below.
               // html5-qrcode is the barcode scanner's WEB-only decode engine
