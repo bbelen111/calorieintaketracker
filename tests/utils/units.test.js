@@ -14,7 +14,7 @@ import {
   kgToStoneParts,
   roundTo,
 } from '../../src/utils/units/unitFormatter.ts';
-import { formatOne } from '../../src/utils/formatting/format.js';
+import { formatOne } from '../../src/utils/formatting/format.ts';
 import {
   clampWeight,
   formatSignedDelta,

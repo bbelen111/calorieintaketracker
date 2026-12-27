@@ -13,7 +13,7 @@ import {
   PROJECTION_WEEKS,
   selectPhaseLedgerInput,
   shortenVerdict,
-} from '../../src/utils/calculations/goalPlanCard.js';
+} from '../../src/utils/calculations/goalPlanCard.ts';
 import { createUnitFormatter } from '../../src/utils/units/unitFormatter.ts';
 
 const TODAY = '2026-11-26';

@@ -356,7 +356,7 @@ const SETTINGS_PAGES_WITH_DEV = DEV_TOOLS_COMPILED
 const defaultPresetKeys = { training: 'default', rest: 'default' };
 
 // Icons for the display-scale rows. Presentation only - the options themselves
-// (keys, labels, multipliers) live in constants/appearance/uiScale.js.
+// (keys, labels, multipliers) live in constants/appearance/uiScale.ts.
 //  - Text size: the same glyph drawn progressively larger (px, so it does not move
 //    with the setting it illustrates).
 //  - Density: a stack of rows - more, tighter rows = more compact.

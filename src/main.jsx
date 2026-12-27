@@ -2,9 +2,9 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { Keyboard } from '@capacitor/keyboard';
 import App from './App.jsx';
-import { isAndroid, isIOS } from './utils/platform.js';
-import { resolveMotionMode } from './constants/appearance/motion.js';
-import { setMotionMode } from './utils/visuals/motionPreference.js';
+import { isAndroid, isIOS } from './utils/platform.ts';
+import { resolveMotionMode } from './constants/appearance/motion.ts';
+import { setMotionMode } from './utils/visuals/motionPreference.ts';
 import './index.css';
 
 // Publish a motion mode BEFORE React renders: index.css keys its reduced/off rules
@@ -57,7 +57,7 @@ if (isIOS()) {
 }
 
 // `resize: "none"` (iOS) means the keyboard OVERLAYS a full-height WebView, so
-// nothing resizes for it there: `hooks/useKeyboardVisible.js` publishes
+// nothing resizes for it there: `hooks/useKeyboardVisible.ts` publishes
 // `--keyboard-inset` and `.keyboard-bottom-inset` / `ModalShell` use it to lift
 // bottom chrome and the modal centering band clear of the keyboard. Android
 // needs none of that — its `android:windowSoftInputMode="adjustResize"`

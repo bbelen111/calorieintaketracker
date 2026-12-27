@@ -8,7 +8,7 @@ import {
   formatFoodTitleCase,
   normalizeFoodSpelling,
   stripQuantityForLookup,
-} from '../../src/utils/food/aiEntryNormalization.js';
+} from '../../src/utils/food/aiEntryNormalization.ts';
 
 test('formatFoodTitleCase capitalizes food names cleanly while keeping minor connectors and acronyms', () => {
   assert.equal(formatFoodTitleCase('pepperoni pizza'), 'Pepperoni Pizza');

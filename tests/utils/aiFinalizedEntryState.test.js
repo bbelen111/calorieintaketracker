@@ -6,7 +6,7 @@ import {
   getFallbackReasonChipLabel,
   getFinalizedSourceBadge,
   getLookupStatusChipLabel,
-} from '../../src/utils/food/aiFinalizedEntryState.js';
+} from '../../src/utils/food/aiFinalizedEntryState.ts';
 
 test('getFinalizedSourceBadge returns calm primary badge labels for known sources', () => {
   assert.deepEqual(getFinalizedSourceBadge('local'), {

@@ -70,7 +70,7 @@ export const ScreenTabs = ({ tabs, activeScreen, onSelect, loop = true }) => {
   // The bar (and its descendants: the ring copies + the icon buttons' colour
   // transitions) reads the live drag variables. They are written onto this
   // element instead of `:root` so a drag frame only invalidates the bar's own
-  // subtree — see utils/visuals/carouselDragVars.js.
+  // subtree — see utils/visuals/carouselDragVars.ts.
   const dragVarSinkRef = useCarouselDragVarSink();
   const tabSharePercent = 100 / tabs.length;
 

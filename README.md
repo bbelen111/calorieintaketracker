@@ -11,7 +11,7 @@
 
 It ships as a single **React + Vite** bundle wrapped by **Capacitor** into native apps, with on-device persistence (Dexie/IndexedDB + Capacitor Preferences), a `sql.js`-queried SQLite food catalog, and Supabase / OpenFoodFacts / OpenRouter behind the online features.
 
-> **📦 Distribution:** iOS and Android only — download the latest signed Android APK from [GitHub Releases](https://github.com/bbelen111/calorieintaketracker/releases/latest). There is **no hosted web app** — the only Vercel deployment is **API-only** (`/api/*`; every other path returns `404`). The only way to run this in a desktop browser is the local dev server (`npm run dev` → `localhost:5173`), which is a development/QA convenience rather than a supported target. The web code branches (`services/fileShare.js`, `utils/platform.js`) are kept for development but are never deployed — see [Vercel Deployment (API-only)](#vercel-deployment-api-only).
+> **📦 Distribution:** iOS and Android only — download the latest signed Android APK from [GitHub Releases](https://github.com/bbelen111/calorieintaketracker/releases/latest). There is **no hosted web app** — the only Vercel deployment is **API-only** (`/api/*`; every other path returns `404`). The only way to run this in a desktop browser is the local dev server (`npm run dev` → `localhost:5173`), which is a development/QA convenience rather than a supported target. The web code branches (`services/fileShare.ts`, `utils/platform.ts`) are kept for development but are never deployed — see [Vercel Deployment (API-only)](#vercel-deployment-api-only).
 
 ## 📸 Screenshots
 
@@ -197,7 +197,7 @@ $$
 **Key Capacitor Plugins:**
 - `@capacitor/preferences`, `@capacitor/app`, `@capacitor/status-bar`, `@capacitor/keyboard`, `@capacitor/barcode-scanner`, `@capgo/capacitor-health`, `@capgo/capacitor-navigation-bar`, `@capacitor/filesystem`, `@capacitor/share`, `@capacitor-community/bluetooth-le`, `@capacitor-community/keep-awake`, `@capacitor/local-notifications`, `@capacitor/push-notifications`
 
-**Both native platforms are supported:** Android (Health Connect + nav-bar theming + hardware back button) and iOS (HealthKit + native share sheet). Platform-divergent behaviour is resolved centrally through `src/utils/platform.js` — see [Platform Awareness](#-platform-awareness).
+**Both native platforms are supported:** Android (Health Connect + nav-bar theming + hardware back button) and iOS (HealthKit + native share sheet). Platform-divergent behaviour is resolved centrally through `src/utils/platform.ts` — see [Platform Awareness](#-platform-awareness).
 
 ## 🏗 Architecture
 
@@ -288,16 +288,16 @@ src/
 ├─ utils/
 │   ├─ calculations/               # Core calorie formulas and related helpers
 │   │   ├─ calculations.ts         # BMR, TDEE, cardio, training, TEF, AT, EPOC
-│   │   ├─ calorieTargetPresentation.js # Shared calorie-target grouping & formatting
+│   │   ├─ calorieTargetPresentation.ts # Shared calorie-target grouping & formatting
 │   │   ├─ adaptiveThermogenesis.ts
 │   │   ├─ dailySnapshots.ts       # Derived snapshot builder, equality helpers + hasLoggedFood guard
-│   │   ├─ dayLedgerPresentation.js # Daily Ledger display models (read-only snapshot projections)
+│   │   ├─ dayLedgerPresentation.ts # Daily Ledger display models (read-only snapshot projections)
 │   │   ├─ epoc.ts
 │   │   ├─ goalAlignment.ts
 │   │   ├─ phaseTargetPlanning.ts  # Target-mode planning + goal-mode projection helpers
 │   │   ├─ macroRecommendations.ts
 │   │   ├─ rollingEnergyBalance.ts # 3/7/14/28-day rolling energy-balance rollup
-│   │   ├─ sessionCarryover.js
+│   │   ├─ sessionCarryover.ts
 │   │   └─ steps.ts
 │   ├─ data/                       # Persistence, date keys, phase-log normalization
 │   │   ├─ dateKeys.ts
@@ -309,27 +309,27 @@ src/
 │   │   ├─ profile.ts
 │   │   └─ weight.ts
 │   ├─ food/                       # Food presentation, tags, and AI merge/normalization helpers
-│   │   ├─ aiEntryNormalization.js # Title Case, portion recovery, spelling aliases, Atwater checks
-│   │   ├─ aiFinalizedEntryState.js # Finalized chat entry card badges/labels
-│   │   ├─ aiPresentationMerge.js  # Presentation → verified merge guardrails
-│   │   ├─ foodPresentation.js
-│   │   ├─ foodTags.js
+│   │   ├─ aiEntryNormalization.ts # Title Case, portion recovery, spelling aliases, Atwater checks
+│   │   ├─ aiFinalizedEntryState.ts # Finalized chat entry card badges/labels
+│   │   ├─ aiPresentationMerge.ts  # Presentation → verified merge guardrails
+│   │   ├─ foodPresentation.ts
+│   │   ├─ foodTags.ts
 │   │   └─ portionNormalization.ts # Portion → grams normalization + per-100g scaling
 │   ├─ formatting/                 # Number/time formatting helpers
-│   │   ├─ format.js
-│   │   └─ time.js
+│   │   ├─ format.ts
+│   │   └─ time.ts
 │   ├─ phases/                     # Phase metrics helpers
 │   │   └─ phases.ts
 │   ├─ visuals/                    # Path, carousel, scroll, and tracker helpers
-│   │   ├─ bezierPath.js           # Bézier paths + gap-aware chart path runs
-│   │   ├─ carouselLoop.js         # Canonical swipe-shell loop math (offsets, settles, fades)
-│   │   ├─ modalStack.js           # Modal z-lane + backdrop opacity math
-│   │   ├─ scroll.js
-│   │   └─ trackerHelpers.jsx
+│   │   ├─ bezierPath.ts           # Bézier paths + gap-aware chart path runs
+│   │   ├─ carouselLoop.ts         # Canonical swipe-shell loop math (offsets, settles, fades)
+│   │   ├─ modalStack.ts           # Modal z-lane + backdrop opacity math
+│   │   ├─ scroll.ts
+│   │   └─ trackerHelpers.tsx
 │   ├─ healthConnectWindow.ts      # Health read-window building + max-per-source step aggregation
-│   ├─ platform.js                 # Canonical platform resolution (getPlatform/isNative/isIOS/isAndroid)
-│   ├─ theme.js                    # Native theme application (per-platform appliers)
-│   └─ export.js                   # CSV/JSON export generation
+│   ├─ platform.ts                 # Canonical platform resolution (getPlatform/isNative/isIOS/isAndroid)
+│   ├─ theme.ts                    # Native theme application (per-platform appliers)
+│   └─ export.ts                   # CSV/JSON export generation
 ├─ services/
 │   ├─ foodCatalog.js              # SQLite local food search (sql.js)
 │   ├─ foodCache.js                # Cache dedupe/trim helpers
@@ -343,15 +343,15 @@ src/
 │   ├─ ragChatPipeline.js          # Extraction → retrieval → verification → presentation
 │   ├─ ragTelemetry.js             # RAG telemetry aggregation
 │   ├─ barcodeScanner.js           # Capacitor barcode-scanner wrapper
-│   └─ fileShare.js                # Export delivery (web download / native share sheet)
+│   └─ fileShare.ts                # Export delivery (web download / native share sheet)
 ├─ hooks/
 │   ├─ useAnimatedModal.ts         # Modal lifecycle (isOpen/isClosing/requestClose)
-│   ├─ useHardwareBackButton.js    # Android back handling (home-first + double-exit; no-op on iOS)
-│   ├─ useSwipeableScreens.js      # 5-screen looping carousel (edge peek, compositor settles)
+│   ├─ useHardwareBackButton.ts    # Android back handling (home-first + double-exit; no-op on iOS)
+│   ├─ useSwipeableScreens.ts      # 5-screen looping carousel (edge peek, compositor settles)
 │   ├─ useHealthConnect.ts         # Step sync (Health Connect on Android, read-only HealthKit on iOS)
-│   ├─ useFirstFit.js              # First child layout that fits its frame (GoalPlanCard, burn legend)
-│   ├─ useContentRefresh.js        # Subtle refresh cue for always-mounted dual panels
-│   └─ useNetworkStatus.js         # Online/offline detection
+│   ├─ useFirstFit.ts              # First child layout that fits its frame (GoalPlanCard, burn legend)
+│   ├─ useContentRefresh.ts        # Subtle refresh cue for always-mounted dual panels
+│   └─ useNetworkStatus.ts         # Online/offline detection
 ├─ constants/
 │   ├─ appearance/                 # Backdrop styles + UI scale + motion + Home hero metric registry
 │   ├─ activity/                   # Activity multipliers, presets, and Activity hero ordering (`activityHeroes.ts`)
@@ -561,20 +561,20 @@ npm run test:ui:coverage # UI tier + coverage floors
 
 ## 🧭 Platform Awareness
 
-Every platform-divergent branch resolves through **`src/utils/platform.js`** (`getPlatform`, `isNative`, `isIOS`, `isAndroid`) instead of an inline `Capacitor.getPlatform()` comparison. The helpers read the bridge lazily — never at module scope, so a value can never be frozen before the native bridge boots — and `isIOS()`/`isAndroid()` are additionally native-gated, so a browser can never unlock a native-only plugin API.
+Every platform-divergent branch resolves through **`src/utils/platform.ts`** (`getPlatform`, `isNative`, `isIOS`, `isAndroid`) instead of an inline `Capacitor.getPlatform()` comparison. The helpers read the bridge lazily — never at module scope, so a value can never be frozen before the native bridge boots — and `isIOS()`/`isAndroid()` are additionally native-gated, so a browser can never unlock a native-only plugin API.
 
 What actually differs, and where each difference is owned:
 
 | Concern | Android | iOS | Owner |
 |---|---|---|---|
-| Status bar | WebView **inset** below an opaque bar painted with the theme colour | WebView **overlays** the bar; the app's own vignette plus `env(safe-area-inset-*)` insets do the work | `utils/theme.js` |
-| Navigation-bar theming | transparent + theme colour | not applicable | `utils/theme.js` |
-| Keyboard style | not applicable | `Keyboard.setStyle` is an iOS-only API | `utils/theme.js` |
+| Status bar | WebView **inset** below an opaque bar painted with the theme colour | WebView **overlays** the bar; the app's own vignette plus `env(safe-area-inset-*)` insets do the work | `utils/theme.ts` |
+| Navigation-bar theming | transparent + theme colour | not applicable | `utils/theme.ts` |
+| Keyboard style | not applicable | `Keyboard.setStyle` is an iOS-only API | `utils/theme.ts` |
 | Keyboard resize/scroll | handled natively | `setResizeMode` / `setScroll` are iOS-only APIs | `main.jsx` |
 | Context-menu suppression | suppresses the broken WebView menu | **not** applied — it would remove the long-press callout/copy-paste in inputs | `main.jsx` |
-| Hardware back button | modal → Home → double-press to exit | the `backButton` event does not exist; nothing is registered | `hooks/useHardwareBackButton.js` |
+| Hardware back button | modal → Home → double-press to exit | the `backButton` event does not exist; nothing is registered | `hooks/useHardwareBackButton.ts` |
 | Step sync | Health Connect (read; write scope only for the debug test helper) | HealthKit (read-only) | `hooks/useHealthConnect.ts` |
-| File export | Full export → public Documents folder (or share sheet); phase export → share sheet | Share sheet only | `services/fileShare.js` |
+| File export | Full export → public Documents folder (or share sheet); phase export → share sheet | Share sheet only | `services/fileShare.ts` |
 
 **Rule:** new platform branches must consume the helpers and only call APIs the platform actually owns. Gating beats `try`/`catch` here — an `await` that always rejects is a silent failure on every launch rather than a bug anybody notices.
 
@@ -674,7 +674,7 @@ The app ships native-only, so cold-start JS and per-frame render cost are the tw
 - **Step provenance is resolved once:** `resolveStepInputForDate` can inject today's Calorie Target estimate behind an opt-in, freezes a `calorie_target` day into its snapshot, and still exposes `trackedSteps` so estimates never masquerade as pedometer data.
 - **Persistence is identity-diffed on both scopes:** history fields diff per reference + per shard, and the profile gates its `JSON.stringify` on per-field reference movement — an unchanged payload costs no serialization on the 1s debounced save.
 - **High-frequency input never writes the store per frame:** the weight/body-fat entry wheels relay drafts on a settle debounce (Save passes the live value), and the Settings smoothing-window slider commits on release.
-- **The food catalog warms up during idle time** (`hooks/useFoodCatalogWarmUp.js`, dynamic import only), so the first Food Search open does not pay the sql.js WASM compile + SQLite parse.
+- **The food catalog warms up during idle time** (`hooks/useFoodCatalogWarmUp.ts`, dynamic import only), so the first Food Search open does not pay the sql.js WASM compile + SQLite parse.
 
 ## 💾 Storage Architecture
 
@@ -763,7 +763,7 @@ const health = useHealthConnect();
 
 ### File Delivery (Export)
 
-`utils/export.js` builds the CSV/JSON payload and hands it to `services/fileShare.js`, which picks the platform's mechanism:
+`utils/export.ts` builds the CSV/JSON payload and hands it to `services/fileShare.ts`, which picks the platform's mechanism:
 
 ```javascript
 import { saveTextFile, saveTextFileToDevice } from './services/fileShare';
@@ -821,7 +821,7 @@ Target/goal phase planning helpers are centralized in `utils/calculations/phaseT
 - **Dusk:** Plum shadows with ember highlights for a softer night mode (dark)
 - **Midnight:** Near-black navy with clear arctic-blue instrumentation (dark)
 
-Theme keys, CSS classes and native colors are defined together in `SettingsModal` (`THEME_OPTIONS`), `utils/theme.js` (`THEME_CONFIG` / `NATIVE_THEME_RGB` / `getThemeClass`) and `index.css` (`.theme-*` blocks).
+Theme keys, CSS classes and native colors are defined together in `SettingsModal` (`THEME_OPTIONS`), `utils/theme.ts` (`THEME_CONFIG` / `NATIVE_THEME_RGB` / `getThemeClass`) and `index.css` (`.theme-*` blocks).
 
 **Screen background** is a separate preference (`userData.backdropStyle`, Settings → Appearance → Background): **Spotlight** (default — a primary zenith halo over a dissolving dot matrix), **Gradient** (the original diagonal slate wash) or **Plain** (flat theme background). `App.jsx` publishes it as `data-backdrop` on `<html>`; all three variants resolve from the active theme's tokens, so adding a theme does not require new backdrop artwork.
 
@@ -858,7 +858,7 @@ Each theme hardcodes its own accent values, so the shade differs per theme: dark
 9. **Preserve session timing fields** — `startTime`, `startedAt`, `endedAt` are used for carryover/boundary logic
 10. **Daily snapshots are derived cache** — Never manually edit; always use `upsertDailySnapshot(...)`
 11. **Ledger/tracker surfaces are read-only projections** — `DayLedger*`, the tracker charts and `TrackerSelectionCard` never mutate snapshots; missing days are unavailable rather than zero-filled, and snapshots with no logged food (`intake <= 0`) keep their TDEE/activity history without reporting a fake deficit or entering balance/Smart AT averages
-12. **Platform branches go through `utils/platform.js`** — Never hand-write `Capacitor.getPlatform()` comparisons, and only call the plugin APIs the platform actually owns
+12. **Platform branches go through `utils/platform.ts`** — Never hand-write `Capacitor.getPlatform()` comparisons, and only call the plugin APIs the platform actually owns
 13. **Step estimates are labelled and frozen** — `resolveStepInputForDate` is the only step resolver; injected Calorie-Target steps must render with `Est.` provenance and be recorded as `stepSource: 'calorie_target'` in that day's snapshot
 14. **Calendar cells show progress, not verdicts** — `HeroProgressOutline` rims only; the on-target verdict belongs in the Day Preview, and future dates are never selectable
 15. **Backdrop and modal entrance are contracts** — `backdropStyle` is a `data-backdrop` preference over theme tokens, and `ModalShell`'s staged `prepare → entering → entered` lifecycle must not be bypassed
@@ -1036,7 +1036,7 @@ Mounts the real orchestrator against the real store, plus the tracker modals, th
 
 - See `AGENTS.md` (and the topic guides under `docs/agents/`) for comprehensive architecture & implementation guidelines
 - `utils/calculations/calculations.ts` — Comment-heavy calorie formula reference
-- `constants/cardio/cardioTypes.js` — Cardio metadata reference
+- `constants/cardio/cardioTypes.ts` — Cardio metadata reference
 - `store/useEnergyMapStore.ts` — Store structure & action patterns
 - `tests/README.md` — Two-tier test guide (logic vs UI), coverage baselines and CI
 - [`SECURITY.md`](SECURITY.md) — Vulnerability disclosure policy, implemented controls, accepted limitations and the deployment hardening checklist

@@ -4,7 +4,7 @@ import test from 'node:test';
 import {
   calculateLocomotionCalories,
   getWalkingCost,
-} from '../../src/utils/calculations/locomotionCost.js';
+} from '../../src/utils/calculations/locomotionCost.ts';
 
 const near = (actual, expected, tolerance = 0.0006) =>
   assert.ok(

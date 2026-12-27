@@ -17,7 +17,7 @@ import {
   normalizeUiDensityKey,
   resolveFontScale,
   resolveUiDensity,
-} from '../../src/constants/appearance/uiScale.js';
+} from '../../src/constants/appearance/uiScale.ts';
 import {
   getDefaultEnergyMapData,
   loadEnergyMapData,

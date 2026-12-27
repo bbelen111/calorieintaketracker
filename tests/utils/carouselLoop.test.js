@@ -34,7 +34,7 @@ import {
   resolveSlideOffsets,
   slideTransformFactor,
   wrapSlideOffset,
-} from '../../src/utils/visuals/carouselLoop.js';
+} from '../../src/utils/visuals/carouselLoop.ts';
 
 const SCREEN_COUNT = 5;
 const VIEWPORT_WIDTH = 390;

@@ -14,7 +14,7 @@ import {
   HealthConnectStatus,
   getHealthSourceName,
 } from '../../../constants/health/healthSources.ts';
-import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints.js';
+import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints.ts';
 import { useUnits } from '../../../hooks/useUnits';
 import { CardHintAnchor, CardHintFooter } from './CardHint';
 

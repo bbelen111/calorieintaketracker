@@ -10,7 +10,7 @@ import {
 import {
   buildFullExportPayload,
   parseFullExportText,
-} from '../../src/utils/data/fullExport.js';
+} from '../../src/utils/data/fullExport.ts';
 import { DEFAULT_UNIT_PREFERENCES } from '../../src/constants/units/units.ts';
 import { withWindowStorage } from '../helpers/capacitorShims.js';
 

@@ -1,4 +1,4 @@
-import { buildBezierPaths } from '../visuals/bezierPath.js';
+import { buildBezierPaths } from '../visuals/bezierPath.ts';
 import { getTodayDateKey, getWindowDateKeys } from '../data/dateKeys.ts';
 import { getTrendLabelThresholds } from '../../constants/goals/goalDefinitions.ts';
 import type {

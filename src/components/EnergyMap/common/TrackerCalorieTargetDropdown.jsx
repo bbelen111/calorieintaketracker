@@ -29,7 +29,7 @@ import {
   BASE_Z_INDEX,
   modalStackManager,
   queueTask,
-} from '../../../utils/visuals/modalStack.js';
+} from '../../../utils/visuals/modalStack.ts';
 
 const FALLBACK_ANCHOR_BOX = {
   placement: 'bottom',

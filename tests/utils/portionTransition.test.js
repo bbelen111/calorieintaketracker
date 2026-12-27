@@ -5,7 +5,7 @@ import {
   clearPortionOrigin,
   peekPortionOrigin,
   rememberPortionOrigin,
-} from '../../src/utils/visuals/portionTransition.js';
+} from '../../src/utils/visuals/portionTransition.ts';
 
 const fakeElement = (rect) => ({ getBoundingClientRect: () => rect });
 

@@ -7,7 +7,7 @@ import { getTodayDateKey } from '../data/dateKeys.ts';
 import {
   getCurrentLocalTimeString,
   normalizeTimeOfDay,
-} from '../formatting/time.js';
+} from '../formatting/time.ts';
 import { normalizeDateKey } from '../measurements/weight.ts';
 import { sanitizeTrainingFields } from './sessionFields.ts';
 import {

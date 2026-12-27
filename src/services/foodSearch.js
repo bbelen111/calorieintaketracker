@@ -8,7 +8,7 @@ import {
   FOOD_SPELLING_ALIASES,
   normalizeFoodSpelling,
   stripQuantityForLookup,
-} from '../utils/food/aiEntryNormalization.js';
+} from '../utils/food/aiEntryNormalization.ts';
 import { RAG_GROUNDING_BATCH_MAX_NAMES, RAG_TIMING } from './ragBudget.js';
 import { FOOD_LOOKUP_ERROR_REASON_CODES } from './foodLookupReasons.js';
 import { getRagSourcePreferenceWeightsForCategory } from './ragTelemetry.js';
@@ -1390,6 +1390,14 @@ const loadDependencies = async ({
   };
 };
 
+/**
+ * @param {{ query?: string, category?: string|null, subcategory?: string|null,
+ *   sortBy?: string, sortOrder?: string, preferBrandMatches?: boolean,
+ *   limit?: number, offset?: number, pinnedFoodIds?: string[],
+ *   dependencies?: object }} [options]
+ * @returns {Promise<{ results: import('../types/food.ts').FoodItem[], nextOffset: number,
+ *   hasMoreLocal: boolean }>}
+ */
 export const searchFoodsLocal = async ({
   query = '',
   category = null,
@@ -1466,6 +1474,11 @@ export const searchFoodsLocal = async ({
   };
 };
 
+/**
+ * @param {{ query?: string, onlinePage?: number, onlinePageSize?: number,
+ *   dependencies?: object }} [options]
+ * @returns {Promise<{ results: import('../types/food.ts').OnlineFood[], errorsBySource: object }>}
+ */
 export const searchFoodsOnline = async ({
   query = '',
   onlinePage = 1,

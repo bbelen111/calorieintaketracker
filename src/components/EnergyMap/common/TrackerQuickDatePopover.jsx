@@ -23,7 +23,7 @@ import {
   BASE_Z_INDEX,
   modalStackManager,
   queueTask,
-} from '../../../utils/visuals/modalStack.js';
+} from '../../../utils/visuals/modalStack.ts';
 import { HeroProgressOutline } from './HeroProgressOutline';
 import { SmoothHeight } from './SmoothHeight';
 

@@ -7,7 +7,7 @@ import {
   groupDatedItemsByMonth,
   countItemsByMonthForYear,
   findNearestPopulatedMonths,
-} from '../../src/utils/visuals/calendarList.js';
+} from '../../src/utils/visuals/calendarList.ts';
 
 describe('calendarList helpers', () => {
   it('normalizes calendar view tabs safely to calendar or list', () => {

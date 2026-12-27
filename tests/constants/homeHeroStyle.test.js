@@ -8,7 +8,7 @@ import {
   isSurfaceNativeHomeHeroStyle,
   normalizeHomeHeroStyleKey,
   resolveGoalCapTokenVars,
-} from '../../src/constants/appearance/homeHeroStyle.js';
+} from '../../src/constants/appearance/homeHeroStyle.ts';
 import {
   getDefaultEnergyMapData,
   loadEnergyMapData,

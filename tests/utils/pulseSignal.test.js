@@ -5,7 +5,7 @@ import {
   estimatePulseFromSignal,
   isFingerCovering,
   resampleUniform,
-} from '../../src/utils/calculations/pulseSignal.js';
+} from '../../src/utils/calculations/pulseSignal.ts';
 
 // Deterministic pseudo-noise so the test never flakes.
 const noise = (seed) => {

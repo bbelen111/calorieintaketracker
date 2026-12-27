@@ -56,7 +56,7 @@ const DOT_STEP_PX = 12; // 6px dot + 6px spacing
 const SwipeDots = ({ count, activeScreen, loop }) => {
   // The dots row (and its ring copies) reads the live drag variables; they are
   // written onto this element instead of `:root` so a drag frame only invalidates
-  // this tiny subtree — see utils/visuals/carouselDragVars.js.
+  // this tiny subtree — see utils/visuals/carouselDragVars.ts.
   const dragVarSinkRef = useCarouselDragVarSink();
 
   return (

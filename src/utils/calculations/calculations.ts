@@ -23,7 +23,7 @@ import {
   resolveCardioSessionEpoc,
   resolveTrainingSessionEpoc,
 } from './epoc.ts';
-import { getCarryoverForDateFromSessions } from './sessionCarryover.js';
+import { getCarryoverForDateFromSessions } from './sessionCarryover.ts';
 import { getTodayDateKey } from '../data/dateKeys.ts';
 import {
   normalizeSessionHeartRate,
@@ -51,7 +51,7 @@ import {
   calculateLocomotionCalories,
   isPlausibleClimb,
   isPlausibleSpeed,
-} from './locomotionCost.js';
+} from './locomotionCost.ts';
 import type { MacroKey } from '../../types/food.ts';
 import type { DateKey, Gender, SurplusKcal } from '../../types/primitives.ts';
 import type {

@@ -8,7 +8,7 @@ import {
   moveScreen,
   normalizeScreenOrder,
   swapScreens,
-} from '../../src/constants/navigation/screens.js';
+} from '../../src/constants/navigation/screens.ts';
 
 const ORDER = [...DEFAULT_SCREEN_ORDER];
 

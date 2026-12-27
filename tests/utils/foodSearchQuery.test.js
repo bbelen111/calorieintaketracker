@@ -8,7 +8,7 @@ import {
   parseSearchQuery,
   scoreFoodSearchRelevance,
   stemSearchToken,
-} from '../../src/utils/food/foodSearchQuery.js';
+} from '../../src/utils/food/foodSearchQuery.ts';
 
 const food = (name, extra = {}) => ({
   id: `f_${name}`,
@@ -144,29 +144,73 @@ test('scoreFoodSearchRelevance ranks inverted USDA staples above dishes and snac
     );
   };
 
-  compare('brown rice', 'Rice, brown, long-grain, cooked', 'Beans and brown rice');
-  compare('brown rice', 'Rice, brown, long-grain, raw', 'Snacks, brown rice chips');
-  compare('white rice', 'Rice, white, cooked, no added fat', 'Beans and white rice');
+  compare(
+    'brown rice',
+    'Rice, brown, long-grain, cooked',
+    'Beans and brown rice'
+  );
+  compare(
+    'brown rice',
+    'Rice, brown, long-grain, raw',
+    'Snacks, brown rice chips'
+  );
+  compare(
+    'white rice',
+    'Rice, white, cooked, no added fat',
+    'Beans and white rice'
+  );
   compare('whole milk', 'Milk, whole', 'Yogurt, plain, whole milk');
   compare(
     'whole milk',
     'Milk, whole, 3.25% milkfat, without added vitamin A and vitamin D',
     'Cheese, ricotta, whole milk'
   );
-  compare('cheddar cheese', 'Cheese, cheddar', 'Cheese sandwich, cheddar cheese, on wheat bread');
-  compare('cottage cheese', 'Cheese, cottage, low fat', 'Cheese, cottage cheese, with gelatin dessert');
-  compare('greek yogurt', 'Yogurt, Greek, plain, nonfat', 'Yogurt, Greek, with oats');
-  compare('boiled egg', 'Egg, whole, cooked, hard-boiled', 'Eggplant, cooked, boiled, drained, without salt');
-  compare('scrambled eggs', 'Egg, whole, cooked, scrambled', 'Eggs, scrambled, frozen mixture');
+  compare(
+    'cheddar cheese',
+    'Cheese, cheddar',
+    'Cheese sandwich, cheddar cheese, on wheat bread'
+  );
+  compare(
+    'cottage cheese',
+    'Cheese, cottage, low fat',
+    'Cheese, cottage cheese, with gelatin dessert'
+  );
+  compare(
+    'greek yogurt',
+    'Yogurt, Greek, plain, nonfat',
+    'Yogurt, Greek, with oats'
+  );
+  compare(
+    'boiled egg',
+    'Egg, whole, cooked, hard-boiled',
+    'Eggplant, cooked, boiled, drained, without salt'
+  );
+  compare(
+    'scrambled eggs',
+    'Egg, whole, cooked, scrambled',
+    'Eggs, scrambled, frozen mixture'
+  );
   compare('eggs', 'Egg, whole, raw, fresh', 'Egg, yolk only, raw');
   compare('eggs', 'Egg, whole, raw, fresh', 'Eggnog');
-  compare('eggs', 'Egg, whole, raw, fresh', 'Livers, chicken, chopped, with eggs and onion');
-  compare('sweet potato', 'Sweet potato, raw, unprepared', 'Sweet potato, candied');
+  compare(
+    'eggs',
+    'Egg, whole, raw, fresh',
+    'Livers, chicken, chopped, with eggs and onion'
+  );
+  compare(
+    'sweet potato',
+    'Sweet potato, raw, unprepared',
+    'Sweet potato, candied'
+  );
   compare('sweet potato', 'Sweet potato, raw, unprepared', 'Sweet potato tots');
   compare('salmon', 'Fish, salmon, raw', 'Salmon salad');
   compare('tuna', 'Fish, tuna, raw', 'Tuna salad sandwich wrap');
   compare('pork chop', 'Pork, chop, lean only eaten', 'Pork, chop, stuffed');
-  compare('olive oil', 'Oil, olive, salad or cooking', 'Mayonnaise, reduced fat, with olive oil');
+  compare(
+    'olive oil',
+    'Oil, olive, salad or cooking',
+    'Mayonnaise, reduced fat, with olive oil'
+  );
   compare('chicken', 'Chicken breast, raw', 'Chicken, meatless');
   compare('milk', 'Milk, whole', 'Milk, evaporated, whole');
 });
@@ -198,7 +242,10 @@ test('scoreFoodSearchRelevance respects explicit user intent for with/baby/meatl
 });
 
 test('parseSearchQuery and normalizeSearchText handle blank and null input safely', () => {
-  assert.equal(normalizeSearchText('  93/7  Beef, GROUND! '), '93 7 beef ground');
+  assert.equal(
+    normalizeSearchText('  93/7  Beef, GROUND! '),
+    '93 7 beef ground'
+  );
   assert.equal(parseSearchQuery('   '), null);
   assert.equal(parseSearchQuery(null), null);
   assert.equal(matchesFoodSearchQuery('', food('Anything')), true);

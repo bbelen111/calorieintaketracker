@@ -40,6 +40,13 @@ export interface FoodItem {
   servingGrams?: number;
 }
 
+/** A row of the online catalog. */
+export interface OnlineFood extends FoodItem {
+  type?: string | null;
+  /** The values shown in the list, for one serving. */
+  previewMacros?: (MacroValues & { servingInfo?: string }) | null;
+}
+
 /** A logged food: a snapshot of what the user saw when logging it. */
 export interface FoodEntry extends MacroValues, Partial<MicroValues> {
   id: EntityId;
@@ -56,7 +63,7 @@ export interface FoodEntry extends MacroValues, Partial<MicroValues> {
   aiLookupSource?: string | null;
 }
 
-/** One day's entries per meal type (`constants/meal/mealTypes.js`). */
+/** One day's entries per meal type (`constants/meal/mealTypes.ts`). */
 export type DayMeals = Record<string, FoodEntry[]>;
 export type NutritionData = Record<DateKey, DayMeals>;
 

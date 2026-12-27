@@ -10,7 +10,7 @@ import {
   isMotionMode,
   normalizeMotionPreferenceKey,
   resolveMotionMode,
-} from '../../src/constants/appearance/motion.js';
+} from '../../src/constants/appearance/motion.ts';
 import {
   getMotionMode,
   isMotionOff,
@@ -19,7 +19,7 @@ import {
   resolveScrollBehavior,
   setMotionMode,
   subscribeMotionMode,
-} from '../../src/utils/visuals/motionPreference.js';
+} from '../../src/utils/visuals/motionPreference.ts';
 import {
   getDefaultEnergyMapData,
   loadEnergyMapData,

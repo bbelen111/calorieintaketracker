@@ -436,7 +436,7 @@ export const EnergyMapCalculator = () => {
 
   // Idle warm-up for the local food catalog (sql.js + bundled SQLite): hides
   // the first-search initialization cost once the app has settled. See
-  // hooks/useFoodCatalogWarmUp.js.
+  // hooks/useFoodCatalogWarmUp.ts.
   useFoodCatalogWarmUp();
 
   // Screen arrangement (Settings -> Navigation). Slot numbers move with the

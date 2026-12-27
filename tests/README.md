@@ -42,7 +42,7 @@ coverage table" as 0%, not as covered.
 ## Coverage — UI Tier
 
 `npm run test:ui:coverage` reports only what the UI tier owns (`src/components/**`, `src/hooks/**`,
-`src/utils/visuals/modalStack.js`, `src/services/barcodeScanner.js`), because the logic-only modules are the
+`src/utils/visuals/modalStack.ts`, `src/services/barcodeScanner.js`), because the logic-only modules are the
 Node tier's job and would otherwise show as 0% and drown the headline number.
 
 Measured on 2026-12-12: **lines 71.72% / branches 60.16% / functions 66.94%** across the UI-owned
@@ -60,7 +60,7 @@ Representative surfaces with behaviour specs today (not a per-file percentage sn
 | Modals | `ConfirmActionModal`, `GoalModal`, `DailyNeatOverrideModal`, `SettingsModal`, `DayLedgerListModal`, `CalendarPickerModal`, `FoodSearchModal` (incl. camera), `CalorieBreakdownModal`, tracker modals, `RecipeIngredientPickerModal` |
 | Screens / integration | the real orchestrator plus `InsightsScreen`, `TrackerScreen`, `HomeScreen`, `LogbookScreen`, `ActivityScreen`, `StepsHubScreen` and the other carousel screens (mounted through the orchestrator) |
 
-`hooks/useSwipeableScreens.js` is driven through the tab bar; its DOM drag/settle wiring is still not
+`hooks/useSwipeableScreens.ts` is driven through the tab bar; its DOM drag/settle wiring is still not
 directly asserted, and its pure loop math belongs to `tests/utils/carouselLoop.test.js`. `PhaseDetailScreen`
 is the remaining screen with only light coverage — extend it with the next Phase-detail change.
 
@@ -118,7 +118,7 @@ than silently returning `undefined`.
 | `@capacitor/app` (back button) | `hooks/useHardwareBackButton.spec.js` | Nothing is registered off-platform; topmost modal wins; otherwise navigate home; from Home a second press inside the confirm window exits, outside it re-shows the hint; hint auto-hides; leaving Home resets the pending exit; listener removed on unmount |
 | `@capacitor/app` + `@capgo/capacitor-health` | `hooks/useHealthConnect.spec.js` | Platform/availability gating; **today-scoped read window is primary** (asserted to start at local midnight, i.e. not the plugin's rolling 24h default); plugin default is the degraded fallback and omits the window; exact-midnight error retries a rolling window; total failure degrades to `null` instead of throwing; samples are deduped **max-per-source, never summed**; refresh only while connected; foreground refreshes only when `isActive` |
 
-`hooks/useSwipeableScreens.js` is now reached indirectly (47% lines) through the orchestrator's tab bar,
+`hooks/useSwipeableScreens.ts` is now reached indirectly (47% lines) through the orchestrator's tab bar,
 but its DOM drag/settle wiring is still not directly asserted — its pure loop math remains the Node
 tier's job (`tests/utils/carouselLoop.test.js`).
 

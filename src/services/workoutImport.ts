@@ -8,7 +8,7 @@ import {
   buildLocalDayReadWindow,
   toLocalDateKey,
 } from '../utils/healthConnectWindow.ts';
-import { isIOS } from '../utils/platform.js';
+import { isIOS } from '../utils/platform.ts';
 import {
   buildWorkoutImport,
   resolveWorkoutCounts,

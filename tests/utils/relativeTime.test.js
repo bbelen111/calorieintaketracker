@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { formatRelativeTime } from '../../src/utils/formatting/relativeTime.js';
+import { formatRelativeTime } from '../../src/utils/formatting/relativeTime.ts';
 
 const NOW = new Date('2026-03-10T12:00:00.000Z');
 const ago = (ms) => new Date(NOW.getTime() - ms);

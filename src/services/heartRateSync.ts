@@ -37,7 +37,7 @@ import {
 import { notifyUnimportedHealthWorkouts } from './notifications.ts';
 import { mapWithConcurrencyLimit } from '../utils/concurrency.ts';
 import { toLocalDateKey } from '../utils/healthConnectWindow.ts';
-import { isIOS } from '../utils/platform.js';
+import { isIOS } from '../utils/platform.ts';
 import { useEnergyMapStore } from '../store/useEnergyMapStore.ts';
 import { isHeartRateTrackingEnabled } from '../constants/health/heartRate.ts';
 import type { HealthDataType } from '@capgo/capacitor-health';

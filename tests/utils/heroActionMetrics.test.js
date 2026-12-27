@@ -15,7 +15,7 @@ import {
   normalizeHeroActionMetric,
   readHeroSlots,
   resolveHeroSlots,
-} from '../../src/constants/appearance/heroAction.js';
+} from '../../src/constants/appearance/heroAction.ts';
 import {
   HOME_LAYOUT_PAGE,
   SETTINGS_HOME_PAGE,
@@ -23,12 +23,12 @@ import {
   getSettingsParentPage,
   makeHomeSlotPickerPage,
   parseHomeSlotPickerPage,
-} from '../../src/utils/settings/settingsNavigation.js';
+} from '../../src/utils/settings/settingsNavigation.ts';
 import {
   HERO_ACTION_TONES,
   buildHeroActionModel,
   getProgressPercent,
-} from '../../src/utils/calculations/heroActionMetrics.js';
+} from '../../src/utils/calculations/heroActionMetrics.ts';
 
 const fmt = (n) => Math.round(n).toLocaleString();
 const TODAY = '2026-11-24';

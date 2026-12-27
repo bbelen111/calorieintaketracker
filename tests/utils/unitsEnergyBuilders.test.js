@@ -11,10 +11,10 @@ import {
 import {
   describeGoalTarget,
   formatSignedKcal,
-} from '../../src/utils/calculations/dayLedgerPresentation.js';
-import { buildHeroActionModel } from '../../src/utils/calculations/heroActionMetrics.js';
-import { formatEnergyFieldValue } from '../../src/utils/food/nutrientPicker.js';
-import { getSortLabel } from '../../src/utils/food/foodListing.js';
+} from '../../src/utils/calculations/dayLedgerPresentation.ts';
+import { buildHeroActionModel } from '../../src/utils/calculations/heroActionMetrics.ts';
+import { formatEnergyFieldValue } from '../../src/utils/food/nutrientPicker.ts';
+import { getSortLabel } from '../../src/utils/food/foodListing.ts';
 
 const KJ_PREFERENCES = { ...DEFAULT_UNIT_PREFERENCES, energy: 'kJ' };
 const KJ = createUnitFormatter(KJ_PREFERENCES);

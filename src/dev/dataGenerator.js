@@ -3,7 +3,7 @@ import {
   minutesToSeconds,
   resolveSessionTiming,
 } from '../utils/sessions/sessionTiming.ts';
-import { cardioTypes } from '../constants/cardio/cardioTypes.js';
+import { cardioTypes } from '../constants/cardio/cardioTypes.ts';
 import { createDevRng } from './rng.js';
 import { dateKeyToLocalEpochMs } from './dateUtils.js';
 

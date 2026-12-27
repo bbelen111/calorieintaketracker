@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import {
   computeCoverCrop,
   fitWithinMaxEdge,
-} from '../../src/utils/visuals/cameraFrame.js';
+} from '../../src/utils/visuals/cameraFrame.ts';
 
 describe('computeCoverCrop', () => {
   it('trims the sides of a frame wider than the viewport', () => {

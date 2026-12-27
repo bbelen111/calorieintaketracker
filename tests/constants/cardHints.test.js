@@ -9,7 +9,7 @@ import {
   getSeenCardHintCount,
   isCardHintKey,
   normalizeCardHintsSeen,
-} from '../../src/constants/onboarding/cardHints.js';
+} from '../../src/constants/onboarding/cardHints.ts';
 
 test('registry keys are unique and match the ordered definitions', () => {
   const keys = Object.values(CARD_HINT_KEYS);

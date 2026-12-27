@@ -4,7 +4,7 @@
 import {
   NUTRIENT_KEYS,
   normalizeNutrientValue,
-} from '../../constants/nutrients/nutrients.js';
+} from '../../constants/nutrients/nutrients.ts';
 import { buildRecipeFood, favouriteToIngredientFood } from './recipe.ts';
 import type {
   FoodEntry,

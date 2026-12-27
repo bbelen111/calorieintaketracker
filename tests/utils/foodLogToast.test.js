@@ -5,7 +5,7 @@ import {
   FOOD_LOG_TOAST_DURATION_MS,
   buildFoodLogToast,
   mergeFoodLogToast,
-} from '../../src/utils/food/foodLogToast.js';
+} from '../../src/utils/food/foodLogToast.ts';
 import { createUnitFormatter } from '../../src/utils/units/unitFormatter.ts';
 
 const TODAY = '2026-12-16';

@@ -1,6 +1,6 @@
 /**
  * UI-tier helper: drive the *viewport* half of the keyboard signal that
- * `hooks/useKeyboardVisible.js` reads (`window.innerHeight` = layout viewport,
+ * `hooks/useKeyboardVisible.ts` reads (`window.innerHeight` = layout viewport,
  * `window.visualViewport.height` = visual viewport), without involving the
  * Capacitor plugin events.
  *

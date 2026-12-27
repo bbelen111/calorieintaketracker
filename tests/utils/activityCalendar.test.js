@@ -11,7 +11,7 @@ import {
   filterActivityDayRecords,
   normalizeActivityCalendarFilter,
   summarizeActivityMonth,
-} from '../../src/utils/calculations/activityCalendar.js';
+} from '../../src/utils/calculations/activityCalendar.ts';
 
 const USER_PROFILE = {
   weight: 75,

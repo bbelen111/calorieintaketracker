@@ -6,13 +6,13 @@ import {
   MAX_UNZOOMED_SCALE,
   MIN_KEYBOARD_INSET_PX,
   resolveKeyboardState,
-} from '../../src/utils/visuals/keyboardInset.js';
+} from '../../src/utils/visuals/keyboardInset.ts';
 
 const NO_KEYBOARD = { isKeyboardVisible: false, keyboardInset: 0 };
 
 test('keyboard inset constants stay in sync with the CSS contract', () => {
   // `KEYBOARD_INSET_CSS_VAR` is consumed by `.keyboard-bottom-inset` in
-  // index.css and published by hooks/useKeyboardVisible.js.
+  // index.css and published by hooks/useKeyboardVisible.ts.
   assert.equal(KEYBOARD_INSET_CSS_VAR, '--keyboard-inset');
   assert.equal(MIN_KEYBOARD_INSET_PX, 80);
   assert.equal(MAX_UNZOOMED_SCALE, 1.05);
@@ -161,4 +161,3 @@ test('malformed viewport measurements degrade to no inset', () => {
     NO_KEYBOARD
   );
 });
-

@@ -5,11 +5,11 @@ import {
   publishCarouselDragVars,
   registerCarouselDragVarSink,
   resetCarouselDragVars,
-} from '../../src/utils/visuals/carouselDragVars.js';
+} from '../../src/utils/visuals/carouselDragVars.ts';
 import {
   SCREEN_DRAG_DURATION_VAR,
   SCREEN_DRAG_PROGRESS_VAR,
-} from '../../src/utils/visuals/carouselLoop.js';
+} from '../../src/utils/visuals/carouselLoop.ts';
 
 /**
  * The swipe shell writes the live drag variables onto the registered chrome

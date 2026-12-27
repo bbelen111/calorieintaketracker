@@ -8,7 +8,7 @@ import {
   formatPickerValueForState,
   getStepPrecision,
   normalizePickerValue,
-} from '../../src/utils/food/nutrientPicker.js';
+} from '../../src/utils/food/nutrientPicker.ts';
 
 test('the shared picker fields cover every nutrition input and a portion weight', () => {
   assert.deepEqual(Object.keys(NUTRIENT_PICKER_FIELDS).sort(), [

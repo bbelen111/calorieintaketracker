@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import {
   FOOD_LOG_TOAST_DURATION_MS,
   mergeFoodLogToast,
-} from '../utils/food/foodLogToast.js';
+} from '../utils/food/foodLogToast.ts';
 
 let activeToast = null;
 let dismissTimer = null;

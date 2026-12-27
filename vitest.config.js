@@ -28,7 +28,7 @@ export default defineConfig({
       include: [
         'src/components/**/*.{js,jsx,ts,tsx}',
         'src/hooks/**/*.{js,jsx,ts,tsx}',
-        'src/utils/visuals/modalStack.js',
+        'src/utils/visuals/modalStack.ts',
         // Plugin-boundary service owned by this tier (the rest of services/** is
         // logic-only and covered by the Node tier).
         'src/services/barcodeScanner.js',

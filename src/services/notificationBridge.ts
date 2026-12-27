@@ -9,7 +9,7 @@
  * (`localhost:5173`), every call degrades cleanly without throwing.
  */
 import { Capacitor, registerPlugin } from '@capacitor/core';
-import { isAndroid, isNative } from '../utils/platform.js';
+import { isAndroid, isNative } from '../utils/platform.ts';
 import type { PluginListenerHandle } from '@capacitor/core';
 import type {
   ActionPerformed,

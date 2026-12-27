@@ -11,14 +11,14 @@ Food search now reads from `src/constants/food/foodDatabase.sqlite` through `src
 - `getFoodById(id)`
 - `getFoodsByIds(ids)`
 - `getDistinctSubcategories(category)`
-- `warmUpFoodCatalog()` — initialises the sql.js WASM engine + fetches/parses the bundled SQLite DB + primes the `foods` table-column detection (best-effort, singleton-backed; failures fall back to the lazy first-query path). Called from `hooks/useFoodCatalogWarmUp.js` during idle time after hydration so the first Food Search open does not pay all of it at once. The import in that hook must stay **dynamic** — a static import anywhere on the boot path would pull the catalog back into the eager bundle.
+- `warmUpFoodCatalog()` — initialises the sql.js WASM engine + fetches/parses the bundled SQLite DB + primes the `foods` table-column detection (best-effort, singleton-backed; failures fall back to the lazy first-query path). Called from `hooks/useFoodCatalogWarmUp.ts` during idle time after hydration so the first Food Search open does not pay all of it at once. The import in that hook must stay **dynamic** — a static import anywhere on the boot path would pull the catalog back into the eager bundle.
 
-`searchFoods(...)`, `buildLocalFoodList(...)`, Favourites search, and `searchRecentFoods(...)` share `src/utils/food/foodSearchQuery.js` (`parseSearchQuery`, `matchesFoodSearchQuery`, `scoreFoodSearchRelevance`) so multi-word order-independent queries (`"ground beef"` → `"Beef, ground, ..."`), ratios (`"93/7 ground beef"`), singular/plural pairs (`"egg whites"` → `"Egg, white, ..."`), US/UK spelling aliases (`"yoghurt"`, `"omelette"`), and culinary compounds (`"low fat"` ↔ `"lowfat"`) match and rank consistently across SQLite, local UI filtering, and AI lookup.
+`searchFoods(...)`, `buildLocalFoodList(...)`, Favourites search, and `searchRecentFoods(...)` share `src/utils/food/foodSearchQuery.ts` (`parseSearchQuery`, `matchesFoodSearchQuery`, `scoreFoodSearchRelevance`) so multi-word order-independent queries (`"ground beef"` → `"Beef, ground, ..."`), ratios (`"93/7 ground beef"`), singular/plural pairs (`"egg whites"` → `"Egg, white, ..."`), US/UK spelling aliases (`"yoghurt"`, `"omelette"`), and culinary compounds (`"low fat"` ↔ `"lowfat"`) match and rank consistently across SQLite, local UI filtering, and AI lookup.
 
 **Canonical module note:**
-- Use `src/constants/food/foodDatabase.js` as the only JS catalog entrypoint.
+- Use `src/constants/food/foodDatabase.ts` as the only JS catalog entrypoint.
 - `FOOD_DATABASE` remains an intentionally empty compatibility array inside the canonical module; do not repopulate static inline food data.
-- Root-level `src/constants/foodDatabase.js` no longer exists.
+- Root-level `src/constants/foodDatabase.ts` no longer exists.
 
 **Offline cleanup pipeline:**
 - `scripts/food-db/index.js` performs audit/clean/rebuild/replace. The rebuild writes the nullable micro columns (`fiber`, `sodium`, `saturated_fats`, `sugars`); legacy DBs without them are loaded defensively via `PRAGMA table_info` detection.
@@ -74,7 +74,7 @@ Search results are cached at two layers:
 - **In-memory query-result cache** (`FOODS_SEARCH_CACHE_TTL_MS` = 5 min, `FOODS_SEARCH_CACHE_MAX_ENTRIES` = 64, LRU-recency-refreshed) inside `services/foodCloud.js` — dedupes identical query/page/size reads within a session (`clearFoodsSearchCache()` clears it and is used by tests).
 - **Persisted cache-on-select** in `userData.cachedFoods` — only foods the user actually selects/logs survive across sessions.
 
-**Rename scope:** the online path is branded "online database / food cloud" end-to-end: `/api/foods` (+ legacy `/api/usda` alias), `VITE_FOODS_API_BASE`, `services/foodCloud.js`, `api/foodRows.js`, and the internal RAG pipeline is now cloud-native (`FOOD_SEARCH_SOURCE.CLOUD` = `'cloud'`, `cloud_search_failed`/`cloud_search_aborted`, `try_cloud`, `cloud_*` decision/telemetry keys, `defaultSource: 'cloud'`). Two deliberate exceptions stay USDA-encoded: the persisted `usda_<fdcId>` food-id prefix (data provenance; backs stored favourites/pins) and the `'usda'` nutrient-invariant scope in `constants/nutrients/nutrients.js` (US "carb by difference" semantics — a different domain, not the search source).
+**Rename scope:** the online path is branded "online database / food cloud" end-to-end: `/api/foods` (+ legacy `/api/usda` alias), `VITE_FOODS_API_BASE`, `services/foodCloud.js`, `api/foodRows.js`, and the internal RAG pipeline is now cloud-native (`FOOD_SEARCH_SOURCE.CLOUD` = `'cloud'`, `cloud_search_failed`/`cloud_search_aborted`, `try_cloud`, `cloud_*` decision/telemetry keys, `defaultSource: 'cloud'`). Two deliberate exceptions stay USDA-encoded: the persisted `usda_<fdcId>` food-id prefix (data provenance; backs stored favourites/pins) and the `'usda'` nutrient-invariant scope in `constants/nutrients/nutrients.ts` (US "carb by difference" semantics — a different domain, not the search source).
 
 **Micro nutrient mapping (fiber / sodium / saturatedFats / sugars):**
 - Micros are served **pre-curated per-100g** from the catalog (pipeline `build.js` normalization + source-scoped invariants) — the client no longer derives them from FDC `foodNutrients`, so `null` = untracked is inherited verbatim.
@@ -93,6 +93,6 @@ Search results are cached at two layers:
 
 ## Related Modules
 
-- `src/hooks/useFoodCatalogWarmUp.js` — Idle warm-up for the local food catalog (`sql.js` WASM + bundled SQLite); dynamic import only — must never enter the boot-critical bundle
-- `src/hooks/useNetworkStatus.js` — Online/offline detection
+- `src/hooks/useFoodCatalogWarmUp.ts` — Idle warm-up for the local food catalog (`sql.js` WASM + bundled SQLite); dynamic import only — must never enter the boot-critical bundle
+- `src/hooks/useNetworkStatus.ts` — Online/offline detection
 - `scripts/food-db/enrich-nutrients.js` — FDC bulk CSV join -> backfills `fiber`/`sodium`/`saturated_fats`/`sugars` by `fdc_id`

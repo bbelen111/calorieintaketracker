@@ -169,7 +169,7 @@
     would leave a phantom gap above the keyboard. `--keyboard-inset` is 0 on
     Android (the window itself resizes) and carries the covered height on iOS,
     where `resize: "none"` lets the keyboard overlay a full-height WebView.
-    Published by hooks/useKeyboardVisible.js.
+    Published by hooks/useKeyboardVisible.ts.
   */
   padding-bottom: max(
     env(safe-area-inset-bottom, 0px),
@@ -177,7 +177,7 @@
   );
   /* The inset arrives as a jump (the keyboard is done by then); glide the chrome
      up to it instead of snapping. Same duration/curve as ModalShell's centred
-     modals (KEYBOARD_GLIDE_* in hooks/useKeyboardGlide.js). */
+     modals (KEYBOARD_GLIDE_* in hooks/useKeyboardGlide.ts). */
   transition: padding-bottom 0.28s cubic-bezier(0.25, 0.8, 0.25, 1);
 }
 
@@ -240,7 +240,7 @@
 
     /* Display scale (Settings -> Appearance). `--font-scale` / `--density` are
        published on <html> by App.jsx from the persisted `fontScale` / `uiDensity`
-       (constants/appearance/uiScale.js); these are the defaults.
+       (constants/appearance/uiScale.ts); these are the defaults.
 
        Tailwind v4 derives every numeric spacing/size utility (p-4, gap-2, h-10,
        w-11...) from the single `--spacing` unit, so scaling it is a whole-layout
@@ -676,7 +676,7 @@
   Carousel slide sizing: each slide is 32px narrower than the viewport so the
   neighbouring screens peek 16px into view, flush against the screen edge (the
   carousel viewport is full-bleed). Keep in sync with SCREEN_EDGE_PEEK_PX in
-  utils/visuals/carouselLoop.js (16px per side), which each slide's wrapped
+  utils/visuals/carouselLoop.ts (16px per side), which each slide's wrapped
   `translateX(calc(<factor> * 100% + 16px))` also uses as its +16px inset — the
   `100%` resolves against THIS width, which is exactly the slide stride, so the
   geometry needs no measurement. Slides carry no transition for transform here on
@@ -688,7 +688,7 @@
     /*
     Peek edge alpha fade. The ramps are PERMANENT (one per edge) and only their
     strength moves, driven by the per-slide `--slide-fade-left/right` numbers the
-    shell writes imperatively (utils/visuals/carouselLoop.js →
+    shell writes imperatively (utils/visuals/carouselLoop.ts →
     resolveSlideFadeStrengths, quantized + written only on change):
 
       0 = the ramp is parked completely outside the slide → no fade
@@ -2486,7 +2486,7 @@
   /*
     Motion modes (Settings -> Appearance -> Animations). `<html data-motion>` is the
     resolved mode - set by main.jsx at startup and by App.jsx from the saved
-    preference (constants/appearance/motion.js). Replaces the old device-only
+    preference (constants/appearance/motion.ts). Replaces the old device-only
     `@media (prefers-reduced-motion)` block: `system` now resolves from that same
     media query in JS, so a device that asks for reduced motion still gets it, but a
     user can also choose it (or turn animation off) explicitly.

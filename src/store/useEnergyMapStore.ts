@@ -1,6 +1,6 @@
 import { createWithEqualityFn } from 'zustand/traditional';
 import { subscribeWithSelector } from 'zustand/middleware';
-import { cardioTypes as baseCardioTypes } from '../constants/cardio/cardioTypes.js';
+import { cardioTypes as baseCardioTypes } from '../constants/cardio/cardioTypes.ts';
 import {
   calculateBMR,
   calculateCalorieBreakdown,
@@ -14,7 +14,7 @@ import {
   resolveGoalCalorieDelta,
 } from '../utils/calculations/calculations.ts';
 import { clampCustomTdeeModifierPercent } from '../utils/calculations/customTdeeModifier.ts';
-import { normalizeDismissedGoalNudge } from '../utils/calculations/goalPlanCard.js';
+import { normalizeDismissedGoalNudge } from '../utils/calculations/goalPlanCard.ts';
 import { deriveTargetCreationModePayload } from '../utils/calculations/phaseTargetPlanning.ts';
 import {
   compareStepRanges,
@@ -40,7 +40,7 @@ import {
   applyDeviceBoundFields,
   getSessionIds,
   keepDetailsOfSessions,
-} from '../utils/data/fullExport.js';
+} from '../utils/data/fullExport.ts';
 import {
   deleteSessionDetails,
   pruneSessionDetails,
@@ -93,7 +93,7 @@ import { normalizeRecipe } from '../utils/food/recipe.ts';
 import {
   isSameScreenOrder,
   normalizeScreenOrder,
-} from '../constants/navigation/screens.js';
+} from '../constants/navigation/screens.ts';
 import {
   isSameActivityHeroOrder,
   normalizeActivityHeroOrder,
@@ -104,12 +104,12 @@ import {
   assignHeroSlot,
   getHeroAvailability,
   readHeroSlots,
-} from '../constants/appearance/heroAction.js';
+} from '../constants/appearance/heroAction.ts';
 import {
   areCardHintsSeenEqual,
   isCardHintKey,
   normalizeCardHintsSeen,
-} from '../constants/onboarding/cardHints.js';
+} from '../constants/onboarding/cardHints.ts';
 import {
   buildReplacementSession,
   createSessionId,
@@ -144,6 +144,7 @@ import type {
 } from '../types/store.ts';
 import type { UserData } from '../types/userData.ts';
 import type { StoredPhaseLogV2 } from '../utils/data/phaseLogV2.ts';
+import type { HeroSlot } from '../constants/appearance/heroAction.ts';
 
 /** Each Home hero slot and the `userData` field that stores its metric. */
 type HeroSlotField = [
@@ -171,8 +172,11 @@ interface CachedBurn {
   value: number;
 }
 
-const HERO_FIELD_TO_SLOT: Record<string, string> = Object.fromEntries(
-  Object.entries(HERO_SLOT_FIELDS).map(([slot, field]) => [field, slot])
+const HERO_FIELD_TO_SLOT: Record<string, HeroSlot> = Object.fromEntries(
+  Object.entries(HERO_SLOT_FIELDS).map(([slot, field]) => [
+    field,
+    slot as HeroSlot,
+  ])
 );
 
 const SAVE_DEBOUNCE_MS = 1000;
@@ -1170,7 +1174,7 @@ export const useEnergyMapStore = createWithEqualityFn<
           const next = assignHeroSlot(
             current,
             HERO_FIELD_TO_SLOT[field],
-            value,
+            value as string,
             options
           );
           const unchanged = (
