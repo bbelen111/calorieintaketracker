@@ -946,83 +946,86 @@
     animation: stepRangesViewBack 180ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
   }
 
-  /* In-tab drill-downs (Logbook <-> Phase Detail, Activity <-> Hubs): simultaneous
-     compositor-only cross-slide/crossfade. Outgoing layer stays mounted for
-     130ms so the viewport never drops to 0 opacity while the incoming layer
-     mounts/uploads textures; incoming leads with a fast opacity ramp over 220ms.
-     Motion stays inside .carousel-slide px-2 (8px) padding without overflow
-     clipping. `backwards` fill releases `transform` on settle so child press
-     feedback stays active. */
-  @keyframes tabDrillForward {
+  /* In-tab drill-downs (common/TabDrillContainer.tsx). Going in, the old view
+     lifts away and the new cards rise into place one after another; Back runs
+     it downwards. Vertical, so it never reads as a carousel swipe. The exit is
+     on the view and the entrance on its cards, so an interrupted entrance
+     fades out from where it got to. Transform + opacity only. */
+  @keyframes tabDrillCardForward {
     from {
       opacity: 0;
-      transform: translate3d(8px, 0, 0);
-    }
-    to {
-      opacity: 1;
-      transform: translate3d(0, 0, 0);
+      transform: translate3d(0, 28px, 0);
     }
   }
 
-  @keyframes tabDrillBack {
+  @keyframes tabDrillCardBack {
     from {
       opacity: 0;
-      transform: translate3d(-8px, 0, 0);
-    }
-    to {
-      opacity: 1;
-      transform: translate3d(0, 0, 0);
+      transform: translate3d(0, -16px, 0);
     }
   }
 
   @keyframes tabDrillExitForward {
-    from {
-      opacity: 1;
-      transform: translate3d(0, 0, 0);
-    }
     to {
       opacity: 0;
-      transform: translate3d(-6px, 0, 0);
+      transform: translate3d(0, -12px, 0);
     }
   }
 
   @keyframes tabDrillExitBack {
-    from {
-      opacity: 1;
-      transform: translate3d(0, 0, 0);
-    }
     to {
       opacity: 0;
-      transform: translate3d(6px, 0, 0);
+      transform: translate3d(0, 20px, 0);
     }
   }
 
-  .tab-drill-forward {
-    animation: tabDrillForward 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  .tab-drill-forward > * > * {
+    animation: tabDrillCardForward 350ms cubic-bezier(0.22, 1, 0.36, 1)
+      backwards;
   }
 
-  .tab-drill-back {
-    animation: tabDrillBack 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  .tab-drill-back > * > * {
+    animation: tabDrillCardBack 290ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  /* Later cards share the last delay: they are usually below the fold. */
+  .tab-drill-forward > * > :nth-child(2) {
+    animation-delay: 35ms;
+  }
+
+  .tab-drill-forward > * > :nth-child(3) {
+    animation-delay: 70ms;
+  }
+
+  .tab-drill-forward > * > :nth-child(n + 4) {
+    animation-delay: 105ms;
+  }
+
+  .tab-drill-back > * > :nth-child(2) {
+    animation-delay: 25ms;
+  }
+
+  .tab-drill-back > * > :nth-child(n + 3) {
+    animation-delay: 50ms;
   }
 
   .tab-drill-exit-forward {
-    animation: tabDrillExitForward 130ms cubic-bezier(0.32, 0, 0.67, 0)
-      forwards;
+    animation: tabDrillExitForward 120ms ease-out forwards;
   }
 
   .tab-drill-exit-back {
-    animation: tabDrillExitBack 130ms cubic-bezier(0.32, 0, 0.67, 0) forwards;
+    animation: tabDrillExitBack 120ms ease-out forwards;
   }
 
-  /* Activity bar title (common/ActivityHubTitle.tsx). Transitions, not
+  /* Tab header title (common/DrillHeaderTitle.tsx). Transitions, not
      keyframes, so a quick Back reverses from the current position. Movement is
      transform + opacity only; it stays smooth while the hub body mounts. The
      closed state holds the exit timing, `data-open='true'` the entrance. */
   .hub-title-parent {
     color: rgb(var(--foreground));
     transition:
-      color 220ms ease-out,
-      opacity 120ms ease-out;
+      color 185ms ease-out,
+      opacity 100ms ease-out;
   }
 
   .hub-title[data-open='true'] .hub-title-parent {
@@ -1033,24 +1036,24 @@
     opacity: 0;
     transform: translate3d(12px, 0, 0);
     transition:
-      opacity 150ms ease-in,
-      transform 200ms cubic-bezier(0.33, 0.3, 0.5, 1);
+      opacity 125ms ease-in,
+      transform 170ms cubic-bezier(0.33, 0.3, 0.5, 1);
   }
 
   .hub-title[data-open='true'] .hub-title-part {
     opacity: 1;
     transform: translate3d(0, 0, 0);
     transition:
-      opacity 180ms ease-out,
-      transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+      opacity 150ms ease-out,
+      transform 270ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .hub-title[data-open='true'] .hub-title-part-late {
-    transition-delay: 45ms;
+    transition-delay: 35ms;
   }
 
   /* Hub to hub: the old name rolls out one way as the new one rolls in. The
-     name is generated content so the unused two never reach text queries. */
+     name is generated content so the unused ones never reach text queries. */
   .hub-title-word {
     display: inline-block;
   }
@@ -1061,8 +1064,8 @@
 
   .hub-title-word[data-rolls='true'] {
     transition:
-      opacity 200ms ease-out,
-      transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+      opacity 170ms ease-out,
+      transform 270ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .hub-title-word:not([data-place='here']) {
@@ -1105,21 +1108,19 @@
   }
 
   .header-pill-logbook {
-    --pill-back: var(--pill-back-label);
+    /* One icon each way on phones: they swap inside a pill that stays put. */
+    --pill-back: 3.25rem;
     --pill-back-shift: 0%;
     --pill-rest: 3.25rem;
-    --pill-rest-shift: calc(100% - var(--pill-rest));
     --pill-exit: rotate(90deg) scale(0.6);
-    --pill-back-exit: translate3d(14px, 0, 0) scale(0.8);
   }
 
   @media (min-width: 640px) {
     .header-pill-logbook {
+      --pill-back: var(--pill-back-label);
       --pill-back-shift: calc(100% - var(--pill-back));
       --pill-rest: calc(3.9rem + 5.2rem * var(--font-scale));
-      --pill-rest-shift: 0%;
       --pill-exit: translate3d(16px, 0, 0) scale(0.8);
-      --pill-back-exit: translate3d(-12px, 0, 0) scale(0.8);
     }
   }
 
@@ -1140,7 +1141,7 @@
   .header-pill-plate {
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
     transform: translate3d(var(--pill-rest-shift), 0, 0);
-    transition: transform 320ms var(--pill-curve);
+    transition: transform 270ms var(--pill-curve);
   }
 
   .header-pill[data-open='true'] .header-pill-plate {
@@ -1151,7 +1152,7 @@
     position: absolute;
     inset: 0;
     box-shadow: 0 6px 16px -6px rgb(var(--primary) / 0.5);
-    transition: opacity 200ms ease-out 120ms;
+    transition: opacity 170ms ease-out 100ms;
   }
 
   .header-pill-glow-rest {
@@ -1173,20 +1174,20 @@
   .header-pill-action,
   .header-pill-chevron {
     transition:
-      opacity 180ms ease-out 60ms,
-      transform 320ms var(--pill-curve) 30ms;
+      opacity 150ms ease-out 50ms,
+      transform 270ms var(--pill-curve) 25ms;
   }
 
   .header-pill-action-last {
-    transition-delay: 30ms, 0ms;
+    transition-delay: 25ms, 0ms;
   }
 
   .header-pill[data-open='true'] .header-pill-action {
     opacity: 0;
     transform: var(--pill-exit);
     transition:
-      opacity 110ms ease-out,
-      transform 220ms var(--pill-curve);
+      opacity 95ms ease-out,
+      transform 185ms var(--pill-curve);
   }
 
   .header-pill[data-open='true'] .header-pill-action-last {
@@ -1197,8 +1198,8 @@
     opacity: 0;
     transform: var(--pill-back-exit);
     transition:
-      opacity 110ms ease-out,
-      transform 220ms var(--pill-curve);
+      opacity 95ms ease-out,
+      transform 185ms var(--pill-curve);
   }
 
   @keyframes tabCrossfadeIn {
@@ -2586,15 +2587,16 @@
   /* In-tab drill-downs: reduced motion keeps opacity
      crossfade without translation/scale; off mode disables immediately. */
   :root[data-motion='reduced']
-    :is(.tab-drill-forward, .tab-drill-back) {
+    :is(.tab-drill-forward, .tab-drill-back)
+    > *
+    > * {
     animation-name: tabCrossfadeIn;
-    transform: none !important;
+    animation-delay: 0ms;
   }
 
   :root[data-motion='reduced']
     :is(.tab-drill-exit-forward, .tab-drill-exit-back) {
     animation-name: tabCrossfadeOut;
-    transform: none !important;
   }
 
   /* Tab header pill: the icons still fade; the plate jumps to its size. */
@@ -2608,7 +2610,7 @@
     transition-delay: 0ms !important;
   }
 
-  /* Activity bar title: the fades stay, the slide and roll go. */
+  /* Tab header title: the fades stay, the slide and roll go. */
   :root:is([data-motion='reduced'], [data-motion='off'])
     :is(.hub-title-part, .hub-title-word) {
     transform: none !important;
@@ -2616,14 +2618,12 @@
   }
 
   :root[data-motion='off']
-    :is(
-      .tab-drill-forward,
-      .tab-drill-back,
-      .tab-drill-exit-forward,
-      .tab-drill-exit-back
-    ) {
+    :is(.tab-drill-forward, .tab-drill-back)
+    > *
+    > *,
+  :root[data-motion='off']
+    :is(.tab-drill-exit-forward, .tab-drill-exit-back) {
     animation: none !important;
-    transform: none !important;
   }
 
   :root:is([data-motion='reduced'], [data-motion='off'])::view-transition-old(

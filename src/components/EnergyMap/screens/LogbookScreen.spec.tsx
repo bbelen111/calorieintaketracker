@@ -352,7 +352,7 @@ describe('LogbookScreen Daily Ledger card', () => {
     ).toBeGreaterThanOrEqual(2);
   });
 
-  it('keeps the persistent Logbook header, swaps New Phase for Back, and animates forward/back on detail drill', () => {
+  it('keeps the persistent Logbook header, swaps New Phase for Back, and animates forward/back on detail drill', async () => {
     seed({});
     const onBack = vi.fn();
     const { container, rerender } = render(
@@ -367,9 +367,10 @@ describe('LogbookScreen Daily Ledger card', () => {
       />
     );
 
+    const title = screen.getByRole('heading', { name: 'Logbook', level: 1 });
     expect(
-      screen.getByRole('heading', { name: 'Logbook', level: 1 })
-    ).toBeInTheDocument();
+      screen.queryByRole('button', { name: 'Logbook overview' })
+    ).toBeNull();
     expect(
       screen.getByRole('button', { name: 'New Phase' })
     ).toBeInTheDocument();
@@ -399,11 +400,12 @@ describe('LogbookScreen Daily Ledger card', () => {
       />
     );
 
+    // The same title stays mounted and slides in ` / Phase`.
     expect(
-      screen.getByRole('heading', { name: 'Logbook', level: 1 })
-    ).toBeInTheDocument();
+      screen.getByRole('heading', { name: 'Logbook / Phase', level: 1 })
+    ).toBe(title);
     expect(screen.queryByRole('button', { name: 'New Phase' })).toBeNull();
-    expect(screen.getByText('Mock Phase Detail')).toBeInTheDocument();
+    expect(await screen.findByText('Mock Phase Detail')).toBeInTheDocument();
 
     drillWrapper = container.querySelector('[data-drill-direction]');
     expect(drillWrapper).toHaveAttribute('data-drill-direction', 'forward');
@@ -415,6 +417,8 @@ describe('LogbookScreen Daily Ledger card', () => {
     const backButton = screen.getByRole('button', { name: 'Back to Logbook' });
     fireEvent.click(backButton);
     expect(onBack).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Logbook overview' }));
+    expect(onBack).toHaveBeenCalledTimes(2);
 
     rerender(
       <LogbookScreen
@@ -430,12 +434,17 @@ describe('LogbookScreen Daily Ledger card', () => {
       />
     );
 
+    await waitFor(() =>
+      expect(
+        container.querySelector('[data-drill-direction="back"]')
+      ).not.toBeNull()
+    );
     drillWrapper = container.querySelector('[data-drill-direction]');
-    expect(drillWrapper).toHaveAttribute('data-drill-direction', 'back');
     expect(drillWrapper).toHaveClass('tab-drill-back');
 
     expect(pill).toBeInTheDocument();
     expect(pill).toHaveAttribute('data-open', 'false');
+    expect(screen.getByRole('heading', { name: 'Logbook' })).toBe(title);
     expect(
       screen.getByRole('button', { name: 'New Phase' })
     ).toBeInTheDocument();

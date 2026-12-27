@@ -9,8 +9,19 @@ import {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   resetMotionMode();
 });
+
+/** Past the frame that draws the old view leaving, so the new one mounts. */
+const drawFrame = () => act(() => vi.advanceTimersByTime(20));
+const settle = () => act(() => vi.advanceTimersByTime(510));
+
+const view = (key: string, isDetail = key !== 'root') => (
+  <TabDrillContainer isDetail={isDetail} viewKey={key}>
+    <div>{key} view</div>
+  </TabDrillContainer>
+);
 
 describe('TabDrillContainer', () => {
   it('crossfades forward/back while keeping the outgoing DOM node mounted until exit finishes', () => {
@@ -37,6 +48,12 @@ describe('TabDrillContainer', () => {
       </TabDrillContainer>
     );
 
+    // The old view starts leaving first; the new one mounts a frame later.
+    expect(rootNode.parentElement).toHaveClass('tab-drill-exit-forward');
+    expect(rootNode.parentElement).toHaveAttribute('inert');
+    expect(screen.queryByText('Detail view 1')).toBeNull();
+    drawFrame();
+
     const exiting = container.querySelector('[data-drill-exiting="true"]');
     expect(exiting).toBeInTheDocument();
     expect(exiting).toHaveAttribute('aria-hidden', 'true');
@@ -49,12 +66,11 @@ describe('TabDrillContainer', () => {
     expect(active).toHaveClass('tab-drill-forward');
     expect(screen.getByText('Detail view 1')).toBeInTheDocument();
 
-    // Same viewKey update preserves active DOM node and cleans exiting layer after fallback timer
+    // Settling drops the old view and the entrance class, keeping the node
     const detailNode = screen.getByText('Detail view 1');
-    act(() => {
-      vi.advanceTimersByTime(175);
-    });
+    settle();
     expect(container.querySelector('[data-drill-exiting]')).toBeNull();
+    expect(active).not.toHaveClass('tab-drill-forward');
 
     rerender(
       <TabDrillContainer isDetail={true} viewKey="detail-1">
@@ -69,26 +85,85 @@ describe('TabDrillContainer', () => {
         <div>Detail view 2</div>
       </TabDrillContainer>
     );
+    drawFrame();
     rerender(
       <TabDrillContainer isDetail={false} viewKey="root">
         <div>Root view</div>
       </TabDrillContainer>
     );
+    drawFrame();
 
     expect(
       container.querySelectorAll('[data-drill-exiting="true"]')
     ).toHaveLength(1);
     const backExit = container.querySelector('[data-drill-exiting="true"]');
     expect(backExit).toHaveClass('tab-drill-exit-back');
+    // Interrupted part-way in, so its cards finish arriving under the fade.
+    expect(backExit).toHaveClass('tab-drill-forward');
     active = container.querySelector('[data-drill-direction]');
     expect(active).toHaveAttribute('data-drill-direction', 'back');
     expect(active).toHaveClass('tab-drill-back');
 
     // Exiting layer cleans up automatically after the fallback timer
-    act(() => {
-      vi.advanceTimersByTime(175);
-    });
+    settle();
     expect(container.querySelector('[data-drill-exiting]')).toBeNull();
+  });
+
+  it('does not replay the entrance of a settled view when it leaves', () => {
+    vi.useFakeTimers();
+    const { container, rerender } = render(view('root'));
+    rerender(view('steps'));
+    drawFrame();
+    settle();
+    rerender(view('root'));
+    drawFrame();
+
+    const exiting = container.querySelector('[data-drill-exiting]');
+    expect(exiting).toHaveClass('tab-drill-exit-back');
+    expect(exiting).not.toHaveClass('tab-drill-forward');
+  });
+
+  it('opens a detail from the top and returns to where the list was', () => {
+    vi.useFakeTimers();
+    let scrollY = 300;
+    vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => scrollY);
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(((
+      options: ScrollToOptions
+    ) => {
+      scrollY = options.top ?? 0;
+    }) as typeof window.scrollTo);
+
+    const { container, rerender } = render(view('root'));
+    rerender(view('steps'));
+    drawFrame();
+    expect(scrollY).toBe(0);
+    // The leaving list is held where it was on screen.
+    expect(container.querySelector('[data-drill-exiting]')).toHaveStyle({
+      top: '-300px',
+    });
+
+    settle();
+    rerender(view('root'));
+    drawFrame();
+    expect(scrollY).toBe(300);
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves the scroll alone when its tab is off screen', () => {
+    vi.useFakeTimers();
+    vi.spyOn(window, 'scrollY', 'get').mockReturnValue(300);
+    const scrollTo = vi
+      .spyOn(window, 'scrollTo')
+      .mockImplementation(() => undefined);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(window.innerWidth, 0, window.innerWidth, 500)
+    );
+
+    const { rerender } = render(view('root'));
+    rerender(view('steps'));
+    drawFrame();
+    expect(screen.getByText('steps view')).toBeInTheDocument();
+    expect(scrollTo).not.toHaveBeenCalled();
   });
 
   it('swaps immediately with no exiting layer when motion mode is off', () => {

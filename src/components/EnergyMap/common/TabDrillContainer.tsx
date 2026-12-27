@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MOTION_MODES } from '../../../constants/appearance/motion.ts';
 import { getMotionMode } from '../../../utils/visuals/motionPreference.ts';
 import type { ReactNode } from 'react';
@@ -17,6 +17,7 @@ interface DrillTransition {
   nextId: number;
   active: DrillView;
   exiting: (DrillView & { exitDirection: DrillDirection }) | null;
+  settled: boolean;
 }
 
 interface TabDrillContainerProps {
@@ -26,13 +27,36 @@ interface TabDrillContainerProps {
   children: ReactNode;
 }
 
-const DRILL_EXIT_FALLBACK_MS = 170;
+/** Past the last card's delay + duration (`.tab-drill-*` in index.css). */
+const DRILL_SETTLE_MS = 500;
+
+const ENTER_CLASSES: Record<DrillDirection, string> = {
+  none: '',
+  forward: 'tab-drill-forward',
+  back: 'tab-drill-back',
+};
+
+const EXIT_CLASSES: Record<DrillDirection, string> = {
+  none: '',
+  forward: 'tab-drill-exit-forward',
+  back: 'tab-drill-exit-back',
+};
+
+const joinClasses = (...classes: string[]) => classes.filter(Boolean).join(' ');
 
 /**
- * Simultaneous GPU-composited cross-slide/crossfade container for in-tab
- * drill-downs (Logbook <-> PhaseDetailScreen and Activity <-> Hubs).
- * Keeps the outgoing DOM node mounted under its original React key during exit
- * so the viewport never drops to 0 opacity while the incoming view mounts.
+ * The body under a tab's persistent header, for in-tab drill-downs
+ * (Logbook <-> PhaseDetailScreen and Activity <-> Hubs).
+ *
+ * A switch takes two steps, so the tap never waits for the new view to mount:
+ * 1. The header changes and the old view starts leaving, and that is drawn.
+ * 2. The new view mounts in one go and its cards cascade in. The old view keeps
+ *    its DOM node, so its exit carries on (CSS, on the compositor).
+ *
+ * Do not slice step 2 (`useDeferredValue`, transitions): it landed ~200ms later
+ * on a slow CPU, which left a blank gap.
+ *
+ * The page opens a detail from the top and returns to where the list was.
  */
 export const TabDrillContainer = ({
   isDetail,
@@ -50,105 +74,142 @@ export const TabDrillContainer = ({
       children,
     },
     exiting: null,
+    settled: true,
   }));
+  const { active, exiting, settled } = transition;
+  const containerRef = useRef<HTMLDivElement>(null);
+  const exitingRef = useRef<HTMLDivElement>(null);
+  const listScrollRef = useRef<number | null>(null);
 
-  if (transition.active.viewKey !== viewKey) {
-    const direction = isDetail
-      ? 'forward'
-      : transition.active.isDetail
-        ? 'back'
-        : 'none';
-    const shouldCrossfade =
-      direction !== 'none' && getMotionMode() !== MOTION_MODES.OFF;
-    const nextId = transition.nextId;
+  const [paintedKey, setPaintedKey] = useState(viewKey);
 
+  const isSwitching = active.viewKey !== viewKey;
+  const direction: DrillDirection = isDetail
+    ? 'forward'
+    : active.isDetail
+      ? 'back'
+      : 'none';
+  const shouldAnimateExit =
+    direction !== 'none' && getMotionMode() !== MOTION_MODES.OFF;
+  const isLeaving = isSwitching && shouldAnimateExit && paintedKey !== viewKey;
+
+  if (isSwitching && !isLeaving) {
     setTransition({
-      nextId: nextId + 1,
+      nextId: transition.nextId + 1,
       active: {
-        id: nextId,
+        id: transition.nextId,
         viewKey,
         isDetail,
         direction,
         children,
       },
-      exiting: shouldCrossfade
+      exiting: shouldAnimateExit
         ? {
-            ...transition.active,
+            ...active,
+            // Settled views must not replay their entrance on the way out.
+            direction: settled ? 'none' : active.direction,
             exitDirection: direction,
           }
         : null,
+      settled: direction === 'none',
     });
-  } else if (transition.active.children !== children) {
+  } else if (!isSwitching && active.children !== children) {
     setTransition((prev) => ({
       ...prev,
-      active: {
-        ...prev.active,
-        isDetail,
-        children,
-      },
+      active: { ...prev.active, isDetail, children },
     }));
   }
 
-  const exitingId = transition.exiting?.id ?? null;
+  useEffect(() => {
+    if (paintedKey === viewKey) return undefined;
+    // A task queued from a frame callback runs after that frame is drawn.
+    let task = 0;
+    const frame = window.requestAnimationFrame(() => {
+      task = window.setTimeout(() => setPaintedKey(viewKey), 0);
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(task);
+    };
+  }, [paintedKey, viewKey]);
+
+  const activeId = active.id;
+  const activeDirection = active.direction;
+
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    if (!container || activeDirection === 'none') return;
+
+    // Drilled from another tab: the scroll position belongs to that screen.
+    const { left, width } = container.getBoundingClientRect();
+    const center = left + width / 2;
+    if (center < 0 || center > window.innerWidth) {
+      listScrollRef.current = null;
+      return;
+    }
+
+    const from = window.scrollY;
+    let to = 0;
+    if (activeDirection === 'forward') {
+      listScrollRef.current ??= from;
+    } else {
+      to = listScrollRef.current ?? from;
+      listScrollRef.current = null;
+    }
+    if (to === from) return;
+
+    window.scrollTo({ top: to, behavior: 'instant' });
+    // Hold the leaving view where it was on screen.
+    if (exitingRef.current) {
+      exitingRef.current.style.top = `${window.scrollY - from}px`;
+    }
+  }, [activeId, activeDirection]);
 
   useEffect(() => {
-    if (exitingId == null) return undefined;
+    if (settled) return undefined;
+    // One clean-up after everything has landed. It also drops the entrance
+    // class, so a card added or moved later does not play it.
     const timer = window.setTimeout(() => {
       setTransition((prev) =>
-        prev.exiting?.id === exitingId ? { ...prev, exiting: null } : prev
+        prev.active.id === activeId
+          ? { ...prev, exiting: null, settled: true }
+          : prev
       );
-    }, DRILL_EXIT_FALLBACK_MS);
+    }, DRILL_SETTLE_MS);
     return () => window.clearTimeout(timer);
-  }, [exitingId]);
-
-  const enterClass =
-    transition.active.direction === 'forward'
-      ? 'tab-drill-forward'
-      : transition.active.direction === 'back'
-        ? 'tab-drill-back'
-        : '';
-
-  const exitClass =
-    transition.exiting?.exitDirection === 'forward'
-      ? 'tab-drill-exit-forward'
-      : transition.exiting?.exitDirection === 'back'
-        ? 'tab-drill-exit-back'
-        : '';
+  }, [activeId, settled]);
 
   return (
-    <div className="relative">
-      {transition.exiting && (
+    <div ref={containerRef} className="relative">
+      {exiting && (
         <div
-          key={transition.exiting.id}
+          key={exiting.id}
+          ref={exitingRef}
           aria-hidden="true"
           inert=""
           data-drill-exiting="true"
-          className={[
+          className={joinClasses(
             'absolute inset-x-0 top-0 z-0 pointer-events-none select-none',
-            exitClass,
-          ]
-            .filter(Boolean)
-            .join(' ')}
-          onAnimationEnd={(event) => {
-            if (event.target !== event.currentTarget) return;
-            setTransition((prev) =>
-              prev.exiting?.id === transition.exiting?.id
-                ? { ...prev, exiting: null }
-                : prev
-            );
-          }}
+            // Left part-way in, its cards finish arriving under the fade.
+            ENTER_CLASSES[exiting.direction],
+            EXIT_CLASSES[exiting.exitDirection]
+          )}
         >
-          {transition.exiting.children}
+          {exiting.children}
         </div>
       )}
       <div
-        key={transition.active.id}
-        data-drill-direction={transition.active.direction}
-        className={['relative z-[1]', enterClass, className]
-          .filter(Boolean)
-          .join(' ')}
+        key={active.id}
+        inert={isLeaving ? '' : undefined}
+        data-drill-direction={active.direction}
+        className={joinClasses(
+          'relative z-[1]',
+          settled ? '' : ENTER_CLASSES[active.direction],
+          isLeaving ? EXIT_CLASSES[direction] : '',
+          className
+        )}
       >
-        {children}
+        {isLeaving ? active.children : children}
       </div>
     </div>
   );

@@ -570,7 +570,7 @@ describe('ActivityScreen', () => {
     ).toBeInTheDocument();
   });
 
-  it('uses directional drill animations when entering and exiting an Activity hub', () => {
+  it('uses directional drill animations when entering and exiting an Activity hub', async () => {
     const { container, rerender } = renderActivityScreen();
 
     let drillWrapper = container.querySelector('[data-drill-direction]');
@@ -592,6 +592,7 @@ describe('ActivityScreen', () => {
       />
     );
 
+    expect(await screen.findByText('Workout Hub')).toBeInTheDocument();
     drillWrapper = container.querySelector('[data-drill-direction]');
     expect(drillWrapper).toHaveAttribute('data-drill-direction', 'forward');
     expect(drillWrapper).toHaveClass('tab-drill-forward');
@@ -610,8 +611,12 @@ describe('ActivityScreen', () => {
       />
     );
 
+    await waitFor(() =>
+      expect(
+        container.querySelector('[data-drill-direction="back"]')
+      ).not.toBeNull()
+    );
     drillWrapper = container.querySelector('[data-drill-direction]');
-    expect(drillWrapper).toHaveAttribute('data-drill-direction', 'back');
     expect(drillWrapper).toHaveClass('tab-drill-back');
 
     expect(pill).toBeInTheDocument();

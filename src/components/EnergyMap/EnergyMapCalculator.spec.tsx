@@ -1732,9 +1732,9 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     ).toBeInTheDocument();
 
     // 2. Workouts hero -> WorkoutHubScreen -> Android back returns to Activity hero stack
-    const workoutsHero = screen
-      .getByRole('heading', { name: 'Workouts' })
-      .closest('[role="button"]');
+    const workoutsHero = (
+      await screen.findByRole('heading', { name: 'Workouts' })
+    ).closest('[role="button"]');
     await user.click(workoutsHero!);
     expect(await screen.findByText("Today's Sessions")).toBeInTheDocument();
     expect(
@@ -1917,7 +1917,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     await user.click(phaseCard);
 
     expect(
-      screen.getByRole('heading', { name: 'Logbook', level: 1 })
+      screen.getByRole('heading', { name: 'Logbook / Phase', level: 1 })
     ).toBeInTheDocument();
     expect(
       await screen.findByRole('heading', { name: 'Spring Cut', level: 2 })

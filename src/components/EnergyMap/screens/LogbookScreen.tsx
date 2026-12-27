@@ -28,6 +28,7 @@ import { formatDateLabel } from '../../../utils/measurements/weight.ts';
 import { InsightStatus } from '../common/InsightHeadline.tsx';
 import { DayBalanceStrip } from '../common/DayBalanceStrip.tsx';
 import { CardStatMetric, CardStatSplit } from '../common/CardStatSplit.tsx';
+import { DrillHeaderTitle } from '../common/DrillHeaderTitle.tsx';
 import { HeaderMorphPill } from '../common/HeaderMorphPill.tsx';
 import { TabDrillContainer } from '../common/TabDrillContainer.tsx';
 import { normalizeOnTargetTolerance } from '../../../constants/goals/onTarget.ts';
@@ -780,6 +781,9 @@ const LogbookBody = memo(function LogbookBody({
   );
 });
 
+// The phase's own name heads the card below, and can be any length.
+const LOGBOOK_PARTS = [['phase', 'Phase']] as const;
+
 // Memoized: the orchestrator's local state churn (modal opens, drafts,
 // pickers) re-renders its whole tree; the carousel screens receive stable
 // props, so React.memo keeps unrelated screens from reconciling each time.
@@ -801,22 +805,21 @@ export const LogbookScreen = memo(function LogbookScreen({
     <div className="space-y-5 pb-10">
       {/* Persistent Top Logbook Header */}
       <div className="bg-surface rounded-2xl p-6 border border-border shadow-lg">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <ClipboardList
-              className="text-accent-blue shrink-0"
-              size={32}
-              aria-hidden="true"
-            />
-            <h1 className="text-2xl md:text-3xl font-black text-foreground">
-              Logbook
-            </h1>
-          </div>
+        <div className="flex items-center justify-between gap-2 md:gap-3">
+          <DrillHeaderTitle
+            icon={ClipboardList}
+            title="Logbook"
+            parts={LOGBOOK_PARTS}
+            activePart={activePhaseId != null ? 'phase' : null}
+            onBack={onBack}
+          />
           <HeaderMorphPill
             variant="logbook"
             isOpen={activePhaseId != null}
             onBack={onBack}
             backLabel="Back to Logbook"
+            // Icon-only on phones, like Activity.
+            backTextClassName="hidden sm:inline"
           >
             <button
               type="button"
