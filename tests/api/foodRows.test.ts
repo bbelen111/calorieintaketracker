@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { toCatalogPayloadRows, toLegacyFdcRows } from '../../api/foodRows.js';
+import { toCatalogPayloadRows, toLegacyFdcRows } from '../../api/foodRows.ts';
 
 test('toCatalogPayloadRows whitelists catalog keys and parses portions', () => {
   const rows = toCatalogPayloadRows([

@@ -19,7 +19,7 @@ import {
   computeNextVersion,
   computeVersionCode,
   parseSemver,
-} from '../../scripts/release/bump-version.js';
+} from '../../scripts/release/bump-version.ts';
 
 const SAMPLE_PACKAGE_JSON = `{
   "name": "energy-map-calculator",

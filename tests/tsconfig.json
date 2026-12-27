@@ -1,5 +1,7 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": { "types": ["vite/client", "node"] },
-  "include": ["**/*.ts", "../src/**/*.d.ts"]
+  "include": ["**/*.ts", "../src/**/*.d.ts"],
+  // Stand-ins for the few Node modules the UI specs use; the real types win here.
+  "exclude": ["../src/tests/node.d.ts"]
 }

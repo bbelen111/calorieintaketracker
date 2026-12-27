@@ -4,11 +4,11 @@
 
 ## OpenRouter AI Parsing Integration
 
-OpenRouter food parsing is proxied through `api/openrouter.js` (server-side key handling) and consumed by `src/services/openrouter.ts`.
+OpenRouter food parsing is proxied through `api/openrouter.ts` (server-side key handling) and consumed by `src/services/openrouter.ts`.
 
 **Gateway modes + instruction sources:**
-- `api/openrouter.js` supports `mode: 'extraction' | 'presentation' | 'grounding_lookup'`.
-- Canonical prompt sources live in `api/openrouter.js`:
+- `api/openrouter.ts` supports `mode: 'extraction' | 'presentation' | 'grounding_lookup'`.
+- Canonical prompt sources live in `api/openrouter.ts`:
   - `EXTRACTION_SYSTEM_INSTRUCTION`
   - `PRESENTATION_SYSTEM_INSTRUCTION`
   - `GROUNDING_LOOKUP_SYSTEM_INSTRUCTION`
@@ -30,7 +30,7 @@ OpenRouter food parsing is proxied through `api/openrouter.js` (server-side key 
 - Stage timing/budget constants are the single source of truth in `services/ragBudget.ts` (`RAG_TIMING`, `resolveRagStageTimeoutMs`, `RAG_MAX_DEFERRED_GROUNDING_ENTRIES`, `RAG_GROUNDING_BATCH_MAX_NAMES`, `RAG_LOOKUP_CONCURRENCY_LIMIT`, `assertRagTimingInvariants`) — do not hardcode per-stage timeout values in callers. The grounding batch budget invariant derives its worst case from the chunk waves (`ceil(maxDeferred / maxBatchNames)`), so both constants must move together.
 - Reason codes (user-facing messages, recovery hints, chip labels) are centralized in `services/foodLookupReasons.ts` and re-exported by `services/foodLookupContext.ts`.
 
-**Serverless security/env configuration (`api/openrouter.js`):**
+**Serverless security/env configuration (`api/openrouter.ts`):**
 - CORS allowlist is driven by `ALLOWED_ORIGINS` (or singular fallback `ALLOWED_ORIGIN`).
 - Payload guards are enforced server-side (`messages` count + serialized payload size cap).
 - Per-IP throttling via Upstash REST - the only control that bounds LLM spend, and a no-op unless BOTH credentials are set:
@@ -67,7 +67,7 @@ OpenRouter food parsing is proxied through `api/openrouter.js` (server-side key 
 - Format entry `name` in Title Case and retain explicit portion counts/sizes (`"Pepperoni Pizza (2 Large Slices)"`, `"3-Egg Omelette"`) while keeping `lookupTerms` unquantified base food names (`["egg omelet", "egg"]`); keep estimated macros Atwater-consistent with calories (`4P + 4C + 9F`) using realistic edible weights (`1 large egg ≈ 50 g`, `1 large pepperoni slice ≈ 115–135 g`).
 - Preserve machine payload contract exactly (`<food_parser_json>...</food_parser_json>` schema; the v1.1 additions — top-level `lookupTerms` on clarification, grounding portion/micros — were coordinated parser+test updates and must stay in sync with `normalizeFoodParserEntryV1Dot1` / `parseFoodParserPayloadFromText`).
 
-If adjusting OpenRouter behavior, update the mode-specific instruction in `api/openrouter.js` first and verify parser/contract stability with `tests/utils/openrouter.test.ts` and `tests/api/openrouter.contract.test.ts`.
+If adjusting OpenRouter behavior, update the mode-specific instruction in `api/openrouter.ts` first and verify parser/contract stability with `tests/utils/openrouter.test.ts` and `tests/api/openrouter.contract.test.ts`.
 
 **Lookup diagnostics requirements (`src/services/foodLookupContext.ts`):**
 - Preserve structured `errorReasonsBySource` metadata (in addition to `errorsBySource` text).
@@ -90,7 +90,7 @@ If adjusting OpenRouter behavior, update the mode-specific instruction in `api/o
 
 ## Invariants & Pitfalls
 
-- **OpenRouter instruction authority is server-side and mode-specific:** Keep behavioral prompt updates in `api/openrouter.js` (`EXTRACTION_SYSTEM_INSTRUCTION`, `PRESENTATION_SYSTEM_INSTRUCTION`, `GROUNDING_LOOKUP_SYSTEM_INSTRUCTION`) and preserve the existing `food_parser_json` schema unless a coordinated parser/test update is intentional.
+- **OpenRouter instruction authority is server-side and mode-specific:** Keep behavioral prompt updates in `api/openrouter.ts` (`EXTRACTION_SYSTEM_INSTRUCTION`, `PRESENTATION_SYSTEM_INSTRUCTION`, `GROUNDING_LOOKUP_SYSTEM_INSTRUCTION`) and preserve the existing `food_parser_json` schema unless a coordinated parser/test update is intentional.
 - **RAG chat orchestration lives in `services/ragChatPipeline.ts`:** when `VITE_AI_CHAT_RAG_ENABLED` is true, `runRagChatPipeline(...)` owns the extraction → deterministic resolution (`resolveFoodLookupContext` + `resolveAiFoodEntry`) → presentation sequence and returns `{ result, lookupContext, schemaVersion, extractionSchemaVersion, presentationSkipped, mode }`; `FoodSearchModal` consumes that return value and must not re-implement the stage sequencing inline. Keep the fail-closed legacy single-call path (`sendOpenRouterMessage`, `mode: 'processing'`) and the single-entry presentation skip (`shouldSkipPresentationPass`) intact.
 - **Deterministic macro math belongs in services/utilities, not JSX:** keep grams normalization and per100g scaling in `utils/food/portionNormalization.ts` and `services/foodSearch.ts` (`resolveAiFoodEntry`), not ad-hoc in modal components.
 - **Presentation merge logic is centralized:** use `utils/food/aiPresentationMerge.ts` for presentation→verified merge behavior. Do not re-implement sparse-entry guards or nutrition integrity checks inline in JSX.
@@ -101,4 +101,4 @@ If adjusting OpenRouter behavior, update the mode-specific instruction in `api/o
 - **OpenRouter proxy hardening is config-sensitive:** keep `ALLOWED_ORIGINS` and the Upstash rate-limit env vars configured in deployment (`UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`, `OPENROUTER_RATE_LIMIT_MAX_REQUESTS=15`, `OPENROUTER_RATE_LIMIT_FAIL_CLOSED=true`); mismatched env config silently alters CORS/throttling behavior across environments, and missing Upstash credentials disable the limiter outright, leaving the paid LLM endpoint open.
 - **One category resolver for AI entries:** the chat card's tag and the category an entry is logged under both come from `resolveAiEntryCategory` (`utils/food/aiCategory.ts`, covered by `tests/utils/aiCategory.test.ts`). Do not re-implement it inline or fall back to `'custom'` for display — unknown means no tag. `custom`/`manual` are provenance categories and are only honoured when they come from a matched database food, never from the model.
 - **RAG pipeline latency contracts — telemetry, history, and grounding batches:** (a) every pipeline `record.*` telemetry call is fire-and-forget (`fireAndForgetTelemetry` in `services/ragChatPipeline.ts`) — awaiting one put a Dexie write between pipeline stages; (b) `services/ragTelemetry.ts` hydrates via `loadHistoryDocumentsByIds` (two docs) and persists on a 1.5s trailing debounce — never revert to `loadAllHistoryDocuments` (full-DB read) or a write per telemetry event; (c) `buildStructuredChatHistory` caps at `CHAT_REQUEST_HISTORY_MESSAGE_LIMIT` (12, matching the client's `slice(-12)`) and replaces historical image attachments with a text note — re-encoded images blow the proxy's 500KB payload cap on every follow-up; (d) `resolveAiGroundedBatch` chunks requests into waves of `RAG_GROUNDING_BATCH_MAX_NAMES` — the batch LLM call drops names past its cap, so unchunked batches silently fail every entry beyond the first ten. Covered by `tests/services/ragChatPipeline.test.ts`, `tests/services/foodSearch.test.ts`, and `tests/utils/concurrency.test.ts`.
-- **The AI chat camera runs inside the composer and stops on exit:** `FoodSearchCameraViewfinder` binds `useCameraStream(useIsPresent())`, so the camera sensor releases as soon as dismissal starts (preventing contention with the barcode scanner or quick re-opens) while the paused frame collapses smoothly. Keep `captureMealPhoto` within `CAMERA_CAPTURE_MAX_BYTES` (110 KiB, so 3 base64 photos fit the 500 KB `api/openrouter.js` payload cap), keep Escape / Android back closing the viewfinder before the modal (`handleShellDismiss`), and keep the hidden `capture="environment"` file input as the no-`getUserMedia` / error fallback.
+- **The AI chat camera runs inside the composer and stops on exit:** `FoodSearchCameraViewfinder` binds `useCameraStream(useIsPresent())`, so the camera sensor releases as soon as dismissal starts (preventing contention with the barcode scanner or quick re-opens) while the paused frame collapses smoothly. Keep `captureMealPhoto` within `CAMERA_CAPTURE_MAX_BYTES` (110 KiB, so 3 base64 photos fit the 500 KB `api/openrouter.ts` payload cap), keep Escape / Android back closing the viewfinder before the modal (`handleShellDismiss`), and keep the hidden `capture="environment"` file input as the no-`getUserMedia` / error fallback.

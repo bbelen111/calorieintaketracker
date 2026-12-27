@@ -8,7 +8,7 @@ export const CANONICAL_CATEGORIES = new Set([
   'manual',
 ]);
 
-export const CATEGORY_ALIASES = {
+export const CATEGORY_ALIASES: Record<string, string> = {
   proteins: 'protein',
   protein_food: 'protein',
   carbohydrate: 'carbs',
@@ -22,7 +22,7 @@ export const CATEGORY_ALIASES = {
   other: 'supplements',
 };
 
-export const CANONICAL_SUBCATEGORY_BY_CATEGORY = {
+export const CANONICAL_SUBCATEGORY_BY_CATEGORY: Record<string, Set<string>> = {
   protein: new Set([
     'poultry',
     'beef',
@@ -67,7 +67,7 @@ export const CANONICAL_SUBCATEGORY_BY_CATEGORY = {
   manual: new Set(['manual']),
 };
 
-export const SUBCATEGORY_ALIASES = {
+export const SUBCATEGORY_ALIASES: Record<string, string | null> = {
   // Generic cleanup
   uncategorized: null,
   unknown: null,

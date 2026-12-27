@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import handler from '../../api/foods.js';
-import legacyHandler from '../../api/usda.js';
+import handler from '../../api/foods.ts';
+import legacyHandler from '../../api/usda.ts';
 
 /** Every field the endpoint can answer with. */
 interface FoodsPayload {
@@ -95,7 +95,7 @@ const createJsonFetchResponse = ({
 
 // Stubs setTimeout so upstream retry backoffs run synchronously while
 // recording every scheduled delay for assertions.
-const withFakeTimers = async (fn: () => Promise<void>) => {
+const withFakeTimers = async (fn: () => Promise<unknown>) => {
   const original = globalThis.setTimeout;
   const delays: number[] = [];
   globalThis.setTimeout = ((callback: () => void, delay: number) => {

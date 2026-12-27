@@ -2,13 +2,14 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Buffer } from 'node:buffer';
 import initSqlJs from 'sql.js';
+import type { SqlJsStatic, SqlRow } from 'sql.js';
 import {
   CANONICAL_CATEGORIES,
   CATEGORY_ALIASES,
   CANONICAL_SUBCATEGORY_BY_CATEGORY,
   SUBCATEGORY_ALIASES,
   INVALID_PORTION_LABELS,
-} from './config/taxonomy.js';
+} from './config/taxonomy.ts';
 
 const PROJECT_ROOT = globalThis.process.cwd();
 const SOURCE_DB_PATH = path.resolve(
@@ -21,6 +22,51 @@ const BACKUP_DB_PATH = path.resolve(
   'src/constants/food/foodDatabase.backup.sqlite'
 );
 
+/** A stored portion, before it is checked. */
+interface RawPortion {
+  id?: unknown;
+  label?: unknown;
+  grams?: unknown;
+}
+
+interface Portion {
+  id: string;
+  label: string;
+  grams: number;
+}
+
+/** A change or rejection to list in `quarantine.json`. */
+interface QuarantineEntry {
+  id: string;
+  name: string;
+  field: string;
+  reason: string;
+  value: unknown;
+}
+
+interface PortionStats {
+  portionsDropped: number;
+  portionsRepairedByLabel: number;
+  portionLabelsRepaired: number;
+  portionsAdded100g: number;
+}
+
+interface CleanRow {
+  id: string;
+  name: string;
+  category: string;
+  subcategory: string | null;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fats: number;
+  fiber: number | null;
+  sodium: number | null;
+  saturatedFats: number | null;
+  sugars: number | null;
+  portions: string;
+}
+
 const parseArgs = () => {
   const args = new Set(globalThis.process.argv.slice(2));
   return {
@@ -30,7 +76,7 @@ const parseArgs = () => {
   };
 };
 
-const normalizeToken = (value) =>
+const normalizeToken = (value: unknown) =>
   String(value ?? '')
     .trim()
     .toLowerCase()
@@ -38,27 +84,28 @@ const normalizeToken = (value) =>
     .replace(/^_+|_+$/g, '')
     .replace(/_+/g, '_');
 
-const parsePortions = (rawPortions) => {
+const parsePortions = (rawPortions: unknown): RawPortion[] => {
   if (!rawPortions) {
     return [];
   }
 
   try {
-    const parsed = JSON.parse(rawPortions);
+    const parsed = JSON.parse(rawPortions as string);
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
   }
 };
 
-const getNumeric = (value, fallback = 0) => {
+const getNumeric = (value: unknown, fallback = 0) => {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : fallback;
 };
 
-const roundMacro = (value) => Math.round(getNumeric(value, 0) * 1000) / 1000;
+const roundMacro = (value: unknown) =>
+  Math.round(getNumeric(value, 0) * 1000) / 1000;
 
-const sanitizeFoodName = (rawName) => {
+const sanitizeFoodName = (rawName: unknown) => {
   const original = String(rawName ?? '').trim();
   if (!original) {
     return { name: '', changed: false };
@@ -77,7 +124,10 @@ const sanitizeFoodName = (rawName) => {
   return { name, changed: name !== original };
 };
 
-const inferProteinSubcategory = (name, existingSubcategory = null) => {
+const inferProteinSubcategory = (
+  name: string,
+  existingSubcategory: string | null = null
+) => {
   const lowered = String(name ?? '').toLowerCase();
   const shellfishPattern =
     /(shrimp|prawn|crab|lobster|mussel|clam|oyster|scallop|octopus|squid|mollusk|whelk|abalone|cuttlefish)/;
@@ -129,7 +179,11 @@ const inferProteinSubcategory = (name, existingSubcategory = null) => {
   return null;
 };
 
-const inferSubcategory = ({ category, subcategory, name }) => {
+const inferSubcategory = ({
+  category,
+  subcategory,
+  name,
+}: Pick<CleanRow, 'category' | 'subcategory' | 'name'>) => {
   if (category === 'protein') {
     return inferProteinSubcategory(name, subcategory);
   }
@@ -137,7 +191,7 @@ const inferSubcategory = ({ category, subcategory, name }) => {
   return subcategory;
 };
 
-const getDedupKey = (row) =>
+const getDedupKey = (row: CleanRow) =>
   [
     normalizeToken(row.name),
     row.category,
@@ -148,7 +202,7 @@ const getDedupKey = (row) =>
     roundMacro(row.fats),
   ].join('|');
 
-const getDedupScore = (row) => {
+const getDedupScore = (row: CleanRow) => {
   let score = 0;
   if (String(row.id ?? '').startsWith('usda_')) {
     score += 2;
@@ -160,12 +214,12 @@ const getDedupScore = (row) => {
   return score;
 };
 
-const hasValidMacros = (row) =>
+const hasValidMacros = (row: SqlRow) =>
   ['calories', 'protein', 'carbs', 'fats'].every(
     (key) => Number.isFinite(getNumeric(row[key])) && getNumeric(row[key]) >= 0
   );
 
-const inferCategoryFromNameAndMacros = (row) => {
+const inferCategoryFromNameAndMacros = (row: SqlRow) => {
   const name = String(row?.name ?? '').toLowerCase();
   const protein = getNumeric(row?.protein);
   const carbs = getNumeric(row?.carbs);
@@ -226,7 +280,10 @@ const inferCategoryFromNameAndMacros = (row) => {
   return null;
 };
 
-const normalizeCategory = (rawCategory, row) => {
+const normalizeCategory = (
+  rawCategory: unknown,
+  row: SqlRow
+): { category: string | null; reason: string | null; original?: string } => {
   const token = normalizeToken(rawCategory);
   if (!token) {
     return { category: null, reason: 'missing_category' };
@@ -264,7 +321,10 @@ const normalizeCategory = (rawCategory, row) => {
   return { category: aliasMapped, reason: null };
 };
 
-const normalizeSubcategory = (rawSubcategory, category) => {
+const normalizeSubcategory = (
+  rawSubcategory: unknown,
+  category: string
+): { subcategory: string | null; reason: string | null; original?: string } => {
   const token = normalizeToken(rawSubcategory);
   if (!token) {
     return { subcategory: null, reason: null };
@@ -291,7 +351,7 @@ const normalizeSubcategory = (rawSubcategory, category) => {
   };
 };
 
-const extractGramsFromLabel = (label) => {
+const extractGramsFromLabel = (label: string) => {
   const match = String(label ?? '').match(/(\d+(?:\.\d+)?)\s*g\b/i);
   if (!match) {
     return null;
@@ -301,9 +361,19 @@ const extractGramsFromLabel = (label) => {
   return Number.isFinite(grams) && grams > 0 ? grams : null;
 };
 
-const sanitizePortions = ({ row, portions, quarantine, stats }) => {
-  const repaired = [];
-  const byLabel = new Map();
+const sanitizePortions = ({
+  row,
+  portions,
+  quarantine,
+  stats,
+}: {
+  row: SqlRow;
+  portions: RawPortion[];
+  quarantine: QuarantineEntry[];
+  stats: PortionStats;
+}) => {
+  const repaired: Portion[] = [];
+  const byLabel = new Map<string, Portion>();
 
   for (const portion of portions) {
     const rawLabel = String(portion?.label ?? '').trim();
@@ -315,7 +385,8 @@ const sanitizePortions = ({ row, portions, quarantine, stats }) => {
       !normalizedLabel || INVALID_PORTION_LABELS.has(normalizedLabel);
 
     if (!Number.isFinite(grams) || grams <= 0) {
-      grams = extractGramsFromLabel(label);
+      // `null` (no grams in the label) fails the checks below like NaN does.
+      grams = extractGramsFromLabel(label) as number;
       if (Number.isFinite(grams) && grams > 0) {
         stats.portionsRepairedByLabel += 1;
       }
@@ -385,7 +456,7 @@ const sanitizePortions = ({ row, portions, quarantine, stats }) => {
   return repaired;
 };
 
-const loadRows = async (SQL) => {
+const loadRows = async (SQL: SqlJsStatic): Promise<SqlRow[]> => {
   const buffer = await fs.readFile(SOURCE_DB_PATH);
   const db = new SQL.Database(new Uint8Array(buffer));
 
@@ -421,9 +492,9 @@ const loadRows = async (SQL) => {
   return rows;
 };
 
-const summarize = (rows) => {
-  const categoryCounts = new Map();
-  const subcategoryCounts = new Map();
+const summarize = (rows: (SqlRow | CleanRow)[]) => {
+  const categoryCounts = new Map<string, number>();
+  const subcategoryCounts = new Map<string, number>();
 
   for (const row of rows) {
     const category = normalizeToken(row.category) || '(empty)';
@@ -447,9 +518,9 @@ const summarize = (rows) => {
   };
 };
 
-const cleanRows = (rows) => {
-  const quarantine = [];
-  const dedupedByKey = new Map();
+const cleanRows = (rows: SqlRow[]) => {
+  const quarantine: QuarantineEntry[] = [];
+  const dedupedByKey = new Map<string, CleanRow>();
   const stats = {
     rowsDropped: 0,
     categoriesRemapped: 0,
@@ -496,7 +567,7 @@ const cleanRows = (rows) => {
         id: String(row.id ?? ''),
         name: String(row.name ?? ''),
         field: 'category',
-        reason: categoryResult.reason,
+        reason: categoryResult.reason!,
         value: categoryResult.original ?? row.category ?? null,
       });
       stats.rowsDropped += 1;
@@ -579,7 +650,9 @@ const cleanRows = (rows) => {
       fiber: row.fiber == null ? null : Math.max(0, Number(row.fiber)),
       sodium: row.sodium == null ? null : Math.max(0, Number(row.sodium)),
       saturatedFats:
-        row.saturated_fats == null ? null : Math.max(0, Number(row.saturated_fats)),
+        row.saturated_fats == null
+          ? null
+          : Math.max(0, Number(row.saturated_fats)),
       sugars: row.sugars == null ? null : Math.max(0, Number(row.sugars)),
       portions: JSON.stringify(portions),
     };
@@ -621,7 +694,7 @@ const cleanRows = (rows) => {
   return { cleanedRows, quarantine, stats };
 };
 
-const rebuildDatabase = async (SQL, cleanedRows) => {
+const rebuildDatabase = async (SQL: SqlJsStatic, cleanedRows: CleanRow[]) => {
   const db = new SQL.Database();
   db.run(`
     CREATE TABLE foods (
@@ -686,14 +759,14 @@ const ensureReportsDir = async () => {
   await fs.mkdir(REPORTS_DIR, { recursive: true });
 };
 
-const writeJsonReport = async (fileName, payload) => {
+const writeJsonReport = async (fileName: string, payload: unknown) => {
   await ensureReportsDir();
   const filePath = path.resolve(REPORTS_DIR, fileName);
   await fs.writeFile(filePath, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
   return filePath;
 };
 
-const replaceDatabaseFile = async (bytes) => {
+const replaceDatabaseFile = async (bytes: Uint8Array) => {
   const tempPath = `${SOURCE_DB_PATH}.tmp`;
 
   const sourceBuffer = await fs.readFile(SOURCE_DB_PATH);

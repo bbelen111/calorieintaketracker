@@ -1,14 +1,17 @@
-/* eslint-disable no-undef */
-// Shared helpers for Vercel Layer 2 push endpoints (`api/push/register.js`
-// and `api/push/unregister.js`). Leading underscore keeps Vercel from
+// Shared helpers for Vercel Layer 2 push endpoints (`api/push/register.ts`
+// and `api/push/unregister.ts`). Leading underscore keeps Vercel from
 // exposing this module as a standalone route.
+
+import type { ApiRequest, RateLimitResult } from '../_types.ts';
 
 export const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export const parseRequestBody = (req) => {
+export const parseRequestBody = (
+  req: ApiRequest
+): Record<string, unknown> | null => {
   if (req?.body && typeof req.body === 'object') {
-    return req.body;
+    return req.body as Record<string, unknown>;
   }
   if (typeof req?.body === 'string' && req.body.trim()) {
     try {
@@ -34,10 +37,10 @@ export const resolvePushBackendConfig = () => {
 };
 
 /**
- * Mirrors `api/openrouter.js`: `x-real-ip` wins; `x-forwarded-for` takes the
+ * Mirrors `api/openrouter.ts`: `x-real-ip` wins; `x-forwarded-for` takes the
  * LAST hop (platform-appended) rather than the forgeable first entry.
  */
-export const resolveClientIp = (req) => {
+export const resolveClientIp = (req: ApiRequest) => {
   const realIp = String(req?.headers?.['x-real-ip'] || '').trim();
   if (realIp) {
     return realIp;
@@ -58,9 +61,12 @@ export const resolveClientIp = (req) => {
 };
 
 /**
- * Per-IP Upstash Redis REST rate limiter matching `api/openrouter.js`.
+ * Per-IP Upstash Redis REST rate limiter matching `api/openrouter.ts`.
  */
-export const checkPushRateLimit = async (req, scope = 'push') => {
+export const checkPushRateLimit = async (
+  req: ApiRequest,
+  scope = 'push'
+): Promise<RateLimitResult> => {
   const upstashUrl = String(process.env.UPSTASH_REDIS_REST_URL || '').trim();
   const upstashToken = String(
     process.env.UPSTASH_REDIS_REST_TOKEN || ''
@@ -109,7 +115,9 @@ export const checkPushRateLimit = async (req, scope = 'push') => {
       throw new Error(`Rate limit backend failed (${pipelineResponse.status})`);
     }
 
-    const pipelineData = await pipelineResponse.json().catch(() => []);
+    const pipelineData = (await pipelineResponse.json().catch(() => [])) as {
+      result?: unknown;
+    }[];
     const currentCount = Number(pipelineData?.[0]?.result ?? 0);
     const ttl = Number(pipelineData?.[2]?.result ?? windowSeconds);
 

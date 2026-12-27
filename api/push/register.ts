@@ -1,4 +1,3 @@
-/* eslint-disable no-undef */
 // Vercel Serverless Function: Anonymous device push token registration (Layer 2).
 //
 // Calls the narrow `public.register_push_device` SECURITY DEFINER RPC using the
@@ -11,14 +10,25 @@ import {
   checkPushRateLimit,
   parseRequestBody,
   resolvePushBackendConfig,
-} from './_shared.js';
+} from './_shared.ts';
+import type { ApiRequest, ApiResponse } from '../_types.ts';
 
 const ALLOWED_PLATFORMS = new Set(['ios', 'android']);
 const ALLOWED_TOPICS = new Set(['announcements']);
 const MAX_TOKEN_LENGTH = 512;
 const MAX_VERSION_LENGTH = 32;
 
-export const validateRegisterPayload = (body) => {
+interface PushDeviceRecord {
+  installation_id: string;
+  platform: string;
+  token: string;
+  topics: string[];
+  app_version: string | null;
+}
+
+export const validateRegisterPayload = (
+  body: Record<string, unknown> | null
+): { ok: false; error: string } | { ok: true; record: PushDeviceRecord } => {
   if (!body || typeof body !== 'object') {
     return { ok: false, error: 'Request body must be a JSON object.' };
   }
@@ -73,7 +83,7 @@ export const validateRegisterPayload = (body) => {
   };
 };
 
-export default async function handler(req, res) {
+export default async function handler(req: ApiRequest, res: ApiResponse) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');

@@ -1,0 +1,16 @@
+{
+  // Read by `npm run typecheck` and by Vercel, which compiles each endpoint
+  // with these options. Vercel runs the output as `.js`, so imports written
+  // with `.ts` have to be rewritten or every endpoint that has one crashes
+  // (`tests/api/vercelCompile.test.ts`). `module` is repeated here because
+  // Vercel drops `strict` when this file does not name one.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": ["node"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "rewriteRelativeImportExtensions": true
+  },
+  "include": ["**/*.ts"]
+}

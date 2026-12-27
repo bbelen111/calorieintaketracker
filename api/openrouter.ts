@@ -1,6 +1,7 @@
-/* eslint-disable no-undef */
 // Vercel Serverless Function: OpenRouter API Proxy
 // Keeps the OpenRouter API key server-side and proxies chat requests.
+
+import type { ApiRequest, ApiResponse, RateLimitResult } from './_types.ts';
 
 const OPENROUTER_CHAT_COMPLETIONS_URL =
   'https://openrouter.ai/api/v1/chat/completions';
@@ -24,6 +25,8 @@ const OPENROUTER_MODES = Object.freeze({
   PRESENTATION: 'presentation',
   GROUNDING_LOOKUP: 'grounding_lookup',
 });
+
+type OpenRouterMode = (typeof OPENROUTER_MODES)[keyof typeof OPENROUTER_MODES];
 
 const MODE_DEFAULT_MAX_TOKENS = Object.freeze({
   [OPENROUTER_MODES.EXTRACTION]: 2400,
@@ -217,7 +220,7 @@ Rules:
 - "grams" reflects the portion described in the request (default 100). The caller derives the per-100g baseline from your values.
 - The request may state amounts in kJ, oz or lb; always return kcal and grams.`;
 
-function resolveSystemInstruction(mode) {
+function resolveSystemInstruction(mode: OpenRouterMode) {
   switch (mode) {
     case OPENROUTER_MODES.PRESENTATION:
       return PRESENTATION_SYSTEM_INSTRUCTION;
@@ -229,9 +232,21 @@ function resolveSystemInstruction(mode) {
   }
 }
 
-const VALID_ROLES = new Set(['user', 'assistant']);
+/** A chat message as the caller sent it, before it is checked. */
+interface UncheckedMessage {
+  role?: unknown;
+  content?: unknown;
+}
 
-function isValidMessagePart(part) {
+interface UncheckedMessagePart {
+  type?: unknown;
+  text?: unknown;
+  image_url?: { url?: unknown };
+}
+
+const VALID_ROLES: ReadonlySet<unknown> = new Set(['user', 'assistant']);
+
+function isValidMessagePart(part: UncheckedMessagePart | null | undefined) {
   if (!part || typeof part !== 'object') return false;
 
   if (part.type === 'text' && typeof part.text === 'string') {
@@ -246,12 +261,12 @@ function isValidMessagePart(part) {
   );
 }
 
-function isValidMessage(message) {
+function isValidMessage(message: UncheckedMessage | null | undefined) {
   if (!message || typeof message !== 'object') return false;
   if (!VALID_ROLES.has(message.role)) return false;
   if (!Array.isArray(message.content) || message.content.length === 0)
     return false;
-  return message.content.every(isValidMessagePart);
+  return (message.content as UncheckedMessagePart[]).every(isValidMessagePart);
 }
 
 const resolveAllowedOrigins = () => {
@@ -269,16 +284,16 @@ const resolveAllowedOrigins = () => {
   return [...new Set([...configuredOrigins, ...BUILTIN_ALLOWED_ORIGINS])];
 };
 
-const normalizeOrigin = (value) =>
+const normalizeOrigin = (value: string) =>
   String(value || '')
     .trim()
     .replace(/\/+$/, '')
     .toLowerCase();
 
-const escapeRegex = (value) =>
+const escapeRegex = (value: string) =>
   String(value || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-const isOriginAllowedByRule = (requestOrigin, rule) => {
+const isOriginAllowedByRule = (requestOrigin: string, rule: string) => {
   const normalizedOrigin = normalizeOrigin(requestOrigin);
   const normalizedRule = normalizeOrigin(rule);
 
@@ -302,12 +317,12 @@ const isOriginAllowedByRule = (requestOrigin, rule) => {
   return wildcardRegex.test(normalizedOrigin);
 };
 
-const isOriginAllowed = (requestOrigin, allowedOrigins) => {
+const isOriginAllowed = (requestOrigin: string, allowedOrigins: string[]) => {
   const rules = Array.isArray(allowedOrigins) ? allowedOrigins : [];
   return rules.some((rule) => isOriginAllowedByRule(requestOrigin, rule));
 };
 
-const applyCorsHeaders = (req, res) => {
+const applyCorsHeaders = (req: ApiRequest, res: ApiResponse) => {
   const requestOrigin = String(req?.headers?.origin || '').trim();
   const allowedOrigins = resolveAllowedOrigins();
 
@@ -344,7 +359,7 @@ const applyCorsHeaders = (req, res) => {
 // the throttle trivially bypassable. `x-real-ip` is set by the platform and is
 // not appendable, so it wins; the XFF fallback takes the LAST entry (written
 // closest to the platform) rather than the first.
-const resolveClientIp = (req) => {
+const resolveClientIp = (req: ApiRequest) => {
   const realIp = String(req?.headers?.['x-real-ip'] || '').trim();
   if (realIp) {
     return realIp;
@@ -365,7 +380,9 @@ const resolveClientIp = (req) => {
   return String(req?.socket?.remoteAddress || '').trim() || 'unknown';
 };
 
-const checkRequestRateLimit = async (req) => {
+const checkRequestRateLimit = async (
+  req: ApiRequest
+): Promise<RateLimitResult> => {
   const upstashUrl = String(process.env.UPSTASH_REDIS_REST_URL || '').trim();
   const upstashToken = String(
     process.env.UPSTASH_REDIS_REST_TOKEN || ''
@@ -418,7 +435,9 @@ const checkRequestRateLimit = async (req) => {
       throw new Error(`Rate limit backend failed (${pipelineResponse.status})`);
     }
 
-    const pipelineData = await pipelineResponse.json().catch(() => []);
+    const pipelineData = (await pipelineResponse.json().catch(() => [])) as {
+      result?: unknown;
+    }[];
     const currentCount = Number(pipelineData?.[0]?.result ?? 0);
     const ttl = Number(pipelineData?.[2]?.result ?? windowSeconds);
 
@@ -449,7 +468,7 @@ const checkRequestRateLimit = async (req) => {
   }
 };
 
-const resolveModeMaxTokens = (mode) => {
+const resolveModeMaxTokens = (mode: OpenRouterMode) => {
   const envMap = {
     [OPENROUTER_MODES.EXTRACTION]: process.env.OPENROUTER_MAX_TOKENS_EXTRACTION,
     [OPENROUTER_MODES.PRESENTATION]:
@@ -466,7 +485,7 @@ const resolveModeMaxTokens = (mode) => {
   return MODE_DEFAULT_MAX_TOKENS[mode] || MODE_DEFAULT_MAX_TOKENS.extraction;
 };
 
-const parseFallbackModels = (rawValue, primaryModel) => {
+const parseFallbackModels = (rawValue: string, primaryModel: string) => {
   const normalizedPrimary = String(primaryModel || '')
     .trim()
     .toLowerCase();
@@ -496,7 +515,7 @@ const resolveUpstreamTimeoutMs = () => {
   return UPSTREAM_TIMEOUT_DEFAULT_MS;
 };
 
-export default async function handler(req, res) {
+export default async function handler(req: ApiRequest, res: ApiResponse) {
   const isCorsAllowed = applyCorsHeaders(req, res);
 
   if (req.method === 'OPTIONS') {
@@ -530,10 +549,15 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'OpenRouter API key not configured' });
   }
 
-  const body = req.body || {};
+  const body = (req.body || {}) as {
+    mode?: unknown;
+    useGrounding?: unknown;
+    model?: unknown;
+    messages?: unknown;
+  };
   const modeRaw = String(body.mode || '')
     .trim()
-    .toLowerCase();
+    .toLowerCase() as OpenRouterMode | '';
 
   if (modeRaw && !Object.values(OPENROUTER_MODES).includes(modeRaw)) {
     return res.status(400).json({
@@ -593,7 +617,7 @@ export default async function handler(req, res) {
     });
   }
 
-  if (!messages.every(isValidMessage)) {
+  if (!(messages as UncheckedMessage[]).every(isValidMessage)) {
     return res.status(400).json({
       error:
         'Invalid messages payload. Each message must include role (user|assistant) and non-empty text or supported image content.',
@@ -611,7 +635,14 @@ export default async function handler(req, res) {
         ? 0.3
         : 0.5;
 
-  const payload = {
+  const payload: {
+    model: string;
+    messages: unknown[];
+    temperature: number;
+    max_tokens: number;
+    models?: string[];
+    tools?: { type: string }[];
+  } = {
     model,
     messages: [
       { role: 'system', content: resolveSystemInstruction(mode) },
@@ -652,7 +683,9 @@ export default async function handler(req, res) {
       signal: upstreamController.signal,
     });
 
-    const responseData = await response.json().catch(() => ({}));
+    const responseData = (await response.json().catch(() => ({}))) as {
+      error?: { message?: string };
+    };
 
     if (!response.ok) {
       const upstreamMessage =
@@ -667,7 +700,7 @@ export default async function handler(req, res) {
 
     return res.status(200).json(responseData);
   } catch (error) {
-    if (error?.name === 'AbortError') {
+    if ((error as Error)?.name === 'AbortError') {
       return res.status(504).json({
         error: 'Upstream model request timed out.',
         timeoutMs: upstreamTimeoutMs,
@@ -678,7 +711,9 @@ export default async function handler(req, res) {
     return res.status(500).json({
       error: 'Internal server error',
       message:
-        process.env.NODE_ENV === 'development' ? error.message : undefined,
+        process.env.NODE_ENV === 'development'
+          ? (error as Error).message
+          : undefined,
     });
   } finally {
     clearTimeout(upstreamTimeoutId);

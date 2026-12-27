@@ -5,7 +5,7 @@
  * Health Connect / HealthKit workout sync).
  *
  * Both official plugins are imported dynamically so they never enter the
- * boot-critical `chunk-capacitor` bundle (see `vite.config.js`). On web dev
+ * boot-critical `chunk-capacitor` bundle (see `vite.config.ts`). On web dev
  * (`localhost:5173`), every call degrades cleanly without throwing.
  */
 import { Capacitor, registerPlugin } from '@capacitor/core';

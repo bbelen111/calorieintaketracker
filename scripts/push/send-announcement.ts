@@ -1,11 +1,10 @@
 #!/usr/bin/env node
-/* eslint-disable no-undef */
 /**
  * Maintainer CLI: Send an anonymous topic push announcement to registered
  * Android (FCM HTTP v1) and iOS (APNs) devices stored in `public.push_devices`.
  *
  * Usage:
- *   node scripts/push/send-announcement.js \
+ *   node scripts/push/send-announcement.ts \
  *     --title "Food catalog updated" \
  *     --body "1,200 new verified foods added to online search." \
  *     [--topic announcements] \
@@ -29,7 +28,41 @@
 import crypto from 'node:crypto';
 import http2 from 'node:http2';
 
-const parseArgs = (argv) => {
+interface PushDevice {
+  installation_id: string;
+  platform: string;
+  token: string;
+}
+
+interface SupabaseAccess {
+  supabaseUrl: string;
+  serviceKey: string;
+}
+
+/** The fields used from a Google service account JSON. */
+interface ServiceAccount {
+  client_email: string;
+  private_key: string;
+  project_id: string;
+}
+
+interface Announcement {
+  token: string;
+  title: string;
+  body: string;
+  route: string;
+}
+
+interface SendResult {
+  ok: boolean;
+  /** The device is gone; its row should be deleted. */
+  invalidToken: boolean;
+  status?: number;
+  data?: string;
+  error?: unknown;
+}
+
+const parseArgs = (argv: string[]) => {
   const args = {
     topic: 'announcements',
     route: 'open_home',
@@ -58,14 +91,18 @@ const parseArgs = (argv) => {
   return args;
 };
 
-const base64Url = (input) =>
+const base64Url = (input: string) =>
   Buffer.from(input)
     .toString('base64')
     .replace(/=/g, '')
     .replace(/\+/g, '-')
     .replace(/\//g, '_');
 
-const fetchSubscribedDevices = async ({ supabaseUrl, serviceKey, topic }) => {
+const fetchSubscribedDevices = async ({
+  supabaseUrl,
+  serviceKey,
+  topic,
+}: SupabaseAccess & { topic: string }): Promise<PushDevice[]> => {
   const url = new URL('/rest/v1/push_devices', supabaseUrl);
   url.searchParams.set('select', 'installation_id,platform,token');
   url.searchParams.set('topics', `cs.{${topic}}`);
@@ -80,14 +117,14 @@ const fetchSubscribedDevices = async ({ supabaseUrl, serviceKey, topic }) => {
   if (!response.ok) {
     throw new Error(`Supabase query failed: ${response.status}`);
   }
-  return response.json();
+  return response.json() as Promise<PushDevice[]>;
 };
 
 const pruneStaleDevice = async ({
   supabaseUrl,
   serviceKey,
   installationId,
-}) => {
+}: SupabaseAccess & { installationId: string }) => {
   const url = new URL('/rest/v1/push_devices', supabaseUrl);
   url.searchParams.set('installation_id', `eq.${installationId}`);
   await fetch(url.toString(), {
@@ -99,7 +136,7 @@ const pruneStaleDevice = async ({
   });
 };
 
-const mintFcmAccessToken = async (serviceAccount) => {
+const mintFcmAccessToken = async (serviceAccount: ServiceAccount) => {
   const now = Math.floor(Date.now() / 1000);
   const header = base64Url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
   const claimSet = base64Url(
@@ -127,7 +164,7 @@ const mintFcmAccessToken = async (serviceAccount) => {
       assertion: `${signingInput}.${signature}`,
     }),
   });
-  const payload = await response.json();
+  const payload = (await response.json()) as { access_token?: string };
   if (!response.ok || !payload.access_token) {
     throw new Error(`FCM OAuth2 failed: ${JSON.stringify(payload)}`);
   }
@@ -141,7 +178,10 @@ const sendFcmMessage = async ({
   title,
   body,
   route,
-}) => {
+}: Announcement & {
+  projectId: string;
+  accessToken: string;
+}): Promise<SendResult> => {
   const response = await fetch(
     `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`,
     {
@@ -167,7 +207,9 @@ const sendFcmMessage = async ({
   if (response.ok) {
     return { ok: true, invalidToken: false };
   }
-  const err = await response.json().catch(() => ({}));
+  const err = (await response.json().catch(() => ({}))) as {
+    error?: { status?: string; details?: { errorCode?: string }[] };
+  };
   const errorCode = err?.error?.details?.[0]?.errorCode || err?.error?.status;
   return {
     ok: false,
@@ -179,7 +221,15 @@ const sendFcmMessage = async ({
   };
 };
 
-const mintApnsJwt = ({ keyP8, keyId, teamId }) => {
+const mintApnsJwt = ({
+  keyP8,
+  keyId,
+  teamId,
+}: {
+  keyP8: string;
+  keyId: string;
+  teamId: string;
+}) => {
   const header = base64Url(JSON.stringify({ alg: 'ES256', kid: keyId }));
   const claims = base64Url(
     JSON.stringify({ iss: teamId, iat: Math.floor(Date.now() / 1000) })
@@ -197,8 +247,16 @@ const mintApnsJwt = ({ keyP8, keyId, teamId }) => {
   return `${signingInput}.${signature}`;
 };
 
-const sendApnsMessage = ({ host, jwt, bundleId, token, title, body, route }) =>
-  new Promise((resolve) => {
+const sendApnsMessage = ({
+  host,
+  jwt,
+  bundleId,
+  token,
+  title,
+  body,
+  route,
+}: Announcement & { host: string; jwt: string; bundleId: string }) =>
+  new Promise<SendResult>((resolve) => {
     const client = http2.connect(`https://${host}`);
     const payload = JSON.stringify({
       aps: { alert: { title, body }, sound: 'default' },
@@ -292,7 +350,7 @@ const main = async () => {
   let failed = 0;
 
   for (const device of devices) {
-    let result = { ok: false, invalidToken: false };
+    let result: SendResult = { ok: false, invalidToken: false };
     if (device.platform === 'android') {
       if (!fcmAccessToken) {
         console.warn(
@@ -301,7 +359,7 @@ const main = async () => {
         continue;
       }
       result = await sendFcmMessage({
-        projectId: serviceAccount.project_id,
+        projectId: serviceAccount!.project_id,
         accessToken: fcmAccessToken,
         token: device.token,
         title: args.title,

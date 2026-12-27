@@ -1,4 +1,5 @@
 import { defineConfig, loadEnv } from 'vite';
+import type { Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
 // Dev-only middleware: Vite responds with `304 Not Modified` on `If-None-Match`
@@ -7,7 +8,7 @@ import react from '@vitejs/plugin-react';
 // dynamic imports. Stripping conditional headers in dev serves modules from
 // Vite's in-memory transform cache as `200 OK` without affecting `vite build`
 // or pre-bundled deps.
-const disableDev304Plugin = {
+const disableDev304Plugin: Plugin = {
   name: 'disable-dev-304-cache',
   configureServer(server) {
     server.middlewares.use((req, _res, next) => {
@@ -29,10 +30,12 @@ const disableDev304Plugin = {
 // future live prod -> dev import can never ship a missing chunk. QA builds
 // with `VITE_DEV_TOOLS=true` keep them.
 const DEV_MODULE_PATH = /[\\/]src[\\/]dev[\\/]/;
-const normalizeChunkRef = (value) =>
-  String(value).replace(/^\.\//, '').replace(/^assets\//, '');
+const normalizeChunkRef = (value: string) =>
+  String(value)
+    .replace(/^\.\//, '')
+    .replace(/^assets\//, '');
 
-const pruneDevToolsPlugin = (includeDevTools) => ({
+const pruneDevToolsPlugin = (includeDevTools: boolean): Plugin => ({
   name: 'prune-dev-tools',
   apply: 'build',
   generateBundle(_options, bundle) {
@@ -54,7 +57,7 @@ const pruneDevToolsPlugin = (includeDevTools) => ({
     const candidateBases = new Set(
       candidates.map(([fileName]) => String(fileName).split(/[\\/]/).pop())
     );
-    const referencedBy = [];
+    const referencedBy: string[] = [];
     Object.entries(bundle).forEach(([fileName, output]) => {
       if (
         output.type !== 'chunk' ||

@@ -4,7 +4,7 @@
 
 React 18 + Vite 8 single-page app for fitness calorie tracking, wrapped by Capacitor 8 (`com.energymap.tracker`, `webDir: dist`). Local-first: Zustand (`createWithEqualityFn` from `zustand/traditional` + `subscribeWithSelector`), Dexie (`IndexedDB`) for history, `@capacitor/preferences` for profile/settings, `sql.js` for the bundled SQLite food catalog, Framer Motion, Lucide React, and Tailwind 4.x CSS-first (`@import 'tailwindcss'` + `@theme inline` in `src/index.css`; no `tailwind.config.js`).
 
-**Distribution:** Native iOS + Android only. Vercel is **API-only** (`/api/*`; other paths return `404`). Browser dev (`localhost:5173`, `strictPort: true`) is never deployed. External APIs: `api/foods.js` (legacy `/api/usda`), `api/openfoodfacts.js`, `api/openrouter.js`, `api/push/register.js`, `api/push/unregister.js`.
+**Distribution:** Native iOS + Android only. Vercel is **API-only** (`/api/*`; other paths return `404`). Browser dev (`localhost:5173`, `strictPort: true`) is never deployed. External APIs: `api/foods.ts` (legacy `/api/usda`), `api/openfoodfacts.ts`, `api/openrouter.ts`, `api/push/register.ts`, `api/push/unregister.ts`.
 
 **Capacitor plugins:** `@capacitor/preferences`, `@capacitor/app`, `@capacitor/status-bar`, `@capacitor/keyboard`, `@capacitor/splash-screen`, `@capacitor/barcode-scanner`, `@capgo/capacitor-health`, `@capgo/capacitor-navigation-bar`, `@capacitor/filesystem`, `@capacitor/share`. **Dynamically imported only:** `@capacitor-community/bluetooth-le`, `@capacitor-community/keep-awake`, `@capacitor/local-notifications`, `@capacitor/push-notifications`.
 
@@ -18,7 +18,7 @@ React 18 + Vite 8 single-page app for fitness calorie tracking, wrapped by Capac
 - **Zustand:** Use selective selectors with `shallow` (or single-value selectors) — never spread the store. Mutate only through `updateUserData` → `deriveState()` (keep WeakMap hot-path caches and no-op short-circuits). Never duplicate derived math.
 - **Persistence:** Profile/settings in `@capacitor/preferences` (`energyMapData_profile`); sharded timeline history in Dexie only (no Preferences fallback or dual-write toggles). Keep the 1s debounce (`SAVE_DEBOUNCE_MS = 1000`) and async try/catch in `setupEnergyMapStore()`. Both scopes are identity-diffed — replace immutably, never mutate in place.
 - **Phases & snapshots:** `phaseLogV2` is canonical (`phases`/`activePhaseId` are derived views). Active phase goal type IS `selectedGoal` and locks goal edits (`isGoalLockedByActivePhase`). Goal sizes live only in `constants/goals/goalDefinitions.ts`. `userData.dailySnapshots` is derived cache — mutate only via `upsertDailySnapshot(dateKey, options?)`.
-- **Chunking (`vite.config.js`):** Keep `manualChunks` as a **function** (object-map breaks Vite 8/Rolldown `dist/index.html`). Keep `@capacitor/barcode-scanner`, `@capacitor-community/*`, `@capacitor/{local,push}-notifications` out of `chunk-capacitor`, and `html5-qrcode` in its own chunk. Dynamically import `services/foodCatalog.ts` and `services/openrouter.ts` (`openrouter.js` imports only `@capacitor/core` and `ragBudget.ts`). Check `dist/index.html`'s `modulepreload` list after chunking edits.
+- **Chunking (`vite.config.ts`):** Keep `manualChunks` as a **function** (object-map breaks Vite 8/Rolldown `dist/index.html`). Keep `@capacitor/barcode-scanner`, `@capacitor-community/*`, `@capacitor/{local,push}-notifications` out of `chunk-capacitor`, and `html5-qrcode` in its own chunk. Dynamically import `services/foodCatalog.ts` and `services/openrouter.ts` (`openrouter.ts` imports only `@capacitor/core` and `ragBudget.ts`). Check `dist/index.html`'s `modulepreload` list after chunking edits.
 
 ---
 
@@ -29,9 +29,9 @@ React 18 + Vite 8 single-page app for fitness calorie tracking, wrapped by Capac
 - **Scale & motion:** Drive scale via `--font-scale`/`--density` (`constants/appearance/uiScale.ts`); register new `text-[Npx]`/`text-[Nrem]` classes in `src/index.css`'s override block (`tests/constants/uiScale.test.ts`). Read motion only via `prefersReducedMotion()` / `useReducedMotionPreference()` / `resolveScrollBehavior()` (never direct `matchMedia` or framer's `useReducedMotion`).
 - **Units:** Store/compute metric (`kg`, `cm`, `km`, `g`, `kcal`). Format only via `useUnits()` / `utils/units/unitFormatter.ts`; no hardcoded unit literals in `src/components` or `src/utils` (`tests/utils/unitLiterals.test.ts`).
 - **Dates & platform:** Use `utils/data/dateKeys.ts` (`getTodayDateKey`, `formatDateKeyLocal`, `formatDateKeyUtc`, `getWindowDateKeys`) — never `toISOString().split('T')[0]`. Gate platform checks via `utils/platform.ts` — never raw `Capacitor.getPlatform()`.
-- **TypeScript:** Everything in `src` and `tests` is strict `.ts`/`.tsx`; `tests/scripts/remainingJavaScript.test.ts` fails on any JavaScript there. `api/` and `scripts/` are still JavaScript. No `any`, no `@ts-*` suppressions, no enums/namespaces; `import type` for types. See `docs/agents/architecture-and-store.md`.
+- **TypeScript:** Everything is strict `.ts`/`.tsx` except the ESLint and PostCSS configs; `tests/scripts/remainingJavaScript.test.ts` fails on any other JavaScript. No `any`, no `@ts-*` suppressions, no enums/namespaces; `import type` for types. See `docs/agents/architecture-and-store.md`.
 - **Energy balance & `hasLoggedFood`:** Persisted snapshots (`deficit`), `goalTarget`, `goalDailyBalanceTarget`, `rollingEnergyBalance.ts`, and `dayLedgerPresentation.ts` keep **positive = deficit**. UI renders **surplus = `+`, deficit = `-`** at the display boundary. Gate balance/verdict/Rolling/Smart-AT consumers on `hasLoggedFood(snapshot)` (`intake > 0`).
-- **ESM & lint:** Relative imports carry the file's real extension — `.ts` for TypeScript modules, `.js` otherwise (Node does not map one to the other). Do not add new `react-hooks/set-state-in-effect` or `react-hooks/preserve-manual-memoization` violations.
+- **ESM & lint:** Relative imports carry the file's real extension, `.ts` or `.tsx` (Node adds none). Do not add new `react-hooks/set-state-in-effect` or `react-hooks/preserve-manual-memoization` violations.
 
 ---
 
@@ -50,7 +50,7 @@ npx cap open ios       # Open in Xcode (Mac only)
 npm run lint           # ESLint strict profile (flat config, Prettier)
 npm run lint:fix       # Auto-fix lint issues
 npm run lint:ci        # CI profile (eslint.ci.config.js)
-npm run typecheck      # tsc over src and tests (CI-gated; builds and tests never check types)
+npm run typecheck      # tsc over src, tests, api and scripts (CI-gated; builds and tests never check types)
 npm run format         # Prettier formatting
 npm run test           # Logic tier (node --test)
 npm run test:watch     # Logic tier watch
@@ -76,7 +76,7 @@ src/services/              # Food catalog, cloud search, OFF, OpenRouter/RAG, HR
 src/dev/                   # Dev-only Settings -> Developer cockpit (pruned in release)
 src/tests/                 # Vitest harness & Capacitor doubles (specs live beside src files)
 api/                       # Vercel API-only endpoints (foods, openfoodfacts, openrouter, push/*)
-scripts/                   # Offline food-db pipeline & release/bump-version.js
+scripts/                   # Offline food-db pipeline & release/bump-version.ts
 tests/                     # node --test logic suite (*.test.ts), README.md, golden fixtures
 android/ , ios/            # Capacitor native projects (iOS SPM)
 docs/agents/               # Topic guides (see below)

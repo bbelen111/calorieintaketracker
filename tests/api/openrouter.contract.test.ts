@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import handler from '../../api/openrouter.js';
+import handler from '../../api/openrouter.ts';
 
 /** The error answers; a success passes the model's own payload through. */
 interface ProxyPayload {

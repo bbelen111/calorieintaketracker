@@ -13,6 +13,9 @@
 // Keep this module dependency-free and pure so it stays unit-testable under
 // `node --test` (see tests/api/usdaRows.test.ts).
 
+/** A row as the Supabase RPCs return it; nothing in it is trusted. */
+export type CatalogRow = Record<string, unknown>;
+
 export const CATALOG_FIELD_KEYS = [
   'id',
   'name',
@@ -30,7 +33,7 @@ export const CATALOG_FIELD_KEYS = [
   'portions',
 ];
 
-const toFinite = (value) => {
+const toFinite = (value: unknown): number | null => {
   if (value === null || value === undefined || value === '') {
     return null; // NULL = untracked; Number(null) would coerce to 0
   }
@@ -43,11 +46,13 @@ const toFinite = (value) => {
  * Whitelists the 14 catalog keys (drops created_at/updated_at) and parses the
  * `portions` JSON text into an array. NULL semantics are preserved.
  */
-export const toCatalogPayloadRows = (rows = []) => {
+export const toCatalogPayloadRows = (
+  rows: readonly CatalogRow[] = []
+): CatalogRow[] => {
   const sourceRows = Array.isArray(rows) ? rows : [];
 
   return sourceRows.map((row) => {
-    const out = {};
+    const out: CatalogRow = {};
 
     for (const key of CATALOG_FIELD_KEYS) {
       const value = row?.[key];
@@ -70,7 +75,7 @@ export const toCatalogPayloadRows = (rows = []) => {
 };
 
 // Synthetic FoodData Central foodNutrients entries that the legacy client
-// mapper (`mapUsdaFoodToFood` in src/services/usda.js) recognises via its
+// mapper (`mapUsdaFoodToFood` in the old src/services/usda.js) recognises via its
 // tiered matchers (nutrientId first, then nutrientNumber, then name).
 const LEGACY_NUTRIENT_DEFS = [
   {
@@ -131,7 +136,7 @@ const LEGACY_NUTRIENT_DEFS = [
   },
 ];
 
-const extractLegacyFdcId = (id) => {
+const extractLegacyFdcId = (id: unknown) => {
   const numericMatch = /(\d+)$/.exec(String(id ?? ''));
   return numericMatch ? numericMatch[1] : null;
 };
@@ -141,7 +146,7 @@ const extractLegacyFdcId = (id) => {
  * per100g from the servingSize (always 100g here, so values pass through
  * unchanged); NULL micros are omitted so they stay "untracked".
  */
-export const toLegacyFdcRows = (rows = []) => {
+export const toLegacyFdcRows = (rows: readonly CatalogRow[] = []) => {
   const sourceRows = Array.isArray(rows) ? rows : [];
 
   return sourceRows.map((row, index) => {

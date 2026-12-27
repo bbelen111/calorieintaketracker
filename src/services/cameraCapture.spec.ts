@@ -68,7 +68,7 @@ describe('captureMealPhoto', () => {
 
   it('lets three photos fit the proxy payload cap once base64 encoded', () => {
     const encodedBytes = Math.ceil(CAMERA_CAPTURE_MAX_BYTES / 3) * 4;
-    // MAX_CONTENTS_PAYLOAD_BYTES in api/openrouter.js, less room for text.
+    // MAX_CONTENTS_PAYLOAD_BYTES in api/openrouter.ts, less room for text.
     expect(encodedBytes * 3).toBeLessThan(500000 - 40000);
   });
 

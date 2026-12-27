@@ -182,7 +182,7 @@ $$
 |-------|-----------|---------|
 | **Frontend** | React | 18.3.1 |
 | **Build & Dev** | Vite (Rolldown) | 8.x |
-| **Types** | TypeScript, strict (all of `src` and `tests`) | 6.0.x |
+| **Types** | TypeScript, strict (app, tests, API and scripts) | 6.0.x |
 | **Mobile Wrapper** | Capacitor | 8.x |
 | **State Management** | Zustand | 4.5.x |
 | **History Storage** | Dexie (IndexedDB) | 4.x |
@@ -366,7 +366,7 @@ src/
 ```
 
 The **logic tier lives at the repo root** (`tests/**/*.test.ts`, run by `node --test`); UI specs live beside their
-sources as `src/**/*.spec.{ts,tsx}` (Vitest). Offline catalog tooling sits in `scripts/food-db/`; release versioning sits in `scripts/release/bump-version.js`.
+sources as `src/**/*.spec.{ts,tsx}` (Vitest). Offline catalog tooling sits in `scripts/food-db/`; release versioning sits in `scripts/release/bump-version.ts`.
 
 ## 🚀 Getting Started
 
@@ -550,7 +550,7 @@ Notes that are easy to lose an afternoon to:
 npm run lint             # ESLint check (strict — includes pre-existing advisory errors)
 npm run lint:ci          # CI profile: the two advisory rules become warnings
 npm run lint:fix         # Auto-fix lint issues
-npm run typecheck        # tsc over src and tests (CI-gated)
+npm run typecheck        # tsc over src, tests, api and scripts (CI-gated)
 npm run format           # Prettier formatting
 npm run test             # Logic tier — node --test (tests/**)
 npm run test:watch       # Logic tier (watch mode)
@@ -727,7 +727,7 @@ const food = await searchBarcode('012345678901');
 
 ### OpenRouter AI Parsing
 
-OpenRouter food parsing via `api/openrouter.js` (server-side key handling).
+OpenRouter food parsing via `api/openrouter.ts` (server-side key handling).
 
 
 ```javascript
@@ -779,7 +779,7 @@ An anchor `download` click is a **silent no-op inside a native WebView** (neithe
 ### Notifications (Layer 1 Local + Layer 2 Remote Push)
 
 - **Layer 1 (`@capacitor/local-notifications`):** All personal reminders, phase milestones, weekly rolling-balance digests, Smart AT unlock alerts, EPOC refuel prompts, unimported health-workout alerts, and live BLE HR recording guards are planned and scheduled **on-device** (`utils/notifications/notificationPlanner.ts` + `services/notifications.ts` + `hooks/useNotifications.ts`). Works 100% offline with quiet hours, smart suppression when already logged, and a 60-item cap under iOS's 64-notification limit. Android starts with inexact alarms and upgrades to exact scheduling only after the user grants **Alarms & reminders** (`SCHEDULE_EXACT_ALARM` is merged from the plugin, never requested by the app). Configured in **Settings → Notifications**.
-- **Layer 2 (`@capacitor/push-notifications`):** Optional opt-in for anonymous app & food-catalog announcements. Registers only a random device `installation_id` UUID, platform (`ios`/`android`), push token, and topic list via Upstash-rate-limited `api/push/register.js` / `api/push/unregister.js`, which invoke narrow `SECURITY DEFINER` RPCs (`register_push_device` / `unregister_push_device`) using `SUPABASE_ANON_KEY` + server-only `PUSH_RPC_SECRET` (`scripts/push/push_devices.sql`). `SUPABASE_SERVICE_ROLE_KEY` stays off Vercel and is used only locally by `scripts/push/send-announcement.js`.
+- **Layer 2 (`@capacitor/push-notifications`):** Optional opt-in for anonymous app & food-catalog announcements. Registers only a random device `installation_id` UUID, platform (`ios`/`android`), push token, and topic list via Upstash-rate-limited `api/push/register.ts` / `api/push/unregister.ts`, which invoke narrow `SECURITY DEFINER` RPCs (`register_push_device` / `unregister_push_device`) using `SUPABASE_ANON_KEY` + server-only `PUSH_RPC_SECRET` (`scripts/push/push_devices.sql`). `SUPABASE_SERVICE_ROLE_KEY` stays off Vercel and is used only locally by `scripts/push/send-announcement.ts`.
   - **Android (FCM):** place `google-services.json` in `android/app/` (applied conditionally by `android/app/build.gradle`).
   - **iOS (APNs):** enable **+ Capability → Push Notifications** in Xcode on signed release builds (`AppDelegate.swift` forwards token callbacks to Capacitor).
 
@@ -884,7 +884,7 @@ OPENROUTER_GROUNDING_FALLBACK_MODELS=
 # Optional client-side override for grounded lookup calls only
 VITE_OPENROUTER_GROUNDING_MODEL=openai/gpt-4.1-mini
 
-# OpenRouter proxy security controls (api/openrouter.js)
+# OpenRouter proxy security controls (api/openrouter.ts)
 # Comma-separated list of allowed browser origins
 ALLOWED_ORIGINS=https://your-app.example
 
@@ -893,7 +893,7 @@ OPENROUTER_MAX_TOKENS_EXTRACTION=2400
 OPENROUTER_MAX_TOKENS_PRESENTATION=1600
 OPENROUTER_MAX_TOKENS_GROUNDING=800
 
-# Per-IP rate limiting for api/openrouter.js. REQUIRED in production: without
+# Per-IP rate limiting for api/openrouter.ts. REQUIRED in production: without
 # BOTH Upstash values the limiter is skipped and the paid LLM endpoint is open.
 UPSTASH_REDIS_REST_URL=https://your-db.upstash.io
 UPSTASH_REDIS_REST_TOKEN=your_upstash_rest_token
@@ -903,7 +903,7 @@ OPENROUTER_RATE_LIMIT_WINDOW_SECONDS=60
 # true = fail closed if limiter backend is unavailable
 OPENROUTER_RATE_LIMIT_FAIL_CLOSED=true
 
-# Optional Layer 2 remote push registration (api/push/register.js & unregister.js)
+# Optional Layer 2 remote push registration (api/push/register.ts & unregister.ts)
 # Server-side only; verified inside private.push_config by SECURITY DEFINER RPCs.
 # SUPABASE_SERVICE_ROLE_KEY NEVER lives on Vercel.
 PUSH_RPC_SECRET=replace_with_strong_random_secret
@@ -911,7 +911,7 @@ PUSH_RATE_LIMIT_MAX_REQUESTS=20
 PUSH_RATE_LIMIT_WINDOW_SECONDS=60
 PUSH_RATE_LIMIT_FAIL_CLOSED=true
 
-# Maintainer-only local dispatch script (scripts/push/send-announcement.js — never deploy to Vercel)
+# Maintainer-only local dispatch script (scripts/push/send-announcement.ts — never deploy to Vercel)
 SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
 FCM_SERVICE_ACCOUNT_JSON=
 APNS_KEY_P8=
@@ -923,7 +923,7 @@ APNS_USE_SANDBOX=false
 
 ### OpenRouter Proxy Security Notes
 
-- `api/openrouter.js` applies an origin allowlist when `ALLOWED_ORIGINS` is set.
+- `api/openrouter.ts` applies an origin allowlist when `ALLOWED_ORIGINS` is set.
 - Request payloads are bounded (`messages` item count and serialized payload size).
 - **Per-IP throttling is the only control that actually bounds spend.** It needs BOTH `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`; with either missing the limiter is skipped entirely, so an unconfigured deployment lets any caller spend your OpenRouter credits.
 - The bucket key comes from `x-real-ip`, falling back to the **last** `x-forwarded-for` hop. `x-forwarded-for` is a client-appendable list, so its first entry can be forged: keying on it would let a caller mint a fresh bucket per request and bypass the limit.
@@ -959,7 +959,7 @@ vercel --prod     # deploy the API only
 Vite 8 builds with **Rolldown**, which requires the **function** form of `manualChunks`. The old object-map form throws `manualChunks is not a function` and stops `dist/index.html` from being emitted, which silently breaks `npx cap sync`:
 
 ```javascript
-// vite.config.js
+// vite.config.ts
 manualChunks(id) {
   if (id.includes('node_modules')) {
     if (id.includes('/react/') || id.includes('/react-dom/')) return 'chunk-react';

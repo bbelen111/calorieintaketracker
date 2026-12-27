@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 
 // Dedicated config for the UI tier (hooks + components).
 //
-// Intentionally standalone rather than extending `vite.config.js`: that file
+// Intentionally standalone rather than extending `vite.config.ts`: that file
 // carries the app's Rolldown `manualChunks` build options, which have no place
 // in a test run (and previously broke `dist/index.html` emission when
 // misconfigured). Only the React JSX transform is shared, via the same plugin.

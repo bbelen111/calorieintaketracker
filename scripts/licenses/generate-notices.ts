@@ -23,12 +23,40 @@ const NODE_MODULES = join(ROOT, 'node_modules');
 const OUTPUT = join(ROOT, 'THIRD_PARTY_NOTICES.md');
 
 const LICENSE_FILE_CANDIDATES = [
-  'LICENSE', 'LICENSE.md', 'LICENSE.txt', 'LICENSE.markdown',
-  'LICENCE', 'LICENCE.md', 'LICENCE.txt',
-  'LICENSE-MIT', 'LICENSE-APACHE', 'COPYING', 'COPYING.md', 'COPYING.txt',
+  'LICENSE',
+  'LICENSE.md',
+  'LICENSE.txt',
+  'LICENSE.markdown',
+  'LICENCE',
+  'LICENCE.md',
+  'LICENCE.txt',
+  'LICENSE-MIT',
+  'LICENSE-APACHE',
+  'COPYING',
+  'COPYING.md',
+  'COPYING.txt',
 ];
 
-function readProdTree() {
+/** `npm ls --json` output, down to what is read here. */
+interface DependencyNode {
+  version?: string;
+  dependencies?: Record<string, DependencyNode>;
+}
+
+/** The `package.json` fields behind a notice, old forms included. */
+interface PackageMetadata {
+  license?: string | { type?: string };
+  licenses?: (string | { type?: string } | null)[];
+  repository?: string | { url?: string };
+}
+
+interface LicenseGroup {
+  license: string;
+  text: string;
+  packages: string[];
+}
+
+function readProdTree(): DependencyNode {
   let stdout = '';
   try {
     const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
@@ -40,15 +68,17 @@ function readProdTree() {
     });
   } catch (error) {
     // npm exits non-zero on peer/optional issues but still prints the tree.
-    stdout = error.stdout ? error.stdout.toString() : '';
+    stdout = (error as { stdout?: string }).stdout
+      ? (error as { stdout: string }).stdout.toString()
+      : '';
     if (!stdout) throw error;
   }
   return JSON.parse(stdout);
 }
 
-function collectProdDeps(tree) {
-  const found = new Map(); // "name@version" -> { name, version }
-  const walk = (node) => {
+function collectProdDeps(tree: DependencyNode) {
+  const found = new Map<string, { name: string; version: string }>(); // "name@version" -> { name, version }
+  const walk = (node: DependencyNode) => {
     const deps = node && node.dependencies ? node.dependencies : {};
     for (const [name, info] of Object.entries(deps)) {
       if (!info || !info.version) continue;
@@ -63,8 +93,8 @@ function collectProdDeps(tree) {
 
 // Index every installed package directory by "name@version".
 function indexInstalledPackages() {
-  const index = new Map(); // "name@version" -> absolute dir
-  const scanPackage = (pkgDir) => {
+  const index = new Map<string, string>(); // "name@version" -> absolute dir
+  const scanPackage = (pkgDir: string) => {
     const pkgJsonPath = join(pkgDir, 'package.json');
     if (existsSync(pkgJsonPath)) {
       try {
@@ -80,7 +110,7 @@ function indexInstalledPackages() {
     const nested = join(pkgDir, 'node_modules');
     if (existsSync(nested)) scanDir(nested);
   };
-  const scanDir = (dir) => {
+  const scanDir = (dir: string) => {
     let entries;
     try {
       entries = readdirSync(dir, { withFileTypes: true });
@@ -103,9 +133,11 @@ function indexInstalledPackages() {
   return index;
 }
 
-function normalizeLicense(pkg) {
-  if (typeof pkg.license === 'string' && pkg.license.trim()) return pkg.license.trim();
-  if (pkg.license && typeof pkg.license === 'object' && pkg.license.type) return pkg.license.type;
+function normalizeLicense(pkg: PackageMetadata) {
+  if (typeof pkg.license === 'string' && pkg.license.trim())
+    return pkg.license.trim();
+  if (pkg.license && typeof pkg.license === 'object' && pkg.license.type)
+    return pkg.license.type;
   if (Array.isArray(pkg.licenses)) {
     const parts = pkg.licenses
       .map((l) => (typeof l === 'string' ? l : l && l.type))
@@ -115,16 +147,20 @@ function normalizeLicense(pkg) {
   return null;
 }
 
-function normalizeRepo(pkg) {
+function normalizeRepo(pkg: PackageMetadata) {
   const repo = pkg.repository;
   if (!repo) return null;
   const url = typeof repo === 'string' ? repo : repo.url;
   if (!url) return null;
-  if (url.startsWith('github:')) return `https://github.com/${url.slice('github:'.length)}`;
-  return url.replace(/^git\+/, '').replace(/^git:\/\//, 'https://').replace(/\.git$/, '');
+  if (url.startsWith('github:'))
+    return `https://github.com/${url.slice('github:'.length)}`;
+  return url
+    .replace(/^git\+/, '')
+    .replace(/^git:\/\//, 'https://')
+    .replace(/\.git$/, '');
 }
 
-function findLicenseText(pkgDir) {
+function findLicenseText(pkgDir: string) {
   for (const candidate of LICENSE_FILE_CANDIDATES) {
     const p = join(pkgDir, candidate);
     if (existsSync(p)) {
@@ -143,15 +179,21 @@ function main() {
   const prod = collectProdDeps(readProdTree());
   const installed = indexInstalledPackages();
 
-  const records = [];
-  const missing = [];
+  const records: {
+    name: string;
+    version: string;
+    license: string;
+    repository: string;
+    text: string | null;
+  }[] = [];
+  const missing: string[] = [];
   for (const { name, version } of prod.values()) {
     const dir = installed.get(`${name}@${version}`);
     if (!dir) {
       missing.push(`${name}@${version}`);
       continue;
     }
-    let pkg = {};
+    let pkg: PackageMetadata = {};
     try {
       pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
     } catch {
@@ -166,29 +208,44 @@ function main() {
     });
   }
 
-  records.sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version));
+  records.sort(
+    (a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version)
+  );
 
   // Group packages that ship byte-identical license texts.
-  const textGroups = new Map();
+  const textGroups = new Map<string, LicenseGroup>();
   for (const r of records) {
     if (!r.text) continue;
     const key = `${r.license}\n${r.text}`;
-    if (!textGroups.has(key)) textGroups.set(key, { license: r.license, text: r.text, packages: [] });
-    textGroups.get(key).packages.push(`${r.name}@${r.version}`);
+    if (!textGroups.has(key))
+      textGroups.set(key, { license: r.license, text: r.text, packages: [] });
+    textGroups.get(key)!.packages.push(`${r.name}@${r.version}`);
   }
-  const groups = [...textGroups.values()].sort((a, b) => a.license.localeCompare(b.license));
+  const groups = [...textGroups.values()].sort((a, b) =>
+    a.license.localeCompare(b.license)
+  );
 
-  const lines = [];
+  const lines: string[] = [];
   lines.push('# Third-Party Notices');
   lines.push('');
-  lines.push('This project bundles third-party open-source software. The list below covers the');
-  lines.push('**production** dependencies shipped in a built app binary, together with their');
-  lines.push('licenses and, where the package provides one, the full license text.');
+  lines.push(
+    'This project bundles third-party open-source software. The list below covers the'
+  );
+  lines.push(
+    '**production** dependencies shipped in a built app binary, together with their'
+  );
+  lines.push(
+    'licenses and, where the package provides one, the full license text.'
+  );
   lines.push('');
-  lines.push('> This file is generated. Do not edit it by hand — regenerate with');
+  lines.push(
+    '> This file is generated. Do not edit it by hand — regenerate with'
+  );
   lines.push('> `npm run licenses:generate`.');
   lines.push('');
-  lines.push(`Total: **${records.length} packages**, ${groups.length} unique license texts.`);
+  lines.push(
+    `Total: **${records.length} packages**, ${groups.length} unique license texts.`
+  );
   lines.push('');
   lines.push('## Dependencies');
   lines.push('');
@@ -205,7 +262,12 @@ function main() {
   for (const group of groups) {
     lines.push(`### ${group.license}`);
     lines.push('');
-    lines.push(`Applies to: ${group.packages.sort().map((p) => `\`${p}\``).join(', ')}`);
+    lines.push(
+      `Applies to: ${group.packages
+        .sort()
+        .map((p) => `\`${p}\``)
+        .join(', ')}`
+    );
     lines.push('');
     lines.push('```');
     lines.push(group.text);
@@ -217,21 +279,28 @@ function main() {
   if (noText.length) {
     lines.push('## Packages without a bundled license file');
     lines.push('');
-    lines.push('These declare a license but ship no license text — verify manually before distribution:');
+    lines.push(
+      'These declare a license but ship no license text — verify manually before distribution:'
+    );
     lines.push('');
-    for (const r of noText) lines.push(`- ${r.name}@${r.version} — ${r.license}`);
+    for (const r of noText)
+      lines.push(`- ${r.name}@${r.version} — ${r.license}`);
     lines.push('');
   }
 
   writeFileSync(OUTPUT, `${lines.join('\n')}\n`, 'utf8');
   console.log(
-    `Wrote ${relative(ROOT, OUTPUT)} (${records.length} packages, ${groups.length} unique license texts).`,
+    `Wrote ${relative(ROOT, OUTPUT)} (${records.length} packages, ${groups.length} unique license texts).`
   );
   if (noText.length) {
-    console.warn(`Note: ${noText.length} package(s) ship no license text (listed at the end of the file).`);
+    console.warn(
+      `Note: ${noText.length} package(s) ship no license text (listed at the end of the file).`
+    );
   }
   if (missing.length) {
-    console.warn(`Warning: ${missing.length} package(s) not found on disk: ${missing.join(', ')}`);
+    console.warn(
+      `Warning: ${missing.length} package(s) not found on disk: ${missing.join(', ')}`
+    );
   }
 }
 
