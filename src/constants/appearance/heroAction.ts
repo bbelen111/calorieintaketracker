@@ -15,7 +15,7 @@
 // defence at load and render time. Body Fat is only available while body fat
 // tracking is on, and Resting HR only while heart rate tracking is on.
 //
-// Icons are presentation and live with the components (`heroActionIcons.js`,
+// Icons are presentation and live with the components (`heroActionIcons.ts`,
 // `HomeLayoutSettingsSection`); this module is plain data so storage and the
 // store can import it without pulling React in.
 

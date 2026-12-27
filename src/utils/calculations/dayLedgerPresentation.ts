@@ -140,7 +140,7 @@ interface TargetVerdictInput extends Omit<DayTargetInput, 'todayKey'> {
   tolerance?: number;
 }
 
-interface LedgerDay {
+export interface LedgerDay {
   date: DateKey;
   goal: string | null;
   balance: number | null;

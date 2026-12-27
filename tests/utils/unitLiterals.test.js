@@ -35,7 +35,7 @@ const ALLOWED = {
   ],
   // Equations defined in kcal and kg; converted values are appended.
   [SI_BREAKDOWN]: ['kcal (', 'kcal', 'kg'],
-  'src/components/EnergyMap/common/SessionBurnLine.jsx': ['kg', 'kcal'],
+  'src/components/EnergyMap/common/SessionBurnLine.tsx': ['kg', 'kcal'],
   // The ounce food unit itself, offered whatever the preference.
   'src/components/EnergyMap/modals/pickers/FoodPortionModal.jsx': ['oz'],
   // The kcal field and its label; kJ users get their own picker.

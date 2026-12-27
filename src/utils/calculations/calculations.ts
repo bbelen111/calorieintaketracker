@@ -150,6 +150,62 @@ export interface BreakdownOptions {
 
 export type CalorieBreakdown = ReturnType<typeof calculateCalorieBreakdown>;
 
+/** One session of the breakdown; `tier` says which inputs it carries. */
+type PricedSession<Tier extends string | null, Inputs = object> = Omit<
+  ReturnType<typeof resolveSessionDetails>[number],
+  'tier'
+> & { tier: Tier } & Inputs;
+
+export type CardioMetDetail = PricedSession<
+  'met',
+  { met: number; weightKg: number }
+>;
+export type CardioDetail =
+  | PricedSession<'power', { watts: number; efficiency: number }>
+  | PricedSession<
+      'distance',
+      {
+        distanceMeters: number;
+        speedMps: number;
+        climbMeters: number;
+        climbKnown: boolean;
+        levelCost: number;
+        climbCost: number;
+        weightKg: number;
+      }
+    >
+  | PricedSession<
+      'heartRate',
+      {
+        heartRate: number;
+        vo2Max: number | null;
+        grossPerMinute: number;
+        restingPerMinute: number;
+      }
+    >
+  | CardioMetDetail
+  | PricedSession<null>;
+
+interface TrainingInputs {
+  baseCaloriesPerHour: number;
+  massFactor: number;
+  effortMultiplier: number;
+  regionLabel: string | null;
+  regionMultiplier: number;
+}
+export type TrainingDetail =
+  | PricedSession<
+      'heartRate',
+      TrainingInputs & {
+        heartRate: number;
+        heartRatePercent: number;
+        heartRateModel: 'hrr' | 'max';
+      }
+    >
+  | PricedSession<'rpe', TrainingInputs & { rpe: number }>
+  | PricedSession<'intensity', TrainingInputs>
+  | PricedSession<null>;
+
 interface BodyCategory {
   label: string;
   color: string;
@@ -1315,9 +1371,9 @@ export const calculateCalorieBreakdown = ({
     trainingDuration,
     trainingCaloriesPerHour,
     trainingTypeLabel,
-    trainingDetails,
+    trainingDetails: trainingDetails as TrainingDetail[],
     cardioBurn,
-    cardioDetails,
+    cardioDetails: cardioDetails as CardioDetail[],
     epocEnabled,
     epocCalories,
     trainingEpoc,
