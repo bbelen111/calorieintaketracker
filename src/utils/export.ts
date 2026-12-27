@@ -19,13 +19,6 @@ import type { FileDelivery } from '../services/fileShare.ts';
 import type { UnitFormatter } from './units/unitFormatter.ts';
 import type { PhaseDailyLog } from '../types/phases.ts';
 
-/** The phase view, plus the flags older versions of a phase carried. */
-type ExportedPhase = PhaseView & {
-  isCompleted?: boolean;
-  isPaused?: boolean;
-  completedAt?: number | null;
-};
-
 /**
  * `Phase Name 1` → `Phase_Name_1_2026-09-29.csv`.
  *
@@ -33,12 +26,12 @@ type ExportedPhase = PhaseView & {
  * web flow has always used, so exporting the same phase produces the same file
  * name it always did.
  */
-const buildPhaseExportFileName = (phase: ExportedPhase, extension: string) =>
+const buildPhaseExportFileName = (phase: PhaseView, extension: string) =>
   `${phase.name.replace(/[^a-z0-9]/gi, '_')}_${getTodayDateKey()}.${extension}`;
 
 /** Daily heart-rate entries inside the phase window (normalized, sorted). */
 const getPhaseHeartRateRows = (
-  phase: ExportedPhase,
+  phase: PhaseView,
   heartRateEntries: HeartRateEntry[]
 ) =>
   sortHeartRateEntries(heartRateEntries)
@@ -68,7 +61,7 @@ const getPhaseHeartRateRows = (
  * keep the stored kg and kcal.
  */
 export const exportPhaseAsCSV = async (
-  phase: ExportedPhase | null | undefined,
+  phase: PhaseView | null | undefined,
   weightEntries: WeightEntry[],
   nutritionData: NutritionData = {},
   heartRateEntries: HeartRateEntry[] = [],
@@ -85,6 +78,7 @@ export const exportPhaseAsCSV = async (
     heartRateEntries
   );
 
+  const isCompleted = phase.status === 'completed';
   const { bodyWeight, energy } = units;
   const isKilograms = bodyWeight.linearUnit === 'kg';
   // A stored weight as a number in the column's unit.
@@ -98,13 +92,13 @@ export const exportPhaseAsCSV = async (
   csv += 'PHASE INFORMATION\n';
   csv += `Name,${phase.name}\n`;
   csv += `Start Date,${phase.startDate}\n`;
-  csv += `End Date,${phase.endDate || 'Ongoing'}\n`;
+  csv += `End Date,${phase.endDate || (isCompleted ? 'Not recorded' : 'Ongoing')}\n`;
   csv += `Goal,${phase.goalType || 'None'}\n`;
   const targetWeight = isKilograms
     ? phase.targetWeight
     : phase.targetWeight && weightNumber(phase.targetWeight, 1);
   csv += `Target Weight,${phase.targetWeight ? `${targetWeight} ${bodyWeight.linearUnit}` : 'Not set'}\n`;
-  csv += `Status,${phase.isCompleted ? 'Completed' : phase.isPaused ? 'Paused' : 'Active'}\n`;
+  csv += `Status,${isCompleted ? 'Completed' : 'Active'}\n`;
   csv += '\n';
 
   // Phase metrics
@@ -278,7 +272,7 @@ export const exportAllDataAsJSON = async (
  * Same delivery contract as `exportPhaseAsCSV`.
  */
 export const exportPhaseAsJSON = async (
-  phase: ExportedPhase | null | undefined,
+  phase: PhaseView | null | undefined,
   weightEntries: WeightEntry[],
   nutritionData: NutritionData = {},
   heartRateEntries: HeartRateEntry[] = []
@@ -309,13 +303,8 @@ export const exportPhaseAsJSON = async (
       endDate: phase.endDate || null,
       goalType: phase.goalType || null,
       targetWeight: phase.targetWeight || null,
-      status: phase.isCompleted
-        ? 'completed'
-        : phase.isPaused
-          ? 'paused'
-          : 'active',
+      status: phase.status,
       createdAt: phase.createdAt || null,
-      completedAt: phase.completedAt || null,
     },
     metrics: {
       weightChange: parseFloat(metrics.weightChange.toFixed(2)),

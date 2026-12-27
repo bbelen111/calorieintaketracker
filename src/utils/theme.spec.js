@@ -43,7 +43,7 @@ describe('applyNativeTheme', () => {
     expect(StatusBarMock.setStyle).not.toHaveBeenCalled();
     expect(StatusBarMock.setBackgroundColor).not.toHaveBeenCalled();
     expect(KeyboardMock.setStyle).not.toHaveBeenCalled();
-    expect(NavigationBarMock.setColor).not.toHaveBeenCalled();
+    expect(NavigationBarMock.setNavigationBarColor).not.toHaveBeenCalled();
   });
 
   describe('iOS', () => {
@@ -64,8 +64,7 @@ describe('applyNativeTheme', () => {
       const result = await applyNativeTheme('dark');
 
       expect(StatusBarMock.setBackgroundColor).not.toHaveBeenCalled();
-      expect(NavigationBarMock.setTransparency).not.toHaveBeenCalled();
-      expect(NavigationBarMock.setColor).not.toHaveBeenCalled();
+      expect(NavigationBarMock.setNavigationBarColor).not.toHaveBeenCalled();
 
       // "not applicable on this platform" must be reported as null, never as a
       // failure, so a caller can tell the two apart.
@@ -102,15 +101,21 @@ describe('applyNativeTheme', () => {
       });
     });
 
-    it('styles the navigation bar', async () => {
-      const result = await applyNativeTheme('dark');
+    it.each([
+      ['dark', '#0f172a', false],
+      ['light', '#f1f5f9', true],
+      ['dawn', '#fff7ed', true],
+    ])(
+      'paints the navigation bar for the %s theme',
+      async (theme, color, darkButtons) => {
+        const result = await applyNativeTheme(theme);
 
-      expect(NavigationBarMock.setTransparency).toHaveBeenCalledWith({
-        isTransparent: true,
-      });
-      expect(NavigationBarMock.setColor).toHaveBeenCalledTimes(1);
-      expect(result.results.navigationBar).toEqual({ success: true });
-    });
+        expect(
+          NavigationBarMock.setNavigationBarColor
+        ).toHaveBeenCalledExactlyOnceWith({ color, darkButtons });
+        expect(result.results.navigationBar).toEqual({ success: true });
+      }
+    );
 
     it('never calls the iOS-only keyboard style', async () => {
       const result = await applyNativeTheme('dark');
