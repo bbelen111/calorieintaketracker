@@ -373,6 +373,61 @@ test('runRagChatPipeline short-circuits on extraction error and retries once wit
   assert.equal(telemetry.calls.presentationIssues.length, 0);
 });
 
+for (const firstReply of ['clarification', 'error']) {
+  test(`runRagChatPipeline checks the entries a retry returns after a first reply of ${firstReply}`, async () => {
+    const telemetry = makeTelemetry();
+    const stages = [];
+    let extractionCalls = 0;
+
+    const pipelineResult = await runRagChatPipeline({
+      message: 'a bowl of rice',
+      // Offline, so the lookup never leaves the test.
+      isOnline: false,
+      enableRag: true,
+      modules: {
+        sendOpenRouterExtraction: async () => {
+          extractionCalls += 1;
+          return extractionCalls === 1
+            ? {
+                text: 'How much rice?',
+                foodParser: { version: 'v1', messageType: firstReply },
+              }
+            : {
+                text: 'Assuming one bowl.',
+                foodParser: {
+                  version: 'v1',
+                  messageType: 'food_entries',
+                  entries: [
+                    {
+                      name: 'Rice',
+                      grams: 200,
+                      calories: 260,
+                      protein: 5,
+                      carbs: 56,
+                      fats: 1,
+                      confidence: 'medium',
+                    },
+                  ],
+                },
+              };
+        },
+      },
+      onStageChange: (stage) => stages.push(stage),
+      telemetry,
+    });
+
+    assert.equal(extractionCalls, 2);
+    assert.ok(stages.includes(CHAT_PIPELINE_STAGE.RETRIEVAL));
+    assert.ok(stages.includes(CHAT_PIPELINE_STAGE.VERIFICATION));
+    assert.notEqual(pipelineResult.lookupContext, null);
+    assert.equal(pipelineResult.result.foodParser.messageType, 'food_entries');
+    assert.equal(
+      telemetry.calls.extractionOutcome[0].messageType,
+      'food_entries'
+    );
+  });
+}
+
 test('runRagChatPipeline keeps extraction short-circuit results when no grounding module is injected', async () => {
   const stages = [];
   const extractionCalls = [];
