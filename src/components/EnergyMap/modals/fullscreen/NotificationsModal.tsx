@@ -38,6 +38,51 @@ import { getNotificationPresentation } from '../../../../utils/notifications/not
 import { formatRelativeTime } from '../../../../utils/formatting/relativeTime';
 import { toLocalDateKey } from '../../../../utils/notifications/notificationPlanner';
 import { useMotionMode } from '../../../../hooks/useMotionMode';
+import type {
+  MotionProps,
+  TargetAndTransition,
+  Transition,
+} from 'framer-motion';
+import type { MotionMode } from '../../../../constants/appearance/motion.ts';
+import type { UserDataInput } from '../../../../types/userData.ts';
+import type { ModalBaseProps } from '../../../../types/ui.ts';
+import type { InAppNotification } from '../../../../utils/notifications/inAppNotifications.ts';
+import type { NotificationExtra } from '../../../../utils/notifications/notificationPlanner.ts';
+import type { SettingsFieldChange } from './settingsTypes.ts';
+
+type InboxFilter = 'all' | 'unread';
+type MotionStates = Pick<
+  MotionProps,
+  'initial' | 'animate' | 'exit' | 'transition'
+>;
+
+interface NotificationItemCardProps {
+  item: InAppNotification;
+  now: Date;
+  compact?: boolean;
+  glass?: boolean;
+  motionMode?: MotionMode;
+  enableLayoutGlide?: boolean;
+  onOpenItem: (item: InAppNotification) => void;
+  onDismissItem: (id: string) => void;
+}
+
+interface EmptyInboxContentProps {
+  compact?: boolean;
+  glass?: boolean;
+  isNotificationsOff: boolean;
+  isInAppPaused: boolean;
+  onEnableInApp: () => void;
+  onOpenNotificationSettings?: () => void;
+}
+
+interface NotificationsModalProps extends ModalBaseProps {
+  initialView?: 'overlay' | 'fullscreen';
+  userData?: UserDataInput;
+  onFieldChange?: SettingsFieldChange;
+  onOpenNotificationSettings: () => void;
+  onNotificationAction?: (extra: NotificationExtra) => void;
+}
 
 const MINUTE_MS = 60_000;
 
@@ -47,7 +92,10 @@ export const OVERLAY_PREVIEW_LIMIT = 4;
 /** Cap FLIP `layout="position"` sibling glides so 50-item clears never hitch. */
 const MAX_LAYOUT_GLIDE_ITEMS = 20;
 
-const NotificationItemCard = forwardRef(
+const NotificationItemCard = forwardRef<
+  HTMLDivElement,
+  NotificationItemCardProps
+>(
   (
     {
       item,
@@ -68,7 +116,7 @@ const NotificationItemCard = forwardRef(
     const isFull = motionMode === 'full';
     const isOff = motionMode === 'off';
 
-    const exitTransition = isOff
+    const exitTransition: TargetAndTransition = isOff
       ? { opacity: 0, transition: { duration: 0.01 } }
       : isFull
         ? {
@@ -79,7 +127,7 @@ const NotificationItemCard = forwardRef(
           }
         : { opacity: 0, transition: { duration: 0.12, ease: 'easeOut' } };
 
-    const layoutTransition = enableLayoutGlide
+    const layoutTransition: Transition | undefined = enableLayoutGlide
       ? { layout: { duration: 0.22, ease: [0.32, 0.72, 0, 1] } }
       : undefined;
 
@@ -200,7 +248,7 @@ const EmptyInboxContent = ({
   isInAppPaused,
   onEnableInApp,
   onOpenNotificationSettings,
-}) => {
+}: EmptyInboxContentProps) => {
   const secondaryBtnClass = glass
     ? 'border border-foreground/12 bg-surface-highlight/50 text-foreground pressable-inline focus-ring md:hover:border-foreground/25 md:hover:bg-surface-highlight/70'
     : 'border border-border bg-surface-highlight text-foreground pressable-inline focus-ring md:hover:border-muted/50';
@@ -338,14 +386,14 @@ export const NotificationsModal = ({
   onFieldChange,
   onOpenNotificationSettings,
   onNotificationAction,
-}) => {
+}: NotificationsModalProps) => {
   const { inAppNotifications, unreadCount } = useNotificationState();
   const motionMode = useMotionMode();
   const [viewMode, setViewMode] = useState(
     initialView === 'fullscreen' ? 'fullscreen' : 'overlay'
   );
   const [hasExpanded, setHasExpanded] = useState(false);
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter] = useState<InboxFilter>('all');
   const [now, setNow] = useState(() => new Date());
 
   const settings = useMemo(
@@ -368,7 +416,10 @@ export const NotificationsModal = ({
 
   // Track filter direction during render (no effect) so All <-> Unread swaps
   // glide directionally without an unmount blink.
-  const [filterTrack, setFilterTrack] = useState({
+  const [filterTrack, setFilterTrack] = useState<{
+    lastFilter: InboxFilter;
+    direction: 'left' | 'right' | null;
+  }>({
     lastFilter: effectiveFilter,
     direction: null,
   });
@@ -380,7 +431,7 @@ export const NotificationsModal = ({
   }
 
   const filterOptions = useMemo(
-    () => [
+    (): { id: InboxFilter; label: string }[] => [
       { id: 'all', label: 'All' },
       {
         id: 'unread',
@@ -409,8 +460,8 @@ export const NotificationsModal = ({
   const todayKey = useMemo(() => toLocalDateKey(now), [now]);
 
   const { todayItems, earlierItems } = useMemo(() => {
-    const today = [];
-    const earlier = [];
+    const today: InAppNotification[] = [];
+    const earlier: InAppNotification[] = [];
     visibleItems.forEach((item) => {
       const itemDateKey =
         item.dateKey || toLocalDateKey(new Date(item.createdAt));
@@ -424,7 +475,7 @@ export const NotificationsModal = ({
   }, [todayKey, visibleItems]);
 
   const handleOpenItem = useCallback(
-    (item) => {
+    (item: InAppNotification) => {
       markInAppNotificationRead(item.id).catch(() => {});
       onClose?.();
       if (item.extra) {
@@ -434,7 +485,7 @@ export const NotificationsModal = ({
     [onClose, onNotificationAction]
   );
 
-  const handleDismissItem = useCallback((id) => {
+  const handleDismissItem = useCallback((id: string) => {
     dismissInAppNotification(id).catch(() => {});
   }, []);
 
@@ -470,7 +521,7 @@ export const NotificationsModal = ({
   const isFullMotion = motionMode === 'full';
   const isOffMotion = motionMode === 'off';
 
-  const pillMotion = isOffMotion
+  const pillMotion: MotionStates = isOffMotion
     ? {
         initial: { opacity: 1, scale: 1 },
         animate: { opacity: 1, scale: 1 },
@@ -498,7 +549,7 @@ export const NotificationsModal = ({
       ? 'paused'
       : 'empty';
 
-  const listSwapMotion = isOffMotion
+  const listSwapMotion: MotionStates = isOffMotion
     ? {
         initial: { opacity: 1 },
         animate: { opacity: 1 },
@@ -524,7 +575,7 @@ export const NotificationsModal = ({
           transition: { duration: 0.14, ease: 'easeOut' },
         };
 
-  const emptySwapMotion = isOffMotion
+  const emptySwapMotion: MotionStates = isOffMotion
     ? {
         initial: { opacity: 1 },
         animate: { opacity: 1 },
@@ -549,7 +600,7 @@ export const NotificationsModal = ({
           transition: { duration: 0.14, ease: 'easeOut' },
         };
 
-  const footerCollapseMotion = isOffMotion
+  const footerCollapseMotion: MotionStates = isOffMotion
     ? {
         initial: { opacity: 1 },
         animate: { opacity: 1 },

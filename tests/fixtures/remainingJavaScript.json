@@ -1,12 +1,7 @@
 [
   "src/App.jsx",
   "src/components/EnergyMap/EnergyMapCalculator.jsx",
-  "src/components/EnergyMap/modals/fullscreen/AdaptiveThermogenesisModal.jsx",
-  "src/components/EnergyMap/modals/fullscreen/CalorieMapModal.jsx",
   "src/components/EnergyMap/modals/fullscreen/FoodSearchModal.jsx",
-  "src/components/EnergyMap/modals/fullscreen/NotificationsModal.jsx",
-  "src/components/EnergyMap/modals/fullscreen/RecipeIngredientPickerModal.jsx",
-  "src/components/EnergyMap/modals/fullscreen/RollingEnergyBalanceModal.jsx",
   "src/components/EnergyMap/modals/fullscreen/SettingsModal.jsx",
   "src/components/EnergyMap/screens/ActivityScreen.jsx",
   "src/components/EnergyMap/screens/CardioHubScreen.jsx",
