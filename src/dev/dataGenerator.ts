@@ -4,8 +4,125 @@ import {
   resolveSessionTiming,
 } from '../utils/sessions/sessionTiming.ts';
 import { cardioTypes } from '../constants/cardio/cardioTypes.ts';
-import { createDevRng } from './rng.js';
-import { dateKeyToLocalEpochMs } from './dateUtils.js';
+import { createDevRng } from './rng.ts';
+import { dateKeyToLocalEpochMs } from './dateUtils.ts';
+import type {
+  DayMeals,
+  FoodEntry,
+  NutritionData,
+  NutritionValues,
+} from '../types/food.ts';
+import type { RestingHrMethod, StepEntry } from '../types/measurements.ts';
+import type { DateKey, EntityId } from '../types/primitives.ts';
+import type {
+  CardioSession,
+  Intensity,
+  TrainingSession,
+} from '../types/sessions.ts';
+import type { HistoryData, UserData } from '../types/userData.ts';
+
+/** Form fields hold text until `normalizeBulkOptions` reads them. */
+type NumberInput = number | string;
+
+interface BulkGroupInput {
+  enabled?: boolean;
+  count?: NumberInput;
+}
+
+export interface BulkOptionsInput {
+  seed?: string;
+  days?: NumberInput;
+  steps?: BulkGroupInput & {
+    minSteps?: NumberInput;
+    maxSteps?: NumberInput;
+    source?: string;
+    includeMetrics?: boolean;
+  };
+  cardio?: BulkGroupInput & {
+    types?: string[];
+    minDuration?: NumberInput;
+    maxDuration?: NumberInput;
+    heartRateEffort?: boolean;
+  };
+  training?: BulkGroupInput & {
+    types?: string[];
+    minHours?: NumberInput;
+    maxHours?: NumberInput;
+    heartRateEffort?: boolean;
+  };
+  food?: { enabled?: boolean; perDay?: NumberInput };
+  weight?: BulkGroupInput & {
+    trendKgPerWeek?: NumberInput;
+    noiseKg?: NumberInput;
+  };
+  bodyFat?: BulkGroupInput & {
+    trendPercentPerWeek?: NumberInput;
+    noisePercent?: NumberInput;
+  };
+  heartRate?: BulkGroupInput;
+}
+export type BulkOptions = ReturnType<typeof normalizeBulkOptions>;
+
+/** The history a run adds; a dataset that was off is absent. */
+export type DevAdditions = Partial<HistoryData>;
+
+export interface BulkStats {
+  days: number;
+  steps: number;
+  cardio: number;
+  training: number;
+  foodEntries: number;
+  weight: number;
+  bodyFat: number;
+  heartRate: number;
+  totalEntries: number;
+  endDateKey?: string;
+}
+
+interface BulkRequest {
+  endDateKey?: string;
+  currentUserData?: Partial<UserData>;
+  options?: BulkOptionsInput;
+  nowMs?: number;
+}
+
+interface SyntheticFood {
+  id: string;
+  name: string;
+  per100g: { [Key in keyof NutritionValues]: number };
+}
+
+interface SyntheticFoodRequest {
+  food: SyntheticFood;
+  grams: number;
+  id: EntityId;
+  timestamp: number;
+}
+
+type DevRng = ReturnType<typeof createDevRng>;
+
+interface SessionRequest<Options> {
+  rng: DevRng;
+  dateKey: DateKey;
+  type: string;
+  id: EntityId;
+  options: Options;
+}
+
+interface QuickSessionRequest {
+  dateKey?: DateKey;
+  type?: string;
+  intensity?: Intensity;
+  effortType?: string;
+  averageHeartRate?: unknown;
+}
+
+interface QuickFoodRequest {
+  dateKey?: string;
+  foodIndex?: number;
+  mealType?: string;
+  grams?: number;
+}
 
 export const MAX_BULK_DAYS = 3650;
 export const MAX_BULK_FOOD_ENTRIES = 50000;
@@ -35,7 +152,7 @@ export const MEAL_TYPE_KEYS = [
 
 // Synthetic but realistic per-100g foods so generated meals have honest macros
 // and micro nutrients without loading the SQLite catalog.
-export const SYNTHETIC_FOODS = [
+export const SYNTHETIC_FOODS: SyntheticFood[] = [
   {
     id: 'dev_food_oats',
     name: 'Rolled Oats',
@@ -206,7 +323,7 @@ export const SYNTHETIC_FOODS = [
   },
 ];
 
-const MEAL_HOURS = {
+const MEAL_HOURS: Record<string, number> = {
   breakfast: 8,
   morning_snack: 10,
   lunch: 12,
@@ -215,27 +332,35 @@ const MEAL_HOURS = {
   evening_snack: 21,
 };
 
-const clampNumber = (value, min, max, fallback) => {
+const clampNumber = (
+  value: unknown,
+  min: number,
+  max: number,
+  fallback: number
+) => {
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) return fallback;
   return Math.min(Math.max(numeric, min), max);
 };
 
-const clampInt = (value, min, max, fallback) =>
+const clampInt = (value: unknown, min: number, max: number, fallback: number) =>
   Math.round(clampNumber(value, min, max, fallback));
 
-const roundTo = (value, decimals = 1) => {
+const roundTo = (value: number, decimals = 1) => {
   const factor = 10 ** decimals;
   return Math.round(value * factor) / factor;
 };
 
-const sortByDate = (entries) =>
+const sortByDate = <T extends { date?: string }>(entries: T[]) =>
   [...entries].sort((left, right) =>
     String(left?.date ?? '').localeCompare(String(right?.date ?? ''))
   );
 
 /** Normalize caller-supplied bulk options into bounded, safe values. */
-export const normalizeBulkOptions = (raw = {}, currentUserData = {}) => {
+export const normalizeBulkOptions = (
+  raw: BulkOptionsInput = {},
+  currentUserData: Partial<UserData> = {}
+) => {
   const source = raw && typeof raw === 'object' ? raw : {};
   const days = clampInt(source.days, 1, MAX_BULK_DAYS, 28);
   const steps = source.steps ?? {};
@@ -331,7 +456,7 @@ export const normalizeBulkOptions = (raw = {}, currentUserData = {}) => {
   };
 };
 
-const getMaxNumericId = (values = []) => {
+const getMaxNumericId = (values: EntityId[] = []) => {
   let max = 0;
   values.forEach((value) => {
     const numeric = Number(value);
@@ -342,12 +467,15 @@ const getMaxNumericId = (values = []) => {
   return max;
 };
 
-const collectExistingIds = (currentUserData = {}, nowMs = Date.now()) => {
+const collectExistingIds = (
+  currentUserData: Partial<UserData> = {},
+  nowMs = Date.now()
+) => {
   const sessionIds = [
     ...(currentUserData.cardioSessions ?? []).map((session) => session?.id),
     ...(currentUserData.trainingSessions ?? []).map((session) => session?.id),
   ];
-  const nutritionIds = [];
+  const nutritionIds: EntityId[] = [];
   const nutritionData = currentUserData.nutritionData ?? {};
   Object.values(nutritionData).forEach((meals) => {
     if (!meals || typeof meals !== 'object') return;
@@ -362,7 +490,7 @@ const collectExistingIds = (currentUserData = {}, nowMs = Date.now()) => {
   };
 };
 
-const createIdGenerator = (start) => {
+const createIdGenerator = (start: number) => {
   let next = start;
   return () => {
     const id = next;
@@ -371,7 +499,12 @@ const createIdGenerator = (start) => {
   };
 };
 
-const buildSyntheticFoodEntry = ({ food, grams, id, timestamp }) => {
+const buildSyntheticFoodEntry = ({
+  food,
+  grams,
+  id,
+  timestamp,
+}: SyntheticFoodRequest): FoodEntry => {
   const factor = grams / 100;
   const per100g = food.per100g;
   return {
@@ -391,13 +524,19 @@ const buildSyntheticFoodEntry = ({ food, grams, id, timestamp }) => {
   };
 };
 
-const randomTimeOfDay = (rng) => {
+const randomTimeOfDay = (rng: DevRng) => {
   const hour = rng.int(6, 20);
-  const minute = rng.pick([0, 15, 30, 45]);
+  const minute = rng.pick([0, 15, 30, 45])!;
   return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 };
 
-const buildCardioSession = ({ rng, dateKey, type, id, options }) => {
+const buildCardioSession = ({
+  rng,
+  dateKey,
+  type,
+  id,
+  options,
+}: SessionRequest<BulkOptions['cardio']>) => {
   const duration = Math.max(
     5,
     Math.round(rng.int(options.minDuration, options.maxDuration) / 5) * 5
@@ -410,8 +549,8 @@ const buildCardioSession = ({ rng, dateKey, type, id, options }) => {
   });
   const effortType =
     options.heartRateEffort && rng.chance(0.25) ? 'heartRate' : 'intensity';
-  const intensity = rng.pick(['light', 'moderate', 'vigorous']);
-  const session = {
+  const intensity = rng.pick<Intensity>(['light', 'moderate', 'vigorous'])!;
+  const session: CardioSession = {
     id,
     date: dateKey,
     type,
@@ -426,7 +565,13 @@ const buildCardioSession = ({ rng, dateKey, type, id, options }) => {
   return session;
 };
 
-const buildTrainingSession = ({ rng, dateKey, type, id, options }) => {
+const buildTrainingSession = ({
+  rng,
+  dateKey,
+  type,
+  id,
+  options,
+}: SessionRequest<BulkOptions['training']>) => {
   const hours = roundTo(rng.float(options.minHours, options.maxHours), 2);
   const duration = Math.max(15, Math.round(hours * 60));
   const startTime = randomTimeOfDay(rng);
@@ -437,8 +582,8 @@ const buildTrainingSession = ({ rng, dateKey, type, id, options }) => {
   });
   const effortType =
     options.heartRateEffort && rng.chance(0.25) ? 'heartRate' : 'intensity';
-  const intensity = rng.pick(['light', 'moderate', 'vigorous']);
-  const session = {
+  const intensity = rng.pick<Intensity>(['light', 'moderate', 'vigorous'])!;
+  const session: TrainingSession = {
     id,
     date: dateKey,
     type,
@@ -461,12 +606,12 @@ export const generateBulkAdditions = ({
   currentUserData = {},
   options: rawOptions = {},
   nowMs = Date.now(),
-} = {}) => {
+}: BulkRequest = {}) => {
   const options = normalizeBulkOptions(rawOptions, currentUserData);
   const dates = getWindowDateKeys(endDateKey, options.days);
-  const additions = {};
-  const affectedDateSet = new Set();
-  const stats = {
+  const additions: DevAdditions = {};
+  const affectedDateSet = new Set<DateKey>();
+  const stats: BulkStats = {
     days: dates.length,
     steps: 0,
     cardio: 0,
@@ -494,7 +639,7 @@ export const generateBulkAdditions = ({
     const chosen = rng.shuffle(dates).slice(0, options.steps.count).sort();
     additions.stepEntries = chosen.map((date) => {
       const steps = rng.int(options.steps.minSteps, options.steps.maxSteps);
-      const entry = {
+      const entry: StepEntry = {
         date,
         steps,
         source: options.steps.source,
@@ -513,8 +658,8 @@ export const generateBulkAdditions = ({
     additions.cardioSessions = Array.from(
       { length: options.cardio.count },
       () => {
-        const date = rng.pick(dates);
-        const type = rng.pick(options.cardio.types);
+        const date = rng.pick(dates)!;
+        const type = rng.pick(options.cardio.types)!;
         const session = buildCardioSession({
           rng,
           dateKey: date,
@@ -533,8 +678,8 @@ export const generateBulkAdditions = ({
     additions.trainingSessions = Array.from(
       { length: options.training.count },
       () => {
-        const date = rng.pick(dates);
-        const type = rng.pick(options.training.types);
+        const date = rng.pick(dates)!;
+        const type = rng.pick(options.training.types)!;
         const session = buildTrainingSession({
           rng,
           dateKey: date,
@@ -550,12 +695,12 @@ export const generateBulkAdditions = ({
   }
 
   if (options.food.enabled && options.food.perDay > 0) {
-    const nutritionData = {};
+    const nutritionData: NutritionData = {};
     dates.forEach((date) => {
-      const meals = {};
+      const meals: DayMeals = {};
       for (let index = 0; index < options.food.perDay; index += 1) {
-        const food = rng.pick(SYNTHETIC_FOODS);
-        const mealType = rng.pick(MEAL_TYPE_KEYS);
+        const food = rng.pick(SYNTHETIC_FOODS)!;
+        const mealType = rng.pick(MEAL_TYPE_KEYS)!;
         const grams = rng.int(40, 320);
         const baseHour = MEAL_HOURS[mealType] ?? 12;
         const timestamp = dateKeyToLocalEpochMs(
@@ -563,7 +708,7 @@ export const generateBulkAdditions = ({
           baseHour,
           rng.int(0, 55),
           rng.int(0, 59)
-        );
+        )!;
         const entry = buildSyntheticFoodEntry({
           food,
           grams,
@@ -642,7 +787,11 @@ export const generateBulkAdditions = ({
       return {
         date,
         restingHr,
-        restingHrMethod: rng.pick(['device', 'device', 'estimated']),
+        restingHrMethod: rng.pick<RestingHrMethod>([
+          'device',
+          'device',
+          'estimated',
+        ])!,
         avgHr,
         minHr,
         maxHr,
@@ -672,23 +821,31 @@ export const generateBulkAdditions = ({
 };
 
 /** Merge generated additions onto existing data without dropping existing rows. */
-export const mergeDevAdditions = (currentData = {}, additions = {}) => {
+export const mergeDevAdditions = (
+  currentData: Partial<UserData> = {},
+  additions: DevAdditions = {}
+) => {
   const next = { ...currentData };
 
-  const mergeByDate = (field) => {
+  const mergeByDate = (
+    field:
+      'stepEntries' | 'weightEntries' | 'bodyFatEntries' | 'heartRateEntries'
+  ) => {
     const incoming = additions[field];
     if (!Array.isArray(incoming) || incoming.length === 0) return;
-    const existing = Array.isArray(currentData[field])
+    const existing: { date: string }[] = Array.isArray(currentData[field])
       ? currentData[field]
       : [];
-    const byDate = new Map();
+    const byDate = new Map<string, { date: string }>();
     existing.forEach((entry) => {
       if (entry?.date) byDate.set(String(entry.date), entry);
     });
     incoming.forEach((entry) => {
       if (entry?.date) byDate.set(String(entry.date), entry);
     });
-    next[field] = sortByDate(Array.from(byDate.values()));
+    (next as Record<string, unknown>)[field] = sortByDate(
+      Array.from(byDate.values())
+    );
   };
 
   mergeByDate('stepEntries');
@@ -700,20 +857,24 @@ export const mergeDevAdditions = (currentData = {}, additions = {}) => {
     additions.nutritionData &&
     Object.keys(additions.nutritionData).length > 0
   ) {
-    const mergedNutrition = { ...(currentData.nutritionData ?? {}) };
-    Object.entries(additions.nutritionData).forEach(([date, meals]) => {
-      const existingDay = mergedNutrition[date] ?? {};
-      const nextDay = { ...existingDay };
-      Object.entries(meals).forEach(([mealType, entries]) => {
-        nextDay[mealType] = [
-          ...(Array.isArray(existingDay[mealType])
-            ? existingDay[mealType]
-            : []),
-          ...entries,
-        ];
-      });
-      mergedNutrition[date] = nextDay;
-    });
+    const mergedNutrition: NutritionData = {
+      ...(currentData.nutritionData ?? {}),
+    };
+    (Object.entries(additions.nutritionData) as [DateKey, DayMeals][]).forEach(
+      ([date, meals]) => {
+        const existingDay = mergedNutrition[date] ?? {};
+        const nextDay = { ...existingDay };
+        Object.entries(meals).forEach(([mealType, entries]) => {
+          nextDay[mealType] = [
+            ...(Array.isArray(existingDay[mealType])
+              ? existingDay[mealType]
+              : []),
+            ...entries,
+          ];
+        });
+        mergedNutrition[date] = nextDay;
+      }
+    );
     next.nutritionData = mergedNutrition;
   }
 
@@ -746,7 +907,7 @@ export const buildQuickCardioSession = ({
   intensity = 'moderate',
   effortType = 'intensity',
   averageHeartRate = null,
-} = {}) => {
+}: QuickSessionRequest & { durationMinutes?: number } = {}) => {
   const resolvedType = cardioTypes[type] ? type : 'treadmill_walk';
   const duration = Math.max(1, Math.round(Number(durationMinutes) || 30));
   const startTime = '12:00';
@@ -755,8 +916,8 @@ export const buildQuickCardioSession = ({
     startTime,
     activeDurationSeconds: minutesToSeconds(duration),
   });
-  const session = {
-    date: dateKey,
+  const session: Omit<CardioSession, 'id'> = {
+    date: dateKey!,
     type: resolvedType,
     ...timing,
     intensity,
@@ -776,7 +937,7 @@ export const buildQuickTrainingSession = ({
   intensity = 'moderate',
   effortType = 'intensity',
   averageHeartRate = null,
-} = {}) => {
+}: QuickSessionRequest & { durationHours?: number } = {}) => {
   const hours = clampNumber(durationHours, 0.25, 8, 1.5);
   const duration = Math.max(15, Math.round(hours * 60));
   const startTime = '12:00';
@@ -785,8 +946,8 @@ export const buildQuickTrainingSession = ({
     startTime,
     activeDurationSeconds: minutesToSeconds(duration),
   });
-  const session = {
-    date: dateKey,
+  const session: Omit<TrainingSession, 'id'> = {
+    date: dateKey!,
     type,
     ...timing,
     intensity,
@@ -803,7 +964,7 @@ export const buildQuickFoodEntry = ({
   foodIndex = 0,
   mealType = 'lunch',
   grams = 150,
-} = {}) => {
+}: QuickFoodRequest = {}) => {
   const safeIndex =
     ((Math.floor(Number(foodIndex) || 0) % SYNTHETIC_FOODS.length) +
       SYNTHETIC_FOODS.length) %

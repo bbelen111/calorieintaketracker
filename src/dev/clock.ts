@@ -1,4 +1,26 @@
 import { formatDateKeyLocal } from '../utils/data/dateKeys.ts';
+import type { DateKey } from '../types/primitives.ts';
+
+interface ClockState {
+  installed: boolean;
+  mode: 'offset' | 'frozen';
+  offsetMs: number;
+  frozenAtMs: number;
+}
+
+export interface DevClockState {
+  installed: boolean;
+  mode: ClockState['mode'] | 'real';
+  offsetMs: number;
+  frozenAtMs: number;
+  nowMs: number;
+  realMs: number;
+  dateKey: DateKey;
+  timeLabel: string;
+  isMocked: boolean;
+}
+
+type ClockListener = (snapshot: DevClockState) => void;
 
 /**
  * Session-only time machine: replaces global `Date` with a shim that shifts
@@ -11,14 +33,14 @@ const RealDate = Date;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-const state = {
+const state: ClockState = {
   installed: false,
   mode: 'offset', // 'offset' | 'frozen'
   offsetMs: 0,
   frozenAtMs: 0,
 };
 
-const listeners = new Set();
+const listeners = new Set<ClockListener>();
 
 const realNow = () => RealDate.now();
 
@@ -40,7 +62,7 @@ const notify = () => {
   });
 };
 
-function MockDate(...args) {
+function MockDate(...args: unknown[]) {
   if (!new.target) {
     return new RealDate(devNow()).toString();
   }
@@ -56,7 +78,7 @@ MockDate.UTC = RealDate.UTC;
 
 const installShim = () => {
   if (state.installed) return;
-  globalThis.Date = MockDate;
+  globalThis.Date = MockDate as unknown as DateConstructor;
   state.installed = true;
 };
 
@@ -69,7 +91,7 @@ const uninstallShim = () => {
   state.frozenAtMs = 0;
 };
 
-const formatTimeLabel = (epochMs) => {
+const formatTimeLabel = (epochMs: number) => {
   const date = new RealDate(epochMs);
   if (Number.isNaN(date.getTime())) return '';
   return date.toLocaleTimeString(undefined, {
@@ -78,7 +100,7 @@ const formatTimeLabel = (epochMs) => {
   });
 };
 
-export const getDevClockState = () => {
+export const getDevClockState = (): DevClockState => {
   const nowMs = devNow();
   return {
     installed: state.installed,
@@ -88,18 +110,18 @@ export const getDevClockState = () => {
       state.installed && state.mode === 'frozen' ? state.frozenAtMs : 0,
     nowMs,
     realMs: realNow(),
-    dateKey: formatDateKeyLocal(new RealDate(nowMs)),
+    dateKey: formatDateKeyLocal(new RealDate(nowMs)) as DateKey,
     timeLabel: formatTimeLabel(nowMs),
     isMocked: state.installed,
   };
 };
 
-export const subscribeDevClock = (listener) => {
+export const subscribeDevClock = (listener: ClockListener) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
 };
 
-export const shiftDevClockDays = (days) => {
+export const shiftDevClockDays = (days: number) => {
   const numeric = Number(days);
   if (!Number.isFinite(numeric) || numeric === 0) return;
   const deltaMs = Math.round(numeric * DAY_MS);
@@ -132,7 +154,7 @@ export const resumeDevClock = () => {
   }
 };
 
-export const jumpDevClockToDateKey = (dateKey) => {
+export const jumpDevClockToDateKey = (dateKey: unknown) => {
   const key = String(dateKey ?? '').trim();
   if (!DATE_KEY_PATTERN.test(key)) return false;
   const [year, month, day] = key.split('-').map(Number);

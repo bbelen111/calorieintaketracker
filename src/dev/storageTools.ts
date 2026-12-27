@@ -14,7 +14,29 @@ import {
   loadAllHistoryDocuments,
 } from '../utils/data/historyDatabase';
 
-const estimateJsonBytes = (value) => {
+interface StoredItem {
+  sizeBytes: number;
+}
+
+export interface DevStorageInfo {
+  dexie: {
+    available: boolean;
+    documentCount: number;
+    totalBytes: number;
+    documents: (StoredItem & { id: string; updatedAt: number | null })[];
+  };
+  preferences: {
+    keys: string[];
+    totalBytes: number;
+    entries: (StoredItem & { key: string })[];
+  };
+  /** Bytes of the in-memory `userData`. */
+  footprint: number | null;
+  persistence?: ReturnType<typeof getPersistenceFootprint> | null;
+  error: string | null;
+}
+
+const estimateJsonBytes = (value: unknown) => {
   try {
     const text = JSON.stringify(value ?? null);
     return text == null ? 0 : new Blob([text]).size;
@@ -23,7 +45,7 @@ const estimateJsonBytes = (value) => {
   }
 };
 
-const formatBytes = (bytes) => {
+const formatBytes = (bytes: unknown) => {
   const value = Number(bytes) || 0;
   if (value < 1024) return `${value} B`;
   if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
@@ -33,7 +55,7 @@ const formatBytes = (bytes) => {
 export { formatBytes };
 
 export const inspectDevStorage = async () => {
-  const result = {
+  const result: DevStorageInfo = {
     dexie: { available: false, documentCount: 0, totalBytes: 0, documents: [] },
     preferences: { keys: [], totalBytes: 0, entries: [] },
     footprint: null,
@@ -58,7 +80,7 @@ export const inspectDevStorage = async () => {
       documents,
     };
   } catch (error) {
-    result.error = error?.message ?? String(error);
+    result.error = (error as Error)?.message ?? String(error);
   }
 
   try {
@@ -107,11 +129,11 @@ export const forceDevSave = async () => {
       ? performance.now()
       : Date.now();
   let ok = false;
-  let error = null;
+  let error: string | null = null;
   try {
     ok = await saveEnergyMapData(state.userData);
   } catch (caught) {
-    error = caught?.message ?? String(caught);
+    error = (caught as Error)?.message ?? String(caught);
   }
   const ended =
     typeof performance !== 'undefined' && performance.now
@@ -126,7 +148,7 @@ export const forceDevSave = async () => {
 };
 
 export const wipeAllDevStorage = async () => {
-  const removedKeys = [];
+  const removedKeys: string[] = [];
   try {
     const listed = await Preferences.keys();
     const keys = Array.isArray(listed?.keys) ? listed.keys : [];

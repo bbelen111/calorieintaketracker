@@ -3,8 +3,27 @@ import {
   generateBulkAdditions,
   mergeDevAdditions,
   normalizeBulkOptions,
-} from './dataGenerator.js';
-import { shiftDateKey } from './dateUtils.js';
+} from './dataGenerator.ts';
+import { shiftDateKey } from './dateUtils.ts';
+import type { NewPhase } from '../types/store.ts';
+import type { UserData } from '../types/userData.ts';
+import type { BulkOptionsInput } from './dataGenerator.ts';
+
+export interface DevScenario {
+  id: string;
+  name: string;
+  description: string;
+  profile: Partial<UserData>;
+  goalAgeDays: number;
+  options: BulkOptionsInput;
+  phase?: (endDateKey: unknown) => NewPhase;
+}
+
+interface ScenarioRequest {
+  scenarioId?: string;
+  endDateKey?: string;
+  nowMs?: number;
+}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -34,7 +53,7 @@ const baseCutOptions = {
  * normal export-shaped userData) and optionally a phase applied afterwards
  * through the store's canonical `createPhase` action.
  */
-export const DEV_SCENARIOS = [
+export const DEV_SCENARIOS: DevScenario[] = [
   {
     id: 'cut_28',
     name: 'Moderate cut · 28 days',
@@ -89,7 +108,7 @@ export const DEV_SCENARIOS = [
       name: 'Lean Bulk Phase',
       creationMode: 'goal',
       goalType: 'bulking',
-      startDate: shiftDateKey(endDateKey, -42),
+      startDate: shiftDateKey(endDateKey, -42)!,
       endDate: shiftDateKey(endDateKey, 14),
     }),
   },
@@ -321,7 +340,7 @@ export const DEV_SCENARIOS = [
   },
 ];
 
-export const getDevScenario = (scenarioId) =>
+export const getDevScenario = (scenarioId: string | undefined) =>
   DEV_SCENARIOS.find((scenario) => scenario.id === scenarioId) ?? null;
 
 /** Build a complete fresh userData dataset for a named scenario. */
@@ -329,7 +348,7 @@ export const buildScenarioData = ({
   scenarioId,
   endDateKey,
   nowMs = Date.now(),
-} = {}) => {
+}: ScenarioRequest = {}) => {
   const scenario = getDevScenario(scenarioId) ?? DEV_SCENARIOS[0];
   const defaults = getDefaultEnergyMapData();
   const baseData = {

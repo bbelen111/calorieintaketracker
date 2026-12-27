@@ -182,7 +182,7 @@ $$
 |-------|-----------|---------|
 | **Frontend** | React | 18.3.1 |
 | **Build & Dev** | Vite (Rolldown) | 8.x |
-| **Types** | TypeScript, strict (store, persistence, core logic, health sync, notifications; screens are JavaScript) | 6.0.x |
+| **Types** | TypeScript, strict (all of `src`; tests are being converted) | 6.0.x |
 | **Mobile Wrapper** | Capacitor | 8.x |
 | **State Management** | Zustand | 4.5.x |
 | **History Storage** | Dexie (IndexedDB) | 4.x |

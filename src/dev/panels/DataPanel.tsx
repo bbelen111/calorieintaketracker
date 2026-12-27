@@ -27,8 +27,27 @@ import {
   useDevVersion,
 } from '../ui';
 import { getSessionActiveMinutes } from '../../utils/sessions/sessionTiming';
+import type { ReactNode } from 'react';
+import type { Intensity } from '../../types/sessions.ts';
+import type { BulkOptionsInput, BulkStats } from '../dataGenerator.ts';
+import type { DevFeedbackMessage } from '../ui.tsx';
 
-const INITIAL_BULK_INPUT = {
+type BulkGroupKey = Exclude<keyof BulkOptionsInput, 'seed' | 'days'>;
+/** The bulk form fills in every option except the session types. */
+type BulkForm = {
+  [Key in BulkGroupKey]: Required<
+    Omit<NonNullable<BulkOptionsInput[Key]>, 'types'>
+  >;
+} & { seed: string; days: number | string };
+
+/** What a quick-add action reports; nothing at all means it worked. */
+interface QuickResult {
+  ok?: boolean;
+  error?: string;
+  text?: string;
+}
+
+const INITIAL_BULK_INPUT: BulkForm = {
   seed: 'dev-seed',
   days: 28,
   steps: {
@@ -69,7 +88,7 @@ const INITIAL_BULK_INPUT = {
   heartRate: { enabled: false, count: 20 },
 };
 
-const BULK_PRESETS = [
+const BULK_PRESETS: { id: string; label: string; options: BulkForm }[] = [
   {
     id: 'normal',
     label: 'Normal month',
@@ -160,21 +179,28 @@ const BULK_PRESETS = [
   },
 ];
 
-const cloneOptions = (options) => JSON.parse(JSON.stringify(options));
+const cloneOptions = (options: BulkForm): BulkForm =>
+  JSON.parse(JSON.stringify(options));
 
-const toInt = (value, fallback = 0) => {
+const toInt = (value: unknown, fallback = 0) => {
   const numeric = Number(value);
   return Number.isFinite(numeric) ? Math.round(numeric) : fallback;
 };
 
-const QuickRow = ({ title, children }) => (
+const QuickRow = ({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) => (
   <div className="space-y-2 rounded-lg border border-border/60 bg-surface/70 p-2.5">
     <h5 className="text-xs font-semibold text-foreground">{title}</h5>
     {children}
   </div>
 );
 
-const runBulkAdd = async (options) => {
+const runBulkAdd = async (options: BulkOptionsInput) => {
   const started =
     typeof performance !== 'undefined' && performance.now
       ? performance.now()
@@ -195,32 +221,45 @@ export const DataPanel = () => {
     (entry) => entry?.date === todayKey
   );
 
-  const [quickFeedback, setQuickFeedback] = useState(null);
-  const [bulkFeedback, setBulkFeedback] = useState(null);
-  const [quickStepAmount, setQuickStepAmount] = useState(1000);
+  const [quickFeedback, setQuickFeedback] = useState<DevFeedbackMessage | null>(
+    null
+  );
+  const [bulkFeedback, setBulkFeedback] = useState<DevFeedbackMessage | null>(
+    null
+  );
+  const [quickStepAmount, setQuickStepAmount] = useState<number | string>(1000);
   const [quickStepSource, setQuickStepSource] = useState('manual');
   const [quickCardioType, setQuickCardioType] = useState('treadmill_walk');
-  const [quickCardioDuration, setQuickCardioDuration] = useState(30);
-  const [quickCardioIntensity, setQuickCardioIntensity] = useState('moderate');
+  const [quickCardioDuration, setQuickCardioDuration] = useState<
+    number | string
+  >(30);
+  const [quickCardioIntensity, setQuickCardioIntensity] =
+    useState<Intensity>('moderate');
   const [quickCardioEffort, setQuickCardioEffort] = useState('intensity');
-  const [quickCardioHr, setQuickCardioHr] = useState(130);
+  const [quickCardioHr, setQuickCardioHr] = useState<number | string>(130);
   const [quickTrainingType, setQuickTrainingType] = useState(
     Object.keys(userData.trainingType ?? {})[0] ?? 'trainingtype_1'
   );
-  const [quickTrainingHours, setQuickTrainingHours] = useState(1.5);
+  const [quickTrainingHours, setQuickTrainingHours] = useState<number | string>(
+    1.5
+  );
   const [quickTrainingIntensity, setQuickTrainingIntensity] =
-    useState('moderate');
+    useState<Intensity>('moderate');
   const [quickTrainingEffort, setQuickTrainingEffort] = useState('intensity');
-  const [quickTrainingHr, setQuickTrainingHr] = useState(130);
+  const [quickTrainingHr, setQuickTrainingHr] = useState<number | string>(130);
   const [quickFoodIndex, setQuickFoodIndex] = useState(0);
   const [quickMealType, setQuickMealType] = useState('lunch');
-  const [quickFoodGrams, setQuickFoodGrams] = useState(150);
-  const [quickWeight, setQuickWeight] = useState(userData.weight ?? 74);
-  const [quickBodyFat, setQuickBodyFat] = useState(22);
-  const [quickRestingHr, setQuickRestingHr] = useState(60);
+  const [quickFoodGrams, setQuickFoodGrams] = useState<number | string>(150);
+  const [quickWeight, setQuickWeight] = useState<number | string>(
+    userData.weight ?? 74
+  );
+  const [quickBodyFat, setQuickBodyFat] = useState<number | string>(22);
+  const [quickRestingHr, setQuickRestingHr] = useState<number | string>(60);
 
   const [bulk, setBulk] = useState(() => cloneOptions(INITIAL_BULK_INPUT));
-  const [lastStats, setLastStats] = useState(null);
+  const [lastStats, setLastStats] = useState<
+    (BulkStats & { durationMs: number }) | null
+  >(null);
 
   const trainingTypeKeys = Object.keys(userData.trainingType ?? {});
   const normalizedPreview = useMemo(
@@ -261,17 +300,20 @@ export const DataPanel = () => {
     };
   }, [normalizedPreview]);
 
-  const updateBulk = (key, value) => {
+  const updateBulk = (key: 'days' | 'seed', value: string) => {
     setBulk((previous) => ({ ...previous, [key]: value }));
   };
-  const updateGroup = (group, patch) => {
+  const updateGroup = <Key extends BulkGroupKey>(
+    group: Key,
+    patch: Partial<BulkForm[Key]>
+  ) => {
     setBulk((previous) => ({
       ...previous,
       [group]: { ...previous[group], ...patch },
     }));
   };
 
-  const run = (label, action) => {
+  const run = (label: string, action: () => QuickResult) => {
     try {
       const result = action();
       if (result?.ok === false) {
@@ -287,7 +329,7 @@ export const DataPanel = () => {
     } catch (error) {
       setQuickFeedback({
         tone: 'error',
-        text: `${label} failed: ${error?.message ?? String(error)}`,
+        text: `${label} failed: ${(error as Error)?.message ?? String(error)}`,
       });
     }
   };
@@ -540,7 +582,7 @@ export const DataPanel = () => {
                 <select
                   value={quickCardioIntensity}
                   onChange={(event) =>
-                    setQuickCardioIntensity(event.target.value)
+                    setQuickCardioIntensity(event.target.value as Intensity)
                   }
                   className={DEV_INPUT_CLASS}
                 >
@@ -613,7 +655,7 @@ export const DataPanel = () => {
                 <select
                   value={quickTrainingIntensity}
                   onChange={(event) =>
-                    setQuickTrainingIntensity(event.target.value)
+                    setQuickTrainingIntensity(event.target.value as Intensity)
                   }
                   className={DEV_INPUT_CLASS}
                 >

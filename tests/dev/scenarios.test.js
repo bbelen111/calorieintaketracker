@@ -5,7 +5,7 @@ import {
   DEV_SCENARIOS,
   buildScenarioData,
   getDevScenario,
-} from '../../src/dev/scenarios.js';
+} from '../../src/dev/scenarios.ts';
 
 const END = '2026-03-31';
 const NOW = Date.UTC(2026, 2, 31, 12, 0, 0);

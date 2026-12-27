@@ -11,9 +11,9 @@ import {
   recordDevStoreUpdate,
 } from './diagnostics';
 
-let activeCleanup = null;
+let activeCleanup: (() => void) | null = null;
 
-const describeArg = (value) => {
+const describeArg = (value: unknown) => {
   if (typeof value === 'string') return value;
   if (value instanceof Error) return value.message;
   try {
@@ -26,7 +26,7 @@ const describeArg = (value) => {
 export const startDevRuntime = () => {
   if (activeCleanup) return activeCleanup;
 
-  const cleanups = [];
+  const cleanups: (() => void)[] = [];
   installDevNetwork();
   cleanups.push(uninstallDevNetwork);
 
@@ -39,14 +39,14 @@ export const startDevRuntime = () => {
   cleanups.push(unsubscribeStore);
 
   if (typeof window !== 'undefined') {
-    const handleError = (event) => {
+    const handleError = (event: ErrorEvent) => {
       recordDevError('error', event?.message || 'Unhandled window error', {
         filename: event?.filename ?? null,
         lineno: event?.lineno ?? null,
         colno: event?.colno ?? null,
       });
     };
-    const handleRejection = (event) => {
+    const handleRejection = (event: PromiseRejectionEvent) => {
       const reason = event?.reason;
       recordDevError(
         'rejection',

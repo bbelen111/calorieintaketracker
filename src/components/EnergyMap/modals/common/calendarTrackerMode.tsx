@@ -312,7 +312,12 @@ export const TrackerCalendarCell = ({
   const ghostMonthAbbr = isGhost
     ? monthNames[new Date(`${day.date}T00:00:00Z`).getUTCMonth()].slice(0, 3)
     : '';
-  const dateLabel = new Date(`${day.date}T00:00:00Z`).toLocaleDateString();
+  const dateLabel = new Date(`${day.date}T00:00:00Z`).toLocaleDateString(
+    undefined,
+    {
+      timeZone: 'UTC',
+    }
+  );
 
   return (
     <motion.button

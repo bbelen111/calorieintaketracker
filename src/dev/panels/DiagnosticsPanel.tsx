@@ -17,8 +17,9 @@ import {
   formatDevTimestamp,
   useDevVersion,
 } from '../ui';
+import type { DevFeedbackMessage } from '../ui.tsx';
 
-const readEnv = (key, fallback = '') => {
+const readEnv = (key: string, fallback = '') => {
   try {
     const value = import.meta.env?.[key];
     return typeof value === 'string' && value.trim() ? value : fallback;
@@ -36,7 +37,9 @@ const getNavigationTiming = () => {
       return null;
     }
     const entries = performance.getEntriesByType('navigation');
-    const entry = Array.isArray(entries) ? entries[0] : null;
+    const entry = Array.isArray(entries)
+      ? (entries[0] as PerformanceNavigationTiming)
+      : null;
     if (!entry) return null;
     return {
       domContentLoadedMs: Math.round(entry.domContentLoadedEventEnd ?? 0),
@@ -48,7 +51,7 @@ const getNavigationTiming = () => {
   }
 };
 
-const KIND_STYLES = {
+const KIND_STYLES: Record<string, string> = {
   error: 'bg-accent-red/15 text-accent-red',
   rejection: 'bg-accent-red/15 text-accent-red',
   'console.error': 'bg-accent-amber/15 text-accent-amber',
@@ -60,7 +63,7 @@ const KIND_STYLES = {
 export const DiagnosticsPanel = () => {
   useDevVersion(subscribeDevDiagnostics);
   const diag = getDevDiagnosticsState();
-  const [feedback, setFeedback] = useState(null);
+  const [feedback, setFeedback] = useState<DevFeedbackMessage | null>(null);
 
   const env = {
     platform: getPlatform(),
@@ -100,7 +103,7 @@ export const DiagnosticsPanel = () => {
     } catch (error) {
       setFeedback({
         tone: 'error',
-        text: `Could not build report JSON: ${error?.message ?? String(error)}`,
+        text: `Could not build report JSON: ${(error as Error)?.message ?? String(error)}`,
       });
     }
   };

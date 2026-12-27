@@ -15,8 +15,24 @@ import {
 } from '../../constants/notifications/notificationConfig';
 import { getTodayDateKey } from '../../utils/data/dateKeys';
 import { DevButton, DevCard, DevFeedback, DevStat } from '../ui';
+import type { DevFeedbackMessage } from '../ui.tsx';
 
-const pushSimulated = async ({ showBanner, kind, title, body }) => {
+interface SimulatedNotification {
+  showBanner: boolean;
+  kind: string;
+  title: string;
+  body: string;
+}
+
+/** What the notification actions may report back. */
+type ActionReport = { ok?: boolean; error?: string } | null | undefined;
+
+const pushSimulated = async ({
+  showBanner,
+  kind,
+  title,
+  body,
+}: SimulatedNotification) => {
   const nowMs = Date.now();
   const id = `dev:${kind}:${nowMs}:${Math.random().toString(36).slice(2, 7)}`;
   return pushInAppNotification(
@@ -39,29 +55,33 @@ const pushSimulated = async ({ showBanner, kind, title, body }) => {
 export const NotificationsPanel = () => {
   const notifState = useNotificationState();
   const userData = useEnergyMapStore((state) => state.userData);
-  const [feedback, setFeedback] = useState(null);
-  const [busy, setBusy] = useState(null);
+  const [feedback, setFeedback] = useState<DevFeedbackMessage | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
 
   const inAppSettings = userData.notifications?.inApp ?? {};
   const inboxCount = notifState?.inAppNotifications?.length ?? 0;
   const unreadCount = notifState?.unreadCount ?? 0;
 
-  const run = async (key, action, successText) => {
+  const run = async <Result,>(
+    key: string,
+    action: () => Promise<Result>,
+    successText: string | ((result: Result) => string)
+  ) => {
     setBusy(key);
     setFeedback(null);
     try {
       const result = await action();
       setFeedback({
-        tone: result?.ok === false ? 'error' : 'ok',
+        tone: (result as ActionReport)?.ok === false ? 'error' : 'ok',
         text:
           typeof successText === 'function'
             ? successText(result)
-            : (result?.error ?? successText),
+            : ((result as ActionReport)?.error ?? successText),
       });
     } catch (error) {
       setFeedback({
         tone: 'error',
-        text: error?.message ?? String(error),
+        text: (error as Error)?.message ?? String(error),
       });
     } finally {
       setBusy(null);
@@ -83,7 +103,7 @@ export const NotificationsPanel = () => {
     } catch (error) {
       setFeedback({
         tone: 'error',
-        text: error?.message ?? String(error),
+        text: (error as Error)?.message ?? String(error),
       });
     }
   };

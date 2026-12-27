@@ -19,10 +19,11 @@ import {
   DEV_INPUT_CLASS,
   useDevVersion,
 } from '../ui';
+import type { DevFeedbackMessage } from '../ui.tsx';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const formatOffset = (offsetMs) => {
+const formatOffset = (offsetMs: number) => {
   const numeric = Number(offsetMs) || 0;
   if (numeric === 0) return '0 days';
   const totalHours = numeric / (60 * 60 * 1000);
@@ -38,10 +39,10 @@ const formatOffset = (offsetMs) => {
 export const TimePanel = () => {
   useDevVersion(subscribeDevClock);
   const clock = getDevClockState();
-  const [jumpKey, setJumpKey] = useState(clock.dateKey);
-  const [feedback, setFeedback] = useState(null);
+  const [jumpKey, setJumpKey] = useState<string>(clock.dateKey);
+  const [feedback, setFeedback] = useState<DevFeedbackMessage | null>(null);
 
-  const handleShift = (days) => {
+  const handleShift = (days: number) => {
     shiftDevClockDays(days);
     setJumpKey(getDevClockState().dateKey);
     setFeedback({

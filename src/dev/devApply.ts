@@ -19,8 +19,44 @@ import {
   mergeDevAdditions,
   normalizeBulkOptions,
 } from './dataGenerator';
+import type { StoredUserData } from '../utils/data/storage.ts';
+import type { SessionDetailsRecord } from '../types/sessions.ts';
+import type { EntityId } from '../types/primitives.ts';
+import type { HistoryData, UserData } from '../types/userData.ts';
+import type { BulkOptionsInput, BulkStats } from './dataGenerator.ts';
+import type { DevScenario } from './scenarios.ts';
 
-const HISTORY_FIELDS = [
+interface DevFailure {
+  ok: false;
+  error: string;
+}
+
+export type DevBulkResult =
+  DevFailure | { ok: true; stats: BulkStats; affectedDates: string[] };
+
+export type DevScenarioResult =
+  | DevFailure
+  | {
+      ok: true;
+      scenario: DevScenario;
+      stats: BulkStats;
+      affectedDates: number;
+      phaseId: EntityId | null;
+    };
+
+interface ReplaceRequest {
+  nextData: StoredUserData;
+  label: string;
+  sessionDetails?: SessionDetailsRecord[] | null;
+}
+
+interface BulkAddRequest {
+  options?: BulkOptionsInput;
+  currentUserData?: UserData;
+  endDateKey?: string;
+}
+
+const HISTORY_FIELDS: (keyof HistoryData)[] = [
   'weightEntries',
   'bodyFatEntries',
   'stepEntries',
@@ -34,14 +70,18 @@ const HISTORY_FIELDS = [
   'heartRateEntries',
 ];
 
-const PHASE_OWNED_FIELDS = [
+const PHASE_OWNED_FIELDS: (keyof UserData)[] = [
   'phaseGoalCalorieDelta',
   'phaseGoalCalorieDeltaSourcePhaseId',
 ];
 
 const getStore = () => useEnergyMapStore.getState();
 
-const replaceDevData = async ({ nextData, label, sessionDetails }) => {
+const replaceDevData = async ({
+  nextData,
+  label,
+  sessionDetails,
+}: ReplaceRequest) => {
   const state = getStore();
   const previousBackup = getDevBackup();
   saveDevBackup(state.userData, label);
@@ -74,7 +114,7 @@ export const applyDevBulkAdd = async ({
   options,
   currentUserData,
   endDateKey = getTodayDateKey(),
-} = {}) => {
+}: BulkAddRequest = {}): Promise<DevBulkResult> => {
   const state = getStore();
   const baseData = currentUserData ?? state.userData;
   const normalizedOptions = normalizeBulkOptions(options, baseData);
@@ -106,7 +146,9 @@ export const applyDevBulkAdd = async ({
   return { ok: true, stats, affectedDates };
 };
 
-export const applyDevScenario = async (scenarioId) => {
+export const applyDevScenario = async (
+  scenarioId: string
+): Promise<DevScenarioResult> => {
   const scenario = getDevScenario(scenarioId);
   if (!scenario) {
     return { ok: false, error: 'Unknown scenario.' };
@@ -126,7 +168,7 @@ export const applyDevScenario = async (scenarioId) => {
   if (built.affectedDates.length > 0) {
     getStore().upsertDailySnapshots(built.affectedDates);
   }
-  let phaseId = null;
+  let phaseId: EntityId | null = null;
   if (built.phaseSpec) {
     phaseId = getStore().createPhase(built.phaseSpec);
   }
@@ -157,7 +199,7 @@ export const rebuildDevSnapshots = () => {
 export const rebuildSnapshotsForTrackedDates = () => {
   const state = getStore();
   const { userData } = state;
-  const dateSet = new Set();
+  const dateSet = new Set<string>();
   Object.keys(userData.nutritionData ?? {}).forEach((date) =>
     dateSet.add(date)
   );
@@ -195,7 +237,7 @@ export const seedSnapshotsForToday = () => {
 export const resetDevHistoryOnly = async () => {
   const state = getStore();
   const defaults = getDefaultEnergyMapData();
-  const next = { ...state.userData };
+  const next: Record<string, unknown> = { ...state.userData };
   HISTORY_FIELDS.forEach((field) => {
     next[field] = defaults[field];
   });
@@ -203,7 +245,7 @@ export const resetDevHistoryOnly = async () => {
     next[field] = defaults[field];
   });
   const ok = await replaceDevData({
-    nextData: next,
+    nextData: next as StoredUserData,
     label: 'Reset history & phases',
   });
   return ok
@@ -214,7 +256,7 @@ export const resetDevHistoryOnly = async () => {
 export const resetDevProfileOnly = async () => {
   const state = getStore();
   const defaults = getDefaultEnergyMapData();
-  const next = { ...defaults };
+  const next: Record<string, unknown> = { ...defaults };
   HISTORY_FIELDS.forEach((field) => {
     next[field] = state.userData[field];
   });
@@ -222,7 +264,7 @@ export const resetDevProfileOnly = async () => {
     next[field] = state.userData[field];
   });
   const ok = await replaceDevData({
-    nextData: next,
+    nextData: next as StoredUserData,
     label: 'Reset profile & settings',
   });
   return ok
@@ -252,9 +294,9 @@ export const clearDevCachedFoods = async () => {
 };
 
 export const applyDevImportedData = async (
-  importedData,
+  importedData: StoredUserData | null | undefined,
   label = 'Import fixture',
-  sessionDetails = undefined
+  sessionDetails: SessionDetailsRecord[] | null | undefined = undefined
 ) => {
   if (!importedData || typeof importedData !== 'object') {
     return { ok: false, error: 'No valid data to import.' };
@@ -269,7 +311,7 @@ export const applyDevImportedData = async (
     : { ok: false, error: 'Import failed — current data left untouched.' };
 };
 
-export const applyDevPastedFixture = async (text) => {
+export const applyDevPastedFixture = async (text: string) => {
   const parsed = parseFullExportText(text);
   if (!parsed.ok) {
     return { ok: false, error: parsed.error ?? 'Invalid export JSON.' };

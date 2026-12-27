@@ -3,7 +3,7 @@ import { formatDateKeyUtc } from '../utils/data/dateKeys.ts';
 const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Shift a canonical `YYYY-MM-DD` key by whole days using UTC arithmetic. */
-export const shiftDateKey = (dateKey, deltaDays) => {
+export const shiftDateKey = (dateKey: unknown, deltaDays: unknown) => {
   const key = String(dateKey ?? '').trim();
   if (!DATE_KEY_PATTERN.test(key)) return null;
   const date = new Date(`${key}T00:00:00Z`);
@@ -16,7 +16,7 @@ export const shiftDateKey = (dateKey, deltaDays) => {
 
 /** Local-midnight epoch ms for a canonical `YYYY-MM-DD` key (null if invalid). */
 export const dateKeyToLocalEpochMs = (
-  dateKey,
+  dateKey: unknown,
   hours = 0,
   minutes = 0,
   seconds = 0

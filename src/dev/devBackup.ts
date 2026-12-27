@@ -5,11 +5,19 @@
  * reload.
  */
 
-let currentBackup = null;
-const listeners = new Set();
+import type { UserData } from '../types/userData.ts';
 
-const clone = (value) => {
-  if (value === undefined) return undefined;
+export interface DevBackup {
+  data: UserData;
+  label: string;
+  timestamp: number;
+}
+
+let currentBackup: DevBackup | null = null;
+const listeners = new Set<() => void>();
+
+const clone = <T>(value: T): T => {
+  if (value === undefined) return undefined as T;
   try {
     if (typeof globalThis.structuredClone === 'function') {
       return globalThis.structuredClone(value);
@@ -36,7 +44,10 @@ const notify = () => {
 
 export const getDevBackup = () => currentBackup;
 
-export const saveDevBackup = (userData, label = 'Dev change') => {
+export const saveDevBackup = (
+  userData: UserData | null | undefined,
+  label = 'Dev change'
+) => {
   if (!userData || typeof userData !== 'object') return null;
   currentBackup = {
     data: clone(userData),
@@ -58,14 +69,14 @@ export const clearDevBackup = () => {
  * Used when a dev apply fails: the failed attempt must not consume an undo
  * slot that was saved by an earlier, successful operation.
  */
-export const restoreDevBackup = (backup) => {
+export const restoreDevBackup = (backup: DevBackup | null) => {
   currentBackup =
     backup && typeof backup === 'object' && backup.data ? backup : null;
   notify();
   return currentBackup;
 };
 
-export const subscribeDevBackup = (listener) => {
+export const subscribeDevBackup = (listener: () => void) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
 };
