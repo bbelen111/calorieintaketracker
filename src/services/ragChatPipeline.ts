@@ -87,7 +87,7 @@ interface PipelineModules {
   OpenRouterError?: unknown;
 }
 
-type PipelineTelemetry = Partial<
+export type PipelineTelemetry = Partial<
   Pick<
     typeof import('./ragTelemetry.ts'),
     | 'recordRagStageLatency'
