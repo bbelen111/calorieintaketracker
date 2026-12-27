@@ -30,6 +30,15 @@ import {
   startRecording,
   useHeartRateSensorState,
 } from '../../../../services/heartRateSensor';
+import type { LiveRecordingSummary } from '../../../../utils/calculations/sessionHeartRate.ts';
+import type { ModalBaseProps } from '../../../../types/ui.ts';
+
+interface LiveHeartRateSessionModalProps extends ModalBaseProps {
+  /** Which form the finished recording fills. */
+  kind?: 'cardio' | 'training';
+  onFinish?: (summary: LiveRecordingSummary) => void;
+  onOpenPairing?: () => void;
+}
 
 const CONNECTION_COPY = {
   idle: 'Not connected',
@@ -55,7 +64,7 @@ export const LiveHeartRateSessionModal = ({
   onClose,
   onFinish,
   onOpenPairing,
-}) => {
+}: LiveHeartRateSessionModalProps) => {
   const { energy } = useUnits();
   const { userData, heartRateProfile } = useEnergyMapStore(
     (state) => ({
@@ -69,7 +78,7 @@ export const LiveHeartRateSessionModal = ({
   const recording = sensor.recording;
   const recordingKind = recording?.kind ?? kind;
   const [now, setNow] = useState(() => Date.now());
-  const [notice, setNotice] = useState(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const discardConfirmModal = useAnimatedModal(false);
 
   // Connect the paired sensor when the view opens.

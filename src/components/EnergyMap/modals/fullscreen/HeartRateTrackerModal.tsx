@@ -64,8 +64,36 @@ import {
   refreshHeartRateSync,
   useHeartRateSyncState,
 } from '../../../../services/heartRateSync';
+import type { MouseEvent, ReactNode } from 'react';
+import type { RestingHrFamily } from '../../../../types/measurements.ts';
+import type { ModalBaseProps } from '../../../../types/ui.ts';
+import type { ChartSlot } from '../../../../utils/visuals/trackerHelpers';
+import type { PathRun } from '../../../../utils/visuals/bezierPath';
 
-const VIEW_MODES = [
+type HeartRateViewMode = '30d' | '90d' | '12m';
+type RestingHrSeries = ReturnType<typeof getRestingHrSeries>;
+
+/** A plotted day, or a month in the 12-month view (then `count` is set). */
+interface HeartRateSlot {
+  /** Day key, or `YYYY-MM` in the 12-month view. */
+  date: string;
+  entry: { restingHr: number; count?: number } | null;
+}
+
+interface HeartRateTrackerModalProps extends ModalBaseProps {
+  /** Both take the day to open the form on. */
+  onAddReading?: (dateKey?: string | null) => void;
+  onEditReading?: (dateKey?: string | null) => void;
+  onOpenHistory?: () => void;
+  onOpenZonesInfo?: () => void;
+}
+
+const VIEW_MODES: {
+  key: HeartRateViewMode;
+  label: string;
+  days?: number;
+  months?: number;
+}[] = [
   { key: '30d', label: '30 days', days: 30 },
   { key: '90d', label: '90 days', days: 90 },
   { key: '12m', label: '12 months', months: 12 },
@@ -75,7 +103,7 @@ const Y_TICK_COUNT = 6;
 // Label track under the plot + breathing room, mirroring the Weight tracker.
 const TIMELINE_TRACK_HEIGHT = 36;
 const DEFAULT_CHART_HEIGHT = 200;
-const MODE_POINT = {
+const MODE_POINT: Record<HeartRateViewMode, number> = {
   '30d': 4,
   '90d': 3,
   '12m': 6,
@@ -84,18 +112,18 @@ const MODE_POINT = {
 // viewport leaves ~10 px / ~3 px per day — too narrow to tap a specific
 // reading — so below this width the plot scrolls sideways instead (latest on
 // the right). 12 months always fits the viewport.
-const MIN_SLOT_PX = {
+const MIN_SLOT_PX: Record<HeartRateViewMode, number> = {
   '30d': 24,
   '90d': 20,
   '12m': 0,
 };
 
-const formatShortDate = (dateKey) =>
+const formatShortDate = (dateKey: string) =>
   formatDateLabel(dateKey, { month: 'short', day: 'numeric' });
 
-const monthKeyOf = (dateKey) => dateKey.slice(0, 7);
+const monthKeyOf = (dateKey: string) => dateKey.slice(0, 7);
 
-const buildLastMonthKeys = (todayKey, count) => {
+const buildLastMonthKeys = (todayKey: string, count: number) => {
   const [year, month] = todayKey.split('-').map(Number);
   const keys = [];
   for (let offset = count - 1; offset >= 0; offset -= 1) {
@@ -116,13 +144,13 @@ const MONTH_LABEL_FORMATTER = new Intl.DateTimeFormat(undefined, {
   timeZone: 'UTC',
 });
 
-const formatMonthShort = (monthKey) =>
+const formatMonthShort = (monthKey: string) =>
   MONTH_SHORT_FORMATTER.format(new Date(`${monthKey}-01T00:00:00Z`));
 
-const formatMonthLabel = (monthKey) =>
+const formatMonthLabel = (monthKey: string) =>
   MONTH_LABEL_FORMATTER.format(new Date(`${monthKey}-01T00:00:00Z`));
 
-const formatTimelineDay = (dateKey) => {
+const formatTimelineDay = (dateKey: string) => {
   if (!dateKey || dateKey.length < 10) return '';
   return `${Number(dateKey.slice(5, 7))}/${Number(dateKey.slice(8, 10))}`;
 };
@@ -142,7 +170,7 @@ export const HeartRateTrackerModal = ({
   onEditReading,
   onOpenHistory,
   onOpenZonesInfo,
-}) => {
+}: HeartRateTrackerModalProps) => {
   const { heartRateEntries, heartRateProfile } = useEnergyMapStore(
     (state) => ({
       heartRateEntries: state.heartRateEntries ?? [],
@@ -153,11 +181,11 @@ export const HeartRateTrackerModal = ({
   const sync = useHeartRateSyncState();
   const todayKey = getTodayDateKey();
 
-  const [viewMode, setViewMode] = useState('30d');
+  const [viewMode, setViewMode] = useState<HeartRateViewMode>('30d');
   const [hasSwitchedViewMode, setHasSwitchedViewMode] = useState(false);
   const [zonesOpen, setZonesOpen] = useState(false);
-  const [selectedKey, setSelectedKey] = useState(null);
-  const [lastSelectedKey, setLastSelectedKey] = useState(null);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [lastSelectedKey, setLastSelectedKey] = useState<string | null>(null);
   if (selectedKey != null && selectedKey !== lastSelectedKey) {
     setLastSelectedKey(selectedKey);
   }
@@ -179,7 +207,11 @@ export const HeartRateTrackerModal = ({
   const mode =
     VIEW_MODES.find((item) => item.key === viewMode) ?? VIEW_MODES[0];
 
-  const { slots, family, series } = useMemo(() => {
+  const { slots, family, series } = useMemo((): {
+    slots: HeartRateSlot[];
+    family: RestingHrFamily | null;
+    series: RestingHrSeries;
+  } => {
     if (mode.months) {
       const monthKeys = buildLastMonthKeys(todayKey, mode.months);
       const windowStart = `${monthKeys[0]}-01`;
@@ -190,13 +222,13 @@ export const HeartRateTrackerModal = ({
       const familySeries = resolvedFamily
         ? getRestingHrSeries(heartRateEntries, { family: resolvedFamily })
         : [];
-      const byMonth = new Map();
+      const byMonth = new Map<string, number[]>();
       familySeries.forEach((entry) => {
         const key = monthKeyOf(entry.date);
         if (!byMonth.has(key)) {
           byMonth.set(key, []);
         }
-        byMonth.get(key).push(entry.restingHr);
+        byMonth.get(key)!.push(entry.restingHr);
       });
       return {
         family: resolvedFamily,
@@ -221,7 +253,7 @@ export const HeartRateTrackerModal = ({
       };
     }
 
-    const dateKeys = getWindowDateKeys(todayKey, mode.days);
+    const dateKeys = getWindowDateKeys(todayKey, mode.days!);
     const resolvedFamily = resolveRestingHrTrendFamily(heartRateEntries, {
       startDateKey: dateKeys[0],
       endDateKey: todayKey,
@@ -229,7 +261,9 @@ export const HeartRateTrackerModal = ({
     const familySeries = resolvedFamily
       ? getRestingHrSeries(heartRateEntries, { family: resolvedFamily })
       : [];
-    const byDate = new Map(familySeries.map((entry) => [entry.date, entry]));
+    const byDate = new Map<string, RestingHrSeries[number]>(
+      familySeries.map((entry) => [entry.date, entry])
+    );
     return {
       family: resolvedFamily,
       series: familySeries,
@@ -250,7 +284,7 @@ export const HeartRateTrackerModal = ({
   const chart = useMemo(() => {
     const values = slots
       .map((slot) => slot.entry?.restingHr)
-      .filter((value) => Number.isFinite(value));
+      .filter((value): value is number => Number.isFinite(value));
     if (!values.length) {
       return null;
     }
@@ -281,7 +315,7 @@ export const HeartRateTrackerModal = ({
     // Body Fat trackers): the first run reaches the left edge, the last the
     // right edge, and a lone reading stretches into a flat line end to end.
     const gapRuns = buildGapAwarePathRuns(tagged);
-    const runs = [];
+    const runs: (PathRun & { pathData: string; areaData: string })[] = [];
     gapRuns.forEach((run, runIndex) => {
       if (!run.points.length) {
         return;
@@ -307,7 +341,7 @@ export const HeartRateTrackerModal = ({
       value: maxValue - tickStep * index,
       y: (index / segments) * chartHeight,
     }));
-    let latestReal = null;
+    let latestReal = null as ChartSlot | null;
     tagged.forEach((slot) => {
       if (slot && !slot.isInterpolated) {
         latestReal = slot;
@@ -319,7 +353,7 @@ export const HeartRateTrackerModal = ({
   // Latest data lives on the right: open (and re-open on a window change or
   // first layout measurement) scrolled to the end. Layout effect so the first
   // paint is already there.
-  const scrollRef = useRef(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const hasChart = chart != null;
   useLayoutEffect(() => {
     if (!isOpen || !hasChart || chartMountCount === 0) return;
@@ -381,7 +415,7 @@ export const HeartRateTrackerModal = ({
   // watch reading) adds one. The "Log" buttons never route here — they always
   // add.
   const openReadingForDay = useCallback(
-    (dateKey) => {
+    (dateKey: string) => {
       const entry = heartRateEntries.find((item) => item.date === dateKey);
       if (entry?.restingHrMethod === 'manual') {
         onEditReading?.(dateKey);
@@ -393,7 +427,7 @@ export const HeartRateTrackerModal = ({
   );
 
   const handleSlotTap = useCallback(
-    (event, slot) => {
+    (event: MouseEvent, slot: ChartSlot | null) => {
       if (!slot) {
         return;
       }
@@ -408,7 +442,7 @@ export const HeartRateTrackerModal = ({
     [isMonthMode, openReadingForDay, selectedKey]
   );
 
-  const handleViewModeChange = useCallback((nextMode) => {
+  const handleViewModeChange = useCallback((nextMode: HeartRateViewMode) => {
     setViewMode((current) => {
       if (current === nextMode) {
         return current;
@@ -513,8 +547,8 @@ export const HeartRateTrackerModal = ({
   // taps and zones toggles never rebuild the timeline strip.
   const timelineLabels = useMemo(() => {
     if (!chart) return [];
-    const labels = [];
-    let previousYear = null;
+    const labels: ReactNode[] = [];
+    let previousYear: string | null = null;
     slots.forEach((slot, index) => {
       if ((slots.length - 1 - index) % labelEvery !== 0) {
         return;
@@ -1023,12 +1057,12 @@ export const HeartRateTrackerModal = ({
                         <div
                           className="absolute right-0.5 px-2 py-1 rounded-lg text-[12px] font-bold text-primary-foreground bg-accent-red shadow-md flex items-center justify-center leading-none whitespace-nowrap"
                           style={{
-                            top: `${chart.latestReal.y}px`,
+                            top: `${chart.latestReal!.y}px`,
                             transform: 'translateY(-50%)',
                           }}
                         >
                           <span>
-                            {chart.latestReal.value}
+                            {chart.latestReal!.value}
                             <span className="text-[10px] font-semibold opacity-90">
                               {' '}
                               bpm
@@ -1067,7 +1101,9 @@ export const HeartRateTrackerModal = ({
                 topPx={PLOT_TOP_PX}
                 actionLabel={isMonthMode ? null : 'Tap to edit reading'}
                 onAction={
-                  isMonthMode ? undefined : () => openReadingForDay(retainedKey)
+                  isMonthMode
+                    ? undefined
+                    : () => openReadingForDay(retainedKey!)
                 }
                 ariaLabel="Selected resting heart rate"
               >

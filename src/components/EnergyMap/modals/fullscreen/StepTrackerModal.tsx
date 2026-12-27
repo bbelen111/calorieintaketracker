@@ -30,12 +30,56 @@ import {
   formatDateKeyUtc,
   getTodayDateKey,
 } from '../../../../utils/data/dateKeys';
+import type { MouseEvent, ReactNode } from 'react';
+import type { StepEntry } from '../../../../types/measurements.ts';
+import type { ModalBaseProps } from '../../../../types/ui.ts';
+import type {
+  DaySlot,
+  DayTimeline,
+  MonthSlot,
+  MonthTimeline,
+  TimeoutHandle,
+  TrackerViewMode,
+} from './trackerTypes.ts';
+
+interface StepBar {
+  /** Day key, or `YYYY-MM` in the 12-month view. */
+  date: string;
+  steps: number;
+  x: number;
+  y: number;
+  height: number;
+  source?: string;
+  hasEntry?: boolean;
+  isPadding?: boolean;
+  label?: string;
+  isEmpty?: boolean;
+  entryCount?: number;
+}
+
+interface WeekBracketGroup {
+  startSlotIndex: number;
+  endSlotIndex: number;
+  avgSteps: number;
+  entryCount: number;
+  isCurrentWeek?: boolean;
+}
+
+interface StepTrackerModalProps extends ModalBaseProps {
+  entries?: StepEntry[];
+  todaySteps?: number | null;
+  todayDistanceMeters?: number | null;
+  todayFlightsClimbed?: number | null;
+  stepGoal?: number;
+  onSetGoal?: () => void;
+  onOpenStepsInfo?: () => void;
+}
 
 // ---------------------------------------------------------------------------
 // Helper components & functions
 // ---------------------------------------------------------------------------
 
-const calculateNDayStepAverage = (sortedEntries, n) => {
+const calculateNDayStepAverage = (sortedEntries: StepEntry[], n: number) => {
   if (!sortedEntries.length) return null;
   const slice = sortedEntries.slice(-n);
   if (!slice.length) return null;
@@ -61,9 +105,9 @@ const MONTH_SHORT_FORMATTER = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
 });
 
-const groupStepEntriesByMonth = (sortedEntries) => {
+const groupStepEntriesByMonth = (sortedEntries: StepEntry[]) => {
   if (!sortedEntries.length) return [];
-  const buckets = new Map();
+  const buckets = new Map<string, MonthSlot<StepEntry>>();
   for (const entry of sortedEntries) {
     const d = new Date(entry.date + 'T00:00:00Z');
     const year = d.getUTCFullYear();
@@ -79,7 +123,7 @@ const groupStepEntriesByMonth = (sortedEntries) => {
         avg: null,
       });
     }
-    buckets.get(key).entries.push(entry);
+    buckets.get(key)!.entries.push(entry);
   }
   const groups = [...buckets.values()];
   for (const g of groups) {
@@ -108,7 +152,7 @@ const WEEK_BRACKET_TOP_PADDING = 8;
 const SCROLL_SETTLE_DELAY_MS = 140;
 const GRAPH_SWITCH_DURATION_MS = 180;
 
-const VIEW_MODES = [
+const VIEW_MODES: { key: TrackerViewMode; label: string }[] = [
   { key: '7d', label: '7 Days' },
   { key: '30d', label: '30 Days' },
   { key: '12m', label: '12 Months' },
@@ -120,17 +164,17 @@ const TIMELINE_TRACK_HEIGHT = 36;
 // Date helpers
 // ---------------------------------------------------------------------------
 
-const getBaselineY = (defaultY) => defaultY - BASELINE_Y_OFFSET;
+const getBaselineY = (defaultY: number) => defaultY - BASELINE_Y_OFFSET;
 
 const useIsomorphicLayoutEffect =
   typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
-const formatTimelineLabel = (dateStr) => {
+const formatTimelineLabel = (dateStr: string | null | undefined) => {
   if (!dateStr || dateStr.length < 10) return '';
   return `${Number(dateStr.slice(5, 7))}/${Number(dateStr.slice(8, 10))}`;
 };
 
-const formatShortDate = (dateStr) => {
+const formatShortDate = (dateStr: string | null | undefined) => {
   if (!dateStr) return '';
   const date = new Date(dateStr + 'T00:00:00Z');
   const parts = SHORT_DATE_FORMATTER.format(date);
@@ -141,18 +185,20 @@ const formatShortDate = (dateStr) => {
 // utils/trackerHelpers — the local copy drifted from the canonical helper.
 
 /** Month group → "January 2026" (selection card header in 12m mode). */
-const formatMonthLabel = (monthGroup) => {
+const formatMonthLabel = (
+  monthGroup: { year: number; month: number } | null
+) => {
   if (!monthGroup) return '';
   const date = new Date(Date.UTC(monthGroup.year, monthGroup.month, 1));
   return MONTH_LONG_FORMATTER.format(date);
 };
 
-const isSundayUtc = (dateStr) =>
+const isSundayUtc = (dateStr: string) =>
   new Date(dateStr + 'T00:00:00Z').getUTCDay() === 0;
 
-const isFirstDayOfYearUtc = (dateStr) => dateStr.slice(5) === '01-01';
+const isFirstDayOfYearUtc = (dateStr: string) => dateStr.slice(5) === '01-01';
 
-const formatStepCount = (steps) => {
+const formatStepCount = (steps: number) => {
   if (steps >= 1000) {
     return `${(steps / 1000).toFixed(1).replace(/\.0$/, '')}k`;
   }
@@ -160,9 +206,9 @@ const formatStepCount = (steps) => {
 };
 
 /** Produce a YYYY-MM-DD string from a Date in UTC */
-const toDateKey = (d) => formatDateKeyUtc(d);
+const toDateKey = (d: Date) => formatDateKeyUtc(d)!;
 
-const getBarColor = (steps, goal) => {
+const getBarColor = (steps: number, goal: number) => {
   if (steps >= goal) return 'rgb(var(--accent-green) / 1)';
   return 'rgb(var(--accent-blue) / 1)';
 };
@@ -171,7 +217,7 @@ const getBarColor = (steps, goal) => {
 // Chart data helpers
 // ---------------------------------------------------------------------------
 
-const computeChartData = (values, goalValue = 0) => {
+const computeChartData = (values: number[], goalValue = 0) => {
   if (!values.length) return null;
   let maxVal = Math.max(...values, goalValue);
   let range = maxVal;
@@ -206,7 +252,7 @@ export const StepTrackerModal = ({
   onClose,
   onSetGoal,
   onOpenStepsInfo,
-}) => {
+}: StepTrackerModalProps) => {
   // Store fallback
   const store = useEnergyMapStore(
     (state) => ({
@@ -222,12 +268,12 @@ export const StepTrackerModal = ({
   const { weight, height } = store.userData;
 
   // --- State ---
-  const [viewMode, setViewMode] = useState('7d');
+  const [viewMode, setViewMode] = useState<TrackerViewMode>('7d');
   const [settledPageIndex, setSettledPageIndex] = useState(-1);
-  const [selectedDate, setSelectedDate] = useState(null);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [graphAnimationPhase, setGraphAnimationPhase] = useState('idle');
 
-  const carouselRef = useRef(null);
+  const carouselRef = useRef<HTMLDivElement | null>(null);
   const {
     ref: measureCarouselRef,
     width: graphViewportWidth,
@@ -235,14 +281,14 @@ export const StepTrackerModal = ({
     mountCount: carouselMountCount,
   } = useElementSize();
   const setCarouselRef = useCallback(
-    (node) => {
+    (node: HTMLDivElement | null) => {
       carouselRef.current = node;
       measureCarouselRef(node);
     },
     [measureCarouselRef]
   );
-  const headerSettleTimeoutRef = useRef(null);
-  const graphAnimationTimeoutRef = useRef(null);
+  const headerSettleTimeoutRef = useRef<TimeoutHandle | null>(null);
+  const graphAnimationTimeoutRef = useRef<TimeoutHandle | null>(null);
   const programmaticScrollRef = useRef(false);
   const prevEntriesLengthRef = useRef(resolvedEntries?.length ?? 0);
 
@@ -251,8 +297,8 @@ export const StepTrackerModal = ({
   // keeps the selection card's content after a deselect so the card cannot
   // after a deselect so the card cannot blank mid-fade, and no ref is read
   // during render and no state is set from an effect.
-  const [lastSelectedDate, setLastSelectedDate] = useState(null);
-  const [selectionSource, setSelectionSource] = useState(null);
+  const [lastSelectedDate, setLastSelectedDate] = useState<string | null>(null);
+  const [selectionSource, setSelectionSource] = useState<string | null>(null);
   if (!isOpen) {
     if (selectedDate !== null) setSelectedDate(null);
     if (lastSelectedDate !== null) {
@@ -278,7 +324,7 @@ export const StepTrackerModal = ({
   }, []);
 
   const triggerGraphAnimation = useCallback(
-    (phase) => {
+    (phase: string) => {
       if (prefersReducedMotion) {
         setGraphAnimationPhase('idle');
         return;
@@ -323,7 +369,7 @@ export const StepTrackerModal = ({
     if (!monthGroups.length) return [];
     const last = monthGroups[monthGroups.length - 1];
     const monthMap = new Map(monthGroups.map((m) => [m.key, m]));
-    const filled = [];
+    const filled: MonthSlot<StepEntry>[] = [];
     const first = monthGroups[0];
     const spanStart = new Date(Date.UTC(last.year, last.month - 11, 1));
     const dataStart = new Date(Date.UTC(first.year, first.month, 1));
@@ -332,7 +378,7 @@ export const StepTrackerModal = ({
     while (d <= endD) {
       const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
       if (monthMap.has(key)) {
-        filled.push(monthMap.get(key));
+        filled.push(monthMap.get(key)!);
       } else {
         filled.push({
           key,
@@ -427,14 +473,18 @@ export const StepTrackerModal = ({
   const chartWidth = graphViewportWidth || 300;
 
   // 7d continuous: calendar-based timeline
-  const timeline7d = useMemo(() => {
+  const timeline7d = useMemo((): DayTimeline<StepEntry> => {
     if (viewMode !== '7d' || !sortedEntries.length)
       return { days: [], totalSlots: 0 };
     const firstDate = new Date(sortedEntries[0].date + 'T00:00:00Z');
     const lastDate = new Date(
       sortedEntries[sortedEntries.length - 1].date + 'T00:00:00Z'
     );
-    const calendarDays = Math.round((lastDate - firstDate) / 86400000) + 1;
+    const calendarDays =
+      Math.round(
+        ((lastDate as unknown as number) - (firstDate as unknown as number)) /
+          86400000
+      ) + 1;
     const padding = Math.max(6, 7 - calendarDays);
     const totalSlots = calendarDays + padding;
     const entryMap = new Map(sortedEntries.map((e) => [e.date, e]));
@@ -458,14 +508,18 @@ export const StepTrackerModal = ({
   }, [viewMode, sortedEntries]);
 
   // Build continuous timeline for 30d mode
-  const timeline30d = useMemo(() => {
+  const timeline30d = useMemo((): DayTimeline<StepEntry> => {
     if (viewMode !== '30d' || !sortedEntries.length)
       return { days: [], totalSlots: 0 };
     const firstDate = new Date(sortedEntries[0].date + 'T00:00:00Z');
     const lastDate = new Date(
       sortedEntries[sortedEntries.length - 1].date + 'T00:00:00Z'
     );
-    const calendarDays = Math.round((lastDate - firstDate) / 86400000) + 1;
+    const calendarDays =
+      Math.round(
+        ((lastDate as unknown as number) - (firstDate as unknown as number)) /
+          86400000
+      ) + 1;
     const padding = Math.max(29, 30 - calendarDays);
     const totalSlots = calendarDays + padding;
     const entryMap = new Map(sortedEntries.map((e) => [e.date, e]));
@@ -489,12 +543,12 @@ export const StepTrackerModal = ({
   }, [viewMode, sortedEntries]);
 
   // Build continuous timeline for 12m mode
-  const timeline12m = useMemo(() => {
+  const timeline12m = useMemo((): MonthTimeline<StepEntry> => {
     if (viewMode !== '12m' || !filledMonthGroups.length)
       return { months: [], totalSlots: 0 };
     const padding = Math.max(11, 12 - filledMonthGroups.length);
     const totalSlots = filledMonthGroups.length + padding;
-    const months = [];
+    const months: MonthSlot<StepEntry>[] = [];
     const firstGroup = filledMonthGroups[0];
     for (let i = padding; i > 0; i--) {
       const d = new Date(Date.UTC(firstGroup.year, firstGroup.month - i, 1));
@@ -525,8 +579,8 @@ export const StepTrackerModal = ({
 
     if (!daysWithEntries.length) return [];
 
-    const groups = [];
-    let currentGroup = [];
+    const groups: WeekBracketGroup[] = [];
+    let currentGroup: { slot: DaySlot<StepEntry>; index: number }[] = [];
 
     daysWithEntries.forEach((item, index) => {
       const date = new Date(item.slot.date + 'T00:00:00Z');
@@ -538,7 +592,10 @@ export const StepTrackerModal = ({
 
       const prev = daysWithEntries[index - 1];
       const prevDate = new Date(prev.slot.date + 'T00:00:00Z');
-      const daysSince = Math.floor((date - prevDate) / 86400000);
+      const daysSince = Math.floor(
+        ((date as unknown as number) - (prevDate as unknown as number)) /
+          86400000
+      );
       const crossedSunday =
         date.getUTCDay() < prevDate.getUTCDay() || daysSince >= 7;
 
@@ -614,7 +671,7 @@ export const StepTrackerModal = ({
     if (viewMode === '12m') {
       const values = filledMonthGroups
         .filter((m) => !m.isEmpty && m.avg != null)
-        .map((m) => m.avg);
+        .map((m) => m.avg!);
       return values.length ? computeChartData(values, resolvedStepGoal) : null;
     }
     if (!sortedEntries.length) return null;
@@ -628,7 +685,7 @@ export const StepTrackerModal = ({
   const effectiveChartData = globalChartData;
 
   // 7d continuous: all bars
-  const allBars7d = useMemo(() => {
+  const allBars7d = useMemo((): StepBar[] => {
     if (viewMode !== '7d' || !sortedEntries.length || !globalChartData)
       return [];
     const { days } = timeline7d;
@@ -663,7 +720,7 @@ export const StepTrackerModal = ({
   ]);
 
   // 30d continuous: all bars in global coordinate space
-  const allBars30d = useMemo(() => {
+  const allBars30d = useMemo((): StepBar[] => {
     if (viewMode !== '30d' || !sortedEntries.length || !globalChartData)
       return [];
     const { days } = timeline30d;
@@ -688,7 +745,7 @@ export const StepTrackerModal = ({
           height: barHeight,
         };
       })
-      .filter(Boolean);
+      .filter(Boolean) as StepBar[];
   }, [
     viewMode,
     sortedEntries,
@@ -699,7 +756,7 @@ export const StepTrackerModal = ({
   ]);
 
   // 12m continuous: all bars in global coordinate space
-  const allBars12m = useMemo(() => {
+  const allBars12m = useMemo((): StepBar[] => {
     if (viewMode !== '12m' || !filledMonthGroups.length || !globalChartData)
       return [];
     const { months } = timeline12m;
@@ -818,7 +875,7 @@ export const StepTrackerModal = ({
 
   // Entries map for the selection card (and tap targets)
   const entriesMap = useMemo(() => {
-    const map = {};
+    const map: Record<string, StepEntry> = {};
     sortedEntries.forEach((entry) => {
       map[entry.date] = entry;
     });
@@ -827,7 +884,7 @@ export const StepTrackerModal = ({
 
   // Months map for 12m selection
   const monthsMap = useMemo(() => {
-    const map = {};
+    const map: Record<string, MonthSlot<StepEntry>> = {};
     filledMonthGroups.forEach((m) => {
       map[m.key] = m;
     });
@@ -916,7 +973,7 @@ export const StepTrackerModal = ({
       const windowDays = days.slice(startIdx, startIdx + 30);
       const vals = windowDays
         .filter((d) => d.entry)
-        .map((d) => d.entry.steps || 0);
+        .map((d) => d.entry!.steps || 0);
       if (!vals.length) return null;
       return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
     }
@@ -931,7 +988,7 @@ export const StepTrackerModal = ({
         )
       );
       const windowMonths = months.slice(startIdx, startIdx + 12);
-      const vals = windowMonths.filter((m) => m.avg != null).map((m) => m.avg);
+      const vals = windowMonths.filter((m) => m.avg != null).map((m) => m.avg!);
       if (!vals.length) return null;
       return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
     }
@@ -975,7 +1032,7 @@ export const StepTrackerModal = ({
   const pageStepDetails = useMemo(() => {
     if (!weight || !height)
       return { distanceKm: 0, calories: 0, totalSteps: 0, totalFloors: 0 };
-    let allEntries = [];
+    let allEntries: StepEntry[] = [];
     if (viewMode === '30d') {
       const { days } = timeline30d;
       if (!days.length)
@@ -988,7 +1045,7 @@ export const StepTrackerModal = ({
         )
       );
       const windowDays = days.slice(startIdx, startIdx + 30);
-      allEntries = windowDays.filter((d) => d.entry).map((d) => d.entry);
+      allEntries = windowDays.filter((d) => d.entry).map((d) => d.entry!);
     } else if (viewMode === '12m') {
       const { months } = timeline12m;
       if (!months.length)
@@ -1062,7 +1119,7 @@ export const StepTrackerModal = ({
   }, []);
 
   const handleViewModeChange = useCallback(
-    (nextMode) => {
+    (nextMode: TrackerViewMode) => {
       if (nextMode === viewMode) {
         return;
       }
@@ -1101,7 +1158,7 @@ export const StepTrackerModal = ({
   // deliberately NOT stopped, so it bubbles to the graph container's dismiss
   // handler: tapping a gap in the plot closes the card, it never dead-ends.
   const handleDateClick = useCallback(
-    (date, event) => {
+    (date: string, event?: MouseEvent) => {
       if (!date) return;
       const hasData = isMonthSelection
         ? (monthsMap[date]?.entries?.length ?? 0) > 0
@@ -1187,7 +1244,7 @@ export const StepTrackerModal = ({
         : '';
 
   // --- Render goal line ---
-  const renderGoalLine = (width, yGoal) => {
+  const renderGoalLine = (width: number, yGoal: number | null) => {
     if (yGoal == null) return null;
     return (
       <g>
@@ -1205,7 +1262,13 @@ export const StepTrackerModal = ({
   };
 
   // --- Render bar helper ---
-  const renderBar = (bar, barW, barR, onClickDate, isSelected) => {
+  const renderBar = (
+    bar: StepBar,
+    barW: number,
+    barR: number,
+    onClickDate: (date: string, event?: MouseEvent) => void,
+    isSelected: boolean
+  ) => {
     const barColor = getBarColor(bar.steps, resolvedStepGoal);
     return (
       <g
@@ -1265,7 +1328,13 @@ export const StepTrackerModal = ({
   };
 
   // --- Render continuous bar chart (shared helper for 30d / 12m) ---
-  const renderContinuousBarChart = (bars, timeline, windowSize, barW, barR) => {
+  const renderContinuousBarChart = (
+    bars: StepBar[],
+    timeline: ReactNode[],
+    windowSize: number,
+    barW: number,
+    barR: number
+  ) => {
     const STEP = chartWidth / windowSize;
     const totalSlots = timeline.length;
     const totalWidth = totalSlots * STEP;
@@ -1339,7 +1408,7 @@ export const StepTrackerModal = ({
   const timelineSlots30d = useMemo(() => {
     if (viewMode !== '30d' || !timeline30d.days.length) return [];
     const STEP = chartWidth / 30;
-    const firstRenderedDateByYear = new Map();
+    const firstRenderedDateByYear = new Map<string, string>();
     timeline30d.days.forEach((slot, index) => {
       if (index % 5 !== 0) return;
       const yearKey = slot.date?.slice?.(0, 4);
@@ -1446,7 +1515,7 @@ export const StepTrackerModal = ({
   const timelineSlots7d = useMemo(() => {
     if (viewMode !== '7d' || !timeline7d.days.length) return [];
     const STEP = chartWidth / 7;
-    const firstRenderedDateByYear = new Map();
+    const firstRenderedDateByYear = new Map<string, string>();
     timeline7d.days.forEach((slot) => {
       const yearKey = slot.date?.slice?.(0, 4);
       if (yearKey && !firstRenderedDateByYear.has(yearKey)) {
@@ -2074,12 +2143,14 @@ export const StepTrackerModal = ({
                   ) : panelEntry ? (
                     <>
                       <span>{panelEntry.steps.toLocaleString()} steps</span>
-                      {panelStepDetails?.floors > 0 && (
+                      {(panelStepDetails?.floors as number) > 0 && (
                         <span className="text-muted text-base font-medium inline-flex items-baseline gap-1.5">
                           <span aria-hidden="true">·</span>
                           <span>
-                            {panelStepDetails.floors.toLocaleString()}{' '}
-                            {panelStepDetails.floors === 1 ? 'floor' : 'floors'}
+                            {panelStepDetails!.floors.toLocaleString()}{' '}
+                            {panelStepDetails!.floors === 1
+                              ? 'floor'
+                              : 'floors'}
                           </span>
                         </span>
                       )}
