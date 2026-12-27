@@ -1,5 +1,6 @@
-import { normalizeDateKey } from '../measurements/weight.ts';
 import { hasLoggedFood } from './dailySnapshots.ts';
+import { normalizeDateKey, formatDateKeyUtc } from '../data/dateKeys.ts';
+import { toSurplusKcal } from './energySign.ts';
 import type { WeightEntry } from '../../types/measurements.ts';
 import type {
   DateKey,
@@ -177,17 +178,6 @@ const toDateFromDateKey = (dateKey: unknown): Date | null => {
   return date;
 };
 
-const toDateKey = (date: Date): DateKey | null => {
-  if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
-    return null;
-  }
-
-  const year = date.getUTCFullYear();
-  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
-  const day = String(date.getUTCDate()).padStart(2, '0');
-  return `${year}-${month}-${day}` as DateKey;
-};
-
 const buildWindowDateKeys = (
   dateKey: unknown,
   windowDays: number
@@ -201,7 +191,7 @@ const buildWindowDateKeys = (
   for (let offset = windowDays - 1; offset >= 0; offset -= 1) {
     const day = new Date(endDate);
     day.setUTCDate(day.getUTCDate() - offset);
-    const dayKey = toDateKey(day);
+    const dayKey = formatDateKeyUtc(day);
     if (dayKey) {
       keys.push(dayKey);
     }
@@ -319,23 +309,19 @@ const resolveCrudeMilestone = (
   surplusPressure: number
 ): CrudeStage | null => {
   if (cutPressure > 0) {
-    let milestone = null as CrudeStage | null;
-    (stages?.cut ?? []).forEach((stage) => {
-      if (cutPressure >= stage.minPressure) {
-        milestone = stage;
-      }
-    });
-    return milestone;
+    return (
+      (stages?.cut ?? [])
+        .filter((stage) => cutPressure >= stage.minPressure)
+        .at(-1) ?? null
+    );
   }
 
   if (surplusPressure > 0) {
-    let milestone = null as CrudeStage | null;
-    (stages?.surplus ?? []).forEach((stage) => {
-      if (surplusPressure >= stage.minPressure) {
-        milestone = stage;
-      }
-    });
-    return milestone;
+    return (
+      (stages?.surplus ?? [])
+        .filter((stage) => surplusPressure >= stage.minPressure)
+        .at(-1) ?? null
+    );
   }
 
   return null;
@@ -535,7 +521,7 @@ const getSmartWindowRecords = ({
   dailySnapshots: SnapshotsInput;
   windowDateKeys: DateKey[];
 }): SmartWindowRecord[] =>
-  windowDateKeys.reduce((records, key) => {
+  windowDateKeys.reduce<SmartWindowRecord[]>((records, key) => {
     const snapshot = dailySnapshots?.[key];
     if (!snapshot || typeof snapshot !== 'object') {
       return records;
@@ -551,10 +537,10 @@ const getSmartWindowRecords = ({
       date: key,
       intake,
       baselineTdee,
-      energyBalance: (intake - baselineTdee) as SurplusKcal,
+      energyBalance: toSurplusKcal(intake - baselineTdee),
     });
     return records;
-  }, [] as SmartWindowRecord[]);
+  }, []);
 
 /**
  * Days between the newest weigh-in and `referenceDateKey` (0 = same day).
@@ -569,13 +555,11 @@ const resolveLatestWeightEntryAgeDays = (
     return null;
   }
 
-  let latestKey = null as DateKey | null;
-  (Array.isArray(weightEntries) ? weightEntries : []).forEach((entry) => {
-    const normalized = normalizeDateKey(entry?.date);
-    if (normalized && (!latestKey || normalized > latestKey)) {
-      latestKey = normalized;
-    }
-  });
+  const latestKey = (Array.isArray(weightEntries) ? weightEntries : [])
+    .map((entry) => normalizeDateKey(entry?.date))
+    .filter(Boolean)
+    .sort()
+    .at(-1);
   if (!latestKey) {
     return null;
   }
@@ -855,7 +839,6 @@ export const computeAdaptiveThermogenesis = ({
 }: SmartModeInput & {
   mode: unknown;
   selectedGoal: unknown;
-  /** Not used; older callers still send them. */ goalDurationDays?: unknown;
   goalChangedAt?: unknown;
   adaptiveSmoothingEnabled?: unknown;
   adaptiveSmoothingMethod?: unknown;

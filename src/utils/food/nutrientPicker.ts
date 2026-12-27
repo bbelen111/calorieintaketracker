@@ -127,7 +127,7 @@ export const isPickerValueUnchanged = (
   picked: number,
   config: PickerRange
 ): boolean => {
-  const current = Number.parseFloat(currentText as string);
+  const current = Number.parseFloat(String(currentText));
   return (
     Number.isFinite(current) && normalizePickerValue(current, config) === picked
   );
@@ -203,7 +203,7 @@ export const formatPickerDisplayValue = (
   value: string | number | null | undefined,
   unit = ''
 ): string => {
-  const numericValue = Number.parseFloat(value as string);
+  const numericValue = Number.parseFloat(String(value));
   if (!Number.isFinite(numericValue)) {
     return unit ? `0 ${unit}` : '0';
   }

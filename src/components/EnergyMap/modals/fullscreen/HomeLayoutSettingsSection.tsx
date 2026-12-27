@@ -34,7 +34,10 @@ import { buildHeroActionModel } from '../../../../utils/calculations/heroActionM
 import { useUnits } from '../../../../hooks/useUnits.ts';
 import { buildDisplayTefContext } from '../../../../utils/calculations/calculations.ts';
 import { getNutritionTotalsForDate } from '../../../../utils/phases/phases.ts';
-import { getTodayDateKey } from '../../../../utils/data/dateKeys.ts';
+import {
+  getTodayDateKey,
+  normalizeDateKey,
+} from '../../../../utils/data/dateKeys.ts';
 import { getSeenCardHintCount } from '../../../../constants/onboarding/cardHints.ts';
 import { sortWeightEntries } from '../../../../utils/measurements/weight.ts';
 import {
@@ -139,12 +142,6 @@ const OPTION_BY_KEY = Object.fromEntries(
   HERO_ACTION_OPTIONS.map((option) => [option.key, option])
 );
 
-const toDateKey = (value: unknown) => {
-  if (value == null) return null;
-  const normalized = String(value).trim();
-  return /^\d{4}-\d{2}-\d{2}$/.test(normalized) ? normalized : null;
-};
-
 // Why a metric can't be picked right now (its tracking switch is off).
 const UNAVAILABLE_REASON_BY_METRIC: Record<string, string> = {
   [HERO_ACTION_METRICS.BODY_FAT]: 'Body fat tracking is off',
@@ -236,7 +233,7 @@ const useLiveHeroModels = ({
   const todayStepCount = useMemo(() => {
     if (!Array.isArray(userData?.stepEntries)) return 0;
     const entry = userData.stepEntries.find(
-      (item) => toDateKey(item?.date) === todayDateKey
+      (item) => normalizeDateKey(item?.date) === todayDateKey
     );
     return Number(entry?.steps) || 0;
   }, [todayDateKey, userData]);
@@ -258,7 +255,7 @@ const useLiveHeroModels = ({
   const hasTodayTraining = useMemo(
     () =>
       store.trainingSessions.some(
-        (session) => toDateKey(session?.date) === todayDateKey
+        (session) => normalizeDateKey(session?.date) === todayDateKey
       ),
     [store.trainingSessions, todayDateKey]
   );

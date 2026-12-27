@@ -7,6 +7,7 @@ import { StatusBar, Style } from '@capacitor/status-bar';
 import { Keyboard, KeyboardStyle } from '@capacitor/keyboard';
 import { NavigationBar } from '@capgo/capacitor-navigation-bar';
 import { isAndroid, isIOS, isNative } from './platform.ts';
+import { getErrorMessage } from './formatting/errorMessage.ts';
 
 interface NativeThemeConfig {
   isDark: boolean;
@@ -154,7 +155,7 @@ const applyStatusBarTheme = async (
     results.statusBar = { success: true };
   } catch (error) {
     console.warn('Failed to set status bar style:', error);
-    results.statusBar = { success: false, error: (error as Error).message };
+    results.statusBar = { success: false, error: getErrorMessage(error) };
   }
 };
 
@@ -183,7 +184,7 @@ const applyNavigationBarTheme = async (
     results.navigationBar = { success: true };
   } catch (error) {
     console.warn('Failed to set navigation bar style:', error);
-    results.navigationBar = { success: false, error: (error as Error).message };
+    results.navigationBar = { success: false, error: getErrorMessage(error) };
   }
 };
 
@@ -205,7 +206,7 @@ const applyKeyboardTheme = async (
     results.keyboard = { success: true };
   } catch (error) {
     console.warn('Failed to set keyboard style:', error);
-    results.keyboard = { success: false, error: (error as Error).message };
+    results.keyboard = { success: false, error: getErrorMessage(error) };
   }
 };
 

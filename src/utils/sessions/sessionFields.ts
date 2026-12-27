@@ -8,6 +8,7 @@ import {
   getRpeIntensity,
   normalizeRpe,
 } from '../../constants/activity/trainingEffort.ts';
+import { entriesOf } from '../data/typedObject.ts';
 import type { Untrusted } from '../../types/primitives.ts';
 import type {
   CardioMetrics,
@@ -70,9 +71,7 @@ export const sanitizeCardioMetrics = (
   metrics: Untrusted<CardioMetrics>
 ): CardioMetrics => {
   const next: CardioMetrics = {};
-  (
-    Object.entries(METRIC_RULES) as [keyof typeof METRIC_RULES, NumberRule][]
-  ).forEach(([key, rule]) => {
+  entriesOf(METRIC_RULES).forEach(([key, rule]) => {
     const value = readNumber(metrics?.[key], rule);
     if (value != null) {
       next[key] = value;

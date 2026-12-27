@@ -22,6 +22,8 @@
  * Pure: no React, so the Node test tier and the store can import it.
  */
 
+import { toSurplusKcal } from '../../utils/calculations/energySign.ts';
+import { keysOf } from '../../utils/data/typedObject.ts';
 import type { TrendDirection } from '../../types/measurements.ts';
 import type { GoalKey, GoalMetric } from '../../types/phases.ts';
 import type { SurplusKcal } from '../../types/primitives.ts';
@@ -71,7 +73,7 @@ const defineGoal = ({
   bodyFatPercent: readonly [number, number];
 }): GoalDefinition =>
   Object.freeze({
-    calorieDelta: calorieDelta as SurplusKcal,
+    calorieDelta: toSurplusKcal(calorieDelta),
     direction,
     weeklyRateKg: band(weightKg),
     weeklyRateBodyFat: band(bodyFatPercent),
@@ -112,7 +114,7 @@ export const GOAL_DEFINITIONS: Readonly<Record<GoalKey, GoalDefinition>> =
   });
 
 export const GOAL_KEYS: readonly GoalKey[] = Object.freeze(
-  Object.keys(GOAL_DEFINITIONS) as GoalKey[]
+  keysOf(GOAL_DEFINITIONS)
 );
 
 /** Whether `goal` is one of the five goal keys. */

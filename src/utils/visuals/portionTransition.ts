@@ -105,7 +105,10 @@ export const flyCard = ({
     return () => {};
   }
 
-  const ghost = card.cloneNode(true) as HTMLElement;
+  const ghost = card.cloneNode(true);
+  if (!(ghost instanceof HTMLElement)) {
+    return () => {};
+  }
   ghost.removeAttribute('id');
   ghost.setAttribute('aria-hidden', 'true');
   Object.assign(ghost.style, {

@@ -26,14 +26,20 @@ export const MOTION_MODES = {
 
 export type MotionMode = (typeof MOTION_MODES)[keyof typeof MOTION_MODES];
 
-export const MOTION_PREFERENCE_OPTIONS = [
+/** What the user picks; `system` follows the device. */
+export type MotionPreference = 'system' | MotionMode;
+
+export const MOTION_PREFERENCE_OPTIONS: {
+  key: MotionPreference;
+  label: string;
+}[] = [
   { key: 'system', label: 'Auto' },
   { key: 'full', label: 'Full' },
   { key: 'reduced', label: 'Reduced' },
   { key: 'off', label: 'Off' },
 ];
 
-export const DEFAULT_MOTION_PREFERENCE_KEY = 'system';
+export const DEFAULT_MOTION_PREFERENCE_KEY: MotionPreference = 'system';
 
 /** The attribute on <html> that index.css keys its reduced/off rules on. */
 export const MOTION_ATTRIBUTE = 'data-motion';
@@ -43,13 +49,16 @@ const VALID_MODES = new Set<unknown>(Object.values(MOTION_MODES));
 export const isMotionMode = (value: unknown): value is MotionMode =>
   VALID_MODES.has(value);
 
-export const normalizeMotionPreferenceKey = (value: unknown): string => {
+export const normalizeMotionPreferenceKey = (
+  value: unknown
+): MotionPreference => {
   const key = String(value ?? '')
     .trim()
     .toLowerCase();
-  return MOTION_PREFERENCE_OPTIONS.some((option) => option.key === key)
-    ? key
-    : DEFAULT_MOTION_PREFERENCE_KEY;
+  return (
+    MOTION_PREFERENCE_OPTIONS.find((option) => option.key === key)?.key ??
+    DEFAULT_MOTION_PREFERENCE_KEY
+  );
 };
 
 /**
@@ -66,5 +75,5 @@ export const resolveMotionMode = (
       ? MOTION_MODES.REDUCED
       : MOTION_MODES.FULL;
   }
-  return key as MotionMode;
+  return key;
 };

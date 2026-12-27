@@ -24,6 +24,7 @@
  * bran, chia) - the fiber invariant only applies to verified US sources.
  */
 
+import { recordOf } from '../../utils/data/typedObject.ts';
 import type { MacroMap, MicroValues, NutrientKey } from '../../types/food.ts';
 import type { Untrusted } from '../../types/primitives.ts';
 
@@ -174,10 +175,9 @@ export const normalizeNutrients = (
 ) => {
   const { parentTotals = {}, source = null } = options;
 
-  const nutrients = {} as MicroValues;
-  NUTRIENT_KEYS.forEach((key) => {
-    nutrients[key] = normalizeNutrientValue(value?.[key], key);
-  });
+  const nutrients: MicroValues = recordOf(NUTRIENT_KEYS, (key) =>
+    normalizeNutrientValue(value?.[key], key)
+  );
 
   const relaxedKeys: NutrientKey[] = [];
   const warnings: string[] = [];
@@ -273,22 +273,19 @@ export const scaleNutrientValues = (
   nutrients: Untrusted<MicroValues> = {},
   factor: unknown = 1
 ): MicroValues => {
-  const scaled = {} as MicroValues;
   const safeFactor = Math.max(0, Number(factor) || 0);
-  NUTRIENT_KEYS.forEach((key) => {
+  return recordOf(NUTRIENT_KEYS, (key) => {
     const raw = toFiniteNumberOrNull(nutrients?.[key]);
     if (raw == null) {
-      scaled[key] = null;
-      return;
+      return null;
     }
     const bounds = NUTRIENT_BOUNDS[key] ?? { min: 0, max: Infinity };
     const clamped = Math.min(
       Math.max(raw * safeFactor, bounds.min),
       bounds.max
     );
-    scaled[key] = roundNutrientValue(clamped, key);
+    return roundNutrientValue(clamped, key);
   });
-  return scaled;
 };
 
 /**
@@ -319,10 +316,9 @@ export const accumulateNutrientTotals = (
 export const computeNutrientCoverage = (
   entries: Untrusted<MicroValues>[] | null = []
 ): NutrientCoverage => {
-  const coverage = {} as NutrientCoverage;
   const safeEntries = Array.isArray(entries) ? entries : [];
 
-  NUTRIENT_KEYS.forEach((key) => {
+  return recordOf(NUTRIENT_KEYS, (key) => {
     let knownCount = 0;
     let untrackedCount = 0;
     safeEntries.forEach((entry) => {
@@ -332,14 +328,12 @@ export const computeNutrientCoverage = (
         knownCount += 1;
       }
     });
-    coverage[key] = {
+    return {
       knownCount,
       untrackedCount,
       hasUntracked: knownCount > 0 && untrackedCount > 0,
     };
   });
-
-  return coverage;
 };
 
 /**

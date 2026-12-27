@@ -3,9 +3,10 @@
  *
  * `Number.isFinite` narrows a value that may be missing (`number | null`,
  * `unknown`), and stays a plain boolean for something already typed `number`,
- * where "not finite" still means NaN or Infinity; `Number.isInteger` is the same. `filter(Boolean)` drops the
- * empty values from the element type. `Array.isArray` gives `unknown[]` rather
- * than `any[]` for untyped input.
+ * where "not finite" still means NaN or Infinity; `Number.isInteger` is the same.
+ * `filter(Boolean)` drops the empty values from the element type.
+ * `Array.isArray` gives `unknown[]` rather than `any[]` for untyped input. `includes`, `Set.has` and `Object.hasOwn`
+ * narrow a wider value (a stored string, `unknown`) to the known ones.
  */
 interface NumberConstructor {
   isFinite(value: number): boolean;
@@ -22,4 +23,28 @@ interface Array<T> {
 
 interface ArrayConstructor {
   isArray(value: unknown): value is unknown[];
+}
+
+interface ReadonlyArray<T> {
+  includes(value: T, fromIndex?: number): boolean;
+  includes(value: unknown): value is T;
+}
+
+interface Array<T> {
+  includes(value: T, fromIndex?: number): boolean;
+  includes(value: unknown): value is T;
+}
+
+interface ReadonlySet<T> {
+  has(value: T): boolean;
+  has(value: unknown): value is T;
+}
+
+interface Set<T> {
+  has(value: T): boolean;
+  has(value: unknown): value is T;
+}
+
+interface ObjectConstructor {
+  hasOwn<T extends object>(table: T, key: PropertyKey): key is keyof T;
 }

@@ -55,8 +55,8 @@ const LEGACY_SCREEN_KEY_MAP: Readonly<Record<string, ScreenKey>> =
  */
 export const normalizeScreenOrder = (value: unknown): ScreenKey[] => {
   const stored = Array.isArray(value)
-    ? (value as ScreenKey[])
-        .map((key) => LEGACY_SCREEN_KEY_MAP[key] ?? key)
+    ? value
+        .map((key) => LEGACY_SCREEN_KEY_MAP[String(key)] ?? key)
         .filter((key) => DEFAULT_SCREEN_ORDER.includes(key))
     : [];
 

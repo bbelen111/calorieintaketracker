@@ -7,7 +7,9 @@ import {
   GOAL_KEYS,
   getGoalDirectionThreshold,
   getGoalKeyRateBand,
+  isGoalKey,
 } from '../../constants/goals/goalDefinitions.ts';
+import { recordOf } from '../data/typedObject.ts';
 import type { MetricTrend, TrendDirection } from '../../types/measurements.ts';
 import type { GoalKey, GoalMetric } from '../../types/phases.ts';
 
@@ -119,25 +121,20 @@ const buildExpectations = (
   metricType: GoalMetric
 ): Readonly<Record<GoalKey, RateExpectation>> =>
   Object.freeze(
-    Object.fromEntries(
-      GOAL_KEYS.map((key) => {
-        const { min, max, direction } = getGoalKeyRateBand(key, metricType);
-        if (direction === 'flat') {
-          return [key, { min: -max, max, direction, idealMid: 0 }];
-        }
-        const sign = direction === 'down' ? -1 : 1;
-        const [low, high] = [sign * min, sign * max].sort((a, b) => a - b);
-        return [
-          key,
-          {
-            min: low,
-            max: high,
-            direction,
-            idealMid: (sign * (min + max)) / 2,
-          },
-        ];
-      })
-    ) as Record<GoalKey, RateExpectation>
+    recordOf(GOAL_KEYS, (key) => {
+      const { min, max, direction } = getGoalKeyRateBand(key, metricType);
+      if (direction === 'flat') {
+        return { min: -max, max, direction, idealMid: 0 };
+      }
+      const sign = direction === 'down' ? -1 : 1;
+      const [low, high] = [sign * min, sign * max].sort((a, b) => a - b);
+      return {
+        min: low,
+        max: high,
+        direction,
+        idealMid: (sign * (min + max)) / 2,
+      };
+    })
   );
 
 const GOAL_EXPECTATIONS = Object.freeze({
@@ -162,7 +159,7 @@ export const calculateGoalAlignment = (
       ? GOAL_EXPECTATIONS.bodyFat
       : GOAL_EXPECTATIONS.weight;
   const expectation =
-    goalExpectations[selectedGoal as GoalKey] || goalExpectations.maintenance;
+    goalExpectations[isGoalKey(selectedGoal) ? selectedGoal : 'maintenance'];
 
   // Handle invalid/no data
   if (!Number.isFinite(weeklyRate)) {

@@ -232,8 +232,8 @@ const createBodyWeight = (unit: UnitPreferences['bodyWeight']) => {
     mathPrecision: unit === 'kg' ? 1 : 2,
     pickerStep,
     pickerRange: {
-      min: toPicker(MIN_WEIGHT_KG) as number,
-      max: toPicker(MAX_WEIGHT_KG) as number,
+      min: toPicker(MIN_WEIGHT_KG) ?? MIN_WEIGHT_KG,
+      max: toPicker(MAX_WEIGHT_KG) ?? MAX_WEIGHT_KG,
     },
     toNumber,
     parts,
@@ -450,7 +450,7 @@ export const createFoodUnit = (unit: UnitPreferences['foodWeight']) => {
     if (converted == null) {
       return DASH;
     }
-    return isOunce ? trimOne(converted) : (formatOne(converted) as string);
+    return isOunce ? trimOne(converted) : formatOne(converted);
   };
 
   const format = (
@@ -557,7 +557,7 @@ const createEnergy = (unit: UnitPreferences['energy']) => {
    */
   const compact = (kcal: unknown): string => {
     if (!isKj) {
-      return formatOne(kcal) as string;
+      return typeof kcal === 'number' ? formatOne(kcal) : String(kcal ?? '');
     }
     return value(kcal);
   };

@@ -1,3 +1,4 @@
+import { recordOf } from '../data/typedObject.ts';
 import type { Untrusted } from '../../types/primitives.ts';
 import type {
   PauseInterval,
@@ -11,7 +12,7 @@ import type {
 
 /** A route as found on disk or in a backup file. */
 type StoredRoute = Omit<NonNullable<Untrusted<SessionRoute>>, 'bounds'> & {
-  bounds?: Partial<RouteBounds>;
+  bounds?: Untrusted<RouteBounds>;
 };
 
 /**
@@ -42,13 +43,15 @@ const BOUND_FIELDS: (keyof RouteBounds)[] = [
   'maxLng',
 ];
 
-const asArray = <T = unknown>(value: unknown): T[] =>
-  Array.isArray(value) ? (value as T[]) : [];
+const asArray = (value: unknown): unknown[] =>
+  Array.isArray(value) ? value : [];
+const asRecords = <T>(value: unknown): Untrusted<T>[] =>
+  asArray(value) as Untrusted<T>[];
 const isPositive = (value: unknown): value is number =>
   Number.isFinite(value) && value > 0;
 
 const normalizePauses = (pauses: unknown): PauseInterval[] =>
-  asArray<Untrusted<PauseInterval>>(pauses)
+  asRecords<PauseInterval>(pauses)
     .filter(
       (pause): pause is PauseInterval =>
         isPositive(pause?.pausedAt) &&
@@ -58,7 +61,7 @@ const normalizePauses = (pauses: unknown): PauseInterval[] =>
     .map(({ pausedAt, resumedAt }) => ({ pausedAt, resumedAt }));
 
 const normalizeLaps = (laps: unknown): SessionLap[] =>
-  asArray<Untrusted<SessionLap>>(laps)
+  asRecords<SessionLap>(laps)
     .filter(
       (lap): lap is SessionLap =>
         isPositive(lap?.durationSeconds) &&
@@ -85,8 +88,12 @@ const normalizeLaps = (laps: unknown): SessionLap[] =>
 const normalizeTelemetry = (
   telemetry: Untrusted<SessionTelemetry>
 ): SessionTelemetry | null => {
-  const t = asArray<number>(telemetry?.t);
-  if (!telemetry || t.length === 0 || !t.every(Number.isFinite)) {
+  const t = asArray(telemetry?.t);
+  if (
+    !telemetry ||
+    t.length === 0 ||
+    !t.every((offset): offset is number => Number.isFinite(offset))
+  ) {
     return null;
   }
   const next: SessionTelemetry = { t };
@@ -95,7 +102,7 @@ const normalizeTelemetry = (
   }
   let hasValues = false;
   TELEMETRY_CHANNELS.forEach((channel) => {
-    const values = asArray<number | null>(telemetry[channel]);
+    const values = asArray(telemetry[channel]);
     if (values.length === t.length && values.some(Number.isFinite)) {
       next[channel] = values.map((value) =>
         Number.isFinite(value) ? value : null
@@ -106,6 +113,10 @@ const normalizeTelemetry = (
   return hasValues ? next : null;
 };
 
+const hasBounds = (bounds: Untrusted<RouteBounds>): bounds is RouteBounds =>
+  bounds != null &&
+  BOUND_FIELDS.every((field) => Number.isFinite(bounds[field]));
+
 const normalizeRoute = (
   route: StoredRoute | null | undefined
 ): SessionRoute | null => {
@@ -113,18 +124,12 @@ const normalizeRoute = (
     (line): line is string => typeof line === 'string' && line.length > 0
   );
   const bounds = route?.bounds;
-  if (
-    polylines.length === 0 ||
-    !bounds ||
-    !BOUND_FIELDS.every((field) => Number.isFinite(bounds[field]))
-  ) {
+  if (!route || polylines.length === 0 || !hasBounds(bounds)) {
     return null;
   }
   const next: SessionRoute = {
     polylines,
-    bounds: Object.fromEntries(
-      BOUND_FIELDS.map((field) => [field, bounds[field]])
-    ) as RouteBounds,
+    bounds: recordOf(BOUND_FIELDS, (field) => bounds[field]),
   };
   if (typeof route.source === 'string') {
     next.source = route.source;

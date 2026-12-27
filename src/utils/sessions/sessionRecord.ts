@@ -48,7 +48,7 @@ export const buildReplacementSession = <S extends AnySessionFields>(
   const next = { ...edited };
   PROVENANCE_FIELDS.forEach((field) => {
     if (next[field] == null && existing?.[field] != null) {
-      next[field] = existing[field] as never;
+      Object.assign(next, { [field]: existing[field] });
     }
   });
   if (

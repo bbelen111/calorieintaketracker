@@ -85,6 +85,7 @@ test('distance outranks heart rate only when the climb is known', () => {
   // Without heart rate the same distance is assumed flat, and says so.
   const flat = cardio({ ...run, metrics });
   expectPrice(flat, 'distance', 750);
+  assert.ok(flat.tier === 'distance');
   assert.equal(flat.inputs.climbKnown, false);
 });
 
@@ -205,6 +206,7 @@ test('heart-rate lifting is a smooth multiplier, with or without zones', () => {
   // 140 / 187 max -> 0.88 + 1.85 x 0.1087
   const max = training(session);
   expectPrice(max, 'heartRate', 238);
+  assert.ok(max.tier === 'heartRate');
   assert.equal(max.inputs.heartRateModel, 'max');
   // (140 - 60) / (187 - 60) -> 0.4 + 1.2 x 0.6299
   const zones = training(session, {
@@ -215,6 +217,7 @@ test('heart-rate lifting is a smooth multiplier, with or without zones', () => {
     })),
   });
   expectPrice(zones, 'heartRate', 254);
+  assert.ok(zones.tier === 'heartRate');
   assert.equal(zones.inputs.heartRateModel, 'hrr');
   expectPrice(training({ ...session, averageHeartRate: 300 }), null, 0);
 });

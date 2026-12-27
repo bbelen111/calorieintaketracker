@@ -34,6 +34,7 @@ import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 import {
   formatDateKeyUtc,
   getTodayDateKey,
+  normalizeDateKey,
 } from '../../../../utils/data/dateKeys.ts';
 import {
   calculateRollingEnergyBalance,
@@ -50,7 +51,6 @@ import {
 import {
   calculateWeightTrend,
   formatDateLabel,
-  normalizeDateKey,
 } from '../../../../utils/measurements/weight.ts';
 import { sortBodyFatEntries } from '../../../../utils/measurements/bodyFat.ts';
 import { formatWeeklyRate } from '../../../../utils/visuals/trackerHelpers.tsx';

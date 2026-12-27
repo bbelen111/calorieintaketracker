@@ -88,9 +88,7 @@ export const normalizeStepPace = (value: unknown): StepPace => {
   const key = String(value ?? '')
     .trim()
     .toLowerCase();
-  return Object.prototype.hasOwnProperty.call(STEP_PACE_BY_ID, key)
-    ? (key as StepPace)
-    : DEFAULT_STEP_PACE;
+  return Object.hasOwn(STEP_PACE_BY_ID, key) ? key : DEFAULT_STEP_PACE;
 };
 
 export const getStepPaceOption = (value: unknown): StepPaceOption =>

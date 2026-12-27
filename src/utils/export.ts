@@ -17,7 +17,6 @@ import type { PhaseView } from '../types/phases.ts';
 import type { UserDataInput } from '../types/userData.ts';
 import type { FileDelivery } from '../services/fileShare.ts';
 import type { UnitFormatter } from './units/unitFormatter.ts';
-import type { PhaseDailyLog } from '../types/phases.ts';
 
 /**
  * `Phase Name 1` → `Phase_Name_1_2026-09-29.csv`.
@@ -139,7 +138,7 @@ export const exportPhaseAsCSV = async (
   csv += `Date,Weight Ref,Body Fat Ref,Nutrition Ref,${energyColumn},Protein,Carbs,Fats,Fiber,Sodium,SaturatedFat,Sugars,Completed,Notes\n`;
 
   const logs = Object.entries(phase.dailyLogs || {})
-    .map(([date, log]) => ({ date, ...(log as Omit<PhaseDailyLog, 'date'>) }))
+    .map(([date, log]) => ({ ...log, date }))
     .sort((a, b) => a.date.localeCompare(b.date));
 
   logs.forEach((log) => {
@@ -344,8 +343,8 @@ export const exportPhaseAsJSON = async (
     },
     dailyLogs: Object.entries(phase.dailyLogs || {})
       .map(([date, log]) => ({
+        ...log,
         date,
-        ...(log as Omit<PhaseDailyLog, 'date'>),
         nutritionTotals: getNutritionTotalsForDate(
           nutritionData,
           log?.nutritionRef

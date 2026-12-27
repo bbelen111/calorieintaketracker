@@ -15,8 +15,7 @@ import {
 } from '../utils/calculations/customTdeeModifier.ts';
 import { resolveSnapshotBreakdownContexts } from '../utils/calculations/dailySnapshots.ts';
 import { resolveDayCalorieTarget } from '../utils/calculations/dayLedgerPresentation.ts';
-import { getTodayDateKey } from '../utils/data/dateKeys.ts';
-import { normalizeDateKey } from '../utils/measurements/weight.ts';
+import { getTodayDateKey, normalizeDateKey } from '../utils/data/dateKeys.ts';
 import { getNutritionTotalsForDate } from '../utils/phases/phases.ts';
 import type { DateKey, DayType } from '../types/primitives.ts';
 import type {

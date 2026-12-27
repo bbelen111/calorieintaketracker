@@ -20,8 +20,8 @@ import { StepDeductionNote } from '../../common/StepDeductionNote.tsx';
 import { HeartRateSourceGlyph } from '../../common/HeartRateBadges.tsx';
 import { isHeartRateTrackingEnabled } from '../../../../constants/health/heartRate.ts';
 import {
-  formatDateKeyUtc,
   getTodayDateKey,
+  shiftDateKey,
 } from '../../../../utils/data/dateKeys.ts';
 import { formatDateLabel } from '../../../../utils/measurements/weight.ts';
 import {
@@ -89,14 +89,6 @@ const SWIPE_AXIS_DOMINANCE = 1.2;
 
 const chipRow =
   'inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10px] font-semibold border';
-
-const shiftDateKeyUtc = (dateKey: DateKey | null, deltaDays: number) => {
-  if (!dateKey || typeof dateKey !== 'string') return null;
-  const date = new Date(`${dateKey}T00:00:00Z`);
-  if (Number.isNaN(date.getTime())) return null;
-  date.setUTCDate(date.getUTCDate() + deltaDays);
-  return formatDateKeyUtc(date);
-};
 
 const formatDurationCompact = (totalMinutes: unknown) => {
   const safe = Math.max(0, Math.round(Number(totalMinutes) || 0));
@@ -250,9 +242,9 @@ export const ActivityDayModal = ({
   const [enterDirection, setEnterDirection] = useState(0);
   const swipeRef = useRef({ tracking: false, x0: 0, y0: 0, x: 0, y: 0 });
 
-  const prevDateKey = useMemo(() => shiftDateKeyUtc(dateKey, -1), [dateKey]);
+  const prevDateKey = useMemo(() => shiftDateKey(dateKey, -1), [dateKey]);
   const nextDateKey = useMemo(() => {
-    const candidate = shiftDateKeyUtc(dateKey, 1);
+    const candidate = shiftDateKey(dateKey, 1);
     return candidate && candidate <= todayStr ? candidate : null;
   }, [dateKey, todayStr]);
 

@@ -4,17 +4,17 @@ import {
   sanitizeSessionHeartRateDetails,
 } from '../calculations/sessionHeartRate.ts';
 import { isStepBasedCardioType } from '../calculations/steps.ts';
-import { getTodayDateKey } from '../data/dateKeys.ts';
+import { getTodayDateKey, normalizeDateKey } from '../data/dateKeys.ts';
 import {
   getCurrentLocalTimeString,
   normalizeTimeOfDay,
 } from '../formatting/time.ts';
-import { normalizeDateKey } from '../measurements/weight.ts';
 import { sanitizeCardioFields } from './sessionFields.ts';
 import {
   getSessionActiveSeconds,
   resolveSessionTiming,
 } from './sessionTiming.ts';
+import { keysOf } from '../data/typedObject.ts';
 import type {
   CardioSession,
   CardioTypeCatalog,
@@ -92,7 +92,7 @@ export const sanitizeCardioDraft = (
     // Out-of-range averages would price at 0 kcal; reject them at save time
     // with the same bounds every calculation uses.
     const heartRate = normalizeSessionHeartRate(
-      Number.parseInt(draft.averageHeartRate as string, 10)
+      Number.parseInt(String(draft.averageHeartRate ?? ''), 10)
     );
 
     if (heartRate == null) {
@@ -104,9 +104,9 @@ export const sanitizeCardioDraft = (
   } else {
     // Intensity sessions carry no heart-rate fields (average, peak, source…).
     const cleared = clearHeartRateFields(session);
-    Object.keys(session).forEach((key) => {
+    keysOf(session).forEach((key) => {
       if (!(key in cleared)) {
-        delete session[key as keyof typeof session];
+        delete session[key];
       }
     });
   }

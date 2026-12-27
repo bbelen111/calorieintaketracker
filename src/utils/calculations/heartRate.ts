@@ -22,7 +22,12 @@ import {
   resolveRestingHrTrendFamily,
   sortHeartRateEntries,
 } from '../measurements/heartRate.ts';
-import { getTodayDateKey, getWindowDateKeys } from '../data/dateKeys.ts';
+import {
+  getTodayDateKey,
+  getWindowDateKeys,
+  normalizeDateKey,
+  shiftDateKey,
+} from '../data/dateKeys.ts';
 import {
   DAILY_HEART_RATE_MAX_BPM,
   DAILY_HEART_RATE_MIN_BPM,
@@ -137,8 +142,6 @@ interface SessionMaxReading {
   maxHeartRate: number;
 }
 
-const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
-
 /** Resting baseline window (trapezoidal average), in days. */
 export const RESTING_BASELINE_WINDOW_DAYS = 7;
 /** Personal zones need this many resting readings in the lookback window. */
@@ -168,17 +171,6 @@ export const RESTING_ESTIMATE_MIN_HOURLY_BUCKETS = 6;
 /** Resting-HR trend window + minimum single-family readings. */
 export const RESTING_TREND_WINDOW_DAYS = 28;
 export const RESTING_TREND_MIN_READINGS = 7;
-
-const normalizeDate = (value: unknown): DateKey | null => {
-  const trimmed = typeof value === 'string' ? value.trim() : '';
-  return DATE_KEY_REGEX.test(trimmed) ? (trimmed as DateKey) : null;
-};
-
-const shiftDateKey = (dateKey: DateKey, days: number): DateKey => {
-  const date = new Date(`${dateKey}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10) as DateKey;
-};
 
 /**
  * Tanaka et al. 2001: 208 - 0.7 x age. More accurate than 220 - age for
@@ -221,14 +213,11 @@ const getSessionMaxReadings = (
   const ref = Array.isArray(sessions) ? sessions : EMPTY_LIST;
   let readings = sessionMaxCache.get(ref);
   if (!readings) {
-    readings = ref
-      .map((session) => ({
-        date: normalizeDate(session?.date),
-        maxHeartRate: normalizeMaxHeartRate(session?.maxHeartRate),
-      }))
-      .filter(
-        (reading) => reading.date && reading.maxHeartRate != null
-      ) as SessionMaxReading[];
+    readings = ref.flatMap((session) => {
+      const date = normalizeDateKey(session?.date);
+      const maxHeartRate = normalizeMaxHeartRate(session?.maxHeartRate);
+      return date && maxHeartRate != null ? [{ date, maxHeartRate }] : [];
+    });
     sessionMaxCache.set(ref, readings);
   }
   return readings;
@@ -257,7 +246,8 @@ const resolveObservedMaxHeartRate = ({
   dateKey: DateKey;
   predictedMaxHr: number | null;
 }): number | null => {
-  const startKey = shiftDateKey(dateKey, -(OBSERVED_MAX_LOOKBACK_DAYS - 1));
+  const startKey =
+    shiftDateKey(dateKey, -(OBSERVED_MAX_LOOKBACK_DAYS - 1)) ?? dateKey;
   const ceiling =
     predictedMaxHr != null
       ? predictedMaxHr + OBSERVED_MAX_SPIKE_MARGIN_BPM
@@ -281,7 +271,8 @@ const resolveDeviceVo2Max = (
   entries: HeartRateEntry[],
   dateKey: DateKey
 ): { value: number; date: DateKey } | null => {
-  const startKey = shiftDateKey(dateKey, -(VO2_MAX_VALIDITY_DAYS - 1));
+  const startKey =
+    shiftDateKey(dateKey, -(VO2_MAX_VALIDITY_DAYS - 1)) ?? dateKey;
   for (let index = entries.length - 1; index >= 0; index -= 1) {
     const entry = entries[index];
     if (entry.date > dateKey) {
@@ -412,7 +403,7 @@ export const resolveHeartRateProfile = (
   userData: UserDataInput,
   dateKey?: unknown
 ): HeartRateProfile => {
-  const resolvedDateKey = normalizeDate(dateKey) ?? getTodayDateKey();
+  const resolvedDateKey = normalizeDateKey(dateKey) ?? getTodayDateKey();
   const entriesRef = Array.isArray(userData?.heartRateEntries)
     ? userData.heartRateEntries
     : EMPTY_LIST;
@@ -573,7 +564,7 @@ const toEpochMs = (value: Instant): number => {
   if (typeof value === 'number') {
     return value;
   }
-  const parsed = Date.parse(value as string);
+  const parsed = Date.parse(value ?? '');
   return Number.isFinite(parsed) ? parsed : NaN;
 };
 
@@ -812,7 +803,7 @@ export const calculateRestingHrTrend = (
   family: RestingHrFamily;
   windowDays: number;
 } | null => {
-  const endKey = normalizeDate(dateKey) ?? getTodayDateKey();
+  const endKey = normalizeDateKey(dateKey) ?? getTodayDateKey();
   const keys = getWindowDateKeys(endKey, windowDays);
   if (!keys.length) {
     return null;
@@ -952,21 +943,17 @@ export const assessNeatFromHeartRate = ({
   deltaBpm: number;
   baselineDays: number;
 } | null => {
-  const endKey = normalizeDate(dateKey) ?? getTodayDateKey();
+  const endKey = normalizeDateKey(dateKey) ?? getTodayDateKey();
   const entries = getSortedEntries(heartRateEntries);
   const today = entries.find((entry) => entry.date === endKey)?.wakingAvgHr;
   if (!Number.isFinite(today)) {
     return null;
   }
-  const startKey = shiftDateKey(endKey, -NEAT_ADVISORY_BASELINE_DAYS);
+  const startKey = shiftDateKey(endKey, -NEAT_ADVISORY_BASELINE_DAYS) ?? endKey;
   const baseline = entries
-    .filter(
-      (entry) =>
-        entry.date >= startKey &&
-        entry.date < endKey &&
-        Number.isFinite(entry.wakingAvgHr)
-    )
-    .map((entry) => entry.wakingAvgHr as number);
+    .filter((entry) => entry.date >= startKey && entry.date < endKey)
+    .map((entry) => entry.wakingAvgHr)
+    .filter(Number.isFinite);
   if (baseline.length < NEAT_ADVISORY_MIN_BASELINE_DAYS) {
     return null;
   }
@@ -979,9 +966,7 @@ export const assessNeatFromHeartRate = ({
     );
     const pastSteps = steps
       .filter(
-        (entry) =>
-          (entry?.date as string) >= startKey &&
-          (entry?.date as string) < endKey
+        (entry) => entry?.date && entry.date >= startKey && entry.date < endKey
       )
       .map((entry) => Number(entry?.steps))
       .filter(Number.isFinite);

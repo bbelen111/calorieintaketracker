@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { applyHeartRateSummary } from '../utils/calculations/sessionHeartRate.ts';
 import { isStepBasedCardioType } from '../utils/calculations/steps.ts';
-import { getTodayDateKey } from '../utils/data/dateKeys.ts';
+import { getTodayDateKey, normalizeDateKey } from '../utils/data/dateKeys.ts';
 import { saveLastSelectedCardioType } from '../utils/data/storage.ts';
 import {
   getCurrentLocalTimeString,
@@ -9,7 +9,6 @@ import {
   normalizeTimeOfDay,
 } from '../utils/formatting/time.ts';
 import { toLocalDateKey } from '../utils/healthConnectWindow.ts';
-import { normalizeDateKey } from '../utils/measurements/weight.ts';
 import { toFavouriteTemplate } from '../utils/sessions/sessionRecord.ts';
 import {
   applySessionTimingEdit,

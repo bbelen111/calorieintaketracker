@@ -1,5 +1,5 @@
-import { normalizeDateKey } from './weight.ts';
-import type { DateKey } from '../../types/primitives.ts';
+import { normalizeDateKey } from '../data/dateKeys.ts';
+import type { DateKey, Untrusted } from '../../types/primitives.ts';
 
 type ClampValue = (value: unknown) => number | null;
 
@@ -12,7 +12,7 @@ export const hasDatedMetricConflict = (
     return false;
   }
 
-  return (entries as ({ date?: string } | null)[]).some((entry) => {
+  return (entries as Untrusted<{ date: string }>[]).some((entry) => {
     if (!entry?.date) {
       return false;
     }

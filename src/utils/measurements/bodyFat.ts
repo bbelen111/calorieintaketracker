@@ -1,7 +1,6 @@
-import { normalizeDateKey } from './weight.ts';
 import { buildBezierPaths } from '../visuals/bezierPath.ts';
 import { calculateTrapezoidalWindowAverage, getRecentPair } from './weight.ts';
-import { getTodayDateKey } from '../data/dateKeys.ts';
+import { getTodayDateKey, normalizeDateKey } from '../data/dateKeys.ts';
 import { getTrendLabelThresholds } from '../../constants/goals/goalDefinitions.ts';
 import type { SparklineOptions } from './weight.ts';
 import type {

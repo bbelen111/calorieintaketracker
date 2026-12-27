@@ -45,9 +45,7 @@ export const normalizeActivityHeroOrder = (
   value: unknown
 ): ActivityHeroKey[] => {
   const stored = Array.isArray(value)
-    ? value.filter((key): key is ActivityHeroKey =>
-        DEFAULT_ACTIVITY_HERO_ORDER.includes(key as ActivityHeroKey)
-      )
+    ? value.filter((key) => DEFAULT_ACTIVITY_HERO_ORDER.includes(key))
     : [];
 
   return [...new Set([...stored, ...DEFAULT_ACTIVITY_HERO_ORDER])];

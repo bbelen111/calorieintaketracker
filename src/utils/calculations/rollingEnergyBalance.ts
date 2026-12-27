@@ -1,6 +1,6 @@
-import { normalizeDateKey } from '../measurements/weight.ts';
-import { getTodayDateKey } from '../data/dateKeys.ts';
+import { getTodayDateKey, normalizeDateKey } from '../data/dateKeys.ts';
 import { hasLoggedFood, resolveSnapshotGoalTarget } from './dailySnapshots.ts';
+import { toDeficitKcal } from './energySign.ts';
 import type {
   DateKey,
   DeficitKcal,
@@ -109,7 +109,7 @@ export const parseDailyEnergyBalance = (
     date,
     tdee,
     intake,
-    balance: (tdee - intake) as DeficitKcal,
+    balance: toDeficitKcal(tdee - intake),
     goalTarget: resolveSnapshotGoalTarget(snapshot)?.target ?? null,
   };
 };
@@ -216,12 +216,11 @@ export const calculateRollingEnergyBalance = ({
   const trackedDays = days.length;
   const hasData = trackedDays > 0;
 
-  const rollingBalance = days.reduce(
-    (sum, day) => sum + day.balance,
-    0
-  ) as DeficitKcal;
+  const rollingBalance = toDeficitKcal(
+    days.reduce((sum, day) => sum + day.balance, 0)
+  );
   const averageDailyBalance = hasData
-    ? ((rollingBalance / trackedDays) as DeficitKcal)
+    ? toDeficitKcal(rollingBalance / trackedDays)
     : null;
 
   const goalTarget = Number(goalDailyBalanceTarget);
@@ -239,11 +238,10 @@ export const calculateRollingEnergyBalance = ({
   let expectedBalance: DeficitKcal | null = null;
   let balanceVariance: DeficitKcal | null = null;
   if (hasData && dayTargets.every((target) => target !== null)) {
-    expectedBalance = dayTargets.reduce<number>(
-      (sum, target) => sum + target,
-      0
-    ) as DeficitKcal;
-    balanceVariance = (rollingBalance - expectedBalance) as DeficitKcal;
+    expectedBalance = toDeficitKcal(
+      dayTargets.reduce<number>((sum, target) => sum + target, 0)
+    );
+    balanceVariance = toDeficitKcal(rollingBalance - expectedBalance);
   }
 
   const estimatedWeightChangeKg = hasData

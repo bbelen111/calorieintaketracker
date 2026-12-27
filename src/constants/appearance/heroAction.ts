@@ -20,6 +20,7 @@
 // store can import it without pulling React in.
 
 import { isHeartRateTrackingEnabled } from '../health/heartRate.ts';
+import { recordOf } from '../../utils/data/typedObject.ts';
 import type { UserData, UserDataInput } from '../../types/userData.ts';
 
 export type HeroMetric =
@@ -297,20 +298,17 @@ export const resolveHeroSlots = (
   availability?: HeroAvailability
 ): HeroSlots => {
   const used = new Set<unknown>();
-  const resolved = {} as HeroSlots;
 
-  SLOT_ORDER.forEach((slot) => {
-    const isFree = (key: unknown) =>
+  return recordOf(SLOT_ORDER, (slot) => {
+    const isFree = (key: unknown): key is string =>
       isHeroMetricAllowedInSlot(slot, key, availability) && !used.has(key);
     const picked = slots?.[slot];
     const metric = isFree(picked)
       ? picked
       : [HERO_SLOT_DEFAULTS[slot], ...FALLBACK_ORDER].find(isFree);
-    resolved[slot] = metric as string;
     used.add(metric);
+    return metric ?? HERO_SLOT_DEFAULTS[slot];
   });
-
-  return resolved;
 };
 
 /**

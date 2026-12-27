@@ -58,6 +58,9 @@ const pickDefined = (
       .filter(([, picked]) => picked != null)
   );
 
+const toTextOrNull = (value: unknown): string | null =>
+  value ? String(value) : null;
+
 const toNonNegativeNumber = (value: unknown): number => {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
@@ -119,11 +122,11 @@ export const buildFallbackFoodFromEntry = (entry: EntryInput): FoodItem => {
   });
 
   return {
-    id: (entry?.foodId || `manual_${entry?.id ?? Date.now()}`) as string,
+    id: String(entry?.foodId || `manual_${entry?.id ?? Date.now()}`),
     name: String(entry?.name ?? '').trim() || 'Custom food',
-    brand: (entry?.brand || null) as string | null,
-    category: (entry?.category || null) as string | null,
-    subcategory: (entry?.subcategory || null) as string | null,
+    brand: toTextOrNull(entry?.brand),
+    category: toTextOrNull(entry?.category),
+    subcategory: toTextOrNull(entry?.subcategory),
     per100g,
     portions: [],
   };

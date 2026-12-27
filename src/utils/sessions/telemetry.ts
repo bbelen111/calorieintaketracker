@@ -1,3 +1,4 @@
+import { keysOf } from '../data/typedObject.ts';
 import type {
   SessionTelemetry,
   TelemetryChannel,
@@ -92,13 +93,11 @@ export const buildTelemetry = (
   segments: readonly TimeWindow[],
   series: Partial<Record<TelemetryChannel, readonly TelemetrySample[]>>
 ): SessionTelemetry | null => {
-  const tracks = (Object.keys(CHANNEL_DECIMALS) as TelemetryChannel[]).flatMap(
-    (channel) => {
-      const samples = series[channel];
-      const values: (number | null)[] = [];
-      return samples?.some(isKnown) ? [{ channel, samples, values }] : [];
-    }
-  );
+  const tracks = keysOf(CHANNEL_DECIMALS).flatMap((channel) => {
+    const samples = series[channel];
+    const values: (number | null)[] = [];
+    return samples?.some(isKnown) ? [{ channel, samples, values }] : [];
+  });
   if (tracks.length === 0 || segments.length === 0) {
     return null;
   }

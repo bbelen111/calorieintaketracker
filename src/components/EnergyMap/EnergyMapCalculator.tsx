@@ -115,10 +115,7 @@ import { createUnitFormatter } from '../../utils/units/unitFormatter.ts';
 import { CalorieTargetModal } from './modals/lists/CalorieTargetModal.tsx';
 // ...existing code...
 import { ConfirmActionModal } from './modals/common/ConfirmActionModal.tsx';
-import {
-  clampWeight,
-  normalizeDateKey,
-} from '../../utils/measurements/weight.ts';
+import { clampWeight } from '../../utils/measurements/weight.ts';
 import {
   clampBodyFat,
   formatBodyFat,
@@ -127,7 +124,10 @@ import { normalizeCalendarViewTab } from '../../utils/visuals/calendarList.ts';
 import { exportPhaseAsCSV, exportPhaseAsJSON } from '../../utils/export.ts';
 import { describeFullExportSummary } from '../../utils/data/fullExport.ts';
 import { normalizeTimeOfDay } from '../../utils/formatting/time.ts';
-import { getTodayDateKey } from '../../utils/data/dateKeys.ts';
+import {
+  getTodayDateKey,
+  normalizeDateKey,
+} from '../../utils/data/dateKeys.ts';
 import { closeTopmostStackedModal } from '../../utils/visuals/modalStack.ts';
 import type { ComponentProps, JSX } from 'react';
 import type { PluginListenerHandle } from '@capacitor/core';

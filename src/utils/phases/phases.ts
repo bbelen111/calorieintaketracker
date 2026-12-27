@@ -3,6 +3,7 @@ import {
   formatDateKeyUtc,
   getDateKeyDayDifference,
   getTodayDateKey,
+  isDateKey,
 } from '../data/dateKeys.ts';
 import {
   getRestingHrSeries,
@@ -14,6 +15,7 @@ import {
   accumulateNutrientTotals,
   computeNutrientCoverage,
 } from '../../constants/nutrients/nutrients.ts';
+import { isRecord, recordOf } from '../data/typedObject.ts';
 import type {
   FoodEntry,
   MicroValues,
@@ -83,7 +85,8 @@ interface PhaseCalendarCacheEntry {
   result: PhaseCalendarDay[];
 }
 
-const EMPTY_ARRAY: never[] = Object.freeze([]) as unknown as never[];
+const EMPTY_ARRAY: never[] = [];
+Object.freeze(EMPTY_ARRAY);
 const phaseMetricsCache: WeakMap<PhaseView, PhaseMetricsCacheEntry> =
   new WeakMap();
 const phaseCalendarCache: WeakMap<PhaseView, PhaseCalendarCacheEntry> =
@@ -107,28 +110,22 @@ const EMPTY_NUTRITION_TOTALS: NutritionValues = {
 
 const EMPTY_MICRO_COVERAGE: Readonly<Record<NutrientKey, NutrientCoverage>> =
   Object.freeze(
-    NUTRIENT_KEYS.reduce(
-      (acc, key) => {
-        acc[key] = {
-          knownCount: 0,
-          untrackedCount: 0,
-          hasUntracked: false,
-        };
-        return acc;
-      },
-      {} as Record<NutrientKey, NutrientCoverage>
-    )
+    recordOf(NUTRIENT_KEYS, () => ({
+      knownCount: 0,
+      untrackedCount: 0,
+      hasUntracked: false,
+    }))
   );
 
 export const hasNutritionEntriesForDate = (
   nutritionData: NutritionData | null = {},
   dateKey?: string | null
 ): boolean => {
-  if (!dateKey || !nutritionData || typeof nutritionData !== 'object') {
+  if (!isDateKey(dateKey) || !isRecord(nutritionData)) {
     return false;
   }
 
-  const mealsForDate = nutritionData[dateKey as DateKey];
+  const mealsForDate = nutritionData[dateKey];
   if (!mealsForDate || typeof mealsForDate !== 'object') {
     return false;
   }
@@ -145,7 +142,7 @@ export const getNutritionTotalsForDate = (
   nutritionData: NutritionData | null = {},
   dateKey?: string | null
 ): NutritionTotals => {
-  const mealsForDate = nutritionData?.[dateKey as DateKey];
+  const mealsForDate = isDateKey(dateKey) ? nutritionData?.[dateKey] : null;
   if (!mealsForDate || !hasNutritionEntriesForDate(nutritionData, dateKey)) {
     return {
       ...EMPTY_NUTRITION_TOTALS,
@@ -179,7 +176,7 @@ export const getNutritionTotalsForDate = (
     ...totals,
     ...microTotals,
     microCoverage: computeNutrientCoverage(allEntries),
-  } as NutritionTotals;
+  };
 };
 
 /**
@@ -440,7 +437,10 @@ export const getPhaseCalendarData = (
   const currentDate = new Date(startDate);
 
   while (currentDate <= endDate) {
-    const dateStr = formatDateKeyUtc(currentDate) as DateKey;
+    const dateStr = formatDateKeyUtc(currentDate);
+    if (!dateStr) {
+      break;
+    }
     const log = phase.dailyLogs?.[dateStr];
 
     let status: PhaseCalendarDay['status'] = 'empty';

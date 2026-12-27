@@ -14,14 +14,13 @@ import {
   calculateTrainingSessionCalories,
 } from './calculations.ts';
 import { STEP_SOURCES } from './steps.ts';
-import {
-  getPreviousEntryDelta,
-  normalizeDateKey,
-} from '../measurements/weight.ts';
+import { getPreviousEntryDelta } from '../measurements/weight.ts';
 import {
   formatDateKeyUtc,
   getTodayDateKey,
   getWindowDateKeys,
+  normalizeDateKey,
+  shiftDateKey,
 } from '../data/dateKeys.ts';
 import { MEAL_TYPE_ORDER, MEAL_TYPES } from '../../constants/meal/mealTypes.ts';
 import {
@@ -49,7 +48,6 @@ import type {
 import type {
   BodyFatEntry,
   HeartRateEntry,
-  RestingHrFamily,
   StepEntry,
   WeightEntry,
 } from '../../types/measurements.ts';
@@ -680,12 +678,6 @@ export const getAdjacentTrackedDates = (
 const DAY_LEDGER_CARD_WINDOW_DAYS = 14;
 const DAY_LEDGER_CARD_SHORT_AVG_DAYS = 7;
 
-const shiftDateKeyUtc = (dateKey: DateKey, deltaDays: number) => {
-  const date = new Date(`${dateKey}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + deltaDays);
-  return formatDateKeyUtc(date);
-};
-
 /**
  * Whether a day's balance landed within `tolerance` kcal of its goal target.
  * `deviation` is `deficit - goalTarget` (see `buildDayLedgerCardSummary`); a
@@ -815,14 +807,12 @@ export const describeIntakeRemaining = (
  * than `goalTarget`). Today, a future date and a finished day with no usable
  * snapshot use the live target the user picked.
  */
-export const resolveDayCalorieTarget = (
-  {
-    dateKey,
-    todayKey,
-    snapshot,
-    liveTargetCalories,
-  }: DayTargetInput = {} as DayTargetInput
-): {
+export const resolveDayCalorieTarget = ({
+  dateKey,
+  todayKey,
+  snapshot,
+  liveTargetCalories,
+}: DayTargetInput): {
   targetCalories: number | undefined;
   isSaved: boolean;
 } => {
@@ -843,15 +833,13 @@ export const resolveDayCalorieTarget = (
  *
  * @returns 0-100
  */
-export const getDayIntakeProgress = (
-  {
-    dateKey,
-    todayKey,
-    intake,
-    snapshot,
-    liveTargetCalories,
-  }: IntakeProgressInput = {} as IntakeProgressInput
-): number | null => {
+export const getDayIntakeProgress = ({
+  dateKey,
+  todayKey,
+  intake,
+  snapshot,
+  liveTargetCalories,
+}: IntakeProgressInput): number | null => {
   if (dateKey > todayKey) {
     return null;
   }
@@ -883,16 +871,14 @@ export const getDayIntakeProgress = (
  * `distanceFromRange` measures to the target range's ends (`range.low` /
  * `range.high`), matching `describeIntakeRemaining` on TrackerScreen.
  */
-export const buildCalendarDayTargetVerdict = (
-  {
-    dateKey,
-    todayKey = getTodayDateKey(),
-    intake,
-    snapshot,
-    liveTargetCalories,
-    tolerance = DEFAULT_ON_TARGET_TOLERANCE_KCAL,
-  }: TargetVerdictInput = {} as TargetVerdictInput
-) => {
+export const buildCalendarDayTargetVerdict = ({
+  dateKey,
+  todayKey = getTodayDateKey(),
+  intake,
+  snapshot,
+  liveTargetCalories,
+  tolerance = DEFAULT_ON_TARGET_TOLERANCE_KCAL,
+}: TargetVerdictInput) => {
   const normalizedDate = normalizeDateKey(dateKey);
   const normalizedToday = normalizeDateKey(todayKey);
   if (!normalizedDate || !normalizedToday || normalizedDate > normalizedToday) {
@@ -1025,7 +1011,7 @@ export const buildDayLedgerCardSummary = ({
     balanceStreakKind: null,
     tolerance,
   };
-  const yesterdayKey = normalizedToday && shiftDateKeyUtc(normalizedToday, -1);
+  const yesterdayKey = shiftDateKey(normalizedToday, -1);
   if (!yesterdayKey) {
     return empty;
   }
@@ -1116,7 +1102,7 @@ export const buildDayLedgerCardSummary = ({
     yesterday: lastDay && lastDay.balance !== null ? lastDay : null,
     yesterdayKey,
     yesterdayPreview: buildDaySnapshotPreview(
-      (source as Record<string, SnapshotInput>)[yesterdayKey]
+      Array.isArray(source) ? null : source[yesterdayKey]
     ),
     streak,
     streakGoal: streak > 0 ? streakGoal : null,
@@ -1351,7 +1337,7 @@ const buildRestingHrMeasurement = (
   }
   const family = getRestingHrMethodFamily(entry.restingHrMethod);
   const series = getRestingHrSeries(entries, {
-    family: family as RestingHrFamily,
+    family,
   });
   return {
     value: entry.restingHr,
@@ -1470,7 +1456,8 @@ const buildDaySessionRows = <Session extends CardioSession | TrainingSession>({
         stepOverlapEnabled:
           kind === 'cardio'
             ? Boolean(types?.[typeId]?.ambulatory) &&
-              Boolean((session as CardioSession)?.stepOverlapEnabled)
+              'stepOverlapEnabled' in session &&
+              Boolean(session.stepOverlapEnabled)
             : null,
       };
     })

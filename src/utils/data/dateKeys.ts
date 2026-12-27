@@ -5,32 +5,42 @@ const pad2 = (value: number): string => String(value).padStart(2, '0');
 const isValidDate = (value: unknown): value is Date =>
   value instanceof Date && !Number.isNaN(value.getTime());
 
-export const formatDateKeyLocal = (date: unknown): DateKey | null => {
-  if (!isValidDate(date)) {
-    return null;
-  }
-
-  const year = date.getFullYear();
-  const month = pad2(date.getMonth() + 1);
-  const day = pad2(date.getDate());
-  return `${year}-${month}-${day}` as DateKey;
-};
-
-export const formatDateKeyUtc = (date: unknown): DateKey | null => {
-  if (!isValidDate(date)) {
-    return null;
-  }
-
-  const year = date.getUTCFullYear();
-  const month = pad2(date.getUTCMonth() + 1);
-  const day = pad2(date.getUTCDate());
-  return `${year}-${month}-${day}` as DateKey;
-};
-
-export const getTodayDateKey = (): DateKey =>
-  formatDateKeyLocal(new Date()) as DateKey;
-
 const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+/** The app's only constructor of date keys, besides reading a stored one. */
+const buildDateKey = (year: number, month: number, day: number): DateKey =>
+  `${year}-${pad2(month + 1)}-${pad2(day)}` as DateKey;
+
+const toLocalKey = (date: Date): DateKey =>
+  buildDateKey(date.getFullYear(), date.getMonth(), date.getDate());
+
+const toUtcKey = (date: Date): DateKey =>
+  buildDateKey(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+
+export const formatDateKeyLocal = (date: unknown): DateKey | null =>
+  isValidDate(date) ? toLocalKey(date) : null;
+
+export const formatDateKeyUtc = (date: unknown): DateKey | null =>
+  isValidDate(date) ? toUtcKey(date) : null;
+
+export const getTodayDateKey = (): DateKey => toLocalKey(new Date());
+
+/** Whether `value` is written as a date key; it may not be a real day. */
+export const isDateKey = (value: unknown): value is DateKey =>
+  typeof value === 'string' && DATE_KEY_PATTERN.test(value);
+
+/** A stored or typed date key without its surrounding spaces, or `null`. */
+export const normalizeDateKey = (value: unknown): DateKey | null => {
+  const trimmed = String(value ?? '').trim();
+  return isDateKey(trimmed) ? trimmed : null;
+};
+
+/** The day `days` later (earlier when negative), or `null` for a bad key. */
+export const shiftDateKey = (value: unknown, days: number): DateKey | null => {
+  const date = new Date(`${normalizeDateKey(value)}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return formatDateKeyUtc(date);
+};
 
 /**
  * Build an inclusive list of exactly `n` consecutive UTC date keys ending at
@@ -73,7 +83,7 @@ export const getWindowDateKeys = (
   for (let offset = count - 1; offset >= 0; offset -= 1) {
     const day = new Date(endDate);
     day.setUTCDate(day.getUTCDate() - offset);
-    keys.push(formatDateKeyUtc(day) as DateKey);
+    keys.push(toUtcKey(day));
   }
   return keys;
 };

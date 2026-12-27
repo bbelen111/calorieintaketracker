@@ -1,5 +1,7 @@
-import { getTodayDateKey } from './dateKeys.ts';
+import { getTodayDateKey, normalizeDateKey } from './dateKeys.ts';
 import { resolveGoalForDailyDelta } from '../../constants/goals/goalDefinitions.ts';
+import { toSurplusKcal } from '../calculations/energySign.ts';
+import { isRecord } from './typedObject.ts';
 import type {
   AggressivenessBand,
   Phase,
@@ -12,12 +14,7 @@ import type {
   PhaseTargetMetric,
   SmartCaloriePlan,
 } from '../../types/phases.ts';
-import type {
-  DateKey,
-  EntityId,
-  SurplusKcal,
-  Untrusted,
-} from '../../types/primitives.ts';
+import type { DateKey, EntityId, Untrusted } from '../../types/primitives.ts';
 
 /** A phase as an older version, an import or a form may have written it. */
 type StoredPhase = Omit<Untrusted<Phase> & object, 'smartCaloriePlan'> & {
@@ -44,22 +41,6 @@ export interface StoredPhaseLogV2 {
   logIdByPhaseDate?: unknown;
 }
 
-const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
-
-const normalizeDateKey = (value: unknown): DateKey | null => {
-  if (value == null) {
-    return null;
-  }
-
-  const stringValue = typeof value === 'string' ? value : String(value);
-  const trimmed = stringValue.trim();
-  if (!DATE_KEY_REGEX.test(trimmed)) {
-    return null;
-  }
-
-  return trimmed as DateKey;
-};
-
 export const PHASE_V2_VERSION = 2;
 
 export const PHASE_STATUS: {
@@ -84,6 +65,8 @@ export const LOG_COMPLETION_STATUS: {
   COMPLETE: 'complete',
 };
 
+const PHASE_STATUSES = new Set<PhaseStatus>(Object.values(PHASE_STATUS));
+
 const getTodayDateString = () => getTodayDateKey();
 
 const toGoalFamily = (goalType: unknown): Phase['goalFamily'] => {
@@ -97,27 +80,29 @@ const toGoalFamily = (goalType: unknown): Phase['goalFamily'] => {
 const isActiveStatus = (status: PhaseStatus | undefined): boolean =>
   status === PHASE_STATUS.ACTIVE;
 
-const normalizeTrainingSessionIds = (ids: unknown): EntityId[] =>
-  Array.isArray(ids)
-    ? (ids as EntityId[]).filter((id) => id != null && String(id).trim() !== '')
-    : [];
+const isEntityId = (id: unknown): id is EntityId =>
+  (typeof id === 'string' && id.trim() !== '') || Number.isFinite(id);
 
-const PHASE_CREATION_MODES = new Set(['goal', 'target']);
+const normalizeTrainingSessionIds = (ids: unknown): EntityId[] =>
+  Array.isArray(ids) ? ids.filter(isEntityId) : [];
+
+const PHASE_CREATION_MODES = new Set<PhaseCreationMode>(['goal', 'target']);
 const CANONICAL_WEIGHT_AND_BODY_FAT_METRIC = 'weight_and_body_fat';
 const LEGACY_WEIGHT_AND_BODY_FAT_METRIC = 'weight_and_bodyFat';
-const PHASE_TARGET_METRICS = new Set([
+const PHASE_TARGET_METRICS = new Set<PhaseTargetMetric>([
   'weight',
   'bodyFat',
   CANONICAL_WEIGHT_AND_BODY_FAT_METRIC,
-  LEGACY_WEIGHT_AND_BODY_FAT_METRIC,
 ]);
-const PHASE_TARGET_BANDS = new Set(['strict', 'lenient', 'blocked']);
+const PHASE_TARGET_BANDS = new Set<AggressivenessBand>([
+  'strict',
+  'lenient',
+  'blocked',
+]);
 
 const normalizeCreationMode = (value: unknown): PhaseCreationMode => {
   const normalized = String(value ?? '').trim();
-  return PHASE_CREATION_MODES.has(normalized)
-    ? (normalized as PhaseCreationMode)
-    : 'goal';
+  return PHASE_CREATION_MODES.has(normalized) ? normalized : 'goal';
 };
 
 const normalizeTargetMetric = (
@@ -129,13 +114,10 @@ const normalizeTargetMetric = (
   }
 
   const normalized = String(value ?? '').trim();
-  if (!PHASE_TARGET_METRICS.has(normalized)) {
-    return null;
+  if (normalized === LEGACY_WEIGHT_AND_BODY_FAT_METRIC) {
+    return CANONICAL_WEIGHT_AND_BODY_FAT_METRIC;
   }
-
-  return normalized === LEGACY_WEIGHT_AND_BODY_FAT_METRIC
-    ? CANONICAL_WEIGHT_AND_BODY_FAT_METRIC
-    : (normalized as PhaseTargetMetric);
+  return PHASE_TARGET_METRICS.has(normalized) ? normalized : null;
 };
 
 const normalizeTargetBand = (
@@ -147,9 +129,7 @@ const normalizeTargetBand = (
   }
 
   const normalized = String(value ?? '').trim();
-  return PHASE_TARGET_BANDS.has(normalized)
-    ? (normalized as AggressivenessBand)
-    : null;
+  return PHASE_TARGET_BANDS.has(normalized) ? normalized : null;
 };
 
 const normalizeTargetBodyFat = (value: unknown): number | null => {
@@ -180,9 +160,11 @@ const normalizeSmartCaloriePlan = (
   const daySpan = Number(value.daySpan);
 
   return {
-    requiredDailyDeltaCalories: (Number.isFinite(requiredDailyDeltaCalories)
-      ? Math.round(requiredDailyDeltaCalories)
-      : 0) as SurplusKcal,
+    requiredDailyDeltaCalories: toSurplusKcal(
+      Number.isFinite(requiredDailyDeltaCalories)
+        ? Math.round(requiredDailyDeltaCalories)
+        : 0
+    ),
     totalDeltaCalories: Number.isFinite(totalDeltaCalories)
       ? Math.round(totalDeltaCalories)
       : 0,
@@ -247,7 +229,8 @@ const normalizeLinks = (
 });
 
 const normalizeLogRecord = (
-  log: StoredPhaseLog | null | undefined
+  log: StoredPhaseLog | null | undefined,
+  ownerPhaseId: EntityId
 ): PhaseLog | null => {
   const normalizedDate = normalizeDateKey(log?.date);
   if (!normalizedDate) {
@@ -257,14 +240,11 @@ const normalizeLogRecord = (
   const links = normalizeLinks(log?.links ?? {});
   const normalized: PhaseLog = {
     id: String(log?.id ?? ''),
-    phaseId: log?.phaseId as EntityId,
+    phaseId: isEntityId(log?.phaseId) ? log.phaseId : ownerPhaseId,
     date: normalizedDate,
     links,
     notes: typeof log?.notes === 'string' ? log.notes : '',
-    metadata:
-      log?.metadata && typeof log.metadata === 'object'
-        ? (log.metadata as PhaseLog['metadata'])
-        : {},
+    metadata: isRecord(log?.metadata) ? log.metadata : {},
     createdAt: Number.isFinite(log?.createdAt) ? log.createdAt : Date.now(),
     updatedAt: Number.isFinite(log?.updatedAt) ? log.updatedAt : Date.now(),
   };
@@ -276,7 +256,10 @@ const normalizeLogRecord = (
   return normalized;
 };
 
-const normalizePhaseRecord = (phase: StoredPhase | null | undefined): Phase => {
+const normalizePhaseRecord = (
+  phase: StoredPhase | null | undefined,
+  phaseId: EntityId
+): Phase => {
   const creationMode = normalizeCreationMode(phase?.creationMode);
   const normalizedTargetWeight = normalizeTargetWeight(phase?.targetWeight);
   const normalizedTargetBodyFat = normalizeTargetBodyFat(phase?.targetBodyFat);
@@ -299,11 +282,11 @@ const normalizePhaseRecord = (phase: StoredPhase | null | undefined): Phase => {
   );
   const goalType = smartCaloriePlan
     ? resolveGoalForDailyDelta(smartCaloriePlan.requiredDailyDeltaCalories)
-    : ((phase?.goalType || 'maintenance') as string);
+    : String(phase?.goalType || 'maintenance');
 
   return {
-    id: phase?.id as EntityId,
-    name: (phase?.name || 'New Phase') as string,
+    id: isEntityId(phase?.id) ? phase.id : phaseId,
+    name: String(phase?.name || 'New Phase'),
     startDate: normalizeDateKey(phase?.startDate) || getTodayDateString(),
     endDate: normalizeDateKey(phase?.endDate) || null,
     goalType,
@@ -328,10 +311,10 @@ const normalizePhaseRecord = (phase: StoredPhase | null | undefined): Phase => {
     startingWeight: Number.isFinite(phase?.startingWeight)
       ? phase.startingWeight
       : null,
-    status: Object.values(PHASE_STATUS).includes(phase?.status as PhaseStatus)
-      ? (phase?.status as PhaseStatus)
+    status: PHASE_STATUSES.has(phase?.status)
+      ? phase.status
       : PHASE_STATUS.DRAFT,
-    color: (phase?.color || 'bg-accent-blue') as string,
+    color: String(phase?.color || 'bg-accent-blue'),
     createdAt: Number.isFinite(phase?.createdAt) ? phase.createdAt : Date.now(),
     updatedAt: Number.isFinite(phase?.updatedAt) ? phase.updatedAt : Date.now(),
   };
@@ -396,7 +379,7 @@ export const normalizePhaseLogV2State = (
   phaseOrder.forEach((phaseId) => {
     const rawPhase = rawState.phasesById?.[phaseId];
     if (!rawPhase) return;
-    phasesById[phaseId] = normalizePhaseRecord(rawPhase);
+    phasesById[phaseId] = normalizePhaseRecord(rawPhase, phaseId);
   });
 
   const logsById: PhaseLogV2['logsById'] = {};
@@ -411,10 +394,10 @@ export const normalizePhaseLogV2State = (
       }
 
       logIdsByPhaseId[phaseId] = [];
-      (phaseLogIds as string[]).forEach((logId) => {
-        const rawLog = rawState.logsById?.[logId];
+      phaseLogIds.forEach((logId) => {
+        const rawLog = rawState.logsById?.[String(logId)];
         if (!rawLog) return;
-        const normalized = normalizeLogRecord(rawLog);
+        const normalized = normalizeLogRecord(rawLog, phaseId);
         if (!normalized) return;
 
         logsById[normalized.id] = normalized;

@@ -8,7 +8,11 @@ import {
   normalizeFlightsClimbed,
   normalizeSyncedDistanceMeters,
 } from '../../constants/activity/stepBurn.ts';
-import { getDateKeyDayDifference, getTodayDateKey } from '../data/dateKeys.ts';
+import {
+  getDateKeyDayDifference,
+  getTodayDateKey,
+  normalizeDateKey,
+} from '../data/dateKeys.ts';
 import {
   resolveHeartRateIntensity,
   resolveHeartRateProfile,
@@ -96,7 +100,6 @@ export interface StepInput {
 
 const KM_PER_MILE = 1.609344;
 const LBS_PER_KG = 2.20462;
-const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
 const DEFAULT_RESULT: StepRange = { min: 0, max: null, operator: 'exact' };
 const INTENSITY_CADENCE_MULTIPLIER = {
@@ -283,7 +286,7 @@ export const getStepOverlapFromCardioSessions = ({
   const sessionDetails: StepOverlapSession[] = [];
 
   sessions.forEach((session) => {
-    const cardioType = cardioTypes?.[session?.type as string] ?? null;
+    const cardioType = cardioTypes?.[session?.type ?? ''] ?? null;
     const isStepBased = isStepBasedCardioType(session?.type, cardioType);
     if (!isStepBased) {
       return;
@@ -603,14 +606,6 @@ export const getStepDetails = (
   };
 };
 
-const normalizeSimpleDateKey = (value: unknown): DateKey | null => {
-  if (typeof value !== 'string') {
-    return null;
-  }
-  const trimmed = value.trim();
-  return DATE_KEY_REGEX.test(trimmed) ? (trimmed as DateKey) : null;
-};
-
 /**
  * Canonical day-scoped step burn resolver shared by `calculateCalorieBreakdown`
  * and `StepTrackerModal` so step calories, synced distance/stairs, and
@@ -636,7 +631,7 @@ export const resolveStepDetailsForDay = ({
   cardioSessions?: StepSession[] | null;
   cardioTypes?: Catalog;
 } = {}) => {
-  const normalizedDateKey = normalizeSimpleDateKey(dateKey ?? stepEntry?.date);
+  const normalizedDateKey = normalizeDateKey(dateKey ?? stepEntry?.date);
   const resolvedStepInput =
     steps !== undefined && steps !== null ? steps : (stepEntry?.steps ?? 0);
 
@@ -659,8 +654,7 @@ export const resolveStepDetailsForDay = ({
           : normalizedDateKey && typeof resolvedStepInput === 'number'
             ? Array.isArray(userData?.stepEntries)
               ? userData.stepEntries.find(
-                  (entry) =>
-                    normalizeSimpleDateKey(entry?.date) === normalizedDateKey
+                  (entry) => normalizeDateKey(entry?.date) === normalizedDateKey
                 )
               : null
             : null;
@@ -683,8 +677,7 @@ export const resolveStepDetailsForDay = ({
     ? cardioSessions
     : normalizedDateKey && Array.isArray(userData?.cardioSessions)
       ? userData.cardioSessions.filter(
-          (session) =>
-            normalizeSimpleDateKey(session?.date) === normalizedDateKey
+          (session) => normalizeDateKey(session?.date) === normalizedDateKey
         )
       : [];
 
@@ -1160,9 +1153,7 @@ export const normalizeCalorieTargetSelection = (
     return { ...safeFallback };
   }
 
-  const rawType = (
-    typeof value.type === 'string' ? value.type.trim() : ''
-  ) as CalorieTargetType;
+  const rawType = typeof value.type === 'string' ? value.type.trim() : '';
   const type = CALORIE_TARGET_TYPES.includes(rawType)
     ? rawType
     : safeFallback.type;
@@ -1171,9 +1162,8 @@ export const normalizeCalorieTargetSelection = (
     typeof value.stepRange === 'string' ? value.stepRange.trim() : '';
   const stepRange = rawRange || safeFallback.stepRange;
 
-  const rawWindow = (
-    typeof value.averageWindow === 'string' ? value.averageWindow.trim() : ''
-  ) as AverageStepWindow;
+  const rawWindow =
+    typeof value.averageWindow === 'string' ? value.averageWindow.trim() : '';
   const averageWindow = VALID_AVERAGE_WINDOW_KEYS.has(rawWindow)
     ? rawWindow
     : safeFallback.averageWindow;
@@ -1197,14 +1187,14 @@ export const calculateStepAverages = (
     return [];
   }
 
-  const normalizedReference = normalizeSimpleDateKey(referenceDateKey);
+  const normalizedReference = normalizeDateKey(referenceDateKey);
   if (!normalizedReference) {
     return [];
   }
 
   const stepsByDate = new Map<DateKey, number>();
   for (const entry of stepEntries) {
-    const dateKey = normalizeSimpleDateKey(entry?.date);
+    const dateKey = normalizeDateKey(entry?.date);
     if (!dateKey) {
       continue;
     }
@@ -1378,7 +1368,7 @@ const getTrackedStepEntryForDate = (
   }
 
   const entry = userData.stepEntries.find(
-    (item) => normalizeSimpleDateKey(item?.date) === dateKey
+    (item) => normalizeDateKey(item?.date) === dateKey
   );
   const numericSteps = Number(entry?.steps);
   const steps =
@@ -1420,8 +1410,8 @@ export const resolveStepInputForDate = ({
   userData?: UserDataInput;
   existingSnapshot?: Untrusted<DailySnapshot>;
 } = {}): StepInput => {
-  const normalizedDateKey = normalizeSimpleDateKey(dateKey);
-  const normalizedTodayKey = normalizeSimpleDateKey(todayKey);
+  const normalizedDateKey = normalizeDateKey(dateKey);
+  const normalizedTodayKey = normalizeDateKey(todayKey);
   const tracked = getTrackedStepEntryForDate(userData, normalizedDateKey);
   const trackedSteps = tracked.steps;
 

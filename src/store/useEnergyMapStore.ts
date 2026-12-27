@@ -49,7 +49,6 @@ import {
 } from '../utils/data/sessionDetailsDatabase.ts';
 import {
   clampWeight,
-  normalizeDateKey,
   sortWeightEntries,
 } from '../utils/measurements/weight.ts';
 import {
@@ -72,7 +71,11 @@ import {
   upsertPhaseLogV2DailyLog,
 } from '../utils/data/phaseLogV2.ts';
 import { hasNutritionEntriesForDate } from '../utils/phases/phases.ts';
-import { getTodayDateKey } from '../utils/data/dateKeys.ts';
+import {
+  getTodayDateKey,
+  normalizeDateKey,
+  shiftDateKey,
+} from '../utils/data/dateKeys.ts';
 import {
   applyManualRestingHeartRate,
   mergeSyncedHeartRateEntry,
@@ -316,12 +319,6 @@ const getCachedSortedHeartRateEntries = (
   return sorted;
 };
 
-const shiftDateKeyByDays = (dateKey: DateKey, days: number): DateKey => {
-  const date = new Date(`${dateKey}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10) as DateKey;
-};
-
 /**
  * Dates whose snapshots a heart-rate change can move: a reading on D feeds the
  * as-of-date HR profile of every later day (resting baseline lookback, a VO2
@@ -342,8 +339,10 @@ const getHeartRateAffectedDateKeys = (
     return [];
   }
   const keys: DateKey[] = [];
-  for (let key = start; key <= todayKey; key = shiftDateKeyByDays(key, 1)) {
+  let key: DateKey | null = start;
+  while (key && key <= todayKey) {
     keys.push(key);
+    key = shiftDateKey(key, 1);
   }
   return keys;
 };

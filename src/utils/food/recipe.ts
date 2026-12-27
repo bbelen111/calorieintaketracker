@@ -20,13 +20,13 @@ import {
 } from '../../constants/nutrients/nutrients.ts';
 import { scaleMacrosFromPer100g } from './portionNormalization.ts';
 import { METRIC_UNITS } from '../units/unitFormatter.ts';
+import { recordOf } from '../data/typedObject.ts';
 import type {
   FoodFavourite,
   FoodItem,
   FoodPortion,
   MacroValues,
   MicroValues,
-  NutrientKey,
   NutritionValues,
   Recipe,
   RecipeIngredient,
@@ -143,16 +143,16 @@ const normalizePer100g = (raw: unknown): NutritionValues | null => {
     return null;
   }
 
-  const per100g = {} as NutritionValues;
-  MACRO_KEYS.forEach((key) => {
-    const value = toFiniteNumberOrNull((raw as Partial<NutritionValues>)[key]);
-    per100g[key] = value != null && value > 0 ? value : 0;
-  });
-  NUTRIENT_KEYS.forEach((key) => {
-    const value = toFiniteNumberOrNull((raw as Partial<NutritionValues>)[key]);
-    per100g[key] = value == null ? null : Math.max(0, value);
-  });
-  return per100g;
+  const source: Untrusted<NutritionValues> = raw;
+  return {
+    ...recordOf(MACRO_KEYS, (key) =>
+      Math.max(0, toFiniteNumberOrNull(source[key]) ?? 0)
+    ),
+    ...recordOf(NUTRIENT_KEYS, (key) => {
+      const value = toFiniteNumberOrNull(source[key]);
+      return value == null ? null : Math.max(0, value);
+    }),
+  };
 };
 
 export const normalizeRecipeIngredient = (
@@ -182,12 +182,15 @@ export const normalizeRecipeIngredient = (
   };
 };
 
-const normalizeExtraPortions = (raw: unknown): FoodPortion[] => {
+const normalizePortions = (
+  raw: unknown,
+  reservedIds: string[] = []
+): FoodPortion[] => {
   if (!Array.isArray(raw)) {
     return [];
   }
 
-  const seen = new Set([RECIPE_SERVING_PORTION_ID]);
+  const seen = new Set(reservedIds);
   const portions: FoodPortion[] = [];
   (raw as Untrusted<FoodPortion>[]).forEach((portion, index) => {
     const label = toTrimmedStringOrNull(portion?.label);
@@ -251,7 +254,7 @@ export const normalizeRecipe = (raw: Untrusted<Recipe>): Recipe | null => {
       RECIPE_MAX_COOKED_WEIGHT_GRAMS
     ),
     ingredients,
-    portions: normalizeExtraPortions(raw.portions),
+    portions: normalizePortions(raw.portions, [RECIPE_SERVING_PORTION_ID]),
     createdAt: toTimestampOrNull(raw.createdAt),
     updatedAt: toTimestampOrNull(raw.updatedAt),
   };
@@ -302,12 +305,8 @@ export const computeRecipeTotals = (
     carbs: 0,
     fats: 0,
   };
-  const microSums = {} as Record<NutrientKey, number>;
-  const microUntracked = {} as Record<NutrientKey, boolean>;
-  NUTRIENT_KEYS.forEach((key) => {
-    microSums[key] = 0;
-    microUntracked[key] = false;
-  });
+  const microSums = recordOf(NUTRIENT_KEYS, () => 0);
+  const microUntracked = recordOf(NUTRIENT_KEYS, () => false);
 
   ingredients.forEach((ingredient) => {
     const grams = toFiniteNumberOrNull(ingredient?.grams);
@@ -343,13 +342,9 @@ export const computeRecipeTotals = (
     RECIPE_MAX_COOKED_WEIGHT_GRAMS
   );
 
-  const micros = {} as MicroValues;
-  NUTRIENT_KEYS.forEach((key) => {
-    micros[key] =
-      totals.ingredientCount === 0 || microUntracked[key]
-        ? null
-        : microSums[key];
-  });
+  const micros: MicroValues = recordOf(NUTRIENT_KEYS, (key) =>
+    totals.ingredientCount === 0 || microUntracked[key] ? null : microSums[key]
+  );
 
   return {
     ...totals,
@@ -395,17 +390,15 @@ export const buildRecipeFood = (
   const per100 = (value: number): number =>
     roundTo((value / totals.totalGrams) * 100, PER_100G_DECIMALS);
 
-  const per100g = {} as NutritionValues;
-  MACRO_KEYS.forEach((key) => {
-    per100g[key] = per100(totals[key]);
-  });
-  NUTRIENT_KEYS.forEach((key) => {
-    const value = totals[key];
-    per100g[key] =
-      value == null
+  const per100g: NutritionValues = {
+    ...recordOf(MACRO_KEYS, (key) => per100(totals[key])),
+    ...recordOf(NUTRIENT_KEYS, (key) => {
+      const value = totals[key];
+      return value == null
         ? null
         : Math.min(per100(value), NUTRIENT_BOUNDS[key]?.max ?? Infinity);
-  });
+    }),
+  };
 
   const servingGrams = totals.totalGrams / normalized.servings;
 
@@ -482,17 +475,14 @@ export const favouriteToIngredientFood = (
     }
     const scale = (value: unknown): number =>
       Math.max(0, toFiniteNumberOrNull(value) ?? 0) * (100 / grams);
-    const scaled = {} as NutritionValues;
-    MACRO_KEYS.forEach((key) => {
-      scaled[key] = scale(favourite[key]);
-    });
-    NUTRIENT_KEYS.forEach((key) => {
-      scaled[key] =
+    per100g = {
+      ...recordOf(MACRO_KEYS, (key) => scale(favourite[key])),
+      ...recordOf(NUTRIENT_KEYS, (key) =>
         toFiniteNumberOrNull(favourite[key]) == null
           ? null
-          : scale(favourite[key]);
-    });
-    per100g = scaled;
+          : scale(favourite[key])
+      ),
+    };
   }
 
   return {
@@ -501,14 +491,12 @@ export const favouriteToIngredientFood = (
     brand: toTrimmedStringOrNull(favourite.brand),
     category: toTrimmedStringOrNull(favourite.category) ?? 'custom',
     ...(Array.isArray(favourite.tags) && favourite.tags.length > 0
-      ? { tags: favourite.tags as string[] }
+      ? { tags: favourite.tags.filter((tag) => typeof tag === 'string') }
       : {}),
     source: toTrimmedStringOrNull(favourite.source),
     isCustom: favourite.isCustom === true,
     per100g,
-    portions: (Array.isArray(favourite.portions)
-      ? favourite.portions
-      : []) as FoodPortion[],
+    portions: normalizePortions(favourite.portions),
   };
 };
 

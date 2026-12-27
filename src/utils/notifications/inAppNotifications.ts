@@ -20,7 +20,6 @@ import {
   normalizeNotificationSettings,
 } from '../../constants/notifications/notificationConfig.ts';
 import { getAdaptiveThermogenesisSmartModeDataStatus } from '../calculations/adaptiveThermogenesis.ts';
-import { normalizeDateKey } from '../measurements/weight.ts';
 import { createUnitFormatter } from '../units/unitFormatter.ts';
 import { cardioTypes as baseCardioTypes } from '../../constants/cardio/cardioTypes.ts';
 import {
@@ -38,6 +37,8 @@ import {
   resolveSessionEpocForAlert,
   toLocalDateKey,
 } from './notificationPlanner.ts';
+import { normalizeDateKey } from '../data/dateKeys.ts';
+import { isRecord } from '../data/typedObject.ts';
 import type { NotificationChannelId } from '../../constants/notifications/notificationConfig.ts';
 import type { DateKey, Untrusted } from '../../types/primitives.ts';
 import type { CardioSession, TrainingSession } from '../../types/sessions.ts';
@@ -80,20 +81,15 @@ type InboxInput = Partial<InAppInbox> & { nowMs?: number };
 
 const MS_PER_DAY = 86_400_000;
 
-const VALID_CHANNEL_IDS: Set<unknown> = new Set(
-  Object.values(NOTIFICATION_CHANNEL_IDS)
-);
-
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
+const VALID_CHANNEL_IDS = new Set(Object.values(NOTIFICATION_CHANNEL_IDS));
 
 const normalizeChannelId = (channelId: unknown): NotificationChannelId =>
   VALID_CHANNEL_IDS.has(channelId)
-    ? (channelId as NotificationChannelId)
+    ? channelId
     : NOTIFICATION_CHANNEL_IDS.REMINDERS;
 
 const normalizeExtra = (extra: unknown): NotificationExtra => {
-  if (!isPlainObject(extra)) {
+  if (!isRecord(extra)) {
     return { route: NOTIFICATION_ROUTES.OPEN_HOME };
   }
   const route =
@@ -110,7 +106,7 @@ export const normalizeInAppNotification = (
   raw: unknown,
   fallbackNowMs = Date.now()
 ): InAppNotification | null => {
-  if (!isPlainObject(raw)) {
+  if (!isRecord(raw)) {
     return null;
   }
   const title = String(raw.title ?? '').trim();
@@ -165,7 +161,7 @@ export const normalizeDismissedInAppKeys = (
       seen.set(entry.trim(), nowMs);
       return;
     }
-    if (!isPlainObject(entry)) {
+    if (!isRecord(entry)) {
       return;
     }
     const key = String(entry.key ?? '').trim();
@@ -194,7 +190,7 @@ export const normalizePersistedInAppInbox = (
   raw: unknown,
   nowMs = Date.now()
 ): InAppInbox => {
-  const safeRaw = isPlainObject(raw) ? raw : {};
+  const safeRaw = isRecord(raw) ? raw : {};
   const rawItems = Array.isArray(safeRaw.items) ? safeRaw.items : [];
   const deduped = new Map<string, InAppNotification>();
 

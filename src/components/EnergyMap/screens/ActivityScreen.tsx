@@ -13,6 +13,7 @@ import {
   getDateKeyDayDifference,
   getTodayDateKey,
   getWindowDateKeys,
+  normalizeDateKey,
 } from '../../../utils/data/dateKeys.ts';
 import {
   ACTIVITY_HERO_KEYS,
@@ -107,14 +108,6 @@ const RELATIVE_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
 });
 
-const toDateKey = (value: unknown) => {
-  if (value == null) return null;
-  const normalized = String(value).trim();
-  return /^\d{4}-\d{2}-\d{2}$/.test(normalized)
-    ? (normalized as DateKey)
-    : null;
-};
-
 const formatRelativeSessionDate = (
   dateKey: DateKey | null,
   todayDateKey: DateKey
@@ -148,7 +141,7 @@ const buildSessionWeeklyContext = <Item extends Session>({
   let latestDateKey: DateKey | null = null;
 
   for (const session of sessions) {
-    const dateKey = toDateKey(session?.date);
+    const dateKey = normalizeDateKey(session?.date);
     if (dateKey != null && (!latestDateKey || dateKey >= latestDateKey)) {
       latestDateKey = dateKey;
       latestSession = session;
@@ -303,7 +296,7 @@ const ActivityHeroList = memo(function ActivityHeroList({
     const stepsByDate = new Map();
     if (Array.isArray(resolvedUserData?.stepEntries)) {
       for (const entry of resolvedUserData.stepEntries) {
-        const dateKey = toDateKey(entry?.date);
+        const dateKey = normalizeDateKey(entry?.date);
         const rawSteps = Number(entry?.steps);
         if (dateKey && Number.isFinite(rawSteps) && rawSteps > 0) {
           stepsByDate.set(dateKey, Math.round(rawSteps));
@@ -365,7 +358,7 @@ const ActivityHeroList = memo(function ActivityHeroList({
   const todayStepCount = useMemo(() => {
     if (!Array.isArray(resolvedUserData?.stepEntries)) return 0;
     const entry = resolvedUserData.stepEntries.find(
-      (item) => toDateKey(item?.date) === todayDateKey
+      (item) => normalizeDateKey(item?.date) === todayDateKey
     );
     return Number(entry?.steps) || 0;
   }, [resolvedUserData, todayDateKey]);
@@ -373,7 +366,7 @@ const ActivityHeroList = memo(function ActivityHeroList({
   const todayCardioSessions = useMemo(
     () =>
       resolvedCardioSessionsList.filter(
-        (session) => toDateKey(session?.date) === todayDateKey
+        (session) => normalizeDateKey(session?.date) === todayDateKey
       ),
     [resolvedCardioSessionsList, todayDateKey]
   );
@@ -432,7 +425,7 @@ const ActivityHeroList = memo(function ActivityHeroList({
   const todayTrainingSessions = useMemo(
     () =>
       resolvedTrainingSessions.filter(
-        (session) => toDateKey(session?.date) === todayDateKey
+        (session) => normalizeDateKey(session?.date) === todayDateKey
       ),
     [resolvedTrainingSessions, todayDateKey]
   );

@@ -27,7 +27,10 @@ import {
   resolveTrainingSessionEpoc,
 } from '../../../utils/calculations/epoc.ts';
 import { sortWeightEntries } from '../../../utils/measurements/weight.ts';
-import { getTodayDateKey } from '../../../utils/data/dateKeys.ts';
+import {
+  getTodayDateKey,
+  normalizeDateKey,
+} from '../../../utils/data/dateKeys.ts';
 import {
   sortBodyFatEntries,
   formatBodyFat,
@@ -52,7 +55,6 @@ import type { ComponentProps, MouseEvent, ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { BodyFatEntry, WeightEntry } from '../../../types/measurements.ts';
 import type { GoalKey } from '../../../types/phases.ts';
-import type { DateKey } from '../../../types/primitives.ts';
 import type {
   CardioSession,
   CardioTypeCatalog,
@@ -411,14 +413,6 @@ const ActivityBurnSegments = ({
 
 // Pure date-key validator (module scope — the component body used to rebuild
 // this closure on every render).
-const toDateKey = (value: unknown) => {
-  if (value == null) return null;
-  const normalized = String(value).trim();
-  return /^\d{4}-\d{2}-\d{2}$/.test(normalized)
-    ? (normalized as DateKey)
-    : null;
-};
-
 // Memoized: the orchestrator's local state churn (modal opens, drafts,
 // pickers) re-renders its whole tree; the carousel screens receive stable
 // props, so React.memo keeps unrelated screens from reconciling each time.
@@ -492,7 +486,7 @@ export const HomeScreen = memo(function HomeScreen({
   const resolvedCardioSessions = useMemo(
     () =>
       (cardioSessions ?? store.cardioSessions).filter(
-        (session) => toDateKey(session?.date) === todayDateKey
+        (session) => normalizeDateKey(session?.date) === todayDateKey
       ),
     [cardioSessions, store.cardioSessions, todayDateKey]
   );
@@ -581,7 +575,7 @@ export const HomeScreen = memo(function HomeScreen({
   const resolvedTodayTrainingSessions = useMemo(
     () =>
       resolvedTrainingSessions.filter(
-        (session) => toDateKey(session?.date) === todayDateKey
+        (session) => normalizeDateKey(session?.date) === todayDateKey
       ),
     [resolvedTrainingSessions, todayDateKey]
   );

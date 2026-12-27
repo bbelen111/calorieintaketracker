@@ -213,11 +213,11 @@ export const getNotificationPresentation = (
     return byKind;
   }
   const byChannel =
-    CHANNEL_FALLBACK[item?.channelId as string] ??
+    CHANNEL_FALLBACK[item?.channelId ?? ''] ??
     CHANNEL_FALLBACK[NOTIFICATION_CHANNEL_IDS.REMINDERS];
   const route = item?.extra?.route;
   return {
     ...byChannel,
-    actionLabel: ROUTE_ACTION_FALLBACK[route as string] ?? 'Open',
+    actionLabel: ROUTE_ACTION_FALLBACK[String(route ?? '')] ?? 'Open',
   };
 };

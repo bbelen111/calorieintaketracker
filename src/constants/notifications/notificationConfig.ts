@@ -7,6 +7,7 @@
  * persistence (`storage.ts`) can consume it directly.
  */
 
+import { isRecord } from '../../utils/data/typedObject.ts';
 import type { Channel } from '@capacitor/local-notifications';
 import type { NotificationSettings } from '../../types/userData.ts';
 
@@ -304,9 +305,6 @@ export const createDefaultNotificationSettings = () => ({
   },
 });
 
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
-
 /**
  * Deeply normalizes persisted or imported notification settings against the
  * current schema. Missing or invalid fields fall back safely to defaults.
@@ -315,20 +313,20 @@ export const normalizeNotificationSettings = (
   raw: unknown
 ): NotificationSettings => {
   const defaults = createDefaultNotificationSettings();
-  if (!isPlainObject(raw)) {
+  if (!isRecord(raw)) {
     return defaults;
   }
 
-  const rawInApp = isPlainObject(raw.inApp) ? raw.inApp : {};
-  const rawQuiet = isPlainObject(raw.quietHours) ? raw.quietHours : {};
-  const rawRules = isPlainObject(raw.rules) ? raw.rules : {};
-  const rawMeals = isPlainObject(rawRules.meals) ? rawRules.meals : {};
-  const rawRemote = isPlainObject(raw.remotePush) ? raw.remotePush : {};
-  const rawMeta = isPlainObject(raw.meta) ? raw.meta : {};
+  const rawInApp = isRecord(raw.inApp) ? raw.inApp : {};
+  const rawQuiet = isRecord(raw.quietHours) ? raw.quietHours : {};
+  const rawRules = isRecord(raw.rules) ? raw.rules : {};
+  const rawMeals = isRecord(rawRules.meals) ? rawRules.meals : {};
+  const rawRemote = isRecord(raw.remotePush) ? raw.remotePush : {};
+  const rawMeta = isRecord(raw.meta) ? raw.meta : {};
 
   const normalizeMealRule = (mealKey: MealReminder) => {
     const def = defaults.rules.meals[mealKey];
-    const src = isPlainObject(rawMeals[mealKey]) ? rawMeals[mealKey] : {};
+    const src = isRecord(rawMeals[mealKey]) ? rawMeals[mealKey] : {};
     return {
       enabled: Boolean(src.enabled ?? def.enabled),
       time: normalizeNotificationTime(src.time, def.time),
@@ -336,45 +334,37 @@ export const normalizeNotificationSettings = (
     };
   };
 
-  const rawWeighIn = isPlainObject(rawRules.morningWeighIn)
+  const rawWeighIn = isRecord(rawRules.morningWeighIn)
     ? rawRules.morningWeighIn
     : {};
-  const rawBodyFat = isPlainObject(rawRules.bodyFatCheckIn)
+  const rawBodyFat = isRecord(rawRules.bodyFatCheckIn)
     ? rawRules.bodyFatCheckIn
     : {};
-  const rawEvening = isPlainObject(rawRules.eveningLedger)
+  const rawEvening = isRecord(rawRules.eveningLedger)
     ? rawRules.eveningLedger
     : {};
-  const rawNeat = isPlainObject(rawRules.dailyNeatCheckIn)
+  const rawNeat = isRecord(rawRules.dailyNeatCheckIn)
     ? rawRules.dailyNeatCheckIn
     : {};
-  const rawPhase = isPlainObject(rawRules.phaseMilestones)
+  const rawPhase = isRecord(rawRules.phaseMilestones)
     ? rawRules.phaseMilestones
     : {};
-  const rawAtUnlock = isPlainObject(rawRules.atUnlockAlert)
+  const rawAtUnlock = isRecord(rawRules.atUnlockAlert)
     ? rawRules.atUnlockAlert
     : {};
-  const rawDigest = isPlainObject(rawRules.weeklyDigest)
+  const rawDigest = isRecord(rawRules.weeklyDigest)
     ? rawRules.weeklyDigest
     : {};
-  const rawStale = isPlainObject(rawRules.staleWeighIn)
-    ? rawRules.staleWeighIn
-    : {};
-  const rawEpoc = isPlainObject(rawRules.epocRefuel) ? rawRules.epocRefuel : {};
-  const rawSteps = isPlainObject(rawRules.stepCheckIn)
-    ? rawRules.stepCheckIn
-    : {};
-  const rawUnimported = isPlainObject(rawRules.unimportedWorkout)
+  const rawStale = isRecord(rawRules.staleWeighIn) ? rawRules.staleWeighIn : {};
+  const rawEpoc = isRecord(rawRules.epocRefuel) ? rawRules.epocRefuel : {};
+  const rawSteps = isRecord(rawRules.stepCheckIn) ? rawRules.stepCheckIn : {};
+  const rawUnimported = isRecord(rawRules.unimportedWorkout)
     ? rawRules.unimportedWorkout
     : {};
-  const rawLiveHr = isPlainObject(rawRules.liveHrGuard)
-    ? rawRules.liveHrGuard
-    : {};
+  const rawLiveHr = isRecord(rawRules.liveHrGuard) ? rawRules.liveHrGuard : {};
 
-  const daysMode = DAILY_NEAT_DAYS_MODES.includes(
-    rawNeat.daysMode as DailyNeatDaysMode
-  )
-    ? (rawNeat.daysMode as DailyNeatDaysMode)
+  const daysMode = DAILY_NEAT_DAYS_MODES.includes(rawNeat.daysMode)
+    ? rawNeat.daysMode
     : defaults.rules.dailyNeatCheckIn.daysMode;
 
   return {

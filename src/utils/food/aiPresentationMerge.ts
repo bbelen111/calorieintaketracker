@@ -1,4 +1,6 @@
 import { formatFoodTitleCase } from './aiEntryNormalization.ts';
+import { recordOf } from '../data/typedObject.ts';
+import { NUTRIENT_KEYS } from '../../constants/nutrients/nutrients.ts';
 import type { AiFoodEntry } from '../../types/ai.ts';
 import type {
   MicroValues,
@@ -132,16 +134,14 @@ export const resolveEntryNutritionFromPresentation = (
 
   // Micros merge independently: a provided presented value wins, otherwise the
   // verified value is preserved (null = untracked). Never invented either way.
-  const normalizedMicros = {} as MicroValues;
-  (Object.entries(NUTRIENT_ROUND_DECIMALS) as [NutrientKey, number][]).forEach(
-    ([key, decimals]) => {
-      const raw = presentedEntry[key];
-      const provided =
-        raw != null && raw !== '' ? roundNutritionValue(raw, decimals) : null;
-      normalizedMicros[key] =
-        provided != null ? provided : safeVerifiedMicro(verifiedEntry, key);
-    }
-  );
+  const normalizedMicros: MicroValues = recordOf(NUTRIENT_KEYS, (key) => {
+    const raw = presentedEntry[key];
+    const provided =
+      raw != null && raw !== ''
+        ? roundNutritionValue(raw, NUTRIENT_ROUND_DECIMALS[key])
+        : null;
+    return provided ?? safeVerifiedMicro(verifiedEntry, key);
+  });
 
   const macroCalories =
     normalizedProtein * 4 + normalizedCarbs * 4 + normalizedFats * 9;
@@ -261,11 +261,12 @@ export const mergePresentationEntriesWithVerified = ({
       sodium: presentedNutrition.sodium,
       saturatedFats: presentedNutrition.saturatedFats,
       sugars: presentedNutrition.sugars,
-      rationale: (presentedEntry?.rationale ||
-        verifiedEntry.rationale) as AiFoodEntry['rationale'],
+      rationale:
+        String(presentedEntry?.rationale || verifiedEntry.rationale || '') ||
+        null,
       assumptions: [
         ...(Array.isArray(mergedAssumptions)
-          ? (mergedAssumptions as string[])
+          ? mergedAssumptions.filter((item) => typeof item === 'string')
           : []),
         ...(hasSignificantRewrite
           ? [

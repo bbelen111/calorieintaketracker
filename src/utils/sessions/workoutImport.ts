@@ -123,9 +123,8 @@ export const mapWorkoutTypeToCardioType = (
   isIndoor = false
 ): string | null => {
   const key =
-    (isIndoor &&
-      (INDOOR_WORKOUT_CARDIO_TYPE as Record<string, string>)[workoutType]) ||
-    (WORKOUT_TYPE_TO_CARDIO_TYPE as Record<string, string>)[workoutType];
+    (isIndoor && INDOOR_WORKOUT_CARDIO_TYPE[workoutType]) ||
+    WORKOUT_TYPE_TO_CARDIO_TYPE[workoutType];
   return key && cardioTypes?.[key] ? key : null;
 };
 
@@ -303,8 +302,9 @@ export const buildWorkoutImport = ({
       Number(sample.value),
     ]),
     speedMps: native.speed,
-    altitudeM: native.route.map(
-      ({ timeMs, altitude }) => [timeMs, altitude] as TelemetrySample
+    altitudeM: native.route.flatMap(
+      ({ timeMs, altitude }): TelemetrySample[] =>
+        altitude == null ? [] : [[timeMs, altitude]]
     ),
     powerW: native.power,
   });
@@ -335,7 +335,7 @@ export const buildWorkoutImport = ({
       rawWorkoutType: workout.workoutType,
       sourceCalories: workout.totalEnergyBurned,
       importedAt: nowMs,
-    } as SessionImportMeta,
+    },
     details: {
       laps,
       telemetry,

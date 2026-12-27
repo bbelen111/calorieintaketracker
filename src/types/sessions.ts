@@ -43,10 +43,10 @@ export interface CardioMetrics {
 /** Where an imported session came from. */
 export interface SessionImportMeta {
   platform?: string;
-  sourceApp?: string;
-  sourceLabel?: string;
+  sourceApp?: string | null;
+  sourceLabel?: string | null;
   rawWorkoutType?: string;
-  sourceCalories?: number;
+  sourceCalories?: number | null;
   importedAt?: number;
 }
 

@@ -33,6 +33,7 @@ import {
   normalizeMacroRecommendationSplit,
 } from './macroRecommendations.ts';
 import { getTodayDateKey } from '../data/dateKeys.ts';
+import { toDeficitKcal } from './energySign.ts';
 import type { HeroMetric } from '../../constants/appearance/heroAction.ts';
 import type { UserDataInput } from '../../types/userData.ts';
 import type { UnitFormatter } from '../units/unitFormatter.ts';
@@ -804,7 +805,7 @@ export const buildHeroActionModel = ({
   steps = 0,
   stepGoal = null,
   tdee = 0,
-  goalDailyBalanceTarget = 0 as DeficitKcal,
+  goalDailyBalanceTarget = toDeficitKcal(0),
   activePhase = null,
   restingHr = null,
   exerciseBurn = 0,

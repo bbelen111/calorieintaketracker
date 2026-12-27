@@ -1,5 +1,9 @@
 import { buildBezierPaths } from '../visuals/bezierPath.ts';
-import { getTodayDateKey, getWindowDateKeys } from '../data/dateKeys.ts';
+import {
+  getTodayDateKey,
+  getWindowDateKeys,
+  normalizeDateKey,
+} from '../data/dateKeys.ts';
 import { getTrendLabelThresholds } from '../../constants/goals/goalDefinitions.ts';
 import type {
   MetricTrend,
@@ -20,7 +24,6 @@ export interface SparklineOptions {
   limit?: number;
 }
 
-const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const MS_PER_DAY = 86_400_000;
 
 /** Format an epoch-ms timestamp as a UTC `YYYY-MM-DD` key. */
@@ -51,20 +54,6 @@ export const clampWeight = (value: unknown): number | null => {
   }
   const clamped = Math.min(Math.max(numeric, MIN_WEIGHT_KG), MAX_WEIGHT_KG);
   return Math.round(clamped * STORED_WEIGHT_FACTOR) / STORED_WEIGHT_FACTOR;
-};
-
-export const normalizeDateKey = (value: unknown): DateKey | null => {
-  if (value == null) {
-    return null;
-  }
-
-  const stringValue = typeof value === 'string' ? value : String(value);
-  const trimmed = stringValue.trim();
-  if (!DATE_KEY_REGEX.test(trimmed)) {
-    return null;
-  }
-
-  return trimmed as DateKey;
 };
 
 export const sortWeightEntries = (entries: unknown): WeightEntry[] => {

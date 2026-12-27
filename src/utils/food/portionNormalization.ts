@@ -163,5 +163,5 @@ export const scaleMacrosFromPer100g = (
     carbs,
     fats,
     ...micros,
-  } as NutritionValues;
+  };
 };

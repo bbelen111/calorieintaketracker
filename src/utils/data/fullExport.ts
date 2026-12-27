@@ -9,7 +9,7 @@
  * Pure so both test tiers can load it.
  */
 
-import type { EntityId } from '../../types/primitives.ts';
+import { isRecord } from './typedObject.ts';
 import type { SessionDetailsRecord } from '../../types/sessions.ts';
 import type { UserDataInput } from '../../types/userData.ts';
 
@@ -51,14 +51,15 @@ const FULL_EXPORT_EXCLUDED_FIELDS = ['cachedFoods'];
  */
 export const DEVICE_BOUND_FIELDS = ['heartRateSensor', 'heartRateSyncEnabled'];
 
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
+/** Only the id: reading a record back checks the rest of it. */
+const isDetailsRecord = (value: unknown): value is SessionDetailsRecord =>
+  isRecord(value) && typeof value.id === 'string';
 
 export const getSessionIds = (userData: UserDataInput): string[] =>
   [
     ...(userData?.cardioSessions ?? []),
     ...(userData?.trainingSessions ?? []),
-  ].map((session) => String((session as { id?: EntityId } | null)?.id));
+  ].map((session) => String(session?.id));
 
 /** The detail records that belong to a session in `userData`. */
 export const keepDetailsOfSessions = (
@@ -80,7 +81,7 @@ export const buildFullExportPayload = (
   now = new Date(),
   sessionDetails: SessionDetailsRecord[] = []
 ) => {
-  if (!isPlainObject(userData)) {
+  if (!isRecord(userData)) {
     return null;
   }
 
@@ -102,14 +103,14 @@ const countArray = (value: unknown) =>
   Array.isArray(value) ? value.length : 0;
 
 const countKeys = (value: unknown) =>
-  isPlainObject(value) ? Object.keys(value).length : 0;
+  isRecord(value) ? Object.keys(value).length : 0;
 
 /** Headline numbers shown in the import confirmation. */
 export const summarizeFullExport = (
   document: FullExportDocument | null | undefined
 ): FullExportSummary => {
   const data = document?.data ?? {};
-  const exportedAtMs = Date.parse(document?.exportedAt as string);
+  const exportedAtMs = Date.parse(String(document?.exportedAt));
 
   return {
     exportedAt: Number.isFinite(exportedAtMs)
@@ -154,7 +155,7 @@ export const parseFullExportText = (text: string): FullExportResult => {
     return failure("This file isn't valid JSON.");
   }
 
-  if (!isPlainObject(parsed) || parsed.app !== FULL_EXPORT_APP_NAME) {
+  if (!isRecord(parsed) || parsed.app !== FULL_EXPORT_APP_NAME) {
     return failure("This isn't an Energy Map export file.");
   }
 
@@ -168,7 +169,7 @@ export const parseFullExportText = (text: string): FullExportResult => {
     );
   }
 
-  if (!isPlainObject(parsed.data) || Object.keys(parsed.data).length === 0) {
+  if (!isRecord(parsed.data) || Object.keys(parsed.data).length === 0) {
     return failure('This export has no data in it.');
   }
 
@@ -176,7 +177,7 @@ export const parseFullExportText = (text: string): FullExportResult => {
     ok: true,
     data: parsed.data,
     sessionDetails: Array.isArray(parsed.sessionDetails)
-      ? (parsed.sessionDetails as SessionDetailsRecord[])
+      ? parsed.sessionDetails.filter(isDetailsRecord)
       : [],
     summary: summarizeFullExport(parsed),
   };
@@ -190,10 +191,13 @@ export const applyDeviceBoundFields = <Data extends object>(
   importedData: Data,
   currentData: object | null | undefined
 ): Data => {
-  const next = { ...importedData } as Record<string, unknown>;
+  const next: Record<string, unknown> = Object.fromEntries(
+    Object.entries(importedData)
+  );
+  const current: Record<string, unknown> = { ...currentData };
   DEVICE_BOUND_FIELDS.forEach((field) => {
-    if (currentData && field in currentData) {
-      next[field] = (currentData as Record<string, unknown>)[field];
+    if (field in current) {
+      next[field] = current[field];
     } else {
       delete next[field];
     }

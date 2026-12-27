@@ -29,6 +29,8 @@ export default [
         },
       ],
       'no-undef': 'off',
+      // Overloads look like redeclarations to it.
+      'no-redeclare': 'off',
       'no-unused-vars': 'off',
       '@typescript-eslint/no-unused-vars': 'error',
       '@typescript-eslint/no-explicit-any': 'error',

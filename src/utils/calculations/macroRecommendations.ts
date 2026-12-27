@@ -1,3 +1,4 @@
+import { recordOf } from '../data/typedObject.ts';
 import type { MacroKey, MacroLocks, MacroMap } from '../../types/food.ts';
 import type { Untrusted } from '../../types/primitives.ts';
 import type { UserDataInput } from '../../types/userData.ts';
@@ -969,10 +970,7 @@ export const macroSplitToTrianglePoint = (
 
 export const formatMacroSplitPercent = (macroSplit: SplitInput): MacroMap => {
   const normalized = normalizeMacroRecommendationSplit(macroSplit);
-  return MACRO_KEYS.reduce((acc, key) => {
-    acc[key] = Math.round(normalized[key] * 100);
-    return acc;
-  }, {} as MacroMap);
+  return recordOf(MACRO_KEYS, (key) => Math.round(normalized[key] * 100));
 };
 
 /**

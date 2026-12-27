@@ -5,6 +5,7 @@
 //
 // Persisted as `userData.unitPreferences` (profile scope), one key per quantity.
 
+import { isRecord, keysOf, entriesOf } from '../../utils/data/typedObject.ts';
 import type { UnitPreferences, UnitQuantity } from '../../types/userData.ts';
 type UnitOptions = {
   readonly [Q in UnitQuantity]: { key: UnitPreferences[Q]; label: string }[];
@@ -41,7 +42,7 @@ export const UNIT_OPTIONS: UnitOptions = Object.freeze({
 });
 
 export const UNIT_QUANTITIES: readonly UnitQuantity[] = Object.freeze(
-  Object.keys(UNIT_OPTIONS) as UnitQuantity[]
+  keysOf(UNIT_OPTIONS)
 );
 
 export const DEFAULT_UNIT_PREFERENCES: Readonly<UnitPreferences> =
@@ -101,10 +102,7 @@ const normalizeUnitKey = (quantity: UnitQuantity, value: unknown): string => {
 
 /** A complete, valid preference object; unknown values fall back per key. */
 export const normalizeUnitPreferences = (value: unknown): UnitPreferences => {
-  const source = (value && typeof value === 'object' ? value : {}) as Record<
-    string,
-    unknown
-  >;
+  const source = isRecord(value) ? value : {};
   return Object.fromEntries(
     UNIT_QUANTITIES.map((quantity) => [
       quantity,
@@ -126,9 +124,7 @@ export const areUnitPreferencesEqual = (
 export const matchUnitPreset = (preferences: unknown): string | null => {
   const normalized = normalizeUnitPreferences(preferences);
   const preset = UNIT_PRESETS.find(({ values }) =>
-    Object.entries(values).every(
-      ([quantity, unit]) => normalized[quantity as UnitQuantity] === unit
-    )
+    entriesOf(values).every(([quantity, unit]) => normalized[quantity] === unit)
   );
   return preset?.key ?? null;
 };

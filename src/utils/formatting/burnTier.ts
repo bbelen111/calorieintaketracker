@@ -1,8 +1,7 @@
-/** The signal that priced a session, and the values it used. */
-export interface PricedBy {
-  tier: string | null;
-  inputs: { climbKnown?: boolean; rpe?: number | null };
-}
+import type {
+  CardioPricing,
+  TrainingPricing,
+} from '../calculations/calculations.ts';
 
 /**
  * Which signal priced a session, in the words the forms show beside the
@@ -11,7 +10,7 @@ export interface PricedBy {
 const NOT_ENOUGH_DATA = 'Not enough data to estimate';
 
 /** @param pricing resolveCardioPricing */
-export const describeCardioTier = ({ tier, inputs }: PricedBy): string => {
+export const describeCardioTier = ({ tier, inputs }: CardioPricing): string => {
   switch (tier) {
     case 'power':
       return 'Based on power';
@@ -29,7 +28,10 @@ export const describeCardioTier = ({ tier, inputs }: PricedBy): string => {
 };
 
 /** @param pricing resolveTrainingPricing */
-export const describeTrainingTier = ({ tier, inputs }: PricedBy): string => {
+export const describeTrainingTier = ({
+  tier,
+  inputs,
+}: TrainingPricing): string => {
   switch (tier) {
     case 'heartRate':
       return 'Based on heart rate';

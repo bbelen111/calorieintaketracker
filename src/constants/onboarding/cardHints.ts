@@ -1,3 +1,5 @@
+import { isRecord } from '../../utils/data/typedObject.ts';
+
 export type CardHintKey = (typeof CARD_HINT_KEYS)[keyof typeof CARD_HINT_KEYS];
 
 /**
@@ -98,12 +100,12 @@ export const isCardHintKey = (value: unknown): value is CardHintKey =>
 export const normalizeCardHintsSeen = (
   raw: unknown
 ): Record<string, boolean> => {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+  if (!isRecord(raw)) {
     return {};
   }
   const normalized: Record<string, boolean> = {};
   for (const key of CARD_HINT_KEY_LIST) {
-    if ((raw as Record<string, unknown>)[key] === true) {
+    if (raw[key] === true) {
       normalized[key] = true;
     }
   }

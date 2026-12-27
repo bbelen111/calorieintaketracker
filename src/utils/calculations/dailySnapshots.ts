@@ -7,15 +7,20 @@ import {
   resolveGoalCalorieDelta,
 } from './calculations.ts';
 import { clampCustomTdeeModifierPercent } from './customTdeeModifier.ts';
-import { getTodayDateKey } from '../data/dateKeys.ts';
+import {
+  getTodayDateKey,
+  normalizeDateKey,
+  shiftDateKey,
+} from '../data/dateKeys.ts';
 import { resolveStepInputForDate } from './steps.ts';
 import { getNutritionTotalsForDate } from '../phases/phases.ts';
-import { normalizeDateKey } from '../measurements/weight.ts';
 import { normalizeHeartRateEntry } from '../measurements/heartRate.ts';
 import {
   NUTRIENT_KEYS,
   normalizeNutrientValue,
 } from '../../constants/nutrients/nutrients.ts';
+import { toDeficitKcal, surplusToDeficit } from './energySign.ts';
+import { entriesOf, recordOf } from '../data/typedObject.ts';
 import type { MicroValues } from '../../types/food.ts';
 import type { HeartRateEntry } from '../../types/measurements.ts';
 import type { GoalKey, Phase } from '../../types/phases.ts';
@@ -43,6 +48,12 @@ import type {
 } from './calculations.ts';
 
 type SnapshotInput = Untrusted<DailySnapshot>;
+
+const RECORDED_AT_MODES = new Set<AdaptiveThermogenesisMode>([
+  'off',
+  'crude',
+  'smart',
+]);
 
 interface SnapshotGoalTarget {
   target: DeficitKcal;
@@ -127,14 +138,14 @@ export const resolveSnapshotGoalTarget = (
   }
   if (isFiniteNumber(snapshot.goalTarget)) {
     return {
-      target: Math.round(Number(snapshot.goalTarget)) as DeficitKcal,
+      target: toDeficitKcal(Math.round(Number(snapshot.goalTarget))),
       source: 'recorded',
     };
   }
   const goal = String(snapshot.goalAtSnapshot ?? '').trim();
   if (isGoalKey(goal)) {
     return {
-      target: (0 - resolveGoalCalorieDelta(goal)) as DeficitKcal,
+      target: surplusToDeficit(resolveGoalCalorieDelta(goal)),
       source: 'nominal',
     };
   }
@@ -192,9 +203,9 @@ export const reconcileSnapshotGoalsWithPhases = (
   }
 
   let repaired: DailySnapshots | null = null;
-  Object.entries(snapshots).forEach(([dateKey, snapshot]) => {
+  for (const [dateKey, snapshot] of entriesOf(snapshots)) {
     if (!snapshot || !isFiniteNumber(snapshot.goalTarget)) {
-      return;
+      continue;
     }
     const target = Math.round(Number(snapshot.goalTarget));
     const recordedGoal = String(snapshot.goalAtSnapshot ?? '').trim();
@@ -202,7 +213,7 @@ export const reconcileSnapshotGoalsWithPhases = (
       isGoalKey(recordedGoal) &&
       0 - resolveGoalCalorieDelta(recordedGoal) === target
     ) {
-      return;
+      continue;
     }
 
     const plan = plans.find(
@@ -212,42 +223,21 @@ export const reconcileSnapshotGoalsWithPhases = (
         (!candidate.endDate || dateKey <= candidate.endDate)
     );
     if (!plan || plan.goalType === recordedGoal) {
-      return;
+      continue;
     }
 
-    if (!repaired) {
-      repaired = { ...snapshots };
-    }
-    repaired[dateKey as DateKey] = {
+    repaired ??= { ...snapshots };
+    repaired[dateKey] = {
       ...snapshot,
       goalAtSnapshot: plan.goalType,
     };
-  });
-
-  return (repaired as DailySnapshots | null) ?? snapshots;
-};
-
-const toDateKeyFromDate = (date: Date): DateKey => {
-  const year = date.getUTCFullYear();
-  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
-  const day = String(date.getUTCDate()).padStart(2, '0');
-  return `${year}-${month}-${day}` as DateKey;
-};
-
-export const getPreviousDateKey = (dateKey: unknown): DateKey | null => {
-  const normalizedDateKey = normalizeDateKey(dateKey);
-  if (!normalizedDateKey) {
-    return null;
   }
 
-  const date = new Date(`${normalizedDateKey}T00:00:00Z`);
-  if (Number.isNaN(date.getTime())) {
-    return null;
-  }
-
-  date.setUTCDate(date.getUTCDate() - 1);
-  return toDateKeyFromDate(date);
+  return repaired ?? snapshots;
 };
+
+export const getPreviousDateKey = (dateKey: unknown): DateKey | null =>
+  shiftDateKey(dateKey, -1);
 
 const hasTrainingSessionsForDate = (
   userData: UserDataInput,
@@ -303,12 +293,12 @@ export const areDailySnapshotsEquivalent = (
 
   for (let index = 0; index < previousKeys.length; index += 1) {
     const key = previousKeys[index];
-    if (!Object.prototype.hasOwnProperty.call(nextSnapshot, key)) {
+    if (!Object.hasOwn(nextSnapshot, key)) {
       return false;
     }
 
-    const previousValue = previousSnapshot[key as keyof DailySnapshot];
-    const nextValue = nextSnapshot[key as keyof DailySnapshot];
+    const previousValue = previousSnapshot[key];
+    const nextValue = nextSnapshot[key];
 
     // Object-valued fields (`micros`, `microsCoverage`) are rebuilt as fresh
     // objects on every snapshot build, so they must be compared structurally.
@@ -356,13 +346,11 @@ export const buildDailySnapshot = ({
   const resolvedGoalKey = goalKey ?? userData?.selectedGoal;
   const goalTarget = keepsRecordedGoal
     ? isFiniteNumber(pastSnapshot.goalTarget)
-      ? (Math.round(Number(pastSnapshot.goalTarget)) as DeficitKcal)
+      ? toDeficitKcal(Math.round(Number(pastSnapshot.goalTarget)))
       : null
-    : ((0 -
-        resolveGoalCalorieDelta(
-          resolvedGoalKey,
-          goalDeltaOverride
-        )) as DeficitKcal);
+    : surplusToDeficit(
+        resolveGoalCalorieDelta(resolvedGoalKey, goalDeltaOverride)
+      );
 
   const nutritionTotals = getNutritionTotalsForDate(
     userData?.nutritionData ?? {},
@@ -434,17 +422,14 @@ export const buildDailySnapshot = ({
   // Micro totals are persisted for history/analytics (Ledger, Insights).
   // `null` = no logged data that day, number = sum of known values; coverage
   // tracks whether the day's sum is partial (some entries lacked the nutrient).
-  const micros = {} as MicroValues;
-  const microsCoverage = {} as DailySnapshot['microsCoverage'];
-  NUTRIENT_KEYS.forEach((key) => {
-    micros[key] =
-      nutritionTotals[key] != null
-        ? normalizeNutrientValue(nutritionTotals[key], key)
-        : null;
-    microsCoverage[key] = Boolean(
-      nutritionTotals.microCoverage?.[key]?.hasUntracked
-    );
-  });
+  const micros: MicroValues = recordOf(NUTRIENT_KEYS, (key) =>
+    nutritionTotals[key] != null
+      ? normalizeNutrientValue(nutritionTotals[key], key)
+      : null
+  );
+  const microsCoverage = recordOf(NUTRIENT_KEYS, (key) =>
+    Boolean(nutritionTotals.microCoverage?.[key]?.hasUntracked)
+  );
 
   return {
     date: normalizedDateKey,
@@ -466,7 +451,7 @@ export const buildDailySnapshot = ({
     adaptiveThermogenesisCorrection,
     adaptiveThermogenesisMode,
     intake,
-    deficit: (tdee - intake) as DeficitKcal,
+    deficit: toDeficitKcal(tdee - intake),
     micros,
     microsCoverage,
     stepCount,
@@ -520,8 +505,8 @@ export const resolveSnapshotBreakdownContexts = (
     snapshot?.tefMode ?? 'off',
     options
   );
-  const atMode = (snapshot?.adaptiveThermogenesisMode ??
-    'off') as AdaptiveThermogenesisMode;
+  const recordedAtMode = snapshot?.adaptiveThermogenesisMode;
+  const atMode = RECORDED_AT_MODES.has(recordedAtMode) ? recordedAtMode : 'off';
   const adaptiveThermogenesisContext: AdaptiveThermogenesisContext =
     atMode === 'off' ? { mode: 'off', enabled: false } : { mode: atMode };
   const modifierPercent = clampCustomTdeeModifierPercent(

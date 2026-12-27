@@ -15,11 +15,7 @@ import {
   normalizeDailyHeartRate,
   normalizeSessionHeartRate,
 } from '../../constants/health/heartRate.ts';
-import type {
-  HeartRateSource,
-  SessionDraft,
-  TimeWindow,
-} from '../../types/sessions.ts';
+import type { SessionDraft, TimeWindow } from '../../types/sessions.ts';
 
 type DetailField =
   | 'maxHeartRate'
@@ -92,9 +88,7 @@ export const applyHeartRateSummary = <S extends SessionDraft>(
     ...omitFields(session, DETAIL_FIELDS),
     effortType: 'heartRate',
     averageHeartRate: average,
-    heartRateSource: SESSION_HEART_RATE_SOURCES.includes(
-      source as HeartRateSource
-    )
+    heartRateSource: SESSION_HEART_RATE_SOURCES.includes(source)
       ? source
       : 'manual',
   };
@@ -137,11 +131,7 @@ export const sanitizeSessionHeartRateDetails = <S extends SessionDraft>(
   } else {
     next.maxHeartRate = max;
   }
-  if (
-    !SESSION_HEART_RATE_SOURCES.includes(
-      next.heartRateSource as HeartRateSource
-    )
-  ) {
+  if (!SESSION_HEART_RATE_SOURCES.includes(next.heartRateSource)) {
     delete next.heartRateSource;
   }
   const coverage = Number(next.heartRateCoverage);

@@ -4,7 +4,7 @@ import type { HeroSlot } from '../../constants/appearance/heroAction.ts';
 export const SETTINGS_HOME_PAGE = 'home';
 export const HOME_LAYOUT_PAGE = 'homeLayout';
 
-const HOME_SLOT_SET: Set<string> = new Set(Object.values(HERO_SLOTS));
+const HOME_SLOT_SET = new Set(Object.values(HERO_SLOTS));
 const HOME_SLOT_PREFIX = `${HOME_LAYOUT_PAGE}:`;
 
 /** Build the Settings route id for picking a metric for one Home slot. */
@@ -19,7 +19,7 @@ export const parseHomeSlotPickerPage = (page: unknown): HeroSlot | null => {
     return null;
   }
   const slot = page.slice(HOME_SLOT_PREFIX.length);
-  return HOME_SLOT_SET.has(slot) ? (slot as HeroSlot) : null;
+  return HOME_SLOT_SET.has(slot) ? slot : null;
 };
 
 /**

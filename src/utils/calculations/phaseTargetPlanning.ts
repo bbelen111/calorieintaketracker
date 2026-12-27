@@ -3,6 +3,8 @@ import {
   KCAL_PER_KG_BODYWEIGHT,
   resolveGoalForDailyDelta,
 } from '../../constants/goals/goalDefinitions.ts';
+import { formatDateKeyUtc, normalizeDateKey } from '../data/dateKeys.ts';
+import { toSurplusKcal } from './energySign.ts';
 import type {
   AggressivenessBand,
   EnergyDeltaComponents,
@@ -92,7 +94,6 @@ export interface GoalModeProjection {
   predictedBodyFatDeltaPercent: number | null;
 }
 
-const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 // Practical approximation: ~7,700 kcal per kg of bodyweight change.
 // This assumes mixed tissue change (not pure fat-only change), so very lean
 // gain/loss phases may differ from this estimate. Shared with the goal table,
@@ -142,12 +143,6 @@ const markDiagnosticsSuccess = (
   setDiagnosticsError(diagnostics, PHASE_TARGET_PLANNING_ERROR.NONE);
 };
 
-const normalizeDateKey = (value: unknown): DateKey | null => {
-  if (value == null) return null;
-  const normalized = String(value).trim();
-  return DATE_KEY_REGEX.test(normalized) ? (normalized as DateKey) : null;
-};
-
 const parseDateKeyToUtc = (dateKey: unknown): Date | null => {
   const normalized = normalizeDateKey(dateKey);
   if (!normalized) {
@@ -166,14 +161,6 @@ const parseDateKeyToUtc = (dateKey: unknown): Date | null => {
   }
 
   return new Date(Date.UTC(year, month - 1, day));
-};
-
-const formatDateKeyUtc = (date: Date): DateKey | null => {
-  if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
-    return null;
-  }
-
-  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}` as DateKey;
 };
 
 const addDaysUtc = (dateKey: unknown, days: number): DateKey | null => {
@@ -397,9 +384,9 @@ export const estimateRequiredDailyEnergyDelta = ({
 
   const requiredDailyDeltaCalories =
     metricEnergyDelta.totalDeltaKcal / Math.max(daySpan, 1);
-  const roundedDailyDeltaCalories = Math.round(
-    requiredDailyDeltaCalories
-  ) as SurplusKcal;
+  const roundedDailyDeltaCalories = toSurplusKcal(
+    Math.round(requiredDailyDeltaCalories)
+  );
   const aggressivenessBand = classifyAggressivenessBand(
     roundedDailyDeltaCalories
   );
@@ -509,19 +496,18 @@ const buildBlockedHighMagnitudeRange = ({
 };
 
 const compactRanges = (ranges: (DaySpanRange | null)[]): DaySpanRange[] =>
-  (
-    ranges.filter(
-      (range) =>
-        range &&
+  ranges
+    .filter(
+      (range): range is DaySpanRange =>
+        range !== null &&
         Number.isFinite(range.minDaySpan) &&
         range.minDaySpan >= 1 &&
         (Number.isFinite(range.maxDaySpan) ||
           range.maxDaySpan === Number.POSITIVE_INFINITY) &&
         range.maxDaySpan >= range.minDaySpan
-    ) as DaySpanRange[]
-  )
+    )
     .sort((a, b) => a.minDaySpan - b.minDaySpan)
-    .reduce((acc, range) => {
+    .reduce<DaySpanRange[]>((acc, range) => {
       if (acc.length === 0) {
         acc.push(range);
         return acc;
@@ -543,7 +529,7 @@ const compactRanges = (ranges: (DaySpanRange | null)[]): DaySpanRange[] =>
 
       acc.push(range);
       return acc;
-    }, [] as DaySpanRange[]);
+    }, []);
 
 const clipDaySpanRangesToWindow = (
   ranges: DaySpanRange[],
@@ -766,9 +752,9 @@ export const buildFeasibleDateBands = ({
         continue;
       }
 
-      const roundedDailyDeltaCalories = Math.round(
-        totalDeltaEstimate.totalDeltaKcal / daySpan
-      ) as SurplusKcal;
+      const roundedDailyDeltaCalories = toSurplusKcal(
+        Math.round(totalDeltaEstimate.totalDeltaKcal / daySpan)
+      );
       const aggressivenessBand = isDaySpanInRanges(daySpan, strictDaySpanRanges)
         ? 'strict'
         : isDaySpanInRanges(daySpan, lenientDaySpanRanges)

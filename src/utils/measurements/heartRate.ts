@@ -15,7 +15,6 @@
  * Kept as a date-sorted array (like weight/body-fat entries) so the generic
  * measurement helpers in ./weight.ts work with `valueField: 'restingHr'`.
  */
-import { normalizeDateKey } from './weight.ts';
 import {
   MEASURED_RESTING_HR_METHODS,
   RESTING_HR_METHODS,
@@ -23,10 +22,10 @@ import {
   normalizeRestingHeartRate,
   normalizeVo2Max,
 } from '../../constants/health/heartRate.ts';
+import { normalizeDateKey } from '../data/dateKeys.ts';
 import type {
   HeartRateEntry,
   RestingHrFamily,
-  RestingHrMethod,
 } from '../../types/measurements.ts';
 import type { Untrusted } from '../../types/primitives.ts';
 
@@ -69,8 +68,8 @@ export const normalizeHeartRateEntry = (
   const restingHrMethod =
     restingHr == null
       ? null
-      : RESTING_HR_METHODS.includes(entry.restingHrMethod as RestingHrMethod)
-        ? (entry.restingHrMethod as RestingHrMethod)
+      : RESTING_HR_METHODS.includes(entry.restingHrMethod)
+        ? entry.restingHrMethod
         : 'device';
   const avgHr = normalizeDailyHeartRate(entry.avgHr);
   const minHr = normalizeDailyHeartRate(entry.minHr);
@@ -141,7 +140,7 @@ export const getHeartRateEntryForDate = (
 export const getRestingHrMethodFamily = (
   method: string | null | undefined
 ): RestingHrFamily | null =>
-  MEASURED_RESTING_HR_METHODS.includes(method as RestingHrMethod)
+  MEASURED_RESTING_HR_METHODS.includes(method)
     ? 'measured'
     : method === 'estimated'
       ? 'estimated'
@@ -158,23 +157,21 @@ export const getRestingHrMethodFamily = (
  */
 export const getRestingHrSeries = (
   entries: HeartRateEntry[] | null | undefined,
-  options: { family?: RestingHrFamily } = {}
+  options: { family?: RestingHrFamily | null } = {}
 ): RestingHrReading[] => {
   if (!Array.isArray(entries)) {
     return [];
   }
   const { family } = options;
-  return entries
-    .filter((entry) => Number.isFinite(entry?.restingHr))
-    .filter(
-      (entry) =>
-        !family || getRestingHrMethodFamily(entry.restingHrMethod) === family
-    )
-    .map((entry) => ({
-      date: entry.date,
-      restingHr: entry.restingHr as number,
-      restingHrMethod: entry.restingHrMethod,
-    }));
+  return entries.flatMap((entry) => {
+    const { restingHr = null, restingHrMethod = null } = entry ?? {};
+    if (!Number.isFinite(restingHr)) {
+      return [];
+    }
+    return !family || getRestingHrMethodFamily(restingHrMethod) === family
+      ? [{ date: entry.date, restingHr, restingHrMethod }]
+      : [];
+  });
 };
 
 /**
@@ -236,7 +233,7 @@ export const mergeSyncedHeartRateEntry = (
     ? normalizeHeartRateEntry(existing)
     : null;
   if (!normalizedIncoming) {
-    return normalizedExisting ? (existing as HeartRateEntry) : null;
+    return existing && normalizedExisting ? existing : null;
   }
 
   const base: HeartRateEntry = normalizedExisting ?? {
@@ -265,8 +262,12 @@ export const mergeSyncedHeartRateEntry = (
     }
   );
 
-  if (normalizedExisting && isSameEntryValues(normalizedExisting, next)) {
-    return existing as HeartRateEntry;
+  if (
+    existing &&
+    normalizedExisting &&
+    isSameEntryValues(normalizedExisting, next)
+  ) {
+    return existing;
   }
 
   next.updatedAt = now;

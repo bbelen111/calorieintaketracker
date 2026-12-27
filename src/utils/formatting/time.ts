@@ -1,3 +1,4 @@
+import { formatDateKeyLocal } from '../data/dateKeys.ts';
 import type { DateKey } from '../../types/primitives.ts';
 
 export const normalizeDurationHours = (value: unknown): number => {
@@ -50,17 +51,22 @@ const TIME_OF_DAY_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const MS_PER_MINUTE = 60 * 1000;
 
 /** `HH:MM`, or the fallback. */
-export const normalizeTimeOfDay = <Fallback extends string | null = null>(
+export function normalizeTimeOfDay(value: unknown): string | null;
+export function normalizeTimeOfDay<Fallback extends string | null>(
   value: unknown,
-  fallback: Fallback = null as Fallback
-): string | Fallback => {
+  fallback: Fallback
+): string | Fallback;
+export function normalizeTimeOfDay(
+  value: unknown,
+  fallback: string | null = null
+): string | null {
   const normalized = String(value ?? '').trim();
   if (TIME_OF_DAY_REGEX.test(normalized)) {
     return normalized;
   }
 
   return fallback;
-};
+}
 
 export const getCurrentLocalTimeString = (date = new Date()) => {
   if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
@@ -101,29 +107,26 @@ export const getDateKeyFromEpochMs = (value: unknown): DateKey | null => {
     return null;
   }
 
-  const date = new Date(Math.round(numeric));
-  if (Number.isNaN(date.getTime())) {
-    return null;
-  }
-
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}` as DateKey;
+  return formatDateKeyLocal(new Date(Math.round(numeric)));
 };
 
 /** The local `HH:MM`, or the fallback. */
-export const getTimeOfDayFromEpochMs = <Fallback extends string | null = null>(
+export function getTimeOfDayFromEpochMs(value: unknown): string | null;
+export function getTimeOfDayFromEpochMs<Fallback extends string | null>(
   value: unknown,
-  fallback: Fallback = null as Fallback
-): string | Fallback => {
+  fallback: Fallback
+): string | Fallback;
+export function getTimeOfDayFromEpochMs(
+  value: unknown,
+  fallback: string | null = null
+): string | null {
   const numeric = Number(value);
   if (!Number.isFinite(numeric) || numeric <= 0) {
     return fallback;
   }
 
   return getCurrentLocalTimeString(new Date(Math.round(numeric)));
-};
+}
 
 export const getEpochMsFromDateAndTime = ({
   dateKey,

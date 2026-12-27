@@ -4,6 +4,8 @@ import {
   formatDateKeyUtc,
   getTodayDateKey,
   getWindowDateKeys,
+  normalizeDateKey,
+  shiftDateKey,
 } from '../data/dateKeys.ts';
 import {
   calculateCardioCalories,
@@ -106,8 +108,7 @@ export const ACTIVITY_CALENDAR_FILTERS = Object.freeze({
   CARDIO: 'cardio',
 });
 
-const VALID_FILTERS = new Set<string>(Object.values(ACTIVITY_CALENDAR_FILTERS));
-const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const VALID_FILTERS = new Set(Object.values(ACTIVITY_CALENDAR_FILTERS));
 
 export const normalizeActivityCalendarFilter = (
   value: unknown
@@ -117,28 +118,8 @@ export const normalizeActivityCalendarFilter = (
   }
   const normalized = value.trim().toLowerCase();
   return VALID_FILTERS.has(normalized)
-    ? (normalized as ActivityCalendarFilter)
+    ? normalized
     : ACTIVITY_CALENDAR_FILTERS.ALL;
-};
-
-const normalizeDateKey = (value: unknown): DateKey | null => {
-  if (value == null) {
-    return null;
-  }
-  const trimmed = String(value).trim();
-  return DATE_KEY_PATTERN.test(trimmed) ? (trimmed as DateKey) : null;
-};
-
-const shiftDateKeyUtc = (
-  dateKey: DateKey,
-  deltaDays: number
-): DateKey | null => {
-  const date = new Date(`${dateKey}T00:00:00Z`);
-  if (Number.isNaN(date.getTime())) {
-    return null;
-  }
-  date.setUTCDate(date.getUTCDate() + deltaDays);
-  return formatDateKeyUtc(date);
 };
 
 const resolveSessionDotKind = (
@@ -621,15 +602,13 @@ export const buildActivityDayDetail = (
 /**
  * Aggregate activity metrics for a calendar month (up to `todayDateKey`).
  */
-export const summarizeActivityMonth = (
-  {
-    dayIndex = new Map(),
-    year,
-    month,
-    todayDateKey = getTodayDateKey(),
-    stepGoal,
-  }: MonthSummaryInput = {} as MonthSummaryInput
-) => {
+export const summarizeActivityMonth = ({
+  dayIndex = new Map(),
+  year,
+  month,
+  todayDateKey = getTodayDateKey(),
+  stepGoal,
+}: MonthSummaryInput) => {
   const normalizedToday = normalizeDateKey(todayDateKey) ?? getTodayDateKey();
   const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   const resolvedGoal =
@@ -929,11 +908,11 @@ export const buildActivityCardSummary = ({
     const todayRecord = dayIndex.get(normalizedToday);
     let cursor = isStreakDay(todayRecord)
       ? normalizedToday
-      : shiftDateKeyUtc(normalizedToday, -1);
+      : shiftDateKey(normalizedToday, -1);
 
     while (cursor && isStreakDay(dayIndex.get(cursor))) {
       streak += 1;
-      cursor = shiftDateKeyUtc(cursor, -1);
+      cursor = shiftDateKey(cursor, -1);
     }
   }
 

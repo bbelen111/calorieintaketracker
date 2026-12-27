@@ -99,7 +99,7 @@ export const GOAL_PLAN_NUDGE = Object.freeze({
   GAINING_FAST: 'gainingFast',
 });
 
-const GOAL_PLAN_NUDGE_KINDS = new Set<string>(Object.values(GOAL_PLAN_NUDGE));
+const GOAL_PLAN_NUDGE_KINDS = new Set(Object.values(GOAL_PLAN_NUDGE));
 
 /**
  * The persisted `userData.dismissedGoalNudge` value: one of the goal-state
@@ -109,9 +109,7 @@ const GOAL_PLAN_NUDGE_KINDS = new Set<string>(Object.values(GOAL_PLAN_NUDGE));
 export const normalizeDismissedGoalNudge = (
   value: unknown
 ): GoalPlanNudgeKind | null =>
-  typeof value === 'string' && GOAL_PLAN_NUDGE_KINDS.has(value)
-    ? (value as GoalPlanNudgeKind)
-    : null;
+  GOAL_PLAN_NUDGE_KINDS.has(value) ? value : null;
 
 /** A weigh-in older than this many days is called out (and blocks the projection). */
 export const NUDGE_STALE_WEIGH_IN_DAYS = 7;
@@ -439,17 +437,15 @@ export const selectPhaseLedgerInput = ({
  * @param params.weightTrend precomputed `calculateWeightTrend(weightEntries)`
  * @param params.alignment `getGoalAlignmentText(trend, goal)`
  */
-export const buildGoalPlanCardModel = (
-  {
-    selectedGoal,
-    goalDurationDays = 0,
-    phase = null,
-    weightEntries = [],
-    weightTrend = null,
-    alignment = null,
-    todayKey = getTodayDateKey(),
-  }: GoalPlanCardInput = {} as GoalPlanCardInput
-): GoalPlanCardModel => {
+export const buildGoalPlanCardModel = ({
+  selectedGoal,
+  goalDurationDays = 0,
+  phase = null,
+  weightEntries = [],
+  weightTrend = null,
+  alignment = null,
+  todayKey = getTodayDateKey(),
+}: GoalPlanCardInput): GoalPlanCardModel => {
   const sortedEntries = sortWeightEntries(weightEntries);
   if (phase && getDateKeyDayDifference(phase.startDate, todayKey) !== null) {
     return buildPhaseModel({ phase, sortedEntries, todayKey });
@@ -471,17 +467,19 @@ export const buildGoalPlanCardModel = (
  * (`step_goal`, `average_steps`, `step_range`), names the active target source
  * so it never prints a second TDEE that contradicts Today's Activity Burn.
  */
-export const buildGoalTileCalorieSummary = (
-  {
-    selectedGoal,
-    balanceTarget = null,
-    calorieTarget = null,
-    todayCalorieTarget = null,
-    todayTdee = null,
-    units = METRIC_UNITS,
-    fallbackDescription = '',
-  }: GoalTileInput = {} as GoalTileInput
-): { caloriesValue: string | null; caloriesUnit: string; subtitle: string } => {
+export const buildGoalTileCalorieSummary = ({
+  selectedGoal,
+  balanceTarget = null,
+  calorieTarget = null,
+  todayCalorieTarget = null,
+  todayTdee = null,
+  units = METRIC_UNITS,
+  fallbackDescription = '',
+}: GoalTileInput): {
+  caloriesValue: string | null;
+  caloriesUnit: string;
+  subtitle: string;
+} => {
   const energy = units?.energy ?? METRIC_UNITS.energy;
   const rawCalories = toFiniteOrNull(
     calorieTarget?.targetCalories ?? todayCalorieTarget

@@ -24,7 +24,7 @@ import {
   resolveTrainingSessionEpoc,
 } from './epoc.ts';
 import { getCarryoverForDateFromSessions } from './sessionCarryover.ts';
-import { getTodayDateKey } from '../data/dateKeys.ts';
+import { getTodayDateKey, normalizeDateKey } from '../data/dateKeys.ts';
 import {
   normalizeSessionHeartRate,
   normalizeVo2Max,
@@ -52,6 +52,7 @@ import {
   isPlausibleClimb,
   isPlausibleSpeed,
 } from './locomotionCost.ts';
+import { toSurplusKcal } from './energySign.ts';
 import type { MacroKey } from '../../types/food.ts';
 import type { DateKey, Gender, SurplusKcal } from '../../types/primitives.ts';
 import type {
@@ -117,20 +118,60 @@ interface BmrDetails {
 }
 
 /** A session's burn, the signal that priced it, and what went into it. */
-export interface SessionPricing<Tier extends string> {
+interface Priced<Tier extends string | null, Inputs extends object = object> {
   calories: number;
-  tier: Tier | null;
-  inputs: Record<string, unknown>;
+  tier: Tier;
+  inputs: Inputs;
 }
-export type CardioTier = 'power' | 'distance' | 'heartRate' | 'met';
-export type TrainingTier = 'heartRate' | 'rpe' | 'intensity';
+export type CardioPricing =
+  | Priced<'power', { watts: number; efficiency: number }>
+  | Priced<
+      'distance',
+      {
+        distanceMeters: number;
+        speedMps: number;
+        climbMeters: number;
+        climbKnown: boolean;
+        levelCost: number;
+        climbCost: number;
+        weightKg: number;
+      }
+    >
+  | Priced<
+      'heartRate',
+      {
+        heartRate: number;
+        vo2Max: number | null;
+        grossPerMinute: number;
+        restingPerMinute: number;
+      }
+    >
+  | Priced<'met', { met: number; netMet: number; weightKg: number }>
+  | Priced<null>;
 
-interface TrainingEffort {
+interface TrainingInputs {
+  baseCaloriesPerHour: number;
+  massFactor: number;
+  effortMultiplier: number;
+  regionLabel: string | null;
+  regionMultiplier: number;
+}
+interface TrainingHeartRateInputs {
+  heartRate: number;
+  heartRatePercent: number;
+  heartRateModel: 'hrr' | 'max';
+}
+export type TrainingPricing =
+  | Priced<'heartRate', TrainingInputs & TrainingHeartRateInputs>
+  | Priced<'rpe', TrainingInputs & { rpe: number }>
+  | Priced<'intensity', TrainingInputs>
+  | Priced<null>;
+export type SessionPricing = CardioPricing | TrainingPricing;
+export type CardioTier = NonNullable<CardioPricing['tier']>;
+export type TrainingTier = NonNullable<TrainingPricing['tier']>;
+
+interface TrainingHeartRateEffort extends TrainingHeartRateInputs {
   multiplier: number;
-  rpe?: number;
-  heartRate?: number;
-  heartRatePercent?: number;
-  heartRateModel?: 'hrr' | 'max';
 }
 
 export interface BreakdownOptions {
@@ -151,60 +192,15 @@ export interface BreakdownOptions {
 export type CalorieBreakdown = ReturnType<typeof calculateCalorieBreakdown>;
 
 /** One session of the breakdown; `tier` says which inputs it carries. */
-type PricedSession<Tier extends string | null, Inputs = object> = Omit<
-  ReturnType<typeof resolveSessionDetails>[number],
-  'tier'
-> & { tier: Tier } & Inputs;
+type PricedSession<Pricing extends SessionPricing> = Pricing extends unknown
+  ? ReturnType<typeof describeSession> &
+      Pick<Pricing, 'calories' | 'tier'> &
+      Pricing['inputs']
+  : never;
 
-export type CardioMetDetail = PricedSession<
-  'met',
-  { met: number; weightKg: number }
->;
-export type CardioDetail =
-  | PricedSession<'power', { watts: number; efficiency: number }>
-  | PricedSession<
-      'distance',
-      {
-        distanceMeters: number;
-        speedMps: number;
-        climbMeters: number;
-        climbKnown: boolean;
-        levelCost: number;
-        climbCost: number;
-        weightKg: number;
-      }
-    >
-  | PricedSession<
-      'heartRate',
-      {
-        heartRate: number;
-        vo2Max: number | null;
-        grossPerMinute: number;
-        restingPerMinute: number;
-      }
-    >
-  | CardioMetDetail
-  | PricedSession<null>;
-
-interface TrainingInputs {
-  baseCaloriesPerHour: number;
-  massFactor: number;
-  effortMultiplier: number;
-  regionLabel: string | null;
-  regionMultiplier: number;
-}
-export type TrainingDetail =
-  | PricedSession<
-      'heartRate',
-      TrainingInputs & {
-        heartRate: number;
-        heartRatePercent: number;
-        heartRateModel: 'hrr' | 'max';
-      }
-    >
-  | PricedSession<'rpe', TrainingInputs & { rpe: number }>
-  | PricedSession<'intensity', TrainingInputs>
-  | PricedSession<null>;
+export type CardioDetail = PricedSession<CardioPricing>;
+export type CardioMetDetail = Extract<CardioDetail, { tier: 'met' }>;
+export type TrainingDetail = PricedSession<TrainingPricing>;
 
 interface BodyCategory {
   label: string;
@@ -258,34 +254,17 @@ const DEFAULT_CALCULATION_PROFILE = {
   height: 170,
   gender: 'male',
 };
-const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
-
-const normalizeSessionDateKey = (value: unknown): DateKey | null => {
-  if (value == null) {
-    return null;
-  }
-
-  const stringValue = typeof value === 'string' ? value : String(value);
-  const trimmed = stringValue.trim();
-  if (!DATE_KEY_REGEX.test(trimmed)) {
-    return null;
-  }
-
-  return trimmed as DateKey;
-};
-
 const getSessionsForDate = <S extends { date?: unknown }>(
   sessions: S[] | null | undefined,
   dateKey: unknown
 ): S[] => {
-  const normalizedDateKey =
-    normalizeSessionDateKey(dateKey) ?? getTodayDateKey();
+  const normalizedDateKey = normalizeDateKey(dateKey) ?? getTodayDateKey();
   if (!Array.isArray(sessions)) {
     return [];
   }
 
   return sessions.filter((session) => {
-    const sessionDate = normalizeSessionDateKey(session?.date);
+    const sessionDate = normalizeDateKey(session?.date);
     return sessionDate === normalizedDateKey;
   });
 };
@@ -755,20 +734,15 @@ export const resolveCardioPricing = (
   session: SessionDraft<CardioSession>,
   userData: UserDataInput,
   cardioTypes: CardioTypes
-): SessionPricing<CardioTier> => {
+): CardioPricing => {
   const seconds = getSessionActiveSeconds(session);
   if (seconds <= 0) {
     return { calories: 0, tier: null, inputs: {} };
   }
 
-  const price = (
-    tier: CardioTier | null,
-    calories: number,
-    inputs: Record<string, unknown>
-  ): SessionPricing<CardioTier> => ({
-    calories: Math.max(0, Math.round(calories)),
-    tier,
-    inputs,
+  const price = (pricing: CardioPricing): CardioPricing => ({
+    ...pricing,
+    calories: Math.max(0, Math.round(pricing.calories)),
   });
   const minutes = seconds / 60;
   const cardioType = cardioTypes?.[session.type ?? ''];
@@ -786,15 +760,20 @@ export const resolveCardioPricing = (
     watts > 0 &&
     watts <= MAX_PLAUSIBLE_POWER_WATTS
   ) {
-    return price('power', (watts * seconds) / (JOULES_PER_KCAL * efficiency), {
-      watts,
-      efficiency,
+    return price({
+      tier: 'power',
+      calories: (watts * seconds) / (JOULES_PER_KCAL * efficiency),
+      inputs: { watts, efficiency },
     });
   }
 
   const distance = resolveDistancePricing({ session, cardioType, weightKg });
   if (distance?.climbKnown) {
-    return price('distance', distance.calories, distance.inputs);
+    return price({
+      tier: 'distance',
+      calories: distance.calories,
+      inputs: distance.inputs,
+    });
   }
 
   const usesHeartRate = session.effortType === 'heartRate';
@@ -811,16 +790,19 @@ export const resolveCardioPricing = (
       vo2Max,
     });
     const restingPerMinute = calculateBMR(userData ?? {}) / MINUTES_PER_DAY;
-    return price('heartRate', (grossPerMinute - restingPerMinute) * minutes, {
-      heartRate,
-      vo2Max,
-      grossPerMinute,
-      restingPerMinute,
+    return price({
+      tier: 'heartRate',
+      calories: (grossPerMinute - restingPerMinute) * minutes,
+      inputs: { heartRate, vo2Max, grossPerMinute, restingPerMinute },
     });
   }
 
   if (distance && !cardioType?.hilly) {
-    return price('distance', distance.calories, distance.inputs);
+    return price({
+      tier: 'distance',
+      calories: distance.calories,
+      inputs: distance.inputs,
+    });
   }
 
   // A heart-rate session without a usable reading has no intensity to price:
@@ -829,13 +811,13 @@ export const resolveCardioPricing = (
     ? 0
     : Number(cardioType?.met?.[session.intensity ?? 'moderate']) || 0;
   if (met <= 0) {
-    return price(null, 0, {});
+    return { calories: 0, tier: null, inputs: {} };
   }
   const netMet = Math.max(0, met - 1);
-  return price('met', (netMet * weightKg * minutes) / 60, {
-    met,
-    netMet,
-    weightKg,
+  return price({
+    tier: 'met',
+    calories: (netMet * weightKg * minutes) / 60,
+    inputs: { met, netMet, weightKg },
   });
 };
 
@@ -889,7 +871,7 @@ export const resolveTrainingMassFactor = (userData: UserDataInput): number => {
 const resolveTrainingHeartRateEffort = (
   session: SessionDraft<TrainingSession>,
   userData: UserDataInput
-): TrainingEffort | null => {
+): TrainingHeartRateEffort | null => {
   const heartRate = normalizeHeartRate(session.averageHeartRate);
   const profile = resolveHeartRateProfile(userData, session.date);
   if (heartRate == null || profile.maxHr == null) {
@@ -917,41 +899,19 @@ export const resolveTrainingPricing = (
   session: SessionDraft<TrainingSession>,
   userData: UserDataInput,
   trainingTypes: TrainingTypes
-): SessionPricing<TrainingTier> => {
+): TrainingPricing => {
   const hours = getSessionActiveHours(session);
   if (hours <= 0) {
     return { calories: 0, tier: null, inputs: {} };
   }
 
-  let tier: TrainingTier;
-  let effort: TrainingEffort | null;
-  if (session.effortType === 'heartRate') {
-    tier = 'heartRate';
-    effort = resolveTrainingHeartRateEffort(session, userData);
-    if (!effort) {
-      return { calories: 0, tier: null, inputs: {} };
-    }
-  } else {
-    const rpe = normalizeRpe(session.rpe);
-    tier = rpe != null ? 'rpe' : 'intensity';
-    effort =
-      rpe != null
-        ? { multiplier: getRpeMultiplier(rpe), rpe }
-        : {
-            multiplier:
-              TRAINING_INTENSITY_MULTIPLIERS[session.intensity ?? 'moderate'] ??
-              TRAINING_INTENSITY_MULTIPLIERS.moderate,
-          };
-  }
-
-  const { multiplier: effortMultiplier, ...effortInputs } = effort;
   const region = getBodyRegion(session.bodyRegion);
   const baseCaloriesPerHour =
     Number(trainingTypes?.[session.type ?? '']?.caloriesPerHour) || 0;
   const massFactor = resolveTrainingMassFactor(userData);
   const regionMultiplier = region?.multiplier ?? 1;
 
-  return {
+  const priceEffort = (effortMultiplier: number) => ({
     calories: Math.round(
       baseCaloriesPerHour *
         massFactor *
@@ -959,15 +919,40 @@ export const resolveTrainingPricing = (
         regionMultiplier *
         hours
     ),
-    tier,
     inputs: {
-      ...effortInputs,
       baseCaloriesPerHour,
       massFactor,
       effortMultiplier,
       regionLabel: region?.label ?? null,
       regionMultiplier,
     },
+  });
+
+  if (session.effortType === 'heartRate') {
+    const effort = resolveTrainingHeartRateEffort(session, userData);
+    if (!effort) {
+      return { calories: 0, tier: null, inputs: {} };
+    }
+    const { multiplier, ...effortInputs } = effort;
+    const { calories, inputs } = priceEffort(multiplier);
+    return {
+      calories,
+      tier: 'heartRate',
+      inputs: { ...effortInputs, ...inputs },
+    };
+  }
+
+  const rpe = normalizeRpe(session.rpe);
+  if (rpe != null) {
+    const { calories, inputs } = priceEffort(getRpeMultiplier(rpe));
+    return { calories, tier: 'rpe', inputs: { rpe, ...inputs } };
+  }
+  return {
+    tier: 'intensity',
+    ...priceEffort(
+      TRAINING_INTENSITY_MULTIPLIERS[session.intensity ?? 'moderate'] ??
+        TRAINING_INTENSITY_MULTIPLIERS.moderate
+    ),
   };
 };
 
@@ -1025,7 +1010,23 @@ const resolveStepDetailsForBreakdown = ({
  * that produced its calories, so the explanation can never disagree with
  * `cardioBurn` / `trainingBurn`.
  */
-const resolveSessionDetails = <S extends Session>({
+const describeSession = (
+  session: Session,
+  types: Record<string, { label: string }> | null | undefined,
+  fallbackLabel: string
+) => ({
+  typeKey: session.type,
+  typeLabel: types?.[session.type]?.label ?? session.type ?? fallbackLabel,
+  effortType: session.effortType ?? 'intensity',
+  intensityKey: session.intensity ?? 'moderate',
+  heartRateSource: session.heartRateSource ?? null,
+  durationMinutes: getSessionActiveMinutes(session),
+});
+
+const resolveSessionDetails = <
+  S extends Session,
+  Pricing extends SessionPricing,
+>({
   sessions,
   types,
   fallbackLabel,
@@ -1034,24 +1035,19 @@ const resolveSessionDetails = <S extends Session>({
   sessions: S[];
   types: Record<string, { label: string }> | null | undefined;
   fallbackLabel: string;
-  resolvePricing: (session: S) => SessionPricing<string>;
+  resolvePricing: (session: S) => Pricing;
 }) =>
   sessions
     .filter((session) => getSessionActiveSeconds(session) > 0)
     .map((session) => {
       const { calories, tier, inputs } = resolvePricing(session);
+      // TypeScript cannot follow a spread from `tier` to its own inputs.
       return {
-        typeKey: session.type,
-        typeLabel:
-          types?.[session.type]?.label ?? session.type ?? fallbackLabel,
-        effortType: session.effortType ?? 'intensity',
-        intensityKey: session.intensity ?? 'moderate',
-        heartRateSource: session.heartRateSource ?? null,
-        durationMinutes: getSessionActiveMinutes(session),
+        ...describeSession(session, types, fallbackLabel),
         calories,
         tier,
         ...inputs,
-      };
+      } as PricedSession<Pricing>;
     });
 
 const resolveEpocDetails = ({
@@ -1169,7 +1165,7 @@ export const calculateCalorieBreakdown = ({
   };
 
   const bmrDetails = resolveBmrDetails(normalizedUserData);
-  const resolvedDateKey = normalizeSessionDateKey(dateKey) ?? getTodayDateKey();
+  const resolvedDateKey = normalizeDateKey(dateKey) ?? getTodayDateKey();
   const trainingSessions = getSessionsForDate(
     normalizedUserData?.trainingSessions,
     resolvedDateKey
@@ -1312,8 +1308,6 @@ export const calculateCalorieBreakdown = ({
   const adaptiveThermogenesis = computeAdaptiveThermogenesis({
     mode: adaptiveThermogenesisMode,
     selectedGoal: normalizedUserData?.selectedGoal,
-    goalDurationDays: (normalizedUserData as { goalDurationDays?: unknown })
-      ?.goalDurationDays,
     goalChangedAt: normalizedUserData?.goalChangedAt,
     dateKey: resolvedDateKey,
     dailySnapshots: normalizedUserData?.dailySnapshots,
@@ -1372,9 +1366,9 @@ export const calculateCalorieBreakdown = ({
     trainingDuration,
     trainingCaloriesPerHour,
     trainingTypeLabel,
-    trainingDetails: trainingDetails as TrainingDetail[],
+    trainingDetails,
     cardioBurn,
-    cardioDetails: cardioDetails as CardioDetail[],
+    cardioDetails,
     epocEnabled,
     epocCalories,
     trainingEpoc,
@@ -1399,16 +1393,16 @@ export const resolveGoalCalorieDelta = (
   if (deltaOverride != null) {
     const numericOverride = Number(deltaOverride);
     if (!Number.isFinite(numericOverride)) {
-      return 0 as SurplusKcal;
+      return toSurplusKcal(0);
     }
 
-    return Math.round(numericOverride) as SurplusKcal;
+    return toSurplusKcal(Math.round(numericOverride));
   }
 
   const normalizedGoal = String(goal ?? '').trim();
   return isGoalKey(normalizedGoal)
     ? GOAL_DEFINITIONS[normalizedGoal].calorieDelta
-    : (0 as SurplusKcal);
+    : toSurplusKcal(0);
 };
 
 export const calculateGoalCalories = (

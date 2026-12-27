@@ -9,11 +9,12 @@ import {
   getSessionActiveSeconds,
   getSessionElapsedSeconds,
 } from '../sessions/sessionTiming.ts';
+import { isRecord } from '../data/typedObject.ts';
+import { normalizeDateKey } from '../data/dateKeys.ts';
 import type { DateKey, EntityId, Untrusted } from '../../types/primitives.ts';
 import type { AnySessionFields } from '../../types/sessions.ts';
 
 type SessionInput = Untrusted<AnySessionFields>;
-type FieldMap = Record<string, unknown> | null | undefined;
 
 interface CarryoverInput {
   anchorMs: unknown;
@@ -47,6 +48,12 @@ interface CarryoverQuery<Session> {
 }
 
 const MS_PER_MINUTE = 60 * 1000;
+
+const readField = (session: unknown, field: string): unknown =>
+  isRecord(session) ? session[field] : undefined;
+
+const isEntityId = (value: unknown): value is EntityId =>
+  typeof value === 'string' || typeof value === 'number';
 
 const normalizeEpochMs = (value: unknown): number | null => {
   const numeric = Number(value);
@@ -88,12 +95,11 @@ const resolveSessionWindowFromSession = (session: SessionInput) => {
     startedAt,
     endedAt,
     dateKey:
-      (session?.date as DateKey | undefined) ??
-      getDateKeyFromEpochMs(startedAt),
+      normalizeDateKey(session?.date) ?? getDateKeyFromEpochMs(startedAt),
   };
 };
 
-const getDateBoundsFromDateKey = (dateKey: DateKey) => {
+const getDateBoundsFromDateKey = (dateKey: string) => {
   const dayStart = getEpochMsFromDateAndTime({ dateKey, timeOfDay: '00:00' });
   if (!Number.isFinite(dayStart)) {
     return null;
@@ -212,7 +218,7 @@ export const getCarryoverForDateFromSessions = <Session extends SessionInput>({
   //    MAX_EPOC_CARRYOVER_WINDOW_MINUTES), and
   //  - a session-provided carryoverMinutesField value (legacy/stored), which
   //    is taken verbatim — so it widens the per-session bound when present.
-  const targetBounds = getDateBoundsFromDateKey(targetDateKey as DateKey);
+  const targetBounds = getDateBoundsFromDateKey(targetDateKey);
 
   list.forEach((session) => {
     const window = resolveSessionWindowFromSession(session);
@@ -226,7 +232,7 @@ export const getCarryoverForDateFromSessions = <Session extends SessionInput>({
       }
 
       const sessionOwnMinutes = Number(
-        (session as FieldMap)?.[carryoverMinutesField]
+        readField(session, carryoverMinutesField)
       );
       const reachMinutes =
         Number.isFinite(sessionOwnMinutes) && sessionOwnMinutes > 0
@@ -245,10 +251,10 @@ export const getCarryoverForDateFromSessions = <Session extends SessionInput>({
       typeof resolveCarryover === 'function' ? resolveCarryover(session) : null;
     const carryoverMinutes = Number(
       resolvedCarryover?.windowMinutes ??
-        (session as FieldMap)?.[carryoverMinutesField]
+        readField(session, carryoverMinutesField)
     );
     const totalCalories = Number(
-      resolvedCarryover?.totalCalories ?? (session as FieldMap)?.[caloriesField]
+      resolvedCarryover?.totalCalories ?? readField(session, caloriesField)
     );
 
     const sessionAllocations = allocateCarryoverByDate({
@@ -267,8 +273,8 @@ export const getCarryoverForDateFromSessions = <Session extends SessionInput>({
 
     allocations.push({
       ...dateAllocation,
-      sessionId: (session?.id as EntityId | undefined) ?? null,
-      sessionType: (session?.type as string | undefined) ?? null,
+      sessionId: isEntityId(session?.id) ? session.id : null,
+      sessionType: typeof session?.type === 'string' ? session.type : null,
       sourceDate: window.dateKey ?? null,
       carryoverWindowMinutes: carryoverMinutes,
       sourceCalories: totalCalories,

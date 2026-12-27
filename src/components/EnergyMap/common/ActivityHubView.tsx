@@ -15,7 +15,10 @@ import {
   resolveHeartRateZones,
 } from '../../../utils/calculations/heartRate.ts';
 import { formatPanelDate } from '../../../utils/visuals/trackerHelpers.tsx';
-import { getTodayDateKey } from '../../../utils/data/dateKeys.ts';
+import {
+  getTodayDateKey,
+  normalizeDateKey,
+} from '../../../utils/data/dateKeys.ts';
 import { HeartRateSourceGlyph } from './HeartRateBadges.tsx';
 import type { LucideIcon } from 'lucide-react';
 import type { UnitFormatter } from '../../../utils/units/unitFormatter.ts';
@@ -76,12 +79,6 @@ interface ActivityHubViewProps {
 }
 
 const INITIAL_HISTORY_DAYS = 7;
-
-const toDateKey = (value: unknown) => {
-  if (value == null) return null;
-  const normalized = String(value).trim();
-  return /^\d{4}-\d{2}-\d{2}$/.test(normalized) ? normalized : null;
-};
 
 const SessionRow = memo(function SessionRow({
   item,
@@ -224,7 +221,7 @@ export const ActivityHubView = memo(function ActivityHubView({
 
     if (usesLazyResolution) {
       for (const session of sessions) {
-        const dateKey = toDateKey(session?.date);
+        const dateKey = normalizeDateKey(session?.date);
         if (dateKey === todayDateKey) {
           today.push(session);
         } else if (dateKey) {
@@ -238,7 +235,7 @@ export const ActivityHubView = memo(function ActivityHubView({
       }
     } else if (Array.isArray(items)) {
       for (const item of items) {
-        const dateKey = toDateKey(item.session?.date);
+        const dateKey = normalizeDateKey(item.session?.date);
         if (dateKey === todayDateKey) {
           today.push(item);
         } else if (dateKey) {

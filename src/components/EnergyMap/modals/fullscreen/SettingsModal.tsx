@@ -93,10 +93,7 @@ import {
 } from '../../../../utils/calculations/steps.ts';
 import { ModalShell } from '../../common/ModalShell.tsx';
 import { FullscreenBackButton } from '../../common/FullscreenHeaderButtons.tsx';
-import {
-  formatDateLabel,
-  normalizeDateKey,
-} from '../../../../utils/measurements/weight.ts';
+import { formatDateLabel } from '../../../../utils/measurements/weight.ts';
 import { formatBodyFat } from '../../../../utils/measurements/bodyFat.ts';
 import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
@@ -104,7 +101,10 @@ import {
   sanitizeAge,
   sanitizeHeight,
 } from '../../../../utils/measurements/profile.ts';
-import { getTodayDateKey } from '../../../../utils/data/dateKeys.ts';
+import {
+  getTodayDateKey,
+  normalizeDateKey,
+} from '../../../../utils/data/dateKeys.ts';
 import {
   DENSITY_OPTIONS,
   FONT_SCALE_OPTIONS,

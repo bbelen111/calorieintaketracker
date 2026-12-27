@@ -59,7 +59,7 @@ import {
   saveHistoryToDexie,
   saveHistoryDocumentsToDexie,
 } from './historyDatabase.ts';
-import { normalizeDateKey, sortWeightEntries } from '../measurements/weight.ts';
+import { sortWeightEntries } from '../measurements/weight.ts';
 import { clampBodyFat, sortBodyFatEntries } from '../measurements/bodyFat.ts';
 import {
   normalizeHeartRateEntry,
@@ -115,13 +115,10 @@ import {
   DEFAULT_CUSTOM_TDEE_MODIFIER_PERCENT,
 } from '../calculations/customTdeeModifier.ts';
 import { normalizeDismissedGoalNudge } from '../calculations/goalPlanCard.ts';
-import type {
-  DayMeals,
-  FoodEntry,
-  FoodItem,
-  MicroValues,
-  NutritionData,
-} from '../../types/food.ts';
+import { normalizeDateKey } from './dateKeys.ts';
+import { toDeficitKcal, toSurplusKcal } from '../calculations/energySign.ts';
+import { isRecord, keysOf, entriesOf, recordOf } from './typedObject.ts';
+import type { DayMeals, FoodItem, NutritionData } from '../../types/food.ts';
 import type {
   BodyFatEntry,
   HeartRateEntry,
@@ -137,9 +134,7 @@ import type {
 import type {
   DateKey,
   DayType,
-  DeficitKcal,
   EntityId,
-  SurplusKcal,
   Untrusted,
 } from '../../types/primitives.ts';
 import type {
@@ -174,26 +169,27 @@ export type StoredUserData = Partial<UserData> & {
 /** Keeps the list order of records that are stored one per document. */
 type Ordered<T> = T & { __order?: number };
 
-/** Per history field: what one shard is in memory, and in its document. */
+/** Per history field: one shard in memory, in its document, and its key. */
 interface ShardTypes {
-  nutritionData: [DayMeals, DayMeals];
-  weightEntries: [WeightEntry, WeightEntry];
-  bodyFatEntries: [BodyFatEntry, BodyFatEntry];
-  stepEntries: [StepEntry, StepEntry];
-  cardioSessions: [CardioSession, Ordered<CardioSession>];
-  trainingSessions: [TrainingSession, Ordered<TrainingSession>];
-  cachedFoods: [FoodItem, Ordered<{ entry: FoodItem }>];
+  nutritionData: [DayMeals, DayMeals, string];
+  weightEntries: [WeightEntry, WeightEntry, DateKey];
+  bodyFatEntries: [BodyFatEntry, BodyFatEntry, DateKey];
+  stepEntries: [StepEntry, StepEntry, DateKey];
+  cardioSessions: [CardioSession, Ordered<CardioSession>, string];
+  trainingSessions: [TrainingSession, Ordered<TrainingSession>, string];
+  cachedFoods: [FoodItem, Ordered<{ entry: FoodItem }>, string];
   phaseLogV2: [
     PhaseLogV2 | Phase | PhaseLog,
     Partial<PhaseLogV2> | Phase | PhaseLog,
+    string,
   ];
-  dailySnapshots: [DailySnapshot, DailySnapshot];
-  dailyNeatOverrides: [DailyNeatOverride, DailyNeatOverride];
-  heartRateEntries: [HeartRateEntry, HeartRateEntry | null];
+  dailySnapshots: [DailySnapshot, DailySnapshot, DateKey];
+  dailyNeatOverrides: [DailyNeatOverride, DailyNeatOverride, DateKey];
+  heartRateEntries: [HeartRateEntry, HeartRateEntry | null, DateKey];
 }
 
-interface ShardEntry<Source> {
-  key: string;
+interface ShardEntry<Source, Key extends string = string> {
+  key: Key;
   source: Source;
   sourceRef: unknown;
   order: number;
@@ -204,11 +200,11 @@ interface ShardDocument<Payload> {
   payload: Payload;
 }
 
-interface ShardConfig<Field, Source, Payload> {
+interface ShardConfig<Field, Source, Payload, Key extends string = string> {
   prefix: string;
   needsStructuralCompare?: boolean;
-  shardEntries(value: Field | null | undefined): ShardEntry<Source>[];
-  toPayload(entry: ShardEntry<Source>): Payload;
+  shardEntries(value: Field | null | undefined): ShardEntry<Source, Key>[];
+  toPayload(entry: ShardEntry<Source, Key>): Payload;
   fromDocuments(documents: ShardDocument<Payload>[]): Field;
 }
 type AnyShardConfig = ShardConfig<unknown, unknown, unknown>;
@@ -301,7 +297,8 @@ const SHARDED_HISTORY_FIELD_CONFIG: {
   [Field in keyof HistoryData]: ShardConfig<
     HistoryData[Field],
     ShardTypes[Field][0],
-    ShardTypes[Field][1]
+    ShardTypes[Field][1],
+    ShardTypes[Field][2]
   >;
 } = {
   nutritionData: {
@@ -326,6 +323,7 @@ const SHARDED_HISTORY_FIELD_CONFIG: {
       const next: NutritionData = {};
       documents.forEach(({ key, payload }) => {
         if (!key) return;
+        // Kept as stored: a day under an odd key must not be lost on load.
         next[key as DateKey] =
           payload && typeof payload === 'object' ? payload : {};
       });
@@ -352,7 +350,7 @@ const SHARDED_HISTORY_FIELD_CONFIG: {
         .filter(Boolean);
     },
     toPayload: ({ key, source }) => ({
-      date: key as DateKey,
+      date: key,
       weight: Number(source?.weight),
     }),
     fromDocuments: (documents) =>
@@ -382,8 +380,8 @@ const SHARDED_HISTORY_FIELD_CONFIG: {
         .filter(Boolean);
     },
     toPayload: ({ key, source }) => ({
-      date: key as DateKey,
-      bodyFat: clampBodyFat(source?.bodyFat) as number,
+      date: key,
+      bodyFat: clampBodyFat(source.bodyFat) ?? source.bodyFat,
     }),
     fromDocuments: (documents) =>
       documents
@@ -413,8 +411,7 @@ const SHARDED_HISTORY_FIELD_CONFIG: {
         })
         .filter(Boolean);
     },
-    toPayload: ({ key, source }) =>
-      buildStepEntryRecord(key as DateKey, source),
+    toPayload: ({ key, source }) => buildStepEntryRecord(key, source),
     fromDocuments: (documents) =>
       documents
         .map(({ payload }) => {
@@ -574,46 +571,48 @@ const SHARDED_HISTORY_FIELD_CONFIG: {
 
       return entries;
     },
-    toPayload: ({ key, source }) =>
-      key === 'meta'
+    toPayload: ({ source }) =>
+      'phaseOrder' in source
         ? {
-            version: (source as PhaseLogV2).version,
-            phaseOrder: (source as PhaseLogV2).phaseOrder,
-            activePhaseId: (source as PhaseLogV2).activePhaseId,
+            version: source.version,
+            phaseOrder: source.phaseOrder,
+            activePhaseId: source.activePhaseId,
           }
         : source,
     fromDocuments: (documents) => {
       const phasesById: PhaseLogV2['phasesById'] = {};
       const logsById: PhaseLogV2['logsById'] = {};
-      let meta = null as Partial<PhaseLogV2> | null;
+      let meta: Partial<PhaseLogV2> | null = null;
 
-      documents.forEach(({ key, payload }) => {
+      // The key says which record a payload is; `normalizePhaseLogV2State`
+      // checks what is in it.
+      for (const { key, payload } of documents) {
         if (key === 'meta') {
           meta = payload as Partial<PhaseLogV2>;
-          return;
+          continue;
         }
 
         if (typeof key !== 'string') {
-          return;
+          continue;
         }
 
         if (key.startsWith('phase:')) {
           const phaseId = key.slice('phase:'.length);
           if (!phaseId) {
-            return;
+            continue;
           }
           phasesById[phaseId] = payload as Phase;
-          return;
+          continue;
         }
 
         if (key.startsWith('log:')) {
           const logId = key.slice('log:'.length);
           if (!logId) {
-            return;
+            continue;
           }
           logsById[logId] = payload as PhaseLog;
         }
-      });
+      }
 
       const fallbackPhaseOrder = Object.keys(phasesById);
       const phaseOrder = Array.isArray(meta?.phaseOrder)
@@ -660,7 +659,7 @@ const SHARDED_HISTORY_FIELD_CONFIG: {
         })
         .filter(Boolean);
     },
-    toPayload: ({ key, source }) => ({ ...source, date: key as DateKey }),
+    toPayload: ({ key, source }) => ({ ...source, date: key }),
     fromDocuments: (documents) => {
       const next: DailySnapshots = {};
 
@@ -747,20 +746,26 @@ const SHARDED_HISTORY_FIELD_CONFIG: {
         .filter(Boolean);
     },
     toPayload: ({ key, source }) =>
-      normalizeHeartRateEntry({ ...source, date: key as DateKey }),
+      normalizeHeartRateEntry({ ...source, date: key }),
     fromDocuments: (documents) =>
       sortHeartRateEntries(documents.map(({ payload }) => payload)),
   },
 };
 
-const SHARDED_HISTORY_FIELDS = Object.keys(
-  SHARDED_HISTORY_FIELD_CONFIG
-) as (keyof HistoryData)[];
+const SHARDED_HISTORY_FIELDS = keysOf(SHARDED_HISTORY_FIELD_CONFIG);
+
+const getShardConfig = (fieldName: string): AnyShardConfig | null =>
+  Object.hasOwn(SHARDED_HISTORY_FIELD_CONFIG, fieldName)
+    ? SHARDED_HISTORY_FIELD_CONFIG[fieldName]
+    : null;
 
 const ACTIVITY_DAY_TYPES: DayType[] = ['training', 'rest'];
 const MIN_EPOC_CARRYOVER_HOURS = 1;
 const MAX_EPOC_CARRYOVER_HOURS = 24;
-const ADAPTIVE_THERMOGENESIS_SMOOTHING_METHODS = new Set(['ema', 'sma']);
+const ADAPTIVE_THERMOGENESIS_SMOOTHING_METHODS = new Set<SmoothingMethod>([
+  'ema',
+  'sma',
+]);
 const MIN_ADAPTIVE_SMOOTHING_WINDOW_DAYS = 3;
 const MAX_ADAPTIVE_SMOOTHING_WINDOW_DAYS = 14;
 const FOOD_SEARCH_DEFAULT_ENTRIES = new Set([
@@ -892,29 +897,32 @@ const normalizeTrainingTypeCatalog = (
   const source =
     raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
 
-  return Object.entries(source).reduce((acc, [typeKey, value]) => {
-    if (!value || typeof value !== 'object') {
+  return Object.entries(source).reduce<TrainingTypeCatalog>(
+    (acc, [typeKey, value]) => {
+      if (!value || typeof value !== 'object') {
+        return acc;
+      }
+
+      const normalizedTypeKey = normalizeTrainingTypeKey(typeKey);
+      if (!normalizedTypeKey) {
+        return acc;
+      }
+
+      const numericCalories = Number(value.caloriesPerHour);
+      acc[normalizedTypeKey] = {
+        label:
+          typeof value.label === 'string' && value.label.trim().length > 0
+            ? value.label.trim()
+            : normalizedTypeKey,
+        caloriesPerHour: Number.isFinite(numericCalories)
+          ? Math.max(0, numericCalories)
+          : 0,
+      };
+
       return acc;
-    }
-
-    const normalizedTypeKey = normalizeTrainingTypeKey(typeKey);
-    if (!normalizedTypeKey) {
-      return acc;
-    }
-
-    const numericCalories = Number(value.caloriesPerHour);
-    acc[normalizedTypeKey] = {
-      label:
-        typeof value.label === 'string' && value.label.trim().length > 0
-          ? value.label.trim()
-          : normalizedTypeKey,
-      caloriesPerHour: Number.isFinite(numericCalories)
-        ? Math.max(0, numericCalories)
-        : 0,
-    };
-
-    return acc;
-  }, {} as TrainingTypeCatalog);
+    },
+    {}
+  );
 };
 
 const resolveSelectedTrainingType = ({
@@ -1017,9 +1025,7 @@ export const reconstructHistoryFromDexieDocuments = (
       return;
     }
 
-    historyData[fieldName] = (
-      SHARDED_HISTORY_FIELD_CONFIG[fieldName] as AnyShardConfig
-    ).fromDocuments(bucket);
+    historyData[fieldName] = getShardConfig(fieldName)?.fromDocuments(bucket);
   });
 
   return {
@@ -1143,8 +1149,7 @@ const saveHistoryToDexieWithSharding = async (
   const nextShardIdentityByField = new Map<string, ShardIdentityMap>();
 
   Object.entries(changedHistoryData).forEach(([fieldName, fieldValue]) => {
-    const config: AnyShardConfig | undefined =
-      SHARDED_HISTORY_FIELD_CONFIG[fieldName as keyof HistoryData];
+    const config = getShardConfig(fieldName);
     if (!config) {
       standardHistoryUpdates[fieldName] = fieldValue;
       return;
@@ -1210,11 +1215,12 @@ const getFoodCacheIdentity = (
 
   const candidateKeys = [entry.id, entry.foodId, entry.food_id, entry.barcode];
   const primary = candidateKeys.find(
-    (value) => typeof value === 'string' && value.trim().length > 0
+    (value): value is string =>
+      typeof value === 'string' && value.trim().length > 0
   );
 
   if (primary) {
-    return (primary as string).trim().toLowerCase();
+    return primary.trim().toLowerCase();
   }
 
   const name =
@@ -1369,19 +1375,16 @@ export const primePersistenceBaseline = (
   // (previously the profile always wrote once on the first save, because the
   // old stringify-compare had no primed baseline).
   if (userData && typeof userData === 'object') {
-    Object.keys(userData).forEach((key) => {
+    Object.entries(userData).forEach(([key, value]) => {
       if (!HISTORY_FIELDS.includes(key)) {
-        lastSavedProfileFieldRefByField.set(
-          key,
-          userData[key as keyof UserData]
-        );
+        lastSavedProfileFieldRefByField.set(key, value);
       }
     });
   }
 
-  Object.entries(SHARDED_HISTORY_FIELD_CONFIG).forEach(
-    ([fieldName, config]: [string, AnyShardConfig]) => {
-      const fieldValue = userData?.[fieldName as keyof HistoryData];
+  entriesOf(SHARDED_HISTORY_FIELD_CONFIG).forEach(
+    ([fieldName, config]: [keyof HistoryData, AnyShardConfig]) => {
+      const fieldValue = userData?.[fieldName];
       lastSavedHistoryRefByField.set(fieldName, fieldValue);
 
       const identityMap: ShardIdentityMap = new Map();
@@ -1406,8 +1409,7 @@ export const diffShardedHistoryField = (
   previousFieldValue: unknown,
   nextFieldValue: unknown
 ): ShardDiff => {
-  const config: AnyShardConfig | undefined =
-    SHARDED_HISTORY_FIELD_CONFIG[fieldName as keyof HistoryData];
+  const config = getShardConfig(fieldName);
   if (!config) {
     return { documents: [], deletes: [] };
   }
@@ -1551,11 +1553,11 @@ export const saveEnergyMapData = async (data: UserData): Promise<boolean> => {
     const historyData: Record<string, unknown> = {};
 
     // Split data into profile (settings) and history (heavy logs)
-    Object.keys(data).forEach((key) => {
+    Object.entries(data).forEach(([key, value]) => {
       if (HISTORY_FIELDS.includes(key)) {
-        historyData[key] = data[key as keyof UserData];
+        historyData[key] = value;
       } else {
-        profileData[key] = data[key as keyof UserData];
+        profileData[key] = value;
       }
     });
 
@@ -1894,29 +1896,26 @@ function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
 
     const normalized: NutritionData = {};
 
-    for (const [date, meals] of Object.entries(raw)) {
-      normalized[date as DateKey] = {};
-      if (!meals || typeof meals !== 'object') continue;
+    for (const [date, meals] of entriesOf(raw)) {
+      if (!meals || typeof meals !== 'object') {
+        normalized[date] = {};
+        continue;
+      }
 
+      const day: DayMeals = {};
       for (const [mealType, entries] of Object.entries(meals)) {
-        normalized[date as DateKey][mealType] = Array.isArray(entries)
-          ? entries.map((entry) => {
+        day[mealType] = Array.isArray(entries)
+          ? entries
+              .filter((entry) => isRecord(entry))
               // Ensure a grams key exists so consumers can rely on the shape.
-              if (!entry || typeof entry !== 'object') {
-                return { ...(entry as FoodEntry), grams: null };
-              }
-              if (!('grams' in entry)) {
-                return { ...(entry as FoodEntry), grams: null };
-              }
-              return entry;
-            })
+              .map((entry) =>
+                entry.grams === undefined ? { ...entry, grams: null } : entry
+              )
           : [];
       }
 
       // Older builds could log several entries under one id.
-      normalized[date as DateKey] = repairDayEntryIds(
-        normalized[date as DateKey]
-      );
+      normalized[date] = repairDayEntryIds(day);
     }
 
     return normalized;
@@ -1929,77 +1928,79 @@ function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
       return defaults.dailySnapshots;
     }
 
-    return Object.entries(raw).reduce((acc, [dateKey, snapshot]) => {
-      const normalizedDateKey = normalizeDateKey(dateKey);
-      if (!normalizedDateKey || !snapshot || typeof snapshot !== 'object') {
-        return acc;
-      }
+    return Object.entries(raw).reduce<DailySnapshots>(
+      (acc, [dateKey, snapshot]) => {
+        const normalizedDateKey = normalizeDateKey(dateKey);
+        if (!normalizedDateKey || !snapshot || typeof snapshot !== 'object') {
+          return acc;
+        }
 
-      // Legacy snapshots predate the micro-nutrient fields; default them so
-      // consumers can always read `micros` / `microsCoverage` directly.
-      const micros = {} as MicroValues;
-      const microsCoverage = {} as DailySnapshot['microsCoverage'];
-      NUTRIENT_KEYS.forEach((key) => {
-        const value = snapshot?.micros?.[key] as unknown;
-        micros[key] =
-          value == null || value === ''
+        // Legacy snapshots predate the micro-nutrient fields; default them so
+        // consumers can always read `micros` / `microsCoverage` directly.
+        const micros = recordOf(NUTRIENT_KEYS, (key) => {
+          const value: unknown = snapshot.micros?.[key];
+          return value == null || value === ''
             ? null
             : normalizeNutrientValue(value, key);
-        microsCoverage[key] = Boolean(snapshot?.microsCoverage?.[key]);
-      });
+        });
+        const microsCoverage = recordOf(NUTRIENT_KEYS, (key) =>
+          Boolean(snapshot.microsCoverage?.[key])
+        );
 
-      // `goalTarget` (kcal, positive = deficit) is a finite number or null;
-      // legacy snapshots predate it and read as null (readers then fall back
-      // to the nominal delta of their goal).
-      const rawGoalTarget = snapshot.goalTarget as unknown;
-      const goalTarget =
-        rawGoalTarget !== null &&
-        rawGoalTarget !== undefined &&
-        rawGoalTarget !== '' &&
-        Number.isFinite(Number(rawGoalTarget))
-          ? (Math.round(Number(rawGoalTarget)) as DeficitKcal)
-          : null;
+        // `goalTarget` (kcal, positive = deficit) is a finite number or null;
+        // legacy snapshots predate it and read as null (readers then fall back
+        // to the nominal delta of their goal).
+        const rawGoalTarget: unknown = snapshot.goalTarget;
+        const goalTarget =
+          rawGoalTarget !== null &&
+          rawGoalTarget !== undefined &&
+          rawGoalTarget !== '' &&
+          Number.isFinite(Number(rawGoalTarget))
+            ? toDeficitKcal(Math.round(Number(rawGoalTarget)))
+            : null;
 
-      const stepSource =
-        snapshot.stepSource === STEP_SOURCES.CALORIE_TARGET
-          ? STEP_SOURCES.CALORIE_TARGET
-          : STEP_SOURCES.TRACKED;
-      const rawStepSourceLabel =
-        typeof snapshot.stepSourceLabel === 'string'
-          ? snapshot.stepSourceLabel.trim()
-          : '';
-      const stepSourceLabel =
-        stepSource === STEP_SOURCES.CALORIE_TARGET && rawStepSourceLabel
-          ? rawStepSourceLabel
-          : null;
+        const stepSource =
+          snapshot.stepSource === STEP_SOURCES.CALORIE_TARGET
+            ? STEP_SOURCES.CALORIE_TARGET
+            : STEP_SOURCES.TRACKED;
+        const rawStepSourceLabel =
+          typeof snapshot.stepSourceLabel === 'string'
+            ? snapshot.stepSourceLabel.trim()
+            : '';
+        const stepSourceLabel =
+          stepSource === STEP_SOURCES.CALORIE_TARGET && rawStepSourceLabel
+            ? rawStepSourceLabel
+            : null;
 
-      const customTdeeModifierPercent = clampCustomTdeeModifierPercent(
-        snapshot.customTdeeModifierPercent,
-        0
-      );
-      const rawCustomTdeeModifierCalories =
-        snapshot.customTdeeModifierCalories as unknown;
-      const customTdeeModifierCalories =
-        rawCustomTdeeModifierCalories !== null &&
-        rawCustomTdeeModifierCalories !== undefined &&
-        rawCustomTdeeModifierCalories !== '' &&
-        Number.isFinite(Number(rawCustomTdeeModifierCalories))
-          ? Math.round(Number(rawCustomTdeeModifierCalories))
-          : 0;
+        const customTdeeModifierPercent = clampCustomTdeeModifierPercent(
+          snapshot.customTdeeModifierPercent,
+          0
+        );
+        const rawCustomTdeeModifierCalories: unknown =
+          snapshot.customTdeeModifierCalories;
+        const customTdeeModifierCalories =
+          rawCustomTdeeModifierCalories !== null &&
+          rawCustomTdeeModifierCalories !== undefined &&
+          rawCustomTdeeModifierCalories !== '' &&
+          Number.isFinite(Number(rawCustomTdeeModifierCalories))
+            ? Math.round(Number(rawCustomTdeeModifierCalories))
+            : 0;
 
-      acc[normalizedDateKey] = {
-        ...snapshot,
-        date: normalizedDateKey,
-        goalTarget,
-        stepSource,
-        stepSourceLabel,
-        customTdeeModifierPercent,
-        customTdeeModifierCalories,
-        micros,
-        microsCoverage,
-      };
-      return acc;
-    }, {} as DailySnapshots);
+        acc[normalizedDateKey] = {
+          ...snapshot,
+          date: normalizedDateKey,
+          goalTarget,
+          stepSource,
+          stepSourceLabel,
+          customTdeeModifierPercent,
+          customTdeeModifierCalories,
+          micros,
+          microsCoverage,
+        };
+        return acc;
+      },
+      {}
+    );
   };
 
   const normalizeDailyNeatOverrides = (
@@ -2009,7 +2010,7 @@ function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
       return {};
     }
 
-    return Object.entries(raw).reduce(
+    return Object.entries(raw).reduce<UserData['dailyNeatOverrides']>(
       (acc, [dateKey, override]) => {
         const normalizedDateKey = normalizeDateKey(dateKey);
         if (
@@ -2036,7 +2037,7 @@ function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
         };
         return acc;
       },
-      {} as UserData['dailyNeatOverrides']
+      {}
     );
   };
 
@@ -2102,9 +2103,7 @@ function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
     phaseGoalCalorieDelta: Number.isFinite(
       Number(normalizedInput.phaseGoalCalorieDelta)
     )
-      ? (Math.round(
-          Number(normalizedInput.phaseGoalCalorieDelta)
-        ) as SurplusKcal)
+      ? toSurplusKcal(Math.round(Number(normalizedInput.phaseGoalCalorieDelta)))
       : null,
     phaseGoalCalorieDeltaSourcePhaseId: ((): EntityId | null => {
       const rawValue = normalizedInput.phaseGoalCalorieDeltaSourcePhaseId;
@@ -2158,7 +2157,7 @@ function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
           effortType: session?.effortType ?? 'intensity',
           stepOverlapEnabled: isStepBasedCardioType(
             session?.type,
-            resolvedCardioTypes?.[session?.type as string]
+            resolvedCardioTypes?.[session?.type ?? '']
           )
             ? Boolean(session?.stepOverlapEnabled ?? true)
             : false,
@@ -2237,7 +2236,7 @@ function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
         .toLowerCase();
 
       return ADAPTIVE_THERMOGENESIS_SMOOTHING_METHODS.has(normalized)
-        ? (normalized as SmoothingMethod)
+        ? normalized
         : defaults.adaptiveThermogenesisSmoothingMethod;
     })(),
     adaptiveThermogenesisSmoothingWindowDays: (() => {
@@ -2329,7 +2328,7 @@ function buildStepEntryRecord(
   const entry: StepEntry = {
     date: dateKey,
     steps: Math.round(Number(source?.steps)),
-    source: (source?.source as string | undefined) ?? 'manual',
+    source: typeof source?.source === 'string' ? source.source : 'manual',
   };
   const distanceMeters = normalizeSyncedDistanceMeters(source?.distanceMeters);
   if (distanceMeters != null) {

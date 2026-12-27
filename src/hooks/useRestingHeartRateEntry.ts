@@ -3,8 +3,7 @@ import {
   DEFAULT_RESTING_HEART_RATE_BPM,
   normalizeRestingHeartRate,
 } from '../constants/health/heartRate.ts';
-import { getTodayDateKey } from '../utils/data/dateKeys.ts';
-import { normalizeDateKey } from '../utils/measurements/weight.ts';
+import { getTodayDateKey, normalizeDateKey } from '../utils/data/dateKeys.ts';
 import type { HeartRateEntry } from '../types/measurements.ts';
 import type { EnergyMapActions } from '../types/store.ts';
 import type {

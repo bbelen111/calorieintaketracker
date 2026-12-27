@@ -33,13 +33,19 @@ import {
   calculateCardioCalories,
   calculateTrainingSessionCalories,
 } from '../calculations/calculations.ts';
-import { normalizeDateKey } from '../measurements/weight.ts';
 import { createUnitFormatter } from '../units/unitFormatter.ts';
 import { cardioTypes as baseCardioTypes } from '../../constants/cardio/cardioTypes.ts';
 import {
   getSessionElapsedSeconds,
   getSessionWindow,
 } from '../sessions/sessionTiming.ts';
+import {
+  normalizeDateKey,
+  formatDateKeyLocal,
+  getTodayDateKey,
+  shiftDateKey,
+} from '../data/dateKeys.ts';
+import { toDeficitKcal } from '../calculations/energySign.ts';
 import type {
   NotificationChannelId,
   NotificationRoute,
@@ -48,11 +54,7 @@ import type { EnergyMapState } from '../../store/useEnergyMapStore.ts';
 import type { NutritionData } from '../../types/food.ts';
 import type { StepEntry } from '../../types/measurements.ts';
 import type { Phase, PhaseView } from '../../types/phases.ts';
-import type {
-  DateKey,
-  DeficitKcal,
-  Untrusted,
-} from '../../types/primitives.ts';
+import type { DateKey, Untrusted } from '../../types/primitives.ts';
 import type {
   CardioSession,
   CardioTypeCatalog,
@@ -133,12 +135,8 @@ const MIN_SCHEDULE_LEAD_MS = 15_000;
 const EPOC_REFUEL_OFFSET_MINUTES = 45;
 const WORKOUT_OVERLAP_TOLERANCE_MS = 5 * MS_PER_MINUTE;
 
-export const toLocalDateKey = (date: Date): DateKey => {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}` as DateKey;
-};
+export const toLocalDateKey = (date: Date): DateKey =>
+  formatDateKeyLocal(date) ?? getTodayDateKey();
 
 export const parseLocalDateKey = (dateKey: unknown): Date | null => {
   const normalized = normalizeDateKey(dateKey);
@@ -147,18 +145,6 @@ export const parseLocalDateKey = (dateKey: unknown): Date | null => {
   }
   const [year, month, day] = normalized.split('-').map(Number);
   return new Date(year, month - 1, day, 0, 0, 0, 0);
-};
-
-export const shiftDateKey = (
-  dateKey: unknown,
-  deltaDays: number
-): DateKey | null => {
-  const base = parseLocalDateKey(dateKey);
-  if (!base) {
-    return null;
-  }
-  base.setDate(base.getDate() + deltaDays);
-  return toLocalDateKey(base);
 };
 
 export const diffDateKeysInDays = (
@@ -497,7 +483,7 @@ export const buildWeeklyDigestBody = ({
     windowDays: 7,
     asOfDate: todayKey,
     goalDailyBalanceTarget: Number.isFinite(goalTarget)
-      ? (goalTarget as DeficitKcal)
+      ? toDeficitKcal(goalTarget)
       : null,
   });
 
