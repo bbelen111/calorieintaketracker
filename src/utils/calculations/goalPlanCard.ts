@@ -463,9 +463,10 @@ export const buildGoalPlanCardModel = ({
 /**
  * Formats the daily goal calorie hero readout and source-aware subtitle for the
  * Home "Your Goal" tile. On Live steps, shows the delta relative to today's
- * TDEE (`-500 from 2,580 TDEE` or `At TDEE · live steps`); on fixed/projected sources
- * (`step_goal`, `average_steps`, `step_range`), names the active target source
- * so it never prints a second TDEE that contradicts Today's Activity Burn.
+ * TDEE (`-500 from 2,580 TDEE` or `At today's TDEE`); on fixed/projected
+ * sources (`step_goal`, `average_steps`, `step_range`), ties TDEE directly to
+ * the active step basis (`TDEE at 12k steps (est.)`, `-500 · 12k steps (est.)`)
+ * so it never appears to contradict Today's Activity Burn or the header TDEE.
  */
 export const buildGoalTileCalorieSummary = ({
   selectedGoal,
@@ -507,9 +508,7 @@ export const buildGoalTileCalorieSummary = ({
     deltaKcal === 0 ? null : energy.value(deltaKcal, { signed: true });
 
   const formatSourceSubtitle = (sourceLabel: string): string =>
-    signedDelta
-      ? `${signedDelta} · ${sourceLabel}`
-      : `At TDEE · ${sourceLabel}`;
+    signedDelta ? `${signedDelta} · ${sourceLabel}` : `TDEE at ${sourceLabel}`;
 
   let subtitle = '';
   const targetType = calorieTarget?.type;
@@ -537,7 +536,7 @@ export const buildGoalTileCalorieSummary = ({
     if (tdeeNum !== null && tdeeNum > 0) {
       subtitle = signedDelta
         ? `${signedDelta} from ${energy.value(tdeeNum)} TDEE`
-        : formatSourceSubtitle('live steps');
+        : "At today's TDEE";
     } else {
       subtitle = fallbackDescription || '';
     }

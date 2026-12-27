@@ -439,7 +439,7 @@ test('goal tile calorie summary: live steps formats delta and TDEE across goals 
   assert.deepEqual(maint, {
     caloriesValue: '2,580',
     caloriesUnit: 'kcal',
-    subtitle: 'At TDEE · live steps',
+    subtitle: "At today's TDEE",
   });
 
   const phaseSmart = buildGoalTileCalorieSummary({
@@ -485,7 +485,7 @@ test('goal tile calorie summary: fixed and projected sources show source label i
     {
       caloriesValue: '2,730',
       caloriesUnit: 'kcal',
-      subtitle: 'At TDEE · 10,000 step goal',
+      subtitle: 'TDEE at 10,000 step goal',
     }
   );
 
@@ -508,6 +508,23 @@ test('goal tile calorie summary: fixed and projected sources show source label i
 
   assert.deepEqual(
     buildGoalTileCalorieSummary({
+      selectedGoal: 'maintenance',
+      calorieTarget: {
+        type: 'average_steps',
+        windowKey: '7d',
+        steps: 8500,
+        targetCalories: 2650,
+      },
+    }),
+    {
+      caloriesValue: '2,650',
+      caloriesUnit: 'kcal',
+      subtitle: 'TDEE at 7d avg steps',
+    }
+  );
+
+  assert.deepEqual(
+    buildGoalTileCalorieSummary({
       selectedGoal: 'aggressive_cut',
       calorieTarget: {
         type: 'step_range',
@@ -519,6 +536,22 @@ test('goal tile calorie summary: fixed and projected sources show source label i
       caloriesValue: '2,190',
       caloriesUnit: 'kcal',
       subtitle: '-500 · 10k steps (est.)',
+    }
+  );
+
+  assert.deepEqual(
+    buildGoalTileCalorieSummary({
+      selectedGoal: 'maintenance',
+      calorieTarget: {
+        type: 'step_range',
+        steps: '12k',
+        targetCalories: 2390,
+      },
+    }),
+    {
+      caloriesValue: '2,390',
+      caloriesUnit: 'kcal',
+      subtitle: 'TDEE at 12k steps (est.)',
     }
   );
 });

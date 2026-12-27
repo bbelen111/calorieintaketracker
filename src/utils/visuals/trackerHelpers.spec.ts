@@ -46,20 +46,25 @@ describe('trackerHelpers goal bands', () => {
   });
 
   it('labels every band from the table', () => {
-    expect(getGoalWeeklyTarget('bulking')).toBe('+0.25-0.45 kg/wk');
-    expect(getGoalWeeklyTarget('aggressive_bulk')).toBe('+0.45-1.0 kg/wk');
-    expect(getGoalWeeklyTarget('cutting')).toBe('-0.25-0.45 kg/wk');
-    expect(getGoalWeeklyTarget('aggressive_cut')).toBe('-0.45-1.0 kg/wk');
-    expect(getGoalWeeklyTarget('maintenance')).toBe('0.0 kg/wk');
+    expect(getGoalWeeklyTarget('bulking')).toBe('Gain 0.25–0.45 kg/wk');
+    expect(getGoalWeeklyTarget('aggressive_bulk')).toBe('Gain 0.45–1.0 kg/wk');
+    expect(getGoalWeeklyTarget('cutting')).toBe('Lose 0.25–0.45 kg/wk');
+    expect(getGoalWeeklyTarget('aggressive_cut')).toBe('Lose 0.45–1.0 kg/wk');
+    expect(getGoalWeeklyTarget('maintenance')).toBe('Hold steady');
     // Body fat used to print the weight numbers (+0.25-0.5 %/wk).
-    expect(getGoalWeeklyTarget('bulking', 'bodyFat')).toBe('+0.08-0.15 %/wk');
+    expect(getGoalWeeklyTarget('bulking', 'bodyFat')).toBe(
+      'Gain 0.08–0.15 %/wk'
+    );
     expect(getGoalWeeklyTarget('aggressive_bulk', 'bodyFat')).toBe(
-      '+0.15-0.3 %/wk'
+      'Gain 0.15–0.3 %/wk'
     );
-    expect(getGoalWeeklyTarget('cutting', 'bodyFat')).toBe('-0.08-0.15 %/wk');
+    expect(getGoalWeeklyTarget('cutting', 'bodyFat')).toBe(
+      'Lose 0.08–0.15 %/wk'
+    );
     expect(getGoalWeeklyTarget('aggressive_cut', 'bodyFat')).toBe(
-      '-0.15-0.3 %/wk'
+      'Lose 0.15–0.3 %/wk'
     );
+    expect(getGoalWeeklyTarget('maintenance', 'bodyFat')).toBe('Hold steady');
   });
 
   it('writes the info-sheet ranges from the same table', () => {

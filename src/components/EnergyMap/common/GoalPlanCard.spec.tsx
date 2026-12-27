@@ -121,8 +121,8 @@ describe('GoalPlanCard', () => {
       screen.queryByTestId('goal-plan-projection')
     ).not.toBeInTheDocument();
     expect(screen.queryByTestId('goal-plan-nudge')).not.toBeInTheDocument();
-    expect(screen.getByTestId('goal-plan-target-rate')).toHaveTextContent(
-      'Target -0.25-0.45 kg/wk'
+    expect(screen.getByTestId('goal-plan-footer-stat')).toHaveTextContent(
+      'On target ±100 kcal'
     );
     // The way forward stays.
     expect(
@@ -135,8 +135,8 @@ describe('GoalPlanCard', () => {
     const onOpenDayLedger = vi.fn();
     renderCard({ showPhasePrompt: false, onOpenDayLedger });
     expect(screen.getByTestId('goal-plan-progress-card')).toBeInTheDocument();
-    expect(screen.getByTestId('goal-plan-target-rate')).toHaveTextContent(
-      'Target -0.25-0.45 kg/wk'
+    expect(screen.getByTestId('goal-plan-footer-stat')).toHaveTextContent(
+      'On target ±100 kcal'
     );
     expect(
       screen.queryByRole('button', { name: /Start a phase/ })
@@ -171,10 +171,25 @@ describe('GoalPlanCard', () => {
       ],
     });
     expect(screen.getByTestId('goal-plan-strip')).toBeInTheDocument();
+    expect(screen.getByTestId('goal-plan-adherence')).toHaveTextContent(
+      '7d calories'
+    );
     expect(screen.getByTestId('goal-plan-adherence')).toHaveTextContent('2/2');
     expect(screen.getByTestId('goal-plan-adherence')).toHaveTextContent('2d');
+    expect(screen.getByTestId('goal-plan-adherence-caption')).toHaveTextContent(
+      '2 on target · 2/7 logged'
+    );
     expect(screen.getByTestId('goal-plan-trend')).toHaveTextContent('-0.40');
     expect(screen.getByTestId('goal-plan-trend')).toHaveTextContent('On track');
+    expect(screen.getByTestId('goal-plan-trend')).toContainElement(
+      screen.getByTestId('goal-plan-target-rate')
+    );
+    expect(screen.getByTestId('goal-plan-target-rate')).toHaveTextContent(
+      'Lose 0.25–0.45 kg/wk'
+    );
+    expect(screen.getByTestId('goal-plan-footer-stat')).toHaveTextContent(
+      '7d avg -300 kcal/d'
+    );
     expect(screen.getByTestId('goal-plan-projection')).toHaveTextContent(
       /^~.+ in 4 wk$/
     );
@@ -610,7 +625,7 @@ describe('GoalPlanCard', () => {
     });
     const targetRow = screen.getByTestId('goal-plan-phase-target');
     expect(targetRow).toHaveTextContent('Target 14.5% BF');
-    expect(targetRow).toHaveTextContent('+0.25-0.45 kg/wk');
+    expect(targetRow).toHaveTextContent('Gain 0.25–0.45 kg/wk');
     expect(screen.getByTestId('goal-plan-phase-pace')).toHaveTextContent(
       '+0.05 kg/wkOff track'
     );
@@ -925,6 +940,28 @@ describe('GoalPlanCard', () => {
     );
     rangeRender.unmount();
 
+    const maintRange = render(
+      <GoalPlanCard
+        selectedGoal="maintenance"
+        goalConfig={goals.maintenance}
+        goalDurationDays={11}
+        isGoalLocked={false}
+        activePhase={null}
+        calorieTarget={{
+          type: 'step_range',
+          steps: '12k',
+          targetCalories: 2390,
+        }}
+        weightEntries={[]}
+        dailySnapshots={{}}
+        onGoalClick={vi.fn()}
+      />
+    );
+    expect(screen.getByTestId('goal-plan-subtitle')).toHaveTextContent(
+      'TDEE at 12k steps (est.)'
+    );
+    maintRange.unmount();
+
     renderCard({
       selectedGoal: 'maintenance',
       goalConfig: goals.maintenance,
@@ -935,7 +972,7 @@ describe('GoalPlanCard', () => {
       '2,580kcal'
     );
     expect(screen.getByTestId('goal-plan-subtitle')).toHaveTextContent(
-      'At TDEE · live steps'
+      "At today's TDEE"
     );
   });
 
@@ -1122,9 +1159,40 @@ describe('GoalPlanCard', () => {
     expect(onOpenWeightTracker).toHaveBeenCalledTimes(1);
 
     await user.click(
-      screen.getByRole('button', { name: '7d target. Open daily ledger' })
+      screen.getByRole('button', { name: '7d calories. Open daily ledger' })
     );
     expect(onOpenDayLedger).toHaveBeenCalledTimes(1);
+  });
+
+  it('goal state: shows full-week adherence caption and Hold steady for maintenance', () => {
+    renderCard({
+      selectedGoal: 'maintenance',
+      goalConfig: goals.maintenance,
+      dailySnapshots: {
+        '2026-11-19': snapshot('2026-11-19', -250, 0),
+        '2026-11-20': snapshot('2026-11-20', -250, 0),
+        '2026-11-21': snapshot('2026-11-21', -250, 0),
+        '2026-11-22': snapshot('2026-11-22', -250, 0),
+        '2026-11-23': snapshot('2026-11-23', -250, 0),
+        '2026-11-24': snapshot('2026-11-24', -250, 0),
+        '2026-11-25': snapshot('2026-11-25', -250, 0),
+      },
+      weightEntries: [
+        { date: '2026-11-12', weight: 80 },
+        { date: '2026-11-26', weight: 80 },
+      ],
+    });
+
+    expect(screen.getByTestId('goal-plan-adherence')).toHaveTextContent('0/7');
+    expect(screen.getByTestId('goal-plan-adherence-caption')).toHaveTextContent(
+      '0 on target · 7 logged'
+    );
+    expect(screen.getByTestId('goal-plan-target-rate')).toHaveTextContent(
+      'Hold steady'
+    );
+    expect(screen.getByTestId('goal-plan-footer-stat')).toHaveTextContent(
+      '7d avg +250 kcal/d'
+    );
   });
 
   it('goal state: renders the dismiss button beside Start a phase and calls onDismissPhasePrompt without starting a phase', async () => {
@@ -1170,8 +1238,8 @@ describe('GoalPlanCard', () => {
     renderCard({ showPhasePrompt: false });
     expect(screen.getByTestId('goal-plan-progress-card')).toBeInTheDocument();
     expect(screen.getByTestId('goal-plan-empty')).toBeInTheDocument();
-    expect(screen.getByTestId('goal-plan-target-rate')).toHaveTextContent(
-      'Target -0.25-0.45 kg/wk'
+    expect(screen.getByTestId('goal-plan-footer-stat')).toHaveTextContent(
+      'On target ±100 kcal'
     );
     expect(screen.queryByTestId('goal-plan-details')).not.toBeInTheDocument();
     expect(

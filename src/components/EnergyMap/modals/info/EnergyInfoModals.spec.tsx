@@ -149,19 +149,19 @@ describe('Energy breakdown info modals', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Aggressive Bulk')).toBeInTheDocument();
     expect(screen.getByText('+500 kcal surplus')).toBeInTheDocument();
-    expect(screen.getByText('+0.45-1.0 kg/wk')).toBeInTheDocument();
+    expect(screen.getByText('Gain 0.45–1.0 kg/wk')).toBeInTheDocument();
     expect(screen.getByText('Lean Bulk')).toBeInTheDocument();
     expect(screen.getByText('+300 kcal surplus')).toBeInTheDocument();
-    expect(screen.getByText('+0.25-0.45 kg/wk')).toBeInTheDocument();
+    expect(screen.getByText('Gain 0.25–0.45 kg/wk')).toBeInTheDocument();
     expect(screen.getByText('Maintenance')).toBeInTheDocument();
     expect(screen.getByText('At TDEE')).toBeInTheDocument();
-    expect(screen.getByText('0.0 kg/wk')).toBeInTheDocument();
+    expect(screen.getByText('Hold steady')).toBeInTheDocument();
     expect(screen.getByText('Moderate Cut')).toBeInTheDocument();
     expect(screen.getByText('-300 kcal deficit')).toBeInTheDocument();
-    expect(screen.getByText('-0.25-0.45 kg/wk')).toBeInTheDocument();
+    expect(screen.getByText('Lose 0.25–0.45 kg/wk')).toBeInTheDocument();
     expect(screen.getByText('Aggressive Cut')).toBeInTheDocument();
     expect(screen.getByText('-500 kcal deficit')).toBeInTheDocument();
-    expect(screen.getByText('-0.45-1.0 kg/wk')).toBeInTheDocument();
+    expect(screen.getByText('Lose 0.45–1.0 kg/wk')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Got it' }));
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -180,8 +180,8 @@ describe('Energy breakdown info modals', () => {
 
     render(<GoalInfoModal isOpen isClosing={false} onClose={vi.fn()} />);
     expect(screen.getByText('+2,092 kJ surplus')).toBeInTheDocument();
-    expect(screen.getByText('+1.0-2.2 lb/wk')).toBeInTheDocument();
-    expect(screen.getByText('0.0 lb/wk')).toBeInTheDocument();
+    expect(screen.getByText('Gain 1.0–2.2 lb/wk')).toBeInTheDocument();
+    expect(screen.getByText('Hold steady')).toBeInTheDocument();
   });
 
   it('MacroInfoModal shows canonical bounds, converts to lb, and closes', async () => {

@@ -395,7 +395,7 @@ describe("HomeScreen Today's Activity Burn", () => {
       ).not.toBeInTheDocument();
     });
     expect(screen.getByTestId('goal-plan-progress-card')).toBeInTheDocument();
-    expect(screen.getByTestId('goal-plan-target-rate')).toBeInTheDocument();
+    expect(screen.getByTestId('goal-plan-footer-stat')).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: /Start a phase/ })
     ).not.toBeInTheDocument();
