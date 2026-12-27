@@ -5,7 +5,7 @@
  * Every value is resolved at CALL time, never captured at module scope, for two
  * reasons:
  *
- * 1. The Vitest Capacitor doubles (`src/tests/mocks/capacitor.js`) are `vi.fn`s,
+ * 1. The Vitest Capacitor doubles (`src/tests/mocks/capacitor.ts`) are `vi.fn`s,
  *    so a spec can drive each branch per test only if we read them lazily.
  * 2. A module-scope read can run before the native bridge has booted.
  *

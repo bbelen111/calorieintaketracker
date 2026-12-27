@@ -5,23 +5,19 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 /**
- * `src` is TypeScript. Specs and `src/tests` are still being converted, so
- * they are not covered yet.
+ * `src` is TypeScript, specs and test setup included. A `.spec.js` file would
+ * not even run: Vitest only collects `.spec.ts` and `.spec.tsx`.
  */
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
 const listJavaScript = (folder) =>
   readdirSync(join(ROOT, folder), { withFileTypes: true }).flatMap((entry) => {
     const path = `${folder}/${entry.name}`;
-    if (entry.isDirectory()) {
-      return path === 'src/tests' ? [] : listJavaScript(path);
-    }
-    return /\.jsx?$/.test(entry.name) && !/\.spec\./.test(entry.name)
-      ? [path]
-      : [];
+    if (entry.isDirectory()) return listJavaScript(path);
+    return /\.[cm]?jsx?$/.test(entry.name) ? [path] : [];
   });
 
-test('src holds no JavaScript outside the specs', () => {
+test('src holds no JavaScript', () => {
   assert.deepEqual(
     listJavaScript('src'),
     [],

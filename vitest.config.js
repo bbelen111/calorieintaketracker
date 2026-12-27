@@ -14,8 +14,8 @@ export default defineConfig({
     globals: false,
     // UI specs live next to their source and use `.spec.*`; the Node runner
     // owns `tests/**/*.test.js`. The two never overlap.
-    include: ['src/**/*.spec.{js,jsx,ts,tsx}'],
-    setupFiles: ['src/tests/setup.js'],
+    include: ['src/**/*.spec.{ts,tsx}'],
+    setupFiles: ['src/tests/setup.ts'],
     css: false,
     clearMocks: true,
     restoreMocks: true,
@@ -26,14 +26,14 @@ export default defineConfig({
       // including all of `src/**` here would report them at 0% and make the
       // headline number meaningless.
       include: [
-        'src/components/**/*.{js,jsx,ts,tsx}',
-        'src/hooks/**/*.{js,jsx,ts,tsx}',
+        'src/components/**/*.{ts,tsx}',
+        'src/hooks/**/*.{ts,tsx}',
         'src/utils/visuals/modalStack.ts',
         // Plugin-boundary service owned by this tier (the rest of services/** is
         // logic-only and covered by the Node tier).
         'src/services/barcodeScanner.ts',
       ],
-      exclude: ['src/tests/**', 'src/**/*.spec.{js,jsx,ts,tsx}'],
+      exclude: ['src/tests/**', 'src/**/*.spec.{ts,tsx}'],
       reporter: ['text-summary', 'text'],
       // Floors, not exact ratchets: set well below the current measured values
       // (lines 71.7 / branches 60.2 / functions 66.9, Dec 2026) because this

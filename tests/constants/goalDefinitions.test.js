@@ -18,7 +18,7 @@ import { calculateBodyFatTrend } from '../../src/utils/measurements/bodyFat.ts';
 import { calculateWeightTrend } from '../../src/utils/measurements/weight.ts';
 
 // The verdict text and band labels (`trackerHelpers.tsx`) are pinned against
-// this table in `src/utils/visuals/trackerHelpers.spec.js` (UI tier: JSX).
+// this table in `src/utils/visuals/trackerHelpers.spec.ts` (UI tier: JSX).
 
 test('a planned daily change is classified into all five goals', () => {
   assert.equal(resolveGoalForDailyDelta(0), 'maintenance');

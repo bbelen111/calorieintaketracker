@@ -182,7 +182,7 @@ $$
 |-------|-----------|---------|
 | **Frontend** | React | 18.3.1 |
 | **Build & Dev** | Vite (Rolldown) | 8.x |
-| **Types** | TypeScript, strict (all of `src`; tests are being converted) | 6.0.x |
+| **Types** | TypeScript, strict (all of `src`, UI specs included) | 6.0.x |
 | **Mobile Wrapper** | Capacitor | 8.x |
 | **State Management** | Zustand | 4.5.x |
 | **History Storage** | Dexie (IndexedDB) | 4.x |
@@ -366,7 +366,7 @@ src/
 ```
 
 The **logic tier lives at the repo root** (`tests/**/*.test.js`, run by `node --test`); UI specs live beside their
-sources as `src/**/*.spec.{js,jsx}` (Vitest). Offline catalog tooling sits in `scripts/food-db/`; release versioning sits in `scripts/release/bump-version.js`.
+sources as `src/**/*.spec.{ts,tsx}` (Vitest). Offline catalog tooling sits in `scripts/food-db/`; release versioning sits in `scripts/release/bump-version.js`.
 
 ## 🚀 Getting Started
 
@@ -555,7 +555,7 @@ npm run format           # Prettier formatting
 npm run test             # Logic tier — node --test (tests/**)
 npm run test:watch       # Logic tier (watch mode)
 npm run test:coverage    # Logic tier + coverage floors
-npm run test:ui          # UI tier — Vitest/jsdom (src/**/*.spec.{js,jsx})
+npm run test:ui          # UI tier — Vitest/jsdom (src/**/*.spec.{ts,tsx})
 npm run test:ui:coverage # UI tier + coverage floors
 ```
 
@@ -1021,7 +1021,7 @@ npm run test:coverage    # + line/branch/function floors (75 / 63 / 75)
 
 Covers the calorie stack (BMR, TDEE, cardio, training, TEF, AT, EPOC), storage (persistence split, Dexie sharding, store day turnover), API handler contracts, and the pure utilities (steps, weight/body fat averages, phases, snapshots, date keys, carousel loop math, chart gap tiering).
 
-**UI tier — Vitest + jsdom over `src/**/*.spec.{js,jsx}`** (103 spec files; 1,082 passing + 1 expected failure documenting a known defect):
+**UI tier — Vitest + jsdom over `src/**/*.spec.{ts,tsx}`** (103 spec files; 1,082 passing + 1 expected failure documenting a known defect):
 
 ```bash
 npm run test:ui
