@@ -8,12 +8,12 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-
-        // Register custom plugins
-        registerPlugin(NavigationBarPlugin.class);
+        // Before super.onCreate(): it builds the bridge from the plugins
+        // registered so far and ignores later ones.
         registerPlugin(NotificationReliabilityPlugin.class);
         registerPlugin(WorkoutDetailsPlugin.class);
+
+        super.onCreate(savedInstanceState);
 
         // Get the WebView and disable scrollbars
         WebView webView = this.getBridge().getWebView();

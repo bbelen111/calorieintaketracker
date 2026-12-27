@@ -482,8 +482,6 @@ export const runRagChatPipeline = async ({
     let extractionResult = await runExtractionAttempt(trimmedText);
     extractionSchemaVersion = extractionResult?.foodParser?.version || null;
 
-    const extractionMessageType =
-      extractionResult?.foodParser?.messageType || null;
     const extractionEntries = Array.isArray(
       extractionResult?.foodParser?.entries
     )
@@ -518,6 +516,11 @@ export const runRagChatPipeline = async ({
           extractionResult?.foodParser?.version || extractionSchemaVersion;
       }
     }
+
+    // Read after the retry: an accepted retry replaces the first reply's type
+    // too, or its entries would skip the lookup and verification below.
+    const extractionMessageType =
+      extractionResult?.foodParser?.messageType || null;
 
     // Stage latency covers the whole extraction stage, including the
     // constrained-prompt retry when it fires (the retry used to be invisible
