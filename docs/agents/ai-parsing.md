@@ -56,6 +56,7 @@ OpenRouter food parsing is proxied through `api/openrouter.js` (server-side key 
 **Mode behavior notes:**
 - Per-mode temperatures: extraction `0.3` (structured JSON parsing stays deterministic), presentation `0.5` (prose), grounding `0.2` (retrieval). Do not raise extraction back to `0.5` without measuring the malformed-parser retry rate.
 - Extraction instruction biases toward **conservative entries with explicit assumptions** over clarification whenever the food is identifiable — the constrained-prompt retry is the escape hatch for genuinely ambiguous messages, not the common path.
+- When that retry returns food entries, it replaces the first reply completely, message type included, so its entries go through lookup and verification like any others.
 - Clarification payloads carry a top-level `lookupTerms` array (normalized by the client parser into `foodParser.lookupTerms`) so the grounded fallback gets a clean whole-word food query instead of the raw user text.
 - Grounding entries are **portion-aware**: `grams` is the model's best estimate of the described portion (default 100) and the client rescales the returned values to the per-100g baseline + `portionGrams` (`buildGroundedEstimateFromEntry`). Grounding entries may also carry the optional micro nutrients (fiber/sodium/saturatedFats/sugars, omit-when-unknown), passed through null-preserving end-to-end.
 

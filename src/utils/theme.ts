@@ -25,21 +25,14 @@ interface NativeThemeResults {
   keyboard: ComponentResult;
 }
 
-/** The two calls below; the installed plugin's own types do not list them. */
-interface NavigationBarStyling {
-  setTransparency(options: { isTransparent: boolean }): Promise<void>;
-  setColor(options: { color: string }): Promise<void>;
-}
-
 const toHexChannel = (value: number) => {
   const normalized = Math.max(0, Math.min(255, Math.round(Number(value) || 0)));
   return normalized.toString(16).padStart(2, '0');
 };
 
-const toHexColor = (rgb: number[], alpha: number | null = null) => {
+const toHexColor = (rgb: number[]) => {
   const [r, g, b] = Array.isArray(rgb) ? rgb : [0, 0, 0];
-  const prefix = `#${toHexChannel(r)}${toHexChannel(g)}${toHexChannel(b)}`;
-  return alpha == null ? prefix : `${prefix}${toHexChannel(alpha)}`;
+  return `#${toHexChannel(r)}${toHexChannel(g)}${toHexChannel(b)}`;
 };
 
 const NATIVE_THEME_RGB: Record<string, number[]> = {
@@ -51,8 +44,6 @@ const NATIVE_THEME_RGB: Record<string, number[]> = {
   dusk: [31, 24, 43],
   midnight: [8, 18, 34],
 };
-
-const TRANSPARENT_COLOR = toHexColor([0, 0, 0], 0);
 
 /**
  * Theme configuration for native platform styling
@@ -171,18 +162,23 @@ const applyStatusBarTheme = async (
  * Android navigation bar styling. `@capgo/capacitor-navigation-bar` is an
  * Android-only plugin — on iOS the call rejects, so it is gated rather than
  * attempted-and-caught.
+ *
+ * A solid theme colour, not the plugin's `'transparent'`: that also makes the
+ * WebView draw under the bar. Android 15+ ignores the colour and only takes the
+ * button style.
  */
-const applyNavigationBarTheme = async (results: NativeThemeResults) => {
+const applyNavigationBarTheme = async (
+  config: NativeThemeConfig,
+  results: NativeThemeResults
+) => {
   if (!isAndroid()) {
     return;
   }
 
   try {
-    await (NavigationBar as unknown as NavigationBarStyling).setTransparency({
-      isTransparent: true,
-    });
-    await (NavigationBar as unknown as NavigationBarStyling).setColor({
-      color: TRANSPARENT_COLOR,
+    await NavigationBar.setNavigationBarColor({
+      color: config.navigationBarColor,
+      darkButtons: !config.isDark,
     });
     results.navigationBar = { success: true };
   } catch (error) {
@@ -236,7 +232,7 @@ export const applyNativeTheme = async (theme: string) => {
   };
 
   await applyStatusBarTheme(config, results);
-  await applyNavigationBarTheme(results);
+  await applyNavigationBarTheme(config, results);
   await applyKeyboardTheme(config, results);
 
   return { success: true, results };

@@ -80,10 +80,17 @@ export const KeyboardMock = {
   })),
 };
 
+// Only the methods the installed plugin really has: a made-up one here hid that
+// the app was calling two that do not exist.
 export const NavigationBarMock = {
-  setColor: vi.fn(async () => {}),
-  setTransparency: vi.fn(async () => {}),
-  setStyle: vi.fn(async () => {}),
+  hide: vi.fn(async () => {}),
+  show: vi.fn(async () => {}),
+  setNavigationBarColor: vi.fn(async () => {}),
+  getNavigationBarColor: vi.fn(async () => ({
+    color: '#000000',
+    darkButtons: true,
+  })),
+  getPluginVersion: vi.fn(async () => ({ version: '8' })),
 };
 
 export const SplashScreenMock = {
