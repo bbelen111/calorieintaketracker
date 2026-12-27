@@ -34,8 +34,9 @@ export type ChatRequestStage =
   'extraction' | 'retrieval' | 'verification' | 'presentation' | 'processing';
 
 export interface ActiveChatRequest {
-  userMessageId: string;
-  assistantPlaceholderId: string;
+  userMessageId: string | null;
+  /** Set when a reply is being regenerated. */
+  assistantPlaceholderId: string | null;
   requestId: string;
   startedAtMs: number;
   currentStage: ChatRequestStage;

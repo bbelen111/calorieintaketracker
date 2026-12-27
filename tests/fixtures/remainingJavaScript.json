@@ -1,7 +1,6 @@
 [
   "src/App.jsx",
   "src/components/EnergyMap/EnergyMapCalculator.jsx",
-  "src/components/EnergyMap/modals/fullscreen/FoodSearchModal.jsx",
   "src/components/EnergyMap/modals/fullscreen/SettingsModal.jsx",
   "src/components/EnergyMap/screens/ActivityScreen.jsx",
   "src/components/EnergyMap/screens/CardioHubScreen.jsx",
