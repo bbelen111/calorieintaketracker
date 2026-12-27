@@ -145,14 +145,14 @@ export const getNutritionTotalsForDate = (
   nutritionData: NutritionData | null = {},
   dateKey?: string | null
 ): NutritionTotals => {
-  if (!hasNutritionEntriesForDate(nutritionData, dateKey)) {
+  const mealsForDate = nutritionData?.[dateKey as DateKey];
+  if (!mealsForDate || !hasNutritionEntriesForDate(nutritionData, dateKey)) {
     return {
       ...EMPTY_NUTRITION_TOTALS,
       microCoverage: { ...EMPTY_MICRO_COVERAGE },
     };
   }
 
-  const mealsForDate = nutritionData![dateKey as DateKey];
   const totals = { ...EMPTY_NUTRITION_TOTALS };
   const allEntries: FoodEntry[] = [];
 
@@ -273,22 +273,14 @@ export const calculatePhaseMetrics = (
   const avgCarbs = nutritionDays > 0 ? totalCarbs / nutritionDays : 0;
   const avgFats = nutritionDays > 0 ? totalFats / nutritionDays : 0;
 
-  const avgFiber =
-    nutrientDays.fiber! > 0
-      ? nutrientTotals.fiber! / nutrientDays.fiber!
-      : null;
-  const avgSodium =
-    nutrientDays.sodium! > 0
-      ? nutrientTotals.sodium! / nutrientDays.sodium!
-      : null;
-  const avgSaturatedFats =
-    nutrientDays.saturatedFats! > 0
-      ? nutrientTotals.saturatedFats! / nutrientDays.saturatedFats!
-      : null;
-  const avgSugars =
-    nutrientDays.sugars! > 0
-      ? nutrientTotals.sugars! / nutrientDays.sugars!
-      : null;
+  const averageNutrient = (key: NutrientKey): number | null => {
+    const days = nutrientDays[key] ?? 0;
+    return days > 0 ? (nutrientTotals[key] ?? 0) / days : null;
+  };
+  const avgFiber = averageNutrient('fiber');
+  const avgSodium = averageNutrient('sodium');
+  const avgSaturatedFats = averageNutrient('saturatedFats');
+  const avgSugars = averageNutrient('sugars');
 
   const avgSteps = 0;
 

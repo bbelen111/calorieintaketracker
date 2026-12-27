@@ -122,6 +122,15 @@ export const isGoalKey = (goal: unknown): goal is GoalKey =>
 const bandField = (metricType: GoalMetric) =>
   metricType === 'bodyFat' ? 'weeklyRateBodyFat' : 'weeklyRateKg';
 
+/** The weekly-rate band of a known goal; see `getGoalRateBand`. */
+export const getGoalKeyRateBand = (
+  goalKey: GoalKey,
+  metricType: GoalMetric = 'weight'
+): RateBand & { direction: TrendDirection } => {
+  const goal = GOAL_DEFINITIONS[goalKey];
+  return { ...goal[bandField(metricType)], direction: goal.direction };
+};
+
 /**
  * A goal's weekly-rate band for a metric (`'weight'` kg/wk, `'bodyFat'` %/wk)
  * as `{ min, max, direction }`, speeds in the goal's direction; `null` for an
@@ -130,13 +139,8 @@ const bandField = (metricType: GoalMetric) =>
 export const getGoalRateBand = (
   goalKey: unknown,
   metricType: GoalMetric = 'weight'
-): (RateBand & { direction: TrendDirection }) | null => {
-  if (!isGoalKey(goalKey)) {
-    return null;
-  }
-  const goal = GOAL_DEFINITIONS[goalKey];
-  return { ...goal[bandField(metricType)], direction: goal.direction };
-};
+): (RateBand & { direction: TrendDirection }) | null =>
+  isGoalKey(goalKey) ? getGoalKeyRateBand(goalKey, metricType) : null;
 
 /**
  * Where a trend's descriptive label changes (weekly speed, either way), sized
@@ -149,8 +153,8 @@ export const getGoalRateBand = (
  */
 export const getTrendLabelThresholds = (metricType: GoalMetric = 'weight') => {
   const round2 = (value: number) => Math.round(value * 100) / 100;
-  const moderateTop = getGoalRateBand('bulking', metricType)!.max;
-  const aggressiveTop = getGoalRateBand('aggressive_bulk', metricType)!.max;
+  const moderateTop = getGoalKeyRateBand('bulking', metricType).max;
+  const aggressiveTop = getGoalKeyRateBand('aggressive_bulk', metricType).max;
   return Object.freeze({
     stable: round2(getGoalDirectionThreshold(metricType)),
     gradual: round2(moderateTop),

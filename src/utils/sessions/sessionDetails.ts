@@ -86,16 +86,16 @@ const normalizeTelemetry = (
   telemetry: Untrusted<SessionTelemetry>
 ): SessionTelemetry | null => {
   const t = asArray<number>(telemetry?.t);
-  if (t.length === 0 || !t.every(Number.isFinite)) {
+  if (!telemetry || t.length === 0 || !t.every(Number.isFinite)) {
     return null;
   }
   const next: SessionTelemetry = { t };
-  if (isPositive(telemetry!.sampleIntervalSeconds)) {
-    next.sampleIntervalSeconds = telemetry!.sampleIntervalSeconds;
+  if (isPositive(telemetry.sampleIntervalSeconds)) {
+    next.sampleIntervalSeconds = telemetry.sampleIntervalSeconds;
   }
   let hasValues = false;
   TELEMETRY_CHANNELS.forEach((channel) => {
-    const values = asArray<number | null>(telemetry![channel]);
+    const values = asArray<number | null>(telemetry[channel]);
     if (values.length === t.length && values.some(Number.isFinite)) {
       next[channel] = values.map((value) =>
         Number.isFinite(value) ? value : null
@@ -112,20 +112,22 @@ const normalizeRoute = (
   const polylines = asArray(route?.polylines).filter(
     (line): line is string => typeof line === 'string' && line.length > 0
   );
+  const bounds = route?.bounds;
   if (
     polylines.length === 0 ||
-    !BOUND_FIELDS.every((field) => Number.isFinite(route!.bounds?.[field]))
+    !bounds ||
+    !BOUND_FIELDS.every((field) => Number.isFinite(bounds[field]))
   ) {
     return null;
   }
   const next: SessionRoute = {
     polylines,
     bounds: Object.fromEntries(
-      BOUND_FIELDS.map((field) => [field, route!.bounds![field]])
+      BOUND_FIELDS.map((field) => [field, bounds[field]])
     ) as RouteBounds,
   };
-  if (typeof route!.source === 'string') {
-    next.source = route!.source;
+  if (typeof route.source === 'string') {
+    next.source = route.source;
   }
   return next;
 };

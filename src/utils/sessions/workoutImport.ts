@@ -203,8 +203,8 @@ export const resolveWorkoutCounts = (
     floorSamples: QuantitySample[] | null;
   }
 ): WorkoutCounts => {
-  const steps = aggregateQuantityBySourceDetailed({ samples: stepSamples! });
-  const floors = aggregateQuantityBySourceDetailed({ samples: floorSamples! });
+  const steps = aggregateQuantityBySourceDetailed({ samples: stepSamples });
+  const floors = aggregateQuantityBySourceDetailed({ samples: floorSamples });
   const countFrom = (samples: QuantitySample[], sourceKey: string | null) =>
     Math.round(
       sumWithinWindow(
@@ -215,14 +215,16 @@ export const resolveWorkoutCounts = (
     );
 
   const counts: WorkoutCounts = {};
-  if (steps.hasSamples) {
-    counts.recordedSteps = countFrom(stepSamples!, steps.sourceKey);
-    counts.recordedStepsSource = steps.sourceKey!;
+  if (stepSamples && steps.sourceKey) {
+    counts.recordedSteps = countFrom(stepSamples, steps.sourceKey);
+    counts.recordedStepsSource = steps.sourceKey;
   }
-  if (floors.hasSamples) {
+  if (floorSamples && floors.hasSamples) {
     counts.floorsClimbed = countFrom(
-      floorSamples!,
-      floors.bySource[steps.sourceKey!] > 0 ? steps.sourceKey : floors.sourceKey
+      floorSamples,
+      floors.bySource[steps.sourceKey ?? ''] > 0
+        ? steps.sourceKey
+        : floors.sourceKey
     );
   }
   return counts;
@@ -368,8 +370,8 @@ export const applyWorkoutImport = (
     ...(draft.heartRateSource === HEALTH_STORE_SOURCE
       ? { ...clearHeartRateFields(draft), effortType: 'intensity' }
       : draft),
-    date: getDateKeyFromEpochMs(workout.startMs)!,
-    startTime: getTimeOfDayFromEpochMs(workout.startMs)!,
+    date: getDateKeyFromEpochMs(workout.startMs) ?? draft.date,
+    startTime: getTimeOfDayFromEpochMs(workout.startMs) ?? draft.startTime,
     startedAt: workout.startMs,
     activeDurationSeconds: timing.activeDurationSeconds,
     pausedSeconds: timing.pausedSeconds,

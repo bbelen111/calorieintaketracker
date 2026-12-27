@@ -92,10 +92,14 @@ export const buildTelemetry = (
   segments: readonly TimeWindow[],
   series: Partial<Record<TelemetryChannel, readonly TelemetrySample[]>>
 ): SessionTelemetry | null => {
-  const channels = (Object.keys(CHANNEL_DECIMALS) as TelemetryChannel[]).filter(
-    (channel) => series[channel]?.some(isKnown)
+  const tracks = (Object.keys(CHANNEL_DECIMALS) as TelemetryChannel[]).flatMap(
+    (channel) => {
+      const samples = series[channel];
+      const values: (number | null)[] = [];
+      return samples?.some(isKnown) ? [{ channel, samples, values }] : [];
+    }
   );
-  if (channels.length === 0 || segments.length === 0) {
+  if (tracks.length === 0 || segments.length === 0) {
     return null;
   }
 
@@ -105,15 +109,15 @@ export const buildTelemetry = (
   );
   const intervalMs = sampleIntervalSeconds * 1000;
   const telemetry: SessionTelemetry = { sampleIntervalSeconds, t: [] };
-  channels.forEach((channel) => {
-    telemetry[channel] = [];
+  tracks.forEach(({ channel, values }) => {
+    telemetry[channel] = values;
   });
 
   let offsetSeconds = 0;
   segments.forEach((segment, segmentIndex) => {
     if (segmentIndex > 0) {
       telemetry.t.push(Math.round(offsetSeconds));
-      channels.forEach((channel) => telemetry[channel]!.push(null));
+      tracks.forEach(({ values }) => values.push(null));
     }
     const lengthMs = segment.endMs - segment.startMs;
     const bucketCount = Math.max(1, Math.ceil(lengthMs / intervalMs));
@@ -122,16 +126,12 @@ export const buildTelemetry = (
         Math.round(offsetSeconds + index * sampleIntervalSeconds)
       );
     }
-    channels.forEach((channel) => {
-      averageIntoBuckets(
-        series[channel]!,
-        segment,
-        intervalMs,
-        bucketCount
-      ).forEach((value) =>
-        telemetry[channel]!.push(
-          value == null ? null : roundTo(value, CHANNEL_DECIMALS[channel])
-        )
+    tracks.forEach(({ channel, samples, values }) => {
+      averageIntoBuckets(samples, segment, intervalMs, bucketCount).forEach(
+        (value) =>
+          values.push(
+            value == null ? null : roundTo(value, CHANNEL_DECIMALS[channel])
+          )
       );
     });
     offsetSeconds += lengthMs / 1000;

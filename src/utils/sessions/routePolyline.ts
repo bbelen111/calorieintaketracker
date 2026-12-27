@@ -96,8 +96,8 @@ const rankPoints = (points: GeoPoint[]): number[] => {
   ranks[0] = Infinity;
   ranks[points.length - 1] = Infinity;
   const stack = [[0, points.length - 1]];
-  while (stack.length > 0) {
-    const [first, last] = stack.pop()!;
+  for (let range = stack.pop(); range; range = stack.pop()) {
+    const [first, last] = range;
     let farthest = -1;
     let farthestDistance = TOLERANCE_METERS;
     for (let index = first + 1; index < last; index += 1) {

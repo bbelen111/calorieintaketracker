@@ -6,7 +6,7 @@
 import {
   GOAL_KEYS,
   getGoalDirectionThreshold,
-  getGoalRateBand,
+  getGoalKeyRateBand,
 } from '../../constants/goals/goalDefinitions.ts';
 import type { MetricTrend, TrendDirection } from '../../types/measurements.ts';
 import type { GoalKey, GoalMetric } from '../../types/phases.ts';
@@ -107,10 +107,10 @@ const buildAlignmentResult = (
 export const hasTrendData = (
   trend: TrendInput | null | undefined
 ): trend is TrendInput =>
-  Boolean(trend) &&
-  Number.isFinite(trend!.weeklyRate) &&
-  trend!.label !== 'No data yet' &&
-  trend!.label !== 'Need more data';
+  trend != null &&
+  Number.isFinite(trend.weeklyRate) &&
+  trend.label !== 'No data yet' &&
+  trend.label !== 'Need more data';
 
 // Signed weekly-rate expectations per goal and metric, built from the goal
 // table so this colour system, the verdict text and the "Goal:" labels judge
@@ -121,7 +121,7 @@ const buildExpectations = (
   Object.freeze(
     Object.fromEntries(
       GOAL_KEYS.map((key) => {
-        const { min, max, direction } = getGoalRateBand(key, metricType)!;
+        const { min, max, direction } = getGoalKeyRateBand(key, metricType);
         if (direction === 'flat') {
           return [key, { min: -max, max, direction, idealMid: 0 }];
         }

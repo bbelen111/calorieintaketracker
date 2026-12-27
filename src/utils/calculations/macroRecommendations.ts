@@ -126,10 +126,9 @@ export const normalizeMacroLocks = (value: LocksInput): MacroLocks => {
 
   // Enforce the maximum number of locks. When more than MAX_MACRO_LOCKS are
   // present, later keys in canonical order are dropped so protein/carbs win.
-  while (lockedKeys.length > MAX_MACRO_LOCKS) {
-    const dropped = lockedKeys.pop()!;
+  lockedKeys.slice(MAX_MACRO_LOCKS).forEach((dropped) => {
     normalized[dropped] = null;
-  }
+  });
 
   return normalized;
 };
@@ -521,7 +520,10 @@ const applyMacroLocks = ({
 
   // Apply locked anchors first, clamped to their safety bounds (soft anchors).
   lockedKeys.forEach((key) => {
-    const anchor = normalizedLocks[key]!;
+    const anchor = normalizedLocks[key];
+    if (anchor == null) {
+      return;
+    }
     const keyBounds = bounds[key];
     const min = keyBounds?.min ?? 0;
     const max = keyBounds?.max ?? Infinity;
@@ -1387,7 +1389,8 @@ export const getSingleMacroGramRange = ({
       targetCalories: safeTargetCalories,
       userData,
     });
-    if (key === unlockedRange.first) {
+    const { first } = unlockedRange;
+    if (!first || key === first) {
       const minVal = Math.ceil(unlockedRange.min);
       return {
         min: minVal,
@@ -1401,10 +1404,8 @@ export const getSingleMacroGramRange = ({
       (grams?.[lockedKey] ?? normalizedLocks[lockedKey] ?? 0) *
       KCAL_PER_GRAM[lockedKey];
     const residualCalories = Math.max(0, safeTargetCalories - lockedKcal);
-    const firstKcalMin =
-      unlockedRange.min * KCAL_PER_GRAM[unlockedRange.first!];
-    const firstKcalMax =
-      unlockedRange.max * KCAL_PER_GRAM[unlockedRange.first!];
+    const firstKcalMin = unlockedRange.min * KCAL_PER_GRAM[first];
+    const firstKcalMax = unlockedRange.max * KCAL_PER_GRAM[first];
     const secMin = Math.max(
       bounds[key].min,
       (residualCalories - firstKcalMax) / KCAL_PER_GRAM[key]

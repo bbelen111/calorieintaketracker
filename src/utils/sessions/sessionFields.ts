@@ -78,11 +78,9 @@ export const sanitizeCardioMetrics = (
       next[key] = value;
     }
   });
-  if (
-    next.recordedSteps != null &&
-    typeof metrics!.recordedStepsSource === 'string'
-  ) {
-    next.recordedStepsSource = metrics!.recordedStepsSource;
+  const stepsSource = metrics?.recordedStepsSource;
+  if (next.recordedSteps != null && typeof stepsSource === 'string') {
+    next.recordedStepsSource = stepsSource;
   }
   return next;
 };

@@ -83,7 +83,7 @@ export const exportPhaseAsCSV = async (
   const isKilograms = bodyWeight.linearUnit === 'kg';
   // A stored weight as a number in the column's unit.
   const weightNumber = (kg: number, digits: number) =>
-    bodyWeight.toNumber(kg)!.toFixed(digits);
+    bodyWeight.toNumber(kg)?.toFixed(digits) ?? '';
 
   // Build CSV content
   let csv = '';

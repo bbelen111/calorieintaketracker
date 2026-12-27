@@ -159,6 +159,25 @@ const resolveTrendLabel = (weeklyRate: number): string => {
   return 'Gradual weight gain';
 };
 
+/**
+ * The last two entries when they are close enough in time to describe a
+ * meaningful recent trend; `null` when the data is stale.
+ */
+export const getRecentPair = <Entry extends { date: DateKey }>(
+  sorted: Entry[]
+): Entry[] | null => {
+  const [first, last] = sorted.slice(-2);
+  const firstDate = getDateFromKey(first?.date);
+  const lastDate = getDateFromKey(last?.date);
+  if (!firstDate || !lastDate) {
+    return null;
+  }
+  const spanDays = Math.round(
+    (lastDate.getTime() - firstDate.getTime()) / MS_PER_DAY
+  );
+  return spanDays <= MAX_TREND_FALLBACK_SPAN_DAYS ? [first, last] : null;
+};
+
 export const calculateWeightTrend = (
   entries: unknown,
   windowDays = 30
@@ -197,32 +216,9 @@ export const calculateWeightTrend = (
     return date.getTime() >= windowStartTime;
   });
 
-  // Fallback to the last two entries only when they are close enough in time
-  // to describe a meaningful recent trend; otherwise the data is stale.
-  let sample: WeightEntry[] | null =
-    windowEntries.length >= 2 ? windowEntries : null;
-  let staleFallback = false;
+  const sample =
+    windowEntries.length >= 2 ? windowEntries : getRecentPair(sorted);
   if (!sample) {
-    const fallbackSample = sorted.slice(-2);
-    const fallbackFirst = getDateFromKey(fallbackSample[0].date);
-    const fallbackLast = getDateFromKey(fallbackSample[1].date);
-    const fallbackSpanDays =
-      fallbackFirst && fallbackLast
-        ? Math.round(
-            (fallbackLast.getTime() - fallbackFirst.getTime()) / MS_PER_DAY
-          )
-        : null;
-    if (
-      Number.isFinite(fallbackSpanDays) &&
-      fallbackSpanDays <= MAX_TREND_FALLBACK_SPAN_DAYS
-    ) {
-      sample = fallbackSample;
-    } else {
-      staleFallback = true;
-    }
-  }
-
-  if (staleFallback) {
     return {
       label: 'Need more data',
       delta: 0,
@@ -233,9 +229,9 @@ export const calculateWeightTrend = (
     };
   }
 
-  const first = sample![0];
+  const first = sample[0];
   const firstDate = getDateFromKey(first.date);
-  const final = sample![sample!.length - 1];
+  const final = sample[sample.length - 1];
   const finalDate = getDateFromKey(final.date);
 
   if (!firstDate || !finalDate) {
@@ -244,7 +240,7 @@ export const calculateWeightTrend = (
       delta: 0,
       weeklyRate: 0,
       direction: 'flat',
-      sampleRange: sample!,
+      sampleRange: sample,
     };
   }
 
@@ -262,7 +258,7 @@ export const calculateWeightTrend = (
     delta,
     weeklyRate,
     direction,
-    sampleRange: sample!,
+    sampleRange: sample,
     isStaleFallback: false,
   };
 };
@@ -602,9 +598,10 @@ export const groupWeightEntriesByMonth = (
 
   sorted.forEach((entry) => {
     const key = entry.date.slice(0, 7); // 'YYYY-MM'
-    if (!monthMap.has(key)) {
+    let group = monthMap.get(key);
+    if (!group) {
       const d = new Date(`${entry.date}T00:00:00Z`);
-      monthMap.set(key, {
+      group = {
         key,
         label: d.toLocaleDateString('en-US', {
           month: 'short',
@@ -614,9 +611,10 @@ export const groupWeightEntriesByMonth = (
         month: d.getUTCMonth(),
         entries: [],
         avg: 0,
-      });
+      };
+      monthMap.set(key, group);
     }
-    monthMap.get(key)!.entries.push(entry);
+    group.entries.push(entry);
   });
 
   const groups = Array.from(monthMap.values());

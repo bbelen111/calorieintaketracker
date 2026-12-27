@@ -54,14 +54,7 @@ interface SmartModeInput {
   weightEntries: WeightInput[] | null | undefined;
 }
 
-export interface SmartModeDataStatus {
-  isSufficient: boolean;
-  reason:
-    | 'invalid-date'
-    | 'weight-data-stale'
-    | 'insufficient-intake-days'
-    | 'insufficient-weight-entries'
-    | null;
+interface SmartModeDataFacts {
   windowDays: number;
   minValidDays: number;
   minWeightEntries: number;
@@ -69,9 +62,27 @@ export interface SmartModeDataStatus {
   validDays: number;
   weightEntriesUsed: number;
   latestWeightEntryAgeDays: number | null;
-  windowStart: DateKey | null;
-  windowEnd: DateKey | null;
 }
+
+export type SmartModeDataStatus = SmartModeDataFacts &
+  (
+    | {
+        isSufficient: true;
+        reason: null;
+        windowStart: DateKey;
+        windowEnd: DateKey;
+      }
+    | {
+        isSufficient: false;
+        reason:
+          | 'invalid-date'
+          | 'weight-data-stale'
+          | 'insufficient-intake-days'
+          | 'insufficient-weight-entries';
+        windowStart: DateKey | null;
+        windowEnd: DateKey | null;
+      }
+  );
 
 const GOAL_CUT_KEYS = new Set<unknown>(['cutting', 'aggressive_cut']);
 const GOAL_SURPLUS_KEYS = new Set<unknown>(['bulking', 'aggressive_bulk']);
@@ -710,7 +721,7 @@ const computeSmartCorrection = ({
       confidence: 0,
       signal: null,
       details: {
-        reason: dataStatus.reason ?? 'insufficient-data',
+        reason: dataStatus.reason,
         validDays: dataStatus.validDays,
         weightEntriesUsed: dataStatus.weightEntriesUsed,
         minValidDays: dataStatus.minValidDays,
@@ -724,8 +735,7 @@ const computeSmartCorrection = ({
   }
 
   const windowDateKeys = buildWindowDateKeys(dateKey, SMART_WINDOW_DAYS);
-  const windowStart = dataStatus.windowStart!;
-  const windowEnd = dataStatus.windowEnd!;
+  const { windowStart, windowEnd } = dataStatus;
 
   const records = getSmartWindowRecords({
     dailySnapshots,

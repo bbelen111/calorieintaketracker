@@ -254,7 +254,7 @@ const buildCaloriesModel = ({
 
   let tileCaption = 'Logged today';
   let tone: HeroActionTone = HERO_ACTION_TONES.DEFAULT;
-  if (targetValue != null) {
+  if (target != null && targetValue != null) {
     const remaining = targetValue - eaten;
     const verdict = judgeIntakeAgainstTarget({
       intake: eaten,
@@ -266,13 +266,13 @@ const buildCaloriesModel = ({
       tone = HERO_ACTION_TONES.ON_TARGET;
     } else if (verdict.status === INTAKE_TARGET_STATUS.OVER) {
       const magnitude = energy.value(
-        Math.abs(energyAmount(energy, remaining, target! - exactEaten))
+        Math.abs(energyAmount(energy, remaining, target - exactEaten))
       );
       tileCaption = `${magnitude} over target`;
       tone = HERO_ACTION_TONES.OVER;
     } else {
       const magnitude = energy.value(
-        Math.abs(energyAmount(energy, remaining, target! - exactEaten))
+        Math.abs(energyAmount(energy, remaining, target - exactEaten))
       );
       tileCaption = `${magnitude} left`;
     }

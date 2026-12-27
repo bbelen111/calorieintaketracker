@@ -1,9 +1,6 @@
 import { normalizeDateKey } from './weight.ts';
 import { buildBezierPaths } from '../visuals/bezierPath.ts';
-import {
-  calculateTrapezoidalWindowAverage,
-  MAX_TREND_FALLBACK_SPAN_DAYS,
-} from './weight.ts';
+import { calculateTrapezoidalWindowAverage, getRecentPair } from './weight.ts';
 import { getTodayDateKey } from '../data/dateKeys.ts';
 import { getTrendLabelThresholds } from '../../constants/goals/goalDefinitions.ts';
 import type { SparklineOptions } from './weight.ts';
@@ -140,32 +137,9 @@ export const calculateBodyFatTrend = (
     return date.getTime() >= windowStartTime;
   });
 
-  // Fallback to the last two entries only when they are close enough in time
-  // to describe a meaningful recent trend; otherwise the data is stale.
-  let sample: BodyFatEntry[] | null =
-    windowEntries.length >= 2 ? windowEntries : null;
-  let staleFallback = false;
+  const sample =
+    windowEntries.length >= 2 ? windowEntries : getRecentPair(sorted);
   if (!sample) {
-    const fallbackSample = sorted.slice(-2);
-    const fallbackFirst = getDateFromKey(fallbackSample[0].date);
-    const fallbackLast = getDateFromKey(fallbackSample[1].date);
-    const fallbackSpanDays =
-      fallbackFirst && fallbackLast
-        ? Math.round(
-            (fallbackLast.getTime() - fallbackFirst.getTime()) / MS_PER_DAY
-          )
-        : null;
-    if (
-      Number.isFinite(fallbackSpanDays) &&
-      fallbackSpanDays <= MAX_TREND_FALLBACK_SPAN_DAYS
-    ) {
-      sample = fallbackSample;
-    } else {
-      staleFallback = true;
-    }
-  }
-
-  if (staleFallback) {
     return {
       label: 'Need more data',
       delta: 0,
@@ -176,9 +150,9 @@ export const calculateBodyFatTrend = (
     };
   }
 
-  const first = sample![0];
+  const first = sample[0];
   const firstDate = getDateFromKey(first.date);
-  const final = sample![sample!.length - 1];
+  const final = sample[sample.length - 1];
   const finalDate = getDateFromKey(final.date);
 
   if (!firstDate || !finalDate) {
@@ -187,7 +161,7 @@ export const calculateBodyFatTrend = (
       delta: 0,
       weeklyRate: 0,
       direction: 'flat',
-      sampleRange: sample!,
+      sampleRange: sample,
       isStaleFallback: false,
     };
   }
@@ -206,7 +180,7 @@ export const calculateBodyFatTrend = (
     delta,
     weeklyRate,
     direction,
-    sampleRange: sample!,
+    sampleRange: sample,
     isStaleFallback: false,
   };
 };
@@ -311,9 +285,10 @@ export const groupBodyFatEntriesByMonth = (
 
   sorted.forEach((entry) => {
     const key = entry.date.slice(0, 7); // 'YYYY-MM'
-    if (!monthMap.has(key)) {
+    let group = monthMap.get(key);
+    if (!group) {
       const d = new Date(`${entry.date}T00:00:00Z`);
-      monthMap.set(key, {
+      group = {
         key,
         label: d.toLocaleDateString('en-US', {
           month: 'short',
@@ -323,9 +298,10 @@ export const groupBodyFatEntriesByMonth = (
         month: d.getUTCMonth(),
         entries: [],
         avg: 0,
-      });
+      };
+      monthMap.set(key, group);
     }
-    monthMap.get(key)!.entries.push(entry);
+    group.entries.push(entry);
   });
 
   const groups = Array.from(monthMap.values());

@@ -47,26 +47,37 @@ import type {
 } from '../../types/sessions.ts';
 import type { UserDataInput } from '../../types/userData.ts';
 
-/** The user's heart-rate facts as of one day; `null` = not known. */
-export interface HeartRateProfile {
+interface HeartRateFacts {
   dateKey: DateKey;
   age: number | null;
   predictedMaxHr: number | null;
   observedMaxHr: number | null;
-  maxHr: number | null;
   maxHrSource: 'custom' | 'observed' | 'predicted' | null;
   /** Input of the legacy intensity rule: 220 - age, or the custom max. */
   legacyMaxHr: number | null;
-  restingHr: number | null;
   restingHrFamily: RestingHrFamily | null;
   restingReadings: number;
-  hrReserve: number | null;
-  /** When true, `maxHr`, `restingHr` and `hrReserve` are all known. */
-  hasPersonalZones: boolean;
   vo2Max: number | null;
   vo2MaxSource: 'custom' | 'device' | null;
   vo2MaxDate: DateKey | null;
 }
+
+/** The user's heart-rate facts as of one day; `null` = not known. */
+export type HeartRateProfile = HeartRateFacts &
+  (
+    | {
+        hasPersonalZones: true;
+        maxHr: number;
+        restingHr: number;
+        hrReserve: number;
+      }
+    | {
+        hasPersonalZones: false;
+        maxHr: number | null;
+        restingHr: number | null;
+        hrReserve: number | null;
+      }
+  );
 
 export interface HeartRateZone extends Omit<
   HeartRateZoneDefinition,
@@ -360,11 +371,14 @@ const computeHeartRateProfile = (
 
   const hrReserve =
     maxHr != null && restingHr != null ? maxHr - restingHr : null;
-  const hasPersonalZones =
+  const zoneInputs =
+    maxHr != null &&
     restingHr != null &&
     restingReadings >= PERSONAL_ZONES_MIN_READINGS &&
     hrReserve != null &&
-    hrReserve >= MIN_HEART_RATE_RESERVE_BPM;
+    hrReserve >= MIN_HEART_RATE_RESERVE_BPM
+      ? { hasPersonalZones: true as const, maxHr, restingHr, hrReserve }
+      : { hasPersonalZones: false as const, maxHr, restingHr, hrReserve };
 
   const customVo2Max = normalizeVo2Max(userData?.vo2MaxCustom);
   const deviceVo2Max =
@@ -375,14 +389,11 @@ const computeHeartRateProfile = (
     age: Number.isFinite(age) && age > 0 ? age : null,
     predictedMaxHr,
     observedMaxHr,
-    maxHr,
     maxHrSource,
     legacyMaxHr,
-    restingHr,
     restingHrFamily: restingHr != null ? family : null,
     restingReadings,
-    hrReserve,
-    hasPersonalZones,
+    ...zoneInputs,
     vo2Max: customVo2Max ?? deviceVo2Max?.value ?? null,
     vo2MaxSource:
       customVo2Max != null ? 'custom' : deviceVo2Max ? 'device' : null,
@@ -453,8 +464,7 @@ export const resolveHeartRateIntensity = ({
 
   if (profile.hasPersonalZones) {
     const ratio =
-      (safeHeartRate - profile.restingHr!) /
-      (profile.maxHr! - profile.restingHr!);
+      (safeHeartRate - profile.restingHr) / (profile.maxHr - profile.restingHr);
     const level =
       ratio >= HRR_VIGOROUS_THRESHOLD
         ? 'vigorous'
@@ -488,15 +498,13 @@ export const resolveHeartRateZones = (
   if (!profile || profile.maxHr == null) {
     return null;
   }
-  const useReserve = Boolean(profile.hasPersonalZones);
+  const { maxHr } = profile;
+  // Personal zones divide the reserve above the resting rate, others the max.
+  const floorHr = profile.hasPersonalZones ? profile.restingHr : 0;
   const toBpm = (fraction: number) =>
-    Math.round(
-      useReserve
-        ? profile.restingHr! + fraction * (profile.maxHr! - profile.restingHr!)
-        : fraction * profile.maxHr!
-    );
+    Math.round(floorHr + fraction * (maxHr - floorHr));
   return {
-    model: useReserve ? 'hrr' : 'max',
+    model: profile.hasPersonalZones ? 'hrr' : 'max',
     zones: HEART_RATE_ZONES.map((zone) => ({
       key: zone.key,
       index: zone.index,
@@ -545,7 +553,7 @@ export const describeHeartRateLoad = (
   if (profile.hasPersonalZones) {
     return {
       percent: Math.round(
-        ((value - profile.restingHr!) / (profile.maxHr - profile.restingHr!)) *
+        ((value - profile.restingHr) / (profile.maxHr - profile.restingHr)) *
           100
       ),
       basis: 'HRR',
@@ -598,19 +606,22 @@ export const selectPrimaryHeartRateSource = <Sample extends HeartRateSample>(
   const groups = new Map<string, HeartRateSampleSource<Sample>>();
   samples.forEach((sample) => {
     const sourceId = sample?.sourceId || sample?.sourceName || 'unknown';
-    if (!groups.has(sourceId)) {
-      groups.set(sourceId, {
+    let group = groups.get(sourceId);
+    if (!group) {
+      group = {
         sourceId,
         sourceName: sample?.sourceName ?? null,
         deviceType: sample?.deviceType ?? null,
         samples: [],
-      });
+      };
+      groups.set(sourceId, group);
     }
-    groups.get(sourceId)!.samples.push(sample);
+    group.samples.push(sample);
   });
 
-  if (preferredSourceId && groups.has(preferredSourceId)) {
-    return groups.get(preferredSourceId)!;
+  const preferred = preferredSourceId ? groups.get(preferredSourceId) : null;
+  if (preferred) {
+    return preferred;
   }
 
   return Array.from(groups.values()).sort((a, b) => {
@@ -618,8 +629,8 @@ export const selectPrimaryHeartRateSource = <Sample extends HeartRateSample>(
       return b.samples.length - a.samples.length;
     }
     return (
-      (DEVICE_TYPE_RANK[b.deviceType!] ?? 0) -
-      (DEVICE_TYPE_RANK[a.deviceType!] ?? 0)
+      (DEVICE_TYPE_RANK[b.deviceType ?? ''] ?? 0) -
+      (DEVICE_TYPE_RANK[a.deviceType ?? ''] ?? 0)
     );
   })[0];
 };

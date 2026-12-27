@@ -53,7 +53,9 @@ const pickDefined = (
   keys: (keyof FoodEntry)[]
 ): Partial<FoodEntry> =>
   Object.fromEntries(
-    keys.filter((key) => value?.[key] != null).map((key) => [key, value![key]])
+    keys
+      .map((key) => [key, value?.[key]] as const)
+      .filter(([, picked]) => picked != null)
   );
 
 const toNonNegativeNumber = (value: unknown): number => {

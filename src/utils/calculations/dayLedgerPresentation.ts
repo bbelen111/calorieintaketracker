@@ -512,8 +512,8 @@ export const summarizeMonthSnapshots = (
   for (let day = 1; day <= daysInMonth; day += 1) {
     const dateKey = formatDateKeyUtc(
       new Date(Date.UTC(resolvedYear, resolvedMonth, day))
-    )!;
-    if (dateKey > todayKey) {
+    );
+    if (!dateKey || dateKey > todayKey) {
       continue;
     }
     const snapshot = snapshots[dateKey];
@@ -521,8 +521,8 @@ export const summarizeMonthSnapshots = (
       continue;
     }
 
-    const tdee = toNumber(snapshot.tdee)!;
-    const intake = toNumber(snapshot.intake)!;
+    const tdee = Number(snapshot.tdee);
+    const intake = Number(snapshot.intake);
 
     summary.daysTracked += 1;
     summary.totalTdee += tdee;
@@ -585,15 +585,15 @@ export const summarizeMonthSnapshots = (
     field: Field,
     precision = 1
   ) => {
-    if (!Array.isArray(entries)) {
-      return { avg: null, count: 0 };
-    }
     const startKey = formatDateKeyUtc(
       new Date(Date.UTC(resolvedYear, resolvedMonth, 1))
-    )!;
+    );
     const endKey = formatDateKeyUtc(
       new Date(Date.UTC(resolvedYear, resolvedMonth, daysInMonth))
-    )!;
+    );
+    if (!Array.isArray(entries) || !startKey || !endKey) {
+      return { avg: null, count: 0 };
+    }
     let total = 0;
     let count = 0;
     for (const entry of entries) {
@@ -828,7 +828,8 @@ export const resolveDayCalorieTarget = (
 } => {
   const goal = dateKey < todayKey ? resolveSnapshotGoalTarget(snapshot) : null;
   const tdee = toNumber(snapshot?.tdee);
-  const saved = goal && tdee! > 0 ? Math.round(tdee! - goal.target) : 0;
+  const saved =
+    goal && tdee !== null && tdee > 0 ? Math.round(tdee - goal.target) : 0;
   return saved > 0
     ? { targetCalories: saved, isSaved: true }
     : { targetCalories: liveTargetCalories, isSaved: false };
@@ -863,8 +864,8 @@ export const getDayIntakeProgress = (
   if (dateKey < todayKey && !isSaved) {
     return null;
   }
-  return intake > 0 && targetCalories! > 0
-    ? Math.min(100, (intake / targetCalories!) * 100)
+  return intake > 0 && targetCalories && targetCalories > 0
+    ? Math.min(100, (intake / targetCalories) * 100)
     : null;
 };
 
@@ -939,9 +940,11 @@ export const buildCalendarDayTargetVerdict = (
   };
 };
 
-const averageBalance = (days: LedgerDay[]): number | null =>
-  days.length
-    ? Math.round(days.reduce((sum, day) => sum + day.balance!, 0) / days.length)
+const averageBalance = (balances: number[]): number | null =>
+  balances.length
+    ? Math.round(
+        balances.reduce((sum, balance) => sum + balance, 0) / balances.length
+      )
     : null;
 
 /**
@@ -988,8 +991,9 @@ export const buildDayLedgerCardSummary = ({
 
   const snapshotByDate = new Map<DateKey, ValidSnapshot>();
   Object.values(source).forEach((snapshot) => {
-    if (isValidDaySnapshot(snapshot) && hasLoggedFood(snapshot)) {
-      snapshotByDate.set(normalizeDateKey(snapshot.date)!, snapshot);
+    const date = normalizeDateKey(snapshot?.date);
+    if (date && isValidDaySnapshot(snapshot) && hasLoggedFood(snapshot)) {
+      snapshotByDate.set(date, snapshot);
     }
   });
   const trackedKeys = Array.from(snapshotByDate.keys())
@@ -1021,11 +1025,11 @@ export const buildDayLedgerCardSummary = ({
     balanceStreakKind: null,
     tolerance,
   };
-  if (!normalizedToday) {
+  const yesterdayKey = normalizedToday && shiftDateKeyUtc(normalizedToday, -1);
+  if (!yesterdayKey) {
     return empty;
   }
 
-  const yesterdayKey = shiftDateKeyUtc(normalizedToday, -1)!;
   const days = getWindowDateKeys(yesterdayKey, windowDays).map((date) => {
     const snapshot = snapshotByDate.get(date);
     if (!snapshot) {
@@ -1053,6 +1057,7 @@ export const buildDayLedgerCardSummary = ({
     };
   });
 
+  const balances = days.map((day) => day.balance);
   const logged = days.filter((day) => day.balance !== null);
   const judged = logged.filter((day) => day.deviation !== null);
 
@@ -1101,11 +1106,13 @@ export const buildDayLedgerCardSummary = ({
     surplusDays,
     maintenanceDays,
     avgBalance7: averageBalance(
-      days
+      balances
         .slice(-DAY_LEDGER_CARD_SHORT_AVG_DAYS)
-        .filter((day) => day.balance !== null)
+        .filter((balance) => balance !== null)
     ),
-    avgBalance14: averageBalance(logged),
+    avgBalance14: averageBalance(
+      balances.filter((balance) => balance !== null)
+    ),
     yesterday: lastDay && lastDay.balance !== null ? lastDay : null,
     yesterdayKey,
     yesterdayPreview: buildDaySnapshotPreview(
@@ -1160,7 +1167,8 @@ const buildSnapshotTargetFields = (
  * full composition rows so the detail modal renders identical numbers.
  */
 export const buildDaySnapshotPreview = (snapshot: SnapshotInput) => {
-  if (!isValidDaySnapshot(snapshot)) {
+  const date = normalizeDateKey(snapshot?.date);
+  if (!date || !isValidDaySnapshot(snapshot)) {
     return null;
   }
 
@@ -1171,13 +1179,13 @@ export const buildDaySnapshotPreview = (snapshot: SnapshotInput) => {
   const { rows } = buildDayLedgerRows(snapshot);
 
   return {
-    date: normalizeDateKey(snapshot.date),
+    date,
     hasLoggedFood: foodLogged,
     goalAtSnapshot: snapshot.goalAtSnapshot ?? null,
     ...buildSnapshotTargetFields(snapshot, rawDeficit),
     isTrainingDay: Boolean(snapshot.isTrainingDay),
-    tdee: Math.round(toNumber(snapshot.tdee)!),
-    intake: Math.round(toNumber(snapshot.intake)!),
+    tdee: Math.round(Number(snapshot.tdee)),
+    intake: Math.round(Number(snapshot.intake)),
     deficit,
     balanceKind,
     stepCount: Math.max(0, Math.round(toNumber(snapshot.stepCount) ?? 0)),
@@ -1542,10 +1550,10 @@ export const buildDayLedgerDetailModel = (
   } = params ?? {};
 
   const preview = buildDaySnapshotPreview(snapshot);
-  if (!preview) {
+  if (!snapshot || !preview) {
     return null;
   }
-  const dayDate = preview.date!;
+  const dayDate = preview.date;
 
   // The recorded date is canonical; a stale selection cannot re-target it.
   if (normalizeDateKey(dateKey) && normalizeDateKey(dateKey) !== dayDate) {
@@ -1553,11 +1561,11 @@ export const buildDayLedgerDetailModel = (
   }
 
   const epoc = {
-    total: num0(snapshot!.epoc),
-    training: num0(snapshot!.epocTraining),
-    cardio: num0(snapshot!.epocCardio),
-    fromToday: num0(snapshot!.epocFromTodaySessions),
-    carryIn: num0(snapshot!.epocCarryInCalories),
+    total: num0(snapshot.epoc),
+    training: num0(snapshot.epocTraining),
+    cardio: num0(snapshot.epocCardio),
+    fromToday: num0(snapshot.epocFromTodaySessions),
+    carryIn: num0(snapshot.epocCarryInCalories),
   };
 
   // --- Sessions (read-only rows; canonical kcal formulas) ---
@@ -1674,7 +1682,7 @@ export const buildDayLedgerDetailModel = (
     atMode: preview.adaptiveThermogenesisMode,
     // Signed: a negative (cut-side) correction must not be clamped away.
     atCorrection: Math.round(
-      toNumber(snapshot!.adaptiveThermogenesisCorrection) ?? 0
+      toNumber(snapshot.adaptiveThermogenesisCorrection) ?? 0
     ),
     customTdeeModifierPercent: preview.customTdeeModifierPercent,
     customTdeeModifierCalories: preview.customTdeeModifierCalories,
@@ -1682,9 +1690,9 @@ export const buildDayLedgerDetailModel = (
   return {
     date: dayDate,
     preview,
-    bmr: num0(snapshot!.bmr),
-    baselineTdee: toNumber(snapshot!.baselineTdee),
-    tef: num0(snapshot!.tef),
+    bmr: num0(snapshot.bmr),
+    baselineTdee: toNumber(snapshot.baselineTdee),
+    tef: num0(snapshot.tef),
     epoc,
     sessions,
     sessionsTotal,

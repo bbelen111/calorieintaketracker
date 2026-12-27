@@ -360,10 +360,12 @@ export const assignHeroSlot = (
           (other) => next[other]
         )
       );
-      next[holder] = [HERO_SLOT_DEFAULTS[holder], ...FALLBACK_ORDER].find(
-        (key) =>
-          isHeroMetricAllowedInSlot(holder, key, availability) && !used.has(key)
-      )!;
+      next[holder] =
+        [HERO_SLOT_DEFAULTS[holder], ...FALLBACK_ORDER].find(
+          (key) =>
+            isHeroMetricAllowedInSlot(holder, key, availability) &&
+            !used.has(key)
+        ) ?? HERO_SLOT_DEFAULTS[holder];
     }
   }
   return next;

@@ -351,17 +351,15 @@ const buildPhaseModel = ({
 
   // The rate the phase planned: start to target weight over its dates.
   const plannedWeeklyRateKg =
-    targetKg !== null && startWeightKg !== null && span! > 0
-      ? ((targetKg - startWeightKg) / span!) * 7
+    targetKg !== null && startWeightKg !== null && span !== null && span > 0
+      ? ((targetKg - startWeightKg) / span) * 7
       : null;
   // The measured rate reads the phase's own weigh-ins, once they span enough
   // days that water weight does not decide it.
   const phaseTrend = calculateWeightTrend(windowEntries);
   const sample = phaseTrend.sampleRange;
   const sampleSpan =
-    sample.length > 1
-      ? getDateKeyDayDifference(sample[0].date, sample.at(-1)!.date)!
-      : 0;
+    getDateKeyDayDifference(sample[0]?.date, sample.at(-1)?.date) ?? 0;
   const trend =
     hasTrendData(phaseTrend) && sampleSpan >= PHASE_RATE_MIN_SPAN_DAYS
       ? phaseTrend

@@ -94,10 +94,10 @@ export const createPickerScrollHandler =
   ) =>
   (event: UIEvent<HTMLElement>) => {
     const container = event.currentTarget;
-    const closestItem = findClosestScrollItem(container);
+    const value = findClosestScrollItem(container)?.dataset.value;
 
-    if (closestItem) {
-      const parsedValue = parseFn(closestItem.dataset.value!);
+    if (value !== undefined) {
+      const parsedValue = parseFn(value);
       if (!Number.isNaN(parsedValue)) {
         setter(parsedValue);
       }

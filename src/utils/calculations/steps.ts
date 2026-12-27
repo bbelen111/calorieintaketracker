@@ -174,7 +174,7 @@ export const estimateSessionStepsFromCardio = (
     return 0;
   }
 
-  const cardioType = cardioTypes?.[session.type!] ?? null;
+  const cardioType = cardioTypes?.[session.type ?? ''] ?? null;
   if (!isStepBasedCardioType(session.type, cardioType)) {
     return 0;
   }
@@ -250,7 +250,7 @@ export const getSuspiciousStepCount = (
   userData: UserDataInput
 ): { recordedSteps: number; estimatedSteps: number } | null => {
   const { steps, source } = resolveSessionSteps(session, cardioTypes, userData);
-  if (source !== 'recorded' || !cardioTypes?.[session.type!]?.gait) {
+  if (source !== 'recorded' || !cardioTypes?.[session.type ?? '']?.gait) {
     return null;
   }
   const estimatedSteps = estimateSessionStepsFromCardio(

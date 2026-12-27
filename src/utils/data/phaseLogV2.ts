@@ -329,7 +329,7 @@ const normalizePhaseRecord = (phase: StoredPhase | null | undefined): Phase => {
       ? phase.startingWeight
       : null,
     status: Object.values(PHASE_STATUS).includes(phase?.status as PhaseStatus)
-      ? (phase!.status as PhaseStatus)
+      ? (phase?.status as PhaseStatus)
       : PHASE_STATUS.DRAFT,
     color: (phase?.color || 'bg-accent-blue') as string,
     createdAt: Number.isFinite(phase?.createdAt) ? phase.createdAt : Date.now(),

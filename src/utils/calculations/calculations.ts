@@ -771,7 +771,7 @@ export const resolveCardioPricing = (
     inputs,
   });
   const minutes = seconds / 60;
-  const cardioType = cardioTypes?.[session.type!];
+  const cardioType = cardioTypes?.[session.type ?? ''];
   const {
     weight: weightKg,
     age,
@@ -780,8 +780,13 @@ export const resolveCardioPricing = (
 
   const watts = readMetric(session.metrics?.avgPowerWatts);
   const efficiency = cardioType?.powerEfficiency;
-  if (efficiency && watts! > 0 && watts! <= MAX_PLAUSIBLE_POWER_WATTS) {
-    return price('power', (watts! * seconds) / (JOULES_PER_KCAL * efficiency), {
+  if (
+    efficiency &&
+    watts != null &&
+    watts > 0 &&
+    watts <= MAX_PLAUSIBLE_POWER_WATTS
+  ) {
+    return price('power', (watts * seconds) / (JOULES_PER_KCAL * efficiency), {
       watts,
       efficiency,
     });
@@ -814,7 +819,7 @@ export const resolveCardioPricing = (
     });
   }
 
-  if (distance && !cardioType!.hilly) {
+  if (distance && !cardioType?.hilly) {
     return price('distance', distance.calories, distance.inputs);
   }
 
@@ -891,7 +896,7 @@ const resolveTrainingHeartRateEffort = (
     return null;
   }
   const share = profile.hasPersonalZones
-    ? (heartRate - profile.restingHr!) / (profile.maxHr - profile.restingHr!)
+    ? (heartRate - profile.restingHr) / (profile.maxHr - profile.restingHr)
     : heartRate / profile.maxHr;
   return {
     multiplier: profile.hasPersonalZones
@@ -934,7 +939,7 @@ export const resolveTrainingPricing = (
         ? { multiplier: getRpeMultiplier(rpe), rpe }
         : {
             multiplier:
-              TRAINING_INTENSITY_MULTIPLIERS[session.intensity!] ??
+              TRAINING_INTENSITY_MULTIPLIERS[session.intensity ?? 'moderate'] ??
               TRAINING_INTENSITY_MULTIPLIERS.moderate,
           };
   }
@@ -942,7 +947,7 @@ export const resolveTrainingPricing = (
   const { multiplier: effortMultiplier, ...effortInputs } = effort;
   const region = getBodyRegion(session.bodyRegion);
   const baseCaloriesPerHour =
-    Number(trainingTypes?.[session.type!]?.caloriesPerHour) || 0;
+    Number(trainingTypes?.[session.type ?? '']?.caloriesPerHour) || 0;
   const massFactor = resolveTrainingMassFactor(userData);
   const regionMultiplier = region?.multiplier ?? 1;
 
@@ -1190,17 +1195,17 @@ export const calculateCalorieBreakdown = ({
     normalizedUserData.activityMultipliers ?? DEFAULT_ACTIVITY_MULTIPLIERS;
   const dailyNeatOverride =
     normalizedUserData.dailyNeatOverrides?.[resolvedDateKey] ?? null;
-  const hasDailyNeatOverride =
+  const dailyNeatOverrideMultiplier =
     dailyNeatOverride != null &&
-    Number.isFinite(Number(dailyNeatOverride?.multiplier));
-  const dailyNeatOverrideMultiplier = hasDailyNeatOverride
-    ? clampCustomActivityMultiplier(Number(dailyNeatOverride.multiplier))
-    : null;
-  const rawActivityMultiplier = hasDailyNeatOverride
-    ? dailyNeatOverrideMultiplier!
-    : isTrainingDay
+    Number.isFinite(Number(dailyNeatOverride.multiplier))
+      ? clampCustomActivityMultiplier(Number(dailyNeatOverride.multiplier))
+      : null;
+  const hasDailyNeatOverride = dailyNeatOverrideMultiplier !== null;
+  const rawActivityMultiplier =
+    dailyNeatOverrideMultiplier ??
+    (isTrainingDay
       ? (multipliers.training ?? DEFAULT_ACTIVITY_MULTIPLIERS.training)
-      : (multipliers.rest ?? DEFAULT_ACTIVITY_MULTIPLIERS.rest);
+      : (multipliers.rest ?? DEFAULT_ACTIVITY_MULTIPLIERS.rest));
   const trainingBurn = Math.round(
     getTotalTrainingBurnFromSessions(
       trainingSessions,

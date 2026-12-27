@@ -482,16 +482,17 @@ export const favouriteToIngredientFood = (
     }
     const scale = (value: unknown): number =>
       Math.max(0, toFiniteNumberOrNull(value) ?? 0) * (100 / grams);
-    per100g = {} as NutritionValues;
+    const scaled = {} as NutritionValues;
     MACRO_KEYS.forEach((key) => {
-      per100g![key] = scale(favourite[key]);
+      scaled[key] = scale(favourite[key]);
     });
     NUTRIENT_KEYS.forEach((key) => {
-      per100g![key] =
+      scaled[key] =
         toFiniteNumberOrNull(favourite[key]) == null
           ? null
           : scale(favourite[key]);
     });
+    per100g = scaled;
   }
 
   return {
@@ -522,7 +523,7 @@ export const getRecipeStartGrams = (
   if (!isRecipeFood(food)) {
     return null;
   }
-  const servingGrams = toPositiveNumberOrNull(food!.servingGrams);
+  const servingGrams = toPositiveNumberOrNull(food?.servingGrams);
   return servingGrams == null
     ? null
     : Math.min(servingGrams, RECIPE_MAX_SERVING_GRAMS);

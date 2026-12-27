@@ -350,14 +350,13 @@ export const buildDailySnapshot = ({
   // goal (a mid-day switch or a phase change). A legacy past snapshot keeps its
   // goal; its target stays unknown (`null`) and readers fall back to nominal.
   const recordedGoal = String(existingSnapshot?.goalAtSnapshot ?? '').trim();
-  const keepsRecordedGoal =
-    Boolean(existingSnapshot) &&
-    normalizedDateKey < todayKey &&
-    isGoalKey(recordedGoal);
+  const pastSnapshot =
+    existingSnapshot && normalizedDateKey < todayKey ? existingSnapshot : null;
+  const keepsRecordedGoal = pastSnapshot !== null && isGoalKey(recordedGoal);
   const resolvedGoalKey = goalKey ?? userData?.selectedGoal;
   const goalTarget = keepsRecordedGoal
-    ? isFiniteNumber(existingSnapshot!.goalTarget)
-      ? (Math.round(Number(existingSnapshot!.goalTarget)) as DeficitKcal)
+    ? isFiniteNumber(pastSnapshot.goalTarget)
+      ? (Math.round(Number(pastSnapshot.goalTarget)) as DeficitKcal)
       : null
     : ((0 -
         resolveGoalCalorieDelta(
@@ -389,15 +388,10 @@ export const buildDailySnapshot = ({
   // Past days freeze whatever custom TDEE modifier was recorded on their
   // snapshot (or 0% for legacy snapshots) so changing today's modifier never
   // rewrites historical TDEE.
-  const keepsRecordedModifier =
-    Boolean(existingSnapshot) && normalizedDateKey < todayKey;
-  const recordedModifierPercent = keepsRecordedModifier
-    ? clampCustomTdeeModifierPercent(
-        existingSnapshot!.customTdeeModifierPercent,
-        0
-      )
+  const recordedModifierPercent = pastSnapshot
+    ? clampCustomTdeeModifierPercent(pastSnapshot.customTdeeModifierPercent, 0)
     : null;
-  const customTdeeModifierContext = keepsRecordedModifier
+  const customTdeeModifierContext = pastSnapshot
     ? {
         enabled: recordedModifierPercent !== 0,
         percent: recordedModifierPercent,

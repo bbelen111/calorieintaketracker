@@ -1572,15 +1572,11 @@ export const saveEnergyMapData = async (data: UserData): Promise<boolean> => {
       return true;
     }
 
-    const profileSerialized = hasProfileChanges
-      ? JSON.stringify(profileData)
-      : null;
-
     const primaryResults = await Promise.allSettled([
       hasProfileChanges
         ? Preferences.set({
             key: PROFILE_KEY,
-            value: profileSerialized!,
+            value: JSON.stringify(profileData),
           })
         : Promise.resolve('skipped-profile-write'),
       hasHistoryChanges

@@ -128,12 +128,10 @@ export const estimatePulseFromSignal = (
   // Prefer the fundamental: a strong peak at half the lag means the "best"
   // lag is a harmonic (two beats).
   const halfLag = Math.round(bestLag / 2);
-  if (
-    halfLag >= minLag &&
-    (values.get(halfLag) ?? -Infinity) > 0.8 * bestValue
-  ) {
+  const halfValue = values.get(halfLag) ?? -Infinity;
+  if (halfLag >= minLag && halfValue > 0.8 * bestValue) {
     bestLag = halfLag;
-    bestValue = values.get(halfLag)!;
+    bestValue = halfValue;
   }
 
   // Parabolic interpolation for a sub-sample lag.

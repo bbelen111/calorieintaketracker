@@ -61,8 +61,8 @@ const resolveScale = (
 ): number => {
   const option =
     options.find((candidate) => candidate.key === key) ??
-    options.find((candidate) => candidate.key === fallbackKey)!;
-  return option.scale;
+    options.find((candidate) => candidate.key === fallbackKey);
+  return option?.scale ?? 1;
 };
 
 /** The multiplier for a (possibly invalid) font-scale key; never throws. */

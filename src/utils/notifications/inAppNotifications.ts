@@ -575,13 +575,11 @@ export const buildDueInAppNotifications = ({
     Array.isArray(weightEntries) &&
     weightEntries.length > 0
   ) {
-    const sortedWeights = [...weightEntries]
-      .filter((entry) => normalizeDateKey(entry?.date))
-      .sort((a, b) =>
-        normalizeDateKey(a.date)!.localeCompare(normalizeDateKey(b.date)!)
-      );
-    const latestWeight = sortedWeights[sortedWeights.length - 1];
-    const latestDateKey = normalizeDateKey(latestWeight?.date);
+    const latestDateKey = weightEntries
+      .map((entry) => normalizeDateKey(entry?.date))
+      .filter(Boolean)
+      .sort()
+      .at(-1);
     if (latestDateKey) {
       const daysSinceLast = diffDateKeysInDays(latestDateKey, todayKey);
       const dueAtMs = resolveDueAtMs(todayKey, rules.staleWeighIn.time);

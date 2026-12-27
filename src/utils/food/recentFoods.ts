@@ -46,7 +46,7 @@ const resolveLoggedAt = (
   dateKey: string
 ): number => {
   const logged =
-    typeof timestamp === 'number' ? timestamp : Date.parse(timestamp!);
+    typeof timestamp === 'number' ? timestamp : Date.parse(timestamp ?? '');
   if (Number.isFinite(logged)) {
     return logged;
   }

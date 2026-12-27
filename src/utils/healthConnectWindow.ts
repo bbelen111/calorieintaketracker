@@ -153,9 +153,9 @@ export const aggregateQuantityBySourceDetailed = (
     }
 
     hasSamples = true;
-    const sourceKey = (sample!.sourceId ||
-      sample!.sourceName ||
-      'unknown') as string;
+    const sourceKey = String(
+      sample?.sourceId || sample?.sourceName || 'unknown'
+    );
     bySource[sourceKey] = (bySource[sourceKey] || 0) + rawValue;
   });
 

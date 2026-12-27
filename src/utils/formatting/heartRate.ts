@@ -19,7 +19,7 @@ const RESTING_METHOD_LABELS: Record<string, string> = {
 /** 'watch' | 'manual' | 'estimated' | null */
 export const describeRestingHrMethod = (
   method: string | null | undefined
-): string | null => RESTING_METHOD_LABELS[method!] ?? null;
+): string | null => RESTING_METHOD_LABELS[method ?? ''] ?? null;
 
 const SESSION_SOURCE_LABELS: Record<string, string> = {
   healthConnect: 'From watch',
@@ -29,7 +29,7 @@ const SESSION_SOURCE_LABELS: Record<string, string> = {
 
 export const describeSessionHeartRateSource = (
   source: string | null | undefined
-): string | null => SESSION_SOURCE_LABELS[source!] ?? null;
+): string | null => SESSION_SOURCE_LABELS[source ?? ''] ?? null;
 
 const MAX_SOURCE_LABELS: Record<string, string> = {
   custom: 'custom',
@@ -39,7 +39,7 @@ const MAX_SOURCE_LABELS: Record<string, string> = {
 
 export const describeMaxHrSource = (
   source: string | null | undefined
-): string => MAX_SOURCE_LABELS[source!] ?? '';
+): string => MAX_SOURCE_LABELS[source ?? ''] ?? '';
 
 /** "+2.4 bpm" / "-3 bpm" / "0 bpm" (uncoloured by design). */
 export const formatSignedBpm = (value: unknown): string => {

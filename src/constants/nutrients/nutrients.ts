@@ -185,7 +185,8 @@ export const normalizeNutrients = (
   const carbs = toFiniteNumberOrNull(parentTotals?.carbs);
 
   const scope =
-    NUTRIENT_INVARIANT_SCOPES[source!] ?? NUTRIENT_INVARIANT_SCOPES.default;
+    NUTRIENT_INVARIANT_SCOPES[source ?? 'default'] ??
+    NUTRIENT_INVARIANT_SCOPES.default;
   const rules = new Set(scope);
 
   if (

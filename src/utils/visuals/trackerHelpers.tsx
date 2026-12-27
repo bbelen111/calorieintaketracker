@@ -20,6 +20,7 @@ import { getDateKeyDayDifference, getTodayDateKey } from '../data/dateKeys.ts';
 import { METRIC_UNITS } from '../units/unitFormatter.ts';
 import {
   getGoalDirectionThreshold,
+  getGoalKeyRateBand,
   getGoalRateBand,
 } from '../../constants/goals/goalDefinitions.ts';
 import type { MetricTrend, TrendDirection } from '../../types/measurements.ts';
@@ -191,7 +192,7 @@ export const getGoalWeeklyTarget = (
   const range =
     isBodyFat || bodyWeight.linearUnit === 'kg'
       ? edges.map(formatBandEdge).join('-')
-      : edges.map((kg) => bodyWeight.toNumber(kg)!.toFixed(1)).join('-');
+      : edges.map((kg) => (bodyWeight.toNumber(kg) ?? 0).toFixed(1)).join('-');
   return `${sign}${range} ${unit}`;
 };
 
@@ -213,7 +214,7 @@ export const getGoalRateRangeText = (
   const unit = isBodyFat ? '%/week' : `${bodyWeight.linearUnit}/week`;
   const band =
     getGoalRateBand(selectedGoal, metricType) ??
-    getGoalRateBand('maintenance', metricType)!;
+    getGoalKeyRateBand('maintenance', metricType);
   const sign = band.direction === 'down' ? -1 : 1;
   const bounds =
     band.direction === 'flat'
@@ -223,7 +224,7 @@ export const getGoalRateRangeText = (
     const magnitude =
       isBodyFat || bodyWeight.linearUnit === 'kg'
         ? formatBandEdge(Math.abs(value))
-        : Math.abs(bodyWeight.toNumber(value)!).toFixed(1);
+        : Math.abs(bodyWeight.toNumber(value) ?? 0).toFixed(1);
     return `${value > 0 ? '+' : value < 0 ? '-' : ''}${magnitude}`;
   };
   return `${bounds.map(format).join(' to ')} ${unit}`;
@@ -392,7 +393,8 @@ export const buildTaggedChartSlots = <Entry,>({
   windowSize: number;
   chartHeight: number;
 }): (ChartSlot | null)[] => {
-  const total = Array.isArray(days) ? days.length : 0;
+  const list = Array.isArray(days) ? days : [];
+  const total = list.length;
   const tagged = new Array<ChartSlot | null>(total).fill(null);
   if (!total || range <= 0) {
     return tagged;
@@ -406,15 +408,15 @@ export const buildTaggedChartSlots = <Entry,>({
     return { x: pad + index * step, y: (1 - bounded) * chartHeight };
   };
 
-  const realIndexes: number[] = [];
+  const realPoints: { index: number; value: number }[] = [];
   for (let i = 0; i < total; i += 1) {
-    const entry = days![i]?.entry;
+    const entry = list[i]?.entry;
     if (!entry) continue;
     const value = Number(getValue(entry));
     if (!Number.isFinite(value)) continue;
-    realIndexes.push(i);
+    realPoints.push({ index: i, value });
     tagged[i] = {
-      date: days![i].date,
+      date: list[i].date,
       value,
       ...pointAt(i, value),
       isInterpolated: false,
@@ -422,19 +424,17 @@ export const buildTaggedChartSlots = <Entry,>({
   }
 
   // Interpolate interior gap runs between consecutive real points.
-  for (let r = 0; r < realIndexes.length - 1; r += 1) {
-    const startIndex = realIndexes[r];
-    const endIndex = realIndexes[r + 1];
+  for (let r = 0; r < realPoints.length - 1; r += 1) {
+    const { index: startIndex, value: startValue } = realPoints[r];
+    const { index: endIndex, value: endValue } = realPoints[r + 1];
     const gapLength = endIndex - startIndex - 1;
     if (gapLength <= 0) continue;
 
-    const startValue = tagged[startIndex]!.value;
-    const endValue = tagged[endIndex]!.value;
     for (let i = startIndex + 1; i < endIndex; i += 1) {
       const t = (i - startIndex) / (endIndex - startIndex);
       const value = startValue + (endValue - startValue) * t;
       tagged[i] = {
-        date: days![i].date,
+        date: list[i].date,
         value,
         ...pointAt(i, value),
         isInterpolated: true,

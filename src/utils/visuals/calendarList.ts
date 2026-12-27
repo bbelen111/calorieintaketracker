@@ -69,9 +69,9 @@ export const groupDatedItemsByMonth = <Item extends DatedItem>(
     scope === 'month' &&
     Number.isInteger(year) &&
     Number.isInteger(month) &&
-    month! >= 0 &&
-    month! <= 11
-      ? `${year}-${String(month! + 1).padStart(2, '0')}`
+    month >= 0 &&
+    month <= 11
+      ? `${year}-${String(month + 1).padStart(2, '0')}`
       : null;
 
   const valid: {
@@ -181,7 +181,7 @@ export const findNearestPopulatedMonths = (
   }
 
   return {
-    prev: prevKey ? buckets.get(prevKey)! : null,
-    next: nextKey ? buckets.get(nextKey)! : null,
+    prev: prevKey ? (buckets.get(prevKey) ?? null) : null,
+    next: nextKey ? (buckets.get(nextKey) ?? null) : null,
   };
 };
