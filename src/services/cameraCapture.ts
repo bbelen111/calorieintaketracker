@@ -11,6 +11,9 @@ import {
   computeCoverCrop,
   fitWithinMaxEdge,
 } from '../utils/visuals/cameraFrame.ts';
+import type { CropRect } from '../utils/visuals/cameraFrame.ts';
+
+type CanvasSource = HTMLVideoElement | HTMLCanvasElement;
 
 /**
  * Size budget for one captured photo. The AI proxy rejects a `messages` payload
@@ -40,7 +43,9 @@ export const isCameraCaptureSupported = () =>
   typeof navigator !== 'undefined' &&
   typeof navigator.mediaDevices?.getUserMedia === 'function';
 
-export const openCameraStream = async ({ facingMode = 'environment' } = {}) =>
+export const openCameraStream = async ({
+  facingMode = 'environment',
+}: { facingMode?: string } = {}) =>
   navigator.mediaDevices.getUserMedia({
     audio: false,
     video: {
@@ -50,12 +55,12 @@ export const openCameraStream = async ({ facingMode = 'environment' } = {}) =>
     },
   });
 
-export const stopCameraStream = (stream) => {
+export const stopCameraStream = (stream: MediaStream | null | undefined) => {
   stream?.getTracks().forEach((track) => track.stop());
 };
 
-export const classifyCameraError = (error) => {
-  switch (error?.name) {
+export const classifyCameraError = (error: unknown): string => {
+  switch ((error as Error | null)?.name) {
     case 'NotAllowedError':
     case 'SecurityError':
       return CAMERA_ERROR.PERMISSION;
@@ -80,20 +85,28 @@ export const countCameras = async () => {
   }
 };
 
-export const supportsTorch = (track) =>
-  Boolean(track?.getCapabilities?.()?.torch);
+export const supportsTorch = (track: MediaStreamTrack | null | undefined) =>
+  Boolean(
+    (track?.getCapabilities?.() as { torch?: boolean } | undefined)?.torch
+  );
 
-/** @returns {Promise<boolean>} whether the torch accepted the change */
-export const setTorch = async (track, enabled) => {
+/** Resolves to whether the torch accepted the change. */
+export const setTorch = async (track: MediaStreamTrack, enabled: boolean) => {
   try {
-    await track.applyConstraints({ advanced: [{ torch: enabled }] });
+    await track.applyConstraints({
+      advanced: [{ torch: enabled } as MediaTrackConstraintSet],
+    });
     return true;
   } catch {
     return false;
   }
 };
 
-const drawToCanvas = (source, crop, size) => {
+const drawToCanvas = (
+  source: CanvasSource,
+  crop: CropRect,
+  size: { width: number; height: number }
+) => {
   const canvas = document.createElement('canvas');
   canvas.width = size.width;
   canvas.height = size.height;
@@ -115,7 +128,10 @@ const drawToCanvas = (source, crop, size) => {
   return canvas;
 };
 
-const encodeJpeg = (canvas, quality) =>
+const encodeJpeg = (
+  canvas: HTMLCanvasElement,
+  quality: number
+): Promise<Blob> =>
   new Promise((resolve, reject) => {
     canvas.toBlob(
       (blob) =>
@@ -133,9 +149,15 @@ const encodeJpeg = (canvas, quality) =>
  * down the video as soon as this returns its promise.
  */
 export const captureMealPhoto = async (
-  video,
-  { viewportWidth, viewportHeight } = {}
-) => {
+  video: HTMLVideoElement,
+  {
+    viewportWidth,
+    viewportHeight,
+  }: { viewportWidth: number; viewportHeight: number } = {} as {
+    viewportWidth: number;
+    viewportHeight: number;
+  }
+): Promise<File> => {
   const crop = computeCoverCrop(
     video?.videoWidth,
     video?.videoHeight,
@@ -153,7 +175,7 @@ export const captureMealPhoto = async (
   );
   const wholeFrame = { x: 0, y: 0, width: frame.width, height: frame.height };
 
-  let blob = null;
+  let blob: Blob | null = null;
   for (const { maxEdge, quality } of ENCODE_STEPS) {
     const size = fitWithinMaxEdge(frame.width, frame.height, maxEdge);
     const canvas =
@@ -164,7 +186,7 @@ export const captureMealPhoto = async (
     if (blob.size <= CAMERA_CAPTURE_MAX_BYTES) break;
   }
 
-  return new File([blob], `meal-photo-${Date.now()}.jpg`, {
+  return new File([blob!], `meal-photo-${Date.now()}.jpg`, {
     type: 'image/jpeg',
   });
 };

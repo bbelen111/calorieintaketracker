@@ -7,7 +7,7 @@ import {
 } from '../../src/constants/notifications/notificationConfig.ts';
 import { DEFAULT_UNIT_PREFERENCES } from '../../src/constants/units/units.ts';
 import { buildNotificationPlan } from '../../src/utils/notifications/notificationPlanner.ts';
-import { searchBarcode } from '../../src/services/openFoodFacts.js';
+import { searchBarcode } from '../../src/services/openFoodFacts.ts';
 
 const NOW = new Date(2026, 2, 10, 12, 0, 0);
 

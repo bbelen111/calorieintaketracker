@@ -1,4 +1,3 @@
-/* eslint-disable no-undef */
 import { Capacitor } from '@capacitor/core';
 import {
   convertOpenFoodFactsSodium,
@@ -7,6 +6,32 @@ import {
   scaleNutrientValues,
 } from '../constants/nutrients/nutrients.ts';
 import { KJ_PER_KCAL, roundTo } from '../utils/units/unitFormatter.ts';
+import type { OpenFoodFactsSodium } from '../constants/nutrients/nutrients.ts';
+import type {
+  FoodItem,
+  FoodPortion,
+  MacroMap,
+  NutritionValues,
+} from '../types/food.ts';
+
+type OffNutriments = OpenFoodFactsSodium & Record<string, unknown>;
+
+/** The fields read from an Open Food Facts product; none are validated. */
+interface OffProduct {
+  nutriments?: OffNutriments | null;
+  product_name?: unknown;
+  brands?: unknown;
+  serving_size?: string;
+  serving_quantity?: unknown;
+  serving_quantity_unit?: unknown;
+}
+
+/** A scanned product: each portion carries its own values. */
+export interface BarcodeFood extends FoodItem {
+  barcode: string;
+  portions: (FoodPortion & { macros: NutritionValues })[];
+  cachedAt: number;
+}
 
 const API_BASE = (
   (typeof import.meta.env?.VITE_OPENFOODFACTS_API_BASE === 'string'
@@ -15,7 +40,10 @@ const API_BASE = (
 ).trim();
 
 export class OpenFoodFactsError extends Error {
-  constructor(message, status = 0, details = null) {
+  declare status: number;
+  declare details: unknown;
+
+  constructor(message: string, status = 0, details: unknown = null) {
     super(message);
     this.name = 'OpenFoodFactsError';
     this.status = status;
@@ -23,17 +51,17 @@ export class OpenFoodFactsError extends Error {
   }
 }
 
-function round2(num) {
+function round2(num: unknown) {
   return Math.round(Number(num || 0) * 100) / 100;
 }
 
-function normalizeBarcode(barcode) {
+function normalizeBarcode(barcode: unknown) {
   return String(barcode ?? '')
     .replace(/\D/g, '')
     .trim();
 }
 
-function parseServingGrams(product) {
+function parseServingGrams(product: OffProduct | null | undefined) {
   const directQuantity = Number(product?.serving_quantity);
   if (
     Number.isFinite(directQuantity) &&
@@ -58,7 +86,10 @@ function parseServingGrams(product) {
 // mg (with a salt fallback). OFF follows the EU/international label standard:
 // "carbohydrates" is net carbs and fiber is listed separately, so fiber is not
 // constrained against carbs here.
-function buildOffMicroNutrients(nutriments, parentTotals) {
+function buildOffMicroNutrients(
+  nutriments: OffNutriments,
+  parentTotals: Pick<MacroMap, 'carbs' | 'fats'>
+) {
   const raw = {
     fiber: normalizeNutrientValue(nutriments.fiber_100g, 'fiber'),
     sodium: convertOpenFoodFactsSodium(nutriments),
@@ -75,7 +106,7 @@ function buildOffMicroNutrients(nutriments, parentTotals) {
   }).nutrients;
 }
 
-const toFiniteOrNull = (value) => {
+const toFiniteOrNull = (value: unknown) => {
   if (value == null || value === '') return null;
   const numeric = Number(value);
   return Number.isFinite(numeric) ? numeric : null;
@@ -83,7 +114,7 @@ const toFiniteOrNull = (value) => {
 
 // Per-100g energy in kcal. Products that only declare kilojoules are converted:
 // `energy-kj_100g`, else `energy_100g`, which Open Food Facts keeps in kJ.
-function resolveEnergyKcal(nutriments) {
+function resolveEnergyKcal(nutriments: OffNutriments) {
   const kcal = toFiniteOrNull(nutriments['energy-kcal_100g']);
   if (kcal != null) {
     return Math.max(0, Math.round(kcal));
@@ -96,8 +127,8 @@ function resolveEnergyKcal(nutriments) {
     : Math.max(0, roundTo(kilojoules / KJ_PER_KCAL, 2));
 }
 
-function mapProductToFood(product, barcode) {
-  const nutriments = product?.nutriments || {};
+function mapProductToFood(product: OffProduct, barcode: string): BarcodeFood {
+  const nutriments: OffNutriments = product?.nutriments || {};
 
   const baseMacros = {
     calories: resolveEnergyKcal(nutriments),
@@ -162,7 +193,10 @@ function mapProductToFood(product, barcode) {
   };
 }
 
-async function apiRequest(action, params = {}) {
+async function apiRequest(
+  action: string,
+  params: Record<string, unknown> = {}
+): Promise<{ product?: OffProduct | null } | null> {
   const resolvedBase = API_BASE || '/api/openfoodfacts';
 
   if (Capacitor.isNativePlatform() && resolvedBase.startsWith('/')) {
@@ -208,7 +242,7 @@ async function apiRequest(action, params = {}) {
   } catch (error) {
     clearTimeout(timeoutId);
 
-    if (error?.name === 'AbortError') {
+    if ((error as Error)?.name === 'AbortError') {
       throw new OpenFoodFactsError('Request timed out', 408);
     }
 
@@ -219,12 +253,12 @@ async function apiRequest(action, params = {}) {
     throw new OpenFoodFactsError(
       'Network error - check your connection',
       0,
-      error?.message
+      (error as Error)?.message
     );
   }
 }
 
-export async function searchBarcode(barcode) {
+export async function searchBarcode(barcode: unknown): Promise<BarcodeFood> {
   const cleanBarcode = normalizeBarcode(barcode);
   if (!cleanBarcode || cleanBarcode.length < 8) {
     throw new OpenFoodFactsError('Invalid barcode format', 400);

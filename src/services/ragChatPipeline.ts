@@ -6,7 +6,7 @@
  * stubbed OpenRouter modules and reused without the modal's DOM/state weight.
  *
  * Design notes:
- * - `modules` are injected (the modal lazy-imports `services/openrouter.js` to
+ * - `modules` are injected (the modal lazy-imports `services/openrouter.ts` to
  *   preserve bundle splitting; tests inject plain stubs).
  * - `telemetry` callbacks are injected with no-op defaults so the pipeline
  *   stays pure outside the app (Node tests never touch Dexie).
@@ -19,11 +19,11 @@ import {
   dedupeExtractedFoodEntries,
   FOOD_SEARCH_SOURCE,
   resolveAiFoodEntry,
-} from './foodSearch.js';
+} from './foodSearch.ts';
 import {
   buildLookupContextEntryKey,
   resolveFoodLookupContext,
-} from './foodLookupContext.js';
+} from './foodLookupContext.ts';
 import { mergePresentationEntriesWithVerified } from '../utils/food/aiPresentationMerge.ts';
 import {
   formatAiFoodEntryName,
@@ -40,7 +40,92 @@ import {
   RAG_MAX_DEFERRED_GROUNDING_ENTRIES,
   RAG_LOOKUP_CONCURRENCY_LIMIT,
   resolveRagStageTimeoutMs,
-} from './ragBudget.js';
+} from './ragBudget.ts';
+import type {
+  AiChatResult,
+  AiFoodEntry,
+  FoodLookupContext,
+  FoodParserPayload,
+  GroundedEstimate,
+} from '../types/ai.ts';
+import type { MacroKey } from '../types/food.ts';
+import type { UnitPreferences } from '../types/userData.ts';
+import type { LookupContextOptions } from './foodLookupContext.ts';
+import type {
+  ChatHistoryItem,
+  ExtractionOptions,
+  MessageOptions,
+  PresentationOptions,
+} from './openrouter.ts';
+import type { TokenUsage } from './ragTelemetry.ts';
+
+/** A message of the food chat, as the screen keeps it. */
+export interface ChatMessage {
+  id?: string;
+  role?: string;
+  status?: string;
+  text?: unknown;
+  attachments?: { file?: unknown }[];
+  foodParser?: FoodParserPayload | null;
+}
+
+/** The functions of `openrouter.ts` the pipeline calls. */
+interface PipelineModules {
+  sendOpenRouterMessage?: (options: MessageOptions) => Promise<AiChatResult>;
+  sendOpenRouterExtraction?: (
+    options: ExtractionOptions
+  ) => Promise<AiChatResult>;
+  sendOpenRouterPresentation?: (
+    options: PresentationOptions
+  ) => Promise<AiChatResult>;
+  fetchMacrosWithGrounding?: (
+    foodName: string,
+    signal: AbortSignal | null | undefined,
+    timeoutMs: number
+  ) => Promise<GroundedEstimate>;
+}
+
+type PipelineTelemetry = Partial<
+  Pick<
+    typeof import('./ragTelemetry.ts'),
+    | 'recordRagStageLatency'
+    | 'recordRagExtractionOutcome'
+    | 'recordRagLookupStats'
+    | 'recordRagPresentationNameDrift'
+    | 'recordRagPresentationIssues'
+    | 'recordRagTokenUsage'
+  >
+>;
+
+type DisplayUnits = Partial<UnitPreferences> | null | undefined;
+
+interface PipelineOptions {
+  message?: string | null;
+  files?: File[];
+  history?: ChatHistoryItem[];
+  chatMessages?: ChatMessage[];
+  beforeMessageId?: string | null;
+  assistantMessageId?: string | null;
+  isOnline?: boolean;
+  enableRag?: boolean;
+  displayUnits?: DisplayUnits;
+  signal?: AbortSignal | null;
+  modules?: PipelineModules;
+  lookupOptions?: LookupContextOptions | null;
+  /** Overrides per stage; see `resolveRagStageTimeoutMs`. */
+  timeoutMs?: Record<string, number>;
+  onStageChange?: (stage: string) => void;
+  telemetry?: PipelineTelemetry;
+}
+
+interface PipelineResult {
+  result: AiChatResult | null;
+  lookupContext: FoodLookupContext | null;
+  schemaVersion: string | null;
+  extractionSchemaVersion: string | null;
+  presentationSkipped: boolean;
+  mode: 'rag' | 'legacy';
+}
 
 export const CHAT_HISTORY_MESSAGE_LIMIT = 48;
 
@@ -77,9 +162,12 @@ const getNowMs = () => {
  * a text note instead; only the CURRENT message's files are sent (via the
  * pipeline's `files` argument).
  */
-export const buildStructuredChatHistory = (messages, options = {}) => {
+export const buildStructuredChatHistory = (
+  messages: ChatMessage[] | null,
+  options: { beforeMessageId?: string | null } = {}
+): ChatHistoryItem[] => {
   const { beforeMessageId = null } = options;
-  const history = [];
+  const history: ChatHistoryItem[] = [];
 
   for (const message of Array.isArray(messages) ? messages : []) {
     if (beforeMessageId && message.id === beforeMessageId) {
@@ -94,7 +182,7 @@ export const buildStructuredChatHistory = (messages, options = {}) => {
     }
 
     if (message.role === 'user') {
-      const parts = [];
+      const parts: { text: string }[] = [];
       const text = typeof message.text === 'string' ? message.text.trim() : '';
       if (text) {
         parts.push({ text });
@@ -131,9 +219,12 @@ export const buildStructuredChatHistory = (messages, options = {}) => {
  * Builds a compact rolling summary of previously logged food entries for the
  * extraction prompt (recent foods shown to the model as context).
  */
-export const buildRollingFoodContextSummary = (messages, options = {}) => {
+export const buildRollingFoodContextSummary = (
+  messages: ChatMessage[] | null,
+  options: { beforeMessageId?: string | null; maxEntries?: number } = {}
+): string => {
   const { beforeMessageId = null, maxEntries = 8 } = options;
-  const contextItems = [];
+  const contextItems: string[] = [];
 
   for (const message of Array.isArray(messages) ? messages : []) {
     if (beforeMessageId && message.id === beforeMessageId) {
@@ -185,7 +276,11 @@ export const mergeEntriesWithLookupContext = ({
   entries = [],
   messageId = '',
   lookupContext = null,
-}) => {
+}: {
+  entries?: AiFoodEntry[] | null;
+  messageId?: string | null;
+  lookupContext?: FoodLookupContext | null;
+}): AiFoodEntry[] => {
   const safeEntries = Array.isArray(entries) ? entries : [];
   const safeMessageId = String(messageId || '').trim();
   const safeLookupContext =
@@ -221,7 +316,9 @@ export const mergeEntriesWithLookupContext = ({
  * an identity operation, so skipping saves one billable LLM call plus its
  * latency (~30% end-to-end on the common single-food message).
  */
-export const shouldSkipPresentationPass = ({ verifiedEntries = [] } = {}) =>
+export const shouldSkipPresentationPass = ({
+  verifiedEntries = [],
+}: { verifiedEntries?: AiFoodEntry[] } = {}): boolean =>
   Array.isArray(verifiedEntries) && verifiedEntries.length <= 1;
 
 const telemetryNoop = async () => {};
@@ -233,7 +330,7 @@ const telemetryNoop = async () => {};
  * only the recording stops blocking the next stage. A rejected telemetry
  * promise must never surface as an unhandled rejection in the chat flow.
  */
-const fireAndForgetTelemetry = (promise) => {
+const fireAndForgetTelemetry = (promise: Promise<void>) => {
   Promise.resolve(promise).catch(() => {});
 };
 
@@ -242,13 +339,18 @@ const fireAndForgetTelemetry = (promise) => {
  * spend per stage is visible in telemetry (`raw.usage` is otherwise
  * discarded). Returns null when the response carries no usage block.
  */
-const extractUsageStats = (raw) => {
-  const usage = raw?.usage && typeof raw.usage === 'object' ? raw.usage : null;
+const extractUsageStats = (raw: unknown): TokenUsage | null => {
+  const usage = (
+    (raw as { usage?: unknown } | null)?.usage &&
+    typeof (raw as { usage?: unknown }).usage === 'object'
+      ? (raw as { usage?: unknown }).usage
+      : null
+  ) as Record<string, unknown> | null;
   if (!usage) {
     return null;
   }
 
-  const stats = {};
+  const stats: TokenUsage = {};
   const promptTokens = Number(usage.prompt_tokens ?? usage.promptTokens);
   const completionTokens = Number(
     usage.completion_tokens ?? usage.completionTokens
@@ -268,7 +370,10 @@ const extractUsageStats = (raw) => {
   return Object.keys(stats).length > 0 ? stats : null;
 };
 
-const normalizeExtractedEntryNames = (entries = [], userMessage = '') => {
+const normalizeExtractedEntryNames = (
+  entries: AiFoodEntry[] = [],
+  userMessage = ''
+) => {
   const safeEntries = Array.isArray(entries) ? entries : [];
   return safeEntries.map((entry) => {
     if (!entry || typeof entry !== 'object') {
@@ -284,7 +389,7 @@ const normalizeExtractedEntryNames = (entries = [], userMessage = '') => {
   });
 };
 
-const formatMacroGramsForSummary = (value) => {
+const formatMacroGramsForSummary = (value: unknown) => {
   const numeric = Number(value);
   if (!Number.isFinite(numeric) || numeric < 0) {
     return '0g';
@@ -294,8 +399,8 @@ const formatMacroGramsForSummary = (value) => {
 };
 
 const didVerificationMateriallyChangeEntries = (
-  extractedEntries = [],
-  verifiedEntries = []
+  extractedEntries: AiFoodEntry[] = [],
+  verifiedEntries: AiFoodEntry[] = []
 ) => {
   if (
     !Array.isArray(extractedEntries) ||
@@ -320,7 +425,7 @@ const didVerificationMateriallyChangeEntries = (
       return true;
     }
 
-    return ['protein', 'carbs', 'fats'].some((key) => {
+    return (['protein', 'carbs', 'fats'] as MacroKey[]).some((key) => {
       const verifiedVal = Math.max(0, Number(verified[key]) || 0);
       const extractedVal = Math.max(0, Number(extracted[key]) || 0);
       return (
@@ -330,7 +435,10 @@ const didVerificationMateriallyChangeEntries = (
   });
 };
 
-const buildVerifiedSummaryText = (verifiedEntries = [], displayUnits) => {
+const buildVerifiedSummaryText = (
+  verifiedEntries: AiFoodEntry[] = [],
+  displayUnits?: DisplayUnits
+) => {
   const safeEntries = Array.isArray(verifiedEntries) ? verifiedEntries : [];
   if (safeEntries.length === 0) {
     return "Here's your parsed food entry.";
@@ -362,7 +470,13 @@ const buildVerifiedResultFromEntries = ({
   verifiedEntries,
   displayUnits,
   presentationSkipped = false,
-}) => {
+}: {
+  extractionResult: AiChatResult | null;
+  extractedEntries?: AiFoodEntry[];
+  verifiedEntries: AiFoodEntry[];
+  displayUnits?: DisplayUnits;
+  presentationSkipped?: boolean;
+}): AiChatResult => {
   const proseDiverged = didVerificationMateriallyChangeEntries(
     extractedEntries,
     verifiedEntries
@@ -406,7 +520,7 @@ export const runRagChatPipeline = async ({
   timeoutMs = {},
   onStageChange = () => {},
   telemetry = {},
-} = {}) => {
+}: PipelineOptions = {}): Promise<PipelineResult> => {
   const {
     sendOpenRouterMessage,
     sendOpenRouterExtraction,
@@ -430,9 +544,9 @@ export const runRagChatPipeline = async ({
     tokenUsage: telemetry.recordRagTokenUsage || telemetryNoop,
   };
 
-  const transitionStage = (nextStage) => onStageChange(nextStage);
+  const transitionStage = (nextStage: string) => onStageChange(nextStage);
 
-  const resolveStageTimeout = (stage) => {
+  const resolveStageTimeout = (stage: string) => {
     const override = timeoutMs[stage];
     return Number.isFinite(Number(override)) && Number(override) > 0
       ? Number(override)
@@ -451,12 +565,12 @@ export const runRagChatPipeline = async ({
   const normalizedLookupOptions =
     lookupOptions && typeof lookupOptions === 'object' ? lookupOptions : {};
 
-  let result = null;
-  let preResolvedLookupContext = {};
-  let lookupContext = null;
+  let result: AiChatResult | null = null;
+  let preResolvedLookupContext: FoodLookupContext = {};
+  let lookupContext: FoodLookupContext | null = null;
   let lookupStatsRecorded = false;
-  let extractionSchemaVersion = null;
-  let resultSchemaVersion = null;
+  let extractionSchemaVersion: string | null = null;
+  let resultSchemaVersion: string | null = null;
   let presentationSkipped = false;
 
   /** Fail-closed guard: without a usable extraction module, fall back to the
@@ -469,7 +583,7 @@ export const runRagChatPipeline = async ({
     const extractionStartedAt = getNowMs();
 
     const runExtractionAttempt = async (messageOverride = trimmedText) =>
-      sendOpenRouterExtraction({
+      sendOpenRouterExtraction!({
         message: messageOverride,
         foodContextSummary: rollingFoodContextSummary,
         unitsNote,
@@ -870,7 +984,7 @@ export const runRagChatPipeline = async ({
             typeof console.warn === 'function'
           ) {
             console.warn('Presentation fallback to verified entries', {
-              message: presentationError?.message || 'Unknown error',
+              message: (presentationError as Error)?.message || 'Unknown error',
             });
           }
 
@@ -991,7 +1105,7 @@ export const runRagChatPipeline = async ({
           return resolveAiFoodEntry({
             entry,
             isOnline,
-            lookupMeta: lookupContext[entryKey] || null,
+            lookupMeta: lookupContext![entryKey] || null,
           });
         })
       );
@@ -1007,7 +1121,7 @@ export const runRagChatPipeline = async ({
           normalizedLegacyEntries[index]?.name
         );
         if (item?.lookupMeta) {
-          lookupContext[entryKey] = item.lookupMeta;
+          lookupContext![entryKey] = item.lookupMeta;
         }
       });
 

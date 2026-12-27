@@ -3,11 +3,20 @@ import {
   FOOD_LOG_TOAST_DURATION_MS,
   mergeFoodLogToast,
 } from '../utils/food/foodLogToast.ts';
+import type { FoodLogEvent, FoodLogToast } from '../utils/food/foodLogToast.ts';
+import type { UnitFormatter } from '../utils/units/unitFormatter.ts';
 
-let activeToast = null;
-let dismissTimer = null;
+interface ShowFoodLogToastOptions {
+  now?: number;
+  durationMs?: number;
+  todayKey?: string;
+  units?: UnitFormatter;
+}
+
+let activeToast: FoodLogToast | null = null;
+let dismissTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
 let toastSequence = 0;
-const listeners = new Set();
+const listeners: Set<() => void> = new Set();
 
 const notifyListeners = () => {
   listeners.forEach((listener) => listener());
@@ -34,7 +43,7 @@ export const dismissToast = () => {
   notifyListeners();
 };
 
-const scheduleDismiss = (durationMs) => {
+const scheduleDismiss = (durationMs: number) => {
   clearDismissTimer();
   if (!(durationMs > 0)) {
     return;
@@ -48,9 +57,9 @@ const scheduleDismiss = (durationMs) => {
   }, durationMs);
 };
 
-export const getToastState = () => activeToast;
+export const getToastState = (): FoodLogToast | null => activeToast;
 
-export const subscribeToast = (listener) => {
+export const subscribeToast = (listener: () => void) => {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
@@ -67,9 +76,9 @@ export const useToastState = () =>
  * auto-dismiss timer.
  */
 export const showToast = (
-  toast,
-  { durationMs = FOOD_LOG_TOAST_DURATION_MS } = {}
-) => {
+  toast: Partial<FoodLogToast> | null | undefined,
+  { durationMs = FOOD_LOG_TOAST_DURATION_MS }: { durationMs?: number } = {}
+): FoodLogToast | null => {
   if (!toast || typeof toast !== 'object') {
     return null;
   }
@@ -78,7 +87,7 @@ export const showToast = (
     id: toast.id ?? nextToastId(),
     tone: toast.tone ?? 'success',
     ...toast,
-  };
+  } as FoodLogToast;
 
   activeToast = next;
   scheduleDismiss(durationMs);
@@ -89,7 +98,10 @@ export const showToast = (
 /**
  * Shows or coalesces a food-logging toast and resets its auto-dismiss timer.
  */
-export const showFoodLogToast = (event, options = {}) => {
+export const showFoodLogToast = (
+  event: FoodLogEvent | null | undefined,
+  options: ShowFoodLogToastOptions = {}
+): FoodLogToast => {
   const now = options.now ?? Date.now();
   const durationMs = options.durationMs ?? FOOD_LOG_TOAST_DURATION_MS;
   const next = mergeFoodLogToast(activeToast, event, {

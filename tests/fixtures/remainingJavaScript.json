@@ -197,21 +197,5 @@
   "src/dev/scenarios.js",
   "src/dev/storageTools.js",
   "src/dev/ui.jsx",
-  "src/main.jsx",
-  "src/services/barcodeScanner.js",
-  "src/services/cameraCapture.js",
-  "src/services/cameraPulse.js",
-  "src/services/foodCache.js",
-  "src/services/foodCatalog.js",
-  "src/services/foodCloud.js",
-  "src/services/foodLookupContext.js",
-  "src/services/foodLookupReasons.js",
-  "src/services/foodSearch.js",
-  "src/services/openFoodFacts.js",
-  "src/services/openrouter.js",
-  "src/services/pushRegistration.js",
-  "src/services/ragBudget.js",
-  "src/services/ragChatPipeline.js",
-  "src/services/ragTelemetry.js",
-  "src/services/toast.js"
+  "src/main.jsx"
 ]

@@ -5,7 +5,7 @@
  *   - package-lock.json (when present)
  *   - android/app/build.gradle (versionCode + versionName)
  *   - ios/App/App.xcodeproj/project.pbxproj (CURRENT_PROJECT_VERSION + MARKETING_VERSION)
- *   - src/services/pushRegistration.js (APP_VERSION_LABEL)
+ *   - src/services/pushRegistration.ts (APP_VERSION_LABEL)
  *
  * Usage:
  *   npm run version:bump -- <version | patch | minor | major> [--dry-run] [--code <int>]
@@ -189,7 +189,7 @@ export function applyVersionToPushRegistration(text, version) {
   const pattern = /export const APP_VERSION_LABEL = '[^']+';/;
   if (!pattern.test(text)) {
     throw new Error(
-      'Could not locate APP_VERSION_LABEL constant in src/services/pushRegistration.js'
+      'Could not locate APP_VERSION_LABEL constant in src/services/pushRegistration.ts'
     );
   }
 
@@ -232,7 +232,7 @@ export function bumpVersionInDirectory(
       transform: (text) => applyVersionToIosPbxproj(text, version, versionCode),
     },
     {
-      relPath: 'src/services/pushRegistration.js',
+      relPath: 'src/services/pushRegistration.ts',
       required: true,
       transform: (text) => applyVersionToPushRegistration(text, version),
     },

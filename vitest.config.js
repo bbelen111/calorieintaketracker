@@ -31,7 +31,7 @@ export default defineConfig({
         'src/utils/visuals/modalStack.ts',
         // Plugin-boundary service owned by this tier (the rest of services/** is
         // logic-only and covered by the Node tier).
-        'src/services/barcodeScanner.js',
+        'src/services/barcodeScanner.ts',
       ],
       exclude: ['src/tests/**', 'src/**/*.spec.{js,jsx,ts,tsx}'],
       reporter: ['text-summary', 'text'],

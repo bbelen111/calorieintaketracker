@@ -161,7 +161,8 @@ test('applyVersionTo* helpers update target fields and fail loudly when missing'
   assert.equal(iosNext.match(/CURRENT_PROJECT_VERSION = 200;/g)?.length, 2);
   assert.equal(iosNext.match(/MARKETING_VERSION = 0\.2\.0;/g)?.length, 2);
   assert.throws(
-    () => applyVersionToIosPbxproj('CURRENT_PROJECT_VERSION = 1;', '0.2.0', 200),
+    () =>
+      applyVersionToIosPbxproj('CURRENT_PROJECT_VERSION = 1;', '0.2.0', 200),
     /at least 2 CURRENT_PROJECT_VERSION/
   );
   assert.throws(
@@ -191,7 +192,7 @@ test('bumpVersionInDirectory supports dryRun, full bump, and codeOverride', () =
     'package-lock.json': SAMPLE_PACKAGE_LOCK,
     'android/app/build.gradle': SAMPLE_ANDROID_GRADLE,
     'ios/App/App.xcodeproj/project.pbxproj': SAMPLE_IOS_PBXPROJ,
-    'src/services/pushRegistration.js': SAMPLE_PUSH_REGISTRATION,
+    'src/services/pushRegistration.ts': SAMPLE_PUSH_REGISTRATION,
   });
 
   try {
@@ -230,7 +231,7 @@ test('bumpVersionInDirectory supports dryRun, full bump, and codeOverride', () =
     assert.equal(pbx.match(/CURRENT_PROJECT_VERSION = 200;/g)?.length, 2);
     assert.equal(pbx.match(/MARKETING_VERSION = 0\.2\.0;/g)?.length, 2);
     assert.match(
-      readFileSync(join(dir, 'src/services/pushRegistration.js'), 'utf8'),
+      readFileSync(join(dir, 'src/services/pushRegistration.ts'), 'utf8'),
       /export const APP_VERSION_LABEL = '0\.2\.0';/
     );
 

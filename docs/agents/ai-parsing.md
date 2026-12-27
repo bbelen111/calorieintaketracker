@@ -4,7 +4,7 @@
 
 ## OpenRouter AI Parsing Integration
 
-OpenRouter food parsing is proxied through `api/openrouter.js` (server-side key handling) and consumed by `src/services/openrouter.js`.
+OpenRouter food parsing is proxied through `api/openrouter.js` (server-side key handling) and consumed by `src/services/openrouter.ts`.
 
 **Gateway modes + instruction sources:**
 - `api/openrouter.js` supports `mode: 'extraction' | 'presentation' | 'grounding_lookup'`.
@@ -14,7 +14,7 @@ OpenRouter food parsing is proxied through `api/openrouter.js` (server-side key 
   - `GROUNDING_LOOKUP_SYSTEM_INSTRUCTION`
 - Grounding tools are gated: only `mode='grounding_lookup'` with `useGrounding: true` injects `tools: [{ type: 'openrouter:web_search' }]`.
 
-**Client helpers (`src/services/openrouter.js`):**
+**Client helpers (`src/services/openrouter.ts`):**
 - `sendOpenRouterExtraction(...)`
 - `sendOpenRouterPresentation(...)`
 - `fetchMacrosWithGrounding(...)`
@@ -22,13 +22,13 @@ OpenRouter food parsing is proxied through `api/openrouter.js` (server-side key 
 - Feature flag: `AI_CHAT_RAG_ENABLED` from `VITE_AI_CHAT_RAG_ENABLED` — **enabled by default** (`!== 'false'`; set `VITE_AI_CHAT_RAG_ENABLED=false` to opt out to the legacy single-call path)
 - Entry normalization & integrity helpers live in `src/utils/food/aiEntryNormalization.ts` (`formatFoodTitleCase`, `formatAiFoodEntryName`, `stripQuantityForLookup`, `normalizeFoodSpelling`, `FOOD_SPELLING_ALIASES`, `checkPer100gPlausibility`, `checkEntryNutritionIntegrity`).
 
-**RAG chat pipeline service (`src/services/ragChatPipeline.js`):**
+**RAG chat pipeline service (`src/services/ragChatPipeline.ts`):**
 - `runRagChatPipeline(...)` — decoupled orchestration of the whole chat request (extraction → retrieval → verification → presentation). OpenRouter clients are injected via `modules`, telemetry via `telemetry`, stage progress via `onStageChange` (`CHAT_PIPELINE_STAGE`: `extraction | retrieval | verification | presentation | processing`). Returns `{ result, lookupContext, schemaVersion, extractionSchemaVersion, presentationSkipped, mode }`.
 - Read-only/pure helpers exported for tests and reuse: `buildStructuredChatHistory`, `buildRollingFoodContextSummary`, `mergeEntriesWithLookupContext`, `shouldSkipPresentationPass`.
 - Single-entry/simple responses skip the presentation LLM pass (see `shouldSkipPresentationPass`) and reuse the internal `buildVerifiedResultFromEntries` (not exported) to shape the result.
 - Because the pipeline is standalone, it can be unit-tested with stubbed OpenRouter modules (see `tests/services/ragChatPipeline.test.js`); `FoodSearchModal` remains a thin consumer.
-- Stage timing/budget constants are the single source of truth in `services/ragBudget.js` (`RAG_TIMING`, `resolveRagStageTimeoutMs`, `RAG_MAX_DEFERRED_GROUNDING_ENTRIES`, `RAG_GROUNDING_BATCH_MAX_NAMES`, `RAG_LOOKUP_CONCURRENCY_LIMIT`, `assertRagTimingInvariants`) — do not hardcode per-stage timeout values in callers. The grounding batch budget invariant derives its worst case from the chunk waves (`ceil(maxDeferred / maxBatchNames)`), so both constants must move together.
-- Reason codes (user-facing messages, recovery hints, chip labels) are centralized in `services/foodLookupReasons.js` and re-exported by `services/foodLookupContext.js`.
+- Stage timing/budget constants are the single source of truth in `services/ragBudget.ts` (`RAG_TIMING`, `resolveRagStageTimeoutMs`, `RAG_MAX_DEFERRED_GROUNDING_ENTRIES`, `RAG_GROUNDING_BATCH_MAX_NAMES`, `RAG_LOOKUP_CONCURRENCY_LIMIT`, `assertRagTimingInvariants`) — do not hardcode per-stage timeout values in callers. The grounding batch budget invariant derives its worst case from the chunk waves (`ceil(maxDeferred / maxBatchNames)`), so both constants must move together.
+- Reason codes (user-facing messages, recovery hints, chip labels) are centralized in `services/foodLookupReasons.ts` and re-exported by `services/foodLookupContext.ts`.
 
 **Serverless security/env configuration (`api/openrouter.js`):**
 - CORS allowlist is driven by `ALLOWED_ORIGINS` (or singular fallback `ALLOWED_ORIGIN`).
@@ -68,12 +68,12 @@ OpenRouter food parsing is proxied through `api/openrouter.js` (server-side key 
 
 If adjusting OpenRouter behavior, update the mode-specific instruction in `api/openrouter.js` first and verify parser/contract stability with `tests/utils/openrouter.test.js` and `tests/api/openrouter.contract.test.js`.
 
-**Lookup diagnostics requirements (`src/services/foodLookupContext.js`):**
+**Lookup diagnostics requirements (`src/services/foodLookupContext.ts`):**
 - Preserve structured `errorReasonsBySource` metadata (in addition to `errorsBySource` text).
 - Use `getLookupErrorReasonMessage(...)` for user-facing reason labels.
 - Use `getLookupErrorRecoveryHint(...)` for actionable trace guidance in chat UI.
 - Keep fallback error meta populated with both message and reason code (`local_search_failed`) to avoid empty diagnostics.
-- Reason-code definitions live in the canonical registry `src/services/foodLookupReasons.js` (`FOOD_LOOKUP_ERROR_REASONS`, `LOOKUP_STATUS_CHIP_LABELS`, `LOOKUP_DECISION_REASON_LABELS`, `DEFAULT_ERROR_REASON_BY_SOURCE`); `foodLookupContext.js`/`aiFinalizedEntryState.ts`/chat UI must resolve labels through those helpers so the registries cannot drift.
+- Reason-code definitions live in the canonical registry `src/services/foodLookupReasons.ts` (`FOOD_LOOKUP_ERROR_REASONS`, `LOOKUP_STATUS_CHIP_LABELS`, `LOOKUP_DECISION_REASON_LABELS`, `DEFAULT_ERROR_REASON_BY_SOURCE`); `foodLookupContext.ts`/`aiFinalizedEntryState.ts`/chat UI must resolve labels through those helpers so the registries cannot drift.
 
 ---
 
@@ -81,7 +81,7 @@ If adjusting OpenRouter behavior, update the mode-specific instruction in `api/o
 
 - The composer's camera button (and the empty-state `'Parse text + image'` quick-start tile, without overwriting any draft text) opens a **live portrait viewfinder inside the composer** (`panels/FoodSearchCameraViewfinder.jsx`, container-bounded up to `58dvh`), not the OS camera app. The glass composer grows upward and squares off (`GLASS_SURFACE_CLASS` + `rounded-[28px]`) until the collapse finishes. Shutter, close, camera switch (2+ cameras) and flash (only when the track reports a torch). One shot attaches the photo and closes.
 - Attached draft photos live inside the same `rounded-[28px]` glass composer card at `144px` tall and compact to `64px` while the viewfinder is open; sent user messages render an adaptive 1-photo hero / 2-photo 4:5 grid / 3-photo bento collage, and tapping any draft or sent photo opens a fullscreen `ModalShell` lightbox (mounted only while open).
-- Layers: `utils/visuals/cameraFrame.ts` (pure cover crop + scaling), `services/cameraCapture.js` (`getUserMedia`, error classes, `captureMealPhoto`), `hooks/useCameraStream.ts` (stream lifetime = active presence via `useIsPresent()`, so the hardware stops immediately when exit begins rather than waiting for the collapse animation; status derived from the request object, so a late stream is released and nothing sets state synchronously in an effect).
+- Layers: `utils/visuals/cameraFrame.ts` (pure cover crop + scaling), `services/cameraCapture.ts` (`getUserMedia`, error classes, `captureMealPhoto`), `hooks/useCameraStream.ts` (stream lifetime = active presence via `useIsPresent()`, so the hardware stops immediately when exit begins rather than waiting for the collapse animation; status derived from the request object, so a late stream is released and nothing sets state synchronously in an effect).
 - **The photo is what the preview shows**, JPEG, longest edge 1024 px, at most `CAMERA_CAPTURE_MAX_BYTES` (110 KiB): the proxy caps `messages` at 500,000 bytes and a message holds 3 base64 images. Gallery, paste and camera-app images are **not** downscaled yet.
 - **The camera is released** on capture, close, Attach, Send, text-box focus (keyboard and viewfinder never share the screen), any header or action-row tap (the barcode scanner needs the camera), leaving the chat view, sending, a full set of photos, modal close and app backgrounding. `FoodSearchModal` owns `isCameraOpen`; Escape and Android back close the viewfinder first (`handleShellDismiss`).
 - The hidden `capture="environment"` input remains only as the fallback: no `getUserMedia`, or "Use camera app" after a preview error.
@@ -90,8 +90,8 @@ If adjusting OpenRouter behavior, update the mode-specific instruction in `api/o
 ## Invariants & Pitfalls
 
 - **OpenRouter instruction authority is server-side and mode-specific:** Keep behavioral prompt updates in `api/openrouter.js` (`EXTRACTION_SYSTEM_INSTRUCTION`, `PRESENTATION_SYSTEM_INSTRUCTION`, `GROUNDING_LOOKUP_SYSTEM_INSTRUCTION`) and preserve the existing `food_parser_json` schema unless a coordinated parser/test update is intentional.
-- **RAG chat orchestration lives in `services/ragChatPipeline.js`:** when `VITE_AI_CHAT_RAG_ENABLED` is true, `runRagChatPipeline(...)` owns the extraction → deterministic resolution (`resolveFoodLookupContext` + `resolveAiFoodEntry`) → presentation sequence and returns `{ result, lookupContext, schemaVersion, extractionSchemaVersion, presentationSkipped, mode }`; `FoodSearchModal` consumes that return value and must not re-implement the stage sequencing inline. Keep the fail-closed legacy single-call path (`sendOpenRouterMessage`, `mode: 'processing'`) and the single-entry presentation skip (`shouldSkipPresentationPass`) intact.
-- **Deterministic macro math belongs in services/utilities, not JSX:** keep grams normalization and per100g scaling in `utils/food/portionNormalization.ts` and `services/foodSearch.js` (`resolveAiFoodEntry`), not ad-hoc in modal components.
+- **RAG chat orchestration lives in `services/ragChatPipeline.ts`:** when `VITE_AI_CHAT_RAG_ENABLED` is true, `runRagChatPipeline(...)` owns the extraction → deterministic resolution (`resolveFoodLookupContext` + `resolveAiFoodEntry`) → presentation sequence and returns `{ result, lookupContext, schemaVersion, extractionSchemaVersion, presentationSkipped, mode }`; `FoodSearchModal` consumes that return value and must not re-implement the stage sequencing inline. Keep the fail-closed legacy single-call path (`sendOpenRouterMessage`, `mode: 'processing'`) and the single-entry presentation skip (`shouldSkipPresentationPass`) intact.
+- **Deterministic macro math belongs in services/utilities, not JSX:** keep grams normalization and per100g scaling in `utils/food/portionNormalization.ts` and `services/foodSearch.ts` (`resolveAiFoodEntry`), not ad-hoc in modal components.
 - **Presentation merge logic is centralized:** use `utils/food/aiPresentationMerge.ts` for presentation→verified merge behavior. Do not re-implement sparse-entry guards or nutrition integrity checks inline in JSX.
 - **RAG merge safety is correctness-critical:** sparse/misaligned presentation arrays must degrade to verified entries; never trust presentation indices blindly.
 - **Name rewrite suppression is intentional:** significant token-divergence rewrites are blocked and surfaced as metadata/badges for traceability.
@@ -99,5 +99,5 @@ If adjusting OpenRouter behavior, update the mode-specific instruction in `api/o
 - **OpenRouter transient retry parity is intentional:** `sendOpenRouterMessage` retries transient upstream `502/503/504` with bounded backoff; do not remove unless replacing with equivalent resilience.
 - **OpenRouter proxy hardening is config-sensitive:** keep `ALLOWED_ORIGINS` and the Upstash rate-limit env vars configured in deployment (`UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`, `OPENROUTER_RATE_LIMIT_MAX_REQUESTS=15`, `OPENROUTER_RATE_LIMIT_FAIL_CLOSED=true`); mismatched env config silently alters CORS/throttling behavior across environments, and missing Upstash credentials disable the limiter outright, leaving the paid LLM endpoint open.
 - **One category resolver for AI entries:** the chat card's tag and the category an entry is logged under both come from `resolveAiEntryCategory` (`utils/food/aiCategory.ts`, covered by `tests/utils/aiCategory.test.js`). Do not re-implement it inline or fall back to `'custom'` for display — unknown means no tag. `custom`/`manual` are provenance categories and are only honoured when they come from a matched database food, never from the model.
-- **RAG pipeline latency contracts — telemetry, history, and grounding batches:** (a) every pipeline `record.*` telemetry call is fire-and-forget (`fireAndForgetTelemetry` in `services/ragChatPipeline.js`) — awaiting one put a Dexie write between pipeline stages; (b) `services/ragTelemetry.js` hydrates via `loadHistoryDocumentsByIds` (two docs) and persists on a 1.5s trailing debounce — never revert to `loadAllHistoryDocuments` (full-DB read) or a write per telemetry event; (c) `buildStructuredChatHistory` caps at `CHAT_REQUEST_HISTORY_MESSAGE_LIMIT` (12, matching the client's `slice(-12)`) and replaces historical image attachments with a text note — re-encoded images blow the proxy's 500KB payload cap on every follow-up; (d) `resolveAiGroundedBatch` chunks requests into waves of `RAG_GROUNDING_BATCH_MAX_NAMES` — the batch LLM call drops names past its cap, so unchunked batches silently fail every entry beyond the first ten. Covered by `tests/services/ragChatPipeline.test.js`, `tests/services/foodSearch.test.js`, and `tests/utils/concurrency.test.js`.
+- **RAG pipeline latency contracts — telemetry, history, and grounding batches:** (a) every pipeline `record.*` telemetry call is fire-and-forget (`fireAndForgetTelemetry` in `services/ragChatPipeline.ts`) — awaiting one put a Dexie write between pipeline stages; (b) `services/ragTelemetry.ts` hydrates via `loadHistoryDocumentsByIds` (two docs) and persists on a 1.5s trailing debounce — never revert to `loadAllHistoryDocuments` (full-DB read) or a write per telemetry event; (c) `buildStructuredChatHistory` caps at `CHAT_REQUEST_HISTORY_MESSAGE_LIMIT` (12, matching the client's `slice(-12)`) and replaces historical image attachments with a text note — re-encoded images blow the proxy's 500KB payload cap on every follow-up; (d) `resolveAiGroundedBatch` chunks requests into waves of `RAG_GROUNDING_BATCH_MAX_NAMES` — the batch LLM call drops names past its cap, so unchunked batches silently fail every entry beyond the first ten. Covered by `tests/services/ragChatPipeline.test.js`, `tests/services/foodSearch.test.js`, and `tests/utils/concurrency.test.js`.
 - **The AI chat camera runs inside the composer and stops on exit:** `FoodSearchCameraViewfinder` binds `useCameraStream(useIsPresent())`, so the camera sensor releases as soon as dismissal starts (preventing contention with the barcode scanner or quick re-opens) while the paused frame collapses smoothly. Keep `captureMealPhoto` within `CAMERA_CAPTURE_MAX_BYTES` (110 KiB, so 3 base64 photos fit the 500 KB `api/openrouter.js` payload cap), keep Escape / Android back closing the viewfinder before the modal (`handleShellDismiss`), and keep the hidden `capture="environment"` file input as the no-`getUserMedia` / error fallback.

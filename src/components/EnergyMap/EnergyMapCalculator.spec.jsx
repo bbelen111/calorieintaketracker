@@ -28,7 +28,7 @@ import {
   reconcileNotifications,
   resetNotificationState,
 } from '../../services/notifications.ts';
-import { resetToastState } from '../../services/toast.js';
+import { resetToastState } from '../../services/toast.ts';
 
 // The orchestrator schedules an idle food-catalog warm-up a few seconds after
 // hydration (hooks/useFoodCatalogWarmUp.ts, covered by its own spec). Under

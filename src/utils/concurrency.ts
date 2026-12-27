@@ -1,8 +1,8 @@
 /**
  * Shared async mapping helper with a concurrency limit.
  *
- * Extracted from `services/foodLookupContext.js` so the per-term lookup loops
- * in `services/foodSearch.js` can reuse the exact same semantics (results keep
+ * Extracted from `services/foodLookupContext.ts` so the per-term lookup loops
+ * in `services/foodSearch.ts` can reuse the exact same semantics (results keep
  * their input order; the limit is floored at 1) without importing across the
  * service boundary in a way that would create a module cycle.
  */

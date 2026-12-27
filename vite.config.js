@@ -213,11 +213,11 @@ export default defineConfig(({ mode }) => {
               }
             }
 
-            if (id.includes('/src/services/foodCatalog.js')) {
+            if (id.includes('/src/services/foodCatalog.ts')) {
               return 'chunk-food-catalog';
             }
 
-            if (id.includes('/src/services/openrouter.js')) {
+            if (id.includes('/src/services/openrouter.ts')) {
               return 'chunk-openrouter';
             }
 

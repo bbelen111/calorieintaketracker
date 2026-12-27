@@ -2,7 +2,7 @@ import {
   getFallbackReasonChipLabel as resolveCanonicalFallbackReasonLabel,
   getLookupDecisionReasonChipLabel as resolveCanonicalDecisionReasonLabel,
   getLookupStatusChipLabel as resolveCanonicalLookupStatusLabel,
-} from '../../services/foodLookupReasons.js';
+} from '../../services/foodLookupReasons.ts';
 import type { AiFoodEntry, AiLookupMeta } from '../../types/ai.ts';
 
 export interface EntryBadge {

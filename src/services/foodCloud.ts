@@ -1,5 +1,25 @@
-﻿/* eslint-disable no-undef */
-import { Capacitor } from '@capacitor/core';
+﻿import { Capacitor } from '@capacitor/core';
+import type { OnlineFood } from '../types/food.ts';
+
+interface RetryOptions {
+  maxAttempts?: number;
+  baseDelayMs?: number;
+  maxDelayMs?: number;
+  jitterMs?: number;
+  timeoutMs?: number;
+}
+
+interface CloudSearchPage {
+  foods: OnlineFood[];
+  totalResults: number;
+  page: number;
+}
+
+/** A gateway reply, unvalidated. */
+interface FoodsResponse {
+  catalogFoods?: unknown;
+  totalHits?: unknown;
+}
 
 const API_BASE = (
   (typeof import.meta.env?.VITE_FOODS_API_BASE === 'string'
@@ -8,7 +28,12 @@ const API_BASE = (
 ).trim();
 
 export class FoodsApiError extends Error {
-  constructor(message, status = 0, details = null) {
+  declare status: number;
+  declare details: unknown;
+  /** The caller cancelled, so the request is not retried. */
+  declare externalAborted?: boolean;
+
+  constructor(message: string, status = 0, details: unknown = null) {
     super(message);
     this.name = 'FoodsApiError';
     this.status = status;
@@ -44,7 +69,10 @@ export const resetFoodsClientRetry = () => {
 export const FOODS_SEARCH_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 export const FOODS_SEARCH_CACHE_MAX_ENTRIES = 64;
 
-const foodsSearchCache = new Map(); // key -> { expiresAt, value }
+const foodsSearchCache: Map<
+  string,
+  { expiresAt: number; value: CloudSearchPage }
+> = new Map();
 
 export const clearFoodsSearchCache = () => {
   foodsSearchCache.clear();
@@ -52,7 +80,7 @@ export const clearFoodsSearchCache = () => {
 
 export const getFoodsSearchCacheSize = () => foodsSearchCache.size;
 
-const readFoodsSearchCache = (key) => {
+const readFoodsSearchCache = (key: string) => {
   const entry = foodsSearchCache.get(key);
   if (!entry) {
     return null;
@@ -67,7 +95,7 @@ const readFoodsSearchCache = (key) => {
   return entry.value;
 };
 
-const writeFoodsSearchCache = (key, value) => {
+const writeFoodsSearchCache = (key: string, value: CloudSearchPage) => {
   if (foodsSearchCache.size >= FOODS_SEARCH_CACHE_MAX_ENTRIES) {
     const oldestKey = foodsSearchCache.keys().next().value;
     if (oldestKey !== undefined) {
@@ -85,14 +113,14 @@ const writeFoodsSearchCache = (key, value) => {
 // which a bounded retry masks harmlessly during rollouts.
 const FOODS_TRANSIENT_STATUS_CODES = new Set([404, 408, 409, 425, 429]);
 
-const isTransientFoodsStatus = (status) => {
+const isTransientFoodsStatus = (status: unknown) => {
   const code = Number(status);
   return FOODS_TRANSIENT_STATUS_CODES.has(code) || (code >= 500 && code <= 599);
 };
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const shouldRetryClientError = (error) => {
+const shouldRetryClientError = (error: FoodsApiError | null) => {
   if (error?.externalAborted) {
     return false;
   }
@@ -100,7 +128,7 @@ const shouldRetryClientError = (error) => {
   return status === 0 || isTransientFoodsStatus(status);
 };
 
-const computeClientRetryDelayMs = (attempt, retry) => {
+const computeClientRetryDelayMs = (attempt: number, retry: RetryOptions) => {
   const base = Math.max(0, Number(retry?.baseDelayMs) || 0);
   const max = Math.max(base, Number(retry?.maxDelayMs) || base);
   const exponential = Math.min(base * 2 ** (attempt - 1), max);
@@ -108,16 +136,16 @@ const computeClientRetryDelayMs = (attempt, retry) => {
   return exponential + Math.random() * jitter;
 };
 
-const resolveClientMaxAttempts = (retry) => {
+const resolveClientMaxAttempts = (retry: RetryOptions) => {
   const parsed = Math.round(Number(retry?.maxAttempts));
   return Number.isFinite(parsed) && parsed > 0 ? Math.min(parsed, 5) : 1;
 };
 
-function round2(num) {
+function round2(num: unknown) {
   return Math.round(Number(num || 0) * 100) / 100;
 }
 
-// ---- canonical catalog row 竊・app food shape ----
+// ---- canonical catalog row -> app food shape ----
 //
 // The gateway now returns `catalogFoods`: curated per-100g rows structurally
 // identical to the local sql.js catalog (`foodCatalog.mapFoodRow`). This mapper
@@ -125,30 +153,33 @@ function round2(num) {
 // portions, previewMacros, type/source/brand) so no downstream consumer needs
 // special-casing.
 
-const parsePortions = (value) => {
+const parsePortions = (value: unknown): Record<string, unknown>[] => {
   if (Array.isArray(value)) {
-    return value;
+    return value as Record<string, unknown>[];
   }
   if (!value) {
     return [];
   }
   try {
-    const parsed = JSON.parse(value);
-    return Array.isArray(parsed) ? parsed : [];
+    const parsed = JSON.parse(value as string);
+    return Array.isArray(parsed) ? (parsed as Record<string, unknown>[]) : [];
   } catch {
     return [];
   }
 };
 
-export const mapCatalogFoodToFood = (row, index = 0) => {
+export const mapCatalogFoodToFood = (
+  row: Record<string, unknown> | null | undefined,
+  index = 0
+): OnlineFood => {
   const id = String(row?.id ?? '').trim();
   const resolvedId = id || `cloud_${Date.now()}_${index}`;
   const brand = String(row?.brand ?? '').trim() || null;
   const category = String(row?.category ?? '').trim() || 'uncategorized';
   const subcategory = String(row?.subcategory ?? '').trim() || null;
 
-  const macro = (key) => Math.max(0, Number(row?.[key]) || 0);
-  const micro = (key) => {
+  const macro = (key: string) => Math.max(0, Number(row?.[key]) || 0);
+  const micro = (key: string) => {
     if (row?.[key] == null) {
       return null; // NULL = untracked (never 0-for-missing)
     }
@@ -161,7 +192,7 @@ export const mapCatalogFoodToFood = (row, index = 0) => {
     carbs: round2(macro('carbs')),
     fats: round2(macro('fats')),
     fiber: micro('fiber'),
-    sodium: micro('sodium') == null ? null : Math.round(micro('sodium')),
+    sodium: micro('sodium') == null ? null : Math.round(micro('sodium')!),
     saturatedFats: micro('saturated_fats'),
     sugars: micro('sugars'),
   };
@@ -196,7 +227,10 @@ export const mapCatalogFoodToFood = (row, index = 0) => {
   };
 };
 
-function createCombinedAbortSignal(externalSignal, timeoutMs) {
+function createCombinedAbortSignal(
+  externalSignal: AbortSignal | null | undefined,
+  timeoutMs: number
+) {
   const timeoutController = new AbortController();
   const timeoutId = setTimeout(() => timeoutController.abort(), timeoutMs);
 
@@ -227,7 +261,11 @@ function createCombinedAbortSignal(externalSignal, timeoutMs) {
   };
 }
 
-async function apiRequest(action, params = {}, options = {}) {
+async function apiRequest(
+  action: string,
+  params: Record<string, unknown> = {},
+  options: { signal?: AbortSignal; retry?: RetryOptions } = {}
+): Promise<FoodsResponse | null | undefined> {
   const resolvedBase = API_BASE || '/api/foods';
 
   if (Capacitor.isNativePlatform() && resolvedBase.startsWith('/')) {
@@ -252,7 +290,7 @@ async function apiRequest(action, params = {}, options = {}) {
   const retry = { ...FOODS_CLIENT_RETRY, ...(options.retry || {}) };
   const maxAttempts = resolveClientMaxAttempts(retry);
   const timeoutMs = Math.max(1, Number(retry.timeoutMs) || 15000);
-  let lastError = null;
+  let lastError: FoodsApiError | null = null;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     // Fresh timeout per attempt so a slow/flaky attempt cannot carry a stale,
@@ -283,7 +321,7 @@ async function apiRequest(action, params = {}, options = {}) {
     } catch (error) {
       cleanup();
 
-      if (error?.name === 'AbortError') {
+      if ((error as Error)?.name === 'AbortError') {
         // A caller-initiated abort must never be retried; only the per-attempt
         // timeout is treated as transient (408).
         const externallyAborted = Boolean(options.signal?.aborted);
@@ -300,7 +338,7 @@ async function apiRequest(action, params = {}, options = {}) {
         lastError = new FoodsApiError(
           'Network error - check your connection',
           0,
-          error?.message
+          (error as Error)?.message
         );
       }
     }
@@ -318,9 +356,19 @@ async function apiRequest(action, params = {}, options = {}) {
 }
 
 export async function searchFoods(
-  query,
-  { page = 1, pageSize = 20, signal, retry } = {}
-) {
+  query: unknown,
+  {
+    page = 1,
+    pageSize = 20,
+    signal,
+    retry,
+  }: {
+    page?: number;
+    pageSize?: number;
+    signal?: AbortSignal;
+    retry?: RetryOptions;
+  } = {}
+): Promise<CloudSearchPage> {
   const normalizedQuery = String(query ?? '').trim();
   if (normalizedQuery.length < 2) {
     return { foods: [], totalResults: 0, page: 1 };
@@ -360,7 +408,7 @@ export async function searchFoods(
     ? data.catalogFoods
     : [];
   const foods = catalogRows.map((row, index) =>
-    mapCatalogFoodToFood(row, index)
+    mapCatalogFoodToFood(row as Record<string, unknown> | null, index)
   );
 
   const totalResults = Number.parseInt(

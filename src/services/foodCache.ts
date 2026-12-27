@@ -1,4 +1,12 @@
-export function addToFoodCache(cachedFoods = [], newFood) {
+import type { FoodItem } from '../types/food.ts';
+
+/** A food kept for offline use, stamped with when it was last picked. */
+type CachedFood = FoodItem & { isCached?: boolean; cachedAt?: number };
+
+export function addToFoodCache(
+  cachedFoods: CachedFood[] | null | undefined = [],
+  newFood: FoodItem | null | undefined
+): CachedFood[] {
   if (!newFood || !newFood.id) {
     return Array.isArray(cachedFoods) ? cachedFoods : [];
   }
@@ -21,7 +29,10 @@ export function addToFoodCache(cachedFoods = [], newFood) {
   return [cachedFood, ...baseCache];
 }
 
-export function trimFoodCache(cachedFoods = [], maxSize = 200) {
+export function trimFoodCache(
+  cachedFoods: CachedFood[] | null | undefined = [],
+  maxSize = 200
+): CachedFood[] {
   const baseCache = Array.isArray(cachedFoods) ? cachedFoods : [];
 
   if (baseCache.length <= maxSize) {

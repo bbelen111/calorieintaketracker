@@ -17,7 +17,7 @@
   - `FoodSearchRecentsPanel.jsx` (see "Food Search Recents")
   - `FoodSearchEntryCard.jsx` — renders one finalized chat entry card (primary badge + disclosure chip labels) from `buildFinalizedEntryCardState()` in `utils/food/aiFinalizedEntryState.ts` The card's category tag comes from the shared `resolveAiEntryCategory(entry, lookupMeta)` in `utils/food/aiCategory.ts` - the same resolver the modal logs with (model food-type category -> matched food's category -> dominant macro; the model's `custom`/`manual` are ignored because they describe provenance, not the food). It returns `null` when nothing is known and the card then shows **no** category tag; never hard-code a `'custom'` fallback for the tag (an omelette used to be labelled "Custom"). Micronutrients render on the right of that tag row (`Fiber / Sodium / Sat. Fat / Sugars`, Tracker colours); the other Food Search item cards (results, favourites, meal preview) deliberately show none.
   Keep panel responsibilities isolated and avoid moving large inline JSX blocks back into `FoodSearchModal`.
-- The **RAG chat request flow is decoupled from the modal**: `FoodSearchModal` calls `runRagChatPipeline(...)` in `services/ragChatPipeline.js` (with injected OpenRouter `modules` + `telemetry`). The modal owns only the chat state machine, stage pill, abort controller, and assistant-bubble entry rendering. Do not re-inline extraction/retrieval/verification/presentation steps into the modal.
+- The **RAG chat request flow is decoupled from the modal**: `FoodSearchModal` calls `runRagChatPipeline(...)` in `services/ragChatPipeline.ts` (with injected OpenRouter `modules` + `telemetry`). The modal owns only the chat state machine, stage pill, abort controller, and assistant-bubble entry rendering. Do not re-inline extraction/retrieval/verification/presentation steps into the modal.
 - **Food Portion modal (`modals/pickers/FoodPortionModal.jsx`):**
   - **Clone-based card flight:** the top card is the *shared element* of a hero transition. Tapping a Food Search **result** records that card's rect (`rememberPortionOrigin` in `utils/visuals/portionTransition.ts`, age-limited and read non-destructively so a stale rect can never leak into a modal opened another way) and `hooks/usePortionCardFlight.ts` flies a **clone** of the modal's card from there into its slot (and back on close, skipped for "Log & exit" because the list it would return to is closing too). A clone in a fixed layer — not the card — because the sheet is `overflow-y-auto` and would clip a card entering from outside it; only `transform` + `box-shadow` animate (Web Animations API, no React state), and layout effects hide the real card before first paint. The sheet opts into `modal-content-fade` (fade-only) so the card's resting rect is final when measured, and everything under the card rises in staggered via `.portion-enter`. The flight is **search results only** (local + online): the Favourites card is a different design and would visibly distort. Reduced motion, a missing Web Animations API, or no recorded origin (editing a logged entry) all simply show the card.
   - **Card anatomy, actions & chrome:** the top card deliberately matches the result card (`rounded-xl border bg-surface-highlight p-3`) and shows **no micronutrients**; they live in the "For Ng" card via the shared `common/MicroStat.jsx` (same component as the Tracker row, `null` = `-`). Actions follow the AI Chat card's hierarchy: one full-width primary (`Log entry` / `Save entry`), two tinted secondaries when logging (`Log & exit`, `Save & favourite`/`Favourited`), and **no close button on purpose** — the sheet closes by tapping outside it (plus Escape / Android back via `ModalShell`); do not add a Cancel row or an X back. Editing offers only the primary `Save entry` (no `Save & exit`, `Log & exit`, or favourite secondaries); the `Save & exit` action was removed as redundant. Keep the item card the sheet's **first child** (shared element + `.portion-enter` stagger). The scroll wheels are the **original design** (overlay fades + two blue lines) and were deliberately left unchanged.
@@ -56,8 +56,8 @@
 ```
 Local mode:
 FoodSearchModal
-  -> searchFoodsLocal(...) in services/foodSearch.js
-    -> searchFoods(..., limit, offset) in services/foodCatalog.js (SQLite/sql.js)
+  -> searchFoodsLocal(...) in services/foodSearch.ts
+    -> searchFoods(..., limit, offset) in services/foodCatalog.ts (SQLite/sql.js)
     -> getFoodsByIds(...) for first-page pinned hydration
   -> merge local rows + cached rows + custom foods
   -> client-side category/subcategory/sort filters
@@ -66,14 +66,14 @@ FoodSearchModal
 
 Online mode:
 FoodSearchModal
-  -> debounced searchFoodsOnline(...) in services/foodSearch.js
-    -> services/foodCloud.js
+  -> debounced searchFoodsOnline(...) in services/foodSearch.ts
+    -> services/foodCloud.ts
   -> preview rows + cache-on-select flow
 
 AI chat mode (RAG enabled by default; opt-out via VITE_AI_CHAT_RAG_ENABLED=false):
 FoodSearchModal (chat state machine, stage pill, abort controller, entry rendering)
-  -> runRagChatPipeline(...) in services/ragChatPipeline.js   # decoupled orchestration; unit-testable with stubbed OpenRouter modules
-    stage: extraction     -> sendOpenRouterExtraction(...) in services/openrouter.js (mode='extraction')
+  -> runRagChatPipeline(...) in services/ragChatPipeline.ts   # decoupled orchestration; unit-testable with stubbed OpenRouter modules
+    stage: extraction     -> sendOpenRouterExtraction(...) in services/openrouter.ts (mode='extraction')
                               -> normalize extracted entry names via formatAiFoodEntryName(...) in utils/food/aiEntryNormalization.ts
                                  (Title Case + recovery of dropped count/size qualifiers from userMessage/assumptions, before lookup-key generation)
                               -> retry short-circuit with constrained prompt when extraction idles (clarification/error/no entries)
@@ -82,18 +82,18 @@ FoodSearchModal (chat state machine, stage pill, abort controller, entry renderi
                                  and the entry preserves the grounding model's inferred portion (portionGrams, default 100g) instead of pinning 100g
                               -> fail-closed: legacy single-call path (sendOpenRouterMessage, mode='processing') when disabled or extraction is unavailable
                                  (also normalizes names, runs resolveAiFoodEntry against lookupContext, and resyncs single-entry prose if verification changes macros)
-    stage: retrieval      -> resolveFoodLookupContext(...) in services/foodLookupContext.js
-                              -> local lookup (foodCatalog), online catalog lookup (services/foodCloud.js), deferred grounding batch (fetchMacrosWithGrounding, mode='grounding_lookup')
+    stage: retrieval      -> resolveFoodLookupContext(...) in services/foodLookupContext.ts
+                              -> local lookup (foodCatalog), online catalog lookup (services/foodCloud.ts), deferred grounding batch (fetchMacrosWithGrounding, mode='grounding_lookup')
                               -> lookup terms strip leading/parenthetical quantities and expand regional spelling variants (omelette -> omelet, etc.) via utils/food/aiEntryNormalization.ts
                               -> scoring deduplicates cross-term hits, penalizes real branded / confectionery rows on generic queries, relieves neutral USDA qualifiers, blends broadened fallback terms, and rejects physically impossible per-100g rows (checkPer100gPlausibility)
                               -> per-term local + cloud searches run in PARALLEL (terms capped at 6) — never reintroduce a serial per-term await loop
                               -> deferred grounding requests are CHUNKED into waves of RAG_GROUNDING_BATCH_MAX_NAMES (10) batch calls — the batch LLM call
                                  caps at 10 names, so more than 10 deferred entries would otherwise silently fail past the first wave
                               -> source-preference weights are hoisted once per unique entry category (promise-cached Map), not read per entry
-    stage: verification   -> resolveAiFoodEntry(...) per entry in services/foodSearch.js (deterministic verified entries + checkEntryNutritionIntegrity Atwater check)
+    stage: verification   -> resolveAiFoodEntry(...) per entry in services/foodSearch.ts (deterministic verified entries + checkEntryNutritionIntegrity Atwater check)
     stage: presentation   -> skipped for single-entry/simple results (shouldSkipPresentationPass -> buildVerifiedResultFromEntries;
                                resyncs prose via buildVerifiedSummaryText whenever DB verification materially changes calories/macros)
-                              -> sendOpenRouterPresentation(...) in services/openrouter.js (mode='presentation', [SYSTEM_DATA])
+                              -> sendOpenRouterPresentation(...) in services/openrouter.ts (mode='presentation', [SYSTEM_DATA])
                               -> mergePresentationEntriesWithVerified(...) in utils/food/aiPresentationMerge.ts
                                 -> Title Case + preservation of verified parenthetical portion qualifiers
                                 -> sparse/misaligned guardrails
@@ -105,8 +105,8 @@ FoodSearchModal (chat state machine, stage pill, abort controller, entry renderi
   -> entry cards finalized via buildFinalizedEntryCardState(...) in utils/food/aiFinalizedEntryState.ts, rendered by FoodSearchEntryCard.jsx
      (verificationFallbackUsed resolves to AI estimate, never Verified match)
   -> provenance-first rendering in FoodSearchChatPanel (Verified Database / Reused / Web Estimate / AI Estimate)
-  -> reason-coded trace diagnostics + recovery hints (canonical registry services/foodLookupReasons.js; re-exported by services/foodLookupContext.js)
-  -> telemetry: services/ragTelemetry.js (stage latency, extraction outcome, lookup stats, presentation name drift, presentation issues,
+  -> reason-coded trace diagnostics + recovery hints (canonical registry services/foodLookupReasons.ts; re-exported by services/foodLookupContext.ts)
+  -> telemetry: services/ragTelemetry.ts (stage latency, extraction outcome, lookup stats, presentation name drift, presentation issues,
      per-stage token usage from raw.usage) — hydration loads ONLY the two telemetry docs via loadHistoryDocumentsByIds (never
      loadAllHistoryDocuments, which deserializes the whole history DB), and persistence is debounced (one trailing Dexie flush per
      1.5s window), not a write per event. All pipeline record.* calls are fire-and-forget (fireAndForgetTelemetry) — never re-await
@@ -124,11 +124,11 @@ FoodSearchModal (chat state machine, stage pill, abort controller, entry renderi
 - **Local search ranking is relevance-aware for name sorting:** exact/prefix/word-boundary name matches should outrank generic contains matches (e.g., plain `honey` should not be buried under unrelated composites).
 - **Large food lists are progressively rendered in `FoodSearchModal`:** preserve `visibleResultCount` batching plus offset-based local pagination, and keep the count copy in "loaded count" style (`x foods found`) to avoid heavy first paint on 13k+ catalog datasets.
 - **Lookup diagnostics require reason codes:** keep `errorReasonsBySource` populated for all lookup/error paths so chat trace can show stable reason labels and suggested fixes.
-- **Keep lookup reason/hint helpers canonical:** use `getLookupErrorReasonMessage(...)` and `getLookupErrorRecoveryHint(...)` from `services/foodLookupContext.js`; avoid ad-hoc per-component strings.
+- **Keep lookup reason/hint helpers canonical:** use `getLookupErrorReasonMessage(...)` and `getLookupErrorRecoveryHint(...)` from `services/foodLookupContext.ts`; avoid ad-hoc per-component strings.
 - **Chat-mode cache lifecycle is scoped:** `FoodSearchModal` resets AI lookup session cache when leaving chat view and on modal close/unmount. Keep this behavior to prevent stale cross-conversation carryover.
 - **Avoid callback TDZ regressions in orchestrator components:** in `FoodSearchModal`, callbacks referenced by other hooks/callbacks (e.g., `updateMessageById`) must be declared before first usage to avoid runtime `Cannot access ... before initialization` errors.
 - **The portion-card flight is clone-based and opt-in:** keep it on `usePortionCardFlight` + `utils/visuals/portionTransition.ts`; do not animate the real card (the sheet's `overflow` clips it), do not add state to it, and do not extend it to cards whose design differs from the modal's top card (Favourites). A modal that measures a child's resting position must use `modal-content-fade` — the default entrance translates/scales the whole sheet while it plays.
-- **Lookup matching stems plurals on both sides:** `tokenize` in `services/foodSearch.js` applies `stemPluralToken` to query AND food tokens ("eggs" matches catalog "Egg"), and `BRAND_INTENT_TOKEN_HINTS` is stored pre-stemmed. Any new token-based comparison or cache key must go through `tokenize` — raw token equality on unstemmed strings regresses recall at the exact decision point that gates local-accept vs cloud/grounding escalation.
+- **Lookup matching stems plurals on both sides:** `tokenize` in `services/foodSearch.ts` applies `stemPluralToken` to query AND food tokens ("eggs" matches catalog "Egg"), and `BRAND_INTENT_TOKEN_HINTS` is stored pre-stemmed. Any new token-based comparison or cache key must go through `tokenize` — raw token equality on unstemmed strings regresses recall at the exact decision point that gates local-accept vs cloud/grounding escalation.
 - **A logged entry is what the user saw — tags and numbers survive log and edit:** an AI chat entry is logged with exactly the card's numbers (`buildAiEntryNutrition`, `utils/food/loggedEntry.ts`); database substitution happens once, in `resolveAiFoodEntry`, never again at log time (a second pass logged different macros than the card in the legacy / grounded-fallback paths). Editing an entry whose food can't be looked up goes through `buildFallbackFoodFromEntry`, which keeps the entry's own `category` / `foodId` / `brand` and never invents a category (it used to hard-code `supplements`). Logging paths carry `category` onto the entry, and saving an edit spreads the previous entry first so metadata is not dropped. Covered by `tests/utils/loggedEntry.test.js`.
 - **Food entry ids are settled by the store, never trusted from the caller:** delete and edit match by id, and the logging surfaces number entries from counters that restart on every mount (that once gave a whole meal `id: 1`, so deleting one food removed them all). Every new entry goes through `addFoodEntry`, which resolves the id against the whole day; any other writer of `nutritionData` must do the same (`utils/food/entryIds.ts`). Keep the load repair deterministic. Covered by `tests/utils/entryIds.test.js`, the id block in `useEnergyMapStore.spec.js` and `tests/utils/storage.test.js`.
 - **Recents is a view of the log, not a list of its own:** do not persist it, do not log from a row tap, and re-log through `resolveFoodForRelog` so live portions and an entry's own metadata both survive.

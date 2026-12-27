@@ -8,8 +8,8 @@ import {
   normalizeAiLookupResult,
   parseLookupContextEntryKeyMessageId,
   resolveFoodLookupContext,
-} from '../../src/services/foodLookupContext.js';
-import { FOOD_SEARCH_SOURCE } from '../../src/services/foodSearch.js';
+} from '../../src/services/foodLookupContext.ts';
+import { FOOD_SEARCH_SOURCE } from '../../src/services/foodSearch.ts';
 
 test('normalizeAiLookupResult returns normalized safe shape', () => {
   const result = normalizeAiLookupResult(

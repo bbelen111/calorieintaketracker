@@ -313,4 +313,4 @@ When editing phase logic:
 ## Related Modules
 
 - `src/utils/measurements/profile.ts` — Age/height sanitization helpers (`sanitizeAge`, `sanitizeHeight`, `AGE`/`HEIGHT` min/max constants)
-- `src/services/foodCache.js` — Cached food dedupe/trim helpers
+- `src/services/foodCache.ts` — Cached food dedupe/trim helpers

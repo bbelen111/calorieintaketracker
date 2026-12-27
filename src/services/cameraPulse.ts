@@ -19,6 +19,22 @@ import {
   estimatePulseFromSignal,
   isFingerCovering,
 } from '../utils/calculations/pulseSignal.ts';
+import type { PulseSample } from '../utils/calculations/pulseSignal.ts';
+
+interface PulseUpdate {
+  phase: 'starting' | 'no-finger' | 'measuring';
+  /** 0 to 1. */
+  progress: number;
+  torch: boolean;
+}
+
+interface PulseOutcome {
+  bpm: number | null;
+  quality: number;
+  torch: boolean;
+  /** Why there is no usable value. */
+  reason?: string;
+}
 
 export const CAMERA_PULSE_TARGET_SECONDS = 25;
 const CANVAS_WIDTH = 32;
@@ -29,30 +45,34 @@ export const isCameraPulseSupported = () =>
   typeof navigator.mediaDevices?.getUserMedia === 'function' &&
   typeof document !== 'undefined';
 
-const enableTorch = async (track) => {
+const enableTorch = async (track: MediaStreamTrack) => {
   try {
-    const capabilities = track.getCapabilities?.() ?? {};
+    const capabilities = (track.getCapabilities?.() ?? {}) as {
+      torch?: boolean;
+    };
     if (!capabilities.torch) {
       return false;
     }
-    await track.applyConstraints({ advanced: [{ torch: true }] });
+    await track.applyConstraints({
+      advanced: [{ torch: true } as MediaTrackConstraintSet],
+    });
     return true;
   } catch {
     return false;
   }
 };
 
-/**
- * Starts a measurement.
- *
- * @param {{ onUpdate?: (update: { phase: 'starting'|'no-finger'|'measuring', progress: number, torch: boolean }) => void }} options
- * @returns {{ result: Promise<{ bpm: number|null, quality: number, torch: boolean, reason?: string }>, cancel: () => void }}
- */
-export const measureRestingPulse = ({ onUpdate } = {}) => {
+/** Starts a measurement. */
+export const measureRestingPulse = ({
+  onUpdate,
+}: { onUpdate?: (update: PulseUpdate) => void } = {}): {
+  result: Promise<PulseOutcome>;
+  cancel: () => void;
+} => {
   let cancelled = false;
-  let stream = null;
-  let frameHandle = null;
-  let video = null;
+  let stream: MediaStream | null = null;
+  let frameHandle: number | null = null;
+  let video: HTMLVideoElement | null = null;
 
   const cleanup = () => {
     if (frameHandle != null) {
@@ -67,7 +87,7 @@ export const measureRestingPulse = ({ onUpdate } = {}) => {
     }
   };
 
-  const result = (async () => {
+  const result = (async (): Promise<PulseOutcome> => {
     if (!isCameraPulseSupported()) {
       return { bpm: null, quality: 0, torch: false, reason: 'unsupported' };
     }
@@ -115,10 +135,10 @@ export const measureRestingPulse = ({ onUpdate } = {}) => {
     }
 
     return new Promise((resolve) => {
-      let samples = [];
-      let firstCoveredAt = null;
+      let samples: PulseSample[] = [];
+      let firstCoveredAt: number | null = null;
 
-      const finish = (outcome) => {
+      const finish = (outcome: PulseOutcome) => {
         cleanup();
         resolve(outcome);
       };
@@ -128,7 +148,7 @@ export const measureRestingPulse = ({ onUpdate } = {}) => {
           finish({ bpm: null, quality: 0, torch, reason: 'cancelled' });
           return;
         }
-        context.drawImage(video, 0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+        context.drawImage(video!, 0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
         const { data } = context.getImageData(
           0,
           0,
@@ -171,7 +191,7 @@ export const measureRestingPulse = ({ onUpdate } = {}) => {
             // Drop the first seconds: the finger settles and the sensor
             // re-exposes right after contact.
             const settled = samples.filter(
-              (sample) => sample.t - firstCoveredAt >= 3000
+              (sample) => sample.t - firstCoveredAt! >= 3000
             );
             const estimate = estimatePulseFromSignal(settled);
             finish({

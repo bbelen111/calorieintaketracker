@@ -81,7 +81,7 @@ import {
   loadPushRegistrationCache,
   registerPushDeviceWithServer,
   unregisterPushDeviceWithServer,
-} from './pushRegistration.js';
+} from './pushRegistration.ts';
 import { useEnergyMapStore } from '../store/useEnergyMapStore.ts';
 import { getSessionWindow } from '../utils/sessions/sessionTiming.ts';
 import type {

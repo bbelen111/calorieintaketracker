@@ -23,7 +23,7 @@ The master **Heart rate** switch (Settings → Profile & Health, profile scope, 
 | Manual morning resting HR | `RestingHeartRateEntryModal` → store `setManualRestingHeartRate` | `restingHrMethod: 'manual'` |
 | Workout import (prefill only) | `common/ImportWorkoutButton` in the cardio/training form headers, `HealthWorkoutImportModal`, `services/workoutImport.ts`, native `WorkoutDetails` | Type, timing with pauses, average HR / peak / coverage / zone seconds, distance, climb, speed, power, steps, floors, laps, route, title and notes, for the user to review and save |
 | Live BLE sensor (0x180D) — **built but dormant** | `services/heartRateSensor.ts`, `LiveHeartRateSessionModal`, `HeartRateSensorPairingModal` | Live bpm, recorded session summary. **No form offers it today**: live cardio/training sessions are a later addition, so the live view is only reachable from the header pill while a recording runs (which nothing starts yet) |
-| Camera pulse (experimental) | `services/cameraPulse.js` + pure `utils/calculations/pulseSignal.ts` | One resting reading; refuses low-quality signals |
+| Camera pulse (experimental) | `services/cameraPulse.ts` + pure `utils/calculations/pulseSignal.ts` | One resting reading; refuses low-quality signals |
 
 ### Data
 

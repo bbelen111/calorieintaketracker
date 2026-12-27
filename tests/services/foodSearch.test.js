@@ -13,7 +13,7 @@ import {
   searchFoodsLocal,
   searchFoodsOnline,
   searchFoodsHierarchically,
-} from '../../src/services/foodSearch.js';
+} from '../../src/services/foodSearch.ts';
 
 test.beforeEach(() => {
   resetAiLookupSessionCache();

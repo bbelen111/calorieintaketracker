@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { OpenFoodFactsError, searchBarcode } from '../../src/services/openFoodFacts.js';
+import {
+  OpenFoodFactsError,
+  searchBarcode,
+} from '../../src/services/openFoodFacts.ts';
 
 test('searchBarcode rejects invalid barcode format', async () => {
   await assert.rejects(

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildLookupContextEntryKey } from '../../src/services/foodLookupContext.js';
+import { buildLookupContextEntryKey } from '../../src/services/foodLookupContext.ts';
 import {
   CHAT_HISTORY_MESSAGE_LIMIT,
   CHAT_REQUEST_HISTORY_MESSAGE_LIMIT,
@@ -12,7 +12,7 @@ import {
   mergeEntriesWithLookupContext,
   runRagChatPipeline,
   shouldSkipPresentationPass,
-} from '../../src/services/ragChatPipeline.js';
+} from '../../src/services/ragChatPipeline.ts';
 
 /**
  * Telemetry double the pipeline can record into; mirrors the injected
