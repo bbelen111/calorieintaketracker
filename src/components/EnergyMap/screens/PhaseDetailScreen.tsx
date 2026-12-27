@@ -46,8 +46,6 @@ interface PhaseDetailScreenProps {
   nutritionData?: NutritionData;
   onAddLog: (date?: DateKey) => void;
   onEditLog: (log: PhaseDailyLog) => void;
-  /** Passed by the caller, not read: the screen has no export button. */
-  onExport?: () => void;
   onArchive?: () => void;
   onDelete?: () => void;
 }

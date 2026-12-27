@@ -121,7 +121,6 @@ import {
   formatBodyFat,
 } from '../../utils/measurements/bodyFat.ts';
 import { normalizeCalendarViewTab } from '../../utils/visuals/calendarList.ts';
-import { exportPhaseAsCSV, exportPhaseAsJSON } from '../../utils/export.ts';
 import { describeFullExportSummary } from '../../utils/data/fullExport.ts';
 import { normalizeTimeOfDay } from '../../utils/formatting/time.ts';
 import {
@@ -2361,42 +2360,6 @@ export const EnergyMapCalculator = () => {
   // Phase insights handlers
   // Phase insights modal removed
 
-  const handleExportPhase = useCallback(
-    (format: 'csv' | 'json' = 'csv') => {
-      if (!selectedPhase) return;
-
-      const heartRateEntries = userData.heartRateEntries ?? [];
-      if (format === 'json') {
-        exportPhaseAsJSON(
-          selectedPhase,
-          weightEntries,
-          nutritionData,
-          heartRateEntries
-        );
-      } else {
-        exportPhaseAsCSV(
-          selectedPhase,
-          weightEntries,
-          nutritionData,
-          heartRateEntries,
-          units
-        );
-      }
-    },
-    [
-      nutritionData,
-      selectedPhase,
-      units,
-      userData.heartRateEntries,
-      weightEntries,
-    ]
-  );
-
-  const handleExportPhaseCsv = useCallback(
-    () => handleExportPhase('csv'),
-    [handleExportPhase]
-  );
-
   // Phase archive/delete handlers
   const handleArchivePhase = useCallback(() => {
     if (!selectedPhase) return;
@@ -2597,7 +2560,6 @@ export const EnergyMapCalculator = () => {
         nutritionData={nutritionData}
         onAddLog={phaseDailyLog.openAdd}
         onEditLog={phaseDailyLog.openEdit}
-        onExport={handleExportPhaseCsv}
         onArchive={handleArchivePhase}
         onDelete={handleDeletePhase}
       />
@@ -2605,7 +2567,6 @@ export const EnergyMapCalculator = () => {
   }, [
     handleArchivePhase,
     handleDeletePhase,
-    handleExportPhaseCsv,
     nutritionData,
     phaseDailyLog.openAdd,
     phaseDailyLog.openEdit,

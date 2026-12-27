@@ -329,7 +329,7 @@ src/
 │   ├─ healthConnectWindow.ts      # Health read-window building + max-per-source step aggregation
 │   ├─ platform.ts                 # Canonical platform resolution (getPlatform/isNative/isIOS/isAndroid)
 │   ├─ theme.ts                    # Native theme application (per-platform appliers)
-│   └─ export.ts                   # CSV/JSON export generation
+│   └─ export.ts                   # Full JSON data export
 ├─ services/
 │   ├─ foodCatalog.ts              # SQLite local food search (sql.js)
 │   ├─ foodCache.ts                # Cache dedupe/trim helpers
@@ -574,7 +574,7 @@ What actually differs, and where each difference is owned:
 | Context-menu suppression | suppresses the broken WebView menu | **not** applied — it would remove the long-press callout/copy-paste in inputs | `main.tsx` |
 | Hardware back button | modal → Home → double-press to exit | the `backButton` event does not exist; nothing is registered | `hooks/useHardwareBackButton.ts` |
 | Step sync | Health Connect (read; write scope only for the debug test helper) | HealthKit (read-only) | `hooks/useHealthConnect.ts` |
-| File export | Full export → public Documents folder (or share sheet); phase export → share sheet | Share sheet only | `services/fileShare.ts` |
+| File export | Full export → public Documents folder (or share sheet) | Share sheet only | `services/fileShare.ts` |
 
 **Rule:** new platform branches must consume the helpers and only call APIs the platform actually owns. Gating beats `try`/`catch` here — an `await` that always rejects is a silent failure on every launch rather than a bug anybody notices.
 
@@ -763,14 +763,14 @@ const health = useHealthConnect();
 
 ### File Delivery (Export)
 
-`utils/export.ts` builds the CSV/JSON payload and hands it to `services/fileShare.ts`, which picks the platform's mechanism:
+`utils/export.ts` builds the JSON payload and hands it to `services/fileShare.ts`, which picks the platform's mechanism:
 
 ```javascript
 import { saveTextFile, saveTextFileToDevice } from './services/fileShare';
-// Phase exports: share sheet on native, download on web.
-await saveTextFile({ fileName: 'phase.csv', content: csv, mimeType: 'text/csv' });
-// Full data export: Android Documents, iOS share sheet, web download.
+// Export: Android Documents, iOS share sheet, web download.
 await saveTextFileToDevice({ fileName: 'energy-map.json', content: json, mimeType: 'application/json' });
+// Share: share sheet on native, download on web.
+await saveTextFile({ fileName: 'energy-map.json', content: json, mimeType: 'application/json' });
 // → { success, method: 'download' | 'share' | 'saved' | 'none', fileName, uri?, canceled?, error? }
 ```
 

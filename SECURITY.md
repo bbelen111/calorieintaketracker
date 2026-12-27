@@ -164,10 +164,9 @@ repository.
 
 Health sync is **read-only on iOS by design**: `NSHealthUpdateUsageDescription` is deliberately
 absent and `ios/App/App/App.entitlements` carries only `com.apple.developer.healthkit` (no
-clinical-records array), because the app never writes health data there. Phase exports are written to the
-app cache and handed to the OS share sheet (`@capacitor/filesystem` + `@capacitor/share`); a full export
-is written to the Android public Documents folder with an explicit action, or to the iOS share sheet. The
-app never uploads them.
+clinical-records array), because the app never writes health data there. The data export is
+written to the Android public Documents folder with an explicit action, or to the app cache and handed to
+the OS share sheet (`@capacitor/filesystem` + `@capacitor/share`). The app never uploads it.
 
 ### Endpoint controls
 

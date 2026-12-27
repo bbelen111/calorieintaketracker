@@ -35,7 +35,7 @@ That history is what a neighboring tracker could not truthfully copy: the mechan
 - **The device is the database.** Profile and settings live in Capacitor Preferences; history lives in IndexedDB. There are no accounts, no login, no analytics, and no crash-reporting SDK.
 - **Network is optional and explicit.** Offline catalog search, local reminders, and all tracking work with no connection. Only the queries a user actively makes — online catalog search, barcode lookup, AI food chat — leave the device, to Supabase, OpenFoodFacts or OpenRouter respectively. If the user explicitly opts in to remote app/catalog announcements, only an anonymous installation UUID, platform, and OS push token are registered (never health or tracking data).
 - **Steps arrive from the OS health store.** Health Connect on Android (read/write scope); Apple Health on iOS, read-only by design.
-- **Exports leave through the OS, never the network.** Phase CSV/JSON goes to the share sheet; a full data export downloads on web, is written straight into the public Documents folder on Android (with a separate Share action), and uses the share sheet on iOS. Nothing is uploaded.
+- **Exports leave through the OS, never the network.** The data export downloads on web, is written straight into the public Documents folder on Android (with a separate Share action), and uses the share sheet on iOS. Nothing is uploaded.
 - **Build and release are the maintainer's own loop:** Vite build → `cap copy`/`cap sync` → Xcode/Android Studio → device. Xcode live reload over LAN needs a temporary ATS exception that must not ship.
 
 ## Capabilities and Constraints

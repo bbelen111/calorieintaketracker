@@ -5,7 +5,7 @@
  * `Blob` → `URL.createObjectURL` → `<a download>` → `link.click()`. That is a
  * SILENT NO-OP inside a native WebView: neither WKWebView (iOS) nor the Android
  * WebView implements the `download` attribute — there is no download manager and
- * the click never leaves the page. "Export CSV" therefore produced no file, no
+ * the click never leaves the page. An export therefore produced no file, no
  * error and no feedback on a phone.
  *
  * - WEB: keep the anchor download, which is exactly the right mechanism in a
