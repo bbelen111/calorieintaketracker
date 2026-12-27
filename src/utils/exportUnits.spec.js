@@ -68,3 +68,30 @@ describe('phase export units', () => {
     expect(data.weightEntries[0].weight).toBe(80);
   });
 });
+
+describe('phase export status', () => {
+  beforeEach(() => saveTextFile.mockClear());
+
+  it.each([
+    ['active', 'Active'],
+    ['completed', 'Completed'],
+  ])('reports a phase that is %s', async (status, label) => {
+    const phase = { ...PHASE, status };
+
+    await exportPhaseAsCSV(phase, WEIGHTS, NUTRITION, []);
+    expect(lastContent()).toContain(`Status,${label}\n`);
+
+    await exportPhaseAsJSON(phase, WEIGHTS, NUTRITION, []);
+    expect(JSON.parse(lastContent()).phase.status).toBe(status);
+  });
+
+  it('only calls a phase without an end date ongoing while it is active', async () => {
+    const openEnded = { ...PHASE, endDate: null };
+
+    await exportPhaseAsCSV({ ...openEnded, status: 'active' }, WEIGHTS);
+    expect(lastContent()).toContain('End Date,Ongoing\n');
+
+    await exportPhaseAsCSV({ ...openEnded, status: 'completed' }, WEIGHTS);
+    expect(lastContent()).toContain('End Date,Not recorded\n');
+  });
+});
