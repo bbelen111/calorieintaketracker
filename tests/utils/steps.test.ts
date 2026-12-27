@@ -39,6 +39,16 @@ import {
   normalizeSyncedDistanceMeters,
 } from '../../src/constants/activity/stepBurn.ts';
 import { getDefaultEnergyMapData } from '../../src/utils/data/storage.ts';
+import type {
+  CardioType,
+  CardioTypeCatalog,
+} from '../../src/types/sessions.ts';
+import type { StepRange } from '../../src/utils/calculations/steps.ts';
+import type { DateKey } from '../../src/types/primitives.ts';
+import type {
+  CalorieTargetSelection,
+  UserData,
+} from '../../src/types/userData.ts';
 
 test('getStepDetails keeps rounded calories value', () => {
   const userData = { weight: 74, height: 168, gender: 'male' };
@@ -106,17 +116,17 @@ test('getStepOverlapFromCardioSessions deducts only enabled relevant sessions an
         label: 'Treadmill Walk',
         ambulatory: true,
         cadence: 118,
-      },
+      } as CardioType,
       running_trail: {
         label: 'Trail Running',
         ambulatory: true,
         cadence: 164,
-      },
+      } as CardioType,
       bike_stationary: {
         label: 'Stationary Bike',
         ambulatory: false,
         cadence: 0,
-      },
+      } as CardioType,
     },
     cardioSessions: [
       {
@@ -158,14 +168,14 @@ test('a session deducts its manual count, then recorded steps, then the estimate
   const cardioTypes = {
     walk: { label: 'Walk', ambulatory: true, cadence: 100 },
   };
-  const overlapOf = (fields, estimatedSteps = 8000) =>
+  const overlapOf = (fields: object, estimatedSteps = 8000) =>
     getStepOverlapFromCardioSessions({
       estimatedSteps,
       cardioTypes,
       cardioSessions: [
         { id: 1, type: 'walk', activeDurationSeconds: 1800, ...fields },
       ],
-    });
+    } as unknown as Parameters<typeof getStepOverlapFromCardioSessions>[0]);
   const recorded = { metrics: { recordedSteps: 2500 } };
   const manual = { stepOverlapMode: 'manual', manualSteps: 1200 };
   const cases = [
@@ -181,7 +191,7 @@ test('a session deducts its manual count, then recorded steps, then the estimate
     [{ metrics: { recordedSteps: -5 } }, 3000, 'estimate'],
   ];
   cases.forEach(([fields, steps, source]) => {
-    const overlap = overlapOf(fields);
+    const overlap = overlapOf(fields as object);
     assert.equal(overlap.deductedSteps, steps, JSON.stringify(fields));
     assert.equal(overlap.sessionDetails[0].stepSource, source);
   });
@@ -294,14 +304,17 @@ test('isStepGoalMatchedByRange highlights exact match or single containing brack
 
 test('formatStepRangeEstimate distinguishes exact counts from approximations', () => {
   assert.equal(
-    formatStepRangeEstimate({ operator: 'exact' }, 10000),
+    formatStepRangeEstimate({ operator: 'exact' } as StepRange, 10000),
     '10,000 steps'
   );
   assert.equal(
-    formatStepRangeEstimate({ operator: 'lt' }, 7500),
+    formatStepRangeEstimate({ operator: 'lt' } as StepRange, 7500),
     '~7,500 steps'
   );
-  assert.equal(formatStepRangeEstimate({ operator: 'exact' }, 0), '—');
+  assert.equal(
+    formatStepRangeEstimate({ operator: 'exact' } as StepRange, 0),
+    '—'
+  );
 });
 
 test('resolveClosestStepRange preserves exact/equivalent matches and remaps cleanly on preset switch', () => {
@@ -411,7 +424,7 @@ test('flights climbed adds net vertical elevation calories and zeros out at zero
 test('HR cardio overlap scales cadence from the user HR profile rather than hardcoded 140 bpm', () => {
   const types = {
     road_run: { label: 'Road Running', ambulatory: true, cadence: 164 },
-  };
+  } as unknown as CardioTypeCatalog;
   const session = {
     id: 'run-1',
     date: '2026-03-10',
@@ -423,15 +436,23 @@ test('HR cardio overlap scales cadence from the user HR profile rather than hard
   };
 
   // Older runner (age 60, max ~160): 150 bpm is very hard -> higher cadence multiplier.
-  const olderSteps = estimateSessionStepsFromCardio(session, types, {
-    age: 60,
-    heartRateEntries: [],
-  });
+  const olderSteps = estimateSessionStepsFromCardio(
+    session as Parameters<typeof estimateSessionStepsFromCardio>[0],
+    types,
+    {
+      age: 60,
+      heartRateEntries: [],
+    }
+  );
   // Young runner (age 20, max ~200): 150 bpm is moderate -> lower cadence multiplier.
-  const youngerSteps = estimateSessionStepsFromCardio(session, types, {
-    age: 20,
-    heartRateEntries: [],
-  });
+  const youngerSteps = estimateSessionStepsFromCardio(
+    session as Parameters<typeof estimateSessionStepsFromCardio>[0],
+    types,
+    {
+      age: 20,
+      heartRateEntries: [],
+    }
+  );
 
   assert.ok(olderSteps > youngerSteps);
 });
@@ -463,10 +484,10 @@ test('resolveStepDetailsForDay scales synced metrics on overlap and ignores them
         stepOverlapEnabled: true,
       },
     ],
-  };
+  } as Partial<UserData>;
   const cardioTypes = {
     treadmill_walk: { label: 'Treadmill Walk', ambulatory: true, cadence: 118 },
-  };
+  } as unknown as CardioTypeCatalog;
 
   const dayActual = resolveStepDetailsForDay({
     steps: 10000,
@@ -509,7 +530,7 @@ test('calculateStepAverages computes 7d, 30d, and 12m rolling calendar averages'
     { date: '2026-12-02', steps: 99999 }, // future date -> ignored
   ];
 
-  const averages = calculateStepAverages(entries, '2026-12-01');
+  const averages = calculateStepAverages(entries, '2026-12-01' as DateKey);
   assert.deepEqual(
     averages.map((item) => ({
       windowKey: item.windowKey,
@@ -528,10 +549,13 @@ test('calculateStepAverages computes 7d, 30d, and 12m rolling calendar averages'
 });
 
 test('calculateStepAverages omits empty windows, deduplicates by date, and ignores invalid entries', () => {
-  assert.deepEqual(calculateStepAverages([], '2026-12-01'), []);
-  assert.deepEqual(calculateStepAverages(null, '2026-12-01'), []);
+  assert.deepEqual(calculateStepAverages([], '2026-12-01' as DateKey), []);
+  assert.deepEqual(calculateStepAverages(null, '2026-12-01' as DateKey), []);
   assert.deepEqual(
-    calculateStepAverages([{ date: '2026-12-01', steps: 5000 }], 'bad-date'),
+    calculateStepAverages(
+      [{ date: '2026-12-01', steps: 5000 }],
+      'bad-date' as DateKey
+    ),
     []
   );
 
@@ -546,7 +570,7 @@ test('calculateStepAverages omits empty windows, deduplicates by date, and ignor
       { date: '2026-11-29', steps: Number.NaN }, // NaN ignored
       { date: 'invalid', steps: 8000 },
     ],
-    '2026-12-01'
+    '2026-12-01' as DateKey
   );
 
   assert.deepEqual(
@@ -595,7 +619,7 @@ test('normalizeCalorieTargetSelection preserves valid fields and repairs corrupt
 });
 
 test('resolveCalorieTargetSteps resolves non-live targets and rejects live_steps / empty inputs', () => {
-  const todayKey = '2026-12-09';
+  const todayKey = '2026-12-09' as DateKey;
   const base = {
     stepGoal: 9500,
     stepRanges: ['<10k', '10k', '12k'],
@@ -609,8 +633,11 @@ test('resolveCalorieTargetSteps resolves non-live targets and rejects live_steps
     resolveCalorieTargetSteps(
       {
         ...base,
-        calorieTargetSelection: { type: 'step_range', stepRange: '12k' },
-      },
+        calorieTargetSelection: {
+          type: 'step_range',
+          stepRange: '12k',
+        },
+      } as Partial<UserData>,
       todayKey
     ),
     {
@@ -624,7 +651,10 @@ test('resolveCalorieTargetSteps resolves non-live targets and rejects live_steps
 
   assert.deepEqual(
     resolveCalorieTargetSteps(
-      { ...base, calorieTargetSelection: { type: 'step_goal' } },
+      {
+        ...base,
+        calorieTargetSelection: { type: 'step_goal' },
+      } as Partial<UserData>,
       todayKey
     ),
     {
@@ -640,8 +670,11 @@ test('resolveCalorieTargetSteps resolves non-live targets and rejects live_steps
     resolveCalorieTargetSteps(
       {
         ...base,
-        calorieTargetSelection: { type: 'average_steps', averageWindow: '7d' },
-      },
+        calorieTargetSelection: {
+          type: 'average_steps',
+          averageWindow: '7d',
+        },
+      } as Partial<UserData>,
       todayKey
     ),
     {
@@ -655,7 +688,12 @@ test('resolveCalorieTargetSteps resolves non-live targets and rejects live_steps
 
   assert.deepEqual(
     resolveCalorieTargetSteps(
-      { ...base, calorieTargetSelection: { type: 'live_steps' } },
+      {
+        ...base,
+        calorieTargetSelection: {
+          type: 'live_steps',
+        },
+      } as Partial<UserData>,
       todayKey
     ),
     {
@@ -671,7 +709,10 @@ test('resolveCalorieTargetSteps resolves non-live targets and rejects live_steps
     resolveCalorieTargetSteps(
       {
         stepRanges: [],
-        calorieTargetSelection: { type: 'step_range', stepRange: '12k' },
+        calorieTargetSelection: {
+          type: 'step_range',
+          stepRange: '12k',
+        } as CalorieTargetSelection,
       },
       todayKey
     ).available,
@@ -682,7 +723,10 @@ test('resolveCalorieTargetSteps resolves non-live targets and rejects live_steps
     resolveCalorieTargetSteps(
       {
         stepEntries: [],
-        calorieTargetSelection: { type: 'average_steps', averageWindow: '7d' },
+        calorieTargetSelection: {
+          type: 'average_steps',
+          averageWindow: '7d',
+        } as CalorieTargetSelection,
       },
       todayKey
     ).available,
@@ -721,7 +765,7 @@ test('resolveStepInputForDate handles today injection, live/manual precedence, a
         source: 'healthConnect',
       },
     ],
-  };
+  } as Partial<UserData>;
 
   // Today with injection ON ignores synced/manual steps and drops stepMetrics.
   assert.deepEqual(
@@ -739,7 +783,7 @@ test('resolveStepInputForDate handles today injection, live/manual precedence, a
   const manualToday = {
     ...userData,
     stepEntries: [{ date: todayKey, steps: 2000, source: 'manual' }],
-  };
+  } as Partial<UserData>;
   assert.deepEqual(
     resolveStepInputForDate({
       dateKey: todayKey,
@@ -762,8 +806,10 @@ test('resolveStepInputForDate handles today injection, live/manual precedence, a
       todayKey,
       userData: {
         ...userData,
-        calorieTargetSelection: { type: 'live_steps' },
-      },
+        calorieTargetSelection: {
+          type: 'live_steps',
+        },
+      } as Partial<UserData>,
     }),
     {
       steps: 3400,
@@ -779,7 +825,10 @@ test('resolveStepInputForDate handles today injection, live/manual precedence, a
     resolveStepInputForDate({
       dateKey: todayKey,
       todayKey,
-      userData: { ...userData, injectCalorieTargetStepsToTdee: false },
+      userData: {
+        ...userData,
+        injectCalorieTargetStepsToTdee: false,
+      },
     }),
     {
       steps: 3400,
@@ -795,7 +844,10 @@ test('resolveStepInputForDate handles today injection, live/manual precedence, a
     resolveStepInputForDate({
       dateKey: yesterdayKey,
       todayKey,
-      userData: { ...userData, injectCalorieTargetStepsToTdee: false },
+      userData: {
+        ...userData,
+        injectCalorieTargetStepsToTdee: false,
+      },
       existingSnapshot: {
         date: yesterdayKey,
         stepCount: 10000,

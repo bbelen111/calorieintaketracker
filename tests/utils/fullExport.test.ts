@@ -10,6 +10,8 @@ import {
   parseFullExportText,
 } from '../../src/utils/data/fullExport.ts';
 import * as exportModule from '../../src/utils/export.ts';
+import type { UserData } from '../../src/types/userData.ts';
+import type { Recipe } from '../../src/types/food.ts';
 
 const NOW = new Date('2026-03-10T12:00:00.000Z');
 
@@ -18,7 +20,7 @@ test('buildFullExportPayload wraps the data with app, version and timestamp', ()
     age: 30,
     weightEntries: [{ date: '2026-03-01', weight: 80 }],
     nutritionData: { '2026-03-01': { lunch: [{ id: 'a', calories: 500 }] } },
-  };
+  } as unknown as Partial<UserData>;
 
   const payload = buildFullExportPayload(userData, NOW);
 
@@ -35,7 +37,7 @@ test('buildFullExportPayload drops the re-downloadable food cache only', () => {
     foodFavourites: [{ id: 'f1' }],
   };
 
-  const { data } = buildFullExportPayload(userData, NOW);
+  const { data } = buildFullExportPayload(userData as UserData, NOW)!;
 
   assert.equal('cachedFoods' in data, false);
   assert.deepEqual(data.pinnedFoods, ['usda_1']);
@@ -52,7 +54,7 @@ test('buildFullExportPayload carries recipes, and they survive a parse round tri
         { id: 'a', name: 'Beef', grams: 150, per100g: { calories: 250 } },
       ],
     },
-  ];
+  ] as Recipe[];
 
   const payload = buildFullExportPayload({ age: 30, recipes }, NOW);
   assert.deepEqual(payload!.data.recipes, recipes);
@@ -63,7 +65,7 @@ test('buildFullExportPayload carries recipes, and they survive a parse round tri
 });
 
 test('buildFullExportPayload never mutates the live user data', () => {
-  const userData = { cachedFoods: [{ id: 'x' }], age: 30 };
+  const userData = { cachedFoods: [{ id: 'x' }], age: 30 } as Partial<UserData>;
 
   buildFullExportPayload(userData, NOW);
 
@@ -73,8 +75,8 @@ test('buildFullExportPayload never mutates the live user data', () => {
 test('buildFullExportPayload returns null when there is nothing to export', () => {
   assert.equal(buildFullExportPayload(null, NOW), null);
   assert.equal(buildFullExportPayload(undefined, NOW), null);
-  assert.equal(buildFullExportPayload('nope', NOW), null);
-  assert.equal(buildFullExportPayload([], NOW), null);
+  assert.equal(buildFullExportPayload('nope' as Partial<UserData>, NOW), null);
+  assert.equal(buildFullExportPayload([] as Partial<UserData>, NOW), null);
 });
 
 test('export.ts keeps re-exporting the format helpers for existing callers', () => {
@@ -85,9 +87,9 @@ test('export.ts keeps re-exporting the format helpers for existing callers', () 
   );
 });
 
-const roundTrip = (userData) =>
+const roundTrip = (userData: unknown) =>
   parseFullExportText(
-    JSON.stringify(buildFullExportPayload(userData, NOW), null, 2)
+    JSON.stringify(buildFullExportPayload(userData as UserData, NOW), null, 2)
   );
 
 test('parseFullExportText round-trips what buildFullExportPayload wrote', () => {

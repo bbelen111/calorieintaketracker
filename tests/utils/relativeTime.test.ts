@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { formatRelativeTime } from '../../src/utils/formatting/relativeTime.ts';
 
 const NOW = new Date('2026-03-10T12:00:00.000Z');
-const ago = (ms) => new Date(NOW.getTime() - ms);
+const ago = (ms: number) => new Date(NOW.getTime() - ms);
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
 const HOUR = 60 * MINUTE;
@@ -40,6 +40,9 @@ test('formatRelativeTime: a moment slightly in the future reads as just now', ()
 test('formatRelativeTime: unusable input yields null, never NaN text', () => {
   assert.equal(formatRelativeTime(null, NOW), null);
   assert.equal(formatRelativeTime(undefined, NOW), null);
-  assert.equal(formatRelativeTime('soon', NOW), null);
+  assert.equal(
+    formatRelativeTime('soon' as unknown as number | Date, NOW),
+    null
+  );
   assert.equal(formatRelativeTime(new Date('nope'), NOW), null);
 });

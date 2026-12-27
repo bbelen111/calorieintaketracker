@@ -9,8 +9,8 @@ const { buildLocalDayReadWindow, toLocalDateKey } =
   await import('../../src/utils/healthConnectWindow.ts');
 
 const HOUR = 3_600_000;
-const span = (window) =>
-  Date.parse(window.endDate) - Date.parse(window.startDate);
+const span = (window: ReturnType<typeof buildLocalDayReadWindow>) =>
+  Date.parse(window!.endDate) - Date.parse(window!.startDate);
 
 test('a local day window is [00:00, next 00:00), not a fixed 24 h', () => {
   const later = new Date('2026-12-01T12:00:00Z');

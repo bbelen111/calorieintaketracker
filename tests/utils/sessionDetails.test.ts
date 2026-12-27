@@ -29,7 +29,7 @@ test('keeps usable parts and drops the rest', () => {
       },
       route: { polylines: ['abc'], bounds: { minLat: 1 } },
       madeUp: true,
-    }),
+    } as Parameters<typeof normalizeSessionDetails>[0]),
     {
       pauseIntervals: [{ pausedAt: 1000, resumedAt: 2000 }],
       laps: [
@@ -57,5 +57,12 @@ test('nothing worth storing is null, never a throw', () => {
     {},
     { laps: 'x', pauseIntervals: [null], telemetry: { t: 5 }, route: 3 },
     { telemetry: { t: [0, 1], hr: [null, null] } },
-  ].forEach((details) => assert.equal(normalizeSessionDetails(details!), null));
+  ].forEach((details) =>
+    assert.equal(
+      normalizeSessionDetails(
+        details! as Parameters<typeof normalizeSessionDetails>[0]
+      ),
+      null
+    )
+  );
 });

@@ -248,7 +248,11 @@ test('resolveSettlePositionAt reproduces the CSS transition clock', () => {
 
   // Degenerate input stays finite.
   assert.ok(
-    Number.isFinite(resolveSettlePositionAt({ now: Number.NaN })),
+    Number.isFinite(
+      resolveSettlePositionAt({ now: Number.NaN } as Parameters<
+        typeof resolveSettlePositionAt
+      >[0])
+    ),
     'invalid input must not produce NaN'
   );
 });
@@ -446,7 +450,10 @@ test('resolveSlideFadeStrengths ramps the leading edge and never pops', () => {
     left: 0,
     right: 0,
   });
-  assert.deepEqual(resolveSlideFadeStrengths('0.5'), { left: 0, right: 0 });
+  assert.deepEqual(resolveSlideFadeStrengths('0.5' as unknown as number), {
+    left: 0,
+    right: 0,
+  });
 });
 
 test('the fade ramp geometry is shared between CSS and the loop math', () => {
@@ -464,14 +471,14 @@ test('ring affordances never leave the track empty across a wrap', () => {
   // The circle's resting `left` is `pitch / 2 - size / 2` (see ScreenTabs).
   const INSET_PX = PITCH_PX / 2 - PILL_SIZE_PX / 2;
 
-  const factorToLeftPx = (factor) => INSET_PX + factor * PITCH_PX;
-  const isCopyVisible = (factor) => {
+  const factorToLeftPx = (factor: number) => INSET_PX + factor * PITCH_PX;
+  const isCopyVisible = (factor: number) => {
     const left = factorToLeftPx(factor);
     return left + PILL_SIZE_PX > 0 && left < BAR_WIDTH_PX;
   };
-  const copyFactors = (position) =>
+  const copyFactors = (position: number) =>
     RING_COPY_OFFSETS.map((copy) => position - 1 + copy * SCREEN_COUNT);
-  const visibleFactors = (position) =>
+  const visibleFactors = (position: number) =>
     copyFactors(position).filter(isCopyVisible);
 
   // Three copies, one full loop apart, all driven by the same position.
@@ -493,7 +500,7 @@ test('normalizing a wrap never moves the visible ring copy', () => {
   const PITCH_PX = BAR_WIDTH_PX / SCREEN_COUNT;
   const INSET_PX = PITCH_PX / 2 - PILL_SIZE_PX / 2;
 
-  const visibleFactors = (position) =>
+  const visibleFactors = (position: number) =>
     RING_COPY_OFFSETS.map((copy) => position - 1 + copy * SCREEN_COUNT).filter(
       (factor) => {
         const left = INSET_PX + factor * PITCH_PX;
@@ -517,7 +524,7 @@ test('normalizing a wrap never moves the visible ring copy', () => {
 });
 
 test('wrap swipe releases loop in both directions and normalize invisibly', () => {
-  const release = (restScreen, dragSlides) => {
+  const release = (restScreen: number, dragSlides: number) => {
     const restPosition = restScreen + 1;
     const position = restPosition + dragSlides;
     const { targetPosition, screenIndex } = resolveSettleTarget({
@@ -566,7 +573,7 @@ test('wrap swipe releases loop in both directions and normalize invisibly', () =
 });
 
 test('tab navigation plans a short step from the live position', () => {
-  const plan = (targetScreen, livePosition) => {
+  const plan = (targetScreen: number, livePosition: number) => {
     const rest = normalizePosition(livePosition, SCREEN_COUNT);
     const delta = resolveShortestScreenDelta(
       rest.screenIndex,
@@ -634,7 +641,7 @@ test('without the loop, positions clamp to the first and last screen', () => {
 });
 
 test('without the loop, a release can never settle past an end', () => {
-  const settle = (position, restPosition) =>
+  const settle = (position: number, restPosition: number) =>
     resolveSettleTarget({
       position,
       restPosition,

@@ -23,6 +23,7 @@ import {
   projectMacroSplitToConstraints,
   updateMacroSplitForGrams,
 } from '../../src/utils/calculations/macroRecommendations.ts';
+import type { BodyFatEntry } from '../../src/types/measurements.ts';
 
 test('normalizeMacroRecommendationSplit falls back to defaults when invalid', () => {
   const split = normalizeMacroRecommendationSplit({
@@ -67,7 +68,7 @@ test('calculateMacroRecommendations uses body-fat-derived lean mass for protein 
     userData: {
       weight: 80,
       bodyFatTrackingEnabled: true,
-      bodyFatEntries: [{ date: '2026-03-28', bodyFat: 20 }],
+      bodyFatEntries: [{ date: '2026-03-28', bodyFat: 20 }] as BodyFatEntry[],
     },
   });
 
@@ -507,24 +508,30 @@ test('applyMacroPreset and matchActiveMacroPreset round-trip and resolve ties', 
     'protein_anchor',
     'carb_flex',
   ]) {
-    const applied = applyMacroPreset(id, ctx);
+    const applied = applyMacroPreset(
+      id,
+      ctx as Parameters<typeof applyMacroPreset>[1]
+    );
     const matched = matchActiveMacroPreset({
       macroSplit: applied.split,
       macroLocks: applied.macroLocks,
       ...ctx,
-    });
+    } as Parameters<typeof matchActiveMacroPreset>[0]);
     assert.equal(matched, id);
   }
 
   // Maintenance shares 30/40/30 with Balanced; preferredPresetId preserves Match Goal
-  const goalApplied = applyMacroPreset('match_goal', ctx);
+  const goalApplied = applyMacroPreset(
+    'match_goal',
+    ctx as Parameters<typeof applyMacroPreset>[1]
+  );
   assert.equal(
     matchActiveMacroPreset({
       macroSplit: goalApplied.split,
       macroLocks: goalApplied.macroLocks,
       ...ctx,
       preferredPresetId: 'match_goal',
-    }),
+    } as Parameters<typeof matchActiveMacroPreset>[0]),
     'match_goal'
   );
 
@@ -534,7 +541,7 @@ test('applyMacroPreset and matchActiveMacroPreset round-trip and resolve ties', 
       macroSplit: { protein: 0.34, carbs: 0.33, fats: 0.33 },
       macroLocks: EMPTY_MACRO_LOCKS,
       ...ctx,
-    }),
+    } as Parameters<typeof matchActiveMacroPreset>[0]),
     null
   );
 });

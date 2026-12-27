@@ -8,6 +8,7 @@ import {
   resolveFoodForRelog,
 } from '../../src/utils/food/loggedEntry.ts';
 import { scaleMacrosFromPer100g } from '../../src/utils/food/portionNormalization.ts';
+import type { FoodEntry, FoodItem, Recipe } from '../../src/types/food.ts';
 
 const OMELETTE_CARD = {
   name: 'egg omelette',
@@ -33,8 +34,10 @@ const NUTRITION_KEYS = [
   'sugars',
 ];
 
-const pickNutrition = (value) =>
-  Object.fromEntries(NUTRITION_KEYS.map((key) => [key, value[key]]));
+const pickNutrition = (value: object) =>
+  Object.fromEntries(
+    NUTRITION_KEYS.map((key) => [key, (value as Record<string, unknown>)[key]])
+  );
 
 test('buildAiEntryNutrition logs exactly what the card shows', () => {
   const nutrition = buildAiEntryNutrition({
@@ -47,7 +50,7 @@ test('buildAiEntryNutrition logs exactly what the card shows', () => {
         per100g: { calories: 159, protein: 11.4, carbs: 2.3, fats: 11.4 },
       },
     },
-  });
+  } as Parameters<typeof buildAiEntryNutrition>[0]);
 
   assert.equal(nutrition.grams, 150);
   assert.deepEqual(pickNutrition(nutrition), pickNutrition(OMELETTE_CARD));
@@ -118,7 +121,7 @@ test('buildFallbackFoodFromEntry leaves missing micros null', () => {
 
 const PER_100G = { calories: 130, protein: 2.7, carbs: 28, fats: 0.3 };
 
-const relogEntry = (foodId, overrides = {}) => ({
+const relogEntry = (foodId: string, overrides: Partial<FoodEntry> = {}) => ({
   id: 1,
   foodId,
   name: 'Logged name',
@@ -139,7 +142,7 @@ test('resolveFoodForRelog uses the live recipe', async () => {
         servings: 1,
         ingredients: [{ id: 'a', name: 'Rice', grams: 300, per100g: PER_100G }],
       },
-    ],
+    ] as Recipe[],
   });
 
   assert.equal(food.name, 'Renamed bowl');
@@ -174,14 +177,19 @@ test('resolveFoodForRelog prefers the catalog over a favourite of its food', asy
     favourites: [
       { id: 9, foodId: 'usda_1', name: 'Saved rice', grams: 100, calories: 1 },
     ],
-    getCatalogFoodById: async (id) => (id === 'usda_1' ? catalogFood : null),
+    getCatalogFoodById: async (id) =>
+      (id === 'usda_1' ? catalogFood : null) as FoodItem,
   });
 
   assert.equal(food, catalogFood);
 });
 
 test('resolveFoodForRelog falls back to a cached online food', async () => {
-  const cachedFood = { id: 'off_1', name: 'Soda', per100g: PER_100G };
+  const cachedFood = {
+    id: 'off_1',
+    name: 'Soda',
+    per100g: PER_100G,
+  } as FoodItem;
   const originalWarn = console.warn;
   console.warn = () => {};
 

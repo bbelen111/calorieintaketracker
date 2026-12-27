@@ -9,22 +9,33 @@ import {
   ROLLING_BALANCE_WINDOWS,
   DEFAULT_ROLLING_BALANCE_WINDOW_DAYS,
 } from '../../src/utils/calculations/rollingEnergyBalance.ts';
+import type { DeficitKcal } from '../../src/types/primitives.ts';
+import type { DailySnapshot } from '../../src/types/snapshots.ts';
+import type { Loose } from '../../src/tests/types.ts';
 
 // Fixed reference date so tests are deterministic.
 const AS_OF = '2026-08-14';
 
-const snapshot = (date, tdee, intake) => ({ date, tdee, intake });
+const snapshot = (date: string, tdee: number, intake: number) => ({
+  date,
+  tdee,
+  intake,
+});
 
-const buildMap = (snapshots) =>
-  Object.fromEntries(snapshots.map((s) => [s.date, s]));
+const buildMap = (snapshots: Loose<DailySnapshot>[]) =>
+  Object.fromEntries(snapshots.map((s) => [s.date!, s]));
 
-const run = (snapshots, windowDays, goalDailyBalanceTarget) =>
+const run = (
+  snapshots: unknown,
+  windowDays: number,
+  goalDailyBalanceTarget?: number
+) =>
   calculateRollingEnergyBalance({
     snapshots,
     windowDays,
     asOfDate: AS_OF,
     goalDailyBalanceTarget,
-  });
+  } as Parameters<typeof calculateRollingEnergyBalance>[0]);
 
 test('resolveWindowDays falls back to the 7-day default for invalid windows', () => {
   assert.equal(resolveWindowDays(7), 7);
@@ -47,7 +58,9 @@ test('seven consecutive deficit days roll up to a positive balance', () => {
     ['2026-08-12', 2400, 2000],
     ['2026-08-13', 2400, 1900],
     ['2026-08-14', 2400, 1900],
-  ].map(([date, tdee, intake]) => snapshot(date, tdee, intake));
+  ].map(([date, tdee, intake]) =>
+    snapshot(date as string, tdee as number, intake as number)
+  );
 
   const result = run(buildMap(days), 7);
 
@@ -333,7 +346,7 @@ test('expectedBalance judges each day against the target it was lived under', ()
     windowDays: 7,
     asOfDate: '2026-08-12',
     // Today's target must NOT be applied to history.
-    goalDailyBalanceTarget: 300,
+    goalDailyBalanceTarget: 300 as DeficitKcal,
   });
 
   assert.equal(result.expectedBalance, 500);
@@ -357,7 +370,7 @@ test('expectedBalance falls back to the current target only for days with no tar
     snapshots,
     windowDays: 7,
     asOfDate: '2026-08-12',
-    goalDailyBalanceTarget: 200,
+    goalDailyBalanceTarget: 200 as DeficitKcal,
   });
   assert.equal(withFallback.expectedBalance, 500);
 

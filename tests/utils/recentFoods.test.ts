@@ -9,8 +9,15 @@ import {
   searchRecentFoods,
   toRecentDisplayFood,
 } from '../../src/utils/food/recentFoods.ts';
+import type { FoodEntry, NutritionData } from '../../src/types/food.ts';
+import type { RecentFood } from '../../src/utils/food/recentFoods.ts';
+import type { DateKey } from '../../src/types/primitives.ts';
 
-const logged = (name, timestamp, overrides = {}) => ({
+const logged = (
+  name: string,
+  timestamp: number,
+  overrides: Partial<FoodEntry> = {}
+) => ({
   id: timestamp,
   name,
   grams: 100,
@@ -19,13 +26,15 @@ const logged = (name, timestamp, overrides = {}) => ({
   ...overrides,
 });
 
-const names = (recents) => recents.map(({ entry }) => entry.name);
+const names = (recents: RecentFood[]) => recents.map(({ entry }) => entry.name);
 
 test('buildRecentFoods handles an empty or missing log', () => {
   assert.deepEqual(buildRecentFoods({}), []);
   assert.deepEqual(buildRecentFoods(undefined), []);
   assert.deepEqual(
-    buildRecentFoods({ '2026-03-20': { lunch: [null, { grams: 5 }] } }),
+    buildRecentFoods({
+      '2026-03-20': { lunch: [null, { grams: 5 }] },
+    } as NutritionData),
     []
   );
 });
@@ -33,17 +42,25 @@ test('buildRecentFoods handles an empty or missing log', () => {
 test('buildRecentFoods lists every kind of entry, latest logged first', () => {
   const recents = buildRecentFoods({
     '2026-03-20': {
-      breakfast: [logged('Oats', '2026-03-20T08:00:00Z', { foodId: 'usda_1' })],
+      breakfast: [
+        logged('Oats', '2026-03-20T08:00:00Z' as unknown as number, {
+          foodId: 'usda_1',
+        }),
+      ],
       lunch: [
-        logged('Omelette', '2026-03-20T12:00:00Z', {
+        logged('Omelette', '2026-03-20T12:00:00Z' as unknown as number, {
           foodId: 'ai_1_0',
           source: 'ai',
         }),
-        logged('Soda', '2026-03-20T12:30:00Z', { foodId: 'off_0123' }),
-        logged('Home soup', '2026-03-20T13:00:00Z', { grams: null }),
+        logged('Soda', '2026-03-20T12:30:00Z' as unknown as number, {
+          foodId: 'off_0123',
+        }),
+        logged('Home soup', '2026-03-20T13:00:00Z' as unknown as number, {
+          grams: null,
+        }),
       ],
     },
-  });
+  } as NutritionData);
 
   assert.deepEqual(names(recents), ['Home soup', 'Soda', 'Omelette', 'Oats']);
   assert.equal(recents[3].mealType, 'breakfast');
@@ -54,18 +71,21 @@ test('a repeated food appears once, as its latest log', () => {
   const recents = buildRecentFoods({
     '2026-03-19': {
       lunch: [
-        logged('Rice', '2026-03-19T12:00:00Z', { foodId: 'usda_2', grams: 80 }),
+        logged('Rice', '2026-03-19T12:00:00Z' as unknown as number, {
+          foodId: 'usda_2',
+          grams: 80,
+        }),
       ],
     },
     '2026-03-20': {
       dinner: [
-        logged('Rice', '2026-03-20T19:00:00Z', {
+        logged('Rice', '2026-03-20T19:00:00Z' as unknown as number, {
           foodId: 'usda_2',
           grams: 220,
         }),
       ],
     },
-  });
+  } as NutritionData);
 
   assert.equal(recents.length, 1);
   assert.equal(recents[0].entry.grams, 220);
@@ -75,20 +95,28 @@ test('a repeated food appears once, as its latest log', () => {
 test('recency follows when a food was logged, not the day it sits on', () => {
   const recents = buildRecentFoods({
     // Backfilled today onto last week.
-    '2026-03-13': { lunch: [logged('Backfilled', '2026-03-20T20:00:00Z')] },
-    '2026-03-20': { lunch: [logged('Earlier', '2026-03-20T12:00:00Z')] },
-  });
+    '2026-03-13': {
+      lunch: [
+        logged('Backfilled', '2026-03-20T20:00:00Z' as unknown as number),
+      ],
+    },
+    '2026-03-20': {
+      lunch: [logged('Earlier', '2026-03-20T12:00:00Z' as unknown as number)],
+    },
+  } as NutritionData);
 
   assert.deepEqual(names(recents), ['Backfilled', 'Earlier']);
 });
 
 test('numeric timestamps work and a missing one falls back to the day', () => {
   const recents = buildRecentFoods({
-    '2026-03-18': { lunch: [logged('Undated', undefined)] },
+    '2026-03-18': {
+      lunch: [logged('Undated', undefined as unknown as number)],
+    },
     '2026-03-17': {
       lunch: [logged('Numeric', Date.parse('2026-03-19T12:00:00Z'))],
     },
-  });
+  } as NutritionData);
 
   assert.deepEqual(names(recents), ['Numeric', 'Undated']);
 });
@@ -125,7 +153,7 @@ test('searchRecentFoods matches every word across brand and name', () => {
         logged('Egg, white, raw, fresh', 1),
       ],
     },
-  });
+  } as NutritionData);
 
   assert.deepEqual(names(searchRecentFoods(recents, 'greek')), [
     'Greek yogurt',
@@ -156,7 +184,7 @@ test('the list is capped but search still reaches older foods', () => {
         ),
       ],
     },
-  });
+  } as NutritionData);
 
   const shown = names(searchRecentFoods(recents, ''));
   assert.equal(shown.length, RECENT_FOODS_LIMIT);
@@ -167,7 +195,7 @@ test('the list is capped but search still reaches older foods', () => {
 });
 
 test('formatRecentDayLabel reads naturally', () => {
-  const today = '2026-03-01';
+  const today = '2026-03-01' as DateKey;
 
   assert.equal(formatRecentDayLabel(today, today), 'Today');
   assert.equal(formatRecentDayLabel('2026-02-28', today), 'Yesterday');
@@ -176,7 +204,8 @@ test('formatRecentDayLabel reads naturally', () => {
 });
 
 test('toRecentDisplayFood recovers the source from what an entry records', () => {
-  const sourceOf = (entry) => toRecentDisplayFood(entry).source;
+  const sourceOf = (entry: Partial<FoodEntry>) =>
+    toRecentDisplayFood(entry).source;
 
   assert.equal(sourceOf({ foodId: 'recipe_1', grams: 300 }), 'recipe');
   assert.equal(sourceOf({ foodId: 'user_1', grams: 100 }), 'user');

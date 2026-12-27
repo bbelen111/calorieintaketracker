@@ -4,6 +4,16 @@ import test from 'node:test';
 import Dexie from 'dexie';
 
 import { installWindowStorage } from '../helpers/capacitorShims.ts';
+import type {
+  CardioSession,
+  SessionDetailsRecord,
+} from '../../src/types/sessions.ts';
+
+/** The answer for a file that reads well. */
+type ParsedExport = Extract<
+  ReturnType<typeof parseFullExportText>,
+  { data: unknown }
+>;
 
 // The adapter looks for `window` and `indexedDB` when it is first imported, so
 // the app modules load after both exist, over a database left by version 1.
@@ -43,7 +53,7 @@ const table = () => getDatabase()!.table('sessionDetails');
 const storedIds = async () =>
   (await loadAllSessionDetails())!.map(({ id }) => id).sort();
 
-const failTable = async (name, run) => {
+const failTable = async <T>(name: string, run: () => Promise<T>) => {
   const target = getDatabase()!.table(name).constructor.prototype;
   const { toArray } = target;
   const { warn } = console;
@@ -57,13 +67,14 @@ const failTable = async (name, run) => {
   }
 };
 
-const cardio = (fields = {}) => ({
-  date: TODAY,
-  startTime: '08:00',
-  type: 'road_run',
-  activeDurationSeconds: 1800,
-  ...fields,
-});
+const cardio = (fields: Record<string, unknown> = {}) =>
+  ({
+    date: TODAY,
+    startTime: '08:00',
+    type: 'road_run',
+    activeDurationSeconds: 1800,
+    ...fields,
+  }) as CardioSession;
 
 test.beforeEach(() => table().clear());
 
@@ -153,9 +164,13 @@ test('a v2 backup restores its details; a v1 backup clears old ones', async () =
     { id: 'deleted-session', ...LAPS },
   ]);
   const file = JSON.stringify(
-    buildFullExportPayload(data, new Date(), await loadAllSessionDetails())
+    buildFullExportPayload(
+      data,
+      new Date(),
+      (await loadAllSessionDetails()) as SessionDetailsRecord[]
+    )
   );
-  const parsed = parseFullExportText(file);
+  const parsed = parseFullExportText(file) as ParsedExport;
   assert.deepEqual(
     parsed.sessionDetails.map(({ id }) => id),
     ['crd_9']
@@ -172,7 +187,7 @@ test('a v2 backup restores its details; a v1 backup clears old ones', async () =
 
   const v1 = parseFullExportText(
     JSON.stringify({ app: 'Energy Map', formatVersion: 1, data })
-  );
+  ) as ParsedExport;
   assert.equal(await get().importUserData(v1.data, v1.sessionDetails), true);
   assert.deepEqual(await storedIds(), []);
   assert.equal(await loadSessionDetails('crd_9'), null);

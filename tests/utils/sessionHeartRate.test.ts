@@ -19,9 +19,15 @@ import {
   createRecording,
   summarizeRecording,
 } from '../../src/services/heartRateSensor.ts';
+import type {
+  HeartRateSource,
+  SessionDraft,
+} from '../../src/types/sessions.ts';
+import type { PhaseView } from '../../src/types/phases.ts';
+import type { HeartRateEntry } from '../../src/types/measurements.ts';
 
 const D = '2026-03-10';
-const shift = (dateKey, days) => {
+const shift = (dateKey: string, days: number) => {
   const date = new Date(`${dateKey}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
@@ -39,7 +45,7 @@ test('a typed average replaces the wearable details it overrides', () => {
     heartRateSource: 'healthConnect',
     heartRateCoverage: 0.92,
     heartRateZoneSeconds: [0, 60, 600, 300, 0],
-  };
+  } as SessionDraft;
   assert.deepEqual(applyManualHeartRate(fromWatch, 150), {
     effortType: 'heartRate',
     averageHeartRate: 150,
@@ -49,7 +55,11 @@ test('a typed average replaces the wearable details it overrides', () => {
 
 test('applyHeartRateSummary fills HR mode from a summary, dropping invalid parts', () => {
   const next = applyHeartRateSummary(
-    { effortType: 'intensity', intensity: 'light', type: 'rowing' },
+    {
+      effortType: 'intensity',
+      intensity: 'light',
+      type: 'rowing',
+    } as SessionDraft,
     {
       average: 141,
       max: 168,
@@ -67,7 +77,7 @@ test('applyHeartRateSummary fills HR mode from a summary, dropping invalid parts
 
   // Live-recording summary shape (averageHeartRate / maxHeartRate) works too
   const fromRecording = applyHeartRateSummary(
-    {},
+    {} as SessionDraft,
     { averageHeartRate: 130, maxHeartRate: 160, coverage: 2, zoneSeconds: [1] },
     'ble'
   );
@@ -76,7 +86,7 @@ test('applyHeartRateSummary fills HR mode from a summary, dropping invalid parts
   assert.equal(fromRecording.heartRateZoneSeconds, undefined);
 
   // An out-of-range average leaves the draft untouched
-  const draft = { effortType: 'intensity' };
+  const draft = { effortType: 'intensity' } as SessionDraft;
   assert.equal(applyHeartRateSummary(draft, { average: 300 }, 'ble'), draft);
 });
 
@@ -93,7 +103,7 @@ test('clearHeartRateFields + sanitizeSessionHeartRateDetails', () => {
   assert.deepEqual(
     sanitizeSessionHeartRateDetails({
       maxHeartRate: 999,
-      heartRateSource: 'telepathy',
+      heartRateSource: 'telepathy' as HeartRateSource,
       heartRateCoverage: -1,
       heartRateZoneSeconds: [1, 2],
       healthWorkoutId: '  ',
@@ -125,7 +135,7 @@ test('resolveDraftWindow builds a local window or null', () => {
 // Waking HR + NEAT advisory + AT physiology
 // ---------------------------------------------------------------------------
 
-const hourBucket = (hour, value) => {
+const hourBucket = (hour: number, value: number) => {
   const start = new Date(2026, 2, 10, hour, 0, 0);
   return {
     startDate: start.toISOString(),
@@ -156,10 +166,13 @@ test('waking HR averages 08-22 hours and skips hours with a session', () => {
   assert.equal(computeWakingHeartRate(buckets.slice(0, 3)), null);
 });
 
-const wakingEntries = (todayValue, baselineValue = 70, days = 20) => {
+const wakingEntries = (todayValue: number, baselineValue = 70, days = 20) => {
   const entries = [{ date: D, wakingAvgHr: todayValue }];
   for (let offset = 1; offset <= days; offset += 1) {
-    entries.push({ date: shift(D, -offset), wakingAvgHr: baselineValue });
+    entries.push({
+      date: shift(D, -offset),
+      wakingAvgHr: baselineValue,
+    });
   }
   return entries;
 };
@@ -262,14 +275,33 @@ test('AT physiology check is display-only corroboration over measured readings',
 });
 
 test('phase resting HR: first/last reading in the phase, one family only', () => {
-  const phase = { startDate: shift(D, -10), endDate: D };
+  const phase = { startDate: shift(D, -10), endDate: D } as Pick<
+    PhaseView,
+    'startDate' | 'endDate'
+  >;
   assert.deepEqual(
     calculatePhaseRestingHeartRate(phase, [
-      { date: shift(D, -12), restingHr: 70, restingHrMethod: 'manual' },
-      { date: shift(D, -9), restingHr: 62, restingHrMethod: 'manual' },
-      { date: shift(D, -5), restingHr: 60, restingHrMethod: 'device' },
-      { date: shift(D, -1), restingHr: 58, restingHrMethod: 'manual' },
-    ]),
+      {
+        date: shift(D, -12),
+        restingHr: 70,
+        restingHrMethod: 'manual',
+      },
+      {
+        date: shift(D, -9),
+        restingHr: 62,
+        restingHrMethod: 'manual',
+      },
+      {
+        date: shift(D, -5),
+        restingHr: 60,
+        restingHrMethod: 'device',
+      },
+      {
+        date: shift(D, -1),
+        restingHr: 58,
+        restingHrMethod: 'manual',
+      },
+    ] as HeartRateEntry[]),
     {
       restingHrStart: 62,
       restingHrEnd: 58,
@@ -279,8 +311,12 @@ test('phase resting HR: first/last reading in the phase, one family only', () =>
   );
   assert.equal(
     calculatePhaseRestingHeartRate(phase, [
-      { date: shift(D, -9), restingHr: 62, restingHrMethod: 'manual' },
-    ]).restingHrStart,
+      {
+        date: shift(D, -9),
+        restingHr: 62,
+        restingHrMethod: 'manual',
+      },
+    ] as HeartRateEntry[]).restingHrStart,
     null
   );
 });

@@ -15,6 +15,11 @@ import {
   getTodayDateKey,
   withWindowStorage,
 } from '../helpers/capacitorShims.ts';
+import type { DailyNeatOverride, UserData } from '../../src/types/userData.ts';
+import type { WeightEntry } from '../../src/types/measurements.ts';
+import type { CardioSession } from '../../src/types/sessions.ts';
+import type { DateKey } from '../../src/types/primitives.ts';
+import type { FoodItem } from '../../src/types/food.ts';
 
 const PROFILE_KEY = 'energyMapData_profile';
 
@@ -35,7 +40,7 @@ const clearDexieHistory = async () => {
 // during tests that call saveEnergyMapData with history payloads.
 // The dedicated "warns when Dexie history write is unavailable" test
 // captures console.warn itself and is unaffected by this suppression.
-let originalConsoleWarn;
+let originalConsoleWarn: typeof console.warn;
 
 test.beforeEach(() => {
   originalConsoleWarn = console.warn;
@@ -56,7 +61,7 @@ test('saveEnergyMapData writes profile payload and attempts Dexie history persis
       age: 29,
       theme: 'dark',
       weightEntries: [{ date: '2026-03-20', weight: 80.5 }],
-    };
+    } as UserData;
 
     await saveEnergyMapData(payload);
 
@@ -199,7 +204,7 @@ test('saveEnergyMapData warns when Dexie history write is unavailable', async ()
     await clearDexieHistory();
 
     const originalWarn = console.warn;
-    const warnCalls = [];
+    const warnCalls: unknown[][] = [];
     console.warn = (...args) => {
       warnCalls.push(args);
     };
@@ -208,7 +213,7 @@ test('saveEnergyMapData warns when Dexie history write is unavailable', async ()
       await saveEnergyMapData({
         ...getDefaultEnergyMapData(),
         age: 26,
-        weightEntries: [{ date: '2026-03-21', weight: 77.4 }],
+        weightEntries: [{ date: '2026-03-21', weight: 77.4 }] as WeightEntry[],
       });
     } finally {
       console.warn = originalWarn;
@@ -247,7 +252,7 @@ test('saveEnergyMapData trims and deduplicates cached foods before Dexie persist
       name: `Food ${index % 420}`,
       calories: 100 + (index % 50),
       timestamp: 1700000000000 + index,
-    }));
+    })) as unknown as FoodItem[];
 
     await saveEnergyMapData({
       ...getDefaultEnergyMapData(),
@@ -279,7 +284,10 @@ test('saveEnergyMapData trims and deduplicates cached foods before Dexie persist
       );
 
       const ids = cachedFoodDocs
-        .map((document) => document?.payload?.entry?.id)
+        .map(
+          (document) =>
+            (document?.payload as { entry?: { id?: string } })?.entry?.id
+        )
         .filter(Boolean);
       assert.equal(
         ids.length,
@@ -339,7 +347,7 @@ test('save/loadEnergyMapData round-trips phaseLogV2 via sharded history document
           },
         },
       },
-    };
+    } as unknown as UserData;
 
     await saveEnergyMapData(payload);
 
@@ -396,7 +404,7 @@ test('loadEnergyMapData normalizes cardio session overlap toggle defaults for ex
           intensity: 'moderate',
           effortType: 'intensity',
         },
-      ],
+      ] as unknown as CardioSession[],
     });
 
     const historySnapshot = await loadAllHistoryDocuments();
@@ -429,7 +437,7 @@ test('loadEnergyMapData normalizes dailyNeatOverrides multipliers and drops inva
         'invalid-date': {
           multiplier: 0.3,
         },
-      },
+      } as unknown as Record<DateKey, DailyNeatOverride>,
     });
 
     const loaded = await loadEnergyMapData();
@@ -467,7 +475,7 @@ test('save/loadEnergyMapData round-trips trainingSessions via sharded history do
           intensity: 'moderate',
         },
       ],
-    };
+    } as unknown as UserData;
 
     await saveEnergyMapData(payload);
 
@@ -566,8 +574,11 @@ test('save/loadEnergyMapData round-trips dailySnapshots via sharded history docu
 
     const loaded = await loadEnergyMapData();
     if (historySnapshot.available) {
-      assert.equal(loaded.dailySnapshots['2026-03-20']?.tdee, 3012);
-      assert.equal(loaded.dailySnapshots['2026-03-20']?.deficit, 812);
+      assert.equal(loaded.dailySnapshots['2026-03-20' as DateKey]?.tdee, 3012);
+      assert.equal(
+        loaded.dailySnapshots['2026-03-20' as DateKey]?.deficit,
+        812
+      );
     } else {
       assert.deepEqual(loaded.dailySnapshots, {});
     }
@@ -602,9 +613,12 @@ test('save/loadEnergyMapData round-trips dailyNeatOverrides via sharded history 
 
     const loaded = await loadEnergyMapData();
     if (historySnapshot.available) {
-      assert.equal(loaded.dailyNeatOverrides['2026-03-20']?.multiplier, 0.35);
       assert.equal(
-        loaded.dailyNeatOverrides['2026-03-20']?.presetKey,
+        loaded.dailyNeatOverrides['2026-03-20' as DateKey]?.multiplier,
+        0.35
+      );
+      assert.equal(
+        loaded.dailyNeatOverrides['2026-03-20' as DateKey]?.presetKey,
         'active'
       );
     } else {
@@ -631,7 +645,7 @@ test('saveEnergyMapData skips redundant Preferences writes for unchanged payload
         ...getDefaultEnergyMapData(),
         age: 52,
         weightEntries: [{ date: '2026-03-22', weight: 79.2 }],
-      };
+      } as UserData;
 
       await saveEnergyMapData(payload);
       const firstSaveCallCount = setCalls.length;
@@ -659,7 +673,7 @@ test('save/loadEnergyMapData persists selectedGoal and goalChangedAt in profile 
       selectedGoal: 'cutting',
       goalChangedAt: 1700000000000,
       weightEntries: [{ date: '2026-03-22', weight: 79.2 }],
-    };
+    } as UserData;
 
     await saveEnergyMapData(payload);
 
@@ -679,7 +693,7 @@ test('save/loadEnergyMapData persists pinnedCalorieTargets and pinnedCardioTypes
       pinnedCalorieTargets: ['step_range:12k', 'live_steps'],
       pinnedCardioTypes: ['treadmill_walk', 'custom_cardio_demo'],
       weightEntries: [{ date: '2026-03-22', weight: 79.2 }],
-    };
+    } as UserData;
 
     await saveEnergyMapData(payload);
 
@@ -707,7 +721,7 @@ test('save/loadEnergyMapData persists calorieTargetSelection in profile scope an
         stepRange: '16k',
         averageWindow: '30d',
       },
-    };
+    } as UserData;
 
     await saveEnergyMapData(payload);
 
@@ -752,7 +766,7 @@ test('save/loadEnergyMapData persists adaptive thermogenesis profile fields', as
       adaptiveThermogenesisSmoothingMethod: 'sma',
       adaptiveThermogenesisSmoothingWindowDays: 9,
       weightEntries: [{ date: '2026-03-22', weight: 79.2 }],
-    };
+    } as UserData;
 
     await saveEnergyMapData(payload);
 
@@ -774,7 +788,7 @@ test('save/loadEnergyMapData persists foodSearchDefaultEntry in profile scope', 
       ...getDefaultEnergyMapData(),
       foodSearchDefaultEntry: 'barcode',
       weightEntries: [{ date: '2026-03-22', weight: 79.2 }],
-    };
+    } as UserData;
 
     await saveEnergyMapData(payload);
 
@@ -808,11 +822,13 @@ test('loading gives repeated food entry ids on one day their own ids', async () 
     const loaded = await loadEnergyMapData();
 
     assert.deepEqual(
-      loaded.nutritionData['2026-03-20'].lunch.map((entry) => entry.id),
+      loaded.nutritionData['2026-03-20' as DateKey].lunch.map(
+        (entry) => entry.id
+      ),
       [1, 2]
     );
     // Ids only have to be unique within a day.
-    assert.equal(loaded.nutritionData['2026-03-21'].lunch[0].id, 1);
+    assert.equal(loaded.nutritionData['2026-03-21' as DateKey].lunch[0].id, 1);
   });
 });
 
@@ -875,14 +891,20 @@ test('injectCalorieTargetStepsToTdee defaults false, persists in profile, and sn
 
     const loaded = await loadEnergyMapData();
     assert.equal(loaded.injectCalorieTargetStepsToTdee, true);
-    assert.equal(loaded.dailySnapshots['2026-12-08'].stepSource, 'tracked');
-    assert.equal(loaded.dailySnapshots['2026-12-08'].stepSourceLabel, null);
     assert.equal(
-      loaded.dailySnapshots['2026-12-09'].stepSource,
+      loaded.dailySnapshots['2026-12-08' as DateKey].stepSource,
+      'tracked'
+    );
+    assert.equal(
+      loaded.dailySnapshots['2026-12-08' as DateKey].stepSourceLabel,
+      null
+    );
+    assert.equal(
+      loaded.dailySnapshots['2026-12-09' as DateKey].stepSource,
       'calorie_target'
     );
     assert.equal(
-      loaded.dailySnapshots['2026-12-09'].stepSourceLabel,
+      loaded.dailySnapshots['2026-12-09' as DateKey].stepSourceLabel,
       '12k steps'
     );
   });
@@ -930,19 +952,21 @@ test('customTdeeModifier fields default, clamp, persist in profile, and normaliz
     const clamped = await loadEnergyMapData();
     assert.equal(clamped.customTdeeModifierPercent, -25);
     assert.equal(
-      clamped.dailySnapshots['2026-12-08'].customTdeeModifierPercent,
+      clamped.dailySnapshots['2026-12-08' as DateKey].customTdeeModifierPercent,
       0
     );
     assert.equal(
-      clamped.dailySnapshots['2026-12-08'].customTdeeModifierCalories,
+      clamped.dailySnapshots['2026-12-08' as DateKey]
+        .customTdeeModifierCalories,
       0
     );
     assert.equal(
-      clamped.dailySnapshots['2026-12-09'].customTdeeModifierPercent,
+      clamped.dailySnapshots['2026-12-09' as DateKey].customTdeeModifierPercent,
       10
     );
     assert.equal(
-      clamped.dailySnapshots['2026-12-09'].customTdeeModifierCalories,
+      clamped.dailySnapshots['2026-12-09' as DateKey]
+        .customTdeeModifierCalories,
       250
     );
   });

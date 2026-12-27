@@ -11,7 +11,7 @@ import {
 } from '../../src/utils/measurements/bodyFat.ts';
 import { getTodayDateKey } from '../../src/utils/data/dateKeys.ts';
 
-const addDays = (dateKey, days) => {
+const addDays = (dateKey: string, days: number) => {
   const d = new Date(`${dateKey}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);

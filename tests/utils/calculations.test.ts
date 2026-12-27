@@ -15,6 +15,12 @@ import {
   resolveUserTefDisplayMode,
 } from '../../src/utils/calculations/calculations.ts';
 import { DEFAULT_ACTIVITY_MULTIPLIERS } from '../../src/constants/activity/activityPresets.ts';
+import type { TefContext } from '../../src/utils/calculations/calculations.ts';
+import type { DailySnapshots } from '../../src/types/snapshots.ts';
+import type { UserData } from '../../src/types/userData.ts';
+import type { Loose } from '../../src/tests/types.ts';
+import type { Gender, SurplusKcal } from '../../src/types/primitives.ts';
+import type { AdaptiveThermogenesisContext } from '../../src/utils/calculations/adaptiveThermogenesis.ts';
 
 const getTodayDateKey = () => {
   const now = new Date();
@@ -54,10 +60,10 @@ const baseUserData = {
   goalChangedAt: Date.now() - 90 * 86_400_000,
   adaptiveThermogenesisEnabled: true,
   adaptiveThermogenesisSmartMode: false,
-};
+} as Partial<UserData>;
 
-const buildCrudeCutSnapshots = (endDateKey) => {
-  const snapshots = {};
+const buildCrudeCutSnapshots = (endDateKey: string) => {
+  const snapshots: Loose<DailySnapshots> = {};
   const endDate = new Date(`${endDateKey}T00:00:00Z`);
   if (Number.isNaN(endDate.getTime())) {
     return snapshots;
@@ -105,9 +111,9 @@ const cardioTypes = {
 test('calculateBMR uses normalized details and remains stable for invalid inputs', () => {
   const bmr = calculateBMR({
     age: undefined,
-    weight: null,
-    height: 'not-a-number',
-    gender: 'unknown',
+    weight: null as unknown as number,
+    height: 'not-a-number' as unknown as number,
+    gender: 'unknown' as Gender,
     bodyFatEntries: [],
     bodyFatTrackingEnabled: false,
   });
@@ -143,7 +149,7 @@ test('heart-rate calorie calculations reject out-of-range bpm values', () => {
 });
 
 test('training heart-rate effort also enforces bpm sanity bounds', () => {
-  const caloriesAt = (averageHeartRate) =>
+  const caloriesAt = (averageHeartRate: number) =>
     calculateTrainingSessionCalories(
       {
         type: 'trainingtype_1',
@@ -214,7 +220,7 @@ test('target smart TEF uses bounded macro anchors in target details', () => {
       carbs: 0.8,
       fats: 0.1,
     },
-  });
+  } as Parameters<typeof calculateBMR>[0]);
   const breakdown = calculateCalorieBreakdown({
     steps: 0,
     isTrainingDay: false,
@@ -262,7 +268,7 @@ test('step overlap deduction lowers step calories while preserving cardio burn',
         stepOverlapEnabled: true,
       },
     ],
-  };
+  } as Partial<UserData>;
   const bmr = calculateBMR(userWithCardio);
 
   const overlapOn = calculateCalorieBreakdown({
@@ -282,7 +288,7 @@ test('step overlap deduction lowers step calories while preserving cardio burn',
       ...userWithCardio,
       cardioSessions: [
         {
-          ...userWithCardio.cardioSessions[0],
+          ...userWithCardio.cardioSessions![0],
           stepOverlapEnabled: false,
         },
       ],
@@ -332,10 +338,10 @@ test('training session calories are day-scoped and summed by date', () => {
         intensity: 'moderate',
       },
     ],
-  };
+  } as Partial<UserData>;
 
   const singleSessionCalories = calculateTrainingSessionCalories(
-    userWithTrainingSessions.trainingSessions[0],
+    userWithTrainingSessions.trainingSessions![0],
     userWithTrainingSessions,
     trainingTypes
   );
@@ -375,7 +381,7 @@ test('epoc allocation includes carry-in from prior-day sessions', () => {
         endedAt: sessionStart + 30 * 60 * 1000,
       },
     ],
-  };
+  } as Partial<UserData>;
 
   const bmr = calculateBMR(userWithEpocSession);
   const breakdown = calculateCalorieBreakdown({
@@ -412,7 +418,7 @@ test('epoc can be disabled in settings', () => {
         endedAt: sessionStart + 30 * 60 * 1000,
       },
     ],
-  };
+  } as Partial<UserData>;
 
   const bmr = calculateBMR(userWithEpocDisabled);
   const breakdown = calculateCalorieBreakdown({
@@ -438,7 +444,7 @@ test('adaptive thermogenesis crude mode adjusts final tdee while preserving base
     isTrainingDay: false,
     userData: {
       ...baseUserData,
-      dailySnapshots: buildCrudeCutSnapshots(todayDateKey),
+      dailySnapshots: buildCrudeCutSnapshots(todayDateKey) as DailySnapshots,
     },
     bmr,
     cardioTypes,
@@ -457,7 +463,7 @@ test('adaptive thermogenesis crude mode adjusts final tdee while preserving base
 });
 
 test('adaptive thermogenesis smart mode returns correction from snapshot + weight divergence', () => {
-  const dailySnapshots = {};
+  const dailySnapshots: Loose<DailySnapshots> = {};
   for (let day = 1; day <= 28; day += 1) {
     const dateKey = `2026-03-${String(day).padStart(2, '0')}`;
     dailySnapshots[dateKey] = {
@@ -479,7 +485,7 @@ test('adaptive thermogenesis smart mode returns correction from snapshot + weigh
       { date: '2026-03-18', weight: 79.5 },
       { date: '2026-03-28', weight: 79.0 },
     ],
-  };
+  } as Partial<UserData>;
 
   const bmr = calculateBMR(userData);
   const breakdown = calculateCalorieBreakdown({
@@ -509,23 +515,32 @@ test('goal calorie mapping remains stable with no override', () => {
 
 test('calculateGoalCalories supports explicit delta override', () => {
   const tdee = 2500;
-  assert.equal(calculateGoalCalories(tdee, 'maintenance', -420), 2080);
-  assert.equal(calculateGoalCalories(tdee, 'bulking', 275), 2775);
+  assert.equal(
+    calculateGoalCalories(tdee, 'maintenance', -420 as SurplusKcal),
+    2080
+  );
+  assert.equal(
+    calculateGoalCalories(tdee, 'bulking', 275 as SurplusKcal),
+    2775
+  );
   assert.equal(calculateGoalCalories(tdee, 'cutting'), 2200);
 });
 
-const buildNeatBreakdown = (userData, dateKey) => {
+const buildNeatBreakdown = (
+  userData: Loose<UserData> & { isTrainingDayOverride?: boolean },
+  dateKey: string
+) => {
   const bmr = calculateBMR({
     ...baseUserData,
     ...userData,
-  });
+  } as Parameters<typeof calculateBMR>[0]);
   return calculateCalorieBreakdown({
     steps: 0,
     isTrainingDay: userData.isTrainingDayOverride ?? false,
     userData: {
       ...baseUserData,
       ...userData,
-    },
+    } as Partial<UserData>,
     bmr,
     cardioTypes: {},
     trainingTypes,
@@ -676,8 +691,8 @@ test('calculateGoalSeededBreakdown goal-seeds target-mode TEF like the live targ
     ...baseUserData,
     smartTefEnabled: true,
     selectedGoal: 'cutting',
-  };
-  const tefContext = { mode: 'target', enabled: true };
+  } as Partial<UserData>;
+  const tefContext = { mode: 'target', enabled: true } as TefContext;
   const args = {
     steps: 8000,
     isTrainingDay: false,
@@ -690,7 +705,9 @@ test('calculateGoalSeededBreakdown goal-seeds target-mode TEF like the live targ
     goalKey: 'cutting',
   };
 
-  const seeded = calculateGoalSeededBreakdown(args);
+  const seeded = calculateGoalSeededBreakdown(
+    args as Parameters<typeof calculateGoalSeededBreakdown>[0]
+  );
   const unseeded = calculateCalorieBreakdown({
     steps: args.steps,
     isTrainingDay: args.isTrainingDay,
@@ -699,7 +716,8 @@ test('calculateGoalSeededBreakdown goal-seeds target-mode TEF like the live targ
     cardioTypes: {},
     trainingTypes,
     tefContext,
-    adaptiveThermogenesisContext: args.adaptiveThermogenesisContext,
+    adaptiveThermogenesisContext:
+      args.adaptiveThermogenesisContext as AdaptiveThermogenesisContext,
   });
 
   assert.equal(seeded.tefMode, 'target');
@@ -707,7 +725,12 @@ test('calculateGoalSeededBreakdown goal-seeds target-mode TEF like the live targ
   // Goal-seeding lowers target-mode TEF versus the self-seeded subtotal.
   assert.notEqual(seeded.total, unseeded.total);
   // Deterministic across calls.
-  assert.equal(seeded.total, calculateGoalSeededBreakdown(args).total);
+  assert.equal(
+    seeded.total,
+    calculateGoalSeededBreakdown(
+      args as Parameters<typeof calculateGoalSeededBreakdown>[0]
+    ).total
+  );
 });
 
 test('calculateGoalSeededBreakdown leaves non-target modes untouched', () => {
@@ -728,7 +751,7 @@ test('calculateGoalSeededBreakdown leaves non-target modes untouched', () => {
 
 test('calculateCalorieBreakdown applies custom TDEE modifier to baseline before adaptive thermogenesis', () => {
   const bmr = Math.round(calculateBMR(baseUserData));
-  const atSnapshots = {};
+  const atSnapshots: Loose<DailySnapshots> = {};
   for (let i = 0; i < 10; i += 1) {
     const day = new Date('2026-03-01T00:00:00Z');
     day.setUTCDate(day.getUTCDate() + i);
@@ -745,7 +768,7 @@ test('calculateCalorieBreakdown applies custom TDEE modifier to baseline before 
       adaptiveThermogenesisEnabled: true,
       adaptiveThermogenesisSmartMode: false,
       selectedGoal: 'cutting',
-      dailySnapshots: atSnapshots,
+      dailySnapshots: atSnapshots as DailySnapshots,
       customTdeeModifierEnabled: false,
       customTdeeModifierPercent: 10,
     },
@@ -774,7 +797,7 @@ test('calculateCalorieBreakdown applies custom TDEE modifier to baseline before 
       adaptiveThermogenesisEnabled: true,
       adaptiveThermogenesisSmartMode: false,
       selectedGoal: 'cutting',
-      dailySnapshots: atSnapshots,
+      dailySnapshots: atSnapshots as DailySnapshots,
       customTdeeModifierEnabled: true,
       customTdeeModifierPercent: 10,
     },
@@ -853,7 +876,9 @@ test('calculateGoalSeededBreakdown converges target-mode TEF with active custom 
     goalKey: 'cutting',
   };
 
-  const seeded = calculateGoalSeededBreakdown(args);
+  const seeded = calculateGoalSeededBreakdown(
+    args as Parameters<typeof calculateGoalSeededBreakdown>[0]
+  );
   assert.equal(seeded.customTdeeModifierEnabled, true);
   assert.equal(seeded.customTdeeModifierPercent, 10);
   assert.equal(

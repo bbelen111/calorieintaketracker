@@ -61,7 +61,7 @@ test('a long wandering route is capped', () => {
     lat: 10 + index * 2e-5 + Math.sin(index * 12.9) * 1e-3,
     lng: 20 + Math.sin(index * 78.2) * 1e-3,
   }));
-  const { polylines } = buildStoredRoute([wander], 'gps');
+  const { polylines } = buildStoredRoute([wander], 'gps')!;
   const points = decodePolyline(polylines[0]);
   assert.ok(points.length <= 1000 && points.length > 900, `${points.length}`);
 });

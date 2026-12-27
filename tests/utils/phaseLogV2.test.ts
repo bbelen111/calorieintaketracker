@@ -9,6 +9,9 @@ import {
   upsertPhaseLogV2DailyLog,
   removePhaseLogV2DailyLog,
 } from '../../src/utils/data/phaseLogV2.ts';
+import type { Phase, PhaseLogLinks } from '../../src/types/phases.ts';
+import type { Loose } from '../../src/tests/types.ts';
+import type { DateKey } from '../../src/types/primitives.ts';
 
 test('v2 normalization enforces a single active phase', () => {
   const now = Date.now();
@@ -55,14 +58,14 @@ test('deriveDailyLogStatus is body-fat aware', () => {
     links: {
       bodyFatEntryId: '2026-03-12',
       trainingSessionIds: [999],
-    },
+    } as PhaseLogLinks,
     notes: '',
   });
 
   const statusWithOnlyPrimary = deriveDailyLogStatus({
     links: {
       bodyFatEntryId: '2026-03-12',
-    },
+    } as PhaseLogLinks,
     notes: '',
   });
 
@@ -101,12 +104,15 @@ test('upsert and remove daily log maintain phase-date index integrity', () => {
     notes: 'Linked all core entries',
   });
 
-  const logId = withLog.logIdByPhaseDate[7]['2026-03-15'];
+  const logId = withLog.logIdByPhaseDate[7]['2026-03-15' as DateKey];
   assert.ok(logId);
   assert.equal(withLog.logsById[logId].links.bodyFatEntryId, '2026-03-15');
 
   const withoutLog = removePhaseLogV2DailyLog(withLog, 7, '2026-03-15');
-  assert.equal(withoutLog.logIdByPhaseDate[7]['2026-03-15'], undefined);
+  assert.equal(
+    withoutLog.logIdByPhaseDate[7]['2026-03-15' as DateKey],
+    undefined
+  );
   assert.equal(withoutLog.logsById[logId], undefined);
 });
 
@@ -171,7 +177,7 @@ test('v2 phase normalization includes target mode metadata', () => {
 });
 
 test('a phase without a target weight keeps null, never 0', () => {
-  const normalizeTarget = (targetWeight) =>
+  const normalizeTarget = (targetWeight: unknown) =>
     normalizePhaseLogV2State({
       version: 2,
       phaseOrder: ['p'],
@@ -218,7 +224,7 @@ test('v2 phase normalization canonicalizes legacy combined target metric value',
 });
 
 test('a target phase’s goal is re-derived from its plan, never a stale label', () => {
-  const phase = (id, overrides) => ({
+  const phase = (id: number, overrides: Loose<Phase>) => ({
     id,
     name: 'Bulk',
     startDate: '2026-11-27',

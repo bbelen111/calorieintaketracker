@@ -10,7 +10,7 @@ import {
   stemSearchToken,
 } from '../../src/utils/food/foodSearchQuery.ts';
 
-const food = (name, extra = {}) => ({
+const food = (name: string, extra: Record<string, unknown> = {}) => ({
   id: `f_${name}`,
   name,
   category: 'protein',
@@ -118,7 +118,8 @@ test('matchesFoodSearchQuery matches inverted USDA names, ratios, plurals, alias
 });
 
 test('scoreFoodSearchRelevance ranks plain ground beef above composite ground beef dishes', () => {
-  const rank = (name) => scoreFoodSearchRelevance('ground beef', food(name));
+  const rank = (name: string) =>
+    scoreFoodSearchRelevance('ground beef', food(name));
 
   const exact = rank('Beef, ground');
   const leanRaw = rank('Beef, ground, 80% lean meat / 20% fat, raw');
@@ -135,7 +136,7 @@ test('scoreFoodSearchRelevance ranks plain ground beef above composite ground be
 });
 
 test('scoreFoodSearchRelevance ranks inverted USDA staples above dishes and snacks across common queries', () => {
-  const compare = (query, betterName, worseName) => {
+  const compare = (query: string, betterName: string, worseName: string) => {
     const better = scoreFoodSearchRelevance(query, food(betterName));
     const worse = scoreFoodSearchRelevance(query, food(worseName));
     assert.ok(

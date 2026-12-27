@@ -6,7 +6,7 @@ import {
   getWalkingCost,
 } from '../../src/utils/calculations/locomotionCost.ts';
 
-const near = (actual, expected, tolerance = 0.0006) =>
+const near = (actual: number, expected: number, tolerance = 0.0006) =>
   assert.ok(
     Math.abs(actual - expected) <= tolerance,
     `${actual} is not ~${expected}`
@@ -22,7 +22,7 @@ test('walking cost passes through the step pace presets and ends at 0.95', () =>
   near(getWalkingCost(2.2), 0.95);
 });
 
-const costAt = (gait, speedMps, climbMeters) =>
+const costAt = (gait: 'walk' | 'run', speedMps: number, climbMeters: number) =>
   calculateLocomotionCalories({
     gait,
     speedMps,
@@ -46,7 +46,8 @@ test('no speed has a jump in cost, level or uphill', () => {
     for (const climb of [0, 100]) {
       for (let speed = 0.5; speed < 4; speed += 0.001) {
         const step = Math.abs(
-          costAt(gait, speed + 0.001, climb) - costAt(gait, speed, climb)
+          costAt(gait as 'run' | 'walk', speed + 0.001, climb) -
+            costAt(gait as 'run' | 'walk', speed, climb)
         );
         assert.ok(step < 0.004, `${gait} ${climb} m at ${speed}: ${step}`);
       }

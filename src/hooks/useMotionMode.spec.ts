@@ -1,6 +1,6 @@
 // UI tier: the shared hook every motion-aware component now reads instead of asking
 // the device directly. The runtime store itself is covered in the Node tier
-// (tests/constants/motion.test.js); this proves React sees its changes.
+// (tests/constants/motion.test.ts); this proves React sees its changes.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { useMotionMode, useReducedMotionPreference } from './useMotionMode';

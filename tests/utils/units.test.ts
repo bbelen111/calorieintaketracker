@@ -23,12 +23,13 @@ import {
   groupWeightEntriesByMonth,
 } from '../../src/utils/measurements/weight.ts';
 import { sanitizeHeight } from '../../src/utils/measurements/profile.ts';
+import type { UnitPreferences } from '../../src/types/userData.ts';
 
-const units = (overrides) =>
+const units = (overrides?: Partial<UnitPreferences>) =>
   createUnitFormatter({ ...DEFAULT_UNIT_PREFERENCES, ...overrides });
 
-const range = (from, to, step) => {
-  const values = [];
+const range = (from: number, to: number, step: number) => {
+  const values: number[] = [];
   for (let i = Math.round(from / step); i <= Math.round(to / step); i += 1) {
     values.push(roundTo(i * step, 2));
   }
@@ -68,7 +69,10 @@ test('presets set the four body and food units and leave energy alone', () => {
 });
 
 test('formatters are cached by preference object', () => {
-  const preferences = { ...DEFAULT_UNIT_PREFERENCES, bodyWeight: 'lb' };
+  const preferences = {
+    ...DEFAULT_UNIT_PREFERENCES,
+    bodyWeight: 'lb',
+  } as Partial<UnitPreferences>;
   assert.equal(
     createUnitFormatter(preferences),
     createUnitFormatter(preferences)
@@ -125,7 +129,8 @@ test('every 0.1 lb entry survives storage and reads back unchanged', () => {
   for (const pounds of range(min, max, 0.1)) {
     const stored = clampWeight(bodyWeight.fromPicker(pounds));
     // The top of the wheel lands on the 210 kg limit.
-    const expected = pounds === max ? bodyWeight.toPicker(210) : pounds;
+    const expected: number | null =
+      pounds === max ? bodyWeight.toPicker(210) : pounds;
     assert.equal(bodyWeight.toPicker(stored), expected, `${pounds} lb`);
   }
 });
@@ -155,7 +160,7 @@ test('stone display carries into the next stone and reads changes in lb', () => 
 
 test('opening a weight and saving it unchanged keeps the stored value', () => {
   for (const unit of ['kg', 'lb', 'st']) {
-    const { bodyWeight } = units({ bodyWeight: unit });
+    const { bodyWeight } = units({ bodyWeight: unit as 'kg' | 'lb' | 'st' });
     // 81.65 kg was entered in pounds; no picker shows all its decimals.
     const shown = bodyWeight.toPicker(81.65);
     assert.equal(bodyWeight.fromPicker(shown, 81.65), 81.65, unit);

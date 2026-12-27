@@ -44,7 +44,15 @@ describe('computeCoverCrop', () => {
 
   it('returns null before the video has a frame', () => {
     assert.equal(computeCoverCrop(0, 0, 320, 240), null);
-    assert.equal(computeCoverCrop(undefined, undefined, 320, 240), null);
+    assert.equal(
+      computeCoverCrop(
+        undefined as unknown as number,
+        undefined as unknown as number,
+        320,
+        240
+      ),
+      null
+    );
   });
 });
 

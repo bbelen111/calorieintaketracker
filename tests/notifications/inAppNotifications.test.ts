@@ -29,7 +29,7 @@ import type { StepEntry, WeightEntry } from '../../src/types/measurements.ts';
 import type { NutritionData } from '../../src/types/food.ts';
 import type { DateKey } from '../../src/types/primitives.ts';
 import type { InAppNotification } from '../../src/utils/notifications/inAppNotifications.ts';
-import type { Phase, PhaseLogV2 } from '../../src/types/phases.ts';
+import type { PhaseLogV2 } from '../../src/types/phases.ts';
 import type { Loose } from '../../src/tests/types.ts';
 import type { NotificationSettings } from '../../src/types/userData.ts';
 
@@ -147,9 +147,9 @@ test('buildDueInAppNotifications covers reminders, milestones, digests, stale we
             id: 'p1',
             name: 'Spring Cut',
             status: 'active',
-            startDate: '2026-05-01' as DateKey,
-            endDate: '2026-05-19' as DateKey, // 18-day span -> midpoint is 2026-05-10
-          } as Phase,
+            startDate: '2026-05-01',
+            endDate: '2026-05-19', // 18-day span -> midpoint is 2026-05-10
+          },
         },
       } as unknown as PhaseLogV2,
       notifications: buildSettings({
@@ -272,7 +272,7 @@ test('reconcileInAppInbox auto-resolves completed nudges, updates dynamic text w
         body: '1,200 steps left to hit your 10,000 goal today.',
       },
       initialDue[2],
-    ] as InAppNotification[],
+    ],
     nowMs: day1Ms + 60_000,
     todayKey: '2026-05-10' as DateKey,
   });

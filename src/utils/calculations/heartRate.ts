@@ -1,5 +1,5 @@
 /**
- * Heart-rate engine (pure; Node-tested in tests/utils/heartRate.test.js).
+ * Heart-rate engine (pure; Node-tested in tests/utils/heartRate.test.ts).
  *
  * Owns every HR derivation the calorie system consumes:
  * - the user's HR profile AS OF a date (max HR, resting baseline, reserve,

@@ -7,7 +7,7 @@
  * (intensity + in-range heart-rate sessions, EPOC carry-in, step overlap,
  * Smart TEF, crude AT). The expected values live in
  * `tests/fixtures/heartRateGolden.json` and were captured from the code BEFORE
- * any heart-rate change; `tests/utils/heartRateGolden.test.js` asserts the live
+ * any heart-rate change; `tests/utils/heartRateGolden.test.ts` asserts the live
  * output still matches them.
  *
  * Re-capturing the JSON is only legitimate when a change is MEANT to move these
@@ -265,7 +265,7 @@ const stripSnapshotMetadata = (snapshot: DailySnapshot | null) => {
 
 /** Live outputs for every scenario, as a JSON-safe object. */
 export const computeGoldenOutputs = () => {
-  const outputs: Record<string, unknown> = {};
+  const outputs: Record<string, { breakdown: unknown; snapshot: unknown }> = {};
   Object.entries(GOLDEN_SCENARIOS).forEach(([name, scenario]) => {
     const bmr = calculateBMR(
       scenario.userData as Parameters<typeof calculateBMR>[0]

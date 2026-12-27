@@ -1,4 +1,3 @@
-/* eslint-disable no-undef -- process is a Node/Vercel Serverless global */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 

@@ -44,7 +44,7 @@ test('restoreDevBackup puts back an earlier snapshot without changing its data',
 });
 
 test('saveDevBackup clones data so a failed apply cannot mutate the backup', () => {
-  const source = { age: 31, nested: { weight: 74 } } as unknown as NestedData;
+  const source = { age: 31, nested: { weight: 74 } } as NestedData;
   saveDevBackup(source, 'before');
   source.nested.weight = 99;
   assert.equal((getDevBackup()!.data as NestedData).nested.weight, 74);

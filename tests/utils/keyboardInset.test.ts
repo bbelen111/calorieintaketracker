@@ -27,7 +27,7 @@ test('resolveKeyboardState reports nothing while no keyboard is up', () => {
       layoutViewportHeight: 900,
       visualViewportHeight: 900,
       baselineLayoutHeight: 900,
-    }),
+    } as Parameters<typeof resolveKeyboardState>[0]),
     NO_KEYBOARD
   );
 });
@@ -52,7 +52,7 @@ test('a keyboard that resized the window adds no extra inset (Android `adjustRes
       layoutViewportHeight: 560,
       visualViewportHeight: 560,
       baselineLayoutHeight: 900,
-    }),
+    } as Parameters<typeof resolveKeyboardState>[0]),
     { isKeyboardVisible: true, keyboardInset: 0 }
   );
 });
@@ -63,7 +63,7 @@ test('the visual viewport is a fallback signal when the plugin reports nothing',
       layoutViewportHeight: 900,
       visualViewportHeight: 600,
       baselineLayoutHeight: 900,
-    }),
+    } as Parameters<typeof resolveKeyboardState>[0]),
     { isKeyboardVisible: true, keyboardInset: 300 }
   );
 });
@@ -134,7 +134,7 @@ test('sub-keyboard viewport noise is ignored', () => {
       layoutViewportHeight: 900,
       visualViewportHeight: 900 - noise,
       baselineLayoutHeight: 900,
-    }),
+    } as Parameters<typeof resolveKeyboardState>[0]),
     NO_KEYBOARD
   );
 });
@@ -145,7 +145,7 @@ test('a rotation while the keyboard is closed never becomes an inset', () => {
       layoutViewportHeight: 420,
       visualViewportHeight: 420,
       baselineLayoutHeight: 900,
-    }),
+    } as Parameters<typeof resolveKeyboardState>[0]),
     NO_KEYBOARD
   );
 });

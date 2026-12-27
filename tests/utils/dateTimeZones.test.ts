@@ -7,10 +7,11 @@ import {
   getPhaseCalendarData,
   getPhaseDayNumber,
 } from '../../src/utils/phases/phases.ts';
+import type { PhaseView } from '../../src/types/phases.ts';
 
 const originalTimeZone = process.env.TZ;
 
-const useClock = (timeZone, now) => {
+const useClock = (timeZone: string, now: string) => {
   process.env.TZ = timeZone;
   mock.timers.enable({ apis: ['Date'], now: new Date(now) });
 };
@@ -24,13 +25,14 @@ afterEach(() => {
   }
 });
 
-const phaseFrom = (startDate, endDate = null) => ({
-  startDate,
-  endDate,
-  dailyLogs: {},
-});
+const phaseFrom = (startDate: string, endDate: string | null = null) =>
+  ({
+    startDate,
+    endDate,
+    dailyLogs: {},
+  }) as PhaseView;
 
-const calendarKeys = (phase) =>
+const calendarKeys = (phase: PhaseView) =>
   getPhaseCalendarData(phase).map((day) => day.date);
 
 // Each clock reads 10 March 2026 locally; the UTC date is 9, 10 or 11 March.

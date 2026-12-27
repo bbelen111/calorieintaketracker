@@ -16,7 +16,7 @@ type StoredRoute = Omit<NonNullable<Untrusted<SessionRoute>>, 'bounds'> & {
 
 /**
  * The lazy detail record of one session: pauses, laps, telemetry curves and
- * GPS route (pure; Node-tested in tests/utils/sessionDetails.test.js).
+ * GPS route (pure; Node-tested in tests/utils/sessionDetails.test.ts).
  *
  * Everything written to the `sessionDetails` table goes through
  * `normalizeSessionDetails`, including records read from a backup file, so a

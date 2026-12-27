@@ -1,6 +1,6 @@
 /**
  * The one-line hints under the session form's fields: what each input measures
- * and what it scales (pure; Node-tested in tests/utils/sessionHints.test.js).
+ * and what it scales (pure; Node-tested in tests/utils/sessionHints.test.ts).
  * `tier` is the signal that priced the session, so an input that does not set
  * the burn says so.
  */

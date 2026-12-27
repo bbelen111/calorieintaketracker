@@ -21,6 +21,12 @@ import {
   validateRecipeDraft,
 } from '../../src/utils/food/recipe.ts';
 import { scaleMacrosFromPer100g } from '../../src/utils/food/portionNormalization.ts';
+import type {
+  MacroValues,
+  Recipe,
+  RecipeIngredient,
+} from '../../src/types/food.ts';
+import type { RecipeAmounts } from '../../src/utils/food/recipe.ts';
 
 const BEEF_PER_100G = {
   calories: 250,
@@ -44,16 +50,23 @@ const RICE_PER_100G = {
   sugars: 0.1,
 };
 
-const ingredient = (id, name, grams, per100g, extra = {}) => ({
-  id,
-  foodId: `food_${id}`,
-  name,
-  grams,
-  per100g,
-  ...extra,
-});
+const ingredient = (
+  id: string,
+  name: string,
+  grams: number,
+  per100g: Partial<MacroValues> | null,
+  extra: Record<string, unknown> = {}
+) =>
+  ({
+    id,
+    foodId: `food_${id}`,
+    name,
+    grams,
+    per100g,
+    ...extra,
+  }) as RecipeIngredient;
 
-const beefBowl = (overrides = {}) => ({
+const beefBowl = (overrides: Partial<Recipe> = {}): Recipe => ({
   id: 'recipe_beef_bowl',
   name: 'Beef bowl',
   category: 'custom',
@@ -70,7 +83,7 @@ const beefBowl = (overrides = {}) => ({
   ...overrides,
 });
 
-const approx = (actual, expected, tolerance = 1e-9) => {
+const approx = (actual: number, expected: number, tolerance = 1e-9) => {
   assert.ok(
     Math.abs(actual - expected) <= tolerance,
     `expected ${actual} to be within ${tolerance} of ${expected}`
@@ -87,8 +100,8 @@ test('computeRecipeTotals sums ingredient contributions at full precision', () =
   approx(totals.protein, 44.4);
   approx(totals.carbs, 56);
   approx(totals.fats, 23.1);
-  approx(totals.fiber, 0.8);
-  approx(totals.sodium, 110);
+  approx(totals.fiber!, 0.8);
+  approx(totals.sodium!, 110);
 });
 
 test('computeRecipeTotals uses the cooked weight for totalGrams only', () => {
@@ -107,7 +120,7 @@ test('computeRecipeTotals skips unusable ingredients and tolerates junk input', 
       { id: 'no-nutrition', name: 'Mystery', grams: 50 },
       null,
     ],
-  });
+  } as RecipeAmounts);
 
   assert.equal(totals.ingredientCount, 1);
   approx(totals.calories, 130);
@@ -127,13 +140,13 @@ test('a micro nutrient is null as soon as any ingredient has none for it', () =>
           ...RICE_PER_100G,
           fiber: null,
           sodium: 900,
-        }),
+        } as Partial<MacroValues>),
       ],
     })
   );
 
   assert.equal(totals.fiber, null, 'untracked fiber must not read as a sum');
-  approx(totals.sodium, 72 * 1.5 + 900 * 0.3);
+  approx(totals.sodium!, 72 * 1.5 + 900 * 0.3);
   assert.notEqual(totals.saturatedFats, null);
 });
 
@@ -229,14 +242,20 @@ test('normalizeRecipe clamps servings and drops bad optional fields', () => {
     RECIPE_MAX_SERVINGS
   );
   assert.equal(normalizeRecipe(beefBowl({ servings: 0 }))!.servings, 1);
-  assert.equal(normalizeRecipe(beefBowl({ servings: 'abc' }))!.servings, 1);
+  assert.equal(
+    normalizeRecipe(beefBowl({ servings: 'abc' as unknown as number }))!
+      .servings,
+    1
+  );
   assert.equal(normalizeRecipe(beefBowl({ servings: 2.6 }))!.servings, 3);
   assert.equal(
     normalizeRecipe(beefBowl({ cookedWeightGrams: -5 }))!.cookedWeightGrams,
     null
   );
   assert.equal(
-    normalizeRecipe(beefBowl({ cookedWeightGrams: '420' }))!.cookedWeightGrams,
+    normalizeRecipe(
+      beefBowl({ cookedWeightGrams: '420' as unknown as number })
+    )!.cookedWeightGrams,
     420
   );
   assert.equal(normalizeRecipe(beefBowl({ category: '' }))!.category, 'custom');
@@ -244,7 +263,10 @@ test('normalizeRecipe clamps servings and drops bad optional fields', () => {
 
 test('normalizeRecipe rejects recipes with no id, name or usable ingredient', () => {
   assert.equal(normalizeRecipe(null), null);
-  assert.equal(normalizeRecipe('beef'), null);
+  assert.equal(
+    normalizeRecipe('beef' as Parameters<typeof normalizeRecipe>[0]),
+    null
+  );
   assert.equal(normalizeRecipe(beefBowl({ id: '' })), null);
   assert.equal(normalizeRecipe(beefBowl({ name: '' })), null);
   assert.equal(
@@ -253,7 +275,7 @@ test('normalizeRecipe rejects recipes with no id, name or usable ingredient', ()
         ingredients: [
           { id: 'a', name: 'A', grams: 100 },
           ingredient('b', 'B', -1, BEEF_PER_100G),
-        ],
+        ] as RecipeIngredient[],
       })
     ),
     null
@@ -265,13 +287,13 @@ test('normalizeRecipe preserves a null micro and zeroes bad macros', () => {
     beefBowl({
       ingredients: [
         ingredient('a', 'A', 100, {
-          calories: 'junk',
+          calories: 'junk' as unknown as number,
           protein: -4,
           carbs: 10,
-          fats: null,
+          fats: null as unknown as number,
           fiber: null,
           sodium: '55',
-        }),
+        } as Partial<MacroValues>),
       ],
     })
   );
@@ -324,7 +346,7 @@ test('validateRecipeDraft accepts a complete draft', () => {
 });
 
 test('validateRecipeDraft blocks servings that outgrow the 1000 g wheel', () => {
-  const heavy = (servings) => ({
+  const heavy = (servings: number) => ({
     name: 'Stew',
     servings,
     ingredients: [ingredient('stew', 'Stew base', 1500, RICE_PER_100G)],
@@ -345,7 +367,9 @@ test('validateRecipeDraft validates servings and cooked weight bounds', () => {
     validateRecipeDraft(beefBowl({ cookedWeightGrams: -1 })).errors.cookedWeight
   );
   assert.equal(
-    validateRecipeDraft(beefBowl({ cookedWeightGrams: '' })).isValid,
+    validateRecipeDraft(
+      beefBowl({ cookedWeightGrams: '' as unknown as number })
+    ).isValid,
     true
   );
   assert.equal(

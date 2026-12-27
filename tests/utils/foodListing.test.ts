@@ -15,16 +15,19 @@ import {
   normalizeSearchText,
   scoreLocalNameRelevance,
 } from '../../src/utils/food/foodListing.ts';
+import type { FoodItem } from '../../src/types/food.ts';
+import type { OnlineFood } from '../../src/types/food.ts';
 
-const food = (id, name, extra = {}) => ({
-  id,
-  name,
-  category: 'protein',
-  per100g: { calories: 100, protein: 10, carbs: 5, fats: 2 },
-  ...extra,
-});
+const food = (id: string, name: string, extra: Record<string, unknown> = {}) =>
+  ({
+    id,
+    name,
+    category: 'protein',
+    per100g: { calories: 100, protein: 10, carbs: 5, fats: 2 },
+    ...extra,
+  }) as FoodItem;
 
-const ids = (list) => list.map((item) => item.id);
+const ids = (list: { id: unknown }[]) => list.map((item) => item.id);
 
 test('normalizeSearchText lowercases, strips punctuation and collapses spaces', () => {
   assert.equal(
@@ -35,7 +38,8 @@ test('normalizeSearchText lowercases, strips punctuation and collapses spaces', 
 });
 
 test('scoreLocalNameRelevance ranks exact > prefix > word > substring > brand > category', () => {
-  const rank = (query, item) => scoreLocalNameRelevance(query, item);
+  const rank = (query: string, item: FoodItem) =>
+    scoreLocalNameRelevance(query, item);
 
   const exact = rank('rice', food('a', 'Rice'));
   const prefix = rank('rice', food('b', 'Rice, white'));
@@ -52,7 +56,7 @@ test('scoreLocalNameRelevance ranks exact > prefix > word > substring > brand > 
 
 test('mergeFoodsById lets the LATER list win and drops rows without an id', () => {
   const merged = mergeFoodsById(
-    [food('a', 'Old A'), food('b', 'B'), { name: 'no id' }],
+    [food('a', 'Old A'), food('b', 'B'), { name: 'no id' }] as FoodItem[],
     [food('a', 'New A')],
     undefined
   );
@@ -260,7 +264,10 @@ test('buildLocalFoodList never mutates its input and tolerates bad input', () =>
 
   assert.deepEqual(foods, copy);
   assert.deepEqual(buildLocalFoodList({ foods: undefined }), []);
-  assert.deepEqual(buildLocalFoodList({ foods: 'nope' }), []);
+  assert.deepEqual(
+    buildLocalFoodList({ foods: 'nope' as unknown as FoodItem[] }),
+    []
+  );
 });
 
 test('buildLocalSubcategories merges the catalog list with the foods and sorts', () => {
@@ -279,7 +286,12 @@ test('buildLocalSubcategories merges the catalog list with the foods and sorts',
     }),
     ['alpha', 'mid', 'zeta']
   );
-  assert.deepEqual(buildLocalSubcategories({ category: null, foods }), []);
+  assert.deepEqual(
+    buildLocalSubcategories({ category: null, foods } as Parameters<
+      typeof buildLocalSubcategories
+    >[0]),
+    []
+  );
 });
 
 test('online helpers filter by type and serving, then sort', () => {
@@ -302,7 +314,7 @@ test('online helpers filter by type and serving, then sort', () => {
       type: 'Generic',
       previewMacros: { servingInfo: '100 g', calories: 120 },
     },
-  ];
+  ] as OnlineFood[];
 
   assert.deepEqual(ids(buildOnlineFoodList({ foods })), ['b', 'c', 'a']);
   // When a query is active on the default sort (name asc), keep the server's

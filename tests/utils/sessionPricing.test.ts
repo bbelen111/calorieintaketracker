@@ -6,20 +6,35 @@ import {
   resolveCardioPricing,
   resolveTrainingPricing,
 } from '../../src/utils/calculations/calculations.ts';
+import type { AnySessionFields } from '../../src/types/sessions.ts';
+import type { UserData } from '../../src/types/userData.ts';
+import type { Loose } from '../../src/tests/types.ts';
 
 // Expected calories are worked out by hand, not read back from the code.
 // This user's BMR is 1,699 kcal/day = 1.1799 kcal/min.
-const USER = { age: 30, weight: 75, height: 175, gender: 'male' };
+const USER: Loose<UserData> = {
+  age: 30,
+  weight: 75,
+  height: 175,
+  gender: 'male',
+};
 const HOUR = 3600;
 
-const cardio = (session, user = USER) =>
+const cardio = (session: Loose<AnySessionFields>, user = USER) =>
   resolveCardioPricing(
-    { activeDurationSeconds: HOUR, date: '2026-03-10', ...session },
-    user,
+    {
+      activeDurationSeconds: HOUR,
+      date: '2026-03-10',
+      ...session,
+    } as AnySessionFields,
+    user as UserData,
     cardioTypes
   );
-const expectPrice = (result, tier, calories) =>
-  assert.deepEqual([result.tier, result.calories], [tier, calories]);
+const expectPrice = (
+  result: { tier: string | null; calories: number },
+  tier: string | null,
+  calories: number
+) => assert.deepEqual([result.tier, result.calories], [tier, calories]);
 
 test('MET sessions are net of the resting 1.0', () => {
   expectPrice(
@@ -134,15 +149,15 @@ test('a heart-rate session without a usable reading prices at 0', () => {
 });
 
 const TYPES = { lift: { label: 'Lift', caloriesPerHour: 220 } };
-const training = (session, user = USER) =>
+const training = (session: Loose<AnySessionFields>, user = USER) =>
   resolveTrainingPricing(
     {
       type: 'lift',
       activeDurationSeconds: HOUR,
       date: '2026-03-10',
       ...session,
-    },
-    user,
+    } as AnySessionFields,
+    user as UserData,
     TYPES
   );
 
@@ -166,7 +181,7 @@ test('training scales the 75 kg rate by body size', () => {
 });
 
 test('RPE refines intensity in half steps and never exceeds vigorous', () => {
-  const at = (rpe) => training({ rpe, intensity: 'light' }).calories;
+  const at = (rpe: number) => training({ rpe, intensity: 'light' }).calories;
   assert.deepEqual(
     [1, 4, 5, 7, 7.5, 8, 9, 10].map(at),
     [143, 143, 165, 209, 220, 231, 253, 275]

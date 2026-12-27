@@ -8,7 +8,7 @@ import {
 } from '../../src/utils/calculations/pulseSignal.ts';
 
 // Deterministic pseudo-noise so the test never flakes.
-const noise = (seed) => {
+const noise = (seed: number) => {
   let x = seed;
   return () => {
     x = (x * 16807) % 2147483647;
@@ -23,9 +23,16 @@ const buildTrace = ({
   jitterMs = 4,
   noiseAmp = 0.3,
   drift = 0.05,
+}: {
+  bpm: number;
+  seconds: number;
+  fps?: number;
+  jitterMs?: number;
+  noiseAmp?: number;
+  drift?: number;
 }) => {
   const rand = noise(42);
-  const samples = [];
+  const samples: { t: number; v: number }[] = [];
   for (let i = 0; i < seconds * fps; i += 1) {
     const t = (i * 1000) / fps + rand() * jitterMs;
     const beat = Math.sin((2 * Math.PI * bpm * t) / 60000);

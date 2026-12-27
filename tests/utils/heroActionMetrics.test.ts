@@ -29,21 +29,32 @@ import {
   buildHeroActionModel,
   getProgressPercent,
 } from '../../src/utils/calculations/heroActionMetrics.ts';
+import type {
+  DailySnapshot,
+  DailySnapshots,
+} from '../../src/types/snapshots.ts';
+import type { DateKey, DeficitKcal } from '../../src/types/primitives.ts';
+import type { HeroSlot } from '../../src/constants/appearance/heroAction.ts';
+import type { GoalKey } from '../../src/types/phases.ts';
+import type { UserData } from '../../src/types/userData.ts';
 
-const fmt = (n) => Math.round(n).toLocaleString();
+type HeroInput = NonNullable<Parameters<typeof buildHeroActionModel>[0]>;
+
+const fmt = (n: number) => Math.round(n).toLocaleString();
 const TODAY = '2026-11-24';
 
-const snapshot = (date, overrides = {}) => ({
-  date,
-  tdee: 2500,
-  intake: 2000,
-  deficit: 500,
-  goalAtSnapshot: 'cut',
-  goalTarget: 500,
-  ...overrides,
-});
+const snapshot = (date: string, overrides: Record<string, unknown> = {}) =>
+  ({
+    date,
+    tdee: 2500,
+    intake: 2000,
+    deficit: 500,
+    goalAtSnapshot: 'cut',
+    goalTarget: 500,
+    ...overrides,
+  }) as unknown as DailySnapshot;
 
-const build = (metric, extra = {}) =>
+const build = (metric: string, extra: Partial<HeroInput> = {}) =>
   buildHeroActionModel({ metric, todayKey: TODAY, userData: {}, ...extra });
 
 test('every option has a distinct key and a builder', () => {
@@ -148,9 +159,9 @@ test('resolveHeroSlots: every slot valid, available and unique', () => {
             { pill, left, right },
             { bodyFatTrackingEnabled }
           );
-          const picked = [slots.pill, slots.left, slots.right];
+          const picked: string[] = [slots.pill, slots.left, slots.right];
           assert.equal(new Set(picked).size, 3, JSON.stringify(slots));
-          picked.forEach((key) => assert.ok(all.includes(key)));
+          picked.forEach((key) => assert.ok((all as string[]).includes(key)));
           if (!bodyFatTrackingEnabled) {
             assert.ok(!picked.includes('bodyFat'));
           }
@@ -232,7 +243,7 @@ test('assignHeroSlot swaps any two allowed metrics across all three tiles', () =
   // No-ops hand back the same object.
   assert.equal(assignHeroSlot(slots, 'pill', 'calories'), slots);
   assert.equal(assignHeroSlot(slots, 'pill', 'nope'), slots);
-  assert.equal(assignHeroSlot(slots, 'nowhere', 'steps'), slots);
+  assert.equal(assignHeroSlot(slots, 'nowhere' as HeroSlot, 'steps'), slots);
 });
 
 test('assignHeroSlot refuses Body Fat while tracking is off', () => {
@@ -423,7 +434,12 @@ test('calories left: remaining, on target, then over target', () => {
 });
 
 test('protein: target comes from the macro engine, with on-target and over-target tones', () => {
-  const userData = { weight: 80, height: 180, age: 30, gender: 'male' };
+  const userData = {
+    weight: 80,
+    height: 180,
+    age: 30,
+    gender: 'male',
+  } as Partial<UserData>;
   const model = build('protein', {
     userData,
     proteinGrams: 80,
@@ -497,7 +513,7 @@ test('today’s balance: no verdict until something is eaten', () => {
   const none = build('deficit', {
     tdee: 2500,
     consumed: 0,
-    goalDailyBalanceTarget: 500,
+    goalDailyBalanceTarget: 500 as DeficitKcal,
   });
   assert.equal(none.primary, '—');
   assert.equal(none.primaryUnit, '');
@@ -509,7 +525,7 @@ test('today’s balance: deficit toward a cut, surplus toward a bulk', () => {
   const cut = build('deficit', {
     tdee: 2500,
     consumed: 2188,
-    goalDailyBalanceTarget: 500,
+    goalDailyBalanceTarget: 500 as DeficitKcal,
   });
   assert.equal(cut.primary, fmt(312));
   assert.equal(cut.primaryUnit, 'kcal');
@@ -522,21 +538,21 @@ test('today’s balance: deficit toward a cut, surplus toward a bulk', () => {
   const cutOnTarget = build('deficit', {
     tdee: 2500,
     consumed: 2050,
-    goalDailyBalanceTarget: 500,
+    goalDailyBalanceTarget: 500 as DeficitKcal,
   });
   assert.equal(cutOnTarget.tone, HERO_ACTION_TONES.ON_TARGET);
 
   const cutUnder = build('deficit', {
     tdee: 2500,
     consumed: 1700,
-    goalDailyBalanceTarget: 500,
+    goalDailyBalanceTarget: 500 as DeficitKcal,
   });
   assert.equal(cutUnder.tone, HERO_ACTION_TONES.DEFAULT);
 
   const bulk = build('deficit', {
     tdee: 2500,
     consumed: 2620,
-    goalDailyBalanceTarget: -300,
+    goalDailyBalanceTarget: -300 as DeficitKcal,
   });
   assert.equal(bulk.unit, 'kcal surplus');
   assert.equal(bulk.primary, fmt(120));
@@ -548,14 +564,14 @@ test('today’s balance: deficit toward a cut, surplus toward a bulk', () => {
   const bulkOnTarget = build('deficit', {
     tdee: 2500,
     consumed: 2780,
-    goalDailyBalanceTarget: -300,
+    goalDailyBalanceTarget: -300 as DeficitKcal,
   });
   assert.equal(bulkOnTarget.tone, HERO_ACTION_TONES.ON_TARGET);
 
   const bulkOver = build('deficit', {
     tdee: 2500,
     consumed: 3000,
-    goalDailyBalanceTarget: -300,
+    goalDailyBalanceTarget: -300 as DeficitKcal,
   });
   assert.equal(bulkOver.tone, HERO_ACTION_TONES.OVER);
 });
@@ -564,7 +580,7 @@ test('today’s balance: moving against the goal is 0 %, maintenance has no ring
   const wrongWay = build('deficit', {
     tdee: 2500,
     consumed: 2700,
-    goalDailyBalanceTarget: 500,
+    goalDailyBalanceTarget: 500 as DeficitKcal,
   });
   assert.equal(wrongWay.unit, 'kcal surplus');
   assert.equal(wrongWay.primaryUnit, 'kcal');
@@ -575,7 +591,7 @@ test('today’s balance: moving against the goal is 0 %, maintenance has no ring
   const maintenance = build('deficit', {
     tdee: 2500,
     consumed: 2300,
-    goalDailyBalanceTarget: 0,
+    goalDailyBalanceTarget: 0 as DeficitKcal,
   });
   assert.equal(maintenance.progress, null);
   assert.equal(maintenance.primary, fmt(200));
@@ -586,7 +602,7 @@ test('today’s balance: moving against the goal is 0 %, maintenance has no ring
   const maintenanceOnTarget = build('deficit', {
     tdee: 2500,
     consumed: 2550,
-    goalDailyBalanceTarget: 0,
+    goalDailyBalanceTarget: 0 as DeficitKcal,
   });
   assert.equal(maintenanceOnTarget.progress, null);
   assert.equal(maintenanceOnTarget.tone, HERO_ACTION_TONES.ON_TARGET);
@@ -594,20 +610,20 @@ test('today’s balance: moving against the goal is 0 %, maintenance has no ring
   const maintenanceOver = build('deficit', {
     tdee: 2500,
     consumed: 2700,
-    goalDailyBalanceTarget: 0,
+    goalDailyBalanceTarget: 0 as DeficitKcal,
   });
   assert.equal(maintenanceOver.progress, null);
   assert.equal(maintenanceOver.tone, HERO_ACTION_TONES.OVER);
 });
 
 test('7-day balance totals the window; no data reads a dash', () => {
-  const snapshots = {};
-  ['2026-11-18', '2026-11-19', '2026-11-20'].forEach((date) => {
+  const snapshots: DailySnapshots = {};
+  (['2026-11-18', '2026-11-19', '2026-11-20'] as DateKey[]).forEach((date) => {
     snapshots[date] = snapshot(date);
   });
   const model = build('balance7d', {
     userData: { dailySnapshots: snapshots },
-    goalDailyBalanceTarget: 500,
+    goalDailyBalanceTarget: 500 as DeficitKcal,
   });
   assert.equal(model.primary, fmt(1500));
   assert.equal(model.primaryUnit, 'kcal');
@@ -623,9 +639,9 @@ test('7-day balance totals the window; no data reads a dash', () => {
           intake: 2500,
           deficit: 0,
         }),
-      },
+      } as DailySnapshots,
     },
-    goalDailyBalanceTarget: 0,
+    goalDailyBalanceTarget: 0 as DeficitKcal,
   });
   assert.equal(balanced.primary, '0');
   assert.equal(balanced.primaryUnit, 'kcal');
@@ -676,7 +692,7 @@ test('streak: counts consecutive on-target days ending yesterday', () => {
   const model = build('streak', {
     userData: {
       dailySnapshots: snapshots,
-      selectedGoal: 'cut',
+      selectedGoal: 'cut' as GoalKey,
       onTargetToleranceKcal: 100,
     },
   });
@@ -687,8 +703,10 @@ test('streak: counts consecutive on-target days ending yesterday', () => {
 
   const one = build('streak', {
     userData: {
-      dailySnapshots: { '2026-11-23': snapshot('2026-11-23') },
-      selectedGoal: 'cut',
+      dailySnapshots: {
+        '2026-11-23': snapshot('2026-11-23'),
+      } as DailySnapshots,
+      selectedGoal: 'cut' as GoalKey,
       onTargetToleranceKcal: 100,
     },
   });

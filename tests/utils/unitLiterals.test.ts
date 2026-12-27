@@ -12,6 +12,13 @@ import { fileURLToPath } from 'node:url';
 
 import { parseSync } from '@babel/core';
 
+interface SyntaxNode {
+  type: string;
+  value?: unknown;
+  operator?: string;
+  test?: SyntaxNode;
+}
+
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const SCANNED = ['src/components', 'src/utils'];
 // The formatter is where unit text is written.
@@ -42,7 +49,7 @@ const ALLOWED = {
   'src/utils/food/nutrientPicker.ts': ['kcal', 'kcal'],
 };
 
-const listSourceFiles = (folder) =>
+const listSourceFiles = (folder: string): string[] =>
   readdirSync(join(ROOT, folder), { withFileTypes: true }).flatMap((entry) => {
     const path = `${folder}/${entry.name}`;
     if (entry.isDirectory()) {
@@ -54,17 +61,18 @@ const listSourceFiles = (folder) =>
   });
 
 // Text a user could read: string literals, template text and JSX text.
-const readableText = (node) => {
+const readableText = (node: SyntaxNode) => {
   if (node.type === 'JSXText' || node.type === 'StringLiteral') {
-    return node.value;
+    return node.value as string;
   }
-  if (node.type === 'TemplateElement') return node.value.cooked ?? '';
+  if (node.type === 'TemplateElement')
+    return (node.value as { cooked?: string }).cooked ?? '';
   return '';
 };
 
 // `unit === 'kJ'` and `case 'kg':` test a preference; they show nothing.
-const isComparison = (node, parent) =>
-  (parent?.type === 'BinaryExpression' && /^[!=]==?$/.test(parent.operator)) ||
+const isComparison = (node: SyntaxNode, parent: SyntaxNode | null) =>
+  (parent?.type === 'BinaryExpression' && /^[!=]==?$/.test(parent.operator!)) ||
   (parent?.type === 'SwitchCase' && parent.test === node);
 
 // Types are erased, so `unit: 'kg' | 'lb'` shows nothing. These wrap a value
@@ -74,10 +82,14 @@ const TS_VALUE_WRAPPERS = new Set([
   'TSSatisfiesExpression',
   'TSNonNullExpression',
 ]);
-const isTypeOnly = (node) =>
+const isTypeOnly = (node: SyntaxNode) =>
   node.type.startsWith('TS') && !TS_VALUE_WRAPPERS.has(node.type);
 
-const collectLiterals = (node, parent, found) => {
+const collectLiterals = (
+  node: SyntaxNode | SyntaxNode[] | null,
+  parent: SyntaxNode | null,
+  found: string[]
+): string[] => {
   if (Array.isArray(node)) {
     node.forEach((child) => collectLiterals(child, parent, found));
     return found;
@@ -98,7 +110,7 @@ const collectLiterals = (node, parent, found) => {
   return found;
 };
 
-const findUnitLiterals = (path) => {
+const findUnitLiterals = (path: string) => {
   const source = readFileSync(join(ROOT, path), 'utf8');
   const ast = parseSync(source, {
     filename: path,
@@ -113,7 +125,9 @@ const findUnitLiterals = (path) => {
   return collectLiterals(ast.program, null, []);
 };
 
-const describeLiterals = (literalsByPath) =>
+const describeLiterals = (
+  literalsByPath: [path: string, literals: string[]][]
+) =>
   literalsByPath
     .flatMap(([path, literals]) => literals.map((text) => `${path}  ${text}`))
     .sort();
@@ -125,7 +139,7 @@ test('screens and builders do not hard-code unit text', () => {
   ]);
 
   assert.deepEqual(
-    describeLiterals(found),
+    describeLiterals(found as [path: string, literals: string[]][]),
     describeLiterals(Object.entries(ALLOWED))
   );
 });

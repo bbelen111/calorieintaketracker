@@ -154,7 +154,7 @@ test('resolveFoodLookupContext returns keyed lookup metadata for entries', async
         matchScore: 0.24,
         matchedFood: null,
         errorsBySource: {},
-      } as Partial<FoodLookupResult>;
+      };
     },
   });
 

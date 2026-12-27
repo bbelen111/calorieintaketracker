@@ -20,10 +20,24 @@ import {
   resolveTrainingPricing,
 } from '../../src/utils/calculations/calculations.ts';
 import { cardioTypes } from '../../src/constants/cardio/cardioTypes.ts';
+import type {
+  AnySessionFields,
+  SessionDraft,
+  CardioSession,
+  TrainingSession,
+  TrainingType,
+} from '../../src/types/sessions.ts';
+import type { Loose } from '../../src/tests/types.ts';
+import type { UserData } from '../../src/types/userData.ts';
 
-const USER = { weight: 75, age: 30, height: 175, gender: 'male' };
+const USER = {
+  weight: 75,
+  age: 30,
+  height: 175,
+  gender: 'male',
+} as Partial<UserData>;
 
-const session = (overrides = {}) => ({
+const session = (overrides: Loose<AnySessionFields> = {}) => ({
   type: 'road_run',
   date: '2026-03-10',
   effortType: 'intensity',
@@ -36,47 +50,68 @@ test('a typed incline replaces the recorded climb; other edits keep it', () => {
   const imported = session({
     metrics: { distanceMeters: 5000, elevationGainMeters: 80 },
   });
-  assert.deepEqual(setSessionMetric(imported, 'distanceMeters', 6000).metrics, {
-    distanceMeters: 6000,
-    elevationGainMeters: 80,
-  });
-  assert.deepEqual(setSessionMetric(imported, 'avgInclinePercent', 0).metrics, {
-    distanceMeters: 5000,
-    avgInclinePercent: 0,
-  });
   assert.deepEqual(
-    setSessionMetric(imported, 'avgInclinePercent', null).metrics,
+    setSessionMetric(imported as SessionDraft, 'distanceMeters', 6000).metrics,
+    {
+      distanceMeters: 6000,
+      elevationGainMeters: 80,
+    }
+  );
+  assert.deepEqual(
+    setSessionMetric(imported as SessionDraft, 'avgInclinePercent', 0).metrics,
+    {
+      distanceMeters: 5000,
+      avgInclinePercent: 0,
+    }
+  );
+  assert.deepEqual(
+    setSessionMetric(imported as SessionDraft, 'avgInclinePercent', null)
+      .metrics,
     { distanceMeters: 5000, elevationGainMeters: 80 }
   );
-  assert.equal(imported.metrics.elevationGainMeters, 80);
+  assert.equal(imported.metrics!.elevationGainMeters, 80);
 });
 
 test('manual, recorded and estimated steps take over from each other', () => {
   const recorded = session({
     metrics: { recordedSteps: 0, recordedStepsSource: 'phone' },
   });
-  const source = (draft) => resolveSessionSteps(draft, cardioTypes, USER);
+  const source = (draft: SessionDraft) =>
+    resolveSessionSteps(draft, cardioTypes, USER);
 
-  assert.deepEqual(source(setManualSteps(recorded, 4000)), {
+  assert.deepEqual(source(setManualSteps(recorded as SessionDraft, 4000)), {
     steps: 4000,
     source: 'manual',
   });
   // An empty manual field is not a count of zero
-  assert.equal(source(setManualSteps(recorded, null)).source, 'recorded');
   assert.equal(
-    source(clearManualSteps(setManualSteps(recorded, 4000))).source,
+    source(setManualSteps(recorded as SessionDraft, null)).source,
     'recorded'
   );
-  const estimated = dropRecordedSteps(recorded);
+  assert.equal(
+    source(clearManualSteps(setManualSteps(recorded as SessionDraft, 4000)))
+      .source,
+    'recorded'
+  );
+  const estimated = dropRecordedSteps(recorded as SessionDraft);
   assert.deepEqual(estimated.metrics, {});
   assert.equal(source(estimated).source, 'estimate');
 });
 
 test('only a recorded walk or run count far below the estimate is suspicious', () => {
-  const estimate = resolveSessionSteps(session(), cardioTypes, USER).steps;
-  const check = (recordedSteps, overrides = {}) =>
+  const estimate = resolveSessionSteps(
+    session() as Parameters<typeof resolveSessionSteps>[0],
+    cardioTypes,
+    USER
+  ).steps;
+  const check = (
+    recordedSteps: number,
+    overrides: Loose<AnySessionFields> = {}
+  ) =>
     getSuspiciousStepCount(
-      session({ metrics: { recordedSteps }, ...overrides }),
+      session({ metrics: { recordedSteps }, ...overrides }) as Parameters<
+        typeof getSuspiciousStepCount
+      >[0],
       cardioTypes,
       USER
     );
@@ -84,15 +119,26 @@ test('only a recorded walk or run count far below the estimate is suspicious', (
   assert.deepEqual(check(0), { recordedSteps: 0, estimatedSteps: estimate });
   assert.ok(check(Math.floor(estimate * 0.29)));
   assert.equal(check(Math.ceil(estimate * 0.3)), null);
-  assert.equal(getSuspiciousStepCount(session(), cardioTypes, USER), null);
+  assert.equal(
+    getSuspiciousStepCount(
+      session() as Parameters<typeof getSuspiciousStepCount>[0],
+      cardioTypes,
+      USER
+    ),
+    null
+  );
   assert.equal(check(0, { stepOverlapMode: 'manual', manualSteps: 10 }), null);
   assert.equal(check(0, { type: 'bike_outdoor' }), null);
 });
 
 test('the estimate names the signal that priced it', () => {
-  const cardio = (overrides) =>
+  const cardio = (overrides?: Loose<AnySessionFields>) =>
     describeCardioTier(
-      resolveCardioPricing(session(overrides), USER, cardioTypes)
+      resolveCardioPricing(
+        session(overrides) as SessionDraft<CardioSession>,
+        USER,
+        cardioTypes
+      )
     );
   assert.equal(cardio(), 'Based on intensity');
   assert.equal(
@@ -116,11 +162,18 @@ test('the estimate names the signal that priced it', () => {
     'Not enough data to estimate'
   );
 
-  const training = (overrides) =>
+  const training = (overrides?: Loose<AnySessionFields>) =>
     describeTrainingTier(
-      resolveTrainingPricing(session({ type: 'lift', ...overrides }), USER, {
-        lift: { caloriesPerHour: 220 },
-      })
+      resolveTrainingPricing(
+        session({
+          type: 'lift',
+          ...overrides,
+        }) as SessionDraft<TrainingSession>,
+        USER,
+        {
+          lift: { caloriesPerHour: 220 } as TrainingType,
+        }
+      )
     );
   assert.equal(training(), 'Based on intensity');
   assert.equal(training({ rpe: 8.5 }), 'Based on RPE 8.5');

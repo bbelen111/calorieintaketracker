@@ -92,11 +92,14 @@ test('getDateKeyDayDifference rejects non-canonical keys', () => {
 
 test('formatDateLabel formats YYYY-MM-DD in UTC so negative offsets never shift the calendar day', () => {
   const OriginalDateTimeFormat = Intl.DateTimeFormat;
-  const capturedOptions = [];
-  Intl.DateTimeFormat = function PatchedDateTimeFormat(locale, options) {
+  const capturedOptions: (Intl.DateTimeFormatOptions | undefined)[] = [];
+  Intl.DateTimeFormat = function PatchedDateTimeFormat(
+    locale: Intl.LocalesArgument,
+    options?: Intl.DateTimeFormatOptions
+  ) {
     capturedOptions.push(options);
     return new OriginalDateTimeFormat(locale, options);
-  };
+  } as typeof Intl.DateTimeFormat;
   try {
     const label = formatDateLabel('2026-12-13', {
       weekday: 'short',

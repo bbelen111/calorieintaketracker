@@ -8,6 +8,7 @@ import {
   countItemsByMonthForYear,
   findNearestPopulatedMonths,
 } from '../../src/utils/visuals/calendarList.ts';
+import type { DatedItem } from '../../src/utils/visuals/calendarList.ts';
 
 describe('calendarList helpers', () => {
   it('normalizes calendar view tabs safely to calendar or list', () => {
@@ -29,7 +30,7 @@ describe('calendarList helpers', () => {
       null,
       { date: '2026-12-15', value: 3 },
       { date: '2026-11-20', value: 4 },
-    ];
+    ] as unknown as DatedItem[];
     const snapshot = [...input];
 
     const groups = groupDatedItemsByMonth(input);

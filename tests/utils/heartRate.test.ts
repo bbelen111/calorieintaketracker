@@ -35,14 +35,25 @@ import {
 import { resolveCardioSessionEpoc } from '../../src/utils/calculations/epoc.ts';
 import { diffShardedHistoryField } from '../../src/utils/data/storage.ts';
 import { buildSnapshotHeartRateFields } from '../../src/utils/calculations/dailySnapshots.ts';
+import type { UserData } from '../../src/types/userData.ts';
+import type { HeartRateEntry } from '../../src/types/measurements.ts';
+import type {
+  CardioSession,
+  SessionDraft,
+  TrainingSession,
+} from '../../src/types/sessions.ts';
 
 const D = '2026-03-10';
-const shift = (dateKey, days) => {
+const shift = (dateKey: string, days: number) => {
   const date = new Date(`${dateKey}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
 };
-const resting = (offset, restingHr, restingHrMethod = 'manual') => ({
+const resting = (
+  offset: number,
+  restingHr: number,
+  restingHrMethod = 'manual'
+) => ({
   date: shift(D, offset),
   restingHr,
   restingHrMethod,
@@ -108,7 +119,11 @@ test('sortHeartRateEntries de-duplicates by date (last wins) and sorts', () => {
 });
 
 test('a synced reading never overwrites a manual resting HR', () => {
-  const manual = { date: D, restingHr: 52, restingHrMethod: 'manual' };
+  const manual = {
+    date: D,
+    restingHr: 52,
+    restingHrMethod: 'manual',
+  } as HeartRateEntry;
   const merged = mergeSyncedHeartRateEntry(
     manual,
     {
@@ -141,16 +156,24 @@ test('clearing a manual resting HR keeps synced aggregates; empty collapses', ()
     restingHr: 52,
     restingHrMethod: 'manual',
     avgHr: 70,
-  };
+  } as HeartRateEntry;
   const cleared = applyManualRestingHeartRate(withAgg, D, null, 5);
   assert.equal(cleared!.restingHr, null);
   assert.equal(cleared!.avgHr, 70);
 
-  const onlyManual = { date: D, restingHr: 52, restingHrMethod: 'manual' };
+  const onlyManual = {
+    date: D,
+    restingHr: 52,
+    restingHrMethod: 'manual',
+  } as HeartRateEntry;
   assert.equal(applyManualRestingHeartRate(onlyManual, D, null), null);
 
   // Clearing never touches a device reading
-  const device = { date: D, restingHr: 58, restingHrMethod: 'device' };
+  const device = {
+    date: D,
+    restingHr: 58,
+    restingHrMethod: 'device',
+  } as HeartRateEntry;
   assert.equal(applyManualRestingHeartRate(device, D, null), device);
 
   const set = applyManualRestingHeartRate(device, D, 54, 9);
@@ -205,7 +228,7 @@ test('profile without HR data stays on the legacy rule', () => {
   assert.equal(profile.legacyMaxHr, 190);
 
   // Legacy cutpoints, exactly as EPOC used them before (220 - age)
-  const level = (hr) =>
+  const level = (hr: number) =>
     resolveHeartRateIntensity({ heartRate: hr, profile })!.level;
   assert.equal(level(170), 'vigorous'); // 0.895
   assert.equal(level(162), 'vigorous'); // 162/190 = 0.8526
@@ -228,20 +251,20 @@ test('personal zones need 3 readings in 14 days and use ACSM %HRR cutpoints', ()
   const twoReadings = {
     age: 30,
     heartRateEntries: [resting(-1, 60), resting(0, 60)],
-  };
+  } as Partial<UserData>;
   assert.equal(resolveHeartRateProfile(twoReadings, D).hasPersonalZones, false);
 
   const userData = {
     age: 30,
     heartRateEntries: [resting(-2, 60), resting(-1, 60), resting(0, 60)],
-  };
+  } as Partial<UserData>;
   const profile = resolveHeartRateProfile(userData, D);
   assert.equal(profile.hasPersonalZones, true);
   assert.equal(profile.restingHr, 60);
   assert.equal(profile.maxHr, 187);
   assert.equal(profile.hrReserve, 127);
 
-  const level = (hr) =>
+  const level = (hr: number) =>
     resolveHeartRateIntensity({ heartRate: hr, profile })!.level;
   // 60 + 0.4 x 127 = 110.8 ; 60 + 0.6 x 127 = 136.2
   assert.equal(level(110), 'light'); // 39.4 %
@@ -258,7 +281,7 @@ test('profile is resolved AS OF the date (no future data leaks back)', () => {
   const userData = {
     age: 30,
     heartRateEntries: [resting(-2, 60), resting(-1, 60), resting(0, 60)],
-  };
+  } as Partial<UserData>;
   assert.equal(
     resolveHeartRateProfile(userData, shift(D, -3)).hasPersonalZones,
     false
@@ -269,10 +292,10 @@ test('profile is resolved AS OF the date (no future data leaks back)', () => {
       {
         age: 30,
         heartRateEntries: [
-          resting(-3, 50),
-          resting(-2, 50),
-          resting(-1, 50),
-          resting(1, 90),
+          resting(-3, 50) as HeartRateEntry,
+          resting(-2, 50) as HeartRateEntry,
+          resting(-1, 50) as HeartRateEntry,
+          resting(1, 90) as HeartRateEntry,
         ],
       },
       shift(D, -1)
@@ -282,15 +305,21 @@ test('profile is resolved AS OF the date (no future data leaks back)', () => {
 });
 
 test('max HR: custom wins; observed only raises and ignores spikes', () => {
-  const session = (offset, maxHeartRate) => ({
+  const session = (offset: number, maxHeartRate: number) => ({
     date: shift(D, offset),
     maxHeartRate,
   });
   const observed = resolveHeartRateProfile(
     {
       age: 30,
-      cardioSessions: [session(-3, 195), session(-2, 196)],
-      trainingSessions: [session(-1, 197), session(-1, 230)],
+      cardioSessions: [
+        session(-3, 195) as CardioSession,
+        session(-2, 196) as CardioSession,
+      ],
+      trainingSessions: [
+        session(-1, 197) as TrainingSession,
+        session(-1, 230) as TrainingSession,
+      ],
     },
     D
   );
@@ -302,7 +331,11 @@ test('max HR: custom wins; observed only raises and ignores spikes', () => {
   const lowerObserved = resolveHeartRateProfile(
     {
       age: 30,
-      cardioSessions: [session(-3, 170), session(-2, 172), session(-1, 175)],
+      cardioSessions: [
+        session(-3, 170) as CardioSession,
+        session(-2, 172) as CardioSession,
+        session(-1, 175) as CardioSession,
+      ],
     },
     D
   );
@@ -310,7 +343,13 @@ test('max HR: custom wins; observed only raises and ignores spikes', () => {
   assert.equal(lowerObserved.maxHrSource, 'predicted');
 
   const tooFew = resolveHeartRateProfile(
-    { age: 30, cardioSessions: [session(-1, 199), session(-2, 199)] },
+    {
+      age: 30,
+      cardioSessions: [
+        session(-1, 199) as CardioSession,
+        session(-2, 199) as CardioSession,
+      ],
+    },
     D
   );
   assert.equal(tooFew.observedMaxHr, null);
@@ -319,7 +358,11 @@ test('max HR: custom wins; observed only raises and ignores spikes', () => {
     {
       age: 30,
       maxHeartRateCustom: 200,
-      cardioSessions: [session(-3, 195), session(-2, 196), session(-1, 197)],
+      cardioSessions: [
+        session(-3, 195) as CardioSession,
+        session(-2, 196) as CardioSession,
+        session(-1, 197) as CardioSession,
+      ],
     },
     D
   );
@@ -333,7 +376,7 @@ test('VO2 max: custom wins; device reading valid for 180 days', () => {
   const userData = {
     age: 30,
     heartRateEntries: [{ date: shift(D, -10), vo2Max: 48 }],
-  };
+  } as Partial<UserData>;
   assert.equal(resolveHeartRateProfile(userData, D).vo2Max, 48);
   assert.equal(resolveHeartRateProfile(userData, D).vo2MaxSource, 'device');
   assert.equal(resolveHeartRateProfile(userData, shift(D, -11)).vo2Max, null);
@@ -349,7 +392,7 @@ test('profile memoizes per data references', () => {
   const userData = {
     age: 30,
     heartRateEntries: [resting(-2, 60), resting(-1, 60), resting(0, 60)],
-  };
+  } as Partial<UserData>;
   assert.equal(
     resolveHeartRateProfile(userData, D),
     resolveHeartRateProfile(userData, D)
@@ -357,7 +400,10 @@ test('profile memoizes per data references', () => {
   assert.notEqual(
     resolveHeartRateProfile(userData, D),
     resolveHeartRateProfile(
-      { ...userData, heartRateEntries: [...userData.heartRateEntries] },
+      {
+        ...userData,
+        heartRateEntries: [...userData.heartRateEntries!],
+      },
       D
     )
   );
@@ -371,7 +417,11 @@ test('zones: Karvonen with personal zones, %max otherwise', () => {
   const personal = resolveHeartRateProfile(
     {
       age: 30,
-      heartRateEntries: [resting(-2, 60), resting(-1, 60), resting(0, 60)],
+      heartRateEntries: [
+        resting(-2, 60) as HeartRateEntry,
+        resting(-1, 60) as HeartRateEntry,
+        resting(0, 60) as HeartRateEntry,
+      ],
     },
     D
   );
@@ -489,7 +539,7 @@ test('time-weighted session HR: sparse samples fall back to a plain mean', () =>
 });
 
 test('source selection: preferred, then most samples, then device type', () => {
-  const sample = (sourceId, deviceType) => ({
+  const sample = (sourceId: string, deviceType: string) => ({
     sourceId,
     deviceType,
     value: 120,
@@ -550,7 +600,7 @@ test('resting HR trend: least-squares over one family, >= 7 readings', () => {
 // BLE 0x2A37
 // ---------------------------------------------------------------------------
 
-const view = (bytes) => new DataView(Uint8Array.from(bytes).buffer);
+const view = (bytes: number[]) => new DataView(Uint8Array.from(bytes).buffer);
 
 test('parseHeartRateMeasurement: uint8, uint16, contact, energy, RR', () => {
   assert.deepEqual(parseHeartRateMeasurement(view([0x00, 72])), {
@@ -611,13 +661,13 @@ test('EPOC uses personal zones as of the session date', () => {
     intensity: 'vigorous',
   };
   const cardioType = { label: 'Running' };
-  const epoc = (userData, s = session) =>
+  const epoc = (userData: unknown, s: object = session) =>
     resolveCardioSessionEpoc({
       session: s,
       exerciseCalories: 500,
       cardioType,
       userData,
-    });
+    } as Parameters<typeof resolveCardioSessionEpoc>[0]);
 
   // Legacy: 120 / 190 = 0.63 -> light
   const legacy = epoc({ age: 30, epocCarryoverHours: 6 });
@@ -641,7 +691,13 @@ test('EPOC uses personal zones as of the session date', () => {
 });
 
 test('cardio HR uses the Keytel VO2 max variant when VO2 max is known', () => {
-  const kcalPerMin = (gender, weight, age, hr, vo2) =>
+  const kcalPerMin = (
+    gender: string,
+    weight: number,
+    age: number,
+    hr: number,
+    vo2: number
+  ) =>
     gender === 'female'
       ? (-59.3954 + 0.45 * hr + 0.38 * vo2 + 0.103 * weight + 0.274 * age) /
         4.184
@@ -676,13 +732,13 @@ test('cardio HR uses the Keytel VO2 max variant when VO2 max is known', () => {
     type: 'running',
     effortType: 'heartRate',
     averageHeartRate: 150,
-  };
+  } as SessionDraft<CardioSession>;
   // Net of BMR: 10 x 80 + 6.25 x 180 - 5 x 30 + 5 = 1,780 kcal/day
   const restingKcal = 1780 / 1440;
   const withVo2 = {
     ...personalUser,
     heartRateEntries: [{ date: shift(D, -3), vo2Max: 48 }],
-  };
+  } as Partial<UserData>;
   assert.equal(
     calculateCardioCalories(session, withVo2, {}),
     Math.round((kcalPerMin('male', 80, 30, 150, 48) - restingKcal) * 45)
@@ -749,7 +805,7 @@ test('snapshot heart-rate fields are flat and null when unknown', () => {
           maxHr: 165,
           vo2Max: 47,
         },
-      ],
+      ] as HeartRateEntry[],
       D
     ),
     {

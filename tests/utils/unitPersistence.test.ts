@@ -13,6 +13,7 @@ import {
 } from '../../src/utils/data/fullExport.ts';
 import { DEFAULT_UNIT_PREFERENCES } from '../../src/constants/units/units.ts';
 import { withWindowStorage } from '../helpers/capacitorShims.ts';
+import type { UnitPreferences } from '../../src/types/userData.ts';
 
 const PROFILE_KEY = 'energyMapData_profile';
 
@@ -22,9 +23,9 @@ const CHOSEN = {
   distance: 'mi',
   foodWeight: 'oz',
   energy: 'kJ',
-};
+} as UnitPreferences;
 
-let originalConsoleWarn;
+let originalConsoleWarn: typeof console.warn;
 test.beforeEach(() => {
   originalConsoleWarn = console.warn;
   console.warn = () => {};
@@ -33,7 +34,7 @@ test.afterEach(() => {
   console.warn = originalConsoleWarn;
 });
 
-const loadProfile = async (profile) => {
+const loadProfile = async (profile: object) => {
   await Preferences.set({ key: PROFILE_KEY, value: JSON.stringify(profile) });
   return loadEnergyMapData();
 };

@@ -22,39 +22,53 @@ import {
   isValidDaySnapshot,
   summarizeMonthSnapshots,
 } from '../../src/utils/calculations/dayLedgerPresentation.ts';
+import type { DateKey, DeficitKcal } from '../../src/types/primitives.ts';
+import type { DatedEntry } from '../../src/utils/measurements/weight.ts';
+import type {
+  BodyFatEntry,
+  WeightEntry,
+} from '../../src/types/measurements.ts';
+import type { DayLedgerDetailInput } from '../../src/utils/calculations/dayLedgerPresentation.ts';
+import type { DailySnapshot } from '../../src/types/snapshots.ts';
+import type { UnitFormatter } from '../../src/utils/units/unitFormatter.ts';
+import type { Loose } from '../../src/tests/types.ts';
 
-const makeSnapshot = (overrides = {}) => ({
-  date: '2026-03-10',
-  goalAtSnapshot: 'cutting',
-  tdee: 2540,
-  baselineTdee: 2600,
-  intake: 2000,
-  deficit: 540,
-  bmr: 1650,
-  stepCalories: 150,
-  trainingBurn: 300,
-  cardioBurn: 100,
-  stepCount: 8000,
-  isTrainingDay: true,
-  tef: 100,
-  tefMode: 'dynamic',
-  epoc: 60,
-  epocTraining: 40,
-  epocCardio: 20,
-  epocFromTodaySessions: 60,
-  epocCarryInCalories: 25,
-  adaptiveThermogenesisCorrection: -120,
-  adaptiveThermogenesisMode: 'smart',
-  createdAt: 1000,
-  updatedAt: 2000,
-  ...overrides,
-});
+const makeSnapshot = (overrides: Loose<DailySnapshot> = {}) =>
+  ({
+    date: '2026-03-10',
+    goalAtSnapshot: 'cutting',
+    tdee: 2540,
+    baselineTdee: 2600,
+    intake: 2000,
+    deficit: 540,
+    bmr: 1650,
+    stepCalories: 150,
+    trainingBurn: 300,
+    cardioBurn: 100,
+    stepCount: 8000,
+    isTrainingDay: true,
+    tef: 100,
+    tefMode: 'dynamic',
+    epoc: 60,
+    epocTraining: 40,
+    epocCardio: 20,
+    epocFromTodaySessions: 60,
+    epocCarryInCalories: 25,
+    adaptiveThermogenesisCorrection: -120,
+    adaptiveThermogenesisMode: 'smart',
+    createdAt: 1000,
+    updatedAt: 2000,
+    ...overrides,
+  }) as DailySnapshot;
 
 test('isValidDaySnapshot accepts only well-formed records', () => {
   assert.equal(isValidDaySnapshot(makeSnapshot()), true);
   assert.equal(isValidDaySnapshot(null), false);
   assert.equal(isValidDaySnapshot(undefined), false);
-  assert.equal(isValidDaySnapshot('nope'), false);
+  assert.equal(
+    isValidDaySnapshot('nope' as Parameters<typeof isValidDaySnapshot>[0]),
+    false
+  );
   assert.equal(
     isValidDaySnapshot({ ...makeSnapshot(), date: 'not-a-date' }),
     false
@@ -136,7 +150,7 @@ test('summarizeMonthSnapshots aggregates tracked days only', () => {
   };
 
   const summary = summarizeMonthSnapshots(
-    snapshots,
+    snapshots as unknown as Parameters<typeof summarizeMonthSnapshots>[0],
     2026,
     2, // March (0-indexed)
     '2026-03-15'
@@ -191,7 +205,12 @@ test('summarizeMonthSnapshots excludes intake: 0 snapshots from intake/balance/k
     },
   };
 
-  const mixed = summarizeMonthSnapshots(snapshots, 2026, 2, '2026-03-15');
+  const mixed = summarizeMonthSnapshots(
+    snapshots as unknown as Parameters<typeof summarizeMonthSnapshots>[0],
+    2026,
+    2,
+    '2026-03-15'
+  );
   assert.equal(mixed.daysTracked, 3);
   assert.equal(mixed.foodLoggedDays, 2);
   assert.equal(mixed.avgTdee, Math.round((2000 + 2400 + 2200) / 3));
@@ -207,12 +226,12 @@ test('summarizeMonthSnapshots excludes intake: 0 snapshots from intake/balance/k
 
   const unloggedOnly = summarizeMonthSnapshots(
     {
-      '2026-03-02': snapshots['2026-03-02'],
+      '2026-03-02': snapshots['2026-03-02'] as Partial<DailySnapshot>,
       '2026-03-04': {
-        date: '2026-03-04',
+        date: '2026-03-04' as DateKey,
         tdee: 2600,
         intake: 0,
-        deficit: 2600,
+        deficit: 2600 as DeficitKcal,
         stepCount: 12000,
       },
     },
@@ -245,27 +264,57 @@ test('getAdjacentTrackedDates skips malformed and gap days', () => {
     '2026-03-10': makeSnapshot({ date: '2026-03-10' }),
   };
 
-  assert.deepEqual(getAdjacentTrackedDates(snapshots, '2026-03-05'), {
-    prev: '2026-03-01',
-    next: '2026-03-10',
-  });
+  assert.deepEqual(
+    getAdjacentTrackedDates(
+      snapshots as unknown as Parameters<typeof getAdjacentTrackedDates>[0],
+      '2026-03-05'
+    ),
+    {
+      prev: '2026-03-01',
+      next: '2026-03-10',
+    }
+  );
   // Gap day brackets to nearest tracked neighbours.
-  assert.deepEqual(getAdjacentTrackedDates(snapshots, '2026-03-07'), {
-    prev: '2026-03-05',
-    next: '2026-03-10',
-  });
-  assert.deepEqual(getAdjacentTrackedDates(snapshots, '2026-03-01'), {
-    prev: null,
-    next: '2026-03-05',
-  });
-  assert.deepEqual(getAdjacentTrackedDates(snapshots, '2026-03-10'), {
-    prev: '2026-03-05',
-    next: null,
-  });
-  assert.deepEqual(getAdjacentTrackedDates(snapshots, 'garbage'), {
-    prev: null,
-    next: null,
-  });
+  assert.deepEqual(
+    getAdjacentTrackedDates(
+      snapshots as unknown as Parameters<typeof getAdjacentTrackedDates>[0],
+      '2026-03-07'
+    ),
+    {
+      prev: '2026-03-05',
+      next: '2026-03-10',
+    }
+  );
+  assert.deepEqual(
+    getAdjacentTrackedDates(
+      snapshots as unknown as Parameters<typeof getAdjacentTrackedDates>[0],
+      '2026-03-01'
+    ),
+    {
+      prev: null,
+      next: '2026-03-05',
+    }
+  );
+  assert.deepEqual(
+    getAdjacentTrackedDates(
+      snapshots as unknown as Parameters<typeof getAdjacentTrackedDates>[0],
+      '2026-03-10'
+    ),
+    {
+      prev: '2026-03-05',
+      next: null,
+    }
+  );
+  assert.deepEqual(
+    getAdjacentTrackedDates(
+      snapshots as unknown as Parameters<typeof getAdjacentTrackedDates>[0],
+      'garbage'
+    ),
+    {
+      prev: null,
+      next: null,
+    }
+  );
   assert.deepEqual(getAdjacentTrackedDates({}, '2026-03-01'), {
     prev: null,
     next: null,
@@ -296,7 +345,7 @@ test('buildDaySnapshotPreview builds a consistent compact model', () => {
 });
 
 test('buildDaySnapshotPreview classifies balance within epsilon', () => {
-  const kindOf = (deficit) =>
+  const kindOf = (deficit: number) =>
     buildDaySnapshotPreview(makeSnapshot({ deficit }))!.balanceKind;
 
   assert.equal(kindOf(50), 'maintenance');
@@ -308,7 +357,10 @@ test('buildDaySnapshotPreview classifies balance within epsilon', () => {
 
 test('buildDaySnapshotPreview returns null for unavailable days', () => {
   assert.equal(buildDaySnapshotPreview(null), null);
-  assert.equal(buildDaySnapshotPreview({ date: '2026-03-10' }), null);
+  assert.equal(
+    buildDaySnapshotPreview({ date: '2026-03-10' as DateKey }),
+    null
+  );
   assert.equal(
     buildDaySnapshotPreview(makeSnapshot({ tdee: Number.POSITIVE_INFINITY })),
     null
@@ -352,7 +404,14 @@ test('getMeasurementForDate resolves tracker entries per exact date', () => {
     ),
     null
   );
-  assert.equal(getMeasurementForDate('nope', '2026-03-10', 'weight'), null);
+  assert.equal(
+    getMeasurementForDate(
+      'nope' as unknown as DatedEntry<'weight'>[],
+      '2026-03-10',
+      'weight'
+    ),
+    null
+  );
   assert.equal(
     getMeasurementForDate(weightEntries, 'bad-date', 'weight'),
     null
@@ -412,13 +471,21 @@ test('summarizeMonthSnapshots averages month-scoped measurements', () => {
     { date: '2026-04-02', weight: 99 },
     // Garbage value -> ignored.
     { date: '2026-03-15', weight: Number.NaN },
-  ];
-  const bodyFatEntries = [{ date: '2026-03-11', bodyFat: 17.5 }];
+  ] as WeightEntry[];
+  const bodyFatEntries = [
+    { date: '2026-03-11', bodyFat: 17.5 },
+  ] as BodyFatEntry[];
 
-  const summary = summarizeMonthSnapshots(snapshots, 2026, 2, '2026-03-31', {
-    weightEntries,
-    bodyFatEntries,
-  });
+  const summary = summarizeMonthSnapshots(
+    snapshots as unknown as Parameters<typeof summarizeMonthSnapshots>[0],
+    2026,
+    2,
+    '2026-03-31',
+    {
+      weightEntries,
+      bodyFatEntries,
+    }
+  );
 
   assert.equal(summary.daysTracked, 2);
   assert.equal(summary.avgSteps, Math.round((8000 + 4000) / 2));
@@ -440,8 +507,8 @@ test('summarizeMonthSnapshots keeps measurement fields null without input', () =
 
   // Non-array and garbage entry inputs degrade to null, never throw.
   const degraded = summarizeMonthSnapshots({}, 2026, 2, '2026-03-31', {
-    weightEntries: 'nope',
-    bodyFatEntries: [{ date: 'bad-date', bodyFat: 20 }],
+    weightEntries: 'nope' as unknown as WeightEntry[],
+    bodyFatEntries: [{ date: 'bad-date', bodyFat: 20 }] as BodyFatEntry[],
   });
   assert.equal(degraded.avgWeightKg, null);
   assert.equal(degraded.avgBodyFatPercent, null);
@@ -569,7 +636,9 @@ const detailInput = (overrides = {}) => ({
   ...overrides,
 });
 test('buildDayLedgerDetailModel assembles sessions, meals and measurements', () => {
-  const model = buildDayLedgerDetailModel(detailInput());
+  const model = buildDayLedgerDetailModel(
+    detailInput() as unknown as DayLedgerDetailInput
+  );
 
   assert.ok(model);
   assert.equal(model.date, '2026-03-10');
@@ -622,7 +691,7 @@ test('buildDayLedgerDetailModel assembles sessions, meals and measurements', () 
 });
 
 test('buildDayLedgerDetailModel HR effort copy matches HomeScreen (no "0 bpm")', () => {
-  const hrSession = (averageHeartRate) => ({
+  const hrSession = (averageHeartRate: unknown) => ({
     id: `hr-${String(averageHeartRate)}`,
     date: '2026-03-10',
     type: 'running',
@@ -632,12 +701,12 @@ test('buildDayLedgerDetailModel HR effort copy matches HomeScreen (no "0 bpm")',
     averageHeartRate,
     startTime: '18:00',
   });
-  const effortFor = (averageHeartRate) =>
+  const effortFor = (averageHeartRate: unknown) =>
     buildDayLedgerDetailModel(
       detailInput({
         cardioSessions: [hrSession(averageHeartRate)],
         trainingSessions: [],
-      })
+      }) as unknown as DayLedgerDetailInput
     )!.sessions[0].effortDisplay;
 
   assert.equal(effortFor(152), '152 bpm');
@@ -649,23 +718,30 @@ test('buildDayLedgerDetailModel HR effort copy matches HomeScreen (no "0 bpm")',
 
 test('buildDayLedgerDetailModel rejects a stale dateKey and malformed snapshots', () => {
   assert.equal(
-    buildDayLedgerDetailModel(detailInput({ dateKey: '2026-03-09' })),
-    null
-  );
-  assert.equal(
-    buildDayLedgerDetailModel(detailInput({ snapshot: null })),
+    buildDayLedgerDetailModel(
+      detailInput({ dateKey: '2026-03-09' }) as unknown as DayLedgerDetailInput
+    ),
     null
   );
   assert.equal(
     buildDayLedgerDetailModel(
-      detailInput({ snapshot: { date: '2026-03-10' } })
+      detailInput({ snapshot: null }) as unknown as DayLedgerDetailInput
+    ),
+    null
+  );
+  assert.equal(
+    buildDayLedgerDetailModel(
+      detailInput({
+        snapshot: { date: '2026-03-10' },
+      }) as unknown as DayLedgerDetailInput
     ),
     null
   );
   // No food logged that day -> honest empty state
   assert.equal(
-    buildDayLedgerDetailModel(detailInput({ nutritionData: {} }))!.nutrition
-      .hasEntries,
+    buildDayLedgerDetailModel(
+      detailInput({ nutritionData: {} }) as unknown as DayLedgerDetailInput
+    )!.nutrition.hasEntries,
     false
   );
 });
@@ -707,7 +783,7 @@ test('buildDayLedgerDetailModel honors BF-off, NEAT override and phase context',
         logIdsByPhaseId: { p1: ['p1:2026-03-10'] },
         logIdByPhaseDate: { p1: { '2026-03-10': 'p1:2026-03-10' } },
       },
-    })
+    }) as unknown as DayLedgerDetailInput
   );
 
   assert.equal(model!.measurements.bodyFat.value, null);
@@ -723,7 +799,11 @@ test('buildDayLedgerDetailModel honors BF-off, NEAT override and phase context',
 
 // Card fixtures: "today" is 2026-03-20, so the 14-day window is 03-06..03-19.
 const TODAY = '2026-03-20';
-const logged = (date, deficit, overrides = {}) =>
+const logged = (
+  date: string,
+  deficit: number,
+  overrides: Loose<DailySnapshot> = {}
+) =>
   makeSnapshot({
     date,
     deficit,
@@ -742,7 +822,10 @@ test('isDayOnTarget: inclusive band, unknown deviation is never on target', () =
   assert.equal(isDayOnTarget(undefined, 100), false);
 });
 
-const judge = (intake, overrides = {}) =>
+const judge = (
+  intake: unknown,
+  overrides: { targetCalories?: unknown; tolerance?: number } = {}
+) =>
   judgeIntakeAgainstTarget({
     intake,
     targetCalories: 2500,
@@ -812,13 +895,16 @@ test('judgeIntakeAgainstTarget: an unusable target gives neither', () => {
 
 // A cut day saved with a 2,200 target (TDEE 2,500, 300 deficit).
 const savedDay = { tdee: 2500, goalTarget: 300, goalAtSnapshot: 'cutting' };
-const dayTarget = (dateKey, snapshot) =>
+const dayTarget = (
+  dateKey: string,
+  snapshot: Loose<DailySnapshot> | undefined
+) =>
   resolveDayCalorieTarget({
     dateKey,
     todayKey: '2026-03-20',
     snapshot,
     liveTargetCalories: 3000,
-  });
+  } as Parameters<typeof resolveDayCalorieTarget>[0]);
 
 test('resolveDayCalorieTarget: a finished day uses its saved target', () => {
   assert.deepEqual(dayTarget('2026-03-19', savedDay), {
@@ -846,14 +932,18 @@ test('resolveDayCalorieTarget: today, the future and unsaved days stay live', ()
   assert.deepEqual(dayTarget('2026-03-19', { ...savedDay, tdee: 0 }), live);
 });
 
-const progressFor = (dateKey, intake, snapshot = savedDay) =>
+const progressFor = (
+  dateKey: string,
+  intake: number,
+  snapshot: Loose<DailySnapshot> | null = savedDay
+) =>
   getDayIntakeProgress({
     dateKey,
     todayKey: '2026-03-20',
     intake,
     snapshot,
     liveTargetCalories: 3000,
-  });
+  } as Parameters<typeof getDayIntakeProgress>[0]);
 
 test('getDayIntakeProgress: fills against the day’s own target', () => {
   assert.equal(progressFor('2026-03-19', 1100), 50); // saved 2,200
@@ -870,7 +960,7 @@ test('getDayIntakeProgress: no rim without something honest to show', () => {
   assert.equal(progressFor('2026-03-19', 2000, null), null); // no saved target
 });
 
-const remainingFor = (intake, units) =>
+const remainingFor = (intake: number, units?: UnitFormatter) =>
   describeIntakeRemaining({ intake, range: { low: 2400, high: 2600 } }, units);
 
 test('formatIntakeRange: both ends in the energy unit', () => {
@@ -1032,22 +1122,22 @@ test('buildDayLedgerCardSummary: deviation, on-target count and 7d/14d averages'
 });
 
 test("buildDayLedgerCardSummary: a legacy snapshot is judged against its goal's nominal delta", () => {
-  const legacy = logged('2026-03-19', 320);
+  const legacy: Loose<DailySnapshot> = logged('2026-03-19', 320);
   delete legacy.goalTarget;
   const summary = buildDayLedgerCardSummary({
     snapshots: { '2026-03-19': legacy },
     todayKey: TODAY,
-  });
+  } as Parameters<typeof buildDayLedgerCardSummary>[0]);
   assert.equal(summary.yesterday!.target, 300);
   assert.equal(summary.yesterday!.onTarget, true);
 
-  const noGoal = logged('2026-03-19', 320);
+  const noGoal: Loose<DailySnapshot> = logged('2026-03-19', 320);
   delete noGoal.goalTarget;
   delete noGoal.goalAtSnapshot;
   const unjudged = buildDayLedgerCardSummary({
     snapshots: { '2026-03-19': noGoal },
     todayKey: TODAY,
-  });
+  } as Parameters<typeof buildDayLedgerCardSummary>[0]);
   assert.equal(unjudged.yesterday!.target, null);
   assert.equal(unjudged.judgedDays, 0);
   assert.equal(unjudged.onTargetDays, 0);
@@ -1095,7 +1185,7 @@ test('buildDayLedgerCardSummary: streak = consecutive on-target days under the c
   assert.equal(switched.streak, 2);
 
   // A missed (unlogged) day also ends it.
-  const gap = { ...snapshots };
+  const gap: Partial<typeof snapshots> = { ...snapshots };
   delete gap['2026-03-18'];
   assert.equal(
     buildDayLedgerCardSummary({
@@ -1154,13 +1244,20 @@ test('buildDayLedgerCardSummary: balance counts and balance-kind streak over fin
 
 test("buildDaySnapshotPreview: exposes the day's target and its deviation", () => {
   const preview = buildDaySnapshotPreview(
-    makeSnapshot({ deficit: 340, goalTarget: 300, goalAtSnapshot: 'cutting' })
+    makeSnapshot({
+      deficit: 340,
+      goalTarget: 300,
+      goalAtSnapshot: 'cutting',
+    })
   );
   assert.equal(preview!.goalTarget, 300);
   assert.equal(preview!.targetDeviation, 40);
 
   const unknown = buildDaySnapshotPreview(
-    makeSnapshot({ goalAtSnapshot: undefined, goalTarget: undefined })
+    makeSnapshot({
+      goalAtSnapshot: undefined,
+      goalTarget: undefined,
+    })
   );
   assert.equal(unknown!.goalTarget, null);
   assert.equal(unknown!.targetDeviation, null);
@@ -1201,7 +1298,11 @@ test('buildDaySnapshotPreview: a day with nothing eaten keeps TDEE and burn bars
 });
 
 test('summarizeMonthSnapshots counts finished, logged days that hit their own target', () => {
-  const day = (date, deficit, overrides = {}) => ({
+  const day = (
+    date: string,
+    deficit: number,
+    overrides: Loose<DailySnapshot> = {}
+  ) => ({
     date,
     tdee: 2500,
     intake: 2500 - deficit,
@@ -1225,15 +1326,27 @@ test('summarizeMonthSnapshots counts finished, logged days that hit their own ta
     '2026-03-06': day('2026-03-06', 300),
   };
 
-  const summary = summarizeMonthSnapshots(snapshots, 2026, 2, '2026-03-06', {
-    tolerance: 100,
-  });
+  const summary = summarizeMonthSnapshots(
+    snapshots as unknown as Parameters<typeof summarizeMonthSnapshots>[0],
+    2026,
+    2,
+    '2026-03-06',
+    {
+      tolerance: 100,
+    }
+  );
   assert.equal(summary.judgedDays, 4);
   assert.equal(summary.onTargetDays, 3);
 
-  const strict = summarizeMonthSnapshots(snapshots, 2026, 2, '2026-03-06', {
-    tolerance: 50,
-  });
+  const strict = summarizeMonthSnapshots(
+    snapshots as unknown as Parameters<typeof summarizeMonthSnapshots>[0],
+    2026,
+    2,
+    '2026-03-06',
+    {
+      tolerance: 50,
+    }
+  );
   assert.equal(strict.onTargetDays, 2); // the +80 day drops out
 });
 

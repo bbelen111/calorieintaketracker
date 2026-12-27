@@ -10,6 +10,8 @@ import {
   saveEnergyMapData,
 } from '../../src/utils/data/storage.ts';
 import { withWindowStorage } from '../helpers/capacitorShims.ts';
+import type { UserData } from '../../src/types/userData.ts';
+import type { WeightEntry } from '../../src/types/measurements.ts';
 
 /**
  * These cover the incremental-persistence contract introduced to remove the
@@ -152,15 +154,15 @@ test('saveEnergyMapData never JSON-stringifies whole history fields', async () =
       nutritionData: {
         '2026-03-20': { breakfast: [{ id: 'x', calories: 100 }] },
       },
-    };
+    } as unknown as UserData;
 
     const originalStringify = JSON.stringify;
     const originalWarn = console.warn;
-    const stringified = [];
+    const stringified: unknown[] = [];
     console.warn = () => {};
     JSON.stringify = (value, ...rest) => {
       stringified.push(value);
-      return originalStringify(value, ...rest);
+      return originalStringify(value, ...(rest as []));
     };
 
     try {
@@ -185,7 +187,7 @@ test('primePersistenceBaseline tracks one shard per document, not per entry', ()
       '2026-01-02': { lunch: [{ id: 'c' }] },
     },
     weightEntries: [{ date: '2026-01-01', weight: 80 }],
-  };
+  } as unknown as UserData;
 
   primePersistenceBaseline(userData);
   const footprint = getPersistenceFootprint();
@@ -200,7 +202,7 @@ test('primePersistenceBaseline tracks one shard per document, not per entry', ()
 test('resetPersistenceTracking clears every baseline', () => {
   primePersistenceBaseline({
     ...getDefaultEnergyMapData(),
-    weightEntries: [{ date: '2026-01-01', weight: 80 }],
+    weightEntries: [{ date: '2026-01-01', weight: 80 }] as WeightEntry[],
   });
   assert.ok(getPersistenceFootprint().totalTrackedShards > 0);
 

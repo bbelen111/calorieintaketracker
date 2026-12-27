@@ -17,10 +17,15 @@ import {
   resolveWorkoutCounts,
   resolveWorkoutTiming,
 } from '../../src/utils/sessions/workoutImport.ts';
+import type { TelemetrySample, TimeWindow } from '../../src/types/sessions.ts';
+
+type QuantitySamples = Parameters<
+  typeof resolveWorkoutCounts
+>[1]['stepSamples'];
 
 const START = new Date(2026, 2, 10, 18, 18, 42).getTime();
-const at = (seconds) => START + seconds * 1000;
-const iso = (seconds) => new Date(at(seconds)).toISOString();
+const at = (seconds: number) => START + seconds * 1000;
+const iso = (seconds: number) => new Date(at(seconds)).toISOString();
 
 const WORKOUT = {
   id: 'w1',
@@ -54,17 +59,22 @@ const importOf = ({
   heartRate = null,
   counts = {},
   native = {},
+}: {
+  workout?: object;
+  heartRate?: object | null;
+  counts?: object;
+  native?: object;
 } = {}) => {
   const merged = { ...WORKOUT, ...workout };
   return buildWorkoutImport({
     workout: merged,
     native: { ...NO_DETAILS, ...native },
-    timing: resolveWorkoutTiming(merged, native.pauses),
+    timing: resolveWorkoutTiming(merged, (native as typeof NO_DETAILS).pauses),
     heartRate,
     counts,
     platform: 'healthConnect',
     nowMs: 5,
-  });
+  } as Parameters<typeof buildWorkoutImport>[0]);
 };
 
 test('every workout mapping targets a real cardio type', () => {
@@ -73,7 +83,7 @@ test('every workout mapping targets a real cardio type', () => {
     ...INDOOR_WORKOUT_CARDIO_TYPE,
   }).forEach((key) => assert.ok(cardioTypes[key], key));
 
-  const map = (type, isIndoor) =>
+  const map = (type: string, isIndoor?: boolean) =>
     mapWorkoutTypeToCardioType(type, cardioTypes, isIndoor);
   assert.equal(map('running'), 'road_run');
   assert.equal(map('running', true), 'treadmill_run');
@@ -84,7 +94,7 @@ test('every workout mapping targets a real cardio type', () => {
 });
 
 test('timing: known pauses, HealthKit active time, or the whole window', () => {
-  const timing = (workout, pauses) => {
+  const timing = (workout?: Partial<typeof WORKOUT>, pauses?: TimeWindow[]) => {
     const { activeDurationSeconds, pausedSeconds } = resolveWorkoutTiming(
       { ...WORKOUT, ...workout },
       pauses
@@ -107,14 +117,21 @@ test('timing: known pauses, HealthKit active time, or the whole window', () => {
 });
 
 test('steps come from the source behind the daily total, prorated', () => {
-  const sample = (sourceId, from, to, value) => ({
+  const sample = (
+    sourceId: string,
+    from: number,
+    to: number,
+    value: number
+  ) => ({
     sourceId,
     startDate: iso(from),
     endDate: iso(to),
     value,
   });
-  const counts = (stepSamples, floorSamples = null) =>
-    resolveWorkoutCounts(WORKOUT, { stepSamples, floorSamples });
+  const counts = (
+    stepSamples: QuantitySamples,
+    floorSamples: QuantitySamples = null
+  ) => resolveWorkoutCounts(WORKOUT, { stepSamples, floorSamples });
 
   assert.deepEqual(
     counts([
@@ -190,7 +207,7 @@ test('an import fills the draft and saves with exact seconds', () => {
 });
 
 test('native details fill the gaps without inventing any', () => {
-  const everyTenSeconds = (value) =>
+  const everyTenSeconds = (value: number): TelemetrySample[] =>
     Array.from({ length: 181 }, (_, index) => [at(index * 10), value]);
   const { metrics, details, notes } = importOf({
     workout: { distanceMeters: null },
@@ -213,7 +230,7 @@ test('native details fill the gaps without inventing any', () => {
         [900, 1.02, 80],
         [1200, 1.03, null],
       ].map(([seconds, lat, altitude]) => ({
-        timeMs: at(seconds),
+        timeMs: at(seconds!),
         lat,
         lng: 2,
         altitude,
@@ -246,12 +263,12 @@ test('a second import leaves nothing of the first behind', () => {
       heartRate: { summary: { average: 151, max: 172 }, samples: [] },
       counts: { recordedSteps: 4000 },
     }),
-    options
+    options as Parameters<typeof applyWorkoutImport>[2]
   );
   const second = applyWorkoutImport(
     first,
     importOf({ workout: { id: 'w2', distanceMeters: null } }),
-    options
+    options as Parameters<typeof applyWorkoutImport>[2]
   );
   assert.equal(second.effortType, 'intensity');
   assert.equal('averageHeartRate' in second, false);
@@ -265,7 +282,7 @@ test('a second import leaves nothing of the first behind', () => {
       heartRateSource: 'manual',
     },
     importOf(),
-    options
+    options as Parameters<typeof applyWorkoutImport>[2]
   );
   assert.equal(typed.averageHeartRate, 130);
 });

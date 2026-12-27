@@ -6,10 +6,13 @@ import {
   repairDayEntryIds,
   resolveEntryId,
 } from '../../src/utils/food/entryIds.ts';
+import type { DayMeals, FoodEntry } from '../../src/types/food.ts';
+import type { EntityId } from '../../src/types/primitives.ts';
 
-const entry = (id, name = `entry ${id}`) => ({ id, name });
+const entry = (id: EntityId | undefined, name = `entry ${id}`) =>
+  ({ id, name }) as FoodEntry;
 
-const idsOf = (meals) =>
+const idsOf = (meals: DayMeals) =>
   Object.values(meals)
     .flat()
     .map((item) => item.id);
@@ -17,8 +20,8 @@ const idsOf = (meals) =>
 test('collectDayEntryIds reads every meal and ignores missing ids', () => {
   const ids = collectDayEntryIds({
     breakfast: [entry(1), entry(undefined)],
-    lunch: [entry('a'), null],
-    dinner: 'not a list',
+    lunch: [entry('a'), null as unknown as FoodEntry],
+    dinner: 'not a list' as unknown as FoodEntry[],
   });
 
   assert.deepEqual([...ids], [1, 'a']);

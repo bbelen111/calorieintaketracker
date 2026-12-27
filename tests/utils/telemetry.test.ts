@@ -6,18 +6,26 @@ import {
   buildTelemetry,
   getActiveSegments,
 } from '../../src/utils/sessions/telemetry.ts';
+import type { TelemetrySample, TimeWindow } from '../../src/types/sessions.ts';
 
-const at = (seconds) => 1_000_000 + seconds * 1000;
-const windowOf = (seconds) => ({ startMs: at(0), endMs: at(seconds) });
-const everySecond = (from, to, value) =>
+const at = (seconds: number) => 1_000_000 + seconds * 1000;
+const windowOf = (seconds: number) => ({ startMs: at(0), endMs: at(seconds) });
+const everySecond = (
+  from: number,
+  to: number,
+  value: number | ((second: number) => number)
+): TelemetrySample[] =>
   Array.from({ length: to - from + 1 }, (_, index) => [
     at(from + index),
     typeof value === 'function' ? value(from + index) : value,
   ]);
 
 test('active segments are the stretches between pauses', () => {
-  const pause = (from, to) => ({ startMs: at(from), endMs: at(to) });
-  const segments = (pauses) =>
+  const pause = (from: number, to: number) => ({
+    startMs: at(from),
+    endMs: at(to),
+  });
+  const segments = (pauses: TimeWindow[]) =>
     getActiveSegments(windowOf(100), pauses).map(({ startMs, endMs }) => [
       (startMs - at(0)) / 1000,
       (endMs - at(0)) / 1000,
@@ -54,7 +62,7 @@ test('missing samples stay null and long sessions are capped', () => {
         [at(1), 100],
         [at(16), 120],
       ],
-      altitudeM: [[at(6), null]],
+      altitudeM: [[at(6), null as unknown as number]],
     })!.hr,
     [100, null, null, 120]
   );

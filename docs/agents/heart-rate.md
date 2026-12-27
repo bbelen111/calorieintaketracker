@@ -4,7 +4,7 @@
 
 ## Heart Rate
 
-Heart rate is woven into the calorie system **conservatively**: it refines what already exists (session burns, EPOC intensity) and adds display-only context; it never invents an all-day burn. **BMR is never touched and NEAT is never changed automatically.** A user with no HR data gets byte-identical numbers to before — pinned by the golden regression (`tests/utils/heartRateGolden.test.js`).
+Heart rate is woven into the calorie system **conservatively**: it refines what already exists (session burns, EPOC intensity) and adds display-only context; it never invents an all-day burn. **BMR is never touched and NEAT is never changed automatically.** A user with no HR data gets byte-identical numbers to before — pinned by the golden regression (`tests/utils/heartRateGolden.test.ts`).
 
 ### Tracking switch (`userData.heartRateTrackingEnabled`)
 

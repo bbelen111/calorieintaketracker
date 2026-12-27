@@ -13,9 +13,31 @@ import {
 } from '../../src/utils/calculations/calculations.ts';
 import { resolveCardioSessionEpoc } from '../../src/utils/calculations/epoc.ts';
 import { estimateSessionStepsFromCardio } from '../../src/utils/calculations/steps.ts';
+import type {
+  CardioSession,
+  SessionDraft,
+  TrainingSession,
+} from '../../src/types/sessions.ts';
 
-const MALE = { age: 30, weight: 80, height: 180, gender: 'male' };
-const FEMALE = { age: 41, weight: 62, height: 165, gender: 'female' };
+interface Body {
+  weight: number;
+  height: number;
+  age: number;
+  gender: 'male' | 'female';
+}
+
+const MALE: Body = {
+  age: 30,
+  weight: 80,
+  height: 180,
+  gender: 'male',
+};
+const FEMALE: Body = {
+  age: 41,
+  weight: 62,
+  height: 165,
+  gender: 'female',
+};
 const TRAINING_TYPES = {
   trainingtype_1: { label: 'Bodybuilding', caloriesPerHour: 220 },
   trainingtype_4: { label: 'CrossFit', caloriesPerHour: 300 },
@@ -31,7 +53,12 @@ const CARDIO_TYPES = {
 
 // Keytel et al. 2005 (no VO2max), kJ/min -> kcal/min via / 4.184. Written out
 // here independently of the implementation so a coefficient typo is caught.
-const keytelKcalPerMin = ({ hr, weight, age, gender }) =>
+const keytelKcalPerMin = ({
+  hr,
+  weight,
+  age,
+  gender,
+}: Body & { hr: number }) =>
   gender === 'female'
     ? (-20.4022 + 0.4472 * hr - 0.1263 * weight + 0.074 * age) / 4.184
     : (-55.0969 + 0.6309 * hr + 0.1988 * weight + 0.2017 * age) / 4.184;
@@ -58,7 +85,7 @@ test('normalizeSessionHeartRate: whole bpm inside 60-220, null otherwise', () =>
 });
 
 // Mifflin-St Jeor, per minute: the resting burn the day already includes.
-const restingKcalPerMin = ({ weight, height, age, gender }) =>
+const restingKcalPerMin = ({ weight, height, age, gender }: Body) =>
   Math.round(
     10 * weight + 6.25 * height - 5 * age + (gender === 'female' ? -161 : 5)
   ) / 1440;
@@ -69,7 +96,7 @@ test('cardio HR burn is the Keytel formula minus resting burn (male + female)', 
     effortType: 'heartRate',
     averageHeartRate: 150,
     type: 'running',
-  };
+  } as SessionDraft<CardioSession>;
 
   assert.equal(
     calculateCardioCalories(session, MALE, CARDIO_TYPES),
@@ -126,7 +153,7 @@ test('breakdown exposes per-session trainingDetails that sum to trainingBurn', (
           intensity: 'light',
           effortType: 'intensity',
         },
-      ],
+      ] as TrainingSession[],
       cardioSessions: [],
       epocEnabled: false,
     },
@@ -158,7 +185,7 @@ test('breakdown exposes per-session trainingDetails that sum to trainingBurn', (
 
   assert.equal(heartRateLine.effortType, 'heartRate');
   assert.equal(heartRateLine.typeLabel, 'CrossFit');
-  assert.equal(heartRateLine.heartRate, 150);
+  assert.equal((heartRateLine as { heartRate?: number }).heartRate, 150);
   assert.equal(heartRateLine.durationMinutes, 45);
   // 300 x 80 / 75 x (0.88 + 1.85 x (150 / 187 - 0.64)) x 0.75 h
   assert.equal(heartRateLine.calories, 283);
@@ -177,7 +204,7 @@ test('EPOC: an out-of-range HR falls back to the stored intensity', () => {
     effortType: 'heartRate',
   };
   const userData = { age: 30, epocCarryoverHours: 6 };
-  const resolve = (session) =>
+  const resolve = (session: object) =>
     resolveCardioSessionEpoc({
       session,
       exerciseCalories: 500,
@@ -216,11 +243,15 @@ test('step overlap: HR sessions ignore a stale stored intensity', () => {
     averageHeartRate: 140,
   };
   const withStaleVigorous = estimateSessionStepsFromCardio(
-    { ...session, intensity: 'vigorous' },
+    { ...session, intensity: 'vigorous' } as Parameters<
+      typeof estimateSessionStepsFromCardio
+    >[0],
     CARDIO_TYPES
   );
   const withModerate = estimateSessionStepsFromCardio(
-    { ...session, intensity: 'moderate' },
+    { ...session, intensity: 'moderate' } as Parameters<
+      typeof estimateSessionStepsFromCardio
+    >[0],
     CARDIO_TYPES
   );
   // 160 spm x (140 / 140) x 30 min, regardless of the stored intensity
@@ -230,7 +261,9 @@ test('step overlap: HR sessions ignore a stale stored intensity', () => {
   // An out-of-range HR is neutral instead of pinning the 1.25 ceiling
   assert.equal(
     estimateSessionStepsFromCardio(
-      { ...session, averageHeartRate: 300 },
+      { ...session, averageHeartRate: 300 } as Parameters<
+        typeof estimateSessionStepsFromCardio
+      >[0],
       CARDIO_TYPES
     ),
     4800

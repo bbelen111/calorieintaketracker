@@ -9,6 +9,7 @@ import {
   getAggressivenessBandDisplayLabel,
   estimateRequiredDailyEnergyDelta,
 } from '../../src/utils/calculations/phaseTargetPlanning.ts';
+import type { PlanningDiagnostics } from '../../src/utils/calculations/phaseTargetPlanning.ts';
 
 test('estimateRequiredDailyEnergyDelta calculates deficit for weight-loss target', () => {
   const result = estimateRequiredDailyEnergyDelta({
@@ -74,7 +75,7 @@ test('an empty target weight is no weight target, never 0 kg', () => {
 });
 
 test('a plan without a starting weight is not planned from 0 kg', () => {
-  const diagnostics = {};
+  const diagnostics: PlanningDiagnostics = {};
   const result = estimateRequiredDailyEnergyDelta({
     startDate: '2026-01-01',
     endDate: '2026-04-01',
@@ -256,7 +257,7 @@ test('estimateRequiredDailyEnergyDelta uses midpoint mass for body-fat-only ener
 });
 
 test('estimateRequiredDailyEnergyDelta can expose diagnostics error code for invalid date range', () => {
-  const diagnostics = {};
+  const diagnostics: PlanningDiagnostics = {};
   const result = estimateRequiredDailyEnergyDelta({
     startDate: '2026-04-10',
     endDate: '2026-04-01',

@@ -1,6 +1,6 @@
 /**
  * Save-time validation of the optional session fields (pure; Node-tested in
- * tests/utils/sessionFields.test.js). Unusable values are dropped, never
+ * tests/utils/sessionFields.test.ts). Unusable values are dropped, never
  * clamped, and an unknown field is absent rather than null.
  */
 import {

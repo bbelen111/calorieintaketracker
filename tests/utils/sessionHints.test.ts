@@ -8,7 +8,9 @@ import {
 } from '../../src/utils/formatting/sessionHints.ts';
 import { buildHundredthsWheel } from '../../src/utils/units/wheelConfigs.ts';
 
-const intensity = (overrides) =>
+const intensity = (
+  overrides?: Partial<Parameters<typeof describeIntensityHint>[0]>
+) =>
   describeIntensityHint({
     kind: 'cardio',
     intensity: 'moderate',
@@ -28,7 +30,9 @@ test('an intensity hint only claims to set the burn when it does', () => {
 });
 
 test('a heart-rate hint says so when distance outranks it', () => {
-  const hint = (overrides) =>
+  const hint = (
+    overrides?: Partial<Parameters<typeof describeHeartRateHint>[0]>
+  ) =>
     describeHeartRateHint({
       kind: 'cardio',
       hasHeartRate: true,

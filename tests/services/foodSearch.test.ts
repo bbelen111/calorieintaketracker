@@ -1510,7 +1510,7 @@ test('resolveAiFoodLookup penalizes confectionery brands and broadened fallback 
     isOnline: true,
     dependencies: {
       searchLocal: async () => [],
-      searchCloud: async ({ length }: { length?: number } = {}) => ({
+      searchCloud: async () => ({
         foods: [
           {
             id: 'candy_egg',

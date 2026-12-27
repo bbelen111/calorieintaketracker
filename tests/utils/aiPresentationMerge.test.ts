@@ -6,6 +6,7 @@ import {
   mergePresentationEntriesWithVerified,
   resolveEntryNutritionFromPresentation,
 } from '../../src/utils/food/aiPresentationMerge.ts';
+import type { AiFoodEntry } from '../../src/types/ai.ts';
 
 test('isSignificantNameRewrite detects low-overlap rewrites', () => {
   assert.equal(
@@ -48,7 +49,7 @@ test('mergePresentationEntriesWithVerified preserves verified entry when present
       fats: 5,
       assumptions: [],
     },
-  ];
+  ] as unknown as AiFoodEntry[];
 
   const presentationEntries = [
     {
@@ -89,7 +90,7 @@ test('mergePresentationEntriesWithVerified suppresses significant rewrite and fl
       fats: 3.6,
       assumptions: [],
     },
-  ];
+  ] as unknown as AiFoodEntry[];
 
   const presentationEntries = [
     {
@@ -178,7 +179,7 @@ test('mergePresentationEntriesWithVerified forwards micros into merged entries',
       sugars: 0.1,
       assumptions: [],
     },
-  ];
+  ] as unknown as AiFoodEntry[];
   const presentationEntries = [
     {
       name: 'Rice',
@@ -212,7 +213,7 @@ test('mergePresentationEntriesWithVerified preserves Title Case and parenthetica
       fats: 24,
       assumptions: [],
     },
-  ];
+  ] as unknown as AiFoodEntry[];
   const presentationEntries = [
     {
       name: 'pepperoni pizza',

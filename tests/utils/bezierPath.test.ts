@@ -7,7 +7,11 @@ import {
   GAP_DASH_PATTERN,
 } from '../../src/utils/visuals/bezierPath.ts';
 
-const pt = (x, y, extra = {}) => ({ x, y, ...extra });
+const pt = (x: number, y: number, extra: object = {}) => ({
+  x,
+  y,
+  ...extra,
+});
 
 test('buildGapAwarePathRuns keeps untagged points in a single solid run', () => {
   const runs = buildGapAwarePathRuns([pt(0, 10), pt(10, 20), pt(20, 15)]);

@@ -18,7 +18,11 @@ const expected = JSON.parse(
 // their length. If this fails, a change moved a user's TDEE/snapshot numbers:
 // fix the regression, or - only when the move is intended - re-capture the
 // fixture and explain the moved field in the commit.
-const assertPinnedFields = (actual, pinned, path) => {
+const assertPinnedFields = (
+  actual: unknown,
+  pinned: unknown,
+  path: string
+): void => {
   if (pinned === null || typeof pinned !== 'object') {
     assert.deepStrictEqual(actual, pinned, `${path} drifted`);
     return;
@@ -40,7 +44,11 @@ const assertPinnedFields = (actual, pinned, path) => {
       Object.prototype.hasOwnProperty.call(actual, key),
       `${path}.${key} disappeared`
     );
-    assertPinnedFields(actual[key], pinned[key], `${path}.${key}`);
+    assertPinnedFields(
+      (actual as Record<string, unknown>)[key],
+      (pinned as Record<string, unknown>)[key],
+      `${path}.${key}`
+    );
   });
 };
 

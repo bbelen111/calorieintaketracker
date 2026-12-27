@@ -27,7 +27,7 @@ const createSink = () => {
       return writes;
     },
     style: {
-      setProperty(name, value) {
+      setProperty(name: string, value: string) {
         writes += 1;
         values.set(name, String(value));
       },
@@ -35,7 +35,7 @@ const createSink = () => {
   };
 };
 
-const withRegistry = (run) => {
+const withRegistry = (run: () => void) => {
   resetCarouselDragVars();
   try {
     run();
@@ -47,7 +47,7 @@ const withRegistry = (run) => {
 test('publishes the position + duration onto registered sinks', () => {
   withRegistry(() => {
     const sink = createSink();
-    registerCarouselDragVarSink(sink);
+    registerCarouselDragVarSink(sink as unknown as HTMLElement);
 
     publishCarouselDragVars(3.4, '0s');
 
@@ -61,7 +61,7 @@ test('seeds a sink that registers after a publish', () => {
     publishCarouselDragVars(2, '350ms');
 
     const lateSink = createSink();
-    registerCarouselDragVarSink(lateSink);
+    registerCarouselDragVarSink(lateSink as unknown as HTMLElement);
 
     assert.equal(lateSink.values.get(SCREEN_DRAG_PROGRESS_VAR), '2.0000');
     assert.equal(lateSink.values.get(SCREEN_DRAG_DURATION_VAR), '350ms');
@@ -71,7 +71,7 @@ test('seeds a sink that registers after a publish', () => {
 test('an identical republish is a no-op (no redundant style writes)', () => {
   withRegistry(() => {
     const sink = createSink();
-    registerCarouselDragVarSink(sink);
+    registerCarouselDragVarSink(sink as unknown as HTMLElement);
 
     publishCarouselDragVars(1, '0s');
     const afterFirst = sink.writes;
@@ -85,7 +85,9 @@ test('an identical republish is a no-op (no redundant style writes)', () => {
 test('unregistering stops updates', () => {
   withRegistry(() => {
     const sink = createSink();
-    const unregister = registerCarouselDragVarSink(sink);
+    const unregister = registerCarouselDragVarSink(
+      sink as unknown as HTMLElement
+    );
     unregister();
 
     publishCarouselDragVars(4, '0s');

@@ -50,9 +50,7 @@ test('every concrete docs/agents/*.md referenced in AGENTS.md exists on disk', (
     'Expected AGENTS.md to reference docs/agents/ files'
   );
 
-  const missing = refs.filter(
-    (file) => !existsSync(join(DOCS_DIR, file as string))
-  );
+  const missing = refs.filter((file) => !existsSync(join(DOCS_DIR, file)));
   assert.deepEqual(
     missing,
     [],
@@ -79,7 +77,7 @@ test('every concrete docs/agents/*.md cross-link inside docs/agents/ resolves', 
   for (const file of listDocsOnDisk()) {
     const content = readFileSync(join(DOCS_DIR, file), 'utf8');
     for (const ref of extractDocRefs(content)) {
-      if (!existsSync(join(DOCS_DIR, ref as string))) {
+      if (!existsSync(join(DOCS_DIR, ref))) {
         broken.push(`${file} -> docs/agents/${ref}`);
       }
     }

@@ -7,6 +7,9 @@ import {
   getNutritionTotalsForDate,
   hasNutritionEntriesForDate,
 } from '../../src/utils/phases/phases.ts';
+import type { PhaseView } from '../../src/types/phases.ts';
+import type { NutritionData } from '../../src/types/food.ts';
+import type { WeightEntry } from '../../src/types/measurements.ts';
 
 test('calendar marks day as completed when body-fat and nutrition references exist', () => {
   const phase = {
@@ -20,7 +23,7 @@ test('calendar marks day as completed when body-fat and nutrition references exi
         completed: false,
       },
     },
-  };
+  } as unknown as PhaseView;
 
   const [day] = getPhaseCalendarData(phase);
   assert.equal(day.status, 'completed');
@@ -38,7 +41,7 @@ test('calendar marks day as partial when only body-fat reference exists', () => 
         completed: false,
       },
     },
-  };
+  } as unknown as PhaseView;
 
   const [day] = getPhaseCalendarData(phase);
   assert.equal(day.status, 'partial');
@@ -58,7 +61,7 @@ test('phase metrics aggregate linked nutrition calories and macros', () => {
         nutritionRef: '2026-03-11',
       },
     },
-  };
+  } as unknown as PhaseView;
 
   const nutritionData = {
     '2026-03-10': {
@@ -98,7 +101,7 @@ test('calendar treats stale nutrition ref as missing when nutrition data is prov
         nutritionRef: '2026-03-10',
       },
     },
-  };
+  } as unknown as PhaseView;
 
   const [day] = getPhaseCalendarData(phase, {
     '2026-03-10': {
@@ -107,7 +110,7 @@ test('calendar treats stale nutrition ref as missing when nutrition data is prov
       dinner: [],
       snacks: [],
     },
-  });
+  } as NutritionData);
 
   assert.equal(day.status, 'partial');
 });
@@ -188,7 +191,7 @@ test('phase metrics average micro nutrients only over days where data exists', (
       '2026-03-10': { nutritionRef: '2026-03-10' },
       '2026-03-11': { nutritionRef: '2026-03-11' },
     },
-  };
+  } as unknown as PhaseView;
 
   const nutritionData = {
     '2026-03-10': {
@@ -236,11 +239,11 @@ test('phase metrics and calendar WeakMap caches reuse results and invalidate on 
         nutritionRef: '2026-03-10',
       },
     },
-  };
+  } as unknown as PhaseView;
   const weightEntries = [
     { date: '2026-03-10', weight: 80 },
     { date: '2026-03-11', weight: 79.5 },
-  ];
+  ] as WeightEntry[];
   const nutritionData = {
     '2026-03-10': {
       breakfast: [{ calories: 500, protein: 35, carbs: 50, fats: 15 }],
@@ -268,7 +271,7 @@ test('phase metrics and calendar WeakMap caches reuse results and invalidate on 
   const updatedWeights = [
     { date: '2026-03-10', weight: 80 },
     { date: '2026-03-11', weight: 79 },
-  ];
+  ] as WeightEntry[];
   const thirdMetrics = calculatePhaseMetrics(
     phase,
     updatedWeights,

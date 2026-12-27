@@ -56,7 +56,7 @@ test('getCarryoverForDateFromSessions pre-filters sessions far outside the targe
   const futureStart = new Date('2026-04-01T10:00:00').getTime();
   let resolveCarryoverCalls = 0;
 
-  const buildSession = (id, startMs) => ({
+  const buildSession = (id: string, startMs: number) => ({
     id,
     date: '2026-02-01',
     type: 'cardio_1',

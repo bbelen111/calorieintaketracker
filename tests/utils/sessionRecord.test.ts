@@ -6,6 +6,7 @@ import {
   createSessionId,
   toFavouriteTemplate,
 } from '../../src/utils/sessions/sessionRecord.ts';
+import type { AnySessionFields } from '../../src/types/sessions.ts';
 
 const EXISTING = {
   id: 'crd_1',
@@ -21,10 +22,13 @@ const EXISTING = {
   healthWorkoutId: 'hc-1',
   importMeta: { platform: 'healthConnect' },
   hasDetails: true,
-};
+} as AnySessionFields;
 
-const editOf = (changes = {}, removed = []) => {
-  const draft = { ...EXISTING, ...changes };
+const editOf = (
+  changes: Record<string, unknown> = {},
+  removed: string[] = []
+) => {
+  const draft: Record<string, unknown> = { ...EXISTING, ...changes };
   ['id', 'createdAt', 'healthWorkoutId', 'importMeta', 'hasDetails']
     .concat(removed)
     .forEach((key) => delete draft[key]);

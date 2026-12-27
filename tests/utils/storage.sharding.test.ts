@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { reconstructHistoryFromDexieDocuments } from '../../src/utils/data/storage.ts';
+import type { DateKey } from '../../src/types/primitives.ts';
 
 test('reconstructHistoryFromDexieDocuments rebuilds sharded history fields', () => {
   const documents = [
@@ -103,7 +104,7 @@ test('reconstructHistoryFromDexieDocuments rebuilds sharded history fields', () 
     },
   ]);
   assert.equal(
-    historyData.nutritionData!['2026-03-21'].breakfast[0].name,
+    historyData.nutritionData!['2026-03-21' as DateKey].breakfast[0].name,
     'Eggs'
   );
   assert.deepEqual(
@@ -116,7 +117,10 @@ test('reconstructHistoryFromDexieDocuments rebuilds sharded history fields', () 
       name: 'Chicken Breast',
     },
   ]);
-  assert.equal(historyData.dailySnapshots!['2026-03-21']?.deficit, 700);
+  assert.equal(
+    historyData.dailySnapshots!['2026-03-21' as DateKey]?.deficit,
+    700
+  );
 
   assert.equal(
     shardDocIdsByField.get('nutritionData')?.has('nutritionData:2026-03-21'),
@@ -233,7 +237,9 @@ test('reconstructHistoryFromDexieDocuments rebuilds phaseLogV2 from sharded docs
     'Good day'
   );
   assert.equal(
-    historyData.phaseLogV2!.logIdByPhaseDate['phase-1']['2026-03-21'],
+    historyData.phaseLogV2!.logIdByPhaseDate['phase-1'][
+      '2026-03-21' as DateKey
+    ],
     'phase-1:2026-03-21'
   );
 });
@@ -259,7 +265,7 @@ test('reconstructHistoryFromDexieDocuments rebuilds dailyNeatOverrides from shar
   const { historyData, shardDocIdsByField } =
     reconstructHistoryFromDexieDocuments(documents);
 
-  assert.deepEqual(historyData.dailyNeatOverrides!['2026-03-21'], {
+  assert.deepEqual(historyData.dailyNeatOverrides!['2026-03-21' as DateKey], {
     multiplier: 0.35,
     presetKey: 'active',
     label: 'Highly Active',

@@ -3,7 +3,7 @@
  *
  * A target-mode template's `goalType` is the goal its own plan lands in
  * (`targetWeightChange` over `suggestedDuration`, classified by
- * `resolveGoalForDailyDelta`); `tests/constants/phaseTemplates.test.js` keeps
+ * `resolveGoalForDailyDelta`); `tests/constants/phaseTemplates.test.ts` keeps
  * the label, the plan and the tips' pace from drifting apart again.
  */
 

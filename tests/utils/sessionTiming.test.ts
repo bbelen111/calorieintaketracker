@@ -118,8 +118,8 @@ test('legacy sessions of both types convert from minutes', () => {
 });
 
 test('no source file reads a duration off a session directly', () => {
-  const offenders = [];
-  const visit = (dir) => {
+  const offenders: string[] = [];
+  const visit = (dir: string) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const path = join(dir, entry.name);
       if (entry.isDirectory()) {

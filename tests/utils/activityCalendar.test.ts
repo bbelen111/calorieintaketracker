@@ -12,6 +12,13 @@ import {
   normalizeActivityCalendarFilter,
   summarizeActivityMonth,
 } from '../../src/utils/calculations/activityCalendar.ts';
+import type {
+  CardioSession,
+  TrainingSession,
+} from '../../src/types/sessions.ts';
+import type { StepEntry } from '../../src/types/measurements.ts';
+import type { DateKey } from '../../src/types/primitives.ts';
+import type { UserData } from '../../src/types/userData.ts';
 
 const USER_PROFILE = {
   weight: 75,
@@ -20,7 +27,7 @@ const USER_PROFILE = {
   gender: 'male',
   stepGoal: 10000,
   epocEnabled: true,
-};
+} as Partial<UserData>;
 
 const TRAINING_TYPES = {
   strength: { label: 'Strength Training', caloriesPerHour: 400 },
@@ -52,15 +59,15 @@ describe('activityCalendar calculations', () => {
         { date: '2026-03-01', steps: 8200 },
         { date: '2026-03-02', steps: 0 },
         { date: '2026-03-03', steps: 4000 },
-      ],
+      ] as StepEntry[],
       liveStepData: { stepCount: 11250 },
       healthConnectStatus: HealthConnectStatus.CONNECTED,
       todayDateKey: '2026-03-03',
     });
 
-    assert.equal(map.get('2026-03-01'), 8200);
-    assert.equal(map.has('2026-03-02'), false);
-    assert.equal(map.get('2026-03-03'), 11250);
+    assert.equal(map.get('2026-03-01' as DateKey), 8200);
+    assert.equal(map.has('2026-03-02' as DateKey), false);
+    assert.equal(map.get('2026-03-03' as DateKey), 11250);
   });
 
   it('computes stepProgress (null for 0, capped at 100) and sessionDotKind', () => {
@@ -68,7 +75,7 @@ describe('activityCalendar calculations', () => {
       stepEntries: [
         { date: '2026-03-01', steps: 12500 },
         { date: '2026-03-02', steps: 5000 },
-      ],
+      ] as StepEntry[],
       trainingSessions: [
         {
           id: 1,
@@ -84,7 +91,7 @@ describe('activityCalendar calculations', () => {
           activeDurationSeconds: 2700,
           intensity: 'vigorous',
         },
-      ],
+      ] as TrainingSession[],
       cardioSessions: [
         {
           id: 3,
@@ -100,7 +107,7 @@ describe('activityCalendar calculations', () => {
           activeDurationSeconds: 2400,
           intensity: 'light',
         },
-      ],
+      ] as CardioSession[],
       trainingTypes: TRAINING_TYPES,
       cardioTypes: CARDIO_TYPES,
       userData: USER_PROFILE,
@@ -108,7 +115,7 @@ describe('activityCalendar calculations', () => {
       todayDateKey: '2026-03-05',
     });
 
-    const day1 = dayIndex.get('2026-03-01');
+    const day1 = dayIndex.get('2026-03-01' as DateKey);
     assert.equal(day1!.stepProgress, 100);
     assert.equal(day1!.stepGoalMet, true);
     assert.equal(day1!.sessionDotKind, 'both');
@@ -116,16 +123,16 @@ describe('activityCalendar calculations', () => {
     assert.equal(day1!.totalSessionMinutes, 90);
     assert.ok(day1!.totalActiveBurn > 0);
 
-    const day2 = dayIndex.get('2026-03-02');
+    const day2 = dayIndex.get('2026-03-02' as DateKey);
     assert.equal(day2!.stepProgress, 50);
     assert.equal(day2!.stepGoalMet, false);
     assert.equal(day2!.sessionDotKind, null);
 
-    const day3 = dayIndex.get('2026-03-03');
+    const day3 = dayIndex.get('2026-03-03' as DateKey);
     assert.equal(day3!.stepProgress, null);
     assert.equal(day3!.sessionDotKind, 'training');
 
-    const day4 = dayIndex.get('2026-03-04');
+    const day4 = dayIndex.get('2026-03-04' as DateKey);
     assert.equal(day4!.stepProgress, null);
     assert.equal(day4!.sessionDotKind, 'cardio');
 
@@ -145,7 +152,7 @@ describe('activityCalendar calculations', () => {
         { date: '2026-03-01', steps: 10000 },
         { date: '2026-03-02', steps: 6000 },
         { date: '2026-03-20', steps: 15000 }, // future relative to todayDateKey
-      ],
+      ] as StepEntry[],
       trainingSessions: [
         {
           id: 1,
@@ -153,7 +160,7 @@ describe('activityCalendar calculations', () => {
           type: 'strength',
           activeDurationSeconds: 3600,
         },
-      ],
+      ] as TrainingSession[],
       cardioSessions: [
         {
           id: 2,
@@ -161,7 +168,7 @@ describe('activityCalendar calculations', () => {
           type: 'running',
           activeDurationSeconds: 1800,
         },
-      ],
+      ] as CardioSession[],
       trainingTypes: TRAINING_TYPES,
       cardioTypes: CARDIO_TYPES,
       userData: USER_PROFILE,
@@ -201,7 +208,7 @@ describe('activityCalendar calculations', () => {
       stepEntries: [
         { date: '2026-03-01', steps: 10000 },
         { date: '2026-03-02', steps: 4000 },
-      ],
+      ] as StepEntry[],
       trainingSessions: [
         {
           id: 1,
@@ -209,7 +216,7 @@ describe('activityCalendar calculations', () => {
           type: 'strength',
           activeDurationSeconds: 3600,
         },
-      ],
+      ] as TrainingSession[],
       cardioSessions: [
         {
           id: 2,
@@ -223,7 +230,7 @@ describe('activityCalendar calculations', () => {
           type: 'running',
           activeDurationSeconds: 1800,
         },
-      ],
+      ] as CardioSession[],
       trainingTypes: TRAINING_TYPES,
       cardioTypes: CARDIO_TYPES,
       userData: USER_PROFILE,
@@ -231,7 +238,7 @@ describe('activityCalendar calculations', () => {
       todayDateKey: '2026-03-10',
     });
 
-    const day1 = dayIndex.get('2026-03-01');
+    const day1 = dayIndex.get('2026-03-01' as DateKey);
     const segmentsWithEpoc = buildActivityBurnSegments(day1, {
       epocEnabled: true,
     });
@@ -304,9 +311,12 @@ describe('activityCalendar calculations', () => {
         manualSteps: 4000,
       },
     ];
-    const read = (sessions) =>
-      buildActivityDayIndex({ ...base, cardioSessions: sessions }).get(
-        '2026-03-01'
+    const read = (sessions: unknown[]) =>
+      buildActivityDayIndex({
+        ...base,
+        cardioSessions: sessions,
+      } as unknown as Parameters<typeof buildActivityDayIndex>[0]).get(
+        '2026-03-01' as DateKey
       );
     const gross = read([]);
     const net = read(cardioSessions);
@@ -322,7 +332,7 @@ describe('activityCalendar calculations', () => {
     const detail = buildActivityDayDetail('2026-03-01', {
       ...base,
       cardioSessions,
-    });
+    } as unknown as Parameters<typeof buildActivityDayDetail>[1]);
     assert.equal(detail!.stepCalories, net!.stepCalories);
   });
 
@@ -332,7 +342,7 @@ describe('activityCalendar calculations', () => {
         { date: '2026-03-11', steps: 10500 }, // goal met
         { date: '2026-03-12', steps: 4000 }, // below goal, but has training below
         { date: '2026-03-13', steps: 11000 }, // goal met
-      ],
+      ] as StepEntry[],
       trainingSessions: [
         {
           id: 1,
@@ -340,7 +350,7 @@ describe('activityCalendar calculations', () => {
           type: 'strength',
           activeDurationSeconds: 3000,
         },
-      ],
+      ] as TrainingSession[],
       cardioSessions: [],
       trainingTypes: TRAINING_TYPES,
       cardioTypes: CARDIO_TYPES,

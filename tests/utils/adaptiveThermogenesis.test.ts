@@ -7,12 +7,39 @@ import {
   resolveAdaptiveThermogenesisMode,
   SMART_WEIGHT_STALENESS_MAX_AGE_DAYS,
 } from '../../src/utils/calculations/adaptiveThermogenesis.ts';
+import type { DateKey } from '../../src/types/primitives.ts';
+import type { DailySnapshots } from '../../src/types/snapshots.ts';
+import type { Loose } from '../../src/tests/types.ts';
 
-const padDay = (day) => String(day).padStart(2, '0');
-const makeDateKey = (day) => `2026-03-${padDay(day)}`;
+/** `selectedGoal` was only written by old versions. */
+type DetailedResult = ReturnType<typeof computeAdaptiveThermogenesis> & {
+  details: Record<
+    | 'balancePressure'
+    | 'cutPressure'
+    | 'surplusPressure'
+    | 'windowDays'
+    | 'validDays',
+    number
+  >;
+};
+type StoredSnapshots = Record<
+  string,
+  Loose<DailySnapshots[DateKey]> & { selectedGoal?: string }
+>;
 
-const buildGoalHistory = ({ days, endDay, dayGoal }) => {
-  const snapshots = {};
+const padDay = (day: number) => String(day).padStart(2, '0');
+const makeDateKey = (day: number) => `2026-03-${padDay(day)}`;
+
+const buildGoalHistory = ({
+  days,
+  endDay,
+  dayGoal,
+}: {
+  days: number;
+  endDay: number;
+  dayGoal: (day: number) => string;
+}) => {
+  const snapshots: StoredSnapshots = {};
   for (let offset = 0; offset < days; offset += 1) {
     const day = endDay - days + 1 + offset;
     const dateKey = makeDateKey(day);
@@ -53,7 +80,7 @@ test('computeAdaptiveThermogenesis crude mode returns staged negative correction
     selectedGoal: 'cutting',
     dateKey: endDateKey,
     dailySnapshots: snapshots,
-  });
+  } as Parameters<typeof computeAdaptiveThermogenesis>[0]);
 
   assert.equal(result.mode, 'crude');
   assert.equal(result.correction, -250);
@@ -82,7 +109,7 @@ test('crude mode maps cut pressure tiers to milestone corrections', () => {
       selectedGoal: 'cutting',
       dateKey: endDateKey,
       dailySnapshots: snapshots,
-    });
+    } as Parameters<typeof computeAdaptiveThermogenesis>[0]) as DetailedResult;
 
     assert.equal(
       result.details!.balancePressure,
@@ -128,7 +155,7 @@ test('crude mode maps surplus pressure tiers to milestone corrections', () => {
       selectedGoal: 'bulking',
       dateKey: endDateKey,
       dailySnapshots: snapshots,
-    });
+    } as Parameters<typeof computeAdaptiveThermogenesis>[0]) as DetailedResult;
 
     assert.equal(
       result.details!.balancePressure,
@@ -165,7 +192,7 @@ test('crude keeps a non-zero high-tier correction on an isolated maintenance day
     selectedGoal: 'maintenance',
     dateKey: endDateKey,
     dailySnapshots: snapshots,
-  });
+  } as Parameters<typeof computeAdaptiveThermogenesis>[0]) as DetailedResult;
 
   assert.equal(result.details!.balancePressure, -19.75);
   assert.equal(result.details!.cutPressure, 19.75);
@@ -186,7 +213,7 @@ test('crude preserves the accumulated deficit into the cut days that follow a ma
     selectedGoal: 'cutting',
     dateKey: endDateKey,
     dailySnapshots: snapshots,
-  });
+  } as Parameters<typeof computeAdaptiveThermogenesis>[0]) as DetailedResult;
 
   assert.equal(result.details!.balancePressure, -20.75);
   assert.equal(result.correction, -175);
@@ -209,13 +236,13 @@ test('crude unwinds negative pressure faster with surplus than with maintenance'
     selectedGoal: 'bulking',
     dateKey: singleSurplus.endDateKey,
     dailySnapshots: singleSurplus.snapshots,
-  });
+  } as Parameters<typeof computeAdaptiveThermogenesis>[0]) as DetailedResult;
   const afterMaintenance = computeAdaptiveThermogenesis({
     mode: 'crude',
     selectedGoal: 'maintenance',
     dateKey: singleMaintenance.endDateKey,
     dailySnapshots: singleMaintenance.snapshots,
-  });
+  } as Parameters<typeof computeAdaptiveThermogenesis>[0]) as DetailedResult;
 
   assert.equal(afterSurplus.details!.balancePressure, -18);
   assert.equal(afterMaintenance.details!.balancePressure, -19.75);
@@ -244,13 +271,13 @@ test('crude surplus clears a deep cut deficit within the lookback window while m
     selectedGoal: 'bulking',
     dateKey: cutThenSurplus.endDateKey,
     dailySnapshots: cutThenSurplus.snapshots,
-  });
+  } as Parameters<typeof computeAdaptiveThermogenesis>[0]) as DetailedResult;
   const maintenanceResult = computeAdaptiveThermogenesis({
     mode: 'crude',
     selectedGoal: 'maintenance',
     dateKey: cutThenMaintenance.endDateKey,
     dailySnapshots: cutThenMaintenance.snapshots,
-  });
+  } as Parameters<typeof computeAdaptiveThermogenesis>[0]) as DetailedResult;
 
   // 18 cut + 10 surplus: cut unwound at +2/day to 0, then surplus +0.75.
   assert.equal(surplusResult.details!.cutPressure, 0);
@@ -276,7 +303,7 @@ test('crude resets to -1.0 when a cut day follows positive (surplus) pressure', 
     selectedGoal: 'cutting',
     dateKey: endDateKey,
     dailySnapshots: snapshots,
-  });
+  } as Parameters<typeof computeAdaptiveThermogenesis>[0]) as DetailedResult;
 
   assert.equal(result.details!.cutPressure, 1);
   assert.equal(result.details!.surplusPressure, 0);
@@ -299,7 +326,7 @@ test('crude prefers snapshot.selectedGoal over goalAtSnapshot', () => {
     selectedGoal: 'bulking',
     dateKey: endDateKey,
     dailySnapshots: snapshots,
-  });
+  } as Parameters<typeof computeAdaptiveThermogenesis>[0]) as DetailedResult;
 
   // Days 1-4 cut (-4), day 5 surplus (+2) => -2, still neutral zone.
   assert.equal(result.details!.balancePressure, -2);
@@ -318,7 +345,7 @@ test('crude falls back to goalAtSnapshot and skips snapshots without a goal', ()
     selectedGoal: 'cutting',
     dateKey: makeDateKey(3),
     dailySnapshots: snapshots,
-  });
+  } as Parameters<typeof computeAdaptiveThermogenesis>[0]) as DetailedResult;
 
   assert.equal(result.details!.windowDays, 2);
   assert.equal(result.details!.balancePressure, -2);
@@ -337,7 +364,7 @@ test('crude stays neutral with maintenance-only goal history', () => {
     selectedGoal: 'maintenance',
     dateKey: endDateKey,
     dailySnapshots: snapshots,
-  });
+  } as Parameters<typeof computeAdaptiveThermogenesis>[0]) as DetailedResult;
 
   assert.equal(result.details!.balancePressure, 0);
   assert.equal(result.correction, 0);
@@ -354,7 +381,9 @@ test('crude only evaluates snapshots inside the 28-day window', () => {
     selectedGoal: 'cutting',
     dateKey: '2026-03-28',
     dailySnapshots: snapshots,
-  });
+  } as unknown as Parameters<
+    typeof computeAdaptiveThermogenesis
+  >[0]) as DetailedResult;
 
   assert.equal(result.details!.windowDays, 0);
   assert.equal(result.correction, 0);
@@ -367,7 +396,7 @@ test('crude returns an invalid-date state for an unparseable dateKey', () => {
     selectedGoal: 'cutting',
     dateKey: 'not-a-date',
     dailySnapshots: {},
-  });
+  } as Parameters<typeof computeAdaptiveThermogenesis>[0]);
 
   assert.equal(result.correction, 0);
   assert.equal(result.active, false);
@@ -391,20 +420,20 @@ test('crude corrections stay bounded at the lookback extremes', () => {
     selectedGoal: 'cutting',
     dateKey: cut.endDateKey,
     dailySnapshots: cut.snapshots,
-  });
+  } as Parameters<typeof computeAdaptiveThermogenesis>[0]);
   const surplusResult = computeAdaptiveThermogenesis({
     mode: 'crude',
     selectedGoal: 'bulking',
     dateKey: surplus.endDateKey,
     dailySnapshots: surplus.snapshots,
-  });
+  } as Parameters<typeof computeAdaptiveThermogenesis>[0]);
 
   assert.equal(cutResult.correction, -250);
   assert.equal(surplusResult.correction, 150);
 });
 
 test('computeAdaptiveThermogenesis smart mode returns negative correction when observed loss is slower than expected', () => {
-  const dailySnapshots = {};
+  const dailySnapshots: StoredSnapshots = {};
   for (let day = 1; day <= 28; day += 1) {
     const dateKey = `2026-03-${String(day).padStart(2, '0')}`;
     dailySnapshots[dateKey] = {
@@ -451,7 +480,7 @@ test('computeAdaptiveThermogenesis smart mode returns insufficientData when snap
       { date: '2026-03-01', weight: 80 },
       { date: '2026-03-28', weight: 79 },
     ],
-  });
+  } as Parameters<typeof computeAdaptiveThermogenesis>[0]);
 
   assert.equal(result.mode, 'smart');
   assert.equal(result.insufficientData, true);
@@ -459,7 +488,7 @@ test('computeAdaptiveThermogenesis smart mode returns insufficientData when snap
 });
 
 test('computeAdaptiveThermogenesis smart mode supports optional smoothing and exposes applied smoothing metadata', () => {
-  const dailySnapshots = {};
+  const dailySnapshots: StoredSnapshots = {};
   for (let day = 1; day <= 28; day += 1) {
     const dateKey = `2026-03-${String(day).padStart(2, '0')}`;
     dailySnapshots[dateKey] = {
@@ -497,7 +526,7 @@ test('computeAdaptiveThermogenesis smart mode supports optional smoothing and ex
 });
 
 const buildFullSmartWindow = () => {
-  const dailySnapshots = {};
+  const dailySnapshots: StoredSnapshots = {};
   for (let day = 1; day <= 28; day += 1) {
     const dateKey = `2026-03-${String(day).padStart(2, '0')}`;
     dailySnapshots[dateKey] = {
@@ -568,7 +597,7 @@ test('computeAdaptiveThermogenesis surfaces weight-data-stale through smart-mode
 });
 
 test('smart mode excludes intake <= 0 snapshots from the 28-day regression window', () => {
-  const dailySnapshots = {};
+  const dailySnapshots: StoredSnapshots = {};
   for (let day = 1; day <= 13; day += 1) {
     const dateKey = `2026-03-${String(day).padStart(2, '0')}`;
     dailySnapshots[dateKey] = {
@@ -599,7 +628,7 @@ test('smart mode excludes intake <= 0 snapshots from the 28-day regression windo
       { date: '2026-03-13', weight: 79.4 },
       { date: '2026-03-18', weight: 79.1 },
     ],
-  });
+  }) as DetailedResult;
 
   // 13 logged days + 5 unlogged (intake: 0) days must stay insufficient (< 14).
   assert.equal(result.insufficientData, true);

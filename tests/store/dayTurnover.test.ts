@@ -14,7 +14,7 @@ import {
 } from '../helpers/capacitorShims.ts';
 
 // @capacitor/preferences' web implementation reads window.localStorage, which
-// does not exist in Node \u2014 mirror the shim used by tests/utils/storage.test.js.
+// does not exist in Node \u2014 mirror the shim used by tests/utils/storage.test.ts.
 const originalWindow = globalThis.window;
 const originalConsoleWarn = console.warn;
 

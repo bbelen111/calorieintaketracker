@@ -1,7 +1,7 @@
 /**
  * Health-store workout types (`@capgo/capacitor-health` `WorkoutType`) mapped
  * onto the app's cardio type keys (constants/cardio/cardioTypes.ts; verified
- * by tests/utils/workoutImport.test.js). The type decides which formulas may
+ * by tests/utils/workoutImport.test.ts). The type decides which formulas may
  * price the session, plus the label, step overlap and EPOC multiplier.
  *
  * Deliberately unmapped (the user picks): types with no honest equivalent.

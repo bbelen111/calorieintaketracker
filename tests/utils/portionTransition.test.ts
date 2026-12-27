@@ -7,7 +7,8 @@ import {
   rememberPortionOrigin,
 } from '../../src/utils/visuals/portionTransition.ts';
 
-const fakeElement = (rect) => ({ getBoundingClientRect: () => rect });
+const fakeElement = (rect: object) =>
+  ({ getBoundingClientRect: () => rect }) as Element;
 
 test('buildFlightTransform maps the resting box onto the other box', () => {
   const rest = { top: 123, left: 31, width: 327, height: 68 };
@@ -62,7 +63,7 @@ test('the origin registry round-trips a rect and clears', () => {
 test('rememberPortionOrigin ignores things that are not measurable', () => {
   clearPortionOrigin();
   rememberPortionOrigin(null);
-  rememberPortionOrigin({});
+  rememberPortionOrigin({} as Element);
   rememberPortionOrigin(fakeElement({ top: 0, left: 0, width: 0, height: 0 }));
   assert.equal(peekPortionOrigin(), null);
 });

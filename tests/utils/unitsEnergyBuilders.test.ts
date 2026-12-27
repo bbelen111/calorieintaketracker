@@ -15,15 +15,29 @@ import {
 import { buildHeroActionModel } from '../../src/utils/calculations/heroActionMetrics.ts';
 import { formatEnergyFieldValue } from '../../src/utils/food/nutrientPicker.ts';
 import { getSortLabel } from '../../src/utils/food/foodListing.ts';
+import type { UnitPreferences, UserData } from '../../src/types/userData.ts';
+import type { DeficitKcal } from '../../src/types/primitives.ts';
 
-const KJ_PREFERENCES = { ...DEFAULT_UNIT_PREFERENCES, energy: 'kJ' };
+type HeroInput = NonNullable<Parameters<typeof buildHeroActionModel>[0]>;
+
+const KJ_PREFERENCES = {
+  ...DEFAULT_UNIT_PREFERENCES,
+  energy: 'kJ',
+} as Partial<UnitPreferences>;
 const KJ = createUnitFormatter(KJ_PREFERENCES);
 const METRIC = createUnitFormatter(DEFAULT_UNIT_PREFERENCES);
 
-const hero = (metric, inputs = {}, userData = {}) =>
+const hero = (
+  metric: string,
+  inputs: Partial<HeroInput> = {},
+  userData: HeroInput['userData'] = {}
+) =>
   buildHeroActionModel({
     metric,
-    userData: { unitPreferences: KJ_PREFERENCES, ...userData },
+    userData: {
+      unitPreferences: KJ_PREFERENCES,
+      ...userData,
+    } as Partial<UserData>,
     todayKey: '2026-03-10',
     ...inputs,
   });
@@ -99,7 +113,12 @@ test('goal descriptions keep their text in kcal and convert in kJ', () => {
 test('the active goal target writes a phase-owned delta out', () => {
   // Matches the goal: identical to describeGoal.
   assert.equal(
-    describeActiveGoalTarget('cutting', goals.cutting, METRIC, 300),
+    describeActiveGoalTarget(
+      'cutting',
+      goals.cutting,
+      METRIC,
+      300 as DeficitKcal
+    ),
     '-300 kcal deficit'
   );
   assert.equal(
@@ -108,15 +127,25 @@ test('the active goal target writes a phase-owned delta out', () => {
   );
   // A phase's smart delta differs from the nominal one.
   assert.equal(
-    describeActiveGoalTarget('cutting', goals.cutting, METRIC, 550),
+    describeActiveGoalTarget(
+      'cutting',
+      goals.cutting,
+      METRIC,
+      550 as DeficitKcal
+    ),
     '-550 kcal deficit'
   );
   assert.equal(
-    describeActiveGoalTarget('bulking', goals.bulking, KJ, -400),
+    describeActiveGoalTarget('bulking', goals.bulking, KJ, -400 as DeficitKcal),
     '+1,674 kJ surplus'
   );
   assert.equal(
-    describeActiveGoalTarget('cutting', goals.cutting, METRIC, 0),
+    describeActiveGoalTarget(
+      'cutting',
+      goals.cutting,
+      METRIC,
+      0 as DeficitKcal
+    ),
     'At TDEE'
   );
 });

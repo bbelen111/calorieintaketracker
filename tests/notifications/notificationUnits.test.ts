@@ -67,7 +67,7 @@ const withProduct = async (
     }),
   })) as unknown as typeof fetch;
   try {
-    run((await searchBarcode('1234567890123')) as FoodItem);
+    run(await searchBarcode('1234567890123'));
   } finally {
     globalThis.fetch = originalFetch;
   }

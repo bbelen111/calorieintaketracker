@@ -7,7 +7,7 @@
  * copy-pasted per spec file, so keep this the single source of truth.
  *
  * This module intentionally lives in `tests/helpers/` and carries no
- * `*.test.js` suffix so Node's default test discovery never executes it.
+ * `*.test.ts` suffix so Node's default test discovery never executes it.
  */
 
 import type { DateKey } from '../../src/types/primitives.ts';

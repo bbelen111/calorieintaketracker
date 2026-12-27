@@ -3,7 +3,7 @@ import type { Untrusted } from '../../types/primitives.ts';
 
 /**
  * GPS routes as Google Encoded Polylines, one string per unpaused segment
- * (pure; Node-tested in tests/utils/routePolyline.test.js).
+ * (pure; Node-tested in tests/utils/routePolyline.test.ts).
  */
 const PRECISION = 1e5;
 const MAX_ROUTE_POINTS = 1000;

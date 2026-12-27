@@ -36,14 +36,17 @@ test('buildOpenRouterContents creates OpenAI-compatible roles and multimodal con
   assert.equal(messages[0].role, 'assistant');
   assert.deepEqual(messages[1].content[0], { type: 'text', text: 'This meal' });
   assert.equal(messages[1].content[1].type, 'image_url');
-  assert.equal(messages.at(-1)!.content[0].text, 'latest prompt');
+  assert.equal(
+    (messages.at(-1)!.content[0] as { text: string }).text,
+    'latest prompt'
+  );
 });
 
 test('sendOpenRouterMessage sends messages and reads chat-completions output', async () => {
   const originalFetch = globalThis.fetch;
   let capturedBody;
-  globalThis.fetch = async (_url, options = {}) => {
-    capturedBody = JSON.parse(options.body!);
+  globalThis.fetch = (async (_url, options = {}) => {
+    capturedBody = JSON.parse(options.body as string);
     return {
       ok: true,
       status: 200,
@@ -51,7 +54,7 @@ test('sendOpenRouterMessage sends messages and reads chat-completions output', a
         choices: [{ message: { content: 'Use a 120g serving.' } }],
       }),
     };
-  };
+  }) as typeof fetch;
 
   try {
     const result = await sendOpenRouterMessage({
@@ -69,9 +72,9 @@ test('sendOpenRouterMessage sends messages and reads chat-completions output', a
 test('parser payload validation and correction retry use OpenRouter messages', async () => {
   const originalFetch = globalThis.fetch;
   let calls = 0;
-  globalThis.fetch = async (_url, options = {}) => {
+  globalThis.fetch = (async (_url, options = {}) => {
     calls += 1;
-    const body = JSON.parse(options.body!);
+    const body = JSON.parse(options.body as string);
     if (calls === 2) {
       assert.ok(
         body.messages.at(-1).content[0].text.includes('FORMAT CORRECTION')
@@ -86,7 +89,7 @@ test('parser payload validation and correction retry use OpenRouter messages', a
       status: 200,
       json: async () => ({ choices: [{ message: { content } }] }),
     };
-  };
+  }) as typeof fetch;
 
   try {
     const result = await sendOpenRouterMessage({
@@ -183,8 +186,8 @@ test('parser keeps lookupTerms as an empty array when the model omits them', () 
 test('fetchMacrosWithGrounding rescales portion-aware responses and passes micros through', async () => {
   const originalFetch = globalThis.fetch;
   let capturedBody;
-  globalThis.fetch = async (_url, options = {}) => {
-    capturedBody = JSON.parse(options.body!);
+  globalThis.fetch = (async (_url, options = {}) => {
+    capturedBody = JSON.parse(options.body as string);
     return {
       ok: true,
       status: 200,
@@ -199,7 +202,7 @@ test('fetchMacrosWithGrounding rescales portion-aware responses and passes micro
         ],
       }),
     };
-  };
+  }) as typeof fetch;
 
   try {
     const estimate = await fetchMacrosWithGrounding('2 cups of white rice');
@@ -223,9 +226,9 @@ test('fetchMacrosWithGrounding rescales portion-aware responses and passes micro
 
 test('a units note follows the prompt, and metric requests carry none', async () => {
   const originalFetch = globalThis.fetch;
-  const prompts = [];
-  globalThis.fetch = async (_url, options = {}) => {
-    const body = JSON.parse(options.body!);
+  const prompts: string[] = [];
+  globalThis.fetch = (async (_url, options = {}) => {
+    const body = JSON.parse(options.body as string);
     prompts.push(body.messages.at(-1).content[0].text);
     return {
       ok: true,
@@ -245,7 +248,7 @@ test('a units note follows the prompt, and metric requests carry none', async ()
         ],
       }),
     };
-  };
+  }) as typeof fetch;
   const systemData = { entries: [{ name: 'Rice', calories: 221 }] };
   const data = `[SYSTEM_DATA]: ${JSON.stringify(systemData)}`;
 

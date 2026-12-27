@@ -13,6 +13,16 @@ import {
 import { calculateGoalSeededBreakdown } from '../../src/utils/calculations/calculations.ts';
 import { getNutritionTotalsForDate } from '../../src/utils/phases/phases.ts';
 import { DEFAULT_ACTIVITY_MULTIPLIERS } from '../../src/constants/activity/activityPresets.ts';
+import type {
+  DailySnapshots,
+  DailySnapshot,
+} from '../../src/types/snapshots.ts';
+import type {
+  CalorieTargetSelection,
+  UserData,
+} from '../../src/types/userData.ts';
+import type { Phase } from '../../src/types/phases.ts';
+import type { DateKey } from '../../src/types/primitives.ts';
 
 const dateKey = '2026-03-21';
 
@@ -81,7 +91,7 @@ const userData = {
       stepOverlapEnabled: true,
     },
   ],
-};
+} as unknown as Partial<UserData>;
 
 const trainingTypes = {
   trainingtype_1: {
@@ -196,7 +206,7 @@ test('buildDailySnapshot applies carryover calories allocated from prior-day tim
     nutritionData: {
       '2026-03-22': {},
     },
-  };
+  } as unknown as Partial<UserData>;
 
   const snapshot = buildDailySnapshot({
     dateKey: '2026-03-22',
@@ -300,7 +310,10 @@ test('buildDailySnapshot records the user TEF display mode', () => {
 
   const dynamicSnapshot = buildDailySnapshot({
     dateKey,
-    userData: { ...userData, smartTefQuickEstimatesTargetMode: false },
+    userData: {
+      ...userData,
+      smartTefQuickEstimatesTargetMode: false,
+    },
     trainingTypes,
     cardioTypes,
     existingSnapshot: null,
@@ -309,7 +322,10 @@ test('buildDailySnapshot records the user TEF display mode', () => {
 
   const offSnapshot = buildDailySnapshot({
     dateKey,
-    userData: { ...userData, smartTefEnabled: false },
+    userData: {
+      ...userData,
+      smartTefEnabled: false,
+    },
     trainingTypes,
     cardioTypes,
     existingSnapshot: null,
@@ -486,8 +502,12 @@ const bulkPhase = {
   startDate: '2026-11-20',
   endDate: '2027-02-18',
   smartCaloriePlan: { requiredDailyDeltaCalories: 692 },
-};
-const recorded = (goalAtSnapshot, goalTarget, extra = {}) => ({
+} as Phase;
+const recorded = (
+  goalAtSnapshot: string,
+  goalTarget: number,
+  extra: Record<string, unknown> = {}
+) => ({
   goalAtSnapshot,
   goalTarget,
   tdee: 2600,
@@ -505,9 +525,9 @@ test('reconcileSnapshotGoalsWithPhases relabels days that recorded the phase del
   const result = reconcileSnapshotGoalsWithPhases(snapshots, [bulkPhase]);
 
   assert.notEqual(result, snapshots);
-  assert.equal(result['2026-11-21'].goalAtSnapshot, 'bulking');
+  assert.equal(result['2026-11-21' as DateKey].goalAtSnapshot, 'bulking');
   // Only the goal changes: the target and every number stay as recorded.
-  assert.deepEqual(result['2026-11-22'], {
+  assert.deepEqual(result['2026-11-22' as DateKey], {
     ...snapshots['2026-11-22'],
     goalAtSnapshot: 'bulking',
   });
@@ -523,7 +543,7 @@ test('reconcileSnapshotGoalsWithPhases keeps every record it cannot prove wrong'
     // A day under the goal's own nominal target.
     '2026-11-23': recorded('maintenance', 0),
     // Legacy snapshot: no recorded target.
-    '2026-11-24': recorded('maintenance', null),
+    '2026-11-24': recorded('maintenance', null as unknown as number),
     // Already right.
     '2026-11-25': recorded('bulking', -692),
     // A target nobody planned.
@@ -542,7 +562,7 @@ test('reconcileSnapshotGoalsWithPhases: a nominal target its own goal explains i
   const phase = {
     ...bulkPhase,
     smartCaloriePlan: { requiredDailyDeltaCalories: 500 },
-  };
+  } as Phase;
   const snapshots = { '2026-11-21': recorded('aggressive_bulk', -500) };
 
   assert.equal(reconcileSnapshotGoalsWithPhases(snapshots, [phase]), snapshots);
@@ -554,11 +574,16 @@ test('reconcileSnapshotGoalsWithPhases ignores goal-mode, zero-delta and unknown
     { ...bulkPhase, creationMode: 'goal', smartCaloriePlan: null },
     { ...bulkPhase, smartCaloriePlan: { requiredDailyDeltaCalories: 0 } },
     { ...bulkPhase, goalType: 'bulk' },
-  ];
+  ] as readonly Phase[];
 
   assert.equal(reconcileSnapshotGoalsWithPhases(snapshots, phases), snapshots);
   assert.equal(reconcileSnapshotGoalsWithPhases(snapshots, []), snapshots);
-  assert.equal(reconcileSnapshotGoalsWithPhases(null, [bulkPhase]), null);
+  assert.equal(
+    reconcileSnapshotGoalsWithPhases(null as unknown as DailySnapshots, [
+      bulkPhase,
+    ]),
+    null
+  );
 });
 
 test('buildDailySnapshot injects Calorie Target steps for today, applies cardio overlap, and freezes past snapshots', () => {
@@ -602,7 +627,7 @@ test('buildDailySnapshot injects Calorie Target steps for today, applies cardio 
         stepOverlapEnabled: true,
       },
     ],
-  };
+  } as Partial<UserData>;
 
   // Today injects 12,000 steps (ignoring 2,500 tracked + flights) and applies cardio overlap.
   const todaySnap = buildDailySnapshot({
@@ -657,14 +682,17 @@ test('buildDailySnapshot injects Calorie Target steps for today, applies cardio 
     stepCount: 10000,
     stepSource: 'calorie_target',
     stepSourceLabel: '10k steps',
-  };
+  } as Partial<DailySnapshot>;
   const rebuiltPast = buildDailySnapshot({
     dateKey: yesterday,
     todayKey: today,
     userData: {
       ...baseUser,
       injectCalorieTargetStepsToTdee: false,
-      calorieTargetSelection: { type: 'step_range', stepRange: '12k' },
+      calorieTargetSelection: {
+        type: 'step_range',
+        stepRange: '12k',
+      } as CalorieTargetSelection,
     },
     trainingTypes,
     cardioTypes: cardio,
@@ -687,8 +715,11 @@ test('hasLoggedFood returns true only for snapshot objects with positive finite 
   assert.equal(hasLoggedFood({ intake: Number.NaN }), false);
   assert.equal(hasLoggedFood(null), false);
   assert.equal(hasLoggedFood(undefined), false);
-  assert.equal(hasLoggedFood('str'), false);
-  assert.equal(hasLoggedFood([]), false);
+  assert.equal(
+    hasLoggedFood('str' as Parameters<typeof hasLoggedFood>[0]),
+    false
+  );
+  assert.equal(hasLoggedFood([] as Parameters<typeof hasLoggedFood>[0]), false);
 });
 
 test('buildDailySnapshot records custom TDEE modifier for today and freezes past snapshots on rebuild', () => {
@@ -759,7 +790,7 @@ test('buildDailySnapshot records custom TDEE modifier for today and freezes past
     intake: 2000,
     tefMode: 'off',
     adaptiveThermogenesisMode: 'off',
-  };
+  } as Partial<DailySnapshot>;
   const rebuiltLegacy = buildDailySnapshot({
     dateKey: yesterday,
     todayKey: today,

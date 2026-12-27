@@ -6,8 +6,11 @@ import {
   describeTrainingTier,
 } from '../../src/utils/formatting/burnTier.ts';
 
+type PricingInputs = Parameters<typeof describeCardioTier>[0]['inputs'];
+
 test('each cardio tier is named, and a flat distance says it is assumed', () => {
-  const cardio = (tier, inputs = {}) => describeCardioTier({ tier, inputs });
+  const cardio = (tier: string | null, inputs: PricingInputs = {}) =>
+    describeCardioTier({ tier, inputs });
   assert.equal(cardio('power'), 'Based on power');
   assert.equal(
     cardio('distance', { climbKnown: true }),
@@ -23,7 +26,7 @@ test('each cardio tier is named, and a flat distance says it is assumed', () => 
 });
 
 test('each training tier is named', () => {
-  const training = (tier, inputs = {}) =>
+  const training = (tier: string | null, inputs: PricingInputs = {}) =>
     describeTrainingTier({ tier, inputs });
   assert.equal(training('heartRate'), 'Based on heart rate');
   assert.equal(training('rpe', { rpe: 8.5 }), 'Based on RPE 8.5');

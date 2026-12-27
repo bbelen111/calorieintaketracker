@@ -12,6 +12,7 @@ import {
   loadAllHistoryDocuments,
 } from '../../src/utils/data/historyDatabase.ts';
 import { withWindowStorage } from '../helpers/capacitorShims.ts';
+import type { Recipe } from '../../src/types/food.ts';
 
 const PROFILE_KEY = 'energyMapData_profile';
 
@@ -28,7 +29,7 @@ const clearDexieHistory = async () => {
   );
 };
 
-let originalConsoleWarn;
+let originalConsoleWarn: typeof console.warn;
 test.beforeEach(() => {
   originalConsoleWarn = console.warn;
   console.warn = () => {};
@@ -72,7 +73,7 @@ test('recipes persist in the profile payload (not Dexie history) and load back',
 
     await saveEnergyMapData({
       ...getDefaultEnergyMapData(),
-      recipes: [recipe()],
+      recipes: [recipe() as unknown as Recipe],
     });
 
     const stored = await Preferences.get({ key: PROFILE_KEY });

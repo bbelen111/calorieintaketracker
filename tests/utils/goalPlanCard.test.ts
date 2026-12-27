@@ -18,6 +18,13 @@ import { createUnitFormatter } from '../../src/utils/units/unitFormatter.ts';
 
 const TODAY = '2026-11-26';
 
+import type { Phase } from '../../src/types/phases.ts';
+import type {
+  GoalPlanGoalModel,
+  GoalPlanPhaseModel,
+} from '../../src/utils/calculations/goalPlanCard.ts';
+import type { WeightEntry } from '../../src/types/measurements.ts';
+
 // A steady weigh-in every other day ending `endKey`, `rate` kg/week.
 const steadyEntries = ({
   endKey = TODAY,
@@ -69,7 +76,7 @@ test('goal state: no weigh-ins -> no verdict, no projection', () => {
   const model = buildGoalPlanCardModel({
     selectedGoal: 'cutting',
     todayKey: TODAY,
-  });
+  }) as GoalPlanGoalModel;
   assert.equal(model.trend, null);
   assert.equal(model.projection, null);
   assert.equal(model.nudge, null);
@@ -78,9 +85,9 @@ test('goal state: no weigh-ins -> no verdict, no projection', () => {
 test('goal state: one weigh-in -> no verdict yet, never a 0 rate', () => {
   const model = buildGoalPlanCardModel({
     selectedGoal: 'cutting',
-    weightEntries: [{ date: TODAY, weight: 80 }],
+    weightEntries: [{ date: TODAY, weight: 80 }] as WeightEntry[],
     todayKey: TODAY,
-  });
+  }) as GoalPlanGoalModel;
   assert.equal(model.trend, null);
   assert.equal(model.projection, null);
 });
@@ -89,34 +96,34 @@ test('goal state: a real trend gives a verdict and a projection', () => {
   const alignment = { text: 'On track', color: 'text-accent-green' };
   const model = buildGoalPlanCardModel({
     selectedGoal: 'cutting',
-    weightEntries: steadyEntries({ rate: -0.5 }),
+    weightEntries: steadyEntries({ rate: -0.5 }) as WeightEntry[],
     alignment,
     todayKey: TODAY,
-  });
+  }) as GoalPlanGoalModel;
   assert.ok(model.trend);
   assert.ok(Math.abs(model.trend.weeklyRate + 0.5) < 0.05);
   assert.equal(model.trend.alignment, alignment);
-  assert.equal(model.projection.weeks, PROJECTION_WEEKS);
-  assert.equal(model.projection.isHolding, false);
-  assert.ok(model.projection.weightKg < 80);
+  assert.equal(model.projection!.weeks, PROJECTION_WEEKS);
+  assert.equal(model.projection!.isHolding, false);
+  assert.ok(model.projection!.weightKg < 80);
 });
 
 test('goal state: a flat trend projects as holding', () => {
   const model = buildGoalPlanCardModel({
     selectedGoal: 'maintenance',
-    weightEntries: steadyEntries({ rate: 0 }),
+    weightEntries: steadyEntries({ rate: 0 }) as WeightEntry[],
     todayKey: TODAY,
-  });
-  assert.equal(model.projection.isHolding, true);
+  }) as GoalPlanGoalModel;
+  assert.equal(model.projection!.isHolding, true);
 });
 
 test('goal state: a stale weigh-in hides the projection and nudges first', () => {
   const model = buildGoalPlanCardModel({
     selectedGoal: 'cutting',
     goalDurationDays: NUDGE_LONG_CUT_DAYS + 10,
-    weightEntries: steadyEntries({ endKey: '2026-11-16' }),
+    weightEntries: steadyEntries({ endKey: '2026-11-16' }) as WeightEntry[],
     todayKey: TODAY,
-  });
+  }) as GoalPlanGoalModel;
   assert.equal(model.projection, null);
   assert.deepEqual(model.nudge, {
     kind: GOAL_PLAN_NUDGE.STALE_WEIGH_IN,
@@ -128,9 +135,9 @@ test('goal state: a long cut suggests a maintenance week', () => {
   const model = buildGoalPlanCardModel({
     selectedGoal: 'aggressive_cut',
     goalDurationDays: NUDGE_LONG_CUT_DAYS,
-    weightEntries: steadyEntries({}),
+    weightEntries: steadyEntries({}) as WeightEntry[],
     todayKey: TODAY,
-  });
+  }) as GoalPlanGoalModel;
   assert.deepEqual(model.nudge, { kind: GOAL_PLAN_NUDGE.LONG_CUT, weeks: 8 });
 });
 
@@ -138,19 +145,19 @@ test('goal state: a long maintenance or bulk is not a long cut', () => {
   const model = buildGoalPlanCardModel({
     selectedGoal: 'maintenance',
     goalDurationDays: NUDGE_LONG_CUT_DAYS * 2,
-    weightEntries: steadyEntries({ rate: 0 }),
+    weightEntries: steadyEntries({ rate: 0 }) as WeightEntry[],
     todayKey: TODAY,
-  });
+  }) as GoalPlanGoalModel;
   assert.equal(model.nudge, null);
 });
 
 test('goal state: a bulk gaining too fast is nudged', () => {
   const model = buildGoalPlanCardModel({
     selectedGoal: 'bulking',
-    weightEntries: steadyEntries({ rate: 1.2 }),
+    weightEntries: steadyEntries({ rate: 1.2 }) as WeightEntry[],
     alignment: { text: ALIGNMENT_TEXT_FASTER, color: 'text-accent-yellow' },
     todayKey: TODAY,
-  });
+  }) as GoalPlanGoalModel;
   assert.deepEqual(model.nudge, { kind: GOAL_PLAN_NUDGE.GAINING_FAST });
 });
 
@@ -167,7 +174,7 @@ test('phase state: day X of Y with time progress', () => {
     selectedGoal: 'cutting',
     phase: basePhase,
     todayKey: TODAY,
-  });
+  } as Parameters<typeof buildGoalPlanCardModel>[0]);
   assert.equal(model.state, GOAL_PLAN_STATE.PHASE);
   assert.equal(model.phaseName, 'Summer Cut');
   assert.equal(model.dayNumber, 18);
@@ -183,8 +190,8 @@ test('phase state: weigh-ins from before the phase do not drive progress', () =>
     // Only weigh-ins before the phase started: falls back to elapsed time.
     weightEntries: steadyEntries({ endKey: '2026-11-01' }),
     todayKey: TODAY,
-  });
-  assert.equal(model.progress.kind, 'time');
+  } as Parameters<typeof buildGoalPlanCardModel>[0]) as GoalPlanPhaseModel;
+  assert.equal(model.progress!.kind, 'time');
 });
 
 test('phase state: weight progress toward a target weight', () => {
@@ -196,9 +203,9 @@ test('phase state: weight progress toward a target weight', () => {
       { date: '2026-11-25', weight: 79 },
     ],
     todayKey: TODAY,
-  });
-  assert.equal(model.progress.kind, 'weight');
-  assert.equal(model.progress.percent, 25);
+  } as Parameters<typeof buildGoalPlanCardModel>[0]) as GoalPlanPhaseModel;
+  assert.equal(model.progress!.kind, 'weight');
+  assert.equal(model.progress!.percent, 25);
 });
 
 test('phase state: moving away from the target never goes below 0 %', () => {
@@ -207,8 +214,8 @@ test('phase state: moving away from the target never goes below 0 %', () => {
     phase: { ...basePhase, targetWeight: 76 },
     weightEntries: [{ date: '2026-11-20', weight: 81 }],
     todayKey: TODAY,
-  });
-  assert.equal(model.progress.percent, 0);
+  } as Parameters<typeof buildGoalPlanCardModel>[0]) as GoalPlanPhaseModel;
+  assert.equal(model.progress!.percent, 0);
 });
 
 test('phase state: open-ended phase has no total and no time bar', () => {
@@ -216,7 +223,7 @@ test('phase state: open-ended phase has no total and no time bar', () => {
     selectedGoal: 'bulking',
     phase: { ...basePhase, endDate: null },
     todayKey: TODAY,
-  });
+  } as Parameters<typeof buildGoalPlanCardModel>[0]);
   assert.equal(model.state, GOAL_PLAN_STATE.PHASE);
   assert.equal(model.totalDays, null);
   assert.equal(model.progress, null);
@@ -228,7 +235,7 @@ test('phase ending: within 3 days of the end date', () => {
     selectedGoal: 'cutting',
     phase: { ...basePhase, endDate: '2026-11-28' },
     todayKey: TODAY,
-  });
+  } as Parameters<typeof buildGoalPlanCardModel>[0]);
   assert.equal(model.state, GOAL_PLAN_STATE.PHASE_ENDING);
   assert.equal(model.daysLeft, 2);
 });
@@ -243,7 +250,7 @@ test('phase overdue: still active past its end date', () => {
       { date: '2026-11-24', weight: 76 },
     ],
     todayKey: TODAY,
-  });
+  } as Parameters<typeof buildGoalPlanCardModel>[0]);
   assert.equal(model.state, GOAL_PLAN_STATE.PHASE_OVERDUE);
   assert.equal(model.daysLeft, -6);
   assert.equal(model.progress!.percent, 25);
@@ -254,7 +261,7 @@ test('phase upcoming: a phase that has not started yet', () => {
     selectedGoal: 'cutting',
     phase: { ...basePhase, startDate: '2026-11-30' },
     todayKey: TODAY,
-  });
+  } as Parameters<typeof buildGoalPlanCardModel>[0]);
   assert.equal(model.state, GOAL_PLAN_STATE.PHASE);
   assert.equal(model.dayNumber, null);
   assert.equal(model.startsInDays, 4);
@@ -267,7 +274,7 @@ test('phase state: start, current, change and targets', () => {
     phase: { ...basePhase, targetWeight: 76, targetBodyFat: 14.5 },
     weightEntries: [{ date: '2026-11-25', weight: 79 }],
     todayKey: TODAY,
-  });
+  } as Parameters<typeof buildGoalPlanCardModel>[0]) as GoalPlanPhaseModel;
   assert.deepEqual(model.weight, {
     startKg: 80,
     currentKg: 79,
@@ -282,7 +289,7 @@ test('phase state: no weigh-in in the phase -> no current weight or change', () 
     selectedGoal: 'cutting',
     phase: basePhase,
     todayKey: TODAY,
-  });
+  } as Parameters<typeof buildGoalPlanCardModel>[0]) as GoalPlanPhaseModel;
   assert.equal(model.weight.currentKg, null);
   assert.equal(model.weight.changeKg, null);
 });
@@ -293,7 +300,7 @@ test('phase state: a lone weigh-in is never compared with itself', () => {
     phase: { ...basePhase, startingWeight: null },
     weightEntries: [{ date: '2026-11-25', weight: 79 }],
     todayKey: TODAY,
-  });
+  } as Parameters<typeof buildGoalPlanCardModel>[0]) as GoalPlanPhaseModel;
   assert.equal(model.weight.startKg, 79);
   assert.equal(model.weight.changeKg, null);
 });
@@ -309,7 +316,7 @@ test('phase adherence input keeps only the days of the phase', () => {
     phase: basePhase,
     snapshots,
     todayKey: TODAY,
-  });
+  } as Parameters<typeof selectPhaseLedgerInput>[0]);
   assert.deepEqual(
     running.snapshots.map((snapshot) => snapshot.date),
     ['2026-11-09', '2026-11-20', '2026-11-22']
@@ -321,7 +328,7 @@ test('phase adherence input keeps only the days of the phase', () => {
     phase: { ...basePhase, endDate: '2026-11-20' },
     snapshots,
     todayKey: TODAY,
-  });
+  } as Parameters<typeof selectPhaseLedgerInput>[0]);
   assert.deepEqual(
     overdue.snapshots.map((snapshot) => snapshot.date),
     ['2026-11-09', '2026-11-20']
@@ -341,8 +348,8 @@ test('phase pace: the planned rate runs from start to target weight', () => {
     // 55 days from start to end.
     phase: { ...basePhase, targetWeight: 76 },
     todayKey: TODAY,
-  });
-  assert.ok(Math.abs(model.pace.plannedWeeklyRateKg - (-4 / 55) * 7) < 1e-9);
+  } as Parameters<typeof buildGoalPlanCardModel>[0]) as GoalPlanPhaseModel;
+  assert.ok(Math.abs(model.pace.plannedWeeklyRateKg! - (-4 / 55) * 7) < 1e-9);
   assert.equal(model.pace.trend, null);
   assert.equal(model.pace.verdict, null);
 });
@@ -351,24 +358,26 @@ test('phase pace: no target weight or end date -> no planned rate', () => {
   for (const phase of [
     basePhase,
     { ...basePhase, targetWeight: 76, endDate: null },
-  ]) {
+  ] as Phase[]) {
     const model = buildGoalPlanCardModel({
       selectedGoal: 'cutting',
       phase,
       todayKey: TODAY,
-    });
+    }) as GoalPlanPhaseModel;
     assert.equal(model.pace.plannedWeeklyRateKg, null);
   }
 });
 
 test('phase pace: a rate needs a week of weigh-ins inside the phase', () => {
-  const build = (weightEntries) =>
-    buildGoalPlanCardModel({
-      selectedGoal: 'cutting',
-      phase: { ...basePhase, targetWeight: 76 },
-      weightEntries,
-      todayKey: TODAY,
-    }).pace;
+  const build = (weightEntries: { date: string; weight: number }[]) =>
+    (
+      buildGoalPlanCardModel({
+        selectedGoal: 'cutting',
+        phase: { ...basePhase, targetWeight: 76 },
+        weightEntries,
+        todayKey: TODAY,
+      } as Parameters<typeof buildGoalPlanCardModel>[0]) as GoalPlanPhaseModel
+    ).pace;
 
   // Six days apart, and an older weigh-in from before the phase.
   assert.equal(
@@ -384,12 +393,13 @@ test('phase pace: a rate needs a week of weigh-ins inside the phase', () => {
     { date: '2026-11-18', weight: 80 },
     { date: '2026-11-25', weight: 79.5 },
   ]);
-  assert.ok(Math.abs(pace.trend.weeklyRate + 0.5) < 1e-9);
-  assert.equal(pace.verdict.text, 'On track');
+  assert.ok(Math.abs(pace.trend!.weeklyRate + 0.5) < 1e-9);
+  assert.equal(pace.verdict!.text, 'On track');
 });
 
 test('phase pace verdicts follow the planned direction and size', () => {
-  const text = (current, planned) => judgePhasePace(current, planned).text;
+  const text = (current: number, planned: number) =>
+    judgePhasePace(current, planned).text;
   assert.equal(text(0.6, 0.63), 'On track');
   assert.equal(text(0.3, 0.63), 'Slower than goal target');
   assert.equal(text(1, 0.63), ALIGNMENT_TEXT_FASTER);

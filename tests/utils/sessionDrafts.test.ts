@@ -14,12 +14,19 @@ import {
   getDefaultTrainingDraftForType,
   sanitizeTrainingSession,
 } from '../../src/utils/sessions/trainingSessionDraft.ts';
+import type {
+  CardioSession,
+  CardioTypeCatalog,
+  SessionDraft,
+  TrainingSession,
+  TrainingType,
+} from '../../src/types/sessions.ts';
 
 const CARDIO_TYPES = {
   treadmill_walk: { label: 'Treadmill Walk', cadence: 110, ambulatory: true },
   walking_outdoor: { label: 'Outdoor Walk', cadence: 105, ambulatory: true },
   cycling_stationary: { label: 'Stationary Bike', ambulatory: false },
-};
+} as unknown as CardioTypeCatalog;
 
 test('getDefaultCardioSessionForType resolves valid types and falls back for unknown keys', () => {
   const today = getTodayDateKey();
@@ -29,7 +36,10 @@ test('getDefaultCardioSessionForType resolves valid types and falls back for unk
   assert.equal(walk.date, today);
   assert.match(walk.startTime!, /^([01]\d|2[0-3]):[0-5]\d$/);
   assert.equal(walk.stepOverlapEnabled, true);
-  assert.equal(walk.duration, defaultCardioSession.duration);
+  assert.equal(
+    (walk as { duration?: number }).duration,
+    (defaultCardioSession as { duration?: number }).duration
+  );
   assert.equal(walk.effortType, 'intensity');
 
   const cycling = getDefaultCardioSessionForType(
@@ -71,11 +81,17 @@ test('sanitizeCardioDraft rejects null, invalid dates, and non-positive duration
     null
   );
   assert.equal(
-    sanitizeCardioDraft({ date: '2026-04-01', duration: -15 }, CARDIO_TYPES),
+    sanitizeCardioDraft(
+      { date: '2026-04-01', duration: -15 } as SessionDraft<CardioSession>,
+      CARDIO_TYPES
+    ),
     null
   );
   assert.equal(
-    sanitizeCardioDraft({ date: '2026-04-01', duration: 'abc' }, CARDIO_TYPES),
+    sanitizeCardioDraft(
+      { date: '2026-04-01', duration: 'abc' } as SessionDraft<CardioSession>,
+      CARDIO_TYPES
+    ),
     null
   );
 });
@@ -87,7 +103,7 @@ test('sanitizeCardioDraft clears heart-rate fields in intensity mode and strips 
       date: '2026-04-01',
       type: 'treadmill_walk',
       startTime: 'bad-time',
-      activeDurationSeconds: '2700',
+      activeDurationSeconds: '2700' as unknown as number,
       effortType: 'intensity',
       intensity: 'vigorous',
       averageHeartRate: 150,
@@ -131,15 +147,24 @@ test('sanitizeCardioDraft validates heart-rate mode and forces step overlap off 
   };
 
   assert.equal(
-    sanitizeCardioDraft({ ...base, averageHeartRate: 59 }, CARDIO_TYPES),
+    sanitizeCardioDraft(
+      { ...base, averageHeartRate: 59 } as SessionDraft<CardioSession>,
+      CARDIO_TYPES
+    ),
     null
   );
   assert.equal(
-    sanitizeCardioDraft({ ...base, averageHeartRate: 221 }, CARDIO_TYPES),
+    sanitizeCardioDraft(
+      { ...base, averageHeartRate: 221 } as SessionDraft<CardioSession>,
+      CARDIO_TYPES
+    ),
     null
   );
   assert.equal(
-    sanitizeCardioDraft({ ...base, averageHeartRate: '' }, CARDIO_TYPES),
+    sanitizeCardioDraft(
+      { ...base, averageHeartRate: '' } as SessionDraft<CardioSession>,
+      CARDIO_TYPES
+    ),
     null
   );
 
@@ -147,12 +172,12 @@ test('sanitizeCardioDraft validates heart-rate mode and forces step overlap off 
     {
       ...base,
       id: 42,
-      averageHeartRate: '145',
+      averageHeartRate: '145' as number | '',
       maxHeartRate: 172,
       heartRateSource: 'healthConnect',
       heartRateCoverage: 1.5,
       heartRateZoneSeconds: [10, 20, 30, 40, 50],
-    },
+    } as SessionDraft<CardioSession>,
     CARDIO_TYPES
   );
 
@@ -174,8 +199,8 @@ test('getDefaultTrainingDraftForType respects custom types and duration fallback
   assert.equal(FALLBACK_TRAINING_TYPE, 'trainingtype_1');
 
   const fallback = getDefaultTrainingDraftForType('missing_type', {
-    trainingType: { custom_push: { label: 'Push' } },
-    trainingDuration: 'invalid',
+    trainingType: { custom_push: { label: 'Push' } as TrainingType },
+    trainingDuration: 'invalid' as unknown as number,
   });
   assert.equal(fallback.type, defaultTrainingSession.type);
   assert.equal(fallback.date, today);
@@ -186,7 +211,7 @@ test('getDefaultTrainingDraftForType respects custom types and duration fallback
   );
 
   const custom = getDefaultTrainingDraftForType('custom_push', {
-    trainingType: { custom_push: { label: 'Push' } },
+    trainingType: { custom_push: { label: 'Push' } as TrainingType },
     trainingDuration: 1.5,
   });
   assert.equal(custom.type, 'custom_push');
@@ -204,10 +229,18 @@ test('sanitizeTrainingSession validates duration, keeps a past date, and handles
   const today = getTodayDateKey();
 
   assert.equal(sanitizeTrainingSession(null), null);
-  assert.equal(sanitizeTrainingSession('not-an-object'), null);
+  assert.equal(
+    sanitizeTrainingSession('not-an-object' as SessionDraft<TrainingSession>),
+    null
+  );
   assert.equal(sanitizeTrainingSession({ activeDurationSeconds: 0 }), null);
   assert.equal(sanitizeTrainingSession({ activeDurationSeconds: -3600 }), null);
-  assert.equal(sanitizeTrainingSession({ activeDurationSeconds: 'abc' }), null);
+  assert.equal(
+    sanitizeTrainingSession({
+      activeDurationSeconds: 'abc' as unknown as number,
+    }),
+    null
+  );
 
   const intensitySession = sanitizeTrainingSession({
     id: 't1',
@@ -252,7 +285,7 @@ test('sanitizeTrainingSession validates duration, keeps a past date, and handles
     id: 't2',
     activeDurationSeconds: 3600,
     effortType: 'heartRate',
-    averageHeartRate: '132',
+    averageHeartRate: '132' as number | '',
     maxHeartRate: 160,
     heartRateSource: 'manual',
   });
