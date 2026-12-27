@@ -97,7 +97,7 @@ interface MonthSummaryOptions {
   weightPrecision?: number;
 }
 
-interface MonthSummary {
+export interface MonthSummary {
   year: number;
   month: number;
   daysInMonth: number;
@@ -140,7 +140,7 @@ interface TargetVerdictInput extends Omit<DayTargetInput, 'todayKey'> {
   tolerance?: number;
 }
 
-interface LedgerDay {
+export interface LedgerDay {
   date: DateKey;
   goal: string | null;
   balance: number | null;
@@ -154,7 +154,7 @@ export type DaySnapshotPreview = NonNullable<
   ReturnType<typeof buildDaySnapshotPreview>
 >;
 
-interface DayLedgerCardSummary {
+export interface DayLedgerCardSummary {
   trackedDays: number;
   firstLoggedDate: DateKey | null;
   windowDays: number;

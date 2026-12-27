@@ -108,7 +108,7 @@ export interface WorkoutImport {
   heartRate: WorkoutHeartRate | null | undefined;
   title: string | null;
   notes: string | null;
-  metrics: CardioMetrics | undefined;
+  metrics: CardioMetrics;
   importMeta: SessionImportMeta;
   details: SessionDetails;
 }

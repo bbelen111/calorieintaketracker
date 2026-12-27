@@ -1014,7 +1014,7 @@
     animation: tabDrillExitBack 130ms cubic-bezier(0.32, 0, 0.67, 0) forwards;
   }
 
-  /* Activity bar title (common/ActivityHubTitle.jsx). Transitions, not
+  /* Activity bar title (common/ActivityHubTitle.tsx). Transitions, not
      keyframes, so a quick Back reverses from the current position. Movement is
      transform + opacity only; it stays smooth while the hub body mounts. The
      closed state holds the exit timing, `data-open='true'` the entrance. */
@@ -1080,7 +1080,7 @@
     transform: translate3d(0, 70%, 0);
   }
 
-  /* Tab header action pill (common/HeaderMorphPill.jsx). The blue plate slides
+  /* Tab header action pill (common/HeaderMorphPill.tsx). The blue plate slides
      under a fixed rounded clip: a width morph with transforms only. The stage
      is as wide as the wider state; each `*-shift` is how far the plate moves
      right in it to show that state's width. */

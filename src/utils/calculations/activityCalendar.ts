@@ -37,7 +37,7 @@ import type { StepMetrics } from './steps.ts';
 export type ActivityCalendarFilter =
   (typeof ACTIVITY_CALENDAR_FILTERS)[keyof typeof ACTIVITY_CALENDAR_FILTERS];
 
-type LiveStepData = (StepMetrics & { stepCount?: number | null }) | null;
+export type LiveStepData = (StepMetrics & { stepCount?: number | null }) | null;
 
 interface TrackedStepsInput {
   stepEntries?: StepEntry[] | null;

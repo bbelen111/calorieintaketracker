@@ -12,7 +12,10 @@ import { FoodPortionModal } from './FoodPortionModal';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
 import { getDefaultEnergyMapData } from '../../../../utils/data/storage';
 import { DEFAULT_UNIT_PREFERENCES } from '../../../../constants/units/units';
-import { buildTenthsWheel } from '../../../../utils/units/wheelConfigs';
+import {
+  buildHundredsWheel,
+  buildTenthsWheel,
+} from '../../../../utils/units/wheelConfigs';
 
 const setUnits = (overrides) =>
   act(() => {
@@ -60,6 +63,26 @@ describe('DualWheel', () => {
     expect(onChange).toHaveBeenLastCalledWith(3.2);
     expect(option('Decimal', '.5')).toHaveAttribute('aria-disabled', 'true');
     expect(selected('Decimal')).toEqual(['.2']);
+  });
+});
+
+describe('DualWheel before its first frame', () => {
+  it('keeps a pick made before the wheels align', async () => {
+    const config = buildHundredsWheel({ min: 1, max: 2000 });
+    const onChange = vi.fn();
+    render(<DualWheel value={150} config={config} onChange={onChange} />);
+    const [major, minor] = screen.getAllByRole('listbox');
+
+    // `fireEvent` is synchronous, so no frame has run yet.
+    fireEvent.click(within(major).getByRole('option', { name: '2' }));
+    await settle();
+    expect(within(major).getByRole('option', { name: '2' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
+
+    fireEvent.click(within(minor).getByRole('option', { name: '15' }));
+    expect(onChange).toHaveBeenLastCalledWith(215);
   });
 });
 
@@ -209,6 +232,31 @@ describe('food portion in ounces', () => {
     await user.click(screen.getByRole('button', { name: /^log entry$/i }));
     return onAddFood.mock.calls.at(-1)[0];
   };
+
+  it('saves a favourite with the name of the portion it was picked in', async () => {
+    const user = userEvent.setup();
+    const onSaveAsFavourite = vi.fn();
+    renderPortion({
+      onSaveAsFavourite,
+      selectedFood: {
+        ...FOOD,
+        portions: [{ id: 'cup', label: '1 cup', grams: 158 }],
+      },
+    });
+    await settle();
+
+    await user.click(screen.getByRole('button', { expanded: false }));
+    await user.click(screen.getByRole('option', { name: /1 cup/ }));
+    await user.click(
+      screen.getByRole('button', { name: /save as favourite/i })
+    );
+
+    expect(onSaveAsFavourite.mock.calls[0][0].portionInfo).toMatchObject({
+      portionId: 'cup',
+      portionName: '1 cup',
+      portionGrams: 158,
+    });
+  });
 
   it('starts a new log at 4 oz', async () => {
     setUnits({ foodWeight: 'oz' });

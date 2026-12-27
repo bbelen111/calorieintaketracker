@@ -29,7 +29,7 @@ interface PortionState {
 }
 
 /** `closeModal` is the default for both modals. */
-interface ClosePortionOptions {
+export interface ClosePortionOptions {
   closeModal?: boolean;
   closePortionModal?: boolean;
   closeSearchModal?: boolean;

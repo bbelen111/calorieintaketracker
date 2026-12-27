@@ -169,6 +169,27 @@ describe('CalorieBreakdownModal', () => {
     expect(screen.queryByText('Calorie Breakdown')).toBeNull();
   });
 
+  it.each([
+    [12, 'Goal history used: 12 days'],
+    [1, 'Goal history used: 1 day'],
+  ])('says how much goal history Staged mode read (%i)', (windowDays, text) => {
+    renderModal({
+      breakdown: {
+        ...BREAKDOWN_FIXTURE,
+        adaptiveThermogenesisMode: 'crude',
+        adaptiveThermogenesisCorrection: -50,
+        adaptiveThermogenesis: {
+          mode: 'crude',
+          correction: -50,
+          details: { goalType: 'cut', windowDays },
+        },
+      },
+    });
+
+    expect(screen.getByText(text)).toBeInTheDocument();
+    expect(screen.queryByText(/Goal duration/)).not.toBeInTheDocument();
+  });
+
   it('clarifies that NEAT excludes steps and walking is counted separately', () => {
     renderModal();
 

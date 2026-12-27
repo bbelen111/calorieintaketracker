@@ -16,7 +16,7 @@
   - `forms/` — AddCustomFoodModal, BarcodeEntryModal, BodyFatEntryModal, QuickCardioModal, CustomCardioTypeModal, DailyActivityCustomModal, DailyActivityEditorModal, DailyLogModal, **DailyNeatOverrideModal**, FoodEntryModal, GoalModal, PhaseCreationModal, QuickTrainingModal, StepRangesModal, TrainingTypeEditorModal, WeightEntryModal, **RestingHeartRateEntryModal**
   - `lists/` — CardioFavouritesModal, CardioTypeListModal, CalorieTargetModal, **TrainingFavouritesModal**, **TrainingTypeListModal**
   - `common/` — ConfirmActionModal, CalendarModal (shared Tracker + Daily Ledger calendar over `CalendarSummaryTile`, `calendarTrackerMode`, `calendarLedgerMode`)
-  - `forms/RecipeIngredientsSection.jsx` is a **section component, not a modal** (the Recipe half of `AddCustomFoodModal`); it owns one `NumericValuePickerModal`
+  - `forms/RecipeIngredientsSection.tsx` is a **section component, not a modal** (the Recipe half of `AddCustomFoodModal`); it owns one `NumericValuePickerModal`
 
 ### Modal Performance Loading Strategy
 
@@ -25,7 +25,7 @@
 - Mounting uses `isOpen || isClosing` guards to preserve exit animations and prevent unmounting during close transitions.
 - Keep `fallback={null}` unless introducing a deliberate loading affordance that does not break modal stack timing.
 - **Tracker chart geometry is precomputed, not per-render:** the Weight/BodyFat tracker modals memoize their gap-aware run geometry (`buildChartRunsGeometry` → `chartRunsGeometry7d/30d/12m`) — `buildGapAwarePathRuns` + `buildBezierPaths` used to run inside the chart render helper on every render (each selection tap or store write while the modal was open rebuilt every path string). The shared render helper takes the memoized geometry as its last parameter; first/last-run edge extension is resolved against the FULL runs array inside the builder. Do not move path construction back into the render body.
-- **Entry-modal wheel drafts relay on settle:** the Weight / Body Fat / Resting HR entry modals are thin wrappers over one shared shell, `common/TrackerEntryModal.jsx` (add/edit title, date locked while editing, confirmed delete, error line, Save/Cancel; the owner supplies the wheel via `Picker` + `pickerProps`, its copy, and data rules, and the orchestrator owns each draft's `mode`/`date`/`originalDate`/`error` and runs the date-conflict check: add mode asks "Overwrite?" via `ConfirmActionModal`, edit mode errors). Never re-copy the shell into a tracker; fix behaviour there. The shell stages wheel scroll changes locally (the picker keeps its own live selection state, so the display never lags) and relays `onValueChange` (`onWeightChange` / `onBodyFatChange` / `onBpmChange`) to the orchestrator's draft on a `SCROLL_SETTLE_DELAY` trailing debounce. Their Save buttons pass the live value (`onSave?.(pendingWeightRef.current ?? weight)`) so a save racing the trailing commit can never persist a stale draft; pending commits are dropped when the modal closes. Do not wire wheel scroll frames straight into orchestrator state — that re-rendered the whole tree at ~60fps during a flick.
+- **Entry-modal wheel drafts relay on settle:** the Weight / Body Fat / Resting HR entry modals are thin wrappers over one shared shell, `common/TrackerEntryModal.tsx` (add/edit title, date locked while editing, confirmed delete, error line, Save/Cancel; the owner supplies the wheel via `Picker` + `pickerProps`, its copy, and data rules, and the orchestrator owns each draft's `mode`/`date`/`originalDate`/`error` and runs the date-conflict check: add mode asks "Overwrite?" via `ConfirmActionModal`, edit mode errors). Never re-copy the shell into a tracker; fix behaviour there. The shell stages wheel scroll changes locally (the picker keeps its own live selection state, so the display never lags) and relays `onValueChange` (`onWeightChange` / `onBodyFatChange` / `onBpmChange`) to the orchestrator's draft on a `SCROLL_SETTLE_DELAY` trailing debounce. Their Save buttons pass the live value (`onSave?.(pendingWeightRef.current ?? weight)`) so a save racing the trailing commit can never persist a stale draft; pending commits are dropped when the modal closes. Do not wire wheel scroll frames straight into orchestrator state — that re-rendered the whole tree at ~60fps during a flick.
 - **The only continuous store-bound control in Settings commits on release:** the AT smoothing-window slider stages its drag value in local state and writes the store on pointer up / key up / blur. Every other Settings control still applies immediately through `onFieldChange`.
 
 ### `useAnimatedModal` Hook
@@ -106,7 +106,7 @@ const myNewModal = useAnimatedModal();
 
 ### ModalShell Architecture
 
-`ModalShell` (`common/ModalShell.jsx`) uses **two singleton managers**:
+`ModalShell` (`common/ModalShell.tsx`) uses **two singleton managers**:
 
 - **`ModalStackManager`** — Assigns wrapper z-index in **2-step lanes** (`BASE_Z_INDEX=1000`, then `+2` per stacked modal), tracks `isClosing`, resolves topmost modal, and computes stack depth.
 - **`BodyScrollLockManager`** — Reference-counted body scroll lock with scrollbar width compensation.
@@ -156,13 +156,13 @@ useEffect(() => {
 
 Both forms are built from the same pieces, so change the shared piece and not one form:
 
-- `common/SessionFormShell.jsx`: the frame. Pinned header (icon, title, `(i)`, Import | Favourites), one scrolling body, and a pinned footer with the live burn estimate above Cancel | Save; its numbers use `common/AnimatedNumber.jsx`. Without an estimate the footer shows a dash, never `~0`. It also exports `SessionFormSection` (titled group) and `SessionPickerField` (a field that opens a picker).
-- `common/SessionEffortSection.jsx`: intensity level or average heart rate, with its own `HeartRatePickerModal`. Its `children` share the intensity mode (training puts RPE there). Picking a level clears `rpe`.
+- `common/SessionFormShell.tsx`: the frame. Pinned header (icon, title, `(i)`, Import | Favourites), one scrolling body, and a pinned footer with the live burn estimate above Cancel | Save; its numbers use `common/AnimatedNumber.tsx`. Without an estimate the footer shows a dash, never `~0`. It also exports `SessionFormSection` (titled group) and `SessionPickerField` (a field that opens a picker).
+- `common/SessionEffortSection.tsx`: intensity level or average heart rate, with its own `HeartRatePickerModal`. Its `children` share the intensity mode (training puts RPE there). Picking a level clears `rpe`.
 - **Hints:** the tiny line under a field (`SessionFieldHint`, or a picker field's `hint`) says what it changes. The words live in `utils/formatting/sessionHints.ts` and take the pricing `tier`, so a field that does not set the burn never claims to. Keep them clinical: what the input measures and what it scales, no second person.
-- **Optional numbers** (distance, incline, power) are `common/OptionalWheelField.jsx`: a two-wheel picker with an inline clear button. Saving it unchanged keeps an import's exact value. Only the manual step count is typed (`OptionalNumberField`).
+- **Optional numbers** (distance, incline, power) are `common/OptionalWheelField.tsx`: a two-wheel picker with an inline clear button. Saving it unchanged keeps an import's exact value. Only the manual step count is typed (`OptionalNumberField`).
 - **Type lists** (`CardioTypeListModal` / `TrainingTypeListModal`): a tap only marks the type; **Save** applies it and Cancel drops it. Holding a type pins it, with a one-time `PinHintToast` (`useOneTimeHint`, `userData.hasSeenTypePinHint`, shared by both lists).
 
-An empty list modal shows `common/ModalEmptyState.jsx` (icon tile, title, one line of help, optional action), used by both favourites lists and every Import state. Give the filled list `MODAL_LIST_MIN_HEIGHT_CLASS` so the modal keeps its size. Put the action that fills the list inside the empty state, not also in the header.
+An empty list modal shows `common/ModalEmptyState.tsx` (icon tile, title, one line of help, optional action), used by both favourites lists and every Import state. Give the filled list `MODAL_LIST_MIN_HEIGHT_CLASS` so the modal keeps its size. Put the action that fills the list inside the empty state, not also in the header.
 
 ### Nested Modal Timing
 

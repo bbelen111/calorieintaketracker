@@ -1,7 +1,7 @@
 /**
  * Modal stack ordering + backdrop opacity math.
  *
- * Extracted verbatim from `components/EnergyMap/common/ModalShell.jsx` so the
+ * Extracted verbatim from `components/EnergyMap/common/ModalShell.tsx` so the
  * rules every one of the app's ~69 modal instances depends on can be unit
  * tested without a DOM.
  *
