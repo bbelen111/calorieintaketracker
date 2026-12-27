@@ -1,4 +1,3 @@
-import React from 'react';
 import { motion } from 'framer-motion';
 import {
   CalendarCheck,
@@ -8,18 +7,18 @@ import {
   Scale,
   TrendingUp,
 } from 'lucide-react';
-import { CalendarSummaryTile } from './CalendarSummaryTile';
+import { CalendarSummaryTile } from './CalendarSummaryTile.tsx';
 import {
   formatDateLabel,
   formatSignedDelta,
-} from '../../../../utils/measurements/weight';
-import { formatBodyFat } from '../../../../utils/measurements/bodyFat';
+} from '../../../../utils/measurements/weight.ts';
+import { formatBodyFat } from '../../../../utils/measurements/bodyFat.ts';
 import {
   describeRestingHrMethod,
   formatSignedBpm,
-} from '../../../../utils/formatting/heartRate';
-import { getTodayDateKey } from '../../../../utils/data/dateKeys';
-import { METRIC_UNITS } from '../../../../utils/units/unitFormatter';
+} from '../../../../utils/formatting/heartRate.ts';
+import { getTodayDateKey } from '../../../../utils/data/dateKeys.ts';
+import { METRIC_UNITS } from '../../../../utils/units/unitFormatter.ts';
 import type { getPreviousEntryDelta } from '../../../../utils/measurements/weight.ts';
 import type { UnitFormatter } from '../../../../utils/units/unitFormatter.ts';
 import type {

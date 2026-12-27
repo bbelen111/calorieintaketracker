@@ -1,4 +1,4 @@
-import React, {
+import {
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -15,17 +15,17 @@ import {
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
-import { MEAL_TYPE_ORDER } from '../../../constants/meal/mealTypes';
-import { formatDateKeyUtc } from '../../../utils/data/dateKeys';
-import { getDayIntakeProgress } from '../../../utils/calculations/dayLedgerPresentation';
-import { getNutritionTotalsForDate } from '../../../utils/phases/phases';
+import { MEAL_TYPE_ORDER } from '../../../constants/meal/mealTypes.ts';
+import { formatDateKeyUtc } from '../../../utils/data/dateKeys.ts';
+import { getDayIntakeProgress } from '../../../utils/calculations/dayLedgerPresentation.ts';
+import { getNutritionTotalsForDate } from '../../../utils/phases/phases.ts';
 import {
   BASE_Z_INDEX,
   modalStackManager,
   queueTask,
 } from '../../../utils/visuals/modalStack.ts';
-import { HeroProgressOutline } from './HeroProgressOutline';
-import { SmoothHeight } from './SmoothHeight';
+import { HeroProgressOutline } from './HeroProgressOutline.tsx';
+import { SmoothHeight } from './SmoothHeight.tsx';
 import type {
   MouseEvent,
   PointerEvent,

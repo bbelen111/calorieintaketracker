@@ -1,4 +1,4 @@
-import React, {
+import {
   useState,
   useReducer,
   useMemo,
@@ -26,46 +26,46 @@ import {
   History,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useReducedMotionPreference } from '../../../../hooks/useMotionMode';
-import { useUnits } from '../../../../hooks/useUnits';
-import { resolveScrollBehavior } from '../../../../utils/visuals/motionPreference';
+import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { resolveScrollBehavior } from '../../../../utils/visuals/motionPreference.ts';
 import { shallow } from 'zustand/shallow';
-import { ModalShell } from '../../common/ModalShell';
-import { PinHintToast } from '../../common/PinHintToast';
+import { ModalShell } from '../../common/ModalShell.tsx';
+import { PinHintToast } from '../../common/PinHintToast.tsx';
 import {
   FULLSCREEN_HEADER_PILL_CLASS,
   FullscreenBackButton,
   FullscreenHeaderActionDivider,
-} from '../../common/FullscreenHeaderButtons';
-import { useAnimatedModal } from '../../../../hooks/useAnimatedModal';
-import { ConfirmActionModal } from '../common/ConfirmActionModal';
-import { AddCustomFoodModal } from '../forms/AddCustomFoodModal';
-import { BarcodeEntryModal } from '../forms/BarcodeEntryModal';
-import { FoodSearchChatPanel } from './panels/FoodSearchChatPanel';
+} from '../../common/FullscreenHeaderButtons.tsx';
+import { useAnimatedModal } from '../../../../hooks/useAnimatedModal.ts';
+import { ConfirmActionModal } from '../common/ConfirmActionModal.tsx';
+import { AddCustomFoodModal } from '../forms/AddCustomFoodModal.tsx';
+import { BarcodeEntryModal } from '../forms/BarcodeEntryModal.tsx';
+import { FoodSearchChatPanel } from './panels/FoodSearchChatPanel.tsx';
 import {
   FoodSearchResultsPanel,
   SkeletonResultRows,
-} from './panels/FoodSearchResultsPanel';
-import { FoodSearchFavouritesPanel } from './panels/FoodSearchFavouritesPanel';
-import { FoodSearchRecentsPanel } from './panels/FoodSearchRecentsPanel';
-import { FoodSearchFilterControls } from './panels/FoodSearchFilterControls';
-import { FoodSearchMealPreviewPanel } from './panels/FoodSearchMealPreviewPanel';
-import { FOOD_CATEGORIES } from '../../../../constants/food/foodDatabase';
+} from './panels/FoodSearchResultsPanel.tsx';
+import { FoodSearchFavouritesPanel } from './panels/FoodSearchFavouritesPanel.tsx';
+import { FoodSearchRecentsPanel } from './panels/FoodSearchRecentsPanel.tsx';
+import { FoodSearchFilterControls } from './panels/FoodSearchFilterControls.tsx';
+import { FoodSearchMealPreviewPanel } from './panels/FoodSearchMealPreviewPanel.tsx';
+import { FOOD_CATEGORIES } from '../../../../constants/food/foodDatabase.ts';
 import {
   MEAL_TYPE_ORDER,
   getMealTypeById,
-} from '../../../../constants/meal/mealTypes';
-import { useNetworkStatus } from '../../../../hooks/useNetworkStatus';
-import { useInfiniteScrollSentinel } from '../../../../hooks/useInfiniteScrollSentinel';
-import { resolveAiEntryCategory } from '../../../../utils/food/aiCategory';
-import { buildAiEntryNutrition } from '../../../../utils/food/loggedEntry';
+} from '../../../../constants/meal/mealTypes.ts';
+import { useNetworkStatus } from '../../../../hooks/useNetworkStatus.ts';
+import { useInfiniteScrollSentinel } from '../../../../hooks/useInfiniteScrollSentinel.ts';
+import { resolveAiEntryCategory } from '../../../../utils/food/aiCategory.ts';
+import { buildAiEntryNutrition } from '../../../../utils/food/loggedEntry.ts';
 import {
   buildRecipeFood,
   favouriteToIngredientFood,
   getRecipeStartGrams,
   isRecipeFood,
-} from '../../../../utils/food/recipe';
-import { scaleMacrosFromPer100g } from '../../../../utils/food/portionNormalization';
+} from '../../../../utils/food/recipe.ts';
+import { scaleMacrosFromPer100g } from '../../../../utils/food/portionNormalization.ts';
 import {
   ONLINE_FOOD_CATEGORIES,
   appendUniqueFoodsById,
@@ -79,14 +79,17 @@ import {
   matchesFoodSearchQuery,
   mergeFoodsById,
   scoreLocalNameRelevance,
-} from '../../../../utils/food/foodListing';
-import { parseSearchQuery } from '../../../../utils/food/foodSearchQuery';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
-import { addToFoodCache, trimFoodCache } from '../../../../services/foodCache';
+} from '../../../../utils/food/foodListing.ts';
+import { parseSearchQuery } from '../../../../utils/food/foodSearchQuery.ts';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
+import {
+  addToFoodCache,
+  trimFoodCache,
+} from '../../../../services/foodCache.ts';
 import {
   searchBarcode as searchOpenFoodFactsBarcode,
   OpenFoodFactsError,
-} from '../../../../services/openFoodFacts';
+} from '../../../../services/openFoodFacts.ts';
 import {
   FOOD_SEARCH_SOURCE,
   getFoodSearchSourceLabel,
@@ -94,22 +97,22 @@ import {
   resetAiLookupSessionCache,
   searchFoodsLocal,
   searchFoodsOnline,
-} from '../../../../services/foodSearch';
+} from '../../../../services/foodSearch.ts';
 import {
   buildLookupContextEntryKey,
   parseLookupContextEntryKeyMessageId,
-} from '../../../../services/foodLookupContext';
+} from '../../../../services/foodLookupContext.ts';
 import {
   CHAT_HISTORY_MESSAGE_LIMIT,
   CHAT_PIPELINE_STAGE,
   mergeEntriesWithLookupContext,
   runRagChatPipeline,
-} from '../../../../services/ragChatPipeline';
+} from '../../../../services/ragChatPipeline.ts';
 import {
   BarcodeScannerError,
   canUseNativeBarcodeScanner,
   scanNativeBarcode,
-} from '../../../../services/barcodeScanner';
+} from '../../../../services/barcodeScanner.ts';
 import {
   recordRagExtractionOutcome,
   recordRagImplicitFeedback,
@@ -118,7 +121,7 @@ import {
   recordRagPresentationNameDrift,
   recordRagStageLatency,
   recordRagTokenUsage,
-} from '../../../../services/ragTelemetry';
+} from '../../../../services/ragTelemetry.ts';
 import type { Easing } from 'framer-motion';
 import type {
   ClipboardEvent,
@@ -159,8 +162,8 @@ import type { TimeoutHandle } from './trackerTypes.ts';
 type SearchMode = 'local' | 'online';
 type ViewMode = 'search' | 'favourites' | 'recents' | 'chat';
 type CustomFoodFormProps = ComponentProps<typeof AddCustomFoodModal>;
-type OpenRouterModule = typeof import('../../../../services/openrouter');
-type FoodCatalogModule = typeof import('../../../../services/foodCatalog');
+type OpenRouterModule = typeof import('../../../../services/openrouter.ts');
+type FoodCatalogModule = typeof import('../../../../services/foodCatalog.ts');
 type CardEvent = MouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>;
 type ErrorsBySource = Record<string, string>;
 type ToastTone = 'info' | 'error' | 'success';
@@ -419,7 +422,7 @@ const resolveChatRequestErrorMessage = ({
 let foodCatalogModulePromise: Promise<FoodCatalogModule> | null = null;
 const loadFoodCatalogModule = async () => {
   if (!foodCatalogModulePromise) {
-    foodCatalogModulePromise = import('../../../../services/foodCatalog');
+    foodCatalogModulePromise = import('../../../../services/foodCatalog.ts');
   }
   return foodCatalogModulePromise;
 };
@@ -429,7 +432,7 @@ const PIN_HINT_DURATION_MS = 5000;
 let openRouterModulePromise: Promise<OpenRouterModule> | null = null;
 const loadOpenRouterModule = async () => {
   if (!openRouterModulePromise) {
-    openRouterModulePromise = import('../../../../services/openrouter');
+    openRouterModulePromise = import('../../../../services/openrouter.ts');
   }
   return openRouterModulePromise;
 };

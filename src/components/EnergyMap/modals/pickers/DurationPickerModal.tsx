@@ -1,21 +1,15 @@
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Save } from 'lucide-react';
-import { ModalShell } from '../../common/ModalShell';
+import { ModalShell } from '../../common/ModalShell.tsx';
 import {
   alignScrollContainerToElement,
   createPickerScrollHandler,
-} from '../../../../utils/visuals/scroll';
-import { usePickerAlignment } from '../../../../hooks/usePickerAlignment';
+} from '../../../../utils/visuals/scroll.ts';
+import { usePickerAlignment } from '../../../../hooks/usePickerAlignment.ts';
 import {
   normalizeDurationHours,
   roundDurationHours,
-} from '../../../../utils/formatting/time';
+} from '../../../../utils/formatting/time.ts';
 import type {
   PickerScrollHandler,
   ScrollTimer,
@@ -139,11 +133,10 @@ const convertToPartsFromHours = (
 /**
  * Unified duration picker modal.
  *
- * @param {'minutes' | 'hours'} mode
- *   - `'minutes'` — input via `minutes` prop (total minutes), saves total minutes.
+ * @param mode `'minutes'` — input via `minutes` prop (total minutes), saves total minutes.
  *   - `'hours'`   — input via `initialDuration` prop (decimal hours), saves decimal hours.
- * @param {number} maxHours      Maximum selectable hours (default 24 for minutes, 12 for hours).
- * @param {number} minuteStep    Step size for the minutes column (default 1 for minutes, 5 for hours).
+ * @param maxHours Maximum selectable hours (default 24 for minutes, 12 for hours).
+ * @param minuteStep Step size for the minutes column (default 1 for minutes, 5 for hours).
  */
 export const DurationPickerModal = ({
   isOpen,

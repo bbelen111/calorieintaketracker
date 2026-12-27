@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
-import { DEV_SCENARIOS } from '../scenarios';
-import { applyDevScenario } from '../devApply';
-import { DevCard, DevConfirmButton, DevFeedback } from '../ui';
+import { useState } from 'react';
+import { DEV_SCENARIOS } from '../scenarios.ts';
+import { applyDevScenario } from '../devApply.ts';
+import { DevCard, DevConfirmButton, DevFeedback } from '../ui.tsx';
 import type { DevScenario } from '../scenarios.ts';
 import type { DevFeedbackMessage } from '../ui.tsx';
 

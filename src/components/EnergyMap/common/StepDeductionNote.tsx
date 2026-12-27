@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Heart } from 'lucide-react';
-import { CollapsibleSection } from './CollapsibleSection';
+import { CollapsibleSection } from './CollapsibleSection.tsx';
 import type { resolveStepDetailsForDay } from '../../../utils/calculations/steps.ts';
 
 type StepDetails = Pick<

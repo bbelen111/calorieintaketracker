@@ -280,10 +280,10 @@ export const createBodyFatSparklinePoints = (
  * today (or an explicit `endDateKey`). Uses a trapezoidal (time-weighted)
  * integral across the exact N-day window: values are linearly interpolated
  * between measurements and held flat at the window edges.
- * @param {Array} entries - Body fat entries (sorted internally)
- * @param {number} n - Number of calendar days in the window
- * @param {string|null} [endDateKey=null] - Optional `YYYY-MM-DD` window end; defaults to today
- * @returns {number|null} Trapezoidal window average, or null when the window holds no data
+ * @param entries Body fat entries (sorted internally)
+ * @param n Number of calendar days in the window
+ * @param endDateKey Optional `YYYY-MM-DD` window end; defaults to today
+ * @returns Trapezoidal window average, or null when the window holds no data
  */
 export const calculateNDayBodyFatAverage = (
   entries: unknown,
@@ -299,8 +299,7 @@ export const calculateNDayBodyFatAverage = (
 
 /**
  * Group body fat entries by calendar month and compute monthly averages.
- * @param {Array} entries - Sorted body fat entries
- * @returns {Array<{ key: string, label: string, year: number, month: number, avg: number, entries: Array }>}
+ * @param entries Sorted body fat entries
  */
 export const groupBodyFatEntriesByMonth = (
   entries: unknown

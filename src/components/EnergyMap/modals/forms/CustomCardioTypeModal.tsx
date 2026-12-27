@@ -1,8 +1,8 @@
 import React from 'react';
 import { Save, ChevronsUpDown } from 'lucide-react';
-import { ModalShell } from '../../common/ModalShell';
-import { useAnimatedModal } from '../../../../hooks/useAnimatedModal';
-import { MetValuePickerModal } from '../pickers/MetValuePickerModal';
+import { ModalShell } from '../../common/ModalShell.tsx';
+import { useAnimatedModal } from '../../../../hooks/useAnimatedModal.ts';
+import { MetValuePickerModal } from '../pickers/MetValuePickerModal.tsx';
 import type { Intensity } from '../../../../types/sessions.ts';
 import type { PickerModalBaseProps } from '../../../../types/ui.ts';
 

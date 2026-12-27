@@ -1,5 +1,4 @@
-import React from 'react';
-import { useReducedMotionPreference } from '../../../hooks/useMotionMode';
+import { useReducedMotionPreference } from '../../../hooks/useMotionMode.ts';
 import type { LucideIcon } from 'lucide-react';
 
 export interface SegmentedOption<Id extends string = string> {

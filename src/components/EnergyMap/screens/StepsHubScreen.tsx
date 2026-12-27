@@ -1,4 +1,4 @@
-import React, { memo, useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import {
   CalendarDays,
   ChartColumn,
@@ -11,30 +11,30 @@ import {
   Target,
 } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
-import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
-import { useUnits } from '../../../hooks/useUnits';
-import { buildTrackedStepsByDateMap } from '../../../utils/calculations/activityCalendar';
+import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
+import { useUnits } from '../../../hooks/useUnits.ts';
+import { buildTrackedStepsByDateMap } from '../../../utils/calculations/activityCalendar.ts';
 import {
   calculateStepAverages,
   estimateWalkForSteps,
   formatCompactStepCount,
   resolveStepDetailsForDay,
-} from '../../../utils/calculations/steps';
+} from '../../../utils/calculations/steps.ts';
 import {
   getTodayDateKey,
   getWindowDateKeys,
-} from '../../../utils/data/dateKeys';
-import { formatRelativeTime } from '../../../utils/formatting/relativeTime';
-import { formatDurationLabel } from '../../../utils/formatting/time';
-import { formatPanelDate } from '../../../utils/visuals/trackerHelpers';
+} from '../../../utils/data/dateKeys.ts';
+import { formatRelativeTime } from '../../../utils/formatting/relativeTime.ts';
+import { formatDurationLabel } from '../../../utils/formatting/time.ts';
+import { formatPanelDate } from '../../../utils/visuals/trackerHelpers.tsx';
 import {
   HealthConnectStatus,
   getHealthSourceName,
-} from '../../../constants/health/healthSources';
-import { CardStatMetric, CardStatSplit } from '../common/CardStatSplit';
-import { StepDeductionNote } from '../common/StepDeductionNote';
+} from '../../../constants/health/healthSources.ts';
+import { CardStatMetric, CardStatSplit } from '../common/CardStatSplit.tsx';
+import { StepDeductionNote } from '../common/StepDeductionNote.tsx';
 import type { ComponentProps } from 'react';
-import type { LiveStepsCard } from '../common/LiveStepsCard';
+import type { LiveStepsCard } from '../common/LiveStepsCard.tsx';
 import type { StepEntry } from '../../../types/measurements.ts';
 import type { DateKey } from '../../../types/primitives.ts';
 import type { UserData } from '../../../types/userData.ts';

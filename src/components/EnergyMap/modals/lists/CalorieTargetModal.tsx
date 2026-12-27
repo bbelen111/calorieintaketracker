@@ -1,17 +1,17 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Activity, Flame, Footprints, Info, Pin, Save, X } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
-import { ModalShell } from '../../common/ModalShell';
-import { goals as baseGoals } from '../../../../constants/goals/goals';
-import { normalizeOnTargetTolerance } from '../../../../constants/goals/onTarget';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
-import { useUnits } from '../../../../hooks/useUnits';
-import { useReducedMotionPreference } from '../../../../hooks/useMotionMode';
+import { ModalShell } from '../../common/ModalShell.tsx';
+import { goals as baseGoals } from '../../../../constants/goals/goals.ts';
+import { normalizeOnTargetTolerance } from '../../../../constants/goals/onTarget.ts';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
 import {
   formatIntakeRange,
   judgeIntakeAgainstTarget,
-} from '../../../../utils/calculations/dayLedgerPresentation';
+} from '../../../../utils/calculations/dayLedgerPresentation.ts';
 
 import {
   formatStepsLabel,
@@ -19,7 +19,7 @@ import {
   getOptionBadge,
   groupCalorieTargetOptions,
   isLiveStepOption,
-} from '../../../../utils/calculations/calorieTargetPresentation';
+} from '../../../../utils/calculations/calorieTargetPresentation.ts';
 import type { Transition } from 'framer-motion';
 import type { PointerEvent } from 'react';
 import type { GoalKey } from '../../../../types/phases.ts';

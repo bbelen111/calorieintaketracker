@@ -1,4 +1,3 @@
-import React from 'react';
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -8,7 +7,7 @@ import {
   WEEK_PHASE_MS,
   buildNotchPaths,
   computeNotchGeometry,
-} from './NotchedCardSurface';
+} from './NotchedCardSurface.tsx';
 
 afterEach(() => {
   vi.restoreAllMocks();

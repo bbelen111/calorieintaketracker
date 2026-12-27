@@ -1,7 +1,6 @@
-import React from 'react';
-import { useUnits } from '../../../hooks/useUnits';
-import { formatWorkoutTypeLabel } from '../../../constants/health/workoutTypeMap';
-import { mapWorkoutTypeToCardioType } from '../../../utils/sessions/workoutImport';
+import { useUnits } from '../../../hooks/useUnits.ts';
+import { formatWorkoutTypeLabel } from '../../../constants/health/workoutTypeMap.ts';
+import { mapWorkoutTypeToCardioType } from '../../../utils/sessions/workoutImport.ts';
 import type { CardioTypeCatalog } from '../../../types/sessions.ts';
 import type { SessionHeartRateSummary } from '../../../utils/calculations/heartRate.ts';
 import type { SessionKind } from '../../../utils/notifications/notificationPlanner.ts';

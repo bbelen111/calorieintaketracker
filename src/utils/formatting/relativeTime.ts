@@ -7,9 +7,8 @@
  * omit the label instead of rendering "NaN d ago". A moment slightly in the
  * future (clock skew) reads as `just now`.
  *
- * @param {Date | number | null | undefined} value Past moment.
- * @param {Date | number} [now] Injectable clock for tests.
- * @returns {string | null}
+ * @param value Past moment.
+ * @param now Injectable clock for tests.
  */
 export const formatRelativeTime = (
   value: Date | number | null | undefined,

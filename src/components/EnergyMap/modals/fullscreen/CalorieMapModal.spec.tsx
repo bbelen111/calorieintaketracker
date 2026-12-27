@@ -1,11 +1,10 @@
-import React from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { CalorieMapModal } from './CalorieMapModal';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
-import { DEFAULT_STEP_RANGES } from '../../../../utils/calculations/steps';
+import { CalorieMapModal } from './CalorieMapModal.tsx';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
+import { DEFAULT_STEP_RANGES } from '../../../../utils/calculations/steps.ts';
 import type { UserData } from '../../../../types/userData.ts';
 
 const BASE_USER_DATA = {

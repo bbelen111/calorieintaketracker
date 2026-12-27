@@ -1,14 +1,13 @@
-import React from 'react';
 import type { SVGProps } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { SegmentedToggle } from './SegmentedToggle';
+import { SegmentedToggle } from './SegmentedToggle.tsx';
 import {
   resetMotionMode,
   setMotionMode,
-} from '../../../utils/visuals/motionPreference';
+} from '../../../utils/visuals/motionPreference.ts';
 
 const OPTIONS = [
   { id: 'local', label: 'Local', pillClassName: 'bg-accent-blue' },

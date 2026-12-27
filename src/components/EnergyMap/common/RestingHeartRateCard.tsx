@@ -1,36 +1,36 @@
-import React, { memo, useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { ChevronRight, HeartPulse, Watch } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
-import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
+import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
 import {
   getTodayDateKey,
   getWindowDateKeys,
-} from '../../../utils/data/dateKeys';
+} from '../../../utils/data/dateKeys.ts';
 import {
   getRestingHrSeries,
   resolveRestingHrTrendFamily,
-} from '../../../utils/measurements/heartRate';
+} from '../../../utils/measurements/heartRate.ts';
 import {
   calculateRestingHrTrend,
   resolveHeartRateZones,
-} from '../../../utils/calculations/heartRate';
+} from '../../../utils/calculations/heartRate.ts';
 import {
   describeRestingHrMethod,
   formatSignedBpm,
-} from '../../../utils/formatting/heartRate';
+} from '../../../utils/formatting/heartRate.ts';
 import {
   HealthConnectStatus,
   getHealthSourceName,
-} from '../../../constants/health/healthSources';
+} from '../../../constants/health/healthSources.ts';
 import {
   connectHeartRateSync,
   useHeartRateSyncState,
-} from '../../../services/heartRateSync';
-import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints';
-import { useCardHint } from '../../../hooks/useCardHint';
-import { InsightHeadline } from './InsightHeadline';
-import { CardStatMetric, CardStatSplit } from './CardStatSplit';
-import { CardHintAnchor, CardHintFooter } from './CardHint';
+} from '../../../services/heartRateSync.ts';
+import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints.ts';
+import { useCardHint } from '../../../hooks/useCardHint.ts';
+import { InsightHeadline } from './InsightHeadline.tsx';
+import { CardStatMetric, CardStatSplit } from './CardStatSplit.tsx';
+import { CardHintAnchor, CardHintFooter } from './CardHint.tsx';
 
 const LATEST_LOOKBACK_DAYS = 28;
 

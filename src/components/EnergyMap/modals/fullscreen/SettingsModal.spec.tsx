@@ -1,19 +1,19 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { SettingsModal } from './SettingsModal';
-import { getSettingsParentPage } from '../../../../utils/settings/settingsNavigation';
-import { exportAllDataAsJSON } from '../../../../utils/export';
-import { buildFullExportPayload } from '../../../../utils/data/fullExport';
+import { SettingsModal } from './SettingsModal.tsx';
+import { getSettingsParentPage } from '../../../../utils/settings/settingsNavigation.ts';
+import { exportAllDataAsJSON } from '../../../../utils/export.ts';
+import { buildFullExportPayload } from '../../../../utils/data/fullExport.ts';
 import {
   connectHeartRateSync,
   resetHeartRateSyncState,
-} from '../../../../services/heartRateSync';
-import { resetNotificationState } from '../../../../services/notifications';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
-import { HealthConnectStatus } from '../../../../constants/health/healthSources';
+} from '../../../../services/heartRateSync.ts';
+import { resetNotificationState } from '../../../../services/notifications.ts';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
+import { HealthConnectStatus } from '../../../../constants/health/healthSources.ts';
 import {
   CapacitorMock,
   HealthMock,
@@ -24,7 +24,7 @@ import type { UserEvent } from '@testing-library/user-event';
 import type { UserData } from '../../../../types/userData.ts';
 import type { Loose } from '../../../../tests/types.ts';
 
-vi.mock('../../../../utils/export', () => ({
+vi.mock('../../../../utils/export.ts', () => ({
   exportAllDataAsJSON: vi.fn(),
 }));
 

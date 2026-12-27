@@ -1,15 +1,15 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronRight, X } from 'lucide-react';
-import { IN_APP_BANNER_DURATION_MS } from '../../../constants/notifications/notificationConfig';
+import { IN_APP_BANNER_DURATION_MS } from '../../../constants/notifications/notificationConfig.ts';
 import {
   dismissActiveBanner,
   markInAppNotificationRead,
   useNotificationState,
-} from '../../../services/notifications';
-import { getNotificationPresentation } from '../../../utils/notifications/notificationPresentation';
-import { useMotionMode } from '../../../hooks/useMotionMode';
+} from '../../../services/notifications.ts';
+import { getNotificationPresentation } from '../../../utils/notifications/notificationPresentation.ts';
+import { useMotionMode } from '../../../hooks/useMotionMode.ts';
 import type { MotionProps } from 'framer-motion';
 import type { CSSProperties } from 'react';
 import type { NotificationExtra } from '../../../utils/notifications/notificationPlanner.ts';

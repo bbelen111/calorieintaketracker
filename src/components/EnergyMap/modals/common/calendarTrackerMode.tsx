@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Beef,
@@ -12,15 +12,15 @@ import {
   Target,
   Utensils,
 } from 'lucide-react';
-import { HeroProgressOutline } from '../../common/HeroProgressOutline';
-import { CalendarSummaryTile } from './CalendarSummaryTile';
-import { formatDateKeyUtc } from '../../../../utils/data/dateKeys';
-import { formatDateLabel } from '../../../../utils/measurements/weight';
+import { HeroProgressOutline } from '../../common/HeroProgressOutline.tsx';
+import { CalendarSummaryTile } from './CalendarSummaryTile.tsx';
+import { formatDateKeyUtc } from '../../../../utils/data/dateKeys.ts';
+import { formatDateLabel } from '../../../../utils/measurements/weight.ts';
 import {
   INTAKE_TARGET_STATUS,
   formatIntakeRange,
   getDayIntakeProgress,
-} from '../../../../utils/calculations/dayLedgerPresentation';
+} from '../../../../utils/calculations/dayLedgerPresentation.ts';
 import type { LucideIcon } from 'lucide-react';
 import type {
   MonthSummary,

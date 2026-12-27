@@ -1,8 +1,7 @@
-import React from 'react';
 import { ChefHat, Info, Utensils, X } from 'lucide-react';
-import { ModalShell } from '../../common/ModalShell';
-import { RECIPE_MAX_SERVING_GRAMS } from '../../../../utils/food/recipe';
-import { useUnits } from '../../../../hooks/useUnits';
+import { ModalShell } from '../../common/ModalShell.tsx';
+import { RECIPE_MAX_SERVING_GRAMS } from '../../../../utils/food/recipe.ts';
+import { useUnits } from '../../../../hooks/useUnits.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 
 /**

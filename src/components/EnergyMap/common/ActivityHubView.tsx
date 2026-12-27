@@ -1,4 +1,4 @@
-import React, { memo, useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import {
   Calendar,
   Edit3,
@@ -8,15 +8,15 @@ import {
   Star,
   Trash2,
 } from 'lucide-react';
-import { useUnits } from '../../../hooks/useUnits';
-import { isHeartRateTrackingEnabled } from '../../../constants/health/heartRate';
+import { useUnits } from '../../../hooks/useUnits.ts';
+import { isHeartRateTrackingEnabled } from '../../../constants/health/heartRate.ts';
 import {
   getHeartRateZone,
   resolveHeartRateZones,
-} from '../../../utils/calculations/heartRate';
-import { formatPanelDate } from '../../../utils/visuals/trackerHelpers';
-import { getTodayDateKey } from '../../../utils/data/dateKeys';
-import { HeartRateSourceGlyph } from './HeartRateBadges';
+} from '../../../utils/calculations/heartRate.ts';
+import { formatPanelDate } from '../../../utils/visuals/trackerHelpers.tsx';
+import { getTodayDateKey } from '../../../utils/data/dateKeys.ts';
+import { HeartRateSourceGlyph } from './HeartRateBadges.tsx';
 import type { LucideIcon } from 'lucide-react';
 import type { UnitFormatter } from '../../../utils/units/unitFormatter.ts';
 import type {

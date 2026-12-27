@@ -118,8 +118,6 @@ export const hasLoggedFood = (snapshot: SnapshotInput): boolean => {
  * - `nominal`: a legacy snapshot without it; falls back to the nominal delta
  *   of its `goalAtSnapshot` (phase overrides are not recoverable from history).
  * - `null`: neither is known, so no judgement can be made about that day.
- *
- * @returns {{ target: number, source: 'recorded'|'nominal' }|null}
  */
 export const resolveSnapshotGoalTarget = (
   snapshot: SnapshotInput
@@ -154,9 +152,9 @@ export const resolveSnapshotGoalTarget = (
  * without a target, goal-mode phases and coincidental matches keep their
  * record. Only `goalAtSnapshot` changes; the target and every number stay.
  *
- * @param {Object<string, object>} snapshots - `dailySnapshots`
- * @param {object[]} phases - normalized phase records
- * @returns {Object<string, object>} the same object when nothing needed repair
+ * @param snapshots `dailySnapshots`
+ * @param phases normalized phase records
+ * @returns the same object when nothing needed repair
  */
 export const reconcileSnapshotGoalsWithPhases = (
   snapshots: DailySnapshots,
@@ -514,8 +512,7 @@ export const buildDailySnapshot = ({
  * rather than today's settings. Both resolvers fall back to current
  * `userData` flags, so the off cases are pinned with `enabled: false`.
  *
- * @param {object} snapshot – a `dailySnapshots[dateKey]` record
- * @param {{ nutritionTotals?: object }} [options]
+ * @param snapshot a `dailySnapshots[dateKey]` record
  */
 export const resolveSnapshotBreakdownContexts = (
   snapshot: SnapshotInput,

@@ -1,26 +1,20 @@
-import React, {
-  useEffect,
-  useRef,
-  useCallback,
-  useMemo,
-  useState,
-} from 'react';
+import { useEffect, useRef, useCallback, useMemo, useState } from 'react';
 import { Save } from 'lucide-react';
-import { ModalShell } from '../../common/ModalShell';
-import { DualWheelModal } from './DualWheelModal';
-import { useUnits } from '../../../../hooks/useUnits';
-import { buildHeightWheel } from '../../../../utils/units/wheelConfigs';
+import { ModalShell } from '../../common/ModalShell.tsx';
+import { DualWheelModal } from './DualWheelModal.tsx';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { buildHeightWheel } from '../../../../utils/units/wheelConfigs.ts';
 
 import {
   alignScrollContainerToValue,
   createPickerScrollHandler,
-} from '../../../../utils/visuals/scroll';
-import { usePickerAlignment } from '../../../../hooks/usePickerAlignment';
+} from '../../../../utils/visuals/scroll.ts';
+import { usePickerAlignment } from '../../../../hooks/usePickerAlignment.ts';
 import {
   HEIGHT_MAX,
   HEIGHT_MIN,
   sanitizeHeight,
-} from '../../../../utils/measurements/profile';
+} from '../../../../utils/measurements/profile.ts';
 import type {
   PickerScrollHandler,
   ScrollTimer,

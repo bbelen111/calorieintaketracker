@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useEnergyMapStore } from '../store/useEnergyMapStore';
+import { useEnergyMapStore } from '../store/useEnergyMapStore.ts';
 
 interface IdleHandle {
   id: number;
@@ -68,7 +68,7 @@ export const useFoodCatalogWarmUp = () => {
 
     const delayTimer = window.setTimeout(() => {
       idleHandle = scheduleIdleCallback(() => {
-        import('../services/foodCatalog')
+        import('../services/foodCatalog.ts')
           .then((module) => module.warmUpFoodCatalog())
           .catch(() => {
             // Best effort only: the first real query retries lazily.

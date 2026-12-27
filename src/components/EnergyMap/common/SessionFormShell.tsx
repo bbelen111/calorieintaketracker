@@ -1,8 +1,8 @@
-import React, { useCallback } from 'react';
+import { useCallback } from 'react';
 import { ChevronsUpDown, Info, Star, X } from 'lucide-react';
-import { AnimatedNumber } from './AnimatedNumber';
-import { ModalShell } from './ModalShell';
-import { useUnits } from '../../../hooks/useUnits';
+import { AnimatedNumber } from './AnimatedNumber.tsx';
+import { ModalShell } from './ModalShell.tsx';
+import { useUnits } from '../../../hooks/useUnits.ts';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 

@@ -1,4 +1,3 @@
-import React from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Flame, Info, ListChecks } from 'lucide-react';
@@ -9,7 +8,7 @@ import {
   FullscreenHeaderActionButton,
   FullscreenHeaderActionDivider,
   FullscreenHeaderActionPill,
-} from './FullscreenHeaderButtons';
+} from './FullscreenHeaderButtons.tsx';
 
 describe('FullscreenHeaderButtons', () => {
   it('renders FullscreenBackButton with Calorie Map padding and calls onClick', async () => {

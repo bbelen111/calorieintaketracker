@@ -1,6 +1,5 @@
-import React from 'react';
 import { Bluetooth, Watch } from 'lucide-react';
-import { HEART_RATE_ZONE_CLASSES } from '../../../constants/health/heartRate';
+import { HEART_RATE_ZONE_CLASSES } from '../../../constants/health/heartRate.ts';
 import type { HeartRateZoneKey } from '../../../constants/health/heartRate.ts';
 import type {
   HeartRateZone,

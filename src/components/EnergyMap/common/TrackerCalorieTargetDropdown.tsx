@@ -1,4 +1,4 @@
-import React, {
+import {
   memo,
   useEffect,
   useLayoutEffect,
@@ -10,21 +10,21 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Footprints, Settings2 } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
-import { normalizeOnTargetTolerance } from '../../../constants/goals/onTarget';
-import { useReducedMotionPreference } from '../../../hooks/useMotionMode';
-import { useUnits } from '../../../hooks/useUnits';
-import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
+import { normalizeOnTargetTolerance } from '../../../constants/goals/onTarget.ts';
+import { useReducedMotionPreference } from '../../../hooks/useMotionMode.ts';
+import { useUnits } from '../../../hooks/useUnits.ts';
+import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
 import {
   formatStepsLabel,
   formatTdeeLabel,
   getOptionBadge,
   groupCalorieTargetOptions,
   isLiveStepOption,
-} from '../../../utils/calculations/calorieTargetPresentation';
+} from '../../../utils/calculations/calorieTargetPresentation.ts';
 import {
   formatIntakeRange,
   judgeIntakeAgainstTarget,
-} from '../../../utils/calculations/dayLedgerPresentation';
+} from '../../../utils/calculations/dayLedgerPresentation.ts';
 import {
   BASE_Z_INDEX,
   modalStackManager,

@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useMemo } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ChevronRight,
@@ -10,26 +10,26 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
-import { goals as baseGoals } from '../../../../constants/goals/goals';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
-import { useUnits } from '../../../../hooks/useUnits';
-import { useReducedMotionPreference } from '../../../../hooks/useMotionMode';
+import { goals as baseGoals } from '../../../../constants/goals/goals.ts';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
 import {
   DEFAULT_STEP_RANGES,
   getStepDetails,
-} from '../../../../utils/calculations/steps';
-import { ModalShell } from '../../common/ModalShell';
+} from '../../../../utils/calculations/steps.ts';
+import { ModalShell } from '../../common/ModalShell.tsx';
 import {
   FullscreenBackButton,
   FullscreenHeaderActionButton,
   FullscreenHeaderActionDivider,
   FullscreenHeaderActionPill,
-} from '../../common/FullscreenHeaderButtons';
-import { StepEstimatorCard } from '../../common/CalorieMapCompanionCards';
+} from '../../common/FullscreenHeaderButtons.tsx';
+import { StepEstimatorCard } from '../../common/CalorieMapCompanionCards.tsx';
 import {
   clampCustomTdeeModifierPercent,
   formatCustomTdeeModifierPercent,
-} from '../../../../utils/calculations/customTdeeModifier';
+} from '../../../../utils/calculations/customTdeeModifier.ts';
 import type { Easing, MotionProps } from 'framer-motion';
 import type { BreakdownRequest } from '../../../../hooks/useCalorieTargetAndBreakdown.ts';
 import type { DayType } from '../../../../types/primitives.ts';

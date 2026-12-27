@@ -1,13 +1,12 @@
-import React from 'react';
 import { Info, X } from 'lucide-react';
 import {
   STEP_LENGTH_MAX_CM,
   STEP_LENGTH_MIN_CM,
   STEP_PACE_PRESETS,
-} from '../../../../constants/activity/stepBurn';
-import { useUnits } from '../../../../hooks/useUnits';
-import { KG_PER_LB } from '../../../../utils/units/unitFormatter';
-import { ModalShell } from '../../common/ModalShell';
+} from '../../../../constants/activity/stepBurn.ts';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { KG_PER_LB } from '../../../../utils/units/unitFormatter.ts';
+import { ModalShell } from '../../common/ModalShell.tsx';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 
 export const StepsInfoModal = ({

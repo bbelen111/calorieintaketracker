@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   BatteryMedium,
   Bluetooth,
@@ -9,27 +9,27 @@ import {
   Trash2,
 } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
-import { ModalShell } from '../../common/ModalShell';
-import { FullscreenBackButton } from '../../common/FullscreenHeaderButtons';
-import { HeartRateZoneBars } from '../../common/HeartRateBadges';
-import { ConfirmActionModal } from '../common/ConfirmActionModal';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
-import { useAnimatedModal } from '../../../../hooks/useAnimatedModal';
-import { useUnits } from '../../../../hooks/useUnits';
+import { ModalShell } from '../../common/ModalShell.tsx';
+import { FullscreenBackButton } from '../../common/FullscreenHeaderButtons.tsx';
+import { HeartRateZoneBars } from '../../common/HeartRateBadges.tsx';
+import { ConfirmActionModal } from '../common/ConfirmActionModal.tsx';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
+import { useAnimatedModal } from '../../../../hooks/useAnimatedModal.ts';
+import { useUnits } from '../../../../hooks/useUnits.ts';
 import {
   getHeartRateZone,
   resolveHeartRateZones,
-} from '../../../../utils/calculations/heartRate';
-import { calculateCaloriesPerMinuteFromHeartRate } from '../../../../utils/calculations/calculations';
-import { formatElapsed } from '../../../../utils/formatting/heartRate';
-import { HEART_RATE_ZONE_CLASSES } from '../../../../constants/health/heartRate';
+} from '../../../../utils/calculations/heartRate.ts';
+import { calculateCaloriesPerMinuteFromHeartRate } from '../../../../utils/calculations/calculations.ts';
+import { formatElapsed } from '../../../../utils/formatting/heartRate.ts';
+import { HEART_RATE_ZONE_CLASSES } from '../../../../constants/health/heartRate.ts';
 import {
   cancelRecording,
   connectSensor,
   finishRecording,
   startRecording,
   useHeartRateSensorState,
-} from '../../../../services/heartRateSensor';
+} from '../../../../services/heartRateSensor.ts';
 import type { LiveRecordingSummary } from '../../../../utils/calculations/sessionHeartRate.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 

@@ -1,5 +1,5 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
-import { useReducedMotionPreference } from '../../../hooks/useMotionMode';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { useReducedMotionPreference } from '../../../hooks/useMotionMode.ts';
 import type { ReactNode } from 'react';
 
 const HEIGHT_TRANSITION = 'height 260ms cubic-bezier(0.32, 0.72, 0, 1)';

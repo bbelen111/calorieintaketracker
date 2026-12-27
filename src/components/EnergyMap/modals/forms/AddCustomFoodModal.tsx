@@ -8,23 +8,23 @@ import {
   Trash2,
   Utensils,
 } from 'lucide-react';
-import { ModalShell } from '../../common/ModalShell';
-import { SegmentedToggle } from '../../common/SegmentedToggle';
-import { NumericValuePickerModal } from '../pickers/NumericValuePickerModal';
-import { DualWheelModal } from '../pickers/DualWheelModal';
-import { EnergyPickerModal } from '../pickers/EnergyPickerModal';
+import { ModalShell } from '../../common/ModalShell.tsx';
+import { SegmentedToggle } from '../../common/SegmentedToggle.tsx';
+import { NumericValuePickerModal } from '../pickers/NumericValuePickerModal.tsx';
+import { DualWheelModal } from '../pickers/DualWheelModal.tsx';
+import { EnergyPickerModal } from '../pickers/EnergyPickerModal.tsx';
 import {
   buildHundredsWheel,
   buildTenthsWheel,
-} from '../../../../utils/units/wheelConfigs';
-import { roundTo } from '../../../../utils/units/unitFormatter';
-import { useUnits } from '../../../../hooks/useUnits';
-import { ConfirmActionModal } from '../common/ConfirmActionModal';
-import { AddCustomFoodInfoModal } from '../info/AddCustomFoodInfoModal';
-import { RecipeIngredientsSection } from './RecipeIngredientsSection';
-import { useAnimatedModal } from '../../../../hooks/useAnimatedModal';
-import { useReducedMotionPreference } from '../../../../hooks/useMotionMode';
-import { FOOD_CATEGORIES } from '../../../../constants/food/foodDatabase';
+} from '../../../../utils/units/wheelConfigs.ts';
+import { roundTo } from '../../../../utils/units/unitFormatter.ts';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { ConfirmActionModal } from '../common/ConfirmActionModal.tsx';
+import { AddCustomFoodInfoModal } from '../info/AddCustomFoodInfoModal.tsx';
+import { RecipeIngredientsSection } from './RecipeIngredientsSection.tsx';
+import { useAnimatedModal } from '../../../../hooks/useAnimatedModal.ts';
+import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
+import { FOOD_CATEGORIES } from '../../../../constants/food/foodDatabase.ts';
 import {
   NUTRIENT_PICKER_FIELDS,
   getPortionWeightField,
@@ -33,7 +33,7 @@ import {
   formatPickerDisplayValue,
   formatPickerValueForState,
   normalizePickerValue,
-} from '../../../../utils/food/nutrientPicker';
+} from '../../../../utils/food/nutrientPicker.ts';
 import {
   RECIPE_MAX_INGREDIENTS,
   RECIPE_MAX_SERVINGS,
@@ -42,7 +42,7 @@ import {
   buildRecipeIngredient,
   createRecipeId,
   validateRecipeDraft,
-} from '../../../../utils/food/recipe';
+} from '../../../../utils/food/recipe.ts';
 import type { Easing } from 'framer-motion';
 import type { SegmentedOption } from '../../common/SegmentedToggle.tsx';
 import type {
@@ -117,7 +117,7 @@ interface AddCustomFoodModalProps extends ModalBaseProps {
 // paging, portion wheel) only matters once someone opens Recipe mode, so it
 // stays out of this modal's chunk.
 const RecipeIngredientPickerModal = React.lazy(() =>
-  import('../fullscreen/RecipeIngredientPickerModal').then((module) => ({
+  import('../fullscreen/RecipeIngredientPickerModal.tsx').then((module) => ({
     default: module.RecipeIngredientPickerModal,
   }))
 );

@@ -7,7 +7,7 @@ import {
   setTorch,
   stopCameraStream,
   supportsTorch,
-} from '../services/cameraCapture';
+} from '../services/cameraCapture.ts';
 
 type CameraStatus = 'starting' | 'live' | 'error';
 
@@ -37,20 +37,6 @@ const STARTING: CameraOutcome = { status: 'starting' };
  * `status` is derived: an outcome counts only for the request that produced it,
  * so a flip or retry reads as `'starting'` at once, while becoming inactive
  * keeps the last frozen frame visible until unmount.
- *
- * @param {boolean} [isActive=true]
- * @returns {{
- *   videoRef: import('react').RefObject<HTMLVideoElement>,
- *   status: 'starting'|'live'|'error',
- *   errorReason?: string,
- *   canFlip: boolean,
- *   canTorch: boolean,
- *   isTorchOn: boolean,
- *   isMirrored: boolean,
- *   flipCamera: () => void,
- *   retry: () => void,
- *   toggleTorch: () => Promise<void>,
- * }}
  */
 export const useCameraStream = (isActive = true) => {
   const videoRef = useRef<HTMLVideoElement>(null);

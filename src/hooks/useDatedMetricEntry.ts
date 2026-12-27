@@ -1,12 +1,12 @@
 import { useCallback, useState } from 'react';
-import { getTodayDateKey } from '../utils/data/dateKeys';
+import { getTodayDateKey } from '../utils/data/dateKeys.ts';
 import {
   buildAddMetricDraft,
   buildEditMetricDraft,
   hasDatedMetricConflict,
   validateDatedMetricSave,
-} from '../utils/measurements/datedMetricEntry';
-import { normalizeDateKey } from '../utils/measurements/weight';
+} from '../utils/measurements/datedMetricEntry.ts';
+import { normalizeDateKey } from '../utils/measurements/weight.ts';
 import type { DateKey } from '../types/primitives.ts';
 import type {
   EntryMode,

@@ -1,7 +1,7 @@
-import React, { useMemo } from 'react';
-import { DualWheelModal } from './DualWheelModal';
-import { useUnits } from '../../../../hooks/useUnits';
-import { buildHundredsWheel } from '../../../../utils/units/wheelConfigs';
+import { useMemo } from 'react';
+import { DualWheelModal } from './DualWheelModal.tsx';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { buildHundredsWheel } from '../../../../utils/units/wheelConfigs.ts';
 import type { PickerModalBaseProps } from '../../../../types/ui.ts';
 
 interface EnergyPickerModalProps extends PickerModalBaseProps {

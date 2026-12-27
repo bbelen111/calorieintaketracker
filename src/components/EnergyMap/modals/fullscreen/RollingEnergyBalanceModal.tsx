@@ -1,4 +1,4 @@
-import React, {
+import {
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -17,44 +17,44 @@ import {
   X,
 } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
-import { useReducedMotionPreference } from '../../../../hooks/useMotionMode';
-import { useElementSize } from '../../../../hooks/useElementSize';
-import { ModalShell } from '../../common/ModalShell';
+import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
+import { useElementSize } from '../../../../hooks/useElementSize.ts';
+import { ModalShell } from '../../common/ModalShell.tsx';
 import {
   FullscreenBackButton,
   FullscreenHeaderActionButton,
   FullscreenHeaderActionDivider,
   FullscreenHeaderActionPill,
-} from '../../common/FullscreenHeaderButtons';
+} from '../../common/FullscreenHeaderButtons.tsx';
 import {
   TrackerSelectionCard,
   TrackerCardMetric,
-} from '../../common/TrackerSelectionCard';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
+} from '../../common/TrackerSelectionCard.tsx';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 import {
   formatDateKeyUtc,
   getTodayDateKey,
-} from '../../../../utils/data/dateKeys';
+} from '../../../../utils/data/dateKeys.ts';
 import {
   calculateRollingEnergyBalance,
   getDailyBalanceKind,
   ROLLING_BALANCE_WINDOWS,
   DEFAULT_ROLLING_BALANCE_WINDOW_DAYS,
   MAINTENANCE_EPSILON,
-} from '../../../../utils/calculations/rollingEnergyBalance';
-import { hasLoggedFood } from '../../../../utils/calculations/dailySnapshots';
+} from '../../../../utils/calculations/rollingEnergyBalance.ts';
+import { hasLoggedFood } from '../../../../utils/calculations/dailySnapshots.ts';
 import {
   clampCustomTdeeModifierPercent,
   formatCustomTdeeModifierPercent,
-} from '../../../../utils/calculations/customTdeeModifier';
+} from '../../../../utils/calculations/customTdeeModifier.ts';
 import {
   calculateWeightTrend,
   formatDateLabel,
   normalizeDateKey,
-} from '../../../../utils/measurements/weight';
-import { sortBodyFatEntries } from '../../../../utils/measurements/bodyFat';
-import { formatWeeklyRate } from '../../../../utils/visuals/trackerHelpers';
-import { useUnits } from '../../../../hooks/useUnits';
+} from '../../../../utils/measurements/weight.ts';
+import { sortBodyFatEntries } from '../../../../utils/measurements/bodyFat.ts';
+import { formatWeeklyRate } from '../../../../utils/visuals/trackerHelpers.tsx';
+import { useUnits } from '../../../../hooks/useUnits.ts';
 import type { MouseEvent, ReactNode } from 'react';
 import type { DailySnapshot } from '../../../../types/snapshots.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';

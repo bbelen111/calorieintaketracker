@@ -355,25 +355,10 @@ const resolveMetricEnergyDelta = ({
 /**
  * Estimates required daily calorie delta needed to reach weight/body-fat targets.
  *
- * @param {Object} params
- * @param {string} params.startDate - Start date key (YYYY-MM-DD).
- * @param {string} params.endDate - End date key (YYYY-MM-DD), must be after start.
- * @param {number|string|null|undefined} [params.startWeightKg]
- * @param {number|string|null|undefined} [params.targetWeightKg]
- * @param {number|string|null|undefined} [params.startBodyFatPercent]
- * @param {number|string|null|undefined} [params.targetBodyFatPercent]
- * @param {{ errorCode?: string | null } | null} [params.diagnostics] - Optional mutable diagnostics receiver.
- * @returns {null | {
- *  startDate: string,
- *  endDate: string,
- *  daySpan: number,
- *  targetMetric: 'weight' | 'bodyFat' | 'weight_and_body_fat',
- *  totalDeltaCalories: number,
- *  requiredDailyDeltaCalories: number,
- *  aggressivenessBand: 'strict' | 'lenient' | 'blocked',
- *  recommendedGoalType: string, // a goal key (resolveGoalForDailyDelta)
- *  components: { weightDeltaKcal: number | null, bodyFatDeltaKcal: number | null },
- * }}
+ * @param params.startDate Start date key (YYYY-MM-DD).
+ * @param params.endDate End date key (YYYY-MM-DD), must be after start.
+ * @param params.diagnostics Optional mutable diagnostics receiver.
+ * @returns `recommendedGoalType` is a goal key (`resolveGoalForDailyDelta`).
  */
 export const estimateRequiredDailyEnergyDelta = ({
   startDate,
@@ -677,31 +662,9 @@ const buildBandRangesByDaySpan = (
 /**
  * Builds feasible end-date bands for a target plan.
  *
- * @param {Object} params
- * @param {string} params.startDate
- * @param {string} params.minEndDate
- * @param {string} params.maxEndDate
- * @param {number|string|null|undefined} [params.startWeightKg]
- * @param {number|string|null|undefined} [params.targetWeightKg]
- * @param {number|string|null|undefined} [params.startBodyFatPercent]
- * @param {number|string|null|undefined} [params.targetBodyFatPercent]
- * @param {boolean} [params.includeDateKeys=false] - Materialize per-day date keys when explicitly requested.
- * @param {boolean} [params.includeEvaluations=false] - Include per-day evaluations when explicitly requested.
- * @param {{ errorCode?: string | null } | null} [params.diagnostics] - Optional mutable diagnostics receiver.
- * @returns {{
- *  strictDateKeys: string[],
- *  lenientDateKeys: string[],
- *  blockedDateKeys: string[],
- *  strictDaySpanRanges: Array<{minDaySpan: number, maxDaySpan: number}>,
- *  lenientDaySpanRanges: Array<{minDaySpan: number, maxDaySpan: number}>,
- *  blockedDaySpanRanges: Array<{minDaySpan: number, maxDaySpan: number}>,
- *  strictCount: number,
- *  lenientCount: number,
- *  blockedCount: number,
- *  feasibleMinDateKey: string | null,
- *  feasibleMaxDateKey: string | null,
- *  evaluations: Array<{dateKey: string, aggressivenessBand: 'strict' | 'lenient' | 'blocked', requiredDailyDeltaCalories: number | null, daySpan: number | null}>
- * }}
+ * @param params.includeDateKeys Materialize per-day date keys when explicitly requested.
+ * @param params.includeEvaluations Include per-day evaluations when explicitly requested.
+ * @param params.diagnostics Optional mutable diagnostics receiver.
  */
 export const buildFeasibleDateBands = ({
   startDate,
@@ -860,28 +823,8 @@ export const buildFeasibleDateBands = ({
 /**
  * Derives a target-mode creation payload from target inputs and date span.
  *
- * @param {Object} params
- * @param {string} params.startDate
- * @param {string} params.endDate
- * @param {number|string|null|undefined} [params.startWeightKg]
- * @param {number|string|null|undefined} [params.targetWeightKg]
- * @param {number|string|null|undefined} [params.startBodyFatPercent]
- * @param {number|string|null|undefined} [params.targetBodyFatPercent]
- * @param {{ errorCode?: string | null } | null} [params.diagnostics] - Optional mutable diagnostics receiver.
- * @returns {null | {
- *  creationMode: 'target',
- *  targetMetric: 'weight' | 'bodyFat' | 'weight_and_body_fat',
- *  recommendedGoalType: string, // a goal key (resolveGoalForDailyDelta)
- *  smartCaloriePlan: {
- *    requiredDailyDeltaCalories: number,
- *    totalDeltaCalories: number,
- *    daySpan: number,
- *    aggressivenessBand: 'strict' | 'lenient' | 'blocked',
- *    components: { weightDeltaKcal: number | null, bodyFatDeltaKcal: number | null },
- *    startDate: string,
- *    endDate: string,
- *  },
- * }}
+ * @param params.diagnostics Optional mutable diagnostics receiver.
+ * @returns `recommendedGoalType` is a goal key (`resolveGoalForDailyDelta`).
  */
 export const deriveTargetCreationModePayload = ({
   startDate,
@@ -929,23 +872,7 @@ export const deriveTargetCreationModePayload = ({
  * body-fat-percentage change. Estimating body-fat percentage change requires a
  * separate tissue-composition model.
  *
- * @param {Object} params
- * @param {string} params.startDate
- * @param {string} params.endDate
- * @param {string} params.goalType
- * @param {number|string|null|undefined} params.currentWeightKg
- * @param {{ errorCode?: string | null } | null} [params.diagnostics] - Optional mutable diagnostics receiver.
- * @returns {null | {
- *  startDate: string,
- *  endDate: string,
- *  daySpan: number,
- *  dailyDelta: number,
- *  totalDeltaCalories: number,
- *  predictedWeightDeltaKg: number,
- *  predictedWeightDeltaKgExact: number,
- *  predictedWeightDeltaPercent: number | null,
- *  predictedBodyFatDeltaPercent: number | null,
- * }}
+ * @param params.diagnostics Optional mutable diagnostics receiver.
  */
 export const estimateGoalModeProjection = ({
   startDate,

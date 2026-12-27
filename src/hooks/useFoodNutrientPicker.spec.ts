@@ -1,9 +1,9 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { NUTRIENT_PICKER_FIELDS } from '../utils/food/nutrientPicker';
-import { useAnimatedModal } from './useAnimatedModal';
-import { useFoodNutrientPicker } from './useFoodNutrientPicker';
+import { NUTRIENT_PICKER_FIELDS } from '../utils/food/nutrientPicker.ts';
+import { useAnimatedModal } from './useAnimatedModal.ts';
+import { useFoodNutrientPicker } from './useFoodNutrientPicker.ts';
 import type { Overrides } from '../tests/types.ts';
 
 type Options = Parameters<typeof useFoodNutrientPicker>[0];

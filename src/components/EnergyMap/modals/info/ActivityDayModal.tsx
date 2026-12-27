@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   Activity,
   Bed,
@@ -15,21 +15,21 @@ import {
   Target,
   Trash2,
 } from 'lucide-react';
-import { ModalShell } from '../../common/ModalShell';
-import { StepDeductionNote } from '../../common/StepDeductionNote';
-import { HeartRateSourceGlyph } from '../../common/HeartRateBadges';
-import { isHeartRateTrackingEnabled } from '../../../../constants/health/heartRate';
+import { ModalShell } from '../../common/ModalShell.tsx';
+import { StepDeductionNote } from '../../common/StepDeductionNote.tsx';
+import { HeartRateSourceGlyph } from '../../common/HeartRateBadges.tsx';
+import { isHeartRateTrackingEnabled } from '../../../../constants/health/heartRate.ts';
 import {
   formatDateKeyUtc,
   getTodayDateKey,
-} from '../../../../utils/data/dateKeys';
-import { formatDateLabel } from '../../../../utils/measurements/weight';
+} from '../../../../utils/data/dateKeys.ts';
+import { formatDateLabel } from '../../../../utils/measurements/weight.ts';
 import {
   buildActivityBurnSegments,
   buildActivityDayDetail,
-} from '../../../../utils/calculations/activityCalendar';
-import { isValidDaySnapshot } from '../../../../utils/calculations/dayLedgerPresentation';
-import { useUnits } from '../../../../hooks/useUnits';
+} from '../../../../utils/calculations/activityCalendar.ts';
+import { isValidDaySnapshot } from '../../../../utils/calculations/dayLedgerPresentation.ts';
+import { useUnits } from '../../../../hooks/useUnits.ts';
 import type { TouchEvent } from 'react';
 import type { StepEntry } from '../../../../types/measurements.ts';
 import type { DateKey, EntityId } from '../../../../types/primitives.ts';

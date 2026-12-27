@@ -1,10 +1,10 @@
-import React, { useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { CollapsibleSection } from './CollapsibleSection';
+import { CollapsibleSection } from './CollapsibleSection.tsx';
 import {
   MAX_NOTES_LENGTH,
   MAX_TITLE_LENGTH,
-} from '../../../utils/sessions/sessionFields';
+} from '../../../utils/sessions/sessionFields.ts';
 import type { ReactNode } from 'react';
 import type { SessionDraft } from '../../../types/sessions.ts';
 

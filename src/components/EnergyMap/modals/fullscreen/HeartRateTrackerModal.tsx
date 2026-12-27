@@ -15,60 +15,60 @@ import {
   Watch,
 } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
-import { useElementSize } from '../../../../hooks/useElementSize';
-import { ModalShell } from '../../common/ModalShell';
+import { useElementSize } from '../../../../hooks/useElementSize.ts';
+import { ModalShell } from '../../common/ModalShell.tsx';
 import {
   FullscreenBackButton,
   FullscreenHeaderActionButton,
   FullscreenHeaderActionPill,
-} from '../../common/FullscreenHeaderButtons';
+} from '../../common/FullscreenHeaderButtons.tsx';
 import {
   TrackerCardMetric,
   TrackerSelectionCard,
-} from '../../common/TrackerSelectionCard';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
+} from '../../common/TrackerSelectionCard.tsx';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 import {
   getTodayDateKey,
   getWindowDateKeys,
-} from '../../../../utils/data/dateKeys';
+} from '../../../../utils/data/dateKeys.ts';
 import {
   formatDateLabel,
   getPreviousEntryDelta,
   getWindowAverageDeviation,
-} from '../../../../utils/measurements/weight';
+} from '../../../../utils/measurements/weight.ts';
 import {
   getRestingHrSeries,
   resolveRestingHrTrendFamily,
-} from '../../../../utils/measurements/heartRate';
+} from '../../../../utils/measurements/heartRate.ts';
 import {
   calculateRestingHrTrend,
   resolveHeartRateZones,
-} from '../../../../utils/calculations/heartRate';
-import { buildTaggedChartSlots } from '../../../../utils/visuals/trackerHelpers';
+} from '../../../../utils/calculations/heartRate.ts';
+import { buildTaggedChartSlots } from '../../../../utils/visuals/trackerHelpers.tsx';
 import {
   buildBezierPaths,
   buildGapAwarePathRuns,
-} from '../../../../utils/visuals/bezierPath';
+} from '../../../../utils/visuals/bezierPath.ts';
 import {
   describeMaxHrSource,
   describeRestingHrMethod,
   formatSignedBpm,
-} from '../../../../utils/formatting/heartRate';
-import { HEART_RATE_ZONE_CLASSES } from '../../../../constants/health/heartRate';
+} from '../../../../utils/formatting/heartRate.ts';
+import { HEART_RATE_ZONE_CLASSES } from '../../../../constants/health/heartRate.ts';
 import {
   HealthConnectStatus,
   getHealthSourceName,
-} from '../../../../constants/health/healthSources';
+} from '../../../../constants/health/healthSources.ts';
 import {
   connectHeartRateSync,
   refreshHeartRateSync,
   useHeartRateSyncState,
-} from '../../../../services/heartRateSync';
+} from '../../../../services/heartRateSync.ts';
 import type { MouseEvent, ReactNode } from 'react';
 import type { RestingHrFamily } from '../../../../types/measurements.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
-import type { ChartSlot } from '../../../../utils/visuals/trackerHelpers';
-import type { PathRun } from '../../../../utils/visuals/bezierPath';
+import type { ChartSlot } from '../../../../utils/visuals/trackerHelpers.tsx';
+import type { PathRun } from '../../../../utils/visuals/bezierPath.ts';
 
 type HeartRateViewMode = '30d' | '90d' | '12m';
 type RestingHrSeries = ReturnType<typeof getRestingHrSeries>;

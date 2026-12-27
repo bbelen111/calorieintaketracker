@@ -1,5 +1,5 @@
-import React, { useId, useState } from 'react';
-import { roundTo } from '../../../utils/units/unitFormatter';
+import { useId, useState } from 'react';
+import { roundTo } from '../../../utils/units/unitFormatter.ts';
 
 interface NumberRules {
   min: number;

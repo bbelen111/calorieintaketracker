@@ -1,10 +1,10 @@
-import React, { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { Save, Trash2 } from 'lucide-react';
-import { ModalShell } from './ModalShell';
-import { DateInput } from './DateInput';
-import { useAnimatedModal } from '../../../hooks/useAnimatedModal';
-import { ConfirmActionModal } from '../modals/common/ConfirmActionModal';
-import { SCROLL_SETTLE_DELAY } from '../../../utils/visuals/scroll';
+import { ModalShell } from './ModalShell.tsx';
+import { DateInput } from './DateInput.tsx';
+import { useAnimatedModal } from '../../../hooks/useAnimatedModal.ts';
+import { ConfirmActionModal } from '../modals/common/ConfirmActionModal.tsx';
+import { SCROLL_SETTLE_DELAY } from '../../../utils/visuals/scroll.ts';
 import type { ComponentType, ReactNode } from 'react';
 import type { DateKey } from '../../../types/primitives.ts';
 import type { EntryMode } from '../../../types/ui.ts';

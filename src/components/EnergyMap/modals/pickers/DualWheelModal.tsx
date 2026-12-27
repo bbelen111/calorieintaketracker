@@ -1,7 +1,7 @@
-import React, { useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Save } from 'lucide-react';
-import { ModalShell } from '../../common/ModalShell';
-import { DualWheel } from '../../common/DualWheel';
+import { ModalShell } from '../../common/ModalShell.tsx';
+import { DualWheel } from '../../common/DualWheel.tsx';
 import type { WheelConfig } from '../../../../utils/units/wheelConfigs.ts';
 
 interface DualWheelBodyProps {

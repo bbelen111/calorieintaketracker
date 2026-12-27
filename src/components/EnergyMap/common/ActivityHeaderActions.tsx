@@ -1,10 +1,9 @@
-import React from 'react';
 import { CalendarDays, SlidersHorizontal } from 'lucide-react';
-import { HeaderMorphPill } from './HeaderMorphPill';
+import { HeaderMorphPill } from './HeaderMorphPill.tsx';
 import {
   ScreenHeaderActionButton,
   ScreenHeaderActionDivider,
-} from './ScreenHeaderActions';
+} from './ScreenHeaderActions.tsx';
 
 interface ActivityHeaderActionsProps {
   isHubOpen: boolean;

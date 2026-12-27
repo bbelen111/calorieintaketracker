@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import {
   Bluetooth,
   CheckCircle2,
@@ -6,14 +6,14 @@ import {
   RefreshCw,
   Signal,
 } from 'lucide-react';
-import { ModalShell } from '../../common/ModalShell';
+import { ModalShell } from '../../common/ModalShell.tsx';
 import {
   connectSensor,
   disconnectSensor,
   startSensorScan,
   stopSensorScan,
   useHeartRateSensorState,
-} from '../../../../services/heartRateSensor';
+} from '../../../../services/heartRateSensor.ts';
 import type { HeartRateSensorState } from '../../../../services/heartRateSensor.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 import type { HeartRateSensor } from '../../../../types/userData.ts';

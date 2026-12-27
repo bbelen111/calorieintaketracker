@@ -1,13 +1,12 @@
-import React from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Flame, Snowflake } from 'lucide-react';
 
-import { GoalModal } from './GoalModal';
-import { goals as canonicalGoals } from '../../../../constants/goals/goals';
-import { DEFAULT_UNIT_PREFERENCES } from '../../../../constants/units/units';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
+import { GoalModal } from './GoalModal.tsx';
+import { goals as canonicalGoals } from '../../../../constants/goals/goals.ts';
+import { DEFAULT_UNIT_PREFERENCES } from '../../../../constants/units/units.ts';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 import type { ComponentProps } from 'react';
 
 const GOALS_FIXTURE = {

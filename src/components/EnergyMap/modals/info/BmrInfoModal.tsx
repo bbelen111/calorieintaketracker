@@ -1,11 +1,10 @@
-import React from 'react';
 import { Info, X } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
-import { ModalShell } from '../../common/ModalShell';
-import { formatDateLabel } from '../../../../utils/measurements/weight';
-import { formatBodyFat } from '../../../../utils/measurements/bodyFat';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
-import { useUnits } from '../../../../hooks/useUnits';
+import { ModalShell } from '../../common/ModalShell.tsx';
+import { formatDateLabel } from '../../../../utils/measurements/weight.ts';
+import { formatBodyFat } from '../../../../utils/measurements/bodyFat.ts';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
+import { useUnits } from '../../../../hooks/useUnits.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 import type { UserData } from '../../../../types/userData.ts';
 

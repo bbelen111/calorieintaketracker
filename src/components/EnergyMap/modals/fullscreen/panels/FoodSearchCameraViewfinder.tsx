@@ -1,11 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useIsPresent } from 'framer-motion';
 import { AlertCircle, SwitchCamera, X, Zap, ZapOff } from 'lucide-react';
-import { useCameraStream } from '../../../../../hooks/useCameraStream';
+import { useCameraStream } from '../../../../../hooks/useCameraStream.ts';
 import {
   CAMERA_ERROR,
   captureMealPhoto,
-} from '../../../../../services/cameraCapture';
+} from '../../../../../services/cameraCapture.ts';
 
 interface FoodSearchCameraViewfinderProps {
   onCapture: (photo: File) => void;

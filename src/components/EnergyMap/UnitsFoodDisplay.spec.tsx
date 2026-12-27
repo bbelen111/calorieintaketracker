@@ -1,19 +1,18 @@
-import React from 'react';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { UserEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { AddCustomFoodModal } from './modals/forms/AddCustomFoodModal';
-import { FoodSearchRecentsPanel } from './modals/fullscreen/panels/FoodSearchRecentsPanel';
-import { FoodSearchMealPreviewPanel } from './modals/fullscreen/panels/FoodSearchMealPreviewPanel';
-import { FoodTagBadges } from './common/FoodTagBadges';
-import { useEnergyMapStore } from '../../store/useEnergyMapStore';
-import { getDefaultEnergyMapData } from '../../utils/data/storage';
-import { DEFAULT_UNIT_PREFERENCES } from '../../constants/units/units';
-import { createUnitFormatter } from '../../utils/units/unitFormatter';
-import { validateRecipeDraft } from '../../utils/food/recipe';
-import { getTodayDateKey } from '../../utils/data/dateKeys';
+import { AddCustomFoodModal } from './modals/forms/AddCustomFoodModal.tsx';
+import { FoodSearchRecentsPanel } from './modals/fullscreen/panels/FoodSearchRecentsPanel.tsx';
+import { FoodSearchMealPreviewPanel } from './modals/fullscreen/panels/FoodSearchMealPreviewPanel.tsx';
+import { FoodTagBadges } from './common/FoodTagBadges.tsx';
+import { useEnergyMapStore } from '../../store/useEnergyMapStore.ts';
+import { getDefaultEnergyMapData } from '../../utils/data/storage.ts';
+import { DEFAULT_UNIT_PREFERENCES } from '../../constants/units/units.ts';
+import { createUnitFormatter } from '../../utils/units/unitFormatter.ts';
+import { validateRecipeDraft } from '../../utils/food/recipe.ts';
+import { getTodayDateKey } from '../../utils/data/dateKeys.ts';
 import type { FoodItem } from '../../types/food.ts';
 import type { UnitPreferences } from '../../types/userData.ts';
 

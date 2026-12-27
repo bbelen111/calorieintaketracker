@@ -1,12 +1,12 @@
 import { useCallback, useMemo, useState } from 'react';
-import { goals } from '../constants/goals/goals';
-import { estimateRequiredDailyEnergyDelta } from '../utils/calculations/phaseTargetPlanning';
-import { formatDateKeyLocal, getTodayDateKey } from '../utils/data/dateKeys';
-import { MAX_WEIGHT_KG, MIN_WEIGHT_KG } from '../utils/measurements/weight';
+import { goals } from '../constants/goals/goals.ts';
+import { estimateRequiredDailyEnergyDelta } from '../utils/calculations/phaseTargetPlanning.ts';
+import { formatDateKeyLocal, getTodayDateKey } from '../utils/data/dateKeys.ts';
+import { MAX_WEIGHT_KG, MIN_WEIGHT_KG } from '../utils/measurements/weight.ts';
 import {
   createDefaultPhaseDraft,
   parseNullablePhaseNumber,
-} from '../utils/phases/phaseDraft';
+} from '../utils/phases/phaseDraft.ts';
 import type { PhaseTemplate } from '../constants/phases/phaseTemplates.ts';
 import type { DateKey } from '../types/primitives.ts';
 import type { EnergyMapActions } from '../types/store.ts';

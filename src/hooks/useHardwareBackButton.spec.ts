@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useHardwareBackButton } from './useHardwareBackButton';
+import { useHardwareBackButton } from './useHardwareBackButton.ts';
 import { AppMock, CapacitorMock } from '../tests/mocks/capacitor.ts';
 
 const EXIT_WINDOW_MS = 2000;

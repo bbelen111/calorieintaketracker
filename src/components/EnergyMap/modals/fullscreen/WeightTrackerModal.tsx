@@ -15,22 +15,22 @@ import {
   Plus,
   Scale,
 } from 'lucide-react';
-import { resolveScrollBehavior } from '../../../../utils/visuals/motionPreference';
-import { useUnits } from '../../../../hooks/useUnits';
-import { roundTo } from '../../../../utils/units/unitFormatter';
-import { useReducedMotionPreference } from '../../../../hooks/useMotionMode';
-import { useElementSize } from '../../../../hooks/useElementSize';
-import { ModalShell } from '../../common/ModalShell';
+import { resolveScrollBehavior } from '../../../../utils/visuals/motionPreference.ts';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { roundTo } from '../../../../utils/units/unitFormatter.ts';
+import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
+import { useElementSize } from '../../../../hooks/useElementSize.ts';
+import { ModalShell } from '../../common/ModalShell.tsx';
 import {
   FullscreenBackButton,
   FullscreenHeaderActionButton,
   FullscreenHeaderActionDivider,
   FullscreenHeaderActionPill,
-} from '../../common/FullscreenHeaderButtons';
+} from '../../common/FullscreenHeaderButtons.tsx';
 import {
   TrackerSelectionCard,
   TrackerCardMetric,
-} from '../../common/TrackerSelectionCard';
+} from '../../common/TrackerSelectionCard.tsx';
 import {
   calculateWeightTrend,
   sortWeightEntries,
@@ -38,11 +38,11 @@ import {
   groupWeightEntriesByMonth,
   getPreviousEntryDelta,
   getWindowAverageDeviation,
-} from '../../../../utils/measurements/weight';
+} from '../../../../utils/measurements/weight.ts';
 import {
   getGoalAlignedStyle,
   hasTrendData,
-} from '../../../../utils/calculations/goalAlignment';
+} from '../../../../utils/calculations/goalAlignment.ts';
 import {
   TrendIcon,
   getTrendToneClass,
@@ -52,16 +52,16 @@ import {
   formatPanelDate,
   getOldDataWarning,
   buildTaggedChartSlots,
-} from '../../../../utils/visuals/trackerHelpers';
-import { useAnimatedModal } from '../../../../hooks/useAnimatedModal';
-import { WeightTrendInfoModal } from '../info/WeightTrendInfoModal';
+} from '../../../../utils/visuals/trackerHelpers.tsx';
+import { useAnimatedModal } from '../../../../hooks/useAnimatedModal.ts';
+import { WeightTrendInfoModal } from '../info/WeightTrendInfoModal.tsx';
 import { shallow } from 'zustand/shallow';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 import {
   buildBezierPaths,
   buildGapAwarePathRuns,
-} from '../../../../utils/visuals/bezierPath';
-import { formatDateKeyUtc } from '../../../../utils/data/dateKeys';
+} from '../../../../utils/visuals/bezierPath.ts';
+import { formatDateKeyUtc } from '../../../../utils/data/dateKeys.ts';
 import type { MouseEvent, ReactNode } from 'react';
 import type { WeightEntry } from '../../../../types/measurements.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';

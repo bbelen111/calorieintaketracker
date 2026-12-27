@@ -1,12 +1,12 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { QuickCardioModal } from './QuickCardioModal';
-import { QuickTrainingModal } from './QuickTrainingModal';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
-import { cardioTypes } from '../../../../constants/cardio/cardioTypes';
+import { QuickCardioModal } from './QuickCardioModal.tsx';
+import { QuickTrainingModal } from './QuickTrainingModal.tsx';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
+import { cardioTypes } from '../../../../constants/cardio/cardioTypes.ts';
 import type { UserEvent } from '@testing-library/user-event';
 import type { SessionDraft } from '../../../../types/sessions.ts';
 import type { UnitPreferences } from '../../../../types/userData.ts';

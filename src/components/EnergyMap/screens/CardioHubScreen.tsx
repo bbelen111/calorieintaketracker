@@ -1,10 +1,10 @@
-import React, { memo, useCallback } from 'react';
+import { memo, useCallback } from 'react';
 import { Heart } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
-import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
-import { resolveCardioSessionEpoc } from '../../../utils/calculations/epoc';
-import { ActivityHubView } from '../common/ActivityHubView';
-import { getSessionActiveMinutes } from '../../../utils/sessions/sessionTiming';
+import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
+import { resolveCardioSessionEpoc } from '../../../utils/calculations/epoc.ts';
+import { ActivityHubView } from '../common/ActivityHubView.tsx';
+import { getSessionActiveMinutes } from '../../../utils/sessions/sessionTiming.ts';
 import type { ComponentProps } from 'react';
 import type {
   CardioSession,

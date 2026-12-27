@@ -86,10 +86,7 @@ export const isPlausibleClimb = (
   climbMeters >= 0 && climbMeters <= distanceMeters * MAX_PLAUSIBLE_GRADE;
 
 /**
- * @param {{ gait: 'walk'|'run', speedMps: number, distanceMeters: number,
- *   climbMeters: number, weightKg: number }} input
- * @returns {{ calories: number, levelCost: number, climbCost: number }}
- *   calories (unrounded), kcal/kg/km on the level, kcal/kg per metre climbed
+ * @returns calories (unrounded), kcal/kg/km on the level, kcal/kg per metre climbed
  */
 export const calculateLocomotionCalories = ({
   gait,

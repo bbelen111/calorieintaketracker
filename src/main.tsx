@@ -1,4 +1,3 @@
-import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { Keyboard } from '@capacitor/keyboard';
 import App from './App.tsx';

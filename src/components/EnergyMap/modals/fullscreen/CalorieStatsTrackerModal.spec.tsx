@@ -1,8 +1,7 @@
-import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { CalorieStatsTrackerModal } from './CalorieStatsTrackerModal';
+import { CalorieStatsTrackerModal } from './CalorieStatsTrackerModal.tsx';
 
 describe('CalorieStatsTrackerModal', () => {
   it('renders nothing while closed', () => {

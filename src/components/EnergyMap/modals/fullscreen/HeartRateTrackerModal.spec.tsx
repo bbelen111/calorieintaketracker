@@ -1,11 +1,10 @@
-import React from 'react';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { HeartRateTrackerModal } from './HeartRateTrackerModal';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
-import { getTodayDateKey } from '../../../../utils/data/dateKeys';
+import { HeartRateTrackerModal } from './HeartRateTrackerModal.tsx';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
+import { getTodayDateKey } from '../../../../utils/data/dateKeys.ts';
 import type { FakeResizeObserver } from '../../../../tests/types.ts';
 import type { DateKey } from '../../../../types/primitives.ts';
 

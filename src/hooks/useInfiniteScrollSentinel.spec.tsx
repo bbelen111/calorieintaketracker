@@ -1,8 +1,8 @@
-import React, { useRef } from 'react';
+import { useRef } from 'react';
 import { act, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { useInfiniteScrollSentinel } from './useInfiniteScrollSentinel';
+import { useInfiniteScrollSentinel } from './useInfiniteScrollSentinel.ts';
 
 type ObserverCallback = (entries: { isIntersecting: boolean }[]) => void;
 

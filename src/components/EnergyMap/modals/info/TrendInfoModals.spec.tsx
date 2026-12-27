@@ -1,9 +1,8 @@
-import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { BodyFatTrendInfoModal } from './BodyFatTrendInfoModal';
-import { WeightTrendInfoModal } from './WeightTrendInfoModal';
+import { BodyFatTrendInfoModal } from './BodyFatTrendInfoModal.tsx';
+import { WeightTrendInfoModal } from './WeightTrendInfoModal.tsx';
 import type {
   BodyFatEntry,
   MetricTrend,

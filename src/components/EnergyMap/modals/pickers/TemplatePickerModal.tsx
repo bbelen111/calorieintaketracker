@@ -1,8 +1,7 @@
-import React from 'react';
-import { ModalShell } from '../../common/ModalShell';
-import { PHASE_TEMPLATES } from '../../../../constants/phases/phaseTemplates';
-import { useUnits } from '../../../../hooks/useUnits';
-import { goals } from '../../../../constants/goals/goals';
+import { ModalShell } from '../../common/ModalShell.tsx';
+import { PHASE_TEMPLATES } from '../../../../constants/phases/phaseTemplates.ts';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { goals } from '../../../../constants/goals/goals.ts';
 import type { PhaseTemplate } from '../../../../constants/phases/phaseTemplates.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 import type { UnitFormatter } from '../../../../utils/units/unitFormatter.ts';

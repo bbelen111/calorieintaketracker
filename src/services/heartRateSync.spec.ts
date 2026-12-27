@@ -8,12 +8,12 @@ import {
   initializeHeartRateSync,
   resetHeartRateSyncState,
   runHeartRateSync,
-} from './heartRateSync';
-import { useHeartRateSync } from '../hooks/useHeartRateSync';
-import { useEnergyMapStore } from '../store/useEnergyMapStore';
-import { HealthConnectStatus } from '../constants/health/healthSources';
+} from './heartRateSync.ts';
+import { useHeartRateSync } from '../hooks/useHeartRateSync.ts';
+import { useEnergyMapStore } from '../store/useEnergyMapStore.ts';
+import { HealthConnectStatus } from '../constants/health/healthSources.ts';
 import { CapacitorMock, HealthMock } from '../tests/mocks/capacitor.ts';
-import { getTodayDateKey } from '../utils/data/dateKeys';
+import { getTodayDateKey } from '../utils/data/dateKeys.ts';
 
 const INITIAL_STORE = useEnergyMapStore.getState();
 const get = () => useEnergyMapStore.getState();

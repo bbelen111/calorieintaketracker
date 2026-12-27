@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   fireEvent,
   render,
@@ -9,13 +8,13 @@ import {
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ActivityScreen } from './ActivityScreen';
-import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
-import { HealthConnectStatus } from '../../../constants/health/healthSources';
+import { ActivityScreen } from './ActivityScreen.tsx';
+import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
+import { HealthConnectStatus } from '../../../constants/health/healthSources.ts';
 import {
   getTodayDateKey,
   getWindowDateKeys,
-} from '../../../utils/data/dateKeys';
+} from '../../../utils/data/dateKeys.ts';
 import type { CardioSession } from '../../../types/sessions.ts';
 import type { CardioType } from '../../../types/sessions.ts';
 

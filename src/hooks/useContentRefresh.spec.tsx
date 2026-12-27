@@ -1,8 +1,7 @@
-import React from 'react';
 import { act, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { useContentRefresh } from './useContentRefresh';
+import { useContentRefresh } from './useContentRefresh.ts';
 
 /**
  * Same-state content refresh for the Daily Ledger / Calendar dual panels.

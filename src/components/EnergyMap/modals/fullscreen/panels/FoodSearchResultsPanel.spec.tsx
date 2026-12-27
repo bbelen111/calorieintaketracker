@@ -1,4 +1,3 @@
-import React from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -6,8 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   FoodSearchResultsPanel,
   SkeletonResultRows,
-} from './FoodSearchResultsPanel';
-import { buildRecipeFood } from '../../../../../utils/food/recipe';
+} from './FoodSearchResultsPanel.tsx';
+import { buildRecipeFood } from '../../../../../utils/food/recipe.ts';
 import type { ComponentProps } from 'react';
 
 type Results = ComponentProps<typeof FoodSearchResultsPanel>['displayResults'];

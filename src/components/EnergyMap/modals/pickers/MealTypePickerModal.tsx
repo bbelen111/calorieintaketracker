@@ -1,13 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Utensils, Settings } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { shallow } from 'zustand/shallow';
-import { ModalShell } from '../../common/ModalShell';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
+import { ModalShell } from '../../common/ModalShell.tsx';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 import {
   MEAL_TYPE_ORDER,
   getMealTypeById,
-} from '../../../../constants/meal/mealTypes';
+} from '../../../../constants/meal/mealTypes.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 
 interface MealTypePickerModalProps extends ModalBaseProps {

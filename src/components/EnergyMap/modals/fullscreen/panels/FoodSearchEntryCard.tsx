@@ -1,15 +1,14 @@
-import React from 'react';
 import { motion } from 'framer-motion';
 import { ChevronDown, Flame, Info } from 'lucide-react';
-import { formatOne } from '../../../../../utils/formatting/format';
-import { useUnits } from '../../../../../hooks/useUnits';
-import { FoodTagBadges } from '../../../common/FoodTagBadges';
-import { buildFinalizedEntryCardState } from '../../../../../utils/food/aiFinalizedEntryState';
-import { resolveAiEntryCategory } from '../../../../../utils/food/aiCategory';
+import { formatOne } from '../../../../../utils/formatting/format.ts';
+import { useUnits } from '../../../../../hooks/useUnits.ts';
+import { FoodTagBadges } from '../../../common/FoodTagBadges.tsx';
+import { buildFinalizedEntryCardState } from '../../../../../utils/food/aiFinalizedEntryState.ts';
+import { resolveAiEntryCategory } from '../../../../../utils/food/aiCategory.ts';
 import {
   getLookupErrorReasonMessage,
   getLookupErrorRecoveryHint,
-} from '../../../../../services/foodLookupContext';
+} from '../../../../../services/foodLookupContext.ts';
 import type {
   AiFoodEntry,
   AiLookupMeta,

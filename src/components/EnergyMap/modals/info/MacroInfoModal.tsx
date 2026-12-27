@@ -1,4 +1,3 @@
-import React from 'react';
 import { Info, Lock, ShieldCheck, X } from 'lucide-react';
 import {
   CARB_SOFT_FLOOR_GRAMS,
@@ -6,10 +5,10 @@ import {
   FAT_FLOOR_PER_KG,
   PROTEIN_CEILING_PER_KG,
   PROTEIN_FLOOR_PER_KG,
-} from '../../../../utils/calculations/macroRecommendations';
-import { useUnits } from '../../../../hooks/useUnits';
-import { KG_PER_LB } from '../../../../utils/units/unitFormatter';
-import { ModalShell } from '../../common/ModalShell';
+} from '../../../../utils/calculations/macroRecommendations.ts';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { KG_PER_LB } from '../../../../utils/units/unitFormatter.ts';
+import { ModalShell } from '../../common/ModalShell.tsx';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 
 /**

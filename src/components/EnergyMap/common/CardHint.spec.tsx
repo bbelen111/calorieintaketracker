@@ -1,13 +1,12 @@
-import React from 'react';
 import { render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { CardHintAnchor, CardHintFooter } from './CardHint';
-import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints';
+import { CardHintAnchor, CardHintFooter } from './CardHint.tsx';
+import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints.ts';
 import {
   resetMotionMode,
   setMotionMode,
-} from '../../../utils/visuals/motionPreference';
+} from '../../../utils/visuals/motionPreference.ts';
 
 const HintSubject = ({ pending }: { pending: boolean }) => (
   <>

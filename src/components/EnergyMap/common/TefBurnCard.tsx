@@ -1,7 +1,6 @@
-import React from 'react';
 import { ChevronDown, Flame } from 'lucide-react';
-import { formatOne } from '../../../utils/formatting/format';
-import { useUnits } from '../../../hooks/useUnits';
+import { formatOne } from '../../../utils/formatting/format.ts';
+import { useUnits } from '../../../hooks/useUnits.ts';
 import type { ReactNode } from 'react';
 
 export interface TefBreakdown {

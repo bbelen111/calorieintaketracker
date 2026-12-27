@@ -1,11 +1,11 @@
 import React from 'react';
 import { Save, ChevronsUpDown } from 'lucide-react';
-import { ModalShell } from '../../common/ModalShell';
-import { useAnimatedModal } from '../../../../hooks/useAnimatedModal';
-import { CaloriesPerHourGuideModal } from '../info/CaloriesPerHourGuideModal';
-import { CaloriesPerHourPickerModal } from '../pickers/CaloriesPerHourPickerModal';
-import { useUnits } from '../../../../hooks/useUnits';
-import { TRAINING_REFERENCE_WEIGHT_KG } from '../../../../constants/activity/trainingEffort';
+import { ModalShell } from '../../common/ModalShell.tsx';
+import { useAnimatedModal } from '../../../../hooks/useAnimatedModal.ts';
+import { CaloriesPerHourGuideModal } from '../info/CaloriesPerHourGuideModal.tsx';
+import { CaloriesPerHourPickerModal } from '../pickers/CaloriesPerHourPickerModal.tsx';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { TRAINING_REFERENCE_WEIGHT_KG } from '../../../../constants/activity/trainingEffort.ts';
 import type { PickerModalBaseProps } from '../../../../types/ui.ts';
 
 interface TrainingTypeEditorModalProps extends PickerModalBaseProps {

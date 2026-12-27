@@ -1,12 +1,11 @@
-import React from 'react';
-import { useKeyboardVisible } from '../../../hooks/useKeyboardVisible';
-import { useCarouselDragVarSink } from '../../../hooks/useCarouselDragVarSink';
+import { useKeyboardVisible } from '../../../hooks/useKeyboardVisible.ts';
+import { useCarouselDragVarSink } from '../../../hooks/useCarouselDragVarSink.ts';
 import {
   SCREEN_DRAG_DURATION_VAR,
   SCREEN_DRAG_PROGRESS_VAR,
   getRingCopyOffsets,
-} from '../../../utils/visuals/carouselLoop';
-import { GLASS_ACCENT_STYLE, GLASS_PILL_CLASS } from './glassStyles';
+} from '../../../utils/visuals/carouselLoop.ts';
+import { GLASS_ACCENT_STYLE, GLASS_PILL_CLASS } from './glassStyles.ts';
 import type { buildScreenTabs } from './screenIcons.ts';
 
 interface ScreenTabsProps {

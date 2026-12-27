@@ -3,10 +3,10 @@ import {
   clearPortionOrigin,
   flyCard,
   peekPortionOrigin,
-} from '../utils/visuals/portionTransition';
-import { prefersReducedMotion } from '../utils/visuals/motionPreference';
+} from '../utils/visuals/portionTransition.ts';
+import { prefersReducedMotion } from '../utils/visuals/motionPreference.ts';
 import type { MutableRefObject, RefObject } from 'react';
-import type { CardRect } from '../utils/visuals/portionTransition';
+import type { CardRect } from '../utils/visuals/portionTransition.ts';
 
 interface PortionCardFlightOptions {
   isOpen: boolean;
@@ -28,11 +28,8 @@ interface PortionCardFlightOptions {
  * paint or it would flash at its resting place for a frame before the clone takes
  * over. No React state is written, so the flight never re-renders anything.
  *
- * @param {object} args
- * @param {boolean} args.isOpen
- * @param {boolean} args.isClosing
- * @param {{ current: HTMLElement | null }} args.cardRef the modal's top card
- * @param {{ current: boolean }} [args.skipReturnRef] set true to skip the return
+ * @param args.cardRef the modal's top card
+ * @param args.skipReturnRef set true to skip the return
  *   flight (e.g. "Log & exit", where the list the card would fly back to is
  *   closing too)
  */

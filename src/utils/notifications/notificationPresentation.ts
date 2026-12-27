@@ -24,7 +24,7 @@ import {
   IN_APP_NOTIFICATION_KINDS,
   NOTIFICATION_CHANNEL_IDS,
   NOTIFICATION_ROUTES,
-} from '../../constants/notifications/notificationConfig';
+} from '../../constants/notifications/notificationConfig.ts';
 import type { LucideIcon } from 'lucide-react';
 
 export interface NotificationPresentation {

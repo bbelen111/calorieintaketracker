@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSpring } from 'framer-motion';
-import { useReducedMotionPreference } from '../../../hooks/useMotionMode';
+import { useReducedMotionPreference } from '../../../hooks/useMotionMode.ts';
 
 interface AnimatedNumberProps {
   value: number;

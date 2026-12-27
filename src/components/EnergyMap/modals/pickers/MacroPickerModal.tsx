@@ -19,20 +19,20 @@ import {
   Settings2,
   Unlock,
 } from 'lucide-react';
-import { useReducedMotionPreference } from '../../../../hooks/useMotionMode';
-import { useAnimatedModal } from '../../../../hooks/useAnimatedModal';
-import { useUnits } from '../../../../hooks/useUnits';
-import { KG_PER_LB } from '../../../../utils/units/unitFormatter';
-import { ModalShell } from '../../common/ModalShell';
-import { TefBurnCard } from '../../common/TefBurnCard';
-import { MacroPresetSelect } from './MacroPresetSelect';
-import { MacroInfoModal } from '../info/MacroInfoModal';
+import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
+import { useAnimatedModal } from '../../../../hooks/useAnimatedModal.ts';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { KG_PER_LB } from '../../../../utils/units/unitFormatter.ts';
+import { ModalShell } from '../../common/ModalShell.tsx';
+import { TefBurnCard } from '../../common/TefBurnCard.tsx';
+import { MacroPresetSelect } from './MacroPresetSelect.tsx';
+import { MacroInfoModal } from '../info/MacroInfoModal.tsx';
 import {
   calculateTefFromMacros,
   TEF_CARB_RATE,
   TEF_FAT_RATE,
   TEF_PROTEIN_RATE,
-} from '../../../../utils/calculations/calculations';
+} from '../../../../utils/calculations/calculations.ts';
 import {
   applyMacroPreset,
   calculateMacroRecommendations,
@@ -49,7 +49,7 @@ import {
   normalizeMacroLocks,
   normalizeMacroRecommendationSplit,
   updateMacroSplitForGrams,
-} from '../../../../utils/calculations/macroRecommendations';
+} from '../../../../utils/calculations/macroRecommendations.ts';
 import type { Easing } from 'framer-motion';
 import type {
   CSSProperties,

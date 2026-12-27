@@ -9,28 +9,28 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { MicroStat } from '../../common/MicroStat';
-import { NumericValuePickerModal } from '../pickers/NumericValuePickerModal';
-import { DualWheelModal } from '../pickers/DualWheelModal';
-import { buildTenthsWheel } from '../../../../utils/units/wheelConfigs';
-import { useUnits } from '../../../../hooks/useUnits';
-import { SettingsReveal } from '../fullscreen/SettingsReveal';
-import { useAnimatedModal } from '../../../../hooks/useAnimatedModal';
-import { useReducedMotionPreference } from '../../../../hooks/useMotionMode';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
-import { formatOne } from '../../../../utils/formatting/format';
-import { formatFoodDisplayName } from '../../../../utils/food/foodPresentation';
-import { scaleMacrosFromPer100g } from '../../../../utils/food/portionNormalization';
+import { MicroStat } from '../../common/MicroStat.tsx';
+import { NumericValuePickerModal } from '../pickers/NumericValuePickerModal.tsx';
+import { DualWheelModal } from '../pickers/DualWheelModal.tsx';
+import { buildTenthsWheel } from '../../../../utils/units/wheelConfigs.ts';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { SettingsReveal } from '../fullscreen/SettingsReveal.tsx';
+import { useAnimatedModal } from '../../../../hooks/useAnimatedModal.ts';
+import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
+import { formatOne } from '../../../../utils/formatting/format.ts';
+import { formatFoodDisplayName } from '../../../../utils/food/foodPresentation.ts';
+import { scaleMacrosFromPer100g } from '../../../../utils/food/portionNormalization.ts';
 import {
   RECIPE_COOKED_WEIGHT_PICKER_FIELD,
   formatPickerValueForState,
   normalizePickerValue,
-} from '../../../../utils/food/nutrientPicker';
+} from '../../../../utils/food/nutrientPicker.ts';
 import {
   RECIPE_MAX_SERVINGS,
   RECIPE_MIN_SERVINGS,
   favouriteToIngredientFood,
-} from '../../../../utils/food/recipe';
+} from '../../../../utils/food/recipe.ts';
 import type { Easing } from 'framer-motion';
 import type { FoodItem, RecipeIngredient } from '../../../../types/food.ts';
 import type { NumericPickerField } from '../../../../utils/food/nutrientPicker.ts';
@@ -76,7 +76,7 @@ interface RecipeIngredientsSectionProps {
 }
 
 const FoodPortionModal = React.lazy(() =>
-  import('../pickers/FoodPortionModal').then((module) => ({
+  import('../pickers/FoodPortionModal.tsx').then((module) => ({
     default: module.FoodPortionModal,
   }))
 );
@@ -275,7 +275,7 @@ export const RecipeIngredientsSection = ({
       if (!resolvedFood) {
         try {
           const { getFoodById } =
-            await import('../../../../services/foodCatalog');
+            await import('../../../../services/foodCatalog.ts');
           resolvedFood = await getFoodById(ingredient.foodId);
         } catch {
           resolvedFood = null;

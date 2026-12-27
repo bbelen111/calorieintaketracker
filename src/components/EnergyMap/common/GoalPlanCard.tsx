@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ChevronRight,
@@ -8,18 +8,18 @@ import {
   Lock,
   X,
 } from 'lucide-react';
-import { useUnits } from '../../../hooks/useUnits';
+import { useUnits } from '../../../hooks/useUnits.ts';
 import {
   DEFAULT_HOME_HERO_STYLE_KEY,
   isSurfaceNativeHomeHeroStyle,
   normalizeHomeHeroStyleKey,
   resolveGoalCapTokenVars,
-} from '../../../constants/appearance/homeHeroStyle';
+} from '../../../constants/appearance/homeHeroStyle.ts';
 import {
   describeActiveGoalTarget,
   describeGoal,
-} from '../../../utils/units/goalDescription';
-import { buildDayLedgerCardSummary } from '../../../utils/calculations/dayLedgerPresentation';
+} from '../../../utils/units/goalDescription.ts';
+import { buildDayLedgerCardSummary } from '../../../utils/calculations/dayLedgerPresentation.ts';
 import {
   buildGoalPlanCardModel,
   buildGoalTileCalorieSummary,
@@ -29,24 +29,24 @@ import {
   PHASE_RATE_MIN_SPAN_DAYS,
   selectPhaseLedgerInput,
   shortenVerdict,
-} from '../../../utils/calculations/goalPlanCard';
+} from '../../../utils/calculations/goalPlanCard.ts';
 import {
   calculateWeightTrend,
   formatDateLabel,
-} from '../../../utils/measurements/weight';
-import { formatBodyFat } from '../../../utils/measurements/bodyFat';
+} from '../../../utils/measurements/weight.ts';
+import { formatBodyFat } from '../../../utils/measurements/bodyFat.ts';
 import {
   getGoalAlignmentText,
   getGoalWeeklyTarget,
-} from '../../../utils/visuals/trackerHelpers';
-import { getTodayDateKey } from '../../../utils/data/dateKeys';
-import { isMotionOff } from '../../../utils/visuals/motionPreference';
-import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints';
-import { useCardHint } from '../../../hooks/useCardHint';
-import { goals } from '../../../constants/goals/goals';
-import { DayBalanceStrip } from './DayBalanceStrip';
-import { CardHintAnchor, CardHintFooter } from './CardHint';
-import { CardStatSplit } from './CardStatSplit';
+} from '../../../utils/visuals/trackerHelpers.tsx';
+import { getTodayDateKey } from '../../../utils/data/dateKeys.ts';
+import { isMotionOff } from '../../../utils/visuals/motionPreference.ts';
+import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints.ts';
+import { useCardHint } from '../../../hooks/useCardHint.ts';
+import { goals } from '../../../constants/goals/goals.ts';
+import { DayBalanceStrip } from './DayBalanceStrip.tsx';
+import { CardHintAnchor, CardHintFooter } from './CardHint.tsx';
+import { CardStatSplit } from './CardStatSplit.tsx';
 import type {
   CSSProperties,
   MouseEvent,

@@ -2,7 +2,7 @@ import { Activity, BarChart3, ClipboardList, Home, Target } from 'lucide-react';
 import {
   SCREEN_DEFINITIONS,
   SCREEN_KEYS,
-} from '../../../constants/navigation/screens';
+} from '../../../constants/navigation/screens.ts';
 import type { ScreenKey } from '../../../constants/navigation/screens.ts';
 
 export const SCREEN_ICONS = Object.freeze({

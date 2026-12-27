@@ -1,12 +1,11 @@
-import React from 'react';
-import { useUnits } from '../../../hooks/useUnits';
+import { useUnits } from '../../../hooks/useUnits.ts';
 import {
   FOOD_SOURCE_TYPES,
   getFoodCategoryMeta,
   getFoodSourceBadgeMeta,
   getFoodTagClassByColor,
-} from '../../../utils/food/foodTags';
-import { formatFavouritePortion } from '../../../utils/food/foodPresentation';
+} from '../../../utils/food/foodTags.ts';
+import { formatFavouritePortion } from '../../../utils/food/foodPresentation.ts';
 import type { FavouritePortion, FoodPortion } from '../../../types/food.ts';
 import type { FoodOrigin } from '../../../utils/food/foodTags.ts';
 

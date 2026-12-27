@@ -1,15 +1,15 @@
 import type { Mock } from 'vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { exportPhaseAsCSV, exportPhaseAsJSON } from './export';
-import { saveTextFile } from '../services/fileShare';
-import { createUnitFormatter } from './units/unitFormatter';
-import { DEFAULT_UNIT_PREFERENCES } from '../constants/units/units';
+import { exportPhaseAsCSV, exportPhaseAsJSON } from './export.ts';
+import { saveTextFile } from '../services/fileShare.ts';
+import { createUnitFormatter } from './units/unitFormatter.ts';
+import { DEFAULT_UNIT_PREFERENCES } from '../constants/units/units.ts';
 import type { PhaseView } from '../types/phases.ts';
 import type { WeightEntry } from '../types/measurements.ts';
 import type { NutritionData } from '../types/food.ts';
 
-vi.mock('../services/fileShare', () => ({
+vi.mock('../services/fileShare.ts', () => ({
   saveTextFile: vi.fn(async () => ({ success: true })),
   saveTextFileToDevice: vi.fn(),
 }));

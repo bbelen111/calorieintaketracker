@@ -1,16 +1,16 @@
-import React, { useEffect, useRef, useCallback, useState } from 'react';
+import { useEffect, useRef, useCallback, useState } from 'react';
 import { Save } from 'lucide-react';
-import { ModalShell } from '../../common/ModalShell';
+import { ModalShell } from '../../common/ModalShell.tsx';
 import {
   alignScrollContainerToValue,
   createPickerScrollHandler,
-} from '../../../../utils/visuals/scroll';
-import { usePickerAlignment } from '../../../../hooks/usePickerAlignment';
+} from '../../../../utils/visuals/scroll.ts';
+import { usePickerAlignment } from '../../../../hooks/usePickerAlignment.ts';
 import {
   AGE_MAX,
   AGE_MIN,
   sanitizeAge,
-} from '../../../../utils/measurements/profile';
+} from '../../../../utils/measurements/profile.ts';
 import type {
   PickerScrollHandler,
   ScrollTimer,

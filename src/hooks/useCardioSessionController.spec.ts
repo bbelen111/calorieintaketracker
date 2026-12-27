@@ -2,11 +2,11 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PreferencesMock } from '../tests/mocks/capacitor.ts';
-import { getTodayDateKey } from '../utils/data/dateKeys';
-import { getTimeOfDayFromEpochMs } from '../utils/formatting/time';
+import { getTodayDateKey } from '../utils/data/dateKeys.ts';
+import { getTimeOfDayFromEpochMs } from '../utils/formatting/time.ts';
 import { toLocalDateKey } from '../utils/healthConnectWindow.ts';
-import { useAnimatedModal } from './useAnimatedModal';
-import { useCardioSessionController } from './useCardioSessionController';
+import { useAnimatedModal } from './useAnimatedModal.ts';
+import { useCardioSessionController } from './useCardioSessionController.ts';
 import type { DateKey } from '../types/primitives.ts';
 import type { Overrides } from '../tests/types.ts';
 import type { LiveRecordingSummary } from '../utils/calculations/sessionHeartRate.ts';

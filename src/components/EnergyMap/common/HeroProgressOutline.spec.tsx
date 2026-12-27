@@ -1,8 +1,7 @@
-import React from 'react';
 import { act, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { HeroProgressOutline } from './HeroProgressOutline';
+import { HeroProgressOutline } from './HeroProgressOutline.tsx';
 
 type ChangeHandler = (event: { matches: boolean }) => void;
 

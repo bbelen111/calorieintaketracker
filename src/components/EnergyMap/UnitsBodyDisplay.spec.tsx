@@ -1,18 +1,17 @@
-import React from 'react';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { LogbookScreen } from './screens/LogbookScreen';
-import { PhaseDetailScreen } from './screens/PhaseDetailScreen';
-import { WeightTrackerModal } from './modals/fullscreen/WeightTrackerModal';
-import { CalorieBreakdownModal } from './modals/info/CalorieBreakdownModal';
-import { BmiInfoModal } from './modals/info/BmiInfoModal';
-import { useEnergyMapStore } from '../../store/useEnergyMapStore';
-import { getDefaultEnergyMapData } from '../../utils/data/storage';
-import { DEFAULT_UNIT_PREFERENCES } from '../../constants/units/units';
-import { calculateCalorieBreakdown } from '../../utils/calculations/calculations';
-import { buildHeroActionModel } from '../../utils/calculations/heroActionMetrics';
+import { LogbookScreen } from './screens/LogbookScreen.tsx';
+import { PhaseDetailScreen } from './screens/PhaseDetailScreen.tsx';
+import { WeightTrackerModal } from './modals/fullscreen/WeightTrackerModal.tsx';
+import { CalorieBreakdownModal } from './modals/info/CalorieBreakdownModal.tsx';
+import { BmiInfoModal } from './modals/info/BmiInfoModal.tsx';
+import { useEnergyMapStore } from '../../store/useEnergyMapStore.ts';
+import { getDefaultEnergyMapData } from '../../utils/data/storage.ts';
+import { DEFAULT_UNIT_PREFERENCES } from '../../constants/units/units.ts';
+import { calculateCalorieBreakdown } from '../../utils/calculations/calculations.ts';
+import { buildHeroActionModel } from '../../utils/calculations/heroActionMetrics.ts';
 import type { PhaseView } from '../../types/phases.ts';
 import type { WeightEntry } from '../../types/measurements.ts';
 import type {

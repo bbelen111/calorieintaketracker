@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   act,
   fireEvent,
@@ -10,11 +9,11 @@ import {
 import { MotionGlobalConfig } from 'framer-motion';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TrackerCalorieTargetDropdown } from './TrackerCalorieTargetDropdown';
-import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
-import { getDefaultEnergyMapData } from '../../../utils/data/storage';
-import { DEFAULT_UNIT_PREFERENCES } from '../../../constants/units/units';
-import { closeTopmostStackedModal } from '../../../utils/visuals/modalStack';
+import { TrackerCalorieTargetDropdown } from './TrackerCalorieTargetDropdown.tsx';
+import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
+import { getDefaultEnergyMapData } from '../../../utils/data/storage.ts';
+import { DEFAULT_UNIT_PREFERENCES } from '../../../constants/units/units.ts';
+import { closeTopmostStackedModal } from '../../../utils/visuals/modalStack.ts';
 import type { CalorieTargetOption } from '../../../hooks/useCalorieTargetAndBreakdown.ts';
 
 const SAMPLE_OPTIONS = [

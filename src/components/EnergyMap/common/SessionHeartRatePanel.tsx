@@ -1,18 +1,18 @@
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { shallow } from 'zustand/shallow';
-import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
+import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
 import {
   HeartRateSourceGlyph,
   HeartRateZoneBars,
   HeartRateZoneChip,
-} from './HeartRateBadges';
+} from './HeartRateBadges.tsx';
 import {
   describeHeartRateLoad,
   getHeartRateZone,
   resolveHeartRateProfile,
   resolveHeartRateZones,
-} from '../../../utils/calculations/heartRate';
-import { describeSessionHeartRateSource } from '../../../utils/formatting/heartRate';
+} from '../../../utils/calculations/heartRate.ts';
+import { describeSessionHeartRateSource } from '../../../utils/formatting/heartRate.ts';
 import type { DateKey } from '../../../types/primitives.ts';
 import type { SessionDraft } from '../../../types/sessions.ts';
 

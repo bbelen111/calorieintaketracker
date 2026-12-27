@@ -1,23 +1,17 @@
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Save } from 'lucide-react';
-import { ModalShell } from '../../common/ModalShell';
+import { ModalShell } from '../../common/ModalShell.tsx';
 import {
   DEFAULT_CUSTOM_TDEE_MODIFIER_PERCENT,
   MAX_CUSTOM_TDEE_MODIFIER_PERCENT,
   MIN_CUSTOM_TDEE_MODIFIER_PERCENT,
   formatCustomTdeeModifierPercent,
-} from '../../../../utils/calculations/customTdeeModifier';
+} from '../../../../utils/calculations/customTdeeModifier.ts';
 import {
   alignScrollContainerToValue,
   createPickerScrollHandler,
-} from '../../../../utils/visuals/scroll';
-import { usePickerAlignment } from '../../../../hooks/usePickerAlignment';
+} from '../../../../utils/visuals/scroll.ts';
+import { usePickerAlignment } from '../../../../hooks/usePickerAlignment.ts';
 import type {
   PickerScrollHandler,
   ScrollTimer,

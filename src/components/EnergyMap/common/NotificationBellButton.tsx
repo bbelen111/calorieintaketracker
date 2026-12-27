@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Bell } from 'lucide-react';
-import { useNotificationState } from '../../../services/notifications';
-import { useMotionMode } from '../../../hooks/useMotionMode';
+import { useNotificationState } from '../../../services/notifications.ts';
+import { useMotionMode } from '../../../hooks/useMotionMode.ts';
 import type { MotionProps } from 'framer-motion';
 
 interface NotificationBellButtonProps {

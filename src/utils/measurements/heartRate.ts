@@ -50,7 +50,7 @@ const VALUE_FIELDS: HeartRateValueField[] = [
 ];
 
 /**
- * @returns {object|null} The normalized entry, or `null` when the date is
+ * @returns The normalized entry, or `null` when the date is
  *   invalid or no value survives validation.
  */
 export const normalizeHeartRateEntry = (
@@ -154,8 +154,7 @@ export const getRestingHrMethodFamily = (
  * `getPreviousEntryDelta` compares with the immediately previous array entry,
  * so a day holding only `avgHr` would otherwise break the comparison chain.
  *
- * @param {Array} entries - Sorted heart-rate entries
- * @param {{ family?: 'measured' | 'estimated' }} [options]
+ * @param entries Sorted heart-rate entries
  */
 export const getRestingHrSeries = (
   entries: HeartRateEntry[] | null | undefined,
@@ -182,8 +181,6 @@ export const getRestingHrSeries = (
  * Picks the single method family to trend over a window: measured readings
  * win when there are at least `minMeasured` of them inside the window,
  * otherwise estimated readings are used. Never mixes the two.
- *
- * @returns {'measured' | 'estimated' | null}
  */
 export const resolveRestingHrTrendFamily = (
   entries: HeartRateEntry[] | null | undefined,
@@ -226,7 +223,7 @@ const isSameEntryValues = (a: HeartRateEntry, b: HeartRateEntry): boolean =>
  * - A manual resting HR is never overwritten by a synced one; deleting the
  *   manual value lets the next sync fill it again.
  *
- * @returns {object|null} The merged entry (same reference as `existing` when
+ * @returns The merged entry (same reference as `existing` when
  *   nothing changed), or `null` when neither side holds a value.
  */
 export const mergeSyncedHeartRateEntry = (

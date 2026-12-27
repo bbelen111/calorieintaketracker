@@ -1,8 +1,7 @@
-import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ModalShell } from './ModalShell';
+import { ModalShell } from './ModalShell.tsx';
 import { CapacitorMock } from '../../../tests/mocks/capacitor.ts';
 import { closeTopmostStackedModal } from '../../../utils/visuals/modalStack.ts';
 import {

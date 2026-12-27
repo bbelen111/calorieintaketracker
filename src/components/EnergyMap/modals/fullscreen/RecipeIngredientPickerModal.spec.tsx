@@ -1,31 +1,30 @@
-import React from 'react';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { RecipeIngredientPickerModal } from './RecipeIngredientPickerModal';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
+import { RecipeIngredientPickerModal } from './RecipeIngredientPickerModal.tsx';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 import {
   searchFoodsLocal,
   searchFoodsOnline,
-} from '../../../../services/foodSearch';
-import { getDistinctSubcategories } from '../../../../services/foodCatalog';
+} from '../../../../services/foodSearch.ts';
+import { getDistinctSubcategories } from '../../../../services/foodCatalog.ts';
 import {
   resetMotionMode,
   setMotionMode,
-} from '../../../../utils/visuals/motionPreference';
+} from '../../../../utils/visuals/motionPreference.ts';
 import type { UserEvent } from '@testing-library/user-event';
-import type { LocalFoodPage } from '../../../../services/foodSearch';
+import type { LocalFoodPage } from '../../../../services/foodSearch.ts';
 import type { RecipeIngredient } from '../../../../types/food.ts';
 
 type OnlineFoodPage = Awaited<ReturnType<typeof searchFoodsOnline>>;
 
-vi.mock('../../../../services/foodSearch', () => ({
+vi.mock('../../../../services/foodSearch.ts', () => ({
   searchFoodsLocal: vi.fn(),
   searchFoodsOnline: vi.fn(),
 }));
 
-vi.mock('../../../../services/foodCatalog', () => ({
+vi.mock('../../../../services/foodCatalog.ts', () => ({
   getDistinctSubcategories: vi.fn(),
   // Pulled in statically by constants/food/foodDatabase.
   searchFoods: vi.fn(),

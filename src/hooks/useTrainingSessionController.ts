@@ -1,13 +1,13 @@
 import { useCallback, useMemo, useState } from 'react';
 import { applyHeartRateSummary } from '../utils/calculations/sessionHeartRate.ts';
-import { getTodayDateKey } from '../utils/data/dateKeys';
+import { getTodayDateKey } from '../utils/data/dateKeys.ts';
 import {
   getCurrentLocalTimeString,
   getTimeOfDayFromEpochMs,
   normalizeTimeOfDay,
-} from '../utils/formatting/time';
+} from '../utils/formatting/time.ts';
 import { toLocalDateKey } from '../utils/healthConnectWindow.ts';
-import { normalizeDateKey } from '../utils/measurements/weight';
+import { normalizeDateKey } from '../utils/measurements/weight.ts';
 import { toFavouriteTemplate } from '../utils/sessions/sessionRecord.ts';
 import {
   applySessionTimingEdit,
@@ -21,7 +21,7 @@ import {
   DEFAULT_TRAINING_INTENSITY,
   getDefaultTrainingDraftForType,
   sanitizeTrainingSession,
-} from '../utils/sessions/trainingSessionDraft';
+} from '../utils/sessions/trainingSessionDraft.ts';
 import type { EntityId } from '../types/primitives.ts';
 import type {
   SessionDraft,

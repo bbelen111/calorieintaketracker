@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   checkNetworkStatus,
   useNetworkStatus,
-} from '../hooks/useNetworkStatus';
+} from '../hooks/useNetworkStatus.ts';
 
 /**
  * `useNetworkStatus` gates online-only UI (online food search, barcode lookup).

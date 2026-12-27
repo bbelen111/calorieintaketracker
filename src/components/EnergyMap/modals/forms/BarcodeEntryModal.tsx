@@ -1,6 +1,5 @@
-import React from 'react';
 import { ScanBarcode } from 'lucide-react';
-import { ModalShell } from '../../common/ModalShell';
+import { ModalShell } from '../../common/ModalShell.tsx';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 
 interface BarcodeEntryModalProps extends ModalBaseProps {

@@ -1,7 +1,6 @@
-import React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Pin } from 'lucide-react';
-import { useReducedMotionPreference } from '../../../hooks/useMotionMode';
+import { useReducedMotionPreference } from '../../../hooks/useMotionMode.ts';
 import type { ReactNode } from 'react';
 
 /**

@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   act,
   fireEvent,
@@ -10,8 +9,8 @@ import {
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { BodyFatTrackerModal } from './BodyFatTrackerModal';
-import { closeTopmostStackedModal } from '../../../../utils/visuals/modalStack';
+import { BodyFatTrackerModal } from './BodyFatTrackerModal.tsx';
+import { closeTopmostStackedModal } from '../../../../utils/visuals/modalStack.ts';
 import type { FakeResizeObserver } from '../../../../tests/types.ts';
 import type { BodyFatEntry } from '../../../../types/measurements.ts';
 import type { DateKey } from '../../../../types/primitives.ts';

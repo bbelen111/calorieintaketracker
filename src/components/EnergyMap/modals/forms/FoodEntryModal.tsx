@@ -1,18 +1,18 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Utensils, Heart, ChevronsUpDown } from 'lucide-react';
-import { ModalShell } from '../../common/ModalShell';
-import { TefBurnCard } from '../../common/TefBurnCard';
+import { ModalShell } from '../../common/ModalShell.tsx';
+import { TefBurnCard } from '../../common/TefBurnCard.tsx';
 import {
   calculateTefFromMacros,
   TEF_PROTEIN_RATE,
   TEF_CARB_RATE,
   TEF_FAT_RATE,
-} from '../../../../utils/calculations/calculations';
+} from '../../../../utils/calculations/calculations.ts';
 import {
   formatEnergyFieldValue,
   formatPickerDisplayValue,
-} from '../../../../utils/food/nutrientPicker';
-import { useUnits } from '../../../../hooks/useUnits';
+} from '../../../../utils/food/nutrientPicker.ts';
+import { useUnits } from '../../../../hooks/useUnits.ts';
 import type { CloseEntryOptions } from '../../../../hooks/useManualFoodEntry.ts';
 import type { FoodFavourite } from '../../../../types/food.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';

@@ -1,11 +1,11 @@
-import React, { useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Bell, Clock, Send, ShieldAlert } from 'lucide-react';
 import {
   DAILY_NEAT_DAYS_MODES,
   STALE_WEIGH_IN_DAY_OPTIONS,
   WEEKDAY_OPTIONS,
   normalizeNotificationSettings,
-} from '../../../../constants/notifications/notificationConfig';
+} from '../../../../constants/notifications/notificationConfig.ts';
 import {
   openBatterySettings,
   requestBackgroundWorkoutPermission,
@@ -13,10 +13,10 @@ import {
   requestNotificationPermission,
   sendTestNotification,
   useNotificationState,
-} from '../../../../services/notifications';
-import { isAndroid, isIOS } from '../../../../utils/platform';
-import { isHeartRateTrackingEnabled } from '../../../../constants/health/heartRate';
-import { SettingsReveal } from './SettingsReveal';
+} from '../../../../services/notifications.ts';
+import { isAndroid, isIOS } from '../../../../utils/platform.ts';
+import { isHeartRateTrackingEnabled } from '../../../../constants/health/heartRate.ts';
+import { SettingsReveal } from './SettingsReveal.tsx';
 import type { ReactNode } from 'react';
 import type { NotificationState } from '../../../../services/notifications.ts';
 import type {

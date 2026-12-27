@@ -48,12 +48,10 @@ const toFinitePx = (value: number) =>
  * Whether the keyboard is up, and how much bottom padding chrome needs to clear
  * it.
  *
- * @param {object} input
- * @param {number} [input.keyboardHeight]       Plugin-reported height (`keyboardDidShow`).
- * @param {number} [input.visualViewportHeight] `window.visualViewport.height`.
- * @param {number} [input.visualViewportScale]  `window.visualViewport.scale`.
- * @param {number} [input.layoutViewportHeight] `window.innerHeight` (layout viewport).
- * @returns {{ isKeyboardVisible: boolean, keyboardInset: number }}
+ * @param input.keyboardHeight Plugin-reported height (`keyboardDidShow`).
+ * @param input.visualViewportHeight `window.visualViewport.height`.
+ * @param input.visualViewportScale `window.visualViewport.scale`.
+ * @param input.layoutViewportHeight `window.innerHeight` (layout viewport).
  */
 export const resolveKeyboardState = ({
   keyboardHeight = 0,

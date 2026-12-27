@@ -1,4 +1,3 @@
-import React from 'react';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -6,22 +5,22 @@ import {
   resetToastState,
   showFoodLogToast,
   dismissToast,
-} from '../../../services/toast';
-import { FOOD_LOG_TOAST_DURATION_MS } from '../../../utils/food/foodLogToast';
+} from '../../../services/toast.ts';
+import { FOOD_LOG_TOAST_DURATION_MS } from '../../../utils/food/foodLogToast.ts';
 import {
   resetMotionMode,
   setMotionMode,
-} from '../../../utils/visuals/motionPreference';
-import { getTodayDateKey } from '../../../utils/data/dateKeys';
-import { SCREEN_TABS_BOTTOM_CLEARANCE_PX } from './ScreenTabs';
-import { ToastHost } from './ToastHost';
+} from '../../../utils/visuals/motionPreference.ts';
+import { getTodayDateKey } from '../../../utils/data/dateKeys.ts';
+import { SCREEN_TABS_BOTTOM_CLEARANCE_PX } from './ScreenTabs.tsx';
+import { ToastHost } from './ToastHost.tsx';
 
 const mockUseKeyboardVisible = vi.fn(() => ({
   isKeyboardVisible: false,
   keyboardInset: 0,
 }));
 
-vi.mock('../../../hooks/useKeyboardVisible', () => ({
+vi.mock('../../../hooks/useKeyboardVisible.ts', () => ({
   useKeyboardVisible: () => mockUseKeyboardVisible(),
 }));
 

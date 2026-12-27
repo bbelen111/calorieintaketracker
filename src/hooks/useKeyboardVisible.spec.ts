@@ -1,16 +1,16 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { useKeyboardVisible } from './useKeyboardVisible';
+import { useKeyboardVisible } from './useKeyboardVisible.ts';
 import { CapacitorMock, KeyboardMock } from '../tests/mocks/capacitor.ts';
 import {
   KEYBOARD_INSET_CSS_VAR,
   MIN_KEYBOARD_INSET_PX,
-} from '../utils/visuals/keyboardInset';
+} from '../utils/visuals/keyboardInset.ts';
 import {
   restoreKeyboardViewport,
   setKeyboardViewport,
-} from '../tests/helpers/keyboardViewport';
+} from '../tests/helpers/keyboardViewport.ts';
 
 /**
  * The app-wide keyboard signal: the Capacitor keyboard events plus the

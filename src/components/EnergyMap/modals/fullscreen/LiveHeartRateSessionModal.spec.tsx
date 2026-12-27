@@ -1,4 +1,3 @@
-import React from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,7 +17,7 @@ const mockSensorState = {
   },
 };
 
-vi.mock('../../../../services/heartRateSensor', () => ({
+vi.mock('../../../../services/heartRateSensor.ts', () => ({
   cancelRecording: (...args: unknown[]) => mockCancelRecording(...args),
   connectSensor: vi.fn(),
   finishRecording: vi.fn(() => null),
@@ -26,8 +25,8 @@ vi.mock('../../../../services/heartRateSensor', () => ({
   useHeartRateSensorState: () => mockSensorState,
 }));
 
-import { LiveHeartRateSessionModal } from './LiveHeartRateSessionModal';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
+import { LiveHeartRateSessionModal } from './LiveHeartRateSessionModal.tsx';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 
 const INITIAL_STATE = useEnergyMapStore.getState();
 

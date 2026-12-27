@@ -1,4 +1,4 @@
-import React, {
+import {
   useEffect,
   useRef,
   useState,
@@ -7,12 +7,12 @@ import React, {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Capacitor } from '@capacitor/core';
-import { useMotionMode } from '../../../hooks/useMotionMode';
+import { useMotionMode } from '../../../hooks/useMotionMode.ts';
 import {
   KEYBOARD_GLIDE_EASING,
   KEYBOARD_GLIDE_MS,
   useKeyboardGlide,
-} from '../../../hooks/useKeyboardGlide';
+} from '../../../hooks/useKeyboardGlide.ts';
 import {
   BASE_Z_INDEX,
   OVERLAY_FADE_MS,

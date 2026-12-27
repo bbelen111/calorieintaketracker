@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   CalendarDays,
@@ -8,22 +8,25 @@ import {
   X,
 } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
-import { ModalShell } from '../../common/ModalShell';
-import { CollapsibleSection } from '../../common/CollapsibleSection';
-import { SegmentedToggle } from '../../common/SegmentedToggle';
-import { goals as baseGoals } from '../../../../constants/goals/goals';
+import { ModalShell } from '../../common/ModalShell.tsx';
+import { CollapsibleSection } from '../../common/CollapsibleSection.tsx';
+import { SegmentedToggle } from '../../common/SegmentedToggle.tsx';
+import { goals as baseGoals } from '../../../../constants/goals/goals.ts';
 import {
   GOAL_KEYS,
   kcalPerDayToKgPerWeek,
-} from '../../../../constants/goals/goalDefinitions';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
-import { useReducedMotionPreference } from '../../../../hooks/useMotionMode';
-import { getTodayDateKey } from '../../../../utils/data/dateKeys';
-import { formatDateLabel } from '../../../../utils/measurements/weight';
-import { useUnits } from '../../../../hooks/useUnits';
-import { KM_PER_MILE } from '../../../../utils/units/unitFormatter';
-import { formatCustomTdeeModifierPercent } from '../../../../utils/calculations/customTdeeModifier';
-import { CardioBurnLine, TrainingBurnLine } from '../../common/SessionBurnLine';
+} from '../../../../constants/goals/goalDefinitions.ts';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
+import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
+import { getTodayDateKey } from '../../../../utils/data/dateKeys.ts';
+import { formatDateLabel } from '../../../../utils/measurements/weight.ts';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { KM_PER_MILE } from '../../../../utils/units/unitFormatter.ts';
+import { formatCustomTdeeModifierPercent } from '../../../../utils/calculations/customTdeeModifier.ts';
+import {
+  CardioBurnLine,
+  TrainingBurnLine,
+} from '../../common/SessionBurnLine.tsx';
 import type { ReactNode } from 'react';
 import type { GoalKey } from '../../../../types/phases.ts';
 import type { DateKey } from '../../../../types/primitives.ts';

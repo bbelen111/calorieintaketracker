@@ -1,12 +1,11 @@
-import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { RestingHeartRateCard } from './RestingHeartRateCard';
-import { resetHeartRateSyncState } from '../../../services/heartRateSync';
-import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
-import { getTodayDateKey } from '../../../utils/data/dateKeys';
+import { RestingHeartRateCard } from './RestingHeartRateCard.tsx';
+import { resetHeartRateSyncState } from '../../../services/heartRateSync.ts';
+import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
+import { getTodayDateKey } from '../../../utils/data/dateKeys.ts';
 
 const INITIAL_STORE = useEnergyMapStore.getState();
 

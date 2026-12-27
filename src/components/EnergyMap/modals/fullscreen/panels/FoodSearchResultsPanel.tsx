@@ -1,10 +1,9 @@
-import React from 'react';
 import { AlertCircle, Edit3, Globe, Search } from 'lucide-react';
-import { FoodTagBadges } from '../../../common/FoodTagBadges';
-import { formatOne } from '../../../../../utils/formatting/format';
-import { useUnits } from '../../../../../hooks/useUnits';
-import { formatFoodDisplayName } from '../../../../../utils/food/foodPresentation';
-import { rememberPortionOrigin } from '../../../../../utils/visuals/portionTransition';
+import { FoodTagBadges } from '../../../common/FoodTagBadges.tsx';
+import { formatOne } from '../../../../../utils/formatting/format.ts';
+import { useUnits } from '../../../../../hooks/useUnits.ts';
+import { formatFoodDisplayName } from '../../../../../utils/food/foodPresentation.ts';
+import { rememberPortionOrigin } from '../../../../../utils/visuals/portionTransition.ts';
 import type { CSSProperties, MouseEvent, PointerEvent } from 'react';
 import type { FoodItem, OnlineFood } from '../../../../../types/food.ts';
 

@@ -1,4 +1,4 @@
-import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   CloudOff,
@@ -17,16 +17,16 @@ import {
   SendHorizontal,
   X,
 } from 'lucide-react';
-import { useReducedMotionPreference } from '../../../../../hooks/useMotionMode';
-import { isCameraCaptureSupported } from '../../../../../services/cameraCapture';
-import { buildLookupContextEntryKey } from '../../../../../services/foodLookupContext';
-import { FoodSearchCameraViewfinder } from './FoodSearchCameraViewfinder';
-import { FoodSearchEntryCard } from './FoodSearchEntryCard';
-import { ModalShell } from '../../../common/ModalShell';
+import { useReducedMotionPreference } from '../../../../../hooks/useMotionMode.ts';
+import { isCameraCaptureSupported } from '../../../../../services/cameraCapture.ts';
+import { buildLookupContextEntryKey } from '../../../../../services/foodLookupContext.ts';
+import { FoodSearchCameraViewfinder } from './FoodSearchCameraViewfinder.tsx';
+import { FoodSearchEntryCard } from './FoodSearchEntryCard.tsx';
+import { ModalShell } from '../../../common/ModalShell.tsx';
 import {
   GLASS_ACCENT_STYLE,
   GLASS_SURFACE_CLASS,
-} from '../../../common/glassStyles';
+} from '../../../common/glassStyles.ts';
 import type { ClipboardEvent, KeyboardEvent, RefObject } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type {

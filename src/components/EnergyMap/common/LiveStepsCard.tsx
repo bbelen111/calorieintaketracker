@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   AlertCircle,
   ChartColumn,
@@ -15,8 +14,8 @@ import {
   getHealthSourceName,
 } from '../../../constants/health/healthSources.ts';
 import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints.ts';
-import { useUnits } from '../../../hooks/useUnits';
-import { CardHintAnchor, CardHintFooter } from './CardHint';
+import { useUnits } from '../../../hooks/useUnits.ts';
+import { CardHintAnchor, CardHintFooter } from './CardHint.tsx';
 import type { KeyboardEvent } from 'react';
 import type {
   BreakdownRequest,

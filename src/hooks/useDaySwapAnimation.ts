@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { MOTION_MODES } from '../constants/appearance/motion';
-import { getMotionMode } from '../utils/visuals/motionPreference';
+import { MOTION_MODES } from '../constants/appearance/motion.ts';
+import { getMotionMode } from '../utils/visuals/motionPreference.ts';
 import type { MutableRefObject } from 'react';
 
 type RunningAnimations = MutableRefObject<Animation[]>;
@@ -105,8 +105,7 @@ const setTappable = (blocks: HTMLElement[], tappable: boolean) => {
  * the fades without the movement or resizing; motion "off", or no Web Animations
  * API, swaps at once.
  *
- * @param {string} dateKey selected `YYYY-MM-DD`
- * @returns {{ rootRef: React.RefObject, shownDate: string }}
+ * @param dateKey selected `YYYY-MM-DD`
  */
 export const useDaySwapAnimation = <
   Day extends string,

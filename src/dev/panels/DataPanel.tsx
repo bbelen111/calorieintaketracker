@@ -1,10 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Plus, Sparkles } from 'lucide-react';
-import { useEnergyMapStore } from '../../store/useEnergyMapStore';
-import { getTodayDateKey } from '../../utils/data/dateKeys';
-import { clampWeight } from '../../utils/measurements/weight';
-import { clampBodyFat } from '../../utils/measurements/bodyFat';
-import { normalizeRestingHeartRate } from '../../constants/health/heartRate';
+import { useEnergyMapStore } from '../../store/useEnergyMapStore.ts';
+import { getTodayDateKey } from '../../utils/data/dateKeys.ts';
+import { clampWeight } from '../../utils/measurements/weight.ts';
+import { clampBodyFat } from '../../utils/measurements/bodyFat.ts';
+import { normalizeRestingHeartRate } from '../../constants/health/heartRate.ts';
 import {
   QUICK_CARDIO_TYPES,
   SYNTHETIC_FOODS,
@@ -12,9 +12,9 @@ import {
   buildQuickFoodEntry,
   buildQuickTrainingSession,
   normalizeBulkOptions,
-} from '../dataGenerator';
-import { applyDevBulkAdd } from '../devApply';
-import { subscribeDevClock } from '../clock';
+} from '../dataGenerator.ts';
+import { applyDevBulkAdd } from '../devApply.ts';
+import { subscribeDevClock } from '../clock.ts';
 import {
   DevButton,
   DevCard,
@@ -25,8 +25,8 @@ import {
   DevStat,
   DEV_INPUT_CLASS,
   useDevVersion,
-} from '../ui';
-import { getSessionActiveMinutes } from '../../utils/sessions/sessionTiming';
+} from '../ui.tsx';
+import { getSessionActiveMinutes } from '../../utils/sessions/sessionTiming.ts';
 import type { ReactNode } from 'react';
 import type { Intensity } from '../../types/sessions.ts';
 import type { BulkOptionsInput, BulkStats } from '../dataGenerator.ts';

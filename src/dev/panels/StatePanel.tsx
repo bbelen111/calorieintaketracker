@@ -1,9 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Copy, RefreshCw } from 'lucide-react';
-import { useEnergyMapStore } from '../../store/useEnergyMapStore';
-import { getTodayDateKey } from '../../utils/data/dateKeys';
-import { GOAL_KEYS } from '../../constants/goals/goalDefinitions';
-import { goals as GOAL_LABELS } from '../../constants/goals/goals';
+import { useEnergyMapStore } from '../../store/useEnergyMapStore.ts';
+import { getTodayDateKey } from '../../utils/data/dateKeys.ts';
+import { GOAL_KEYS } from '../../constants/goals/goalDefinitions.ts';
+import { goals as GOAL_LABELS } from '../../constants/goals/goals.ts';
 import {
   DevButton,
   DevCard,
@@ -13,7 +13,7 @@ import {
   DevToggle,
   DEV_INPUT_CLASS,
   copyTextToClipboard,
-} from '../ui';
+} from '../ui.tsx';
 import type { NutritionData } from '../../types/food.ts';
 import type { GoalKey } from '../../types/phases.ts';
 import type { Gender } from '../../types/primitives.ts';

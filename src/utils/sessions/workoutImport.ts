@@ -136,8 +136,6 @@ export const isStrengthWorkout = (workoutType: string): boolean =>
  * Active and paused time. Known pauses decide; without them, HealthKit's
  * duration already leaves the pauses out, while Health Connect's covers the
  * whole window.
- *
- * @param {Array<{ startMs: number, endMs: number }>} pauses
  */
 export const resolveWorkoutTiming = (
   workout: Pick<HealthWorkout, keyof TimeWindow | 'durationSeconds'>,
@@ -193,8 +191,7 @@ const getSourceKey = (sample: QuantitySample): string =>
  * the daily total may be taken out of it. No samples at all means "unknown";
  * a day with samples but none in the window is a real 0.
  *
- * @param {{ stepSamples: object[] | null, floorSamples: object[] | null }} day
- *   every record of the workout's local day
+ * @param day every record of the workout's local day
  */
 export const resolveWorkoutCounts = (
   { startMs, endMs }: TimeWindow,
@@ -269,11 +266,11 @@ const getChannelMax = (
 /**
  * Everything one workout contributes to a session, not yet tied to a draft.
  *
- * @param {object} params.workout from `readWorkoutsForDate`
- * @param {object} params.native from `readWorkoutDetails`
- * @param {object} params.timing from `resolveWorkoutTiming`
- * @param {object | null} params.heartRate from `readSessionHeartRate`
- * @param {object} params.counts from `resolveWorkoutCounts`
+ * @param params.workout from `readWorkoutsForDate`
+ * @param params.native from `readWorkoutDetails`
+ * @param params.timing from `resolveWorkoutTiming`
+ * @param params.heartRate from `readSessionHeartRate`
+ * @param params.counts from `resolveWorkoutCounts`
  */
 export const buildWorkoutImport = ({
   workout,

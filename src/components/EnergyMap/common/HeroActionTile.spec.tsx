@@ -1,13 +1,12 @@
-import React from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { HeroActionTile } from './HeroActionTile';
+import { HeroActionTile } from './HeroActionTile.tsx';
 import {
   type HeroActionModel,
   buildHeroActionModel,
-} from '../../../utils/calculations/heroActionMetrics';
+} from '../../../utils/calculations/heroActionMetrics.ts';
 import type { UserDataInput } from '../../../types/userData.ts';
 import type { DeficitKcal } from '../../../types/primitives.ts';
 

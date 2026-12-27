@@ -1,17 +1,16 @@
-import React from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { StepsHubScreen } from './StepsHubScreen';
-import { WorkoutHubScreen } from './WorkoutHubScreen';
-import { CardioHubScreen } from './CardioHubScreen';
-import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
-import { HealthConnectStatus } from '../../../constants/health/healthSources';
+import { StepsHubScreen } from './StepsHubScreen.tsx';
+import { WorkoutHubScreen } from './WorkoutHubScreen.tsx';
+import { CardioHubScreen } from './CardioHubScreen.tsx';
+import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
+import { HealthConnectStatus } from '../../../constants/health/healthSources.ts';
 import {
   getTodayDateKey,
   getWindowDateKeys,
-} from '../../../utils/data/dateKeys';
+} from '../../../utils/data/dateKeys.ts';
 import type { StepEntry } from '../../../types/measurements.ts';
 import type { UserData } from '../../../types/userData.ts';
 

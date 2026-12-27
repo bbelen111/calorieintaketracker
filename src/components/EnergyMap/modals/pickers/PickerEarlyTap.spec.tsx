@@ -1,21 +1,20 @@
-import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { BodyFatPicker } from '../forms/BodyFatEntryModal';
-import { DailyActivityCustomModal } from '../forms/DailyActivityCustomModal';
-import { AgePickerModal } from './AgePickerModal';
-import { CaloriesPerHourPickerModal } from './CaloriesPerHourPickerModal';
-import { CustomTdeeModifierPickerModal } from './CustomTdeeModifierPickerModal';
-import { DurationPickerModal } from './DurationPickerModal';
-import { EpocWindowPickerModal } from './EpocWindowPickerModal';
-import { FoodPortionModal } from './FoodPortionModal';
-import { HeartRatePicker } from './HeartRatePickerModal';
-import { HeightPickerModal } from './HeightPickerModal';
-import { MetValuePickerModal } from './MetValuePickerModal';
-import { NumericValuePickerModal } from './NumericValuePickerModal';
-import { StepGoalPickerModal } from './StepGoalPickerModal';
-import { TimePickerModal } from './TimePickerModal';
+import { BodyFatPicker } from '../forms/BodyFatEntryModal.tsx';
+import { DailyActivityCustomModal } from '../forms/DailyActivityCustomModal.tsx';
+import { AgePickerModal } from './AgePickerModal.tsx';
+import { CaloriesPerHourPickerModal } from './CaloriesPerHourPickerModal.tsx';
+import { CustomTdeeModifierPickerModal } from './CustomTdeeModifierPickerModal.tsx';
+import { DurationPickerModal } from './DurationPickerModal.tsx';
+import { EpocWindowPickerModal } from './EpocWindowPickerModal.tsx';
+import { FoodPortionModal } from './FoodPortionModal.tsx';
+import { HeartRatePicker } from './HeartRatePickerModal.tsx';
+import { HeightPickerModal } from './HeightPickerModal.tsx';
+import { MetValuePickerModal } from './MetValuePickerModal.tsx';
+import { NumericValuePickerModal } from './NumericValuePickerModal.tsx';
+import { StepGoalPickerModal } from './StepGoalPickerModal.tsx';
+import { TimePickerModal } from './TimePickerModal.tsx';
 import type { ComponentType } from 'react';
 import type { FoodItem } from '../../../../types/food.ts';
 

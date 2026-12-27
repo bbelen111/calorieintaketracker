@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   act,
   fireEvent,
@@ -9,11 +8,11 @@ import {
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { LogbookScreen } from './LogbookScreen';
-import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
-import { getDefaultEnergyMapData } from '../../../utils/data/storage';
-import { getTodayDateKey } from '../../../utils/data/dateKeys';
-import { formatDateLabel } from '../../../utils/measurements/weight';
+import { LogbookScreen } from './LogbookScreen.tsx';
+import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
+import { getDefaultEnergyMapData } from '../../../utils/data/storage.ts';
+import { getTodayDateKey } from '../../../utils/data/dateKeys.ts';
+import { formatDateLabel } from '../../../utils/measurements/weight.ts';
 import type { DeficitKcal } from '../../../types/primitives.ts';
 import type { DailySnapshots } from '../../../types/snapshots.ts';
 

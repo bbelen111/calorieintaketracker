@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Check,
@@ -8,12 +8,12 @@ import {
   Minus,
   Plus,
 } from 'lucide-react';
-import { AnimatedNumber } from './AnimatedNumber';
-import { useUnits } from '../../../hooks/useUnits';
-import { useAnimatedModal } from '../../../hooks/useAnimatedModal';
-import { useReducedMotionPreference } from '../../../hooks/useMotionMode';
-import { NumericValuePickerModal } from '../modals/pickers/NumericValuePickerModal';
-import { KM_PER_MILE } from '../../../utils/units/unitFormatter';
+import { AnimatedNumber } from './AnimatedNumber.tsx';
+import { useUnits } from '../../../hooks/useUnits.ts';
+import { useAnimatedModal } from '../../../hooks/useAnimatedModal.ts';
+import { useReducedMotionPreference } from '../../../hooks/useMotionMode.ts';
+import { NumericValuePickerModal } from '../modals/pickers/NumericValuePickerModal.tsx';
+import { KM_PER_MILE } from '../../../utils/units/unitFormatter.ts';
 import {
   STEP_RANGE_MAX_STEPS,
   STEP_RANGE_MIN_STEPS,
@@ -21,7 +21,7 @@ import {
   STEP_RANGE_WHEEL_INCREMENT,
   buildStepRangeLabel,
   findMatchingStepRange,
-} from '../../../utils/calculations/steps';
+} from '../../../utils/calculations/steps.ts';
 import type { Easing } from 'framer-motion';
 import type { BreakdownRequest } from '../../../hooks/useCalorieTargetAndBreakdown.ts';
 import type { CalorieBreakdown } from '../../../utils/calculations/calculations.ts';

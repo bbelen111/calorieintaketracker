@@ -1,10 +1,4 @@
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   BarChart3,
@@ -12,45 +6,45 @@ import {
   List as ListIcon,
   Plus,
 } from 'lucide-react';
-import { ModalShell } from '../../common/ModalShell';
-import { CalendarMonthHeader } from '../../common/CalendarMonthHeader';
-import { CalendarListView } from './CalendarListView';
+import { ModalShell } from '../../common/ModalShell.tsx';
+import { CalendarMonthHeader } from '../../common/CalendarMonthHeader.tsx';
+import { CalendarListView } from './CalendarListView.tsx';
 import {
   formatDateKeyUtc,
   getTodayDateKey,
-} from '../../../../utils/data/dateKeys';
+} from '../../../../utils/data/dateKeys.ts';
 import {
   formatDateLabel,
   getPreviousEntryDelta,
   sortWeightEntries,
-} from '../../../../utils/measurements/weight';
-import { sortBodyFatEntries } from '../../../../utils/measurements/bodyFat';
+} from '../../../../utils/measurements/weight.ts';
+import { sortBodyFatEntries } from '../../../../utils/measurements/bodyFat.ts';
 import {
   getRestingHrSeries,
   sortHeartRateEntries,
-} from '../../../../utils/measurements/heartRate';
+} from '../../../../utils/measurements/heartRate.ts';
 import {
   countItemsByMonthForYear,
   findNearestPopulatedMonths,
   normalizeCalendarViewTab,
-} from '../../../../utils/visuals/calendarList';
-import { useContentRefresh } from '../../../../hooks/useContentRefresh';
-import { useReducedMotionPreference } from '../../../../hooks/useMotionMode';
-import { useUnits } from '../../../../hooks/useUnits';
-import { normalizeOnTargetTolerance } from '../../../../constants/goals/onTarget';
+} from '../../../../utils/visuals/calendarList.ts';
+import { useContentRefresh } from '../../../../hooks/useContentRefresh.ts';
+import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { normalizeOnTargetTolerance } from '../../../../constants/goals/onTarget.ts';
 import {
   buildCalendarDayTargetVerdict,
   buildDaySnapshotPreview,
   getMeasurementForDate,
   isValidDaySnapshot,
   summarizeMonthSnapshots,
-} from '../../../../utils/calculations/dayLedgerPresentation';
+} from '../../../../utils/calculations/dayLedgerPresentation.ts';
 import {
   buildActivityDayDetail,
   buildActivityDayIndex,
   filterActivityDayRecords,
   summarizeActivityMonth,
-} from '../../../../utils/calculations/activityCalendar';
+} from '../../../../utils/calculations/activityCalendar.ts';
 import {
   ActivityCalendarCell,
   ActivityCalendarLegend,
@@ -58,7 +52,7 @@ import {
   ActivityListRowContent,
   ActivityMonthSummaryContent,
   enrichActivityCalendarCells,
-} from './calendarActivityMode';
+} from './calendarActivityMode.tsx';
 import {
   TrackerCalendarCell,
   TrackerCalendarLegend,
@@ -68,14 +62,14 @@ import {
   computeTrackerMonthInsights,
   enrichTrackerCalendarCells,
   getMacrosForDate,
-} from './calendarTrackerMode';
+} from './calendarTrackerMode.tsx';
 import {
   LedgerCalendarCell,
   LedgerCalendarLegend,
   LedgerDayPreviewContent,
   LedgerMonthSummaryContent,
   enrichLedgerCalendarCells,
-} from './calendarLedgerMode';
+} from './calendarLedgerMode.tsx';
 import {
   MeasurementCalendarCell,
   MeasurementCalendarLegend,
@@ -85,7 +79,7 @@ import {
   computeMeasurementMonthStats,
   enrichMeasurementCalendarCells,
   getMeasurementMeta,
-} from './calendarMeasurementMode';
+} from './calendarMeasurementMode.tsx';
 import type { ReactNode, TouchEvent } from 'react';
 import type { Easing, Variants } from 'framer-motion';
 import type {

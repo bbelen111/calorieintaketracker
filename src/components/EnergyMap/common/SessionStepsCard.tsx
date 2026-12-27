@@ -1,18 +1,17 @@
-import React from 'react';
 import { AlertTriangle } from 'lucide-react';
-import { CollapsibleSection } from './CollapsibleSection';
-import { OptionalNumberField } from './OptionalNumberField';
-import { SegmentedToggle } from './SegmentedToggle';
-import { SmoothHeight } from './SmoothHeight';
+import { CollapsibleSection } from './CollapsibleSection.tsx';
+import { OptionalNumberField } from './OptionalNumberField.tsx';
+import { SegmentedToggle } from './SegmentedToggle.tsx';
+import { SmoothHeight } from './SmoothHeight.tsx';
 import {
   getSuspiciousStepCount,
   resolveSessionSteps,
-} from '../../../utils/calculations/steps';
+} from '../../../utils/calculations/steps.ts';
 import {
   clearManualSteps,
   dropRecordedSteps,
   setManualSteps,
-} from '../../../utils/sessions/sessionEdits';
+} from '../../../utils/sessions/sessionEdits.ts';
 import type {
   CardioTypeCatalog,
   SessionDraft,

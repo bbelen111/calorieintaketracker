@@ -68,8 +68,6 @@ export const ESTIMATED_ENERGY_PER_KG = 7700;
 /**
  * Resolve a window size to one of the supported values.
  * Invalid / missing values fall back to the 7-day primary window.
- * @param {number|string|undefined} windowDays
- * @returns {number}
  */
 export const resolveWindowDays = (windowDays: unknown): number => {
   const numeric = Number(windowDays);
@@ -81,9 +79,7 @@ export const resolveWindowDays = (windowDays: unknown): number => {
 /**
  * Validate a single daily snapshot and extract its energy balance.
  *
- * @param {object|undefined} snapshot
- * @returns {{ date, tdee, intake, balance, goalTarget } | null}
- *   `goalTarget` is the daily balance target that day was lived under
+ * @returns `goalTarget` is the daily balance target that day was lived under
  *   (positive = deficit): recorded on the snapshot, else the nominal delta of
  *   its goal, else `null` when the snapshot predates both.
  *   Returns null for any snapshot that cannot produce a trustworthy balance
@@ -126,12 +122,10 @@ export const parseDailyEnergyBalance = (
  * - Excludes future dates (strictly after `asOfDate`).
  * - Sorts ascending and keeps the most recent `windowDays` valid days.
  *
- * @param {object} params
- * @param {object|Array} params.snapshots  – `userData.dailySnapshots`
- * @param {number} params.windowDays        – requested window size
- * @param {string} [params.asOfDate]        – `YYYY-MM-DD` reference date (local)
- * @param {string} [params.startDate]       – optional inclusive range start.
- * @returns {Array<{date, tdee, intake, balance}>}
+ * @param params.snapshots `userData.dailySnapshots`
+ * @param params.windowDays requested window size
+ * @param params.asOfDate `YYYY-MM-DD` reference date (local)
+ * @param params.startDate optional inclusive range start.
  */
 export const selectRollingBalanceDays = ({
   snapshots,
@@ -173,8 +167,6 @@ export const selectRollingBalanceDays = ({
 
 /**
  * Classify a single day's balance for colouring / labelling.
- * @param {number|string|undefined} balance
- * @returns {'deficit'|'surplus'|'maintenance'}
  */
 export const getDailyBalanceKind = (
   balance: unknown
@@ -192,30 +184,17 @@ export const getDailyBalanceKind = (
 /**
  * Compute rolling energy-balance analytics over the most recent valid days.
  *
- * @param {object} params
- * @param {object|Array} params.snapshots            – `userData.dailySnapshots`
- * @param {number} [params.windowDays]               – requested window size (default 7)
- * @param {string} [params.asOfDate]                 – `YYYY-MM-DD` reference date (local)
- * @param {string} [params.startDate]                – optional inclusive range start
- * @param {number} [params.goalDailyBalanceTarget]   – CURRENT daily deficit/surplus target in
+ * @param params.snapshots `userData.dailySnapshots`
+ * @param params.windowDays requested window size (default 7)
+ * @param params.asOfDate `YYYY-MM-DD` reference date (local)
+ * @param params.startDate optional inclusive range start
+ * @param params.goalDailyBalanceTarget CURRENT daily deficit/surplus target in
  *                                                     balance convention (positive = deficit),
  *                                                     e.g. +300 for a cut. Used only for days
  *                                                     whose snapshot carries no target of its
  *                                                     own: each day is otherwise judged against
  *                                                     the target it was lived under, so a goal
  *                                                     or phase change never rewrites history.
- * @returns {{
- *   windowDays: number,
- *   trackedDays: number,
- *   rollingBalance: number,
- *   averageDailyBalance: number|null,
- *   expectedBalance: number|null,
- *   balanceVariance: number|null,
- *   estimatedWeightChangeKg: number|null,
- *   hasData: boolean,
- *   insufficientData: boolean,
- *   days: Array<{date, tdee, intake, balance, goalTarget}>,
- * }}
  */
 export const calculateRollingEnergyBalance = ({
   snapshots,

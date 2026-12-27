@@ -79,8 +79,7 @@ export const detrend = (values: number[], windowSize: number): number[] => {
 /**
  * Estimates pulse from a PPG trace.
  *
- * @param {Array<{ t: number, v: number }>} samples - t in ms, v = mean red
- * @returns {{ bpm: number|null, quality: number, durationSeconds: number }}
+ * @param samples t in ms, v = mean red
  */
 export const estimatePulseFromSignal = (
   samples: PulseSample[] | null | undefined,

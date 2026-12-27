@@ -1,24 +1,24 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ChevronsUpDown, Star } from 'lucide-react';
-import { ModalShell } from '../../common/ModalShell';
-import { DateInput } from '../../common/DateInput';
-import { SegmentedToggle } from '../../common/SegmentedToggle';
-import { SmoothHeight } from '../../common/SmoothHeight';
-import { GoalModal } from './GoalModal';
-import { WeightPickerModal } from './WeightEntryModal';
-import { useUnits } from '../../../../hooks/useUnits';
-import { describeGoal } from '../../../../utils/units/goalDescription';
-import { BodyFatPickerModal } from './BodyFatEntryModal';
-import { useAnimatedModal } from '../../../../hooks/useAnimatedModal';
-import { goals } from '../../../../constants/goals/goals';
-import { formatDateKeyLocal } from '../../../../utils/data/dateKeys';
+import { ModalShell } from '../../common/ModalShell.tsx';
+import { DateInput } from '../../common/DateInput.tsx';
+import { SegmentedToggle } from '../../common/SegmentedToggle.tsx';
+import { SmoothHeight } from '../../common/SmoothHeight.tsx';
+import { GoalModal } from './GoalModal.tsx';
+import { WeightPickerModal } from './WeightEntryModal.tsx';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { describeGoal } from '../../../../utils/units/goalDescription.ts';
+import { BodyFatPickerModal } from './BodyFatEntryModal.tsx';
+import { useAnimatedModal } from '../../../../hooks/useAnimatedModal.ts';
+import { goals } from '../../../../constants/goals/goals.ts';
+import { formatDateKeyLocal } from '../../../../utils/data/dateKeys.ts';
 import {
   buildFeasibleDateBands,
   estimateGoalModeProjection,
   getAggressivenessBandDisplayLabel,
   estimateRequiredDailyEnergyDelta,
-} from '../../../../utils/calculations/phaseTargetPlanning';
-import { resolveGoalCalorieDelta } from '../../../../utils/calculations/calculations';
+} from '../../../../utils/calculations/phaseTargetPlanning.ts';
+import { resolveGoalCalorieDelta } from '../../../../utils/calculations/calculations.ts';
 import type { SegmentedOption } from '../../common/SegmentedToggle.tsx';
 import type { GoalKey } from '../../../../types/phases.ts';
 import type { PickerModalBaseProps } from '../../../../types/ui.ts';

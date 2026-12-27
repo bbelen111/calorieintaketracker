@@ -1,6 +1,5 @@
-import React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { useReducedMotionPreference } from '../../../../hooks/useMotionMode';
+import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
 import type { ReactNode } from 'react';
 
 interface SettingsRevealProps {

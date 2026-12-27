@@ -50,10 +50,6 @@ export interface TriangleGeometry {
 }
 type TriangleInput = Pick<TriangleGeometry, 'vertices'>;
 
-export type MacroRecommendation = ReturnType<
-  typeof calculateMacroRecommendations
->;
-
 export interface MacroPreset {
   id: string;
   label: string;

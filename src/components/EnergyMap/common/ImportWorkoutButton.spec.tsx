@@ -1,16 +1,15 @@
-import React from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ImportWorkoutButton } from './ImportWorkoutButton';
+import { ImportWorkoutButton } from './ImportWorkoutButton.tsx';
 import {
   connectHeartRateSync,
   initializeHeartRateSync,
   resetHeartRateSyncState,
-} from '../../../services/heartRateSync';
-import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
-import { cardioTypes } from '../../../constants/cardio/cardioTypes';
+} from '../../../services/heartRateSync.ts';
+import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
+import { cardioTypes } from '../../../constants/cardio/cardioTypes.ts';
 import {
   CapacitorMock,
   HealthMock,

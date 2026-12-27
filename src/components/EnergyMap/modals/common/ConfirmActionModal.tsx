@@ -1,5 +1,4 @@
-import React from 'react';
-import { ModalShell } from '../../common/ModalShell';
+import { ModalShell } from '../../common/ModalShell.tsx';
 import type { ConfirmActionRequest } from '../../../../types/ui.ts';
 
 type ConfirmTone = ConfirmActionRequest['tone'];

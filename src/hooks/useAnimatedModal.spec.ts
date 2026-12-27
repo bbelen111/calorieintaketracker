@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useAnimatedModal } from '../hooks/useAnimatedModal';
+import { useAnimatedModal } from '../hooks/useAnimatedModal.ts';
 
 /**
  * `useAnimatedModal` owns the open → closing → closed lifecycle for every modal

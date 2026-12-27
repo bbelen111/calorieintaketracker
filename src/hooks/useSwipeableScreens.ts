@@ -27,14 +27,14 @@ import {
   resolveShortestScreenDelta,
   resolveSlideFadeStrengths,
   resolveSlideOffsets,
-} from '../utils/visuals/carouselLoop';
-import { publishCarouselDragVars } from '../utils/visuals/carouselDragVars';
+} from '../utils/visuals/carouselLoop.ts';
+import { publishCarouselDragVars } from '../utils/visuals/carouselDragVars.ts';
 import type {
   MouseEvent as ReactMouseEvent,
   RefObject,
   TouchEvent as ReactTouchEvent,
 } from 'react';
-import type { ScreenKey } from '../constants/navigation/screens';
+import type { ScreenKey } from '../constants/navigation/screens.ts';
 
 interface SwipeOptions {
   loop?: boolean;

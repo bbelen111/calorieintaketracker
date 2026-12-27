@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   Info,
   TrendingUp,
@@ -9,15 +8,15 @@ import {
   AlertCircle,
   XCircle,
 } from 'lucide-react';
-import { ModalShell } from '../../common/ModalShell';
+import { ModalShell } from '../../common/ModalShell.tsx';
 import {
   calculateGoalAlignment,
   getGoalAlignedTextClass,
   hasTrendData,
-} from '../../../../utils/calculations/goalAlignment';
-import { goals } from '../../../../constants/goals/goals';
-import { getGoalRateRangeText } from '../../../../utils/visuals/trackerHelpers';
-import { getTrendLabelThresholds } from '../../../../constants/goals/goalDefinitions';
+} from '../../../../utils/calculations/goalAlignment.ts';
+import { goals } from '../../../../constants/goals/goals.ts';
+import { getGoalRateRangeText } from '../../../../utils/visuals/trackerHelpers.tsx';
+import { getTrendLabelThresholds } from '../../../../constants/goals/goalDefinitions.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 import type {
   BodyFatEntry,

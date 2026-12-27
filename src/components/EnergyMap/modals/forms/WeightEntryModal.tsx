@@ -1,10 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Save } from 'lucide-react';
-import { ModalShell } from '../../common/ModalShell';
-import { TrackerEntryModal } from '../../common/TrackerEntryModal';
-import { DualWheel } from '../../common/DualWheel';
-import { useUnits } from '../../../../hooks/useUnits';
-import { buildBodyWeightWheel } from '../../../../utils/units/wheelConfigs';
+import { ModalShell } from '../../common/ModalShell.tsx';
+import { TrackerEntryModal } from '../../common/TrackerEntryModal.tsx';
+import { DualWheel } from '../../common/DualWheel.tsx';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { buildBodyWeightWheel } from '../../../../utils/units/wheelConfigs.ts';
 import type { TrackerEntryProps } from '../../common/TrackerEntryModal.tsx';
 import type { PickerModalBaseProps } from '../../../../types/ui.ts';
 

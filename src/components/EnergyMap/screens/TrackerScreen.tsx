@@ -30,39 +30,39 @@ import {
 import {
   MEAL_TYPE_ORDER,
   getMealTypeById,
-} from '../../../constants/meal/mealTypes';
-import { formatOne } from '../../../utils/formatting/format';
-import { useUnits } from '../../../hooks/useUnits';
+} from '../../../constants/meal/mealTypes.ts';
+import { formatOne } from '../../../utils/formatting/format.ts';
+import { useUnits } from '../../../hooks/useUnits.ts';
 import { shallow } from 'zustand/shallow';
-import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
-import { ConfirmActionModal } from '../modals/common/ConfirmActionModal';
-import { useAnimatedModal } from '../../../hooks/useAnimatedModal';
-import { useDaySwapAnimation } from '../../../hooks/useDaySwapAnimation';
+import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
+import { ConfirmActionModal } from '../modals/common/ConfirmActionModal.tsx';
+import { useAnimatedModal } from '../../../hooks/useAnimatedModal.ts';
+import { useDaySwapAnimation } from '../../../hooks/useDaySwapAnimation.ts';
 import {
   formatDateKeyUtc,
   getTodayDateKey,
-} from '../../../utils/data/dateKeys';
+} from '../../../utils/data/dateKeys.ts';
 import {
   calculateMacroRecommendations,
   normalizeMacroRecommendationSplit,
-} from '../../../utils/calculations/macroRecommendations';
+} from '../../../utils/calculations/macroRecommendations.ts';
 import {
   accumulateNutrientTotals,
   computeNutrientCoverage,
-} from '../../../constants/nutrients/nutrients';
-import { formatFoodDisplayName } from '../../../utils/food/foodPresentation';
-import { MicroStat } from '../common/MicroStat';
-import { HeroProgressOutline } from '../common/HeroProgressOutline';
-import { NotchedCardSurface } from '../common/NotchedCardSurface';
+} from '../../../constants/nutrients/nutrients.ts';
+import { formatFoodDisplayName } from '../../../utils/food/foodPresentation.ts';
+import { MicroStat } from '../common/MicroStat.tsx';
+import { HeroProgressOutline } from '../common/HeroProgressOutline.tsx';
+import { NotchedCardSurface } from '../common/NotchedCardSurface.tsx';
 import {
   ScreenHeaderActionButton,
   ScreenHeaderActionDivider,
   ScreenHeaderActionGroup,
-} from '../common/ScreenHeaderActions';
-import { TrackerCalorieTargetDropdown } from '../common/TrackerCalorieTargetDropdown';
-import { TrackerQuickDatePopover } from '../common/TrackerQuickDatePopover';
-import { useReducedMotionPreference } from '../../../hooks/useMotionMode';
-import { normalizeOnTargetTolerance } from '../../../constants/goals/onTarget';
+} from '../common/ScreenHeaderActions.tsx';
+import { TrackerCalorieTargetDropdown } from '../common/TrackerCalorieTargetDropdown.tsx';
+import { TrackerQuickDatePopover } from '../common/TrackerQuickDatePopover.tsx';
+import { useReducedMotionPreference } from '../../../hooks/useMotionMode.ts';
+import { normalizeOnTargetTolerance } from '../../../constants/goals/onTarget.ts';
 import {
   INTAKE_TARGET_STATUS,
   describeIntakeRemaining,
@@ -70,8 +70,8 @@ import {
   getDayIntakeProgress,
   judgeIntakeAgainstTarget,
   resolveDayCalorieTarget,
-} from '../../../utils/calculations/dayLedgerPresentation';
-import { getNutritionTotalsForDate } from '../../../utils/phases/phases';
+} from '../../../utils/calculations/dayLedgerPresentation.ts';
+import { getNutritionTotalsForDate } from '../../../utils/phases/phases.ts';
 import type { ComponentProps } from 'react';
 import type {
   DayMeals,

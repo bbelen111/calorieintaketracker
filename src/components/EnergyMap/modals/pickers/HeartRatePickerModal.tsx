@@ -1,22 +1,16 @@
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Save } from 'lucide-react';
-import { ModalShell } from '../../common/ModalShell';
+import { ModalShell } from '../../common/ModalShell.tsx';
 import {
   alignScrollContainerToValue,
   createPickerScrollHandler,
-} from '../../../../utils/visuals/scroll';
-import { usePickerAlignment } from '../../../../hooks/usePickerAlignment';
+} from '../../../../utils/visuals/scroll.ts';
+import { usePickerAlignment } from '../../../../hooks/usePickerAlignment.ts';
 import {
   DEFAULT_SESSION_HEART_RATE_BPM,
   SESSION_HEART_RATE_MAX_BPM,
   SESSION_HEART_RATE_MIN_BPM,
-} from '../../../../constants/health/heartRate';
+} from '../../../../constants/health/heartRate.ts';
 import type { UIEvent } from 'react';
 import type { ScrollTimer } from '../../../../utils/visuals/scroll.ts';
 

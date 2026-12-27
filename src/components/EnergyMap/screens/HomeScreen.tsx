@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useMemo } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import {
   Activity,
   ChevronRight,
@@ -9,45 +9,45 @@ import {
   Plus,
 } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
-import { goals as baseGoals } from '../../../constants/goals/goals';
-import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
-import { useUnits } from '../../../hooks/useUnits';
-import { useFirstFit } from '../../../hooks/useFirstFit';
+import { goals as baseGoals } from '../../../constants/goals/goals.ts';
+import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
+import { useUnits } from '../../../hooks/useUnits.ts';
+import { useFirstFit } from '../../../hooks/useFirstFit.ts';
 import {
   buildDisplayTefContext,
   calculateTrainingSessionCalories,
-} from '../../../utils/calculations/calculations';
+} from '../../../utils/calculations/calculations.ts';
 import {
   STEP_SOURCES,
   resolveStepInputForDate,
-} from '../../../utils/calculations/steps';
-import { getNutritionTotalsForDate } from '../../../utils/phases/phases';
+} from '../../../utils/calculations/steps.ts';
+import { getNutritionTotalsForDate } from '../../../utils/phases/phases.ts';
 import {
   resolveCardioSessionEpoc,
   resolveTrainingSessionEpoc,
-} from '../../../utils/calculations/epoc';
-import { sortWeightEntries } from '../../../utils/measurements/weight';
-import { getTodayDateKey } from '../../../utils/data/dateKeys';
+} from '../../../utils/calculations/epoc.ts';
+import { sortWeightEntries } from '../../../utils/measurements/weight.ts';
+import { getTodayDateKey } from '../../../utils/data/dateKeys.ts';
 import {
   sortBodyFatEntries,
   formatBodyFat,
-} from '../../../utils/measurements/bodyFat';
+} from '../../../utils/measurements/bodyFat.ts';
 import {
   formatPanelDate,
   getOldDataWarning,
-} from '../../../utils/visuals/trackerHelpers';
-import { GoalPlanCard } from '../common/GoalPlanCard';
-import { normalizeOnTargetTolerance } from '../../../constants/goals/onTarget';
-import { HeroActionTile } from '../common/HeroActionTile';
+} from '../../../utils/visuals/trackerHelpers.tsx';
+import { GoalPlanCard } from '../common/GoalPlanCard.tsx';
+import { normalizeOnTargetTolerance } from '../../../constants/goals/onTarget.ts';
+import { HeroActionTile } from '../common/HeroActionTile.tsx';
 import {
   getHeroAvailability,
   readHeroSlots,
-} from '../../../constants/appearance/heroAction';
-import { buildHeroActionModel } from '../../../utils/calculations/heroActionMetrics';
+} from '../../../constants/appearance/heroAction.ts';
+import { buildHeroActionModel } from '../../../utils/calculations/heroActionMetrics.ts';
 import {
   clampCustomTdeeModifierPercent,
   formatCustomTdeeModifierPercent,
-} from '../../../utils/calculations/customTdeeModifier';
+} from '../../../utils/calculations/customTdeeModifier.ts';
 import type { ComponentProps, MouseEvent, ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { BodyFatEntry, WeightEntry } from '../../../types/measurements.ts';

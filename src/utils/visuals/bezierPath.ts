@@ -55,10 +55,7 @@ export const GAP_DASH_PATTERN = '4 6';
 /**
  * Build a cubic Bézier control-point pair for segment `current → next`.
  *
- * @param {{ x: number, y: number }} current
- * @param {{ x: number, y: number }} next
- * @param {number} [tension=DEFAULT_TENSION] - Horizontal control-point offset as a fraction of dx.
- * @returns {{ cp1x: number, cp1y: number, cp2x: number, cp2y: number }}
+ * @param tension Horizontal control-point offset as a fraction of dx.
  */
 export const bezierControlPoints = (
   current: ChartPoint,
@@ -163,15 +160,12 @@ const resolveEdgeExtension = (extendToEdges: EdgeExtension) => ({
  *  - `singlePointStretch: true` draws a flat horizontal line across the full
  *    width when there is exactly one point.
  *
- * @param {{ x: number, y: number }[]} points
- * @param {object} [options]
- * @param {number}  [options.chartWidth]           - Total chart width (required when extending to edges).
- * @param {number}  [options.chartHeight]          - Total chart height (required for area baseline).
- * @param {boolean} [options.extendToEdges=false]  - Extend line to left/right edges.
- * @param {boolean} [options.singlePointStretch=false] - Stretch a single point across the viewport.
+ * @param options.chartWidth Total chart width (required when extending to edges).
+ * @param options.chartHeight Total chart height (required for area baseline).
+ * @param options.extendToEdges Extend line to left/right edges.
+ * @param options.singlePointStretch Stretch a single point across the viewport.
  * Segments use monotone cubic tangents (no tension option): the curve follows
  * the data without wobbling between points or overshooting extremes.
- * @returns {{ pathData: string, areaData: string }}
  */
 export const buildBezierPaths = (
   points: ChartPoint[] | null | undefined,
@@ -291,13 +285,6 @@ export const buildBezierPaths = (
  *
  * Every returned run ends on a real point; interpolated slots trailing past
  * the last real point are discarded.
- *
- * @param {({x:number,y:number,isInterpolated?:boolean,gapLength?:number}|null)[]} taggedPoints
- * @param {object} [options]
- * @param {number} [options.solidMaxGapDays=GAP_SOLID_MAX_DAYS]
- * @param {number} [options.dashedMaxGapDays=GAP_DASHED_MAX_DAYS]
- * @param {string} [options.dashPattern=GAP_DASH_PATTERN]
- * @returns {Array<{ points: {x:number,y:number}[], dashArray: string|null }>}
  */
 export const buildGapAwarePathRuns = (
   taggedPoints: (TaggedPoint | null)[] | null | undefined,

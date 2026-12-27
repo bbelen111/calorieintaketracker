@@ -1,8 +1,7 @@
-import React from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { ActivityHubTitle } from './ActivityHubTitle';
+import { ActivityHubTitle } from './ActivityHubTitle.tsx';
 
 const words = (container: HTMLElement) =>
   Object.fromEntries(

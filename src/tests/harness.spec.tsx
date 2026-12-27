@@ -1,9 +1,8 @@
-import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CapacitorMock } from './mocks/capacitor.ts';
-import { ConfirmActionModal } from '../components/EnergyMap/modals/common/ConfirmActionModal';
+import { ConfirmActionModal } from '../components/EnergyMap/modals/common/ConfirmActionModal.tsx';
 
 /**
  * Harness smoke test.

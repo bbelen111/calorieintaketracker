@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useHealthConnect } from './useHealthConnect';
+import { useHealthConnect } from './useHealthConnect.ts';
 import {
   HealthConnectStatus,
   getHealthSourceName,

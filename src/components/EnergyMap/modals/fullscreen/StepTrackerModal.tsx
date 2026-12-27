@@ -1,4 +1,4 @@
-import React, {
+import {
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -7,29 +7,29 @@ import React, {
   useState,
 } from 'react';
 import { Footprints, Info, Target } from 'lucide-react';
-import { resolveScrollBehavior } from '../../../../utils/visuals/motionPreference';
-import { useUnits } from '../../../../hooks/useUnits';
-import { useReducedMotionPreference } from '../../../../hooks/useMotionMode';
-import { useElementSize } from '../../../../hooks/useElementSize';
-import { ModalShell } from '../../common/ModalShell';
+import { resolveScrollBehavior } from '../../../../utils/visuals/motionPreference.ts';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
+import { useElementSize } from '../../../../hooks/useElementSize.ts';
+import { ModalShell } from '../../common/ModalShell.tsx';
 import {
   FullscreenBackButton,
   FullscreenHeaderActionButton,
   FullscreenHeaderActionDivider,
   FullscreenHeaderActionPill,
-} from '../../common/FullscreenHeaderButtons';
+} from '../../common/FullscreenHeaderButtons.tsx';
 import {
   TrackerSelectionCard,
   TrackerCardMetric,
-} from '../../common/TrackerSelectionCard';
-import { formatPanelDate } from '../../../../utils/visuals/trackerHelpers';
+} from '../../common/TrackerSelectionCard.tsx';
+import { formatPanelDate } from '../../../../utils/visuals/trackerHelpers.tsx';
 import { shallow } from 'zustand/shallow';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
-import { resolveStepDetailsForDay } from '../../../../utils/calculations/steps';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
+import { resolveStepDetailsForDay } from '../../../../utils/calculations/steps.ts';
 import {
   formatDateKeyUtc,
   getTodayDateKey,
-} from '../../../../utils/data/dateKeys';
+} from '../../../../utils/data/dateKeys.ts';
 import type { MouseEvent, ReactNode } from 'react';
 import type { StepEntry } from '../../../../types/measurements.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';

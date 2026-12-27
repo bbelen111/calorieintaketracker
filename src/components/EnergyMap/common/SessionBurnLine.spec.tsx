@@ -1,10 +1,9 @@
-import React from 'react';
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { cardioTypes } from '../../../constants/cardio/cardioTypes';
-import { calculateCalorieBreakdown } from '../../../utils/calculations/calculations';
-import { createUnitFormatter } from '../../../utils/units/unitFormatter';
-import { CardioBurnLine, TrainingBurnLine } from './SessionBurnLine';
+import { cardioTypes } from '../../../constants/cardio/cardioTypes.ts';
+import { calculateCalorieBreakdown } from '../../../utils/calculations/calculations.ts';
+import { createUnitFormatter } from '../../../utils/units/unitFormatter.ts';
+import { CardioBurnLine, TrainingBurnLine } from './SessionBurnLine.tsx';
 import type {
   CardioSession,
   TrainingSession,

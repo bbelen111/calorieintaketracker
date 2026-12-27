@@ -1,49 +1,49 @@
 import React from 'react';
 import { Heart } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
-import { useAnimatedModal } from '../../../../hooks/useAnimatedModal';
-import { CardioTypeListModal } from '../lists/CardioTypeListModal';
-import { CustomCardioTypeModal } from './CustomCardioTypeModal';
-import { DurationPickerModal } from '../pickers/DurationPickerModal';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
-import { resolveCardioPricing } from '../../../../utils/calculations/calculations';
-import { resolveCardioSessionEpoc } from '../../../../utils/calculations/epoc';
+import { useAnimatedModal } from '../../../../hooks/useAnimatedModal.ts';
+import { CardioTypeListModal } from '../lists/CardioTypeListModal.tsx';
+import { CustomCardioTypeModal } from './CustomCardioTypeModal.tsx';
+import { DurationPickerModal } from '../pickers/DurationPickerModal.tsx';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
+import { resolveCardioPricing } from '../../../../utils/calculations/calculations.ts';
+import { resolveCardioSessionEpoc } from '../../../../utils/calculations/epoc.ts';
 import {
   formatDurationLabel,
   formatTimeOfDay12Hour,
   normalizeTimeOfDay,
-} from '../../../../utils/formatting/time';
-import { describeCardioTier } from '../../../../utils/formatting/burnTier';
-import { isStepBasedCardioType } from '../../../../utils/calculations/steps';
+} from '../../../../utils/formatting/time.ts';
+import { describeCardioTier } from '../../../../utils/formatting/burnTier.ts';
+import { isStepBasedCardioType } from '../../../../utils/calculations/steps.ts';
 import {
   isHeartRateTrackingEnabled,
   normalizeSessionHeartRate,
-} from '../../../../constants/health/heartRate';
-import { useShowHeartRateEffort } from '../../../../hooks/useShowHeartRateEffort';
-import { getTodayDateKey } from '../../../../utils/data/dateKeys';
-import { formatDateLabel } from '../../../../utils/measurements/weight';
-import { ImportWorkoutButton } from '../../common/ImportWorkoutButton';
-import { CardioMetricFields } from '../../common/CardioMetricFields';
-import { SessionDetailsSection } from '../../common/SessionDetailsSection';
-import { SessionStepsCard } from '../../common/SessionStepsCard';
-import { SessionEffortSection } from '../../common/SessionEffortSection';
+} from '../../../../constants/health/heartRate.ts';
+import { useShowHeartRateEffort } from '../../../../hooks/useShowHeartRateEffort.ts';
+import { getTodayDateKey } from '../../../../utils/data/dateKeys.ts';
+import { formatDateLabel } from '../../../../utils/measurements/weight.ts';
+import { ImportWorkoutButton } from '../../common/ImportWorkoutButton.tsx';
+import { CardioMetricFields } from '../../common/CardioMetricFields.tsx';
+import { SessionDetailsSection } from '../../common/SessionDetailsSection.tsx';
+import { SessionStepsCard } from '../../common/SessionStepsCard.tsx';
+import { SessionEffortSection } from '../../common/SessionEffortSection.tsx';
 import {
   describeHeartRateHint,
   describeIntensityHint,
   describeTimeHint,
-} from '../../../../utils/formatting/sessionHints';
+} from '../../../../utils/formatting/sessionHints.ts';
 import {
   SessionFieldHint,
   SessionFormSection,
   SessionFormShell,
   SessionPickerField,
-} from '../../common/SessionFormShell';
+} from '../../common/SessionFormShell.tsx';
 import {
   applySessionTimingEdit,
   getSessionActiveMinutes,
   getSessionActiveSeconds,
   minutesToSeconds,
-} from '../../../../utils/sessions/sessionTiming';
+} from '../../../../utils/sessions/sessionTiming.ts';
 import type { DateKey, Gender } from '../../../../types/primitives.ts';
 import type {
   CardioSession,

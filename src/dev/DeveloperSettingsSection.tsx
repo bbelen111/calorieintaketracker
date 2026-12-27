@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   Activity,
   Bell,
@@ -12,26 +12,26 @@ import {
   RotateCcw,
   Wifi,
 } from 'lucide-react';
-import { getDevBackup, subscribeDevBackup } from './devBackup';
-import { undoLastDevChange } from './devApply';
-import { getDevClockState, subscribeDevClock } from './clock';
-import { inspectDevStorage } from './storageTools';
-import { DataPanel } from './panels/DataPanel';
-import { ScenariosPanel } from './panels/ScenariosPanel';
-import { StatePanel } from './panels/StatePanel';
-import { TimePanel } from './panels/TimePanel';
-import { StoragePanel } from './panels/StoragePanel';
-import { NetworkPanel } from './panels/NetworkPanel';
-import { LauncherPanel } from './panels/LauncherPanel';
-import { NotificationsPanel } from './panels/NotificationsPanel';
-import { PlaygroundPanel } from './panels/PlaygroundPanel';
-import { DiagnosticsPanel } from './panels/DiagnosticsPanel';
+import { getDevBackup, subscribeDevBackup } from './devBackup.ts';
+import { undoLastDevChange } from './devApply.ts';
+import { getDevClockState, subscribeDevClock } from './clock.ts';
+import { inspectDevStorage } from './storageTools.ts';
+import { DataPanel } from './panels/DataPanel.tsx';
+import { ScenariosPanel } from './panels/ScenariosPanel.tsx';
+import { StatePanel } from './panels/StatePanel.tsx';
+import { TimePanel } from './panels/TimePanel.tsx';
+import { StoragePanel } from './panels/StoragePanel.tsx';
+import { NetworkPanel } from './panels/NetworkPanel.tsx';
+import { LauncherPanel } from './panels/LauncherPanel.tsx';
+import { NotificationsPanel } from './panels/NotificationsPanel.tsx';
+import { PlaygroundPanel } from './panels/PlaygroundPanel.tsx';
+import { DiagnosticsPanel } from './panels/DiagnosticsPanel.tsx';
 import {
   DevButton,
   DevFeedback,
   formatDevTimestamp,
   useDevVersion,
-} from './ui';
+} from './ui.tsx';
 import type { DevActions } from './panels/LauncherPanel.tsx';
 import type { DevStorageInfo } from './storageTools.ts';
 import type { DevFeedbackMessage } from './ui.tsx';

@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   act,
   createEvent,
@@ -10,13 +9,13 @@ import {
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { GoalPlanCard } from './GoalPlanCard';
-import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
-import { goals } from '../../../constants/goals/goals';
+import { GoalPlanCard } from './GoalPlanCard.tsx';
+import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
+import { goals } from '../../../constants/goals/goals.ts';
 import {
   resetMotionMode,
   setMotionMode,
-} from '../../../utils/visuals/motionPreference';
+} from '../../../utils/visuals/motionPreference.ts';
 import type { DateKey } from '../../../types/primitives.ts';
 import type { PhaseView } from '../../../types/phases.ts';
 

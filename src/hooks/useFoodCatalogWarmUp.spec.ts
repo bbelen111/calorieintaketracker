@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
-import { useFoodCatalogWarmUp } from './useFoodCatalogWarmUp';
-import { useEnergyMapStore } from '../store/useEnergyMapStore';
-import { warmUpFoodCatalog } from '../services/foodCatalog';
+import { useFoodCatalogWarmUp } from './useFoodCatalogWarmUp.ts';
+import { useEnergyMapStore } from '../store/useEnergyMapStore.ts';
+import { warmUpFoodCatalog } from '../services/foodCatalog.ts';
 
-vi.mock('../services/foodCatalog', () => ({
+vi.mock('../services/foodCatalog.ts', () => ({
   warmUpFoodCatalog: vi.fn(async () => undefined),
 }));
 
@@ -91,9 +91,9 @@ describe('useFoodCatalogWarmUp', () => {
 
     try {
       const { useFoodCatalogWarmUp: useFreshWarmUp } =
-        await import('./useFoodCatalogWarmUp');
+        await import('./useFoodCatalogWarmUp.ts');
       const { useEnergyMapStore: freshStore } =
-        await import('../store/useEnergyMapStore');
+        await import('../store/useEnergyMapStore.ts');
 
       const { unmount } = renderHook(() => useFreshWarmUp());
 

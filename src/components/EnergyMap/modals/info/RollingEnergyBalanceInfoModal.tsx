@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   AlertTriangle,
   BarChart3,
@@ -7,10 +6,10 @@ import {
   Scale,
   X,
 } from 'lucide-react';
-import { ModalShell } from '../../common/ModalShell';
-import { useUnits } from '../../../../hooks/useUnits';
-import { KG_PER_LB } from '../../../../utils/units/unitFormatter';
-import { ESTIMATED_ENERGY_PER_KG as ENERGY_PER_WEIGHT_KCAL } from '../../../../utils/calculations/rollingEnergyBalance';
+import { ModalShell } from '../../common/ModalShell.tsx';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { KG_PER_LB } from '../../../../utils/units/unitFormatter.ts';
+import { ESTIMATED_ENERGY_PER_KG as ENERGY_PER_WEIGHT_KCAL } from '../../../../utils/calculations/rollingEnergyBalance.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 
 export const RollingEnergyBalanceInfoModal = ({

@@ -1,7 +1,6 @@
-import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { DatePickerModal } from './DatePickerModal';
+import { DatePickerModal } from './DatePickerModal.tsx';
 
 describe('DatePickerModal', () => {
   it('behaves identically to plain mode when markedDates is omitted', () => {

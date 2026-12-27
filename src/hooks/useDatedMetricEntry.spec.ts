@@ -1,10 +1,10 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useAnimatedModal } from './useAnimatedModal';
-import { useDatedMetricEntry } from './useDatedMetricEntry';
-import { getTodayDateKey } from '../utils/data/dateKeys';
-import { clampWeight } from '../utils/measurements/weight';
+import { useAnimatedModal } from './useAnimatedModal.ts';
+import { useDatedMetricEntry } from './useDatedMetricEntry.ts';
+import { getTodayDateKey } from '../utils/data/dateKeys.ts';
+import { clampWeight } from '../utils/measurements/weight.ts';
 import type { DateKey } from '../types/primitives.ts';
 import type { Overrides } from '../tests/types.ts';
 

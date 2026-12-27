@@ -37,7 +37,7 @@ export const clearManualSteps = <S extends SessionDraft>(session: S): S => {
   return next;
 };
 
-/** @param {number | null} steps null while the user has not typed one */
+/** @param steps null while the user has not typed one */
 export const setManualSteps = <S extends SessionDraft>(
   session: S,
   steps: number | null

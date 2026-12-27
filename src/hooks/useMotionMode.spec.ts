@@ -3,11 +3,11 @@
 // (tests/constants/motion.test.ts); this proves React sees its changes.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
-import { useMotionMode, useReducedMotionPreference } from './useMotionMode';
+import { useMotionMode, useReducedMotionPreference } from './useMotionMode.ts';
 import {
   resetMotionMode,
   setMotionMode,
-} from '../utils/visuals/motionPreference';
+} from '../utils/visuals/motionPreference.ts';
 
 afterEach(() => {
   resetMotionMode();

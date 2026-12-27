@@ -1,5 +1,4 @@
-import React from 'react';
-import { DAY_LEDGER_BALANCE_META } from '../../../utils/calculations/dayLedgerPresentation';
+import { DAY_LEDGER_BALANCE_META } from '../../../utils/calculations/dayLedgerPresentation.ts';
 import type { LedgerDay } from '../../../utils/calculations/dayLedgerPresentation.ts';
 
 interface DayBalanceStripProps {

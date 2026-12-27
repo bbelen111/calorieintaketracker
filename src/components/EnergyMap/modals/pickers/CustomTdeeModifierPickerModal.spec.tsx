@@ -1,9 +1,8 @@
-import React from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { CustomTdeeModifierPickerModal } from './CustomTdeeModifierPickerModal';
+import { CustomTdeeModifierPickerModal } from './CustomTdeeModifierPickerModal.tsx';
 
 describe('CustomTdeeModifierPickerModal', () => {
   it('renders percentage options from -25% to +25% and highlights the initial value', () => {

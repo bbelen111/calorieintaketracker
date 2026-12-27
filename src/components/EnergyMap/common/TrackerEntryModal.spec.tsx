@@ -1,10 +1,9 @@
-import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { TrackerEntryModal } from './TrackerEntryModal';
-import { SCROLL_SETTLE_DELAY } from '../../../utils/visuals/scroll';
+import { TrackerEntryModal } from './TrackerEntryModal.tsx';
+import { SCROLL_SETTLE_DELAY } from '../../../utils/visuals/scroll.ts';
 
 const FakeWheel = ({ onChange }: { onChange: (value: number) => void }) => (
   <button type="button" onClick={() => onChange(42)}>

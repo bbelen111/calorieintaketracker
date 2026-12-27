@@ -1,7 +1,6 @@
-import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { SlidersHorizontal, X } from 'lucide-react';
-import { useUnits } from '../../../../../hooks/useUnits';
+import { useUnits } from '../../../../../hooks/useUnits.ts';
 import type { RefObject } from 'react';
 import type { FoodItem } from '../../../../../types/food.ts';
 import type {

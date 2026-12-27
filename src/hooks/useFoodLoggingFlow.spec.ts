@@ -2,10 +2,10 @@ import { act, renderHook } from '@testing-library/react';
 import type { Mock } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { showFoodLogToast } from '../services/toast';
-import { getTodayDateKey } from '../utils/data/dateKeys';
-import { useAnimatedModal } from './useAnimatedModal';
-import { useFoodLoggingFlow } from './useFoodLoggingFlow';
+import { showFoodLogToast } from '../services/toast.ts';
+import { getTodayDateKey } from '../utils/data/dateKeys.ts';
+import { useAnimatedModal } from './useAnimatedModal.ts';
+import { useFoodLoggingFlow } from './useFoodLoggingFlow.ts';
 import type { FoodEntry, FoodItem, Recipe } from '../types/food.ts';
 import type { DateKey } from '../types/primitives.ts';
 import type { Overrides } from '../tests/types.ts';
@@ -14,11 +14,11 @@ type Options = Parameters<typeof useFoodLoggingFlow>[0];
 
 const mockGetFoodById = vi.fn();
 
-vi.mock('../services/foodCatalog', () => ({
+vi.mock('../services/foodCatalog.ts', () => ({
   getFoodById: (...args: unknown[]) => mockGetFoodById(...args),
 }));
 
-vi.mock('../services/toast', () => ({
+vi.mock('../services/toast.ts', () => ({
   showFoodLogToast: vi.fn(),
 }));
 

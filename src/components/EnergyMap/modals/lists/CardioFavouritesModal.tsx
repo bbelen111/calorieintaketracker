@@ -1,20 +1,20 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Heart, Plus, Trash2 } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
 import {
   EMPTY_STATE_ACTION_CLASS,
   MODAL_LIST_MIN_HEIGHT_CLASS,
   ModalEmptyState,
-} from '../../common/ModalEmptyState';
-import { ModalShell } from '../../common/ModalShell';
-import { useAnimatedModal } from '../../../../hooks/useAnimatedModal';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
-import { ConfirmActionModal } from '../common/ConfirmActionModal';
-import { useUnits } from '../../../../hooks/useUnits';
+} from '../../common/ModalEmptyState.tsx';
+import { ModalShell } from '../../common/ModalShell.tsx';
+import { useAnimatedModal } from '../../../../hooks/useAnimatedModal.ts';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
+import { ConfirmActionModal } from '../common/ConfirmActionModal.tsx';
+import { useUnits } from '../../../../hooks/useUnits.ts';
 import {
   getSessionActiveMinutes,
   getSessionActiveSeconds,
-} from '../../../../utils/sessions/sessionTiming';
+} from '../../../../utils/sessions/sessionTiming.ts';
 import type { EntityId } from '../../../../types/primitives.ts';
 import type {
   CardioSession,

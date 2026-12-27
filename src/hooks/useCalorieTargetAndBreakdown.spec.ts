@@ -2,13 +2,13 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HealthConnectStatus } from '../constants/health/healthSources.ts';
-import { STEP_SOURCES } from '../utils/calculations/steps';
-import { getTodayDateKey } from '../utils/data/dateKeys';
-import { useAnimatedModal } from './useAnimatedModal';
+import { STEP_SOURCES } from '../utils/calculations/steps.ts';
+import { getTodayDateKey } from '../utils/data/dateKeys.ts';
+import { useAnimatedModal } from './useAnimatedModal.ts';
 import {
   type CalorieTargetOption,
   useCalorieTargetAndBreakdown,
-} from './useCalorieTargetAndBreakdown';
+} from './useCalorieTargetAndBreakdown.ts';
 import type { UserData } from '../types/userData.ts';
 import type { DateKey } from '../types/primitives.ts';
 import type { Loose, Overrides } from '../tests/types.ts';

@@ -1,4 +1,4 @@
-import React, { memo, useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import {
   ClipboardList,
   Plus,
@@ -10,32 +10,32 @@ import {
   Play,
   Archive,
 } from 'lucide-react';
-import { goals } from '../../../constants/goals/goals';
-import { useUnits } from '../../../hooks/useUnits';
+import { goals } from '../../../constants/goals/goals.ts';
+import { useUnits } from '../../../hooks/useUnits.ts';
 import {
   calculatePhaseMetrics,
   getPhaseDayNumber,
-} from '../../../utils/phases/phases';
+} from '../../../utils/phases/phases.ts';
 import {
   buildDayLedgerCardSummary,
   DAY_LEDGER_BALANCE_META,
   formatSignedBalance,
   isDayOnTarget,
-} from '../../../utils/calculations/dayLedgerPresentation';
-import { getDailyBalanceKind } from '../../../utils/calculations/rollingEnergyBalance';
-import { formatCustomTdeeModifierPercent } from '../../../utils/calculations/customTdeeModifier';
-import { formatDateLabel } from '../../../utils/measurements/weight';
-import { InsightStatus } from '../common/InsightHeadline';
-import { DayBalanceStrip } from '../common/DayBalanceStrip';
-import { CardStatMetric, CardStatSplit } from '../common/CardStatSplit';
-import { HeaderMorphPill } from '../common/HeaderMorphPill';
-import { TabDrillContainer } from '../common/TabDrillContainer';
-import { normalizeOnTargetTolerance } from '../../../constants/goals/onTarget';
-import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints';
-import { useCardHint } from '../../../hooks/useCardHint';
-import { CardHintAnchor, CardHintFooter } from '../common/CardHint';
+} from '../../../utils/calculations/dayLedgerPresentation.ts';
+import { getDailyBalanceKind } from '../../../utils/calculations/rollingEnergyBalance.ts';
+import { formatCustomTdeeModifierPercent } from '../../../utils/calculations/customTdeeModifier.ts';
+import { formatDateLabel } from '../../../utils/measurements/weight.ts';
+import { InsightStatus } from '../common/InsightHeadline.tsx';
+import { DayBalanceStrip } from '../common/DayBalanceStrip.tsx';
+import { CardStatMetric, CardStatSplit } from '../common/CardStatSplit.tsx';
+import { HeaderMorphPill } from '../common/HeaderMorphPill.tsx';
+import { TabDrillContainer } from '../common/TabDrillContainer.tsx';
+import { normalizeOnTargetTolerance } from '../../../constants/goals/onTarget.ts';
+import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints.ts';
+import { useCardHint } from '../../../hooks/useCardHint.ts';
+import { CardHintAnchor, CardHintFooter } from '../common/CardHint.tsx';
 import { shallow } from 'zustand/shallow';
-import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
+import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
 import type { ReactNode } from 'react';
 import type { PhaseMetrics } from '../../../utils/phases/phases.ts';
 import type { BalanceKind } from '../../../utils/calculations/dayLedgerPresentation.ts';

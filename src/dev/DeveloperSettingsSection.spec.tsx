@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -40,27 +40,30 @@ vi.mock('../utils/data/historyDatabase.ts', () => ({
   }),
 }));
 
-import { useEnergyMapStore } from '../store/useEnergyMapStore';
+import { useEnergyMapStore } from '../store/useEnergyMapStore.ts';
 import {
   getDefaultEnergyMapData,
   resetPersistenceTracking,
-} from '../utils/data/storage';
-import { getTodayDateKey } from '../utils/data/dateKeys';
+} from '../utils/data/storage.ts';
+import { getTodayDateKey } from '../utils/data/dateKeys.ts';
 import { PreferencesMock } from '../tests/mocks/capacitor.ts';
-import { SettingsModal } from '../components/EnergyMap/modals/fullscreen/SettingsModal';
-import { getSettingsParentPage } from '../utils/settings/settingsNavigation';
-import { DeveloperSettingsSection } from './DeveloperSettingsSection';
-import { LauncherPanel } from './panels/LauncherPanel';
-import { TimePanel } from './panels/TimePanel';
-import { NetworkPanel } from './panels/NetworkPanel';
-import { StatePanel } from './panels/StatePanel';
-import { PlaygroundPanel } from './panels/PlaygroundPanel';
-import { DiagnosticsPanel } from './panels/DiagnosticsPanel';
-import { clearDevBackup, getDevBackup } from './devBackup';
-import { applyDevScenario, rebuildSnapshotsForTrackedDates } from './devApply';
-import { getDevClockState, resetDevClock } from './clock';
-import { __resetDevNetworkForTests, getDevNetworkState } from './network';
-import { resetDevDiagnostics } from './diagnostics';
+import { SettingsModal } from '../components/EnergyMap/modals/fullscreen/SettingsModal.tsx';
+import { getSettingsParentPage } from '../utils/settings/settingsNavigation.ts';
+import { DeveloperSettingsSection } from './DeveloperSettingsSection.tsx';
+import { LauncherPanel } from './panels/LauncherPanel.tsx';
+import { TimePanel } from './panels/TimePanel.tsx';
+import { NetworkPanel } from './panels/NetworkPanel.tsx';
+import { StatePanel } from './panels/StatePanel.tsx';
+import { PlaygroundPanel } from './panels/PlaygroundPanel.tsx';
+import { DiagnosticsPanel } from './panels/DiagnosticsPanel.tsx';
+import { clearDevBackup, getDevBackup } from './devBackup.ts';
+import {
+  applyDevScenario,
+  rebuildSnapshotsForTrackedDates,
+} from './devApply.ts';
+import { getDevClockState, resetDevClock } from './clock.ts';
+import { __resetDevNetworkForTests, getDevNetworkState } from './network.ts';
+import { resetDevDiagnostics } from './diagnostics.ts';
 import type { HistoryDocument } from '../utils/data/historyDatabase.ts';
 import type { DailySnapshot } from '../types/snapshots.ts';
 
@@ -335,7 +338,7 @@ describe('devApply resets keep data through import path', () => {
       steps: 4321,
       source: 'manual',
     });
-    const { resetDevAllData } = await import('./devApply');
+    const { resetDevAllData } = await import('./devApply.ts');
     const result = await resetDevAllData();
     expect(result.ok).toBe(true);
     expect(get().userData.stepEntries).toHaveLength(0);

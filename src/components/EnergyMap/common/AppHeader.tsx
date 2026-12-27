@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   BedDouble,
@@ -12,32 +12,32 @@ import {
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
-import { getNutritionTotalsForDate } from '../../../utils/phases/phases';
-import { useCarouselDragVarSink } from '../../../hooks/useCarouselDragVarSink';
-import { useUnits } from '../../../hooks/useUnits';
+import { getNutritionTotalsForDate } from '../../../utils/phases/phases.ts';
+import { useCarouselDragVarSink } from '../../../hooks/useCarouselDragVarSink.ts';
+import { useUnits } from '../../../hooks/useUnits.ts';
 import {
   calculateWeightTrend,
   sortWeightEntries,
-} from '../../../utils/measurements/weight';
-import { formatOne } from '../../../utils/formatting/format';
-import { LiveHeartRatePill } from './LiveHeartRatePill';
-import { NotificationBellButton } from './NotificationBellButton';
+} from '../../../utils/measurements/weight.ts';
+import { formatOne } from '../../../utils/formatting/format.ts';
+import { LiveHeartRatePill } from './LiveHeartRatePill.tsx';
+import { NotificationBellButton } from './NotificationBellButton.tsx';
 import {
   SCREEN_DRAG_DURATION_VAR,
   SCREEN_DRAG_PROGRESS_VAR,
   getRingCopyOffsets,
-} from '../../../utils/visuals/carouselLoop';
-import { SCREEN_KEYS } from '../../../constants/navigation/screens';
-import { STEP_SOURCES } from '../../../utils/calculations/steps';
-import { normalizeOnTargetTolerance } from '../../../constants/goals/onTarget';
+} from '../../../utils/visuals/carouselLoop.ts';
+import { SCREEN_KEYS } from '../../../constants/navigation/screens.ts';
+import { STEP_SOURCES } from '../../../utils/calculations/steps.ts';
+import { normalizeOnTargetTolerance } from '../../../constants/goals/onTarget.ts';
 import {
   formatIntakeRange,
   judgeIntakeAgainstTarget,
-} from '../../../utils/calculations/dayLedgerPresentation';
+} from '../../../utils/calculations/dayLedgerPresentation.ts';
 import {
   clampCustomTdeeModifierPercent,
   formatCustomTdeeModifierPercent,
-} from '../../../utils/calculations/customTdeeModifier';
+} from '../../../utils/calculations/customTdeeModifier.ts';
 import type { ScreenKey } from '../../../constants/navigation/screens.ts';
 import type { NutritionData } from '../../../types/food.ts';
 import type { WeightEntry } from '../../../types/measurements.ts';

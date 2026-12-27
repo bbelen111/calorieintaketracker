@@ -1,16 +1,16 @@
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { Download } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
-import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
-import { useAnimatedModal } from '../../../hooks/useAnimatedModal';
+import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
+import { useAnimatedModal } from '../../../hooks/useAnimatedModal.ts';
 import {
   resolveHeartRateProfile,
   resolveHeartRateZones,
-} from '../../../utils/calculations/heartRate';
-import { applyWorkoutImport } from '../../../utils/sessions/workoutImport';
-import { readWorkoutImport } from '../../../services/workoutImport';
-import { SESSION_FORM_ACTION_CLASS } from './SessionFormShell';
-import { HealthWorkoutImportModal } from '../modals/lists/HealthWorkoutImportModal';
+} from '../../../utils/calculations/heartRate.ts';
+import { applyWorkoutImport } from '../../../utils/sessions/workoutImport.ts';
+import { readWorkoutImport } from '../../../services/workoutImport.ts';
+import { SESSION_FORM_ACTION_CLASS } from './SessionFormShell.tsx';
+import { HealthWorkoutImportModal } from '../modals/lists/HealthWorkoutImportModal.tsx';
 import type { DateKey } from '../../../types/primitives.ts';
 import type {
   CardioTypeCatalog,

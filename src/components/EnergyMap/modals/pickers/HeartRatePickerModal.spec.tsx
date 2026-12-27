@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { resolveInitialHeartRate } from './HeartRatePickerModal';
-import { DEFAULT_SESSION_HEART_RATE_BPM } from '../../../../constants/health/heartRate';
+import { resolveInitialHeartRate } from './HeartRatePickerModal.tsx';
+import { DEFAULT_SESSION_HEART_RATE_BPM } from '../../../../constants/health/heartRate.ts';
 
 describe('HeartRatePickerModal resolveInitialHeartRate', () => {
   it('opens an unset value at the default, not the 60 bpm floor', () => {

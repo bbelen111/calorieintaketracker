@@ -1,12 +1,11 @@
-import React from 'react';
 import {
   UNIT_OPTIONS,
   UNIT_PRESETS,
   applyUnitPreset,
   matchUnitPreset,
   normalizeUnitPreferences,
-} from '../../../../constants/units/units';
-import { createUnitFormatter } from '../../../../utils/units/unitFormatter';
+} from '../../../../constants/units/units.ts';
+import { createUnitFormatter } from '../../../../utils/units/unitFormatter.ts';
 import type {
   UnitPreferences,
   UnitQuantity,

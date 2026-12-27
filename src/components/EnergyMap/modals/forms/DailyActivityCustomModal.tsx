@@ -1,15 +1,15 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Save } from 'lucide-react';
-import { ModalShell } from '../../common/ModalShell';
+import { ModalShell } from '../../common/ModalShell.tsx';
 import {
   clampCustomActivityPercent,
   MIN_CUSTOM_ACTIVITY_PERCENT,
-} from '../../../../constants/activity/activityPresets';
+} from '../../../../constants/activity/activityPresets.ts';
 import {
   alignScrollContainerToValue,
   createPickerScrollHandler,
-} from '../../../../utils/visuals/scroll';
-import { usePickerAlignment } from '../../../../hooks/usePickerAlignment';
+} from '../../../../utils/visuals/scroll.ts';
+import { usePickerAlignment } from '../../../../hooks/usePickerAlignment.ts';
 import type {
   PickerScrollHandler,
   ScrollTimer,

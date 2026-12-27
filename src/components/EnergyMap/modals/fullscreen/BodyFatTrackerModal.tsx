@@ -15,27 +15,27 @@ import {
   Plus,
   Percent,
 } from 'lucide-react';
-import { resolveScrollBehavior } from '../../../../utils/visuals/motionPreference';
-import { useReducedMotionPreference } from '../../../../hooks/useMotionMode';
-import { useElementSize } from '../../../../hooks/useElementSize';
-import { ModalShell } from '../../common/ModalShell';
+import { resolveScrollBehavior } from '../../../../utils/visuals/motionPreference.ts';
+import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
+import { useElementSize } from '../../../../hooks/useElementSize.ts';
+import { ModalShell } from '../../common/ModalShell.tsx';
 import {
   FullscreenBackButton,
   FullscreenHeaderActionButton,
   FullscreenHeaderActionDivider,
   FullscreenHeaderActionPill,
-} from '../../common/FullscreenHeaderButtons';
+} from '../../common/FullscreenHeaderButtons.tsx';
 import {
   TrackerSelectionCard,
   TrackerCardMetric,
-} from '../../common/TrackerSelectionCard';
+} from '../../common/TrackerSelectionCard.tsx';
 import {
   calculateBodyFatTrend,
   formatBodyFat,
   sortBodyFatEntries,
   calculateNDayBodyFatAverage,
   groupBodyFatEntriesByMonth,
-} from '../../../../utils/measurements/bodyFat';
+} from '../../../../utils/measurements/bodyFat.ts';
 // The delta helpers are generic over a `valueField` (the same convention
 // `calculateTrapezoidalWindowAverage` uses) and live with the measurement maths
 // in weight.ts, so weight and body fat cannot drift apart.
@@ -43,11 +43,11 @@ import {
   formatSignedDelta,
   getPreviousEntryDelta,
   getWindowAverageDeviation,
-} from '../../../../utils/measurements/weight';
+} from '../../../../utils/measurements/weight.ts';
 import {
   getGoalAlignedStyle,
   hasTrendData,
-} from '../../../../utils/calculations/goalAlignment';
+} from '../../../../utils/calculations/goalAlignment.ts';
 import {
   TrendIcon,
   getTrendToneClass,
@@ -57,16 +57,16 @@ import {
   formatPanelDate,
   getOldDataWarning,
   buildTaggedChartSlots,
-} from '../../../../utils/visuals/trackerHelpers';
-import { useAnimatedModal } from '../../../../hooks/useAnimatedModal';
-import { BodyFatTrendInfoModal } from '../info/BodyFatTrendInfoModal';
+} from '../../../../utils/visuals/trackerHelpers.tsx';
+import { useAnimatedModal } from '../../../../hooks/useAnimatedModal.ts';
+import { BodyFatTrendInfoModal } from '../info/BodyFatTrendInfoModal.tsx';
 import { shallow } from 'zustand/shallow';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 import {
   buildBezierPaths,
   buildGapAwarePathRuns,
-} from '../../../../utils/visuals/bezierPath';
-import { formatDateKeyUtc } from '../../../../utils/data/dateKeys';
+} from '../../../../utils/visuals/bezierPath.ts';
+import { formatDateKeyUtc } from '../../../../utils/data/dateKeys.ts';
 import type { MouseEvent, ReactNode } from 'react';
 import type { BodyFatEntry } from '../../../../types/measurements.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';

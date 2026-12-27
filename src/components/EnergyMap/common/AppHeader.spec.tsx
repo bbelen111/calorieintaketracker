@@ -1,17 +1,16 @@
-import React from 'react';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { AppHeader } from './AppHeader';
+import { AppHeader } from './AppHeader.tsx';
 import {
   publishCarouselDragVars,
   resetCarouselDragVars,
-} from '../../../utils/visuals/carouselDragVars';
+} from '../../../utils/visuals/carouselDragVars.ts';
 import {
   SCREEN_DRAG_DURATION_VAR,
   SCREEN_DRAG_PROGRESS_VAR,
-} from '../../../utils/visuals/carouselLoop';
+} from '../../../utils/visuals/carouselLoop.ts';
 import type { DateKey } from '../../../types/primitives.ts';
 
 const SCREEN_COUNT = 5;

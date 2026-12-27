@@ -167,8 +167,6 @@ const indexStepEntriesByDate = (
 /**
  * Resolve tracked-only steps per date (`YYYY-MM-DD`).
  * Never reads injected `calorie_target` snapshot steps.
- *
- * @returns {Map<string, number>}
  */
 export const buildTrackedStepsByDateMap = ({
   stepEntries = [],
@@ -479,8 +477,6 @@ const buildActivityDayRecord = ({
 
 /**
  * Index all dates with tracked steps, workouts, or cardio sessions.
- *
- * @returns {Map<string, object>}
  */
 export const buildActivityDayIndex = ({
   stepEntries = [],

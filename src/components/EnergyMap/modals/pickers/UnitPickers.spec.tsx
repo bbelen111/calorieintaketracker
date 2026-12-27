@@ -1,21 +1,20 @@
-import React from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { DualWheel } from '../../common/DualWheel';
-import { WeightPicker, WeightPickerModal } from '../forms/WeightEntryModal';
-import { HeightPickerModal } from './HeightPickerModal';
-import { EnergyPickerModal } from './EnergyPickerModal';
-import { CaloriesPerHourPickerModal } from './CaloriesPerHourPickerModal';
-import { FoodPortionModal } from './FoodPortionModal';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
-import { getDefaultEnergyMapData } from '../../../../utils/data/storage';
-import { DEFAULT_UNIT_PREFERENCES } from '../../../../constants/units/units';
+import { DualWheel } from '../../common/DualWheel.tsx';
+import { WeightPicker, WeightPickerModal } from '../forms/WeightEntryModal.tsx';
+import { HeightPickerModal } from './HeightPickerModal.tsx';
+import { EnergyPickerModal } from './EnergyPickerModal.tsx';
+import { CaloriesPerHourPickerModal } from './CaloriesPerHourPickerModal.tsx';
+import { FoodPortionModal } from './FoodPortionModal.tsx';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
+import { getDefaultEnergyMapData } from '../../../../utils/data/storage.ts';
+import { DEFAULT_UNIT_PREFERENCES } from '../../../../constants/units/units.ts';
 import {
   buildHundredsWheel,
   buildTenthsWheel,
-} from '../../../../utils/units/wheelConfigs';
+} from '../../../../utils/units/wheelConfigs.ts';
 import type { Mock } from 'vitest';
 import type { UserEvent } from '@testing-library/user-event';
 import type { UnitPreferences } from '../../../../types/userData.ts';

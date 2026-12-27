@@ -1,4 +1,4 @@
-import React, { memo, useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import {
   Info,
   AlertCircle,
@@ -11,23 +11,23 @@ import {
   calculateWeightTrend,
   createSparklinePoints,
   sortWeightEntries,
-} from '../../../utils/measurements/weight';
+} from '../../../utils/measurements/weight.ts';
 import {
   calculateBodyFatTrend,
   createBodyFatSparklinePoints,
   sortBodyFatEntries,
   formatBodyFat,
-} from '../../../utils/measurements/bodyFat';
+} from '../../../utils/measurements/bodyFat.ts';
 import {
   calculateBMI,
   getBMICategory,
   calculateFFMI,
   getFFMICategory,
-} from '../../../utils/calculations/calculations';
+} from '../../../utils/calculations/calculations.ts';
 import {
   getGoalAlignedStyle,
   hasTrendData,
-} from '../../../utils/calculations/goalAlignment';
+} from '../../../utils/calculations/goalAlignment.ts';
 import {
   TrendIcon,
   getTrendToneClass,
@@ -35,27 +35,27 @@ import {
   formatWeeklyRate,
   formatSnapshotDate,
   getOldDataWarning,
-} from '../../../utils/visuals/trackerHelpers';
+} from '../../../utils/visuals/trackerHelpers.tsx';
 import { shallow } from 'zustand/shallow';
 import { Gauge, ChevronRight, BarChart3 } from 'lucide-react';
-import { getTodayDateKey } from '../../../utils/data/dateKeys';
+import { getTodayDateKey } from '../../../utils/data/dateKeys.ts';
 import {
   computeAdaptiveThermogenesis,
   resolveAdaptiveThermogenesisMode,
-} from '../../../utils/calculations/adaptiveThermogenesis';
+} from '../../../utils/calculations/adaptiveThermogenesis.ts';
 import {
   calculateRollingEnergyBalance,
   getDailyBalanceKind,
-} from '../../../utils/calculations/rollingEnergyBalance';
-import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
-import { RestingHeartRateCard } from '../common/RestingHeartRateCard';
-import { isHeartRateTrackingEnabled } from '../../../constants/health/heartRate';
-import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints';
-import { useCardHint } from '../../../hooks/useCardHint';
-import { InsightHeadline, InsightStatus } from '../common/InsightHeadline';
-import { CardStatMetric, CardStatSplit } from '../common/CardStatSplit';
-import { CardHintAnchor, CardHintFooter } from '../common/CardHint';
-import { useUnits } from '../../../hooks/useUnits';
+} from '../../../utils/calculations/rollingEnergyBalance.ts';
+import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
+import { RestingHeartRateCard } from '../common/RestingHeartRateCard.tsx';
+import { isHeartRateTrackingEnabled } from '../../../constants/health/heartRate.ts';
+import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints.ts';
+import { useCardHint } from '../../../hooks/useCardHint.ts';
+import { InsightHeadline, InsightStatus } from '../common/InsightHeadline.tsx';
+import { CardStatMetric, CardStatSplit } from '../common/CardStatSplit.tsx';
+import { CardHintAnchor, CardHintFooter } from '../common/CardHint.tsx';
+import { useUnits } from '../../../hooks/useUnits.ts';
 import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { RollingEnergyBalance } from '../../../utils/calculations/rollingEnergyBalance.ts';

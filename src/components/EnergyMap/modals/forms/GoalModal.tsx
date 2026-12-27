@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -7,13 +7,13 @@ import {
   Info,
   Save,
 } from 'lucide-react';
-import { ModalShell } from '../../common/ModalShell';
-import { SmoothHeight } from '../../common/SmoothHeight';
-import { goals as baseGoals } from '../../../../constants/goals/goals';
-import { resolveGoalCalorieDelta } from '../../../../utils/calculations/calculations';
-import { useMotionMode } from '../../../../hooks/useMotionMode';
-import { useUnits } from '../../../../hooks/useUnits';
-import { describeGoal } from '../../../../utils/units/goalDescription';
+import { ModalShell } from '../../common/ModalShell.tsx';
+import { SmoothHeight } from '../../common/SmoothHeight.tsx';
+import { goals as baseGoals } from '../../../../constants/goals/goals.ts';
+import { resolveGoalCalorieDelta } from '../../../../utils/calculations/calculations.ts';
+import { useMotionMode } from '../../../../hooks/useMotionMode.ts';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { describeGoal } from '../../../../utils/units/goalDescription.ts';
 import type { GoalKey } from '../../../../types/phases.ts';
 import type { PickerModalBaseProps } from '../../../../types/ui.ts';
 

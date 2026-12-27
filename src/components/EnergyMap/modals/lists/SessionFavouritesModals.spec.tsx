@@ -1,10 +1,9 @@
-import React from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { CardioFavouritesModal } from './CardioFavouritesModal';
-import { TrainingFavouritesModal } from './TrainingFavouritesModal';
+import { CardioFavouritesModal } from './CardioFavouritesModal.tsx';
+import { TrainingFavouritesModal } from './TrainingFavouritesModal.tsx';
 
 const DRAFT = { type: 'draft', activeDurationSeconds: 1800 };
 

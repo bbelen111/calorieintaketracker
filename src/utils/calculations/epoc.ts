@@ -152,8 +152,6 @@ const resolveCarryoverWindowMinutes = ({
  * resting baseline exists, otherwise the exact legacy 220 - age rule). An
  * invalid/out-of-range HR, or no usable profile, falls back to the stored
  * intensity.
- *
- * @returns {{ level: string, heartRate: null | { percent: number, model: 'hrr'|'legacy' } }}
  */
 const resolveSessionIntensity = ({
   session,

@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Check, ChevronDown, Scale } from 'lucide-react';
-import { useReducedMotionPreference } from '../../../hooks/useMotionMode';
+import { useReducedMotionPreference } from '../../../hooks/useMotionMode.ts';
 
 interface PortionUnitOption {
   id: string;

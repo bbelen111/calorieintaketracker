@@ -1,13 +1,12 @@
-import React from 'react';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { UnitsSettingsSection } from './UnitsSettingsSection';
-import { DEFAULT_UNIT_PREFERENCES } from '../../../../constants/units/units';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
-import { getDefaultEnergyMapData } from '../../../../utils/data/storage';
-import { useUnits } from '../../../../hooks/useUnits';
+import { UnitsSettingsSection } from './UnitsSettingsSection.tsx';
+import { DEFAULT_UNIT_PREFERENCES } from '../../../../constants/units/units.ts';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
+import { getDefaultEnergyMapData } from '../../../../utils/data/storage.ts';
+import { useUnits } from '../../../../hooks/useUnits.ts';
 import type { ReactNode } from 'react';
 import type { SegmentedButtonProps } from './settingsTypes.ts';
 import type { UnitPreferences } from '../../../../types/userData.ts';

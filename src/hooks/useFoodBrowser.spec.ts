@@ -5,10 +5,10 @@ import {
   FOOD_BROWSER_LIMITS,
   OFFLINE_MESSAGE,
   useFoodBrowser,
-} from './useFoodBrowser';
-import { searchFoodsLocal, searchFoodsOnline } from '../services/foodSearch';
-import { getDistinctSubcategories } from '../services/foodCatalog';
-import type { LocalFoodPage } from '../services/foodSearch';
+} from './useFoodBrowser.ts';
+import { searchFoodsLocal, searchFoodsOnline } from '../services/foodSearch.ts';
+import { getDistinctSubcategories } from '../services/foodCatalog.ts';
+import type { LocalFoodPage } from '../services/foodSearch.ts';
 import type { FoodItem } from '../types/food.ts';
 
 type FoodBrowserOptions = Parameters<typeof useFoodBrowser>[0];
@@ -17,12 +17,12 @@ type OnlinePage = Awaited<ReturnType<typeof searchFoodsOnline>>;
 type OnlineFood = OnlinePage['results'][number];
 type Browser = { current: ReturnType<typeof useFoodBrowser> };
 
-vi.mock('../services/foodSearch', () => ({
+vi.mock('../services/foodSearch.ts', () => ({
   searchFoodsLocal: vi.fn(),
   searchFoodsOnline: vi.fn(),
 }));
 
-vi.mock('../services/foodCatalog', () => ({
+vi.mock('../services/foodCatalog.ts', () => ({
   getDistinctSubcategories: vi.fn(),
   // Pulled in statically by constants/food/foodDatabase.
   searchFoods: vi.fn(),

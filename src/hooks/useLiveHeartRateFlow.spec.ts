@@ -6,8 +6,8 @@ import {
   discardInterruptedRecording,
   readInterruptedRecording,
 } from '../services/heartRateSensor.ts';
-import { useAnimatedModal } from './useAnimatedModal';
-import { useLiveHeartRateFlow } from './useLiveHeartRateFlow';
+import { useAnimatedModal } from './useAnimatedModal.ts';
+import { useLiveHeartRateFlow } from './useLiveHeartRateFlow.ts';
 import type { Overrides } from '../tests/types.ts';
 import type { LiveRecordingSummary } from '../utils/calculations/sessionHeartRate.ts';
 

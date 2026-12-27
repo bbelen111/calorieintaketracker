@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
-import { MOTION_MODES } from '../../../constants/appearance/motion';
-import { getMotionMode } from '../../../utils/visuals/motionPreference';
+import { useEffect, useState } from 'react';
+import { MOTION_MODES } from '../../../constants/appearance/motion.ts';
+import { getMotionMode } from '../../../utils/visuals/motionPreference.ts';
 import type { ReactNode } from 'react';
 
 type DrillDirection = 'none' | 'forward' | 'back';

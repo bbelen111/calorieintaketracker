@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   act,
   fireEvent,
@@ -11,12 +10,12 @@ import { MotionGlobalConfig } from 'framer-motion';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 
-import { TrackerScreen } from './TrackerScreen';
-import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
-import { getDefaultEnergyMapData } from '../../../utils/data/storage';
-import { DEFAULT_UNIT_PREFERENCES } from '../../../constants/units/units';
-import { getTodayDateKey } from '../../../utils/data/dateKeys';
-import { DAY_SWAP_OUT_MS } from '../../../hooks/useDaySwapAnimation';
+import { TrackerScreen } from './TrackerScreen.tsx';
+import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
+import { getDefaultEnergyMapData } from '../../../utils/data/storage.ts';
+import { DEFAULT_UNIT_PREFERENCES } from '../../../constants/units/units.ts';
+import { getTodayDateKey } from '../../../utils/data/dateKeys.ts';
+import { DAY_SWAP_OUT_MS } from '../../../hooks/useDaySwapAnimation.ts';
 import type { CalorieTargetOption } from '../../../hooks/useCalorieTargetAndBreakdown.ts';
 import type { DateKey } from '../../../types/primitives.ts';
 

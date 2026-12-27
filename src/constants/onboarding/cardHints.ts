@@ -94,7 +94,6 @@ export const isCardHintKey = (value: unknown): value is CardHintKey =>
  * Coerce any stored/imported value into the canonical seen-map: only known
  * keys explicitly set to `true` survive. Missing, corrupt or array values
  * normalize to an empty map (all hints pending).
- * @returns {Record<string, boolean>}
  */
 export const normalizeCardHintsSeen = (
   raw: unknown

@@ -1,4 +1,4 @@
-import { resolveScrollBehavior } from './motionPreference';
+import { resolveScrollBehavior } from './motionPreference.ts';
 import type { RefObject, UIEvent } from 'react';
 
 export type ScrollTimer = ReturnType<typeof setTimeout>;

@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { shallow } from 'zustand/shallow';
-import { ModalShell } from '../../common/ModalShell';
-import { DateInput } from '../../common/DateInput';
+import { ModalShell } from '../../common/ModalShell.tsx';
+import { DateInput } from '../../common/DateInput.tsx';
 import {
   Trash2,
   Calendar,
@@ -10,14 +10,14 @@ import {
   Utensils,
   StickyNote,
 } from 'lucide-react';
-import { useUnits } from '../../../../hooks/useUnits';
-import { formatBodyFat } from '../../../../utils/measurements/bodyFat';
-import { formatOne } from '../../../../utils/formatting/format';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { formatBodyFat } from '../../../../utils/measurements/bodyFat.ts';
+import { formatOne } from '../../../../utils/formatting/format.ts';
 import {
   getNutritionTotalsForDate,
   hasNutritionEntriesForDate,
-} from '../../../../utils/phases/phases';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
+} from '../../../../utils/phases/phases.ts';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 import type { NutritionData } from '../../../../types/food.ts';
 import type {
   BodyFatEntry,

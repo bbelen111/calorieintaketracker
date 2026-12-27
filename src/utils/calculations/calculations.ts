@@ -750,8 +750,6 @@ const resolveDistancePricing = ({
  * 3. `heartRate` - Keytel (or its VO2 max variant) minus the resting share
  * 4. `distance`  - the same distance assumed flat (never for hilly types)
  * 5. `met`       - the type's MET minus the resting 1.0
- *
- * @returns {{ calories: number, tier: string|null, inputs: object }}
  */
 export const resolveCardioPricing = (
   session: SessionDraft<CardioSession>,
@@ -909,8 +907,6 @@ const resolveTrainingHeartRateEffort = (
  * Net burn of a training session (above the BMR the day already includes):
  * type rate at 75 kg x mass x effort x body region x active hours. Effort
  * comes from heart rate, else RPE, else the picked intensity.
- *
- * @returns {{ calories: number, tier: 'heartRate'|'rpe'|'intensity'|null, inputs: object }}
  */
 export const resolveTrainingPricing = (
   session: SessionDraft<TrainingSession>,
@@ -1431,8 +1427,6 @@ export const calculateGoalCalories = (
  * `smartTefLiveCardTargetMode` only scopes the hero/live card) so the recorded
  * daily snapshot, the ledger breakdown, the hero and the quick estimates all
  * agree on one mode.
- *
- * @returns {'off' | 'dynamic' | 'target'}
  */
 export const resolveUserTefDisplayMode = (userData: UserDataInput): TefMode => {
   if (!userData?.smartTefEnabled) {

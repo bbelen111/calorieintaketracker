@@ -1,10 +1,9 @@
-import React from 'react';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { AddCustomFoodModal } from './AddCustomFoodModal';
-import { closeTopmostStackedModal } from '../../../../utils/visuals/modalStack';
+import { AddCustomFoodModal } from './AddCustomFoodModal.tsx';
+import { closeTopmostStackedModal } from '../../../../utils/visuals/modalStack.ts';
 import type { UserEvent } from '@testing-library/user-event';
 
 const renderModal = (props = {}) =>

@@ -10,7 +10,7 @@ import HealthKit
 /// left out of the result, and the call still resolves. HealthKit never reveals
 /// a refused read, so refused data simply looks absent. Times are epoch
 /// milliseconds; series are arrays of [time, value]. The shape is shared with
-/// the Android plugin and read by src/services/workoutDetails.js.
+/// the Android plugin and read by src/services/workoutDetails.ts.
 @objc(WorkoutDetailsPlugin)
 public class WorkoutDetailsPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "WorkoutDetailsPlugin"

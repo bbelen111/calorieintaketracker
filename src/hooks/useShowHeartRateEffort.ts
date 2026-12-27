@@ -14,12 +14,7 @@ interface HeartRateEffortOptions {
  * already uses a heart rate: then it stays for as long as the form is open, so
  * the value can be seen and edited, and switching to Intensity can be undone.
  *
- * @param {object} params
- * @param {boolean} params.isOpen
- * @param {boolean} params.isClosing
- * @param {boolean} params.usesHeartRate - the draft's effort type is heart rate
- * @param {boolean} params.trackingEnabled
- * @returns {boolean}
+ * @param params.usesHeartRate the draft's effort type is heart rate
  */
 export const useShowHeartRateEffort = ({
   isOpen,

@@ -1,4 +1,3 @@
-import React from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,18 +6,18 @@ import {
   NOTIFICATION_CHANNEL_IDS,
   NOTIFICATION_ROUTES,
   createDefaultNotificationSettings,
-} from '../../../../constants/notifications/notificationConfig';
-import { PreferencesMock } from '../../../../tests/mocks/capacitor';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
+} from '../../../../constants/notifications/notificationConfig.ts';
+import { PreferencesMock } from '../../../../tests/mocks/capacitor.ts';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 import {
   getNotificationState,
   pushInAppNotification,
   resetNotificationState,
-} from '../../../../services/notifications';
+} from '../../../../services/notifications.ts';
 import {
   NotificationsModal,
   OVERLAY_PREVIEW_LIMIT,
-} from './NotificationsModal';
+} from './NotificationsModal.tsx';
 
 describe('NotificationsModal (overlay-first with fullscreen expansion)', () => {
   beforeEach(async () => {

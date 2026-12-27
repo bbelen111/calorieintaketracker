@@ -1086,7 +1086,7 @@ export const useEnergyMapStore = createWithEqualityFn<
      * version 1 file) clears them. Leave it out only when `importedData` is
      * this device's own data (Developer tools), to keep the records.
      *
-     * @returns {Promise<boolean>} whether the import was applied.
+     * @returns whether the import was applied.
      */
     importUserData: async (importedData, sessionDetails) => {
       // A pending debounced save belongs to the state being replaced;

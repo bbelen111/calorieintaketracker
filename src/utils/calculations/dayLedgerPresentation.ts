@@ -325,8 +325,6 @@ export const formatSignedBalance = (
  * BMR + NEAT + steps + training + cardio + TEF, so NEAT is derived and
  * clamped against rounding drift. Conditional rows mirror
  * CalorieBreakdownModal visibility rules (TEF/EPOC/Adaptive Thermogenesis).
- *
- * @returns {{ rows: Array<{key,label,value,colorClass}>, neatCalories: number }}
  */
 export const buildDayLedgerRows = (
   snapshot: Untrusted<DailySnapshot>
@@ -445,16 +443,14 @@ export const buildDayLedgerRows = (
  * Missing/malformed days and dates after `asOfDate` are unavailable —
  * never zero-filled.
  *
- * @param {object} snapshots        – `userData.dailySnapshots` date-keyed map
- * @param {number} year             – full year (e.g. 2026)
- * @param {number} month            – 0-indexed month (0 = January)
- * @param {string} [asOfDate]       – inclusive upper bound `YYYY-MM-DD`;
+ * @param snapshots `userData.dailySnapshots` date-keyed map
+ * @param year full year (e.g. 2026)
+ * @param month 0-indexed month (0 = January)
+ * @param asOfDate inclusive upper bound `YYYY-MM-DD`;
  *                                    defaults to today
- * @param {object} [options]        – optional canonical entry arrays
- * @param {Array<{date:string,weight:number}>} [options.weightEntries]
- * @param {Array<{date:string,bodyFat:number}>} [options.bodyFatEntries]
- * @param {number} [options.tolerance] – on-target band (kcal) for `onTargetDays`
- * @param {number} [options.weightPrecision=1] – decimals kept on `avgWeightKg`
+ * @param options optional canonical entry arrays
+ * @param options.tolerance on-target band (kcal) for `onTargetDays`
+ * @param options.weightPrecision decimals kept on `avgWeightKg`
  */
 export const summarizeMonthSnapshots = (
   snapshots: SnapshotsInput,
@@ -645,8 +641,6 @@ export const summarizeMonthSnapshots = (
 /**
  * Resolve the nearest tracked dates around `dateKey` for day-to-day
  * navigation inside the detail modal. Gap days are skipped.
- *
- * @returns {{ prev: string|null, next: string|null }}
  */
 export const getAdjacentTrackedDates = (
   snapshots: SnapshotsInput,
@@ -729,12 +723,9 @@ export const INTAKE_TARGET_STATUS = Object.freeze({
  * A day with nothing eaten keeps its range but gets no verdict; an unusable
  * target gets neither.
  *
- * @param {object} params
- * @param {number} params.intake         - kcal eaten
- * @param {number} params.targetCalories - the day's calorie target
- * @param {number} [params.tolerance]    - on-target band (kcal)
- * @returns {{ status: string|null, deviation: number|null,
- *             range: { low: number, high: number }|null }}
+ * @param params.intake kcal eaten
+ * @param params.targetCalories the day's calorie target
+ * @param params.tolerance on-target band (kcal)
  */
 export const judgeIntakeAgainstTarget = ({
   intake,
@@ -782,8 +773,7 @@ export const formatIntakeRange = (
  *  inside it       -> "up to" + "160" + "remaining" (a bare "0" at the top)
  *  above it        -> "100" + "over target"
  *
- * @returns {{ prefix: string|null, amount: string, caption: string }|null}
- *   `null` without a range.
+ * @returns `null` without a range.
  */
 export const describeIntakeRemaining = (
   { intake, range }: { intake: unknown; range: IntakeRange | null },
@@ -824,14 +814,6 @@ export const describeIntakeRemaining = (
  * the Daily Ledger judges it by (the goal's nominal delta for a snapshot older
  * than `goalTarget`). Today, a future date and a finished day with no usable
  * snapshot use the live target the user picked.
- *
- * @param {{
- *   dateKey: string,
- *   todayKey: string,
- *   snapshot?: Partial<import('../../types/snapshots.ts').DailySnapshot>|null,
- *   liveTargetCalories?: number,
- * }} [input]
- * @returns {{ targetCalories: number|undefined, isSaved: boolean }}
  */
 export const resolveDayCalorieTarget = (
   {
@@ -858,7 +840,7 @@ export const resolveDayCalorieTarget = (
  * nothing eaten, and a finished day with no saved target, since today's live
  * target says nothing about it.
  *
- * @returns {number|null} 0-100
+ * @returns 0-100
  */
 export const getDayIntakeProgress = (
   {
@@ -899,10 +881,6 @@ export const getDayIntakeProgress = (
  *
  * `distanceFromRange` measures to the target range's ends (`range.low` /
  * `range.high`), matching `describeIntakeRemaining` on TrackerScreen.
- *
- * @returns {{ status: string, deviation: number,
- *             range: { low: number, high: number },
- *             distanceFromRange: number, isSaved: boolean }|null}
  */
 export const buildCalendarDayTargetVerdict = (
   {
@@ -987,12 +965,10 @@ const averageBalance = (days: LedgerDay[]): number | null =>
  * The streak counts consecutive on-target logged days ending yesterday, all
  * under the CURRENT goal (a goal switch starts a new streak).
  *
- * @param {object} params
- * @param {object} params.snapshots     - `userData.dailySnapshots`
- * @param {string} [params.todayKey]    - `YYYY-MM-DD`, defaults to local today
- * @param {number} [params.windowDays]
- * @param {number} [params.tolerance]   - on-target band (kcal)
- * @param {string} [params.currentGoal] - the goal a streak must belong to
+ * @param params.snapshots `userData.dailySnapshots`
+ * @param params.todayKey `YYYY-MM-DD`, defaults to local today
+ * @param params.tolerance on-target band (kcal)
+ * @param params.currentGoal the goal a streak must belong to
  */
 export const buildDayLedgerCardSummary = ({
   snapshots,
@@ -1243,10 +1219,8 @@ export const buildDaySnapshotPreview = (snapshot: SnapshotInput) => {
  * non-array input, and zero/negative/garbage values are unavailable —
  * never borrowed from neighbouring days and never zero-filled.
  *
- * @param {Array<{date:string}>|undefined} entries
- * @param {string} dateKey  – `YYYY-MM-DD`
- * @param {'weight'|'bodyFat'} field – numeric property to read
- * @returns {number|null}
+ * @param dateKey `YYYY-MM-DD`
+ * @param field numeric property to read
  */
 export const getMeasurementForDate = <Field extends string>(
   entries: DatedEntry<Field>[] | null | undefined,
@@ -1537,22 +1511,13 @@ const buildPhaseContext = (
  * trackers + phase log v2). Never mutates anything; missing days and
  * malformed records degrade to `null` / dash, never zeros.
  *
- * @param {object} params
- * @param {object|null} params.snapshot – `dailySnapshots[dateKey]` record
- * @param {string} params.dateKey – `YYYY-MM-DD` the modal is presenting
- * @param {object} [params.nutritionData]
- * @param {object} [params.userData] – profile for session kcal formulas
- * @param {Array} [params.cardioSessions]
- * @param {Array} [params.trainingSessions]
- * @param {object} [params.cardioTypes] – resolved cardio metadata
- * @param {object} [params.trainingTypes] – resolved training metadata
- * @param {Array} [params.weightEntries]
- * @param {Array} [params.bodyFatEntries]
- * @param {Array} [params.stepEntries]
- * @param {object|null} [params.neatOverride] – that date's `dailyNeatOverrides` record
- * @param {object|null} [params.phaseLogV2]
- * @param {boolean} [params.bodyFatTrackingEnabled=true]
- * @returns {object|null} Display model, or `null` when the snapshot is
+ * @param params.snapshot `dailySnapshots[dateKey]` record
+ * @param params.dateKey `YYYY-MM-DD` the modal is presenting
+ * @param params.userData profile for session kcal formulas
+ * @param params.cardioTypes resolved cardio metadata
+ * @param params.trainingTypes resolved training metadata
+ * @param params.neatOverride that date's `dailyNeatOverrides` record
+ * @returns Display model, or `null` when the snapshot is
  *   missing/malformed or `dateKey` disagrees with the recorded date
  */
 export const buildDayLedgerDetailModel = (

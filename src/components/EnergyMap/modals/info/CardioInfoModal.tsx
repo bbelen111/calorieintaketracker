@@ -1,7 +1,6 @@
-import React from 'react';
 import { Info, X } from 'lucide-react';
-import { useUnits } from '../../../../hooks/useUnits';
-import { ModalShell } from '../../common/ModalShell';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { ModalShell } from '../../common/ModalShell.tsx';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 
 export const CardioInfoModal = ({

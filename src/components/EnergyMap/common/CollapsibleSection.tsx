@@ -1,5 +1,5 @@
-import React, { useEffect, useLayoutEffect, useRef } from 'react';
-import { useReducedMotionPreference } from '../../../hooks/useMotionMode';
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useReducedMotionPreference } from '../../../hooks/useMotionMode.ts';
 import type { ReactNode } from 'react';
 import type { TransitionEvent } from 'react';
 

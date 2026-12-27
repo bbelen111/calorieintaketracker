@@ -1,13 +1,13 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Activity, Copy, Trash2 } from 'lucide-react';
 import {
   getDevDiagnosticsState,
   logDevEvent,
   resetDevDiagnostics,
   subscribeDevDiagnostics,
-} from '../diagnostics';
-import { getPlatform, isNative } from '../../utils/platform';
-import { APP_VERSION_LABEL } from '../../services/pushRegistration';
+} from '../diagnostics.ts';
+import { getPlatform, isNative } from '../../utils/platform.ts';
+import { APP_VERSION_LABEL } from '../../services/pushRegistration.ts';
 import {
   DevButton,
   DevCard,
@@ -16,7 +16,7 @@ import {
   copyTextToClipboard,
   formatDevTimestamp,
   useDevVersion,
-} from '../ui';
+} from '../ui.tsx';
 import type { DevFeedbackMessage } from '../ui.tsx';
 
 const readEnv = (key: string, fallback = '') => {

@@ -1,13 +1,13 @@
-import React, { useMemo } from 'react';
-import { OptionalWheelField } from './OptionalWheelField';
-import { SessionFieldHint } from './SessionFormShell';
-import { useUnits } from '../../../hooks/useUnits';
-import { setSessionMetric } from '../../../utils/sessions/sessionEdits';
+import { useMemo } from 'react';
+import { OptionalWheelField } from './OptionalWheelField.tsx';
+import { SessionFieldHint } from './SessionFormShell.tsx';
+import { useUnits } from '../../../hooks/useUnits.ts';
+import { setSessionMetric } from '../../../utils/sessions/sessionEdits.ts';
 import {
   buildHundredsWheel,
   buildHundredthsWheel,
   buildTenthsWheel,
-} from '../../../utils/units/wheelConfigs';
+} from '../../../utils/units/wheelConfigs.ts';
 import type { CardioType, SessionDraft } from '../../../types/sessions.ts';
 import type { CardioMetrics } from '../../../types/sessions.ts';
 

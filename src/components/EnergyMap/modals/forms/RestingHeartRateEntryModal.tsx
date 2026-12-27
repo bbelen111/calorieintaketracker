@@ -1,19 +1,19 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Camera, X } from 'lucide-react';
-import { TrackerEntryModal } from '../../common/TrackerEntryModal';
-import { HeartRatePicker } from '../pickers/HeartRatePickerModal';
-import { getTodayDateKey } from '../../../../utils/data/dateKeys';
+import { TrackerEntryModal } from '../../common/TrackerEntryModal.tsx';
+import { HeartRatePicker } from '../pickers/HeartRatePickerModal.tsx';
+import { getTodayDateKey } from '../../../../utils/data/dateKeys.ts';
 import {
   DEFAULT_RESTING_HEART_RATE_BPM,
   RESTING_HEART_RATE_MAX_BPM,
   RESTING_HEART_RATE_MIN_BPM,
   normalizeRestingHeartRate,
-} from '../../../../constants/health/heartRate';
-import { describeRestingHrMethod } from '../../../../utils/formatting/heartRate';
+} from '../../../../constants/health/heartRate.ts';
+import { describeRestingHrMethod } from '../../../../utils/formatting/heartRate.ts';
 import {
   isCameraPulseSupported,
   measureRestingPulse,
-} from '../../../../services/cameraPulse';
+} from '../../../../services/cameraPulse.ts';
 import type { TrackerEntryProps } from '../../common/TrackerEntryModal.tsx';
 import type { HeartRateEntry } from '../../../../types/measurements.ts';
 

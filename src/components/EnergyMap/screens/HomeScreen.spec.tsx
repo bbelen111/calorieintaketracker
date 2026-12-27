@@ -1,11 +1,10 @@
-import React from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { HomeScreen } from './HomeScreen';
-import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
-import { getTodayDateKey } from '../../../utils/data/dateKeys';
+import { HomeScreen } from './HomeScreen.tsx';
+import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
+import { getTodayDateKey } from '../../../utils/data/dateKeys.ts';
 import type { StepEntry } from '../../../types/measurements.ts';
 import type {
   CalorieTargetSelection,

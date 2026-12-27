@@ -1,10 +1,9 @@
-import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { ActivityDayModal } from './ActivityDayModal';
-import { getTodayDateKey } from '../../../../utils/data/dateKeys';
+import { ActivityDayModal } from './ActivityDayModal.tsx';
+import { getTodayDateKey } from '../../../../utils/data/dateKeys.ts';
 import type { DateKey } from '../../../../types/primitives.ts';
 import type { DailySnapshots } from '../../../../types/snapshots.ts';
 import type { UserDataInput } from '../../../../types/userData.ts';

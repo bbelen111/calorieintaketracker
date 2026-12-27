@@ -778,22 +778,21 @@ const buildMeasurementModel = ({
 };
 
 /**
- * @param {object} args
- * @param {string} args.metric one of `HERO_ACTION_METRICS`
- * @param {object} args.userData profile + history (macro split/locks, snapshots, tolerance)
- * @param {string} [args.todayKey] local `YYYY-MM-DD`
- * @param {number|null} args.calorieTarget today's calorie target
- * @param {number} args.consumed calories eaten today
- * @param {number} args.proteinGrams protein eaten today
- * @param {number} args.steps steps today
- * @param {number} args.stepGoal daily step goal
- * @param {number} args.tdee today's goal-seeded TDEE
- * @param {number} args.goalDailyBalanceTarget phase-lock-aware target, positive = deficit
- * @param {object|null} args.activePhase the active phase (`startDate` / `endDate`)
- * @param {number|null} args.restingHr resting HR baseline as of today
- * @param {number} args.exerciseBurn training + cardio kcal today
- * @param {{display: string|null, dateLabel: string, warning: string|null, warningSeverity?: 'warning'|'critical'|null}} [args.weight] latest weigh-in, pre-formatted
- * @param {{display: string|null, dateLabel: string, warning: string|null, warningSeverity?: 'warning'|'critical'|null}} [args.bodyFat] latest body fat reading, pre-formatted
+ * @param args.metric one of `HERO_ACTION_METRICS`
+ * @param args.userData profile + history (macro split/locks, snapshots, tolerance)
+ * @param args.todayKey local `YYYY-MM-DD`
+ * @param args.calorieTarget today's calorie target
+ * @param args.consumed calories eaten today
+ * @param args.proteinGrams protein eaten today
+ * @param args.steps steps today
+ * @param args.stepGoal daily step goal
+ * @param args.tdee today's goal-seeded TDEE
+ * @param args.goalDailyBalanceTarget phase-lock-aware target, positive = deficit
+ * @param args.activePhase the active phase (`startDate` / `endDate`)
+ * @param args.restingHr resting HR baseline as of today
+ * @param args.exerciseBurn training + cardio kcal today
+ * @param args.weight latest weigh-in, pre-formatted
+ * @param args.bodyFat latest body fat reading, pre-formatted
  */
 export const buildHeroActionModel = ({
   metric,

@@ -1,14 +1,13 @@
-import React from 'react';
 import { Info, X } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
-import { ModalShell } from '../../common/ModalShell';
-import { useUnits } from '../../../../hooks/useUnits';
-import { formatBodyFat } from '../../../../utils/measurements/bodyFat';
+import { ModalShell } from '../../common/ModalShell.tsx';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { formatBodyFat } from '../../../../utils/measurements/bodyFat.ts';
 import {
   calculateFFMI,
   getFFMICategory,
-} from '../../../../utils/calculations/calculations';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
+} from '../../../../utils/calculations/calculations.ts';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 import type { UserData } from '../../../../types/userData.ts';
 

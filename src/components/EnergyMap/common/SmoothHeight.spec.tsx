@@ -1,12 +1,11 @@
-import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { SmoothHeight } from './SmoothHeight';
+import { SmoothHeight } from './SmoothHeight.tsx';
 import {
   resetMotionMode,
   setMotionMode,
-} from '../../../utils/visuals/motionPreference';
+} from '../../../utils/visuals/motionPreference.ts';
 
 // jsdom has no layout and no ResizeObserver: drive both by hand.
 let notifyResize: () => void;

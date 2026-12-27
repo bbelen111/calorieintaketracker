@@ -1,17 +1,16 @@
-import React from 'react';
 import { act, render, renderHook, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { CalendarModal } from '../components/EnergyMap/modals/common/CalendarModal';
-import { LogbookScreen } from '../components/EnergyMap/screens/LogbookScreen';
-import { PhaseDetailScreen } from '../components/EnergyMap/screens/PhaseDetailScreen';
-import { usePhaseCreationController } from '../hooks/usePhaseCreationController';
-import { createUnitFormatter } from '../utils/units/unitFormatter';
+import { CalendarModal } from '../components/EnergyMap/modals/common/CalendarModal.tsx';
+import { LogbookScreen } from '../components/EnergyMap/screens/LogbookScreen.tsx';
+import { PhaseDetailScreen } from '../components/EnergyMap/screens/PhaseDetailScreen.tsx';
+import { usePhaseCreationController } from '../hooks/usePhaseCreationController.ts';
+import { createUnitFormatter } from '../utils/units/unitFormatter.ts';
 import {
   formatPanelDate,
   formatSnapshotDate,
   getOldDataWarning,
-} from '../utils/visuals/trackerHelpers';
+} from '../utils/visuals/trackerHelpers.tsx';
 import type { PhaseTemplate } from '../constants/phases/phaseTemplates.ts';
 import type { PhaseView } from '../types/phases.ts';
 import type { DateKey } from '../types/primitives.ts';

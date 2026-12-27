@@ -1,16 +1,15 @@
-import React from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { QuickCardioModal } from './QuickCardioModal';
-import { QuickTrainingModal } from './QuickTrainingModal';
+import { QuickCardioModal } from './QuickCardioModal.tsx';
+import { QuickTrainingModal } from './QuickTrainingModal.tsx';
 import {
   connectHeartRateSync,
   resetHeartRateSyncState,
-} from '../../../../services/heartRateSync';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
-import { cardioTypes } from '../../../../constants/cardio/cardioTypes';
+} from '../../../../services/heartRateSync.ts';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
+import { cardioTypes } from '../../../../constants/cardio/cardioTypes.ts';
 import {
   CapacitorMock,
   HealthMock,

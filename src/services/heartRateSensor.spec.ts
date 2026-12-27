@@ -8,7 +8,7 @@ import {
   readInterruptedRecording,
   resetHeartRateSensorState,
   startRecording,
-} from './heartRateSensor';
+} from './heartRateSensor.ts';
 import {
   BluetoothLeMock,
   CapacitorMock,

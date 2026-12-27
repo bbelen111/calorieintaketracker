@@ -1,5 +1,4 @@
-import React from 'react';
-import { useHeartRateSensorState } from '../../../services/heartRateSensor';
+import { useHeartRateSensorState } from '../../../services/heartRateSensor.ts';
 import type { SessionKind } from '../../../utils/notifications/notificationPlanner.ts';
 
 /**

@@ -1,5 +1,5 @@
 import { useCallback, useRef } from 'react';
-import { registerCarouselDragVarSink } from '../utils/visuals/carouselDragVars';
+import { registerCarouselDragVarSink } from '../utils/visuals/carouselDragVars.ts';
 
 /**
  * Register an element as a sink for the swipe shell's live drag variables

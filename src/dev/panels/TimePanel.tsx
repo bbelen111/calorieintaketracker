@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { CalendarClock, Pause, Play, RotateCcw } from 'lucide-react';
 import {
   freezeDevClock,
@@ -8,8 +8,8 @@ import {
   resumeDevClock,
   shiftDevClockDays,
   subscribeDevClock,
-} from '../clock';
-import { seedSnapshotsForToday } from '../devApply';
+} from '../clock.ts';
+import { seedSnapshotsForToday } from '../devApply.ts';
 import {
   DevButton,
   DevCard,
@@ -18,7 +18,7 @@ import {
   DevStat,
   DEV_INPUT_CLASS,
   useDevVersion,
-} from '../ui';
+} from '../ui.tsx';
 import type { DevFeedbackMessage } from '../ui.tsx';
 
 const DAY_MS = 24 * 60 * 60 * 1000;

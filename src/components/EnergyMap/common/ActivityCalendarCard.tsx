@@ -1,16 +1,16 @@
-import React, { memo, useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { CalendarRange, ChevronRight, Flame } from 'lucide-react';
 import {
   buildActivityCardSummary,
   buildActivityDayIndex,
-} from '../../../utils/calculations/activityCalendar';
-import { getTodayDateKey } from '../../../utils/data/dateKeys';
-import { formatDateLabel } from '../../../utils/measurements/weight';
-import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints';
-import { useCardHint } from '../../../hooks/useCardHint';
-import { CardStatMetric, CardStatSplit } from './CardStatSplit';
-import { InsightStatus } from './InsightHeadline';
-import { CardHintAnchor, CardHintFooter } from './CardHint';
+} from '../../../utils/calculations/activityCalendar.ts';
+import { getTodayDateKey } from '../../../utils/data/dateKeys.ts';
+import { formatDateLabel } from '../../../utils/measurements/weight.ts';
+import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints.ts';
+import { useCardHint } from '../../../hooks/useCardHint.ts';
+import { CardStatMetric, CardStatSplit } from './CardStatSplit.tsx';
+import { InsightStatus } from './InsightHeadline.tsx';
+import { CardHintAnchor, CardHintFooter } from './CardHint.tsx';
 import type { buildActivityDayIndex as BuildActivityDayIndex } from '../../../utils/calculations/activityCalendar.ts';
 
 type ActivityInput = NonNullable<Parameters<typeof BuildActivityDayIndex>[0]>;

@@ -37,9 +37,9 @@ const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
  * `endDateKey` (i.e. `[E-(n-1), ..., E]`). Uses UTC-midnight arithmetic so
  * results are stable across timezones/DST.
  *
- * @param {string} endDateKey - Anchor date key (`YYYY-MM-DD`), window end.
- * @param {number} n - Window size in days (must be >= 1).
- * @returns {string[]} Ordered date keys (oldest first), or [] on invalid input.
+ * @param endDateKey Anchor date key (`YYYY-MM-DD`), window end.
+ * @param n Window size in days (must be >= 1).
+ * @returns Ordered date keys (oldest first), or [] on invalid input.
  */
 export const getWindowDateKeys = (
   endDateKey: unknown,
@@ -100,10 +100,6 @@ const parseCanonicalDateKeyUtc = (value: unknown): number | null => {
  * Whole calendar days from `fromKey` to `toKey` (`toKey - fromKey`; negative
  * when `toKey` is earlier). UTC-midnight arithmetic, so DST never adds or
  * drops a day. Returns `null` when either key is not a canonical date key.
- *
- * @param {string} fromKey
- * @param {string} toKey
- * @returns {number|null}
  */
 export const getDateKeyDayDifference = (
   fromKey: unknown,

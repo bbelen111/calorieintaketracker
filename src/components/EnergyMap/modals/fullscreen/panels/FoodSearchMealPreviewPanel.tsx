@@ -1,10 +1,9 @@
-import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Edit3, Trash2, Utensils, X } from 'lucide-react';
-import { useReducedMotionPreference } from '../../../../../hooks/useMotionMode';
-import { formatOne } from '../../../../../utils/formatting/format';
-import { useUnits } from '../../../../../hooks/useUnits';
-import { formatFoodDisplayName } from '../../../../../utils/food/foodPresentation';
+import { useReducedMotionPreference } from '../../../../../hooks/useMotionMode.ts';
+import { formatOne } from '../../../../../utils/formatting/format.ts';
+import { useUnits } from '../../../../../hooks/useUnits.ts';
+import { formatFoodDisplayName } from '../../../../../utils/food/foodPresentation.ts';
 import type { LucideIcon } from 'lucide-react';
 import type { MacroValues } from '../../../../../types/food.ts';
 import type { EntityId } from '../../../../../types/primitives.ts';

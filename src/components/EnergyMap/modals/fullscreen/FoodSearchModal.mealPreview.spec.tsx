@@ -1,16 +1,15 @@
-import React from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { FoodSearchModal } from './FoodSearchModal';
+import { FoodSearchModal } from './FoodSearchModal.tsx';
 
-vi.mock('../../../../services/foodSearch', async (importOriginal) => ({
+vi.mock('../../../../services/foodSearch.ts', async (importOriginal) => ({
   ...(await importOriginal()),
   searchFoodsLocal: vi.fn(async () => ({ results: [], nextOffset: 0 })),
 }));
 
-vi.mock('../../../../services/foodCatalog', () => ({
+vi.mock('../../../../services/foodCatalog.ts', () => ({
   getDistinctSubcategories: vi.fn(async () => []),
   searchFoods: vi.fn(async () => []),
   getFoodById: vi.fn(),
@@ -18,17 +17,17 @@ vi.mock('../../../../services/foodCatalog', () => ({
   warmUpFoodCatalog: vi.fn(),
 }));
 
-vi.mock('../../../../services/ragChatPipeline', async (importOriginal) => ({
+vi.mock('../../../../services/ragChatPipeline.ts', async (importOriginal) => ({
   ...(await importOriginal()),
   runRagChatPipeline: vi.fn(),
 }));
 
-vi.mock('../../../../services/ragTelemetry', async (importOriginal) => ({
+vi.mock('../../../../services/ragTelemetry.ts', async (importOriginal) => ({
   ...(await importOriginal()),
   recordRagImplicitFeedback: vi.fn(async () => {}),
 }));
 
-vi.mock('../../../../services/openrouter', () => ({
+vi.mock('../../../../services/openrouter.ts', () => ({
   AI_CHAT_RAG_ENABLED: false,
   MAX_IMAGE_ATTACHMENTS: 3,
   fetchMacrosWithGrounding: vi.fn(),

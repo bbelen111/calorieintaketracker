@@ -1,19 +1,18 @@
-import React from 'react';
-import { HeartRatePickerModal } from '../modals/pickers/HeartRatePickerModal';
-import { SegmentedToggle } from './SegmentedToggle';
+import { HeartRatePickerModal } from '../modals/pickers/HeartRatePickerModal.tsx';
+import { SegmentedToggle } from './SegmentedToggle.tsx';
 import {
   SessionFieldHint,
   SessionFormSection,
   SessionPickerField,
-} from './SessionFormShell';
-import { SessionHeartRatePanel } from './SessionHeartRatePanel';
-import { SmoothHeight } from './SmoothHeight';
-import { useAnimatedModal } from '../../../hooks/useAnimatedModal';
-import { EFFORT_TYPE_HINT } from '../../../utils/formatting/sessionHints';
+} from './SessionFormShell.tsx';
+import { SessionHeartRatePanel } from './SessionHeartRatePanel.tsx';
+import { SmoothHeight } from './SmoothHeight.tsx';
+import { useAnimatedModal } from '../../../hooks/useAnimatedModal.ts';
+import { EFFORT_TYPE_HINT } from '../../../utils/formatting/sessionHints.ts';
 import {
   applyManualHeartRate,
   clearHeartRateFields,
-} from '../../../utils/calculations/sessionHeartRate';
+} from '../../../utils/calculations/sessionHeartRate.ts';
 import type { ReactNode } from 'react';
 import type { DateKey } from '../../../types/primitives.ts';
 import type {

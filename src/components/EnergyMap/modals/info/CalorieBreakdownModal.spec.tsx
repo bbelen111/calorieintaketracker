@@ -1,17 +1,16 @@
-import React from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { CalorieBreakdownModal } from './CalorieBreakdownModal';
-import { GOAL_KEYS } from '../../../../constants/goals/goalDefinitions';
-import { goals as fullGoals } from '../../../../constants/goals/goals';
-import { DEFAULT_UNIT_PREFERENCES } from '../../../../constants/units/units';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
-import { getTodayDateKey } from '../../../../utils/data/dateKeys';
-import { getDefaultEnergyMapData } from '../../../../utils/data/storage';
+import { CalorieBreakdownModal } from './CalorieBreakdownModal.tsx';
+import { GOAL_KEYS } from '../../../../constants/goals/goalDefinitions.ts';
+import { goals as fullGoals } from '../../../../constants/goals/goals.ts';
+import { DEFAULT_UNIT_PREFERENCES } from '../../../../constants/units/units.ts';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
+import { getTodayDateKey } from '../../../../utils/data/dateKeys.ts';
+import { getDefaultEnergyMapData } from '../../../../utils/data/storage.ts';
 import type { ComponentProps } from 'react';
-import type { EnergyMapState } from '../../../../store/useEnergyMapStore';
+import type { EnergyMapState } from '../../../../store/useEnergyMapStore.ts';
 
 type ModalProps = ComponentProps<typeof CalorieBreakdownModal>;
 

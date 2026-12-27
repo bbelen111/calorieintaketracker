@@ -1,23 +1,23 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { ExternalLink, MousePointerClick } from 'lucide-react';
-import { useEnergyMapStore } from '../../store/useEnergyMapStore';
+import { useEnergyMapStore } from '../../store/useEnergyMapStore.ts';
 import {
   SCREEN_DEFINITIONS,
   SCREEN_KEYS,
-} from '../../constants/navigation/screens';
+} from '../../constants/navigation/screens.ts';
 import {
   UNIT_PRESETS,
   applyUnitPreset,
   matchUnitPreset,
-} from '../../constants/units/units';
-import { getTodayDateKey } from '../../utils/data/dateKeys';
+} from '../../constants/units/units.ts';
+import { getTodayDateKey } from '../../utils/data/dateKeys.ts';
 import {
   DevButton,
   DevCard,
   DevFeedback,
   DevField,
   DEV_INPUT_CLASS,
-} from '../ui';
+} from '../ui.tsx';
 import type { ScreenKey } from '../../constants/navigation/screens.ts';
 import type { UserData } from '../../types/userData.ts';
 import type { DevFeedbackMessage } from '../ui.tsx';

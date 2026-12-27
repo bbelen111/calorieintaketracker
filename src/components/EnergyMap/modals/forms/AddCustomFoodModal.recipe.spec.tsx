@@ -1,16 +1,15 @@
-import React from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { AddCustomFoodModal } from './AddCustomFoodModal';
+import { AddCustomFoodModal } from './AddCustomFoodModal.tsx';
 import {
   resetMotionMode,
   setMotionMode,
-} from '../../../../utils/visuals/motionPreference';
+} from '../../../../utils/visuals/motionPreference.ts';
 import type { ComponentProps } from 'react';
 import type { UserEvent } from '@testing-library/user-event';
-import type { RecipeIngredientPickerModal } from '../fullscreen/RecipeIngredientPickerModal';
+import type { RecipeIngredientPickerModal } from '../fullscreen/RecipeIngredientPickerModal.tsx';
 import type { FoodItem } from '../../../../types/food.ts';
 
 // Reduced motion makes every reveal / collapse instant, so assertions about
@@ -28,7 +27,7 @@ afterEach(() => {
 // wheel) has its own spec; here it is a stand-in that hands one known
 // ingredient back and echoes what the form passes it, so this file only covers
 // how the form reacts to ingredients.
-vi.mock('../fullscreen/RecipeIngredientPickerModal', () => ({
+vi.mock('../fullscreen/RecipeIngredientPickerModal.tsx', () => ({
   RecipeIngredientPickerModal: ({
     isOpen,
     onPickIngredient,

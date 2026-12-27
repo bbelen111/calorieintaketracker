@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import {
   ArrowLeftRight,
   ChevronRight,
@@ -7,13 +7,13 @@ import {
   MousePointerClick,
 } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
-import { goals as GOAL_DEFINITIONS } from '../../../../constants/goals/goals';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
+import { goals as GOAL_DEFINITIONS } from '../../../../constants/goals/goals.ts';
 import {
   isSurfaceNativeHomeHeroStyle,
   normalizeHomeHeroStyleKey,
   resolveGoalCapTokenVars,
-} from '../../../../constants/appearance/homeHeroStyle';
+} from '../../../../constants/appearance/homeHeroStyle.ts';
 import {
   HERO_ACTION_METRICS,
   HERO_ACTION_OPTIONS,
@@ -23,28 +23,28 @@ import {
   getHeroOptionGroupsForSlot,
   isHeroMetricAvailable,
   readHeroSlots,
-} from '../../../../constants/appearance/heroAction';
+} from '../../../../constants/appearance/heroAction.ts';
 import {
   HERO_ACTION_ICONS_BY_KEY,
   HERO_ACTION_ICON_KEY_BY_METRIC,
-} from '../../common/heroActionIcons';
-import { HeroActionTile } from '../../common/HeroActionTile';
-import { GoalCapBackdrop } from '../../common/GoalPlanCard';
-import { buildHeroActionModel } from '../../../../utils/calculations/heroActionMetrics';
-import { useUnits } from '../../../../hooks/useUnits';
-import { buildDisplayTefContext } from '../../../../utils/calculations/calculations';
-import { getNutritionTotalsForDate } from '../../../../utils/phases/phases';
-import { getTodayDateKey } from '../../../../utils/data/dateKeys';
-import { getSeenCardHintCount } from '../../../../constants/onboarding/cardHints';
-import { sortWeightEntries } from '../../../../utils/measurements/weight';
+} from '../../common/heroActionIcons.ts';
+import { HeroActionTile } from '../../common/HeroActionTile.tsx';
+import { GoalCapBackdrop } from '../../common/GoalPlanCard.tsx';
+import { buildHeroActionModel } from '../../../../utils/calculations/heroActionMetrics.ts';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { buildDisplayTefContext } from '../../../../utils/calculations/calculations.ts';
+import { getNutritionTotalsForDate } from '../../../../utils/phases/phases.ts';
+import { getTodayDateKey } from '../../../../utils/data/dateKeys.ts';
+import { getSeenCardHintCount } from '../../../../constants/onboarding/cardHints.ts';
+import { sortWeightEntries } from '../../../../utils/measurements/weight.ts';
 import {
   formatBodyFat,
   sortBodyFatEntries,
-} from '../../../../utils/measurements/bodyFat';
+} from '../../../../utils/measurements/bodyFat.ts';
 import {
   formatPanelDate,
   getOldDataWarning,
-} from '../../../../utils/visuals/trackerHelpers';
+} from '../../../../utils/visuals/trackerHelpers.tsx';
 import type { CSSProperties, ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type {

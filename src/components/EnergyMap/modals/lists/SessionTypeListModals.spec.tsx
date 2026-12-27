@@ -1,10 +1,9 @@
-import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { CardioTypeListModal } from './CardioTypeListModal';
-import { TrainingTypeListModal } from './TrainingTypeListModal';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
+import { CardioTypeListModal } from './CardioTypeListModal.tsx';
+import { TrainingTypeListModal } from './TrainingTypeListModal.tsx';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 
 const INITIAL_STORE = useEnergyMapStore.getState();
 const HINT = 'Hold a type to pin it to the top';

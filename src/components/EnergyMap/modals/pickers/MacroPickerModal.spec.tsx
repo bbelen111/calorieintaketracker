@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { MacroPickerModal } from './MacroPickerModal';
+import { MacroPickerModal } from './MacroPickerModal.tsx';
 import type { ComponentProps } from 'react';
 import type { UserData } from '../../../../types/userData.ts';
 

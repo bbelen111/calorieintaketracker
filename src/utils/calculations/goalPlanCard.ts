@@ -411,10 +411,8 @@ const nextDateKey = (dateKey: string) => {
  * the phase's own days count, and a phase past its end date reads the days up
  * to that end.
  *
- * @param {object} params
- * @param {object} params.phase - the active phase (`startDate`, `endDate`)
- * @param {object} [params.snapshots] - `userData.dailySnapshots`
- * @param {string} [params.todayKey]
+ * @param params.phase the active phase (`startDate`, `endDate`)
+ * @param params.snapshots `userData.dailySnapshots`
  */
 export const selectPhaseLedgerInput = ({
   phase,
@@ -436,16 +434,12 @@ export const selectPhaseLedgerInput = ({
 };
 
 /**
- * @param {object} params
- * @param {string} params.selectedGoal
- * @param {number} [params.goalDurationDays] - store `goalDurationDays` (0 on the first day)
- * @param {object|null} [params.phase] - the ACTIVE phase from the store's `phases`
+ * @param params.goalDurationDays store `goalDurationDays` (0 on the first day)
+ * @param params.phase the ACTIVE phase from the store's `phases`
  *   view (`name`, `startDate`, `endDate`, `targetWeight`, `targetBodyFat`,
  *   `startingWeight`)
- * @param {Array} [params.weightEntries]
- * @param {object|null} [params.weightTrend] - precomputed `calculateWeightTrend(weightEntries)`
- * @param {{text: string, color: string}|null} [params.alignment] - `getGoalAlignmentText(trend, goal)`
- * @param {string} [params.todayKey]
+ * @param params.weightTrend precomputed `calculateWeightTrend(weightEntries)`
+ * @param params.alignment `getGoalAlignmentText(trend, goal)`
  */
 export const buildGoalPlanCardModel = (
   {

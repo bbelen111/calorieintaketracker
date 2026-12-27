@@ -1,9 +1,9 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getTodayDateKey } from '../utils/data/dateKeys';
-import { useAnimatedModal } from './useAnimatedModal';
-import { usePhaseDailyLogController } from './usePhaseDailyLogController';
+import { getTodayDateKey } from '../utils/data/dateKeys.ts';
+import { useAnimatedModal } from './useAnimatedModal.ts';
+import { usePhaseDailyLogController } from './usePhaseDailyLogController.ts';
 import type { DateKey } from '../types/primitives.ts';
 import type { Overrides } from '../tests/types.ts';
 import type { PhaseDailyLog } from '../types/phases.ts';

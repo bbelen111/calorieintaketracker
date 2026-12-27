@@ -122,9 +122,8 @@ const rankPoints = (points: GeoPoint[]): number[] => {
 /**
  * Compacts raw GPS segments for storage.
  *
- * @param {Array<Array<{ lat: number, lng: number }>>} segments one per
+ * @param segments one per
  *   unpaused stretch, in order.
- * @returns {{ polylines: string[], bounds: object, source: string } | null}
  */
 export const buildStoredRoute = (
   segments: Untrusted<GeoPoint>[][] | null | undefined,

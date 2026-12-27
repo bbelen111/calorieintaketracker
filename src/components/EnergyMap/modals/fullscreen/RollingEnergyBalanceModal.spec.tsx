@@ -1,13 +1,12 @@
-import React from 'react';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { RollingEnergyBalanceModal } from './RollingEnergyBalanceModal';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
-import { getTodayDateKey } from '../../../../utils/data/dateKeys';
+import { RollingEnergyBalanceModal } from './RollingEnergyBalanceModal.tsx';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
+import { getTodayDateKey } from '../../../../utils/data/dateKeys.ts';
 import type { FakeResizeObserver } from '../../../../tests/types.ts';
-import type { EnergyMapState } from '../../../../store/useEnergyMapStore';
+import type { EnergyMapState } from '../../../../store/useEnergyMapStore.ts';
 
 const todayKey = getTodayDateKey();
 

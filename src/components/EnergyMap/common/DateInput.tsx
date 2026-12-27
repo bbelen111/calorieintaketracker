@@ -1,7 +1,6 @@
-import React from 'react';
 import { Calendar } from 'lucide-react';
-import { useAnimatedModal } from '../../../hooks/useAnimatedModal';
-import { DatePickerModal } from '../modals/pickers/DatePickerModal';
+import { useAnimatedModal } from '../../../hooks/useAnimatedModal.ts';
+import { DatePickerModal } from '../modals/pickers/DatePickerModal.tsx';
 import type { DateKey } from '../../../types/primitives.ts';
 
 interface DateInputProps {

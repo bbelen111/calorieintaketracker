@@ -1,11 +1,10 @@
-import React from 'react';
 import { Info, X } from 'lucide-react';
 import {
   ACTIVITY_PRESET_OPTIONS,
   MIN_CUSTOM_ACTIVITY_PERCENT,
-} from '../../../../constants/activity/activityPresets';
-import { TEF_MULTIPLIER_OFFSET } from '../../../../utils/calculations/calculations';
-import { ModalShell } from '../../common/ModalShell';
+} from '../../../../constants/activity/activityPresets.ts';
+import { TEF_MULTIPLIER_OFFSET } from '../../../../utils/calculations/calculations.ts';
+import { ModalShell } from '../../common/ModalShell.tsx';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 
 const formatPercent = (value: number) => `${Math.round(value * 100)}%`;

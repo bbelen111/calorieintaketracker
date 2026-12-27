@@ -1,17 +1,16 @@
-import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { goals as fullGoals } from '../../../constants/goals/goals';
+import { goals as fullGoals } from '../../../constants/goals/goals.ts';
 import {
   setMotionMode,
   resetMotionMode,
-} from '../../../utils/visuals/motionPreference';
+} from '../../../utils/visuals/motionPreference.ts';
 import {
   GOAL_SWITCH_UNDO_DURATION_MS,
   type GoalSwitchUndo,
   GoalSwitchUndoBanner,
-} from './GoalSwitchUndoBanner';
+} from './GoalSwitchUndoBanner.tsx';
 
 const BASE_UNDO_STATE = {
   id: 'goal-undo-1',

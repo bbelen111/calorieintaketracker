@@ -1,12 +1,11 @@
-import React from 'react';
 import { Info, X } from 'lucide-react';
 import {
   TEF_CARB_RATE,
   TEF_FAT_RATE,
   TEF_MULTIPLIER_OFFSET,
   TEF_PROTEIN_RATE,
-} from '../../../../utils/calculations/calculations';
-import { ModalShell } from '../../common/ModalShell';
+} from '../../../../utils/calculations/calculations.ts';
+import { ModalShell } from '../../common/ModalShell.tsx';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 
 const formatPercent = (value: number) => `${Math.round(value * 100)}%`;

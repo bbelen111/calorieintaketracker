@@ -1,4 +1,3 @@
-import React from 'react';
 import { motion } from 'framer-motion';
 import {
   CalendarCheck,
@@ -12,19 +11,19 @@ import {
   TrendingUp,
   Utensils,
 } from 'lucide-react';
-import { CalendarSummaryTile } from './CalendarSummaryTile';
-import { goals as baseGoals } from '../../../../constants/goals/goals';
-import { formatDateLabel } from '../../../../utils/measurements/weight';
-import { formatBodyFat } from '../../../../utils/measurements/bodyFat';
+import { CalendarSummaryTile } from './CalendarSummaryTile.tsx';
+import { goals as baseGoals } from '../../../../constants/goals/goals.ts';
+import { formatDateLabel } from '../../../../utils/measurements/weight.ts';
+import { formatBodyFat } from '../../../../utils/measurements/bodyFat.ts';
 import {
   DAY_LEDGER_BALANCE_META,
   buildDaySnapshotPreview,
   formatSignedBalance,
   isDayOnTarget,
   isValidDaySnapshot,
-} from '../../../../utils/calculations/dayLedgerPresentation';
-import { getDailyBalanceKind } from '../../../../utils/calculations/rollingEnergyBalance';
-import { formatCustomTdeeModifierPercent } from '../../../../utils/calculations/customTdeeModifier';
+} from '../../../../utils/calculations/dayLedgerPresentation.ts';
+import { getDailyBalanceKind } from '../../../../utils/calculations/rollingEnergyBalance.ts';
+import { formatCustomTdeeModifierPercent } from '../../../../utils/calculations/customTdeeModifier.ts';
 import type {
   DaySnapshotPreview,
   MonthSummary,

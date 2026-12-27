@@ -1,9 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { RotateCcw, Target, X } from 'lucide-react';
-import { goals as baseGoals } from '../../../constants/goals/goals';
-import { useMotionMode } from '../../../hooks/useMotionMode';
+import { goals as baseGoals } from '../../../constants/goals/goals.ts';
+import { useMotionMode } from '../../../hooks/useMotionMode.ts';
 import type { CSSProperties } from 'react';
 import type { MotionProps } from 'framer-motion';
 import type { GoalKey } from '../../../types/phases.ts';

@@ -2,11 +2,11 @@ import { useCallback, useMemo, useState } from 'react';
 import {
   DEFAULT_CUSTOM_TDEE_MODIFIER_PERCENT,
   clampCustomTdeeModifierPercent,
-} from '../utils/calculations/customTdeeModifier';
+} from '../utils/calculations/customTdeeModifier.ts';
 import {
   normalizeMacroLocks,
   normalizeMacroRecommendationSplit,
-} from '../utils/calculations/macroRecommendations';
+} from '../utils/calculations/macroRecommendations.ts';
 import type { MacroLocks, MacroMap } from '../types/food.ts';
 import type { EnergyMapActions } from '../types/store.ts';
 import type { ModalControl } from '../types/ui.ts';

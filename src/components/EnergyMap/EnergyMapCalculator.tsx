@@ -1,4 +1,4 @@
-import React, {
+import {
   Suspense,
   lazy,
   useCallback,
@@ -11,94 +11,94 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { shallow } from 'zustand/shallow';
-import { goals } from '../../constants/goals/goals';
-import { isGoalKey } from '../../constants/goals/goalDefinitions';
+import { goals } from '../../constants/goals/goals.ts';
+import { isGoalKey } from '../../constants/goals/goalDefinitions.ts';
 import {
   clampCustomActivityMultiplier,
   clampCustomActivityPercent,
   DEFAULT_ACTIVITY_MULTIPLIERS,
   getCustomActivityPercent,
-} from '../../constants/activity/activityPresets';
-import { estimateAutoStepLengthCm } from '../../constants/activity/stepBurn';
+} from '../../constants/activity/activityPresets.ts';
+import { estimateAutoStepLengthCm } from '../../constants/activity/stepBurn.ts';
 import {
   runResumeDayTurnoverCatchUp,
   setupEnergyMapStore,
   useEnergyMapStore,
-} from '../../store/useEnergyMapStore';
-import { useSwipeableScreens } from '../../hooks/useSwipeableScreens';
-import { useAnimatedModal } from '../../hooks/useAnimatedModal';
-import { useHardwareBackButton } from '../../hooks/useHardwareBackButton';
-import { useHealthConnect } from '../../hooks/useHealthConnect';
-import { useFoodCatalogWarmUp } from '../../hooks/useFoodCatalogWarmUp';
+} from '../../store/useEnergyMapStore.ts';
+import { useSwipeableScreens } from '../../hooks/useSwipeableScreens.ts';
+import { useAnimatedModal } from '../../hooks/useAnimatedModal.ts';
+import { useHardwareBackButton } from '../../hooks/useHardwareBackButton.ts';
+import { useHealthConnect } from '../../hooks/useHealthConnect.ts';
+import { useFoodCatalogWarmUp } from '../../hooks/useFoodCatalogWarmUp.ts';
 import { HealthConnectStatus } from '../../constants/health/healthSources.ts';
 import { isHeartRateTrackingEnabled } from '../../constants/health/heartRate.ts';
 import {
   getSettingsParentPage,
   SETTINGS_HOME_PAGE,
-} from '../../utils/settings/settingsNavigation';
-import { DEV_TOOLS_ENABLED } from '../../dev/devToolsFlag';
+} from '../../utils/settings/settingsNavigation.ts';
+import { DEV_TOOLS_ENABLED } from '../../dev/devToolsFlag.ts';
 import {
   ScreenTabs,
   SCREEN_TABS_BOTTOM_CLEARANCE_PX,
-} from './common/ScreenTabs';
-import { buildScreenTabs } from './common/screenIcons';
+} from './common/ScreenTabs.tsx';
+import { buildScreenTabs } from './common/screenIcons.ts';
 import {
   SCREEN_KEYS,
   normalizeScreenOrder,
-} from '../../constants/navigation/screens';
-import { AppHeader } from './common/AppHeader';
-import { InAppNotificationBanner } from './common/InAppNotificationBanner';
-import { GoalSwitchUndoBanner } from './common/GoalSwitchUndoBanner';
-import { ToastHost } from './common/ToastHost';
-import { LogbookScreen } from './screens/LogbookScreen';
-import { TrackerScreen } from './screens/TrackerScreen';
-import { HomeScreen } from './screens/HomeScreen';
-import { ActivityScreen } from './screens/ActivityScreen';
-import { StepsHubScreen } from './screens/StepsHubScreen';
-import { WorkoutHubScreen } from './screens/WorkoutHubScreen';
-import { CardioHubScreen } from './screens/CardioHubScreen';
-import { InsightsScreen } from './screens/InsightsScreen';
-import { PhaseDetailScreen } from './screens/PhaseDetailScreen';
-import { GoalModal } from './modals/forms/GoalModal';
-import { AgePickerModal } from './modals/pickers/AgePickerModal';
-import { MEAL_TYPE_ORDER } from '../../constants/meal/mealTypes';
-import { HeightPickerModal } from './modals/pickers/HeightPickerModal';
-import { WeightEntryModal } from './modals/forms/WeightEntryModal';
-import { BodyFatEntryModal } from './modals/forms/BodyFatEntryModal';
-import { TrainingFavouritesModal } from './modals/lists/TrainingFavouritesModal';
-import { StepRangesModal } from './modals/forms/StepRangesModal';
-import { DurationPickerModal } from './modals/pickers/DurationPickerModal';
-import { CardioFavouritesModal } from './modals/lists/CardioFavouritesModal';
-import { TimePickerModal } from './modals/pickers/TimePickerModal';
-import { EpocWindowPickerModal } from './modals/pickers/EpocWindowPickerModal';
-import { CustomTdeeModifierPickerModal } from './modals/pickers/CustomTdeeModifierPickerModal';
+} from '../../constants/navigation/screens.ts';
+import { AppHeader } from './common/AppHeader.tsx';
+import { InAppNotificationBanner } from './common/InAppNotificationBanner.tsx';
+import { GoalSwitchUndoBanner } from './common/GoalSwitchUndoBanner.tsx';
+import { ToastHost } from './common/ToastHost.tsx';
+import { LogbookScreen } from './screens/LogbookScreen.tsx';
+import { TrackerScreen } from './screens/TrackerScreen.tsx';
+import { HomeScreen } from './screens/HomeScreen.tsx';
+import { ActivityScreen } from './screens/ActivityScreen.tsx';
+import { StepsHubScreen } from './screens/StepsHubScreen.tsx';
+import { WorkoutHubScreen } from './screens/WorkoutHubScreen.tsx';
+import { CardioHubScreen } from './screens/CardioHubScreen.tsx';
+import { InsightsScreen } from './screens/InsightsScreen.tsx';
+import { PhaseDetailScreen } from './screens/PhaseDetailScreen.tsx';
+import { GoalModal } from './modals/forms/GoalModal.tsx';
+import { AgePickerModal } from './modals/pickers/AgePickerModal.tsx';
+import { MEAL_TYPE_ORDER } from '../../constants/meal/mealTypes.ts';
+import { HeightPickerModal } from './modals/pickers/HeightPickerModal.tsx';
+import { WeightEntryModal } from './modals/forms/WeightEntryModal.tsx';
+import { BodyFatEntryModal } from './modals/forms/BodyFatEntryModal.tsx';
+import { TrainingFavouritesModal } from './modals/lists/TrainingFavouritesModal.tsx';
+import { StepRangesModal } from './modals/forms/StepRangesModal.tsx';
+import { DurationPickerModal } from './modals/pickers/DurationPickerModal.tsx';
+import { CardioFavouritesModal } from './modals/lists/CardioFavouritesModal.tsx';
+import { TimePickerModal } from './modals/pickers/TimePickerModal.tsx';
+import { EpocWindowPickerModal } from './modals/pickers/EpocWindowPickerModal.tsx';
+import { CustomTdeeModifierPickerModal } from './modals/pickers/CustomTdeeModifierPickerModal.tsx';
 import {
   MAX_CUSTOM_TDEE_MODIFIER_PERCENT,
   MIN_CUSTOM_TDEE_MODIFIER_PERCENT,
-} from '../../utils/calculations/customTdeeModifier';
-import { DailyActivityEditorModal } from './modals/forms/DailyActivityEditorModal';
-import { DailyActivityCustomModal } from './modals/forms/DailyActivityCustomModal';
-import { DailyNeatOverrideModal } from './modals/forms/DailyNeatOverrideModal';
-import { RestingHeartRateEntryModal } from './modals/forms/RestingHeartRateEntryModal';
-import { HeartRatePickerModal } from './modals/pickers/HeartRatePickerModal';
-import { InfoModalsLayer } from './modals/layers/InfoModalsLayer';
-import { PhaseModalsLayer } from './modals/layers/PhaseModalsLayer';
-import { useHeartRateSync } from '../../hooks/useHeartRateSync';
-import { useNotifications } from '../../hooks/useNotifications';
-import { useCardioSessionController } from '../../hooks/useCardioSessionController';
-import { useTrainingSessionController } from '../../hooks/useTrainingSessionController';
-import { useManualFoodEntry } from '../../hooks/useManualFoodEntry';
-import { useFoodLoggingFlow } from '../../hooks/useFoodLoggingFlow';
-import { useFoodNutrientPicker } from '../../hooks/useFoodNutrientPicker';
-import { usePhaseCreationController } from '../../hooks/usePhaseCreationController';
-import { usePhaseDailyLogController } from '../../hooks/usePhaseDailyLogController';
-import { useRestingHeartRateEntry } from '../../hooks/useRestingHeartRateEntry';
-import { useLiveHeartRateFlow } from '../../hooks/useLiveHeartRateFlow';
-import { useCalorieTargetAndBreakdown } from '../../hooks/useCalorieTargetAndBreakdown';
-import { useProfilePickersController } from '../../hooks/useProfilePickersController';
-import { useDatedMetricEntry } from '../../hooks/useDatedMetricEntry';
-import { useTrackerCrossfade } from '../../hooks/useTrackerCrossfade';
-import { NOTIFICATION_ROUTES } from '../../constants/notifications/notificationConfig';
+} from '../../utils/calculations/customTdeeModifier.ts';
+import { DailyActivityEditorModal } from './modals/forms/DailyActivityEditorModal.tsx';
+import { DailyActivityCustomModal } from './modals/forms/DailyActivityCustomModal.tsx';
+import { DailyNeatOverrideModal } from './modals/forms/DailyNeatOverrideModal.tsx';
+import { RestingHeartRateEntryModal } from './modals/forms/RestingHeartRateEntryModal.tsx';
+import { HeartRatePickerModal } from './modals/pickers/HeartRatePickerModal.tsx';
+import { InfoModalsLayer } from './modals/layers/InfoModalsLayer.tsx';
+import { PhaseModalsLayer } from './modals/layers/PhaseModalsLayer.tsx';
+import { useHeartRateSync } from '../../hooks/useHeartRateSync.ts';
+import { useNotifications } from '../../hooks/useNotifications.ts';
+import { useCardioSessionController } from '../../hooks/useCardioSessionController.ts';
+import { useTrainingSessionController } from '../../hooks/useTrainingSessionController.ts';
+import { useManualFoodEntry } from '../../hooks/useManualFoodEntry.ts';
+import { useFoodLoggingFlow } from '../../hooks/useFoodLoggingFlow.ts';
+import { useFoodNutrientPicker } from '../../hooks/useFoodNutrientPicker.ts';
+import { usePhaseCreationController } from '../../hooks/usePhaseCreationController.ts';
+import { usePhaseDailyLogController } from '../../hooks/usePhaseDailyLogController.ts';
+import { useRestingHeartRateEntry } from '../../hooks/useRestingHeartRateEntry.ts';
+import { useLiveHeartRateFlow } from '../../hooks/useLiveHeartRateFlow.ts';
+import { useCalorieTargetAndBreakdown } from '../../hooks/useCalorieTargetAndBreakdown.ts';
+import { useProfilePickersController } from '../../hooks/useProfilePickersController.ts';
+import { useDatedMetricEntry } from '../../hooks/useDatedMetricEntry.ts';
+import { useTrackerCrossfade } from '../../hooks/useTrackerCrossfade.ts';
+import { NOTIFICATION_ROUTES } from '../../constants/notifications/notificationConfig.ts';
 import {
   MAX_HEART_RATE_MAX_BPM,
   MAX_HEART_RATE_MIN_BPM,
@@ -106,23 +106,29 @@ import {
   VO2_MAX_MIN,
 } from '../../constants/health/heartRate.ts';
 import { assessNeatFromHeartRate } from '../../utils/calculations/heartRate.ts';
-import { FoodEntryModal } from './modals/forms/FoodEntryModal';
-import { MealTypePickerModal } from './modals/pickers/MealTypePickerModal';
-import { StepGoalPickerModal } from './modals/pickers/StepGoalPickerModal';
-import { NumericValuePickerModal } from './modals/pickers/NumericValuePickerModal';
-import { EnergyPickerModal } from './modals/pickers/EnergyPickerModal';
-import { createUnitFormatter } from '../../utils/units/unitFormatter';
-import { CalorieTargetModal } from './modals/lists/CalorieTargetModal';
+import { FoodEntryModal } from './modals/forms/FoodEntryModal.tsx';
+import { MealTypePickerModal } from './modals/pickers/MealTypePickerModal.tsx';
+import { StepGoalPickerModal } from './modals/pickers/StepGoalPickerModal.tsx';
+import { NumericValuePickerModal } from './modals/pickers/NumericValuePickerModal.tsx';
+import { EnergyPickerModal } from './modals/pickers/EnergyPickerModal.tsx';
+import { createUnitFormatter } from '../../utils/units/unitFormatter.ts';
+import { CalorieTargetModal } from './modals/lists/CalorieTargetModal.tsx';
 // ...existing code...
-import { ConfirmActionModal } from './modals/common/ConfirmActionModal';
-import { clampWeight, normalizeDateKey } from '../../utils/measurements/weight';
-import { clampBodyFat, formatBodyFat } from '../../utils/measurements/bodyFat';
-import { normalizeCalendarViewTab } from '../../utils/visuals/calendarList';
-import { exportPhaseAsCSV, exportPhaseAsJSON } from '../../utils/export';
-import { describeFullExportSummary } from '../../utils/data/fullExport';
-import { normalizeTimeOfDay } from '../../utils/formatting/time';
-import { getTodayDateKey } from '../../utils/data/dateKeys';
-import { closeTopmostStackedModal } from '../../utils/visuals/modalStack';
+import { ConfirmActionModal } from './modals/common/ConfirmActionModal.tsx';
+import {
+  clampWeight,
+  normalizeDateKey,
+} from '../../utils/measurements/weight.ts';
+import {
+  clampBodyFat,
+  formatBodyFat,
+} from '../../utils/measurements/bodyFat.ts';
+import { normalizeCalendarViewTab } from '../../utils/visuals/calendarList.ts';
+import { exportPhaseAsCSV, exportPhaseAsJSON } from '../../utils/export.ts';
+import { describeFullExportSummary } from '../../utils/data/fullExport.ts';
+import { normalizeTimeOfDay } from '../../utils/formatting/time.ts';
+import { getTodayDateKey } from '../../utils/data/dateKeys.ts';
+import { closeTopmostStackedModal } from '../../utils/visuals/modalStack.ts';
 import type { ComponentProps, JSX } from 'react';
 import type { PluginListenerHandle } from '@capacitor/core';
 import type { ActivityHubTitle } from './common/ActivityHubTitle.tsx';
@@ -151,95 +157,101 @@ type MetricEntryCopy = Parameters<typeof useDatedMetricEntry>[0]['copy'];
 type ImportArgs = Parameters<EnergyMapActions['importUserData']>;
 
 const WeightTrackerModal = lazy(() =>
-  import('./modals/fullscreen/WeightTrackerModal').then((module) => ({
+  import('./modals/fullscreen/WeightTrackerModal.tsx').then((module) => ({
     default: module.WeightTrackerModal,
   }))
 );
 const BodyFatTrackerModal = lazy(() =>
-  import('./modals/fullscreen/BodyFatTrackerModal').then((module) => ({
+  import('./modals/fullscreen/BodyFatTrackerModal.tsx').then((module) => ({
     default: module.BodyFatTrackerModal,
   }))
 );
 const StepTrackerModal = lazy(() =>
-  import('./modals/fullscreen/StepTrackerModal').then((module) => ({
+  import('./modals/fullscreen/StepTrackerModal.tsx').then((module) => ({
     default: module.StepTrackerModal,
   }))
 );
 const CalorieMapModal = lazy(() =>
-  import('./modals/fullscreen/CalorieMapModal').then((module) => ({
+  import('./modals/fullscreen/CalorieMapModal.tsx').then((module) => ({
     default: module.CalorieMapModal,
   }))
 );
 const CalorieStatsTrackerModal = lazy(() =>
-  import('./modals/fullscreen/CalorieStatsTrackerModal').then((module) => ({
+  import('./modals/fullscreen/CalorieStatsTrackerModal.tsx').then((module) => ({
     default: module.CalorieStatsTrackerModal,
   }))
 );
 const SettingsModal = lazy(() =>
-  import('./modals/fullscreen/SettingsModal').then((module) => ({
+  import('./modals/fullscreen/SettingsModal.tsx').then((module) => ({
     default: module.SettingsModal,
   }))
 );
 const NotificationsModal = lazy(() =>
-  import('./modals/fullscreen/NotificationsModal').then((module) => ({
+  import('./modals/fullscreen/NotificationsModal.tsx').then((module) => ({
     default: module.NotificationsModal,
   }))
 );
 const FoodSearchModal = lazy(() =>
-  import('./modals/fullscreen/FoodSearchModal').then((module) => ({
+  import('./modals/fullscreen/FoodSearchModal.tsx').then((module) => ({
     default: module.FoodSearchModal,
   }))
 );
 const CalorieBreakdownModal = lazy(() =>
-  import('./modals/info/CalorieBreakdownModal').then((module) => ({
+  import('./modals/info/CalorieBreakdownModal.tsx').then((module) => ({
     default: module.CalorieBreakdownModal,
   }))
 );
 const QuickTrainingModal = lazy(() =>
-  import('./modals/forms/QuickTrainingModal').then((module) => ({
+  import('./modals/forms/QuickTrainingModal.tsx').then((module) => ({
     default: module.QuickTrainingModal,
   }))
 );
 const QuickCardioModal = lazy(() =>
-  import('./modals/forms/QuickCardioModal').then((module) => ({
+  import('./modals/forms/QuickCardioModal.tsx').then((module) => ({
     default: module.QuickCardioModal,
   }))
 );
 const DayLedgerModal = lazy(() =>
-  import('./modals/info/DayLedgerModal').then((module) => ({
+  import('./modals/info/DayLedgerModal.tsx').then((module) => ({
     default: module.DayLedgerModal,
   }))
 );
 const ActivityDayModal = lazy(() =>
-  import('./modals/info/ActivityDayModal').then((module) => ({
+  import('./modals/info/ActivityDayModal.tsx').then((module) => ({
     default: module.ActivityDayModal,
   }))
 );
 
 const AdaptiveThermogenesisModal = lazy(() =>
-  import('./modals/fullscreen/AdaptiveThermogenesisModal').then((module) => ({
-    default: module.AdaptiveThermogenesisModal,
-  }))
+  import('./modals/fullscreen/AdaptiveThermogenesisModal.tsx').then(
+    (module) => ({
+      default: module.AdaptiveThermogenesisModal,
+    })
+  )
 );
 const RollingEnergyBalanceModal = lazy(() =>
-  import('./modals/fullscreen/RollingEnergyBalanceModal').then((module) => ({
-    default: module.RollingEnergyBalanceModal,
-  }))
+  import('./modals/fullscreen/RollingEnergyBalanceModal.tsx').then(
+    (module) => ({
+      default: module.RollingEnergyBalanceModal,
+    })
+  )
 );
 // Heart-rate surfaces: the tracker and the live-sensor view are fullscreen and
 // rarely opened; the pairing sheet pulls in the sensor service.
 const HeartRateTrackerModal = lazy(() =>
-  import('./modals/fullscreen/HeartRateTrackerModal').then((module) => ({
+  import('./modals/fullscreen/HeartRateTrackerModal.tsx').then((module) => ({
     default: module.HeartRateTrackerModal,
   }))
 );
 const LiveHeartRateSessionModal = lazy(() =>
-  import('./modals/fullscreen/LiveHeartRateSessionModal').then((module) => ({
-    default: module.LiveHeartRateSessionModal,
-  }))
+  import('./modals/fullscreen/LiveHeartRateSessionModal.tsx').then(
+    (module) => ({
+      default: module.LiveHeartRateSessionModal,
+    })
+  )
 );
 const HeartRateSensorPairingModal = lazy(() =>
-  import('./modals/lists/HeartRateSensorPairingModal').then((module) => ({
+  import('./modals/lists/HeartRateSensorPairingModal.tsx').then((module) => ({
     default: module.HeartRateSensorPairingModal,
   }))
 );
@@ -247,17 +259,17 @@ const HeartRateSensorPairingModal = lazy(() =>
 // (shared Tracker + Daily Ledger calendar), FoodPortionModal and
 // MacroPickerModal stay out of the boot-critical bundle.
 const CalendarModal = lazy(() =>
-  import('./modals/common/CalendarModal').then((module) => ({
+  import('./modals/common/CalendarModal.tsx').then((module) => ({
     default: module.CalendarModal,
   }))
 );
 const FoodPortionModal = lazy(() =>
-  import('./modals/pickers/FoodPortionModal').then((module) => ({
+  import('./modals/pickers/FoodPortionModal.tsx').then((module) => ({
     default: module.FoodPortionModal,
   }))
 );
 const MacroPickerModal = lazy(() =>
-  import('./modals/pickers/MacroPickerModal').then((module) => ({
+  import('./modals/pickers/MacroPickerModal.tsx').then((module) => ({
     default: module.MacroPickerModal,
   }))
 );
@@ -1286,11 +1298,11 @@ export const EnergyMapCalculator = () => {
   });
 
   const preloadWeightTracker = useCallback(
-    () => import('./modals/fullscreen/WeightTrackerModal'),
+    () => import('./modals/fullscreen/WeightTrackerModal.tsx'),
     []
   );
   const preloadBodyFatTracker = useCallback(
-    () => import('./modals/fullscreen/BodyFatTrackerModal'),
+    () => import('./modals/fullscreen/BodyFatTrackerModal.tsx'),
     []
   );
 

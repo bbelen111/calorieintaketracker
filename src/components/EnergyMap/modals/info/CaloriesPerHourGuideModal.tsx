@@ -1,7 +1,6 @@
-import React from 'react';
 import { Info } from 'lucide-react';
-import { ModalShell } from '../../common/ModalShell';
-import { useUnits } from '../../../../hooks/useUnits';
+import { ModalShell } from '../../common/ModalShell.tsx';
+import { useUnits } from '../../../../hooks/useUnits.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 
 const REFERENCE_WEIGHT_KG = 75;

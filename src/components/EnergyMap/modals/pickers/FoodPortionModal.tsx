@@ -1,4 +1,4 @@
-import React, {
+import {
   useState,
   useRef,
   useEffect,
@@ -7,28 +7,28 @@ import React, {
   useMemo,
 } from 'react';
 import { Heart } from 'lucide-react';
-import { ModalShell } from '../../common/ModalShell';
-import { PortionUnitSelect } from '../../common/PortionUnitSelect';
-import { FoodTagBadges } from '../../common/FoodTagBadges';
-import { MicroStat } from '../../common/MicroStat';
-import { TefBurnCard } from '../../common/TefBurnCard';
-import { usePortionCardFlight } from '../../../../hooks/usePortionCardFlight';
-import { formatOne } from '../../../../utils/formatting/format';
-import { formatFoodDisplayName } from '../../../../utils/food/foodPresentation';
+import { ModalShell } from '../../common/ModalShell.tsx';
+import { PortionUnitSelect } from '../../common/PortionUnitSelect.tsx';
+import { FoodTagBadges } from '../../common/FoodTagBadges.tsx';
+import { MicroStat } from '../../common/MicroStat.tsx';
+import { TefBurnCard } from '../../common/TefBurnCard.tsx';
+import { usePortionCardFlight } from '../../../../hooks/usePortionCardFlight.ts';
+import { formatOne } from '../../../../utils/formatting/format.ts';
+import { formatFoodDisplayName } from '../../../../utils/food/foodPresentation.ts';
 import {
   calculateTefFromMacros,
   TEF_PROTEIN_RATE,
   TEF_CARB_RATE,
   TEF_FAT_RATE,
-} from '../../../../utils/calculations/calculations';
+} from '../../../../utils/calculations/calculations.ts';
 import {
   alignScrollContainerToValue,
   createPickerScrollHandler,
-} from '../../../../utils/visuals/scroll';
-import { usePickerAlignment } from '../../../../hooks/usePickerAlignment';
-import { scaleMacrosFromPer100g } from '../../../../utils/food/portionNormalization';
-import { useUnits } from '../../../../hooks/useUnits';
-import { createFoodUnit } from '../../../../utils/units/unitFormatter';
+} from '../../../../utils/visuals/scroll.ts';
+import { usePickerAlignment } from '../../../../hooks/usePickerAlignment.ts';
+import { scaleMacrosFromPer100g } from '../../../../utils/food/portionNormalization.ts';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { createFoodUnit } from '../../../../utils/units/unitFormatter.ts';
 import type {
   PickerScrollHandler,
   ScrollTimer,

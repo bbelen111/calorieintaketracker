@@ -1,9 +1,8 @@
-import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { SessionHeartRatePanel } from './SessionHeartRatePanel';
-import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
+import { SessionHeartRatePanel } from './SessionHeartRatePanel.tsx';
+import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
 import type { DateKey } from '../../../types/primitives.ts';
 
 const INITIAL_STORE = useEnergyMapStore.getState();

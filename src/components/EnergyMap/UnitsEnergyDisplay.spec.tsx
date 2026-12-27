@@ -1,19 +1,18 @@
-import React from 'react';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { AddCustomFoodModal } from './modals/forms/AddCustomFoodModal';
-import { CalorieBreakdownModal } from './modals/info/CalorieBreakdownModal';
-import { RollingEnergyBalanceInfoModal } from './modals/info/RollingEnergyBalanceInfoModal';
-import { CaloriesPerHourGuideModal } from './modals/info/CaloriesPerHourGuideModal';
-import { AdaptiveThermogenesisInfoModal } from './modals/info/AdaptiveThermogenesisInfoModal';
-import { TrackerScreen } from './screens/TrackerScreen';
-import { useEnergyMapStore } from '../../store/useEnergyMapStore';
-import { getDefaultEnergyMapData } from '../../utils/data/storage';
-import { DEFAULT_UNIT_PREFERENCES } from '../../constants/units/units';
-import { calculateCalorieBreakdown } from '../../utils/calculations/calculations';
-import { getTodayDateKey } from '../../utils/data/dateKeys';
+import { AddCustomFoodModal } from './modals/forms/AddCustomFoodModal.tsx';
+import { CalorieBreakdownModal } from './modals/info/CalorieBreakdownModal.tsx';
+import { RollingEnergyBalanceInfoModal } from './modals/info/RollingEnergyBalanceInfoModal.tsx';
+import { CaloriesPerHourGuideModal } from './modals/info/CaloriesPerHourGuideModal.tsx';
+import { AdaptiveThermogenesisInfoModal } from './modals/info/AdaptiveThermogenesisInfoModal.tsx';
+import { TrackerScreen } from './screens/TrackerScreen.tsx';
+import { useEnergyMapStore } from '../../store/useEnergyMapStore.ts';
+import { getDefaultEnergyMapData } from '../../utils/data/storage.ts';
+import { DEFAULT_UNIT_PREFERENCES } from '../../constants/units/units.ts';
+import { calculateCalorieBreakdown } from '../../utils/calculations/calculations.ts';
+import { getTodayDateKey } from '../../utils/data/dateKeys.ts';
 import type { UnitPreferences } from '../../types/userData.ts';
 
 const KJ: UnitPreferences = { ...DEFAULT_UNIT_PREFERENCES, energy: 'kJ' };

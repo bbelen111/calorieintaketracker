@@ -1,12 +1,11 @@
-import React from 'react';
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { TabDrillContainer } from './TabDrillContainer';
-import { MOTION_MODES } from '../../../constants/appearance/motion';
+import { TabDrillContainer } from './TabDrillContainer.tsx';
+import { MOTION_MODES } from '../../../constants/appearance/motion.ts';
 import {
   resetMotionMode,
   setMotionMode,
-} from '../../../utils/visuals/motionPreference';
+} from '../../../utils/visuals/motionPreference.ts';
 
 afterEach(() => {
   vi.useRealTimers();

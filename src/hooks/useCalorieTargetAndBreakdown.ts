@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
-import { goals } from '../constants/goals/goals';
-import { isGoalKey } from '../constants/goals/goalDefinitions';
+import { goals } from '../constants/goals/goals.ts';
+import { isGoalKey } from '../constants/goals/goalDefinitions.ts';
 import { HealthConnectStatus } from '../constants/health/healthSources.ts';
 import {
   STEP_SOURCES,
@@ -8,16 +8,16 @@ import {
   normalizeCalorieTargetSelection,
   resolveClosestStepRange,
   resolveStepInputForDate,
-} from '../utils/calculations/steps';
+} from '../utils/calculations/steps.ts';
 import {
   DEFAULT_CUSTOM_TDEE_MODIFIER_PERCENT,
   clampCustomTdeeModifierPercent,
-} from '../utils/calculations/customTdeeModifier';
-import { resolveSnapshotBreakdownContexts } from '../utils/calculations/dailySnapshots';
-import { resolveDayCalorieTarget } from '../utils/calculations/dayLedgerPresentation';
-import { getTodayDateKey } from '../utils/data/dateKeys';
-import { normalizeDateKey } from '../utils/measurements/weight';
-import { getNutritionTotalsForDate } from '../utils/phases/phases';
+} from '../utils/calculations/customTdeeModifier.ts';
+import { resolveSnapshotBreakdownContexts } from '../utils/calculations/dailySnapshots.ts';
+import { resolveDayCalorieTarget } from '../utils/calculations/dayLedgerPresentation.ts';
+import { getTodayDateKey } from '../utils/data/dateKeys.ts';
+import { normalizeDateKey } from '../utils/measurements/weight.ts';
+import { getNutritionTotalsForDate } from '../utils/phases/phases.ts';
 import type { DateKey, DayType } from '../types/primitives.ts';
 import type {
   CardioTypeCatalog,

@@ -52,7 +52,6 @@ export const describeTimeHint = (epocEnabled: boolean): string =>
 export const EFFORT_TYPE_HINT =
   'Measured heart rate is more precise than an intensity level.';
 
-/** @param {{ kind: 'cardio'|'training', intensity: string, tier: string|null, epocEnabled: boolean }} params */
 export const describeIntensityHint = ({
   kind,
   intensity,
@@ -66,7 +65,6 @@ export const describeIntensityHint = ({
   return `${definitions[intensity] ?? definitions.moderate} ${describeEffect(tier, epocEnabled)}`;
 };
 
-/** @param {{ kind: 'cardio'|'training', hasHeartRate: boolean, tier: string|null, epocEnabled: boolean }} params */
 export const describeHeartRateHint = ({
   kind,
   hasHeartRate,

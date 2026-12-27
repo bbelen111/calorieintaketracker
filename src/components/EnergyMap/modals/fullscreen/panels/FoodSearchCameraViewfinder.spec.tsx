@@ -1,4 +1,3 @@
-import React from 'react';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -7,16 +6,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CAMERA_VIEWFINDER_HEIGHT,
   FoodSearchCameraViewfinder,
-} from './FoodSearchCameraViewfinder';
-import { captureMealPhoto } from '../../../../../services/cameraCapture';
+} from './FoodSearchCameraViewfinder.tsx';
+import { captureMealPhoto } from '../../../../../services/cameraCapture.ts';
 import {
   createFakeStream,
   installFakeCamera,
-} from '../../../../../tests/helpers/fakeCamera';
+} from '../../../../../tests/helpers/fakeCamera.ts';
 import type { Mock } from 'vitest';
-import type { FakeStream } from '../../../../../tests/helpers/fakeCamera';
+import type { FakeStream } from '../../../../../tests/helpers/fakeCamera.ts';
 
-vi.mock('../../../../../services/cameraCapture', async (importOriginal) => ({
+vi.mock('../../../../../services/cameraCapture.ts', async (importOriginal) => ({
   ...(await importOriginal()),
   captureMealPhoto: vi.fn(),
 }));

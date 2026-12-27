@@ -6,13 +6,13 @@ import {
   getGoalWeeklyTarget,
   getOldDataWarning,
   getOldDataWarningText,
-} from './trackerHelpers';
-import { calculateGoalAlignment } from '../calculations/goalAlignment';
+} from './trackerHelpers.tsx';
+import { calculateGoalAlignment } from '../calculations/goalAlignment.ts';
 import {
   GOAL_DEFINITIONS,
   GOAL_KEYS,
   kcalPerDayToKgPerWeek,
-} from '../../constants/goals/goalDefinitions';
+} from '../../constants/goals/goalDefinitions.ts';
 import type { GoalKey } from '../../types/phases.ts';
 import type { MetricTrend } from '../../types/measurements.ts';
 

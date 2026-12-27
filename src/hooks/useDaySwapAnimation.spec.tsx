@@ -1,4 +1,3 @@
-import React from 'react';
 import { act, render, screen } from '@testing-library/react';
 import type { Mock } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,11 +6,11 @@ import {
   DAY_SWAP_IN_MS,
   DAY_SWAP_OUT_MS,
   useDaySwapAnimation,
-} from './useDaySwapAnimation';
+} from './useDaySwapAnimation.ts';
 import {
   resetMotionMode,
   setMotionMode,
-} from '../utils/visuals/motionPreference';
+} from '../utils/visuals/motionPreference.ts';
 
 type FakeAnimation = { cancel: Mock; onfinish?: () => void };
 

@@ -1,9 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Copy, RefreshCw } from 'lucide-react';
-import { useEnergyMapStore } from '../../store/useEnergyMapStore';
-import { getTodayDateKey } from '../../utils/data/dateKeys';
-import { goals as GOAL_LABELS } from '../../constants/goals/goals';
-import { subscribeDevClock } from '../clock';
+import { useEnergyMapStore } from '../../store/useEnergyMapStore.ts';
+import { getTodayDateKey } from '../../utils/data/dateKeys.ts';
+import { goals as GOAL_LABELS } from '../../constants/goals/goals.ts';
+import { subscribeDevClock } from '../clock.ts';
 import {
   DevButton,
   DevCard,
@@ -14,7 +14,7 @@ import {
   DEV_INPUT_CLASS,
   copyTextToClipboard,
   useDevVersion,
-} from '../ui';
+} from '../ui.tsx';
 import type { DateKey } from '../../types/primitives.ts';
 import type { EnergyMapActions } from '../../types/store.ts';
 import type { DevFeedbackMessage } from '../ui.tsx';

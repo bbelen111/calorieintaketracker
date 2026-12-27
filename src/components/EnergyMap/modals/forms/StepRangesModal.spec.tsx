@@ -1,19 +1,18 @@
-import React from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { StepRangesModal } from './StepRangesModal';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
+import { StepRangesModal } from './StepRangesModal.tsx';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 import {
   resetMotionMode,
   setMotionMode,
-} from '../../../../utils/visuals/motionPreference';
+} from '../../../../utils/visuals/motionPreference.ts';
 import {
   DEFAULT_STEP_RANGES,
   STEP_RANGE_PRESETS,
   getStepDetails,
-} from '../../../../utils/calculations/steps';
+} from '../../../../utils/calculations/steps.ts';
 import type { UserData } from '../../../../types/userData.ts';
 
 const BASE_PROFILE = {

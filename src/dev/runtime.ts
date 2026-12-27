@@ -3,13 +3,13 @@
  * the network lab's fetch wrapper, counts store updates, and captures runtime
  * errors into the diagnostics ring buffer. Returns a cleanup function.
  */
-import { useEnergyMapStore } from '../store/useEnergyMapStore';
-import { installDevNetwork, uninstallDevNetwork } from './network';
+import { useEnergyMapStore } from '../store/useEnergyMapStore.ts';
+import { installDevNetwork, uninstallDevNetwork } from './network.ts';
 import {
   logDevEvent,
   recordDevError,
   recordDevStoreUpdate,
-} from './diagnostics';
+} from './diagnostics.ts';
 
 let activeCleanup: (() => void) | null = null;
 

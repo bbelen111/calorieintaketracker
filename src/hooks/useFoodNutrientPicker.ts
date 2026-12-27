@@ -4,10 +4,10 @@ import {
   formatPickerValueForState,
   isPickerValueUnchanged,
   normalizePickerValue,
-} from '../utils/food/nutrientPicker';
+} from '../utils/food/nutrientPicker.ts';
 import type { ModalControl } from '../types/ui.ts';
-import type { NumericPickerField } from '../utils/food/nutrientPicker';
-import type { NutrientFieldKey } from './useManualFoodEntry';
+import type { NumericPickerField } from '../utils/food/nutrientPicker.ts';
+import type { NutrientFieldKey } from './useManualFoodEntry.ts';
 
 interface FoodNutrientPickerOptions {
   modal: ModalControl;

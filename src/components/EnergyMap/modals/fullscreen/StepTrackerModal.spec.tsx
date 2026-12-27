@@ -1,9 +1,8 @@
-import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { StepTrackerModal } from './StepTrackerModal';
+import { StepTrackerModal } from './StepTrackerModal.tsx';
 import type { StepEntry } from '../../../../types/measurements.ts';
 
 /**

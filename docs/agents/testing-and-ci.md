@@ -35,4 +35,4 @@
 
 ## Invariants & Pitfalls
 
-- **Node ESM import hygiene:** For modules used in tests, keep the explicit, real file extension (`.ts` or `.js`) in relative imports to avoid `ERR_MODULE_NOT_FOUND`. Node strips types but never resolves `./x.js` to `x.ts`, so renaming a file means updating every import of it.
+- **Import extensions:** every relative import carries the file's real extension (`.ts` or `.tsx`). ESLint enforces it (`no-restricted-syntax`). Node strips types but never resolves an extensionless path, so a missing one breaks any module a logic test loads (`ERR_MODULE_NOT_FOUND`).

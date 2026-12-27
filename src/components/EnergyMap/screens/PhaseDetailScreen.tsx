@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useMemo } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import {
   Plus,
   TrendingUp,
@@ -9,18 +9,18 @@ import {
   Archive,
   Trash2,
 } from 'lucide-react';
-import { goals } from '../../../constants/goals/goals';
-import { useUnits } from '../../../hooks/useUnits';
+import { goals } from '../../../constants/goals/goals.ts';
+import { useUnits } from '../../../hooks/useUnits.ts';
 import {
   calculatePhaseMetrics,
   getNutritionTotalsForDate,
   getPhaseCalendarData,
   getPhaseDayNumber,
   getRecentDailyLogs,
-} from '../../../utils/phases/phases';
+} from '../../../utils/phases/phases.ts';
 import { shallow } from 'zustand/shallow';
-import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
-import { isHeartRateTrackingEnabled } from '../../../constants/health/heartRate';
+import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
+import { isHeartRateTrackingEnabled } from '../../../constants/health/heartRate.ts';
 import type { NutritionTotals } from '../../../utils/phases/phases.ts';
 import type { WeightEntry } from '../../../types/measurements.ts';
 import type { NutritionData } from '../../../types/food.ts';

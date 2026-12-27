@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
-import { useEnergyMapStore } from '../store/useEnergyMapStore';
-import { isCardHintKey } from '../constants/onboarding/cardHints';
+import { useEnergyMapStore } from '../store/useEnergyMapStore.ts';
+import { isCardHintKey } from '../constants/onboarding/cardHints.ts';
 
 /**
  * Per-card tap-hint state. Subscribes only to this key's boolean so flipping

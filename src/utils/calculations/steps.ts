@@ -213,8 +213,6 @@ export const estimateSessionStepsFromCardio = (
  * The steps a session took out of the daily total: the user's own count, then
  * the count recorded during the workout, then the cadence estimate. A known 0
  * is a real answer and deducts nothing.
- *
- * @returns {{ steps: number, source: 'manual' | 'recorded' | 'estimate' }}
  */
 export const resolveSessionSteps = (
   session: StepSession | null | undefined,
@@ -245,8 +243,6 @@ const SUSPICIOUS_STEP_SHARE = 0.3;
  * A recorded count the user should check: a walk or run with none or very few
  * steps usually means the phone or watch had not finished syncing. Null when
  * the count looks right, is not recorded, or does not decide the deduction.
- *
- * @returns {{ recordedSteps: number, estimatedSteps: number } | null}
  */
 export const getSuspiciousStepCount = (
   session: StepSession,
@@ -558,8 +554,6 @@ export const getStepCaloriesDetails = (
 /**
  * How long a number of steps takes to walk at the profile's pace, and what it
  * burns. Used for "steps to go" copy; never feeds a TDEE.
- *
- * @returns {{ minutes: number, calories: number, distanceKm: number }}
  */
 export const estimateWalkForSteps = (
   stepCount: unknown,
@@ -1193,9 +1187,7 @@ export const normalizeCalorieTargetSelection = (
  * entry wins), ignores non-positive/invalid entries and future dates, and omits
  * windows with no qualifying entries.
  *
- * @param {Array<{ date: string, steps: number }>} stepEntries
- * @param {string} [referenceDateKey] - Anchor date key (`YYYY-MM-DD`).
- * @returns {Array<{ windowKey: '7d'|'30d'|'12m', label: string, days: number, averageSteps: number, dayCount: number }>}
+ * @param referenceDateKey Anchor date key (`YYYY-MM-DD`).
  */
 export const calculateStepAverages = (
   stepEntries: Untrusted<StepEntry>[] | null | undefined,

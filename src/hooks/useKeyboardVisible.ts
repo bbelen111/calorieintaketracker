@@ -27,7 +27,7 @@ import { Keyboard } from '@capacitor/keyboard';
 import {
   KEYBOARD_INSET_CSS_VAR,
   resolveKeyboardState,
-} from '../utils/visuals/keyboardInset';
+} from '../utils/visuals/keyboardInset.ts';
 import type { PluginListenerHandle } from '@capacitor/core';
 
 interface KeyboardState {
@@ -172,9 +172,6 @@ const subscribe = (notify: () => void) => {
 
 const getSnapshot = () => state;
 
-/**
- * @returns {{ isKeyboardVisible: boolean, keyboardInset: number }}
- */
 export function useKeyboardVisible(): KeyboardState {
   return useSyncExternalStore(subscribe, getSnapshot);
 }

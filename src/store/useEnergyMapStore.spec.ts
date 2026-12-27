@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useEnergyMapStore } from './useEnergyMapStore';
-import { formatDateKeyLocal, getTodayDateKey } from '../utils/data/dateKeys';
-import { getNutritionTotalsForDate } from '../utils/phases/phases';
-import { clampCustomActivityMultiplier } from '../constants/activity/activityPresets';
+import { useEnergyMapStore } from './useEnergyMapStore.ts';
+import { formatDateKeyLocal, getTodayDateKey } from '../utils/data/dateKeys.ts';
+import { getNutritionTotalsForDate } from '../utils/phases/phases.ts';
+import { clampCustomActivityMultiplier } from '../constants/activity/activityPresets.ts';
 import type { BodyFatEntry, WeightEntry } from '../types/measurements.ts';
 import type { DateKey } from '../types/primitives.ts';
 import type { CalorieTargetSelection } from '../types/userData.ts';

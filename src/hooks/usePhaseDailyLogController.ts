@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
-import { getTodayDateKey } from '../utils/data/dateKeys';
-import { hasNutritionEntriesForDate } from '../utils/phases/phases';
+import { getTodayDateKey } from '../utils/data/dateKeys.ts';
+import { hasNutritionEntriesForDate } from '../utils/phases/phases.ts';
 import type { NutritionData } from '../types/food.ts';
 import type { BodyFatEntry, WeightEntry } from '../types/measurements.ts';
 import type { PhaseDailyLog } from '../types/phases.ts';

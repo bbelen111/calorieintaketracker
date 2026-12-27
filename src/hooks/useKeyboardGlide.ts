@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { prefersReducedMotion } from '../utils/visuals/motionPreference';
+import { prefersReducedMotion } from '../utils/visuals/motionPreference.ts';
 import type { RefObject } from 'react';
 
 /**
@@ -45,9 +45,8 @@ const readTranslateY = (element: Element): number => {
 };
 
 /**
- * @param {object} args
- * @param {boolean} args.enabled only the centred (non-fullscreen) layout glides
- * @param {{ current: HTMLElement | null }} args.contentRef the modal sheet
+ * @param args.enabled only the centred (non-fullscreen) layout glides
+ * @param args.contentRef the modal sheet
  */
 export const useKeyboardGlide = ({
   enabled,

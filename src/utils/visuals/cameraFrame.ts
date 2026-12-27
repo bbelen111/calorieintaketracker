@@ -17,8 +17,7 @@ const isPositive = (value: number) => Number.isFinite(value) && value > 0;
  * (centred; one axis is trimmed). Capturing exactly this region keeps the photo
  * what-you-see-is-what-you-get.
  *
- * @returns {{ x: number, y: number, width: number, height: number } | null}
- *   `null` while the source has no dimensions; the whole frame when the viewport
+ * @returns `null` while the source has no dimensions; the whole frame when the viewport
  *   has none (nothing to match).
  */
 export const computeCoverCrop = (

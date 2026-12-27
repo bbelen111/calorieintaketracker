@@ -3,22 +3,22 @@
  * every replacement goes through `importUserData` (persists first, normalizes,
  * device-bound fields preserved) after an automatic in-memory backup.
  */
-import { useEnergyMapStore } from '../store/useEnergyMapStore';
-import { getDefaultEnergyMapData } from '../utils/data/storage';
-import { getTodayDateKey } from '../utils/data/dateKeys';
-import { parseFullExportText } from '../utils/data/fullExport';
+import { useEnergyMapStore } from '../store/useEnergyMapStore.ts';
+import { getDefaultEnergyMapData } from '../utils/data/storage.ts';
+import { getTodayDateKey } from '../utils/data/dateKeys.ts';
+import { parseFullExportText } from '../utils/data/fullExport.ts';
 import {
   clearDevBackup,
   getDevBackup,
   restoreDevBackup,
   saveDevBackup,
-} from './devBackup';
-import { buildScenarioData, getDevScenario } from './scenarios';
+} from './devBackup.ts';
+import { buildScenarioData, getDevScenario } from './scenarios.ts';
 import {
   generateBulkAdditions,
   mergeDevAdditions,
   normalizeBulkOptions,
-} from './dataGenerator';
+} from './dataGenerator.ts';
 import type { StoredUserData } from '../utils/data/storage.ts';
 import type { SessionDetailsRecord } from '../types/sessions.ts';
 import type { EntityId } from '../types/primitives.ts';

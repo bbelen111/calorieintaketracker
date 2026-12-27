@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { FoodSearchRecentsPanel } from './FoodSearchRecentsPanel';
-import { useEnergyMapStore } from '../../../../../store/useEnergyMapStore';
-import { getTodayDateKey } from '../../../../../utils/data/dateKeys';
+import { FoodSearchRecentsPanel } from './FoodSearchRecentsPanel.tsx';
+import { useEnergyMapStore } from '../../../../../store/useEnergyMapStore.ts';
+import { getTodayDateKey } from '../../../../../utils/data/dateKeys.ts';
 import type { ComponentProps } from 'react';
 import type { NutritionData } from '../../../../../types/food.ts';
 

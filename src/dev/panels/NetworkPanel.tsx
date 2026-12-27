@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Wifi, WifiOff } from 'lucide-react';
 import {
   DEV_NETWORK_RULES,
@@ -9,7 +9,7 @@ import {
   setDevNetworkConfig,
   setDevNetworkRule,
   subscribeDevNetwork,
-} from '../network';
+} from '../network.ts';
 import {
   DevButton,
   DevCard,
@@ -19,7 +19,7 @@ import {
   DEV_INPUT_CLASS,
   useDevVersion,
   formatDevTimestamp,
-} from '../ui';
+} from '../ui.tsx';
 import type { DevFeedbackMessage } from '../ui.tsx';
 
 const shortenUrl = (url: unknown) => {

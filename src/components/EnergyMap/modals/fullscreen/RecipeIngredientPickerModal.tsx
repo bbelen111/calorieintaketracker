@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ChefHat,
@@ -11,31 +11,34 @@ import {
   X,
 } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
-import { ModalShell } from '../../common/ModalShell';
+import { ModalShell } from '../../common/ModalShell.tsx';
 import {
   FullscreenBackButton,
   FullscreenHeaderActionPill,
-} from '../../common/FullscreenHeaderButtons';
-import { SegmentedToggle } from '../../common/SegmentedToggle';
-import { FoodPortionModal } from '../pickers/FoodPortionModal';
-import { FoodSearchFilterControls } from './panels/FoodSearchFilterControls';
-import { FoodSearchMealPreviewPanel } from './panels/FoodSearchMealPreviewPanel';
-import { FoodSearchResultsPanel } from './panels/FoodSearchResultsPanel';
-import { SettingsReveal } from './SettingsReveal';
-import { useAnimatedModal } from '../../../../hooks/useAnimatedModal';
-import { useFoodBrowser } from '../../../../hooks/useFoodBrowser';
-import { useNetworkStatus } from '../../../../hooks/useNetworkStatus';
-import { useReducedMotionPreference } from '../../../../hooks/useMotionMode';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
-import { addToFoodCache, trimFoodCache } from '../../../../services/foodCache';
-import { getFilterActiveClass } from '../../../../utils/food/foodListing';
-import { formatFoodDisplayName } from '../../../../utils/food/foodPresentation';
-import { scaleMacrosFromPer100g } from '../../../../utils/food/portionNormalization';
-import { useUnits } from '../../../../hooks/useUnits';
+} from '../../common/FullscreenHeaderButtons.tsx';
+import { SegmentedToggle } from '../../common/SegmentedToggle.tsx';
+import { FoodPortionModal } from '../pickers/FoodPortionModal.tsx';
+import { FoodSearchFilterControls } from './panels/FoodSearchFilterControls.tsx';
+import { FoodSearchMealPreviewPanel } from './panels/FoodSearchMealPreviewPanel.tsx';
+import { FoodSearchResultsPanel } from './panels/FoodSearchResultsPanel.tsx';
+import { SettingsReveal } from './SettingsReveal.tsx';
+import { useAnimatedModal } from '../../../../hooks/useAnimatedModal.ts';
+import { useFoodBrowser } from '../../../../hooks/useFoodBrowser.ts';
+import { useNetworkStatus } from '../../../../hooks/useNetworkStatus.ts';
+import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
+import {
+  addToFoodCache,
+  trimFoodCache,
+} from '../../../../services/foodCache.ts';
+import { getFilterActiveClass } from '../../../../utils/food/foodListing.ts';
+import { formatFoodDisplayName } from '../../../../utils/food/foodPresentation.ts';
+import { scaleMacrosFromPer100g } from '../../../../utils/food/portionNormalization.ts';
+import { useUnits } from '../../../../hooks/useUnits.ts';
 import {
   favouriteToIngredientFood,
   isRecipeFood,
-} from '../../../../utils/food/recipe';
+} from '../../../../utils/food/recipe.ts';
 import type { Easing } from 'framer-motion';
 import type { ComponentProps } from 'react';
 import type {
@@ -46,7 +49,7 @@ import type {
 import type { Untrusted } from '../../../../types/primitives.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 import type { RelogFood } from '../../../../utils/food/loggedEntry.ts';
-import type { SegmentedOption } from '../../common/SegmentedToggle';
+import type { SegmentedOption } from '../../common/SegmentedToggle.tsx';
 
 type SearchMode = ReturnType<typeof useFoodBrowser>['searchMode'];
 type IngredientChoice = Parameters<
@@ -295,7 +298,7 @@ export const RecipeIngredientPickerModal = ({
     if (!matchingFood && ingredient.foodId) {
       try {
         const { getFoodById } =
-          await import('../../../../services/foodCatalog');
+          await import('../../../../services/foodCatalog.ts');
         matchingFood = await getFoodById(ingredient.foodId);
       } catch {
         matchingFood = null;

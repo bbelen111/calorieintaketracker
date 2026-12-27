@@ -84,8 +84,8 @@ const averageIntoBuckets = (
 };
 
 /**
- * @param {Array<{ startMs, endMs }>} segments from `getActiveSegments`
- * @param {Record<string, Array<[number, number]> | undefined>} series raw
+ * @param segments from `getActiveSegments`
+ * @param series raw
  *   `[timeMs, value]` samples per telemetry channel
  */
 export const buildTelemetry = (

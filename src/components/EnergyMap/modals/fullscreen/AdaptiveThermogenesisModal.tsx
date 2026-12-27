@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -13,29 +13,29 @@ import {
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
-import { assessAdaptiveThermogenesisPhysiology } from '../../../../utils/calculations/heartRate';
-import { formatSignedBpm } from '../../../../utils/formatting/heartRate';
-import { isHeartRateTrackingEnabled } from '../../../../constants/health/heartRate';
+import { assessAdaptiveThermogenesisPhysiology } from '../../../../utils/calculations/heartRate.ts';
+import { formatSignedBpm } from '../../../../utils/formatting/heartRate.ts';
+import { isHeartRateTrackingEnabled } from '../../../../constants/health/heartRate.ts';
 import { shallow } from 'zustand/shallow';
-import { ModalShell } from '../../common/ModalShell';
+import { ModalShell } from '../../common/ModalShell.tsx';
 import {
   FullscreenBackButton,
   FullscreenHeaderActionButton,
   FullscreenHeaderActionDivider,
   FullscreenHeaderActionPill,
-} from '../../common/FullscreenHeaderButtons';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
-import { useUnits } from '../../../../hooks/useUnits';
-import { getTodayDateKey } from '../../../../utils/data/dateKeys';
+} from '../../common/FullscreenHeaderButtons.tsx';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { getTodayDateKey } from '../../../../utils/data/dateKeys.ts';
 import {
   computeAdaptiveThermogenesis,
   resolveAdaptiveThermogenesisMode,
   CRUDE_CUT_STAGES,
   CRUDE_SURPLUS_STAGES,
-} from '../../../../utils/calculations/adaptiveThermogenesis';
+} from '../../../../utils/calculations/adaptiveThermogenesis.ts';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { assessAdaptiveThermogenesisPhysiology as AssessPhysiology } from '../../../../utils/calculations/heartRate';
+import type { assessAdaptiveThermogenesisPhysiology as AssessPhysiology } from '../../../../utils/calculations/heartRate.ts';
 import type { AdaptiveThermogenesisMode } from '../../../../types/snapshots.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 import type { UnitFormatter } from '../../../../utils/units/unitFormatter.ts';

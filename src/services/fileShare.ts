@@ -128,9 +128,6 @@ const deliverOnNative = async ({
  * Never throws: a failed export is reported in the resolved value so a caller
  * cannot miss it, and the console warning carries the detail. `mimeType` is used
  * on the web only — the native share sheet infers the type from the extension.
- *
- * @returns {Promise<{success: boolean, method: 'download'|'share'|'none',
- *   fileName: string, uri?: string, canceled?: boolean, error?: string}>}
  */
 export const saveTextFile = async ({
   fileName,

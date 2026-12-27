@@ -73,7 +73,7 @@ export const keepDetailsOfSessions = (
  * Builds the full-export document. Detail records of deleted sessions are left
  * out.
  *
- * @returns {object | null} `null` when there is nothing to export.
+ * @returns `null` when there is nothing to export.
  */
 export const buildFullExportPayload = (
   userData: UserDataInput,
@@ -145,8 +145,6 @@ const failure = (error: string): FullExportResult => ({ ok: false, error });
  * Reads and validates an export file's text. Never throws.
  *
  * `sessionDetails` is empty for a version 1 file, which predates them.
- *
- * @returns {{ ok: true, data: object, sessionDetails: object[], summary: object } | { ok: false, error: string }}
  */
 export const parseFullExportText = (text: string): FullExportResult => {
   let parsed: unknown;

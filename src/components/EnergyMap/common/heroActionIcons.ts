@@ -11,7 +11,7 @@ import {
   Scale,
   Percent,
 } from 'lucide-react';
-import { HERO_ACTION_METRICS } from '../../../constants/appearance/heroAction';
+import { HERO_ACTION_METRICS } from '../../../constants/appearance/heroAction.ts';
 import type { LucideIcon } from 'lucide-react';
 
 // Presentation only: the metric list and copy live in

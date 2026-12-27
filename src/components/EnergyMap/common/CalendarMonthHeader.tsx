@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useReducedMotionPreference } from '../../../hooks/useMotionMode';
+import { useReducedMotionPreference } from '../../../hooks/useMotionMode.ts';
 import type { MouseEvent, PointerEvent, TouchEvent, WheelEvent } from 'react';
 import type { Easing } from 'framer-motion';
 

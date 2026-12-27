@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   CircleAlert,
@@ -13,25 +13,25 @@ import {
   EMPTY_STATE_ACTION_CLASS,
   MODAL_LIST_MIN_HEIGHT_CLASS,
   ModalEmptyState,
-} from '../../common/ModalEmptyState';
-import { ModalShell } from '../../common/ModalShell';
-import { SmoothHeight } from '../../common/SmoothHeight';
-import { WorkoutImportReview } from '../../common/WorkoutImportReview';
-import { readWorkoutsForDate } from '../../../../services/heartRateHealth';
-import { formatWorkoutTypeLabel } from '../../../../constants/health/workoutTypeMap';
-import { isStrengthWorkout } from '../../../../utils/sessions/workoutImport';
+} from '../../common/ModalEmptyState.tsx';
+import { ModalShell } from '../../common/ModalShell.tsx';
+import { SmoothHeight } from '../../common/SmoothHeight.tsx';
+import { WorkoutImportReview } from '../../common/WorkoutImportReview.tsx';
+import { readWorkoutsForDate } from '../../../../services/heartRateHealth.ts';
+import { formatWorkoutTypeLabel } from '../../../../constants/health/workoutTypeMap.ts';
+import { isStrengthWorkout } from '../../../../utils/sessions/workoutImport.ts';
 import {
   HealthConnectStatus,
   getHealthSourceName,
-} from '../../../../constants/health/healthSources';
-import { isHeartRateTrackingEnabled } from '../../../../constants/health/heartRate';
+} from '../../../../constants/health/healthSources.ts';
+import { isHeartRateTrackingEnabled } from '../../../../constants/health/heartRate.ts';
 import {
   connectHeartRateSync,
   useHeartRateSyncState,
-} from '../../../../services/heartRateSync';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
-import { formatDateLabel } from '../../../../utils/measurements/weight';
-import { useUnits } from '../../../../hooks/useUnits';
+} from '../../../../services/heartRateSync.ts';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
+import { formatDateLabel } from '../../../../utils/measurements/weight.ts';
+import { useUnits } from '../../../../hooks/useUnits.ts';
 import type { LucideIcon } from 'lucide-react';
 import type { HeartRateSyncState } from '../../../../services/heartRateSync.ts';
 import type { DateKey } from '../../../../types/primitives.ts';

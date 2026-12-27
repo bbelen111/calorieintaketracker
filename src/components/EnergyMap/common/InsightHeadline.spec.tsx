@@ -1,8 +1,7 @@
-import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { InsightHeadline, InsightStatus } from './InsightHeadline';
+import { InsightHeadline, InsightStatus } from './InsightHeadline.tsx';
 
 /**
  * The Insights card header's right-hand side is ONE pair of components, so the

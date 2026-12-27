@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   alignScrollContainerToValue,
   createPickerScrollHandler,
-} from '../../../utils/visuals/scroll';
+} from '../../../utils/visuals/scroll.ts';
 import type { RefObject, UIEvent } from 'react';
 import type { WheelConfig } from '../../../utils/units/wheelConfigs.ts';
 import type { ScrollTimer } from '../../../utils/visuals/scroll.ts';

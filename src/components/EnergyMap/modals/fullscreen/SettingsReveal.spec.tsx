@@ -1,12 +1,11 @@
-import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { SettingsReveal } from './SettingsReveal';
+import { SettingsReveal } from './SettingsReveal.tsx';
 import {
   resetMotionMode,
   setMotionMode,
-} from '../../../../utils/visuals/motionPreference';
+} from '../../../../utils/visuals/motionPreference.ts';
 
 describe('SettingsReveal', () => {
   afterEach(() => {

@@ -1,10 +1,9 @@
-import React from 'react';
 import { Info, X } from 'lucide-react';
 import {
   MAX_CUSTOM_TDEE_MODIFIER_PERCENT,
   MIN_CUSTOM_TDEE_MODIFIER_PERCENT,
-} from '../../../../utils/calculations/customTdeeModifier';
-import { ModalShell } from '../../common/ModalShell';
+} from '../../../../utils/calculations/customTdeeModifier.ts';
+import { ModalShell } from '../../common/ModalShell.tsx';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 
 export const CustomTdeeModifierInfoModal = ({

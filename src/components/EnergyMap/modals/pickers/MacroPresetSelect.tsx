@@ -1,4 +1,4 @@
-import React, {
+import {
   useCallback,
   useEffect,
   useId,
@@ -13,7 +13,7 @@ import {
   SlidersHorizontal,
   Sparkles,
 } from 'lucide-react';
-import { useReducedMotionPreference } from '../../../../hooks/useMotionMode';
+import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
 import type { MacroPreset } from '../../../../utils/calculations/macroRecommendations.ts';
 
 interface MacroPresetSelectProps {

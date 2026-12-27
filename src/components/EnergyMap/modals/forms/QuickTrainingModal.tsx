@@ -4,44 +4,47 @@ import {
   formatTimeOfDay12Hour,
   formatDurationLabel,
   normalizeTimeOfDay,
-} from '../../../../utils/formatting/time';
+} from '../../../../utils/formatting/time.ts';
 import {
   resolveTrainingMassFactor,
   resolveTrainingPricing,
-} from '../../../../utils/calculations/calculations';
-import { describeTrainingTier } from '../../../../utils/formatting/burnTier';
-import { formatTrainingRate } from '../../../../utils/formatting/trainingRate';
-import { resolveTrainingSessionEpoc } from '../../../../utils/calculations/epoc';
+} from '../../../../utils/calculations/calculations.ts';
+import { describeTrainingTier } from '../../../../utils/formatting/burnTier.ts';
+import { formatTrainingRate } from '../../../../utils/formatting/trainingRate.ts';
+import { resolveTrainingSessionEpoc } from '../../../../utils/calculations/epoc.ts';
 import { shallow } from 'zustand/shallow';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
-import { useAnimatedModal } from '../../../../hooks/useAnimatedModal';
-import { TrainingTypeListModal } from '../lists/TrainingTypeListModal';
-import { TrainingTypeEditorModal } from './TrainingTypeEditorModal';
-import { getDefaultEnergyMapData } from '../../../../utils/data/storage';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
+import { useAnimatedModal } from '../../../../hooks/useAnimatedModal.ts';
+import { TrainingTypeListModal } from '../lists/TrainingTypeListModal.tsx';
+import { TrainingTypeEditorModal } from './TrainingTypeEditorModal.tsx';
+import { getDefaultEnergyMapData } from '../../../../utils/data/storage.ts';
 import {
   isHeartRateTrackingEnabled,
   normalizeSessionHeartRate,
-} from '../../../../constants/health/heartRate';
-import { useShowHeartRateEffort } from '../../../../hooks/useShowHeartRateEffort';
-import { getTodayDateKey } from '../../../../utils/data/dateKeys';
-import { formatDateLabel } from '../../../../utils/measurements/weight';
-import { ImportWorkoutButton } from '../../common/ImportWorkoutButton';
-import { SessionDetailsSection } from '../../common/SessionDetailsSection';
-import { BodyRegionChips, RpeField } from '../../common/TrainingEffortFields';
-import { SessionEffortSection } from '../../common/SessionEffortSection';
+} from '../../../../constants/health/heartRate.ts';
+import { useShowHeartRateEffort } from '../../../../hooks/useShowHeartRateEffort.ts';
+import { getTodayDateKey } from '../../../../utils/data/dateKeys.ts';
+import { formatDateLabel } from '../../../../utils/measurements/weight.ts';
+import { ImportWorkoutButton } from '../../common/ImportWorkoutButton.tsx';
+import { SessionDetailsSection } from '../../common/SessionDetailsSection.tsx';
+import {
+  BodyRegionChips,
+  RpeField,
+} from '../../common/TrainingEffortFields.tsx';
+import { SessionEffortSection } from '../../common/SessionEffortSection.tsx';
 import {
   describeHeartRateHint,
   describeIntensityHint,
   describeTimeHint,
-} from '../../../../utils/formatting/sessionHints';
+} from '../../../../utils/formatting/sessionHints.ts';
 import {
   SessionFieldHint,
   SessionFormSection,
   SessionFormShell,
   SessionPickerField,
-} from '../../common/SessionFormShell';
-import { useUnits } from '../../../../hooks/useUnits';
-import { getSessionActiveHours } from '../../../../utils/sessions/sessionTiming';
+} from '../../common/SessionFormShell.tsx';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { getSessionActiveHours } from '../../../../utils/sessions/sessionTiming.ts';
 import type { DateKey, Gender } from '../../../../types/primitives.ts';
 import type {
   TrainingSession,

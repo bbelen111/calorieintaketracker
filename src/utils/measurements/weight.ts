@@ -358,11 +358,10 @@ export const getTotalWeightChange = (entries: unknown): number => {
  * Returns `null` whenever an honest comparison is impossible: no earlier
  * sample, `dateKey` absent from the list, or a non-finite value on either side.
  *
- * @param {Array<{ date: string }>} sortedEntries - Entries sorted ascending by date key
- * @param {string} dateKey - `YYYY-MM-DD` of the selected sample
- * @param {string} valueField - Numeric field to compare ('weight' | 'bodyFat')
- * @param {number} [precision=1] - Decimals kept on the delta
- * @returns {{ currentValue: number, previousValue: number, previousDate: string, delta: number, spanDays: number }|null}
+ * @param sortedEntries Entries sorted ascending by date key
+ * @param dateKey `YYYY-MM-DD` of the selected sample
+ * @param valueField Numeric field to compare ('weight' | 'bodyFat')
+ * @param precision Decimals kept on the delta
  */
 export const getPreviousEntryDelta = <Field extends string>(
   sortedEntries: readonly DatedEntry<Field>[] | null | undefined,
@@ -411,12 +410,12 @@ export const getPreviousEntryDelta = <Field extends string>(
  * single sample the flat-hold makes the average identical to the value, so the
  * deviation would be a vacuous `0.0`.
  *
- * @param {Array<{ date: string }>} sortedEntries - Entries sorted ascending by date key
- * @param {string} dateKey - `YYYY-MM-DD` sample to compare (window end)
- * @param {number} n - Window size in days
- * @param {string} valueField - Numeric field ('weight' | 'bodyFat')
- * @param {number} [precision=1] - Decimals kept on the average and deviation
- * @returns {number|null} Signed deviation in the field's unit, or null
+ * @param sortedEntries Entries sorted ascending by date key
+ * @param dateKey `YYYY-MM-DD` sample to compare (window end)
+ * @param n Window size in days
+ * @param valueField Numeric field ('weight' | 'bodyFat')
+ * @param precision Decimals kept on the average and deviation
+ * @returns Signed deviation in the field's unit, or null
  */
 export const getWindowAverageDeviation = <Field extends string>(
   sortedEntries: readonly DatedEntry<Field>[] | null | undefined,
@@ -476,9 +475,9 @@ export const getWindowAverageDeviation = <Field extends string>(
  * row of delta chips aligns. Returns `''` for non-finite input so callers can
  * render nothing rather than a fake zero.
  *
- * @param {number} value - Signed delta
- * @param {string} [unit=''] - Unit label, appended after `separator`
- * @param {string} [separator=' '] - Separator before the unit ('' for `%`)
+ * @param value Signed delta
+ * @param unit Unit label, appended after `separator`
+ * @param separator Separator before the unit ('' for `%`)
  */
 export const formatSignedDelta = (
   value: unknown,
@@ -500,11 +499,11 @@ export const formatSignedDelta = (
  * today (or an explicit `endDateKey`). Uses a trapezoidal (time-weighted)
  * integral across the exact N-day window: values are linearly interpolated
  * between weigh-ins and held flat at the window edges.
- * @param {Array} entries - Weight entries (sorted internally)
- * @param {number} n - Number of calendar days in the window
- * @param {string|null} [endDateKey=null] - Optional `YYYY-MM-DD` window end; defaults to today
- * @param {number} [precision=1] - Decimals kept on the average
- * @returns {number|null} Trapezoidal window average, or null when the window holds no data
+ * @param entries Weight entries (sorted internally)
+ * @param n Number of calendar days in the window
+ * @param endDateKey Optional `YYYY-MM-DD` window end; defaults to today
+ * @param precision Decimals kept on the average
+ * @returns Trapezoidal window average, or null when the window holds no data
  */
 export const calculateNDayWeightAverage = (
   entries: unknown,
@@ -529,12 +528,11 @@ export const calculateNDayWeightAverage = (
  * Trapezoidal time-weighted average of `{date, [valueField]}` samples across
  * an exact n-day UTC window ending at `anchorKey`. Returns null when no
  * sample falls inside the window.
- * @param {Array<{ date: string }>} sortedEntries - Entries sorted ascending by date key
- * @param {number} n - Window size in days
- * @param {string} anchorKey - `YYYY-MM-DD` window end
- * @param {string} valueField - Numeric field to average ('weight' | 'bodyFat')
- * @param {number} [precision=1] - Decimals kept on the average
- * @returns {number|null}
+ * @param sortedEntries Entries sorted ascending by date key
+ * @param n Window size in days
+ * @param anchorKey `YYYY-MM-DD` window end
+ * @param valueField Numeric field to average ('weight' | 'bodyFat')
+ * @param precision Decimals kept on the average
  */
 export const calculateTrapezoidalWindowAverage = <Field extends string>(
   sortedEntries: readonly DatedEntry<Field>[],
@@ -591,8 +589,7 @@ export const calculateTrapezoidalWindowAverage = <Field extends string>(
 
 /**
  * Group weight entries by calendar month and compute monthly averages.
- * @param {Array} entries - Sorted weight entries
- * @returns {Array<{ key: string, label: string, year: number, month: number, avg: number, entries: Array }>}
+ * @param entries Sorted weight entries
  */
 export const groupWeightEntriesByMonth = (
   entries: unknown,

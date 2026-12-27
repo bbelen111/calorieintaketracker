@@ -1,11 +1,10 @@
-import React from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Trash2 } from 'lucide-react';
-import { useToastState } from '../../../services/toast';
-import { useMotionMode } from '../../../hooks/useMotionMode';
-import { useKeyboardVisible } from '../../../hooks/useKeyboardVisible';
-import { SCREEN_TABS_BOTTOM_CLEARANCE_PX } from './ScreenTabs';
+import { useToastState } from '../../../services/toast.ts';
+import { useMotionMode } from '../../../hooks/useMotionMode.ts';
+import { useKeyboardVisible } from '../../../hooks/useKeyboardVisible.ts';
+import { SCREEN_TABS_BOTTOM_CLEARANCE_PX } from './ScreenTabs.tsx';
 import type { MotionProps } from 'framer-motion';
 
 const KEYBOARD_BOTTOM_TRANSITION =

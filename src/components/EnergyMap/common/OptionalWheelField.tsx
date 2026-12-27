@@ -1,8 +1,7 @@
-import React from 'react';
-import { SessionPickerField } from './SessionFormShell';
-import { DualWheelModal } from '../modals/pickers/DualWheelModal';
-import { useAnimatedModal } from '../../../hooks/useAnimatedModal';
-import { roundTo } from '../../../utils/units/unitFormatter';
+import { SessionPickerField } from './SessionFormShell.tsx';
+import { DualWheelModal } from '../modals/pickers/DualWheelModal.tsx';
+import { useAnimatedModal } from '../../../hooks/useAnimatedModal.ts';
+import { roundTo } from '../../../utils/units/unitFormatter.ts';
 import type { WheelConfig } from '../../../utils/units/wheelConfigs.ts';
 
 interface OptionalWheelFieldProps {

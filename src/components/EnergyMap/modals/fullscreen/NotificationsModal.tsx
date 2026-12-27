@@ -1,10 +1,4 @@
-import React, {
-  forwardRef,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
+import { forwardRef, useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Bell,
@@ -16,16 +10,16 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { ModalShell } from '../../common/ModalShell';
+import { ModalShell } from '../../common/ModalShell.tsx';
 import {
   FullscreenBackButton,
   FullscreenHeaderActionButton,
   FullscreenHeaderActionDivider,
   FullscreenHeaderActionPill,
-} from '../../common/FullscreenHeaderButtons';
-import { SegmentedToggle } from '../../common/SegmentedToggle';
-import { SmoothHeight } from '../../common/SmoothHeight';
-import { normalizeNotificationSettings } from '../../../../constants/notifications/notificationConfig';
+} from '../../common/FullscreenHeaderButtons.tsx';
+import { SegmentedToggle } from '../../common/SegmentedToggle.tsx';
+import { SmoothHeight } from '../../common/SmoothHeight.tsx';
+import { normalizeNotificationSettings } from '../../../../constants/notifications/notificationConfig.ts';
 import {
   clearAllInAppNotifications,
   dismissInAppNotification,
@@ -33,11 +27,11 @@ import {
   markInAppNotificationRead,
   reconcileNotifications,
   useNotificationState,
-} from '../../../../services/notifications';
-import { getNotificationPresentation } from '../../../../utils/notifications/notificationPresentation';
-import { formatRelativeTime } from '../../../../utils/formatting/relativeTime';
-import { toLocalDateKey } from '../../../../utils/notifications/notificationPlanner';
-import { useMotionMode } from '../../../../hooks/useMotionMode';
+} from '../../../../services/notifications.ts';
+import { getNotificationPresentation } from '../../../../utils/notifications/notificationPresentation.ts';
+import { formatRelativeTime } from '../../../../utils/formatting/relativeTime.ts';
+import { toLocalDateKey } from '../../../../utils/notifications/notificationPlanner.ts';
+import { useMotionMode } from '../../../../hooks/useMotionMode.ts';
 import type {
   MotionProps,
   TargetAndTransition,

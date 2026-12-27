@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 interface HeroProgressOutlineProps {
   progress: number | null | undefined;
@@ -45,14 +45,13 @@ const computeConcentricRadius = (
 };
 
 /**
- * @param {object} props
- * @param {number|null} props.progress 0-100; `null`/invalid draws nothing (the
+ * @param props.progress 0-100; `null`/invalid draws nothing (the
  *   metric has no goal), 0 draws the empty track
- * @param {number} props.radius fallback corner radius of the rim (px)
- * @param {string} [props.colorVar] theme variable the rim is drawn in. Defaults
+ * @param props.radius fallback corner radius of the rim (px)
+ * @param props.colorVar theme variable the rim is drawn in. Defaults
  *   to `--accent-blue` for neutral surfaces; solid `bg-primary` hosts pass
  *   `--accent-blue-light` so the rim contrasts cleanly with the primary fill
- * @param {number} [props.strokeWidth] rim thickness (px); thinner on small hosts
+ * @param props.strokeWidth rim thickness (px); thinner on small hosts
  */
 export const HeroProgressOutline = ({
   progress,

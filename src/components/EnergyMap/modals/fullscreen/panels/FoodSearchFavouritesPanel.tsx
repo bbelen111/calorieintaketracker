@@ -1,16 +1,15 @@
-import React from 'react';
 import { Heart, Edit3, Trash2 } from 'lucide-react';
-import { FoodTagBadges } from '../../../common/FoodTagBadges';
-import { formatOne } from '../../../../../utils/formatting/format';
-import { useUnits } from '../../../../../hooks/useUnits';
+import { FoodTagBadges } from '../../../common/FoodTagBadges.tsx';
+import { formatOne } from '../../../../../utils/formatting/format.ts';
+import { useUnits } from '../../../../../hooks/useUnits.ts';
 import {
   formatFavouritePortion,
   formatFoodDisplayName,
-} from '../../../../../utils/food/foodPresentation';
+} from '../../../../../utils/food/foodPresentation.ts';
 import {
   FOOD_SOURCE_TYPES,
   resolveFoodSourceType,
-} from '../../../../../utils/food/foodTags';
+} from '../../../../../utils/food/foodTags.ts';
 import type { KeyboardEvent, MouseEvent } from 'react';
 import type { FoodFavourite, MacroValues } from '../../../../../types/food.ts';
 import type { EntityId } from '../../../../../types/primitives.ts';

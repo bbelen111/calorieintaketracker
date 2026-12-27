@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FOOD_CATEGORIES } from '../constants/food/foodDatabase';
-import { searchFoodsLocal, searchFoodsOnline } from '../services/foodSearch';
+import { FOOD_CATEGORIES } from '../constants/food/foodDatabase.ts';
+import { searchFoodsLocal, searchFoodsOnline } from '../services/foodSearch.ts';
 import {
   ONLINE_FOOD_CATEGORIES,
   appendUniqueFoodsById,
@@ -11,10 +11,10 @@ import {
   buildOnlineServingOptions,
   getSortLabel,
   mergeFoodsById,
-} from '../utils/food/foodListing';
-import { useUnits } from './useUnits';
-import type { FoodItem, OnlineFood } from '../types/food';
-import type { FoodSortKey, FoodSortOrder } from '../utils/food/foodListing';
+} from '../utils/food/foodListing.ts';
+import { useUnits } from './useUnits.ts';
+import type { FoodItem, OnlineFood } from '../types/food.ts';
+import type { FoodSortKey, FoodSortOrder } from '../utils/food/foodListing.ts';
 
 type SearchMode = 'local' | 'online';
 
@@ -244,7 +244,7 @@ export const useFoodBrowser = ({
     }
 
     let cancelled = false;
-    import('../services/foodCatalog')
+    import('../services/foodCatalog.ts')
       .then(({ getDistinctSubcategories }) =>
         getDistinctSubcategories(selectedCategory)
       )

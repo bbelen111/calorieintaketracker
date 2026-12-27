@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   act,
   fireEvent,
@@ -10,8 +9,8 @@ import {
 import { MotionGlobalConfig } from 'framer-motion';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TrackerQuickDatePopover } from './TrackerQuickDatePopover';
-import { closeTopmostStackedModal } from '../../../utils/visuals/modalStack';
+import { TrackerQuickDatePopover } from './TrackerQuickDatePopover.tsx';
+import { closeTopmostStackedModal } from '../../../utils/visuals/modalStack.ts';
 import type { DateKey } from '../../../types/primitives.ts';
 
 const TODAY_KEY = '2026-12-12' as DateKey;

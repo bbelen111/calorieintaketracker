@@ -1,10 +1,10 @@
-import React, { useMemo } from 'react';
-import { useContentRefresh } from '../../../../hooks/useContentRefresh';
-import { useReducedMotionPreference } from '../../../../hooks/useMotionMode';
+import { useMemo } from 'react';
+import { useContentRefresh } from '../../../../hooks/useContentRefresh.ts';
+import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
 import {
   countItemsByMonthForYear,
   groupDatedItemsByMonth,
-} from '../../../../utils/visuals/calendarList';
+} from '../../../../utils/visuals/calendarList.ts';
 import type { Key, ReactNode } from 'react';
 import type { DatedItem } from '../../../../utils/visuals/calendarList.ts';
 

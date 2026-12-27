@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   BODY_REGIONS,
   RPE_MAX,
@@ -6,10 +5,10 @@ import {
   RPE_STEP,
   getRpeIntensity,
   normalizeRpe,
-} from '../../../constants/activity/trainingEffort';
-import { useAnimatedModal } from '../../../hooks/useAnimatedModal';
-import { SessionPickerField } from './SessionFormShell';
-import { NumericValuePickerModal } from '../modals/pickers/NumericValuePickerModal';
+} from '../../../constants/activity/trainingEffort.ts';
+import { useAnimatedModal } from '../../../hooks/useAnimatedModal.ts';
+import { SessionPickerField } from './SessionFormShell.tsx';
+import { NumericValuePickerModal } from '../modals/pickers/NumericValuePickerModal.tsx';
 import type { BodyRegionId, SessionDraft } from '../../../types/sessions.ts';
 
 interface RpeFieldProps {

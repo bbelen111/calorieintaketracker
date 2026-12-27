@@ -1,12 +1,11 @@
-import React from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { AdaptiveThermogenesisModal } from './AdaptiveThermogenesisModal';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
-import { getTodayDateKey } from '../../../../utils/data/dateKeys';
-import type { EnergyMapState } from '../../../../store/useEnergyMapStore';
+import { AdaptiveThermogenesisModal } from './AdaptiveThermogenesisModal.tsx';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
+import { getTodayDateKey } from '../../../../utils/data/dateKeys.ts';
+import type { EnergyMapState } from '../../../../store/useEnergyMapStore.ts';
 import type { WeightEntry } from '../../../../types/measurements.ts';
 import type { DateKey } from '../../../../types/primitives.ts';
 import type { DailySnapshots } from '../../../../types/snapshots.ts';

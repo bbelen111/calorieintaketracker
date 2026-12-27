@@ -12,8 +12,6 @@ import type { NotificationSettings } from '../../types/userData.ts';
 
 export type NotificationChannelId =
   (typeof NOTIFICATION_CHANNEL_IDS)[keyof typeof NOTIFICATION_CHANNEL_IDS];
-export type NotificationKind =
-  (typeof IN_APP_NOTIFICATION_KINDS)[keyof typeof IN_APP_NOTIFICATION_KINDS];
 export type NotificationRoute =
   (typeof NOTIFICATION_ROUTES)[keyof typeof NOTIFICATION_ROUTES];
 export type DailyNeatDaysMode = 'daily' | 'weekends';

@@ -10,7 +10,7 @@ export interface PricedBy {
  */
 const NOT_ENOUGH_DATA = 'Not enough data to estimate';
 
-/** @param {{ tier: string|null, inputs: object }} pricing resolveCardioPricing */
+/** @param pricing resolveCardioPricing */
 export const describeCardioTier = ({ tier, inputs }: PricedBy): string => {
   switch (tier) {
     case 'power':
@@ -28,7 +28,7 @@ export const describeCardioTier = ({ tier, inputs }: PricedBy): string => {
   }
 };
 
-/** @param {{ tier: string|null, inputs: object }} pricing resolveTrainingPricing */
+/** @param pricing resolveTrainingPricing */
 export const describeTrainingTier = ({ tier, inputs }: PricedBy): string => {
   switch (tier) {
     case 'heartRate':

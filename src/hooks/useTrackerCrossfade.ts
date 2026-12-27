@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AnimatedModal } from './useAnimatedModal';
+import type { AnimatedModal } from './useAnimatedModal.ts';
 
 type Tracker = 'weight' | 'bodyFat';
 type TrackerModal = Pick<

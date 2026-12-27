@@ -1,7 +1,6 @@
-import React from 'react';
 import { AlertCircle, AlertTriangle, ChevronRight, Plus } from 'lucide-react';
-import { HERO_ACTION_TONES } from '../../../utils/calculations/heroActionMetrics';
-import { HeroProgressOutline } from './HeroProgressOutline';
+import { HERO_ACTION_TONES } from '../../../utils/calculations/heroActionMetrics.ts';
+import { HeroProgressOutline } from './HeroProgressOutline.tsx';
 import type {
   HeroActionModel,
   HeroActionTone,

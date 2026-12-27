@@ -2,8 +2,8 @@ import { useSyncExternalStore } from 'react';
 import {
   getMotionMode,
   subscribeMotionMode,
-} from '../utils/visuals/motionPreference';
-import type { MotionMode } from '../constants/appearance/motion';
+} from '../utils/visuals/motionPreference.ts';
+import type { MotionMode } from '../constants/appearance/motion.ts';
 
 // Server snapshot (there is no SSR here, but the API requires one): animate.
 const getServerMotionMode = (): MotionMode => 'full';

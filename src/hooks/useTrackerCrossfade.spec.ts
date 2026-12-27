@@ -1,11 +1,11 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useAnimatedModal } from './useAnimatedModal';
+import { useAnimatedModal } from './useAnimatedModal.ts';
 import {
   TRACKER_CROSSFADE_MS,
   useTrackerCrossfade,
-} from './useTrackerCrossfade';
+} from './useTrackerCrossfade.ts';
 import type { Overrides } from '../tests/types.ts';
 
 type Options = Parameters<typeof useTrackerCrossfade>[0];

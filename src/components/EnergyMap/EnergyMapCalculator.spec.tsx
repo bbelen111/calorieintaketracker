@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   act,
   configure,
@@ -11,9 +10,12 @@ import userEvent from '@testing-library/user-event';
 import type { UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { EnergyMapCalculator } from './EnergyMapCalculator';
-import { useEnergyMapStore } from '../../store/useEnergyMapStore';
-import { getTodayDateKey, getWindowDateKeys } from '../../utils/data/dateKeys';
+import { EnergyMapCalculator } from './EnergyMapCalculator.tsx';
+import { useEnergyMapStore } from '../../store/useEnergyMapStore.ts';
+import {
+  getTodayDateKey,
+  getWindowDateKeys,
+} from '../../utils/data/dateKeys.ts';
 import {
   AppMock,
   CapacitorMock,
@@ -42,14 +44,14 @@ import type { PluginCallback } from '../../tests/mocks/capacitor.ts';
 // which (a) burns CPU in the middle of a test and (b) surfaces as an unhandled
 // rejection that vitest warns "might cause false positive tests". Nothing in
 // this file is about the warm-up, so it is stubbed out.
-vi.mock('../../hooks/useFoodCatalogWarmUp', () => ({
+vi.mock('../../hooks/useFoodCatalogWarmUp.ts', () => ({
   useFoodCatalogWarmUp: () => {},
 }));
 
 // Food Search and the recipe ingredient page query the food catalog / online
 // service on open. Real queries would need the sql.js WASM and the network, so
 // they return empty pages; nothing here is about what they return.
-vi.mock('../../services/foodSearch', async (importOriginal) => {
+vi.mock('../../services/foodSearch.ts', async (importOriginal) => {
   const actual = await importOriginal<object>();
   return {
     ...actual,
@@ -67,7 +69,7 @@ vi.mock('../../services/foodSearch', async (importOriginal) => {
 
 // Re-logging a recent food looks it up in the catalog first; here it is never
 // found (same sql.js reason as above).
-vi.mock('../../services/foodCatalog', async (importOriginal) => {
+vi.mock('../../services/foodCatalog.ts', async (importOriginal) => {
   const actual = await importOriginal<object>();
   return { ...actual, getFoodById: vi.fn(async () => null) };
 });

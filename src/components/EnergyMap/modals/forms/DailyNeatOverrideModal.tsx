@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   Armchair,
   Bed,
@@ -8,11 +8,11 @@ import {
   RotateCcw,
   Users,
 } from 'lucide-react';
-import { ModalShell } from '../../common/ModalShell';
+import { ModalShell } from '../../common/ModalShell.tsx';
 import {
   ACTIVITY_PRESET_OPTIONS,
   DEFAULT_ACTIVITY_MULTIPLIERS,
-} from '../../../../constants/activity/activityPresets';
+} from '../../../../constants/activity/activityPresets.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 import type { LucideIcon } from 'lucide-react';
 

@@ -1,33 +1,33 @@
-import React, { memo, useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { ChevronRight, Dumbbell, Heart, Plus } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
-import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
-import { useUnits } from '../../../hooks/useUnits';
-import { calculateTrainingSessionCalories } from '../../../utils/calculations/calculations';
-import { resolveStepDetailsForDay } from '../../../utils/calculations/steps';
+import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
+import { useUnits } from '../../../hooks/useUnits.ts';
+import { calculateTrainingSessionCalories } from '../../../utils/calculations/calculations.ts';
+import { resolveStepDetailsForDay } from '../../../utils/calculations/steps.ts';
 import {
   resolveCardioSessionEpoc,
   resolveTrainingSessionEpoc,
-} from '../../../utils/calculations/epoc';
+} from '../../../utils/calculations/epoc.ts';
 import {
   getDateKeyDayDifference,
   getTodayDateKey,
   getWindowDateKeys,
-} from '../../../utils/data/dateKeys';
+} from '../../../utils/data/dateKeys.ts';
 import {
   ACTIVITY_HERO_KEYS,
   normalizeActivityHeroOrder,
-} from '../../../constants/activity/activityHeroes';
-import { HealthConnectStatus } from '../../../constants/health/healthSources';
-import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints';
-import { useCardHint } from '../../../hooks/useCardHint';
-import { LiveStepsCard } from '../common/LiveStepsCard';
-import { ActivityCalendarCard } from '../common/ActivityCalendarCard';
-import { CardHintAnchor, CardHintFooter } from '../common/CardHint';
-import { ActivityHeaderActions } from '../common/ActivityHeaderActions';
-import { ActivityHubTitle } from '../common/ActivityHubTitle';
-import { TabDrillContainer } from '../common/TabDrillContainer';
-import { getSessionActiveMinutes } from '../../../utils/sessions/sessionTiming';
+} from '../../../constants/activity/activityHeroes.ts';
+import { HealthConnectStatus } from '../../../constants/health/healthSources.ts';
+import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints.ts';
+import { useCardHint } from '../../../hooks/useCardHint.ts';
+import { LiveStepsCard } from '../common/LiveStepsCard.tsx';
+import { ActivityCalendarCard } from '../common/ActivityCalendarCard.tsx';
+import { CardHintAnchor, CardHintFooter } from '../common/CardHint.tsx';
+import { ActivityHeaderActions } from '../common/ActivityHeaderActions.tsx';
+import { ActivityHubTitle } from '../common/ActivityHubTitle.tsx';
+import { TabDrillContainer } from '../common/TabDrillContainer.tsx';
+import { getSessionActiveMinutes } from '../../../utils/sessions/sessionTiming.ts';
 import type { ComponentProps, KeyboardEvent, ReactNode } from 'react';
 import type {
   CardioSession,

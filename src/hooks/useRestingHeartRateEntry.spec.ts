@@ -2,9 +2,9 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_RESTING_HEART_RATE_BPM } from '../constants/health/heartRate.ts';
-import { getTodayDateKey } from '../utils/data/dateKeys';
-import { useAnimatedModal } from './useAnimatedModal';
-import { useRestingHeartRateEntry } from './useRestingHeartRateEntry';
+import { getTodayDateKey } from '../utils/data/dateKeys.ts';
+import { useAnimatedModal } from './useAnimatedModal.ts';
+import { useRestingHeartRateEntry } from './useRestingHeartRateEntry.ts';
 import type { HeartRateEntry } from '../types/measurements.ts';
 import type { Loose, Overrides } from '../tests/types.ts';
 

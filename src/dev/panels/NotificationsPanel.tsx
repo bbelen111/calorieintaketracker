@@ -1,20 +1,20 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Bell, Send } from 'lucide-react';
-import { useEnergyMapStore } from '../../store/useEnergyMapStore';
+import { useEnergyMapStore } from '../../store/useEnergyMapStore.ts';
 import {
   clearAllInAppNotifications,
   markAllInAppNotificationsRead,
   pushInAppNotification,
   sendTestNotification,
   useNotificationState,
-} from '../../services/notifications';
+} from '../../services/notifications.ts';
 import {
   IN_APP_NOTIFICATION_KINDS,
   NOTIFICATION_CHANNEL_IDS,
   NOTIFICATION_ROUTES,
-} from '../../constants/notifications/notificationConfig';
-import { getTodayDateKey } from '../../utils/data/dateKeys';
-import { DevButton, DevCard, DevFeedback, DevStat } from '../ui';
+} from '../../constants/notifications/notificationConfig.ts';
+import { getTodayDateKey } from '../../utils/data/dateKeys.ts';
+import { DevButton, DevCard, DevFeedback, DevStat } from '../ui.tsx';
 import type { DevFeedbackMessage } from '../ui.tsx';
 
 interface SimulatedNotification {

@@ -1,18 +1,18 @@
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { History, Search, X } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { FoodTagBadges } from '../../../common/FoodTagBadges';
-import { getMealTypeById } from '../../../../../constants/meal/mealTypes';
-import { useEnergyMapStore } from '../../../../../store/useEnergyMapStore';
-import { formatOne } from '../../../../../utils/formatting/format';
-import { useUnits } from '../../../../../hooks/useUnits';
-import { formatFoodDisplayName } from '../../../../../utils/food/foodPresentation';
+import { FoodTagBadges } from '../../../common/FoodTagBadges.tsx';
+import { getMealTypeById } from '../../../../../constants/meal/mealTypes.ts';
+import { useEnergyMapStore } from '../../../../../store/useEnergyMapStore.ts';
+import { formatOne } from '../../../../../utils/formatting/format.ts';
+import { useUnits } from '../../../../../hooks/useUnits.ts';
+import { formatFoodDisplayName } from '../../../../../utils/food/foodPresentation.ts';
 import {
   buildRecentFoods,
   formatRecentDayLabel,
   searchRecentFoods,
   toRecentDisplayFood,
-} from '../../../../../utils/food/recentFoods';
+} from '../../../../../utils/food/recentFoods.ts';
 import type { Easing } from 'framer-motion';
 import type { FoodEntry } from '../../../../../types/food.ts';
 import type { RecentFood } from '../../../../../utils/food/recentFoods.ts';

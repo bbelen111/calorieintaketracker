@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { useReducedMotionPreference } from './useMotionMode';
+import { useReducedMotionPreference } from './useMotionMode.ts';
 
 interface ContentRefreshOptions {
   enabled?: boolean;
@@ -40,13 +40,12 @@ const DEFAULT_DURATION_MS = 160;
  * the first fill (`previousIdentity == null`) and the disabled -> enabled flip
  * (`becameVisible`) are both skipped.
  *
- * @param {string|number|null} identity - Content identity (day date key / month key)
- * @param {object} [options]
- * @param {boolean} [options.enabled=true] - Whether the panel is currently visible
- * @param {number} [options.fromOpacity=0.6] - Start opacity (partial: never 0)
- * @param {number} [options.fromOffsetPx=2] - Start vertical offset
- * @param {number} [options.durationMs=160] - Transition duration in milliseconds
- * @returns {import('react').MutableRefObject<HTMLElement|null>} ref for a wrapper inside the panel
+ * @param identity Content identity (day date key / month key)
+ * @param options.enabled Whether the panel is currently visible
+ * @param options.fromOpacity Start opacity (partial: never 0)
+ * @param options.fromOffsetPx Start vertical offset
+ * @param options.durationMs Transition duration in milliseconds
+ * @returns ref for a wrapper inside the panel
  */
 export const useContentRefresh = <Panel extends HTMLElement = HTMLDivElement>(
   identity: string | number | null,

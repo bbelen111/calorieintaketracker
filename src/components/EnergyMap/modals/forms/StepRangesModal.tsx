@@ -1,10 +1,4 @@
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Activity,
@@ -22,15 +16,15 @@ import {
   X,
 } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
-import { ModalShell } from '../../common/ModalShell';
-import { SegmentedToggle } from '../../common/SegmentedToggle';
-import { SmoothHeight } from '../../common/SmoothHeight';
-import { ConfirmActionModal } from '../common/ConfirmActionModal';
-import { NumericValuePickerModal } from '../pickers/NumericValuePickerModal';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
-import { useUnits } from '../../../../hooks/useUnits';
-import { useAnimatedModal } from '../../../../hooks/useAnimatedModal';
-import { useReducedMotionPreference } from '../../../../hooks/useMotionMode';
+import { ModalShell } from '../../common/ModalShell.tsx';
+import { SegmentedToggle } from '../../common/SegmentedToggle.tsx';
+import { SmoothHeight } from '../../common/SmoothHeight.tsx';
+import { ConfirmActionModal } from '../common/ConfirmActionModal.tsx';
+import { NumericValuePickerModal } from '../pickers/NumericValuePickerModal.tsx';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { useAnimatedModal } from '../../../../hooks/useAnimatedModal.ts';
+import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
 import {
   DEFAULT_STEP_RANGES,
   STEP_RANGE_MAX_STEPS,
@@ -45,7 +39,7 @@ import {
   getNextSuggestedStepCount,
   getStepDetails,
   resolveClosestStepRange,
-} from '../../../../utils/calculations/steps';
+} from '../../../../utils/calculations/steps.ts';
 import type { Easing, Transition } from 'framer-motion';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 

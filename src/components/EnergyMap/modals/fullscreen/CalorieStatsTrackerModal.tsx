@@ -1,7 +1,6 @@
-import React from 'react';
 import { ChartColumnBig } from 'lucide-react';
-import { ModalShell } from '../../common/ModalShell';
-import { FullscreenBackButton } from '../../common/FullscreenHeaderButtons';
+import { ModalShell } from '../../common/ModalShell.tsx';
+import { FullscreenBackButton } from '../../common/FullscreenHeaderButtons.tsx';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 
 export const CalorieStatsTrackerModal = ({

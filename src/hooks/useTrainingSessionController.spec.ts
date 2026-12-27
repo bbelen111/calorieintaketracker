@@ -1,10 +1,10 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getTodayDateKey } from '../utils/data/dateKeys';
-import { getTimeOfDayFromEpochMs } from '../utils/formatting/time';
-import { useAnimatedModal } from './useAnimatedModal';
-import { useTrainingSessionController } from './useTrainingSessionController';
+import { getTodayDateKey } from '../utils/data/dateKeys.ts';
+import { getTimeOfDayFromEpochMs } from '../utils/formatting/time.ts';
+import { useAnimatedModal } from './useAnimatedModal.ts';
+import { useTrainingSessionController } from './useTrainingSessionController.ts';
 import type { DateKey } from '../types/primitives.ts';
 import type { TrainingSession } from '../types/sessions.ts';
 import type { Overrides } from '../tests/types.ts';

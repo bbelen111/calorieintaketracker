@@ -38,10 +38,10 @@ vi.mock('../utils/data/historyDatabase.ts', () => ({
   }),
 }));
 
-import { useEnergyMapStore } from './useEnergyMapStore';
-import { getDefaultEnergyMapData } from '../utils/data/storage';
-import { resetPersistenceTracking } from '../utils/data/storage';
-import { formatDateKeyLocal, getTodayDateKey } from '../utils/data/dateKeys';
+import { useEnergyMapStore } from './useEnergyMapStore.ts';
+import { getDefaultEnergyMapData } from '../utils/data/storage.ts';
+import { resetPersistenceTracking } from '../utils/data/storage.ts';
+import { formatDateKeyLocal, getTodayDateKey } from '../utils/data/dateKeys.ts';
 import type { HistoryDocument } from '../utils/data/historyDatabase.ts';
 import type { GoalKey, Phase, PhaseLogV2 } from '../types/phases.ts';
 import type { DateKey, SurplusKcal } from '../types/primitives.ts';

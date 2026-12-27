@@ -1,23 +1,22 @@
-import React from 'react';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ClipboardList, Flame, Target } from 'lucide-react';
 
-import { ScreenTabs } from './ScreenTabs';
+import { ScreenTabs } from './ScreenTabs.tsx';
 import {
   RING_COPY_OFFSETS,
   SCREEN_DRAG_DURATION_VAR,
   SCREEN_DRAG_PROGRESS_VAR,
-} from '../../../utils/visuals/carouselLoop';
+} from '../../../utils/visuals/carouselLoop.ts';
 import {
   publishCarouselDragVars,
   resetCarouselDragVars,
-} from '../../../utils/visuals/carouselDragVars';
+} from '../../../utils/visuals/carouselDragVars.ts';
 import {
   restoreKeyboardViewport,
   setKeyboardViewport,
-} from '../../../tests/helpers/keyboardViewport';
+} from '../../../tests/helpers/keyboardViewport.ts';
 import type { ScreenKey } from '../../../constants/navigation/screens.ts';
 import type { LucideIcon } from 'lucide-react';
 

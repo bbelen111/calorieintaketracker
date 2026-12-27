@@ -1,11 +1,10 @@
-import React from 'react';
 import { Info, X } from 'lucide-react';
-import { GOAL_KEYS } from '../../../../constants/goals/goalDefinitions';
-import { goals } from '../../../../constants/goals/goals';
-import { useUnits } from '../../../../hooks/useUnits';
-import { describeGoal } from '../../../../utils/units/goalDescription';
-import { getGoalWeeklyTarget } from '../../../../utils/visuals/trackerHelpers';
-import { ModalShell } from '../../common/ModalShell';
+import { GOAL_KEYS } from '../../../../constants/goals/goalDefinitions.ts';
+import { goals } from '../../../../constants/goals/goals.ts';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { describeGoal } from '../../../../utils/units/goalDescription.ts';
+import { getGoalWeeklyTarget } from '../../../../utils/visuals/trackerHelpers.tsx';
+import { ModalShell } from '../../common/ModalShell.tsx';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 
 export const GoalInfoModal = ({

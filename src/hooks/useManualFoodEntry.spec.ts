@@ -2,15 +2,15 @@ import { act, renderHook } from '@testing-library/react';
 import type { Mock } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { showFoodLogToast } from '../services/toast';
-import { useAnimatedModal } from './useAnimatedModal';
-import { useManualFoodEntry } from './useManualFoodEntry';
+import { showFoodLogToast } from '../services/toast.ts';
+import { useAnimatedModal } from './useAnimatedModal.ts';
+import { useManualFoodEntry } from './useManualFoodEntry.ts';
 import type { FoodEntry } from '../types/food.ts';
 import type { Overrides } from '../tests/types.ts';
 
 type Options = Parameters<typeof useManualFoodEntry>[0];
 
-vi.mock('../services/toast', () => ({
+vi.mock('../services/toast.ts', () => ({
   showFoodLogToast: vi.fn(),
 }));
 

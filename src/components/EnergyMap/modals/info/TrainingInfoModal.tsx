@@ -1,4 +1,3 @@
-import React from 'react';
 import { Info, X } from 'lucide-react';
 import {
   BODY_REGIONS,
@@ -7,9 +6,9 @@ import {
   TRAINING_INTENSITY_MULTIPLIERS,
   TRAINING_REFERENCE_WEIGHT_KG,
   getRpeMultiplier,
-} from '../../../../constants/activity/trainingEffort';
-import { useUnits } from '../../../../hooks/useUnits';
-import { ModalShell } from '../../common/ModalShell';
+} from '../../../../constants/activity/trainingEffort.ts';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { ModalShell } from '../../common/ModalShell.tsx';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 
 const formatMultiplier = (value: number) => `${value.toFixed(2)}×`;

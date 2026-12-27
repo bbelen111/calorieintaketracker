@@ -13,9 +13,6 @@ import type { FoodEntry } from '../../types/food.ts';
  * Tells the model which units to use in its prose when the user doesn't use
  * kcal and grams. Empty for kcal + grams, so those requests are exactly as they
  * were before units existed.
- *
- * @param {{ energy?: string, foodWeight?: string }} [displayUnits]
- * @returns {string}
  */
 export function buildDisplayUnitsBlock(
   displayUnits?: Partial<UnitPreferences> | null
@@ -33,9 +30,6 @@ export function buildDisplayUnitsBlock(
 /**
  * Verified amounts already written in the display units, so the model never has
  * to convert a number itself. Sent beside the entries, which stay kcal / grams.
- *
- * @param {Array<{ name?: string, calories?: number, grams?: number }>} entries
- * @param {object} [displayUnits]
  */
 export function buildDisplayValues(
   entries: Partial<FoodEntry>[] | null | undefined,

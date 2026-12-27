@@ -1,11 +1,11 @@
 import { useCallback, useState } from 'react';
-import { showFoodLogToast } from '../services/toast';
-import { getTodayDateKey } from '../utils/data/dateKeys';
+import { showFoodLogToast } from '../services/toast.ts';
+import { getTodayDateKey } from '../utils/data/dateKeys.ts';
 import {
   buildFallbackFoodFromEntry,
   resolveFoodForRelog,
-} from '../utils/food/loggedEntry';
-import { buildRecipeFood, getRecipeStartGrams } from '../utils/food/recipe';
+} from '../utils/food/loggedEntry.ts';
+import { buildRecipeFood, getRecipeStartGrams } from '../utils/food/recipe.ts';
 import type {
   FoodEntry,
   FoodFavourite,
@@ -298,7 +298,7 @@ export const useFoodLoggingFlow = ({
       let resolvedFood: FoodItem | null = recipeFood;
       if (!resolvedFood) {
         const { getFoodById: getFoodByIdFromCatalog } =
-          await import('../services/foodCatalog');
+          await import('../services/foodCatalog.ts');
         const resolvedFoodFromCatalog = existing.foodId
           ? await getFoodByIdFromCatalog(existing.foodId)
           : null;
@@ -340,7 +340,7 @@ export const useFoodLoggingFlow = ({
         favourites: foodFavourites,
         cachedFoods,
         getCatalogFoodById: async (foodId) => {
-          const { getFoodById } = await import('../services/foodCatalog');
+          const { getFoodById } = await import('../services/foodCatalog.ts');
           return getFoodById(foodId);
         },
       });

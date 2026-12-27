@@ -7,6 +7,8 @@ import tseslint from 'typescript-eslint';
 export default [
   js.configs.recommended,
   react.configs.flat.recommended,
+  // JSX needs no React in scope, so an unused `import React` is an error.
+  react.configs.flat['jsx-runtime'],
   reactHooks.configs.flat.recommended,
   // `npm run typecheck` owns undefined names and types, so only the rules a type
   // checker does not cover are added here.
@@ -32,6 +34,14 @@ export default [
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/ban-ts-comment': 'error',
       'react/prop-types': 'off',
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            ':matches(ImportDeclaration, ImportExpression, ExportNamedDeclaration, ExportAllDeclaration) > Literal.source[value=/^\\.{1,2}(\\u002F|$)/]:not([value=/\\.(ts|tsx|css|json|sqlite)(\\?.*)?$/])',
+          message: 'Write the real file extension in relative imports.',
+        },
+      ],
     },
     settings: {
       react: {

@@ -1,18 +1,17 @@
-import React from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MotionGlobalConfig } from 'framer-motion';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { RecipeIngredientsSection } from './RecipeIngredientsSection';
+import { RecipeIngredientsSection } from './RecipeIngredientsSection.tsx';
 import {
   resetMotionMode,
   setMotionMode,
-} from '../../../../utils/visuals/motionPreference';
+} from '../../../../utils/visuals/motionPreference.ts';
 import {
   buildRecipeFood,
   validateRecipeDraft,
-} from '../../../../utils/food/recipe';
+} from '../../../../utils/food/recipe.ts';
 import type { ComponentProps } from 'react';
 import type { UserEvent } from '@testing-library/user-event';
 import type { RecipeIngredient } from '../../../../types/food.ts';

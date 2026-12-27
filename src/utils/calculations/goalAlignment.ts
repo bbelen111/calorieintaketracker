@@ -102,8 +102,7 @@ const buildAlignmentResult = (
  * never answer this. Anything that makes a claim about goal alignment must
  * check here first — otherwise an empty log reads as "on track with goal".
  *
- * @param {object} trend - trend from calculateWeightTrend / calculateBodyFatTrend
- * @returns {boolean}
+ * @param trend trend from calculateWeightTrend / calculateBodyFatTrend
  */
 export const hasTrendData = (
   trend: TrendInput | null | undefined
@@ -148,10 +147,10 @@ const GOAL_EXPECTATIONS = Object.freeze({
 
 /**
  * Calculate how aligned the actual weekly rate is with the goal's expectations
- * @param {number} weeklyRate - The actual weekly rate (kg/wk or %/wk)
- * @param {string} selectedGoal - The selected goal ('aggressive_bulk', 'bulking', 'maintenance', 'cutting', 'aggressive_cut')
- * @param {string} metricType - Either 'weight' or 'bodyFat'
- * @returns {object} Color configuration with alignment score
+ * @param weeklyRate The actual weekly rate (kg/wk or %/wk)
+ * @param selectedGoal The selected goal ('aggressive_bulk', 'bulking', 'maintenance', 'cutting', 'aggressive_cut')
+ * @param metricType Either 'weight' or 'bodyFat'
+ * @returns Color configuration with alignment score
  */
 export const calculateGoalAlignment = (
   weeklyRate: unknown,
@@ -367,10 +366,10 @@ export const calculateGoalAlignment = (
 
 /**
  * Get visual style for trend based on goal alignment
- * @param {object} trend - Trend data with weeklyRate and direction
- * @param {string} selectedGoal - The selected goal
- * @param {string} metricType - Either 'weight' or 'bodyFat'
- * @returns {object} Visual style configuration
+ * @param trend Trend data with weeklyRate and direction
+ * @param selectedGoal The selected goal
+ * @param metricType Either 'weight' or 'bodyFat'
+ * @returns Visual style configuration
  */
 export const getGoalAlignedStyle = (
   trend: TrendInput | null | undefined,
@@ -399,10 +398,10 @@ export const getGoalAlignedStyle = (
 
 /**
  * Get text color class based on goal alignment
- * @param {object} trend - Trend data
- * @param {string} selectedGoal - The selected goal
- * @param {string} metricType - Either 'weight' or 'bodyFat'
- * @returns {string} Tailwind text color class
+ * @param trend Trend data
+ * @param selectedGoal The selected goal
+ * @param metricType Either 'weight' or 'bodyFat'
+ * @returns Tailwind text color class
  */
 export const getGoalAlignedTextClass = (
   trend: TrendInput | null | undefined,

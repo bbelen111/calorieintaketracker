@@ -53,7 +53,7 @@ import org.json.JSONObject;
  * Every part is optional. A part that is missing, refused or unreadable is left
  * out of the result, and the call still resolves. Times are epoch milliseconds;
  * series are arrays of [time, value]. The shape is shared with the iOS plugin
- * and read by src/services/workoutDetails.js.
+ * and read by src/services/workoutDetails.ts.
  */
 @CapacitorPlugin(name = "WorkoutDetails")
 public class WorkoutDetailsPlugin extends Plugin {

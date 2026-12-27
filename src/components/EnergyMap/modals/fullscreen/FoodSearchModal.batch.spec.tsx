@@ -1,20 +1,19 @@
-import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { FoodSearchModal } from './FoodSearchModal';
-import { buildLookupContextEntryKey } from '../../../../services/foodLookupContext';
-import { runRagChatPipeline } from '../../../../services/ragChatPipeline';
+import { FoodSearchModal } from './FoodSearchModal.tsx';
+import { buildLookupContextEntryKey } from '../../../../services/foodLookupContext.ts';
+import { runRagChatPipeline } from '../../../../services/ragChatPipeline.ts';
 import type { Mock } from 'vitest';
 import type { UserEvent } from '@testing-library/user-event';
 
-vi.mock('../../../../services/foodSearch', async (importOriginal) => ({
+vi.mock('../../../../services/foodSearch.ts', async (importOriginal) => ({
   ...(await importOriginal()),
   searchFoodsLocal: vi.fn(async () => ({ results: [], nextOffset: 0 })),
 }));
 
-vi.mock('../../../../services/foodCatalog', () => ({
+vi.mock('../../../../services/foodCatalog.ts', () => ({
   getDistinctSubcategories: vi.fn(async () => []),
   searchFoods: vi.fn(async () => []),
   getFoodById: vi.fn(),
@@ -22,17 +21,17 @@ vi.mock('../../../../services/foodCatalog', () => ({
   warmUpFoodCatalog: vi.fn(),
 }));
 
-vi.mock('../../../../services/ragChatPipeline', async (importOriginal) => ({
+vi.mock('../../../../services/ragChatPipeline.ts', async (importOriginal) => ({
   ...(await importOriginal()),
   runRagChatPipeline: vi.fn(),
 }));
 
-vi.mock('../../../../services/ragTelemetry', async (importOriginal) => ({
+vi.mock('../../../../services/ragTelemetry.ts', async (importOriginal) => ({
   ...(await importOriginal()),
   recordRagImplicitFeedback: vi.fn(async () => {}),
 }));
 
-vi.mock('../../../../services/openrouter', () => ({
+vi.mock('../../../../services/openrouter.ts', () => ({
   AI_CHAT_RAG_ENABLED: true,
   MAX_IMAGE_ATTACHMENTS: 3,
   fetchMacrosWithGrounding: vi.fn(),

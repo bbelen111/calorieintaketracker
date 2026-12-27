@@ -1,16 +1,16 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Save } from 'lucide-react';
-import { ModalShell } from '../../common/ModalShell';
-import { TrackerEntryModal } from '../../common/TrackerEntryModal';
+import { ModalShell } from '../../common/ModalShell.tsx';
+import { TrackerEntryModal } from '../../common/TrackerEntryModal.tsx';
 import {
   alignScrollContainerToValue,
   createPickerScrollHandler,
-} from '../../../../utils/visuals/scroll';
-import { usePickerAlignment } from '../../../../hooks/usePickerAlignment';
+} from '../../../../utils/visuals/scroll.ts';
+import { usePickerAlignment } from '../../../../hooks/usePickerAlignment.ts';
 import {
   MAX_BODY_FAT_PERCENT,
   MIN_BODY_FAT_PERCENT,
-} from '../../../../utils/measurements/bodyFat';
+} from '../../../../utils/measurements/bodyFat.ts';
 import type {
   PickerScrollHandler,
   ScrollTimer,

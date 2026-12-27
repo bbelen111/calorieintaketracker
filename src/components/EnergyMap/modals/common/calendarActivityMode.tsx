@@ -1,4 +1,3 @@
-import React from 'react';
 import { motion } from 'framer-motion';
 import {
   Activity,
@@ -12,10 +11,10 @@ import {
   HeartPulse,
   Target,
 } from 'lucide-react';
-import { HeroProgressOutline } from '../../common/HeroProgressOutline';
-import { CalendarSummaryTile } from './CalendarSummaryTile';
-import { buildActivityBurnSegments } from '../../../../utils/calculations/activityCalendar';
-import { formatDateLabel } from '../../../../utils/measurements/weight';
+import { HeroProgressOutline } from '../../common/HeroProgressOutline.tsx';
+import { CalendarSummaryTile } from './CalendarSummaryTile.tsx';
+import { buildActivityBurnSegments } from '../../../../utils/calculations/activityCalendar.ts';
+import { formatDateLabel } from '../../../../utils/measurements/weight.ts';
 import type {
   ActivityDayIndex,
   ActivityDayRecord,

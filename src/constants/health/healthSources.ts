@@ -2,9 +2,8 @@
  * Health-store vocabulary shared by the bridge hook and the UI.
  *
  * This module is deliberately leaf-level (it imports only the platform helper),
- * so `hooks/useHealthConnect.ts` and
- * `components/EnergyMap/screens/CalorieMapScreen.jsx` can both consume it with no
- * possibility of a circular import — which is the reason the screen used to keep
+ * so `hooks/useHealthConnect.ts` and the screens can both consume it with no
+ * possibility of a circular import — which is the reason a screen used to keep
  * its own inline copy of the status constants (a copy that could silently drift
  * from the hook's).
  */

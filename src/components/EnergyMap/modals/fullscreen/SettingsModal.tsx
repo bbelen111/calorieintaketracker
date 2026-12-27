@@ -1,4 +1,4 @@
-import React, {
+import {
   lazy,
   Suspense,
   useCallback,
@@ -52,26 +52,26 @@ import {
 import {
   DEV_TOOLS_COMPILED,
   DEV_TOOLS_ENABLED,
-} from '../../../../dev/devToolsFlag';
-import { NavigationSettingsSection } from './NavigationSettingsSection';
-import { UnitsSettingsSection } from './UnitsSettingsSection';
-import { useUnits } from '../../../../hooks/useUnits';
-import { NotificationsSettingsSection } from './NotificationsSettingsSection';
+} from '../../../../dev/devToolsFlag.ts';
+import { NavigationSettingsSection } from './NavigationSettingsSection.tsx';
+import { UnitsSettingsSection } from './UnitsSettingsSection.tsx';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { NotificationsSettingsSection } from './NotificationsSettingsSection.tsx';
 import {
   HeroMetricPickerPage,
   HomeLayoutSettingsSection,
-} from './HomeLayoutSettingsSection';
+} from './HomeLayoutSettingsSection.tsx';
 import {
   HOME_LAYOUT_PAGE,
   SETTINGS_HOME_PAGE,
   getSettingsPageDepth,
   makeHomeSlotPickerPage,
   parseHomeSlotPickerPage,
-} from '../../../../utils/settings/settingsNavigation';
+} from '../../../../utils/settings/settingsNavigation.ts';
 import {
   DEFAULT_ACTIVITY_MULTIPLIERS,
   getActivityPresetByKey,
-} from '../../../../constants/activity/activityPresets';
+} from '../../../../constants/activity/activityPresets.ts';
 import {
   ACTIVITY_HERO_DEFINITIONS,
   ACTIVITY_HERO_KEYS,
@@ -79,91 +79,91 @@ import {
   isSameActivityHeroOrder,
   moveActivityHero,
   normalizeActivityHeroOrder,
-} from '../../../../constants/activity/activityHeroes';
+} from '../../../../constants/activity/activityHeroes.ts';
 import {
   STEP_PACE_PRESETS,
   estimateAutoStepLengthCm,
   getStepPaceOption,
   normalizeCustomStepLengthCm,
   normalizeStepPace,
-} from '../../../../constants/activity/stepBurn';
+} from '../../../../constants/activity/stepBurn.ts';
 import {
   getStepCaloriesDetails,
   resolveCalorieTargetSteps,
-} from '../../../../utils/calculations/steps';
-import { ModalShell } from '../../common/ModalShell';
-import { FullscreenBackButton } from '../../common/FullscreenHeaderButtons';
+} from '../../../../utils/calculations/steps.ts';
+import { ModalShell } from '../../common/ModalShell.tsx';
+import { FullscreenBackButton } from '../../common/FullscreenHeaderButtons.tsx';
 import {
   formatDateLabel,
   normalizeDateKey,
-} from '../../../../utils/measurements/weight';
-import { formatBodyFat } from '../../../../utils/measurements/bodyFat';
+} from '../../../../utils/measurements/weight.ts';
+import { formatBodyFat } from '../../../../utils/measurements/bodyFat.ts';
 import { shallow } from 'zustand/shallow';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 import {
   sanitizeAge,
   sanitizeHeight,
-} from '../../../../utils/measurements/profile';
-import { getTodayDateKey } from '../../../../utils/data/dateKeys';
+} from '../../../../utils/measurements/profile.ts';
+import { getTodayDateKey } from '../../../../utils/data/dateKeys.ts';
 import {
   DENSITY_OPTIONS,
   FONT_SCALE_OPTIONS,
   normalizeFontScaleKey,
   normalizeUiDensityKey,
-} from '../../../../constants/appearance/uiScale';
+} from '../../../../constants/appearance/uiScale.ts';
 import {
   MOTION_PREFERENCE_OPTIONS,
   normalizeMotionPreferenceKey,
-} from '../../../../constants/appearance/motion';
+} from '../../../../constants/appearance/motion.ts';
 import {
   BACKDROP_STYLE_OPTIONS,
   normalizeBackdropStyleKey,
-} from '../../../../constants/appearance/backdrop';
+} from '../../../../constants/appearance/backdrop.ts';
 import {
   HOME_HERO_STYLE_OPTIONS,
   normalizeHomeHeroStyleKey,
-} from '../../../../constants/appearance/homeHeroStyle';
+} from '../../../../constants/appearance/homeHeroStyle.ts';
 import {
   ON_TARGET_TOLERANCE_OPTIONS,
   normalizeOnTargetTolerance,
-} from '../../../../constants/goals/onTarget';
-import { goals as GOAL_DEFINITIONS } from '../../../../constants/goals/goals';
-import { describeActiveGoalTarget } from '../../../../utils/units/goalDescription';
+} from '../../../../constants/goals/onTarget.ts';
+import { goals as GOAL_DEFINITIONS } from '../../../../constants/goals/goals.ts';
+import { describeActiveGoalTarget } from '../../../../utils/units/goalDescription.ts';
 import {
   formatIntakeRange,
   judgeIntakeAgainstTarget,
-} from '../../../../utils/calculations/dayLedgerPresentation';
-import { getAdaptiveThermogenesisSmartModeDataStatus } from '../../../../utils/calculations/adaptiveThermogenesis';
+} from '../../../../utils/calculations/dayLedgerPresentation.ts';
+import { getAdaptiveThermogenesisSmartModeDataStatus } from '../../../../utils/calculations/adaptiveThermogenesis.ts';
 import {
   DEFAULT_CUSTOM_TDEE_MODIFIER_PERCENT,
   clampCustomTdeeModifierPercent,
   formatCustomTdeeModifierPercent,
-} from '../../../../utils/calculations/customTdeeModifier';
-import { SettingsReveal } from './SettingsReveal';
+} from '../../../../utils/calculations/customTdeeModifier.ts';
+import { SettingsReveal } from './SettingsReveal.tsx';
 import {
   normalizeMacroLocks,
   normalizeMacroRecommendationSplit,
-} from '../../../../utils/calculations/macroRecommendations';
+} from '../../../../utils/calculations/macroRecommendations.ts';
 import {
   FOOD_SEARCH_DEFAULT_ENTRY_OPTIONS,
   normalizeFoodSearchDefaultEntry,
-} from '../pickers/MealTypePickerModal';
+} from '../pickers/MealTypePickerModal.tsx';
 import {
   HealthConnectStatus,
   getHealthSourceName,
-} from '../../../../constants/health/healthSources';
+} from '../../../../constants/health/healthSources.ts';
 import {
   connectHeartRateSync,
   disconnectHeartRateSync,
   refreshHeartRateSync,
   useHeartRateSyncState,
-} from '../../../../services/heartRateSync';
-import { describeMaxHrSource } from '../../../../utils/formatting/heartRate';
-import { isHeartRateTrackingEnabled } from '../../../../constants/health/heartRate';
-import { isAndroid, isIOS } from '../../../../utils/platform';
-import { formatRelativeTime } from '../../../../utils/formatting/relativeTime';
-import { exportAllDataAsJSON } from '../../../../utils/export';
-import { parseFullExportText } from '../../../../utils/data/fullExport';
+} from '../../../../services/heartRateSync.ts';
+import { describeMaxHrSource } from '../../../../utils/formatting/heartRate.ts';
+import { isHeartRateTrackingEnabled } from '../../../../constants/health/heartRate.ts';
+import { isAndroid, isIOS } from '../../../../utils/platform.ts';
+import { formatRelativeTime } from '../../../../utils/formatting/relativeTime.ts';
+import { exportAllDataAsJSON } from '../../../../utils/export.ts';
+import { parseFullExportText } from '../../../../utils/data/fullExport.ts';
 import type { CSSProperties, ChangeEvent, ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { useHealthConnect } from '../../../../hooks/useHealthConnect.ts';
@@ -575,7 +575,7 @@ const HomeHeroStyleSwatch = ({ styleKey }: { styleKey: string }) => (
 // dev chunk is emitted. True in dev/tests/QA builds (`VITE_DEV_TOOLS=true`).
 const DeveloperSettingsSection = DEV_TOOLS_COMPILED
   ? lazy(() =>
-      import('../../../../dev/DeveloperSettingsSection').then((module) => ({
+      import('../../../../dev/DeveloperSettingsSection.tsx').then((module) => ({
         default: module.DeveloperSettingsSection,
       }))
     )

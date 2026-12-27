@@ -1,10 +1,10 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getTodayDateKey } from '../utils/data/dateKeys';
-import { createUnitFormatter } from '../utils/units/unitFormatter';
-import { useAnimatedModal } from './useAnimatedModal';
-import { usePhaseCreationController } from './usePhaseCreationController';
+import { getTodayDateKey } from '../utils/data/dateKeys.ts';
+import { createUnitFormatter } from '../utils/units/unitFormatter.ts';
+import { useAnimatedModal } from './useAnimatedModal.ts';
+import { usePhaseCreationController } from './usePhaseCreationController.ts';
 import type { GoalKey } from '../types/phases.ts';
 import type { Overrides } from '../tests/types.ts';
 import type { PhaseTemplate } from '../constants/phases/phaseTemplates.ts';

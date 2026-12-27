@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   fireEvent,
   render,
@@ -8,10 +7,10 @@ import {
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { InsightsScreen } from './InsightsScreen';
-import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
-import { getDefaultEnergyMapData } from '../../../utils/data/storage';
-import { getTodayDateKey } from '../../../utils/data/dateKeys';
+import { InsightsScreen } from './InsightsScreen.tsx';
+import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
+import { getDefaultEnergyMapData } from '../../../utils/data/storage.ts';
+import { getTodayDateKey } from '../../../utils/data/dateKeys.ts';
 
 const INITIAL_STORE = useEnergyMapStore.getState();
 

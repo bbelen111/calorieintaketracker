@@ -1,5 +1,4 @@
-import React from 'react';
-import { formatOne } from '../../../utils/formatting/format';
+import { formatOne } from '../../../utils/formatting/format.ts';
 
 interface MicroStatProps {
   label: string;

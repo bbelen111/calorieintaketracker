@@ -1,8 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useAnimatedModal } from './useAnimatedModal';
-import { useProfilePickersController } from './useProfilePickersController';
+import { useAnimatedModal } from './useAnimatedModal.ts';
+import { useProfilePickersController } from './useProfilePickersController.ts';
 import type { Overrides } from '../tests/types.ts';
 
 type Options = Parameters<typeof useProfilePickersController>[0];

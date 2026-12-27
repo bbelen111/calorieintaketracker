@@ -6,7 +6,7 @@
 import type { Mock } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
-import { useKeyboardGlide } from './useKeyboardGlide';
+import { useKeyboardGlide } from './useKeyboardGlide.ts';
 
 interface FakeAnimation {
   frames: Keyframe[];

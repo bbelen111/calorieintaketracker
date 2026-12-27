@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   fireEvent,
   render,
@@ -9,8 +8,8 @@ import {
 import { MotionGlobalConfig } from 'framer-motion';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getTodayDateKey } from '../../../../utils/data/dateKeys';
-import { CalendarModal } from './CalendarModal';
+import { getTodayDateKey } from '../../../../utils/data/dateKeys.ts';
+import { CalendarModal } from './CalendarModal.tsx';
 import type { StepEntry, WeightEntry } from '../../../../types/measurements.ts';
 import type { DateKey } from '../../../../types/primitives.ts';
 import type {

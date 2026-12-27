@@ -1,11 +1,10 @@
-import React from 'react';
 import { Info, X } from 'lucide-react';
 import {
   DEFAULT_CARRYOVER_HOURS,
   MAX_CARRYOVER_HOURS,
   CARRYOVER_HOURS_BY_INTENSITY,
-} from '../../../../utils/calculations/epoc';
-import { ModalShell } from '../../common/ModalShell';
+} from '../../../../utils/calculations/epoc.ts';
+import { ModalShell } from '../../common/ModalShell.tsx';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 
 export const EpocInfoModal = ({

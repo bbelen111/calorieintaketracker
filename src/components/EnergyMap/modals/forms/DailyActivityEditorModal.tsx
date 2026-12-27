@@ -1,12 +1,11 @@
-import React from 'react';
 import { PenLine, Armchair, Users, Hammer, Settings } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
-import { ModalShell } from '../../common/ModalShell';
+import { ModalShell } from '../../common/ModalShell.tsx';
 import {
   ACTIVITY_PRESET_OPTIONS,
   DEFAULT_ACTIVITY_MULTIPLIERS,
-} from '../../../../constants/activity/activityPresets';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
+} from '../../../../constants/activity/activityPresets.ts';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { DayType } from '../../../../types/primitives.ts';

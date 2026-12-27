@@ -1,19 +1,18 @@
-import React from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { FoodSearchModal } from './FoodSearchModal';
-import { closeTopmostStackedModal } from '../../../../utils/visuals/modalStack';
-import { installFakeCamera } from '../../../../tests/helpers/fakeCamera';
+import { FoodSearchModal } from './FoodSearchModal.tsx';
+import { closeTopmostStackedModal } from '../../../../utils/visuals/modalStack.ts';
+import { installFakeCamera } from '../../../../tests/helpers/fakeCamera.ts';
 import type { UserEvent } from '@testing-library/user-event';
 
-vi.mock('../../../../services/foodSearch', async (importOriginal) => ({
+vi.mock('../../../../services/foodSearch.ts', async (importOriginal) => ({
   ...(await importOriginal()),
   searchFoodsLocal: vi.fn(async () => ({ results: [], nextOffset: 0 })),
 }));
 
-vi.mock('../../../../services/foodCatalog', () => ({
+vi.mock('../../../../services/foodCatalog.ts', () => ({
   getDistinctSubcategories: vi.fn(async () => []),
   searchFoods: vi.fn(async () => []),
   getFoodById: vi.fn(),

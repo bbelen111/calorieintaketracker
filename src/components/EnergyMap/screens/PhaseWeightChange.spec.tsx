@@ -1,11 +1,10 @@
-import React from 'react';
 import { act, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { LogbookScreen } from './LogbookScreen';
-import { PhaseDetailScreen } from './PhaseDetailScreen';
-import { useEnergyMapStore } from '../../../store/useEnergyMapStore';
-import { getDefaultEnergyMapData } from '../../../utils/data/storage';
+import { LogbookScreen } from './LogbookScreen.tsx';
+import { PhaseDetailScreen } from './PhaseDetailScreen.tsx';
+import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
+import { getDefaultEnergyMapData } from '../../../utils/data/storage.ts';
 import type { PhaseView } from '../../../types/phases.ts';
 import type { WeightEntry } from '../../../types/measurements.ts';
 

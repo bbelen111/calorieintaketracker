@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Reorder, motion, useDragControls } from 'framer-motion';
 import { GripVertical, Repeat, RotateCcw } from 'lucide-react';
 import {
@@ -9,9 +9,12 @@ import {
   moveScreen,
   normalizeScreenOrder,
   swapScreens,
-} from '../../../../constants/navigation/screens';
-import { SCREEN_ICONS } from '../../common/screenIcons';
-import { GLASS_ACCENT_STYLE, GLASS_PILL_CLASS } from '../../common/glassStyles';
+} from '../../../../constants/navigation/screens.ts';
+import { SCREEN_ICONS } from '../../common/screenIcons.ts';
+import {
+  GLASS_ACCENT_STYLE,
+  GLASS_PILL_CLASS,
+} from '../../common/glassStyles.ts';
 import type { LucideIcon } from 'lucide-react';
 import type { ScreenKey } from '../../../../constants/navigation/screens.ts';
 import type { UserDataInput } from '../../../../types/userData.ts';

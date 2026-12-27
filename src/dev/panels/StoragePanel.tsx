@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { ClipboardPaste, Download, HardDrive, RefreshCw } from 'lucide-react';
-import { useEnergyMapStore } from '../../store/useEnergyMapStore';
-import { buildFullExportPayload } from '../../utils/data/fullExport';
-import { loadAllSessionDetails } from '../../utils/data/sessionDetailsDatabase';
+import { useEnergyMapStore } from '../../store/useEnergyMapStore.ts';
+import { buildFullExportPayload } from '../../utils/data/fullExport.ts';
+import { loadAllSessionDetails } from '../../utils/data/sessionDetailsDatabase.ts';
 import {
   applyDevPastedFixture,
   clearDevCachedFoods,
@@ -11,8 +11,12 @@ import {
   resetDevAllData,
   resetDevHistoryOnly,
   resetDevProfileOnly,
-} from '../devApply';
-import { forceDevSave, reloadDevApp, wipeAllDevStorage } from '../storageTools';
+} from '../devApply.ts';
+import {
+  forceDevSave,
+  reloadDevApp,
+  wipeAllDevStorage,
+} from '../storageTools.ts';
 import {
   DevButton,
   DevCard,
@@ -22,9 +26,9 @@ import {
   useDevVersion,
   copyTextToClipboard,
   formatDevTimestamp,
-} from '../ui';
-import { subscribeDevBackup } from '../devBackup';
-import { formatBytes } from '../storageTools';
+} from '../ui.tsx';
+import { subscribeDevBackup } from '../devBackup.ts';
+import { formatBytes } from '../storageTools.ts';
 import type { ChangeEvent } from 'react';
 import type { DevStorageInfo } from '../storageTools.ts';
 import type { DevFeedbackMessage } from '../ui.tsx';

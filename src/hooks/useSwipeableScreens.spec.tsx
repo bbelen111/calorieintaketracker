@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import { useRef } from 'react';
 import { act, fireEvent, render } from '@testing-library/react';
 import {
   afterAll,
@@ -10,7 +10,7 @@ import {
   vi,
 } from 'vitest';
 
-import { useSwipeableScreens } from './useSwipeableScreens';
+import { useSwipeableScreens } from './useSwipeableScreens.ts';
 import {
   CAROUSEL_SETTLE_MS,
   SCREEN_DRAG_DURATION_ANIMATED,
@@ -20,15 +20,15 @@ import {
   EDGE_RESISTANCE,
   SLIDE_SETTLE_TRANSITION_SET,
   buildSlideTransform,
-} from '../utils/visuals/carouselLoop';
+} from '../utils/visuals/carouselLoop.ts';
 import {
   registerCarouselDragVarSink,
   resetCarouselDragVars,
-} from '../utils/visuals/carouselDragVars';
+} from '../utils/visuals/carouselDragVars.ts';
 import {
   resetMotionMode,
   setMotionMode,
-} from '../utils/visuals/motionPreference';
+} from '../utils/visuals/motionPreference.ts';
 
 type CarouselApi = ReturnType<typeof useSwipeableScreens>;
 interface HarnessProps {

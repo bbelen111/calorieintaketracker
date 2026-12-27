@@ -5,8 +5,6 @@ import { useState, useEffect, useCallback } from 'react';
  *
  * Uses navigator.onLine with online/offline event listeners
  * Also provides a manual refresh function for edge cases
- *
- * @returns {{ isOnline: boolean, lastChecked: number, refresh: () => void }}
  */
 export function useNetworkStatus() {
   const [isOnline, setIsOnline] = useState(() => {

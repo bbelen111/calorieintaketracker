@@ -1,15 +1,15 @@
 import { useCallback, useMemo, useState } from 'react';
 import { applyHeartRateSummary } from '../utils/calculations/sessionHeartRate.ts';
-import { isStepBasedCardioType } from '../utils/calculations/steps';
-import { getTodayDateKey } from '../utils/data/dateKeys';
-import { saveLastSelectedCardioType } from '../utils/data/storage';
+import { isStepBasedCardioType } from '../utils/calculations/steps.ts';
+import { getTodayDateKey } from '../utils/data/dateKeys.ts';
+import { saveLastSelectedCardioType } from '../utils/data/storage.ts';
 import {
   getCurrentLocalTimeString,
   getTimeOfDayFromEpochMs,
   normalizeTimeOfDay,
-} from '../utils/formatting/time';
+} from '../utils/formatting/time.ts';
 import { toLocalDateKey } from '../utils/healthConnectWindow.ts';
-import { normalizeDateKey } from '../utils/measurements/weight';
+import { normalizeDateKey } from '../utils/measurements/weight.ts';
 import { toFavouriteTemplate } from '../utils/sessions/sessionRecord.ts';
 import {
   applySessionTimingEdit,
@@ -21,7 +21,7 @@ import {
   defaultCardioSession,
   getDefaultCardioSessionForType,
   sanitizeCardioDraft,
-} from '../utils/sessions/cardioSessionDraft';
+} from '../utils/sessions/cardioSessionDraft.ts';
 import type { EntityId } from '../types/primitives.ts';
 import type {
   CardioSession,

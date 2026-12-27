@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   Bed,
   Beef,
@@ -15,24 +15,24 @@ import {
   Scale,
   Target,
 } from 'lucide-react';
-import { ModalShell } from '../../common/ModalShell';
-import { TrackerCardMetric } from '../../common/TrackerSelectionCard';
-import { HeartRateSourceGlyph } from '../../common/HeartRateBadges';
+import { ModalShell } from '../../common/ModalShell.tsx';
+import { TrackerCardMetric } from '../../common/TrackerSelectionCard.tsx';
+import { HeartRateSourceGlyph } from '../../common/HeartRateBadges.tsx';
 import {
   describeRestingHrMethod,
   formatSignedBpm,
-} from '../../../../utils/formatting/heartRate';
-import { goals as baseGoals } from '../../../../constants/goals/goals';
-import { normalizeOnTargetTolerance } from '../../../../constants/goals/onTarget';
-import { isHeartRateTrackingEnabled } from '../../../../constants/health/heartRate';
-import { NUTRIENT_META } from '../../../../constants/nutrients/nutrients';
-import { getTodayDateKey } from '../../../../utils/data/dateKeys';
+} from '../../../../utils/formatting/heartRate.ts';
+import { goals as baseGoals } from '../../../../constants/goals/goals.ts';
+import { normalizeOnTargetTolerance } from '../../../../constants/goals/onTarget.ts';
+import { isHeartRateTrackingEnabled } from '../../../../constants/health/heartRate.ts';
+import { NUTRIENT_META } from '../../../../constants/nutrients/nutrients.ts';
+import { getTodayDateKey } from '../../../../utils/data/dateKeys.ts';
 import {
   formatDateLabel,
   formatSignedDelta,
-} from '../../../../utils/measurements/weight';
-import { useUnits } from '../../../../hooks/useUnits';
-import { formatBodyFat } from '../../../../utils/measurements/bodyFat';
+} from '../../../../utils/measurements/weight.ts';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { formatBodyFat } from '../../../../utils/measurements/bodyFat.ts';
 import {
   buildDayLedgerDetailModel,
   describeGoalTarget,
@@ -40,8 +40,8 @@ import {
   isDayOnTarget,
   getAdjacentTrackedDates,
   DAY_LEDGER_BALANCE_META,
-} from '../../../../utils/calculations/dayLedgerPresentation';
-import { formatCustomTdeeModifierPercent } from '../../../../utils/calculations/customTdeeModifier';
+} from '../../../../utils/calculations/dayLedgerPresentation.ts';
+import { formatCustomTdeeModifierPercent } from '../../../../utils/calculations/customTdeeModifier.ts';
 import type { ReactNode, TouchEvent } from 'react';
 import type { GoalKey } from '../../../../types/phases.ts';
 import type { DateKey } from '../../../../types/primitives.ts';

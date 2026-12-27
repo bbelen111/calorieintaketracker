@@ -1,11 +1,11 @@
-import React, { useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { FoodSearchChatPanel } from './FoodSearchChatPanel';
-import { captureMealPhoto } from '../../../../../services/cameraCapture';
-import { installFakeCamera } from '../../../../../tests/helpers/fakeCamera';
+import { FoodSearchChatPanel } from './FoodSearchChatPanel.tsx';
+import { captureMealPhoto } from '../../../../../services/cameraCapture.ts';
+import { installFakeCamera } from '../../../../../tests/helpers/fakeCamera.ts';
 import type { Mock } from 'vitest';
 import type { ComponentProps, ComponentType } from 'react';
 import type { ChatAttachment, ChatMessage } from './chatTypes.ts';
@@ -15,7 +15,7 @@ type PanelProps = ComponentProps<typeof FoodSearchChatPanel>;
 // The camera cases never reach the props left out below.
 const ChatPanel = FoodSearchChatPanel as ComponentType<Partial<PanelProps>>;
 
-vi.mock('../../../../../services/cameraCapture', async (importOriginal) => ({
+vi.mock('../../../../../services/cameraCapture.ts', async (importOriginal) => ({
   ...(await importOriginal()),
   captureMealPhoto: vi.fn(),
 }));

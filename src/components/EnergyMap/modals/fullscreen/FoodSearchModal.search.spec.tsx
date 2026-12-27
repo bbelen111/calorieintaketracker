@@ -1,29 +1,28 @@
-import React from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { FoodSearchModal } from './FoodSearchModal';
+import { FoodSearchModal } from './FoodSearchModal.tsx';
 import {
   searchFoodsLocal,
   searchFoodsOnline,
-} from '../../../../services/foodSearch';
+} from '../../../../services/foodSearch.ts';
 import {
   resetMotionMode,
   setMotionMode,
-} from '../../../../utils/visuals/motionPreference';
-import type { LocalFoodPage } from '../../../../services/foodSearch';
+} from '../../../../utils/visuals/motionPreference.ts';
+import type { LocalFoodPage } from '../../../../services/foodSearch.ts';
 
 type OnlineFoodPage = Awaited<ReturnType<typeof searchFoodsOnline>>;
 type ObserverCallback = (entries: { isIntersecting: boolean }[]) => void;
 
-vi.mock('../../../../services/foodSearch', async (importOriginal) => ({
+vi.mock('../../../../services/foodSearch.ts', async (importOriginal) => ({
   ...(await importOriginal()),
   searchFoodsLocal: vi.fn(),
   searchFoodsOnline: vi.fn(),
 }));
 
-vi.mock('../../../../services/foodCatalog', () => ({
+vi.mock('../../../../services/foodCatalog.ts', () => ({
   getDistinctSubcategories: vi.fn(async () => []),
   searchFoods: vi.fn(async () => []),
   getFoodById: vi.fn(),
@@ -31,7 +30,7 @@ vi.mock('../../../../services/foodCatalog', () => ({
   warmUpFoodCatalog: vi.fn(),
 }));
 
-vi.mock('../../../../services/openrouter', () => ({
+vi.mock('../../../../services/openrouter.ts', () => ({
   AI_CHAT_RAG_ENABLED: false,
   MAX_IMAGE_COUNT: 3,
   validateAttachmentFile: vi.fn(() => ({ valid: true })),

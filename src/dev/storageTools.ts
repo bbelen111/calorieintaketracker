@@ -4,15 +4,15 @@
  * explicit and only called from the Developer settings page.
  */
 import { Preferences } from '@capacitor/preferences';
-import { useEnergyMapStore } from '../store/useEnergyMapStore';
+import { useEnergyMapStore } from '../store/useEnergyMapStore.ts';
 import {
   getPersistenceFootprint,
   saveEnergyMapData,
-} from '../utils/data/storage';
+} from '../utils/data/storage.ts';
 import {
   deleteHistoryDatabase,
   loadAllHistoryDocuments,
-} from '../utils/data/historyDatabase';
+} from '../utils/data/historyDatabase.ts';
 
 interface StoredItem {
   sizeBytes: number;

@@ -103,7 +103,7 @@ const THEME_CONFIG: Record<string, NativeThemeConfig> = {
 
 /**
  * Get the system's preferred color scheme
- * @returns {'dark' | 'light'} The system theme preference
+ * @returns The system theme preference
  */
 export const getSystemTheme = () => {
   if (typeof window === 'undefined') return 'dark';
@@ -114,8 +114,8 @@ export const getSystemTheme = () => {
 
 /**
  * Resolve 'auto' theme to actual theme based on system preference
- * @param {string} theme - Theme key including 'auto'
- * @returns {string} Resolved theme key
+ * @param theme Theme key including 'auto'
+ * @returns Resolved theme key
  */
 export const resolveTheme = (theme: string): string => {
   if (theme === 'auto') {
@@ -216,7 +216,7 @@ const applyKeyboardTheme = async (
  * does not handle is reported as `null` (not as a failure) so a caller can tell
  * "not applicable here" apart from "tried and failed".
  *
- * @param {string} theme - Theme key
+ * @param theme Theme key
  */
 export const applyNativeTheme = async (theme: string) => {
   if (!isNative()) {
@@ -241,8 +241,8 @@ export const applyNativeTheme = async (theme: string) => {
 /**
  * Get CSS custom property value for vignette gradient
  * Returns the appropriate RGB color for the status bar vignette based on theme
- * @param {string} theme - Theme key
- * @returns {string} RGB color string for use in gradients
+ * @param theme Theme key
+ * @returns RGB color string for use in gradients
  */
 export const getVignetteColor = (theme: string): string => {
   const resolvedTheme = resolveTheme(theme);
@@ -252,8 +252,7 @@ export const getVignetteColor = (theme: string): string => {
 
 /**
  * Check if theme is a dark variant
- * @param {string} theme - Theme key
- * @returns {boolean}
+ * @param theme Theme key
  */
 export const isDarkTheme = (theme: string): boolean => {
   const resolvedTheme = resolveTheme(theme);
@@ -263,8 +262,8 @@ export const isDarkTheme = (theme: string): boolean => {
 
 /**
  * Get the CSS class name for a theme
- * @param {string} theme - Theme key including 'auto'
- * @returns {string | null} CSS class name or null for default dark theme
+ * @param theme Theme key including 'auto'
+ * @returns CSS class name or null for default dark theme
  */
 export const getThemeClass = (theme: string): string | null => {
   const resolvedTheme = resolveTheme(theme);

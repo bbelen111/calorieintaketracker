@@ -130,7 +130,7 @@ const normalizeRoute = (
   return next;
 };
 
-/** @returns {object | null} `null` when there is nothing worth storing. */
+/** @returns `null` when there is nothing worth storing. */
 export const normalizeSessionDetails = (
   details: Untrusted<SessionDetails>
 ): SessionDetails | null => {

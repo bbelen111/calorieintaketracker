@@ -2,23 +2,22 @@
  * Shared helpers for weight / body-fat tracker modals and snapshot widgets.
  *
  * Every function here was previously duplicated across:
- *   - WeightTrackerModal.jsx
- *   - BodyFatTrackerModal.jsx
- *   - InsightsScreen.jsx
+ *   - WeightTrackerModal
+ *   - BodyFatTrackerModal
+ *   - InsightsScreen
  *
  * Centralising them guarantees identical assessment logic, wording, and
  * colour mapping between the Insights "preview" cards and the full-screen
  * tracker modals.
  */
 
-import React from 'react';
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import {
   hasTrendData,
   getGoalAlignedTextClass,
-} from '../calculations/goalAlignment';
-import { getDateKeyDayDifference, getTodayDateKey } from '../data/dateKeys';
-import { METRIC_UNITS } from '../units/unitFormatter';
+} from '../calculations/goalAlignment.ts';
+import { getDateKeyDayDifference, getTodayDateKey } from '../data/dateKeys.ts';
+import { METRIC_UNITS } from '../units/unitFormatter.ts';
 import {
   getGoalDirectionThreshold,
   getGoalRateBand,
@@ -84,9 +83,9 @@ export const TrendIcon = ({
  * Return a Tailwind text-colour class based on how the trend aligns with the
  * selected goal.  Delegates to the shared `goalAlignment.ts` utility.
  *
- * @param {object}  trend        – trend object (must have `.label`)
- * @param {string}  selectedGoal – e.g. 'bulking', 'cutting', …
- * @param {string}  metricType   – 'weight' | 'bodyFat'
+ * @param trend trend object (must have `.label`)
+ * @param selectedGoal e.g. 'bulking', 'cutting', …
+ * @param metricType 'weight' | 'bodyFat'
  */
 export const getTrendToneClass = (
   trend: Trend,
@@ -107,10 +106,9 @@ export const getTrendToneClass = (
  * Returns `null` whenever the trend carries no usable rate, so callers render
  * nothing rather than inventing a verdict.
  *
- * @param {object}  trend        – trend object (must have `.weeklyRate` + `.label`)
- * @param {string}  selectedGoal – goal key
- * @param {string}  metricType   – 'weight' | 'bodyFat'
- * @returns {{ text: string, color: string } | null}
+ * @param trend trend object (must have `.weeklyRate` + `.label`)
+ * @param selectedGoal goal key
+ * @param metricType 'weight' | 'bodyFat'
  */
 export const getGoalAlignmentText = (
   trend: Trend,
@@ -173,9 +171,8 @@ const formatBandEdge = (value: number) =>
 /**
  * Return a human-readable goal rate string, e.g. "+0.25-0.45 kg/wk".
  *
- * @param {string} selectedGoal
- * @param {string} metricType – 'weight' | 'bodyFat'
- * @param {object} [units] – unit formatter (weight only)
+ * @param metricType 'weight' | 'bodyFat'
+ * @param units unit formatter (weight only)
  */
 export const getGoalWeeklyTarget = (
   selectedGoal: string,
@@ -203,9 +200,8 @@ export const getGoalWeeklyTarget = (
  * "+0.25 to +0.45 kg/week", "-0.15 to -0.08 %/week", "-0.1 to +0.1 kg/week".
  * An unknown goal reads as maintenance.
  *
- * @param {string} selectedGoal
- * @param {string} metricType – 'weight' | 'bodyFat'
- * @param {object} [units] – unit formatter (weight only)
+ * @param metricType 'weight' | 'bodyFat'
+ * @param units unit formatter (weight only)
  */
 export const getGoalRateRangeText = (
   selectedGoal: string,
@@ -240,9 +236,9 @@ export const getGoalRateRangeText = (
 /**
  * Format a signed weekly rate for display.
  *
- * @param {number} value     – signed rate (kg or % per week)
- * @param {string} metricType – 'weight' | 'bodyFat'
- * @param {object} [units]    – unit formatter (weight only)
+ * @param value signed rate (kg or % per week)
+ * @param metricType 'weight' | 'bodyFat'
+ * @param units unit formatter (weight only)
  */
 export const formatWeeklyRate = (
   value: number,
@@ -317,10 +313,9 @@ export const getDataAgeInDays = (
  * Return a compact "Xd old" warning object with severity (`'warning'` or
  * `'critical'`), or `null` if the data is fresh (< thresholdDays).
  *
- * @param {string} dateKey       – `YYYY-MM-DD` of the latest data point
- * @param {number} [thresholdDays=DATA_OLD_WARNING_DAYS] – staleness threshold in days
- * @param {number} [criticalThresholdDays=DATA_VERY_OLD_WARNING_DAYS] – critical threshold in days
- * @returns {{ text: string, ageDays: number, severity: 'warning'|'critical' }|null}
+ * @param dateKey `YYYY-MM-DD` of the latest data point
+ * @param thresholdDays staleness threshold in days
+ * @param criticalThresholdDays critical threshold in days
  */
 export const getOldDataWarning = (
   dateKey: string | null | undefined,
@@ -349,8 +344,8 @@ export const getOldDataWarning = (
  * Return a compact "Xd old" warning string, or `null` if the data is
  * fresh (< thresholdDays).
  *
- * @param {string} dateKey       – `YYYY-MM-DD` of the latest data point
- * @param {number} [thresholdDays=DATA_OLD_WARNING_DAYS] – staleness threshold in days
+ * @param dateKey `YYYY-MM-DD` of the latest data point
+ * @param thresholdDays staleness threshold in days
  */
 export const getOldDataWarningText = (
   dateKey: string | null | undefined,
@@ -371,15 +366,14 @@ export const getOldDataWarningText = (
  * charts use this to pick solid / dashed / broken bridging styles.
  * Leading/trailing empty slots stay `null` (no invented data at the edges).
  *
- * @param {object} params
- * @param {Array<{ date: string, entry: object|null }>} params.days - Timeline day slots
- * @param {Function} params.getValue - Extract the metric value from an entry
- * @param {number} params.minValue - Chart y-scale minimum
- * @param {number} params.range - Chart y-scale range (> 0)
- * @param {number} params.chartWidth - Viewport width of one full window
- * @param {number} params.windowSize - Days per window (7 / 30) for step sizing
- * @param {number} params.chartHeight - Chart drawing height in px
- * @returns {Array<object|null>} Tagged slots aligned with `days`
+ * @param params.days Timeline day slots
+ * @param params.getValue Extract the metric value from an entry
+ * @param params.minValue Chart y-scale minimum
+ * @param params.range Chart y-scale range (> 0)
+ * @param params.chartWidth Viewport width of one full window
+ * @param params.windowSize Days per window (7 / 30) for step sizing
+ * @param params.chartHeight Chart drawing height in px
+ * @returns Tagged slots aligned with `days`
  */
 export const buildTaggedChartSlots = <Entry,>({
   days,

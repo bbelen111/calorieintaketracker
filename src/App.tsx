@@ -1,18 +1,18 @@
-import React, { useEffect, useCallback, useRef } from 'react';
+import { useEffect, useCallback, useRef } from 'react';
 import { MotionConfig, MotionGlobalConfig } from 'framer-motion';
-import { EnergyMapCalculator } from './components/EnergyMap/EnergyMapCalculator';
-import { useEnergyMapStore } from './store/useEnergyMapStore';
-import { useKeyboardVisible } from './hooks/useKeyboardVisible';
-import { applyNativeTheme, getThemeClass } from './utils/theme';
-import { applyUiScale } from './constants/appearance/uiScale';
-import { applyBackdropStyle } from './constants/appearance/backdrop';
-import { resolveMotionMode } from './constants/appearance/motion';
-import { useMotionMode } from './hooks/useMotionMode';
+import { EnergyMapCalculator } from './components/EnergyMap/EnergyMapCalculator.tsx';
+import { useEnergyMapStore } from './store/useEnergyMapStore.ts';
+import { useKeyboardVisible } from './hooks/useKeyboardVisible.ts';
+import { applyNativeTheme, getThemeClass } from './utils/theme.ts';
+import { applyUiScale } from './constants/appearance/uiScale.ts';
+import { applyBackdropStyle } from './constants/appearance/backdrop.ts';
+import { resolveMotionMode } from './constants/appearance/motion.ts';
+import { useMotionMode } from './hooks/useMotionMode.ts';
 import {
   prefersReducedMotion,
   setMotionMode,
-} from './utils/visuals/motionPreference';
-import { DEV_TOOLS_ENABLED } from './dev/devToolsFlag';
+} from './utils/visuals/motionPreference.ts';
+import { DEV_TOOLS_ENABLED } from './dev/devToolsFlag.ts';
 
 const THEME_CLASSES = [
   'theme-light',
@@ -54,7 +54,7 @@ const App = () => {
     if (!DEV_TOOLS_ENABLED) return undefined;
     let cancelled = false;
     let cleanup: (() => void) | null = null;
-    import('./dev/runtime')
+    import('./dev/runtime.ts')
       .then((module) => {
         if (cancelled) return;
         cleanup = module.startDevRuntime?.() ?? null;

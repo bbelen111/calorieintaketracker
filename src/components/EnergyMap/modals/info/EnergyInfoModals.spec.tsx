@@ -1,15 +1,14 @@
-import React from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { NeatInfoModal } from './NeatInfoModal';
-import { StepsInfoModal } from './StepsInfoModal';
-import { TrainingInfoModal } from './TrainingInfoModal';
-import { CardioInfoModal } from './CardioInfoModal';
-import { GoalInfoModal } from './GoalInfoModal';
-import { MacroInfoModal } from './MacroInfoModal';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore';
+import { NeatInfoModal } from './NeatInfoModal.tsx';
+import { StepsInfoModal } from './StepsInfoModal.tsx';
+import { TrainingInfoModal } from './TrainingInfoModal.tsx';
+import { CardioInfoModal } from './CardioInfoModal.tsx';
+import { GoalInfoModal } from './GoalInfoModal.tsx';
+import { MacroInfoModal } from './MacroInfoModal.tsx';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 
 const INITIAL_STORE = useEnergyMapStore.getState();
 

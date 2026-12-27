@@ -4,7 +4,7 @@ import {
   BarcodeScannerError,
   canUseNativeBarcodeScanner,
   scanNativeBarcode,
-} from './barcodeScanner';
+} from './barcodeScanner.ts';
 import { BarcodeScannerMock, CapacitorMock } from '../tests/mocks/capacitor.ts';
 
 const scanBarcode = BarcodeScannerMock.CapacitorBarcodeScanner.scanBarcode;

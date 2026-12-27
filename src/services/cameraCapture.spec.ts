@@ -4,7 +4,7 @@ import {
   CAMERA_ERROR,
   captureMealPhoto,
   classifyCameraError,
-} from './cameraCapture';
+} from './cameraCapture.ts';
 
 const video = {
   videoWidth: 1440,

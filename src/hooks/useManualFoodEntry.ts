@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
-import { showFoodLogToast } from '../services/toast';
-import { pickManualRelogIdentity } from '../utils/food/loggedEntry';
+import { showFoodLogToast } from '../services/toast.ts';
+import { pickManualRelogIdentity } from '../utils/food/loggedEntry.ts';
 import type {
   FoodEntry,
   FoodFavourite,
