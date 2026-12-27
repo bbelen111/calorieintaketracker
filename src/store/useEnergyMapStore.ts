@@ -420,7 +420,7 @@ const resolveCardioTypes = (userData: UserData): CardioTypeCatalog => {
   const customCardioTypes = userData?.customCardioTypes;
 
   if (!customCardioTypes || typeof customCardioTypes !== 'object') {
-    return baseCardioTypes as CardioTypeCatalog;
+    return baseCardioTypes;
   }
 
   const cached = cardioTypesCache.get(customCardioTypes);

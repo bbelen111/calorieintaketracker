@@ -278,10 +278,7 @@ const buildCalendarTimeline = (
   const lastDate = new Date(todayKey + 'T00:00:00Z');
   if (lastDate < firstDate) return [];
   const calendarDays =
-    Math.round(
-      ((lastDate as unknown as number) - (firstDate as unknown as number)) /
-        86400000
-    ) + 1;
+    Math.round((lastDate.getTime() - firstDate.getTime()) / 86400000) + 1;
   const padding = Math.max(windowDays - calendarDays, 0);
   const slots: BalanceSlot[] = [];
   for (let i = padding; i > 0; i--) {
@@ -495,8 +492,8 @@ export const RollingEnergyBalanceModal = ({
     if (!start || !end || start > end) return null;
     const spanDays =
       Math.round(
-        ((new Date(`${end}T00:00:00Z`) as unknown as number) -
-          (new Date(`${start}T00:00:00Z`) as unknown as number)) /
+        (new Date(`${end}T00:00:00Z`).getTime() -
+          new Date(`${start}T00:00:00Z`).getTime()) /
           86400000
       ) + 1;
     if (spanDays < 1 || spanDays > SMART_ANALYSIS_MAX_SPAN_DAYS) return null;

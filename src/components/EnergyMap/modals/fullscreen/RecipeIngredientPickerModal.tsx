@@ -141,10 +141,7 @@ export const RecipeIngredientPickerModal = ({
   const portionModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
 
   const favouriteFoods = useMemo(
-    () =>
-      (foodFavourites ?? [])
-        .map(favouriteToIngredientFood)
-        .filter(Boolean) as FoodItem[],
+    () => (foodFavourites ?? []).map(favouriteToIngredientFood).filter(Boolean),
     [foodFavourites]
   );
   const pickableCachedFoods = useMemo(

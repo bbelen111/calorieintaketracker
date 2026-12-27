@@ -322,34 +322,30 @@ const resolveMetricEnergyDelta = ({
 
   const hasWeightTarget = Number.isFinite(weightDeltaKcal);
   const hasBodyFatTarget = Number.isFinite(bodyFatDeltaKcal);
-  if (!hasWeightTarget && !hasBodyFatTarget) {
-    return null;
-  }
+  const components = {
+    weightDeltaKcal: hasWeightTarget ? Math.round(weightDeltaKcal) : null,
+    bodyFatDeltaKcal: hasBodyFatTarget ? Math.round(bodyFatDeltaKcal) : null,
+  };
 
-  let resolvedMetric = null;
-  let resolvedTotalDeltaKcal = null;
-
-  if (hasWeightTarget && hasBodyFatTarget) {
-    resolvedMetric = TARGET_METRICS.WEIGHT_AND_BODY_FAT;
+  if (hasWeightTarget) {
     // Physical-model priority: weight target is the primary energy signal.
     // Body-fat target remains as a diagnostic component.
-    resolvedTotalDeltaKcal = weightDeltaKcal;
-  } else if (hasWeightTarget) {
-    resolvedMetric = TARGET_METRICS.WEIGHT;
-    resolvedTotalDeltaKcal = weightDeltaKcal;
-  } else {
-    resolvedMetric = TARGET_METRICS.BODY_FAT;
-    resolvedTotalDeltaKcal = bodyFatDeltaKcal;
+    return {
+      metric: hasBodyFatTarget
+        ? TARGET_METRICS.WEIGHT_AND_BODY_FAT
+        : TARGET_METRICS.WEIGHT,
+      totalDeltaKcal: weightDeltaKcal,
+      components,
+    };
   }
-
-  return {
-    metric: resolvedMetric,
-    totalDeltaKcal: resolvedTotalDeltaKcal!,
-    components: {
-      weightDeltaKcal: hasWeightTarget ? Math.round(weightDeltaKcal) : null,
-      bodyFatDeltaKcal: hasBodyFatTarget ? Math.round(bodyFatDeltaKcal) : null,
-    },
-  };
+  if (hasBodyFatTarget) {
+    return {
+      metric: TARGET_METRICS.BODY_FAT,
+      totalDeltaKcal: bodyFatDeltaKcal,
+      components,
+    };
+  }
+  return null;
 };
 
 /**

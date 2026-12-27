@@ -12,7 +12,6 @@ import type {
   FoodItem,
   MacroValues,
   MicroValues,
-  NutrientKey,
   Recipe,
 } from '../../types/food.ts';
 import type { Untrusted } from '../../types/primitives.ts';
@@ -81,7 +80,7 @@ export const buildAiEntryNutrition = (entry: EntryInput) => {
     fats: roundTenth(toNonNegativeNumber(entry?.fats)),
   };
 
-  (NUTRIENT_KEYS as NutrientKey[]).forEach((key) => {
+  NUTRIENT_KEYS.forEach((key) => {
     const value = normalizeNutrientValue(entry?.[key], key);
     if (value != null) {
       nutrition[key] = value;
@@ -98,8 +97,8 @@ export const buildAiEntryNutrition = (entry: EntryInput) => {
  */
 export const buildFallbackFoodFromEntry = (entry: EntryInput): FoodItem => {
   const grams =
-    Number.isFinite(entry?.grams) && (entry!.grams as number) > 0
-      ? (entry!.grams as number)
+    Number.isFinite(entry?.grams) && entry.grams > 0
+      ? entry.grams
       : DEFAULT_PORTION_GRAMS;
   const toPer100g = (value: unknown): number =>
     Math.round(
@@ -112,7 +111,7 @@ export const buildFallbackFoodFromEntry = (entry: EntryInput): FoodItem => {
     carbs: toPer100g(entry?.carbs),
     fats: toPer100g(entry?.fats),
   };
-  (NUTRIENT_KEYS as NutrientKey[]).forEach((key) => {
+  NUTRIENT_KEYS.forEach((key) => {
     const value = entry?.[key];
     per100g[key] = value == null || value === '' ? null : toPer100g(value);
   });

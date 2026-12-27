@@ -80,7 +80,7 @@ const SETTLE_FINALIZE_EARLY_TOLERANCE_MS = 40;
 
 const measureElementWidth = (element: HTMLElement | null): number => {
   const width = element?.clientWidth;
-  return Number.isFinite(width) && width! > 0 ? width! : 0;
+  return Number.isFinite(width) && width > 0 ? width : 0;
 };
 
 // Edge-fade strengths are quantized before they are written: the ramp is 20px
@@ -611,8 +611,8 @@ export const useSwipeableScreens = (
       const inlineSize = entries?.[0]?.contentBoxSize?.[0]?.inlineSize;
       if (
         Number.isFinite(inlineSize) &&
-        inlineSize! > 0 &&
-        Math.round(inlineSize!) === viewportWidthRef.current
+        inlineSize > 0 &&
+        Math.round(inlineSize) === viewportWidthRef.current
       ) {
         return;
       }

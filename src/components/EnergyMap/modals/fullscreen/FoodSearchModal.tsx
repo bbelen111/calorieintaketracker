@@ -511,7 +511,7 @@ export const FoodSearchModal = ({
             (fav.source === 'user' || fav.isCustom === true)
         )
         .map(favouriteToIngredientFood)
-        .filter(Boolean) as FoodItem[],
+        .filter(Boolean),
     [resolvedFavourites]
   );
   // Saved recipes are derived into ordinary foods and searched alongside the
@@ -519,7 +519,7 @@ export const FoodSearchModal = ({
   // special-casing. They are NOT favourited on save (a favourite would freeze a
   // stale copy of the nutrition); the store is their only source of truth.
   const recipeFoods = useMemo(
-    () => (recipes ?? []).map(buildRecipeFood).filter(Boolean) as RecipeFood[],
+    () => (recipes ?? []).map(buildRecipeFood).filter(Boolean),
     [recipes]
   );
   const recipeFoodsById: Record<string, RecipeFood | undefined> = useMemo(
@@ -2563,7 +2563,7 @@ export const FoodSearchModal = ({
 
         acceptedFiles.forEach((file) => {
           try {
-            validateAttachment!(file);
+            validateAttachment(file);
             nextAttachments.push(createChatAttachment(file));
           } catch (error) {
             nextErrors.push({
@@ -3266,7 +3266,7 @@ export const FoodSearchModal = ({
           (item) => item.kind === 'file' && item.type.startsWith('image/')
         )
         .map((item) => item.getAsFile())
-        .filter(Boolean) as File[];
+        .filter(Boolean);
 
       if (imageFiles.length === 0) {
         return;

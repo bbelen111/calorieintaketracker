@@ -1412,7 +1412,7 @@ const buildSessionEffortDisplay = (session: Partial<DaySession>) => {
 };
 
 const sortSessionRows = (rows: (DaySessionRow | null)[]): DaySessionRow[] =>
-  (rows.filter(Boolean) as DaySessionRow[]).sort((a, b) => {
+  rows.filter(Boolean).sort((a, b) => {
     if (a.startTime && b.startTime) {
       return String(a.startTime).localeCompare(String(b.startTime));
     }

@@ -466,7 +466,7 @@ export const startSensorScan = async () => {
         const entry = {
           deviceId,
           name: result.localName ?? result.device.name ?? 'Heart rate sensor',
-          rssi: Number.isFinite(result.rssi) ? result.rssi! : null,
+          rssi: Number.isFinite(result.rssi) ? result.rssi : null,
         };
         const others = state.scanResults.filter(
           (item) => item.deviceId !== deviceId

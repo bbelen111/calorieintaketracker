@@ -107,7 +107,7 @@ const EMPTY_NUTRITION_TOTALS: NutritionValues = {
 
 const EMPTY_MICRO_COVERAGE: Readonly<Record<NutrientKey, NutrientCoverage>> =
   Object.freeze(
-    (NUTRIENT_KEYS as NutrientKey[]).reduce(
+    NUTRIENT_KEYS.reduce(
       (acc, key) => {
         acc[key] = {
           knownCount: 0,
@@ -260,7 +260,7 @@ export const calculatePhaseMetrics = (
 
     // Per-nutrient averages use only the days where that nutrient was
     // actually logged (untracked nulls never dilute the average).
-    for (const key of NUTRIENT_KEYS as NutrientKey[]) {
+    for (const key of NUTRIENT_KEYS) {
       if (totals[key] != null) {
         nutrientTotals[key] = (nutrientTotals[key] || 0) + totals[key];
         nutrientDays[key] = (nutrientDays[key] || 0) + 1;
@@ -330,8 +330,7 @@ export const calculatePhaseMetrics = (
     const firstDate = new Date(firstEntry.date + 'T00:00:00Z');
     const lastDate = new Date(lastEntry.date + 'T00:00:00Z');
     const daysBetween = Math.max(
-      ((lastDate as unknown as number) - (firstDate as unknown as number)) /
-        (1000 * 60 * 60 * 24),
+      (lastDate.getTime() - firstDate.getTime()) / (1000 * 60 * 60 * 24),
       1
     );
     avgWeeklyRate = (weightChange / daysBetween) * 7;

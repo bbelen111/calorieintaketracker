@@ -103,7 +103,7 @@ export const resolveSessionTiming = ({
       : derived.startedAt;
 
   return {
-    startTime: derived.startTime as string,
+    startTime: derived.startTime,
     startedAt: resolvedStart,
     endedAt: resolvedStart == null ? null : resolvedStart + elapsed * 1000,
     activeDurationSeconds: active,

@@ -16,7 +16,7 @@ import {
   NUTRIENT_KEYS,
   normalizeNutrientValue,
 } from '../../constants/nutrients/nutrients.ts';
-import type { MicroValues, NutrientKey } from '../../types/food.ts';
+import type { MicroValues } from '../../types/food.ts';
 import type { HeartRateEntry } from '../../types/measurements.ts';
 import type { GoalKey, Phase } from '../../types/phases.ts';
 import type {
@@ -442,7 +442,7 @@ export const buildDailySnapshot = ({
   // tracks whether the day's sum is partial (some entries lacked the nutrient).
   const micros = {} as MicroValues;
   const microsCoverage = {} as DailySnapshot['microsCoverage'];
-  (NUTRIENT_KEYS as NutrientKey[]).forEach((key) => {
+  NUTRIENT_KEYS.forEach((key) => {
     micros[key] =
       nutritionTotals[key] != null
         ? normalizeNutrientValue(nutritionTotals[key], key)
@@ -455,7 +455,7 @@ export const buildDailySnapshot = ({
   return {
     date: normalizedDateKey,
     goalAtSnapshot: keepsRecordedGoal
-      ? (recordedGoal as GoalKey)
+      ? recordedGoal
       : normalizeSelectedGoal(userData?.selectedGoal),
     // Daily balance target this day is judged against (kcal, positive =
     // deficit, same convention as `deficit`). Includes an active phase's smart

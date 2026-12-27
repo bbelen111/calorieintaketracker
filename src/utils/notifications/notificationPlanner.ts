@@ -1161,11 +1161,11 @@ export const buildLiveHrGuardNotifications = ({
   kind = 'cardio',
   nowMs = Date.now(),
 }: { startedAtMs?: number; kind?: SessionKind; nowMs?: number } = {}) => {
-  if (!Number.isFinite(startedAtMs) || startedAtMs! <= 0) {
+  if (!Number.isFinite(startedAtMs) || startedAtMs <= 0) {
     return { ongoing: null, forgotAlert: null };
   }
   const label = kind === 'training' ? 'training' : 'cardio';
-  const forgotAtMs = startedAtMs! + LIVE_HR_FORGOT_HOURS * 60 * MS_PER_MINUTE;
+  const forgotAtMs = startedAtMs + LIVE_HR_FORGOT_HOURS * 60 * MS_PER_MINUTE;
 
   const ongoing = {
     id: NOTIFICATION_ID_RANGES.LIVE_HR_ONGOING,

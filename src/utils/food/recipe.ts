@@ -148,7 +148,7 @@ const normalizePer100g = (raw: unknown): NutritionValues | null => {
     const value = toFiniteNumberOrNull((raw as Partial<NutritionValues>)[key]);
     per100g[key] = value != null && value > 0 ? value : 0;
   });
-  (NUTRIENT_KEYS as NutrientKey[]).forEach((key) => {
+  NUTRIENT_KEYS.forEach((key) => {
     const value = toFiniteNumberOrNull((raw as Partial<NutritionValues>)[key]);
     per100g[key] = value == null ? null : Math.max(0, value);
   });
@@ -304,7 +304,7 @@ export const computeRecipeTotals = (
   };
   const microSums = {} as Record<NutrientKey, number>;
   const microUntracked = {} as Record<NutrientKey, boolean>;
-  (NUTRIENT_KEYS as NutrientKey[]).forEach((key) => {
+  NUTRIENT_KEYS.forEach((key) => {
     microSums[key] = 0;
     microUntracked[key] = false;
   });
@@ -328,7 +328,7 @@ export const computeRecipeTotals = (
       totals[key] +=
         Math.max(0, toFiniteNumberOrNull(per100g[key]) ?? 0) * factor;
     });
-    (NUTRIENT_KEYS as NutrientKey[]).forEach((key) => {
+    NUTRIENT_KEYS.forEach((key) => {
       const value = toFiniteNumberOrNull(per100g[key]);
       if (value == null) {
         microUntracked[key] = true;
@@ -344,7 +344,7 @@ export const computeRecipeTotals = (
   );
 
   const micros = {} as MicroValues;
-  (NUTRIENT_KEYS as NutrientKey[]).forEach((key) => {
+  NUTRIENT_KEYS.forEach((key) => {
     micros[key] =
       totals.ingredientCount === 0 || microUntracked[key]
         ? null
@@ -399,7 +399,7 @@ export const buildRecipeFood = (
   MACRO_KEYS.forEach((key) => {
     per100g[key] = per100(totals[key]);
   });
-  (NUTRIENT_KEYS as NutrientKey[]).forEach((key) => {
+  NUTRIENT_KEYS.forEach((key) => {
     const value = totals[key];
     per100g[key] =
       value == null
@@ -486,7 +486,7 @@ export const favouriteToIngredientFood = (
     MACRO_KEYS.forEach((key) => {
       per100g![key] = scale(favourite[key]);
     });
-    (NUTRIENT_KEYS as NutrientKey[]).forEach((key) => {
+    NUTRIENT_KEYS.forEach((key) => {
       per100g![key] =
         toFiniteNumberOrNull(favourite[key]) == null
           ? null

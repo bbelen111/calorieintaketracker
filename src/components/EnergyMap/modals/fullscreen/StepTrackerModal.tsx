@@ -481,10 +481,7 @@ export const StepTrackerModal = ({
       sortedEntries[sortedEntries.length - 1].date + 'T00:00:00Z'
     );
     const calendarDays =
-      Math.round(
-        ((lastDate as unknown as number) - (firstDate as unknown as number)) /
-          86400000
-      ) + 1;
+      Math.round((lastDate.getTime() - firstDate.getTime()) / 86400000) + 1;
     const padding = Math.max(6, 7 - calendarDays);
     const totalSlots = calendarDays + padding;
     const entryMap = new Map(sortedEntries.map((e) => [e.date, e]));
@@ -516,10 +513,7 @@ export const StepTrackerModal = ({
       sortedEntries[sortedEntries.length - 1].date + 'T00:00:00Z'
     );
     const calendarDays =
-      Math.round(
-        ((lastDate as unknown as number) - (firstDate as unknown as number)) /
-          86400000
-      ) + 1;
+      Math.round((lastDate.getTime() - firstDate.getTime()) / 86400000) + 1;
     const padding = Math.max(29, 30 - calendarDays);
     const totalSlots = calendarDays + padding;
     const entryMap = new Map(sortedEntries.map((e) => [e.date, e]));
@@ -593,8 +587,7 @@ export const StepTrackerModal = ({
       const prev = daysWithEntries[index - 1];
       const prevDate = new Date(prev.slot.date + 'T00:00:00Z');
       const daysSince = Math.floor(
-        ((date as unknown as number) - (prevDate as unknown as number)) /
-          86400000
+        (date.getTime() - prevDate.getTime()) / 86400000
       );
       const crossedSunday =
         date.getUTCDay() < prevDate.getUTCDay() || daysSince >= 7;

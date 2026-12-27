@@ -233,10 +233,10 @@ export const RecipeIngredientsSection = ({
     const target = pickerState?.target;
     const config = pickerState?.config;
     if (target?.kind === 'cooked' && config) {
-      if (pickerState!.wheel) {
+      if (pickerState.wheel) {
         const grams = foodUnit.fromPicker(
           nextValue,
-          Number.isFinite(pickerState!.grams) ? pickerState!.grams : null
+          Number.isFinite(pickerState.grams) ? pickerState.grams : null
         );
         onChangeCookedWeight?.(
           String(Math.min(Math.max(grams!, config.min), config.max))

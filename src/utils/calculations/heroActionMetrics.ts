@@ -329,7 +329,7 @@ const buildCaloriesLeftModel = ({
   const targetValue = Math.round(target);
   const remaining = targetValue - eaten;
   const magnitude = energy.value(
-    Math.abs(energyAmount(energy, remaining, target! - exactEaten))
+    Math.abs(energyAmount(energy, remaining, target - exactEaten))
   );
   const verdict = judgeIntakeAgainstTarget({
     intake: eaten,

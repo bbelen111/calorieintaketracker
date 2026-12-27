@@ -177,7 +177,7 @@ export const CollapsibleSection = ({
     if (event.target !== outerRef.current || event.propertyName !== 'height') {
       return;
     }
-    const outer = outerRef.current!;
+    const outer = outerRef.current;
     outer.style.transition = '';
     if (expandedRef.current) {
       outer.style.height = 'auto';

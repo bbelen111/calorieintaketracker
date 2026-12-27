@@ -52,8 +52,8 @@ export const computeNotchGeometry = ({
   }
 
   const safeCornerRadius =
-    Number.isFinite(cornerRadius) && cornerRadius! > 0
-      ? cornerRadius!
+    Number.isFinite(cornerRadius) && cornerRadius > 0
+      ? cornerRadius
       : DEFAULT_CORNER_RADIUS_PX;
   const cornerSpan = Math.ceil(safeCornerRadius) + 1;
   const windowInset = Math.max(0, cornerSpan - 1);

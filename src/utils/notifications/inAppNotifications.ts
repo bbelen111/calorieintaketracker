@@ -714,7 +714,7 @@ export const buildDueInAppNotifications = ({
   }
 
   return {
-    dueItems: dueItems.filter(Boolean) as InAppNotification[],
+    dueItems: dueItems.filter(Boolean),
     todayKey,
   };
 };

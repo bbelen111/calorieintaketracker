@@ -268,7 +268,7 @@ export const ActivityHubView = memo(function ActivityHubView({
   const todayItems = useMemo(
     () =>
       usesLazyResolution
-        ? (todayEntries as Session[]).map(resolveSessionItem!)
+        ? (todayEntries as Session[]).map(resolveSessionItem)
         : (todayEntries as HubSessionItem[]),
     [resolveSessionItem, todayEntries, usesLazyResolution]
   );
@@ -289,7 +289,7 @@ export const ActivityHubView = memo(function ActivityHubView({
     return sliced.map((group) => ({
       dateKey: group.dateKey,
       label: group.label,
-      items: (group.entries as Session[]).map(resolveSessionItem!),
+      items: (group.entries as Session[]).map(resolveSessionItem),
     }));
   }, [historyGroups, resolveSessionItem, showAllHistory, usesLazyResolution]);
 

@@ -392,7 +392,7 @@ export const buildTaggedChartSlots = <Entry,>({
   windowSize: number;
   chartHeight: number;
 }): (ChartSlot | null)[] => {
-  const total = Array.isArray(days) ? days!.length : 0;
+  const total = Array.isArray(days) ? days.length : 0;
   const tagged = new Array<ChartSlot | null>(total).fill(null);
   if (!total || range <= 0) {
     return tagged;

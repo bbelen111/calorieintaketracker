@@ -734,9 +734,9 @@ const resolveSettingsData = ({
     adaptiveThermogenesisSmoothingEnabled:
       userData.adaptiveThermogenesisSmoothingEnabled ?? false,
     adaptiveThermogenesisSmoothingMethod:
-      (userData.adaptiveThermogenesisSmoothingMethod === 'sma'
-        ? 'sma'
-        : 'ema') as 'sma' | 'ema',
+      userData.adaptiveThermogenesisSmoothingMethod === 'sma'
+        ? ('sma' as const)
+        : ('ema' as const),
     adaptiveThermogenesisSmoothingWindowDays: clampInteger(
       userData.adaptiveThermogenesisSmoothingWindowDays,
       3,

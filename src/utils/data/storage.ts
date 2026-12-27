@@ -120,7 +120,6 @@ import type {
   FoodEntry,
   FoodItem,
   MicroValues,
-  NutrientKey,
   NutritionData,
 } from '../../types/food.ts';
 import type {
@@ -1944,7 +1943,7 @@ function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
       // consumers can always read `micros` / `microsCoverage` directly.
       const micros = {} as MicroValues;
       const microsCoverage = {} as DailySnapshot['microsCoverage'];
-      (NUTRIENT_KEYS as NutrientKey[]).forEach((key) => {
+      NUTRIENT_KEYS.forEach((key) => {
         const value = snapshot?.micros?.[key] as unknown;
         micros[key] =
           value == null || value === ''

@@ -237,7 +237,7 @@ const buildGoalModel = ({
 }: GoalModelInput) => {
   const { latest, ageDays } = resolveLatestWeighIn(sortedEntries, todayKey);
   const isWeighInStale =
-    Number.isFinite(ageDays) && ageDays! > NUDGE_STALE_WEIGH_IN_DAYS;
+    Number.isFinite(ageDays) && ageDays > NUDGE_STALE_WEIGH_IN_DAYS;
   const trend = weightTrend ?? calculateWeightTrend(sortedEntries);
   const hasTrend = hasTrendData(trend);
 
@@ -259,7 +259,7 @@ const buildGoalModel = ({
 
   let nudge: GoalPlanNudge | null = null;
   if (isWeighInStale) {
-    nudge = { kind: GOAL_PLAN_NUDGE.STALE_WEIGH_IN, days: ageDays! };
+    nudge = { kind: GOAL_PLAN_NUDGE.STALE_WEIGH_IN, days: ageDays };
   } else if (
     CUT_GOALS.has(selectedGoal) &&
     elapsedDays >= NUDGE_LONG_CUT_DAYS
@@ -300,20 +300,20 @@ const buildPhaseModel = ({
   const endDate = phase.endDate ?? null;
 
   const sinceStart = getDateKeyDayDifference(startDate, todayKey);
-  const dayNumber = Number.isFinite(sinceStart) ? sinceStart! + 1 : null;
+  const dayNumber = Number.isFinite(sinceStart) ? sinceStart + 1 : null;
   const startsInDays =
-    Number.isFinite(sinceStart) && sinceStart! < 0 ? -sinceStart! : 0;
+    Number.isFinite(sinceStart) && sinceStart < 0 ? -sinceStart : 0;
 
   const span = endDate ? getDateKeyDayDifference(startDate, endDate) : null;
-  const totalDays = Number.isFinite(span) && span! >= 0 ? span! + 1 : null;
+  const totalDays = Number.isFinite(span) && span >= 0 ? span + 1 : null;
   const daysLeft = endDate ? getDateKeyDayDifference(todayKey, endDate) : null;
 
   let state: Exclude<GoalPlanState, 'goal'> = GOAL_PLAN_STATE.PHASE;
-  if (Number.isFinite(daysLeft) && daysLeft! < 0) {
+  if (Number.isFinite(daysLeft) && daysLeft < 0) {
     state = GOAL_PLAN_STATE.PHASE_OVERDUE;
   } else if (
     Number.isFinite(daysLeft) &&
-    daysLeft! <= PHASE_ENDING_SOON_DAYS &&
+    daysLeft <= PHASE_ENDING_SOON_DAYS &&
     startsInDays === 0
   ) {
     state = GOAL_PLAN_STATE.PHASE_ENDING;
@@ -385,7 +385,7 @@ const buildPhaseModel = ({
     weight: {
       startKg: startWeightKg,
       currentKg: current?.weight ?? null,
-      changeKg: hasChange ? current!.weight - startWeightKg! : null,
+      changeKg: hasChange ? current.weight - startWeightKg : null,
       targetKg,
     },
     targetBodyFat: toFiniteOrNull(phase.targetBodyFat),

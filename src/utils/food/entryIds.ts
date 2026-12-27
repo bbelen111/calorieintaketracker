@@ -57,7 +57,7 @@ export const repairDayEntryIds = (meals: DayMeals): DayMeals => {
   // entry that comes later in the day.
   let lastId = listDayEntries(meals).reduce(
     (max, entry) =>
-      Number.isFinite(entry?.id) ? Math.max(max, entry.id as number) : max,
+      Number.isFinite(entry?.id) ? Math.max(max, entry.id) : max,
     0
   );
   const takenIds: Set<EntityId> = new Set();

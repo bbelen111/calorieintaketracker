@@ -567,10 +567,7 @@ export const WeightTrackerModal = ({
       sortedEntries[sortedEntries.length - 1].date + 'T00:00:00Z'
     );
     const calendarDays =
-      Math.round(
-        ((lastDate7d as unknown as number) - (firstDate as unknown as number)) /
-          86400000
-      ) + 1;
+      Math.round((lastDate7d.getTime() - firstDate.getTime()) / 86400000) + 1;
     const padding = Math.max(6, 7 - calendarDays);
     const totalSlots = calendarDays + padding;
     const entryMap = new Map(sortedEntries.map((e) => [e.date, e]));
@@ -602,10 +599,7 @@ export const WeightTrackerModal = ({
       sortedEntries[sortedEntries.length - 1].date + 'T00:00:00Z'
     );
     const calendarDays =
-      Math.round(
-        ((lastDate as unknown as number) - (firstDate as unknown as number)) /
-          86400000
-      ) + 1;
+      Math.round((lastDate.getTime() - firstDate.getTime()) / 86400000) + 1;
     const padding = Math.max(29, 30 - calendarDays);
     const totalSlots = calendarDays + padding;
     const entryMap = new Map(sortedEntries.map((e) => [e.date, e]));

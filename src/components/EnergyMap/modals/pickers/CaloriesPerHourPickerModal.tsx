@@ -137,7 +137,7 @@ export const CaloriesPerHourPickerModal = ({
     // An untouched value is kept as it was, not re-derived from the wheel step.
     const isUntouched =
       Number.isFinite(value) && wheel.fromKcal(value) === selectedCalories;
-    onSave?.(isUntouched ? value! : energy.fromPicker(selectedCalories)!);
+    onSave?.(isUntouched ? value : energy.fromPicker(selectedCalories)!);
   }, [energy, onSave, selectedCalories, value, wheel]);
 
   return (

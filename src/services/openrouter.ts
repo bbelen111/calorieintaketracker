@@ -608,7 +608,7 @@ async function queueRateLimitBackoff(
   delayMs: number,
   signal: AbortSignal | null
 ) {
-  let release: () => void;
+  let release = () => {};
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
@@ -620,7 +620,7 @@ async function queueRateLimitBackoff(
   try {
     await sleepWithSignal(delayMs, signal);
   } finally {
-    release!();
+    release();
     if (rateLimitBackoffQueue === gate) {
       rateLimitBackoffQueue = Promise.resolve();
     }
@@ -687,7 +687,7 @@ async function waitForClientRateLimitSlot(signal: AbortSignal | null) {
 }
 
 async function acquireClientRateLimitSlot(signal: AbortSignal | null) {
-  let release: () => void;
+  let release = () => {};
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
@@ -699,7 +699,7 @@ async function acquireClientRateLimitSlot(signal: AbortSignal | null) {
   try {
     await waitForClientRateLimitSlot(signal);
   } finally {
-    release!();
+    release();
     if (requestSlotQueue === gate) {
       requestSlotQueue = Promise.resolve();
     }
@@ -848,7 +848,7 @@ function toOpenRouterContentPart(part: ContentPart): MessagePart {
   return {
     type: 'image_url',
     image_url: {
-      url: `data:${part.inlineData!.mimeType};base64,${part.inlineData!.data}`,
+      url: `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`,
     },
   };
 }
