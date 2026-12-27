@@ -162,9 +162,9 @@ export const BodyFatPicker = ({ value, onChange }: BodyFatPickerProps) => {
 
   useEffect(
     () => () => {
-      clearTimeout(wholeTimeoutRef.current!);
-      clearTimeout(decimalTimeoutRef.current!);
-      clearTimeout(userDrivenTimeoutRef.current!);
+      clearTimeout(wholeTimeoutRef.current);
+      clearTimeout(decimalTimeoutRef.current);
+      clearTimeout(userDrivenTimeoutRef.current);
     },
     []
   );

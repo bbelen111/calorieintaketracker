@@ -34,7 +34,10 @@ import type {
   DailySnapshots,
 } from '../../src/types/snapshots.ts';
 import type { DateKey, DeficitKcal } from '../../src/types/primitives.ts';
-import type { HeroSlot } from '../../src/constants/appearance/heroAction.ts';
+import type {
+  HeroSlot,
+  HeroSlots,
+} from '../../src/constants/appearance/heroAction.ts';
 import type { GoalKey } from '../../src/types/phases.ts';
 import type { UserData } from '../../src/types/userData.ts';
 
@@ -207,7 +210,11 @@ test('Body Fat steps aside while tracking is off, without being rewritten', () =
 });
 
 test('assignHeroSlot swaps any two allowed metrics across all three tiles', () => {
-  const slots = { pill: 'calories', left: 'weight', right: 'bodyFat' };
+  const slots: HeroSlots = {
+    pill: 'calories',
+    left: 'weight',
+    right: 'bodyFat',
+  };
 
   assert.deepEqual(assignHeroSlot(slots, 'pill', 'steps'), {
     pill: 'steps',
@@ -247,7 +254,7 @@ test('assignHeroSlot swaps any two allowed metrics across all three tiles', () =
 });
 
 test('assignHeroSlot refuses Body Fat while tracking is off', () => {
-  const slots = { pill: 'calories', left: 'weight', right: 'steps' };
+  const slots: HeroSlots = { pill: 'calories', left: 'weight', right: 'steps' };
   assert.equal(
     assignHeroSlot(slots, 'right', 'bodyFat', {
       bodyFatTrackingEnabled: false,

@@ -139,7 +139,9 @@ export const useCameraStream = (isActive = true) => {
 
     const applied = await setTorch(track, !isTorchOn);
     if (applied && trackRef.current === track) {
-      setOutcome((previous) => ({ ...previous!, isTorchOn: !isTorchOn }));
+      setOutcome(
+        (previous) => previous && { ...previous, isTorchOn: !isTorchOn }
+      );
     }
   }, [isTorchOn]);
 

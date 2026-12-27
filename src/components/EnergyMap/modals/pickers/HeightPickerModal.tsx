@@ -55,7 +55,7 @@ const CentimetreHeightPickerModal = ({
   useEffect(() => {
     let timeout = timeoutRef.current;
     return () => {
-      clearTimeout(timeout!);
+      clearTimeout(timeout);
     };
   }, []);
 

@@ -117,6 +117,11 @@ import {
   buildReplacementSession,
   createSessionId,
 } from '../utils/sessions/sessionRecord.ts';
+import { entriesOf } from '../utils/data/typedObject.ts';
+import {
+  surplusToDeficit,
+  toSurplusKcal,
+} from '../utils/calculations/energySign.ts';
 import type { StoreApi } from 'zustand';
 import type {
   BodyFatEntry,
@@ -127,7 +132,6 @@ import type {
 import type { PhaseLog, PhaseLogV2, PhaseView } from '../types/phases.ts';
 import type {
   DateKey,
-  DeficitKcal,
   EntityId,
   SurplusKcal,
   Untrusted,
@@ -149,12 +153,6 @@ import type { UserData } from '../types/userData.ts';
 import type { StoredPhaseLogV2 } from '../utils/data/phaseLogV2.ts';
 import type { HeroSlot } from '../constants/appearance/heroAction.ts';
 
-/** Each Home hero slot and the `userData` field that stores its metric. */
-type HeroSlotField = [
-  slot: 'pill' | 'left' | 'right',
-  field: 'heroActionMetric' | 'heroTileLeftMetric' | 'heroTileRightMetric',
-];
-
 /** `userData`, everything `deriveState` works out from it, and the actions. */
 export type EnergyMapState = ReturnType<typeof deriveState> &
   EnergyMapActions & {
@@ -175,11 +173,10 @@ interface CachedBurn {
   value: number;
 }
 
-const HERO_FIELD_TO_SLOT: Record<string, HeroSlot> = Object.fromEntries(
-  Object.entries(HERO_SLOT_FIELDS).map(([slot, field]) => [
-    field,
-    slot as HeroSlot,
-  ])
+const HERO_SLOT_ENTRIES = entriesOf(HERO_SLOT_FIELDS);
+
+const HERO_FIELD_TO_SLOT = new Map<string, HeroSlot>(
+  HERO_SLOT_ENTRIES.map(([slot, field]) => [field, slot])
 );
 
 const SAVE_DEBOUNCE_MS = 1000;
@@ -264,7 +261,7 @@ const resolveGoalDeltaOverride = (
     Number.isFinite(phaseGoalDelta);
 
   return shouldApplyPhaseDelta
-    ? (Math.round(phaseGoalDelta) as SurplusKcal)
+    ? toSurplusKcal(Math.round(phaseGoalDelta))
     : null;
 };
 
@@ -375,16 +372,19 @@ const getCachedDateBurn = ({
 const normalizeTrainingTypeCatalog = (
   trainingTypeCatalog: Record<string, Untrusted<TrainingType>>
 ): TrainingTypeCatalog =>
-  Object.entries(trainingTypeCatalog).reduce((acc, [key, entry]) => {
-    const numericCalories = Number(entry?.caloriesPerHour);
-    acc[key] = {
-      label: (entry?.label as string | undefined) ?? key,
-      caloriesPerHour: Number.isFinite(numericCalories)
-        ? Math.max(0, numericCalories)
-        : 0,
-    };
-    return acc;
-  }, {} as TrainingTypeCatalog);
+  Object.entries(trainingTypeCatalog).reduce<TrainingTypeCatalog>(
+    (acc, [key, entry]) => {
+      const numericCalories = Number(entry?.caloriesPerHour);
+      acc[key] = {
+        label: typeof entry?.label === 'string' ? entry.label : key,
+        caloriesPerHour: Number.isFinite(numericCalories)
+          ? Math.max(0, numericCalories)
+          : 0,
+      };
+      return acc;
+    },
+    {}
+  );
 
 const DEFAULT_RESOLVED_TRAINING_TYPES = normalizeTrainingTypeCatalog(
   DEFAULT_TRAINING_TYPE_CATALOG
@@ -849,12 +849,13 @@ const deriveState = (userData: UserData) => {
     phaseGoalDeltaSourcePhaseId != null &&
     phaseGoalDeltaSourcePhaseId === activePhaseId &&
     Number.isFinite(phaseGoalDelta);
-  const goalDailyBalanceTarget =
+  const goalDailyBalanceTarget = surplusToDeficit(
     activePhase?.status === PHASE_STATUS.ACTIVE &&
-    activePhase?.id != null &&
-    isPhaseDeltaOwned
-      ? (-Math.round(phaseGoalDelta) as DeficitKcal)
-      : (-resolveGoalCalorieDelta(selectedGoal) as DeficitKcal);
+      activePhase?.id != null &&
+      isPhaseDeltaOwned
+      ? toSurplusKcal(Math.round(phaseGoalDelta))
+      : resolveGoalCalorieDelta(selectedGoal)
+  );
 
   return {
     trainingTypes,
@@ -929,31 +930,32 @@ const updateUserData = (
  * session never claims details that were not saved; an interrupted save leaves
  * an orphan record that `pruneSessionDetails` removes. Without `details` the
  * session is written synchronously.
+ *
+ * The three casts below are for the compiler alone: it cannot match the pieces
+ * of a generic session, or method names built from `name`, to their types.
+ * `SessionActions` still checks every caller.
  */
 const buildSessionActions = <Name extends keyof SessionByName>(
   set: SetState,
   get: GetState,
   {
-    field,
     name,
     idPrefix,
+    read,
+    write,
   }: {
-    field: 'cardioSessions' | 'trainingSessions';
     name: Name;
     idPrefix: string;
+    read: (userData: UserData) => SessionByName[Name][] | undefined;
+    write: (userData: UserData, sessions: SessionByName[Name][]) => UserData;
   }
 ): SessionActions<Name> => {
   const findSession = (id: EntityId) =>
-    ((get().userData[field] ?? []) as SessionByName[Name][]).find(
-      (session) => session.id === id
-    );
+    read(get().userData)?.find((session) => session.id === id);
   const writeSessions = (
     change: (sessions: SessionByName[Name][]) => SessionByName[Name][]
   ): void =>
-    updateUserData(set, get, (prev) => ({
-      ...prev,
-      [field]: change((prev[field] ?? []) as SessionByName[Name][]),
-    }));
+    updateUserData(set, get, (prev) => write(prev, change(read(prev) ?? [])));
 
   return {
     [`add${name}`]: async (
@@ -1167,27 +1169,21 @@ export const useEnergyMapStore = createWithEqualityFn<
         // Picking a metric another slot already shows swaps the two; Body Fat
         // and Resting HR are refused while their tracking is off. The slots are
         // settled first so a stale stored pick can't be swapped into place.
-        if (HERO_FIELD_TO_SLOT[field]) {
+        const heroSlot = HERO_FIELD_TO_SLOT.get(field);
+        if (heroSlot) {
           const options = getHeroAvailability(prev);
           const current = readHeroSlots(prev, options);
-          const next = assignHeroSlot(
-            current,
-            HERO_FIELD_TO_SLOT[field],
-            value as string,
-            options
+          const next = assignHeroSlot(current, heroSlot, value, options);
+          const unchanged = HERO_SLOT_ENTRIES.every(
+            ([slot, slotField]) => prev[slotField] === next[slot]
           );
-          const unchanged = (
-            Object.entries(HERO_SLOT_FIELDS) as HeroSlotField[]
-          ).every(([slot, slotField]) => prev[slotField] === next[slot]);
           if (unchanged) {
             return prev;
           }
           const updated = { ...prev };
-          (Object.entries(HERO_SLOT_FIELDS) as HeroSlotField[]).forEach(
-            ([slot, slotField]) => {
-              updated[slotField] = next[slot];
-            }
-          );
+          HERO_SLOT_ENTRIES.forEach(([slot, slotField]) => {
+            updated[slotField] = next[slot];
+          });
           return updated;
         }
 
@@ -1399,22 +1395,23 @@ export const useEnergyMapStore = createWithEqualityFn<
           !allowedRangeSet.has(currentSelection.stepRange)
             ? resolveClosestStepRange(normalized, currentSelection.stepRange)
             : currentSelection.stepRange;
-        const selectionChanged =
-          Boolean(remappedStepRange) &&
-          remappedStepRange !== currentSelection.stepRange;
+        const changedStepRange =
+          remappedStepRange && remappedStepRange !== currentSelection.stepRange
+            ? remappedStepRange
+            : null;
         const rangesUnchanged =
           current.length === normalized.length &&
           current.every((range, index) => range === normalized[index]);
         const pinsUnchanged = nextPins.length === currentPins.length;
-        if (rangesUnchanged && pinsUnchanged && !selectionChanged) {
+        if (rangesUnchanged && pinsUnchanged && !changedStepRange) {
           return prev;
         }
         return {
           ...prev,
           stepRanges: normalized,
           pinnedCalorieTargets: pinsUnchanged ? currentPins : nextPins,
-          calorieTargetSelection: selectionChanged
-            ? { ...currentSelection, stepRange: remappedStepRange! }
+          calorieTargetSelection: changedStepRange
+            ? { ...currentSelection, stepRange: changedStepRange }
             : prev.calorieTargetSelection,
         };
       });
@@ -1457,14 +1454,19 @@ export const useEnergyMapStore = createWithEqualityFn<
     },
 
     ...buildSessionActions(set, get, {
-      field: 'cardioSessions',
       name: 'CardioSession',
       idPrefix: 'crd',
+      read: (userData) => userData.cardioSessions,
+      write: (userData, cardioSessions) => ({ ...userData, cardioSessions }),
     }),
     ...buildSessionActions(set, get, {
-      field: 'trainingSessions',
       name: 'TrainingSession',
       idPrefix: 'trn',
+      read: (userData) => userData.trainingSessions,
+      write: (userData, trainingSessions) => ({
+        ...userData,
+        trainingSessions,
+      }),
     }),
 
     addCardioFavourite: (session) => {
@@ -2200,15 +2202,13 @@ export const useEnergyMapStore = createWithEqualityFn<
       const changedDates: DateKey[] = [];
       updateUserData(set, get, (prev) => {
         const byDate = new Map(
-          (Array.isArray(prev.heartRateEntries) ? prev.heartRateEntries : [])
-            .filter((entry) => normalizeDateKey(entry?.date))
-            .map(
-              (entry) =>
-                [normalizeDateKey(entry.date), entry] as [
-                  DateKey,
-                  HeartRateEntry,
-                ]
-            )
+          (Array.isArray(prev.heartRateEntries)
+            ? prev.heartRateEntries
+            : []
+          ).flatMap((entry): [DateKey, HeartRateEntry][] => {
+            const date = normalizeDateKey(entry?.date);
+            return date ? [[date, entry]] : [];
+          })
         );
         const now = Date.now();
         incomingEntries.forEach((incoming) => {
@@ -2383,7 +2383,7 @@ export const useEnergyMapStore = createWithEqualityFn<
         return {
           ...prev,
           phaseGoalCalorieDelta: shouldSetPhaseGoalDelta
-            ? (Math.round(nextPhaseGoalDelta) as SurplusKcal)
+            ? toSurplusKcal(Math.round(nextPhaseGoalDelta))
             : null,
           phaseGoalCalorieDeltaSourcePhaseId: shouldSetPhaseGoalDelta
             ? newPhase.id

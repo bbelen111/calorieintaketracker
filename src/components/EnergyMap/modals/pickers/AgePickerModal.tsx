@@ -46,7 +46,7 @@ export const AgePickerModal = ({
     () => () => {}
   );
 
-  useEffect(() => () => clearTimeout(timeoutRef.current!), []);
+  useEffect(() => () => clearTimeout(timeoutRef.current), []);
 
   useEffect(() => {
     if (!isOpen || !scrollRef.current) {

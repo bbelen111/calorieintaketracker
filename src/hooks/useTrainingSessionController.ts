@@ -293,7 +293,9 @@ export const useTrainingSessionController = ({
       return;
     }
 
-    onUserDataChange('selectedTrainingType', draft.type as string);
+    if (draft.type) {
+      onUserDataChange('selectedTrainingType', draft.type);
+    }
     onUserDataChange('trainingDuration', getSessionActiveHours(draft));
     trainingModal.requestClose();
   }, [
@@ -368,7 +370,9 @@ export const useTrainingSessionController = ({
         onAddTrainingSession(sanitized);
       }
 
-      onUserDataChange('selectedTrainingType', sanitized.type as string);
+      if (sanitized.type) {
+        onUserDataChange('selectedTrainingType', sanitized.type);
+      }
 
       trainingFavouritesModal.requestClose();
       trainingModal.requestClose();

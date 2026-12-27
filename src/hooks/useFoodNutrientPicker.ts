@@ -30,17 +30,6 @@ export const useFoodNutrientPicker = ({
   onChangeField,
   isEnergyKj = false,
 }: FoodNutrientPickerOptions) => {
-  const {
-    calories,
-    protein,
-    carbs,
-    fats,
-    fiber,
-    sodium,
-    saturatedFats,
-    sugars,
-  } = values ?? {};
-
   const [pickerConfigState, setPickerConfigState] =
     useState<PickerConfig | null>(null);
 
@@ -54,24 +43,7 @@ export const useFoodNutrientPicker = ({
         return;
       }
 
-      let currentValue = 0;
-      if (fieldKey === 'calories') {
-        currentValue = Number.parseFloat(calories!);
-      } else if (fieldKey === 'protein') {
-        currentValue = Number.parseFloat(protein!);
-      } else if (fieldKey === 'carbs') {
-        currentValue = Number.parseFloat(carbs!);
-      } else if (fieldKey === 'fats') {
-        currentValue = Number.parseFloat(fats!);
-      } else if (fieldKey === 'fiber') {
-        currentValue = Number.parseFloat(fiber!);
-      } else if (fieldKey === 'sodium') {
-        currentValue = Number.parseFloat(sodium!);
-      } else if (fieldKey === 'saturatedFats') {
-        currentValue = Number.parseFloat(saturatedFats!);
-      } else if (fieldKey === 'sugars') {
-        currentValue = Number.parseFloat(sugars!);
-      }
+      const currentValue = Number.parseFloat(values?.[fieldKey] ?? '');
 
       // Energy in kJ has its own picker, so a label's value can be entered to
       // the unit; it works in kcal on both sides.
@@ -87,18 +59,7 @@ export const useFoodNutrientPicker = ({
       });
       modal.open();
     },
-    [
-      calories,
-      carbs,
-      fats,
-      fiber,
-      isEnergyKj,
-      modal,
-      protein,
-      saturatedFats,
-      sodium,
-      sugars,
-    ]
+    [isEnergyKj, modal, values]
   );
 
   const handleSave = useCallback(

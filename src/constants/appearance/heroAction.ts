@@ -27,7 +27,7 @@ export type HeroMetric =
   (typeof HERO_ACTION_METRICS)[keyof typeof HERO_ACTION_METRICS];
 export type HeroSlot = (typeof HERO_SLOTS)[keyof typeof HERO_SLOTS];
 /** The metric each Home tile shows. */
-export type HeroSlots = Record<HeroSlot, string>;
+export type HeroSlots = Record<HeroSlot, HeroMetric>;
 
 export interface HeroAvailability {
   bodyFatTrackingEnabled?: boolean;
@@ -249,7 +249,7 @@ export const isHeroMetricAvailable = (
     bodyFatTrackingEnabled = true,
     heartRateTrackingEnabled = true,
   }: HeroAvailability = {}
-): boolean =>
+): metric is HeroMetric =>
   VALID_KEYS.has(metric) &&
   (bodyFatTrackingEnabled || metric !== HERO_ACTION_METRICS.BODY_FAT) &&
   (heartRateTrackingEnabled || metric !== HERO_ACTION_METRICS.RESTING_HR);
@@ -259,7 +259,7 @@ export const isHeroMetricAllowedInSlot = (
   slot: HeroSlot,
   metric: unknown,
   availability?: HeroAvailability
-): boolean =>
+): metric is HeroMetric =>
   SLOT_ORDER.includes(slot) && isHeroMetricAvailable(metric, availability);
 
 /** Options offered in Settings for one Home slot. */
@@ -300,7 +300,7 @@ export const resolveHeroSlots = (
   const used = new Set<unknown>();
 
   return recordOf(SLOT_ORDER, (slot) => {
-    const isFree = (key: unknown): key is string =>
+    const isFree = (key: unknown): key is HeroMetric =>
       isHeroMetricAllowedInSlot(slot, key, availability) && !used.has(key);
     const picked = slots?.[slot];
     const metric = isFree(picked)
@@ -337,7 +337,7 @@ export const readHeroSlots = (
 export const assignHeroSlot = (
   slots: HeroSlots,
   slot: HeroSlot,
-  metric: string,
+  metric: unknown,
   availability?: HeroAvailability
 ): HeroSlots => {
   if (!isHeroMetricAllowedInSlot(slot, metric, availability)) {
@@ -348,7 +348,8 @@ export const assignHeroSlot = (
     return slots;
   }
   const holder = SLOT_ORDER.find((other) => slots[other] === metric);
-  const next = { ...slots, [slot]: metric };
+  const next = { ...slots };
+  next[slot] = metric;
   if (holder) {
     if (isHeroMetricAllowedInSlot(holder, current, availability)) {
       next[holder] = current;

@@ -17,6 +17,7 @@ import {
   normalizeSyncedDistanceMeters,
 } from '../constants/activity/stepBurn.ts';
 import { resolveHealthAvailability } from '../services/healthBridge.ts';
+import { getErrorMessage } from '../utils/formatting/errorMessage.ts';
 import type { PluginListenerHandle } from '@capacitor/core';
 import type {
   AuthorizationOptions,
@@ -292,11 +293,10 @@ export const useHealthConnect = () => {
       }
 
       // Exact-midnight window-build edge case: retry with a rolling 24h fallback.
+      const primaryMessage = getErrorMessage(primaryError);
       const shouldRetryWithFallback =
-        String((primaryError as Error)?.message ?? primaryError ?? '').includes(
-          'startTime must be before endTime'
-        ) ||
-        String((primaryError as Error)?.message ?? primaryError ?? '').includes(
+        primaryMessage.includes('startTime must be before endTime') ||
+        primaryMessage.includes(
           'endDate must be greater than or equal to startDate'
         );
 
@@ -365,7 +365,7 @@ export const useHealthConnect = () => {
       }
     } catch (err) {
       console.error('[HealthConnect] Initialization failed:', err);
-      setError((err as Error).message || 'Failed to initialize Health Connect');
+      setError(getErrorMessage(err, 'Failed to initialize Health Connect'));
       setStatus(HealthConnectStatus.ERROR);
     } finally {
       setIsLoading(false);
@@ -412,8 +412,7 @@ export const useHealthConnect = () => {
     } catch (err) {
       console.error('[HealthConnect] Connect failed:', err);
       setError(
-        (err as Error).message ||
-          `Failed to connect to ${getHealthSourceName()}`
+        getErrorMessage(err, `Failed to connect to ${getHealthSourceName()}`)
       );
       setStatus(HealthConnectStatus.ERROR);
     } finally {
@@ -442,7 +441,7 @@ export const useHealthConnect = () => {
       }
     } catch (err) {
       console.error('[HealthConnect] Refresh failed:', err);
-      setError((err as Error).message || 'Failed to refresh step data');
+      setError(getErrorMessage(err, 'Failed to refresh step data'));
     } finally {
       setIsLoading(false);
     }
@@ -528,8 +527,7 @@ export const useHealthConnect = () => {
     } catch (err) {
       console.error('[HealthConnect] Failed to write test data:', err);
       setError(
-        'Failed to write test data: ' +
-          ((err as Error).message || 'Unknown error')
+        'Failed to write test data: ' + getErrorMessage(err, 'Unknown error')
       );
       return false;
     }

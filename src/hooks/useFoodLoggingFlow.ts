@@ -12,6 +12,7 @@ import type {
   FoodItem,
   NutritionData,
   Recipe,
+  FavouritePortion,
 } from '../types/food.ts';
 import type { DateKey, EntityId } from '../types/primitives.ts';
 import type { EnergyMapActions } from '../types/store.ts';
@@ -584,7 +585,9 @@ export const useFoodLoggingFlow = ({
   const handleCreateFoodFavourite = useCallback(
     (
       foodEntry:
-        (Omit<FoodEntry, 'id'> & { portionInfo?: unknown }) | null | undefined,
+        | (Omit<FoodEntry, 'id'> & { portionInfo?: FavouritePortion | null })
+        | null
+        | undefined,
       sourceFood?: FoodItem | null
     ) => {
       if (!foodEntry) return;
@@ -609,9 +612,9 @@ export const useFoodLoggingFlow = ({
         source,
         per100g: sourceFood?.per100g || null,
         portions: sourceFood?.portions || [],
-        ...((foodEntry.portionInfo && {
-          portionInfo: foodEntry.portionInfo,
-        }) as object),
+        ...(foodEntry.portionInfo
+          ? { portionInfo: foodEntry.portionInfo }
+          : {}),
       };
 
       onAddFoodFavourite(favourite);

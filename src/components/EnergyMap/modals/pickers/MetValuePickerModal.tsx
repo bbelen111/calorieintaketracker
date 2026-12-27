@@ -87,7 +87,7 @@ export const MetValuePickerModal = ({
     () => () => {}
   );
 
-  useEffect(() => () => clearTimeout(timeoutRef.current!), []);
+  useEffect(() => () => clearTimeout(timeoutRef.current), []);
 
   useEffect(() => {
     setHandleScroll(() =>

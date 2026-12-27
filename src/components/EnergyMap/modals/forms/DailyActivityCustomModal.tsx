@@ -59,7 +59,7 @@ export const DailyActivityCustomModal = ({
     () => () => {}
   );
 
-  useEffect(() => () => clearTimeout(timeoutRef.current!), []);
+  useEffect(() => () => clearTimeout(timeoutRef.current), []);
 
   useEffect(() => {
     if (!isOpen || !scrollRef.current) {

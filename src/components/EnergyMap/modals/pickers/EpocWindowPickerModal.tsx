@@ -68,7 +68,7 @@ export const EpocWindowPickerModal = ({
     () => () => {}
   );
 
-  useEffect(() => () => clearTimeout(timeoutRef.current!), []);
+  useEffect(() => () => clearTimeout(timeoutRef.current), []);
 
   useEffect(() => {
     setHandleScroll(() =>

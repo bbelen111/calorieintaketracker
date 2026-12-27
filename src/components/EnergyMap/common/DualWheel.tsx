@@ -126,7 +126,7 @@ export const DualWheel = ({ value, config, onChange }: DualWheelProps) => {
 
   const markUserDriven = useCallback(() => {
     isUserDrivenRef.current = true;
-    clearTimeout(userDrivenTimeoutRef.current!);
+    clearTimeout(userDrivenTimeoutRef.current);
     userDrivenTimeoutRef.current = setTimeout(() => {
       isUserDrivenRef.current = false;
     }, USER_DRIVEN_RESET_MS);
@@ -134,9 +134,9 @@ export const DualWheel = ({ value, config, onChange }: DualWheelProps) => {
 
   useEffect(
     () => () => {
-      clearTimeout(majorTimeoutRef.current!);
-      clearTimeout(minorTimeoutRef.current!);
-      clearTimeout(userDrivenTimeoutRef.current!);
+      clearTimeout(majorTimeoutRef.current);
+      clearTimeout(minorTimeoutRef.current);
+      clearTimeout(userDrivenTimeoutRef.current);
     },
     []
   );

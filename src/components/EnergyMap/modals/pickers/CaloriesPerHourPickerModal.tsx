@@ -131,7 +131,7 @@ export const CaloriesPerHourPickerModal = ({
     );
   }, [handleCaloriesChange]);
 
-  useEffect(() => () => clearTimeout(timeoutRef.current!), []);
+  useEffect(() => () => clearTimeout(timeoutRef.current), []);
 
   const handleSave = useCallback(() => {
     // An untouched value is kept as it was, not re-derived from the wheel step.

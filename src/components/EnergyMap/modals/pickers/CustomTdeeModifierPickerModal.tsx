@@ -82,7 +82,7 @@ export const CustomTdeeModifierPickerModal = ({
     () => () => {}
   );
 
-  useEffect(() => () => clearTimeout(timeoutRef.current!), []);
+  useEffect(() => () => clearTimeout(timeoutRef.current), []);
 
   useEffect(() => {
     setHandleScroll(() =>

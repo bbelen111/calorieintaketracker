@@ -66,3 +66,8 @@ interface MediaTrackCapabilities {
 interface MediaTrackConstraintSet {
   torch?: boolean;
 }
+
+/** Clearing a timer that is not set does nothing, so a ref may hold `null`. */
+declare function clearTimeout(
+  id: ReturnType<typeof setTimeout> | null | undefined
+): void;

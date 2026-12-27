@@ -62,7 +62,7 @@ export const useContentRefresh = <Panel extends HTMLElement = HTMLDivElement>(
   const wasEnabledRef = useRef(enabled);
 
   useLayoutEffect(() => {
-    const node = ref.current!;
+    const node = ref.current;
     const previousIdentity = previousIdentityRef.current;
     const wasEnabled = wasEnabledRef.current;
     previousIdentityRef.current = identity;
@@ -70,14 +70,13 @@ export const useContentRefresh = <Panel extends HTMLElement = HTMLDivElement>(
 
     const becameVisible = enabled && !wasEnabled;
     const shouldRefresh =
-      Boolean(node) &&
       enabled &&
       !becameVisible &&
       previousIdentity != null &&
       previousIdentity !== identity &&
       !prefersReducedMotion;
 
-    if (!shouldRefresh) {
+    if (!node || !shouldRefresh) {
       return undefined;
     }
 

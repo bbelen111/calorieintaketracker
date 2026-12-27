@@ -227,8 +227,8 @@ export const DurationPickerModal = ({
 
   useEffect(
     () => () => {
-      clearTimeout(hoursTimeoutRef.current!);
-      clearTimeout(minutesTimeoutRef.current!);
+      clearTimeout(hoursTimeoutRef.current);
+      clearTimeout(minutesTimeoutRef.current);
     },
     []
   );

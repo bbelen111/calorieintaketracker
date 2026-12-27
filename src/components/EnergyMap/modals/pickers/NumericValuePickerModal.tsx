@@ -135,7 +135,7 @@ export const NumericValuePickerModal = ({
     );
   }, [handleValueChange]);
 
-  useEffect(() => () => clearTimeout(timeoutRef.current!), []);
+  useEffect(() => () => clearTimeout(timeoutRef.current), []);
 
   useEffect(() => {
     if (!isOpen) {

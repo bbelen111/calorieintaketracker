@@ -160,7 +160,8 @@ export const useSwipeableScreens = (
   const [layout, setLayout] = useState(() => ({ key: layoutKey, screenKeys }));
   if (layout.key !== layoutKey) {
     const heldKey = layout.screenKeys?.[visibleScreen];
-    const movedTo = screenKeys?.indexOf(heldKey!) ?? -1;
+    const movedTo =
+      heldKey === undefined ? -1 : (screenKeys?.indexOf(heldKey) ?? -1);
     const nextScreen = movedTo >= 0 ? movedTo : visibleScreen;
     setLayout({ key: layoutKey, screenKeys });
     setCurrentScreen(nextScreen);
@@ -640,8 +641,7 @@ export const useSwipeableScreens = (
 
     const handleTransitionEnd = (event: TransitionEvent) => {
       if (event.propertyName !== 'transform') return;
-      if (!slideElementsRef.current.includes(event.target as HTMLElement))
-        return;
+      if (!slideElementsRef.current.includes(event.target)) return;
 
       const state = settleStateRef.current;
       if (!state) return;

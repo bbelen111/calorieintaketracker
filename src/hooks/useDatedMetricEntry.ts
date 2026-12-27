@@ -6,6 +6,7 @@ import {
   hasDatedMetricConflict,
   validateDatedMetricSave,
 } from '../utils/measurements/datedMetricEntry.ts';
+import { isRecord, recordOf } from '../utils/data/typedObject.ts';
 import type { DateKey } from '../types/primitives.ts';
 import type {
   EntryMode,
@@ -110,7 +111,7 @@ export const useDatedMetricEntry = <Key extends string>({
   const openEdit = useCallback(
     (entry: object | null | undefined) => {
       const draft = buildEditMetricDraft({
-        entry: entry as Record<string, unknown> | null | undefined,
+        entry: isRecord(entry) ? entry : null,
         valueKey,
         todayDateKey: getTodayDateKey(),
         clampValue,
@@ -182,9 +183,10 @@ export const useDatedMetricEntry = <Key extends string>({
 
       const saveEntry = () => {
         onSaveEntry(
-          { date: result.date, [valueKey]: result.value } as {
-            date: string;
-          } & Record<Key, number>,
+          {
+            date: result.date,
+            ...recordOf([valueKey], () => result.value),
+          },
           originalDateKey
         );
         setSession((prev) => (prev.error ? { ...prev, error: '' } : prev));

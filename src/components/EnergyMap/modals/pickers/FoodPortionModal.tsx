@@ -34,12 +34,14 @@ import type {
   ScrollTimer,
 } from '../../../../utils/visuals/scroll.ts';
 import type { ClosePortionOptions } from '../../../../hooks/useFoodLoggingFlow.ts';
-import type { FoodEntry } from '../../../../types/food.ts';
+import type { FoodEntry, FavouritePortion } from '../../../../types/food.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 import type { RelogFood } from '../../../../utils/food/loggedEntry.ts';
 
 /** What `onSaveAsFavourite` gets: an entry that was never logged. */
-type FavouriteDraft = Omit<FoodEntry, 'id'> & { portionInfo?: unknown };
+type FavouriteDraft = Omit<FoodEntry, 'id'> & {
+  portionInfo?: FavouritePortion | null;
+};
 
 interface Wheel {
   min: number;
@@ -218,8 +220,8 @@ export const FoodPortionModal = ({
 
   useEffect(
     () => () => {
-      clearTimeout(wholeTimeoutRef.current!);
-      clearTimeout(decimalTimeoutRef.current!);
+      clearTimeout(wholeTimeoutRef.current);
+      clearTimeout(decimalTimeoutRef.current);
     },
     []
   );

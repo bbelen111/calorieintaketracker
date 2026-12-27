@@ -3,6 +3,7 @@ import { goals } from '../constants/goals/goals.ts';
 import { isGoalKey } from '../constants/goals/goalDefinitions.ts';
 import { HealthConnectStatus } from '../constants/health/healthSources.ts';
 import {
+  AVERAGE_STEP_WINDOWS,
   STEP_SOURCES,
   calculateStepAverages,
   normalizeCalorieTargetSelection,
@@ -126,13 +127,11 @@ export const useCalorieTargetAndBreakdown = ({
   openGoalModal,
   setTempSelectedGoal,
 }: CalorieTargetAndBreakdownOptions) => {
-  const {
-    status: healthStatus,
-    steps: healthSteps,
-    distanceMeters: healthDistanceMeters,
-    flightsClimbed: healthFlightsClimbed,
-    lastSynced: healthLastSynced,
-  } = healthConnect ?? ({} as Partial<NonNullable<typeof healthConnect>>);
+  const healthStatus = healthConnect?.status;
+  const healthSteps = healthConnect?.steps;
+  const healthDistanceMeters = healthConnect?.distanceMeters;
+  const healthFlightsClimbed = healthConnect?.flightsClimbed;
+  const healthLastSynced = healthConnect?.lastSynced ?? null;
 
   const {
     isOpen: isBreakdownOpen,
@@ -348,8 +347,8 @@ export const useCalorieTargetAndBreakdown = ({
     selectedBreakdownRequest?.dateKey ?? null
   );
   const isHistoricalBreakdownRequest = Boolean(breakdownRequestDateKey);
-  const historicalSnapshotGoalRaw = isHistoricalBreakdownRequest
-    ? userData.dailySnapshots?.[breakdownRequestDateKey!]?.goalAtSnapshot
+  const historicalSnapshotGoalRaw = breakdownRequestDateKey
+    ? userData.dailySnapshots?.[breakdownRequestDateKey]?.goalAtSnapshot
     : null;
   const historicalSnapshotGoal =
     historicalSnapshotGoalRaw && goals[historicalSnapshotGoalRaw]
@@ -645,7 +644,7 @@ export const useCalorieTargetAndBreakdown = ({
         key: activeAverageStepTarget.key,
         windowKey: activeAverageStepTarget.windowKey,
         steps: activeAverageStepTarget.steps,
-        label: `${activeAverageStepTarget.steps!.toLocaleString()} steps · ${activeAverageStepTarget.windowKey} avg`,
+        label: `${(activeAverageStepTarget.steps ?? 0).toLocaleString()} steps · ${activeAverageStepTarget.windowKey} avg`,
         targetCalories: activeAverageStepTarget.targetCalories,
         tdee: activeAverageStepTarget.tdee ?? null,
       };
@@ -882,14 +881,15 @@ export const useCalorieTargetAndBreakdown = ({
       }
 
       if (option.type === 'average_steps') {
-        const nextWindow =
+        const optionWindow =
           option.windowKey ??
           String(option.key ?? option.id ?? '').replace(/^average_steps:/, '');
+        const averageWindow = AVERAGE_STEP_WINDOWS.find(
+          ({ key }) => key === optionWindow
+        )?.key;
         setCalorieTargetSelection({
           type: 'average_steps',
-          ...(nextWindow
-            ? { averageWindow: nextWindow as AverageStepWindow }
-            : {}),
+          ...(averageWindow ? { averageWindow } : {}),
         });
         return;
       }

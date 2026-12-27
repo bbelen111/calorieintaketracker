@@ -178,7 +178,7 @@ export const useDaySwapAnimation = <
       }, DAY_SWAP_OUT_MS);
     } else if (isLeaving) {
       // Back to the day still on screen before it had gone.
-      clearTimeout(leaveTimerRef.current!);
+      clearTimeout(leaveTimerRef.current);
       leaveTimerRef.current = null;
       setTappable(blocks, true);
       play(blocks, runningRef, {
@@ -192,7 +192,7 @@ export const useDaySwapAnimation = <
 
   useEffect(
     () => () => {
-      clearTimeout(leaveTimerRef.current!);
+      clearTimeout(leaveTimerRef.current);
       leaveTimerRef.current = null;
     },
     []

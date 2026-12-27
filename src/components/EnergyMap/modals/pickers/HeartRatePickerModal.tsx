@@ -132,7 +132,7 @@ export const HeartRatePicker = ({
     [commitSelection]
   );
 
-  useEffect(() => () => clearTimeout(timeoutRef.current!), []);
+  useEffect(() => () => clearTimeout(timeoutRef.current), []);
 
   useEffect(() => {
     const isInitial = !hasAlignedRef.current;

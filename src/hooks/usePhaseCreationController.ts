@@ -1,14 +1,17 @@
 import { useCallback, useMemo, useState } from 'react';
 import { goals } from '../constants/goals/goals.ts';
 import { estimateRequiredDailyEnergyDelta } from '../utils/calculations/phaseTargetPlanning.ts';
-import { formatDateKeyLocal, getTodayDateKey } from '../utils/data/dateKeys.ts';
+import {
+  formatDateKeyLocal,
+  getTodayDateKey,
+  normalizeDateKey,
+} from '../utils/data/dateKeys.ts';
 import { MAX_WEIGHT_KG, MIN_WEIGHT_KG } from '../utils/measurements/weight.ts';
 import {
   createDefaultPhaseDraft,
   parseNullablePhaseNumber,
 } from '../utils/phases/phaseDraft.ts';
 import type { PhaseTemplate } from '../constants/phases/phaseTemplates.ts';
-import type { DateKey } from '../types/primitives.ts';
 import type { EnergyMapActions } from '../types/store.ts';
 import type { ModalControl } from '../types/ui.ts';
 import type { PhaseDraft } from '../utils/phases/phaseDraft.ts';
@@ -76,8 +79,8 @@ export const usePhaseCreationController = ({
 
   const handleSave = useCallback(() => {
     const phaseName = draft.name;
-    const phaseStartDate = draft.startDate;
-    const phaseEndDate = draft.endDate;
+    const phaseStartDate = normalizeDateKey(draft.startDate);
+    const phaseEndDate = normalizeDateKey(draft.endDate);
     const phaseGoalType = draft.goalType;
     const phaseCreationMode =
       draft.creationMode === 'target' ? 'target' : 'goal';
@@ -108,7 +111,7 @@ export const usePhaseCreationController = ({
       const { bodyWeight } = units;
       const lowest = bodyWeight.isStone
         ? bodyWeight.format(MIN_WEIGHT_KG)
-        : bodyWeight.parts(MIN_WEIGHT_KG)!.value;
+        : bodyWeight.parts(MIN_WEIGHT_KG)?.value;
       setState((prev) => ({
         ...prev,
         error: `Target weight must be between ${lowest} and ${bodyWeight.format(MAX_WEIGHT_KG)}`,
@@ -194,10 +197,8 @@ export const usePhaseCreationController = ({
 
     onCreatePhase({
       name: phaseName.trim(),
-      startDate: phaseStartDate as DateKey,
-      endDate: (phaseCreationMode === 'target'
-        ? phaseEndDate
-        : phaseEndDate || null) as DateKey | null,
+      startDate: phaseStartDate,
+      endDate: phaseEndDate,
       goalType: resolvedGoalType,
       creationMode: phaseCreationMode,
       targetWeight,
@@ -240,7 +241,7 @@ export const usePhaseCreationController = ({
           name: template.defaultName,
           creationMode: template.creationMode === 'goal' ? 'goal' : 'target',
           startDate,
-          endDate: formatDateKeyLocal(endDate) as DateKey,
+          endDate: formatDateKeyLocal(endDate) ?? startDate,
           goalType: template.goalType,
           targetWeight,
           targetBodyFat: '',

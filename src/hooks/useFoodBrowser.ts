@@ -13,6 +13,7 @@ import {
   mergeFoodsById,
 } from '../utils/food/foodListing.ts';
 import { useUnits } from './useUnits.ts';
+import { getErrorMessage } from '../utils/formatting/errorMessage.ts';
 import type { FoodItem, OnlineFood } from '../types/food.ts';
 import type { FoodSortKey, FoodSortOrder } from '../utils/food/foodListing.ts';
 
@@ -313,8 +314,7 @@ export const useFoodBrowser = ({
           results: EMPTY,
           page: 1,
           hasMore: false,
-          error:
-            (error as Error)?.message || 'Search failed. Please try again.',
+          error: getErrorMessage(error, 'Search failed. Please try again.'),
         });
       }
     }, FOOD_BROWSER_LIMITS.onlineDebounceMs);
