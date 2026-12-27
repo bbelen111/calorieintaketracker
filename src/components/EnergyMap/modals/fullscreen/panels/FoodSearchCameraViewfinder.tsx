@@ -139,7 +139,7 @@ export const FoodSearchCameraViewfinder = ({
         >
           <AlertCircle size={22} className="text-accent-amber" />
           <p className="text-foreground text-[13px] leading-relaxed">
-            {CAMERA_ERROR_MESSAGES[errorReason!] ??
+            {CAMERA_ERROR_MESSAGES[errorReason ?? ''] ??
               CAMERA_ERROR_MESSAGES[CAMERA_ERROR.UNKNOWN]}
           </p>
           <div className="flex flex-wrap justify-center gap-2">

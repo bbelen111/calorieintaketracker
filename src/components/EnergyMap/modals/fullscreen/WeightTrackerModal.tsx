@@ -61,7 +61,7 @@ import {
   buildBezierPaths,
   buildGapAwarePathRuns,
 } from '../../../../utils/visuals/bezierPath.ts';
-import { formatDateKeyUtc } from '../../../../utils/data/dateKeys.ts';
+import { toDateKeyUtc } from '../../../../utils/data/dateKeys.ts';
 import type { MouseEvent, ReactNode } from 'react';
 import type { WeightEntry } from '../../../../types/measurements.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
@@ -215,9 +215,6 @@ const getTrackedDaysCount = (entries: WeightEntry[] = []) => {
 };
 
 // getDataAgeInDays + getOldDataWarningText are now imported from utils/trackerHelpers
-
-/** Produce a YYYY-MM-DD string from a Date in UTC */
-const toDateKey = (d: Date) => formatDateKeyUtc(d)!;
 
 // ---------------------------------------------------------------------------
 // Page generation helpers
@@ -435,10 +432,8 @@ export const WeightTrackerModal = ({
     const endD = new Date(Date.UTC(last.year, last.month, 1));
     while (d <= endD) {
       const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
-      if (monthMap.has(key)) {
-        filled.push(monthMap.get(key)!);
-      } else {
-        filled.push({
+      filled.push(
+        monthMap.get(key) ?? {
           key,
           label: MONTH_SHORT_FORMATTER.format(d),
           year: d.getUTCFullYear(),
@@ -446,8 +441,8 @@ export const WeightTrackerModal = ({
           entries: [],
           avg: null,
           isEmpty: true,
-        });
-      }
+        }
+      );
       d.setUTCMonth(d.getUTCMonth() + 1);
     }
     return filled;
@@ -543,9 +538,9 @@ export const WeightTrackerModal = ({
   // --- Global chart data (used for Y-axis in all modes) ---
   const globalChartData = useMemo(() => {
     if (viewMode === '12m') {
-      const values = filledMonthGroups
-        .filter((m) => !m.isEmpty && m.avg != null)
-        .map((m) => m.avg!);
+      const values = filledMonthGroups.flatMap((m) =>
+        m.isEmpty || m.avg == null ? [] : [m.avg]
+      );
       return values.length ? computeChartData(values) : null;
     }
     if (!sortedEntries.length) return null;
@@ -575,12 +570,12 @@ export const WeightTrackerModal = ({
     for (let i = 0; i < padding; i++) {
       const d = new Date(firstDate);
       d.setUTCDate(d.getUTCDate() - (padding - i));
-      days.push({ date: toDateKey(d), entry: null, isPadding: true });
+      days.push({ date: toDateKeyUtc(d), entry: null, isPadding: true });
     }
     for (let i = 0; i < calendarDays; i++) {
       const d = new Date(firstDate);
       d.setUTCDate(d.getUTCDate() + i);
-      const key = toDateKey(d);
+      const key = toDateKeyUtc(d);
       days.push({
         date: key,
         entry: entryMap.get(key) || null,
@@ -607,12 +602,12 @@ export const WeightTrackerModal = ({
     for (let i = 0; i < padding; i++) {
       const d = new Date(firstDate);
       d.setUTCDate(d.getUTCDate() - (padding - i));
-      days.push({ date: toDateKey(d), entry: null, isPadding: true });
+      days.push({ date: toDateKeyUtc(d), entry: null, isPadding: true });
     }
     for (let i = 0; i < calendarDays; i++) {
       const d = new Date(firstDate);
       d.setUTCDate(d.getUTCDate() + i);
-      const key = toDateKey(d);
+      const key = toDateKeyUtc(d);
       days.push({
         date: key,
         entry: entryMap.get(key) || null,
@@ -662,7 +657,7 @@ export const WeightTrackerModal = ({
       chartHeight,
     })
       .map((slot) => (slot ? { ...slot, weight: slot.value } : null))
-      .filter(Boolean) as WeightPoint[];
+      .filter(Boolean);
   }, [
     viewMode,
     sortedEntries,
@@ -686,7 +681,7 @@ export const WeightTrackerModal = ({
       chartHeight,
     })
       .map((slot) => (slot ? { ...slot, weight: slot.value } : null))
-      .filter(Boolean) as WeightPoint[];
+      .filter(Boolean);
   }, [
     viewMode,
     sortedEntries,
@@ -714,7 +709,7 @@ export const WeightTrackerModal = ({
         const y = (1 - bounded) * chartHeight;
         return { date: m.key, weight: m.avg, x, y, label: m.label };
       })
-      .filter(Boolean) as WeightPoint[];
+      .filter(Boolean);
   }, [
     viewMode,
     filledMonthGroups,
@@ -886,9 +881,7 @@ export const WeightTrackerModal = ({
         settledPageIndex,
         windowSize30d
       );
-      const vals = windowDays
-        .filter((d) => d.entry)
-        .map((d) => d.entry!.weight);
+      const vals = windowDays.flatMap((d) => d.entry?.weight ?? []);
       if (!vals.length) return null;
       return roundTo(vals.reduce((a, b) => a + b, 0) / vals.length, precision);
     }
@@ -903,7 +896,7 @@ export const WeightTrackerModal = ({
         )
       );
       const windowMonths = months.slice(startIdx, startIdx + 12);
-      const vals = windowMonths.filter((m) => m.avg != null).map((m) => m.avg!);
+      const vals = windowMonths.flatMap((m) => m.avg ?? []);
       if (!vals.length) return null;
       return roundTo(vals.reduce((a, b) => a + b, 0) / vals.length, precision);
     }
@@ -1117,9 +1110,9 @@ export const WeightTrackerModal = ({
   const panelMonth =
     isMonthSelection && panelDate ? (monthsMap[panelDate] ?? null) : null;
   const isCardOpen =
-    Boolean(selectedDate) &&
+    selectedDate !== null &&
     (isMonthSelection
-      ? Boolean(monthsMap[selectedDate!])
+      ? Boolean(monthsMap[selectedDate])
       : Boolean(selectedSlot));
   const cardActionLabel = isMonthSelection
     ? null

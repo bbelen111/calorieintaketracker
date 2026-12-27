@@ -76,6 +76,12 @@ export interface FavouritePortion {
   portionGrams: number;
 }
 
+/** The food a favourite is made from; an AI estimate may have no per-100g. */
+export type FavouriteSourceFood = Partial<Omit<FoodItem, 'id' | 'per100g'>> & {
+  id?: string | null;
+  per100g?: FoodItem['per100g'] | null;
+};
+
 /** Older favourites hold only the values of the grams they were saved at. */
 export interface FoodFavourite extends Partial<Omit<FoodEntry, 'id'>> {
   id: EntityId;

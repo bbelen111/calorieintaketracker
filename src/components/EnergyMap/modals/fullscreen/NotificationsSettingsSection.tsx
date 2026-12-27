@@ -32,6 +32,12 @@ import type {
 type Rules = NotificationSettings['rules'];
 type MealKey = keyof Rules['meals'];
 
+const MEAL_NUDGES: { key: MealKey; label: string }[] = [
+  { key: 'breakfast', label: 'Breakfast' },
+  { key: 'lunch', label: 'Lunch' },
+  { key: 'dinner', label: 'Dinner' },
+];
+
 type SettingsUpdater = (previous: NotificationSettings) => NotificationSettings;
 
 interface TimeChipButtonProps {
@@ -718,13 +724,7 @@ export const NotificationsSettingsSection = ({
                 Only fires if that meal slot is still empty today
               </p>
               <div className="mt-3 space-y-2">
-                {(
-                  [
-                    { key: 'breakfast', label: 'Breakfast' },
-                    { key: 'lunch', label: 'Lunch' },
-                    { key: 'dinner', label: 'Dinner' },
-                  ] as { key: MealKey; label: string }[]
-                ).map(({ key, label }) => {
+                {MEAL_NUDGES.map(({ key, label }) => {
                   const mealRule = rules.meals[key];
                   return (
                     <div

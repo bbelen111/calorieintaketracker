@@ -147,7 +147,6 @@ import type {
 
 type ActivityHub = ComponentProps<typeof ActivityHubTitle>['activeHub'];
 type CalendarProps = ComponentProps<typeof CalendarModal>;
-type FoodSearchProps = ComponentProps<typeof FoodSearchModal>;
 type MeasurementMetric = NonNullable<CalendarProps['measurementMetric']>;
 type AnalysisContext = ComponentProps<
   typeof RollingEnergyBalanceModal
@@ -3901,9 +3900,7 @@ export const EnergyMapCalculator = () => {
             cachedFoods={cachedFoods}
             onUpdateCachedFoods={updateCachedFoods}
             customFoods={customFoods}
-            onAddCustomFood={
-              handleAddCustomFood as FoodSearchProps['onAddCustomFood']
-            }
+            onAddCustomFood={handleAddCustomFood}
             onSaveRecipe={handleSaveRecipe}
             onSaveAsFavourite={handleCreateFoodFavourite}
             selectedMealType={foodMealType}

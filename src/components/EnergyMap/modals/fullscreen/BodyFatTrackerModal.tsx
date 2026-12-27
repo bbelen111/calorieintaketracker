@@ -66,7 +66,7 @@ import {
   buildBezierPaths,
   buildGapAwarePathRuns,
 } from '../../../../utils/visuals/bezierPath.ts';
-import { formatDateKeyUtc } from '../../../../utils/data/dateKeys.ts';
+import { toDateKeyUtc } from '../../../../utils/data/dateKeys.ts';
 import type { MouseEvent, ReactNode } from 'react';
 import type { BodyFatEntry } from '../../../../types/measurements.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
@@ -220,9 +220,6 @@ const getTrackedDaysCount = (entries: BodyFatEntry[] = []) => {
 };
 
 // getDataAgeInDays + getOldDataWarningText are now imported from utils/trackerHelpers
-
-/** Produce a YYYY-MM-DD string from a Date in UTC */
-const toDateKey = (d: Date) => formatDateKeyUtc(d)!;
 
 // ---------------------------------------------------------------------------
 // Chart data helpers (per-page)
@@ -431,10 +428,8 @@ export const BodyFatTrackerModal = ({
     const endD = new Date(Date.UTC(last.year, last.month, 1));
     while (d <= endD) {
       const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
-      if (monthMap.has(key)) {
-        filled.push(monthMap.get(key)!);
-      } else {
-        filled.push({
+      filled.push(
+        monthMap.get(key) ?? {
           key,
           label: MONTH_SHORT_FORMATTER.format(d),
           year: d.getUTCFullYear(),
@@ -442,8 +437,8 @@ export const BodyFatTrackerModal = ({
           entries: [],
           avg: null,
           isEmpty: true,
-        });
-      }
+        }
+      );
       d.setUTCMonth(d.getUTCMonth() + 1);
     }
     return filled;
@@ -539,9 +534,9 @@ export const BodyFatTrackerModal = ({
   // --- Global chart data (used for Y-axis in all modes) ---
   const globalChartData = useMemo(() => {
     if (viewMode === '12m') {
-      const values = filledMonthGroups
-        .filter((m) => !m.isEmpty && m.avg != null)
-        .map((m) => m.avg!);
+      const values = filledMonthGroups.flatMap((m) =>
+        m.isEmpty || m.avg == null ? [] : [m.avg]
+      );
       return values.length ? computeChartData(values) : null;
     }
     if (!sortedEntries.length) return null;
@@ -570,12 +565,12 @@ export const BodyFatTrackerModal = ({
     for (let i = 0; i < padding; i++) {
       const d = new Date(firstDate);
       d.setUTCDate(d.getUTCDate() - (padding - i));
-      days.push({ date: toDateKey(d), entry: null, isPadding: true });
+      days.push({ date: toDateKeyUtc(d), entry: null, isPadding: true });
     }
     for (let i = 0; i < calendarDays; i++) {
       const d = new Date(firstDate);
       d.setUTCDate(d.getUTCDate() + i);
-      const key = toDateKey(d);
+      const key = toDateKeyUtc(d);
       days.push({
         date: key,
         entry: entryMap.get(key) || null,
@@ -602,12 +597,12 @@ export const BodyFatTrackerModal = ({
     for (let i = 0; i < padding; i++) {
       const d = new Date(firstDate);
       d.setUTCDate(d.getUTCDate() - (padding - i));
-      days.push({ date: toDateKey(d), entry: null, isPadding: true });
+      days.push({ date: toDateKeyUtc(d), entry: null, isPadding: true });
     }
     for (let i = 0; i < calendarDays; i++) {
       const d = new Date(firstDate);
       d.setUTCDate(d.getUTCDate() + i);
-      const key = toDateKey(d);
+      const key = toDateKeyUtc(d);
       days.push({
         date: key,
         entry: entryMap.get(key) || null,
@@ -655,7 +650,7 @@ export const BodyFatTrackerModal = ({
       chartWidth,
       windowSize: 7,
       chartHeight,
-    }).filter(Boolean) as BodyFatPoint[];
+    }).filter(Boolean);
   }, [
     viewMode,
     sortedEntries,
@@ -677,7 +672,7 @@ export const BodyFatTrackerModal = ({
       chartWidth,
       windowSize: windowSize30d,
       chartHeight,
-    }).filter(Boolean) as BodyFatPoint[];
+    }).filter(Boolean);
   }, [
     viewMode,
     sortedEntries,
@@ -704,7 +699,7 @@ export const BodyFatTrackerModal = ({
         const y = (1 - bounded) * chartHeight;
         return { date: m.key, value: m.avg, x, y, label: m.label };
       })
-      .filter(Boolean) as BodyFatPoint[];
+      .filter(Boolean);
   }, [
     viewMode,
     filledMonthGroups,
@@ -879,9 +874,7 @@ export const BodyFatTrackerModal = ({
         settledPageIndex,
         windowSize30d
       );
-      const vals = windowDays
-        .filter((d) => d.entry)
-        .map((d) => d.entry!.bodyFat);
+      const vals = windowDays.flatMap((d) => d.entry?.bodyFat ?? []);
       if (!vals.length) return null;
       return (
         Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10
@@ -898,7 +891,7 @@ export const BodyFatTrackerModal = ({
         )
       );
       const windowMonths = months.slice(startIdx, startIdx + 12);
-      const vals = windowMonths.filter((m) => m.avg != null).map((m) => m.avg!);
+      const vals = windowMonths.flatMap((m) => m.avg ?? []);
       if (!vals.length) return null;
       return (
         Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10
@@ -1107,9 +1100,9 @@ export const BodyFatTrackerModal = ({
   const panelMonth =
     isMonthSelection && panelDate ? (monthsMap[panelDate] ?? null) : null;
   const isCardOpen =
-    Boolean(selectedDate) &&
+    selectedDate !== null &&
     (isMonthSelection
-      ? Boolean(monthsMap[selectedDate!])
+      ? Boolean(monthsMap[selectedDate])
       : Boolean(selectedSlot));
   const cardActionLabel = isMonthSelection
     ? null

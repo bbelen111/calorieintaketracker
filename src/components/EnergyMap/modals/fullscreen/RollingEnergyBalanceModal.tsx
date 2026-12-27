@@ -32,7 +32,7 @@ import {
 } from '../../common/TrackerSelectionCard.tsx';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 import {
-  formatDateKeyUtc,
+  toDateKeyUtc,
   getTodayDateKey,
   normalizeDateKey,
 } from '../../../../utils/data/dateKeys.ts';
@@ -182,12 +182,15 @@ const formatKcal = (value: unknown, energy: EnergyUnits) => {
   return energy.format(numeric);
 };
 
+/** Deficit-positive to the surplus-positive sign shown; `null` stays unknown. */
+const negate = (value: number | null) => (value === null ? null : -value);
+
 const formatAverage = (
   value: number | null | undefined,
   energy: EnergyUnits
 ) => {
   if (value == null || !Number.isFinite(Number(value))) return '\u2014';
-  const numeric = energy.toNumber(value)!;
+  const numeric = energy.toNumber(value) ?? value;
   const sign = numeric > 0 ? '+' : '';
   return `${sign}${numeric.toFixed(1)} ${energy.unit}/day`;
 };
@@ -239,14 +242,12 @@ const formatRangeLabel = (startKey: string, endKey: string) => {
   return startLabel === endLabel ? startLabel : `${startLabel} – ${endLabel}`;
 };
 
-const toDateKey = (d: Date) => formatDateKeyUtc(d)!;
-
 const isFirstDayOfYear = (dateStr: string) => dateStr.slice(5) === '01-01';
 
 const addDays = (dateStr: string, delta: number) => {
   const d = new Date(dateStr + 'T12:00:00Z');
   d.setUTCDate(d.getUTCDate() + delta);
-  return toDateKey(d);
+  return toDateKeyUtc(d);
 };
 
 const getBalanceForSnapshot = (snap: DailySnapshot) => {
@@ -582,8 +583,6 @@ export const RollingEnergyBalanceModal = ({
         : 'text-accent-green'
       : 'text-muted';
 
-  const hasExpected =
-    data.expectedBalance != null && data.balanceVariance != null;
   const hasWeightTrend =
     Number.isFinite(Number(weightTrend?.weeklyRate)) &&
     weightTrend?.weeklyRate !== 0;
@@ -866,8 +865,8 @@ export const RollingEnergyBalanceModal = ({
   const renderBar = (bar: BalanceBar) => {
     const isSelected = bar.date === selectedDate;
     const inAnalysisRange =
-      !analysisActive ||
-      (bar.date >= analysisRange!.start && bar.date <= analysisRange!.end);
+      !analysisRange ||
+      (bar.date >= analysisRange.start && bar.date <= analysisRange.end);
     const barW = BAR_WIDTH_BY_WINDOW[windowDays] ?? 24;
     const barR = BAR_RADIUS_BY_WINDOW[windowDays] ?? 6;
     const barColor = KIND_META[bar.kind].fill;
@@ -1131,14 +1130,17 @@ export const RollingEnergyBalanceModal = ({
                   <p className="text-muted text-[11px] mt-1">
                     Avg{' '}
                     <span className="text-foreground font-semibold">
-                      {formatAverage(-data.averageDailyBalance!, units.energy)}
+                      {formatAverage(
+                        negate(data.averageDailyBalance),
+                        units.energy
+                      )}
                     </span>
                   </p>
                 </Stat>
                 <Stat label="Estimated Change">
                   <p className="text-foreground text-3xl font-bold">
                     {formatEstimateWeight(
-                      -data.estimatedWeightChangeKg!,
+                      negate(data.estimatedWeightChangeKg),
                       units.bodyWeight
                     )}
                   </p>
@@ -1152,13 +1154,13 @@ export const RollingEnergyBalanceModal = ({
                 </Stat>
                 <Stat label="Expected">
                   <p className="text-foreground text-lg font-semibold">
-                    {hasExpected
-                      ? formatSignedKcal(-data.expectedBalance!, units.energy)
+                    {data.expectedBalance != null
+                      ? formatSignedKcal(-data.expectedBalance, units.energy)
                       : '\u2014'}
                   </p>
                   <p className="text-muted text-[11px] mt-1">
-                    {hasExpected
-                      ? `Variance: ${formatSignedKcal(-data.balanceVariance!, units.energy)}`
+                    {data.balanceVariance != null
+                      ? `Variance: ${formatSignedKcal(-data.balanceVariance, units.energy)}`
                       : 'no goal target set'}
                   </p>
                 </Stat>

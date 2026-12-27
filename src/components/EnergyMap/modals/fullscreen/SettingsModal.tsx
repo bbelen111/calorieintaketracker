@@ -164,6 +164,7 @@ import { isAndroid, isIOS } from '../../../../utils/platform.ts';
 import { formatRelativeTime } from '../../../../utils/formatting/relativeTime.ts';
 import { exportAllDataAsJSON } from '../../../../utils/export.ts';
 import { parseFullExportText } from '../../../../utils/data/fullExport.ts';
+import { toDeficitKcal } from '../../../../utils/calculations/energySign.ts';
 import type { CSSProperties, ChangeEvent, ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { useHealthConnect } from '../../../../hooks/useHealthConnect.ts';
@@ -826,9 +827,9 @@ export const SettingsModal = ({
       : Boolean(store.isGoalLockedByActivePhase);
   const resolvedGoalDailyBalanceTarget = resolvedIsGoalLocked
     ? Number.isFinite(Number(resolvedUserDataSource?.phaseGoalCalorieDelta))
-      ? (-Math.round(
-          Number(resolvedUserDataSource.phaseGoalCalorieDelta)
-        ) as DeficitKcal)
+      ? toDeficitKcal(
+          -Math.round(Number(resolvedUserDataSource.phaseGoalCalorieDelta))
+        )
       : store.goalDailyBalanceTarget
     : null;
 
@@ -2185,10 +2186,6 @@ const IntegrationsSection = ({
                     <button
                       type="button"
                       onClick={() => stepSync?.connect?.()}
-                      disabled={
-                        (stepStatus as string) ===
-                        HealthConnectStatus.CONNECTING
-                      }
                       className={INTEGRATION_SECONDARY_ACTION_CLASS}
                     >
                       Allow distance &amp; floors
@@ -2631,11 +2628,8 @@ const SmartTefSection = ({
 
       <SettingsReveal open={userData.smartTefEnabled}>
         <div className="mt-3 space-y-2">
-          {smartTefToggles.map((toggle) => (
-            <SettingToggleCard
-              key={toggle.key}
-              {...(toggle as SettingToggleCardProps)}
-            />
+          {smartTefToggles.map(({ key, ...toggle }) => (
+            <SettingToggleCard key={key} {...toggle} />
           ))}
 
           {useTargetQuickEstimates && (
@@ -3306,8 +3300,10 @@ const DailyActivitySection = ({
         description={
           isLiveStepsTarget
             ? "Unavailable with Today's Steps (Live)."
-            : injectTargetStepsEnabled && targetStepInfo.available
-              ? `Uses ${targetStepInfo.steps!.toLocaleString()} est. steps (${targetStepInfo.sourceLabel}).`
+            : injectTargetStepsEnabled &&
+                targetStepInfo.available &&
+                targetStepInfo.steps !== null
+              ? `Uses ${targetStepInfo.steps.toLocaleString()} est. steps (${targetStepInfo.sourceLabel}).`
               : "Injects active target steps into today's TDEE."
         }
         checked={injectTargetStepsEnabled && !isLiveStepsTarget}

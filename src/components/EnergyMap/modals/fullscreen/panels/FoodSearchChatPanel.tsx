@@ -459,7 +459,7 @@ export const FoodSearchChatPanel = ({
                           return;
                         }
                         closeCamera();
-                        setChatInput(prompt!);
+                        setChatInput(prompt ?? '');
                       }}
                       className="flex flex-col items-start gap-2.5 px-3.5 py-3.5 bg-surface-highlight border border-border/70 rounded-2xl text-left transition-all pressable-inline focus-ring md:hover:border-accent-blue/40 md:hover:bg-accent-blue/5 md:hover:-translate-y-0.5 disabled:opacity-40 disabled:cursor-not-allowed"
                     >
@@ -734,8 +734,9 @@ export const FoodSearchChatPanel = ({
                                 {message.foodParser.entries.length > 1 && (
                                   <div className="rounded-xl bg-surface-highlight/60 border border-border/60 px-3 py-2.5">
                                     {(() => {
+                                      const { entries } = message.foodParser;
                                       const remainingLoggableCount =
-                                        message.foodParser.entries.reduce(
+                                        entries.reduce(
                                           (count, _entry, entryIndex) => {
                                             const key =
                                               buildLookupContextEntryKey(
@@ -768,7 +769,7 @@ export const FoodSearchChatPanel = ({
                                               onClick={() =>
                                                 handleLogAllAiEntries(
                                                   message.id,
-                                                  message.foodParser!.entries,
+                                                  entries,
                                                   false
                                                 )
                                               }
@@ -788,7 +789,7 @@ export const FoodSearchChatPanel = ({
                                               onClick={() =>
                                                 handleLogAllAiEntries(
                                                   message.id,
-                                                  message.foodParser!.entries,
+                                                  entries,
                                                   true
                                                 )
                                               }

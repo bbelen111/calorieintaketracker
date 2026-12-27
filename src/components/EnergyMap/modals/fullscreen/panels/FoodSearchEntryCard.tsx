@@ -173,7 +173,7 @@ export const FoodSearchEntryCard = ({
     null;
   const primaryLookupReasonCode =
     prioritizedLookupReasonCode ||
-    lookupReasonBySource?.[lookupMeta?.usedSource as string] ||
+    lookupReasonBySource?.[lookupMeta?.usedSource ?? ''] ||
     Object.values(lookupReasonBySource)[0] ||
     null;
   const primaryLookupReasonMessage = getLookupErrorReasonMessage(
@@ -200,7 +200,10 @@ export const FoodSearchEntryCard = ({
     category: resolveAiEntryCategory(entry, lookupMeta),
     source: 'ai',
   };
-  const microItems = MICRO_ITEMS.filter(({ key }) => entry?.[key] != null);
+  const microItems = MICRO_ITEMS.flatMap((item) => {
+    const value = entry?.[item.key];
+    return value == null ? [] : [{ ...item, value }];
+  });
   const hasDetailsSection =
     entry.rationale ||
     (Array.isArray(entry.assumptions) && entry.assumptions.length > 0);
@@ -279,11 +282,11 @@ export const FoodSearchEntryCard = ({
           />
           {microItems.length > 0 && (
             <div className="ml-auto flex items-center gap-2.5 text-[10px] text-muted">
-              {microItems.map(({ key, label, className, format }) => (
+              {microItems.map(({ key, label, className, format, value }) => (
                 <span key={key} className="whitespace-nowrap">
                   {label}:{' '}
                   <span className={`font-semibold ${className}`}>
-                    {format(entry[key]!)}
+                    {format(value)}
                   </span>
                 </span>
               ))}
@@ -394,7 +397,9 @@ export const FoodSearchEntryCard = ({
                         <p className="text-[11px] text-foreground">
                           Source:{' '}
                           <span className="text-muted">
-                            {getFoodSearchSourceLabel(lookupMeta.usedSource!)}
+                            {getFoodSearchSourceLabel(
+                              lookupMeta.usedSource ?? ''
+                            )}
                           </span>
                         </p>
                         <p className="text-[11px] text-foreground">

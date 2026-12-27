@@ -27,7 +27,7 @@ import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 import { resolveStepDetailsForDay } from '../../../../utils/calculations/steps.ts';
 import {
-  formatDateKeyUtc,
+  toDateKeyUtc,
   getTodayDateKey,
 } from '../../../../utils/data/dateKeys.ts';
 import type { MouseEvent, ReactNode } from 'react';
@@ -113,17 +113,19 @@ const groupStepEntriesByMonth = (sortedEntries: StepEntry[]) => {
     const year = d.getUTCFullYear();
     const month = d.getUTCMonth();
     const key = `${year}-${String(month + 1).padStart(2, '0')}`;
-    if (!buckets.has(key)) {
-      buckets.set(key, {
+    let bucket = buckets.get(key);
+    if (!bucket) {
+      bucket = {
         key,
         label: MONTH_SHORT_FORMATTER.format(d),
         year,
         month,
         entries: [],
         avg: null,
-      });
+      };
+      buckets.set(key, bucket);
     }
-    buckets.get(key)!.entries.push(entry);
+    bucket.entries.push(entry);
   }
   const groups = [...buckets.values()];
   for (const g of groups) {
@@ -204,9 +206,6 @@ const formatStepCount = (steps: number) => {
   }
   return steps.toLocaleString();
 };
-
-/** Produce a YYYY-MM-DD string from a Date in UTC */
-const toDateKey = (d: Date) => formatDateKeyUtc(d)!;
 
 const getBarColor = (steps: number, goal: number) => {
   if (steps >= goal) return 'rgb(var(--accent-green) / 1)';
@@ -377,10 +376,8 @@ export const StepTrackerModal = ({
     const endD = new Date(Date.UTC(last.year, last.month, 1));
     while (d <= endD) {
       const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
-      if (monthMap.has(key)) {
-        filled.push(monthMap.get(key)!);
-      } else {
-        filled.push({
+      filled.push(
+        monthMap.get(key) ?? {
           key,
           label: MONTH_SHORT_FORMATTER.format(d),
           year: d.getUTCFullYear(),
@@ -388,8 +385,8 @@ export const StepTrackerModal = ({
           entries: [],
           avg: null,
           isEmpty: true,
-        });
-      }
+        }
+      );
       d.setUTCMonth(d.getUTCMonth() + 1);
     }
     return filled;
@@ -489,12 +486,12 @@ export const StepTrackerModal = ({
     for (let i = 0; i < padding; i++) {
       const d = new Date(firstDate);
       d.setUTCDate(d.getUTCDate() - (padding - i));
-      days.push({ date: toDateKey(d), entry: null, isPadding: true });
+      days.push({ date: toDateKeyUtc(d), entry: null, isPadding: true });
     }
     for (let i = 0; i < calendarDays; i++) {
       const d = new Date(firstDate);
       d.setUTCDate(d.getUTCDate() + i);
-      const key = toDateKey(d);
+      const key = toDateKeyUtc(d);
       days.push({
         date: key,
         entry: entryMap.get(key) || null,
@@ -521,12 +518,12 @@ export const StepTrackerModal = ({
     for (let i = 0; i < padding; i++) {
       const d = new Date(firstDate);
       d.setUTCDate(d.getUTCDate() - (padding - i));
-      days.push({ date: toDateKey(d), entry: null, isPadding: true });
+      days.push({ date: toDateKeyUtc(d), entry: null, isPadding: true });
     }
     for (let i = 0; i < calendarDays; i++) {
       const d = new Date(firstDate);
       d.setUTCDate(d.getUTCDate() + i);
-      const key = toDateKey(d);
+      const key = toDateKeyUtc(d);
       days.push({
         date: key,
         entry: entryMap.get(key) || null,
@@ -662,9 +659,9 @@ export const StepTrackerModal = ({
   // --- Global chart data (used for Y-axis in all modes) ---
   const globalChartData = useMemo(() => {
     if (viewMode === '12m') {
-      const values = filledMonthGroups
-        .filter((m) => !m.isEmpty && m.avg != null)
-        .map((m) => m.avg!);
+      const values = filledMonthGroups.flatMap((m) =>
+        m.isEmpty || m.avg == null ? [] : [m.avg]
+      );
       return values.length ? computeChartData(values, resolvedStepGoal) : null;
     }
     if (!sortedEntries.length) return null;
@@ -738,7 +735,7 @@ export const StepTrackerModal = ({
           height: barHeight,
         };
       })
-      .filter(Boolean) as StepBar[];
+      .filter(Boolean);
   }, [
     viewMode,
     sortedEntries,
@@ -964,9 +961,9 @@ export const StepTrackerModal = ({
         )
       );
       const windowDays = days.slice(startIdx, startIdx + 30);
-      const vals = windowDays
-        .filter((d) => d.entry)
-        .map((d) => d.entry!.steps || 0);
+      const vals = windowDays.flatMap((d) =>
+        d.entry ? [d.entry.steps || 0] : []
+      );
       if (!vals.length) return null;
       return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
     }
@@ -981,7 +978,7 @@ export const StepTrackerModal = ({
         )
       );
       const windowMonths = months.slice(startIdx, startIdx + 12);
-      const vals = windowMonths.filter((m) => m.avg != null).map((m) => m.avg!);
+      const vals = windowMonths.flatMap((m) => m.avg ?? []);
       if (!vals.length) return null;
       return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
     }
@@ -1038,7 +1035,7 @@ export const StepTrackerModal = ({
         )
       );
       const windowDays = days.slice(startIdx, startIdx + 30);
-      allEntries = windowDays.filter((d) => d.entry).map((d) => d.entry!);
+      allEntries = windowDays.flatMap((d) => d.entry ?? []);
     } else if (viewMode === '12m') {
       const { months } = timeline12m;
       if (!months.length)
@@ -2136,14 +2133,12 @@ export const StepTrackerModal = ({
                   ) : panelEntry ? (
                     <>
                       <span>{panelEntry.steps.toLocaleString()} steps</span>
-                      {(panelStepDetails?.floors as number) > 0 && (
+                      {panelStepDetails && panelStepDetails.floors > 0 && (
                         <span className="text-muted text-base font-medium inline-flex items-baseline gap-1.5">
                           <span aria-hidden="true">·</span>
                           <span>
-                            {panelStepDetails!.floors.toLocaleString()}{' '}
-                            {panelStepDetails!.floors === 1
-                              ? 'floor'
-                              : 'floors'}
+                            {panelStepDetails.floors.toLocaleString()}{' '}
+                            {panelStepDetails.floors === 1 ? 'floor' : 'floors'}
                           </span>
                         </span>
                       )}

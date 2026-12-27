@@ -118,12 +118,12 @@ interface PipelineOptions {
   lookupOptions?: LookupContextOptions | null;
   /** Overrides per stage; see `resolveRagStageTimeoutMs`. */
   timeoutMs?: Record<string, number>;
-  onStageChange?: (stage: string) => void;
+  onStageChange?: (stage: ChatPipelineStage) => void;
   telemetry?: PipelineTelemetry;
 }
 
 interface PipelineResult {
-  result: AiChatResult | null;
+  result: AiChatResult;
   lookupContext: FoodLookupContext | null;
   schemaVersion: string | null;
   extractionSchemaVersion: string | null;
@@ -148,6 +148,8 @@ export const CHAT_PIPELINE_STAGE = Object.freeze({
   PRESENTATION: 'presentation',
   PROCESSING: 'processing',
 });
+export type ChatPipelineStage =
+  (typeof CHAT_PIPELINE_STAGE)[keyof typeof CHAT_PIPELINE_STAGE];
 
 const getNowMs = () => {
   if (typeof window !== 'undefined' && window.performance?.now) {
@@ -545,7 +547,8 @@ export const runRagChatPipeline = async ({
     tokenUsage: telemetry.recordRagTokenUsage || telemetryNoop,
   };
 
-  const transitionStage = (nextStage: string) => onStageChange(nextStage);
+  const transitionStage = (nextStage: ChatPipelineStage) =>
+    onStageChange(nextStage);
 
   const resolveStageTimeout = (stage: string) => {
     const override = timeoutMs[stage];

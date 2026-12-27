@@ -144,7 +144,7 @@ export const FoodSearchRecentsPanel = ({
 
                     <div className="flex flex-col items-end gap-1 shrink-0">
                       <span className="text-muted text-[10px] font-medium whitespace-nowrap">
-                        {entry.grams! > 0
+                        {(entry.grams ?? 0) > 0
                           ? `${foodUnit.format(entry.grams, { space: false })} · logged`
                           : 'logged'}
                       </span>

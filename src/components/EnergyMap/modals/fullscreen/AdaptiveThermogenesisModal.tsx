@@ -706,9 +706,10 @@ function TimelineView({
       ? 'cut'
       : 'surplus'
     : goal;
-  const timeline = timelineGoal
-    ? stages?.[timelineGoal as keyof StagesByGoal]
-    : null;
+  const timeline =
+    timelineGoal === 'cut' || timelineGoal === 'surplus'
+      ? stages?.[timelineGoal]
+      : null;
   if (!timeline) {
     if (goal === 'maintenance') {
       return (
@@ -1023,7 +1024,7 @@ function SmartSetup({
             {isStale ? 'Recent weigh-in needed' : 'Building your baseline'}
           </p>
           <p className="text-sm text-muted mt-1 leading-relaxed">
-            {REASONS[details?.reason as string] ?? REASONS['insufficient-data']}
+            {REASONS[details?.reason ?? ''] ?? REASONS['insufficient-data']}
           </p>
         </div>
       </div>

@@ -122,6 +122,8 @@ import {
   recordRagStageLatency,
   recordRagTokenUsage,
 } from '../../../../services/ragTelemetry.ts';
+import { isEventInside } from '../../../../utils/visuals/domEvents.ts';
+import { getErrorMessage } from '../../../../utils/formatting/errorMessage.ts';
 import type { Easing } from 'framer-motion';
 import type {
   ClipboardEvent,
@@ -141,6 +143,7 @@ import type {
   FoodItem,
   OnlineFood,
   Recipe,
+  FavouriteSourceFood,
 } from '../../../../types/food.ts';
 import type { EntityId } from '../../../../types/primitives.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
@@ -188,9 +191,7 @@ type FoodSearchUiAction = {
   [Key in keyof FoodSearchUiState]: {
     type: 'set';
     key: Key;
-    value:
-      | FoodSearchUiState[Key]
-      | ((previous: FoodSearchUiState[Key]) => FoodSearchUiState[Key]);
+    value: FoodSearchUiState[Key];
   };
 }[keyof FoodSearchUiState];
 
@@ -229,7 +230,10 @@ interface FoodSearchModalProps extends ModalBaseProps {
   onUpdateCachedFoods?: (foods: FoodItem[]) => void;
   /** Foods created since the app started. */
   customFoods?: FoodItem[];
-  onSaveAsFavourite?: (entry: FoodEntry, sourceFood: FoodItem | null) => void;
+  onSaveAsFavourite?: (
+    entry: FoodEntry,
+    sourceFood: FavouriteSourceFood | null
+  ) => void;
   selectedMealType?: string;
   mealTypeItemCounts?: Record<string, number> | null;
   mealNutritionEntries?: FoodEntry[];
@@ -280,24 +284,35 @@ const initialUiState: FoodSearchUiState = {
   isFilterOpen: false,
 };
 
+/** The newest delivered reply that lists foods. */
+const findLatestEntryBatch = (messages: ChatMessage[]) => {
+  for (const message of [...messages].reverse()) {
+    const { foodParser } = message;
+    if (
+      message.role === 'assistant' &&
+      message.status === 'sent' &&
+      foodParser?.messageType === 'food_entries' &&
+      Array.isArray(foodParser.entries) &&
+      foodParser.entries.length > 0
+    ) {
+      return { id: message.id, entries: foodParser.entries };
+    }
+  }
+  return null;
+};
+
 const uiStateReducer = (
   state: FoodSearchUiState,
   action: FoodSearchUiAction
 ): FoodSearchUiState => {
   if (action?.type === 'set') {
-    const previousValue = state[action.key];
-    const nextValue =
-      typeof action.value === 'function'
-        ? (action.value as (previous: unknown) => unknown)(previousValue)
-        : action.value;
-
-    if (Object.is(previousValue, nextValue)) {
+    if (Object.is(state[action.key], action.value)) {
       return state;
     }
 
     return {
       ...state,
-      [action.key]: nextValue,
+      [action.key]: action.value,
     };
   }
 
@@ -562,35 +577,33 @@ export const FoodSearchModal = ({
     sortOrder,
     isFilterOpen,
   } = uiState;
-  const setUiStateField = <Key extends keyof FoodSearchUiState>(
-    key: Key,
-    value: FoodSearchUiState[Key]
-  ) => dispatchUiState({ type: 'set', key, value } as FoodSearchUiAction);
   const setSearchMode = (value: SearchMode) =>
-    setUiStateField('searchMode', value);
-  const setViewMode = (value: ViewMode) => setUiStateField('viewMode', value);
+    dispatchUiState({ type: 'set', key: 'searchMode', value });
+  const setViewMode = (value: ViewMode) =>
+    dispatchUiState({ type: 'set', key: 'viewMode', value });
   const setSearchQuery = (value: string) =>
-    setUiStateField('searchQuery', value);
+    dispatchUiState({ type: 'set', key: 'searchQuery', value });
   const setFavouritesSearchQuery = (value: string) =>
-    setUiStateField('favouritesSearchQuery', value);
+    dispatchUiState({ type: 'set', key: 'favouritesSearchQuery', value });
   const setRecentsSearchQuery = (value: string) =>
-    setUiStateField('recentsSearchQuery', value);
+    dispatchUiState({ type: 'set', key: 'recentsSearchQuery', value });
   const setFavouritesSortBy = (value: FoodSortKey) =>
-    setUiStateField('favouritesSortBy', value);
+    dispatchUiState({ type: 'set', key: 'favouritesSortBy', value });
   const setFavouritesSortOrder = (value: FoodSortOrder) =>
-    setUiStateField('favouritesSortOrder', value);
+    dispatchUiState({ type: 'set', key: 'favouritesSortOrder', value });
   const setIsFavouritesFilterOpen = (value: boolean) =>
-    setUiStateField('isFavouritesFilterOpen', value);
+    dispatchUiState({ type: 'set', key: 'isFavouritesFilterOpen', value });
   const favouritesDropdownRef = useRef<HTMLDivElement>(null);
   const setSelectedCategory = (value: string | null) =>
-    setUiStateField('selectedCategory', value);
+    dispatchUiState({ type: 'set', key: 'selectedCategory', value });
   const setSelectedSubcategory = (value: string | null) =>
-    setUiStateField('selectedSubcategory', value);
-  const setSortBy = (value: FoodSortKey) => setUiStateField('sortBy', value);
+    dispatchUiState({ type: 'set', key: 'selectedSubcategory', value });
+  const setSortBy = (value: FoodSortKey) =>
+    dispatchUiState({ type: 'set', key: 'sortBy', value });
   const setSortOrder = (value: FoodSortOrder) =>
-    setUiStateField('sortOrder', value);
+    dispatchUiState({ type: 'set', key: 'sortOrder', value });
   const setIsFilterOpen = (value: boolean) =>
-    setUiStateField('isFilterOpen', value);
+    dispatchUiState({ type: 'set', key: 'isFilterOpen', value });
   const dropdownRef = useRef<HTMLDivElement>(null);
   const longPressTimerRef = useRef<TimeoutHandle | null>(null);
   const skipNextClickRef = useRef(false);
@@ -887,15 +900,12 @@ export const FoodSearchModal = ({
 
   useEffect(() => {
     const handleClickOutside = (event: globalThis.MouseEvent) => {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(event.target as Node)
-      ) {
+      if (dropdownRef.current && !isEventInside(event, dropdownRef.current)) {
         dispatchUiState({ type: 'set', key: 'isFilterOpen', value: false });
       }
       if (
         favouritesDropdownRef.current &&
-        !favouritesDropdownRef.current.contains(event.target as Node)
+        !isEventInside(event, favouritesDropdownRef.current)
       ) {
         dispatchUiState({
           type: 'set',
@@ -905,7 +915,7 @@ export const FoodSearchModal = ({
       }
       if (
         mealTypeDropdownRef.current &&
-        !mealTypeDropdownRef.current.contains(event.target as Node)
+        !isEventInside(event, mealTypeDropdownRef.current)
       ) {
         setIsMealTypeMenuOpen(false);
       }
@@ -1219,10 +1229,9 @@ export const FoodSearchModal = ({
               favourite.source !== 'user' &&
               favourite.isCustom !== true
           )
-          .map((favourite) => favourite?.foodId)
+          .flatMap(({ foodId }) => (typeof foodId === 'string' ? [foodId] : []))
           .filter(
             (foodId) =>
-              typeof foodId === 'string' &&
               foodId.length > 0 &&
               !foodId.startsWith('user_') &&
               !foodId.startsWith('recipe_')
@@ -1240,7 +1249,7 @@ export const FoodSearchModal = ({
     Promise.all(
       uniqueFoodIds.map(async (foodId) => [
         foodId,
-        await fetchLocalFoodById(foodId as string),
+        await fetchLocalFoodById(foodId),
       ])
     )
       .then((pairs) => {
@@ -1394,7 +1403,7 @@ export const FoodSearchModal = ({
           return;
         }
         setSearchError(
-          (error as Error)?.message || 'Search failed. Please try again.'
+          getErrorMessage(error, 'Search failed. Please try again.')
         );
         setOnlineResults([]);
       } finally {
@@ -1472,9 +1481,7 @@ export const FoodSearchModal = ({
       onSelectFood?.(fullFood);
     } catch (error) {
       console.error('Failed to fetch food details:', error);
-      setSearchError(
-        (error as Error)?.message || 'Failed to load food details'
-      );
+      setSearchError(getErrorMessage(error, 'Failed to load food details'));
     } finally {
       setLoadingFoodId(null);
     }
@@ -1757,10 +1764,10 @@ export const FoodSearchModal = ({
     const entryId = entryIdRef.current;
     entryIdRef.current += 1;
 
-    const foodEntry = {
+    const foodEntry: FoodEntry = {
       id: entryId,
       foodId: favourite.foodId,
-      name: favourite.name,
+      name: favourite.name || 'Custom Food',
       brand: favourite.brand || null,
       ...(favourite.category ? { category: favourite.category } : {}),
       calories: favourite.calories || 0,
@@ -1775,7 +1782,7 @@ export const FoodSearchModal = ({
       timestamp: new Date().toISOString(),
     };
 
-    onSelectFavourite?.(foodEntry as FoodEntry, favourite as object);
+    onSelectFavourite?.(foodEntry);
   };
 
   const resolveFoodById = (foodId: string | null | undefined) => {
@@ -1811,9 +1818,10 @@ export const FoodSearchModal = ({
       }
     }
 
-    const hasGrams = favourite.grams! > 0;
+    const savedGrams = favourite.grams ?? 0;
+    const hasGrams = savedGrams > 0;
     return {
-      id: favourite.id,
+      id: String(favourite.id),
       foodId: favourite.foodId,
       name: favourite.name || 'Custom Food',
       brand: favourite.brand || null,
@@ -1821,7 +1829,7 @@ export const FoodSearchModal = ({
       isCustom: favourite.isCustom ?? true,
       per100g: favourite.per100g || {
         calories: hasGrams
-          ? Math.round((favourite.calories! / favourite.grams!) * 100)
+          ? Math.round(((favourite.calories ?? 0) / savedGrams) * 100)
           : 0,
         protein: hasGrams
           ? toPer100g(favourite.protein || 0, favourite.grams)
@@ -1864,7 +1872,7 @@ export const FoodSearchModal = ({
     const displayFood = buildDisplayFood(favourite);
     if (!displayFood) return;
 
-    onEditFavourite?.(displayFood as FoodItem, favourite);
+    onEditFavourite?.(displayFood, favourite);
   };
 
   const handleFavouriteCardClick = (
@@ -2416,8 +2424,7 @@ export const FoodSearchModal = ({
   };
 
   const hasActiveFilters =
-    selectedCategory ||
-    selectedSubcategory ||
+    Boolean(selectedCategory || selectedSubcategory) ||
     sortBy !== 'name' ||
     sortOrder !== 'asc';
 
@@ -2569,7 +2576,7 @@ export const FoodSearchModal = ({
             nextErrors.push({
               id: `attachment-error-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
               name: file?.name || 'Attachment',
-              message: (error as Error).message || 'Invalid image attachment',
+              message: getErrorMessage(error, 'Invalid image attachment'),
             });
           }
         });
@@ -2836,7 +2843,7 @@ export const FoodSearchModal = ({
           : CHAT_REQUEST_STAGE.PROCESSING,
       });
 
-      const transitionRequestStage = (nextStage: string) => {
+      const transitionRequestStage = (nextStage: ChatRequestStage) => {
         setActiveChatRequest((previousRequest) => {
           if (!previousRequest || previousRequest.requestId !== requestId) {
             return previousRequest;
@@ -2848,7 +2855,7 @@ export const FoodSearchModal = ({
 
           return {
             ...previousRequest,
-            currentStage: nextStage as ChatRequestStage,
+            currentStage: nextStage,
           };
         });
       };
@@ -2910,7 +2917,7 @@ export const FoodSearchModal = ({
           },
         });
 
-        const result = pipelineResult.result!;
+        const result = pipelineResult.result;
         const lookupContext = pipelineResult.lookupContext || null;
         const hasLookupContext = Boolean(lookupContext);
         resultSchemaVersion =
@@ -3070,19 +3077,10 @@ export const FoodSearchModal = ({
       return;
     }
 
-    const latestAssistantBatch = [...chatMessages]
-      .reverse()
-      .find(
-        (message) =>
-          message.role === 'assistant' &&
-          message.status === 'sent' &&
-          message.foodParser?.messageType === 'food_entries' &&
-          Array.isArray(message.foodParser?.entries) &&
-          message.foodParser.entries.length > 0
-      );
+    const latestAssistantBatch = findLatestEntryBatch(chatMessages);
 
     if (latestAssistantBatch) {
-      const entries = latestAssistantBatch.foodParser!.entries;
+      const entries = latestAssistantBatch.entries;
       const keyedEntries = entries.map((entry, index) => ({
         entry,
         entryKey: buildLookupContextEntryKey(
@@ -3438,7 +3436,7 @@ export const FoodSearchModal = ({
       if (!foodEntry) return;
 
       const sourceFood = buildAiSourceFood(foodEntry);
-      onSaveAsFavourite?.(foodEntry, sourceFood as FoodItem);
+      onSaveAsFavourite?.(foodEntry, sourceFood);
 
       setFavouritedAiEntryKeys((prev) => ({
         ...prev,
@@ -3472,22 +3470,13 @@ export const FoodSearchModal = ({
       return;
     }
 
-    const latestAssistantBatch = [...chatMessages]
-      .reverse()
-      .find(
-        (message) =>
-          message.role === 'assistant' &&
-          message.status === 'sent' &&
-          message.foodParser?.messageType === 'food_entries' &&
-          Array.isArray(message.foodParser?.entries) &&
-          message.foodParser.entries.length > 0
-      );
+    const latestAssistantBatch = findLatestEntryBatch(chatMessages);
 
     if (!latestAssistantBatch) {
       return;
     }
 
-    latestAssistantBatch.foodParser!.entries.forEach((entry, index) => {
+    latestAssistantBatch.entries.forEach((entry, index) => {
       const entryKey = buildLookupContextEntryKey(
         latestAssistantBatch.id,
         index,
@@ -4167,7 +4156,7 @@ export const FoodSearchModal = ({
                 getFavouritesSortLabel={getFavouritesSortLabel}
                 isFilterOpen={isFilterOpen}
                 setIsFilterOpen={setIsFilterOpen}
-                hasActiveFilters={hasActiveFilters as boolean}
+                hasActiveFilters={hasActiveFilters}
                 clearFilters={clearFilters}
                 selectedCategory={selectedCategory}
                 setSelectedCategory={setSelectedCategory}
@@ -4311,9 +4300,11 @@ export const FoodSearchModal = ({
           }
           if (isRecipeFood(pendingDeleteTarget)) {
             handleDeleteRecipeWithCleanup(
-              (pendingDeleteTarget.recipeId ??
-                pendingDeleteTarget.foodId ??
-                pendingDeleteTarget.id) as string
+              String(
+                pendingDeleteTarget.recipeId ??
+                  pendingDeleteTarget.foodId ??
+                  pendingDeleteTarget.id
+              )
             );
           } else if (pendingDeleteTarget.id != null) {
             onDeleteFavourite?.(pendingDeleteTarget.id);

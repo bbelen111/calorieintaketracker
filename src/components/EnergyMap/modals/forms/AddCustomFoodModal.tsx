@@ -88,8 +88,7 @@ type EditableFood = Partial<FoodFavourite> & {
   createdAt?: string | number | null;
 };
 
-type CustomFood = Omit<FoodItem, 'id'> & {
-  id: EntityId;
+type CustomFood = FoodItem & {
   tags: string[];
   isCustom: boolean;
   createdAt: string | number;
@@ -753,10 +752,11 @@ export const AddCustomFoodModal = ({
       };
 
       const customFood = {
-        id:
+        id: String(
           editingFood?.foodId ??
-          editingFood?.id ??
-          `user_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+            editingFood?.id ??
+            `user_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
+        ),
         name: name.trim(),
         category: category,
         subcategory: null,

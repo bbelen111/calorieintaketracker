@@ -48,6 +48,7 @@ import {
   formatPanelDate,
   getOldDataWarning,
 } from '../../../../utils/visuals/trackerHelpers.tsx';
+import { isGoalKey } from '../../../../constants/goals/goalDefinitions.ts';
 import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type {
@@ -58,7 +59,6 @@ import type {
   BodyFatEntry,
   WeightEntry,
 } from '../../../../types/measurements.ts';
-import type { GoalKey } from '../../../../types/phases.ts';
 import type { UserData } from '../../../../types/userData.ts';
 import type { UnitFormatter } from '../../../../utils/units/unitFormatter.ts';
 import type {
@@ -312,10 +312,11 @@ const useLiveHeroModels = ({
   const todayTdee = Math.round(
     Number(todayTargetCalculation?.breakdown?.total) || 0
   );
+  const calculatedTarget = Number(todayTargetCalculation?.targetCalories);
   const resolvedCalorieTarget = Number.isFinite(Number(calorieTargetCalories))
     ? Math.round(Number(calorieTargetCalories))
-    : Number.isFinite(Number(todayTargetCalculation?.targetCalories))
-      ? Math.round(Number(todayTargetCalculation!.targetCalories))
+    : Number.isFinite(calculatedTarget)
+      ? Math.round(calculatedTarget)
       : null;
 
   const todayIntakeCalories = Math.round(
@@ -402,9 +403,9 @@ export const HomeLayoutSettingsSection = ({
   const anyCardHintSeen = getSeenCardHintCount(userData?.cardHintsSeen) > 0;
   const heroStyleKey = normalizeHomeHeroStyleKey(userData?.homeHeroStyle);
   const isSurfaceNative = isSurfaceNativeHomeHeroStyle(heroStyleKey);
+  const selectedGoal = userData?.selectedGoal;
   const previewGoal =
-    GOAL_DEFINITIONS[userData?.selectedGoal as GoalKey] ??
-    GOAL_DEFINITIONS.maintenance;
+    GOAL_DEFINITIONS[isGoalKey(selectedGoal) ? selectedGoal : 'maintenance'];
   const { colorVar, inkVar } = resolveGoalCapTokenVars(previewGoal.color);
   const previewCapVars = {
     '--hero-goal-rgb': `var(${colorVar})`,

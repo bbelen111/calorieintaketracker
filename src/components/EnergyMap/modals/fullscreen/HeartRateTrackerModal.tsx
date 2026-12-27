@@ -88,12 +88,9 @@ interface HeartRateTrackerModalProps extends ModalBaseProps {
   onOpenZonesInfo?: () => void;
 }
 
-const VIEW_MODES: {
-  key: HeartRateViewMode;
-  label: string;
-  days?: number;
-  months?: number;
-}[] = [
+const VIEW_MODES: ({ key: HeartRateViewMode; label: string } & (
+  { days: number; months?: undefined } | { months: number; days?: undefined }
+))[] = [
   { key: '30d', label: '30 days', days: 30 },
   { key: '90d', label: '90 days', days: 90 },
   { key: '12m', label: '12 months', months: 12 },
@@ -212,7 +209,7 @@ export const HeartRateTrackerModal = ({
     family: RestingHrFamily | null;
     series: RestingHrSeries;
   } => {
-    if (mode.months) {
+    if (mode.months !== undefined) {
       const monthKeys = buildLastMonthKeys(todayKey, mode.months);
       const windowStart = `${monthKeys[0]}-01`;
       const resolvedFamily = resolveRestingHrTrendFamily(heartRateEntries, {
@@ -225,10 +222,12 @@ export const HeartRateTrackerModal = ({
       const byMonth = new Map<string, number[]>();
       familySeries.forEach((entry) => {
         const key = monthKeyOf(entry.date);
-        if (!byMonth.has(key)) {
-          byMonth.set(key, []);
+        const readings = byMonth.get(key);
+        if (readings) {
+          readings.push(entry.restingHr);
+        } else {
+          byMonth.set(key, [entry.restingHr]);
         }
-        byMonth.get(key)!.push(entry.restingHr);
       });
       return {
         family: resolvedFamily,
@@ -253,7 +252,7 @@ export const HeartRateTrackerModal = ({
       };
     }
 
-    const dateKeys = getWindowDateKeys(todayKey, mode.days!);
+    const dateKeys = getWindowDateKeys(todayKey, mode.days);
     const resolvedFamily = resolveRestingHrTrendFamily(heartRateEntries, {
       startDateKey: dateKeys[0],
       endDateKey: todayKey,
@@ -341,12 +340,12 @@ export const HeartRateTrackerModal = ({
       value: maxValue - tickStep * index,
       y: (index / segments) * chartHeight,
     }));
-    let latestReal = null as ChartSlot | null;
-    tagged.forEach((slot) => {
+    let latestReal: ChartSlot | null = null;
+    for (const slot of tagged) {
       if (slot && !slot.isInterpolated) {
         latestReal = slot;
       }
-    });
+    }
     return { tagged, runs, ticks, latestReal };
   }, [chartHeight, plotWidth, slots]);
 
@@ -468,7 +467,7 @@ export const HeartRateTrackerModal = ({
   const pointRadius = MODE_POINT[viewMode] ?? 3;
   const labelEvery = isMonthMode ? 1 : mode.days === 90 ? 4 : 2;
   const latestRealDate = chart?.latestReal?.date ?? null;
-  const showCurrentPill = !isMonthMode && chart?.latestReal != null;
+  const currentPoint = isMonthMode ? null : (chart?.latestReal ?? null);
 
   // Sync status lives beside the log button (one bar for "add data" and
   // "where data comes from"). It stays out of the way when the platform has
@@ -1053,16 +1052,16 @@ export const HeartRateTrackerModal = ({
                           {tick.value}
                         </div>
                       ))}
-                      {showCurrentPill && (
+                      {currentPoint && (
                         <div
                           className="absolute right-0.5 px-2 py-1 rounded-lg text-[12px] font-bold text-primary-foreground bg-accent-red shadow-md flex items-center justify-center leading-none whitespace-nowrap"
                           style={{
-                            top: `${chart.latestReal!.y}px`,
+                            top: `${currentPoint.y}px`,
                             transform: 'translateY(-50%)',
                           }}
                         >
                           <span>
-                            {chart.latestReal!.value}
+                            {currentPoint.value}
                             <span className="text-[10px] font-semibold opacity-90">
                               {' '}
                               bpm
@@ -1101,9 +1100,9 @@ export const HeartRateTrackerModal = ({
                 topPx={PLOT_TOP_PX}
                 actionLabel={isMonthMode ? null : 'Tap to edit reading'}
                 onAction={
-                  isMonthMode
+                  isMonthMode || !retainedKey
                     ? undefined
-                    : () => openReadingForDay(retainedKey!)
+                    : () => openReadingForDay(retainedKey)
                 }
                 ariaLabel="Selected resting heart rate"
               >

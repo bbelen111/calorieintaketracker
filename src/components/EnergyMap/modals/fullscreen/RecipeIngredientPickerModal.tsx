@@ -39,6 +39,7 @@ import {
   favouriteToIngredientFood,
   isRecipeFood,
 } from '../../../../utils/food/recipe.ts';
+import { isEventInside } from '../../../../utils/visuals/domEvents.ts';
 import type { Easing } from 'framer-motion';
 import type { ComponentProps } from 'react';
 import type {
@@ -203,10 +204,7 @@ export const RecipeIngredientPickerModal = ({
     if (!isFilterOpen) return undefined;
 
     const handleClickOutside = (event: MouseEvent) => {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(event.target as Node)
-      ) {
+      if (dropdownRef.current && !isEventInside(event, dropdownRef.current)) {
         setIsFilterOpen(false);
       }
     };

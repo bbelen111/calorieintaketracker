@@ -10,7 +10,10 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
-import { goals as baseGoals } from '../../../../constants/goals/goals.ts';
+import {
+  getGoalMeta,
+  goals as baseGoals,
+} from '../../../../constants/goals/goals.ts';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 import { useUnits } from '../../../../hooks/useUnits.ts';
 import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
@@ -38,7 +41,6 @@ import type { EnergyMapActions } from '../../../../types/store.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 import type { CalorieBreakdown } from '../../../../utils/calculations/calculations.ts';
 
-type GoalAppearance = (typeof baseGoals)['maintenance'];
 type RangeDetails = ReturnType<EnergyMapActions['calculateTargetForGoal']>;
 type RangeBreakdown = Pick<CalorieBreakdown, 'total'> &
   Partial<CalorieBreakdown>;
@@ -129,11 +131,8 @@ export const CalorieMapModal = memo(function CalorieMapModal({
     [stepRanges, store.stepRanges]
   );
   const resolvedStepGoal = stepGoal ?? store.stepGoal;
-  const resolvedGoals: Record<string, GoalAppearance | undefined> =
-    goals ?? baseGoals;
   const resolvedGoalMeta =
-    resolvedGoals[selectedGoal] ??
-    (baseGoals as Record<string, GoalAppearance>)[selectedGoal];
+    getGoalMeta(selectedGoal, goals ?? baseGoals) ?? getGoalMeta(selectedGoal);
   const GoalIcon = resolvedGoalMeta?.icon ?? Flame;
   const goalTextClass =
     GOAL_TEXT_CLASSES[selectedGoal] ?? 'text-accent-blue/80';

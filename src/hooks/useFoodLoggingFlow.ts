@@ -13,6 +13,7 @@ import type {
   NutritionData,
   Recipe,
   FavouritePortion,
+  FavouriteSourceFood,
 } from '../types/food.ts';
 import type { DateKey, EntityId } from '../types/primitives.ts';
 import type { EnergyMapActions } from '../types/store.ts';
@@ -588,7 +589,7 @@ export const useFoodLoggingFlow = ({
         | (Omit<FoodEntry, 'id'> & { portionInfo?: FavouritePortion | null })
         | null
         | undefined,
-      sourceFood?: FoodItem | null
+      sourceFood?: FavouriteSourceFood | null
     ) => {
       if (!foodEntry) return;
 
