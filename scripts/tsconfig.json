@@ -1,0 +1,14 @@
+{
+  // Maintainer commands and the Vite configs: all of it runs in Node.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": ["node"]
+  },
+  "include": [
+    "**/*.ts",
+    "../vite.config.ts",
+    "../vitest.config.ts",
+    "../src/types/sqljs.d.ts"
+  ]
+}

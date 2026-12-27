@@ -110,7 +110,7 @@ jobs:
           # no match -> non-zero.
           for chunk in react capacitor framer-motion zustand lucide dexie; do
             if ! compgen -G "dist/assets/chunk-${chunk}-*" >/dev/null; then
-              echo "::error::chunk-${chunk}-*.js missing — check build.rollupOptions.output.manualChunks in vite.config.js"
+              echo "::error::chunk-${chunk}-*.js missing — check build.rollupOptions.output.manualChunks in vite.config.ts"
               exit 1
             fi
           done
@@ -122,7 +122,7 @@ jobs:
 
           # Release builds must never ship Developer tools (Settings -> Developer).
           # The build gates on DEV_TOOLS_* (normal build off; QA builds opt in
-          # with VITE_DEV_TOOLS=true) and vite.config.js prunes unreferenced
+          # with VITE_DEV_TOOLS=true) and vite.config.ts prunes unreferenced
           # src/dev-only chunks. Fail loudly if either regresses.
           if compgen -G "dist/assets/DeveloperSettingsSection-*" >/dev/null || \
              compgen -G "dist/assets/diagnostics-*" >/dev/null; then

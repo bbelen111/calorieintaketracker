@@ -17,7 +17,7 @@ import { applyNativeTheme } from './theme.ts';
  * warning on each theme change) and iOS silently lost the WebView status-bar
  * overlay that its whole safe-area design depends on.
  *
- * `clearMocks`/`restoreMocks` are on in vitest.config.js, so each test starts
+ * `clearMocks`/`restoreMocks` are on in vitest.config.ts, so each test starts
  * from the doubles' pristine state.
  */
 const setPlatform = (platform: string) => {

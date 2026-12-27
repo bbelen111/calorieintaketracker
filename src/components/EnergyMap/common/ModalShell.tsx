@@ -6,7 +6,6 @@ import React, {
   useLayoutEffect,
 } from 'react';
 import { createPortal } from 'react-dom';
-import PropTypes from 'prop-types';
 import { Capacitor } from '@capacitor/core';
 import { useMotionMode } from '../../../hooks/useMotionMode';
 import {
@@ -486,19 +485,6 @@ export const ModalShell = ({
   );
 
   return createPortal(overlay, document.body);
-};
-
-ModalShell.propTypes = {
-  isOpen: PropTypes.bool.isRequired,
-  isClosing: PropTypes.bool,
-  children: PropTypes.node.isRequired,
-  overlayClassName: PropTypes.string,
-  contentClassName: PropTypes.string,
-  onClose: PropTypes.func,
-  closeOnEscape: PropTypes.bool,
-  closeOnOverlayClick: PropTypes.bool,
-  fullHeight: PropTypes.bool,
-  allowBackdropBlur: PropTypes.bool,
 };
 
 // ============================================================================

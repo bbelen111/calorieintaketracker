@@ -7,7 +7,7 @@ licenses and, where the package provides one, the full license text.
 > This file is generated. Do not edit it by hand — regenerate with
 > `npm run licenses:generate`.
 
-Total: **130 packages**, 75 unique license texts.
+Total: **128 packages**, 72 unique license texts.
 
 ## Dependencies
 
@@ -18,7 +18,7 @@ Total: **130 packages**, 75 unique license texts.
 | @capacitor/android | 8.5.2 | MIT | [link](https://github.com/ionic-team/capacitor) |
 | @capacitor/app | 8.1.1 | MIT | [link](https://github.com/ionic-team/capacitor-plugins) |
 | @capacitor/barcode-scanner | 3.1.2 | MIT | [link](https://github.com/ionic-team/capacitor-barcode-scanner) |
-| @capacitor/cli | 8.5.2 | MIT | [link](https://github.com/ionic-team/capacitor) |
+| @capacitor/cli | 8.7.1 | MIT | [link](https://github.com/ionic-team/capacitor) |
 | @capacitor/core | 8.5.2 | MIT | [link](https://github.com/ionic-team/capacitor) |
 | @capacitor/filesystem | 8.1.3 | MIT | [link](https://github.com/ionic-team/capacitor-filesystem) |
 | @capacitor/ios | 8.5.2 | MIT | [link](https://github.com/ionic-team/capacitor) |
@@ -41,9 +41,11 @@ Total: **130 packages**, 75 unique license texts.
 | @ionic/utils-stream | 3.1.7 | MIT | [link](https://github.com/ionic-team/ionic-cli) |
 | @ionic/utils-subprocess | 3.0.1 | MIT | [link](https://github.com/ionic-team/ionic-cli) |
 | @ionic/utils-terminal | 2.3.5 | MIT | [link](https://github.com/ionic-team/ionic-cli) |
-| @isaacs/nonrecursive-glob-match | 1.1.0 | BlueOak-1.0.0 | — |
+| @isaacs/nonrecursive-glob-match | 1.1.13 | BlueOak-1.0.0 | [link](https://github.com/isaacs/nonrecursive-glob-match) |
 | @types/fs-extra | 8.1.5 | MIT | [link](https://github.com/DefinitelyTyped/DefinitelyTyped) |
 | @types/node | 26.6.3 | MIT | [link](https://github.com/DefinitelyTyped/DefinitelyTyped) |
+| @types/prop-types | 15.7.15 | MIT | [link](https://github.com/DefinitelyTyped/DefinitelyTyped) |
+| @types/react | 18.3.33 | MIT | [link](https://github.com/DefinitelyTyped/DefinitelyTyped) |
 | @types/slice-ansi | 4.0.0 | MIT | [link](https://github.com/DefinitelyTyped/DefinitelyTyped) |
 | @types/web-bluetooth | 0.0.20 | MIT | [link](https://github.com/DefinitelyTyped/DefinitelyTyped) |
 | @xmldom/xmldom | 0.9.12 | MIT | [link](https://github.com/xmldom/xmldom) |
@@ -52,7 +54,6 @@ Total: **130 packages**, 75 unique license texts.
 | astral-regex | 2.0.0 | MIT | [link](kevva/astral-regex) |
 | at-least-node | 1.0.0 | ISC | [link](https://github.com/RyanZim/at-least-node) |
 | balanced-match | 4.0.4 | MIT | [link](https://github.com/juliangruber/balanced-match) |
-| base64-js | 1.5.1 | MIT | [link](https://github.com/beatgammit/base64-js) |
 | big-integer | 1.6.52 | Unlicense | [link](git@github.com:peterolson/BigInteger.js) |
 | bplist-creator | 0.1.0 | MIT | [link](https://github.com/nearinfinity/node-bplist-creator) |
 | bplist-parser | 0.3.1 | MIT | [link](https://github.com/nearinfinity/node-bplist-parser) |
@@ -63,6 +64,7 @@ Total: **130 packages**, 75 unique license texts.
 | color-name | 1.1.4 | MIT | [link](git@github.com:colorjs/color-name) |
 | commander | 12.1.0 | MIT | [link](https://github.com/tj/commander.js) |
 | cross-spawn | 7.1.2 | MIT | [link](git@github.com:moxystudio/node-cross-spawn) |
+| csstype | 3.2.4 | MIT | [link](https://github.com/frenic/csstype) |
 | debug | 4.4.3 | MIT | [link](https://github.com/debug-js/debug) |
 | define-lazy-prop | 2.0.0 | MIT | [link](sindresorhus/define-lazy-prop) |
 | dexie | 4.4.6 | Apache-2.0 | [link](https://github.com/dexie/Dexie.js) |
@@ -95,24 +97,21 @@ Total: **130 packages**, 75 unique license texts.
 | motion-utils | 12.39.0 | MIT | [link](https://github.com/motiondivision/motion) |
 | ms | 2.1.3 | MIT | [link](vercel/ms) |
 | native-run | 2.0.3 | MIT | [link](https://github.com/ionic-team/native-run) |
-| object-assign | 4.1.1 | MIT | [link](sindresorhus/object-assign) |
 | open | 8.4.2 | MIT | [link](sindresorhus/open) |
 | package-json-from-dist | 1.0.1 | BlueOak-1.0.0 | [link](https://github.com/isaacs/package-json-from-dist) |
 | path-key | 3.1.1 | MIT | [link](sindresorhus/path-key) |
 | path-scurry | 3.0.0 | BlueOak-1.0.0 | [link](https://github.com/isaacs/path-scurry) |
 | pend | 1.2.0 | MIT | [link](https://github.com/andrewrk/node-pend) |
-| plist | 3.1.1 | MIT | [link](https://github.com/TooTallNate/node-plist) |
+| plist | 5.2.2 | MIT | [link](https://github.com/TooTallNate/plist.js) |
 | prompts | 2.4.2 | MIT | [link](terkelg/prompts) |
-| prop-types | 15.8.1 | MIT | [link](facebook/prop-types) |
 | react | 18.3.1 | MIT | [link](https://github.com/facebook/react) |
 | react-dom | 18.3.1 | MIT | [link](https://github.com/facebook/react) |
-| react-is | 16.13.1 | MIT | [link](https://github.com/facebook/react) |
 | readable-stream | 3.6.2 | MIT | [link](https://github.com/nodejs/readable-stream) |
 | rimraf | 6.1.4 | BlueOak-1.0.0 | [link](git@github.com:isaacs/rimraf) |
 | safe-buffer | 5.2.1 | MIT | [link](https://github.com/feross/safe-buffer) |
 | sax | 1.1.4 | ISC | [link](https://github.com/isaacs/sax-js) |
 | scheduler | 0.23.2 | MIT | [link](https://github.com/facebook/react) |
-| semver | 7.8.5 | ISC | [link](https://github.com/npm/node-semver) |
+| semver | 7.8.6 | ISC | [link](https://github.com/npm/node-semver) |
 | shebang-command | 2.0.0 | MIT | [link](kevva/shebang-command) |
 | shebang-regex | 3.0.0 | MIT | [link](sindresorhus/shebang-regex) |
 | signal-exit | 3.0.7 | ISC | [link](https://github.com/tapjs/signal-exit) |
@@ -134,10 +133,9 @@ Total: **130 packages**, 75 unique license texts.
 | untildify | 4.0.0 | MIT | [link](sindresorhus/untildify) |
 | use-sync-external-store | 1.7.0 | MIT | [link](https://github.com/react/react) |
 | util-deprecate | 1.0.2 | MIT | [link](https://github.com/TooTallNate/util-deprecate) |
-| uuid | 11.1.1 | MIT | [link](https://github.com/uuidjs/uuid) |
 | which | 2.0.2 | ISC | [link](https://github.com/isaacs/node-which) |
 | wrap-ansi | 7.0.0 | MIT | [link](chalk/wrap-ansi) |
-| xcode | 3.0.1 | Apache-2.0 | [link](https://github.com/apache/cordova-node-xcode) |
+| xcode | 4.0.0 | Apache-2.0 | [link](https://github.com/apache/cordova-node-xcode) |
 | xml2js | 0.6.2 | MIT | [link](https://github.com/Leonidas-from-XIV/node-xml2js) |
 | xmlbuilder | 11.0.1 | MIT | [link](https://github.com/oozcitak/xmlbuilder-js) |
 | xmlbuilder | 15.1.1 | MIT | [link](https://github.com/oozcitak/xmlbuilder-js) |
@@ -375,7 +373,7 @@ Apache License
 
 ### Apache-2.0
 
-Applies to: `elementtree@0.1.7`, `xcode@3.0.1`
+Applies to: `elementtree@0.1.7`, `xcode@4.0.0`
 
 ```
 Apache License
@@ -791,7 +789,7 @@ Apache License
 
 ### BlueOak-1.0.0
 
-Applies to: `@isaacs/nonrecursive-glob-match@1.1.0`, `lru-cache@11.5.3`, `minipass@7.1.3`, `path-scurry@3.0.0`, `rimraf@6.1.4`, `tar@8.1.5`
+Applies to: `@isaacs/nonrecursive-glob-match@1.1.13`, `lru-cache@11.5.3`, `minipass@7.1.3`, `path-scurry@3.0.0`, `rimraf@6.1.4`, `tar@8.1.5`
 
 ```
 # Blue Oak Model License
@@ -1070,7 +1068,7 @@ PERFORMANCE OF THIS SOFTWARE.
 
 ### ISC
 
-Applies to: `ini@4.1.3`, `isexe@2.0.0`, `semver@7.8.5`, `which@2.0.2`
+Applies to: `ini@4.1.3`, `isexe@2.0.0`, `semver@7.8.6`, `which@2.0.2`
 
 ```
 The ISC License
@@ -1285,7 +1283,7 @@ SOFTWARE.
 
 ### MIT
 
-Applies to: `@capacitor/android@8.5.2`, `@capacitor/cli@8.5.2`, `@capacitor/core@8.5.2`, `@capacitor/ios@8.5.2`
+Applies to: `@capacitor/android@8.5.2`, `@capacitor/cli@8.7.1`, `@capacitor/core@8.5.2`, `@capacitor/ios@8.5.2`
 
 ```
 MIT License
@@ -1455,7 +1453,7 @@ SOFTWARE.
 
 ### MIT
 
-Applies to: `@types/fs-extra@8.1.5`, `@types/node@26.6.3`, `@types/slice-ansi@4.0.0`, `@types/web-bluetooth@0.0.20`
+Applies to: `@types/fs-extra@8.1.5`, `@types/node@26.6.3`, `@types/prop-types@15.7.15`, `@types/react@18.3.33`, `@types/slice-ansi@4.0.0`, `@types/web-bluetooth@0.0.20`
 
 ```
 MIT License
@@ -1556,34 +1554,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-```
-
-### MIT
-
-Applies to: `base64-js@1.5.1`
-
-```
-The MIT License (MIT)
-
-Copyright (c) 2014 Jameson Little
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
 ```
 
 ### MIT
@@ -1764,6 +1734,32 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+```
+
+### MIT
+
+Applies to: `csstype@3.2.4`
+
+```
+Copyright (c) 2017-2018 Fredrik Nicol
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 ```
 
 ### MIT
@@ -2100,34 +2096,6 @@ SOFTWARE.
 
 ### MIT
 
-Applies to: `object-assign@4.1.1`
-
-```
-The MIT License (MIT)
-
-Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (sindresorhus.com)
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-```
-
-### MIT
-
 Applies to: `pend@1.2.0`
 
 ```
@@ -2158,7 +2126,7 @@ SOFTWARE.
 
 ### MIT
 
-Applies to: `plist@3.1.1`
+Applies to: `plist@5.2.2`
 
 ```
 (The MIT License)
@@ -2217,35 +2185,7 @@ SOFTWARE.
 
 ### MIT
 
-Applies to: `prop-types@15.8.1`
-
-```
-MIT License
-
-Copyright (c) 2013-present, Facebook, Inc.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
-
-### MIT
-
-Applies to: `react-dom@18.3.1`, `react-is@16.13.1`, `react@18.3.1`, `scheduler@0.23.2`
+Applies to: `react-dom@18.3.1`, `react@18.3.1`, `scheduler@0.23.2`
 
 ```
 MIT License
@@ -2604,22 +2544,6 @@ HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
 WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
-```
-
-### MIT
-
-Applies to: `uuid@11.1.1`
-
-```
-The MIT License (MIT)
-
-Copyright (c) 2010-2020 Robert Kieffer and other contributors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
 ### MIT

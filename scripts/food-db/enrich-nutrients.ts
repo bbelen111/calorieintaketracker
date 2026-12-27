@@ -14,7 +14,7 @@
  * already-resolved value.
  *
  * Usage:
- *   node scripts/food-db/enrich-nutrients.js [--dir <extract-dir>] [--replace]
+ *   node scripts/food-db/enrich-nutrients.ts [--dir <extract-dir>] [--replace]
  *
  * Default dir: scripts/food-db/fdc-download (Foundation/SR Legacy + optional
  * Branded subfolder). Default output is scripts/food-db/foodDatabase.enriched.sqlite;
@@ -25,10 +25,12 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Buffer } from 'node:buffer';
 import initSqlJs from 'sql.js';
+import type { SqlJsStatic } from 'sql.js';
 import {
   normalizeNutrients,
   normalizeNutrientValue,
 } from '../../src/constants/nutrients/nutrients.ts';
+import type { NutrientKey } from '../../src/types/food.ts';
 
 const PROJECT_ROOT = globalThis.process.cwd();
 const CANONICAL_DB_PATH = path.resolve(
@@ -49,8 +51,24 @@ const ENRICHED_OUTPUT_PATH = path.resolve(
   'scripts/food-db/foodDatabase.enriched.sqlite'
 );
 
+type MicroColumn = 'fiber' | 'sodium' | 'saturated_fats' | 'sugars';
+
+/** Values found for one food; a missing column was not listed. */
+type MicroValues = Partial<Record<MicroColumn, number>>;
+
+/** A `nutrient.csv` row. */
+interface NutrientMeta {
+  id: string;
+  name: string;
+  number: string;
+}
+
 // Canonical USDA nutrient numbers + name fallbacks.
-const TARGET_NUTRIENTS = [
+const TARGET_NUTRIENTS: {
+  number: string;
+  namePart: string;
+  column: MicroColumn;
+}[] = [
   { number: '291', namePart: 'fiber, total dietary', column: 'fiber' },
   { number: '307', namePart: 'sodium', column: 'sodium' },
   {
@@ -65,13 +83,13 @@ const TARGET_NUTRIENTS = [
   },
 ];
 
-const normalizeName = (value) =>
+const normalizeName = (value: string) =>
   String(value ?? '')
     .toLowerCase()
     .replace(/\s+/g, ' ')
     .trim();
 
-const toFiniteOrNull = (value) => {
+const toFiniteOrNull = (value: unknown) => {
   if (value == null || value === '') {
     return null;
   }
@@ -93,9 +111,9 @@ const parseArgs = () => {
 };
 
 // Minimal RFC-4180-ish CSV parser (quoted commas + escaped quotes).
-const parseCsv = (text) => {
-  const rows = [];
-  let row = [];
+const parseCsv = (text: string) => {
+  const rows: string[][] = [];
+  let row: string[] = [];
   let field = '';
   let inQuotes = false;
 
@@ -142,18 +160,18 @@ const parseCsv = (text) => {
   return rows;
 };
 
-const readCsv = async (filePath) => {
+const readCsv = async (filePath: string) => {
   const text = await fs.readFile(filePath, 'utf8');
   return parseCsv(text);
 };
 
-const isFileName = (fullPath, fileName) => {
+const isFileName = (fullPath: string, fileName: string) => {
   const base = path.basename(fullPath);
   return base === fileName;
 };
 
-const findCsvFiles = async (dirPath) => {
-  const files = [];
+const findCsvFiles = async (dirPath: string): Promise<string[]> => {
+  const files: string[] = [];
   const entries = await fs
     .readdir(dirPath, { withFileTypes: true })
     .catch(() => []);
@@ -176,8 +194,8 @@ const findCsvFiles = async (dirPath) => {
 /**
  * Returns { nutrientId -> { name, number } } from every nutrient.csv found.
  */
-const loadNutrientCatalogs = async (dirPath) => {
-  const catalogs = new Map();
+const loadNutrientCatalogs = async (dirPath: string) => {
+  const catalogs = new Map<string, NutrientMeta>();
 
   for (const filePath of await findCsvFiles(dirPath)) {
     if (!isFileName(filePath, 'nutrient.csv')) {
@@ -213,10 +231,13 @@ const loadNutrientCatalogs = async (dirPath) => {
  * Aggregates food_nutrient.csv rows into fdc_id -> nutrient values for the
  * four target nutrients. Returns a Map of fdc_id -> { fiber?, sodium?, ... }.
  */
-const aggregateNutrientValues = async (dirPath, nutrientCatalogs) => {
-  const aggregated = new Map();
+const aggregateNutrientValues = async (
+  dirPath: string,
+  nutrientCatalogs: Map<string, NutrientMeta>
+) => {
+  const aggregated = new Map<string, MicroValues>();
 
-  const targetIdsByNumber = new Map();
+  const targetIdsByNumber = new Map<string, NutrientMeta>();
   TARGET_NUTRIENTS.forEach(({ number }) => {
     nutrientCatalogs.forEach((meta) => {
       if (meta.number === number) {
@@ -225,7 +246,7 @@ const aggregateNutrientValues = async (dirPath, nutrientCatalogs) => {
     });
   });
 
-  const isTargetNutrient = (meta) => {
+  const isTargetNutrient = (meta: NutrientMeta | undefined) => {
     if (!meta) {
       return null;
     }
@@ -277,19 +298,22 @@ const aggregateNutrientValues = async (dirPath, nutrientCatalogs) => {
   return aggregated;
 };
 
-const NUTRIENT_COLUMN_TO_KEY = {
+const NUTRIENT_COLUMN_TO_KEY: Record<MicroColumn, NutrientKey> = {
   fiber: 'fiber',
   sodium: 'sodium',
   saturated_fats: 'saturatedFats',
   sugars: 'sugars',
 };
 
-const roundColumnValue = (value, column) =>
+const roundColumnValue = (value: unknown, column: MicroColumn) =>
   normalizeNutrientValue(value, NUTRIENT_COLUMN_TO_KEY[column]);
 
 const MICRO_COLUMNS = ['fiber', 'sodium', 'saturated_fats', 'sugars'];
 
-const enrichDb = async (SQL, aggregated) => {
+const enrichDb = async (
+  SQL: SqlJsStatic,
+  aggregated: Map<string, MicroValues>
+) => {
   const buffer = await fs.readFile(CANONICAL_DB_PATH);
   const source = new SQL.Database(new Uint8Array(buffer));
 
@@ -345,7 +369,7 @@ const enrichDb = async (SQL, aggregated) => {
 
   for (const row of values) {
     const id = String(row[0] ?? '');
-    const micros = {};
+    const micros: MicroValues = {};
 
     if (id.startsWith('usda_')) {
       const fdcId = id.slice('usda_'.length);
@@ -379,7 +403,7 @@ const enrichDb = async (SQL, aggregated) => {
           protein: Number(row[5] ?? 0),
           carbs: Number(row[6] ?? 0),
           fats: Number(row[7] ?? 0),
-        },
+        } as { carbs: number; fats: number },
         source: 'usda',
       }
     );
@@ -430,7 +454,7 @@ const ensureReportsDir = async () => {
   await fs.mkdir(REPORTS_DIR, { recursive: true });
 };
 
-const replaceDatabaseFile = async (bytes) => {
+const replaceDatabaseFile = async (bytes: Uint8Array) => {
   const tempPath = `${CANONICAL_DB_PATH}.tmp`;
   const sourceBuffer = await fs.readFile(CANONICAL_DB_PATH);
   await fs.writeFile(BACKUP_DB_PATH, sourceBuffer);

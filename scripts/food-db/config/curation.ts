@@ -1,8 +1,8 @@
-// Curation config for the from-scratch food catalog builder (scripts/food-db/build.js).
+// Curation config for the from-scratch food catalog builder (scripts/food-db/build.ts).
 //
 // This file is the refinement dial: edit the arrays below, re-run
-//   node scripts/food-db/build.js --dry-run
-// and inspect scripts/food-db/reports/curation.json to see every decision.
+//   node scripts/food-db/build.ts --dry-run
+// and inspect scripts/food-db/reports/curation.tson to see every decision.
 
 export const CURATION = {
   // Include the Survey/FNDDS 2024-10-31 dataset by default. The lean baseline
@@ -36,7 +36,7 @@ export const CURATION = {
   ],
 
   // Per-food overrides by fdc_id (raw digits, no "usda_" prefix).
-  excludeFdcIds: new Set(),
+  excludeFdcIds: new Set<string>(),
 
   // Force-keep rows whose ALL-CAPS product names get flagged by the caps-brand
   // detector (e.g. "Cereals, CREAM OF WHEAT, ..."). Real SR staples that should

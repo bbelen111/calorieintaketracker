@@ -1,4 +1,3 @@
-/* eslint-disable no-undef */
 // Vercel Serverless Function: Anonymous device push token unregistration (Layer 2).
 //
 // Calls the narrow `public.unregister_push_device` SECURITY DEFINER RPC using
@@ -10,9 +9,10 @@ import {
   checkPushRateLimit,
   parseRequestBody,
   resolvePushBackendConfig,
-} from './_shared.js';
+} from './_shared.ts';
+import type { ApiRequest, ApiResponse } from '../_types.ts';
 
-export default async function handler(req, res) {
+export default async function handler(req: ApiRequest, res: ApiResponse) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');

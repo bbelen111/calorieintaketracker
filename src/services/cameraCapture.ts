@@ -17,7 +17,7 @@ type CanvasSource = HTMLVideoElement | HTMLCanvasElement;
 
 /**
  * Size budget for one captured photo. The AI proxy rejects a `messages` payload
- * over 500,000 bytes (`api/openrouter.js`), images travel as base64 (4/3 larger)
+ * over 500,000 bytes (`api/openrouter.ts`), images travel as base64 (4/3 larger)
  * and a message holds up to 3 of them: 3 x 110 KiB encodes to about 450 KB,
  * which leaves room for the chat text.
  */

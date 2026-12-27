@@ -10,14 +10,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { parseSync } from '@babel/core';
-
-interface SyntaxNode {
-  type: string;
-  value?: unknown;
-  operator?: string;
-  test?: SyntaxNode;
-}
+import ts from 'typescript';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const SCANNED = ['src/components', 'src/utils'];
@@ -61,69 +54,57 @@ const listSourceFiles = (folder: string): string[] =>
   });
 
 // Text a user could read: string literals, template text and JSX text.
-const readableText = (node: SyntaxNode) => {
-  if (node.type === 'JSXText' || node.type === 'StringLiteral') {
-    return node.value as string;
-  }
-  if (node.type === 'TemplateElement')
-    return (node.value as { cooked?: string }).cooked ?? '';
-  return '';
-};
+const readableText = (node: ts.Node) =>
+  ts.isStringLiteralLike(node) ||
+  ts.isTemplateHead(node) ||
+  ts.isTemplateMiddleOrTemplateTail(node) ||
+  ts.isJsxText(node)
+    ? node.text
+    : '';
+
+const COMPARISONS = new Set([
+  ts.SyntaxKind.EqualsEqualsToken,
+  ts.SyntaxKind.EqualsEqualsEqualsToken,
+  ts.SyntaxKind.ExclamationEqualsToken,
+  ts.SyntaxKind.ExclamationEqualsEqualsToken,
+]);
 
 // `unit === 'kJ'` and `case 'kg':` test a preference; they show nothing.
-const isComparison = (node: SyntaxNode, parent: SyntaxNode | null) =>
-  (parent?.type === 'BinaryExpression' && /^[!=]==?$/.test(parent.operator!)) ||
-  (parent?.type === 'SwitchCase' && parent.test === node);
+const isComparison = ({ parent }: ts.Node) =>
+  (ts.isBinaryExpression(parent) &&
+    COMPARISONS.has(parent.operatorToken.kind)) ||
+  ts.isCaseClause(parent);
 
-// Types are erased, so `unit: 'kg' | 'lb'` shows nothing. These wrap a value
-// that is kept, so they are still walked.
-const TS_VALUE_WRAPPERS = new Set([
-  'TSAsExpression',
-  'TSSatisfiesExpression',
-  'TSNonNullExpression',
-]);
-const isTypeOnly = (node: SyntaxNode) =>
-  node.type.startsWith('TS') && !TS_VALUE_WRAPPERS.has(node.type);
+// Types are erased, so `unit: 'kg' | 'lb'` shows nothing.
+const isTypeOnly = (node: ts.Node) =>
+  ts.isTypeNode(node) ||
+  ts.isInterfaceDeclaration(node) ||
+  ts.isTypeAliasDeclaration(node);
 
-const collectLiterals = (
-  node: SyntaxNode | SyntaxNode[] | null,
-  parent: SyntaxNode | null,
-  found: string[]
-): string[] => {
-  if (Array.isArray(node)) {
-    node.forEach((child) => collectLiterals(child, parent, found));
-    return found;
-  }
-  if (!node || typeof node.type !== 'string') return found;
-  if (node.type === 'ImportDeclaration' || isTypeOnly(node)) return found;
+const collectLiterals = (node: ts.Node, found: string[]): string[] => {
+  if (ts.isImportDeclaration(node) || isTypeOnly(node)) return found;
 
   const text = readableText(node).replace(/\s+/g, ' ').trim();
-  if (text && UNIT_WORD.test(text) && !isComparison(node, parent)) {
+  if (text && UNIT_WORD.test(text) && !isComparison(node)) {
     found.push(text);
   }
 
-  Object.entries(node).forEach(([key, child]) => {
-    if (key !== 'loc' && child && typeof child === 'object') {
-      collectLiterals(child, node, found);
-    }
+  ts.forEachChild(node, (child) => {
+    collectLiterals(child, found);
   });
   return found;
 };
 
-const findUnitLiterals = (path: string) => {
-  const source = readFileSync(join(ROOT, path), 'utf8');
-  const ast = parseSync(source, {
-    filename: path,
-    babelrc: false,
-    configFile: false,
-    parserOpts: {
-      plugins: /\.tsx?$/.test(path)
-        ? ['typescript', ...(path.endsWith('x') ? ['jsx'] : [])]
-        : ['jsx'],
-    },
-  });
-  return collectLiterals(ast.program, null, []);
-};
+const findUnitLiterals = (path: string) =>
+  collectLiterals(
+    ts.createSourceFile(
+      path,
+      readFileSync(join(ROOT, path), 'utf8'),
+      ts.ScriptTarget.Latest,
+      true
+    ),
+    []
+  );
 
 const describeLiterals = (
   literalsByPath: [path: string, literals: string[]][]

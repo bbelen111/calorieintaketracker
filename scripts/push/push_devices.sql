@@ -14,7 +14,7 @@
 --   without `PUSH_RPC_SECRET` fail immediately with `42501` (unauthorized).
 -- - `user_id` is nullable and references `auth.users(id)` so the schema is
 --   ready for optional future Supabase Auth binding without a breaking change.
--- - Only the maintainer's local CLI (`scripts/push/send-announcement.js`) uses
+-- - Only the maintainer's local CLI (`scripts/push/send-announcement.ts`) uses
 --   `SUPABASE_SERVICE_ROLE_KEY` to query tokens and prune stale rows.
 
 -- 1. Device token table (locked down; service_role + SECURITY DEFINER RPCs only)

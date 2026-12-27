@@ -14,11 +14,6 @@
     "strict": true,
     "noFallthroughCasesInSwitch": true,
 
-    // Unconverted JavaScript is read for its inferred types but not checked.
-    // Opt a file in with `// @ts-check`.
-    "allowJs": true,
-    "checkJs": false,
-
     // Node's type stripping needs real `.ts` specifiers, `import type` for
     // types, and no syntax that compiles to code (enums, namespaces).
     "allowImportingTsExtensions": true,

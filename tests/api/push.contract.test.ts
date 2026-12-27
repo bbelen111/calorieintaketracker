@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 
 import registerHandler, {
   validateRegisterPayload,
-} from '../../api/push/register.js';
-import unregisterHandler from '../../api/push/unregister.js';
+} from '../../api/push/register.ts';
+import unregisterHandler from '../../api/push/unregister.ts';
 
 interface PushPayload {
   ok: boolean;

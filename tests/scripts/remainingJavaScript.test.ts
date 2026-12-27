@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 /**
- * `src` and `tests` are TypeScript, specs and test setup included. A `.spec.js` file would
- * not even run: Vitest only collects `.spec.ts` and `.spec.tsx`.
+ * Everything outside the ESLint and PostCSS configs is TypeScript. A `.spec.js`
+ * file would not even run: Vitest only collects `.spec.ts` and `.spec.tsx`.
  */
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -17,7 +17,7 @@ const listJavaScript = (folder: string): string[] =>
     return /\.[cm]?jsx?$/.test(entry.name) ? [path] : [];
   });
 
-for (const folder of ['src', 'tests']) {
+for (const folder of ['src', 'tests', 'api', 'scripts']) {
   test(`${folder} holds no JavaScript`, () => {
     assert.deepEqual(
       listJavaScript(folder),

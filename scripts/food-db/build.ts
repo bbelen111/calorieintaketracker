@@ -3,24 +3,25 @@
 // Ingests raw FDC CSV downloads (scripts/food-db/fdc-download) for Foundation +
 // SR Legacy (+ Survey when enabled) and produces the curated sql.js catalog used
 // at runtime (src/constants/food/foodDatabase.sqlite). Curation rules live in
-// ./config/curation.js; every decision is reported to reports/curation.json.
+// ./config/curation.ts; every decision is reported to reports/curation.json.
 //
 // Usage:
-//   node scripts/food-db/build.js                # dry-run: reports only
-//   node scripts/food-db/build.js --survey       # include Survey/FNDDS foods
-//   node scripts/food-db/build.js --replace      # also replace the bundled DB
-//   node scripts/food-db/build.js --write        # write foodDatabase.curated.sqlite
+//   node scripts/food-db/build.ts                # dry-run: reports only
+//   node scripts/food-db/build.ts --survey       # include Survey/FNDDS foods
+//   node scripts/food-db/build.ts --replace      # also replace the bundled DB
+//   node scripts/food-db/build.ts --write        # write foodDatabase.curated.sqlite
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Buffer } from 'node:buffer';
 import initSqlJs from 'sql.js';
+import type { SqlJsStatic } from 'sql.js';
 import {
   CATEGORY_ALIASES,
   CANONICAL_SUBCATEGORY_BY_CATEGORY,
   SUBCATEGORY_ALIASES,
   INVALID_PORTION_LABELS,
-} from './config/taxonomy.js';
-import { CURATION } from './config/curation.js';
+} from './config/taxonomy.ts';
+import { CURATION } from './config/curation.ts';
 
 const PROJECT_ROOT = globalThis.process.cwd();
 const FDC_DOWNLOAD_DIR = path.resolve(
@@ -41,7 +42,70 @@ const CURATED_DB_PATH = path.resolve(
   'scripts/food-db/foodDatabase.curated.sqlite'
 );
 
-const NUTRIENT_NBR_TO_FIELD = {
+type NutrientField =
+  | 'calories'
+  | 'protein'
+  | 'carbs'
+  | 'fats'
+  | 'fiber'
+  | 'sodium'
+  | 'saturatedFats'
+  | 'sugars';
+
+/** Per 100 g; null = USDA lists no value. */
+type Nutrients = Record<NutrientField, number | null>;
+
+interface Portion {
+  id: string;
+  label: string;
+  grams: number;
+}
+
+/** A `food_portion.csv` row, still as text. */
+interface PortionRow {
+  seq: string;
+  amount: string;
+  unitId: string;
+  description: string;
+  gramWeight: string;
+}
+
+interface Taxonomy {
+  category: string;
+  subcategory: string | null;
+}
+
+/** What the current catalog says about a food. */
+type LegacyTaxonomy = Map<
+  string,
+  { category: string | null; subcategory: string | null }
+>;
+
+interface FoodState {
+  state: 'raw' | 'cooked';
+  method: string;
+}
+
+interface Dataset {
+  /** Set by `main` after loading. */
+  label: string;
+  foods: { fdcId: string; name: string }[];
+  nutrients: Map<string, Nutrients>;
+  units: Map<string, string>;
+  portionsByFdc: Map<string, PortionRow[]>;
+}
+
+interface Candidate extends Nutrients, Taxonomy {
+  id: string;
+  fdcId: string;
+  name: string;
+  portions: Portion[];
+  groupKey: string;
+  state: FoodState;
+  dataset: string;
+}
+
+const NUTRIENT_NBR_TO_FIELD: Record<string, NutrientField> = {
   208: 'calories',
   203: 'protein',
   205: 'carbs',
@@ -71,9 +135,9 @@ const parseArgs = () => {
 
 // ---- CSV plumbing ----------------------------------------------------------
 
-const parseCsvRows = (text) => {
-  const rows = [];
-  let row = [];
+const parseCsvRows = (text: string) => {
+  const rows: string[][] = [];
+  let row: string[] = [];
   let field = '';
   let inQuotes = false;
 
@@ -108,38 +172,39 @@ const parseCsvRows = (text) => {
   return rows;
 };
 
-const readCsvFile = async (filePath) => {
+const readCsvFile = async (filePath: string) => {
   const text = await fs.readFile(filePath, 'utf8');
   const rows = parseCsvRows(text);
-  if (rows.length === 0) return { header: [], rows: [] };
+  if (rows.length === 0)
+    return { header: [] as string[], rows: [] as string[][] };
   return { header: rows[0], rows: rows.slice(1) };
 };
 
-const getColumnIndex = (header, name) => header.indexOf(name);
+const getColumnIndex = (header: string[], name: string) => header.indexOf(name);
 
-const getCsvValue = (row, index) => {
+const getCsvValue = (row: string[], index: number) => {
   if (index < 0 || index >= row.length) return null;
   const value = String(row[index] ?? '').trim();
   return value === '' ? null : value;
 };
 
-const toNumber = (value) => {
+const toNumber = (value: unknown) => {
   if (value === null || value === undefined) return NaN;
   return Number(String(value).replace(/"/g, '').trim());
 };
 
 // ---- Nutrient assembly -----------------------------------------------------
 
-const roundMacro = (value) => {
+const roundMacro = (value: unknown) => {
   const numeric = toNumber(value);
   if (!Number.isFinite(numeric) || numeric < 0) return null;
   return Math.round(numeric * 100) / 100;
 };
 
 const loadNutrientPer100g = (
-  nutritionHeader,
-  nutrientRows,
-  nutrientIdByNbr
+  nutritionHeader: string[],
+  nutrientRows: string[][],
+  nutrientIdByNbr: Map<string, string>
 ) => {
   const fdcIndex = getColumnIndex(nutritionHeader, 'fdc_id');
   const nutrientIdIndex = getColumnIndex(nutritionHeader, 'nutrient_id');
@@ -152,14 +217,14 @@ const loadNutrientPer100g = (
   //   - Survey/FNDDS (2024+): the nutrient NUMBER directly (energy = 208).
   // Map both schemes onto the same fields. (Nutrient id 1002 is NITROGEN, not
   // an energy alias — never map it to calories.)
-  const fieldByNutrientId = new Map();
+  const fieldByNutrientId = new Map<string, NutrientField>();
   for (const [nbr, field] of Object.entries(NUTRIENT_NBR_TO_FIELD)) {
     fieldByNutrientId.set(String(nbr), field); // survey: direct nutrient number
     const legacyId = nutrientIdByNbr.get(String(nbr)); // sr/foundation: internal id
     if (legacyId !== undefined) fieldByNutrientId.set(String(legacyId), field);
   }
 
-  const byFdc = new Map();
+  const byFdc = new Map<string, Nutrients>();
   for (const row of nutrientRows) {
     const fdcId = getCsvValue(row, fdcIndex);
     const nutrientId = getCsvValue(row, nutrientIdIndex);
@@ -174,7 +239,7 @@ const loadNutrientPer100g = (
 
     let food = byFdc.get(fdcId);
     if (!food) {
-      food = {};
+      food = {} as Nutrients;
       for (const field of Object.values(NUTRIENT_NBR_TO_FIELD))
         food[field] = null;
       byFdc.set(fdcId, food);
@@ -186,10 +251,10 @@ const loadNutrientPer100g = (
   return byFdc;
 };
 
-const loadMeasureUnits = (header, rows) => {
+const loadMeasureUnits = (header: string[], rows: string[][]) => {
   const idIdx = getColumnIndex(header, 'id');
   const nameIdx = getColumnIndex(header, 'name');
-  const map = new Map();
+  const map = new Map<string, string>();
   for (const row of rows) {
     const id = getCsvValue(row, idIdx);
     const name = getCsvValue(row, nameIdx);
@@ -198,7 +263,7 @@ const loadMeasureUnits = (header, rows) => {
   return map;
 };
 
-const sanitizeFoodName = (rawName) =>
+const sanitizeFoodName = (rawName: string) =>
   String(rawName ?? '')
     .replace(/\uFFFD/g, ' ')
     .replace(/\(includes foods for[^)]*\)/gi, ' ')
@@ -207,7 +272,7 @@ const sanitizeFoodName = (rawName) =>
     .replace(/\s+([,;:])/g, '$1')
     .trim();
 
-const cleanAmount = (amount) =>
+const cleanAmount = (amount: string) =>
   /^\d+\.0+$/.test(amount) ? String(parseInt(amount, 10)) : amount;
 
 // Display-name normalization for the meat section. SR Legacy names are verbose
@@ -221,7 +286,7 @@ const POULTRY_PARTS_RE =
 const PORK_PARTS_RE =
   /^(loin|shoulder|ribs|spareribs|leg|ham|tenderloin|butt|picnic|belly|side)$/i;
 
-const friendlyMeatName = (name) => {
+const friendlyMeatName = (name: string) => {
   const original = String(name ?? '').trim();
   if (!/^(chicken|turkey|duck|goose|pork)\b/i.test(original)) return original;
 
@@ -259,7 +324,11 @@ const friendlyMeatName = (name) => {
     .replace(/^\s+|\s+$/g, '');
 };
 
-const buildPortions = (portionRows, unitById, maxPortions) => {
+const buildPortions = (
+  portionRows: PortionRow[],
+  unitById: Map<string, string>,
+  maxPortions: number
+): Portion[] => {
   const NAUGHTY_UNITS = new Set([
     'undetermined',
     'not specified',
@@ -271,13 +340,13 @@ const buildPortions = (portionRows, unitById, maxPortions) => {
     'serving',
     '',
   ]);
-  const meaningfulUnit = (unitId) => {
+  const meaningfulUnit = (unitId: string) => {
     const name = unitById.get(String(unitId ?? ''));
     if (!name) return '';
     const lower = String(name).toLowerCase().replace(/[".']/g, '').trim();
     return NAUGHTY_UNITS.has(lower) ? '' : lower;
   };
-  const meaningfulDescription = (description) => {
+  const meaningfulDescription = (description: string) => {
     const value = String(description ?? '')
       .trim()
       .toLowerCase();
@@ -285,8 +354,8 @@ const buildPortions = (portionRows, unitById, maxPortions) => {
     return INVALID_PORTION_LABELS.has(value) ? '' : value;
   };
 
-  const entries = [];
-  let fallbackServing = null;
+  const entries: Portion[] = [];
+  let fallbackServing: { gramWeight: number } | null = null;
   const sorted = portionRows
     .slice()
     .sort((a, b) => Number(a.seq || 0) - Number(b.seq || 0));
@@ -338,14 +407,17 @@ const buildPortions = (portionRows, unitById, maxPortions) => {
 
 // ---- Dataset loading -------------------------------------------------------
 
-const loadDataset = async (dirPath, dataType) => {
+const loadDataset = async (
+  dirPath: string,
+  dataType: string
+): Promise<Dataset> => {
   const foodCsv = await readCsvFile(path.join(dirPath, 'food.csv'));
   const foodHeader = foodCsv.header;
   const foodIdIdx = getColumnIndex(foodHeader, 'fdc_id');
   const foodDescIdx = getColumnIndex(foodHeader, 'description');
   const foodTypeIdx = getColumnIndex(foodHeader, 'data_type');
 
-  const foods = [];
+  const foods: Dataset['foods'] = [];
   for (const row of foodCsv.rows) {
     const type = getCsvValue(row, foodTypeIdx) ?? '';
     if (dataType && type !== dataType) continue;
@@ -357,7 +429,7 @@ const loadDataset = async (dirPath, dataType) => {
   }
 
   const nutrientCsv = await readCsvFile(path.join(dirPath, 'nutrient.csv'));
-  const nutrientIdByNbr = new Map();
+  const nutrientIdByNbr = new Map<string, string>();
   const nbrIdx = getColumnIndex(nutrientCsv.header, 'nutrient_nbr');
   const idIdx = getColumnIndex(nutrientCsv.header, 'id');
   for (const row of nutrientCsv.rows) {
@@ -378,7 +450,7 @@ const loadDataset = async (dirPath, dataType) => {
   const unitCsv = await readCsvFile(path.join(dirPath, 'measure_unit.csv'));
   const units = loadMeasureUnits(unitCsv.header, unitCsv.rows);
 
-  const portionsByFdc = new Map();
+  const portionsByFdc = new Map<string, PortionRow[]>();
   const portionCsv = await readCsvFile(path.join(dirPath, 'food_portion.csv'));
   const pFdcIdx = getColumnIndex(portionCsv.header, 'fdc_id');
   const pSeqIdx = getColumnIndex(portionCsv.header, 'seq_num');
@@ -397,20 +469,20 @@ const loadDataset = async (dirPath, dataType) => {
       gramWeight: getCsvValue(row, pGramsIdx) ?? '',
     };
     if (!portionsByFdc.has(fdcId)) portionsByFdc.set(fdcId, []);
-    portionsByFdc.get(fdcId).push(portion);
+    portionsByFdc.get(fdcId)!.push(portion);
   }
 
-  return { foods, nutrients, units, portionsByFdc };
+  return { foods, nutrients, units, portionsByFdc } as Dataset;
 };
 
-const fmtGrams = (grams) => {
+const fmtGrams = (grams: number) => {
   const rounded = Math.round(grams * 10) / 10;
   return Number.isInteger(rounded) ? String(rounded) : String(rounded);
 };
 
 // ---- Taxonomy ---------------------------------------------------------------
 
-const normalizeCategory = (category) => {
+const normalizeCategory = (category: string) => {
   const key = String(category ?? '')
     .trim()
     .toLowerCase();
@@ -419,7 +491,7 @@ const normalizeCategory = (category) => {
   return CANONICAL_SUBCATEGORY_BY_CATEGORY[key] ? key : null;
 };
 
-const normalizeSubcategory = (category, subcategory) => {
+const normalizeSubcategory = (category: string, subcategory: string | null) => {
   const raw = String(subcategory ?? '')
     .trim()
     .toLowerCase();
@@ -432,9 +504,9 @@ const normalizeSubcategory = (category, subcategory) => {
 
 // Category guess used only when the previous catalog has no taxonomy for an id
 // (mainly Foundation foods). Existing ids carry their prior assignment forward.
-const categorizeByName = (name) => {
+const categorizeByName = (name: string): Taxonomy | null => {
   const n = String(name ?? '').toLowerCase();
-  const has = (regex) => regex.test(n);
+  const has = (regex: RegExp) => regex.test(n);
 
   if (has(/^salt\b|^sea salt\b|^kosher salt\b|^pickling salt\b/)) {
     return { category: 'carbs', subcategory: 'condiments' };
@@ -644,7 +716,11 @@ const categorizeByName = (name) => {
   return null;
 };
 
-const resolveTaxonomy = (fdcId, name, legacyByFdc) => {
+const resolveTaxonomy = (
+  fdcId: string,
+  name: string,
+  legacyByFdc: LegacyTaxonomy
+): Taxonomy => {
   const guessed = categorizeByName(name);
   if (guessed) {
     return {
@@ -669,7 +745,7 @@ const COOKED_METHOD_RE =
   /,\s*cooked,\s*(roasted|braised|broiled|grilled|pan[- ]fried|fried|microwaved|baked|boiled|stewed|sauteed)/i;
 const COOKED_GENERIC_RE = /,\s*cooked\b/i;
 
-const describeState = (name) => {
+const describeState = (name: string): FoodState => {
   const lower = String(name ?? '').toLowerCase();
   const methodMatch = COOKED_METHOD_RE.exec(lower);
   if (methodMatch) {
@@ -682,8 +758,12 @@ const describeState = (name) => {
   return { state: 'cooked', method: 'cooked' };
 };
 
-const buildGroupKey = (name, category, subcategory) => {
-  if (!CURATION.collapseEnabledSubcategories.includes(subcategory)) {
+const buildGroupKey = (
+  name: string,
+  category: string,
+  subcategory: string | null
+) => {
+  if (!CURATION.collapseEnabledSubcategories.includes(subcategory!)) {
     return `kept|${category}|${subcategory}|${String(name).toLowerCase()}`;
   }
   let key = String(name).toLowerCase();
@@ -698,10 +778,10 @@ const buildGroupKey = (name, category, subcategory) => {
   return `collapse|${category}|${subcategory}|${key}`;
 };
 
-const pickGroupRepresentatives = (members) => {
-  const byState = {};
+const pickGroupRepresentatives = (members: Candidate[]) => {
+  const byState: Partial<Record<FoodState['state'], Candidate>> = {};
   const prefer = CURATION.cookedPreference;
-  const rank = (member) => {
+  const rank = (member: Candidate) => {
     const index = prefer.indexOf(member.state.method);
     return index === -1 ? prefer.length : index;
   };
@@ -710,7 +790,7 @@ const pickGroupRepresentatives = (members) => {
     const state = member.state.state;
     if (!byState[state]) {
       byState[state] = member;
-    } else if (state === 'cooked' && rank(member) < rank(byState[state])) {
+    } else if (state === 'cooked' && rank(member) < rank(byState[state]!)) {
       byState[state] = member;
     }
   }
@@ -721,14 +801,14 @@ const pickGroupRepresentatives = (members) => {
   return picks.slice(0, CURATION.maxStatesPerGroup);
 };
 
-const isExcludedJunk = (name) =>
+const isExcludedJunk = (name: string) =>
   CURATION.excludePatterns.some((regex) => regex.test(name));
 
-const isForceIncluded = (name, fdcId) =>
+const isForceIncluded = (name: string, fdcId: string) =>
   CURATION.includeFdcIds.has(fdcId) ||
   CURATION.includePatterns.some((regex) => regex.test(name));
 
-const isCapsBrand = (name) => {
+const isCapsBrand = (name: string) => {
   if (!CURATION.excludeCapsTokens) return false;
   const allowlist = new Set(
     (CURATION.capsAllowlist || []).map((token) => token.toUpperCase())
@@ -742,11 +822,23 @@ const isCapsBrand = (name) => {
   return false;
 };
 
-const assembleCandidates = ({ datasets, legacyByFdc }) => {
-  const candidates = [];
-  const droppedJunk = [];
-  const nutrientGaps = [];
-  const byDatasetCounts = {};
+interface DroppedFood {
+  id: string;
+  name: string;
+  reason: string;
+}
+
+const assembleCandidates = ({
+  datasets,
+  legacyByFdc,
+}: {
+  datasets: Dataset[];
+  legacyByFdc: LegacyTaxonomy;
+}) => {
+  const candidates: Candidate[] = [];
+  const droppedJunk: DroppedFood[] = [];
+  const nutrientGaps: (DroppedFood & { dataset: string })[] = [];
+  const byDatasetCounts: Record<string, number> = {};
 
   for (const ds of datasets) {
     byDatasetCounts[ds.label] = 0;
@@ -865,15 +957,15 @@ const assembleCandidates = ({ datasets, legacyByFdc }) => {
   return { candidates, droppedJunk, nutrientGaps, byDatasetCounts };
 };
 
-const collapseCandidates = (candidates) => {
-  const groups = new Map();
-  const keptRows = [];
+const collapseCandidates = (candidates: Candidate[]) => {
+  const groups = new Map<string, Candidate[]>();
+  const keptRows: Candidate[] = [];
   const collapseStats = { groups: 0, collapsedMembers: 0, duplicateNames: 0 };
 
   for (const candidate of candidates) {
     if (candidate.groupKey.startsWith('collapse')) {
       if (!groups.has(candidate.groupKey)) groups.set(candidate.groupKey, []);
-      const list = groups.get(candidate.groupKey);
+      const list = groups.get(candidate.groupKey)!;
       const existing = list.some((member) => member.id === candidate.id);
       if (!existing) list.push(candidate);
       else collapseStats.collapsedMembers += 1;
@@ -882,7 +974,7 @@ const collapseCandidates = (candidates) => {
     }
   }
 
-  const groupDecisions = [];
+  const groupDecisions: object[] = [];
   for (const [key, members] of groups) {
     if (members.length <= 1) {
       keptRows.push(members[0]);
@@ -913,8 +1005,8 @@ const collapseCandidates = (candidates) => {
   }
 
   // Exact same-name+category guard across datasets (e.g., SR vs Survey).
-  const seen = new Set();
-  const deduped = [];
+  const seen = new Set<string>();
+  const deduped: Candidate[] = [];
   for (const row of keptRows) {
     const dedupeKey = `${row.name.toLowerCase()}|${row.category}`;
     if (seen.has(dedupeKey)) {
@@ -930,7 +1022,10 @@ const collapseCandidates = (candidates) => {
 
 // ---- Database writer --------------------------------------------------------
 
-const buildDatabaseSqliteBytes = async (SQL, rows) => {
+const buildDatabaseSqliteBytes = async (
+  SQL: SqlJsStatic,
+  rows: Candidate[]
+) => {
   const db = new SQL.Database();
   db.exec(`
     CREATE TABLE foods (
@@ -997,9 +1092,9 @@ const buildDatabaseSqliteBytes = async (SQL, rows) => {
 
 // ---- Reports ----------------------------------------------------------------
 
-const summarizeRows = (rows) => {
-  const categories = {};
-  const subcategories = {};
+const summarizeRows = (rows: Candidate[]) => {
+  const categories: Record<string, number> = {};
+  const subcategories: Record<string, number> = {};
   for (const row of rows) {
     const category = String(row.category || '(none)');
     const subcategory = String(row.subcategory || '(empty)');
@@ -1009,16 +1104,16 @@ const summarizeRows = (rows) => {
   return { totalRows: rows.length, categories, subcategories };
 };
 
-const writeJsonReport = async (fileName, payload) => {
+const writeJsonReport = async (fileName: string, payload: unknown) => {
   await fs.mkdir(REPORTS_DIR, { recursive: true });
   const filePath = path.resolve(REPORTS_DIR, fileName);
   await fs.writeFile(filePath, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
   return filePath;
 };
 
-const sampleVisual = (list, count) => {
+const sampleVisual = (list: Candidate[], count: number) => {
   if (list.length === 0) return [];
-  const result = [];
+  const result: string[] = [];
   const step = Math.max(1, Math.floor(list.length / count));
   for (
     let offset = 0;
@@ -1035,7 +1130,7 @@ const sampleVisual = (list, count) => {
 
 const findDatasetDirs = async () => {
   const entries = await fs.readdir(FDC_DOWNLOAD_DIR, { withFileTypes: true });
-  const found = {};
+  const found: Record<string, string> = {};
   for (const entry of entries) {
     if (!entry.isDirectory()) continue;
     const lower = entry.name.toLowerCase();
@@ -1048,18 +1143,20 @@ const findDatasetDirs = async () => {
   return found;
 };
 
-const loadLegacyTaxonomy = async (SQL) => {
+const loadLegacyTaxonomy = async (
+  SQL: SqlJsStatic
+): Promise<LegacyTaxonomy> => {
   try {
     const buffer = await fs.readFile(SOURCE_DB_PATH);
     const db = new SQL.Database(new Uint8Array(buffer));
     const result = db.exec('SELECT id, category, subcategory FROM foods');
     db.close();
-    const map = new Map();
+    const map: LegacyTaxonomy = new Map();
     if (result[0]) {
       for (const [id, category, subcategory] of result[0].values) {
         map.set(String(id).replace(/^usda_/, ''), {
-          category: category || null,
-          subcategory: subcategory || null,
+          category: (category as string) || null,
+          subcategory: (subcategory as string) || null,
         });
       }
     }
@@ -1086,10 +1183,10 @@ const main = async () => {
     return;
   }
 
-  const datasets = [];
+  const datasets: Dataset[] = [];
   for (const key of datasetKeys) {
     const kind = DATASET_KINDS.find((entry) => entry.label === key);
-    const dataset = await loadDataset(dirs[key], kind.dataType);
+    const dataset = await loadDataset(dirs[key], kind!.dataType);
     dataset.label = key;
     datasets.push(dataset);
     console.log(`Loaded ${key}: ${dataset.foods.length} foods`);
@@ -1105,8 +1202,8 @@ const main = async () => {
   // Friendly display names ("Chicken breast, raw") plus a guard against the
   // collisions the rename can introduce (two verbatim groups can normalize to
   // the same label).
-  const seenNames = new Set();
-  const finalRows = [];
+  const seenNames = new Set<string>();
+  const finalRows: Candidate[] = [];
   for (const row of rows) {
     const displayName = friendlyMeatName(row.name);
     const key = `${displayName.toLowerCase()}|${row.category}`;
@@ -1118,7 +1215,7 @@ const main = async () => {
   const auditAfter = summarizeRows(finalRows);
   const auditBefore = summarizeRows(candidates);
 
-  const keptByCategory = {};
+  const keptByCategory: Record<string, Candidate[]> = {};
   for (const row of finalRows) {
     const category = String(row.category || '(none)');
     if (!keptByCategory[category]) keptByCategory[category] = [];
@@ -1134,7 +1231,7 @@ const main = async () => {
   const emptySubRows = finalRows.filter(
     (row) => row.category && !row.subcategory
   );
-  const emptySubsByCategory = {};
+  const emptySubsByCategory: Record<string, number> = {};
   for (const row of emptySubRows) {
     const cat = String(row.category);
     emptySubsByCategory[cat] = (emptySubsByCategory[cat] || 0) + 1;

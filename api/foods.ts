@@ -1,4 +1,3 @@
-/* eslint-disable no-undef */
 // Vercel Serverless Function: Supabase-backed online food search proxy.
 //
 // Read-only gateway for the curated catalog (`public.foods` + the
@@ -7,13 +6,15 @@
 // EXECUTE-granted to anon, so nothing privileged ever lives in this deploy —
 // writes are service-role only, via the pipeline seeder.
 //
-// Response envelope (see api/foodRows.js):
+// Response envelope (see api/foodRows.ts):
 //   Lean default:  { catalogFoods: [canonical rows…], page }
 //   Legacy opt-in: { catalogFoods, foods: [legacy FDC rows…], totalHits, page }
 //     (enabled via `legacy=1` or when served through the /api/usda route so
 //     already-shipped native builds keep their FDC envelope + real totalHits)
 
-import { toCatalogPayloadRows, toLegacyFdcRows } from './foodRows.js';
+import { toCatalogPayloadRows, toLegacyFdcRows } from './foodRows.ts';
+import type { CatalogRow } from './foodRows.ts';
+import type { ApiRequest, ApiResponse } from './_types.ts';
 
 const resolveSupabaseUrl = () => String(process.env.SUPABASE_URL || '').trim();
 
@@ -23,6 +24,12 @@ const resolveAnonKey = () =>
   String(
     process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || ''
   ).trim();
+
+/** What the search throws when Supabase answers with an error. */
+interface UpstreamError extends Error {
+  status?: number;
+  details?: unknown;
+}
 
 const DEFAULT_MAX_ATTEMPTS = 3;
 const DEFAULT_RETRY_BASE_DELAY_MS = 200;
@@ -55,20 +62,21 @@ const resolveRetryBaseDelayMs = () => {
 };
 
 // PostgREST is far more reliable than FDC's edge/WAF: retry real 5xx only.
-const isTransientStatus = (status) => {
+const isTransientStatus = (status: number) => {
   const code = Number(status);
   return code >= 500 && code <= 599;
 };
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const sleep = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-const resolveRetryDelayMs = (attempt) => {
+const resolveRetryDelayMs = (attempt: number) => {
   const base = resolveRetryBaseDelayMs();
   const exponential = Math.min(base * 2 ** (attempt - 1), RETRY_MAX_DELAY_MS);
   return exponential + Math.random() * RETRY_JITTER_MS;
 };
 
-async function fetchSupabaseJson(url, apiKey, label) {
+async function fetchSupabaseJson(url: URL, apiKey: string, label: string) {
   const maxAttempts = resolveMaxAttempts();
 
   for (let attempt = 1; ; attempt += 1) {
@@ -81,7 +89,10 @@ async function fetchSupabaseJson(url, apiKey, label) {
       },
     });
 
-    const payload = await response.json().catch(() => ({}));
+    const payload = (await response.json().catch(() => ({}))) as {
+      message?: string;
+      error?: string;
+    };
 
     if (response.ok) {
       return payload;
@@ -89,7 +100,7 @@ async function fetchSupabaseJson(url, apiKey, label) {
 
     const transient = isTransientStatus(response.status);
     if (!transient || attempt >= maxAttempts) {
-      const error = new Error(
+      const error: UpstreamError = new Error(
         payload?.message ||
           payload?.error ||
           `${label} error: ${response.status}`
@@ -103,16 +114,26 @@ async function fetchSupabaseJson(url, apiKey, label) {
   }
 }
 
-async function searchCatalogRows(query, limit, offset, supabaseUrl, apiKey) {
+async function searchCatalogRows(
+  query: string,
+  limit: number,
+  offset: number,
+  supabaseUrl: string,
+  apiKey: string
+): Promise<CatalogRow[]> {
   const url = new URL('/rest/v1/rpc/search_foods', supabaseUrl);
   url.searchParams.set('p_query', query);
   url.searchParams.set('p_limit', String(limit));
   url.searchParams.set('p_offset', String(offset));
-  const payload = await fetchSupabaseJson(url, apiKey, 'food search');
-  return Array.isArray(payload) ? payload : [];
+  const payload: unknown = await fetchSupabaseJson(url, apiKey, 'food search');
+  return Array.isArray(payload) ? (payload as CatalogRow[]) : [];
 }
 
-async function searchCatalogTotal(query, supabaseUrl, apiKey) {
+async function searchCatalogTotal(
+  query: string,
+  supabaseUrl: string,
+  apiKey: string
+) {
   try {
     const url = new URL('/rest/v1/rpc/search_foods_total', supabaseUrl);
     url.searchParams.set('p_query', query);
@@ -120,7 +141,9 @@ async function searchCatalogTotal(query, supabaseUrl, apiKey) {
 
     // PostgREST returns scalar RPC results as a bare value (`44`), but be
     // tolerant of array/object wrappers from older gateways.
-    const first = Array.isArray(payload) ? (payload[0] ?? payload) : payload;
+    const first = (
+      Array.isArray(payload) ? (payload[0] ?? payload) : payload
+    ) as { search_foods_total?: unknown } | number | null;
     const value =
       first !== null && typeof first === 'object'
         ? (first.search_foods_total ?? first)
@@ -133,7 +156,7 @@ async function searchCatalogTotal(query, supabaseUrl, apiKey) {
   }
 }
 
-export default async function handler(req, res) {
+export default async function handler(req: ApiRequest, res: ApiResponse) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
@@ -165,7 +188,7 @@ export default async function handler(req, res) {
     });
   }
 
-  const { action, query, page, pageSize, legacy } = req.query;
+  const { action, query, page, pageSize, legacy } = req.query!;
   // The legacy FDC envelope + real totalHits are opt-in: only already-shipped
   // native builds (via `legacy=1` or the /api/usda route) still need them, so
   // modern clients skip the duplicate payload and the extra count RPC.
@@ -210,7 +233,12 @@ export default async function handler(req, res) {
       apiKey
     );
 
-    const payload = {
+    const payload: {
+      catalogFoods: CatalogRow[];
+      page: number;
+      foods?: ReturnType<typeof toLegacyFdcRows>;
+      totalHits?: number;
+    } = {
       catalogFoods: toCatalogPayloadRows(rows),
       page: safePage,
     };
@@ -226,9 +254,11 @@ export default async function handler(req, res) {
     return res.status(200).json(payload);
   } catch (error) {
     console.error('food search proxy error:', error);
-    return res.status(error?.status || 500).json({
-      error: error?.message || 'Internal server error',
-      details: error?.status ? error.details : undefined,
+    return res.status((error as UpstreamError)?.status || 500).json({
+      error: (error as UpstreamError)?.message || 'Internal server error',
+      details: (error as UpstreamError)?.status
+        ? (error as UpstreamError).details
+        : undefined,
     });
   }
 }

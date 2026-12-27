@@ -1,6 +1,7 @@
-/* eslint-disable no-undef */
 // Vercel Serverless Function: OpenFoodFacts API Proxy
 // Proxies barcode lookups and keeps request headers/config centralized.
+
+import type { ApiRequest, ApiResponse } from './_types.ts';
 
 const OPENFOODFACTS_API_BASE =
   process.env.OPENFOODFACTS_API_BASE || 'https://world.openfoodfacts.org';
@@ -20,13 +21,13 @@ const PRODUCT_FIELDS = [
   'quantity',
 ].join(',');
 
-function normalizeBarcode(barcode) {
+function normalizeBarcode(barcode: unknown) {
   return String(barcode ?? '')
     .replace(/\D/g, '')
     .trim();
 }
 
-async function fetchProductByBarcode(barcode) {
+async function fetchProductByBarcode(barcode: string) {
   const url = new URL(
     `/api/v2/product/${encodeURIComponent(barcode)}.json`,
     OPENFOODFACTS_API_BASE
@@ -40,11 +41,15 @@ async function fetchProductByBarcode(barcode) {
     },
   });
 
-  const payload = await response.json().catch(() => ({}));
+  const payload = (await response.json().catch(() => ({}))) as {
+    status?: number;
+    status_verbose?: string;
+    product?: unknown;
+  };
   return { response, payload };
 }
 
-export default async function handler(req, res) {
+export default async function handler(req: ApiRequest, res: ApiResponse) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
@@ -57,7 +62,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const { action, barcode } = req.query;
+  const { action, barcode } = req.query!;
   const normalizedAction = String(action || 'barcode').toLowerCase();
 
   if (normalizedAction !== 'barcode') {
@@ -97,7 +102,9 @@ export default async function handler(req, res) {
     return res.status(500).json({
       error: 'Internal server error',
       message:
-        process.env.NODE_ENV === 'development' ? error.message : undefined,
+        process.env.NODE_ENV === 'development'
+          ? (error as Error).message
+          : undefined,
     });
   }
 }

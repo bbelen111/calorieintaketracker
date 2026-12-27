@@ -18,12 +18,12 @@ stated plainly rather than papered over.
 | Surface | Location | Notes |
 | --- | --- | --- |
 | Native app (iOS + Android) | `src/`, `ios/`, `android/` | The shipped product. Data stays on-device. |
-| OpenRouter AI proxy | `api/openrouter.js` | **Highest-value target** — holds a paid API key server-side and is the only endpoint with an origin allowlist and a rate limiter. |
-| Online catalog search proxy | `api/foods.js`, `api/usda.js` | `api/usda.js` is a legacy alias that re-exports the same handler. |
-| Barcode lookup proxy | `api/openfoodfacts.js` | Forwards barcode lookups to OpenFoodFacts. |
-| Anonymous push registration | `api/push/register.js`, `api/push/unregister.js` | Optional Layer 2 announcements: stores anonymous device UUID + push token + topics in `public.push_devices` (no user accounts or health data). |
+| OpenRouter AI proxy | `api/openrouter.ts` | **Highest-value target** — holds a paid API key server-side and is the only endpoint with an origin allowlist and a rate limiter. |
+| Online catalog search proxy | `api/foods.ts`, `api/usda.ts` | `api/usda.ts` is a legacy alias that re-exports the same handler. |
+| Barcode lookup proxy | `api/openfoodfacts.ts` | Forwards barcode lookups to OpenFoodFacts. |
+| Anonymous push registration | `api/push/register.ts`, `api/push/unregister.ts` | Optional Layer 2 announcements: stores anonymous device UUID + push token + topics in `public.push_devices` (no user accounts or health data). |
 | Offline catalog tooling | `scripts/food-db/` | Build/curate/enrich pipeline for the bundled SQLite catalog. |
-| Build, CI and release path | `vite.config.js`, `.github/workflows/*.yml`, `scripts/release/bump-version.js`, `capacitor.config.json`, `vercel.json` | Includes anything that could leak a secret into a shipped bundle. |
+| Build, CI and release path | `vite.config.ts`, `.github/workflows/*.yml`, `scripts/release/bump-version.ts`, `capacitor.config.json`, `vercel.json` | Includes anything that could leak a secret into a shipped bundle. |
 
 ### Out of scope
 
@@ -67,8 +67,8 @@ instead.
 
 The more of this you can provide, the faster triage goes:
 
-- **Affected surface** — one of the rows in the scope table (`api/openrouter.js`, `api/foods.js`,
-  `api/openfoodfacts.js`, the native app, `scripts/food-db`, or the build/CI path).
+- **Affected surface** — one of the rows in the scope table (`api/openrouter.ts`, `api/foods.ts`,
+  `api/openfoodfacts.ts`, the native app, `scripts/food-db`, or the build/CI path).
 - **Impact** — what an attacker gains, and against whom (the maintainer, a user, or the API
   deployment).
 - **Reproduction** — exact steps, the request/response or build command, and any payload.
@@ -138,12 +138,12 @@ local development only**.
 
 | Secret | Handling |
 | --- | --- |
-| `OPENROUTER_API_KEY` | **Server-side only.** Read in `api/openrouter.js`; never sent to the client. |
+| `OPENROUTER_API_KEY` | **Server-side only.** Read in `api/openrouter.ts`; never sent to the client. |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Server-side only; used for the rate limiter. |
-| `SUPABASE_ANON_KEY` / `SUPABASE_PUBLISHABLE_KEY` | Read-only key, public by design. Used by `api/foods.js` and to invoke the narrow `register_push_device` / `unregister_push_device` RPCs. |
-| `PUSH_RPC_SECRET` | **Server-side only.** Shared secret passed by `api/push/register.js` and `api/push/unregister.js` to the `SECURITY DEFINER` push RPCs and checked against `private.push_config` inside Postgres, closing direct-PostgREST rate-limit bypasses without giving Vercel a service-role key. |
-| `SUPABASE_SERVICE_ROLE_KEY` | **Never used on Vercel** — reserved strictly for the offline catalog pipeline seeder and the maintainer's local `scripts/push/send-announcement.js` CLI. |
-| `FCM_SERVICE_ACCOUNT_JSON` / `APNS_KEY_P8` | **Maintainer-only local CLI secrets** for `scripts/push/send-announcement.js`; never deployed to Vercel or bundled into clients. |
+| `SUPABASE_ANON_KEY` / `SUPABASE_PUBLISHABLE_KEY` | Read-only key, public by design. Used by `api/foods.ts` and to invoke the narrow `register_push_device` / `unregister_push_device` RPCs. |
+| `PUSH_RPC_SECRET` | **Server-side only.** Shared secret passed by `api/push/register.ts` and `api/push/unregister.ts` to the `SECURITY DEFINER` push RPCs and checked against `private.push_config` inside Postgres, closing direct-PostgREST rate-limit bypasses without giving Vercel a service-role key. |
+| `SUPABASE_SERVICE_ROLE_KEY` | **Never used on Vercel** — reserved strictly for the offline catalog pipeline seeder and the maintainer's local `scripts/push/send-announcement.ts` CLI. |
+| `FCM_SERVICE_ACCOUNT_JSON` / `APNS_KEY_P8` | **Maintainer-only local CLI secrets** for `scripts/push/send-announcement.ts`; never deployed to Vercel or bundled into clients. |
 | `ANDROID_KEYSTORE_BASE64` / `ANDROID_KEYSTORE_PASSWORD` / `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASSWORD` | **GitHub Actions repository secrets only.** Read exclusively by `.github/workflows/android-release.yml` on `v*` tag pushes to sign release APKs; decoded to `$RUNNER_TEMP` and deleted in an `if: always()` cleanup step. Never committed or bundled. |
 | `VITE_*` variables | **Public by definition** — Vite inlines them into the shipped bundle. Never put a secret here. |
 
@@ -171,7 +171,7 @@ app never uploads them.
 
 ### Endpoint controls
 
-#### `api/openrouter.js` — AI parsing proxy (the sensitive one)
+#### `api/openrouter.ts` — AI parsing proxy (the sensitive one)
 
 Keeps the paid OpenRouter key server-side. Controls, in request order:
 
@@ -206,7 +206,7 @@ Keeps the paid OpenRouter key server-side. Controls, in request order:
   the socket address. `x-forwarded-for` is client-appendable, so its **first** entry is forgeable;
   keying on it would let a caller mint a fresh bucket per request and bypass the throttle entirely.
 
-#### `api/foods.js` (+ `api/usda.js` alias) — online catalog search
+#### `api/foods.ts` (+ `api/usda.ts` alias) — online catalog search
 
 - **Read-only credentials only.** Uses `SUPABASE_ANON_KEY` / `SUPABASE_PUBLISHABLE_KEY`; RLS grants
   public `SELECT` and the RPCs are `EXECUTE`-granted to `anon`. The service-role key is never read.
@@ -219,7 +219,7 @@ Keeps the paid OpenRouter key server-side. Controls, in request order:
   stale-while-revalidate=600`) — no user-specific data is ever returned.
 - CORS is `*` by design: the payload is a public food catalog, and the endpoint is unauthenticated.
 
-#### `api/openfoodfacts.js` — barcode lookup
+#### `api/openfoodfacts.ts` — barcode lookup
 
 - `GET` only; `action` must be `barcode`.
 - The barcode is **digit-normalized** (all non-digits stripped) and must be at least 8 digits, so
@@ -228,10 +228,10 @@ Keeps the paid OpenRouter key server-side. Controls, in request order:
   OpenFoodFacts query parameters.
 - CORS is `*` by design; the endpoint returns public product data and holds no credentials.
 
-#### `api/push/register.js` & `api/push/unregister.js` — anonymous remote announcements (Layer 2)
+#### `api/push/register.ts` & `api/push/unregister.ts` — anonymous remote announcements (Layer 2)
 
 - `POST` (and `DELETE` for unregister) only; `Cache-Control: no-store`.
-- **Per-IP Upstash rate limiting** (`api/push/_shared.js`, mirroring `api/openrouter.js`: `x-real-ip`
+- **Per-IP Upstash rate limiting** (`api/push/_shared.ts`, mirroring `api/openrouter.ts`: `x-real-ip`
   or last `x-forwarded-for` hop, `PUSH_RATE_LIMIT_MAX_REQUESTS=20` per 60s, `429` + `Retry-After`).
 - **No `SUPABASE_SERVICE_ROLE_KEY` on Vercel.** Calls narrow `SECURITY DEFINER` RPCs
   (`register_push_device` / `unregister_push_device`, `SET search_path = ''`, returning `void`) via
@@ -252,14 +252,14 @@ Keeps the paid OpenRouter key server-side. Controls, in request order:
 
 | Threat | Mitigation | Where |
 | --- | --- | --- |
-| API key theft from the shipped app | The key is never in the bundle — all AI calls go through the serverless proxy | `api/openrouter.js`, `src/services/openrouter.ts` |
+| API key theft from the shipped app | The key is never in the bundle — all AI calls go through the serverless proxy | `api/openrouter.ts`, `src/services/openrouter.ts` |
 | LLM credit abuse / cost exhaustion | Per-IP throttle via Upstash, with `Retry-After` and optional fail-closed | `checkRequestRateLimit` |
 | Rate-limit bypass by forging client IP | Bucket key prefers `x-real-ip` and takes the **last** `x-forwarded-for` hop, never the first | `resolveClientIp` |
 | Oversized or malformed prompts (cost/DoS) | 30-message cap, 500 000-byte cap, per-message validation, fixed per-mode `max_tokens` | `MAX_CONTENT_ITEMS`, `MAX_CONTENTS_PAYLOAD_BYTES`, `isValidMessage` |
 | Forcing expensive web-grounded calls | Grounding tools injected only for `grounding_lookup` + explicit `useGrounding` | `payload.tools` gate |
-| Path/parameter injection into an upstream | Digit-normalized barcode + fixed `fields`; fixed `action` values everywhere | `api/openfoodfacts.js` |
-| Enumerating/abusing a privileged database key | Anon/publishable key only; RLS + RPC grants; service-role key absent from the deploy | `api/foods.js` |
-| Internal error details leaking | Upstream error text is mapped; raw `error.message` only under `NODE_ENV=development` | `api/openrouter.js`, `api/openfoodfacts.js` |
+| Path/parameter injection into an upstream | Digit-normalized barcode + fixed `fields`; fixed `action` values everywhere | `api/openfoodfacts.ts` |
+| Enumerating/abusing a privileged database key | Anon/publishable key only; RLS + RPC grants; service-role key absent from the deploy | `api/foods.ts` |
+| Internal error details leaking | Upstream error text is mapped; raw `error.message` only under `NODE_ENV=development` | `api/openrouter.ts`, `api/openfoodfacts.ts` |
 | Secret committed to the repo or bundled into `dist/` | Gitignored env files; no env file tracked; server-side proxying; `VITE_*` treated as public | `.gitignore`, README |
 | Silent regression of the release bundle | CI asserts `dist/index.html` + expected vendor chunks, then `cap copy` into the native projects | `.github/workflows/ci.yml` |
 
@@ -276,7 +276,7 @@ risk instead of rediscovering it. They are not unreported vulnerabilities.
    **rate limiter is the real control** on the AI endpoint.
 2. **The API functions are unauthenticated.** There is no API key, session or user identity on
    `api/*` — by design, since the app has no accounts. Per-IP throttling is the only spend control
-   on `api/openrouter.js`.
+   on `api/openrouter.ts`.
 3. **Missing Upstash credentials silently disable the rate limiter.** If either
    `UPSTASH_REDIS_REST_URL` or `UPSTASH_REDIS_REST_TOKEN` is unset, `checkRequestRateLimit` returns
    "not limited" and the paid endpoint is open to any caller. This is a deployment-configuration
@@ -330,7 +330,7 @@ Before exposing the API deployment to users, confirm every item:
 **Required — the online catalog is otherwise unavailable**
 
 - [ ] `SUPABASE_URL` and `SUPABASE_ANON_KEY` (or `SUPABASE_PUBLISHABLE_KEY`) are set. Use the
-      read-only key for `api/foods.js`.
+      read-only key for `api/foods.ts`.
 - [ ] `OPENFOODFACTS_USER_AGENT` identifies the deployment (OpenFoodFacts requires a meaningful
       user agent).
 
@@ -483,7 +483,7 @@ part of the attack surface.
 - `README.md` → **Vercel Deployment (API-only)** — why `vercel.json` is routes-only and why the
   domain is a compatibility contract.
 - `AGENTS.md` and `docs/agents/` — architecture and implementation guidelines, including the platform-divergence (`docs/agents/steps-and-targets.md`, `docs/agents/heart-rate.md`) and keyboard/inset (`docs/agents/modals.md`) contracts referenced above.
-- `api/openrouter.js`, `api/foods.js`, `api/openfoodfacts.js` — inline comments document the
+- `api/openrouter.ts`, `api/foods.ts`, `api/openfoodfacts.ts` — inline comments document the
   reasoning behind the origin allowlist, the `x-forwarded-for` hop choice, and the read-only key
   policy.
 

@@ -23,9 +23,11 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const MAX_VERSION_CODE = 2_100_000_000;
 
-export function parseSemver(input) {
+export function parseSemver(input: unknown) {
   if (typeof input !== 'string') {
-    throw new Error(`Invalid version "${input}": expected a string like "0.2.0"`);
+    throw new Error(
+      `Invalid version "${input}": expected a string like "0.2.0"`
+    );
   }
 
   const normalized = input.trim().replace(/^v/, '');
@@ -41,7 +43,9 @@ export function parseSemver(input) {
   const patch = Number(match[3]);
 
   if (major === 0 && minor === 0 && patch === 0) {
-    throw new Error('Invalid version "0.0.0": version must be greater than 0.0.0');
+    throw new Error(
+      'Invalid version "0.0.0": version must be greater than 0.0.0'
+    );
   }
   if (minor >= 100 || patch >= 100) {
     throw new Error(
@@ -52,12 +56,12 @@ export function parseSemver(input) {
   return { major, minor, patch, version: `${major}.${minor}.${patch}` };
 }
 
-export function computeVersionCode(version) {
+export function computeVersionCode(version: string) {
   const { major, minor, patch } = parseSemver(version);
   return major * 10000 + minor * 100 + patch;
 }
 
-export function computeNextVersion(currentVersion, spec) {
+export function computeNextVersion(currentVersion: string, spec: unknown) {
   const current = parseSemver(currentVersion);
   const trimmed = typeof spec === 'string' ? spec.trim() : '';
 
@@ -86,7 +90,7 @@ export function computeNextVersion(currentVersion, spec) {
   return parseSemver(trimmed).version;
 }
 
-function validateVersionCode(versionCode) {
+function validateVersionCode(versionCode: number) {
   if (
     !Number.isInteger(versionCode) ||
     versionCode < 1 ||
@@ -98,10 +102,12 @@ function validateVersionCode(versionCode) {
   }
 }
 
-export function applyVersionToPackageJson(text, version) {
-  const pattern = /^  "version": "[^"]+"/m;
+export function applyVersionToPackageJson(text: string, version: string) {
+  const pattern = /^ {2}"version": "[^"]+"/m;
   if (!pattern.test(text)) {
-    throw new Error('Could not locate top-level "version" field in package.json');
+    throw new Error(
+      'Could not locate top-level "version" field in package.json'
+    );
   }
 
   const next = text.replace(pattern, `  "version": "${version}"`);
@@ -114,8 +120,8 @@ export function applyVersionToPackageJson(text, version) {
   return next;
 }
 
-export function applyVersionToPackageLock(text, version) {
-  const rootPattern = /^  "version": "[^"]+"/m;
+export function applyVersionToPackageLock(text: string, version: string) {
+  const rootPattern = /^ {2}"version": "[^"]+"/m;
   if (!rootPattern.test(text)) {
     throw new Error(
       'Could not locate top-level "version" field in package-lock.json'
@@ -135,7 +141,10 @@ export function applyVersionToPackageLock(text, version) {
   next = next.replace(rootPkgPattern, `$1${version}$2`);
 
   const parsed = JSON.parse(next);
-  if (parsed.version !== version || parsed.packages?.['']?.version !== version) {
+  if (
+    parsed.version !== version ||
+    parsed.packages?.['']?.version !== version
+  ) {
     throw new Error(
       'Failed to verify updated root and packages[""] versions in package-lock.json'
     );
@@ -143,7 +152,11 @@ export function applyVersionToPackageLock(text, version) {
   return next;
 }
 
-export function applyVersionToAndroidGradle(text, version, versionCode) {
+export function applyVersionToAndroidGradle(
+  text: string,
+  version: string,
+  versionCode: number
+) {
   validateVersionCode(versionCode);
 
   const codePattern = /\bversionCode\s+\d+/;
@@ -161,7 +174,11 @@ export function applyVersionToAndroidGradle(text, version, versionCode) {
     .replace(namePattern, `versionName "${version}"`);
 }
 
-export function applyVersionToIosPbxproj(text, version, versionCode) {
+export function applyVersionToIosPbxproj(
+  text: string,
+  version: string,
+  versionCode: number
+) {
   validateVersionCode(versionCode);
 
   const codePattern = /\bCURRENT_PROJECT_VERSION\s*=\s*\d+;/g;
@@ -185,7 +202,7 @@ export function applyVersionToIosPbxproj(text, version, versionCode) {
     .replace(marketingPattern, `MARKETING_VERSION = ${version};`);
 }
 
-export function applyVersionToPushRegistration(text, version) {
+export function applyVersionToPushRegistration(text: string, version: string) {
   const pattern = /export const APP_VERSION_LABEL = '[^']+';/;
   if (!pattern.test(text)) {
     throw new Error(
@@ -193,13 +210,19 @@ export function applyVersionToPushRegistration(text, version) {
     );
   }
 
-  return text.replace(pattern, `export const APP_VERSION_LABEL = '${version}';`);
+  return text.replace(
+    pattern,
+    `export const APP_VERSION_LABEL = '${version}';`
+  );
 }
 
 export function bumpVersionInDirectory(
-  rootDir,
-  spec,
-  { dryRun = false, codeOverride = null } = {}
+  rootDir: string,
+  spec: string,
+  {
+    dryRun = false,
+    codeOverride = null,
+  }: { dryRun?: boolean; codeOverride?: number | null } = {}
 ) {
   const pkgPath = join(rootDir, 'package.json');
   const pkgText = readFileSync(pkgPath, 'utf8');
@@ -213,33 +236,35 @@ export function bumpVersionInDirectory(
     {
       relPath: 'package.json',
       required: true,
-      transform: (text) => applyVersionToPackageJson(text, version),
+      transform: (text: string) => applyVersionToPackageJson(text, version),
     },
     {
       relPath: 'package-lock.json',
       required: false,
-      transform: (text) => applyVersionToPackageLock(text, version),
+      transform: (text: string) => applyVersionToPackageLock(text, version),
     },
     {
       relPath: 'android/app/build.gradle',
       required: true,
-      transform: (text) =>
+      transform: (text: string) =>
         applyVersionToAndroidGradle(text, version, versionCode),
     },
     {
       relPath: 'ios/App/App.xcodeproj/project.pbxproj',
       required: true,
-      transform: (text) => applyVersionToIosPbxproj(text, version, versionCode),
+      transform: (text: string) =>
+        applyVersionToIosPbxproj(text, version, versionCode),
     },
     {
       relPath: 'src/services/pushRegistration.ts',
       required: true,
-      transform: (text) => applyVersionToPushRegistration(text, version),
+      transform: (text: string) =>
+        applyVersionToPushRegistration(text, version),
     },
   ];
 
   // Transform every file in memory first so a failure never leaves partial writes.
-  const updates = [];
+  const updates: { relPath: string; absPath: string; content: string }[] = [];
   for (const target of targets) {
     const absPath = join(rootDir, target.relPath);
     if (!existsSync(absPath)) {
@@ -269,10 +294,10 @@ export function bumpVersionInDirectory(
   };
 }
 
-function parseCliArgs(argv) {
-  let spec = null;
+function parseCliArgs(argv: string[]) {
+  let spec: string | null = null;
   let dryRun = false;
-  let codeOverride = null;
+  let codeOverride: number | null = null;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -301,7 +326,9 @@ function parseCliArgs(argv) {
   }
 
   if (!spec) {
-    throw new Error('Missing required <version | patch | minor | major> argument');
+    throw new Error(
+      'Missing required <version | patch | minor | major> argument'
+    );
   }
 
   return { spec, dryRun, codeOverride };
@@ -318,7 +345,7 @@ function main() {
   try {
     args = parseCliArgs(process.argv.slice(2));
   } catch (error) {
-    console.error(`Error: ${error.message}`);
+    console.error(`Error: ${(error as Error).message}`);
     printUsage();
     process.exit(1);
   }
@@ -341,12 +368,14 @@ function main() {
     if (!result.dryRun) {
       console.log('\nNext steps:');
       console.log(`  git add ${result.files.join(' ')}`);
-      console.log(`  git commit -m "chore(release): bump version to v${result.version}"`);
+      console.log(
+        `  git commit -m "chore(release): bump version to v${result.version}"`
+      );
       console.log(`  git tag v${result.version}`);
       console.log(`  git push origin main v${result.version}`);
     }
   } catch (error) {
-    console.error(`Error: ${error.message}`);
+    console.error(`Error: ${(error as Error).message}`);
     process.exit(1);
   }
 }

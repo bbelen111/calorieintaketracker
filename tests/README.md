@@ -10,7 +10,7 @@ Two test tiers run side by side. They never see each other's files — keep it t
 | `npm run test:watch` | `node --test --watch` | `tests/**/*.test.ts` | Watch mode for the logic tier |
 | `npm run test:coverage` | `node --test --experimental-test-coverage` | `tests/**/*.test.ts` | Line/branch/function coverage for `src/**` |
 | `npm run test:ui` | Vitest (jsdom) | `src/**/*.spec.{ts,tsx}` | Components, hooks, plugin bridges **and** orchestrator/screen integration |
-| `npm run test:ui:coverage` | Vitest + v8 coverage | `src/**/*.spec.{ts,tsx}` | Coverage + floors for the UI-owned surface (see `vitest.config.js`) |
+| `npm run test:ui:coverage` | Vitest + v8 coverage | `src/**/*.spec.{ts,tsx}` | Coverage + floors for the UI-owned surface (see `vitest.config.ts`) |
 
 **Naming rule (hard requirement):** UI specs are `*.spec.tsx` / `*.spec.ts` under `src/`. Logic specs are
 `*.test.ts` under `tests/`. `node --test` discovery matches `*.test.ts` only, so a UI spec can never be
@@ -145,7 +145,7 @@ Two jobs.
 | --- | --- | --- |
 | Install | `npm ci` | Also proves `package-lock.json` is in sync with `package.json` (npm errors if not) |
 | Lint | `npm run lint:ci` | Blocking — see the profile note below |
-| Typecheck | `npm run typecheck` | Blocking — `tsc` over `src`, then over `tests` (`tests/tsconfig.json`); no test runner checks types |
+| Typecheck | `npm run typecheck` | Blocking — `tsc` over `src`, `tests`, `api` and `scripts`, each with its own `tsconfig.json`; no test runner checks types |
 | Logic tier | `npm run test:coverage` | The 910 tests **and** the coverage floors |
 | UI tier | `npm run test:ui` | Vitest + jsdom (`test:ui` runs the specs; the UI floors apply to `test:ui:coverage`) |
 | Build | `npm run build` | Must emit `dist/index.html` |
@@ -184,7 +184,7 @@ few points under it. Raise the floors as coverage improves.
 | Tier | Measured (lines / branch / funcs) | Enforced floor |
 | --- | --- | --- |
 | Logic — `npm run test:coverage` flags | 84.97 / 78.95 / 86.07 (Dec 12, 2026) | 75 / 63 / 75 |
-| UI — `vitest.config.js` `coverage.thresholds` | 71.72 / 60.16 / 66.94 (Dec 12, 2026) | 22 / 11 / 18 |
+| UI — `vitest.config.ts` `coverage.thresholds` | 71.72 / 60.16 / 66.94 (Dec 12, 2026) | 22 / 11 / 18 |
 
 A failure names the metric and the shortfall (e.g. `84.52% line coverage does not meet threshold of 99%`),
 and the gate was verified by running it with an impossible floor.

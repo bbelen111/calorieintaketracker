@@ -9,7 +9,7 @@
  * Contracts:
  * - `@capacitor-community/bluetooth-le` and `@capacitor-community/keep-awake`
  *   are imported DYNAMICALLY, only when the user pairs/records, so neither
- *   enters the boot-critical bundle (see vite.config.js chunk rules).
+ *   enters the boot-critical bundle (see vite.config.ts chunk rules).
  * - Recording math is time-weighted between consecutive notifications; a gap
  *   longer than RECORDING_MAX_GAP_SECONDS (signal lost, app backgrounded) is
  *   excluded, never interpolated, and shows up as reduced coverage.
