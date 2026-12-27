@@ -24,20 +24,20 @@ const UNIT_WORD =
 
 // Everything allowed to name a unit, one entry per literal.
 const SI_BREAKDOWN =
-  'src/components/EnergyMap/modals/info/CalorieBreakdownModal.jsx';
+  'src/components/EnergyMap/modals/info/CalorieBreakdownModal.tsx';
 const ALLOWED = {
   // Equations defined in kg, m and kcal; converted values are appended.
-  'src/components/EnergyMap/modals/info/BmiInfoModal.jsx': [
+  'src/components/EnergyMap/modals/info/BmiInfoModal.tsx': [
     'BMI = weight (kg) ÷ height (m)²',
   ],
-  'src/components/EnergyMap/modals/info/FfmiInfoModal.jsx': [
+  'src/components/EnergyMap/modals/info/FfmiInfoModal.tsx': [
     'FFMI = lean mass (kg) ÷ height (m)²',
   ],
   // Equations defined in kcal and kg; converted values are appended.
   [SI_BREAKDOWN]: ['kcal (', 'kcal', 'kg'],
   'src/components/EnergyMap/common/SessionBurnLine.tsx': ['kg', 'kcal'],
   // The ounce food unit itself, offered whatever the preference.
-  'src/components/EnergyMap/modals/pickers/FoodPortionModal.jsx': ['oz'],
+  'src/components/EnergyMap/modals/pickers/FoodPortionModal.tsx': ['oz'],
   // The kcal field and its label; kJ users get their own picker.
   'src/utils/food/nutrientPicker.ts': ['kcal', 'kcal'],
 };

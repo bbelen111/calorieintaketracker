@@ -39,6 +39,24 @@ interface TrackerEntryModalProps<PickerProps extends object> {
   children?: ReactNode;
 }
 
+/** What the three tracker wrappers pass through from their owner. */
+export type TrackerEntryProps = Pick<
+  TrackerEntryModalProps<object>,
+  | 'isOpen'
+  | 'isClosing'
+  | 'mode'
+  | 'date'
+  | 'onDateChange'
+  | 'isDateLocked'
+  | 'markedDates'
+  | 'error'
+  | 'canDelete'
+  | 'saveDisabled'
+  | 'onCancel'
+  | 'onSave'
+  | 'onDelete'
+>;
+
 /**
  * The one entry sheet behind the Weight, Body Fat and Resting Heart Rate
  * trackers: wheel + entry date + error line + delete (confirmed) / cancel /

@@ -25,7 +25,7 @@ interface SessionFormShellProps {
   onOpenInfo?: () => void;
   importAction?: ReactNode;
   importNote?: string | null;
-  onOpenFavourites?: () => void;
+  onOpenFavourites?: (() => void) | null;
   estimate: SessionEstimate;
   canSave: boolean;
   saveLabel: string;
@@ -46,7 +46,8 @@ interface SessionPickerFieldProps {
   detail?: ReactNode;
   hint?: ReactNode;
   onClick: () => void;
-  ariaLabel: string;
+  /** Without one the button is read by its text. */
+  ariaLabel?: string;
   isEmpty?: boolean;
   onClear?: () => void;
   clearLabel?: string;

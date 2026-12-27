@@ -2,6 +2,8 @@ import { resolveScrollBehavior } from './motionPreference';
 import type { RefObject, UIEvent } from 'react';
 
 export type ScrollTimer = ReturnType<typeof setTimeout>;
+/** What `createPickerScrollHandler` returns. */
+export type PickerScrollHandler = (event: UIEvent<HTMLElement>) => void;
 
 export const SCROLL_SETTLE_DELAY = 140;
 

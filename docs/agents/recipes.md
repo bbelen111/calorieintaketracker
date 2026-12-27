@@ -30,5 +30,5 @@ A recipe is a user-built food assembled from existing foods ("Beef bowl" = 150 g
 
 ## Related Modules
 
-- `src/components/EnergyMap/modals/forms/AddCustomFoodModal.jsx` = Food | Recipe; `RecipeIngredientsSection.jsx` = its Recipe body (section, not a modal)
+- `src/components/EnergyMap/modals/forms/AddCustomFoodModal.tsx` = Food | Recipe; `RecipeIngredientsSection.tsx` = its Recipe body (section, not a modal)
 - `src/hooks/useFoodBrowser.ts` — Stateful Food Search-style browse (Local + Online, filters, paging, derived loading) for the recipe ingredient picker; its pure half is `utils/food/foodListing.ts`

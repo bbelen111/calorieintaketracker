@@ -16,7 +16,7 @@
   - `forms/` — AddCustomFoodModal, BarcodeEntryModal, BodyFatEntryModal, QuickCardioModal, CustomCardioTypeModal, DailyActivityCustomModal, DailyActivityEditorModal, DailyLogModal, **DailyNeatOverrideModal**, FoodEntryModal, GoalModal, PhaseCreationModal, QuickTrainingModal, StepRangesModal, TrainingTypeEditorModal, WeightEntryModal, **RestingHeartRateEntryModal**
   - `lists/` — CardioFavouritesModal, CardioTypeListModal, CalorieTargetModal, **TrainingFavouritesModal**, **TrainingTypeListModal**
   - `common/` — ConfirmActionModal, CalendarModal (shared Tracker + Daily Ledger calendar over `CalendarSummaryTile`, `calendarTrackerMode`, `calendarLedgerMode`)
-  - `forms/RecipeIngredientsSection.jsx` is a **section component, not a modal** (the Recipe half of `AddCustomFoodModal`); it owns one `NumericValuePickerModal`
+  - `forms/RecipeIngredientsSection.tsx` is a **section component, not a modal** (the Recipe half of `AddCustomFoodModal`); it owns one `NumericValuePickerModal`
 
 ### Modal Performance Loading Strategy
 
