@@ -1,9 +1,6 @@
 [
   "src/App.jsx",
   "src/components/EnergyMap/EnergyMapCalculator.jsx",
-  "src/components/EnergyMap/screens/HomeScreen.jsx",
-  "src/components/EnergyMap/screens/InsightsScreen.jsx",
-  "src/components/EnergyMap/screens/TrackerScreen.jsx",
   "src/dev/DeveloperSettingsSection.jsx",
   "src/dev/clock.js",
   "src/dev/dataGenerator.js",

@@ -56,16 +56,136 @@ import { InsightHeadline, InsightStatus } from '../common/InsightHeadline';
 import { CardStatMetric, CardStatSplit } from '../common/CardStatSplit';
 import { CardHintAnchor, CardHintFooter } from '../common/CardHint';
 import { useUnits } from '../../../hooks/useUnits';
+import type { ReactNode } from 'react';
+import type { LucideIcon } from 'lucide-react';
+import type { RollingEnergyBalance } from '../../../utils/calculations/rollingEnergyBalance.ts';
+import type { UnitFormatter } from '../../../utils/units/unitFormatter.ts';
+import type { OldDataWarning } from '../../../utils/visuals/trackerHelpers.tsx';
+import type { BodyFatEntry, WeightEntry } from '../../../types/measurements.ts';
+import type { UserData } from '../../../types/userData.ts';
+
+type ThermogenesisResult = ReturnType<typeof computeAdaptiveThermogenesis>;
+
+/** Which of these are set depends on the mode and on why it is idle. */
+interface ThermogenesisDetails {
+  reason?: string | null;
+  goalType?: string;
+  balancePressure?: number;
+  milestone?: { kcal: number } | null;
+  windowDays?: number;
+  validDays?: number;
+  minValidDays?: number;
+  weightEntriesUsed?: number;
+  minWeightEntries?: number;
+  observedRateKgPerWeek?: number | null;
+}
+
+interface AdaptiveCorrectionSectionProps {
+  result: Omit<ThermogenesisResult, 'details'> & {
+    details: ThermogenesisDetails | null;
+  };
+  mode: ReturnType<typeof resolveAdaptiveThermogenesisMode>;
+  goalDurationDays: number;
+  onOpen?: () => void;
+}
+
+interface CardStat {
+  label: string;
+  value: string | number;
+  unit?: string;
+  isText?: boolean;
+  muted?: boolean;
+}
+
+interface RollingBalancePreviewSectionProps {
+  summary: RollingEnergyBalance;
+  onOpen?: () => void;
+}
+
+interface CategoryColor {
+  text: string;
+  border: string;
+  bg: string;
+}
+
+interface MeasurementTrendSectionProps {
+  icon: LucideIcon;
+  title: string;
+  hintKey: Parameters<typeof useCardHint>[0];
+  emptyTitle: string;
+  emptyDescription: string;
+  footerLabel: string;
+  headlineValue: ReactNode;
+  headlineUnit: string | null;
+  headlineTestId: string;
+  latestDate: string | undefined;
+  oldDataWarning: OldDataWarning | null;
+  entryCount: number;
+  hasTrend: boolean;
+  trend: ReturnType<typeof calculateWeightTrend | typeof calculateBodyFatTrend>;
+  trendToneClass: string;
+  goalAlignment: ReturnType<typeof getGoalAlignmentText>;
+  weeklyRateText: string;
+  trendHint: string;
+  sparkline: ReturnType<
+    typeof createSparklinePoints | typeof createBodyFatSparklinePoints
+  >;
+  visualStyle: ReturnType<typeof getGoalAlignedStyle>;
+  gradientIdPrefix: string;
+  onOpen?: () => void;
+}
+
+interface BodyCompositionMetricProps {
+  value: string;
+  categoryLabel: string;
+  label: string;
+  toneClass: string;
+  valueTestId?: string;
+}
+
+interface BodyCompositionSectionProps {
+  bmi: ReturnType<typeof calculateBMI>;
+  bmiCategory: ReturnType<typeof getBMICategory>;
+  ffmiData: ReturnType<typeof calculateFFMI>;
+  ffmiCategory: ReturnType<typeof getFFMICategory>;
+  bodyFatTrackingEnabled: boolean;
+  onOpenBmiInfo?: () => void;
+  onOpenFfmiInfo?: () => void;
+}
+
+interface InsightsScreenProps extends Pick<
+  BodyCompositionSectionProps,
+  'onOpenBmiInfo' | 'onOpenFfmiInfo'
+> {
+  userData?: UserData;
+  selectedGoal: string;
+  weightEntries?: WeightEntry[];
+  onOpenWeightTracker?: () => void;
+  bodyFatEntries?: BodyFatEntry[];
+  bodyFatTrackingEnabled?: boolean;
+  onOpenBodyFatTracker?: () => void;
+  onOpenAdaptiveThermogenesis?: () => void;
+  onOpenRollingEnergyBalance?: () => void;
+  onOpenHeartRateTracker?: () => void;
+}
 
 // The smart mode's observed rate is a plain kg figure; other units convert it.
-const formatObservedRateValue = (kgPerWeek, bodyWeight) =>
+const formatObservedRateValue = (
+  kgPerWeek: number,
+  bodyWeight: UnitFormatter['bodyWeight']
+) =>
   String(
     bodyWeight.linearUnit === 'kg'
       ? kgPerWeek
       : Number(bodyWeight.toNumber(kgPerWeek)).toFixed(2)
   );
 
-function AdaptiveCorrectionSection({ result, mode, goalDurationDays, onOpen }) {
+function AdaptiveCorrectionSection({
+  result,
+  mode,
+  goalDurationDays,
+  onOpen,
+}: AdaptiveCorrectionSectionProps) {
   const units = useUnits();
   const { isSeen: hintSeen, markSeen: markHintSeen } = useCardHint(
     CARD_HINT_KEYS.INSIGHTS_ADAPTIVE_THERMOGENESIS
@@ -94,7 +214,7 @@ function AdaptiveCorrectionSection({ result, mode, goalDurationDays, onOpen }) {
           ? 'Inactive'
           : units.energy.value(correction, { signed: true, grouping: false });
 
-  const formatPressure = (value) => {
+  const formatPressure = (value: unknown) => {
     const number = Number(value) || 0;
     return (number > 0 ? '+' : '') + Math.round(number * 100) / 100;
   };
@@ -122,7 +242,7 @@ function AdaptiveCorrectionSection({ result, mode, goalDurationDays, onOpen }) {
               ? 'No correction needed right now'
               : `Smart mode · ${Math.round((result?.confidence ?? 0) * 100)}% confidence`;
 
-  const stats = [];
+  const stats: CardStat[] = [];
   if (mode === 'crude') {
     const milestone = result?.details?.milestone;
     const windowDays = Number(result?.details?.windowDays) || 0;
@@ -210,7 +330,7 @@ function AdaptiveCorrectionSection({ result, mode, goalDurationDays, onOpen }) {
     );
   }
 
-  const renderStat = (stat) => (
+  const renderStat = (stat: CardStat) => (
     <CardStatMetric
       label={stat.label}
       value={stat.value}
@@ -284,7 +404,10 @@ function AdaptiveCorrectionSection({ result, mode, goalDurationDays, onOpen }) {
     </button>
   );
 }
-function RollingBalancePreviewSection({ summary, onOpen }) {
+function RollingBalancePreviewSection({
+  summary,
+  onOpen,
+}: RollingBalancePreviewSectionProps) {
   const units = useUnits();
   const { isSeen: hintSeen, markSeen: markHintSeen } = useCardHint(
     CARD_HINT_KEYS.INSIGHTS_ROLLING_BALANCE
@@ -343,7 +466,7 @@ function RollingBalancePreviewSection({ summary, onOpen }) {
           {hasData && (
             <span className="text-[11px] text-muted">
               avg{' '}
-              {units.energy.value(-summary?.averageDailyBalance, {
+              {units.energy.value(-(summary?.averageDailyBalance as number), {
                 grouping: false,
                 signed: true,
               })}{' '}
@@ -373,7 +496,7 @@ function RollingBalancePreviewSection({ summary, onOpen }) {
 
 // Static category color classes for the BMI / FFMI chips (module scope —
 // these literals used to be rebuilt on every render).
-const BMI_COLOR_MAP = {
+const BMI_COLOR_MAP: Record<string, CategoryColor> = {
   blue: {
     text: 'text-accent-blue',
     border: 'border-accent-blue/50',
@@ -401,7 +524,7 @@ const BMI_COLOR_MAP = {
   },
 };
 
-const FFMI_COLOR_MAP = {
+const FFMI_COLOR_MAP: Record<string, CategoryColor> = {
   blue: {
     text: 'text-accent-blue',
     border: 'border-accent-blue/50',
@@ -439,7 +562,7 @@ const FFMI_COLOR_MAP = {
   },
 };
 
-const ALIGNMENT_BADGE_MAP = {
+const ALIGNMENT_BADGE_MAP: Record<string, string> = {
   'text-accent-green': 'bg-accent-green/15 text-accent-green',
   'text-accent-yellow': 'bg-accent-yellow/15 text-accent-yellow',
   'text-accent-blue': 'bg-accent-blue/15 text-accent-blue',
@@ -468,7 +591,7 @@ function MeasurementTrendSection({
   visualStyle,
   gradientIdPrefix,
   onOpen,
-}) {
+}: MeasurementTrendSectionProps) {
   const gradientId = `${gradientIdPrefix}SparklineGradient`;
   const strokeId = `${gradientIdPrefix}SparklineStroke`;
   const showHeadline = entryCount > 0 && headlineValue != null;
@@ -497,7 +620,7 @@ function MeasurementTrendSection({
             ) : (
               <>
                 <span className="whitespace-nowrap">
-                  Latest · {formatSnapshotDate(latestDate)}
+                  Latest · {formatSnapshotDate(latestDate!)}
                 </span>
                 {oldDataWarning && (
                   <span
@@ -662,7 +785,7 @@ function BodyCompositionMetric({
   label,
   toneClass,
   valueTestId,
-}) {
+}: BodyCompositionMetricProps) {
   return (
     <>
       <div className="min-w-0">
@@ -694,7 +817,7 @@ function BodyCompositionSection({
   bodyFatTrackingEnabled,
   onOpenBmiInfo,
   onOpenFfmiInfo,
-}) {
+}: BodyCompositionSectionProps) {
   const bmiTextClass =
     BMI_COLOR_MAP[bmiCategory.color]?.text || 'text-accent-slate';
   const ffmiTextClass = ffmiData
@@ -774,7 +897,7 @@ export const InsightsScreen = memo(function InsightsScreen({
   onOpenAdaptiveThermogenesis,
   onOpenRollingEnergyBalance,
   onOpenHeartRateTracker,
-}) {
+}: InsightsScreenProps) {
   const store = useEnergyMapStore(
     (state) => ({
       userData: state.userData,

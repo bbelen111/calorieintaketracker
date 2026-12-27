@@ -108,8 +108,11 @@ const setTappable = (blocks: HTMLElement[], tappable: boolean) => {
  * @param {string} dateKey selected `YYYY-MM-DD`
  * @returns {{ rootRef: React.RefObject, shownDate: string }}
  */
-export const useDaySwapAnimation = <Root extends HTMLElement = HTMLDivElement>(
-  dateKey: string
+export const useDaySwapAnimation = <
+  Day extends string,
+  Root extends HTMLElement = HTMLDivElement,
+>(
+  dateKey: Day
 ) => {
   const rootRef = useRef<Root>(null);
   const [shownDate, setShownDate] = useState(dateKey);

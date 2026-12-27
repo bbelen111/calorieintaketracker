@@ -72,6 +72,69 @@ import {
   resolveDayCalorieTarget,
 } from '../../../utils/calculations/dayLedgerPresentation';
 import { getNutritionTotalsForDate } from '../../../utils/phases/phases';
+import type { ComponentProps } from 'react';
+import type {
+  DayMeals,
+  MacroLocks,
+  MacroMap,
+  MicroValues,
+  NutritionData,
+} from '../../../types/food.ts';
+import type { DateKey, EntityId } from '../../../types/primitives.ts';
+import type { UserData } from '../../../types/userData.ts';
+
+type TargetDropdownProps = ComponentProps<typeof TrackerCalorieTargetDropdown>;
+type IntakeStatus =
+  (typeof INTAKE_TARGET_STATUS)[keyof typeof INTAKE_TARGET_STATUS];
+
+interface CircularProgressProps {
+  percent: number;
+  color: string;
+  size?: number;
+  strokeWidth?: number;
+}
+
+interface TrackerStoreSlice {
+  nutritionData: NutritionData;
+  macroRecommendationSplit?: MacroMap;
+  macroLocks?: MacroLocks;
+  onTargetToleranceKcal: number;
+  dailySnapshots: UserData['dailySnapshots'];
+  /** Never selected: macro targets here ignore the user's body data. */
+  userData?: UserData;
+}
+
+interface TrackerScreenProps {
+  nutritionData?: NutritionData;
+  /** An empty meal type lets the user pick one. */
+  onAddMealEntry?: (mealType: string) => void;
+  onAddFoodToMeal?: (mealType: string) => void;
+  onEditFoodEntry?: (mealType: string, entryId: EntityId) => void;
+  onDeleteFoodEntry?: (
+    date: DateKey,
+    mealType: string,
+    entryId: EntityId
+  ) => void;
+  onDeleteMeal?: (date: DateKey, mealType: string) => void;
+  macroRecommendationSplit?: MacroMap;
+  macroLocks?: MacroLocks;
+  calendarModal?: { open: () => void };
+  onOpenCalorieStats?: () => void;
+  selectedDate?: DateKey;
+  onSelectedDateChange?: (date: DateKey) => void;
+  calorieTargetLabel?: string;
+  calorieTargetCalories?: number;
+  calorieTargetKey?: TargetDropdownProps['selectedKey'];
+  calorieTargetOptions?: TargetDropdownProps['options'];
+  onSelectCalorieTarget?: TargetDropdownProps['onSelect'];
+  onTargetToleranceKcal?: number;
+  onOpenCalorieTargetModal?: () => void;
+  onManageStepRanges?: () => void;
+  onOpenMacroPicker?: () => void;
+  isScreenActive?: boolean;
+  macroHintSeen?: boolean;
+  onMacroHintSeen?: () => void;
+}
 
 const getTodayDate = () => getTodayDateKey();
 
@@ -82,23 +145,29 @@ const DATE_RIM_RADIUS_PX = 8.125; // concentric inside `rounded-xl` (10.125px at
 
 // Colour of the calorie bar, % and amount by where intake sits against the
 // target range. A day with nothing logged has no verdict and reads as "under".
-const INTAKE_STATUS_TONE = {
-  [INTAKE_TARGET_STATUS.UNDER]: {
-    bar: 'bg-accent-emerald',
-    text: 'text-accent-emerald',
-  },
-  [INTAKE_TARGET_STATUS.ON_TARGET]: {
-    bar: 'bg-accent-green',
-    text: 'text-accent-green',
-  },
-  [INTAKE_TARGET_STATUS.OVER]: {
-    bar: 'bg-accent-red',
-    text: 'text-accent-red',
-  },
-};
+const INTAKE_STATUS_TONE: Record<IntakeStatus, { bar: string; text: string }> =
+  {
+    [INTAKE_TARGET_STATUS.UNDER]: {
+      bar: 'bg-accent-emerald',
+      text: 'text-accent-emerald',
+    },
+    [INTAKE_TARGET_STATUS.ON_TARGET]: {
+      bar: 'bg-accent-green',
+      text: 'text-accent-green',
+    },
+    [INTAKE_TARGET_STATUS.OVER]: {
+      bar: 'bg-accent-red',
+      text: 'text-accent-red',
+    },
+  };
 
 // Circular progress bar component
-const CircularProgress = ({ percent, color, size = 120, strokeWidth = 10 }) => {
+const CircularProgress = ({
+  percent,
+  color,
+  size = 120,
+  strokeWidth = 10,
+}: CircularProgressProps) => {
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const offset = circumference - (percent / 100) * circumference;
@@ -140,17 +209,17 @@ const CircularProgress = ({ percent, color, size = 120, strokeWidth = 10 }) => {
 // unit (mg for sodium, g otherwise), and a leading "~" with tooltip marks a
 // partial day sum (some logged foods lack the nutrient).
 // Shorten a long name for UI while keeping full name available via title
-const shortenName = (name, maxLength = 36) => {
+const shortenName = (name: string, maxLength = 36) => {
   if (typeof name !== 'string') return name ?? '';
   if (name.length <= maxLength) return name;
   return name.slice(0, maxLength - 1) + '…';
 };
 
-const parseDateKey = (dateStr) => new Date(`${dateStr}T00:00:00Z`);
+const parseDateKey = (dateStr: string) => new Date(`${dateStr}T00:00:00Z`);
 
-const toDateKey = (date) => formatDateKeyUtc(date);
+const toDateKey = (date: Date) => formatDateKeyUtc(date)!;
 
-const getWeekStartDate = (dateStr) => {
+const getWeekStartDate = (dateStr: string) => {
   const date = parseDateKey(dateStr);
   const day = date.getUTCDay();
   date.setUTCDate(date.getUTCDate() - day);
@@ -189,10 +258,10 @@ export const TrackerScreen = memo(function TrackerScreen({
   isScreenActive = false,
   macroHintSeen = true,
   onMacroHintSeen,
-}) {
+}: TrackerScreenProps) {
   const units = useUnits();
   const store = useEnergyMapStore(
-    (state) => ({
+    (state): TrackerStoreSlice => ({
       nutritionData: state.nutritionData ?? {},
       macroRecommendationSplit:
         state.userData.macroRecommendationSplit ?? undefined,
@@ -245,10 +314,10 @@ export const TrackerScreen = memo(function TrackerScreen({
     selectedDateProp !== undefined && typeof onSelectedDateChange === 'function'
   );
 
-  const selectedDate = isControlled ? selectedDateProp : internalSelectedDate;
+  const selectedDate = isControlled ? selectedDateProp! : internalSelectedDate;
   const reducedMotion = useReducedMotionPreference();
-  const monthBarRef = useRef(null);
-  const targetRowRef = useRef(null);
+  const monthBarRef = useRef<HTMLDivElement>(null);
+  const targetRowRef = useRef<HTMLDivElement & HTMLButtonElement>(null);
   const [isQuickDateOpen, setIsQuickDateOpen] = useState(false);
   const [isTargetDropdownOpen, setIsTargetDropdownOpen] = useState(false);
   const [wasScreenActive, setWasScreenActive] = useState(isScreenActive);
@@ -271,7 +340,9 @@ export const TrackerScreen = memo(function TrackerScreen({
       setIsTargetDropdownOpen(false);
     }
   }
-  const [collapsedMeals, setCollapsedMeals] = useState({});
+  const [collapsedMeals, setCollapsedMeals] = useState<Record<string, boolean>>(
+    {}
+  );
   const [weekSlideDirection, setWeekSlideDirection] = useState(1);
   const closeQuickDate = useCallback(() => setIsQuickDateOpen(false), []);
   const closeTargetDropdown = useCallback(
@@ -287,7 +358,7 @@ export const TrackerScreen = memo(function TrackerScreen({
     onManageStepRanges?.();
   }, [onManageStepRanges]);
   const handleQuickDateSelect = useCallback(
-    (dateKey) => {
+    (dateKey: DateKey) => {
       if (!dateKey) return;
       setWeekSlideDirection(dateKey >= selectedDate ? 1 : -1);
       if (typeof onSelectedDateChange === 'function') {
@@ -325,8 +396,13 @@ export const TrackerScreen = memo(function TrackerScreen({
   // Confirm modals for delete actions
   const deleteFoodConfirmModal = useAnimatedModal();
   const deleteMealConfirmModal = useAnimatedModal();
-  const [pendingFoodDelete, setPendingFoodDelete] = useState(null);
-  const [pendingMealDelete, setPendingMealDelete] = useState(null);
+  const [pendingFoodDelete, setPendingFoodDelete] = useState<{
+    mealType: string;
+    entryId: EntityId;
+  } | null>(null);
+  const [pendingMealDelete, setPendingMealDelete] = useState<string | null>(
+    null
+  );
   const todayKey = getTodayDate();
   const handleJumpToToday = useCallback(() => {
     handleQuickDateSelect(todayKey);
@@ -387,7 +463,7 @@ export const TrackerScreen = memo(function TrackerScreen({
   const dayData = useMemo(() => {
     const data = resolvedNutritionData[shownDate] || {};
     // Organize meals by type with entries
-    const meals = {};
+    const meals: DayMeals = {};
     let hasEntries = false;
 
     MEAL_TYPE_ORDER.forEach((mealTypeId) => {
@@ -434,7 +510,7 @@ export const TrackerScreen = memo(function TrackerScreen({
 
     // Micro totals: null while nothing is logged, numeric once any entry
     // carries the nutrient; coverage flags partial (some entries untracked).
-    let microTotals = {};
+    let microTotals: Partial<MicroValues> = {};
     allEntries.forEach((entry) => {
       microTotals = accumulateNutrientTotals(microTotals, entry);
     });
@@ -486,7 +562,7 @@ export const TrackerScreen = memo(function TrackerScreen({
       liveTargetCalories,
     ]
   );
-  const caloriesPercent = Math.round((totals.calories / targetCalories) * 100);
+  const caloriesPercent = Math.round((totals.calories / targetCalories!) * 100);
 
   // The target is a band (the "On-target range" setting). One verdict colours
   // the bar, the % and the amount so they can never disagree.
@@ -549,11 +625,11 @@ export const TrackerScreen = memo(function TrackerScreen({
   const fatsOver = targetFats > 0 && totals.fats > targetFats * 1.1;
   const carbsOver = targetCarbs > 0 && totals.carbs > targetCarbs;
 
-  const handleEditFood = (mealType, entryId) => {
+  const handleEditFood = (mealType: string, entryId: EntityId) => {
     onEditFoodEntry?.(mealType, entryId);
   };
 
-  const handleDeleteFood = (mealType, entryId) => {
+  const handleDeleteFood = (mealType: string, entryId: EntityId) => {
     setPendingFoodDelete({ mealType, entryId });
     deleteFoodConfirmModal.open();
   };
@@ -573,7 +649,7 @@ export const TrackerScreen = memo(function TrackerScreen({
     deleteFoodConfirmModal.requestClose();
   };
 
-  const handleDeleteMeal = (mealType) => {
+  const handleDeleteMeal = (mealType: string) => {
     setPendingMealDelete(mealType);
     deleteMealConfirmModal.open();
   };
@@ -589,7 +665,7 @@ export const TrackerScreen = memo(function TrackerScreen({
     deleteMealConfirmModal.requestClose();
   };
 
-  const handleAddFoodToMealClick = (mealType) => {
+  const handleAddFoodToMealClick = (mealType: string) => {
     if (onAddFoodToMeal) {
       onAddFoodToMeal(mealType);
     } else {
@@ -597,12 +673,12 @@ export const TrackerScreen = memo(function TrackerScreen({
     }
   };
 
-  const toggleMealCollapse = (mealType) => {
+  const toggleMealCollapse = (mealType: string) => {
     setCollapsedMeals((prev) => {
       const current = prev[mealType] ?? true;
       // If opening this meal, close all others
       if (current) {
-        const newState = {};
+        const newState: Record<string, boolean> = {};
         MEAL_TYPE_ORDER.forEach((id) => {
           newState[id] = id === mealType ? false : true;
         });
@@ -616,12 +692,12 @@ export const TrackerScreen = memo(function TrackerScreen({
     });
   };
 
-  const changeDateBy = (offset) => {
+  const changeDateBy = (offset: number) => {
     if (offset > 0 && !canGoNextWeek) return;
     const base = selectedDate || getTodayDate();
     const date = new Date(base + 'T00:00:00Z');
     date.setUTCDate(date.getUTCDate() + offset);
-    const rawIso = formatDateKeyUtc(date);
+    const rawIso = formatDateKeyUtc(date)!;
     const iso = offset > 0 && rawIso > todayKey ? todayKey : rawIso;
     setWeekSlideDirection(offset >= 0 ? 1 : -1);
     if (typeof onSelectedDateChange === 'function') {
@@ -631,7 +707,7 @@ export const TrackerScreen = memo(function TrackerScreen({
     }
   };
 
-  const hasEntriesForDate = (dateKey) => {
+  const hasEntriesForDate = (dateKey: DateKey) => {
     const data = resolvedNutritionData[dateKey];
     if (!data) return false;
     return MEAL_TYPE_ORDER.some((mealTypeId) => {
@@ -675,7 +751,7 @@ export const TrackerScreen = memo(function TrackerScreen({
     );
 
     const latestTimestamp = mealEntries.reduce((latest, entry) => {
-      const entryTime = new Date(entry.timestamp).getTime();
+      const entryTime = new Date(entry.timestamp!).getTime();
       return entryTime > latest ? entryTime : latest;
     }, 0);
     const mealTime = new Date(latestTimestamp).toLocaleTimeString('en-US', {
