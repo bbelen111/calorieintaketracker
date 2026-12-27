@@ -11,6 +11,7 @@ import {
   alignScrollContainerToValue,
   createPickerScrollHandler,
 } from '../../../../utils/visuals/scroll';
+import { usePickerAlignment } from '../../../../hooks/usePickerAlignment';
 import {
   DEFAULT_SESSION_HEART_RATE_BPM,
   SESSION_HEART_RATE_MAX_BPM,
@@ -99,6 +100,7 @@ export const HeartRatePicker = ({
   const scrollRef = useRef<HTMLDivElement>(null);
   const timeoutRef = useRef<ScrollTimer | null>(null);
   const hasAlignedRef = useRef(false);
+  const { alignNextFrame, alignNow } = usePickerAlignment();
 
   const bpmValues = useMemo(
     () =>
@@ -145,7 +147,7 @@ export const HeartRatePicker = ({
       return undefined;
     }
 
-    const frame = requestAnimationFrame(() => {
+    return alignNextFrame(() => {
       hasAlignedRef.current = true;
       selectedRef.current = normalizedValue;
       setSelectedValue(normalizedValue);
@@ -157,12 +159,11 @@ export const HeartRatePicker = ({
         );
       }
     });
-
-    return () => cancelAnimationFrame(frame);
-  }, [normalizedValue]);
+  }, [alignNextFrame, normalizedValue]);
 
   const handleItemClick = useCallback(
     (bpm: number) => {
+      alignNow();
       commitSelection(bpm);
       if (scrollRef.current) {
         alignScrollContainerToValue(
@@ -172,7 +173,7 @@ export const HeartRatePicker = ({
         );
       }
     },
-    [commitSelection, min, max]
+    [alignNow, commitSelection, min, max]
   );
 
   return (

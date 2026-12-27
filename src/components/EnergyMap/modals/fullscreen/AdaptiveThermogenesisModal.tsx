@@ -33,12 +33,89 @@ import {
   CRUDE_CUT_STAGES,
   CRUDE_SURPLUS_STAGES,
 } from '../../../../utils/calculations/adaptiveThermogenesis';
+import type { LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
+import type { assessAdaptiveThermogenesisPhysiology as AssessPhysiology } from '../../../../utils/calculations/heartRate';
+import type { AdaptiveThermogenesisMode } from '../../../../types/snapshots.ts';
+import type { ModalBaseProps } from '../../../../types/ui.ts';
+import type { UnitFormatter } from '../../../../utils/units/unitFormatter.ts';
 
-const TABS = [
+type EnergyUnits = UnitFormatter['energy'];
+type BodyWeightUnits = UnitFormatter['bodyWeight'];
+type AdaptiveTab = 'crude' | 'smart';
+type Physiology = NonNullable<ReturnType<typeof AssessPhysiology>>;
+type StageList = typeof CRUDE_CUT_STAGES;
+type StagesByGoal = Record<'cut' | 'surplus', StageList>;
+type NumericInput = number | null | undefined;
+
+/** Everything the staged and smart calculations report; each sends a part. */
+interface AdaptiveDetails {
+  reason?: string;
+  goalType?: string;
+  milestone?: StageList[number] | null;
+  balancePressure?: number;
+  windowDays?: number;
+  validDays?: number;
+  weightEntriesUsed?: number;
+  minValidDays?: number;
+  minWeightEntries?: number;
+  stalenessMaxAgeDays?: number;
+  windowStart?: string | null;
+  windowEnd?: string | null;
+  expectedRateKgPerWeek?: number;
+  observedRateKgPerWeek?: number;
+}
+
+interface AdaptiveSignal {
+  /** Staged mode only. */
+  balancePressure?: number;
+  expectedWeightDeltaKg?: number;
+  observedWeightDeltaKg?: number;
+  divergenceKg?: number;
+  noiseSuppressed?: boolean;
+  validDays?: number;
+  weightEntriesUsed?: number;
+  smoothingEnabled?: boolean;
+  smoothingMethod?: string;
+  smoothingWindowDays?: number;
+}
+
+interface AdaptiveResult {
+  correction: number;
+  active: boolean;
+  insufficientData?: boolean;
+  confidence?: number;
+  signal?: AdaptiveSignal | null;
+  details?: AdaptiveDetails | null;
+}
+
+interface AdaptiveData {
+  enabled: boolean;
+  activeMode: AdaptiveThermogenesisMode;
+  days: number;
+  crude: AdaptiveResult;
+  smart: AdaptiveResult;
+  physiology: Physiology | null;
+  stages: StagesByGoal;
+}
+
+/** Pins the window behind the smart signal when details are passed. */
+type OpenRollingBalance = (smartDetails?: AdaptiveDetails) => void;
+
+interface RollingBalanceLink {
+  onOpenRollingBalance?: OpenRollingBalance;
+}
+
+interface AdaptiveThermogenesisModalProps
+  extends ModalBaseProps, RollingBalanceLink {
+  onOpenInfo: () => void;
+}
+
+const TABS: { key: AdaptiveTab; label: string; icon: LucideIcon }[] = [
   { key: 'crude', label: 'Staged', icon: Flame },
   { key: 'smart', label: 'Smart', icon: Activity },
 ];
-const REASONS = {
+const REASONS: Record<string, string> = {
   'insufficient-intake-days': 'Keep logging meals to build this signal.',
   'insufficient-weight-entries': 'Add more weigh-ins to establish your trend.',
   'weight-data-stale':
@@ -48,15 +125,19 @@ const REASONS = {
   'maintenance-goal': 'Corrections are only used for cut and surplus goals.',
   'insufficient-data': 'Smart mode needs more data before it can adjust.',
 };
-const signed = (value, unit = '') => {
+const signed = (value: NumericInput | string, unit = '') => {
   const number = Number(value) || 0;
   return (number > 0 ? '+' : '') + number + unit;
 };
 // A kcal figure as a plain signed number in the user's energy unit.
-const signedEnergy = (kcal, energy) =>
+const signedEnergy = (kcal: number, energy: EnergyUnits) =>
   signed(energy.isKj ? Math.round(energy.toNumber(kcal) ?? 0) : kcal);
 // Kg figures print as they come; other units convert and keep two decimals.
-const signedWeight = (kg, bodyWeight, suffix = '') => {
+const signedWeight = (
+  kg: NumericInput,
+  bodyWeight: BodyWeightUnits,
+  suffix = ''
+) => {
   const value =
     bodyWeight.linearUnit === 'kg'
       ? kg
@@ -64,9 +145,9 @@ const signedWeight = (kg, bodyWeight, suffix = '') => {
   return signed(value, ` ${bodyWeight.linearUnit}${suffix}`);
 };
 const NOISE_FLOOR_KG = 0.15;
-const formatNoiseFloor = (bodyWeight) =>
+const formatNoiseFloor = (bodyWeight: BodyWeightUnits) =>
   `±${bodyWeight.formatAmount(NOISE_FLOOR_KG, { digits: 2 })}`;
-const goalLabel = (goal) =>
+const goalLabel = (goal: string | null | undefined) =>
   goal ? goal.charAt(0).toUpperCase() + goal.slice(1) : 'No goal';
 
 export const AdaptiveThermogenesisModal = ({
@@ -75,8 +156,8 @@ export const AdaptiveThermogenesisModal = ({
   onClose,
   onOpenInfo,
   onOpenRollingBalance,
-}) => {
-  const [tab, setTab] = useState('smart');
+}: AdaptiveThermogenesisModalProps) => {
+  const [tab, setTab] = useState<AdaptiveTab>('smart');
   const { energy } = useUnits();
   const store = useEnergyMapStore(
     (state) => ({
@@ -87,7 +168,7 @@ export const AdaptiveThermogenesisModal = ({
     shallow
   );
 
-  const data = useMemo(() => {
+  const data = useMemo((): AdaptiveData | null => {
     const userData = store.userData;
     if (!userData) return null;
     const base = {
@@ -314,7 +395,13 @@ export const AdaptiveThermogenesisModal = ({
   );
 };
 
-function ActiveModeBadge({ enabled, mode }) {
+function ActiveModeBadge({
+  enabled,
+  mode,
+}: {
+  enabled?: boolean;
+  mode?: AdaptiveThermogenesisMode;
+}) {
   const label = mode === 'smart' ? 'Smart' : mode === 'crude' ? 'Staged' : null;
   return (
     <span
@@ -336,7 +423,17 @@ function ActiveModeBadge({ enabled, mode }) {
   );
 }
 
-function Metric({ label, value, detail, tone = 'text-foreground' }) {
+function Metric({
+  label,
+  value,
+  detail,
+  tone = 'text-foreground',
+}: {
+  label: string;
+  value: string;
+  detail: string;
+  tone?: string;
+}) {
   return (
     <div>
       <p className="text-muted text-xs uppercase tracking-wide mb-1">{label}</p>
@@ -346,7 +443,10 @@ function Metric({ label, value, detail, tone = 'text-foreground' }) {
   );
 }
 
-function getDivergenceExplanation(signal, bodyWeight) {
+function getDivergenceExplanation(
+  signal: AdaptiveSignal,
+  bodyWeight: BodyWeightUnits
+) {
   if (signal?.noiseSuppressed) {
     return `Divergence is within the ${formatNoiseFloor(bodyWeight)} noise floor, so no correction is needed.`;
   }
@@ -360,7 +460,14 @@ function getDivergenceExplanation(signal, bodyWeight) {
   return 'Scale trend matches your logged energy balance.';
 }
 
-function SmartView({ result, physiology, onOpenRollingBalance }) {
+function SmartView({
+  result,
+  physiology,
+  onOpenRollingBalance,
+}: RollingBalanceLink & {
+  result: AdaptiveResult;
+  physiology: Physiology | null;
+}) {
   const { bodyWeight } = useUnits();
   if (!result)
     return <EmptyState message="No smart-mode result was provided." />;
@@ -375,8 +482,8 @@ function SmartView({ result, physiology, onOpenRollingBalance }) {
       />
     );
   }
-  const signal = result.signal ?? {};
-  const details = result.details ?? {};
+  const signal: AdaptiveSignal = result.signal ?? {};
+  const details: AdaptiveDetails = result.details ?? {};
   const divergence = Number(signal.divergenceKg) || 0;
   const positive = divergence >= 0;
   const Direction = positive ? TrendingUp : TrendingDown;
@@ -495,7 +602,7 @@ function SmartView({ result, physiology, onOpenRollingBalance }) {
   );
 }
 
-function SmartMaintenanceView({ onOpenRollingBalance }) {
+function SmartMaintenanceView({ onOpenRollingBalance }: RollingBalanceLink) {
   const { bodyWeight, energy } = useUnits();
   return (
     <div className="space-y-4">
@@ -551,7 +658,7 @@ const PHYSIOLOGY_COPY = {
 };
 
 /** Display-only resting-HR corroboration (never changes the correction). */
-function PhysiologyCheck({ physiology }) {
+function PhysiologyCheck({ physiology }: { physiology: Physiology }) {
   const tone =
     physiology.agreement === 'agrees'
       ? 'bg-accent-green/15 text-accent-green'
@@ -585,7 +692,11 @@ function PhysiologyCheck({ physiology }) {
   );
 }
 
-function TimelineView({ result, stages, onOpenRollingBalance }) {
+function TimelineView({
+  result,
+  stages,
+  onOpenRollingBalance,
+}: RollingBalanceLink & { result: AdaptiveResult; stages: StagesByGoal }) {
   const { energy } = useUnits();
   if (!result) return <EmptyState message="No timeline result was provided." />;
   const goal = result.details?.goalType;
@@ -595,7 +706,9 @@ function TimelineView({ result, stages, onOpenRollingBalance }) {
       ? 'cut'
       : 'surplus'
     : goal;
-  const timeline = timelineGoal ? stages?.[timelineGoal] : null;
+  const timeline = timelineGoal
+    ? stages?.[timelineGoal as keyof StagesByGoal]
+    : null;
   if (!timeline) {
     if (goal === 'maintenance') {
       return (
@@ -733,14 +846,21 @@ function TimelineView({ result, stages, onOpenRollingBalance }) {
   );
 }
 
-function formatStageRange(stageList, energy) {
+function formatStageRange(
+  stageList: StageList | undefined,
+  energy: EnergyUnits
+) {
   if (!Array.isArray(stageList) || stageList.length === 0) return '—';
   const first = stageList[0].kcal;
   const last = stageList[stageList.length - 1].kcal;
   return `${signedEnergy(first, energy)} to ${signedEnergy(last, energy)} ${energy.unit}/day`;
 }
 
-function CrudeMaintenanceView({ result, stages, onOpenRollingBalance }) {
+function CrudeMaintenanceView({
+  result,
+  stages,
+  onOpenRollingBalance,
+}: RollingBalanceLink & { result: AdaptiveResult; stages: StagesByGoal }) {
   const { energy } = useUnits();
   const pressure = Number(result?.details?.balancePressure) || 0;
   const hasResidualPressure = pressure !== 0;
@@ -811,7 +931,7 @@ function CrudeMaintenanceView({ result, stages, onOpenRollingBalance }) {
   );
 }
 
-function InfoCallout({ title, body }) {
+function InfoCallout({ title, body }: { title: string; body: string }) {
   return (
     <div className="flex items-start gap-3 rounded-xl border border-accent-blue/30 bg-accent-blue/10 p-4">
       <Info size={20} className="mt-0.5 shrink-0 text-accent-blue" />
@@ -823,7 +943,10 @@ function InfoCallout({ title, body }) {
   );
 }
 
-function RollingBalanceShortcut({ onOpenRollingBalance, subtitle }) {
+function RollingBalanceShortcut({
+  onOpenRollingBalance,
+  subtitle,
+}: RollingBalanceLink & { subtitle: string }) {
   if (typeof onOpenRollingBalance !== 'function') return null;
   return (
     <button
@@ -845,7 +968,19 @@ function RollingBalanceShortcut({ onOpenRollingBalance, subtitle }) {
   );
 }
 
-function GoalBehaviorRow({ icon: Icon, iconClass, title, range, description }) {
+function GoalBehaviorRow({
+  icon: Icon,
+  iconClass,
+  title,
+  range,
+  description,
+}: {
+  icon: LucideIcon;
+  iconClass: string;
+  title: string;
+  range: string;
+  description: string;
+}) {
   return (
     <div className="px-4 py-3 flex items-start gap-3">
       <Icon size={17} className={'mt-0.5 shrink-0 ' + iconClass} />
@@ -864,7 +999,10 @@ function GoalBehaviorRow({ icon: Icon, iconClass, title, range, description }) {
   );
 }
 
-function SmartSetup({ details, onOpenRollingBalance }) {
+function SmartSetup({
+  details,
+  onOpenRollingBalance,
+}: RollingBalanceLink & { details?: AdaptiveDetails | null }) {
   const days = Number(details?.validDays) || 0;
   const dayTarget = Math.max(1, Number(details?.minValidDays) || 1);
   const entries = Number(details?.weightEntriesUsed) || 0;
@@ -885,7 +1023,7 @@ function SmartSetup({ details, onOpenRollingBalance }) {
             {isStale ? 'Recent weigh-in needed' : 'Building your baseline'}
           </p>
           <p className="text-sm text-muted mt-1 leading-relaxed">
-            {REASONS[details?.reason] ?? REASONS['insufficient-data']}
+            {REASONS[details?.reason as string] ?? REASONS['insufficient-data']}
           </p>
         </div>
       </div>
@@ -922,7 +1060,15 @@ function SmartSetup({ details, onOpenRollingBalance }) {
   );
 }
 
-function Readiness({ label, current, target }) {
+function Readiness({
+  label,
+  current,
+  target,
+}: {
+  label: string;
+  current: number;
+  target: number;
+}) {
   const complete = current >= target;
   return (
     <div>
@@ -950,7 +1096,7 @@ function Readiness({ label, current, target }) {
   );
 }
 
-function Rail({ value, tone }) {
+function Rail({ value, tone }: { value?: number; tone: string }) {
   const width =
     Math.round(Math.min(1, Math.max(0, Number(value) || 0)) * 100) + '%';
   return (
@@ -965,7 +1111,17 @@ function Rail({ value, tone }) {
   );
 }
 
-function Comparison({ label, value, caption, onClick }) {
+function Comparison({
+  label,
+  value,
+  caption,
+  onClick,
+}: {
+  label: string;
+  value: string;
+  caption: string;
+  onClick?: () => void;
+}) {
   const content = (
     <>
       <div className="flex items-center justify-between gap-2">
@@ -999,7 +1155,7 @@ function Comparison({ label, value, caption, onClick }) {
   );
 }
 
-function MiniFact({ label, value }) {
+function MiniFact({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <p className="text-muted text-xs uppercase tracking-wide">{label}</p>
@@ -1010,7 +1166,7 @@ function MiniFact({ label, value }) {
   );
 }
 
-function Pill({ children, icon }) {
+function Pill({ children, icon }: { children: ReactNode; icon?: ReactNode }) {
   return (
     <span className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-surface/60 px-2.5 py-1 text-[11px] font-medium text-muted">
       {icon}
@@ -1031,7 +1187,7 @@ function PreviewNote() {
   );
 }
 
-function getNextMilestone(pressure, goalType) {
+function getNextMilestone(pressure: number, goalType: string | null) {
   if (goalType === 'cut') {
     return (
       CRUDE_CUT_STAGES.find((stage) => stage.minPressure > -pressure) ?? null
@@ -1045,7 +1201,7 @@ function getNextMilestone(pressure, goalType) {
   return null;
 }
 
-function EmptyState({ message }) {
+function EmptyState({ message }: { message: string }) {
   return (
     <div className="m-4 rounded-xl border border-dashed border-border bg-surface-highlight/30 p-5 text-sm text-muted">
       {message}

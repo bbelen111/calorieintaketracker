@@ -62,6 +62,36 @@ import {
   buildGapAwarePathRuns,
 } from '../../../../utils/visuals/bezierPath';
 import { formatDateKeyUtc } from '../../../../utils/data/dateKeys';
+import type { MouseEvent, ReactNode } from 'react';
+import type { WeightEntry } from '../../../../types/measurements.ts';
+import type { ModalBaseProps } from '../../../../types/ui.ts';
+import type {
+  DaySlot,
+  DayTimeline,
+  MonthSlot,
+  MonthTimeline,
+  RenderedRun,
+  TimeoutHandle,
+  TrackerPointBase,
+  TrackerViewMode,
+} from './trackerTypes.ts';
+
+interface WeightPoint extends TrackerPointBase {
+  weight: number;
+}
+
+interface WeightTrackerModalProps extends ModalBaseProps {
+  entries?: WeightEntry[];
+  latestWeight?: number;
+  selectedGoal?: string;
+  /** Opens the entry form, on the given day when one is passed. */
+  onAddEntry?: (prefillDate?: string | null) => void;
+  onEditEntry?: (entry: WeightEntry) => void;
+  onOpenHistory?: () => void;
+  canSwitchToBodyFat?: boolean;
+  onSwitchToBodyFat?: () => void;
+  fadeIn?: boolean;
+}
 
 // Local helpers that remain specific to this modal are below.
 // Shared helpers (TrendIcon, getTrendToneClass, getGoalAlignmentText,
@@ -80,7 +110,10 @@ const SCROLL_SETTLE_DELAY_MS = 140;
 const GRAPH_SWITCH_DURATION_MS = 180;
 
 // Per-mode point sizing
-const MODE_POINT = {
+const MODE_POINT: Record<
+  TrackerViewMode,
+  { radius: number; hitRadius: number }
+> = {
   '7d': { radius: 6, hitRadius: 12 },
   '30d': { radius: 4, hitRadius: 12 },
   '12m': { radius: 6, hitRadius: 12 },
@@ -90,12 +123,16 @@ const MODE_POINT = {
 // fewer than 30 days per screen and scrolls instead (wide screens still fit
 // all 30). The 30-day stats follow whatever the right edge of the screen is.
 const MIN_SLOT_PX_30D = 24;
-const getWindowSize30d = (viewportWidth) =>
+const getWindowSize30d = (viewportWidth: number) =>
   Math.min(30, Math.max(1, viewportWidth / MIN_SLOT_PX_30D));
 
 // The 30 days ending at the right edge of what is on screen. `leftIndex` is the
 // first visible slot (-1 = scrolled to the end).
-const getVisible30dWindow = (days, settledPageIndex, windowSize30d) => {
+const getVisible30dWindow = (
+  days: DaySlot<WeightEntry>[],
+  settledPageIndex: number,
+  windowSize30d: number
+) => {
   if (!days.length) return [];
   const leftIndex =
     settledPageIndex >= 0 ? settledPageIndex : days.length - windowSize30d;
@@ -106,7 +143,7 @@ const getVisible30dWindow = (days, settledPageIndex, windowSize30d) => {
   return days.slice(Math.max(0, endIndex - 29), endIndex + 1);
 };
 
-const VIEW_MODES = [
+const VIEW_MODES: { key: TrackerViewMode; label: string }[] = [
   { key: '7d', label: '7 Days' },
   { key: '30d', label: '30 Days' },
   { key: '12m', label: '12 Months' },
@@ -118,7 +155,7 @@ const TIMELINE_TRACK_HEIGHT = 36;
 // Date helpers
 // ---------------------------------------------------------------------------
 
-const getBaselineY = (defaultY) => defaultY - BASELINE_Y_OFFSET;
+const getBaselineY = (defaultY: number) => defaultY - BASELINE_Y_OFFSET;
 
 const useIsomorphicLayoutEffect =
   typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -141,12 +178,12 @@ const MONTH_SHORT_FORMATTER = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
 });
 
-const formatTimelineLabel = (dateStr) => {
+const formatTimelineLabel = (dateStr: string | null | undefined) => {
   if (!dateStr || dateStr.length < 10) return '';
   return `${Number(dateStr.slice(5, 7))}/${Number(dateStr.slice(8, 10))}`;
 };
 
-const formatShortDate = (dateStr) => {
+const formatShortDate = (dateStr: string | null | undefined) => {
   if (!dateStr) return '';
   const date = new Date(dateStr + 'T00:00:00Z');
   const parts = SHORT_DATE_FORMATTER.format(date);
@@ -154,7 +191,9 @@ const formatShortDate = (dateStr) => {
 };
 
 /** Month group → "January 2026" (selection card header in 12m mode). */
-const formatMonthLabel = (monthGroup) => {
+const formatMonthLabel = (
+  monthGroup: { year: number; month: number } | null
+) => {
   if (!monthGroup) return '';
   const date = new Date(Date.UTC(monthGroup.year, monthGroup.month, 1));
   return MONTH_LONG_FORMATTER.format(date);
@@ -162,15 +201,15 @@ const formatMonthLabel = (monthGroup) => {
 
 // formatPanelDate is now imported from utils/trackerHelpers
 
-const isSundayUtc = (dateStr) =>
+const isSundayUtc = (dateStr: string) =>
   new Date(dateStr + 'T00:00:00Z').getUTCDay() === 0;
 
-const isFirstDayOfYearUtc = (dateStr) => dateStr.slice(5) === '01-01';
+const isFirstDayOfYearUtc = (dateStr: string) => dateStr.slice(5) === '01-01';
 
-const getDaysInMonthUtc = (year, monthIndex) =>
+const getDaysInMonthUtc = (year: number, monthIndex: number) =>
   new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
 
-const getTrackedDaysCount = (entries = []) => {
+const getTrackedDaysCount = (entries: WeightEntry[] = []) => {
   if (!entries.length) return 0;
   return new Set(entries.map((entry) => entry?.date).filter(Boolean)).size;
 };
@@ -178,7 +217,7 @@ const getTrackedDaysCount = (entries = []) => {
 // getDataAgeInDays + getOldDataWarningText are now imported from utils/trackerHelpers
 
 /** Produce a YYYY-MM-DD string from a Date in UTC */
-const toDateKey = (d) => formatDateKeyUtc(d);
+const toDateKey = (d: Date) => formatDateKeyUtc(d)!;
 
 // ---------------------------------------------------------------------------
 // Page generation helpers
@@ -189,7 +228,10 @@ const toDateKey = (d) => formatDateKeyUtc(d);
 // Chart data helpers (per-page)
 // ---------------------------------------------------------------------------
 
-const computeChartData = (values, minRange = MIN_VISIBLE_WEIGHT_RANGE) => {
+const computeChartData = (
+  values: number[],
+  minRange = MIN_VISIBLE_WEIGHT_RANGE
+) => {
   if (!values.length) return null;
 
   let minVal = Math.min(...values);
@@ -234,7 +276,7 @@ export const WeightTrackerModal = ({
   canSwitchToBodyFat = false,
   onSwitchToBodyFat,
   fadeIn = false,
-}) => {
+}: WeightTrackerModalProps) => {
   // Store fallback
   const store = useEnergyMapStore(
     (state) => ({
@@ -250,12 +292,12 @@ export const WeightTrackerModal = ({
   const precision = bodyWeight.mathPrecision;
 
   // --- State ---
-  const [viewMode, setViewMode] = useState('7d'); // '7d' | '30d' | '12m'
+  const [viewMode, setViewMode] = useState<TrackerViewMode>('7d'); // '7d' | '30d' | '12m'
   const [settledPageIndex, setSettledPageIndex] = useState(-1);
-  const [selectedDate, setSelectedDate] = useState(null);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [graphAnimationPhase, setGraphAnimationPhase] = useState('idle');
 
-  const carouselRef = useRef(null);
+  const carouselRef = useRef<HTMLDivElement | null>(null);
   const {
     ref: measureCarouselRef,
     width: graphViewportWidth,
@@ -263,14 +305,14 @@ export const WeightTrackerModal = ({
     mountCount: carouselMountCount,
   } = useElementSize();
   const setCarouselRef = useCallback(
-    (node) => {
+    (node: HTMLDivElement | null) => {
       carouselRef.current = node;
       measureCarouselRef(node);
     },
     [measureCarouselRef]
   );
-  const headerSettleTimeoutRef = useRef(null);
-  const graphAnimationTimeoutRef = useRef(null);
+  const headerSettleTimeoutRef = useRef<TimeoutHandle | null>(null);
+  const graphAnimationTimeoutRef = useRef<TimeoutHandle | null>(null);
   const programmaticScrollRef = useRef(false);
   const prevEntriesLengthRef = useRef(resolvedEntries?.length ?? 0);
 
@@ -279,8 +321,8 @@ export const WeightTrackerModal = ({
   // keeps the selection card's content after a deselect so the card cannot
   // after a deselect so the card cannot blank mid-fade, and no ref is read
   // during render and no state is set from an effect.
-  const [lastSelectedDate, setLastSelectedDate] = useState(null);
-  const [selectionSource, setSelectionSource] = useState(null);
+  const [lastSelectedDate, setLastSelectedDate] = useState<string | null>(null);
+  const [selectionSource, setSelectionSource] = useState<string | null>(null);
   if (!isOpen) {
     if (selectedDate !== null) setSelectedDate(null);
     if (lastSelectedDate !== null) {
@@ -305,7 +347,7 @@ export const WeightTrackerModal = ({
   }, []);
 
   const triggerGraphAnimation = useCallback(
-    (phase) => {
+    (phase: string) => {
       if (prefersReducedMotion) {
         setGraphAnimationPhase('idle');
         return;
@@ -384,7 +426,7 @@ export const WeightTrackerModal = ({
     if (!monthGroups.length) return [];
     const last = monthGroups[monthGroups.length - 1];
     const monthMap = new Map(monthGroups.map((m) => [m.key, m]));
-    const filled = [];
+    const filled: MonthSlot<WeightEntry>[] = [];
     // Start 11 months before the last data month (or at the first data month, whichever is earlier)
     const first = monthGroups[0];
     const spanStart = new Date(Date.UTC(last.year, last.month - 11, 1));
@@ -394,7 +436,7 @@ export const WeightTrackerModal = ({
     while (d <= endD) {
       const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
       if (monthMap.has(key)) {
-        filled.push(monthMap.get(key));
+        filled.push(monthMap.get(key)!);
       } else {
         filled.push({
           key,
@@ -503,7 +545,7 @@ export const WeightTrackerModal = ({
     if (viewMode === '12m') {
       const values = filledMonthGroups
         .filter((m) => !m.isEmpty && m.avg != null)
-        .map((m) => m.avg);
+        .map((m) => m.avg!);
       return values.length ? computeChartData(values) : null;
     }
     if (!sortedEntries.length) return null;
@@ -517,14 +559,18 @@ export const WeightTrackerModal = ({
   const chartWidth = graphViewportWidth || 300;
 
   // Build calendar-based timeline for 7d: includes all days from first to last entry
-  const timeline7d = useMemo(() => {
+  const timeline7d = useMemo((): DayTimeline<WeightEntry> => {
     if (viewMode !== '7d' || !sortedEntries.length)
       return { days: [], totalSlots: 0 };
     const firstDate = new Date(sortedEntries[0].date + 'T00:00:00Z');
     const lastDate7d = new Date(
       sortedEntries[sortedEntries.length - 1].date + 'T00:00:00Z'
     );
-    const calendarDays = Math.round((lastDate7d - firstDate) / 86400000) + 1;
+    const calendarDays =
+      Math.round(
+        ((lastDate7d as unknown as number) - (firstDate as unknown as number)) /
+          86400000
+      ) + 1;
     const padding = Math.max(6, 7 - calendarDays);
     const totalSlots = calendarDays + padding;
     const entryMap = new Map(sortedEntries.map((e) => [e.date, e]));
@@ -548,14 +594,18 @@ export const WeightTrackerModal = ({
   }, [viewMode, sortedEntries]);
 
   // Build continuous timeline for 30d mode
-  const timeline30d = useMemo(() => {
+  const timeline30d = useMemo((): DayTimeline<WeightEntry> => {
     if (viewMode !== '30d' || !sortedEntries.length)
       return { days: [], totalSlots: 0 };
     const firstDate = new Date(sortedEntries[0].date + 'T00:00:00Z');
     const lastDate = new Date(
       sortedEntries[sortedEntries.length - 1].date + 'T00:00:00Z'
     );
-    const calendarDays = Math.round((lastDate - firstDate) / 86400000) + 1;
+    const calendarDays =
+      Math.round(
+        ((lastDate as unknown as number) - (firstDate as unknown as number)) /
+          86400000
+      ) + 1;
     const padding = Math.max(29, 30 - calendarDays);
     const totalSlots = calendarDays + padding;
     const entryMap = new Map(sortedEntries.map((e) => [e.date, e]));
@@ -579,12 +629,12 @@ export const WeightTrackerModal = ({
   }, [viewMode, sortedEntries]);
 
   // Build continuous timeline for 12m mode
-  const timeline12m = useMemo(() => {
+  const timeline12m = useMemo((): MonthTimeline<WeightEntry> => {
     if (viewMode !== '12m' || !filledMonthGroups.length)
       return { months: [], totalSlots: 0 };
     const padding = Math.max(11, 12 - filledMonthGroups.length);
     const totalSlots = filledMonthGroups.length + padding;
-    const months = [];
+    const months: MonthSlot<WeightEntry>[] = [];
     const firstGroup = filledMonthGroups[0];
     for (let i = padding; i > 0; i--) {
       const d = new Date(Date.UTC(firstGroup.year, firstGroup.month - i, 1));
@@ -605,7 +655,7 @@ export const WeightTrackerModal = ({
     return { months, totalSlots };
   }, [viewMode, filledMonthGroups]);
 
-  const allPoints7d = useMemo(() => {
+  const allPoints7d = useMemo((): WeightPoint[] => {
     if (viewMode !== '7d' || !sortedEntries.length || !globalChartData)
       return [];
     return buildTaggedChartSlots({
@@ -618,7 +668,7 @@ export const WeightTrackerModal = ({
       chartHeight,
     })
       .map((slot) => (slot ? { ...slot, weight: slot.value } : null))
-      .filter(Boolean);
+      .filter(Boolean) as WeightPoint[];
   }, [
     viewMode,
     sortedEntries,
@@ -629,7 +679,7 @@ export const WeightTrackerModal = ({
   ]);
 
   // 30d continuous: all points in global coordinate space
-  const allPoints30d = useMemo(() => {
+  const allPoints30d = useMemo((): WeightPoint[] => {
     if (viewMode !== '30d' || !sortedEntries.length || !globalChartData)
       return [];
     return buildTaggedChartSlots({
@@ -642,7 +692,7 @@ export const WeightTrackerModal = ({
       chartHeight,
     })
       .map((slot) => (slot ? { ...slot, weight: slot.value } : null))
-      .filter(Boolean);
+      .filter(Boolean) as WeightPoint[];
   }, [
     viewMode,
     sortedEntries,
@@ -654,7 +704,7 @@ export const WeightTrackerModal = ({
   ]);
 
   // 12m continuous: all points in global coordinate space
-  const allPoints12m = useMemo(() => {
+  const allPoints12m = useMemo((): WeightPoint[] => {
     if (viewMode !== '12m' || !filledMonthGroups.length || !globalChartData)
       return [];
     const { months } = timeline12m;
@@ -670,7 +720,7 @@ export const WeightTrackerModal = ({
         const y = (1 - bounded) * chartHeight;
         return { date: m.key, weight: m.avg, x, y, label: m.label };
       })
-      .filter(Boolean);
+      .filter(Boolean) as WeightPoint[];
   }, [
     viewMode,
     filledMonthGroups,
@@ -689,7 +739,7 @@ export const WeightTrackerModal = ({
   // builder (empty runs are skipped only afterward), matching the render
   // helper's original semantics.
   const buildChartRunsGeometry = useCallback(
-    (points, timelineLength, windowSize) => {
+    (points: WeightPoint[], timelineLength: number, windowSize: number) => {
       const STEP = chartWidth / windowSize;
       const totalWidth = timelineLength * STEP;
 
@@ -702,7 +752,7 @@ export const WeightTrackerModal = ({
       }));
       const runs = buildGapAwarePathRuns(pts);
 
-      const renderedRuns = [];
+      const renderedRuns: RenderedRun[] = [];
       runs.forEach((run, runIndex) => {
         if (!run.points.length) return;
         const isFirstRun = runIndex === 0;
@@ -797,7 +847,7 @@ export const WeightTrackerModal = ({
 
   // Entries map for the selection card (and tap targets)
   const entriesMap = useMemo(() => {
-    const map = {};
+    const map: Record<string, WeightEntry> = {};
     sortedEntries.forEach((entry) => {
       map[entry.date] = entry;
     });
@@ -806,7 +856,7 @@ export const WeightTrackerModal = ({
 
   // Months map for 12m selection
   const monthsMap = useMemo(() => {
-    const map = {};
+    const map: Record<string, MonthSlot<WeightEntry>> = {};
     filledMonthGroups.forEach((m) => {
       map[m.key] = m;
     });
@@ -842,7 +892,9 @@ export const WeightTrackerModal = ({
         settledPageIndex,
         windowSize30d
       );
-      const vals = windowDays.filter((d) => d.entry).map((d) => d.entry.weight);
+      const vals = windowDays
+        .filter((d) => d.entry)
+        .map((d) => d.entry!.weight);
       if (!vals.length) return null;
       return roundTo(vals.reduce((a, b) => a + b, 0) / vals.length, precision);
     }
@@ -857,7 +909,7 @@ export const WeightTrackerModal = ({
         )
       );
       const windowMonths = months.slice(startIdx, startIdx + 12);
-      const vals = windowMonths.filter((m) => m.avg != null).map((m) => m.avg);
+      const vals = windowMonths.filter((m) => m.avg != null).map((m) => m.avg!);
       if (!vals.length) return null;
       return roundTo(vals.reduce((a, b) => a + b, 0) / vals.length, precision);
     }
@@ -981,7 +1033,7 @@ export const WeightTrackerModal = ({
   }, []);
 
   const handleViewModeChange = useCallback(
-    (nextMode) => {
+    (nextMode: TrackerViewMode) => {
       if (nextMode === viewMode) {
         return;
       }
@@ -1017,7 +1069,7 @@ export const WeightTrackerModal = ({
   );
 
   const handleSelectedSlotTap = useCallback(
-    (date) => {
+    (date: string) => {
       // Months are read-only, so re-tapping toggles the selection off. Days
       // keep the long-standing "tap the same day again to edit/add" gesture;
       // the selection card is the second, discoverable route to it.
@@ -1036,7 +1088,7 @@ export const WeightTrackerModal = ({
   );
 
   const handleDateClick = useCallback(
-    (date, event) => {
+    (date: string, event?: MouseEvent) => {
       if (!date) return;
       event?.stopPropagation();
       if (selectedDate === date) {
@@ -1051,7 +1103,7 @@ export const WeightTrackerModal = ({
   // Axis labels are a bigger touch target than the points in 7d/30d: tapping
   // one selects its day, tapping it again deselects. Labels never commit an
   // edit — that stays on the point and the card.
-  const handleLabelClick = useCallback((date, event) => {
+  const handleLabelClick = useCallback((date: string, event?: MouseEvent) => {
     if (!date) return;
     event?.stopPropagation();
     setSelectedDate((current) => (current === date ? null : date));
@@ -1073,7 +1125,7 @@ export const WeightTrackerModal = ({
   const isCardOpen =
     Boolean(selectedDate) &&
     (isMonthSelection
-      ? Boolean(monthsMap[selectedDate])
+      ? Boolean(monthsMap[selectedDate!])
       : Boolean(selectedSlot));
   const cardActionLabel = isMonthSelection
     ? null
@@ -1147,12 +1199,12 @@ export const WeightTrackerModal = ({
   // (chartRunsGeometry7d/30d/12m) — path runs and bezier strings are no
   // longer rebuilt on every render of this modal.
   const renderContinuousChart = (
-    points,
-    timeline,
-    windowSize,
-    gradIdSuffix,
+    points: WeightPoint[],
+    timeline: ReactNode[],
+    windowSize: number,
+    gradIdSuffix: string,
     strokeW = '3',
-    runsGeometry
+    runsGeometry: ReturnType<typeof buildChartRunsGeometry>
   ) => {
     const { totalWidth, renderedRuns } = runsGeometry;
 
@@ -1321,7 +1373,7 @@ export const WeightTrackerModal = ({
   const timelineSlots7d = useMemo(() => {
     if (viewMode !== '7d' || !timeline7d.days.length) return [];
     const STEP = chartWidth / 7;
-    const firstRenderedDateByYear = new Map();
+    const firstRenderedDateByYear = new Map<string, string>();
     timeline7d.days.forEach((slot) => {
       const yearKey = slot.date?.slice?.(0, 4);
       if (yearKey && !firstRenderedDateByYear.has(yearKey)) {
@@ -1387,7 +1439,7 @@ export const WeightTrackerModal = ({
   const timelineSlots30d = useMemo(() => {
     if (viewMode !== '30d' || !timeline30d.days.length) return [];
     const STEP = chartWidth / windowSize30d;
-    const firstRenderedDateByYear = new Map();
+    const firstRenderedDateByYear = new Map<string, string>();
     timeline30d.days.forEach((slot, index) => {
       if (index % 2 !== 0) return;
       const yearKey = slot.date?.slice?.(0, 4);

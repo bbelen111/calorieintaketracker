@@ -164,6 +164,301 @@ import { isAndroid, isIOS } from '../../../../utils/platform';
 import { formatRelativeTime } from '../../../../utils/formatting/relativeTime';
 import { exportAllDataAsJSON } from '../../../../utils/export';
 import { parseFullExportText } from '../../../../utils/data/fullExport';
+import type {
+  CSSProperties,
+  ChangeEvent,
+  ComponentType,
+  ReactNode,
+} from 'react';
+import type { LucideIcon } from 'lucide-react';
+import type { useHealthConnect } from '../../../../hooks/useHealthConnect.ts';
+import type { FullExportResult } from '../../../../utils/data/fullExport.ts';
+import type { SmartModeDataStatus } from '../../../../utils/calculations/adaptiveThermogenesis.ts';
+import type { UnitFormatter } from '../../../../utils/units/unitFormatter.ts';
+import type {
+  ActivityHeroKey,
+  DailyNeatOverride,
+  UserData,
+} from '../../../../types/userData.ts';
+import type {
+  BodyFatEntry,
+  WeightEntry,
+} from '../../../../types/measurements.ts';
+import type { DayType, DeficitKcal } from '../../../../types/primitives.ts';
+import type {
+  BinarySwitchProps,
+  SegmentedButtonProps,
+  SettingsFieldChange,
+  TimePickerRequest,
+} from './settingsTypes.ts';
+
+type Opener = () => void;
+
+/** Opens the pickers and managers that sit on top of Settings. */
+interface SettingsOpeners {
+  agePicker?: Opener;
+  heightPicker?: Opener;
+  manageWeight?: Opener;
+  manageBodyFat?: Opener;
+  dailyActivity?: (day: DayType) => void;
+  epocWindowPicker?: Opener;
+  customTdeeModifierPicker?: Opener;
+  stepGoalPicker?: Opener;
+  stepLengthPicker?: Opener;
+  stepRanges?: Opener;
+  goalPicker?: Opener;
+  calorieTargetPicker?: Opener;
+  macroPicker?: Opener;
+  clearCachedFoods?: Opener;
+  importData?: (
+    parsed: Extract<FullExportResult, { ok: true }>,
+    onApplied: (applied: boolean) => void
+  ) => void;
+  notificationTimePicker?: (request: TimePickerRequest) => void;
+  heartRateTracker?: Opener;
+  maxHeartRatePicker?: Opener;
+  vo2MaxPicker?: Opener;
+  heartRateZonesInfo?: Opener;
+  heartRateSensor?: Opener;
+}
+
+interface SettingsInfoOpeners {
+  bmr?: Opener;
+  goal?: Opener;
+  neat?: Opener;
+  tef?: Opener;
+  adaptiveThermogenesis?: Opener;
+  epoc?: Opener;
+  customTdeeModifier?: Opener;
+}
+
+interface SettingsActions {
+  onFieldChange?: SettingsFieldChange;
+  openers?: SettingsOpeners;
+  info?: SettingsInfoOpeners;
+  lifecycle?: { cancel?: Opener };
+  navigation?: {
+    activePage: string;
+    navigate?: (page: string) => void;
+    back?: Opener;
+  };
+}
+
+/** Typed with `src/dev`; Settings only passes it on. */
+type DevActions = object | null;
+
+type StepSync = ReturnType<typeof useHealthConnect>;
+
+/** What the store and the props can both supply. */
+interface SettingsDataProps {
+  userData: UserData;
+  bmr: number;
+  weightEntries: WeightEntry[];
+  bodyFatEntries: BodyFatEntry[];
+  bodyFatTrackingEnabled: boolean;
+}
+
+interface SettingsModalProps extends Partial<SettingsDataProps> {
+  isOpen: boolean;
+  isClosing: boolean;
+  /** A page id, `home`, or a hero-slot picker page. */
+  activePage?: string;
+  onNavigate?: (page: string) => void;
+  onRequestBack?: Opener;
+  onChange?: SettingsFieldChange;
+  onDailyActivityClick?: (day: DayType) => void;
+  onAgePickerClick?: Opener;
+  onHeightPickerClick?: Opener;
+  onManageWeightClick?: Opener;
+  onManageBodyFatClick?: Opener;
+  calorieTargetCalories?: number | null;
+  calorieTargetLabel?: string | null;
+  isGoalLocked?: boolean;
+  onOpenBmrInfo?: Opener;
+  onOpenGoalInfo?: Opener;
+  onOpenNeatInfo?: Opener;
+  onOpenTefInfo?: Opener;
+  onOpenAdaptiveThermogenesisInfo?: Opener;
+  onOpenEpocInfo?: Opener;
+  onEpocWindowPickerClick?: Opener;
+  onOpenCustomTdeeModifierInfo?: Opener;
+  onCustomTdeeModifierPickerClick?: Opener;
+  onStepGoalPickerClick?: Opener;
+  onStepLengthPickerClick?: Opener;
+  onStepRangesClick?: Opener;
+  onGoalPickerClick?: Opener;
+  onCalorieTargetPickerClick?: Opener;
+  onMacroPickerClick?: Opener;
+  onClearCachedFoodsClick?: Opener;
+  onCancel?: Opener;
+  stepSync?: StepSync | null;
+  /** Replaces the single callbacks above when given. */
+  actions?: SettingsActions;
+  devToolsEnabled?: boolean;
+  /** Handed as is to the Developer page. */
+  devActions?: DevActions;
+}
+
+interface EpocSettings {
+  epocEnabled: boolean;
+  epocCarryoverHours: number;
+}
+
+interface SmartTefSettings {
+  useTargetQuickEstimates: boolean;
+  showFoodModalTefBurn: boolean;
+  useTargetLiveCard: boolean;
+}
+
+interface AdaptiveThermogenesisSettings {
+  adaptiveThermogenesisEnabled: boolean;
+  adaptiveThermogenesisSmartMode: boolean;
+  adaptiveThermogenesisSmartModeAvailable: boolean;
+  adaptiveThermogenesisSmartModeDataStatus: SmartModeDataStatus;
+  adaptiveThermogenesisSmoothingEnabled: boolean;
+  adaptiveThermogenesisSmoothingMethod: 'sma' | 'ema';
+  adaptiveThermogenesisSmoothingWindowDays: number;
+}
+
+interface CustomTdeeModifierSettings {
+  customTdeeModifierEnabled: boolean;
+  customTdeeModifierPercent: number;
+}
+
+interface GoalSettings {
+  calorieTargetCalories?: number | null;
+  calorieTargetLabel?: string | null;
+  isGoalLocked?: boolean;
+  goalDailyBalanceTarget?: DeficitKcal | null;
+  goalDurationDays?: number | null;
+}
+
+interface ProfileReadings {
+  displayedWeight: string;
+  lastLoggedLabel: string;
+  displayedBodyFat: string;
+  bodyFatLoggedLabel: string;
+}
+
+interface SettingsSectionProps {
+  userData: UserData;
+  onFieldChange?: SettingsFieldChange;
+}
+
+type NavDirection = 'forward' | 'back';
+
+interface SettingsPageContentProps
+  extends
+    SettingsDataProps,
+    EpocSettings,
+    SmartTefSettings,
+    AdaptiveThermogenesisSettings,
+    CustomTdeeModifierSettings,
+    GoalSettings,
+    ProfileReadings {
+  page: string;
+  transitionDirection?: NavDirection;
+  onNavigate?: (page: string) => void;
+  onFieldChange?: SettingsFieldChange;
+  onOpenAgePicker?: Opener;
+  onOpenHeightPicker?: Opener;
+  onOpenWeightManager?: Opener;
+  onOpenBodyFatManager?: Opener;
+  onDailyActivityClick?: (day: DayType) => void;
+  onOpenEpocWindowPicker?: Opener;
+  onOpenCustomTdeeModifierPicker?: Opener;
+  onOpenStepGoalPicker?: Opener;
+  onOpenStepLengthPicker?: Opener;
+  onOpenStepRanges?: Opener;
+  onOpenGoalPicker?: Opener;
+  onOpenCalorieTargetPicker?: Opener;
+  onOpenMacroPicker?: Opener;
+  onClearCachedFoods?: Opener;
+  onOpenBmrInfo?: Opener;
+  onOpenGoalInfo?: Opener;
+  onOpenNeatInfo?: Opener;
+  onOpenTefInfo?: Opener;
+  onOpenAdaptiveThermogenesisInfo?: Opener;
+  onOpenEpocInfo?: Opener;
+  onOpenCustomTdeeModifierInfo?: Opener;
+  heartRateOpeners?: SettingsOpeners;
+  stepSync?: StepSync | null;
+  showDevTools?: boolean;
+  devActions?: DevActions;
+}
+
+interface ProfileSectionProps extends SettingsSectionProps, ProfileReadings {
+  bmr: number;
+  bodyFatTrackingEnabled: boolean;
+  onOpenAgePicker?: Opener;
+  onOpenHeightPicker?: Opener;
+  onOpenWeightManager?: Opener;
+  onOpenBodyFatManager?: Opener;
+  onOpenBmrInfo?: Opener;
+  units: UnitFormatter;
+}
+
+interface DailyActivitySectionProps extends SettingsSectionProps {
+  bmr: number;
+  onDailyActivityClick?: (day: DayType) => void;
+  onOpenNeatInfo?: Opener;
+  onOpenStepGoalPicker?: Opener;
+  onOpenStepLengthPicker?: Opener;
+  onOpenStepRanges?: Opener;
+}
+
+interface FoodNutritionSectionProps extends SettingsSectionProps, GoalSettings {
+  onOpenGoalPicker?: Opener;
+  onOpenGoalInfo?: Opener;
+  onOpenCalorieTargetPicker?: Opener;
+  onOpenMacroPicker?: Opener;
+  onClearCachedFoods?: Opener;
+}
+
+interface IntegrationRowProps {
+  icon: LucideIcon;
+  title: string;
+  status: string;
+  tone: 'error' | 'muted';
+  children?: ReactNode;
+}
+
+interface NeatDayCardProps {
+  title: string;
+  icon: LucideIcon;
+  className: string;
+  presetLabel: string;
+  multiplier: number;
+  baseline: number | null;
+  isToday: boolean;
+  todayOverride: DailyNeatOverride | null;
+  onClick: () => void;
+  energy: UnitFormatter['energy'];
+}
+
+interface ActivityHeroOrderRowProps {
+  heroKey: ActivityHeroKey;
+  index: number;
+  count: number;
+  onStep: (key: ActivityHeroKey, toIndex: number) => void;
+  onDragEnd: () => void;
+}
+
+interface SettingToggleCardProps {
+  title: string;
+  description: string;
+  checked: boolean;
+  onToggle: () => void;
+  ariaLabel: string;
+  disabled?: boolean;
+  descriptionClassName?: string;
+}
+
+interface SettingsPage {
+  id: string;
+  title: string;
+  icon: LucideIcon;
+}
 
 // `swatchClass` is the CSS class that carries the theme's variables, so the
 // preview swatch below resolves its colours from the real theme definition in
@@ -182,7 +477,13 @@ const THEME_OPTIONS = [
 ];
 
 // One miniature app: page background, a surface card and the primary accent.
-const ThemeSwatchFace = ({ themeClass, className = '' }) => (
+const ThemeSwatchFace = ({
+  themeClass,
+  className = '',
+}: {
+  themeClass: string;
+  className?: string;
+}) => (
   <span
     className={`${themeClass} relative block overflow-hidden bg-background ${className}`}
   >
@@ -191,7 +492,7 @@ const ThemeSwatchFace = ({ themeClass, className = '' }) => (
   </span>
 );
 
-const ThemeSwatch = ({ swatchClass }) => (
+const ThemeSwatch = ({ swatchClass }: { swatchClass: string | null }) => (
   <span
     aria-hidden="true"
     className="relative flex h-6 w-9 shrink-0 overflow-hidden rounded-md border border-foreground/25 shadow-xs"
@@ -207,7 +508,7 @@ const ThemeSwatch = ({ swatchClass }) => (
   </span>
 );
 
-const BACKDROP_SWATCH_STYLES = {
+const BACKDROP_SWATCH_STYLES: Record<string, CSSProperties> = {
   spotlight: {
     backgroundColor: 'rgb(var(--background))',
     backgroundImage:
@@ -225,7 +526,7 @@ const BACKDROP_SWATCH_STYLES = {
   },
 };
 
-const BackdropSwatch = ({ styleKey }) => (
+const BackdropSwatch = ({ styleKey }: { styleKey: string }) => (
   <span
     aria-hidden="true"
     style={BACKDROP_SWATCH_STYLES[styleKey]}
@@ -233,7 +534,7 @@ const BackdropSwatch = ({ styleKey }) => (
   />
 );
 
-const HomeHeroStyleSwatch = ({ styleKey }) => (
+const HomeHeroStyleSwatch = ({ styleKey }: { styleKey: string }) => (
   <span
     aria-hidden="true"
     className="relative block h-6 w-9 shrink-0 overflow-hidden rounded-md border border-foreground/25 bg-surface shadow-xs"
@@ -282,18 +583,20 @@ const HomeHeroStyleSwatch = ({ styleKey }) => (
 const DeveloperSettingsSection = DEV_TOOLS_COMPILED
   ? lazy(() =>
       import('../../../../dev/DeveloperSettingsSection').then((module) => ({
-        default: module.DeveloperSettingsSection,
+        default: module.DeveloperSettingsSection as ComponentType<{
+          devActions?: DevActions;
+        }>,
       }))
     )
   : null;
 
-const DEVELOPER_SETTINGS_PAGE = {
+const DEVELOPER_SETTINGS_PAGE: SettingsPage = {
   id: 'developer',
   title: 'Developer',
   icon: Wrench,
 };
 
-const SETTINGS_PAGES = [
+const SETTINGS_PAGES: SettingsPage[] = [
   {
     id: 'profile',
     title: 'Profile & Health',
@@ -360,15 +663,20 @@ const defaultPresetKeys = { training: 'default', rest: 'default' };
 //  - Text size: the same glyph drawn progressively larger (px, so it does not move
 //    with the setting it illustrates).
 //  - Density: a stack of rows - more, tighter rows = more compact.
-const FONT_SCALE_ICON_PX = { small: 14, default: 16, large: 18, xlarge: 20 };
-const DENSITY_ICONS = {
+const FONT_SCALE_ICON_PX: Record<string, number> = {
+  small: 14,
+  default: 16,
+  large: 18,
+  xlarge: 20,
+};
+const DENSITY_ICONS: Record<string, LucideIcon> = {
   compact: Rows4,
   default: Rows3,
   comfortable: Rows2,
 };
 //  - Animations: Auto = "follow the device", Full = lively, Reduced = light,
 //    Off = nothing.
-const MOTION_ICONS = {
+const MOTION_ICONS: Record<string, LucideIcon> = {
   system: MonitorSmartphone,
   full: Sparkles,
   reduced: Feather,
@@ -386,7 +694,12 @@ const BUTTON_ACTIVE_BLUE_CLASS =
 const BUTTON_ACTIVE_INDIGO_CLASS =
   'bg-accent-indigo border-accent-indigo text-primary-foreground md:hover:brightness-110';
 
-const clampInteger = (value, min, max, fallback) => {
+const clampInteger = (
+  value: unknown,
+  min: number,
+  max: number,
+  fallback: number
+) => {
   const numericValue = Number(value);
   if (!Number.isFinite(numericValue)) {
     return fallback;
@@ -400,6 +713,8 @@ const resolveSettingsData = ({
   weightEntries,
   bodyFatEntries,
   bodyFatTrackingEnabled,
+}: Omit<SettingsDataProps, 'bodyFatTrackingEnabled'> & {
+  bodyFatTrackingEnabled?: boolean;
 }) => {
   const resolvedBodyFatTrackingEnabled =
     typeof bodyFatTrackingEnabled === 'boolean'
@@ -428,7 +743,9 @@ const resolveSettingsData = ({
     adaptiveThermogenesisSmoothingEnabled:
       userData.adaptiveThermogenesisSmoothingEnabled ?? false,
     adaptiveThermogenesisSmoothingMethod:
-      userData.adaptiveThermogenesisSmoothingMethod === 'sma' ? 'sma' : 'ema',
+      (userData.adaptiveThermogenesisSmoothingMethod === 'sma'
+        ? 'sma'
+        : 'ema') as 'sma' | 'ema',
     adaptiveThermogenesisSmoothingWindowDays: clampInteger(
       userData.adaptiveThermogenesisSmoothingWindowDays,
       3,
@@ -488,7 +805,7 @@ export const SettingsModal = ({
   actions,
   devToolsEnabled,
   devActions = null,
-}) => {
+}: SettingsModalProps) => {
   const showDevTools =
     typeof devToolsEnabled === 'boolean' ? devToolsEnabled : DEV_TOOLS_ENABLED;
   const settingsPages = showDevTools ? SETTINGS_PAGES_WITH_DEV : SETTINGS_PAGES;
@@ -518,7 +835,9 @@ export const SettingsModal = ({
       : Boolean(store.isGoalLockedByActivePhase);
   const resolvedGoalDailyBalanceTarget = resolvedIsGoalLocked
     ? Number.isFinite(Number(resolvedUserDataSource?.phaseGoalCalorieDelta))
-      ? -Math.round(Number(resolvedUserDataSource.phaseGoalCalorieDelta))
+      ? (-Math.round(
+          Number(resolvedUserDataSource.phaseGoalCalorieDelta)
+        ) as DeficitKcal)
       : store.goalDailyBalanceTarget
     : null;
 
@@ -673,7 +992,7 @@ export const SettingsModal = ({
   }, [handleCancel, resolvedActions.navigation]);
 
   const handleOpenPage = useCallback(
-    (page) => resolvedActions.navigation.navigate?.(page),
+    (page: string) => resolvedActions.navigation.navigate?.(page),
     [resolvedActions.navigation]
   );
 
@@ -727,7 +1046,11 @@ export const SettingsModal = ({
   // hub only slides in when returning from a page (never on modal open).
   const currentPage = resolvedActions.navigation.activePage;
   const currentDepth = getSettingsPageDepth(currentPage);
-  const [navTrack, setNavTrack] = useState({
+  const [navTrack, setNavTrack] = useState<{
+    hasNavigated: boolean;
+    lastDepth: number;
+    direction: NavDirection;
+  }>({
     hasNavigated: false,
     lastDepth: currentDepth,
     direction: 'forward',
@@ -850,6 +1173,10 @@ const SettingsHome = ({
   onOpenPage,
   pages = SETTINGS_PAGES,
   animateIn = false,
+}: {
+  onOpenPage: (page: string) => void;
+  pages?: SettingsPage[];
+  animateIn?: boolean;
 }) => (
   <nav
     aria-label="Settings categories"
@@ -941,7 +1268,7 @@ const SettingsPageContent = ({
   stepSync,
   showDevTools = false,
   devActions = null,
-}) => {
+}: SettingsPageContentProps) => {
   const activeSlotPicker = parseHomeSlotPickerPage(page);
   const units = useUnits();
   // Keep one wrapper key across Top tile / Left tile / Right tile tabs inside
@@ -1144,6 +1471,12 @@ const FullscreenModalFrame = ({
   onBack,
   title,
   children,
+}: {
+  isOpen: boolean;
+  isClosing: boolean;
+  onBack: () => void;
+  title: string;
+  children: ReactNode;
 }) => (
   <ModalShell
     isOpen={isOpen}
@@ -1172,11 +1505,19 @@ const FullscreenModalFrame = ({
   </ModalShell>
 );
 
-const SettingLabel = ({ children }) => (
+const SettingLabel = ({ children }: { children: ReactNode }) => (
   <label className="text-foreground/80 text-sm block mb-2">{children}</label>
 );
 
-const PickerButton = ({ onClick, ariaLabel, children }) => (
+const PickerButton = ({
+  onClick,
+  ariaLabel,
+  children,
+}: {
+  onClick: () => void;
+  ariaLabel: string;
+  children: ReactNode;
+}) => (
   <button
     type="button"
     onClick={onClick}
@@ -1188,7 +1529,12 @@ const PickerButton = ({ onClick, ariaLabel, children }) => (
   </button>
 );
 
-const BinarySwitch = ({ checked, onClick, ariaLabel, disabled = false }) => (
+const BinarySwitch = ({
+  checked,
+  onClick,
+  ariaLabel,
+  disabled = false,
+}: BinarySwitchProps) => (
   <button
     type="button"
     role="switch"
@@ -1219,7 +1565,12 @@ const BinarySwitch = ({ checked, onClick, ariaLabel, disabled = false }) => (
   </button>
 );
 
-const SegmentedButton = ({ active, activeClassName, children, ...props }) => {
+const SegmentedButton = ({
+  active,
+  activeClassName,
+  children,
+  ...props
+}: SegmentedButtonProps) => {
   // The selection "pop" must play when the user CHANGES the selection, not on
   // mount (a page opening would otherwise pulse every already-selected button).
   // Tracked during render, not in an effect: remember the last `active` and arm
@@ -1252,6 +1603,12 @@ const InfoHeaderWithToggle = ({
   checked,
   onToggle,
   ariaLabel,
+}: {
+  title: string;
+  onInfoClick?: Opener;
+  checked: boolean;
+  onToggle: () => void;
+  ariaLabel: string;
 }) => (
   <div className="flex items-center justify-between mb-2 gap-3">
     <button
@@ -1274,7 +1631,7 @@ const SettingToggleCard = ({
   ariaLabel,
   disabled = false,
   descriptionClassName = 'text-xs',
-}) => (
+}: SettingToggleCardProps) => (
   <div className="rounded-lg border border-border bg-surface-highlight/40 px-3 py-2.5">
     <div className="flex items-center justify-between gap-3">
       <div className="min-w-0">
@@ -1314,7 +1671,7 @@ const ProfileSection = ({
   onOpenBodyFatManager,
   onOpenBmrInfo,
   units,
-}) => (
+}: ProfileSectionProps) => (
   <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
     <div>
       <SettingLabel>Age</SettingLabel>
@@ -1432,7 +1789,11 @@ const ProfileSection = ({
  * the BLE sensor live under Settings -> Integrations (`IntegrationsSection`);
  * this group keeps only the values that describe the user.
  */
-const HeartRateSettingsSection = ({ userData, onFieldChange, openers }) => {
+const HeartRateSettingsSection = ({
+  userData,
+  onFieldChange,
+  openers,
+}: SettingsSectionProps & { openers?: SettingsOpeners }) => {
   const heartRateProfile = useEnergyMapStore((state) => state.heartRateProfile);
   const trackingEnabled = isHeartRateTrackingEnabled(userData);
   const hasCustomMax = userData.maxHeartRateCustom != null;
@@ -1536,17 +1897,29 @@ const INTEGRATION_ACTION_CLASS =
 const INTEGRATION_PRIMARY_ACTION_CLASS = `${INTEGRATION_ACTION_CLASS} border-primary bg-primary text-primary-foreground md:hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60`;
 const INTEGRATION_SECONDARY_ACTION_CLASS = `${INTEGRATION_ACTION_CLASS} border-border bg-surface-highlight text-foreground md:hover:border-muted/50 disabled:cursor-not-allowed disabled:opacity-60`;
 
-const isHealthStoreReachable = (status) =>
+const isHealthStoreReachable = (status: string) =>
   status !== HealthConnectStatus.UNAVAILABLE &&
   status !== HealthConnectStatus.NOT_INSTALLED;
 
-const latestDate = (...dates) =>
+const latestDate = (...dates: (Date | null | undefined)[]) =>
   dates
-    .filter((date) => date instanceof Date && !Number.isNaN(date.getTime()))
-    .reduce((latest, date) => (!latest || date > latest ? date : latest), null);
+    .filter(
+      (date): date is Date =>
+        date instanceof Date && !Number.isNaN(date.getTime())
+    )
+    .reduce<Date | null>(
+      (latest, date) => (!latest || date > latest ? date : latest),
+      null
+    );
 
 /** One data source inside an integrations card: icon tile, title/status, control. */
-const IntegrationRow = ({ icon: Icon, title, status, tone, children }) => (
+const IntegrationRow = ({
+  icon: Icon,
+  title,
+  status,
+  tone,
+  children,
+}: IntegrationRowProps) => (
   <div className="flex items-center justify-between gap-3 px-3 py-2.5">
     <div className="flex min-w-0 items-center gap-3">
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent-blue/10 ring-1 ring-accent-blue/20">
@@ -1582,7 +1955,15 @@ const IntegrationRow = ({ icon: Icon, title, status, tone, children }) => (
  *   a relaunch.
  * - The copy never claims more than the code does: the app only reads.
  */
-const IntegrationsSection = ({ userData, stepSync, openers }) => {
+const IntegrationsSection = ({
+  userData,
+  stepSync,
+  openers,
+}: {
+  userData: UserData;
+  stepSync?: StepSync | null;
+  openers?: SettingsOpeners;
+}) => {
   const hrSync = useHeartRateSyncState();
   const healthSourceName = getHealthSourceName();
   // Only Android can open the permission screen; iOS users manage access in
@@ -1610,7 +1991,7 @@ const IntegrationsSection = ({ userData, stepSync, openers }) => {
     Boolean(stepSync?.isLoading) || (heartRateTracked && hrSync.isLoading);
   const canSyncNow = (stepsConnected || hrOn) && !isSyncing;
 
-  let stepsStatusText;
+  let stepsStatusText: string;
   if (stepStatus === HealthConnectStatus.CONNECTING) {
     stepsStatusText = 'Connecting…';
   } else if (stepSync?.error) {
@@ -1645,11 +2026,14 @@ const IntegrationsSection = ({ userData, stepSync, openers }) => {
 
   // One status line serves export and import: `busy` names the running action,
   // `message` the last outcome ({ tone: 'ok' | 'error', text }).
-  const [busy, setBusy] = useState(null);
-  const [dataMessage, setDataMessage] = useState(null);
-  const importInputRef = useRef(null);
+  const [busy, setBusy] = useState<'share' | 'export' | 'import' | null>(null);
+  const [dataMessage, setDataMessage] = useState<{
+    tone: 'ok' | 'error';
+    text: string;
+  } | null>(null);
+  const importInputRef = useRef<HTMLInputElement>(null);
 
-  const handleExport = async ({ share = false } = {}) => {
+  const handleExport = async ({ share = false }: { share?: boolean } = {}) => {
     setBusy(share ? 'share' : 'export');
     setDataMessage(null);
     const result = await (share
@@ -1685,7 +2069,7 @@ const IntegrationsSection = ({ userData, stepSync, openers }) => {
     }
   };
 
-  const handleImportFile = async (event) => {
+  const handleImportFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const input = event.target;
     const file = input.files?.[0];
     // Reset first so choosing the same file again still fires `change`.
@@ -1810,7 +2194,10 @@ const IntegrationsSection = ({ userData, stepSync, openers }) => {
                     <button
                       type="button"
                       onClick={() => stepSync?.connect?.()}
-                      disabled={stepStatus === HealthConnectStatus.CONNECTING}
+                      disabled={
+                        (stepStatus as string) ===
+                        HealthConnectStatus.CONNECTING
+                      }
                       className={INTEGRATION_SECONDARY_ACTION_CLASS}
                     >
                       Allow distance &amp; floors
@@ -1954,7 +2341,10 @@ const IntegrationsSection = ({ userData, stepSync, openers }) => {
   );
 };
 
-const AppearanceSection = ({ userData, onFieldChange }) => {
+const AppearanceSection = ({
+  userData,
+  onFieldChange,
+}: SettingsSectionProps) => {
   const backdropStyleKey = normalizeBackdropStyleKey(userData.backdropStyle);
   const homeHeroStyleKey = normalizeHomeHeroStyleKey(userData.homeHeroStyle);
   const fontScaleKey = normalizeFontScaleKey(userData.fontScale);
@@ -2145,6 +2535,10 @@ const EpocSection = ({
   onOpenInfo,
   onOpenWindowPicker,
   onFieldChange,
+}: EpocSettings & {
+  onOpenInfo?: Opener;
+  onOpenWindowPicker?: Opener;
+  onFieldChange?: SettingsFieldChange;
 }) => (
   <div>
     <InfoHeaderWithToggle
@@ -2194,7 +2588,7 @@ const SmartTefSection = ({
   useTargetLiveCard,
   onOpenInfo,
   onFieldChange,
-}) => {
+}: SettingsSectionProps & SmartTefSettings & { onOpenInfo?: Opener }) => {
   const smartTefToggles = [
     {
       key: 'food-modal-tef',
@@ -2247,7 +2641,10 @@ const SmartTefSection = ({
       <SettingsReveal open={userData.smartTefEnabled}>
         <div className="mt-3 space-y-2">
           {smartTefToggles.map((toggle) => (
-            <SettingToggleCard key={toggle.key} {...toggle} />
+            <SettingToggleCard
+              key={toggle.key}
+              {...(toggle as SettingToggleCardProps)}
+            />
           ))}
 
           {useTargetQuickEstimates && (
@@ -2280,6 +2677,9 @@ const AdaptiveThermogenesisSection = ({
   adaptiveThermogenesisSmoothingWindowDays,
   onOpenInfo,
   onFieldChange,
+}: AdaptiveThermogenesisSettings & {
+  onOpenInfo?: Opener;
+  onFieldChange?: SettingsFieldChange;
 }) => {
   const resolvedSmartModeEnabled =
     adaptiveThermogenesisSmartMode && adaptiveThermogenesisSmartModeAvailable;
@@ -2292,7 +2692,7 @@ const AdaptiveThermogenesisSection = ({
   // drag frame re-ran deriveState + the full orchestrator tree at ~60fps.
   // This is the only continuous store-bound control in Settings; every other
   // control still applies immediately through onFieldChange.
-  const [dragWindowDays, setDragWindowDays] = useState(null);
+  const [dragWindowDays, setDragWindowDays] = useState<number | null>(null);
   const resolvedWindowDays =
     dragWindowDays ?? adaptiveThermogenesisSmoothingWindowDays;
   const commitWindowDays = () => {
@@ -2437,9 +2837,11 @@ const AdaptiveThermogenesisSection = ({
                   onPointerUp={commitWindowDays}
                   onKeyUp={commitWindowDays}
                   onBlur={commitWindowDays}
-                  style={{
-                    '--value': `${((resolvedWindowDays - 3) / 11) * 100}%`,
-                  }}
+                  style={
+                    {
+                      '--value': `${((resolvedWindowDays - 3) / 11) * 100}%`,
+                    } as CSSProperties
+                  }
                   className="w-full cursor-pointer transition-all"
                   aria-label="Adaptive thermogenesis smoothing window"
                 />
@@ -2458,6 +2860,10 @@ const CustomTdeeModifierSection = ({
   onOpenInfo,
   onOpenPicker,
   onFieldChange,
+}: CustomTdeeModifierSettings & {
+  onOpenInfo?: Opener;
+  onOpenPicker?: Opener;
+  onFieldChange?: SettingsFieldChange;
 }) => (
   <div>
     <InfoHeaderWithToggle
@@ -2500,7 +2906,7 @@ const CustomTdeeModifierSection = ({
     </SettingsReveal>
   </div>
 );
-const formatMultiplier = (value) => {
+const formatMultiplier = (value: number) => {
   if (!Number.isFinite(value)) {
     return '—';
   }
@@ -2512,7 +2918,12 @@ const formatMultiplier = (value) => {
     : `${rounded.toFixed(1)}%`;
 };
 
-const NEAT_DAY_CARDS = [
+const NEAT_DAY_CARDS: {
+  day: DayType;
+  title: string;
+  icon: LucideIcon;
+  className: string;
+}[] = [
   {
     day: 'training',
     title: 'Training Day',
@@ -2542,7 +2953,7 @@ const NeatDayCard = ({
   todayOverride,
   onClick,
   energy,
-}) => (
+}: NeatDayCardProps) => (
   <button
     onClick={onClick}
     type="button"
@@ -2584,15 +2995,24 @@ const NeatDayCard = ({
   </button>
 );
 
-const ACTIVITY_HERO_ICONS = {
+const ACTIVITY_HERO_ICONS: Record<ActivityHeroKey, LucideIcon> = {
   [ACTIVITY_HERO_KEYS.STEPS]: Footprints,
   [ACTIVITY_HERO_KEYS.WORKOUT]: Dumbbell,
   [ACTIVITY_HERO_KEYS.CARDIO]: Heart,
 };
 
-const ACTIVITY_HERO_KEY_STEPS = { ArrowUp: -1, ArrowDown: 1 };
+const ACTIVITY_HERO_KEY_STEPS: Record<string, number> = {
+  ArrowUp: -1,
+  ArrowDown: 1,
+};
 
-const ActivityHeroOrderRow = ({ heroKey, index, count, onStep, onDragEnd }) => {
+const ActivityHeroOrderRow = ({
+  heroKey,
+  index,
+  count,
+  onStep,
+  onDragEnd,
+}: ActivityHeroOrderRowProps) => {
   const dragControls = useDragControls();
   const [isDragging, setIsDragging] = useState(false);
   const { label, description } = ACTIVITY_HERO_DEFINITIONS[heroKey];
@@ -2644,10 +3064,16 @@ const ActivityHeroOrderRow = ({ heroKey, index, count, onStep, onDragEnd }) => {
   );
 };
 
-const ActivityHeroOrderSection = ({ activityHeroOrder, onFieldChange }) => {
+const ActivityHeroOrderSection = ({
+  activityHeroOrder,
+  onFieldChange,
+}: {
+  activityHeroOrder: ActivityHeroKey[];
+  onFieldChange?: SettingsFieldChange;
+}) => {
   const storedOrder = normalizeActivityHeroOrder(activityHeroOrder);
-  const [draftOrder, setDraftOrder] = useState(null);
-  const draftOrderRef = useRef(null);
+  const [draftOrder, setDraftOrder] = useState<ActivityHeroKey[] | null>(null);
+  const draftOrderRef = useRef<ActivityHeroKey[] | null>(null);
   const [announcement, setAnnouncement] = useState('');
 
   const order = draftOrder ?? storedOrder;
@@ -2656,13 +3082,13 @@ const ActivityHeroOrderSection = ({ activityHeroOrder, onFieldChange }) => {
     DEFAULT_ACTIVITY_HERO_ORDER
   );
 
-  const saveOrder = (next) => {
+  const saveOrder = (next: ActivityHeroKey[]) => {
     if (!isSameActivityHeroOrder(next, storedOrder)) {
       onFieldChange?.('activityHeroOrder', next);
     }
   };
 
-  const handleStep = (key, toIndex) => {
+  const handleStep = (key: ActivityHeroKey, toIndex: number) => {
     const next = moveActivityHero(order, key, toIndex);
     if (next === order) return;
     saveOrder(next);
@@ -2671,7 +3097,7 @@ const ActivityHeroOrderSection = ({ activityHeroOrder, onFieldChange }) => {
     );
   };
 
-  const handleReorder = (next) => {
+  const handleReorder = (next: ActivityHeroKey[]) => {
     draftOrderRef.current = next;
     setDraftOrder(next);
   };
@@ -2762,7 +3188,7 @@ const DailyActivitySection = ({
   onOpenStepGoalPicker,
   onOpenStepLengthPicker,
   onOpenStepRanges,
-}) => {
+}: DailyActivitySectionProps) => {
   const { energy, distance, stepLength } = useUnits();
   const stepGoal = Number(userData.stepGoal);
   const stepRanges = Array.isArray(userData.stepRanges)
@@ -2892,7 +3318,7 @@ const DailyActivitySection = ({
           isLiveStepsTarget
             ? "Unavailable with Today's Steps (Live)."
             : injectTargetStepsEnabled && targetStepInfo.available
-              ? `Uses ${targetStepInfo.steps.toLocaleString()} est. steps (${targetStepInfo.sourceLabel}).`
+              ? `Uses ${targetStepInfo.steps!.toLocaleString()} est. steps (${targetStepInfo.sourceLabel}).`
               : "Injects active target steps into today's TDEE."
         }
         checked={injectTargetStepsEnabled && !isLiveStepsTarget}
@@ -2968,7 +3394,7 @@ const DailyActivitySection = ({
   );
 };
 
-const GOAL_BORDER_CLASS_BY_BG = {
+const GOAL_BORDER_CLASS_BY_BG: Record<string, string> = {
   'bg-accent-purple': 'border-accent-purple',
   'bg-accent-green': 'border-accent-green',
   'bg-accent-blue': 'border-accent-blue',
@@ -2989,7 +3415,7 @@ const FoodNutritionSection = ({
   onOpenCalorieTargetPicker,
   onOpenMacroPicker,
   onClearCachedFoods,
-}) => {
+}: FoodNutritionSectionProps) => {
   const units = useUnits();
   const { energy } = units;
   const resolvedGoalKey =
@@ -3057,7 +3483,8 @@ const FoodNutritionSection = ({
       : energy.value(Math.round(resolvedCalorieTarget))
     : null;
 
-  const toPercent = (ratio) => `${Math.round((Number(ratio) || 0) * 100)}%`;
+  const toPercent = (ratio: number) =>
+    `${Math.round((Number(ratio) || 0) * 100)}%`;
 
   return (
     <div className="space-y-6">

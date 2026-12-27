@@ -36,20 +36,53 @@ import {
   favouriteToIngredientFood,
   isRecipeFood,
 } from '../../../../utils/food/recipe';
+import type { Easing } from 'framer-motion';
+import type { ComponentProps } from 'react';
+import type {
+  FoodItem,
+  MacroValues,
+  RecipeIngredient,
+} from '../../../../types/food.ts';
+import type { Untrusted } from '../../../../types/primitives.ts';
+import type { ModalBaseProps } from '../../../../types/ui.ts';
+import type { RelogFood } from '../../../../utils/food/loggedEntry.ts';
+import type { SegmentedOption } from '../../common/SegmentedToggle';
+
+type SearchMode = ReturnType<typeof useFoodBrowser>['searchMode'];
+type IngredientChoice = Parameters<
+  NonNullable<ComponentProps<typeof FoodPortionModal>['onConfirmIngredient']>
+>[0];
+
+interface RecipeIngredientPickerModalProps extends ModalBaseProps {
+  onPickIngredient?: (choice: {
+    food: FoodItem | null;
+    grams: number;
+    portionLabel: string | null;
+  }) => void;
+  /** The recipe so far, shown in the preview panel. */
+  ingredients?: RecipeIngredient[];
+  ingredientCount?: number;
+  onEditIngredient?: (
+    id: string,
+    amount: { grams: number; portionLabel: string | null }
+  ) => void;
+  onRemoveIngredient?: (id: string) => void;
+  customFoods?: FoodItem[];
+}
 
 const MODAL_CLOSE_DELAY = 180;
 const CACHE_LIMIT = 200; // same cap FoodSearchModal applies on cache-on-select
 const ADDED_TOAST_MS = 2400;
 const COUNT_FLASH_MS = 420;
 const MAX_ANIMATED_ROWS = 16;
-const PANEL_EASE = [0.32, 0.72, 0, 1];
-const EMPTY = [];
+const PANEL_EASE: Easing = [0.32, 0.72, 0, 1];
+const EMPTY: never[] = [];
 const NOOP = () => {};
 
-const isPickable = (food) =>
+const isPickable = (food: Untrusted<FoodItem>) =>
   Boolean(food?.id) && Boolean(food?.per100g) && !isRecipeFood(food);
 
-const ingredientToPortionFood = (ingredient) => ({
+const ingredientToPortionFood = (ingredient: RecipeIngredient) => ({
   id: ingredient.foodId ?? ingredient.id,
   name: ingredient.name,
   brand: ingredient.brand ?? null,
@@ -86,7 +119,7 @@ export const RecipeIngredientPickerModal = ({
   onEditIngredient,
   onRemoveIngredient,
   customFoods = EMPTY,
-}) => {
+}: RecipeIngredientPickerModalProps) => {
   const prefersReducedMotion = useReducedMotionPreference();
   const units = useUnits();
   const resolvedIngredients = Array.isArray(ingredients) ? ingredients : EMPTY;
@@ -105,7 +138,10 @@ export const RecipeIngredientPickerModal = ({
   const portionModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
 
   const favouriteFoods = useMemo(
-    () => (foodFavourites ?? []).map(favouriteToIngredientFood).filter(Boolean),
+    () =>
+      (foodFavourites ?? [])
+        .map(favouriteToIngredientFood)
+        .filter(Boolean) as FoodItem[],
     [foodFavourites]
   );
   const pickableCachedFoods = useMemo(
@@ -134,10 +170,14 @@ export const RecipeIngredientPickerModal = ({
   );
   const [flashTrigger, setFlashTrigger] = useState(0);
   const [isRecipeCountFlashing, setIsRecipeCountFlashing] = useState(false);
-  const [selectedFood, setSelectedFood] = useState(null);
-  const [editingIngredient, setEditingIngredient] = useState(null);
-  const [lastAdded, setLastAdded] = useState(null);
-  const dropdownRef = useRef(null);
+  const [selectedFood, setSelectedFood] = useState<RelogFood | null>(null);
+  const [editingIngredient, setEditingIngredient] =
+    useState<RecipeIngredient | null>(null);
+  const [lastAdded, setLastAdded] = useState<{
+    id: number;
+    text: string;
+  } | null>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   if (prevIngredientCount !== resolvedIngredientCount) {
     setPrevIngredientCount(resolvedIngredientCount);
@@ -162,8 +202,11 @@ export const RecipeIngredientPickerModal = ({
   useEffect(() => {
     if (!isFilterOpen) return undefined;
 
-    const handleClickOutside = (event) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target as Node)
+      ) {
         setIsFilterOpen(false);
       }
     };
@@ -217,12 +260,12 @@ export const RecipeIngredientPickerModal = ({
     [resolvedIngredients]
   );
 
-  const handleSelectMode = (mode) => {
+  const handleSelectMode = (mode: SearchMode) => {
     setIsFilterOpen(false);
     browser.selectMode(mode);
   };
 
-  const handleSelectFood = (food) => {
+  const handleSelectFood = (food: FoodItem) => {
     if (browser.isOnlineMode) {
       // Same cache-on-select the main search does, so a picked online food is
       // available offline next time.
@@ -235,7 +278,9 @@ export const RecipeIngredientPickerModal = ({
     portionModal.open();
   };
 
-  const handleEditIngredient = async (entry) => {
+  const handleEditIngredient = async (
+    entry: RecipeIngredient & Partial<MacroValues>
+  ) => {
     if (!entry?.id) return;
     const ingredient =
       resolvedIngredients.find((item) => item.id === entry.id) ?? entry;
@@ -265,12 +310,16 @@ export const RecipeIngredientPickerModal = ({
     portionModal.open();
   };
 
-  const handleDeleteIngredient = (entry) => {
+  const handleDeleteIngredient = (entry: { id: string }) => {
     if (!entry?.id) return;
     onRemoveIngredient?.(entry.id);
   };
 
-  const handleConfirmIngredient = ({ food, grams, portionLabel }) => {
+  const handleConfirmIngredient = ({
+    food,
+    grams,
+    portionLabel,
+  }: IngredientChoice) => {
     const label = `${formatFoodDisplayName({ name: food?.name, brand: food?.brand })} · ${units.food.format(grams)}`;
     if (editingIngredient) {
       onEditIngredient?.(editingIngredient.id, { grams, portionLabel });
@@ -303,7 +352,7 @@ export const RecipeIngredientPickerModal = ({
   const showMore =
     browser.hasMore && !browser.isOnlineSearching && !browser.showLocalSkeleton;
 
-  const toggleOptions = [
+  const toggleOptions: SegmentedOption<SearchMode>[] = [
     {
       id: 'local',
       label: 'Local',

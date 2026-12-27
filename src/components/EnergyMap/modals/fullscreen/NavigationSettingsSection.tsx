@@ -12,15 +12,44 @@ import {
 } from '../../../../constants/navigation/screens';
 import { SCREEN_ICONS } from '../../common/screenIcons';
 import { GLASS_ACCENT_STYLE, GLASS_PILL_CLASS } from '../../common/glassStyles';
+import type { LucideIcon } from 'lucide-react';
+import type { ScreenKey } from '../../../../constants/navigation/screens.ts';
+import type { UserDataInput } from '../../../../types/userData.ts';
+import type {
+  BinarySwitchComponent,
+  SettingLabelComponent,
+  SettingsFieldChange,
+} from './settingsTypes.ts';
+
+interface PageOrderRowProps {
+  screenKey: ScreenKey;
+  index: number;
+  count: number;
+  onStep: (key: ScreenKey, toIndex: number) => void;
+  onDragEnd: () => void;
+}
+
+interface NavigationSettingsSectionProps {
+  userData?: UserDataInput;
+  onFieldChange?: SettingsFieldChange;
+  BinarySwitch: BinarySwitchComponent;
+  SettingLabel: SettingLabelComponent;
+}
 
 // Preview geometry in px, like the real tab bar it stands for.
 const PREVIEW_BAR_HEIGHT_PX = 64;
 const PREVIEW_SLOT_PX = 50;
 const PREVIEW_CIRCLE_PX = 40;
 
-const KEY_STEPS = { ArrowUp: -1, ArrowDown: 1 };
+const KEY_STEPS: Record<string, number> = { ArrowUp: -1, ArrowDown: 1 };
 
-const IconTile = ({ icon: Icon, muted = false }) => (
+const IconTile = ({
+  icon: Icon,
+  muted = false,
+}: {
+  icon: LucideIcon;
+  muted?: boolean;
+}) => (
   <span
     className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ring-1 ${
       muted
@@ -32,7 +61,13 @@ const IconTile = ({ icon: Icon, muted = false }) => (
   </span>
 );
 
-const RowText = ({ title, description }) => (
+const RowText = ({
+  title,
+  description,
+}: {
+  title: string;
+  description: string;
+}) => (
   <span className="min-w-0 flex-1">
     <span className="block text-sm font-medium leading-tight text-foreground">
       {title}
@@ -42,7 +77,15 @@ const RowText = ({ title, description }) => (
 );
 
 /** A copy of the tab bar whose slots can be tapped in pairs to swap them. */
-const TabBarPreview = ({ order, selectedKey, onPressSlot }) => (
+const TabBarPreview = ({
+  order,
+  selectedKey,
+  onPressSlot,
+}: {
+  order: ScreenKey[];
+  selectedKey: ScreenKey | null;
+  onPressSlot: (key: ScreenKey) => void;
+}) => (
   <div
     role="group"
     aria-label="Tab bar preview"
@@ -98,7 +141,13 @@ const TabBarPreview = ({ order, selectedKey, onPressSlot }) => (
  * One draggable row. Only the handle starts a drag, so swiping on the rest of
  * the row still scrolls the page; arrow keys on the handle move it too.
  */
-const PageOrderRow = ({ screenKey, index, count, onStep, onDragEnd }) => {
+const PageOrderRow = ({
+  screenKey,
+  index,
+  count,
+  onStep,
+  onDragEnd,
+}: PageOrderRowProps) => {
   const dragControls = useDragControls();
   const [isDragging, setIsDragging] = useState(false);
   const { label, description } = SCREEN_DEFINITIONS[screenKey];
@@ -155,30 +204,30 @@ export const NavigationSettingsSection = ({
   onFieldChange,
   BinarySwitch,
   SettingLabel,
-}) => {
+}: NavigationSettingsSectionProps) => {
   const storedOrder = normalizeScreenOrder(userData?.screenOrder);
   const loopEnabled = userData?.screenLoopEnabled !== false;
 
-  const [draftOrder, setDraftOrder] = useState(null);
-  const draftOrderRef = useRef(null);
-  const [selectedKey, setSelectedKey] = useState(null);
+  const [draftOrder, setDraftOrder] = useState<ScreenKey[] | null>(null);
+  const draftOrderRef = useRef<ScreenKey[] | null>(null);
+  const [selectedKey, setSelectedKey] = useState<ScreenKey | null>(null);
   const [announcement, setAnnouncement] = useState('');
 
   const order = draftOrder ?? storedOrder;
   const isDefaultOrder = isSameScreenOrder(order, DEFAULT_SCREEN_ORDER);
 
-  const saveOrder = (next) => {
+  const saveOrder = (next: ScreenKey[]) => {
     if (!isSameScreenOrder(next, storedOrder)) {
       onFieldChange?.('screenOrder', next);
     }
   };
 
-  const announceSlot = (key, next) =>
+  const announceSlot = (key: ScreenKey, next: ScreenKey[]) =>
     setAnnouncement(
       `${SCREEN_DEFINITIONS[key].label} moved to slot ${next.indexOf(key) + 1} of ${next.length}.`
     );
 
-  const handlePressSlot = (key) => {
+  const handlePressSlot = (key: ScreenKey) => {
     if (!selectedKey) {
       setSelectedKey(key);
       return;
@@ -191,14 +240,14 @@ export const NavigationSettingsSection = ({
     }
   };
 
-  const handleStep = (key, toIndex) => {
+  const handleStep = (key: ScreenKey, toIndex: number) => {
     const next = moveScreen(order, key, toIndex);
     if (next === order) return;
     saveOrder(next);
     announceSlot(key, next);
   };
 
-  const handleReorder = (next) => {
+  const handleReorder = (next: ScreenKey[]) => {
     draftOrderRef.current = next;
     setDraftOrder(next);
     setSelectedKey(null);

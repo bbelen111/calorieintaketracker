@@ -5,6 +5,7 @@ import {
   alignScrollContainerToValue,
   createPickerScrollHandler,
 } from '../../../../utils/visuals/scroll';
+import { usePickerAlignment } from '../../../../hooks/usePickerAlignment';
 import {
   AGE_MAX,
   AGE_MIN,
@@ -36,6 +37,7 @@ export const AgePickerModal = ({
   const scrollRef = useRef<HTMLDivElement>(null);
   const timeoutRef = useRef<ScrollTimer | null>(null);
   const hasAlignedRef = useRef(false);
+  const { alignNextFrame, alignNow } = usePickerAlignment();
   const [selectedAge, setSelectedAge] = useState(() => sanitizeAge(value));
 
   const [handleScroll, setHandleScroll] = useState<PickerScrollHandler>(
@@ -53,13 +55,12 @@ export const AgePickerModal = ({
     const behavior = hasAlignedRef.current ? 'smooth' : 'instant';
     hasAlignedRef.current = true;
 
-    const frame = requestAnimationFrame(() => {
+    return alignNextFrame(() => {
       const nextAge = sanitizeAge(value);
       setSelectedAge(nextAge);
       alignScrollContainerToValue(scrollRef.current, nextAge, behavior);
     });
-    return () => cancelAnimationFrame(frame);
-  }, [isOpen, value]);
+  }, [alignNextFrame, isOpen, value]);
 
   const handleAgeChange = useCallback((nextAge: number) => {
     setSelectedAge(sanitizeAge(nextAge));
@@ -78,13 +79,14 @@ export const AgePickerModal = ({
 
   const handleItemClick = useCallback(
     (age: number) => {
+      alignNow();
       const nextAge = sanitizeAge(age, selectedAge);
       setSelectedAge(nextAge);
       if (scrollRef.current) {
         alignScrollContainerToValue(scrollRef.current, nextAge, 'smooth');
       }
     },
-    [selectedAge]
+    [alignNow, selectedAge]
   );
 
   const handleSave = useCallback(() => {

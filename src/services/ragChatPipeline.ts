@@ -2,7 +2,7 @@
  * RAG food-AI chat pipeline (extraction → retrieval → verification →
  * presentation) as a standalone, testable service.
  *
- * Extracted from FoodSearchModal.jsx so the sequence can be unit-tested with
+ * Extracted from FoodSearchModal.tsx so the sequence can be unit-tested with
  * stubbed OpenRouter modules and reused without the modal's DOM/state weight.
  *
  * Design notes:
@@ -83,6 +83,8 @@ interface PipelineModules {
     signal: AbortSignal | null | undefined,
     timeoutMs: number
   ) => Promise<GroundedEstimate>;
+  /** Passed by the chat, not read. */
+  OpenRouterError?: unknown;
 }
 
 type PipelineTelemetry = Partial<

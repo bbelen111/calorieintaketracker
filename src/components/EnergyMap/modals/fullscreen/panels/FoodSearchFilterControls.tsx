@@ -2,6 +2,57 @@ import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { SlidersHorizontal, X } from 'lucide-react';
 import { useUnits } from '../../../../../hooks/useUnits';
+import type { RefObject } from 'react';
+import type { FoodItem } from '../../../../../types/food.ts';
+import type {
+  FoodFilterOption,
+  FoodSortKey,
+  FoodSortOrder,
+} from '../../../../../utils/food/foodListing.ts';
+
+/** Read only when `viewMode` is 'favourites', where they must be passed. */
+interface FavouritesFilterProps {
+  sortedFavourites: unknown[];
+  favouritesSearchQuery: string;
+  resolvedFavourites: unknown[];
+  favouritesDropdownRef: RefObject<HTMLDivElement>;
+  isFavouritesFilterOpen: boolean;
+  setIsFavouritesFilterOpen: (isOpen: boolean) => void;
+  hasActiveFavouritesFilters: boolean;
+  clearFavouritesFilters: () => void;
+  favouritesSortBy: FoodSortKey;
+  setFavouritesSortBy: (sortBy: FoodSortKey) => void;
+  favouritesSortOrder: FoodSortOrder;
+  setFavouritesSortOrder: (sortOrder: FoodSortOrder) => void;
+  getFavouritesSortLabel: () => string;
+}
+
+interface FoodSearchFilterControlsProps extends Partial<FavouritesFilterProps> {
+  viewMode: string;
+  searchMode: string;
+  displayResults: FoodItem[];
+  visibleResultsCount?: number;
+  isSearching: boolean;
+  isLocalSearching: boolean;
+  resolvedCachedFoods: FoodItem[];
+  dropdownRef: RefObject<HTMLDivElement>;
+  isFilterOpen: boolean;
+  setIsFilterOpen: (isOpen: boolean) => void;
+  hasActiveFilters: boolean;
+  clearFilters: () => void;
+  selectedCategory: string | null;
+  setSelectedCategory: (category: string | null) => void;
+  selectedSubcategory: string | null;
+  setSelectedSubcategory: (subcategory: string | null) => void;
+  categoryOptions: Record<string, FoodFilterOption>;
+  availableSubcategories: string[];
+  sortBy: FoodSortKey;
+  setSortBy: (sortBy: FoodSortKey) => void;
+  sortOrder: FoodSortOrder;
+  setSortOrder: (sortOrder: FoodSortOrder) => void;
+  getFilterActiveClass: (color: string) => string;
+  getSortLabel: () => string;
+}
 
 export const FoodSearchFilterControls = ({
   viewMode,
@@ -41,7 +92,7 @@ export const FoodSearchFilterControls = ({
   setSortOrder,
   getFilterActiveClass,
   getSortLabel,
-}) => {
+}: FoodSearchFilterControlsProps) => {
   const { energy } = useUnits();
 
   if (viewMode === 'chat') {
@@ -53,12 +104,12 @@ export const FoodSearchFilterControls = ({
       <p className="text-muted text-sm">
         {viewMode === 'favourites' ? (
           <>
-            {sortedFavourites.length}{' '}
-            {sortedFavourites.length === 1 ? 'favourite' : 'favourites'}
+            {sortedFavourites!.length}{' '}
+            {sortedFavourites!.length === 1 ? 'favourite' : 'favourites'}
             {favouritesSearchQuery &&
-              resolvedFavourites.length !== sortedFavourites.length && (
+              resolvedFavourites!.length !== sortedFavourites!.length && (
                 <span className="ml-1 text-xs text-muted">
-                  (of {resolvedFavourites.filter(Boolean).length})
+                  (of {resolvedFavourites!.filter(Boolean).length})
                 </span>
               )}
           </>
@@ -90,7 +141,7 @@ export const FoodSearchFilterControls = ({
       {viewMode === 'favourites' && (
         <div className="relative" ref={favouritesDropdownRef}>
           <button
-            onClick={() => setIsFavouritesFilterOpen(!isFavouritesFilterOpen)}
+            onClick={() => setIsFavouritesFilterOpen!(!isFavouritesFilterOpen)}
             className={`text-sm font-medium flex items-center gap-1 transition-colors ${
               hasActiveFavouritesFilters
                 ? 'text-accent-blue md:hover:text-accent-blue/80'
@@ -137,7 +188,9 @@ export const FoodSearchFilterControls = ({
                       ].map((option) => (
                         <button
                           key={option.value}
-                          onClick={() => setFavouritesSortBy(option.value)}
+                          onClick={() =>
+                            setFavouritesSortBy!(option.value as FoodSortKey)
+                          }
                           className={`w-full px-3 py-2 rounded-lg text-left text-sm font-medium transition-all ${
                             favouritesSortBy === option.value
                               ? 'bg-accent-emerald text-primary-foreground'
@@ -156,7 +209,7 @@ export const FoodSearchFilterControls = ({
                     </label>
                     <div className="grid grid-cols-2 gap-2">
                       <button
-                        onClick={() => setFavouritesSortOrder('asc')}
+                        onClick={() => setFavouritesSortOrder!('asc')}
                         className={`px-3 py-2 rounded-lg text-sm font-medium transition-all ${
                           favouritesSortOrder === 'asc'
                             ? 'bg-accent-emerald text-primary-foreground'
@@ -166,7 +219,7 @@ export const FoodSearchFilterControls = ({
                         ↑ Ascending
                       </button>
                       <button
-                        onClick={() => setFavouritesSortOrder('desc')}
+                        onClick={() => setFavouritesSortOrder!('desc')}
                         className={`px-3 py-2 rounded-lg text-sm font-medium transition-all ${
                           favouritesSortOrder === 'desc'
                             ? 'bg-accent-emerald text-primary-foreground'
@@ -183,7 +236,7 @@ export const FoodSearchFilterControls = ({
                       <p className="text-muted text-xs mb-2">Active Sorting:</p>
                       <div className="flex flex-wrap gap-1.5">
                         <span className="px-2 py-1 bg-surface-highlight text-foreground rounded-sm text-xs">
-                          {getFavouritesSortLabel()}
+                          {getFavouritesSortLabel!()}
                         </span>
                       </div>
                     </div>
@@ -322,7 +375,7 @@ export const FoodSearchFilterControls = ({
                       ].map((option) => (
                         <button
                           key={option.value}
-                          onClick={() => setSortBy(option.value)}
+                          onClick={() => setSortBy(option.value as FoodSortKey)}
                           className={`w-full px-3 py-2 rounded-lg text-left text-sm font-medium transition-all ${
                             sortBy === option.value
                               ? 'bg-accent-emerald text-primary-foreground'

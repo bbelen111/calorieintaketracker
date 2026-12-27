@@ -11,6 +11,7 @@ import {
   alignScrollContainerToValue,
   createPickerScrollHandler,
 } from '../../../../utils/visuals/scroll';
+import { usePickerAlignment } from '../../../../hooks/usePickerAlignment';
 import { useUnits } from '../../../../hooks/useUnits';
 import type {
   PickerScrollHandler,
@@ -59,6 +60,7 @@ export const CaloriesPerHourPickerModal = ({
   const scrollRef = useRef<HTMLDivElement>(null);
   const timeoutRef = useRef<ScrollTimer | null>(null);
   const hasAlignedRef = useRef(false);
+  const { alignNextFrame, alignNow } = usePickerAlignment();
   const { energy } = useUnits();
   const wheel = useMemo(() => buildWheel(energy), [energy]);
   const selectionRef = useRef(wheel.fromKcal(DEFAULT_KCAL_PER_HOUR));
@@ -103,7 +105,7 @@ export const CaloriesPerHourPickerModal = ({
     const initialValue = wheel.fromKcal(value ?? DEFAULT_KCAL_PER_HOUR);
     selectionRef.current = initialValue;
 
-    const frame = requestAnimationFrame(() => {
+    return alignNextFrame(() => {
       setSelectedCalories(initialValue);
       if (scrollRef.current) {
         alignScrollContainerToValue(
@@ -113,9 +115,7 @@ export const CaloriesPerHourPickerModal = ({
         );
       }
     });
-
-    return () => cancelAnimationFrame(frame);
-  }, [isOpen, value, wheel]);
+  }, [alignNextFrame, isOpen, value, wheel]);
 
   const handleCaloriesChange = useCallback(
     (nextValue: number) => {
@@ -183,7 +183,10 @@ export const CaloriesPerHourPickerModal = ({
                 <div
                   key={caloriesPerHour}
                   data-value={caloriesPerHour}
-                  onClick={() => applySelection(caloriesPerHour, 'smooth')}
+                  onClick={() => {
+                    alignNow();
+                    applySelection(caloriesPerHour, 'smooth');
+                  }}
                   className={`h-16 flex items-center justify-center text-2xl font-bold snap-center cursor-pointer transition-all ${
                     selectedCalories === caloriesPerHour
                       ? 'text-foreground scale-110'

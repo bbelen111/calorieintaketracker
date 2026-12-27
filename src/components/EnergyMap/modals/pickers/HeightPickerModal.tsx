@@ -15,6 +15,7 @@ import {
   alignScrollContainerToValue,
   createPickerScrollHandler,
 } from '../../../../utils/visuals/scroll';
+import { usePickerAlignment } from '../../../../hooks/usePickerAlignment';
 import {
   HEIGHT_MAX,
   HEIGHT_MIN,
@@ -46,6 +47,7 @@ const CentimetreHeightPickerModal = ({
   const scrollRef = useRef<HTMLDivElement>(null);
   const timeoutRef = useRef<ScrollTimer | null>(null);
   const hasAlignedRef = useRef(false);
+  const { alignNextFrame, alignNow } = usePickerAlignment();
   const [selectedHeight, setSelectedHeight] = useState(() =>
     sanitizeHeight(value)
   );
@@ -68,13 +70,12 @@ const CentimetreHeightPickerModal = ({
     }
     const behavior = hasAlignedRef.current ? 'smooth' : 'instant';
     hasAlignedRef.current = true;
-    const frame = requestAnimationFrame(() => {
+    return alignNextFrame(() => {
       const nextHeight = sanitizeHeight(value, selectedHeight);
       setSelectedHeight(nextHeight);
       alignScrollContainerToValue(scrollRef.current, nextHeight, behavior);
     });
-    return () => cancelAnimationFrame(frame);
-  }, [isOpen, value]);
+  }, [alignNextFrame, isOpen, value]);
 
   const handleHeightChange = useCallback((nextHeight: number) => {
     setSelectedHeight(sanitizeHeight(nextHeight));
@@ -93,13 +94,14 @@ const CentimetreHeightPickerModal = ({
 
   const handleItemClick = useCallback(
     (height: number) => {
+      alignNow();
       const clamped = sanitizeHeight(height, selectedHeight);
       setSelectedHeight(clamped);
       if (scrollRef.current) {
         alignScrollContainerToValue(scrollRef.current, clamped, 'smooth');
       }
     },
-    [selectedHeight]
+    [alignNow, selectedHeight]
   );
 
   const handleSave = useCallback(() => {

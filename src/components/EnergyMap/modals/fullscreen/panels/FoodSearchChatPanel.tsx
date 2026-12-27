@@ -27,6 +27,73 @@ import {
   GLASS_ACCENT_STYLE,
   GLASS_SURFACE_CLASS,
 } from '../../../common/glassStyles';
+import type { ClipboardEvent, KeyboardEvent, RefObject } from 'react';
+import type { LucideIcon } from 'lucide-react';
+import type {
+  AiFoodEntry,
+  FoodLookupContext,
+} from '../../../../../types/ai.ts';
+import type {
+  ActiveChatRequest,
+  AiEntryActions,
+  ChatAttachment,
+  ChatAttachmentError,
+  ChatMessage,
+  EntryKeyFlags,
+} from './chatTypes.ts';
+
+interface QuickStartItem {
+  icon: LucideIcon;
+  label: string;
+  prompt?: string;
+  opensCamera?: boolean;
+}
+
+interface FoodSearchChatPanelProps extends AiEntryActions {
+  isOnline: boolean;
+  chatMessages: ChatMessage[];
+  chatAttachments: ChatAttachment[];
+  chatError: string | null;
+  chatAttachmentErrors: ChatAttachmentError[];
+  removeAttachmentError?: (errorId: string) => void;
+  isSendingChat: boolean;
+  chatStatusNowMs: number;
+  activeChatRequest: ActiveChatRequest | null;
+  chatScrollRef: RefObject<HTMLDivElement>;
+  fileInputRef: RefObject<HTMLInputElement>;
+  cameraInputRef: RefObject<HTMLInputElement>;
+  chatTextareaRef: RefObject<HTMLTextAreaElement>;
+  chatPlaceholder: string;
+  chatInput: string;
+  setChatInput: (text: string) => void;
+  answerClarification: (message: ChatMessage) => void;
+  expandedAiEntryKeys: EntryKeyFlags;
+  aiEntryLookupByKey: FoodLookupContext;
+  loggedAiEntryKeys: EntryKeyFlags;
+  favouritedAiEntryKeys: EntryKeyFlags;
+  handleLogAllAiEntries: (
+    messageId: string,
+    entries: AiFoodEntry[],
+    closeModal?: boolean
+  ) => void;
+  copyChatText: (text: string) => void;
+  handleEditUserMessage: (message: ChatMessage) => void;
+  handleReuseUserAttachments: (message: ChatMessage) => void;
+  retryUserMessage: (
+    message: ChatMessage,
+    options?: { asDraft?: boolean }
+  ) => void;
+  regenerateAssistantReply: (message: ChatMessage) => void;
+  removeAttachment: (attachmentId: string) => void;
+  stopChatRequest: () => void;
+  handleChatInputKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
+  handleChatInputPaste: (event: ClipboardEvent<HTMLTextAreaElement>) => void;
+  sendChat: () => void;
+  handleAddAttachmentFiles: (files: FileList | File[] | null) => void;
+  isCameraOpen: boolean;
+  onCameraOpenChange: (isOpen: boolean) => void;
+  maxImageCount: number;
+}
 
 const CHAT_STAGE_LABELS = {
   extraction: 'Analyzing meal input',
@@ -71,7 +138,13 @@ const CHAT_STAGE_MESSAGE_VARIANTS = {
 const MESSAGE_CYCLE_MS = 2600;
 
 // Shimmering skeleton primitives used while a reply is still being generated.
-const SkeletonLine = ({ width = '100%', className = '' }) => (
+const SkeletonLine = ({
+  width = '100%',
+  className = '',
+}: {
+  width?: string;
+  className?: string;
+}) => (
   <div
     className={`h-3 rounded-full bg-surface-highlight animate-pulse ${className}`}
     style={{ width }}
@@ -93,7 +166,7 @@ const SkeletonEntryCard = () => (
 
 // Quick-start tiles for the empty state. Text tiles prefill sample prompts;
 // the image tile opens the inline camera directly.
-const QUICK_START_ITEMS = [
+const QUICK_START_ITEMS: QuickStartItem[] = [
   {
     icon: Search,
     label: 'Parse a food text',
@@ -157,15 +230,15 @@ export const FoodSearchChatPanel = ({
   isCameraOpen,
   onCameraOpenChange,
   maxImageCount,
-}) => {
-  const [expandedTraceKeys, setExpandedTraceKeys] = useState({});
-  const [expandedTechnicalTraceKeys, setExpandedTechnicalTraceKeys] = useState(
-    {}
-  );
-  const [previewAttachment, setPreviewAttachment] = useState(null);
+}: FoodSearchChatPanelProps) => {
+  const [expandedTraceKeys, setExpandedTraceKeys] = useState<EntryKeyFlags>({});
+  const [expandedTechnicalTraceKeys, setExpandedTechnicalTraceKeys] =
+    useState<EntryKeyFlags>({});
+  const [previewAttachment, setPreviewAttachment] =
+    useState<ChatAttachment | null>(null);
 
   const reduceMotion = useReducedMotionPreference();
-  const cameraButtonRef = useRef(null);
+  const cameraButtonRef = useRef<HTMLButtonElement>(null);
   // Each opening mounts a fresh viewfinder, even while the last one is still
   // collapsing.
   const [cameraSession, setCameraSession] = useState(0);
@@ -192,7 +265,7 @@ export const FoodSearchChatPanel = ({
   );
 
   const openAttachmentPreview = useCallback(
-    (attachment) => {
+    (attachment: ChatAttachment | null | undefined) => {
       if (!attachment?.previewUrl) return;
       closeCamera();
       setPreviewAttachment(attachment);
@@ -233,7 +306,7 @@ export const FoodSearchChatPanel = ({
     openCamera();
   };
 
-  const handleCameraCapture = (photo) => {
+  const handleCameraCapture = (photo: File) => {
     handleAddAttachmentFiles([photo]);
     dismissCamera();
   };
@@ -256,14 +329,14 @@ export const FoodSearchChatPanel = ({
     statusVariants[statusVariantIndex] || fallbackStatusMessage;
   const activeStatusMessageKey = `${currentStage}-${statusVariantIndex}`;
 
-  const toggleTraceExpansion = (entryKey) => {
+  const toggleTraceExpansion = (entryKey: string) => {
     setExpandedTraceKeys((previous) => ({
       ...previous,
       [entryKey]: !previous[entryKey],
     }));
   };
 
-  const toggleTechnicalTraceExpansion = (entryKey) => {
+  const toggleTechnicalTraceExpansion = (entryKey: string) => {
     setExpandedTechnicalTraceKeys((previous) => ({
       ...previous,
       [entryKey]: !previous[entryKey],
@@ -274,11 +347,11 @@ export const FoodSearchChatPanel = ({
   // blur), so the list pads itself by the footer's live height and the inline
   // camera viewfinder bounds itself to the remaining chat area. Written
   // straight to the element to avoid a re-render per resize.
-  const messageAreaRef = useRef(null);
-  const footerRef = useRef(null);
-  const composerRowRef = useRef(null);
-  const attachmentsTrayRef = useRef(null);
-  const footerBannersRef = useRef(null);
+  const messageAreaRef = useRef<HTMLDivElement>(null);
+  const footerRef = useRef<HTMLDivElement>(null);
+  const composerRowRef = useRef<HTMLDivElement>(null);
+  const attachmentsTrayRef = useRef<HTMLDivElement>(null);
+  const footerBannersRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
     const area = messageAreaRef.current;
@@ -386,7 +459,7 @@ export const FoodSearchChatPanel = ({
                           return;
                         }
                         closeCamera();
-                        setChatInput(prompt);
+                        setChatInput(prompt!);
                       }}
                       className="flex flex-col items-start gap-2.5 px-3.5 py-3.5 bg-surface-highlight border border-border/70 rounded-2xl text-left transition-all pressable-inline focus-ring md:hover:border-accent-blue/40 md:hover:bg-accent-blue/5 md:hover:-translate-y-0.5 disabled:opacity-40 disabled:cursor-not-allowed"
                     >
@@ -695,7 +768,7 @@ export const FoodSearchChatPanel = ({
                                               onClick={() =>
                                                 handleLogAllAiEntries(
                                                   message.id,
-                                                  message.foodParser.entries,
+                                                  message.foodParser!.entries,
                                                   false
                                                 )
                                               }
@@ -715,7 +788,7 @@ export const FoodSearchChatPanel = ({
                                               onClick={() =>
                                                 handleLogAllAiEntries(
                                                   message.id,
-                                                  message.foodParser.entries,
+                                                  message.foodParser!.entries,
                                                   true
                                                 )
                                               }

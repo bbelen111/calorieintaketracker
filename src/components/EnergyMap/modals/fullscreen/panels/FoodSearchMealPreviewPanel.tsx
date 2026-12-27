@@ -5,14 +5,42 @@ import { useReducedMotionPreference } from '../../../../../hooks/useMotionMode';
 import { formatOne } from '../../../../../utils/formatting/format';
 import { useUnits } from '../../../../../hooks/useUnits';
 import { formatFoodDisplayName } from '../../../../../utils/food/foodPresentation';
+import type { LucideIcon } from 'lucide-react';
+import type { MacroValues } from '../../../../../types/food.ts';
+import type { EntityId } from '../../../../../types/primitives.ts';
 
-const shortenName = (name, maxLength = 36) => {
+/** A logged food, or an ingredient of the recipe being built. */
+interface PreviewEntry extends Partial<MacroValues> {
+  id?: EntityId;
+  name?: string;
+  brand?: string | null;
+  grams?: number | null;
+}
+
+interface FoodSearchMealPreviewPanelProps<Entry extends PreviewEntry> {
+  isOpen: boolean;
+  onClose: () => void;
+  mealLabel?: string;
+  mealEntries: Entry[];
+  onEditMealEntry?: (entry: Entry) => void;
+  onDeleteMealEntry?: (entry: Entry) => void;
+  title?: string;
+  emptyText?: string;
+  itemSingular?: string;
+  itemPlural?: string;
+  closeAriaLabel?: string;
+  editAriaLabel?: string;
+  deleteAriaLabel?: string;
+  icon?: LucideIcon;
+}
+
+const shortenName = (name: string | undefined, maxLength = 36) => {
   if (typeof name !== 'string') return name ?? '';
   if (name.length <= maxLength) return name;
   return `${name.slice(0, maxLength - 1)}…`;
 };
 
-export const FoodSearchMealPreviewPanel = ({
+export const FoodSearchMealPreviewPanel = <Entry extends PreviewEntry>({
   isOpen,
   onClose,
   mealLabel,
@@ -27,7 +55,7 @@ export const FoodSearchMealPreviewPanel = ({
   editAriaLabel = 'Edit meal entry',
   deleteAriaLabel = 'Delete meal entry',
   icon: Icon = Utensils,
-}) => {
+}: FoodSearchMealPreviewPanelProps<Entry>) => {
   const prefersReducedMotion = useReducedMotionPreference();
   const { food: foodUnit, energy } = useUnits();
 

@@ -25,6 +25,7 @@ import {
   alignScrollContainerToValue,
   createPickerScrollHandler,
 } from '../../../../utils/visuals/scroll';
+import { usePickerAlignment } from '../../../../hooks/usePickerAlignment';
 import { scaleMacrosFromPer100g } from '../../../../utils/food/portionNormalization';
 import { useUnits } from '../../../../hooks/useUnits';
 import { createFoodUnit } from '../../../../utils/units/unitFormatter';
@@ -178,6 +179,7 @@ export const FoodPortionModal = ({
   const decimalTimeoutRef = useRef<ScrollTimer | null>(null);
   const idCounterRef = useRef(0);
   const hasAlignedRef = useRef(false);
+  const { alignNextFrame, alignNow } = usePickerAlignment();
   const selectionRef = useRef(gramsToParts(initialGramsValue, preferredUnitId));
   // The modal's top item card (the element that flies) and a flag that skips the
   // return flight when the whole search modal is closing too (Log & exit).
@@ -311,13 +313,12 @@ export const FoodPortionModal = ({
 
     const parts = gramsToParts(initialGramsValue, preferredUnitId);
 
-    const frame = requestAnimationFrame(() => {
+    return alignNextFrame(() => {
       setSelectedUnit(preferredUnitId);
       applySelection(parts.whole, parts.decimal, behavior, preferredUnitId);
     });
-
-    return () => cancelAnimationFrame(frame);
   }, [
+    alignNextFrame,
     applySelection,
     initialGramsValue,
     isOpen,
@@ -674,14 +675,15 @@ export const FoodPortionModal = ({
                   <div
                     key={value}
                     data-value={value}
-                    onClick={() =>
+                    onClick={() => {
+                      alignNow();
                       applySelection(
                         value,
                         selectionRef.current.decimal,
                         'smooth',
                         selectedUnit
-                      )
-                    }
+                      );
+                    }}
                     className={`h-16 flex items-center justify-center text-2xl font-bold snap-center transition-all text-center cursor-pointer ${
                       selectedWhole === value
                         ? 'text-foreground scale-110'
@@ -722,6 +724,7 @@ export const FoodPortionModal = ({
                       data-value={decimal}
                       onClick={() => {
                         if (isDisabled) return;
+                        alignNow();
                         applySelection(
                           selectionRef.current.whole,
                           decimal,

@@ -17,6 +17,7 @@ import {
   alignScrollContainerToValue,
   createPickerScrollHandler,
 } from '../../../../utils/visuals/scroll';
+import { usePickerAlignment } from '../../../../hooks/usePickerAlignment';
 import type {
   PickerScrollHandler,
   ScrollTimer,
@@ -55,6 +56,7 @@ export const CustomTdeeModifierPickerModal = ({
   const scrollRef = useRef<HTMLDivElement>(null);
   const timeoutRef = useRef<ScrollTimer | null>(null);
   const hasAlignedRef = useRef(false);
+  const { alignNextFrame, alignNow } = usePickerAlignment();
 
   const normalizedValue = useMemo(() => {
     const numeric = Number(value);
@@ -108,7 +110,7 @@ export const CustomTdeeModifierPickerModal = ({
     const behavior = hasAlignedRef.current ? 'smooth' : 'instant';
     hasAlignedRef.current = true;
 
-    const frame = requestAnimationFrame(() => {
+    return alignNextFrame(() => {
       setSelectedValue(normalizedValue);
       if (scrollRef.current) {
         alignScrollContainerToValue(
@@ -118,12 +120,11 @@ export const CustomTdeeModifierPickerModal = ({
         );
       }
     });
-
-    return () => cancelAnimationFrame(frame);
-  }, [isOpen, normalizedValue]);
+  }, [alignNextFrame, isOpen, normalizedValue]);
 
   const handleItemClick = useCallback(
     (option: number) => {
+      alignNow();
       const clamped = clampValue(option, min, max);
       setSelectedValue(clamped);
       if (scrollRef.current) {
@@ -134,7 +135,7 @@ export const CustomTdeeModifierPickerModal = ({
         );
       }
     },
-    [min, max]
+    [alignNow, min, max]
   );
 
   const handleSave = useCallback(() => {

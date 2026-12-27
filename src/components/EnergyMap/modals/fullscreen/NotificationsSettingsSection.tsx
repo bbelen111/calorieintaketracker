@@ -17,8 +17,55 @@ import {
 import { isAndroid, isIOS } from '../../../../utils/platform';
 import { isHeartRateTrackingEnabled } from '../../../../constants/health/heartRate';
 import { SettingsReveal } from './SettingsReveal';
+import type { ReactNode } from 'react';
+import type { NotificationState } from '../../../../services/notifications.ts';
+import type {
+  NotificationSettings,
+  UserDataInput,
+} from '../../../../types/userData.ts';
+import type {
+  BinarySwitchProps,
+  SettingsFieldChange,
+  TimePickerRequest,
+} from './settingsTypes.ts';
 
-const formatTime12h = (timeStr) => {
+type Rules = NotificationSettings['rules'];
+type MealKey = keyof Rules['meals'];
+
+type SettingsUpdater = (previous: NotificationSettings) => NotificationSettings;
+
+interface TimeChipButtonProps {
+  label?: string;
+  time: string;
+  onClick: () => void;
+  ariaLabel: string;
+}
+
+interface RuleCardProps {
+  title: string;
+  description?: string;
+  detail?: string | null;
+  checked: boolean;
+  onToggle: () => void;
+  ariaLabel: string;
+  children?: ReactNode;
+}
+
+interface SmallChipToggleProps {
+  active: boolean;
+  onClick: () => void;
+  children: ReactNode;
+  ariaLabel?: string;
+  compact?: boolean;
+}
+
+interface NotificationsSettingsSectionProps {
+  userData?: UserDataInput;
+  onFieldChange?: SettingsFieldChange;
+  onOpenTimePicker?: (request: TimePickerRequest) => void;
+}
+
+const formatTime12h = (timeStr: string) => {
   const match = String(timeStr ?? '').match(/^(\d{1,2}):(\d{2})$/);
   if (!match) return timeStr || '—';
   let hours = Number(match[1]);
@@ -28,7 +75,12 @@ const formatTime12h = (timeStr) => {
   return `${hours}:${minutes} ${suffix}`;
 };
 
-const SwitchControl = ({ checked, onClick, ariaLabel, disabled = false }) => (
+const SwitchControl = ({
+  checked,
+  onClick,
+  ariaLabel,
+  disabled = false,
+}: BinarySwitchProps) => (
   <button
     type="button"
     role="switch"
@@ -57,7 +109,12 @@ const SwitchControl = ({ checked, onClick, ariaLabel, disabled = false }) => (
   </button>
 );
 
-const TimeChipButton = ({ label, time, onClick, ariaLabel }) => (
+const TimeChipButton = ({
+  label,
+  time,
+  onClick,
+  ariaLabel,
+}: TimeChipButtonProps) => (
   <button
     type="button"
     onClick={onClick}
@@ -78,7 +135,7 @@ const RuleCard = ({
   onToggle,
   ariaLabel,
   children,
-}) => (
+}: RuleCardProps) => (
   <div className="rounded-lg border border-border bg-surface-highlight/40 px-3 py-2.5">
     <div className="flex items-center justify-between gap-3">
       <div className="min-w-0">
@@ -112,7 +169,7 @@ const SmallChipToggle = ({
   children,
   ariaLabel,
   compact = false,
-}) => (
+}: SmallChipToggleProps) => (
   <button
     type="button"
     onClick={onClick}
@@ -130,11 +187,14 @@ const SmallChipToggle = ({
   </button>
 );
 
-const GroupHeading = ({ children }) => (
+const GroupHeading = ({ children }: { children: ReactNode }) => (
   <p className="text-foreground/80 text-sm font-medium mb-2">{children}</p>
 );
 
-const describePushStatus = (notifState, enabled) => {
+const describePushStatus = (
+  notifState: NotificationState,
+  enabled: boolean
+) => {
   if (!enabled) {
     return 'Off — this device is not registered for remote announcements.';
   }
@@ -162,15 +222,15 @@ export const NotificationsSettingsSection = ({
   userData,
   onFieldChange,
   onOpenTimePicker,
-}) => {
+}: NotificationsSettingsSectionProps) => {
   const notifState = useNotificationState();
   const settings = normalizeNotificationSettings(userData?.notifications);
   const { inApp, quietHours, rules, remotePush } = settings;
-  const [testFeedback, setTestFeedback] = useState(null);
+  const [testFeedback, setTestFeedback] = useState<string | null>(null);
   const [isSendingTest, setIsSendingTest] = useState(false);
 
   const updateNotifications = useCallback(
-    (updater) => {
+    (updater: SettingsUpdater) => {
       const current = normalizeNotificationSettings(userData?.notifications);
       const next = updater(current);
       onFieldChange?.('notifications', next);
@@ -179,7 +239,7 @@ export const NotificationsSettingsSection = ({
   );
 
   const updateRule = useCallback(
-    (ruleKey, patch) => {
+    <Key extends keyof Rules>(ruleKey: Key, patch: Partial<Rules[Key]>) => {
       updateNotifications((prev) => ({
         ...prev,
         rules: {
@@ -195,7 +255,7 @@ export const NotificationsSettingsSection = ({
   );
 
   const updateMealRule = useCallback(
-    (mealKey, patch) => {
+    (mealKey: MealKey, patch: Partial<Rules['meals'][MealKey]>) => {
       updateNotifications((prev) => ({
         ...prev,
         rules: {
@@ -287,7 +347,11 @@ export const NotificationsSettingsSection = ({
   }, []);
 
   const pickTime = useCallback(
-    (title, currentValue, onSave) => {
+    (
+      title: string,
+      currentValue: string,
+      onSave: TimePickerRequest['onSave']
+    ) => {
       onOpenTimePicker?.({
         title,
         value: currentValue,
@@ -654,11 +718,13 @@ export const NotificationsSettingsSection = ({
                 Only fires if that meal slot is still empty today
               </p>
               <div className="mt-3 space-y-2">
-                {[
-                  { key: 'breakfast', label: 'Breakfast' },
-                  { key: 'lunch', label: 'Lunch' },
-                  { key: 'dinner', label: 'Dinner' },
-                ].map(({ key, label }) => {
+                {(
+                  [
+                    { key: 'breakfast', label: 'Breakfast' },
+                    { key: 'lunch', label: 'Lunch' },
+                    { key: 'dinner', label: 'Dinner' },
+                  ] as { key: MealKey; label: string }[]
+                ).map(({ key, label }) => {
                   const mealRule = rules.meals[key];
                   return (
                     <div

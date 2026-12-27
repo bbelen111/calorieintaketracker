@@ -5,6 +5,41 @@ import { formatOne } from '../../../../../utils/formatting/format';
 import { useUnits } from '../../../../../hooks/useUnits';
 import { formatFoodDisplayName } from '../../../../../utils/food/foodPresentation';
 import { rememberPortionOrigin } from '../../../../../utils/visuals/portionTransition';
+import type { CSSProperties, MouseEvent, PointerEvent } from 'react';
+import type { FoodItem, OnlineFood } from '../../../../../types/food.ts';
+
+interface SkeletonResultRowsProps {
+  count?: number;
+  searchMode?: string;
+  keyPrefix?: string;
+  startIndex?: number;
+  className?: string;
+}
+
+interface FoodSearchResultsPanelProps {
+  searchMode: string;
+  activeSearchSource: string;
+  fallbackUsed: boolean;
+  searchError: string | null;
+  localSearchError: string | null;
+  isLocalSearching: boolean;
+  isSearching: boolean;
+  isRefreshing?: boolean;
+  displayResults: OnlineFood[];
+  searchQuery: string;
+  loadingFoodId: string | null;
+  handleOnlineFoodSelect: (food: OnlineFood) => void;
+  resolvedPinnedFoods: string[];
+  longPressingId: string | null;
+  handleFoodClick: (food: FoodItem) => void;
+  handlePressStart: (foodId: string, event: PointerEvent<HTMLElement>) => void;
+  handlePressEnd: (shouldResetSkip?: boolean) => void;
+  performOnlineSearch: (query: string) => void;
+  prefersReducedMotion: boolean;
+  onEditRecipe?: (food: FoodItem) => void;
+  /** Passed by both callers, not read. */
+  animatedFoodIds?: unknown;
+}
 
 const SKELETON_ROW_COUNT = 8;
 const SKELETON_STAGGER_MS = 45;
@@ -27,11 +62,17 @@ const SKELETON_ROW_VARIANTS = [
 ];
 const SKELETON_MACRO_COLUMNS = [0, 1, 2, 3];
 
-const SkeletonResultRow = ({ index = 0, isOnline = false }) => {
+const SkeletonResultRow = ({
+  index = 0,
+  isOnline = false,
+}: {
+  index?: number;
+  isOnline?: boolean;
+}) => {
   const variant = SKELETON_ROW_VARIANTS[index % SKELETON_ROW_VARIANTS.length];
   const shimmerStyle = {
     '--skeleton-delay': `${(index % SKELETON_ROW_VARIANTS.length) * SKELETON_STAGGER_MS}ms`,
-  };
+  } as CSSProperties;
 
   return (
     <div
@@ -90,7 +131,7 @@ export const SkeletonResultRows = ({
   keyPrefix = 'skeleton',
   startIndex = 0,
   className = 'space-y-2',
-}) => {
+}: SkeletonResultRowsProps) => {
   const isOnline = searchMode === 'online';
   return (
     <div className={className} aria-hidden="true">
@@ -107,12 +148,12 @@ export const SkeletonResultRows = ({
 // Result cards skip layout/paint while off-screen: a first page is ~120 cards and
 // only ~8 are ever visible. `auto` in the intrinsic size remembers each card's
 // real height once rendered.
-const RESULT_CARD_STYLE = {
+const RESULT_CARD_STYLE: CSSProperties = {
   contentVisibility: 'auto',
   containIntrinsicSize: 'auto 68px',
 };
 
-const resolveOnlineSourceBadge = (source) => {
+const resolveOnlineSourceBadge = (source: unknown) => {
   const normalizedSource = String(source || '')
     .toLowerCase()
     .trim();
@@ -148,7 +189,7 @@ const resolveOnlineSourceBadge = (source) => {
   };
 };
 
-const resolveOnlineTypeBadge = (type) => {
+const resolveOnlineTypeBadge = (type: unknown) => {
   const normalizedType = String(type || '')
     .toLowerCase()
     .trim();
@@ -172,10 +213,16 @@ const resolveOnlineTypeBadge = (type) => {
 
 // The inside of a local result card (shared by the plain card and the recipe
 // row, so the two can never drift apart).
-const ResultCardContent = ({ food, isPinned }) => {
+const ResultCardContent = ({
+  food,
+  isPinned,
+}: {
+  food: FoodItem;
+  isPinned: boolean;
+}) => {
   const { food: foodUnit, energy } = useUnits();
   // Stored per 100 g; shown per 100 g or per ounce.
-  const basis = (value) => formatOne(foodUnit.perBasis(value));
+  const basis = (value: number) => formatOne(foodUnit.perBasis(value));
 
   return (
     <>
@@ -251,7 +298,7 @@ export const FoodSearchResultsPanel = ({
   performOnlineSearch,
   prefersReducedMotion,
   onEditRecipe,
-}) => {
+}: FoodSearchResultsPanelProps) => {
   const { food: foodUnit, energy } = useUnits();
   const isInitialLoading =
     (searchMode === 'local' && isLocalSearching) ||
@@ -383,7 +430,7 @@ export const FoodSearchResultsPanel = ({
                   ? food.previewMacros?.servingInfo || 'per serving'
                   : foodUnit.basisLabel;
                 // A serving preview is shown as it is; per-100g data follows the unit.
-                const shown = (value) =>
+                const shown = (value: number) =>
                   hasPreviewMacros ? value : foodUnit.perBasis(value);
                 return (
                   <button
@@ -496,15 +543,17 @@ export const FoodSearchResultsPanel = ({
                     ? RESULT_CARD_STYLE
                     : undefined;
                 const pressProps = {
-                  onClick: (event) => {
+                  onClick: (event: MouseEvent<HTMLElement>) => {
                     rememberPortionOrigin(event.currentTarget);
                     handleFoodClick(food);
                   },
-                  onPointerDown: (event) => handlePressStart(food.id, event),
+                  onPointerDown: (event: PointerEvent<HTMLElement>) =>
+                    handlePressStart(food.id, event),
                   onPointerUp: () => handlePressEnd(false),
                   onPointerLeave: () => handlePressEnd(true),
                   onPointerCancel: () => handlePressEnd(true),
-                  onContextMenu: (event) => event.preventDefault(),
+                  onContextMenu: (event: MouseEvent<HTMLElement>) =>
+                    event.preventDefault(),
                 };
                 const cardClassName = `relative bg-surface-highlight border rounded-xl p-3 text-left transition-colors ${
                   isLongPressing

@@ -7,10 +7,33 @@ import {
   normalizeUnitPreferences,
 } from '../../../../constants/units/units';
 import { createUnitFormatter } from '../../../../utils/units/unitFormatter';
+import type {
+  UnitPreferences,
+  UnitQuantity,
+  UserDataInput,
+} from '../../../../types/userData.ts';
+import type { UnitFormatter } from '../../../../utils/units/unitFormatter.ts';
+import type {
+  SegmentedButtonComponent,
+  SettingLabelComponent,
+  SettingsFieldChange,
+} from './settingsTypes.ts';
+
+interface UnitsSettingsSectionProps {
+  userData?: UserDataInput;
+  onFieldChange?: SettingsFieldChange;
+  SegmentedButton: SegmentedButtonComponent;
+  SettingLabel: SettingLabelComponent;
+  activeClassName: string;
+}
 
 // Sample values (canonical kg / cm / km / g / kcal) shown under each row, so
 // the choice is previewed the way the app will write it.
-const ROWS = [
+const ROWS: {
+  quantity: UnitQuantity;
+  label: string;
+  example: (units: UnitFormatter) => string;
+}[] = [
   {
     quantity: 'bodyWeight',
     label: 'Body weight',
@@ -38,7 +61,10 @@ const ROWS = [
   },
 ];
 
-const COLUMN_CLASS = { 2: 'grid-cols-2', 3: 'grid-cols-3' };
+const COLUMN_CLASS: Record<number, string> = {
+  2: 'grid-cols-2',
+  3: 'grid-cols-3',
+};
 
 /**
  * Settings -> Units. Presets set body weight, height, distance and food weight
@@ -54,12 +80,13 @@ export const UnitsSettingsSection = ({
   SegmentedButton,
   SettingLabel,
   activeClassName,
-}) => {
+}: UnitsSettingsSectionProps) => {
   const preferences = normalizeUnitPreferences(userData?.unitPreferences);
   const units = createUnitFormatter(preferences);
   const activePreset = matchUnitPreset(preferences);
 
-  const change = (next) => onFieldChange?.('unitPreferences', next);
+  const change = (next: UnitPreferences) =>
+    onFieldChange?.('unitPreferences', next);
 
   return (
     <div className="space-y-6">

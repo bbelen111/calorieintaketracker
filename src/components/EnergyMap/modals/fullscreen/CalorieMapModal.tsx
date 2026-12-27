@@ -30,12 +30,44 @@ import {
   clampCustomTdeeModifierPercent,
   formatCustomTdeeModifierPercent,
 } from '../../../../utils/calculations/customTdeeModifier';
+import type { Easing, MotionProps } from 'framer-motion';
+import type { BreakdownRequest } from '../../../../hooks/useCalorieTargetAndBreakdown.ts';
+import type { DayType } from '../../../../types/primitives.ts';
+import type { AdaptiveThermogenesisMode } from '../../../../types/snapshots.ts';
+import type { EnergyMapActions } from '../../../../types/store.ts';
+import type { ModalBaseProps } from '../../../../types/ui.ts';
+import type { CalorieBreakdown } from '../../../../utils/calculations/calculations.ts';
 
-const RANGE_EASE = [0.32, 0.72, 0, 1];
+type GoalAppearance = (typeof baseGoals)['maintenance'];
+type RangeDetails = ReturnType<EnergyMapActions['calculateTargetForGoal']>;
+type RangeBreakdown = Pick<CalorieBreakdown, 'total'> &
+  Partial<CalorieBreakdown>;
+
+interface CalorieMapModalProps extends ModalBaseProps {
+  stepRanges?: string[];
+  selectedGoal: string;
+  selectedDay: DayType;
+  goals?: typeof baseGoals;
+  /** The range used as today's calorie target, if one is. */
+  activeStepRange?: string | null;
+  liveStepData?: { stepCount: number } | null;
+  quickEstimateTefContext?: BreakdownRequest['tefContext'];
+  adaptiveThermogenesisMode?: AdaptiveThermogenesisMode;
+  onOpenCalorieTargetModal?: () => void;
+  onManageStepRanges?: () => void;
+  onOpenBreakdown?: (
+    requestOrSteps: BreakdownRequest | BreakdownRequest['steps']
+  ) => void;
+  rangeDetailsBySteps?: Record<string, RangeDetails>;
+  isSelectedRange?: (range: string) => boolean;
+  stepGoal?: number;
+}
+
+const RANGE_EASE: Easing = [0.32, 0.72, 0, 1];
 
 // Module-scope static map (hoisted out of the component body so render does not
 // rebuild the literal per render).
-const GOAL_TEXT_CLASSES = {
+const GOAL_TEXT_CLASSES: Record<string, string> = {
   aggressive_bulk: 'text-accent-purple',
   bulking: 'text-accent-green',
   maintenance: 'text-accent-blue/80',
@@ -43,7 +75,7 @@ const GOAL_TEXT_CLASSES = {
   aggressive_cut: 'text-accent-orange',
 };
 
-const GOAL_TILE_CLASSES = {
+const GOAL_TILE_CLASSES: Record<string, string> = {
   aggressive_bulk: 'bg-accent-purple/15',
   bulking: 'bg-accent-green/15',
   maintenance: 'bg-accent-blue/15',
@@ -71,7 +103,7 @@ export const CalorieMapModal = memo(function CalorieMapModal({
   rangeDetailsBySteps,
   isSelectedRange,
   stepGoal,
-}) {
+}: CalorieMapModalProps) {
   const units = useUnits();
   const reduceMotion = useReducedMotionPreference();
   const store = useEnergyMapStore(
@@ -97,9 +129,11 @@ export const CalorieMapModal = memo(function CalorieMapModal({
     [stepRanges, store.stepRanges]
   );
   const resolvedStepGoal = stepGoal ?? store.stepGoal;
-  const resolvedGoals = goals ?? baseGoals;
+  const resolvedGoals: Record<string, GoalAppearance | undefined> =
+    goals ?? baseGoals;
   const resolvedGoalMeta =
-    resolvedGoals[selectedGoal] ?? baseGoals[selectedGoal];
+    resolvedGoals[selectedGoal] ??
+    (baseGoals as Record<string, GoalAppearance>)[selectedGoal];
   const GoalIcon = resolvedGoalMeta?.icon ?? Flame;
   const goalTextClass =
     GOAL_TEXT_CLASSES[selectedGoal] ?? 'text-accent-blue/80';
@@ -156,7 +190,7 @@ export const CalorieMapModal = memo(function CalorieMapModal({
     if (rangeDetailsBySteps) {
       return rangeDetailsBySteps;
     }
-    const map = {};
+    const map: Record<string, RangeDetails> = {};
     resolvedStepRanges.forEach((range) => {
       map[range] = calculateTargetForGoal(range, isTrainingDay, selectedGoal, {
         stepMetrics: null,
@@ -178,14 +212,17 @@ export const CalorieMapModal = memo(function CalorieMapModal({
   ]);
 
   const stepMetaByRange = useMemo(() => {
-    const map = {};
+    const map: Record<string, ReturnType<typeof getStepDetails>> = {};
     resolvedStepRanges.forEach((range) => {
       map[range] = getStepDetails(range, userProfile);
     });
     return map;
   }, [resolvedStepRanges, userProfile]);
 
-  const referenceStepTarget = useMemo(() => {
+  const referenceStepTarget = useMemo((): {
+    value: string | number;
+    suffix?: string;
+  } => {
     if (liveStepData?.stepCount != null) {
       return { value: liveStepData.stepCount, suffix: 'live steps' };
     }
@@ -221,7 +258,10 @@ export const CalorieMapModal = memo(function CalorieMapModal({
       )
     : 0;
 
-  const rowItemMotion = reduceMotion
+  const rowItemMotion: Pick<
+    MotionProps,
+    'initial' | 'animate' | 'exit' | 'transition'
+  > = reduceMotion
     ? {
         initial: false,
         animate: { opacity: 1, y: 0 },
@@ -380,7 +420,9 @@ export const CalorieMapModal = memo(function CalorieMapModal({
             (() => {
               const steps = resolvedStepRanges[0];
               const rangeDetails = resolvedRangeDetailsBySteps?.[steps];
-              const breakdown = rangeDetails?.breakdown ?? { total: 0 };
+              const breakdown: RangeBreakdown = rangeDetails?.breakdown ?? {
+                total: 0,
+              };
               const targetCalories = rangeDetails?.targetCalories ?? 0;
               const difference = rangeDetails?.difference ?? 0;
               const isActive = isSelectedRange?.(steps);
@@ -487,7 +529,9 @@ export const CalorieMapModal = memo(function CalorieMapModal({
               <AnimatePresence initial={false}>
                 {resolvedStepRanges.map((steps) => {
                   const rangeDetails = resolvedRangeDetailsBySteps?.[steps];
-                  const breakdown = rangeDetails?.breakdown ?? { total: 0 };
+                  const breakdown: RangeBreakdown = rangeDetails?.breakdown ?? {
+                    total: 0,
+                  };
                   const targetCalories = rangeDetails?.targetCalories ?? 0;
                   const difference = rangeDetails?.difference ?? 0;
                   const isActive = isSelectedRange?.(steps);
@@ -592,7 +636,9 @@ export const CalorieMapModal = memo(function CalorieMapModal({
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               {resolvedStepRanges.map((steps) => {
                 const rangeDetails = resolvedRangeDetailsBySteps?.[steps];
-                const breakdown = rangeDetails?.breakdown ?? { total: 0 };
+                const breakdown: RangeBreakdown = rangeDetails?.breakdown ?? {
+                  total: 0,
+                };
                 const targetCalories = rangeDetails?.targetCalories ?? 0;
                 const difference = rangeDetails?.difference ?? 0;
                 const isActive = isSelectedRange?.(steps);

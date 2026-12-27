@@ -35,7 +35,7 @@ export const SCREEN_DEFINITIONS = Object.freeze({
   },
 });
 
-export const DEFAULT_SCREEN_ORDER: readonly string[] = Object.freeze([
+export const DEFAULT_SCREEN_ORDER: readonly ScreenKey[] = Object.freeze([
   SCREEN_KEYS.LOGBOOK,
   SCREEN_KEYS.TRACKER,
   SCREEN_KEYS.HOME,
@@ -43,18 +43,19 @@ export const DEFAULT_SCREEN_ORDER: readonly string[] = Object.freeze([
   SCREEN_KEYS.INSIGHTS,
 ]);
 
-const LEGACY_SCREEN_KEY_MAP: Readonly<Record<string, string>> = Object.freeze({
-  'calorie-map': SCREEN_KEYS.ACTIVITY,
-});
+const LEGACY_SCREEN_KEY_MAP: Readonly<Record<string, ScreenKey>> =
+  Object.freeze({
+    'calorie-map': SCREEN_KEYS.ACTIVITY,
+  });
 
 /**
  * Settle any stored value into a full order: legacy keys are migrated in-place,
  * unknown keys and repeats are dropped, and screens the value lacks are
  * appended in their default order.
  */
-export const normalizeScreenOrder = (value: unknown): string[] => {
+export const normalizeScreenOrder = (value: unknown): ScreenKey[] => {
   const stored = Array.isArray(value)
-    ? (value as string[])
+    ? (value as ScreenKey[])
         .map((key) => LEGACY_SCREEN_KEY_MAP[key] ?? key)
         .filter((key) => DEFAULT_SCREEN_ORDER.includes(key))
     : [];
@@ -70,10 +71,10 @@ export const isSameScreenOrder = (first: unknown, second: unknown): boolean =>
 
 /** Exchange the slots of two screens. Unknown keys leave the order alone. */
 export const swapScreens = (
-  order: string[],
-  firstKey: string,
-  secondKey: string
-): string[] => {
+  order: ScreenKey[],
+  firstKey: ScreenKey,
+  secondKey: ScreenKey
+): ScreenKey[] => {
   const first = order.indexOf(firstKey);
   const second = order.indexOf(secondKey);
   if (first < 0 || second < 0 || first === second) {
@@ -88,10 +89,10 @@ export const swapScreens = (
 
 /** Move one screen to another slot, shifting the ones in between. */
 export const moveScreen = (
-  order: string[],
-  key: string,
+  order: ScreenKey[],
+  key: ScreenKey,
   toIndex: number
-): string[] => {
+): ScreenKey[] => {
   const from = order.indexOf(key);
   const to = Math.max(0, Math.min(Math.round(toIndex), order.length - 1));
   if (from < 0 || !Number.isFinite(to) || from === to) {

@@ -55,8 +55,55 @@ import {
 import { sortBodyFatEntries } from '../../../../utils/measurements/bodyFat';
 import { formatWeeklyRate } from '../../../../utils/visuals/trackerHelpers';
 import { useUnits } from '../../../../hooks/useUnits';
+import type { MouseEvent, ReactNode } from 'react';
+import type { DailySnapshot } from '../../../../types/snapshots.ts';
+import type { ModalBaseProps } from '../../../../types/ui.ts';
+import type { UnitFormatter } from '../../../../utils/units/unitFormatter.ts';
+import type { TimeoutHandle } from './trackerTypes.ts';
 
-const WINDOW_LABELS = {
+type EnergyUnits = UnitFormatter['energy'];
+type BalanceKind = ReturnType<typeof getDailyBalanceKind>;
+
+interface BalanceDay {
+  date: string;
+  tdee: number;
+  intake: number;
+  /** Display sign: intake minus TDEE, so positive = surplus. */
+  balance: number;
+  customTdeeModifierPercent: number;
+}
+
+interface BalanceSlot {
+  date: string;
+  day: BalanceDay | null;
+  isPadding: boolean;
+}
+
+interface BalanceBar extends Omit<BalanceDay, 'tdee' | 'intake'> {
+  x: number;
+  y: number;
+  height: number;
+  hasData: boolean;
+  isPadding: boolean;
+  kind: BalanceKind;
+  tdee: number | null;
+  intake: number | null;
+}
+
+interface RollingEnergyBalanceModalProps extends ModalBaseProps {
+  onOpenInfo: () => void;
+  /** A pinned range, set when arriving from another analysis view. */
+  analysisContext?: {
+    origin: string;
+    rangeStart: string;
+    rangeEnd: string;
+  } | null;
+  onDismissAnalysisContext?: () => void;
+  onOpenThermogenesis?: () => void;
+  onOpenWeightTracker?: () => void;
+}
+
+const WINDOW_LABELS: Record<number, string> = {
   3: '3D',
   7: '7D',
   14: '14D',
@@ -64,20 +111,23 @@ const WINDOW_LABELS = {
 };
 
 // Fixed bar sizing per window (mirrors StepTracker's per-mode bar dims).
-const BAR_WIDTH_BY_WINDOW = {
+const BAR_WIDTH_BY_WINDOW: Record<number, number> = {
   3: 40,
   7: 24,
   14: 14,
   28: 8,
 };
-const BAR_RADIUS_BY_WINDOW = {
+const BAR_RADIUS_BY_WINDOW: Record<number, number> = {
   3: 10,
   7: 6,
   14: 4,
   28: 2,
 };
 
-const KIND_META = {
+const KIND_META: Record<
+  BalanceKind,
+  { label: string; textClass: string; fill: string }
+> = {
   deficit: {
     label: 'Deficit',
     textClass: 'text-accent-red',
@@ -120,33 +170,39 @@ const SMART_ANALYSIS_MAX_SPAN_DAYS = 28;
  * bar growth + transformOrigin branches swapped. goalDailyBalanceTarget and the
  * expected/variance comparison keep using positive=deficit internally.
  */
-const formatSignedKcal = (value, energy) => {
+const formatSignedKcal = (value: unknown, energy: EnergyUnits) => {
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) return '\u2014';
   return energy.format(numeric, { signed: true });
 };
 
-const formatKcal = (value, energy) => {
+const formatKcal = (value: unknown, energy: EnergyUnits) => {
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) return '\u2014';
   return energy.format(numeric);
 };
 
-const formatAverage = (value, energy) => {
+const formatAverage = (
+  value: number | null | undefined,
+  energy: EnergyUnits
+) => {
   if (value == null || !Number.isFinite(Number(value))) return '\u2014';
-  const numeric = energy.toNumber(value);
+  const numeric = energy.toNumber(value)!;
   const sign = numeric > 0 ? '+' : '';
   return `${sign}${numeric.toFixed(1)} ${energy.unit}/day`;
 };
 
-const formatEstimateWeight = (kg, bodyWeight) => {
+const formatEstimateWeight = (
+  kg: number | null | undefined,
+  bodyWeight: UnitFormatter['bodyWeight']
+) => {
   if (kg == null || !Number.isFinite(Number(kg))) return '\u2014';
   const numeric = Number(kg);
   const sign = numeric > 0 ? '+' : numeric < 0 ? '-' : '+';
   return `${sign}${bodyWeight.formatAmount(numeric, { digits: 2 })}`;
 };
 
-const formatEstimatePercent = (value) => {
+const formatEstimatePercent = (value: number | null | undefined) => {
   if (value == null || !Number.isFinite(Number(value))) return '\u2014';
   const numeric = Number(value);
   const sign = numeric > 0 ? '+' : numeric < 0 ? '-' : '+';
@@ -154,7 +210,7 @@ const formatEstimatePercent = (value) => {
 };
 
 // Compact signed value for axis labels (units implied by the modal context).
-const formatAxisKcal = (value, energy) => {
+const formatAxisKcal = (value: unknown, energy: EnergyUnits) => {
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) return '\u2014';
   return energy.value(numeric, { signed: true });
@@ -166,13 +222,13 @@ const RANGE_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
 });
 
-const formatTimelineLabel = (dateStr) => {
+const formatTimelineLabel = (dateStr: string | null | undefined) => {
   if (!dateStr || dateStr.length < 10) return '';
   return `${Number(dateStr.slice(5, 7))}/${Number(dateStr.slice(8, 10))}`;
 };
 
 // Compact range label for the pinned Smart-signal chip ("Jul 26 – Aug 22").
-const formatRangeLabel = (startKey, endKey) => {
+const formatRangeLabel = (startKey: string, endKey: string) => {
   const start = new Date(`${startKey}T00:00:00Z`);
   const end = new Date(`${endKey}T00:00:00Z`);
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
@@ -183,17 +239,17 @@ const formatRangeLabel = (startKey, endKey) => {
   return startLabel === endLabel ? startLabel : `${startLabel} – ${endLabel}`;
 };
 
-const toDateKey = (d) => formatDateKeyUtc(d);
+const toDateKey = (d: Date) => formatDateKeyUtc(d)!;
 
-const isFirstDayOfYear = (dateStr) => dateStr.slice(5) === '01-01';
+const isFirstDayOfYear = (dateStr: string) => dateStr.slice(5) === '01-01';
 
-const addDays = (dateStr, delta) => {
+const addDays = (dateStr: string, delta: number) => {
   const d = new Date(dateStr + 'T12:00:00Z');
   d.setUTCDate(d.getUTCDate() + delta);
   return toDateKey(d);
 };
 
-const getBalanceForSnapshot = (snap) => {
+const getBalanceForSnapshot = (snap: DailySnapshot) => {
   const tdee = Number(snap?.tdee);
   const intake = Number(snap?.intake);
   if (!Number.isFinite(tdee) || !hasLoggedFood(snap)) return null;
@@ -210,16 +266,24 @@ const getBalanceForSnapshot = (snap) => {
 
 // Build a continuous calendar timeline over all tracked days ending at today.
 // Missing / padding slots appear as empty bars, mirroring WeightTracker.
-const buildCalendarTimeline = (dayMap, todayKey, windowDays) => {
+const buildCalendarTimeline = (
+  dayMap: Map<string, BalanceDay>,
+  todayKey: string,
+  windowDays: number
+) => {
   const keys = [...dayMap.keys()].sort();
   if (!keys.length) return [];
   const firstDateKey = keys[0];
   const firstDate = new Date(firstDateKey + 'T00:00:00Z');
   const lastDate = new Date(todayKey + 'T00:00:00Z');
   if (lastDate < firstDate) return [];
-  const calendarDays = Math.round((lastDate - firstDate) / 86400000) + 1;
+  const calendarDays =
+    Math.round(
+      ((lastDate as unknown as number) - (firstDate as unknown as number)) /
+        86400000
+    ) + 1;
   const padding = Math.max(windowDays - calendarDays, 0);
-  const slots = [];
+  const slots: BalanceSlot[] = [];
   for (let i = padding; i > 0; i--) {
     slots.push({
       date: addDays(firstDateKey, -i),
@@ -262,7 +326,15 @@ const Legend = () => (
   </div>
 );
 
-const Stat = ({ label, children, caption }) => (
+const Stat = ({
+  label,
+  children,
+  caption,
+}: {
+  label: string;
+  children: ReactNode;
+  caption?: ReactNode;
+}) => (
   <div>
     <p className="text-muted text-xs uppercase tracking-wide mb-1">{label}</p>
     {children}
@@ -282,7 +354,7 @@ export const RollingEnergyBalanceModal = ({
   onDismissAnalysisContext,
   onOpenThermogenesis,
   onOpenWeightTracker,
-}) => {
+}: RollingEnergyBalanceModalProps) => {
   const [windowDays, setWindowDays] = useState(
     DEFAULT_ROLLING_BALANCE_WINDOW_DAYS
   );
@@ -300,9 +372,9 @@ export const RollingEnergyBalanceModal = ({
   );
 
   // --- Selection + carousel state ---
-  const [selectedDate, setSelectedDate] = useState(null);
-  const [lastSelectedDate, setLastSelectedDate] = useState(null);
-  const [selectionSource, setSelectionSource] = useState(null);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [lastSelectedDate, setLastSelectedDate] = useState<string | null>(null);
+  const [selectionSource, setSelectionSource] = useState<string | null>(null);
   const [settledPageIndex, setSettledPageIndex] = useState(-1);
   const [graphAnimationPhase, setGraphAnimationPhase] = useState('idle');
   const [prevSnapshots, setPrevSnapshots] = useState(store.dailySnapshots);
@@ -338,7 +410,7 @@ export const RollingEnergyBalanceModal = ({
   }
   const panelDate = selectedDate ?? lastSelectedDate;
 
-  const carouselRef = useRef(null);
+  const carouselRef = useRef<HTMLDivElement | null>(null);
   const {
     ref: measureCarouselRef,
     width: graphViewportWidth,
@@ -346,14 +418,14 @@ export const RollingEnergyBalanceModal = ({
     mountCount: carouselMountCount,
   } = useElementSize();
   const setCarouselRef = useCallback(
-    (node) => {
+    (node: HTMLDivElement | null) => {
       carouselRef.current = node;
       measureCarouselRef(node);
     },
     [measureCarouselRef]
   );
-  const headerSettleTimeoutRef = useRef(null);
-  const graphAnimationTimeoutRef = useRef(null);
+  const headerSettleTimeoutRef = useRef<TimeoutHandle | null>(null);
+  const graphAnimationTimeoutRef = useRef<TimeoutHandle | null>(null);
   const programmaticScrollRef = useRef(false);
 
   const prefersReducedMotion = useReducedMotionPreference();
@@ -366,7 +438,7 @@ export const RollingEnergyBalanceModal = ({
   }, []);
 
   const triggerGraphAnimation = useCallback(
-    (phase) => {
+    (phase: string) => {
       if (prefersReducedMotion) {
         setGraphAnimationPhase('idle');
         return;
@@ -383,7 +455,7 @@ export const RollingEnergyBalanceModal = ({
 
   // --- Derived data ---
   const dayMap = useMemo(() => {
-    const map = new Map();
+    const map = new Map<string, BalanceDay>();
     const snapshots = store.dailySnapshots ?? {};
     Object.entries(snapshots).forEach(([date, snap]) => {
       const parsed = getBalanceForSnapshot(snap);
@@ -423,7 +495,8 @@ export const RollingEnergyBalanceModal = ({
     if (!start || !end || start > end) return null;
     const spanDays =
       Math.round(
-        (new Date(`${end}T00:00:00Z`) - new Date(`${start}T00:00:00Z`)) /
+        ((new Date(`${end}T00:00:00Z`) as unknown as number) -
+          (new Date(`${start}T00:00:00Z`) as unknown as number)) /
           86400000
       ) + 1;
     if (spanDays < 1 || spanDays > SMART_ANALYSIS_MAX_SPAN_DAYS) return null;
@@ -627,7 +700,7 @@ export const RollingEnergyBalanceModal = ({
     : null;
 
   // Bars (StepTracker-style rendering).
-  const bars = useMemo(() => {
+  const bars = useMemo((): BalanceBar[] => {
     return timelineSlots.map((slot, index) => {
       const x = PAD + index * STEP;
       if (!slot.day) {
@@ -674,7 +747,7 @@ export const RollingEnergyBalanceModal = ({
   // it bubbles to the graph container's dismiss handler: tapping a gap in the
   // plot closes the card, it never dead-ends.
   const handleDateClick = useCallback(
-    (date, event) => {
+    (date: string, event?: MouseEvent) => {
       if (!date) return;
       const bar = bars.find((b) => b.date === date);
       if (!bar?.hasData) return;
@@ -722,7 +795,7 @@ export const RollingEnergyBalanceModal = ({
   );
 
   const handleWindowChange = useCallback(
-    (next) => {
+    (next: number) => {
       // While the pinned Smart-range view is active, any window-pill tap first
       // exits back to the ordinary ledger window.
       if (analysisActive) {
@@ -793,11 +866,11 @@ export const RollingEnergyBalanceModal = ({
   const isCardOpen = Boolean(selectedBar?.hasData);
 
   // --- Render a single bar (StepTracker-style) ---
-  const renderBar = (bar) => {
+  const renderBar = (bar: BalanceBar) => {
     const isSelected = bar.date === selectedDate;
     const inAnalysisRange =
       !analysisActive ||
-      (bar.date >= analysisRange.start && bar.date <= analysisRange.end);
+      (bar.date >= analysisRange!.start && bar.date <= analysisRange!.end);
     const barW = BAR_WIDTH_BY_WINDOW[windowDays] ?? 24;
     const barR = BAR_RADIUS_BY_WINDOW[windowDays] ?? 6;
     const barColor = KIND_META[bar.kind].fill;
@@ -868,7 +941,7 @@ export const RollingEnergyBalanceModal = ({
   // rebuild the timeline DOM strip.
   const timelineTrack = useMemo(() => {
     const labelStep = windowDays > 21 ? 4 : windowDays > 10 ? 2 : 1;
-    const firstRenderedDateByYear = new Map();
+    const firstRenderedDateByYear = new Map<string, string>();
     timelineSlots.forEach((slot, index) => {
       if (index % labelStep !== 0) return;
       const yearKey = slot.date.slice(0, 4);
@@ -1061,14 +1134,14 @@ export const RollingEnergyBalanceModal = ({
                   <p className="text-muted text-[11px] mt-1">
                     Avg{' '}
                     <span className="text-foreground font-semibold">
-                      {formatAverage(-data.averageDailyBalance, units.energy)}
+                      {formatAverage(-data.averageDailyBalance!, units.energy)}
                     </span>
                   </p>
                 </Stat>
                 <Stat label="Estimated Change">
                   <p className="text-foreground text-3xl font-bold">
                     {formatEstimateWeight(
-                      -data.estimatedWeightChangeKg,
+                      -data.estimatedWeightChangeKg!,
                       units.bodyWeight
                     )}
                   </p>
@@ -1083,12 +1156,12 @@ export const RollingEnergyBalanceModal = ({
                 <Stat label="Expected">
                   <p className="text-foreground text-lg font-semibold">
                     {hasExpected
-                      ? formatSignedKcal(-data.expectedBalance, units.energy)
+                      ? formatSignedKcal(-data.expectedBalance!, units.energy)
                       : '\u2014'}
                   </p>
                   <p className="text-muted text-[11px] mt-1">
                     {hasExpected
-                      ? `Variance: ${formatSignedKcal(-data.balanceVariance, units.energy)}`
+                      ? `Variance: ${formatSignedKcal(-data.balanceVariance!, units.energy)}`
                       : 'no goal target set'}
                   </p>
                 </Stat>

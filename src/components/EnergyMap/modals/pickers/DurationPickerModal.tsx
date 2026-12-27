@@ -11,6 +11,7 @@ import {
   alignScrollContainerToElement,
   createPickerScrollHandler,
 } from '../../../../utils/visuals/scroll';
+import { usePickerAlignment } from '../../../../hooks/usePickerAlignment';
 import {
   normalizeDurationHours,
   roundDurationHours,
@@ -185,6 +186,7 @@ export const DurationPickerModal = ({
   const hoursTimeoutRef = useRef<ScrollTimer | null>(null);
   const minutesTimeoutRef = useRef<ScrollTimer | null>(null);
   const hasAlignedRef = useRef(false);
+  const { alignNextFrame, alignNow } = usePickerAlignment();
   const selectionRef = useRef({ hours: 0, minutes: 0 });
 
   const [selectedHours, setSelectedHours] = useState(0);
@@ -252,7 +254,7 @@ export const DurationPickerModal = ({
         ? convertToPartsFromHours(initialDuration, maxHours, minuteStep)
         : convertToPartsFromMinutes(minutesProp, maxHours, minuteStep);
 
-    const frame = requestAnimationFrame(() => {
+    return alignNextFrame(() => {
       selectionRef.current = { hours: parts.hours, minutes: parts.minutes };
       setSelectedHours(parts.hours);
       setSelectedMinutes(parts.minutes);
@@ -267,9 +269,15 @@ export const DurationPickerModal = ({
         );
       }
     });
-
-    return () => cancelAnimationFrame(frame);
-  }, [isOpen, minutesProp, initialDuration, mode, maxHours, minuteStep]);
+  }, [
+    alignNextFrame,
+    isOpen,
+    minutesProp,
+    initialDuration,
+    mode,
+    maxHours,
+    minuteStep,
+  ]);
 
   const handleHoursChange = useCallback(
     (nextHours: number) => {
@@ -369,9 +377,14 @@ export const DurationPickerModal = ({
                 <div
                   key={index}
                   data-value={hour}
-                  onClick={() =>
-                    applySelection(hour, selectionRef.current.minutes, 'smooth')
-                  }
+                  onClick={() => {
+                    alignNow();
+                    applySelection(
+                      hour,
+                      selectionRef.current.minutes,
+                      'smooth'
+                    );
+                  }}
                   className={`h-16 flex items-center justify-center text-2xl font-bold snap-center cursor-pointer transition-all ${
                     selectedHours === hour
                       ? 'text-foreground scale-110'
@@ -410,6 +423,7 @@ export const DurationPickerModal = ({
                     key={index}
                     data-value={minute}
                     onClick={() => {
+                      alignNow();
                       applySelection(
                         selectionRef.current.hours,
                         minute,

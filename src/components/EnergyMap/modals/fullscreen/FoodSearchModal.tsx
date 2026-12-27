@@ -119,6 +119,121 @@ import {
   recordRagStageLatency,
   recordRagTokenUsage,
 } from '../../../../services/ragTelemetry';
+import type { Easing } from 'framer-motion';
+import type {
+  ClipboardEvent,
+  ComponentProps,
+  KeyboardEvent,
+  MouseEvent,
+  PointerEvent,
+} from 'react';
+import type {
+  AiFoodEntry,
+  AiLookupMeta,
+  FoodLookupContext,
+} from '../../../../types/ai.ts';
+import type {
+  FoodEntry,
+  FoodFavourite,
+  FoodItem,
+  OnlineFood,
+  Recipe,
+} from '../../../../types/food.ts';
+import type { EntityId } from '../../../../types/primitives.ts';
+import type { ModalBaseProps } from '../../../../types/ui.ts';
+import type {
+  FoodSortKey,
+  FoodSortOrder,
+} from '../../../../utils/food/foodListing.ts';
+import type { RecipeFood } from '../../../../utils/food/recipe.ts';
+import type {
+  ActiveChatRequest,
+  ChatAttachment,
+  ChatAttachmentError,
+  ChatMessage,
+  ChatRequestStage,
+  EntryKeyFlags,
+} from './panels/chatTypes.ts';
+import type { TimeoutHandle } from './trackerTypes.ts';
+
+type SearchMode = 'local' | 'online';
+type ViewMode = 'search' | 'favourites' | 'recents' | 'chat';
+type CustomFoodFormProps = ComponentProps<typeof AddCustomFoodModal>;
+type OpenRouterModule = typeof import('../../../../services/openrouter');
+type FoodCatalogModule = typeof import('../../../../services/foodCatalog');
+type CardEvent = MouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>;
+type ErrorsBySource = Record<string, string>;
+type ToastTone = 'info' | 'error' | 'success';
+
+interface FoodSearchUiState {
+  searchMode: SearchMode;
+  viewMode: ViewMode;
+  searchQuery: string;
+  favouritesSearchQuery: string;
+  recentsSearchQuery: string;
+  favouritesSortBy: FoodSortKey;
+  favouritesSortOrder: FoodSortOrder;
+  isFavouritesFilterOpen: boolean;
+  selectedCategory: string | null;
+  selectedSubcategory: string | null;
+  sortBy: FoodSortKey;
+  sortOrder: FoodSortOrder;
+  isFilterOpen: boolean;
+}
+
+type FoodSearchUiAction = {
+  [Key in keyof FoodSearchUiState]: {
+    type: 'set';
+    key: Key;
+    value:
+      | FoodSearchUiState[Key]
+      | ((previous: FoodSearchUiState[Key]) => FoodSearchUiState[Key]);
+  };
+}[keyof FoodSearchUiState];
+
+/** A favourite; saved recipes are listed among them with their servings. */
+interface ListedFavourite extends FoodFavourite {
+  recipeId?: string;
+  servings?: number;
+  servingGrams?: number;
+}
+
+interface ChatRequest {
+  text: string;
+  attachments: ChatAttachment[];
+  userMessageId?: string | null;
+  /** Only messages before this one count as history. */
+  beforeMessageId?: string | null;
+  assistantPlaceholderId?: string | null;
+}
+
+interface FoodSearchModalProps extends ModalBaseProps {
+  onSelectFood?: (food: FoodItem) => void;
+  onOpenManualEntry?: () => void;
+  onAddCustomFood?: CustomFoodFormProps['onSaveFood'];
+  onSaveRecipe?: CustomFoodFormProps['onSaveRecipe'];
+  favourites?: FoodFavourite[] | null;
+  onSelectFavourite?: (
+    entry: FoodEntry,
+    options?: { closeModal?: boolean }
+  ) => void;
+  onEditFavourite?: (food: FoodItem, favourite: FoodFavourite) => void;
+  onDeleteFavourite?: (id: EntityId) => void;
+  onSelectRecent?: (entry: FoodEntry) => void;
+  pinnedFoods?: string[] | null;
+  onTogglePin?: (foodId: string) => void;
+  cachedFoods?: FoodItem[] | null;
+  onUpdateCachedFoods?: (foods: FoodItem[]) => void;
+  /** Foods created since the app started. */
+  customFoods?: FoodItem[];
+  onSaveAsFavourite?: (entry: FoodEntry, sourceFood: FoodItem | null) => void;
+  selectedMealType?: string;
+  mealTypeItemCounts?: Record<string, number> | null;
+  mealNutritionEntries?: FoodEntry[];
+  onSwitchMealType?: (mealType: string) => void;
+  onEditMealEntry?: (mealType: string, entryId: EntityId) => void;
+  onDeleteMealEntry?: (mealType: string, entryId: EntityId) => void;
+}
 
 const CHAT_TEXTAREA_MAX_HEIGHT = 112;
 const DEFAULT_CHAT_PLACEHOLDER = 'Describe food + portion...';
@@ -130,11 +245,11 @@ const LOCAL_RESULT_BATCH_SIZE = 120;
 const FIRST_LOCAL_SEARCH_DELAY_MS = 220;
 // Stable empty list for "nothing to show yet" (a fresh [] each render would defeat
 // memoisation downstream).
-const EMPTY_RESULTS = [];
+const EMPTY_RESULTS: never[] = [];
 const ONLINE_RESULT_BATCH_SIZE = 80;
 const LOCAL_DB_QUERY_PAGE_SIZE = 500;
 const ONLINE_SEARCH_PAGE_SIZE = 50; // Supabase search RPC caps pageSize at 50
-const PANEL_EASE = [0.32, 0.72, 0, 1];
+const PANEL_EASE: Easing = [0.32, 0.72, 0, 1];
 const CHAT_REQUEST_STAGE = CHAT_PIPELINE_STAGE;
 const FOOD_SEARCH_DEFAULT_ENTRY_SET = new Set([
   'search_local',
@@ -146,7 +261,7 @@ const FOOD_SEARCH_DEFAULT_ENTRY_SET = new Set([
   'barcode',
 ]);
 
-const initialUiState = {
+const initialUiState: FoodSearchUiState = {
   searchMode: 'local',
   viewMode: 'search',
   searchQuery: '',
@@ -162,12 +277,15 @@ const initialUiState = {
   isFilterOpen: false,
 };
 
-const uiStateReducer = (state, action) => {
+const uiStateReducer = (
+  state: FoodSearchUiState,
+  action: FoodSearchUiAction
+): FoodSearchUiState => {
   if (action?.type === 'set') {
     const previousValue = state[action.key];
     const nextValue =
       typeof action.value === 'function'
-        ? action.value(previousValue)
+        ? (action.value as (previous: unknown) => unknown)(previousValue)
         : action.value;
 
     if (Object.is(previousValue, nextValue)) {
@@ -186,27 +304,29 @@ const uiStateReducer = (state, action) => {
 const createAttachmentId = () =>
   `attachment-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
-const createChatAttachment = (file) => ({
+const createChatAttachment = (file: File): ChatAttachment => ({
   id: createAttachmentId(),
   file,
   previewUrl: URL.createObjectURL(file),
   name: file?.name || 'Meal image',
 });
 
-const cloneChatAttachmentForDraft = (attachment) => ({
+const cloneChatAttachmentForDraft = (
+  attachment: ChatAttachment
+): ChatAttachment => ({
   id: createAttachmentId(),
   file: attachment.file,
   previewUrl: URL.createObjectURL(attachment.file),
   name: attachment.name || attachment.file?.name || 'Meal image',
 });
 
-const revokeChatAttachment = (attachment) => {
+const revokeChatAttachment = (attachment: ChatAttachment | undefined) => {
   if (attachment?.previewUrl) {
     URL.revokeObjectURL(attachment.previewUrl);
   }
 };
 
-const revokeChatAttachments = (attachments = []) => {
+const revokeChatAttachments = (attachments: ChatAttachment[] = []) => {
   attachments.forEach((attachment) => revokeChatAttachment(attachment));
 };
 
@@ -216,7 +336,7 @@ const createUserChatMessage = ({
   attachments = [],
   status = 'sent',
   error = null,
-}) => ({
+}: Pick<ChatMessage, 'id' | 'text'> & Partial<ChatMessage>): ChatMessage => ({
   id,
   role: 'user',
   text: typeof text === 'string' ? text.trim() : '',
@@ -234,7 +354,7 @@ const createAssistantChatMessage = ({
   status = 'sent',
   error = null,
   replyToUserMessageId = null,
-}) => ({
+}: Pick<ChatMessage, 'id' | 'text'> & Partial<ChatMessage>): ChatMessage => ({
   id,
   role: 'assistant',
   text: typeof text === 'string' ? text.trim() : '',
@@ -249,7 +369,7 @@ const createAssistantChatMessage = ({
 const createChatRequestId = () =>
   `chat-req-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
-const normalizeFoodSearchDefaultEntry = (value) => {
+const normalizeFoodSearchDefaultEntry = (value: unknown) => {
   const normalized = String(value ?? '')
     .trim()
     .toLowerCase();
@@ -267,7 +387,13 @@ const getNowMs = () => {
   return Date.now();
 };
 
-const resolveChatRequestErrorMessage = ({ error, OpenRouterErrorClass }) => {
+const resolveChatRequestErrorMessage = ({
+  error,
+  OpenRouterErrorClass,
+}: {
+  error: unknown;
+  OpenRouterErrorClass: OpenRouterModule['OpenRouterError'] | null;
+}) => {
   const fallbackMessage = 'Failed to get AI response. Please try again.';
 
   if (!(OpenRouterErrorClass && error instanceof OpenRouterErrorClass)) {
@@ -290,7 +416,7 @@ const resolveChatRequestErrorMessage = ({ error, OpenRouterErrorClass }) => {
   return error.message || fallbackMessage;
 };
 
-let foodCatalogModulePromise = null;
+let foodCatalogModulePromise: Promise<FoodCatalogModule> | null = null;
 const loadFoodCatalogModule = async () => {
   if (!foodCatalogModulePromise) {
     foodCatalogModulePromise = import('../../../../services/foodCatalog');
@@ -300,7 +426,7 @@ const loadFoodCatalogModule = async () => {
 
 const PIN_HINT_DURATION_MS = 5000;
 
-let openRouterModulePromise = null;
+let openRouterModulePromise: Promise<OpenRouterModule> | null = null;
 const loadOpenRouterModule = async () => {
   if (!openRouterModulePromise) {
     openRouterModulePromise = import('../../../../services/openrouter');
@@ -333,7 +459,7 @@ export const FoodSearchModal = ({
   onSwitchMealType,
   onEditMealEntry,
   onDeleteMealEntry,
-}) => {
+}: FoodSearchModalProps) => {
   const prefersReducedMotion = useReducedMotionPreference();
   const units = useUnits();
   const {
@@ -382,7 +508,7 @@ export const FoodSearchModal = ({
             (fav.source === 'user' || fav.isCustom === true)
         )
         .map(favouriteToIngredientFood)
-        .filter(Boolean),
+        .filter(Boolean) as FoodItem[],
     [resolvedFavourites]
   );
   // Saved recipes are derived into ordinary foods and searched alongside the
@@ -390,10 +516,10 @@ export const FoodSearchModal = ({
   // special-casing. They are NOT favourited on save (a favourite would freeze a
   // stale copy of the nutrition); the store is their only source of truth.
   const recipeFoods = useMemo(
-    () => (recipes ?? []).map(buildRecipeFood).filter(Boolean),
+    () => (recipes ?? []).map(buildRecipeFood).filter(Boolean) as RecipeFood[],
     [recipes]
   );
-  const recipeFoodsById = useMemo(
+  const recipeFoodsById: Record<string, RecipeFood | undefined> = useMemo(
     () => Object.fromEntries(recipeFoods.map((food) => [food.id, food])),
     [recipeFoods]
   );
@@ -406,11 +532,11 @@ export const FoodSearchModal = ({
   );
   const [isAiChatRagEnabled, setIsAiChatRagEnabled] = useState(false);
   const [maxImageCount, setMaxImageCount] = useState(DEFAULT_MAX_IMAGE_COUNT);
-  const fetchLocalSubcategories = useCallback(async (category) => {
+  const fetchLocalSubcategories = useCallback(async (category: string) => {
     const { getDistinctSubcategories } = await loadFoodCatalogModule();
     return getDistinctSubcategories(category);
   }, []);
-  const fetchLocalFoodById = useCallback(async (foodId) => {
+  const fetchLocalFoodById = useCallback(async (foodId: string) => {
     const { getFoodById } = await loadFoodCatalogModule();
     return getFoodById(foodId);
   }, []);
@@ -433,36 +559,42 @@ export const FoodSearchModal = ({
     sortOrder,
     isFilterOpen,
   } = uiState;
-  const setUiStateField = (key, value) =>
-    dispatchUiState({ type: 'set', key, value });
-  const setSearchMode = (value) => setUiStateField('searchMode', value);
-  const setViewMode = (value) => setUiStateField('viewMode', value);
-  const setSearchQuery = (value) => setUiStateField('searchQuery', value);
-  const setFavouritesSearchQuery = (value) =>
+  const setUiStateField = <Key extends keyof FoodSearchUiState>(
+    key: Key,
+    value: FoodSearchUiState[Key]
+  ) => dispatchUiState({ type: 'set', key, value } as FoodSearchUiAction);
+  const setSearchMode = (value: SearchMode) =>
+    setUiStateField('searchMode', value);
+  const setViewMode = (value: ViewMode) => setUiStateField('viewMode', value);
+  const setSearchQuery = (value: string) =>
+    setUiStateField('searchQuery', value);
+  const setFavouritesSearchQuery = (value: string) =>
     setUiStateField('favouritesSearchQuery', value);
-  const setRecentsSearchQuery = (value) =>
+  const setRecentsSearchQuery = (value: string) =>
     setUiStateField('recentsSearchQuery', value);
-  const setFavouritesSortBy = (value) =>
+  const setFavouritesSortBy = (value: FoodSortKey) =>
     setUiStateField('favouritesSortBy', value);
-  const setFavouritesSortOrder = (value) =>
+  const setFavouritesSortOrder = (value: FoodSortOrder) =>
     setUiStateField('favouritesSortOrder', value);
-  const setIsFavouritesFilterOpen = (value) =>
+  const setIsFavouritesFilterOpen = (value: boolean) =>
     setUiStateField('isFavouritesFilterOpen', value);
-  const favouritesDropdownRef = useRef(null);
-  const setSelectedCategory = (value) =>
+  const favouritesDropdownRef = useRef<HTMLDivElement>(null);
+  const setSelectedCategory = (value: string | null) =>
     setUiStateField('selectedCategory', value);
-  const setSelectedSubcategory = (value) =>
+  const setSelectedSubcategory = (value: string | null) =>
     setUiStateField('selectedSubcategory', value);
-  const setSortBy = (value) => setUiStateField('sortBy', value);
-  const setSortOrder = (value) => setUiStateField('sortOrder', value);
-  const setIsFilterOpen = (value) => setUiStateField('isFilterOpen', value);
-  const dropdownRef = useRef(null);
-  const longPressTimerRef = useRef(null);
+  const setSortBy = (value: FoodSortKey) => setUiStateField('sortBy', value);
+  const setSortOrder = (value: FoodSortOrder) =>
+    setUiStateField('sortOrder', value);
+  const setIsFilterOpen = (value: boolean) =>
+    setUiStateField('isFilterOpen', value);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const longPressTimerRef = useRef<TimeoutHandle | null>(null);
   const skipNextClickRef = useRef(false);
-  const mealTypeDropdownRef = useRef(null);
-  const mealLabelFrameRef = useRef(null);
-  const mealLabelSizerRef = useRef(null);
-  const [longPressingId, setLongPressingId] = useState(null);
+  const mealTypeDropdownRef = useRef<HTMLDivElement>(null);
+  const mealLabelFrameRef = useRef<HTMLSpanElement>(null);
+  const mealLabelSizerRef = useRef<HTMLSpanElement>(null);
+  const [longPressingId, setLongPressingId] = useState<string | null>(null);
   // One-time "hold a food to pin it" helper (see the latch after the skeleton
   // rules below). Declared up here so the long-press handler can dismiss it.
   const [isPinHintVisible, setIsPinHintVisible] = useState(false);
@@ -470,12 +602,15 @@ export const FoodSearchModal = ({
   const [isMealTypeMenuOpen, setIsMealTypeMenuOpen] = useState(false);
   const [isMealPreviewOpen, setIsMealPreviewOpen] = useState(false);
   const [isMealCountFlashing, setIsMealCountFlashing] = useState(false);
-  const mealCountFlashTimeoutRef = useRef(null);
-  const previousMealEntryCountRef = useRef(null);
+  const mealCountFlashTimeoutRef = useRef<TimeoutHandle | null>(null);
+  const previousMealEntryCountRef = useRef<number | null>(null);
   const entryIdRef = useRef(1);
-  const [pendingDeleteTarget, setPendingDeleteTarget] = useState(null);
-  const [pendingDeleteMealEntry, setPendingDeleteMealEntry] = useState(null);
-  const [pendingManualAdd, setPendingManualAdd] = useState(null);
+  const [pendingDeleteTarget, setPendingDeleteTarget] =
+    useState<ListedFavourite | null>(null);
+  const [pendingDeleteMealEntry, setPendingDeleteMealEntry] =
+    useState<FoodEntry | null>(null);
+  const [pendingManualAdd, setPendingManualAdd] =
+    useState<FoodFavourite | null>(null);
   const {
     isOpen: isDeleteConfirmOpen,
     isClosing: isDeleteConfirmClosing,
@@ -511,8 +646,9 @@ export const FoodSearchModal = ({
   // The recipe or custom food being edited in the same form (null = creating
   // something new). Both are kept until the form has finished closing so its
   // title and fields do not flip mid-animation.
-  const [editingRecipe, setEditingRecipe] = useState(null);
-  const [editingCustomFood, setEditingCustomFood] = useState(null);
+  const [editingRecipe, setEditingRecipe] = useState<Recipe | null>(null);
+  const [editingCustomFood, setEditingCustomFood] =
+    useState<FoodFavourite | null>(null);
 
   useEffect(() => {
     if (!isAddCustomFoodClosing) {
@@ -531,7 +667,7 @@ export const FoodSearchModal = ({
     openAddCustomFood();
   };
 
-  const handleEditCustomFood = (favourite) => {
+  const handleEditCustomFood = (favourite: FoodFavourite) => {
     if (!favourite) {
       return;
     }
@@ -540,7 +676,11 @@ export const FoodSearchModal = ({
     openAddCustomFood();
   };
 
-  const handleEditRecipe = (food) => {
+  const handleEditRecipe = (food: {
+    id: EntityId;
+    foodId?: string | null;
+    recipeId?: string;
+  }) => {
     const recipe = (recipes ?? []).find(
       (item) => item.id === (food?.recipeId ?? food?.foodId ?? food?.id)
     );
@@ -552,7 +692,7 @@ export const FoodSearchModal = ({
     openAddCustomFood();
   };
 
-  const handleDeleteRecipeWithCleanup = (recipeId) => {
+  const handleDeleteRecipeWithCleanup = (recipeId: string) => {
     if (!recipeId) {
       return;
     }
@@ -574,7 +714,7 @@ export const FoodSearchModal = ({
   } = useAnimatedModal(false);
 
   // Online search state
-  const [onlineResults, setOnlineResults] = useState([]);
+  const [onlineResults, setOnlineResults] = useState<OnlineFood[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   // False from open until the first local search of that open has finished. While
   // it is false the list shows ONLY a skeleton: rendering a partial list (cached /
@@ -584,24 +724,26 @@ export const FoodSearchModal = ({
   // without re-running when it flips.
   const [hasLocalSearchCompleted, setHasLocalSearchCompleted] = useState(false);
   const hasLocalSearchCompletedRef = useRef(false);
-  const [searchError, setSearchError] = useState(null);
-  const [activeSearchSource, setActiveSearchSource] = useState(
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [activeSearchSource, setActiveSearchSource] = useState<string>(
     FOOD_SEARCH_SOURCE.LOCAL
   );
   const [searchFallbackUsed, setSearchFallbackUsed] = useState(false);
-  const [, setSearchErrorsBySource] = useState({});
+  const [, setSearchErrorsBySource] = useState<ErrorsBySource>({});
   const [hasMoreOnlineResults, setHasMoreOnlineResults] = useState(false);
   const [isOnlineLoadingMore, setIsOnlineLoadingMore] = useState(false);
-  const [loadingFoodId, setLoadingFoodId] = useState(null);
-  const [localDbResults, setLocalDbResults] = useState([]);
+  const [loadingFoodId, setLoadingFoodId] = useState<string | null>(null);
+  const [localDbResults, setLocalDbResults] = useState<FoodItem[]>([]);
   const [isLocalSearching, setIsLocalSearching] = useState(false);
   const [isLocalLoadingMore, setIsLocalLoadingMore] = useState(false);
-  const [localSearchError, setLocalSearchError] = useState(null);
-  const [loadMoreError, setLoadMoreError] = useState(null);
+  const [localSearchError, setLocalSearchError] = useState<string | null>(null);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
   const [localDbOffset, setLocalDbOffset] = useState(0);
   const [hasMoreLocalDbResults, setHasMoreLocalDbResults] = useState(false);
-  const [localSubcategories, setLocalSubcategories] = useState([]);
-  const [favouriteFoodLookup, setFavouriteFoodLookup] = useState({});
+  const [localSubcategories, setLocalSubcategories] = useState<string[]>([]);
+  const [favouriteFoodLookup, setFavouriteFoodLookup] = useState<
+    Record<string, FoodItem | null | undefined>
+  >({});
   const [manualBarcodeInput, setManualBarcodeInput] = useState('');
   const [isBarcodeScanning, setIsBarcodeScanning] = useState(false);
   const [isBarcodeLookupPending, setIsBarcodeLookupPending] = useState(false);
@@ -609,15 +751,19 @@ export const FoodSearchModal = ({
     LOCAL_RESULT_BATCH_SIZE
   );
   const [browsePanelDirection, setBrowsePanelDirection] = useState(1);
-  const [barcodeToast, setBarcodeToast] = useState(null);
-  const barcodeToastTimerRef = useRef(null);
-  const searchTimeoutRef = useRef(null);
-  const abortControllerRef = useRef(null);
+  const [barcodeToast, setBarcodeToast] = useState<{
+    id: number;
+    message: string;
+    tone: ToastTone;
+  } | null>(null);
+  const barcodeToastTimerRef = useRef<TimeoutHandle | null>(null);
+  const searchTimeoutRef = useRef<TimeoutHandle | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
   const hasAppliedDefaultEntryRef = useRef(false);
   const onlineSearchRequestIdRef = useRef(0);
   const onlinePageRef = useRef(0);
-  const resultsScrollRef = useRef(null);
-  const loadMoreSentinelRef = useRef(null);
+  const resultsScrollRef = useRef<HTMLDivElement>(null);
+  const loadMoreSentinelRef = useRef<HTMLDivElement>(null);
 
   // Network status
   const { isOnline } = useNetworkStatus();
@@ -625,34 +771,45 @@ export const FoodSearchModal = ({
   // Action-button row: the scroller element (state, not a ref, because the modal
   // body mounts after the component does) so the edge-fade effect below can attach
   // once it exists.
-  const [actionScrollEl, setActionScrollEl] = useState(null);
+  const [actionScrollEl, setActionScrollEl] = useState<HTMLDivElement | null>(
+    null
+  );
 
   // AI chat state
-  const [chatMessages, setChatMessages] = useState([]);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatInput, setChatInput] = useState('');
   const [chatPlaceholder, setChatPlaceholder] = useState(
     DEFAULT_CHAT_PLACEHOLDER
   );
-  const [chatAttachments, setChatAttachments] = useState([]);
-  const [chatAttachmentErrors, setChatAttachmentErrors] = useState([]);
-  const [chatError, setChatError] = useState(null);
+  const [chatAttachments, setChatAttachments] = useState<ChatAttachment[]>([]);
+  const [chatAttachmentErrors, setChatAttachmentErrors] = useState<
+    ChatAttachmentError[]
+  >([]);
+  const [chatError, setChatError] = useState<string | null>(null);
   const [isSendingChat, setIsSendingChat] = useState(false);
   const [chatStatusNowMs, setChatStatusNowMs] = useState(() => Date.now());
-  const [queuedChatMessageIds, setQueuedChatMessageIds] = useState([]);
-  const [activeChatRequest, setActiveChatRequest] = useState(null);
-  const [expandedAiEntryKeys, setExpandedAiEntryKeys] = useState({});
-  const [aiEntryLookupByKey, setAiEntryLookupByKey] = useState({});
-  const [loggedAiEntryKeys, setLoggedAiEntryKeys] = useState({});
-  const [favouritedAiEntryKeys, setFavouritedAiEntryKeys] = useState({});
-  const chatAbortControllerRef = useRef(null);
-  const chatScrollRef = useRef(null);
-  const fileInputRef = useRef(null);
-  const cameraInputRef = useRef(null);
-  const chatTextareaRef = useRef(null);
-  const latestChatAttachmentsRef = useRef([]);
-  const latestChatMessagesRef = useRef([]);
+  const [queuedChatMessageIds, setQueuedChatMessageIds] = useState<string[]>(
+    []
+  );
+  const [activeChatRequest, setActiveChatRequest] =
+    useState<ActiveChatRequest | null>(null);
+  const [expandedAiEntryKeys, setExpandedAiEntryKeys] = useState<EntryKeyFlags>(
+    {}
+  );
+  const [aiEntryLookupByKey, setAiEntryLookupByKey] =
+    useState<FoodLookupContext>({});
+  const [loggedAiEntryKeys, setLoggedAiEntryKeys] = useState<EntryKeyFlags>({});
+  const [favouritedAiEntryKeys, setFavouritedAiEntryKeys] =
+    useState<EntryKeyFlags>({});
+  const chatAbortControllerRef = useRef<AbortController | null>(null);
+  const chatScrollRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const chatTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const latestChatAttachmentsRef = useRef<ChatAttachment[]>([]);
+  const latestChatMessagesRef = useRef<ChatMessage[]>([]);
   const localSearchRequestIdRef = useRef(0);
-  const recordedFeedbackEventsRef = useRef(new Set());
+  const recordedFeedbackEventsRef = useRef(new Set<string>());
   const queuedReplayInFlightRef = useRef(false);
   const previousViewModeRef = useRef(viewMode);
 
@@ -726,13 +883,16 @@ export const FoodSearchModal = ({
   }, []);
 
   useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+    const handleClickOutside = (event: globalThis.MouseEvent) => {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target as Node)
+      ) {
         dispatchUiState({ type: 'set', key: 'isFilterOpen', value: false });
       }
       if (
         favouritesDropdownRef.current &&
-        !favouritesDropdownRef.current.contains(event.target)
+        !favouritesDropdownRef.current.contains(event.target as Node)
       ) {
         dispatchUiState({
           type: 'set',
@@ -742,7 +902,7 @@ export const FoodSearchModal = ({
       }
       if (
         mealTypeDropdownRef.current &&
-        !mealTypeDropdownRef.current.contains(event.target)
+        !mealTypeDropdownRef.current.contains(event.target as Node)
       ) {
         setIsMealTypeMenuOpen(false);
       }
@@ -878,14 +1038,17 @@ export const FoodSearchModal = ({
     previousViewModeRef.current = viewMode;
   }, [viewMode]);
 
-  const resolveSourceSearchError = useCallback((errorsBySource) => {
-    const cloudMessage = errorsBySource?.[FOOD_SEARCH_SOURCE.CLOUD];
+  const resolveSourceSearchError = useCallback(
+    (errorsBySource: ErrorsBySource | null | undefined) => {
+      const cloudMessage = errorsBySource?.[FOOD_SEARCH_SOURCE.CLOUD];
 
-    return cloudMessage || null;
-  }, []);
+      return cloudMessage || null;
+    },
+    []
+  );
 
   const runLocalSearch = useCallback(
-    async ({ append, offset }) => {
+    async ({ append, offset }: { append: boolean; offset: number }) => {
       const requestId = localSearchRequestIdRef.current + 1;
       localSearchRequestIdRef.current = requestId;
 
@@ -1074,7 +1237,7 @@ export const FoodSearchModal = ({
     Promise.all(
       uniqueFoodIds.map(async (foodId) => [
         foodId,
-        await fetchLocalFoodById(foodId),
+        await fetchLocalFoodById(foodId as string),
       ])
     )
       .then((pairs) => {
@@ -1131,7 +1294,7 @@ export const FoodSearchModal = ({
   // it to the existing results; a request-id guard drops stale responses so a
   // slow earlier query can never overwrite a newer one.
   const performOnlineSearch = useCallback(
-    async (query, { append = false } = {}) => {
+    async (query: string, { append = false }: { append?: boolean } = {}) => {
       if (!query || query.trim().length < 2) {
         onlineSearchRequestIdRef.current += 1;
         onlinePageRef.current = 0;
@@ -1227,7 +1390,9 @@ export const FoodSearchModal = ({
           setLoadMoreError("Couldn't load more online results.");
           return;
         }
-        setSearchError(error?.message || 'Search failed. Please try again.');
+        setSearchError(
+          (error as Error)?.message || 'Search failed. Please try again.'
+        );
         setOnlineResults([]);
       } finally {
         if (requestId === onlineSearchRequestIdRef.current) {
@@ -1287,7 +1452,7 @@ export const FoodSearchModal = ({
   }, [searchMode]);
 
   // Handle selecting an online food (cache and select)
-  const handleOnlineFoodSelect = async (previewFood) => {
+  const handleOnlineFoodSelect = async (previewFood: OnlineFood) => {
     setLoadingFoodId(previewFood.id);
     setSearchError(null);
 
@@ -1304,13 +1469,15 @@ export const FoodSearchModal = ({
       onSelectFood?.(fullFood);
     } catch (error) {
       console.error('Failed to fetch food details:', error);
-      setSearchError(error?.message || 'Failed to load food details');
+      setSearchError(
+        (error as Error)?.message || 'Failed to load food details'
+      );
     } finally {
       setLoadingFoodId(null);
     }
   };
 
-  const resolveBarcodeErrorMessage = useCallback((error) => {
+  const resolveBarcodeErrorMessage = useCallback((error: unknown) => {
     if (error instanceof OpenFoodFactsError) {
       return error.message;
     }
@@ -1323,7 +1490,7 @@ export const FoodSearchModal = ({
   }, []);
 
   const showBarcodeToast = useCallback(
-    (message, tone = 'info', durationMs = 2600) => {
+    (message: string, tone: ToastTone = 'info', durationMs = 2600) => {
       if (barcodeToastTimerRef.current) {
         clearTimeout(barcodeToastTimerRef.current);
       }
@@ -1361,7 +1528,10 @@ export const FoodSearchModal = ({
   }, [isBarcodeLookupPending, isBarcodeScanning]);
 
   const lookupBarcodeAndSelectFood = useCallback(
-    async (rawBarcode, { closeEntryModal = false } = {}) => {
+    async (
+      rawBarcode: string,
+      { closeEntryModal = false }: { closeEntryModal?: boolean } = {}
+    ) => {
       const cleanedBarcode = String(rawBarcode ?? '').replace(/\D/g, '');
       if (!cleanedBarcode || cleanedBarcode.length < 8) {
         showBarcodeToast(
@@ -1527,7 +1697,10 @@ export const FoodSearchModal = ({
   ]);
 
   // Long-press handlers
-  const handlePressStart = (foodId, event) => {
+  const handlePressStart = (
+    foodId: string,
+    event?: PointerEvent<HTMLElement>
+  ) => {
     if (event?.pointerType === 'mouse' && event.button !== 0) {
       return;
     }
@@ -1563,7 +1736,7 @@ export const FoodSearchModal = ({
     }
   };
 
-  const handleFoodClick = (food) => {
+  const handleFoodClick = (food: FoodItem) => {
     if (skipNextClickRef.current) {
       skipNextClickRef.current = false;
       return;
@@ -1572,7 +1745,10 @@ export const FoodSearchModal = ({
     onSelectFood?.(food);
   };
 
-  const handleFavouriteInstantAdd = (favourite, event) => {
+  const handleFavouriteInstantAdd = (
+    favourite: FoodFavourite,
+    event?: CardEvent
+  ) => {
     event?.stopPropagation();
 
     const entryId = entryIdRef.current;
@@ -1596,22 +1772,22 @@ export const FoodSearchModal = ({
       timestamp: new Date().toISOString(),
     };
 
-    onSelectFavourite?.(foodEntry, favourite);
+    onSelectFavourite?.(foodEntry as FoodEntry, favourite as object);
   };
 
-  const resolveFoodById = (foodId) => {
+  const resolveFoodById = (foodId: string | null | undefined) => {
     if (!foodId) return null;
     // A favourited recipe resolves to the LIVE recipe, so editing the recipe
     // updates what the favourite shows; a deleted recipe falls back to the
     // favourite's own saved snapshot.
     return favouriteFoodLookup[foodId] ?? recipeFoodsById[foodId] ?? null;
   };
-  const toPer100g = (value, grams) => {
+  const toPer100g = (value: number, grams: number | null | undefined) => {
     if (!grams || grams <= 0) return 0;
     return Math.round((value / grams) * 100 * 10) / 10;
   };
 
-  const buildDisplayFood = (favourite) => {
+  const buildDisplayFood = (favourite: FoodFavourite) => {
     if (!favourite) return null;
 
     if (favourite.foodId) {
@@ -1632,7 +1808,7 @@ export const FoodSearchModal = ({
       }
     }
 
-    const hasGrams = favourite.grams > 0;
+    const hasGrams = favourite.grams! > 0;
     return {
       id: favourite.id,
       foodId: favourite.foodId,
@@ -1642,7 +1818,7 @@ export const FoodSearchModal = ({
       isCustom: favourite.isCustom ?? true,
       per100g: favourite.per100g || {
         calories: hasGrams
-          ? Math.round((favourite.calories / favourite.grams) * 100)
+          ? Math.round((favourite.calories! / favourite.grams!) * 100)
           : 0,
         protein: hasGrams
           ? toPer100g(favourite.protein || 0, favourite.grams)
@@ -1679,16 +1855,20 @@ export const FoodSearchModal = ({
     };
   };
 
-  const handleFavouriteEdit = (favourite, event) => {
+  const handleFavouriteEdit = (favourite: FoodFavourite, event?: CardEvent) => {
     event?.stopPropagation();
 
     const displayFood = buildDisplayFood(favourite);
     if (!displayFood) return;
 
-    onEditFavourite?.(displayFood, favourite);
+    onEditFavourite?.(displayFood as FoodItem, favourite);
   };
 
-  const handleFavouriteCardClick = (favourite, isManual, event) => {
+  const handleFavouriteCardClick = (
+    favourite: FoodFavourite,
+    isManual: boolean,
+    event?: CardEvent
+  ) => {
     event?.stopPropagation();
 
     if (isManual) {
@@ -1705,7 +1885,7 @@ export const FoodSearchModal = ({
   // editable from one place (without freezing stale recipe nutrition in the
   // favourites list). Any legacy favourite referencing a live recipe is replaced
   // by the live projection.
-  const combinedFavourites = useMemo(() => {
+  const combinedFavourites = useMemo((): ListedFavourite[] => {
     const baseFavourites = Array.isArray(resolvedFavourites)
       ? resolvedFavourites.filter(
           (fav) => fav && !(fav.foodId && recipeFoodsById[fav.foodId])
@@ -1764,7 +1944,7 @@ export const FoodSearchModal = ({
       favouritesSortBy === 'name' &&
       favouritesSortOrder === 'asc'
     ) {
-      const scoreByFav = new Map();
+      const scoreByFav = new Map<ListedFavourite, number>();
       results.forEach((fav) => {
         scoreByFav.set(fav, scoreLocalNameRelevance(parsedFavQuery, fav));
       });
@@ -1819,7 +1999,7 @@ export const FoodSearchModal = ({
     : 'Select meal';
 
   const resolvedMealTypeCounts = useMemo(() => {
-    const counts = {};
+    const counts: Record<string, number> = {};
     for (const mealTypeId of MEAL_TYPE_ORDER) {
       if (
         mealTypeItemCounts &&
@@ -1874,7 +2054,7 @@ export const FoodSearchModal = ({
   }, [mealTypeLabel, isOpen]);
 
   const handleSwitchMealType = useCallback(
-    (mealTypeId) => {
+    (mealTypeId: string) => {
       if (!mealTypeId) {
         return;
       }
@@ -1885,7 +2065,7 @@ export const FoodSearchModal = ({
   );
 
   const handleEditMealEntry = useCallback(
-    (entry) => {
+    (entry: FoodEntry) => {
       if (!selectedMealType || !entry?.id) {
         return;
       }
@@ -1896,7 +2076,7 @@ export const FoodSearchModal = ({
   );
 
   const handleDeleteMealEntry = useCallback(
-    (entry) => {
+    (entry: FoodEntry) => {
       if (!selectedMealType || !entry?.id) {
         return;
       }
@@ -2247,7 +2427,7 @@ export const FoodSearchModal = ({
   };
 
   const getFavouritesSortLabel = () => {
-    const labels = {
+    const labels: Record<FoodSortKey, string> = {
       name: 'Name',
       calories: units.energy.noun,
       protein: 'Protein',
@@ -2267,7 +2447,7 @@ export const FoodSearchModal = ({
     viewMode === 'favourites' ? 2 : searchMode === 'online' ? 1 : 0;
 
   const switchBrowseTab = useCallback(
-    (nextViewMode, nextSearchMode = searchMode) => {
+    (nextViewMode: ViewMode, nextSearchMode = searchMode) => {
       if (
         nextViewMode === 'search' &&
         nextSearchMode === 'online' &&
@@ -2356,14 +2536,15 @@ export const FoodSearchModal = ({
   }, [chatInput, resizeChatTextarea]);
 
   const handleAddAttachmentFiles = useCallback(
-    async (fileList) => {
+    async (fileList: FileList | File[] | null) => {
       const files = Array.from(fileList || []);
       if (files.length === 0) return;
 
       setChatError(null);
-      const nextErrors = [];
+      const nextErrors: ChatAttachmentError[] = [];
 
-      let validateAttachment = null;
+      let validateAttachment:
+        OpenRouterModule['validateAttachmentFile'] | null = null;
       try {
         const { validateAttachmentFile } = await loadOpenRouterModule();
         validateAttachment = validateAttachmentFile;
@@ -2379,13 +2560,13 @@ export const FoodSearchModal = ({
 
         acceptedFiles.forEach((file) => {
           try {
-            validateAttachment(file);
+            validateAttachment!(file);
             nextAttachments.push(createChatAttachment(file));
           } catch (error) {
             nextErrors.push({
               id: `attachment-error-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
               name: file?.name || 'Attachment',
-              message: error.message || 'Invalid image attachment',
+              message: (error as Error).message || 'Invalid image attachment',
             });
           }
         });
@@ -2410,22 +2591,25 @@ export const FoodSearchModal = ({
     [maxImageCount]
   );
 
-  const removeAttachmentError = useCallback((errorId) => {
+  const removeAttachmentError = useCallback((errorId: string) => {
     setChatAttachmentErrors((prev) =>
       prev.filter((entry) => entry.id !== errorId)
     );
   }, []);
 
-  const updateMessageById = useCallback((messageId, updater) => {
-    setChatMessages((prev) =>
-      prev.map((message) =>
-        message.id === messageId ? (updater(message) ?? message) : message
-      )
-    );
-  }, []);
+  const updateMessageById = useCallback(
+    (messageId: string, updater: (message: ChatMessage) => ChatMessage) => {
+      setChatMessages((prev) =>
+        prev.map((message) =>
+          message.id === messageId ? (updater(message) ?? message) : message
+        )
+      );
+    },
+    []
+  );
 
   const queueChatMessageForReplay = useCallback(
-    (messageId) => {
+    (messageId: string) => {
       if (!messageId) {
         return;
       }
@@ -2446,7 +2630,7 @@ export const FoodSearchModal = ({
     [updateMessageById]
   );
 
-  const removeAttachment = useCallback((attachmentId) => {
+  const removeAttachment = useCallback((attachmentId: string) => {
     setChatAttachments((prev) => {
       const attachment = prev.find((item) => item.id === attachmentId);
       revokeChatAttachment(attachment);
@@ -2461,7 +2645,7 @@ export const FoodSearchModal = ({
     });
   }, [resizeChatTextarea]);
 
-  const copyChatText = useCallback(async (text) => {
+  const copyChatText = useCallback(async (text: string) => {
     const resolvedText = typeof text === 'string' ? text.trim() : '';
     if (!resolvedText) return;
 
@@ -2481,20 +2665,23 @@ export const FoodSearchModal = ({
   // card's tag (`utils/food/aiCategory.ts`) so the two never disagree; 'custom' is
   // only the *saved* fallback when nothing at all is known (the card shows no tag).
   const resolveAiCategory = useCallback(
-    (entry, lookupMeta = null) =>
+    (entry: AiFoodEntry, lookupMeta: AiLookupMeta | null = null) =>
       resolveAiEntryCategory(entry, lookupMeta) ?? 'custom',
     []
   );
 
-  const resolveAiSubcategory = useCallback((lookupMeta = null) => {
-    const matchedSubcategory = String(
-      lookupMeta?.matchedFood?.subcategory || ''
-    ).trim();
-    return matchedSubcategory || 'ai_estimate';
-  }, []);
+  const resolveAiSubcategory = useCallback(
+    (lookupMeta: AiLookupMeta | null = null) => {
+      const matchedSubcategory = String(
+        lookupMeta?.matchedFood?.subcategory || ''
+      ).trim();
+      return matchedSubcategory || 'ai_estimate';
+    },
+    []
+  );
 
   const getFinalizedLookupMeta = useCallback(
-    (entry, entryKey) => {
+    (entry: AiFoodEntry, entryKey: string) => {
       if (!entryKey) {
         return null;
       }
@@ -2508,20 +2695,33 @@ export const FoodSearchModal = ({
     [aiEntryLookupByKey]
   );
 
-  const toggleAiEntryExpansion = useCallback((_entry, entryKey) => {
-    setExpandedAiEntryKeys((prev) => ({
-      ...prev,
-      [entryKey]: !prev[entryKey],
-    }));
-  }, []);
+  const toggleAiEntryExpansion = useCallback(
+    (_entry: AiFoodEntry, entryKey: string) => {
+      setExpandedAiEntryKeys((prev) => ({
+        ...prev,
+        [entryKey]: !prev[entryKey],
+      }));
+    },
+    []
+  );
 
   const parseEntryKeyMessageId = useCallback(
-    (entryKey) => parseLookupContextEntryKeyMessageId(entryKey),
+    (entryKey: string) => parseLookupContextEntryKeyMessageId(entryKey),
     []
   );
 
   const recordImplicitFeedbackForEntry = useCallback(
-    async ({ entry, entryKey, eventType, lookupMeta = null }) => {
+    async ({
+      entry,
+      entryKey,
+      eventType,
+      lookupMeta = null,
+    }: {
+      entry: AiFoodEntry;
+      entryKey: string;
+      eventType: string;
+      lookupMeta?: AiLookupMeta | null;
+    }) => {
       if (!entryKey || !eventType) {
         return;
       }
@@ -2549,7 +2749,10 @@ export const FoodSearchModal = ({
   );
 
   const loadComposerDraft = useCallback(
-    ({ text = '', attachments = [] }) => {
+    ({
+      text = '',
+      attachments = [],
+    }: Partial<Pick<ChatMessage, 'text' | 'attachments'>>) => {
       setChatInput(text);
       setChatError(null);
       setChatAttachments((prev) => {
@@ -2564,7 +2767,7 @@ export const FoodSearchModal = ({
   );
 
   const handleEditUserMessage = useCallback(
-    (message) => {
+    (message: ChatMessage) => {
       loadComposerDraft({
         text: message?.text || '',
         attachments: message?.attachments || [],
@@ -2574,7 +2777,7 @@ export const FoodSearchModal = ({
   );
 
   const handleReuseUserAttachments = useCallback(
-    (message) => {
+    (message: ChatMessage) => {
       if (
         !Array.isArray(message?.attachments) ||
         message.attachments.length === 0
@@ -2608,7 +2811,7 @@ export const FoodSearchModal = ({
       userMessageId = null,
       beforeMessageId = null,
       assistantPlaceholderId = null,
-    }) => {
+    }: ChatRequest) => {
       if (isSendingChat) return;
 
       const trimmedText = typeof text === 'string' ? text.trim() : '';
@@ -2630,7 +2833,7 @@ export const FoodSearchModal = ({
           : CHAT_REQUEST_STAGE.PROCESSING,
       });
 
-      const transitionRequestStage = (nextStage) => {
+      const transitionRequestStage = (nextStage: string) => {
         setActiveChatRequest((previousRequest) => {
           if (!previousRequest || previousRequest.requestId !== requestId) {
             return previousRequest;
@@ -2642,15 +2845,16 @@ export const FoodSearchModal = ({
 
           return {
             ...previousRequest,
-            currentStage: nextStage,
+            currentStage: nextStage as ChatRequestStage,
           };
         });
       };
 
       const requestStartedAt = getNowMs();
-      let extractionSchemaVersion = null;
-      let resultSchemaVersion = null;
-      let OpenRouterErrorClass = null;
+      let extractionSchemaVersion: string | null = null;
+      let resultSchemaVersion: string | null = null;
+      let OpenRouterErrorClass: OpenRouterModule['OpenRouterError'] | null =
+        null;
 
       const controller = new window.AbortController();
       chatAbortControllerRef.current = controller;
@@ -2703,7 +2907,7 @@ export const FoodSearchModal = ({
           },
         });
 
-        const result = pipelineResult.result;
+        const result = pipelineResult.result!;
         const lookupContext = pipelineResult.lookupContext || null;
         const hasLookupContext = Boolean(lookupContext);
         resultSchemaVersion =
@@ -2875,7 +3079,7 @@ export const FoodSearchModal = ({
       );
 
     if (latestAssistantBatch) {
-      const entries = latestAssistantBatch.foodParser.entries;
+      const entries = latestAssistantBatch.foodParser!.entries;
       const keyedEntries = entries.map((entry, index) => ({
         entry,
         entryKey: buildLookupContextEntryKey(
@@ -2960,7 +3164,10 @@ export const FoodSearchModal = ({
   ]);
 
   const retryUserMessage = useCallback(
-    async (message, { asDraft = false } = {}) => {
+    async (
+      message: ChatMessage,
+      { asDraft = false }: { asDraft?: boolean } = {}
+    ) => {
       if (!message) return;
 
       if (asDraft) {
@@ -3001,7 +3208,7 @@ export const FoodSearchModal = ({
   );
 
   const regenerateAssistantReply = useCallback(
-    async (assistantMessage) => {
+    async (assistantMessage: ChatMessage) => {
       if (!assistantMessage?.replyToUserMessageId || isSendingChat) return;
 
       const sourceUserMessage = chatMessages.find(
@@ -3034,7 +3241,7 @@ export const FoodSearchModal = ({
   );
 
   const answerClarification = useCallback(
-    (message) => {
+    (message: ChatMessage) => {
       const question = message?.foodParser?.followUpQuestion?.trim() || '';
       if (question) {
         setChatPlaceholder(question);
@@ -3049,14 +3256,14 @@ export const FoodSearchModal = ({
   }, []);
 
   const handleChatInputPaste = useCallback(
-    (event) => {
+    (event: ClipboardEvent<HTMLTextAreaElement>) => {
       const clipboardData = event.clipboardData;
       const imageFiles = Array.from(clipboardData?.items || [])
         .filter(
           (item) => item.kind === 'file' && item.type.startsWith('image/')
         )
         .map((item) => item.getAsFile())
-        .filter(Boolean);
+        .filter(Boolean) as File[];
 
       if (imageFiles.length === 0) {
         return;
@@ -3089,7 +3296,12 @@ export const FoodSearchModal = ({
   );
 
   const buildAiFoodEntry = useCallback(
-    (entry, index = 0, entryKey = null, providedLookupMeta = null) => {
+    (
+      entry: AiFoodEntry,
+      index = 0,
+      entryKey: string | null = null,
+      providedLookupMeta: AiLookupMeta | null = null
+    ) => {
       if (!entry?.name) {
         return null;
       }
@@ -3121,7 +3333,7 @@ export const FoodSearchModal = ({
     [aiEntryLookupByKey, entryIdRef, resolveAiCategory, resolveAiSubcategory]
   );
 
-  const buildAiSourceFood = useCallback((foodEntry) => {
+  const buildAiSourceFood = useCallback((foodEntry: FoodEntry) => {
     if (!foodEntry?.name) {
       return null;
     }
@@ -3166,9 +3378,15 @@ export const FoodSearchModal = ({
 
   const handleLogAiEntry = useCallback(
     async (
-      entry,
-      entryKey,
-      { closeModal = false, index = 0 } = { closeModal: false, index: 0 }
+      entry: AiFoodEntry,
+      entryKey: string,
+      {
+        closeModal = false,
+        index = 0,
+      }: { closeModal?: boolean; index?: number } = {
+        closeModal: false,
+        index: 0,
+      }
     ) => {
       if (!entryKey || loggedAiEntryKeys[entryKey]) {
         return;
@@ -3207,7 +3425,7 @@ export const FoodSearchModal = ({
   );
 
   const handleSaveAiFavourite = useCallback(
-    async (entry, entryKey, index = 0) => {
+    async (entry: AiFoodEntry, entryKey: string, index = 0) => {
       if (!entryKey || favouritedAiEntryKeys[entryKey]) {
         return;
       }
@@ -3217,7 +3435,7 @@ export const FoodSearchModal = ({
       if (!foodEntry) return;
 
       const sourceFood = buildAiSourceFood(foodEntry);
-      onSaveAsFavourite?.(foodEntry, sourceFood);
+      onSaveAsFavourite?.(foodEntry, sourceFood as FoodItem);
 
       setFavouritedAiEntryKeys((prev) => ({
         ...prev,
@@ -3266,7 +3484,7 @@ export const FoodSearchModal = ({
       return;
     }
 
-    latestAssistantBatch.foodParser.entries.forEach((entry, index) => {
+    latestAssistantBatch.foodParser!.entries.forEach((entry, index) => {
       const entryKey = buildLookupContextEntryKey(
         latestAssistantBatch.id,
         index,
@@ -3292,7 +3510,7 @@ export const FoodSearchModal = ({
   ]);
 
   const handleLogAllAiEntries = useCallback(
-    async (messageId, entries, closeModal = false) => {
+    async (messageId: string, entries: AiFoodEntry[], closeModal = false) => {
       if (!Array.isArray(entries) || entries.length === 0) return;
 
       const unloggedEntries = entries
@@ -3315,7 +3533,9 @@ export const FoodSearchModal = ({
     [handleLogAiEntry, loggedAiEntryKeys]
   );
 
-  const handleChatInputKeyDown = (event) => {
+  const handleChatInputKeyDown = (
+    event: KeyboardEvent<HTMLTextAreaElement>
+  ) => {
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
       sendChat();
@@ -3944,7 +4164,7 @@ export const FoodSearchModal = ({
                 getFavouritesSortLabel={getFavouritesSortLabel}
                 isFilterOpen={isFilterOpen}
                 setIsFilterOpen={setIsFilterOpen}
-                hasActiveFilters={hasActiveFilters}
+                hasActiveFilters={hasActiveFilters as boolean}
                 clearFilters={clearFilters}
                 selectedCategory={selectedCategory}
                 setSelectedCategory={setSelectedCategory}
@@ -4088,9 +4308,9 @@ export const FoodSearchModal = ({
           }
           if (isRecipeFood(pendingDeleteTarget)) {
             handleDeleteRecipeWithCleanup(
-              pendingDeleteTarget.recipeId ??
+              (pendingDeleteTarget.recipeId ??
                 pendingDeleteTarget.foodId ??
-                pendingDeleteTarget.id
+                pendingDeleteTarget.id) as string
             );
           } else if (pendingDeleteTarget.id != null) {
             onDeleteFavourite?.(pendingDeleteTarget.id);

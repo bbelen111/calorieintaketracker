@@ -11,6 +11,7 @@ import {
   alignScrollContainerToElement,
   createPickerScrollHandler,
 } from '../../../../utils/visuals/scroll';
+import { usePickerAlignment } from '../../../../hooks/usePickerAlignment';
 import type {
   PickerScrollHandler,
   ScrollTimer,
@@ -162,6 +163,7 @@ export const TimePickerModal = ({
 
   const selectionRef = useRef({ amPm: 'am', hours: 12, minutes: 0 });
   const hasAlignedRef = useRef(false);
+  const { alignNextFrame, alignNow } = usePickerAlignment();
 
   const initialParsed = useMemo(() => parseTimeString(value), [value]);
 
@@ -312,7 +314,7 @@ export const TimePickerModal = ({
 
     const parsed = parseTimeString(value);
 
-    const frame = requestAnimationFrame(() => {
+    return alignNextFrame(() => {
       selectionRef.current = {
         amPm: parsed.amPm,
         hours: parsed.hours,
@@ -341,12 +343,11 @@ export const TimePickerModal = ({
         );
       }
     });
-
-    return () => cancelAnimationFrame(frame);
-  }, [isOpen, value]);
+  }, [alignNextFrame, isOpen, value]);
 
   const handleItemClick = useCallback(
     (type: 'amPm' | 'hours' | 'minutes', value: string | number) => {
+      alignNow();
       if (type === 'amPm') {
         applySelection(
           value as string,
@@ -370,7 +371,7 @@ export const TimePickerModal = ({
         );
       }
     },
-    [applySelection]
+    [alignNow, applySelection]
   );
 
   const handleSave = useCallback(() => {

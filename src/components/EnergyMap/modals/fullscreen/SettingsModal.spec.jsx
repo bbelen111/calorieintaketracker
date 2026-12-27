@@ -114,8 +114,7 @@ const SettingsHarness = ({
 };
 
 describe('SettingsModal segmented navigation', () => {
-  it('opens each category from a simple list of Settings buttons', async () => {
-    const user = userEvent.setup();
+  it('opens on a simple list of Settings buttons', () => {
     render(<SettingsHarness />);
 
     const categoryNavigation = screen.getByRole('navigation', {
@@ -130,25 +129,29 @@ describe('SettingsModal segmented navigation', () => {
     );
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+  });
 
-    const pages = [
-      ['Open Profile & Health', 'Profile & Health', /^Age$/],
-      ['Open Units', 'Units', 'Body weight'],
-      ['Open Appearance', 'Appearance', 'Color theme'],
-      ['Open Home & Tips', 'Home & Tips', 'Live preview'],
-      ['Open Navigation', 'Navigation', 'Page order'],
-      ['Open Activity & Steps', 'Activity & Steps', /Daily NEAT/],
-      [
-        'Open Metabolic Adjustments',
-        'Metabolic Adjustments',
-        /EPOC \(Post-Exercise Burn\)/,
-      ],
-      ['Open Food & Macros', 'Food & Macros', 'Food search opens in'],
-      ['Open Notifications', 'Notifications', 'Enable notifications'],
-      ['Open Integrations', 'Integrations', 'Devices'],
-    ];
+  it.each([
+    ['Open Profile & Health', 'Profile & Health', /^Age$/],
+    ['Open Units', 'Units', 'Body weight'],
+    ['Open Appearance', 'Appearance', 'Color theme'],
+    ['Open Home & Tips', 'Home & Tips', 'Live preview'],
+    ['Open Navigation', 'Navigation', 'Page order'],
+    ['Open Activity & Steps', 'Activity & Steps', /Daily NEAT/],
+    [
+      'Open Metabolic Adjustments',
+      'Metabolic Adjustments',
+      /EPOC \(Post-Exercise Burn\)/,
+    ],
+    ['Open Food & Macros', 'Food & Macros', 'Food search opens in'],
+    ['Open Notifications', 'Notifications', 'Enable notifications'],
+    ['Open Integrations', 'Integrations', 'Devices'],
+  ])(
+    '%s shows the %s page and Back returns to the list',
+    async (buttonName, pageTitle, contentMatcher) => {
+      const user = userEvent.setup();
+      render(<SettingsHarness />);
 
-    for (const [buttonName, pageTitle, contentMatcher] of pages) {
       await user.click(screen.getByRole('button', { name: buttonName }));
 
       expect(
@@ -161,7 +164,7 @@ describe('SettingsModal segmented navigation', () => {
         screen.getByRole('navigation', { name: 'Settings categories' })
       ).toBeInTheDocument();
     }
-  });
+  );
 
   it('applies profile and appearance changes immediately through the existing callback', async () => {
     const user = userEvent.setup();

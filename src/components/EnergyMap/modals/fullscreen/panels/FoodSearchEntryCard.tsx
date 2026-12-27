@@ -10,10 +10,36 @@ import {
   getLookupErrorReasonMessage,
   getLookupErrorRecoveryHint,
 } from '../../../../../services/foodLookupContext';
+import type {
+  AiFoodEntry,
+  AiLookupMeta,
+  FoodLookupContext,
+} from '../../../../../types/ai.ts';
+import type { NutrientKey } from '../../../../../types/food.ts';
+import type { AiEntryActions, EntryKeyFlags } from './chatTypes.ts';
+
+interface FoodSearchEntryCardProps extends AiEntryActions {
+  entry: AiFoodEntry;
+  entryKey: string;
+  index: number;
+  aiEntryLookupByKey?: FoodLookupContext;
+  expandedAiEntryKeys: EntryKeyFlags;
+  expandedTraceKeys: EntryKeyFlags;
+  expandedTechnicalTraceKeys: EntryKeyFlags;
+  loggedAiEntryKeys: EntryKeyFlags;
+  favouritedAiEntryKeys: EntryKeyFlags;
+  toggleTraceExpansion: (entryKey: string) => void;
+  toggleTechnicalTraceExpansion: (entryKey: string) => void;
+}
 
 // Micronutrients shown beside the category tag - same labels/colours as the
 // Tracker's micro row. `null`/absent means untracked and is simply not rendered.
-const MICRO_ITEMS = [
+const MICRO_ITEMS: {
+  key: NutrientKey;
+  label: string;
+  className: string;
+  format: (value: number) => string;
+}[] = [
   {
     key: 'fiber',
     label: 'Fiber',
@@ -40,7 +66,7 @@ const MICRO_ITEMS = [
   },
 ];
 
-const getLookupStatusLabel = (lookupMeta) => {
+const getLookupStatusLabel = (lookupMeta: AiLookupMeta | null | undefined) => {
   const decisionReason = String(lookupMeta?.decisionReason || '')
     .trim()
     .toLowerCase();
@@ -90,7 +116,15 @@ const getLookupStatusLabel = (lookupMeta) => {
 
 // Small stat chip used in the macro strip. Kept purely presentational —
 // no logic changes vs. the values already computed above.
-const MacroChip = ({ label, value, dotClassName }) => (
+const MacroChip = ({
+  label,
+  value,
+  dotClassName,
+}: {
+  label: string;
+  value: string;
+  dotClassName: string;
+}) => (
   <div className="flex flex-col items-center gap-0.5 flex-1 min-w-0">
     <div className="flex items-center gap-1">
       <span className={`w-1.5 h-1.5 rounded-full ${dotClassName}`} />
@@ -120,7 +154,7 @@ export const FoodSearchEntryCard = ({
   handleLogAiEntry,
   handleSaveAiFavourite,
   getFoodSearchSourceLabel,
-}) => {
+}: FoodSearchEntryCardProps) => {
   const { food: foodUnit, energy } = useUnits();
   const isExpanded = expandedAiEntryKeys[entryKey] === true;
   const isTraceExpanded = expandedTraceKeys[entryKey] === true;
@@ -140,7 +174,7 @@ export const FoodSearchEntryCard = ({
     null;
   const primaryLookupReasonCode =
     prioritizedLookupReasonCode ||
-    lookupReasonBySource?.[lookupMeta?.usedSource] ||
+    lookupReasonBySource?.[lookupMeta?.usedSource as string] ||
     Object.values(lookupReasonBySource)[0] ||
     null;
   const primaryLookupReasonMessage = getLookupErrorReasonMessage(
@@ -250,7 +284,7 @@ export const FoodSearchEntryCard = ({
                 <span key={key} className="whitespace-nowrap">
                   {label}:{' '}
                   <span className={`font-semibold ${className}`}>
-                    {format(entry[key])}
+                    {format(entry[key]!)}
                   </span>
                 </span>
               ))}
@@ -361,7 +395,7 @@ export const FoodSearchEntryCard = ({
                         <p className="text-[11px] text-foreground">
                           Source:{' '}
                           <span className="text-muted">
-                            {getFoodSearchSourceLabel(lookupMeta.usedSource)}
+                            {getFoodSearchSourceLabel(lookupMeta.usedSource!)}
                           </span>
                         </p>
                         <p className="text-[11px] text-foreground">
