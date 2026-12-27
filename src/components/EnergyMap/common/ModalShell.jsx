@@ -20,13 +20,13 @@ import {
   calculateLayerOpacity,
   modalStackManager,
   queueTask,
-} from '../../../utils/visuals/modalStack.js';
+} from '../../../utils/visuals/modalStack.ts';
 
 // ============================================================================
 // MODAL STACK MANAGER - Tracks all open modals with stable ordering
 // ============================================================================
 
-// The singleton lives in `utils/visuals/modalStack.js` (lane allocation,
+// The singleton lives in `utils/visuals/modalStack.ts` (lane allocation,
 // backdrop opacity math and the hardware-back dismissal), so all of it stays
 // unit-testable without a DOM and the orchestrator can reach it too.
 

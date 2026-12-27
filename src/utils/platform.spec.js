@@ -7,7 +7,7 @@ import {
   isAndroid,
   isIOS,
   isNative,
-} from './platform.js';
+} from './platform.ts';
 
 /**
  * Platform resolution contract.

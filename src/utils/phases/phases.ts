@@ -1,4 +1,4 @@
-import { MEAL_TYPE_ORDER } from '../../constants/meal/mealTypes.js';
+import { MEAL_TYPE_ORDER } from '../../constants/meal/mealTypes.ts';
 import { formatDateKeyUtc } from '../data/dateKeys.ts';
 import {
   getRestingHrSeries,
@@ -9,7 +9,7 @@ import {
   NUTRIENT_KEYS,
   accumulateNutrientTotals,
   computeNutrientCoverage,
-} from '../../constants/nutrients/nutrients.js';
+} from '../../constants/nutrients/nutrients.ts';
 import type {
   FoodEntry,
   MicroValues,

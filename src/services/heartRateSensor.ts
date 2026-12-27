@@ -23,7 +23,7 @@ import {
   getHeartRateZone,
   parseHeartRateMeasurement,
 } from '../utils/calculations/heartRate.ts';
-import { isNative } from '../utils/platform.js';
+import { isNative } from '../utils/platform.ts';
 import type { BleClientInterface } from '@capacitor-community/bluetooth-le';
 import type { HeartRateSensor } from '../types/userData.ts';
 import type { HeartRateZoneModel } from '../utils/calculations/heartRate.ts';

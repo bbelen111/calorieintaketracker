@@ -7,7 +7,7 @@ import {
   OVERLAY_MAX_OPACITY,
   calculateLayerOpacity,
   calculateStackTargetOpacity,
-} from '../../utils/visuals/modalStack.js';
+} from '../../utils/visuals/modalStack.ts';
 
 /**
  * These rules underpin every modal in the app: z-index lane allocation decides
@@ -292,7 +292,7 @@ describe('modalStack - dismissal (hardware back)', () => {
 
   it('exposes one shared stack and a helper over it', async () => {
     const { modalStackManager, closeTopmostStackedModal } =
-      await import('../../utils/visuals/modalStack.js');
+      await import('../../utils/visuals/modalStack.ts');
 
     expect(modalStackManager).toBeInstanceOf(ModalStackManager);
     expect(closeTopmostStackedModal()).toBe(false);

@@ -7,7 +7,7 @@
  * refused, the missing parts are simply empty.
  */
 import { Capacitor, registerPlugin } from '@capacitor/core';
-import { isNative } from '../utils/platform.js';
+import { isNative } from '../utils/platform.ts';
 import type { TelemetrySample, TimeWindow } from '../types/sessions.ts';
 import type { HealthWorkoutDetails } from '../utils/sessions/workoutImport.ts';
 

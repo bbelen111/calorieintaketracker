@@ -83,7 +83,7 @@ Migration behavior is now intentionally minimal:
 ### Default Data
 
 `getDefaultEnergyMapData()` in `utils/data/storage.ts` defines the full schema with defaults. Key defaults:
-- `age: 21`, `weight: 74`, `height: 168`, `gender: 'male'`, `theme: 'auto'`, `backdropStyle: 'spotlight'` (normalized by `constants/appearance/backdrop.js`), `fontScale: 'default'`, `uiDensity: 'default'`, `motionPreference: 'system'`, `onTargetToleranceKcal: 100`, `unitPreferences` all metric (`kg`, `cm`, `km`, `g`, `kcal`), `screenOrder` = `DEFAULT_SCREEN_ORDER`, `screenLoopEnabled: true`, `homePhasePromptEnabled: true`, `injectCalorieTargetStepsToTdee: false`, `cardHintsSeen: {}` (normalized by `constants/onboarding/cardHints.js`)
+- `age: 21`, `weight: 74`, `height: 168`, `gender: 'male'`, `theme: 'auto'`, `backdropStyle: 'spotlight'` (normalized by `constants/appearance/backdrop.ts`), `fontScale: 'default'`, `uiDensity: 'default'`, `motionPreference: 'system'`, `onTargetToleranceKcal: 100`, `unitPreferences` all metric (`kg`, `cm`, `km`, `g`, `kcal`), `screenOrder` = `DEFAULT_SCREEN_ORDER`, `screenLoopEnabled: true`, `homePhasePromptEnabled: true`, `injectCalorieTargetStepsToTdee: false`, `cardHintsSeen: {}` (normalized by `constants/onboarding/cardHints.ts`)
 - `selectedGoal: 'maintenance'`, `goalChangedAt: Date.now()`
 - `stepGoal: 10000`, `selectedTrainingType: 'trainingtype_1'`, `trainingDuration: 2`
 - 6 preset training types in `trainingType` with calories/hour values (`trainingtype_1..6` → bodybuilding 220, powerlifting 180, strongman 280, crossfit 300, calisthenics 240, custom 220)
@@ -230,7 +230,7 @@ Migration behavior is now intentionally minimal:
 **Micro nutrients (fiber, sodium, saturatedFats, sugars) are optional and NULL
 semantic.** `null`/absent = untracked (rendered as —); `0` = measured zero. The
 canonical defs + normalizers/invariant clamps live in
-`src/constants/nutrients/nutrients.js`. Units: fiber/saturatedFats/sugars in
+`src/constants/nutrients/nutrients.ts`. Units: fiber/saturatedFats/sugars in
 grams (1 decimal), sodium in **milligrams** (whole integer). Soft source-scoped
 invariants clamp invalid data (`saturatedFats <= fats`, `sugars <= carbs`,
 and for US/USDA "carb by difference" sources only, `sugars + fiber <= carbs`);

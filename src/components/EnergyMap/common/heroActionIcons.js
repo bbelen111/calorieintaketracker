@@ -14,7 +14,7 @@ import {
 import { HERO_ACTION_METRICS } from '../../../constants/appearance/heroAction';
 
 // Presentation only: the metric list and copy live in
-// `constants/appearance/heroAction.js`. The pill reads the icon off the display
+// `constants/appearance/heroAction.ts`. The pill reads the icon off the display
 // model's `iconKey`; Settings looks it up by metric key.
 export const HERO_ACTION_ICONS_BY_KEY = {
   utensils: Utensils,

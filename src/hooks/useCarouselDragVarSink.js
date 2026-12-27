@@ -8,7 +8,7 @@ import { registerCarouselDragVarSink } from '../utils/visuals/carouselDragVars';
  *
  * The variables are written onto the element itself rather than `:root`, so a
  * drag frame only invalidates the chrome's own small subtree instead of the whole
- * document (see utils/visuals/carouselDragVars.js). React never owns the element's
+ * document (see utils/visuals/carouselDragVars.ts). React never owns the element's
  * transform/transition — the shell writes them imperatively — so re-renders never
  * clobber the live values.
  */

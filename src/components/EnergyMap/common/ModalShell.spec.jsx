@@ -4,11 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ModalShell } from './ModalShell';
 import { CapacitorMock } from '../../../tests/mocks/capacitor.js';
-import { closeTopmostStackedModal } from '../../../utils/visuals/modalStack.js';
+import { closeTopmostStackedModal } from '../../../utils/visuals/modalStack.ts';
 import {
   resetMotionMode,
   setMotionMode,
-} from '../../../utils/visuals/motionPreference.js';
+} from '../../../utils/visuals/motionPreference.ts';
 
 /**
  * ModalShell owns the keyboard-aware geometry for *centered* modals. Android

@@ -17,7 +17,7 @@
 import {
   NUTRIENT_BOUNDS,
   NUTRIENT_KEYS,
-} from '../../constants/nutrients/nutrients.js';
+} from '../../constants/nutrients/nutrients.ts';
 import { scaleMacrosFromPer100g } from './portionNormalization.ts';
 import { METRIC_UNITS } from '../units/unitFormatter.ts';
 import type {

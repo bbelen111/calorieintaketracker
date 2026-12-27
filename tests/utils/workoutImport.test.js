@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { cardioTypes } from '../../src/constants/cardio/cardioTypes.js';
+import { cardioTypes } from '../../src/constants/cardio/cardioTypes.ts';
 import {
   INDOOR_WORKOUT_CARDIO_TYPE,
   WORKOUT_TYPE_TO_CARDIO_TYPE,

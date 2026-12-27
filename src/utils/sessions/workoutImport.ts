@@ -19,7 +19,7 @@ import {
 import {
   getDateKeyFromEpochMs,
   getTimeOfDayFromEpochMs,
-} from '../formatting/time.js';
+} from '../formatting/time.ts';
 import { aggregateQuantityBySourceDetailed } from '../healthConnectWindow.ts';
 import { clipIntervals, getOverlapMs } from './intervals.ts';
 import { buildStoredRoute } from './routePolyline.ts';

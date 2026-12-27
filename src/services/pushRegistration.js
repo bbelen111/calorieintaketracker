@@ -10,7 +10,7 @@
  * UUID, platform (`ios` | `android`), device token, and opted-in topic keys.
  */
 import { Preferences } from '@capacitor/preferences';
-import { getPlatform, isNative } from '../utils/platform.js';
+import { getPlatform, isNative } from '../utils/platform.ts';
 
 export const PUSH_INSTALLATION_ID_KEY = 'energyMapPushInstallationId';
 export const PUSH_REGISTRATION_CACHE_KEY = 'energyMapPushRegistrationCache';

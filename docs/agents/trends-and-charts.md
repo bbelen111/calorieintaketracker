@@ -29,8 +29,8 @@
 
 ### Chart Gap Handling (Weight / BodyFat Tracker Charts)
 
-- Timeline slots are built by `buildTaggedChartSlots({ days, getValue, minValue, range, chartWidth, windowSize, chartHeight })` in `utils/visuals/trackerHelpers.jsx`: real entries map to `{ date, value, x, y, isInterpolated: false }`; interior missing days are **linearly interpolated** between their nearest real neighbours and tagged `{ isInterpolated: true, gapLength }` (`gapLength` = consecutive missing days in that run); leading/trailing empty slots stay `null` — no invented data at the chart edges.
-- `buildGapAwarePathRuns(taggedPoints, options?)` in `utils/visuals/bezierPath.js` groups tagged slots into drawable runs with gap tiers:
+- Timeline slots are built by `buildTaggedChartSlots({ days, getValue, minValue, range, chartWidth, windowSize, chartHeight })` in `utils/visuals/trackerHelpers.tsx`: real entries map to `{ date, value, x, y, isInterpolated: false }`; interior missing days are **linearly interpolated** between their nearest real neighbours and tagged `{ isInterpolated: true, gapLength }` (`gapLength` = consecutive missing days in that run); leading/trailing empty slots stay `null` — no invented data at the chart edges.
+- `buildGapAwarePathRuns(taggedPoints, options?)` in `utils/visuals/bezierPath.ts` groups tagged slots into drawable runs with gap tiers:
   - `gapLength <= GAP_SOLID_MAX_DAYS (7)` → bridged **seamlessly**: interpolated slots merge into the current solid run (no split, one continuous stroke)
   - any longer gap (`GAP_DASHED_MAX_DAYS` is `Infinity`) → still bridged by a separate dashed stroke (`GAP_DASH_PATTERN = '4 6'`) anchored at the preceding real point and closed by the next real point; the line never splits unless a caller passes a finite `dashedMaxGapDays`
   - curves are monotone cubic (Fritsch–Carlson tangents, flat only at a drawn edge leader), never flat-control-point S-curves: those turned dense sloped data into a visible staircase wobble

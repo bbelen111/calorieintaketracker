@@ -3,7 +3,7 @@ import {
   getDateKeyFromEpochMs,
   getEpochMsFromDateAndTime,
   normalizeTimeOfDay,
-} from '../formatting/time.js';
+} from '../formatting/time.ts';
 import { MAX_EPOC_CARRYOVER_WINDOW_MINUTES } from './epoc.ts';
 import {
   getSessionActiveSeconds,

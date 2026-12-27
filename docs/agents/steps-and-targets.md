@@ -4,7 +4,7 @@
 
 ## Step Sync Integration (`hooks/useHealthConnect.ts`)
 
-Native step data sync via `@capgo/capacitor-health` on **both** native platforms: Health Connect on Android, HealthKit on iOS. The hook is gated by `isAndroid() || isIOS()` from `src/utils/platform.js` — never by an inline `Capacitor.getPlatform() === 'android'`.
+Native step data sync via `@capgo/capacitor-health` on **both** native platforms: Health Connect on Android, HealthKit on iOS. The hook is gated by `isAndroid() || isIOS()` from `src/utils/platform.ts` — never by an inline `Capacitor.getPlatform() === 'android'`.
 
 **Status lifecycle:** `'unavailable'` → `'not_installed'` → `'disconnected'` → `'connecting'` → `'connected'` | `'error'`
 

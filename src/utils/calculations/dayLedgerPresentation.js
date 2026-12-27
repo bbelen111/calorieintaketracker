@@ -23,7 +23,7 @@ import {
   getTodayDateKey,
   getWindowDateKeys,
 } from '../data/dateKeys.ts';
-import { MEAL_TYPE_ORDER, MEAL_TYPES } from '../../constants/meal/mealTypes.js';
+import { MEAL_TYPE_ORDER, MEAL_TYPES } from '../../constants/meal/mealTypes.ts';
 import {
   deriveDailyLogStatus,
   LOG_COMPLETION_STATUS,

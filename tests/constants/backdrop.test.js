@@ -8,7 +8,7 @@ import {
   DEFAULT_BACKDROP_STYLE_KEY,
   applyBackdropStyle,
   normalizeBackdropStyleKey,
-} from '../../src/constants/appearance/backdrop.js';
+} from '../../src/constants/appearance/backdrop.ts';
 import {
   getDefaultEnergyMapData,
   loadEnergyMapData,

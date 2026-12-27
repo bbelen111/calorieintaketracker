@@ -28,7 +28,7 @@ import initSqlJs from 'sql.js';
 import {
   normalizeNutrients,
   normalizeNutrientValue,
-} from '../../src/constants/nutrients/nutrients.js';
+} from '../../src/constants/nutrients/nutrients.ts';
 
 const PROJECT_ROOT = globalThis.process.cwd();
 const CANONICAL_DB_PATH = path.resolve(

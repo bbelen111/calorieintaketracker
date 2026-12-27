@@ -56,7 +56,7 @@ export interface FoodEntry extends MacroValues, Partial<MicroValues> {
   aiLookupSource?: string | null;
 }
 
-/** One day's entries per meal type (`constants/meal/mealTypes.js`). */
+/** One day's entries per meal type (`constants/meal/mealTypes.ts`). */
 export type DayMeals = Record<string, FoodEntry[]>;
 export type NutritionData = Record<DateKey, DayMeals>;
 

@@ -68,7 +68,7 @@ export const PACE_TOLERANCE_SHARE = 0.25;
 /** ...and never tighter than this (kg/wk), which also reads as "holding". */
 export const PACE_TOLERANCE_MIN_KG = 0.1;
 
-// `getGoalAlignmentText` (utils/visuals/trackerHelpers.jsx) wording for a
+// `getGoalAlignmentText` (utils/visuals/trackerHelpers.tsx) wording for a
 // directional goal moving faster than its band. Kept in one place so the
 // nudge and the verdict cannot disagree.
 export const ALIGNMENT_TEXT_FASTER = 'Faster than goal target';

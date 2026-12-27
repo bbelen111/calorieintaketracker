@@ -15,7 +15,7 @@ import { normalizeHeartRateEntry } from '../measurements/heartRate.ts';
 import {
   NUTRIENT_KEYS,
   normalizeNutrientValue,
-} from '../../constants/nutrients/nutrients.js';
+} from '../../constants/nutrients/nutrients.ts';
 import type { MicroValues, NutrientKey } from '../../types/food.ts';
 import type { HeartRateEntry } from '../../types/measurements.ts';
 import type { GoalKey, Phase } from '../../types/phases.ts';

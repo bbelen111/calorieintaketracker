@@ -15,7 +15,7 @@ import {
   deriveSessionTimestamps,
   getDateKeyFromEpochMs,
   getTimeOfDayFromEpochMs,
-} from '../formatting/time.js';
+} from '../formatting/time.ts';
 import type { Untrusted } from '../../types/primitives.ts';
 import type {
   AnySessionFields,

@@ -35,7 +35,7 @@ const {
 const { didHistoryLoad, getDefaultEnergyMapData, loadEnergyMapData } =
   await import('../../src/utils/data/storage.ts');
 const { buildFullExportPayload, parseFullExportText } =
-  await import('../../src/utils/data/fullExport.js');
+  await import('../../src/utils/data/fullExport.ts');
 const { useEnergyMapStore } =
   await import('../../src/store/useEnergyMapStore.ts');
 const get = () => useEnergyMapStore.getState();

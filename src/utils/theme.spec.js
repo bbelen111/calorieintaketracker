@@ -6,7 +6,7 @@ import {
   NavigationBarMock,
   StatusBarMock,
 } from '../tests/mocks/capacitor.js';
-import { applyNativeTheme } from './theme.js';
+import { applyNativeTheme } from './theme.ts';
 
 /**
  * Native theme contract, per platform.

@@ -18,7 +18,7 @@ import {
   calculateCalorieBreakdown,
 } from '../../src/utils/calculations/calculations.ts';
 import { buildDailySnapshot } from '../../src/utils/calculations/dailySnapshots.ts';
-import { cardioTypes } from '../../src/constants/cardio/cardioTypes.js';
+import { cardioTypes } from '../../src/constants/cardio/cardioTypes.ts';
 
 export const GOLDEN_DATE_KEY = '2026-03-10';
 const PREVIOUS_DATE_KEY = '2026-03-09';

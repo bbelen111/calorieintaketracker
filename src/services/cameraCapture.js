@@ -10,7 +10,7 @@
 import {
   computeCoverCrop,
   fitWithinMaxEdge,
-} from '../utils/visuals/cameraFrame.js';
+} from '../utils/visuals/cameraFrame.ts';
 
 /**
  * Size budget for one captured photo. The AI proxy rejects a `messages` payload

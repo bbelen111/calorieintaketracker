@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   describeCardioTier,
   describeTrainingTier,
-} from '../../src/utils/formatting/burnTier.js';
+} from '../../src/utils/formatting/burnTier.ts';
 
 test('each cardio tier is named, and a flat distance says it is assumed', () => {
   const cardio = (tier, inputs = {}) => describeCardioTier({ tier, inputs });

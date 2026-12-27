@@ -3,12 +3,12 @@
  * for the step bridge (`hooks/useHealthConnect.ts`) and the heart-rate sync
  * (`services/heartRateSync.ts`), so both map availability identically.
  *
- * Platform gating goes through `utils/platform.js` (never an inline
+ * Platform gating goes through `utils/platform.ts` (never an inline
  * `Capacitor.getPlatform()`); see `docs/agents/steps-and-targets.md` for the
  * per-platform authorization semantics.
  */
 import { Health } from '@capgo/capacitor-health';
-import { isAndroid, isIOS } from '../utils/platform.js';
+import { isAndroid, isIOS } from '../utils/platform.ts';
 import { HealthConnectStatus } from '../constants/health/healthSources.ts';
 import type { HealthDataType } from '@capgo/capacitor-health';
 import type { HealthStatus } from '../constants/health/healthSources.ts';

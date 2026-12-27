@@ -35,7 +35,7 @@ import {
 } from '../calculations/calculations.ts';
 import { normalizeDateKey } from '../measurements/weight.ts';
 import { createUnitFormatter } from '../units/unitFormatter.ts';
-import { cardioTypes as baseCardioTypes } from '../../constants/cardio/cardioTypes.js';
+import { cardioTypes as baseCardioTypes } from '../../constants/cardio/cardioTypes.ts';
 import {
   getSessionElapsedSeconds,
   getSessionWindow,

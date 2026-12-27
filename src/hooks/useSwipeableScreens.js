@@ -32,7 +32,7 @@ import { publishCarouselDragVars } from '../utils/visuals/carouselDragVars';
 
 // Re-exported for callers that key off the peek geometry (hard sync point with
 // `.carousel-slide` in index.css); the canonical definition lives in
-// utils/visuals/carouselLoop.js.
+// utils/visuals/carouselLoop.ts.
 export { SCREEN_EDGE_PEEK_PX };
 
 const BASE_SWIPE_THRESHOLD = 130;
@@ -77,7 +77,7 @@ const createIdleGesture = () => ({
  * Clone-free carousel for the five app screens, looping by default.
  *
  * Every screen is rendered exactly once and positioned by its own transform (see
- * utils/visuals/carouselLoop.js). While looping the offsets wrap, so the carousel
+ * utils/visuals/carouselLoop.ts). While looping the offsets wrap, so the carousel
  * loops in both directions without duplicated slides, ghost cells or
  * normalization timers; the position is a single continuous, unbounded value and
  * normalizing it after a wrap is invisible because the transforms are periodic.

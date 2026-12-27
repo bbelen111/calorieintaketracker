@@ -8,7 +8,7 @@
  * its own inline copy of the status constants (a copy that could silently drift
  * from the hook's).
  */
-import { isIOS } from '../../utils/platform.js';
+import { isIOS } from '../../utils/platform.ts';
 
 /**
  * Connection status states.

@@ -5,7 +5,7 @@ import {
   setupEnergyMapStore,
   useEnergyMapStore,
 } from '../../src/store/useEnergyMapStore.ts';
-import { CARD_HINT_KEYS } from '../../src/constants/onboarding/cardHints.js';
+import { CARD_HINT_KEYS } from '../../src/constants/onboarding/cardHints.ts';
 import { installWindowStorage } from '../helpers/capacitorShims.js';
 
 const originalWindow = globalThis.window;

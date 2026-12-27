@@ -9,7 +9,7 @@ import {
   sanitizeExportFileName,
   saveTextFile,
   saveTextFileToDevice,
-} from './fileShare.js';
+} from './fileShare.ts';
 
 /**
  * Export delivery contract.

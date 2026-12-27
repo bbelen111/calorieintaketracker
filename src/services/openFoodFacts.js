@@ -5,7 +5,7 @@ import {
   normalizeNutrients,
   normalizeNutrientValue,
   scaleNutrientValues,
-} from '../constants/nutrients/nutrients.js';
+} from '../constants/nutrients/nutrients.ts';
 import { KJ_PER_KCAL, roundTo } from '../utils/units/unitFormatter.ts';
 
 const API_BASE = (

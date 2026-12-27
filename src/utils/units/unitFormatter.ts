@@ -16,7 +16,7 @@ import {
   STEP_LENGTH_MAX_CM,
   STEP_LENGTH_MIN_CM,
 } from '../../constants/activity/stepBurn.ts';
-import { formatOne } from '../formatting/format.js';
+import { formatOne } from '../formatting/format.ts';
 import { MAX_WEIGHT_KG, MIN_WEIGHT_KG } from '../measurements/weight.ts';
 import { HEIGHT_MAX, HEIGHT_MIN } from '../measurements/profile.ts';
 import type { UnitPreferences } from '../../types/userData.ts';
@@ -450,7 +450,7 @@ export const createFoodUnit = (unit: UnitPreferences['foodWeight']) => {
     if (converted == null) {
       return DASH;
     }
-    return isOunce ? trimOne(converted) : formatOne(converted);
+    return isOunce ? trimOne(converted) : (formatOne(converted) as string);
   };
 
   const format = (
@@ -557,7 +557,7 @@ const createEnergy = (unit: UnitPreferences['energy']) => {
    */
   const compact = (kcal: unknown): string => {
     if (!isKj) {
-      return formatOne(kcal);
+      return formatOne(kcal) as string;
     }
     return value(kcal);
   };

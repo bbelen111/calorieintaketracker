@@ -17,7 +17,7 @@
 // - A metric with no goal has no progress outline (`progress: null`), which is
 //   different from 0 % (a goal exists and nothing is done yet).
 
-import { HERO_ACTION_METRICS } from '../../constants/appearance/heroAction.js';
+import { HERO_ACTION_METRICS } from '../../constants/appearance/heroAction.ts';
 import { normalizeOnTargetTolerance } from '../../constants/goals/onTarget.ts';
 import { calculateRollingEnergyBalance } from './rollingEnergyBalance.ts';
 import {

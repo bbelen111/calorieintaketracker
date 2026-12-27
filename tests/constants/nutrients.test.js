@@ -10,7 +10,7 @@ import {
   accumulateNutrientTotals,
   computeNutrientCoverage,
   formatNutrientValue,
-} from '../../src/constants/nutrients/nutrients.js';
+} from '../../src/constants/nutrients/nutrients.ts';
 
 test('NUTRIENT_KEYS covers the four added nutrients in canonical order', () => {
   assert.deepEqual(NUTRIENT_KEYS, [

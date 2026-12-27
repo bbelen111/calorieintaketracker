@@ -8,8 +8,8 @@ import {
   buildFullExportPayload,
   describeFullExportSummary,
   parseFullExportText,
-} from '../../src/utils/data/fullExport.js';
-import * as exportModule from '../../src/utils/export.js';
+} from '../../src/utils/data/fullExport.ts';
+import * as exportModule from '../../src/utils/export.ts';
 
 const NOW = new Date('2026-03-10T12:00:00.000Z');
 
@@ -77,7 +77,7 @@ test('buildFullExportPayload returns null when there is nothing to export', () =
   assert.equal(buildFullExportPayload([], NOW), null);
 });
 
-test('export.js keeps re-exporting the format helpers for existing callers', () => {
+test('export.ts keeps re-exporting the format helpers for existing callers', () => {
   assert.equal(exportModule.buildFullExportPayload, buildFullExportPayload);
   assert.equal(
     exportModule.FULL_EXPORT_FORMAT_VERSION,

@@ -26,14 +26,14 @@ const THEME_CLASSES = [
 const App = () => {
   const theme = useEnergyMapStore((state) => state.theme);
   const isLoaded = useEnergyMapStore((state) => state.isLoaded);
-  // Display scale (see constants/appearance/uiScale.js): primitives, so this only
+  // Display scale (see constants/appearance/uiScale.ts): primitives, so this only
   // re-renders when the user actually changes one of them.
   const fontScale = useEnergyMapStore((state) => state.userData?.fontScale);
   const uiDensity = useEnergyMapStore((state) => state.userData?.uiDensity);
   const backdropStyle = useEnergyMapStore(
     (state) => state.userData?.backdropStyle
   );
-  // Animations preference (see constants/appearance/motion.js) and the mode it
+  // Animations preference (see constants/appearance/motion.ts) and the mode it
   // resolves to, which every motion-aware component reads.
   const motionPreference = useEnergyMapStore(
     (state) => state.userData?.motionPreference

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { App } from '@capacitor/app';
 import { Health } from '@capgo/capacitor-health';
-import { isAndroid, isIOS } from '../utils/platform.js';
+import { isAndroid, isIOS } from '../utils/platform.ts';
 import {
   HealthConnectStatus,
   getHealthSourceName,

@@ -1,4 +1,4 @@
-import { scaleNutrientValues } from '../../constants/nutrients/nutrients.js';
+import { scaleNutrientValues } from '../../constants/nutrients/nutrients.ts';
 import type { FoodItem, NutritionValues } from '../../types/food.ts';
 
 interface EntryAmount {

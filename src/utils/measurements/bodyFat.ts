@@ -1,5 +1,5 @@
 import { normalizeDateKey } from './weight.ts';
-import { buildBezierPaths } from '../visuals/bezierPath.js';
+import { buildBezierPaths } from '../visuals/bezierPath.ts';
 import {
   calculateTrapezoidalWindowAverage,
   MAX_TREND_FALLBACK_SPAN_DAYS,

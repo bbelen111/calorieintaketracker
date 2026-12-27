@@ -5,7 +5,7 @@ import {
   buildBezierPaths,
   buildGapAwarePathRuns,
   GAP_DASH_PATTERN,
-} from '../../src/utils/visuals/bezierPath.js';
+} from '../../src/utils/visuals/bezierPath.ts';
 
 const pt = (x, y, extra = {}) => ({ x, y, ...extra });
 

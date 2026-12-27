@@ -5,7 +5,7 @@ import {
   describeHeartRateHint,
   describeIntensityHint,
   describeTimeHint,
-} from '../../src/utils/formatting/sessionHints.js';
+} from '../../src/utils/formatting/sessionHints.ts';
 import { buildHundredthsWheel } from '../../src/utils/units/wheelConfigs.ts';
 
 const intensity = (overrides) =>

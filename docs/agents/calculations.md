@@ -97,10 +97,10 @@ Do not duplicate target planning formulas in components.
 - `utils/calculations/locomotionCost.js` owns the walk / run cost. Walking shares the `STEP_PACE_PRESETS` anchors, then curves to 0.95 kcal/kg/km at 2.2 m/s; running is 1.0. One run share blends the level and climb costs, so no speed has a jump.
 - Training effort is heart rate (0.65–1.35), else RPE (`0.25 + 0.10 × RPE`, held to 0.65–1.25), else intensity (0.75 / 1.0 / 1.25). Tables and body regions live in `constants/activity/trainingEffort.ts`. Type rates are for a 75 kg person, or 62 kg of lean mass when body fat is tracked.
 - RPE also decides the stored `intensity`, because EPOC, the ledger, the calendar and notifications read that field.
-- The forms name the tier with `utils/formatting/burnTier.js`; the breakdown spells out the equation in `common/SessionBurnLine.jsx`. Both read the pricing result, so they cannot disagree with the total.
+- The forms name the tier with `utils/formatting/burnTier.ts`; the breakdown spells out the equation in `common/SessionBurnLine.jsx`. Both read the pricing result, so they cannot disagree with the total.
 - Saved snapshots from before net pricing stay as they were; session rows on those days are priced live.
 
-**Step/cardio overlap model (Option 2):** `utils/calculations/steps.ts` handles overlap deduction using explicit cardio-type metadata from `constants/cardio/cardioTypes.js`.
+**Step/cardio overlap model (Option 2):** `utils/calculations/steps.ts` handles overlap deduction using explicit cardio-type metadata from `constants/cardio/cardioTypes.ts`.
 - `cardioTypes[<key>].ambulatory` decides whether a session is step-based.
 - `resolveSessionSteps` picks the count: the user's `manualSteps`, else `metrics.recordedSteps`, else the cadence estimate. A known 0 deducts 0.
 - `cardioTypes[<key>].cadence` is the type-specific baseline steps/min of that estimate.

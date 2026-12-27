@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { App } from '@capacitor/app';
-import { isAndroid } from '../utils/platform.js';
+import { isAndroid } from '../utils/platform.ts';
 
 const DEFAULT_EXIT_CONFIRM_WINDOW_MS = 2000;
 

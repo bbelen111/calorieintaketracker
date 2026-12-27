@@ -14,12 +14,12 @@ import {
 import {
   describeCardioTier,
   describeTrainingTier,
-} from '../../src/utils/formatting/burnTier.js';
+} from '../../src/utils/formatting/burnTier.ts';
 import {
   resolveCardioPricing,
   resolveTrainingPricing,
 } from '../../src/utils/calculations/calculations.ts';
-import { cardioTypes } from '../../src/constants/cardio/cardioTypes.js';
+import { cardioTypes } from '../../src/constants/cardio/cardioTypes.ts';
 
 const USER = { weight: 75, age: 30, height: 175, gender: 'male' };
 

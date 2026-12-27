@@ -10,32 +10,32 @@ import {
   normalizeStepPace,
   normalizeSyncedDistanceMeters,
 } from '../../constants/activity/stepBurn.ts';
-import { cardioTypes as baseCardioTypes } from '../../constants/cardio/cardioTypes.js';
+import { cardioTypes as baseCardioTypes } from '../../constants/cardio/cardioTypes.ts';
 import {
   DEFAULT_FONT_SCALE_KEY,
   DEFAULT_UI_DENSITY_KEY,
   normalizeFontScaleKey,
   normalizeUiDensityKey,
-} from '../../constants/appearance/uiScale.js';
+} from '../../constants/appearance/uiScale.ts';
 import {
   DEFAULT_MOTION_PREFERENCE_KEY,
   normalizeMotionPreferenceKey,
-} from '../../constants/appearance/motion.js';
+} from '../../constants/appearance/motion.ts';
 import {
   DEFAULT_BACKDROP_STYLE_KEY,
   normalizeBackdropStyleKey,
-} from '../../constants/appearance/backdrop.js';
+} from '../../constants/appearance/backdrop.ts';
 import {
   DEFAULT_HOME_HERO_STYLE_KEY,
   normalizeHomeHeroStyleKey,
-} from '../../constants/appearance/homeHeroStyle.js';
+} from '../../constants/appearance/homeHeroStyle.ts';
 import {
   DEFAULT_HERO_ACTION_METRIC,
   DEFAULT_HERO_TILE_LEFT_METRIC,
   DEFAULT_HERO_TILE_RIGHT_METRIC,
   readHeroSlots,
-} from '../../constants/appearance/heroAction.js';
-import { normalizeCardHintsSeen } from '../../constants/onboarding/cardHints.js';
+} from '../../constants/appearance/heroAction.ts';
+import { normalizeCardHintsSeen } from '../../constants/onboarding/cardHints.ts';
 import {
   DEFAULT_ON_TARGET_TOLERANCE_KCAL,
   normalizeOnTargetTolerance,
@@ -48,7 +48,7 @@ import {
 import {
   DEFAULT_SCREEN_ORDER,
   normalizeScreenOrder,
-} from '../../constants/navigation/screens.js';
+} from '../../constants/navigation/screens.ts';
 import {
   DEFAULT_ACTIVITY_HERO_ORDER,
   normalizeActivityHeroOrder,
@@ -73,7 +73,7 @@ import {
 import {
   DEFAULT_CALENDAR_VIEW_TAB,
   normalizeCalendarViewTab,
-} from '../visuals/calendarList.js';
+} from '../visuals/calendarList.ts';
 import { sanitizeAge, sanitizeHeight } from '../measurements/profile.ts';
 import {
   DEFAULT_CALORIE_TARGET_SELECTION,
@@ -84,7 +84,7 @@ import {
 import {
   getTimeOfDayFromEpochMs,
   normalizeTimeOfDay,
-} from '../formatting/time.js';
+} from '../formatting/time.ts';
 import {
   createDefaultPhaseLogV2State,
   normalizePhaseLogV2State,
@@ -98,7 +98,7 @@ import {
 import {
   NUTRIENT_KEYS,
   normalizeNutrientValue,
-} from '../../constants/nutrients/nutrients.js';
+} from '../../constants/nutrients/nutrients.ts';
 import {
   createDefaultNotificationSettings,
   normalizeNotificationSettings,

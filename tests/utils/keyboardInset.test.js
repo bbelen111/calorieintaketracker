@@ -6,7 +6,7 @@ import {
   MAX_UNZOOMED_SCALE,
   MIN_KEYBOARD_INSET_PX,
   resolveKeyboardState,
-} from '../../src/utils/visuals/keyboardInset.js';
+} from '../../src/utils/visuals/keyboardInset.ts';
 
 const NO_KEYBOARD = { isKeyboardVisible: false, keyboardInset: 0 };
 
@@ -161,4 +161,3 @@ test('malformed viewport measurements degrade to no inset', () => {
     NO_KEYBOARD
   );
 });
-
