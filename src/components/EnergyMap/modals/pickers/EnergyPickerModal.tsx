@@ -29,7 +29,7 @@ export const EnergyPickerModal = ({
 }: EnergyPickerModalProps) => {
   const { energy } = useUnits();
   const config = useMemo(
-    () => buildHundredsWheel({ max: energy.toPicker(maxKcal)! }),
+    () => buildHundredsWheel({ max: energy.toPicker(maxKcal) ?? maxKcal }),
     [energy, maxKcal]
   );
   const original = Number.isFinite(Number(value)) ? Number(value) : 0;
@@ -45,7 +45,9 @@ export const EnergyPickerModal = ({
       config={config}
       preview={(picked) => `${picked.toLocaleString()} ${energy.unit}`}
       onCancel={onCancel}
-      onSave={(picked) => onSave?.(energy.fromPicker(picked, original)!)}
+      onSave={(picked) =>
+        onSave?.(energy.fromPicker(picked, original) ?? original)
+      }
     />
   );
 };

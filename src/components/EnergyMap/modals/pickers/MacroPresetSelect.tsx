@@ -14,6 +14,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
+import { isEventInside } from '../../../../utils/visuals/domEvents.ts';
 import type { MacroPreset } from '../../../../utils/calculations/macroRecommendations.ts';
 
 interface MacroPresetSelectProps {
@@ -60,7 +61,7 @@ export const MacroPresetSelect = ({
     if (!open) return undefined;
 
     const handlePointerDown = (event: PointerEvent) => {
-      if (!containerRef.current?.contains(event.target as Node)) {
+      if (!isEventInside(event, containerRef.current)) {
         setOpen(false);
       }
     };

@@ -13,6 +13,7 @@ import {
   formatPickerDisplayValue,
 } from '../../../../utils/food/nutrientPicker.ts';
 import { useUnits } from '../../../../hooks/useUnits.ts';
+import { blurActiveElement } from '../../../../utils/visuals/domEvents.ts';
 import type { CloseEntryOptions } from '../../../../hooks/useManualFoodEntry.ts';
 import type { FoodFavourite } from '../../../../types/food.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
@@ -155,10 +156,7 @@ export const FoodEntryModal = ({
   };
 
   const handleOpenPicker = (openPickerCallback: (() => void) | undefined) => {
-    const activeElement = document.activeElement as HTMLElement | null;
-    if (activeElement && typeof activeElement.blur === 'function') {
-      activeElement.blur();
-    }
+    blurActiveElement();
 
     window.setTimeout(() => {
       openPickerCallback?.();

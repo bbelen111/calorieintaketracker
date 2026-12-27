@@ -10,7 +10,7 @@ import { useUnits } from '../../../../hooks/useUnits.ts';
 import { describeGoal } from '../../../../utils/units/goalDescription.ts';
 import { BodyFatPickerModal } from './BodyFatEntryModal.tsx';
 import { useAnimatedModal } from '../../../../hooks/useAnimatedModal.ts';
-import { goals } from '../../../../constants/goals/goals.ts';
+import { getGoalMeta, goals } from '../../../../constants/goals/goals.ts';
 import { formatDateKeyLocal } from '../../../../utils/data/dateKeys.ts';
 import {
   buildFeasibleDateBands,
@@ -20,7 +20,6 @@ import {
 } from '../../../../utils/calculations/phaseTargetPlanning.ts';
 import { resolveGoalCalorieDelta } from '../../../../utils/calculations/calculations.ts';
 import type { SegmentedOption } from '../../common/SegmentedToggle.tsx';
-import type { GoalKey } from '../../../../types/phases.ts';
 import type { PickerModalBaseProps } from '../../../../types/ui.ts';
 import type { PhaseDraft } from '../../../../utils/phases/phaseDraft.ts';
 import type { UnitFormatter } from '../../../../utils/units/unitFormatter.ts';
@@ -57,7 +56,7 @@ const addDaysLocal = (dateKey: string, days: number) => {
 };
 
 const getGoalClasses = (key: string, selected: boolean) => {
-  const goal = goals[key as GoalKey];
+  const goal = getGoalMeta(key);
   if (!goal)
     return 'border-border bg-surface-highlight text-muted md:hover:border-accent-blue/50';
   if (!selected)

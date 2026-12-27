@@ -14,7 +14,7 @@ import {
   getGoalAlignedTextClass,
   hasTrendData,
 } from '../../../../utils/calculations/goalAlignment.ts';
-import { goals } from '../../../../constants/goals/goals.ts';
+import { getGoalMeta } from '../../../../constants/goals/goals.ts';
 import { getGoalRateRangeText } from '../../../../utils/visuals/trackerHelpers.tsx';
 import { getTrendLabelThresholds } from '../../../../constants/goals/goalDefinitions.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
@@ -23,7 +23,6 @@ import type {
   MetricTrend,
   TrendDirection,
 } from '../../../../types/measurements.ts';
-import type { GoalKey } from '../../../../types/phases.ts';
 import type { GoalAlignment } from '../../../../utils/calculations/goalAlignment.ts';
 
 interface BodyFatTrendInfoModalProps extends ModalBaseProps {
@@ -118,12 +117,14 @@ export const BodyFatTrendInfoModal = ({
   const safeTrend: MetricTrend<BodyFatEntry> =
     trend && Number.isFinite(trend.weeklyRate)
       ? trend
-      : ({
+      : {
           label: 'No data yet',
+          delta: 0,
           weeklyRate: 0,
           direction: 'flat',
           sampleRange: [],
-        } as unknown as MetricTrend<BodyFatEntry>);
+        };
+  const { isStaleFallback } = safeTrend;
 
   const hasData = hasTrendData(safeTrend);
 
@@ -247,7 +248,7 @@ export const BodyFatTrendInfoModal = ({
             <p>
               Your selected goal is{' '}
               <span className="text-foreground font-semibold">
-                {goals[selectedGoal as GoalKey]?.label || 'Maintenance'}
+                {getGoalMeta(selectedGoal)?.label || 'Maintenance'}
               </span>
               .
             </p>
@@ -280,7 +281,7 @@ export const BodyFatTrendInfoModal = ({
                     <Info size={16} className="text-accent-blue" />
                   </span>
                   <p className="text-muted">
-                    {(safeTrend as MetricTrend<BodyFatEntry>).isStaleFallback
+                    {isStaleFallback
                       ? 'Your last two readings are too far apart to describe a current trend. Log a new reading to refresh it.'
                       : 'Log two readings at least a day apart to compare your rate with this goal.'}
                   </p>

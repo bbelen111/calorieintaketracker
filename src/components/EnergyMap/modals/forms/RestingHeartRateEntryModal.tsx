@@ -133,7 +133,8 @@ export const RestingHeartRateEntryModal = ({
     if (measured == null) {
       setCamera({
         state: 'failed',
-        message: CAMERA_FAILURES[outcome.reason!] ?? CAMERA_FAILURES.quality,
+        message:
+          CAMERA_FAILURES[outcome.reason ?? ''] ?? CAMERA_FAILURES.quality,
         progress: 0,
       });
       return;

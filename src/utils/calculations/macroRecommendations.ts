@@ -83,7 +83,7 @@ export const DEFAULT_MACRO_RECOMMENDATION_SPLIT: MacroMap = {
   fats: 0.3,
 };
 
-const MACRO_KEYS: MacroKey[] = ['protein', 'carbs', 'fats'];
+export const MACRO_KEYS: MacroKey[] = ['protein', 'carbs', 'fats'];
 
 export const MAX_MACRO_LOCKS = 2;
 

@@ -21,6 +21,7 @@ import {
   getWindowDateKeys,
   normalizeDateKey,
   shiftDateKey,
+  isDateKey,
 } from '../data/dateKeys.ts';
 import { MEAL_TYPE_ORDER, MEAL_TYPES } from '../../constants/meal/mealTypes.ts';
 import {
@@ -648,7 +649,7 @@ export const summarizeMonthSnapshots = (
 export const getAdjacentTrackedDates = (
   snapshots: SnapshotsInput,
   dateKey: unknown
-): { prev: string | null; next: string | null } => {
+): { prev: DateKey | null; next: DateKey | null } => {
   if (!snapshots || typeof snapshots !== 'object') {
     return { prev: null, next: null };
   }
@@ -659,6 +660,7 @@ export const getAdjacentTrackedDates = (
   }
 
   const trackedKeys = Object.keys(snapshots)
+    .filter(isDateKey)
     .filter((key) => isValidDaySnapshot(snapshots[key]))
     .sort();
 

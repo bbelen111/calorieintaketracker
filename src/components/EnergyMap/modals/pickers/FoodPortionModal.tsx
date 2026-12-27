@@ -89,10 +89,11 @@ const QUANTITY_WHEEL = {
   max: MAX_GRAMS,
   values: countFrom(MIN_GRAMS, MAX_GRAMS),
 };
+const MAX_OUNCES = OUNCE.toPicker(MAX_GRAMS) ?? MAX_GRAMS;
 const OUNCE_WHEEL = {
   min: 0.1,
-  max: OUNCE.toPicker(MAX_GRAMS)!,
-  values: countFrom(0, Math.floor(OUNCE.toPicker(MAX_GRAMS)!)),
+  max: MAX_OUNCES,
+  values: countFrom(0, Math.floor(MAX_OUNCES)),
 };
 
 const wheelFor = (unitId: string): Wheel =>
@@ -139,7 +140,7 @@ const clampParts = (whole: number, decimal: number, wheel: Wheel) =>
 /** The weight-wheel rows for `grams` in one of the two weight units. */
 const gramsToParts = (grams: number, unitId: string) =>
   quantityToParts(
-    unitId === OUNCES_UNIT_ID ? OUNCE.toPicker(grams)! : grams,
+    unitId === OUNCES_UNIT_ID ? (OUNCE.toPicker(grams) ?? grams) : grams,
     wheelFor(unitId)
   );
 
@@ -169,7 +170,7 @@ export const FoodPortionModal = ({
     const numeric = Number(initialGrams);
     if (!Number.isFinite(numeric) || numeric <= 0) {
       return preferredUnitId === OUNCES_UNIT_ID
-        ? OUNCE.fromPicker(DEFAULT_OUNCES)!
+        ? (OUNCE.fromPicker(DEFAULT_OUNCES) ?? DEFAULT_GRAMS)
         : DEFAULT_GRAMS;
     }
     return normalizeGrams(numeric);
@@ -256,7 +257,7 @@ export const FoodPortionModal = ({
       }
 
       return isOunces
-        ? Math.min(OUNCE.fromPicker(quantity)!, MAX_GRAMS)
+        ? Math.min(OUNCE.fromPicker(quantity) ?? initialGramsValue, MAX_GRAMS)
         : quantity;
     },
     [selectedUnit, currentPortion, initialGramsValue]

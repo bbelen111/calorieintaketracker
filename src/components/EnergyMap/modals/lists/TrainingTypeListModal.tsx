@@ -70,12 +70,15 @@ export const TrainingTypeListModal = ({
       return {};
     }
 
-    return Object.entries(raw).reduce((acc, [key, entry]) => {
-      if (!DEFAULT_TRAINING_TYPE_CATALOG[key]) {
-        acc[key] = entry;
-      }
-      return acc;
-    }, {} as TrainingTypeCatalog);
+    return Object.entries(raw).reduce<TrainingTypeCatalog>(
+      (acc, [key, entry]) => {
+        if (!DEFAULT_TRAINING_TYPE_CATALOG[key]) {
+          acc[key] = entry;
+        }
+        return acc;
+      },
+      {}
+    );
   }, [customTrainingTypes, storeCustomTypes]);
   const resolvedPinnedTrainingTypes = useMemo(
     () =>
@@ -86,7 +89,7 @@ export const TrainingTypeListModal = ({
   // The tapped type; it is applied only on Save.
   const [draftType, setDraftType] = useState<string | null>(null);
   const chosenType = draftType ?? selectedType;
-  const chosenLabel = resolvedTrainingTypes?.[chosenType!]?.label;
+  const chosenLabel = resolvedTrainingTypes?.[chosenType ?? '']?.label;
   const [pendingDeleteKey, setPendingDeleteKey] = useState<string | null>(null);
   const [longPressingId, setLongPressingId] = useState<string | null>(null);
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -373,7 +376,9 @@ export const TrainingTypeListModal = ({
               Cancel
             </button>
             <button
-              onClick={() => onSelect(chosenType!)}
+              onClick={() => {
+                if (chosenType) onSelect(chosenType);
+              }}
               type="button"
               disabled={!chosenLabel}
               className="flex-1 inline-flex items-center justify-center gap-2 bg-primary text-primary-foreground px-4 py-3 rounded-lg font-medium focus-ring press-feedback disabled:cursor-not-allowed disabled:opacity-60"

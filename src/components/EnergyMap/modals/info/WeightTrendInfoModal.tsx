@@ -14,7 +14,7 @@ import {
   getGoalAlignedTextClass,
   hasTrendData,
 } from '../../../../utils/calculations/goalAlignment.ts';
-import { goals } from '../../../../constants/goals/goals.ts';
+import { getGoalMeta } from '../../../../constants/goals/goals.ts';
 import { useUnits } from '../../../../hooks/useUnits.ts';
 import { getGoalRateRangeText } from '../../../../utils/visuals/trackerHelpers.tsx';
 import { getTrendLabelThresholds } from '../../../../constants/goals/goalDefinitions.ts';
@@ -24,7 +24,6 @@ import type {
   MetricTrend,
   TrendDirection,
 } from '../../../../types/measurements.ts';
-import type { GoalKey } from '../../../../types/phases.ts';
 import type { GoalAlignment } from '../../../../utils/calculations/goalAlignment.ts';
 
 interface WeightTrendInfoModalProps extends ModalBaseProps {
@@ -121,12 +120,14 @@ export const WeightTrendInfoModal = ({
   const safeTrend: MetricTrend<WeightEntry> =
     trend && Number.isFinite(trend.weeklyRate)
       ? trend
-      : ({
+      : {
           label: 'No data yet',
+          delta: 0,
           weeklyRate: 0,
           direction: 'flat',
           sampleRange: [],
-        } as unknown as MetricTrend<WeightEntry>);
+        };
+  const { isStaleFallback } = safeTrend;
 
   const hasData = hasTrendData(safeTrend);
 
@@ -147,10 +148,12 @@ export const WeightTrendInfoModal = ({
   const targetRate = getGoalRateRangeText(selectedGoal, 'weight', units);
   // Classification thresholds (kg per week), written in the user's unit.
   const threshold = (kg: number) =>
-    linearUnit === 'kg' ? String(kg) : bodyWeight.toNumber(kg)!.toFixed(1);
-  const currentRate = `${safeTrend.weeklyRate >= 0 ? '+' : ''}${bodyWeight
-    .toNumber(safeTrend.weeklyRate)!
-    .toFixed(2)} ${linearUnit}/week`;
+    linearUnit === 'kg'
+      ? String(kg)
+      : (bodyWeight.toNumber(kg) ?? kg).toFixed(1);
+  const currentRate = `${safeTrend.weeklyRate >= 0 ? '+' : ''}${(
+    bodyWeight.toNumber(safeTrend.weeklyRate) ?? safeTrend.weeklyRate
+  ).toFixed(2)} ${linearUnit}/week`;
 
   return (
     <ModalShell
@@ -258,7 +261,7 @@ export const WeightTrendInfoModal = ({
             <p>
               Your selected goal is{' '}
               <span className="text-foreground font-semibold">
-                {goals[selectedGoal as GoalKey]?.label || 'Maintenance'}
+                {getGoalMeta(selectedGoal)?.label || 'Maintenance'}
               </span>
               .
             </p>
@@ -290,7 +293,7 @@ export const WeightTrendInfoModal = ({
                     <Info size={16} className="text-accent-blue" />
                   </span>
                   <p className="text-muted">
-                    {(safeTrend as MetricTrend<WeightEntry>).isStaleFallback
+                    {isStaleFallback
                       ? 'Your last two weigh-ins are too far apart to describe a current trend. Log a new weigh-in to refresh it.'
                       : 'Log two weigh-ins at least a day apart to compare your rate with this goal.'}
                   </p>

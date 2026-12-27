@@ -27,7 +27,10 @@ const STEP_BY_UNIT = { kcal: 5, kJ: 20 };
 /** The wheel for the user's energy unit; picks and `value` are kcal outside. */
 const buildWheel = (energy: UnitFormatter['energy']) => {
   const step = STEP_BY_UNIT[energy.unit];
-  const max = Math.floor(energy.toNumber(MAX_KCAL_PER_HOUR)! / step) * step;
+  const max =
+    Math.floor(
+      (energy.toNumber(MAX_KCAL_PER_HOUR) ?? MAX_KCAL_PER_HOUR) / step
+    ) * step;
   const values = Array.from(
     { length: max / step + 1 },
     (_, index) => index * step
@@ -35,11 +38,11 @@ const buildWheel = (energy: UnitFormatter['energy']) => {
   const snap = (picked: number) => {
     const numeric = Number.isFinite(picked)
       ? picked
-      : energy.toNumber(DEFAULT_KCAL_PER_HOUR)!;
+      : (energy.toNumber(DEFAULT_KCAL_PER_HOUR) ?? DEFAULT_KCAL_PER_HOUR);
     return Math.min(Math.max(Math.round(numeric / step) * step, 0), max);
   };
   const fromKcal = (kcal: number) =>
-    snap(Number.isFinite(kcal) ? energy.toNumber(kcal)! : Number.NaN);
+    snap(Number.isFinite(kcal) ? (energy.toNumber(kcal) ?? kcal) : Number.NaN);
 
   return { values, snap, fromKcal };
 };
@@ -137,7 +140,11 @@ export const CaloriesPerHourPickerModal = ({
     // An untouched value is kept as it was, not re-derived from the wheel step.
     const isUntouched =
       Number.isFinite(value) && wheel.fromKcal(value) === selectedCalories;
-    onSave?.(isUntouched ? value : energy.fromPicker(selectedCalories)!);
+    onSave?.(
+      isUntouched
+        ? value
+        : (energy.fromPicker(selectedCalories) ?? selectedCalories)
+    );
   }, [energy, onSave, selectedCalories, value, wheel]);
 
   return (

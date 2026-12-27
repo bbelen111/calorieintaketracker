@@ -8,6 +8,7 @@ import {
   MEAL_TYPE_ORDER,
   getMealTypeById,
 } from '../../../../constants/meal/mealTypes.ts';
+import { isEventInside } from '../../../../utils/visuals/domEvents.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 
 interface MealTypePickerModalProps extends ModalBaseProps {
@@ -131,7 +132,7 @@ export const MealTypePickerModal = ({
     const handleClickOutside = (event: MouseEvent) => {
       if (
         defaultEntryMenuRef.current &&
-        !defaultEntryMenuRef.current.contains(event.target as Node)
+        !isEventInside(event, defaultEntryMenuRef.current)
       ) {
         setIsDefaultEntryMenuOpen(false);
       }

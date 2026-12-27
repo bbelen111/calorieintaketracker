@@ -67,6 +67,11 @@ interface StepRangesModalProps extends ModalBaseProps {
 }
 
 const ROW_EASE: Easing = [0.32, 0.72, 0, 1];
+const POPOVER_TRANSITION: Transition = {
+  duration: 0.18,
+  ease: [0.22, 1, 0.36, 1],
+};
+const EMPTY_TRANSITION: Transition = { duration: 0.16, ease: 'easeOut' };
 const ROW_ANIMATE = { height: 'auto', opacity: 1 };
 const EMPTY_ANIMATE = { opacity: 1 };
 const SECTION_LIST_HEIGHT_CLASS =
@@ -575,7 +580,7 @@ export const StepRangesModal = ({
         initial: { opacity: 0, scale: 0.94, y: -6 },
         animate: { opacity: 1, scale: 1, y: 0 },
         exit: { opacity: 0, scale: 0.95, y: -4 },
-        transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] },
+        transition: POPOVER_TRANSITION,
       };
 
   const backdropMotion = reduceMotion
@@ -616,7 +621,7 @@ export const StepRangesModal = ({
     : {
         initial: { opacity: 0 },
         exit: { opacity: 0 },
-        transition: { duration: 0.16, ease: 'easeOut' },
+        transition: EMPTY_TRANSITION,
       };
 
   const singlePrefix = SINGLE_PREFIX_BY_MODE[builderMode] ?? '';
@@ -708,7 +713,7 @@ export const StepRangesModal = ({
                   initial={popoverMotion.initial}
                   animate={popoverMotion.animate}
                   exit={popoverMotion.exit}
-                  transition={popoverMotion.transition as Transition}
+                  transition={popoverMotion.transition}
                   className="absolute right-0 top-full mt-2 z-20 origin-top-right w-[min(20rem,calc(100vw-4.5rem))] rounded-2xl border border-border/80 bg-surface/95 supports-[backdrop-filter]:bg-surface/90 backdrop-blur-xl p-3.5 shadow-2xl shadow-background/40"
                 >
                   <div className="flex items-center justify-between gap-2 mb-2.5">
@@ -974,7 +979,7 @@ export const StepRangesModal = ({
                     initial={emptyStateMotion.initial}
                     animate={EMPTY_ANIMATE}
                     exit={emptyStateMotion.exit}
-                    transition={emptyStateMotion.transition as Transition}
+                    transition={emptyStateMotion.transition}
                     className="flex-1 flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-surface-highlight/30 px-4 py-6 text-center"
                   >
                     <Footprints

@@ -50,7 +50,7 @@ export const WeightPicker = ({ value, onChange }: WeightPickerProps) => {
 
   const handleChange = useCallback(
     (picked: number) => {
-      const kg = bodyWeight.fromPicker(picked, originalRef.current)!;
+      const kg = bodyWeight.fromPicker(picked, originalRef.current) ?? picked;
       emittedRef.current = kg;
       onChange?.(kg);
     },

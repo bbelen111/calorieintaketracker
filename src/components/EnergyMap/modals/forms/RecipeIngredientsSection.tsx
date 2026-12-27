@@ -31,6 +31,7 @@ import {
   RECIPE_MIN_SERVINGS,
   favouriteToIngredientFood,
 } from '../../../../utils/food/recipe.ts';
+import { blurActiveElement } from '../../../../utils/visuals/domEvents.ts';
 import type { Easing } from 'framer-motion';
 import type { FoodItem, RecipeIngredient } from '../../../../types/food.ts';
 import type { NumericPickerField } from '../../../../utils/food/nutrientPicker.ts';
@@ -202,10 +203,7 @@ export const RecipeIngredientsSection = ({
     config: NumericPickerField,
     currentValue: string
   ) => {
-    const activeElement = document.activeElement as HTMLElement | null;
-    if (activeElement && typeof activeElement.blur === 'function') {
-      activeElement.blur();
-    }
+    blurActiveElement();
 
     window.setTimeout(() => {
       const grams = Number.parseFloat(currentValue);
@@ -215,8 +213,8 @@ export const RecipeIngredientsSection = ({
               target,
               config,
               wheel: buildTenthsWheel({
-                min: foodUnit.toPicker(config.min)!,
-                max: foodUnit.toPicker(config.max)!,
+                min: foodUnit.toPicker(config.min) ?? config.min,
+                max: foodUnit.toPicker(config.max) ?? config.max,
               }),
               value: foodUnit.toPicker(
                 Number.isFinite(grams) ? grams : config.min
@@ -239,7 +237,9 @@ export const RecipeIngredientsSection = ({
           Number.isFinite(pickerState.grams) ? pickerState.grams : null
         );
         onChangeCookedWeight?.(
-          String(Math.min(Math.max(grams!, config.min), config.max))
+          String(
+            Math.min(Math.max(grams ?? config.min, config.min), config.max)
+          )
         );
       } else {
         const normalized = normalizePickerValue(Number(nextValue), config);
@@ -252,10 +252,7 @@ export const RecipeIngredientsSection = ({
   };
 
   const handleOpenIngredientPortion = async (ingredient: RecipeIngredient) => {
-    const activeElement = document.activeElement as HTMLElement | null;
-    if (activeElement && typeof activeElement.blur === 'function') {
-      activeElement.blur();
-    }
+    blurActiveElement();
 
     let resolvedFood: FoodItem | null = null;
     if (ingredient.foodId) {
@@ -513,7 +510,7 @@ export const RecipeIngredientsSection = ({
           </p>
         </SettingsReveal>
         <SettingsReveal open={Boolean(perServing)} className="pt-3">
-          {perServing ? (
+          {perServing && previewFood ? (
             <>
               <div className="grid grid-cols-4 gap-3 text-center">
                 <div>
@@ -573,9 +570,9 @@ export const RecipeIngredientsSection = ({
               </div>
               <TickValue
                 className="mt-3 text-center text-xs text-muted"
-                text={`1 serving ≈ ${foodUnit.format(previewFood!.servingGrams)} · ${foodUnit.format(
-                  previewFood!.totalGrams
-                )} total · ${energy.compact(foodUnit.perBasis(previewFood!.per100g.calories))} ${energy.unit} / ${foodUnit.basisAmountLabel}`}
+                text={`1 serving ≈ ${foodUnit.format(previewFood.servingGrams)} · ${foodUnit.format(
+                  previewFood.totalGrams
+                )} total · ${energy.compact(foodUnit.perBasis(previewFood.per100g.calories))} ${energy.unit} / ${foodUnit.basisAmountLabel}`}
               />
             </>
           ) : null}

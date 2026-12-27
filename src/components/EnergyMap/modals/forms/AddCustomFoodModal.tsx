@@ -43,6 +43,8 @@ import {
   createRecipeId,
   validateRecipeDraft,
 } from '../../../../utils/food/recipe.ts';
+import { blurActiveElement } from '../../../../utils/visuals/domEvents.ts';
+import { keysOf } from '../../../../utils/data/typedObject.ts';
 import type { Easing } from 'framer-motion';
 import type { SegmentedOption } from '../../common/SegmentedToggle.tsx';
 import type {
@@ -197,7 +199,8 @@ const getSavedTagSelection = (
 ) => {
   const tags = (item?.tags ?? []).filter((tag) => CUSTOM_FOOD_TAG_IDS.has(tag));
   if (tags.length > 0) return tags;
-  return CUSTOM_FOOD_TAG_IDS.has(item?.category!) ? [item!.category!] : [];
+  const category = item?.category;
+  return category && CUSTOM_FOOD_TAG_IDS.has(category) ? [category] : [];
 };
 
 const toNutrientFieldString = (value: unknown) => {
@@ -466,13 +469,10 @@ export const AddCustomFoodModal = ({
     setBasisOunces(ounces);
     if (!originalPer100g) return;
     const grams = ounces * foodUnit.gramsPerUnit;
-    Object.entries(numericFields).forEach(([key, field]) => {
-      if (
-        key in OUNCE_NUTRIENT_WHEELS &&
-        !editedFields.has(key as NutritionField)
-      ) {
-        field.setValue!(
-          toBasisFieldString(originalPer100g[key as NutritionField], grams)
+    keysOf(OUNCE_NUTRIENT_WHEELS).forEach((key) => {
+      if (!editedFields.has(key)) {
+        numericFields[key].setValue?.(
+          toBasisFieldString(originalPer100g[key], grams)
         );
       }
     });
@@ -484,16 +484,15 @@ export const AddCustomFoodModal = ({
     const field = numericFields[fieldKey];
     if (!field) return;
 
-    const activeElement = document.activeElement as HTMLElement | null;
-    if (activeElement && typeof activeElement.blur === 'function') {
-      activeElement.blur();
-    }
+    blurActiveElement();
 
     const current = Number.parseFloat(field.value);
     const isEnergy = fieldKey === 'calories' && units.energy.isKj;
     const wheel =
-      foodUnit.isOunce && !isEnergy
-        ? OUNCE_NUTRIENT_WHEELS[fieldKey as NutritionField]
+      foodUnit.isOunce &&
+      !isEnergy &&
+      Object.hasOwn(OUNCE_NUTRIENT_WHEELS, fieldKey)
+        ? OUNCE_NUTRIENT_WHEELS[fieldKey]
         : null;
     const precision = WHOLE_NUMBER_WHEELS.has(fieldKey) ? 0 : 1;
     const isOunceWeight = foodUnit.isOunce && fieldKey === 'portionGrams';
@@ -512,7 +511,9 @@ export const AddCustomFoodModal = ({
           : wheel
             ? roundTo(Number.isFinite(current) ? current : 0, precision)
             : normalizePickerValue(
-                isOunceWeight ? foodUnit.toPicker(current)! : current,
+                isOunceWeight
+                  ? (foodUnit.toPicker(current) ?? current)
+                  : current,
                 field.config
               ),
       });
@@ -522,25 +523,24 @@ export const AddCustomFoodModal = ({
 
   // Same blur as above, so an open keyboard cannot sit over the info sheet.
   const openInfoModal = () => {
-    (document.activeElement as HTMLElement | null)?.blur?.();
+    blurActiveElement();
     infoModal.open();
   };
 
   const handleNumericPickerSave = (nextValue: number) => {
-    const fieldKey = numericPickerState?.fieldKey;
-    const field = fieldKey ? numericFields[fieldKey] : null;
-
-    if (!field) {
+    if (!numericPickerState) {
       numericPickerModal.requestClose();
       return;
     }
 
     const {
+      fieldKey,
       wheel,
       isEnergy,
       precision,
       value: shownValue,
-    } = numericPickerState!;
+    } = numericPickerState;
+    const field = numericFields[fieldKey];
     const normalizedValue =
       wheel || isEnergy
         ? Number(nextValue)
@@ -550,7 +550,7 @@ export const AddCustomFoodModal = ({
       changeBasis(normalizedValue);
     } else if (fieldKey === 'portionGrams' && foodUnit.isOunce) {
       const current = Number.parseFloat(field.value);
-      field.setValue!(
+      field.setValue?.(
         String(
           foodUnit.fromPicker(
             normalizedValue,
@@ -561,8 +561,8 @@ export const AddCustomFoodModal = ({
     } else if (isEnergy) {
       // The energy picker hands back kcal, and the original when untouched.
       if (normalizedValue !== shownValue) {
-        field.setValue!(String(normalizedValue));
-        setEditedFields((previous) => new Set(previous).add(fieldKey!));
+        field.setValue?.(String(normalizedValue));
+        setEditedFields((previous) => new Set(previous).add(fieldKey));
       }
     } else {
       // Saving the wheel as it opened leaves the field exactly as it was.
@@ -570,12 +570,12 @@ export const AddCustomFoodModal = ({
         ? field.value !== '' && normalizedValue === shownValue
         : isPickerValueUnchanged(field.value, normalizedValue, field.config);
       if (!isUnchanged) {
-        field.setValue!(
+        field.setValue?.(
           wheel
             ? String(roundTo(normalizedValue, precision))
             : formatPickerValueForState(normalizedValue, field.config.step)
         );
-        setEditedFields((previous) => new Set(previous).add(fieldKey!));
+        setEditedFields((previous) => new Set(previous).add(fieldKey));
       }
     }
     numericPickerModal.requestClose();

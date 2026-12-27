@@ -421,7 +421,7 @@ export const DailyLogModal = ({
               autoFocus={showNotes}
             />
             <div className="text-muted text-xs mt-1 text-right">
-              {notes!.length}/500 characters
+              {(notes ?? '').length}/500 characters
             </div>
           </div>
         </div>

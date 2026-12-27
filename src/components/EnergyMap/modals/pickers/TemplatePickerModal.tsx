@@ -16,7 +16,8 @@ interface TemplatePickerModalProps extends ModalBaseProps {
 const describeTargetChange = (
   kg: number,
   { linearUnit, toNumber }: UnitFormatter['bodyWeight']
-) => `${linearUnit === 'kg' ? kg : toNumber(kg)!.toFixed(1)} ${linearUnit}`;
+) =>
+  `${linearUnit === 'kg' ? kg : (toNumber(kg) ?? kg).toFixed(1)} ${linearUnit}`;
 
 export const TemplatePickerModal = ({
   isOpen,

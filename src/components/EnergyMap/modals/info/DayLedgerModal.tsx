@@ -22,7 +22,7 @@ import {
   describeRestingHrMethod,
   formatSignedBpm,
 } from '../../../../utils/formatting/heartRate.ts';
-import { goals as baseGoals } from '../../../../constants/goals/goals.ts';
+import { getGoalMeta } from '../../../../constants/goals/goals.ts';
 import { normalizeOnTargetTolerance } from '../../../../constants/goals/onTarget.ts';
 import { isHeartRateTrackingEnabled } from '../../../../constants/health/heartRate.ts';
 import { NUTRIENT_META } from '../../../../constants/nutrients/nutrients.ts';
@@ -43,7 +43,6 @@ import {
 } from '../../../../utils/calculations/dayLedgerPresentation.ts';
 import { formatCustomTdeeModifierPercent } from '../../../../utils/calculations/customTdeeModifier.ts';
 import type { ReactNode, TouchEvent } from 'react';
-import type { GoalKey } from '../../../../types/phases.ts';
 import type { DateKey } from '../../../../types/primitives.ts';
 import type { DailySnapshots } from '../../../../types/snapshots.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
@@ -128,12 +127,12 @@ export const DayLedgerModal = ({
   const [enterDirection, setEnterDirection] = useState(0);
   const swipeRef = useRef({ tracking: false, x0: 0, y0: 0, x: 0, y: 0 });
 
-  const goToDay = (targetKey: string | null, direction: number) => {
+  const goToDay = (targetKey: DateKey | null, direction: number) => {
     if (!targetKey) {
       return;
     }
     setEnterDirection(direction);
-    onSelectDate?.(targetKey as DateKey);
+    onSelectDate?.(targetKey);
   };
 
   const handleBodyTouchStart = (event: TouchEvent) => {
@@ -180,7 +179,6 @@ export const DayLedgerModal = ({
     }
   };
 
-  // Null exactly when `preview` is, and only `preview` is checked below.
   const model = useMemo(
     () =>
       buildDayLedgerDetailModel({
@@ -216,13 +214,14 @@ export const DayLedgerModal = ({
       phaseLogV2,
       bodyFatTrackingEnabled,
     ]
-  )!;
+  );
 
   if (!isOpen) {
     return null;
   }
 
   const preview = model?.preview ?? null;
+  const ledgerDate = preview?.date ?? null;
   const isToday = dateKey === todayStr;
   const shortDateLabel = formatDateLabel(dateKey, {
     weekday: 'short',
@@ -234,9 +233,7 @@ export const DayLedgerModal = ({
     preview && preview.balanceKind
       ? (DAY_LEDGER_BALANCE_META[preview.balanceKind] ?? null)
       : null;
-  const goalMeta = preview
-    ? (baseGoals[preview.goalAtSnapshot as GoalKey] ?? null)
-    : null;
+  const goalMeta = preview ? getGoalMeta(preview.goalAtSnapshot) : null;
   const targetOnTarget =
     preview && preview.targetDeviation !== null
       ? isDayOnTarget(
@@ -246,9 +243,9 @@ export const DayLedgerModal = ({
       : false;
   const showBodyFat = bodyFatTrackingEnabled !== false;
   const showHeartRate = isHeartRateTrackingEnabled(userData);
-  const hasEpoc = Boolean(preview) && model.epoc.total > 0;
+  const hasEpoc = (model?.epoc.total ?? 0) > 0;
 
-  const macroCalories = preview
+  const macroCalories = model
     ? {
         protein: (model.nutrition.totals.protein ?? 0) * 4,
         carbs: (model.nutrition.totals.carbs ?? 0) * 4,
@@ -319,7 +316,7 @@ export const DayLedgerModal = ({
         onTouchMove={handleBodyTouchMove}
         onTouchEnd={handleBodyTouchEnd}
       >
-        {!preview || !preview.date ? (
+        {!model || !preview || !ledgerDate ? (
           <div className="h-full flex flex-col items-center justify-center text-center">
             <div className="w-16 h-16 bg-surface-highlight rounded-full flex items-center justify-center mb-4">
               <BookOpen className="text-muted" size={28} />
@@ -404,7 +401,7 @@ export const DayLedgerModal = ({
             {/* Hero TDEE card */}
             <button
               type="button"
-              onClick={() => onOpenBreakdown?.(preview.date!)}
+              onClick={() => onOpenBreakdown?.(ledgerDate)}
               className="w-full text-left bg-surface-highlight/60 rounded-xl p-4 border border-border/60 pressable-card focus-ring md:hover:border-accent-blue/40 transition-colors"
             >
               {/* Two rows on one grid with baseline alignment: the labels share

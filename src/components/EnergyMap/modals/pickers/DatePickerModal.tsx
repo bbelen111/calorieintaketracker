@@ -1,6 +1,10 @@
 import { useState, useMemo, useCallback } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { ModalShell } from '../../common/ModalShell.tsx';
+import {
+  getTodayDateKey,
+  toDateKeyUtc,
+} from '../../../../utils/data/dateKeys.ts';
 import type { DateKey } from '../../../../types/primitives.ts';
 
 interface DatePickerModalProps {
@@ -134,14 +138,11 @@ export const DatePickerModal = ({
 
   const toDateStr = useCallback(
     (cell: DayCell) =>
-      `${cell.year}-${String(cell.month + 1).padStart(2, '0')}-${String(cell.day).padStart(2, '0')}`,
+      toDateKeyUtc(new Date(Date.UTC(cell.year, cell.month, cell.day))),
     []
   );
 
-  const todayStr = useMemo(() => {
-    const t = new Date();
-    return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
-  }, []);
+  const todayStr = useMemo(() => getTodayDateKey(), []);
 
   const isDisabled = useCallback(
     (dateStr: string) => {
@@ -181,7 +182,7 @@ export const DatePickerModal = ({
   const handleSelect = (cell: DayCell) => {
     const dateStr = toDateStr(cell);
     if (isDisabled(dateStr)) return;
-    onSelect(dateStr as DateKey);
+    onSelect(dateStr);
   };
 
   return (

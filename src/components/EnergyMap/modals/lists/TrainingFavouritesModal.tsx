@@ -40,7 +40,7 @@ interface TrainingFavouritesModalProps extends ModalBaseProps {
 const getTrainingLabel = (
   trainingTypes: TrainingTypeCatalog | undefined,
   type: string | undefined
-) => trainingTypes?.[type!]?.label ?? 'Custom Training';
+) => trainingTypes?.[type ?? '']?.label ?? 'Custom Training';
 
 const formatDuration = (value: unknown) => {
   const numeric = Number(value);
@@ -80,18 +80,11 @@ const getCaloriesSummary = (
 };
 
 const normalizeFavouriteSession = <Draft extends TrainingDraft>(
-  session: Draft | null | undefined
-): Draft | null => {
-  if (!session || typeof session !== 'object') {
-    return null;
-  }
-
+  session: Draft
+): Draft => {
   const preferredEffortType =
     session.effortType === 'heartRate' ? 'heartRate' : 'intensity';
-  const parsedHeartRate = Number.parseInt(
-    session.averageHeartRate as string,
-    10
-  );
+  const parsedHeartRate = Number.parseInt(String(session.averageHeartRate), 10);
   const hasValidHeartRate =
     Number.isFinite(parsedHeartRate) && parsedHeartRate > 0;
   const effortType =
@@ -111,11 +104,11 @@ const isSameSession = (
   current: TrainingDraft | null | undefined,
   favourite: TrainingDraft
 ) => {
-  const normalizedCurrent = normalizeFavouriteSession(current);
-  const normalizedFavourite = normalizeFavouriteSession(favourite);
-  if (!normalizedCurrent || !normalizedFavourite) {
+  if (!current) {
     return false;
   }
+  const normalizedCurrent = normalizeFavouriteSession(current);
+  const normalizedFavourite = normalizeFavouriteSession(favourite);
 
   const currentEffort = normalizedCurrent.effortType ?? 'intensity';
   const favouriteEffort = normalizedFavourite.effortType ?? 'intensity';
@@ -265,7 +258,7 @@ export const TrainingFavouritesModal = ({
             role="list"
           >
             {sortedFavourites.map((favourite) => {
-              const normalizedFavourite = normalizeFavouriteSession(favourite)!;
+              const normalizedFavourite = normalizeFavouriteSession(favourite);
               const key =
                 favourite.id ??
                 `${favourite.type}-${getSessionActiveSeconds(favourite)}`;

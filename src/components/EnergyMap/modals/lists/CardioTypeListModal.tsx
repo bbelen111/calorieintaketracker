@@ -61,7 +61,7 @@ export const CardioTypeListModal = ({
   // The tapped type; it is applied only on Save.
   const [draftType, setDraftType] = useState<string | null>(null);
   const chosenType = draftType ?? selectedType;
-  const chosenLabel = resolvedCardioTypes?.[chosenType!]?.label;
+  const chosenLabel = resolvedCardioTypes?.[chosenType ?? '']?.label;
   const [pendingDeleteKey, setPendingDeleteKey] = useState<string | null>(null);
   const [longPressingId, setLongPressingId] = useState<string | null>(null);
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -347,7 +347,9 @@ export const CardioTypeListModal = ({
               Cancel
             </button>
             <button
-              onClick={() => onSelect(chosenType!)}
+              onClick={() => {
+                if (chosenType) onSelect(chosenType);
+              }}
               type="button"
               disabled={!chosenLabel}
               className="flex-1 inline-flex items-center justify-center gap-2 bg-primary text-primary-foreground px-4 py-3 rounded-lg font-medium focus-ring press-feedback disabled:cursor-not-allowed disabled:opacity-60"

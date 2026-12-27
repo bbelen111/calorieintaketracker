@@ -23,7 +23,10 @@ import {
   normalizeSessionHeartRate,
 } from '../../../../constants/health/heartRate.ts';
 import { useShowHeartRateEffort } from '../../../../hooks/useShowHeartRateEffort.ts';
-import { getTodayDateKey } from '../../../../utils/data/dateKeys.ts';
+import {
+  getTodayDateKey,
+  normalizeDateKey,
+} from '../../../../utils/data/dateKeys.ts';
 import { formatDateLabel } from '../../../../utils/measurements/weight.ts';
 import { ImportWorkoutButton } from '../../common/ImportWorkoutButton.tsx';
 import { SessionDetailsSection } from '../../common/SessionDetailsSection.tsx';
@@ -45,7 +48,7 @@ import {
 } from '../../common/SessionFormShell.tsx';
 import { useUnits } from '../../../../hooks/useUnits.ts';
 import { getSessionActiveHours } from '../../../../utils/sessions/sessionTiming.ts';
-import type { DateKey, Gender } from '../../../../types/primitives.ts';
+import type { Gender } from '../../../../types/primitives.ts';
 import type {
   TrainingSession,
   TrainingTypeCatalog,
@@ -120,12 +123,15 @@ export const QuickTrainingModal = ({
       return {};
     }
 
-    return Object.entries(raw).reduce((acc, [key, entry]) => {
-      if (!DEFAULT_TRAINING_TYPE_CATALOG[key]) {
-        acc[key] = entry;
-      }
-      return acc;
-    }, {} as TrainingTypeCatalog);
+    return Object.entries(raw).reduce<TrainingTypeCatalog>(
+      (acc, [key, entry]) => {
+        if (!DEFAULT_TRAINING_TYPE_CATALOG[key]) {
+          acc[key] = entry;
+        }
+        return acc;
+      },
+      {}
+    );
   }, [customTrainingTypes, store.trainingTypeOverrides]);
   const effortType = session?.effortType ?? 'intensity';
   const heartRateTracked = isHeartRateTrackingEnabled(store.userData);
@@ -155,7 +161,7 @@ export const QuickTrainingModal = ({
   const saveLabel = isFavouriteMode ? 'Save Favourite' : 'Save';
   const overlayClassName = isFavouriteMode ? 'z-80' : '';
 
-  const sessionDateKey = (session?.date || getTodayDateKey()) as DateKey;
+  const sessionDateKey = normalizeDateKey(session?.date) ?? getTodayDateKey();
   const isPastSessionDate =
     !isFavouriteMode && sessionDateKey !== getTodayDateKey();
   const formattedSessionDate = isPastSessionDate
@@ -204,7 +210,7 @@ export const QuickTrainingModal = ({
     const epoc = resolveTrainingSessionEpoc({
       session: pseudoTrainingSession,
       exerciseCalories: estimatedBurn,
-      trainingType: resolvedTrainingTypes?.[session?.type!],
+      trainingType: resolvedTrainingTypes?.[session?.type ?? ''],
       userData: pricingUserData,
     });
 
@@ -241,7 +247,7 @@ export const QuickTrainingModal = ({
   const canSave = hasValidDuration && hasValidHeartRate && hasValidStartTime;
 
   const units = useUnits();
-  const selectedTraining = resolvedTrainingTypes?.[session?.type!] ?? null;
+  const selectedTraining = resolvedTrainingTypes?.[session?.type ?? ''] ?? null;
   const selectedCaloriesSummary = selectedTraining
     ? formatTrainingRate(selectedTraining.caloriesPerHour, {
         units,
@@ -296,11 +302,13 @@ export const QuickTrainingModal = ({
   const handleBodyRegionChange = (
     bodyRegion: BodyRegionId | null | undefined
   ) => {
-    const next = { ...session, bodyRegion };
-    if (!bodyRegion) {
+    const next: TrainingDraft = { ...session };
+    if (bodyRegion) {
+      next.bodyRegion = bodyRegion;
+    } else {
       delete next.bodyRegion;
     }
-    onChange(next as TrainingDraft);
+    onChange(next);
   };
 
   const handleOpenCustomTrainingModal = () => {

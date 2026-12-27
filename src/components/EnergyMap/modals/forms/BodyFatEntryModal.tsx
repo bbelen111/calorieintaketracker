@@ -56,14 +56,14 @@ const clampDecimal = (value: number) => {
   return Math.min(Math.max(Math.round(value), 0), 9);
 };
 
-const normalizeBodyFat = (value: number) => {
+const normalizeBodyFat = (value: number | null | undefined) => {
   if (!Number.isFinite(value)) {
     return MIN_BODY_FAT;
   }
   return Math.min(Math.max(value, MIN_BODY_FAT), MAX_BODY_FAT);
 };
 
-const convertBodyFatToParts = (bodyFat: number) => {
+const convertBodyFatToParts = (bodyFat: number | null | undefined) => {
   const normalized = Math.round(normalizeBodyFat(bodyFat) * 10) / 10;
   let whole = Math.floor(normalized);
   let decimal = Math.round((normalized - whole) * 10);
@@ -173,7 +173,7 @@ export const BodyFatPicker = ({ value, onChange }: BodyFatPickerProps) => {
     const behavior = hasAlignedRef.current ? 'smooth' : 'instant';
     hasAlignedRef.current = true;
 
-    const parts = convertBodyFatToParts(value!);
+    const parts = convertBodyFatToParts(value);
 
     return alignNextFrame(() => {
       selectionRef.current = { whole: parts.whole, decimal: parts.decimal };

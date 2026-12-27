@@ -3,7 +3,10 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Activity, Flame, Footprints, Info, Pin, Save, X } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
 import { ModalShell } from '../../common/ModalShell.tsx';
-import { goals as baseGoals } from '../../../../constants/goals/goals.ts';
+import {
+  getGoalMeta,
+  goals as baseGoals,
+} from '../../../../constants/goals/goals.ts';
 import { normalizeOnTargetTolerance } from '../../../../constants/goals/onTarget.ts';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 import { useUnits } from '../../../../hooks/useUnits.ts';
@@ -22,9 +25,13 @@ import {
 } from '../../../../utils/calculations/calorieTargetPresentation.ts';
 import type { Transition } from 'framer-motion';
 import type { PointerEvent } from 'react';
-import type { GoalKey } from '../../../../types/phases.ts';
 import type { CalorieTargetOption } from '../../../../hooks/useCalorieTargetAndBreakdown.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
+
+const POPOVER_TRANSITION: Transition = {
+  duration: 0.18,
+  ease: [0.22, 1, 0.36, 1],
+};
 
 interface CalorieTargetModalProps extends ModalBaseProps {
   /** Defaults to `onClose`. */
@@ -149,7 +156,7 @@ export const CalorieTargetModal = ({
     ? 'text-accent-blue'
     : 'text-accent-indigo';
   const goalLabel =
-    resolvedGoals?.[resolvedGoalKey as GoalKey]?.label ??
+    getGoalMeta(resolvedGoalKey, resolvedGoals)?.label ??
     resolvedGoals?.maintenance?.label ??
     'Maintenance';
 
@@ -263,7 +270,7 @@ export const CalorieTargetModal = ({
         initial: { opacity: 0, scale: 0.94, y: -6 },
         animate: { opacity: 1, scale: 1, y: 0 },
         exit: { opacity: 0, scale: 0.95, y: -4 },
-        transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] },
+        transition: POPOVER_TRANSITION,
       };
 
   const backdropMotion = reduceMotion
@@ -470,7 +477,7 @@ export const CalorieTargetModal = ({
                   initial={popoverMotion.initial}
                   animate={popoverMotion.animate}
                   exit={popoverMotion.exit}
-                  transition={popoverMotion.transition as Transition}
+                  transition={popoverMotion.transition}
                   className="absolute right-0 top-full mt-2 z-20 origin-top-right w-[min(20rem,calc(100vw-4.5rem))] rounded-2xl border border-border/80 bg-surface/95 supports-[backdrop-filter]:bg-surface/90 backdrop-blur-xl p-3.5 shadow-2xl shadow-background/40"
                 >
                   <div className="flex items-center justify-between gap-2 mb-2.5">

@@ -340,30 +340,10 @@ export const TimePickerModal = ({
   }, [alignNextFrame, isOpen, value]);
 
   const handleItemClick = useCallback(
-    (type: 'amPm' | 'hours' | 'minutes', value: string | number) => {
+    (picked: Partial<typeof selectionRef.current>) => {
       alignNow();
-      if (type === 'amPm') {
-        applySelection(
-          value as string,
-          selectionRef.current.hours,
-          selectionRef.current.minutes,
-          'smooth'
-        );
-      } else if (type === 'hours') {
-        applySelection(
-          selectionRef.current.amPm,
-          value as number,
-          selectionRef.current.minutes,
-          'smooth'
-        );
-      } else if (type === 'minutes') {
-        applySelection(
-          selectionRef.current.amPm,
-          selectionRef.current.hours,
-          value as number,
-          'smooth'
-        );
-      }
+      const next = { ...selectionRef.current, ...picked };
+      applySelection(next.amPm, next.hours, next.minutes, 'smooth');
     },
     [alignNow, applySelection]
   );
@@ -414,7 +394,7 @@ export const TimePickerModal = ({
                   <div
                     key={`${hour}-${idx}`}
                     data-value={hour}
-                    onClick={() => handleItemClick('hours', hour)}
+                    onClick={() => handleItemClick({ hours: hour })}
                     className={`h-16 flex items-center justify-center text-2xl font-semibold snap-center cursor-pointer transition-all ${
                       isSelected ? 'text-foreground scale-110' : 'text-muted'
                     }`}
@@ -454,7 +434,7 @@ export const TimePickerModal = ({
                   <div
                     key={`${minute}-${idx}`}
                     data-value={formatted}
-                    onClick={() => handleItemClick('minutes', minute)}
+                    onClick={() => handleItemClick({ minutes: minute })}
                     className={`h-16 flex items-center justify-center text-2xl font-semibold snap-center cursor-pointer transition-all ${
                       isSelected ? 'text-foreground scale-110' : 'text-muted'
                     }`}
@@ -493,7 +473,7 @@ export const TimePickerModal = ({
                   <div
                     key={`${ap}-${idx}`}
                     data-value={ap}
-                    onClick={() => handleItemClick('amPm', ap)}
+                    onClick={() => handleItemClick({ amPm: ap })}
                     className={`h-16 flex items-center justify-center text-2xl font-semibold snap-center cursor-pointer transition-all ${
                       isSelected ? 'text-foreground scale-110' : 'text-muted'
                     }`}

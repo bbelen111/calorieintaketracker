@@ -454,7 +454,7 @@ export const ActivityDayModal = ({
         onTouchMove={handleBodyTouchMove}
         onTouchEnd={handleBodyTouchEnd}
       >
-        {dayDetail && (
+        {dayDetail && dateKey && (
           <div
             key={dayDetail.date}
             className={`space-y-5 ${
@@ -695,7 +695,7 @@ export const ActivityDayModal = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => onAddTrainingSession?.(dateKey!)}
+                  onClick={() => onAddTrainingSession?.(dateKey)}
                   aria-label="Log workout for this day"
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold press-feedback focus-ring md:hover:brightness-110 shrink-0"
                 >
@@ -722,7 +722,7 @@ export const ActivityDayModal = ({
               ) : (
                 <button
                   type="button"
-                  onClick={() => onAddTrainingSession?.(dateKey!)}
+                  onClick={() => onAddTrainingSession?.(dateKey)}
                   className="w-full flex items-center gap-3 p-3.5 rounded-xl border border-dashed border-border bg-surface-highlight/30 text-left transition-colors pressable-card focus-ring md:hover:bg-surface-highlight/50"
                 >
                   <div className="w-9 h-9 rounded-lg bg-accent-blue/15 text-accent-blue flex items-center justify-center shrink-0">
@@ -761,7 +761,7 @@ export const ActivityDayModal = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => onAddCardioSession?.(dateKey!)}
+                  onClick={() => onAddCardioSession?.(dateKey)}
                   aria-label="Log cardio for this day"
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold press-feedback focus-ring md:hover:brightness-110 shrink-0"
                 >
@@ -788,7 +788,7 @@ export const ActivityDayModal = ({
               ) : (
                 <button
                   type="button"
-                  onClick={() => onAddCardioSession?.(dateKey!)}
+                  onClick={() => onAddCardioSession?.(dateKey)}
                   className="w-full flex items-center gap-3 p-3.5 rounded-xl border border-dashed border-border bg-surface-highlight/30 text-left transition-colors pressable-card focus-ring md:hover:bg-surface-highlight/50"
                 >
                   <div className="w-9 h-9 rounded-lg bg-accent-red/15 text-accent-red flex items-center justify-center shrink-0">
@@ -811,7 +811,7 @@ export const ActivityDayModal = ({
             {hasLedgerSnapshot && typeof onOpenDayLedger === 'function' && (
               <button
                 type="button"
-                onClick={() => onOpenDayLedger(dateKey!)}
+                onClick={() => onOpenDayLedger(dateKey)}
                 aria-label="View full day in Ledger"
                 className="w-full bg-surface-highlight/40 rounded-xl border border-border/60 p-3.5 flex items-center justify-between gap-3 text-left pressable-card focus-ring md:hover:border-accent-blue/50 transition-colors"
               >

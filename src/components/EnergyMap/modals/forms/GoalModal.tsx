@@ -9,11 +9,15 @@ import {
 } from 'lucide-react';
 import { ModalShell } from '../../common/ModalShell.tsx';
 import { SmoothHeight } from '../../common/SmoothHeight.tsx';
-import { goals as baseGoals } from '../../../../constants/goals/goals.ts';
+import {
+  getGoalMeta,
+  goals as baseGoals,
+} from '../../../../constants/goals/goals.ts';
 import { resolveGoalCalorieDelta } from '../../../../utils/calculations/calculations.ts';
 import { useMotionMode } from '../../../../hooks/useMotionMode.ts';
 import { useUnits } from '../../../../hooks/useUnits.ts';
 import { describeGoal } from '../../../../utils/units/goalDescription.ts';
+import { entriesOf } from '../../../../utils/data/typedObject.ts';
 import type { GoalKey } from '../../../../types/phases.ts';
 import type { PickerModalBaseProps } from '../../../../types/ui.ts';
 
@@ -74,9 +78,8 @@ export const GoalModal = ({
   const reduceMotion = motionMode !== 'full';
   const isMotionOff = motionMode === 'off';
 
-  const hasCurrentGoal = Boolean(
-    currentGoal && resolvedGoals[currentGoal as GoalKey]
-  );
+  const currentGoalMeta = getGoalMeta(currentGoal, resolvedGoals);
+  const hasCurrentGoal = currentGoalMeta !== null;
   const isChanged = Boolean(
     isOpen &&
     hasCurrentGoal &&
@@ -115,9 +118,6 @@ export const GoalModal = ({
   const dayNumber = elapsedDays + 1;
   const hasStreakToReset = elapsedDays >= 1;
 
-  const currentGoalMeta = hasCurrentGoal
-    ? resolvedGoals[currentGoal as GoalKey]
-    : null;
   const fromDelta = activeImpact
     ? resolveGoalCalorieDelta(activeImpact.fromKey)
     : 0;
@@ -198,7 +198,7 @@ export const GoalModal = ({
       </div>
 
       <div className="grid grid-cols-1 gap-3">
-        {Object.entries(resolvedGoals).map(([key, goal]) => {
+        {entriesOf(resolvedGoals).map(([key, goal]) => {
           const Icon = goal.icon;
           const isActive = tempSelectedGoal === key;
           const isSavedCurrent = hasCurrentGoal && key === currentGoal;
@@ -212,7 +212,7 @@ export const GoalModal = ({
           return (
             <button
               key={key}
-              onClick={() => onSelect(key as GoalKey)}
+              onClick={() => onSelect(key)}
               className={`p-4 rounded-xl border-2 text-left focus-ring pressable ${
                 isMotionOff
                   ? ''

@@ -20,7 +20,10 @@ import {
   normalizeSessionHeartRate,
 } from '../../../../constants/health/heartRate.ts';
 import { useShowHeartRateEffort } from '../../../../hooks/useShowHeartRateEffort.ts';
-import { getTodayDateKey } from '../../../../utils/data/dateKeys.ts';
+import {
+  getTodayDateKey,
+  normalizeDateKey,
+} from '../../../../utils/data/dateKeys.ts';
 import { formatDateLabel } from '../../../../utils/measurements/weight.ts';
 import { ImportWorkoutButton } from '../../common/ImportWorkoutButton.tsx';
 import { CardioMetricFields } from '../../common/CardioMetricFields.tsx';
@@ -44,7 +47,7 @@ import {
   getSessionActiveSeconds,
   minutesToSeconds,
 } from '../../../../utils/sessions/sessionTiming.ts';
-import type { DateKey, Gender } from '../../../../types/primitives.ts';
+import type { Gender } from '../../../../types/primitives.ts';
 import type {
   CardioSession,
   CardioTypeCatalog,
@@ -138,7 +141,7 @@ export const QuickCardioModal = ({
     }),
     [userData, resolvedUserWeight, resolvedUserAge, resolvedUserGender]
   );
-  const sessionDateKey = (session?.date || getTodayDateKey()) as DateKey;
+  const sessionDateKey = normalizeDateKey(session?.date) ?? getTodayDateKey();
   const isPastSessionDate =
     !isFavouriteMode && sessionDateKey !== getTodayDateKey();
   const formattedSessionDate = isPastSessionDate
@@ -163,7 +166,7 @@ export const QuickCardioModal = ({
     const epoc = resolveCardioSessionEpoc({
       session: pricedSession,
       exerciseCalories: estimatedBurn,
-      cardioType: resolvedCardioTypes?.[session?.type!],
+      cardioType: resolvedCardioTypes?.[session?.type ?? ''],
       userData: pricingUserData,
     });
 
@@ -235,7 +238,7 @@ export const QuickCardioModal = ({
     setCustomMetModerate('');
     setCustomMetVigorous('');
   }, []);
-  const selectedCardio = resolvedCardioTypes?.[session.type!] ?? null;
+  const selectedCardio = resolvedCardioTypes?.[session?.type ?? ''] ?? null;
   const formatMetValue = (value: unknown) =>
     typeof value === 'number' ? value.toFixed(1) : '--';
   const selectedMetSummary = selectedCardio

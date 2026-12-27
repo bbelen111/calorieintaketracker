@@ -49,7 +49,9 @@ import {
   normalizeMacroLocks,
   normalizeMacroRecommendationSplit,
   updateMacroSplitForGrams,
+  MACRO_KEYS,
 } from '../../../../utils/calculations/macroRecommendations.ts';
+import { blurActiveElement } from '../../../../utils/visuals/domEvents.ts';
 import type { Easing } from 'framer-motion';
 import type {
   ChangeEvent,
@@ -81,6 +83,13 @@ const GHOST_PRESET_IDS = [
   'high_carb',
   'lower_carb',
 ];
+
+interface MacroChipItem {
+  key: MacroKey;
+  pct: number;
+  grams: number;
+  rangePercent: number;
+}
 
 const MACRO_META = {
   protein: {
@@ -295,10 +304,7 @@ export const MacroPickerModal = ({
     [macroLocks]
   );
   const lockedKeys = useMemo(
-    () =>
-      (['protein', 'carbs', 'fats'] as MacroKey[]).filter(
-        (key) => draftLocks[key] != null
-      ),
+    () => MACRO_KEYS.filter((key) => draftLocks[key] != null),
     [draftLocks]
   );
   const hasTwoLocks = lockedKeys.length >= MAX_MACRO_LOCKS;
@@ -655,7 +661,7 @@ export const MacroPickerModal = ({
   );
 
   const handleOpenInfo = useCallback(() => {
-    (document.activeElement as HTMLElement | null)?.blur?.();
+    blurActiveElement();
     infoModal.open();
   }, [infoModal]);
 
@@ -669,10 +675,7 @@ export const MacroPickerModal = ({
   );
 
   const absorbedKey = useMemo(
-    () =>
-      (['protein', 'carbs', 'fats'] as MacroKey[]).find(
-        (key) => draftLocks[key] == null
-      ) ?? null,
+    () => MACRO_KEYS.find((key) => draftLocks[key] == null) ?? null,
     [draftLocks]
   );
 
@@ -741,6 +744,7 @@ export const MacroPickerModal = ({
 
   const handleSliderChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
+      if (!sliderFirst || !sliderSecond) return;
       setLastAppliedPresetId(null);
       const firstGrams = sliderMirror - Number(event.target.value);
       const firstKcal = firstGrams * (sliderFirst === 'fats' ? 9 : 4);
@@ -758,9 +762,8 @@ export const MacroPickerModal = ({
       );
 
       const nextSplit = { ...draftSplit };
-      nextSplit[sliderFirst!] = firstKcal;
-      nextSplit[sliderSecond!] =
-        secondGrams * (sliderSecond === 'fats' ? 9 : 4);
+      nextSplit[sliderFirst] = firstKcal;
+      nextSplit[sliderSecond] = secondGrams * (sliderSecond === 'fats' ? 9 : 4);
       if (lockedKey) {
         nextSplit[lockedKey] = lockedCalories;
       }
@@ -840,7 +843,7 @@ export const MacroPickerModal = ({
     weightUnitLabel,
   ]);
 
-  const chipItems = useMemo(() => {
+  const chipItems = useMemo((): MacroChipItem[] => {
     const computeRangePercent = (key: MacroKey, gramsValue: number) => {
       const keyBounds = recommendations.bounds[key];
       const min =
@@ -855,19 +858,19 @@ export const MacroPickerModal = ({
 
     return [
       {
-        key: 'protein' as MacroKey,
+        key: 'protein',
         pct: splitPercent.protein,
         grams: protein,
         rangePercent: computeRangePercent('protein', protein),
       },
       {
-        key: 'fats' as MacroKey,
+        key: 'fats',
         pct: splitPercent.fats,
         grams: fats,
         rangePercent: computeRangePercent('fats', fats),
       },
       {
-        key: 'carbs' as MacroKey,
+        key: 'carbs',
         pct: splitPercent.carbs,
         grams: carbs,
         rangePercent: computeRangePercent('carbs', carbs),
@@ -1162,16 +1165,16 @@ export const MacroPickerModal = ({
                   },
                 }}
               >
-                {lockedOneMeta ? (
+                {lockedOneKey && lockedOneMeta ? (
                   <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-accent-blue/30 bg-accent-blue/10 px-3 py-1 text-xs font-semibold text-accent-blue tabular-nums">
                     <Lock size={12} aria-hidden="true" />
                     <span>
                       {lockedOneMeta.label} pinned at{' '}
-                      {Math.round(recommendations.grams[lockedOneKey!])}g
+                      {Math.round(recommendations.grams[lockedOneKey])}g
                     </span>
                     <button
                       type="button"
-                      onClick={() => handleToggleLock(lockedOneKey!)}
+                      onClick={() => handleToggleLock(lockedOneKey)}
                       className="underline md:hover:opacity-80 focus-ring rounded-sm"
                     >
                       Unpin
@@ -1253,7 +1256,7 @@ export const MacroPickerModal = ({
               <span>
                 Read-only ·{' '}
                 <span className="font-semibold">
-                  {MACRO_META[absorbedKey!]?.label}
+                  {absorbedKey ? MACRO_META[absorbedKey].label : null}
                 </span>{' '}
                 absorbs daily changes
               </span>

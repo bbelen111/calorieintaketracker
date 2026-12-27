@@ -11,7 +11,10 @@ import { shallow } from 'zustand/shallow';
 import { ModalShell } from '../../common/ModalShell.tsx';
 import { CollapsibleSection } from '../../common/CollapsibleSection.tsx';
 import { SegmentedToggle } from '../../common/SegmentedToggle.tsx';
-import { goals as baseGoals } from '../../../../constants/goals/goals.ts';
+import {
+  getGoalMeta,
+  goals as baseGoals,
+} from '../../../../constants/goals/goals.ts';
 import {
   GOAL_KEYS,
   kcalPerDayToKgPerWeek,
@@ -193,7 +196,7 @@ export const CalorieBreakdownModal = ({
           breakdownFloorHeightRef.current = naturalHeight;
         }
       }
-    } else if (breakdownFloorHeightRef.current! > 0) {
+    } else if ((breakdownFloorHeightRef.current ?? 0) > 0) {
       node.style.minHeight = `${breakdownFloorHeightRef.current}px`;
     }
   }, [isOpen, breakdown, canCompareGoals, effectiveTab, expandedItem]);
@@ -301,8 +304,9 @@ export const CalorieBreakdownModal = ({
   }
 
   const goal =
-    resolvedGoals[selectedGoal as GoalKey] ??
-    baseGoals[selectedGoal as GoalKey];
+    getGoalMeta(selectedGoal, resolvedGoals) ??
+    getGoalMeta(selectedGoal) ??
+    baseGoals.maintenance;
   const formattedDifference =
     difference !== null && difference !== undefined ? difference : null;
   const bmrDetails = breakdown.bmrDetails ?? {};
