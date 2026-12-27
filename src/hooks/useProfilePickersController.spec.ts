@@ -5,9 +5,6 @@ import { useAnimatedModal } from './useAnimatedModal';
 import { useProfilePickersController } from './useProfilePickersController';
 import type { Overrides } from '../tests/types.ts';
 
-type Controller = ReturnType<typeof useProfilePickersController>;
-type MacroLocks = Parameters<Controller['handleMacroLocksChange']>[0];
-
 type Options = Parameters<typeof useProfilePickersController>[0];
 
 const buildUserData = (overrides = {}) => ({
@@ -16,7 +13,7 @@ const buildUserData = (overrides = {}) => ({
   epocCarryoverHours: 6,
   customTdeeModifierPercent: 0,
   macroRecommendationSplit: { protein: 30, carbs: 40, fats: 30 },
-  macroLocks: { protein: false, carbs: false, fats: false },
+  macroLocks: { protein: null, carbs: null, fats: null },
   ...overrides,
 });
 
@@ -207,10 +204,10 @@ describe('useProfilePickersController', () => {
         fats: 30,
       });
       result.current.controller.handleMacroLocksChange({
-        protein: true,
-        carbs: false,
-        fats: false,
-      } as unknown as MacroLocks);
+        protein: 150,
+        carbs: 250,
+        fats: 70,
+      });
     });
     act(() => {
       result.current.controller.handleMacroPickerSave({
@@ -225,9 +222,10 @@ describe('useProfilePickersController', () => {
       carbs: 0.35,
       fats: 0.3,
     });
+    // Two locks at most: the last one is dropped.
     expect(onUserDataChange).toHaveBeenCalledWith('macroLocks', {
-      protein: 1,
-      carbs: 0,
+      protein: 150,
+      carbs: 250,
       fats: null,
     });
     expect(result.current.macroPickerModal.isClosing).toBe(true);

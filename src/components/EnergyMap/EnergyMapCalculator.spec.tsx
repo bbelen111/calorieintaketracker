@@ -34,8 +34,6 @@ import type { ByRoleOptions, Matcher } from '@testing-library/react';
 import type { FoodEntry, FoodFavourite } from '../../types/food.ts';
 import type { EntityId } from '../../types/primitives.ts';
 import type { DailySnapshots } from '../../types/snapshots.ts';
-import type { EffortType } from '../../types/sessions.ts';
-import type { PhaseLogInput } from '../../types/phases.ts';
 import type { PluginCallback } from '../../tests/mocks/capacitor.ts';
 
 // The orchestrator schedules an idle food-catalog warm-up a few seconds after
@@ -2283,10 +2281,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
         goalType: 'cutting',
         creationMode: 'goal',
       });
-      get().addDailyLog(phaseId!, TODAY, {
-        notes: 'Check-in note',
-        completed: true,
-      } as PhaseLogInput);
+      get().addDailyLog(phaseId!, TODAY, { notes: 'Check-in note' });
     });
 
     await tapTab(user, 'Logbook');
@@ -2386,7 +2381,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
         date: TODAY,
         type: 'trainingtype_1',
         activeDurationSeconds: 3600,
-        effortType: 'duration' as EffortType,
+        effortType: 'intensity',
       });
       trainingSessionId = get().userData.trainingSessions[0].id;
     });

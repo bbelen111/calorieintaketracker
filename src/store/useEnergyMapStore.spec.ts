@@ -8,7 +8,6 @@ import type { BodyFatEntry, WeightEntry } from '../types/measurements.ts';
 import type { DateKey } from '../types/primitives.ts';
 import type { CalorieTargetSelection } from '../types/userData.ts';
 import type { DailySnapshot } from '../types/snapshots.ts';
-import type { EffortType } from '../types/sessions.ts';
 
 /**
  * Store action contracts.
@@ -860,7 +859,7 @@ describe('store - today snapshot refreshes on calculation mutations', () => {
       date: TODAY,
       type: 'trainingtype_1',
       activeDurationSeconds: 3600,
-      effortType: 'duration' as EffortType,
+      effortType: 'intensity',
     });
     const baseTdee = get().userData.dailySnapshots[TODAY].tdee;
 

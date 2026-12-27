@@ -373,7 +373,6 @@ describe('useCalorieTargetAndBreakdown', () => {
           stepCount: 11234,
           tefMode: 'target',
           adaptiveThermogenesisMode: 'smart',
-          customTdeeModifierEnabled: true,
           customTdeeModifierPercent: 5,
         },
         '2026-01-11': {

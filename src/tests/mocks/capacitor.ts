@@ -156,9 +156,9 @@ export const HealthMock = {
     readAuthorized: ['steps'],
     writeAuthorized: [],
   })),
-  readSamples: vi.fn<PluginMethod<HealthPlugin['readSamples']>>(
-    async () => [] as object
-  ),
+  readSamples: vi.fn<PluginMethod<HealthPlugin['readSamples']>>(async () => ({
+    samples: [],
+  })),
   saveSample: vi.fn<PluginMethod<HealthPlugin['saveSample']>>(async () => {}),
   openHealthConnectSettings: vi.fn(async () => {}),
   // Heart-rate sync (daily / hourly aggregates) and the workout import.
