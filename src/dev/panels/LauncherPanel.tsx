@@ -18,6 +18,24 @@ import {
   DevField,
   DEV_INPUT_CLASS,
 } from '../ui';
+import type { ScreenKey } from '../../constants/navigation/screens.ts';
+import type { UserData } from '../../types/userData.ts';
+import type { DevFeedbackMessage } from '../ui.tsx';
+
+/** What the orchestrator lets the Developer page drive. */
+export interface DevActions {
+  goToScreen?: (screenKey: ScreenKey) => void;
+  setSelectedDate?: (dateKey: string) => void;
+  /** Keyed by the ids in `MODAL_LAUNCHERS`. */
+  modalOpeners?: Record<string, () => void>;
+}
+
+interface PresetRowProps {
+  label: string;
+  options: string[];
+  value: string;
+  onSelect: (option: string) => void;
+}
 
 const MODAL_LAUNCHERS = [
   { id: 'weightTracker', label: 'Weight Tracker' },
@@ -50,7 +68,7 @@ const FONT_SCALE_KEYS = ['small', 'default', 'large', 'xlarge'];
 const DENSITY_KEYS = ['compact', 'default', 'comfortable'];
 const MOTION_KEYS = ['system', 'full', 'reduced', 'off'];
 
-const PresetRow = ({ label, options, value, onSelect }) => (
+const PresetRow = ({ label, options, value, onSelect }: PresetRowProps) => (
   <div className="space-y-1.5">
     <p className="text-xs font-medium text-foreground/80">{label}</p>
     <div className="flex flex-wrap gap-1.5">
@@ -76,12 +94,19 @@ const PresetRow = ({ label, options, value, onSelect }) => (
   </div>
 );
 
-export const LauncherPanel = ({ devActions = null }) => {
+export const LauncherPanel = ({
+  devActions = null,
+}: {
+  devActions?: DevActions | null;
+}) => {
   const userData = useEnergyMapStore((state) => state.userData);
-  const [dateKey, setDateKey] = useState(getTodayDateKey());
-  const [feedback, setFeedback] = useState(null);
+  const [dateKey, setDateKey] = useState<string>(getTodayDateKey());
+  const [feedback, setFeedback] = useState<DevFeedbackMessage | null>(null);
 
-  const setField = (field, value) => {
+  const setField = <Field extends keyof UserData>(
+    field: Field,
+    value: UserData[Field]
+  ) => {
     useEnergyMapStore.getState().handleUserDataChange(field, value);
     setFeedback({ tone: 'ok', text: `${field} → ${value}.` });
   };

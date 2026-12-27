@@ -25,17 +25,46 @@ import {
 } from '../ui';
 import { subscribeDevBackup } from '../devBackup';
 import { formatBytes } from '../storageTools';
+import type { ChangeEvent } from 'react';
+import type { DevStorageInfo } from '../storageTools.ts';
+import type { DevFeedbackMessage } from '../ui.tsx';
+
+interface StoragePanelProps {
+  info: DevStorageInfo | null;
+  busy?: boolean;
+  onRefresh?: () => void;
+}
+
+interface PendingImport {
+  text: string;
+  app?: string;
+  exportedAt?: string;
+}
+
+interface ActionResult {
+  ok?: boolean;
+  error?: string | null;
+}
 
 const PREFS_PREVIEW_LIMIT = 40;
 const DEXIE_PREVIEW_LIMIT = 120;
 
-export const StoragePanel = ({ info, busy = false, onRefresh }) => {
+export const StoragePanel = ({
+  info,
+  busy = false,
+  onRefresh,
+}: StoragePanelProps) => {
   useDevVersion(subscribeDevBackup);
-  const [feedback, setFeedback] = useState(null);
+  const [feedback, setFeedback] = useState<DevFeedbackMessage | null>(null);
   const [fixtureText, setFixtureText] = useState('');
-  const [pendingImport, setPendingImport] = useState(null);
+  const [pendingImport, setPendingImport] = useState<PendingImport | null>(
+    null
+  );
 
-  const report = (result, successText) => {
+  const report = <Result extends ActionResult>(
+    result: Result | undefined,
+    successText: string | ((result: Result) => string)
+  ) => {
     if (result?.ok === false) {
       setFeedback({
         tone: 'error',
@@ -47,7 +76,7 @@ export const StoragePanel = ({ info, busy = false, onRefresh }) => {
       tone: 'ok',
       text:
         typeof successText === 'function'
-          ? successText(result)
+          ? successText(result!)
           : (successText ?? 'Done.'),
     });
   };
@@ -91,12 +120,12 @@ export const StoragePanel = ({ info, busy = false, onRefresh }) => {
     } catch (error) {
       setFeedback({
         tone: 'error',
-        text: `Download failed: ${error?.message ?? String(error)}`,
+        text: `Download failed: ${(error as Error)?.message ?? String(error)}`,
       });
     }
   };
 
-  const handleFile = async (event) => {
+  const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
@@ -111,7 +140,7 @@ export const StoragePanel = ({ info, busy = false, onRefresh }) => {
     } catch (error) {
       setFeedback({
         tone: 'error',
-        text: `Could not read file: ${error?.message ?? String(error)}`,
+        text: `Could not read file: ${(error as Error)?.message ?? String(error)}`,
       });
     }
   };
@@ -142,7 +171,7 @@ export const StoragePanel = ({ info, busy = false, onRefresh }) => {
     } catch (error) {
       setFeedback({
         tone: 'error',
-        text: `Invalid JSON: ${error?.message ?? String(error)}`,
+        text: `Invalid JSON: ${(error as Error)?.message ?? String(error)}`,
       });
     }
   };

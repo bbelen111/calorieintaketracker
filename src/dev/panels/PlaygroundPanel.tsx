@@ -15,8 +15,15 @@ import {
   copyTextToClipboard,
   useDevVersion,
 } from '../ui';
+import type { DateKey } from '../../types/primitives.ts';
+import type { EnergyMapActions } from '../../types/store.ts';
+import type { DevFeedbackMessage } from '../ui.tsx';
 
-const safeJson = (value) => {
+/** A result, or the message of the error thrown while computing it. */
+type Computed<Name extends 'calculateBreakdown' | 'calculateTargetForGoal'> =
+  ReturnType<EnergyMapActions[Name]> & { error?: string };
+
+const safeJson = (value: unknown) => {
   try {
     return JSON.stringify(value, null, 2);
   } catch {
@@ -30,9 +37,11 @@ export const PlaygroundPanel = () => {
   const { userData } = state;
   const todayKey = getTodayDateKey();
   const [dateKey, setDateKey] = useState(todayKey);
-  const [stepsOverride, setStepsOverride] = useState(null);
-  const [trainingOverride, setTrainingOverride] = useState(null);
-  const [feedback, setFeedback] = useState(null);
+  const [stepsOverride, setStepsOverride] = useState<string | null>(null);
+  const [trainingOverride, setTrainingOverride] = useState<boolean | null>(
+    null
+  );
+  const [feedback, setFeedback] = useState<DevFeedbackMessage | null>(null);
 
   const recordedSnapshot = userData.dailySnapshots?.[dateKey] ?? null;
   const stepEntry = (userData.stepEntries ?? []).find(
@@ -48,15 +57,17 @@ export const PlaygroundPanel = () => {
       ? Boolean(recordedSnapshot?.isTrainingDay)
       : trainingOverride;
 
-  const breakdown = useMemo(() => {
+  const breakdown = useMemo((): Computed<'calculateBreakdown'> => {
     try {
       return state.calculateBreakdown(stepsValue, trainingValue, { dateKey });
     } catch (error) {
-      return { error: error?.message ?? String(error) };
+      return {
+        error: (error as Error)?.message ?? String(error),
+      } as Computed<'calculateBreakdown'>;
     }
   }, [state, stepsValue, trainingValue, dateKey]);
 
-  const targetResult = useMemo(() => {
+  const targetResult = useMemo((): Computed<'calculateTargetForGoal'> => {
     try {
       return state.calculateTargetForGoal(
         stepsValue,
@@ -65,7 +76,9 @@ export const PlaygroundPanel = () => {
         { dateKey }
       );
     } catch (error) {
-      return { error: error?.message ?? String(error) };
+      return {
+        error: (error as Error)?.message ?? String(error),
+      } as Computed<'calculateTargetForGoal'>;
     }
   }, [state, stepsValue, trainingValue, userData.selectedGoal, dateKey]);
 
@@ -76,7 +89,7 @@ export const PlaygroundPanel = () => {
       ? Math.round(Number(breakdown.total) - Number(recordedSnapshot.tdee))
       : null;
 
-  const handleDateChange = (nextDateKey) => {
+  const handleDateChange = (nextDateKey: DateKey) => {
     setDateKey(nextDateKey);
     setStepsOverride(null);
     setTrainingOverride(null);
@@ -114,7 +127,9 @@ export const PlaygroundPanel = () => {
             <input
               type="date"
               value={dateKey}
-              onChange={(event) => handleDateChange(event.target.value)}
+              onChange={(event) =>
+                handleDateChange(event.target.value as DateKey)
+              }
               className={DEV_INPUT_CLASS}
             />
           </DevField>

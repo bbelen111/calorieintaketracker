@@ -14,8 +14,29 @@ import {
   DEV_INPUT_CLASS,
   copyTextToClipboard,
 } from '../ui';
+import type { NutritionData } from '../../types/food.ts';
+import type { GoalKey } from '../../types/phases.ts';
+import type { Gender } from '../../types/primitives.ts';
+import type { EnergyMapActions } from '../../types/store.ts';
+import type { HistoryData, UserData } from '../../types/userData.ts';
+import type { DevFeedbackMessage } from '../ui.tsx';
 
-const PROFILE_HISTORY_FIELDS = [
+type ToggleField = {
+  [Field in keyof UserData]: UserData[Field] extends boolean ? Field : never;
+}[keyof UserData];
+
+interface ProfileDraft {
+  age: number | string;
+  weight: number | string;
+  height: number | string;
+  gender: Gender;
+}
+
+type Recompute = ReturnType<EnergyMapActions['calculateBreakdown']> & {
+  error?: string;
+};
+
+const PROFILE_HISTORY_FIELDS: (keyof HistoryData)[] = [
   'weightEntries',
   'bodyFatEntries',
   'stepEntries',
@@ -29,7 +50,7 @@ const PROFILE_HISTORY_FIELDS = [
   'heartRateEntries',
 ];
 
-const TOGGLE_FIELDS = [
+const TOGGLE_FIELDS: [ToggleField, string][] = [
   ['bodyFatTrackingEnabled', 'Body fat tracking'],
   ['heartRateTrackingEnabled', 'Heart rate tracking'],
   ['smartTefEnabled', 'Smart TEF'],
@@ -40,7 +61,7 @@ const TOGGLE_FIELDS = [
   ['injectCalorieTargetStepsToTdee', 'Inject calorie-target steps into TDEE'],
 ];
 
-const countFoodEntries = (nutritionData) => {
+const countFoodEntries = (nutritionData: NutritionData | undefined) => {
   let days = 0;
   let entries = 0;
   Object.values(nutritionData ?? {}).forEach((meals) => {
@@ -61,13 +82,13 @@ export const StatePanel = () => {
   const { userData } = state;
   const todayKey = getTodayDateKey();
 
-  const [profileDraft, setProfileDraft] = useState({
+  const [profileDraft, setProfileDraft] = useState<ProfileDraft>({
     age: userData.age,
     weight: userData.weight,
     height: userData.height,
     gender: userData.gender,
   });
-  const [feedback, setFeedback] = useState(null);
+  const [feedback, setFeedback] = useState<DevFeedbackMessage | null>(null);
 
   const foodCounts = useMemo(
     () => countFoodEntries(userData.nutritionData),
@@ -78,7 +99,7 @@ export const StatePanel = () => {
   const todayStepEntry = (userData.stepEntries ?? []).find(
     (entry) => entry?.date === todayKey
   );
-  const todayBasicRecompute = useMemo(() => {
+  const todayBasicRecompute = useMemo((): Recompute | null => {
     if (!state.userData) return null;
     try {
       const steps = Number(
@@ -93,12 +114,14 @@ export const StatePanel = () => {
         }
       );
     } catch (error) {
-      return { error: error?.message ?? String(error) };
+      return {
+        error: (error as Error)?.message ?? String(error),
+      } as Recompute;
     }
   }, [state, todayKey, todaySnapshot, todayStepEntry]);
 
   const profileSubset = useMemo(() => {
-    const copy = { ...userData };
+    const copy: Partial<UserData> = { ...userData };
     PROFILE_HISTORY_FIELDS.forEach((field) => {
       delete copy[field];
     });
@@ -155,7 +178,7 @@ export const StatePanel = () => {
     ]
   );
 
-  const handleToggle = (field, checked) => {
+  const handleToggle = (field: ToggleField, checked: boolean) => {
     useEnergyMapStore.getState().handleUserDataChange(field, checked);
     setFeedback({ tone: 'ok', text: `Set ${field} = ${checked}.` });
   };
@@ -172,20 +195,26 @@ export const StatePanel = () => {
         text: 'Profile fields applied through handleUserDataChange.',
       });
     } catch (error) {
-      setFeedback({ tone: 'error', text: error?.message ?? String(error) });
+      setFeedback({
+        tone: 'error',
+        text: (error as Error)?.message ?? String(error),
+      });
     }
   };
 
-  const handleGoalChange = (goalKey) => {
+  const handleGoalChange = (goalKey: GoalKey) => {
     try {
       useEnergyMapStore.getState().setSelectedGoal(goalKey);
       setFeedback({ tone: 'ok', text: `Selected goal → ${goalKey}.` });
     } catch (error) {
-      setFeedback({ tone: 'error', text: error?.message ?? String(error) });
+      setFeedback({
+        tone: 'error',
+        text: (error as Error)?.message ?? String(error),
+      });
     }
   };
 
-  const handleCopy = async (label, value) => {
+  const handleCopy = async (label: string, value: string) => {
     const ok = await copyTextToClipboard(value);
     setFeedback({
       tone: ok ? 'ok' : 'error',
@@ -197,7 +226,7 @@ export const StatePanel = () => {
     todaySnapshot &&
     Number.isFinite(Number(todaySnapshot.tdee)) &&
     Number.isFinite(Number(todayBasicRecompute?.total))
-      ? Math.round(todayBasicRecompute.total - Number(todaySnapshot.tdee))
+      ? Math.round(todayBasicRecompute!.total - Number(todaySnapshot.tdee))
       : null;
 
   return (
@@ -309,7 +338,7 @@ export const StatePanel = () => {
               onChange={(event) =>
                 setProfileDraft((prev) => ({
                   ...prev,
-                  gender: event.target.value,
+                  gender: event.target.value as Gender,
                 }))
               }
               className={DEV_INPUT_CLASS}
@@ -332,7 +361,9 @@ export const StatePanel = () => {
               <select
                 value={state.selectedGoal}
                 disabled={Boolean(state.isGoalLockedByActivePhase)}
-                onChange={(event) => handleGoalChange(event.target.value)}
+                onChange={(event) =>
+                  handleGoalChange(event.target.value as GoalKey)
+                }
                 className={`${DEV_INPUT_CLASS} disabled:opacity-60`}
               >
                 {GOAL_KEYS.map((goalKey) => (

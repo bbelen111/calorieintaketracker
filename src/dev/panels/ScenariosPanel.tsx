@@ -2,10 +2,12 @@ import React, { useState } from 'react';
 import { DEV_SCENARIOS } from '../scenarios';
 import { applyDevScenario } from '../devApply';
 import { DevCard, DevConfirmButton, DevFeedback } from '../ui';
+import type { DevScenario } from '../scenarios.ts';
+import type { DevFeedbackMessage } from '../ui.tsx';
 
-const describeScenarioTags = (scenario) => {
+const describeScenarioTags = (scenario: DevScenario) => {
   const options = scenario.options ?? {};
-  const tags = [];
+  const tags: string[] = [];
   if (options.days) tags.push(`${options.days} days`);
   if (options.food?.enabled && options.food?.perDay) {
     tags.push(`${options.food.perDay} foods/day`);
@@ -21,7 +23,7 @@ const describeScenarioTags = (scenario) => {
   return tags;
 };
 
-const runApplyScenario = async (scenarioId) => {
+const runApplyScenario = async (scenarioId: string) => {
   const started =
     typeof performance !== 'undefined' && performance.now
       ? performance.now()
@@ -35,10 +37,10 @@ const runApplyScenario = async (scenarioId) => {
 };
 
 export const ScenariosPanel = () => {
-  const [feedback, setFeedback] = useState(null);
-  const [appliedId, setAppliedId] = useState(null);
+  const [feedback, setFeedback] = useState<DevFeedbackMessage | null>(null);
+  const [appliedId, setAppliedId] = useState<string | null>(null);
 
-  const handleApply = async (scenario) => {
+  const handleApply = async (scenario: DevScenario) => {
     const result = await runApplyScenario(scenario.id);
     if (result.ok) {
       setAppliedId(scenario.id);

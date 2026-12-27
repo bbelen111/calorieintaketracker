@@ -23,14 +23,13 @@ main.tsx
 
 ### TypeScript Boundary
 
-All of `constants/`, `utils/`, `hooks/`, `services/`, `store/` and `types/` is strict TypeScript, and so is every component, `App.tsx` and `main.tsx`. `src/dev` and the specs are still JavaScript and are being converted folder by folder; convert a component's children before the component itself, because an unconverted child gives its parent wrong prop types (a `= null` default is read as "always `null`"). `tests/fixtures/remainingJavaScript.json` lists what is left: take a file off it when you convert it, and write new files as `.ts` or `.tsx`, because `tests/scripts/remainingJavaScript.test.js` fails on any other JavaScript file in `src`. `tsconfig.json` reads the JavaScript for its inferred types but does not check it (`allowJs`, `checkJs: false`), so **a wrong call from a `.jsx` file is not reported**. Editors still show the types on hover, and `// @ts-check` opts a single file in.
+Everything in `src` is strict TypeScript, except the specs and the test setup in `src/tests`, which are still JavaScript and are being converted. `tests/scripts/remainingJavaScript.test.js` fails on any other JavaScript file in `src`. `tsconfig.json` reads the JavaScript for its inferred types but does not check it (`allowJs`, `checkJs: false`), so **a wrong call from a `.jsx` spec is not reported**. Editors still show the types on hover, and `// @ts-check` opts a single file in.
 
 - **Shared types live in `src/types/`**: `userData.ts` (`UserData`), `snapshots.ts`, `sessions.ts`, `phases.ts`, `food.ts`, `ai.ts` (AI chat replies, parsed food entries and food lookup results), `measurements.ts`, `store.ts` (the store's actions), `ui.ts` (modal controls, the confirm dialog) and `primitives.ts`. `sqljs.d.ts` declares the part of `sql.js` the app uses, because the package ships no types.
 - **Balance signs are types.** `DeficitKcal` is positive = deficit (snapshots, `goalTarget`, rolling balance); `SurplusKcal` is positive = surplus (`resolveGoalCalorieDelta`, `phaseGoalCalorieDelta`). Mixing them is a type error. Cast only where the sign is actually decided or flipped.
 - **`DateKey` is a type too.** Get one from `utils/data/dateKeys.ts` or a normalizer; a raw string, including `toISOString().split('T')[0]`, is rejected.
 - **Unvalidated input is `Untrusted<T>`** (`primitives.ts`): imported files, stored documents and form drafts. Sanitizers take it and return the clean type.
 - **Types must erase.** Node runs these files by stripping types, so no enums, namespaces or parameter properties (`erasableSyntaxOnly`), and types come in through `import type` (`verbatimModuleSyntax`).
-- **A JavaScript component called from TypeScript** gets its type from JSDoc (`@param`/`@returns`) when inference is too loose.
 - **`services/pushRegistration.ts` is edited by path** by `scripts/release/bump-version.js`; update the script if you move it.
 
 ### Data Flow

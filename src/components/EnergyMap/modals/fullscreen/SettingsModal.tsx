@@ -164,12 +164,7 @@ import { isAndroid, isIOS } from '../../../../utils/platform';
 import { formatRelativeTime } from '../../../../utils/formatting/relativeTime';
 import { exportAllDataAsJSON } from '../../../../utils/export';
 import { parseFullExportText } from '../../../../utils/data/fullExport';
-import type {
-  CSSProperties,
-  ChangeEvent,
-  ComponentType,
-  ReactNode,
-} from 'react';
+import type { CSSProperties, ChangeEvent, ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { useHealthConnect } from '../../../../hooks/useHealthConnect.ts';
 import type { FullExportResult } from '../../../../utils/data/fullExport.ts';
@@ -191,6 +186,7 @@ import type {
   SettingsFieldChange,
   TimePickerRequest,
 } from './settingsTypes.ts';
+import type { DevActions } from '../../../../dev/panels/LauncherPanel.tsx';
 
 type Opener = () => void;
 
@@ -244,9 +240,6 @@ interface SettingsActions {
   };
 }
 
-/** Typed with `src/dev`; Settings only passes it on. */
-type DevActions = object | null;
-
 type StepSync = ReturnType<typeof useHealthConnect>;
 
 /** What the store and the props can both supply. */
@@ -296,7 +289,7 @@ interface SettingsModalProps extends Partial<SettingsDataProps> {
   actions?: SettingsActions;
   devToolsEnabled?: boolean;
   /** Handed as is to the Developer page. */
-  devActions?: DevActions;
+  devActions?: DevActions | null;
 }
 
 interface EpocSettings {
@@ -384,7 +377,7 @@ interface SettingsPageContentProps
   heartRateOpeners?: SettingsOpeners;
   stepSync?: StepSync | null;
   showDevTools?: boolean;
-  devActions?: DevActions;
+  devActions?: DevActions | null;
 }
 
 interface ProfileSectionProps extends SettingsSectionProps, ProfileReadings {
@@ -583,9 +576,7 @@ const HomeHeroStyleSwatch = ({ styleKey }: { styleKey: string }) => (
 const DeveloperSettingsSection = DEV_TOOLS_COMPILED
   ? lazy(() =>
       import('../../../../dev/DeveloperSettingsSection').then((module) => ({
-        default: module.DeveloperSettingsSection as ComponentType<{
-          devActions?: DevActions;
-        }>,
+        default: module.DeveloperSettingsSection,
       }))
     )
   : null;

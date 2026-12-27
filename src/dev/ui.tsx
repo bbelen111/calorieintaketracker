@@ -1,5 +1,59 @@
 import React, { useEffect, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
+import type { ButtonHTMLAttributes, ReactNode } from 'react';
+
+export interface DevFeedbackMessage {
+  tone?: 'ok' | 'error' | 'warn' | 'info';
+  text?: string;
+}
+
+interface DevCardProps {
+  title?: ReactNode;
+  description?: ReactNode;
+  right?: ReactNode;
+  children?: ReactNode;
+  className?: string;
+}
+
+type DevButtonVariant = keyof typeof BUTTON_VARIANTS;
+
+interface DevButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: DevButtonVariant;
+  busy?: boolean;
+}
+
+interface DevFieldProps {
+  label?: ReactNode;
+  hint?: ReactNode;
+  children?: ReactNode;
+  className?: string;
+}
+
+interface DevSwitchProps {
+  checked: boolean;
+  onChange?: (checked: boolean) => void;
+  label?: string;
+  disabled?: boolean;
+  ariaLabel?: string;
+}
+
+interface DevStatProps {
+  label: string;
+  value?: ReactNode;
+  tone?: 'default' | 'green' | 'red' | 'blue';
+}
+
+interface DevConfirmButtonProps<Result> {
+  label: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  prompt?: string;
+  onConfirm?: () => Promise<Result>;
+  onResult?: (result: Awaited<Result> | undefined) => void;
+  disabled?: boolean;
+  tone?: DevButtonVariant;
+  className?: string;
+}
 
 export const DEV_INPUT_CLASS =
   'w-full rounded-lg border border-border bg-surface-highlight/70 px-2.5 py-2 text-sm text-foreground placeholder:text-muted/70 focus-ring';
@@ -10,7 +64,7 @@ export const DevCard = ({
   right,
   children,
   className = '',
-}) => (
+}: DevCardProps) => (
   <section
     className={`space-y-3 rounded-xl border border-border bg-surface-highlight/30 p-3.5 ${className}`.trim()}
   >
@@ -52,7 +106,7 @@ export const DevButton = ({
   className = '',
   type = 'button',
   ...props
-}) => (
+}: DevButtonProps) => (
   <button
     type={type}
     disabled={disabled || busy}
@@ -68,7 +122,12 @@ export const DevButton = ({
   </button>
 );
 
-export const DevField = ({ label, hint, children, className = '' }) => (
+export const DevField = ({
+  label,
+  hint,
+  children,
+  className = '',
+}: DevFieldProps) => (
   <label className={`block space-y-1 ${className}`.trim()}>
     {label ? (
       <span className="block text-xs font-medium text-foreground/80">
@@ -86,7 +145,7 @@ export const DevCheckbox = ({
   label,
   disabled = false,
   ariaLabel,
-}) => (
+}: DevSwitchProps) => (
   <label className="flex items-center gap-2 text-xs text-foreground">
     <input
       type="checkbox"
@@ -106,7 +165,7 @@ export const DevToggle = ({
   label,
   disabled = false,
   ariaLabel,
-}) => (
+}: DevSwitchProps) => (
   <button
     type="button"
     role="switch"
@@ -136,7 +195,7 @@ export const DevToggle = ({
   </button>
 );
 
-export const DevStat = ({ label, value, tone = 'default' }) => (
+export const DevStat = ({ label, value, tone = 'default' }: DevStatProps) => (
   <div className="rounded-lg border border-border/70 bg-surface px-2.5 py-2">
     <p className="text-[10px] font-medium uppercase tracking-wide text-muted">
       {label}
@@ -157,7 +216,11 @@ export const DevStat = ({ label, value, tone = 'default' }) => (
   </div>
 );
 
-export const DevFeedback = ({ feedback }) => {
+export const DevFeedback = ({
+  feedback,
+}: {
+  feedback: DevFeedbackMessage | null;
+}) => {
   if (!feedback?.text) return null;
   const toneClass =
     feedback.tone === 'ok'
@@ -177,7 +240,7 @@ export const DevFeedback = ({ feedback }) => {
   );
 };
 
-export const DevConfirmButton = ({
+export const DevConfirmButton = <Result,>({
   label,
   confirmLabel = 'Confirm',
   cancelLabel = 'Cancel',
@@ -187,7 +250,7 @@ export const DevConfirmButton = ({
   disabled = false,
   tone = 'danger',
   className = '',
-}) => {
+}: DevConfirmButtonProps<Result>) => {
   const [armed, setArmed] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -241,7 +304,9 @@ export const DevConfirmButton = ({
   );
 };
 
-export const useDevVersion = (subscribe) => {
+export const useDevVersion = (
+  subscribe: (listener: () => void) => () => void
+) => {
   const [version, setVersion] = useState(0);
   useEffect(() => {
     if (typeof subscribe !== 'function') return undefined;
@@ -251,7 +316,7 @@ export const useDevVersion = (subscribe) => {
   return version;
 };
 
-export const copyTextToClipboard = async (text) => {
+export const copyTextToClipboard = async (text: unknown) => {
   try {
     if (
       typeof navigator !== 'undefined' &&
@@ -281,7 +346,7 @@ export const copyTextToClipboard = async (text) => {
   }
 };
 
-export const formatDevTimestamp = (epochMs) => {
+export const formatDevTimestamp = (epochMs: unknown) => {
   const numeric = Number(epochMs);
   if (!Number.isFinite(numeric) || numeric <= 0) return '—';
   const date = new Date(numeric);

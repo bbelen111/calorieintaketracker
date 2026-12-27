@@ -32,6 +32,9 @@ import {
   formatDevTimestamp,
   useDevVersion,
 } from './ui';
+import type { DevActions } from './panels/LauncherPanel.tsx';
+import type { DevStorageInfo } from './storageTools.ts';
+import type { DevFeedbackMessage } from './ui.tsx';
 
 const DEV_TABS = [
   { id: 'data', label: 'Data', icon: Database },
@@ -46,16 +49,22 @@ const DEV_TABS = [
   { id: 'diagnostics', label: 'Diagnostics', icon: Activity },
 ];
 
-export const DeveloperSettingsSection = ({ devActions = null }) => {
+export const DeveloperSettingsSection = ({
+  devActions = null,
+}: {
+  devActions?: DevActions | null;
+}) => {
   useDevVersion(subscribeDevBackup);
   useDevVersion(subscribeDevClock);
   const backup = getDevBackup();
   const clock = getDevClockState();
 
   const [activeTab, setActiveTab] = useState('data');
-  const [storageInfo, setStorageInfo] = useState(null);
+  const [storageInfo, setStorageInfo] = useState<DevStorageInfo | null>(null);
   const [storageBusy, setStorageBusy] = useState(false);
-  const [topFeedback, setTopFeedback] = useState(null);
+  const [topFeedback, setTopFeedback] = useState<DevFeedbackMessage | null>(
+    null
+  );
   const [undoBusy, setUndoBusy] = useState(false);
 
   const refreshStorage = async () => {
@@ -74,14 +83,14 @@ export const DeveloperSettingsSection = ({ devActions = null }) => {
         preferences: { keys: [], totalBytes: 0, entries: [] },
         footprint: 0,
         persistence: null,
-        error: error?.message ?? String(error),
+        error: (error as Error)?.message ?? String(error),
       });
     } finally {
       setStorageBusy(false);
     }
   };
 
-  const handleSelectTab = (tabId) => {
+  const handleSelectTab = (tabId: string) => {
     setActiveTab(tabId);
     if (tabId === 'storage') {
       refreshStorage();
@@ -103,7 +112,7 @@ export const DeveloperSettingsSection = ({ devActions = null }) => {
     } catch (error) {
       setTopFeedback({
         tone: 'error',
-        text: `Undo failed: ${error?.message ?? String(error)}`,
+        text: `Undo failed: ${(error as Error)?.message ?? String(error)}`,
       });
     } finally {
       setUndoBusy(false);

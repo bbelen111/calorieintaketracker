@@ -20,8 +20,9 @@ import {
   useDevVersion,
   formatDevTimestamp,
 } from '../ui';
+import type { DevFeedbackMessage } from '../ui.tsx';
 
-const shortenUrl = (url) => {
+const shortenUrl = (url: unknown) => {
   const text = String(url ?? '');
   try {
     const parsed = new URL(text);
@@ -38,8 +39,10 @@ const SERVICE_LABELS = Object.fromEntries(
 export const NetworkPanel = () => {
   useDevVersion(subscribeDevNetwork);
   const state = getDevNetworkState();
-  const [latencyInput, setLatencyInput] = useState(state.latencyMs);
-  const [feedback, setFeedback] = useState(null);
+  const [latencyInput, setLatencyInput] = useState<number | string>(
+    state.latencyMs
+  );
+  const [feedback, setFeedback] = useState<DevFeedbackMessage | null>(null);
 
   const handleApplyLatency = () => {
     setDevNetworkConfig({ latencyMs: latencyInput });
