@@ -82,7 +82,7 @@ it('shows the phase dates and day number on the Logbook card', () => {
   const card = screen.getByRole('button', { name: /Spring Cut/ });
   expect(card).toHaveTextContent('Mar 6, 2026');
   expect(card).toHaveTextContent('Mar 20, 2026');
-  expect(card).toHaveTextContent('Day 5 of');
+  expect(card).toHaveTextContent('Day 5 of 15');
 });
 
 it('shows the phase dates and day number on Phase Detail', () => {

@@ -116,16 +116,6 @@ const formatDate = (dateStr: string | null) => {
   return LONG_DATE_FORMATTER.format(date);
 };
 
-const calculatePhaseDays = (startDate: string, endDate: string | null) => {
-  const start = new Date(startDate + 'T00:00:00Z');
-  const end = endDate ? new Date(endDate + 'T00:00:00Z') : new Date();
-  const diffTime = Math.abs(
-    (end as unknown as number) - (start as unknown as number)
-  );
-  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-  return diffDays;
-};
-
 const PhaseCard = memo(function PhaseCard({
   phase,
   onPhaseClick,
@@ -139,9 +129,7 @@ const PhaseCard = memo(function PhaseCard({
     return `${goal.color} text-primary-foreground border-2 ${goal.color.replace('bg-', 'border-')}`;
   };
   const isActive = phase.status === 'active';
-  const totalDays = phase.endDate
-    ? calculatePhaseDays(phase.startDate, phase.endDate)
-    : null;
+  const totalDays = phase.endDate ? phase.metrics?.totalDays : null;
   const currentDay = getPhaseDayNumber(phase.startDate);
 
   const weightChange = phase.metrics?.weightChange || 0;
