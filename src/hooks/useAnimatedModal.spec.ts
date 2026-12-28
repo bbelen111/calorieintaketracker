@@ -154,6 +154,41 @@ describe('useAnimatedModal', () => {
     expect(result.current.isOpen).toBe(true);
   });
 
+  it('keeps its methods stable through a whole open and close', () => {
+    const { result } = renderHook(() => useAnimatedModal());
+    const { open, requestClose, forceClose } = result.current;
+    const expectSameMethods = () => {
+      expect(result.current.open).toBe(open);
+      expect(result.current.requestClose).toBe(requestClose);
+      expect(result.current.forceClose).toBe(forceClose);
+    };
+
+    act(() => open());
+    expect(result.current.isOpen).toBe(true);
+    expectSameMethods();
+
+    act(() => requestClose());
+    expect(result.current.isClosing).toBe(true);
+    expectSameMethods();
+
+    act(() => {
+      vi.advanceTimersByTime(CLOSE_MS);
+    });
+    expect(result.current.isOpen).toBe(false);
+    expectSameMethods();
+  });
+
+  it('returns the same object while its own state is unchanged', () => {
+    const { result, rerender } = renderHook(() => useAnimatedModal());
+    const handle = result.current;
+
+    rerender();
+    expect(result.current).toBe(handle);
+
+    act(() => result.current.open());
+    expect(result.current).not.toBe(handle);
+  });
+
   it('forceClose() unmounts immediately without waiting for the animation', () => {
     const { result } = renderHook(() => useAnimatedModal(true));
 

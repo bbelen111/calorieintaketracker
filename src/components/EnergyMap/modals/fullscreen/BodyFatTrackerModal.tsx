@@ -1,4 +1,5 @@
 import React, {
+  memo,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -258,7 +259,8 @@ const computeChartData = (
 // COMPONENT
 // ---------------------------------------------------------------------------
 
-export const BodyFatTrackerModal = ({
+// `memo`: the pickers open on top of this chart, and must not redraw it.
+export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
   isOpen,
   isClosing,
   entries,
@@ -270,7 +272,7 @@ export const BodyFatTrackerModal = ({
   onOpenHistory,
   onSwitchToWeight,
   fadeIn = false,
-}: BodyFatTrackerModalProps) => {
+}: BodyFatTrackerModalProps) {
   // Store fallback
   const store = useEnergyMapStore(
     (state) => ({
@@ -2120,4 +2122,4 @@ export const BodyFatTrackerModal = ({
       />
     </>
   );
-};
+});

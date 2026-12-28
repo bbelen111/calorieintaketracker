@@ -95,6 +95,8 @@ export const useManualFoodEntry = ({
   onUpdateFoodEntry,
   onUpdateFoodFavourite,
 }: ManualFoodEntryOptions) => {
+  const { requestClose: hideSearchModal } = searchModal;
+  const { open: showModal, requestClose: hideModal } = modal;
   const [formState, setFormState] = useState(IDLE_STATE);
 
   const isModalActive = modal.isOpen || modal.isClosing;
@@ -152,8 +154,8 @@ export const useManualFoodEntry = ({
 
   const openAdd = useCallback(() => {
     setFormState(IDLE_STATE);
-    modal.open();
-  }, [modal]);
+    showModal();
+  }, [showModal]);
 
   const openEditEntry = useCallback(
     (entry: FoodEntry, mealType: string) => {
@@ -164,9 +166,9 @@ export const useManualFoodEntry = ({
         editingFoodEntryId: entry.id,
         editingMealType: mealType,
       });
-      modal.open();
+      showModal();
     },
-    [modal]
+    [showModal]
   );
 
   const openRelogRecent = useCallback(
@@ -177,9 +179,9 @@ export const useManualFoodEntry = ({
         mode: 'add',
         manualRelogEntry: recentEntry,
       });
-      modal.open();
+      showModal();
     },
-    [modal]
+    [showModal]
   );
 
   const openEditFavourite = useCallback(
@@ -190,9 +192,9 @@ export const useManualFoodEntry = ({
         mode: 'edit',
         editingManualFavouriteId: favourite.id,
       });
-      modal.open();
+      showModal();
     },
-    [modal]
+    [showModal]
   );
 
   const handleSave = useCallback(
@@ -249,12 +251,12 @@ export const useManualFoodEntry = ({
         }
 
         if (shouldCloseEntryModal) {
-          modal.requestClose();
+          hideModal();
         }
 
         if (shouldCloseSearchModal) {
           setTimeout(() => {
-            searchModal.requestClose();
+            hideSearchModal();
           }, 250);
         }
         return;
@@ -307,22 +309,22 @@ export const useManualFoodEntry = ({
       }
 
       if (shouldCloseEntryModal) {
-        modal.requestClose();
+        hideModal();
       }
 
       if (shouldCloseSearchModal && !state.editingFoodEntryId) {
         setTimeout(() => {
-          searchModal.requestClose();
+          hideSearchModal();
         }, 250);
       }
     },
     [
       foodMealType,
-      modal,
+      hideModal,
       onAddFoodEntry,
       onUpdateFoodEntry,
       onUpdateFoodFavourite,
-      searchModal,
+      hideSearchModal,
       state,
       trackerSelectedDate,
       units,

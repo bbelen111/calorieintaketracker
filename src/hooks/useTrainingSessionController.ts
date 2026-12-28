@@ -83,6 +83,16 @@ export const useTrainingSessionController = ({
   onOpenTimePicker,
   onOpenDurationPicker,
 }: TrainingSessionOptions) => {
+  const {
+    open: showTrainingFavouritesModal,
+    requestClose: hideTrainingFavouritesModal,
+  } = trainingFavouritesModal;
+  const {
+    requestClose: hideTrainingFavouriteEditorModal,
+    open: showTrainingFavouriteEditorModal,
+  } = trainingFavouriteEditorModal;
+  const { open: showTrainingModal, requestClose: hideTrainingModal } =
+    trainingModal;
   const trainingDefaultConfig = useMemo(
     () => ({
       trainingType: trainingTypeMap,
@@ -185,9 +195,9 @@ export const useTrainingSessionController = ({
         },
         editingId: null,
       });
-      trainingModal.open();
+      showTrainingModal();
     },
-    [selectedTrainingType, trainingDefaultConfig, trainingModal]
+    [selectedTrainingType, trainingDefaultConfig, showTrainingModal]
   );
 
   const openEdit = useCallback(
@@ -225,9 +235,14 @@ export const useTrainingSessionController = ({
         draft: nextDraft,
         editingId: sessionId,
       });
-      trainingModal.open();
+      showTrainingModal();
     },
-    [selectedTrainingType, trainingDuration, trainingModal, trainingSessions]
+    [
+      selectedTrainingType,
+      trainingDuration,
+      showTrainingModal,
+      trainingSessions,
+    ]
   );
 
   const requestDelete = useCallback(
@@ -283,13 +298,13 @@ export const useTrainingSessionController = ({
       onAddTrainingSession(sessionToSave, draft.pendingDetails);
     }
 
-    trainingModal.requestClose();
+    hideTrainingModal();
   }, [
     draft,
     editingId,
     onAddTrainingSession,
     onUpdateTrainingSession,
-    trainingModal,
+    hideTrainingModal,
   ]);
 
   const handleFavouriteSave = useCallback(() => {
@@ -301,20 +316,24 @@ export const useTrainingSessionController = ({
     }
 
     onAddTrainingFavourite(toFavouriteTemplate(favouriteToSave));
-    trainingFavouriteEditorModal.requestClose();
-  }, [favouriteDraft, onAddTrainingFavourite, trainingFavouriteEditorModal]);
+    hideTrainingFavouriteEditorModal();
+  }, [
+    favouriteDraft,
+    onAddTrainingFavourite,
+    hideTrainingFavouriteEditorModal,
+  ]);
 
   const openFavourites = useCallback(() => {
-    trainingFavouritesModal.open();
-  }, [trainingFavouritesModal]);
+    showTrainingFavouritesModal();
+  }, [showTrainingFavouritesModal]);
 
   const openFavouritesFromHub = useCallback(() => {
     setSessionState((prev) => ({
       ...prev,
       editingId: null,
     }));
-    trainingFavouritesModal.open();
-  }, [trainingFavouritesModal]);
+    showTrainingFavouritesModal();
+  }, [showTrainingFavouritesModal]);
 
   const handleApplyFavourite = useCallback(
     (favourite: TrainingDraft) => {
@@ -357,8 +376,8 @@ export const useTrainingSessionController = ({
         onUserDataChange('selectedTrainingType', sanitized.type);
       }
 
-      trainingFavouritesModal.requestClose();
-      trainingModal.requestClose();
+      hideTrainingFavouritesModal();
+      hideTrainingModal();
     },
     [
       draftDate,
@@ -367,8 +386,8 @@ export const useTrainingSessionController = ({
       onAddTrainingSession,
       onUpdateTrainingSession,
       onUserDataChange,
-      trainingFavouritesModal,
-      trainingModal,
+      hideTrainingFavouritesModal,
+      hideTrainingModal,
     ]
   );
 
@@ -391,13 +410,13 @@ export const useTrainingSessionController = ({
         averageHeartRate:
           effortType === 'heartRate' ? (source?.averageHeartRate ?? '') : '',
       });
-      trainingFavouriteEditorModal.open();
+      showTrainingFavouriteEditorModal();
     },
     [
       draft,
       selectedTrainingType,
       trainingDuration,
-      trainingFavouriteEditorModal,
+      showTrainingFavouriteEditorModal,
     ]
   );
 

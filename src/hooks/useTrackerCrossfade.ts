@@ -51,27 +51,31 @@ export const useTrackerCrossfade = ({
     bodyFat: false,
   });
 
+  const { open: showWeightModal, requestClose: hideWeightModal } = weightModal;
+  const { open: showBodyFatModal, requestClose: hideBodyFatModal } =
+    bodyFatModal;
+
   const openWeight = useCallback(() => {
     onOpenWeight?.();
     setFadeIn((prev) => (prev.weight ? { ...prev, weight: false } : prev));
-    weightModal.open();
-  }, [onOpenWeight, weightModal]);
+    showWeightModal();
+  }, [onOpenWeight, showWeightModal]);
 
   const openBodyFat = useCallback(() => {
     onOpenBodyFat?.();
     setFadeIn((prev) => (prev.bodyFat ? { ...prev, bodyFat: false } : prev));
-    bodyFatModal.open();
-  }, [bodyFatModal, onOpenBodyFat]);
+    showBodyFatModal();
+  }, [onOpenBodyFat, showBodyFatModal]);
 
   const closeWeight = useCallback(() => {
     trackerSwitchIdRef.current += 1;
-    weightModal.requestClose();
-  }, [weightModal]);
+    hideWeightModal();
+  }, [hideWeightModal]);
 
   const closeBodyFat = useCallback(() => {
     trackerSwitchIdRef.current += 1;
-    bodyFatModal.requestClose();
-  }, [bodyFatModal]);
+    hideBodyFatModal();
+  }, [hideBodyFatModal]);
 
   // Weight <-> Body Fat switch is a crossfade, not close-then-open: the target
   // fades in (`modal-content-fade`) on top of the source, which stays fully

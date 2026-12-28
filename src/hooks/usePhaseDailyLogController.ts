@@ -48,6 +48,7 @@ export const usePhaseDailyLogController = ({
   onRequestConfirmAction,
   onNavigateToTrackerDate,
 }: PhaseDailyLogOptions) => {
+  const { open: showModal, requestClose: hideModal } = modal;
   const idleState = useMemo<DailyLogDraft>(
     () => ({
       date: getTodayDateKey(),
@@ -102,9 +103,9 @@ export const usePhaseDailyLogController = ({
         error: '',
         isDateLocked: false,
       });
-      modal.open();
+      showModal();
     },
-    [modal, nutritionData]
+    [showModal, nutritionData]
   );
 
   const openEdit = useCallback(
@@ -123,9 +124,9 @@ export const usePhaseDailyLogController = ({
         error: '',
         isDateLocked: true,
       });
-      modal.open();
+      showModal();
     },
-    [modal, nutritionData]
+    [showModal, nutritionData]
   );
 
   const handleSave = useCallback(() => {
@@ -173,10 +174,10 @@ export const usePhaseDailyLogController = ({
     }
 
     setFormState((prev) => (prev.error ? { ...prev, error: '' } : prev));
-    modal.requestClose();
+    hideModal();
   }, [
     bodyFatEntries,
-    modal,
+    hideModal,
     nutritionData,
     onAddDailyLog,
     onUpdateDailyLog,
@@ -189,13 +190,13 @@ export const usePhaseDailyLogController = ({
     const todayKey = getTodayDateKey();
     const targetDate =
       state.date && state.date <= todayKey ? state.date : todayKey;
-    modal.requestClose();
+    hideModal();
     onNavigateToTrackerDate(targetDate);
-  }, [modal, onNavigateToTrackerDate, state.date]);
+  }, [hideModal, onNavigateToTrackerDate, state.date]);
 
   const handleDelete = useCallback(() => {
     if (!selectedPhase || !state.date) {
-      modal.requestClose();
+      hideModal();
       return;
     }
 
@@ -209,11 +210,11 @@ export const usePhaseDailyLogController = ({
       tone: 'danger',
       onConfirm: () => {
         onDeleteDailyLog(targetPhaseId, targetDate);
-        modal.requestClose();
+        hideModal();
       },
     });
   }, [
-    modal,
+    hideModal,
     onDeleteDailyLog,
     onRequestConfirmAction,
     selectedPhase,
