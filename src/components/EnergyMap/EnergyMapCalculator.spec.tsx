@@ -704,7 +704,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
 
     // First step of the canonical flow: the meal-type picker.
     expect(
-      await screen.findByRole('heading', { name: 'Meal Type' })
+      await screen.findByRole('heading', { name: 'Select Meal' })
     ).toBeInTheDocument();
   });
 
