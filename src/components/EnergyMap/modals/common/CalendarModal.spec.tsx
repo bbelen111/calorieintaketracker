@@ -1673,3 +1673,75 @@ describe('CalendarModal (activity mode)', () => {
     expect(onOpenActivityDay).toHaveBeenCalledWith('2026-03-01');
   });
 });
+
+describe('CalendarModal unselecting a day by tapping outside the panel', () => {
+  const getPanel = (name: RegExp) =>
+    screen.getByRole('button', { name, hidden: true });
+  // Measurement cells carry their date in an attribute of their own.
+  const getCell = (dateKey: string) =>
+    document.body.querySelector(
+      `[data-date="${dateKey}"], [data-measurement-date="${dateKey}"]`
+    ) as HTMLButtonElement;
+  const tapOutside = () => fireEvent.click(screen.getByText('W'));
+
+  it.each([
+    ['tracker', () => renderTrackerModal(), /^Select [A-Z]/],
+    ['measurement', () => renderMeasurementModal(), /^(Edit|Log) .* for /],
+    [
+      'activity',
+      () =>
+        render(
+          <CalendarModal
+            mode="activity"
+            isOpen
+            isClosing={false}
+            onClose={vi.fn()}
+            currentMonth={2}
+            currentYear={2026}
+            onMonthChange={vi.fn()}
+          />
+        ),
+      /^Manage activity for /,
+    ],
+  ])(
+    'puts the month panel back in %s mode',
+    (_mode, renderModal, panelName) => {
+      renderModal();
+      const cell = getCell('2026-03-02');
+      fireEvent.click(cell);
+      const panel = getPanel(panelName);
+      expect(panel).toHaveAttribute('aria-hidden', 'false');
+
+      tapOutside();
+      expect(panel).toHaveAttribute('aria-hidden', 'true');
+      // The focus ring must not make the day look selected still.
+      expect(cell).not.toHaveClass('ring-2');
+
+      // Arrow keys go on from the day that was unselected.
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      expect(getCell('2026-03-03')).toHaveClass('ring-2');
+    }
+  );
+
+  it('clears the Ledger day, but not from its panel, a control or the list', () => {
+    const onSelectDay = vi.fn();
+    const props = { onSelectDay, selectedDate: '2026-03-02' as DateKey };
+    const { rerender } = render(ledgerModal(props));
+
+    fireEvent.click(getPanel(/^Open full ledger for /));
+    fireEvent.click(screen.getByRole('button', { name: 'March' }));
+    const monthPopup = screen.getByRole('button', { name: /^Jan/ })
+      .parentElement as HTMLElement;
+    fireEvent.click(monthPopup);
+    fireEvent.click(screen.getByTestId('calendar-subpicker-backdrop'));
+    expect(onSelectDay).not.toHaveBeenCalled();
+
+    rerender(ledgerModal({ ...props, activeViewTab: 'list' }));
+    fireEvent.click(screen.getByRole('heading', { name: 'Ledger' }));
+    expect(onSelectDay).not.toHaveBeenCalled();
+
+    rerender(ledgerModal({ ...props, activeViewTab: 'calendar' }));
+    tapOutside();
+    expect(onSelectDay).toHaveBeenCalledExactlyOnceWith(null);
+  });
+});

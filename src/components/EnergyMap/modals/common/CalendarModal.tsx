@@ -79,7 +79,7 @@ import {
   enrichMeasurementCalendarCells,
   getMeasurementMeta,
 } from './calendarMeasurementMode.tsx';
-import type { ReactNode, TouchEvent } from 'react';
+import type { MouseEvent, ReactNode, TouchEvent } from 'react';
 import type { Easing, Variants } from 'framer-motion';
 import type {
   ActivityDayIndex,
@@ -510,14 +510,16 @@ export const CalendarModal = ({
     if (!isOpen || showListView) return undefined;
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (!focusedDate) return;
+      // Unselecting clears the focus ring; arrows go on from the last day.
+      const startDate = focusedDate ?? dayPanelDate;
+      if (!startDate) return;
       // A day sheet stacked on top keeps its own keys.
       const dialog =
         event.target instanceof Element &&
         event.target.closest('[role="dialog"]');
       if (dialog && !dialog.contains(calendarPaneRef.current)) return;
 
-      const currentDate = new Date(`${focusedDate}T00:00:00Z`);
+      const currentDate = new Date(`${startDate}T00:00:00Z`);
       const nextDate = new Date(currentDate);
 
       switch (event.key) {
@@ -538,6 +540,7 @@ export const CalendarModal = ({
           nextDate.setUTCDate(currentDate.getUTCDate() + 7);
           break;
         case 'Enter': {
+          if (!focusedDate) return;
           const focusedCell = calendarCells.find(
             (day) => day.date === focusedDate
           );
@@ -596,6 +599,7 @@ export const CalendarModal = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
     calendarCells,
+    dayPanelDate,
     focusedDate,
     isActivity,
     isLedger,
@@ -1191,6 +1195,26 @@ export const CalendarModal = ({
     }
   };
 
+  /**
+   * A tap that hits no control or day panel puts the month panel back. Disabled
+   * buttons (greyed-out days) let the tap through, or they would swallow it.
+   */
+  const handleBackgroundClick = (event: MouseEvent) => {
+    if (showListView || !activePreviewDate) return;
+    if (
+      event.target instanceof Element &&
+      event.target.closest('button, [data-part="calendar-panel"]')
+    ) {
+      return;
+    }
+    setFocusedDate(null);
+    if (isLedger) {
+      onSelectDay?.(null);
+    } else {
+      setPreviewDate(null);
+    }
+  };
+
   const handleDayPanelClick = () => {
     if (!dayPanelDate || dayPanelDate > todayStr) return;
     if (isLedger) {
@@ -1269,7 +1293,10 @@ export const CalendarModal = ({
       onClose={onClose}
       contentClassName="w-full max-w-lg"
     >
-      <div className="p-5 relative overflow-y-auto">
+      <div
+        className="p-5 relative overflow-y-auto [&_button:disabled]:pointer-events-none"
+        onClick={handleBackgroundClick}
+      >
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between mb-4 gap-2">
           <h3 className="text-foreground font-black text-2xl flex items-center gap-2">
@@ -1559,7 +1586,10 @@ export const CalendarModal = ({
             </div>
 
             {/* Dual-mode panel: stacked constant-height crossfade */}
-            <div className={`grid mt-4 ${isMeasurement ? 'h-[104px]' : ''}`}>
+            <div
+              data-part="calendar-panel"
+              className={`grid mt-4 ${isMeasurement ? 'h-[104px]' : ''}`}
+            >
               <motion.button
                 type="button"
                 onClick={handleDayPanelClick}
