@@ -1005,6 +1005,7 @@ export const EnergyMapCalculator = () => {
     calorieStatsTrackerModal,
     calendarModal,
     dayLedgerModal,
+    activityDayModal,
     dailyLogModal,
     templatePickerModal,
     phaseCreationModal,
@@ -1090,6 +1091,8 @@ export const EnergyMapCalculator = () => {
       // so it (and its info child) closes before the calendar underneath.
       rollingEnergyBalanceInfoModal,
       rollingEnergyBalanceModal,
+      // Opens over the activity calendar, and the day ledger opens over it.
+      activityDayModal,
       calendarModal,
       heartRateTrackerModal,
       dailyLogModal,
@@ -1170,6 +1173,7 @@ export const EnergyMapCalculator = () => {
     return false;
   }, [
     activeActivityHub,
+    activityDayModal,
     selectedPhaseId,
     adaptiveThermogenesisInfoModal,
     adaptiveThermogenesisModal,

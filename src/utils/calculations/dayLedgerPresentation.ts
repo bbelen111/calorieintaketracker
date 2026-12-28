@@ -100,6 +100,8 @@ export interface MonthSummary {
   year: number;
   month: number;
   daysInMonth: number;
+  /** Days of the month that are over; today is still in progress. */
+  finishedDays: number;
   daysTracked: number;
   foodLoggedDays: number;
   totalIntake: number;
@@ -433,12 +435,14 @@ export const buildDayLedgerRows = (
  * "month summary" empty-state panel.
  *
  * Missing/malformed days and dates after `asOfDate` are unavailable —
- * never zero-filled.
+ * never zero-filled. `asOfDate` itself is still in progress: its burn is a
+ * whole day's while its intake is not, so it joins no total, average or count
+ * until it is over. (A weigh-in is complete once taken, so today's counts.)
  *
  * @param snapshots `userData.dailySnapshots` date-keyed map
  * @param year full year (e.g. 2026)
  * @param month 0-indexed month (0 = January)
- * @param asOfDate inclusive upper bound `YYYY-MM-DD`;
+ * @param asOfDate the day in progress, `YYYY-MM-DD`;
  *                                    defaults to today
  * @param options optional canonical entry arrays
  * @param options.tolerance on-target band (kcal) for `onTargetDays`
@@ -467,6 +471,7 @@ export const summarizeMonthSnapshots = (
     year: hasValidMonth ? resolvedYear : year,
     month: hasValidMonth ? resolvedMonth : month,
     daysInMonth,
+    finishedDays: 0,
     daysTracked: 0,
     foodLoggedDays: 0,
     totalIntake: 0,
@@ -505,9 +510,10 @@ export const summarizeMonthSnapshots = (
     const dateKey = formatDateKeyUtc(
       new Date(Date.UTC(resolvedYear, resolvedMonth, day))
     );
-    if (!dateKey || dateKey > todayKey) {
+    if (!dateKey || dateKey >= todayKey) {
       continue;
     }
+    summary.finishedDays += 1;
     const snapshot = snapshots[dateKey];
     if (!isValidDaySnapshot(snapshot)) {
       continue;
@@ -529,10 +535,10 @@ export const summarizeMonthSnapshots = (
       summary.totalIntake += intake;
       loggedBalanceSum += balance;
 
-      // On-target days: logged (something eaten), finished (today is still in
-      // progress) and judged against the target that day was lived under.
+      // On-target days: logged (something eaten) and judged against the target
+      // that day was lived under.
       const dayTarget = resolveSnapshotGoalTarget(snapshot);
-      if (dateKey < todayKey && dayTarget) {
+      if (dayTarget) {
         summary.judgedDays += 1;
         if (
           isDayOnTarget(

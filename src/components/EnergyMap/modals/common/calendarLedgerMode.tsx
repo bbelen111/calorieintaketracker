@@ -446,10 +446,12 @@ export const LedgerMonthSummaryContent = ({
             {monthSummary.onTargetDays} on target
           </span>
         )}
-        <span className="inline-flex shrink-0 items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold whitespace-nowrap text-accent-blue border border-accent-blue/20 bg-accent-blue/10">
-          <CalendarCheck size={11} />
-          {monthSummary.daysTracked}/{monthSummary.daysInMonth} days
-        </span>
+        {monthSummary.finishedDays > 0 && (
+          <span className="inline-flex shrink-0 items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold whitespace-nowrap text-accent-blue border border-accent-blue/20 bg-accent-blue/10">
+            <CalendarCheck size={11} />
+            {monthSummary.foodLoggedDays}/{monthSummary.finishedDays} logged
+          </span>
+        )}
       </div>
     </div>
 
@@ -468,8 +470,9 @@ export const LedgerMonthSummaryContent = ({
       >
         <CalendarX className="text-muted/50" size={36} />
         <p className="text-muted text-xs mt-2 max-w-[240px]">
-          No recorded days this month yet. Tap a highlighted day to preview its
-          ledger.
+          {monthSummary.finishedDays > 0
+            ? 'No recorded days this month yet. Tap a highlighted day to preview its ledger.'
+            : 'Totals start once the first day of the month is over. Tap a highlighted day to preview its ledger.'}
         </p>
       </motion.div>
 

@@ -773,6 +773,83 @@ describe('CalendarModal (ledger mode) month summary target count', () => {
   });
 });
 
+describe('CalendarModal month totals while today is in progress', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('counts food-logged days out of the finished ones and keeps today out of the balance', () => {
+    vi.setSystemTime(new Date(2026, 2, 5, 12));
+    renderLedgerModal({
+      dailySnapshots: {
+        ...LEDGER_SNAPSHOTS,
+        '2026-03-05': snapshotDay('2026-03-05', 2200),
+      },
+    });
+
+    // 1st to 3rd have food, the 4th was only seeded, the 5th is today.
+    expect(screen.getByText('3/4 logged')).toBeInTheDocument();
+    const balanceTile = screen
+      .getByText('Balance')
+      .closest('div')!.parentElement;
+    expect(within(balanceTile!).getByText('-850')).toBeInTheDocument();
+  });
+
+  it('explains the empty ledger summary on the first of the month', () => {
+    vi.setSystemTime(new Date(2026, 2, 1, 12));
+    renderLedgerModal();
+
+    expect(
+      screen.getByText(/Totals start once the first day of the month is over/)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/logged$/)).toBeNull();
+  });
+
+  it('shows a workout logged on the first of the month without averaging the unfinished day', () => {
+    vi.setSystemTime(new Date(2026, 2, 1, 12));
+    render(
+      <CalendarModal
+        mode="activity"
+        isOpen
+        isClosing={false}
+        onClose={vi.fn()}
+        currentMonth={2}
+        currentYear={2026}
+        onMonthChange={vi.fn()}
+        stepEntries={
+          [{ date: '2026-03-01' as DateKey, steps: 4000 }] as StepEntry[]
+        }
+        trainingSessions={
+          [
+            {
+              id: 1,
+              date: '2026-03-01' as DateKey,
+              type: 'strength',
+              activeDurationSeconds: 3600,
+            },
+          ] as TrainingSession[]
+        }
+        trainingTypes={{
+          strength: { label: 'Strength Training', caloriesPerHour: 400 },
+        }}
+      />
+    );
+
+    const summary = screen
+      .getByText('View 1 in List →')
+      .closest<HTMLElement>('[aria-hidden="false"]')!;
+    const tile = (label: string) =>
+      within(summary).getByText(label).closest('div')!;
+    expect(tile('Workouts')).toHaveTextContent('1 session');
+    expect(tile('Avg Steps')).toHaveTextContent('—');
+    expect(tile('Active Burn')).toHaveTextContent('—');
+    expect(screen.queryByText(/ active$/)).toBeNull();
+  });
+});
+
 describe('CalendarModal (ledger mode) month and year header popups', () => {
   beforeEach(() => {
     MotionGlobalConfig.skipAnimations = true;

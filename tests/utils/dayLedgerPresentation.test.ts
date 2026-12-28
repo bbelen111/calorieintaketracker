@@ -169,6 +169,61 @@ test('summarizeMonthSnapshots aggregates tracked days only', () => {
   assert.equal(summary.estimatedWeightChangeKg, 0.02); // 130/7700 rounded
 });
 
+test('summarizeMonthSnapshots leaves the day in progress out of every total', () => {
+  const finished = {
+    '2026-03-01': {
+      date: '2026-03-01',
+      tdee: 2500,
+      intake: 2000,
+      stepCount: 9000,
+    },
+    '2026-03-02': {
+      date: '2026-03-02',
+      tdee: 2400,
+      intake: 0,
+      stepCount: 7000,
+    },
+  };
+  const snapshots = {
+    ...finished,
+    // Breakfast only: a whole day's burn against a fraction of its food.
+    '2026-03-04': {
+      date: '2026-03-04',
+      tdee: 2500,
+      intake: 300,
+      stepCount: 500,
+    },
+  };
+  const weightEntries = [
+    { date: '2026-03-01', weight: 82 },
+    { date: '2026-03-04', weight: 81 },
+  ] as WeightEntry[];
+  const summarize = (days: object) =>
+    summarizeMonthSnapshots(
+      days as Parameters<typeof summarizeMonthSnapshots>[0],
+      2026,
+      2,
+      '2026-03-04',
+      { weightEntries }
+    );
+
+  const summary = summarize(snapshots);
+  assert.deepEqual(summary, summarize(finished));
+  assert.equal(summary.finishedDays, 3); // 1st to 3rd, the unrecorded 3rd too
+  assert.equal(summary.daysTracked, 2);
+  assert.equal(summary.foodLoggedDays, 1);
+  assert.equal(summary.totalBalance, 500);
+  assert.equal(summary.avgSteps, 8000);
+  // Today's weigh-in is complete, so it still counts.
+  assert.equal(summary.avgWeightKg, 81.5);
+
+  // A past month is all finished; on the 1st nothing is.
+  const at = (asOf: string) =>
+    summarizeMonthSnapshots({}, 2026, 2, asOf).finishedDays;
+  assert.equal(at('2026-04-09'), 31);
+  assert.equal(at('2026-03-01'), 0);
+});
+
 test('summarizeMonthSnapshots returns zeroed summary for empty months', () => {
   const summary = summarizeMonthSnapshots({}, 2026, 1, '2026-02-28');
   assert.equal(summary.daysInMonth, 28);

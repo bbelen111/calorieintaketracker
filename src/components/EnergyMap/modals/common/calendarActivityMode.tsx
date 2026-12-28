@@ -304,8 +304,7 @@ export const ActivityMonthSummaryContent = ({
   onJumpToMonth,
   onOpenMonthList,
 }: ActivityMonthSummaryContentProps) => {
-  const hasData = monthSummary.activeDays > 0;
-  const elapsedSafe = Math.max(monthSummary.elapsedDays, 1);
+  const hasData = monthSummary.recordedDays > 0;
 
   return (
     <>
@@ -326,10 +325,12 @@ export const ActivityMonthSummaryContent = ({
               {monthSummary.stepGoalMetDays === 1 ? 'step goal' : 'step goals'}
             </span>
           )}
-          <span className="inline-flex shrink-0 items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold whitespace-nowrap text-accent-blue border border-accent-blue/20 bg-accent-blue/10">
-            <CalendarCheck size={11} />
-            {monthSummary.activeDays}/{monthSummary.elapsedDays} active
-          </span>
+          {monthSummary.finishedDays > 0 && (
+            <span className="inline-flex shrink-0 items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold whitespace-nowrap text-accent-blue border border-accent-blue/20 bg-accent-blue/10">
+              <CalendarCheck size={11} />
+              {monthSummary.activeDays}/{monthSummary.finishedDays} active
+            </span>
+          )}
         </div>
       </div>
 
@@ -406,13 +407,17 @@ export const ActivityMonthSummaryContent = ({
                   : '—'}
               </p>
               <p className="text-accent-green font-semibold text-[11px] leading-tight truncate tabular-nums">
-                {monthSummary.stepGoalMetDays}/{elapsedSafe} goals
+                {monthSummary.finishedDays > 0
+                  ? `${monthSummary.stepGoalMetDays}/${monthSummary.finishedDays} goals`
+                  : 'Counts from tomorrow'}
               </p>
             </CalendarSummaryTile>
 
             <CalendarSummaryTile icon={Flame} label="Active Burn">
               <p className="text-foreground font-bold text-sm leading-tight whitespace-nowrap truncate tabular-nums">
-                {units.energy.value(monthSummary.avgActiveBurn)}{' '}
+                {monthSummary.activeDays > 0
+                  ? units.energy.value(monthSummary.avgActiveBurn)
+                  : '—'}{' '}
                 <span className="text-muted text-[10px] font-medium">
                   {units.energy.unit}/d
                 </span>
@@ -432,7 +437,7 @@ export const ActivityMonthSummaryContent = ({
                 onClick={onOpenMonthList}
                 className="font-semibold text-accent-blue md:hover:underline focus-ring rounded-xs"
               >
-                View {monthSummary.activeDays} in List →
+                View {monthSummary.recordedDays} in List →
               </button>
             )}
           </div>

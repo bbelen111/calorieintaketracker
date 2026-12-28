@@ -1967,6 +1967,27 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     ).toBeInTheDocument();
   });
 
+  it('hides the status bar vignette behind an ActivityDayModal opened from the Steps hub', async () => {
+    CapacitorMock.isNativePlatform.mockReturnValue(true);
+    CapacitorMock.getPlatform.mockReturnValue('android');
+    const user = userEvent.setup();
+    const { container } = renderApp();
+    await hydrateStore();
+    await findTabBar();
+    const vignette = () => container.querySelector('.status-bar-vignette');
+
+    await tapTab(user, 'Activity');
+    await user.click(screen.getByRole('button', { name: 'Open Hub' }));
+    const dayDetails = await screen.findByRole('button', {
+      name: 'Day details',
+    });
+    expect(vignette()).toHaveAttribute('data-hidden', 'false');
+
+    await user.click(dayDetails);
+    expect(await screen.findByText('Activity log')).toBeInTheDocument();
+    expect(vignette()).toHaveAttribute('data-hidden', 'true');
+  });
+
   it('clears yesterday selection when opening Ledger Calendar after standalone DayLedgerModal', async () => {
     const user = userEvent.setup();
     const yesterday = getWindowDateKeys(TODAY, 2)[0];
