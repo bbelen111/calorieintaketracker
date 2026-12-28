@@ -206,7 +206,7 @@ export const ActivityCalendarCard = memo(function ActivityCalendarCard({
                     const stepBarClass = day.stepGoalMet
                       ? 'bg-accent-green'
                       : day.steps > 0
-                        ? 'bg-accent-green/45'
+                        ? 'bg-accent-blue'
                         : 'bg-border/60';
 
                     return (
