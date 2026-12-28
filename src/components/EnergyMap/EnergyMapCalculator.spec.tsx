@@ -48,6 +48,10 @@ import type { PluginCallback } from '../../tests/mocks/capacitor.ts';
 vi.mock('../../hooks/useFoodCatalogWarmUp.ts', () => ({
   useFoodCatalogWarmUp: () => {},
 }));
+// Likewise the idle loading of the lazy modals (hooks/useModalWarmUp.ts).
+vi.mock('../../hooks/useModalWarmUp.ts', () => ({
+  useModalWarmUp: () => {},
+}));
 
 // Food Search and the recipe ingredient page query the food catalog / online
 // service on open. Real queries would need the sql.js WASM and the network, so

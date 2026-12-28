@@ -1,4 +1,5 @@
-import { Suspense, lazy } from 'react';
+import { Suspense } from 'react';
+import { lazyModal } from '../../../../utils/lazyModal.ts';
 import { TemplatePickerModal } from '../pickers/TemplatePickerModal.tsx';
 import type { usePhaseCreationController } from '../../../../hooks/usePhaseCreationController.ts';
 import type { usePhaseDailyLogController } from '../../../../hooks/usePhaseDailyLogController.ts';
@@ -24,15 +25,13 @@ interface PhaseModalsLayerProps {
   onManageBodyFat: () => void;
 }
 
-const PhaseCreationModal = lazy(() =>
-  import('../forms/PhaseCreationModal.tsx').then((module) => ({
-    default: module.PhaseCreationModal,
-  }))
+const PhaseCreationModal = lazyModal(() =>
+  import('../forms/PhaseCreationModal.tsx').then(
+    (module) => module.PhaseCreationModal
+  )
 );
-const DailyLogModal = lazy(() =>
-  import('../forms/DailyLogModal.tsx').then((module) => ({
-    default: module.DailyLogModal,
-  }))
+const DailyLogModal = lazyModal(() =>
+  import('../forms/DailyLogModal.tsx').then((module) => module.DailyLogModal)
 );
 
 export const PhaseModalsLayer = ({

@@ -1,6 +1,5 @@
 import {
   Suspense,
-  lazy,
   useCallback,
   useEffect,
   useMemo,
@@ -30,6 +29,8 @@ import { useAnimatedModal } from '../../hooks/useAnimatedModal.ts';
 import { useHardwareBackButton } from '../../hooks/useHardwareBackButton.ts';
 import { useHealthConnect } from '../../hooks/useHealthConnect.ts';
 import { useFoodCatalogWarmUp } from '../../hooks/useFoodCatalogWarmUp.ts';
+import { useModalWarmUp } from '../../hooks/useModalWarmUp.ts';
+import { lazyModal } from '../../utils/lazyModal.ts';
 import { HealthConnectStatus } from '../../constants/health/healthSources.ts';
 import { isHeartRateTrackingEnabled } from '../../constants/health/heartRate.ts';
 import {
@@ -153,123 +154,124 @@ type AnalysisContext = ComponentProps<
 type MetricEntryCopy = Parameters<typeof useDatedMetricEntry>[0]['copy'];
 type ImportArgs = Parameters<EnergyMapActions['importUserData']>;
 
-const WeightTrackerModal = lazy(() =>
-  import('./modals/fullscreen/WeightTrackerModal.tsx').then((module) => ({
-    default: module.WeightTrackerModal,
-  }))
-);
-const BodyFatTrackerModal = lazy(() =>
-  import('./modals/fullscreen/BodyFatTrackerModal.tsx').then((module) => ({
-    default: module.BodyFatTrackerModal,
-  }))
-);
-const StepTrackerModal = lazy(() =>
-  import('./modals/fullscreen/StepTrackerModal.tsx').then((module) => ({
-    default: module.StepTrackerModal,
-  }))
-);
-const CalorieMapModal = lazy(() =>
-  import('./modals/fullscreen/CalorieMapModal.tsx').then((module) => ({
-    default: module.CalorieMapModal,
-  }))
-);
-const CalorieStatsTrackerModal = lazy(() =>
-  import('./modals/fullscreen/CalorieStatsTrackerModal.tsx').then((module) => ({
-    default: module.CalorieStatsTrackerModal,
-  }))
-);
-const SettingsModal = lazy(() =>
-  import('./modals/fullscreen/SettingsModal.tsx').then((module) => ({
-    default: module.SettingsModal,
-  }))
-);
-const NotificationsModal = lazy(() =>
-  import('./modals/fullscreen/NotificationsModal.tsx').then((module) => ({
-    default: module.NotificationsModal,
-  }))
-);
-const FoodSearchModal = lazy(() =>
-  import('./modals/fullscreen/FoodSearchModal.tsx').then((module) => ({
-    default: module.FoodSearchModal,
-  }))
-);
-const CalorieBreakdownModal = lazy(() =>
-  import('./modals/info/CalorieBreakdownModal.tsx').then((module) => ({
-    default: module.CalorieBreakdownModal,
-  }))
-);
-const QuickTrainingModal = lazy(() =>
-  import('./modals/forms/QuickTrainingModal.tsx').then((module) => ({
-    default: module.QuickTrainingModal,
-  }))
-);
-const QuickCardioModal = lazy(() =>
-  import('./modals/forms/QuickCardioModal.tsx').then((module) => ({
-    default: module.QuickCardioModal,
-  }))
-);
-const DayLedgerModal = lazy(() =>
-  import('./modals/info/DayLedgerModal.tsx').then((module) => ({
-    default: module.DayLedgerModal,
-  }))
-);
-const ActivityDayModal = lazy(() =>
-  import('./modals/info/ActivityDayModal.tsx').then((module) => ({
-    default: module.ActivityDayModal,
-  }))
-);
-
-const AdaptiveThermogenesisModal = lazy(() =>
-  import('./modals/fullscreen/AdaptiveThermogenesisModal.tsx').then(
-    (module) => ({
-      default: module.AdaptiveThermogenesisModal,
-    })
+const WeightTrackerModal = lazyModal(() =>
+  import('./modals/fullscreen/WeightTrackerModal.tsx').then(
+    (module) => module.WeightTrackerModal
   )
 );
-const RollingEnergyBalanceModal = lazy(() =>
+const BodyFatTrackerModal = lazyModal(() =>
+  import('./modals/fullscreen/BodyFatTrackerModal.tsx').then(
+    (module) => module.BodyFatTrackerModal
+  )
+);
+const StepTrackerModal = lazyModal(() =>
+  import('./modals/fullscreen/StepTrackerModal.tsx').then(
+    (module) => module.StepTrackerModal
+  )
+);
+const CalorieMapModal = lazyModal(() =>
+  import('./modals/fullscreen/CalorieMapModal.tsx').then(
+    (module) => module.CalorieMapModal
+  )
+);
+const CalorieStatsTrackerModal = lazyModal(() =>
+  import('./modals/fullscreen/CalorieStatsTrackerModal.tsx').then(
+    (module) => module.CalorieStatsTrackerModal
+  )
+);
+const SettingsModal = lazyModal(() =>
+  import('./modals/fullscreen/SettingsModal.tsx').then(
+    (module) => module.SettingsModal
+  )
+);
+const NotificationsModal = lazyModal(() =>
+  import('./modals/fullscreen/NotificationsModal.tsx').then(
+    (module) => module.NotificationsModal
+  )
+);
+const FoodSearchModal = lazyModal(() =>
+  import('./modals/fullscreen/FoodSearchModal.tsx').then(
+    (module) => module.FoodSearchModal
+  )
+);
+const CalorieBreakdownModal = lazyModal(() =>
+  import('./modals/info/CalorieBreakdownModal.tsx').then(
+    (module) => module.CalorieBreakdownModal
+  )
+);
+const QuickTrainingModal = lazyModal(() =>
+  import('./modals/forms/QuickTrainingModal.tsx').then(
+    (module) => module.QuickTrainingModal
+  )
+);
+const QuickCardioModal = lazyModal(() =>
+  import('./modals/forms/QuickCardioModal.tsx').then(
+    (module) => module.QuickCardioModal
+  )
+);
+const DayLedgerModal = lazyModal(() =>
+  import('./modals/info/DayLedgerModal.tsx').then(
+    (module) => module.DayLedgerModal
+  )
+);
+const ActivityDayModal = lazyModal(() =>
+  import('./modals/info/ActivityDayModal.tsx').then(
+    (module) => module.ActivityDayModal
+  )
+);
+
+const AdaptiveThermogenesisModal = lazyModal(() =>
+  import('./modals/fullscreen/AdaptiveThermogenesisModal.tsx').then(
+    (module) => module.AdaptiveThermogenesisModal
+  )
+);
+const RollingEnergyBalanceModal = lazyModal(() =>
   import('./modals/fullscreen/RollingEnergyBalanceModal.tsx').then(
-    (module) => ({
-      default: module.RollingEnergyBalanceModal,
-    })
+    (module) => module.RollingEnergyBalanceModal
   )
 );
 // Heart-rate surfaces: the tracker and the live-sensor view are fullscreen and
 // rarely opened; the pairing sheet pulls in the sensor service.
-const HeartRateTrackerModal = lazy(() =>
-  import('./modals/fullscreen/HeartRateTrackerModal.tsx').then((module) => ({
-    default: module.HeartRateTrackerModal,
-  }))
-);
-const LiveHeartRateSessionModal = lazy(() =>
-  import('./modals/fullscreen/LiveHeartRateSessionModal.tsx').then(
-    (module) => ({
-      default: module.LiveHeartRateSessionModal,
-    })
+const HeartRateTrackerModal = lazyModal(() =>
+  import('./modals/fullscreen/HeartRateTrackerModal.tsx').then(
+    (module) => module.HeartRateTrackerModal
   )
 );
-const HeartRateSensorPairingModal = lazy(() =>
-  import('./modals/lists/HeartRateSensorPairingModal.tsx').then((module) => ({
-    default: module.HeartRateSensorPairingModal,
-  }))
+const LiveHeartRateSessionModal = lazyModal(() =>
+  import('./modals/fullscreen/LiveHeartRateSessionModal.tsx').then(
+    (module) => module.LiveHeartRateSessionModal
+  )
+);
+const HeartRateSensorPairingModal = lazyModal(() =>
+  import('./modals/lists/HeartRateSensorPairingModal.tsx').then(
+    (module) => module.HeartRateSensorPairingModal
+  )
 );
 // Heavy pickers, lazy like the fullscreen modals above: CalendarModal
 // (shared Tracker + Daily Ledger calendar), FoodPortionModal and
 // MacroPickerModal stay out of the boot-critical bundle.
-const CalendarModal = lazy(() =>
-  import('./modals/common/CalendarModal.tsx').then((module) => ({
-    default: module.CalendarModal,
-  }))
+const CalendarModal = lazyModal(() =>
+  import('./modals/common/CalendarModal.tsx').then(
+    (module) => module.CalendarModal
+  )
 );
-const FoodPortionModal = lazy(() =>
-  import('./modals/pickers/FoodPortionModal.tsx').then((module) => ({
-    default: module.FoodPortionModal,
-  }))
+const FoodPortionModal = lazyModal(() =>
+  import('./modals/pickers/FoodPortionModal.tsx').then(
+    (module) => module.FoodPortionModal
+  )
 );
-const MacroPickerModal = lazy(() =>
-  import('./modals/pickers/MacroPickerModal.tsx').then((module) => ({
-    default: module.MacroPickerModal,
-  }))
+const MacroPickerModal = lazyModal(() =>
+  import('./modals/pickers/MacroPickerModal.tsx').then(
+    (module) => module.MacroPickerModal
+  )
 );
+// Loaded first once the app is idle; the other lazy modals follow.
+const FIRST_MODALS_TO_LOAD = [
+  WeightTrackerModal.preload,
+  BodyFatTrackerModal.preload,
+  FoodSearchModal.preload,
+  SettingsModal.preload,
+];
 const MODAL_CLOSE_DELAY = 180; // Match CSS animation duration (150ms) + buffer
 
 const getTodayDateString = () => getTodayDateKey();
@@ -473,6 +475,7 @@ export const EnergyMapCalculator = () => {
   // the first-search initialization cost once the app has settled. See
   // hooks/useFoodCatalogWarmUp.ts.
   useFoodCatalogWarmUp();
+  useModalWarmUp(FIRST_MODALS_TO_LOAD);
 
   // Screen arrangement (Settings -> Navigation). Slot numbers move with the
   // user's order, so look screens up by key.
@@ -1333,20 +1336,11 @@ export const EnergyMapCalculator = () => {
     copy: BODY_FAT_ENTRY_COPY,
   });
 
-  const preloadWeightTracker = useCallback(
-    () => import('./modals/fullscreen/WeightTrackerModal.tsx'),
-    []
-  );
-  const preloadBodyFatTracker = useCallback(
-    () => import('./modals/fullscreen/BodyFatTrackerModal.tsx'),
-    []
-  );
-
   const trackerCrossfade = useTrackerCrossfade({
     weightModal: weightTrackerModal,
     bodyFatModal: bodyFatTrackerModal,
-    preloadWeight: preloadWeightTracker,
-    preloadBodyFat: preloadBodyFatTracker,
+    preloadWeight: WeightTrackerModal.preload,
+    preloadBodyFat: BodyFatTrackerModal.preload,
     onOpenWeight: weightEntry.clearError,
     onOpenBodyFat: bodyFatEntry.clearError,
   });
