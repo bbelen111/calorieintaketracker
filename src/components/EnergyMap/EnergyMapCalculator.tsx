@@ -892,7 +892,7 @@ export const EnergyMapCalculator = () => {
     setDayLedgerSelectedDate(normalizeDateKey(dateKey));
   }, []);
 
-  // The detail modal opens ONLY from the tappable preview panel.
+  // Opened from the calendar's day panel or list, and from the Logbook card.
   const handleOpenDayLedgerDetail = useCallback(
     (dateKey: unknown) => {
       const normalized = normalizeDateKey(dateKey);
@@ -942,6 +942,26 @@ export const EnergyMapCalculator = () => {
     },
     [showActivityDayModal]
   );
+
+  // The two day sheets link to each other. If the other one is already open
+  // underneath, go back to it on this day instead of stacking it again.
+  const handleSwitchToDayLedger = (dateKey: DateKey) => {
+    if (dayLedgerModal.isOpen && !dayLedgerModal.isClosing) {
+      setDayLedgerSelectedDate(dateKey);
+      activityDayModal.requestClose();
+    } else {
+      handleOpenDayLedgerDetail(dateKey);
+    }
+  };
+
+  const handleSwitchToActivityDay = (dateKey: DateKey) => {
+    if (activityDayModal.isOpen && !activityDayModal.isClosing) {
+      setActivityDayDate(dateKey);
+      dayLedgerModal.requestClose();
+    } else {
+      handleOpenActivityDay(dateKey);
+    }
+  };
 
   useEffect(() => {
     if (!calendarModal.isClosing || calendarModalMode !== 'activity') {
@@ -1005,6 +1025,7 @@ export const EnergyMapCalculator = () => {
     calorieStatsTrackerModal,
     calendarModal,
     dayLedgerModal,
+    activityDayModal,
     dailyLogModal,
     templatePickerModal,
     phaseCreationModal,
@@ -1090,6 +1111,8 @@ export const EnergyMapCalculator = () => {
       // so it (and its info child) closes before the calendar underneath.
       rollingEnergyBalanceInfoModal,
       rollingEnergyBalanceModal,
+      // Opens over the activity calendar, and the day ledger opens over it.
+      activityDayModal,
       calendarModal,
       heartRateTrackerModal,
       dailyLogModal,
@@ -1170,6 +1193,7 @@ export const EnergyMapCalculator = () => {
     return false;
   }, [
     activeActivityHub,
+    activityDayModal,
     selectedPhaseId,
     adaptiveThermogenesisInfoModal,
     adaptiveThermogenesisModal,
@@ -3756,6 +3780,7 @@ export const EnergyMapCalculator = () => {
             userData={userData}
             dailyNeatOverrides={userData.dailyNeatOverrides ?? {}}
             onOpenActivityDay={handleOpenActivityDay}
+            onOpenStepTracker={openStepTracker}
           />
         </Suspense>
       )}
@@ -3785,7 +3810,7 @@ export const EnergyMapCalculator = () => {
             onAddCardioSession={openCardioModal}
             onEditCardioSession={handleEditCardioSession}
             onRemoveCardioSession={handleRemoveCardioSession}
-            onOpenDayLedger={handleOpenDayLedgerDetail}
+            onOpenDayLedger={handleSwitchToDayLedger}
           />
         </Suspense>
       )}
@@ -3822,8 +3847,6 @@ export const EnergyMapCalculator = () => {
             userData={userData}
             cardioSessions={userData.cardioSessions ?? []}
             trainingSessions={trainingSessions}
-            cardioTypes={cardioTypes}
-            trainingTypes={trainingTypes}
             neatOverride={
               dayLedgerSelectedDate
                 ? (userData.dailyNeatOverrides?.[dayLedgerSelectedDate] ?? null)
@@ -3832,6 +3855,7 @@ export const EnergyMapCalculator = () => {
             phaseLogV2={userData.phaseLogV2 ?? null}
             onSelectDate={setDayLedgerSelectedDate}
             onOpenBreakdown={handleOpenDayLedgerBreakdown}
+            onOpenActivityDay={handleSwitchToActivityDay}
           />
         </Suspense>
       )}

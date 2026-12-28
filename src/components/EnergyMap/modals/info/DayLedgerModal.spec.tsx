@@ -8,8 +8,8 @@ import type { ComponentProps } from 'react';
 /**
  * `DayLedgerModal` is the read-only detail sheet behind the Daily Ledger
  * browser. Contract: it renders a fully populated day record (snapshot cache
- * + canonical nutrition/sessions/trackers/phase-log), suppresses nothing into
- * zeros, nav-arrows walk tracked days only, and the hero card opens the
+ * + canonical nutrition/trackers/phase-log), suppresses nothing into zeros,
+ * leaves steps and sessions to the Activity sheet it links to, nav-arrows walk tracked days only, and the hero card opens the
  * breakdown for the recorded date.
  */
 
@@ -108,16 +108,11 @@ const RENDER_PROPS = {
       startTime: '07:30',
     },
   ],
-  cardioTypes: {
-    running: { label: 'Running', met: { moderate: 8 }, ambulatory: true },
-  },
-  trainingTypes: {
-    trainingtype_1: { label: 'Bodybuilding', caloriesPerHour: 220 },
-  },
   neatOverride: null,
   phaseLogV2: null,
   onSelectDate: vi.fn(),
   onOpenBreakdown: vi.fn(),
+  onOpenActivityDay: vi.fn(),
 } as unknown as ComponentProps<typeof DayLedgerModal>;
 
 const renderModal = (props = {}) =>
@@ -132,23 +127,21 @@ describe('DayLedgerModal', () => {
 
     expect(screen.getByText('2,540')).toBeInTheDocument();
     expect(screen.getByText('-540')).toBeInTheDocument();
-    // Session rows carry canonical kcal + effort labels
-    expect(screen.getByText('Running')).toBeInTheDocument();
-    expect(screen.getByText('Bodybuilding')).toBeInTheDocument();
-    expect(screen.getByText('~259')).toBeInTheDocument();
-    expect(screen.getByText('~339')).toBeInTheDocument();
+    // What the burn is made of, a negative part included
+    const hero = screen.getByText('2,540').closest('button')!;
+    expect(hero).toHaveTextContent(/BMR 1,650/);
+    expect(hero).toHaveTextContent(/Adaptive Thermo -120/);
+    expect(hero).toHaveTextContent('EPOC: 25 carried in · 60 that day');
     // Per-meal breakdown names the meals + item counts
     expect(screen.getByText(/Breakfast/)).toBeInTheDocument();
     expect(screen.getByText(/Lunch/)).toBeInTheDocument();
-    // Measurement rows (steps is now a single number — no provenance caption)
+    // Measurement rows
     expect(screen.getByText('74 kg')).toBeInTheDocument();
-    expect(screen.getByText('8,000')).toBeInTheDocument();
-    expect(screen.queryByText('Health store')).not.toBeInTheDocument();
+    expect(screen.getByText('15.2 %')).toBeInTheDocument();
     // Nutrition macros render in one row with the app's macro icons
     expect(screen.getByText('Protein')).toBeInTheDocument();
     expect(screen.getByText('Carbs')).toBeInTheDocument();
-    // A real change renders the shared "vs prev" chip
-    expect(screen.getByText(/vs prev/)).toBeInTheDocument();
+    expect(screen.getByText('-0.2 kg vs prev (5d)')).toBeInTheDocument();
   });
 
   it('renders nothing while closed', () => {
@@ -189,13 +182,44 @@ describe('DayLedgerModal', () => {
     expect(onOpenBreakdown).toHaveBeenCalledWith(SNAP_DATE);
   });
 
-  it('swaps the body-fat row for a sessions row when tracking is off', () => {
-    renderModal({ bodyFatTrackingEnabled: false });
-
+  it('leaves the body-fat row out without a reading or with tracking off', () => {
+    const { unmount } = renderModal({ bodyFatTrackingEnabled: false });
     expect(screen.queryByText('Body fat')).not.toBeInTheDocument();
-    expect(screen.getByText('Sessions')).toBeInTheDocument();
-    // 259 + 339 = 598
-    expect(screen.getByText('598 kcal')).toBeInTheDocument();
+    unmount();
+
+    renderModal({ bodyFatEntries: [] });
+    expect(screen.queryByText('Body fat')).not.toBeInTheDocument();
+    expect(screen.getByText('Weight')).toBeInTheDocument();
+  });
+
+  it('sums up steps and sessions in one row that opens the Activity sheet', async () => {
+    const user = userEvent.setup();
+    const onOpenActivityDay = vi.fn();
+    renderModal({ onOpenActivityDay });
+
+    const link = screen.getByRole('button', { name: /^Activity/ });
+    // Their burn is already in the TDEE card above.
+    expect(link).toHaveTextContent(
+      /^Activity8,000 steps · 2 sessions, 1h 45m$/
+    );
+    await user.click(link);
+    expect(onOpenActivityDay).toHaveBeenCalledWith(SNAP_DATE);
+  });
+
+  it('gives today no balance or verdict until it is over', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${SNAP_DATE}T12:00:00`));
+    try {
+      renderModal();
+      const hero = screen.getByText('2,540').closest('button')!;
+      expect(screen.getByText('In progress')).toBeInTheDocument();
+      expect(hero).toHaveTextContent('Balance');
+      expect(hero).toHaveTextContent('—');
+      expect(hero).toHaveTextContent('Target 300 kcal deficit');
+      expect(hero).not.toHaveTextContent(/-540|vs target/);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('renders fiber as a nutrient beside sugars/sodium, never as a macro', () => {
@@ -413,7 +437,7 @@ describe('DayLedgerModal goal target line', () => {
     expect(screen.queryByText('-2,540')).not.toBeInTheDocument();
   });
 
-  it('badges injected Calorie Target steps as estimated with source label', () => {
+  it('marks injected Calorie Target steps as estimated', () => {
     const estimated = {
       ...SNAPSHOT,
       stepCount: 12000,
@@ -425,12 +449,10 @@ describe('DayLedgerModal goal target line', () => {
       dailySnapshots: { ...DAILY_SNAPSHOTS, [SNAP_DATE]: estimated },
     });
 
-    expect(screen.getByText('Est.')).toBeInTheDocument();
-    expect(screen.getByText('From 12k steps')).toBeInTheDocument();
-    expect(screen.getByText('12,000')).toBeInTheDocument();
+    expect(screen.getByText(/^12,000 est\. steps/)).toBeInTheDocument();
   });
 
-  it('shows Custom TDEE Modifier chip and hero annotation when snapshot records a modifier', () => {
+  it('shows the Custom TDEE Modifier chip and its share of the burn when snapshot records a modifier', () => {
     const modified = {
       ...SNAPSHOT,
       baselineTdee: 2850,
@@ -444,6 +466,6 @@ describe('DayLedgerModal goal target line', () => {
     });
 
     expect(screen.getByText('TDEE · +10%')).toBeInTheDocument();
-    expect(screen.getByText('+10% (+250 kcal)')).toBeInTheDocument();
+    expect(screen.getByText(/^Modifier \(\+10%\)/)).toHaveTextContent('250');
   });
 });

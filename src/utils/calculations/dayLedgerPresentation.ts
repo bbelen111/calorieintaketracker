@@ -9,10 +9,6 @@ import {
   clampCustomTdeeModifierPercent,
   formatCustomTdeeModifierPercent,
 } from './customTdeeModifier.ts';
-import {
-  calculateCardioCalories,
-  calculateTrainingSessionCalories,
-} from './calculations.ts';
 import { STEP_SOURCES } from './steps.ts';
 import { getPreviousEntryDelta } from '../measurements/weight.ts';
 import {
@@ -33,11 +29,6 @@ import {
   getRestingHrSeries,
   sortHeartRateEntries,
 } from '../measurements/heartRate.ts';
-import {
-  getHeartRateZone,
-  resolveHeartRateProfile,
-  resolveHeartRateZones,
-} from './heartRate.ts';
 import { getSessionActiveMinutes } from '../sessions/sessionTiming.ts';
 import type {
   DayMeals,
@@ -54,17 +45,11 @@ import type {
 } from '../../types/measurements.ts';
 import type { PhaseLogV2 } from '../../types/phases.ts';
 import type { DateKey, Untrusted } from '../../types/primitives.ts';
-import type {
-  CardioSession,
-  CardioTypeCatalog,
-  TrainingSession,
-  TrainingTypeCatalog,
-} from '../../types/sessions.ts';
+import type { CardioSession, TrainingSession } from '../../types/sessions.ts';
 import type { DailySnapshot } from '../../types/snapshots.ts';
 import type { DailyNeatOverride, UserData } from '../../types/userData.ts';
 import type { DatedEntry } from '../measurements/weight.ts';
 import type { UnitFormatter } from '../units/unitFormatter.ts';
-import type { HeartRateZone, HeartRateZoneModel } from './heartRate.ts';
 
 type SnapshotInput = Partial<DailySnapshot> | null | undefined;
 /** A snapshot that passed `isValidDaySnapshot`. */
@@ -100,6 +85,8 @@ export interface MonthSummary {
   year: number;
   month: number;
   daysInMonth: number;
+  /** Days of the month that are over; today is still in progress. */
+  finishedDays: number;
   daysTracked: number;
   foodLoggedDays: number;
   totalIntake: number;
@@ -118,6 +105,11 @@ export interface MonthSummary {
   weightSampleCount: number;
   avgBodyFatPercent: number | null;
   bodyFatSampleCount: number;
+  /** Last weigh-in minus first; `null` unless they sit near the month's ends. */
+  weightChangeKg: number | null;
+  bodyFatChangePercent: number | null;
+  /** Enough days have food for the balance to predict a weight change. */
+  isWeightChangeComparable: boolean;
   onTargetDays: number;
   judgedDays: number;
 }
@@ -147,6 +139,20 @@ export interface LedgerDay {
   target: number | null;
   deviation: number | null;
   onTarget: boolean;
+}
+
+/** One recorded day in the Ledger calendar's list. */
+export interface LedgerListDay {
+  date: DateKey;
+  hasLoggedFood: boolean;
+  intake: number;
+  tdee: number;
+  /** Positive = deficit; `null` without food, and for today. */
+  balance: number | null;
+  kind: BalanceKind | null;
+  isOnTarget: boolean;
+  /** The month's balance up to this day, see `getMonthBalanceThrough`. */
+  monthBalance: number | null;
 }
 
 export type DaySnapshotPreview = NonNullable<
@@ -179,34 +185,6 @@ export interface DayLedgerCardSummary {
 interface NutritionSums
   extends Record<'calories' | MacroKey, number>, MicroValues {}
 
-type DaySession = CardioSession & TrainingSession;
-
-interface DaySessionRowsInput<Session> {
-  sessions: Session[] | null | undefined;
-  dateKey: DateKey;
-  kind: 'cardio' | 'training';
-  types:
-    Record<string, { label?: string; ambulatory?: boolean }> | null | undefined;
-  typeLabelFallback: string;
-  resolveCalories: (session: Session) => number;
-  zoneModel?: HeartRateZoneModel | null;
-}
-
-interface DaySessionRow {
-  heartRateZone: Pick<HeartRateZone, 'key' | 'index'> | null;
-  heartRateSource: string | null;
-  id: string;
-  kind: 'cardio' | 'training';
-  typeId: string;
-  label: string;
-  hasType: boolean;
-  durationMin: number;
-  effortDisplay: string;
-  calories: number;
-  startTime: string | null;
-  stepOverlapEnabled: boolean | null;
-}
-
 export interface DayLedgerDetailInput {
   snapshot?: SnapshotInput;
   dateKey?: string | null;
@@ -214,8 +192,6 @@ export interface DayLedgerDetailInput {
   userData?: Partial<UserData>;
   cardioSessions?: CardioSession[];
   trainingSessions?: TrainingSession[];
-  cardioTypes?: CardioTypeCatalog;
-  trainingTypes?: TrainingTypeCatalog;
   weightEntries?: WeightEntry[];
   bodyFatEntries?: BodyFatEntry[];
   stepEntries?: StepEntry[];
@@ -238,6 +214,13 @@ export type DayLedgerDetailModel = NonNullable<
  * display-sign conversion (surplus = +, deficit = -) happens at the render
  * boundary via `formatSignedBalance`.
  */
+
+/** How close to each end of the month its first and last readings must be. */
+const MONTH_CHANGE_EDGE_DAYS = 5;
+/** Below a week, a change is mostly water. */
+const MONTH_CHANGE_MIN_SPAN_DAYS = 7;
+/** Share of finished days that need food before a prediction is worth showing. */
+const COMPARABLE_LOGGED_SHARE = 0.8;
 
 const toNumber = (value: unknown): number | null => {
   // null/undefined must not coerce to 0 — an absent metric marks the
@@ -288,6 +271,15 @@ export const DAY_LEDGER_BALANCE_META = {
     cellClass: 'bg-surface-highlight border-border',
   },
 };
+
+/** `1,980 eaten · 2,520 burned`, the line that goes with a day's balance. */
+export const describeEatenAndBurned = (
+  day: { hasLoggedFood: boolean; intake: number; tdee: number },
+  units: UnitFormatter = METRIC_UNITS
+): string =>
+  day.hasLoggedFood
+    ? `${units.energy.value(day.intake)} eaten · ${units.energy.value(day.tdee)} burned`
+    : 'No food logged';
 
 /** A day with no food logged has no balance kind and reads as maintenance. */
 export const getDayBalanceMeta = (
@@ -433,12 +425,14 @@ export const buildDayLedgerRows = (
  * "month summary" empty-state panel.
  *
  * Missing/malformed days and dates after `asOfDate` are unavailable —
- * never zero-filled.
+ * never zero-filled. `asOfDate` itself is still in progress: its burn is a
+ * whole day's while its intake is not, so it joins no total, average or count
+ * until it is over. (A weigh-in is complete once taken, so today's counts.)
  *
  * @param snapshots `userData.dailySnapshots` date-keyed map
  * @param year full year (e.g. 2026)
  * @param month 0-indexed month (0 = January)
- * @param asOfDate inclusive upper bound `YYYY-MM-DD`;
+ * @param asOfDate the day in progress, `YYYY-MM-DD`;
  *                                    defaults to today
  * @param options optional canonical entry arrays
  * @param options.tolerance on-target band (kcal) for `onTargetDays`
@@ -467,6 +461,7 @@ export const summarizeMonthSnapshots = (
     year: hasValidMonth ? resolvedYear : year,
     month: hasValidMonth ? resolvedMonth : month,
     daysInMonth,
+    finishedDays: 0,
     daysTracked: 0,
     foodLoggedDays: 0,
     totalIntake: 0,
@@ -485,6 +480,9 @@ export const summarizeMonthSnapshots = (
     weightSampleCount: 0,
     avgBodyFatPercent: null,
     bodyFatSampleCount: 0,
+    weightChangeKg: null,
+    bodyFatChangePercent: null,
+    isWeightChangeComparable: false,
     onTargetDays: 0,
     judgedDays: 0,
   };
@@ -505,9 +503,10 @@ export const summarizeMonthSnapshots = (
     const dateKey = formatDateKeyUtc(
       new Date(Date.UTC(resolvedYear, resolvedMonth, day))
     );
-    if (!dateKey || dateKey > todayKey) {
+    if (!dateKey || dateKey >= todayKey) {
       continue;
     }
+    summary.finishedDays += 1;
     const snapshot = snapshots[dateKey];
     if (!isValidDaySnapshot(snapshot)) {
       continue;
@@ -529,10 +528,10 @@ export const summarizeMonthSnapshots = (
       summary.totalIntake += intake;
       loggedBalanceSum += balance;
 
-      // On-target days: logged (something eaten), finished (today is still in
-      // progress) and judged against the target that day was lived under.
+      // On-target days: logged (something eaten) and judged against the target
+      // that day was lived under.
       const dayTarget = resolveSnapshotGoalTarget(snapshot);
-      if (dateKey < todayKey && dayTarget) {
+      if (dayTarget) {
         summary.judgedDays += 1;
         if (
           isDayOnTarget(
@@ -567,12 +566,14 @@ export const summarizeMonthSnapshots = (
     summary.avgBalance = Math.round(loggedBalanceSum / summary.foodLoggedDays);
     summary.estimatedWeightChangeKg =
       Math.round((loggedBalanceSum / ESTIMATED_ENERGY_PER_KG) * 100) / 100;
+    summary.isWeightChangeComparable =
+      summary.foodLoggedDays / summary.finishedDays >= COMPARABLE_LOGGED_SHARE;
   }
 
   // Measurement averages come from canonical tracker entries dated within
   // this month (≤ today), never from snapshots and never borrowed across
   // months. Absent/garbage input stays null with a zero sample count.
-  const averageEntriesInMonth = <Field extends string>(
+  const summarizeReadings = <Field extends string>(
     entries: DatedEntry<Field>[] | null | undefined,
     field: Field,
     precision = 1
@@ -583,11 +584,11 @@ export const summarizeMonthSnapshots = (
     const endKey = formatDateKeyUtc(
       new Date(Date.UTC(resolvedYear, resolvedMonth, daysInMonth))
     );
+    const none = { avg: null, count: 0, change: null };
     if (!Array.isArray(entries) || !startKey || !endKey) {
-      return { avg: null, count: 0 };
+      return none;
     }
-    let total = 0;
-    let count = 0;
+    const readings: { day: number; value: number }[] = [];
     for (const entry of entries) {
       const entryDate = normalizeDateKey(entry?.date);
       if (
@@ -602,32 +603,77 @@ export const summarizeMonthSnapshots = (
       if (!Number.isFinite(value) || value <= 0) {
         continue;
       }
-      total += value;
-      count += 1;
+      readings.push({ day: Number(entryDate.slice(8)), value });
     }
-    if (count === 0) {
-      return { avg: null, count: 0 };
+    if (readings.length === 0) {
+      return none;
     }
+    readings.sort((a, b) => a.day - b.day);
     const factor = 10 ** precision;
-    return { avg: Math.round((total / count) * factor) / factor, count };
+    const round = (value: number) => Math.round(value * factor) / factor;
+    const total = readings.reduce((sum, reading) => sum + reading.value, 0);
+    const first = readings[0];
+    const last = readings[readings.length - 1];
+    const latestDay =
+      todayKey < endKey ? Number(todayKey.slice(8)) : daysInMonth;
+    const coversMonth =
+      first.day <= MONTH_CHANGE_EDGE_DAYS &&
+      latestDay - last.day < MONTH_CHANGE_EDGE_DAYS &&
+      last.day - first.day >= MONTH_CHANGE_MIN_SPAN_DAYS;
+    return {
+      avg: round(total / readings.length),
+      count: readings.length,
+      change: coversMonth ? round(last.value - first.value) : null,
+    };
   };
 
-  const weightStats = averageEntriesInMonth(
+  const weightStats = summarizeReadings(
     options?.weightEntries,
     'weight',
     options?.weightPrecision
   );
   summary.avgWeightKg = weightStats.avg;
   summary.weightSampleCount = weightStats.count;
+  summary.weightChangeKg = weightStats.change;
 
-  const bodyFatStats = averageEntriesInMonth(
-    options?.bodyFatEntries,
-    'bodyFat'
-  );
+  const bodyFatStats = summarizeReadings(options?.bodyFatEntries, 'bodyFat');
   summary.avgBodyFatPercent = bodyFatStats.avg;
   summary.bodyFatSampleCount = bodyFatStats.count;
+  summary.bodyFatChangePercent = bodyFatStats.change;
 
   return summary;
+};
+
+/**
+ * The month's running balance up to and including `dateKey` (positive =
+ * deficit), counted like `summarizeMonthSnapshots`: finished days with food
+ * only. `null` while there are none.
+ */
+export const getMonthBalanceThrough = (
+  snapshots: SnapshotsInput,
+  dateKey: string,
+  todayKey: string = getTodayDateKey()
+): number | null => {
+  const normalized = normalizeDateKey(dateKey);
+  if (!normalized || !snapshots || typeof snapshots !== 'object') {
+    return null;
+  }
+  const monthPrefix = normalized.slice(0, 8);
+  let total: number | null = null;
+  for (let day = 1; day <= Number(normalized.slice(8)); day += 1) {
+    const key = `${monthPrefix}${String(day).padStart(2, '0')}`;
+    const snapshot = snapshots[key];
+    if (
+      key < todayKey &&
+      isValidDaySnapshot(snapshot) &&
+      hasLoggedFood(snapshot)
+    ) {
+      total =
+        (total ?? 0) +
+        Math.round(Number(snapshot.tdee) - Number(snapshot.intake));
+    }
+  }
+  return total;
 };
 
 /**
@@ -850,6 +896,45 @@ export const getDayIntakeProgress = ({
   return intake > 0 && targetCalories && targetCalories > 0
     ? Math.min(100, (intake / targetCalories) * 100)
     : null;
+};
+
+/**
+ * A day's intake against its target range, for the Ledger calendar's bar.
+ * `percent` is of the single target, so it passes 100 when over. A day with
+ * nothing eaten keeps its range and has no status; `null` when the day has no
+ * target of its own.
+ */
+export const getDayIntakeAgainstTarget = ({
+  dateKey,
+  todayKey,
+  intake,
+  snapshot,
+  liveTargetCalories,
+  tolerance,
+}: IntakeProgressInput & { tolerance?: number }): {
+  status: IntakeTargetStatus | null;
+  range: IntakeRange;
+  percent: number;
+} | null => {
+  const { targetCalories, isSaved } = resolveDayCalorieTarget({
+    dateKey,
+    todayKey,
+    snapshot,
+    liveTargetCalories,
+  });
+  const { status, range } = judgeIntakeAgainstTarget({
+    intake,
+    targetCalories,
+    tolerance,
+  });
+  if (!range || !targetCalories || (dateKey < todayKey && !isSaved)) {
+    return null;
+  }
+  return {
+    status,
+    range,
+    percent: Math.round((Math.max(0, intake) / targetCalories) * 100),
+  };
 };
 
 /**
@@ -1203,6 +1288,56 @@ export const buildDaySnapshotPreview = (snapshot: SnapshotInput) => {
 };
 
 /**
+ * Every recorded day up to today for the Ledger calendar's list, newest first.
+ * The running month balance is carried from day to day, so the whole history
+ * takes one pass; it counts days as `getMonthBalanceThrough` does.
+ */
+export const buildLedgerListDays = (
+  snapshots: SnapshotsInput,
+  {
+    todayKey = getTodayDateKey(),
+    tolerance = DEFAULT_ON_TARGET_TOLERANCE_KCAL,
+  }: { todayKey?: string; tolerance?: number } = {}
+): LedgerListDay[] => {
+  if (!snapshots || typeof snapshots !== 'object') {
+    return [];
+  }
+  const days: LedgerListDay[] = [];
+  let month = '';
+  let monthBalance: number | null = null;
+  for (const key of Object.keys(snapshots).filter(isDateKey).sort()) {
+    const day =
+      key <= todayKey ? buildDaySnapshotPreview(snapshots[key]) : null;
+    if (!day) {
+      continue;
+    }
+    if (key.slice(0, 7) !== month) {
+      month = key.slice(0, 7);
+      monthBalance = null;
+    }
+    const isJudged = key < todayKey && day.hasLoggedFood;
+    if (isJudged) {
+      monthBalance =
+        (monthBalance ?? 0) +
+        Math.round(
+          Number(snapshots[key]?.tdee) - Number(snapshots[key]?.intake)
+        );
+    }
+    days.push({
+      date: key,
+      hasLoggedFood: day.hasLoggedFood,
+      intake: day.intake,
+      tdee: day.tdee,
+      balance: isJudged ? day.deficit : null,
+      kind: isJudged ? day.balanceKind : null,
+      isOnTarget: isJudged && isDayOnTarget(day.targetDeviation, tolerance),
+      monthBalance,
+    });
+  }
+  return days.reverse();
+};
+
+/**
  * Look up a tracker measurement recorded on an exact date from canonical
  * entry arrays (`weightEntries` / `bodyFatEntries`). Missing entries,
  * non-array input, and zero/negative/garbage values are unavailable —
@@ -1385,78 +1520,22 @@ const resolveStepProvenance = (
   return { source, steps: Math.max(0, Math.round(Number(entry?.steps) || 0)) };
 };
 
-/** "Moderate" / "Light" / "132 bpm" — mirrors HomeScreen's row copy. */
-const buildSessionEffortDisplay = (session: Partial<DaySession>) => {
-  const effortType = session?.effortType ?? 'intensity';
-  if (effortType === 'heartRate') {
-    const heartRate = Number(session?.averageHeartRate);
-    // Same guard as HomeScreen's rows: a stored 0 / '' is "N/A", not "0 bpm"
-    // (Number('') === 0 is finite, so a finite check alone printed "0 bpm").
-    return Number.isFinite(heartRate) && heartRate > 0
-      ? `${Math.round(heartRate)} bpm`
-      : 'N/A bpm';
-  }
-  const intensity = String(session?.intensity ?? 'moderate');
-  return intensity.charAt(0).toUpperCase() + intensity.slice(1);
-};
-
-const sortSessionRows = (rows: (DaySessionRow | null)[]): DaySessionRow[] =>
-  rows.filter(Boolean).sort((a, b) => {
-    if (a.startTime && b.startTime) {
-      return String(a.startTime).localeCompare(String(b.startTime));
-    }
-    return a.startTime ? -1 : b.startTime ? 1 : 0;
-  });
-
-/**
- * Read-only session rows for one tracked day. Calories resolve through the
- * same canonical formulas the HomeScreen rows and the breakdown use, so the
- * ledger can never disagree with the numbers computed elsewhere.
- */
-const buildDaySessionRows = <Session extends CardioSession | TrainingSession>({
-  sessions,
-  dateKey,
-  kind,
-  types,
-  typeLabelFallback,
-  resolveCalories,
-  zoneModel = null,
-}: DaySessionRowsInput<Session>) =>
-  sortSessionRows(
-    (Array.isArray(sessions) ? sessions : []).map((session) => {
-      if (normalizeDateKey(session?.date) !== dateKey) {
-        return null;
-      }
-      const typeId = session?.type;
-      const isHeartRate = (session?.effortType ?? 'intensity') === 'heartRate';
-      const zone = isHeartRate
-        ? getHeartRateZone(session?.averageHeartRate, zoneModel)
-        : null;
-      return {
-        heartRateZone: zone ? { key: zone.key, index: zone.index } : null,
-        heartRateSource: isHeartRate
-          ? (session?.heartRateSource ?? null)
-          : null,
-        id: String(session?.id ?? `${typeId}:${session?.startTime ?? ''}`),
-        kind,
-        typeId,
-        label: types?.[typeId]?.label ?? typeLabelFallback,
-        hasType: Boolean(types?.[typeId]),
-        durationMin: Math.round(getSessionActiveMinutes(session)),
-        effortDisplay: buildSessionEffortDisplay(session),
-        calories: Math.max(0, Math.round(resolveCalories(session))),
-        startTime:
-          typeof session?.startTime === 'string' ? session.startTime : null,
-        // Cardio only: step-overlap affects how that day's steps are counted.
-        stepOverlapEnabled:
-          kind === 'cardio'
-            ? Boolean(types?.[typeId]?.ambulatory) &&
-              'stepOverlapEnabled' in session &&
-              Boolean(session.stepOverlapEnabled)
-            : null,
-      };
-    })
+/** How many sessions a day holds and their time; their details are Activity's. */
+const summarizeDaySessions = (
+  sessions: (CardioSession | TrainingSession)[],
+  dateKey: DateKey
+) => {
+  const daySessions = sessions.filter(
+    (session) => normalizeDateKey(session?.date) === dateKey
   );
+  return {
+    count: daySessions.length,
+    minutes: daySessions.reduce(
+      (sum, session) => sum + Math.round(getSessionActiveMinutes(session)),
+      0
+    ),
+  };
+};
 
 /**
  * Phase-membership context for one date (read-only). Scans the normalized
@@ -1503,9 +1582,7 @@ const buildPhaseContext = (
  *
  * @param params.snapshot `dailySnapshots[dateKey]` record
  * @param params.dateKey `YYYY-MM-DD` the modal is presenting
- * @param params.userData profile for session kcal formulas
- * @param params.cardioTypes resolved cardio metadata
- * @param params.trainingTypes resolved training metadata
+ * @param params.userData unit preferences, for the weight's precision
  * @param params.neatOverride that date's `dailyNeatOverrides` record
  * @returns Display model, or `null` when the snapshot is
  *   missing/malformed or `dateKey` disagrees with the recorded date
@@ -1520,8 +1597,6 @@ export const buildDayLedgerDetailModel = (
     userData = {},
     cardioSessions = [],
     trainingSessions = [],
-    cardioTypes = {},
-    trainingTypes = {},
     weightEntries = [],
     bodyFatEntries = [],
     stepEntries = [],
@@ -1550,45 +1625,10 @@ export const buildDayLedgerDetailModel = (
     carryIn: num0(snapshot.epocCarryInCalories),
   };
 
-  // --- Sessions (read-only rows; canonical kcal formulas) ---
-  // Pricing reads the HR profile as of the day (zones, VO2 max, observed max),
-  // so it gets the same history arrays the breakdown sees.
-  const pricingUserData = {
-    ...userData,
-    heartRateEntries,
-    cardioSessions,
-    trainingSessions,
-  };
-  const zoneModel = resolveHeartRateZones(
-    resolveHeartRateProfile(pricingUserData, dayDate)
+  const sessions = summarizeDaySessions(
+    [...(cardioSessions ?? []), ...(trainingSessions ?? [])],
+    dayDate
   );
-  const sessions = [
-    ...buildDaySessionRows({
-      sessions: cardioSessions,
-      dateKey: dayDate,
-      kind: 'cardio',
-      types: cardioTypes,
-      typeLabelFallback: 'Unknown cardio type',
-      resolveCalories: (session) =>
-        calculateCardioCalories(session, pricingUserData, cardioTypes),
-      zoneModel,
-    }),
-    ...buildDaySessionRows({
-      sessions: trainingSessions,
-      dateKey: dayDate,
-      kind: 'training',
-      types: trainingTypes,
-      typeLabelFallback: 'Unknown training type',
-      resolveCalories: (session) =>
-        calculateTrainingSessionCalories(
-          session,
-          pricingUserData,
-          trainingTypes
-        ),
-      zoneModel,
-    }),
-  ];
-  const sessionsTotal = sessions.reduce((sum, row) => sum + row.calories, 0);
   // --- Nutrition (canonical `nutritionData`, per-meal ledger) ---
   const dayNutrition: DayMeals =
     nutritionData && typeof nutritionData === 'object'
@@ -1677,7 +1717,6 @@ export const buildDayLedgerDetailModel = (
     tef: num0(snapshot.tef),
     epoc,
     sessions,
-    sessionsTotal,
     nutrition,
     measurements: {
       weight: buildMeasurementWithDelta(

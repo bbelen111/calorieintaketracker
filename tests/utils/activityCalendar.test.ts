@@ -185,7 +185,8 @@ describe('activityCalendar calculations', () => {
     });
 
     assert.equal(summary.daysInMonth, 31);
-    assert.equal(summary.elapsedDays, 10);
+    assert.equal(summary.finishedDays, 9);
+    assert.equal(summary.recordedDays, 3);
     assert.equal(summary.activeDays, 3);
     assert.equal(summary.workoutSessions, 1);
     assert.equal(summary.workoutMinutes, 60);
@@ -201,6 +202,51 @@ describe('activityCalendar calculations', () => {
     assert.ok(summary.avgWorkoutCalories > 0);
     assert.equal(summary.avgCardioMinutes, 30);
     assert.ok(summary.avgCardioCalories > 0);
+  });
+
+  it('counts sessions logged today but leaves its steps and burn until it is over', () => {
+    const input = {
+      stepEntries: [
+        { date: '2026-03-01', steps: 10000 },
+        { date: '2026-03-02', steps: 12000 },
+      ] as StepEntry[],
+      trainingSessions: [
+        {
+          id: 1,
+          date: '2026-03-02',
+          type: 'strength',
+          activeDurationSeconds: 3600,
+        },
+      ] as TrainingSession[],
+      trainingTypes: TRAINING_TYPES,
+      cardioTypes: CARDIO_TYPES,
+      userData: USER_PROFILE,
+      stepGoal: 10000,
+    };
+    const summarize = (todayDateKey: string) =>
+      summarizeActivityMonth({
+        dayIndex: buildActivityDayIndex({ ...input, todayDateKey }),
+        year: 2026,
+        month: 2,
+        todayDateKey,
+        stepGoal: 10000,
+      });
+
+    const inProgress = summarize('2026-03-02');
+    assert.equal(inProgress.workoutSessions, 1);
+    assert.equal(inProgress.workoutMinutes, 60);
+    assert.equal(inProgress.recordedDays, 2);
+    assert.equal(inProgress.finishedDays, 1);
+    assert.equal(inProgress.activeDays, 1);
+    assert.equal(inProgress.avgSteps, 10000);
+    assert.equal(inProgress.stepGoalMetDays, 1);
+
+    const nextDay = summarize('2026-03-03');
+    assert.equal(nextDay.workoutSessions, 1);
+    assert.equal(nextDay.activeDays, 2);
+    assert.equal(nextDay.avgSteps, 11000);
+    assert.equal(nextDay.stepGoalMetDays, 2);
+    assert.ok(nextDay.totalActiveBurn > inProgress.totalActiveBurn);
   });
 
   it('builds positive activity burn segments and filters list records per pillar', () => {

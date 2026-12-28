@@ -6,7 +6,10 @@ import {
   buildCalendarDayTargetVerdict,
   buildDayLedgerCardSummary,
   buildDayLedgerRows,
+  buildLedgerListDays,
   resolveDayCalorieTarget,
+  getDayIntakeAgainstTarget,
+  getMonthBalanceThrough,
   describeGoalTarget,
   describeIntakeRemaining,
   formatIntakeRange,
@@ -167,6 +170,227 @@ test('summarizeMonthSnapshots aggregates tracked days only', () => {
   assert.equal(summary.surplusDays, 1);
   assert.equal(summary.maintenanceDays, 1);
   assert.equal(summary.estimatedWeightChangeKg, 0.02); // 130/7700 rounded
+});
+
+test('summarizeMonthSnapshots leaves the day in progress out of every total', () => {
+  const finished = {
+    '2026-03-01': {
+      date: '2026-03-01',
+      tdee: 2500,
+      intake: 2000,
+      stepCount: 9000,
+    },
+    '2026-03-02': {
+      date: '2026-03-02',
+      tdee: 2400,
+      intake: 0,
+      stepCount: 7000,
+    },
+  };
+  const snapshots = {
+    ...finished,
+    // Breakfast only: a whole day's burn against a fraction of its food.
+    '2026-03-04': {
+      date: '2026-03-04',
+      tdee: 2500,
+      intake: 300,
+      stepCount: 500,
+    },
+  };
+  const weightEntries = [
+    { date: '2026-03-01', weight: 82 },
+    { date: '2026-03-04', weight: 81 },
+  ] as WeightEntry[];
+  const summarize = (days: object) =>
+    summarizeMonthSnapshots(
+      days as Parameters<typeof summarizeMonthSnapshots>[0],
+      2026,
+      2,
+      '2026-03-04',
+      { weightEntries }
+    );
+
+  const summary = summarize(snapshots);
+  assert.deepEqual(summary, summarize(finished));
+  assert.equal(summary.finishedDays, 3); // 1st to 3rd, the unrecorded 3rd too
+  assert.equal(summary.daysTracked, 2);
+  assert.equal(summary.foodLoggedDays, 1);
+  assert.equal(summary.totalBalance, 500);
+  assert.equal(summary.avgSteps, 8000);
+  // Today's weigh-in is complete, so it still counts.
+  assert.equal(summary.avgWeightKg, 81.5);
+
+  // A past month is all finished; on the 1st nothing is.
+  const at = (asOf: string) =>
+    summarizeMonthSnapshots({}, 2026, 2, asOf).finishedDays;
+  assert.equal(at('2026-04-09'), 31);
+  assert.equal(at('2026-03-01'), 0);
+});
+
+test('summarizeMonthSnapshots compares weight only across a covered month', () => {
+  const at = (days: [number, number][], asOf = '2026-04-10', logged = 31) => {
+    const pad = (day: number) => String(day).padStart(2, '0');
+    const snapshots = Object.fromEntries(
+      Array.from({ length: logged }, (_, index) => {
+        const date = `2026-03-${pad(index + 1)}` as DateKey;
+        return [date, { date, tdee: 2500, intake: 2000 }];
+      })
+    );
+    const summary = summarizeMonthSnapshots(snapshots, 2026, 2, asOf, {
+      // Newest first: the entries' own order must not matter.
+      weightEntries: days
+        .map(([day, weight]) => ({ date: `2026-03-${pad(day)}`, weight }))
+        .reverse() as WeightEntry[],
+    });
+    return [summary.weightChangeKg, summary.isWeightChangeComparable];
+  };
+
+  assert.deepEqual(
+    at([
+      [2, 82.9],
+      [15, 82.6],
+      [29, 82],
+    ]),
+    [-0.9, true]
+  );
+  // Too late a start, too early an end, a single reading.
+  assert.equal(
+    at([
+      [6, 82.9],
+      [29, 82],
+    ])[0],
+    null
+  );
+  assert.equal(
+    at([
+      [2, 82.9],
+      [26, 82],
+    ])[0],
+    null
+  );
+  assert.equal(at([[2, 82.9]])[0], null);
+  // A running month ends today, and needs a week between its readings.
+  assert.equal(
+    at(
+      [
+        [1, 82.9],
+        [12, 82.5],
+      ],
+      '2026-03-12'
+    )[0],
+    -0.4
+  );
+  assert.equal(
+    at(
+      [
+        [1, 82.9],
+        [6, 82.5],
+      ],
+      '2026-03-06'
+    )[0],
+    null
+  );
+  // 25 of 31 days is above 80%, 24 is below.
+  assert.equal(at([], '2026-04-10', 25)[1], true);
+  assert.equal(at([], '2026-04-10', 24)[1], false);
+});
+
+test('getMonthBalanceThrough runs over finished days with food only', () => {
+  const day = (date: string, tdee: number, intake: number) => ({
+    [date]: { date: date as DateKey, tdee, intake },
+  });
+  const snapshots = {
+    ...day('2026-02-28', 2500, 1000),
+    ...day('2026-03-01', 2500, 2000),
+    ...day('2026-03-02', 2500, 0),
+    ...day('2026-03-03', 2500, 2700),
+    ...day('2026-03-04', 2500, 300),
+  };
+  const through = (date: string) =>
+    getMonthBalanceThrough(snapshots, date, '2026-03-04');
+
+  assert.equal(through('2026-03-01'), 500);
+  assert.equal(through('2026-03-02'), 500);
+  assert.equal(through('2026-03-03'), 300);
+  assert.equal(through('2026-03-04'), 300); // today waits
+  assert.equal(
+    through('2026-03-04'),
+    summarizeMonthSnapshots(snapshots, 2026, 2, '2026-03-04').totalBalance
+  );
+  assert.equal(getMonthBalanceThrough({}, '2026-03-04', '2026-03-04'), null);
+});
+
+test('buildLedgerListDays lists every recorded day with the running month balance', () => {
+  const day = (
+    date: string,
+    tdee: number,
+    intake: number,
+    goalTarget = 500
+  ) => ({
+    [date]: {
+      date: date as DateKey,
+      tdee,
+      intake,
+      deficit: (tdee - intake) as DeficitKcal,
+      goalTarget: goalTarget as DeficitKcal,
+    },
+  });
+  const snapshots = {
+    ...day('2026-03-03', 2500, 2700),
+    ...day('2026-02-28', 2500, 1000),
+    ...day('2026-03-01', 2500, 2000),
+    ...day('2026-03-02', 2500, 0),
+    ...day('2026-03-04', 2500, 300), // today
+    ...day('2026-03-05', 2500, 300), // later than today
+    '2026-03-06': null,
+    nonsense: { date: '2026-03-01' as DateKey, tdee: 1, intake: 1 },
+  };
+  const days = buildLedgerListDays(snapshots, {
+    todayKey: '2026-03-04',
+    tolerance: 100,
+  });
+
+  assert.deepEqual(
+    days.map((d) => [d.date, d.balance, d.kind, d.isOnTarget, d.monthBalance]),
+    [
+      ['2026-03-04', null, null, false, 300],
+      ['2026-03-03', -200, 'surplus', false, 300],
+      ['2026-03-02', null, null, false, 500],
+      ['2026-03-01', 500, 'deficit', true, 500],
+      ['2026-02-28', 1500, 'deficit', false, 1500], // each month starts over
+    ]
+  );
+  for (const { date, monthBalance } of days) {
+    assert.equal(
+      monthBalance,
+      getMonthBalanceThrough(snapshots, date, '2026-03-04')
+    );
+  }
+  assert.deepEqual(buildLedgerListDays(null), []);
+});
+
+test('getDayIntakeAgainstTarget fills to the target and keeps an empty day’s range', () => {
+  const at = (intake: number, dateKey = '2026-03-10', snapshot = {}) =>
+    getDayIntakeAgainstTarget({
+      dateKey,
+      todayKey: '2026-03-12',
+      intake,
+      snapshot: makeSnapshot({ tdee: 2540, goalTarget: 540, ...snapshot }),
+      liveTargetCalories: 1800,
+      tolerance: 100,
+    });
+
+  const range = { low: 1900, high: 2100 };
+  assert.deepEqual(at(1980), { status: 'onTarget', range, percent: 99 });
+  assert.deepEqual(at(1500), { status: 'under', range, percent: 75 });
+  assert.deepEqual(at(2400), { status: 'over', range, percent: 120 });
+  assert.deepEqual(at(0), { status: null, range, percent: 0 });
+  // Today uses the live target; a past day never borrows it.
+  assert.equal(at(900, '2026-03-12')?.percent, 50);
+  assert.equal(
+    at(900, '2026-03-10', { goalAtSnapshot: null, goalTarget: null }),
+    null
+  );
 });
 
 test('summarizeMonthSnapshots returns zeroed summary for empty months', () => {
@@ -609,12 +833,6 @@ const detailInput = (overrides = {}) => ({
       startTime: '07:30',
     },
   ],
-  cardioTypes: {
-    running: { label: 'Running', met: { moderate: 8 }, ambulatory: true },
-  },
-  trainingTypes: {
-    trainingtype_1: { label: 'Bodybuilding', caloriesPerHour: 220 },
-  },
   weightEntries: [
     { date: '2026-03-05', weight: 74.2 },
     { date: '2026-03-10', weight: 74 },
@@ -634,20 +852,8 @@ test('buildDayLedgerDetailModel assembles sessions, meals and measurements', () 
   assert.ok(model);
   assert.equal(model.date, '2026-03-10');
 
-  // Sessions: only this date's, both kinds, calories via canonical formulas
-  assert.equal(model.sessions.length, 2);
-  const cardio = model.sessions.find((row) => row.kind === 'cardio');
-  const training = model.sessions.find((row) => row.kind === 'training');
-  assert.equal(cardio!.label, 'Running');
-  assert.equal(cardio!.effortDisplay, 'Moderate');
-  assert.equal(cardio!.stepOverlapEnabled, true);
-  assert.equal(training!.label, 'Bodybuilding');
-  assert.equal(training!.effortDisplay, 'Vigorous');
-  // (MET 8 - 1 resting) x 74kg x 0.5h = 259
-  assert.equal(cardio!.calories, 259);
-  // 220 cal/h x 74/75 kg x 1.25 (vigorous) x 1.25h = 339.2 -> 339
-  assert.equal(training!.calories, 339);
-  assert.equal(model.sessionsTotal, 259 + 339);
+  // Sessions: only this date's, both kinds together (30 + 75 min)
+  assert.deepEqual(model.sessions, { count: 2, minutes: 105 });
 
   // Nutrition: meal rows in MEAL_TYPE_ORDER, only non-empty meals
   assert.equal(model.nutrition.hasEntries, true);
@@ -679,32 +885,6 @@ test('buildDayLedgerDetailModel assembles sessions, meals and measurements', () 
   assert.equal(model.epoc.total, 60);
   assert.equal(model.epoc.carryIn, 25);
   assert.equal(model.epoc.fromToday, 60);
-});
-
-test('buildDayLedgerDetailModel HR effort copy matches HomeScreen (no "0 bpm")', () => {
-  const hrSession = (averageHeartRate: unknown) => ({
-    id: `hr-${String(averageHeartRate)}`,
-    date: '2026-03-10',
-    type: 'running',
-    activeDurationSeconds: 1800,
-    intensity: 'moderate',
-    effortType: 'heartRate',
-    averageHeartRate,
-    startTime: '18:00',
-  });
-  const effortFor = (averageHeartRate: unknown) =>
-    buildDayLedgerDetailModel(
-      detailInput({
-        cardioSessions: [hrSession(averageHeartRate)],
-        trainingSessions: [],
-      }) as unknown as DayLedgerDetailInput
-    )!.sessions[0].effortDisplay;
-
-  assert.equal(effortFor(152), '152 bpm');
-  assert.equal(effortFor(0), 'N/A bpm');
-  assert.equal(effortFor(''), 'N/A bpm');
-  assert.equal(effortFor(null), 'N/A bpm');
-  assert.equal(effortFor(undefined), 'N/A bpm');
 });
 
 test('buildDayLedgerDetailModel rejects a stale dateKey and malformed snapshots', () => {

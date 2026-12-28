@@ -14,6 +14,7 @@ import { HealthConnectStatus } from '../../../constants/health/healthSources.ts'
 import {
   getTodayDateKey,
   getWindowDateKeys,
+  shiftDateKey,
 } from '../../../utils/data/dateKeys.ts';
 import type { CardioSession } from '../../../types/sessions.ts';
 import type { CardioType } from '../../../types/sessions.ts';
@@ -743,6 +744,32 @@ describe('ActivityScreen', () => {
       screen.getByRole('button', { name: /Activity Calendar.*Open/i })
     );
     expect(onOpenActivityCalendar).toHaveBeenCalledTimes(2);
+  });
+
+  it('colours the calendar card strip like the calendar: blue below the step goal, green at it', () => {
+    const today = getTodayDateKey();
+    const yesterday = shiftDateKey(today, -1);
+
+    renderActivityScreen({
+      userData: {
+        ...initialStoreState.userData,
+        stepEntries: [
+          { date: yesterday, steps: 6000 },
+          { date: today, steps: 10500 },
+        ],
+        stepGoal: 10000,
+      },
+      trainingSessions: [],
+      cardioSessions: [],
+      onOpenActivityCalendar: vi.fn(),
+    });
+
+    const bars = Array.from(
+      screen.getByTestId('activity-calendar-strip').children
+    ).map((day) => day.lastElementChild);
+    expect(bars.at(-1)).toHaveClass('bg-accent-green');
+    expect(bars.at(-2)).toHaveClass('bg-accent-blue');
+    expect(bars.at(-3)).toHaveClass('bg-border/60');
   });
 
   it('moves each activity hero chevron beside its title after the first tap and collapses the footer', async () => {

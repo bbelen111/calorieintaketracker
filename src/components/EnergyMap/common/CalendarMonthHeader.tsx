@@ -340,7 +340,10 @@ export const CalendarMonthHeader = ({
               onClick={handleBackdropClick}
               onWheel={handleBackdropWheel}
             />
-            <div className="absolute inset-x-0 top-full mt-2 z-50 flex justify-center pointer-events-none">
+            <div
+              className="absolute inset-x-0 top-full mt-2 z-50 flex justify-center pointer-events-none"
+              onClick={(event) => event.stopPropagation()}
+            >
               {activePicker === 'month' ? (
                 <motion.div
                   key="month-popup"

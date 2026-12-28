@@ -99,7 +99,7 @@ docs/agents/               # Topic guides (see below)
 | Calorie Breakdown, AT, Rolling Balance, Daily NEAT UIs (incl. known NEAT defect) | `docs/agents/energy-analytics-ui.md` |
 | Trapezoidal averages, trends, chart gaps, `TrackerSelectionCard`, viewports/Y-axis | `docs/agents/trends-and-charts.md` |
 | Step Sync (`useHealthConnect`), permissions, Step Ranges & Calorie Target linking | `docs/agents/steps-and-targets.md` |
-| Daily Ledger (Logbook) & dual-mode `CalendarModal` (`tracker` / `ledger`) | `docs/agents/daily-ledger-and-calendar.md` |
+| Daily Ledger (Logbook), Activity calendar, their day sheets & `CalendarModal` modes | `docs/agents/daily-ledger-and-calendar.md` |
 | Food Search/Favourites, data flow, Recents, logged entries, entry IDs, card flight | `docs/agents/food-search.md` |
 | Local SQLite (`sql.js`), `food-db` pipeline, `/api/foods`, OpenFoodFacts barcode | `docs/agents/food-catalogs.md` |
 | Recipes, `RecipeIngredientPickerModal`, Recipe tab, derivation rules | `docs/agents/recipes.md` |

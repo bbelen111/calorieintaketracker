@@ -1967,6 +1967,27 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     ).toBeInTheDocument();
   });
 
+  it('hides the status bar vignette behind an ActivityDayModal opened from the Steps hub', async () => {
+    CapacitorMock.isNativePlatform.mockReturnValue(true);
+    CapacitorMock.getPlatform.mockReturnValue('android');
+    const user = userEvent.setup();
+    const { container } = renderApp();
+    await hydrateStore();
+    await findTabBar();
+    const vignette = () => container.querySelector('.status-bar-vignette');
+
+    await tapTab(user, 'Activity');
+    await user.click(screen.getByRole('button', { name: 'Open Hub' }));
+    const dayDetails = await screen.findByRole('button', {
+      name: 'Day details',
+    });
+    expect(vignette()).toHaveAttribute('data-hidden', 'false');
+
+    await user.click(dayDetails);
+    expect(await screen.findByText('Activity log')).toBeInTheDocument();
+    expect(vignette()).toHaveAttribute('data-hidden', 'true');
+  });
+
   it('clears yesterday selection when opening Ledger Calendar after standalone DayLedgerModal', async () => {
     const user = userEvent.setup();
     const yesterday = getWindowDateKeys(TODAY, 2)[0];
@@ -2005,13 +2026,46 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     await waitFor(() => expect(screen.queryByText('Daily ledger')).toBeNull());
 
     await user.click(screen.getByRole('button', { name: /^Daily Ledger,/ }));
-    expect(await screen.findByText('Month Summary')).toBeInTheDocument();
+    expect(await screen.findByText('Month balance')).toBeInTheDocument();
 
     const previewBtn = screen.getByText('View full ledger').closest('button');
     expect(previewBtn).toHaveAttribute('aria-hidden', 'true');
   });
 
-  it('opens Rolling Energy Balance from the Daily Ledger calendar Stats button and closes it before the calendar on back', async () => {
+  it('links a day between the Ledger and Activity sheets without stacking them', async () => {
+    const user = userEvent.setup();
+    const [dayBefore, yesterday] = getWindowDateKeys(TODAY, 3);
+    renderApp();
+    await hydrateStore();
+    await findTabBar();
+    const day = (date: string, tdee: number) => ({
+      [date]: { date, tdee, intake: 2150, deficit: tdee - 2150 },
+    });
+    act(() => {
+      get().handleUserDataChange('dailySnapshots', {
+        ...day(dayBefore, 2400),
+        ...day(yesterday, 2500),
+      } as unknown as DailySnapshots);
+    });
+
+    await tapTab(user, 'Logbook');
+    await user.click(
+      await screen.findByRole('button', { name: /^Yesterday,/ })
+    );
+    await screen.findByText('Daily ledger');
+    await user.click(screen.getByRole('button', { name: /^Activity.*steps/ }));
+    expect(await screen.findByText('Activity log')).toBeInTheDocument();
+    expect(screen.getAllByRole('dialog')).toHaveLength(2);
+
+    // Back to the Ledger sheet underneath, now on the day Activity moved to.
+    await user.click(screen.getByRole('button', { name: 'Previous day' }));
+    await user.click(screen.getByRole('button', { name: /^Energy balance/ }));
+    await waitFor(() => expect(screen.queryByText('Activity log')).toBeNull());
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(screen.getByRole('dialog')).toHaveTextContent('2,400');
+  });
+
+  it('opens Rolling Energy Balance from the Daily Ledger calendar and closes it before the calendar on back', async () => {
     CapacitorMock.isNativePlatform.mockReturnValue(true);
     CapacitorMock.getPlatform.mockReturnValue('android');
     const user = userEvent.setup();
@@ -2023,11 +2077,11 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     await user.click(
       await screen.findByRole('button', { name: /^Daily Ledger/ })
     );
-    expect(await screen.findByText('Month Summary')).toBeInTheDocument();
+    expect(await screen.findByText('Month balance')).toBeInTheDocument();
 
     const calendarDialog = screen.getByRole('dialog');
     await user.click(
-      within(calendarDialog).getByRole('button', { name: 'Stats' })
+      within(calendarDialog).getByRole('button', { name: 'Rolling balance' })
     );
     expect(
       await screen.findByRole('heading', {
@@ -2054,7 +2108,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
         })
       ).toBeNull()
     );
-    expect(screen.getByText('Month Summary')).toBeInTheDocument();
+    expect(screen.getByText('Month balance')).toBeInTheDocument();
   });
 
   it('shows Undo banner after switching goal and restores both selectedGoal and goalChangedAt on Undo', async () => {

@@ -304,6 +304,16 @@ const resolveCardioItem = (
   };
 };
 
+/** In the order they happened; sessions without a start time come last. */
+const sortByStartTime = <Item extends { startTime: string | null }>(
+  items: Item[]
+): Item[] =>
+  items.sort((a, b) =>
+    a.startTime && b.startTime
+      ? a.startTime.localeCompare(b.startTime)
+      : Number(!a.startTime) - Number(!b.startTime)
+  );
+
 const buildActivityDayRecord = ({
   dateKey,
   steps,
@@ -367,25 +377,29 @@ const buildActivityDayRecord = ({
     ? resolveHeartRateZones(resolveHeartRateProfile(userData, dateKey))
     : null;
 
-  const resolvedTraining = rawTrainingSessions.map((session) =>
-    resolveTrainingItem(session, {
-      dateKey,
-      userData,
-      trainingTypes,
-      epocEnabled,
-      hrTrackingEnabled,
-      heartRateZoneModel,
-    })
+  const resolvedTraining = sortByStartTime(
+    rawTrainingSessions.map((session) =>
+      resolveTrainingItem(session, {
+        dateKey,
+        userData,
+        trainingTypes,
+        epocEnabled,
+        hrTrackingEnabled,
+        heartRateZoneModel,
+      })
+    )
   );
-  const resolvedCardio = rawCardioSessions.map((session) =>
-    resolveCardioItem(session, {
-      dateKey,
-      userData,
-      cardioTypes,
-      epocEnabled,
-      hrTrackingEnabled,
-      heartRateZoneModel,
-    })
+  const resolvedCardio = sortByStartTime(
+    rawCardioSessions.map((session) =>
+      resolveCardioItem(session, {
+        dateKey,
+        userData,
+        cardioTypes,
+        epocEnabled,
+        hrTrackingEnabled,
+        heartRateZoneModel,
+      })
+    )
   );
 
   const trainingCount = resolvedTraining.length;
@@ -601,6 +615,10 @@ export const buildActivityDayDetail = (
 
 /**
  * Aggregate activity metrics for a calendar month (up to `todayDateKey`).
+ *
+ * Today is still in progress, so everything counted per day (steps, step
+ * goals, burn, active days and their averages) leaves it out until it is over.
+ * A logged session is already final, so today's count straight away.
  */
 export const summarizeActivityMonth = ({
   dayIndex = new Map(),
@@ -616,7 +634,8 @@ export const summarizeActivityMonth = ({
       ? Math.round(Number(stepGoal))
       : null;
 
-  let elapsedDays = 0;
+  let finishedDays = 0;
+  let recordedDays = 0;
   let activeDays = 0;
   let workoutDays = 0;
   let workoutSessions = 0;
@@ -641,16 +660,17 @@ export const summarizeActivityMonth = ({
     if (!dateKey || dateKey > normalizedToday) {
       continue;
     }
-    elapsedDays += 1;
+    const isFinished = dateKey < normalizedToday;
+    if (isFinished) {
+      finishedDays += 1;
+    }
 
     const record = dayIndex?.get(dateKey);
     if (!record || !record.hasAnyActivity) {
       continue;
     }
 
-    activeDays += 1;
-    totalActiveBurn += record.totalActiveBurn;
-    totalEpoc += record.totalEpoc;
+    recordedDays += 1;
 
     if (record.hasTraining) {
       workoutDays += 1;
@@ -665,6 +685,14 @@ export const summarizeActivityMonth = ({
       cardioMinutes += record.cardioMinutes;
       cardioCalories += record.cardioCalories;
     }
+
+    if (!isFinished) {
+      continue;
+    }
+
+    activeDays += 1;
+    totalActiveBurn += record.totalActiveBurn;
+    totalEpoc += record.totalEpoc;
 
     if (record.hasSteps) {
       stepLoggedDays += 1;
@@ -686,7 +714,11 @@ export const summarizeActivityMonth = ({
 
   return {
     daysInMonth,
-    elapsedDays,
+    /** Days of the month that are over. */
+    finishedDays,
+    /** Days with any activity, today included: the rows in the month's list. */
+    recordedDays,
+    /** Finished days with any activity. */
     activeDays,
     workoutDays,
     workoutSessions,

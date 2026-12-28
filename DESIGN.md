@@ -359,9 +359,26 @@ The shared day/month reading surface for the Weight, Body Fat, Step and Rolling 
 
 The Tracker header card is cut by a 10px-deep concave notch that slides under the selected day of the week strip (340ms exponential ease-out; decorative, never the only selected cue). The month pill opens a portal-rendered 6-week calendar with the same `HeroProgressOutline` intake rims used by the full Calendar — a 2px blue progress stroke replaces the cell border on tracked days, ghost/future cells keep a plain hairline, and selected/focused cells keep their ring without doubling the outline. The popover's month/year header is the shared `CalendarMonthHeader` (animated title, swipe-to-dismiss pickers) and its footer jumps to the full Calendar or Calorie Stats. On editable days, the `Active target` row opens `TrackerCalorieTargetDropdown` using the same portal-rendered, GPU-composited popover grammar (`opacity`/`y`/`scale`, `modalStackManager` dismissal, utility footer linking to **Ranges** and **Options**).
 
-### Calendar Cell Rims
+### Food Calendar Cell Rims
 
-Calendar day cells carry **progress, not verdicts**: intake fill is a 2px `HeroProgressOutline` (blue accent family) drawn inside a `border-0` cell with a concentric radius, sized from the saved target for finished days and the live target for today. Under / on-target / over is communicated only in the day-preview card, so the calendar never collides with the Daily Ledger's balance-kind palette. Future dates are disabled and dimmed.
+Day cells in the food calendar (the Tracker's full Calendar and its quick date popover) carry **progress, not verdicts**: intake fill is a 2px `HeroProgressOutline` (blue accent family) drawn inside a `border-0` cell with a concentric radius, sized from the saved target for finished days and the live target for today. Under / on-target / over is communicated only in the day-preview card, so the calendar never collides with the Daily Ledger's balance-kind palette. Future dates are disabled and dimmed.
+
+### Ledger & Activity Calendars (shared layout)
+
+The Daily Ledger and Activity calendars are one design with two contents. The look lives in shared pieces (`CalendarDayCell`, `CalendarDayPanel`, `CalendarMonthPanel`, `CalendarListRow`, `CalendarPanelParts`); **change it there, never in one calendar**. The food and measurement calendars keep their own cells and panels.
+
+- **Cells are quiet.** The only figure is the date, plus the short month name on days outside the month. Everything else is colour, explained by the legend and spoken in the cell's label. Today is a blue date; the selected day is a blue tint and ring.
+- **Ledger colour is the balance, never the verdict:** red for a deficit, green for a surplus. Being on target is a separate green corner dot. A finished day without food is dashed.
+- **Activity colour is progress:** a 2px step rim, blue below the goal and green once it is met, with a corner dot for a workout (blue), cardio (red) or both (split).
+- **The panel below** shows the month until a day is tapped. The day reads as one bold figure with a short note, one bar and three small tiles; the month as two large tiles over two small ones. Tiles have no icons, so three fit across 360px. The panel keeps one height for every day and month.
+- **Bars fill to the goal:** 100% is the goal at the right end, with no marker inside the bar.
+- **Several sessions** of a kind show as a count with their total time. Only the Activity day sheet lists them one by one.
+- **Today is unfinished.** It shows `—` for its balance and stays out of every daily total and average until it is over. Logged sessions are final, so they count at once.
+- **Pills** here are the compact `CalendarPill`: `rounded-md border px-2 py-0.5 text-[10px]` with a `/10` tint. Only the goal pill is solid.
+
+### Day Sheets (shared frame)
+
+A day opened from either calendar uses one frame, `DaySheet`: the date between two arrows (or a swipe), pills, a hero card with the day's burn and what it is made of, a link to the same day in the other sheet, the sheet's own cards, and Close. **Each fact lives in one sheet:** steps and sessions belong to Activity; food, target and balance belong to the Ledger. The other sheet gives them one linked row, not a second copy.
 
 ### One-Time Card Hints
 
@@ -392,7 +409,8 @@ Home's activity burn bar is the system's one multi-colour data mark: a `h-2` ful
 - **Don't** add gradient text, decorative radial glows, coloured `border-left`/`border-right` accents, or a shadow that appears on hover.
 - **Don't** use `font-black` twice on one screen, or promote a card heading to display size — emphasis is one step, not two.
 - **Don't** put `backdrop-blur` on a resting card, or introduce another full-strength glass surface without a reason the user would notice.
-- **Don't** wrap a card's secondary readings in another row of `surface-highlight` tiles — use the divided `CardStatSplit`; and don't put the calendar's on-target verdict back onto the day cells.
+- **Don't** wrap a card's secondary readings in another row of `surface-highlight` tiles — use the divided `CardStatSplit` (the tiles in the calendar panels are the exception).
+- **Don't** put an on-target verdict on the food calendar's cells, colour a Ledger cell by its verdict, or restyle the Ledger or Activity calendar on its own.
 - **Don't** nest a third level of panels; split the card instead.
 - **Don't** hand-roll a wheel, a switch, a segmented control or a modal stack — the wheel picker, `BinarySwitch`, `SegmentedButton` and `ModalShell` are the primitives, and a second version of any of them is a drift bug.
 - **Don't** zero-fill missing data, invent an interpolation at a chart edge, or present a derived estimate as a measurement. `—` is the correct answer; it is also the one the product's honesty rests on.
