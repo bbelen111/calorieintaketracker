@@ -7,6 +7,7 @@ import { QuickCardioModal } from './QuickCardioModal.tsx';
 import { QuickTrainingModal } from './QuickTrainingModal.tsx';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 import { cardioTypes } from '../../../../constants/cardio/cardioTypes.ts';
+import { getTodayDateKey } from '../../../../utils/data/dateKeys.ts';
 import type { UserEvent } from '@testing-library/user-event';
 import type { SessionDraft } from '../../../../types/sessions.ts';
 import type { UnitPreferences } from '../../../../types/userData.ts';
@@ -256,5 +257,31 @@ describe('training effort', () => {
       title: 'Leg day',
       notes: 'New shoes',
     });
+  });
+});
+
+describe('past session dates', () => {
+  it.each([
+    ['QuickCardioModal', QuickCardioModal],
+    ['QuickTrainingModal', QuickTrainingModal],
+  ] as const)(
+    '%s shows the date in a pill with a calendar icon like Calorie Breakdown',
+    (_, Form) => {
+      renderForm(Form, { ...RUN, date: '2020-01-15' });
+
+      const chip = screen.getByText(/2020/);
+      expect(chip).toHaveClass(
+        'rounded-full',
+        'text-accent-blue',
+        'bg-accent-blue/10'
+      );
+      expect(chip.querySelector('svg')).not.toBeNull();
+    }
+  );
+
+  it('hides the date chip for today', () => {
+    const today = getTodayDateKey();
+    renderForm(QuickCardioModal, { ...RUN, date: today });
+    expect(screen.queryByText(new RegExp(today.slice(0, 4)))).toBeNull();
   });
 });

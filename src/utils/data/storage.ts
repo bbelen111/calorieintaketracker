@@ -54,6 +54,10 @@ import {
   normalizeActivityHeroOrder,
 } from '../../constants/activity/activityHeroes.ts';
 import {
+  DEFAULT_HOME_SECTION_ORDER,
+  normalizeHomeSectionOrder,
+} from '../../constants/appearance/homeSections.ts';
+import {
   deleteHistoryDocumentsFromDexie,
   loadAllHistoryDocuments,
   saveHistoryToDexie,
@@ -1714,6 +1718,7 @@ export const getDefaultEnergyMapData = (): UserData => ({
   heroTileRightMetric: DEFAULT_HERO_TILE_RIGHT_METRIC, // Home right tile (Body Fat by default; steps in for it while tracking is off)
   screenOrder: [...DEFAULT_SCREEN_ORDER], // Main screens, in tab-bar order
   activityHeroOrder: [...DEFAULT_ACTIVITY_HERO_ORDER], // Activity screen hero card order
+  homeSectionOrder: [...DEFAULT_HOME_SECTION_ORDER], // Home screen lower card order
   screenLoopEnabled: true, // Swiping past the first / last screen wraps around
   homePhasePromptEnabled: true, // "Start a phase" footer on the Home goal card
   dismissedGoalNudge: null, // hidden goal-state nudge kind ('staleWeighIn' | 'longCut' | 'gainingFast')
@@ -2054,6 +2059,9 @@ function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
     screenOrder: normalizeScreenOrder(normalizedInput.screenOrder),
     activityHeroOrder: normalizeActivityHeroOrder(
       normalizedInput.activityHeroOrder
+    ),
+    homeSectionOrder: normalizeHomeSectionOrder(
+      normalizedInput.homeSectionOrder
     ),
     screenLoopEnabled: normalizedInput.screenLoopEnabled !== false,
     homePhasePromptEnabled: normalizedInput.homePhasePromptEnabled !== false,

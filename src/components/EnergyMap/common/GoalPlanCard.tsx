@@ -103,6 +103,7 @@ interface GoalProgressCardProps {
   onOpenDayLedger?: (() => void) | null;
   dismissedGoalNudge?: GoalPlanNudgeKind | null;
   onDismissGoalNudge?: (kind: GoalPlanNudgeKind | null) => void;
+  standalone?: boolean;
 }
 
 interface PhaseProgressCardProps {
@@ -111,9 +112,10 @@ interface PhaseProgressCardProps {
   goalType: string;
   units: UnitFormatter;
   onOpenActivePhase?: () => void;
+  standalone?: boolean;
 }
 
-interface GoalPlanCardProps extends Pick<
+export interface GoalPlanCardProps extends Pick<
   GoalProgressCardProps,
   | 'selectedGoal'
   | 'onStartPhase'
@@ -541,6 +543,7 @@ const GoalProgressCard = ({
   onOpenDayLedger,
   dismissedGoalNudge,
   onDismissGoalNudge,
+  standalone = false,
 }: GoalProgressCardProps) => {
   const { trend, projection } = model;
   const hasLoggedDays = ledger.loggedDays > 0;
@@ -715,7 +718,12 @@ const GoalProgressCard = ({
   );
 
   return (
-    <div data-testid="goal-plan-band" className="pt-5 tracker-graph-switch">
+    <div
+      data-testid="goal-plan-band"
+      className={
+        standalone ? 'tracker-graph-switch' : 'pt-5 tracker-graph-switch'
+      }
+    >
       <div
         data-testid="goal-plan-progress-card"
         data-state="goal"
@@ -907,6 +915,7 @@ const PhaseProgressCard = ({
   goalType,
   units,
   onOpenActivePhase,
+  standalone = false,
 }: PhaseProgressCardProps) => {
   const { progress } = model;
   const { startKg, currentKg, changeKg, targetKg } = model.weight;
@@ -1147,7 +1156,11 @@ const PhaseProgressCard = ({
   );
 
   return (
-    <div className="pt-5 tracker-graph-switch">
+    <div
+      className={
+        standalone ? 'tracker-graph-switch' : 'pt-5 tracker-graph-switch'
+      }
+    >
       {isInteractive ? (
         <button
           type="button"
@@ -1172,21 +1185,26 @@ const PhaseProgressCard = ({
   );
 };
 
-/**
- * Split Home Hero & Progress cards.
- * Card 1 stays strictly "Today" (colored goal cap, configurable hero action
- * tiles, and Today's Activity Burn). Card 2 renders the multi-week horizon
- * directly below: either a tappable Active Phase card with segmented progress
- * blocks (P2) or an always-present Goal Progress card (G2 + G3).
- *
- * Numbers come from `buildGoalPlanCardModel` + `buildDayLedgerCardSummary`;
- * missing data is left out, never a zero.
- */
-export const GoalPlanCard = ({
+export interface UseGoalPlanCardStateParams {
+  selectedGoal: string;
+  goalConfig?: GoalConfig | null;
+  goalDurationDays?: number;
+  activePhase?: PhaseView | null;
+  balanceTarget?: DeficitKcal | null;
+  calorieTarget?: GoalTileInput['calorieTarget'];
+  todayCalorieTarget?: number | null;
+  todayTdee?: number | null;
+  weightEntries?: WeightEntry[];
+  dailySnapshots?: DailySnapshots | null;
+  onTargetTolerance?: number;
+  dismissedGoalNudge?: GoalPlanNudgeKind | null;
+  onDismissGoalNudge?: (kind: GoalPlanNudgeKind | null) => void;
+}
+
+export const useGoalPlanCardState = ({
   selectedGoal,
   goalConfig,
   goalDurationDays,
-  isGoalLocked,
   activePhase,
   balanceTarget,
   calorieTarget = null,
@@ -1195,24 +1213,9 @@ export const GoalPlanCard = ({
   weightEntries,
   dailySnapshots,
   onTargetTolerance,
-  onGoalClick,
-  onOpenBreakdown,
-  onOpenGoalInfo,
-  onOpenActivePhase,
-  onStartPhase,
-  onOpenWeightTracker = null,
-  onOpenDayLedger = null,
-  onDismissPhasePrompt,
-  showPhasePrompt = true,
   dismissedGoalNudge = null,
   onDismissGoalNudge,
-  heroStyle = DEFAULT_HOME_HERO_STYLE_KEY,
-  heroTopTile = null,
-  heroActionPill = null,
-  straddlingTiles = null,
-  activityBurnSection = null,
-}: GoalPlanCardProps) => {
-  const topTile = heroTopTile ?? heroActionPill;
+}: UseGoalPlanCardStateParams) => {
   const units = useUnits();
   const todayKey = getTodayDateKey();
 
@@ -1313,10 +1316,59 @@ export const GoalPlanCard = ({
     }
   }, [dismissedGoalNudge, activeNudgeKind, onDismissGoalNudge]);
 
+  return {
+    units,
+    model,
+    isGoalState,
+    ledger,
+    description,
+    calorieSummary,
+  };
+};
+
+type GoalPlanDerivedState = ReturnType<typeof useGoalPlanCardState>;
+
+export interface GoalTodayCardProps {
+  goalConfig?: GoalConfig | null;
+  model: GoalPlanDerivedState['model'];
+  isGoalState: boolean;
+  description?: string;
+  calorieSummary: GoalPlanDerivedState['calorieSummary'];
+  isGoalLocked?: boolean;
+  onGoalClick?: () => void;
+  onOpenBreakdown?: GoalCapReadoutProps['onClick'];
+  onOpenGoalInfo?: () => void;
+  onOpenActivePhase?: () => void;
+  heroStyle?: string;
+  heroTopTile?: ReactNode;
+  heroActionPill?: ReactNode;
+  straddlingTiles?: ReactNode;
+  activityBurnSection?: ReactNode;
+}
+
+/** Card 1: Strictly "Today" — colored goal cap, configurable tiles, and Activity Burn. */
+export const GoalTodayCard = ({
+  goalConfig,
+  model,
+  isGoalState,
+  description,
+  calorieSummary,
+  isGoalLocked,
+  onGoalClick,
+  onOpenBreakdown,
+  onOpenGoalInfo,
+  onOpenActivePhase,
+  heroStyle = DEFAULT_HOME_HERO_STYLE_KEY,
+  heroTopTile = null,
+  heroActionPill = null,
+  straddlingTiles = null,
+  activityBurnSection = null,
+}: GoalTodayCardProps) => {
   if (!goalConfig) {
     return null;
   }
 
+  const topTile = heroTopTile ?? heroActionPill;
   const resolvedHeroStyle = normalizeHomeHeroStyleKey(heroStyle);
   const isSurfaceNative = isSurfaceNativeHomeHeroStyle(resolvedHeroStyle);
   const { colorVar, inkVar } = resolveGoalCapTokenVars(goalConfig.color);
@@ -1337,42 +1389,41 @@ export const GoalPlanCard = ({
     : 'border-t border-border/50 px-5 pt-3 pb-4 md:px-6 md:pt-3.5 md:pb-5';
 
   return (
-    <div>
-      {/* Card 1: Strictly "Today" — colored goal cap, configurable tiles, and Activity Burn */}
-      <div
-        data-testid="goal-plan-card"
-        data-state={model.state}
-        data-hero-style={resolvedHeroStyle}
-        className="bg-surface rounded-2xl border border-border shadow-lg overflow-hidden"
-      >
-        {/* Upper Goal Cap + Straddling Configurable Tiles */}
-        <div className="relative" style={capVars}>
-          <GoalCapBackdrop heroStyle={resolvedHeroStyle} />
+    <div
+      data-testid="goal-plan-card"
+      data-state={model.state}
+      data-hero-style={resolvedHeroStyle}
+      className="bg-surface rounded-2xl border border-border shadow-lg overflow-hidden"
+    >
+      {/* Upper Goal Cap + Straddling Configurable Tiles */}
+      <div className="relative" style={capVars}>
+        <GoalCapBackdrop heroStyle={resolvedHeroStyle} />
 
-          <div
-            className={`relative z-10 px-5 pt-5 md:px-6 md:pt-6 ${
-              straddlingTiles ? 'pb-3' : 'pb-4'
-            }`}
-            style={capInkStyle}
-          >
-            {/* Single-line de-cluttered header: goal type only (phase name lives in Card 2) */}
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-1.5">
-                {GoalIcon && (
-                  <GoalIcon
-                    size={19}
-                    className={`shrink-0 ${
-                      isSurfaceNative
-                        ? goalConfig.color.replace('bg-', 'text-')
-                        : ''
-                    }`}
-                    aria-hidden="true"
-                  />
-                )}
-                <span className="truncate text-lg font-bold tracking-tight">
-                  {goalConfig.label}
-                </span>
-                {isGoalState && model.dayInGoal != null && (
+        <div
+          className={`relative z-10 px-5 pt-5 md:px-6 md:pt-6 ${
+            straddlingTiles ? 'pb-3' : 'pb-4'
+          }`}
+          style={capInkStyle}
+        >
+          {/* Single-line de-cluttered header: goal type only (phase name lives in Card 2) */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1.5">
+              {GoalIcon && (
+                <GoalIcon
+                  size={19}
+                  className={`shrink-0 ${
+                    isSurfaceNative
+                      ? goalConfig.color.replace('bg-', 'text-')
+                      : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              )}
+              <span className="truncate text-lg font-bold tracking-tight">
+                {goalConfig.label}
+              </span>
+              {model.state === GOAL_PLAN_STATE.GOAL &&
+                model.dayInGoal != null && (
                   <>
                     <span aria-hidden="true" className="opacity-70">
                       ·
@@ -1385,129 +1436,270 @@ export const GoalPlanCard = ({
                     </span>
                   </>
                 )}
-              </div>
-
-              <div className="flex shrink-0 items-center gap-1.5">
-                {!isGoalState ? (
-                  <button
-                    type="button"
-                    onClick={onOpenActivePhase}
-                    data-testid="goal-plan-lock-badge"
-                    aria-label="Set by your phase. Open phase"
-                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-semibold transition-colors pressable-inline focus-ring ${capActionClass}`}
-                  >
-                    <Lock size={14} aria-hidden="true" />
-                    <span>Open phase</span>
-                    <ChevronRight size={15} aria-hidden="true" />
-                  </button>
-                ) : isGoalLocked ? (
-                  <button
-                    type="button"
-                    disabled
-                    data-testid="goal-plan-lock-badge"
-                    aria-label="Set by your phase"
-                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-semibold cursor-default opacity-75 ${capActionClass}`}
-                  >
-                    <Lock size={14} aria-hidden="true" />
-                    <span>Phase</span>
-                  </button>
-                ) : (
-                  typeof onGoalClick === 'function' && (
-                    <button
-                      type="button"
-                      onClick={onGoalClick}
-                      aria-label="Change goal"
-                      className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-semibold transition-colors pressable-inline focus-ring ${capActionClass}`}
-                    >
-                      <span>Change goal</span>
-                      <ChevronRight size={15} aria-hidden="true" />
-                    </button>
-                  )
-                )}
-                {typeof onOpenGoalInfo === 'function' && (
-                  <button
-                    type="button"
-                    onClick={onOpenGoalInfo}
-                    aria-label="About goals"
-                    className={`-m-1.5 p-2 rounded-full transition-opacity pressable-inline focus-ring ${
-                      isSurfaceNative
-                        ? 'text-muted md:hover:text-foreground'
-                        : 'text-current opacity-75 md:hover:opacity-100'
-                    }`}
-                  >
-                    <Info size={20} />
-                  </button>
-                )}
-              </div>
             </div>
 
-            {/* Target Calories + Configurable Top HeroActionTile */}
-            <div
-              data-testid="goal-plan-top-row"
-              className={
-                topTile
-                  ? 'mt-2.5 grid grid-cols-2 items-center gap-3'
-                  : 'mt-2.5 flex items-center justify-between gap-3'
-              }
-            >
-              <GoalCapReadout
-                goalConfig={goalConfig}
-                description={description}
-                calorieSummary={calorieSummary}
-                onClick={onOpenBreakdown}
-                isSurfaceNative={isSurfaceNative}
-              />
-              {topTile}
+            <div className="flex shrink-0 items-center gap-1.5">
+              {!isGoalState ? (
+                <button
+                  type="button"
+                  onClick={onOpenActivePhase}
+                  data-testid="goal-plan-lock-badge"
+                  aria-label="Set by your phase. Open phase"
+                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-semibold transition-colors pressable-inline focus-ring ${capActionClass}`}
+                >
+                  <Lock size={14} aria-hidden="true" />
+                  <span>Open phase</span>
+                  <ChevronRight size={15} aria-hidden="true" />
+                </button>
+              ) : isGoalLocked ? (
+                <button
+                  type="button"
+                  disabled
+                  data-testid="goal-plan-lock-badge"
+                  aria-label="Set by your phase"
+                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-semibold cursor-default opacity-75 ${capActionClass}`}
+                >
+                  <Lock size={14} aria-hidden="true" />
+                  <span>Phase</span>
+                </button>
+              ) : (
+                typeof onGoalClick === 'function' && (
+                  <button
+                    type="button"
+                    onClick={onGoalClick}
+                    aria-label="Change goal"
+                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-semibold transition-colors pressable-inline focus-ring ${capActionClass}`}
+                  >
+                    <span>Change goal</span>
+                    <ChevronRight size={15} aria-hidden="true" />
+                  </button>
+                )
+              )}
+              {typeof onOpenGoalInfo === 'function' && (
+                <button
+                  type="button"
+                  onClick={onOpenGoalInfo}
+                  aria-label="About goals"
+                  className={`-m-1.5 p-2 rounded-full transition-opacity pressable-inline focus-ring ${
+                    isSurfaceNative
+                      ? 'text-muted md:hover:text-foreground'
+                      : 'text-current opacity-75 md:hover:opacity-100'
+                  }`}
+                >
+                  <Info size={20} />
+                </button>
+              )}
             </div>
           </div>
 
-          {/* Opaque straddling HeroActionTiles */}
-          {straddlingTiles && (
-            <div
-              className={`relative z-10 px-5 md:px-6 ${
-                activityBurnSection ? 'pb-3' : 'pb-1'
-              }`}
-            >
-              {straddlingTiles}
-            </div>
-          )}
+          {/* Target Calories + Configurable Top HeroActionTile */}
+          <div
+            data-testid="goal-plan-top-row"
+            className={
+              topTile
+                ? 'mt-2.5 grid grid-cols-2 items-center gap-3'
+                : 'mt-2.5 flex items-center justify-between gap-3'
+            }
+          >
+            <GoalCapReadout
+              goalConfig={goalConfig}
+              description={description}
+              calorieSummary={calorieSummary}
+              onClick={onOpenBreakdown}
+              isSurfaceNative={isSurfaceNative}
+            />
+            {topTile}
+          </div>
         </div>
 
-        {/* Today's Activity Burn sits directly under the Today tiles */}
-        {activityBurnSection && (
-          <div data-testid="goal-plan-burn-band" className={burnBandClass}>
-            {activityBurnSection}
+        {/* Opaque straddling HeroActionTiles */}
+        {straddlingTiles && (
+          <div
+            className={`relative z-10 px-5 md:px-6 ${
+              activityBurnSection ? 'pb-3' : 'pb-1'
+            }`}
+          >
+            {straddlingTiles}
           </div>
         )}
       </div>
 
-      {/* Card 2: Multi-week horizon — standalone Active Phase or Goal Progress card */}
-      {isGoalState ? (
-        <GoalProgressCard
-          key={model.state}
-          selectedGoal={selectedGoal}
-          goalConfig={goalConfig}
-          model={model}
-          ledger={ledger}
-          units={units}
-          showPhasePrompt={showPhasePrompt}
-          onStartPhase={onStartPhase}
-          onDismissPhasePrompt={onDismissPhasePrompt}
-          onOpenWeightTracker={onOpenWeightTracker}
-          onOpenDayLedger={onOpenDayLedger}
-          dismissedGoalNudge={dismissedGoalNudge}
-          onDismissGoalNudge={onDismissGoalNudge}
-        />
-      ) : (
-        <PhaseProgressCard
-          key={model.state}
-          model={model}
-          ledger={ledger}
-          goalType={activePhase?.goalType ?? ''}
-          units={units}
-          onOpenActivePhase={onOpenActivePhase}
-        />
+      {/* Today's Activity Burn sits directly under the Today tiles */}
+      {activityBurnSection && (
+        <div data-testid="goal-plan-burn-band" className={burnBandClass}>
+          {activityBurnSection}
+        </div>
       )}
+    </div>
+  );
+};
+
+export interface GoalPlanProgressSectionProps {
+  selectedGoal: string;
+  goalConfig?: GoalConfig | null;
+  activePhase?: PhaseView | null;
+  model: GoalPlanDerivedState['model'];
+  ledger: GoalPlanDerivedState['ledger'];
+  units: GoalPlanDerivedState['units'];
+  showPhasePrompt?: boolean;
+  onStartPhase?: () => void;
+  onDismissPhasePrompt?: () => void;
+  onOpenWeightTracker?: (() => void) | null;
+  onOpenDayLedger?: (() => void) | null;
+  onOpenActivePhase?: () => void;
+  dismissedGoalNudge?: GoalPlanNudgeKind | null;
+  onDismissGoalNudge?: (kind: GoalPlanNudgeKind | null) => void;
+  standalone?: boolean;
+}
+
+/** Card 2: Multi-week horizon — standalone Active Phase or Goal Progress card. */
+export const GoalPlanProgressSection = ({
+  selectedGoal,
+  goalConfig,
+  activePhase,
+  model,
+  ledger,
+  units,
+  showPhasePrompt = true,
+  onStartPhase,
+  onDismissPhasePrompt,
+  onOpenWeightTracker = null,
+  onOpenDayLedger = null,
+  onOpenActivePhase,
+  dismissedGoalNudge = null,
+  onDismissGoalNudge,
+  standalone = false,
+}: GoalPlanProgressSectionProps) => {
+  if (!goalConfig) {
+    return null;
+  }
+
+  return model.state === GOAL_PLAN_STATE.GOAL ? (
+    <GoalProgressCard
+      key={model.state}
+      selectedGoal={selectedGoal}
+      goalConfig={goalConfig}
+      model={model}
+      ledger={ledger}
+      units={units}
+      showPhasePrompt={showPhasePrompt}
+      onStartPhase={onStartPhase}
+      onDismissPhasePrompt={onDismissPhasePrompt}
+      onOpenWeightTracker={onOpenWeightTracker}
+      onOpenDayLedger={onOpenDayLedger}
+      dismissedGoalNudge={dismissedGoalNudge}
+      onDismissGoalNudge={onDismissGoalNudge}
+      standalone={standalone}
+    />
+  ) : (
+    <PhaseProgressCard
+      key={model.state}
+      model={model}
+      ledger={ledger}
+      goalType={activePhase?.goalType ?? ''}
+      units={units}
+      onOpenActivePhase={onOpenActivePhase}
+      standalone={standalone}
+    />
+  );
+};
+
+/**
+ * Split Home Hero & Progress cards.
+ * Card 1 stays strictly "Today" (colored goal cap, configurable hero action
+ * tiles, and Today's Activity Burn). Card 2 renders the multi-week horizon
+ * directly below: either a tappable Active Phase card with segmented progress
+ * blocks (P2) or an always-present Goal Progress card (G2 + G3).
+ *
+ * Numbers come from `buildGoalPlanCardModel` + `buildDayLedgerCardSummary`;
+ * missing data is left out, never a zero.
+ */
+export const GoalPlanCard = ({
+  selectedGoal,
+  goalConfig,
+  goalDurationDays,
+  isGoalLocked,
+  activePhase,
+  balanceTarget,
+  calorieTarget = null,
+  todayCalorieTarget = null,
+  todayTdee = null,
+  weightEntries,
+  dailySnapshots,
+  onTargetTolerance,
+  onGoalClick,
+  onOpenBreakdown,
+  onOpenGoalInfo,
+  onOpenActivePhase,
+  onStartPhase,
+  onOpenWeightTracker = null,
+  onOpenDayLedger = null,
+  onDismissPhasePrompt,
+  showPhasePrompt = true,
+  dismissedGoalNudge = null,
+  onDismissGoalNudge,
+  heroStyle = DEFAULT_HOME_HERO_STYLE_KEY,
+  heroTopTile = null,
+  heroActionPill = null,
+  straddlingTiles = null,
+  activityBurnSection = null,
+}: GoalPlanCardProps) => {
+  const { units, model, isGoalState, ledger, description, calorieSummary } =
+    useGoalPlanCardState({
+      selectedGoal,
+      goalConfig,
+      goalDurationDays,
+      activePhase,
+      balanceTarget,
+      calorieTarget,
+      todayCalorieTarget,
+      todayTdee,
+      weightEntries,
+      dailySnapshots,
+      onTargetTolerance,
+      dismissedGoalNudge,
+      onDismissGoalNudge,
+    });
+
+  if (!goalConfig) {
+    return null;
+  }
+
+  return (
+    <div>
+      <GoalTodayCard
+        goalConfig={goalConfig}
+        model={model}
+        isGoalState={isGoalState}
+        description={description}
+        calorieSummary={calorieSummary}
+        isGoalLocked={isGoalLocked}
+        onGoalClick={onGoalClick}
+        onOpenBreakdown={onOpenBreakdown}
+        onOpenGoalInfo={onOpenGoalInfo}
+        onOpenActivePhase={onOpenActivePhase}
+        heroStyle={heroStyle}
+        heroTopTile={heroTopTile}
+        heroActionPill={heroActionPill}
+        straddlingTiles={straddlingTiles}
+        activityBurnSection={activityBurnSection}
+      />
+      <GoalPlanProgressSection
+        selectedGoal={selectedGoal}
+        goalConfig={goalConfig}
+        activePhase={activePhase}
+        model={model}
+        ledger={ledger}
+        units={units}
+        showPhasePrompt={showPhasePrompt}
+        onStartPhase={onStartPhase}
+        onDismissPhasePrompt={onDismissPhasePrompt}
+        onOpenWeightTracker={onOpenWeightTracker}
+        onOpenDayLedger={onOpenDayLedger}
+        onOpenActivePhase={onOpenActivePhase}
+        dismissedGoalNudge={dismissedGoalNudge}
+        onDismissGoalNudge={onDismissGoalNudge}
+      />
     </div>
   );
 };

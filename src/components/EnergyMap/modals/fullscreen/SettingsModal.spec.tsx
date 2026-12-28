@@ -849,6 +849,82 @@ describe('SettingsModal segmented navigation', () => {
     ).toHaveAttribute('aria-checked', 'false');
   });
 
+  it('reorders Home screen cards via keyboard and resets to default order from Home & Tips', async () => {
+    const user = userEvent.setup();
+    const onFieldChange = vi.fn();
+    const { unmount } = render(
+      <SettingsHarness onFieldChange={onFieldChange} />
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Open Home & Tips' }));
+
+    const list = screen.getByRole('list', { name: 'Home screen order' });
+    const rows = within(list).getAllByRole('listitem');
+    expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringContaining('Goal Progress'),
+      expect.stringContaining('Quick Start'),
+      expect.stringContaining('Calorie Map'),
+    ]);
+
+    const resetButton = screen.getByRole('button', {
+      name: 'Reset home screen order',
+    });
+    expect(resetButton).toBeDisabled();
+
+    const calorieMapHandle = screen.getByRole('button', {
+      name: 'Move Calorie Map, slot 3 of 3. Drag, or use the up and down arrow keys.',
+    });
+    calorieMapHandle.focus();
+    await user.keyboard('{ArrowUp}');
+
+    expect(onFieldChange).toHaveBeenCalledWith('homeSectionOrder', [
+      'progress',
+      'calorieMap',
+      'quickStart',
+    ]);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Calorie Map moved to slot 2 of 3.'
+    );
+    unmount();
+
+    const onResetFieldChange = vi.fn();
+    render(
+      <SettingsHarness
+        onFieldChange={onResetFieldChange}
+        userData={createUserData({
+          homeSectionOrder: ['calorieMap', 'quickStart', 'progress'],
+        })}
+      />
+    );
+    await user.click(screen.getByRole('button', { name: 'Open Home & Tips' }));
+
+    const customList = screen.getByRole('list', { name: 'Home screen order' });
+    expect(
+      within(customList)
+        .getAllByRole('listitem')
+        .map((row) => row.textContent)
+    ).toEqual([
+      expect.stringContaining('Calorie Map'),
+      expect.stringContaining('Quick Start'),
+      expect.stringContaining('Goal Progress'),
+    ]);
+
+    const enabledReset = screen.getByRole('button', {
+      name: 'Reset home screen order',
+    });
+    expect(enabledReset).toBeEnabled();
+    await user.click(enabledReset);
+
+    expect(onResetFieldChange).toHaveBeenCalledWith('homeSectionOrder', [
+      'progress',
+      'quickStart',
+      'calorieMap',
+    ]);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Default Home order restored.'
+    );
+  });
+
   it('exposes food search, macro and cached-food controls on Food & Macros', async () => {
     const user = userEvent.setup();
     const onFieldChange = vi.fn();

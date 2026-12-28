@@ -51,6 +51,7 @@ export interface CalorieTargetSelection {
 }
 
 export type ActivityHeroKey = 'steps' | 'workout' | 'cardio';
+export type HomeSectionKey = 'progress' | 'quickStart' | 'calorieMap';
 export type SmoothingMethod = 'ema' | 'sma';
 export type NotificationSettings = ReturnType<
   typeof createDefaultNotificationSettings
@@ -99,6 +100,7 @@ export interface UserData extends HistoryData {
   heroTileRightMetric: string;
   screenOrder: string[];
   activityHeroOrder: ActivityHeroKey[];
+  homeSectionOrder: HomeSectionKey[];
   screenLoopEnabled: boolean;
   homePhasePromptEnabled: boolean;
   dismissedGoalNudge: string | null;

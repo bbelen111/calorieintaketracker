@@ -972,3 +972,49 @@ test('customTdeeModifier fields default, clamp, persist in profile, and normaliz
     );
   });
 });
+
+test('loadEnergyMapData defaults and normalizes homeSectionOrder', async () => {
+  await withWindowStorage(async () => {
+    await clearDexieHistory();
+
+    assert.deepEqual(getDefaultEnergyMapData().homeSectionOrder, [
+      'progress',
+      'quickStart',
+      'calorieMap',
+    ]);
+
+    await Preferences.set({
+      key: PROFILE_KEY,
+      value: JSON.stringify({
+        homeSectionOrder: ['calorieMap', 'quickStart', 'progress'],
+      }),
+    });
+    assert.deepEqual((await loadEnergyMapData()).homeSectionOrder, [
+      'calorieMap',
+      'quickStart',
+      'progress',
+    ]);
+
+    await Preferences.set({
+      key: PROFILE_KEY,
+      value: JSON.stringify({
+        homeSectionOrder: ['quickStart', 'made-up', 'quickStart'],
+      }),
+    });
+    assert.deepEqual((await loadEnergyMapData()).homeSectionOrder, [
+      'quickStart',
+      'progress',
+      'calorieMap',
+    ]);
+
+    await Preferences.set({
+      key: PROFILE_KEY,
+      value: JSON.stringify({}),
+    });
+    assert.deepEqual((await loadEnergyMapData()).homeSectionOrder, [
+      'progress',
+      'quickStart',
+      'calorieMap',
+    ]);
+  });
+});

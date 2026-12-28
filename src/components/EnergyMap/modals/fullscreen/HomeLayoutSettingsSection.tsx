@@ -1,10 +1,15 @@
-import { useMemo } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { Reorder, useDragControls } from 'framer-motion';
 import {
   ArrowLeftRight,
   ChevronRight,
   Flag,
+  GripVertical,
   Lightbulb,
+  Map as MapIcon,
   MousePointerClick,
+  RotateCcw,
+  Zap,
 } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
@@ -24,6 +29,14 @@ import {
   isHeroMetricAvailable,
   readHeroSlots,
 } from '../../../../constants/appearance/heroAction.ts';
+import {
+  DEFAULT_HOME_SECTION_ORDER,
+  HOME_SECTION_DEFINITIONS,
+  HOME_SECTION_KEYS,
+  isSameHomeSectionOrder,
+  moveHomeSection,
+  normalizeHomeSectionOrder,
+} from '../../../../constants/appearance/homeSections.ts';
 import {
   HERO_ACTION_ICONS_BY_KEY,
   HERO_ACTION_ICON_KEY_BY_METRIC,
@@ -59,7 +72,7 @@ import type {
   BodyFatEntry,
   WeightEntry,
 } from '../../../../types/measurements.ts';
-import type { UserData } from '../../../../types/userData.ts';
+import type { HomeSectionKey, UserData } from '../../../../types/userData.ts';
 import type { UnitFormatter } from '../../../../utils/units/unitFormatter.ts';
 import type {
   BinarySwitchComponent,
@@ -155,6 +168,197 @@ const metricLabel = (label: string, energy: UnitFormatter['energy']) =>
 const SettingLabel = ({ children }: { children: ReactNode }) => (
   <label className="text-foreground/80 text-sm block mb-2">{children}</label>
 );
+
+const HOME_SECTION_ICONS: Record<HomeSectionKey, LucideIcon> = {
+  [HOME_SECTION_KEYS.PROGRESS]: Flag,
+  [HOME_SECTION_KEYS.QUICK_START]: Zap,
+  [HOME_SECTION_KEYS.CALORIE_MAP]: MapIcon,
+};
+
+const HOME_SECTION_KEY_STEPS: Record<string, number> = {
+  ArrowUp: -1,
+  ArrowDown: 1,
+};
+
+interface HomeSectionOrderRowProps {
+  sectionKey: HomeSectionKey;
+  index: number;
+  count: number;
+  onStep: (key: HomeSectionKey, toIndex: number) => void;
+  onDragEnd: () => void;
+}
+
+const HomeSectionOrderRow = ({
+  sectionKey,
+  index,
+  count,
+  onStep,
+  onDragEnd,
+}: HomeSectionOrderRowProps) => {
+  const dragControls = useDragControls();
+  const [isDragging, setIsDragging] = useState(false);
+  const { label, description } = HOME_SECTION_DEFINITIONS[sectionKey];
+  const Icon = HOME_SECTION_ICONS[sectionKey] ?? Flag;
+
+  return (
+    <Reorder.Item
+      value={sectionKey}
+      dragListener={false}
+      dragControls={dragControls}
+      onDragStart={() => setIsDragging(true)}
+      onDragEnd={() => {
+        setIsDragging(false);
+        onDragEnd();
+      }}
+      className={`relative flex min-h-14 items-center gap-3 rounded-xl border py-1.5 pl-3 pr-1 ${
+        isDragging
+          ? 'border-accent-blue/60 bg-surface-highlight shadow-xl'
+          : 'border-border bg-surface-highlight/40 shadow-sm'
+      }`}
+    >
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent-blue/10 text-accent-blue ring-1 ring-accent-blue/20">
+        <Icon size={18} aria-hidden="true" className="shrink-0" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-medium leading-tight text-foreground">
+          {label}
+        </span>
+        <span className="mt-0.5 block text-xs text-muted">{description}</span>
+      </span>
+      <span className="shrink-0 text-xs font-semibold text-accent-blue">
+        Slot {index + 1}
+      </span>
+      <button
+        type="button"
+        aria-label={`Move ${label}, slot ${index + 1} of ${count}. Drag, or use the up and down arrow keys.`}
+        onPointerDown={(event) => dragControls.start(event)}
+        onKeyDown={(event) => {
+          const step = HOME_SECTION_KEY_STEPS[event.key];
+          if (!step) return;
+          event.preventDefault();
+          onStep(sectionKey, index + step);
+        }}
+        className="flex h-11 w-10 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-muted focus-ring active:cursor-grabbing md:hover:text-foreground"
+      >
+        <GripVertical size={18} aria-hidden="true" className="shrink-0" />
+      </button>
+    </Reorder.Item>
+  );
+};
+
+const HomeSectionOrderSection = ({
+  homeSectionOrder,
+  onFieldChange,
+}: {
+  homeSectionOrder?: HomeSectionKey[];
+  onFieldChange?: SettingsFieldChange;
+}) => {
+  const storedOrder = normalizeHomeSectionOrder(homeSectionOrder);
+  const [draftOrder, setDraftOrder] = useState<HomeSectionKey[] | null>(null);
+  const draftOrderRef = useRef<HomeSectionKey[] | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+
+  const order = draftOrder ?? storedOrder;
+  const isDefaultOrder = isSameHomeSectionOrder(
+    order,
+    DEFAULT_HOME_SECTION_ORDER
+  );
+
+  const saveOrder = (next: HomeSectionKey[]) => {
+    if (!isSameHomeSectionOrder(next, storedOrder)) {
+      onFieldChange?.('homeSectionOrder', next);
+    }
+  };
+
+  const handleStep = (key: HomeSectionKey, toIndex: number) => {
+    const next = moveHomeSection(order, key, toIndex);
+    if (next === order) return;
+    saveOrder(next);
+    setAnnouncement(
+      `${HOME_SECTION_DEFINITIONS[key].label} moved to slot ${next.indexOf(key) + 1} of ${next.length}.`
+    );
+  };
+
+  const handleReorder = (next: HomeSectionKey[]) => {
+    draftOrderRef.current = next;
+    setDraftOrder(next);
+  };
+
+  const commitDraft = () => {
+    const next = draftOrderRef.current;
+    draftOrderRef.current = null;
+    if (next) saveOrder(next);
+    setDraftOrder(null);
+  };
+
+  return (
+    <div className="space-y-3">
+      <div>
+        <SettingLabel>Home screen order</SettingLabel>
+        <Reorder.Group
+          as="ol"
+          axis="y"
+          values={order}
+          onReorder={handleReorder}
+          aria-label="Home screen order"
+          className="space-y-2"
+        >
+          {order.map((sectionKey, index) => (
+            <HomeSectionOrderRow
+              key={sectionKey}
+              sectionKey={sectionKey}
+              index={index}
+              count={order.length}
+              onStep={handleStep}
+              onDragEnd={commitDraft}
+            />
+          ))}
+        </Reorder.Group>
+        <p className="mt-2 text-xs text-muted">
+          Drag a handle to reorder the cards below Today&apos;s Goal on Home.
+        </p>
+        <p className="sr-only" role="status">
+          {announcement}
+        </p>
+      </div>
+
+      <button
+        type="button"
+        disabled={isDefaultOrder}
+        onClick={() => {
+          saveOrder([...DEFAULT_HOME_SECTION_ORDER]);
+          setAnnouncement('Default Home order restored.');
+        }}
+        aria-label="Reset home screen order"
+        className={`flex min-h-12 w-full items-center gap-3 rounded-xl border px-3 py-2 text-left shadow-sm transition-all focus-ring ${
+          isDefaultOrder
+            ? 'cursor-not-allowed border-border/60 bg-surface-highlight/25'
+            : 'border-border bg-surface-highlight/40 pressable-card md:hover:border-muted/50 md:hover:bg-surface-highlight/70'
+        }`}
+      >
+        <span
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ring-1 ${
+            isDefaultOrder
+              ? 'bg-surface-highlight/60 text-muted ring-border'
+              : 'bg-accent-blue/10 text-accent-blue ring-accent-blue/20'
+          }`}
+        >
+          <RotateCcw size={16} aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium leading-tight text-foreground">
+            Default order
+          </span>
+          <span className="mt-0.5 block text-xs text-muted">
+            {DEFAULT_HOME_SECTION_ORDER.map(
+              (key) => HOME_SECTION_DEFINITIONS[key].label
+            ).join(', ')}
+          </span>
+        </span>
+      </button>
+    </div>
+  );
+};
 
 const useLiveHeroModels = ({
   userData,
@@ -564,6 +768,11 @@ export const HomeLayoutSettingsSection = ({
           />
         </div>
       </div>
+
+      <HomeSectionOrderSection
+        homeSectionOrder={userData?.homeSectionOrder}
+        onFieldChange={onFieldChange}
+      />
 
       <div>
         <SettingLabel>Tips</SettingLabel>

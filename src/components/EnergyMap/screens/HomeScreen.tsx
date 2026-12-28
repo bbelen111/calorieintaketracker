@@ -42,7 +42,16 @@ import {
   formatPanelDate,
   getOldDataWarning,
 } from '../../../utils/visuals/trackerHelpers.tsx';
-import { GoalPlanCard } from '../common/GoalPlanCard.tsx';
+import {
+  GoalPlanProgressSection,
+  GoalTodayCard,
+  useGoalPlanCardState,
+} from '../common/GoalPlanCard.tsx';
+import type { GoalPlanCardProps } from '../common/GoalPlanCard.tsx';
+import {
+  HOME_SECTION_KEYS,
+  normalizeHomeSectionOrder,
+} from '../../../constants/appearance/homeSections.ts';
 import { normalizeOnTargetTolerance } from '../../../constants/goals/onTarget.ts';
 import { HeroActionTile } from '../common/HeroActionTile.tsx';
 import {
@@ -55,7 +64,7 @@ import {
   formatCustomTdeeModifierPercent,
 } from '../../../utils/calculations/customTdeeModifier.ts';
 import { normalizeDismissedGoalNudge } from '../../../utils/calculations/goalPlanCard.ts';
-import type { ComponentProps, MouseEvent, ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { BodyFatEntry, WeightEntry } from '../../../types/measurements.ts';
 import type {
@@ -64,10 +73,10 @@ import type {
   TrainingSession,
   TrainingTypeCatalog,
 } from '../../../types/sessions.ts';
-import type { UserData } from '../../../types/userData.ts';
+import type { HomeSectionKey, UserData } from '../../../types/userData.ts';
 import type { UnitFormatter } from '../../../utils/units/unitFormatter.ts';
 
-type GoalCardProps = ComponentProps<typeof GoalPlanCard>;
+type GoalCardProps = GoalPlanCardProps;
 type ActivityHub = 'steps' | 'workout' | 'cardio';
 type SegmentMode = 'full' | 'values' | 'icons';
 
@@ -926,35 +935,189 @@ export const HomeScreen = memo(function HomeScreen({
   const onTargetTolerance = normalizeOnTargetTolerance(
     resolvedUserData?.onTargetToleranceKcal
   );
+  const dismissedGoalNudge = normalizeDismissedGoalNudge(
+    resolvedUserData?.dismissedGoalNudge
+  );
+  const goalPlanState = useGoalPlanCardState({
+    selectedGoal,
+    goalConfig,
+    goalDurationDays: store.goalDurationDays,
+    activePhase: activePhaseView,
+    balanceTarget: store.goalDailyBalanceTarget,
+    calorieTarget,
+    todayCalorieTarget,
+    todayTdee,
+    weightEntries: resolvedWeightEntries,
+    dailySnapshots: resolvedUserData?.dailySnapshots,
+    onTargetTolerance,
+    dismissedGoalNudge,
+    onDismissGoalNudge: handleDismissGoalNudge,
+  });
+  const homeSectionOrder = useMemo(
+    () => normalizeHomeSectionOrder(resolvedUserData?.homeSectionOrder),
+    [resolvedUserData?.homeSectionOrder]
+  );
+
+  const renderHomeSection = (sectionKey: HomeSectionKey) => {
+    switch (sectionKey) {
+      case HOME_SECTION_KEYS.PROGRESS:
+        return (
+          <GoalPlanProgressSection
+            key={sectionKey}
+            selectedGoal={selectedGoal}
+            goalConfig={goalConfig}
+            activePhase={activePhaseView}
+            model={goalPlanState.model}
+            ledger={goalPlanState.ledger}
+            units={goalPlanState.units}
+            showPhasePrompt={resolvedUserData?.homePhasePromptEnabled !== false}
+            onStartPhase={onStartPhase}
+            onDismissPhasePrompt={handleDismissPhasePrompt}
+            onOpenWeightTracker={heroActionOpeners?.weight}
+            onOpenDayLedger={heroActionOpeners?.streak}
+            onOpenActivePhase={onOpenActivePhase}
+            dismissedGoalNudge={dismissedGoalNudge}
+            onDismissGoalNudge={handleDismissGoalNudge}
+            standalone
+          />
+        );
+
+      case HOME_SECTION_KEYS.QUICK_START:
+        return (
+          <div
+            key={sectionKey}
+            data-testid="home-quick-start"
+            className="grid grid-cols-2 gap-3"
+          >
+            <button
+              type="button"
+              onClick={onTrainingDayClick}
+              className="group relative overflow-hidden flex flex-col justify-between gap-4 rounded-2xl border border-accent-blue/30 bg-surface bg-gradient-to-br from-accent-blue/12 via-surface to-surface p-5 text-left shadow-lg transition-all pressable-card focus-ring md:hover:border-accent-blue/55 md:hover:from-accent-blue/20 active:scale-[0.98]"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <Dumbbell
+                  size={24}
+                  className="text-accent-blue shrink-0"
+                  aria-hidden="true"
+                />
+                {todayTrainingCount > 0 ? (
+                  <span className="rounded-full bg-accent-blue/15 border border-accent-blue/30 px-2 py-0.5 text-[11px] font-semibold text-accent-blue tabular-nums">
+                    {todayTrainingCount} today
+                  </span>
+                ) : (
+                  <Plus
+                    size={16}
+                    className="text-accent-blue/70 md:group-hover:text-accent-blue transition-colors shrink-0"
+                    aria-hidden="true"
+                  />
+                )}
+              </div>
+              <div className="min-w-0">
+                <p className="text-base font-bold text-foreground leading-tight">
+                  Start Workout
+                </p>
+                <p className="text-xs text-muted mt-1 truncate">
+                  {todayTrainingCount > 0
+                    ? resolvedTrainingCalories > 0
+                      ? `${units.energy.value(Math.round(resolvedTrainingCalories))} ${units.energy.unit} burned`
+                      : 'Log another session'
+                    : 'Log strength session'}
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={onAddCardioClick}
+              className="group relative overflow-hidden flex flex-col justify-between gap-4 rounded-2xl border border-accent-red/30 bg-surface bg-gradient-to-br from-accent-red/12 via-surface to-surface p-5 text-left shadow-lg transition-all pressable-card focus-ring md:hover:border-accent-red/55 md:hover:from-accent-red/20 active:scale-[0.98]"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <Heart
+                  size={24}
+                  className="text-accent-red shrink-0"
+                  aria-hidden="true"
+                />
+                {todayCardioCount > 0 ? (
+                  <span className="rounded-full bg-accent-red/15 border border-accent-red/30 px-2 py-0.5 text-[11px] font-semibold text-accent-red tabular-nums">
+                    {todayCardioCount} today
+                  </span>
+                ) : (
+                  <Plus
+                    size={16}
+                    className="text-accent-red/70 md:group-hover:text-accent-red transition-colors shrink-0"
+                    aria-hidden="true"
+                  />
+                )}
+              </div>
+              <div className="min-w-0">
+                <p className="text-base font-bold text-foreground leading-tight">
+                  Start Cardio
+                </p>
+                <p className="text-xs text-muted mt-1 truncate">
+                  {todayCardioCount > 0
+                    ? resolvedTotalCardioBurn > 0
+                      ? `${units.energy.value(Math.round(resolvedTotalCardioBurn))} ${units.energy.unit} burned`
+                      : 'Log another session'
+                    : 'Log cardio session'}
+                </p>
+              </div>
+            </button>
+          </div>
+        );
+
+      case HOME_SECTION_KEYS.CALORIE_MAP:
+        return (
+          <button
+            key={sectionKey}
+            type="button"
+            data-testid="home-calorie-map"
+            onClick={() => onOpenCalorieMap?.()}
+            className="w-full bg-surface rounded-2xl p-7 border border-border shadow-lg text-left md:hover:border-accent-blue/40 transition-all pressable-card focus-ring"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <MapIcon
+                  className="text-accent-blue shrink-0"
+                  size={24}
+                  aria-hidden="true"
+                />
+                <div className="min-w-0">
+                  <h2 className="text-lg font-bold text-foreground leading-tight">
+                    Calorie Map
+                  </h2>
+                  <p className="text-muted text-[0.8125rem] mt-0.5 truncate">
+                    Compare step ranges &amp; goal targets
+                  </p>
+                </div>
+              </div>
+
+              <ChevronRight
+                size={18}
+                className="text-muted shrink-0"
+                aria-hidden="true"
+              />
+            </div>
+          </button>
+        );
+
+      default:
+        return null;
+    }
+  };
 
   return (
-    <div className="space-y-5 pb-10">
-      <GoalPlanCard
-        selectedGoal={selectedGoal}
+    <div className="flex flex-col gap-5 pb-10">
+      <GoalTodayCard
         goalConfig={goalConfig}
-        goalDurationDays={store.goalDurationDays}
+        model={goalPlanState.model}
+        isGoalState={goalPlanState.isGoalState}
+        description={goalPlanState.description}
+        calorieSummary={goalPlanState.calorieSummary}
         isGoalLocked={isGoalLocked}
-        activePhase={activePhaseView}
-        balanceTarget={store.goalDailyBalanceTarget}
-        calorieTarget={calorieTarget}
-        todayCalorieTarget={todayCalorieTarget}
-        todayTdee={todayTdee}
-        weightEntries={resolvedWeightEntries}
-        dailySnapshots={resolvedUserData?.dailySnapshots}
-        onTargetTolerance={onTargetTolerance}
         onGoalClick={onGoalClick}
         onOpenBreakdown={onOpenGoalBreakdown ?? onOpenTodayBreakdown}
         onOpenGoalInfo={onOpenGoalInfo}
         onOpenActivePhase={onOpenActivePhase}
-        onStartPhase={onStartPhase}
-        onOpenWeightTracker={heroActionOpeners?.weight}
-        onOpenDayLedger={heroActionOpeners?.streak}
-        onDismissPhasePrompt={handleDismissPhasePrompt}
-        showPhasePrompt={resolvedUserData?.homePhasePromptEnabled !== false}
-        dismissedGoalNudge={normalizeDismissedGoalNudge(
-          resolvedUserData?.dismissedGoalNudge
-        )}
-        onDismissGoalNudge={handleDismissGoalNudge}
         heroStyle={resolvedUserData?.homeHeroStyle}
         heroActionPill={
           <HeroActionTile
@@ -1016,113 +1179,7 @@ export const HomeScreen = memo(function HomeScreen({
         }
       />
 
-      {/* Quick Activity Shortcuts */}
-      <div className="grid grid-cols-2 gap-3">
-        <button
-          type="button"
-          onClick={onTrainingDayClick}
-          className="group relative overflow-hidden flex flex-col justify-between gap-4 rounded-2xl border border-accent-blue/30 bg-surface bg-gradient-to-br from-accent-blue/12 via-surface to-surface p-5 text-left shadow-lg transition-all pressable-card focus-ring md:hover:border-accent-blue/55 md:hover:from-accent-blue/20 active:scale-[0.98]"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <Dumbbell
-              size={24}
-              className="text-accent-blue shrink-0"
-              aria-hidden="true"
-            />
-            {todayTrainingCount > 0 ? (
-              <span className="rounded-full bg-accent-blue/15 border border-accent-blue/30 px-2 py-0.5 text-[11px] font-semibold text-accent-blue tabular-nums">
-                {todayTrainingCount} today
-              </span>
-            ) : (
-              <Plus
-                size={16}
-                className="text-accent-blue/70 md:group-hover:text-accent-blue transition-colors shrink-0"
-                aria-hidden="true"
-              />
-            )}
-          </div>
-          <div className="min-w-0">
-            <p className="text-base font-bold text-foreground leading-tight">
-              Start Workout
-            </p>
-            <p className="text-xs text-muted mt-1 truncate">
-              {todayTrainingCount > 0
-                ? resolvedTrainingCalories > 0
-                  ? `${units.energy.value(Math.round(resolvedTrainingCalories))} ${units.energy.unit} burned`
-                  : 'Log another session'
-                : 'Log strength session'}
-            </p>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={onAddCardioClick}
-          className="group relative overflow-hidden flex flex-col justify-between gap-4 rounded-2xl border border-accent-red/30 bg-surface bg-gradient-to-br from-accent-red/12 via-surface to-surface p-5 text-left shadow-lg transition-all pressable-card focus-ring md:hover:border-accent-red/55 md:hover:from-accent-red/20 active:scale-[0.98]"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <Heart
-              size={24}
-              className="text-accent-red shrink-0"
-              aria-hidden="true"
-            />
-            {todayCardioCount > 0 ? (
-              <span className="rounded-full bg-accent-red/15 border border-accent-red/30 px-2 py-0.5 text-[11px] font-semibold text-accent-red tabular-nums">
-                {todayCardioCount} today
-              </span>
-            ) : (
-              <Plus
-                size={16}
-                className="text-accent-red/70 md:group-hover:text-accent-red transition-colors shrink-0"
-                aria-hidden="true"
-              />
-            )}
-          </div>
-          <div className="min-w-0">
-            <p className="text-base font-bold text-foreground leading-tight">
-              Start Cardio
-            </p>
-            <p className="text-xs text-muted mt-1 truncate">
-              {todayCardioCount > 0
-                ? resolvedTotalCardioBurn > 0
-                  ? `${units.energy.value(Math.round(resolvedTotalCardioBurn))} ${units.energy.unit} burned`
-                  : 'Log another session'
-                : 'Log cardio session'}
-            </p>
-          </div>
-        </button>
-      </div>
-
-      {/* Compact Calorie Map entry card */}
-      <button
-        type="button"
-        onClick={() => onOpenCalorieMap?.()}
-        className="w-full bg-surface rounded-2xl p-7 border border-border shadow-lg text-left md:hover:border-accent-blue/40 transition-all pressable-card focus-ring"
-      >
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <MapIcon
-              className="text-accent-blue shrink-0"
-              size={24}
-              aria-hidden="true"
-            />
-            <div className="min-w-0">
-              <h2 className="text-lg font-bold text-foreground leading-tight">
-                Calorie Map
-              </h2>
-              <p className="text-muted text-[0.8125rem] mt-0.5 truncate">
-                Compare step ranges &amp; goal targets
-              </p>
-            </div>
-          </div>
-
-          <ChevronRight
-            size={18}
-            className="text-muted shrink-0"
-            aria-hidden="true"
-          />
-        </div>
-      </button>
+      {homeSectionOrder.map(renderHomeSection)}
     </div>
   );
 });

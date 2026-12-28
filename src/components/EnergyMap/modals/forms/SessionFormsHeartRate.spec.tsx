@@ -237,7 +237,11 @@ describe.each([
       name:
         name === 'QuickCardioModal' ? 'Add Quick Cardio' : 'Add Quick Training',
     });
-    expect(infoButton.parentElement).toBe(heading.parentElement);
+    // Both live in the header row; the title column wraps the date pill beneath
+    // the title on narrow screens while the info button stays on the first line.
+    expect(infoButton.parentElement!.parentElement).toBe(
+      heading.parentElement!.parentElement!.parentElement
+    );
 
     await user.click(infoButton);
     expect(onOpenInfo).toHaveBeenCalledTimes(1);

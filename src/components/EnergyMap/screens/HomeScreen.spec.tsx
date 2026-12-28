@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HomeScreen } from './HomeScreen.tsx';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
 import { getTodayDateKey } from '../../../utils/data/dateKeys.ts';
+import type { DateKey } from '../../../types/primitives.ts';
 import type { StepEntry } from '../../../types/measurements.ts';
 import type {
   CalorieTargetSelection,
@@ -560,5 +561,109 @@ describe("HomeScreen Today's Activity Burn", () => {
         }).textContent
       ).not.toBe(initialText);
     });
+  });
+});
+
+describe('HomeScreen card order', () => {
+  const getVisibleCardOrder = (container: HTMLElement) => {
+    const stack = container.firstElementChild;
+    if (!stack) return [];
+    return [...stack.children].map((child) => {
+      if (child.getAttribute('data-testid') === 'goal-plan-card') {
+        return 'today';
+      }
+      if (
+        child.getAttribute('data-testid') === 'goal-plan-band' ||
+        child.querySelector('[data-testid="goal-plan-progress-card"]')
+      ) {
+        return 'progress';
+      }
+      if (child.getAttribute('data-testid') === 'home-quick-start') {
+        return 'quickStart';
+      }
+      if (child.getAttribute('data-testid') === 'home-calorie-map') {
+        return 'calorieMap';
+      }
+      return 'unknown';
+    });
+  };
+
+  it('renders Today pinned at the top followed by Goal Progress, Quick Start and Calorie Map by default', () => {
+    const { container } = renderHomeScreen();
+    expect(getVisibleCardOrder(container)).toEqual([
+      'today',
+      'progress',
+      'quickStart',
+      'calorieMap',
+    ]);
+  });
+
+  it('respects user-configured homeSectionOrder while keeping Today pinned first', () => {
+    const { container } = renderHomeScreen({
+      userData: {
+        ...initialStoreState.userData,
+        homeSectionOrder: ['calorieMap', 'quickStart', 'progress'],
+      },
+    });
+
+    expect(getVisibleCardOrder(container)).toEqual([
+      'today',
+      'calorieMap',
+      'quickStart',
+      'progress',
+    ]);
+  });
+
+  it('reorders the Active Phase card when a phase is active', () => {
+    useEnergyMapStore.setState({
+      phases: [
+        {
+          id: 1,
+          name: 'Spring Cut',
+          startDate: '2026-10-01' as DateKey,
+          endDate: null,
+          goalType: 'cutting',
+          targetWeight: null,
+          targetBodyFat: null,
+          startingWeight: 80,
+          status: 'active',
+          color: 'bg-accent-blue',
+          createdAt: 1700000000000,
+          dailyLogs: {},
+          metrics: {},
+        },
+      ],
+    });
+
+    const { container } = renderHomeScreen({
+      userData: {
+        ...initialStoreState.userData,
+        homeSectionOrder: ['quickStart', 'progress', 'calorieMap'],
+      },
+    });
+
+    expect(getVisibleCardOrder(container)).toEqual([
+      'today',
+      'quickStart',
+      'progress',
+      'calorieMap',
+    ]);
+    expect(screen.getByText('Spring Cut')).toBeInTheDocument();
+  });
+
+  it('normalizes partial or invalid homeSectionOrder back to a full permutation', () => {
+    const { container } = renderHomeScreen({
+      userData: {
+        ...initialStoreState.userData,
+        homeSectionOrder: ['quickStart', 'unknown-card' as never, 'quickStart'],
+      },
+    });
+
+    expect(getVisibleCardOrder(container)).toEqual([
+      'today',
+      'quickStart',
+      'progress',
+      'calorieMap',
+    ]);
   });
 });

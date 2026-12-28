@@ -117,6 +117,7 @@ Migration behavior is now intentionally minimal:
   motionPreference: 'system',       // 'system' | 'full' | 'reduced' | 'off' - animations (see docs/agents/theme-and-units.md)
   screenOrder: ['logbook', 'tracker', 'home', 'activity', 'insights'], // main screens in tab-bar order (see docs/agents/carousel-and-navigation.md)
   activityHeroOrder: ['steps', 'workout', 'cardio'], // hero card order on ActivityScreen (Settings -> Activity & Steps)
+  homeSectionOrder: ['progress', 'quickStart', 'calorieMap'], // lower card order on HomeScreen below Today's Goal (Settings -> Home & Tips)
   screenLoopEnabled: true,          // swiping past either end wraps around
   homePhasePromptEnabled: true,     // Home goal card "Start a phase" footer (Settings -> Home & Tips)
   dismissedGoalNudge: null,         // hidden goal-state nudge kind ('staleWeighIn' | 'longCut' | 'gainingFast'); cleared when the nudge clears/changes or the goal changes

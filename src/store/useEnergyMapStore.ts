@@ -101,6 +101,10 @@ import {
   isSameActivityHeroOrder,
   normalizeActivityHeroOrder,
 } from '../constants/activity/activityHeroes.ts';
+import {
+  isSameHomeSectionOrder,
+  normalizeHomeSectionOrder,
+} from '../constants/appearance/homeSections.ts';
 import { collectDayEntryIds, resolveEntryId } from '../utils/food/entryIds.ts';
 import {
   HERO_SLOT_FIELDS,
@@ -1213,6 +1217,13 @@ export const useEnergyMapStore = createWithEqualityFn<
           return isSameActivityHeroOrder(next, prev.activityHeroOrder)
             ? prev
             : { ...prev, activityHeroOrder: next };
+        }
+
+        if (field === 'homeSectionOrder') {
+          const next = normalizeHomeSectionOrder(value);
+          return isSameHomeSectionOrder(next, prev.homeSectionOrder)
+            ? prev
+            : { ...prev, homeSectionOrder: next };
         }
 
         if (field === 'unitPreferences') {

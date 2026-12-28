@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { ChevronsUpDown, Info, Star, X } from 'lucide-react';
+import { CalendarDays, ChevronsUpDown, Info, Star, X } from 'lucide-react';
 import { AnimatedNumber } from './AnimatedNumber.tsx';
 import { ModalShell } from './ModalShell.tsx';
 import { useUnits } from '../../../hooks/useUnits.ts';
@@ -97,29 +97,34 @@ export const SessionFormShell = ({
       contentClassName="w-full max-w-md h-[min(88dvh,800px)] flex flex-col overflow-hidden! p-0"
     >
       <div className="shrink-0 border-b border-border/60 px-6 pb-4 pt-6">
-        <div className="flex items-center gap-3">
-          <Icon
-            size={26}
-            aria-hidden="true"
-            className={`shrink-0 ${iconClassName}`}
-          />
-          <h3 className="min-w-0 flex-1 text-foreground font-bold text-xl leading-tight">
-            {title}
-          </h3>
-          <button
-            type="button"
-            onClick={() => onOpenInfo?.()}
-            aria-label={infoLabel}
-            className="-m-2 shrink-0 rounded-full p-2 text-muted transition-all pressable-inline focus-ring md:hover:text-foreground"
-          >
-            <Info size={20} />
-          </button>
+        <div className="flex items-start gap-3">
+          <span className="flex h-[1.25em] shrink-0 items-center text-xl leading-tight">
+            <Icon size={26} aria-hidden="true" className={iconClassName} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <h3 className="text-foreground font-bold text-xl leading-tight">
+                {title}
+              </h3>
+              {dateLabel && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-accent-blue/20 bg-accent-blue/10 px-2.5 py-0.5 text-[10px] font-semibold text-accent-blue">
+                  <CalendarDays size={11} aria-hidden="true" />
+                  {dateLabel}
+                </span>
+              )}
+            </div>
+          </div>
+          <span className="flex h-[1.25em] shrink-0 items-center text-xl leading-tight">
+            <button
+              type="button"
+              onClick={() => onOpenInfo?.()}
+              aria-label={infoLabel}
+              className="-m-2 rounded-full p-2 text-muted transition-all pressable-inline focus-ring md:hover:text-foreground"
+            >
+              <Info size={20} />
+            </button>
+          </span>
         </div>
-        {dateLabel && (
-          <p className="mt-1 text-xs font-medium text-accent-blue">
-            {dateLabel}
-          </p>
-        )}
         {/* A favourite template has neither action. */}
         <div className="mt-4 flex gap-2 empty:hidden">
           {importAction}
