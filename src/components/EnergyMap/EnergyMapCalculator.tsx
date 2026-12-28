@@ -487,27 +487,21 @@ export const EnergyMapCalculator = () => {
   const trackerIndex = screenOrder.indexOf(SCREEN_KEYS.TRACKER);
   const activityIndex = screenOrder.indexOf(SCREEN_KEYS.ACTIVITY);
 
-  const viewportRef = useRef<HTMLDivElement>(null);
-  const {
-    currentScreen,
-    visibleScreen,
-    getSlideProps,
-    handlers,
-    goToScreen,
-    isSwiping,
-  } = useSwipeableScreens(screenTabs.length, viewportRef, homeIndex, {
-    loop: loopScreens,
-    screenKeys: screenOrder,
-  });
-
   // Swipe-affordance coach mark: shown until the user swipes or taps a tab
   const hasSeenSwipeHint = userData.hasSeenSwipeHint === true;
-
-  useEffect(() => {
-    if (!hasSeenSwipeHint && isSwiping) {
+  const handleSwipeStart = useCallback(() => {
+    if (!hasSeenSwipeHint) {
       markSwipeHintSeen();
     }
-  }, [hasSeenSwipeHint, isSwiping, markSwipeHintSeen]);
+  }, [hasSeenSwipeHint, markSwipeHintSeen]);
+
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const { currentScreen, visibleScreen, getSlideProps, handlers, goToScreen } =
+    useSwipeableScreens(screenTabs.length, viewportRef, homeIndex, {
+      loop: loopScreens,
+      screenKeys: screenOrder,
+      onSwipeStart: handleSwipeStart,
+    });
 
   const handleTabSelect = useCallback(
     (index: number) => {

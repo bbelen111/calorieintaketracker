@@ -680,60 +680,15 @@
   `translateX(calc(<factor> * 100% + 16px))` also uses as its +16px inset — the
   `100%` resolves against THIS width, which is exactly the slide stride, so the
   geometry needs no measurement. Slides carry no transition for transform here on
-  purpose: useSwipeableScreens owns the slide transform + mask transition and
-  always writes them together.
+  purpose: useSwipeableScreens owns the slide's transform and its transition and
+  always writes them together. Nothing else about a slide may change per frame:
+  a moving mask or an inherited custom property here repaints or restyles the
+  whole screen on every frame of a swipe.
 */
   .carousel-slide {
     width: calc(100% - 32px);
-    /*
-    Peek edge alpha fade. The ramps are PERMANENT (one per edge) and only their
-    strength moves, driven by the per-slide `--slide-fade-left/right` numbers the
-    shell writes imperatively (utils/visuals/carouselLoop.ts →
-    resolveSlideFadeStrengths, quantized + written only on change):
-
-      0 = the ramp is parked completely outside the slide → no fade
-      1 = the ramp sits on the edge → the resting peek look
-
-    Toggling a `.slide-fade-*` class instead popped, because a mask cannot be
-    transitioned as a class. Here the ramp retracts instead: the shell pairs this
-    transition with the slide transform (same duration + curve), so the fade and
-    the slide interpolate on one clock with no per-frame JS. `mask-position` is
-    the only animated property; `mask-size` is 20px wider than the box so the
-    parked ramp still leaves the slide fully covered. Sync the 20px with
-    SLIDE_FADE_WINDOW_PX.
-  */
-    --slide-fade-left: 0;
-    --slide-fade-right: 0;
-    -webkit-mask-image:
-      linear-gradient(to right, transparent 0, #000 20px),
-      linear-gradient(to right, #000 calc(100% - 20px), transparent 100%);
-    mask-image:
-      linear-gradient(to right, transparent 0, #000 20px),
-      linear-gradient(to right, #000 calc(100% - 20px), transparent 100%);
-    -webkit-mask-size:
-      calc(100% + 20px) 100%,
-      calc(100% + 20px) 100%;
-    mask-size:
-      calc(100% + 20px) 100%,
-      calc(100% + 20px) 100%;
-    -webkit-mask-repeat: no-repeat;
-    mask-repeat: no-repeat;
-    -webkit-mask-position:
-      calc(var(--slide-fade-left) * 20px - 20px) 0,
-      calc(var(--slide-fade-right) * -20px) 0;
-    mask-position:
-      calc(var(--slide-fade-left) * 20px - 20px) 0,
-      calc(var(--slide-fade-right) * -20px) 0;
-  }
-
-  /* When the active slide is resting at offset 0 (both edge fades are 0, so the
-     mask is 100% opaque), drop the mask layer altogether so dynamic height
-     changes inside the screen (e.g. accordions) never force mobile WebViews to
-     re-rasterize a full-height alpha mask texture on every frame. Restored at
-     fade=0 (pixel-identical) before any drag or settle starts. */
-  .carousel-slide[data-mask-idle='true'] {
-    -webkit-mask-image: none;
-    mask-image: none;
+    /* A change inside one screen never lays out or restyles the other four. */
+    contain: layout style;
   }
 
   /*
@@ -2617,12 +2572,8 @@
     transition-delay: 0ms !important;
   }
 
-  :root[data-motion='off']
-    :is(.tab-drill-forward, .tab-drill-back)
-    > *
-    > *,
-  :root[data-motion='off']
-    :is(.tab-drill-exit-forward, .tab-drill-exit-back) {
+  :root[data-motion='off'] :is(.tab-drill-forward, .tab-drill-back) > * > *,
+  :root[data-motion='off'] :is(.tab-drill-exit-forward, .tab-drill-exit-back) {
     animation: none !important;
   }
 
@@ -2640,7 +2591,8 @@
     transition: none !important;
   }
 
-  :root:is([data-motion='reduced'], [data-motion='off']) .goal-card-collapse-inner {
+  :root:is([data-motion='reduced'], [data-motion='off'])
+    .goal-card-collapse-inner {
     transform: none !important;
     transition: opacity 120ms ease-out;
   }

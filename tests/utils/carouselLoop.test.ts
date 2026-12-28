@@ -10,13 +10,9 @@ import {
   SCREEN_DRAG_DURATION_VAR,
   SCREEN_DRAG_PROGRESS_VAR,
   SCREEN_EDGE_PEEK_PX,
-  SLIDE_FADE_LEFT_VAR,
-  SLIDE_FADE_RIGHT_VAR,
-  SLIDE_FADE_WINDOW_PX,
   SLIDE_HORIZONTAL_INSET_PX,
   SLIDE_SETTLE_EASING,
   SLIDE_SETTLE_TRANSITION,
-  SLIDE_SETTLE_TRANSITION_SET,
   alignPositionToReference,
   applyEdgeResistance,
   buildSlideTransform,
@@ -30,7 +26,6 @@ import {
   resolveSettlePositionAt,
   resolveSettleTarget,
   resolveShortestScreenDelta,
-  resolveSlideFadeStrengths,
   resolveSlideOffsets,
   slideTransformFactor,
   wrapSlideOffset,
@@ -262,12 +257,6 @@ test('the affordance contract is a single settle transition', () => {
     SLIDE_SETTLE_TRANSITION,
     `transform ${CAROUSEL_SETTLE_MS}ms ${SLIDE_SETTLE_EASING}`
   );
-  // The edge-fade ramp rides the same duration + curve as the transform, so the
-  // fade and the slide interpolate on one clock without per-frame JS.
-  assert.equal(
-    SLIDE_SETTLE_TRANSITION_SET,
-    `${SLIDE_SETTLE_TRANSITION}, mask-position ${CAROUSEL_SETTLE_MS}ms ${SLIDE_SETTLE_EASING}`
-  );
   assert.equal(SCREEN_DRAG_DURATION_ANIMATED, `${CAROUSEL_SETTLE_MS}ms`);
   // Instant is a 0-duration transition (valid in the shorthand) so a loop-seam
   // swap cannot animate backwards across the tab bar / dot row.
@@ -426,40 +415,6 @@ test('resolveShortestScreenDelta takes the wrapped direction', () => {
   assert.equal(resolveShortestScreenDelta(2, 1, SCREEN_COUNT), -1);
   assert.equal(resolveShortestScreenDelta(2, 2, SCREEN_COUNT), 0);
   assert.equal(resolveShortestScreenDelta(3, 1, 1), 0);
-});
-
-test('resolveSlideFadeStrengths ramps the leading edge and never pops', () => {
-  // Centred: no fade at all.
-  assert.deepEqual(resolveSlideFadeStrengths(0), { left: 0, right: 0 });
-
-  // A full neighbour keeps the resting peek look (ramp on the peek edge only).
-  assert.deepEqual(resolveSlideFadeStrengths(1), { left: 1, right: 0 });
-  assert.deepEqual(resolveSlideFadeStrengths(-1), { left: 0, right: 1 });
-
-  // In between the ramp is partial — this continuity is what replaced the
-  // class toggle that made the peeks pop.
-  assert.deepEqual(resolveSlideFadeStrengths(0.5), { left: 0.5, right: 0 });
-  assert.deepEqual(resolveSlideFadeStrengths(-0.25), { left: 0, right: 0.25 });
-
-  // Off-screen slides clamp to a full ramp (harmless: they are clipped).
-  assert.deepEqual(resolveSlideFadeStrengths(2), { left: 1, right: 0 });
-  assert.deepEqual(resolveSlideFadeStrengths(-2.5), { left: 0, right: 1 });
-
-  // Defensive input.
-  assert.deepEqual(resolveSlideFadeStrengths(Number.NaN), {
-    left: 0,
-    right: 0,
-  });
-  assert.deepEqual(resolveSlideFadeStrengths('0.5' as unknown as number), {
-    left: 0,
-    right: 0,
-  });
-});
-
-test('the fade ramp geometry is shared between CSS and the loop math', () => {
-  assert.equal(SLIDE_FADE_WINDOW_PX, 20);
-  assert.equal(SLIDE_FADE_LEFT_VAR, '--slide-fade-left');
-  assert.equal(SLIDE_FADE_RIGHT_VAR, '--slide-fade-right');
 });
 
 test('ring affordances never leave the track empty across a wrap', () => {
