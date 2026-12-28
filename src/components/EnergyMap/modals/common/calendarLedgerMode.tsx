@@ -5,15 +5,16 @@ import { CalendarMonthPanel } from './CalendarMonthPanel.tsx';
 import {
   CalendarLegendItem,
   CalendarPill,
+  GoalPill,
   InProgressPill,
 } from './CalendarPanelParts.tsx';
 import { NearestMonthButtons } from './NearestMonthButtons.tsx';
-import { getGoalMeta } from '../../../../constants/goals/goals.ts';
 import { formatBodyFat } from '../../../../utils/measurements/bodyFat.ts';
 import {
   DAY_LEDGER_BALANCE_META,
   INTAKE_TARGET_STATUS,
   buildDaySnapshotPreview,
+  describeEatenAndBurned,
   describeIntakeRemaining,
   formatIntakeRange,
   formatSignedBalance,
@@ -247,7 +248,6 @@ export const LedgerDayPreviewContent = ({
   units,
 }: LedgerDayPreviewContentProps) => {
   const isToday = day?.date === todayStr;
-  const goalMeta = getGoalMeta(day?.goalAtSnapshot);
   const headline = day
     ? describeDayBalance(day, {
         intakeTarget,
@@ -271,13 +271,7 @@ export const LedgerDayPreviewContent = ({
             {isToday ? (
               <InProgressPill />
             ) : (
-              goalMeta && (
-                <span
-                  className={`px-2 py-0.5 rounded-md text-[10px] font-bold leading-tight whitespace-nowrap ${goalMeta.color} text-primary-foreground`}
-                >
-                  {goalMeta.label}
-                </span>
-              )
+              <GoalPill goal={day.goalAtSnapshot} />
             )}
           </>
         )
@@ -450,11 +444,7 @@ export const LedgerListRowContent = ({
   <CalendarListRow
     date={day.date}
     tag={day.date === todayStr ? 'today' : day.isOnTarget ? 'on target' : null}
-    detail={
-      day.hasLoggedFood
-        ? `${units.energy.value(day.intake)} eaten · ${units.energy.value(day.tdee)} burned`
-        : 'No food logged'
-    }
+    detail={describeEatenAndBurned(day, units)}
     figure={
       day.balance === null
         ? DASH

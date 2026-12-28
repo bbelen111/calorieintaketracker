@@ -4,6 +4,7 @@ import { CalendarDayPanel } from './CalendarDayPanel.tsx';
 import { CalendarListRow } from './CalendarListRow.tsx';
 import { CalendarMonthPanel } from './CalendarMonthPanel.tsx';
 import {
+  ActivityKindPill,
   CalendarLegendItem,
   CalendarPill,
   InProgressPill,
@@ -285,29 +286,6 @@ const buildDistanceStat = (
   };
 };
 
-const ActivityTag = ({
-  day,
-  isToday,
-}: {
-  day: ActivityDayRecord;
-  isToday: boolean;
-}) => {
-  if (isToday) return <InProgressPill />;
-  if (day.hasTraining) {
-    return (
-      <CalendarPill tone="blue">
-        {day.hasCardio ? 'Workout + Cardio' : 'Workout'}
-      </CalendarPill>
-    );
-  }
-  if (day.hasCardio) return <CalendarPill tone="red">Cardio</CalendarPill>;
-  return (
-    <CalendarPill tone="muted">
-      {day.hasSteps ? 'Steps only' : 'Rest'}
-    </CalendarPill>
-  );
-};
-
 export const ActivityDayPreviewContent = ({
   dayDetail: day,
   todayStr,
@@ -335,7 +313,11 @@ export const ActivityDayPreviewContent = ({
                 {neatOverride.label ?? 'NEAT'}
               </CalendarPill>
             )}
-            <ActivityTag day={day} isToday={day.date === todayStr} />
+            {day.date === todayStr ? (
+              <InProgressPill />
+            ) : (
+              <ActivityKindPill day={day} />
+            )}
           </>
         )
       }

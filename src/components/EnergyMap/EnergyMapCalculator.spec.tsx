@@ -2032,6 +2032,39 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     expect(previewBtn).toHaveAttribute('aria-hidden', 'true');
   });
 
+  it('links a day between the Ledger and Activity sheets without stacking them', async () => {
+    const user = userEvent.setup();
+    const [dayBefore, yesterday] = getWindowDateKeys(TODAY, 3);
+    renderApp();
+    await hydrateStore();
+    await findTabBar();
+    const day = (date: string, tdee: number) => ({
+      [date]: { date, tdee, intake: 2150, deficit: tdee - 2150 },
+    });
+    act(() => {
+      get().handleUserDataChange('dailySnapshots', {
+        ...day(dayBefore, 2400),
+        ...day(yesterday, 2500),
+      } as unknown as DailySnapshots);
+    });
+
+    await tapTab(user, 'Logbook');
+    await user.click(
+      await screen.findByRole('button', { name: /^Yesterday,/ })
+    );
+    await screen.findByText('Daily ledger');
+    await user.click(screen.getByRole('button', { name: /^Activity.*steps/ }));
+    expect(await screen.findByText('Activity log')).toBeInTheDocument();
+    expect(screen.getAllByRole('dialog')).toHaveLength(2);
+
+    // Back to the Ledger sheet underneath, now on the day Activity moved to.
+    await user.click(screen.getByRole('button', { name: 'Previous day' }));
+    await user.click(screen.getByRole('button', { name: /^Energy balance/ }));
+    await waitFor(() => expect(screen.queryByText('Activity log')).toBeNull());
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(screen.getByRole('dialog')).toHaveTextContent('2,400');
+  });
+
   it('opens Rolling Energy Balance from the Daily Ledger calendar and closes it before the calendar on back', async () => {
     CapacitorMock.isNativePlatform.mockReturnValue(true);
     CapacitorMock.getPlatform.mockReturnValue('android');

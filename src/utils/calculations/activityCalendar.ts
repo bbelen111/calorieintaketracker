@@ -304,6 +304,16 @@ const resolveCardioItem = (
   };
 };
 
+/** In the order they happened; sessions without a start time come last. */
+const sortByStartTime = <Item extends { startTime: string | null }>(
+  items: Item[]
+): Item[] =>
+  items.sort((a, b) =>
+    a.startTime && b.startTime
+      ? a.startTime.localeCompare(b.startTime)
+      : Number(!a.startTime) - Number(!b.startTime)
+  );
+
 const buildActivityDayRecord = ({
   dateKey,
   steps,
@@ -367,25 +377,29 @@ const buildActivityDayRecord = ({
     ? resolveHeartRateZones(resolveHeartRateProfile(userData, dateKey))
     : null;
 
-  const resolvedTraining = rawTrainingSessions.map((session) =>
-    resolveTrainingItem(session, {
-      dateKey,
-      userData,
-      trainingTypes,
-      epocEnabled,
-      hrTrackingEnabled,
-      heartRateZoneModel,
-    })
+  const resolvedTraining = sortByStartTime(
+    rawTrainingSessions.map((session) =>
+      resolveTrainingItem(session, {
+        dateKey,
+        userData,
+        trainingTypes,
+        epocEnabled,
+        hrTrackingEnabled,
+        heartRateZoneModel,
+      })
+    )
   );
-  const resolvedCardio = rawCardioSessions.map((session) =>
-    resolveCardioItem(session, {
-      dateKey,
-      userData,
-      cardioTypes,
-      epocEnabled,
-      hrTrackingEnabled,
-      heartRateZoneModel,
-    })
+  const resolvedCardio = sortByStartTime(
+    rawCardioSessions.map((session) =>
+      resolveCardioItem(session, {
+        dateKey,
+        userData,
+        cardioTypes,
+        epocEnabled,
+        hrTrackingEnabled,
+        heartRateZoneModel,
+      })
+    )
   );
 
   const trainingCount = resolvedTraining.length;

@@ -943,6 +943,26 @@ export const EnergyMapCalculator = () => {
     [showActivityDayModal]
   );
 
+  // The two day sheets link to each other. If the other one is already open
+  // underneath, go back to it on this day instead of stacking it again.
+  const handleSwitchToDayLedger = (dateKey: DateKey) => {
+    if (dayLedgerModal.isOpen && !dayLedgerModal.isClosing) {
+      setDayLedgerSelectedDate(dateKey);
+      activityDayModal.requestClose();
+    } else {
+      handleOpenDayLedgerDetail(dateKey);
+    }
+  };
+
+  const handleSwitchToActivityDay = (dateKey: DateKey) => {
+    if (activityDayModal.isOpen && !activityDayModal.isClosing) {
+      setActivityDayDate(dateKey);
+      dayLedgerModal.requestClose();
+    } else {
+      handleOpenActivityDay(dateKey);
+    }
+  };
+
   useEffect(() => {
     if (!calendarModal.isClosing || calendarModalMode !== 'activity') {
       return undefined;
@@ -3790,7 +3810,7 @@ export const EnergyMapCalculator = () => {
             onAddCardioSession={openCardioModal}
             onEditCardioSession={handleEditCardioSession}
             onRemoveCardioSession={handleRemoveCardioSession}
-            onOpenDayLedger={handleOpenDayLedgerDetail}
+            onOpenDayLedger={handleSwitchToDayLedger}
           />
         </Suspense>
       )}
@@ -3827,8 +3847,6 @@ export const EnergyMapCalculator = () => {
             userData={userData}
             cardioSessions={userData.cardioSessions ?? []}
             trainingSessions={trainingSessions}
-            cardioTypes={cardioTypes}
-            trainingTypes={trainingTypes}
             neatOverride={
               dayLedgerSelectedDate
                 ? (userData.dailyNeatOverrides?.[dayLedgerSelectedDate] ?? null)
@@ -3837,6 +3855,7 @@ export const EnergyMapCalculator = () => {
             phaseLogV2={userData.phaseLogV2 ?? null}
             onSelectDate={setDayLedgerSelectedDate}
             onOpenBreakdown={handleOpenDayLedgerBreakdown}
+            onOpenActivityDay={handleSwitchToActivityDay}
           />
         </Suspense>
       )}

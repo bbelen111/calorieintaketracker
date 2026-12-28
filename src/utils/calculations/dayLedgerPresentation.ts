@@ -9,10 +9,6 @@ import {
   clampCustomTdeeModifierPercent,
   formatCustomTdeeModifierPercent,
 } from './customTdeeModifier.ts';
-import {
-  calculateCardioCalories,
-  calculateTrainingSessionCalories,
-} from './calculations.ts';
 import { STEP_SOURCES } from './steps.ts';
 import { getPreviousEntryDelta } from '../measurements/weight.ts';
 import {
@@ -33,11 +29,6 @@ import {
   getRestingHrSeries,
   sortHeartRateEntries,
 } from '../measurements/heartRate.ts';
-import {
-  getHeartRateZone,
-  resolveHeartRateProfile,
-  resolveHeartRateZones,
-} from './heartRate.ts';
 import { getSessionActiveMinutes } from '../sessions/sessionTiming.ts';
 import type {
   DayMeals,
@@ -54,17 +45,11 @@ import type {
 } from '../../types/measurements.ts';
 import type { PhaseLogV2 } from '../../types/phases.ts';
 import type { DateKey, Untrusted } from '../../types/primitives.ts';
-import type {
-  CardioSession,
-  CardioTypeCatalog,
-  TrainingSession,
-  TrainingTypeCatalog,
-} from '../../types/sessions.ts';
+import type { CardioSession, TrainingSession } from '../../types/sessions.ts';
 import type { DailySnapshot } from '../../types/snapshots.ts';
 import type { DailyNeatOverride, UserData } from '../../types/userData.ts';
 import type { DatedEntry } from '../measurements/weight.ts';
 import type { UnitFormatter } from '../units/unitFormatter.ts';
-import type { HeartRateZone, HeartRateZoneModel } from './heartRate.ts';
 
 type SnapshotInput = Partial<DailySnapshot> | null | undefined;
 /** A snapshot that passed `isValidDaySnapshot`. */
@@ -200,34 +185,6 @@ export interface DayLedgerCardSummary {
 interface NutritionSums
   extends Record<'calories' | MacroKey, number>, MicroValues {}
 
-type DaySession = CardioSession & TrainingSession;
-
-interface DaySessionRowsInput<Session> {
-  sessions: Session[] | null | undefined;
-  dateKey: DateKey;
-  kind: 'cardio' | 'training';
-  types:
-    Record<string, { label?: string; ambulatory?: boolean }> | null | undefined;
-  typeLabelFallback: string;
-  resolveCalories: (session: Session) => number;
-  zoneModel?: HeartRateZoneModel | null;
-}
-
-interface DaySessionRow {
-  heartRateZone: Pick<HeartRateZone, 'key' | 'index'> | null;
-  heartRateSource: string | null;
-  id: string;
-  kind: 'cardio' | 'training';
-  typeId: string;
-  label: string;
-  hasType: boolean;
-  durationMin: number;
-  effortDisplay: string;
-  calories: number;
-  startTime: string | null;
-  stepOverlapEnabled: boolean | null;
-}
-
 export interface DayLedgerDetailInput {
   snapshot?: SnapshotInput;
   dateKey?: string | null;
@@ -235,8 +192,6 @@ export interface DayLedgerDetailInput {
   userData?: Partial<UserData>;
   cardioSessions?: CardioSession[];
   trainingSessions?: TrainingSession[];
-  cardioTypes?: CardioTypeCatalog;
-  trainingTypes?: TrainingTypeCatalog;
   weightEntries?: WeightEntry[];
   bodyFatEntries?: BodyFatEntry[];
   stepEntries?: StepEntry[];
@@ -316,6 +271,15 @@ export const DAY_LEDGER_BALANCE_META = {
     cellClass: 'bg-surface-highlight border-border',
   },
 };
+
+/** `1,980 eaten · 2,520 burned`, the line that goes with a day's balance. */
+export const describeEatenAndBurned = (
+  day: { hasLoggedFood: boolean; intake: number; tdee: number },
+  units: UnitFormatter = METRIC_UNITS
+): string =>
+  day.hasLoggedFood
+    ? `${units.energy.value(day.intake)} eaten · ${units.energy.value(day.tdee)} burned`
+    : 'No food logged';
 
 /** A day with no food logged has no balance kind and reads as maintenance. */
 export const getDayBalanceMeta = (
@@ -1556,78 +1520,22 @@ const resolveStepProvenance = (
   return { source, steps: Math.max(0, Math.round(Number(entry?.steps) || 0)) };
 };
 
-/** "Moderate" / "Light" / "132 bpm" — mirrors HomeScreen's row copy. */
-const buildSessionEffortDisplay = (session: Partial<DaySession>) => {
-  const effortType = session?.effortType ?? 'intensity';
-  if (effortType === 'heartRate') {
-    const heartRate = Number(session?.averageHeartRate);
-    // Same guard as HomeScreen's rows: a stored 0 / '' is "N/A", not "0 bpm"
-    // (Number('') === 0 is finite, so a finite check alone printed "0 bpm").
-    return Number.isFinite(heartRate) && heartRate > 0
-      ? `${Math.round(heartRate)} bpm`
-      : 'N/A bpm';
-  }
-  const intensity = String(session?.intensity ?? 'moderate');
-  return intensity.charAt(0).toUpperCase() + intensity.slice(1);
-};
-
-const sortSessionRows = (rows: (DaySessionRow | null)[]): DaySessionRow[] =>
-  rows.filter(Boolean).sort((a, b) => {
-    if (a.startTime && b.startTime) {
-      return String(a.startTime).localeCompare(String(b.startTime));
-    }
-    return a.startTime ? -1 : b.startTime ? 1 : 0;
-  });
-
-/**
- * Read-only session rows for one tracked day. Calories resolve through the
- * same canonical formulas the HomeScreen rows and the breakdown use, so the
- * ledger can never disagree with the numbers computed elsewhere.
- */
-const buildDaySessionRows = <Session extends CardioSession | TrainingSession>({
-  sessions,
-  dateKey,
-  kind,
-  types,
-  typeLabelFallback,
-  resolveCalories,
-  zoneModel = null,
-}: DaySessionRowsInput<Session>) =>
-  sortSessionRows(
-    (Array.isArray(sessions) ? sessions : []).map((session) => {
-      if (normalizeDateKey(session?.date) !== dateKey) {
-        return null;
-      }
-      const typeId = session?.type;
-      const isHeartRate = (session?.effortType ?? 'intensity') === 'heartRate';
-      const zone = isHeartRate
-        ? getHeartRateZone(session?.averageHeartRate, zoneModel)
-        : null;
-      return {
-        heartRateZone: zone ? { key: zone.key, index: zone.index } : null,
-        heartRateSource: isHeartRate
-          ? (session?.heartRateSource ?? null)
-          : null,
-        id: String(session?.id ?? `${typeId}:${session?.startTime ?? ''}`),
-        kind,
-        typeId,
-        label: types?.[typeId]?.label ?? typeLabelFallback,
-        hasType: Boolean(types?.[typeId]),
-        durationMin: Math.round(getSessionActiveMinutes(session)),
-        effortDisplay: buildSessionEffortDisplay(session),
-        calories: Math.max(0, Math.round(resolveCalories(session))),
-        startTime:
-          typeof session?.startTime === 'string' ? session.startTime : null,
-        // Cardio only: step-overlap affects how that day's steps are counted.
-        stepOverlapEnabled:
-          kind === 'cardio'
-            ? Boolean(types?.[typeId]?.ambulatory) &&
-              'stepOverlapEnabled' in session &&
-              Boolean(session.stepOverlapEnabled)
-            : null,
-      };
-    })
+/** How many sessions a day holds and their time; their details are Activity's. */
+const summarizeDaySessions = (
+  sessions: (CardioSession | TrainingSession)[],
+  dateKey: DateKey
+) => {
+  const daySessions = sessions.filter(
+    (session) => normalizeDateKey(session?.date) === dateKey
   );
+  return {
+    count: daySessions.length,
+    minutes: daySessions.reduce(
+      (sum, session) => sum + Math.round(getSessionActiveMinutes(session)),
+      0
+    ),
+  };
+};
 
 /**
  * Phase-membership context for one date (read-only). Scans the normalized
@@ -1674,9 +1582,7 @@ const buildPhaseContext = (
  *
  * @param params.snapshot `dailySnapshots[dateKey]` record
  * @param params.dateKey `YYYY-MM-DD` the modal is presenting
- * @param params.userData profile for session kcal formulas
- * @param params.cardioTypes resolved cardio metadata
- * @param params.trainingTypes resolved training metadata
+ * @param params.userData unit preferences, for the weight's precision
  * @param params.neatOverride that date's `dailyNeatOverrides` record
  * @returns Display model, or `null` when the snapshot is
  *   missing/malformed or `dateKey` disagrees with the recorded date
@@ -1691,8 +1597,6 @@ export const buildDayLedgerDetailModel = (
     userData = {},
     cardioSessions = [],
     trainingSessions = [],
-    cardioTypes = {},
-    trainingTypes = {},
     weightEntries = [],
     bodyFatEntries = [],
     stepEntries = [],
@@ -1721,45 +1625,10 @@ export const buildDayLedgerDetailModel = (
     carryIn: num0(snapshot.epocCarryInCalories),
   };
 
-  // --- Sessions (read-only rows; canonical kcal formulas) ---
-  // Pricing reads the HR profile as of the day (zones, VO2 max, observed max),
-  // so it gets the same history arrays the breakdown sees.
-  const pricingUserData = {
-    ...userData,
-    heartRateEntries,
-    cardioSessions,
-    trainingSessions,
-  };
-  const zoneModel = resolveHeartRateZones(
-    resolveHeartRateProfile(pricingUserData, dayDate)
+  const sessions = summarizeDaySessions(
+    [...(cardioSessions ?? []), ...(trainingSessions ?? [])],
+    dayDate
   );
-  const sessions = [
-    ...buildDaySessionRows({
-      sessions: cardioSessions,
-      dateKey: dayDate,
-      kind: 'cardio',
-      types: cardioTypes,
-      typeLabelFallback: 'Unknown cardio type',
-      resolveCalories: (session) =>
-        calculateCardioCalories(session, pricingUserData, cardioTypes),
-      zoneModel,
-    }),
-    ...buildDaySessionRows({
-      sessions: trainingSessions,
-      dateKey: dayDate,
-      kind: 'training',
-      types: trainingTypes,
-      typeLabelFallback: 'Unknown training type',
-      resolveCalories: (session) =>
-        calculateTrainingSessionCalories(
-          session,
-          pricingUserData,
-          trainingTypes
-        ),
-      zoneModel,
-    }),
-  ];
-  const sessionsTotal = sessions.reduce((sum, row) => sum + row.calories, 0);
   // --- Nutrition (canonical `nutritionData`, per-meal ledger) ---
   const dayNutrition: DayMeals =
     nutritionData && typeof nutritionData === 'object'
@@ -1848,7 +1717,6 @@ export const buildDayLedgerDetailModel = (
     tef: num0(snapshot.tef),
     epoc,
     sessions,
-    sessionsTotal,
     nutrition,
     measurements: {
       weight: buildMeasurementWithDelta(

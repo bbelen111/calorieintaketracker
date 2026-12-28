@@ -1,4 +1,6 @@
+import { getGoalMeta } from '../../../../constants/goals/goals.ts';
 import type { ReactNode } from 'react';
+import type { ActivityDayRecord } from '../../../../utils/calculations/activityCalendar.ts';
 
 const NBSP = '\u00A0';
 
@@ -18,6 +20,8 @@ const PILL_TONES = {
   blue: 'text-accent-blue border-accent-blue/20 bg-accent-blue/10',
   green: 'text-accent-green border-accent-green/20 bg-accent-green/10',
   red: 'text-accent-red border-accent-red/20 bg-accent-red/10',
+  pink: 'text-accent-pink border-accent-pink/20 bg-accent-pink/10',
+  orange: 'text-accent-orange border-accent-orange/20 bg-accent-orange/10',
   amber: 'text-accent-amber border-accent-amber/20 bg-accent-amber/10',
   muted: 'text-muted border-border bg-surface-highlight',
 };
@@ -42,6 +46,34 @@ export const InProgressPill = () => (
     In progress
   </CalendarPill>
 );
+
+/** The goal a day was lived under. */
+export const GoalPill = ({ goal }: { goal: string | null }) => {
+  const meta = getGoalMeta(goal);
+  return meta ? (
+    <span
+      className={`shrink-0 px-2 py-0.5 rounded-md text-[10px] font-bold leading-tight whitespace-nowrap ${meta.color} text-primary-foreground`}
+    >
+      {meta.label}
+    </span>
+  ) : null;
+};
+
+export const ActivityKindPill = ({ day }: { day: ActivityDayRecord }) => {
+  if (day.hasTraining) {
+    return (
+      <CalendarPill tone="blue">
+        {day.hasCardio ? 'Workout + Cardio' : 'Workout'}
+      </CalendarPill>
+    );
+  }
+  if (day.hasCardio) return <CalendarPill tone="red">Cardio</CalendarPill>;
+  return (
+    <CalendarPill tone="muted">
+      {day.hasSteps ? 'Steps only' : 'Rest'}
+    </CalendarPill>
+  );
+};
 
 export const CalendarLegendItem = ({
   swatchClass,

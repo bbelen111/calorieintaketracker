@@ -1137,6 +1137,23 @@ describe('CalendarModal unified Option 1 behavior', () => {
     expect(onOpenDayDetail).not.toHaveBeenCalled();
   });
 
+  it('leaves the keys to a sheet stacked on top of it', () => {
+    const onOpenDayDetail = vi.fn();
+    render(
+      <>
+        {ledgerModal({ selectedDate: '2026-03-01', onOpenDayDetail })}
+        <div role="dialog">
+          <button type="button">In the sheet</button>
+        </div>
+      </>
+    );
+    const isUnhandled = fireEvent.keyDown(screen.getByText('In the sheet'), {
+      key: 'Enter',
+    });
+    expect(isUnhandled).toBe(true);
+    expect(onOpenDayDetail).not.toHaveBeenCalled();
+  });
+
   it('applies unified p-5 modal padding and mt-5 Close button spacing in both modes', () => {
     const { unmount } = renderTrackerModal();
     const trackerClose = screen.getByRole('button', { name: 'Close' });

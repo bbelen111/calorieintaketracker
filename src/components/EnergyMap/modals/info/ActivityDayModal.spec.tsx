@@ -87,16 +87,76 @@ describe('ActivityDayModal', () => {
   it('renders hero composition card, read-only steps, and zero step edit/add controls', () => {
     renderModal();
 
-    expect(screen.getByTestId('activity-day-hero')).toBeInTheDocument();
-    expect(screen.getByTestId('activity-day-burn-bar')).toBeInTheDocument();
-    expect(screen.getByText('Training + Cardio')).toBeInTheDocument();
+    const hero = document.querySelector('[data-part="day-hero"]')!;
+    expect(hero.querySelector('[data-part="burn-bar"]')).toBeInTheDocument();
+    expect(hero).toHaveTextContent('8,500 steps2 sessions');
+    expect(screen.getByText('Workout + Cardio')).toBeInTheDocument();
     expect(screen.getByText('8,500')).toBeInTheDocument();
-    expect(screen.getByText('85%')).toBeInTheDocument();
+    expect(screen.getByText('85% of step goal')).toBeInTheDocument();
+    expect(document.querySelector('[data-part="step-bar"]')).toHaveClass(
+      'bg-accent-blue'
+    );
 
     expect(screen.queryByRole('button', { name: /edit step/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /log step/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /add step/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /delete step/i })).toBeNull();
+  });
+
+  it('turns the step bar green at the goal and shows floors only when synced', () => {
+    const { unmount } = renderModal();
+    expect(screen.queryByText('Floors')).toBeNull();
+    unmount();
+
+    renderModal({
+      stepEntries: [
+        {
+          date: '2026-03-10',
+          steps: 12000,
+          source: 'healthConnect',
+          flightsClimbed: 12,
+        },
+      ],
+    });
+    expect(screen.getByText('Step goal hit')).toBeInTheDocument();
+    expect(document.querySelector('[data-part="step-bar"]')).toHaveClass(
+      'bg-accent-green'
+    );
+    expect(screen.getByText('Floors').parentElement).toHaveTextContent('12');
+  });
+
+  it('lists sessions in the order they happened, with totals for several', () => {
+    const session = (id: number, startTime: string | null) => ({
+      id,
+      date: '2026-03-10',
+      type: 'strength',
+      activeDurationSeconds: 1800,
+      intensity: 'moderate',
+      startTime,
+    });
+    renderModal({
+      trainingSessions: [
+        session(1, null),
+        session(2, '18:30'),
+        session(3, '07:10'),
+      ],
+    });
+
+    expect(
+      screen.getByRole('heading', {
+        name: /^Workouts · 3 · 1h 30m · \d+ kcal$/,
+      })
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByText(/30 min · Moderate/).map((row) => row.textContent)
+    ).toEqual([
+      '07:10 · 30 min · Moderate',
+      '18:30 · 30 min · Moderate',
+      '30 min · Moderate',
+      '30 min · Moderate', // the cardio session
+    ]);
+    // One session's row already says how long it was.
+    expect(screen.getByRole('heading', { name: 'Cardio · 1' })).toBeVisible();
   });
 
   it('says which steps a cardio session already covers', () => {
@@ -184,42 +244,49 @@ describe('ActivityDayModal', () => {
     expect(screen.getByRole('button', { name: 'Next day' })).toBeDisabled();
   });
 
-  it('shows Ledger cross-link only when a valid snapshot exists for the date', async () => {
-    const user = userEvent.setup();
-    const onOpenDayLedger = vi.fn();
-    const { rerender } = renderModal({
-      dailySnapshots: {},
-      onOpenDayLedger,
+  describe('energy balance link', () => {
+    const at = (overrides = {}) =>
+      ({
+        '2026-03-10': {
+          date: '2026-03-10',
+          tdee: 2400,
+          intake: 2100,
+          deficit: 300,
+          ...overrides,
+        },
+      }) as unknown as DailySnapshots;
+    const getLink = () =>
+      screen.queryByRole('button', { name: /^Energy balance/ });
+
+    it('shows only for a day the Ledger has, and opens it', async () => {
+      const user = userEvent.setup();
+      const onOpenDayLedger = vi.fn();
+      const { unmount } = renderModal();
+      expect(getLink()).toBeNull();
+      unmount();
+
+      renderModal({ dailySnapshots: at(), onOpenDayLedger });
+      expect(getLink()).toHaveTextContent('2,100 eaten · 2,400 burned-300');
+      expect(screen.getByText('-300')).toHaveClass('text-accent-red');
+      await user.click(getLink()!);
+      expect(onOpenDayLedger).toHaveBeenCalledWith('2026-03-10');
     });
 
-    expect(
-      screen.queryByRole('button', { name: /View full day in Ledger/i })
-    ).toBeNull();
+    it('shows no figure without food, or for today', () => {
+      const { unmount } = renderModal({
+        dailySnapshots: at({ intake: 0, deficit: 2400 }),
+      });
+      expect(getLink()).toHaveTextContent('No food logged—');
+      unmount();
 
-    rerender(
-      <ActivityDayModal
-        isOpen
-        isClosing={false}
-        onClose={vi.fn()}
-        dateKey={'2026-03-10' as DateKey}
-        onSelectDate={vi.fn()}
-        userData={USER_DATA}
-        dailySnapshots={
-          {
-            '2026-03-10': {
-              date: '2026-03-10' as DateKey,
-              tdee: 2400,
-              intake: 2100,
-            },
-          } as DailySnapshots
-        }
-        onOpenDayLedger={onOpenDayLedger}
-      />
-    );
-
-    await user.click(
-      screen.getByRole('button', { name: /View full day in Ledger/i })
-    );
-    expect(onOpenDayLedger).toHaveBeenCalledWith('2026-03-10');
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-03-10T12:00:00'));
+      try {
+        renderModal({ dailySnapshots: at() });
+        expect(getLink()).toHaveTextContent('2,100 eaten · 2,400 burned—');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });

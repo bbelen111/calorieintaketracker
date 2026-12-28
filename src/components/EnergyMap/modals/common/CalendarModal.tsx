@@ -511,6 +511,11 @@ export const CalendarModal = ({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (!focusedDate) return;
+      // A day sheet stacked on top keeps its own keys.
+      const dialog =
+        event.target instanceof Element &&
+        event.target.closest('[role="dialog"]');
+      if (dialog && !dialog.contains(calendarPaneRef.current)) return;
 
       const currentDate = new Date(`${focusedDate}T00:00:00Z`);
       const nextDate = new Date(currentDate);

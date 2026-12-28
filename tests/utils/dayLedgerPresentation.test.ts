@@ -833,12 +833,6 @@ const detailInput = (overrides = {}) => ({
       startTime: '07:30',
     },
   ],
-  cardioTypes: {
-    running: { label: 'Running', met: { moderate: 8 }, ambulatory: true },
-  },
-  trainingTypes: {
-    trainingtype_1: { label: 'Bodybuilding', caloriesPerHour: 220 },
-  },
   weightEntries: [
     { date: '2026-03-05', weight: 74.2 },
     { date: '2026-03-10', weight: 74 },
@@ -858,20 +852,8 @@ test('buildDayLedgerDetailModel assembles sessions, meals and measurements', () 
   assert.ok(model);
   assert.equal(model.date, '2026-03-10');
 
-  // Sessions: only this date's, both kinds, calories via canonical formulas
-  assert.equal(model.sessions.length, 2);
-  const cardio = model.sessions.find((row) => row.kind === 'cardio');
-  const training = model.sessions.find((row) => row.kind === 'training');
-  assert.equal(cardio!.label, 'Running');
-  assert.equal(cardio!.effortDisplay, 'Moderate');
-  assert.equal(cardio!.stepOverlapEnabled, true);
-  assert.equal(training!.label, 'Bodybuilding');
-  assert.equal(training!.effortDisplay, 'Vigorous');
-  // (MET 8 - 1 resting) x 74kg x 0.5h = 259
-  assert.equal(cardio!.calories, 259);
-  // 220 cal/h x 74/75 kg x 1.25 (vigorous) x 1.25h = 339.2 -> 339
-  assert.equal(training!.calories, 339);
-  assert.equal(model.sessionsTotal, 259 + 339);
+  // Sessions: only this date's, both kinds together (30 + 75 min)
+  assert.deepEqual(model.sessions, { count: 2, minutes: 105 });
 
   // Nutrition: meal rows in MEAL_TYPE_ORDER, only non-empty meals
   assert.equal(model.nutrition.hasEntries, true);
@@ -903,32 +885,6 @@ test('buildDayLedgerDetailModel assembles sessions, meals and measurements', () 
   assert.equal(model.epoc.total, 60);
   assert.equal(model.epoc.carryIn, 25);
   assert.equal(model.epoc.fromToday, 60);
-});
-
-test('buildDayLedgerDetailModel HR effort copy matches HomeScreen (no "0 bpm")', () => {
-  const hrSession = (averageHeartRate: unknown) => ({
-    id: `hr-${String(averageHeartRate)}`,
-    date: '2026-03-10',
-    type: 'running',
-    activeDurationSeconds: 1800,
-    intensity: 'moderate',
-    effortType: 'heartRate',
-    averageHeartRate,
-    startTime: '18:00',
-  });
-  const effortFor = (averageHeartRate: unknown) =>
-    buildDayLedgerDetailModel(
-      detailInput({
-        cardioSessions: [hrSession(averageHeartRate)],
-        trainingSessions: [],
-      }) as unknown as DayLedgerDetailInput
-    )!.sessions[0].effortDisplay;
-
-  assert.equal(effortFor(152), '152 bpm');
-  assert.equal(effortFor(0), 'N/A bpm');
-  assert.equal(effortFor(''), 'N/A bpm');
-  assert.equal(effortFor(null), 'N/A bpm');
-  assert.equal(effortFor(undefined), 'N/A bpm');
 });
 
 test('buildDayLedgerDetailModel rejects a stale dateKey and malformed snapshots', () => {
