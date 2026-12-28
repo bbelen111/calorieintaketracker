@@ -5,6 +5,7 @@
 ### Food Search/Favourites UI Architecture
 
 - `FoodSearchModal` is the **canonical** food favourites UI surface (`viewMode === 'favourites'`).
+- `MealTypePickerModal` shows the Tracker's selected date as the shared `common/CalendarDateChip.tsx` pill beside its title when that date is not today (same calendar chip as `CalorieBreakdownModal` and the session forms), wired from `EnergyMapCalculator`'s `trackerSelectedDate`.
 - `FoodFavouritesModal` was removed as redundant and should **not** be reintroduced.
 - `FoodSearchModal` is now a **5-mode surface**: local search, online search, favourites, recents, and AI chat (`viewMode` + `searchMode` state machine).
 - `FoodSearchModal` now composes focused panel components from `modals/fullscreen/panels/`:

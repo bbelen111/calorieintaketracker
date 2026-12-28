@@ -1,13 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import {
-  ArrowRight,
-  CalendarDays,
-  ChevronDown,
-  Lock,
-  Target,
-  X,
-} from 'lucide-react';
+import { ArrowRight, ChevronDown, Lock, Target, X } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
+import { CalendarDateChip } from '../../common/CalendarDateChip.tsx';
 import { ModalShell } from '../../common/ModalShell.tsx';
 import { CollapsibleSection } from '../../common/CollapsibleSection.tsx';
 import { SegmentedToggle } from '../../common/SegmentedToggle.tsx';
@@ -539,11 +533,8 @@ export const CalorieBreakdownModal = ({
               <h3 className="text-foreground font-bold text-xl">
                 Calorie Breakdown
               </h3>
-              {showDateChip && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold text-accent-blue border border-accent-blue/20 bg-accent-blue/10">
-                  <CalendarDays size={11} />
-                  {dateLabel}
-                </span>
+              {showDateChip && dateLabel && (
+                <CalendarDateChip label={dateLabel} />
               )}
             </div>
             <p className="text-muted text-sm mt-1">

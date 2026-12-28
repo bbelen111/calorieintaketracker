@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronRight, Settings, Utensils } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { shallow } from 'zustand/shallow';
+import { CalendarDateChip } from '../../common/CalendarDateChip.tsx';
 import { ModalShell } from '../../common/ModalShell.tsx';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
@@ -10,11 +11,18 @@ import {
   getMealTypeById,
 } from '../../../../constants/meal/mealTypes.ts';
 import { isEventInside } from '../../../../utils/visuals/domEvents.ts';
+import {
+  getTodayDateKey,
+  normalizeDateKey,
+} from '../../../../utils/data/dateKeys.ts';
+import { formatDateLabel } from '../../../../utils/measurements/weight.ts';
+import type { DateKey } from '../../../../types/primitives.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 
 interface MealTypePickerModalProps extends ModalBaseProps {
   onSelect?: (mealTypeId: string) => void;
   mealTypeItemCounts?: Record<string, number>;
+  dateKey?: DateKey | null;
 }
 
 // Also consumed by Settings -> Food & Macros so the two surfaces share one list.
@@ -83,8 +91,20 @@ export const MealTypePickerModal = ({
   onClose,
   onSelect,
   mealTypeItemCounts = {}, // { [mealTypeId]: number }
+  dateKey = null,
 }: MealTypePickerModalProps) => {
   const reduceMotion = useReducedMotionPreference();
+  const resolvedDateKey = normalizeDateKey(dateKey);
+  const isPastDate =
+    resolvedDateKey !== null && resolvedDateKey !== getTodayDateKey();
+  const formattedDate = isPastDate
+    ? formatDateLabel(resolvedDateKey, {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      })
+    : '';
   const { foodSearchDefaultEntry, setFoodSearchDefaultEntry } =
     useEnergyMapStore(
       (state) => ({
@@ -183,93 +203,100 @@ export const MealTypePickerModal = ({
       onClose={handleClose}
       contentClassName="w-full md:max-w-md p-6"
     >
-      <div className="flex items-center justify-between gap-2.5 mb-5">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <Utensils
-            className="text-accent-blue shrink-0"
-            size={22}
-            aria-hidden="true"
-          />
-          <h3 className="text-foreground font-bold text-2xl leading-tight truncate">
-            Select Meal
-          </h3>
+      <div className="flex items-start justify-between gap-2.5 mb-5">
+        <div className="flex min-w-0 flex-1 items-start gap-2.5">
+          <span className="flex h-[1.25em] shrink-0 items-center text-2xl leading-tight">
+            <Utensils
+              className="text-accent-blue"
+              size={22}
+              aria-hidden="true"
+            />
+          </span>
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+            <h3 className="text-foreground font-bold text-2xl leading-tight">
+              Select Meal
+            </h3>
+            {formattedDate && <CalendarDateChip label={formattedDate} />}
+          </div>
         </div>
 
-        <div className="relative shrink-0" ref={defaultEntryMenuRef}>
-          <button
-            type="button"
-            onClick={() => setIsDefaultEntryMenuOpen((previous) => !previous)}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors pressable-inline focus-ring ${
-              isDefaultEntryMenuOpen
-                ? 'border-accent-blue/60 bg-accent-blue/15 text-accent-blue'
-                : 'border-border/70 bg-surface-highlight/55 text-muted md:hover:border-muted/50 md:hover:text-foreground'
-            }`}
-            aria-label={`Food search default settings: ${activeDefaultEntryOption.label}`}
-            aria-expanded={isDefaultEntryMenuOpen}
-            aria-haspopup="menu"
-          >
-            <Settings size={14} aria-hidden="true" />
-            <span>{activeDefaultEntryOption.shortLabel}</span>
-          </button>
+        <span className="flex h-[1.25em] shrink-0 items-center text-2xl leading-tight">
+          <div className="relative" ref={defaultEntryMenuRef}>
+            <button
+              type="button"
+              onClick={() => setIsDefaultEntryMenuOpen((previous) => !previous)}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors pressable-inline focus-ring ${
+                isDefaultEntryMenuOpen
+                  ? 'border-accent-blue/60 bg-accent-blue/15 text-accent-blue'
+                  : 'border-border/70 bg-surface-highlight/55 text-muted md:hover:border-muted/50 md:hover:text-foreground'
+              }`}
+              aria-label={`Food search default settings: ${activeDefaultEntryOption.label}`}
+              aria-expanded={isDefaultEntryMenuOpen}
+              aria-haspopup="menu"
+            >
+              <Settings size={14} aria-hidden="true" />
+              <span>{activeDefaultEntryOption.shortLabel}</span>
+            </button>
 
-          <AnimatePresence>
-            {isDefaultEntryMenuOpen ? (
-              <motion.div
-                role="menu"
-                aria-label="Default Food Search start"
-                initial={popoverMotion.initial}
-                animate={popoverMotion.animate}
-                exit={popoverMotion.exit}
-                transition={popoverMotion.transition}
-                className="absolute right-0 top-full mt-2 z-1250 origin-top-right w-[min(17.5rem,calc(100vw-4rem))] rounded-xl border border-border/80 bg-surface shadow-xl p-2"
-              >
-                <p className="px-2 pt-1 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
-                  Default Food Search start
-                </p>
+            <AnimatePresence>
+              {isDefaultEntryMenuOpen ? (
+                <motion.div
+                  role="menu"
+                  aria-label="Default Food Search start"
+                  initial={popoverMotion.initial}
+                  animate={popoverMotion.animate}
+                  exit={popoverMotion.exit}
+                  transition={popoverMotion.transition}
+                  className="absolute right-0 top-full mt-2 z-1250 origin-top-right w-[min(17.5rem,calc(100vw-4rem))] rounded-xl border border-border/80 bg-surface shadow-xl p-2"
+                >
+                  <p className="px-2 pt-1 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
+                    Default Food Search start
+                  </p>
 
-                <div className="space-y-1">
-                  {FOOD_SEARCH_DEFAULT_ENTRY_OPTIONS.map((option) => {
-                    const isSelected =
-                      resolvedFoodSearchDefaultEntry === option.id;
+                  <div className="space-y-1">
+                    {FOOD_SEARCH_DEFAULT_ENTRY_OPTIONS.map((option) => {
+                      const isSelected =
+                        resolvedFoodSearchDefaultEntry === option.id;
 
-                    return (
-                      <button
-                        key={option.id}
-                        type="button"
-                        role="menuitemradio"
-                        aria-checked={isSelected}
-                        onClick={() => handleDefaultEntrySelect(option.id)}
-                        className={`w-full rounded-lg border px-2.5 py-2 text-left transition-colors pressable-card focus-ring ${
-                          isSelected
-                            ? 'border-accent-blue/50 bg-accent-blue/12'
-                            : 'border-transparent bg-transparent md:hover:bg-surface-highlight/60'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="text-sm font-semibold text-foreground leading-tight">
-                              {option.label}
-                            </p>
-                            <p className="text-xs text-muted mt-0.5 leading-tight">
-                              {option.description}
-                            </p>
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={isSelected}
+                          onClick={() => handleDefaultEntrySelect(option.id)}
+                          className={`w-full rounded-lg border px-2.5 py-2 text-left transition-colors pressable-card focus-ring ${
+                            isSelected
+                              ? 'border-accent-blue/50 bg-accent-blue/12'
+                              : 'border-transparent bg-transparent md:hover:bg-surface-highlight/60'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-foreground leading-tight">
+                                {option.label}
+                              </p>
+                              <p className="text-xs text-muted mt-0.5 leading-tight">
+                                {option.description}
+                              </p>
+                            </div>
+                            {isSelected ? (
+                              <Check
+                                size={15}
+                                className="text-accent-blue shrink-0"
+                                aria-hidden="true"
+                              />
+                            ) : null}
                           </div>
-                          {isSelected ? (
-                            <Check
-                              size={15}
-                              className="text-accent-blue shrink-0"
-                              aria-hidden="true"
-                            />
-                          ) : null}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </motion.div>
-            ) : null}
-          </AnimatePresence>
-        </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
+          </div>
+        </span>
       </div>
 
       <div className="space-y-2.5">

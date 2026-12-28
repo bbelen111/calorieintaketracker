@@ -7,6 +7,8 @@ import {
 } from './MealTypePickerModal.tsx';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 import { MEAL_TYPE_ORDER } from '../../../../constants/meal/mealTypes.ts';
+import { getTodayDateKey } from '../../../../utils/data/dateKeys.ts';
+import type { DateKey } from '../../../../types/primitives.ts';
 
 const INITIAL_STATE = useEnergyMapStore.getState();
 
@@ -130,6 +132,39 @@ describe('MealTypePickerModal', () => {
         name: 'Food search default settings: AI Chat',
       })
     ).toHaveTextContent('AI Chat');
+  });
+
+  it('shows a past date as the calendar chip and hides it for today', () => {
+    const { unmount } = render(
+      <MealTypePickerModal
+        isOpen
+        isClosing={false}
+        onClose={vi.fn()}
+        onSelect={vi.fn()}
+        dateKey={'2020-01-15' as DateKey}
+      />
+    );
+
+    const chip = screen.getByText(/2020/);
+    expect(chip).toHaveClass(
+      'rounded-full',
+      'text-accent-blue',
+      'bg-accent-blue/10'
+    );
+    expect(chip.querySelector('svg')).not.toBeNull();
+    unmount();
+
+    const today = getTodayDateKey();
+    render(
+      <MealTypePickerModal
+        isOpen
+        isClosing={false}
+        onClose={vi.fn()}
+        onSelect={vi.fn()}
+        dateKey={today}
+      />
+    );
+    expect(screen.queryByText(new RegExp(today.slice(0, 4)))).toBeNull();
   });
 
   it('closes without selecting when Cancel is clicked', async () => {

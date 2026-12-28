@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
-import { CalendarDays, ChevronsUpDown, Info, Star, X } from 'lucide-react';
+import { ChevronsUpDown, Info, Star, X } from 'lucide-react';
 import { AnimatedNumber } from './AnimatedNumber.tsx';
+import { CalendarDateChip } from './CalendarDateChip.tsx';
 import { ModalShell } from './ModalShell.tsx';
 import { useUnits } from '../../../hooks/useUnits.ts';
 import type { LucideIcon } from 'lucide-react';
@@ -106,12 +107,7 @@ export const SessionFormShell = ({
               <h3 className="text-foreground font-bold text-xl leading-tight">
                 {title}
               </h3>
-              {dateLabel && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-accent-blue/20 bg-accent-blue/10 px-2.5 py-0.5 text-[10px] font-semibold text-accent-blue">
-                  <CalendarDays size={11} aria-hidden="true" />
-                  {dateLabel}
-                </span>
-              )}
+              {dateLabel && <CalendarDateChip label={dateLabel} />}
             </div>
           </div>
           <span className="flex h-[1.25em] shrink-0 items-center text-xl leading-tight">

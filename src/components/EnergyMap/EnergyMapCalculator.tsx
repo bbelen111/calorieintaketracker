@@ -3877,6 +3877,7 @@ export const EnergyMapCalculator = () => {
         onClose={mealTypePickerModal.requestClose}
         onSelect={handleMealTypeSelect}
         mealTypeItemCounts={selectedDateMealTypeItemCounts}
+        dateKey={trackerSelectedDate}
       />
 
       {(foodSearchModal.isOpen || foodSearchModal.isClosing) && (
