@@ -184,10 +184,16 @@ export const enrichTrackerCalendarCells = (
     };
   });
 
+/**
+ * A month's average food, over its finished days with food. Today is still
+ * being eaten, so it joins once it is over; `hasFoodToday` only tells an empty
+ * month apart from one whose first logged day is today.
+ */
 export const computeTrackerMonthInsights = (
   currentYear: number,
   currentMonth: number,
-  nutritionData: NutritionData = {}
+  nutritionData: NutritionData,
+  todayStr: DateKey
 ) => {
   const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
 
@@ -196,6 +202,7 @@ export const computeTrackerMonthInsights = (
   let totalCarbs = 0;
   let totalFats = 0;
   let daysWithData = 0;
+  let hasFoodToday = false;
 
   for (let day = 1; day <= daysInMonth; day += 1) {
     const date = new Date(Date.UTC(currentYear, currentMonth, day));
@@ -203,7 +210,10 @@ export const computeTrackerMonthInsights = (
     const dateData = nutritionData[dateStr] || {};
     const allEntries = Object.values(dateData).flat();
 
-    if (allEntries.length > 0) {
+    if (dateStr === todayStr) {
+      hasFoodToday = allEntries.length > 0;
+    }
+    if (dateStr < todayStr && allEntries.length > 0) {
       daysWithData += 1;
       const dayMacros = allEntries.reduce(
         (acc, entry) => ({
@@ -229,6 +239,7 @@ export const computeTrackerMonthInsights = (
       avgFats: 0,
       daysWithData: 0,
       daysInMonth,
+      hasFoodToday,
     };
   }
 
@@ -239,6 +250,7 @@ export const computeTrackerMonthInsights = (
     avgFats: Math.round(totalFats / daysWithData),
     daysWithData,
     daysInMonth,
+    hasFoodToday,
   };
 };
 
@@ -633,7 +645,9 @@ export const TrackerMonthSummaryContent = ({
       >
         <CalendarX className="text-muted/50" size={36} />
         <p className="text-muted text-xs mt-2 max-w-[240px]">
-          No logged food this month yet. Tap a highlighted day to preview it.
+          {monthlyInsights.hasFoodToday
+            ? 'Averages start once today is over. Tap a highlighted day to preview it.'
+            : 'No logged food this month yet. Tap a highlighted day to preview it.'}
         </p>
       </motion.div>
 

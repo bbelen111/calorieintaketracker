@@ -798,6 +798,28 @@ describe('CalendarModal month totals while today is in progress', () => {
     expect(within(balanceTile!).getByText('-850')).toBeInTheDocument();
   });
 
+  it('averages the food calendar over finished days only', () => {
+    vi.setSystemTime(new Date(2026, 2, 3, 12));
+    const nutritionData = {
+      '2026-03-01': mealEntry(2000),
+      '2026-03-02': mealEntry(2200),
+      '2026-03-03': mealEntry(300),
+    };
+    const { unmount } = renderTrackerModal({ nutritionData });
+    const averages = screen
+      .getByText('Avg Energy')
+      .closest<HTMLElement>('[aria-hidden="false"]')!;
+    expect(within(averages).getByText('2100')).toBeInTheDocument();
+    expect(screen.getByText('2/31 days')).toBeInTheDocument();
+    unmount();
+
+    // Only today has food: the month is not empty, its averages just wait.
+    renderTrackerModal({ nutritionData: { '2026-03-03': mealEntry(300) } });
+    expect(
+      screen.getByText(/Averages start once today is over/).parentElement
+    ).toHaveAttribute('aria-hidden', 'false');
+  });
+
   it('explains the empty ledger summary on the first of the month', () => {
     vi.setSystemTime(new Date(2026, 2, 1, 12));
     renderLedgerModal();

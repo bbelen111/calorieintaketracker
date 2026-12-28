@@ -597,7 +597,12 @@ export const CalendarModal = ({
     () =>
       isLedger || isMeasurement || isActivity
         ? null
-        : computeTrackerMonthInsights(currentYear, currentMonth, nutritionData),
+        : computeTrackerMonthInsights(
+            currentYear,
+            currentMonth,
+            nutritionData,
+            todayStr
+          ),
     [
       currentMonth,
       currentYear,
@@ -605,6 +610,7 @@ export const CalendarModal = ({
       isLedger,
       isMeasurement,
       nutritionData,
+      todayStr,
     ]
   );
 
