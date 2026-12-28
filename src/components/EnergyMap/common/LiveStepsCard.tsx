@@ -141,7 +141,7 @@ const ActivityStepsWeeklyStrip = ({
   }
 
   return (
-    <div className="mt-3 flex items-center justify-between gap-3">
+    <div className="mt-4 flex items-center justify-between gap-3">
       <div className="flex items-center gap-2 shrink-0">
         <span className="text-xs font-medium text-muted/80 leading-none">
           Last 7d
@@ -335,7 +335,7 @@ export const LiveStepsCard = ({
             </p>
             {stepGoal > 0 && (
               <p
-                className={`text-sm font-semibold tabular-nums shrink-0 ${
+                className={`text-sm font-semibold tabular-nums leading-none shrink-0 ${
                   steps > 0
                     ? isGoalMet
                       ? 'text-accent-green'
@@ -348,8 +348,8 @@ export const LiveStepsCard = ({
             )}
           </div>
 
-          {stepGoal > 0 && (
-            <div className="mt-3">
+          {stepGoal > 0 ? (
+            <div className="mt-1.5 min-h-[calc(1rem*var(--font-scale))] flex items-center">
               <div className="w-full bg-surface-highlight/80 rounded-full h-2 overflow-hidden">
                 <div
                   className={`h-full rounded-full transition-all duration-300 ${
@@ -361,6 +361,8 @@ export const LiveStepsCard = ({
                 />
               </div>
             </div>
+          ) : (
+            <p className="text-muted text-xs mt-1.5">Steps today</p>
           )}
 
           <ActivityStepsWeeklyStrip
@@ -705,7 +707,7 @@ export const LiveStepsCard = ({
             isTarget ? 'border-accent-blue/40' : 'border-border'
           } ${className}`}
         >
-          <div className="flex items-start justify-between gap-2 mb-4">
+          <div className="flex items-start justify-between gap-3 mb-4">
             <div className="flex items-center gap-3 min-w-0">
               <Footprints
                 className="text-accent-green shrink-0"
@@ -768,7 +770,7 @@ export const LiveStepsCard = ({
             </p>
             {stepGoal > 0 && (
               <p
-                className={`text-sm font-semibold tabular-nums shrink-0 ${
+                className={`text-sm font-semibold tabular-nums leading-none shrink-0 ${
                   steps > 0
                     ? isGoalMet
                       ? 'text-accent-green'
@@ -781,8 +783,8 @@ export const LiveStepsCard = ({
             )}
           </div>
 
-          {stepGoal > 0 && (
-            <div className="mt-3">
+          {stepGoal > 0 ? (
+            <div className="mt-1.5 min-h-[calc(1rem*var(--font-scale))] flex items-center">
               <div className="w-full bg-surface-highlight/80 rounded-full h-2 overflow-hidden">
                 <div
                   className={`h-full rounded-full transition-all duration-300 ${
@@ -794,6 +796,8 @@ export const LiveStepsCard = ({
                 />
               </div>
             </div>
+          ) : (
+            <p className="text-muted text-xs mt-1.5">Steps today</p>
           )}
 
           <ActivityStepsWeeklyStrip

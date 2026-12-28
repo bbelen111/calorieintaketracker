@@ -945,4 +945,78 @@ describe('ActivityScreen', () => {
       ).toBeNull()
     );
   });
+
+  it('aligns Steps hero vertical rhythm with Workouts and Cardio across goal and zero-goal states', () => {
+    const today = getTodayDateKey();
+    const { rerender } = renderActivityScreen({
+      userData: {
+        ...initialStoreState.userData,
+        stepEntries: [{ date: today, steps: 7588 }],
+        stepGoal: 10000,
+      },
+      trainingSessions: [],
+      cardioSessions: [],
+    });
+
+    const stepsCard = screen
+      .getByRole('heading', { name: "Today's Steps" })
+      .closest<HTMLElement>('[role="button"]')!;
+    const workoutCard = screen
+      .getByRole('heading', { name: 'Workouts' })
+      .closest<HTMLElement>('[role="button"]')!;
+    const cardioCard = screen
+      .getByRole('heading', { name: 'Cardio' })
+      .closest<HTMLElement>('[role="button"]')!;
+
+    expect(within(stepsCard).getByText('76%')).toHaveClass('leading-none');
+    const progressTrack = stepsCard.querySelector(
+      '.min-h-\\[calc\\(1rem\\*var\\(--font-scale\\)\\)\\]'
+    );
+    expect(progressTrack).not.toBeNull();
+    expect(progressTrack).toHaveClass('mt-1.5', 'flex', 'items-center');
+
+    for (const card of [stepsCard, workoutCard, cardioCard]) {
+      const stripRow = within(card)
+        .getByText('Last 7d')
+        .closest('.flex.items-center.justify-between');
+      expect(stripRow).toHaveClass('mt-4');
+    }
+
+    for (const card of [workoutCard, cardioCard]) {
+      const stripRow = within(card)
+        .getByText('Last 7d')
+        .closest('.flex.items-center.justify-between');
+      expect(stripRow).toHaveClass('min-h-4');
+    }
+
+    rerender(
+      <ActivityScreen
+        healthConnectStatus={HealthConnectStatus.UNAVAILABLE}
+        userData={{
+          ...initialStoreState.userData,
+          stepEntries: [{ date: today, steps: 7588, source: 'health_connect' }],
+          stepGoal: 0,
+        }}
+        stepGoal={0}
+        trainingSessions={[]}
+        cardioSessions={[]}
+        onOpenStepTracker={vi.fn()}
+        onOpenStepsHub={vi.fn()}
+        onOpenWorkoutHub={vi.fn()}
+        onOpenCardioHub={vi.fn()}
+        onAddTrainingSession={vi.fn()}
+        onAddCardioSession={vi.fn()}
+        onOpenActivitySettings={vi.fn()}
+        calculateCardioCalories={() => 180}
+      />
+    );
+
+    const zeroGoalStepsCard = screen
+      .getByRole('heading', { name: "Today's Steps" })
+      .closest<HTMLElement>('[role="button"]')!;
+    expect(within(zeroGoalStepsCard).getByText('Steps today')).toHaveClass(
+      'text-xs',
+      'mt-1.5'
+    );
+  });
 });
