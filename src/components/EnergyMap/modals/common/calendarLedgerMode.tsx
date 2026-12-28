@@ -7,12 +7,15 @@ import {
   CalendarPill,
   GoalPill,
   InProgressPill,
+  NoFoodLegendItem,
 } from './CalendarPanelParts.tsx';
 import { NearestMonthButtons } from './NearestMonthButtons.tsx';
 import { formatBodyFat } from '../../../../utils/measurements/bodyFat.ts';
 import {
   DAY_LEDGER_BALANCE_META,
+  INTAKE_BAR_TONE,
   INTAKE_TARGET_STATUS,
+  NO_FOOD_CELL_CLASS,
   buildDaySnapshotPreview,
   describeEatenAndBurned,
   describeIntakeRemaining,
@@ -79,21 +82,6 @@ interface LedgerListRowContentProps {
 
 const DASH = '—';
 
-const INTAKE_BAR_TONE = {
-  [INTAKE_TARGET_STATUS.UNDER]: {
-    fillClass: 'bg-accent-emerald',
-    percentClass: 'text-accent-emerald',
-  },
-  [INTAKE_TARGET_STATUS.ON_TARGET]: {
-    fillClass: 'bg-accent-green',
-    percentClass: 'text-accent-green',
-  },
-  [INTAKE_TARGET_STATUS.OVER]: {
-    fillClass: 'bg-accent-red',
-    percentClass: 'text-accent-red',
-  },
-};
-
 export const enrichLedgerCalendarCells = (
   baseCells: CalendarBaseCell[],
   { dailySnapshots = {}, todayStr, onTargetTolerance }: LedgerCellsInput
@@ -135,7 +123,7 @@ export const LedgerCalendarCell = ({
     }
     surfaceClass={
       day.isNoFood
-        ? 'bg-surface-highlight/40 border-dashed border-border'
+        ? NO_FOOD_CELL_CLASS
         : getDayBalanceMeta(day.balanceKind).cellClass
     }
     isMuted={day.isNoFood}
@@ -158,9 +146,7 @@ export const LedgerCalendarLegend = () => (
     <CalendarLegendItem swatchClass="rounded-full bg-accent-green">
       On target
     </CalendarLegendItem>
-    <CalendarLegendItem swatchClass="rounded-xs bg-surface-highlight/40 border border-dashed border-border">
-      No food
-    </CalendarLegendItem>
+    <NoFoodLegendItem />
   </>
 );
 

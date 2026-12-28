@@ -15,10 +15,9 @@ import {
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
-import { MEAL_TYPE_ORDER } from '../../../constants/meal/mealTypes.ts';
 import { toDateKeyUtc } from '../../../utils/data/dateKeys.ts';
-import { getDayIntakeProgress } from '../../../utils/calculations/dayLedgerPresentation.ts';
-import { getNutritionTotalsForDate } from '../../../utils/phases/phases.ts';
+import { NO_FOOD_CELL_CLASS } from '../../../utils/calculations/dayLedgerPresentation.ts';
+import { getFoodDay } from '../../../utils/calculations/foodCalendar.ts';
 import {
   BASE_Z_INDEX,
   modalStackManager,
@@ -34,6 +33,7 @@ import type {
   WheelEvent,
 } from 'react';
 import type { Easing } from 'framer-motion';
+import type { FoodDay } from '../../../utils/calculations/foodCalendar.ts';
 import type { NutritionData } from '../../../types/food.ts';
 import type { DateKey } from '../../../types/primitives.ts';
 import type { DailySnapshots } from '../../../types/snapshots.ts';
@@ -48,11 +48,6 @@ interface CalendarCell {
   isFuture: boolean;
 }
 
-interface CellMetadata {
-  hasEntries: boolean;
-  progress: number | null;
-}
-
 interface TrackerQuickDatePopoverProps {
   isOpen: boolean;
   onClose?: () => void;
@@ -65,6 +60,8 @@ interface TrackerQuickDatePopoverProps {
   nutritionData?: NutritionData;
   dailySnapshots?: DailySnapshots;
   liveTargetCalories?: number;
+  /** On-target band (kcal). */
+  onTargetTolerance?: number;
   reducedMotion?: boolean;
 }
 
@@ -149,18 +146,6 @@ const parseYearMonth = (dateKey: string | null | undefined) => {
   return { year, month: Math.max(0, Math.min(11, month)) };
 };
 
-const hasEntriesForDate = (
-  nutritionData: NutritionData | null | undefined,
-  dateKey: DateKey
-) => {
-  const dayData = nutritionData?.[dateKey];
-  if (!dayData || typeof dayData !== 'object') return false;
-  return MEAL_TYPE_ORDER.some((mealTypeId) => {
-    const entries = dayData[mealTypeId];
-    return Array.isArray(entries) && entries.length > 0;
-  });
-};
-
 const formatCellAriaDate = (dateKey: string) =>
   new Date(`${dateKey}T00:00:00Z`).toLocaleDateString('en-US', {
     month: 'long',
@@ -241,6 +226,7 @@ export const TrackerQuickDatePopover = ({
   nutritionData = {},
   dailySnapshots = {},
   liveTargetCalories = 2500,
+  onTargetTolerance,
   reducedMotion = false,
 }: TrackerQuickDatePopoverProps) => {
   const { year: todayYear, month: todayMonth } = useMemo(
@@ -474,20 +460,19 @@ export const TrackerQuickDatePopover = ({
 
   const cellMetadata = useMemo(() => {
     let loggedDaysCount = 0;
-    const byDate: Partial<Record<string, CellMetadata>> = {};
+    const byDate: Partial<Record<string, FoodDay>> = {};
 
     calendarCells.forEach((cell) => {
       if (cell.isGhost || cell.isFuture) return;
-      const hasEntries = hasEntriesForDate(nutritionData, cell.dateKey);
-      if (hasEntries) loggedDaysCount += 1;
-      const progress = getDayIntakeProgress({
-        dateKey: cell.dateKey,
-        todayKey,
-        intake: getNutritionTotalsForDate(nutritionData, cell.dateKey).calories,
-        snapshot: dailySnapshots?.[cell.dateKey],
+      const food = getFoodDay(cell.dateKey, {
+        nutritionData,
+        dailySnapshots,
         liveTargetCalories,
+        tolerance: onTargetTolerance,
+        todayKey,
       });
-      byDate[cell.dateKey] = { hasEntries, progress };
+      if (food.entryCount > 0) loggedDaysCount += 1;
+      byDate[cell.dateKey] = food;
     });
 
     return { loggedDaysCount, byDate };
@@ -496,6 +481,7 @@ export const TrackerQuickDatePopover = ({
     nutritionData,
     dailySnapshots,
     liveTargetCalories,
+    onTargetTolerance,
     todayKey,
   ]);
 
@@ -920,9 +906,8 @@ export const TrackerQuickDatePopover = ({
 
                               const isSelected = cell.dateKey === selectedDate;
                               const isToday = cell.dateKey === todayKey;
-                              const meta = cellMetadata.byDate[cell.dateKey];
-                              const hasEntries = Boolean(meta?.hasEntries);
-                              const progress = meta?.progress ?? null;
+                              const food = cellMetadata.byDate[cell.dateKey];
+                              const progress = food?.progress ?? null;
                               const hasProgress =
                                 !cell.isFuture && progress != null;
 
@@ -948,21 +933,15 @@ export const TrackerQuickDatePopover = ({
                                 cellClasses =
                                   'border-2 bg-accent-blue border-accent-blue/70 ring-2 ring-accent-blue/40 shadow-lg active:scale-95';
                                 textClasses = 'text-primary-foreground';
-                              } else if (hasEntries) {
+                              } else if (food?.isNoFood) {
+                                cellClasses = `border-2 ${NO_FOOD_CELL_CLASS} md:hover:bg-surface-highlight active:scale-95`;
+                                textClasses = 'text-muted';
+                              } else {
                                 cellClasses = `border-2 bg-surface-highlight ${
                                   isToday
                                     ? 'border-accent-blue'
                                     : 'border-border'
                                 } md:hover:bg-surface active:scale-95`;
-                                textClasses = isToday
-                                  ? 'text-accent-blue'
-                                  : 'text-foreground';
-                              } else {
-                                cellClasses = `border-2 bg-surface-highlight/80 ${
-                                  isToday
-                                    ? 'border-accent-blue'
-                                    : 'border-border'
-                                } md:hover:bg-surface-highlight active:scale-95`;
                                 textClasses = isToday
                                   ? 'text-accent-blue'
                                   : 'text-foreground';
@@ -975,7 +954,13 @@ export const TrackerQuickDatePopover = ({
                                   disabled={cell.isFuture}
                                   aria-disabled={cell.isFuture}
                                   aria-label={`${formatCellAriaDate(cell.dateKey)}${
-                                    hasEntries ? ' (has entries)' : ''
+                                    food?.isNoFood
+                                      ? ' (no food logged)'
+                                      : food?.isOnTarget
+                                        ? ' (on target)'
+                                        : food?.entryCount
+                                          ? ' (has entries)'
+                                          : ''
                                   }`}
                                   aria-pressed={isSelected}
                                   data-date={cell.dateKey}
@@ -994,19 +979,11 @@ export const TrackerQuickDatePopover = ({
                                       }
                                     />
                                   )}
-                                  {!cell.isFuture && hasEntries && (
+                                  {food?.isOnTarget && (
                                     <span
                                       aria-hidden="true"
-                                      data-testid="quick-date-entry-dot"
-                                      className={`absolute ${
-                                        hasProgress
-                                          ? 'top-1.5 right-1.5'
-                                          : 'top-1 right-1'
-                                      } w-1.5 h-1.5 rounded-full ${
-                                        isSelected
-                                          ? 'bg-primary-foreground'
-                                          : 'bg-accent-blue'
-                                      }`}
+                                      data-testid="quick-date-target-dot"
+                                      className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full ring-1 ring-surface bg-accent-green"
                                     />
                                   )}
                                   <span

@@ -28,7 +28,6 @@ import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
 import { useUnits } from '../../../../hooks/useUnits.ts';
 import { normalizeOnTargetTolerance } from '../../../../constants/goals/onTarget.ts';
 import {
-  buildCalendarDayTargetVerdict,
   buildDaySnapshotPreview,
   buildLedgerListDays,
   getDayIntakeAgainstTarget,
@@ -44,6 +43,11 @@ import {
   summarizeActivityMonth,
 } from '../../../../utils/calculations/activityCalendar.ts';
 import {
+  buildFoodListDays,
+  getFoodDay,
+  summarizeFoodMonth,
+} from '../../../../utils/calculations/foodCalendar.ts';
+import {
   ActivityCalendarCell,
   ActivityCalendarLegend,
   ActivityDayPreviewContent,
@@ -55,11 +59,9 @@ import {
   TrackerCalendarCell,
   TrackerCalendarLegend,
   TrackerDayPreviewContent,
-  TrackerHeaderActions,
+  TrackerListRowContent,
   TrackerMonthSummaryContent,
-  computeTrackerMonthInsights,
   enrichTrackerCalendarCells,
-  getMacrosForDate,
 } from './calendarTrackerMode.tsx';
 import {
   LedgerCalendarCell,
@@ -87,6 +89,10 @@ import type {
   buildActivityDayIndex as BuildActivityDayIndex,
 } from '../../../../utils/calculations/activityCalendar.ts';
 import type { LedgerListDay } from '../../../../utils/calculations/dayLedgerPresentation.ts';
+import type {
+  FoodCalendarInput,
+  FoodDay,
+} from '../../../../utils/calculations/foodCalendar.ts';
 import type { DatedItem } from '../../../../utils/visuals/calendarList.ts';
 import type { NutritionData } from '../../../../types/food.ts';
 import type {
@@ -148,6 +154,7 @@ interface CalendarModalProps extends Pick<
   dailySnapshots?: DailySnapshots;
   onTargetTolerance?: number;
   selectedDate?: DateKey | null;
+  /** Shared by every mode but the food calendar, which opens on `Cal`. */
   activeViewTab?: string;
   onViewTabChange?: (tab: string) => void;
   onSelectDate?: (date: DateKey) => void;
@@ -262,6 +269,7 @@ export const CalendarModal = ({
   const isLedger = mode === 'ledger';
   const isMeasurement = mode === 'measurement';
   const isActivity = mode === 'activity';
+  const isTracker = mode === 'tracker';
   const units = useUnits();
   const reducedMotion = useReducedMotionPreference();
   const resolvedTolerance = normalizeOnTargetTolerance(onTargetTolerance);
@@ -269,7 +277,6 @@ export const CalendarModal = ({
   const [touchStart, setTouchStart] = useState<number | null>(null);
   const [touchEnd, setTouchEnd] = useState<number | null>(null);
   const [slideDirection, setSlideDirection] = useState(0);
-  const todayTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const calendarPaneRef = useRef<HTMLDivElement>(null);
 
   const [internalViewTab, setInternalViewTab] = useState('calendar');
@@ -327,31 +334,25 @@ export const CalendarModal = ({
   const dayPanelDate = activePreviewDate ?? lastPreviewDate;
   const measurementMeta = getMeasurementMeta(measurementMetric);
 
+  // The food calendar is mostly a day picker, so a list left open in another
+  // calendar must not greet the user here.
+  const sharedViewTab = isTracker ? undefined : activeViewTab;
   const resolvedViewTab = normalizeCalendarViewTab(
-    activeViewTab !== undefined ? activeViewTab : internalViewTab
+    sharedViewTab ?? internalViewTab
   );
-
-  const hasListView = isLedger || isMeasurement || isActivity;
-  const showListView = hasListView && resolvedViewTab === 'list';
+  const showListView = resolvedViewTab === 'list';
 
   const handleViewTabChange = useCallback(
     (nextTab: string) => {
       const normalized = normalizeCalendarViewTab(nextTab);
-      if (activeViewTab === undefined) {
+      if (sharedViewTab === undefined) {
         setInternalViewTab(normalized);
       }
-      onViewTabChange?.(normalized);
-    },
-    [activeViewTab, onViewTabChange]
-  );
-
-  useEffect(
-    () => () => {
-      if (todayTimeoutRef.current !== null) {
-        clearTimeout(todayTimeoutRef.current);
+      if (!isTracker) {
+        onViewTabChange?.(normalized);
       }
     },
-    []
+    [isTracker, onViewTabChange, sharedViewTab]
   );
 
   // Computed live (not memoized with []) so fake timers and midnight rollovers stay accurate.
@@ -452,6 +453,23 @@ export const CalendarModal = ({
     ]
   );
 
+  const foodInput = useMemo(
+    (): FoodCalendarInput => ({
+      nutritionData,
+      dailySnapshots,
+      liveTargetCalories,
+      tolerance: resolvedTolerance,
+      todayKey: todayStr,
+    }),
+    [
+      dailySnapshots,
+      liveTargetCalories,
+      nutritionData,
+      resolvedTolerance,
+      todayStr,
+    ]
+  );
+
   const calendarCells = useMemo((): AnyCalendarCell[] => {
     if (isLedger) {
       return enrichLedgerCalendarCells(baseCells, {
@@ -471,23 +489,17 @@ export const CalendarModal = ({
         dayIndex: activityDayIndex,
       });
     }
-    return enrichTrackerCalendarCells(baseCells, {
-      nutritionData,
-      dailySnapshots,
-      liveTargetCalories,
-      todayStr,
-    });
+    return enrichTrackerCalendarCells(baseCells, foodInput);
   }, [
     activityDayIndex,
     baseCells,
     dailySnapshots,
+    foodInput,
     isActivity,
     isLedger,
     isMeasurement,
-    liveTargetCalories,
     measurementEntryMap,
     measurementMetric,
-    nutritionData,
     resolvedTolerance,
     todayStr,
   ]);
@@ -577,9 +589,11 @@ export const CalendarModal = ({
               } else {
                 setPreviewDate(focusedDate);
               }
-            } else {
+            } else if (previewDate === focusedDate) {
               onSelectDate?.(focusedDate);
               onClose();
+            } else {
+              setPreviewDate(focusedDate);
             }
           }
           return;
@@ -622,25 +636,21 @@ export const CalendarModal = ({
   // --- Shared & Mode-derived Month/Day Data ---
   const showBodyFat = bodyFatTrackingEnabled !== false;
 
-  const trackerMonthlyInsights = useMemo(
+  const foodListDays = useMemo(
+    () => (isTracker ? buildFoodListDays(foodInput) : []),
+    [foodInput, isTracker]
+  );
+
+  const foodMonthSummary = useMemo(
     () =>
-      isLedger || isMeasurement || isActivity
-        ? null
-        : computeTrackerMonthInsights(
-            currentYear,
-            currentMonth,
-            nutritionData,
-            todayStr
-          ),
-    [
-      currentMonth,
-      currentYear,
-      isActivity,
-      isLedger,
-      isMeasurement,
-      nutritionData,
-      todayStr,
-    ]
+      isTracker
+        ? summarizeFoodMonth(foodListDays, {
+            year: currentYear,
+            month: currentMonth,
+            todayKey: todayStr,
+          })
+        : null,
+    [currentMonth, currentYear, foodListDays, isTracker, todayStr]
   );
 
   const monthTargetSummary = useMemo(
@@ -777,12 +787,13 @@ export const CalendarModal = ({
     ? ledgerListDays
     : isActivity
       ? activityListItems
-      : sortedMeasurementEntries;
+      : isTracker
+        ? foodListDays
+        : sortedMeasurementEntries;
 
   const monthCounts = useMemo(
-    () =>
-      hasListView ? countItemsByMonthForYear(recordedItems, currentYear) : null,
-    [currentYear, hasListView, recordedItems]
+    () => countItemsByMonthForYear(recordedItems, currentYear),
+    [currentYear, recordedItems]
   );
 
   const nearestMonths = useMemo(
@@ -846,7 +857,7 @@ export const CalendarModal = ({
     [measurementMetric, onAddMeasurement, onEditMeasurement]
   );
 
-  const listDescriptor = useMemo((): ListDescriptor | null => {
+  const listDescriptor = useMemo((): ListDescriptor => {
     if (isLedger) {
       return {
         items: ledgerListDays,
@@ -879,7 +890,21 @@ export const CalendarModal = ({
       };
     }
 
-    if (!isMeasurement) return null;
+    if (isTracker) {
+      return {
+        items: foodListDays,
+        filterSlot: null,
+        renderRow: (day: FoodDay) => (
+          <TrackerListRowContent day={day} todayStr={todayStr} units={units} />
+        ),
+        onRowClick: (day: FoodDay) => {
+          onSelectDate?.(day.date);
+          onClose();
+        },
+        getRowAriaLabel: (day) => `Open ${day.date} in Tracker`,
+        emptyMessage: 'No food logged yet.',
+      };
+    }
 
     const filteredItems =
       measurementMetric === 'heartRate' && hrListFilter === 'manual'
@@ -953,18 +978,21 @@ export const CalendarModal = ({
     };
   }, [
     activityListItems,
+    foodListDays,
     getDeltaForMeasurement,
     hrListFilter,
     isActivity,
     isLedger,
-    isMeasurement,
+    isTracker,
     ledgerListDays,
     measurementMeta.emptyListMessage,
     measurementMeta.singular,
     measurementMetric,
     onAddMeasurement,
+    onClose,
     onOpenActivityDay,
     onOpenDayDetail,
+    onSelectDate,
     openMeasurementForEntry,
     sortedMeasurementEntries,
     todayStr,
@@ -972,7 +1000,7 @@ export const CalendarModal = ({
     units,
   ]);
 
-  const onAddClick = listDescriptor?.onAddClick;
+  const { onAddClick } = listDescriptor;
   const isTodayHidden = showListView && Boolean(onAddClick);
 
   useEffect(() => {
@@ -981,54 +1009,11 @@ export const CalendarModal = ({
     }
   }, [showListView]);
 
-  // Tracker day-panel derived values
-  const dayMacros = useMemo(() => {
-    if (isLedger || isMeasurement || !dayPanelDate) {
-      return { calories: 0, protein: 0, carbs: 0, fats: 0 };
-    }
-    return getMacrosForDate(dayPanelDate, nutritionData);
-  }, [dayPanelDate, isLedger, isMeasurement, nutritionData]);
-
-  const hasDayData = useMemo(() => {
-    if (isLedger || isMeasurement || !dayPanelDate) return false;
-    const dateData = nutritionData[dayPanelDate] || {};
-    return Object.values(dateData).some(
-      (entries) => Array.isArray(entries) && entries.length > 0
-    );
-  }, [dayPanelDate, isLedger, isMeasurement, nutritionData]);
-
-  const dayEntryCount = useMemo(() => {
-    if (isLedger || isMeasurement || !dayPanelDate) return 0;
-    const dateData = nutritionData[dayPanelDate] || {};
-    return Object.values(dateData).reduce(
-      (sum, entries) => sum + (Array.isArray(entries) ? entries.length : 0),
-      0
-    );
-  }, [dayPanelDate, isLedger, isMeasurement, nutritionData]);
-
-  const dayTargetVerdict = useMemo(() => {
-    if (isLedger || isMeasurement || !dayPanelDate || !hasDayData) {
-      return null;
-    }
-    return buildCalendarDayTargetVerdict({
-      dateKey: dayPanelDate,
-      todayKey: todayStr,
-      intake: dayMacros.calories,
-      snapshot: dailySnapshots[dayPanelDate],
-      liveTargetCalories,
-      tolerance: resolvedTolerance,
-    });
-  }, [
-    dailySnapshots,
-    dayMacros.calories,
-    dayPanelDate,
-    hasDayData,
-    isLedger,
-    isMeasurement,
-    liveTargetCalories,
-    resolvedTolerance,
-    todayStr,
-  ]);
+  const foodDay = useMemo(
+    () =>
+      isTracker && dayPanelDate ? getFoodDay(dayPanelDate, foodInput) : null,
+    [dayPanelDate, foodInput, isTracker]
+  );
 
   // Ledger day-panel derived values
   const ledgerDayPreview = useMemo(
@@ -1150,38 +1135,23 @@ export const CalendarModal = ({
   };
 
   const handleTodayClick = () => {
-    if (isLedger || isMeasurement || isActivity) {
-      setSlideDirection(
-        todayYear > currentYear ||
-          (todayYear === currentYear && todayMonth > currentMonth)
-          ? 1
-          : -1
-      );
-      onMonthChange(todayMonth, todayYear);
-      if (showListView) {
-        handleViewTabChange('calendar');
-      }
-      if (isLedger) {
-        onSelectDay?.(
-          isValidDaySnapshot(dailySnapshots[todayStr]) ? todayStr : null
-        );
-      } else if (isActivity) {
-        setPreviewDate(todayStr);
-      } else {
-        setPreviewDate(null);
-      }
-      return;
-    }
-
+    setSlideDirection(
+      todayYear > currentYear ||
+        (todayYear === currentYear && todayMonth > currentMonth)
+        ? 1
+        : -1
+    );
     onMonthChange(todayMonth, todayYear);
-    if (todayTimeoutRef.current !== null) {
-      clearTimeout(todayTimeoutRef.current);
+    if (showListView) {
+      handleViewTabChange('calendar');
     }
-    todayTimeoutRef.current = setTimeout(() => {
-      todayTimeoutRef.current = null;
-      onSelectDate?.(todayStr);
-      onClose();
-    }, 100);
+    if (isLedger) {
+      onSelectDay?.(
+        isValidDaySnapshot(dailySnapshots[todayStr]) ? todayStr : null
+      );
+    } else {
+      setPreviewDate(isMeasurement ? null : todayStr);
+    }
   };
 
   // --- Cell & Dual-Panel Interactions ---
@@ -1282,8 +1252,10 @@ export const CalendarModal = ({
             ? `Edit ${measurementMeta.singular} for ${formatDateLabel(dayPanelDate)}`
             : `Log ${measurementMeta.singular} for ${formatDateLabel(dayPanelDate)}`
           : undefined
-        : dayPanelDate
-          ? `Select ${formatDateLabel(dayPanelDate)}`
+        : foodDay
+          ? foodDay.entryCount > 0
+            ? `Open ${formatDateLabel(foodDay.date)} in Tracker`
+            : `Log food for ${formatDateLabel(foodDay.date)}`
           : undefined;
 
   return (
@@ -1306,96 +1278,64 @@ export const CalendarModal = ({
                 ? 'Activity'
                 : isMeasurement
                   ? measurementMeta.title
-                  : 'Calorie Tracker'}
+                  : 'Food'}
           </h3>
 
           <div className="ml-auto flex items-center gap-2 shrink-0">
-            {mode === 'tracker' && (
-              <TrackerHeaderActions onOpenStats={onOpenStats} />
-            )}
-
-            {hasListView && (
-              <div
-                role="group"
-                aria-label="History view mode"
-                className="relative grid grid-cols-2 h-10 rounded-xl bg-surface-highlight ring-1 ring-inset ring-border overflow-hidden"
+            <div
+              role="group"
+              aria-label="History view mode"
+              className="relative grid grid-cols-2 h-10 rounded-xl bg-surface-highlight ring-1 ring-inset ring-border overflow-hidden"
+            >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 left-0 w-1/2 rounded-xl bg-primary shadow-sm"
+                style={{
+                  transform: `translate3d(${resolvedViewTab === 'list' ? '100%' : '0%'}, 0, 0)`,
+                  transition: reducedMotion
+                    ? 'none'
+                    : `transform 200ms ${SLIDING_PILL_EASE}`,
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => handleViewTabChange('calendar')}
+                aria-label="Calendar view"
+                aria-pressed={resolvedViewTab === 'calendar'}
+                className={`relative z-10 h-full px-3 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-ring ${
+                  resolvedViewTab === 'calendar'
+                    ? 'text-primary-foreground'
+                    : 'text-muted md:hover:text-foreground'
+                }`}
               >
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-0 left-0 w-1/2 rounded-xl bg-primary shadow-sm"
-                  style={{
-                    transform: `translate3d(${resolvedViewTab === 'list' ? '100%' : '0%'}, 0, 0)`,
-                    transition: reducedMotion
-                      ? 'none'
-                      : `transform 200ms ${SLIDING_PILL_EASE}`,
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={() => handleViewTabChange('calendar')}
-                  aria-label="Calendar view"
-                  aria-pressed={resolvedViewTab === 'calendar'}
-                  className={`relative z-10 h-full px-3 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-ring ${
-                    resolvedViewTab === 'calendar'
-                      ? 'text-primary-foreground'
-                      : 'text-muted md:hover:text-foreground'
-                  }`}
-                >
-                  <CalendarIcon size={16} aria-hidden="true" />
-                  <span>Cal</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleViewTabChange('list')}
-                  aria-label="List view"
-                  aria-pressed={resolvedViewTab === 'list'}
-                  className={`relative z-10 h-full px-3 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-ring ${
-                    resolvedViewTab === 'list'
-                      ? 'text-primary-foreground'
-                      : 'text-muted md:hover:text-foreground'
-                  }`}
-                >
-                  <ListIcon size={16} aria-hidden="true" />
-                  <span>List</span>
-                </button>
-              </div>
-            )}
+                <CalendarIcon size={16} aria-hidden="true" />
+                <span>Cal</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleViewTabChange('list')}
+                aria-label="List view"
+                aria-pressed={resolvedViewTab === 'list'}
+                className={`relative z-10 h-full px-3 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-ring ${
+                  resolvedViewTab === 'list'
+                    ? 'text-primary-foreground'
+                    : 'text-muted md:hover:text-foreground'
+                }`}
+              >
+                <ListIcon size={16} aria-hidden="true" />
+                <span>List</span>
+              </button>
+            </div>
 
-            {hasListView ? (
-              <div className="grid">
-                {onAddClick && (
-                  <motion.button
-                    type="button"
-                    onClick={() => onAddClick()}
-                    initial={false}
-                    animate={{
-                      opacity: showListView ? 1 : 0,
-                      scale: showListView || reducedMotion ? 1 : 0.94,
-                    }}
-                    transition={{
-                      duration: reducedMotion ? 0 : 0.16,
-                      ease: VIEW_TRANSITION_EASE,
-                    }}
-                    whileHover={reducedMotion ? undefined : { scale: 1.02 }}
-                    whileTap={reducedMotion ? undefined : { scale: 0.98 }}
-                    aria-label={listDescriptor?.addAriaLabel ?? 'Add entry'}
-                    aria-hidden={!showListView}
-                    tabIndex={showListView ? 0 : -1}
-                    className={`row-start-1 col-start-1 h-10 px-3 bg-primary md:hover:brightness-110 text-primary-foreground rounded-xl font-semibold transition-colors flex items-center justify-center gap-1.5 text-sm border border-transparent press-feedback focus-ring ${
-                      showListView ? '' : 'pointer-events-none'
-                    }`}
-                  >
-                    <Plus size={16} aria-hidden="true" />
-                    Add
-                  </motion.button>
-                )}
+            <div className="grid">
+              {onAddClick && (
                 <motion.button
                   type="button"
-                  onClick={handleTodayClick}
+                  onClick={() => onAddClick()}
                   initial={false}
                   animate={{
-                    opacity: isTodayHidden ? 0 : 1,
-                    scale: !isTodayHidden || reducedMotion ? 1 : 0.94,
+                    opacity: showListView ? 1 : 0,
+                    scale: showListView || reducedMotion ? 1 : 0.94,
                   }}
                   transition={{
                     duration: reducedMotion ? 0 : 0.16,
@@ -1403,38 +1343,42 @@ export const CalendarModal = ({
                   }}
                   whileHover={reducedMotion ? undefined : { scale: 1.02 }}
                   whileTap={reducedMotion ? undefined : { scale: 0.98 }}
-                  aria-label={
-                    isLedger || isMeasurement || isActivity
-                      ? 'Jump to current month'
-                      : 'Select today'
-                  }
-                  aria-hidden={isTodayHidden}
-                  tabIndex={isTodayHidden ? -1 : 0}
-                  className={`row-start-1 col-start-1 h-10 px-3 bg-primary md:hover:brightness-110 text-primary-foreground rounded-xl font-semibold transition-colors flex items-center justify-center gap-2 text-sm border border-transparent press-feedback focus-ring ${
-                    isTodayHidden ? 'pointer-events-none' : ''
+                  aria-label={listDescriptor.addAriaLabel ?? 'Add entry'}
+                  aria-hidden={!showListView}
+                  tabIndex={showListView ? 0 : -1}
+                  className={`row-start-1 col-start-1 h-10 px-3 bg-primary md:hover:brightness-110 text-primary-foreground rounded-xl font-semibold transition-colors flex items-center justify-center gap-1.5 text-sm border border-transparent press-feedback focus-ring ${
+                    showListView ? '' : 'pointer-events-none'
                   }`}
                 >
-                  <CalendarIcon size={16} />
-                  Today
+                  <Plus size={16} aria-hidden="true" />
+                  Add
                 </motion.button>
-              </div>
-            ) : (
+              )}
               <motion.button
                 type="button"
                 onClick={handleTodayClick}
+                initial={false}
+                animate={{
+                  opacity: isTodayHidden ? 0 : 1,
+                  scale: !isTodayHidden || reducedMotion ? 1 : 0.94,
+                }}
+                transition={{
+                  duration: reducedMotion ? 0 : 0.16,
+                  ease: VIEW_TRANSITION_EASE,
+                }}
                 whileHover={reducedMotion ? undefined : { scale: 1.02 }}
                 whileTap={reducedMotion ? undefined : { scale: 0.98 }}
-                aria-label={
-                  isLedger || isMeasurement || isActivity
-                    ? 'Jump to current month'
-                    : 'Select today'
-                }
-                className="h-10 px-3 bg-primary md:hover:brightness-110 text-primary-foreground rounded-xl font-semibold transition-colors flex items-center justify-center gap-2 text-sm border border-transparent press-feedback focus-ring"
+                aria-label="Jump to current month"
+                aria-hidden={isTodayHidden}
+                tabIndex={isTodayHidden ? -1 : 0}
+                className={`row-start-1 col-start-1 h-10 px-3 bg-primary md:hover:brightness-110 text-primary-foreground rounded-xl font-semibold transition-colors flex items-center justify-center gap-2 text-sm border border-transparent press-feedback focus-ring ${
+                  isTodayHidden ? 'pointer-events-none' : ''
+                }`}
               >
                 <CalendarIcon size={16} />
                 Today
               </motion.button>
-            )}
+            </div>
           </div>
         </div>
 
@@ -1558,7 +1502,7 @@ export const CalendarModal = ({
                               day={day}
                               monthNames={MONTH_NAMES}
                               todayStr={todayStr}
-                              isSelected={day.date === selectedDate}
+                              isSelected={day.date === previewDate}
                               isFocused={day.date === focusedDate}
                               onSelectCell={handleCellClick}
                               onFocusCell={setFocusedDate}
@@ -1641,12 +1585,8 @@ export const CalendarModal = ({
                     />
                   ) : (
                     <TrackerDayPreviewContent
-                      dayPanelDate={dayPanelDate}
+                      day={foodDay}
                       todayStr={todayStr}
-                      hasDayData={hasDayData}
-                      dayEntryCount={dayEntryCount}
-                      dayMacros={dayMacros}
-                      dayTargetVerdict={dayTargetVerdict}
                       units={units}
                     />
                   )}
@@ -1671,7 +1611,7 @@ export const CalendarModal = ({
                     <LedgerMonthSummaryContent
                       monthNames={MONTH_NAMES}
                       monthSummary={monthTargetSummary}
-                      listedDays={monthCounts?.[currentMonth] ?? 0}
+                      listedDays={monthCounts[currentMonth] ?? 0}
                       nearestMonths={nearestMonths}
                       showBodyFat={showBodyFat}
                       isCovered={Boolean(activePreviewDate)}
@@ -1707,13 +1647,17 @@ export const CalendarModal = ({
                       onOpenMonthList={handleOpenMonthListFromSummary}
                     />
                   )}
-                  {monthTargetSummary && trackerMonthlyInsights && (
+                  {monthTargetSummary && foodMonthSummary && (
                     <TrackerMonthSummaryContent
                       monthNames={MONTH_NAMES}
-                      currentMonth={currentMonth}
-                      currentYear={currentYear}
-                      monthTargetSummary={monthTargetSummary}
-                      monthlyInsights={trackerMonthlyInsights}
+                      foodSummary={foodMonthSummary}
+                      targetSummary={monthTargetSummary}
+                      listedDays={monthCounts[currentMonth] ?? 0}
+                      nearestMonths={nearestMonths}
+                      isCovered={Boolean(activePreviewDate)}
+                      onJumpToMonth={handleJumpToMonth}
+                      onOpenMonthList={handleOpenMonthListFromSummary}
+                      onOpenStats={onOpenStats}
                       units={units}
                     />
                   )}
@@ -1723,7 +1667,7 @@ export const CalendarModal = ({
           </motion.div>
 
           <AnimatePresence initial={false}>
-            {showListView && listDescriptor && (
+            {showListView && (
               <motion.div
                 key="calendar-list-pane"
                 initial={{ opacity: 0, x: reducedMotion ? 0 : 14 }}

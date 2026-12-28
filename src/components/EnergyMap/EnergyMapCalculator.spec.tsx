@@ -1426,14 +1426,12 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       ).toBeNull()
     );
 
-    // Open Tracker Calendar, then open Calorie Stats from its Stats button.
+    // Open Tracker Calendar, then open Calorie Stats from its month panel.
     await user.click(screen.getByRole('button', { name: 'Calendar' }));
     const calendarDialog = await screen.findByRole('dialog');
-    await within(calendarDialog).findByRole('heading', {
-      name: 'Calorie Tracker',
-    });
+    await within(calendarDialog).findByRole('heading', { name: 'Food' });
     await user.click(
-      within(calendarDialog).getByRole('button', { name: 'Stats' })
+      within(calendarDialog).getByRole('button', { name: 'Calorie stats' })
     );
 
     const statsHeading = await screen.findByRole('heading', {
@@ -1452,7 +1450,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       ).toBeNull()
     );
     expect(
-      within(calendarDialog).getByRole('heading', { name: 'Calorie Tracker' })
+      within(calendarDialog).getByRole('heading', { name: 'Food' })
     ).toBeInTheDocument();
   });
 

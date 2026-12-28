@@ -128,7 +128,7 @@ it.each(['tracker', 'activity'] as const)('labels %s calendar days', (mode) => {
 
   const label = new Date(2026, 2, 5).toLocaleDateString();
   expect(
-    screen.getByRole('button', { name: `Preview ${label}` })
+    screen.getByRole('button', { name: new RegExp(`^Preview ${label}( |$)`) })
   ).toHaveTextContent(/^5/);
 });
 

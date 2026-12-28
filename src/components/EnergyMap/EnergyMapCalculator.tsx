@@ -741,32 +741,28 @@ export const EnergyMapCalculator = () => {
   const [measurementHistoryMetric, setMeasurementHistoryMetric] =
     useState<MeasurementMetric>('weight');
   const { open: openCalendarModal } = calendarModal;
+  const showCalendarMonthOf = useCallback((dateKey: string) => {
+    const [year, month] = dateKey.split('-').map(Number);
+    if (Number.isInteger(year) && month >= 1 && month <= 12) {
+      setCalendarYear(year);
+      setCalendarMonth(month - 1);
+    }
+  }, []);
   const openTrackerCalendar = useCallback(() => {
+    showCalendarMonthOf(trackerSelectedDate);
     setCalendarModalMode('tracker');
     openCalendarModal();
-  }, [openCalendarModal]);
+  }, [openCalendarModal, showCalendarMonthOf, trackerSelectedDate]);
   const openDayLedgerCalendar = useCallback(() => {
     setDayLedgerSelectedDate(null);
     setCalendarModalMode('ledger');
     openCalendarModal();
   }, [openCalendarModal]);
   const openActivityCalendar = useCallback(() => {
-    const todayKey = getTodayDateKey();
-    const [yearStr, monthStr] = todayKey.split('-');
-    const parsedYear = Number(yearStr);
-    const parsedMonth = Number(monthStr) - 1;
-    if (
-      Number.isInteger(parsedYear) &&
-      Number.isInteger(parsedMonth) &&
-      parsedMonth >= 0 &&
-      parsedMonth <= 11
-    ) {
-      setCalendarYear(parsedYear);
-      setCalendarMonth(parsedMonth);
-    }
+    showCalendarMonthOf(getTodayDateKey());
     setCalendarModalMode('activity');
     openCalendarModal();
-  }, [openCalendarModal]);
+  }, [openCalendarModal, showCalendarMonthOf]);
   const openMeasurementHistory = useCallback(
     (metric: MeasurementMetric) => {
       const storeState = useEnergyMapStore.getState();
@@ -776,25 +772,14 @@ export const EnergyMapCalculator = () => {
           : metric === 'heartRate'
             ? (storeState.heartRateEntries ?? [])
             : (storeState.weightEntries ?? []);
-      const latestDateKey =
-        normalizeDateKey(entriesForMetric.at(-1)?.date) ?? getTodayDateKey();
-      const [yearStr, monthStr] = latestDateKey.split('-');
-      const parsedYear = Number(yearStr);
-      const parsedMonth = Number(monthStr) - 1;
-      if (
-        Number.isInteger(parsedYear) &&
-        Number.isInteger(parsedMonth) &&
-        parsedMonth >= 0 &&
-        parsedMonth <= 11
-      ) {
-        setCalendarYear(parsedYear);
-        setCalendarMonth(parsedMonth);
-      }
+      showCalendarMonthOf(
+        normalizeDateKey(entriesForMetric.at(-1)?.date) ?? getTodayDateKey()
+      );
       setMeasurementHistoryMetric(metric);
       setCalendarModalMode('measurement');
       openCalendarModal();
     },
-    [openCalendarModal]
+    [openCalendarModal, showCalendarMonthOf]
   );
   const openWeightHistory = useCallback(
     () => openMeasurementHistory('weight'),

@@ -1,4 +1,5 @@
 import { getGoalMeta } from '../../../../constants/goals/goals.ts';
+import { NO_FOOD_CELL_CLASS } from '../../../../utils/calculations/dayLedgerPresentation.ts';
 import type { ReactNode } from 'react';
 import type { ActivityDayRecord } from '../../../../utils/calculations/activityCalendar.ts';
 
@@ -88,6 +89,12 @@ export const CalendarLegendItem = ({
     <span className={`w-2 h-2 ${swatchClass}`} style={style} />
     {children}
   </span>
+);
+
+export const NoFoodLegendItem = () => (
+  <CalendarLegendItem swatchClass={`rounded-xs border ${NO_FOOD_CELL_CLASS}`}>
+    No food
+  </CalendarLegendItem>
 );
 
 /** `hasSub` reserves the second line, so a missing one never moves the panel. */

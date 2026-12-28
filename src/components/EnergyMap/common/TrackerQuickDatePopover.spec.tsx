@@ -79,19 +79,22 @@ describe('TrackerQuickDatePopover', () => {
     expect(props.onSelectDate).toHaveBeenCalledTimes(1);
   });
 
-  it('renders HeroProgressOutline rims and top-right dots matching saved/live targets', () => {
+  it('draws intake rims, on-target dots and dashed days like the food calendar', () => {
     const saved = { tdee: 2500, goalTarget: 300, goalAtSnapshot: 'cutting' };
     renderPopover({
       selectedDate: '2026-12-12',
       nutritionData: {
+        '2026-12-08': meal(2150), // inside 2100 - 2300
         '2026-12-10': meal(1100), // 50% of saved 2200
-        '2026-12-11': meal(1500), // no saved snapshot -> dot only, no rim
+        '2026-12-11': meal(1500), // no saved snapshot -> no rim
         '2026-12-12': meal(1000), // 40% of live 2500 (selected)
       },
       dailySnapshots: {
+        '2026-12-08': saved,
         '2026-12-10': saved,
       },
       liveTargetCalories: 2500,
+      onTargetTolerance: 100,
     });
 
     const progressOf = (dateKey: string) => {
@@ -130,10 +133,17 @@ describe('TrackerQuickDatePopover', () => {
     expect(dec11Btn).toHaveClass('border-2');
     expect(dec09Btn).toHaveClass('border-2');
 
-    // Logged days get the top-right entry dot.
+    const dots = [
+      ...document.querySelectorAll('[data-testid="quick-date-target-dot"]'),
+    ];
     expect(
-      document.querySelectorAll('[data-testid="quick-date-entry-dot"]')
-    ).toHaveLength(3);
+      dots.map((dot) => dot.closest('button')?.getAttribute('data-date'))
+    ).toEqual(['2026-12-08']);
+
+    // Finished without food; food without a target is a plain day.
+    expect(dec09Btn).toHaveClass('border-dashed');
+    expect(dec09Btn).toHaveAccessibleName(/no food logged/);
+    expect(dec11Btn).not.toHaveClass('border-dashed');
   });
 
   it('navigates months via arrows, month/year sub-pickers, and Today shortcut', async () => {
