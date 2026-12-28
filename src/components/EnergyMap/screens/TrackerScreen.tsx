@@ -1620,6 +1620,7 @@ export const TrackerScreen = memo(function TrackerScreen({
         nutritionData={resolvedNutritionData}
         dailySnapshots={store.dailySnapshots}
         liveTargetCalories={liveTargetCalories}
+        onTargetTolerance={resolvedTolerance}
         reducedMotion={reducedMotion}
       />
 

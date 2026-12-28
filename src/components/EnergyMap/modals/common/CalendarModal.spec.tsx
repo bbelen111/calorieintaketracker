@@ -9,7 +9,6 @@ import {
 import { MotionGlobalConfig } from 'framer-motion';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getTodayDateKey } from '../../../../utils/data/dateKeys.ts';
 import { CalendarModal } from './CalendarModal.tsx';
 import type { StepEntry, WeightEntry } from '../../../../types/measurements.ts';
 import type { DateKey } from '../../../../types/primitives.ts';
@@ -135,240 +134,228 @@ const clickCalendarDay = (dayNum: number) => {
   fireEvent.click(buttons[0]);
 };
 
-describe('CalendarModal (tracker mode) on-target indicators', () => {
-  it('shows the finished-day on-target pill in the Monthly Averages header and respects tolerance', () => {
-    const { rerender } = renderTrackerModal();
+describe('CalendarModal (tracker mode) food panels', () => {
+  const getDot = (dateKey: string) =>
+    getDayCell(dateKey).querySelector('[data-dot]')?.getAttribute('data-dot') ??
+    null;
 
-    expect(screen.getByText(/2 on target/)).toBeInTheDocument();
+  it('sums up the month against the saved targets', () => {
+    renderTrackerModal();
 
-    rerender(
-      <CalendarModal
-        mode="tracker"
-        isOpen
-        isClosing={false}
-        onClose={vi.fn()}
-        onSelectDate={vi.fn()}
-        nutritionData={MARCH_NUTRITION}
-        dailySnapshots={MARCH_SNAPSHOTS}
-        onTargetTolerance={50}
-        selectedDate={'2026-03-01' as DateKey}
-        currentMonth={2}
-        currentYear={2026}
-        onMonthChange={vi.fn()}
-        liveTargetCalories={2200}
-      />
+    expect(screen.getByRole('heading', { name: 'Food' })).toBeInTheDocument();
+    expect(screen.getByText('Month intake')).toBeInTheDocument();
+    expect(screen.getByText('2 on target')).toBeInTheDocument();
+    expect(screen.getByText('5/31 logged')).toBeInTheDocument();
+    // Days 1, 2, 3 and 5 are judged: 2,122.5 eaten on average of 2,200.
+    expect(getStatTile('Eaten, daily avg')).toHaveTextContent('2,138 kcal');
+    expect(getStatTile('Eaten, daily avg')).toHaveTextContent('-78 vs target');
+    expect(getStatTile('Protein, daily avg')).toHaveTextContent(
+      '150 g28% of kcal'
     );
-
-    expect(screen.getByText(/1 on target/)).toBeInTheDocument();
+    expect(getStatTile('Carbs, daily avg')).toHaveTextContent('200 g · 37%');
+    expect(getStatTile('Fats, daily avg')).toHaveTextContent('60 g · 25%');
   });
 
-  it('hides the month on-target pill when no days can be judged', () => {
-    renderTrackerModal({
-      dailySnapshots: {
-        '2026-03-04': snapshotDay('2026-03-04', 2500, { intake: 0 }),
-      },
+  it('leaves the target out of a month that was never judged', () => {
+    renderTrackerModal({ dailySnapshots: {} });
+
+    expect(screen.queryByText(/\d on target/)).toBeNull();
+    expect(getStatTile('Eaten, daily avg')).not.toHaveTextContent('vs target');
+  });
+
+  it('marks on-target days with a green dot and dashes the days without food', () => {
+    const { unmount } = renderTrackerModal();
+
+    expect(getDot('2026-03-01')).toBe('green');
+    expect(getDot('2026-03-02')).toBeNull();
+    expect(getDot('2026-03-03')).toBe('green');
+    expect(getDot('2026-03-06')).toBeNull();
+    expect(getDayCell('2026-03-07')).toHaveClass('border-dashed');
+    expect(getDayCell('2026-03-07')).toHaveAccessibleName(/no food logged/);
+    expect(getDayCell('2026-03-06')).not.toHaveClass('border-dashed');
+    unmount();
+
+    renderTrackerModal({ onTargetTolerance: 50 });
+    expect(getDot('2026-03-01')).toBe('green');
+    expect(getDot('2026-03-03')).toBeNull();
+  });
+
+  it('draws the rim in blue whatever the verdict, and only on days with a target', () => {
+    renderTrackerModal();
+    const getRim = (dateKey: string) =>
+      getDayCell(dateKey).querySelector('rect[data-part="progress"]');
+
+    for (const dateKey of ['2026-03-01', '2026-03-02', '2026-03-05']) {
+      expect(getRim(dateKey)).toHaveAttribute(
+        'stroke',
+        'rgb(var(--accent-blue) / 1)'
+      );
+      expect(getDayCell(dateKey)).toHaveClass('border-0');
+    }
+    expect(getRim('2026-03-02')).toHaveAttribute('stroke-dasharray', '100 100');
+    // Food without a saved target, then no food at all.
+    expect(getRim('2026-03-06')).toBeNull();
+    expect(getRim('2026-03-07')).toBeNull();
+  });
+
+  it('shows a day with its distance from the target range and its macros', () => {
+    renderTrackerModal();
+    const panel = getDayPanel('Open in Tracker');
+
+    clickCalendarDay(1);
+    expect(panel).toHaveTextContent('2,180 kcalon target');
+    expect(panel).toHaveTextContent('Target 2,100 – 2,300 kcal99%');
+    expect(panel).toHaveTextContent('1 entry');
+    expect(panel).toHaveTextContent('Protein150 g28% of kcal');
+    expect(within(panel).getByText('99%')).toHaveClass('text-accent-green');
+
+    clickCalendarDay(2);
+    expect(panel).toHaveTextContent('140 over target');
+    expect(within(panel).getByText('111%')).toHaveClass('text-accent-red');
+    expect(panel.querySelector('[data-part="day-bar"]')).toHaveStyle({
+      width: '100%',
     });
 
-    expect(screen.queryByText(/on target/)).not.toBeInTheDocument();
-  });
-
-  it('shows intake target range and under / on-target / over verdicts in the day preview', () => {
-    renderTrackerModal();
-
-    // Day 1: 2,180 kcal inside [2,100, 2,300] -> on target (green)
-    clickCalendarDay(1);
-    expect(screen.getByText(/Target 2,100 – 2,300 kcal/)).toBeInTheDocument();
-    const onTargetVerdict = screen.getByText(/· on target/);
-    expect(onTargetVerdict).toHaveClass('text-accent-green');
-
-    // Day 2: 2,440 kcal -> 140 over (red)
-    clickCalendarDay(2);
-    const overVerdict = screen.getByText(/· 140 over/);
-    expect(overVerdict).toHaveClass('text-accent-red');
-
-    // Day 5: 1,750 kcal -> 350 under (emerald)
     clickCalendarDay(5);
-    const underVerdict = screen.getByText(/· 350 under/);
-    expect(underVerdict).toHaveClass('text-accent-emerald');
-  });
+    expect(panel).toHaveTextContent('350 under target');
+    expect(within(panel).getByText('80%')).toHaveClass('text-accent-emerald');
 
-  it('omits the target verdict for past days without a saved snapshot and empty days', () => {
-    renderTrackerModal();
-
-    // Day 6: food logged, no snapshot
+    // Food, but no target of its own: never judged against the live one.
     clickCalendarDay(6);
-    expect(screen.queryByText(/Target /)).not.toBeInTheDocument();
-
-    // Day 7: empty day
-    clickCalendarDay(7);
-    expect(screen.queryByText(/Target /)).not.toBeInTheDocument();
-    expect(
-      screen.getByText('No food logged for this day yet.')
-    ).toBeInTheDocument();
+    expect(panel).toHaveTextContent('No target saved');
+    expect(panel).not.toHaveTextContent('2,100');
   });
 
-  it('judges today against liveTargetCalories and disables future dates', () => {
+  it('offers to log food on an empty day', () => {
+    const onSelectDate = vi.fn();
+    renderTrackerModal({ onSelectDate });
+
+    clickCalendarDay(7);
+    const panel = getDayPanel('Log food for this day');
+    expect(panel).toHaveTextContent('No entries');
+    expect(panel).toHaveTextContent('No food logged');
+    fireEvent.click(panel);
+    expect(onSelectDate).toHaveBeenCalledExactlyOnceWith('2026-03-07');
+  });
+
+  it('shows what is left to eat today and disables future dates', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 10, 15, 12));
     try {
-      const todayKey = getTodayDateKey();
-      const [yearStr, monthStr, dayStr] = todayKey.split('-');
-      const year = Number(yearStr);
-      const monthIndex = Number(monthStr) - 1;
-      const todayDay = Number(dayStr);
-      const futureDay = todayDay + 1;
-      const futureKey = `${yearStr}-${monthStr}-${String(futureDay).padStart(2, '0')}`;
       const onSelectDate = vi.fn();
-
       renderTrackerModal({
-        currentYear: year,
-        currentMonth: monthIndex,
-        selectedDate: todayKey,
+        currentYear: 2026,
+        currentMonth: 10,
+        selectedDate: '2026-11-15',
         onSelectDate,
         dailySnapshots: {},
-        liveTargetCalories: 2200,
         nutritionData: {
-          [todayKey]: mealEntry(600),
-          [futureKey]: mealEntry(2200),
+          '2026-11-15': mealEntry(600),
+          '2026-11-16': mealEntry(2200),
         },
       });
 
-      clickCalendarDay(todayDay);
-      expect(screen.getByText(/Target 2,100 – 2,300 kcal/)).toBeInTheDocument();
-      expect(screen.getByText(/· 1,500 under/)).toHaveClass(
-        'text-accent-emerald'
-      );
-      expect(screen.getByText('In progress')).toBeInTheDocument();
+      clickCalendarDay(15);
+      const panel = getDayPanel('Open in Tracker');
+      expect(panel).toHaveTextContent('1,500 – 1,700 left to eat');
+      expect(panel).toHaveTextContent('Target 2,100 – 2,300 kcal27%');
+      expect(panel).toHaveTextContent('In progress');
 
-      const futureCell = screen
-        .getAllByRole('button')
-        .find(
-          (btn) =>
-            btn
-              .getAttribute('aria-label')
-              ?.includes('future date, unavailable') &&
-            btn.textContent.trim() === String(futureDay)
-        );
-      expect(futureCell).toBeDefined();
+      const futureCell = getDayCell('2026-11-16');
       expect(futureCell).toBeDisabled();
-      expect(futureCell).toHaveAttribute('aria-disabled', 'true');
       expect(futureCell).toHaveClass(
         'bg-surface-highlight/30',
-        'border-border/55',
-        'cursor-default'
+        'border-border/55'
       );
-      expect(futureCell).not.toHaveClass('opacity-50');
-      expect(futureCell!.querySelector('span.text-sm')).toHaveClass(
-        'text-muted/75'
-      );
-      expect(futureCell!.querySelector('span.bg-accent-blue')).toBeNull();
-
-      const ghostCell = screen
-        .getAllByRole('button')
-        .find((btn) =>
-          btn.getAttribute('aria-label')?.includes('outside current month')
-        );
-      expect(ghostCell).toBeDefined();
-      expect(ghostCell).toHaveClass(
-        'bg-surface/30',
-        'border-border/25',
-        'cursor-default'
-      );
-      expect(ghostCell!.querySelector('span.text-sm')).toHaveClass(
-        'text-muted/45'
-      );
-
-      fireEvent.click(futureCell!);
-      expect(screen.getByText('In progress')).toBeInTheDocument();
+      expect(futureCell.querySelector('rect, [data-dot]')).toBeNull();
+      fireEvent.click(futureCell);
+      expect(panel).toHaveTextContent('In progress');
       expect(onSelectDate).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it('keeps calendar cells neutral rather than balance-coloured', () => {
+  it('highlights the day being looked at, not the day open in the Tracker', () => {
     renderTrackerModal();
 
-    const day1Cell = screen
-      .getAllByRole<HTMLButtonElement>('button')
-      .find(
-        (btn) =>
-          !btn.disabled &&
-          btn.getAttribute('aria-label')?.startsWith('Preview ') &&
-          btn.textContent.trim() === '2'
-      );
-    expect(day1Cell).toBeDefined();
-    expect(day1Cell!.className).not.toContain('bg-accent-red');
-    expect(day1Cell!.className).not.toContain('bg-accent-green');
+    expect(getDayCell('2026-03-01')).toHaveAttribute('aria-pressed', 'false');
+    clickCalendarDay(2);
+    expect(getDayCell('2026-03-01')).toHaveAttribute('aria-pressed', 'false');
+    expect(getDayCell('2026-03-02')).toHaveAttribute('aria-pressed', 'true');
+    expect(getDayCell('2026-03-02')).toHaveClass('ring-accent-blue');
   });
 
-  it('renders the Stats button left of Today and triggers onOpenStats', () => {
+  it('opens Calorie Stats from the month panel', () => {
     const onOpenStats = vi.fn();
     renderTrackerModal({ onOpenStats });
 
-    const statsButton = screen.getByRole('button', { name: 'Stats' });
-    const todayButton = screen.getByRole('button', { name: 'Select today' });
-    expect([...statsButton.parentElement!.querySelectorAll('button')]).toEqual([
-      statsButton,
-      todayButton,
-    ]);
-
-    fireEvent.click(statsButton);
-
+    expect(screen.queryByRole('button', { name: 'Stats' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Calorie stats' }));
     expect(onOpenStats).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps Day Preview mounted hidden before selection with non-wrapping header badges', () => {
+  it('keeps the day panel mounted but out of reach before the first tap', () => {
     renderTrackerModal();
 
-    const tapToSelect = screen.getByText('Tap to select this day');
-    const previewButton = tapToSelect.closest('button');
-    expect(previewButton).toHaveAttribute('aria-hidden', 'true');
-    expect(previewButton).toHaveAttribute('tabindex', '-1');
+    const panel = getDayPanel('Open in Tracker');
+    expect(panel).toHaveAttribute('aria-hidden', 'true');
+    expect(panel).toHaveAttribute('tabindex', '-1');
+  });
+});
 
-    const noEntriesBadge = within(previewButton!).getByText('No entries');
-    const badgeRow = noEntriesBadge.closest('div');
-    expect(badgeRow).toHaveClass('flex-nowrap');
-    expect(badgeRow).not.toHaveClass('flex-wrap');
+describe('CalendarModal (tracker mode) list view', () => {
+  const openList = () =>
+    fireEvent.click(screen.getByRole('button', { name: 'List view' }));
+
+  it('lists the days with food and opens one in the Tracker', () => {
+    const onSelectDate = vi.fn();
+    const onClose = vi.fn();
+    renderTrackerModal({ onSelectDate, onClose });
+    openList();
+
+    const rows = screen.getAllByRole('button', {
+      name: /^Open .* in Tracker$/,
+    });
+    expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual(
+      ['06', '05', '03', '02', '01'].map(
+        (day) => `Open 2026-03-${day} in Tracker`
+      )
+    );
+    expect(rows[0]).toHaveTextContent('2,200kcal');
+    expect(rows[1]).toHaveTextContent('350 under');
+    expect(rows[2]).toHaveTextContent('on target');
+    expect(rows[3]).toHaveTextContent(
+      '150 g protein · 200 g carbs · 60 g fats2,440140 over'
+    );
+
+    fireEvent.click(rows[3]);
+    expect(onSelectDate).toHaveBeenCalledExactlyOnceWith('2026-03-02');
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('renders HeroProgressOutline as the tile outline on days with intake targets and omits it elsewhere', () => {
+  it('always starts on the calendar and leaves the shared view alone', () => {
+    const onViewTabChange = vi.fn();
+    renderTrackerModal({ activeViewTab: 'list', onViewTabChange });
+
+    expect(
+      screen.getByRole('button', { name: 'Calendar view' })
+    ).toHaveAttribute('aria-pressed', 'true');
+    openList();
+    expect(screen.getByRole('button', { name: 'List view' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(onViewTabChange).not.toHaveBeenCalled();
+  });
+
+  it('opens the month in the list from the month panel', () => {
     renderTrackerModal();
-
-    const progressRect = (dateKey: string) =>
-      document
-        .querySelector(`button[data-date="${dateKey}"]`)
-        ?.querySelector('rect[data-part="progress"]');
-
-    // 2026-03-01 is selected with saved target 2200 and intake 2180 (~99.09%).
-    const mar1Btn = document.querySelector('button[data-date="2026-03-01"]');
-    const mar1Rect = progressRect('2026-03-01');
-    expect(mar1Btn).toHaveClass('border-0');
-    expect(mar1Btn).not.toHaveClass('border-2');
-    expect(mar1Rect).not.toBeNull();
-    expect(mar1Rect!.getAttribute('rx')).toBe('5.75');
-    expect(mar1Rect!.getAttribute('stroke')).toBe(
-      'rgb(var(--accent-blue-light) / 1)'
+    fireEvent.click(screen.getByRole('button', { name: 'View 5 in List' }));
+    expect(screen.getByRole('button', { name: 'Mar (5)' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
     );
-
-    // 2026-03-02 is unselected with intake 2440 of 2200 (clamped 100%).
-    const mar2Btn = document.querySelector('button[data-date="2026-03-02"]');
-    const mar2Rect = progressRect('2026-03-02');
-    expect(mar2Btn).toHaveClass('border-0');
-    expect(mar2Rect!.getAttribute('stroke-dasharray')).toBe('100 100');
-    expect(mar2Rect!.getAttribute('stroke')).toBe(
-      'rgb(var(--accent-blue) / 1)'
-    );
-
-    // 2026-03-06 (food without saved snapshot) and 2026-03-07 (empty) keep border-2 without a rim.
-    expect(
-      document.querySelector('button[data-date="2026-03-06"]')
-    ).toHaveClass('border-2');
-    expect(progressRect('2026-03-06')).toBeNull();
-    expect(
-      document.querySelector('button[data-date="2026-03-07"]')
-    ).toHaveClass('border-2');
-    expect(progressRect('2026-03-07')).toBeNull();
   });
 });
 
@@ -394,47 +381,44 @@ describe('CalendarModal (tracker mode) future-date & navigation guards', () => {
     });
 
     fireEvent.keyDown(window, { key: 'ArrowRight' });
+    // The first Enter looks at the day, the second opens it.
+    fireEvent.keyDown(window, { key: 'Enter' });
+    expect(onSelectDate).not.toHaveBeenCalled();
     fireEvent.keyDown(window, { key: 'Enter' });
 
     expect(onSelectDate).toHaveBeenCalledTimes(1);
     expect(onSelectDate).toHaveBeenCalledWith('2026-11-15');
   });
 
-  it('highlights the current day number in blue when unselected and white when selected', () => {
-    const { rerender } = renderTrackerModal({
+  it('writes the current day number in blue until the day is selected', () => {
+    renderTrackerModal({
       currentYear: 2026,
       currentMonth: 10,
-      selectedDate: '2026-11-10',
       nutritionData: {},
       dailySnapshots: {},
     });
+    const todayNumber = getDayCell('2026-11-15').querySelector('span.text-sm');
 
-    const todayNumber = () =>
-      document.querySelector('button[data-date="2026-11-15"] span.text-sm');
+    expect(todayNumber).toHaveClass('text-accent-blue');
+    fireEvent.click(getDayCell('2026-11-15'));
+    expect(todayNumber).toHaveClass('text-foreground');
+  });
 
-    expect(todayNumber()).toHaveClass('text-accent-blue');
-    expect(todayNumber()).not.toHaveClass('text-primary-foreground');
+  it('jumps to today and shows it, without leaving the calendar', () => {
+    const onMonthChange = vi.fn();
+    const onSelectDate = vi.fn();
+    const onClose = vi.fn();
+    renderTrackerModal({ onMonthChange, onSelectDate, onClose });
 
-    rerender(
-      <CalendarModal
-        mode="tracker"
-        isOpen
-        isClosing={false}
-        onClose={vi.fn()}
-        onSelectDate={vi.fn()}
-        onOpenStats={vi.fn()}
-        nutritionData={{}}
-        dailySnapshots={{}}
-        liveTargetCalories={2200}
-        selectedDate={'2026-11-15' as DateKey}
-        currentMonth={10}
-        currentYear={2026}
-        onMonthChange={vi.fn()}
-      />
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Jump to current month' })
     );
-
-    expect(todayNumber()).toHaveClass('text-primary-foreground');
-    expect(todayNumber()).not.toHaveClass('text-accent-blue');
+    expect(onMonthChange).toHaveBeenCalledWith(10, 2026);
+    expect(
+      screen.getByRole('button', { name: /^Log food for .*15/ })
+    ).toHaveAttribute('aria-hidden', 'false');
+    expect(onSelectDate).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('disables Next month on the current month while keeping Previous month active', () => {
@@ -485,7 +469,7 @@ describe('CalendarModal (tracker mode) future-date & navigation guards', () => {
     fireEvent.click(decBtn);
     expect(onMonthChange).not.toHaveBeenCalled();
 
-    const octBtn = screen.getByRole('button', { name: 'Oct' });
+    const octBtn = screen.getByRole('button', { name: 'Oct 0' });
     expect(octBtn).not.toBeDisabled();
     expect(octBtn).toHaveClass('rounded-lg');
     fireEvent.click(octBtn);
@@ -533,7 +517,7 @@ describe('CalendarModal (tracker mode) future-date & navigation guards', () => {
 
     expect(monthBtn).toHaveAttribute('aria-expanded', 'false');
     await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Oct' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Oct 0' })).toBeNull()
     );
   });
 });
@@ -953,11 +937,8 @@ describe('CalendarModal month totals while today is in progress', () => {
       '2026-03-03': mealEntry(300),
     };
     const { unmount } = renderTrackerModal({ nutritionData });
-    const averages = screen
-      .getByText('Avg Energy')
-      .closest<HTMLElement>('[aria-hidden="false"]')!;
-    expect(within(averages).getByText('2100')).toBeInTheDocument();
-    expect(screen.getByText('2/31 days')).toBeInTheDocument();
+    expect(getStatTile('Eaten, daily avg')).toHaveTextContent('2,100 kcal');
+    expect(screen.getByText('2/2 logged')).toBeInTheDocument();
     unmount();
 
     // Only today has food: the month is not empty, its averages just wait.
@@ -1688,7 +1669,11 @@ describe('CalendarModal unselecting a day by tapping outside the panel', () => {
   const tapOutside = () => fireEvent.click(screen.getByText('W'));
 
   it.each([
-    ['tracker', () => renderTrackerModal(), /^Select [A-Z]/],
+    [
+      'tracker',
+      () => renderTrackerModal(),
+      /^(Open .* in Tracker|Log food for )/,
+    ],
     ['measurement', () => renderMeasurementModal(), /^(Edit|Log) .* for /],
     [
       'activity',

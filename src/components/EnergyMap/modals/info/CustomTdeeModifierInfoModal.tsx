@@ -71,8 +71,8 @@ export const CustomTdeeModifierInfoModal = ({
           </p>
           <p className="text-sm">
             Changing or toggling the modifier updates today and future days
-            only. Past days retain whichever modifier was active on that date
-            so your historical energy-balance log never shifts retroactively.
+            only. Past days retain whichever modifier was active on that date so
+            your historical energy-balance log never shifts retroactively.
           </p>
         </div>
 

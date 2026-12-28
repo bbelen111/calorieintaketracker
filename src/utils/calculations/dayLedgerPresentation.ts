@@ -112,6 +112,8 @@ export interface MonthSummary {
   isWeightChangeComparable: boolean;
   onTargetDays: number;
   judgedDays: number;
+  /** Over the judged days; positive = ate less than the target. */
+  avgTargetDeviation: number | null;
 }
 
 interface DayTargetInput {
@@ -123,12 +125,6 @@ interface DayTargetInput {
 
 interface IntakeProgressInput extends DayTargetInput {
   intake: number;
-}
-
-interface TargetVerdictInput extends Omit<DayTargetInput, 'todayKey'> {
-  todayKey?: string;
-  intake?: unknown;
-  tolerance?: number;
 }
 
 export interface LedgerDay {
@@ -271,6 +267,10 @@ export const DAY_LEDGER_BALANCE_META = {
     cellClass: 'bg-surface-highlight border-border',
   },
 };
+
+/** A finished day without food, in every calendar that shows meals. */
+export const NO_FOOD_CELL_CLASS =
+  'bg-surface-highlight/40 border-dashed border-border';
 
 /** `1,980 eaten · 2,520 burned`, the line that goes with a day's balance. */
 export const describeEatenAndBurned = (
@@ -485,6 +485,7 @@ export const summarizeMonthSnapshots = (
     isWeightChangeComparable: false,
     onTargetDays: 0,
     judgedDays: 0,
+    avgTargetDeviation: null,
   };
 
   if (
@@ -498,6 +499,7 @@ export const summarizeMonthSnapshots = (
 
   const todayKey = normalizeDateKey(asOfDate) || getTodayDateKey();
   let loggedBalanceSum = 0;
+  let targetDeviationSum = 0;
 
   for (let day = 1; day <= daysInMonth; day += 1) {
     const dateKey = formatDateKeyUtc(
@@ -532,10 +534,12 @@ export const summarizeMonthSnapshots = (
       // that day was lived under.
       const dayTarget = resolveSnapshotGoalTarget(snapshot);
       if (dayTarget) {
+        const deviation = balance - dayTarget.target;
         summary.judgedDays += 1;
+        targetDeviationSum += deviation;
         if (
           isDayOnTarget(
-            balance - dayTarget.target,
+            deviation,
             options?.tolerance ?? DEFAULT_ON_TARGET_TOLERANCE_KCAL
           )
         ) {
@@ -554,6 +558,11 @@ export const summarizeMonthSnapshots = (
     }
   }
 
+  if (summary.judgedDays > 0) {
+    summary.avgTargetDeviation = Math.round(
+      targetDeviationSum / summary.judgedDays
+    );
+  }
   if (summary.daysTracked > 0) {
     summary.avgTdee = Math.round(summary.totalTdee / summary.daysTracked);
     summary.avgSteps = Math.round(summary.totalSteps / summary.daysTracked);
@@ -746,6 +755,22 @@ export const INTAKE_TARGET_STATUS = Object.freeze({
   OVER: 'over',
 });
 
+/** Colours of an intake bar and its percentage. */
+export const INTAKE_BAR_TONE = {
+  [INTAKE_TARGET_STATUS.UNDER]: {
+    fillClass: 'bg-accent-emerald',
+    percentClass: 'text-accent-emerald',
+  },
+  [INTAKE_TARGET_STATUS.ON_TARGET]: {
+    fillClass: 'bg-accent-green',
+    percentClass: 'text-accent-green',
+  },
+  [INTAKE_TARGET_STATUS.OVER]: {
+    fillClass: 'bg-accent-red',
+    percentClass: 'text-accent-red',
+  },
+};
+
 /**
  * Where a day's intake sits against its calorie target, using the Daily
  * Ledger's on-target band (`isDayOnTarget`). All values are kcal.
@@ -899,8 +924,9 @@ export const getDayIntakeProgress = ({
 };
 
 /**
- * A day's intake against its target range, for the Ledger calendar's bar.
- * `percent` is of the single target, so it passes 100 when over. A day with
+ * A day's intake against its target range, for the bars of the Ledger and food
+ * calendars. `percent` is of the single target, so it passes 100 when over;
+ * `distanceFromRange` is to the range's nearest end, 0 inside it. A day with
  * nothing eaten keeps its range and has no status; `null` when the day has no
  * target of its own.
  */
@@ -915,6 +941,7 @@ export const getDayIntakeAgainstTarget = ({
   status: IntakeTargetStatus | null;
   range: IntakeRange;
   percent: number;
+  distanceFromRange: number;
 } | null => {
   const { targetCalories, isSaved } = resolveDayCalorieTarget({
     dateKey,
@@ -934,75 +961,12 @@ export const getDayIntakeAgainstTarget = ({
     status,
     range,
     percent: Math.round((Math.max(0, intake) / targetCalories) * 100),
-  };
-};
-
-/**
- * Target range and intake verdict for one day in the Tracker Calendar preview.
- *
- * Uses the same saved-target + tolerance contract as TrackerScreen and the
- * Daily Ledger:
- *  - Future dates (`dateKey > todayKey`): `null` (never judged).
- *  - Finished dates (`dateKey < todayKey`): judged only when the snapshot
- *    carries a resolvable saved target (`isSaved === true`).
- *  - Today (`dateKey === todayKey`): judged against `liveTargetCalories`.
- *  - Days with nothing eaten (`intake <= 0`): `null`.
- *
- * `distanceFromRange` measures to the target range's ends (`range.low` /
- * `range.high`), matching `describeIntakeRemaining` on TrackerScreen.
- */
-export const buildCalendarDayTargetVerdict = ({
-  dateKey,
-  todayKey = getTodayDateKey(),
-  intake,
-  snapshot,
-  liveTargetCalories,
-  tolerance = DEFAULT_ON_TARGET_TOLERANCE_KCAL,
-}: TargetVerdictInput) => {
-  const normalizedDate = normalizeDateKey(dateKey);
-  const normalizedToday = normalizeDateKey(todayKey);
-  if (!normalizedDate || !normalizedToday || normalizedDate > normalizedToday) {
-    return null;
-  }
-
-  const eaten = toNumber(intake);
-  if (eaten === null || eaten <= 0) {
-    return null;
-  }
-
-  const { targetCalories, isSaved } = resolveDayCalorieTarget({
-    dateKey: normalizedDate,
-    todayKey: normalizedToday,
-    snapshot,
-    liveTargetCalories,
-  });
-  if (normalizedDate < normalizedToday && !isSaved) {
-    return null;
-  }
-
-  const verdict = judgeIntakeAgainstTarget({
-    intake: eaten,
-    targetCalories,
-    tolerance,
-  });
-  if (!verdict.status || !verdict.range) {
-    return null;
-  }
-
-  const roundedIntake = Math.round(eaten);
-  const distanceFromRange =
-    verdict.status === INTAKE_TARGET_STATUS.OVER
-      ? roundedIntake - verdict.range.high
-      : verdict.status === INTAKE_TARGET_STATUS.UNDER
-        ? verdict.range.low - roundedIntake
-        : 0;
-
-  return {
-    status: verdict.status,
-    deviation: verdict.deviation,
-    range: verdict.range,
-    distanceFromRange,
-    isSaved,
+    distanceFromRange:
+      status === INTAKE_TARGET_STATUS.OVER
+        ? Math.round(intake) - range.high
+        : status === INTAKE_TARGET_STATUS.UNDER
+          ? range.low - Math.round(intake)
+          : 0,
   };
 };
 

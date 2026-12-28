@@ -357,19 +357,20 @@ The shared day/month reading surface for the Weight, Body Fat, Step and Rolling 
 
 ### Tracker Notch & Quick Date Popover (signature)
 
-The Tracker header card is cut by a 10px-deep concave notch that slides under the selected day of the week strip (340ms exponential ease-out; decorative, never the only selected cue). The month pill opens a portal-rendered 6-week calendar with the same `HeroProgressOutline` intake rims used by the full Calendar — a 2px blue progress stroke replaces the cell border on tracked days, ghost/future cells keep a plain hairline, and selected/focused cells keep their ring without doubling the outline. The popover's month/year header is the shared `CalendarMonthHeader` (animated title, swipe-to-dismiss pickers) and its footer jumps to the full Calendar or Calorie Stats. On editable days, the `Active target` row opens `TrackerCalorieTargetDropdown` using the same portal-rendered, GPU-composited popover grammar (`opacity`/`y`/`scale`, `modalStackManager` dismissal, utility footer linking to **Ranges** and **Options**).
+The Tracker header card is cut by a 10px-deep concave notch that slides under the selected day of the week strip (340ms exponential ease-out; decorative, never the only selected cue). The month pill opens a portal-rendered 6-week calendar with the same `HeroProgressOutline` intake rims used by the full Calendar — a 2px blue progress stroke replaces the cell border on tracked days, a green dot marks a day on target, a day without food is dashed, ghost/future cells keep a plain hairline, and selected/focused cells keep their ring without doubling the outline. The popover's month/year header is the shared `CalendarMonthHeader` (animated title, swipe-to-dismiss pickers) and its footer jumps to the full Calendar or Calorie Stats. On editable days, the `Active target` row opens `TrackerCalorieTargetDropdown` using the same portal-rendered, GPU-composited popover grammar (`opacity`/`y`/`scale`, `modalStackManager` dismissal, utility footer linking to **Ranges** and **Options**).
 
 ### Food Calendar Cell Rims
 
-Day cells in the food calendar (the Tracker's full Calendar and its quick date popover) carry **progress, not verdicts**: intake fill is a 2px `HeroProgressOutline` (blue accent family) drawn inside a `border-0` cell with a concentric radius, sized from the saved target for finished days and the live target for today. Under / on-target / over is communicated only in the day-preview card, so the calendar never collides with the Daily Ledger's balance-kind palette. Future dates are disabled and dimmed.
+Day cells in the food calendar (the Tracker's full Calendar and its quick date popover) carry **progress, plus one mark for success**: intake fill is a 2px `HeroProgressOutline` (blue accent family) drawn inside a `border-0` cell with a concentric radius, sized from the saved target for finished days and the live target for today. The rim is blue whatever the verdict. A finished day on target gets the Ledger's green corner dot, and a finished day without food its dashed cell. Under and over are told only in the day panel, so the calendar never collides with the Daily Ledger's balance-kind palette. Future dates are disabled and dimmed.
 
-### Ledger & Activity Calendars (shared layout)
+### Ledger, Activity & Food Calendars (shared layout)
 
-The Daily Ledger and Activity calendars are one design with two contents. The look lives in shared pieces (`CalendarDayCell`, `CalendarDayPanel`, `CalendarMonthPanel`, `CalendarListRow`, `CalendarPanelParts`); **change it there, never in one calendar**. The food and measurement calendars keep their own cells and panels.
+The Daily Ledger, Activity and food calendars are one design with three contents. The look lives in shared pieces (`CalendarDayCell`, `CalendarDayPanel`, `CalendarMonthPanel`, `CalendarListRow`, `CalendarPanelParts`); **change it there, never in one calendar**. The measurement calendars keep their own cells and panels.
 
 - **Cells are quiet.** The only figure is the date, plus the short month name on days outside the month. Everything else is colour, explained by the legend and spoken in the cell's label. Today is a blue date; the selected day is a blue tint and ring.
 - **Ledger colour is the balance, never the verdict:** red for a deficit, green for a surplus. Being on target is a separate green corner dot. A finished day without food is dashed.
 - **Activity colour is progress:** a 2px step rim, blue below the goal and green once it is met, with a corner dot for a workout (blue), cardio (red) or both (split).
+- **Food colour is progress too,** in blue only; see Food Calendar Cell Rims.
 - **The panel below** shows the month until a day is tapped. The day reads as one bold figure with a short note, one bar and three small tiles; the month as two large tiles over two small ones. Tiles have no icons, so three fit across 360px. The panel keeps one height for every day and month.
 - **Bars fill to the goal:** 100% is the goal at the right end, with no marker inside the bar.
 - **Several sessions** of a kind show as a count with their total time. Only the Activity day sheet lists them one by one.
@@ -410,7 +411,7 @@ Home's activity burn bar is the system's one multi-colour data mark: a `h-2` ful
 - **Don't** use `font-black` twice on one screen, or promote a card heading to display size — emphasis is one step, not two.
 - **Don't** put `backdrop-blur` on a resting card, or introduce another full-strength glass surface without a reason the user would notice.
 - **Don't** wrap a card's secondary readings in another row of `surface-highlight` tiles — use the divided `CardStatSplit` (the tiles in the calendar panels are the exception).
-- **Don't** put an on-target verdict on the food calendar's cells, colour a Ledger cell by its verdict, or restyle the Ledger or Activity calendar on its own.
+- **Don't** colour a food calendar rim or a Ledger cell by its verdict (the green on-target dot is the only mark), or restyle the Ledger, Activity or food calendar on its own.
 - **Don't** nest a third level of panels; split the card instead.
 - **Don't** hand-roll a wheel, a switch, a segmented control or a modal stack — the wheel picker, `BinarySwitch`, `SegmentedButton` and `ModalShell` are the primitives, and a second version of any of them is a drift bug.
 - **Don't** zero-fill missing data, invent an interpolation at a chart edge, or present a derived estimate as a measurement. `—` is the correct answer; it is also the one the product's honesty rests on.

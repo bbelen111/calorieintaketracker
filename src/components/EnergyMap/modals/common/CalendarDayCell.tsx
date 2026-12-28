@@ -35,7 +35,7 @@ const DOT_CLASS: Record<CalendarDotTone, string> = {
 };
 
 /**
- * One day in the Ledger and Activity calendars. A cell carries colour only:
+ * One day in the Ledger, Activity and food calendars. A cell carries colour only:
  * its one number is the date (and the short month name outside this month).
  */
 export const CalendarDayCell = ({

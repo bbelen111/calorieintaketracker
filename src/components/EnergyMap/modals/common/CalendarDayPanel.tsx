@@ -28,7 +28,7 @@ interface CalendarDayPanelProps {
 const NBSP = '\u00A0';
 
 /**
- * The selected day in the Ledger and Activity calendars. Every line always
+ * The selected day in the Ledger, Activity and food calendars. Every line always
  * renders, so the panel is one height for every day (it shares a grid cell with
  * the month panel).
  */
