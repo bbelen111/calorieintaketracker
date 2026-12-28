@@ -1,4 +1,5 @@
 import {
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -12,10 +13,7 @@ import { getTodayDateKey } from '../../../../utils/data/dateKeys.ts';
 import { CalendarModal } from './CalendarModal.tsx';
 import type { StepEntry, WeightEntry } from '../../../../types/measurements.ts';
 import type { DateKey } from '../../../../types/primitives.ts';
-import type {
-  DailySnapshot,
-  DailySnapshots,
-} from '../../../../types/snapshots.ts';
+import type { DailySnapshot } from '../../../../types/snapshots.ts';
 import type { UserDataInput } from '../../../../types/userData.ts';
 import type { Loose } from '../../../../tests/types.ts';
 import type {
@@ -95,22 +93,34 @@ const renderTrackerModal = (props = {}) =>
     />
   );
 
-const renderLedgerModal = (props = {}) =>
-  render(
-    <CalendarModal
-      mode="ledger"
-      isOpen
-      isClosing={false}
-      onClose={vi.fn()}
-      dailySnapshots={LEDGER_SNAPSHOTS}
-      currentMonth={2}
-      currentYear={2026}
-      onMonthChange={vi.fn()}
-      onSelectDay={vi.fn()}
-      onOpenDayDetail={vi.fn()}
-      {...props}
-    />
-  );
+const renderLedgerModal = (props = {}) => render(ledgerModal(props));
+
+const ledgerModal = (props = {}) => (
+  <CalendarModal
+    mode="ledger"
+    isOpen
+    isClosing={false}
+    onClose={vi.fn()}
+    dailySnapshots={LEDGER_SNAPSHOTS}
+    currentMonth={2}
+    currentYear={2026}
+    onMonthChange={vi.fn()}
+    onSelectDay={vi.fn()}
+    onOpenDayDetail={vi.fn()}
+    {...props}
+  />
+);
+
+const getStatTile = (label: string) =>
+  screen.getByText(label, { selector: 'p' }).closest('div') as HTMLElement;
+
+const getDayPanel = (action: string) =>
+  screen.getByText(action).closest('button') as HTMLButtonElement;
+
+const getDayCell = (dateKey: string) =>
+  document.body.querySelector(
+    `button[data-date="${dateKey}"]`
+  ) as HTMLButtonElement;
 
 const clickCalendarDay = (dayNum: number) => {
   const buttons = screen
@@ -529,24 +539,19 @@ describe('CalendarModal (tracker mode) future-date & navigation guards', () => {
 });
 
 describe('CalendarModal (ledger mode) header actions', () => {
-  it('renders the Stats button left of Today and opens Rolling Energy Balance', () => {
+  it('links to Rolling Energy Balance from the month panel instead of a header button', () => {
     const onOpenRollingBalance = vi.fn();
-    const onOpenStats = vi.fn();
-    renderLedgerModal({ onOpenRollingBalance, onOpenStats });
+    const { rerender } = renderLedgerModal({ onOpenRollingBalance });
 
-    const statsButton = screen.getByRole('button', { name: 'Stats' });
-    const todayButton = screen.getByRole('button', {
-      name: 'Jump to current month',
-    });
-    expect([...statsButton.parentElement!.querySelectorAll('button')]).toEqual([
-      statsButton,
-      todayButton,
-    ]);
-
-    fireEvent.click(statsButton);
-
+    expect(screen.getByRole('heading', { name: 'Ledger' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Stats' })).toBeNull();
+    const link = screen.getByRole('button', { name: 'Rolling balance' });
+    fireEvent.click(link);
     expect(onOpenRollingBalance).toHaveBeenCalledTimes(1);
-    expect(onOpenStats).not.toHaveBeenCalled();
+
+    // Behind a selected day the link leaves the tab order.
+    rerender(ledgerModal({ onOpenRollingBalance, selectedDate: '2026-03-01' }));
+    expect(link).toHaveAttribute('tabindex', '-1');
   });
 
   it('keeps the Stats button out of measurement mode', () => {
@@ -589,172 +594,134 @@ describe('CalendarModal (ledger mode) month summary target count', () => {
     expect(screen.queryByText(/on target/)).not.toBeInTheDocument();
   });
 
-  it('keeps Day Preview mounted hidden and locks Month Summary row counts across months', () => {
-    const { container, rerender } = renderLedgerModal();
+  it('keeps the day panel mounted and hidden, with every line in place, before a selection', () => {
+    renderLedgerModal();
 
-    // Day Preview card is mounted hidden before any day is selected
-    const viewFullLedger = screen.getByText('View full ledger');
-    const previewButton = viewFullLedger.closest('button');
-    expect(previewButton).toHaveAttribute('aria-hidden', 'true');
-    expect(previewButton).toHaveAttribute('tabindex', '-1');
+    const panel = getDayPanel('View full ledger');
+    expect(panel).toHaveAttribute('aria-hidden', 'true');
+    expect(panel).toHaveAttribute('tabindex', '-1');
+    const lines = () => panel.querySelectorAll('p').length;
+    const before = lines();
 
-    // Month Summary heading truncates and balance footer never wraps
-    const monthSummaryHeading = screen.getByText('Month Summary');
-    expect(monthSummaryHeading).toHaveClass('truncate');
-
-    const deficitLabel = screen.getByText(/deficit/);
-    const balanceRow = deficitLabel.closest('div');
-    expect(balanceRow).toHaveClass('whitespace-nowrap');
-    expect(balanceRow!.parentElement).not.toHaveClass('flex-wrap');
-
-    // Avg Weight retains an invisible BF placeholder line when avgBodyFatPercent is null
-    const avgWeightTitle = screen.getByText('Avg Weight');
-    const avgWeightTile = avgWeightTitle.closest('div');
-    const bfPlaceholder = avgWeightTile!.querySelector('p.text-accent-pink');
-    expect(bfPlaceholder).not.toBeNull();
-    expect(bfPlaceholder).toHaveClass('invisible');
-
-    // When bodyFatTrackingEnabled is false, BF line is omitted consistently
-    rerender(
-      <CalendarModal
-        mode="ledger"
-        isOpen
-        isClosing={false}
-        onClose={vi.fn()}
-        dailySnapshots={LEDGER_SNAPSHOTS}
-        bodyFatTrackingEnabled={false}
-        currentMonth={2}
-        currentYear={2026}
-        onMonthChange={vi.fn()}
-        onSelectDay={vi.fn()}
-        onOpenDayDetail={vi.fn()}
-      />
+    // A selected day fills the same lines, so the panel cannot change height.
+    cleanup();
+    renderLedgerModal({ selectedDate: '2026-03-02' });
+    expect(getDayPanel('View full ledger').querySelectorAll('p')).toHaveLength(
+      before
     );
-    expect(container.querySelector('p.text-accent-pink')).toBeNull();
   });
 
-  it('displays deficit balances as negative and surplus balances as positive in summary and preview', () => {
+  it('displays deficits as negative and surpluses as positive in both panels', () => {
     const { rerender } = renderLedgerModal({
-      selectedDate: '2026-03-01',
+      selectedDate: '2026-03-02',
       dailySnapshots: {
-        '2026-03-01': snapshotDay('2026-03-01', 500), // -500 deficit vs -300 target -> -200 vs target
-        '2026-03-02': snapshotDay('2026-03-02', 300),
+        '2026-03-01': snapshotDay('2026-03-01', 300),
+        '2026-03-02': snapshotDay('2026-03-02', 500), // -200 against -300
       },
     });
 
-    const balanceTile = screen
-      .getByText('Balance')
-      .closest('div')!.parentElement;
-    expect(within(balanceTile!).getByText('-400')).toBeInTheDocument();
-    expect(within(balanceTile!).getByText('-800')).toBeInTheDocument();
-
-    const previewBtn = screen.getByText('View full ledger').closest('button');
-    expect(within(previewBtn!).getByText('-500')).toBeInTheDocument();
-    expect(within(previewBtn!).getByText(/-200 vs target/)).toBeInTheDocument();
+    expect(getStatTile('Balance')).toHaveTextContent('-800 kcal');
+    expect(getStatTile('Balance')).toHaveTextContent('-400 a day');
+    expect(getDayPanel('View full ledger')).toHaveTextContent('-500 kcal');
+    expect(getDayPanel('View full ledger')).toHaveTextContent(
+      'deficit · -200 vs target'
+    );
+    expect(getStatTile('Month so far')).toHaveTextContent('-800');
 
     rerender(
-      <CalendarModal
-        mode="ledger"
-        isOpen
-        isClosing={false}
-        onClose={vi.fn()}
-        dailySnapshots={
-          {
-            '2026-03-01': snapshotDay('2026-03-01', -450, {
-              goalAtSnapshot: 'bulking',
-              goalTarget: -300,
-            }),
-          } as DailySnapshots
-        }
-        currentMonth={2}
-        currentYear={2026}
-        onMonthChange={vi.fn()}
-        selectedDate={'2026-03-01' as DateKey}
-        onSelectDay={vi.fn()}
-        onOpenDayDetail={vi.fn()}
-      />
+      ledgerModal({
+        selectedDate: '2026-03-01',
+        dailySnapshots: {
+          '2026-03-01': snapshotDay('2026-03-01', -450, {
+            goalAtSnapshot: 'bulking',
+            goalTarget: -300,
+          }),
+        },
+      })
     );
+    expect(getStatTile('Balance')).toHaveTextContent('+450 kcal');
+    expect(getDayPanel('View full ledger')).toHaveTextContent(
+      'surplus · +150 vs target'
+    );
+  });
 
-    const surplusBalanceTile = screen
-      .getByText('Balance')
-      .closest('div')!.parentElement;
-    expect(within(surplusBalanceTile!).getAllByText('+450')).toHaveLength(2);
-    const surplusPreviewBtn = screen
-      .getByText('View full ledger')
-      .closest('button');
-    expect(within(surplusPreviewBtn!).getByText('+450')).toBeInTheDocument();
+  it('fills the day bar to the calorie target, in the Tracker colours', () => {
+    const at = (selectedDate: string) => {
+      cleanup();
+      renderLedgerModal({ selectedDate, dailySnapshots: MARCH_SNAPSHOTS });
+      const panel = getDayPanel('View full ledger');
+      return {
+        panel,
+        bar: panel.querySelector<HTMLElement>('[data-part="day-bar"]')!,
+      };
+    };
+
+    const hit = at('2026-03-01');
+    expect(hit.panel).toHaveTextContent('Eaten 2,180 of 2,100 – 2,300');
+    expect(hit.panel).toHaveTextContent('99%');
+    expect(hit.bar).toHaveClass('bg-accent-green');
+
+    const over = at('2026-03-02');
+    expect(over.panel).toHaveTextContent('111%');
+    expect(over.bar).toHaveClass('bg-accent-red');
+    expect(over.bar).toHaveStyle({ width: '100%' });
+
+    const under = at('2026-03-05');
+    expect(under.panel).toHaveTextContent('80%');
+    expect(under.bar).toHaveClass('bg-accent-emerald');
+  });
+
+  it('colours cells by balance, dots the ones on target, and dashes days without food', () => {
+    renderLedgerModal();
+
+    const hit = getDayCell('2026-03-01');
+    expect(hit).toHaveClass('bg-accent-red/10');
+    expect(hit.querySelector('[data-dot="green"]')).toBeInTheDocument();
+    expect(hit).toHaveAccessibleName(/\(deficit, on target\)$/);
+    expect(hit).toHaveTextContent(/^1$/); // the date is the cell's only figure
+
+    const miss = getDayCell('2026-03-02');
+    expect(miss).toHaveClass('bg-accent-red/10');
+    expect(miss.querySelector('[data-dot]')).toBeNull();
+
+    const noFood = getDayCell('2026-03-04');
+    expect(noFood).toBeEnabled();
+    expect(noFood).toHaveClass('border-dashed');
+    expect(noFood).not.toHaveClass('bg-accent-red/10');
+
+    expect(getDayCell('2026-03-05')).toBeDisabled();
+    // Days outside the month keep their small month name.
     expect(
-      within(surplusPreviewBtn!).getByText(/\+150 vs target/)
-    ).toBeInTheDocument();
+      screen.getAllByRole('button', { name: /outside current month/ })[0]
+    ).toHaveTextContent(/Apr|Feb/);
   });
 
-  it('styles unlogged-food days with a dashed neutral cell, shows No food legend, and previews No food logged without fake deficit', () => {
-    const { rerender } = renderLedgerModal();
+  it('previews a day without food without a fake deficit', () => {
+    renderLedgerModal({ selectedDate: '2026-03-04' });
 
-    expect(screen.getByText('No food')).toBeInTheDocument();
-
-    const unloggedCell = screen.getByRole('button', {
-      name: '2026-03-04 (tracked)',
-    });
-    expect(unloggedCell).not.toBeDisabled();
-    expect(unloggedCell).toHaveClass('border-dashed');
-    expect(unloggedCell).not.toHaveClass('bg-accent-red/10');
-
-    rerender(
-      <CalendarModal
-        mode="ledger"
-        isOpen
-        isClosing={false}
-        onClose={vi.fn()}
-        dailySnapshots={LEDGER_SNAPSHOTS}
-        selectedDate={'2026-03-04' as DateKey}
-        currentMonth={2}
-        currentYear={2026}
-        onMonthChange={vi.fn()}
-        onSelectDay={vi.fn()}
-        onOpenDayDetail={vi.fn()}
-      />
-    );
-
-    const previewBtn = screen.getByText('View full ledger').closest('button');
-    expect(within(previewBtn!).getByText('2,500')).toBeInTheDocument();
-    expect(within(previewBtn!).getByText('0')).toBeInTheDocument();
-    const noFoodSub = within(previewBtn!).getByText('No food logged');
-    expect(noFoodSub).toHaveClass('text-muted');
-    expect(noFoodSub.previousElementSibling).toHaveTextContent('—');
-    expect(noFoodSub.previousElementSibling).toHaveClass('text-muted');
-    expect(within(previewBtn!).queryByText('-2,500')).toBeNull();
-    expect(within(previewBtn!).queryByText(/^Deficit/)).toBeNull();
+    const panel = getDayPanel('View full ledger');
+    const note = within(panel).getByText('No food logged');
+    expect(note.previousElementSibling).toHaveTextContent('—');
+    expect(note.previousElementSibling).toHaveClass('text-muted');
+    expect(panel).toHaveTextContent('Eaten 0 of 2,100 – 2,300');
+    expect(getStatTile('Burned')).toHaveTextContent('2,500');
+    expect(panel).not.toHaveTextContent('-2,500');
   });
 
-  it('shows dashes for intake and balance averages when a month has only intake: 0 snapshots', () => {
+  it('shows dashes for intake and balance when a month has only intake: 0 snapshots', () => {
     renderLedgerModal({
       dailySnapshots: {
         '2026-03-04': snapshotDay('2026-03-04', 2500, { intake: 0 }),
       },
     });
 
-    const avgEnergyTile = screen
-      .getByText('Avg Energy')
-      .closest('div')!.parentElement;
-    expect(within(avgEnergyTile!).getByText('2,500')).toBeInTheDocument();
-    const avgInRow = within(avgEnergyTile!).getByText('in').closest('p');
-    expect(avgInRow).toHaveTextContent('— in');
-    expect(avgInRow).toHaveClass('text-muted');
-
-    const balanceTile = screen
-      .getByText('Balance')
-      .closest('div')!.parentElement;
-    const avgBalRow = within(balanceTile!).getByText('avg').closest('p');
-    const totalBalRow = within(balanceTile!).getByText('total').closest('p');
-    expect(avgBalRow).toHaveTextContent('— avg');
-    expect(avgBalRow).toHaveClass('text-muted');
-    expect(totalBalRow).toHaveTextContent('— total');
-    expect(totalBalRow).toHaveClass('text-muted');
-    expect(screen.queryByText('-2,500')).toBeNull();
+    expect(getStatTile('Balance')).toHaveTextContent('—');
+    expect(getStatTile('Eaten, daily avg')).toHaveTextContent('—');
+    expect(getStatTile('Burned, daily avg')).toHaveTextContent('2,500');
+    expect(screen.queryByText(/-2,500/)).toBeNull();
   });
 
-  it('shows Custom TDEE Modifier chip and composition segment in ledger preview when recorded', () => {
+  it('shows the Custom TDEE Modifier chip when recorded', () => {
     renderLedgerModal({
       selectedDate: '2026-03-01',
       dailySnapshots: {
@@ -767,9 +734,56 @@ describe('CalendarModal (ledger mode) month summary target count', () => {
       },
     });
 
-    const previewBtn = screen.getByText('View full ledger').closest('button');
-    expect(within(previewBtn!).getByText('+10%')).toBeInTheDocument();
-    expect(previewBtn!.querySelector('.bg-accent-amber')).toBeInTheDocument();
+    expect(getDayPanel('View full ledger')).toHaveTextContent('+10%');
+  });
+
+  it('compares the weight change with the expected one only in a well-logged month', () => {
+    const month = (loggedDays: number) =>
+      Object.fromEntries(
+        Array.from({ length: loggedDays }, (_, index) => {
+          const date = `2026-03-${String(index + 1).padStart(2, '0')}`;
+          return [date, snapshotDay(date, 300)];
+        })
+      );
+    const readings = {
+      weightEntries: [
+        { date: '2026-03-01', weight: 82.9 },
+        { date: '2026-03-30', weight: 82 },
+      ],
+      bodyFatEntries: [
+        { date: '2026-03-01', bodyFat: 18.6 },
+        { date: '2026-03-30', bodyFat: 17.8 },
+      ],
+    };
+    const { rerender } = renderLedgerModal({
+      ...readings,
+      dailySnapshots: month(31),
+      selectedDate: '2026-03-30',
+    });
+
+    const tile = getStatTile('Weight change');
+    expect(tile).toHaveTextContent('-0.9 kg -0.8% BF');
+    expect(tile).toHaveTextContent('-1.2 kg expected');
+    expect(getStatTile('Weight')).toHaveTextContent('82 kg17.8% BF');
+
+    rerender(
+      ledgerModal({
+        ...readings,
+        dailySnapshots: month(20),
+        bodyFatTrackingEnabled: false,
+      })
+    );
+    expect(tile).toHaveTextContent('-0.9 kg');
+    expect(tile).toHaveTextContent('82.5 kg average');
+    expect(tile).not.toHaveTextContent('BF');
+
+    rerender(
+      ledgerModal({
+        dailySnapshots: month(31),
+        weightEntries: [readings.weightEntries[0]],
+      })
+    );
+    expect(tile).toHaveTextContent('—82.9 kg average');
   });
 });
 
@@ -792,10 +806,27 @@ describe('CalendarModal month totals while today is in progress', () => {
 
     // 1st to 3rd have food, the 4th was only seeded, the 5th is today.
     expect(screen.getByText('3/4 logged')).toBeInTheDocument();
-    const balanceTile = screen
-      .getByText('Balance')
-      .closest('div')!.parentElement;
-    expect(within(balanceTile!).getByText('-850')).toBeInTheDocument();
+    expect(getStatTile('Balance')).toHaveTextContent('-850 kcal');
+    // Today's cell stays neutral until its balance is final.
+    expect(getDayCell('2026-03-05').className).not.toMatch(/accent-red|dashed/);
+  });
+
+  it('shows what is left to eat today, against the live target', () => {
+    vi.setSystemTime(new Date(2026, 2, 5, 12));
+    renderLedgerModal({
+      selectedDate: '2026-03-05',
+      liveTargetCalories: 2000,
+      dailySnapshots: {
+        ...LEDGER_SNAPSHOTS,
+        '2026-03-05': snapshotDay('2026-03-05', 2200), // 300 eaten
+      },
+    });
+
+    const panel = getDayPanel('View full ledger');
+    expect(panel).toHaveTextContent('In progress');
+    expect(panel).toHaveTextContent('1,600 – 1,800 kcal remaining');
+    expect(panel).toHaveTextContent('Eaten 300 of 1,900 – 2,100');
+    expect(getStatTile('Month so far')).toHaveTextContent('-850');
   });
 
   it('averages the food calendar over finished days only', () => {
@@ -827,7 +858,7 @@ describe('CalendarModal month totals while today is in progress', () => {
     expect(
       screen.getByText(/Totals start once the first day of the month is over/)
     ).toBeInTheDocument();
-    expect(screen.queryByText(/logged$/)).toBeNull();
+    expect(screen.queryByText(/\/\d+ logged$/)).toBeNull();
   });
 
   it('shows a workout logged on the first of the month without averaging the unfinished day', () => {
@@ -860,15 +891,13 @@ describe('CalendarModal month totals while today is in progress', () => {
       />
     );
 
-    const summary = screen
-      .getByText('View 1 in List →')
-      .closest<HTMLElement>('[aria-hidden="false"]')!;
-    const tile = (label: string) =>
-      within(summary).getByText(label).closest('div')!;
-    expect(tile('Workouts')).toHaveTextContent('1 session');
-    expect(tile('Avg Steps')).toHaveTextContent('—');
-    expect(tile('Active Burn')).toHaveTextContent('—');
-    expect(screen.queryByText(/ active$/)).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'View 1 in List' })
+    ).toBeInTheDocument();
+    expect(getStatTile('Workouts')).toHaveTextContent('1 · 1h');
+    expect(getStatTile('Steps, daily avg')).toHaveTextContent('—');
+    expect(getStatTile('Active burn')).toHaveTextContent('—');
+    expect(screen.queryByText(/\d active$/)).toBeNull();
   });
 });
 
@@ -1399,103 +1428,95 @@ describe('CalendarModal (activity mode)', () => {
       />
     );
 
-  it('renders green step progress rim and blue/red/split session dots', () => {
+  it('rims steps blue below the goal and green at it, with session dots', () => {
     renderActivityModal();
 
-    expect(screen.getByText('Activity')).toBeInTheDocument();
-    expect(screen.getByText('Activity Summary')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Activity' })).toBeVisible();
+    const rim = (dateKey: string) =>
+      getDayCell(dateKey).querySelector('svg rect[data-part="progress"]');
+    const dot = (dateKey: string) =>
+      getDayCell(dateKey).querySelector('[data-dot]')?.getAttribute('data-dot');
 
-    const day1 = document.body.querySelector(
-      '[data-activity-date="2026-03-01"]'
+    expect(rim('2026-03-01')).toHaveAttribute(
+      'stroke',
+      'rgb(var(--accent-green) / 1)'
     );
+    expect(rim('2026-03-02')).toHaveAttribute(
+      'stroke',
+      'rgb(var(--accent-blue) / 1)'
+    );
+    expect(rim('2026-03-03')).toBeNull();
     expect(
-      day1!.querySelector('svg rect[data-part="progress"]')
-    ).toHaveAttribute('stroke', 'rgb(var(--accent-green) / 1)');
-    expect(
-      day1!.querySelector('[data-session-dot="both"]')
-    ).toBeInTheDocument();
+      ['01', '02', '03', '04'].map((day) => dot(`2026-03-${day}`))
+    ).toEqual(['split', undefined, 'blue', 'red']);
+  });
 
-    const day2 = document.body.querySelector(
-      '[data-activity-date="2026-03-02"]'
-    );
-    expect(day2!.querySelector('svg rect[data-part="progress"]')).toBeTruthy();
-    expect(day2!.querySelector('[data-session-dot]')).toBeNull();
+  it('sums the month in four tiles and links to the Step Tracker and the list', () => {
+    const onOpenStepTracker = vi.fn();
+    renderActivityModal({ onOpenStepTracker });
 
-    const day3 = document.body.querySelector(
-      '[data-activity-date="2026-03-03"]'
-    );
-    expect(day3!.querySelector('svg')).toBeNull();
-    expect(
-      day3!.querySelector('[data-session-dot="training"]')
-    ).toBeInTheDocument();
+    expect(screen.getByText('Month activity')).toBeInTheDocument();
+    expect(getStatTile('Active burn')).toHaveTextContent(/kcal.* a day/);
+    expect(getStatTile('Steps, daily avg')).toHaveTextContent('7,750');
+    expect(getStatTile('Workouts')).toHaveTextContent('2 · 1h 45m');
 
-    const day4 = document.body.querySelector(
-      '[data-activity-date="2026-03-04"]'
-    );
-    expect(day4!.querySelector('svg')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Step tracker' }));
+    expect(onOpenStepTracker).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'View 4 in List' }));
     expect(
-      day4!.querySelector('[data-session-dot="cardio"]')
+      screen.getByRole('group', { name: 'List date scope' })
     ).toBeInTheDocument();
   });
 
-  it('renders unified all-pillar Activity Summary with no filter toggle', () => {
-    renderActivityModal();
-
-    expect(
-      screen.queryByRole('group', { name: 'Activity calendar filter' })
-    ).toBeNull();
-
-    const grids = document.body.querySelectorAll('.grid-cols-2.grid-rows-2');
-    const visibleGrid = Array.from(grids).find(
-      (grid) => !grid.closest('[aria-hidden="true"]')
-    );
-    expect(visibleGrid).toBeTruthy();
-    expect(visibleGrid!.children).toHaveLength(4);
-    for (const tile of Array.from(visibleGrid!.children)) {
-      expect(tile.querySelectorAll('p')).toHaveLength(3);
-    }
-
-    expect(
-      within(visibleGrid as HTMLElement).getByText('Workouts')
-    ).toBeInTheDocument();
-    expect(
-      within(visibleGrid as HTMLElement).getByText('Cardio')
-    ).toBeInTheDocument();
-    expect(
-      within(visibleGrid as HTMLElement).getByText('Avg Steps')
-    ).toBeInTheDocument();
-    expect(
-      within(visibleGrid as HTMLElement).getByText('Active Burn')
-    ).toBeInTheDocument();
-  });
-
-  it('previews active and rest days with composition tiles and calls onOpenActivityDay', () => {
+  it('previews active and rest days in the same panel and opens the day', () => {
     const onOpenActivityDay = vi.fn();
     renderActivityModal({ onOpenActivityDay });
 
-    fireEvent.click(
-      document.body.querySelector('[data-activity-date="2026-03-01"]')!
-    );
+    fireEvent.click(getDayCell('2026-03-01'));
+    const panel = screen.getByRole('button', { name: /Manage activity for/i });
+    expect(panel).toHaveTextContent('active · 1h 30m of sessions');
+    expect(panel).toHaveTextContent('Steps 10,500 of 10,000');
+    expect(panel).toHaveTextContent('105%');
+    expect(panel).toHaveTextContent('Workout + Cardio');
+    expect(getStatTile('Workout')).toHaveTextContent('Strength Training1h');
+    expect(getStatTile('Distance')).toHaveTextContent(/km$/);
+    const lines = panel.querySelectorAll('p').length;
 
-    const previewButton = screen.getByRole('button', {
-      name: /Manage activity for/i,
-    });
-    expect(previewButton).toHaveTextContent('10,500');
-    expect(previewButton).toHaveTextContent('105%');
-    expect(previewButton).toHaveTextContent('Strength Training');
-    expect(previewButton).toHaveTextContent('Running');
-    expect(previewButton).toHaveTextContent('Burn Split');
-
-    fireEvent.click(previewButton);
+    fireEvent.click(panel);
     expect(onOpenActivityDay).toHaveBeenCalledWith('2026-03-01');
 
-    // Empty rest day shows rest state copy
-    fireEvent.click(
-      document.body.querySelector('[data-activity-date="2026-03-05"]')!
-    );
+    fireEvent.click(getDayCell('2026-03-05'));
+    expect(panel).toHaveTextContent('No activity logged');
+    expect(panel).toHaveTextContent('Steps 0 of 10,000');
+    expect(panel.querySelectorAll('p')).toHaveLength(lines);
+  });
+
+  it('counts several sessions of a kind and shows floors under the distance', () => {
+    const run = (id: number) => ({
+      id,
+      date: '2026-03-02' as DateKey,
+      type: 'running',
+      activeDurationSeconds: 1800,
+      intensity: 'light',
+    });
+    renderActivityModal({
+      stepEntries: [
+        { date: '2026-03-02' as DateKey, steps: 5000, flightsClimbed: 12 },
+      ],
+      trainingSessions: [],
+      cardioSessions: [run(1), run(2)],
+    });
+
+    fireEvent.click(getDayCell('2026-03-02'));
+    const panel = screen.getByRole('button', { name: /Manage activity for/i });
+    expect(panel).toHaveTextContent('2 sessions1h');
+    expect(getStatTile('Distance')).toHaveTextContent(/km12 floors$/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'List view' }));
     expect(
-      within(previewButton).getByText('Rest day — no activity logged')
-    ).toBeInTheDocument();
+      screen.getByRole('button', { name: 'Activity on 2026-03-02' })
+    ).toHaveTextContent('5,000 steps · 2 cardio');
   });
 
   it('supports Cal | List toggle and opens ActivityDayModal when tapping a list row', () => {

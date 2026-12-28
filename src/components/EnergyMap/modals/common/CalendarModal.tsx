@@ -1,11 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import {
-  BarChart3,
-  Calendar as CalendarIcon,
-  List as ListIcon,
-  Plus,
-} from 'lucide-react';
+import { Calendar as CalendarIcon, List as ListIcon, Plus } from 'lucide-react';
 import { ModalShell } from '../../common/ModalShell.tsx';
 import { CalendarMonthHeader } from '../../common/CalendarMonthHeader.tsx';
 import { CalendarListView } from './CalendarListView.tsx';
@@ -35,7 +30,9 @@ import { normalizeOnTargetTolerance } from '../../../../constants/goals/onTarget
 import {
   buildCalendarDayTargetVerdict,
   buildDaySnapshotPreview,
+  getDayIntakeAgainstTarget,
   getMeasurementForDate,
+  getMonthBalanceThrough,
   isValidDaySnapshot,
   summarizeMonthSnapshots,
 } from '../../../../utils/calculations/dayLedgerPresentation.ts';
@@ -167,6 +164,7 @@ interface CalendarModalProps extends Pick<
   stepGoal?: number;
   dailyNeatOverrides?: Record<string, DailyNeatOverride> | null;
   onOpenActivityDay?: (date: string) => void;
+  onOpenStepTracker?: () => void;
 }
 
 const MONTH_NAMES = [
@@ -255,6 +253,7 @@ export const CalendarModal = ({
   userData = {},
   dailyNeatOverrides = {},
   onOpenActivityDay,
+  onOpenStepTracker,
 }: CalendarModalProps) => {
   const isLedger = mode === 'ledger';
   const isMeasurement = mode === 'measurement';
@@ -441,7 +440,11 @@ export const CalendarModal = ({
 
   const calendarCells = useMemo((): AnyCalendarCell[] => {
     if (isLedger) {
-      return enrichLedgerCalendarCells(baseCells, { dailySnapshots });
+      return enrichLedgerCalendarCells(baseCells, {
+        dailySnapshots,
+        todayStr,
+        onTargetTolerance: resolvedTolerance,
+      });
     }
     if (isMeasurement) {
       return enrichMeasurementCalendarCells(baseCells, {
@@ -471,6 +474,7 @@ export const CalendarModal = ({
     measurementEntryMap,
     measurementMetric,
     nutritionData,
+    resolvedTolerance,
     todayStr,
   ]);
 
@@ -831,15 +835,12 @@ export const CalendarModal = ({
 
   const listDescriptor = useMemo((): ListDescriptor | null => {
     if (isActivity) {
-      const epocEnabled = userData?.epocEnabled ?? true;
-
       return {
         items: activityListItems,
         filterSlot: null,
         renderRow: (record: ActivityDayRecord) => (
           <ActivityListRowContent
             record={record}
-            epocEnabled={epocEnabled}
             units={units}
             todayStr={todayStr}
           />
@@ -940,7 +941,6 @@ export const CalendarModal = ({
     todayStr,
     reducedMotion,
     units,
-    userData?.epocEnabled,
   ]);
 
   const showDualViewToggle = Boolean(listDescriptor);
@@ -1030,9 +1030,38 @@ export const CalendarModal = ({
     [bodyFatEntries, isLedger, ledgerDayPreview, weightEntries]
   );
 
-  const pickedSessionBurn = ledgerDayPreview
-    ? Math.round(ledgerDayPreview.cardioBurn + ledgerDayPreview.trainingBurn)
-    : 0;
+  const ledgerIntakeTarget = useMemo(
+    () =>
+      ledgerDayPreview
+        ? getDayIntakeAgainstTarget({
+            dateKey: ledgerDayPreview.date,
+            todayKey: todayStr,
+            intake: ledgerDayPreview.intake,
+            snapshot: dailySnapshots[ledgerDayPreview.date],
+            liveTargetCalories,
+            tolerance: resolvedTolerance,
+          })
+        : null,
+    [
+      dailySnapshots,
+      ledgerDayPreview,
+      liveTargetCalories,
+      resolvedTolerance,
+      todayStr,
+    ]
+  );
+
+  const ledgerMonthBalance = useMemo(
+    () =>
+      ledgerDayPreview
+        ? getMonthBalanceThrough(
+            dailySnapshots,
+            ledgerDayPreview.date,
+            todayStr
+          )
+        : null,
+    [dailySnapshots, ledgerDayPreview, todayStr]
+  );
 
   // Same-state content refresh cues
   const dayRefreshRef = useContentRefresh(dayPanelDate ?? null, {
@@ -1222,7 +1251,7 @@ export const CalendarModal = ({
         <div className="flex flex-wrap items-center justify-between mb-4 gap-2">
           <h3 className="text-foreground font-black text-2xl flex items-center gap-2">
             {isLedger
-              ? 'Daily Ledger'
+              ? 'Ledger'
               : isActivity
                 ? 'Activity'
                 : isMeasurement
@@ -1231,11 +1260,8 @@ export const CalendarModal = ({
           </h3>
 
           <div className="ml-auto flex items-center gap-2 shrink-0">
-            {!isMeasurement && !isActivity && (
-              <TrackerHeaderActions
-                onOpenStats={isLedger ? onOpenRollingBalance : onOpenStats}
-                icon={isLedger ? BarChart3 : undefined}
-              />
+            {mode === 'tracker' && (
+              <TrackerHeaderActions onOpenStats={onOpenStats} />
             )}
 
             {showDualViewToggle && (
@@ -1452,9 +1478,9 @@ export const CalendarModal = ({
                               key={day.date}
                               day={day}
                               monthNames={MONTH_NAMES}
-                              dailySnapshots={dailySnapshots}
+                              todayStr={todayStr}
                               isSelected={
-                                day.hasSnapshot && day.date === selectedDate
+                                day.isSelectable && day.date === selectedDate
                               }
                               isFocused={day.date === focusedDate}
                               onSelectCell={handleCellClick}
@@ -1540,8 +1566,9 @@ export const CalendarModal = ({
                     <LedgerDayPreviewContent
                       dayPanelPreview={ledgerDayPreview}
                       todayStr={todayStr}
+                      intakeTarget={ledgerIntakeTarget}
+                      monthBalance={ledgerMonthBalance}
                       showBodyFat={showBodyFat}
-                      pickedSessionBurn={pickedSessionBurn}
                       previewMeasurements={previewMeasurements}
                       onTargetTolerance={resolvedTolerance}
                       units={units}
@@ -1555,7 +1582,6 @@ export const CalendarModal = ({
                           ? (dailyNeatOverrides?.[dayPanelDate] ?? null)
                           : null
                       }
-                      epocEnabled={userData?.epocEnabled ?? true}
                       units={units}
                     />
                   ) : isMeasurement ? (
@@ -1596,20 +1622,20 @@ export const CalendarModal = ({
                 <div ref={monthRefreshRef} className="h-full flex flex-col">
                   {isLedger && monthTargetSummary && (
                     <LedgerMonthSummaryContent
-                      monthNames={MONTH_NAMES}
-                      currentMonth={currentMonth}
-                      currentYear={currentYear}
                       monthSummary={monthTargetSummary}
                       showBodyFat={showBodyFat}
+                      isCovered={Boolean(activePreviewDate)}
+                      onOpenRollingBalance={onOpenRollingBalance}
                       units={units}
                     />
                   )}
                   {activityMonthSummary && (
                     <ActivityMonthSummaryContent
                       monthNames={MONTH_NAMES}
-                      currentMonth={currentMonth}
-                      currentYear={currentYear}
                       monthSummary={activityMonthSummary}
+                      stepGoal={stepGoal}
+                      isCovered={Boolean(activePreviewDate)}
+                      onOpenStepTracker={onOpenStepTracker}
                       nearestMonths={activityNearestMonths}
                       units={units}
                       onJumpToMonth={handleJumpToMonth}

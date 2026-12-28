@@ -2026,13 +2026,13 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     await waitFor(() => expect(screen.queryByText('Daily ledger')).toBeNull());
 
     await user.click(screen.getByRole('button', { name: /^Daily Ledger,/ }));
-    expect(await screen.findByText('Month Summary')).toBeInTheDocument();
+    expect(await screen.findByText('Month balance')).toBeInTheDocument();
 
     const previewBtn = screen.getByText('View full ledger').closest('button');
     expect(previewBtn).toHaveAttribute('aria-hidden', 'true');
   });
 
-  it('opens Rolling Energy Balance from the Daily Ledger calendar Stats button and closes it before the calendar on back', async () => {
+  it('opens Rolling Energy Balance from the Daily Ledger calendar and closes it before the calendar on back', async () => {
     CapacitorMock.isNativePlatform.mockReturnValue(true);
     CapacitorMock.getPlatform.mockReturnValue('android');
     const user = userEvent.setup();
@@ -2044,11 +2044,11 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     await user.click(
       await screen.findByRole('button', { name: /^Daily Ledger/ })
     );
-    expect(await screen.findByText('Month Summary')).toBeInTheDocument();
+    expect(await screen.findByText('Month balance')).toBeInTheDocument();
 
     const calendarDialog = screen.getByRole('dialog');
     await user.click(
-      within(calendarDialog).getByRole('button', { name: 'Stats' })
+      within(calendarDialog).getByRole('button', { name: 'Rolling balance' })
     );
     expect(
       await screen.findByRole('heading', {
@@ -2075,7 +2075,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
         })
       ).toBeNull()
     );
-    expect(screen.getByText('Month Summary')).toBeInTheDocument();
+    expect(screen.getByText('Month balance')).toBeInTheDocument();
   });
 
   it('shows Undo banner after switching goal and restores both selectedGoal and goalChangedAt on Undo', async () => {

@@ -5,6 +5,7 @@ import {
   buildActivityDayIndex,
 } from '../../../utils/calculations/activityCalendar.ts';
 import { getTodayDateKey } from '../../../utils/data/dateKeys.ts';
+import { formatDurationLabel } from '../../../utils/formatting/time.ts';
 import { formatDateLabel } from '../../../utils/measurements/weight.ts';
 import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints.ts';
 import { useCardHint } from '../../../hooks/useCardHint.ts';
@@ -48,16 +49,6 @@ const formatSinceDate = (dateKey: string) => {
     day: 'numeric',
     year: 'numeric',
   });
-};
-
-const formatDurationCompact = (totalMinutes: number) => {
-  const safe = Math.max(0, Math.round(Number(totalMinutes) || 0));
-  if (safe < 60) {
-    return `${safe}m`;
-  }
-  const hours = Math.floor(safe / 60);
-  const mins = safe % 60;
-  return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
 };
 
 const ActivityHeadline = ({
@@ -263,7 +254,7 @@ export const ActivityCalendarCard = memo(function ActivityCalendarCard({
                     value={sessions7}
                     unit={
                       minutes7 > 0
-                        ? `· ${formatDurationCompact(minutes7)}`
+                        ? `· ${formatDurationLabel(minutes7 / 60)}`
                         : sessions7 === 1
                           ? 'session'
                           : 'sessions'

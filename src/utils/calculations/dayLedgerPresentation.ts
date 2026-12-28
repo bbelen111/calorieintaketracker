@@ -120,6 +120,11 @@ export interface MonthSummary {
   weightSampleCount: number;
   avgBodyFatPercent: number | null;
   bodyFatSampleCount: number;
+  /** Last weigh-in minus first; `null` unless they sit near the month's ends. */
+  weightChangeKg: number | null;
+  bodyFatChangePercent: number | null;
+  /** Enough days have food for the balance to predict a weight change. */
+  isWeightChangeComparable: boolean;
   onTargetDays: number;
   judgedDays: number;
 }
@@ -240,6 +245,13 @@ export type DayLedgerDetailModel = NonNullable<
  * display-sign conversion (surplus = +, deficit = -) happens at the render
  * boundary via `formatSignedBalance`.
  */
+
+/** How close to each end of the month its first and last readings must be. */
+const MONTH_CHANGE_EDGE_DAYS = 5;
+/** Below a week, a change is mostly water. */
+const MONTH_CHANGE_MIN_SPAN_DAYS = 7;
+/** Share of finished days that need food before a prediction is worth showing. */
+const COMPARABLE_LOGGED_SHARE = 0.8;
 
 const toNumber = (value: unknown): number | null => {
   // null/undefined must not coerce to 0 — an absent metric marks the
@@ -490,6 +502,9 @@ export const summarizeMonthSnapshots = (
     weightSampleCount: 0,
     avgBodyFatPercent: null,
     bodyFatSampleCount: 0,
+    weightChangeKg: null,
+    bodyFatChangePercent: null,
+    isWeightChangeComparable: false,
     onTargetDays: 0,
     judgedDays: 0,
   };
@@ -573,12 +588,14 @@ export const summarizeMonthSnapshots = (
     summary.avgBalance = Math.round(loggedBalanceSum / summary.foodLoggedDays);
     summary.estimatedWeightChangeKg =
       Math.round((loggedBalanceSum / ESTIMATED_ENERGY_PER_KG) * 100) / 100;
+    summary.isWeightChangeComparable =
+      summary.foodLoggedDays / summary.finishedDays >= COMPARABLE_LOGGED_SHARE;
   }
 
   // Measurement averages come from canonical tracker entries dated within
   // this month (≤ today), never from snapshots and never borrowed across
   // months. Absent/garbage input stays null with a zero sample count.
-  const averageEntriesInMonth = <Field extends string>(
+  const summarizeReadings = <Field extends string>(
     entries: DatedEntry<Field>[] | null | undefined,
     field: Field,
     precision = 1
@@ -589,11 +606,11 @@ export const summarizeMonthSnapshots = (
     const endKey = formatDateKeyUtc(
       new Date(Date.UTC(resolvedYear, resolvedMonth, daysInMonth))
     );
+    const none = { avg: null, count: 0, change: null };
     if (!Array.isArray(entries) || !startKey || !endKey) {
-      return { avg: null, count: 0 };
+      return none;
     }
-    let total = 0;
-    let count = 0;
+    const readings: { day: number; value: number }[] = [];
     for (const entry of entries) {
       const entryDate = normalizeDateKey(entry?.date);
       if (
@@ -608,32 +625,77 @@ export const summarizeMonthSnapshots = (
       if (!Number.isFinite(value) || value <= 0) {
         continue;
       }
-      total += value;
-      count += 1;
+      readings.push({ day: Number(entryDate.slice(8)), value });
     }
-    if (count === 0) {
-      return { avg: null, count: 0 };
+    if (readings.length === 0) {
+      return none;
     }
+    readings.sort((a, b) => a.day - b.day);
     const factor = 10 ** precision;
-    return { avg: Math.round((total / count) * factor) / factor, count };
+    const round = (value: number) => Math.round(value * factor) / factor;
+    const total = readings.reduce((sum, reading) => sum + reading.value, 0);
+    const first = readings[0];
+    const last = readings[readings.length - 1];
+    const latestDay =
+      todayKey < endKey ? Number(todayKey.slice(8)) : daysInMonth;
+    const coversMonth =
+      first.day <= MONTH_CHANGE_EDGE_DAYS &&
+      latestDay - last.day < MONTH_CHANGE_EDGE_DAYS &&
+      last.day - first.day >= MONTH_CHANGE_MIN_SPAN_DAYS;
+    return {
+      avg: round(total / readings.length),
+      count: readings.length,
+      change: coversMonth ? round(last.value - first.value) : null,
+    };
   };
 
-  const weightStats = averageEntriesInMonth(
+  const weightStats = summarizeReadings(
     options?.weightEntries,
     'weight',
     options?.weightPrecision
   );
   summary.avgWeightKg = weightStats.avg;
   summary.weightSampleCount = weightStats.count;
+  summary.weightChangeKg = weightStats.change;
 
-  const bodyFatStats = averageEntriesInMonth(
-    options?.bodyFatEntries,
-    'bodyFat'
-  );
+  const bodyFatStats = summarizeReadings(options?.bodyFatEntries, 'bodyFat');
   summary.avgBodyFatPercent = bodyFatStats.avg;
   summary.bodyFatSampleCount = bodyFatStats.count;
+  summary.bodyFatChangePercent = bodyFatStats.change;
 
   return summary;
+};
+
+/**
+ * The month's running balance up to and including `dateKey` (positive =
+ * deficit), counted like `summarizeMonthSnapshots`: finished days with food
+ * only. `null` while there are none.
+ */
+export const getMonthBalanceThrough = (
+  snapshots: SnapshotsInput,
+  dateKey: string,
+  todayKey: string = getTodayDateKey()
+): number | null => {
+  const normalized = normalizeDateKey(dateKey);
+  if (!normalized || !snapshots || typeof snapshots !== 'object') {
+    return null;
+  }
+  const monthPrefix = normalized.slice(0, 8);
+  let total: number | null = null;
+  for (let day = 1; day <= Number(normalized.slice(8)); day += 1) {
+    const key = `${monthPrefix}${String(day).padStart(2, '0')}`;
+    const snapshot = snapshots[key];
+    if (
+      key < todayKey &&
+      isValidDaySnapshot(snapshot) &&
+      hasLoggedFood(snapshot)
+    ) {
+      total =
+        (total ?? 0) +
+        Math.round(Number(snapshot.tdee) - Number(snapshot.intake));
+    }
+  }
+  return total;
 };
 
 /**
@@ -856,6 +918,45 @@ export const getDayIntakeProgress = ({
   return intake > 0 && targetCalories && targetCalories > 0
     ? Math.min(100, (intake / targetCalories) * 100)
     : null;
+};
+
+/**
+ * A day's intake against its target range, for the Ledger calendar's bar.
+ * `percent` is of the single target, so it passes 100 when over. A day with
+ * nothing eaten keeps its range and has no status; `null` when the day has no
+ * target of its own.
+ */
+export const getDayIntakeAgainstTarget = ({
+  dateKey,
+  todayKey,
+  intake,
+  snapshot,
+  liveTargetCalories,
+  tolerance,
+}: IntakeProgressInput & { tolerance?: number }): {
+  status: IntakeTargetStatus | null;
+  range: IntakeRange;
+  percent: number;
+} | null => {
+  const { targetCalories, isSaved } = resolveDayCalorieTarget({
+    dateKey,
+    todayKey,
+    snapshot,
+    liveTargetCalories,
+  });
+  const { status, range } = judgeIntakeAgainstTarget({
+    intake,
+    targetCalories,
+    tolerance,
+  });
+  if (!range || !targetCalories || (dateKey < todayKey && !isSaved)) {
+    return null;
+  }
+  return {
+    status,
+    range,
+    percent: Math.round((Math.max(0, intake) / targetCalories) * 100),
+  };
 };
 
 /**

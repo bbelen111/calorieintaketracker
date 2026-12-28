@@ -1,28 +1,25 @@
-import { motion } from 'framer-motion';
+import { HeartPulse } from 'lucide-react';
+import { CalendarDayCell, SPLIT_DOT_STYLE } from './CalendarDayCell.tsx';
+import { CalendarDayPanel } from './CalendarDayPanel.tsx';
+import { CalendarListRow } from './CalendarListRow.tsx';
+import { CalendarMonthPanel } from './CalendarMonthPanel.tsx';
 import {
-  Activity,
-  CalendarCheck,
-  CalendarX,
-  ChevronRight,
-  Dumbbell,
-  Flame,
-  Footprints,
-  Heart,
-  HeartPulse,
-  Target,
-} from 'lucide-react';
-import { HeroProgressOutline } from '../../common/HeroProgressOutline.tsx';
-import { CalendarSummaryTile } from './CalendarSummaryTile.tsx';
-import { buildActivityBurnSegments } from '../../../../utils/calculations/activityCalendar.ts';
-import { formatDateLabel } from '../../../../utils/measurements/weight.ts';
+  CalendarLegendItem,
+  CalendarPill,
+  InProgressPill,
+} from './CalendarPanelParts.tsx';
 import { NearestMonthButtons } from './NearestMonthButtons.tsx';
+import { formatDurationLabel } from '../../../../utils/formatting/time.ts';
 import type {
   ActivityDayIndex,
   ActivityDayRecord,
+  ActivityItem,
   ActivityMonthSummary,
 } from '../../../../utils/calculations/activityCalendar.ts';
 import type { UnitFormatter } from '../../../../utils/units/unitFormatter.ts';
 import type { DailyNeatOverride } from '../../../../types/userData.ts';
+import type { CalendarDotTone } from './CalendarDayCell.tsx';
+import type { CalendarStat } from './CalendarPanelParts.tsx';
 import type {
   CalendarBaseCell,
   CalendarCellProps,
@@ -34,18 +31,12 @@ export type ActivityCell = ReturnType<
   typeof enrichActivityCalendarCells
 >[number];
 
-interface ActivityCellState {
-  isSelected: boolean;
-  isFocused: boolean;
-  isGhost: boolean;
-  isFuture: boolean;
-  hasProgress: boolean;
-  hasActivity: boolean;
-}
-
 interface ActivityMonthSummaryContentProps
-  extends CalendarMonthProps, MonthNavigationProps {
+  extends Pick<CalendarMonthProps, 'monthNames'>, MonthNavigationProps {
   monthSummary: ActivityMonthSummary;
+  stepGoal: number;
+  isCovered: boolean;
+  onOpenStepTracker?: () => void;
   units: UnitFormatter;
 }
 
@@ -53,700 +44,371 @@ interface ActivityDayPreviewContentProps {
   dayDetail: ActivityDayRecord | null;
   todayStr: string;
   neatOverride?: DailyNeatOverride | null;
-  epocEnabled?: boolean;
   units: UnitFormatter;
 }
 
 interface ActivityListRowContentProps {
   record: ActivityDayRecord;
-  epocEnabled?: boolean;
   units: UnitFormatter;
   todayStr: string;
 }
 
-const CALENDAR_RIM_STROKE_PX = 2;
-const CALENDAR_RIM_RADIUS_PX = 5.75;
+const DASH = '—';
 
-const SPLIT_DOT_STYLE = {
-  background:
-    'linear-gradient(135deg, rgb(var(--accent-blue)) 50%, rgb(var(--accent-red)) 50%)',
-};
+const SESSION_DOT_TONE = {
+  training: 'blue',
+  cardio: 'red',
+  both: 'split',
+} satisfies Record<
+  NonNullable<ActivityDayRecord['sessionDotKind']>,
+  CalendarDotTone
+>;
 
-const formatDurationCompact = (totalMinutes: number) => {
-  const safe = Math.max(0, Math.round(Number(totalMinutes) || 0));
-  if (safe < 60) {
-    return `${safe}m`;
-  }
-  const hours = Math.floor(safe / 60);
-  const mins = safe % 60;
-  return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
-};
+const formatMinutes = (minutes: number) => formatDurationLabel(minutes / 60);
+
+const pluralize = (count: number, singular: string, plural = `${singular}s`) =>
+  `${count.toLocaleString()} ${count === 1 ? singular : plural}`;
 
 export const enrichActivityCalendarCells = (
   baseCells: CalendarBaseCell[],
   { dayIndex = new Map() }: { dayIndex?: ActivityDayIndex } = {}
 ) =>
   baseCells.map((cell) => {
-    if (cell.isGhost || cell.isFuture) {
-      return {
-        ...cell,
-        kind: 'activity' as const,
-        record: null,
-        stepProgress: null,
-        stepGoalMet: false,
-        hasTraining: false,
-        hasCardio: false,
-        sessionDotKind: null,
-        hasActivity: false,
-        isSelectable: false,
-      };
-    }
-
-    const record = dayIndex.get(cell.date) ?? null;
-    const stepProgress = record?.stepProgress ?? null;
-    const stepGoalMet = Boolean(record?.stepGoalMet);
-    const hasTraining = Boolean(record?.hasTraining);
-    const hasCardio = Boolean(record?.hasCardio);
-    const sessionDotKind =
-      hasTraining && hasCardio
-        ? 'both'
-        : hasTraining
-          ? 'training'
-          : hasCardio
-            ? 'cardio'
-            : null;
-
+    const isOpenDay = !cell.isGhost && !cell.isFuture;
     return {
       ...cell,
       kind: 'activity' as const,
-      record,
-      stepProgress,
-      stepGoalMet,
-      hasTraining,
-      hasCardio,
-      sessionDotKind,
-      hasActivity: stepProgress != null || hasTraining || hasCardio,
-      isSelectable: true,
+      record: isOpenDay ? (dayIndex.get(cell.date) ?? null) : null,
+      isSelectable: isOpenDay,
     };
   });
 
-const getActivityCellClass = ({
-  isSelected,
-  isFocused,
-  isGhost,
-  isFuture,
-  hasProgress,
-  hasActivity,
-}: ActivityCellState) => {
-  if (isGhost) {
-    return 'border-2 bg-surface/30 border-border/25 cursor-default';
-  }
-  if (isFuture) {
-    return 'border-2 bg-surface-highlight/30 border-border/55 cursor-default';
-  }
-  if (isSelected) {
-    return hasProgress
-      ? 'border-0 bg-accent-blue/20 ring-2 ring-accent-blue shadow-md cursor-pointer'
-      : 'border-2 bg-accent-blue/20 border-accent-blue ring-2 ring-accent-blue/60 shadow-md cursor-pointer';
-  }
-  if (isFocused) {
-    return hasProgress
-      ? 'border-0 bg-surface-highlight ring-2 ring-border md:hover:bg-surface cursor-pointer'
-      : 'border-2 bg-surface-highlight border-accent-blue ring-2 ring-border md:hover:bg-surface cursor-pointer';
-  }
-  if (hasProgress) {
-    return 'border-0 bg-surface-highlight md:hover:bg-surface cursor-pointer';
-  }
-  if (hasActivity) {
-    return 'border-2 bg-surface-highlight border-border md:hover:bg-surface cursor-pointer';
-  }
-  return 'border-2 bg-surface-highlight/80 border-border md:hover:bg-surface-highlight cursor-pointer';
-};
+const describeDay = (record: ActivityDayRecord | null) =>
+  record
+    ? [
+        record.stepGoalMet ? 'step goal met' : record.hasSteps && 'steps',
+        record.hasTraining && 'workout',
+        record.hasCardio && 'cardio',
+      ]
+        .filter(Boolean)
+        .join(', ')
+    : '';
 
 export const ActivityCalendarCell = ({
   day,
-  monthNames,
-  todayStr,
-  isSelected,
-  isFocused,
-  onSelectCell,
-  onFocusCell,
+  ...cellProps
 }: CalendarCellProps<ActivityCell> & { todayStr: string }) => {
-  const isGhost = day.isGhost;
-  const isFuture = Boolean(day.isFuture);
-  const isDisabled = !day.isSelectable;
-  const isToday = !isGhost && day.date === todayStr;
-  const hasProgress = !isGhost && !isFuture && day.stepProgress != null;
-
-  const ghostMonthAbbr = isGhost
-    ? monthNames[new Date(`${day.date}T00:00:00Z`).getUTCMonth()].slice(0, 3)
-    : '';
-  const dateLabel = new Date(`${day.date}T00:00:00Z`).toLocaleDateString(
-    undefined,
-    {
-      timeZone: 'UTC',
-    }
-  );
-
+  const { record } = day;
   return (
-    <motion.button
-      type="button"
-      onClick={() => !isDisabled && onSelectCell(day.date)}
-      onMouseEnter={() => !isDisabled && onFocusCell(day.date)}
-      whileHover={!isDisabled ? { scale: 1.05 } : {}}
-      whileTap={!isDisabled ? { scale: 0.98 } : {}}
-      transition={{ duration: 0.15 }}
-      disabled={isDisabled}
-      data-activity-date={!isGhost ? day.date : undefined}
-      className={`aspect-square rounded-lg flex flex-col items-center justify-center text-xs font-bold transition-colors relative focus-ring ${getActivityCellClass(
-        {
-          isSelected,
-          isFocused,
-          isGhost,
-          isFuture,
-          hasProgress,
-          hasActivity: Boolean(day.hasActivity),
-        }
-      )}`}
-      aria-label={
-        isGhost
-          ? `${dateLabel} (outside current month)`
-          : isFuture
-            ? `${dateLabel} (future date, unavailable)`
-            : `Preview ${dateLabel}${day.hasActivity ? ' (has activity)' : ''}`
+    <CalendarDayCell
+      {...cellProps}
+      day={day}
+      description={describeDay(record)}
+      surfaceClass={
+        record
+          ? 'bg-surface-highlight border-border'
+          : 'bg-surface-highlight/80 border-border'
       }
-      aria-pressed={isSelected}
-      aria-disabled={isDisabled}
-    >
-      {hasProgress && (
-        <HeroProgressOutline
-          progress={day.stepProgress}
-          radius={CALENDAR_RIM_RADIUS_PX}
-          strokeWidth={CALENDAR_RIM_STROKE_PX}
-          colorVar="--accent-green"
-        />
-      )}
-
-      {day.sessionDotKind && !isGhost && !isFuture && (
-        <span
-          aria-hidden="true"
-          data-session-dot={day.sessionDotKind}
-          className={`absolute ${
-            hasProgress ? 'top-1.5 right-1.5' : 'top-1 right-1'
-          } w-2 h-2 rounded-full ring-1 ring-surface ${
-            day.sessionDotKind === 'training'
-              ? 'bg-accent-blue'
-              : day.sessionDotKind === 'cardio'
-                ? 'bg-accent-red'
-                : ''
-          }`}
-          style={day.sessionDotKind === 'both' ? SPLIT_DOT_STYLE : undefined}
-        />
-      )}
-
-      <span
-        className={`text-sm font-bold ${
-          isGhost
-            ? 'text-muted/45'
-            : isFuture
-              ? 'text-muted/75'
-              : isSelected
-                ? 'text-foreground'
-                : isToday
-                  ? 'text-accent-blue'
-                  : 'text-foreground'
-        }`}
-      >
-        {day.dayNum}
-      </span>
-
-      {isGhost && (
-        <span className="text-muted/45 text-[8px] font-medium absolute bottom-1">
-          {ghostMonthAbbr}
-        </span>
-      )}
-    </motion.button>
+      rim={
+        record?.stepProgress != null
+          ? {
+              progress: record.stepProgress,
+              colorVar: record.stepGoalMet ? '--accent-green' : '--accent-blue',
+            }
+          : null
+      }
+      dot={
+        record?.sessionDotKind ? SESSION_DOT_TONE[record.sessionDotKind] : null
+      }
+    />
   );
 };
 
 export const ActivityCalendarLegend = () => (
   <>
-    <span className="inline-flex items-center gap-1">
-      <span className="w-2.5 h-2.5 rounded-xs border-2 border-accent-green" />
+    <CalendarLegendItem swatchClass="rounded-xs border-2 border-accent-blue">
       Steps
-    </span>
-    <span className="inline-flex items-center gap-1">
-      <span className="w-2 h-2 rounded-full bg-accent-blue" />
+    </CalendarLegendItem>
+    <CalendarLegendItem swatchClass="rounded-xs border-2 border-accent-green">
+      Step goal
+    </CalendarLegendItem>
+    <CalendarLegendItem swatchClass="rounded-full bg-accent-blue">
       Workout
-    </span>
-    <span className="inline-flex items-center gap-1">
-      <span className="w-2 h-2 rounded-full bg-accent-red" />
+    </CalendarLegendItem>
+    <CalendarLegendItem swatchClass="rounded-full bg-accent-red">
       Cardio
-    </span>
-    <span className="inline-flex items-center gap-1">
-      <span className="w-2 h-2 rounded-full" style={SPLIT_DOT_STYLE} />
+    </CalendarLegendItem>
+    <CalendarLegendItem swatchClass="rounded-full" style={SPLIT_DOT_STYLE}>
       Both
-    </span>
-    <span className="inline-flex items-center gap-1">
-      <span className="w-2 h-2 rounded-xs bg-accent-blue/25 border border-accent-blue" />
-      Selected
-    </span>
+    </CalendarLegendItem>
   </>
 );
 
 export const ActivityMonthSummaryContent = ({
   monthNames,
-  currentMonth,
-  currentYear,
   monthSummary,
+  stepGoal,
   nearestMonths,
+  isCovered,
   units,
   onJumpToMonth,
   onOpenMonthList,
+  onOpenStepTracker,
 }: ActivityMonthSummaryContentProps) => {
-  const hasData = monthSummary.recordedDays > 0;
+  const {
+    activeDays,
+    finishedDays,
+    recordedDays,
+    stepGoalMetDays,
+    avgSteps,
+    workoutSessions,
+    workoutMinutes,
+    cardioSessions,
+    cardioMinutes,
+  } = monthSummary;
+  const describeSessions = (count: number, minutes: number) =>
+    count > 0 ? `${count} · ${formatMinutes(minutes)}` : DASH;
 
   return (
-    <>
-      <div className="flex items-center justify-between gap-2 mb-2">
-        <div className="min-w-0">
-          <p className="text-foreground font-bold text-sm truncate">
-            Activity Summary
-          </p>
-          <p className="text-muted text-xs mt-0.5 truncate">
-            {monthNames[currentMonth]} {currentYear}
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          {monthSummary.stepGoalMetDays > 0 && (
-            <span className="inline-flex shrink-0 items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold whitespace-nowrap border text-accent-green border-accent-green/20 bg-accent-green/10">
-              <Target size={11} />
-              {monthSummary.stepGoalMetDays}{' '}
-              {monthSummary.stepGoalMetDays === 1 ? 'step goal' : 'step goals'}
-            </span>
+    <CalendarMonthPanel
+      title="Month activity"
+      badges={
+        <>
+          {stepGoalMetDays > 0 && (
+            <CalendarPill tone="green">
+              {pluralize(stepGoalMetDays, 'step goal')}
+            </CalendarPill>
           )}
-          {monthSummary.finishedDays > 0 && (
-            <span className="inline-flex shrink-0 items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold whitespace-nowrap text-accent-blue border border-accent-blue/20 bg-accent-blue/10">
-              <CalendarCheck size={11} />
-              {monthSummary.activeDays}/{monthSummary.finishedDays} active
-            </span>
+          {finishedDays > 0 && (
+            <CalendarPill tone="blue">
+              {activeDays}/{finishedDays} active
+            </CalendarPill>
           )}
-        </div>
-      </div>
-
-      <div className="grid flex-1">
-        <motion.div
-          initial={false}
-          animate={{
-            opacity: hasData ? 0 : 1,
-            y: hasData ? 6 : 0,
-          }}
-          transition={{ duration: 0.16 }}
-          aria-hidden={hasData}
-          className={`row-start-1 col-start-1 min-h-[calc(110px*var(--density))] flex flex-col items-center justify-center text-center py-2 ${
-            hasData ? 'pointer-events-none' : ''
-          }`}
-        >
-          <CalendarX className="text-muted/50" size={34} />
-          <p className="text-muted text-xs mt-2 max-w-[250px]">
-            No activity recorded this month yet. Tap any day to inspect or log
-            sessions.
-          </p>
-          {(nearestMonths?.prev || nearestMonths?.next) && (
-            <div className="flex flex-wrap items-center justify-center gap-2 mt-2.5">
-              <NearestMonthButtons
-                nearestMonths={nearestMonths}
-                monthNames={monthNames}
-                onJumpToMonth={onJumpToMonth}
-              />
-            </div>
-          )}
-        </motion.div>
-
-        <motion.div
-          initial={false}
-          animate={{
-            opacity: hasData ? 1 : 0,
-            y: hasData ? 0 : -6,
-          }}
-          transition={{ duration: 0.16 }}
-          aria-hidden={!hasData}
-          className={`row-start-1 col-start-1 flex flex-col h-full ${
-            hasData ? '' : 'pointer-events-none'
-          }`}
-        >
-          <div className="grid grid-cols-2 grid-rows-2 gap-1.5 flex-1">
-            <CalendarSummaryTile icon={Dumbbell} label="Workouts">
-              <p className="text-foreground font-bold text-sm leading-tight whitespace-nowrap truncate tabular-nums">
-                {monthSummary.workoutSessions}{' '}
-                <span className="text-muted text-[10px] font-medium">
-                  {monthSummary.workoutSessions === 1 ? 'session' : 'sessions'}
-                </span>
-              </p>
-              <p className="text-accent-blue font-semibold text-[11px] leading-tight truncate tabular-nums">
-                {formatDurationCompact(monthSummary.workoutMinutes)}
-              </p>
-            </CalendarSummaryTile>
-
-            <CalendarSummaryTile icon={Heart} label="Cardio">
-              <p className="text-foreground font-bold text-sm leading-tight whitespace-nowrap truncate tabular-nums">
-                {monthSummary.cardioSessions}{' '}
-                <span className="text-muted text-[10px] font-medium">
-                  {monthSummary.cardioSessions === 1 ? 'session' : 'sessions'}
-                </span>
-              </p>
-              <p className="text-accent-red font-semibold text-[11px] leading-tight truncate tabular-nums">
-                {formatDurationCompact(monthSummary.cardioMinutes)}
-              </p>
-            </CalendarSummaryTile>
-
-            <CalendarSummaryTile icon={Footprints} label="Avg Steps">
-              <p className="text-foreground font-bold text-sm leading-tight whitespace-nowrap truncate tabular-nums">
-                {monthSummary.avgSteps > 0
-                  ? monthSummary.avgSteps.toLocaleString()
-                  : '—'}
-              </p>
-              <p className="text-accent-green font-semibold text-[11px] leading-tight truncate tabular-nums">
-                {monthSummary.finishedDays > 0
-                  ? `${monthSummary.stepGoalMetDays}/${monthSummary.finishedDays} goals`
-                  : 'Counts from tomorrow'}
-              </p>
-            </CalendarSummaryTile>
-
-            <CalendarSummaryTile icon={Flame} label="Active Burn">
-              <p className="text-foreground font-bold text-sm leading-tight whitespace-nowrap truncate tabular-nums">
-                {monthSummary.activeDays > 0
-                  ? units.energy.value(monthSummary.avgActiveBurn)
-                  : '—'}{' '}
-                <span className="text-muted text-[10px] font-medium">
-                  {units.energy.unit}/d
-                </span>
-              </p>
-              <p className="text-muted text-[11px] font-medium leading-tight truncate tabular-nums">
-                {units.energy.value(monthSummary.totalActiveBurn)}{' '}
-                {units.energy.unit} total
-              </p>
-            </CalendarSummaryTile>
+        </>
+      }
+      isEmpty={recordedDays === 0}
+      emptyMessage="No activity recorded this month yet. Tap any day to inspect or log sessions."
+      emptyActions={
+        (nearestMonths?.prev || nearestMonths?.next) && (
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+            <NearestMonthButtons
+              nearestMonths={nearestMonths}
+              monthNames={monthNames}
+              onJumpToMonth={onJumpToMonth}
+            />
           </div>
+        )
+      }
+      stats={[
+        {
+          label: 'Active burn',
+          value:
+            activeDays > 0
+              ? units.energy.format(monthSummary.totalActiveBurn)
+              : DASH,
+          sub:
+            activeDays > 0
+              ? `${units.energy.value(monthSummary.avgActiveBurn)} a day`
+              : 'Counts from tomorrow',
+        },
+        {
+          label: 'Steps, daily avg',
+          value: avgSteps > 0 ? avgSteps.toLocaleString() : DASH,
+          sub: `goal ${stepGoal.toLocaleString()}`,
+        },
+        {
+          label: 'Workouts',
+          value: describeSessions(workoutSessions, workoutMinutes),
+        },
+        {
+          label: 'Cardio',
+          value: describeSessions(cardioSessions, cardioMinutes),
+        },
+      ]}
+      links={[
+        { label: 'Step tracker', onClick: onOpenStepTracker },
+        {
+          label: `View ${recordedDays} in List`,
+          onClick: recordedDays > 0 ? onOpenMonthList : undefined,
+        },
+      ]}
+      isCovered={isCovered}
+    />
+  );
+};
 
-          <div className="flex items-center justify-between gap-2 text-xs mt-2 pt-1.5 border-t border-border/60">
-            <span className="text-muted">Tap any day to preview</span>
-            {typeof onOpenMonthList === 'function' && (
-              <button
-                type="button"
-                onClick={onOpenMonthList}
-                className="font-semibold text-accent-blue md:hover:underline focus-ring rounded-xs"
-              >
-                View {monthSummary.recordedDays} in List →
-              </button>
-            )}
-          </div>
-        </motion.div>
-      </div>
-    </>
+const buildSessionStat = (
+  singular: string,
+  plural: string,
+  items: ActivityItem[],
+  minutes: number
+): CalendarStat => {
+  if (items.length === 0) {
+    return {
+      label: singular,
+      value: DASH,
+      valueClass: 'text-muted',
+      sub: 'None',
+    };
+  }
+  return items.length === 1
+    ? { label: singular, value: items[0].label, sub: formatMinutes(minutes) }
+    : {
+        label: plural,
+        value: `${items.length} sessions`,
+        sub: formatMinutes(minutes),
+      };
+};
+
+const buildDistanceStat = (
+  day: ActivityDayRecord | null,
+  units: UnitFormatter
+): CalendarStat => {
+  const label = 'Distance';
+  if (!day?.hasSteps) {
+    return { label, value: DASH, valueClass: 'text-muted', sub: 'None' };
+  }
+  const floors = Math.round(
+    Number(day.stepDetails?.originalFlightsClimbed) || 0
+  );
+  if (floors > 0) {
+    return {
+      label,
+      value: units.distance.format(day.stepDistanceKm),
+      sub: pluralize(floors, 'floor'),
+    };
+  }
+  return {
+    label,
+    value: (units.distance.toNumber(day.stepDistanceKm) ?? 0).toFixed(1),
+    sub: units.distance.unit,
+  };
+};
+
+const ActivityTag = ({
+  day,
+  isToday,
+}: {
+  day: ActivityDayRecord;
+  isToday: boolean;
+}) => {
+  if (isToday) return <InProgressPill />;
+  if (day.hasTraining) {
+    return (
+      <CalendarPill tone="blue">
+        {day.hasCardio ? 'Workout + Cardio' : 'Workout'}
+      </CalendarPill>
+    );
+  }
+  if (day.hasCardio) return <CalendarPill tone="red">Cardio</CalendarPill>;
+  return (
+    <CalendarPill tone="muted">
+      {day.hasSteps ? 'Steps only' : 'Rest'}
+    </CalendarPill>
   );
 };
 
 export const ActivityDayPreviewContent = ({
-  dayDetail,
+  dayDetail: day,
   todayStr,
   neatOverride,
-  epocEnabled = true,
   units,
 }: ActivityDayPreviewContentProps) => {
-  const isActive = Boolean(dayDetail?.hasAnyActivity);
-  const isToday = dayDetail?.date === todayStr;
-  const stepDay = dayDetail?.hasSteps ? dayDetail : null;
-  const trainingDay = dayDetail?.hasTraining ? dayDetail : null;
-  const cardioDay = dayDetail?.hasCardio ? dayDetail : null;
-
-  const stepPercent =
-    dayDetail && dayDetail.stepGoal > 0
-      ? Math.round((dayDetail.steps / dayDetail.stepGoal) * 100)
-      : 0;
-
-  const segments = dayDetail
-    ? buildActivityBurnSegments(dayDetail, { epocEnabled })
-    : [];
-  const segmentsTotal = segments.reduce((sum, seg) => sum + seg.value, 0);
-
-  const firstWorkout = dayDetail?.trainingSessions?.[0] ?? null;
-  const firstCardio = dayDetail?.cardioSessions?.[0] ?? null;
-  const firstCardioZone = firstCardio?.heartRateZone
-    ? ` · Z${firstCardio.heartRateZone.index}`
-    : '';
-  const exerciseBurn =
-    (dayDetail?.trainingCalories ?? 0) + (dayDetail?.cardioCalories ?? 0);
+  const sessionMinutes = day?.totalSessionMinutes ?? 0;
+  const note = !day
+    ? ''
+    : !day.hasAnyActivity
+      ? 'No activity logged'
+      : sessionMinutes > 0
+        ? `active · ${formatMinutes(sessionMinutes)} of sessions`
+        : 'active';
 
   return (
-    <>
-      <div className="flex items-start justify-between gap-2 mb-2 min-h-[calc(28px*var(--density))]">
-        <p className="text-foreground font-bold text-sm min-w-0 truncate">
-          {dayDetail?.date
-            ? formatDateLabel(dayDetail.date, {
-                weekday: 'short',
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric',
-              })
-            : '\u00A0'}
-        </p>
-        <div className="flex items-center gap-1 flex-wrap justify-end shrink-0">
-          {dayDetail && (
-            <span
-              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold border ${
-                isActive
-                  ? 'text-accent-blue border-accent-blue/20 bg-accent-blue/10'
-                  : 'text-muted border-border bg-surface'
-              }`}
-            >
-              {isActive ? 'Active' : 'Rest'}
-            </span>
-          )}
-          {neatOverride && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold text-accent-green border border-accent-green/20 bg-accent-green/10">
-              <HeartPulse size={10} />
-              {neatOverride.label ?? 'NEAT'}
-            </span>
-          )}
-          {isToday && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold text-accent-green border border-accent-green/20 bg-accent-green/10">
-              <span className="w-1.5 h-1.5 rounded-full bg-accent-green animate-pulse" />
-              In progress
-            </span>
-          )}
-        </div>
-      </div>
-
-      <div className="grid flex-1 mb-2">
-        <motion.div
-          initial={false}
-          animate={{
-            opacity: isActive ? 0 : 1,
-            y: isActive ? -6 : 0,
-          }}
-          transition={{ duration: 0.16 }}
-          aria-hidden={isActive}
-          className={`row-start-1 col-start-1 min-h-[calc(118px*var(--density))] flex flex-col items-center justify-center text-center py-3 ${
-            isActive ? 'pointer-events-none' : ''
-          }`}
-        >
-          <Activity className="text-muted/50" size={28} />
-          <p className="text-foreground text-xs font-semibold mt-2">
-            Rest day — no activity logged
-          </p>
-          <p className="text-muted text-[11px] mt-0.5 max-w-[230px]">
-            Tap to log a workout or cardio session
-          </p>
-        </motion.div>
-
-        <motion.div
-          initial={false}
-          animate={{
-            opacity: isActive ? 1 : 0,
-            y: isActive ? 0 : 6,
-          }}
-          transition={{ duration: 0.16 }}
-          aria-hidden={!isActive}
-          className={`row-start-1 col-start-1 flex flex-col ${
-            isActive ? '' : 'pointer-events-none'
-          }`}
-        >
-          <div className="flex items-baseline justify-between gap-2 text-xs">
-            <p className="text-foreground font-bold truncate tabular-nums">
-              {dayDetail
-                ? `${units.energy.value(dayDetail.totalActiveBurn)} ${units.energy.unit} active`
-                : '\u00A0'}
-              {epocEnabled && dayDetail && dayDetail.totalEpoc > 0 && (
-                <span className="text-muted font-medium text-[11px]">
-                  {' '}
-                  · +
-                  {units.energy.value(dayDetail.totalEpoc, {
-                    grouping: false,
-                  })}{' '}
-                  EPOC
-                </span>
-              )}
-            </p>
-            <span className="text-muted text-[11px] font-medium shrink-0 tabular-nums">
-              {dayDetail && dayDetail.totalSessionMinutes > 0
-                ? `${formatDurationCompact(dayDetail.totalSessionMinutes)} sessions`
-                : `${stepPercent}% step goal`}
-            </span>
-          </div>
-
-          <div className="flex h-2 rounded-full overflow-hidden bg-surface mt-1 mb-2">
-            {segmentsTotal > 0 &&
-              segments.map((segment) => (
-                <div
-                  key={segment.key}
-                  className={segment.colorClass}
-                  style={{
-                    width: `${Math.max(2, (segment.value / segmentsTotal) * 100)}%`,
-                  }}
-                />
-              ))}
-          </div>
-
-          <div className="grid grid-cols-2 grid-rows-2 gap-1.5 flex-1">
-            <CalendarSummaryTile icon={Footprints} label="Steps">
-              <p
-                className={`font-bold text-sm leading-tight whitespace-nowrap truncate tabular-nums ${
-                  dayDetail?.stepGoalMet
-                    ? 'text-accent-green'
-                    : stepDay
-                      ? 'text-foreground'
-                      : 'text-muted'
-                }`}
-              >
-                {stepDay ? stepDay.steps.toLocaleString() : '—'}
-              </p>
-              <p className="text-muted text-[11px] font-medium leading-tight truncate tabular-nums">
-                {stepDay
-                  ? `${stepPercent}% · ${units.distance.format(stepDay.stepDistanceKm)}`
-                  : 'No steps tracked'}
-              </p>
-            </CalendarSummaryTile>
-
-            <CalendarSummaryTile icon={Dumbbell} label="Workouts">
-              <p
-                className={`font-bold text-sm leading-tight whitespace-nowrap truncate ${
-                  trainingDay ? 'text-foreground' : 'text-muted'
-                }`}
-              >
-                {trainingDay
-                  ? trainingDay.trainingCount === 1
-                    ? firstWorkout?.label
-                    : `${trainingDay.trainingCount} sessions`
-                  : '—'}
-              </p>
-              <p className="text-muted text-[11px] font-medium leading-tight truncate tabular-nums">
-                {trainingDay
-                  ? `${formatDurationCompact(trainingDay.trainingMinutes)} · ~${units.energy.value(trainingDay.trainingCalories, { grouping: false })} ${units.energy.unit}`
-                  : 'Rest'}
-              </p>
-            </CalendarSummaryTile>
-
-            <CalendarSummaryTile icon={Heart} label="Cardio">
-              <p
-                className={`font-bold text-sm leading-tight whitespace-nowrap truncate ${
-                  cardioDay ? 'text-foreground' : 'text-muted'
-                }`}
-              >
-                {cardioDay
-                  ? cardioDay.cardioCount === 1
-                    ? firstCardio?.label
-                    : `${cardioDay.cardioCount} sessions`
-                  : '—'}
-              </p>
-              <p className="text-muted text-[11px] font-medium leading-tight truncate tabular-nums">
-                {cardioDay
-                  ? `${formatDurationCompact(cardioDay.cardioMinutes)}${firstCardioZone} · ~${units.energy.value(cardioDay.cardioCalories, { grouping: false })} ${units.energy.unit}`
-                  : 'Rest'}
-              </p>
-            </CalendarSummaryTile>
-
-            <CalendarSummaryTile icon={Flame} label="Burn Split">
-              <p className="text-foreground font-bold text-sm leading-tight whitespace-nowrap truncate tabular-nums">
-                {dayDetail
-                  ? `${units.energy.value(dayDetail.totalActiveBurn)} ${units.energy.unit}`
-                  : '—'}
-              </p>
-              <p className="text-muted text-[11px] font-medium leading-tight truncate tabular-nums">
-                {epocEnabled && dayDetail && dayDetail.totalEpoc > 0
-                  ? `+${units.energy.value(dayDetail.totalEpoc, { grouping: false })} EPOC`
-                  : dayDetail
-                    ? `Steps ${units.energy.value(dayDetail.stepCalories, { grouping: false })} · Ex ${units.energy.value(exerciseBurn, { grouping: false })}`
-                    : '—'}
-              </p>
-            </CalendarSummaryTile>
-          </div>
-        </motion.div>
-      </div>
-
-      <div className="flex items-center justify-end gap-0.5 mt-auto pt-1.5 border-t border-border text-accent-blue">
-        <span className="text-xs font-semibold">
-          Manage day &amp; log sessions
-        </span>
-        <ChevronRight size={14} />
-      </div>
-    </>
+    <CalendarDayPanel
+      date={day?.date ?? null}
+      tags={
+        day && (
+          <>
+            {neatOverride && (
+              <CalendarPill tone="green">
+                <HeartPulse size={10} />
+                {neatOverride.label ?? 'NEAT'}
+              </CalendarPill>
+            )}
+            <ActivityTag day={day} isToday={day.date === todayStr} />
+          </>
+        )
+      }
+      figure={
+        day?.hasAnyActivity ? units.energy.format(day.totalActiveBurn) : DASH
+      }
+      figureClass={day?.hasAnyActivity ? 'text-foreground' : 'text-muted'}
+      note={note}
+      bar={{
+        label: 'Steps',
+        value: (day?.steps ?? 0).toLocaleString(),
+        goal: day ? `of ${day.stepGoal.toLocaleString()}` : '',
+        percent: day ? Math.round((day.steps / day.stepGoal) * 100) : null,
+        fillClass: day?.stepGoalMet ? 'bg-accent-green' : 'bg-accent-blue',
+        percentClass: day?.stepGoalMet
+          ? 'text-accent-green'
+          : 'text-accent-blue',
+      }}
+      stats={[
+        buildSessionStat(
+          'Workout',
+          'Workouts',
+          day?.trainingSessions ?? [],
+          day?.trainingMinutes ?? 0
+        ),
+        buildSessionStat(
+          'Cardio',
+          'Cardio',
+          day?.cardioSessions ?? [],
+          day?.cardioMinutes ?? 0
+        ),
+        buildDistanceStat(day, units),
+      ]}
+      action="Manage day & log sessions"
+    />
   );
 };
 
 export const ActivityListRowContent = ({
   record,
-  epocEnabled = true,
   units,
   todayStr,
 }: ActivityListRowContentProps) => {
-  const isToday = record.date === todayStr;
-  const dateLabel = formatDateLabel(record.date, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  });
+  const describeSessions = (items: ActivityItem[], plural: string) =>
+    items.length === 0
+      ? null
+      : items.length === 1
+        ? items[0].label
+        : `${items.length} ${plural}`;
 
   return (
-    <div className="flex items-center justify-between gap-2">
-      <div className="min-w-0">
-        <div className="flex items-center gap-1.5">
-          <p className="text-xs font-semibold text-foreground truncate">
-            {dateLabel}
-          </p>
-          {isToday && (
-            <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-accent-green/15 text-accent-green">
-              Today
-            </span>
-          )}
-        </div>
-        <div className="mt-1 flex items-center flex-wrap gap-1.5">
-          {record.hasSteps && (
-            <span
-              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-semibold tabular-nums ${
-                record.stepGoalMet
-                  ? 'bg-accent-green/15 text-accent-green'
-                  : 'bg-surface text-muted border border-border/60'
-              }`}
-            >
-              {record.steps.toLocaleString()} steps
-              {record.stepGoalMet ? ' ✓' : ''}
-            </span>
-          )}
-          {record.hasTraining && (
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-semibold bg-accent-blue/15 text-accent-blue tabular-nums">
-              {record.trainingCount === 1
-                ? record.trainingSessions[0].label
-                : `${record.trainingCount} workouts`}{' '}
-              · {formatDurationCompact(record.trainingMinutes)}
-            </span>
-          )}
-          {record.hasCardio && (
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-semibold bg-accent-red/15 text-accent-red tabular-nums">
-              {record.cardioCount === 1
-                ? record.cardioSessions[0].label
-                : `${record.cardioCount} cardio`}{' '}
-              · {formatDurationCompact(record.cardioMinutes)}
-            </span>
-          )}
-        </div>
-      </div>
-
-      <div className="flex items-center gap-2 shrink-0">
-        <div className="text-right tabular-nums">
-          <p className="text-sm font-bold text-foreground">
-            {units.energy.value(record.totalActiveBurn)} {units.energy.unit}
-          </p>
-          <p className="text-[11px] text-muted">
-            {record.totalSessionMinutes > 0
-              ? `${formatDurationCompact(record.totalSessionMinutes)} sessions`
-              : epocEnabled && record.totalEpoc > 0
-                ? `+${units.energy.value(record.totalEpoc, { grouping: false })} EPOC`
-                : 'Steps only'}
-          </p>
-        </div>
-        <ChevronRight size={15} aria-hidden="true" className="text-muted" />
-      </div>
-    </div>
+    <CalendarListRow
+      date={record.date}
+      tag={
+        record.date === todayStr
+          ? 'today'
+          : record.stepGoalMet
+            ? 'step goal'
+            : null
+      }
+      detail={[
+        record.hasSteps && `${record.steps.toLocaleString()} steps`,
+        describeSessions(record.trainingSessions, 'workouts'),
+        describeSessions(record.cardioSessions, 'cardio'),
+      ]
+        .filter(Boolean)
+        .join(' · ')}
+      figure={units.energy.format(record.totalActiveBurn)}
+      figureSub={
+        record.totalSessionMinutes > 0
+          ? `${formatMinutes(record.totalSessionMinutes)} of sessions`
+          : 'steps only'
+      }
+    />
   );
 };

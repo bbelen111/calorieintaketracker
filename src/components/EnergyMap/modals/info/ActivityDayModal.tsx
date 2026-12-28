@@ -23,6 +23,7 @@ import {
   getTodayDateKey,
   shiftDateKey,
 } from '../../../../utils/data/dateKeys.ts';
+import { formatDurationLabel } from '../../../../utils/formatting/time.ts';
 import { formatDateLabel } from '../../../../utils/measurements/weight.ts';
 import {
   buildActivityBurnSegments,
@@ -89,16 +90,6 @@ const SWIPE_AXIS_DOMINANCE = 1.2;
 
 const chipRow =
   'inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10px] font-semibold border';
-
-const formatDurationCompact = (totalMinutes: unknown) => {
-  const safe = Math.max(0, Math.round(Number(totalMinutes) || 0));
-  if (safe < 60) {
-    return `${safe}m`;
-  }
-  const hours = Math.floor(safe / 60);
-  const mins = safe % 60;
-  return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
-};
 
 const SessionManageRow = ({
   item,
@@ -519,7 +510,7 @@ export const ActivityDayModal = ({
                 </p>
                 <p className="text-right text-lg font-black leading-none mt-0.5 text-foreground tabular-nums">
                   {dayDetail.totalSessionMinutes > 0
-                    ? formatDurationCompact(dayDetail.totalSessionMinutes)
+                    ? formatDurationLabel(dayDetail.totalSessionMinutes / 60)
                     : '—'}
                 </p>
               </div>
@@ -685,7 +676,7 @@ export const ActivityDayModal = ({
                   </p>
                   {dayDetail.trainingCount > 0 && (
                     <p className="text-xs text-muted mt-0.5 tabular-nums">
-                      {formatDurationCompact(dayDetail.trainingMinutes)} · ~
+                      {formatDurationLabel(dayDetail.trainingMinutes / 60)} · ~
                       {units.energy.value(dayDetail.trainingCalories, {
                         grouping: false,
                       })}{' '}
@@ -751,7 +742,7 @@ export const ActivityDayModal = ({
                   </p>
                   {dayDetail.cardioCount > 0 && (
                     <p className="text-xs text-muted mt-0.5 tabular-nums">
-                      {formatDurationCompact(dayDetail.cardioMinutes)} · ~
+                      {formatDurationLabel(dayDetail.cardioMinutes / 60)} · ~
                       {units.energy.value(dayDetail.cardioCalories, {
                         grouping: false,
                       })}{' '}

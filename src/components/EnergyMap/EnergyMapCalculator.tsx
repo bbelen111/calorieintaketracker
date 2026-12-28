@@ -3760,6 +3760,7 @@ export const EnergyMapCalculator = () => {
             userData={userData}
             dailyNeatOverrides={userData.dailyNeatOverrides ?? {}}
             onOpenActivityDay={handleOpenActivityDay}
+            onOpenStepTracker={openStepTracker}
           />
         </Suspense>
       )}

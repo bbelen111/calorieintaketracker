@@ -7,6 +7,8 @@ import {
   buildDayLedgerCardSummary,
   buildDayLedgerRows,
   resolveDayCalorieTarget,
+  getDayIntakeAgainstTarget,
+  getMonthBalanceThrough,
   describeGoalTarget,
   describeIntakeRemaining,
   formatIntakeRange,
@@ -222,6 +224,123 @@ test('summarizeMonthSnapshots leaves the day in progress out of every total', ()
     summarizeMonthSnapshots({}, 2026, 2, asOf).finishedDays;
   assert.equal(at('2026-04-09'), 31);
   assert.equal(at('2026-03-01'), 0);
+});
+
+test('summarizeMonthSnapshots compares weight only across a covered month', () => {
+  const at = (days: [number, number][], asOf = '2026-04-10', logged = 31) => {
+    const pad = (day: number) => String(day).padStart(2, '0');
+    const snapshots = Object.fromEntries(
+      Array.from({ length: logged }, (_, index) => {
+        const date = `2026-03-${pad(index + 1)}` as DateKey;
+        return [date, { date, tdee: 2500, intake: 2000 }];
+      })
+    );
+    const summary = summarizeMonthSnapshots(snapshots, 2026, 2, asOf, {
+      // Newest first: the entries' own order must not matter.
+      weightEntries: days
+        .map(([day, weight]) => ({ date: `2026-03-${pad(day)}`, weight }))
+        .reverse() as WeightEntry[],
+    });
+    return [summary.weightChangeKg, summary.isWeightChangeComparable];
+  };
+
+  assert.deepEqual(
+    at([
+      [2, 82.9],
+      [15, 82.6],
+      [29, 82],
+    ]),
+    [-0.9, true]
+  );
+  // Too late a start, too early an end, a single reading.
+  assert.equal(
+    at([
+      [6, 82.9],
+      [29, 82],
+    ])[0],
+    null
+  );
+  assert.equal(
+    at([
+      [2, 82.9],
+      [26, 82],
+    ])[0],
+    null
+  );
+  assert.equal(at([[2, 82.9]])[0], null);
+  // A running month ends today, and needs a week between its readings.
+  assert.equal(
+    at(
+      [
+        [1, 82.9],
+        [12, 82.5],
+      ],
+      '2026-03-12'
+    )[0],
+    -0.4
+  );
+  assert.equal(
+    at(
+      [
+        [1, 82.9],
+        [6, 82.5],
+      ],
+      '2026-03-06'
+    )[0],
+    null
+  );
+  // 25 of 31 days is above 80%, 24 is below.
+  assert.equal(at([], '2026-04-10', 25)[1], true);
+  assert.equal(at([], '2026-04-10', 24)[1], false);
+});
+
+test('getMonthBalanceThrough runs over finished days with food only', () => {
+  const day = (date: string, tdee: number, intake: number) => ({
+    [date]: { date: date as DateKey, tdee, intake },
+  });
+  const snapshots = {
+    ...day('2026-02-28', 2500, 1000),
+    ...day('2026-03-01', 2500, 2000),
+    ...day('2026-03-02', 2500, 0),
+    ...day('2026-03-03', 2500, 2700),
+    ...day('2026-03-04', 2500, 300),
+  };
+  const through = (date: string) =>
+    getMonthBalanceThrough(snapshots, date, '2026-03-04');
+
+  assert.equal(through('2026-03-01'), 500);
+  assert.equal(through('2026-03-02'), 500);
+  assert.equal(through('2026-03-03'), 300);
+  assert.equal(through('2026-03-04'), 300); // today waits
+  assert.equal(
+    through('2026-03-04'),
+    summarizeMonthSnapshots(snapshots, 2026, 2, '2026-03-04').totalBalance
+  );
+  assert.equal(getMonthBalanceThrough({}, '2026-03-04', '2026-03-04'), null);
+});
+
+test('getDayIntakeAgainstTarget fills to the target and keeps an empty day’s range', () => {
+  const at = (intake: number, dateKey = '2026-03-10', snapshot = {}) =>
+    getDayIntakeAgainstTarget({
+      dateKey,
+      todayKey: '2026-03-12',
+      intake,
+      snapshot: makeSnapshot({ tdee: 2540, goalTarget: 540, ...snapshot }),
+      liveTargetCalories: 1800,
+      tolerance: 100,
+    });
+
+  const range = { low: 1900, high: 2100 };
+  assert.deepEqual(at(1980), { status: 'onTarget', range, percent: 99 });
+  assert.deepEqual(at(1500), { status: 'under', range, percent: 75 });
+  assert.deepEqual(at(2400), { status: 'over', range, percent: 120 });
+  assert.deepEqual(at(0), { status: null, range, percent: 0 });
+  // Today uses the live target; a past day never borrows it.
+  assert.equal(at(900, '2026-03-12')?.percent, 50);
+  assert.equal(
+    at(900, '2026-03-10', { goalAtSnapshot: null, goalTarget: null }),
+    null
+  );
 });
 
 test('summarizeMonthSnapshots returns zeroed summary for empty months', () => {
