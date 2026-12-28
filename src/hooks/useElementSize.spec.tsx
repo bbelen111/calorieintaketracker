@@ -133,4 +133,34 @@ describe('useElementSize', () => {
     currentWidth = 500;
     window.dispatchEvent(new window.Event('resize'));
   });
+
+  it('starts at the last measured size when given a cache key', () => {
+    vi.spyOn(
+      window.HTMLElement.prototype,
+      'clientWidth',
+      'get'
+    ).mockReturnValue(390);
+    vi.spyOn(
+      window.HTMLElement.prototype,
+      'clientHeight',
+      'get'
+    ).mockReturnValue(500);
+    const widths: number[] = [];
+    const Chart = ({ cacheKey }: { cacheKey: string }) => {
+      const { ref, width } = useElementSize(cacheKey);
+      widths.push(width);
+      return <div ref={ref} />;
+    };
+
+    render(<Chart cacheKey="chart-a" />).unmount();
+    expect(widths[0]).toBe(0);
+
+    widths.length = 0;
+    render(<Chart cacheKey="chart-a" />).unmount();
+    expect(new Set(widths)).toEqual(new Set([390]));
+
+    widths.length = 0;
+    render(<Chart cacheKey="chart-b" />).unmount();
+    expect(widths[0]).toBe(0);
+  });
 });

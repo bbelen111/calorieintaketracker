@@ -123,7 +123,7 @@ const createIdleGesture = (): Gesture => ({
  *
  * Every write pairs its `transition` with its `transform`, so no code path can
  * strand a `transition: none` — that stranded transition (left behind by a
- * gesture that never advanced `isSwiping`, e.g. a vertical scroll) was what made
+ * gesture that never became a swipe, e.g. a vertical scroll) was what made
  * the next programmatic navigation snap instead of slide.
  */
 export const useSwipeableScreens = (

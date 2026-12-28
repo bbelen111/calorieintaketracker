@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { resolveScrollBehavior } from '../../../../utils/visuals/motionPreference.ts';
 import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
+import { useChartWindow } from '../../../../hooks/useChartWindow.ts';
 import { useElementSize } from '../../../../hooks/useElementSize.ts';
 import { ModalShell } from '../../common/ModalShell.tsx';
 import {
@@ -299,7 +300,7 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
     width: graphViewportWidth,
     height: graphViewportHeight,
     mountCount: carouselMountCount,
-  } = useElementSize();
+  } = useElementSize('body-fat-tracker');
   const setCarouselRef = useCallback(
     (node: HTMLDivElement | null) => {
       carouselRef.current = node;
@@ -503,54 +504,6 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
 
   const windowSize30d = getWindowSize30d(graphViewportWidth || 300);
 
-  // --- Snap detection via scroll ---
-  // Panning the plot dismisses the card: a swipe means "let me read the plot".
-  // Deliberately the first statement — ahead of the geometry guard — so it also
-  // holds while the container is still unmeasured, and the functional update
-  // keeps it inert (no re-render, no `selectedDate` dependency) while nothing is
-  // selected, which is most scroll frames. Dismissing on `pointerdown` instead
-  // would fire on plain taps and kill the "tap the same day again to edit"
-  // gesture.
-  const handleCarouselScroll = useCallback(() => {
-    setSelectedDate((current) => (current === null ? current : null));
-
-    if (programmaticScrollRef.current) {
-      programmaticScrollRef.current = false;
-      return;
-    }
-
-    const node = carouselRef.current;
-    if (!node || !node.clientWidth) return;
-    const windowSize =
-      viewMode === '7d' ? 7 : viewMode === '30d' ? windowSize30d : 12;
-    const step = node.clientWidth / windowSize;
-    const idx = Math.round(node.scrollLeft / step);
-    if (headerSettleTimeoutRef.current) {
-      clearTimeout(headerSettleTimeoutRef.current);
-    }
-    headerSettleTimeoutRef.current = setTimeout(() => {
-      setSettledPageIndex((prev) => (prev === idx ? prev : idx));
-      headerSettleTimeoutRef.current = null;
-    }, SCROLL_SETTLE_DELAY_MS);
-  }, [viewMode, windowSize30d]);
-
-  // --- Global chart data (used for Y-axis in all modes) ---
-  const globalChartData = useMemo(() => {
-    if (viewMode === '12m') {
-      const values = filledMonthGroups.flatMap((m) =>
-        m.isEmpty || m.avg == null ? [] : [m.avg]
-      );
-      return values.length ? computeChartData(values) : null;
-    }
-    if (!sortedEntries.length) return null;
-    return computeChartData(sortedEntries.map((e) => e.bodyFat));
-  }, [viewMode, sortedEntries, filledMonthGroups]);
-
-  // Chart data used for Y-axis display — always global for smooth continuous scrolling
-  const effectiveChartData = globalChartData;
-
-  const chartWidth = graphViewportWidth || 300;
-
   // Build calendar-based timeline for 7d: includes all days from first to last entry
   const timeline7d = useMemo((): DayTimeline<BodyFatEntry> => {
     if (viewMode !== '7d' || !sortedEntries.length)
@@ -641,6 +594,67 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
     });
     return { months, totalSlots };
   }, [viewMode, filledMonthGroups]);
+
+  // Only the slots near the viewport are rendered in full.
+  const { chartWindow, syncToScroll } = useChartWindow({
+    slotCount:
+      viewMode === '7d'
+        ? timeline7d.totalSlots
+        : viewMode === '30d'
+          ? timeline30d.totalSlots
+          : timeline12m.totalSlots,
+    windowSize: viewMode === '7d' ? 7 : viewMode === '30d' ? windowSize30d : 12,
+    resetKey: `${isOpen}-${viewMode}`,
+  });
+
+  // --- Snap detection via scroll ---
+  // Panning the plot dismisses the card: a swipe means "let me read the plot".
+  // Deliberately the first statement — ahead of the geometry guard — so it also
+  // holds while the container is still unmeasured, and the functional update
+  // keeps it inert (no re-render, no `selectedDate` dependency) while nothing is
+  // selected, which is most scroll frames. Dismissing on `pointerdown` instead
+  // would fire on plain taps and kill the "tap the same day again to edit"
+  // gesture.
+  const handleCarouselScroll = useCallback(() => {
+    setSelectedDate((current) => (current === null ? current : null));
+    syncToScroll(carouselRef.current);
+
+    if (programmaticScrollRef.current) {
+      programmaticScrollRef.current = false;
+      return;
+    }
+
+    const node = carouselRef.current;
+    if (!node || !node.clientWidth) return;
+    const windowSize =
+      viewMode === '7d' ? 7 : viewMode === '30d' ? windowSize30d : 12;
+    const step = node.clientWidth / windowSize;
+    const idx = Math.round(node.scrollLeft / step);
+    if (headerSettleTimeoutRef.current) {
+      clearTimeout(headerSettleTimeoutRef.current);
+    }
+    headerSettleTimeoutRef.current = setTimeout(() => {
+      setSettledPageIndex((prev) => (prev === idx ? prev : idx));
+      headerSettleTimeoutRef.current = null;
+    }, SCROLL_SETTLE_DELAY_MS);
+  }, [syncToScroll, viewMode, windowSize30d]);
+
+  // --- Global chart data (used for Y-axis in all modes) ---
+  const globalChartData = useMemo(() => {
+    if (viewMode === '12m') {
+      const values = filledMonthGroups.flatMap((m) =>
+        m.isEmpty || m.avg == null ? [] : [m.avg]
+      );
+      return values.length ? computeChartData(values) : null;
+    }
+    if (!sortedEntries.length) return null;
+    return computeChartData(sortedEntries.map((e) => e.bodyFat));
+  }, [viewMode, sortedEntries, filledMonthGroups]);
+
+  // Chart data used for Y-axis display — always global for smooth continuous scrolling
+  const effectiveChartData = globalChartData;
+
+  const chartWidth = graphViewportWidth || 300;
 
   const allPoints7d = useMemo((): BodyFatPoint[] => {
     if (viewMode !== '7d' || !sortedEntries.length || !globalChartData)
@@ -1185,7 +1199,7 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
     strokeW = '3',
     runsGeometry: ReturnType<typeof buildChartRunsGeometry>
   ) => {
-    const { totalWidth, renderedRuns } = runsGeometry;
+    const { STEP, totalWidth, renderedRuns } = runsGeometry;
 
     const gradId = `areaGradient-bf-${gradIdSuffix}`;
 
@@ -1303,9 +1317,15 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
               );
             })}
 
-            {/* Points — real entries only; interpolated bridge slots get no dot */}
+            {/* Points — real entries only; interpolated bridge slots get no dot.
+                Only near the viewport (see `useChartWindow`). */}
             {points
-              .filter((p) => !p.isInterpolated)
+              .filter(
+                (p) =>
+                  !p.isInterpolated &&
+                  p.x >= chartWindow.first * STEP &&
+                  p.x < chartWindow.last * STEP
+              )
               .map((p) => {
                 const isSelected = p.date === selectedDate;
                 return (
@@ -1359,7 +1379,11 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
         firstRenderedDateByYear.set(yearKey, slot.date);
       }
     });
-    return timeline7d.days.map((s) => {
+    const slotStyle = { width: `${STEP}px`, scrollSnapAlign: 'start' };
+    return timeline7d.days.map((s, i) => {
+      if (i < chartWindow.first || i >= chartWindow.last) {
+        return <div key={s.date} className="shrink-0" style={slotStyle} />;
+      }
       const hasEntry = !!s.entry;
       const isEmpty = !hasEntry;
       const sunday = isSundayUtc(s.date);
@@ -1371,7 +1395,7 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
         <div
           key={s.date}
           className="shrink-0 flex flex-col justify-end"
-          style={{ width: `${STEP}px`, scrollSnapAlign: 'start' }}
+          style={slotStyle}
         >
           <div className="pb-2">
             <div
@@ -1413,7 +1437,14 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
         </div>
       );
     });
-  }, [chartWidth, handleLabelClick, latestDate, timeline7d.days, viewMode]);
+  }, [
+    chartWidth,
+    chartWindow,
+    handleLabelClick,
+    latestDate,
+    timeline7d.days,
+    viewMode,
+  ]);
 
   const timelineSlots30d = useMemo(() => {
     if (viewMode !== '30d' || !timeline30d.days.length) return [];
@@ -1426,7 +1457,11 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
         firstRenderedDateByYear.set(yearKey, slot.date);
       }
     });
+    const slotStyle = { width: `${STEP}px`, scrollSnapAlign: 'start' };
     return timeline30d.days.map((s, i) => {
+      if (i < chartWindow.first || i >= chartWindow.last) {
+        return <div key={s.date} className="shrink-0" style={slotStyle} />;
+      }
       const showLabel = i % 2 === 0;
       const hasEntry = !!s.entry;
       const yearKey = s.date.slice(0, 4);
@@ -1438,7 +1473,7 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
         <div
           key={s.date}
           className="shrink-0 flex flex-col justify-end"
-          style={{ width: `${STEP}px`, scrollSnapAlign: 'start' }}
+          style={slotStyle}
         >
           <div className="pb-2">
             <div
@@ -1480,6 +1515,7 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
     });
   }, [
     chartWidth,
+    chartWindow,
     handleLabelClick,
     latestDate,
     timeline30d.days,
