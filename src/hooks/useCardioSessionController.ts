@@ -77,6 +77,15 @@ export const useCardioSessionController = ({
   onRequestConfirmAction,
   onOpenTimePicker,
 }: CardioSessionOptions) => {
+  const {
+    requestClose: hideCardioFavouritesModal,
+    open: showCardioFavouritesModal,
+  } = cardioFavouritesModal;
+  const {
+    requestClose: hideCardioFavouriteEditorModal,
+    open: showCardioFavouriteEditorModal,
+  } = cardioFavouriteEditorModal;
+  const { open: showCardioModal, requestClose: hideCardioModal } = cardioModal;
   const idleCardioDraft = useMemo(
     () => getDefaultCardioSessionForType(lastSelectedCardioType, cardioTypes),
     [cardioTypes, lastSelectedCardioType]
@@ -186,9 +195,9 @@ export const useCardioSessionController = ({
         mode: 'add',
         editingId: null,
       });
-      cardioModal.open();
+      showCardioModal();
     },
-    [cardioModal, cardioTypes, lastSelectedCardioType]
+    [showCardioModal, cardioTypes, lastSelectedCardioType]
   );
 
   const openEdit = useCallback(
@@ -234,9 +243,9 @@ export const useCardioSessionController = ({
         mode: 'edit',
         editingId: sessionId,
       });
-      cardioModal.open();
+      showCardioModal();
     },
-    [cardioModal, cardioSessions, cardioTypes]
+    [showCardioModal, cardioSessions, cardioTypes]
   );
 
   const requestDelete = useCallback(
@@ -289,9 +298,9 @@ export const useCardioSessionController = ({
       onAddCardioSession(resolvedSession, draft.pendingDetails);
     }
 
-    cardioModal.requestClose();
+    hideCardioModal();
   }, [
-    cardioModal,
+    hideCardioModal,
     cardioTypes,
     draft,
     editingId,
@@ -306,9 +315,9 @@ export const useCardioSessionController = ({
     }
 
     onAddCardioFavourite(toFavouriteTemplate(favouriteToSave));
-    cardioFavouriteEditorModal.requestClose();
+    hideCardioFavouriteEditorModal();
   }, [
-    cardioFavouriteEditorModal,
+    hideCardioFavouriteEditorModal,
     cardioTypes,
     favouriteDraft,
     onAddCardioFavourite,
@@ -356,12 +365,12 @@ export const useCardioSessionController = ({
 
       persistLastSelectedCardioType(sanitized.type);
 
-      cardioFavouritesModal.requestClose();
-      cardioModal.requestClose();
+      hideCardioFavouritesModal();
+      hideCardioModal();
     },
     [
-      cardioFavouritesModal,
-      cardioModal,
+      hideCardioFavouritesModal,
+      hideCardioModal,
       cardioTypes,
       draftDate,
       editingId,
@@ -374,8 +383,8 @@ export const useCardioSessionController = ({
   );
 
   const openFavourites = useCallback(() => {
-    cardioFavouritesModal.open();
-  }, [cardioFavouritesModal]);
+    showCardioFavouritesModal();
+  }, [showCardioFavouritesModal]);
 
   const openFavouritesFromHub = useCallback(() => {
     setSessionState((prev) => ({
@@ -383,8 +392,8 @@ export const useCardioSessionController = ({
       editingId: null,
       mode: 'add',
     }));
-    cardioFavouritesModal.open();
-  }, [cardioFavouritesModal]);
+    showCardioFavouritesModal();
+  }, [showCardioFavouritesModal]);
 
   const openFavouriteEditor = useCallback(
     (template?: CardioDraft | null) => {
@@ -402,9 +411,9 @@ export const useCardioSessionController = ({
           effortType === 'heartRate' ? (source?.averageHeartRate ?? '') : '',
       };
       setFavouriteDraftState(nextDraft);
-      cardioFavouriteEditorModal.open();
+      showCardioFavouriteEditorModal();
     },
-    [cardioFavouriteEditorModal, draft]
+    [showCardioFavouriteEditorModal, draft]
   );
 
   const handleRemoveFavourite = useCallback(

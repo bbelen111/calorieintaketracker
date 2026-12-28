@@ -34,6 +34,8 @@ interface ModalShellProps {
   closeOnOverlayClick?: boolean;
   fullHeight?: boolean;
   allowBackdropBlur?: boolean;
+  /** Called once per opening, when the entrance has finished and the sheet is opaque. */
+  onEntered?: () => void;
 }
 
 type EnterPhase = 'prepare' | 'entering' | 'entered';
@@ -114,9 +116,11 @@ class BodyScrollLockManager {
 // Singleton instance
 const scrollLockManager = new BodyScrollLockManager();
 
-// Safety fallback if `animationend` is dropped or suppressed while entering.
-// Kept distinct from TRACKER_CROSSFADE_MS (220ms) used by orchestrator tests.
-const MODAL_ENTER_SETTLE_FALLBACK_MS = 320;
+// Backstop if `animationend` never fires. It must stay far above the 200ms
+// entrance: it counts from the React commit, and a busy phone can paint the first
+// frame of a heavy sheet hundreds of milliseconds later. A short timer removes
+// the animation before it has played, so the sheet just appears.
+const MODAL_ENTER_SETTLE_FALLBACK_MS = 1000;
 
 // ============================================================================
 // MODAL SHELL COMPONENT
@@ -133,6 +137,7 @@ export const ModalShell = ({
   closeOnOverlayClick = true,
   fullHeight = false,
   allowBackdropBlur = false,
+  onEntered,
 }: ModalShellProps) => {
   const motionMode = useMotionMode();
   const isMotionOff = motionMode === 'off';
@@ -160,10 +165,12 @@ export const ModalShell = ({
   const onCloseRef = useRef(onClose);
   const closeOnEscapeRef = useRef(closeOnEscape);
   const isMotionOffRef = useRef(isMotionOff);
+  const onEnteredRef = useRef(onEntered);
   useLayoutEffect(() => {
     onCloseRef.current = onClose;
     closeOnEscapeRef.current = closeOnEscape;
     isMotionOffRef.current = isMotionOff;
+    onEnteredRef.current = onEntered;
   });
 
   // Two-frame entrance handshake so Frame 1 completes mount, layout, forced
@@ -226,6 +233,13 @@ export const ModalShell = ({
 
     return () => window.clearTimeout(timer);
   }, [effectiveEnterPhase, isClosing]);
+
+  const hasEntered = shouldEnter && effectiveEnterPhase === 'entered';
+  useEffect(() => {
+    if (hasEntered) {
+      onEnteredRef.current?.();
+    }
+  }, [hasEntered]);
 
   const handleContentAnimationEnd = useCallback(
     (e: AnimationEvent<HTMLDivElement>) => {
@@ -441,13 +455,9 @@ export const ModalShell = ({
         // `backdrop-filter: blur(...)` from sampling the page beneath the
         // modal; glass popovers opt out via `allowBackdropBlur`.
         isolation: allowBackdropBlur ? undefined : 'isolate',
-        backgroundColor: `rgb(var(--overlay-base) / ${backdropOpacity})`,
-        transition: [
-          `background-color ${OVERLAY_FADE_MS}ms ease-out`,
-          smoothKeyboardChanges ? keyboardTransition('padding-bottom') : null,
-        ]
-          .filter(Boolean)
-          .join(', '),
+        transition: smoothKeyboardChanges
+          ? keyboardTransition('padding-bottom')
+          : undefined,
         paddingBottom: centeredOverlayPadding,
       }}
       className={`${sanitizedOverlayClassName} modal-overlay-wrapper fixed inset-0 mt-0! bg-transparent flex justify-center ${
@@ -470,8 +480,11 @@ export const ModalShell = ({
               ? 'max-h-[90dvh]'
               : 'max-h-[90dvh] rounded-2xl border border-border/60 shadow-2xl'
         } ${contentClassName}`}
+        // No `pointer-events` toggle for covered modals: every wrapper is
+        // `fixed inset-0` and stacked in opening order, so the one above already
+        // takes the taps. The property is inherited, so flipping it here restyled
+        // the whole covered sheet as the next modal animated in.
         style={{
-          pointerEvents: isTopmost || isClosing ? 'auto' : 'none',
           maxHeight: centeredContentMaxHeight,
           transition: smoothKeyboardChanges
             ? keyboardTransition('max-height')
@@ -480,6 +493,20 @@ export const ModalShell = ({
       >
         {children}
       </div>
+      {/* The backdrop is its own layer so that it fades with `opacity`, on the
+          compositor. Fading the wrapper's `background-color` repainted the whole
+          screen on every frame of the entrance. `-z-1` keeps it behind the sheet
+          inside the wrapper's stacking context. */}
+      <div
+        aria-hidden="true"
+        data-modal-backdrop
+        className="absolute inset-0 -z-1 pointer-events-none"
+        style={{
+          backgroundColor: 'rgb(var(--overlay-base))',
+          opacity: backdropOpacity,
+          transition: `opacity ${OVERLAY_FADE_MS}ms ease-out`,
+        }}
+      />
     </div>
   );
 

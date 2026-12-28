@@ -102,6 +102,11 @@ export const useFoodLoggingFlow = ({
   onOpenManualRelog,
   onOpenManualEditFavourite,
 }: FoodLoggingOptions) => {
+  const { open: showFoodPortionModal, requestClose: hideFoodPortionModal } =
+    foodPortionModal;
+  const { open: showMealTypePickerModal } = mealTypePickerModal;
+  const { open: showFoodSearchModal, requestClose: hideFoodSearchModal } =
+    foodSearchModal;
   const [portionState, setPortionState] = useState(IDLE_PORTION_STATE);
   const [customFoods, setCustomFoods] = useState<FoodItem[]>([]);
 
@@ -120,15 +125,20 @@ export const useFoodLoggingFlow = ({
   const startMealEntryFlow = useCallback(
     (nextMealType = '') => {
       if (!nextMealType) {
-        mealTypePickerModal.open();
+        showMealTypePickerModal();
         return;
       }
 
       setMealType(nextMealType);
       onResetManualEntry();
-      foodSearchModal.open();
+      showFoodSearchModal();
     },
-    [foodSearchModal, mealTypePickerModal, onResetManualEntry, setMealType]
+    [
+      showFoodSearchModal,
+      showMealTypePickerModal,
+      onResetManualEntry,
+      setMealType,
+    ]
   );
 
   // Home's "Log food" shortcut pins the tracker date to today so a tap from
@@ -158,8 +168,8 @@ export const useFoodLoggingFlow = ({
   );
 
   const handleFoodSearchCancel = useCallback(() => {
-    foodSearchModal.requestClose();
-  }, [foodSearchModal]);
+    hideFoodSearchModal();
+  }, [hideFoodSearchModal]);
 
   const handleSelectFoodFromSearch = useCallback(
     (food: FoodItem) => {
@@ -170,9 +180,9 @@ export const useFoodLoggingFlow = ({
         // portion modal's own default.
         initialGrams: getRecipeStartGrams(food),
       });
-      foodPortionModal.open();
+      showFoodPortionModal();
     },
-    [foodPortionModal]
+    [showFoodPortionModal]
   );
 
   const handleAddFoodFromPortion = useCallback(
@@ -221,7 +231,7 @@ export const useFoodLoggingFlow = ({
         );
 
         if (shouldClosePortionModal) {
-          foodPortionModal.requestClose();
+          hideFoodPortionModal();
         }
         return;
       }
@@ -250,17 +260,17 @@ export const useFoodLoggingFlow = ({
       );
 
       if (shouldClosePortionModal) {
-        foodPortionModal.requestClose();
+        hideFoodPortionModal();
       }
 
       if (shouldCloseSearchModal) {
-        foodSearchModal.requestClose();
+        hideFoodSearchModal();
       }
     },
     [
       editingPortionEntry,
-      foodPortionModal,
-      foodSearchModal,
+      hideFoodPortionModal,
+      hideFoodSearchModal,
       mealType,
       onAddFoodEntry,
       onUpdateFoodEntry,
@@ -314,10 +324,10 @@ export const useFoodLoggingFlow = ({
         editingEntry: { ...existing, mealType: targetMealType },
         initialGrams: existing.grams,
       });
-      foodPortionModal.open();
+      showFoodPortionModal();
     },
     [
-      foodPortionModal,
+      showFoodPortionModal,
       nutritionData,
       onOpenManualEdit,
       recipes,
@@ -352,9 +362,15 @@ export const useFoodLoggingFlow = ({
         editingEntry: null,
         initialGrams: recentEntry.grams,
       });
-      foodPortionModal.open();
+      showFoodPortionModal();
     },
-    [cachedFoods, foodFavourites, foodPortionModal, onOpenManualRelog, recipes]
+    [
+      cachedFoods,
+      foodFavourites,
+      showFoodPortionModal,
+      onOpenManualRelog,
+      recipes,
+    ]
   );
 
   const handleAddCustomFood = useCallback(
@@ -413,12 +429,12 @@ export const useFoodLoggingFlow = ({
           editingEntry: null,
           initialGrams: null,
         });
-        foodPortionModal.open();
+        showFoodPortionModal();
       }
     },
     [
       foodFavourites,
-      foodPortionModal,
+      showFoodPortionModal,
       onAddFoodFavourite,
       onUpdateFoodFavourite,
     ]
@@ -460,9 +476,9 @@ export const useFoodLoggingFlow = ({
         editingEntry: null,
         initialGrams: getRecipeStartGrams(food),
       });
-      foodPortionModal.open();
+      showFoodPortionModal();
     },
-    [foodPortionModal, onAddRecipe, onUpdateRecipe]
+    [showFoodPortionModal, onAddRecipe, onUpdateRecipe]
   );
 
   const handleSelectFoodFavourite = useCallback(
@@ -489,9 +505,9 @@ export const useFoodLoggingFlow = ({
         return;
       }
 
-      foodSearchModal.requestClose();
+      hideFoodSearchModal();
     },
-    [foodSearchModal, mealType, onAddFoodEntry, trackerSelectedDate, units]
+    [hideFoodSearchModal, mealType, onAddFoodEntry, trackerSelectedDate, units]
   );
 
   const checkFoodExistsInFavourites = useCallback(
@@ -517,9 +533,9 @@ export const useFoodLoggingFlow = ({
         editingEntry: null,
         initialGrams: favourite?.grams ?? DEFAULT_PORTION_GRAMS,
       });
-      foodPortionModal.open();
+      showFoodPortionModal();
     },
-    [foodPortionModal, onOpenManualEditFavourite]
+    [showFoodPortionModal, onOpenManualEditFavourite]
   );
 
   const handleDeleteFoodEntry = useCallback(

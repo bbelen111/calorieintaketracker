@@ -75,7 +75,7 @@ Screens receive a large props bundle from `EnergyMapCalculator` containing:
 
 Screens also subscribe to the store directly with `shallow` selectors as a fallback pattern. Prefer passing through props for new features.
 
-**All five carousel screens are `React.memo`-wrapped** so the orchestrator's local state churn (modal opens, drafts, pickers) does not reconcile unrelated screens. That makes prop stability load-bearing: new props passed to a screen must be reference-stable (`useCallback`/`useMemo`/module constants), never inline object/array/function literals — an unstable prop silently defeats the memo for that screen. Known exception: `TrackerScreen` receives the `calendarModal` hook object (per-render identity), so its memo compare currently misses on that prop.
+**All five carousel screens are `React.memo`-wrapped** so the orchestrator's local state churn (modal opens, drafts, pickers) does not reconcile unrelated screens. That makes prop stability load-bearing: new props passed to a screen must be reference-stable (`useCallback`/`useMemo`/module constants), never inline object/array/function literals — an unstable prop silently defeats the memo for that screen. `TrackerScreen` gets its `calendarModal` prop from a memoized handle, not from the hook object.
 
 **Heavy screen math is memoized, never inline in a render body:**
 - `CalorieMapModal` consumes the orchestrator's memoized `stepRangeDetailsBySteps` (per-step-range goal-seeded breakdown details) via the `rangeDetailsBySteps` prop — never call `getRangeDetails` per card. (The map is a plain object, not a `Map`: the orchestrator imports the lucide `Map` icon, which shadows the global constructor.)

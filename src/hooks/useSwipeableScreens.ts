@@ -1,4 +1,5 @@
 import {
+  startTransition,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -11,9 +12,7 @@ import {
   SCREEN_DRAG_DURATION_ANIMATED,
   SCREEN_DRAG_DURATION_INSTANT,
   SCREEN_EDGE_PEEK_PX,
-  SLIDE_FADE_LEFT_VAR,
-  SLIDE_FADE_RIGHT_VAR,
-  SLIDE_SETTLE_TRANSITION_SET,
+  SLIDE_SETTLE_TRANSITION,
   alignPositionToReference,
   applyEdgeResistance,
   buildSlideTransform,
@@ -25,7 +24,6 @@ import {
   resolveSettlePositionAt,
   resolveSettleTarget,
   resolveShortestScreenDelta,
-  resolveSlideFadeStrengths,
   resolveSlideOffsets,
 } from '../utils/visuals/carouselLoop.ts';
 import { publishCarouselDragVars } from '../utils/visuals/carouselDragVars.ts';
@@ -40,6 +38,8 @@ interface SwipeOptions {
   loop?: boolean;
   /** The screens in slide order. */
   screenKeys?: readonly ScreenKey[];
+  /** A finger has started moving the carousel. Runs mid-gesture: keep it cheap. */
+  onSwipeStart?: () => void;
 }
 
 interface MoveOptions {
@@ -83,13 +83,8 @@ const measureElementWidth = (element: HTMLElement | null): number => {
   return Number.isFinite(width) && width > 0 ? width : 0;
 };
 
-// Edge-fade strengths are quantized before they are written: the ramp is 20px
-// wide, so 1/50 steps move it by 0.4px — visually continuous while keeping the
-// mask invalidation off the hot path for slides that are not moving.
-const FADE_QUANTIZATION_STEPS = 50;
-
-const quantizeFade = (value: number): number =>
-  Math.round(value * FADE_QUANTIZATION_STEPS) / FADE_QUANTIZATION_STEPS;
+// How long the carousel rests before its slides give up their GPU layers.
+const SLIDE_DEMOTE_DELAY_MS = 250;
 
 const createIdleGesture = (): Gesture => ({
   startX: null,
@@ -128,14 +123,14 @@ const createIdleGesture = (): Gesture => ({
  *
  * Every write pairs its `transition` with its `transform`, so no code path can
  * strand a `transition: none` — that stranded transition (left behind by a
- * gesture that never advanced `isSwiping`, e.g. a vertical scroll) was what made
+ * gesture that never became a swipe, e.g. a vertical scroll) was what made
  * the next programmatic navigation snap instead of slide.
  */
 export const useSwipeableScreens = (
   totalScreens: number,
   viewportRef: RefObject<HTMLElement>,
   initialScreen = 0,
-  { loop = true, screenKeys }: SwipeOptions = {}
+  { loop = true, screenKeys, onSwipeStart }: SwipeOptions = {}
 ) => {
   const screenCount = Math.max(Math.floor(Number(totalScreens)) || 0, 1);
   const clampedInitialScreen = Math.max(
@@ -150,7 +145,6 @@ export const useSwipeableScreens = (
   // `currentScreen` state above stays the committed screen (rest position and
   // hardware-back semantics).
   const [visibleScreen, setVisibleScreen] = useState(clampedInitialScreen);
-  const [isSwiping, setIsSwiping] = useState(false);
   const [viewportWidth, setViewportWidth] = useState(1);
 
   // A new screen order (or a loop toggle) is settled during render, so the chrome
@@ -166,7 +160,6 @@ export const useSwipeableScreens = (
     setLayout({ key: layoutKey, screenKeys });
     setCurrentScreen(nextScreen);
     setVisibleScreen(nextScreen);
-    setIsSwiping(false);
   }
 
   const resizeFrameIdRef = useRef<number | null>(null);
@@ -176,7 +169,11 @@ export const useSwipeableScreens = (
   const settleStateRef = useRef<Settle | null>(null);
   const slideElementsRef = useRef<(HTMLElement | null)[]>([]);
   const slideOffsetsRef = useRef<number[]>([]);
-  const slideFadeRef = useRef<({ left: number; right: number } | null)[]>([]);
+  const demoteTimerIdRef = useRef<number | null>(null);
+  const onSwipeStartRef = useRef(onSwipeStart);
+  useLayoutEffect(() => {
+    onSwipeStartRef.current = onSwipeStart;
+  });
   const positionRef = useRef(clampedInitialScreen + 1);
   const pendingPositionRef = useRef(clampedInitialScreen + 1);
   const dragStartPositionRef = useRef(clampedInitialScreen + 1);
@@ -233,14 +230,44 @@ export const useSwipeableScreens = (
     [loop, screenCount]
   );
 
+  const cancelSlideDemotion = useCallback(() => {
+    if (demoteTimerIdRef.current != null) {
+      window.clearTimeout(demoteTimerIdRef.current);
+      demoteTimerIdRef.current = null;
+    }
+  }, []);
+
+  // Dropping `will-change` repaints the slides into their parent layer. Wait
+  // until the carousel has been still for a moment, so that repaint never shares
+  // a frame with the landing, and back-to-back swipes keep their layers.
+  const scheduleSlideDemotion = useCallback(() => {
+    if (demoteTimerIdRef.current != null) {
+      return;
+    }
+    demoteTimerIdRef.current = window.setTimeout(() => {
+      demoteTimerIdRef.current = null;
+      slideElementsRef.current.forEach((element) => {
+        if (element) {
+          element.style.willChange = '';
+        }
+      });
+    }, SLIDE_DEMOTE_DELAY_MS);
+  }, []);
+
   const writeSlideTransforms = useCallback(
     (position: number, { animate = false }: MoveOptions = {}) => {
       const offsets = resolveSlideOffsets(position, screenCount, { loop });
-      const transition = animate ? SLIDE_SETTLE_TRANSITION_SET : 'none';
+      const transition = animate ? SLIDE_SETTLE_TRANSITION : 'none';
       const isCarouselMoving =
         animate ||
         gestureRef.current.hasDirection ||
         gestureRef.current.interruptedSettle;
+
+      if (isCarouselMoving) {
+        cancelSlideDemotion();
+      } else {
+        scheduleSlideDemotion();
+      }
 
       for (let index = 0; index < screenCount; index += 1) {
         const element = slideElementsRef.current[index];
@@ -264,48 +291,21 @@ export const useSwipeableScreens = (
         // written without a transition so it can never sweep across the screen.
         //
         // Promote slides onto GPU layers ONLY while the carousel is actively
-        // moving (dragging or settling) and release `will-change` at rest: a
+        // moving (dragging or settling) and release `will-change` shortly
+        // after it rests (`scheduleSlideDemotion`): a
         // permanent `will-change: transform` on tall slides forces mobile
         // WebViews to reallocate/re-rasterize full-screen GPU backing tiles on
         // every frame of in-screen height animations (accordions, presets).
-        element.style.willChange = isCarouselMoving ? 'transform' : '';
+        if (isCarouselMoving) {
+          element.style.willChange = 'transform';
+        }
         element.style.transition = teleport ? 'none' : transition;
         element.style.transform = buildSlideTransform(offset, index);
-
-        // Edge alpha ramp. The mask geometry is permanent in CSS and only its
-        // *strength* moves, so the ramp retracts with the slide instead of being
-        // toggled as a class — toggling is what made the peek fades pop. The
-        // strengths are quantized and only written when they actually change, so
-        // a still slide costs nothing per frame.
-        const strengths = resolveSlideFadeStrengths(offset);
-        const left = quantizeFade(strengths.left);
-        const right = quantizeFade(strengths.right);
-        const previous = slideFadeRef.current[index];
-
-        if (!previous || previous.left !== left || previous.right !== right) {
-          element.style.setProperty(SLIDE_FADE_LEFT_VAR, String(left));
-          element.style.setProperty(SLIDE_FADE_RIGHT_VAR, String(right));
-          slideFadeRef.current[index] = { left, right };
-        }
-
-        // Drop full-height alpha masks at rest on both the active slide (alpha
-        // is 1.0 everywhere) and completely off-screen slides (`|offset| > 1.5`,
-        // clipped out of view) so mobile WebViews never hold or re-rasterize
-        // unnecessary mask textures during in-screen height animations.
-        // Restored before any drag or settle starts (`isCarouselMoving === true`).
-        const shouldHideIdleMask =
-          !isCarouselMoving &&
-          ((left === 0 && right === 0) || Math.abs(offset) > 1.5);
-        if (shouldHideIdleMask) {
-          element.dataset.maskIdle = 'true';
-        } else {
-          delete element.dataset.maskIdle;
-        }
 
         slideOffsetsRef.current[index] = offset;
       }
     },
-    [loop, screenCount]
+    [cancelSlideDemotion, loop, scheduleSlideDemotion, screenCount]
   );
 
   const commitPosition = useCallback(
@@ -329,7 +329,6 @@ export const useSwipeableScreens = (
         { length: screenCount },
         (_, index) => (node: HTMLElement | null) => {
           slideElementsRef.current[index] = node;
-          slideFadeRef.current[index] = null;
           if (!node) {
             return;
           }
@@ -344,21 +343,10 @@ export const useSwipeableScreens = (
               loop,
             }
           );
-          const strengths = resolveSlideFadeStrengths(offsets[index]);
-          const left = quantizeFade(strengths.left);
-          const right = quantizeFade(strengths.right);
           node.style.willChange = '';
           node.style.transition = 'none';
           node.style.transform = buildSlideTransform(offsets[index], index);
-          node.style.setProperty(SLIDE_FADE_LEFT_VAR, String(left));
-          node.style.setProperty(SLIDE_FADE_RIGHT_VAR, String(right));
-          if ((left === 0 && right === 0) || Math.abs(offsets[index]) > 1.5) {
-            node.dataset.maskIdle = 'true';
-          } else {
-            delete node.dataset.maskIdle;
-          }
           slideOffsetsRef.current[index] = offsets[index];
-          slideFadeRef.current[index] = { left, right };
         }
       ),
     [loop, screenCount]
@@ -382,7 +370,7 @@ export const useSwipeableScreens = (
 
   // Wrapped normalization rewrites byte-identical transforms, so applying it at
   // the end of a wrap settle is invisible on screen — it only re-syncs the React
-  // screen state (fade masks, tab pill, header dots, hardware-back logic).
+  // screen state (tab pill, header dots, hardware-back logic).
   const applyNormalizedPosition = useCallback(
     (position: number) => {
       const normalized = normalizePosition(position, screenCount, { loop });
@@ -392,11 +380,9 @@ export const useSwipeableScreens = (
       // animating backwards across every tab.
       commitPosition(normalized.position, { animate: false, publish: false });
       publishProgress(normalized.position, { animate: false });
-      setCurrentScreen((previousScreen) =>
-        previousScreen === normalized.screenIndex
-          ? previousScreen
-          : normalized.screenIndex
-      );
+      // Bookkeeping only (the slides and the chrome have already landed), so it
+      // may be interrupted by a finger that is back on the screen.
+      startTransition(() => setCurrentScreen(normalized.screenIndex));
       return normalized.screenIndex;
     },
     [commitPosition, loop, publishProgress, screenCount]
@@ -663,8 +649,9 @@ export const useSwipeableScreens = (
     () => () => {
       cancelPendingDragFrame();
       cancelSettleAnimation();
+      cancelSlideDemotion();
     },
-    [cancelPendingDragFrame, cancelSettleAnimation]
+    [cancelPendingDragFrame, cancelSettleAnimation, cancelSlideDemotion]
   );
 
   const beginSwipe = useCallback(
@@ -710,7 +697,6 @@ export const useSwipeableScreens = (
         { loop }
       );
       pendingPositionRef.current = livePosition;
-      setIsSwiping(false);
     },
     [
       cancelPendingDragFrame,
@@ -761,7 +747,6 @@ export const useSwipeableScreens = (
         gesture.interruptedSettle = false;
         gesture.startX = null;
         gesture.startY = null;
-        setIsSwiping(false);
         cancelPendingDragFrame();
         if (needsSettle) {
           settleTo(restPositionRef.current);
@@ -772,7 +757,7 @@ export const useSwipeableScreens = (
       if (!gesture.hasDirection) {
         if (absDeltaX > MIN_SWIPE_DIRECTION_PX) {
           gesture.hasDirection = true;
-          setIsSwiping(true);
+          onSwipeStartRef.current?.();
         } else {
           return;
         }
@@ -816,7 +801,6 @@ export const useSwipeableScreens = (
     gesture.lockedAxis = null;
     gesture.startX = null;
     gesture.startY = null;
-    setIsSwiping(false);
 
     // Plain tap while already at rest: nothing dragged and no settle was
     // interrupted, so leave slide transforms and drag-linked chrome untouched.
@@ -848,12 +832,12 @@ export const useSwipeableScreens = (
     });
 
     // The chrome (header stat line, tab icon colours) presents the destination
-    // the instant the release commits it, rather than waiting ~350ms for the
-    // settle to normalize.
-    setVisibleScreen(screenIndex);
-
+    // as soon as the release commits it, rather than waiting ~350ms for the
+    // settle to normalize. The settle is written first and the re-render is a
+    // transition, so rendering never holds back the settle's first frame.
     cancelPendingDragFrame();
     settleTo(targetPosition);
+    startTransition(() => setVisibleScreen(screenIndex));
   }, [
     cancelPendingDragFrame,
     getLatestPosition,
@@ -876,14 +860,10 @@ export const useSwipeableScreens = (
     (event: ReactTouchEvent) => {
       if (event.touches.length === 0) return;
       const touch = event.touches[0];
+      // No `preventDefault()`: React's touch listeners are passive, so it could
+      // only log a warning per move. The viewport's `touch-action: pan-y` is
+      // what keeps the page from scrolling during a horizontal swipe.
       updateSwipePosition(touch.clientX, touch.clientY);
-
-      // Lock vertical page scrolling once horizontal swipe intent is confirmed.
-      // This creates symmetrical axis behavior with the existing vertical-first
-      // cancellation logic.
-      if (gestureRef.current.lockedAxis === 'x' && event.cancelable) {
-        event.preventDefault();
-      }
     },
     [updateSwipePosition]
   );
@@ -946,21 +926,13 @@ export const useSwipeableScreens = (
       cancelPendingDragFrame();
       cancelSettleAnimation();
       gestureRef.current = createIdleGesture();
-      setIsSwiping(false);
       // Freeze the running animation on the frame it is showing before replanning.
       commitPosition(livePosition, { animate: false });
 
-      // The chrome presents the destination immediately; the slides and the ring
-      // affordances glide there over the settle, and the icon colour /
-      // mask fades share that clock.
-      setVisibleScreen(targetScreen);
-
-      if (delta === 0) {
-        settleTo(restInPeriod);
-        return;
-      }
-
+      // Settle first, then let the chrome present the destination (see
+      // `finishSwipe` for why the re-render is a transition).
       settleTo(restInPeriod + delta);
+      startTransition(() => setVisibleScreen(targetScreen));
     },
     [
       cancelPendingDragFrame,
@@ -987,7 +959,6 @@ export const useSwipeableScreens = (
   return {
     currentScreen,
     visibleScreen,
-    isSwiping,
     goToScreen,
     getSlideProps,
     handlers,

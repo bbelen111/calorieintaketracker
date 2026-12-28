@@ -1,5 +1,6 @@
-import React, { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { lazyModal } from '../../../../utils/lazyModal.ts';
 import {
   ChevronDown,
   ChevronsUpDown,
@@ -76,10 +77,10 @@ interface RecipeIngredientsSectionProps {
   onChangeCookedWeight?: (grams: string) => void;
 }
 
-const FoodPortionModal = React.lazy(() =>
-  import('../pickers/FoodPortionModal.tsx').then((module) => ({
-    default: module.FoodPortionModal,
-  }))
+const FoodPortionModal = lazyModal(() =>
+  import('../pickers/FoodPortionModal.tsx').then(
+    (module) => module.FoodPortionModal
+  )
 );
 
 const MODAL_CLOSE_DELAY = 180;

@@ -30,6 +30,7 @@ export const useFoodNutrientPicker = ({
   onChangeField,
   isEnergyKj = false,
 }: FoodNutrientPickerOptions) => {
+  const { open: showModal, requestClose: hideModal } = modal;
   const [pickerConfigState, setPickerConfigState] =
     useState<PickerConfig | null>(null);
 
@@ -57,15 +58,15 @@ export const useFoodNutrientPicker = ({
           : normalizePickerValue(currentValue, fieldConfig),
         currentValue,
       });
-      modal.open();
+      showModal();
     },
-    [isEnergyKj, modal, values]
+    [isEnergyKj, showModal, values]
   );
 
   const handleSave = useCallback(
     (nextValue: string | number) => {
       if (!config?.fieldKey) {
-        modal.requestClose();
+        hideModal();
         return;
       }
 
@@ -78,7 +79,7 @@ export const useFoodNutrientPicker = ({
         : isPickerValueUnchanged(currentValue, normalizedValue, config);
 
       if (isUnchanged) {
-        modal.requestClose();
+        hideModal();
         return;
       }
 
@@ -87,14 +88,14 @@ export const useFoodNutrientPicker = ({
         : formatPickerValueForState(normalizedValue, step);
 
       onChangeField(fieldKey, formattedValue);
-      modal.requestClose();
+      hideModal();
     },
-    [config, modal, onChangeField]
+    [config, hideModal, onChangeField]
   );
 
   const handleCancel = useCallback(() => {
-    modal.requestClose();
-  }, [modal]);
+    hideModal();
+  }, [hideModal]);
 
   return {
     config,

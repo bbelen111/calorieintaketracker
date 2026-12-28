@@ -36,22 +36,13 @@ export interface LoopOption {
 }
 
 // Each slide is inset by this many px per side (see `.carousel-slide` in
-// index.css) so neighbouring screens peek flush against the screen edge, where
-// their leading edge alpha ramp (`--slide-fade-left/right`) fades them out.
-// Hard sync point with index.css.
+// index.css) so neighbouring screens peek flush against the screen edge. Hard
+// sync point with index.css.
 export const SCREEN_EDGE_PEEK_PX = 16;
 
 // Total horizontal inset of a slide box (left + right) — the slide stride is
 // `viewportWidth - SLIDE_HORIZONTAL_INSET_PX`.
 export const SLIDE_HORIZONTAL_INSET_PX = SCREEN_EDGE_PEEK_PX * 2;
-
-// Width of a slide's leading/trailing alpha ramp. The ramp is *permanent* in
-// CSS and its position is driven by a per-slide strength (0 = parked fully
-// outside the slide, 1 = sitting on the edge = the resting peek look), because a
-// mask cannot be transitioned as a class — toggling `.slide-fade-*` mid-flight
-// is what made the peek fades pop. Hard sync point with `.carousel-slide` in
-// index.css.
-export const SLIDE_FADE_WINDOW_PX = 20;
 
 // Ring copies rendered per drag-linked affordance (tab-bar pill, header dot).
 // Every copy reads the SAME live position variable and adds its own static
@@ -85,16 +76,6 @@ export const CAROUSEL_SETTLE_MS = 350;
 // `transition: none` (which used to make the next tab tap snap).
 export const SLIDE_SETTLE_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
 export const SLIDE_SETTLE_TRANSITION = `transform ${CAROUSEL_SETTLE_MS}ms ${SLIDE_SETTLE_EASING}`;
-
-// Animated write set: the edge-fade ramp rides the *same* duration and curve as
-// the transform, so the two interpolate on one clock (lockstep by construction,
-// with no per-frame JS keeping them in sync). Instant writes use `none`.
-export const SLIDE_SETTLE_TRANSITION_SET = `${SLIDE_SETTLE_TRANSITION}, mask-position ${CAROUSEL_SETTLE_MS}ms ${SLIDE_SETTLE_EASING}`;
-
-// Per-slide edge-fade strengths, written imperatively by the shell as unitless
-// numbers and consumed by `.carousel-slide`'s mask geometry in index.css.
-export const SLIDE_FADE_LEFT_VAR = '--slide-fade-left';
-export const SLIDE_FADE_RIGHT_VAR = '--slide-fade-right';
 
 // Drag-linked affordances (tab-bar circle, header dots) read the live carousel
 // position from these variables. The shell writes them onto the chrome elements
@@ -421,25 +402,6 @@ export const resolveShortestScreenDelta = (
   const half = count / 2;
 
   return half - mod(half - (to - from), count);
-};
-
-/**
- * Alpha-ramp strengths for a slide's two edges, from its wrapped offset.
- *
- * A slide is "arriving" from the right when its offset is positive: its leading
- * (left) edge is the peek edge and gets the ramp. Negative offsets mirror that on
- * the trailing (right) edge. The `|offset|` ramp is what makes the fade
- * continuous: it is 1 at a full neighbour (the resting peek look), 0 once the
- * slide owns the screen, and everything in between while it glides — so the ramp
- * retracts smoothly instead of being toggled as a class and popping.
- */
-export const resolveSlideFadeStrengths = (offset: number) => {
-  const safeOffset = toFinite(offset, 0);
-
-  return {
-    left: toPrecision(Math.min(Math.max(safeOffset, 0), 1)),
-    right: toPrecision(Math.min(Math.max(-safeOffset, 0), 1)),
-  };
 };
 
 /** cubic-bezier(0.22, 1, 0.36, 1) evaluated in JS. */
