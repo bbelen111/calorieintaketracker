@@ -266,7 +266,7 @@ describe('ActivityScreen', () => {
     });
   });
 
-  it('renders logged day metrics, step distance/burn, green progress, and EPOC', () => {
+  it('renders logged day metrics, step distance/burn, goal-based progress tone, and EPOC', () => {
     const today = getTodayDateKey();
     renderActivityScreen({
       userData: {
@@ -322,7 +322,9 @@ describe('ActivityScreen', () => {
       within(stepsCard!).getByText(/≈ .* km · \d+ kcal/)
     ).toBeInTheDocument();
     const percentEl = within(stepsCard!).getByText('65%');
-    expect(percentEl).toHaveClass('text-accent-green');
+    expect(percentEl).toHaveClass('text-accent-blue');
+    const progressFill = stepsCard!.querySelector('[style*="width: 64.82%"]');
+    expect(progressFill).toHaveClass('bg-accent-blue');
     expect(
       within(stepsCard!).getByText('View step history')
     ).toBeInTheDocument();
@@ -388,8 +390,9 @@ describe('ActivityScreen', () => {
     expect(within(stepsCard!).getByText(/4\.7 km/)).toBeInTheDocument();
     expect(within(stepsCard!).getByText(/8 floors/i)).toBeInTheDocument();
     expect(within(stepsCard!).getByText('6,482')).toBeInTheDocument();
-    expect(within(stepsCard!).getByText('65%')).toHaveClass(
-      'text-accent-green'
+    expect(within(stepsCard!).getByText('65%')).toHaveClass('text-accent-blue');
+    expect(stepsCard!.querySelector('[style*="width: 64.82%"]')).toHaveClass(
+      'bg-accent-blue'
     );
     expect(within(stepsCard!).queryByText(/TDEE/i)).not.toBeInTheDocument();
     expect(within(stepsCard!).getByText('Steps hub')).toBeInTheDocument();
@@ -431,6 +434,53 @@ describe('ActivityScreen', () => {
     expect(
       within(stepsCard!).getByText('View step history')
     ).toBeInTheDocument();
+  });
+
+  it('switches the Steps hero progress tone to green once today reaches the step goal', () => {
+    const today = getTodayDateKey();
+    const { unmount } = renderActivityScreen({
+      userData: {
+        ...initialStoreState.userData,
+        stepEntries: [{ date: today, steps: 10500 }],
+        stepGoal: 10000,
+      },
+    });
+
+    let stepsCard = screen
+      .getByRole('heading', { name: "Today's Steps" })
+      .closest<HTMLElement>('[role="button"]');
+    expect(within(stepsCard!).getByText('105%')).toHaveClass(
+      'text-accent-green'
+    );
+    expect(stepsCard!.querySelector('[style*="width: 100%"]')).toHaveClass(
+      'bg-accent-green'
+    );
+    unmount();
+
+    renderActivityScreen({
+      healthConnectStatus: HealthConnectStatus.CONNECTED,
+      liveStepData: {
+        stepCount: 11200,
+        flightsClimbed: 0,
+        distanceMeters: 0,
+        targetCalories: 2350,
+        breakdown: { total: 2650 },
+        difference: 0,
+        lastSynced: new Date(),
+        tefContext: { mode: 'target' },
+      },
+      stepGoal: 10000,
+    });
+
+    stepsCard = screen
+      .getByRole('heading', { name: "Today's Steps" })
+      .closest<HTMLElement>('[role="button"]');
+    expect(within(stepsCard!).getByText('112%')).toHaveClass(
+      'text-accent-green'
+    );
+    expect(stepsCard!.querySelector('[style*="width: 100%"]')).toHaveClass(
+      'bg-accent-green'
+    );
   });
 
   it('renders minimal 7d telemetry rows for steps, workouts, and cardio', () => {
@@ -505,6 +555,14 @@ describe('ActivityScreen', () => {
     expect(
       within(stepsCard!).getByText('Avg 8,827/d · 1/7 goal')
     ).toBeInTheDocument();
+    const goalMetBar = stepsCard!.querySelector(
+      `[title="${twoDaysAgo}: 11,200 steps"] > div`
+    );
+    const belowGoalBar = stepsCard!.querySelector(
+      `[title="${yesterday}: 8,800 steps"] > div`
+    );
+    expect(goalMetBar).toHaveClass('bg-accent-green');
+    expect(belowGoalBar).toHaveClass('bg-accent-blue');
 
     const workoutCard = screen
       .getByRole('heading', { name: 'Workouts' })

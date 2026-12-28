@@ -196,10 +196,44 @@ describe('StepsHubScreen', () => {
     });
 
     expect(count()).toHaveTextContent('0/ 10,000 steps');
+    expect(screen.getByTestId('steps-hub-live-dot')).toHaveClass(
+      'bg-accent-green',
+      'animate-pulse'
+    );
     await user.click(
       screen.getByRole('button', { name: 'Nothing synced. Refresh steps' })
     );
     expect(onRefreshSteps).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the live green dot only for today when connected and hides it on past days or when offline', async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderHub({
+      healthConnectStatus: HealthConnectStatus.CONNECTED,
+      liveStepData: { stepCount: 7500, lastSynced: new Date() },
+    });
+
+    expect(screen.getByTestId('steps-hub-live-dot')).toHaveClass(
+      'bg-accent-green',
+      'animate-pulse'
+    );
+
+    await user.click(screen.getByRole('button', { name: /12,000 steps$/ }));
+    expect(screen.queryByTestId('steps-hub-live-dot')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /7,500 steps$/ }));
+    expect(screen.getByTestId('steps-hub-live-dot')).toBeInTheDocument();
+
+    rerender(
+      <StepsHubScreen
+        userData={USER}
+        stepEntries={[{ date: TODAY, steps: 7500 }] as StepEntry[]}
+        stepGoal={10000}
+        healthConnectStatus={HealthConnectStatus.UNAVAILABLE}
+        onOpenStepTracker={vi.fn()}
+      />
+    );
+    expect(screen.queryByTestId('steps-hub-live-dot')).not.toBeInTheDocument();
   });
 
   it('shows what the goal takes when today has no steps and sync is unavailable', () => {

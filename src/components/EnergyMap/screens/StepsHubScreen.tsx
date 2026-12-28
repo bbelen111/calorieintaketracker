@@ -382,9 +382,19 @@ export const StepsHubScreen = memo(function StepsHubScreen({
               aria-hidden="true"
             />
             <div className="min-w-0">
-              <h2 className="text-lg font-bold text-foreground leading-tight truncate">
-                {isToday ? "Today's Steps" : formatDayTitle(selectedDate)}
-              </h2>
+              <div className="flex items-center gap-2 min-w-0">
+                <h2 className="text-lg font-bold text-foreground leading-tight truncate">
+                  {isToday ? "Today's Steps" : formatDayTitle(selectedDate)}
+                </h2>
+                {isToday && isConnected && (
+                  <span
+                    data-testid="steps-hub-live-dot"
+                    className="w-2 h-2 bg-accent-green rounded-full animate-pulse shrink-0"
+                    title={subtitle}
+                    aria-hidden="true"
+                  />
+                )}
+              </div>
               {isToday && isConnected && onRefreshSteps ? (
                 <button
                   type="button"

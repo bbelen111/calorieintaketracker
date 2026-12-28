@@ -172,7 +172,7 @@ const ActivityStepsWeeklyStrip = ({
                 {day.steps > 0 && (
                   <div
                     className={`w-full rounded-[2px] transition-all duration-300 ${
-                      day.goalMet ? 'bg-accent-green' : 'bg-accent-green/60'
+                      day.goalMet ? 'bg-accent-green' : 'bg-accent-blue'
                     }`}
                     style={{ height: `${heightPct}%` }}
                   />
@@ -259,6 +259,7 @@ export const LiveStepsCard = ({
 
     if (isActivityVariant) {
       const percent = stepGoal > 0 ? Math.round((steps / stepGoal) * 100) : 0;
+      const isGoalMet = stepGoal > 0 && steps >= stepGoal;
       const subtitle =
         steps > 0
           ? stepDistanceKm > 0
@@ -335,7 +336,11 @@ export const LiveStepsCard = ({
             {stepGoal > 0 && (
               <p
                 className={`text-sm font-semibold tabular-nums shrink-0 ${
-                  steps > 0 ? 'text-accent-green' : 'text-muted'
+                  steps > 0
+                    ? isGoalMet
+                      ? 'text-accent-green'
+                      : 'text-accent-blue'
+                    : 'text-muted'
                 }`}
               >
                 {percent}%
@@ -347,7 +352,9 @@ export const LiveStepsCard = ({
             <div className="mt-3">
               <div className="w-full bg-surface-highlight/80 rounded-full h-2 overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-accent-green transition-all duration-300"
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    isGoalMet ? 'bg-accent-green' : 'bg-accent-blue'
+                  }`}
                   style={{
                     width: `${Math.min(100, (steps / stepGoal) * 100)}%`,
                   }}
@@ -663,6 +670,7 @@ export const LiveStepsCard = ({
       const liveBurn = Math.max(0, Math.round(Number(liveStepCalories) || 0));
       const hasSyncedDistance = Number(liveStepData.distanceMeters) > 0;
       const percent = stepGoal > 0 ? Math.round((steps / stepGoal) * 100) : 0;
+      const isGoalMet = stepGoal > 0 && steps >= stepGoal;
       const syncStatusLabel = lastSynced
         ? `Synced ${formatLastSynced(lastSynced)}`
         : 'Live synced';
@@ -761,7 +769,11 @@ export const LiveStepsCard = ({
             {stepGoal > 0 && (
               <p
                 className={`text-sm font-semibold tabular-nums shrink-0 ${
-                  steps > 0 ? 'text-accent-green' : 'text-muted'
+                  steps > 0
+                    ? isGoalMet
+                      ? 'text-accent-green'
+                      : 'text-accent-blue'
+                    : 'text-muted'
                 }`}
               >
                 {percent}%
@@ -773,7 +785,9 @@ export const LiveStepsCard = ({
             <div className="mt-3">
               <div className="w-full bg-surface-highlight/80 rounded-full h-2 overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-accent-green transition-all duration-300"
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    isGoalMet ? 'bg-accent-green' : 'bg-accent-blue'
+                  }`}
                   style={{
                     width: `${Math.min(100, (steps / stepGoal) * 100)}%`,
                   }}
