@@ -19,7 +19,7 @@ interface CalendarMonthPanelProps {
   isCovered: boolean;
 }
 
-/** The month under the grid in the Ledger and Activity calendars. */
+/** The month under the grid in the Ledger, Activity and food calendars. */
 export const CalendarMonthPanel = ({
   title,
   badges,

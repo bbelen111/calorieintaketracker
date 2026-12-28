@@ -11,7 +11,7 @@ interface CalendarListRowProps {
   figureSub: string;
 }
 
-/** One day in the list view of the Ledger and Activity calendars. */
+/** One day in the list view of the Ledger, Activity and food calendars. */
 export const CalendarListRow = ({
   date,
   tag,
