@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useAnimatedModal } from './useAnimatedModal.ts';
 import {
-  TRACKER_CROSSFADE_MS,
+  TRACKER_SWITCH_BACKSTOP_MS,
   useTrackerCrossfade,
 } from './useTrackerCrossfade.ts';
 import type { Overrides } from '../tests/types.ts';
@@ -106,9 +106,7 @@ describe('useTrackerCrossfade', () => {
       bodyFat: true,
     });
 
-    act(() => {
-      vi.advanceTimersByTime(TRACKER_CROSSFADE_MS);
-    });
+    act(() => result.current.crossfade.handleBodyFatEntered());
     expect(result.current.weightModal.isOpen).toBe(false);
     expect(result.current.bodyFatModal.isOpen).toBe(true);
     expect(result.current.crossfade.fadeIn.bodyFat).toBe(true);
@@ -124,9 +122,7 @@ describe('useTrackerCrossfade', () => {
     expect(result.current.weightModal.isOpen).toBe(true);
     expect(result.current.bodyFatModal.isOpen).toBe(true);
 
-    act(() => {
-      vi.advanceTimersByTime(TRACKER_CROSSFADE_MS);
-    });
+    act(() => result.current.crossfade.handleWeightEntered());
     expect(result.current.bodyFatModal.isOpen).toBe(false);
     expect(result.current.weightModal.isOpen).toBe(true);
   });
@@ -144,7 +140,7 @@ describe('useTrackerCrossfade', () => {
     });
     expect(preloadBodyFat).toHaveBeenCalledTimes(1);
 
-    // Timeout is still active -> ignore re-entrant tap.
+    // The crossfade is still playing -> ignore re-entrant tap.
     await act(async () => {
       result.current.crossfade.switchToWeight();
       result.current.crossfade.switchToBodyFat();
@@ -152,9 +148,7 @@ describe('useTrackerCrossfade', () => {
     });
     expect(preloadBodyFat).toHaveBeenCalledTimes(1);
 
-    act(() => {
-      vi.advanceTimersByTime(TRACKER_CROSSFADE_MS);
-    });
+    act(() => result.current.crossfade.handleBodyFatEntered());
 
     // If both are open manually, switching is ignored.
     act(() => {
@@ -186,9 +180,51 @@ describe('useTrackerCrossfade', () => {
     expect(result.current.crossfade.fadeIn.bodyFat).toBe(true);
 
     act(() => {
-      vi.advanceTimersByTime(TRACKER_CROSSFADE_MS);
+      vi.advanceTimersByTime(TRACKER_SWITCH_BACKSTOP_MS);
     });
     expect(result.current.weightModal.isOpen).toBe(false);
+  });
+
+  it('keeps the outgoing tracker mounted until the incoming one has entered', async () => {
+    const { result } = renderCrossfade();
+
+    act(() => result.current.crossfade.openWeight());
+    // An ordinary opening must not disturb anything.
+    act(() => result.current.crossfade.handleWeightEntered());
+    expect(result.current.weightModal.isOpen).toBe(true);
+
+    await act(async () => {
+      result.current.crossfade.switchToBodyFat();
+      await flushMicrotasks();
+    });
+    // A slow phone: the fade is long overdue but has not finished.
+    act(() => {
+      vi.advanceTimersByTime(TRACKER_SWITCH_BACKSTOP_MS - 1);
+    });
+    expect(result.current.weightModal.isOpen).toBe(true);
+
+    act(() => result.current.crossfade.handleBodyFatEntered());
+    expect(result.current.weightModal.isOpen).toBe(false);
+    expect(result.current.bodyFatModal.isOpen).toBe(true);
+  });
+
+  it('closes both trackers when the user leaves mid-crossfade', async () => {
+    const { result } = renderCrossfade();
+
+    act(() => result.current.crossfade.openWeight());
+    await act(async () => {
+      result.current.crossfade.switchToBodyFat();
+      await flushMicrotasks();
+    });
+    act(() => result.current.crossfade.closeBodyFat());
+    expect(result.current.weightModal.isClosing).toBe(true);
+    expect(result.current.bodyFatModal.isClosing).toBe(true);
+
+    act(() => {
+      vi.advanceTimersByTime(180);
+    });
+    expect(result.current.weightModal.isOpen).toBe(false);
+    expect(result.current.bodyFatModal.isOpen).toBe(false);
   });
 
   it('cancels pending switch when source tracker is closed during preload', async () => {

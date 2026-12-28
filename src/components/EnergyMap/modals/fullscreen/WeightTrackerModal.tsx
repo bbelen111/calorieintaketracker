@@ -92,6 +92,8 @@ interface WeightTrackerModalProps extends ModalBaseProps {
   canSwitchToBodyFat?: boolean;
   onSwitchToBodyFat?: () => void;
   fadeIn?: boolean;
+  /** Called when the entrance has finished and the tracker covers the screen. */
+  onEntered?: () => void;
 }
 
 // Local helpers that remain specific to this modal are below.
@@ -273,6 +275,7 @@ export const WeightTrackerModal = memo(function WeightTrackerModal({
   canSwitchToBodyFat = false,
   onSwitchToBodyFat,
   fadeIn = false,
+  onEntered,
 }: WeightTrackerModalProps) {
   // Store fallback
   const store = useEnergyMapStore(
@@ -1605,6 +1608,7 @@ export const WeightTrackerModal = memo(function WeightTrackerModal({
         isOpen={isOpen}
         isClosing={isClosing}
         onClose={onClose}
+        onEntered={onEntered}
         fullHeight
         overlayClassName="fixed inset-0 bg-surface/70 p-0! flex-none! items-stretch! justify-stretch! z-1000"
         contentClassName={`fixed inset-0 w-screen h-screen p-0 bg-background rounded-none border-none max-h-none! flex flex-col pt-[env(safe-area-inset-top)] keyboard-bottom-inset pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] z-1001 ${

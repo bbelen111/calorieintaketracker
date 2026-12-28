@@ -660,7 +660,15 @@
     );
     pointer-events: none;
     z-index: 9999;
-    animation: vignetteIn 0.4s ease-out forwards;
+    /* `backwards`, not `forwards`: a filled animation would pin opacity at 1 and
+       override the fade below. */
+    animation: vignetteIn 0.4s ease-out backwards;
+    transition: opacity 180ms ease-out;
+  }
+
+  /* Fades with the modal backdrop (`OVERLAY_FADE_MS`) instead of vanishing. */
+  .status-bar-vignette[data-hidden='true'] {
+    opacity: 0;
   }
 
   @keyframes vignetteIn {
@@ -1822,6 +1830,9 @@
      Entrance is driven in 3 phases via `data-modal-phase` on `.modal-content`:
        - `prepare`: Frame 1 holds the sheet invisibly at its start transform
          so mount, layout, forced reflows, and texture upload finish offscreen.
+         `opacity` is 0.001 and not 0: Chromium does not rasterize a fully
+         transparent layer, which would push the first paint of a heavy sheet
+         into its entrance animation.
        - `entering`: Frame 2 starts the CSS entrance keyframe from t = 0 with
          `backwards` fill and temporary `will-change`.
        - `entered`: resting state releases `animation` and `will-change` so
@@ -1834,7 +1845,7 @@
   }
 
   .modal-content[data-modal-phase='prepare']:not(.closing) {
-    opacity: 0;
+    opacity: 0.001;
     transform: translateY(20px) scale(0.96);
     will-change: transform, opacity;
   }
@@ -1847,7 +1858,6 @@
   .modal-content.closing {
     animation: modalSlideDown 0.15s cubic-bezier(0.32, 0, 0.67, 0) forwards;
     will-change: transform, opacity;
-    pointer-events: none;
   }
 
   /* Fullscreen sheet entrance/exit: pure 2D translation + opacity without
@@ -1878,7 +1888,7 @@
   .modal-content.modal-content-fullscreen[data-modal-phase='prepare']:not(
       .closing
     ) {
-    opacity: 0;
+    opacity: 0.001;
     transform: translate3d(0, 16px, 0);
     will-change: transform, opacity;
   }
@@ -1894,7 +1904,6 @@
   .modal-content.modal-content-fullscreen.closing {
     animation: modalFullscreenExit 0.15s cubic-bezier(0.32, 0, 0.67, 0) forwards;
     will-change: transform, opacity;
-    pointer-events: none;
   }
 
   /* Top-right popover overlay entrance/exit (Notification Center overlay):
@@ -1929,7 +1938,7 @@
   .modal-content.modal-content-popover[data-modal-phase='prepare']:not(
       .closing
     ) {
-    opacity: 0;
+    opacity: 0.001;
     transform: translate3d(0, -10px, 0) scale(0.94);
     will-change: transform, opacity;
   }
@@ -1945,7 +1954,6 @@
     animation: modalPopoverExit 150ms cubic-bezier(0.32, 0, 0.67, 0) forwards;
     transform-origin: top right;
     will-change: transform, opacity;
-    pointer-events: none;
   }
 
   /* Frosted glass vessel for the notification overlay — matches the navbar
@@ -2294,7 +2302,7 @@
   }
 
   .modal-content.modal-content-fade[data-modal-phase='prepare']:not(.closing) {
-    opacity: 0;
+    opacity: 0.001;
     transform: none;
     will-change: opacity;
   }
@@ -2512,7 +2520,7 @@
     .modal-content.modal-content-popover[data-modal-phase='prepare']:not(
       .closing
     ) {
-    opacity: 0;
+    opacity: 0.001;
     transform: none;
     will-change: opacity;
   }

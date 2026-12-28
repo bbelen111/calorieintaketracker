@@ -25,9 +25,10 @@ interface TrackerSwitch {
   openTarget: () => void;
 }
 
-// Weight <-> Body Fat switch: the incoming tracker's fade-in is 200ms
-// (`modal-content-fade`); the outgoing one is unmounted once it is fully covered.
-export const TRACKER_CROSSFADE_MS = 220;
+// Weight <-> Body Fat switch: the outgoing tracker is unmounted when the incoming
+// one reports `onEntered`, i.e. once it is covered. This timer only matters if that
+// never comes. It must outlast ModalShell's own 1000ms entrance backstop.
+export const TRACKER_SWITCH_BACKSTOP_MS = 1500;
 
 export const useTrackerCrossfade = ({
   weightModal,
@@ -37,9 +38,12 @@ export const useTrackerCrossfade = ({
   onOpenWeight,
   onOpenBodyFat,
 }: TrackerCrossfadeOptions) => {
-  const trackerSwitchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
-    null
-  );
+  // A crossfade that is playing: `source` is mounted under the fading `target`.
+  const pendingSwitchRef = useRef<{
+    target: Tracker;
+    source: TrackerModal;
+    timer: ReturnType<typeof setTimeout>;
+  } | null>(null);
   const trackerSwitchIdRef = useRef(0);
   // Per-tracker fade flag for Weight <-> Body Fat switches. Tracked
   // independently (never as a single active target) so switching away from a
@@ -67,15 +71,45 @@ export const useTrackerCrossfade = ({
     showBodyFatModal();
   }, [onOpenBodyFat, showBodyFatModal]);
 
+  // Ends the crossfade in progress and returns the tracker it left underneath.
+  const takePendingSource = useCallback(() => {
+    const pending = pendingSwitchRef.current;
+    if (!pending) return null;
+    clearTimeout(pending.timer);
+    pendingSwitchRef.current = null;
+    return pending.source;
+  }, []);
+
+  const handleEntered = useCallback(
+    (tracker: Tracker) => {
+      if (pendingSwitchRef.current?.target === tracker) {
+        takePendingSource()?.forceClose();
+      }
+    },
+    [takePendingSource]
+  );
+  const handleWeightEntered = useCallback(
+    () => handleEntered('weight'),
+    [handleEntered]
+  );
+  const handleBodyFatEntered = useCallback(
+    () => handleEntered('bodyFat'),
+    [handleEntered]
+  );
+
+  // Closing mid-crossfade closes both trackers: the incoming one will never
+  // report `onEntered`, and the user is leaving, not going back to the other.
   const closeWeight = useCallback(() => {
     trackerSwitchIdRef.current += 1;
+    takePendingSource()?.requestClose();
     hideWeightModal();
-  }, [hideWeightModal]);
+  }, [hideWeightModal, takePendingSource]);
 
   const closeBodyFat = useCallback(() => {
     trackerSwitchIdRef.current += 1;
+    takePendingSource()?.requestClose();
     hideBodyFatModal();
-  }, [hideBodyFatModal]);
+  }, [hideBodyFatModal, takePendingSource]);
 
   // Weight <-> Body Fat switch is a crossfade, not close-then-open: the target
   // fades in (`modal-content-fade`) on top of the source, which stays fully
@@ -88,7 +122,7 @@ export const useTrackerCrossfade = ({
       // target is still mounted underneath: canceling the pending unmount would
       // leave the target trapped below the source's z-index lane.
       if (
-        trackerSwitchTimeoutRef.current !== null ||
+        pendingSwitchRef.current !== null ||
         !source.isOpen ||
         source.isClosing ||
         targetModal.isOpen ||
@@ -110,13 +144,16 @@ export const useTrackerCrossfade = ({
           setFadeIn((prev) =>
             prev[target] ? prev : { ...prev, [target]: true }
           );
-          trackerSwitchTimeoutRef.current = setTimeout(() => {
-            trackerSwitchTimeoutRef.current = null;
-            source.forceClose();
-          }, TRACKER_CROSSFADE_MS);
+          pendingSwitchRef.current = {
+            target,
+            source,
+            timer: setTimeout(() => {
+              takePendingSource()?.forceClose();
+            }, TRACKER_SWITCH_BACKSTOP_MS),
+          };
         });
     },
-    []
+    [takePendingSource]
   );
 
   const switchToBodyFat = useCallback(() => {
@@ -148,12 +185,9 @@ export const useTrackerCrossfade = ({
   useEffect(
     () => () => {
       trackerSwitchIdRef.current += 1;
-      if (trackerSwitchTimeoutRef.current) {
-        clearTimeout(trackerSwitchTimeoutRef.current);
-        trackerSwitchTimeoutRef.current = null;
-      }
+      takePendingSource();
     },
-    []
+    [takePendingSource]
   );
 
   return {
@@ -162,6 +196,8 @@ export const useTrackerCrossfade = ({
     openBodyFat,
     closeWeight,
     closeBodyFat,
+    handleWeightEntered,
+    handleBodyFatEntered,
     switchToBodyFat,
     switchToWeight,
   };

@@ -2784,7 +2784,8 @@ export const EnergyMapCalculator = () => {
     >
       {/* Status bar vignette overlay */}
       <div
-        className={`status-bar-vignette ${isAnyModalOpen ? 'hidden' : ''}`}
+        className="status-bar-vignette"
+        data-hidden={isAnyModalOpen}
         aria-hidden="true"
       />
 
@@ -3040,6 +3041,7 @@ export const EnergyMapCalculator = () => {
             canSwitchToBodyFat={userData.bodyFatTrackingEnabled}
             onSwitchToBodyFat={trackerCrossfade.switchToBodyFat}
             fadeIn={trackerCrossfade.fadeIn.weight}
+            onEntered={trackerCrossfade.handleWeightEntered}
           />
         </Suspense>
       )}
@@ -3059,6 +3061,7 @@ export const EnergyMapCalculator = () => {
               onOpenHistory={openBodyFatHistory}
               onSwitchToWeight={trackerCrossfade.switchToWeight}
               fadeIn={trackerCrossfade.fadeIn.bodyFat}
+              onEntered={trackerCrossfade.handleBodyFatEntered}
             />
           </Suspense>
         )}
