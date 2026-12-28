@@ -3,6 +3,7 @@ import {
   alignScrollContainerToValue,
   createPickerScrollHandler,
 } from '../../../utils/visuals/scroll.ts';
+import { WheelRow } from './WheelRow.tsx';
 import type { RefObject, UIEvent } from 'react';
 import type { WheelConfig } from '../../../utils/units/wheelConfigs.ts';
 import type { ScrollTimer } from '../../../utils/visuals/scroll.ts';
@@ -72,26 +73,17 @@ const WheelColumn = ({
         onScroll={onScroll}
       >
         <div className="h-16" />
-        {values.map((value) => {
-          const disabled = isDisabled?.(value) ?? false;
-          return (
-            <div
-              key={value}
-              data-value={value}
-              role="option"
-              aria-selected={selected === value}
-              aria-disabled={disabled || undefined}
-              onClick={() => {
-                if (!disabled) onPick(value);
-              }}
-              className={`h-16 flex items-center justify-center text-2xl font-bold snap-center cursor-pointer transition-all ${
-                selected === value ? 'text-foreground scale-110' : 'text-muted'
-              } ${disabled ? 'opacity-40 pointer-events-none' : ''}`}
-            >
-              {format(value)}
-            </div>
-          );
-        })}
+        {values.map((value) => (
+          <WheelRow
+            key={value}
+            value={value}
+            label={format(value)}
+            isSelected={selected === value}
+            isDisabled={isDisabled?.(value) ?? false}
+            isOption
+            onPick={onPick}
+          />
+        ))}
         <div className="h-16" />
       </div>
     </div>
@@ -172,6 +164,16 @@ export const DualWheel = ({ value, config, onChange }: DualWheelProps) => {
       const bounded = clamp(raw, config.min, config.max);
       const parts = bounded === raw ? requested : config.split(bounded);
 
+      // Most scroll frames stay on the same row.
+      const current = selectionRef.current;
+      if (
+        bounded === raw &&
+        parts.major === current.major &&
+        parts.minor === current.minor
+      ) {
+        return parts;
+      }
+
       selectionRef.current = parts;
       setSelection(parts);
       if (parts.minor !== requested.minor) {
@@ -190,6 +192,15 @@ export const DualWheel = ({ value, config, onChange }: DualWheelProps) => {
       alignScrollContainerToValue(minorRef.current, parts.minor, 'smooth');
     },
     [commit]
+  );
+
+  const pickMajor = useCallback(
+    (major: number) => pick({ major, minor: selectionRef.current.minor }),
+    [pick]
+  );
+  const pickMinor = useCallback(
+    (minor: number) => pick({ major: selectionRef.current.major, minor }),
+    [pick]
   );
 
   const handleMajorScroll = (event: UIEvent<HTMLDivElement>) =>
@@ -218,7 +229,7 @@ export const DualWheel = ({ value, config, onChange }: DualWheelProps) => {
         values={config.majorValues}
         selected={selection.major}
         format={formatMajor}
-        onPick={(major) => pick({ major, minor: selectionRef.current.minor })}
+        onPick={pickMajor}
         label={config.majorLabel}
         className="flex-1"
         insetClass="inset-x-4"
@@ -229,7 +240,7 @@ export const DualWheel = ({ value, config, onChange }: DualWheelProps) => {
         values={config.minorValues}
         selected={selection.minor}
         format={formatMinor}
-        onPick={(minor) => pick({ major: selectionRef.current.major, minor })}
+        onPick={pickMinor}
         isDisabled={isMinorDisabled}
         label={config.minorLabel}
         className={config.minorWide ? 'flex-1' : 'w-20 shrink-0'}

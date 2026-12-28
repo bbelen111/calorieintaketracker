@@ -73,6 +73,7 @@ export const DailyActivityCustomModal = ({
     hasAlignedRef.current = true;
 
     return alignNextFrame(() => {
+      setSelectedValue(initial);
       alignScrollContainerToValue(scrollRef.current, initial, behavior);
     });
   }, [alignNextFrame, isOpen, value]);
