@@ -1,7 +1,7 @@
 {
   "name": "energy-map-calculator",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Local-first calorie and energy-balance tracker for iOS and Android that rebuilds your true Total Daily Energy Expenditure every day.",
   "license": "UNLICENSED",
   "repository": {
