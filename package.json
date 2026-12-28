@@ -27,6 +27,7 @@
     "format": "prettier --write src/**/*.{ts,tsx,json,css,md}",
     "licenses:generate": "node scripts/licenses/generate-notices.ts",
     "version:bump": "node scripts/release/bump-version.ts",
+    "release:notes": "node scripts/release/generate-release-notes.ts",
     "db:food:audit": "node scripts/food-db/index.ts",
     "db:food:clean:dry": "node scripts/food-db/index.ts --clean --dry-run",
     "db:food:clean": "node scripts/food-db/index.ts --clean --replace",
