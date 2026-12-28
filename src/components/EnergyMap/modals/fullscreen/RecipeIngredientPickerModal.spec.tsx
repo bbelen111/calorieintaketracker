@@ -475,7 +475,7 @@ describe('RecipeIngredientPickerModal - online', () => {
     await user.type(screen.getByLabelText('Search ingredients'), text);
   };
 
-  it('slides the toggle pill to Online and recolours it', async () => {
+  it('slides the toggle pill to Online and keeps the uniform accent colour', async () => {
     const user = userEvent.setup();
     renderPicker();
     await screen.findByText('Apple');
@@ -488,7 +488,7 @@ describe('RecipeIngredientPickerModal - online', () => {
 
     expect(screen.getByTestId('segmented-toggle-pill')).toBe(pill);
     expect(pill.style.transform).toBe('translateX(100%)');
-    expect(pill.className).toContain('bg-accent-emerald');
+    expect(pill.className).toContain('bg-accent-blue');
     expect(
       screen.getByPlaceholderText('Search the online food database...')
     ).toBeInTheDocument();

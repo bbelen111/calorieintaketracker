@@ -348,7 +348,7 @@ export const RecipeIngredientPickerModal = ({
       id: 'online',
       label: 'Online',
       icon: isOnline ? Globe : WifiOff,
-      pillClassName: 'bg-accent-emerald',
+      pillClassName: 'bg-accent-blue',
       disabled: !isOnline,
     },
   ];

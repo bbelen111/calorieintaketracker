@@ -784,13 +784,6 @@ export const FoodSearchModal = ({
   // Network status
   const { isOnline } = useNetworkStatus();
 
-  // Action-button row: the scroller element (state, not a ref, because the modal
-  // body mounts after the component does) so the edge-fade effect below can attach
-  // once it exists.
-  const [actionScrollEl, setActionScrollEl] = useState<HTMLDivElement | null>(
-    null
-  );
-
   // AI chat state
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatInput, setChatInput] = useState('');
@@ -2146,37 +2139,6 @@ export const FoodSearchModal = ({
     };
   }, []);
 
-  // Edge fade for the scrollable action-button row (`.fade-scroll-x` in
-  // index.css). Strength per side is derived from the scroll position and written
-  // straight onto the element - no state, so scrolling never re-renders this
-  // 3,800-line modal. A ramp only shows on a side that actually has more content,
-  // and eases in over the first/last 16px of travel.
-  const updateActionFade = useCallback(() => {
-    if (!actionScrollEl) return;
-    const maxScroll = actionScrollEl.scrollWidth - actionScrollEl.clientWidth;
-    const left = Math.min(1, Math.max(0, actionScrollEl.scrollLeft / 16));
-    const right = Math.min(
-      1,
-      Math.max(0, (maxScroll - actionScrollEl.scrollLeft) / 16)
-    );
-    actionScrollEl.style.setProperty('--fade-left', left.toFixed(2));
-    actionScrollEl.style.setProperty('--fade-right', right.toFixed(2));
-  }, [actionScrollEl]);
-
-  useEffect(() => {
-    if (!actionScrollEl) return undefined;
-    updateActionFade();
-    // The row's width changes without a scroll event (the Search pill expands to
-    // reveal "Add"), so watch the box sizes too.
-    if (typeof ResizeObserver === 'undefined') return undefined;
-    const observer = new ResizeObserver(updateActionFade);
-    observer.observe(actionScrollEl);
-    if (actionScrollEl.firstElementChild) {
-      observer.observe(actionScrollEl.firstElementChild);
-    }
-    return () => observer.disconnect();
-  }, [actionScrollEl, updateActionFade]);
-
   const localCategoryOptions = useMemo(
     () =>
       buildLocalCategoryOptions(
@@ -2439,8 +2401,7 @@ export const FoodSearchModal = ({
   const getSortLabel = () =>
     formatSortLabel(sortBy, sortOrder, units.energy.noun);
 
-  const isSearchAddExpanded =
-    viewMode === 'search' || viewMode === 'favourites';
+  const isSearchViewActive = viewMode === 'search' || viewMode === 'favourites';
   const toggleSegmentIndex =
     viewMode === 'favourites' ? 2 : searchMode === 'online' ? 1 : 0;
 
@@ -3702,120 +3663,95 @@ export const FoodSearchModal = ({
       </div>
 
       <div className="flex-1 fullscreen-body bg-surface border-t border-border overflow-y-auto flex flex-col">
-        {/* Action Buttons - Always on top */}
+        {/* Action Deck - Always on top */}
         <div
-          className="px-4 pt-4 pb-3 border-b border-border"
+          className="shrink-0 px-3 py-2 border-b border-border"
           onClickCapture={() => setIsCameraOpen(false)}
         >
-          <div className="relative overflow-hidden">
-            <div
-              ref={setActionScrollEl}
-              onScroll={updateActionFade}
-              className="fade-scroll-x relative overflow-x-auto touch-action-pan-x scrollbar-hide"
+          <div className="grid grid-cols-5 gap-1.5">
+            <button
+              type="button"
+              onClick={() => setViewMode('search')}
+              aria-label="Search"
+              aria-pressed={isSearchViewActive}
+              className={`flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl font-semibold transition-all focus-ring border ${
+                isSearchViewActive
+                  ? 'bg-primary text-primary-foreground border-transparent md:hover:brightness-110 press-feedback'
+                  : 'bg-surface-highlight/55 text-muted border-border/60 md:hover:bg-surface-highlight md:hover:text-foreground pressable-card'
+              }`}
             >
-              <div className="flex gap-2 w-max mx-2 py-2">
-                {/* Search + Add Food as single pill when search is active */}
-                <motion.div
-                  className="relative flex items-center bg-primary rounded-full shadow-md overflow-hidden"
-                  initial={false}
-                  layout
-                  transition={{ type: 'spring', stiffness: 350, damping: 30 }}
-                >
-                  <motion.button
-                    onClick={() => setViewMode('search')}
-                    aria-label="Search"
-                    whileTap={{ scale: 0.98 }}
-                    whileHover={{ y: -1 }}
-                    className={`relative flex items-center gap-2 px-3 py-2 text-sm font-semibold transition-all whitespace-nowrap border rounded-full ${
-                      isSearchAddExpanded
-                        ? 'text-primary-foreground border-[rgb(var(--action-border)/0.7)] bg-primary'
-                        : 'text-primary-foreground/80 border-transparent md:hover:text-primary-foreground'
-                    }`}
-                  >
-                    <Search size={16} />
-                    <span>Search</span>
-                  </motion.button>
+              <Search size={18} className="shrink-0" aria-hidden="true" />
+              <span className="text-[11px] leading-none truncate max-w-full">
+                Search
+              </span>
+            </button>
 
-                  {/* Add Food button - animate width + slide in to push layout */}
-                  <motion.div
-                    className="overflow-hidden"
-                    initial={false}
-                    animate={
-                      isSearchAddExpanded
-                        ? {
-                            maxWidth: 160,
-                            opacity: 1,
-                            pointerEvents: 'auto',
-                          }
-                        : {
-                            maxWidth: 0,
-                            opacity: 0,
-                            marginLeft: 0,
-                            pointerEvents: 'none',
-                          }
-                    }
-                    transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-                    style={{ display: 'inline-flex' }}
-                  >
-                    <motion.button
-                      onClick={handleOpenAddCustomFood}
-                      aria-label="Add Food"
-                      whileHover={{ y: -2 }}
-                      whileTap={{ scale: 0.99 }}
-                      className="flex items-center gap-2 px-3 py-2 text-primary-foreground/80 md:hover:text-primary-foreground text-sm font-semibold transition-colors whitespace-nowrap press-feedback focus-ring"
-                    >
-                      <Plus size={16} />
-                      <span className="whitespace-nowrap">Add</span>
-                    </motion.button>
-                  </motion.div>
-                </motion.div>
+            <button
+              type="button"
+              onClick={() => setViewMode('recents')}
+              aria-label="Recents"
+              aria-pressed={viewMode === 'recents'}
+              className={`flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl font-semibold transition-all focus-ring border ${
+                viewMode === 'recents'
+                  ? 'bg-primary text-primary-foreground border-transparent md:hover:brightness-110 press-feedback'
+                  : 'bg-surface-highlight/55 text-muted border-border/60 md:hover:bg-surface-highlight md:hover:text-foreground pressable-card'
+              }`}
+            >
+              <History size={18} className="shrink-0" aria-hidden="true" />
+              <span className="text-[11px] leading-none truncate max-w-full">
+                Recents
+              </span>
+            </button>
 
-                <button
-                  onClick={() => setViewMode('recents')}
-                  aria-label="Recents"
-                  className={`shrink-0 flex items-center gap-2 px-3 py-2 bg-primary md:hover:brightness-110 text-primary-foreground rounded-full text-sm font-semibold transition-all shadow-md whitespace-nowrap press-feedback focus-ring border ${
-                    viewMode === 'recents'
-                      ? 'border-[rgb(var(--action-border)/0.7)]'
-                      : 'border-transparent'
-                  }`}
-                >
-                  <History size={16} />
-                  <span>Recents</span>
-                </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('chat')}
+              aria-label="AI Chat"
+              aria-pressed={viewMode === 'chat'}
+              className={`flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl font-semibold transition-all focus-ring border ${
+                viewMode === 'chat'
+                  ? 'bg-primary text-primary-foreground border-transparent md:hover:brightness-110 press-feedback'
+                  : 'bg-surface-highlight/55 text-muted border-border/60 md:hover:bg-surface-highlight md:hover:text-foreground pressable-card'
+              }`}
+            >
+              <Sparkles size={18} className="shrink-0" aria-hidden="true" />
+              <span className="text-[11px] leading-none truncate max-w-full">
+                AI Chat
+              </span>
+            </button>
 
-                <button
-                  onClick={() => setViewMode('chat')}
-                  aria-label="AI Chat"
-                  className={`shrink-0 flex items-center gap-2 px-3 py-2 bg-primary md:hover:brightness-110 text-primary-foreground rounded-full text-sm font-semibold transition-all shadow-md whitespace-nowrap press-feedback focus-ring border ${
-                    viewMode === 'chat'
-                      ? 'border-[rgb(var(--action-border)/0.7)]'
-                      : 'border-transparent'
-                  }`}
-                >
-                  <Sparkles size={16} />
-                  <span>AI Chat</span>
-                </button>
+            <button
+              type="button"
+              onClick={onOpenManualEntry}
+              aria-label="Manual Entry"
+              className="flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl bg-surface-highlight/55 text-foreground border border-border/60 md:hover:bg-surface-highlight font-semibold transition-all pressable-card focus-ring"
+            >
+              <Edit3
+                size={18}
+                className="text-accent-blue shrink-0"
+                aria-hidden="true"
+              />
+              <span className="text-[11px] leading-none truncate max-w-full">
+                Manual
+              </span>
+            </button>
 
-                <button
-                  onClick={onOpenManualEntry}
-                  aria-label="Manual Entry"
-                  className="shrink-0 flex items-center gap-2 px-3 py-2 bg-primary md:hover:brightness-110 text-primary-foreground rounded-full text-sm font-semibold transition-all shadow-md whitespace-nowrap press-feedback focus-ring border border-transparent"
-                >
-                  <Edit3 size={16} />
-                  <span>Manual Entry</span>
-                </button>
-
-                <button
-                  onClick={handleBarcodeScanClick}
-                  aria-label="Barcode Scan"
-                  disabled={isBarcodeScanning || isBarcodeLookupPending}
-                  className="shrink-0 flex items-center gap-2 px-3 py-2 bg-primary md:hover:brightness-110 text-primary-foreground rounded-full text-sm font-semibold transition-all shadow-md whitespace-nowrap press-feedback focus-ring border border-transparent disabled:opacity-60 disabled:cursor-not-allowed"
-                >
-                  <ScanBarcode size={16} />
-                  <span>Barcode Scan</span>
-                </button>
-              </div>
-            </div>
+            <button
+              type="button"
+              onClick={handleBarcodeScanClick}
+              aria-label="Barcode Scan"
+              disabled={isBarcodeScanning || isBarcodeLookupPending}
+              className="flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl bg-surface-highlight/55 text-foreground border border-border/60 md:hover:bg-surface-highlight font-semibold transition-all pressable-card focus-ring disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              <ScanBarcode
+                size={18}
+                className="text-accent-blue shrink-0"
+                aria-hidden="true"
+              />
+              <span className="text-[11px] leading-none truncate max-w-full">
+                Scan
+              </span>
+            </button>
           </div>
         </div>
 
@@ -3990,8 +3926,8 @@ export const FoodSearchModal = ({
             >
               {/* Search Input - for search mode */}
               {viewMode === 'search' && (
-                <div className="px-4 mt-3">
-                  <div className="relative flex items-center">
+                <div className="px-4 mt-3 flex items-stretch gap-2">
+                  <div className="relative flex-1 min-w-0 flex items-center">
                     <Search
                       className="absolute left-3 text-muted shrink-0 pointer-events-none"
                       size={20}
@@ -4019,13 +3955,26 @@ export const FoodSearchModal = ({
                       </button>
                     )}
                   </div>
+                  <button
+                    type="button"
+                    onClick={handleOpenAddCustomFood}
+                    aria-label="Add Food"
+                    className="shrink-0 flex items-center justify-center gap-1.5 px-3 bg-surface-highlight border border-border rounded-lg text-sm font-semibold text-foreground md:hover:bg-surface-highlight/80 pressable-card focus-ring whitespace-nowrap"
+                  >
+                    <Plus
+                      size={16}
+                      className="text-accent-blue shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>New</span>
+                  </button>
                 </div>
               )}
 
               {/* Search Input - for favourites mode */}
               {viewMode === 'favourites' && (
-                <div className="px-4 mt-3">
-                  <div className="relative flex items-center">
+                <div className="px-4 mt-3 flex items-stretch gap-2">
+                  <div className="relative flex-1 min-w-0 flex items-center">
                     <Search
                       className="absolute left-3 text-muted shrink-0 pointer-events-none"
                       size={20}
@@ -4047,6 +3996,19 @@ export const FoodSearchModal = ({
                       </button>
                     )}
                   </div>
+                  <button
+                    type="button"
+                    onClick={handleOpenAddCustomFood}
+                    aria-label="Add Food"
+                    className="shrink-0 flex items-center justify-center gap-1.5 px-3 bg-surface-highlight border border-border rounded-lg text-sm font-semibold text-foreground md:hover:bg-surface-highlight/80 pressable-card focus-ring whitespace-nowrap"
+                  >
+                    <Plus
+                      size={16}
+                      className="text-accent-blue shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>New</span>
+                  </button>
                 </div>
               )}
 
@@ -4054,18 +4016,12 @@ export const FoodSearchModal = ({
               <div className="px-4 mt-3">
                 <div className="relative flex items-center p-1 bg-surface-highlight rounded-lg">
                   <div
-                    className={`absolute inset-y-1 left-1 rounded-md shadow-md ${
-                      viewMode === 'favourites'
-                        ? 'bg-accent-indigo'
-                        : searchMode === 'local'
-                          ? 'bg-accent-blue'
-                          : 'bg-accent-emerald'
-                    }`}
+                    className="absolute inset-y-1 left-1 rounded-md shadow-md bg-accent-blue"
                     style={{
                       width: 'calc((100% - var(--spacing) * 2) / 3)',
                       transform: `translateX(${toggleSegmentIndex * 100}%)`,
                       transition:
-                        'transform 0.2s cubic-bezier(0.32, 0.72, 0, 1), background-color 0.2s ease-out',
+                        'transform 0.2s cubic-bezier(0.32, 0.72, 0, 1)',
                     }}
                   />
                   <button
