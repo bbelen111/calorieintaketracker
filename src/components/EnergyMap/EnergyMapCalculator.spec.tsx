@@ -1,6 +1,7 @@
 import {
   act,
   configure,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -46,6 +47,10 @@ import type { PluginCallback } from '../../tests/mocks/capacitor.ts';
 // this file is about the warm-up, so it is stubbed out.
 vi.mock('../../hooks/useFoodCatalogWarmUp.ts', () => ({
   useFoodCatalogWarmUp: () => {},
+}));
+// Likewise the idle loading of the lazy modals (hooks/useModalWarmUp.ts).
+vi.mock('../../hooks/useModalWarmUp.ts', () => ({
+  useModalWarmUp: () => {},
 }));
 
 // Food Search and the recipe ingredient page query the food catalog / online
@@ -959,25 +964,31 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
           .closest<HTMLElement>('.modal-overlay-wrapper')!.style.zIndex
       );
 
-    // A switch unmounts the outgoing tracker on a short timer
-    // (TRACKER_CROSSFADE_MS in the orchestrator). The "both mounted" queries
-    // below can outlast it on a busy machine, so that timer is held until the
-    // test releases it.
-    const CROSSFADE_MS = 220;
+    // A switch unmounts the outgoing tracker when the incoming one's entrance
+    // animation ends. jsdom plays no animations, so the test ends it. The
+    // backstop timers (ModalShell's 1000ms, the switch's 1500ms) never run, or
+    // they could beat the "both mounted" queries below on a busy machine.
+    const BACKSTOPS_MS = [1000, 1500];
     const realSetTimeout = globalThis.setTimeout.bind(globalThis);
-    const heldUnmounts: (() => void)[] = [];
     vi.spyOn(globalThis, 'setTimeout').mockImplementation(
-      (callback, delay, ...args) => {
-        if (delay !== CROSSFADE_MS) {
-          return realSetTimeout(callback, delay, ...args);
-        }
-        heldUnmounts.push(callback as () => void);
-        return -1; // never a real timer's id
-      }
+      (callback, delay, ...args) =>
+        BACKSTOPS_MS.includes(delay ?? 0)
+          ? (-1 as unknown as ReturnType<typeof setTimeout>) // never a real id
+          : realSetTimeout(callback, delay, ...args)
     );
-    const finishCrossfade = () => {
-      expect(heldUnmounts, 'held crossfade timers').toHaveLength(1);
-      act(() => heldUnmounts.pop()!());
+    const finishCrossfade = async (incoming: string) => {
+      const sheet = getSheet(incoming)!;
+      await waitFor(() =>
+        expect(sheet).toHaveAttribute('data-modal-phase', 'entering')
+      );
+      // React 18 listens for the prefixed event where `AnimationEvent` is absent.
+      fireEvent(
+        sheet,
+        new Event(
+          'AnimationEvent' in window ? 'animationend' : 'webkitAnimationEnd',
+          { bubbles: true }
+        )
+      );
     };
 
     // Plain launch uses the default slide-up (no fade class).
@@ -1002,7 +1013,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       getZIndex('Weight Tracker')
     );
 
-    finishCrossfade();
+    await finishCrossfade('Body Fat Tracker');
     expect(
       screen.queryByRole('heading', { name: 'Weight Tracker' })
     ).toBeNull();
@@ -1023,7 +1034,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       getZIndex('Body Fat Tracker')
     );
 
-    finishCrossfade();
+    await finishCrossfade('Weight Tracker');
     expect(
       screen.queryByRole('heading', { name: 'Body Fat Tracker' })
     ).toBeNull();
@@ -1041,7 +1052,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       getZIndex('Weight Tracker')
     );
 
-    finishCrossfade();
+    await finishCrossfade('Body Fat Tracker');
     expect(
       screen.queryByRole('heading', { name: 'Weight Tracker' })
     ).toBeNull();

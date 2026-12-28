@@ -30,6 +30,11 @@ const renderShell = (props = {}) =>
 
 const overlayNode = () => screen.getByRole('dialog');
 const contentNode = () => overlayNode().firstElementChild;
+const backdropOpacity = () =>
+  Number(
+    overlayNode().querySelector<HTMLElement>('[data-modal-backdrop]')!.style
+      .opacity
+  );
 
 describe('ModalShell keyboard sizing', () => {
   beforeEach(() => {
@@ -289,23 +294,17 @@ describe('ModalShell entrance lifecycle', () => {
     renderShell();
 
     expect(contentNode()).toHaveAttribute('data-modal-phase', 'prepare');
-    expect(overlayNode().style.backgroundColor).toBe(
-      'rgb(var(--overlay-base) / 0)'
-    );
+    expect(backdropOpacity()).toBe(0);
 
     // Frame 1 schedules frame 2, keeping the sheet in prepare.
     flushNextFrame();
     expect(contentNode()).toHaveAttribute('data-modal-phase', 'prepare');
-    expect(overlayNode().style.backgroundColor).toBe(
-      'rgb(var(--overlay-base) / 0)'
-    );
+    expect(backdropOpacity()).toBe(0);
 
     // Frame 2 begins entrance + backdrop fade.
     flushNextFrame();
     expect(contentNode()).toHaveAttribute('data-modal-phase', 'entering');
-    expect(overlayNode().style.backgroundColor).not.toBe(
-      'rgb(var(--overlay-base) / 0)'
-    );
+    expect(backdropOpacity()).toBeGreaterThan(0);
   });
 
   it('settles to entered on content animationend and ignores child animationend', () => {
@@ -326,7 +325,7 @@ describe('ModalShell entrance lifecycle', () => {
     expect(contentNode()).toHaveAttribute('data-modal-phase', 'entered');
   });
 
-  it('settles to entered via the 320ms fallback timer if animationend does not fire', () => {
+  it('keeps a late entrance animating until the 1000ms backstop', () => {
     vi.useFakeTimers();
     renderShell();
 
@@ -335,7 +334,7 @@ describe('ModalShell entrance lifecycle', () => {
     expect(contentNode()).toHaveAttribute('data-modal-phase', 'entering');
 
     act(() => {
-      vi.advanceTimersByTime(319);
+      vi.advanceTimersByTime(999);
     });
     expect(contentNode()).toHaveAttribute('data-modal-phase', 'entering');
 
@@ -343,6 +342,34 @@ describe('ModalShell entrance lifecycle', () => {
       vi.advanceTimersByTime(1);
     });
     expect(contentNode()).toHaveAttribute('data-modal-phase', 'entered');
+  });
+
+  it('reports onEntered once, when the entrance has finished', () => {
+    const onEntered = vi.fn();
+    const { rerender } = renderShell({ onEntered });
+
+    flushNextFrame();
+    flushNextFrame();
+    expect(onEntered).not.toHaveBeenCalled();
+
+    dispatchAnimationEnd(contentNode()!);
+    expect(onEntered).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <ModalShell isOpen isClosing onEntered={onEntered}>
+        <p>modal body</p>
+      </ModalShell>
+    );
+    expect(onEntered).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports onEntered with motion off, where nothing animates', () => {
+    setMotionMode('off');
+    const onEntered = vi.fn();
+    renderShell({ onEntered });
+
+    expect(contentNode()).toHaveAttribute('data-modal-phase', 'entered');
+    expect(onEntered).toHaveBeenCalledTimes(1);
   });
 
   it('resets to prepare with transparent backdrop when closed and re-opened', () => {
@@ -366,9 +393,7 @@ describe('ModalShell entrance lifecycle', () => {
     );
 
     expect(contentNode()).toHaveAttribute('data-modal-phase', 'prepare');
-    expect(overlayNode().style.backgroundColor).toBe(
-      'rgb(var(--overlay-base) / 0)'
-    );
+    expect(backdropOpacity()).toBe(0);
 
     flushNextFrame();
     expect(contentNode()).toHaveAttribute('data-modal-phase', 'prepare');

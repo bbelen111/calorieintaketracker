@@ -170,7 +170,8 @@ const formatBandEdge = (value: number) =>
   value.toFixed(2).replace(/(\.\d)0$/, '$1');
 
 /**
- * Return a human-readable goal rate string, e.g. "+0.25-0.45 kg/wk".
+ * Return a human-readable goal rate string, e.g. "Gain 0.25–0.45 kg/wk",
+ * "Lose 0.25–0.45 kg/wk", or "Hold steady".
  *
  * @param metricType 'weight' | 'bodyFat'
  * @param units unit formatter (weight only)
@@ -185,15 +186,15 @@ export const getGoalWeeklyTarget = (
   const unit = isBodyFat ? '%/wk' : `${bodyWeight.linearUnit}/wk`;
   const band = getGoalRateBand(selectedGoal, metricType);
   if (!band || band.direction === 'flat') {
-    return `0.0 ${unit}`;
+    return 'Hold steady';
   }
-  const sign = band.direction === 'down' ? '-' : '+';
+  const verb = band.direction === 'down' ? 'Lose' : 'Gain';
   const edges = [band.min, band.max];
   const range =
     isBodyFat || bodyWeight.linearUnit === 'kg'
-      ? edges.map(formatBandEdge).join('-')
-      : edges.map((kg) => (bodyWeight.toNumber(kg) ?? 0).toFixed(1)).join('-');
-  return `${sign}${range} ${unit}`;
+      ? edges.map(formatBandEdge).join('–')
+      : edges.map((kg) => (bodyWeight.toNumber(kg) ?? 0).toFixed(1)).join('–');
+  return `${verb} ${range} ${unit}`;
 };
 
 /**

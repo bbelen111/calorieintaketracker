@@ -36,6 +36,7 @@ export const usePhaseCreationController = ({
   latestBodyFat,
   onCreatePhase,
 }: PhaseCreationOptions) => {
+  const { requestClose: hideModal } = modal;
   const idleDraft = useMemo(() => createDefaultPhaseDraft(), []);
   const [state, setState] = useState(() => ({ draft: idleDraft, error: '' }));
 
@@ -206,13 +207,13 @@ export const usePhaseCreationController = ({
     });
 
     setState((prev) => (prev.error ? { ...prev, error: '' } : prev));
-    modal.requestClose();
+    hideModal();
   }, [
     bodyFatTrackingEnabled,
     draft,
     latestBodyFat,
     latestWeight,
-    modal,
+    hideModal,
     onCreatePhase,
     units,
     userWeight,

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Save } from 'lucide-react';
 import { ModalShell } from '../../common/ModalShell.tsx';
+import { WheelRow } from '../../common/WheelRow.tsx';
 import { TrackerEntryModal } from '../../common/TrackerEntryModal.tsx';
 import {
   alignScrollContainerToValue,
@@ -212,6 +213,14 @@ export const BodyFatPicker = ({ value, onChange }: BodyFatPickerProps) => {
       const nextDecimal =
         clampedWhole === MAX_BODY_FAT ? 0 : selectionRef.current.decimal;
 
+      // Most scroll frames stay on the same row.
+      if (
+        clampedWhole === selectionRef.current.whole &&
+        nextDecimal === selectionRef.current.decimal
+      ) {
+        return;
+      }
+
       selectionRef.current = {
         whole: clampedWhole,
         decimal: nextDecimal,
@@ -238,6 +247,10 @@ export const BodyFatPicker = ({ value, onChange }: BodyFatPickerProps) => {
           ? 0
           : clampDecimal(nextDecimal);
 
+      if (clampedDecimal === selectionRef.current.decimal) {
+        return;
+      }
+
       selectionRef.current = {
         whole: selectionRef.current.whole,
         decimal: clampedDecimal,
@@ -248,6 +261,21 @@ export const BodyFatPicker = ({ value, onChange }: BodyFatPickerProps) => {
       onChange?.(buildBodyFatValue(selectionRef.current.whole, clampedDecimal));
     },
     [markUserDriven, onChange]
+  );
+
+  const pickWhole = useCallback(
+    (whole: number) => {
+      alignNow();
+      applySelection(whole, selectionRef.current.decimal, 'smooth', true);
+    },
+    [alignNow, applySelection]
+  );
+  const pickDecimal = useCallback(
+    (decimal: number) => {
+      alignNow();
+      applySelection(selectionRef.current.whole, decimal, 'smooth', true);
+    },
+    [alignNow, applySelection]
   );
 
   useEffect(() => {
@@ -290,26 +318,13 @@ export const BodyFatPicker = ({ value, onChange }: BodyFatPickerProps) => {
           >
             <div className="h-16" />
             {BODY_FAT_VALUES.map((bodyFatValue) => (
-              <div
+              <WheelRow
                 key={bodyFatValue}
-                data-value={bodyFatValue}
-                onClick={() => {
-                  alignNow();
-                  applySelection(
-                    bodyFatValue,
-                    selectionRef.current.decimal,
-                    'smooth',
-                    true
-                  );
-                }}
-                className={`h-16 flex items-center justify-center text-2xl font-bold snap-center cursor-pointer transition-all ${
-                  selectedWhole === bodyFatValue
-                    ? 'text-foreground scale-110'
-                    : 'text-muted'
-                }`}
-              >
-                {bodyFatValue}
-              </div>
+                value={bodyFatValue}
+                label={String(bodyFatValue)}
+                isSelected={selectedWhole === bodyFatValue}
+                onPick={pickWhole}
+              />
             ))}
             <div className="h-16" />
           </div>
@@ -331,33 +346,16 @@ export const BodyFatPicker = ({ value, onChange }: BodyFatPickerProps) => {
             onScroll={handleDecimalScroll}
           >
             <div className="h-16" />
-            {DECIMAL_VALUES.map((decimal) => {
-              const isDisabled =
-                selectedWhole === MAX_BODY_FAT && decimal !== 0;
-              return (
-                <div
-                  key={decimal}
-                  data-value={decimal}
-                  onClick={() => {
-                    if (isDisabled) return;
-                    alignNow();
-                    applySelection(
-                      selectionRef.current.whole,
-                      decimal,
-                      'smooth',
-                      true
-                    );
-                  }}
-                  className={`h-16 flex items-center justify-center text-2xl font-bold snap-center cursor-pointer transition-all ${
-                    selectedDecimal === decimal
-                      ? 'text-foreground scale-110'
-                      : 'text-muted'
-                  } ${isDisabled ? 'opacity-40 pointer-events-none' : ''}`}
-                >
-                  .{decimal}
-                </div>
-              );
-            })}
+            {DECIMAL_VALUES.map((decimal) => (
+              <WheelRow
+                key={decimal}
+                value={decimal}
+                label={`.${decimal}`}
+                isSelected={selectedDecimal === decimal}
+                isDisabled={selectedWhole === MAX_BODY_FAT && decimal !== 0}
+                onPick={pickDecimal}
+              />
+            ))}
             <div className="h-16" />
           </div>
         </div>
@@ -374,6 +372,13 @@ export const BodyFatPickerModal = ({
   onSave,
 }: BodyFatPickerModalProps) => {
   const draftValueRef = useRef(value);
+
+  // The sheet outlives one open, so start each one from the current value.
+  useEffect(() => {
+    if (isOpen) {
+      draftValueRef.current = value;
+    }
+  }, [isOpen, value]);
 
   return (
     <ModalShell

@@ -19,7 +19,10 @@ import {
   describeActiveGoalTarget,
   describeGoal,
 } from '../../../utils/units/goalDescription.ts';
-import { buildDayLedgerCardSummary } from '../../../utils/calculations/dayLedgerPresentation.ts';
+import {
+  buildDayLedgerCardSummary,
+  formatSignedBalance,
+} from '../../../utils/calculations/dayLedgerPresentation.ts';
 import {
   buildGoalPlanCardModel,
   buildGoalTileCalorieSummary,
@@ -337,7 +340,7 @@ const GoalCapReadout = ({
           {subtitleText && (
             <p
               data-testid="goal-plan-subtitle"
-              className="mt-1 text-sm font-medium opacity-85 tabular-nums truncate"
+              className="mt-1 text-xs md:text-sm font-medium leading-snug opacity-85 tabular-nums"
             >
               {subtitleText}
             </p>
@@ -396,11 +399,17 @@ const AdherenceSplitCell = ({
     ledger.judgedDays > 0
       ? `${ledger.onTargetDays}/${ledger.judgedDays}`
       : `${ledger.loggedDays}/${ledger.windowDays}`;
+  const stripCaption =
+    ledger.judgedDays > 0
+      ? ledger.loggedDays === ledger.windowDays
+        ? `${ledger.onTargetDays} on target · ${ledger.loggedDays} logged`
+        : `${ledger.onTargetDays} on target · ${ledger.loggedDays}/${ledger.windowDays} logged`
+      : `${ledger.loggedDays} of ${ledger.windowDays} logged`;
 
   return (
     <div data-testid="goal-plan-adherence">
       <div className="flex items-center justify-between gap-1">
-        <p className="text-[11px] font-semibold text-muted">7d target</p>
+        <p className="text-[11px] font-semibold text-muted">7d calories</p>
         <span className="inline-flex items-center gap-1 shrink-0">
           {ledger.streak >= 2 && (
             <span className="inline-flex items-center gap-0.5 rounded-full border border-accent-orange/40 bg-accent-orange/15 px-1.5 py-0.5 text-[10px] font-semibold text-accent-orange tabular-nums">
@@ -425,17 +434,25 @@ const AdherenceSplitCell = ({
         {hasLoggedDays ? readout : '—'}
       </p>
       {hasLoggedDays ? (
-        <div className="mt-2">
-          <DayBalanceStrip
-            days={ledger.days}
-            variant="flat"
-            colorMode="adherence"
-            heightClass="h-2"
-            testId="goal-plan-strip"
-            ariaLabel={`${ledger.loggedDays} of ${ledger.windowDays} recent days logged`}
-            getDayTitle={formatShortDate}
-          />
-        </div>
+        <>
+          <div className="mt-2">
+            <DayBalanceStrip
+              days={ledger.days}
+              variant="flat"
+              colorMode="adherence"
+              heightClass="h-2"
+              testId="goal-plan-strip"
+              ariaLabel={`${ledger.loggedDays} of ${ledger.windowDays} recent days logged`}
+              getDayTitle={formatShortDate}
+            />
+          </div>
+          <p
+            data-testid="goal-plan-adherence-caption"
+            className="text-[11px] text-muted mt-1 truncate tabular-nums"
+          >
+            {stripCaption}
+          </p>
+        </>
       ) : (
         <p className="text-xs text-muted mt-1 truncate">{emptyText}</p>
       )}
@@ -651,6 +668,14 @@ const GoalProgressCard = ({
           </p>
         </>
       )}
+      {goalTargetRate && (
+        <p
+          data-testid="goal-plan-target-rate"
+          className="text-[11px] text-muted mt-1 truncate tabular-nums"
+        >
+          {goalTargetRate}
+        </p>
+      )}
     </div>
   );
 
@@ -722,7 +747,7 @@ const GoalProgressCard = ({
                 <button
                   type="button"
                   onClick={onOpenDayLedger}
-                  aria-label="7d target. Open daily ledger"
+                  aria-label="7d calories. Open daily ledger"
                   className="w-full text-left rounded-xl -m-1.5 p-1.5 transition-colors pressable-inline focus-ring md:hover:bg-surface-highlight/50"
                 >
                   {rightLedgerCell}
@@ -770,66 +795,75 @@ const GoalProgressCard = ({
           </div>
         )}
 
-        {(goalTargetRate || shouldRenderPhasePrompt || canOpenLedger) && (
-          <div
-            data-testid="goal-plan-footer"
-            className="mt-4 border-t border-border/50 pt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted tabular-nums"
-          >
-            {goalTargetRate && (
-              <p data-testid="goal-plan-target-rate">
-                Target <Value>{goalTargetRate}</Value>
-              </p>
+        <div
+          data-testid="goal-plan-footer"
+          className="mt-4 border-t border-border/50 pt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted tabular-nums"
+        >
+          <p data-testid="goal-plan-footer-stat">
+            {ledger.avgBalance7 !== null ? (
+              <>
+                7d avg{' '}
+                <Value>
+                  {formatSignedBalance(ledger.avgBalance7, units)}{' '}
+                  {units.energy.unit}/d
+                </Value>
+              </>
+            ) : (
+              <>
+                On target{' '}
+                <Value>±{units.energy.format(ledger.tolerance)}</Value>
+              </>
             )}
-            {(shouldRenderPhasePrompt || canOpenLedger) && (
-              <div className="goal-footer-swap ml-auto">
-                {shouldRenderPhasePrompt && (
-                  <div
-                    data-testid="goal-plan-phase-prompt"
-                    data-exiting={isPromptExiting ? 'true' : 'false'}
-                    aria-hidden={isPromptExiting || undefined}
-                    onTransitionEnd={handlePromptTransitionEnd}
-                    className="goal-footer-prompt inline-flex items-center gap-1.5"
-                  >
-                    <button
-                      type="button"
-                      onClick={onStartPhase}
-                      disabled={isPromptExiting}
-                      tabIndex={isPromptExiting ? -1 : undefined}
-                      className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-accent-blue pressable-inline focus-ring"
-                    >
-                      Start a phase
-                      <ChevronRight size={14} aria-hidden="true" />
-                    </button>
-                    {typeof onDismissPhasePrompt === 'function' && (
-                      <button
-                        type="button"
-                        onClick={onDismissPhasePrompt}
-                        disabled={isPromptExiting}
-                        tabIndex={isPromptExiting ? -1 : undefined}
-                        aria-label="Hide phase prompt"
-                        className="-m-1 inline-flex shrink-0 items-center justify-center rounded-md p-1 text-muted/70 transition-colors pressable-inline focus-ring md:hover:text-foreground"
-                      >
-                        <X size={12} aria-hidden="true" />
-                      </button>
-                    )}
-                  </div>
-                )}
-                {!showPhasePrompt && canOpenLedger && (
+          </p>
+          {(shouldRenderPhasePrompt || canOpenLedger) && (
+            <div className="goal-footer-swap ml-auto">
+              {shouldRenderPhasePrompt && (
+                <div
+                  data-testid="goal-plan-phase-prompt"
+                  data-exiting={isPromptExiting ? 'true' : 'false'}
+                  aria-hidden={isPromptExiting || undefined}
+                  onTransitionEnd={handlePromptTransitionEnd}
+                  className="goal-footer-prompt inline-flex items-center gap-1.5"
+                >
                   <button
                     type="button"
-                    onClick={onOpenDayLedger}
-                    className={`inline-flex shrink-0 items-center gap-0.5 font-medium text-muted pressable-inline focus-ring md:hover:text-foreground ${
-                      promptState.justDismissed ? 'goal-footer-enter' : ''
-                    }`}
+                    onClick={onStartPhase}
+                    disabled={isPromptExiting}
+                    tabIndex={isPromptExiting ? -1 : undefined}
+                    className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-accent-blue pressable-inline focus-ring"
                   >
-                    View ledger
+                    Start a phase
                     <ChevronRight size={14} aria-hidden="true" />
                   </button>
-                )}
-              </div>
-            )}
-          </div>
-        )}
+                  {typeof onDismissPhasePrompt === 'function' && (
+                    <button
+                      type="button"
+                      onClick={onDismissPhasePrompt}
+                      disabled={isPromptExiting}
+                      tabIndex={isPromptExiting ? -1 : undefined}
+                      aria-label="Hide phase prompt"
+                      className="-m-1 inline-flex shrink-0 items-center justify-center rounded-md p-1 text-muted/70 transition-colors pressable-inline focus-ring md:hover:text-foreground"
+                    >
+                      <X size={12} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              )}
+              {!showPhasePrompt && canOpenLedger && (
+                <button
+                  type="button"
+                  onClick={onOpenDayLedger}
+                  className={`inline-flex shrink-0 items-center gap-0.5 font-medium text-muted pressable-inline focus-ring md:hover:text-foreground ${
+                    promptState.justDismissed ? 'goal-footer-enter' : ''
+                  }`}
+                >
+                  View ledger
+                  <ChevronRight size={14} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -908,9 +942,13 @@ const PhaseProgressCard = ({
       </>
     );
   } else if (targetRate) {
-    footerRight = (
+    footerRight = hasPlan ? (
       <>
         Target <Value>{targetRate}</Value>
+      </>
+    ) : (
+      <>
+        Goal <Value>{targetRate}</Value>
       </>
     );
   } else if (model.startDate && hasWeights) {

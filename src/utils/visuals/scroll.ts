@@ -56,6 +56,23 @@ export const findClosestScrollItem = (
   return closestItem;
 };
 
+// Where the last instant alignment put each container. The browser reports that
+// jump as a scroll event like any other, but nobody scrolled: handling it told the
+// owner about a "new" value and started a settle animation, both while the picker
+// was still fading in.
+const ownScrollPositions = new WeakMap<Element, number>();
+
+/** True for the one scroll event caused by our own instant alignment. */
+const consumeOwnScroll = (container: Element): boolean => {
+  const position = ownScrollPositions.get(container);
+  ownScrollPositions.delete(container);
+  return position !== undefined && container.scrollTop === position;
+};
+
+/**
+ * Centres `element` in `container`. An `instant` alignment is silent: the caller
+ * already knows the value, so `createPickerScrollHandler` does not report it.
+ */
 export const alignScrollContainerToElement = (
   container: HTMLElement | null | undefined,
   element: HTMLElement | null | undefined,
@@ -65,10 +82,17 @@ export const alignScrollContainerToElement = (
 
   const targetScrollTop =
     element.offsetTop - container.clientHeight / 2 + element.offsetHeight / 2;
-  container.scrollTo({
-    top: targetScrollTop,
-    behavior: resolveScrollBehavior(behavior),
-  });
+  const resolvedBehavior = resolveScrollBehavior(behavior);
+  const previousScrollTop = container.scrollTop;
+  container.scrollTo({ top: targetScrollTop, behavior: resolvedBehavior });
+
+  // No event follows when the container did not move.
+  if (
+    resolvedBehavior === 'instant' &&
+    container.scrollTop !== previousScrollTop
+  ) {
+    ownScrollPositions.set(container, container.scrollTop);
+  }
 };
 
 export const alignScrollContainerToValue = (
@@ -94,6 +118,10 @@ export const createPickerScrollHandler =
   ) =>
   (event: UIEvent<HTMLElement>) => {
     const container = event.currentTarget;
+    if (consumeOwnScroll(container)) {
+      return;
+    }
+
     const value = findClosestScrollItem(container)?.dataset.value;
 
     if (value !== undefined) {

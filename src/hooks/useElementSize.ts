@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+// Last measured size per `cacheKey`, so that a chart which mounts again starts at
+// the size it will have instead of being built twice: once at a fallback size and
+// once measured.
+const lastSizes = new Map<string, { width: number; height: number }>();
+
 /**
  * Tracks a conditionally-mounted element's rounded `clientWidth` and
  * `clientHeight` through a callback ref.
@@ -12,9 +17,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  * synchronously before paint, subscribes to `ResizeObserver` (falling back to
  * `window` resize when unavailable), and increments `mountCount` on each attach
  * so layout effects such as scroll-to-latest re-run on every mount.
+ *
+ * With a `cacheKey`, the size starts at the last one measured under that key.
  */
-export const useElementSize = () => {
-  const [size, setSize] = useState({ width: 0, height: 0 });
+export const useElementSize = (cacheKey?: string) => {
+  const [size, setSize] = useState(
+    () =>
+      (cacheKey ? lastSizes.get(cacheKey) : undefined) ?? {
+        width: 0,
+        height: 0,
+      }
+  );
   const [mountCount, setMountCount] = useState(0);
   const cleanupRef = useRef<(() => void) | null>(null);
 
@@ -68,6 +81,12 @@ export const useElementSize = () => {
     },
     [measure]
   );
+
+  useEffect(() => {
+    if (cacheKey && size.width > 0) {
+      lastSizes.set(cacheKey, size);
+    }
+  }, [cacheKey, size]);
 
   useEffect(() => {
     return () => {

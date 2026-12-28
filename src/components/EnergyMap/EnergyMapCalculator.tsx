@@ -1,6 +1,5 @@
 import {
   Suspense,
-  lazy,
   useCallback,
   useEffect,
   useMemo,
@@ -30,6 +29,8 @@ import { useAnimatedModal } from '../../hooks/useAnimatedModal.ts';
 import { useHardwareBackButton } from '../../hooks/useHardwareBackButton.ts';
 import { useHealthConnect } from '../../hooks/useHealthConnect.ts';
 import { useFoodCatalogWarmUp } from '../../hooks/useFoodCatalogWarmUp.ts';
+import { useModalWarmUp } from '../../hooks/useModalWarmUp.ts';
+import { lazyModal } from '../../utils/lazyModal.ts';
 import { HealthConnectStatus } from '../../constants/health/healthSources.ts';
 import { isHeartRateTrackingEnabled } from '../../constants/health/heartRate.ts';
 import {
@@ -153,123 +154,124 @@ type AnalysisContext = ComponentProps<
 type MetricEntryCopy = Parameters<typeof useDatedMetricEntry>[0]['copy'];
 type ImportArgs = Parameters<EnergyMapActions['importUserData']>;
 
-const WeightTrackerModal = lazy(() =>
-  import('./modals/fullscreen/WeightTrackerModal.tsx').then((module) => ({
-    default: module.WeightTrackerModal,
-  }))
-);
-const BodyFatTrackerModal = lazy(() =>
-  import('./modals/fullscreen/BodyFatTrackerModal.tsx').then((module) => ({
-    default: module.BodyFatTrackerModal,
-  }))
-);
-const StepTrackerModal = lazy(() =>
-  import('./modals/fullscreen/StepTrackerModal.tsx').then((module) => ({
-    default: module.StepTrackerModal,
-  }))
-);
-const CalorieMapModal = lazy(() =>
-  import('./modals/fullscreen/CalorieMapModal.tsx').then((module) => ({
-    default: module.CalorieMapModal,
-  }))
-);
-const CalorieStatsTrackerModal = lazy(() =>
-  import('./modals/fullscreen/CalorieStatsTrackerModal.tsx').then((module) => ({
-    default: module.CalorieStatsTrackerModal,
-  }))
-);
-const SettingsModal = lazy(() =>
-  import('./modals/fullscreen/SettingsModal.tsx').then((module) => ({
-    default: module.SettingsModal,
-  }))
-);
-const NotificationsModal = lazy(() =>
-  import('./modals/fullscreen/NotificationsModal.tsx').then((module) => ({
-    default: module.NotificationsModal,
-  }))
-);
-const FoodSearchModal = lazy(() =>
-  import('./modals/fullscreen/FoodSearchModal.tsx').then((module) => ({
-    default: module.FoodSearchModal,
-  }))
-);
-const CalorieBreakdownModal = lazy(() =>
-  import('./modals/info/CalorieBreakdownModal.tsx').then((module) => ({
-    default: module.CalorieBreakdownModal,
-  }))
-);
-const QuickTrainingModal = lazy(() =>
-  import('./modals/forms/QuickTrainingModal.tsx').then((module) => ({
-    default: module.QuickTrainingModal,
-  }))
-);
-const QuickCardioModal = lazy(() =>
-  import('./modals/forms/QuickCardioModal.tsx').then((module) => ({
-    default: module.QuickCardioModal,
-  }))
-);
-const DayLedgerModal = lazy(() =>
-  import('./modals/info/DayLedgerModal.tsx').then((module) => ({
-    default: module.DayLedgerModal,
-  }))
-);
-const ActivityDayModal = lazy(() =>
-  import('./modals/info/ActivityDayModal.tsx').then((module) => ({
-    default: module.ActivityDayModal,
-  }))
-);
-
-const AdaptiveThermogenesisModal = lazy(() =>
-  import('./modals/fullscreen/AdaptiveThermogenesisModal.tsx').then(
-    (module) => ({
-      default: module.AdaptiveThermogenesisModal,
-    })
+const WeightTrackerModal = lazyModal(() =>
+  import('./modals/fullscreen/WeightTrackerModal.tsx').then(
+    (module) => module.WeightTrackerModal
   )
 );
-const RollingEnergyBalanceModal = lazy(() =>
+const BodyFatTrackerModal = lazyModal(() =>
+  import('./modals/fullscreen/BodyFatTrackerModal.tsx').then(
+    (module) => module.BodyFatTrackerModal
+  )
+);
+const StepTrackerModal = lazyModal(() =>
+  import('./modals/fullscreen/StepTrackerModal.tsx').then(
+    (module) => module.StepTrackerModal
+  )
+);
+const CalorieMapModal = lazyModal(() =>
+  import('./modals/fullscreen/CalorieMapModal.tsx').then(
+    (module) => module.CalorieMapModal
+  )
+);
+const CalorieStatsTrackerModal = lazyModal(() =>
+  import('./modals/fullscreen/CalorieStatsTrackerModal.tsx').then(
+    (module) => module.CalorieStatsTrackerModal
+  )
+);
+const SettingsModal = lazyModal(() =>
+  import('./modals/fullscreen/SettingsModal.tsx').then(
+    (module) => module.SettingsModal
+  )
+);
+const NotificationsModal = lazyModal(() =>
+  import('./modals/fullscreen/NotificationsModal.tsx').then(
+    (module) => module.NotificationsModal
+  )
+);
+const FoodSearchModal = lazyModal(() =>
+  import('./modals/fullscreen/FoodSearchModal.tsx').then(
+    (module) => module.FoodSearchModal
+  )
+);
+const CalorieBreakdownModal = lazyModal(() =>
+  import('./modals/info/CalorieBreakdownModal.tsx').then(
+    (module) => module.CalorieBreakdownModal
+  )
+);
+const QuickTrainingModal = lazyModal(() =>
+  import('./modals/forms/QuickTrainingModal.tsx').then(
+    (module) => module.QuickTrainingModal
+  )
+);
+const QuickCardioModal = lazyModal(() =>
+  import('./modals/forms/QuickCardioModal.tsx').then(
+    (module) => module.QuickCardioModal
+  )
+);
+const DayLedgerModal = lazyModal(() =>
+  import('./modals/info/DayLedgerModal.tsx').then(
+    (module) => module.DayLedgerModal
+  )
+);
+const ActivityDayModal = lazyModal(() =>
+  import('./modals/info/ActivityDayModal.tsx').then(
+    (module) => module.ActivityDayModal
+  )
+);
+
+const AdaptiveThermogenesisModal = lazyModal(() =>
+  import('./modals/fullscreen/AdaptiveThermogenesisModal.tsx').then(
+    (module) => module.AdaptiveThermogenesisModal
+  )
+);
+const RollingEnergyBalanceModal = lazyModal(() =>
   import('./modals/fullscreen/RollingEnergyBalanceModal.tsx').then(
-    (module) => ({
-      default: module.RollingEnergyBalanceModal,
-    })
+    (module) => module.RollingEnergyBalanceModal
   )
 );
 // Heart-rate surfaces: the tracker and the live-sensor view are fullscreen and
 // rarely opened; the pairing sheet pulls in the sensor service.
-const HeartRateTrackerModal = lazy(() =>
-  import('./modals/fullscreen/HeartRateTrackerModal.tsx').then((module) => ({
-    default: module.HeartRateTrackerModal,
-  }))
-);
-const LiveHeartRateSessionModal = lazy(() =>
-  import('./modals/fullscreen/LiveHeartRateSessionModal.tsx').then(
-    (module) => ({
-      default: module.LiveHeartRateSessionModal,
-    })
+const HeartRateTrackerModal = lazyModal(() =>
+  import('./modals/fullscreen/HeartRateTrackerModal.tsx').then(
+    (module) => module.HeartRateTrackerModal
   )
 );
-const HeartRateSensorPairingModal = lazy(() =>
-  import('./modals/lists/HeartRateSensorPairingModal.tsx').then((module) => ({
-    default: module.HeartRateSensorPairingModal,
-  }))
+const LiveHeartRateSessionModal = lazyModal(() =>
+  import('./modals/fullscreen/LiveHeartRateSessionModal.tsx').then(
+    (module) => module.LiveHeartRateSessionModal
+  )
+);
+const HeartRateSensorPairingModal = lazyModal(() =>
+  import('./modals/lists/HeartRateSensorPairingModal.tsx').then(
+    (module) => module.HeartRateSensorPairingModal
+  )
 );
 // Heavy pickers, lazy like the fullscreen modals above: CalendarModal
 // (shared Tracker + Daily Ledger calendar), FoodPortionModal and
 // MacroPickerModal stay out of the boot-critical bundle.
-const CalendarModal = lazy(() =>
-  import('./modals/common/CalendarModal.tsx').then((module) => ({
-    default: module.CalendarModal,
-  }))
+const CalendarModal = lazyModal(() =>
+  import('./modals/common/CalendarModal.tsx').then(
+    (module) => module.CalendarModal
+  )
 );
-const FoodPortionModal = lazy(() =>
-  import('./modals/pickers/FoodPortionModal.tsx').then((module) => ({
-    default: module.FoodPortionModal,
-  }))
+const FoodPortionModal = lazyModal(() =>
+  import('./modals/pickers/FoodPortionModal.tsx').then(
+    (module) => module.FoodPortionModal
+  )
 );
-const MacroPickerModal = lazy(() =>
-  import('./modals/pickers/MacroPickerModal.tsx').then((module) => ({
-    default: module.MacroPickerModal,
-  }))
+const MacroPickerModal = lazyModal(() =>
+  import('./modals/pickers/MacroPickerModal.tsx').then(
+    (module) => module.MacroPickerModal
+  )
 );
+// Loaded first once the app is idle; the other lazy modals follow.
+const FIRST_MODALS_TO_LOAD = [
+  WeightTrackerModal.preload,
+  BodyFatTrackerModal.preload,
+  FoodSearchModal.preload,
+  SettingsModal.preload,
+];
 const MODAL_CLOSE_DELAY = 180; // Match CSS animation duration (150ms) + buffer
 
 const getTodayDateString = () => getTodayDateKey();
@@ -473,6 +475,7 @@ export const EnergyMapCalculator = () => {
   // the first-search initialization cost once the app has settled. See
   // hooks/useFoodCatalogWarmUp.ts.
   useFoodCatalogWarmUp();
+  useModalWarmUp(FIRST_MODALS_TO_LOAD);
 
   // Screen arrangement (Settings -> Navigation). Slot numbers move with the
   // user's order, so look screens up by key.
@@ -487,27 +490,21 @@ export const EnergyMapCalculator = () => {
   const trackerIndex = screenOrder.indexOf(SCREEN_KEYS.TRACKER);
   const activityIndex = screenOrder.indexOf(SCREEN_KEYS.ACTIVITY);
 
-  const viewportRef = useRef<HTMLDivElement>(null);
-  const {
-    currentScreen,
-    visibleScreen,
-    getSlideProps,
-    handlers,
-    goToScreen,
-    isSwiping,
-  } = useSwipeableScreens(screenTabs.length, viewportRef, homeIndex, {
-    loop: loopScreens,
-    screenKeys: screenOrder,
-  });
-
   // Swipe-affordance coach mark: shown until the user swipes or taps a tab
   const hasSeenSwipeHint = userData.hasSeenSwipeHint === true;
-
-  useEffect(() => {
-    if (!hasSeenSwipeHint && isSwiping) {
+  const handleSwipeStart = useCallback(() => {
+    if (!hasSeenSwipeHint) {
       markSwipeHintSeen();
     }
-  }, [hasSeenSwipeHint, isSwiping, markSwipeHintSeen]);
+  }, [hasSeenSwipeHint, markSwipeHintSeen]);
+
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const { currentScreen, visibleScreen, getSlideProps, handlers, goToScreen } =
+    useSwipeableScreens(screenTabs.length, viewportRef, homeIndex, {
+      loop: loopScreens,
+      screenKeys: screenOrder,
+      onSwipeStart: handleSwipeStart,
+    });
 
   const handleTabSelect = useCallback(
     (index: number) => {
@@ -600,6 +597,8 @@ export const EnergyMapCalculator = () => {
     (() => void) | null
   >(null);
   const confirmActionModal = useAnimatedModal();
+  const { requestClose: hideConfirmActionModal, open: showConfirmActionModal } =
+    confirmActionModal;
 
   const handleConfirmAction = useCallback(() => {
     try {
@@ -607,13 +606,13 @@ export const EnergyMapCalculator = () => {
         confirmActionCallback();
       }
     } finally {
-      confirmActionModal.requestClose();
+      hideConfirmActionModal();
     }
-  }, [confirmActionCallback, confirmActionModal]);
+  }, [confirmActionCallback, hideConfirmActionModal]);
 
   const handleCancelConfirmAction = useCallback(() => {
-    confirmActionModal.requestClose();
-  }, [confirmActionModal]);
+    hideConfirmActionModal();
+  }, [hideConfirmActionModal]);
 
   const requestConfirmAction = useCallback(
     ({
@@ -628,12 +627,13 @@ export const EnergyMapCalculator = () => {
       setConfirmActionLabel(label);
       setConfirmActionTone(tone);
       setConfirmActionCallback(() => onConfirm);
-      confirmActionModal.open();
+      showConfirmActionModal();
     },
-    [confirmActionModal]
+    [showConfirmActionModal]
   );
 
   const goalModal = useAnimatedModal();
+  const { requestClose: hideGoalModal } = goalModal;
   const bmrModal = useAnimatedModal();
   const bmiModal = useAnimatedModal();
   const ffmiModal = useAnimatedModal();
@@ -644,6 +644,8 @@ export const EnergyMapCalculator = () => {
   const bodyFatTrackerModal = useAnimatedModal();
   const bodyFatEntryModal = useAnimatedModal();
   const settingsModal = useAnimatedModal();
+  const { requestClose: hideSettingsModal, open: showSettingsModal } =
+    settingsModal;
   const notificationsModal = useAnimatedModal();
   const [settingsPage, setSettingsPage] = useState('home');
   const { open: openSettingsSheet } = settingsModal;
@@ -670,15 +672,32 @@ export const EnergyMapCalculator = () => {
       return true;
     }
 
-    settingsModal.requestClose();
+    hideSettingsModal();
     return true;
-  }, [settingsModal, settingsPage]);
+  }, [hideSettingsModal, settingsPage]);
   const dailyActivityEditorModal = useAnimatedModal();
+  const {
+    open: showDailyActivityEditorModal,
+    requestClose: hideDailyActivityEditorModal,
+  } = dailyActivityEditorModal;
   const dailyActivityCustomModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
+  const {
+    open: showDailyActivityCustomModal,
+    requestClose: hideDailyActivityCustomModal,
+  } = dailyActivityCustomModal;
   const dailyNeatOverrideModal = useAnimatedModal();
+  const {
+    open: showDailyNeatOverrideModal,
+    requestClose: hideDailyNeatOverrideModal,
+  } = dailyNeatOverrideModal;
   const stepRangesModal = useAnimatedModal();
+  const { requestClose: hideStepRangesModal } = stepRangesModal;
   const trainingModal = useAnimatedModal();
   const durationPickerModal = useAnimatedModal();
+  const {
+    open: showDurationPickerModal,
+    requestClose: hideDurationPickerModal,
+  } = durationPickerModal;
   const cardioModal = useAnimatedModal();
   const cardioFavouritesModal = useAnimatedModal();
   const cardioFavouriteEditorModal = useAnimatedModal();
@@ -688,16 +707,29 @@ export const EnergyMapCalculator = () => {
   const tefInfoModal = useAnimatedModal();
   const adaptiveThermogenesisInfoModal = useAnimatedModal();
   const adaptiveThermogenesisModal = useAnimatedModal();
+  const {
+    requestClose: hideAdaptiveThermogenesisModal,
+    open: showAdaptiveThermogenesisModal,
+  } = adaptiveThermogenesisModal;
   const rollingEnergyBalanceInfoModal = useAnimatedModal();
   const rollingEnergyBalanceModal = useAnimatedModal();
+  const {
+    open: showRollingEnergyBalanceModal,
+    requestClose: hideRollingEnergyBalanceModal,
+  } = rollingEnergyBalanceModal;
   const epocInfoModal = useAnimatedModal();
   const customTdeeModifierInfoModal = useAnimatedModal();
   const neatInfoModal = useAnimatedModal();
   const stepsInfoModal = useAnimatedModal();
+  const { open: showStepsInfoModal } = stepsInfoModal;
   const trainingInfoModal = useAnimatedModal();
+  const { open: showTrainingInfoModal } = trainingInfoModal;
   const cardioInfoModal = useAnimatedModal();
+  const { open: showCardioInfoModal } = cardioInfoModal;
   const goalInfoModal = useAnimatedModal();
   const timePickerModal = useAnimatedModal();
+  const { open: showTimePickerModal, requestClose: hideTimePickerModal } =
+    timePickerModal;
   const epocWindowPickerModal = useAnimatedModal();
   const customTdeeModifierPickerModal = useAnimatedModal();
   const phaseCreationModal = useAnimatedModal();
@@ -782,7 +814,9 @@ export const EnergyMapCalculator = () => {
   );
   const calorieStatsTrackerModal = useAnimatedModal();
   const dayLedgerModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
+  const { open: showDayLedgerModal } = dayLedgerModal;
   const activityDayModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
+  const { open: showActivityDayModal } = activityDayModal;
   const [activityDayDate, setActivityDayDate] = useState<DateKey | null>(null);
   const foodEntryModal = useAnimatedModal();
   const foodNutrientPickerModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
@@ -790,21 +824,29 @@ export const EnergyMapCalculator = () => {
   const foodSearchModal = useAnimatedModal();
   const foodPortionModal = useAnimatedModal();
   const stepTrackerModal = useAnimatedModal();
+  const { open: showStepTrackerModal } = stepTrackerModal;
   const calorieMapModal = useAnimatedModal();
+  const { open: showCalorieMapModal } = calorieMapModal;
   const stepGoalPickerModal = useAnimatedModal();
   const stepLengthPickerModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
   const macroPickerModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
   const calorieTargetModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
+  const { open: showCalorieTargetModal, requestClose: hideCalorieTargetModal } =
+    calorieTargetModal;
   // --- Heart rate (see docs/agents/heart-rate.md) ---
   const heartRateTrackerModal = useAnimatedModal();
   const restingHeartRateEntryModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
   const heartRateZonesInfoModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
+  const { open: showHeartRateZonesInfoModal } = heartRateZonesInfoModal;
   const maxHeartRatePickerModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
+  const { open: showMaxHeartRatePickerModal } = maxHeartRatePickerModal;
   const vo2MaxPickerModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
+  const { open: showVo2MaxPickerModal } = vo2MaxPickerModal;
   const heartRateSensorPairingModal = useAnimatedModal(
     false,
     MODAL_CLOSE_DELAY
   );
+  const { open: showHeartRateSensorPairingModal } = heartRateSensorPairingModal;
   const liveHeartRateModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
   // ...existing code...
 
@@ -833,16 +875,16 @@ export const EnergyMapCalculator = () => {
           rangeEnd,
         });
       }
-      rollingEnergyBalanceModal.open();
-      adaptiveThermogenesisModal.requestClose();
+      showRollingEnergyBalanceModal();
+      hideAdaptiveThermogenesisModal();
     },
-    [adaptiveThermogenesisModal, rollingEnergyBalanceModal]
+    [hideAdaptiveThermogenesisModal, showRollingEnergyBalanceModal]
   );
 
   const handleOpenThermogenesisFromRollingBalance = useCallback(() => {
-    adaptiveThermogenesisModal.open();
-    rollingEnergyBalanceModal.requestClose();
-  }, [adaptiveThermogenesisModal, rollingEnergyBalanceModal]);
+    showAdaptiveThermogenesisModal();
+    hideRollingEnergyBalanceModal();
+  }, [showAdaptiveThermogenesisModal, hideRollingEnergyBalanceModal]);
 
   // --- Day Ledger (daily snapshot browser) ---
   // Toggle contract: same date again clears the selection (null).
@@ -858,9 +900,9 @@ export const EnergyMapCalculator = () => {
         return;
       }
       setDayLedgerSelectedDate(normalized);
-      dayLedgerModal.open();
+      showDayLedgerModal();
     },
-    [dayLedgerModal]
+    [showDayLedgerModal]
   );
 
   // Reset picked-day temp state shortly after the ledger calendar finishes closing.
@@ -896,9 +938,9 @@ export const EnergyMapCalculator = () => {
         return;
       }
       setActivityDayDate(normalized);
-      activityDayModal.open();
+      showActivityDayModal();
     },
-    [activityDayModal]
+    [showActivityDayModal]
   );
 
   useEffect(() => {
@@ -1294,31 +1336,29 @@ export const EnergyMapCalculator = () => {
     copy: BODY_FAT_ENTRY_COPY,
   });
 
-  const preloadWeightTracker = useCallback(
-    () => import('./modals/fullscreen/WeightTrackerModal.tsx'),
-    []
-  );
-  const preloadBodyFatTracker = useCallback(
-    () => import('./modals/fullscreen/BodyFatTrackerModal.tsx'),
-    []
-  );
-
   const trackerCrossfade = useTrackerCrossfade({
     weightModal: weightTrackerModal,
     bodyFatModal: bodyFatTrackerModal,
-    preloadWeight: preloadWeightTracker,
-    preloadBodyFat: preloadBodyFatTracker,
+    preloadWeight: WeightTrackerModal.preload,
+    preloadBodyFat: BodyFatTrackerModal.preload,
     onOpenWeight: weightEntry.clearError,
     onOpenBodyFat: bodyFatEntry.clearError,
   });
+
+  // The trackers' openers are handed to memoized screens, so depend on them and
+  // not on `trackerCrossfade`, which changes whenever a tracker opens.
+  const { openWeight: openWeightTracker, openBodyFat: openBodyFatTracker } =
+    trackerCrossfade;
+  const { openAdd: openWeightAdd, openEdit: openWeightEdit } = weightEntry;
+  const { openAdd: openBodyFatAdd, openEdit: openBodyFatEdit } = bodyFatEntry;
 
   const openSessionTimePicker = useCallback(
     (target: string, initialValue: unknown) => {
       setTempTimePickerValue(normalizeTimeOfDay(initialValue, '12:00'));
       setTimePickerTarget(target);
-      timePickerModal.open();
+      showTimePickerModal();
     },
-    [timePickerModal]
+    [showTimePickerModal]
   );
 
   const openDurationPicker = useCallback(
@@ -1331,9 +1371,9 @@ export const EnergyMapCalculator = () => {
       setDurationPickerValue(sanitizedInitial);
       setDurationPickerTitle(title ?? 'Training Duration');
       durationPickerOnSaveRef.current = onConfirm;
-      durationPickerModal.open();
+      showDurationPickerModal();
     },
-    [durationPickerModal]
+    [showDurationPickerModal]
   );
 
   const {
@@ -1533,12 +1573,12 @@ export const EnergyMapCalculator = () => {
 
   const handleOpenWeightTrackerFromRollingBalance = useCallback(() => {
     dismissEnergyAnalysisContext();
-    trackerCrossfade.openWeight();
-    rollingEnergyBalanceModal.requestClose();
+    openWeightTracker();
+    hideRollingEnergyBalanceModal();
   }, [
     dismissEnergyAnalysisContext,
-    trackerCrossfade,
-    rollingEnergyBalanceModal,
+    openWeightTracker,
+    hideRollingEnergyBalanceModal,
   ]);
 
   const weightMarkedDates = useMemo(() => {
@@ -1617,19 +1657,19 @@ export const EnergyMapCalculator = () => {
   const openDailyActivityEditor = useCallback(
     (dayType: DayType) => {
       setActivityEditorDay(dayType);
-      dailyActivityEditorModal.open();
+      showDailyActivityEditorModal();
     },
-    [dailyActivityEditorModal]
+    [showDailyActivityEditorModal]
   );
 
   const closeDailyActivityEditor = useCallback(() => {
-    dailyActivityEditorModal.requestClose();
+    hideDailyActivityEditorModal();
     setTimeout(() => {
       if (!dailyActivityCustomModal.isOpen) {
         setActivityEditorDay(null);
       }
     }, MODAL_CLOSE_DELAY);
-  }, [dailyActivityCustomModal.isOpen, dailyActivityEditorModal]);
+  }, [dailyActivityCustomModal.isOpen, hideDailyActivityEditorModal]);
 
   const handleDailyActivityPresetSelect = useCallback(
     (dayType: DayType, presetKey: string, multiplier?: number) => {
@@ -1691,20 +1731,20 @@ export const EnergyMapCalculator = () => {
       setCustomActivityPercent(percentValue);
 
       if (alreadySelected || !Number.isFinite(existingCustom)) {
-        dailyActivityCustomModal.open();
+        showDailyActivityCustomModal();
       }
     },
-    [dailyActivityCustomModal, handleDailyActivityPresetSelect, userData]
+    [showDailyActivityCustomModal, handleDailyActivityPresetSelect, userData]
   );
 
   const handleCustomActivityCancel = useCallback(() => {
-    dailyActivityCustomModal.requestClose();
-  }, [dailyActivityCustomModal]);
+    hideDailyActivityCustomModal();
+  }, [hideDailyActivityCustomModal]);
 
   const handleCustomActivitySave = useCallback(
     (percentValue: number) => {
       if (!activityEditorDay) {
-        dailyActivityCustomModal.requestClose();
+        hideDailyActivityCustomModal();
         return;
       }
 
@@ -1738,12 +1778,12 @@ export const EnergyMapCalculator = () => {
       });
 
       setCustomActivityPercent(clampedPercent);
-      dailyActivityCustomModal.requestClose();
+      hideDailyActivityCustomModal();
     },
     [
       activityEditorDay,
       customActivityPercent,
-      dailyActivityCustomModal,
+      hideDailyActivityCustomModal,
       handleUserDataChange,
       userData,
     ]
@@ -1751,12 +1791,12 @@ export const EnergyMapCalculator = () => {
 
   const openDailyNeatOverrideModal = useCallback(() => {
     setDailyNeatOverrideVersion((version) => version + 1);
-    dailyNeatOverrideModal.open();
-  }, [dailyNeatOverrideModal]);
+    showDailyNeatOverrideModal();
+  }, [showDailyNeatOverrideModal]);
 
   const closeDailyNeatOverrideModal = useCallback(() => {
-    dailyNeatOverrideModal.requestClose();
-  }, [dailyNeatOverrideModal]);
+    hideDailyNeatOverrideModal();
+  }, [hideDailyNeatOverrideModal]);
 
   const handleDailyNeatOverrideApply = useCallback(
     ({
@@ -1773,15 +1813,15 @@ export const EnergyMapCalculator = () => {
       }
 
       setDailyNeatOverride(getTodayDateKey(), { multiplier, presetKey, label });
-      dailyNeatOverrideModal.requestClose();
+      hideDailyNeatOverrideModal();
     },
-    [dailyNeatOverrideModal, setDailyNeatOverride]
+    [hideDailyNeatOverrideModal, setDailyNeatOverride]
   );
 
   const handleDailyNeatOverrideClear = useCallback(() => {
     setDailyNeatOverride(getTodayDateKey(), null);
-    dailyNeatOverrideModal.requestClose();
-  }, [dailyNeatOverrideModal, setDailyNeatOverride]);
+    hideDailyNeatOverrideModal();
+  }, [hideDailyNeatOverrideModal, setDailyNeatOverride]);
 
   // --- Heart rate handlers -------------------------------------------------
   // The modal hooks' functions are stable (useCallback) while the returned
@@ -1827,34 +1867,34 @@ export const EnergyMapCalculator = () => {
       if (typeof entryOrDate === 'string') {
         editRestingHeartRateEntry(entryOrDate);
       } else if (measurementHistoryMetric === 'bodyFat') {
-        bodyFatEntry.openEdit(entryOrDate);
+        openBodyFatEdit(entryOrDate);
       } else {
-        weightEntry.openEdit(entryOrDate);
+        openWeightEdit(entryOrDate);
       }
     },
     [
-      bodyFatEntry,
+      openBodyFatEdit,
       editRestingHeartRateEntry,
       measurementHistoryMetric,
-      weightEntry,
+      openWeightEdit,
     ]
   );
 
   const handleAddMeasurementFromCalendar = useCallback(
     (dateKey: string) => {
       if (measurementHistoryMetric === 'bodyFat') {
-        bodyFatEntry.openAdd(dateKey);
+        openBodyFatAdd(dateKey);
       } else if (measurementHistoryMetric === 'heartRate') {
         openRestingHeartRateEntry(dateKey);
       } else {
-        weightEntry.openAdd(dateKey);
+        openWeightAdd(dateKey);
       }
     },
     [
-      bodyFatEntry,
+      openBodyFatAdd,
       measurementHistoryMetric,
       openRestingHeartRateEntry,
-      weightEntry,
+      openWeightAdd,
     ]
   );
 
@@ -1884,18 +1924,18 @@ export const EnergyMapCalculator = () => {
     () => ({
       heartRateTracker: openHeartRateTracker,
       restingHeartRateEntry: () => openRestingHeartRateEntry(),
-      maxHeartRatePicker: maxHeartRatePickerModal.open,
-      vo2MaxPicker: vo2MaxPickerModal.open,
-      heartRateSensor: heartRateSensorPairingModal.open,
-      heartRateZonesInfo: heartRateZonesInfoModal.open,
+      maxHeartRatePicker: showMaxHeartRatePickerModal,
+      vo2MaxPicker: showVo2MaxPickerModal,
+      heartRateSensor: showHeartRateSensorPairingModal,
+      heartRateZonesInfo: showHeartRateZonesInfoModal,
     }),
     [
       openHeartRateTracker,
       openRestingHeartRateEntry,
-      maxHeartRatePickerModal.open,
-      vo2MaxPickerModal.open,
-      heartRateSensorPairingModal.open,
-      heartRateZonesInfoModal.open,
+      showMaxHeartRatePickerModal,
+      showVo2MaxPickerModal,
+      showHeartRateSensorPairingModal,
+      showHeartRateZonesInfoModal,
     ]
   );
 
@@ -1977,8 +2017,8 @@ export const EnergyMapCalculator = () => {
   ]);
 
   const openStepTracker = useCallback(() => {
-    stepTrackerModal.open();
-  }, [stepTrackerModal]);
+    showStepTrackerModal();
+  }, [showStepTrackerModal]);
 
   const { open: openCalorieStatsTrackerModal } = calorieStatsTrackerModal;
   const openCalorieStatsTracker = useCallback(() => {
@@ -2025,28 +2065,28 @@ export const EnergyMapCalculator = () => {
   const handleOpenManualEntry = manualFoodEntry.openAdd;
 
   const openCalorieTargetPicker = useCallback(() => {
-    calorieTargetModal.open();
-  }, [calorieTargetModal]);
+    showCalorieTargetModal();
+  }, [showCalorieTargetModal]);
 
   const handleOpenCalorieTargetFromStepRanges = useCallback(() => {
     if (calorieTargetModal.isOpen && !calorieTargetModal.isClosing) {
-      stepRangesModal.requestClose();
+      hideStepRangesModal();
       return;
     }
     calorieTargetModal.open();
-  }, [calorieTargetModal, stepRangesModal]);
+  }, [calorieTargetModal, hideStepRangesModal]);
 
   const handleOpenStepRangesFromCalorieTarget = useCallback(() => {
     if (stepRangesModal.isOpen && !stepRangesModal.isClosing) {
-      calorieTargetModal.requestClose();
+      hideCalorieTargetModal();
       return;
     }
     stepRangesModal.open();
-  }, [calorieTargetModal, stepRangesModal]);
+  }, [hideCalorieTargetModal, stepRangesModal]);
 
   const handleGoalSave = useCallback(() => {
     if (isGoalLockedByActivePhase) {
-      goalModal.requestClose();
+      hideGoalModal();
       return;
     }
     if (tempSelectedGoal && tempSelectedGoal !== selectedGoal) {
@@ -2060,10 +2100,10 @@ export const EnergyMapCalculator = () => {
       setSelectedGoal(tempSelectedGoal);
       setGoalSwitchUndo(undoPayload);
     }
-    goalModal.requestClose();
+    hideGoalModal();
   }, [
     goalDurationDays,
-    goalModal,
+    hideGoalModal,
     isGoalLockedByActivePhase,
     selectedGoal,
     setSelectedGoal,
@@ -2120,14 +2160,14 @@ export const EnergyMapCalculator = () => {
 
       notificationTimePickerCallbackRef.current = null;
       setTimePickerTarget(null);
-      timePickerModal.requestClose();
+      hideTimePickerModal();
     },
     [
       setCardioStartTime,
       setFavouriteCardioStartTime,
       setFavouriteTrainingStartTime,
       setTrainingStartTime,
-      timePickerModal,
+      hideTimePickerModal,
       timePickerTarget,
     ]
   );
@@ -2139,8 +2179,8 @@ export const EnergyMapCalculator = () => {
     }, MODAL_CLOSE_DELAY);
     notificationTimePickerCallbackRef.current = null;
     setTimePickerTarget(null);
-    timePickerModal.requestClose();
-  }, [timePickerModal]);
+    hideTimePickerModal();
+  }, [hideTimePickerModal]);
 
   const openNotificationTimePicker = useCallback(
     ({ title, value, onSave }: Partial<TimePickerRequest> = {}) => {
@@ -2149,15 +2189,15 @@ export const EnergyMapCalculator = () => {
       notificationTimePickerCallbackRef.current =
         typeof onSave === 'function' ? onSave : null;
       setTimePickerTarget('notification-time');
-      timePickerModal.open();
+      showTimePickerModal();
     },
-    [timePickerModal]
+    [showTimePickerModal]
   );
 
   const handleDurationPickerCancel = useCallback(() => {
     durationPickerOnSaveRef.current = null;
-    durationPickerModal.requestClose();
-  }, [durationPickerModal]);
+    hideDurationPickerModal();
+  }, [hideDurationPickerModal]);
 
   const handleDurationPickerSave = useCallback(
     (nextDuration: number) => {
@@ -2165,9 +2205,9 @@ export const EnergyMapCalculator = () => {
         durationPickerOnSaveRef.current(nextDuration);
       }
       durationPickerOnSaveRef.current = null;
-      durationPickerModal.requestClose();
+      hideDurationPickerModal();
     },
-    [durationPickerModal]
+    [hideDurationPickerModal]
   );
 
   const handlePhaseClick = useCallback((phase: { id: EntityId } | null) => {
@@ -2222,8 +2262,8 @@ export const EnergyMapCalculator = () => {
 
   const openActivitySettingsFromActivity = useCallback(() => {
     setSettingsPage('activity');
-    settingsModal.open();
-  }, [settingsModal]);
+    showSettingsModal();
+  }, [showSettingsModal]);
 
   const handleBackToActivity = useCallback(() => {
     setActiveActivityHub(null);
@@ -2240,24 +2280,25 @@ export const EnergyMapCalculator = () => {
       protein: handleLogFoodFromHome,
       steps: openStepTracker,
       deficit: openTodayDayLedger,
-      balance7d: rollingEnergyBalanceModal.open,
+      balance7d: showRollingEnergyBalanceModal,
       phase: openActivePhaseFromHome,
       streak: openDayLedgerCalendar,
       restingHr: openHeartRateTracker,
       burn: openTodayCalorieBreakdown,
-      weight: trackerCrossfade.openWeight,
-      bodyFat: trackerCrossfade.openBodyFat,
+      weight: openWeightTracker,
+      bodyFat: openBodyFatTracker,
     }),
     [
       openDayLedgerCalendar,
       handleLogFoodFromHome,
       openActivePhaseFromHome,
-      trackerCrossfade,
+      openWeightTracker,
+      openBodyFatTracker,
       openHeartRateTracker,
       openStepTracker,
       openTodayCalorieBreakdown,
       openTodayDayLedger,
-      rollingEnergyBalanceModal.open,
+      showRollingEnergyBalanceModal,
     ]
   );
 
@@ -2271,10 +2312,10 @@ export const EnergyMapCalculator = () => {
 
       switch (route) {
         case NOTIFICATION_ROUTES.OPEN_WEIGHT_ENTRY:
-          weightEntry.openAdd(normalizeDateKey(extra.dateKey));
+          openWeightAdd(normalizeDateKey(extra.dateKey));
           break;
         case NOTIFICATION_ROUTES.OPEN_BODY_FAT_ENTRY:
-          bodyFatEntry.openAdd(normalizeDateKey(extra.dateKey));
+          openBodyFatAdd(normalizeDateKey(extra.dateKey));
           break;
         case NOTIFICATION_ROUTES.OPEN_FOOD_SEARCH:
           openFoodSearchForMeal(
@@ -2300,7 +2341,7 @@ export const EnergyMapCalculator = () => {
           break;
         }
         case NOTIFICATION_ROUTES.OPEN_ROLLING_BALANCE:
-          rollingEnergyBalanceModal.open();
+          showRollingEnergyBalanceModal();
           break;
         case NOTIFICATION_ROUTES.OPEN_STEP_TRACKER:
           openStepTracker();
@@ -2315,7 +2356,7 @@ export const EnergyMapCalculator = () => {
           setSettingsPage(
             typeof extra.page === 'string' && extra.page ? extra.page : 'home'
           );
-          settingsModal.open();
+          showSettingsModal();
           break;
         case NOTIFICATION_ROUTES.OPEN_HOME:
         default:
@@ -2328,15 +2369,15 @@ export const EnergyMapCalculator = () => {
       handleOpenDayLedgerDetail,
       homeIndex,
       logbookIndex,
-      bodyFatEntry,
-      weightEntry,
+      openBodyFatAdd,
+      openWeightAdd,
       openCardioModal,
       openDailyNeatOverrideModal,
       openFoodSearchForMeal,
       openLiveHeartRate,
       openStepTracker,
-      rollingEnergyBalanceModal,
-      settingsModal,
+      showRollingEnergyBalanceModal,
+      showSettingsModal,
     ]
   );
 
@@ -2371,8 +2412,8 @@ export const EnergyMapCalculator = () => {
       archivePhase(selectedPhase.id);
       setSelectedPhaseId(null);
     });
-    confirmActionModal.open();
-  }, [selectedPhase, archivePhase, confirmActionModal]);
+    showConfirmActionModal();
+  }, [selectedPhase, archivePhase, showConfirmActionModal]);
 
   const handleDeletePhase = useCallback(() => {
     if (!selectedPhase) return;
@@ -2387,8 +2428,8 @@ export const EnergyMapCalculator = () => {
       deletePhase(selectedPhase.id);
       setSelectedPhaseId(null);
     });
-    confirmActionModal.open();
-  }, [selectedPhase, deletePhase, confirmActionModal]);
+    showConfirmActionModal();
+  }, [selectedPhase, deletePhase, showConfirmActionModal]);
 
   // Settings -> Food & Macros. Favourites hold full food objects and logged
   // meals carry their own values, so only the online/barcode foods that were
@@ -2403,8 +2444,8 @@ export const EnergyMapCalculator = () => {
     setConfirmActionCallback(() => () => {
       updateCachedFoods([]);
     });
-    confirmActionModal.open();
-  }, [confirmActionModal, updateCachedFoods]);
+    showConfirmActionModal();
+  }, [showConfirmActionModal, updateCachedFoods]);
 
   // Settings -> Integrations -> Your data -> Import. The file was already read
   // and validated by the Settings page; this is the destructive-action gate. The
@@ -2437,9 +2478,9 @@ export const EnergyMapCalculator = () => {
         }
         onResult?.(applied);
       });
-      confirmActionModal.open();
+      showConfirmActionModal();
     },
-    [confirmActionModal, importUserData]
+    [showConfirmActionModal, importUserData]
   );
 
   const activityPresets = useMemo(
@@ -2474,8 +2515,8 @@ export const EnergyMapCalculator = () => {
           onConnectHealth={healthConnect.connect}
           onRefreshSteps={healthConnect.refresh}
           onOpenStepTracker={openStepTracker}
-          onOpenCalorieMap={calorieMapModal.open}
-          onOpenStepsInfo={stepsInfoModal.open}
+          onOpenCalorieMap={showCalorieMapModal}
+          onOpenStepsInfo={showStepsInfoModal}
           onOpenStepGoalPicker={openStepGoalPicker}
           onOpenActivityCalendar={openActivityCalendar}
           onOpenActivityDay={handleOpenActivityDay}
@@ -2491,7 +2532,7 @@ export const EnergyMapCalculator = () => {
           onAddTrainingSession={handleTrainingDayClick}
           onEditTrainingSession={handleEditTrainingSession}
           onRemoveTrainingSession={handleRemoveTrainingSession}
-          onOpenTrainingInfo={trainingInfoModal.open}
+          onOpenTrainingInfo={showTrainingInfoModal}
           onOpenLiveHeartRate={openLiveHeartRate}
           onOpenTrainingFavourites={openTrainingFavouritesFromHub}
           onOpenActivityCalendar={openActivityCalendar}
@@ -2508,7 +2549,7 @@ export const EnergyMapCalculator = () => {
           onAddCardioSession={openCardioModal}
           onEditCardioSession={handleEditCardioSession}
           onRemoveCardioSession={handleRemoveCardioSession}
-          onOpenCardioInfo={cardioInfoModal.open}
+          onOpenCardioInfo={showCardioInfoModal}
           onOpenLiveHeartRate={openLiveHeartRate}
           onOpenCardioFavourites={openCardioFavouritesFromHub}
           onOpenActivityCalendar={openActivityCalendar}
@@ -2519,8 +2560,8 @@ export const EnergyMapCalculator = () => {
   }, [
     activeActivityHub,
     calculateCardioSessionCalories,
-    calorieMapModal.open,
-    cardioInfoModal.open,
+    showCalorieMapModal,
+    showCardioInfoModal,
     cardioTypes,
     handleEditCardioSession,
     handleEditTrainingSession,
@@ -2541,8 +2582,8 @@ export const EnergyMapCalculator = () => {
     openStepTracker,
     openTrainingFavouritesFromHub,
     stepEntries,
-    stepsInfoModal.open,
-    trainingInfoModal.open,
+    showStepsInfoModal,
+    showTrainingInfoModal,
     trainingSessions,
     trainingTypes,
     userData,
@@ -2737,7 +2778,8 @@ export const EnergyMapCalculator = () => {
     >
       {/* Status bar vignette overlay */}
       <div
-        className={`status-bar-vignette ${isAnyModalOpen ? 'hidden' : ''}`}
+        className="status-bar-vignette"
+        data-hidden={isAnyModalOpen}
         aria-hidden="true"
       />
 
@@ -2993,6 +3035,7 @@ export const EnergyMapCalculator = () => {
             canSwitchToBodyFat={userData.bodyFatTrackingEnabled}
             onSwitchToBodyFat={trackerCrossfade.switchToBodyFat}
             fadeIn={trackerCrossfade.fadeIn.weight}
+            onEntered={trackerCrossfade.handleWeightEntered}
           />
         </Suspense>
       )}
@@ -3012,6 +3055,7 @@ export const EnergyMapCalculator = () => {
               onOpenHistory={openBodyFatHistory}
               onSwitchToWeight={trackerCrossfade.switchToWeight}
               fadeIn={trackerCrossfade.fadeIn.bodyFat}
+              onEntered={trackerCrossfade.handleBodyFatEntered}
             />
           </Suspense>
         )}

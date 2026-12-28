@@ -6,14 +6,14 @@
 
 - `AdaptiveThermogenesisModal` (`modals/fullscreen/`) is the fullscreen, lazy-loaded frontend for the AT subsystem. It subscribes to the store and recomputes both `crude` and `smart` results live, rendering Crude/Smart tabs over the exported `CRUDE_CUT_STAGES`/`CRUDE_SURPLUS_STAGES` timeline.
 - `InsightsScreen` renders an `AdaptiveCorrectionCard` preview and opens the modal via the `onOpenAdaptiveThermogenesis` prop.
-- Wire it like any other top-level modal: `useAnimatedModal()`, register in `isAnyModalOpen` + `closeTopmostModal` + deps, and lazy `React.lazy(...)` with an `isOpen || isClosing` mount guard.
+- Wire it like any other top-level modal: `useAnimatedModal()`, register in `isAnyModalOpen` + `closeTopmostModal` + deps, and lazy `lazyModal(...)` with an `isOpen || isClosing` mount guard.
 
 ### Rolling Energy Balance Frontend
 
 - `RollingEnergyBalanceModal` (`modals/fullscreen/`) is the fullscreen, lazy-loaded analytics surface for the longitudinal rolling energy balance. It subscribes to `userData.dailySnapshots`, `weightEntries`, and the derived `goalDailyBalanceTarget`, then recomputes the window summary via `calculateRollingEnergyBalance(...)` in a `useMemo`.
 - Backed by the pure calculator `utils/calculations/rollingEnergyBalance.ts` (windows 3/7/14/28 days, default 7). It consumes the already-computed snapshot `tdee`/`intake` — it never rebuilds TDEE. Canonical per-day balance `= tdee - intake` (positive = deficit, negative = surplus); missing days are unavailable, never zero, and missing/malformed snapshots, future dates, and unlogged-food days (`!hasLoggedFood(snapshot)`, i.e. `intake <= 0`) are excluded — both in `rollingEnergyBalance.ts` and in `RollingEnergyBalanceModal.tsx`'s chart (`getBalanceForSnapshot`). At the UI render boundary (`RollingEnergyBalanceModal`, `RollingEnergyBalanceInfoModal`, and `InsightsScreen`'s `RollingBalancePreviewSection`), signed readouts and axis/formula copy flip to **surplus = `+`, deficit = `-`** (`Intake - TDEE = daily balance`), while `getDailyBalanceKind` continues to classify canonical values.
 - `InsightsScreen` renders a `RollingBalancePreviewSection` (7-day headline and signed `avg .../day` readout) and opens the modal via the `onOpenRollingEnergyBalance` prop.
-- Wire it like any other top-level modal: `useAnimatedModal()`, register in `isAnyModalOpen` + `closeTopmostModal` + deps, and lazy `React.lazy(...)` with an `isOpen || isClosing` mount guard.
+- Wire it like any other top-level modal: `useAnimatedModal()`, register in `isAnyModalOpen` + `closeTopmostModal` + deps, and lazy `lazyModal(...)` with an `isOpen || isClosing` mount guard.
 - **Animations (reuse the app's CSS conventions, not a new design system):**
   - The window selector uses a **single persistent sliding pill** with inline `transition: left 0.28s cubic-bezier(0.32, 0.72, 0, 1)...` (same pattern as `AdaptiveThermogenesisModal`/`WeightTrackerModal`).
   - The content wrapper is keyed by `windowDays` and tagged `tracker-graph-switch` so switching windows re-plays a subtle fade/translate page transition.
@@ -39,7 +39,7 @@
   - **Persistence & openers:** stored on `userData` as `heroActionMetric`, `heroTileLeftMetric`, `heroTileRightMetric` (settled on load via `readHeroSlots` in `mergeWithDefaults`, and swapped directly on collision via `assignHeroSlot` in `handleUserDataChange`). Tap targets come from the orchestrator's memoized `heroActionOpeners` map. Covered by `tests/utils/heroActionMetrics.test.ts`, `tests/store/heroActionSettings.test.ts`, `HeroActionTile.spec.tsx`, `SettingsModal.spec.tsx`, and `EnergyMapCalculator.spec.tsx`.
 - **Adaptive burn legend:** `HomeScreen`'s activity-burn legend (`ActivityBurnSegments`) measures its candidates with `useFirstFit` and progressively drops labels/values so it stays on one line as the row narrows; injected Calorie-Target steps are labelled `Steps (Est.)`, and the NEAT block keeps its green override affordance. Full/value layouts use a coloured dot matching the bar segment (no segment icon); only the smallest icon + chevron layout swaps the dot for the segment icon. Do not replace this with a fixed breakpoint or `truncate` on each label.
 - **Calculation wiring:** save via the store action `setDailyNeatOverride(dateKey, overrideOrNull)`; the multiplier is applied in `calculateCalorieBreakdown` (override-first, clamped). No duplicate override logic in UI components.
-- Wire it like any other sequencing modal: `useAnimatedModal()`, register in `isAnyModalOpen` + `closeTopmostModal` + deps. It is lightweight (no `React.lazy`), matching other short session modals.
+- Wire it like any other sequencing modal: `useAnimatedModal()`, register in `isAnyModalOpen` + `closeTopmostModal` + deps. It is lightweight (no `lazyModal`), matching other short session modals.
 
 ## Invariants & Pitfalls
 

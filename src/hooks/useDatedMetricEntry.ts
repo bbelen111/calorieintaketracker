@@ -65,6 +65,7 @@ export const useDatedMetricEntry = <Key extends string>({
   onRequestOverwriteConfirm,
   copy,
 }: DatedMetricOptions<Key>) => {
+  const { open: showModal, requestClose: hideModal } = modal;
   const [session, setSession] = useState<MetricSession>(() => ({
     mode: 'add',
     date: getTodayDateKey(),
@@ -103,9 +104,9 @@ export const useDatedMetricEntry = <Key extends string>({
         isDateLocked: false,
         error: '',
       });
-      modal.open();
+      showModal();
     },
-    [addFallbackValue, clampValue, defaultValue, modal]
+    [addFallbackValue, clampValue, defaultValue, showModal]
   );
 
   const openEdit = useCallback(
@@ -129,9 +130,9 @@ export const useDatedMetricEntry = <Key extends string>({
         isDateLocked: draft.isDateLocked,
         error: '',
       });
-      modal.open();
+      showModal();
     },
-    [clampValue, editFallbackValue, modal, valueKey]
+    [clampValue, editFallbackValue, showModal, valueKey]
   );
 
   const clearError = useCallback(() => {
@@ -190,7 +191,7 @@ export const useDatedMetricEntry = <Key extends string>({
           originalDateKey
         );
         setSession((prev) => (prev.error ? { ...prev, error: '' } : prev));
-        modal.requestClose();
+        hideModal();
       };
 
       if (hasConflict) {
@@ -214,7 +215,7 @@ export const useDatedMetricEntry = <Key extends string>({
       clampValue,
       copy,
       entries,
-      modal,
+      hideModal,
       onRequestOverwriteConfirm,
       onSaveEntry,
       session.date,
@@ -228,13 +229,13 @@ export const useDatedMetricEntry = <Key extends string>({
   const handleDelete = useCallback(() => {
     const targetDate = normalizeDateKey(session.originalDate ?? session.date);
     if (!targetDate) {
-      modal.requestClose();
+      hideModal();
       return;
     }
 
     onDeleteEntry(targetDate);
-    modal.requestClose();
-  }, [modal, onDeleteEntry, session.date, session.originalDate]);
+    hideModal();
+  }, [hideModal, onDeleteEntry, session.date, session.originalDate]);
 
   return {
     mode,

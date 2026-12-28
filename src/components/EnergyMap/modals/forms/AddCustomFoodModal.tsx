@@ -1,5 +1,6 @@
 import React, { Suspense, useState, useCallback, useMemo, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { lazyModal } from '../../../../utils/lazyModal.ts';
 import {
   ChefHat,
   ChevronsUpDown,
@@ -117,10 +118,10 @@ interface AddCustomFoodModalProps extends ModalBaseProps {
 // The ingredient picker (a fullscreen browse page: search, filters, online
 // paging, portion wheel) only matters once someone opens Recipe mode, so it
 // stays out of this modal's chunk.
-const RecipeIngredientPickerModal = React.lazy(() =>
-  import('../fullscreen/RecipeIngredientPickerModal.tsx').then((module) => ({
-    default: module.RecipeIngredientPickerModal,
-  }))
+const RecipeIngredientPickerModal = lazyModal(() =>
+  import('../fullscreen/RecipeIngredientPickerModal.tsx').then(
+    (module) => module.RecipeIngredientPickerModal
+  )
 );
 
 const EMPTY: FoodItem[] = [];
