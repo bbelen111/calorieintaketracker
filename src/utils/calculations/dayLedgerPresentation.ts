@@ -156,6 +156,20 @@ export interface LedgerDay {
   onTarget: boolean;
 }
 
+/** One recorded day in the Ledger calendar's list. */
+export interface LedgerListDay {
+  date: DateKey;
+  hasLoggedFood: boolean;
+  intake: number;
+  tdee: number;
+  /** Positive = deficit; `null` without food, and for today. */
+  balance: number | null;
+  kind: BalanceKind | null;
+  isOnTarget: boolean;
+  /** The month's balance up to this day, see `getMonthBalanceThrough`. */
+  monthBalance: number | null;
+}
+
 export type DaySnapshotPreview = NonNullable<
   ReturnType<typeof buildDaySnapshotPreview>
 >;
@@ -1307,6 +1321,56 @@ export const buildDaySnapshotPreview = (snapshot: SnapshotInput) => {
     barSegments: rows.filter((row) => row.value > 0),
     rawRows: rows,
   };
+};
+
+/**
+ * Every recorded day up to today for the Ledger calendar's list, newest first.
+ * The running month balance is carried from day to day, so the whole history
+ * takes one pass; it counts days as `getMonthBalanceThrough` does.
+ */
+export const buildLedgerListDays = (
+  snapshots: SnapshotsInput,
+  {
+    todayKey = getTodayDateKey(),
+    tolerance = DEFAULT_ON_TARGET_TOLERANCE_KCAL,
+  }: { todayKey?: string; tolerance?: number } = {}
+): LedgerListDay[] => {
+  if (!snapshots || typeof snapshots !== 'object') {
+    return [];
+  }
+  const days: LedgerListDay[] = [];
+  let month = '';
+  let monthBalance: number | null = null;
+  for (const key of Object.keys(snapshots).filter(isDateKey).sort()) {
+    const day =
+      key <= todayKey ? buildDaySnapshotPreview(snapshots[key]) : null;
+    if (!day) {
+      continue;
+    }
+    if (key.slice(0, 7) !== month) {
+      month = key.slice(0, 7);
+      monthBalance = null;
+    }
+    const isJudged = key < todayKey && day.hasLoggedFood;
+    if (isJudged) {
+      monthBalance =
+        (monthBalance ?? 0) +
+        Math.round(
+          Number(snapshots[key]?.tdee) - Number(snapshots[key]?.intake)
+        );
+    }
+    days.push({
+      date: key,
+      hasLoggedFood: day.hasLoggedFood,
+      intake: day.intake,
+      tdee: day.tdee,
+      balance: isJudged ? day.deficit : null,
+      kind: isJudged ? day.balanceKind : null,
+      isOnTarget: isJudged && isDayOnTarget(day.targetDeviation, tolerance),
+      monthBalance,
+    });
+  }
+  return days.reverse();
 };
 
 /**

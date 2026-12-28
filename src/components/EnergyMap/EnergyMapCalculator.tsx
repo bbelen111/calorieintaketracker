@@ -892,7 +892,7 @@ export const EnergyMapCalculator = () => {
     setDayLedgerSelectedDate(normalizeDateKey(dateKey));
   }, []);
 
-  // The detail modal opens ONLY from the tappable preview panel.
+  // Opened from the calendar's day panel or list, and from the Logbook card.
   const handleOpenDayLedgerDetail = useCallback(
     (dateKey: unknown) => {
       const normalized = normalizeDateKey(dateKey);

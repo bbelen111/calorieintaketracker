@@ -6,6 +6,7 @@ import {
   buildCalendarDayTargetVerdict,
   buildDayLedgerCardSummary,
   buildDayLedgerRows,
+  buildLedgerListDays,
   resolveDayCalorieTarget,
   getDayIntakeAgainstTarget,
   getMonthBalanceThrough,
@@ -317,6 +318,55 @@ test('getMonthBalanceThrough runs over finished days with food only', () => {
     summarizeMonthSnapshots(snapshots, 2026, 2, '2026-03-04').totalBalance
   );
   assert.equal(getMonthBalanceThrough({}, '2026-03-04', '2026-03-04'), null);
+});
+
+test('buildLedgerListDays lists every recorded day with the running month balance', () => {
+  const day = (
+    date: string,
+    tdee: number,
+    intake: number,
+    goalTarget = 500
+  ) => ({
+    [date]: {
+      date: date as DateKey,
+      tdee,
+      intake,
+      deficit: (tdee - intake) as DeficitKcal,
+      goalTarget: goalTarget as DeficitKcal,
+    },
+  });
+  const snapshots = {
+    ...day('2026-03-03', 2500, 2700),
+    ...day('2026-02-28', 2500, 1000),
+    ...day('2026-03-01', 2500, 2000),
+    ...day('2026-03-02', 2500, 0),
+    ...day('2026-03-04', 2500, 300), // today
+    ...day('2026-03-05', 2500, 300), // later than today
+    '2026-03-06': null,
+    nonsense: { date: '2026-03-01' as DateKey, tdee: 1, intake: 1 },
+  };
+  const days = buildLedgerListDays(snapshots, {
+    todayKey: '2026-03-04',
+    tolerance: 100,
+  });
+
+  assert.deepEqual(
+    days.map((d) => [d.date, d.balance, d.kind, d.isOnTarget, d.monthBalance]),
+    [
+      ['2026-03-04', null, null, false, 300],
+      ['2026-03-03', -200, 'surplus', false, 300],
+      ['2026-03-02', null, null, false, 500],
+      ['2026-03-01', 500, 'deficit', true, 500],
+      ['2026-02-28', 1500, 'deficit', false, 1500], // each month starts over
+    ]
+  );
+  for (const { date, monthBalance } of days) {
+    assert.equal(
+      monthBalance,
+      getMonthBalanceThrough(snapshots, date, '2026-03-04')
+    );
+  }
+  assert.deepEqual(buildLedgerListDays(null), []);
 });
 
 test('getDayIntakeAgainstTarget fills to the target and keeps an empty day’s range', () => {

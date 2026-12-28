@@ -1,11 +1,13 @@
 import { CalendarDayCell } from './CalendarDayCell.tsx';
 import { CalendarDayPanel } from './CalendarDayPanel.tsx';
+import { CalendarListRow } from './CalendarListRow.tsx';
 import { CalendarMonthPanel } from './CalendarMonthPanel.tsx';
 import {
   CalendarLegendItem,
   CalendarPill,
   InProgressPill,
 } from './CalendarPanelParts.tsx';
+import { NearestMonthButtons } from './NearestMonthButtons.tsx';
 import { getGoalMeta } from '../../../../constants/goals/goals.ts';
 import { formatBodyFat } from '../../../../utils/measurements/bodyFat.ts';
 import {
@@ -22,6 +24,7 @@ import { getDailyBalanceKind } from '../../../../utils/calculations/rollingEnerg
 import { formatCustomTdeeModifierPercent } from '../../../../utils/calculations/customTdeeModifier.ts';
 import type {
   DaySnapshotPreview,
+  LedgerListDay,
   MonthSummary,
   getDayIntakeAgainstTarget,
 } from '../../../../utils/calculations/dayLedgerPresentation.ts';
@@ -29,7 +32,12 @@ import type { UnitFormatter } from '../../../../utils/units/unitFormatter.ts';
 import type { DateKey } from '../../../../types/primitives.ts';
 import type { DailySnapshots } from '../../../../types/snapshots.ts';
 import type { CalendarStat } from './CalendarPanelParts.tsx';
-import type { CalendarBaseCell, CalendarCellProps } from './calendarTypes.ts';
+import type {
+  CalendarBaseCell,
+  CalendarCellProps,
+  CalendarMonthProps,
+  MonthNavigationProps,
+} from './calendarTypes.ts';
 
 export type LedgerCell = ReturnType<typeof enrichLedgerCalendarCells>[number];
 
@@ -51,12 +59,21 @@ interface LedgerDayPreviewContentProps {
   units: UnitFormatter;
 }
 
-interface LedgerMonthSummaryContentProps {
+interface LedgerMonthSummaryContentProps
+  extends Pick<CalendarMonthProps, 'monthNames'>, MonthNavigationProps {
   monthSummary: MonthSummary;
+  /** Rows the list shows for this month; unlike the totals, today is one. */
+  listedDays: number;
   showBodyFat: boolean;
   isCovered: boolean;
   onOpenRollingBalance?: () => void;
   units: UnitFormatter;
+}
+
+interface LedgerListRowContentProps {
+  day: LedgerListDay;
+  units: UnitFormatter;
+  todayStr: string;
 }
 
 const DASH = '—';
@@ -334,9 +351,14 @@ const buildWeightChangeStat = (
 };
 
 export const LedgerMonthSummaryContent = ({
+  monthNames,
   monthSummary,
+  listedDays,
+  nearestMonths,
   showBodyFat,
   isCovered,
+  onJumpToMonth,
+  onOpenMonthList,
   onOpenRollingBalance,
   units,
 }: LedgerMonthSummaryContentProps) => {
@@ -372,6 +394,17 @@ export const LedgerMonthSummaryContent = ({
           ? 'No recorded days this month yet. Tap a highlighted day to preview its ledger.'
           : 'Totals start once the first day of the month is over. Tap a highlighted day to preview its ledger.'
       }
+      emptyActions={
+        (nearestMonths?.prev || nearestMonths?.next) && (
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+            <NearestMonthButtons
+              nearestMonths={nearestMonths}
+              monthNames={monthNames}
+              onJumpToMonth={onJumpToMonth}
+            />
+          </div>
+        )
+      }
       stats={[
         {
           label: 'Balance',
@@ -397,8 +430,45 @@ export const LedgerMonthSummaryContent = ({
         },
         { label: 'Burned, daily avg', value: units.energy.value(avgTdee) },
       ]}
-      links={[{ label: 'Rolling balance', onClick: onOpenRollingBalance }]}
+      links={[
+        { label: 'Rolling balance', onClick: onOpenRollingBalance },
+        {
+          label: `View ${listedDays} in List`,
+          onClick: listedDays > 0 ? onOpenMonthList : undefined,
+        },
+      ]}
       isCovered={isCovered}
     />
   );
 };
+
+export const LedgerListRowContent = ({
+  day,
+  units,
+  todayStr,
+}: LedgerListRowContentProps) => (
+  <CalendarListRow
+    date={day.date}
+    tag={day.date === todayStr ? 'today' : day.isOnTarget ? 'on target' : null}
+    detail={
+      day.hasLoggedFood
+        ? `${units.energy.value(day.intake)} eaten · ${units.energy.value(day.tdee)} burned`
+        : 'No food logged'
+    }
+    figure={
+      day.balance === null
+        ? DASH
+        : `${formatSignedBalance(day.balance, units)} ${units.energy.unit}`
+    }
+    figureClass={
+      day.balance === null
+        ? 'text-muted'
+        : getDayBalanceMeta(day.kind).textClass
+    }
+    figureSub={
+      day.monthBalance === null
+        ? 'no total yet'
+        : `${formatSignedBalance(day.monthBalance, units)} so far`
+    }
+  />
+);

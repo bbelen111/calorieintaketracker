@@ -787,6 +787,119 @@ describe('CalendarModal (ledger mode) month summary target count', () => {
   });
 });
 
+describe('CalendarModal (ledger mode) list view', () => {
+  const getRows = () => screen.getAllByRole('button', { name: /^Ledger on / });
+
+  it('lists each day with its balance and the running month total', () => {
+    renderLedgerModal({ activeViewTab: 'list' });
+
+    const rows = getRows();
+    expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual([
+      'Ledger on 2026-03-04',
+      'Ledger on 2026-03-03',
+      'Ledger on 2026-03-02',
+      'Ledger on 2026-03-01',
+    ]);
+    expect(rows[0]).toHaveTextContent('No food logged');
+    expect(rows[0]).toHaveTextContent('—-850 so far');
+    expect(rows[0]).not.toHaveTextContent('on target');
+    expect(rows[1]).toHaveTextContent('on target');
+    expect(rows[1]).toHaveTextContent('-380 kcal-850 so far');
+    expect(rows[2]).not.toHaveTextContent('on target');
+    expect(rows[3]).toHaveTextContent('eaten ·');
+    expect(rows[3]).toHaveTextContent('-320 kcal-320 so far');
+  });
+
+  it('gives today no balance until it is over', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-03-03T12:00:00'));
+    try {
+      renderLedgerModal({ activeViewTab: 'list' });
+      const [today] = getRows();
+      expect(today).toHaveTextContent('today');
+      expect(today).toHaveTextContent('—-470 so far');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('opens the day from its row, and leaves the keyboard to the rows', () => {
+    const onOpenDayDetail = vi.fn();
+    const onSelectDay = vi.fn();
+    renderLedgerModal({
+      activeViewTab: 'list',
+      selectedDate: '2026-03-01',
+      onOpenDayDetail,
+      onSelectDay,
+    });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Ledger on 2026-03-02' })
+    );
+    expect(onOpenDayDetail).toHaveBeenCalledExactlyOnceWith('2026-03-02');
+
+    // The hidden grid must not swallow the row's own Enter.
+    const isUnhandled = fireEvent.keyDown(getRows()[0], { key: 'Enter' });
+    expect(isUnhandled).toBe(true);
+    expect(onOpenDayDetail).toHaveBeenCalledTimes(1);
+    expect(onSelectDay).not.toHaveBeenCalled();
+  });
+
+  it('keeps Today in the header, which returns to the calendar', () => {
+    const onViewTabChange = vi.fn();
+    const onMonthChange = vi.fn();
+    renderLedgerModal({
+      activeViewTab: 'list',
+      onViewTabChange,
+      onMonthChange,
+    });
+
+    expect(screen.queryByText('Add')).toBeNull();
+    const today = screen.getByRole('button', { name: 'Jump to current month' });
+    expect(today).toHaveAttribute('tabindex', '0');
+    fireEvent.click(today);
+    expect(onViewTabChange).toHaveBeenCalledExactlyOnceWith('calendar');
+    expect(onMonthChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens on the month from the month panel, with the same count', () => {
+    renderLedgerModal({
+      dailySnapshots: {
+        ...LEDGER_SNAPSHOTS,
+        '2026-02-10': snapshotDay('2026-02-10', 300),
+      },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'View 4 in List' }));
+    expect(getRows()).toHaveLength(4);
+    expect(screen.getByRole('button', { name: 'Mar (4)' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'All (5)' }));
+    expect(getRows()).toHaveLength(5);
+  });
+
+  it('shows the month, not a day selected in another month', () => {
+    const { rerender } = renderLedgerModal({ selectedDate: '2026-03-01' });
+    const panel = getDayPanel('View full ledger');
+    expect(panel).toHaveAttribute('aria-hidden', 'false');
+
+    rerender(ledgerModal({ selectedDate: '2026-03-01', currentMonth: 1 }));
+    expect(panel).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('jumps from an empty month to the nearest one with days', () => {
+    const onMonthChange = vi.fn();
+    const onSelectDay = vi.fn();
+    renderLedgerModal({ currentMonth: 4, onMonthChange, onSelectDay });
+
+    fireEvent.click(screen.getByRole('button', { name: '← Mar (4)' }));
+    expect(onMonthChange).toHaveBeenCalledExactlyOnceWith(2, 2026);
+    expect(onSelectDay).toHaveBeenCalledExactlyOnceWith(null);
+  });
+});
+
 describe('CalendarModal month totals while today is in progress', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -919,7 +1032,7 @@ describe('CalendarModal (ledger mode) month and year header popups', () => {
 
     fireEvent.click(monthBtn);
     expect(monthBtn).toHaveAttribute('aria-expanded', 'true');
-    const janBtn = screen.getByRole('button', { name: 'Jan' });
+    const janBtn = screen.getByRole('button', { name: 'Jan 0' });
     expect(janBtn).toHaveClass('rounded-lg');
     fireEvent.click(janBtn);
     expect(onMonthChange).toHaveBeenCalledWith(0, 2026);
