@@ -79,7 +79,7 @@ export const CARD_HINT_DEFINITIONS = Object.freeze([
   {
     key: CARD_HINT_KEYS.LOGBOOK_DAILY_LEDGER,
     surface: 'Logbook',
-    label: 'Daily Ledger',
+    label: 'Daily Balance',
   },
 ]);
 

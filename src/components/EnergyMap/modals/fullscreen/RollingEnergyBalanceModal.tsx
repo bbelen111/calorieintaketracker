@@ -1101,7 +1101,7 @@ export const RollingEnergyBalanceModal = ({
                   type="button"
                   onClick={() => handleWindowChange(windowDays)}
                   aria-label="Exit Smart signal view"
-                  title="Back to ledger"
+                  title="Back to daily balance"
                   className="shrink-0 rounded-lg p-1.5 text-accent-purple md:hover:bg-surface-highlight/50 pressable-inline focus-ring"
                 >
                   <X size={16} />

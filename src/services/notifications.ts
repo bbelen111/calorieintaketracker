@@ -1569,7 +1569,7 @@ export const sendTestNotification = async (): Promise<{
   try {
     await createNotificationChannels(NOTIFICATION_CHANNELS);
     const body =
-      'Notifications are configured and ready for your daily ledger.';
+      'Notifications are configured and ready for your daily tracking.';
     if (settings.inApp.enabled) {
       await pushInAppTest(body);
     }

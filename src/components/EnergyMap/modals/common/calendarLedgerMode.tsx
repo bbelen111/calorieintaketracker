@@ -307,7 +307,7 @@ export const LedgerDayPreviewContent = ({
           units
         ),
       ]}
-      action="View full ledger"
+      action="View day summary"
     />
   );
 };
@@ -385,8 +385,8 @@ export const LedgerMonthSummaryContent = ({
       isEmpty={daysTracked === 0}
       emptyMessage={
         finishedDays > 0
-          ? 'No recorded days this month yet. Tap a highlighted day to preview its ledger.'
-          : 'Totals start once the first day of the month is over. Tap a highlighted day to preview its ledger.'
+          ? 'No recorded days this month yet. Tap a highlighted day to preview its summary.'
+          : 'Totals start once the first day of the month is over. Tap a highlighted day to preview its summary.'
       }
       emptyActions={
         (nearestMonths?.prev || nearestMonths?.next) && (

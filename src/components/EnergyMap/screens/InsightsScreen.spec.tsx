@@ -308,7 +308,7 @@ describe('InsightsScreen body composition empty states', () => {
     ).not.toBeNull();
     expect(statSplit!.querySelector('.bg-surface-highlight\\/50')).toBeNull();
     expect(screen.getByText('Not reached yet')).toBeInTheDocument();
-    expect(screen.getByText('Snapshot days')).toBeInTheDocument();
+    expect(screen.getByText('Tracked days')).toBeInTheDocument();
   });
 
   it('displays deficit negative and surplus positive with signed daily average in Rolling Energy Balance preview', () => {

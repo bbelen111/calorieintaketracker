@@ -401,7 +401,9 @@ describe("HomeScreen Today's Activity Burn", () => {
       screen.queryByRole('button', { name: /Start a phase/ })
     ).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /View ledger/ }));
+    await user.click(
+      screen.getByRole('button', { name: /View daily balance/ })
+    );
     expect(openLedger).toHaveBeenCalledTimes(1);
   });
 

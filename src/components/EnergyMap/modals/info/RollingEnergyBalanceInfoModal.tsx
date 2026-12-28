@@ -59,8 +59,7 @@ export const RollingEnergyBalanceInfoModal = ({
             <span>How the balance is calculated</span>
           </div>
           <p className="text-sm">
-            Each valid day uses the snapshot values already calculated by the
-            app:
+            Each valid day uses the values already recorded by the app:
           </p>
           <p className="rounded-md bg-background px-3 py-2 text-sm text-foreground font-semibold">
             Intake - TDEE = daily balance
@@ -81,8 +80,8 @@ export const RollingEnergyBalanceInfoModal = ({
             recent valid logged days up to that limit and excludes future dates.
           </p>
           <p>
-            Days without a trustworthy snapshot are unavailable, not treated as
-            zero intake or zero deficit. If fewer days are available than the
+            Days without a complete daily summary are unavailable, not treated
+            as zero intake or zero deficit. If fewer days are available than the
             selected window, the result is marked as incomplete.
           </p>
         </div>

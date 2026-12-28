@@ -111,7 +111,7 @@ export const GoalInfoModal = ({
             <span className="text-foreground font-semibold">
               On-target days:
             </span>{' '}
-            the 7-day strip and Daily Ledger count a day as on target when its
+            the 7-day strip and Daily Balance count a day as on target when its
             energy balance lands within your On-target range setting (Settings →
             Food &amp; Macros).
           </p>
@@ -120,7 +120,7 @@ export const GoalInfoModal = ({
               History preserved:
             </span>{' '}
             changing your goal updates today going forward without rewriting
-            past daily snapshots.
+            past days.
           </p>
         </div>
 

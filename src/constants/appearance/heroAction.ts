@@ -113,7 +113,7 @@ export const HERO_ACTION_OPTIONS: HeroActionOption[] = [
     key: HERO_ACTION_METRICS.DEFICIT,
     label: 'Today’s balance',
     description:
-      'Deficit or surplus so far against your goal’s daily target. Opens today’s ledger.',
+      'Deficit or surplus so far against your goal’s daily target. Opens today’s day summary.',
   },
   {
     key: HERO_ACTION_METRICS.BALANCE_7D,
@@ -131,7 +131,7 @@ export const HERO_ACTION_OPTIONS: HeroActionOption[] = [
     key: HERO_ACTION_METRICS.STREAK,
     label: 'Streak',
     description:
-      'Consecutive on-target days, ending yesterday. Opens the Daily Ledger.',
+      'Consecutive on-target days, ending yesterday. Opens Daily Balance.',
   },
   {
     key: HERO_ACTION_METRICS.RESTING_HR,

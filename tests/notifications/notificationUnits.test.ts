@@ -38,8 +38,7 @@ const plan = (unitPreferences: UnitPreferences | undefined) => {
 
 const eveningBody = (unitPreferences: UnitPreferences | undefined) =>
   plan(unitPreferences).scheduled.find(
-    (item) =>
-      item.title === 'Evening ledger close-out' && item.body.includes('logged')
+    (item) => item.title === 'Evening review' && item.body.includes('logged')
   )?.body;
 
 test('the evening reminder writes energy in the chosen unit', () => {

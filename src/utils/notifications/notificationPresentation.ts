@@ -79,8 +79,8 @@ const KIND_PRESENTATION: Record<string, NotificationPresentation> = {
   [IN_APP_NOTIFICATION_KINDS.EVENING_LEDGER]: {
     icon: BookOpen,
     badgeClass: 'bg-accent-blue/15 text-accent-blue ring-1 ring-accent-blue/25',
-    categoryLabel: 'Daily ledger',
-    actionLabel: 'Review ledger',
+    categoryLabel: 'Daily balance',
+    actionLabel: 'View day summary',
   },
   [IN_APP_NOTIFICATION_KINDS.DAILY_NEAT]: {
     icon: Activity,

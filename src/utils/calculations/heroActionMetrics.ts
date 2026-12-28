@@ -489,7 +489,7 @@ const buildTodayBalanceModel = ({
     iconKey: 'gauge',
     label: 'Today’s balance',
     shortLabel: 'Today’s balance',
-    action: 'Open today’s ledger',
+    action: 'Open today’s summary',
   };
 
   // Nothing eaten yet means the "balance" is the whole day's TDEE, not a
@@ -697,7 +697,7 @@ const buildStreakModel = ({
     tilePrimaryUnit: days === 1 ? 'day' : 'days',
     tileCaption: 'On target',
     progress: null,
-    action: 'Open daily ledger',
+    action: 'Open daily balance',
     ariaDetail: `${days} ${days === 1 ? 'day' : 'days'}`,
   });
 };

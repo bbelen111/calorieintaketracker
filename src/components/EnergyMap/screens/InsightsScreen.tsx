@@ -264,7 +264,7 @@ function AdaptiveCorrectionSection({
             isText: true,
           },
       {
-        label: 'Snapshot days',
+        label: 'Tracked days',
         value: windowDays,
         unit: windowDays === 1 ? 'day' : 'days',
         muted: windowDays === 0,

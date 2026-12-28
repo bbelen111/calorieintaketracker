@@ -344,7 +344,7 @@ export const AdaptiveThermogenesisModal = ({
                 )}
                 detail={
                   tab === 'crude'
-                    ? String(crudeDetails?.windowDays ?? 0) + ' snapshot days'
+                    ? String(crudeDetails?.windowDays ?? 0) + ' tracked days'
                     : String(data.days) + ' days in goal'
                 }
               />
@@ -757,7 +757,7 @@ function TimelineView({
             <p className="text-sm text-muted mt-0.5 tabular-nums">
               Pressure {signed(pressure)}
               {windowDays
-                ? ` · ${windowDays} snapshot day${windowDays === 1 ? '' : 's'}`
+                ? ` · ${windowDays} tracked day${windowDays === 1 ? '' : 's'}`
                 : ''}
             </p>
           </div>

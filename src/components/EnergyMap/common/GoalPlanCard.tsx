@@ -782,7 +782,7 @@ const GoalProgressCard = ({
                 <button
                   type="button"
                   onClick={onOpenDayLedger}
-                  aria-label="7d calories. Open daily ledger"
+                  aria-label="7d calories. Open daily balance"
                   className={SPLIT_CELL_BUTTON_CLASS}
                 >
                   {rightLedgerCell}
@@ -892,7 +892,7 @@ const GoalProgressCard = ({
                     promptState.justDismissed ? 'goal-footer-enter' : ''
                   }`}
                 >
-                  View ledger
+                  View daily balance
                   <ChevronRight size={14} aria-hidden="true" />
                 </button>
               )}

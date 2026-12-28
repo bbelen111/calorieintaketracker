@@ -15,7 +15,7 @@ export const SCREEN_KEYS = Object.freeze({
 export const SCREEN_DEFINITIONS = Object.freeze({
   [SCREEN_KEYS.LOGBOOK]: {
     label: 'Logbook',
-    description: 'Phases and daily ledger',
+    description: 'Phases and daily balance',
   },
   [SCREEN_KEYS.TRACKER]: {
     label: 'Tracker',

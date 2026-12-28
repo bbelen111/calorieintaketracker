@@ -413,7 +413,7 @@ export const buildDueInAppNotifications = ({
           id: `${IN_APP_NOTIFICATION_KINDS.EVENING_LEDGER}:${todayKey}`,
           dedupeKey: `${IN_APP_NOTIFICATION_KINDS.EVENING_LEDGER}:${todayKey}`,
           kind: IN_APP_NOTIFICATION_KINDS.EVENING_LEDGER,
-          title: 'Evening ledger close-out',
+          title: 'Evening review',
           body: buildEveningLedgerTodayBody({
             userData,
             todayCalorieTarget,
@@ -514,7 +514,7 @@ export const buildDueInAppNotifications = ({
           dedupeKey: IN_APP_NOTIFICATION_KINDS.AT_SMART_UNLOCK,
           kind: IN_APP_NOTIFICATION_KINDS.AT_SMART_UNLOCK,
           title: 'Smart Adaptive Thermogenesis unlocked',
-          body: 'You now have enough daily snapshots and weigh-ins to enable data-driven metabolic adaptation.',
+          body: 'You now have enough logged days and weigh-ins to enable data-driven metabolic adaptation.',
           channelId: NOTIFICATION_CHANNEL_IDS.INSIGHTS,
           createdAt: nowMs,
           read: false,

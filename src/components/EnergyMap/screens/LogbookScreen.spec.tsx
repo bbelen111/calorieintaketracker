@@ -81,7 +81,7 @@ describe('LogbookScreen Daily Ledger card', () => {
     seed({});
     renderScreen();
 
-    expect(screen.getByText('Daily Ledger')).toBeInTheDocument();
+    expect(screen.getByText('Daily Balance')).toBeInTheDocument();
     expect(screen.getByText('No days yet')).toBeInTheDocument();
     expect(screen.queryByTestId('day-ledger-strip')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'New Phase' })).toBeEnabled();
@@ -275,7 +275,7 @@ describe('LogbookScreen Daily Ledger card', () => {
     const onOpenDayDetail = vi.fn();
     renderScreen({ onOpenDayLedger, onOpenDayDetail });
 
-    fireEvent.click(screen.getByRole('button', { name: /^Daily Ledger,/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Daily Balance,/ }));
     expect(onOpenDayLedger).toHaveBeenCalledTimes(1);
     expect(onOpenDayDetail).not.toHaveBeenCalled();
 
@@ -322,7 +322,7 @@ describe('LogbookScreen Daily Ledger card', () => {
 
     const missingRow = screen.getByTestId('day-ledger-yesterday-missing');
     expect(
-      within(missingRow).getByText('No snapshot recorded')
+      within(missingRow).getByText('No summary recorded')
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Yesterday,/ })).toBeNull();
     expect(within(missingRow).queryByText(/0 kcal/)).toBeNull();
@@ -486,7 +486,7 @@ describe('LogbookScreen Daily Ledger card', () => {
     renderScreen({ onOpenDayLedger });
 
     const ledgerCard = screen.getByRole('button', {
-      name: /^Daily Ledger, 1 day logged\. Open/,
+      name: /^Daily Balance, 1 day logged\. Open/,
     });
     expect(
       ledgerCard.querySelector('[data-card-hint-footer="logbookDailyLedger"]')
@@ -523,11 +523,11 @@ describe('LogbookScreen Daily Ledger card', () => {
     renderScreen({ onOpenDayLedger });
 
     const ledgerCard = screen.getByRole('button', {
-      name: 'Daily Ledger. Open',
+      name: 'Daily Balance. Open',
     });
     expect(
       ledgerCard.querySelector('[data-card-hint-footer="logbookDailyLedger"]')
-    ).toHaveTextContent('Tap to open the ledger');
+    ).toHaveTextContent('Tap to open daily balance');
 
     fireEvent.click(ledgerCard);
 

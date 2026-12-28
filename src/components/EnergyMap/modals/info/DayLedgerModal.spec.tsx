@@ -147,15 +147,13 @@ describe('DayLedgerModal', () => {
   it('renders nothing while closed', () => {
     renderModal({ isOpen: false });
 
-    expect(screen.queryByText('Daily Ledger')).not.toBeInTheDocument();
+    expect(screen.queryByText('Day summary')).not.toBeInTheDocument();
   });
 
   it('shows the honest gap-day state with no snapshot', () => {
     renderModal({ snapshot: null, dateKey: '2026-03-01' });
 
-    expect(
-      screen.getByText('No ledger recorded for this day')
-    ).toBeInTheDocument();
+    expect(screen.getByText('No summary for this day')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
   });
 

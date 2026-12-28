@@ -337,7 +337,7 @@ export const GoalModal = ({
                         )}
                       </div>
                       <p className="text-muted leading-relaxed">
-                        Today&apos;s snapshot &amp; macro targets update
+                        Today&apos;s calorie &amp; macro targets update
                         immediately. Past days stay untouched.
                       </p>
                     </div>

@@ -404,8 +404,8 @@ const DayLedgerCard = memo(function DayLedgerCard({
           onClick={handleOpen}
           aria-label={
             hasData
-              ? `Daily Ledger, ${trackedDays} ${trackedDays === 1 ? 'day' : 'days'} logged. Open`
-              : 'Daily Ledger. Open'
+              ? `Daily Balance, ${trackedDays} ${trackedDays === 1 ? 'day' : 'days'} logged. Open`
+              : 'Daily Balance. Open'
           }
           className="w-full text-left rounded-xl transition-all group pressable-card focus-ring"
         >
@@ -415,7 +415,7 @@ const DayLedgerCard = memo(function DayLedgerCard({
             </div>
             <div className="min-w-0 flex-1">
               <h2 className="text-lg font-bold text-foreground">
-                Daily Ledger
+                Daily Balance
               </h2>
               <p className="text-muted text-sm truncate">{subtitle}</p>
             </div>
@@ -510,7 +510,9 @@ const DayLedgerCard = memo(function DayLedgerCard({
             className="flex items-center justify-between pt-3"
           >
             <span className="text-xs text-accent-blue/80">
-              {hasData ? 'Tap to browse every day' : 'Tap to open the ledger'}
+              {hasData
+                ? 'Tap to browse every day'
+                : 'Tap to open daily balance'}
             </span>
             <ChevronRight
               size={16}
@@ -528,7 +530,7 @@ const DayLedgerCard = memo(function DayLedgerCard({
               onClick={() =>
                 yesterdayDateKey && onOpenDayDetail?.(yesterdayDateKey)
               }
-              aria-label={`Yesterday, ${yesterdayShortDate}. TDEE ${units.energy.value(yesterdayPreview.tdee)} ${units.energy.unit}. Open ledger`}
+              aria-label={`Yesterday, ${yesterdayShortDate}. TDEE ${units.energy.value(yesterdayPreview.tdee)} ${units.energy.unit}. Open day summary`}
               className="w-full text-left rounded-xl transition-all group pressable-card focus-ring"
             >
               <div className="flex items-center justify-between gap-2">
@@ -644,7 +646,7 @@ const DayLedgerCard = memo(function DayLedgerCard({
                 )}
               </p>
               <span className="text-[11px] text-muted shrink-0">
-                No snapshot recorded
+                No summary recorded
               </span>
             </div>
           )}

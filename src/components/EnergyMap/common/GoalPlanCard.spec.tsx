@@ -141,7 +141,9 @@ describe('GoalPlanCard', () => {
     expect(
       screen.queryByRole('button', { name: /Start a phase/ })
     ).not.toBeInTheDocument();
-    const viewLedger = screen.getByRole('button', { name: /View ledger/ });
+    const viewLedger = screen.getByRole('button', {
+      name: /View daily balance/,
+    });
     await user.click(viewLedger);
     expect(onOpenDayLedger).toHaveBeenCalledTimes(1);
     // The goal controls stay.
@@ -1170,7 +1172,7 @@ describe('GoalPlanCard', () => {
     expect(onOpenWeightTracker).toHaveBeenCalledTimes(1);
 
     await user.click(
-      screen.getByRole('button', { name: '7d calories. Open daily ledger' })
+      screen.getByRole('button', { name: '7d calories. Open daily balance' })
     );
     expect(onOpenDayLedger).toHaveBeenCalledTimes(1);
   });
@@ -1293,9 +1295,9 @@ describe('GoalPlanCard', () => {
     expect(
       screen.getByRole('button', { name: /Start a phase/, hidden: true })
     ).toBeDisabled();
-    expect(screen.getByRole('button', { name: /View ledger/ })).toHaveClass(
-      'goal-footer-enter'
-    );
+    expect(
+      screen.getByRole('button', { name: /View daily balance/ })
+    ).toHaveClass('goal-footer-enter');
 
     const evt = createEvent.transitionEnd(promptEl);
     Object.defineProperty(evt, 'propertyName', { value: 'opacity' });
@@ -1372,7 +1374,7 @@ describe('GoalPlanCard', () => {
         screen.queryByTestId('goal-plan-phase-prompt')
       ).not.toBeInTheDocument();
       expect(
-        screen.getByRole('button', { name: /View ledger/ })
+        screen.getByRole('button', { name: /View daily balance/ })
       ).not.toHaveClass('goal-footer-enter');
     } finally {
       resetMotionMode();

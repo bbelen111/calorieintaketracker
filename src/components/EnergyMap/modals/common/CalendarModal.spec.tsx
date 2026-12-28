@@ -543,7 +543,9 @@ describe('CalendarModal (ledger mode) header actions', () => {
     const onOpenRollingBalance = vi.fn();
     const { rerender } = renderLedgerModal({ onOpenRollingBalance });
 
-    expect(screen.getByRole('heading', { name: 'Ledger' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Daily Balance' })
+    ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Stats' })).toBeNull();
     const link = screen.getByRole('button', { name: 'Rolling balance' });
     fireEvent.click(link);
@@ -597,7 +599,7 @@ describe('CalendarModal (ledger mode) month summary target count', () => {
   it('keeps the day panel mounted and hidden, with every line in place, before a selection', () => {
     renderLedgerModal();
 
-    const panel = getDayPanel('View full ledger');
+    const panel = getDayPanel('View day summary');
     expect(panel).toHaveAttribute('aria-hidden', 'true');
     expect(panel).toHaveAttribute('tabindex', '-1');
     const lines = () => panel.querySelectorAll('p').length;
@@ -606,7 +608,7 @@ describe('CalendarModal (ledger mode) month summary target count', () => {
     // A selected day fills the same lines, so the panel cannot change height.
     cleanup();
     renderLedgerModal({ selectedDate: '2026-03-02' });
-    expect(getDayPanel('View full ledger').querySelectorAll('p')).toHaveLength(
+    expect(getDayPanel('View day summary').querySelectorAll('p')).toHaveLength(
       before
     );
   });
@@ -622,8 +624,8 @@ describe('CalendarModal (ledger mode) month summary target count', () => {
 
     expect(getStatTile('Balance')).toHaveTextContent('-800 kcal');
     expect(getStatTile('Balance')).toHaveTextContent('-400 a day');
-    expect(getDayPanel('View full ledger')).toHaveTextContent('-500 kcal');
-    expect(getDayPanel('View full ledger')).toHaveTextContent(
+    expect(getDayPanel('View day summary')).toHaveTextContent('-500 kcal');
+    expect(getDayPanel('View day summary')).toHaveTextContent(
       'deficit · -200 vs target'
     );
     expect(getStatTile('Month so far')).toHaveTextContent('-800');
@@ -640,7 +642,7 @@ describe('CalendarModal (ledger mode) month summary target count', () => {
       })
     );
     expect(getStatTile('Balance')).toHaveTextContent('+450 kcal');
-    expect(getDayPanel('View full ledger')).toHaveTextContent(
+    expect(getDayPanel('View day summary')).toHaveTextContent(
       'surplus · +150 vs target'
     );
   });
@@ -649,7 +651,7 @@ describe('CalendarModal (ledger mode) month summary target count', () => {
     const at = (selectedDate: string) => {
       cleanup();
       renderLedgerModal({ selectedDate, dailySnapshots: MARCH_SNAPSHOTS });
-      const panel = getDayPanel('View full ledger');
+      const panel = getDayPanel('View day summary');
       return {
         panel,
         bar: panel.querySelector<HTMLElement>('[data-part="day-bar"]')!,
@@ -699,7 +701,7 @@ describe('CalendarModal (ledger mode) month summary target count', () => {
   it('previews a day without food without a fake deficit', () => {
     renderLedgerModal({ selectedDate: '2026-03-04' });
 
-    const panel = getDayPanel('View full ledger');
+    const panel = getDayPanel('View day summary');
     const note = within(panel).getByText('No food logged');
     expect(note.previousElementSibling).toHaveTextContent('—');
     expect(note.previousElementSibling).toHaveClass('text-muted');
@@ -734,7 +736,7 @@ describe('CalendarModal (ledger mode) month summary target count', () => {
       },
     });
 
-    expect(getDayPanel('View full ledger')).toHaveTextContent('+10%');
+    expect(getDayPanel('View day summary')).toHaveTextContent('+10%');
   });
 
   it('compares the weight change with the expected one only in a well-logged month', () => {
@@ -788,17 +790,18 @@ describe('CalendarModal (ledger mode) month summary target count', () => {
 });
 
 describe('CalendarModal (ledger mode) list view', () => {
-  const getRows = () => screen.getAllByRole('button', { name: /^Ledger on / });
+  const getRows = () =>
+    screen.getAllByRole('button', { name: /^Day summary for / });
 
   it('lists each day with its balance and the running month total', () => {
     renderLedgerModal({ activeViewTab: 'list' });
 
     const rows = getRows();
     expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual([
-      'Ledger on 2026-03-04',
-      'Ledger on 2026-03-03',
-      'Ledger on 2026-03-02',
-      'Ledger on 2026-03-01',
+      'Day summary for 2026-03-04',
+      'Day summary for 2026-03-03',
+      'Day summary for 2026-03-02',
+      'Day summary for 2026-03-01',
     ]);
     expect(rows[0]).toHaveTextContent('No food logged');
     expect(rows[0]).toHaveTextContent('—-850 so far');
@@ -834,7 +837,7 @@ describe('CalendarModal (ledger mode) list view', () => {
     });
 
     fireEvent.click(
-      screen.getByRole('button', { name: 'Ledger on 2026-03-02' })
+      screen.getByRole('button', { name: 'Day summary for 2026-03-02' })
     );
     expect(onOpenDayDetail).toHaveBeenCalledExactlyOnceWith('2026-03-02');
 
@@ -882,7 +885,7 @@ describe('CalendarModal (ledger mode) list view', () => {
 
   it('shows the month, not a day selected in another month', () => {
     const { rerender } = renderLedgerModal({ selectedDate: '2026-03-01' });
-    const panel = getDayPanel('View full ledger');
+    const panel = getDayPanel('View day summary');
     expect(panel).toHaveAttribute('aria-hidden', 'false');
 
     rerender(ledgerModal({ selectedDate: '2026-03-01', currentMonth: 1 }));
@@ -935,7 +938,7 @@ describe('CalendarModal month totals while today is in progress', () => {
       },
     });
 
-    const panel = getDayPanel('View full ledger');
+    const panel = getDayPanel('View day summary');
     expect(panel).toHaveTextContent('In progress');
     expect(panel).toHaveTextContent('1,600 – 1,800 kcal remaining');
     expect(panel).toHaveTextContent('Eaten 300 of 1,900 – 2,100');
@@ -1728,7 +1731,7 @@ describe('CalendarModal unselecting a day by tapping outside the panel', () => {
     const props = { onSelectDay, selectedDate: '2026-03-02' as DateKey };
     const { rerender } = render(ledgerModal(props));
 
-    fireEvent.click(getPanel(/^Open full ledger for /));
+    fireEvent.click(getPanel(/^Open day summary for /));
     fireEvent.click(screen.getByRole('button', { name: 'March' }));
     const monthPopup = screen.getByRole('button', { name: /^Jan/ })
       .parentElement as HTMLElement;
@@ -1737,7 +1740,7 @@ describe('CalendarModal unselecting a day by tapping outside the panel', () => {
     expect(onSelectDay).not.toHaveBeenCalled();
 
     rerender(ledgerModal({ ...props, activeViewTab: 'list' }));
-    fireEvent.click(screen.getByRole('heading', { name: 'Ledger' }));
+    fireEvent.click(screen.getByRole('heading', { name: 'Daily Balance' }));
     expect(onSelectDay).not.toHaveBeenCalled();
 
     rerender(ledgerModal({ ...props, activeViewTab: 'calendar' }));

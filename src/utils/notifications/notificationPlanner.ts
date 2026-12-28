@@ -396,7 +396,7 @@ export const buildEveningLedgerTodayBody = ({
   const targetCalories = Number(todayCalorieTarget ?? NaN);
 
   if (loggedMealSlots === 0) {
-    return 'No meals logged today yet. Close out your food log before midnight.';
+    return 'No meals logged today yet. Finish logging your meals before midnight.';
   }
   if (Number.isFinite(targetCalories) && targetCalories > 0) {
     const remaining = Math.round(targetCalories - todayIntake);
@@ -406,7 +406,7 @@ export const buildEveningLedgerTodayBody = ({
         : `${energy.format(Math.abs(remaining))} over target`;
     return `${loggedMealSlots} ${loggedMealSlots === 1 ? 'meal' : 'meals'} logged (${energy.format(todayIntake)}) · ${gapText}.`;
   }
-  return `${loggedMealSlots} ${loggedMealSlots === 1 ? 'meal' : 'meals'} logged today (${energy.format(todayIntake)}). Review your ledger before midnight.`;
+  return `${loggedMealSlots} ${loggedMealSlots === 1 ? 'meal' : 'meals'} logged today (${energy.format(todayIntake)}). Review your day summary before midnight.`;
 };
 
 export const buildPhaseMilestonesForPhase = (
@@ -766,11 +766,11 @@ export const buildNotificationPlan = ({
               todayCalorieTarget,
               todayKey,
             })
-          : 'Review today’s intake, activity, and expenditure before midnight finalizes the ledger.';
+          : 'Review today’s intake, activity, and expenditure before midnight finalizes the day.';
       pushCandidate(
         createScheduledItem({
           id: NOTIFICATION_ID_RANGES.EVENING_LEDGER + offset,
-          title: 'Evening ledger close-out',
+          title: 'Evening review',
           body,
           at,
           channelId: NOTIFICATION_CHANNEL_IDS.REMINDERS,
@@ -868,7 +868,7 @@ export const buildNotificationPlan = ({
         key: 'at_smart_unlock',
         id: NOTIFICATION_ID_RANGES.AT_SMART_UNLOCK,
         title: 'Smart Adaptive Thermogenesis unlocked',
-        body: 'You now have enough daily snapshots and weigh-ins to enable data-driven metabolic adaptation.',
+        body: 'You now have enough logged days and weigh-ins to enable data-driven metabolic adaptation.',
         channelId: NOTIFICATION_CHANNEL_IDS.INSIGHTS,
         extra: {
           route: NOTIFICATION_ROUTES.OPEN_SETTINGS_PAGE,

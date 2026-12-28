@@ -208,7 +208,7 @@ export const DayLedgerModal = ({
     isOpen,
     isClosing,
     onClose,
-    name: 'Daily ledger',
+    name: 'Day summary',
     icon: BookOpen,
     dateKey,
     isToday,
@@ -228,7 +228,7 @@ export const DayLedgerModal = ({
               <BookOpen className="text-muted" size={28} />
             </div>
             <h4 className="text-foreground font-bold mb-1">
-              No ledger recorded for this day
+              No summary for this day
             </h4>
             <p className="text-muted text-sm">
               Use the arrows above to jump to the nearest tracked day.

@@ -764,10 +764,10 @@ export const NotificationsSettingsSection = ({
             </div>
 
             <RuleCard
-              title="Evening ledger close-out"
+              title="Evening review"
               description="Summarizes meals logged and remaining calories before midnight"
               checked={rules.eveningLedger.enabled}
-              ariaLabel="Toggle evening ledger close-out reminder"
+              ariaLabel="Toggle evening review reminder"
               onToggle={() =>
                 updateRule('eveningLedger', {
                   enabled: !rules.eveningLedger.enabled,
@@ -776,10 +776,10 @@ export const NotificationsSettingsSection = ({
             >
               <TimeChipButton
                 time={rules.eveningLedger.time}
-                ariaLabel="Set evening ledger reminder time"
+                ariaLabel="Set evening review reminder time"
                 onClick={() =>
                   pickTime(
-                    'Evening Ledger Time',
+                    'Evening Review Time',
                     rules.eveningLedger.time,
                     (nextTime) =>
                       updateRule('eveningLedger', { time: nextTime })
@@ -844,7 +844,7 @@ export const NotificationsSettingsSection = ({
 
             <RuleCard
               title="Smart Adaptive Thermogenesis unlock"
-              description="One-time alert once you collect enough snapshots and weigh-ins"
+              description="One-time alert once you collect enough logged days and weigh-ins"
               checked={rules.atUnlockAlert.enabled}
               ariaLabel="Toggle Smart Adaptive Thermogenesis unlock alert"
               onToggle={() =>

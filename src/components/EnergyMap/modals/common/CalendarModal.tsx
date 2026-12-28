@@ -855,7 +855,7 @@ export const CalendarModal = ({
           <LedgerListRowContent day={day} units={units} todayStr={todayStr} />
         ),
         onRowClick: (day: LedgerListDay) => onOpenDayDetail?.(day.date),
-        getRowAriaLabel: (day) => `Ledger on ${day.date}`,
+        getRowAriaLabel: (day) => `Day summary for ${day.date}`,
         emptyMessage: 'No days recorded yet.',
       };
     }
@@ -1270,7 +1270,7 @@ export const CalendarModal = ({
 
   const dayPreviewAriaLabel = isLedger
     ? ledgerDayPreview
-      ? `Open full ledger for ${ledgerDayPreview.date}`
+      ? `Open day summary for ${ledgerDayPreview.date}`
       : undefined
     : isActivity
       ? dayPanelDate
@@ -1301,7 +1301,7 @@ export const CalendarModal = ({
         <div className="flex flex-wrap items-center justify-between mb-4 gap-2">
           <h3 className="text-foreground font-black text-2xl flex items-center gap-2">
             {isLedger
-              ? 'Ledger'
+              ? 'Daily Balance'
               : isActivity
                 ? 'Activity'
                 : isMeasurement

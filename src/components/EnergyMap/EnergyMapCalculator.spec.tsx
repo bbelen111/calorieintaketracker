@@ -1633,8 +1633,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       plan = await reconcileNotifications();
     });
     expect(
-      plan!.scheduled.find((item) => item.title === 'Evening ledger close-out')!
-        .body
+      plan!.scheduled.find((item) => item.title === 'Evening review')!.body
     ).toBe(`1 meal logged (500 kcal) · ${remaining} kcal remaining vs target.`);
   });
 
@@ -2021,14 +2020,14 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       await screen.findByRole('button', { name: /^Yesterday,/ })
     );
 
-    expect(await screen.findByText('Daily ledger')).toBeInTheDocument();
+    expect(await screen.findByText('Day summary')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Close' }));
-    await waitFor(() => expect(screen.queryByText('Daily ledger')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Day summary')).toBeNull());
 
-    await user.click(screen.getByRole('button', { name: /^Daily Ledger,/ }));
+    await user.click(screen.getByRole('button', { name: /^Daily Balance,/ }));
     expect(await screen.findByText('Month balance')).toBeInTheDocument();
 
-    const previewBtn = screen.getByText('View full ledger').closest('button');
+    const previewBtn = screen.getByText('View day summary').closest('button');
     expect(previewBtn).toHaveAttribute('aria-hidden', 'true');
   });
 
@@ -2052,7 +2051,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     await user.click(
       await screen.findByRole('button', { name: /^Yesterday,/ })
     );
-    await screen.findByText('Daily ledger');
+    await screen.findByText('Day summary');
     await user.click(screen.getByRole('button', { name: /^Activity.*steps/ }));
     expect(await screen.findByText('Activity log')).toBeInTheDocument();
     expect(screen.getAllByRole('dialog')).toHaveLength(2);
@@ -2075,7 +2074,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
 
     await tapTab(user, 'Logbook');
     await user.click(
-      await screen.findByRole('button', { name: /^Daily Ledger/ })
+      await screen.findByRole('button', { name: /^Daily Balance/ })
     );
     expect(await screen.findByText('Month balance')).toBeInTheDocument();
 

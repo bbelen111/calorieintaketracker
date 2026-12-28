@@ -32,7 +32,7 @@ export const NOTIFICATION_CHANNELS: readonly Channel[] = Object.freeze([
   {
     id: NOTIFICATION_CHANNEL_IDS.REMINDERS,
     name: 'Daily Reminders',
-    description: 'Weigh-in, meal logging, evening ledger, and step reminders.',
+    description: 'Weigh-in, meal logging, evening review, and step reminders.',
     importance: 4, // high (enables heads-up banners on Samsung One UI / Android)
     visibility: 1, // public
     vibration: true,
