@@ -31,11 +31,15 @@ export const CardStatSplit = ({
     data-testid={testId}
     className={`grid ${middle ? 'grid-cols-3' : 'grid-cols-2'} items-stretch ${className}`}
   >
-    <div className="min-w-0 pr-4">{left}</div>
+    <div className="min-w-0 flex flex-col pr-4">{left}</div>
     {middle && (
-      <div className="min-w-0 px-4 border-l border-border/50">{middle}</div>
+      <div className="min-w-0 flex flex-col px-4 border-l border-border/50">
+        {middle}
+      </div>
     )}
-    <div className="min-w-0 pl-4 border-l border-border/50">{right}</div>
+    <div className="min-w-0 flex flex-col pl-4 border-l border-border/50">
+      {right}
+    </div>
   </div>
 );
 

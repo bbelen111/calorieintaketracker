@@ -152,6 +152,22 @@ const SHORT_DATE: Intl.DateTimeFormatOptions = {
 };
 const PHASE_PROMPT_EXIT_MS = 240;
 
+// Shared 4-track vertical rhythm for the paired Goal / Phase split readouts
+// (label -> primary figure -> status/strip -> reference caption), so every
+// horizontal band aligns across the divider at every font-scale and density.
+const SPLIT_LABEL_ROW_CLASS =
+  'flex min-h-[calc(11px*var(--font-scale)+var(--spacing)*1.5)] items-center justify-between gap-1';
+const SPLIT_VALUE_CLASS = 'mt-1 text-lg leading-tight tabular-nums truncate';
+const SPLIT_SIGNAL_ROW_CLASS =
+  'mt-1.5 flex min-h-[calc(1rem*var(--font-scale))] items-center';
+const SPLIT_CAPTION_CLASS =
+  'mt-1.5 text-[11px] leading-snug text-muted truncate tabular-nums';
+// Negative -m-1.5 expands the interactive hit area on all four sides without
+// indenting the right content edge (plain w-full + -m-1.5 would shrink the
+// inner right edge by 3 spacing units).
+const SPLIT_CELL_BUTTON_CLASS =
+  'flex flex-1 flex-col w-[calc(100%+var(--spacing)*3)] text-left rounded-xl -m-1.5 p-1.5 transition-colors pressable-inline focus-ring md:hover:bg-surface-highlight/50';
+
 /**
  * Shared cap backdrop layer for the 3 locked-in Appearance -> Home card styles.
  * Reused by `HomeLayoutSettingsSection` so its live preview always stays 1:1.
@@ -407,12 +423,14 @@ const AdherenceSplitCell = ({
       : `${ledger.loggedDays} of ${ledger.windowDays} logged`;
 
   return (
-    <div data-testid="goal-plan-adherence">
-      <div className="flex items-center justify-between gap-1">
-        <p className="text-[11px] font-semibold text-muted">7d calories</p>
+    <div data-testid="goal-plan-adherence" className="min-w-0">
+      <div className={SPLIT_LABEL_ROW_CLASS}>
+        <p className="text-[11px] font-semibold leading-none text-muted">
+          7d calories
+        </p>
         <span className="inline-flex items-center gap-1 shrink-0">
           {ledger.streak >= 2 && (
-            <span className="inline-flex items-center gap-0.5 rounded-full border border-accent-orange/40 bg-accent-orange/15 px-1.5 py-0.5 text-[10px] font-semibold text-accent-orange tabular-nums">
+            <span className="inline-flex items-center gap-0.5 rounded-full border border-accent-orange/40 bg-accent-orange/15 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-accent-orange tabular-nums">
               <Flame size={10} aria-hidden="true" />
               {ledger.streak}d
             </span>
@@ -427,7 +445,7 @@ const AdherenceSplitCell = ({
         </span>
       </div>
       <p
-        className={`text-lg font-extrabold leading-tight mt-1 tabular-nums ${
+        className={`${SPLIT_VALUE_CLASS} font-extrabold ${
           hasLoggedDays ? 'text-foreground' : 'text-muted'
         }`}
       >
@@ -435,26 +453,32 @@ const AdherenceSplitCell = ({
       </p>
       {hasLoggedDays ? (
         <>
-          <div className="mt-2">
-            <DayBalanceStrip
-              days={ledger.days}
-              variant="flat"
-              colorMode="adherence"
-              heightClass="h-2"
-              testId="goal-plan-strip"
-              ariaLabel={`${ledger.loggedDays} of ${ledger.windowDays} recent days logged`}
-              getDayTitle={formatShortDate}
-            />
+          <div className={SPLIT_SIGNAL_ROW_CLASS}>
+            <div className="w-full">
+              <DayBalanceStrip
+                days={ledger.days}
+                variant="flat"
+                colorMode="adherence"
+                heightClass="h-2"
+                testId="goal-plan-strip"
+                ariaLabel={`${ledger.loggedDays} of ${ledger.windowDays} recent days logged`}
+                getDayTitle={formatShortDate}
+              />
+            </div>
           </div>
           <p
             data-testid="goal-plan-adherence-caption"
-            className="text-[11px] text-muted mt-1 truncate tabular-nums"
+            className={SPLIT_CAPTION_CLASS}
           >
             {stripCaption}
           </p>
         </>
       ) : (
-        <p className="text-xs text-muted mt-1 truncate">{emptyText}</p>
+        <div className={SPLIT_SIGNAL_ROW_CLASS}>
+          <p className="text-xs leading-tight text-muted truncate">
+            {emptyText}
+          </p>
+        </div>
       )}
     </div>
   );
@@ -636,9 +660,11 @@ const GoalProgressCard = ({
     : null;
 
   const leftTrendCell = (
-    <div data-testid="goal-plan-trend">
-      <div className="flex items-center justify-between gap-1">
-        <p className="text-[11px] font-semibold text-muted">Weekly pace</p>
+    <div data-testid="goal-plan-trend" className="min-w-0">
+      <div className={SPLIT_LABEL_ROW_CLASS}>
+        <p className="text-[11px] font-semibold leading-none text-muted">
+          Weekly pace
+        </p>
         {canOpenWeight && (
           <ChevronRight
             size={13}
@@ -649,30 +675,31 @@ const GoalProgressCard = ({
       </div>
       {trend ? (
         <>
-          <p className="text-lg font-extrabold text-foreground tabular-nums leading-tight mt-1 truncate">
+          <p className={`${SPLIT_VALUE_CLASS} font-extrabold text-foreground`}>
             {units.bodyWeight.formatRate(trend.weeklyRate)}
           </p>
           {trend.alignment && (
-            <p className={`text-xs mt-1 truncate ${trend.alignment.color}`}>
-              {shortenVerdict(trend.alignment.text)}
-            </p>
+            <div className={SPLIT_SIGNAL_ROW_CLASS}>
+              <p
+                className={`text-xs leading-tight truncate ${trend.alignment.color}`}
+              >
+                {shortenVerdict(trend.alignment.text)}
+              </p>
+            </div>
           )}
         </>
       ) : (
         <>
-          <p className="text-lg font-extrabold text-muted tabular-nums leading-tight mt-1">
-            —
-          </p>
-          <p className="text-xs text-muted mt-1 truncate">
-            {canOpenWeight ? 'Log weigh-in' : 'Need more data'}
-          </p>
+          <p className={`${SPLIT_VALUE_CLASS} font-extrabold text-muted`}>—</p>
+          <div className={SPLIT_SIGNAL_ROW_CLASS}>
+            <p className="text-xs leading-tight text-muted truncate">
+              {canOpenWeight ? 'Log weigh-in' : 'Need more data'}
+            </p>
+          </div>
         </>
       )}
       {goalTargetRate && (
-        <p
-          data-testid="goal-plan-target-rate"
-          className="text-[11px] text-muted mt-1 truncate tabular-nums"
-        >
+        <p data-testid="goal-plan-target-rate" className={SPLIT_CAPTION_CLASS}>
           {goalTargetRate}
         </p>
       )}
@@ -734,7 +761,7 @@ const GoalProgressCard = ({
                   type="button"
                   onClick={onOpenWeightTracker}
                   aria-label="Weekly pace. Open weight tracker"
-                  className="w-full text-left rounded-xl -m-1.5 p-1.5 transition-colors pressable-inline focus-ring md:hover:bg-surface-highlight/50"
+                  className={SPLIT_CELL_BUTTON_CLASS}
                 >
                   {leftTrendCell}
                 </button>
@@ -748,7 +775,7 @@ const GoalProgressCard = ({
                   type="button"
                   onClick={onOpenDayLedger}
                   aria-label="7d calories. Open daily ledger"
-                  className="w-full text-left rounded-xl -m-1.5 p-1.5 transition-colors pressable-inline focus-ring md:hover:bg-surface-highlight/50"
+                  className={SPLIT_CELL_BUTTON_CLASS}
                 >
                   {rightLedgerCell}
                 </button>
@@ -905,6 +932,11 @@ const PhaseProgressCard = ({
     : Object.hasOwn(goals, goalType)
       ? getGoalWeeklyTarget(goalType, 'weight', units)
       : null;
+  const phaseTargetRateLabel = targetRate
+    ? hasPlan
+      ? `Target ${targetRate}`
+      : targetRate
+    : null;
   const verdict = hasPlan
     ? model.pace.verdict
     : trend && getGoalAlignmentText(trend, goalType);
@@ -938,17 +970,6 @@ const PhaseProgressCard = ({
     footerRight = (
       <>
         Target <Value>{target}</Value>
-        {targetRate && ` · ${targetRate}`}
-      </>
-    );
-  } else if (targetRate) {
-    footerRight = hasPlan ? (
-      <>
-        Target <Value>{targetRate}</Value>
-      </>
-    ) : (
-      <>
-        Goal <Value>{targetRate}</Value>
       </>
     );
   } else if (model.startDate && hasWeights) {
@@ -1027,46 +1048,70 @@ const PhaseProgressCard = ({
         testId="goal-plan-phase-split"
         className=""
         left={
-          <div data-testid="goal-plan-phase-pace">
-            <p className="text-[11px] font-semibold text-muted">Pace</p>
+          <div data-testid="goal-plan-phase-pace" className="min-w-0">
+            <div className={SPLIT_LABEL_ROW_CLASS}>
+              <p className="text-[11px] font-semibold leading-none text-muted">
+                Pace
+              </p>
+            </div>
             {model.startsInDays > 0 ? (
               <>
-                <p className="text-base font-bold text-foreground leading-tight mt-1 truncate">
+                <p className={`${SPLIT_VALUE_CLASS} font-bold text-foreground`}>
                   Upcoming
                 </p>
-                <p className="text-xs text-muted mt-1 truncate">
-                  Starts {formatShortDate(model.startDate)}
-                </p>
+                <div className={SPLIT_SIGNAL_ROW_CLASS}>
+                  <p className="text-xs leading-tight text-muted truncate">
+                    Starts {formatShortDate(model.startDate)}
+                  </p>
+                </div>
               </>
             ) : trend ? (
               <>
-                <p className="text-lg font-extrabold text-foreground tabular-nums leading-tight mt-1 truncate">
+                <p
+                  className={`${SPLIT_VALUE_CLASS} font-extrabold text-foreground`}
+                >
                   {units.bodyWeight.formatRate(trend.weeklyRate)}
                 </p>
                 {verdict && (
-                  <p className={`text-xs mt-1 truncate ${verdict.color}`}>
-                    {shortenVerdict(verdict.text)}
-                  </p>
+                  <div className={SPLIT_SIGNAL_ROW_CLASS}>
+                    <p
+                      className={`text-xs leading-tight truncate ${verdict.color}`}
+                    >
+                      {shortenVerdict(verdict.text)}
+                    </p>
+                  </div>
                 )}
               </>
             ) : currentKg !== null ? (
               <>
-                <p className="text-base font-bold text-foreground leading-tight mt-1 truncate">
+                <p className={`${SPLIT_VALUE_CLASS} font-bold text-foreground`}>
                   Pending
                 </p>
-                <p className="text-xs text-muted mt-1 truncate">
-                  Rate after {PHASE_RATE_MIN_SPAN_DAYS} days
-                </p>
+                <div className={SPLIT_SIGNAL_ROW_CLASS}>
+                  <p className="text-xs leading-tight text-muted truncate">
+                    Rate after {PHASE_RATE_MIN_SPAN_DAYS} days
+                  </p>
+                </div>
               </>
             ) : (
               <>
-                <p className="text-lg font-extrabold text-muted tabular-nums leading-tight mt-1">
+                <p className={`${SPLIT_VALUE_CLASS} font-extrabold text-muted`}>
                   —
                 </p>
-                <p className="text-xs text-muted mt-1 truncate">
-                  No weigh-in yet
-                </p>
+                <div className={SPLIT_SIGNAL_ROW_CLASS}>
+                  <p className="text-xs leading-tight text-muted truncate">
+                    No weigh-in yet
+                  </p>
+                </div>
               </>
+            )}
+            {phaseTargetRateLabel && (
+              <p
+                data-testid="goal-plan-phase-target-rate"
+                className={SPLIT_CAPTION_CLASS}
+              >
+                {phaseTargetRateLabel}
+              </p>
             )}
           </div>
         }

@@ -573,11 +573,17 @@ describe('GoalPlanCard', () => {
     expect(startRow).toHaveTextContent(/Start 80(\.0)? ?kg/);
     expect(startRow).toHaveTextContent(/Now 79(\.0)? ?kg \(-1\.0 ?kg\)/);
     const targetRow = screen.getByTestId('goal-plan-phase-target');
-    expect(targetRow).toHaveTextContent(/Target 76(\.0)? ?kg · -0\.70 kg\/wk/);
+    expect(targetRow).toHaveTextContent(/^Target 76(\.0)? ?kg$/);
     // One day of weigh-ins is a change, not yet a rate.
     const paceCell = screen.getByTestId('goal-plan-phase-pace');
     expect(paceCell).toHaveTextContent('Pending');
     expect(paceCell).toHaveTextContent('Rate after 7 days');
+    expect(paceCell).toContainElement(
+      screen.getByTestId('goal-plan-phase-target-rate')
+    );
+    expect(screen.getByTestId('goal-plan-phase-target-rate')).toHaveTextContent(
+      'Target -0.70 kg/wk'
+    );
     expect(screen.getByTestId('goal-plan-adherence')).toHaveTextContent('1/2');
     expect(screen.getByTestId('goal-plan-strip')).toBeInTheDocument();
   });
@@ -624,8 +630,10 @@ describe('GoalPlanCard', () => {
       ],
     });
     const targetRow = screen.getByTestId('goal-plan-phase-target');
-    expect(targetRow).toHaveTextContent('Target 14.5% BF');
-    expect(targetRow).toHaveTextContent('Gain 0.25–0.45 kg/wk');
+    expect(targetRow).toHaveTextContent(/^Target 14\.5% BF$/);
+    expect(screen.getByTestId('goal-plan-phase-target-rate')).toHaveTextContent(
+      'Gain 0.25–0.45 kg/wk'
+    );
     expect(screen.getByTestId('goal-plan-phase-pace')).toHaveTextContent(
       '+0.05 kg/wkOff track'
     );
@@ -662,11 +670,14 @@ describe('GoalPlanCard', () => {
         /Start 80(\.0)? ?kg · Now 79(\.0)? ?kg \(-1\.0 ?kg\)/
       );
       expect(screen.getByTestId('goal-plan-phase-target')).toHaveTextContent(
-        /Target 76(\.0)? ?kg · -0\.51 kg\/wk/
+        /^Target 76(\.0)? ?kg$/
       );
       expect(screen.getByTestId('goal-plan-phase-pace')).toHaveTextContent(
         '-0.50 kg/wk'
       );
+      expect(
+        screen.getByTestId('goal-plan-phase-target-rate')
+      ).toHaveTextContent('Target -0.51 kg/wk');
     });
 
     it('shows Upcoming with the start date before a phase begins', () => {
