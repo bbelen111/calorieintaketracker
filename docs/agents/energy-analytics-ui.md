@@ -37,7 +37,7 @@
 - **Each day is judged by its own targets.** Calories use the saved snapshot target; a finished day without one is averaged but not judged (grey bar). Macros use `snapshot.macroTargets`; days saved without them borrow the current targets, and the screen says so (`vs current target`).
 - **Deviation is intake minus target**, so eating above target is `+`. This matches the app's display sign, not the stored `deficit`.
 - **Selecting a bar switches the whole screen to that day or month** instead of opening a selection card, which would cover the tapped bar. A swipe clears the selection. `Open in Tracker` / `Log food` close Calorie Stats and a food calendar under it; `View days` opens the 30-day view ending with that month.
-- **The chart mounts only the slots around the view** (one window before, two after) and scales its axis over the whole history, so it holds still while swiping. Its scroll position follows `startIndex`; a settled swipe is within half a slot of it and is not moved again.
+- **The chart mounts only the slots around the view** (one window before, two after) and scales its axis over the whole history, so it holds still while swiping. Its scroll position follows `startIndex`; a scroll within half a slot of it, or one that arrives with a new width, is not a swipe and must not clear the selection.
 - The target button opens Calorie Map for calories and the macro picker for a macro.
 
 ### Daily NEAT Override Frontend

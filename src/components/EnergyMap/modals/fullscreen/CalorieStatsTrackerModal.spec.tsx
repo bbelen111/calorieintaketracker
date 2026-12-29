@@ -171,6 +171,32 @@ describe('CalorieStatsTrackerModal', () => {
     expect(screen.getByText('3 of 4 days logged')).toBeInTheDocument();
   });
 
+  it('ends a selection on a swipe, but not when the chart changes width', async () => {
+    let width = 350;
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(
+      () => width
+    );
+    seedWeek();
+    renderModal();
+    const chart = screen.getByRole('group', { name: 'Calories chart' });
+
+    // A day without food shortens the page, which can hide its scrollbar.
+    await userEvent.click(getDay(2));
+    width = 365;
+    fireEvent.scroll(chart);
+    expect(getDay(2)).toHaveAttribute('aria-pressed', 'true');
+
+    // The chart then moves itself back into place, in more than one event.
+    width = 350;
+    fireEvent.scroll(chart);
+    fireEvent.scroll(chart);
+    expect(getDay(2)).toHaveAttribute('aria-pressed', 'true');
+
+    chart.scrollLeft -= 100;
+    fireEvent.scroll(chart);
+    expect(getDay(2)).toHaveAttribute('aria-pressed', 'false');
+  });
+
   it('switches to a macro and says which target it is measured against', async () => {
     seedWeek();
     const onEditCalorieTarget = vi.fn();

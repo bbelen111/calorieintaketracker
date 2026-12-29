@@ -91,7 +91,6 @@ export const CalorieStatsChart = ({
   const style = getStatsMetricStyle(metric);
 
   const scrollerRef = useRef<HTMLDivElement | null>(null);
-  const isOwnScrollRef = useRef(false);
   const settleTimeoutRef = useRef<TimeoutHandle | null>(null);
   // Where the view is during a swipe, in whole windows; `null` once it settles.
   const [swipePage, setSwipePage] = useState<number | null>(null);
@@ -109,25 +108,21 @@ export const CalorieStatsChart = ({
   );
   const slotWidth = (width || FALLBACK_WIDTH) / windowSize;
 
+  const isInPlace = useCallback(
+    (node: HTMLDivElement) =>
+      Math.abs(node.scrollLeft - startIndex * slotWidth) <= slotWidth / 2 + 1,
+    [slotWidth, startIndex]
+  );
+
   // Before paint, so the oldest days never flash. A settled swipe is already
-  // within half a slot of its index, and is left alone.
+  // in place and is not moved again; one under way sets the index itself.
   useLayoutEffect(() => {
     const node = scrollerRef.current;
-    if (!node || width === 0) return undefined;
-    const left = startIndex * slotWidth;
-    if (Math.abs(node.scrollLeft - left) <= slotWidth / 2 + 1) {
-      return undefined;
+    if (!node || width === 0 || settleTimeoutRef.current) return;
+    if (!isInPlace(node)) {
+      node.scrollLeft = startIndex * slotWidth;
     }
-    isOwnScrollRef.current = true;
-    node.scrollLeft = left;
-    const frame = requestAnimationFrame(() => {
-      isOwnScrollRef.current = false;
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-      isOwnScrollRef.current = false;
-    };
-  }, [mountCount, slotWidth, slots.length, startIndex, width]);
+  }, [isInPlace, mountCount, slotWidth, slots.length, startIndex, width]);
 
   useEffect(
     () => () => {
@@ -137,14 +132,14 @@ export const CalorieStatsChart = ({
   );
 
   const handleScroll = () => {
-    if (isOwnScrollRef.current) {
-      isOwnScrollRef.current = false;
-      return;
-    }
+    const node = scrollerRef.current;
+    // A new width (a rotation, or a scrollbar that comes or goes) moves the
+    // scroll position too, before the slots are laid out again.
+    if (!node?.clientWidth || node.clientWidth !== width) return;
+    // Moved into place by the effect above, or not yet by half a slot.
+    if (!settleTimeoutRef.current && isInPlace(node)) return;
     // A swipe means "show me these days", so it ends a selection.
     onSelect(null);
-    const node = scrollerRef.current;
-    if (!node?.clientWidth) return;
     const index = Math.round(node.scrollLeft / (node.clientWidth / windowSize));
     setSwipePage(Math.floor(index / windowSize));
     if (settleTimeoutRef.current) clearTimeout(settleTimeoutRef.current);
