@@ -710,7 +710,9 @@ describe('HomeScreen Option A target clarity', () => {
     expect(screen.getByTestId('goal-plan-subtitle')).toHaveTextContent(
       'planned for 10,000 steps'
     );
-    expect(screen.getByText(/Activity Burn tracks your real/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Activity Burn tracks your real/i)
+    ).toBeInTheDocument();
     expect(screen.getByTestId('home-calorie-map')).toHaveTextContent(
       'Planned · 10k'
     );

@@ -16,7 +16,6 @@ import { getDefaultEnergyMapData } from '../../../utils/data/storage.ts';
 import { DEFAULT_UNIT_PREFERENCES } from '../../../constants/units/units.ts';
 import { getTodayDateKey } from '../../../utils/data/dateKeys.ts';
 import { DAY_SWAP_OUT_MS } from '../../../hooks/useDaySwapAnimation.ts';
-import type { CalorieTargetOption } from '../../../hooks/useCalorieTargetAndBreakdown.ts';
 import type { DateKey } from '../../../types/primitives.ts';
 
 const HINT_TEXT = 'Tap your macros to edit the split';
@@ -931,30 +930,7 @@ describe('TrackerScreen macro helper', () => {
   });
 });
 
-describe('TrackerScreen calorie header and target dropdown', () => {
-  const SAMPLE_OPTIONS = [
-    {
-      id: 'step_range:10k',
-      key: 'step_range:10k',
-      type: 'step_range',
-      label: 'Step Range',
-      steps: '10k',
-      targetCalories: 2400,
-      tdee: 2400,
-      difference: 0,
-    },
-    {
-      id: 'step_range:12k',
-      key: 'step_range:12k',
-      type: 'step_range',
-      label: 'Step Range',
-      steps: '12k',
-      targetCalories: 2500,
-      tdee: 2500,
-      difference: 0,
-    },
-  ];
-
+describe('TrackerScreen calorie header and target cue', () => {
   beforeEach(() => {
     MotionGlobalConfig.skipAnimations = true;
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -1030,9 +1006,7 @@ describe('TrackerScreen calorie header and target dropdown', () => {
       />
     );
 
-    expect(
-      screen.queryByTestId('tracker-target-cue')
-    ).not.toBeInTheDocument();
+    expect(screen.queryByTestId('tracker-target-cue')).not.toBeInTheDocument();
     expect(screen.getByText('Saved target')).toBeInTheDocument();
   });
 });

@@ -783,7 +783,6 @@ export const SettingsModal = ({
   onCustomTdeeModifierPickerClick,
   onStepGoalPickerClick,
   onStepLengthPickerClick,
-  onStepRangesClick,
   onGoalPickerClick,
   onCalorieTargetPickerClick,
   onMacroPickerClick,
@@ -899,7 +898,6 @@ export const SettingsModal = ({
       onRequestBack,
       onStepGoalPickerClick,
       onStepLengthPickerClick,
-      onStepRangesClick,
     ]
   );
 

@@ -600,9 +600,9 @@ describe('useCalorieTargetAndBreakdown', () => {
     expect(result.current.controller.activeTargetResolution.mode).toBe(
       'auto_bumped'
     );
-    expect(result.current.controller.selectedCalorieTargetData.targetCalories).toBeGreaterThanOrEqual(
-      targetAt10k
-    );
+    expect(
+      result.current.controller.selectedCalorieTargetData.targetCalories
+    ).toBeGreaterThanOrEqual(targetAt10k);
     expect(result.current.controller.activeTargetCue.isAutoBumped).toBe(true);
     expect(result.current.controller.isExplicitStepRangeSelected).toBe(false);
   });

@@ -129,7 +129,9 @@ afterEach(() => {
   useEnergyMapStore.setState(initialStoreState, true);
 });
 
-const renderModal = (props: Partial<Parameters<typeof CalorieMapModal>[0]> = {}) =>
+const renderModal = (
+  props: Partial<Parameters<typeof CalorieMapModal>[0]> = {}
+) =>
   render(
     <CalorieMapModal
       isOpen
@@ -197,9 +199,7 @@ describe('CalorieMapModal (Unified Target Hub)', () => {
 
     // No divider heading directly before Step Estimator (no "What-If" / "Step Estimator" separator line)
     expect(screen.queryByText(/What-If/i)).not.toBeInTheDocument();
-    expect(
-      estimator.previousElementSibling === stepRanges
-    ).toBe(true);
+    expect(estimator.previousElementSibling === stepRanges).toBe(true);
   });
 
   it('renders a grouped Average Steps card with selectable window chips', async () => {
@@ -255,9 +255,7 @@ describe('CalorieMapModal (Unified Target Hub)', () => {
     expect(onSelectCalorieTarget).not.toHaveBeenCalled();
 
     // Step range card click selects immediately
-    await user.click(
-      screen.getByRole('button', { name: /Select 12k range/i })
-    );
+    await user.click(screen.getByRole('button', { name: /Select 12k range/i }));
     expect(onSelectCalorieTarget).toHaveBeenCalledWith(
       expect.objectContaining({ key: 'step_range:12k' })
     );
@@ -294,7 +292,9 @@ describe('CalorieMapModal (Unified Target Hub)', () => {
       activeTargetResolution: offlineResolution,
       activeTargetCue: describeActiveTargetCue(offlineResolution),
     });
-    expect(screen.getByText(/Health sync is disconnected/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Health sync is disconnected/i)
+    ).toBeInTheDocument();
     expect(screen.getByText('Offline')).toBeInTheDocument();
 
     const bumpedResolution: EatingTargetResolution = {

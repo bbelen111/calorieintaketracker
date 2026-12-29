@@ -509,8 +509,8 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                 Above your {activeTargetResolution.shortLabel} plan
               </p>
               <p className="text-muted leading-relaxed">
-                Live steps ({(activeTargetResolution.steps ?? 0).toLocaleString()}
-                ) passed{' '}
+                Live steps (
+                {(activeTargetResolution.steps ?? 0).toLocaleString()}) passed{' '}
                 {(activeTargetResolution.plannedSteps ?? 0).toLocaleString()},
                 so today&apos;s target automatically stepped up to live.
               </p>
@@ -590,8 +590,7 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                     <p className="text-muted text-xs tabular-nums">
                       {(
                         liveStepData?.stepCount ??
-                        Number(liveOption.steps) ??
-                        0
+                        (Number(liveOption.steps) || 0)
                       ).toLocaleString()}{' '}
                       steps today · Default
                     </p>

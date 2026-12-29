@@ -11,6 +11,7 @@ import { getTodayDateKey } from '../../../../utils/data/dateKeys.ts';
 import { getDefaultEnergyMapData } from '../../../../utils/data/storage.ts';
 import type { ComponentProps } from 'react';
 import type { EnergyMapState } from '../../../../store/useEnergyMapStore.ts';
+import type { DateKey } from '../../../../types/primitives.ts';
 
 type ModalProps = ComponentProps<typeof CalorieBreakdownModal>;
 

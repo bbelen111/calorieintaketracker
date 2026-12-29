@@ -751,7 +751,7 @@ test('resolveStepInputForDate handles today injection, live/manual precedence, a
         source: 'healthConnect',
       },
     ],
-  } as Partial<UserData>;
+  } as unknown as Partial<UserData>;
 
   // Today with legacy injectCalorieTargetStepsToTdee=true while connected still uses tracked steps.
   assert.deepEqual(
@@ -917,8 +917,8 @@ test('DEFAULT_CALORIE_TARGET_SELECTION defaults to live_steps', () => {
 test('resolveFallbackPlannedTargetSteps orders step_goal -> step_range -> average_steps for live_steps', () => {
   const todayKey = '2026-12-09' as DateKey;
   const stepEntries = [
-    { date: '2026-12-08', steps: 9200 },
-    { date: '2026-12-07', steps: 9200 },
+    { date: '2026-12-08' as DateKey, steps: 9200, source: 'healthConnect' },
+    { date: '2026-12-07' as DateKey, steps: 9200, source: 'healthConnect' },
   ];
 
   // Prefers step_goal over step_range.

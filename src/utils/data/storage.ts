@@ -2037,12 +2037,10 @@ function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
     fallback: defaults.selectedTrainingType,
   });
 
-  const {
-    injectCalorieTargetStepsToTdee: _legacyInjectSteps,
-    ...restInput
-  } = normalizedInput as typeof normalizedInput & {
-    injectCalorieTargetStepsToTdee?: unknown;
-  };
+  const { injectCalorieTargetStepsToTdee: _legacyInjectSteps, ...restInput } =
+    normalizedInput as typeof normalizedInput & {
+      injectCalorieTargetStepsToTdee?: unknown;
+    };
   void _legacyInjectSteps;
 
   return {

@@ -689,7 +689,7 @@ test('buildDailySnapshot injects Calorie Target steps for today, applies cardio 
       stepEntries: [
         ...baseUser.stepEntries!,
         {
-          date: today,
+          date: today as DateKey,
           steps: 2500,
           source: 'healthConnect',
           distanceMeters: 2000,

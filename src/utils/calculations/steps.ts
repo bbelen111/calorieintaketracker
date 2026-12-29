@@ -94,10 +94,7 @@ export interface FallbackPlannedTargetSteps extends CalorieTargetSteps {
 }
 
 export type EatingTargetMode =
-  | 'live'
-  | 'planned'
-  | 'auto_bumped'
-  | 'est_fallback';
+  'live' | 'planned' | 'auto_bumped' | 'est_fallback';
 
 export interface EatingTargetResolution {
   mode: EatingTargetMode;
@@ -1444,7 +1441,7 @@ export const resolveEatingTargetSteps = ({
   healthSyncConnected = null,
 }: {
   userData?: UserDataInput;
-  referenceDateKey?: DateKey | string;
+  referenceDateKey?: DateKey;
   liveSteps?: number | null;
   healthSyncConnected?: boolean | null;
 } = {}): EatingTargetResolution => {

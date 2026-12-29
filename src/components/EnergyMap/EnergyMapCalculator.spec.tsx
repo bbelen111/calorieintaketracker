@@ -2562,9 +2562,8 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     const editRangesBtn = await screen.findByRole('button', {
       name: 'Edit Ranges',
     });
-    const calorieMapDialog = editRangesBtn.closest<HTMLElement>(
-      '[role="dialog"]'
-    );
+    const calorieMapDialog =
+      editRangesBtn.closest<HTMLElement>('[role="dialog"]');
     expect(calorieMapDialog).toBeInTheDocument();
 
     const breakdownButtons = await within(calorieMapDialog!).findAllByRole(
@@ -2585,8 +2584,8 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
         screen.queryByRole('button', { name: /Change Target/i })
       ).not.toBeInTheDocument();
     });
-    expect(
-      screen.getAllByRole('button', { name: 'Edit Ranges' })
-    ).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Edit Ranges' })).toHaveLength(
+      1
+    );
   });
 });

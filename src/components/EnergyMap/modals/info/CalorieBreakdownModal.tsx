@@ -1247,7 +1247,9 @@ export const CalorieBreakdownModal = ({
           type="button"
           onClick={onClose}
           className={`w-full ${
-            !dateKey && typeof onOpenCalorieMap === 'function' ? 'mt-2.5' : 'mt-5'
+            !dateKey && typeof onOpenCalorieMap === 'function'
+              ? 'mt-2.5'
+              : 'mt-5'
           } bg-surface-highlight md:hover:bg-surface-highlight/80 text-foreground py-3 rounded-lg transition-all`}
         >
           Close
