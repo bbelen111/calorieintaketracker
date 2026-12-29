@@ -1966,7 +1966,6 @@ export const EnergyMapCalculator = () => {
     isExplicitStepRangeSelected,
     selectedCalorieTargetData,
     trackerDayCalorieTarget,
-    todayTrackedSteps,
     stepRangeDetailsBySteps,
     calorieTargetOptions,
     openCalorieBreakdown,
@@ -2330,6 +2329,10 @@ export const EnergyMapCalculator = () => {
   );
 
   // Notification tap deep-link router (Layer 1 local + Layer 2 remote push).
+  const handleJumpTrackerToToday = useCallback(() => {
+    setTrackerSelectedDate(getTodayDateKey());
+  }, []);
+
   const handleNotificationAction = useCallback(
     (extra?: NotificationExtra) => {
       const route = extra?.route;
@@ -2855,7 +2858,7 @@ export const EnergyMapCalculator = () => {
       />
 
       <div className="max-w-6xl mx-auto space-y-6">
-        {/* Top header zone: greeting + per-screen glanceable stat + swipe dots */}
+        {/* Top header zone: eyebrow + fused actions + tappable companion pill */}
         <AppHeader
           activeScreen={visibleScreen}
           activeScreenKey={screenOrder[visibleScreen]}
@@ -2864,16 +2867,37 @@ export const EnergyMapCalculator = () => {
           nutritionData={nutritionData}
           trackerSelectedDate={trackerSelectedDate}
           calorieTargetCalories={trackerDayCalorieTarget}
+          todayCalorieTargetCalories={selectedCalorieTargetData?.targetCalories}
           onTargetToleranceKcal={userData.onTargetToleranceKcal}
-          phases={phases}
           weightEntries={weightEntries}
           todaySnapshot={todaySnapshot}
-          todayTrackedSteps={todayTrackedSteps}
+          dailySnapshots={userData.dailySnapshots}
+          selectedGoal={selectedGoal}
+          goalChangedAt={userData.goalChangedAt}
+          adaptiveThermogenesisEnabled={userData.adaptiveThermogenesisEnabled}
+          adaptiveThermogenesisSmartMode={
+            userData.adaptiveThermogenesisSmartMode
+          }
+          adaptiveThermogenesisSmoothingEnabled={
+            userData.adaptiveThermogenesisSmoothingEnabled
+          }
+          adaptiveThermogenesisSmoothingMethod={
+            userData.adaptiveThermogenesisSmoothingMethod
+          }
+          adaptiveThermogenesisSmoothingWindowDays={
+            userData.adaptiveThermogenesisSmoothingWindowDays
+          }
           showSwipeHint={!hasSeenSwipeHint && !isAnyModalOpen}
           onDismissSwipeHint={markSwipeHintSeen}
           onOpenNotifications={openNotificationsModal}
           onOpenSettings={openSettingsModal}
           onOpenLiveHeartRate={openLiveHeartRate}
+          onJumpTrackerToToday={handleJumpTrackerToToday}
+          onOpenYesterdayLedger={handleOpenDayLedgerDetail}
+          onOpenDayLedgerCalendar={openDayLedgerCalendar}
+          onOpenTodayBreakdown={openTodayCalorieBreakdown}
+          onOpenCalorieMap={showCalorieMapModal}
+          onOpenRollingEnergyBalance={showRollingEnergyBalanceModal}
         />
 
         <div className="relative">

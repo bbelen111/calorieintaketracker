@@ -272,13 +272,13 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
 
     // Home
     expect(
-      await findHeaderStat(/(Training day|Rest day) · ≈[\d,]+ kcal TDEE/)
+      await findHeaderStat('Daily Ledger · Browse history')
     ).toBeInTheDocument();
 
     // Logbook
     await tapTab(user, 'Logbook');
     expect(
-      await findHeaderStat('0 active · 0 completed phases')
+      await findHeaderStat('Daily Ledger · Browse history')
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Logbook' })).toHaveAttribute(
       'aria-pressed',
@@ -288,16 +288,20 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     // Tracker
     await tapTab(user, 'Tracker');
     expect(
-      await findHeaderStat(/[\d,]+ \/ [\d,]+ – [\d,]+ kcal/)
+      await findHeaderStat(/Burned · ≈[\d,]+ kcal today/)
     ).toBeInTheDocument();
 
     // Activity
     await tapTab(user, 'Activity');
-    expect(await findHeaderStat(/[\d,]+ steps today/)).toBeInTheDocument();
+    expect(
+      await findHeaderStat(/Target · [\d,]+ kcal today/)
+    ).toBeInTheDocument();
 
-    // Insights — data-honest with no weigh-ins yet
+    // Insights — data-honest with no rolling history yet
     await tapTab(user, 'Insights');
-    expect(await findHeaderStat('No data yet')).toBeInTheDocument();
+    expect(
+      await findHeaderStat('Rolling balance · View 7d history')
+    ).toBeInTheDocument();
   });
 
   it('re-orders the tab bar and pages from Settings, staying on the same page', async () => {
@@ -335,7 +339,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       within(tabBar).getByRole('button', { name: 'Tracker' })
     ).toHaveAttribute('aria-pressed', 'true');
     expect(
-      await findHeaderStat(/[\d,]+ \/ [\d,]+ – [\d,]+ kcal/)
+      await findHeaderStat(/Burned · ≈[\d,]+ kcal today/)
     ).toBeInTheDocument();
 
     // The pages move with their tabs.
@@ -347,7 +351,9 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
 
     // Tabs lead to the page they name.
     await tapTab(user, 'Insights');
-    expect(await findHeaderStat('No data yet')).toBeInTheDocument();
+    expect(
+      await findHeaderStat('Rolling balance · View 7d history')
+    ).toBeInTheDocument();
   });
 
   it('takes Home’s “Start a phase” to the Logbook without opening the creation modal', async () => {
@@ -379,7 +385,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
 
     await tapTab(user, 'Tracker');
     expect(
-      await findHeaderStat(/^0 \/ [\d,]+ – [\d,]+ kcal/)
+      await findHeaderStat(/^Burned · ≈[\d,]+ kcal today$/)
     ).toBeInTheDocument();
 
     await waitFor(() => {
@@ -396,9 +402,9 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       });
     });
 
-    // Store mutation → orchestrator props → AppHeader → rendered stat.
+    // Store mutation → orchestrator props → AppHeader → rendered net balance.
     expect(
-      await findHeaderStat(/^500 \/ [\d,]+ – [\d,]+ kcal/)
+      await findHeaderStat(/^Burned · ≈[\d,]+ kcal \([-−+][\d,]+ net\)$/)
     ).toBeInTheDocument();
   });
 
@@ -1659,8 +1665,8 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       } as FoodEntry);
     });
 
-    const stat = await findHeaderStat(/^500 \/ [\d,]+ – [\d,]+ kcal/);
-    const [low, high] = stat.textContent
+    const rangeLine = await screen.findByTestId('tracker-calorie-range');
+    const [low, high] = rangeLine.textContent
       .match(/([\d,]+) – ([\d,]+)/)!
       .slice(1)
       .map((value) => Number(value.replaceAll(',', '')));
@@ -2465,7 +2471,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       );
     const readHeaderTdee = () => {
       const header = document.querySelector('header');
-      const match = header?.textContent.match(/≈([\d,]+)\s*kcal\s*TDEE/);
+      const match = header?.textContent.match(/Burned · ≈([\d,]+)\s*kcal/);
       return match ? Number(match[1].replace(/,/g, '')) : null;
     };
     const readRangeTarget = (rangeLabel: string) => {
@@ -2488,9 +2494,10 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       trainingSessionId = get().userData.trainingSessions[0].id;
     });
 
-    await user.click(
-      screen.getByRole('button', { name: /Compare step ranges/i })
-    );
+    // Switch to Tracker so AppHeader renders today's live burned TDEE while
+    // Home's Goal hero stays mounted in the carousel alongside Calorie Map.
+    await tapTab(user, 'Tracker');
+    await user.click(screen.getByTestId('tracker-target-cue'));
     await screen.findByRole('button', { name: 'Edit Ranges' });
 
     const baselineHero = readHeroCalories();

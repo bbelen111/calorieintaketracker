@@ -9,13 +9,15 @@ interface NotificationBellButtonProps {
   onOpen?: () => void;
   /** Shown instead of the live count. */
   unreadCountOverride?: number;
+  /** `'capsule'` drops standalone pill chrome for embedding inside a fused header capsule. */
+  variant?: 'circle' | 'capsule';
 }
 
 /**
- * Soft glass circular bell button rendered next to the Settings gear in
- * `AppHeader`. Subscribes to the notification service singleton directly so
- * unread count updates re-render this button alone — never the header or the
- * orchestrator.
+ * Notification bell button rendered in `AppHeader` (standalone soft glass
+ * circle, or the left half of the fused header action capsule). Subscribes to
+ * the notification service singleton directly so unread count updates re-render
+ * this button alone — never the header or the orchestrator.
  *
  * Plays a GPU-only damped bell swing + single-shot halo when unread count
  * increases, and pops/shrinks the badge cleanly across all three motion modes.
@@ -23,6 +25,7 @@ interface NotificationBellButtonProps {
 export const NotificationBellButton = ({
   onOpen,
   unreadCountOverride,
+  variant = 'circle',
 }: NotificationBellButtonProps) => {
   const { unreadCount: storeUnreadCount } = useNotificationState();
   const motionMode = useMotionMode();
@@ -30,6 +33,7 @@ export const NotificationBellButton = ({
     typeof unreadCountOverride === 'number'
       ? Math.max(0, Math.round(unreadCountOverride))
       : storeUnreadCount;
+  const isCapsule = variant === 'capsule';
 
   // Track unread increases during render (no effect) so the chime swing and
   // halo only fire when a new notification arrives, never on initial mount.
@@ -85,15 +89,21 @@ export const NotificationBellButton = ({
           ? `Open notifications (${unreadCount} unread)`
           : 'Open notifications'
       }
-      className={`group relative inline-flex items-center justify-center rounded-full border border-border/50 bg-surface/60 p-2.5 shadow-sm transition-colors duration-200 md:hover:bg-surface-highlight/60 md:hover:text-foreground pressable-inline focus-ring ${
-        unreadCount > 0 ? 'text-foreground' : 'text-muted'
-      }`}
+      className={`group relative inline-flex items-center justify-center transition-colors duration-200 md:hover:bg-surface-highlight/60 md:hover:text-foreground pressable-inline focus-ring ${
+        isCapsule
+          ? 'h-[40px] w-[44px] rounded-l-full'
+          : 'rounded-full border border-border/50 bg-surface/60 p-2.5 shadow-sm'
+      } ${unreadCount > 0 ? 'text-foreground' : 'text-muted'}`}
     >
       <span
         key={ringTrack.ringId}
         className={`flex items-center justify-center ${ringTrack.ringId > 0 ? 'notif-bell-ring' : ''}`}
       >
-        <Bell size={22} className="shrink-0" aria-hidden="true" />
+        <Bell
+          size={isCapsule ? 20 : 22}
+          className="shrink-0"
+          aria-hidden="true"
+        />
       </span>
 
       <AnimatePresence initial={false}>
@@ -103,7 +113,11 @@ export const NotificationBellButton = ({
             aria-hidden="true"
             data-testid="notification-unread-badge"
             {...badgeMotion}
-            className="pointer-events-none absolute -top-1 -right-1 flex min-w-5 min-h-5 items-center justify-center rounded-full bg-accent-red px-1 py-0.5 text-[11px] font-bold leading-none text-white ring-2 ring-background shadow-xs"
+            className={`pointer-events-none absolute -top-1 -right-1 flex items-center justify-center rounded-full bg-accent-red px-1 py-0.5 font-bold leading-none text-white ring-2 ring-background shadow-xs ${
+              isCapsule
+                ? 'min-w-[18px] min-h-[18px] text-[10px]'
+                : 'min-w-5 min-h-5 text-[11px]'
+            }`}
           >
             {ringTrack.ringId > 0 && isFull ? (
               <span
