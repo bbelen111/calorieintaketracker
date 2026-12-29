@@ -17,7 +17,11 @@ import {
   Gauge,
 } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
-import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
+import { useChartWindow } from '../../../../hooks/useChartWindow.ts';
+import {
+  useContentRefresh,
+  useGraphRefresh,
+} from '../../../../hooks/useContentRefresh.ts';
 import { useElementSize } from '../../../../hooks/useElementSize.ts';
 import { ModalShell } from '../../common/ModalShell.tsx';
 import {
@@ -26,6 +30,9 @@ import {
   FullscreenHeaderActionDivider,
   FullscreenHeaderActionPill,
 } from '../../common/FullscreenHeaderButtons.tsx';
+import { TrackerBarLayer } from '../../common/TrackerBarLayer.tsx';
+import { TrackerGuideLine } from '../../common/TrackerGuideLine.tsx';
+import { TrackerRangeSwitch } from '../../common/TrackerRangeSwitch.tsx';
 import {
   TrackerSelectionCard,
   TrackerCardMetric,
@@ -109,6 +116,10 @@ const WINDOW_LABELS: Record<number, string> = {
   14: '14D',
   28: '28D',
 };
+const WINDOW_OPTIONS = ROLLING_BALANCE_WINDOWS.map((days) => ({
+  key: days,
+  label: WINDOW_LABELS[days] ?? `${days}D`,
+}));
 
 // Fixed bar sizing per window (mirrors StepTracker's per-mode bar dims).
 const BAR_WIDTH_BY_WINDOW: Record<number, number> = {
@@ -148,7 +159,6 @@ const KIND_META: Record<
 const TIMELINE_TRACK_HEIGHT = 36;
 const Y_TICK_COUNT = 5;
 const SCROLL_SETTLE_DELAY_MS = 140;
-const GRAPH_SWITCH_DURATION_MS = 180;
 /**
  * Max span (inclusive calendar days) for a pinned cross-navigation analysis
  * range. The Smart thermogenesis signal is exactly 28 calendar days; ranges
@@ -374,7 +384,6 @@ export const RollingEnergyBalanceModal = ({
   const [lastSelectedDate, setLastSelectedDate] = useState<string | null>(null);
   const [selectionSource, setSelectionSource] = useState<string | null>(null);
   const [settledPageIndex, setSettledPageIndex] = useState(-1);
-  const [graphAnimationPhase, setGraphAnimationPhase] = useState('idle');
   const [prevSnapshots, setPrevSnapshots] = useState(store.dailySnapshots);
   const [prevTarget, setPrevTarget] = useState(store.goalDailyBalanceTarget);
   const [prevAnalysisContext, setPrevAnalysisContext] =
@@ -390,7 +399,6 @@ export const RollingEnergyBalanceModal = ({
       setLastSelectedDate(null);
       setSelectionSource(null);
     }
-    if (graphAnimationPhase !== 'idle') setGraphAnimationPhase('idle');
     if (settledPageIndex !== -1) setSettledPageIndex(-1);
   } else if (selectedDate !== selectionSource) {
     setSelectionSource(selectedDate);
@@ -414,7 +422,7 @@ export const RollingEnergyBalanceModal = ({
     width: graphViewportWidth,
     height: graphViewportHeight,
     mountCount: carouselMountCount,
-  } = useElementSize();
+  } = useElementSize('rolling-energy-balance');
   const setCarouselRef = useCallback(
     (node: HTMLDivElement | null) => {
       carouselRef.current = node;
@@ -423,33 +431,7 @@ export const RollingEnergyBalanceModal = ({
     [measureCarouselRef]
   );
   const headerSettleTimeoutRef = useRef<TimeoutHandle | null>(null);
-  const graphAnimationTimeoutRef = useRef<TimeoutHandle | null>(null);
   const programmaticScrollRef = useRef(false);
-
-  const prefersReducedMotion = useReducedMotionPreference();
-
-  const clearGraphAnimationTimeout = useCallback(() => {
-    if (graphAnimationTimeoutRef.current) {
-      clearTimeout(graphAnimationTimeoutRef.current);
-      graphAnimationTimeoutRef.current = null;
-    }
-  }, []);
-
-  const triggerGraphAnimation = useCallback(
-    (phase: string) => {
-      if (prefersReducedMotion) {
-        setGraphAnimationPhase('idle');
-        return;
-      }
-      clearGraphAnimationTimeout();
-      setGraphAnimationPhase(phase);
-      graphAnimationTimeoutRef.current = setTimeout(() => {
-        setGraphAnimationPhase('idle');
-        graphAnimationTimeoutRef.current = null;
-      }, GRAPH_SWITCH_DURATION_MS);
-    },
-    [clearGraphAnimationTimeout, prefersReducedMotion]
-  );
 
   // --- Derived data ---
   const dayMap = useMemo(() => {
@@ -755,8 +737,17 @@ export const RollingEnergyBalanceModal = ({
 
   const handleLabelClick = handleDateClick;
 
+  // Only the days near the viewport are rendered in full.
+  const { chartWindow, syncToScroll } = useChartWindow({
+    slotCount: timelineSlots.length,
+    windowSize: windowDays,
+    resetKey: `${isOpen}-${windowDays}-${analysisEndSlotIndex}`,
+    lastSlotInView: analysisActive ? analysisEndSlotIndex : undefined,
+  });
+
   // --- Snap detection (auto-lock), mirrors WeightTrackerModal ---
   const handleCarouselScroll = useCallback(() => {
+    syncToScroll(carouselRef.current);
     if (programmaticScrollRef.current) {
       programmaticScrollRef.current = false;
       return;
@@ -772,22 +763,15 @@ export const RollingEnergyBalanceModal = ({
       setSettledPageIndex((prev) => (prev === idx ? prev : idx));
       headerSettleTimeoutRef.current = null;
     }, SCROLL_SETTLE_DELAY_MS);
-  }, [windowDays]);
-
-  useEffect(() => {
-    if (!isOpen) {
-      clearGraphAnimationTimeout();
-    }
-  }, [clearGraphAnimationTimeout, isOpen]);
+  }, [syncToScroll, windowDays]);
 
   useEffect(
     () => () => {
-      clearGraphAnimationTimeout();
       if (headerSettleTimeoutRef.current) {
         clearTimeout(headerSettleTimeoutRef.current);
       }
     },
-    [clearGraphAnimationTimeout]
+    []
   );
 
   const handleWindowChange = useCallback(
@@ -797,7 +781,6 @@ export const RollingEnergyBalanceModal = ({
       if (analysisActive) {
         onDismissAnalysisContext?.();
         dismissSelection();
-        triggerGraphAnimation('switch');
         if (next !== windowDays) {
           setWindowDays(next);
           setSettledPageIndex(-1);
@@ -808,15 +791,8 @@ export const RollingEnergyBalanceModal = ({
       dismissSelection();
       setWindowDays(next);
       setSettledPageIndex(-1);
-      triggerGraphAnimation('switch');
     },
-    [
-      windowDays,
-      dismissSelection,
-      triggerGraphAnimation,
-      analysisActive,
-      onDismissAnalysisContext,
-    ]
+    [windowDays, dismissSelection, analysisActive, onDismissAnalysisContext]
   );
 
   // Exiting the pinned Smart-range view re-anchors the carousel to the latest
@@ -841,12 +817,11 @@ export const RollingEnergyBalanceModal = ({
     return () => cancelAnimationFrame(frame);
   }, [analysisActive, isOpen]);
 
-  const graphAnimationClass =
-    graphAnimationPhase === 'enter'
-      ? 'tracker-graph-enter'
-      : graphAnimationPhase === 'switch'
-        ? 'tracker-graph-switch'
-        : '';
+  const graphRef = useGraphRefresh(`${windowDays}|${analysisActive}`);
+  // Only new numbers count: most swipes in a short window change none.
+  const statsRef = useContentRefresh(
+    `${windowDays}|${data.rollingBalance}|${data.expectedBalance}`
+  );
 
   // --- Selected day for the selection card ---
   const selectedBar = selectedDate
@@ -861,77 +836,56 @@ export const RollingEnergyBalanceModal = ({
   const panelKind = panelBar ? panelBar.kind : selectedKind;
   const isCardOpen = Boolean(selectedBar?.hasData);
 
-  // --- Render a single bar (StepTracker-style) ---
-  const renderBar = (bar: BalanceBar) => {
-    const isSelected = bar.date === selectedDate;
-    const inAnalysisRange =
-      !analysisRange ||
-      (bar.date >= analysisRange.start && bar.date <= analysisRange.end);
-    const barW = BAR_WIDTH_BY_WINDOW[windowDays] ?? 24;
-    const barR = BAR_RADIUS_BY_WINDOW[windowDays] ?? 6;
-    const barColor = KIND_META[bar.kind].fill;
-    return (
-      <g
-        key={bar.date}
-        onClick={(e) => handleDateClick(bar.date, e)}
-        className="cursor-pointer"
-      >
-        {/* Selection guide line — ties the tapped bar to the top-centre
-            selection card. Drawn in chart coordinates (x = the bar's own x),
-            so panning and resizing can never make it drift off its bar. */}
-        {isSelected && (
-          <line
-            x1={bar.x}
-            y1={0}
-            x2={bar.x}
-            y2={chartHeight}
-            stroke="rgb(var(--accent-blue) / 0.45)"
-            strokeWidth={1.5}
-            strokeDasharray="3 4"
-            pointerEvents="none"
-          />
-        )}
-        <rect
-          x={bar.x - barW}
-          y={0}
-          width={barW * 2}
-          height={chartHeight}
-          fill="transparent"
-        />
-        {bar.hasData && (
-          <rect
-            x={bar.x - barW / 2}
-            y={bar.y}
-            width={barW}
-            height={Math.max(bar.height, 2)}
-            rx={barR}
-            ry={barR}
-            fill={barColor}
-            className={`transition-opacity tracker-bar-animated ${
-              isSelected
-                ? 'opacity-100'
-                : inAnalysisRange
-                  ? 'md:hover:opacity-90'
-                  : 'opacity-25'
-            }`}
-          />
-        )}
-        {isSelected && bar.hasData && (
-          <rect
-            x={bar.x - barW / 2 - 2}
-            y={bar.y - 2}
-            width={barW + 4}
-            height={Math.max(bar.height, 2) + 4}
-            rx={barR + 1}
-            ry={barR + 1}
-            fill="none"
-            stroke="rgb(var(--accent-blue) / 1)"
-            strokeWidth="2"
-          />
-        )}
-      </g>
-    );
-  };
+  // --- Bars ---
+  const barWidth = BAR_WIDTH_BY_WINDOW[windowDays] ?? 24;
+  const barRadius = BAR_RADIUS_BY_WINDOW[windowDays] ?? 6;
+  // Memoized: a tap only draws the selected bar on top and dims the rest.
+  const barNodes = useMemo(
+    () =>
+      bars.slice(chartWindow.first, chartWindow.last).map((bar) => {
+        const inAnalysisRange =
+          !analysisRange ||
+          (bar.date >= analysisRange.start && bar.date <= analysisRange.end);
+        return (
+          <g
+            key={bar.date}
+            onClick={(e) => handleDateClick(bar.date, e)}
+            className="cursor-pointer"
+          >
+            <rect
+              x={bar.x - barWidth}
+              y={0}
+              width={barWidth * 2}
+              height={chartHeight}
+              fill="transparent"
+            />
+            {bar.hasData && (
+              <rect
+                x={bar.x - barWidth / 2}
+                y={bar.y}
+                width={barWidth}
+                height={Math.max(bar.height, 2)}
+                rx={barRadius}
+                ry={barRadius}
+                fill={KIND_META[bar.kind].fill}
+                className={`transition-opacity tracker-bar-animated ${
+                  inAnalysisRange ? 'md:hover:opacity-90' : 'opacity-25'
+                }`}
+              />
+            )}
+          </g>
+        );
+      }),
+    [
+      analysisRange,
+      barRadius,
+      barWidth,
+      bars,
+      chartHeight,
+      chartWindow,
+      handleDateClick,
+    ]
+  );
 
   // Adaptive x-axis label density per window, memoized so bar taps never
   // rebuild the timeline DOM strip.
@@ -946,7 +900,11 @@ export const RollingEnergyBalanceModal = ({
       }
     });
 
+    const slotStyle = { width: `${STEP}px`, scrollSnapAlign: 'start' };
     return timelineSlots.map((slot, index) => {
+      if (index < chartWindow.first || index >= chartWindow.last) {
+        return <div key={slot.date} className="shrink-0" style={slotStyle} />;
+      }
       const showLabel = index % labelStep === 0 || slot.date === todayKey;
       const yearKey = slot.date.slice(0, 4);
       const showYear =
@@ -959,7 +917,7 @@ export const RollingEnergyBalanceModal = ({
         <div
           key={slot.date}
           className="shrink-0 flex flex-col justify-end"
-          style={{ width: `${STEP}px`, scrollSnapAlign: 'start' }}
+          style={slotStyle}
         >
           <div className="pb-2">
             <div
@@ -1001,10 +959,16 @@ export const RollingEnergyBalanceModal = ({
         </div>
       );
     });
-  }, [STEP, handleLabelClick, timelineSlots, todayKey, windowDays]);
+  }, [
+    STEP,
+    chartWindow,
+    handleLabelClick,
+    timelineSlots,
+    todayKey,
+    windowDays,
+  ]);
 
   const hasAnyData = dayMap.size > 0;
-  const windowIndex = Math.max(0, ROLLING_BALANCE_WINDOWS.indexOf(windowDays));
 
   const hasThermogenesisAction = typeof onOpenThermogenesis === 'function';
 
@@ -1059,33 +1023,12 @@ export const RollingEnergyBalanceModal = ({
         <div className="flex-1 fullscreen-body bg-surface border-t border-border overflow-y-auto flex flex-col">
           {/* Window selector */}
           <div className="px-4 pt-3 pb-2 shrink-0">
-            <div className="relative flex items-center gap-1 p-1 bg-surface-highlight rounded-lg">
-              <div
-                className="absolute inset-y-1 rounded-md shadow-md bg-accent-blue"
-                style={{
-                  left: 'var(--spacing)',
-                  width: `calc((100% - var(--spacing) * 5) / ${ROLLING_BALANCE_WINDOWS.length})`,
-                  transform: `translate3d(calc(${windowIndex * 100}% + var(--spacing) * ${windowIndex}), 0, 0)`,
-                  transition:
-                    'transform 0.24s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease-out',
-                  opacity: analysisActive ? 0 : 1,
-                }}
-              />
-              {ROLLING_BALANCE_WINDOWS.map((window) => (
-                <button
-                  key={window}
-                  type="button"
-                  onClick={() => handleWindowChange(window)}
-                  className={`relative z-10 flex-1 flex items-center justify-center px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                    window === windowDays && !analysisActive
-                      ? 'text-primary-foreground'
-                      : 'text-muted md:hover:text-foreground'
-                  }`}
-                >
-                  {WINDOW_LABELS[window] ?? `${window}D`}
-                </button>
-              ))}
-            </div>
+            <TrackerRangeSwitch
+              options={WINDOW_OPTIONS}
+              value={windowDays}
+              onChange={handleWindowChange}
+              isActive={!analysisActive}
+            />
             {analysisActive && analysisRange ? (
               <div className="mt-2 flex items-center justify-between gap-2">
                 <p className="text-xs text-muted min-w-0">
@@ -1122,7 +1065,10 @@ export const RollingEnergyBalanceModal = ({
           ) : (
             <>
               {/* Stat grid (4 blocks, 2x2) */}
-              <div className="px-4 pt-1 pb-3 grid grid-cols-2 gap-3 shrink-0">
+              <div
+                ref={statsRef}
+                className="px-4 pt-1 pb-3 grid grid-cols-2 gap-3 shrink-0"
+              >
                 <Stat label="Total Balance">
                   <p className={`text-3xl font-bold ${balanceTone}`}>
                     {formatSignedKcal(-data.rollingBalance, units.energy)}
@@ -1208,12 +1154,15 @@ export const RollingEnergyBalanceModal = ({
                 className="relative flex-1 flex flex-col min-h-0 pb-2"
                 onClick={dismissSelection}
               >
-                <div className="flex-1 pr-2 pb-1 overflow-hidden flex">
+                <div
+                  ref={graphRef}
+                  className="flex-1 pr-2 pb-1 overflow-hidden flex"
+                >
                   {/* Carousel */}
                   <div className="relative flex-1 overflow-hidden">
                     <div
                       ref={setCarouselRef}
-                      className={`overflow-x-auto overflow-y-hidden h-full flex ${graphAnimationClass}`}
+                      className="overflow-x-auto overflow-y-hidden h-full flex"
                       style={{
                         scrollSnapType: 'x proximity',
                         WebkitOverflowScrolling: 'touch',
@@ -1229,13 +1178,17 @@ export const RollingEnergyBalanceModal = ({
                         }}
                       >
                         <div
-                          className="absolute left-0"
+                          className="absolute left-0 isolate"
                           style={{
                             top: '8px',
                             width: `${totalWidth}px`,
                             height: `${chartHeight}px`,
                           }}
                         >
+                          <TrackerGuideLine
+                            x={selectedBar?.hasData ? selectedBar.x : null}
+                            height={chartHeight}
+                          />
                           <svg
                             width={totalWidth}
                             height={chartHeight}
@@ -1313,7 +1266,20 @@ export const RollingEnergyBalanceModal = ({
                                 />
                               </g>
                             )}
-                            {bars.map((bar) => renderBar(bar))}
+                            <TrackerBarLayer
+                              selected={
+                                selectedBar?.hasData
+                                  ? {
+                                      ...selectedBar,
+                                      fill: KIND_META[selectedBar.kind].fill,
+                                    }
+                                  : null
+                              }
+                              barWidth={barWidth}
+                              barRadius={barRadius}
+                            >
+                              {barNodes}
+                            </TrackerBarLayer>
                           </svg>
                         </div>
                         <div className="flex h-full">{timelineTrack}</div>
@@ -1364,6 +1330,7 @@ export const RollingEnergyBalanceModal = ({
                     tap on the plot (not a swipe) is what dismisses it. */}
                 <TrackerSelectionCard
                   isOpen={isCardOpen}
+                  contentKey={panelDate}
                   ariaLabel="Selected day energy balance"
                 >
                   <p className="text-muted text-[11px] truncate">

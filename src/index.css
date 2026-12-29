@@ -2383,21 +2383,27 @@
     animation: trackerGraphSwitch 0.18s cubic-bezier(0.32, 0.72, 0, 1);
   }
 
-  /* Calorie Stats: targets and axis fade in for a new metric while the bars
-     glide (`useSizeGlide`). A fade, so reduced motion keeps it. */
-  @keyframes statsFadeIn {
+  /* What a tracker adds to its chart for a selection or a new metric (guide
+     line, targets, axis). A fade, so reduced motion keeps it. */
+  @keyframes trackerFadeIn {
     from {
       opacity: 0;
     }
   }
 
-  .stats-fade-in {
-    animation: statsFadeIn 0.24s ease-out;
+  .tracker-fade-in {
+    animation: trackerFadeIn 0.24s ease-out;
   }
 
-  /* Bars placed by `transform` inside a clipped track. */
-  .stats-bar-glide {
+  /* Placed by `transform` alone: bars in a clipped track, the guide line. */
+  .tracker-glide {
     transition: transform 350ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .tracker-graph-point {
+    transition:
+      r 150ms ease-out,
+      fill 150ms ease-out;
   }
 
   .goal-card-collapse {
@@ -2510,8 +2516,9 @@
     transform: none !important;
   }
 
-  /* Their transform is their size, so only the glide goes. */
-  :root:is([data-motion='reduced'], [data-motion='off']) .stats-bar-glide {
+  /* Their transform is their place, so only the glide goes. */
+  :root:is([data-motion='reduced'], [data-motion='off'])
+    :is(.tracker-glide, .tracker-graph-point) {
     transition: none;
   }
 

@@ -37,6 +37,7 @@ import {
   FullscreenHeaderActionDivider,
   FullscreenHeaderActionPill,
 } from '../../common/FullscreenHeaderButtons.tsx';
+import { TrackerRangeSwitch } from '../../common/TrackerRangeSwitch.tsx';
 import { CalorieStatsInfoModal } from '../info/CalorieStatsInfoModal.tsx';
 import { CalorieStatsBreakdown } from './panels/CalorieStatsBreakdown.tsx';
 import { CalorieStatsChart } from './panels/CalorieStatsChart.tsx';
@@ -152,7 +153,6 @@ export const CalorieStatsTrackerModal = ({
   const { dailySnapshots } = userData;
   const { windowSize, scope } =
     VIEW_MODES.find(({ key }) => key === viewMode) ?? VIEW_MODES[0];
-  const pillIndex = VIEW_MODES.findIndex(({ key }) => key === view.viewMode);
   const isMonths = viewMode === '12m';
 
   const liveMacroTargets = useMemo(
@@ -408,36 +408,13 @@ export const CalorieStatsTrackerModal = ({
           ) : (
             <>
               <div className="px-4 pt-3 pb-1 shrink-0">
-                <div className="relative flex items-center gap-2 p-1 bg-surface-highlight rounded-lg">
-                  <div
-                    aria-hidden="true"
-                    className="absolute inset-y-1 rounded-md shadow-md bg-accent-blue"
-                    style={{
-                      left: 'var(--spacing)',
-                      width: 'calc((100% - var(--spacing) * 6) / 3)',
-                      transform: `translate3d(calc(${pillIndex * 100}% + var(--spacing) * ${pillIndex * 2}), 0, 0)`,
-                      transition:
-                        'transform 0.24s cubic-bezier(0.32, 0.72, 0, 1)',
-                    }}
-                  />
-                  {VIEW_MODES.map(({ key, label }) => (
-                    <button
-                      key={key}
-                      type="button"
-                      aria-pressed={key === view.viewMode}
-                      onClick={() => {
-                        if (key !== view.viewMode) changeView(key, null);
-                      }}
-                      className={`relative z-10 flex-1 flex items-center justify-center px-3 py-2 rounded-md text-sm font-medium transition-colors focus-ring ${
-                        key === view.viewMode
-                          ? 'text-primary-foreground'
-                          : 'text-muted md:hover:text-foreground'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
+                <TrackerRangeSwitch
+                  options={VIEW_MODES}
+                  value={view.viewMode}
+                  onChange={(key) => {
+                    if (key !== view.viewMode) changeView(key, null);
+                  }}
+                />
               </div>
 
               <div ref={totalsRef} className="shrink-0 px-4 pt-2">

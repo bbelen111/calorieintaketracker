@@ -17,7 +17,10 @@ import {
 } from 'lucide-react';
 import { BodyFatIcon } from '../../../../constants/appearance/appIcons.ts';
 import { resolveScrollBehavior } from '../../../../utils/visuals/motionPreference.ts';
-import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
+import {
+  useContentRefresh,
+  useGraphRefresh,
+} from '../../../../hooks/useContentRefresh.ts';
 import { useChartWindow } from '../../../../hooks/useChartWindow.ts';
 import { useElementSize } from '../../../../hooks/useElementSize.ts';
 import { ModalShell } from '../../common/ModalShell.tsx';
@@ -27,6 +30,8 @@ import {
   FullscreenHeaderActionDivider,
   FullscreenHeaderActionPill,
 } from '../../common/FullscreenHeaderButtons.tsx';
+import { TrackerGuideLine } from '../../common/TrackerGuideLine.tsx';
+import { TrackerRangeSwitch } from '../../common/TrackerRangeSwitch.tsx';
 import {
   TrackerSelectionCard,
   TrackerCardMetric,
@@ -116,7 +121,6 @@ const MIN_VISIBLE_BODY_FAT_RANGE = 4;
 const MIN_RANGE_PADDING = 0.5;
 const BASELINE_Y_OFFSET = 0;
 const SCROLL_SETTLE_DELAY_MS = 140;
-const GRAPH_SWITCH_DURATION_MS = 180;
 
 // Per-mode point sizing
 const MODE_POINT: Record<
@@ -292,7 +296,6 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
   const [viewMode, setViewMode] = useState<TrackerViewMode>('7d');
   const [settledPageIndex, setSettledPageIndex] = useState(-1);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const [graphAnimationPhase, setGraphAnimationPhase] = useState('idle');
 
   const carouselRef = useRef<HTMLDivElement | null>(null);
   const {
@@ -309,7 +312,6 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
     [measureCarouselRef]
   );
   const headerSettleTimeoutRef = useRef<TimeoutHandle | null>(null);
-  const graphAnimationTimeoutRef = useRef<TimeoutHandle | null>(null);
   const programmaticScrollRef = useRef(false);
   const prevEntriesLengthRef = useRef(resolvedEntries?.length ?? 0);
 
@@ -326,40 +328,12 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
       setLastSelectedDate(null);
       setSelectionSource(null);
     }
-    if (graphAnimationPhase !== 'idle') setGraphAnimationPhase('idle');
     if (settledPageIndex !== -1) setSettledPageIndex(-1);
   } else if (selectedDate !== selectionSource) {
     setSelectionSource(selectedDate);
     if (selectedDate) setLastSelectedDate(selectedDate);
   }
   const panelDate = selectedDate ?? lastSelectedDate;
-
-  const prefersReducedMotion = useReducedMotionPreference();
-
-  const clearGraphAnimationTimeout = useCallback(() => {
-    if (graphAnimationTimeoutRef.current) {
-      clearTimeout(graphAnimationTimeoutRef.current);
-      graphAnimationTimeoutRef.current = null;
-    }
-  }, []);
-
-  const triggerGraphAnimation = useCallback(
-    (phase: string) => {
-      if (prefersReducedMotion) {
-        setGraphAnimationPhase('idle');
-        return;
-      }
-
-      clearGraphAnimationTimeout();
-      setGraphAnimationPhase(phase);
-
-      graphAnimationTimeoutRef.current = setTimeout(() => {
-        setGraphAnimationPhase('idle');
-        graphAnimationTimeoutRef.current = null;
-      }, GRAPH_SWITCH_DURATION_MS);
-    },
-    [clearGraphAnimationTimeout, prefersReducedMotion]
-  );
 
   // Trend info modal
   const {
@@ -1035,23 +1009,9 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
       dismissSelection();
       setSettledPageIndex(-1);
       setViewMode(nextMode);
-      triggerGraphAnimation('switch');
     },
-    [dismissSelection, triggerGraphAnimation, viewMode]
+    [dismissSelection, viewMode]
   );
-
-  useEffect(
-    () => () => {
-      clearGraphAnimationTimeout();
-    },
-    [clearGraphAnimationTimeout]
-  );
-
-  useEffect(() => {
-    if (!isOpen) {
-      clearGraphAnimationTimeout();
-    }
-  }, [clearGraphAnimationTimeout, isOpen]);
 
   useEffect(
     () => () => {
@@ -1180,12 +1140,8 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
   // x of the selected slot in chart coordinates (real points and empty slots
   // both resolve), used for the guide line that ties the plot to the card.
   const selectedGuideX = selectedSlot ? selectedSlot.x : null;
-  const graphAnimationClass =
-    graphAnimationPhase === 'enter'
-      ? 'tracker-graph-enter'
-      : graphAnimationPhase === 'switch'
-        ? 'tracker-graph-switch'
-        : '';
+  const graphRef = useGraphRefresh(viewMode);
+  const statsRef = useContentRefresh(`${viewMode}|${pageTimeframeRange}`);
 
   // --- Render continuous chart (shared helper) ---
   // `runsGeometry` comes precomputed from the memoized builders above
@@ -1213,13 +1169,14 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
       >
         {/* SVG chart layer */}
         <div
-          className="absolute left-0"
+          className="absolute left-0 isolate"
           style={{
             top: '8px',
             width: `${totalWidth}px`,
             height: `${chartHeight}px`,
           }}
         >
+          <TrackerGuideLine x={selectedGuideX} height={chartHeight} />
           <svg
             width={totalWidth}
             height={chartHeight}
@@ -1270,23 +1227,6 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
                 />
               );
             })}
-
-            {/* Selection guide line — the visible tie between the tapped slot
-                and the top-centre selection card. Drawn in chart coordinates
-                (x = the slot's own x), so panning and resizing can never make
-                it drift off its point. */}
-            {selectedGuideX != null && (
-              <line
-                x1={selectedGuideX}
-                y1={0}
-                x2={selectedGuideX}
-                y2={chartHeight}
-                stroke="rgb(var(--accent-blue) / 0.45)"
-                strokeWidth={1.5}
-                strokeDasharray="3 4"
-                pointerEvents="none"
-              />
-            )}
 
             {/* Area fill + line, drawn per gap-aware run (precomputed geometry) */}
             {renderedRuns.map((run, runIndex) => {
@@ -1625,8 +1565,6 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
     );
   };
 
-  const viewModeIndex = viewMode === '7d' ? 0 : viewMode === '30d' ? 1 : 2;
-
   return (
     <>
       <ModalShell
@@ -1703,36 +1641,16 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
             <>
               {/* View mode toggle */}
               <div className="px-4 pt-3 pb-1 shrink-0 bg-surface">
-                <div className="relative flex items-center gap-2 p-1 bg-surface-highlight rounded-lg">
-                  <div
-                    className="absolute inset-y-1 rounded-md shadow-md bg-accent-blue"
-                    style={{
-                      left: 'var(--spacing)',
-                      width: 'calc((100% - var(--spacing) * 6) / 3)',
-                      transform: `translate3d(calc(${viewModeIndex * 100}% + var(--spacing) * ${viewModeIndex * 2}), 0, 0)`,
-                      transition:
-                        'transform 0.24s cubic-bezier(0.32, 0.72, 0, 1)',
-                    }}
-                  />
-                  {VIEW_MODES.map((mode) => (
-                    <button
-                      key={mode.key}
-                      type="button"
-                      onClick={() => handleViewModeChange(mode.key)}
-                      className={`relative z-10 flex-1 flex items-center justify-center px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                        viewMode === mode.key
-                          ? 'text-primary-foreground'
-                          : 'text-muted md:hover:text-foreground'
-                      }`}
-                    >
-                      {mode.label}
-                    </button>
-                  ))}
-                </div>
+                <TrackerRangeSwitch
+                  options={VIEW_MODES}
+                  value={viewMode}
+                  onChange={handleViewModeChange}
+                />
               </div>
 
               {/* Dynamic stat cards */}
               <div
+                ref={statsRef}
                 className={`px-4 pt-3 pb-3 grid gap-3 shrink-0 bg-surface ${
                   viewMode === '12m'
                     ? 'grid-cols-2'
@@ -2002,12 +1920,15 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
                 className="relative flex-1 flex flex-col min-h-0"
                 onClick={dismissSelection}
               >
-                <div className="flex-1 pr-2 pb-1 overflow-hidden flex">
+                <div
+                  ref={graphRef}
+                  className="flex-1 pr-2 pb-1 overflow-hidden flex"
+                >
                   {/* Carousel */}
                   <div className="relative rounded-l-lg flex-1 overflow-hidden">
                     <div
                       ref={setCarouselRef}
-                      className={`overflow-x-auto overflow-y-hidden h-full flex ${graphAnimationClass}`}
+                      className="overflow-x-auto overflow-y-hidden h-full flex"
                       style={{
                         scrollSnapType: 'x proximity',
                         WebkitOverflowScrolling: 'touch',
@@ -2082,6 +2003,7 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
                 plot dismisses it. */}
                 <TrackerSelectionCard
                   isOpen={isCardOpen}
+                  contentKey={panelDate}
                   actionLabel={cardActionLabel}
                   onAction={isMonthSelection ? undefined : handleCardAction}
                   ariaLabel={cardAriaLabel}

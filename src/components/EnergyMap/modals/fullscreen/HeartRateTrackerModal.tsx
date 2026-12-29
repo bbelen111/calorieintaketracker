@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { HeartRateIcon } from '../../../../constants/appearance/appIcons.ts';
 import { shallow } from 'zustand/shallow';
+import { useGraphRefresh } from '../../../../hooks/useContentRefresh.ts';
 import { useElementSize } from '../../../../hooks/useElementSize.ts';
 import { ModalShell } from '../../common/ModalShell.tsx';
 import {
@@ -22,6 +23,8 @@ import {
   FullscreenHeaderActionButton,
   FullscreenHeaderActionPill,
 } from '../../common/FullscreenHeaderButtons.tsx';
+import { TrackerGuideLine } from '../../common/TrackerGuideLine.tsx';
+import { TrackerRangeSwitch } from '../../common/TrackerRangeSwitch.tsx';
 import {
   TrackerCardMetric,
   TrackerSelectionCard,
@@ -130,6 +133,7 @@ const buildLastMonthKeys = (todayKey: string, count: number) => {
   return keys;
 };
 
+const MONTH_KEY_LENGTH = 'YYYY-MM'.length;
 const MONTH_SHORT_FORMATTER = new Intl.DateTimeFormat(undefined, {
   month: 'short',
   timeZone: 'UTC',
@@ -179,7 +183,6 @@ export const HeartRateTrackerModal = ({
   const todayKey = getTodayDateKey();
 
   const [viewMode, setViewMode] = useState<HeartRateViewMode>('30d');
-  const [hasSwitchedViewMode, setHasSwitchedViewMode] = useState(false);
   const [zonesOpen, setZonesOpen] = useState(false);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [lastSelectedKey, setLastSelectedKey] = useState<string | null>(null);
@@ -192,7 +195,7 @@ export const HeartRateTrackerModal = ({
     width: measuredChartWidth,
     height: viewportHeight,
     mountCount: chartMountCount,
-  } = useElementSize();
+  } = useElementSize('heart-rate-tracker');
   const chartWidth = measuredChartWidth || 320;
 
   // The plot fills whatever the column gives it, like the other trackers.
@@ -442,17 +445,11 @@ export const HeartRateTrackerModal = ({
   );
 
   const handleViewModeChange = useCallback((nextMode: HeartRateViewMode) => {
-    setViewMode((current) => {
-      if (current === nextMode) {
-        return current;
-      }
-      setHasSwitchedViewMode(true);
-      return nextMode;
-    });
+    setViewMode(nextMode);
     setSelectedKey(null);
   }, []);
+  const graphRef = useGraphRefresh(viewMode);
 
-  const modeIndex = VIEW_MODES.findIndex((item) => item.key === viewMode);
   const healthSourceName = getHealthSourceName();
   const step = slots.length ? plotWidth / slots.length : 0;
   // Nothing heart-rate related has ever been recorded. The stat strip (all
@@ -672,32 +669,11 @@ export const HeartRateTrackerModal = ({
         ) : (
           <>
             <div className="px-4 pt-3 pb-1 shrink-0 bg-surface">
-              <div className="relative flex items-center gap-2 p-1 bg-surface-highlight rounded-lg">
-                <div
-                  className="absolute inset-y-1 rounded-md shadow-md bg-accent-blue"
-                  style={{
-                    left: 'var(--spacing)',
-                    width: 'calc((100% - var(--spacing) * 6) / 3)',
-                    transform: `translate3d(calc(${modeIndex * 100}% + var(--spacing) * ${modeIndex * 2}), 0, 0)`,
-                    transition:
-                      'transform 0.24s cubic-bezier(0.32, 0.72, 0, 1)',
-                  }}
-                />
-                {VIEW_MODES.map((item) => (
-                  <button
-                    key={item.key}
-                    type="button"
-                    onClick={() => handleViewModeChange(item.key)}
-                    className={`relative z-10 flex-1 flex items-center justify-center px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                      viewMode === item.key
-                        ? 'text-primary-foreground'
-                        : 'text-muted md:hover:text-foreground'
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
+              <TrackerRangeSwitch
+                options={VIEW_MODES}
+                value={viewMode}
+                onChange={handleViewModeChange}
+              />
             </div>
 
             <div className="px-4 pt-3 pb-3 grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0 bg-surface">
@@ -860,26 +836,37 @@ export const HeartRateTrackerModal = ({
               onClick={dismissSelection}
             >
               {chart ? (
-                <div className="flex-1 min-h-0 pr-2 pb-1 overflow-hidden flex">
+                <div
+                  ref={graphRef}
+                  className="flex-1 min-h-0 pr-2 pb-1 overflow-hidden flex"
+                >
                   <div
                     ref={chartContainerRef}
                     className="relative rounded-l-lg flex-1 min-w-0 overflow-hidden"
                   >
-                    <div
-                      key={viewMode}
-                      className={`absolute inset-0${
-                        hasSwitchedViewMode ? ' tracker-graph-switch' : ''
-                      }`}
-                    >
+                    <div className="absolute inset-0">
                       <div
                         ref={scrollRef}
                         onScroll={handlePlotScroll}
                         className="absolute inset-0 overflow-x-auto overflow-y-hidden"
                       >
                         <div
-                          className="relative h-full"
+                          className="relative isolate h-full"
                           style={{ width: `${plotWidth}px` }}
                         >
+                          <div
+                            className="absolute left-0"
+                            style={{ top: `${PLOT_TOP_PX}px` }}
+                          >
+                            <TrackerGuideLine
+                              x={
+                                selectedKey && retainedSlot
+                                  ? retainedSlot.x
+                                  : null
+                              }
+                              height={chartHeight}
+                            />
+                          </div>
                           <svg
                             width={plotWidth}
                             height={chartHeight}
@@ -935,18 +922,6 @@ export const HeartRateTrackerModal = ({
                                 />
                               );
                             })}
-                            {retainedSlot && selectedKey && (
-                              <line
-                                x1={retainedSlot.x}
-                                x2={retainedSlot.x}
-                                y1={0}
-                                y2={chartHeight}
-                                stroke="rgb(var(--accent-blue) / 0.45)"
-                                strokeWidth={1.5}
-                                strokeDasharray="3 4"
-                                pointerEvents="none"
-                              />
-                            )}
                             {chart.runs.map((run, index) => (
                               <React.Fragment
                                 key={`${index}-${run.dashArray ?? 'solid'}`}
@@ -1098,6 +1073,7 @@ export const HeartRateTrackerModal = ({
               <TrackerSelectionCard
                 isOpen={Boolean(selectedKey && retainedEntry)}
                 topPx={PLOT_TOP_PX}
+                contentKey={retainedKey}
                 actionLabel={isMonthMode ? null : 'Tap to edit reading'}
                 onAction={
                   isMonthMode || !retainedKey
@@ -1108,7 +1084,8 @@ export const HeartRateTrackerModal = ({
               >
                 <p className="text-muted text-[11px]">
                   {retainedKey
-                    ? isMonthMode
+                    ? // The closing card outlives a switch from days to months.
+                      retainedKey.length === MONTH_KEY_LENGTH
                       ? formatMonthLabel(retainedKey)
                       : formatDateLabel(retainedKey, {
                           weekday: 'short',
