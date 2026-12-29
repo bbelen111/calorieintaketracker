@@ -422,6 +422,26 @@ describe('AppHeader', () => {
       );
       expect(container.querySelector('.notif-bell-ring')).toBeTruthy();
     });
+
+    it('rings the bell on tap without re-triggering the arrival badge halo', async () => {
+      const user = userEvent.setup();
+      const onOpenNotifications = vi.fn();
+      const { container } = renderHeader({
+        showSwipeHint: false,
+        unreadNotificationCount: 2,
+        onOpenNotifications,
+      });
+
+      expect(container.querySelector('.notif-bell-ring')).toBeNull();
+      expect(container.querySelector('.notif-badge-halo')).toBeNull();
+
+      await user.click(
+        screen.getByRole('button', { name: 'Open notifications (2 unread)' })
+      );
+      expect(onOpenNotifications).toHaveBeenCalledTimes(1);
+      expect(container.querySelector('.notif-bell-ring')).toBeTruthy();
+      expect(container.querySelector('.notif-badge-halo')).toBeNull();
+    });
   });
 
   describe('swipe indicator bar', () => {

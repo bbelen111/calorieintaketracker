@@ -35,25 +35,33 @@ export const NotificationBellButton = ({
       : storeUnreadCount;
   const isCapsule = variant === 'capsule';
 
-  // Track unread increases during render (no effect) so the chime swing and
-  // halo only fire when a new notification arrives, never on initial mount.
+  // Track unread increases during render (no effect) so the arrival halo/pop
+  // only fire when a new notification arrives, never on initial mount or tap.
+  // Tapping the bell increments `ringId` alone so the icon gives tactile chime feedback.
   const [ringTrack, setRingTrack] = useState({
     prevCount: unreadCount,
     ringId: 0,
+    arrivalId: 0,
   });
   if (unreadCount !== ringTrack.prevCount) {
+    const increased = unreadCount > ringTrack.prevCount;
     setRingTrack({
       prevCount: unreadCount,
-      ringId:
-        unreadCount > ringTrack.prevCount
-          ? ringTrack.ringId + 1
-          : ringTrack.ringId,
+      ringId: increased ? ringTrack.ringId + 1 : ringTrack.ringId,
+      arrivalId: increased ? ringTrack.arrivalId + 1 : ringTrack.arrivalId,
     });
   }
 
   const badgeLabel = unreadCount > 99 ? '99+' : String(unreadCount);
   const isFull = motionMode === 'full';
   const isOff = motionMode === 'off';
+
+  const handleClick = () => {
+    if (isFull) {
+      setRingTrack((prev) => ({ ...prev, ringId: prev.ringId + 1 }));
+    }
+    onOpen?.();
+  };
 
   const badgeMotion: MotionProps = isOff
     ? {
@@ -83,7 +91,7 @@ export const NotificationBellButton = ({
   return (
     <button
       type="button"
-      onClick={onOpen}
+      onClick={handleClick}
       aria-label={
         unreadCount > 0
           ? `Open notifications (${unreadCount} unread)`
@@ -119,15 +127,15 @@ export const NotificationBellButton = ({
                 : 'min-w-5 min-h-5 text-[11px]'
             }`}
           >
-            {ringTrack.ringId > 0 && isFull ? (
+            {ringTrack.arrivalId > 0 && isFull ? (
               <span
-                key={`halo-${ringTrack.ringId}`}
+                key={`halo-${ringTrack.arrivalId}`}
                 className="notif-badge-halo pointer-events-none absolute inset-0 rounded-full bg-accent-red"
               />
             ) : null}
             <span
               key={badgeLabel}
-              className={`relative z-10 ${ringTrack.ringId > 0 ? 'notif-badge-pop' : ''}`}
+              className={`relative z-10 ${ringTrack.arrivalId > 0 ? 'notif-badge-pop' : ''}`}
             >
               {badgeLabel}
             </span>
