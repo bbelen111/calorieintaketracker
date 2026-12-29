@@ -117,13 +117,13 @@ describe('TrackerScreen target range', () => {
 
     expect(totalLine()).toHaveTextContent('8,368 kJ');
     expect(rangeLine()).toHaveTextContent('of 10,042 – 10,878');
-    expect(remainingLine()).toHaveTextContent('Remaining 1,674 – 2,510');
+    expect(remainingLine()).toHaveTextContent('1,674 – 2,510 remaining');
   });
 
   it('reads as remaining, in emerald, below the range', () => {
     renderScreen({ nutritionData: eatenToday(2000) });
 
-    expect(remainingLine()).toHaveTextContent(/^Remaining 400 – 600$/);
+    expect(remainingLine()).toHaveTextContent(/^400 – 600 remaining$/);
     expect(screen.getByText('80%')).toHaveClass('text-accent-emerald');
     expect(calorieBar()).toHaveClass('bg-accent-emerald');
   });
@@ -131,7 +131,7 @@ describe('TrackerScreen target range', () => {
   it('turns green inside the range while still under the target', () => {
     renderScreen({ nutritionData: eatenToday(2440) });
 
-    expect(remainingLine()).toHaveTextContent(/^On target up to 160 left$/);
+    expect(remainingLine()).toHaveTextContent(/^up to 160 remaining$/);
     expect(screen.getByText('98%')).toHaveClass('text-accent-green');
     expect(calorieBar()).toHaveClass('bg-accent-green');
   });
@@ -139,7 +139,7 @@ describe('TrackerScreen target range', () => {
   it('stays green, with room left, just over the single target', () => {
     renderScreen({ nutritionData: eatenToday(2560) });
 
-    expect(remainingLine()).toHaveTextContent(/^On target up to 40 left$/);
+    expect(remainingLine()).toHaveTextContent(/^up to 40 remaining$/);
     expect(screen.getByText('102%')).toHaveClass('text-accent-green');
     expect(calorieBar()).toHaveClass('bg-accent-green');
   });
@@ -147,7 +147,7 @@ describe('TrackerScreen target range', () => {
   it('turns red and says over target above the range', () => {
     renderScreen({ nutritionData: eatenToday(2700) });
 
-    expect(remainingLine()).toHaveTextContent(/^Over target \+100$/);
+    expect(remainingLine()).toHaveTextContent(/^100 over target$/);
     expect(screen.getByText('108%')).toHaveClass('text-accent-red');
     expect(calorieBar()).toHaveClass('bg-accent-red');
   });
@@ -155,7 +155,7 @@ describe('TrackerScreen target range', () => {
   it('gives a day with nothing logged no verdict', () => {
     renderScreen();
 
-    expect(remainingLine()).toHaveTextContent(/^Remaining 2,400 – 2,600$/);
+    expect(remainingLine()).toHaveTextContent(/^2,400 – 2,600 remaining$/);
     expect(calorieBar()).toHaveClass('bg-accent-emerald');
     expect(calorieBar()).not.toHaveClass('bg-accent-green');
   });
@@ -716,7 +716,7 @@ describe('TrackerScreen day change', () => {
     view.rerender(screenFor('2026-11-25'));
 
     expect(totalLine()).toHaveTextContent('900 kcal');
-    expect(remainingLine()).toHaveTextContent('Remaining 1,500 – 1,700');
+    expect(remainingLine()).toHaveTextContent('1,500 – 1,700 remaining');
     expect(calorieBar()).toBe(bar);
     expect(rings).toHaveLength(3);
     arcs().forEach((ring, index) => expect(ring).toBe(rings[index]));
@@ -1009,6 +1009,5 @@ describe('TrackerScreen calorie header and target cue', () => {
 
     expect(screen.queryByTestId('tracker-target-cue')).not.toBeInTheDocument();
     expect(screen.getByText('Saved target')).toBeInTheDocument();
-    expect(screen.getByText('Snapshot')).toBeInTheDocument();
   });
 });
