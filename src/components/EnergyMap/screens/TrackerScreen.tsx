@@ -1171,10 +1171,10 @@ export const TrackerScreen = memo(function TrackerScreen({
 
         {/* Progress Bar + Summary Row */}
         <div
-          className="mt-4 mb-5 pb-3.5 border-b border-border/50"
+          className="mt-4 mb-5 pb-3 border-b border-border/50"
           data-day-swap=""
         >
-          <div className="w-full bg-surface-highlight rounded-full h-3 overflow-hidden">
+          <div className="w-full bg-surface-highlight rounded-full h-5 overflow-hidden">
             <div
               data-testid="tracker-calorie-bar"
               className={`h-full rounded-full ${intakeTone.bar}`}
@@ -1184,7 +1184,7 @@ export const TrackerScreen = memo(function TrackerScreen({
               }}
             />
           </div>
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <div className="min-w-0 text-muted text-xs tabular-nums">
               <AnimatePresence key={shownDate} mode="wait" initial={false}>
                 <motion.span
@@ -1219,7 +1219,7 @@ export const TrackerScreen = memo(function TrackerScreen({
                 data-testid="tracker-target-cue"
                 onClick={() => onOpenCalorieMap?.()}
                 aria-label={`Change calorie target (${activeTargetCue?.shortText || calorieTargetLabel})`}
-                className={`ml-auto inline-flex items-center gap-1 min-h-9 -my-1.5 py-1.5 -mr-2 px-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors md:hover:bg-surface-highlight/60 pressable-inline focus-ring ${
+                className={`ml-auto inline-flex items-center gap-1 -my-2.5 py-2.5 -mr-2 px-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors md:hover:bg-surface-highlight/60 pressable-inline focus-ring ${
                   activeTargetCue?.tone === 'live'
                     ? 'text-accent-green'
                     : activeTargetCue?.tone === 'planned'
