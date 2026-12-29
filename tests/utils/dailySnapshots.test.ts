@@ -599,17 +599,10 @@ test('buildDailySnapshot injects Calorie Target steps for today, applies cardio 
   };
   const baseUser = {
     ...userData,
-    injectCalorieTargetStepsToTdee: true,
+    stepGoal: 10000,
     stepRanges: ['10k', '12k'],
     calorieTargetSelection: { type: 'step_range', stepRange: '12k' },
     stepEntries: [
-      {
-        date: today,
-        steps: 2500,
-        source: 'healthConnect',
-        distanceMeters: 2000,
-        flightsClimbed: 25,
-      },
       {
         date: yesterday,
         steps: 3000,
@@ -629,7 +622,7 @@ test('buildDailySnapshot injects Calorie Target steps for today, applies cardio 
     ],
   } as Partial<UserData>;
 
-  // Today injects 12,000 steps (ignoring 2,500 tracked + flights) and applies cardio overlap.
+  // Disconnected today with 0 tracked steps auto-injects 12,000 steps (Est.) and applies cardio overlap.
   const todaySnap = buildDailySnapshot({
     dateKey: today,
     todayKey: today,
@@ -637,6 +630,7 @@ test('buildDailySnapshot injects Calorie Target steps for today, applies cardio 
     trainingTypes,
     cardioTypes: cardio,
     existingSnapshot: null,
+    healthSyncConnected: false,
   });
   assert.equal(todaySnap!.stepCount, 12000);
   assert.equal(todaySnap!.stepSource, 'calorie_target');
@@ -661,6 +655,56 @@ test('buildDailySnapshot injects Calorie Target steps for today, applies cardio 
     Math.round(expectedBreakdown.stepCalories)
   );
 
+  // Connected or unknown (cold boot) today with 0 tracked steps stays tracked (0).
+  const coldBootSnap = buildDailySnapshot({
+    dateKey: today,
+    todayKey: today,
+    userData: baseUser,
+    trainingTypes,
+    cardioTypes: cardio,
+    existingSnapshot: null,
+    healthSyncConnected: null,
+  });
+  assert.equal(coldBootSnap!.stepSource, 'tracked');
+  assert.equal(coldBootSnap!.stepCount, 0);
+
+  const connectedZeroSnap = buildDailySnapshot({
+    dateKey: today,
+    todayKey: today,
+    userData: baseUser,
+    trainingTypes,
+    cardioTypes: cardio,
+    existingSnapshot: null,
+    healthSyncConnected: true,
+  });
+  assert.equal(connectedZeroSnap!.stepSource, 'tracked');
+  assert.equal(connectedZeroSnap!.stepCount, 0);
+
+  // Connected today with tracked steps ignores planned step_range target.
+  const connectedTrackedSnap = buildDailySnapshot({
+    dateKey: today,
+    todayKey: today,
+    userData: {
+      ...baseUser,
+      stepEntries: [
+        ...baseUser.stepEntries!,
+        {
+          date: today,
+          steps: 2500,
+          source: 'healthConnect',
+          distanceMeters: 2000,
+          flightsClimbed: 25,
+        },
+      ],
+    },
+    trainingTypes,
+    cardioTypes: cardio,
+    existingSnapshot: null,
+    healthSyncConnected: true,
+  });
+  assert.equal(connectedTrackedSnap!.stepSource, 'tracked');
+  assert.equal(connectedTrackedSnap!.stepCount, 2500);
+
   // Un-snapshotted past day stays tracked (3,000), not injected.
   const missedPastSnap = buildDailySnapshot({
     dateKey: yesterday,
@@ -669,13 +713,13 @@ test('buildDailySnapshot injects Calorie Target steps for today, applies cardio 
     trainingTypes,
     cardioTypes: cardio,
     existingSnapshot: null,
+    healthSyncConnected: false,
   });
   assert.equal(missedPastSnap!.stepSource, 'tracked');
   assert.equal(missedPastSnap!.stepSourceLabel, null);
   assert.equal(missedPastSnap!.stepCount, 3000);
 
-  // Midnight rebuild of an existing injected past snapshot freezes its recorded steps & label,
-  // even after toggling injection OFF or changing the active Calorie Target.
+  // Midnight rebuild of an existing injected past snapshot freezes its recorded steps & label.
   const frozenPast = {
     ...todaySnap,
     date: yesterday,
@@ -688,7 +732,6 @@ test('buildDailySnapshot injects Calorie Target steps for today, applies cardio 
     todayKey: today,
     userData: {
       ...baseUser,
-      injectCalorieTargetStepsToTdee: false,
       calorieTargetSelection: {
         type: 'step_range',
         stepRange: '12k',
@@ -697,6 +740,7 @@ test('buildDailySnapshot injects Calorie Target steps for today, applies cardio 
     trainingTypes,
     cardioTypes: cardio,
     existingSnapshot: frozenPast,
+    healthSyncConnected: true,
   });
   assert.equal(rebuiltPast!.stepCount, 10000);
   assert.equal(rebuiltPast!.stepSource, 'calorie_target');

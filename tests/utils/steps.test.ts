@@ -25,10 +25,13 @@ import {
   normalizeCalorieTargetSelection,
   resolveCalorieTargetSteps,
   resolveClosestStepRange,
+  resolveEatingTargetSteps,
+  resolveFallbackPlannedTargetSteps,
   resolveStepDetailsForDay,
   resolveStepInputForDate,
   sortAndDedupeStepRanges,
 } from '../../src/utils/calculations/steps.ts';
+import { describeActiveTargetCue } from '../../src/utils/calculations/calorieTargetPresentation.ts';
 import {
   DEFAULT_STEP_PACE,
   estimateAutoStepLengthCm,
@@ -750,49 +753,13 @@ test('resolveStepInputForDate handles today injection, live/manual precedence, a
     ],
   } as Partial<UserData>;
 
-  // Today with injection ON ignores synced/manual steps and drops stepMetrics.
-  assert.deepEqual(
-    resolveStepInputForDate({ dateKey: todayKey, todayKey, userData }),
-    {
-      steps: 12000,
-      stepMetrics: null,
-      stepSource: STEP_SOURCES.CALORIE_TARGET,
-      stepSourceLabel: '12k steps',
-      trackedSteps: 3400,
-    }
-  );
-
-  // Today with manual entry also gets overridden by target when injection is ON.
-  const manualToday = {
-    ...userData,
-    stepEntries: [{ date: todayKey, steps: 2000, source: 'manual' }],
-  } as Partial<UserData>;
+  // Today with legacy injectCalorieTargetStepsToTdee=true while connected still uses tracked steps.
   assert.deepEqual(
     resolveStepInputForDate({
       dateKey: todayKey,
       todayKey,
-      userData: manualToday,
-    }),
-    {
-      steps: 12000,
-      stepMetrics: null,
-      stepSource: STEP_SOURCES.CALORIE_TARGET,
-      stepSourceLabel: '12k steps',
-      trackedSteps: 2000,
-    }
-  );
-
-  // When live_steps is selected, injection pauses and falls back to tracked steps.
-  assert.deepEqual(
-    resolveStepInputForDate({
-      dateKey: todayKey,
-      todayKey,
-      userData: {
-        ...userData,
-        calorieTargetSelection: {
-          type: 'live_steps',
-        },
-      } as Partial<UserData>,
+      userData,
+      healthSyncConnected: true,
     }),
     {
       steps: 3400,
@@ -803,15 +770,69 @@ test('resolveStepInputForDate handles today injection, live/manual precedence, a
     }
   );
 
-  // When toggle is OFF, tracked steps and metrics are used.
+  // Cold boot (healthSyncConnected: null) with 0 tracked steps stays tracked.
+  const zeroToday = {
+    ...userData,
+    stepGoal: 10000,
+    stepEntries: [],
+  } as Partial<UserData>;
   assert.deepEqual(
     resolveStepInputForDate({
       dateKey: todayKey,
       todayKey,
-      userData: {
-        ...userData,
-        injectCalorieTargetStepsToTdee: false,
-      },
+      userData: zeroToday,
+      healthSyncConnected: null,
+    }),
+    {
+      steps: 0,
+      stepMetrics: { distanceMeters: null, flightsClimbed: null },
+      stepSource: STEP_SOURCES.TRACKED,
+      stepSourceLabel: null,
+      trackedSteps: 0,
+    }
+  );
+
+  // Connected 0-step morning stays tracked (0), never stamped Est.
+  assert.deepEqual(
+    resolveStepInputForDate({
+      dateKey: todayKey,
+      todayKey,
+      userData: zeroToday,
+      healthSyncConnected: true,
+    }),
+    {
+      steps: 0,
+      stepMetrics: { distanceMeters: null, flightsClimbed: null },
+      stepSource: STEP_SOURCES.TRACKED,
+      stepSourceLabel: null,
+      trackedSteps: 0,
+    }
+  );
+
+  // Explicitly disconnected with 0 tracked steps auto-injects fallback planned target (Est.).
+  assert.deepEqual(
+    resolveStepInputForDate({
+      dateKey: todayKey,
+      todayKey,
+      userData: zeroToday,
+      healthSyncConnected: false,
+    }),
+    {
+      steps: 12000,
+      stepMetrics: null,
+      stepSource: STEP_SOURCES.CALORIE_TARGET,
+      stepSourceLabel: '12k steps',
+      trackedSteps: 0,
+    }
+  );
+
+  // Explicitly disconnected when tracked steps already exist keeps tracked steps.
+  assert.deepEqual(
+    resolveStepInputForDate({
+      dateKey: todayKey,
+      todayKey,
+      userData,
+      healthSyncConnected: false,
     }),
     {
       steps: 3400,
@@ -827,16 +848,14 @@ test('resolveStepInputForDate handles today injection, live/manual precedence, a
     resolveStepInputForDate({
       dateKey: yesterdayKey,
       todayKey,
-      userData: {
-        ...userData,
-        injectCalorieTargetStepsToTdee: false,
-      },
+      userData,
       existingSnapshot: {
         date: yesterdayKey,
         stepCount: 10000,
         stepSource: STEP_SOURCES.CALORIE_TARGET,
         stepSourceLabel: '10k steps',
       },
+      healthSyncConnected: false,
     }),
     {
       steps: 10000,
@@ -847,7 +866,7 @@ test('resolveStepInputForDate handles today injection, live/manual precedence, a
     }
   );
 
-  // Past existing snapshot with tracked keeps tracked even when injection is ON today.
+  // Past existing snapshot with tracked keeps tracked even when disconnected today.
   assert.deepEqual(
     resolveStepInputForDate({
       dateKey: yesterdayKey,
@@ -859,6 +878,7 @@ test('resolveStepInputForDate handles today injection, live/manual precedence, a
         stepSource: STEP_SOURCES.TRACKED,
         stepSourceLabel: null,
       },
+      healthSyncConnected: false,
     }),
     {
       steps: 4200,
@@ -869,13 +889,14 @@ test('resolveStepInputForDate handles today injection, live/manual precedence, a
     }
   );
 
-  // Un-snapshotted past day stays tracked even when toggle is ON.
+  // Un-snapshotted past day stays tracked even when disconnected today.
   assert.deepEqual(
     resolveStepInputForDate({
       dateKey: twoDaysAgoKey,
       todayKey,
       userData,
       existingSnapshot: null,
+      healthSyncConnected: false,
     }),
     {
       steps: 5000,
@@ -885,6 +906,200 @@ test('resolveStepInputForDate handles today injection, live/manual precedence, a
       trackedSteps: 5000,
     }
   );
+});
+
+test('DEFAULT_CALORIE_TARGET_SELECTION defaults to live_steps', () => {
+  assert.equal(DEFAULT_CALORIE_TARGET_SELECTION.type, 'live_steps');
+  assert.equal(DEFAULT_CALORIE_TARGET_SELECTION.stepRange, '12k');
+  assert.equal(DEFAULT_CALORIE_TARGET_SELECTION.averageWindow, '7d');
+});
+
+test('resolveFallbackPlannedTargetSteps orders step_goal -> step_range -> average_steps for live_steps', () => {
+  const todayKey = '2026-12-09' as DateKey;
+  const stepEntries = [
+    { date: '2026-12-08', steps: 9200 },
+    { date: '2026-12-07', steps: 9200 },
+  ];
+
+  // Prefers step_goal over step_range.
+  const goalWin = resolveFallbackPlannedTargetSteps(
+    {
+      calorieTargetSelection: {
+        type: 'live_steps',
+        stepRange: '12k',
+        averageWindow: '7d',
+      },
+      stepGoal: 10000,
+      stepRanges: ['12k'],
+      stepEntries,
+    },
+    todayKey
+  );
+  assert.equal(goalWin.targetType, 'step_goal');
+  assert.equal(goalWin.steps, 10000);
+  assert.equal(goalWin.isImplicitRangeFallback, false);
+
+  // Falls back to nearest step_range when step_goal is unset, flagging implicit fallback.
+  const rangeWin = resolveFallbackPlannedTargetSteps(
+    {
+      calorieTargetSelection: {
+        type: 'live_steps',
+        stepRange: '12k',
+        averageWindow: '7d',
+      },
+      stepGoal: 0,
+      stepRanges: ['12k'],
+      stepEntries,
+    },
+    todayKey
+  );
+  assert.equal(rangeWin.targetType, 'step_range');
+  assert.equal(rangeWin.steps, 12000);
+  assert.equal(rangeWin.isImplicitRangeFallback, true);
+
+  // Falls back to first available average_steps window when both goal and ranges are empty.
+  const avgWin = resolveFallbackPlannedTargetSteps(
+    {
+      calorieTargetSelection: {
+        type: 'live_steps',
+        stepRange: '12k',
+        averageWindow: '7d',
+      },
+      stepGoal: 0,
+      stepRanges: [],
+      stepEntries,
+    },
+    todayKey
+  );
+  assert.equal(avgWin.targetType, 'average_steps');
+  assert.equal(avgWin.steps, 9200);
+  assert.equal(avgWin.isImplicitRangeFallback, false);
+});
+
+test('resolveEatingTargetSteps implements Option A live, planned, auto_bumped, and est_fallback modes', () => {
+  const todayKey = '2026-12-09' as DateKey;
+  const base = {
+    stepGoal: 10000,
+    stepRanges: ['10k', '12k'],
+    stepEntries: [],
+  };
+
+  // Connected + live_steps
+  const live = resolveEatingTargetSteps({
+    userData: {
+      ...base,
+      calorieTargetSelection: {
+        type: 'live_steps',
+        stepRange: '12k',
+        averageWindow: '7d',
+      },
+    },
+    referenceDateKey: todayKey,
+    liveSteps: 6420,
+    healthSyncConnected: true,
+  });
+  assert.equal(live.mode, 'live');
+  assert.equal(live.steps, 6420);
+  assert.equal(live.plannedSteps, null);
+
+  // Connected + planned step_goal (live <= plan)
+  const planned = resolveEatingTargetSteps({
+    userData: {
+      ...base,
+      calorieTargetSelection: {
+        type: 'step_goal',
+        stepRange: '12k',
+        averageWindow: '7d',
+      },
+    },
+    referenceDateKey: todayKey,
+    liveSteps: 6420,
+    healthSyncConnected: true,
+  });
+  assert.equal(planned.mode, 'planned');
+  assert.equal(planned.steps, 10000);
+  assert.equal(planned.plannedSteps, 10000);
+
+  // Connected + planned step_goal (live > plan) -> auto-bumped
+  const bumped = resolveEatingTargetSteps({
+    userData: {
+      ...base,
+      calorieTargetSelection: {
+        type: 'step_goal',
+        stepRange: '12k',
+        averageWindow: '7d',
+      },
+    },
+    referenceDateKey: todayKey,
+    liveSteps: 13200,
+    healthSyncConnected: true,
+  });
+  assert.equal(bumped.mode, 'auto_bumped');
+  assert.equal(bumped.steps, 13200);
+  assert.equal(bumped.plannedSteps, 10000);
+
+  // Disconnected + live_steps -> est_fallback to step_goal (10k)
+  const est = resolveEatingTargetSteps({
+    userData: {
+      ...base,
+      calorieTargetSelection: {
+        type: 'live_steps',
+        stepRange: '12k',
+        averageWindow: '7d',
+      },
+    },
+    referenceDateKey: todayKey,
+    liveSteps: null,
+    healthSyncConnected: false,
+  });
+  assert.equal(est.mode, 'est_fallback');
+  assert.equal(est.steps, 10000);
+  assert.equal(est.targetType, 'step_goal');
+  assert.equal(est.isImplicitRangeFallback, false);
+});
+
+test('describeActiveTargetCue formats exact Option A copy and tone', () => {
+  const liveCue = describeActiveTargetCue({
+    mode: 'live',
+    steps: 6420,
+    shortLabel: '6.4k',
+  });
+  assert.equal(liveCue.shortText, 'Live steps');
+  assert.equal(liveCue.tone, 'live');
+  assert.equal(liveCue.isLiveDot, true);
+  assert.equal(liveCue.homeSubtitle, 'at 6,420 live steps');
+
+  const plannedCue = describeActiveTargetCue({
+    mode: 'planned',
+    steps: 10000,
+    plannedSteps: 10000,
+    shortLabel: '10k',
+  });
+  assert.equal(plannedCue.shortText, 'Planned · 10k');
+  assert.equal(plannedCue.tone, 'planned');
+  assert.equal(plannedCue.homeSubtitle, 'planned for 10,000 steps');
+
+  const bumpedCue = describeActiveTargetCue({
+    mode: 'auto_bumped',
+    steps: 13200,
+    plannedSteps: 10000,
+    shortLabel: '10k',
+  });
+  assert.equal(bumpedCue.shortText, '↑ Live 13.2k');
+  assert.equal(bumpedCue.tone, 'live');
+  assert.equal(bumpedCue.isAutoBumped, true);
+  assert.equal(bumpedCue.homeSubtitle, '13,200 live steps · above 10k plan');
+
+  const estCue = describeActiveTargetCue({
+    mode: 'est_fallback',
+    steps: 10000,
+    plannedSteps: 10000,
+    shortLabel: '10k',
+  });
+  assert.equal(estCue.shortText, 'Est. · 10k');
+  assert.equal(estCue.tone, 'estimate');
+  assert.equal(estCue.isEstimated, true);
+  assert.equal(estCue.homeSubtitle, 'est. at 10,000 steps');
 });
 
 test('estimateWalkForSteps prices the walk left to a goal at the profile pace', () => {

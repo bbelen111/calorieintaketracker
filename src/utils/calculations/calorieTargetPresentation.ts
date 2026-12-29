@@ -3,8 +3,10 @@
  * calorie-target options across CalorieTargetModal and TrackerCalorieTargetDropdown.
  */
 
+import { formatCompactStepCount } from './steps.ts';
 import type { CalorieTargetOption } from '../../hooks/useCalorieTargetAndBreakdown.ts';
 import type { UnitFormatter } from '../units/unitFormatter.ts';
+import type { EatingTargetMode } from './steps.ts';
 
 type OptionInput = Partial<CalorieTargetOption> | null | undefined;
 
@@ -106,4 +108,96 @@ export const formatTdeeLabel = (
 
   const change = energy.value(difference, { signed: true });
   return `TDEE: ${total} (${change} ${energy.shortUnit})`;
+};
+
+export interface ActiveTargetCue {
+  mode: EatingTargetMode;
+  shortText: string;
+  tone: 'live' | 'planned' | 'estimate';
+  isLiveDot: boolean;
+  isAutoBumped: boolean;
+  isEstimated: boolean;
+  homeSubtitle: string;
+}
+
+export const describeActiveTargetCue = ({
+  mode,
+  steps,
+  plannedSteps = null,
+  shortLabel,
+  sourceLabel = null,
+}: {
+  mode: EatingTargetMode;
+  steps: number | null;
+  plannedSteps?: number | null;
+  shortLabel: string;
+  sourceLabel?: string | null;
+}): ActiveTargetCue => {
+  const safeSteps =
+    steps != null && Number.isFinite(steps) && steps >= 0
+      ? Math.round(steps)
+      : null;
+  const formattedSteps = safeSteps != null ? safeSteps.toLocaleString() : '';
+  const compactSteps =
+    safeSteps != null && safeSteps > 0 ? formatCompactStepCount(safeSteps) : '';
+  const resolvedShort = shortLabel || compactSteps || sourceLabel || '';
+
+  if (mode === 'live') {
+    return {
+      mode: 'live',
+      shortText: 'Live steps',
+      tone: 'live',
+      isLiveDot: true,
+      isAutoBumped: false,
+      isEstimated: false,
+      homeSubtitle: formattedSteps
+        ? `at ${formattedSteps} live steps`
+        : 'at live steps',
+    };
+  }
+
+  if (mode === 'auto_bumped') {
+    const planLabel =
+      shortLabel ||
+      (plannedSteps != null ? formatCompactStepCount(plannedSteps) : '');
+    return {
+      mode: 'auto_bumped',
+      shortText: compactSteps ? `↑ Live ${compactSteps}` : '↑ Live steps',
+      tone: 'live',
+      isLiveDot: false,
+      isAutoBumped: true,
+      isEstimated: false,
+      homeSubtitle: formattedSteps
+        ? planLabel
+          ? `${formattedSteps} live steps · above ${planLabel} plan`
+          : `${formattedSteps} live steps`
+        : 'above planned steps',
+    };
+  }
+
+  if (mode === 'est_fallback') {
+    return {
+      mode: 'est_fallback',
+      shortText: resolvedShort ? `Est. · ${resolvedShort}` : 'Est.',
+      tone: 'estimate',
+      isLiveDot: false,
+      isAutoBumped: false,
+      isEstimated: true,
+      homeSubtitle: formattedSteps
+        ? `est. at ${formattedSteps} steps`
+        : 'estimated target',
+    };
+  }
+
+  return {
+    mode: 'planned',
+    shortText: resolvedShort ? `Planned · ${resolvedShort}` : 'Planned',
+    tone: 'planned',
+    isLiveDot: false,
+    isAutoBumped: false,
+    isEstimated: false,
+    homeSubtitle: formattedSteps
+      ? `planned for ${formattedSteps} steps`
+      : 'planned target',
+  };
 };
