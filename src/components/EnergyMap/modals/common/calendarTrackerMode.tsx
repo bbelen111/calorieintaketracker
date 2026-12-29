@@ -54,7 +54,6 @@ interface TrackerMonthSummaryContentProps
   /** Rows the list shows for this month; unlike the averages, today is one. */
   listedDays: number;
   isCovered: boolean;
-  onOpenStats?: () => void;
   units: UnitFormatter;
 }
 
@@ -88,6 +87,7 @@ const describeFoodCell = (food: FoodDay | null): string | undefined => {
   if (!food) return undefined;
   if (food.isNoFood) return 'no food logged';
   if (food.isOnTarget) return 'on target';
+  if (food.isOverTarget) return 'over target';
   return food.entryCount > 0 ? 'has entries' : undefined;
 };
 
@@ -108,7 +108,7 @@ export const TrackerCalendarCell = ({
           ? { progress: food.progress, colorVar: '--accent-blue' }
           : null
       }
-      dot={food?.isOnTarget ? 'green' : null}
+      dot={food?.isOnTarget ? 'green' : food?.isOverTarget ? 'red' : null}
     />
   );
 };
@@ -120,6 +120,9 @@ export const TrackerCalendarLegend = () => (
     </CalendarLegendItem>
     <CalendarLegendItem swatchClass="rounded-full bg-accent-green">
       On target
+    </CalendarLegendItem>
+    <CalendarLegendItem swatchClass="rounded-full bg-accent-red">
+      Over target
     </CalendarLegendItem>
     <NoFoodLegendItem />
   </>
@@ -236,7 +239,6 @@ export const TrackerMonthSummaryContent = ({
   isCovered,
   onJumpToMonth,
   onOpenMonthList,
-  onOpenStats,
   units,
 }: TrackerMonthSummaryContentProps) => {
   const { loggedDays } = foodSummary;
@@ -304,7 +306,6 @@ export const TrackerMonthSummaryContent = ({
         },
       ]}
       links={[
-        { label: 'Calorie stats', onClick: onOpenStats },
         {
           label: `View ${listedDays} in List`,
           onClick: listedDays > 0 ? onOpenMonthList : undefined,

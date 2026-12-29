@@ -185,6 +185,8 @@ Migration behavior is now intentionally minimal:
       deficit,                      // positive = deficit, negative = surplus
       goalAtSnapshot,               // Denormalized copy of selectedGoal for history/analytics
       goalTarget,                   // Daily balance target this day was judged against (kcal, positive = deficit; includes an active phase's smart delta); null on legacy snapshots
+      macroSplit, macroLocks,       // Macro settings the day was eaten under; null on days saved before these existed
+      macroTargets,                 // Grams those settings give for `tdee - goalTarget`; null as above
       stepCount,
       stepSource: 'tracked' | 'calorie_target', // provenance of the recorded step input
       stepSourceLabel: '12k steps' | null,      // display label for an injected target

@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Calendar as CalendarIcon, List as ListIcon, Plus } from 'lucide-react';
+import {
+  Calendar as CalendarIcon,
+  ChartColumnBig,
+  List as ListIcon,
+  Plus,
+} from 'lucide-react';
 import { ModalShell } from '../../common/ModalShell.tsx';
 import { CalendarMonthHeader } from '../../common/CalendarMonthHeader.tsx';
 import { CalendarListView } from './CalendarListView.tsx';
@@ -1657,7 +1662,6 @@ export const CalendarModal = ({
                       isCovered={Boolean(activePreviewDate)}
                       onJumpToMonth={handleJumpToMonth}
                       onOpenMonthList={handleOpenMonthListFromSummary}
-                      onOpenStats={onOpenStats}
                       units={units}
                     />
                   )}
@@ -1698,16 +1702,33 @@ export const CalendarModal = ({
           </AnimatePresence>
         </div>
 
-        {/* Close Button */}
-        <motion.button
-          type="button"
-          onClick={onClose}
-          whileHover={reducedMotion ? undefined : { scale: 1.02 }}
-          whileTap={reducedMotion ? undefined : { scale: 0.98 }}
-          className="w-full mt-5 px-4 py-3 bg-surface-highlight md:hover:bg-surface text-foreground rounded-xl font-semibold transition-colors focus-ring"
-        >
-          Close
-        </motion.button>
+        <div className="mt-5 flex gap-2">
+          {isTracker && onOpenStats && (
+            <motion.button
+              type="button"
+              onClick={onOpenStats}
+              whileHover={reducedMotion ? undefined : { scale: 1.02 }}
+              whileTap={reducedMotion ? undefined : { scale: 0.98 }}
+              className="flex flex-1 items-center justify-center gap-2 whitespace-nowrap px-4 py-3 bg-surface-highlight md:hover:bg-surface text-foreground rounded-xl font-semibold transition-colors focus-ring"
+            >
+              <ChartColumnBig
+                size={18}
+                aria-hidden="true"
+                className="shrink-0 text-accent-blue"
+              />
+              Calorie Stats
+            </motion.button>
+          )}
+          <motion.button
+            type="button"
+            onClick={onClose}
+            whileHover={reducedMotion ? undefined : { scale: 1.02 }}
+            whileTap={reducedMotion ? undefined : { scale: 0.98 }}
+            className="flex-1 px-4 py-3 bg-surface-highlight md:hover:bg-surface text-foreground rounded-xl font-semibold transition-colors focus-ring"
+          >
+            Close
+          </motion.button>
+        </div>
       </div>
     </ModalShell>
   );

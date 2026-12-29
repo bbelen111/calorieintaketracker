@@ -12,6 +12,11 @@ import {
   normalizeDateKey,
   shiftDateKey,
 } from '../data/dateKeys.ts';
+import {
+  normalizeMacroLocks,
+  normalizeMacroRecommendationSplit,
+  resolveMacroTargetGrams,
+} from './macroRecommendations.ts';
 import { resolveStepInputForDate } from './steps.ts';
 import { getNutritionTotalsForDate } from '../phases/phases.ts';
 import { normalizeHeartRateEntry } from '../measurements/heartRate.ts';
@@ -422,6 +427,32 @@ export const buildDailySnapshot = ({
     breakdown?.adaptiveThermogenesisMode ?? 'off';
   const now = Date.now();
 
+  // Macro settings are frozen like the goal: a finished day keeps the split and
+  // locks it was eaten under, and a day recorded before they were stays unknown
+  // (`null`). The grams follow the day's own calorie target, which can still
+  // move after midnight (a late step sync, an edited session).
+  const macroSettings = pastSnapshot
+    ? pastSnapshot.macroSplit
+      ? {
+          macroSplit: pastSnapshot.macroSplit,
+          macroLocks: normalizeMacroLocks(pastSnapshot.macroLocks),
+        }
+      : null
+    : {
+        macroSplit: normalizeMacroRecommendationSplit(
+          userData?.macroRecommendationSplit
+        ),
+        macroLocks: normalizeMacroLocks(userData?.macroLocks),
+      };
+  const macroTargets =
+    macroSettings && goalTarget !== null
+      ? resolveMacroTargetGrams({
+          targetCalories: tdee - goalTarget,
+          userData,
+          ...macroSettings,
+        })
+      : null;
+
   // Micro totals are persisted for history/analytics (Ledger, Insights).
   // `null` = no logged data that day, number = sum of known values; coverage
   // tracks whether the day's sum is partial (some entries lacked the nutrient).
@@ -443,6 +474,9 @@ export const buildDailySnapshot = ({
     // deficit, same convention as `deficit`). Includes an active phase's smart
     // delta. The deviation is derived (`deficit - goalTarget`), never stored.
     goalTarget,
+    macroSplit: macroSettings?.macroSplit ?? null,
+    macroLocks: macroSettings?.macroLocks ?? null,
+    macroTargets,
     tdee,
     baselineTdee,
     customTdeeModifierPercent: breakdown?.customTdeeModifierEnabled

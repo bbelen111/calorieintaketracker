@@ -1,4 +1,4 @@
-import type { MicroValues, NutrientKey } from './food.ts';
+import type { MacroLocks, MacroMap, MicroValues, NutrientKey } from './food.ts';
 import type { HeartRateEntry } from './measurements.ts';
 import type { GoalKey } from './phases.ts';
 import type { DateKey, DeficitKcal } from './primitives.ts';
@@ -20,6 +20,11 @@ export interface DailySnapshot extends Pick<
   goalAtSnapshot: GoalKey;
   /** `null` on days recorded before targets were. */
   goalTarget: DeficitKcal | null;
+  /** The macro split and locks the day was eaten under; `null` as above. */
+  macroSplit: MacroMap | null;
+  macroLocks: MacroLocks | null;
+  /** Grams those settings give for the day's own target (`tdee - goalTarget`). */
+  macroTargets: MacroMap | null;
   tdee: number;
   baselineTdee: number;
   customTdeeModifierPercent: number;

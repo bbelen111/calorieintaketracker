@@ -163,12 +163,14 @@ describe('CalendarModal (tracker mode) food panels', () => {
     expect(getStatTile('Eaten, daily avg')).not.toHaveTextContent('vs target');
   });
 
-  it('marks on-target days with a green dot and dashes the days without food', () => {
+  it('dots days on target in green and over it in red, and dashes days without food', () => {
     const { unmount } = renderTrackerModal();
 
     expect(getDot('2026-03-01')).toBe('green');
-    expect(getDot('2026-03-02')).toBeNull();
+    expect(getDot('2026-03-02')).toBe('red');
+    expect(getDayCell('2026-03-02')).toHaveAccessibleName(/\(over target\)$/);
     expect(getDot('2026-03-03')).toBe('green');
+    expect(getDot('2026-03-05')).toBeNull();
     expect(getDot('2026-03-06')).toBeNull();
     expect(getDayCell('2026-03-07')).toHaveClass('border-dashed');
     expect(getDayCell('2026-03-07')).toHaveAccessibleName(/no food logged/);
@@ -286,13 +288,18 @@ describe('CalendarModal (tracker mode) food panels', () => {
     expect(getDayCell('2026-03-02')).toHaveClass('ring-accent-blue');
   });
 
-  it('opens Calorie Stats from the month panel', () => {
+  it('opens Calorie Stats from the footer, also with a day or the list open', () => {
     const onOpenStats = vi.fn();
     renderTrackerModal({ onOpenStats });
 
-    expect(screen.queryByRole('button', { name: 'Stats' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Calorie stats' }));
-    expect(onOpenStats).toHaveBeenCalledTimes(1);
+    const openStats = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Calorie Stats' }));
+    openStats();
+    clickCalendarDay(1);
+    openStats();
+    fireEvent.click(screen.getByRole('button', { name: 'List view' }));
+    openStats();
+    expect(onOpenStats).toHaveBeenCalledTimes(3);
   });
 
   it('keeps the day panel mounted but out of reach before the first tap', () => {
@@ -1141,14 +1148,14 @@ describe('CalendarModal unified Option 1 behavior', () => {
   it('applies unified p-5 modal padding and mt-5 Close button spacing in both modes', () => {
     const { unmount } = renderTrackerModal();
     const trackerClose = screen.getByRole('button', { name: 'Close' });
-    expect(trackerClose).toHaveClass('mt-5');
-    expect(trackerClose.parentElement).toHaveClass('p-5');
+    expect(trackerClose.parentElement).toHaveClass('mt-5');
+    expect(trackerClose.parentElement!.parentElement).toHaveClass('p-5');
     unmount();
 
     renderLedgerModal();
     const ledgerClose = screen.getByRole('button', { name: 'Close' });
-    expect(ledgerClose).toHaveClass('mt-5');
-    expect(ledgerClose.parentElement).toHaveClass('p-5');
+    expect(ledgerClose.parentElement).toHaveClass('mt-5');
+    expect(ledgerClose.parentElement!.parentElement).toHaveClass('p-5');
   });
 });
 

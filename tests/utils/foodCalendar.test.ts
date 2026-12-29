@@ -61,9 +61,12 @@ test('getFoodDay judges a finished day by the target saved with it', () => {
   assert.equal(over.target?.status, 'over');
   assert.equal(over.target?.distanceFromRange, 140);
   assert.equal(over.progress, 100);
+  assert.equal(over.isOverTarget, true);
   const under = dayOf('2026-03-10', 1750);
   assert.equal(under.target?.status, 'under');
   assert.equal(under.target?.distanceFromRange, 350);
+  assert.equal(under.isOverTarget, false);
+  assert.equal(onTarget.isOverTarget, false);
 
   const strict = dayOf('2026-03-10', 2120, { tolerance: 50 });
   assert.equal(strict.isOnTarget, false);
@@ -83,12 +86,19 @@ test('getFoodDay keeps today and future days without a verdict of their own', ()
   assert.equal(today.target?.status, 'onTarget');
   assert.equal(today.progress, 100);
   assert.equal(today.isOnTarget, false, 'today is still being eaten');
+  assert.equal(today.isOverTarget, false);
+  assert.equal(
+    dayOf(TODAY, 3500, { hasSnapshot: false }).isOverTarget,
+    true,
+    'eating more cannot undo it'
+  );
   assert.equal(dayOf(TODAY, null).isNoFood, false);
 
   const future = dayOf('2026-03-20', 2200);
   assert.equal(future.target, null);
   assert.equal(future.progress, null);
   assert.equal(future.isOnTarget, false);
+  assert.equal(dayOf('2026-03-20', 5000).isOverTarget, false);
 });
 
 test('getFoodDay tells a day without entries from one with zero-calorie entries', () => {

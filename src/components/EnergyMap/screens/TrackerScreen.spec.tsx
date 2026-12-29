@@ -12,10 +12,13 @@ import type { Mock } from 'vitest';
 
 import { TrackerScreen } from './TrackerScreen.tsx';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
+import { resolveMacroTargetGrams } from '../../../utils/calculations/macroRecommendations.ts';
+import { formatOne } from '../../../utils/formatting/format.ts';
 import { getDefaultEnergyMapData } from '../../../utils/data/storage.ts';
 import { DEFAULT_UNIT_PREFERENCES } from '../../../constants/units/units.ts';
 import { getTodayDateKey } from '../../../utils/data/dateKeys.ts';
 import { DAY_SWAP_OUT_MS } from '../../../hooks/useDaySwapAnimation.ts';
+import type { NutritionData } from '../../../types/food.ts';
 import type { DateKey } from '../../../types/primitives.ts';
 
 const HINT_TEXT = 'Tap your macros to edit the split';
@@ -264,56 +267,63 @@ describe('TrackerScreen week strip', () => {
     vi.useRealTimers();
   });
 
-  it('places the entry indicator dot in the top right only on days with entries', () => {
-    renderScreen({
-      selectedDate: '2026-11-27',
-      onSelectedDateChange: vi.fn(),
-      nutritionData: {
-        '2026-11-24': {
-          lunch: [
-            {
-              id: 1,
-              name: 'Test meal',
-              calories: 600,
-              protein: 0,
-              carbs: 0,
-              fats: 0,
-            },
-          ],
-        },
-        '2026-11-27': {
-          lunch: [
-            {
-              id: 2,
-              name: 'Today meal',
-              calories: 500,
-              protein: 0,
-              carbs: 0,
-              fats: 0,
-            },
-          ],
-        },
+  it('marks days on target in green, over it in red, and days without food', () => {
+    const meal = (calories: number) => ({
+      lunch: [
+        { id: calories, name: 'Meal', calories, protein: 0, carbs: 0, fats: 0 },
+      ],
+    });
+    const snapshot = { tdee: 2500, goalTarget: 300 };
+    seedStore({
+      onTargetToleranceKcal: 100,
+      dailySnapshots: {
+        '2026-11-23': snapshot,
+        '2026-11-24': snapshot,
+        '2026-11-25': snapshot,
+        '2026-11-26': snapshot,
       },
     });
+    const props = {
+      selectedDate: '2026-11-24',
+      onSelectedDateChange: vi.fn(),
+    };
+    const dot = (weekday: string) =>
+      dateButton(weekday)!.querySelector(
+        '[data-testid="tracker-week-target-dot"]'
+      );
+    const nutritionData = {
+      '2026-11-23': meal(2200),
+      '2026-11-24': meal(2800),
+      '2026-11-25': meal(1500),
+      '2026-11-27': meal(2500),
+    };
+    const overToday: NutritionData = {
+      ...nutritionData,
+      ['2026-11-27' as DateKey]: meal(2700),
+    };
+    const view = renderScreen({ ...props, nutritionData });
 
-    const tueBtn = dateButton('Tue');
-    const wedBtn = dateButton('Wed');
-    const friBtn = dateButton('Fri');
-    const tueDot = tueBtn!.querySelector(
-      '[data-testid="tracker-week-entry-dot"]'
-    );
-    const friDot = friBtn!.querySelector(
-      '[data-testid="tracker-week-entry-dot"]'
-    );
+    expect(dot('Mon')).toHaveClass('bg-accent-green');
+    expect(dateButton('Mon')).toHaveTextContent('on target');
+    expect(dot('Tue')).toHaveClass('bg-accent-red', 'ring-primary-foreground');
+    expect(dateButton('Tue')).toHaveTextContent('over target');
+    expect(dot('Wed')).toBeNull();
+    expect(dot('Thu')).toBeNull();
+    expect(dateButton('Thu')).toHaveClass('border-dashed');
+    expect(dateButton('Thu')).toHaveTextContent('no food logged');
+    // Today: nothing while it can still change, red once it is over.
+    expect(dot('Fri')).toBeNull();
 
-    expect(tueBtn).toHaveClass('py-2');
-    expect(tueDot).not.toBeNull();
-    expect(tueDot).toHaveClass('top-1.5', 'right-1.5', 'bg-accent-blue');
-    expect(friDot).not.toBeNull();
-    expect(friDot).toHaveClass('top-1.5', 'right-1.5', 'bg-primary-foreground');
-    expect(
-      wedBtn!.querySelector('[data-testid="tracker-week-entry-dot"]')
-    ).toBeNull();
+    view.rerender(
+      <TrackerScreen
+        calorieTargetCalories={2500}
+        {...props}
+        selectedDate={props.selectedDate as DateKey}
+        nutritionData={overToday}
+      />
+    );
+    expect(dot('Fri')).toHaveClass('bg-accent-red');
+    seedStore();
   });
 
   it('greys out future dates, omits their dots, and blocks clicking them', () => {
@@ -348,7 +358,7 @@ describe('TrackerScreen week strip', () => {
     );
     expect(satBtn).not.toHaveClass('opacity-50');
     expect(
-      satBtn!.querySelector('[data-testid="tracker-week-entry-dot"]')
+      satBtn!.querySelector('[data-testid="tracker-week-target-dot"]')
     ).toBeNull();
 
     fireEvent.click(satBtn!);
@@ -842,12 +852,99 @@ describe('TrackerScreen dates behind UTC', () => {
     });
 
     expect(screen.getByText('Sun').closest('button')).toHaveTextContent(
-      /^Sun1$/
+      /^Sun1, no food logged$/
     );
     expect(screen.getByText('Sat').closest('button')).toHaveTextContent(
-      /^Sat7$/
+      /^Sat7, no food logged$/
     );
     expect(screen.getByText('November 2026')).toBeInTheDocument();
+  });
+});
+
+describe('TrackerScreen saved macro targets', () => {
+  const today = '2026-03-12';
+  const yesterday = '2026-03-11';
+  const snapshot = { tdee: 2500, goalTarget: 300, goalAtSnapshot: 'cutting' };
+  const macroTargets = { protein: 187, carbs: 211, fats: 67 };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 2, 12, 12));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("measures a finished day against that day's macros, read-only", () => {
+    const onOpenMacroPicker = vi.fn();
+    seedStore({
+      dailySnapshots: { [yesterday]: { ...snapshot, macroTargets } },
+    });
+    renderScreen({ selectedDate: yesterday, onOpenMacroPicker });
+
+    const rings = screen.getByRole('group', { name: 'Macros, saved targets' });
+    expect(rings).toHaveTextContent('187g');
+    expect(rings).toHaveTextContent('67g');
+    expect(rings).toHaveTextContent('211g');
+    fireEvent.click(rings);
+    expect(onOpenMacroPicker).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole('button', { name: 'Edit macro split' })
+    ).toBeNull();
+  });
+
+  it('keeps the current split for today and for days saved without macros', () => {
+    seedStore({
+      dailySnapshots: {
+        [yesterday]: { ...snapshot, macroTargets: null },
+        [today]: { ...snapshot, macroTargets },
+      },
+    });
+    const { unmount } = renderScreen({ selectedDate: yesterday });
+    expect(
+      screen.getByRole('button', { name: 'Edit macro split' })
+    ).toBeInTheDocument();
+    unmount();
+
+    renderScreen();
+    expect(
+      screen.getByRole('button', { name: 'Edit macro split' })
+    ).not.toHaveTextContent('187g');
+  });
+});
+
+describe('TrackerScreen live macro targets', () => {
+  it.each([
+    ['weight', { weight: 50 }],
+    [
+      'lean mass',
+      {
+        weight: 80,
+        bodyFatTrackingEnabled: true,
+        bodyFatEntries: [{ date: getTodayDateKey(), bodyFat: 40 }],
+      },
+    ],
+  ])("bounds today's grams by the user's %s, like Home", (_, body) => {
+    seedStore({
+      ...body,
+      macroRecommendationSplit: { protein: 0.5, carbs: 0.3, fats: 0.2 },
+    });
+    const { userData } = useEnergyMapStore.getState();
+    const expected = resolveMacroTargetGrams({
+      targetCalories: 2500,
+      macroSplit: userData.macroRecommendationSplit,
+      macroLocks: userData.macroLocks,
+      userData,
+    })!;
+    const withoutBody = resolveMacroTargetGrams({
+      targetCalories: 2500,
+      macroSplit: userData.macroRecommendationSplit,
+      macroLocks: userData.macroLocks,
+    })!;
+    expect(expected.protein).not.toBe(withoutBody.protein);
+
+    renderScreen();
+    const rings = screen.getByRole('button', { name: 'Edit macro split' });
+    expect(rings).toHaveTextContent(`${formatOne(expected.protein)}g`);
+    expect(rings).toHaveTextContent(`${formatOne(expected.carbs)}g`);
   });
 });
 
@@ -944,7 +1041,7 @@ describe('TrackerScreen calorie header and target cue', () => {
     seedStore();
   });
 
-  it('renders the Total Calories header readout one typography step larger with inline percent pill', () => {
+  it('renders the Total Calories header readout one typography step larger with inline percent pill left of the range', () => {
     renderScreen({ nutritionData: eatenToday(1950) });
 
     const total = totalLine();
@@ -952,7 +1049,10 @@ describe('TrackerScreen calorie header and target cue', () => {
     expect(total).not.toHaveClass('text-xl');
     const unitSpan = within(total).getByText('kcal');
     expect(unitSpan).toHaveClass('text-lg', 'leading-none');
-    expect(total.parentElement).toHaveTextContent('78%');
+    expect(total.parentElement).not.toHaveTextContent('78%');
+    const pill = screen.getByText('78%');
+    expect(pill.nextElementSibling).toBe(rangeLine());
+    expect(rangeLine().parentElement).toContainElement(pill);
   });
 
   it('renders no Active target dropdown box and opens Calorie Map from the inline status cue', () => {

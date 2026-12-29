@@ -62,13 +62,14 @@ import { useReducedMotionPreference } from '../../../hooks/useMotionMode.ts';
 import { normalizeOnTargetTolerance } from '../../../constants/goals/onTarget.ts';
 import {
   INTAKE_TARGET_STATUS,
+  NO_FOOD_CELL_CLASS,
   describeIntakeRemaining,
   formatIntakeRange,
-  getDayIntakeProgress,
   judgeIntakeAgainstTarget,
   resolveDayCalorieTarget,
 } from '../../../utils/calculations/dayLedgerPresentation.ts';
-import { getNutritionTotalsForDate } from '../../../utils/phases/phases.ts';
+import { getFoodDay } from '../../../utils/calculations/foodCalendar.ts';
+import type { KeyboardEvent } from 'react';
 import type { ActiveTargetCue } from '../../../utils/calculations/calorieTargetPresentation.ts';
 import type {
   DayMeals,
@@ -96,8 +97,10 @@ interface TrackerStoreSlice {
   macroLocks?: MacroLocks;
   onTargetToleranceKcal: number;
   dailySnapshots: UserData['dailySnapshots'];
-  /** Never selected: macro targets here ignore the user's body data. */
-  userData?: UserData;
+  /** The body data the macro targets are bounded by. */
+  weight: UserData['weight'];
+  bodyFatTrackingEnabled: UserData['bodyFatTrackingEnabled'];
+  bodyFatEntries: UserData['bodyFatEntries'];
 }
 
 interface TrackerScreenProps {
@@ -261,6 +264,9 @@ export const TrackerScreen = memo(function TrackerScreen({
       macroLocks: state.userData.macroLocks ?? undefined,
       onTargetToleranceKcal: state.userData.onTargetToleranceKcal,
       dailySnapshots: state.userData.dailySnapshots,
+      weight: state.userData.weight,
+      bodyFatTrackingEnabled: state.userData.bodyFatTrackingEnabled,
+      bodyFatEntries: state.userData.bodyFatEntries,
     }),
     shallow
   );
@@ -497,18 +503,17 @@ export const TrackerScreen = memo(function TrackerScreen({
     snapshot: store.dailySnapshots?.[shownDate],
     liveTargetCalories,
   });
-  const weekProgress = useMemo(
+  const weekFoodDays = useMemo(
     () =>
       Object.fromEntries(
         weekDates.map(({ key }) => [
           key,
-          getDayIntakeProgress({
-            dateKey: key,
-            todayKey,
-            intake: getNutritionTotalsForDate(resolvedNutritionData, key)
-              .calories,
-            snapshot: store.dailySnapshots?.[key],
+          getFoodDay(key, {
+            nutritionData: resolvedNutritionData,
+            dailySnapshots: store.dailySnapshots,
             liveTargetCalories,
+            tolerance: resolvedTolerance,
+            todayKey,
           }),
         ])
       ),
@@ -516,6 +521,7 @@ export const TrackerScreen = memo(function TrackerScreen({
       weekDates,
       todayKey,
       resolvedNutritionData,
+      resolvedTolerance,
       store.dailySnapshots,
       liveTargetCalories,
     ]
@@ -551,20 +557,32 @@ export const TrackerScreen = memo(function TrackerScreen({
       calculateMacroRecommendations({
         targetCalories,
         macroSplit: resolvedMacroRecommendationSplit,
-        userData: store.userData,
+        userData: {
+          weight: store.weight,
+          bodyFatTrackingEnabled: store.bodyFatTrackingEnabled,
+          bodyFatEntries: store.bodyFatEntries,
+        },
         macroLocks: resolvedMacroLocks,
       }),
     [
       resolvedMacroRecommendationSplit,
       resolvedMacroLocks,
-      store.userData,
+      store.weight,
+      store.bodyFatTrackingEnabled,
+      store.bodyFatEntries,
       targetCalories,
     ]
   );
 
-  const targetProtein = macroRecommendation.grams.protein;
-  const targetFats = macroRecommendation.grams.fats;
-  const targetCarbs = macroRecommendation.grams.carbs;
+  // Finished days saved before macro targets were still use the current split.
+  const savedMacroTargets = isSavedTarget
+    ? (store.dailySnapshots?.[shownDate]?.macroTargets ?? null)
+    : null;
+  const {
+    protein: targetProtein,
+    fats: targetFats,
+    carbs: targetCarbs,
+  } = savedMacroTargets ?? macroRecommendation.grams;
 
   const proteinPercent =
     targetProtein > 0
@@ -584,6 +602,12 @@ export const TrackerScreen = memo(function TrackerScreen({
   const proteinOver = targetProtein > 0 && totals.protein > targetProtein * 1.1;
   const fatsOver = targetFats > 0 && totals.fats > targetFats * 1.1;
   const carbsOver = targetCarbs > 0 && totals.carbs > targetCarbs;
+
+  const MacroCornerIcon = savedMacroTargets ? Lock : PieChart;
+  const openMacroPicker = () => {
+    setMacroHintVisible(false);
+    onOpenMacroPicker?.();
+  };
 
   const handleEditFood = (mealType: string, entryId: EntityId) => {
     onEditFoodEntry?.(mealType, entryId);
@@ -665,15 +689,6 @@ export const TrackerScreen = memo(function TrackerScreen({
     } else {
       setInternalSelectedDate(iso);
     }
-  };
-
-  const hasEntriesForDate = (dateKey: DateKey) => {
-    const data = resolvedNutritionData[dateKey];
-    if (!data) return false;
-    return MEAL_TYPE_ORDER.some((mealTypeId) => {
-      const entries = Array.isArray(data[mealTypeId]) ? data[mealTypeId] : [];
-      return entries.length > 0;
-    });
   };
 
   const mealsHeaderContent = (
@@ -1022,9 +1037,9 @@ export const TrackerScreen = memo(function TrackerScreen({
                   const isSelected = weekDate.key === selectedDate;
                   const isToday = weekDate.key === todayKey;
                   const isFuture = weekDate.key > todayKey;
-                  const hasEntries = hasEntriesForDate(weekDate.key);
                   const isSunday = weekDate.weekday === 'Sun';
-                  const progress = weekProgress[weekDate.key];
+                  const { progress, isOnTarget, isOverTarget, isNoFood } =
+                    weekFoodDays[weekDate.key];
                   return (
                     <button
                       key={`week-${weekDate.key}`}
@@ -1044,7 +1059,9 @@ export const TrackerScreen = memo(function TrackerScreen({
                           ? 'bg-surface-highlight/20 border-border/30 text-muted/70 cursor-default'
                           : isSelected
                             ? 'bg-primary border-accent-blue text-primary-foreground active:scale-95 shadow-xs'
-                            : 'bg-surface-highlight/60 border-border/50 text-foreground/80 md:hover:bg-surface-highlight/70 active:scale-95 shadow-xs'
+                            : isNoFood
+                              ? `${NO_FOOD_CELL_CLASS} text-muted md:hover:bg-surface-highlight/70 active:scale-95`
+                              : 'bg-surface-highlight/60 border-border/50 text-foreground/80 md:hover:bg-surface-highlight/70 active:scale-95 shadow-xs'
                       } ${isToday && !isSelected ? 'ring-1 ring-accent-blue/70' : ''}`}
                     >
                       {!isFuture && progress != null && (
@@ -1057,15 +1074,13 @@ export const TrackerScreen = memo(function TrackerScreen({
                           }
                         />
                       )}
-                      {!isFuture && hasEntries && (
+                      {(isOnTarget || isOverTarget) && (
                         <span
                           aria-hidden="true"
-                          data-testid="tracker-week-entry-dot"
-                          className={`absolute top-1.5 right-1.5 h-1 w-1 rounded-full ${
-                            isSelected
-                              ? 'bg-primary-foreground'
-                              : 'bg-accent-blue'
-                          }`}
+                          data-testid="tracker-week-target-dot"
+                          className={`absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full ${
+                            isOverTarget ? 'bg-accent-red' : 'bg-accent-green'
+                          } ${isSelected ? 'ring-1 ring-primary-foreground' : ''}`}
                         />
                       )}
                       <span
@@ -1076,6 +1091,15 @@ export const TrackerScreen = memo(function TrackerScreen({
                       <span className="text-[13px] font-semibold">
                         {weekDate.day}
                       </span>
+                      {(isOnTarget || isOverTarget || isNoFood) && (
+                        <span className="sr-only">
+                          {isNoFood
+                            ? ', no food logged'
+                            : isOverTarget
+                              ? ', over target'
+                              : ', on target'}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -1152,18 +1176,20 @@ export const TrackerScreen = memo(function TrackerScreen({
                       {units.energy.unit}
                     </span>
                   </p>
+                </div>
+                <div className="mt-0.5 flex items-center justify-end gap-2">
                   <span
                     className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-bold tabular-nums leading-none whitespace-nowrap ${intakeTone.pill}`}
                   >
                     {caloriesPercent}%
                   </span>
+                  <p
+                    className="text-sm text-muted tabular-nums whitespace-nowrap"
+                    data-testid="tracker-calorie-range"
+                  >
+                    of {targetRangeText}
+                  </p>
                 </div>
-                <p
-                  className="mt-0.5 text-sm text-muted tabular-nums whitespace-nowrap"
-                  data-testid="tracker-calorie-range"
-                >
-                  of {targetRangeText}
-                </p>
               </motion.div>
             </AnimatePresence>
           </div>
@@ -1248,23 +1274,26 @@ export const TrackerScreen = memo(function TrackerScreen({
           </div>
         </div>
 
-        {/* The whole macro ring area opens the macro split picker */}
+        {/* The whole macro ring area opens the macro split picker, except on a
+            day with saved targets, which a new split would not change. */}
         <div
-          role="button"
-          tabIndex={0}
-          aria-label="Edit macro split"
-          onClick={() => {
-            setMacroHintVisible(false);
-            onOpenMacroPicker?.();
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              setMacroHintVisible(false);
-              onOpenMacroPicker?.();
-            }
-          }}
-          className="relative grid grid-cols-3 gap-6 rounded-xl transition-all pressable-card focus-ring"
+          {...(savedMacroTargets
+            ? { role: 'group', 'aria-label': 'Macros, saved targets' }
+            : {
+                role: 'button',
+                tabIndex: 0,
+                'aria-label': 'Edit macro split',
+                onClick: openMacroPicker,
+                onKeyDown: (e: KeyboardEvent) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    openMacroPicker();
+                  }
+                },
+              })}
+          className={`relative grid grid-cols-3 gap-6 rounded-xl ${
+            savedMacroTargets ? '' : 'transition-all pressable-card focus-ring'
+          }`}
           data-day-swap=""
         >
           {/* Anchored with flex centering (not translate) because Motion owns
@@ -1275,7 +1304,7 @@ export const TrackerScreen = memo(function TrackerScreen({
             className="pointer-events-none absolute inset-x-0 bottom-full z-10 mb-1 flex justify-center"
           >
             <AnimatePresence>
-              {macroHintVisible && (
+              {macroHintVisible && !savedMacroTargets && (
                 <motion.div
                   key="macro-hint"
                   initial={{ opacity: 0, y: 6 }}
@@ -1299,7 +1328,7 @@ export const TrackerScreen = memo(function TrackerScreen({
               )}
             </AnimatePresence>
           </div>
-          <PieChart
+          <MacroCornerIcon
             className="absolute -top-1 right-0 text-muted/70"
             size={14}
             aria-hidden="true"

@@ -916,6 +916,48 @@ test('calorieTargetSelection defaults to live_steps, legacy injectCalorieTargetS
   });
 });
 
+test('loadEnergyMapData keeps saved macro targets and reads older days as unknown', async () => {
+  await withWindowStorage(async () => {
+    await Preferences.remove({ key: PROFILE_KEY });
+    await clearDexieHistory();
+
+    await Preferences.set({
+      key: PROFILE_KEY,
+      value: JSON.stringify({
+        dailySnapshots: {
+          '2026-12-08': { date: '2026-12-08', tdee: 2400, intake: 2000 },
+          '2026-12-09': {
+            date: '2026-12-09',
+            tdee: 2550,
+            intake: 2000,
+            macroSplit: { protein: 0.25, carbs: 0.5, fats: 0.25 },
+            macroLocks: { protein: 150, carbs: null, fats: null },
+            macroTargets: { protein: 150, carbs: 270, fats: 60 },
+          },
+        },
+      }),
+    });
+
+    const { dailySnapshots } = await loadEnergyMapData();
+    const legacy = dailySnapshots['2026-12-08' as DateKey];
+    assert.equal(legacy.macroSplit, null);
+    assert.equal(legacy.macroLocks, null);
+    assert.equal(legacy.macroTargets, null);
+    const saved = dailySnapshots['2026-12-09' as DateKey];
+    assert.deepEqual(saved.macroSplit, {
+      protein: 0.25,
+      carbs: 0.5,
+      fats: 0.25,
+    });
+    assert.equal(saved.macroLocks!.protein, 150);
+    assert.deepEqual(saved.macroTargets, {
+      protein: 150,
+      carbs: 270,
+      fats: 60,
+    });
+  });
+});
+
 test('customTdeeModifier fields default, clamp, persist in profile, and normalize on snapshots', async () => {
   const defaults = getDefaultEnergyMapData();
   assert.equal(defaults.customTdeeModifierEnabled, false);

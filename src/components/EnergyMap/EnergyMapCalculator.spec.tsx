@@ -1426,12 +1426,12 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       ).toBeNull()
     );
 
-    // Open Tracker Calendar, then open Calorie Stats from its month panel.
+    // Open Tracker Calendar, then open Calorie Stats from its footer.
     await user.click(screen.getByRole('button', { name: 'Calendar' }));
     const calendarDialog = await screen.findByRole('dialog');
     await within(calendarDialog).findByRole('heading', { name: 'Food' });
     await user.click(
-      within(calendarDialog).getByRole('button', { name: 'Calorie stats' })
+      within(calendarDialog).getByRole('button', { name: 'Calorie Stats' })
     );
 
     const statsHeading = await screen.findByRole('heading', {
@@ -1452,6 +1452,54 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     expect(
       within(calendarDialog).getByRole('heading', { name: 'Food' })
     ).toBeInTheDocument();
+
+    // Going to a day leaves both for the Tracker.
+    await user.click(
+      within(calendarDialog).getByRole('button', { name: 'Calorie Stats' })
+    );
+    await screen.findByRole('heading', { name: 'Calorie Stats' });
+    await user.click(screen.getByRole('button', { name: 'Log food' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('goes from Calorie Stats to the food calendar and back without stacking more', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await hydrateStore();
+    await findTabBar();
+    await tapTab(user, 'Tracker');
+    await user.click(screen.getByRole('button', { name: 'Stats' }));
+    await screen.findByRole('heading', { name: 'Calorie Stats' });
+
+    await user.click(
+      screen.getByRole('button', { name: 'Open food calendar' })
+    );
+    const calendar = (
+      await screen.findByRole('heading', { name: 'Food' })
+    ).closest<HTMLElement>('[role="dialog"]')!;
+    await user.click(
+      within(calendar).getByRole('button', { name: 'Calorie Stats' })
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: 'Food' })).toBeNull()
+    );
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(
+      screen.getByRole('heading', { name: 'Calorie Stats' })
+    ).toBeInTheDocument();
+
+    // Picking a day in the calendar leaves both for the Tracker.
+    await user.click(
+      screen.getByRole('button', { name: 'Open food calendar' })
+    );
+    await screen.findByRole('heading', { name: 'Food' });
+    await user.click(
+      screen.getByRole('button', { name: 'Jump to current month' })
+    );
+    await user.click(
+      await screen.findByRole('button', { name: /^Log food for / })
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('opens unified Calorie Map from Home with Edit Ranges header button and inline target controls', async () => {

@@ -2035,10 +2035,39 @@ export const EnergyMapCalculator = () => {
     showStepTrackerModal();
   }, [showStepTrackerModal]);
 
-  const { open: openCalorieStatsTrackerModal } = calorieStatsTrackerModal;
+  const {
+    open: openCalorieStatsTrackerModal,
+    requestClose: closeCalorieStatsTrackerModal,
+  } = calorieStatsTrackerModal;
   const openCalorieStatsTracker = useCallback(() => {
     openCalorieStatsTrackerModal();
   }, [openCalorieStatsTrackerModal]);
+  // Calorie Stats and the food calendar link to each other. If the other one is
+  // already open underneath, the link goes back to it instead of stacking more.
+  const handleOpenStatsFromCalendar = () => {
+    if (calorieStatsTrackerModal.isOpen) {
+      calendarModal.requestClose();
+    } else {
+      openCalorieStatsTracker();
+    }
+  };
+  const handleOpenCalendarFromStats = (dateKey: string) => {
+    showCalendarMonthOf(dateKey);
+    if (calendarModal.isOpen) {
+      closeCalorieStatsTrackerModal();
+    } else {
+      setCalendarModalMode('tracker');
+      openCalendarModal();
+    }
+  };
+  // Picking a day in either one makes both give way to the Tracker.
+  const handleOpenStatsDay = (date: DateKey) => {
+    handleNavigateToTrackerDate(date);
+    closeCalorieStatsTrackerModal();
+    if (calendarModal.isOpen) {
+      calendarModal.requestClose();
+    }
+  };
 
   const {
     tempAge,
@@ -3713,8 +3742,13 @@ export const EnergyMapCalculator = () => {
                 normalizeCalendarViewTab(tab)
               )
             }
-            onSelectDate={handleSelectTrackerDate}
-            onOpenStats={openCalorieStatsTracker}
+            onSelectDate={(date) => {
+              handleSelectTrackerDate(date);
+              if (calorieStatsTrackerModal.isOpen) {
+                closeCalorieStatsTrackerModal();
+              }
+            }}
+            onOpenStats={handleOpenStatsFromCalendar}
             nutritionData={nutritionData}
             liveTargetCalories={selectedCalorieTargetData?.targetCalories}
             weightEntries={weightEntries}
@@ -3786,6 +3820,11 @@ export const EnergyMapCalculator = () => {
             isOpen={calorieStatsTrackerModal.isOpen}
             isClosing={calorieStatsTrackerModal.isClosing}
             onClose={calorieStatsTrackerModal.requestClose}
+            liveTargetCalories={selectedCalorieTargetData?.targetCalories}
+            onOpenDay={handleOpenStatsDay}
+            onOpenCalendar={handleOpenCalendarFromStats}
+            onEditCalorieTarget={showCalorieMapModal}
+            onEditMacroTargets={openMacroPickerModal}
           />
         </Suspense>
       )}
