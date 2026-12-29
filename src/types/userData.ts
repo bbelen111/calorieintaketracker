@@ -84,7 +84,6 @@ export interface UserData extends HistoryData {
   customStepLengthCm: number | null;
   stepRanges: string[];
   calorieTargetSelection: CalorieTargetSelection;
-  injectCalorieTargetStepsToTdee: boolean;
   bodyFatTrackingEnabled: boolean;
 
   theme: string;

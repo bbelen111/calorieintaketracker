@@ -95,6 +95,7 @@ export interface EnergyMapActions
     selection: Partial<CalorieTargetSelection>
   ) => void;
   setStepGoal: (goal: number) => void;
+  setHealthSyncConnected: (connected: boolean | null) => void;
 
   addCardioFavourite: (session: SessionDraft<CardioSession>) => void;
   addTrainingFavourite: (session: SessionDraft<TrainingSession>) => void;
