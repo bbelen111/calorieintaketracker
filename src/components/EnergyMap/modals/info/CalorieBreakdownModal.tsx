@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, ChevronDown, Lock, Target, X } from 'lucide-react';
+import { ArrowRight, ChevronDown, Lock, X } from 'lucide-react';
+import { GoalTargetIcon } from '../../../../constants/appearance/appIcons.ts';
 import { shallow } from 'zustand/shallow';
 import { CalendarDateChip } from '../../common/CalendarDateChip.tsx';
 import { ModalShell } from '../../common/ModalShell.tsx';
@@ -704,7 +705,11 @@ export const CalorieBreakdownModal = ({
                         : 'transition-[background-color,border-color,transform] duration-150 md:hover:bg-primary/20 active:scale-[0.98]'
                     }`}
                   >
-                    <Target size={16} className="shrink-0" aria-hidden="true" />
+                    <GoalTargetIcon
+                      size={16}
+                      className="shrink-0"
+                      aria-hidden="true"
+                    />
                     <span
                       key={expandedOtherGoalKey ?? 'default'}
                       className={reduceMotion ? undefined : 'header-stat-in'}

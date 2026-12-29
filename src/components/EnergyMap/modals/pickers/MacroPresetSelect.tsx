@@ -6,13 +6,8 @@ import {
   useRef,
   useState,
 } from 'react';
-import {
-  Check,
-  ChevronDown,
-  Lock,
-  SlidersHorizontal,
-  Sparkles,
-} from 'lucide-react';
+import { Check, ChevronDown, Lock, SlidersHorizontal } from 'lucide-react';
+import { GoalTargetIcon } from '../../../../constants/appearance/appIcons.ts';
 import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
 import { isEventInside } from '../../../../utils/visuals/domEvents.ts';
 import type { MacroPreset } from '../../../../utils/calculations/macroRecommendations.ts';
@@ -162,7 +157,7 @@ export const MacroPresetSelect = ({
         {isAnchoredSelected ? (
           <Lock size={13} aria-hidden="true" />
         ) : isGoalSelected ? (
-          <Sparkles size={13} aria-hidden="true" />
+          <GoalTargetIcon size={13} aria-hidden="true" />
         ) : (
           <SlidersHorizontal size={13} aria-hidden="true" />
         )}

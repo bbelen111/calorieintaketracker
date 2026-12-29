@@ -3,7 +3,6 @@ import { Reorder, useDragControls } from 'framer-motion';
 import {
   ArrowLeftRight,
   ChevronRight,
-  Flag,
   GripVertical,
   Lightbulb,
   Map as MapIcon,
@@ -11,6 +10,10 @@ import {
   RotateCcw,
   Zap,
 } from 'lucide-react';
+import {
+  GoalTargetIcon,
+  PhaseIcon,
+} from '../../../../constants/appearance/appIcons.ts';
 import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 import { goals as GOAL_DEFINITIONS } from '../../../../constants/goals/goals.ts';
@@ -170,7 +173,7 @@ const SettingLabel = ({ children }: { children: ReactNode }) => (
 );
 
 const HOME_SECTION_ICONS: Record<HomeSectionKey, LucideIcon> = {
-  [HOME_SECTION_KEYS.PROGRESS]: Flag,
+  [HOME_SECTION_KEYS.PROGRESS]: GoalTargetIcon,
   [HOME_SECTION_KEYS.QUICK_START]: Zap,
   [HOME_SECTION_KEYS.CALORIE_MAP]: MapIcon,
 };
@@ -198,7 +201,7 @@ const HomeSectionOrderRow = ({
   const dragControls = useDragControls();
   const [isDragging, setIsDragging] = useState(false);
   const { label, description } = HOME_SECTION_DEFINITIONS[sectionKey];
-  const Icon = HOME_SECTION_ICONS[sectionKey] ?? Flag;
+  const Icon = HOME_SECTION_ICONS[sectionKey] ?? GoalTargetIcon;
 
   return (
     <Reorder.Item
@@ -749,7 +752,11 @@ export const HomeLayoutSettingsSection = ({
         <SettingLabel>Goal card</SettingLabel>
         <div className="flex min-h-14 items-center gap-3 rounded-xl border border-border bg-surface-highlight/40 px-3 py-2.5 shadow-sm">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent-blue/10 ring-1 ring-accent-blue/20">
-            <Flag size={19} aria-hidden="true" className="text-accent-blue" />
+            <PhaseIcon
+              size={19}
+              aria-hidden="true"
+              className="text-accent-blue"
+            />
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-medium leading-tight text-foreground">

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
-import { Dumbbell } from 'lucide-react';
+import { TrainingIcon } from '../../../../constants/appearance/appIcons.ts';
 import {
   formatTimeOfDay12Hour,
   formatDurationLabel,
@@ -360,7 +360,7 @@ export const QuickTrainingModal = ({
         isOpen={isOpen}
         isClosing={isClosing}
         overlayClassName={overlayClassName}
-        icon={Dumbbell}
+        icon={TrainingIcon}
         iconClassName="text-accent-blue"
         title={headerTitle}
         dateLabel={formattedSessionDate}

@@ -1,4 +1,5 @@
-import { ChefHat, Info, Utensils, X } from 'lucide-react';
+import { ChefHat, Info, X } from 'lucide-react';
+import { CaloriesIcon } from '../../../../constants/appearance/appIcons.ts';
 import { ModalShell } from '../../common/ModalShell.tsx';
 import { RECIPE_MAX_SERVING_GRAMS } from '../../../../utils/food/recipe.ts';
 import { useUnits } from '../../../../hooks/useUnits.ts';
@@ -50,7 +51,7 @@ export const AddCustomFoodInfoModal = ({
 
         <div className="bg-surface-highlight/50 rounded-lg p-4 space-y-2">
           <div className="flex items-center gap-2 text-foreground font-bold">
-            <Utensils size={18} className="text-accent-blue" />
+            <CaloriesIcon size={18} className="text-accent-blue" />
             <span>Food</span>
           </div>
           <ul className="list-disc pl-5 space-y-1 text-sm">

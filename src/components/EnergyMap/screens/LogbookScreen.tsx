@@ -1,15 +1,18 @@
 import { memo, useMemo } from 'react';
 import {
-  ClipboardList,
   Plus,
   Calendar,
   CalendarRange,
   ChevronRight,
   TrendingUp,
-  Target,
   Play,
   Archive,
+  CalendarDays,
 } from 'lucide-react';
+import {
+  LogbookIcon,
+  PhaseIcon,
+} from '../../../constants/appearance/appIcons.ts';
 import { goals, getGoalMeta } from '../../../constants/goals/goals.ts';
 import { useUnits } from '../../../hooks/useUnits.ts';
 import {
@@ -164,7 +167,7 @@ const PhaseCard = memo(function PhaseCard({
             </span>
           </div>
         </div>
-        <ClipboardList
+        <PhaseIcon
           className={isActive ? 'text-accent-blue' : 'text-muted'}
           size={24}
         />
@@ -182,7 +185,7 @@ const PhaseCard = memo(function PhaseCard({
 
         {isActive && totalDays && (
           <div className="flex items-center gap-2 text-sm text-muted">
-            <Target size={14} className="text-muted" />
+            <CalendarDays size={14} className="text-muted" />
             <span>
               Day {currentDay} of {totalDays}
             </span>
@@ -712,7 +715,7 @@ const LogbookBody = memo(function LogbookBody({
         <div className="bg-surface rounded-2xl p-8 md:p-12 border border-border text-center">
           <div className="max-w-md mx-auto">
             <div className="w-16 h-16 bg-surface-highlight rounded-full flex items-center justify-center mx-auto mb-4">
-              <ClipboardList className="text-muted" size={32} />
+              <PhaseIcon className="text-muted" size={32} />
             </div>
             <h3 className="text-foreground font-bold text-xl mb-2">
               No Phases Yet
@@ -809,7 +812,7 @@ export const LogbookScreen = memo(function LogbookScreen({
       <div className="bg-surface rounded-2xl p-6 border border-border shadow-lg">
         <div className="flex items-center justify-between gap-2 md:gap-3">
           <DrillHeaderTitle
-            icon={ClipboardList}
+            icon={LogbookIcon}
             title="Logbook"
             parts={LOGBOOK_PARTS}
             activePart={activePhaseId != null ? 'phase' : null}

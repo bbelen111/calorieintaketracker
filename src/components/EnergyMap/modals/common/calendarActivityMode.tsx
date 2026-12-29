@@ -1,4 +1,4 @@
-import { HeartPulse } from 'lucide-react';
+import { NeatIcon } from '../../../../constants/appearance/appIcons.ts';
 import { CalendarDayCell, SPLIT_DOT_STYLE } from './CalendarDayCell.tsx';
 import { CalendarDayPanel } from './CalendarDayPanel.tsx';
 import { CalendarListRow } from './CalendarListRow.tsx';
@@ -309,7 +309,7 @@ export const ActivityDayPreviewContent = ({
           <>
             {neatOverride && (
               <CalendarPill tone="green">
-                <HeartPulse size={10} />
+                <NeatIcon size={10} />
                 {neatOverride.label ?? 'NEAT'}
               </CalendarPill>
             )}

@@ -1,13 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AlertCircle, ChevronRight, Flame, Info, Lock, X } from 'lucide-react';
 import {
-  AlertCircle,
-  ChevronRight,
-  Flag,
-  Flame,
-  Info,
-  Lock,
-  X,
-} from 'lucide-react';
+  GoalTargetIcon,
+  PhaseIcon,
+} from '../../../constants/appearance/appIcons.ts';
 import { useUnits } from '../../../hooks/useUnits.ts';
 import {
   DEFAULT_HOME_HERO_STYLE_KEY,
@@ -731,7 +727,7 @@ const GoalProgressCard = ({
       >
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <Flag
+            <GoalTargetIcon
               size={20}
               className="text-accent-blue shrink-0"
               aria-hidden="true"
@@ -991,7 +987,7 @@ const PhaseProgressCard = ({
     <div data-testid="goal-plan-phase" className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <Flag
+          <PhaseIcon
             size={20}
             className="text-accent-blue shrink-0"
             aria-hidden="true"

@@ -1,4 +1,5 @@
-import { ChevronDown, Flame } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
+import { TefIcon } from '../../../constants/appearance/appIcons.ts';
 import { formatOne } from '../../../utils/formatting/format.ts';
 import { useUnits } from '../../../hooks/useUnits.ts';
 import type { ReactNode } from 'react';
@@ -93,7 +94,7 @@ export const TefBurnCard = ({
         aria-expanded={expanded}
         className="flex w-full items-center gap-3 px-3.5 py-3 text-left transition-colors pressable-card focus-ring md:hover:bg-accent-blue/5"
       >
-        <Flame
+        <TefIcon
           size={24}
           aria-hidden="true"
           className="shrink-0 text-accent-blue"

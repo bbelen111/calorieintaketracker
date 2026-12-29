@@ -2,13 +2,13 @@ import {
   AlertCircle,
   ChartColumn,
   ChevronRight,
-  Footprints,
   Info,
   Link2,
   Loader2,
   Map as MapIcon,
   RefreshCw,
 } from 'lucide-react';
+import { StepsIcon } from '../../../constants/appearance/appIcons.ts';
 import {
   HealthConnectStatus,
   getHealthSourceName,
@@ -279,7 +279,7 @@ export const LiveStepsCard = ({
         >
           <div className="flex items-start justify-between gap-3 mb-4">
             <div className="flex items-center gap-3 min-w-0">
-              <Footprints
+              <StepsIcon
                 className="text-accent-green shrink-0"
                 size={24}
                 aria-hidden="true"
@@ -398,7 +398,7 @@ export const LiveStepsCard = ({
         <div className="flex items-start justify-between gap-2 mb-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="p-2 bg-accent-green/15 rounded-xl shrink-0">
-              <Footprints className="text-accent-green" size={22} />
+              <StepsIcon className="text-accent-green" size={22} />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
@@ -543,14 +543,14 @@ export const LiveStepsCard = ({
         <div className="flex items-start justify-between gap-3 mb-3">
           <div className="flex items-center gap-3 flex-1">
             {isActivityVariant ? (
-              <Footprints
+              <StepsIcon
                 className="text-accent-green shrink-0"
                 size={24}
                 aria-hidden="true"
               />
             ) : (
               <div className="p-2 bg-accent-blue/20 rounded-xl">
-                <Footprints className="text-accent-blue" size={24} />
+                <StepsIcon className="text-accent-blue" size={24} />
               </div>
             )}
             <div className="flex-1">
@@ -709,7 +709,7 @@ export const LiveStepsCard = ({
         >
           <div className="flex items-start justify-between gap-3 mb-4">
             <div className="flex items-center gap-3 min-w-0">
-              <Footprints
+              <StepsIcon
                 className="text-accent-green shrink-0"
                 size={24}
                 aria-hidden="true"

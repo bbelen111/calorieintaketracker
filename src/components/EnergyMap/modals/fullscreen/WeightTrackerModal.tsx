@@ -14,8 +14,8 @@ import {
   AlertCircle,
   AlertTriangle,
   Plus,
-  Scale,
 } from 'lucide-react';
+import { WeightIcon } from '../../../../constants/appearance/appIcons.ts';
 import { resolveScrollBehavior } from '../../../../utils/visuals/motionPreference.ts';
 import { useUnits } from '../../../../hooks/useUnits.ts';
 import { roundTo } from '../../../../utils/units/unitFormatter.ts';
@@ -1693,7 +1693,7 @@ export const WeightTrackerModal = memo(function WeightTrackerModal({
           {!hasEntries ? (
             <div className="flex-1 flex flex-col items-center justify-center px-6 py-10 text-center">
               <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-surface-highlight border border-border/60 shadow-sm">
-                <Scale size={30} className="text-accent-blue" />
+                <WeightIcon size={30} className="text-accent-blue" />
               </div>
               <h4 className="mt-5 text-xl font-bold text-foreground">
                 No weigh-ins yet

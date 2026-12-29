@@ -1,13 +1,7 @@
 import { memo, useCallback, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import {
-  Check,
-  ChevronsUpDown,
-  Footprints,
-  Info,
-  Minus,
-  Plus,
-} from 'lucide-react';
+import { Check, ChevronsUpDown, Info, Minus, Plus } from 'lucide-react';
+import { StepsIcon } from '../../../constants/appearance/appIcons.ts';
 import { AnimatedNumber } from './AnimatedNumber.tsx';
 import { useUnits } from '../../../hooks/useUnits.ts';
 import { useAnimatedModal } from '../../../hooks/useAnimatedModal.ts';
@@ -213,7 +207,7 @@ export const StepEstimatorCard = memo(function StepEstimatorCard({
       {/* Row 1: Title + distance + morphing Save action */}
       <div className="flex items-start justify-between gap-3 mb-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <Footprints
+          <StepsIcon
             className="text-accent-blue shrink-0"
             size={20}
             aria-hidden="true"

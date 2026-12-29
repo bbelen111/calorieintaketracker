@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
-import { ChevronDown, Flame, Info } from 'lucide-react';
+import { ChevronDown, Info } from 'lucide-react';
+import { CaloriesIcon } from '../../../../../constants/appearance/appIcons.ts';
 import { formatOne } from '../../../../../utils/formatting/format.ts';
 import { useUnits } from '../../../../../hooks/useUnits.ts';
 import { FoodTagBadges } from '../../../common/FoodTagBadges.tsx';
@@ -244,7 +245,7 @@ export const FoodSearchEntryCard = ({
         {/* Macro strip */}
         <div className="mt-3 flex items-stretch rounded-xl bg-surface-highlight/60 px-2.5 py-2.5">
           <div className="flex items-center gap-1 pr-2.5 border-r border-border/60">
-            <Flame size={13} className="text-accent-emerald" />
+            <CaloriesIcon size={13} className="text-accent-emerald" />
             <span className="text-[14px] font-bold text-foreground tabular-nums">
               {energy.compact(entry.calories)}
             </span>

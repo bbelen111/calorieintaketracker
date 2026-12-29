@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Dumbbell, Plus, Save, Search, Trash2 } from 'lucide-react';
+import { Plus, Save, Search, Trash2 } from 'lucide-react';
+import { TrainingIcon } from '../../../../constants/appearance/appIcons.ts';
 import { shallow } from 'zustand/shallow';
 import { useAnimatedModal } from '../../../../hooks/useAnimatedModal.ts';
 import { ModalShell } from '../../common/ModalShell.tsx';
@@ -313,7 +314,7 @@ export const TrainingTypeListModal = ({
                     )}
                     <div className="flex items-center gap-3">
                       <div className="shrink-0 rounded-full p-1 bg-surface-highlight/20">
-                        <Dumbbell
+                        <TrainingIcon
                           size={24}
                           className={
                             isActive

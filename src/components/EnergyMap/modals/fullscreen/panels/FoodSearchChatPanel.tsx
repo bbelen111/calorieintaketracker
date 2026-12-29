@@ -2,7 +2,6 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   CloudOff,
-  Sparkles,
   Search,
   Camera,
   MessageSquareReply,
@@ -17,6 +16,7 @@ import {
   SendHorizontal,
   X,
 } from 'lucide-react';
+import { AiChatIcon } from '../../../../../constants/appearance/appIcons.ts';
 import { useReducedMotionPreference } from '../../../../../hooks/useMotionMode.ts';
 import { isCameraCaptureSupported } from '../../../../../services/cameraCapture.ts';
 import { buildLookupContextEntryKey } from '../../../../../services/foodLookupContext.ts';
@@ -433,7 +433,11 @@ export const FoodSearchChatPanel = ({
             <div className="min-h-full flex flex-col items-center justify-center gap-6 px-2 py-6">
               <div className="flex flex-col items-center gap-3 text-center">
                 <div className="w-14 h-14 rounded-[20px] bg-linear-to-br from-accent-blue to-accent-blue/70 shadow-[0_4px_14px_-2px_rgba(59,130,246,0.45)] flex items-center justify-center">
-                  <Sparkles size={24} className="text-white" strokeWidth={2} />
+                  <AiChatIcon
+                    size={24}
+                    className="text-white"
+                    strokeWidth={2}
+                  />
                 </div>
                 <div>
                   <p className="text-foreground font-semibold text-[17px] tracking-[-0.01em]">
@@ -637,7 +641,7 @@ export const FoodSearchChatPanel = ({
                       <div className="w-full rounded-[22px] bg-surface border border-border/70 shadow-[0_1px_4px_rgba(0,0,0,0.05)] overflow-hidden">
                         <div className="flex items-center gap-2 px-4 pt-3.5">
                           <div className="shrink-0 w-6 h-6 rounded-full bg-linear-to-br from-accent-blue to-accent-blue/70 flex items-center justify-center">
-                            <Sparkles size={11} className="text-white" />
+                            <AiChatIcon size={11} className="text-white" />
                           </div>
                           <span className="text-[11px] font-semibold text-muted uppercase tracking-wide">
                             Food Log Parser
@@ -921,7 +925,7 @@ export const FoodSearchChatPanel = ({
                       aria-live="polite"
                     >
                       <div className="shrink-0 w-6 h-6 rounded-full bg-linear-to-br from-accent-blue to-accent-blue/70 flex items-center justify-center">
-                        <Sparkles size={11} className="text-white" />
+                        <AiChatIcon size={11} className="text-white" />
                       </div>
                       <span className="text-[11px] font-semibold text-muted uppercase tracking-wide">
                         Food Log Parser

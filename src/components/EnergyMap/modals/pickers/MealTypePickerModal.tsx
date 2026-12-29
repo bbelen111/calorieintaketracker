@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronRight, Settings, Utensils } from 'lucide-react';
+import { Check, ChevronRight, Settings } from 'lucide-react';
+import { CaloriesIcon } from '../../../../constants/appearance/appIcons.ts';
 import { motion, AnimatePresence } from 'framer-motion';
 import { shallow } from 'zustand/shallow';
 import { CalendarDateChip } from '../../common/CalendarDateChip.tsx';
@@ -206,7 +207,7 @@ export const MealTypePickerModal = ({
       <div className="flex items-start justify-between gap-2.5 mb-5">
         <div className="flex min-w-0 flex-1 items-start gap-2.5">
           <span className="flex h-[1.25em] shrink-0 items-center text-2xl leading-tight">
-            <Utensils
+            <CaloriesIcon
               className="text-accent-blue"
               size={22}
               aria-hidden="true"

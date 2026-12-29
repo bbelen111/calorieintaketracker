@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { RotateCcw, Target, X } from 'lucide-react';
+import { RotateCcw, X } from 'lucide-react';
+import { GoalTargetIcon } from '../../../constants/appearance/appIcons.ts';
 import { goals as baseGoals } from '../../../constants/goals/goals.ts';
 import { useMotionMode } from '../../../hooks/useMotionMode.ts';
 import type { MotionProps } from 'framer-motion';
@@ -135,7 +136,7 @@ export const GoalSwitchUndoBanner = ({
       baseGoals[undoState.previousGoal])
     : null;
 
-  const NextIcon = nextGoalMeta?.icon ?? Target;
+  const NextIcon = nextGoalMeta?.icon ?? GoalTargetIcon;
   const badgeClass =
     GOAL_BADGE_CLASS_BY_BG[nextGoalMeta?.color ?? ''] ??
     'bg-accent-blue/15 text-accent-blue ring-1 ring-accent-blue/25';

@@ -1,12 +1,5 @@
-import {
-  Coffee,
-  Sun,
-  Moon,
-  Apple,
-  Utensils,
-  Cookie,
-  IceCream,
-} from 'lucide-react';
+import { Coffee, Sun, Moon, Apple, Cookie, IceCream } from 'lucide-react';
+import { CaloriesIcon } from '../appearance/appIcons.ts';
 import type { LucideIcon } from 'lucide-react';
 
 export interface MealType {
@@ -63,7 +56,7 @@ export const MEAL_TYPES: Record<string, MealType> = {
   other: {
     id: 'other',
     label: 'Other',
-    icon: Utensils,
+    icon: CaloriesIcon,
     color: 'slate',
     order: 7,
   },

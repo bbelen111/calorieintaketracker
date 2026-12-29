@@ -3,13 +3,15 @@ import {
   CalendarDays,
   ChartColumn,
   ChevronRight,
-  Footprints,
   Info,
   Link2,
   Map as MapIcon,
   RefreshCw,
-  Target,
 } from 'lucide-react';
+import {
+  GoalTargetIcon,
+  StepsIcon,
+} from '../../../constants/appearance/appIcons.ts';
 import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
 import { useUnits } from '../../../hooks/useUnits.ts';
@@ -376,7 +378,7 @@ export const StepsHubScreen = memo(function StepsHubScreen({
       <div className="bg-surface rounded-2xl p-5 border border-border shadow-lg activity-hero-card activity-hero-card-steps">
         <div className="flex items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-3 min-w-0">
-            <Footprints
+            <StepsIcon
               className="text-accent-green shrink-0"
               size={24}
               aria-hidden="true"
@@ -425,7 +427,7 @@ export const StepsHubScreen = memo(function StepsHubScreen({
                 aria-label={`Set goal, now ${resolvedStepGoal.toLocaleString()} steps`}
                 className="inline-flex items-center gap-1 rounded-full border border-foreground/20 bg-surface/75 px-3 py-1 text-sm font-semibold text-foreground shadow-sm transition-colors pressable-inline focus-ring md:hover:bg-surface"
               >
-                <Target size={14} aria-hidden="true" />
+                <GoalTargetIcon size={14} aria-hidden="true" />
                 <span>Set goal</span>
                 <ChevronRight size={15} aria-hidden="true" />
               </button>

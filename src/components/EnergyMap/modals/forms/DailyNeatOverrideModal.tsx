@@ -1,13 +1,9 @@
 import { useState } from 'react';
+import { Armchair, Bed, Hammer, RotateCcw, Users } from 'lucide-react';
 import {
-  Armchair,
-  Bed,
-  Dumbbell,
-  Hammer,
-  HeartPulse,
-  RotateCcw,
-  Users,
-} from 'lucide-react';
+  HeartRateIcon,
+  TrainingIcon,
+} from '../../../../constants/appearance/appIcons.ts';
 import { ModalShell } from '../../common/ModalShell.tsx';
 import {
   ACTIVITY_PRESET_OPTIONS,
@@ -51,7 +47,7 @@ const DAY_PILL_CLASS = {
 };
 
 const DAY_ICON_BY_KEY = {
-  training: Dumbbell,
+  training: TrainingIcon,
   rest: Bed,
 };
 
@@ -153,7 +149,7 @@ export const DailyNeatOverrideModal = ({
       {heartRateAdvice && suggestedOption && (
         <div className="mb-4 rounded-lg border border-accent-red/30 bg-accent-red/10 px-3 py-2.5">
           <p className="text-foreground text-sm">
-            <HeartPulse
+            <HeartRateIcon
               size={14}
               className="inline mr-1.5 text-accent-red align-[-2px]"
             />

@@ -1,5 +1,9 @@
 import { memo, useMemo } from 'react';
-import { ChevronRight, Dumbbell, Heart, Plus } from 'lucide-react';
+import { ChevronRight, Plus } from 'lucide-react';
+import {
+  CardioIcon,
+  TrainingIcon,
+} from '../../../constants/appearance/appIcons.ts';
 import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
 import { useUnits } from '../../../hooks/useUnits.ts';
@@ -609,7 +613,7 @@ const ActivityHeroList = memo(function ActivityHeroList({
           >
             <div className="flex items-start justify-between gap-3 mb-4">
               <div className="flex items-center gap-3 min-w-0">
-                <Dumbbell
+                <TrainingIcon
                   className="text-accent-blue shrink-0"
                   size={24}
                   aria-hidden="true"
@@ -739,7 +743,7 @@ const ActivityHeroList = memo(function ActivityHeroList({
           >
             <div className="flex items-start justify-between gap-3 mb-4">
               <div className="flex items-center gap-3 min-w-0">
-                <Heart
+                <CardioIcon
                   className="text-accent-red shrink-0"
                   size={24}
                   aria-hidden="true"

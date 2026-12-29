@@ -1,4 +1,10 @@
-import { Activity, BarChart3, ClipboardList, Home, Target } from 'lucide-react';
+import {
+  ActivityIcon,
+  HomeIcon,
+  InsightsIcon,
+  LogbookIcon,
+  TrackerIcon,
+} from '../../../constants/appearance/appIcons.ts';
 import {
   SCREEN_DEFINITIONS,
   SCREEN_KEYS,
@@ -6,11 +12,11 @@ import {
 import type { ScreenKey } from '../../../constants/navigation/screens.ts';
 
 export const SCREEN_ICONS = Object.freeze({
-  [SCREEN_KEYS.LOGBOOK]: ClipboardList,
-  [SCREEN_KEYS.TRACKER]: Target,
-  [SCREEN_KEYS.HOME]: Home,
-  [SCREEN_KEYS.ACTIVITY]: Activity,
-  [SCREEN_KEYS.INSIGHTS]: BarChart3,
+  [SCREEN_KEYS.LOGBOOK]: LogbookIcon,
+  [SCREEN_KEYS.TRACKER]: TrackerIcon,
+  [SCREEN_KEYS.HOME]: HomeIcon,
+  [SCREEN_KEYS.ACTIVITY]: ActivityIcon,
+  [SCREEN_KEYS.INSIGHTS]: InsightsIcon,
 });
 
 /** The tab list for an (already normalized) screen order. */

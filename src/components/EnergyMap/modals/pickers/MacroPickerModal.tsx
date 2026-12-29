@@ -8,10 +8,7 @@ import React, {
 } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Beef,
   ChevronDown,
-  Cookie,
-  Droplet,
   HelpCircle,
   Lock,
   Pencil,
@@ -19,6 +16,11 @@ import {
   Settings2,
   Unlock,
 } from 'lucide-react';
+import {
+  CarbsIcon,
+  FatIcon,
+  ProteinIcon,
+} from '../../../../constants/appearance/appIcons.ts';
 import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
 import { useAnimatedModal } from '../../../../hooks/useAnimatedModal.ts';
 import { useUnits } from '../../../../hooks/useUnits.ts';
@@ -94,19 +96,19 @@ interface MacroChipItem {
 const MACRO_META = {
   protein: {
     label: 'Protein',
-    icon: Beef,
+    icon: ProteinIcon,
     accentClass: 'text-accent-red',
     colorVar: 'rgb(var(--accent-red))',
   },
   fats: {
     label: 'Fats',
-    icon: Droplet,
+    icon: FatIcon,
     accentClass: 'text-accent-yellow',
     colorVar: 'rgb(var(--accent-yellow))',
   },
   carbs: {
     label: 'Carbs',
-    icon: Cookie,
+    icon: CarbsIcon,
     accentClass: 'text-accent-teal',
     colorVar: 'rgb(var(--accent-teal))',
   },

@@ -3,15 +3,17 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   BedDouble,
   ChevronsLeftRight,
-  ClipboardList,
-  Dumbbell,
-  Flame,
-  Footprints,
   Minus,
   Settings,
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
+import {
+  CaloriesIcon,
+  PhaseIcon,
+  StepsIcon,
+  TrainingIcon,
+} from '../../../constants/appearance/appIcons.ts';
 import { getNutritionTotalsForDate } from '../../../utils/phases/phases.ts';
 import { useCarouselDragVarSink } from '../../../hooks/useCarouselDragVarSink.ts';
 import { useUnits } from '../../../hooks/useUnits.ts';
@@ -208,7 +210,7 @@ export const AppHeader = ({
         const phaseCount = activePhases + completedPhases;
         return {
           key: 'logbook',
-          icon: ClipboardList,
+          icon: PhaseIcon,
           iconClass: 'text-accent-blue',
           text: `${activePhases} active · ${completedPhases} completed phase${phaseCount === 1 ? '' : 's'}`,
         };
@@ -226,7 +228,7 @@ export const AppHeader = ({
           : units.energy.value(calorieTargetCalories ?? 0);
         return {
           key: 'tracker',
-          icon: Flame,
+          icon: CaloriesIcon,
           iconClass: 'text-accent-amber',
           text: `${intake} / ${target} ${units.energy.unit}`,
         };
@@ -244,7 +246,7 @@ export const AppHeader = ({
             : '';
         return {
           key: 'home',
-          icon: isTrainingDay ? Dumbbell : BedDouble,
+          icon: isTrainingDay ? TrainingIcon : BedDouble,
           iconClass: isTrainingDay ? 'text-accent-blue' : 'text-accent-indigo',
           text: `${isTrainingDay ? 'Training day' : 'Rest day'} · ≈${tdee} ${units.energy.unit} TDEE${modifierSuffix}`,
         };
@@ -262,7 +264,7 @@ export const AppHeader = ({
         );
         return {
           key: 'activity',
-          icon: Footprints,
+          icon: StepsIcon,
           iconClass: 'text-accent-green',
           text:
             exerciseBurn > 0

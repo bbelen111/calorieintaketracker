@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Heart } from 'lucide-react';
+import { CardioIcon } from '../../../constants/appearance/appIcons.ts';
 import { CollapsibleSection } from './CollapsibleSection.tsx';
 import type { resolveStepDetailsForDay } from '../../../utils/calculations/steps.ts';
 
@@ -42,7 +42,7 @@ const NoteCard = ({
       data-testid="step-deduction-note"
       className={`flex items-start gap-3 rounded-xl border border-accent-red/25 bg-accent-red/10 p-3 ${className}`.trim()}
     >
-      <Heart
+      <CardioIcon
         size={18}
         className="mt-px shrink-0 text-accent-red"
         aria-hidden="true"

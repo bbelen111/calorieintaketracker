@@ -1,14 +1,10 @@
 import { memo, useCallback, useMemo } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { ChevronRight, Info, ListChecks, Plus, RotateCcw } from 'lucide-react';
 import {
-  ChevronRight,
-  Flame,
-  Footprints,
-  Info,
-  ListChecks,
-  Plus,
-  RotateCcw,
-} from 'lucide-react';
+  GoalTargetIcon,
+  StepsIcon,
+} from '../../../../constants/appearance/appIcons.ts';
 import { shallow } from 'zustand/shallow';
 import {
   getGoalMeta,
@@ -133,7 +129,7 @@ export const CalorieMapModal = memo(function CalorieMapModal({
   const resolvedStepGoal = stepGoal ?? store.stepGoal;
   const resolvedGoalMeta =
     getGoalMeta(selectedGoal, goals ?? baseGoals) ?? getGoalMeta(selectedGoal);
-  const GoalIcon = resolvedGoalMeta?.icon ?? Flame;
+  const GoalIcon = resolvedGoalMeta?.icon ?? GoalTargetIcon;
   const goalTextClass =
     GOAL_TEXT_CLASSES[selectedGoal] ?? 'text-accent-blue/80';
   const goalTileClass = GOAL_TILE_CLASSES[selectedGoal] ?? 'bg-accent-blue/15';
@@ -294,7 +290,7 @@ export const CalorieMapModal = memo(function CalorieMapModal({
 
         <FullscreenHeaderActionPill isGroup ariaLabel="Calorie map actions">
           <FullscreenHeaderActionButton
-            icon={Flame}
+            icon={GoalTargetIcon}
             label="Target"
             position="first"
             onClick={() => onOpenCalorieTargetModal?.()}
@@ -384,7 +380,7 @@ export const CalorieMapModal = memo(function CalorieMapModal({
           {/* Adaptive Step Ranges Layout: 0 empty / 1 featured / 2-3 rows / 4+ grid */}
           {rangeCount === 0 ? (
             <div className="rounded-xl border border-dashed border-border bg-surface px-5 py-7 text-center">
-              <Footprints
+              <StepsIcon
                 size={26}
                 className="text-muted mx-auto mb-2"
                 aria-hidden="true"

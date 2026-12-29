@@ -8,7 +8,8 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Footprints, Settings2 } from 'lucide-react';
+import { Settings2 } from 'lucide-react';
+import { StepsIcon } from '../../../constants/appearance/appIcons.ts';
 import { shallow } from 'zustand/shallow';
 import { normalizeOnTargetTolerance } from '../../../constants/goals/onTarget.ts';
 import { useReducedMotionPreference } from '../../../hooks/useMotionMode.ts';
@@ -564,7 +565,7 @@ const CalorieTargetDropdownLayer = ({
         >
           {!hasAnyOptions ? (
             <div className="rounded-xl border border-dashed border-border bg-surface-highlight/30 px-4 py-5 text-center">
-              <Footprints
+              <StepsIcon
                 size={18}
                 className="mx-auto text-muted mb-1.5"
                 aria-hidden="true"
@@ -581,7 +582,7 @@ const CalorieTargetDropdownLayer = ({
                   onClick={handleOpenRanges}
                   className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-accent-blue/15 px-3 py-1.5 text-xs font-semibold text-accent-blue md:hover:bg-accent-blue/25 focus-ring pressable-inline"
                 >
-                  <Footprints size={14} aria-hidden="true" />
+                  <StepsIcon size={14} aria-hidden="true" />
                   Manage Step Ranges
                 </button>
               )}
@@ -626,7 +627,7 @@ const CalorieTargetDropdownLayer = ({
                   aria-label="Manage step ranges"
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-foreground transition-colors pressable-inline focus-ring md:hover:bg-surface-highlight whitespace-nowrap"
                 >
-                  <Footprints
+                  <StepsIcon
                     size={14}
                     className="text-accent-blue shrink-0"
                     aria-hidden="true"

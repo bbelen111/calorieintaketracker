@@ -4,22 +4,19 @@
  * `NotificationsModal` and `InAppNotificationBanner` so the two surfaces never
  * drift apart.
  */
+import { Bell, BookOpen, Megaphone } from 'lucide-react';
 import {
-  Activity,
-  BarChart3,
-  Bell,
-  BookOpen,
-  Dumbbell,
-  Flag,
-  Flame,
-  Footprints,
-  HeartPulse,
-  Megaphone,
-  Percent,
-  Scale,
-  Sparkles,
-  Utensils,
-} from 'lucide-react';
+  BodyFatIcon,
+  BurnIcon,
+  CaloriesIcon,
+  HeartRateIcon,
+  InsightsIcon,
+  NeatIcon,
+  PhaseIcon,
+  StepsIcon,
+  TrainingIcon,
+  WeightIcon,
+} from '../../constants/appearance/appIcons.ts';
 import {
   IN_APP_NOTIFICATION_KINDS,
   NOTIFICATION_CHANNEL_IDS,
@@ -43,34 +40,34 @@ interface PresentedNotification {
 
 const KIND_PRESENTATION: Record<string, NotificationPresentation> = {
   [IN_APP_NOTIFICATION_KINDS.MORNING_WEIGH_IN]: {
-    icon: Scale,
+    icon: WeightIcon,
     badgeClass: 'bg-accent-blue/15 text-accent-blue ring-1 ring-accent-blue/25',
     categoryLabel: 'Reminder',
     actionLabel: 'Log weight',
   },
   [IN_APP_NOTIFICATION_KINDS.BODY_FAT_CHECK_IN]: {
-    icon: Percent,
+    icon: BodyFatIcon,
     badgeClass:
       'bg-accent-indigo/15 text-accent-indigo ring-1 ring-accent-indigo/25',
     categoryLabel: 'Reminder',
     actionLabel: 'Log body fat',
   },
   [IN_APP_NOTIFICATION_KINDS.MEAL_BREAKFAST]: {
-    icon: Utensils,
+    icon: CaloriesIcon,
     badgeClass:
       'bg-accent-amber/15 text-accent-amber ring-1 ring-accent-amber/25',
     categoryLabel: 'Meal',
     actionLabel: 'Log breakfast',
   },
   [IN_APP_NOTIFICATION_KINDS.MEAL_LUNCH]: {
-    icon: Utensils,
+    icon: CaloriesIcon,
     badgeClass:
       'bg-accent-amber/15 text-accent-amber ring-1 ring-accent-amber/25',
     categoryLabel: 'Meal',
     actionLabel: 'Log lunch',
   },
   [IN_APP_NOTIFICATION_KINDS.MEAL_DINNER]: {
-    icon: Utensils,
+    icon: CaloriesIcon,
     badgeClass:
       'bg-accent-amber/15 text-accent-amber ring-1 ring-accent-amber/25',
     categoryLabel: 'Meal',
@@ -83,66 +80,66 @@ const KIND_PRESENTATION: Record<string, NotificationPresentation> = {
     actionLabel: 'View day summary',
   },
   [IN_APP_NOTIFICATION_KINDS.DAILY_NEAT]: {
-    icon: Activity,
+    icon: NeatIcon,
     badgeClass: 'bg-accent-teal/15 text-accent-teal ring-1 ring-accent-teal/25',
     categoryLabel: 'Activity',
     actionLabel: 'Adjust NEAT',
   },
   [IN_APP_NOTIFICATION_KINDS.PHASE_MILESTONE]: {
-    icon: Flag,
+    icon: PhaseIcon,
     badgeClass:
       'bg-accent-purple/15 text-accent-purple ring-1 ring-accent-purple/25',
     categoryLabel: 'Phase milestone',
     actionLabel: 'Open phase',
   },
   [IN_APP_NOTIFICATION_KINDS.AT_SMART_UNLOCK]: {
-    icon: Sparkles,
+    icon: InsightsIcon,
     badgeClass:
       'bg-accent-coral/15 text-accent-coral ring-1 ring-accent-coral/25',
     categoryLabel: 'Metabolic insight',
     actionLabel: 'Open adjustments',
   },
   [IN_APP_NOTIFICATION_KINDS.WEEKLY_DIGEST]: {
-    icon: BarChart3,
+    icon: InsightsIcon,
     badgeClass:
       'bg-accent-emerald/15 text-accent-emerald ring-1 ring-accent-emerald/25',
     categoryLabel: 'Weekly digest',
     actionLabel: 'View trends',
   },
   [IN_APP_NOTIFICATION_KINDS.STALE_WEIGH_IN]: {
-    icon: Scale,
+    icon: WeightIcon,
     badgeClass:
       'bg-accent-orange/15 text-accent-orange ring-1 ring-accent-orange/25',
     categoryLabel: 'Trend alert',
     actionLabel: 'Log weight',
   },
   [IN_APP_NOTIFICATION_KINDS.EPOC_REFUEL]: {
-    icon: Flame,
+    icon: BurnIcon,
     badgeClass: 'bg-accent-teal/15 text-accent-teal ring-1 ring-accent-teal/25',
     categoryLabel: 'Post-workout',
     actionLabel: 'View expenditure',
   },
   [IN_APP_NOTIFICATION_KINDS.STEP_CHECK_IN]: {
-    icon: Footprints,
+    icon: StepsIcon,
     badgeClass:
       'bg-accent-green/15 text-accent-green ring-1 ring-accent-green/25',
     categoryLabel: 'Steps',
     actionLabel: 'Open steps',
   },
   [IN_APP_NOTIFICATION_KINDS.UNIMPORTED_WORKOUT]: {
-    icon: Dumbbell,
+    icon: TrainingIcon,
     badgeClass: 'bg-accent-blue/15 text-accent-blue ring-1 ring-accent-blue/25',
     categoryLabel: 'Health sync',
     actionLabel: 'Import workout',
   },
   [IN_APP_NOTIFICATION_KINDS.LIVE_HR_ONGOING]: {
-    icon: HeartPulse,
+    icon: HeartRateIcon,
     badgeClass: 'bg-accent-red/15 text-accent-red ring-1 ring-accent-red/25',
     categoryLabel: 'Heart rate',
     actionLabel: 'Open live session',
   },
   [IN_APP_NOTIFICATION_KINDS.LIVE_HR_FORGOT]: {
-    icon: HeartPulse,
+    icon: HeartRateIcon,
     badgeClass: 'bg-accent-red/15 text-accent-red ring-1 ring-accent-red/25',
     categoryLabel: 'Heart rate',
     actionLabel: 'Open live session',
@@ -187,13 +184,13 @@ const CHANNEL_FALLBACK: Record<
     categoryLabel: 'Reminder',
   },
   [NOTIFICATION_CHANNEL_IDS.INSIGHTS]: {
-    icon: Sparkles,
+    icon: InsightsIcon,
     badgeClass:
       'bg-accent-purple/15 text-accent-purple ring-1 ring-accent-purple/25',
     categoryLabel: 'Insight',
   },
   [NOTIFICATION_CHANNEL_IDS.WORKOUTS]: {
-    icon: Dumbbell,
+    icon: TrainingIcon,
     badgeClass: 'bg-accent-teal/15 text-accent-teal ring-1 ring-accent-teal/25',
     categoryLabel: 'Workout',
   },

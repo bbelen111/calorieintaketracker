@@ -1,15 +1,14 @@
 import { useMemo } from 'react';
+import { BookOpen, ChevronRight } from 'lucide-react';
 import {
-  Activity,
-  Beef,
-  BookOpen,
-  ChevronRight,
-  Cookie,
-  Droplet,
-  HeartPulse,
-  Percent,
-  Scale,
-} from 'lucide-react';
+  ActivityIcon,
+  BodyFatIcon,
+  CarbsIcon,
+  FatIcon,
+  HeartRateIcon,
+  ProteinIcon,
+  WeightIcon,
+} from '../../../../constants/appearance/appIcons.ts';
 import { CalendarPill, GoalPill } from '../common/CalendarPanelParts.tsx';
 import {
   DAY_SHEET_CARD_CLASS,
@@ -341,7 +340,7 @@ export const DayLedgerModal = ({
 
       {onOpenActivityDay && (
         <DaySheetLink
-          icon={Activity}
+          icon={ActivityIcon}
           title="Activity"
           detail={describeActivity(model)}
           onClick={() => onOpenActivityDay(model.date)}
@@ -350,7 +349,7 @@ export const DayLedgerModal = ({
 
       <div className={`divide-y divide-border/40 ${DAY_SHEET_CARD_CLASS}`}>
         <ReadingRow
-          icon={Scale}
+          icon={WeightIcon}
           label="Weight"
           value={
             measurements.weight.value === null
@@ -362,7 +361,7 @@ export const DayLedgerModal = ({
         />
         {measurements.bodyFat.value !== null && (
           <ReadingRow
-            icon={Percent}
+            icon={BodyFatIcon}
             label="Body fat"
             value={`${formatBodyFat(measurements.bodyFat.value)} %`}
             delta={measurements.bodyFat.delta}
@@ -372,7 +371,7 @@ export const DayLedgerModal = ({
         {isHeartRateTrackingEnabled(userData) &&
           measurements.restingHr.value !== null && (
             <ReadingRow
-              icon={HeartPulse}
+              icon={HeartRateIcon}
               label="Resting HR"
               note={
                 describeRestingHrMethod(measurements.restingHr.method) ??
@@ -430,21 +429,27 @@ export const DayLedgerModal = ({
               {/* Macros — app icons + accent colors, single row */}
               <div className="grid grid-cols-3 gap-2 text-center mb-3">
                 <div>
-                  <Beef size={18} className="text-accent-red mx-auto mb-1" />
+                  <ProteinIcon
+                    size={18}
+                    className="text-accent-red mx-auto mb-1"
+                  />
                   <p className="text-[11px] text-muted">Protein</p>
                   <p className="text-foreground font-bold text-base">
                     {model.nutrition.totals.protein} g
                   </p>
                 </div>
                 <div>
-                  <Cookie size={18} className="text-accent-teal mx-auto mb-1" />
+                  <CarbsIcon
+                    size={18}
+                    className="text-accent-teal mx-auto mb-1"
+                  />
                   <p className="text-[11px] text-muted">Carbs</p>
                   <p className="text-foreground font-bold text-base">
                     {model.nutrition.totals.carbs} g
                   </p>
                 </div>
                 <div>
-                  <Droplet
+                  <FatIcon
                     size={18}
                     className="text-accent-yellow mx-auto mb-1"
                   />

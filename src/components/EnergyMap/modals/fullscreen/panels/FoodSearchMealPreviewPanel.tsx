@@ -1,5 +1,6 @@
 import { motion, AnimatePresence } from 'framer-motion';
-import { Edit3, Trash2, Utensils, X } from 'lucide-react';
+import { Edit3, Trash2, X } from 'lucide-react';
+import { CaloriesIcon } from '../../../../../constants/appearance/appIcons.ts';
 import { useReducedMotionPreference } from '../../../../../hooks/useMotionMode.ts';
 import { formatOne } from '../../../../../utils/formatting/format.ts';
 import { useUnits } from '../../../../../hooks/useUnits.ts';
@@ -53,7 +54,7 @@ export const FoodSearchMealPreviewPanel = <Entry extends PreviewEntry>({
   closeAriaLabel = 'Close meal preview',
   editAriaLabel = 'Edit meal entry',
   deleteAriaLabel = 'Delete meal entry',
-  icon: Icon = Utensils,
+  icon: Icon = CaloriesIcon,
 }: FoodSearchMealPreviewPanelProps<Entry>) => {
   const prefersReducedMotion = useReducedMotionPreference();
   const { food: foodUnit, energy } = useUnits();

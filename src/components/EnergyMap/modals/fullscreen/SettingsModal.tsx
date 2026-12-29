@@ -14,12 +14,10 @@ import {
   Venus,
   ChevronRight,
   GripVertical,
-  Heart,
   Info,
   RotateCcw,
   UserRound,
   Palette,
-  Activity,
   SlidersHorizontal,
   Type,
   Rows2,
@@ -33,11 +31,8 @@ import {
   ChartPie,
   Trash2,
   LayoutGrid,
-  Dumbbell,
   BedDouble,
   Plug,
-  Footprints,
-  HeartPulse,
   RefreshCw,
   Download,
   Upload,
@@ -49,6 +44,13 @@ import {
   Lock,
   Wrench,
 } from 'lucide-react';
+import {
+  ActivityIcon,
+  CardioIcon,
+  HeartRateIcon,
+  StepsIcon,
+  TrainingIcon,
+} from '../../../../constants/appearance/appIcons.ts';
 import {
   DEV_TOOLS_COMPILED,
   DEV_TOOLS_ENABLED,
@@ -617,7 +619,7 @@ const SETTINGS_PAGES: SettingsPage[] = [
   {
     id: 'activity',
     title: 'Activity & Steps',
-    icon: Activity,
+    icon: ActivityIcon,
   },
   {
     id: 'adjustments',
@@ -2122,7 +2124,7 @@ const IntegrationsSection = ({
             <div className="divide-y divide-border/60 overflow-hidden rounded-lg border border-border bg-surface-highlight/40">
               {stepsReachable && (
                 <IntegrationRow
-                  icon={Footprints}
+                  icon={StepsIcon}
                   title="Steps"
                   status={stepsStatusText}
                   tone={stepSync?.error ? 'error' : 'muted'}
@@ -2149,7 +2151,7 @@ const IntegrationsSection = ({
 
               {hrReachable && (
                 <IntegrationRow
-                  icon={HeartPulse}
+                  icon={HeartRateIcon}
                   title="Heart rate & workouts"
                   status={hrStatusText}
                   tone={hrSync.error ? 'error' : 'muted'}
@@ -2910,7 +2912,7 @@ const NEAT_DAY_CARDS: {
   {
     day: 'training',
     title: 'Training Day',
-    icon: Dumbbell,
+    icon: TrainingIcon,
     className: 'border-primary bg-primary',
   },
   {
@@ -2979,9 +2981,9 @@ const NeatDayCard = ({
 );
 
 const ACTIVITY_HERO_ICONS: Record<ActivityHeroKey, LucideIcon> = {
-  [ACTIVITY_HERO_KEYS.STEPS]: Footprints,
-  [ACTIVITY_HERO_KEYS.WORKOUT]: Dumbbell,
-  [ACTIVITY_HERO_KEYS.CARDIO]: Heart,
+  [ACTIVITY_HERO_KEYS.STEPS]: StepsIcon,
+  [ACTIVITY_HERO_KEYS.WORKOUT]: TrainingIcon,
+  [ACTIVITY_HERO_KEYS.CARDIO]: CardioIcon,
 };
 
 const ACTIVITY_HERO_KEY_STEPS: Record<string, number> = {
@@ -2999,7 +3001,7 @@ const ActivityHeroOrderRow = ({
   const dragControls = useDragControls();
   const [isDragging, setIsDragging] = useState(false);
   const { label, description } = ACTIVITY_HERO_DEFINITIONS[heroKey];
-  const Icon = ACTIVITY_HERO_ICONS[heroKey] ?? Activity;
+  const Icon = ACTIVITY_HERO_ICONS[heroKey] ?? ActivityIcon;
 
   return (
     <Reorder.Item
