@@ -49,6 +49,7 @@ import {
   computeNutrientCoverage,
 } from '../../../constants/nutrients/nutrients.ts';
 import { formatFoodDisplayName } from '../../../utils/food/foodPresentation.ts';
+import { CardStatSplit } from '../common/CardStatSplit.tsx';
 import { MicroStat } from '../common/MicroStat.tsx';
 import { HeroProgressOutline } from '../common/HeroProgressOutline.tsx';
 import { NotchedCardSurface } from '../common/NotchedCardSurface.tsx';
@@ -138,21 +139,26 @@ const DATE_RIM_RADIUS_PX = 8.125; // concentric inside `rounded-xl` (10.125px at
 
 // Colour of the calorie bar, % and amount by where intake sits against the
 // target range. A day with nothing logged has no verdict and reads as "under".
-const INTAKE_STATUS_TONE: Record<IntakeStatus, { bar: string; text: string }> =
-  {
-    [INTAKE_TARGET_STATUS.UNDER]: {
-      bar: 'bg-accent-emerald',
-      text: 'text-accent-emerald',
-    },
-    [INTAKE_TARGET_STATUS.ON_TARGET]: {
-      bar: 'bg-accent-green',
-      text: 'text-accent-green',
-    },
-    [INTAKE_TARGET_STATUS.OVER]: {
-      bar: 'bg-accent-red',
-      text: 'text-accent-red',
-    },
-  };
+const INTAKE_STATUS_TONE: Record<
+  IntakeStatus,
+  { bar: string; text: string; pill: string }
+> = {
+  [INTAKE_TARGET_STATUS.UNDER]: {
+    bar: 'bg-accent-emerald',
+    text: 'text-accent-emerald',
+    pill: 'border-accent-emerald/30 bg-accent-emerald/12 text-accent-emerald',
+  },
+  [INTAKE_TARGET_STATUS.ON_TARGET]: {
+    bar: 'bg-accent-green',
+    text: 'text-accent-green',
+    pill: 'border-accent-green/30 bg-accent-green/12 text-accent-green',
+  },
+  [INTAKE_TARGET_STATUS.OVER]: {
+    bar: 'bg-accent-red',
+    text: 'text-accent-red',
+    pill: 'border-accent-red/30 bg-accent-red/12 text-accent-red',
+  },
+};
 
 // Circular progress bar component
 const CircularProgress = ({
@@ -539,6 +545,19 @@ export const TrackerScreen = memo(function TrackerScreen({
     { intake: totals.calories, range: intakeVerdict.range },
     units
   );
+  const remainingLabel =
+    intakeVerdict.status === INTAKE_TARGET_STATUS.OVER
+      ? 'Over target'
+      : intakeVerdict.status === INTAKE_TARGET_STATUS.ON_TARGET
+        ? 'On target'
+        : 'Remaining';
+  const remainingValue = !remaining
+    ? ''
+    : intakeVerdict.status === INTAKE_TARGET_STATUS.OVER
+      ? `+${remaining.amount}`
+      : intakeVerdict.status === INTAKE_TARGET_STATUS.ON_TARGET
+        ? `${remaining.prefix ? `${remaining.prefix} ` : ''}${remaining.amount} left`
+        : remaining.amount;
   const isViewingToday = shownDate === todayKey;
 
   const macroRecommendation = useMemo(
@@ -1136,104 +1155,131 @@ export const TrackerScreen = memo(function TrackerScreen({
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.22 }}
               >
-                <p
-                  className="text-2xl font-extrabold leading-tight text-foreground whitespace-nowrap"
-                  data-testid="tracker-calorie-total"
-                >
-                  {units.energy.value(totals.calories)}{' '}
-                  {/* leading-none: the smaller unit must not grow the line */}
-                  <span className="text-lg leading-none text-foreground/70">
-                    {units.energy.unit}
+                <div className="flex items-center justify-end gap-2">
+                  <p
+                    className="text-2xl font-extrabold leading-tight text-foreground tabular-nums whitespace-nowrap"
+                    data-testid="tracker-calorie-total"
+                  >
+                    {units.energy.value(totals.calories)}{' '}
+                    {/* leading-none: the smaller unit must not grow the line */}
+                    <span className="text-lg leading-none text-foreground/70">
+                      {units.energy.unit}
+                    </span>
+                  </p>
+                  <span
+                    className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-bold tabular-nums leading-none whitespace-nowrap ${intakeTone.pill}`}
+                  >
+                    {caloriesPercent}%
                   </span>
-                </p>
+                </div>
                 <p
-                  className="mt-0.5 text-sm text-muted whitespace-nowrap"
+                  className="mt-0.5 text-sm text-muted tabular-nums whitespace-nowrap"
                   data-testid="tracker-calorie-range"
                 >
                   of {targetRangeText}
                 </p>
-                {isSavedTarget ? (
-                  <p className="mt-1 inline-flex items-center justify-end gap-1 text-[11px] font-medium text-muted whitespace-nowrap">
-                    <Lock size={11} aria-hidden="true" />
-                    <span>Saved target</span>
-                  </p>
-                ) : activeTargetCue?.shortText || calorieTargetLabel ? (
-                  <button
-                    type="button"
-                    data-testid="tracker-target-cue"
-                    onClick={() => onOpenCalorieMap?.()}
-                    className={`mt-1 inline-flex items-center justify-end gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap pressable-inline focus-ring transition-colors ${
-                      activeTargetCue?.tone === 'live'
-                        ? 'bg-accent-green/12 text-accent-green md:hover:bg-accent-green/20'
-                        : activeTargetCue?.tone === 'planned'
-                          ? 'bg-accent-blue/12 text-accent-blue md:hover:bg-accent-blue/20'
-                          : activeTargetCue?.tone === 'estimate'
-                            ? 'bg-accent-amber/12 text-accent-amber md:hover:bg-accent-amber/20'
-                            : 'bg-surface-highlight text-muted md:hover:text-foreground'
-                    }`}
-                    aria-label={`Change calorie target (${activeTargetCue?.shortText || calorieTargetLabel})`}
-                  >
-                    {activeTargetCue?.isLiveDot && (
-                      <span
-                        aria-hidden="true"
-                        className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent-green"
-                      />
-                    )}
-                    <span>
-                      {activeTargetCue?.shortText || calorieTargetLabel}
-                    </span>
-                    <ChevronRight
-                      size={12}
-                      className="shrink-0 opacity-80"
-                      aria-hidden="true"
-                    />
-                  </button>
-                ) : null}
               </motion.div>
             </AnimatePresence>
           </div>
         </div>
 
-        {/* Progress Bar */}
+        {/* Progress Bar + Split Readout */}
         <div className="mt-4 mb-5" data-day-swap="">
-          <div className="w-full bg-surface-highlight rounded-full h-4 overflow-hidden">
+          <div className="w-full bg-surface-highlight rounded-full h-3 overflow-hidden">
             <div
               data-testid="tracker-calorie-bar"
-              className={`h-full ${intakeTone.bar}`}
+              className={`h-full rounded-full ${intakeTone.bar}`}
               style={{
                 width: `${Math.min(100, caloriesPercent)}%`,
                 transition: 'width 220ms ease',
               }}
             />
           </div>
-          <div className="flex items-center justify-between mt-1">
-            <div className="text-muted text-xs">
-              <AnimatePresence key={shownDate} mode="wait" initial={false}>
-                <motion.span
-                  key={`remaining-${remaining?.amount}-${remaining?.caption}`}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.22 }}
-                  className="inline-block"
-                  data-testid="tracker-calorie-remaining"
+          <CardStatSplit
+            className="mt-3"
+            left={
+              <div
+                className="min-w-0 flex flex-col justify-center"
+                data-testid="tracker-calorie-remaining"
+              >
+                <span className="text-xs text-muted leading-snug">
+                  {remainingLabel}{' '}
+                </span>
+                <AnimatePresence key={shownDate} mode="wait" initial={false}>
+                  <motion.p
+                    key={`remaining-${remainingLabel}-${remainingValue}`}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.22 }}
+                    className={`mt-0.5 text-sm font-bold tabular-nums truncate ${intakeTone.text}`}
+                  >
+                    {remainingValue}
+                  </motion.p>
+                </AnimatePresence>
+              </div>
+            }
+            right={
+              isSavedTarget ? (
+                <div className="min-w-0 flex flex-col justify-center">
+                  <div className="flex items-center justify-between gap-1 text-xs text-muted leading-snug">
+                    <span className="truncate">Saved target</span>
+                    <Lock size={12} className="shrink-0" aria-hidden="true" />
+                  </div>
+                  <p className="mt-0.5 text-sm font-bold text-muted truncate">
+                    Snapshot
+                  </p>
+                </div>
+              ) : activeTargetCue?.shortText || calorieTargetLabel ? (
+                <button
+                  type="button"
+                  data-testid="tracker-target-cue"
+                  onClick={() => onOpenCalorieMap?.()}
+                  aria-label={`Change calorie target (${activeTargetCue?.shortText || calorieTargetLabel})`}
+                  className="w-full min-h-11 -my-1 py-1 -mr-1.5 pr-1.5 rounded-lg text-left flex flex-col justify-center transition-colors md:hover:bg-surface-highlight/50 pressable-card focus-ring"
                 >
-                  {remaining && (
-                    <>
-                      {remaining.prefix && `${remaining.prefix} `}
-                      <span className={`${intakeTone.text} font-semibold`}>
-                        {remaining.amount}
-                      </span>{' '}
-                      {remaining.caption}
-                    </>
-                  )}
-                </motion.span>
-              </AnimatePresence>
-            </div>
-            <p className={`text-xs font-semibold ${intakeTone.text}`}>
-              {caloriesPercent}%
-            </p>
-          </div>
+                  <span className="flex items-center justify-between gap-1 text-xs text-muted leading-snug">
+                    <span>Target</span>
+                    <ChevronRight
+                      size={13}
+                      className="shrink-0 opacity-80"
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <span
+                    className={`mt-0.5 inline-flex items-center gap-1.5 text-sm font-bold min-w-0 ${
+                      activeTargetCue?.tone === 'live'
+                        ? 'text-accent-green'
+                        : activeTargetCue?.tone === 'planned'
+                          ? 'text-accent-blue'
+                          : activeTargetCue?.tone === 'estimate'
+                            ? 'text-accent-amber'
+                            : 'text-muted'
+                    }`}
+                  >
+                    {activeTargetCue?.isLiveDot && (
+                      <span
+                        aria-hidden="true"
+                        className={`h-1.5 w-1.5 shrink-0 rounded-full bg-accent-green ${
+                          reducedMotion ? '' : 'animate-pulse'
+                        }`}
+                      />
+                    )}
+                    <span className="truncate">
+                      {activeTargetCue?.shortText || calorieTargetLabel}
+                    </span>
+                  </span>
+                </button>
+              ) : (
+                <div className="min-w-0 flex flex-col justify-center">
+                  <span className="text-xs text-muted leading-snug">
+                    Target
+                  </span>
+                  <p className="mt-0.5 text-sm font-bold text-muted">—</p>
+                </div>
+              )
+            }
+          />
         </div>
 
         {/* The whole macro ring area opens the macro split picker */}
