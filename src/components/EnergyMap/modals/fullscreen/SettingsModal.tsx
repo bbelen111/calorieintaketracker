@@ -27,7 +27,6 @@ import {
   Sparkles,
   Feather,
   CircleOff,
-  UtensilsCrossed,
   ChartPie,
   Trash2,
   LayoutGrid,
@@ -46,6 +45,7 @@ import {
 } from 'lucide-react';
 import {
   ActivityIcon,
+  CaloriesIcon,
   CardioIcon,
   HeartRateIcon,
   StepsIcon,
@@ -629,7 +629,7 @@ const SETTINGS_PAGES: SettingsPage[] = [
   {
     id: 'food',
     title: 'Food & Macros',
-    icon: UtensilsCrossed,
+    icon: CaloriesIcon,
   },
   {
     id: 'notifications',

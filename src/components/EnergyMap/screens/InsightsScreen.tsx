@@ -1,5 +1,5 @@
 import { memo, useMemo } from 'react';
-import { Info, AlertCircle, AlertTriangle, PersonStanding } from 'lucide-react';
+import { Info, AlertCircle, AlertTriangle, UserRound } from 'lucide-react';
 import {
   BodyFatIcon,
   WeightIcon,
@@ -1119,7 +1119,7 @@ export const InsightsScreen = memo(function InsightsScreen({
     <div className="space-y-5 pb-10">
       <div className="bg-surface rounded-2xl border border-border shadow-lg">
         <div className="px-5 md:px-6 py-3.5 border-b border-border/50 flex items-center gap-2">
-          <PersonStanding className="text-accent-blue shrink-0" size={20} />
+          <UserRound className="text-accent-blue shrink-0" size={20} />
           <h2 className="text-base font-bold text-foreground">
             Body &amp; Composition
           </h2>
