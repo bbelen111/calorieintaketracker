@@ -99,7 +99,7 @@ export const CalorieStatsBreakdown = memo(function CalorieStatsBreakdown({
           {splitStarts?.map(({ macro, start }, index) => (
             <span
               key={macro}
-              className={`stats-bar-glide absolute inset-0 ${getStatsMetricStyle(macro).fillClass} ${
+              className={`tracker-glide absolute inset-0 ${getStatsMetricStyle(macro).fillClass} ${
                 index > 0 ? 'border-l-2 border-surface-highlight' : ''
               }`}
               style={{ transform: `translateX(${start}%)` }}
@@ -148,7 +148,7 @@ export const CalorieStatsBreakdown = memo(function CalorieStatsBreakdown({
                   className="h-2 overflow-hidden rounded-full bg-surface-highlight"
                 >
                   <span
-                    className={`stats-bar-glide block h-full rounded-full ${style.fillClass}`}
+                    className={`tracker-glide block h-full rounded-full ${style.fillClass}`}
                     style={{
                       transform: `translateX(${largestMeal > 0 ? (amount / largestMeal) * 100 - 100 : -100}%)`,
                     }}
@@ -230,7 +230,7 @@ export const CalorieStatsBreakdown = memo(function CalorieStatsBreakdown({
               return (
                 <li key={WEEKDAYS[weekday]} className="relative">
                   <span
-                    className={`stats-bar-glide mb-1 block font-semibold ${isPeak ? 'text-foreground' : 'text-muted'}`}
+                    className={`tracker-glide mb-1 block font-semibold ${isPeak ? 'text-foreground' : 'text-muted'}`}
                     style={glide}
                   >
                     {value === null
@@ -244,7 +244,7 @@ export const CalorieStatsBreakdown = memo(function CalorieStatsBreakdown({
                     className="block overflow-hidden rounded-b-[5px]"
                   >
                     <span
-                      className={`stats-bar-glide block rounded-[5px] ${style.fillClass} ${isPeak ? '' : 'opacity-50'}`}
+                      className={`tracker-glide block rounded-[5px] ${style.fillClass} ${isPeak ? '' : 'opacity-50'}`}
                       style={{ ...glide, height: WEEKDAY_BAR_HEIGHT }}
                     />
                   </span>

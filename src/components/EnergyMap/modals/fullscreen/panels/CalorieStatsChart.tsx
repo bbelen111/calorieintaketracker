@@ -336,7 +336,7 @@ export const CalorieStatsChart = memo(function CalorieStatsChart({
     <div
       key={`targets-${metric}`}
       aria-hidden="true"
-      className="stats-fade-in pointer-events-none absolute inset-0"
+      className="tracker-fade-in pointer-events-none absolute inset-0"
     >
       {mountedSlots.map((slot, offset) => {
         const { range } = slot;
@@ -382,7 +382,7 @@ export const CalorieStatsChart = memo(function CalorieStatsChart({
         <div
           key={axisKey}
           aria-hidden="true"
-          className="stats-fade-in absolute inset-x-0 top-0"
+          className="tracker-fade-in absolute inset-x-0 top-0"
         >
           {ticks.map((tick) => (
             <span
@@ -448,7 +448,7 @@ export const CalorieStatsChart = memo(function CalorieStatsChart({
       <div
         key={axisKey}
         aria-hidden="true"
-        className="stats-fade-in relative w-14 shrink-0"
+        className="tracker-fade-in relative w-14 shrink-0"
       >
         {ticks.map((tick) => (
           <span

@@ -90,12 +90,14 @@ export const useContentRefresh = <Panel extends HTMLElement = HTMLDivElement>(
     };
 
     // Park at the start values with transitions off, then arm the transition on
-    // the next frame so the browser has a painted "from" state to interpolate.
+    // the next frame. That frame can be the one this effect commits in, so read the
+    // style first: without a computed "from" state the browser skips the fade.
     node.style.transition = 'none';
     node.style.opacity = String(fromOpacity);
     node.style.transform = `translateY(${fromOffsetPx}px)`;
 
     frame = requestAnimationFrame(() => {
+      void getComputedStyle(node).opacity;
       node.style.transition = `opacity ${durationMs}ms ease-out, transform ${durationMs}ms ease-out`;
       node.style.opacity = '1';
       node.style.transform = 'translateY(0px)';
@@ -118,3 +120,16 @@ export const useContentRefresh = <Panel extends HTMLElement = HTMLDivElement>(
 
   return ref;
 };
+
+/**
+ * The same cue for a tracker's chart and its axis when the range changes: a
+ * little stronger, since everything in them is new.
+ */
+export const useGraphRefresh = <Panel extends HTMLElement = HTMLDivElement>(
+  range: string | number
+) =>
+  useContentRefresh<Panel>(range, {
+    fromOpacity: 0.35,
+    fromOffsetPx: 4,
+    durationMs: 180,
+  });

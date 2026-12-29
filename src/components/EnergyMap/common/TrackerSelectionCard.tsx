@@ -1,4 +1,5 @@
 import { ChevronRight } from 'lucide-react';
+import { useContentRefresh } from '../../../hooks/useContentRefresh.ts';
 import type { ReactNode } from 'react';
 
 interface TrackerCardMetricProps {
@@ -14,6 +15,8 @@ interface TrackerSelectionCardProps {
   onAction?: () => void;
   ariaLabel?: string;
   className?: string;
+  /** The selected slot: another one replays the "content refreshed" cue. */
+  contentKey?: string | null;
   children: ReactNode;
 }
 
@@ -92,8 +95,10 @@ export const TrackerSelectionCard = ({
   onAction,
   ariaLabel,
   className = '',
+  contentKey = null,
   children,
 }: TrackerSelectionCardProps) => {
+  const contentRef = useContentRefresh(contentKey, { enabled: isOpen });
   const isActionable = typeof onAction === 'function' && Boolean(actionLabel);
 
   const bodyClassName = `block w-full text-left ${
@@ -102,7 +107,9 @@ export const TrackerSelectionCard = ({
 
   const content = (
     <>
-      <div className="px-4 py-2.5">{children}</div>
+      <div ref={contentRef} className="px-4 py-2.5">
+        {children}
+      </div>
       {isActionable && (
         <div className="flex items-center justify-between gap-2 border-t border-border/30 px-4 py-1.5">
           <span className="text-muted text-[10px] uppercase tracking-wide">

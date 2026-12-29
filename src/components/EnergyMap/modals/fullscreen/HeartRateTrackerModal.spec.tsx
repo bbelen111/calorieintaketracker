@@ -152,6 +152,23 @@ describe('HeartRateTrackerModal', () => {
     expect(onAddReading).not.toHaveBeenCalled();
   });
 
+  it('switches to months while a day is selected', async () => {
+    const user = userEvent.setup();
+    seedReadings();
+    const { baseElement } = renderModal();
+    const hitTargets = baseElement.querySelectorAll(
+      'svg[aria-label="Resting heart rate chart"] rect.cursor-pointer'
+    );
+    await user.click(hitTargets[hitTargets.length - 1]);
+
+    // The card is still there, fading out with the day it showed.
+    await user.click(screen.getByRole('button', { name: '12 months' }));
+    expect(screen.getByRole('button', { name: '12 months' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+  });
+
   it('re-tapping a day that only has a watch reading adds a manual one instead', async () => {
     const user = userEvent.setup();
     const onAddReading = vi.fn();

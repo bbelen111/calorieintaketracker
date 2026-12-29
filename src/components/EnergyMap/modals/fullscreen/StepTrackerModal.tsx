@@ -13,7 +13,11 @@ import {
 } from '../../../../constants/appearance/appIcons.ts';
 import { resolveScrollBehavior } from '../../../../utils/visuals/motionPreference.ts';
 import { useUnits } from '../../../../hooks/useUnits.ts';
-import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
+import { useChartWindow } from '../../../../hooks/useChartWindow.ts';
+import {
+  useContentRefresh,
+  useGraphRefresh,
+} from '../../../../hooks/useContentRefresh.ts';
 import { useElementSize } from '../../../../hooks/useElementSize.ts';
 import { ModalShell } from '../../common/ModalShell.tsx';
 import {
@@ -22,6 +26,9 @@ import {
   FullscreenHeaderActionDivider,
   FullscreenHeaderActionPill,
 } from '../../common/FullscreenHeaderButtons.tsx';
+import { TrackerBarLayer } from '../../common/TrackerBarLayer.tsx';
+import { TrackerGuideLine } from '../../common/TrackerGuideLine.tsx';
+import { TrackerRangeSwitch } from '../../common/TrackerRangeSwitch.tsx';
 import {
   TrackerSelectionCard,
   TrackerCardMetric,
@@ -147,16 +154,17 @@ const Y_TICK_COUNT = 7;
 const MIN_VISIBLE_STEP_RANGE = 5000;
 const MIN_RANGE_PADDING = 500;
 const BASELINE_Y_OFFSET = 0;
-const BAR_WIDTH = 28;
-const BAR_RADIUS = 6;
-const BAR_WIDTH_30D = 6;
-const BAR_RADIUS_30D = 3;
-const BAR_WIDTH_12M = 22;
-const BAR_RADIUS_12M = 4;
+const BAR_SIZES: Record<
+  TrackerViewMode,
+  { barWidth: number; barRadius: number }
+> = {
+  '7d': { barWidth: 28, barRadius: 6 },
+  '30d': { barWidth: 6, barRadius: 3 },
+  '12m': { barWidth: 22, barRadius: 4 },
+};
 const WEEK_BRACKET_HEIGHT = 32;
 const WEEK_BRACKET_TOP_PADDING = 8;
 const SCROLL_SETTLE_DELAY_MS = 140;
-const GRAPH_SWITCH_DURATION_MS = 180;
 
 const VIEW_MODES: { key: TrackerViewMode; label: string }[] = [
   { key: '7d', label: '7 Days' },
@@ -274,7 +282,6 @@ export const StepTrackerModal = ({
   const [viewMode, setViewMode] = useState<TrackerViewMode>('7d');
   const [settledPageIndex, setSettledPageIndex] = useState(-1);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const [graphAnimationPhase, setGraphAnimationPhase] = useState('idle');
 
   const carouselRef = useRef<HTMLDivElement | null>(null);
   const {
@@ -282,7 +289,7 @@ export const StepTrackerModal = ({
     width: graphViewportWidth,
     height: graphViewportHeight,
     mountCount: carouselMountCount,
-  } = useElementSize();
+  } = useElementSize('step-tracker');
   const setCarouselRef = useCallback(
     (node: HTMLDivElement | null) => {
       carouselRef.current = node;
@@ -291,7 +298,6 @@ export const StepTrackerModal = ({
     [measureCarouselRef]
   );
   const headerSettleTimeoutRef = useRef<TimeoutHandle | null>(null);
-  const graphAnimationTimeoutRef = useRef<TimeoutHandle | null>(null);
   const programmaticScrollRef = useRef(false);
   const prevEntriesLengthRef = useRef(resolvedEntries?.length ?? 0);
 
@@ -308,7 +314,6 @@ export const StepTrackerModal = ({
       setLastSelectedDate(null);
       setSelectionSource(null);
     }
-    if (graphAnimationPhase !== 'idle') setGraphAnimationPhase('idle');
     if (settledPageIndex !== -1) setSettledPageIndex(-1);
   } else if (selectedDate !== selectionSource) {
     setSelectionSource(selectedDate);
@@ -316,33 +321,7 @@ export const StepTrackerModal = ({
   }
   const panelDate = selectedDate ?? lastSelectedDate;
 
-  const prefersReducedMotion = useReducedMotionPreference();
   const units = useUnits();
-
-  const clearGraphAnimationTimeout = useCallback(() => {
-    if (graphAnimationTimeoutRef.current) {
-      clearTimeout(graphAnimationTimeoutRef.current);
-      graphAnimationTimeoutRef.current = null;
-    }
-  }, []);
-
-  const triggerGraphAnimation = useCallback(
-    (phase: string) => {
-      if (prefersReducedMotion) {
-        setGraphAnimationPhase('idle');
-        return;
-      }
-
-      clearGraphAnimationTimeout();
-      setGraphAnimationPhase(phase);
-
-      graphAnimationTimeoutRef.current = setTimeout(() => {
-        setGraphAnimationPhase('idle');
-        graphAnimationTimeoutRef.current = null;
-      }, GRAPH_SWITCH_DURATION_MS);
-    },
-    [clearGraphAnimationTimeout, prefersReducedMotion]
-  );
 
   // --- Derived data ---
   const sortedEntries = useMemo(
@@ -442,34 +421,6 @@ export const StepTrackerModal = ({
     return undefined;
   }, [isOpen, resolvedEntries?.length]);
 
-  // --- Snap detection via scroll ---
-  // Panning the plot dismisses the card: a swipe means "let me read the plot".
-  // Deliberately the first statement — ahead of the geometry guard — so it also
-  // holds while the container is still unmeasured, and the functional update
-  // keeps it inert (no re-render, no `selectedDate` dependency) while nothing is
-  // selected, which is most scroll frames.
-  const handleCarouselScroll = useCallback(() => {
-    setSelectedDate((current) => (current === null ? current : null));
-
-    if (programmaticScrollRef.current) {
-      programmaticScrollRef.current = false;
-      return;
-    }
-
-    const node = carouselRef.current;
-    if (!node || !node.clientWidth) return;
-    const windowSize = viewMode === '7d' ? 7 : viewMode === '30d' ? 30 : 12;
-    const step = node.clientWidth / windowSize;
-    const idx = Math.round(node.scrollLeft / step);
-    if (headerSettleTimeoutRef.current) {
-      clearTimeout(headerSettleTimeoutRef.current);
-    }
-    headerSettleTimeoutRef.current = setTimeout(() => {
-      setSettledPageIndex((prev) => (prev === idx ? prev : idx));
-      headerSettleTimeoutRef.current = null;
-    }, SCROLL_SETTLE_DELAY_MS);
-  }, [viewMode]);
-
   // --- Chart-wide computed data ---
   const chartWidth = graphViewportWidth || 300;
 
@@ -563,6 +514,47 @@ export const StepTrackerModal = ({
     });
     return { months, totalSlots };
   }, [viewMode, filledMonthGroups]);
+
+  // Only the slots near the viewport are rendered in full.
+  const windowSize = viewMode === '7d' ? 7 : viewMode === '30d' ? 30 : 12;
+  const { chartWindow, syncToScroll } = useChartWindow({
+    slotCount:
+      viewMode === '7d'
+        ? timeline7d.totalSlots
+        : viewMode === '30d'
+          ? timeline30d.totalSlots
+          : timeline12m.totalSlots,
+    windowSize,
+    resetKey: `${isOpen}-${viewMode}`,
+  });
+
+  // --- Snap detection via scroll ---
+  // Panning the plot dismisses the card: a swipe means "let me read the plot".
+  // Deliberately the first statement — ahead of the geometry guard — so it also
+  // holds while the container is still unmeasured, and the functional update
+  // keeps it inert (no re-render, no `selectedDate` dependency) while nothing is
+  // selected, which is most scroll frames.
+  const handleCarouselScroll = useCallback(() => {
+    setSelectedDate((current) => (current === null ? current : null));
+    syncToScroll(carouselRef.current);
+
+    if (programmaticScrollRef.current) {
+      programmaticScrollRef.current = false;
+      return;
+    }
+
+    const node = carouselRef.current;
+    if (!node || !node.clientWidth) return;
+    const step = node.clientWidth / windowSize;
+    const idx = Math.round(node.scrollLeft / step);
+    if (headerSettleTimeoutRef.current) {
+      clearTimeout(headerSettleTimeoutRef.current);
+    }
+    headerSettleTimeoutRef.current = setTimeout(() => {
+      setSettledPageIndex((prev) => (prev === idx ? prev : idx));
+      headerSettleTimeoutRef.current = null;
+    }, SCROLL_SETTLE_DELAY_MS);
+  }, [syncToScroll, windowSize]);
 
   // Week bracket groups for 7d mode (computed from timeline data, independent of chart sizing)
   const weekBracketGroups = useMemo(() => {
@@ -1121,23 +1113,9 @@ export const StepTrackerModal = ({
       dismissSelection();
       setSettledPageIndex(-1);
       setViewMode(nextMode);
-      triggerGraphAnimation('switch');
     },
-    [dismissSelection, triggerGraphAnimation, viewMode]
+    [dismissSelection, viewMode]
   );
-
-  useEffect(
-    () => () => {
-      clearGraphAnimationTimeout();
-    },
-    [clearGraphAnimationTimeout]
-  );
-
-  useEffect(() => {
-    if (!isOpen) {
-      clearGraphAnimationTimeout();
-    }
-  }, [clearGraphAnimationTimeout, isOpen]);
 
   useEffect(
     () => () => {
@@ -1230,12 +1208,8 @@ export const StepTrackerModal = ({
     store.cardioTypes,
   ]);
 
-  const graphAnimationClass =
-    graphAnimationPhase === 'enter'
-      ? 'tracker-graph-enter'
-      : graphAnimationPhase === 'switch'
-        ? 'tracker-graph-switch'
-        : '';
+  const graphRef = useGraphRefresh(viewMode);
+  const statsRef = useContentRefresh(`${viewMode}|${pageTimeframeRange}`);
 
   // --- Render goal line ---
   const renderGoalLine = (width: number, yGoal: number | null) => {
@@ -1255,80 +1229,79 @@ export const StepTrackerModal = ({
     );
   };
 
-  // --- Render bar helper ---
-  const renderBar = (
-    bar: StepBar,
-    barW: number,
-    barR: number,
-    onClickDate: (date: string, event?: MouseEvent) => void,
-    isSelected: boolean
-  ) => {
-    const barColor = getBarColor(bar.steps, resolvedStepGoal);
-    return (
-      <g
-        key={bar.date}
-        onClick={(e) => onClickDate(bar.date, e)}
-        className="cursor-pointer"
-      >
-        {/* Selection guide line — ties the tapped bar to the top-centre
-            selection card. Drawn in chart coordinates (x = the bar's own x),
-            so panning and resizing can never make it drift off its bar. */}
-        {isSelected && (
-          <line
-            x1={bar.x}
-            y1={0}
-            x2={bar.x}
-            y2={chartHeight}
-            stroke="rgb(var(--accent-blue) / 0.45)"
-            strokeWidth={1.5}
-            strokeDasharray="3 4"
-            pointerEvents="none"
-          />
-        )}
-        <rect
-          x={bar.x - barW}
-          y={0}
-          width={barW * 2}
-          height={chartHeight}
-          fill="transparent"
-        />
-        {bar.steps > 0 && (
+  // --- Bars ---
+  const { barWidth, barRadius } = BAR_SIZES[viewMode];
+  const allBars =
+    viewMode === '7d'
+      ? allBars7d
+      : viewMode === '30d'
+        ? allBars30d
+        : allBars12m;
+  // Memoized: a tap only draws the selected bar on top and dims the rest.
+  const barNodes = useMemo(() => {
+    const step = chartWidth / windowSize;
+    return allBars
+      .filter(
+        (bar) =>
+          bar.x >= chartWindow.first * step && bar.x < chartWindow.last * step
+      )
+      .map((bar) => (
+        <g
+          key={bar.date}
+          onClick={(e) => handleDateClick(bar.date, e)}
+          className="cursor-pointer"
+        >
           <rect
-            x={bar.x - barW / 2}
-            y={bar.y}
-            width={barW}
-            height={Math.max(bar.height, 2)}
-            rx={barR}
-            ry={barR}
-            fill={barColor}
-            className={`transition-opacity tracker-bar-animated ${isSelected ? 'opacity-100' : 'md:hover:opacity-90'}`}
+            x={bar.x - barWidth}
+            y={0}
+            width={barWidth * 2}
+            height={chartHeight}
+            fill="transparent"
           />
-        )}
-        {isSelected && bar.steps > 0 && (
-          <rect
-            x={bar.x - barW / 2 - 2}
-            y={bar.y - 2}
-            width={barW + 4}
-            height={Math.max(bar.height, 2) + 4}
-            rx={barR + 1}
-            ry={barR + 1}
-            fill="none"
-            stroke="rgb(var(--accent-blue) / 1)"
-            strokeWidth="2"
-          />
-        )}
-      </g>
-    );
-  };
+          {bar.steps > 0 && (
+            <rect
+              x={bar.x - barWidth / 2}
+              y={bar.y}
+              width={barWidth}
+              height={Math.max(bar.height, 2)}
+              rx={barRadius}
+              ry={barRadius}
+              fill={getBarColor(bar.steps, resolvedStepGoal)}
+              className="tracker-bar-animated md:hover:opacity-90"
+            />
+          )}
+        </g>
+      ));
+  }, [
+    allBars,
+    barRadius,
+    barWidth,
+    chartHeight,
+    chartWidth,
+    chartWindow,
+    handleDateClick,
+    resolvedStepGoal,
+    windowSize,
+  ]);
+  const barLayer = (
+    <TrackerBarLayer
+      selected={
+        selectedBar && selectedBar.steps > 0
+          ? {
+              ...selectedBar,
+              fill: getBarColor(selectedBar.steps, resolvedStepGoal),
+            }
+          : null
+      }
+      barWidth={barWidth}
+      barRadius={barRadius}
+    >
+      {barNodes}
+    </TrackerBarLayer>
+  );
 
   // --- Render continuous bar chart (shared helper for 30d / 12m) ---
-  const renderContinuousBarChart = (
-    bars: StepBar[],
-    timeline: ReactNode[],
-    windowSize: number,
-    barW: number,
-    barR: number
-  ) => {
+  const renderContinuousBarChart = (timeline: ReactNode[]) => {
     const STEP = chartWidth / windowSize;
     const totalSlots = timeline.length;
     const totalWidth = totalSlots * STEP;
@@ -1343,13 +1316,14 @@ export const StepTrackerModal = ({
       >
         {/* SVG chart layer */}
         <div
-          className="absolute left-0"
+          className="absolute left-0 isolate"
           style={{
             top: '8px',
             width: `${totalWidth}px`,
             height: `${chartHeight}px`,
           }}
         >
+          <TrackerGuideLine x={selectedBar?.x ?? null} height={chartHeight} />
           <svg
             width={totalWidth}
             height={chartHeight}
@@ -1379,15 +1353,7 @@ export const StepTrackerModal = ({
               );
             })}
             {renderGoalLine(totalWidth, goalLineY)}
-            {bars.map((bar) =>
-              renderBar(
-                bar,
-                barW,
-                barR,
-                handleDateClick,
-                selectedDate === bar.date
-              )
-            )}
+            {barLayer}
           </svg>
         </div>
 
@@ -1410,7 +1376,11 @@ export const StepTrackerModal = ({
         firstRenderedDateByYear.set(yearKey, slot.date);
       }
     });
+    const slotStyle = { width: `${STEP}px`, scrollSnapAlign: 'start' };
     return timeline30d.days.map((s, i) => {
+      if (i < chartWindow.first || i >= chartWindow.last) {
+        return <div key={s.date} className="shrink-0" style={slotStyle} />;
+      }
       const showLabel = i % 5 === 0;
       const hasEntry = !!s.entry;
       const yearKey = s.date.slice(0, 4);
@@ -1422,7 +1392,7 @@ export const StepTrackerModal = ({
         <div
           key={s.date}
           className="shrink-0 flex flex-col justify-end"
-          style={{ width: `${STEP}px`, scrollSnapAlign: 'start' }}
+          style={slotStyle}
         >
           <div className="pb-2">
             <div
@@ -1462,16 +1432,24 @@ export const StepTrackerModal = ({
         </div>
       );
     });
-  }, [chartWidth, handleLabelClick, latestDate, timeline30d.days, viewMode]);
+  }, [
+    chartWidth,
+    chartWindow,
+    handleLabelClick,
+    latestDate,
+    timeline30d.days,
+    viewMode,
+  ]);
 
   const timelineSlots12m = useMemo(() => {
     if (viewMode !== '12m' || !timeline12m.months.length) return [];
     const STEP = chartWidth / 12;
+    const slotStyle = { width: `${STEP}px`, scrollSnapAlign: 'start' };
     return timeline12m.months.map((m) => (
       <div
         key={m.key}
         className="shrink-0 flex flex-col justify-end"
-        style={{ width: `${STEP}px`, scrollSnapAlign: 'start' }}
+        style={slotStyle}
       >
         <div className="pb-2">
           <div
@@ -1516,7 +1494,11 @@ export const StepTrackerModal = ({
         firstRenderedDateByYear.set(yearKey, slot.date);
       }
     });
-    return timeline7d.days.map((s) => {
+    const slotStyle = { width: `${STEP}px`, scrollSnapAlign: 'start' };
+    return timeline7d.days.map((s, i) => {
+      if (i < chartWindow.first || i >= chartWindow.last) {
+        return <div key={s.date} className="shrink-0" style={slotStyle} />;
+      }
       const hasEntry = !!s.entry;
       const isEmpty = !hasEntry;
       const sunday = isSundayUtc(s.date);
@@ -1528,7 +1510,7 @@ export const StepTrackerModal = ({
         <div
           key={s.date}
           className="shrink-0 flex flex-col justify-end"
-          style={{ width: `${STEP}px`, scrollSnapAlign: 'start' }}
+          style={slotStyle}
         >
           <div className="pb-2">
             <div
@@ -1570,7 +1552,14 @@ export const StepTrackerModal = ({
         </div>
       );
     });
-  }, [chartWidth, handleLabelClick, latestDate, timeline7d.days, viewMode]);
+  }, [
+    chartWidth,
+    chartWindow,
+    handleLabelClick,
+    latestDate,
+    timeline7d.days,
+    viewMode,
+  ]);
 
   // --- Render 30d continuous chart ---
   const render30dContinuous = () => {
@@ -1585,13 +1574,7 @@ export const StepTrackerModal = ({
       );
     }
 
-    return renderContinuousBarChart(
-      allBars30d,
-      timelineSlots30d,
-      30,
-      BAR_WIDTH_30D,
-      BAR_RADIUS_30D
-    );
+    return renderContinuousBarChart(timelineSlots30d);
   };
 
   // --- Render 12m continuous chart ---
@@ -1607,13 +1590,7 @@ export const StepTrackerModal = ({
       );
     }
 
-    return renderContinuousBarChart(
-      allBars12m,
-      timelineSlots12m,
-      12,
-      BAR_WIDTH_12M,
-      BAR_RADIUS_12M
-    );
+    return renderContinuousBarChart(timelineSlots12m);
   };
 
   // --- Render 7d continuous chart ---
@@ -1735,13 +1712,14 @@ export const StepTrackerModal = ({
           </div>
         )}
         <div
-          className="absolute left-0"
+          className="absolute left-0 isolate"
           style={{
             top: `${plotTopPx}px`,
             width: `${totalWidth}px`,
             height: `${chartHeight}px`,
           }}
         >
+          <TrackerGuideLine x={selectedBar?.x ?? null} height={chartHeight} />
           <svg
             width={totalWidth}
             height={chartHeight}
@@ -1770,23 +1748,13 @@ export const StepTrackerModal = ({
               );
             })}
             {renderGoalLine(totalWidth, goalLineY)}
-            {allBars7d.map((bar) =>
-              renderBar(
-                bar,
-                BAR_WIDTH,
-                BAR_RADIUS,
-                handleDateClick,
-                selectedDate === bar.date
-              )
-            )}
+            {barLayer}
           </svg>
         </div>
         <div className="flex h-full">{timelineSlots7d}</div>
       </div>
     );
   };
-
-  const viewModeIndex = viewMode === '7d' ? 0 : viewMode === '30d' ? 1 : 2;
 
   return (
     <>
@@ -1830,35 +1798,16 @@ export const StepTrackerModal = ({
         <div className="flex-1 fullscreen-body bg-surface border-t border-border overflow-y-auto flex flex-col">
           {/* View mode toggle */}
           <div className="px-4 pt-3 pb-1 shrink-0">
-            <div className="relative flex items-center gap-2 p-1 bg-surface-highlight rounded-lg">
-              <div
-                className="absolute inset-y-1 rounded-md shadow-md bg-accent-blue"
-                style={{
-                  left: 'var(--spacing)',
-                  width: 'calc((100% - var(--spacing) * 6) / 3)',
-                  transform: `translate3d(calc(${viewModeIndex * 100}% + var(--spacing) * ${viewModeIndex * 2}), 0, 0)`,
-                  transition: 'transform 0.24s cubic-bezier(0.32, 0.72, 0, 1)',
-                }}
-              />
-              {VIEW_MODES.map((mode) => (
-                <button
-                  key={mode.key}
-                  type="button"
-                  onClick={() => handleViewModeChange(mode.key)}
-                  className={`relative z-10 flex-1 flex items-center justify-center px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                    viewMode === mode.key
-                      ? 'text-primary-foreground'
-                      : 'text-muted md:hover:text-foreground'
-                  }`}
-                >
-                  {mode.label}
-                </button>
-              ))}
-            </div>
+            <TrackerRangeSwitch
+              options={VIEW_MODES}
+              value={viewMode}
+              onChange={handleViewModeChange}
+            />
           </div>
 
           {/* Dynamic stat cards */}
           <div
+            ref={statsRef}
             className={`px-4 pt-3 pb-3 grid gap-3 shrink-0 ${
               viewMode === '7d' ? 'grid-cols-2 md:grid-cols-4' : 'grid-cols-2'
             }`}
@@ -2008,12 +1957,15 @@ export const StepTrackerModal = ({
             className="relative flex-1 flex flex-col min-h-0"
             onClick={dismissSelection}
           >
-            <div className="flex-1 pr-2 pb-1 overflow-hidden flex">
+            <div
+              ref={graphRef}
+              className="flex-1 pr-2 pb-1 overflow-hidden flex"
+            >
               {/* Carousel */}
               <div className="relative rounded-l-lg flex-1 overflow-hidden">
                 <div
                   ref={setCarouselRef}
-                  className={`overflow-x-auto overflow-y-hidden h-full flex ${graphAnimationClass}`}
+                  className="overflow-x-auto overflow-y-hidden h-full flex"
                   style={{
                     scrollSnapType: 'x proximity',
                     WebkitOverflowScrolling: 'touch',
@@ -2114,6 +2066,7 @@ export const StepTrackerModal = ({
                 graph or a swipe across the plot. */}
             <TrackerSelectionCard
               isOpen={isCardOpen}
+              contentKey={panelDate}
               topPx={plotTopPx}
               ariaLabel={
                 isMonthSelection ? 'Selected month steps' : 'Selected day steps'
