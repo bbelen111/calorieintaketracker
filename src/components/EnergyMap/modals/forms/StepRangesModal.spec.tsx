@@ -335,7 +335,6 @@ describe('StepRangesModal', () => {
         stepRanges={[]}
         activeStepRange={null}
         onSelectActiveRange={vi.fn()}
-        onOpenCalorieTargetModal={vi.fn()}
         onAddRange={vi.fn()}
         onRemoveRange={vi.fn()}
         onReplaceRanges={onReplaceRanges}

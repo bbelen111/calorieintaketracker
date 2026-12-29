@@ -89,10 +89,7 @@ import {
   normalizeCustomStepLengthCm,
   normalizeStepPace,
 } from '../../../../constants/activity/stepBurn.ts';
-import {
-  getStepCaloriesDetails,
-  resolveCalorieTargetSteps,
-} from '../../../../utils/calculations/steps.ts';
+import { getStepCaloriesDetails } from '../../../../utils/calculations/steps.ts';
 import { ModalShell } from '../../common/ModalShell.tsx';
 import { FullscreenBackButton } from '../../common/FullscreenHeaderButtons.tsx';
 import { formatDateLabel } from '../../../../utils/measurements/weight.ts';
@@ -204,9 +201,8 @@ interface SettingsOpeners {
   customTdeeModifierPicker?: Opener;
   stepGoalPicker?: Opener;
   stepLengthPicker?: Opener;
-  stepRanges?: Opener;
   goalPicker?: Opener;
-  calorieTargetPicker?: Opener;
+  calorieMap?: Opener;
   macroPicker?: Opener;
   clearCachedFoods?: Opener;
   importData?: (
@@ -365,9 +361,8 @@ interface SettingsPageContentProps
   onOpenCustomTdeeModifierPicker?: Opener;
   onOpenStepGoalPicker?: Opener;
   onOpenStepLengthPicker?: Opener;
-  onOpenStepRanges?: Opener;
   onOpenGoalPicker?: Opener;
-  onOpenCalorieTargetPicker?: Opener;
+  onOpenCalorieMap?: Opener;
   onOpenMacroPicker?: Opener;
   onClearCachedFoods?: Opener;
   onOpenBmrInfo?: Opener;
@@ -400,13 +395,12 @@ interface DailyActivitySectionProps extends SettingsSectionProps {
   onOpenNeatInfo?: Opener;
   onOpenStepGoalPicker?: Opener;
   onOpenStepLengthPicker?: Opener;
-  onOpenStepRanges?: Opener;
 }
 
 interface FoodNutritionSectionProps extends SettingsSectionProps, GoalSettings {
   onOpenGoalPicker?: Opener;
   onOpenGoalInfo?: Opener;
-  onOpenCalorieTargetPicker?: Opener;
+  onOpenCalorieMap?: Opener;
   onOpenMacroPicker?: Opener;
   onClearCachedFoods?: Opener;
 }
@@ -848,9 +842,8 @@ export const SettingsModal = ({
         customTdeeModifierPicker: onCustomTdeeModifierPickerClick,
         stepGoalPicker: onStepGoalPickerClick,
         stepLengthPicker: onStepLengthPickerClick,
-        stepRanges: onStepRangesClick,
         goalPicker: onGoalPickerClick,
-        calorieTargetPicker: onCalorieTargetPickerClick,
+        calorieMap: onCalorieTargetPickerClick,
         macroPicker: onMacroPickerClick,
         clearCachedFoods: onClearCachedFoodsClick,
       },
@@ -1113,11 +1106,8 @@ export const SettingsModal = ({
           }
           onOpenStepGoalPicker={resolvedActions.openers.stepGoalPicker}
           onOpenStepLengthPicker={resolvedActions.openers.stepLengthPicker}
-          onOpenStepRanges={resolvedActions.openers.stepRanges}
           onOpenGoalPicker={resolvedActions.openers.goalPicker}
-          onOpenCalorieTargetPicker={
-            resolvedActions.openers.calorieTargetPicker
-          }
+          onOpenCalorieMap={resolvedActions.openers.calorieMap}
           onOpenMacroPicker={resolvedActions.openers.macroPicker}
           onClearCachedFoods={resolvedActions.openers.clearCachedFoods}
           onOpenBmrInfo={resolvedActions.info.bmr}
@@ -1232,9 +1222,8 @@ const SettingsPageContent = ({
   onOpenCustomTdeeModifierPicker,
   onOpenStepGoalPicker,
   onOpenStepLengthPicker,
-  onOpenStepRanges,
   onOpenGoalPicker,
-  onOpenCalorieTargetPicker,
+  onOpenCalorieMap,
   onOpenMacroPicker,
   onClearCachedFoods,
   onOpenBmrInfo,
@@ -1362,7 +1351,6 @@ const SettingsPageContent = ({
           onOpenNeatInfo={onOpenNeatInfo}
           onOpenStepGoalPicker={onOpenStepGoalPicker}
           onOpenStepLengthPicker={onOpenStepLengthPicker}
-          onOpenStepRanges={onOpenStepRanges}
         />
       )}
 
@@ -1377,7 +1365,7 @@ const SettingsPageContent = ({
           onFieldChange={onFieldChange}
           onOpenGoalPicker={onOpenGoalPicker}
           onOpenGoalInfo={onOpenGoalInfo}
-          onOpenCalorieTargetPicker={onOpenCalorieTargetPicker}
+          onOpenCalorieMap={onOpenCalorieMap}
           onOpenMacroPicker={onOpenMacroPicker}
           onClearCachedFoods={onClearCachedFoods}
         />
@@ -3172,13 +3160,9 @@ const DailyActivitySection = ({
   onOpenNeatInfo,
   onOpenStepGoalPicker,
   onOpenStepLengthPicker,
-  onOpenStepRanges,
 }: DailyActivitySectionProps) => {
   const { energy, distance, stepLength } = useUnits();
   const stepGoal = Number(userData.stepGoal);
-  const stepRanges = Array.isArray(userData.stepRanges)
-    ? userData.stepRanges
-    : [];
   const stepPace = normalizeStepPace(userData.stepPace);
   const selectedPace = getStepPaceOption(stepPace);
   const customStepLengthCm = normalizeCustomStepLengthCm(
@@ -3206,11 +3190,6 @@ const DailyActivitySection = ({
     userData.activityMultipliers ?? DEFAULT_ACTIVITY_MULTIPLIERS;
 
   const todayKey = getTodayDateKey();
-  const targetStepInfo = resolveCalorieTargetSteps(userData, todayKey);
-  const isLiveStepsTarget = targetStepInfo.isLiveTarget;
-  const injectTargetStepsEnabled = Boolean(
-    userData.injectCalorieTargetStepsToTdee
-  );
   const todayDay = (userData.trainingSessions ?? []).some(
     (session) => normalizeDateKey(session?.date) === todayKey
   )
@@ -3280,44 +3259,6 @@ const DailyActivitySection = ({
             : 'Not set'}
         </PickerButton>
       </div>
-
-      <div>
-        <SettingLabel>Step ranges</SettingLabel>
-        <PickerButton
-          onClick={() => onOpenStepRanges?.()}
-          ariaLabel="Open step ranges"
-        >
-          {stepRanges.length} {stepRanges.length === 1 ? 'range' : 'ranges'}
-          {stepRanges.length > 0 && (
-            <span className="block truncate text-xs font-normal text-muted">
-              {stepRanges.join(' · ')}
-            </span>
-          )}
-        </PickerButton>
-      </div>
-
-      <SettingToggleCard
-        title="Use target steps for today's TDEE"
-        descriptionClassName="text-[11px]"
-        description={
-          isLiveStepsTarget
-            ? "Unavailable with Today's Steps (Live)."
-            : injectTargetStepsEnabled &&
-                targetStepInfo.available &&
-                targetStepInfo.steps !== null
-              ? `Uses ${targetStepInfo.steps.toLocaleString()} est. steps (${targetStepInfo.sourceLabel}).`
-              : "Injects active target steps into today's TDEE."
-        }
-        checked={injectTargetStepsEnabled && !isLiveStepsTarget}
-        disabled={isLiveStepsTarget}
-        ariaLabel="Use target steps for today's TDEE"
-        onToggle={() =>
-          onFieldChange?.(
-            'injectCalorieTargetStepsToTdee',
-            !injectTargetStepsEnabled
-          )
-        }
-      />
 
       <div className="border-t border-border/70 pt-6 space-y-5">
         <div>
@@ -3399,7 +3340,7 @@ const FoodNutritionSection = ({
   onFieldChange,
   onOpenGoalPicker,
   onOpenGoalInfo,
-  onOpenCalorieTargetPicker,
+  onOpenCalorieMap,
   onOpenMacroPicker,
   onClearCachedFoods,
 }: FoodNutritionSectionProps) => {
@@ -3542,8 +3483,8 @@ const FoodNutritionSection = ({
         <SettingLabel>Calorie target</SettingLabel>
         <button
           type="button"
-          onClick={() => onOpenCalorieTargetPicker?.()}
-          aria-label="Open calorie target picker"
+          onClick={() => onOpenCalorieMap?.()}
+          aria-label="Open Calorie Map"
           className="w-full bg-surface-highlight/50 border border-border/50 rounded-lg px-3 py-2 text-left flex items-center justify-between gap-2 shadow-xs md:hover:bg-surface-highlight transition-all pressable-card focus-ring"
         >
           <div className="flex-1 min-w-0">

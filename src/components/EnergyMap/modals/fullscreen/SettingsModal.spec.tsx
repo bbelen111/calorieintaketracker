@@ -102,9 +102,8 @@ const SettingsHarness = ({
           dailyActivity: onDailyActivityClick,
           epocWindowPicker: vi.fn(),
           stepGoalPicker: vi.fn(),
-          stepRanges: vi.fn(),
           goalPicker: vi.fn(),
-          calorieTargetPicker: vi.fn(),
+          calorieMap: vi.fn(),
           macroPicker: vi.fn(),
           clearCachedFoods: vi.fn(),
           ...openers,
@@ -733,13 +732,9 @@ describe('SettingsModal segmented navigation', () => {
     await user.click(goalButton);
     expect(stepGoalPicker).toHaveBeenCalledTimes(1);
 
-    const rangesButton = screen.getByRole('button', {
-      name: 'Open step ranges',
-    });
-    expect(rangesButton).toHaveTextContent('3 ranges');
-    expect(rangesButton).toHaveTextContent('<10k · 10k · >20k');
-    await user.click(rangesButton);
-    expect(stepRanges).toHaveBeenCalledTimes(1);
+    expect(
+      screen.queryByRole('button', { name: 'Open step ranges' })
+    ).not.toBeInTheDocument();
   });
 
   it('lets all seen tips be shown again from one row on Home & Tips and disables when all are pending', async () => {
@@ -1053,13 +1048,13 @@ describe('SettingsModal segmented navigation', () => {
     ).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('opens Goal and Calorie Target pickers from Food & Macros and respects active phase lock', async () => {
+  it('opens Goal and Calorie Map from Food & Macros and respects active phase lock', async () => {
     const user = userEvent.setup();
     const goalPicker = vi.fn();
-    const calorieTargetPicker = vi.fn();
+    const calorieMap = vi.fn();
     const { unmount } = render(
       <SettingsHarness
-        openers={{ goalPicker, calorieTargetPicker }}
+        openers={{ goalPicker, calorieMap }}
         calorieTargetCalories={2850}
         calorieTargetLabel="10,000 steps · daily target"
         userData={createUserData({ selectedGoal: 'bulking' })}
@@ -1080,13 +1075,13 @@ describe('SettingsModal segmented navigation', () => {
     expect(goalPicker).toHaveBeenCalledTimes(1);
 
     const targetButton = screen.getByRole('button', {
-      name: 'Open calorie target picker',
+      name: 'Open Calorie Map',
     });
     expect(targetButton).toHaveTextContent('Active target');
     expect(targetButton).toHaveTextContent('2,750 – 2,950 kcal');
     expect(targetButton).toHaveTextContent('(10,000 steps · daily target)');
     await user.click(targetButton);
-    expect(calorieTargetPicker).toHaveBeenCalledTimes(1);
+    expect(calorieMap).toHaveBeenCalledTimes(1);
     unmount();
 
     // When locked by an active phase, the mini goal tile is disabled with a Phase lock badge.
@@ -1772,16 +1767,13 @@ describe('SettingsModal Notifications page', () => {
     expect(onOpenGoalInfo).toHaveBeenCalledTimes(1);
   });
 
-  it('toggles injectCalorieTargetStepsToTdee in Activity & Steps and disables it on live_steps', async () => {
+  it('does not render removed target-step injection toggle or duplicate Step ranges row in Activity & Steps', async () => {
     const user = userEvent.setup();
-    const onFieldChange = vi.fn();
-    const { rerender } = render(
+    render(
       <SettingsHarness
-        onFieldChange={onFieldChange}
         userData={createUserData({
           stepRanges: ['10k', '12k'],
           calorieTargetSelection: { type: 'step_range', stepRange: '12k' },
-          injectCalorieTargetStepsToTdee: false,
         })}
       />
     );
@@ -1790,36 +1782,13 @@ describe('SettingsModal Notifications page', () => {
       screen.getByRole('button', { name: 'Open Activity & Steps' })
     );
 
-    const toggle = screen.getByRole('switch', {
-      name: "Use target steps for today's TDEE",
-    });
-    expect(toggle).not.toBeDisabled();
-    expect(toggle).toHaveAttribute('aria-checked', 'false');
-
-    await user.click(toggle);
-    expect(onFieldChange).toHaveBeenCalledWith(
-      'injectCalorieTargetStepsToTdee',
-      true
-    );
-
-    rerender(
-      <SettingsHarness
-        onFieldChange={onFieldChange}
-        userData={createUserData({
-          stepRanges: ['10k', '12k'],
-          calorieTargetSelection: { type: 'live_steps' },
-          injectCalorieTargetStepsToTdee: true,
-        })}
-      />
-    );
-
-    const liveToggle = screen.getByRole('switch', {
-      name: "Use target steps for today's TDEE",
-    });
-    expect(liveToggle).toBeDisabled();
-    expect(liveToggle).toHaveAttribute('aria-checked', 'false');
     expect(
-      screen.getByText(/Unavailable with Today's Steps \(Live\)/i)
-    ).toBeInTheDocument();
+      screen.queryByRole('switch', {
+        name: "Use target steps for today's TDEE",
+      })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Open step ranges' })
+    ).not.toBeInTheDocument();
   });
 });

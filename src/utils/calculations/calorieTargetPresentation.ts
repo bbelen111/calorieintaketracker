@@ -1,6 +1,6 @@
 /**
  * Pure presentation helpers for grouping, sorting, and formatting
- * calorie-target options across CalorieTargetModal and TrackerCalorieTargetDropdown.
+ * calorie-target options across CalorieMapModal and inline target cues.
  */
 
 import { formatCompactStepCount } from './steps.ts';

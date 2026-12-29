@@ -113,7 +113,6 @@ import { StepGoalPickerModal } from './modals/pickers/StepGoalPickerModal.tsx';
 import { NumericValuePickerModal } from './modals/pickers/NumericValuePickerModal.tsx';
 import { EnergyPickerModal } from './modals/pickers/EnergyPickerModal.tsx';
 import { createUnitFormatter } from '../../utils/units/unitFormatter.ts';
-import { CalorieTargetModal } from './modals/lists/CalorieTargetModal.tsx';
 // ...existing code...
 import { ConfirmActionModal } from './modals/common/ConfirmActionModal.tsx';
 import { clampWeight } from '../../utils/measurements/weight.ts';
@@ -332,6 +331,8 @@ export const EnergyMapCalculator = () => {
     removeStepRange,
     setStepRanges,
     setCalorieTargetSelection,
+    pinnedCalorieTargets,
+    togglePinnedCalorieTarget,
     addCardioSession,
     removeCardioSession,
     updateCardioSession,
@@ -409,6 +410,8 @@ export const EnergyMapCalculator = () => {
       removeStepRange: state.removeStepRange,
       setStepRanges: state.setStepRanges,
       setCalorieTargetSelection: state.setCalorieTargetSelection,
+      pinnedCalorieTargets: state.pinnedCalorieTargets,
+      togglePinnedCalorieTarget: state.togglePinnedCalorieTarget,
       addCardioSession: state.addCardioSession,
       removeCardioSession: state.removeCardioSession,
       updateCardioSession: state.updateCardioSession,
@@ -693,7 +696,6 @@ export const EnergyMapCalculator = () => {
     requestClose: hideDailyNeatOverrideModal,
   } = dailyNeatOverrideModal;
   const stepRangesModal = useAnimatedModal();
-  const { requestClose: hideStepRangesModal } = stepRangesModal;
   const trainingModal = useAnimatedModal();
   const durationPickerModal = useAnimatedModal();
   const {
@@ -817,9 +819,6 @@ export const EnergyMapCalculator = () => {
   const stepGoalPickerModal = useAnimatedModal();
   const stepLengthPickerModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
   const macroPickerModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
-  const calorieTargetModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
-  const { open: showCalorieTargetModal, requestClose: hideCalorieTargetModal } =
-    calorieTargetModal;
   // --- Heart rate (see docs/agents/heart-rate.md) ---
   const heartRateTrackerModal = useAnimatedModal();
   const restingHeartRateEntryModal = useAnimatedModal(false, MODAL_CLOSE_DELAY);
@@ -1039,7 +1038,6 @@ export const EnergyMapCalculator = () => {
     stepGoalPickerModal,
     stepLengthPickerModal,
     macroPickerModal,
-    calorieTargetModal,
     dailyActivityCustomModal,
     dailyActivityEditorModal,
     dailyNeatOverrideModal,
@@ -1128,7 +1126,6 @@ export const EnergyMapCalculator = () => {
       stepGoalPickerModal,
       stepLengthPickerModal,
       macroPickerModal,
-      calorieTargetModal,
       dailyActivityCustomModal,
       dailyActivityEditorModal,
       dailyNeatOverrideModal,
@@ -1195,7 +1192,6 @@ export const EnergyMapCalculator = () => {
     calorieMapModal,
     calorieStatsTrackerModal,
     calendarModal,
-    calorieTargetModal,
     cardioFavouriteEditorModal,
     cardioFavouritesModal,
     cardioModal,
@@ -2083,25 +2079,13 @@ export const EnergyMapCalculator = () => {
   // Handle opening manual entry from search modal
   const handleOpenManualEntry = manualFoodEntry.openAdd;
 
-  const openCalorieTargetPicker = useCallback(() => {
-    showCalorieTargetModal();
-  }, [showCalorieTargetModal]);
-
-  const handleOpenCalorieTargetFromStepRanges = useCallback(() => {
-    if (calorieTargetModal.isOpen && !calorieTargetModal.isClosing) {
-      hideStepRangesModal();
+  const handleOpenCalorieMapFromBreakdown = useCallback(() => {
+    if (calorieMapModal.isOpen && !calorieMapModal.isClosing) {
+      closeCalorieBreakdown();
       return;
     }
-    calorieTargetModal.open();
-  }, [calorieTargetModal, hideStepRangesModal]);
-
-  const handleOpenStepRangesFromCalorieTarget = useCallback(() => {
-    if (stepRangesModal.isOpen && !stepRangesModal.isClosing) {
-      hideCalorieTargetModal();
-      return;
-    }
-    stepRangesModal.open();
-  }, [hideCalorieTargetModal, stepRangesModal]);
+    showCalorieMapModal();
+  }, [calorieMapModal, closeCalorieBreakdown, showCalorieMapModal]);
 
   const handleGoalSave = useCallback(() => {
     if (isGoalLockedByActivePhase) {
@@ -2693,12 +2677,9 @@ export const EnergyMapCalculator = () => {
         onSelectedDateChange={handleSelectTrackerDate}
         calorieTargetLabel={selectedCalorieTargetData.label}
         calorieTargetCalories={selectedCalorieTargetData.targetCalories}
-        calorieTargetKey={selectedCalorieTargetData.key}
-        calorieTargetOptions={calorieTargetOptions}
-        onSelectCalorieTarget={handleCalorieTargetSelect}
+        activeTargetCue={activeTargetCue}
         onTargetToleranceKcal={userData.onTargetToleranceKcal}
-        onOpenCalorieTargetModal={openCalorieTargetPicker}
-        onManageStepRanges={stepRangesModal.open}
+        onOpenCalorieMap={showCalorieMapModal}
         onOpenMacroPicker={openMacroPickerModal}
         isScreenActive={visibleScreen === trackerIndex}
         macroHintSeen={userData.hasSeenMacroHint === true}
@@ -2717,6 +2698,9 @@ export const EnergyMapCalculator = () => {
         onStartPhase={openLogbookFromHome}
         calorieTarget={selectedCalorieTargetData}
         calorieTargetCalories={selectedCalorieTargetData?.targetCalories}
+        healthSyncConnected={healthSyncConnected}
+        activeTargetResolution={activeTargetResolution}
+        activeTargetCue={activeTargetCue}
         onTrainingDayClick={handleTrainingDayClick}
         trainingCalories={trainingCalories}
         trainingSessions={trainingSessions}
@@ -2948,6 +2932,7 @@ export const EnergyMapCalculator = () => {
             onOpenTrainingInfo={trainingInfoModal.open}
             onOpenCardioInfo={cardioInfoModal.open}
             onOpenTefInfo={tefInfoModal.open}
+            onOpenCalorieMap={handleOpenCalorieMapFromBreakdown}
             onOpenAdaptiveThermogenesisInfo={
               adaptiveThermogenesisInfoModal.open
             }
@@ -3090,13 +3075,19 @@ export const EnergyMapCalculator = () => {
             selectedDay={selectedDay}
             goals={goals}
             activeStepRange={
-              effectiveCalorieTargetType === 'step_range'
-                ? effectiveTrackerStepRange
-                : null
+              isExplicitStepRangeSelected ? effectiveTrackerStepRange : null
             }
+            stepGoal={stepGoal}
+            calorieTargetOptions={calorieTargetOptions}
+            selectedCalorieTargetKey={selectedCalorieTargetData.key}
+            activeTargetResolution={activeTargetResolution}
+            activeTargetCue={activeTargetCue}
+            healthSyncConnected={healthSyncConnected}
+            onSelectCalorieTarget={handleCalorieTargetSelect}
+            pinnedCalorieTargets={pinnedCalorieTargets}
+            onTogglePinnedCalorieTarget={togglePinnedCalorieTarget}
             quickEstimateTefContext={quickEstimateTefContext}
             adaptiveThermogenesisMode={defaultAdaptiveThermogenesisMode}
-            onOpenCalorieTargetModal={openCalorieTargetPicker}
             onManageStepRanges={stepRangesModal.open}
             onOpenBreakdown={openCalorieBreakdown}
             rangeDetailsBySteps={stepRangeDetailsBySteps}
@@ -3170,31 +3161,13 @@ export const EnergyMapCalculator = () => {
             targetCalories={selectedCalorieTargetData.targetCalories ?? 2500}
             userData={userData}
             targetLabel={selectedCalorieTargetData.label}
-            onOpenCalorieTargetModal={openCalorieTargetPicker}
+            onOpenCalorieMap={showCalorieMapModal}
             onToggleSmartTefLiveTargetMode={handleToggleSmartTefLiveTargetMode}
             onCancel={macroPickerModal.requestClose}
             onSave={handleMacroPickerSave}
           />
         </Suspense>
       )}
-
-      <CalorieTargetModal
-        isOpen={calorieTargetModal.isOpen}
-        isClosing={calorieTargetModal.isClosing}
-        onClose={calorieTargetModal.requestClose}
-        options={calorieTargetOptions}
-        selectedKey={selectedCalorieTargetData.key}
-        onSelect={handleCalorieTargetSelect}
-        selectedGoal={selectedGoal}
-        selectedDay={selectedDay}
-        goals={goals}
-        onTargetToleranceKcal={userData.onTargetToleranceKcal}
-        onManageStepRanges={handleOpenStepRangesFromCalorieTarget}
-        injectStepsToTdee={Boolean(userData.injectCalorieTargetStepsToTdee)}
-        onInjectStepsToTdeeChange={(next) =>
-          handleUserDataChange('injectCalorieTargetStepsToTdee', Boolean(next))
-        }
-      />
 
       <TimePickerModal
         isOpen={timePickerModal.isOpen}
@@ -3374,9 +3347,8 @@ export const EnergyMapCalculator = () => {
                 customTdeeModifierPicker: openCustomTdeeModifierPickerModal,
                 stepGoalPicker: openStepGoalPicker,
                 stepLengthPicker: stepLengthPickerModal.open,
-                stepRanges: stepRangesModal.open,
                 goalPicker: openGoalModal,
-                calorieTargetPicker: openCalorieTargetPicker,
+                calorieMap: showCalorieMapModal,
                 macroPicker: openMacroPickerModal,
                 clearCachedFoods: handleClearCachedFoods,
                 importData: handleImportData,
@@ -3549,12 +3521,9 @@ export const EnergyMapCalculator = () => {
         isClosing={stepRangesModal.isClosing}
         stepRanges={userData.stepRanges}
         activeStepRange={
-          effectiveCalorieTargetType === 'step_range'
-            ? effectiveTrackerStepRange
-            : null
+          isExplicitStepRangeSelected ? effectiveTrackerStepRange : null
         }
         onSelectActiveRange={handleSelectActiveStepRange}
-        onOpenCalorieTargetModal={handleOpenCalorieTargetFromStepRanges}
         onAddRange={addStepRange}
         onRemoveRange={removeStepRange}
         onReplaceRanges={setStepRanges}

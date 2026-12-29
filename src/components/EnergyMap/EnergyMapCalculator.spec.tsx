@@ -1454,7 +1454,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     ).toBeInTheDocument();
   });
 
-  it('opens Calorie Target from the Calorie Map modal segmented header pill', async () => {
+  it('opens unified Calorie Map from Home with Edit Ranges header button and inline target controls', async () => {
     const user = userEvent.setup();
     renderApp();
     await hydrateStore();
@@ -1463,20 +1463,13 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     await user.click(
       screen.getByRole('button', { name: /Compare step ranges/i })
     );
-    const actions = await screen.findByRole('group', {
-      name: 'Calorie map actions',
-    });
-    await user.click(
-      within(actions).getByRole('button', { name: 'Calorie Target' })
-    );
-
-    const heading = await screen.findByRole('heading', {
-      name: 'Calorie Target',
-    });
-    expect(heading).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Edit Ranges' })
+    ).toBeInTheDocument();
+    expect(screen.getByText('Step-Based Targets')).toBeInTheDocument();
   });
 
-  it('opens Goal and Calorie Target pickers from Settings Food & Macros and persists the saved target', async () => {
+  it('opens Goal picker and Calorie Map from Settings Food & Macros and persists the selected target', async () => {
     const user = userEvent.setup();
     renderApp();
     await hydrateStore();
@@ -1507,29 +1500,30 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     );
     expect(get().userData.selectedGoal).toBe('bulking');
 
-    // Open Calorie Target picker on top of Settings, pick Daily Step Target, and save.
-    await user.click(
-      screen.getByRole('button', { name: 'Open calorie target picker' })
-    );
-    const targetHeading = await screen.findByRole('heading', {
-      name: 'Calorie Target',
+    // Open unified Calorie Map on top of Settings, pick Daily Step Target (saves immediately), and close back to Settings.
+    await user.click(screen.getByRole('button', { name: 'Open Calorie Map' }));
+    const editRangesBtn = await screen.findByRole('button', {
+      name: 'Edit Ranges',
     });
-    const targetDialog = targetHeading.closest<HTMLElement>('[role="dialog"]');
+    const targetDialog = editRangesBtn.closest<HTMLElement>('[role="dialog"]');
     await user.click(
-      within(targetDialog!).getByRole('button', { name: /Daily Step Target/i })
-    );
-    await user.click(
-      within(targetDialog!).getByRole('button', { name: 'Save' })
+      within(targetDialog!).getByRole('button', {
+        name: 'Select Daily Step Goal',
+      })
     );
     await waitFor(() =>
-      expect(
-        screen.queryByRole('heading', { name: 'Calorie Target' })
-      ).toBeNull()
+      expect(get().userData.calorieTargetSelection.type).toBe('step_goal')
     );
 
-    expect(get().userData.calorieTargetSelection.type).toBe('step_goal');
+    await user.click(
+      within(targetDialog!).getByRole('button', { name: 'Back' })
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Edit Ranges' })).toBeNull()
+    );
+
     expect(
-      screen.getByRole('button', { name: 'Open calorie target picker' })
+      screen.getByRole('button', { name: 'Open Calorie Map' })
     ).toHaveTextContent('10,000 steps · daily target');
   });
 
@@ -1646,13 +1640,11 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     await user.click(
       screen.getByRole('button', { name: /Compare step ranges/i })
     );
-    const actions = await screen.findByRole('group', {
-      name: 'Calorie map actions',
+    const editRangesBtn = await screen.findByRole('button', {
+      name: 'Edit Ranges',
     });
 
-    await user.click(
-      within(actions).getByRole('button', { name: 'Manage Step Ranges' })
-    );
+    await user.click(editRangesBtn);
     expect(
       await screen.findByRole('heading', { name: 'Step Ranges' })
     ).toBeInTheDocument();
@@ -1671,15 +1663,13 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       expect(screen.queryByRole('heading', { name: 'Step Ranges' })).toBeNull()
     );
     expect(
-      screen.getByRole('group', { name: 'Calorie map actions' })
+      screen.getByRole('button', { name: 'Edit Ranges' })
     ).toBeInTheDocument();
 
     // Second back closes Calorie Map modal.
     act(() => handler!());
     await waitFor(() =>
-      expect(
-        screen.queryByRole('group', { name: 'Calorie map actions' })
-      ).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Edit Ranges' })).toBeNull()
     );
   });
 
@@ -2432,9 +2422,9 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     };
     const readRangeTarget = (rangeLabel: string) => {
       const btn = screen.getByRole('button', {
-        name: `View calorie breakdown for ${rangeLabel} steps`,
+        name: `Select ${rangeLabel} range`,
       });
-      const match = btn.textContent.match(/([\d,]+)\s*kcalTarget/);
+      const match = btn.textContent.match(/([\d,]+)\s*kcal/);
       return match ? Number(match[1].replace(/,/g, '')) : null;
     };
 
@@ -2453,7 +2443,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     await user.click(
       screen.getByRole('button', { name: /Compare step ranges/i })
     );
-    await screen.findByRole('group', { name: 'Calorie map actions' });
+    await screen.findByRole('button', { name: 'Edit Ranges' });
 
     const baselineHero = readHeroCalories();
     const baselineRange = readRangeTarget('10k');
@@ -2558,5 +2548,45 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       expect(readRangeTarget('10k')).not.toBe(afterEpocOffRange);
       expect(readHeaderTdee()).not.toBe(afterEpocOffHeader);
     });
+  });
+
+  it('closes Calorie Breakdown to reveal the existing Calorie Map instead of stacking a second one', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await hydrateStore();
+    await setSwipeHintSeen(true);
+
+    const calorieMapCard = await screen.findByTestId('home-calorie-map');
+    await user.click(calorieMapCard);
+
+    const editRangesBtn = await screen.findByRole('button', {
+      name: 'Edit Ranges',
+    });
+    const calorieMapDialog = editRangesBtn.closest<HTMLElement>(
+      '[role="dialog"]'
+    );
+    expect(calorieMapDialog).toBeInTheDocument();
+
+    const breakdownButtons = await within(calorieMapDialog!).findAllByRole(
+      'button',
+      {
+        name: /Breakdown/i,
+      }
+    );
+    await user.click(breakdownButtons[0]);
+
+    const changeTargetBtn = await screen.findByRole('button', {
+      name: /Change Target/i,
+    });
+    await user.click(changeTargetBtn);
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('button', { name: /Change Target/i })
+      ).not.toBeInTheDocument();
+    });
+    expect(
+      screen.getAllByRole('button', { name: 'Edit Ranges' })
+    ).toHaveLength(1);
   });
 });

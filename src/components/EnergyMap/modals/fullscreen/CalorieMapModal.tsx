@@ -419,7 +419,7 @@ export const CalorieMapModal = memo(function CalorieMapModal({
           <FullscreenHeaderActionButton
             icon={SlidersHorizontal}
             label="Edit Ranges"
-            position="single"
+            position="only"
             onClick={() => onManageStepRanges?.()}
             ariaLabel="Edit Ranges"
             title="Edit Ranges"
