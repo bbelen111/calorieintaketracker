@@ -422,4 +422,67 @@ describe('CalorieMapModal (Unified Target Hub)', () => {
     renderModal();
     expect(screen.getByText('-3% TDEE')).toBeInTheDocument();
   });
+
+  it('shows Syncing (not Offline) while healthSyncConnected is null', () => {
+    renderModal({
+      healthSyncConnected: null,
+      liveStepData: null,
+      activeTargetResolution: {
+        mode: 'est_fallback',
+        steps: 10000,
+        plannedSteps: 10000,
+        targetType: 'step_goal',
+        sourceLabel: 'Daily Step Target',
+        shortLabel: '10k',
+        isImplicitRangeFallback: false,
+      },
+    });
+
+    expect(screen.getByText('Syncing')).toBeInTheDocument();
+    expect(screen.queryByText('Offline')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('Health sync is disconnected')
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows (min – max) intake ranges on Step-Based cards and forwards live metrics on Live Steps Breakdown', async () => {
+    const user = userEvent.setup();
+    const onOpenBreakdown = vi.fn();
+    renderModal({
+      healthSyncConnected: true,
+      onTargetToleranceKcal: 100,
+      liveStepData: {
+        stepCount: 6420,
+        distanceMeters: 4800,
+        flightsClimbed: 6,
+        tefContext: {
+          mode: 'dynamic',
+          totals: { protein: 40, carbs: 50, fats: 15 },
+        },
+      },
+      onOpenBreakdown,
+    });
+
+    // Live Steps (2292 ± 100), Daily Step Goal (2435 ± 100), Average Steps 7d (2403 ± 100)
+    expect(screen.getByText('(2,192 – 2,392)')).toBeInTheDocument();
+    expect(screen.getByText('(2,335 – 2,535)')).toBeInTheDocument();
+    expect(screen.getByText('(2,303 – 2,503)')).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'View calorie breakdown for Live Steps',
+      })
+    );
+    expect(onOpenBreakdown).toHaveBeenCalledWith(
+      expect.objectContaining({
+        steps: 6420,
+        stepSource: 'tracked',
+        stepMetrics: { distanceMeters: 4800, flightsClimbed: 6 },
+        tefContext: {
+          mode: 'dynamic',
+          totals: { protein: 40, carbs: 50, fats: 15 },
+        },
+      })
+    );
+  });
 });

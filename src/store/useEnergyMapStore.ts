@@ -617,7 +617,9 @@ const seedSnapshotsAfterLoad = (
   }
   get().upsertDailySnapshot(
     todayDateKey,
-    goalChanged ? undefined : { onlyIfMissing: true }
+    goalChanged || get().healthSyncConnected === false
+      ? undefined
+      : { onlyIfMissing: true }
   );
 };
 
@@ -2028,7 +2030,9 @@ export const useEnergyMapStore = createWithEqualityFn<
         return;
       }
       set({ healthSyncConnected: next });
-      get().upsertDailySnapshot(getTodayDateKey());
+      if (get().isLoaded) {
+        get().upsertDailySnapshot(getTodayDateKey());
+      }
     },
 
     markSwipeHintSeen: () => {

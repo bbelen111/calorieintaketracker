@@ -4,6 +4,8 @@ import { useEnergyMapStore } from './useEnergyMapStore.ts';
 import { formatDateKeyLocal, getTodayDateKey } from '../utils/data/dateKeys.ts';
 import { getNutritionTotalsForDate } from '../utils/phases/phases.ts';
 import { clampCustomActivityMultiplier } from '../constants/activity/activityPresets.ts';
+import { getDefaultEnergyMapData } from '../utils/data/storage.ts';
+import { PreferencesMock } from '../tests/mocks/capacitor.ts';
 import type { BodyFatEntry, WeightEntry } from '../types/measurements.ts';
 import type { DateKey } from '../types/primitives.ts';
 import type { CalorieTargetSelection } from '../types/userData.ts';
@@ -740,6 +742,7 @@ describe('store - healthSyncConnected', () => {
     expect(get().healthSyncConnected).toBeNull();
 
     useEnergyMapStore.setState({
+      isLoaded: true,
       healthSyncConnected: null,
       userData: {
         ...get().userData,
@@ -963,5 +966,64 @@ describe('store - today snapshot refreshes on calculation mutations', () => {
     expect(get().userData.dailySnapshots[TODAY].epocCarryInCalories).toBe(
       initialCarryIn
     );
+  });
+
+  it('upgrades a persisted tracked:0 today snapshot when healthSyncConnected is false before initialize()', async () => {
+    const persistedProfile = {
+      ...getDefaultEnergyMapData(),
+      stepGoal: 10000,
+      stepEntries: [],
+      calorieTargetSelection: {
+        type: 'step_goal',
+        stepRange: '10k',
+        averageWindow: '7d',
+      },
+      dailySnapshots: {
+        [TODAY]: {
+          dateKey: TODAY,
+          tdee: 2000,
+          intake: 0,
+          deficit: 0,
+          bmr: 1650,
+          neat: 350,
+          stepBurn: 0,
+          stepCount: 0,
+          stepSource: 'tracked',
+          stepSourceLabel: null,
+          trainingBurn: 0,
+          cardioBurn: 0,
+          tef: 0,
+          tefMode: 'off',
+          epocBurn: 0,
+          epocCarryInCalories: 0,
+          isTrainingDay: false,
+          goalAtSnapshot: 'maintenance',
+          goalTarget: 0,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      },
+    };
+    await PreferencesMock.set({
+      key: 'energyMapData_profile',
+      value: JSON.stringify(persistedProfile),
+    });
+
+    useEnergyMapStore.setState({
+      isLoaded: false,
+      healthSyncConnected: null,
+      userData: getDefaultEnergyMapData(),
+    });
+
+    // Called before initialize() resolves (mirrors mount effect on web/offline).
+    get().setHealthSyncConnected(false);
+    expect(get().healthSyncConnected).toBe(false);
+    expect(get().userData.dailySnapshots[TODAY]).toBeUndefined();
+
+    await get().initialize();
+    expect(get().userData.dailySnapshots[TODAY].stepSource).toBe(
+      'calorie_target'
+    );
+    expect(get().userData.dailySnapshots[TODAY].stepCount).toBe(10000);
   });
 });

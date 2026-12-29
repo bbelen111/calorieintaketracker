@@ -27,6 +27,8 @@ import {
   getStepDetails,
 } from '../../../../utils/calculations/steps.ts';
 import { sortWithPinnedFirst } from '../../../../utils/calculations/calorieTargetPresentation.ts';
+import { normalizeOnTargetTolerance } from '../../../../constants/goals/onTarget.ts';
+import { formatIntakeRange } from '../../../../utils/calculations/dayLedgerPresentation.ts';
 import { ModalShell } from '../../common/ModalShell.tsx';
 import {
   FullscreenBackButton,
@@ -61,7 +63,12 @@ interface CalorieMapModalProps extends ModalBaseProps {
   goals?: typeof baseGoals;
   /** The range used as today's explicit calorie target, if one is. */
   activeStepRange?: string | null;
-  liveStepData?: { stepCount: number } | null;
+  liveStepData?: {
+    stepCount: number;
+    distanceMeters?: number | null;
+    flightsClimbed?: number | null;
+    tefContext?: BreakdownRequest['tefContext'];
+  } | null;
   quickEstimateTefContext?: BreakdownRequest['tefContext'];
   adaptiveThermogenesisMode?: AdaptiveThermogenesisMode;
   onManageStepRanges?: () => void;
@@ -79,6 +86,7 @@ interface CalorieMapModalProps extends ModalBaseProps {
   onSelectCalorieTarget?: (option: CalorieTargetOption) => void;
   pinnedCalorieTargets?: string[];
   onTogglePinnedCalorieTarget?: (targetId: string) => void;
+  onTargetToleranceKcal?: number;
 }
 
 const GOAL_TEXT_CLASSES: Record<string, string> = {
@@ -130,6 +138,7 @@ export const CalorieMapModal = memo(function CalorieMapModal({
   onSelectCalorieTarget,
   pinnedCalorieTargets,
   onTogglePinnedCalorieTarget,
+  onTargetToleranceKcal,
 }: CalorieMapModalProps) {
   const units = useUnits();
   const reduceMotion = useReducedMotionPreference();
@@ -346,6 +355,18 @@ export const CalorieMapModal = memo(function CalorieMapModal({
     : 0;
 
   const isHealthOffline = healthSyncConnected === false;
+  const isHealthConnecting = healthSyncConnected === null;
+  const resolvedTolerance = normalizeOnTargetTolerance(
+    onTargetToleranceKcal ?? store.userData?.onTargetToleranceKcal
+  );
+  const formatTargetRange = (targetCalories: number) =>
+    formatIntakeRange(
+      {
+        low: Math.max(0, Math.round(targetCalories) - resolvedTolerance),
+        high: Math.round(targetCalories) + resolvedTolerance,
+      },
+      units
+    );
   const isLiveSelected =
     !isHealthOffline && selectedCalorieTargetKey === 'live_steps';
   const isGoalSelected = selectedCalorieTargetKey === 'step_goal';
@@ -353,22 +374,27 @@ export const CalorieMapModal = memo(function CalorieMapModal({
     displayedAvgOption && selectedCalorieTargetKey === displayedAvgOption.key
   );
 
-  const showOfflineBanner =
-    isHealthOffline || activeTargetResolution?.mode === 'est_fallback';
+  const showOfflineBanner = isHealthOffline;
   const showAutoBumpBanner =
-    !showOfflineBanner && activeTargetResolution?.mode === 'auto_bumped';
+    !showOfflineBanner &&
+    !isHealthConnecting &&
+    activeTargetResolution?.mode === 'auto_bumped';
 
   const openOptionBreakdown = (
     option: CalorieTargetOption,
     stepSource: BreakdownRequest['stepSource'],
-    stepSourceLabel: string | null
+    stepSourceLabel: string | null,
+    liveOverride?: {
+      stepMetrics: BreakdownRequest['stepMetrics'];
+      tefContext: BreakdownRequest['tefContext'];
+    }
   ) => {
     onOpenBreakdown?.({
       steps: option.steps ?? 0,
-      stepMetrics: null,
+      stepMetrics: liveOverride ? liveOverride.stepMetrics : null,
       stepSource,
       stepSourceLabel,
-      tefContext: quickEstimateTefContext,
+      tefContext: liveOverride?.tefContext ?? quickEstimateTefContext,
       adaptiveThermogenesisContext: { mode: adaptiveThermogenesisMode },
       isToday: true,
     });
@@ -530,19 +556,27 @@ export const CalorieMapModal = memo(function CalorieMapModal({
 
           <div className="space-y-2.5">
             {/* Live Steps Card (Default) */}
-            {isHealthOffline || !liveOption ? (
+            {isHealthOffline || isHealthConnecting || !liveOption ? (
               <div className="rounded-2xl border border-dashed border-border bg-surface px-4 py-3.5 flex items-center justify-between gap-3 opacity-80">
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex items-center gap-2">
                     <span className="text-foreground font-bold text-sm">
                       Live Steps
                     </span>
-                    <span className="rounded-full border border-accent-amber/30 bg-accent-amber/10 px-2 py-0.5 text-xs font-semibold text-accent-amber leading-none">
-                      Offline
+                    <span
+                      className={`rounded-full border px-2 py-0.5 text-xs font-semibold leading-none ${
+                        isHealthConnecting
+                          ? 'border-border bg-surface-highlight text-muted'
+                          : 'border-accent-amber/30 bg-accent-amber/10 text-accent-amber'
+                      }`}
+                    >
+                      {isHealthConnecting ? 'Syncing' : 'Offline'}
                     </span>
                   </div>
                   <p className="text-muted text-xs">
-                    Connect your health app to track actual daily TDEE.
+                    {isHealthConnecting
+                      ? 'Checking health sync for today’s steps…'
+                      : 'Connect your health app to track actual daily TDEE.'}
                   </p>
                 </div>
                 <WifiOff
@@ -603,6 +637,9 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                       </span>
                     </p>
                     <p className="text-muted text-xs tabular-nums">
+                      ({formatTargetRange(liveOption.targetCalories)})
+                    </p>
+                    <p className="text-muted text-xs tabular-nums">
                       TDEE {units.energy.value(liveOption.tdee ?? 0)}
                     </p>
                   </div>
@@ -611,7 +648,28 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                   <button
                     type="button"
                     onClick={() =>
-                      openOptionBreakdown(liveOption, 'tracked', null)
+                      openOptionBreakdown(
+                        liveOption,
+                        'tracked',
+                        null,
+                        liveStepData
+                          ? {
+                              stepMetrics:
+                                liveStepData.distanceMeters != null ||
+                                liveStepData.flightsClimbed != null
+                                  ? {
+                                      distanceMeters:
+                                        liveStepData.distanceMeters ?? null,
+                                      flightsClimbed:
+                                        liveStepData.flightsClimbed ?? null,
+                                    }
+                                  : null,
+                              tefContext:
+                                liveStepData.tefContext ??
+                                quickEstimateTefContext,
+                            }
+                          : undefined
+                      )
                     }
                     aria-label="View calorie breakdown for Live Steps"
                     className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-muted md:hover:text-foreground pressable-inline focus-ring"
@@ -661,6 +719,9 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                       <span className="text-xs font-medium text-muted">
                         {units.energy.unit}
                       </span>
+                    </p>
+                    <p className="text-muted text-xs tabular-nums">
+                      ({formatTargetRange(stepGoalOption.targetCalories)})
                     </p>
                     <p className="text-muted text-xs tabular-nums">
                       TDEE {units.energy.value(stepGoalOption.tdee ?? 0)}
@@ -743,6 +804,9 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                       <span className="text-xs font-medium text-muted">
                         {units.energy.unit}
                       </span>
+                    </p>
+                    <p className="text-muted text-xs tabular-nums">
+                      ({formatTargetRange(displayedAvgOption.targetCalories)})
                     </p>
                     <p className="text-muted text-xs tabular-nums">
                       TDEE {units.energy.value(displayedAvgOption.tdee ?? 0)}

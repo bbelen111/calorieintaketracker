@@ -600,11 +600,27 @@ describe('useCalorieTargetAndBreakdown', () => {
     expect(result.current.controller.activeTargetResolution.mode).toBe(
       'auto_bumped'
     );
+    expect(result.current.controller.selectedCalorieTargetData.type).toBe(
+      'step_goal'
+    );
+    expect(result.current.controller.selectedCalorieTargetData.key).toBe(
+      'step_goal'
+    );
     expect(
       result.current.controller.selectedCalorieTargetData.targetCalories
     ).toBeGreaterThanOrEqual(targetAt10k);
     expect(result.current.controller.activeTargetCue.isAutoBumped).toBe(true);
     expect(result.current.controller.isExplicitStepRangeSelected).toBe(false);
+
+    act(() => {
+      result.current.controller.openGoalCalorieBreakdown();
+    });
+    expect(result.current.controller.selectedBreakdownRequest).toMatchObject({
+      steps: 10001,
+      stepMetrics: null,
+      stepSource: 'tracked',
+      tefContext: { mode: 'target' },
+    });
   });
 
   it('falls back to step_goal when disconnected on live_steps and keeps implicit range fallback unlocked', () => {
@@ -723,5 +739,36 @@ describe('useCalorieTargetAndBreakdown', () => {
       });
       expect(view.result.current.controller.healthSyncConnected).toBe(false);
     }
+  });
+
+  it('forwards healthSyncConnected into openTodayCalorieBreakdown when disconnected with zero tracked steps', () => {
+    const { result } = renderController({
+      stepGoal: 10000,
+      userData: buildUserData({
+        stepGoal: 10000,
+        stepEntries: [],
+        calorieTargetSelection: {
+          type: 'step_goal',
+          stepRange: '10k',
+          averageWindow: '7d',
+        },
+      }),
+      healthConnect: {
+        status: HealthConnectStatus.DISCONNECTED,
+        steps: null,
+        distanceMeters: null,
+        flightsClimbed: null,
+        lastSynced: null,
+      },
+    });
+
+    act(() => {
+      result.current.controller.openTodayCalorieBreakdown();
+    });
+    expect(result.current.controller.selectedBreakdownRequest).toMatchObject({
+      steps: 10000,
+      stepSource: 'calorie_target',
+      stepMetrics: null,
+    });
   });
 });

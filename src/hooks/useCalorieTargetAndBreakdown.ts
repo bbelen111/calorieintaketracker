@@ -130,6 +130,12 @@ export const useCalorieTargetAndBreakdown = ({
   setTempSelectedGoal,
 }: CalorieTargetAndBreakdownOptions) => {
   const healthStatus = healthConnect?.status;
+  const healthSyncConnected = useMemo((): boolean | null => {
+    if (!healthStatus || healthStatus === HealthConnectStatus.CONNECTING) {
+      return null;
+    }
+    return healthStatus === HealthConnectStatus.CONNECTED;
+  }, [healthStatus]);
   const healthSteps = healthConnect?.steps;
   const healthDistanceMeters = healthConnect?.distanceMeters;
   const healthFlightsClimbed = healthConnect?.flightsClimbed;
@@ -255,6 +261,7 @@ export const useCalorieTargetAndBreakdown = ({
       dateKey: todayKey,
       todayKey,
       userData,
+      healthSyncConnected,
     });
     openCalorieBreakdown({
       steps: stepInput.steps,
@@ -278,6 +285,7 @@ export const useCalorieTargetAndBreakdown = ({
   }, [
     healthDistanceMeters,
     healthFlightsClimbed,
+    healthSyncConnected,
     openCalorieBreakdown,
     userData,
   ]);
@@ -593,13 +601,6 @@ export const useCalorieTargetAndBreakdown = ({
     selectedCalorieTargetType,
   ]);
 
-  const healthSyncConnected = useMemo((): boolean | null => {
-    if (!healthStatus || healthStatus === HealthConnectStatus.CONNECTING) {
-      return null;
-    }
-    return healthStatus === HealthConnectStatus.CONNECTED;
-  }, [healthStatus]);
-
   const activeTargetResolution = useMemo(
     () =>
       resolveEatingTargetSteps({
@@ -669,7 +670,9 @@ export const useCalorieTargetAndBreakdown = ({
       activeTargetResolution.steps != null
     ) {
       // Price with quickEstimateTefContext (target TEF, stepMetrics: null) so
-      // crossing plannedSteps before food is logged can never drop the target.
+      // crossing plannedSteps before food is logged can never drop the target,
+      // while preserving the user's explicit selected planned basis identity so
+      // CalorieMapModal highlights their chosen plan instead of Live Steps.
       const liveEstimate = getRangeDetails(activeTargetResolution.steps);
       const plannedEstimate =
         activeTargetResolution.plannedSteps != null
@@ -679,10 +682,31 @@ export const useCalorieTargetAndBreakdown = ({
         liveEstimate?.targetCalories ?? 0,
         plannedEstimate?.targetCalories ?? 0
       );
+      const plannedIdentity =
+        selectedCalorieTargetType === 'step_goal'
+          ? {
+              type: 'step_goal' as const,
+              id: dailyStepTarget?.id ?? 'step_goal',
+              key: dailyStepTarget?.key ?? 'step_goal',
+            }
+          : selectedCalorieTargetType === 'average_steps'
+            ? {
+                type: 'average_steps' as const,
+                id: activeAverageStepTarget?.id ?? null,
+                key: activeAverageStepTarget?.key ?? null,
+                windowKey: activeAverageStepTarget?.windowKey,
+              }
+            : {
+                type: 'step_range' as const,
+                id: effectiveTrackerStepRange
+                  ? `step_range:${effectiveTrackerStepRange}`
+                  : null,
+                key: effectiveTrackerStepRange
+                  ? `step_range:${effectiveTrackerStepRange}`
+                  : null,
+              };
       return {
-        type: 'live_steps',
-        id: 'live_steps',
-        key: 'live_steps',
+        ...plannedIdentity,
         steps: activeTargetResolution.steps,
         label: `${activeTargetResolution.steps.toLocaleString()} live steps`,
         targetCalories,
@@ -760,6 +784,7 @@ export const useCalorieTargetAndBreakdown = ({
     effectiveTrackerStepRange,
     getRangeDetails,
     liveStepData,
+    selectedCalorieTargetType,
     trackerRangeData,
   ]);
 
@@ -767,7 +792,7 @@ export const useCalorieTargetAndBreakdown = ({
   // "Your Goal" tile (live steps with Health Connect metrics, or the chosen
   // step goal / average / step range).
   const openGoalCalorieBreakdown = useCallback(() => {
-    if (selectedCalorieTargetData?.type === 'live_steps' && liveStepData) {
+    if (activeTargetResolution.mode === 'live' && liveStepData) {
       openCalorieBreakdown({
         steps: liveStepData.stepCount,
         stepMetrics: {
@@ -788,17 +813,22 @@ export const useCalorieTargetAndBreakdown = ({
     ) {
       const targetType = selectedCalorieTargetData.type;
       const stepSourceLabel =
-        targetType === 'step_goal'
-          ? 'Daily Step Target'
-          : targetType === 'average_steps'
-            ? selectedCalorieTargetData.windowKey
-              ? `${selectedCalorieTargetData.windowKey} avg`
-              : 'Avg steps'
-            : `${selectedCalorieTargetData.steps} steps`;
+        activeTargetResolution.mode === 'auto_bumped'
+          ? `Above ${activeTargetResolution.shortLabel} plan`
+          : targetType === 'step_goal'
+            ? 'Daily Step Target'
+            : targetType === 'average_steps'
+              ? selectedCalorieTargetData.windowKey
+                ? `${selectedCalorieTargetData.windowKey} avg`
+                : 'Avg steps'
+              : `${selectedCalorieTargetData.steps} steps`;
       openCalorieBreakdown({
         steps: selectedCalorieTargetData.steps,
         stepMetrics: null,
-        stepSource: STEP_SOURCES.CALORIE_TARGET,
+        stepSource:
+          activeTargetResolution.mode === 'auto_bumped'
+            ? STEP_SOURCES.TRACKED
+            : STEP_SOURCES.CALORIE_TARGET,
         stepSourceLabel,
         tefContext: quickEstimateTefContext,
         isToday: true,
@@ -808,6 +838,7 @@ export const useCalorieTargetAndBreakdown = ({
 
     openTodayCalorieBreakdown();
   }, [
+    activeTargetResolution,
     liveStepData,
     openCalorieBreakdown,
     openTodayCalorieBreakdown,

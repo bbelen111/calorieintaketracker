@@ -2079,13 +2079,20 @@ export const EnergyMapCalculator = () => {
   // Handle opening manual entry from search modal
   const handleOpenManualEntry = manualFoodEntry.openAdd;
 
+  const { isOpen: isCalorieMapOpen, isClosing: isCalorieMapClosing } =
+    calorieMapModal;
   const handleOpenCalorieMapFromBreakdown = useCallback(() => {
-    if (calorieMapModal.isOpen && !calorieMapModal.isClosing) {
+    if (isCalorieMapOpen && !isCalorieMapClosing) {
       closeCalorieBreakdown();
       return;
     }
     showCalorieMapModal();
-  }, [calorieMapModal, closeCalorieBreakdown, showCalorieMapModal]);
+  }, [
+    isCalorieMapOpen,
+    isCalorieMapClosing,
+    closeCalorieBreakdown,
+    showCalorieMapModal,
+  ]);
 
   const handleGoalSave = useCallback(() => {
     if (isGoalLockedByActivePhase) {
@@ -3086,6 +3093,7 @@ export const EnergyMapCalculator = () => {
             onSelectCalorieTarget={handleCalorieTargetSelect}
             pinnedCalorieTargets={pinnedCalorieTargets}
             onTogglePinnedCalorieTarget={togglePinnedCalorieTarget}
+            onTargetToleranceKcal={userData.onTargetToleranceKcal}
             quickEstimateTefContext={quickEstimateTefContext}
             adaptiveThermogenesisMode={defaultAdaptiveThermogenesisMode}
             onManageStepRanges={stepRangesModal.open}
