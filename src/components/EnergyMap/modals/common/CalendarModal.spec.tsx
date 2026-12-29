@@ -329,16 +329,38 @@ describe('CalendarModal (tracker mode) list view', () => {
         (day) => `Open 2026-03-${day} in Tracker`
       )
     );
-    expect(rows[0]).toHaveTextContent('2,200kcal');
+    expect(rows[0]).toHaveTextContent('2,200 kcal');
+    expect(rows[0]).toHaveTextContent('no target saved');
+    expect(rows[1]).toHaveTextContent('1,750 kcal');
     expect(rows[1]).toHaveTextContent('350 under');
+    expect(rows[2]).toHaveTextContent('2,120 kcal');
     expect(rows[2]).toHaveTextContent('on target');
     expect(rows[3]).toHaveTextContent(
-      '150 g protein · 200 g carbs · 60 g fats2,440140 over'
+      '150 g protein · 200 g carbs · 60 g fats'
     );
+    expect(rows[3]).toHaveTextContent('2,440 kcal');
+    expect(rows[3]).toHaveTextContent('140 over');
 
     fireEvent.click(rows[3]);
     expect(onSelectDate).toHaveBeenCalledExactlyOnceWith('2026-03-02');
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the energy unit on a today row too', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 2, 2, 12));
+    try {
+      renderTrackerModal();
+      openList();
+      const [today] = screen.getAllByRole('button', {
+        name: /^Open .* in Tracker$/,
+      });
+      expect(today).toHaveTextContent('today');
+      expect(today).toHaveTextContent('2,440 kcal');
+      expect(today).toHaveTextContent('so far');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('always starts on the calendar and leaves the shared view alone', () => {

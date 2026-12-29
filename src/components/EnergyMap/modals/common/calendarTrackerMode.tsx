@@ -316,16 +316,24 @@ export const TrackerMonthSummaryContent = ({
   );
 };
 
-const describeRowDistance = (
+const describeRowVerdict = (
   { target }: FoodDay,
   isToday: boolean,
   units: UnitFormatter
 ): string => {
   if (isToday) return 'so far';
-  const distance = units.energy.value(target?.distanceFromRange ?? 0);
-  if (target?.status === INTAKE_TARGET_STATUS.OVER) return `${distance} over`;
-  if (target?.status === INTAKE_TARGET_STATUS.UNDER) return `${distance} under`;
-  return units.energy.unit;
+  if (!target) return 'no target saved';
+  const distance = units.energy.value(target.distanceFromRange);
+  switch (target.status) {
+    case INTAKE_TARGET_STATUS.OVER:
+      return `${distance} over`;
+    case INTAKE_TARGET_STATUS.UNDER:
+      return `${distance} under`;
+    case INTAKE_TARGET_STATUS.ON_TARGET:
+      return 'on target';
+    default:
+      return '';
+  }
 };
 
 export const TrackerListRowContent = ({
@@ -342,8 +350,8 @@ export const TrackerListRowContent = ({
         ({ key, label }) =>
           `${Math.round(day[key])}${NBSP}g${NBSP}${label.toLowerCase()}`
       ).join(' · ')}
-      figure={units.energy.value(day.calories)}
-      figureSub={describeRowDistance(day, isToday, units)}
+      figure={units.energy.format(day.calories)}
+      figureSub={describeRowVerdict(day, isToday, units)}
     />
   );
 };
