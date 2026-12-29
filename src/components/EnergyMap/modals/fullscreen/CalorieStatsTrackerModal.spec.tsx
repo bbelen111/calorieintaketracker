@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -341,9 +347,15 @@ describe('CalorieStatsTrackerModal', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'About calorie stats' })
     );
-    expect(
-      screen.getByRole('heading', { name: 'About Calorie Stats' })
-    ).toBeInTheDocument();
+    expect(screen.getByText('How averages are calculated')).toBeInTheDocument();
     expect(screen.getByText(/within 100 kcal either side/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Got it' }));
+    await waitFor(() =>
+      expect(screen.queryByText('How averages are calculated')).toBeNull()
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Calorie Stats' })
+    ).toBeInTheDocument();
   });
 });
