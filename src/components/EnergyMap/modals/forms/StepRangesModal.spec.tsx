@@ -57,7 +57,6 @@ const renderModal = (props = {}) =>
       stepRanges={DEFAULT_STEP_RANGES}
       activeStepRange="12k"
       onSelectActiveRange={vi.fn()}
-      onOpenCalorieTargetModal={vi.fn()}
       onAddRange={vi.fn()}
       onRemoveRange={vi.fn()}
       onReplaceRanges={vi.fn()}
@@ -104,14 +103,22 @@ describe('StepRangesModal', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('opens the Calorie Target modal from the header Target button', async () => {
-    const user = userEvent.setup();
-    const onOpenCalorieTargetModal = vi.fn();
+  it('omits the legacy Target header button', () => {
+    renderModal();
 
-    renderModal({ onOpenCalorieTargetModal });
+    expect(
+      screen.queryByRole('button', { name: /Target/i })
+    ).not.toBeInTheDocument();
+  });
 
-    await user.click(screen.getByRole('button', { name: /Target/i }));
-    expect(onOpenCalorieTargetModal).toHaveBeenCalledTimes(1);
+  it('leaves every range deletable when activeStepRange is null (implicit fallback)', () => {
+    renderModal({ activeStepRange: null });
+
+    const list = screen.getByRole('list', { name: 'Configured step ranges' });
+    expect(within(list).queryByText('Active goal')).not.toBeInTheDocument();
+    expect(
+      within(list).getByRole('button', { name: 'Remove 12k step range' })
+    ).toBeInTheDocument();
   });
 
   it('respects kJ energy unit preference for range burn values', () => {

@@ -353,7 +353,7 @@ export const StepEstimatorCard = memo(function StepEstimatorCard({
               steps: estimatedSteps,
               stepMetrics: null,
               stepSource: 'estimate',
-              stepSourceLabel: 'Step Estimator',
+              stepSourceLabel: 'Estimate',
               tefContext,
               adaptiveThermogenesisContext: {
                 mode: adaptiveThermogenesisMode,
