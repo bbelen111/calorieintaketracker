@@ -1041,7 +1041,7 @@ describe('TrackerScreen calorie header and target cue', () => {
     seedStore();
   });
 
-  it('renders the Total Calories header readout one typography step larger with inline percent pill', () => {
+  it('renders the Total Calories header readout one typography step larger with inline percent pill left of the range', () => {
     renderScreen({ nutritionData: eatenToday(1950) });
 
     const total = totalLine();
@@ -1049,7 +1049,10 @@ describe('TrackerScreen calorie header and target cue', () => {
     expect(total).not.toHaveClass('text-xl');
     const unitSpan = within(total).getByText('kcal');
     expect(unitSpan).toHaveClass('text-lg', 'leading-none');
-    expect(total.parentElement).toHaveTextContent('78%');
+    expect(total.parentElement).not.toHaveTextContent('78%');
+    const pill = screen.getByText('78%');
+    expect(pill.nextElementSibling).toBe(rangeLine());
+    expect(rangeLine().parentElement).toContainElement(pill);
   });
 
   it('renders no Active target dropdown box and opens Calorie Map from the inline status cue', () => {

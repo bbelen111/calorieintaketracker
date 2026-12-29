@@ -1176,18 +1176,20 @@ export const TrackerScreen = memo(function TrackerScreen({
                       {units.energy.unit}
                     </span>
                   </p>
+                </div>
+                <div className="mt-0.5 flex items-center justify-end gap-2">
                   <span
                     className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-bold tabular-nums leading-none whitespace-nowrap ${intakeTone.pill}`}
                   >
                     {caloriesPercent}%
                   </span>
+                  <p
+                    className="text-sm text-muted tabular-nums whitespace-nowrap"
+                    data-testid="tracker-calorie-range"
+                  >
+                    of {targetRangeText}
+                  </p>
                 </div>
-                <p
-                  className="mt-0.5 text-sm text-muted tabular-nums whitespace-nowrap"
-                  data-testid="tracker-calorie-range"
-                >
-                  of {targetRangeText}
-                </p>
               </motion.div>
             </AnimatePresence>
           </div>
