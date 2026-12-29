@@ -569,6 +569,28 @@ describe('CalendarModal (ledger mode) header actions', () => {
     expect(link).toHaveAttribute('tabindex', '-1');
   });
 
+  it('opens Rolling Energy Balance from the footer, also with a day or the list open', () => {
+    const onOpenRollingBalance = vi.fn();
+    renderLedgerModal({ onOpenRollingBalance });
+
+    const openRolling = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Rolling Balance' }));
+    openRolling();
+    clickCalendarDay(1);
+    openRolling();
+    fireEvent.click(screen.getByRole('button', { name: 'List view' }));
+    openRolling();
+    expect(onOpenRollingBalance).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps the Rolling Balance footer shortcut out of other modes', () => {
+    const onOpenRollingBalance = vi.fn();
+    renderTrackerModal({ onOpenRollingBalance });
+    expect(
+      screen.queryByRole('button', { name: 'Rolling Balance' })
+    ).toBeNull();
+  });
+
   it('keeps the Stats button out of measurement mode', () => {
     render(
       <CalendarModal

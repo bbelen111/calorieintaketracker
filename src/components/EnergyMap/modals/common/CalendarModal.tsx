@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
+  BarChart3,
   Calendar as CalendarIcon,
   ChartColumnBig,
   List as ListIcon,
@@ -1717,6 +1718,22 @@ export const CalendarModal = ({
                 className="shrink-0 text-accent-blue"
               />
               Calorie Stats
+            </motion.button>
+          )}
+          {isLedger && onOpenRollingBalance && (
+            <motion.button
+              type="button"
+              onClick={onOpenRollingBalance}
+              whileHover={reducedMotion ? undefined : { scale: 1.02 }}
+              whileTap={reducedMotion ? undefined : { scale: 0.98 }}
+              className="flex flex-1 items-center justify-center gap-2 whitespace-nowrap px-4 py-3 bg-surface-highlight md:hover:bg-surface text-foreground rounded-xl font-semibold transition-colors focus-ring"
+            >
+              <BarChart3
+                size={18}
+                aria-hidden="true"
+                className="shrink-0 text-accent-blue"
+              />
+              Rolling Balance
             </motion.button>
           )}
           <motion.button
