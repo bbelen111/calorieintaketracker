@@ -196,11 +196,11 @@ export const StepEstimatorCard = memo(function StepEstimatorCard({
       };
 
   const containerClass = isHero
-    ? 'w-full bg-surface rounded-2xl p-4 md:p-5 border border-border shadow-lg'
-    : 'bg-surface rounded-2xl p-5 border border-border shadow-lg';
+    ? 'w-full bg-surface-highlight/50 rounded-2xl p-4 md:p-5 border border-border/80 shadow-sm'
+    : 'bg-surface-highlight/50 rounded-2xl p-5 border border-border/80 shadow-sm';
 
-  const controlSurfaceClass = 'bg-surface-highlight/60 border-border/60';
-  const tileSurfaceClass = 'bg-surface-highlight/60 border-border/50';
+  const controlSurfaceClass = 'bg-surface/80 border-border/80';
+  const tileSurfaceClass = 'bg-surface/80 border-border/70';
 
   return (
     <section aria-label="Step Estimator" className={containerClass}>

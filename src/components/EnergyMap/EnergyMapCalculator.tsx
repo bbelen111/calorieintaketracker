@@ -2081,18 +2081,6 @@ export const EnergyMapCalculator = () => {
 
   const { isOpen: isCalorieMapOpen, isClosing: isCalorieMapClosing } =
     calorieMapModal;
-  const handleOpenCalorieMapFromBreakdown = useCallback(() => {
-    if (isCalorieMapOpen && !isCalorieMapClosing) {
-      closeCalorieBreakdown();
-      return;
-    }
-    showCalorieMapModal();
-  }, [
-    isCalorieMapOpen,
-    isCalorieMapClosing,
-    closeCalorieBreakdown,
-    showCalorieMapModal,
-  ]);
 
   const handleGoalSave = useCallback(() => {
     if (isGoalLockedByActivePhase) {
@@ -2939,7 +2927,11 @@ export const EnergyMapCalculator = () => {
             onOpenTrainingInfo={trainingInfoModal.open}
             onOpenCardioInfo={cardioInfoModal.open}
             onOpenTefInfo={tefInfoModal.open}
-            onOpenCalorieMap={handleOpenCalorieMapFromBreakdown}
+            onOpenCalorieMap={
+              isCalorieMapOpen && !isCalorieMapClosing
+                ? undefined
+                : showCalorieMapModal
+            }
             onOpenAdaptiveThermogenesisInfo={
               adaptiveThermogenesisInfoModal.open
             }

@@ -2550,14 +2550,20 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     });
   });
 
-  it('closes Calorie Breakdown to reveal the existing Calorie Map instead of stacking a second one', async () => {
+  it('hides redundant Change Target inside Calorie Map Breakdown and shows it from Home Breakdown', async () => {
     const user = userEvent.setup();
     renderApp();
     await hydrateStore();
     await setSwipeHintSeen(true);
 
-    const calorieMapCard = await screen.findByTestId('home-calorie-map');
-    await user.click(calorieMapCard);
+    // 1. Opened from Home -> Change Target is shown and opens Calorie Map.
+    await user.click(
+      await screen.findByRole('button', { name: /Tap for breakdown/i })
+    );
+    const changeTargetFromHome = await screen.findByRole('button', {
+      name: /Change Target/i,
+    });
+    await user.click(changeTargetFromHome);
 
     const editRangesBtn = await screen.findByRole('button', {
       name: 'Edit Ranges',
@@ -2566,6 +2572,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       editRangesBtn.closest<HTMLElement>('[role="dialog"]');
     expect(calorieMapDialog).toBeInTheDocument();
 
+    // 2. Opened from inside Calorie Map -> Change Target is hidden (redundant).
     const breakdownButtons = await within(calorieMapDialog!).findAllByRole(
       'button',
       {
@@ -2574,16 +2581,12 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     );
     await user.click(breakdownButtons[0]);
 
-    const changeTargetBtn = await screen.findByRole('button', {
-      name: /Change Target/i,
-    });
-    await user.click(changeTargetBtn);
+    const closeBtn = await screen.findByRole('button', { name: 'Close' });
+    expect(
+      screen.queryByRole('button', { name: /Change Target/i })
+    ).not.toBeInTheDocument();
 
-    await waitFor(() => {
-      expect(
-        screen.queryByRole('button', { name: /Change Target/i })
-      ).not.toBeInTheDocument();
-    });
+    await user.click(closeBtn);
     expect(screen.getAllByRole('button', { name: 'Edit Ranges' })).toHaveLength(
       1
     );

@@ -489,7 +489,7 @@ export const CalorieMapModal = memo(function CalorieMapModal({
       onClose={onClose}
       fullHeight
       overlayClassName="fixed inset-0 bg-surface/70 p-0! flex-none! items-stretch! justify-stretch!"
-      contentClassName="fixed inset-0 w-screen h-screen p-0 bg-background! rounded-none border-none max-h-none! flex flex-col pt-[env(safe-area-inset-top)] keyboard-bottom-inset pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] modal-content-fullscreen"
+      contentClassName="fixed inset-0 w-screen h-screen p-0 bg-background rounded-none border-none max-h-none! flex flex-col pt-[env(safe-area-inset-top)] keyboard-bottom-inset pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] modal-content-fullscreen"
     >
       {/* Sticky fullscreen header bar — single Edit Ranges action */}
       <div className="flex items-center justify-between gap-3 px-4 py-3 fullscreen-header bg-background border-b border-border shrink-0">
@@ -513,10 +513,10 @@ export const CalorieMapModal = memo(function CalorieMapModal({
         </FullscreenHeaderActionPill>
       </div>
 
-      {/* Scrollable body — explicitly bg-background so bg-surface cards pop across all themes */}
-      <div className="flex-1 overflow-y-auto bg-background px-4 py-5 pb-10 space-y-6">
+      {/* Scrollable body — matches SettingsModal/StepTrackerModal bg-surface, cards lift with bg-surface-highlight */}
+      <div className="flex-1 overflow-y-auto bg-surface border-t border-border px-4 py-5 pb-10 space-y-6">
         {/* Goal & day context strip */}
-        <div className="bg-surface rounded-2xl px-4 py-3 border border-border shadow-sm flex items-center justify-between gap-3">
+        <div className="bg-surface-highlight/50 rounded-2xl px-4 py-3 border border-border/80 shadow-sm flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div
               className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${goalTileClass}`}
@@ -607,17 +607,17 @@ export const CalorieMapModal = memo(function CalorieMapModal({
         {/* SECTION 1: Step-Based Targets */}
         <section aria-label="Step-Based Targets" className="space-y-3">
           <div className="flex items-center gap-2">
-            <div className="h-px flex-1 bg-surface-highlight" />
+            <div className="h-px flex-1 bg-border/80" />
             <span className="text-muted text-xs font-semibold uppercase tracking-wider">
               Step-Based Targets
             </span>
-            <div className="h-px flex-1 bg-surface-highlight" />
+            <div className="h-px flex-1 bg-border/80" />
           </div>
 
           <div className="space-y-2.5">
             {/* Live Steps Card (Default) */}
             {isHealthOffline || isHealthConnecting || !liveOption ? (
-              <div className="rounded-2xl border border-dashed border-border bg-surface px-4 py-3.5 flex items-center justify-between gap-3 opacity-80">
+              <div className="rounded-2xl border border-dashed border-border bg-surface-highlight/25 px-4 py-3.5 flex items-center justify-between gap-3 opacity-85">
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex items-center gap-2">
                     <span className="text-foreground font-bold text-sm">
@@ -626,7 +626,7 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                     <span
                       className={`rounded-full border px-2 py-0.5 text-xs font-semibold leading-none ${
                         isHealthConnecting
-                          ? 'border-border bg-surface-highlight text-muted'
+                          ? 'border-border bg-surface-highlight/70 text-muted'
                           : 'border-accent-amber/30 bg-accent-amber/10 text-accent-amber'
                       }`}
                     >
@@ -649,8 +649,8 @@ export const CalorieMapModal = memo(function CalorieMapModal({
               <div
                 className={`rounded-2xl border transition-all shadow-sm overflow-hidden ${
                   isLiveSelected
-                    ? 'border-primary/60 bg-primary/10 ring-1 ring-primary/40'
-                    : 'border-border bg-surface md:hover:border-accent-blue/40'
+                    ? 'border-accent-blue/60 bg-surface-highlight/70'
+                    : 'border-border/80 bg-surface-highlight/45 md:hover:border-accent-blue/45'
                 }`}
               >
                 <button
@@ -675,7 +675,7 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                         Live
                       </span>
                       {isLiveSelected && (
-                        <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-primary">
+                        <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-accent-blue">
                           <Check size={13} aria-hidden="true" />
                           Active
                         </span>
@@ -731,7 +731,7 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                     )
                   }
                   aria-label="View calorie breakdown for Live Steps"
-                  className="w-full min-h-10 px-4 py-2.5 border-t border-border/60 flex items-center justify-between gap-2 text-xs font-semibold text-muted transition-colors md:hover:text-foreground md:hover:bg-surface-highlight/50 pressable-inline focus-ring"
+                  className="w-full min-h-10 px-4 py-2.5 border-t border-border/80 flex items-center justify-between gap-2 text-xs font-semibold text-muted transition-colors md:hover:text-foreground md:hover:bg-surface-highlight/70 pressable-inline focus-ring"
                 >
                   <span>Breakdown</span>
                   <ChevronRight size={15} aria-hidden="true" />
@@ -744,8 +744,8 @@ export const CalorieMapModal = memo(function CalorieMapModal({
               <div
                 className={`rounded-2xl border transition-all shadow-sm overflow-hidden ${
                   isGoalSelected
-                    ? 'border-primary/60 bg-primary/10 ring-1 ring-primary/40'
-                    : 'border-border bg-surface md:hover:border-accent-blue/40'
+                    ? 'border-accent-blue/60 bg-surface-highlight/70'
+                    : 'border-border/80 bg-surface-highlight/45 md:hover:border-accent-blue/45'
                 }`}
               >
                 <button
@@ -761,7 +761,7 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                         Daily Step Goal
                       </span>
                       {isGoalSelected && (
-                        <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-primary">
+                        <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-accent-blue">
                           <Check size={13} aria-hidden="true" />
                           Active
                         </span>
@@ -796,7 +796,7 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                     )
                   }
                   aria-label="View calorie breakdown for Daily Step Goal"
-                  className="w-full min-h-10 px-4 py-2.5 border-t border-border/60 flex items-center justify-between gap-2 text-xs font-semibold text-muted transition-colors md:hover:text-foreground md:hover:bg-surface-highlight/50 pressable-inline focus-ring"
+                  className="w-full min-h-10 px-4 py-2.5 border-t border-border/80 flex items-center justify-between gap-2 text-xs font-semibold text-muted transition-colors md:hover:text-foreground md:hover:bg-surface-highlight/70 pressable-inline focus-ring"
                 >
                   <span>Breakdown</span>
                   <ChevronRight size={15} aria-hidden="true" />
@@ -809,8 +809,8 @@ export const CalorieMapModal = memo(function CalorieMapModal({
               <div
                 className={`rounded-2xl border transition-all shadow-sm overflow-hidden ${
                   isAvgSelected
-                    ? 'border-primary/60 bg-primary/10 ring-1 ring-primary/40'
-                    : 'border-border bg-surface md:hover:border-accent-blue/40'
+                    ? 'border-accent-blue/60 bg-surface-highlight/70'
+                    : 'border-border/80 bg-surface-highlight/45 md:hover:border-accent-blue/45'
                 }`}
               >
                 <button
@@ -826,7 +826,7 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                         Average Steps
                       </span>
                       {isAvgSelected && (
-                        <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-primary">
+                        <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-accent-blue">
                           <Check size={13} aria-hidden="true" />
                           Active
                         </span>
@@ -870,7 +870,7 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                         className={`flex-1 min-h-10 rounded-lg border px-2.5 py-2 text-xs font-semibold tabular-nums transition-colors pressable-inline focus-ring ${
                           chipSelected
                             ? 'bg-primary text-primary-foreground border-primary'
-                            : 'bg-surface-highlight/60 text-muted border-border/80 md:hover:text-foreground'
+                            : 'bg-surface/70 text-muted border-border/80 md:hover:text-foreground'
                         }`}
                       >
                         {opt.windowKey}
@@ -890,7 +890,7 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                     )
                   }
                   aria-label="View calorie breakdown for Average Steps"
-                  className="w-full min-h-10 px-4 py-2.5 border-t border-border/60 flex items-center justify-between gap-2 text-xs font-semibold text-muted transition-colors md:hover:text-foreground md:hover:bg-surface-highlight/50 pressable-inline focus-ring"
+                  className="w-full min-h-10 px-4 py-2.5 border-t border-border/80 flex items-center justify-between gap-2 text-xs font-semibold text-muted transition-colors md:hover:text-foreground md:hover:bg-surface-highlight/70 pressable-inline focus-ring"
                 >
                   <span>Breakdown</span>
                   <ChevronRight size={15} aria-hidden="true" />
@@ -904,16 +904,16 @@ export const CalorieMapModal = memo(function CalorieMapModal({
         <section aria-label="Step Ranges" className="space-y-3">
           {rangeCount > 0 && (
             <div className="flex items-center gap-2">
-              <div className="h-px flex-1 bg-surface-highlight" />
+              <div className="h-px flex-1 bg-border/80" />
               <span className="text-muted text-xs font-semibold uppercase tracking-wider">
                 Step Ranges
               </span>
-              <div className="h-px flex-1 bg-surface-highlight" />
+              <div className="h-px flex-1 bg-border/80" />
             </div>
           )}
 
           {rangeCount === 0 ? (
-            <div className="rounded-xl border border-dashed border-border bg-surface px-5 py-7 text-center">
+            <div className="rounded-xl border border-dashed border-border bg-surface-highlight/25 px-5 py-7 text-center">
               <StepsIcon
                 size={26}
                 className="text-muted mx-auto mb-2"
@@ -985,12 +985,12 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                         isLongPressing ? 'scale-[0.98]' : ''
                       } ${
                         isTarget
-                          ? 'border-primary/70 bg-primary/12 ring-1 ring-primary/40'
+                          ? 'border-accent-blue/60 bg-surface-highlight/70'
                           : isLongPressing || isPinned
-                            ? 'border-accent-blue bg-surface'
+                            ? 'border-accent-blue/50 bg-surface-highlight/55'
                             : isBreakdownSelected
-                              ? 'border-accent-blue/60 bg-surface ring-1 ring-accent-blue/40'
-                              : 'border-border bg-surface md:hover:border-accent-blue/50'
+                              ? 'border-accent-blue/55 bg-surface-highlight/50'
+                              : 'border-border/80 bg-surface-highlight/45 md:hover:border-accent-blue/45'
                       }`}
                     >
                       <button
@@ -1014,7 +1014,7 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                                 {steps}
                               </p>
                               {isTarget && (
-                                <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-primary">
+                                <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-accent-blue">
                                   <Check size={12} aria-hidden="true" />
                                   Active
                                 </span>
@@ -1062,7 +1062,7 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                           )
                         }
                         aria-label={`View calorie breakdown for ${steps} steps`}
-                        className="w-full min-h-10 px-4 py-2.5 border-t border-border/60 flex items-center justify-between gap-2 text-xs font-semibold text-muted transition-colors md:hover:text-foreground md:hover:bg-surface-highlight/50 pressable-inline focus-ring"
+                        className="w-full min-h-10 px-4 py-2.5 border-t border-border/80 flex items-center justify-between gap-2 text-xs font-semibold text-muted transition-colors md:hover:text-foreground md:hover:bg-surface-highlight/70 pressable-inline focus-ring"
                       >
                         <span>Breakdown</span>
                         <ChevronRight size={15} aria-hidden="true" />
@@ -1078,7 +1078,7 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                   onClick={onManageStepRanges}
                   aria-label="Add step range or load a preset"
                   title="Add step range or load a preset"
-                  className="w-full min-h-11 rounded-2xl border border-dashed border-border bg-surface px-4 py-3 text-muted flex items-center justify-center transition-colors focus-ring pressable-inline md:hover:text-foreground md:hover:border-accent-blue/40"
+                  className="w-full min-h-11 rounded-2xl border border-dashed border-border bg-surface-highlight/25 px-4 py-3 text-muted flex items-center justify-center transition-colors focus-ring pressable-inline md:hover:text-foreground md:hover:border-accent-blue/40"
                 >
                   <Plus size={18} aria-hidden="true" />
                 </button>
