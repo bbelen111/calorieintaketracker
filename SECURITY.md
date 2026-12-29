@@ -157,9 +157,9 @@ repository.
 | Android | `INTERNET` | API calls (online catalog, barcode lookup, AI chat, optional push registration) |
 | Android | `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM` (merged by the plugin; user-granted) | Local reminders and optional remote announcements; inexact until the user allows Alarms & reminders |
 | Android | `health.READ_STEPS`, `health.WRITE_STEPS`, `health.READ_DISTANCE`, `health.READ_FLOORS_CLIMBED`, `health.READ_HEART_RATE`, `health.READ_RESTING_HEART_RATE`, `health.READ_VO2_MAX`, `health.READ_EXERCISE`, `health.READ_HEALTH_DATA_IN_BACKGROUND` | Read steps, distance, floors, heart rate, resting HR, VO2 max and workouts from Health Connect; write steps only for the debug test helper |
-| Android | `BLUETOOTH_SCAN` (`neverForLocation`), `BLUETOOTH_CONNECT`, `CAMERA` | BLE heart-rate sensors, barcode scan, AI chat meal photos and camera pulse reading |
+| Android | `BLUETOOTH_SCAN` (`neverForLocation`), `BLUETOOTH_CONNECT`, `CAMERA` | BLE heart-rate sensors, barcode scan and AI chat meal photos |
 | iOS | `NSHealthShareUsageDescription` | Read steps, walking distance, floors climbed, heart rate, resting heart rate, VO2 max and workouts from Apple Health |
-| iOS | `NSCameraUsageDescription`, `NSBluetoothAlwaysUsageDescription` | Barcode scan, AI chat meal photos, camera pulse reading, and BLE heart-rate sensors |
+| iOS | `NSCameraUsageDescription`, `NSBluetoothAlwaysUsageDescription` | Barcode scan, AI chat meal photos, and BLE heart-rate sensors |
 | iOS | `UNUserNotificationCenter` (runtime prompt) | Local reminders and optional remote announcements (APNs on signed builds) |
 
 Health sync is **read-only on iOS by design**: `NSHealthUpdateUsageDescription` is deliberately

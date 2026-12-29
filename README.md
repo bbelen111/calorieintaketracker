@@ -533,8 +533,8 @@ Notes that are easy to lose an afternoon to:
 - **Device/App Store builds** additionally need the HealthKit capability enabled for the
   App ID in the Apple Developer portal. Xcode's automatic signing does this once a team
   is selected.
-- `Info.plist` carries `NSCameraUsageDescription` (barcode scanning, AI chat meal photos and
-  the experimental camera pulse reading), `NSHealthShareUsageDescription` (read-only steps,
+- `Info.plist` carries `NSCameraUsageDescription` (barcode scanning and AI chat meal photos),
+  `NSHealthShareUsageDescription` (read-only steps,
   walking distance, floors climbed, heart rate, resting heart rate, VO2 max and workouts), and
   `NSBluetoothAlwaysUsageDescription` (live HR sensors). The app never writes health data on
   iOS, so `NSHealthUpdateUsageDescription` is deliberately absent.
