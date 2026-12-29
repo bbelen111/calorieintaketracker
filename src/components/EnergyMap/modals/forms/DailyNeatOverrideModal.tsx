@@ -235,14 +235,14 @@ export const DailyNeatOverrideModal = ({
         <button
           onClick={onClose}
           type="button"
-          className="flex-1 bg-surface-highlight text-foreground px-4 py-3 rounded-lg transition-all active:scale-95 font-medium focus-ring press-feedback md:hover:bg-surface"
+          className="flex-1 bg-surface-highlight text-foreground px-4 py-3 rounded-xl transition-all active:scale-95 font-medium focus-ring press-feedback md:hover:bg-surface"
         >
           Cancel
         </button>
         <button
           onClick={handleApply}
           type="button"
-          className="flex-1 bg-primary active:brightness-110 text-primary-foreground px-4 py-3 rounded-lg flex items-center justify-center gap-2 transition-all active:scale-95 font-medium focus-ring press-feedback"
+          className="flex-1 bg-primary active:brightness-110 text-primary-foreground px-4 py-3 rounded-xl flex items-center justify-center gap-2 transition-all active:scale-95 font-medium focus-ring press-feedback"
         >
           {selectedOption != null ? 'Apply to today' : 'Use default'}
         </button>

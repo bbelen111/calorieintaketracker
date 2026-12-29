@@ -228,7 +228,7 @@ export const DaySheet = ({
         <button
           type="button"
           onClick={onClose}
-          className="w-full px-4 py-3 bg-surface-highlight text-foreground rounded-lg font-semibold transition-colors focus-ring press-feedback md:hover:bg-surface"
+          className="w-full px-4 py-3 bg-surface-highlight text-foreground rounded-xl font-semibold transition-colors focus-ring press-feedback md:hover:bg-surface"
         >
           Close
         </button>

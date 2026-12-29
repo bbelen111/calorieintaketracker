@@ -1223,7 +1223,7 @@ export const CalorieBreakdownModal = ({
           <button
             type="button"
             onClick={onOpenCalorieMap}
-            className={`w-full mt-5 flex items-center justify-center gap-2 rounded-lg border border-border bg-surface-highlight/60 px-4 py-2.5 text-sm font-semibold text-foreground focus-ring press-feedback ${
+            className={`w-full mt-5 flex items-center justify-center gap-2 rounded-xl border border-border bg-surface-highlight/60 px-4 py-2.5 text-sm font-semibold text-foreground focus-ring press-feedback ${
               reduceMotion
                 ? ''
                 : 'transition-[background-color,border-color,transform] duration-150 md:hover:border-accent-blue/50 md:hover:bg-surface-highlight active:scale-[0.98]'
@@ -1250,7 +1250,7 @@ export const CalorieBreakdownModal = ({
             !dateKey && typeof onOpenCalorieMap === 'function'
               ? 'mt-2.5'
               : 'mt-5'
-          } bg-surface-highlight md:hover:bg-surface-highlight/80 text-foreground py-3 rounded-lg transition-all`}
+          } bg-surface-highlight md:hover:bg-surface-highlight/80 text-foreground py-3 rounded-xl transition-all`}
         >
           Close
         </button>

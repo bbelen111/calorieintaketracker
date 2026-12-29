@@ -98,7 +98,7 @@ export const TrainingTypeEditorModal = ({
         <button
           onClick={onCancel}
           type="button"
-          className="flex-1 bg-surface-highlight active:bg-surface-highlight/80 text-foreground px-6 py-3 rounded-lg transition-all active:scale-95 font-medium focus-ring press-feedback"
+          className="flex-1 bg-surface-highlight active:bg-surface-highlight/80 text-foreground px-6 py-3 rounded-xl transition-all active:scale-95 font-medium focus-ring press-feedback"
         >
           Cancel
         </button>
@@ -106,7 +106,7 @@ export const TrainingTypeEditorModal = ({
           onClick={onSave}
           type="button"
           disabled={!canSave}
-          className={`flex-1 text-primary-foreground px-6 py-3 rounded-lg flex items-center justify-center gap-2 transition-all active:scale-95 font-medium focus-ring press-feedback ${
+          className={`flex-1 text-primary-foreground px-6 py-3 rounded-xl flex items-center justify-center gap-2 transition-all active:scale-95 font-medium focus-ring press-feedback ${
             canSave
               ? 'bg-primary active:brightness-110'
               : 'bg-primary/60 cursor-not-allowed opacity-70'

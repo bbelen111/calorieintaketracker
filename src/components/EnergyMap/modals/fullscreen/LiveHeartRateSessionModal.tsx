@@ -316,14 +316,14 @@ export const LiveHeartRateSessionModal = ({
                     <button
                       type="button"
                       onClick={handleFinish}
-                      className="flex items-center justify-center gap-2 rounded-lg bg-primary px-6 py-4 text-lg font-semibold text-primary-foreground focus-ring press-feedback"
+                      className="flex items-center justify-center gap-2 rounded-xl bg-primary px-6 py-4 text-lg font-semibold text-primary-foreground focus-ring press-feedback"
                     >
                       <Square size={20} /> Finish &amp; review
                     </button>
                     <button
                       type="button"
                       onClick={handleDiscard}
-                      className="flex items-center justify-center gap-2 rounded-lg bg-accent-red/15 px-6 py-3 font-medium text-accent-red focus-ring press-feedback"
+                      className="flex items-center justify-center gap-2 rounded-xl bg-accent-red/15 px-6 py-3 font-medium text-accent-red focus-ring press-feedback"
                     >
                       <Trash2 size={18} /> Discard recording
                     </button>
@@ -337,7 +337,7 @@ export const LiveHeartRateSessionModal = ({
                       type="button"
                       onClick={handleStart}
                       disabled={!isConnected}
-                      className="flex items-center justify-center gap-2 rounded-lg bg-primary px-6 py-4 text-lg font-semibold text-primary-foreground focus-ring press-feedback disabled:opacity-60"
+                      className="flex items-center justify-center gap-2 rounded-xl bg-primary px-6 py-4 text-lg font-semibold text-primary-foreground focus-ring press-feedback disabled:opacity-60"
                     >
                       {isConnected ? (
                         <Play size={20} />
@@ -350,7 +350,7 @@ export const LiveHeartRateSessionModal = ({
                       <button
                         type="button"
                         onClick={() => connectSensor(pairedSensor)}
-                        className="rounded-lg bg-surface-highlight px-6 py-3 font-medium text-foreground focus-ring pressable-inline"
+                        className="rounded-xl bg-surface-highlight px-6 py-3 font-medium text-foreground focus-ring pressable-inline"
                       >
                         Reconnect
                       </button>

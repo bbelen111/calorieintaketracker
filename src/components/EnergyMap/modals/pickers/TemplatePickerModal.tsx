@@ -117,7 +117,7 @@ export const TemplatePickerModal = ({
           <button
             onClick={onClose}
             type="button"
-            className="flex-1 bg-surface-highlight text-foreground px-4 py-3 rounded-lg transition-all active:scale-95 font-medium focus-ring press-feedback md:hover:bg-surface"
+            className="flex-1 bg-surface-highlight text-foreground px-4 py-3 rounded-xl transition-all active:scale-95 font-medium focus-ring press-feedback md:hover:bg-surface"
           >
             Close
           </button>

@@ -347,7 +347,7 @@ export const TrainingFavouritesModal = ({
           <button
             onClick={onClose}
             type="button"
-            className="flex-1 bg-surface-highlight text-foreground px-4 py-3 rounded-lg transition-all active:scale-95 font-medium"
+            className="flex-1 bg-surface-highlight text-foreground px-4 py-3 rounded-xl transition-all active:scale-95 font-medium"
           >
             Close
           </button>

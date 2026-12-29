@@ -381,7 +381,7 @@ export const HealthWorkoutImportModal = ({
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 bg-surface-highlight text-foreground px-6 py-3 rounded-lg font-medium focus-ring press-feedback"
+            className="flex-1 bg-surface-highlight text-foreground px-6 py-3 rounded-xl font-medium focus-ring press-feedback"
           >
             Close
           </button>
@@ -389,7 +389,7 @@ export const HealthWorkoutImportModal = ({
             type="button"
             onClick={() => connectHeartRateSync()}
             disabled={isConnecting}
-            className="flex-1 bg-primary text-primary-foreground px-6 py-3 rounded-lg font-medium focus-ring press-feedback disabled:opacity-60"
+            className="flex-1 bg-primary text-primary-foreground px-6 py-3 rounded-xl font-medium focus-ring press-feedback disabled:opacity-60"
           >
             {isConnecting ? 'Connecting…' : 'Connect'}
           </button>
@@ -399,14 +399,14 @@ export const HealthWorkoutImportModal = ({
           <button
             type="button"
             onClick={() => setImported(null)}
-            className="flex-1 bg-surface-highlight text-foreground px-6 py-3 rounded-lg font-medium focus-ring press-feedback"
+            className="flex-1 bg-surface-highlight text-foreground px-6 py-3 rounded-xl font-medium focus-ring press-feedback"
           >
             Back
           </button>
           <button
             type="button"
             onClick={() => onConfirm(imported)}
-            className="flex-1 bg-primary text-primary-foreground px-6 py-3 rounded-lg font-medium focus-ring press-feedback"
+            className="flex-1 bg-primary text-primary-foreground px-6 py-3 rounded-xl font-medium focus-ring press-feedback"
           >
             Use workout
           </button>
@@ -415,7 +415,7 @@ export const HealthWorkoutImportModal = ({
         <button
           type="button"
           onClick={onClose}
-          className="mt-5 w-full bg-surface-highlight text-foreground px-6 py-3 rounded-lg font-medium focus-ring press-feedback"
+          className="mt-5 w-full bg-surface-highlight text-foreground px-6 py-3 rounded-xl font-medium focus-ring press-feedback"
         >
           Close
         </button>

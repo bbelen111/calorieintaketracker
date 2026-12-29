@@ -652,14 +652,14 @@ export const PhaseCreationModal = ({
         <button
           type="button"
           onClick={onCancel}
-          className="flex-1 px-4 py-3 bg-surface-highlight md:hover:bg-surface text-foreground rounded-lg font-semibold transition-all focus-ring press-feedback"
+          className="flex-1 px-4 py-3 bg-surface-highlight md:hover:bg-surface text-foreground rounded-xl font-semibold transition-all focus-ring press-feedback"
         >
           Cancel
         </button>
         <button
           type="button"
           onClick={onSave}
-          className="flex-1 px-4 py-3 bg-primary md:hover:brightness-110 text-primary-foreground rounded-lg font-semibold transition-all focus-ring press-feedback"
+          className="flex-1 px-4 py-3 bg-primary md:hover:brightness-110 text-primary-foreground rounded-xl font-semibold transition-all focus-ring press-feedback"
         >
           Create Phase
         </button>

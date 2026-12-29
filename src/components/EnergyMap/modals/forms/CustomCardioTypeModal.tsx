@@ -252,7 +252,7 @@ export const CustomCardioTypeModal = ({
           <button
             onClick={onCancel}
             type="button"
-            className="flex-1 bg-surface-highlight text-foreground px-6 py-3 rounded-lg transition-all active:scale-95 font-medium focus-ring press-feedback"
+            className="flex-1 bg-surface-highlight text-foreground px-6 py-3 rounded-xl transition-all active:scale-95 font-medium focus-ring press-feedback"
           >
             Cancel
           </button>
@@ -260,7 +260,7 @@ export const CustomCardioTypeModal = ({
             onClick={onSave}
             type="button"
             disabled={!canSave}
-            className={`flex-1 bg-accent-blue active:brightness-110 text-primary-foreground px-6 py-3 rounded-lg flex items-center justify-center gap-2 transition-all active:scale-95 font-medium focus-ring press-feedback ${
+            className={`flex-1 bg-accent-blue active:brightness-110 text-primary-foreground px-6 py-3 rounded-xl flex items-center justify-center gap-2 transition-all active:scale-95 font-medium focus-ring press-feedback ${
               canSave
                 ? 'bg-surface-highlight/80'
                 : 'opacity-60 cursor-not-allowed'

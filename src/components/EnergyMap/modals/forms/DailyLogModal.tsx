@@ -461,7 +461,7 @@ export const DailyLogModal = ({
           <button
             type="button"
             onClick={onDelete}
-            className="px-4 py-3 bg-accent-red/15 text-accent-red border border-accent-red/60 rounded-lg font-semibold transition-all press-feedback focus-ring md:hover:bg-accent-red/20"
+            className="px-4 py-3 bg-accent-red/15 text-accent-red border border-accent-red/60 rounded-xl font-semibold transition-all press-feedback focus-ring md:hover:bg-accent-red/20"
           >
             <Trash2 size={18} />
           </button>
@@ -469,14 +469,14 @@ export const DailyLogModal = ({
         <button
           type="button"
           onClick={onCancel}
-          className="flex-1 px-4 py-3 bg-surface-highlight text-foreground rounded-lg font-semibold transition-all press-feedback focus-ring md:hover:bg-surface"
+          className="flex-1 px-4 py-3 bg-surface-highlight text-foreground rounded-xl font-semibold transition-all press-feedback focus-ring md:hover:bg-surface"
         >
           Cancel
         </button>
         <button
           type="button"
           onClick={onSave}
-          className="flex-1 px-4 py-3 bg-primary text-primary-foreground rounded-lg font-semibold transition-all press-feedback focus-ring md:hover:brightness-110"
+          className="flex-1 px-4 py-3 bg-primary text-primary-foreground rounded-xl font-semibold transition-all press-feedback focus-ring md:hover:brightness-110"
         >
           {mode === 'edit' ? 'Save Changes' : 'Add Log'}
         </button>

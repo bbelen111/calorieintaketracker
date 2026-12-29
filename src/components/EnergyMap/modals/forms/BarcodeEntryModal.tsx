@@ -63,7 +63,7 @@ export const BarcodeEntryModal = ({
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 px-3 py-2 rounded-lg border border-border bg-surface-highlight text-foreground md:hover:bg-surface press-feedback focus-ring"
+            className="flex-1 px-3 py-2 rounded-xl border border-border bg-surface-highlight text-foreground md:hover:bg-surface press-feedback focus-ring"
           >
             Cancel
           </button>
@@ -71,7 +71,7 @@ export const BarcodeEntryModal = ({
             type="button"
             onClick={onSubmit}
             disabled={isSubmitting}
-            className="flex-1 px-3 py-2 rounded-lg bg-accent-blue text-primary-foreground md:hover:brightness-110 press-feedback focus-ring disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex-1 px-3 py-2 rounded-xl bg-accent-blue text-primary-foreground md:hover:brightness-110 press-feedback focus-ring disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isSubmitting ? 'Looking up…' : 'Find Food'}
           </button>

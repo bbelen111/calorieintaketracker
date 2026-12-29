@@ -161,7 +161,7 @@ export const HeartRateSensorPairingModal = ({
       <button
         type="button"
         onClick={onClose}
-        className="mt-5 w-full bg-surface-highlight text-foreground px-6 py-3 rounded-lg font-medium focus-ring press-feedback"
+        className="mt-5 w-full bg-surface-highlight text-foreground px-6 py-3 rounded-xl font-medium focus-ring press-feedback"
       >
         Done
       </button>

@@ -156,7 +156,7 @@ export const DailyActivityEditorModal = ({
       <button
         type="button"
         onClick={onClose}
-        className="w-full mt-5 bg-surface-highlight md:hover:bg-surface text-foreground py-3 rounded-lg transition-all press-feedback focus-ring"
+        className="w-full mt-5 bg-surface-highlight md:hover:bg-surface text-foreground py-3 rounded-xl transition-all press-feedback focus-ring"
       >
         Done
       </button>

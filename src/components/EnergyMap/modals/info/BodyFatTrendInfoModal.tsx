@@ -357,7 +357,7 @@ export const BodyFatTrendInfoModal = ({
         <button
           onClick={onClose}
           type="button"
-          className="w-full bg-primary text-primary-foreground px-6 py-3 rounded-lg md:hover:brightness-110 transition-all press-feedback focus-ring"
+          className="w-full bg-primary text-primary-foreground px-6 py-3 rounded-xl md:hover:brightness-110 transition-all press-feedback focus-ring"
         >
           Got it!
         </button>

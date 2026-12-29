@@ -61,14 +61,14 @@ export const ConfirmActionModal = ({
           <button
             type="button"
             onClick={onCancel}
-            className="flex-1 bg-surface-highlight active:bg-surface-highlight/80 text-foreground px-4 py-3 rounded-lg transition-all active:scale-95 press-feedback focus-ring md:hover:bg-surface-highlight"
+            className="flex-1 bg-surface-highlight active:bg-surface-highlight/80 text-foreground px-4 py-3 rounded-xl transition-all active:scale-95 press-feedback focus-ring md:hover:bg-surface-highlight"
           >
             {cancelLabel}
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            className={`flex-1 px-4 py-3 rounded-lg transition-all active:scale-95 ${confirmClasses}`}
+            className={`flex-1 px-4 py-3 rounded-xl transition-all active:scale-95 ${confirmClasses}`}
           >
             {confirmLabel}
           </button>

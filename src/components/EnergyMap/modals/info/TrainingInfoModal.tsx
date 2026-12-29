@@ -153,7 +153,7 @@ export const TrainingInfoModal = ({
         <button
           onClick={onClose}
           type="button"
-          className="w-full bg-primary text-primary-foreground px-6 py-3 rounded-lg transition-all press-feedback focus-ring font-medium md:hover:brightness-110"
+          className="w-full bg-primary text-primary-foreground px-6 py-3 rounded-xl transition-all press-feedback focus-ring font-medium md:hover:brightness-110"
         >
           Got it
         </button>

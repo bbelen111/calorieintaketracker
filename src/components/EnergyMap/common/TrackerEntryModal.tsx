@@ -232,7 +232,7 @@ export const TrackerEntryModal = <PickerProps extends object>({
             type="button"
             onClick={() => openConfirm()}
             aria-label="Delete entry"
-            className="inline-flex items-center bg-accent-red/15 justify-center gap-2 px-4 py-2 rounded-lg border border-accent-red/60 text-accent-red md:hover:bg-accent-red/20 transition-all focus-ring pressable"
+            className="inline-flex items-center bg-accent-red/15 justify-center gap-2 px-4 py-2 rounded-xl border border-accent-red/60 text-accent-red md:hover:bg-accent-red/20 transition-all focus-ring pressable"
           >
             <Trash2 size={18} />
           </button>
@@ -240,7 +240,7 @@ export const TrackerEntryModal = <PickerProps extends object>({
         <button
           type="button"
           onClick={onCancel}
-          className={`flex-1 bg-surface-highlight active:bg-surface-highlight/80 text-foreground ${showDelete ? 'px-3' : 'px-6'} py-3 rounded-lg transition-all active:scale-95 font-medium focus-ring press-feedback`}
+          className={`flex-1 bg-surface-highlight active:bg-surface-highlight/80 text-foreground ${showDelete ? 'px-3' : 'px-6'} py-3 rounded-xl transition-all active:scale-95 font-medium focus-ring press-feedback`}
         >
           Cancel
         </button>
@@ -248,7 +248,7 @@ export const TrackerEntryModal = <PickerProps extends object>({
           type="button"
           disabled={saveDisabled}
           onClick={handleSaveClick}
-          className={`flex-1 bg-primary active:brightness-110 text-primary-foreground ${showDelete ? 'px-3' : 'px-6'} py-3 rounded-lg flex items-center justify-center gap-2 transition-all active:scale-95 font-medium focus-ring press-feedback disabled:opacity-60`}
+          className={`flex-1 bg-primary active:brightness-110 text-primary-foreground ${showDelete ? 'px-3' : 'px-6'} py-3 rounded-xl flex items-center justify-center gap-2 transition-all active:scale-95 font-medium focus-ring press-feedback disabled:opacity-60`}
         >
           <Save size={20} />
           Save

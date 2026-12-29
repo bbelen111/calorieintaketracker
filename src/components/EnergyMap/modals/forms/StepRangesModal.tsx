@@ -1148,7 +1148,7 @@ export const StepRangesModal = ({
         <button
           type="button"
           onClick={onClose}
-          className="w-full bg-surface-highlight md:hover:bg-surface-highlight/80 text-foreground px-6 py-3 rounded-lg font-medium transition-all focus-ring press-feedback"
+          className="w-full bg-surface-highlight md:hover:bg-surface-highlight/80 text-foreground px-6 py-3 rounded-xl font-medium transition-all focus-ring press-feedback"
         >
           Done
         </button>

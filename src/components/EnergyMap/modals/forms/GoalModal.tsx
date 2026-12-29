@@ -372,7 +372,7 @@ export const GoalModal = ({
         <button
           onClick={onCancel}
           type="button"
-          className={`flex-1 bg-surface-highlight active:bg-surface-highlight/80 text-foreground px-4 md:px-6 py-3 md:py-2 rounded-lg font-medium focus-ring ${
+          className={`flex-1 bg-surface-highlight active:bg-surface-highlight/80 text-foreground px-4 md:px-6 py-3 md:py-2 rounded-xl font-medium focus-ring ${
             isMotionOff
               ? ''
               : 'transition-[background-color,transform] duration-150 active:scale-95 press-feedback'
@@ -386,7 +386,7 @@ export const GoalModal = ({
             onClick={onSave}
             type="button"
             disabled={!isChanged}
-            className={`flex-1 px-4 md:px-6 py-3 md:py-2 rounded-lg flex items-center justify-center gap-2 font-medium focus-ring ${
+            className={`flex-1 px-4 md:px-6 py-3 md:py-2 rounded-xl flex items-center justify-center gap-2 font-medium focus-ring ${
               isMotionOff
                 ? ''
                 : 'transition-[background-color,color,opacity,transform] duration-200'
@@ -416,7 +416,7 @@ export const GoalModal = ({
           <button
             onClick={onSave}
             type="button"
-            className={`flex-1 bg-primary active:brightness-90 text-primary-foreground px-4 md:px-6 py-3 md:py-2 rounded-lg flex items-center justify-center gap-2 font-medium focus-ring ${
+            className={`flex-1 bg-primary active:brightness-90 text-primary-foreground px-4 md:px-6 py-3 md:py-2 rounded-xl flex items-center justify-center gap-2 font-medium focus-ring ${
               isMotionOff
                 ? ''
                 : 'transition-[background-color,filter,transform] duration-150 active:scale-95 press-feedback'

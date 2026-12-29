@@ -1414,14 +1414,14 @@ export const MacroPickerModal = ({
           <button
             onClick={onCancel}
             type="button"
-            className="flex-1 bg-surface-highlight text-foreground px-4 py-3 rounded-lg transition-all active:scale-95 font-medium focus-ring press-feedback md:hover:bg-surface text-sm"
+            className="flex-1 bg-surface-highlight text-foreground px-4 py-3 rounded-xl transition-all active:scale-95 font-medium focus-ring press-feedback md:hover:bg-surface text-sm"
           >
             Cancel
           </button>
           <button
             onClick={handleSave}
             type="button"
-            className="flex-1 bg-primary active:brightness-110 text-primary-foreground px-4 py-3 rounded-lg flex items-center justify-center gap-2 transition-all active:scale-95 font-medium focus-ring press-feedback text-sm"
+            className="flex-1 bg-primary active:brightness-110 text-primary-foreground px-4 py-3 rounded-xl flex items-center justify-center gap-2 transition-all active:scale-95 font-medium focus-ring press-feedback text-sm"
           >
             <Save size={16} />
             Save

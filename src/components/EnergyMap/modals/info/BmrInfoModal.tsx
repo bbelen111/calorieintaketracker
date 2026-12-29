@@ -194,7 +194,7 @@ export const BmrInfoModal = ({
         <button
           onClick={onClose}
           type="button"
-          className="w-full bg-primary active:brightness-110 text-primary-foreground px-6 py-3 rounded-lg transition-all active:scale-95 font-medium"
+          className="w-full bg-primary active:brightness-110 text-primary-foreground px-6 py-3 rounded-xl transition-all active:scale-95 font-medium"
         >
           Got it!
         </button>

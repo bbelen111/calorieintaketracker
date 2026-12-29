@@ -318,7 +318,7 @@ export const DatePickerModal = ({
         <button
           type="button"
           onClick={onClose}
-          className="flex-1 bg-surface-highlight text-foreground py-2.5 rounded-lg font-medium md:hover:bg-surface transition-colors focus-ring press-feedback"
+          className="flex-1 bg-surface-highlight text-foreground py-2.5 rounded-xl font-medium md:hover:bg-surface transition-colors focus-ring press-feedback"
         >
           Cancel
         </button>

@@ -372,7 +372,7 @@ export const TrainingTypeListModal = ({
             <button
               onClick={onClose}
               type="button"
-              className="flex-1 bg-surface-highlight text-foreground px-4 py-3 rounded-lg font-medium focus-ring press-feedback"
+              className="flex-1 bg-surface-highlight text-foreground px-4 py-3 rounded-xl font-medium focus-ring press-feedback"
             >
               Cancel
             </button>
@@ -382,7 +382,7 @@ export const TrainingTypeListModal = ({
               }}
               type="button"
               disabled={!chosenLabel}
-              className="flex-1 inline-flex items-center justify-center gap-2 bg-primary text-primary-foreground px-4 py-3 rounded-lg font-medium focus-ring press-feedback disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex-1 inline-flex items-center justify-center gap-2 bg-primary text-primary-foreground px-4 py-3 rounded-xl font-medium focus-ring press-feedback disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Save size={20} aria-hidden="true" />
               Save

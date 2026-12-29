@@ -1704,7 +1704,7 @@ export const CalendarModal = ({
           onClick={onClose}
           whileHover={reducedMotion ? undefined : { scale: 1.02 }}
           whileTap={reducedMotion ? undefined : { scale: 0.98 }}
-          className="w-full mt-5 px-4 py-3 bg-surface-highlight md:hover:bg-surface text-foreground rounded-lg font-semibold transition-colors focus-ring"
+          className="w-full mt-5 px-4 py-3 bg-surface-highlight md:hover:bg-surface text-foreground rounded-xl font-semibold transition-colors focus-ring"
         >
           Close
         </motion.button>
