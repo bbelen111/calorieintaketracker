@@ -1,8 +1,8 @@
-import { memo, useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUp,
-  BarChart3,
   Check,
+  ChevronRight,
   Pin,
   Plus,
   RotateCcw,
@@ -21,6 +21,7 @@ import {
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 import { useUnits } from '../../../../hooks/useUnits.ts';
 import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
+import { useOneTimeHint } from '../../../../hooks/useOneTimeHint.ts';
 import {
   DEFAULT_STEP_RANGES,
   formatCompactStepCount,
@@ -30,6 +31,7 @@ import { sortWithPinnedFirst } from '../../../../utils/calculations/calorieTarge
 import { normalizeOnTargetTolerance } from '../../../../constants/goals/onTarget.ts';
 import { formatIntakeRange } from '../../../../utils/calculations/dayLedgerPresentation.ts';
 import { ModalShell } from '../../common/ModalShell.tsx';
+import { PinHintToast } from '../../common/PinHintToast.tsx';
 import {
   FullscreenBackButton,
   FullscreenHeaderActionButton,
@@ -40,6 +42,7 @@ import {
   clampCustomTdeeModifierPercent,
   formatCustomTdeeModifierPercent,
 } from '../../../../utils/calculations/customTdeeModifier.ts';
+import type { PointerEvent } from 'react';
 import type {
   BreakdownRequest,
   CalorieTargetOption,
@@ -97,6 +100,8 @@ const GOAL_TEXT_CLASSES: Record<string, string> = {
   aggressive_cut: 'text-accent-orange',
 };
 
+const LONG_PRESS_DURATION = 650;
+
 const GOAL_TILE_CLASSES: Record<string, string> = {
   aggressive_bulk: 'bg-accent-purple/15',
   bulking: 'bg-accent-green/15',
@@ -110,7 +115,7 @@ const GOAL_TILE_CLASSES: Record<string, string> = {
  *
  * Vertical order:
  *   1. Step-Based Targets (Live Steps, Daily Step Goal, grouped Average Steps)
- *   2. Step Ranges (adaptive layout, pinned first)
+ *   2. Step Ranges (adaptive layout, hold to pin to top)
  *   3. Step Estimator (swipe-safe companion card, intentionally no divider)
  */
 export const CalorieMapModal = memo(function CalorieMapModal({
@@ -154,10 +159,12 @@ export const CalorieMapModal = memo(function CalorieMapModal({
       isGoalLockedByActivePhase: state.isGoalLockedByActivePhase,
       activePhaseId: state.activePhaseId,
       pinnedCalorieTargets: state.pinnedCalorieTargets ?? [],
+      hasSeenPinHint: state.userData?.hasSeenTypePinHint === true,
       calculateTargetForGoal: state.calculateTargetForGoal,
       addStepRange: state.addStepRange,
       setStepRanges: state.setStepRanges,
       togglePinnedCalorieTarget: state.togglePinnedCalorieTarget,
+      markTypePinHintSeen: state.markTypePinHintSeen,
     }),
     shallow
   );
@@ -416,12 +423,64 @@ export const CalorieMapModal = memo(function CalorieMapModal({
     };
   };
 
-  const goalPinned = resolvedPinnedIds.includes('step_goal');
-  const avgPinned = displayedAvgOption
-    ? resolvedPinnedIds.includes(
-        displayedAvgOption.id ?? displayedAvgOption.key ?? ''
-      )
-    : false;
+  const [longPressingId, setLongPressingId] = useState<string | null>(null);
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const skipNextClickRef = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      if (longPressTimerRef.current) {
+        clearTimeout(longPressTimerRef.current);
+      }
+    };
+  }, []);
+
+  const pinHint = useOneTimeHint({
+    canShow: isOpen && !isClosing && rangeCount > 1,
+    hasSeen: store.hasSeenPinHint,
+    onSeen: store.markTypePinHintSeen,
+  });
+
+  const handleRangePressStart = (pinId: string, event: PointerEvent) => {
+    if (event?.pointerType === 'mouse' && event.button !== 0) {
+      return;
+    }
+
+    setLongPressingId(pinId);
+    skipNextClickRef.current = false;
+
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+    }
+
+    longPressTimerRef.current = setTimeout(() => {
+      handleTogglePin(pinId);
+      skipNextClickRef.current = true;
+      pinHint.dismiss();
+      setLongPressingId(null);
+      longPressTimerRef.current = null;
+    }, LONG_PRESS_DURATION);
+  };
+
+  const handleRangePressEnd = (shouldResetSkip = false) => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    setLongPressingId(null);
+
+    if (shouldResetSkip) {
+      skipNextClickRef.current = false;
+    }
+  };
+
+  const handleSelectRange = (option: CalorieTargetOption) => {
+    if (skipNextClickRef.current) {
+      skipNextClickRef.current = false;
+      return;
+    }
+    onSelectCalorieTarget?.(option);
+  };
 
   return (
     <ModalShell
@@ -430,7 +489,7 @@ export const CalorieMapModal = memo(function CalorieMapModal({
       onClose={onClose}
       fullHeight
       overlayClassName="fixed inset-0 bg-surface/70 p-0! flex-none! items-stretch! justify-stretch!"
-      contentClassName="fixed inset-0 w-screen h-screen p-0 bg-background rounded-none border-none max-h-none! flex flex-col pt-[env(safe-area-inset-top)] keyboard-bottom-inset pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] modal-content-fullscreen"
+      contentClassName="fixed inset-0 w-screen h-screen p-0 bg-background! rounded-none border-none max-h-none! flex flex-col pt-[env(safe-area-inset-top)] keyboard-bottom-inset pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] modal-content-fullscreen"
     >
       {/* Sticky fullscreen header bar — single Edit Ranges action */}
       <div className="flex items-center justify-between gap-3 px-4 py-3 fullscreen-header bg-background border-b border-border shrink-0">
@@ -445,6 +504,7 @@ export const CalorieMapModal = memo(function CalorieMapModal({
           <FullscreenHeaderActionButton
             icon={SlidersHorizontal}
             label="Edit Ranges"
+            showLabelOnMobile
             position="only"
             onClick={() => onManageStepRanges?.()}
             ariaLabel="Edit Ranges"
@@ -453,8 +513,8 @@ export const CalorieMapModal = memo(function CalorieMapModal({
         </FullscreenHeaderActionPill>
       </div>
 
-      {/* Scrollable body */}
-      <div className="flex-1 overflow-y-auto px-4 py-5 pb-10 space-y-6">
+      {/* Scrollable body — explicitly bg-background so bg-surface cards pop across all themes */}
+      <div className="flex-1 overflow-y-auto bg-background px-4 py-5 pb-10 space-y-6">
         {/* Goal & day context strip */}
         <div className="bg-surface rounded-2xl px-4 py-3 border border-border shadow-sm flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -644,40 +704,38 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                     </p>
                   </div>
                 </button>
-                <div className="px-4 py-2 border-t border-border/50 flex items-center justify-end">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      openOptionBreakdown(
-                        liveOption,
-                        'tracked',
-                        null,
-                        liveStepData
-                          ? {
-                              stepMetrics:
-                                liveStepData.distanceMeters != null ||
-                                liveStepData.flightsClimbed != null
-                                  ? {
-                                      distanceMeters:
-                                        liveStepData.distanceMeters ?? null,
-                                      flightsClimbed:
-                                        liveStepData.flightsClimbed ?? null,
-                                    }
-                                  : null,
-                              tefContext:
-                                liveStepData.tefContext ??
-                                quickEstimateTefContext,
-                            }
-                          : undefined
-                      )
-                    }
-                    aria-label="View calorie breakdown for Live Steps"
-                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-muted md:hover:text-foreground pressable-inline focus-ring"
-                  >
-                    <BarChart3 size={13} aria-hidden="true" />
-                    Breakdown
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    openOptionBreakdown(
+                      liveOption,
+                      'tracked',
+                      null,
+                      liveStepData
+                        ? {
+                            stepMetrics:
+                              liveStepData.distanceMeters != null ||
+                              liveStepData.flightsClimbed != null
+                                ? {
+                                    distanceMeters:
+                                      liveStepData.distanceMeters ?? null,
+                                    flightsClimbed:
+                                      liveStepData.flightsClimbed ?? null,
+                                  }
+                                : null,
+                            tefContext:
+                              liveStepData.tefContext ??
+                              quickEstimateTefContext,
+                          }
+                        : undefined
+                    )
+                  }
+                  aria-label="View calorie breakdown for Live Steps"
+                  className="w-full min-h-10 px-4 py-2.5 border-t border-border/60 flex items-center justify-between gap-2 text-xs font-semibold text-muted transition-colors md:hover:text-foreground md:hover:bg-surface-highlight/50 pressable-inline focus-ring"
+                >
+                  <span>Breakdown</span>
+                  <ChevronRight size={15} aria-hidden="true" />
+                </button>
               </div>
             )}
 
@@ -695,7 +753,7 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                   onClick={() => onSelectCalorieTarget?.(stepGoalOption)}
                   aria-label="Select Daily Step Goal"
                   aria-pressed={isGoalSelected}
-                  className="w-full px-4 pt-3.5 pb-2.5 text-left flex items-start justify-between gap-3 pressable-card focus-ring"
+                  className="w-full px-4 py-3.5 text-left flex items-start justify-between gap-3 pressable-card focus-ring"
                 >
                   <div className="min-w-0 space-y-0.5">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -728,40 +786,21 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                     </p>
                   </div>
                 </button>
-                <div className="px-4 py-2 border-t border-border/50 flex items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleTogglePin('step_goal')}
-                    aria-label={
-                      goalPinned
-                        ? 'Unpin Daily Step Goal'
-                        : 'Pin Daily Step Goal'
-                    }
-                    aria-pressed={goalPinned}
-                    className={`inline-flex items-center justify-center rounded-lg p-1.5 transition-colors pressable-inline focus-ring ${
-                      goalPinned
-                        ? 'text-primary'
-                        : 'text-muted md:hover:text-foreground'
-                    }`}
-                  >
-                    <Pin size={14} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      openOptionBreakdown(
-                        stepGoalOption,
-                        'calorie_target',
-                        'Daily Step Target'
-                      )
-                    }
-                    aria-label="View calorie breakdown for Daily Step Goal"
-                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-muted md:hover:text-foreground pressable-inline focus-ring"
-                  >
-                    <BarChart3 size={13} aria-hidden="true" />
-                    Breakdown
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    openOptionBreakdown(
+                      stepGoalOption,
+                      'calorie_target',
+                      'Daily Step Target'
+                    )
+                  }
+                  aria-label="View calorie breakdown for Daily Step Goal"
+                  className="w-full min-h-10 px-4 py-2.5 border-t border-border/60 flex items-center justify-between gap-2 text-xs font-semibold text-muted transition-colors md:hover:text-foreground md:hover:bg-surface-highlight/50 pressable-inline focus-ring"
+                >
+                  <span>Breakdown</span>
+                  <ChevronRight size={15} aria-hidden="true" />
+                </button>
               </div>
             )}
 
@@ -779,7 +818,7 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                   onClick={() => onSelectCalorieTarget?.(displayedAvgOption)}
                   aria-label="Select Average Steps"
                   aria-pressed={isAvgSelected}
-                  className="w-full px-4 pt-3.5 pb-2.5 text-left flex items-start justify-between gap-3 pressable-card focus-ring"
+                  className="w-full px-4 py-3.5 text-left flex items-start justify-between gap-3 pressable-card focus-ring"
                 >
                   <div className="min-w-0 space-y-0.5">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -815,7 +854,7 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                 </button>
 
                 {/* Inline window selector chips */}
-                <div className="px-4 pb-3 flex items-center gap-1.5">
+                <div className="px-4 pb-3 flex items-center gap-2">
                   {averageOptions.map((opt) => {
                     const chipSelected = opt.key === displayedAvgOption.key;
                     const compact = formatCompactStepCount(opt.steps);
@@ -828,10 +867,10 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                           onSelectCalorieTarget?.(opt);
                         }}
                         aria-pressed={chipSelected}
-                        className={`flex-1 rounded-lg border px-2 py-1.5 text-xs font-semibold tabular-nums transition-colors pressable-inline focus-ring ${
+                        className={`flex-1 min-h-10 rounded-lg border px-2.5 py-2 text-xs font-semibold tabular-nums transition-colors pressable-inline focus-ring ${
                           chipSelected
                             ? 'bg-primary text-primary-foreground border-primary'
-                            : 'bg-surface-highlight/50 text-muted border-border/60 md:hover:text-foreground'
+                            : 'bg-surface-highlight/60 text-muted border-border/80 md:hover:text-foreground'
                         }`}
                       >
                         {opt.windowKey}
@@ -841,42 +880,21 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                   })}
                 </div>
 
-                <div className="px-4 py-2 border-t border-border/50 flex items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleTogglePin(
-                        displayedAvgOption.id ?? displayedAvgOption.key ?? ''
-                      )
-                    }
-                    aria-label={
-                      avgPinned ? 'Unpin Average Steps' : 'Pin Average Steps'
-                    }
-                    aria-pressed={avgPinned}
-                    className={`inline-flex items-center justify-center rounded-lg p-1.5 transition-colors pressable-inline focus-ring ${
-                      avgPinned
-                        ? 'text-primary'
-                        : 'text-muted md:hover:text-foreground'
-                    }`}
-                  >
-                    <Pin size={14} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      openOptionBreakdown(
-                        displayedAvgOption,
-                        'calorie_target',
-                        `${displayedAvgOption.windowKey ?? ''} avg`.trim()
-                      )
-                    }
-                    aria-label="View calorie breakdown for Average Steps"
-                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-muted md:hover:text-foreground pressable-inline focus-ring"
-                  >
-                    <BarChart3 size={13} aria-hidden="true" />
-                    Breakdown
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    openOptionBreakdown(
+                      displayedAvgOption,
+                      'calorie_target',
+                      `${displayedAvgOption.windowKey ?? ''} avg`.trim()
+                    )
+                  }
+                  aria-label="View calorie breakdown for Average Steps"
+                  className="w-full min-h-10 px-4 py-2.5 border-t border-border/60 flex items-center justify-between gap-2 text-xs font-semibold text-muted transition-colors md:hover:text-foreground md:hover:bg-surface-highlight/50 pressable-inline focus-ring"
+                >
+                  <span>Breakdown</span>
+                  <ChevronRight size={15} aria-hidden="true" />
+                </button>
               </div>
             )}
           </div>
@@ -928,7 +946,10 @@ export const CalorieMapModal = memo(function CalorieMapModal({
               </div>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="relative space-y-3">
+              <PinHintToast isVisible={pinHint.isVisible}>
+                Hold a range to pin it to the top
+              </PinHintToast>
               <div
                 className={
                   rangeCount === 1
@@ -950,6 +971,7 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                   );
                   const pinId = `step_range:${steps}`;
                   const isPinned = resolvedPinnedIds.includes(pinId);
+                  const isLongPressing = longPressingId === pinId;
                   const isTarget =
                     selectedCalorieTargetKey === pinId ||
                     (!selectedCalorieTargetKey && activeStepRange === steps);
@@ -958,31 +980,52 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                   return (
                     <div
                       key={steps}
+                      data-pinned={isPinned ? 'true' : undefined}
                       className={`rounded-2xl border transition-all shadow-sm overflow-hidden flex flex-col justify-between ${
+                        isLongPressing ? 'scale-[0.98]' : ''
+                      } ${
                         isTarget
-                          ? 'border-primary/60 bg-primary/10 ring-1 ring-primary/40'
-                          : isBreakdownSelected
-                            ? 'border-accent-blue/50 bg-surface ring-1 ring-accent-blue/40'
-                            : 'border-border bg-surface md:hover:border-accent-blue/40'
+                          ? 'border-primary/70 bg-primary/12 ring-1 ring-primary/40'
+                          : isLongPressing || isPinned
+                            ? 'border-accent-blue bg-surface'
+                            : isBreakdownSelected
+                              ? 'border-accent-blue/60 bg-surface ring-1 ring-accent-blue/40'
+                              : 'border-border bg-surface md:hover:border-accent-blue/50'
                       }`}
                     >
                       <button
                         type="button"
-                        onClick={() => onSelectCalorieTarget?.(option)}
+                        onClick={() => handleSelectRange(option)}
+                        onPointerDown={(event) =>
+                          handleRangePressStart(pinId, event)
+                        }
+                        onPointerUp={() => handleRangePressEnd(false)}
+                        onPointerLeave={() => handleRangePressEnd(true)}
+                        onPointerCancel={() => handleRangePressEnd(true)}
+                        onContextMenu={(event) => event.preventDefault()}
                         aria-label={`Select ${steps} range`}
                         aria-pressed={isTarget}
-                        className="w-full p-3.5 text-left flex-1 flex flex-col justify-between gap-2 pressable-card focus-ring"
+                        className="w-full p-4 text-left flex-1 flex flex-col justify-between gap-2 select-none pressable-card focus-ring"
                       >
                         <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <p className="text-foreground font-bold text-base tabular-nums leading-tight truncate">
-                              {steps}
-                            </p>
-                            {isTarget && (
-                              <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-primary">
-                                <Check size={12} aria-hidden="true" />
-                                Active
-                              </span>
+                          <div className="flex items-center justify-between gap-1.5">
+                            <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                              <p className="text-foreground font-bold text-base tabular-nums leading-tight truncate">
+                                {steps}
+                              </p>
+                              {isTarget && (
+                                <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-primary">
+                                  <Check size={12} aria-hidden="true" />
+                                  Active
+                                </span>
+                              )}
+                            </div>
+                            {isPinned && (
+                              <Pin
+                                size={13}
+                                className="text-accent-blue shrink-0"
+                                aria-label="Pinned"
+                              />
                             )}
                           </div>
                           {rangeCount === 1 && (
@@ -1009,40 +1052,21 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                         </div>
                       </button>
 
-                      <div className="px-3 py-1.5 border-t border-border/50 flex items-center justify-between gap-1">
-                        <button
-                          type="button"
-                          onClick={() => handleTogglePin(pinId)}
-                          aria-label={
-                            isPinned ? `Unpin ${steps}` : `Pin ${steps}`
-                          }
-                          aria-pressed={isPinned}
-                          className={`inline-flex items-center justify-center rounded-lg p-1.5 transition-colors pressable-inline focus-ring ${
-                            isPinned
-                              ? 'text-primary'
-                              : 'text-muted md:hover:text-foreground'
-                          }`}
-                        >
-                          <Pin size={13} aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            openOptionBreakdown(
-                              option,
-                              'estimate',
-                              `${steps} steps`
-                            )
-                          }
-                          aria-label={`View calorie breakdown for ${steps} steps`}
-                          className="inline-flex items-center gap-1 rounded-lg px-1.5 py-1 text-xs font-medium text-muted md:hover:text-foreground pressable-inline focus-ring"
-                        >
-                          <BarChart3 size={13} aria-hidden="true" />
-                          <span className="sr-only sm:not-sr-only">
-                            Breakdown
-                          </span>
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openOptionBreakdown(
+                            option,
+                            'estimate',
+                            `${steps} steps`
+                          )
+                        }
+                        aria-label={`View calorie breakdown for ${steps} steps`}
+                        className="w-full min-h-10 px-4 py-2.5 border-t border-border/60 flex items-center justify-between gap-2 text-xs font-semibold text-muted transition-colors md:hover:text-foreground md:hover:bg-surface-highlight/50 pressable-inline focus-ring"
+                      >
+                        <span>Breakdown</span>
+                        <ChevronRight size={15} aria-hidden="true" />
+                      </button>
                     </div>
                   );
                 })}
@@ -1054,7 +1078,7 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                   onClick={onManageStepRanges}
                   aria-label="Add step range or load a preset"
                   title="Add step range or load a preset"
-                  className="w-full rounded-2xl border border-dashed border-border bg-surface px-4 py-2.5 text-muted flex items-center justify-center transition-colors focus-ring pressable-inline md:hover:text-foreground md:hover:border-accent-blue/40"
+                  className="w-full min-h-11 rounded-2xl border border-dashed border-border bg-surface px-4 py-3 text-muted flex items-center justify-center transition-colors focus-ring pressable-inline md:hover:text-foreground md:hover:border-accent-blue/40"
                 >
                   <Plus size={18} aria-hidden="true" />
                 </button>

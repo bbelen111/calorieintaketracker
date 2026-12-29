@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -174,6 +174,8 @@ describe('CalorieMapModal (Unified Target Hub)', () => {
       screen.queryByRole('button', { name: 'Calorie Target' })
     ).not.toBeInTheDocument();
     const editRangesBtn = screen.getByRole('button', { name: /Edit Ranges/i });
+    const editRangesLabel = within(editRangesBtn).getByText('Edit Ranges');
+    expect(editRangesLabel).not.toHaveClass('hidden');
     await user.click(editRangesBtn);
     expect(onManageStepRanges).toHaveBeenCalledTimes(1);
   });
@@ -215,50 +217,67 @@ describe('CalorieMapModal (Unified Target Hub)', () => {
     );
   });
 
-  it('selects cards immediately while Pin and Breakdown buttons stop propagation', async () => {
-    const user = userEvent.setup();
-    const onSelectCalorieTarget = vi.fn();
-    const onTogglePinnedCalorieTarget = vi.fn();
-    const onOpenBreakdown = vi.fn();
+  it('selects cards immediately, renders Breakdown text on every card, removes Pin buttons, and uses hold-to-pin on step ranges', async () => {
+    vi.useFakeTimers();
+    try {
+      const onSelectCalorieTarget = vi.fn();
+      const onTogglePinnedCalorieTarget = vi.fn();
+      const onOpenBreakdown = vi.fn();
 
-    renderModal({
-      onSelectCalorieTarget,
-      onTogglePinnedCalorieTarget,
-      onOpenBreakdown,
-    });
+      renderModal({
+        onSelectCalorieTarget,
+        onTogglePinnedCalorieTarget,
+        onOpenBreakdown,
+      });
 
-    // Live Steps direct select
-    await user.click(
-      screen.getByRole('button', { name: /Select Live Steps/i })
-    );
-    expect(onSelectCalorieTarget).toHaveBeenCalledWith(
-      expect.objectContaining({ key: 'live_steps' })
-    );
+      // No Pin buttons on Step-Based Targets or Step Ranges
+      expect(
+        screen.queryByRole('button', { name: /Pin /i })
+      ).not.toBeInTheDocument();
 
-    // Daily Step Goal pin button does not select
-    onSelectCalorieTarget.mockClear();
-    await user.click(
-      screen.getByRole('button', { name: /Pin Daily Step Goal/i })
-    );
-    expect(onTogglePinnedCalorieTarget).toHaveBeenCalledWith('step_goal');
-    expect(onSelectCalorieTarget).not.toHaveBeenCalled();
+      // Live Steps direct select
+      fireEvent.click(
+        screen.getByRole('button', { name: /Select Live Steps/i })
+      );
+      expect(onSelectCalorieTarget).toHaveBeenCalledWith(
+        expect.objectContaining({ key: 'live_steps' })
+      );
 
-    // Step range breakdown button does not select
-    await user.click(
-      screen.getByRole('button', {
+      // Every Breakdown button shows visible "Breakdown" text
+      const rangeBreakdownBtn = screen.getByRole('button', {
         name: /View calorie breakdown for 10k steps/i,
-      })
-    );
-    expect(onOpenBreakdown).toHaveBeenCalledWith(
-      expect.objectContaining({ steps: '10k' })
-    );
-    expect(onSelectCalorieTarget).not.toHaveBeenCalled();
+      });
+      expect(rangeBreakdownBtn).toHaveTextContent('Breakdown');
+      onSelectCalorieTarget.mockClear();
+      fireEvent.click(rangeBreakdownBtn);
+      expect(onOpenBreakdown).toHaveBeenCalledWith(
+        expect.objectContaining({ steps: '10k' })
+      );
+      expect(onSelectCalorieTarget).not.toHaveBeenCalled();
 
-    // Step range card click selects immediately
-    await user.click(screen.getByRole('button', { name: /Select 12k range/i }));
-    expect(onSelectCalorieTarget).toHaveBeenCalledWith(
-      expect.objectContaining({ key: 'step_range:12k' })
-    );
+      // Hold a step range to pin it without triggering selection on release
+      const range12kBtn = screen.getByRole('button', {
+        name: /Select 12k range/i,
+      });
+      fireEvent.pointerDown(range12kBtn, { pointerType: 'touch' });
+      act(() => {
+        vi.advanceTimersByTime(650);
+      });
+      fireEvent.pointerUp(range12kBtn);
+      fireEvent.click(range12kBtn);
+      expect(onTogglePinnedCalorieTarget).toHaveBeenCalledWith(
+        'step_range:12k'
+      );
+      expect(onSelectCalorieTarget).not.toHaveBeenCalled();
+
+      // Normal tap selects immediately
+      fireEvent.click(range12kBtn);
+      expect(onSelectCalorieTarget).toHaveBeenCalledWith(
+        expect.objectContaining({ key: 'step_range:12k' })
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('sorts pinned step ranges first', () => {
