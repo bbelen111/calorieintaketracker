@@ -163,12 +163,14 @@ describe('CalendarModal (tracker mode) food panels', () => {
     expect(getStatTile('Eaten, daily avg')).not.toHaveTextContent('vs target');
   });
 
-  it('marks on-target days with a green dot and dashes the days without food', () => {
+  it('dots days on target in green and over it in red, and dashes days without food', () => {
     const { unmount } = renderTrackerModal();
 
     expect(getDot('2026-03-01')).toBe('green');
-    expect(getDot('2026-03-02')).toBeNull();
+    expect(getDot('2026-03-02')).toBe('red');
+    expect(getDayCell('2026-03-02')).toHaveAccessibleName(/\(over target\)$/);
     expect(getDot('2026-03-03')).toBe('green');
+    expect(getDot('2026-03-05')).toBeNull();
     expect(getDot('2026-03-06')).toBeNull();
     expect(getDayCell('2026-03-07')).toHaveClass('border-dashed');
     expect(getDayCell('2026-03-07')).toHaveAccessibleName(/no food logged/);

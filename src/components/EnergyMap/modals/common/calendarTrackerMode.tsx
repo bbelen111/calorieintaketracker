@@ -88,6 +88,7 @@ const describeFoodCell = (food: FoodDay | null): string | undefined => {
   if (!food) return undefined;
   if (food.isNoFood) return 'no food logged';
   if (food.isOnTarget) return 'on target';
+  if (food.isOverTarget) return 'over target';
   return food.entryCount > 0 ? 'has entries' : undefined;
 };
 
@@ -108,7 +109,7 @@ export const TrackerCalendarCell = ({
           ? { progress: food.progress, colorVar: '--accent-blue' }
           : null
       }
-      dot={food?.isOnTarget ? 'green' : null}
+      dot={food?.isOnTarget ? 'green' : food?.isOverTarget ? 'red' : null}
     />
   );
 };
@@ -120,6 +121,9 @@ export const TrackerCalendarLegend = () => (
     </CalendarLegendItem>
     <CalendarLegendItem swatchClass="rounded-full bg-accent-green">
       On target
+    </CalendarLegendItem>
+    <CalendarLegendItem swatchClass="rounded-full bg-accent-red">
+      Over target
     </CalendarLegendItem>
     <NoFoodLegendItem />
   </>

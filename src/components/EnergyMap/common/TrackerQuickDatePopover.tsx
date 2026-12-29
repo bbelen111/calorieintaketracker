@@ -958,9 +958,11 @@ export const TrackerQuickDatePopover = ({
                                       ? ' (no food logged)'
                                       : food?.isOnTarget
                                         ? ' (on target)'
-                                        : food?.entryCount
-                                          ? ' (has entries)'
-                                          : ''
+                                        : food?.isOverTarget
+                                          ? ' (over target)'
+                                          : food?.entryCount
+                                            ? ' (has entries)'
+                                            : ''
                                   }`}
                                   aria-pressed={isSelected}
                                   data-date={cell.dateKey}
@@ -979,11 +981,15 @@ export const TrackerQuickDatePopover = ({
                                       }
                                     />
                                   )}
-                                  {food?.isOnTarget && (
+                                  {(food?.isOnTarget || food?.isOverTarget) && (
                                     <span
                                       aria-hidden="true"
                                       data-testid="quick-date-target-dot"
-                                      className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full ring-1 ring-surface bg-accent-green"
+                                      className={`absolute top-1.5 right-1.5 w-2 h-2 rounded-full ring-1 ring-surface ${
+                                        food.isOverTarget
+                                          ? 'bg-accent-red'
+                                          : 'bg-accent-green'
+                                      }`}
                                     />
                                   )}
                                   <span
