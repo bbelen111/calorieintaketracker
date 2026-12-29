@@ -356,6 +356,7 @@ export const EnergyMapCalculator = () => {
     deleteBodyFatEntry,
     saveStepEntry,
     setStepGoal,
+    setHealthSyncConnected,
     setDailyNeatOverride,
     nutritionData,
     pinnedFoods,
@@ -432,6 +433,7 @@ export const EnergyMapCalculator = () => {
       deleteBodyFatEntry: state.deleteBodyFatEntry,
       saveStepEntry: state.saveStepEntry,
       setStepGoal: state.setStepGoal,
+      setHealthSyncConnected: state.setHealthSyncConnected,
       setDailyNeatOverride: state.setDailyNeatOverride,
       markSwipeHintSeen: state.markSwipeHintSeen,
       markMacroHintSeen: state.markMacroHintSeen,
@@ -1962,6 +1964,10 @@ export const EnergyMapCalculator = () => {
     liveStepData,
     effectiveTrackerStepRange,
     effectiveCalorieTargetType,
+    healthSyncConnected,
+    activeTargetResolution,
+    activeTargetCue,
+    isExplicitStepRangeSelected,
     selectedCalorieTargetData,
     trackerDayCalorieTarget,
     todayTrackedSteps,
@@ -2000,6 +2006,10 @@ export const EnergyMapCalculator = () => {
     openGoalModal,
     setTempSelectedGoal,
   });
+
+  useEffect(() => {
+    setHealthSyncConnected(healthSyncConnected);
+  }, [healthSyncConnected, setHealthSyncConnected]);
 
   // Auto-save step entries when Health Connect data updates
   useEffect(() => {

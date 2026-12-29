@@ -340,7 +340,7 @@ describe('useCalorieTargetAndBreakdown', () => {
         .stepSourceLabel
     ).toMatch(/avg$/);
 
-    // 4. step_range fallback when no ranges configured
+    // 4. step_range fallback when no ranges configured (Option A falls back to stepGoal, then 2500 if nothing exists)
     const emptyRangeView = renderController({
       userData: buildUserData({
         stepRanges: [],
@@ -349,6 +349,22 @@ describe('useCalorieTargetAndBreakdown', () => {
     });
     expect(
       emptyRangeView.result.current.controller.selectedCalorieTargetData
+    ).toMatchObject({
+      type: 'step_goal',
+      targetCalories: 2400,
+      tdee: 2400,
+    });
+
+    const noTargetView = renderController({
+      stepGoal: 0,
+      userData: buildUserData({
+        stepGoal: 0,
+        stepRanges: [],
+        calorieTargetSelection: { type: 'step_range', stepRange: '10k-12k' },
+      }),
+    });
+    expect(
+      noTargetView.result.current.controller.selectedCalorieTargetData
     ).toMatchObject({
       type: 'step_range',
       targetCalories: 2500,
@@ -535,5 +551,177 @@ describe('useCalorieTargetAndBreakdown', () => {
       );
     });
     expect(locked.openGoalModal).not.toHaveBeenCalled();
+  });
+
+  it('prices auto-bumped eating targets with quickEstimateTefContext so crossing the plan never drops the target', () => {
+    const calculateTargetForGoal = vi.fn(
+      (
+        steps: unknown,
+        _isTrainingDay: boolean,
+        _goalKey: string,
+        options?: { tefContext?: { mode?: string } }
+      ) => {
+        const numeric = typeof steps === 'number' ? steps : 10000;
+        // Simulate real Smart TEF: dynamic TEF = 0 (no food logged), target TEF = +200.
+        const tef = options?.tefContext?.mode === 'target' ? 200 : 0;
+        const total = Math.round(2000 + numeric * 0.04 + tef);
+        return {
+          targetCalories: total - 300,
+          difference: -300,
+          breakdown: { total },
+        };
+      }
+    );
+
+    const { result } = renderController({
+      stepGoal: 10000,
+      nutritionData: {},
+      userData: buildUserData({
+        stepGoal: 10000,
+        calorieTargetSelection: {
+          type: 'step_goal',
+          stepRange: '10k-12k',
+          averageWindow: '7d',
+        },
+        smartTefQuickEstimatesTargetMode: true,
+        smartTefLiveCardTargetMode: false,
+      }),
+      healthConnect: {
+        status: HealthConnectStatus.CONNECTED,
+        steps: 10001,
+        distanceMeters: 7000,
+        flightsClimbed: 4,
+        lastSynced: '2026-01-15T12:00:00Z',
+      },
+      calculateTargetForGoal,
+    });
+
+    const targetAt10k = 2000 + 10000 * 0.04 + 200 - 300;
+    expect(result.current.controller.activeTargetResolution.mode).toBe(
+      'auto_bumped'
+    );
+    expect(result.current.controller.selectedCalorieTargetData.targetCalories).toBeGreaterThanOrEqual(
+      targetAt10k
+    );
+    expect(result.current.controller.activeTargetCue.isAutoBumped).toBe(true);
+    expect(result.current.controller.isExplicitStepRangeSelected).toBe(false);
+  });
+
+  it('falls back to step_goal when disconnected on live_steps and keeps implicit range fallback unlocked', () => {
+    const withGoal = renderController({
+      stepGoal: 10000,
+      userData: buildUserData({
+        stepGoal: 10000,
+        stepRanges: ['12k'],
+        calorieTargetSelection: {
+          type: 'live_steps',
+          stepRange: '12k',
+          averageWindow: '7d',
+        },
+      }),
+      healthConnect: {
+        status: HealthConnectStatus.DISCONNECTED,
+        steps: null,
+        distanceMeters: null,
+        flightsClimbed: null,
+        lastSynced: null,
+      },
+    });
+    expect(withGoal.result.current.controller.activeTargetResolution.mode).toBe(
+      'est_fallback'
+    );
+    expect(withGoal.result.current.controller.effectiveCalorieTargetType).toBe(
+      'step_goal'
+    );
+    expect(withGoal.result.current.controller.isExplicitStepRangeSelected).toBe(
+      false
+    );
+
+    const noGoal = renderController({
+      stepGoal: 0,
+      userData: buildUserData({
+        stepGoal: 0,
+        stepRanges: ['12k'],
+        calorieTargetSelection: {
+          type: 'live_steps',
+          stepRange: '12k',
+          averageWindow: '7d',
+        },
+      }),
+      healthConnect: {
+        status: HealthConnectStatus.DISCONNECTED,
+        steps: null,
+        distanceMeters: null,
+        flightsClimbed: null,
+        lastSynced: null,
+      },
+    });
+    expect(noGoal.result.current.controller.activeTargetResolution.mode).toBe(
+      'est_fallback'
+    );
+    expect(
+      noGoal.result.current.controller.activeTargetResolution
+        .isImplicitRangeFallback
+    ).toBe(true);
+    expect(noGoal.result.current.controller.isExplicitStepRangeSelected).toBe(
+      false
+    );
+
+    const explicitRange = renderController({
+      userData: buildUserData({
+        stepGoal: 10000,
+        stepRanges: ['12k'],
+        calorieTargetSelection: {
+          type: 'step_range',
+          stepRange: '12k',
+          averageWindow: '7d',
+        },
+      }),
+    });
+    expect(
+      explicitRange.result.current.controller.isExplicitStepRangeSelected
+    ).toBe(true);
+  });
+
+  it('maps HealthConnectStatus to three-state healthSyncConnected signal', () => {
+    const connecting = renderController({
+      healthConnect: {
+        status: HealthConnectStatus.CONNECTING,
+        steps: null,
+        distanceMeters: null,
+        flightsClimbed: null,
+        lastSynced: null,
+      },
+    });
+    expect(connecting.result.current.controller.healthSyncConnected).toBeNull();
+
+    const connected = renderController({
+      healthConnect: {
+        status: HealthConnectStatus.CONNECTED,
+        steps: 0,
+        distanceMeters: null,
+        flightsClimbed: null,
+        lastSynced: null,
+      },
+    });
+    expect(connected.result.current.controller.healthSyncConnected).toBe(true);
+
+    for (const status of [
+      HealthConnectStatus.DISCONNECTED,
+      HealthConnectStatus.UNAVAILABLE,
+      HealthConnectStatus.NOT_INSTALLED,
+      HealthConnectStatus.ERROR,
+    ]) {
+      const view = renderController({
+        healthConnect: {
+          status,
+          steps: null,
+          distanceMeters: null,
+          flightsClimbed: null,
+          lastSynced: null,
+        },
+      });
+      expect(view.result.current.controller.healthSyncConnected).toBe(false);
+    }
   });
 });

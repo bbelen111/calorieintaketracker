@@ -8,8 +8,10 @@ import {
   calculateStepAverages,
   normalizeCalorieTargetSelection,
   resolveClosestStepRange,
+  resolveEatingTargetSteps,
   resolveStepInputForDate,
 } from '../utils/calculations/steps.ts';
+import { describeActiveTargetCue } from '../utils/calculations/calorieTargetPresentation.ts';
 import {
   DEFAULT_CUSTOM_TDEE_MODIFIER_PERCENT,
   clampCustomTdeeModifierPercent,
@@ -591,15 +593,54 @@ export const useCalorieTargetAndBreakdown = ({
     selectedCalorieTargetType,
   ]);
 
+  const healthSyncConnected = useMemo((): boolean | null => {
+    if (!healthStatus || healthStatus === HealthConnectStatus.CONNECTING) {
+      return null;
+    }
+    return healthStatus === HealthConnectStatus.CONNECTED;
+  }, [healthStatus]);
+
+  const activeTargetResolution = useMemo(
+    () =>
+      resolveEatingTargetSteps({
+        userData: {
+          ...userData,
+          stepGoal,
+          stepEntries,
+        },
+        referenceDateKey: todayDateKey,
+        liveSteps: liveStepData?.stepCount ?? null,
+        healthSyncConnected,
+      }),
+    [
+      healthSyncConnected,
+      liveStepData?.stepCount,
+      stepEntries,
+      stepGoal,
+      todayDateKey,
+      userData,
+    ]
+  );
+
+  const activeTargetCue = useMemo(
+    () =>
+      describeActiveTargetCue({
+        mode: activeTargetResolution.mode,
+        steps: activeTargetResolution.steps,
+        plannedSteps: activeTargetResolution.plannedSteps,
+        shortLabel: activeTargetResolution.shortLabel,
+        sourceLabel: activeTargetResolution.sourceLabel,
+      }),
+    [activeTargetResolution]
+  );
+
+  const isExplicitStepRangeSelected =
+    selectedCalorieTargetType === 'step_range';
+
   const effectiveCalorieTargetType =
-    selectedCalorieTargetType === 'live_steps' && liveStepData
+    activeTargetResolution.mode === 'live'
       ? 'live_steps'
-      : selectedCalorieTargetType === 'step_goal' && dailyStepTarget
-        ? 'step_goal'
-        : selectedCalorieTargetType === 'average_steps' &&
-            activeAverageStepTarget
-          ? 'average_steps'
-          : 'step_range';
+      : activeTargetResolution.targetType;
 
   const trackerRangeData = useMemo(() => {
     if (!effectiveTrackerStepRange) {
@@ -610,7 +651,7 @@ export const useCalorieTargetAndBreakdown = ({
   }, [getRangeDetails, effectiveTrackerStepRange]);
 
   const selectedCalorieTargetData = useMemo((): CalorieTargetOption => {
-    if (selectedCalorieTargetType === 'live_steps' && liveStepData) {
+    if (activeTargetResolution.mode === 'live' && liveStepData) {
       return {
         type: 'live_steps',
         id: 'live_steps',
@@ -622,7 +663,34 @@ export const useCalorieTargetAndBreakdown = ({
       };
     }
 
-    if (selectedCalorieTargetType === 'step_goal' && dailyStepTarget) {
+    if (
+      activeTargetResolution.mode === 'auto_bumped' &&
+      liveStepData &&
+      activeTargetResolution.steps != null
+    ) {
+      // Price with quickEstimateTefContext (target TEF, stepMetrics: null) so
+      // crossing plannedSteps before food is logged can never drop the target.
+      const liveEstimate = getRangeDetails(activeTargetResolution.steps);
+      const plannedEstimate =
+        activeTargetResolution.plannedSteps != null
+          ? getRangeDetails(activeTargetResolution.plannedSteps)
+          : null;
+      const targetCalories = Math.max(
+        liveEstimate?.targetCalories ?? 0,
+        plannedEstimate?.targetCalories ?? 0
+      );
+      return {
+        type: 'live_steps',
+        id: 'live_steps',
+        key: 'live_steps',
+        steps: activeTargetResolution.steps,
+        label: `${activeTargetResolution.steps.toLocaleString()} live steps`,
+        targetCalories,
+        tdee: liveEstimate?.breakdown?.total ?? null,
+      };
+    }
+
+    if (activeTargetResolution.targetType === 'step_goal' && dailyStepTarget) {
       return {
         type: 'step_goal',
         id: dailyStepTarget.id,
@@ -634,20 +702,27 @@ export const useCalorieTargetAndBreakdown = ({
       };
     }
 
-    if (
-      selectedCalorieTargetType === 'average_steps' &&
-      activeAverageStepTarget
-    ) {
-      return {
-        type: 'average_steps',
-        id: activeAverageStepTarget.id,
-        key: activeAverageStepTarget.key,
-        windowKey: activeAverageStepTarget.windowKey,
-        steps: activeAverageStepTarget.steps,
-        label: `${(activeAverageStepTarget.steps ?? 0).toLocaleString()} steps · ${activeAverageStepTarget.windowKey} avg`,
-        targetCalories: activeAverageStepTarget.targetCalories,
-        tdee: activeAverageStepTarget.tdee ?? null,
-      };
+    if (activeTargetResolution.targetType === 'average_steps') {
+      const avgTarget =
+        activeAverageStepTarget ??
+        averageStepTargets.find(
+          (item) =>
+            activeTargetResolution.sourceLabel === `${item.windowKey} avg`
+        ) ??
+        averageStepTargets[0] ??
+        null;
+      if (avgTarget) {
+        return {
+          type: 'average_steps',
+          id: avgTarget.id,
+          key: avgTarget.key,
+          windowKey: avgTarget.windowKey,
+          steps: avgTarget.steps,
+          label: `${(avgTarget.steps ?? 0).toLocaleString()} steps · ${avgTarget.windowKey} avg`,
+          targetCalories: avgTarget.targetCalories,
+          tdee: avgTarget.tdee ?? null,
+        };
+      }
     }
 
     if (!effectiveTrackerStepRange || !trackerRangeData) {
@@ -679,10 +754,12 @@ export const useCalorieTargetAndBreakdown = ({
     };
   }, [
     activeAverageStepTarget,
+    activeTargetResolution,
+    averageStepTargets,
     dailyStepTarget,
     effectiveTrackerStepRange,
+    getRangeDetails,
     liveStepData,
-    selectedCalorieTargetType,
     trackerRangeData,
   ]);
 
@@ -934,6 +1011,10 @@ export const useCalorieTargetAndBreakdown = ({
     liveStepData,
     effectiveTrackerStepRange,
     effectiveCalorieTargetType,
+    healthSyncConnected,
+    activeTargetResolution,
+    activeTargetCue,
+    isExplicitStepRangeSelected,
     selectedCalorieTargetData,
     trackerDayCalorieTarget,
     todayTrackedSteps,
