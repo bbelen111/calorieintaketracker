@@ -1570,4 +1570,29 @@ describe('GoalPlanCard', () => {
       'justify-between'
     );
   });
+
+  it('renders custom Option A subtitleOverride on the hero goal readout', () => {
+    render(
+      <GoalPlanCard
+        selectedGoal="cutting"
+        goalConfig={goals.cutting}
+        goalDurationDays={10}
+        isGoalLocked={false}
+        activePhase={null}
+        calorieTarget={{
+          type: 'step_goal',
+          steps: 10000,
+          targetCalories: 2300,
+          tdee: 2800,
+        }}
+        subtitleOverride="13,200 live steps · above 10k plan"
+        weightEntries={[]}
+        dailySnapshots={{}}
+      />
+    );
+
+    expect(screen.getByTestId('goal-plan-subtitle')).toHaveTextContent(
+      '13,200 live steps · above 10k plan'
+    );
+  });
 });
