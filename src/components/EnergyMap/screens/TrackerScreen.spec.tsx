@@ -12,9 +12,11 @@ import type { Mock } from 'vitest';
 
 import { TrackerScreen } from './TrackerScreen.tsx';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
+import { resolveMacroTargetGrams } from '../../../utils/calculations/macroRecommendations.ts';
+import { formatOne } from '../../../utils/formatting/format.ts';
 import { getDefaultEnergyMapData } from '../../../utils/data/storage.ts';
 import { DEFAULT_UNIT_PREFERENCES } from '../../../constants/units/units.ts';
-import { getTodayDateKey, shiftDateKey } from '../../../utils/data/dateKeys.ts';
+import { getTodayDateKey } from '../../../utils/data/dateKeys.ts';
 import { DAY_SWAP_OUT_MS } from '../../../hooks/useDaySwapAnimation.ts';
 import type { DateKey } from '../../../types/primitives.ts';
 
@@ -852,9 +854,16 @@ describe('TrackerScreen dates behind UTC', () => {
 });
 
 describe('TrackerScreen saved macro targets', () => {
-  const yesterday = shiftDateKey(getTodayDateKey(), -1)!;
+  const today = '2026-03-12';
+  const yesterday = '2026-03-11';
   const snapshot = { tdee: 2500, goalTarget: 300, goalAtSnapshot: 'cutting' };
   const macroTargets = { protein: 187, carbs: 211, fats: 67 };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 2, 12, 12));
+  });
+  afterEach(() => vi.useRealTimers());
 
   it("measures a finished day against that day's macros, read-only", () => {
     const onOpenMacroPicker = vi.fn();
@@ -878,7 +887,7 @@ describe('TrackerScreen saved macro targets', () => {
     seedStore({
       dailySnapshots: {
         [yesterday]: { ...snapshot, macroTargets: null },
-        [getTodayDateKey()]: { ...snapshot, macroTargets },
+        [today]: { ...snapshot, macroTargets },
       },
     });
     const { unmount } = renderScreen({ selectedDate: yesterday });
@@ -891,6 +900,43 @@ describe('TrackerScreen saved macro targets', () => {
     expect(
       screen.getByRole('button', { name: 'Edit macro split' })
     ).not.toHaveTextContent('187g');
+  });
+});
+
+describe('TrackerScreen live macro targets', () => {
+  it.each([
+    ['weight', { weight: 50 }],
+    [
+      'lean mass',
+      {
+        weight: 80,
+        bodyFatTrackingEnabled: true,
+        bodyFatEntries: [{ date: getTodayDateKey(), bodyFat: 40 }],
+      },
+    ],
+  ])("bounds today's grams by the user's %s, like Home", (_, body) => {
+    seedStore({
+      ...body,
+      macroRecommendationSplit: { protein: 0.5, carbs: 0.3, fats: 0.2 },
+    });
+    const { userData } = useEnergyMapStore.getState();
+    const expected = resolveMacroTargetGrams({
+      targetCalories: 2500,
+      macroSplit: userData.macroRecommendationSplit,
+      macroLocks: userData.macroLocks,
+      userData,
+    })!;
+    const withoutBody = resolveMacroTargetGrams({
+      targetCalories: 2500,
+      macroSplit: userData.macroRecommendationSplit,
+      macroLocks: userData.macroLocks,
+    })!;
+    expect(expected.protein).not.toBe(withoutBody.protein);
+
+    renderScreen();
+    const rings = screen.getByRole('button', { name: 'Edit macro split' });
+    expect(rings).toHaveTextContent(`${formatOne(expected.protein)}g`);
+    expect(rings).toHaveTextContent(`${formatOne(expected.carbs)}g`);
   });
 });
 

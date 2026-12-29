@@ -97,8 +97,10 @@ interface TrackerStoreSlice {
   macroLocks?: MacroLocks;
   onTargetToleranceKcal: number;
   dailySnapshots: UserData['dailySnapshots'];
-  /** Never selected: macro targets here ignore the user's body data. */
-  userData?: UserData;
+  /** The body data the macro targets are bounded by. */
+  weight: UserData['weight'];
+  bodyFatTrackingEnabled: UserData['bodyFatTrackingEnabled'];
+  bodyFatEntries: UserData['bodyFatEntries'];
 }
 
 interface TrackerScreenProps {
@@ -262,6 +264,9 @@ export const TrackerScreen = memo(function TrackerScreen({
       macroLocks: state.userData.macroLocks ?? undefined,
       onTargetToleranceKcal: state.userData.onTargetToleranceKcal,
       dailySnapshots: state.userData.dailySnapshots,
+      weight: state.userData.weight,
+      bodyFatTrackingEnabled: state.userData.bodyFatTrackingEnabled,
+      bodyFatEntries: state.userData.bodyFatEntries,
     }),
     shallow
   );
@@ -552,13 +557,19 @@ export const TrackerScreen = memo(function TrackerScreen({
       calculateMacroRecommendations({
         targetCalories,
         macroSplit: resolvedMacroRecommendationSplit,
-        userData: store.userData,
+        userData: {
+          weight: store.weight,
+          bodyFatTrackingEnabled: store.bodyFatTrackingEnabled,
+          bodyFatEntries: store.bodyFatEntries,
+        },
         macroLocks: resolvedMacroLocks,
       }),
     [
       resolvedMacroRecommendationSplit,
       resolvedMacroLocks,
-      store.userData,
+      store.weight,
+      store.bodyFatTrackingEnabled,
+      store.bodyFatEntries,
       targetCalories,
     ]
   );
