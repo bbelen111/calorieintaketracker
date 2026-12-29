@@ -96,6 +96,7 @@ import {
 import {
   DEFAULT_MACRO_RECOMMENDATION_SPLIT,
   EMPTY_MACRO_LOCKS,
+  MACRO_KEYS,
   normalizeMacroLocks,
   normalizeMacroRecommendationSplit,
 } from '../calculations/macroRecommendations.ts';
@@ -1945,6 +1946,21 @@ function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
             ? toDeficitKcal(Math.round(Number(rawGoalTarget)))
             : null;
 
+        // Macro settings are all or nothing: without a recorded split the day's
+        // macro targets are unknown (legacy days), never today's defaults.
+        const macroSplit = snapshot.macroSplit
+          ? normalizeMacroRecommendationSplit(snapshot.macroSplit)
+          : null;
+        const macroLocks = macroSplit
+          ? normalizeMacroLocks(snapshot.macroLocks)
+          : null;
+        const rawMacroTargets = macroSplit ? snapshot.macroTargets : null;
+        const macroTargets =
+          rawMacroTargets &&
+          MACRO_KEYS.every((key) => Number(rawMacroTargets[key]) >= 0)
+            ? recordOf(MACRO_KEYS, (key) => Number(rawMacroTargets[key]))
+            : null;
+
         const stepSource =
           snapshot.stepSource === STEP_SOURCES.CALORIE_TARGET
             ? STEP_SOURCES.CALORIE_TARGET
@@ -1976,6 +1992,9 @@ function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
           ...snapshot,
           date: normalizedDateKey,
           goalTarget,
+          macroSplit,
+          macroLocks,
+          macroTargets,
           stepSource,
           stepSourceLabel,
           customTdeeModifierPercent,

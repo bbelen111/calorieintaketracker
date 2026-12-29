@@ -865,3 +865,88 @@ test('buildDailySnapshot records custom TDEE modifier for today and freezes past
     { enabled: false, percent: 0 }
   );
 });
+
+test('buildDailySnapshot saves the macro targets the day was eaten under', () => {
+  const macroData = {
+    ...userData,
+    macroRecommendationSplit: { protein: 0.3, carbs: 0.4, fats: 0.3 },
+    macroLocks: { protein: null, carbs: null, fats: null },
+  };
+  const live = buildDailySnapshot({
+    dateKey,
+    todayKey: dateKey,
+    userData: macroData,
+    trainingTypes,
+    cardioTypes,
+  })!;
+  const targetCalories = live.tdee - live.goalTarget!;
+  const { protein, carbs, fats } = live.macroTargets!;
+  assert.deepEqual(live.macroSplit, macroData.macroRecommendationSplit);
+  assert.ok(Math.abs(protein * 4 + carbs * 4 + fats * 9 - targetCalories) < 2);
+
+  // The next day the split changes, and a late step sync moves the TDEE.
+  const nextDay = '2026-03-22';
+  const changed = {
+    ...macroData,
+    macroRecommendationSplit: { protein: 0.4, carbs: 0.2, fats: 0.4 },
+    macroLocks: { protein: 200, carbs: null, fats: null },
+    stepEntries: [
+      { date: dateKey as DateKey, steps: 18000, source: 'manual' as const },
+    ],
+  };
+  const rebuilt = buildDailySnapshot({
+    dateKey,
+    todayKey: nextDay,
+    userData: changed,
+    trainingTypes,
+    cardioTypes,
+    existingSnapshot: live,
+  })!;
+  assert.deepEqual(rebuilt.macroSplit, live.macroSplit);
+  assert.deepEqual(rebuilt.macroLocks, live.macroLocks);
+  assert.ok(rebuilt.tdee > live.tdee);
+  const grams = rebuilt.macroTargets!;
+  assert.ok(
+    Math.abs(
+      grams.protein * 4 +
+        grams.carbs * 4 +
+        grams.fats * 9 -
+        (rebuilt.tdee - rebuilt.goalTarget!)
+    ) < 2
+  );
+
+  // Rebuilding with nothing new stays a no-op, so the store does not write.
+  const again = buildDailySnapshot({
+    dateKey,
+    todayKey: nextDay,
+    userData: changed,
+    trainingTypes,
+    cardioTypes,
+    existingSnapshot: rebuilt,
+  });
+  assert.equal(areDailySnapshotsEquivalent(rebuilt, again), true);
+});
+
+test('buildDailySnapshot leaves macro targets unknown on a day saved without them', () => {
+  const { macroSplit, macroLocks, macroTargets, ...legacy } =
+    buildDailySnapshot({
+      dateKey,
+      todayKey: dateKey,
+      userData,
+      trainingTypes,
+      cardioTypes,
+    })!;
+  assert.ok(macroSplit && macroLocks && macroTargets);
+
+  const rebuilt = buildDailySnapshot({
+    dateKey,
+    todayKey: '2026-03-22',
+    userData,
+    trainingTypes,
+    cardioTypes,
+    existingSnapshot: legacy,
+  })!;
+  assert.equal(rebuilt.macroSplit, null);
+  assert.equal(rebuilt.macroLocks, null);
+  assert.equal(rebuilt.macroTargets, null);
+});

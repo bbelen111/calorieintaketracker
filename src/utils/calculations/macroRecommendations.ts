@@ -571,6 +571,28 @@ export const calculateMacroRecommendations = ({
   };
 };
 
+/**
+ * The gram targets a calorie target gives under macro settings; `null` without
+ * a calorie target.
+ */
+export const resolveMacroTargetGrams = ({
+  targetCalories,
+  macroSplit,
+  userData,
+  macroLocks,
+}: MacroRequest): MacroMap | null => {
+  const calories = Number(targetCalories);
+  if (!Number.isFinite(calories) || calories <= 0) {
+    return null;
+  }
+  return calculateMacroRecommendations({
+    targetCalories: calories,
+    macroSplit: normalizeMacroRecommendationSplit(macroSplit),
+    userData,
+    macroLocks: normalizeMacroLocks(macroLocks),
+  }).grams;
+};
+
 export const createMacroTriangleGeometry = ({
   width = 320,
   height = 280,
