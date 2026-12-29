@@ -1184,7 +1184,10 @@ export const TrackerScreen = memo(function TrackerScreen({
         </div>
 
         {/* Progress Bar + Split Readout */}
-        <div className="mt-4 mb-5" data-day-swap="">
+        <div
+          className="mt-4 mb-5 pb-4 border-b border-border/50"
+          data-day-swap=""
+        >
           <div className="w-full bg-surface-highlight rounded-full h-3 overflow-hidden">
             <div
               data-testid="tracker-calorie-bar"
