@@ -1,48 +1,533 @@
-import { ChartColumnBig } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ChartColumnBig, ChevronRight, Info } from 'lucide-react';
+import { shallow } from 'zustand/shallow';
+
+import { GoalTargetIcon } from '../../../../constants/appearance/appIcons.ts';
+import { DEFAULT_ON_TARGET_TOLERANCE_KCAL } from '../../../../constants/goals/onTarget.ts';
+import { useAnimatedModal } from '../../../../hooks/useAnimatedModal.ts';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
+import {
+  MIN_STATS_DAYS,
+  buildDaySlots,
+  buildMonthSlots,
+  buildStatsDays,
+  describeStatsSlot,
+  formatStatsAmount,
+  formatStatsDeviation,
+  getBreakdownDays,
+  summarizeStatsDays,
+} from '../../../../utils/calculations/calorieStats.ts';
+import { resolveMacroTargetGrams } from '../../../../utils/calculations/macroRecommendations.ts';
+import { getTodayDateKey } from '../../../../utils/data/dateKeys.ts';
+import { formatPanelDate } from '../../../../utils/visuals/trackerHelpers.tsx';
 import { ModalShell } from '../../common/ModalShell.tsx';
-import { FullscreenBackButton } from '../../common/FullscreenHeaderButtons.tsx';
+import {
+  EMPTY_STATE_ACTION_CLASS,
+  ModalEmptyState,
+} from '../../common/ModalEmptyState.tsx';
+import {
+  FullscreenBackButton,
+  FullscreenHeaderActionButton,
+  FullscreenHeaderActionDivider,
+  FullscreenHeaderActionPill,
+} from '../../common/FullscreenHeaderButtons.tsx';
+import { CalorieStatsInfoModal } from '../info/CalorieStatsInfoModal.tsx';
+import { CalorieStatsBreakdown } from './panels/CalorieStatsBreakdown.tsx';
+import { CalorieStatsChart } from './panels/CalorieStatsChart.tsx';
+import {
+  STATS_METRIC_STYLES,
+  getStatsMetricStyle,
+} from './panels/calorieStatsMetrics.ts';
+import type {
+  StatsMetric,
+  StatsSlot,
+} from '../../../../utils/calculations/calorieStats.ts';
+import type { DateKey } from '../../../../types/primitives.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
+import type { TrackerViewMode } from './trackerTypes.ts';
+
+interface CalorieStatsTrackerModalProps extends ModalBaseProps {
+  /** Today's calorie target. */
+  liveTargetCalories?: number;
+  /** Shows a day on the Tracker screen. */
+  onOpenDay?: (date: DateKey) => void;
+  onEditCalorieTarget?: () => void;
+  onEditMacroTargets?: () => void;
+}
+
+const VIEW_MODES: {
+  key: TrackerViewMode;
+  label: string;
+  windowSize: number;
+  scope: string;
+}[] = [
+  { key: '7d', label: '7 Days', windowSize: 7, scope: '7 days' },
+  { key: '30d', label: '30 Days', windowSize: 30, scope: '30 days' },
+  { key: '12m', label: '12 Months', windowSize: 12, scope: '12 months' },
+];
+
+const toDate = (key: string): Date =>
+  new Date(`${key.length === 7 ? `${key}-01` : key}T00:00:00Z`);
+
+const formatUtc = (key: string, options: Intl.DateTimeFormatOptions): string =>
+  toDate(key).toLocaleDateString('en-US', { timeZone: 'UTC', ...options });
+
+const formatSlotName = (key: string): string =>
+  key.length === 7
+    ? formatUtc(key, { month: 'long', year: 'numeric' })
+    : formatPanelDate(key);
+
+/** "Dec 23 – Dec 29", "Jan – Dec 2026"; years only where they are needed. */
+const formatWindow = (from: string, to: string, todayKey: string): string => {
+  const isMonths = from.length === 7;
+  const base: Intl.DateTimeFormatOptions = isMonths
+    ? { month: 'short' }
+    : { month: 'short', day: 'numeric' };
+  const withYear = { ...base, year: 'numeric' as const };
+  const isOneYear = from.slice(0, 4) === to.slice(0, 4);
+  const needsYear =
+    isMonths || !isOneYear || to.slice(0, 4) !== todayKey.slice(0, 4);
+  return `${formatUtc(from, isOneYear ? base : withYear)} – ${formatUtc(to, needsYear ? withYear : base)}`;
+};
+
+const LINK_CLASS =
+  'pressable-inline focus-ring -my-1.5 flex shrink-0 items-center rounded-md py-1.5 font-semibold text-accent-blue';
 
 export const CalorieStatsTrackerModal = ({
   isOpen,
   isClosing,
   onClose,
-}: ModalBaseProps) => {
-  return (
-    <ModalShell
-      isOpen={isOpen}
-      isClosing={isClosing}
-      onClose={onClose}
-      overlayClassName="fixed inset-0 bg-surface/70 p-0! flex-none! items-stretch! justify-stretch!"
-      contentClassName="fixed inset-0 w-screen h-screen p-0 bg-background rounded-none border-none max-h-none! flex flex-col pt-[env(safe-area-inset-top)] keyboard-bottom-inset pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
-    >
-      <div className="flex items-center justify-between gap-3 px-4 py-3 fullscreen-header bg-background border-b border-border shrink-0">
-        <div className="flex items-center gap-3 min-w-0">
-          <FullscreenBackButton onClick={() => onClose?.()} />
-          <h3 className="text-foreground font-bold text-xl leading-tight truncate">
-            Calorie Stats
-          </h3>
-        </div>
-      </div>
+  liveTargetCalories,
+  onOpenDay,
+  onEditCalorieTarget,
+  onEditMacroTargets,
+}: CalorieStatsTrackerModalProps) => {
+  const units = useUnits();
+  const { nutritionData, userData } = useEnergyMapStore(
+    (state) => ({
+      nutritionData: state.nutritionData,
+      userData: state.userData,
+    }),
+    shallow
+  );
+  const infoModal = useAnimatedModal();
+  const [viewMode, setViewMode] = useState<TrackerViewMode>('7d');
+  const [metric, setMetric] = useState<StatsMetric>('calories');
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  // First slot in view; `null` follows the latest one.
+  const [startIndex, setStartIndex] = useState<number | null>(null);
+  if (!isOpen && (selectedKey !== null || startIndex !== null)) {
+    setSelectedKey(null);
+    setStartIndex(null);
+  }
 
-      <div className="flex-1 fullscreen-body bg-surface border-t border-border overflow-y-auto flex flex-col">
-        <div className="flex-1 flex flex-col items-center justify-center px-6 py-10 text-center">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-surface-highlight border border-border/60 shadow-sm">
-            <ChartColumnBig
-              size={30}
-              className="text-accent-blue"
-              aria-hidden="true"
-            />
+  const todayKey = getTodayDateKey();
+  const tolerance =
+    userData.onTargetToleranceKcal ?? DEFAULT_ON_TARGET_TOLERANCE_KCAL;
+  const { dailySnapshots } = userData;
+  const viewIndex = VIEW_MODES.findIndex(({ key }) => key === viewMode);
+  const { windowSize, scope } = VIEW_MODES[viewIndex];
+  const isMonths = viewMode === '12m';
+
+  const liveMacroTargets = useMemo(
+    () =>
+      resolveMacroTargetGrams({
+        targetCalories: liveTargetCalories,
+        macroSplit: userData.macroRecommendationSplit,
+        macroLocks: userData.macroLocks,
+        userData,
+      }),
+    [liveTargetCalories, userData]
+  );
+  const days = useMemo(
+    () =>
+      buildStatsDays({
+        nutritionData,
+        dailySnapshots,
+        liveTargetCalories,
+        liveMacroTargets,
+        tolerance,
+        todayKey,
+      }),
+    [
+      dailySnapshots,
+      liveMacroTargets,
+      liveTargetCalories,
+      nutritionData,
+      todayKey,
+      tolerance,
+    ]
+  );
+  const slots = useMemo(
+    () =>
+      (isMonths ? buildMonthSlots : buildDaySlots)(days, windowSize, tolerance),
+    [days, isMonths, tolerance, windowSize]
+  );
+
+  const lastStart = Math.max(0, slots.length - windowSize);
+  const firstVisible = Math.min(startIndex ?? lastStart, lastStart);
+  const visibleSlots = useMemo(
+    () => slots.slice(firstVisible, firstVisible + windowSize),
+    [firstVisible, slots, windowSize]
+  );
+  const visibleDays = useMemo(
+    () => visibleSlots.flatMap((slot) => slot.days),
+    [visibleSlots]
+  );
+  const summary = useMemo(
+    () => summarizeStatsDays(visibleDays, tolerance),
+    [tolerance, visibleDays]
+  );
+  const selected = selectedKey
+    ? (slots.find(({ key }) => key === selectedKey) ?? null)
+    : null;
+  const breakdownDays = useMemo(
+    () =>
+      selected
+        ? getBreakdownDays(selected.days, { includeToday: !isMonths })
+        : getBreakdownDays(visibleDays),
+    [isMonths, selected, visibleDays]
+  );
+
+  const style = getStatsMetricStyle(metric);
+  const isCalories = metric === 'calories';
+  const totals = selected ? selected.totals : summary.averages;
+  const liveTargets = {
+    calories: liveTargetCalories ?? null,
+    ...(liveMacroTargets ?? { protein: null, fats: null, carbs: null }),
+  };
+  const getTarget = (key: StatsMetric): number | null => {
+    if (!selected) {
+      return summary.loggedDays > 0 ? summary.targets[key] : liveTargets[key];
+    }
+    return key === 'calories'
+      ? selected.targetCalories
+      : (selected.macroTargets?.[key] ?? null);
+  };
+  const formatTile = (key: StatsMetric, value: number | null | undefined) =>
+    key === 'calories'
+      ? units.energy.value(value)
+      : formatStatsAmount(value, key, units);
+
+  const hasEnoughDays = summary.loggedDays >= MIN_STATS_DAYS;
+  const deviation = summary.deviations[metric];
+  const describeWindow = (): string => {
+    if (!hasEnoughDays) {
+      return `Insufficient data (${summary.loggedDays} of ${MIN_STATS_DAYS} days)`;
+    }
+    return deviation === null
+      ? 'No target recorded'
+      : `Avg deviation ${formatStatsDeviation(deviation, metric, units)}/day`;
+  };
+  const describeMacroReference = (): string => {
+    const { borrowedMacroDays, loggedDays } = summary;
+    if (borrowedMacroDays === 0) return 'vs daily target';
+    return borrowedMacroDays === loggedDays
+      ? 'vs current target'
+      : `${borrowedMacroDays} of ${loggedDays} vs current target`;
+  };
+
+  const hasUnjudgedDays =
+    isCalories &&
+    visibleSlots.some((slot) => slot.totals && !slot.isToday && !slot.status);
+  const isMacroTargetBorrowed = visibleDays.every(
+    (day) => day.isToday || !day.hasOwnMacroTargets
+  );
+  const legend = isCalories
+    ? [
+        { label: 'On target', swatch: 'h-2.5 bg-accent-green' },
+        { label: 'Off target', swatch: 'h-2.5 bg-accent-blue' },
+        ...(hasUnjudgedDays
+          ? [{ label: 'No target', swatch: 'h-2.5 bg-muted/60' }]
+          : []),
+        { label: 'Target range', swatch: 'h-2.5 bg-accent-green/30' },
+      ]
+    : [
+        { label: style.label, swatch: `h-2.5 ${style.fillClass}` },
+        {
+          label:
+            isMacroTargetBorrowed && liveMacroTargets
+              ? `Current target, ${formatStatsAmount(liveTargets[metric], metric, units)}`
+              : 'Target',
+          swatch: 'border-t-2 border-dashed border-accent-green',
+        },
+      ];
+
+  const changeView = (nextMode: TrackerViewMode, start: number | null) => {
+    setViewMode(nextMode);
+    setSelectedKey(null);
+    setStartIndex(start);
+  };
+  const showDaysOf = (month: StatsSlot) => {
+    const lastDay = month.days[month.days.length - 1].date;
+    const index = days.findIndex(({ date }) => date === lastDay);
+    // The 30-day view starts with 29 empty slots, so the window ending on day
+    // `index` also starts at slot `index`.
+    changeView('30d', index === days.length - 1 ? null : index);
+  };
+  const selectedAction = selected && {
+    label: isMonths
+      ? 'View days'
+      : selected.totals
+        ? 'Open in Tracker'
+        : 'Log food',
+    run: () =>
+      isMonths ? showDaysOf(selected) : onOpenDay?.(selected.days[0].date),
+  };
+
+  return (
+    <>
+      <ModalShell
+        isOpen={isOpen}
+        isClosing={isClosing}
+        onClose={onClose}
+        overlayClassName="fixed inset-0 bg-surface/70 p-0! flex-none! items-stretch! justify-stretch!"
+        contentClassName="fixed inset-0 w-screen h-screen p-0 bg-background rounded-none border-none max-h-none! flex flex-col pt-[env(safe-area-inset-top)] keyboard-bottom-inset pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
+      >
+        <div className="flex items-center justify-between gap-3 px-4 py-3 fullscreen-header bg-background border-b border-border shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <FullscreenBackButton onClick={() => onClose?.()} />
+            <h3 className="text-foreground font-bold text-xl leading-tight truncate">
+              Calorie Stats
+            </h3>
           </div>
-          <h4 className="mt-5 text-xl font-bold text-foreground">
-            Coming soon
-          </h4>
-          <p className="mt-2 max-w-xs text-sm text-muted">
-            Detailed calorie and macro stats will live here.
-          </p>
+          <FullscreenHeaderActionPill isGroup ariaLabel="Calorie stats actions">
+            <FullscreenHeaderActionButton
+              icon={GoalTargetIcon}
+              label="Targets"
+              position="first"
+              onClick={() =>
+                (isCalories ? onEditCalorieTarget : onEditMacroTargets)?.()
+              }
+              ariaLabel={
+                isCalories ? 'Edit calorie target' : 'Edit macro targets'
+              }
+            />
+            <FullscreenHeaderActionDivider />
+            <FullscreenHeaderActionButton
+              icon={Info}
+              label="Info"
+              position="last"
+              onClick={infoModal.open}
+              ariaLabel="About calorie stats"
+            />
+          </FullscreenHeaderActionPill>
         </div>
-      </div>
-    </ModalShell>
+
+        <div className="flex-1 fullscreen-body bg-surface border-t border-border overflow-y-auto flex flex-col">
+          {days.length === 0 ? (
+            <div className="flex flex-1 items-center justify-center">
+              <ModalEmptyState
+                icon={ChartColumnBig}
+                title="No intake data"
+                description="Statistics appear once food is logged in the Tracker."
+              >
+                <button
+                  type="button"
+                  className={EMPTY_STATE_ACTION_CLASS}
+                  onClick={() => onOpenDay?.(todayKey)}
+                >
+                  Log food
+                </button>
+              </ModalEmptyState>
+            </div>
+          ) : (
+            <>
+              <div className="px-4 pt-3 pb-1 shrink-0">
+                <div className="relative flex items-center gap-2 p-1 bg-surface-highlight rounded-lg">
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-y-1 rounded-md shadow-md bg-accent-blue"
+                    style={{
+                      left: 'var(--spacing)',
+                      width: 'calc((100% - var(--spacing) * 6) / 3)',
+                      transform: `translate3d(calc(${viewIndex * 100}% + var(--spacing) * ${viewIndex * 2}), 0, 0)`,
+                      transition:
+                        'transform 0.24s cubic-bezier(0.32, 0.72, 0, 1)',
+                    }}
+                  />
+                  {VIEW_MODES.map(({ key, label }) => (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={key === viewMode}
+                      onClick={() => {
+                        if (key !== viewMode) changeView(key, null);
+                      }}
+                      className={`relative z-10 flex-1 flex items-center justify-center px-3 py-2 rounded-md text-sm font-medium transition-colors focus-ring ${
+                        key === viewMode
+                          ? 'text-primary-foreground'
+                          : 'text-muted md:hover:text-foreground'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="shrink-0 px-4 pt-2">
+                <div className="flex items-center justify-between gap-3 text-[11.5px] text-muted">
+                  {selected ? (
+                    <>
+                      <span className="min-w-0 truncate text-foreground">
+                        {formatSlotName(selected.key)}
+                        {isMonths && ' · daily average'}
+                        {selected.isToday && ' · in progress'}
+                      </span>
+                      <button
+                        type="button"
+                        className={LINK_CLASS}
+                        onClick={() => setSelectedKey(null)}
+                      >
+                        Clear selection
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <span className="min-w-0 truncate">
+                        Daily avg ·{' '}
+                        {formatWindow(
+                          visibleSlots[0].key,
+                          visibleSlots[visibleSlots.length - 1].key,
+                          todayKey
+                        )}
+                      </span>
+                      <span className="shrink-0">
+                        {summary.finishedDays > 0
+                          ? `${summary.loggedDays} of ${summary.finishedDays} ${summary.finishedDays === 1 ? 'day' : 'days'} logged`
+                          : 'No full days'}
+                      </span>
+                    </>
+                  )}
+                </div>
+                <div className="mt-2 grid grid-cols-4 gap-1.5">
+                  {STATS_METRIC_STYLES.map(({ key, label, fillClass }) => (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={key === metric}
+                      onClick={() => setMetric(key)}
+                      className={`press-feedback focus-ring min-w-0 rounded-[10px] border px-2 py-2.5 text-left ${
+                        key === metric
+                          ? 'border-accent-blue bg-accent-blue/20'
+                          : 'border-border bg-surface-highlight/40'
+                      }`}
+                    >
+                      <span
+                        className={`flex items-center gap-1.5 text-[11px] ${key === metric ? 'text-foreground' : 'text-muted'}`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`h-[7px] w-[7px] shrink-0 rounded-full ${fillClass}`}
+                        />
+                        {label}
+                      </span>
+                      <span className="mt-0.5 block whitespace-nowrap text-[17px] font-bold leading-tight text-foreground">
+                        {formatTile(key, totals?.[key])}
+                      </span>
+                      <span className="mt-0.5 block whitespace-nowrap text-[10px] text-muted">
+                        Target {formatTile(key, getTarget(key))}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex shrink-0 items-center justify-between gap-2 px-4 pt-3 pb-2">
+                <h4 className="min-w-0 text-[14px] font-bold text-foreground">
+                  {selected
+                    ? describeStatsSlot(selected, metric, units)
+                    : describeWindow()}
+                </h4>
+                {selectedAction ? (
+                  <button
+                    type="button"
+                    className={`${LINK_CLASS} text-[12px]`}
+                    onClick={selectedAction.run}
+                  >
+                    {selectedAction.label}
+                    <ChevronRight size={14} aria-hidden="true" />
+                  </button>
+                ) : (
+                  hasEnoughDays &&
+                  (isCalories ? (
+                    summary.judgedDays > 0 && (
+                      <span className="shrink-0 text-[12px] font-semibold text-accent-green">
+                        On target {summary.onTargetDays}/{summary.judgedDays}{' '}
+                        days
+                      </span>
+                    )
+                  ) : (
+                    <span className="shrink-0 text-[12px] font-semibold text-muted">
+                      {describeMacroReference()}
+                    </span>
+                  ))
+                )}
+              </div>
+
+              <div className="shrink-0">
+                <CalorieStatsChart
+                  key={viewMode}
+                  slots={slots}
+                  viewMode={viewMode}
+                  windowSize={windowSize}
+                  startIndex={firstVisible}
+                  metric={metric}
+                  selectedKey={selected?.key ?? null}
+                  formatSlotName={formatSlotName}
+                  onSelect={setSelectedKey}
+                  onStartIndexChange={(index) =>
+                    setStartIndex(index >= lastStart ? null : index)
+                  }
+                />
+              </div>
+              <ul className="flex shrink-0 flex-wrap justify-center gap-x-3.5 gap-y-1 px-4 pt-1.5 pb-3 text-[11px] text-muted">
+                {legend.map(({ label, swatch }) => (
+                  <li key={label} className="flex items-center gap-1.5">
+                    <span
+                      aria-hidden="true"
+                      className={`w-2.5 rounded-xs ${swatch}`}
+                    />
+                    {label}
+                  </li>
+                ))}
+              </ul>
+
+              <div className="shrink-0 pb-7">
+                {breakdownDays.length > 0 ? (
+                  <CalorieStatsBreakdown
+                    days={breakdownDays}
+                    nutritionData={nutritionData}
+                    metric={metric}
+                    scopeLabel={selected ? formatSlotName(selected.key) : scope}
+                    hasWeekdays={!selected && viewMode !== '7d'}
+                  />
+                ) : (
+                  <div className="border-t border-border px-10 py-11 text-center">
+                    <p className="text-[15px] font-bold text-foreground">
+                      No intake data
+                    </p>
+                    <p className="mt-1.5 text-[12.5px] text-muted">
+                      {selected && !isMonths
+                        ? 'Day excluded from all averages.'
+                        : 'No finished days with food in this period.'}
+                    </p>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      </ModalShell>
+      <CalorieStatsInfoModal
+        isOpen={infoModal.isOpen}
+        isClosing={infoModal.isClosing}
+        onClose={infoModal.requestClose}
+        tolerance={tolerance}
+      />
+    </>
   );
 };
 

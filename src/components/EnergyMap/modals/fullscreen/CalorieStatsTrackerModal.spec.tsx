@@ -1,45 +1,240 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
+import {
+  getTodayDateKey,
+  shiftDateKey,
+} from '../../../../utils/data/dateKeys.ts';
+import { formatPanelDate } from '../../../../utils/visuals/trackerHelpers.tsx';
 import { CalorieStatsTrackerModal } from './CalorieStatsTrackerModal.tsx';
+import type { ComponentProps } from 'react';
+import type { FoodEntry, NutritionData } from '../../../../types/food.ts';
+import type { DailySnapshots } from '../../../../types/snapshots.ts';
 
-describe('CalorieStatsTrackerModal', () => {
-  it('renders nothing while closed', () => {
-    render(
-      <CalorieStatsTrackerModal
-        isOpen={false}
-        isClosing={false}
-        onClose={vi.fn()}
-      />
-    );
+const TODAY = getTodayDateKey();
+const daysAgo = (count: number) => shiftDateKey(TODAY, -count)!;
 
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+const entry = (name: string, calories: number, protein: number): FoodEntry => ({
+  id: `${name}-${calories}`,
+  name,
+  calories,
+  protein,
+  carbs: 100,
+  fats: 50,
+  grams: 100,
+});
+
+// Saved calorie target 2200, so the range is 2100 – 2300.
+const snapshot = { tdee: 2500, goalTarget: 300, goalAtSnapshot: 'cutting' };
+
+const seed = (
+  meals: Record<string, Record<string, FoodEntry[]>>,
+  snapshots: Record<string, object> = {}
+) => {
+  const { userData } = useEnergyMapStore.getState();
+  useEnergyMapStore.setState({
+    nutritionData: meals as NutritionData,
+    userData: {
+      ...userData,
+      onTargetToleranceKcal: 100,
+      dailySnapshots: snapshots as DailySnapshots,
+    },
+  });
+};
+
+/** On target, over, no food, on target, today. */
+const seedWeek = () =>
+  seed(
+    {
+      [daysAgo(4)]: { breakfast: [entry('Oats', 2200, 100)] },
+      [daysAgo(3)]: { dinner: [entry('Pizza', 2800, 130)] },
+      [daysAgo(1)]: { lunch: [entry('Rice', 2200, 130)] },
+      [TODAY]: { lunch: [entry('Rice', 1000, 40)] },
+    },
+    Object.fromEntries([4, 3, 2, 1].map((ago) => [daysAgo(ago), snapshot]))
+  );
+
+const renderModal = (
+  props: Partial<ComponentProps<typeof CalorieStatsTrackerModal>> = {}
+) =>
+  render(
+    <CalorieStatsTrackerModal
+      isOpen
+      isClosing={false}
+      onClose={vi.fn()}
+      liveTargetCalories={2000}
+      {...props}
+    />
+  );
+
+const getDay = (ago: number) =>
+  screen.getByRole('button', {
+    name: new RegExp(`^${formatPanelDate(daysAgo(ago))},`),
   });
 
-  it('renders the fullscreen placeholder header and body when open', () => {
-    render(
-      <CalorieStatsTrackerModal isOpen isClosing={false} onClose={vi.fn()} />
-    );
+const getTile = (label: string) =>
+  screen.getByRole('button', { name: new RegExp(`^${label}.*Target`) });
 
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(
-      screen.getByRole('heading', { name: 'Calorie Stats' })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('heading', { name: 'Coming soon' })
-    ).toBeInTheDocument();
+describe('CalorieStatsTrackerModal', () => {
+  const initial = useEnergyMapStore.getState();
+  beforeEach(() => seed({}));
+  afterEach(() => useEnergyMapStore.setState(initial, true));
+
+  it('renders nothing while closed', () => {
+    renderModal({ isOpen: false });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('calls onClose from the back button and Escape key', () => {
     const onClose = vi.fn();
-    render(
-      <CalorieStatsTrackerModal isOpen isClosing={false} onClose={onClose} />
-    );
+    renderModal({ onClose });
 
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(onClose).toHaveBeenCalledTimes(1);
 
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('leads to the Tracker while nothing was ever logged', async () => {
+    const onOpenDay = vi.fn();
+    renderModal({ onOpenDay });
+    expect(
+      screen.getByRole('heading', { name: 'No intake data' })
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Log food' }));
+    expect(onOpenDay).toHaveBeenCalledWith(TODAY);
+  });
+
+  it('averages the finished days with food', () => {
+    seedWeek();
+    renderModal();
+    expect(screen.getByText('3 of 4 days logged')).toBeInTheDocument();
+    expect(getTile('Calories')).toHaveTextContent('2,400Target 2,200');
+    expect(getTile('Protein')).toHaveTextContent('120 g');
+    expect(
+      screen.getByRole('heading', { name: 'Avg deviation +200 kcal/day' })
+    ).toBeInTheDocument();
+    expect(screen.getByText('On target 2/3 days')).toBeInTheDocument();
+  });
+
+  it('waits for three full days before stating a deviation', () => {
+    seed({
+      [daysAgo(1)]: { lunch: [entry('Rice', 2200, 130)] },
+      [TODAY]: { lunch: [entry('Rice', 1000, 40)] },
+    });
+    renderModal();
+    expect(
+      screen.getByRole('heading', { name: 'Insufficient data (1 of 3 days)' })
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^On target \d/)).toBeNull();
+  });
+
+  it('turns the whole screen to a tapped day and back', async () => {
+    seedWeek();
+    const onOpenDay = vi.fn();
+    renderModal({ onOpenDay });
+
+    await userEvent.click(getDay(3));
+    expect(getDay(3)).toHaveAttribute('aria-pressed', 'true');
+    expect(getTile('Calories')).toHaveTextContent('2,800Target 2,200');
+    expect(
+      screen.getByRole('heading', { name: '500 kcal above range' })
+    ).toBeInTheDocument();
+    expect(screen.getByText('Pizza')).toBeInTheDocument();
+    expect(screen.queryByText('Oats')).toBeNull();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Open in Tracker' })
+    );
+    expect(onOpenDay).toHaveBeenCalledWith(daysAgo(3));
+
+    // A day without food shows dashes, never zeros.
+    await userEvent.click(getDay(2));
+    expect(getTile('Calories')).toHaveTextContent('—');
+    expect(
+      screen.getByText('Day excluded from all averages.')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Log food' })
+    ).toBeInTheDocument();
+
+    await userEvent.click(getDay(0));
+    expect(
+      screen.getByRole('heading', { name: '900 – 1,100 kcal remaining' })
+    ).toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Clear selection' })
+    );
+    expect(screen.getByText('3 of 4 days logged')).toBeInTheDocument();
+  });
+
+  it('switches to a macro and says which target it is measured against', async () => {
+    seedWeek();
+    const onEditCalorieTarget = vi.fn();
+    const onEditMacroTargets = vi.fn();
+    renderModal({ onEditCalorieTarget, onEditMacroTargets });
+
+    await userEvent.click(getTile('Protein'));
+    expect(screen.getByText('vs current target')).toBeInTheDocument();
+    expect(screen.getByText(/^Current target, \d+ g$/)).toBeInTheDocument();
+    expect(screen.getByText('Protein by meal, avg/day')).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Edit macro targets' })
+    );
+    expect(onEditMacroTargets).toHaveBeenCalledTimes(1);
+    expect(onEditCalorieTarget).not.toHaveBeenCalled();
+  });
+
+  it('measures a day against the macro targets saved with it', async () => {
+    seed(
+      { [daysAgo(1)]: { lunch: [entry('Rice', 2200, 130)] } },
+      {
+        [daysAgo(1)]: {
+          ...snapshot,
+          macroTargets: { protein: 180, carbs: 200, fats: 70 },
+        },
+      }
+    );
+    renderModal();
+    await userEvent.click(getDay(1));
+    await userEvent.click(getTile('Protein'));
+    expect(getTile('Protein')).toHaveTextContent('Target 180 g');
+    expect(
+      screen.getByRole('heading', { name: 'Deviation -50 g' })
+    ).toBeInTheDocument();
+  });
+
+  it('goes from a month to its days', async () => {
+    seedWeek();
+    renderModal();
+    await userEvent.click(screen.getByRole('button', { name: '12 Months' }));
+    expect(screen.getByText('Average by weekday')).toBeInTheDocument();
+
+    const months = within(
+      screen.getByRole('group', { name: 'Calories chart' })
+    ).getAllByRole('button');
+    await userEvent.click(months[months.length - 1]);
+    expect(screen.getByText(/· daily average$/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'View days' }));
+    expect(screen.getByRole('button', { name: '30 Days' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(getDay(0)).toBeInTheDocument();
+  });
+
+  it('explains how the numbers are counted', async () => {
+    seedWeek();
+    renderModal();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'About calorie stats' })
+    );
+    expect(
+      screen.getByRole('heading', { name: 'About Calorie Stats' })
+    ).toBeInTheDocument();
+    expect(screen.getByText(/within 100 kcal either side/)).toBeInTheDocument();
   });
 });

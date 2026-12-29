@@ -2035,10 +2035,21 @@ export const EnergyMapCalculator = () => {
     showStepTrackerModal();
   }, [showStepTrackerModal]);
 
-  const { open: openCalorieStatsTrackerModal } = calorieStatsTrackerModal;
+  const {
+    open: openCalorieStatsTrackerModal,
+    requestClose: closeCalorieStatsTrackerModal,
+  } = calorieStatsTrackerModal;
   const openCalorieStatsTracker = useCallback(() => {
     openCalorieStatsTrackerModal();
   }, [openCalorieStatsTrackerModal]);
+  // Calorie Stats may lie on the food calendar; both make way for the Tracker.
+  const handleOpenStatsDay = (date: DateKey) => {
+    handleNavigateToTrackerDate(date);
+    closeCalorieStatsTrackerModal();
+    if (calendarModal.isOpen) {
+      calendarModal.requestClose();
+    }
+  };
 
   const {
     tempAge,
@@ -3786,6 +3797,10 @@ export const EnergyMapCalculator = () => {
             isOpen={calorieStatsTrackerModal.isOpen}
             isClosing={calorieStatsTrackerModal.isClosing}
             onClose={calorieStatsTrackerModal.requestClose}
+            liveTargetCalories={selectedCalorieTargetData?.targetCalories}
+            onOpenDay={handleOpenStatsDay}
+            onEditCalorieTarget={showCalorieMapModal}
+            onEditMacroTargets={openMacroPickerModal}
           />
         </Suspense>
       )}

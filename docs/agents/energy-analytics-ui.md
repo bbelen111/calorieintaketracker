@@ -29,6 +29,17 @@
 - **Calorie Map feedback & pin hint:** switching targets in `CalorieMapModal` fires `showToast` (`services/toast.ts` → `ToastHost`, same glass pill styling as Food Search; skipped when tapping the already-active target). Hold-to-pin on Step Ranges renders `PinHintToast` pinned over the bottom of the modal viewport and is gated by its own persisted `userData.hasSeenCalorieMapPinHint` flag (`markCalorieMapPinHintSeen()`), separate from `hasSeenTypePinHint`.
 - Covered by `CalorieBreakdownModal.spec.tsx` (both tabs, current-goal marking, height floor, step source, `Change Target`), `CalorieMapModal.spec.tsx` (target-change toast, `hasSeenCalorieMapPinHint`), `ToastHost.spec.tsx`, and the orchestrator's `handleOpenCalorieBreakdown` wiring.
 
+### Calorie Stats
+
+- `CalorieStatsTrackerModal` (`modals/fullscreen/`) opens from the Tracker's `Stats` button and the food calendar's `Calorie stats` link. It owns the range (7 days, 30 days, 12 months), the metric and the selection; `panels/CalorieStatsChart.tsx` draws the bars, `panels/CalorieStatsBreakdown.tsx` everything below them.
+- **All numbers come from `utils/calculations/calorieStats.ts`** (`tests/utils/calorieStats.test.ts`): `buildStatsDays` lists every day since the first log, `buildDaySlots` / `buildMonthSlots` turn them into bars, `summarizeStatsDays` gives averages, targets and deviations, and `getStatsSources` / `getStatsMacroSplit` / `getStatsWeekdays` the breakdown.
+- **Averages cover finished days with food.** Today and days without food are left out everywhere, and a missing value is `—`, never 0. Below `MIN_STATS_DAYS` logged days the headline reads `Insufficient data (n of 3 days)`.
+- **Each day is judged by its own targets.** Calories use the saved snapshot target; a finished day without one is averaged but not judged (grey bar). Macros use `snapshot.macroTargets`; days saved without them borrow the current targets, and the screen says so (`vs current target`).
+- **Deviation is intake minus target**, so eating above target is `+`. This matches the app's display sign, not the stored `deficit`.
+- **Selecting a bar switches the whole screen to that day or month** instead of opening a selection card, which would cover the tapped bar. A swipe clears the selection. `Open in Tracker` / `Log food` close Calorie Stats and a food calendar under it; `View days` opens the 30-day view ending with that month.
+- **The chart mounts only the slots around the view** (one window before, two after) and scales its axis over the whole history, so it holds still while swiping. Its scroll position follows `startIndex`; a settled swipe is within half a slot of it and is not moved again.
+- The target button opens Calorie Map for calories and the macro picker for a macro.
+
 ### Daily NEAT Override Frontend
 
 - `DailyNeatOverrideModal` (`modals/forms/DailyNeatOverrideModal.tsx`) is the session quick-sheet for today's **daily NEAT override**. It may show an advisory heart-rate chip (`heartRateAdvice` from `assessNeatFromHeartRate`) that only stages the next preset up/down — never applied automatically (see `docs/agents/heart-rate.md`). It is mounted with an `isOpen || isClosing` guard, keyed by a version counter so it re-freshes its selection state on each open (no setState-in-effect on open).

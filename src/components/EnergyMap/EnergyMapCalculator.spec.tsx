@@ -1452,6 +1452,14 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     expect(
       within(calendarDialog).getByRole('heading', { name: 'Food' })
     ).toBeInTheDocument();
+
+    // Going to a day leaves both for the Tracker.
+    await user.click(
+      within(calendarDialog).getByRole('button', { name: 'Calorie stats' })
+    );
+    await screen.findByRole('heading', { name: 'Calorie Stats' });
+    await user.click(screen.getByRole('button', { name: 'Log food' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('opens unified Calorie Map from Home with Edit Ranges header button and inline target controls', async () => {
