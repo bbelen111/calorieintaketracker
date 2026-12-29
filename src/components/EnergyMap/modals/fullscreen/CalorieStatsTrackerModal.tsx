@@ -237,7 +237,8 @@ export const CalorieStatsTrackerModal = ({
   const legend = isCalories
     ? [
         { label: 'On target', swatch: 'h-2.5 bg-accent-green' },
-        { label: 'Off target', swatch: 'h-2.5 bg-accent-blue' },
+        { label: 'Above target', swatch: 'h-2.5 bg-accent-red' },
+        { label: 'Below target', swatch: 'h-2.5 bg-accent-blue' },
         ...(hasUnjudgedDays
           ? [{ label: 'No target', swatch: 'h-2.5 bg-muted/60' }]
           : []),

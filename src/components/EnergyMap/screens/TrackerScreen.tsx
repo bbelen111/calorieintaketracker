@@ -62,13 +62,13 @@ import { useReducedMotionPreference } from '../../../hooks/useMotionMode.ts';
 import { normalizeOnTargetTolerance } from '../../../constants/goals/onTarget.ts';
 import {
   INTAKE_TARGET_STATUS,
+  NO_FOOD_CELL_CLASS,
   describeIntakeRemaining,
   formatIntakeRange,
-  getDayIntakeProgress,
   judgeIntakeAgainstTarget,
   resolveDayCalorieTarget,
 } from '../../../utils/calculations/dayLedgerPresentation.ts';
-import { getNutritionTotalsForDate } from '../../../utils/phases/phases.ts';
+import { getFoodDay } from '../../../utils/calculations/foodCalendar.ts';
 import type { KeyboardEvent } from 'react';
 import type { ActiveTargetCue } from '../../../utils/calculations/calorieTargetPresentation.ts';
 import type {
@@ -503,18 +503,17 @@ export const TrackerScreen = memo(function TrackerScreen({
     snapshot: store.dailySnapshots?.[shownDate],
     liveTargetCalories,
   });
-  const weekProgress = useMemo(
+  const weekFoodDays = useMemo(
     () =>
       Object.fromEntries(
         weekDates.map(({ key }) => [
           key,
-          getDayIntakeProgress({
-            dateKey: key,
-            todayKey,
-            intake: getNutritionTotalsForDate(resolvedNutritionData, key)
-              .calories,
-            snapshot: store.dailySnapshots?.[key],
+          getFoodDay(key, {
+            nutritionData: resolvedNutritionData,
+            dailySnapshots: store.dailySnapshots,
             liveTargetCalories,
+            tolerance: resolvedTolerance,
+            todayKey,
           }),
         ])
       ),
@@ -522,6 +521,7 @@ export const TrackerScreen = memo(function TrackerScreen({
       weekDates,
       todayKey,
       resolvedNutritionData,
+      resolvedTolerance,
       store.dailySnapshots,
       liveTargetCalories,
     ]
@@ -689,15 +689,6 @@ export const TrackerScreen = memo(function TrackerScreen({
     } else {
       setInternalSelectedDate(iso);
     }
-  };
-
-  const hasEntriesForDate = (dateKey: DateKey) => {
-    const data = resolvedNutritionData[dateKey];
-    if (!data) return false;
-    return MEAL_TYPE_ORDER.some((mealTypeId) => {
-      const entries = Array.isArray(data[mealTypeId]) ? data[mealTypeId] : [];
-      return entries.length > 0;
-    });
   };
 
   const mealsHeaderContent = (
@@ -1046,9 +1037,9 @@ export const TrackerScreen = memo(function TrackerScreen({
                   const isSelected = weekDate.key === selectedDate;
                   const isToday = weekDate.key === todayKey;
                   const isFuture = weekDate.key > todayKey;
-                  const hasEntries = hasEntriesForDate(weekDate.key);
                   const isSunday = weekDate.weekday === 'Sun';
-                  const progress = weekProgress[weekDate.key];
+                  const { progress, isOnTarget, isOverTarget, isNoFood } =
+                    weekFoodDays[weekDate.key];
                   return (
                     <button
                       key={`week-${weekDate.key}`}
@@ -1068,7 +1059,9 @@ export const TrackerScreen = memo(function TrackerScreen({
                           ? 'bg-surface-highlight/20 border-border/30 text-muted/70 cursor-default'
                           : isSelected
                             ? 'bg-primary border-accent-blue text-primary-foreground active:scale-95 shadow-xs'
-                            : 'bg-surface-highlight/60 border-border/50 text-foreground/80 md:hover:bg-surface-highlight/70 active:scale-95 shadow-xs'
+                            : isNoFood
+                              ? `${NO_FOOD_CELL_CLASS} text-muted md:hover:bg-surface-highlight/70 active:scale-95`
+                              : 'bg-surface-highlight/60 border-border/50 text-foreground/80 md:hover:bg-surface-highlight/70 active:scale-95 shadow-xs'
                       } ${isToday && !isSelected ? 'ring-1 ring-accent-blue/70' : ''}`}
                     >
                       {!isFuture && progress != null && (
@@ -1081,15 +1074,13 @@ export const TrackerScreen = memo(function TrackerScreen({
                           }
                         />
                       )}
-                      {!isFuture && hasEntries && (
+                      {(isOnTarget || isOverTarget) && (
                         <span
                           aria-hidden="true"
-                          data-testid="tracker-week-entry-dot"
-                          className={`absolute top-1.5 right-1.5 h-1 w-1 rounded-full ${
-                            isSelected
-                              ? 'bg-primary-foreground'
-                              : 'bg-accent-blue'
-                          }`}
+                          data-testid="tracker-week-target-dot"
+                          className={`absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full ${
+                            isOverTarget ? 'bg-accent-red' : 'bg-accent-green'
+                          } ${isSelected ? 'ring-1 ring-primary-foreground' : ''}`}
                         />
                       )}
                       <span
@@ -1100,6 +1091,15 @@ export const TrackerScreen = memo(function TrackerScreen({
                       <span className="text-[13px] font-semibold">
                         {weekDate.day}
                       </span>
+                      {(isOnTarget || isOverTarget || isNoFood) && (
+                        <span className="sr-only">
+                          {isNoFood
+                            ? ', no food logged'
+                            : isOverTarget
+                              ? ', over target'
+                              : ', on target'}
+                        </span>
+                      )}
                     </button>
                   );
                 })}

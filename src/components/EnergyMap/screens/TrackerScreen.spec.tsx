@@ -18,6 +18,7 @@ import { getDefaultEnergyMapData } from '../../../utils/data/storage.ts';
 import { DEFAULT_UNIT_PREFERENCES } from '../../../constants/units/units.ts';
 import { getTodayDateKey } from '../../../utils/data/dateKeys.ts';
 import { DAY_SWAP_OUT_MS } from '../../../hooks/useDaySwapAnimation.ts';
+import type { NutritionData } from '../../../types/food.ts';
 import type { DateKey } from '../../../types/primitives.ts';
 
 const HINT_TEXT = 'Tap your macros to edit the split';
@@ -266,56 +267,63 @@ describe('TrackerScreen week strip', () => {
     vi.useRealTimers();
   });
 
-  it('places the entry indicator dot in the top right only on days with entries', () => {
-    renderScreen({
-      selectedDate: '2026-11-27',
-      onSelectedDateChange: vi.fn(),
-      nutritionData: {
-        '2026-11-24': {
-          lunch: [
-            {
-              id: 1,
-              name: 'Test meal',
-              calories: 600,
-              protein: 0,
-              carbs: 0,
-              fats: 0,
-            },
-          ],
-        },
-        '2026-11-27': {
-          lunch: [
-            {
-              id: 2,
-              name: 'Today meal',
-              calories: 500,
-              protein: 0,
-              carbs: 0,
-              fats: 0,
-            },
-          ],
-        },
+  it('marks days on target in green, over it in red, and days without food', () => {
+    const meal = (calories: number) => ({
+      lunch: [
+        { id: calories, name: 'Meal', calories, protein: 0, carbs: 0, fats: 0 },
+      ],
+    });
+    const snapshot = { tdee: 2500, goalTarget: 300 };
+    seedStore({
+      onTargetToleranceKcal: 100,
+      dailySnapshots: {
+        '2026-11-23': snapshot,
+        '2026-11-24': snapshot,
+        '2026-11-25': snapshot,
+        '2026-11-26': snapshot,
       },
     });
+    const props = {
+      selectedDate: '2026-11-24',
+      onSelectedDateChange: vi.fn(),
+    };
+    const dot = (weekday: string) =>
+      dateButton(weekday)!.querySelector(
+        '[data-testid="tracker-week-target-dot"]'
+      );
+    const nutritionData = {
+      '2026-11-23': meal(2200),
+      '2026-11-24': meal(2800),
+      '2026-11-25': meal(1500),
+      '2026-11-27': meal(2500),
+    };
+    const overToday: NutritionData = {
+      ...nutritionData,
+      ['2026-11-27' as DateKey]: meal(2700),
+    };
+    const view = renderScreen({ ...props, nutritionData });
 
-    const tueBtn = dateButton('Tue');
-    const wedBtn = dateButton('Wed');
-    const friBtn = dateButton('Fri');
-    const tueDot = tueBtn!.querySelector(
-      '[data-testid="tracker-week-entry-dot"]'
-    );
-    const friDot = friBtn!.querySelector(
-      '[data-testid="tracker-week-entry-dot"]'
-    );
+    expect(dot('Mon')).toHaveClass('bg-accent-green');
+    expect(dateButton('Mon')).toHaveTextContent('on target');
+    expect(dot('Tue')).toHaveClass('bg-accent-red', 'ring-primary-foreground');
+    expect(dateButton('Tue')).toHaveTextContent('over target');
+    expect(dot('Wed')).toBeNull();
+    expect(dot('Thu')).toBeNull();
+    expect(dateButton('Thu')).toHaveClass('border-dashed');
+    expect(dateButton('Thu')).toHaveTextContent('no food logged');
+    // Today: nothing while it can still change, red once it is over.
+    expect(dot('Fri')).toBeNull();
 
-    expect(tueBtn).toHaveClass('py-2');
-    expect(tueDot).not.toBeNull();
-    expect(tueDot).toHaveClass('top-1.5', 'right-1.5', 'bg-accent-blue');
-    expect(friDot).not.toBeNull();
-    expect(friDot).toHaveClass('top-1.5', 'right-1.5', 'bg-primary-foreground');
-    expect(
-      wedBtn!.querySelector('[data-testid="tracker-week-entry-dot"]')
-    ).toBeNull();
+    view.rerender(
+      <TrackerScreen
+        calorieTargetCalories={2500}
+        {...props}
+        selectedDate={props.selectedDate as DateKey}
+        nutritionData={overToday}
+      />
+    );
+    expect(dot('Fri')).toHaveClass('bg-accent-red');
+    seedStore();
   });
 
   it('greys out future dates, omits their dots, and blocks clicking them', () => {
@@ -350,7 +358,7 @@ describe('TrackerScreen week strip', () => {
     );
     expect(satBtn).not.toHaveClass('opacity-50');
     expect(
-      satBtn!.querySelector('[data-testid="tracker-week-entry-dot"]')
+      satBtn!.querySelector('[data-testid="tracker-week-target-dot"]')
     ).toBeNull();
 
     fireEvent.click(satBtn!);
@@ -844,10 +852,10 @@ describe('TrackerScreen dates behind UTC', () => {
     });
 
     expect(screen.getByText('Sun').closest('button')).toHaveTextContent(
-      /^Sun1$/
+      /^Sun1, no food logged$/
     );
     expect(screen.getByText('Sat').closest('button')).toHaveTextContent(
-      /^Sat7$/
+      /^Sat7, no food logged$/
     );
     expect(screen.getByText('November 2026')).toBeInTheDocument();
   });

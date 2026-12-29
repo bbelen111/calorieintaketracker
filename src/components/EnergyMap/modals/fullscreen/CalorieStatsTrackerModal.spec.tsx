@@ -120,6 +120,37 @@ describe('CalorieStatsTrackerModal', () => {
     expect(screen.getByText('On target 2/3 days')).toBeInTheDocument();
   });
 
+  it('colours a bar by its verdict, red above the range', () => {
+    const under = daysAgo(2);
+    seed(
+      {
+        [daysAgo(3)]: { dinner: [entry('Pizza', 2800, 130)] },
+        [under]: { lunch: [entry('Soup', 1500, 40)] },
+        [daysAgo(1)]: { lunch: [entry('Rice', 2200, 130)] },
+        [TODAY]: { lunch: [entry('Cake', 2150, 40)] },
+      },
+      Object.fromEntries([3, 2, 1].map((ago) => [daysAgo(ago), snapshot]))
+    );
+    renderModal();
+    const bar = (ago: number) => within(getDay(ago)).getByTestId('stats-bar');
+    expect(bar(3)).toHaveClass('bg-accent-red');
+    expect(bar(2)).toHaveClass('bg-accent-blue');
+    expect(bar(1)).toHaveClass('bg-accent-green');
+    // Today is judged live (2000), and only once it is above the range.
+    expect(bar(0)).toHaveClass('border-dashed', 'border-accent-red');
+    expect(screen.getByText('Above target')).toBeInTheDocument();
+    expect(screen.getByText('Below target')).toBeInTheDocument();
+  });
+
+  it('keeps today blue until it is above the range', () => {
+    seedWeek();
+    renderModal();
+    expect(within(getDay(0)).getByTestId('stats-bar')).toHaveClass(
+      'border-dashed',
+      'border-accent-blue'
+    );
+  });
+
   it('waits for three full days before stating a deviation', () => {
     seed({
       [daysAgo(1)]: { lunch: [entry('Rice', 2200, 130)] },

@@ -30,6 +30,8 @@ export interface FoodDay extends Record<MacroKey, number> {
   target: ReturnType<typeof getDayIntakeAgainstTarget>;
   /** Finished and on target; today is still being eaten. */
   isOnTarget: boolean;
+  /** Above the target range; today too, since eating more cannot undo it. */
+  isOverTarget: boolean;
   /** Finished without a single entry. */
   isNoFood: boolean;
 }
@@ -93,6 +95,7 @@ export const getFoodDay = (
     progress: getDayIntakeProgress(targetInput),
     target,
     isOnTarget: isFinished && target?.status === INTAKE_TARGET_STATUS.ON_TARGET,
+    isOverTarget: target?.status === INTAKE_TARGET_STATUS.OVER,
     isNoFood: isFinished && entryCount === 0,
   };
 };

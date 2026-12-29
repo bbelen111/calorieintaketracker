@@ -233,6 +233,14 @@ export const buildDaySlots = (
   ];
 };
 
+/** Above its range; today too, though it gets no other verdict yet. */
+export const isSlotOverTarget = (slot: StatsSlot): boolean =>
+  slot.status === INTAKE_TARGET_STATUS.OVER ||
+  (slot.isToday &&
+    slot.totals !== null &&
+    slot.range !== null &&
+    Math.round(slot.totals.calories) > slot.range.high);
+
 const shiftMonthKey = (monthKey: string, months: number): string => {
   const [year, month] = monthKey.split('-').map(Number);
   const index = year * 12 + (month - 1) + months;

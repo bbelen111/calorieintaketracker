@@ -13,6 +13,7 @@ import { INTAKE_TARGET_STATUS } from '../../../../../utils/calculations/dayLedge
 import {
   formatStatsAmount,
   getStatsAxis,
+  isSlotOverTarget,
 } from '../../../../../utils/calculations/calorieStats.ts';
 import { getStatsMetricStyle } from './calorieStatsMetrics.ts';
 import type {
@@ -65,6 +66,7 @@ const isSunday = (key: string): boolean =>
   key.length === 10 && new Date(`${key}T00:00:00Z`).getUTCDay() === 0;
 
 const getCalorieFillClass = (slot: StatsSlot): string => {
+  if (isSlotOverTarget(slot)) return 'bg-accent-red';
   if (slot.status === null) return 'bg-muted/60';
   return slot.status === INTAKE_TARGET_STATUS.ON_TARGET
     ? 'bg-accent-green'
@@ -214,13 +216,18 @@ export const CalorieStatsChart = ({
         )}
         {!isPadding && (
           <span
+            data-testid="stats-bar"
             className={`absolute transition-opacity ${BAR_INSET_CLASSES[viewMode]} ${
               selectedKey && !isSelected ? 'opacity-40' : ''
             } ${
               !totals
                 ? 'border border-dashed border-muted/70'
                 : isToday
-                  ? `border-[1.5px] border-dashed ${style.openFillClass}`
+                  ? `border-[1.5px] border-dashed ${
+                      isCalories && isSlotOverTarget(slot)
+                        ? 'bg-accent-red/25 border-accent-red'
+                        : style.openFillClass
+                    }`
                   : isCalories
                     ? getCalorieFillClass(slot)
                     : style.fillClass
