@@ -69,6 +69,7 @@ import {
   resolveDayCalorieTarget,
 } from '../../../utils/calculations/dayLedgerPresentation.ts';
 import { getNutritionTotalsForDate } from '../../../utils/phases/phases.ts';
+import type { KeyboardEvent } from 'react';
 import type { ActiveTargetCue } from '../../../utils/calculations/calorieTargetPresentation.ts';
 import type {
   DayMeals,
@@ -562,9 +563,15 @@ export const TrackerScreen = memo(function TrackerScreen({
     ]
   );
 
-  const targetProtein = macroRecommendation.grams.protein;
-  const targetFats = macroRecommendation.grams.fats;
-  const targetCarbs = macroRecommendation.grams.carbs;
+  // Finished days saved before macro targets were still use the current split.
+  const savedMacroTargets = isSavedTarget
+    ? (store.dailySnapshots?.[shownDate]?.macroTargets ?? null)
+    : null;
+  const {
+    protein: targetProtein,
+    fats: targetFats,
+    carbs: targetCarbs,
+  } = savedMacroTargets ?? macroRecommendation.grams;
 
   const proteinPercent =
     targetProtein > 0
@@ -584,6 +591,12 @@ export const TrackerScreen = memo(function TrackerScreen({
   const proteinOver = targetProtein > 0 && totals.protein > targetProtein * 1.1;
   const fatsOver = targetFats > 0 && totals.fats > targetFats * 1.1;
   const carbsOver = targetCarbs > 0 && totals.carbs > targetCarbs;
+
+  const MacroCornerIcon = savedMacroTargets ? Lock : PieChart;
+  const openMacroPicker = () => {
+    setMacroHintVisible(false);
+    onOpenMacroPicker?.();
+  };
 
   const handleEditFood = (mealType: string, entryId: EntityId) => {
     onEditFoodEntry?.(mealType, entryId);
@@ -1248,23 +1261,26 @@ export const TrackerScreen = memo(function TrackerScreen({
           </div>
         </div>
 
-        {/* The whole macro ring area opens the macro split picker */}
+        {/* The whole macro ring area opens the macro split picker, except on a
+            day with saved targets, which a new split would not change. */}
         <div
-          role="button"
-          tabIndex={0}
-          aria-label="Edit macro split"
-          onClick={() => {
-            setMacroHintVisible(false);
-            onOpenMacroPicker?.();
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              setMacroHintVisible(false);
-              onOpenMacroPicker?.();
-            }
-          }}
-          className="relative grid grid-cols-3 gap-6 rounded-xl transition-all pressable-card focus-ring"
+          {...(savedMacroTargets
+            ? { role: 'group', 'aria-label': 'Macros, saved targets' }
+            : {
+                role: 'button',
+                tabIndex: 0,
+                'aria-label': 'Edit macro split',
+                onClick: openMacroPicker,
+                onKeyDown: (e: KeyboardEvent) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    openMacroPicker();
+                  }
+                },
+              })}
+          className={`relative grid grid-cols-3 gap-6 rounded-xl ${
+            savedMacroTargets ? '' : 'transition-all pressable-card focus-ring'
+          }`}
           data-day-swap=""
         >
           {/* Anchored with flex centering (not translate) because Motion owns
@@ -1275,7 +1291,7 @@ export const TrackerScreen = memo(function TrackerScreen({
             className="pointer-events-none absolute inset-x-0 bottom-full z-10 mb-1 flex justify-center"
           >
             <AnimatePresence>
-              {macroHintVisible && (
+              {macroHintVisible && !savedMacroTargets && (
                 <motion.div
                   key="macro-hint"
                   initial={{ opacity: 0, y: 6 }}
@@ -1299,7 +1315,7 @@ export const TrackerScreen = memo(function TrackerScreen({
               )}
             </AnimatePresence>
           </div>
-          <PieChart
+          <MacroCornerIcon
             className="absolute -top-1 right-0 text-muted/70"
             size={14}
             aria-hidden="true"

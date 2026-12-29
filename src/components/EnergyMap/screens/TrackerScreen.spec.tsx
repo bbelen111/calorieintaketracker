@@ -14,7 +14,7 @@ import { TrackerScreen } from './TrackerScreen.tsx';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
 import { getDefaultEnergyMapData } from '../../../utils/data/storage.ts';
 import { DEFAULT_UNIT_PREFERENCES } from '../../../constants/units/units.ts';
-import { getTodayDateKey } from '../../../utils/data/dateKeys.ts';
+import { getTodayDateKey, shiftDateKey } from '../../../utils/data/dateKeys.ts';
 import { DAY_SWAP_OUT_MS } from '../../../hooks/useDaySwapAnimation.ts';
 import type { DateKey } from '../../../types/primitives.ts';
 
@@ -848,6 +848,49 @@ describe('TrackerScreen dates behind UTC', () => {
       /^Sat7$/
     );
     expect(screen.getByText('November 2026')).toBeInTheDocument();
+  });
+});
+
+describe('TrackerScreen saved macro targets', () => {
+  const yesterday = shiftDateKey(getTodayDateKey(), -1)!;
+  const snapshot = { tdee: 2500, goalTarget: 300, goalAtSnapshot: 'cutting' };
+  const macroTargets = { protein: 187, carbs: 211, fats: 67 };
+
+  it("measures a finished day against that day's macros, read-only", () => {
+    const onOpenMacroPicker = vi.fn();
+    seedStore({
+      dailySnapshots: { [yesterday]: { ...snapshot, macroTargets } },
+    });
+    renderScreen({ selectedDate: yesterday, onOpenMacroPicker });
+
+    const rings = screen.getByRole('group', { name: 'Macros, saved targets' });
+    expect(rings).toHaveTextContent('187g');
+    expect(rings).toHaveTextContent('67g');
+    expect(rings).toHaveTextContent('211g');
+    fireEvent.click(rings);
+    expect(onOpenMacroPicker).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole('button', { name: 'Edit macro split' })
+    ).toBeNull();
+  });
+
+  it('keeps the current split for today and for days saved without macros', () => {
+    seedStore({
+      dailySnapshots: {
+        [yesterday]: { ...snapshot, macroTargets: null },
+        [getTodayDateKey()]: { ...snapshot, macroTargets },
+      },
+    });
+    const { unmount } = renderScreen({ selectedDate: yesterday });
+    expect(
+      screen.getByRole('button', { name: 'Edit macro split' })
+    ).toBeInTheDocument();
+    unmount();
+
+    renderScreen();
+    expect(
+      screen.getByRole('button', { name: 'Edit macro split' })
+    ).not.toHaveTextContent('187g');
   });
 });
 
