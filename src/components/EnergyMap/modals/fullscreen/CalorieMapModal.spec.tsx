@@ -6,6 +6,7 @@ import { CalorieMapModal } from './CalorieMapModal.tsx';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 import { DEFAULT_STEP_RANGES } from '../../../../utils/calculations/steps.ts';
 import { describeActiveTargetCue } from '../../../../utils/calculations/calorieTargetPresentation.ts';
+import { getToastState, resetToastState } from '../../../../services/toast.ts';
 import type { CalorieTargetOption } from '../../../../hooks/useCalorieTargetAndBreakdown.ts';
 import type { EatingTargetResolution } from '../../../../utils/calculations/steps.ts';
 import type { UserData } from '../../../../types/userData.ts';
@@ -503,5 +504,67 @@ describe('CalorieMapModal (Unified Target Hub)', () => {
         },
       })
     );
+  });
+
+  it('shows a confirmation toast when changing targets and skips redundant toast on active target', async () => {
+    resetToastState();
+    const user = userEvent.setup();
+    renderModal({ selectedCalorieTargetKey: 'live_steps' });
+
+    // Tapping already-active Live Steps does not show a toast.
+    await user.click(screen.getByRole('button', { name: 'Select Live Steps' }));
+    expect(getToastState()).toBeNull();
+
+    // Switching to Daily Step Goal fires the confirmation toast.
+    await user.click(
+      screen.getByRole('button', { name: 'Select Daily Step Goal' })
+    );
+    expect(getToastState()).toMatchObject({
+      tone: 'success',
+      title: 'Target set to Daily Step Goal',
+      detail: '2,435 kcal · 10,000 steps',
+    });
+
+    // Switching to Average Steps 30d chip updates the toast.
+    await user.click(screen.getByRole('button', { name: /30d/i }));
+    expect(getToastState()).toMatchObject({
+      tone: 'success',
+      title: 'Target set to 30d avg',
+      detail: '2,379 kcal · 8,600 steps',
+    });
+
+    // Switching to a Step Range fires the range toast.
+    await user.click(screen.getByRole('button', { name: 'Select 12k range' }));
+    expect(getToastState()).toMatchObject({
+      tone: 'success',
+      title: 'Target set to 12k steps',
+    });
+    resetToastState();
+  });
+
+  it('shows the one-time hold-to-pin hint using hasSeenCalorieMapPinHint even when hasSeenTypePinHint is already true', () => {
+    useEnergyMapStore.setState((state) => ({
+      ...state,
+      userData: {
+        ...state.userData,
+        hasSeenTypePinHint: true,
+        hasSeenCalorieMapPinHint: false,
+      },
+    }));
+
+    const { unmount } = renderModal();
+    expect(
+      screen.getByText('Hold a range to pin it to the top')
+    ).toBeInTheDocument();
+    expect(useEnergyMapStore.getState().userData.hasSeenCalorieMapPinHint).toBe(
+      true
+    );
+
+    // Re-mounting after it has been seen keeps it hidden.
+    unmount();
+    renderModal();
+    expect(
+      screen.queryByText('Hold a range to pin it to the top')
+    ).not.toBeInTheDocument();
   });
 });

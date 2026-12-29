@@ -86,7 +86,8 @@ type HintField =
   | 'hasSeenSwipeHint'
   | 'hasSeenMacroHint'
   | 'hasSeenPinHint'
-  | 'hasSeenTypePinHint';
+  | 'hasSeenTypePinHint'
+  | 'hasSeenCalorieMapPinHint';
 
 interface LiveHeroInput {
   userData?: UserData;
@@ -152,6 +153,7 @@ const HINT_FIELDS: HintField[] = [
   'hasSeenMacroHint',
   'hasSeenPinHint',
   'hasSeenTypePinHint',
+  'hasSeenCalorieMapPinHint',
 ];
 
 const OPTION_BY_KEY = Object.fromEntries(

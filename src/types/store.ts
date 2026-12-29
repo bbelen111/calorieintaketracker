@@ -180,6 +180,7 @@ export interface EnergyMapActions
   markMacroHintSeen: () => void;
   markPinHintSeen: () => void;
   markTypePinHintSeen: () => void;
+  markCalorieMapPinHintSeen: () => void;
   markCardHintSeen: (hintKey: string) => void;
 
   /** Returns the new id, or `null` when a target phase has no usable plan. */

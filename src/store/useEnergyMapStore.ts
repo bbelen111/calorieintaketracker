@@ -2071,6 +2071,15 @@ export const useEnergyMapStore = createWithEqualityFn<
       });
     },
 
+    markCalorieMapPinHintSeen: () => {
+      updateUserData(set, get, (prev) => {
+        if (prev.hasSeenCalorieMapPinHint === true) {
+          return prev;
+        }
+        return { ...prev, hasSeenCalorieMapPinHint: true };
+      });
+    },
+
     markCardHintSeen: (hintKey) => {
       if (!isCardHintKey(hintKey)) {
         return;

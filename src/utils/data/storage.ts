@@ -1728,6 +1728,7 @@ export const getDefaultEnergyMapData = (): UserData => ({
   hasSeenMacroHint: false,
   hasSeenPinHint: false,
   hasSeenTypePinHint: false,
+  hasSeenCalorieMapPinHint: false,
   // Per-card one-time footer hints (key -> true once the card has been opened).
   cardHintsSeen: {},
   calendarViewTab: DEFAULT_CALENDAR_VIEW_TAB,

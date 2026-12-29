@@ -60,6 +60,7 @@ export const ToastHost = () => {
           transition: { duration: 0.18, ease: 'easeOut' },
         };
 
+  const isFoodLogToast = toast != null && 'action' in toast;
   const isRemoved = toast?.tone === 'removed';
 
   return createPortal(
@@ -81,14 +82,16 @@ export const ToastHost = () => {
         {toast ? (
           <motion.div
             key={toast.id}
-            data-testid="food-log-toast"
+            data-testid={isFoodLogToast ? 'food-log-toast' : 'app-toast'}
             {...motionProps}
             // Keep overflow unclipped on this blurred layer so backdrop-blur-2xl
             // stays intact in Android WebView.
             className="notif-glass-banner backdrop-blur-2xl backdrop-saturate-150 pointer-events-none flex w-fit max-w-[min(22rem,100%)] items-center gap-2.5 rounded-2xl border px-3.5 py-2.5"
           >
             <span
-              data-testid="food-log-toast-badge"
+              data-testid={
+                isFoodLogToast ? 'food-log-toast-badge' : 'app-toast-badge'
+              }
               className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
                 isRemoved
                   ? 'bg-surface-highlight/80 text-muted ring-1 ring-border/60'

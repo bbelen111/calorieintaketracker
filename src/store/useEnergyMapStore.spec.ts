@@ -568,6 +568,19 @@ describe('store - markPinHintSeen', () => {
   });
 });
 
+describe('store - markCalorieMapPinHintSeen', () => {
+  it('flips the one-time flag and short-circuits on repeat calls', () => {
+    expect(get().userData.hasSeenCalorieMapPinHint).toBe(false);
+
+    get().markCalorieMapPinHintSeen();
+    const afterFirst = get().userData;
+    expect(afterFirst.hasSeenCalorieMapPinHint).toBe(true);
+
+    get().markCalorieMapPinHintSeen();
+    expect(get().userData).toBe(afterFirst);
+  });
+});
+
 describe('store - setDailyNeatOverride', () => {
   it('ignores an invalid date key', () => {
     const before = get().userData;
