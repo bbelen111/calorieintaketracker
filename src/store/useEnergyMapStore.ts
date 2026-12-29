@@ -162,6 +162,7 @@ export type EnergyMapState = ReturnType<typeof deriveState> &
   EnergyMapActions & {
     userData: UserData;
     isLoaded: boolean;
+    healthSyncConnected: boolean | null;
   };
 type SetState = StoreApi<EnergyMapState>['setState'];
 type GetState = StoreApi<EnergyMapState>['getState'];
@@ -197,7 +198,6 @@ const TODAY_SNAPSHOT_FIELDS = new Set<string>([
   'customActivityMultipliers',
   'stepPace',
   'customStepLengthCm',
-  'injectCalorieTargetStepsToTdee',
   'smartTefEnabled',
   'smartTefQuickEstimatesTargetMode',
   'smartTefLiveCardTargetMode',
@@ -617,7 +617,9 @@ const seedSnapshotsAfterLoad = (
   }
   get().upsertDailySnapshot(
     todayDateKey,
-    goalChanged ? undefined : { onlyIfMissing: true }
+    goalChanged || get().healthSyncConnected === false
+      ? undefined
+      : { onlyIfMissing: true }
   );
 };
 
@@ -1062,6 +1064,7 @@ export const useEnergyMapStore = createWithEqualityFn<
   subscribeWithSelector((set, get) => ({
     userData: getDefaultEnergyMapData(),
     isLoaded: false,
+    healthSyncConnected: null,
     ...deriveState(getDefaultEnergyMapData()),
 
     initialize: async () => {
@@ -1232,13 +1235,6 @@ export const useEnergyMapStore = createWithEqualityFn<
             : { ...prev, unitPreferences: normalizeUnitPreferences(value) };
         }
 
-        if (field === 'injectCalorieTargetStepsToTdee') {
-          const next = Boolean(value);
-          return next === Boolean(prev.injectCalorieTargetStepsToTdee)
-            ? prev
-            : { ...prev, injectCalorieTargetStepsToTdee: next };
-        }
-
         if (field === 'customTdeeModifierEnabled') {
           const next = Boolean(value);
           return next === Boolean(prev.customTdeeModifierEnabled)
@@ -1263,8 +1259,7 @@ export const useEnergyMapStore = createWithEqualityFn<
       if (
         get().userData !== previousUserData &&
         (TODAY_SNAPSHOT_FIELDS.has(field) ||
-          (field === 'stepGoal' &&
-            get().userData.injectCalorieTargetStepsToTdee === true))
+          (field === 'stepGoal' && get().healthSyncConnected === false))
       ) {
         get().upsertDailySnapshot(getTodayDateKey());
       }
@@ -1336,7 +1331,7 @@ export const useEnergyMapStore = createWithEqualityFn<
       });
 
       if (
-        get().userData.injectCalorieTargetStepsToTdee === true &&
+        get().healthSyncConnected === false &&
         get().userData.stepRanges !== previousRanges
       ) {
         get().upsertDailySnapshot(getTodayDateKey());
@@ -1376,7 +1371,7 @@ export const useEnergyMapStore = createWithEqualityFn<
       });
 
       if (
-        get().userData.injectCalorieTargetStepsToTdee === true &&
+        get().healthSyncConnected === false &&
         get().userData.stepRanges !== previousRanges
       ) {
         get().upsertDailySnapshot(getTodayDateKey());
@@ -1428,7 +1423,7 @@ export const useEnergyMapStore = createWithEqualityFn<
       });
 
       if (
-        get().userData.injectCalorieTargetStepsToTdee === true &&
+        get().healthSyncConnected === false &&
         (get().userData.stepRanges !== previousRanges ||
           get().userData.calorieTargetSelection !== previousSelection)
       ) {
@@ -1457,7 +1452,7 @@ export const useEnergyMapStore = createWithEqualityFn<
       });
 
       if (
-        get().userData.injectCalorieTargetStepsToTdee === true &&
+        get().healthSyncConnected === false &&
         get().userData.calorieTargetSelection !== previousSelection
       ) {
         get().upsertDailySnapshot(getTodayDateKey());
@@ -1723,6 +1718,7 @@ export const useEnergyMapStore = createWithEqualityFn<
           existingSnapshot,
           goalKey,
           goalDeltaOverride: resolveGoalDeltaOverride(storeState, goalKey),
+          healthSyncConnected: storeState.healthSyncConnected,
         });
       } catch (error) {
         // A snapshot-build failure must never break the store's subscription
@@ -2003,7 +1999,7 @@ export const useEnergyMapStore = createWithEqualityFn<
         const todayKey = getTodayDateKey();
         if (
           normalizedDate !== todayKey &&
-          get().userData.injectCalorieTargetStepsToTdee === true
+          get().healthSyncConnected === false
         ) {
           get().upsertDailySnapshot(todayKey);
         }
@@ -2021,9 +2017,20 @@ export const useEnergyMapStore = createWithEqualityFn<
       }));
 
       if (
-        get().userData.injectCalorieTargetStepsToTdee === true &&
+        get().healthSyncConnected === false &&
         get().userData.stepGoal !== previousGoal
       ) {
+        get().upsertDailySnapshot(getTodayDateKey());
+      }
+    },
+
+    setHealthSyncConnected: (connected) => {
+      const next = typeof connected === 'boolean' ? connected : null;
+      if (get().healthSyncConnected === next) {
+        return;
+      }
+      set({ healthSyncConnected: next });
+      if (get().isLoaded) {
         get().upsertDailySnapshot(getTodayDateKey());
       }
     },
@@ -2061,6 +2068,15 @@ export const useEnergyMapStore = createWithEqualityFn<
           return prev;
         }
         return { ...prev, hasSeenTypePinHint: true };
+      });
+    },
+
+    markCalorieMapPinHintSeen: () => {
+      updateUserData(set, get, (prev) => {
+        if (prev.hasSeenCalorieMapPinHint === true) {
+          return prev;
+        }
+        return { ...prev, hasSeenCalorieMapPinHint: true };
       });
     },
 
@@ -2175,6 +2191,7 @@ export const useEnergyMapStore = createWithEqualityFn<
               existingSnapshot,
               goalKey,
               goalDeltaOverride,
+              healthSyncConnected: storeState.healthSyncConnected,
             });
           } catch (error) {
             console.error('Failed to build daily snapshot', {

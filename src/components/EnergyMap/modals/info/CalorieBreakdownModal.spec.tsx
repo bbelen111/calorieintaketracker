@@ -11,6 +11,7 @@ import { getTodayDateKey } from '../../../../utils/data/dateKeys.ts';
 import { getDefaultEnergyMapData } from '../../../../utils/data/storage.ts';
 import type { ComponentProps } from 'react';
 import type { EnergyMapState } from '../../../../store/useEnergyMapStore.ts';
+import type { DateKey } from '../../../../types/primitives.ts';
 
 type ModalProps = ComponentProps<typeof CalorieBreakdownModal>;
 
@@ -800,5 +801,63 @@ describe('CalorieBreakdownModal', () => {
     expect(
       screen.queryByRole('button', { name: /Custom TDEE Modifier/i })
     ).toBeNull();
+  });
+
+  it('renders Change Target button on both tabs, stays enabled when goal is phase-locked, and hides for historical days', async () => {
+    const user = userEvent.setup();
+    const onOpenCalorieMap = vi.fn();
+
+    useEnergyMapStore.setState((state) => ({
+      ...state,
+      isGoalLockedByActivePhase: true,
+    }));
+
+    const { rerender } = renderModal({
+      stepRange: 10000,
+      selectedDay: 'rest',
+      selectedGoal: 'cutting',
+      goals: fullGoals,
+      onOpenCalorieMap,
+      stepSource: 'estimate',
+      stepSourceLabel: 'Estimate',
+    });
+
+    expect(screen.getByText(/Estimate/)).toBeInTheDocument();
+
+    // Visible and clickable on Breakdown tab even when phase-locked.
+    const changeTargetBtn = screen.getByRole('button', {
+      name: /Change Target/i,
+    });
+    await user.click(changeTargetBtn);
+    expect(onOpenCalorieMap).toHaveBeenCalledTimes(1);
+
+    // Still visible and clickable on Compare Goals tab while Change Goal is locked.
+    await user.click(screen.getByRole('button', { name: 'Compare Goals' }));
+    expect(
+      screen.getByText('Goal is managed by your active phase')
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Change Target/i }));
+    expect(onOpenCalorieMap).toHaveBeenCalledTimes(2);
+
+    // Hidden on historical ledger snapshots (when dateKey is provided).
+    rerender(
+      <CalorieBreakdownModal
+        isOpen
+        isClosing={false}
+        stepRange={10000}
+        selectedDay="rest"
+        selectedGoal="cutting"
+        goals={fullGoals}
+        breakdown={BREAKDOWN_FIXTURE}
+        targetCalories={2131}
+        difference={-500}
+        dateKey={'2026-12-01' as DateKey}
+        onOpenCalorieMap={onOpenCalorieMap}
+        onClose={vi.fn()}
+      />
+    );
+    expect(
+      screen.queryByRole('button', { name: /Change Target/i })
+    ).not.toBeInTheDocument();
   });
 });

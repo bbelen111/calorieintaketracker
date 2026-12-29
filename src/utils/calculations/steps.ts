@@ -89,6 +89,23 @@ export interface CalorieTargetSteps {
   sourceLabel: string | null;
 }
 
+export interface FallbackPlannedTargetSteps extends CalorieTargetSteps {
+  isImplicitRangeFallback: boolean;
+}
+
+export type EatingTargetMode =
+  'live' | 'planned' | 'auto_bumped' | 'est_fallback';
+
+export interface EatingTargetResolution {
+  mode: EatingTargetMode;
+  steps: number | null;
+  plannedSteps: number | null;
+  targetType: CalorieTargetType;
+  sourceLabel: string | null;
+  shortLabel: string;
+  isImplicitRangeFallback: boolean;
+}
+
 export interface StepInput {
   steps: number;
   /** `null` when the steps are a target, not a tracked count. */
@@ -1059,7 +1076,7 @@ export const CALORIE_TARGET_TYPES: CalorieTargetType[] = [
 ];
 
 export const DEFAULT_CALORIE_TARGET_SELECTION: CalorieTargetSelection = {
-  type: 'step_range',
+  type: 'live_steps',
   stepRange: '12k',
   averageWindow: '7d',
 };
@@ -1295,6 +1312,216 @@ export const resolveCalorieTargetSteps = (
   };
 };
 
+const getShortLabelForPlannedTarget = (
+  target: CalorieTargetSteps,
+  userData: UserDataInput
+): string => {
+  if (target.targetType === 'step_goal') {
+    return target.steps != null ? formatCompactStepCount(target.steps) : '';
+  }
+  if (target.targetType === 'average_steps') {
+    return target.sourceLabel ?? '';
+  }
+  if (target.targetType === 'step_range') {
+    const selection = normalizeCalorieTargetSelection(
+      userData?.calorieTargetSelection
+    );
+    const resolvedRange = resolveClosestStepRange(
+      userData?.stepRanges,
+      selection.stepRange
+    );
+    return (
+      resolvedRange ??
+      (target.steps != null ? formatCompactStepCount(target.steps) : '')
+    );
+  }
+  return target.steps != null ? formatCompactStepCount(target.steps) : '';
+};
+
+/**
+ * Resolve the planned (non-live) step target to fall back to when live steps
+ * are unavailable.
+ *
+ * When the active selection is explicitly non-live (`step_goal`,
+ * `average_steps`, `step_range`), that choice wins first. Otherwise (including
+ * default `live_steps`), fallback order is:
+ * `step_goal` (> 0) -> nearest `step_range` -> first available `average_steps`.
+ */
+export const resolveFallbackPlannedTargetSteps = (
+  userData: UserDataInput = {},
+  referenceDateKey = getTodayDateKey()
+): FallbackPlannedTargetSteps => {
+  const selection = normalizeCalorieTargetSelection(
+    userData?.calorieTargetSelection
+  );
+
+  if (selection.type !== 'live_steps') {
+    const explicit = resolveCalorieTargetSteps(userData, referenceDateKey);
+    if (explicit.available && explicit.steps != null && explicit.steps > 0) {
+      return {
+        ...explicit,
+        isImplicitRangeFallback: false,
+      };
+    }
+  }
+
+  const numericGoal = Math.round(Number(userData?.stepGoal));
+  if (Number.isFinite(numericGoal) && numericGoal > 0) {
+    return {
+      available: true,
+      isLiveTarget: false,
+      steps: numericGoal,
+      targetType: 'step_goal',
+      sourceLabel: 'Daily Step Target',
+      isImplicitRangeFallback: false,
+    };
+  }
+
+  const resolvedRange = resolveClosestStepRange(
+    userData?.stepRanges,
+    selection.stepRange
+  );
+  if (resolvedRange) {
+    const estimatedSteps = estimateStepsFromRange(
+      parseStepRange(resolvedRange)
+    );
+    if (Number.isFinite(estimatedSteps) && estimatedSteps > 0) {
+      return {
+        available: true,
+        isLiveTarget: false,
+        steps: Math.round(estimatedSteps),
+        targetType: 'step_range',
+        sourceLabel: `${resolvedRange} steps`,
+        isImplicitRangeFallback: selection.type !== 'step_range',
+      };
+    }
+  }
+
+  const averages = calculateStepAverages(
+    userData?.stepEntries,
+    referenceDateKey
+  );
+  const firstAvg =
+    averages.find(
+      (item) => Number.isFinite(item.averageSteps) && item.averageSteps > 0
+    ) ?? null;
+  if (firstAvg) {
+    return {
+      available: true,
+      isLiveTarget: false,
+      steps: Math.round(firstAvg.averageSteps),
+      targetType: 'average_steps',
+      sourceLabel: `${firstAvg.windowKey} avg`,
+      isImplicitRangeFallback: false,
+    };
+  }
+
+  return {
+    available: false,
+    isLiveTarget: false,
+    steps: null,
+    targetType: selection.type,
+    sourceLabel: null,
+    isImplicitRangeFallback: false,
+  };
+};
+
+/**
+ * Resolve Option A eating-target steps:
+ * - Connected + `live_steps` -> `live`
+ * - Connected + planned basis -> `planned` when `liveSteps <= plannedSteps`,
+ *   or `auto_bumped` to `liveSteps` when `liveSteps > plannedSteps`
+ * - Disconnected / no live reading -> `est_fallback` using
+ *   `resolveFallbackPlannedTargetSteps`
+ */
+export const resolveEatingTargetSteps = ({
+  userData = {},
+  referenceDateKey = getTodayDateKey(),
+  liveSteps = null,
+  healthSyncConnected = null,
+}: {
+  userData?: UserDataInput;
+  referenceDateKey?: DateKey;
+  liveSteps?: number | null;
+  healthSyncConnected?: boolean | null;
+} = {}): EatingTargetResolution => {
+  const selection = normalizeCalorieTargetSelection(
+    userData?.calorieTargetSelection
+  );
+  const hasLiveSteps =
+    healthSyncConnected === true &&
+    liveSteps != null &&
+    Number.isFinite(liveSteps) &&
+    liveSteps >= 0;
+
+  if (!hasLiveSteps) {
+    const fallback = resolveFallbackPlannedTargetSteps(
+      userData,
+      referenceDateKey
+    );
+    return {
+      mode: 'est_fallback',
+      steps: fallback.steps,
+      plannedSteps: fallback.steps,
+      targetType: fallback.targetType,
+      sourceLabel: fallback.sourceLabel,
+      shortLabel: getShortLabelForPlannedTarget(fallback, userData),
+      isImplicitRangeFallback: fallback.isImplicitRangeFallback,
+    };
+  }
+
+  const safeLiveSteps = Math.round(liveSteps);
+  if (selection.type === 'live_steps') {
+    return {
+      mode: 'live',
+      steps: safeLiveSteps,
+      plannedSteps: null,
+      targetType: 'live_steps',
+      sourceLabel: null,
+      shortLabel: formatCompactStepCount(safeLiveSteps),
+      isImplicitRangeFallback: false,
+    };
+  }
+
+  const planned = resolveFallbackPlannedTargetSteps(userData, referenceDateKey);
+  const plannedSteps = planned.steps;
+  const plannedShortLabel = getShortLabelForPlannedTarget(planned, userData);
+
+  if (plannedSteps == null || plannedSteps <= 0) {
+    return {
+      mode: 'live',
+      steps: safeLiveSteps,
+      plannedSteps: null,
+      targetType: 'live_steps',
+      sourceLabel: null,
+      shortLabel: formatCompactStepCount(safeLiveSteps),
+      isImplicitRangeFallback: false,
+    };
+  }
+
+  if (safeLiveSteps > plannedSteps) {
+    return {
+      mode: 'auto_bumped',
+      steps: safeLiveSteps,
+      plannedSteps,
+      targetType: planned.targetType,
+      sourceLabel: planned.sourceLabel,
+      shortLabel: plannedShortLabel,
+      isImplicitRangeFallback: planned.isImplicitRangeFallback,
+    };
+  }
+
+  return {
+    mode: 'planned',
+    steps: plannedSteps,
+    plannedSteps,
+    targetType: planned.targetType,
+    sourceLabel: planned.sourceLabel,
+    shortLabel: plannedShortLabel,
+    isImplicitRangeFallback: planned.isImplicitRangeFallback,
+  };
+};
+
 const getTrackedStepEntryForDate = (
   userData: UserDataInput,
   dateKey: DateKey | null
@@ -1326,14 +1553,17 @@ const getTrackedStepEntryForDate = (
 
 /**
  * Canonical resolver for the step input feeding TDEE, daily snapshots, and
- * calorie breakdowns on a given date.
+ * calorie breakdowns on a given date (Option A: "planned target, real ledger").
  *
  * - Past days with an existing snapshot freeze their recorded `stepSource`
  *   (and `stepCount`/`stepSourceLabel` when `calorie_target`).
- * - Today (`dateKey === todayKey`) injects the active Calorie Target's steps
- *   when `injectCalorieTargetStepsToTdee` is true and the target is non-live
- *   (with `stepMetrics: null` so synced distance/flights never mix in).
- * - Un-snapshotted past days and disabled/live-target days stay `tracked`.
+ * - Today (`dateKey === todayKey`) always trusts real tracked steps when
+ *   `trackedSteps > 0`, when `healthSyncConnected === true` (even at 0 steps),
+ *   or when `healthSyncConnected == null` (cold boot / pre-auth).
+ * - Only when `healthSyncConnected === false` AND `trackedSteps === 0` does
+ *   today auto-inject the fallback planned target steps marked
+ *   `stepSource: 'calorie_target'` (with `stepMetrics: null`).
+ * - Un-snapshotted past days stay `tracked`.
  *
  * Always exposes `trackedSteps` so Step Tracker / Steps Hero / Activity header
  * never leak injected target steps.
@@ -1343,11 +1573,13 @@ export const resolveStepInputForDate = ({
   todayKey = getTodayDateKey(),
   userData = {},
   existingSnapshot = null,
+  healthSyncConnected = null,
 }: {
   dateKey?: unknown;
   todayKey?: unknown;
   userData?: UserDataInput;
   existingSnapshot?: Untrusted<DailySnapshot>;
+  healthSyncConnected?: boolean | null;
 } = {}): StepInput => {
   const normalizedDateKey = normalizeDateKey(dateKey);
   const normalizedTodayKey = normalizeDateKey(todayKey);
@@ -1392,10 +1624,14 @@ export const resolveStepInputForDate = ({
     normalizedDateKey &&
     normalizedTodayKey &&
     normalizedDateKey === normalizedTodayKey &&
-    userData?.injectCalorieTargetStepsToTdee === true
+    healthSyncConnected === false &&
+    trackedSteps === 0
   ) {
-    const target = resolveCalorieTargetSteps(userData, normalizedDateKey);
-    if (target.available && Number.isFinite(target.steps) && target.steps > 0) {
+    const target = resolveFallbackPlannedTargetSteps(
+      userData,
+      normalizedDateKey
+    );
+    if (target.available && target.steps != null && target.steps > 0) {
       return {
         steps: Math.round(target.steps),
         stepMetrics: null,

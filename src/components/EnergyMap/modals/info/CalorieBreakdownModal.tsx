@@ -1,6 +1,9 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, ChevronDown, Lock, X } from 'lucide-react';
-import { GoalTargetIcon } from '../../../../constants/appearance/appIcons.ts';
+import {
+  GoalTargetIcon,
+  StepsIcon,
+} from '../../../../constants/appearance/appIcons.ts';
 import { shallow } from 'zustand/shallow';
 import { CalendarDateChip } from '../../common/CalendarDateChip.tsx';
 import { ModalShell } from '../../common/ModalShell.tsx';
@@ -63,6 +66,7 @@ interface CalorieBreakdownModalProps
   onOpenCustomTdeeModifierInfo?: () => void;
   onOpenEpocInfo?: () => void;
   onOpenGoalModal?: (goalKey?: GoalKey) => void;
+  onOpenCalorieMap?: () => void;
 }
 
 interface BreakdownItemProps {
@@ -126,6 +130,7 @@ export const CalorieBreakdownModal = ({
   onOpenCustomTdeeModifierInfo,
   onOpenEpocInfo,
   onOpenGoalModal,
+  onOpenCalorieMap,
   onClose,
 }: CalorieBreakdownModalProps) => {
   const [expandedItem, setExpandedItem] = useState<string | null>(null);
@@ -1214,10 +1219,38 @@ export const CalorieBreakdownModal = ({
           </div>
         </div>
 
+        {!dateKey && typeof onOpenCalorieMap === 'function' && (
+          <button
+            type="button"
+            onClick={onOpenCalorieMap}
+            className={`w-full mt-5 flex items-center justify-center gap-2 rounded-lg border border-border bg-surface-highlight/60 px-4 py-2.5 text-sm font-semibold text-foreground focus-ring press-feedback ${
+              reduceMotion
+                ? ''
+                : 'transition-[background-color,border-color,transform] duration-150 md:hover:border-accent-blue/50 md:hover:bg-surface-highlight active:scale-[0.98]'
+            }`}
+          >
+            <StepsIcon
+              size={16}
+              className="shrink-0 text-accent-blue"
+              aria-hidden="true"
+            />
+            <span>Change Target</span>
+            <ArrowRight
+              size={15}
+              className="shrink-0 text-muted"
+              aria-hidden="true"
+            />
+          </button>
+        )}
+
         <button
           type="button"
           onClick={onClose}
-          className="w-full mt-5 bg-surface-highlight md:hover:bg-surface-highlight/80 text-foreground py-3 rounded-lg transition-all"
+          className={`w-full ${
+            !dateKey && typeof onOpenCalorieMap === 'function'
+              ? 'mt-2.5'
+              : 'mt-5'
+          } bg-surface-highlight md:hover:bg-surface-highlight/80 text-foreground py-3 rounded-lg transition-all`}
         >
           Close
         </button>

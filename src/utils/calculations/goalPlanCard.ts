@@ -65,6 +65,7 @@ interface GoalTileInput {
   todayTdee?: number | null;
   units?: UnitFormatter;
   fallbackDescription?: string;
+  subtitleOverride?: string | null;
 }
 
 export type GoalPlanGoalModel = ReturnType<typeof buildGoalModel>;
@@ -476,6 +477,7 @@ export const buildGoalTileCalorieSummary = ({
   todayTdee = null,
   units = METRIC_UNITS,
   fallbackDescription = '',
+  subtitleOverride = null,
 }: GoalTileInput): {
   caloriesValue: string | null;
   caloriesUnit: string;
@@ -513,7 +515,9 @@ export const buildGoalTileCalorieSummary = ({
   let subtitle = '';
   const targetType = calorieTarget?.type;
 
-  if (targetType === 'step_goal') {
+  if (subtitleOverride && subtitleOverride.trim().length > 0) {
+    subtitle = subtitleOverride.trim();
+  } else if (targetType === 'step_goal') {
     const steps = toFiniteOrNull(calorieTarget?.steps);
     const sourceLabel =
       steps !== null && steps > 0

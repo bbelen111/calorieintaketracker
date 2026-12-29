@@ -236,7 +236,7 @@ interface MacroPickerModalProps extends PickerModalBaseProps {
   targetCalories: number;
   userData: UserData;
   targetLabel?: string;
-  onOpenCalorieTargetModal?: () => void;
+  onOpenCalorieMap?: () => void;
   onToggleSmartTefLiveTargetMode?: (nextEnabled: boolean) => void;
   onSave?: (nextSplit: MacroMap) => void;
 }
@@ -251,7 +251,7 @@ export const MacroPickerModal = ({
   targetCalories,
   userData,
   targetLabel,
-  onOpenCalorieTargetModal,
+  onOpenCalorieMap,
   onToggleSmartTefLiveTargetMode,
   onCancel,
   onSave,
@@ -1390,7 +1390,7 @@ export const MacroPickerModal = ({
         <div className="mt-3 relative">
           <button
             type="button"
-            onClick={onOpenCalorieTargetModal}
+            onClick={onOpenCalorieMap}
             className="w-full bg-surface-highlight/50 border border-border/50 rounded-xl px-3 py-2 text-left flex items-center justify-between md:hover:bg-surface-highlight transition-all shadow-xs pressable-card focus-ring"
             aria-label="Change calorie target"
             title="Change calorie target"

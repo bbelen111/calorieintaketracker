@@ -62,7 +62,6 @@ const TOGGLE_FIELDS: [ToggleField, string][] = [
   ['adaptiveThermogenesisSmartMode', 'AT Smart mode'],
   ['epocEnabled', 'EPOC'],
   ['customTdeeModifierEnabled', 'Custom TDEE modifier'],
-  ['injectCalorieTargetStepsToTdee', 'Inject calorie-target steps into TDEE'],
 ];
 
 const countFoodEntries = (nutritionData: NutritionData | undefined) => {

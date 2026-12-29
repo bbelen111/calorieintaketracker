@@ -16,7 +16,6 @@ import { getDefaultEnergyMapData } from '../../../utils/data/storage.ts';
 import { DEFAULT_UNIT_PREFERENCES } from '../../../constants/units/units.ts';
 import { getTodayDateKey } from '../../../utils/data/dateKeys.ts';
 import { DAY_SWAP_OUT_MS } from '../../../hooks/useDaySwapAnimation.ts';
-import type { CalorieTargetOption } from '../../../hooks/useCalorieTargetAndBreakdown.ts';
 import type { DateKey } from '../../../types/primitives.ts';
 
 const HINT_TEXT = 'Tap your macros to edit the split';
@@ -64,12 +63,12 @@ describe('TrackerScreen target range', () => {
     seedStore();
   });
 
-  it('writes the target as the on-target range in both places', () => {
+  it('writes the target as the on-target range with inline cue', () => {
     renderScreen({ nutritionData: eatenToday(1950) });
 
     expect(totalLine()).toHaveTextContent('1,950 kcal');
     expect(rangeLine()).toHaveTextContent('of 2,400 – 2,600');
-    expect(targetRow()).toHaveTextContent('2,400 – 2,600 kcal(Maintenance)');
+    expect(targetRow()).toHaveTextContent('Maintenance');
   });
 
   it('gives a meal a clock time only when an entry has one', () => {
@@ -101,9 +100,6 @@ describe('TrackerScreen target range', () => {
     await waitFor(() =>
       expect(rangeLine()).toHaveTextContent('of 2,450 – 2,550')
     );
-    await waitFor(() =>
-      expect(targetRow()).toHaveTextContent('2,450 – 2,550 kcal')
-    );
   });
 
   it('prefers the tolerance prop over the stored setting', () => {
@@ -121,7 +117,6 @@ describe('TrackerScreen target range', () => {
 
     expect(totalLine()).toHaveTextContent('8,368 kJ');
     expect(rangeLine()).toHaveTextContent('of 10,042 – 10,878');
-    expect(targetRow()).toHaveTextContent('10,042 – 10,878 kJ');
     expect(remainingLine()).toHaveTextContent('1,674 – 2,510 remaining');
   });
 
@@ -427,7 +422,7 @@ describe('TrackerScreen saved day targets', () => {
       selectedDate,
       onSelectedDateChange: vi.fn(),
     });
-  const target = () => screen.getByTestId('tracker-calorie-target');
+  const targetCue = () => screen.getByTestId('tracker-target-cue');
   const dateButton = (weekday: string) =>
     screen.getByText(weekday).closest('button');
   const rim = (weekday: string) => {
@@ -468,9 +463,8 @@ describe('TrackerScreen saved day targets', () => {
 
     expect(rangeLine()).toHaveTextContent('of 2,100 – 2,300');
     expect(calorieBar()).toHaveClass('bg-accent-green');
-    expect(target()).toHaveTextContent(/^Target/);
-    expect(target()).toHaveTextContent('(Saved that day)');
-    expect(target().tagName).toBe('DIV');
+    expect(screen.getByText('Saved target')).toBeInTheDocument();
+    expect(screen.queryByTestId('tracker-target-cue')).not.toBeInTheDocument();
   });
 
   it.each([
@@ -481,9 +475,8 @@ describe('TrackerScreen saved day targets', () => {
     renderDay(selectedDate);
 
     expect(rangeLine()).toHaveTextContent('of 2,400 – 2,600');
-    expect(target()).toHaveTextContent(/^Active target/);
-    expect(target()).toHaveTextContent('(Maintenance)');
-    expect(target().tagName).toBe('BUTTON');
+    expect(targetCue()).toHaveTextContent('Maintenance');
+    expect(targetCue().tagName).toBe('BUTTON');
   });
 
   it('outlines each date in blue, filled against its own target', () => {
@@ -733,7 +726,7 @@ describe('TrackerScreen day change', () => {
     const view = render(screenFor('2026-11-24'));
     const blocks = [...view.container.querySelectorAll('[data-day-swap]')];
 
-    expect(blocks).toHaveLength(6);
+    expect(blocks).toHaveLength(5);
     // The icon and title go with the totals.
     expect(blocks[0]).toHaveTextContent('Total Calories');
     expect(blocks[0].querySelector('svg')).not.toBeNull();
@@ -937,30 +930,7 @@ describe('TrackerScreen macro helper', () => {
   });
 });
 
-describe('TrackerScreen calorie header and target dropdown', () => {
-  const SAMPLE_OPTIONS = [
-    {
-      id: 'step_range:10k',
-      key: 'step_range:10k',
-      type: 'step_range',
-      label: 'Step Range',
-      steps: '10k',
-      targetCalories: 2400,
-      tdee: 2400,
-      difference: 0,
-    },
-    {
-      id: 'step_range:12k',
-      key: 'step_range:12k',
-      type: 'step_range',
-      label: 'Step Range',
-      steps: '12k',
-      targetCalories: 2500,
-      tdee: 2500,
-      difference: 0,
-    },
-  ];
-
+describe('TrackerScreen calorie header and target cue', () => {
   beforeEach(() => {
     MotionGlobalConfig.skipAnimations = true;
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -974,7 +944,7 @@ describe('TrackerScreen calorie header and target dropdown', () => {
     seedStore();
   });
 
-  it('renders the Total Calories header readout one typography step larger', () => {
+  it('renders the Total Calories header readout one typography step larger with inline percent pill', () => {
     renderScreen({ nutritionData: eatenToday(1950) });
 
     const total = totalLine();
@@ -982,51 +952,40 @@ describe('TrackerScreen calorie header and target dropdown', () => {
     expect(total).not.toHaveClass('text-xl');
     const unitSpan = within(total).getByText('kcal');
     expect(unitSpan).toHaveClass('text-lg', 'leading-none');
+    expect(total.parentElement).toHaveTextContent('78%');
   });
 
-  it('opens the animated target dropdown from Active target, selects in one tap, and rotates chevron', async () => {
-    const onSelectCalorieTarget = vi.fn();
-    const onOpenCalorieTargetModal = vi.fn();
+  it('renders no Active target dropdown box and opens Calorie Map from the inline status cue', () => {
+    const onOpenCalorieMap = vi.fn();
 
     renderScreen({
       selectedDate: '2026-11-27',
       onSelectedDateChange: vi.fn(),
-      calorieTargetKey: 'step_range:12k',
-      calorieTargetLabel: '12k steps',
       calorieTargetCalories: 2500,
-      calorieTargetOptions: SAMPLE_OPTIONS,
-      onSelectCalorieTarget,
-      onOpenCalorieTargetModal,
+      activeTargetCue: {
+        mode: 'live',
+        shortText: 'Live steps',
+        tone: 'live',
+        isLiveDot: true,
+        isAutoBumped: false,
+        isEstimated: false,
+        homeSubtitle: 'at 6,420 live steps',
+      },
+      onOpenCalorieMap,
       isScreenActive: true,
     });
 
-    const trigger = screen.getByTestId('tracker-calorie-target');
-    expect(trigger).toHaveAttribute('aria-expanded', 'false');
-    expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
-    expect(trigger.querySelector('svg')).not.toHaveClass('rotate-180');
+    expect(
+      screen.queryByTestId('tracker-calorie-target')
+    ).not.toBeInTheDocument();
 
-    fireEvent.click(trigger);
-
-    expect(onOpenCalorieTargetModal).not.toHaveBeenCalled();
-    expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    expect(trigger.querySelector('svg')).toHaveClass('rotate-180');
-
-    const dialog = screen.getByRole('dialog', {
-      name: 'Calorie target selector',
-    });
-    fireEvent.click(within(dialog).getByRole('option', { name: /10k steps/i }));
-
-    expect(onSelectCalorieTarget).toHaveBeenCalledTimes(1);
-    expect(onSelectCalorieTarget).toHaveBeenCalledWith(SAMPLE_OPTIONS[0]);
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('dialog', { name: 'Calorie target selector' })
-      ).toBeNull()
-    );
-    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    const cue = screen.getByTestId('tracker-target-cue');
+    expect(cue).toHaveTextContent('Live steps');
+    fireEvent.click(cue);
+    expect(onOpenCalorieMap).toHaveBeenCalledTimes(1);
   });
 
-  it('closes the target dropdown when leaving the screen or switching to a saved past day', async () => {
+  it('shows non-interactive Saved target on a past day with a saved snapshot', () => {
     seedStore({
       dailySnapshots: {
         '2026-11-24': {
@@ -1037,152 +996,18 @@ describe('TrackerScreen calorie header and target dropdown', () => {
       },
     });
 
-    const { rerender } = render(
+    render(
       <TrackerScreen
         nutritionData={{}}
-        calorieTargetKey="step_range:12k"
-        calorieTargetLabel="12k steps"
         calorieTargetCalories={2500}
-        calorieTargetOptions={SAMPLE_OPTIONS as CalorieTargetOption[]}
-        onSelectCalorieTarget={vi.fn()}
-        selectedDate={'2026-11-27' as DateKey}
-        onSelectedDateChange={vi.fn()}
-        isScreenActive={true}
-      />
-    );
-
-    fireEvent.click(screen.getByTestId('tracker-calorie-target'));
-    expect(
-      screen.getByRole('dialog', { name: 'Calorie target selector' })
-    ).toBeInTheDocument();
-
-    rerender(
-      <TrackerScreen
-        nutritionData={{}}
-        calorieTargetKey="step_range:12k"
-        calorieTargetLabel="12k steps"
-        calorieTargetCalories={2500}
-        calorieTargetOptions={SAMPLE_OPTIONS as CalorieTargetOption[]}
-        onSelectCalorieTarget={vi.fn()}
-        selectedDate={'2026-11-27' as DateKey}
-        onSelectedDateChange={vi.fn()}
-        isScreenActive={false}
-      />
-    );
-
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('dialog', { name: 'Calorie target selector' })
-      ).toBeNull()
-    );
-
-    rerender(
-      <TrackerScreen
-        nutritionData={{}}
-        calorieTargetKey="step_range:12k"
-        calorieTargetLabel="12k steps"
-        calorieTargetCalories={2500}
-        calorieTargetOptions={SAMPLE_OPTIONS as CalorieTargetOption[]}
-        onSelectCalorieTarget={vi.fn()}
-        selectedDate={'2026-11-27' as DateKey}
-        onSelectedDateChange={vi.fn()}
-        isScreenActive={true}
-      />
-    );
-
-    fireEvent.click(screen.getByTestId('tracker-calorie-target'));
-    expect(
-      screen.getByRole('dialog', { name: 'Calorie target selector' })
-    ).toBeInTheDocument();
-
-    // Switching to a saved past day closes the dropdown and switches row to read-only.
-    rerender(
-      <TrackerScreen
-        nutritionData={{}}
-        calorieTargetKey="step_range:12k"
-        calorieTargetLabel="12k steps"
-        calorieTargetCalories={2500}
-        calorieTargetOptions={SAMPLE_OPTIONS as CalorieTargetOption[]}
-        onSelectCalorieTarget={vi.fn()}
         selectedDate={'2026-11-24' as DateKey}
         onSelectedDateChange={vi.fn()}
+        onOpenCalorieMap={vi.fn()}
         isScreenActive={true}
       />
     );
 
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('dialog', { name: 'Calorie target selector' })
-      ).toBeNull()
-    );
-    expect(screen.getByTestId('tracker-calorie-target').tagName).toBe('DIV');
-  });
-
-  it('keeps quick date popover and target dropdown mutually exclusive and routes Options/Ranges footer actions', async () => {
-    const onOpenCalorieTargetModal = vi.fn();
-    const onManageStepRanges = vi.fn();
-
-    renderScreen({
-      selectedDate: '2026-11-27',
-      onSelectedDateChange: vi.fn(),
-      calorieTargetKey: 'step_range:12k',
-      calorieTargetLabel: '12k steps',
-      calorieTargetCalories: 2500,
-      calorieTargetOptions: SAMPLE_OPTIONS,
-      onSelectCalorieTarget: vi.fn(),
-      onOpenCalorieTargetModal,
-      onManageStepRanges,
-      isScreenActive: true,
-    });
-
-    fireEvent.click(screen.getByTestId('tracker-calorie-target'));
-    expect(
-      screen.getByRole('dialog', { name: 'Calorie target selector' })
-    ).toBeInTheDocument();
-
-    // Opening quick date closes target dropdown.
-    fireEvent.click(
-      screen.getByRole('button', { name: 'November 2026, quick date picker' })
-    );
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('dialog', { name: 'Calorie target selector' })
-      ).toBeNull()
-    );
-    expect(
-      screen.getByRole('dialog', { name: 'Quick date picker' })
-    ).toBeInTheDocument();
-
-    // Opening target dropdown closes quick date.
-    fireEvent.click(screen.getByTestId('tracker-calorie-target'));
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('dialog', { name: 'Quick date picker' })
-      ).toBeNull()
-    );
-    const dropdown = screen.getByRole('dialog', {
-      name: 'Calorie target selector',
-    });
-
-    fireEvent.click(
-      within(dropdown).getByRole('button', { name: 'Manage step ranges' })
-    );
-    expect(onManageStepRanges).toHaveBeenCalledTimes(1);
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('dialog', { name: 'Calorie target selector' })
-      ).toBeNull()
-    );
-
-    fireEvent.click(screen.getByTestId('tracker-calorie-target'));
-    const reopened = screen.getByRole('dialog', {
-      name: 'Calorie target selector',
-    });
-    fireEvent.click(
-      within(reopened).getByRole('button', {
-        name: 'Open calorie target options',
-      })
-    );
-    expect(onOpenCalorieTargetModal).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('tracker-target-cue')).not.toBeInTheDocument();
+    expect(screen.getByText('Saved target')).toBeInTheDocument();
   });
 });

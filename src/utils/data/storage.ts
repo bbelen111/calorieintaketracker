@@ -1728,6 +1728,7 @@ export const getDefaultEnergyMapData = (): UserData => ({
   hasSeenMacroHint: false,
   hasSeenPinHint: false,
   hasSeenTypePinHint: false,
+  hasSeenCalorieMapPinHint: false,
   // Per-card one-time footer hints (key -> true once the card has been opened).
   cardHintsSeen: {},
   calendarViewTab: DEFAULT_CALENDAR_VIEW_TAB,
@@ -1757,7 +1758,6 @@ export const getDefaultEnergyMapData = (): UserData => ({
   trainingDuration: 2,
   stepRanges: ['<10k', '10k', '12k', '14k', '16k', '18k', '20k', '>20k'],
   calorieTargetSelection: { ...DEFAULT_CALORIE_TARGET_SELECTION },
-  injectCalorieTargetStepsToTdee: false,
   cardioSessions: [],
   trainingSessions: [],
   lastSelectedCardioType: 'treadmill_walk',
@@ -2038,9 +2038,15 @@ function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
     fallback: defaults.selectedTrainingType,
   });
 
+  const { injectCalorieTargetStepsToTdee: _legacyInjectSteps, ...restInput } =
+    normalizedInput as typeof normalizedInput & {
+      injectCalorieTargetStepsToTdee?: unknown;
+    };
+  void _legacyInjectSteps;
+
   return {
     ...defaults,
-    ...normalizedInput,
+    ...restInput,
     age: sanitizeAge(normalizedInput.age, defaults.age),
     height: sanitizeHeight(normalizedInput.height, defaults.height),
     // Unknown/corrupt display-scale keys fall back to the default rather than
@@ -2272,10 +2278,6 @@ function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
     calorieTargetSelection: normalizeCalorieTargetSelection(
       normalizedInput.calorieTargetSelection,
       defaults.calorieTargetSelection
-    ),
-    injectCalorieTargetStepsToTdee: Boolean(
-      normalizedInput.injectCalorieTargetStepsToTdee ??
-      defaults.injectCalorieTargetStepsToTdee
     ),
     pinnedCardioTypes: normalizeStringArray(
       normalizedInput.pinnedCardioTypes,

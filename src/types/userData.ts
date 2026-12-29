@@ -84,7 +84,6 @@ export interface UserData extends HistoryData {
   customStepLengthCm: number | null;
   stepRanges: string[];
   calorieTargetSelection: CalorieTargetSelection;
-  injectCalorieTargetStepsToTdee: boolean;
   bodyFatTrackingEnabled: boolean;
 
   theme: string;
@@ -108,6 +107,7 @@ export interface UserData extends HistoryData {
   hasSeenMacroHint: boolean;
   hasSeenPinHint: boolean;
   hasSeenTypePinHint: boolean;
+  hasSeenCalorieMapPinHint: boolean;
   cardHintsSeen: Record<string, boolean>;
   calendarViewTab: string;
   foodSearchDefaultEntry: string;

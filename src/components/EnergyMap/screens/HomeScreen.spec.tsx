@@ -277,13 +277,12 @@ describe("HomeScreen Today's Activity Burn", () => {
     ).toHaveTextContent('1,440');
   });
 
-  it('labels Steps as estimated and matches active Calorie Target TDEE when step injection is enabled', () => {
+  it('labels Steps as estimated and matches active Calorie Target TDEE when disconnected with zero tracked steps', () => {
     stubWidths(340, [300, 180]);
     const today = getTodayDateKey();
     useEnergyMapStore.setState({
       userData: {
         ...initialStoreState.userData,
-        injectCalorieTargetStepsToTdee: true,
         stepRanges: ['10k', '12k'],
         calorieTargetSelection: {
           type: 'step_range',
@@ -303,10 +302,8 @@ describe("HomeScreen Today's Activity Burn", () => {
       });
 
     renderHomeScreen({
-      userData: {
-        ...useEnergyMapStore.getState().userData,
-        stepEntries: [{ date: today, steps: 1500, source: 'healthConnect' }],
-      },
+      userData: useEnergyMapStore.getState().userData,
+      healthSyncConnected: false,
       trainingCalories: 0,
       totalCardioBurn: 0,
     });
@@ -335,8 +332,7 @@ describe("HomeScreen Today's Activity Burn", () => {
       )
     );
 
-    // The Steps hero tile continues to show real tracked steps (1,500), never injected 12k.
-    expect(screen.getByText('1,500')).toBeInTheDocument();
+    // The Steps hero tile continues to show real tracked steps (0), never injected 12k.
     expect(screen.queryByText('12,000')).not.toBeInTheDocument();
   });
 
@@ -667,5 +663,87 @@ describe('HomeScreen card order', () => {
       'progress',
       'calorieMap',
     ]);
+  });
+});
+
+describe('HomeScreen Option A target clarity', () => {
+  it('shows planned clarification note when connected and target steps differ from tracked steps', () => {
+    renderHomeScreen({
+      userData: {
+        ...initialStoreState.userData,
+        stepGoal: 10000,
+        stepEntries: [
+          {
+            date: getTodayDateKey(),
+            steps: 6420,
+            source: 'healthConnect',
+          },
+        ],
+      },
+      healthSyncConnected: true,
+      activeTargetResolution: {
+        mode: 'planned',
+        steps: 10000,
+        plannedSteps: 10000,
+        targetType: 'step_goal',
+        sourceLabel: 'Daily Step Target',
+        shortLabel: '10k',
+        isImplicitRangeFallback: false,
+      },
+      activeTargetCue: {
+        mode: 'planned',
+        shortText: 'Planned · 10k',
+        tone: 'planned',
+        isLiveDot: false,
+        isAutoBumped: false,
+        isEstimated: false,
+        homeSubtitle: 'planned for 10,000 steps',
+      },
+      calorieTarget: {
+        type: 'step_goal',
+        steps: 10000,
+        targetCalories: 2300,
+        tdee: 2800,
+      },
+    });
+
+    expect(screen.getByTestId('goal-plan-subtitle')).toHaveTextContent(
+      'planned for 10,000 steps'
+    );
+    expect(
+      screen.getByText(/Activity Burn tracks your real/i)
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('home-calorie-map')).toHaveTextContent(
+      'Planned · 10k'
+    );
+  });
+
+  it('shows Steps (Est.) when disconnected with zero tracked steps', () => {
+    renderHomeScreen({
+      userData: {
+        ...initialStoreState.userData,
+        stepGoal: 10000,
+        stepEntries: [],
+      },
+      healthSyncConnected: false,
+      activeTargetCue: {
+        mode: 'est_fallback',
+        shortText: 'Est. · 10k',
+        tone: 'estimate',
+        isLiveDot: false,
+        isAutoBumped: false,
+        isEstimated: true,
+        homeSubtitle: 'est. at 10,000 steps',
+      },
+    });
+
+    expect(
+      within(screen.getByTestId('activity-burn-segments-row')).getByText(
+        'Steps (Est.)'
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('home-calorie-map')).toHaveTextContent(
+      'Est. · 10k'
+    );
   });
 });

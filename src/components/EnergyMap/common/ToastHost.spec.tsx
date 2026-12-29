@@ -4,6 +4,7 @@ import {
   getToastState,
   resetToastState,
   showFoodLogToast,
+  showToast,
 } from '../../../services/toast.ts';
 import { FOOD_LOG_TOAST_DURATION_MS } from '../../../utils/food/foodLogToast.ts';
 import {
@@ -207,5 +208,39 @@ describe('ToastHost', () => {
     await waitFor(() =>
       expect(screen.queryByTestId('food-log-toast')).toBeNull()
     );
+  });
+
+  it('renders pure-info confirmation toasts via showToast and does not coalesce them with food log toasts', async () => {
+    render(<ToastHost />);
+
+    act(() => {
+      showToast({
+        title: 'Target set to Live Steps',
+        detail: '2,292 kcal · 6,420 steps',
+      });
+    });
+
+    expect(screen.getByTestId('app-toast')).toBeInTheDocument();
+    expect(screen.getByTestId('app-toast-badge')).toHaveClass(
+      'text-accent-green'
+    );
+    expect(screen.getByText('Target set to Live Steps')).toBeInTheDocument();
+    expect(screen.getByText('2,292 kcal · 6,420 steps')).toBeInTheDocument();
+
+    act(() => {
+      showFoodLogToast({
+        action: 'logged',
+        name: 'Oats',
+        mealType: 'breakfast',
+        calories: 150,
+        dateKey: TODAY,
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('app-toast')).toBeNull();
+      expect(screen.getByTestId('food-log-toast')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Logged Oats')).toBeInTheDocument();
   });
 });

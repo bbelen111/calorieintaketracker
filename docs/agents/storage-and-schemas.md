@@ -83,7 +83,7 @@ Migration behavior is now intentionally minimal:
 ### Default Data
 
 `getDefaultEnergyMapData()` in `utils/data/storage.ts` defines the full schema with defaults. Key defaults:
-- `age: 21`, `weight: 74`, `height: 168`, `gender: 'male'`, `theme: 'auto'`, `backdropStyle: 'spotlight'` (normalized by `constants/appearance/backdrop.ts`), `fontScale: 'default'`, `uiDensity: 'default'`, `motionPreference: 'system'`, `onTargetToleranceKcal: 100`, `unitPreferences` all metric (`kg`, `cm`, `km`, `g`, `kcal`), `screenOrder` = `DEFAULT_SCREEN_ORDER`, `screenLoopEnabled: true`, `homePhasePromptEnabled: true`, `injectCalorieTargetStepsToTdee: false`, `cardHintsSeen: {}` (normalized by `constants/onboarding/cardHints.ts`)
+- `age: 21`, `weight: 74`, `height: 168`, `gender: 'male'`, `theme: 'auto'`, `backdropStyle: 'spotlight'` (normalized by `constants/appearance/backdrop.ts`), `fontScale: 'default'`, `uiDensity: 'default'`, `motionPreference: 'system'`, `onTargetToleranceKcal: 100`, `unitPreferences` all metric (`kg`, `cm`, `km`, `g`, `kcal`), `screenOrder` = `DEFAULT_SCREEN_ORDER`, `screenLoopEnabled: true`, `homePhasePromptEnabled: true`, `calorieTargetSelection: { type: 'live_steps', ... }`, `cardHintsSeen: {}` (normalized by `constants/onboarding/cardHints.ts`)
 - `selectedGoal: 'maintenance'`, `goalChangedAt: Date.now()`
 - `stepGoal: 10000`, `selectedTrainingType: 'trainingtype_1'`, `trainingDuration: 2`
 - 6 preset training types in `trainingType` with calories/hour values (`trainingtype_1..6` → bodybuilding 220, powerlifting 180, strongman 280, crossfit 300, calisthenics 240, custom 220)
@@ -141,7 +141,6 @@ Migration behavior is now intentionally minimal:
   stepGoal: 10000,
   stepPace: 'normal',               // 'casual' | 'normal' | 'brisk' (net walking cost + auto step length)
   customStepLengthCm: null,         // cm (40-120) or null = auto from height/gender/pace
-  injectCalorieTargetStepsToTdee: false, // today's TDEE may use the active Calorie Target's estimated steps when tracked steps are absent
   bodyFatTrackingEnabled: true,
   smartTefEnabled: false,          // Explicit macro-based TEF replaces implicit 10% in NEAT
   smartTefFoodTefBurnEnabled: true,

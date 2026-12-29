@@ -73,6 +73,8 @@ import type {
 } from '../../../types/sessions.ts';
 import type { HomeSectionKey, UserData } from '../../../types/userData.ts';
 import type { UnitFormatter } from '../../../utils/units/unitFormatter.ts';
+import type { ActiveTargetCue } from '../../../utils/calculations/calorieTargetPresentation.ts';
+import type { EatingTargetResolution } from '../../../utils/calculations/steps.ts';
 
 type GoalCardProps = GoalPlanCardProps;
 type ActivityHub = 'steps' | 'workout' | 'cardio';
@@ -152,6 +154,9 @@ interface HomeScreenProps
   onOpenCalorieMap?: () => void;
   calorieTarget?: GoalCardProps['calorieTarget'];
   calorieTargetCalories?: number | null;
+  healthSyncConnected?: boolean | null;
+  activeTargetResolution?: EatingTargetResolution | null;
+  activeTargetCue?: ActiveTargetCue | null;
   /** What tapping each hero metric opens, by metric key. */
   heroActionOpeners?: Record<string, () => void>;
 }
@@ -454,6 +459,9 @@ export const HomeScreen = memo(function HomeScreen({
   onOpenActivityHub,
   calorieTarget,
   calorieTargetCalories,
+  healthSyncConnected = null,
+  activeTargetResolution = null,
+  activeTargetCue = null,
   heroActionOpeners,
 }: HomeScreenProps) {
   const units = useUnits();
@@ -645,8 +653,9 @@ export const HomeScreen = memo(function HomeScreen({
         dateKey: todayDateKey,
         todayKey: todayDateKey,
         userData: resolvedUserData,
+        healthSyncConnected,
       }),
-    [resolvedUserData, todayDateKey]
+    [resolvedUserData, todayDateKey, healthSyncConnected]
   );
   const isInjectedSteps =
     todayStepInput.stepSource === STEP_SOURCES.CALORIE_TARGET;
@@ -945,6 +954,7 @@ export const HomeScreen = memo(function HomeScreen({
     calorieTarget,
     todayCalorieTarget,
     todayTdee,
+    subtitleOverride: activeTargetCue?.homeSubtitle ?? null,
     weightEntries: resolvedWeightEntries,
     dailySnapshots: resolvedUserData?.dailySnapshots,
     onTargetTolerance,
@@ -1084,7 +1094,9 @@ export const HomeScreen = memo(function HomeScreen({
                     Calorie Map
                   </h2>
                   <p className="text-muted text-[0.8125rem] mt-0.5 truncate">
-                    Compare step ranges &amp; goal targets
+                    {activeTargetCue?.shortText
+                      ? `${activeTargetCue.shortText} · Compare step ranges & targets`
+                      : 'Compare step ranges & goal targets'}
                   </p>
                 </div>
               </div>
@@ -1173,6 +1185,13 @@ export const HomeScreen = memo(function HomeScreen({
               onOpenDailyActivityOverride={onOpenDailyActivityOverride}
               onOpenActivityHub={onOpenActivityHub}
             />
+            {activeTargetResolution?.mode === 'planned' &&
+              !isInjectedSteps &&
+              activeTargetResolution.steps !== todayStepInput.trackedSteps && (
+                <p className="mt-2 text-xs text-muted">
+                  Activity Burn tracks your real synced steps.
+                </p>
+              )}
           </div>
         }
       />

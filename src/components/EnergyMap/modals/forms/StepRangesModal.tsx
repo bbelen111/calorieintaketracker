@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import {
   BurnIcon,
-  GoalTargetIcon,
   StepsIcon,
 } from '../../../../constants/appearance/appIcons.ts';
 import { shallow } from 'zustand/shallow';
@@ -63,7 +62,6 @@ interface StepRangesModalProps extends ModalBaseProps {
   stepRanges?: string[];
   activeStepRange?: string | null;
   onSelectActiveRange?: (range: string | null) => void;
-  onOpenCalorieTargetModal?: () => void;
   onAddRange?: (range: string) => void;
   onRemoveRange?: (range: string) => void;
   onReplaceRanges?: (ranges: string[]) => void;
@@ -117,7 +115,6 @@ export const StepRangesModal = ({
   stepRanges,
   activeStepRange = null,
   onSelectActiveRange,
-  onOpenCalorieTargetModal,
   onAddRange,
   onRemoveRange,
   onReplaceRanges,
@@ -661,24 +658,6 @@ export const StepRangesModal = ({
         </div>
 
         <div className="ml-auto flex items-center gap-2 shrink-0">
-          {typeof onOpenCalorieTargetModal === 'function' && (
-            <button
-              type="button"
-              onClick={() => {
-                setIsInfoOpen(false);
-                onOpenCalorieTargetModal();
-              }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-highlight px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-foreground transition-colors press-feedback focus-ring md:hover:border-accent-blue"
-            >
-              <GoalTargetIcon
-                size={14}
-                className="text-accent-blue"
-                aria-hidden="true"
-              />
-              <span className="hidden sm:inline">Calorie </span>Target
-            </button>
-          )}
-
           <div className="relative shrink-0">
             <button
               type="button"

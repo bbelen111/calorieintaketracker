@@ -129,6 +129,7 @@ export interface GoalPlanCardProps extends Pick<
   calorieTarget?: GoalTileInput['calorieTarget'];
   todayCalorieTarget?: number | null;
   todayTdee?: number | null;
+  subtitleOverride?: string | null;
   weightEntries?: WeightEntry[];
   dailySnapshots?: DailySnapshots | null;
   onTargetTolerance?: number;
@@ -1190,6 +1191,7 @@ export interface UseGoalPlanCardStateParams {
   calorieTarget?: GoalTileInput['calorieTarget'];
   todayCalorieTarget?: number | null;
   todayTdee?: number | null;
+  subtitleOverride?: string | null;
   weightEntries?: WeightEntry[];
   dailySnapshots?: DailySnapshots | null;
   onTargetTolerance?: number;
@@ -1206,6 +1208,7 @@ export const useGoalPlanCardState = ({
   calorieTarget = null,
   todayCalorieTarget = null,
   todayTdee = null,
+  subtitleOverride = null,
   weightEntries,
   dailySnapshots,
   onTargetTolerance,
@@ -1284,6 +1287,7 @@ export const useGoalPlanCardState = ({
         todayTdee,
         units,
         fallbackDescription: description,
+        subtitleOverride,
       }),
     [
       selectedGoal,
@@ -1294,6 +1298,7 @@ export const useGoalPlanCardState = ({
       todayTdee,
       units,
       description,
+      subtitleOverride,
     ]
   );
 
@@ -1620,6 +1625,7 @@ export const GoalPlanCard = ({
   calorieTarget = null,
   todayCalorieTarget = null,
   todayTdee = null,
+  subtitleOverride = null,
   weightEntries,
   dailySnapshots,
   onTargetTolerance,
@@ -1650,6 +1656,7 @@ export const GoalPlanCard = ({
       calorieTarget,
       todayCalorieTarget,
       todayTdee,
+      subtitleOverride,
       weightEntries,
       dailySnapshots,
       onTargetTolerance,

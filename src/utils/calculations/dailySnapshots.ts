@@ -71,6 +71,7 @@ export interface BuildDailySnapshotOptions {
   goalKey?: string | null;
   goalDeltaOverride?: SurplusKcal | null;
   todayKey?: string;
+  healthSyncConnected?: boolean | null;
 }
 
 /** The day's heart-rate entry projected onto flat snapshot fields. */
@@ -328,6 +329,7 @@ export const buildDailySnapshot = ({
   goalKey,
   goalDeltaOverride = null,
   todayKey = getTodayDateKey(),
+  healthSyncConnected = null,
 }: BuildDailySnapshotOptions): DailySnapshot | null => {
   const normalizedDateKey = normalizeDateKey(dateKey);
   if (!normalizedDateKey) {
@@ -361,6 +363,7 @@ export const buildDailySnapshot = ({
     todayKey,
     userData,
     existingSnapshot,
+    healthSyncConnected,
   });
   const stepCount = stepInput.steps;
   const isTrainingDay = hasTrainingSessionsForDate(userData, normalizedDateKey);

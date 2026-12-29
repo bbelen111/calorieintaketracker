@@ -95,6 +95,7 @@ export interface EnergyMapActions
     selection: Partial<CalorieTargetSelection>
   ) => void;
   setStepGoal: (goal: number) => void;
+  setHealthSyncConnected: (connected: boolean | null) => void;
 
   addCardioFavourite: (session: SessionDraft<CardioSession>) => void;
   addTrainingFavourite: (session: SessionDraft<TrainingSession>) => void;
@@ -179,6 +180,7 @@ export interface EnergyMapActions
   markMacroHintSeen: () => void;
   markPinHintSeen: () => void;
   markTypePinHintSeen: () => void;
+  markCalorieMapPinHintSeen: () => void;
   markCardHintSeen: (hintKey: string) => void;
 
   /** Returns the new id, or `null` when a target phase has no usable plan. */

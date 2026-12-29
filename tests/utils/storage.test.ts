@@ -747,7 +747,7 @@ test('save/loadEnergyMapData persists calorieTargetSelection in profile scope an
 
     const repaired = await loadEnergyMapData();
     assert.deepEqual(repaired.calorieTargetSelection, {
-      type: 'step_range',
+      type: 'live_steps',
       stepRange: '12k',
       averageWindow: '7d',
     });
@@ -853,24 +853,24 @@ test('heart rate tracking defaults on and an off switch survives a reload', asyn
   });
 });
 
-test('injectCalorieTargetStepsToTdee defaults false, persists in profile, and snapshot stepSource normalizes cleanly', async () => {
-  assert.equal(getDefaultEnergyMapData().injectCalorieTargetStepsToTdee, false);
+test('calorieTargetSelection defaults to live_steps, legacy injectCalorieTargetStepsToTdee is dropped on load, and snapshot stepSource normalizes cleanly', async () => {
+  const defaults = getDefaultEnergyMapData();
+  assert.equal(defaults.calorieTargetSelection.type, 'live_steps');
+  assert.equal('injectCalorieTargetStepsToTdee' in defaults, false);
 
   await withWindowStorage(async () => {
     await Preferences.remove({ key: PROFILE_KEY });
     await clearDexieHistory();
 
-    await saveEnergyMapData({
-      ...getDefaultEnergyMapData(),
-      injectCalorieTargetStepsToTdee: true,
-    });
-    const savedProfile = await loadEnergyMapData();
-    assert.equal(savedProfile.injectCalorieTargetStepsToTdee, true);
-
     await Preferences.set({
       key: PROFILE_KEY,
       value: JSON.stringify({
         injectCalorieTargetStepsToTdee: true,
+        calorieTargetSelection: {
+          type: 'step_range',
+          stepRange: '14k',
+          averageWindow: '7d',
+        },
         dailySnapshots: {
           '2026-12-08': {
             date: '2026-12-08',
@@ -891,7 +891,12 @@ test('injectCalorieTargetStepsToTdee defaults false, persists in profile, and sn
     });
 
     const loaded = await loadEnergyMapData();
-    assert.equal(loaded.injectCalorieTargetStepsToTdee, true);
+    assert.equal('injectCalorieTargetStepsToTdee' in loaded, false);
+    assert.deepEqual(loaded.calorieTargetSelection, {
+      type: 'step_range',
+      stepRange: '14k',
+      averageWindow: '7d',
+    });
     assert.equal(
       loaded.dailySnapshots['2026-12-08' as DateKey].stepSource,
       'tracked'
