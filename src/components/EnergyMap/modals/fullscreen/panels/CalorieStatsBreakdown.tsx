@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 
 import { useUnits } from '../../../../../hooks/useUnits.ts';
 import {
@@ -39,14 +39,17 @@ const SectionTitle = ({ children }: { children: ReactNode }) => (
   <h5 className="text-[12.5px] font-semibold text-foreground/80">{children}</h5>
 );
 
-/** Where the energy or macro of the shown days came from. */
-export const CalorieStatsBreakdown = ({
+/**
+ * Where the energy or macro of the shown days came from. Its bars have a fixed
+ * size and slide inside a clipped track, so a new value never lays out the page.
+ */
+export const CalorieStatsBreakdown = memo(function CalorieStatsBreakdown({
   days,
   nutritionData,
   metric,
   scopeLabel,
   hasWeekdays,
-}: CalorieStatsBreakdownProps) => {
+}: CalorieStatsBreakdownProps) {
   const units = useUnits();
   const style = getStatsMetricStyle(metric);
   const isAverage = days.length > 1;
@@ -61,6 +64,16 @@ export const CalorieStatsBreakdown = ({
     () => (hasWeekdays ? getStatsWeekdays(days, metric) : null),
     [days, hasWeekdays, metric]
   );
+  const { actual } = split;
+  const splitStarts =
+    actual &&
+    STATS_MACROS.map((macro, index) => ({
+      macro,
+      start: STATS_MACROS.slice(0, index).reduce(
+        (sum, previous) => sum + actual[previous],
+        0
+      ),
+    }));
   const largestMeal = Math.max(...sources.meals.map(({ amount }) => amount));
   const highestWeekday = Math.max(
     ...(weekdays?.averages.map((value) => value ?? 0) ?? [0])
@@ -80,16 +93,18 @@ export const CalorieStatsBreakdown = ({
         </div>
         <div
           aria-hidden="true"
-          className="mt-2 flex h-3 gap-0.5 overflow-hidden rounded-full bg-surface-highlight"
+          className="relative mt-2 h-3 overflow-hidden rounded-full bg-surface-highlight"
         >
-          {split.actual &&
-            STATS_MACROS.map((macro) => (
-              <span
-                key={macro}
-                className={getStatsMetricStyle(macro).fillClass}
-                style={{ width: `${split.actual?.[macro] ?? 0}%` }}
-              />
-            ))}
+          {/* Each covers the rest of the track; the next one lies on top. */}
+          {splitStarts?.map(({ macro, start }, index) => (
+            <span
+              key={macro}
+              className={`stats-bar-glide absolute inset-0 ${getStatsMetricStyle(macro).fillClass} ${
+                index > 0 ? 'border-l-2 border-surface-highlight' : ''
+              }`}
+              style={{ transform: `translateX(${start}%)` }}
+            />
+          ))}
         </div>
         <ul className="mt-2 grid grid-cols-3 gap-2 text-[11.5px] text-muted">
           {STATS_MACROS.map((macro) => {
@@ -133,9 +148,9 @@ export const CalorieStatsBreakdown = ({
                   className="h-2 overflow-hidden rounded-full bg-surface-highlight"
                 >
                   <span
-                    className={`block h-full rounded-full ${style.fillClass}`}
+                    className={`stats-bar-glide block h-full rounded-full ${style.fillClass}`}
                     style={{
-                      width: `${largestMeal > 0 ? (amount / largestMeal) * 100 : 0}%`,
+                      transform: `translateX(${largestMeal > 0 ? (amount / largestMeal) * 100 - 100 : -100}%)`,
                     }}
                   />
                 </span>
@@ -207,33 +222,32 @@ export const CalorieStatsBreakdown = ({
           <ul className="mt-2.5 grid grid-cols-7 gap-2 text-center text-[11px]">
             {weekdays.averages.map((value, weekday) => {
               const isPeak = weekday === weekdays.peak?.weekday;
+              const share =
+                highestWeekday > 0 ? (value ?? 0) / highestWeekday : 0;
+              const glide = {
+                transform: `translateY(${WEEKDAY_BAR_HEIGHT * (1 - share)}px)`,
+              };
               return (
                 <li key={WEEKDAYS[weekday]} className="relative">
-                  <div
-                    className="flex flex-col justify-end gap-1"
-                    style={{ minHeight: WEEKDAY_BAR_HEIGHT + 22 }}
+                  <span
+                    className={`stats-bar-glide mb-1 block font-semibold ${isPeak ? 'text-foreground' : 'text-muted'}`}
+                    style={glide}
+                  >
+                    {value === null
+                      ? DASH
+                      : metric === 'calories'
+                        ? units.energy.value(value)
+                        : formatStatsNumber(value, metric)}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="block overflow-hidden rounded-b-[5px]"
                   >
                     <span
-                      className={`font-semibold ${isPeak ? 'text-foreground' : 'text-muted'}`}
-                    >
-                      {value === null
-                        ? DASH
-                        : metric === 'calories'
-                          ? units.energy.value(value)
-                          : formatStatsNumber(value, metric)}
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className={`block rounded-[5px] ${style.fillClass} ${isPeak ? '' : 'opacity-50'}`}
-                      style={{
-                        height:
-                          highestWeekday > 0
-                            ? ((value ?? 0) / highestWeekday) *
-                              WEEKDAY_BAR_HEIGHT
-                            : 0,
-                      }}
+                      className={`stats-bar-glide block rounded-[5px] ${style.fillClass} ${isPeak ? '' : 'opacity-50'}`}
+                      style={{ ...glide, height: WEEKDAY_BAR_HEIGHT }}
                     />
-                  </div>
+                  </span>
                   <span className="mt-1 block text-muted">
                     <span aria-hidden="true">{WEEKDAYS[weekday][0]}</span>
                     <span className="sr-only">{WEEKDAYS[weekday]}</span>
@@ -246,4 +260,4 @@ export const CalorieStatsBreakdown = ({
       )}
     </div>
   );
-};
+});

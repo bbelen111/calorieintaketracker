@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { CalendarDays, ChartColumnBig, ChevronRight, Info } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
 
@@ -6,6 +6,7 @@ import { GoalTargetIcon } from '../../../../constants/appearance/appIcons.ts';
 import { DEFAULT_ON_TARGET_TOLERANCE_KCAL } from '../../../../constants/goals/onTarget.ts';
 import { NUTRIENT_META } from '../../../../constants/nutrients/nutrients.ts';
 import { useAnimatedModal } from '../../../../hooks/useAnimatedModal.ts';
+import { useContentRefresh } from '../../../../hooks/useContentRefresh.ts';
 import { useUnits } from '../../../../hooks/useUnits.ts';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 import {
@@ -75,6 +76,21 @@ const VIEW_MODES: {
   { key: '12m', label: '12 Months', windowSize: 12, scope: '12 months' },
 ];
 
+interface StatsView {
+  viewMode: TrackerViewMode;
+  metric: StatsMetric;
+  selectedKey: string | null;
+  /** First slot in view; `null` follows the latest one. */
+  startIndex: number | null;
+}
+
+const INITIAL_VIEW: StatsView = {
+  viewMode: '7d',
+  metric: 'calories',
+  selectedKey: null,
+  startIndex: null,
+};
+
 const toDate = (key: string): Date =>
   new Date(`${key.length === 7 ? `${key}-01` : key}T00:00:00Z`);
 
@@ -121,22 +137,22 @@ export const CalorieStatsTrackerModal = ({
     shallow
   );
   const infoModal = useAnimatedModal();
-  const [viewMode, setViewMode] = useState<TrackerViewMode>('7d');
-  const [metric, setMetric] = useState<StatsMetric>('calories');
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  // First slot in view; `null` follows the latest one.
-  const [startIndex, setStartIndex] = useState<number | null>(null);
-  if (!isOpen && (selectedKey !== null || startIndex !== null)) {
-    setSelectedKey(null);
-    setStartIndex(null);
+  // `view` is what was tapped: the control and the chart's selection show it at
+  // once. The rest follows from `shown`, in a render that never blocks a tap.
+  const [view, setView] = useState(INITIAL_VIEW);
+  const shown = useDeferredValue(view);
+  if (!isOpen && (view.selectedKey !== null || view.startIndex !== null)) {
+    setView({ ...view, selectedKey: null, startIndex: null });
   }
+  const { viewMode, metric, selectedKey, startIndex } = shown;
 
   const todayKey = getTodayDateKey();
   const tolerance =
     userData.onTargetToleranceKcal ?? DEFAULT_ON_TARGET_TOLERANCE_KCAL;
   const { dailySnapshots } = userData;
-  const viewIndex = VIEW_MODES.findIndex(({ key }) => key === viewMode);
-  const { windowSize, scope } = VIEW_MODES[viewIndex];
+  const { windowSize, scope } =
+    VIEW_MODES.find(({ key }) => key === viewMode) ?? VIEW_MODES[0];
+  const pillIndex = VIEW_MODES.findIndex(({ key }) => key === view.viewMode);
   const isMonths = viewMode === '12m';
 
   const liveMacroTargets = useMemo(
@@ -271,11 +287,37 @@ export const CalorieStatsTrackerModal = ({
             ]),
       ];
 
-  const changeView = (nextMode: TrackerViewMode, start: number | null) => {
-    setViewMode(nextMode);
-    setSelectedKey(null);
-    setStartIndex(start);
-  };
+  const selectSlot = useCallback(
+    (key: string | null) =>
+      setView((current) => ({ ...current, selectedKey: key })),
+    []
+  );
+  const settleSwipe = useCallback(
+    (index: number) =>
+      setView((current) => ({
+        ...current,
+        startIndex: index >= lastStart ? null : index,
+      })),
+    [lastStart]
+  );
+  // Another range mounts another chart, so that one waits for `shown`.
+  const chartView = view.viewMode === viewMode ? view : shown;
+
+  const periodKey = `${viewMode}|${firstVisible}|${selectedKey}`;
+  const totalsRef = useContentRefresh(periodKey);
+  const headlineRef = useContentRefresh(`${periodKey}|${metric}`);
+  const legendRef = useContentRefresh<HTMLUListElement>(metric);
+  const breakdownRef = useContentRefresh(`${periodKey}|${metric}`);
+
+  const setMetric = (nextMetric: StatsMetric) =>
+    setView((current) => ({ ...current, metric: nextMetric }));
+  const changeView = (nextMode: TrackerViewMode, start: number | null) =>
+    setView((current) => ({
+      ...current,
+      viewMode: nextMode,
+      selectedKey: null,
+      startIndex: start,
+    }));
   const showDaysOf = (month: StatsSlot) => {
     const lastDay = month.days[month.days.length - 1].date;
     const index = days.findIndex(({ date }) => date === lastDay);
@@ -373,7 +415,7 @@ export const CalorieStatsTrackerModal = ({
                     style={{
                       left: 'var(--spacing)',
                       width: 'calc((100% - var(--spacing) * 6) / 3)',
-                      transform: `translate3d(calc(${viewIndex * 100}% + var(--spacing) * ${viewIndex * 2}), 0, 0)`,
+                      transform: `translate3d(calc(${pillIndex * 100}% + var(--spacing) * ${pillIndex * 2}), 0, 0)`,
                       transition:
                         'transform 0.24s cubic-bezier(0.32, 0.72, 0, 1)',
                     }}
@@ -382,12 +424,12 @@ export const CalorieStatsTrackerModal = ({
                     <button
                       key={key}
                       type="button"
-                      aria-pressed={key === viewMode}
+                      aria-pressed={key === view.viewMode}
                       onClick={() => {
-                        if (key !== viewMode) changeView(key, null);
+                        if (key !== view.viewMode) changeView(key, null);
                       }}
                       className={`relative z-10 flex-1 flex items-center justify-center px-3 py-2 rounded-md text-sm font-medium transition-colors focus-ring ${
-                        key === viewMode
+                        key === view.viewMode
                           ? 'text-primary-foreground'
                           : 'text-muted md:hover:text-foreground'
                       }`}
@@ -398,7 +440,7 @@ export const CalorieStatsTrackerModal = ({
                 </div>
               </div>
 
-              <div className="shrink-0 px-4 pt-2">
+              <div ref={totalsRef} className="shrink-0 px-4 pt-2">
                 <div className="flex items-center justify-between gap-3 text-[11.5px] text-muted">
                   {selected ? (
                     <>
@@ -410,7 +452,7 @@ export const CalorieStatsTrackerModal = ({
                       <button
                         type="button"
                         className={LINK_CLASS}
-                        onClick={() => setSelectedKey(null)}
+                        onClick={() => selectSlot(null)}
                       >
                         Clear selection
                       </button>
@@ -438,16 +480,16 @@ export const CalorieStatsTrackerModal = ({
                     <button
                       key={key}
                       type="button"
-                      aria-pressed={key === metric}
+                      aria-pressed={key === view.metric}
                       onClick={() => setMetric(key)}
-                      className={`press-feedback focus-ring min-w-0 rounded-[10px] border px-2 py-2.5 text-left ${
-                        key === metric
+                      className={`press-feedback transition-[transform,background-color,border-color] focus-ring min-w-0 rounded-[10px] border px-2 py-2.5 text-left ${
+                        key === view.metric
                           ? 'border-accent-blue bg-accent-blue/20'
                           : 'border-border bg-surface-highlight/40'
                       }`}
                     >
                       <span
-                        className={`flex items-center gap-1.5 text-[11px] ${key === metric ? 'text-foreground' : 'text-muted'}`}
+                        className={`flex items-center gap-1.5 text-[11px] ${key === view.metric ? 'text-foreground' : 'text-muted'}`}
                       >
                         <span
                           aria-hidden="true"
@@ -471,16 +513,16 @@ export const CalorieStatsTrackerModal = ({
                       <button
                         key={key}
                         type="button"
-                        aria-pressed={key === metric}
+                        aria-pressed={key === view.metric}
                         onClick={() => setMetric(key)}
-                        className={`press-feedback focus-ring min-w-0 rounded-[10px] border px-2 py-2 text-left ${
-                          key === metric
+                        className={`press-feedback transition-[transform,background-color,border-color] focus-ring min-w-0 rounded-[10px] border px-2 py-2 text-left ${
+                          key === view.metric
                             ? 'border-accent-blue bg-accent-blue/20'
                             : 'border-border bg-surface-highlight/40'
                         }`}
                       >
                         <span
-                          className={`flex items-center gap-1.5 whitespace-nowrap text-[11px] ${key === metric ? 'text-foreground' : 'text-muted'}`}
+                          className={`flex items-center gap-1.5 whitespace-nowrap text-[11px] ${key === view.metric ? 'text-foreground' : 'text-muted'}`}
                         >
                           <span
                             aria-hidden="true"
@@ -506,7 +548,10 @@ export const CalorieStatsTrackerModal = ({
                 </div>
               </div>
 
-              <div className="flex shrink-0 items-center justify-between gap-2 px-4 pt-3 pb-2">
+              <div
+                ref={headlineRef}
+                className="flex shrink-0 items-center justify-between gap-2 px-4 pt-3 pb-2"
+              >
                 <h4 className="min-w-0 text-[14px] font-bold text-foreground">
                   {selected
                     ? describeStatsSlot(selected, metric, units)
@@ -545,17 +590,21 @@ export const CalorieStatsTrackerModal = ({
                   slots={slots}
                   viewMode={viewMode}
                   windowSize={windowSize}
-                  startIndex={firstVisible}
+                  startIndex={Math.min(
+                    chartView.startIndex ?? lastStart,
+                    lastStart
+                  )}
                   metric={metric}
-                  selectedKey={selected?.key ?? null}
+                  selectedKey={chartView.selectedKey}
                   formatSlotName={formatSlotName}
-                  onSelect={setSelectedKey}
-                  onStartIndexChange={(index) =>
-                    setStartIndex(index >= lastStart ? null : index)
-                  }
+                  onSelect={selectSlot}
+                  onStartIndexChange={settleSwipe}
                 />
               </div>
-              <ul className="flex shrink-0 flex-wrap justify-center gap-x-3.5 gap-y-1 px-4 pt-1.5 pb-3 text-[11px] text-muted">
+              <ul
+                ref={legendRef}
+                className="flex shrink-0 flex-wrap justify-center gap-x-3.5 gap-y-1 px-4 pt-1.5 pb-3 text-[11px] text-muted"
+              >
                 {legend.map(({ label, swatch }) => (
                   <li key={label} className="flex items-center gap-1.5">
                     <span
@@ -567,7 +616,7 @@ export const CalorieStatsTrackerModal = ({
                 ))}
               </ul>
 
-              <div className="shrink-0 pb-7">
+              <div ref={breakdownRef} className="shrink-0 pb-7">
                 {breakdownDays.length > 0 ? (
                   <CalorieStatsBreakdown
                     days={breakdownDays}

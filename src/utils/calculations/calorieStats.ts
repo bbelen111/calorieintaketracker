@@ -28,7 +28,6 @@ import {
   judgeIntakeAgainstTarget,
   resolveDayCalorieTarget,
 } from './dayLedgerPresentation.ts';
-import { getFoodDay } from './foodCalendar.ts';
 import { METRIC_UNITS } from '../units/unitFormatter.ts';
 import type { NutrientCoverage } from '../../constants/nutrients/nutrients.ts';
 import type { MealType } from '../../constants/meal/mealTypes.ts';
@@ -169,12 +168,17 @@ export const buildStatsDays = ({
   ...input
 }: CalorieStatsInput): StatsDay[] => {
   const buildDay = (date: DateKey): StatsDay => {
-    const { calories, protein, carbs, fats } = getFoodDay(date, {
-      ...input,
-      todayKey,
-    });
-    const { microCoverage, fiber, sodium, saturatedFats, sugars } =
-      getNutritionTotalsForDate(input.nutritionData, date);
+    const {
+      microCoverage,
+      calories,
+      protein,
+      carbs,
+      fats,
+      fiber,
+      sodium,
+      saturatedFats,
+      sugars,
+    } = getNutritionTotalsForDate(input.nutritionData, date);
     const snapshot = input.dailySnapshots?.[date];
     const isToday = date === todayKey;
     const { targetCalories, isSaved } = resolveDayCalorieTarget({
@@ -577,19 +581,28 @@ export const getStatsAxis = (peak: number): { top: number; step: number } => {
   return { step, top: Math.ceil(padded / step) * step };
 };
 
+// Built once: `toLocaleString()` builds a formatter per call, and every bar's
+// label needs one.
+const NUMBER_FORMATTERS = [0, 1].map(
+  (maximumFractionDigits) =>
+    new Intl.NumberFormat(undefined, { maximumFractionDigits })
+);
+
+const formatNumber = (value: number, decimals = 0): string =>
+  (NUMBER_FORMATTERS[decimals] ?? NUMBER_FORMATTERS[0]).format(value);
+
 const formatGrams = (value: number): string =>
-  `${Math.round(value).toLocaleString()} g`;
+  `${formatNumber(Math.round(value))} g`;
 
 /** A nutrient or macro amount without its unit. */
 export const formatStatsNumber = (
   value: number,
   metric: Exclude<StatsMetric, 'calories'>
 ): string =>
-  value.toLocaleString(undefined, {
-    maximumFractionDigits: isNutrientMetric(metric)
-      ? NUTRIENT_META[metric].decimals
-      : 0,
-  });
+  formatNumber(
+    value,
+    isNutrientMetric(metric) ? NUTRIENT_META[metric].decimals : 0
+  );
 
 /** An amount of the metric, as every number on the screen is written. */
 export const formatStatsAmount = (

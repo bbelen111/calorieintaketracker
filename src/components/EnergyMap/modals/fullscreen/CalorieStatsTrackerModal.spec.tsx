@@ -251,6 +251,32 @@ describe('CalorieStatsTrackerModal', () => {
     expect(onEditCalorieTarget).not.toHaveBeenCalled();
   });
 
+  it('lets the bars in view glide to a new metric, but not on a tap', async () => {
+    const animate = vi.fn(() => ({ cancel: vi.fn(), effect: null }));
+    Object.defineProperty(window.Element.prototype, 'animate', {
+      configurable: true,
+      value: animate,
+    });
+    try {
+      seedWeek();
+      renderModal();
+      const chart = screen.getByRole('group', { name: 'Calories chart' });
+      await userEvent.click(getDay(3));
+      expect(chart.firstElementChild).toHaveAttribute('data-selecting', 'true');
+      await userEvent.click(getDay(3));
+      expect(chart.firstElementChild).toHaveAttribute(
+        'data-selecting',
+        'false'
+      );
+      expect(animate).not.toHaveBeenCalled();
+      await userEvent.click(getTile('Protein'));
+      // The day without food keeps its stub.
+      expect(animate).toHaveBeenCalledTimes(4);
+    } finally {
+      Reflect.deleteProperty(window.Element.prototype, 'animate');
+    }
+  });
+
   it('measures a day against the macro targets saved with it', async () => {
     seed(
       { [daysAgo(1)]: { lunch: [entry('Rice', 2200, 130)] } },

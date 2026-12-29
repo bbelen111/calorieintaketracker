@@ -522,6 +522,9 @@ export const createFoodUnit = (unit: UnitPreferences['foodWeight']) => {
 
 // --- Energy ------------------------------------------------------------------
 
+// `toLocaleString()` would build a formatter for every number.
+const WHOLE_NUMBER = new Intl.NumberFormat();
+
 const createEnergy = (unit: UnitPreferences['energy']) => {
   const isKj = unit === 'kJ';
   const factor = isKj ? KJ_PER_KCAL : 1;
@@ -541,7 +544,7 @@ const createEnergy = (unit: UnitPreferences['energy']) => {
       return fallback;
     }
     const rounded = Math.round(converted) || 0;
-    const text = grouping ? rounded.toLocaleString() : String(rounded);
+    const text = grouping ? WHOLE_NUMBER.format(rounded) : String(rounded);
     return signed && rounded > 0 ? `+${text}` : text;
   };
 
