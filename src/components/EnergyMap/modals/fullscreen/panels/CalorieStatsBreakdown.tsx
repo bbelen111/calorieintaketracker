@@ -5,6 +5,7 @@ import {
   STATS_MACROS,
   formatStatsAmount,
   formatStatsDeviation,
+  formatStatsNumber,
   getStatsMacroSplit,
   getStatsSources,
   getStatsWeekdays,
@@ -123,7 +124,7 @@ export const CalorieStatsBreakdown = ({
             ({ key, label, icon: Icon, count, amount, percent }) => (
               <li
                 key={key}
-                className="grid grid-cols-[18px_4.75rem_minmax(0,1fr)_3.5rem_2.25rem] items-center gap-2 py-2 text-[13px]"
+                className="grid grid-cols-[18px_4.75rem_minmax(0,1fr)_4rem_2.25rem] items-center gap-2 py-2 text-[13px]"
               >
                 <Icon size={18} aria-hidden="true" className="text-muted" />
                 <span className="text-foreground">{label}</span>
@@ -219,7 +220,7 @@ export const CalorieStatsBreakdown = ({
                         ? DASH
                         : metric === 'calories'
                           ? units.energy.value(value)
-                          : Math.round(value).toLocaleString()}
+                          : formatStatsNumber(value, metric)}
                     </span>
                     <span
                       aria-hidden="true"

@@ -66,6 +66,13 @@ export const CalorieStatsInfoModal = ({
           </p>
         </div>
         <div className="space-y-1">
+          <p className="font-bold text-foreground">Micronutrients</p>
+          <p>
+            Not every food has micronutrient data, so actual intake may be
+            higher than shown. Averages cover the days with data.
+          </p>
+        </div>
+        <div className="space-y-1">
           <p className="font-bold text-foreground">Deviation</p>
           <p>
             The average difference between intake and target. A plus sign means

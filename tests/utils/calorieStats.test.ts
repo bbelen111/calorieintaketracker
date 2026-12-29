@@ -5,7 +5,9 @@ import {
   buildDaySlots,
   buildMonthSlots,
   buildStatsDays,
+  describeNutrientCoverage,
   describeStatsSlot,
+  formatStatsAmount,
   formatStatsDeviation,
   getBreakdownDays,
   getMacroSplitPercents,
@@ -239,6 +241,43 @@ test('getStatsMacroSplit is in percent of energy', () => {
   const { actual, target } = getStatsMacroSplit([]);
   assert.equal(actual, null);
   assert.equal(target, null);
+});
+
+test('nutrients are averaged over the days that have them, never as zero', () => {
+  const entry = (name: string, sodium: number | null) => ({
+    ...food(name, 500),
+    sodium,
+  });
+  const nutritionData = {
+    '2026-03-08': { lunch: [entry('Soup', 900), entry('Tea', null)] },
+    '2026-03-09': { lunch: [entry('Water', 0)] },
+    '2026-03-10': { lunch: [entry('Mystery', null)] },
+    [TODAY]: { lunch: [entry('Soup', 5000)] },
+  };
+  const days = buildStatsDays(inputFor(nutritionData));
+  const { averages } = summarizeStatsDays(days);
+  assert.equal(
+    averages!.sodium,
+    450,
+    'a measured zero counts, no data does not'
+  );
+  assert.equal(averages!.fiber, null);
+
+  const full = getBreakdownDays(days);
+  const { meals, foods } = getStatsSources(
+    nutritionData as unknown as NutritionData,
+    full,
+    'sodium'
+  );
+  assert.equal(foods[0].amount, 450, 'per the same days as the average');
+  assert.equal(meals.find(({ key }) => key === 'lunch')!.amount, 450);
+  assert.equal(
+    describeNutrientCoverage(full, 'sodium'),
+    'Recorded for 50% of entries'
+  );
+  assert.equal(describeNutrientCoverage(full, 'fiber'), 'No data recorded');
+  assert.equal(formatStatsAmount(1240.4, 'sodium'), '1,240 mg');
+  assert.equal(formatStatsAmount(16.25, 'fiber'), '16.3 g');
 });
 
 test('getStatsWeekdays compares the highest weekday with the other days', () => {

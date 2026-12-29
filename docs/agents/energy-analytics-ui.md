@@ -31,13 +31,15 @@
 
 ### Calorie Stats
 
-- `CalorieStatsTrackerModal` (`modals/fullscreen/`) opens from the Tracker's `Stats` button and the food calendar's `Calorie stats` link. It owns the range (7 days, 30 days, 12 months), the metric and the selection; `panels/CalorieStatsChart.tsx` draws the bars, `panels/CalorieStatsBreakdown.tsx` everything below them.
+- `CalorieStatsTrackerModal` (`modals/fullscreen/`) opens from the Tracker's `Stats` button and the food calendar's `Calorie Stats` button. It owns the range (7 days, 30 days, 12 months), the metric and the selection; `panels/CalorieStatsChart.tsx` draws the bars, `panels/CalorieStatsBreakdown.tsx` everything below them.
 - **All numbers come from `utils/calculations/calorieStats.ts`** (`tests/utils/calorieStats.test.ts`): `buildStatsDays` lists every day since the first log, `buildDaySlots` / `buildMonthSlots` turn them into bars, `summarizeStatsDays` gives averages, targets and deviations, and `getStatsSources` / `getStatsMacroSplit` / `getStatsWeekdays` the breakdown.
 - **Averages cover finished days with food.** Today and days without food are left out everywhere, and a missing value is `—`, never 0. Below `MIN_STATS_DAYS` logged days the headline reads `Insufficient data (n of 3 days)`.
 - **Each day is judged by its own targets.** Calories use the saved snapshot target; a finished day without one is averaged but not judged (grey bar). Bars are green on target, red above the range and blue below it; today is an open dashed bar, blue until it is above the range (`isSlotOverTarget`). Macros use `snapshot.macroTargets`; days saved without them borrow the current targets, and the screen says so (`vs current target`).
+- **Micronutrients** (`STATS_NUTRIENT_STYLES`: fiber, sodium, saturated fat, sugars) are metrics like the macros, without targets, so no deviation or target line. `null` means no data and is never counted as 0: a nutrient's average, sources and weekdays cover only the days that have it, and the headline says how much of the food does (`describeNutrientCoverage`).
 - **Deviation is intake minus target**, so eating above target is `+`. This matches the app's display sign, not the stored `deficit`.
 - **Selecting a bar switches the whole screen to that day or month** instead of opening a selection card, which would cover the tapped bar. A swipe clears the selection. `Open in Tracker` / `Log food` close Calorie Stats and a food calendar under it; `View days` opens the 30-day view ending with that month.
 - **The chart mounts only the slots around the view** (one window before, two after) and scales its axis over the whole history, so it holds still while swiping. Its scroll position follows `startIndex`; a scroll within half a slot of it, or one that arrives with a new width, is not a swipe and must not clear the selection.
+- **Calorie Stats and the food calendar link to each other** (header calendar button, calendar footer). The calendar opens on the month in view; if the other one is already open underneath, the link closes the top one instead of stacking a third, and picking a day closes both (`handleOpenStatsFromCalendar` / `handleOpenCalendarFromStats`).
 - The target button opens Calorie Map for calories and the macro picker for a macro.
 
 ### Daily NEAT Override Frontend

@@ -13,6 +13,7 @@ import { INTAKE_TARGET_STATUS } from '../../../../../utils/calculations/dayLedge
 import {
   formatStatsAmount,
   getStatsAxis,
+  isNutrientMetric,
   isSlotOverTarget,
 } from '../../../../../utils/calculations/calorieStats.ts';
 import { getStatsMetricStyle } from './calorieStatsMetrics.ts';
@@ -72,6 +73,11 @@ const getCalorieFillClass = (slot: StatsSlot): string => {
     ? 'bg-accent-green'
     : 'bg-accent-blue';
 };
+
+const getMacroTarget = (slot: StatsSlot, metric: StatsMetric): number | null =>
+  metric === 'calories' || isNutrientMetric(metric)
+    ? null
+    : (slot.macroTargets?.[metric] ?? null);
 
 /**
  * Swipeable bars over the whole history. The axis is scaled over all of it, so
@@ -168,7 +174,7 @@ export const CalorieStatsChart = ({
               toAxis(
                 metric === 'calories'
                   ? (slot.range?.high ?? 0)
-                  : (slot.macroTargets?.[metric] ?? 0)
+                  : (getMacroTarget(slot, metric) ?? 0)
               )
             ),
           0
@@ -187,10 +193,10 @@ export const CalorieStatsChart = ({
   const mountedSlots = slots.slice(firstMounted, (page + 3) * windowSize);
 
   const renderSlot = (slot: StatsSlot, index: number) => {
-    const { key, isPadding, isToday, totals, range } = slot;
+    const { key, isPadding, isToday, range } = slot;
+    const amount = slot.totals?.[metric] ?? null;
     const isSelected = key === selectedKey;
-    const macroTarget =
-      metric === 'calories' ? null : slot.macroTargets?.[metric];
+    const macroTarget = getMacroTarget(slot, metric);
     const hasLabel =
       viewMode !== '30d' ||
       (slots.length - 1 - index) % DENSE_LABEL_INTERVAL === 0;
@@ -220,7 +226,7 @@ export const CalorieStatsChart = ({
             className={`absolute transition-opacity ${BAR_INSET_CLASSES[viewMode]} ${
               selectedKey && !isSelected ? 'opacity-40' : ''
             } ${
-              !totals
+              amount === null
                 ? 'border border-dashed border-muted/70'
                 : isToday
                   ? `border-[1.5px] border-dashed ${
@@ -234,11 +240,11 @@ export const CalorieStatsChart = ({
             }`}
             style={{
               bottom: LABEL_HEIGHT,
-              height: totals ? toHeight(totals[metric]) : EMPTY_STUB_HEIGHT,
+              height: amount === null ? EMPTY_STUB_HEIGHT : toHeight(amount),
             }}
           />
         )}
-        {macroTarget != null && (
+        {macroTarget !== null && (
           <span
             data-testid="macro-target"
             className="absolute inset-x-0 border-t-2 border-dashed border-accent-green"
@@ -285,7 +291,7 @@ export const CalorieStatsChart = ({
         onClick={() => onSelect(isSelected ? null : key)}
         aria-pressed={isSelected}
         aria-label={`${formatSlotName(key)}, ${
-          totals ? formatStatsAmount(totals[metric], metric, units) : 'no data'
+          amount === null ? 'no data' : formatStatsAmount(amount, metric, units)
         }`}
         className="absolute inset-y-0 focus-ring"
         style={position}

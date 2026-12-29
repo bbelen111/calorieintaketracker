@@ -10,6 +10,12 @@ import {
   getMealTypeById,
 } from '../../constants/meal/mealTypes.ts';
 import {
+  NUTRIENT_KEYS,
+  NUTRIENT_META,
+} from '../../constants/nutrients/nutrients.ts';
+import { recordOf } from '../data/typedObject.ts';
+import { getNutritionTotalsForDate } from '../phases/phases.ts';
+import {
   getDateKeyDayDifference,
   getTodayDateKey,
   getWindowDateKeys,
@@ -24,25 +30,33 @@ import {
 } from './dayLedgerPresentation.ts';
 import { getFoodDay } from './foodCalendar.ts';
 import { METRIC_UNITS } from '../units/unitFormatter.ts';
+import type { NutrientCoverage } from '../../constants/nutrients/nutrients.ts';
 import type { MealType } from '../../constants/meal/mealTypes.ts';
 import type {
   FoodEntry,
   MacroKey,
   MacroMap,
   MacroValues,
+  NutrientKey,
   NutritionData,
+  NutritionValues,
 } from '../../types/food.ts';
 import type { DateKey } from '../../types/primitives.ts';
 import type { UnitFormatter } from '../units/unitFormatter.ts';
 import type { FoodCalendarInput } from './foodCalendar.ts';
 
-export type StatsMetric = keyof MacroValues;
+/** The metrics a day has a target for. */
+export type StatsTargetMetric = keyof MacroValues;
+export type StatsMetric = StatsTargetMetric | NutrientKey;
 
 /** Fewer full days than this say nothing about a habit. */
 export const MIN_STATS_DAYS = 3;
 
 export const STATS_MACROS: readonly MacroKey[] = ['protein', 'fats', 'carbs'];
-const STATS_METRICS: readonly StatsMetric[] = ['calories', ...STATS_MACROS];
+const TARGET_METRICS: readonly StatsTargetMetric[] = [
+  'calories',
+  ...STATS_MACROS,
+];
 
 const KCAL_PER_GRAM: MacroMap = { protein: 4, carbs: 4, fats: 9 };
 
@@ -60,7 +74,9 @@ export interface StatsDay {
   date: DateKey;
   isToday: boolean;
   isLogged: boolean;
-  totals: MacroValues;
+  /** A nutrient is `null` when no food of the day has it. */
+  totals: NutritionValues;
+  nutrientCoverage: NutrientCoverage;
   /** `null` on a finished day saved without a target. */
   targetCalories: number | null;
   macroTargets: MacroMap | null;
@@ -77,7 +93,7 @@ export interface StatsSlot {
   isPadding: boolean;
   isToday: boolean;
   /** `null` when nothing (or, for a month, no finished day) was logged. */
-  totals: MacroValues | null;
+  totals: NutritionValues | null;
   targetCalories: number | null;
   range: IntakeRange | null;
   /** `null` also while today is still being eaten. */
@@ -89,11 +105,12 @@ export interface StatsSummary {
   /** Finished days, with or without food. */
   finishedDays: number;
   loggedDays: number;
-  averages: MacroValues | null;
+  /** A nutrient's average is over the days that have it. */
+  averages: NutritionValues | null;
   /** Mean target of the same days; `null` for a metric without one. */
-  targets: Record<StatsMetric, number | null>;
+  targets: Record<StatsTargetMetric, number | null>;
   /** Mean of eaten minus target, over the days that have a target. */
-  deviations: Record<StatsMetric, number | null>;
+  deviations: Record<StatsTargetMetric, number | null>;
   /** Logged days with a calorie target, and how many of them were on it. */
   judgedDays: number;
   onTargetDays: number;
@@ -120,12 +137,15 @@ export interface StatsWeekdays {
   peak: { weekday: number; difference: number } | null;
 }
 
-const EMPTY_BY_METRIC: Record<StatsMetric, null> = {
+const EMPTY_BY_METRIC: Record<StatsTargetMetric, null> = {
   calories: null,
   protein: null,
   carbs: null,
   fats: null,
 };
+
+export const isNutrientMetric = (metric: StatsMetric): metric is NutrientKey =>
+  NUTRIENT_KEYS.some((key) => key === metric);
 
 const mean = (values: number[]): number | null =>
   values.length > 0
@@ -134,7 +154,10 @@ const mean = (values: number[]): number | null =>
 
 const isFullDay = (day: StatsDay): boolean => day.isLogged && !day.isToday;
 
-const getDayTarget = (day: StatsDay, metric: StatsMetric): number | null =>
+const getDayTarget = (
+  day: StatsDay,
+  metric: StatsTargetMetric
+): number | null =>
   metric === 'calories'
     ? day.targetCalories
     : (day.macroTargets?.[metric] ?? null);
@@ -150,6 +173,8 @@ export const buildStatsDays = ({
       ...input,
       todayKey,
     });
+    const { microCoverage, fiber, sodium, saturatedFats, sugars } =
+      getNutritionTotalsForDate(input.nutritionData, date);
     const snapshot = input.dailySnapshots?.[date];
     const isToday = date === todayKey;
     const { targetCalories, isSaved } = resolveDayCalorieTarget({
@@ -165,7 +190,17 @@ export const buildStatsDays = ({
       date,
       isToday,
       isLogged: calories > 0,
-      totals: { calories, protein, carbs, fats },
+      totals: {
+        calories,
+        protein,
+        carbs,
+        fats,
+        fiber,
+        sodium,
+        saturatedFats,
+        sugars,
+      },
+      nutrientCoverage: microCoverage,
       targetCalories:
         (isToday || isSaved) && targetCalories && targetCalories > 0
           ? targetCalories
@@ -308,10 +343,18 @@ export const summarizeStatsDays = (
   tolerance: number = DEFAULT_ON_TARGET_TOLERANCE_KCAL
 ): StatsSummary => {
   const full = days.filter(isFullDay);
-  const averages = { calories: 0, protein: 0, carbs: 0, fats: 0 };
+  const averages: NutritionValues = {
+    calories: 0,
+    protein: 0,
+    carbs: 0,
+    fats: 0,
+    ...recordOf(NUTRIENT_KEYS, (key) =>
+      mean(full.flatMap((day) => day.totals[key] ?? []))
+    ),
+  };
   const targets: StatsSummary['targets'] = { ...EMPTY_BY_METRIC };
   const deviations: StatsSummary['deviations'] = { ...EMPTY_BY_METRIC };
-  STATS_METRICS.forEach((metric) => {
+  TARGET_METRICS.forEach((metric) => {
     averages[metric] = mean(full.map((day) => day.totals[metric])) ?? 0;
     const measured = full.flatMap((day) => {
       const target = getDayTarget(day, metric);
@@ -425,12 +468,16 @@ const getFoodRowKey = ({ name, brand }: FoodEntry): string =>
     .trim()
     .toLowerCase()}`;
 
-/** How much of a metric each meal and each food supplied. */
+/**
+ * How much of a metric each meal and each food supplied, per day. Days without
+ * any data on a nutrient are left out, as they are of its average.
+ */
 export const getStatsSources = (
   nutritionData: NutritionData | null | undefined,
-  days: StatsDay[],
+  allDays: StatsDay[],
   metric: StatsMetric
 ): { meals: StatsMealRow[]; foods: StatsShareRow[] } => {
+  const days = allDays.filter((day) => day.totals[metric] !== null);
   type Tally = { label: string; count: number; sum: number };
   const meals = new Map<string, Tally>();
   const foods = new Map<string, Tally>();
@@ -491,10 +538,12 @@ export const getStatsWeekdays = (
   days: StatsDay[],
   metric: StatsMetric
 ): StatsWeekdays => {
-  const full = days.filter(isFullDay).map((day) => ({
-    weekday: new Date(`${day.date}T00:00:00Z`).getUTCDay(),
-    value: day.totals[metric],
-  }));
+  const full = days.filter(isFullDay).flatMap((day) => {
+    const value = day.totals[metric];
+    return value === null
+      ? []
+      : [{ weekday: new Date(`${day.date}T00:00:00Z`).getUTCDay(), value }];
+  });
   const averages = Array.from({ length: 7 }, (_, weekday) =>
     mean(
       full.filter((day) => day.weekday === weekday).map(({ value }) => value)
@@ -531,6 +580,17 @@ export const getStatsAxis = (peak: number): { top: number; step: number } => {
 const formatGrams = (value: number): string =>
   `${Math.round(value).toLocaleString()} g`;
 
+/** A nutrient or macro amount without its unit. */
+export const formatStatsNumber = (
+  value: number,
+  metric: Exclude<StatsMetric, 'calories'>
+): string =>
+  value.toLocaleString(undefined, {
+    maximumFractionDigits: isNutrientMetric(metric)
+      ? NUTRIENT_META[metric].decimals
+      : 0,
+  });
+
 /** An amount of the metric, as every number on the screen is written. */
 export const formatStatsAmount = (
   value: number | null | undefined,
@@ -539,6 +599,9 @@ export const formatStatsAmount = (
 ): string => {
   if (value === null || value === undefined) {
     return '—';
+  }
+  if (isNutrientMetric(metric)) {
+    return `${formatStatsNumber(value, metric)} ${NUTRIENT_META[metric].unit}`;
   }
   return metric === 'calories'
     ? units.energy.format(value)
@@ -554,8 +617,33 @@ export const formatStatsDeviation = (
   if (metric === 'calories') {
     return units.energy.format(value, { signed: true });
   }
+  if (isNutrientMetric(metric)) {
+    return `${value > 0 ? '+' : ''}${formatStatsAmount(value, metric)}`;
+  }
   const rounded = Math.round(value) || 0;
   return `${rounded > 0 ? '+' : ''}${formatGrams(rounded)}`;
+};
+
+/** How much of the food in these days has a value for the nutrient. */
+export const describeNutrientCoverage = (
+  days: StatsDay[],
+  nutrient: NutrientKey
+): string => {
+  let known = 0;
+  let total = 0;
+  days.forEach(({ nutrientCoverage }) => {
+    const { knownCount, untrackedCount } = nutrientCoverage[nutrient];
+    known += knownCount;
+    total += knownCount + untrackedCount;
+  });
+  if (known === 0) {
+    return 'No data recorded';
+  }
+  if (known === total) {
+    return 'Recorded for all entries';
+  }
+  const percent = Math.round((known / total) * 100);
+  return `Recorded for ${Math.min(99, Math.max(1, percent))}% of entries`;
 };
 
 /** The line above the chart for a picked day or month. */
@@ -569,6 +657,12 @@ export const describeStatsSlot = (
     return 'No food logged';
   }
   const isMonth = slot.key.length === 7;
+  if (isNutrientMetric(metric)) {
+    return describeNutrientCoverage(
+      getBreakdownDays(slot.days, { includeToday: !isMonth }),
+      metric
+    );
+  }
   const target =
     metric === 'calories'
       ? slot.targetCalories

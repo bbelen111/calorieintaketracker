@@ -288,13 +288,18 @@ describe('CalendarModal (tracker mode) food panels', () => {
     expect(getDayCell('2026-03-02')).toHaveClass('ring-accent-blue');
   });
 
-  it('opens Calorie Stats from the month panel', () => {
+  it('opens Calorie Stats from the footer, also with a day or the list open', () => {
     const onOpenStats = vi.fn();
     renderTrackerModal({ onOpenStats });
 
-    expect(screen.queryByRole('button', { name: 'Stats' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Calorie stats' }));
-    expect(onOpenStats).toHaveBeenCalledTimes(1);
+    const openStats = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Calorie Stats' }));
+    openStats();
+    clickCalendarDay(1);
+    openStats();
+    fireEvent.click(screen.getByRole('button', { name: 'List view' }));
+    openStats();
+    expect(onOpenStats).toHaveBeenCalledTimes(3);
   });
 
   it('keeps the day panel mounted but out of reach before the first tap', () => {
@@ -1143,14 +1148,14 @@ describe('CalendarModal unified Option 1 behavior', () => {
   it('applies unified p-5 modal padding and mt-5 Close button spacing in both modes', () => {
     const { unmount } = renderTrackerModal();
     const trackerClose = screen.getByRole('button', { name: 'Close' });
-    expect(trackerClose).toHaveClass('mt-5');
-    expect(trackerClose.parentElement).toHaveClass('p-5');
+    expect(trackerClose.parentElement).toHaveClass('mt-5');
+    expect(trackerClose.parentElement!.parentElement).toHaveClass('p-5');
     unmount();
 
     renderLedgerModal();
     const ledgerClose = screen.getByRole('button', { name: 'Close' });
-    expect(ledgerClose).toHaveClass('mt-5');
-    expect(ledgerClose.parentElement).toHaveClass('p-5');
+    expect(ledgerClose.parentElement).toHaveClass('mt-5');
+    expect(ledgerClose.parentElement!.parentElement).toHaveClass('p-5');
   });
 });
 

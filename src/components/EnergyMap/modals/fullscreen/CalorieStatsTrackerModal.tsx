@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { ChartColumnBig, ChevronRight, Info } from 'lucide-react';
+import { CalendarDays, ChartColumnBig, ChevronRight, Info } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
 
 import { GoalTargetIcon } from '../../../../constants/appearance/appIcons.ts';
 import { DEFAULT_ON_TARGET_TOLERANCE_KCAL } from '../../../../constants/goals/onTarget.ts';
+import { NUTRIENT_META } from '../../../../constants/nutrients/nutrients.ts';
 import { useAnimatedModal } from '../../../../hooks/useAnimatedModal.ts';
 import { useUnits } from '../../../../hooks/useUnits.ts';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
@@ -12,10 +13,13 @@ import {
   buildDaySlots,
   buildMonthSlots,
   buildStatsDays,
+  describeNutrientCoverage,
   describeStatsSlot,
   formatStatsAmount,
   formatStatsDeviation,
+  formatStatsNumber,
   getBreakdownDays,
+  isNutrientMetric,
   summarizeStatsDays,
 } from '../../../../utils/calculations/calorieStats.ts';
 import { resolveMacroTargetGrams } from '../../../../utils/calculations/macroRecommendations.ts';
@@ -37,11 +41,13 @@ import { CalorieStatsBreakdown } from './panels/CalorieStatsBreakdown.tsx';
 import { CalorieStatsChart } from './panels/CalorieStatsChart.tsx';
 import {
   STATS_METRIC_STYLES,
+  STATS_NUTRIENT_STYLES,
   getStatsMetricStyle,
 } from './panels/calorieStatsMetrics.ts';
 import type {
   StatsMetric,
   StatsSlot,
+  StatsTargetMetric,
 } from '../../../../utils/calculations/calorieStats.ts';
 import type { DateKey } from '../../../../types/primitives.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
@@ -52,6 +58,8 @@ interface CalorieStatsTrackerModalProps extends ModalBaseProps {
   liveTargetCalories?: number;
   /** Shows a day on the Tracker screen. */
   onOpenDay?: (date: DateKey) => void;
+  /** Opens the food calendar on the month of a `YYYY-MM(-DD)` key. */
+  onOpenCalendar?: (dateKey: string) => void;
   onEditCalorieTarget?: () => void;
   onEditMacroTargets?: () => void;
 }
@@ -100,6 +108,7 @@ export const CalorieStatsTrackerModal = ({
   onClose,
   liveTargetCalories,
   onOpenDay,
+  onOpenCalendar,
   onEditCalorieTarget,
   onEditMacroTargets,
 }: CalorieStatsTrackerModalProps) => {
@@ -197,7 +206,7 @@ export const CalorieStatsTrackerModal = ({
     calories: liveTargetCalories ?? null,
     ...(liveMacroTargets ?? { protein: null, fats: null, carbs: null }),
   };
-  const getTarget = (key: StatsMetric): number | null => {
+  const getTarget = (key: StatsTargetMetric): number | null => {
     if (!selected) {
       return summary.loggedDays > 0 ? summary.targets[key] : liveTargets[key];
     }
@@ -211,11 +220,14 @@ export const CalorieStatsTrackerModal = ({
       : formatStatsAmount(value, key, units);
 
   const hasEnoughDays = summary.loggedDays >= MIN_STATS_DAYS;
-  const deviation = summary.deviations[metric];
   const describeWindow = (): string => {
+    if (isNutrientMetric(metric)) {
+      return describeNutrientCoverage(breakdownDays, metric);
+    }
     if (!hasEnoughDays) {
       return `Insufficient data (${summary.loggedDays} of ${MIN_STATS_DAYS} days)`;
     }
+    const deviation = summary.deviations[metric];
     return deviation === null
       ? 'No target recorded'
       : `Avg deviation ${formatStatsDeviation(deviation, metric, units)}/day`;
@@ -246,13 +258,17 @@ export const CalorieStatsTrackerModal = ({
       ]
     : [
         { label: style.label, swatch: `h-2.5 ${style.fillClass}` },
-        {
-          label:
-            isMacroTargetBorrowed && liveMacroTargets
-              ? `Current target, ${formatStatsAmount(liveTargets[metric], metric, units)}`
-              : 'Target',
-          swatch: 'border-t-2 border-dashed border-accent-green',
-        },
+        ...(isNutrientMetric(metric)
+          ? []
+          : [
+              {
+                label:
+                  isMacroTargetBorrowed && liveMacroTargets
+                    ? `Current target, ${formatStatsAmount(liveTargets[metric], metric, units)}`
+                    : 'Target',
+                swatch: 'border-t-2 border-dashed border-accent-green',
+              },
+            ]),
       ];
 
   const changeView = (nextMode: TrackerViewMode, start: number | null) => {
@@ -295,9 +311,23 @@ export const CalorieStatsTrackerModal = ({
           </div>
           <FullscreenHeaderActionPill isGroup ariaLabel="Calorie stats actions">
             <FullscreenHeaderActionButton
+              icon={CalendarDays}
+              label="Calendar"
+              position="first"
+              onClick={() =>
+                onOpenCalendar?.(
+                  selected?.key ??
+                    visibleSlots[visibleSlots.length - 1]?.key ??
+                    todayKey
+                )
+              }
+              ariaLabel="Open food calendar"
+            />
+            <FullscreenHeaderActionDivider />
+            <FullscreenHeaderActionButton
               icon={GoalTargetIcon}
               label="Targets"
-              position="first"
+              position="middle"
               onClick={() =>
                 (isCalories ? onEditCalorieTarget : onEditMacroTargets)?.()
               }
@@ -434,6 +464,46 @@ export const CalorieStatsTrackerModal = ({
                     </button>
                   ))}
                 </div>
+                <div className="mt-1.5 grid grid-cols-4 gap-1.5">
+                  {STATS_NUTRIENT_STYLES.map(({ key, label, fillClass }) => {
+                    const amount = totals?.[key] ?? null;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        aria-pressed={key === metric}
+                        onClick={() => setMetric(key)}
+                        className={`press-feedback focus-ring min-w-0 rounded-[10px] border px-2 py-2 text-left ${
+                          key === metric
+                            ? 'border-accent-blue bg-accent-blue/20'
+                            : 'border-border bg-surface-highlight/40'
+                        }`}
+                      >
+                        <span
+                          className={`flex items-center gap-1.5 whitespace-nowrap text-[11px] ${key === metric ? 'text-foreground' : 'text-muted'}`}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={`h-[7px] w-[7px] shrink-0 rounded-full ${fillClass}`}
+                          />
+                          {label}
+                        </span>
+                        <span className="mt-0.5 block whitespace-nowrap text-[13px] font-bold leading-tight text-foreground">
+                          {amount === null ? (
+                            '—'
+                          ) : (
+                            <>
+                              {formatStatsNumber(amount, key)}{' '}
+                              <span className="text-[10px] font-normal text-muted">
+                                {NUTRIENT_META[key].unit}
+                              </span>
+                            </>
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <div className="flex shrink-0 items-center justify-between gap-2 px-4 pt-3 pb-2">
@@ -453,6 +523,7 @@ export const CalorieStatsTrackerModal = ({
                   </button>
                 ) : (
                   hasEnoughDays &&
+                  !isNutrientMetric(metric) &&
                   (isCalories ? (
                     summary.judgedDays > 0 && (
                       <span className="shrink-0 text-[12px] font-semibold text-accent-green">

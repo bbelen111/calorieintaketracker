@@ -264,6 +264,58 @@ describe('CalorieStatsTrackerModal', () => {
     ).toBeInTheDocument();
   });
 
+  it('shows a micronutrient like a macro, and how much of the food has it', async () => {
+    const withFiber = (name: string, fiber: number | null) => ({
+      ...entry(name, 1000, 50),
+      fiber,
+      sodium: name === 'Bread' ? 1240 : null,
+    });
+    seed({
+      [daysAgo(3)]: { lunch: [entry('Soup', 1500, 40)] },
+      [daysAgo(2)]: {
+        lunch: [withFiber('Bread', 12.5), withFiber('Tea', null)],
+      },
+      [daysAgo(1)]: { dinner: [withFiber('Bread', 20)] },
+    });
+    renderModal();
+    // The day without any fiber data is not counted as 0.
+    const fiber = screen.getByRole('button', { name: /^Fiber/ });
+    expect(fiber).toHaveTextContent('16.3 g');
+    expect(screen.getByRole('button', { name: /^Sodium/ })).toHaveTextContent(
+      '1,240 mg'
+    );
+    expect(screen.getByRole('button', { name: /^Sugars/ })).toHaveTextContent(
+      '—'
+    );
+
+    await userEvent.click(fiber);
+    expect(
+      screen.getByRole('heading', { name: 'Recorded for 50% of entries' })
+    ).toBeInTheDocument();
+    expect(getDay(1)).toHaveAccessibleName(/, 20 g$/);
+    expect(getDay(3)).toHaveAccessibleName(/, no data$/);
+    expect(screen.queryByTestId('macro-target')).toBeNull();
+    expect(screen.getByText('Fiber by meal, avg/day')).toBeInTheDocument();
+    expect(screen.getByText('Top fiber sources, avg/day')).toBeInTheDocument();
+
+    await userEvent.click(getDay(1));
+    expect(
+      screen.getByRole('heading', { name: 'Recorded for all entries' })
+    ).toBeInTheDocument();
+  });
+
+  it('opens the food calendar on the month in view', async () => {
+    seedWeek();
+    const onOpenCalendar = vi.fn();
+    renderModal({ onOpenCalendar });
+    const button = screen.getByRole('button', { name: 'Open food calendar' });
+    await userEvent.click(button);
+    expect(onOpenCalendar).toHaveBeenLastCalledWith(TODAY);
+    await userEvent.click(getDay(3));
+    await userEvent.click(button);
+    expect(onOpenCalendar).toHaveBeenLastCalledWith(daysAgo(3));
+  });
+
   it('goes from a month to its days', async () => {
     seedWeek();
     renderModal();

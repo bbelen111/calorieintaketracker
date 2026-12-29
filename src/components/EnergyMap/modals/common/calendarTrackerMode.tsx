@@ -54,7 +54,6 @@ interface TrackerMonthSummaryContentProps
   /** Rows the list shows for this month; unlike the averages, today is one. */
   listedDays: number;
   isCovered: boolean;
-  onOpenStats?: () => void;
   units: UnitFormatter;
 }
 
@@ -240,7 +239,6 @@ export const TrackerMonthSummaryContent = ({
   isCovered,
   onJumpToMonth,
   onOpenMonthList,
-  onOpenStats,
   units,
 }: TrackerMonthSummaryContentProps) => {
   const { loggedDays } = foodSummary;
@@ -308,7 +306,6 @@ export const TrackerMonthSummaryContent = ({
         },
       ]}
       links={[
-        { label: 'Calorie stats', onClick: onOpenStats },
         {
           label: `View ${listedDays} in List`,
           onClick: listedDays > 0 ? onOpenMonthList : undefined,
