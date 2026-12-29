@@ -1,11 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Activity,
   Check,
   ChevronsUpDown,
-  Flame,
-  Footprints,
   Info,
   Layers,
   Lock,
@@ -14,7 +11,13 @@ import {
   RotateCcw,
   Trash2,
   X,
+  ArrowLeftRight,
 } from 'lucide-react';
+import {
+  BurnIcon,
+  GoalTargetIcon,
+  StepsIcon,
+} from '../../../../constants/appearance/appIcons.ts';
 import { shallow } from 'zustand/shallow';
 import { ModalShell } from '../../common/ModalShell.tsx';
 import { SegmentedToggle } from '../../common/SegmentedToggle.tsx';
@@ -647,7 +650,7 @@ export const StepRangesModal = ({
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-4">
         <div className="flex items-center gap-2.5 min-w-0">
-          <Footprints
+          <StepsIcon
             size={22}
             className="text-accent-blue shrink-0"
             aria-hidden="true"
@@ -667,7 +670,7 @@ export const StepRangesModal = ({
               }}
               className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-highlight px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-foreground transition-colors press-feedback focus-ring md:hover:border-accent-blue"
             >
-              <Flame
+              <GoalTargetIcon
                 size={14}
                 className="text-accent-blue"
                 aria-hidden="true"
@@ -732,7 +735,7 @@ export const StepRangesModal = ({
 
                   <ul className="space-y-2 text-xs leading-relaxed text-muted">
                     <li className="flex items-start gap-2">
-                      <Footprints
+                      <StepsIcon
                         size={13}
                         className="text-accent-blue shrink-0 mt-0.5"
                         aria-hidden="true"
@@ -749,7 +752,7 @@ export const StepRangesModal = ({
                       </span>
                     </li>
                     <li className="flex items-start gap-2">
-                      <Activity
+                      <ArrowLeftRight
                         size={13}
                         className="text-accent-indigo shrink-0 mt-0.5"
                         aria-hidden="true"
@@ -766,7 +769,7 @@ export const StepRangesModal = ({
                       </span>
                     </li>
                     <li className="flex items-start gap-2">
-                      <Flame
+                      <BurnIcon
                         size={13}
                         className="text-accent-blue shrink-0 mt-0.5"
                         aria-hidden="true"
@@ -982,7 +985,7 @@ export const StepRangesModal = ({
                     transition={emptyStateMotion.transition}
                     className="flex-1 flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-surface-highlight/30 px-4 py-6 text-center"
                   >
-                    <Footprints
+                    <StepsIcon
                       size={22}
                       className="text-muted mb-2"
                       aria-hidden="true"

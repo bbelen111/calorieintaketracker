@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Heart, Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
+import { CardioIcon } from '../../../../constants/appearance/appIcons.ts';
 import { shallow } from 'zustand/shallow';
 import {
   EMPTY_STATE_ACTION_CLASS,
@@ -284,7 +285,10 @@ export const CardioFavouritesModal = ({
                 >
                   <div className="flex items-center gap-2 md:gap-3">
                     <div className="shrink-0 rounded-full p-2 bg-surface-highlight/20">
-                      <Heart size={18} className="text-primary-foreground" />
+                      <CardioIcon
+                        size={18}
+                        className="text-primary-foreground"
+                      />
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="font-semibold text-base md:text-lg leading-tight truncate">
@@ -318,7 +322,7 @@ export const CardioFavouritesModal = ({
           </div>
         ) : (
           <ModalEmptyState
-            icon={Heart}
+            icon={CardioIcon}
             iconClassName="text-accent-red"
             title="No favourites yet"
             description="Save a session you repeat, like a regular walk or ride, then fill in the form with one tap."

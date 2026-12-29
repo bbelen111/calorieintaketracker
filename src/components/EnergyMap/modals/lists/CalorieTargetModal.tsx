@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Activity, Flame, Footprints, Info, Pin, Save, X } from 'lucide-react';
+import { Info, Pin, Save, X } from 'lucide-react';
+import {
+  BurnIcon,
+  GoalTargetIcon,
+  StepsIcon,
+} from '../../../../constants/appearance/appIcons.ts';
 import { shallow } from 'zustand/shallow';
 import { ModalShell } from '../../common/ModalShell.tsx';
 import {
@@ -402,7 +407,7 @@ export const CalorieTargetModal = ({
     >
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 mb-4">
         <div className="flex items-center gap-2 min-w-0">
-          <Flame className="text-accent-blue shrink-0" size={28} />
+          <GoalTargetIcon className="text-accent-blue shrink-0" size={28} />
           <div>
             <h3 className="text-foreground font-bold text-xl">
               Calorie Target
@@ -431,7 +436,7 @@ export const CalorieTargetModal = ({
               }}
               className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-highlight px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-foreground transition-colors press-feedback focus-ring md:hover:border-accent-blue"
             >
-              <Footprints
+              <StepsIcon
                 size={14}
                 className="text-accent-blue"
                 aria-hidden="true"
@@ -496,7 +501,7 @@ export const CalorieTargetModal = ({
 
                   <ul className="space-y-2 text-xs leading-relaxed text-muted">
                     <li className="flex items-start gap-2">
-                      <Flame
+                      <GoalTargetIcon
                         size={13}
                         className="text-accent-blue shrink-0 mt-0.5"
                         aria-hidden="true"
@@ -510,7 +515,7 @@ export const CalorieTargetModal = ({
                       </span>
                     </li>
                     <li className="flex items-start gap-2">
-                      <Activity
+                      <BurnIcon
                         size={13}
                         className="text-accent-indigo shrink-0 mt-0.5"
                         aria-hidden="true"
@@ -577,7 +582,7 @@ export const CalorieTargetModal = ({
       <div className="space-y-2 max-h-[60vh] overflow-y-auto">
         {!hasAnyOptions ? (
           <div className="rounded-xl border border-dashed border-border bg-surface-highlight/30 px-4 py-6 text-center">
-            <Footprints
+            <StepsIcon
               size={20}
               className="mx-auto text-muted mb-2"
               aria-hidden="true"
@@ -594,7 +599,7 @@ export const CalorieTargetModal = ({
                 onClick={onManageStepRanges}
                 className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-accent-blue/15 px-3.5 py-2 text-xs font-semibold text-accent-blue md:hover:bg-accent-blue/25 focus-ring pressable-inline"
               >
-                <Footprints size={14} aria-hidden="true" />
+                <StepsIcon size={14} aria-hidden="true" />
                 Manage Step Ranges
               </button>
             )}

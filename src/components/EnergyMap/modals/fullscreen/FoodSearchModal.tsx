@@ -21,10 +21,12 @@ import {
   AlertCircle,
   CheckCircle2,
   CloudOff,
-  Sparkles,
-  Utensils,
   History,
 } from 'lucide-react';
+import {
+  AiChatIcon,
+  CaloriesIcon,
+} from '../../../../constants/appearance/appIcons.ts';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
 import { useUnits } from '../../../../hooks/useUnits.ts';
@@ -3523,7 +3525,7 @@ export const FoodSearchModal = ({
               onClick={() => setIsMealTypeMenuOpen((previous) => !previous)}
               className="group/btn flex items-center justify-center gap-1.5 rounded-l-xl px-3 py-2 text-sm font-semibold text-primary-foreground transition-colors active:bg-white/15 focus-ring md:hover:bg-white/10"
             >
-              <Utensils
+              <CaloriesIcon
                 size={16}
                 aria-hidden="true"
                 className="shrink-0 opacity-90 transition-transform group-active/btn:scale-90"
@@ -3714,7 +3716,7 @@ export const FoodSearchModal = ({
                   : 'bg-surface-highlight/55 text-muted border-border/60 md:hover:bg-surface-highlight md:hover:text-foreground pressable-card'
               }`}
             >
-              <Sparkles size={18} className="shrink-0" aria-hidden="true" />
+              <AiChatIcon size={18} className="shrink-0" aria-hidden="true" />
               <span className="text-[11px] leading-none truncate max-w-full">
                 AI Chat
               </span>

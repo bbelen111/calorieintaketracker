@@ -1,16 +1,14 @@
+import { Gauge, TrendingDown, Flame } from 'lucide-react';
 import {
-  Utensils,
-  Beef,
-  Footprints,
-  Gauge,
-  TrendingDown,
-  Flag,
-  Flame,
-  HeartPulse,
-  Zap,
-  Scale,
-  Percent,
-} from 'lucide-react';
+  BodyFatIcon,
+  BurnIcon,
+  CaloriesIcon,
+  HeartRateIcon,
+  PhaseIcon,
+  ProteinIcon,
+  StepsIcon,
+  WeightIcon,
+} from '../../../constants/appearance/appIcons.ts';
 import { HERO_ACTION_METRICS } from '../../../constants/appearance/heroAction.ts';
 import type { LucideIcon } from 'lucide-react';
 
@@ -18,17 +16,17 @@ import type { LucideIcon } from 'lucide-react';
 // `constants/appearance/heroAction.ts`. The pill reads the icon off the display
 // model's `iconKey`; Settings looks it up by metric key.
 export const HERO_ACTION_ICONS_BY_KEY: Record<string, LucideIcon> = {
-  utensils: Utensils,
-  beef: Beef,
-  footprints: Footprints,
+  utensils: CaloriesIcon,
+  beef: ProteinIcon,
+  footprints: StepsIcon,
   gauge: Gauge,
   trendingDown: TrendingDown,
-  flag: Flag,
+  flag: PhaseIcon,
   flame: Flame,
-  heartPulse: HeartPulse,
-  zap: Zap,
-  scale: Scale,
-  percent: Percent,
+  heartPulse: HeartRateIcon,
+  burn: BurnIcon,
+  scale: WeightIcon,
+  percent: BodyFatIcon,
 };
 
 export const HERO_ACTION_ICON_KEY_BY_METRIC: Record<string, string> = {
@@ -41,7 +39,7 @@ export const HERO_ACTION_ICON_KEY_BY_METRIC: Record<string, string> = {
   [HERO_ACTION_METRICS.PHASE]: 'flag',
   [HERO_ACTION_METRICS.STREAK]: 'flame',
   [HERO_ACTION_METRICS.RESTING_HR]: 'heartPulse',
-  [HERO_ACTION_METRICS.BURN]: 'zap',
+  [HERO_ACTION_METRICS.BURN]: 'burn',
   [HERO_ACTION_METRICS.WEIGHT]: 'scale',
   [HERO_ACTION_METRICS.BODY_FAT]: 'percent',
 };

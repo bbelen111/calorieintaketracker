@@ -8,14 +8,8 @@ import React, {
 } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Target,
   Plus,
-  Utensils,
-  Flame,
   AlertTriangle,
-  Beef,
-  Cookie,
-  Droplet,
   Trash2,
   Edit3,
   ChevronDown,
@@ -27,6 +21,13 @@ import {
   PieChart,
   Lock,
 } from 'lucide-react';
+import {
+  CaloriesIcon,
+  CarbsIcon,
+  FatIcon,
+  ProteinIcon,
+  TrackerIcon,
+} from '../../../constants/appearance/appIcons.ts';
 import {
   MEAL_TYPE_ORDER,
   getMealTypeById,
@@ -717,7 +718,7 @@ export const TrackerScreen = memo(function TrackerScreen({
   const mealsHeaderContent = (
     <>
       <div className="flex items-center gap-2">
-        <Utensils className="text-accent-blue" size={24} />
+        <CaloriesIcon className="text-accent-blue" size={24} />
         <h2 className="text-xl font-bold text-foreground">Meals</h2>
       </div>
       <button
@@ -929,7 +930,7 @@ export const TrackerScreen = memo(function TrackerScreen({
       className="w-full flex items-center justify-between p-4 rounded-xl transition-all group pressable-card focus-ring md:hover:bg-surface-highlight/50"
     >
       <div className="flex items-center gap-3">
-        <Utensils className="text-accent-blue" size={24} />
+        <CaloriesIcon className="text-accent-blue" size={24} />
         <div className="text-left">
           <h2 className="text-lg font-bold text-foreground">Add Food Entry</h2>
           <p className="text-muted text-sm">Track your meals and nutrition</p>
@@ -955,7 +956,7 @@ export const TrackerScreen = memo(function TrackerScreen({
         <div className="relative z-10">
           <div className="flex items-center justify-between gap-3 mb-4">
             <div className="flex min-w-0 items-center gap-3">
-              <Target className="shrink-0 text-accent-blue" size={32} />
+              <TrackerIcon className="shrink-0 text-accent-blue" size={32} />
               <h1 className="text-2xl md:text-3xl font-black text-foreground">
                 Calorie Tracker
               </h1>
@@ -1135,7 +1136,7 @@ export const TrackerScreen = memo(function TrackerScreen({
           data-day-swap=""
         >
           <div className="flex items-center gap-2">
-            <Flame className="shrink-0 text-accent-blue" size={28} />
+            <CaloriesIcon className="shrink-0 text-accent-blue" size={28} />
             <div className="flex flex-col items-start">
               <h2 className="text-foreground text-lg font-extrabold leading-tight">
                 Total {units.energy.noun}
@@ -1379,7 +1380,7 @@ export const TrackerScreen = memo(function TrackerScreen({
                 strokeWidth={8}
               />
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <Beef className="text-accent-red mb-1" size={20} />
+                <ProteinIcon className="text-accent-red mb-1" size={20} />
                 <AnimatePresence key={shownDate} mode="wait" initial={false}>
                   <motion.div
                     key={`protein-${totals.protein}`}
@@ -1422,7 +1423,7 @@ export const TrackerScreen = memo(function TrackerScreen({
                 strokeWidth={8}
               />
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <Droplet className="text-accent-yellow mb-1" size={20} />
+                <FatIcon className="text-accent-yellow mb-1" size={20} />
                 <AnimatePresence key={shownDate} mode="wait" initial={false}>
                   <motion.div
                     key={`fats-${totals.fats}`}
@@ -1465,7 +1466,7 @@ export const TrackerScreen = memo(function TrackerScreen({
                 strokeWidth={8}
               />
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <Cookie className="text-accent-teal mb-1" size={20} />
+                <CarbsIcon className="text-accent-teal mb-1" size={20} />
                 <AnimatePresence key={shownDate} mode="wait" initial={false}>
                   <motion.div
                     key={`carbs-${totals.carbs}`}

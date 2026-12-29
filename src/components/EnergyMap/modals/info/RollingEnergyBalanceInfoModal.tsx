@@ -1,11 +1,5 @@
-import {
-  AlertTriangle,
-  BarChart3,
-  CalendarDays,
-  Info,
-  Scale,
-  X,
-} from 'lucide-react';
+import { AlertTriangle, BarChart3, CalendarDays, Info, X } from 'lucide-react';
+import { WeightIcon } from '../../../../constants/appearance/appIcons.ts';
 import { ModalShell } from '../../common/ModalShell.tsx';
 import { useUnits } from '../../../../hooks/useUnits.ts';
 import { KG_PER_LB } from '../../../../utils/units/unitFormatter.ts';
@@ -88,7 +82,7 @@ export const RollingEnergyBalanceInfoModal = ({
 
         <div className="rounded-lg border border-accent-emerald/30 bg-accent-emerald/10 p-4 space-y-2 text-sm">
           <div className="flex items-center gap-2 text-accent-emerald font-bold">
-            <Scale size={17} />
+            <WeightIcon size={17} />
             <span>Reading the estimate</span>
           </div>
           <p>

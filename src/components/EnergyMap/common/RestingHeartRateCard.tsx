@@ -1,5 +1,6 @@
 import { memo, useMemo } from 'react';
-import { ChevronRight, HeartPulse, Watch } from 'lucide-react';
+import { ChevronRight, Watch } from 'lucide-react';
+import { HeartRateIcon } from '../../../constants/appearance/appIcons.ts';
 import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
 import {
@@ -117,7 +118,7 @@ export const RestingHeartRateCard = memo(function RestingHeartRateCard({
         >
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-1">
-              <HeartPulse className="text-accent-blue" size={30} />
+              <HeartRateIcon className="text-accent-blue" size={30} />
             </div>
             <div className="min-w-0 flex-1">
               <h2 className="text-lg font-bold text-foreground">
@@ -186,7 +187,7 @@ export const RestingHeartRateCard = memo(function RestingHeartRateCard({
           >
             <div className="flex items-center gap-3">
               <div className="flex items-center gap-1">
-                <HeartPulse className="text-accent-blue" size={30} />
+                <HeartRateIcon className="text-accent-blue" size={30} />
               </div>
               <div className="min-w-0 flex-1">
                 <h2 className="text-lg font-bold text-foreground">

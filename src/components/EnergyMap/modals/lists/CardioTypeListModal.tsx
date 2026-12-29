@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Flame, Plus, Save, Search, Trash2 } from 'lucide-react';
+import { Plus, Save, Search, Trash2 } from 'lucide-react';
+import { CardioIcon } from '../../../../constants/appearance/appIcons.ts';
 import { shallow } from 'zustand/shallow';
 import { useAnimatedModal } from '../../../../hooks/useAnimatedModal.ts';
 import { ModalShell } from '../../common/ModalShell.tsx';
@@ -282,7 +283,7 @@ export const CardioTypeListModal = ({
                     )}
                     <div className="flex items-center gap-3">
                       <div className="shrink-0 rounded-full p-1 bg-surface-highlight/20">
-                        <Flame
+                        <CardioIcon
                           size={24}
                           className={
                             isActive

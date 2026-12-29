@@ -7,8 +7,8 @@ import {
   HelpCircle,
   Plus,
   Trash2,
-  Utensils,
 } from 'lucide-react';
+import { CaloriesIcon } from '../../../../constants/appearance/appIcons.ts';
 import { ModalShell } from '../../common/ModalShell.tsx';
 import { SegmentedToggle } from '../../common/SegmentedToggle.tsx';
 import { NumericValuePickerModal } from '../pickers/NumericValuePickerModal.tsx';
@@ -133,7 +133,7 @@ const MODE_OPTIONS: SegmentedOption<FormMode>[] = [
   {
     id: 'food',
     label: 'Food',
-    icon: Utensils,
+    icon: CaloriesIcon,
     pillClassName: 'bg-accent-blue',
   },
   {
@@ -842,7 +842,7 @@ export const AddCustomFoodModal = ({
               {isRecipeMode ? (
                 <ChefHat className="text-accent-blue" size={28} />
               ) : (
-                <Utensils className="text-accent-blue" size={28} />
+                <CaloriesIcon className="text-accent-blue" size={28} />
               )}
               <h3 className="text-foreground font-bold text-2xl">
                 {isRecipeMode

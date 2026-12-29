@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, HeartPulse } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { NeatIcon } from '../../../../constants/appearance/appIcons.ts';
 import { ModalShell } from '../../common/ModalShell.tsx';
 import { CalendarPill, InProgressPill } from './CalendarPanelParts.tsx';
 import { useUnits } from '../../../../hooks/useUnits.ts';
@@ -246,7 +247,7 @@ export const NeatOverridePill = ({
   override: { label?: string | null; multiplier: number };
 }) => (
   <CalendarPill tone="green">
-    <HeartPulse size={11} aria-hidden="true" />
+    <NeatIcon size={11} aria-hidden="true" />
     {override.label ? `${override.label} · ` : ''}
     {Math.round(override.multiplier * 100)}% NEAT
   </CalendarPill>

@@ -728,7 +728,7 @@ const buildBurnModel = ({
   const burnDisplay = energy.value(Math.max(0, Number(exerciseBurn) || 0));
   return makeModel({
     metric: HERO_ACTION_METRICS.BURN,
-    iconKey: 'zap',
+    iconKey: 'burn',
     label: 'Exercise burn',
     shortLabel: 'Exercise burn',
     current: burnDisplay,

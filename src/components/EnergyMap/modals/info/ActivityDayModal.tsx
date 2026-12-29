@@ -1,13 +1,10 @@
 import { useMemo } from 'react';
+import { BookOpen, Edit3, Plus, Trash2 } from 'lucide-react';
 import {
-  Activity,
-  BookOpen,
-  Dumbbell,
-  Edit3,
-  Heart,
-  Plus,
-  Trash2,
-} from 'lucide-react';
+  ActivityIcon,
+  CardioIcon,
+  TrainingIcon,
+} from '../../../../constants/appearance/appIcons.ts';
 import { StepDeductionNote } from '../../common/StepDeductionNote.tsx';
 import { HeartRateSourceGlyph } from '../../common/HeartRateBadges.tsx';
 import {
@@ -404,7 +401,7 @@ export const ActivityDayModal = ({
       isClosing={isClosing}
       onClose={onClose}
       name="Activity log"
-      icon={Activity}
+      icon={ActivityIcon}
       dateKey={dateKey}
       isToday={isToday}
       prevDate={prevDateKey}
@@ -470,7 +467,7 @@ export const ActivityDayModal = ({
           <SessionSection
             title="Workouts"
             noun="workout"
-            icon={Dumbbell}
+            icon={TrainingIcon}
             iconClass="text-accent-blue"
             items={dayDetail.trainingSessions}
             minutes={dayDetail.trainingMinutes}
@@ -483,7 +480,7 @@ export const ActivityDayModal = ({
           <SessionSection
             title="Cardio"
             noun="cardio"
-            icon={Heart}
+            icon={CardioIcon}
             iconClass="text-accent-red"
             items={dayDetail.cardioSessions}
             minutes={dayDetail.cardioMinutes}

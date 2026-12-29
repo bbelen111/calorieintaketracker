@@ -14,8 +14,8 @@ import {
   AlertCircle,
   AlertTriangle,
   Plus,
-  Percent,
 } from 'lucide-react';
+import { BodyFatIcon } from '../../../../constants/appearance/appIcons.ts';
 import { resolveScrollBehavior } from '../../../../utils/visuals/motionPreference.ts';
 import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
 import { useChartWindow } from '../../../../hooks/useChartWindow.ts';
@@ -1678,7 +1678,7 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
           {!hasEntries ? (
             <div className="flex-1 flex flex-col items-center justify-center px-6 py-10 text-center">
               <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-surface-highlight border border-border/60 shadow-sm">
-                <Percent size={30} className="text-accent-blue" />
+                <BodyFatIcon size={30} className="text-accent-blue" />
               </div>
               <h4 className="mt-5 text-xl font-bold text-foreground">
                 No body fat readings yet

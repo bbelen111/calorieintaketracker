@@ -2,12 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   BatteryMedium,
   Bluetooth,
-  HeartPulse,
   Loader2,
   Play,
   Square,
   Trash2,
 } from 'lucide-react';
+import { HeartRateIcon } from '../../../../constants/appearance/appIcons.ts';
 import { shallow } from 'zustand/shallow';
 import { ModalShell } from '../../common/ModalShell.tsx';
 import { FullscreenBackButton } from '../../common/FullscreenHeaderButtons.tsx';
@@ -231,7 +231,7 @@ export const LiveHeartRateSessionModal = ({
                       : 'border-border text-muted'
                   }`}
                 >
-                  <HeartPulse size={28} />
+                  <HeartRateIcon size={28} />
                   <span className="mt-1 text-6xl font-bold text-foreground tabular-nums leading-none">
                     {sensor.currentBpm ?? '—'}
                   </span>

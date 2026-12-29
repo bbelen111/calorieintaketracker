@@ -3,12 +3,15 @@ import {
   Plus,
   TrendingUp,
   Calendar,
-  Target,
-  Zap,
-  Activity,
   Archive,
   Trash2,
+  CalendarDays,
 } from 'lucide-react';
+import {
+  BodyFatIcon,
+  CaloriesIcon,
+  WeightIcon,
+} from '../../../constants/appearance/appIcons.ts';
 import { goals, getGoalMeta } from '../../../constants/goals/goals.ts';
 import { useUnits } from '../../../hooks/useUnits.ts';
 import {
@@ -225,15 +228,15 @@ const DailyLogCard = memo(function DailyLogCard({
 
           <div className="flex items-center gap-4 text-sm text-muted flex-wrap">
             <span className="inline-flex items-center gap-1">
-              <Activity size={14} className="text-accent-blue" />
+              <WeightIcon size={14} className="text-accent-blue" />
               <span>Weight {hasWeightRef ? '✓' : '—'}</span>
             </span>
             <span className="inline-flex items-center gap-1">
-              <Target size={14} className="text-accent-amber" />
+              <BodyFatIcon size={14} className="text-accent-amber" />
               <span>Body Fat {hasBodyFatRef ? '✓' : '—'}</span>
             </span>
             <span className="inline-flex items-center gap-1">
-              <Zap size={14} className="text-accent-yellow" />
+              <CaloriesIcon size={14} className="text-accent-yellow" />
               <span>Nutrition {hasNutritionRef ? '✓' : '—'}</span>
             </span>
           </div>
@@ -462,7 +465,7 @@ export const PhaseDetailScreen = memo(function PhaseDetailScreen({
 
           <div>
             <div className="flex items-center gap-1 text-muted mb-1">
-              <Target size={14} />
+              <CalendarDays size={14} />
               <span>Progress</span>
             </div>
             <div className="text-foreground font-semibold">
@@ -475,7 +478,7 @@ export const PhaseDetailScreen = memo(function PhaseDetailScreen({
 
           <div>
             <div className="flex items-center gap-1 text-muted mb-1">
-              <Zap size={14} />
+              <CaloriesIcon size={14} />
               <span>Avg {units.energy.noun}</span>
             </div>
             <div className="text-foreground font-semibold">

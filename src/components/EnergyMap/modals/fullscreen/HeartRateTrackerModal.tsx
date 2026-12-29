@@ -7,13 +7,13 @@ import React, {
 } from 'react';
 import {
   ChevronDown,
-  HeartPulse,
   History,
   Info,
   Plus,
   RefreshCw,
   Watch,
 } from 'lucide-react';
+import { HeartRateIcon } from '../../../../constants/appearance/appIcons.ts';
 import { shallow } from 'zustand/shallow';
 import { useElementSize } from '../../../../hooks/useElementSize.ts';
 import { ModalShell } from '../../common/ModalShell.tsx';
@@ -644,7 +644,7 @@ export const HeartRateTrackerModal = ({
             )}
             <div className="flex-1 flex flex-col items-center justify-center px-6 py-10 text-center">
               <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-surface-highlight border border-border/60 shadow-sm">
-                <HeartPulse size={30} className="text-accent-blue" />
+                <HeartRateIcon size={30} className="text-accent-blue" />
               </div>
               <h4 className="mt-5 text-xl font-bold text-foreground">
                 No resting heart rate yet
@@ -1074,7 +1074,7 @@ export const HeartRateTrackerModal = ({
                 </div>
               ) : (
                 <div className="flex-1 flex flex-col items-center justify-center gap-2 px-6 text-center">
-                  <HeartPulse size={28} className="text-muted" />
+                  <HeartRateIcon size={28} className="text-muted" />
                   <p className="text-foreground text-sm font-medium">
                     No resting heart rate in this window
                   </p>

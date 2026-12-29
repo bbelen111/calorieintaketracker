@@ -2,14 +2,12 @@ import { useEffect, useState } from 'react';
 import { shallow } from 'zustand/shallow';
 import { ModalShell } from '../../common/ModalShell.tsx';
 import { DateInput } from '../../common/DateInput.tsx';
+import { Trash2, Calendar, StickyNote } from 'lucide-react';
 import {
-  Trash2,
-  Calendar,
-  Scale,
-  Target,
-  Utensils,
-  StickyNote,
-} from 'lucide-react';
+  BodyFatIcon,
+  CaloriesIcon,
+  WeightIcon,
+} from '../../../../constants/appearance/appIcons.ts';
 import { useUnits } from '../../../../hooks/useUnits.ts';
 import { formatBodyFat } from '../../../../utils/measurements/bodyFat.ts';
 import { formatOne } from '../../../../utils/formatting/format.ts';
@@ -217,7 +215,7 @@ export const DailyLogModal = ({
         {/* Body Fat Section */}
         <div>
           <label className="block text-foreground text-sm font-semibold mb-2 flex items-center gap-2">
-            <Target size={16} className="text-accent-amber" />
+            <BodyFatIcon size={16} className="text-accent-amber" />
             Body Fat Entry
           </label>
 
@@ -266,7 +264,7 @@ export const DailyLogModal = ({
         {/* Weight Section */}
         <div>
           <label className="block text-foreground text-sm font-semibold mb-2 flex items-center gap-2">
-            <Scale size={16} className="text-accent-purple" />
+            <WeightIcon size={16} className="text-accent-purple" />
             Weight Entry
           </label>
 
@@ -302,7 +300,7 @@ export const DailyLogModal = ({
         {/* Nutrition Section */}
         <div>
           <label className="block text-foreground text-sm font-semibold mb-2 flex items-center gap-2">
-            <Utensils size={16} className="text-accent-green" />
+            <CaloriesIcon size={16} className="text-accent-green" />
             Nutrition Log
           </label>
 

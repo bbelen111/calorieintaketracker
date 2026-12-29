@@ -1,5 +1,5 @@
 import React from 'react';
-import { Heart } from 'lucide-react';
+import { CardioIcon } from '../../../../constants/appearance/appIcons.ts';
 import { shallow } from 'zustand/shallow';
 import { useAnimatedModal } from '../../../../hooks/useAnimatedModal.ts';
 import { CardioTypeListModal } from '../lists/CardioTypeListModal.tsx';
@@ -366,7 +366,7 @@ export const QuickCardioModal = ({
         isOpen={isOpen}
         isClosing={isClosing}
         overlayClassName={overlayClassName}
-        icon={Heart}
+        icon={CardioIcon}
         iconClassName="text-accent-red"
         title={headerTitle}
         dateLabel={formattedSessionDate}

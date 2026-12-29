@@ -6,7 +6,11 @@ import {
   useRef,
   useState,
 } from 'react';
-import { Footprints, Info, Target } from 'lucide-react';
+import { Info } from 'lucide-react';
+import {
+  GoalTargetIcon,
+  StepsIcon,
+} from '../../../../constants/appearance/appIcons.ts';
 import { resolveScrollBehavior } from '../../../../utils/visuals/motionPreference.ts';
 import { useUnits } from '../../../../hooks/useUnits.ts';
 import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
@@ -1574,7 +1578,7 @@ export const StepTrackerModal = ({
       return (
         <div className="flex-1 flex items-center justify-center">
           <div className="text-center">
-            <Footprints size={48} className="text-muted mx-auto mb-3" />
+            <StepsIcon size={48} className="text-muted mx-auto mb-3" />
             <p className="text-muted text-lg">No step data yet</p>
           </div>
         </div>
@@ -1596,7 +1600,7 @@ export const StepTrackerModal = ({
       return (
         <div className="flex-1 flex items-center justify-center">
           <div className="text-center">
-            <Footprints size={48} className="text-muted mx-auto mb-3" />
+            <StepsIcon size={48} className="text-muted mx-auto mb-3" />
             <p className="text-muted text-lg">No step data yet</p>
           </div>
         </div>
@@ -1803,7 +1807,7 @@ export const StepTrackerModal = ({
           </div>
           <FullscreenHeaderActionPill isGroup ariaLabel="Step tracker actions">
             <FullscreenHeaderActionButton
-              icon={Target}
+              icon={GoalTargetIcon}
               label="Set Goal"
               position="first"
               onClick={() => onSetGoal?.()}
@@ -2025,7 +2029,7 @@ export const StepTrackerModal = ({
                   ) : (
                     <div className="flex-1 flex items-center justify-center">
                       <div className="text-center">
-                        <Footprints
+                        <StepsIcon
                           size={48}
                           className="text-muted mx-auto mb-3"
                         />

@@ -1,13 +1,11 @@
 import { memo, useCallback, useMemo } from 'react';
+import { ChevronRight, Map as MapIcon, Plus } from 'lucide-react';
 import {
-  Activity,
-  ChevronRight,
-  Dumbbell,
-  Heart,
-  Footprints,
-  Map as MapIcon,
-  Plus,
-} from 'lucide-react';
+  CardioIcon,
+  NeatIcon,
+  StepsIcon,
+  TrainingIcon,
+} from '../../../constants/appearance/appIcons.ts';
 import { shallow } from 'zustand/shallow';
 import {
   goals as baseGoals,
@@ -855,7 +853,7 @@ export const HomeScreen = memo(function HomeScreen({
       hoverBgClass: 'md:hover:bg-accent-green/10',
       hub: 'steps',
       ariaLabel: 'Open Steps hub',
-      icon: Footprints,
+      icon: StepsIcon,
     },
     {
       key: 'training',
@@ -867,7 +865,7 @@ export const HomeScreen = memo(function HomeScreen({
       hoverBgClass: 'md:hover:bg-accent-blue/10',
       hub: 'workout',
       ariaLabel: 'Open Workout hub',
-      icon: Dumbbell,
+      icon: TrainingIcon,
     },
     {
       key: 'cardio',
@@ -879,7 +877,7 @@ export const HomeScreen = memo(function HomeScreen({
       hoverBgClass: 'md:hover:bg-accent-red/10',
       hub: 'cardio',
       ariaLabel: 'Open Cardio hub',
-      icon: Heart,
+      icon: CardioIcon,
     },
     {
       key: 'neat',
@@ -891,7 +889,7 @@ export const HomeScreen = memo(function HomeScreen({
       hoverBgClass: null,
       hub: null,
       ariaLabel: "Adjust today's NEAT activity level",
-      icon: Activity,
+      icon: NeatIcon,
     },
   ];
   const activeBurnTotal = burnSegments.reduce(
@@ -995,7 +993,7 @@ export const HomeScreen = memo(function HomeScreen({
               className="group relative overflow-hidden flex flex-col justify-between gap-4 rounded-2xl border border-accent-blue/30 bg-surface bg-gradient-to-br from-accent-blue/12 via-surface to-surface p-5 text-left shadow-lg transition-all pressable-card focus-ring md:hover:border-accent-blue/55 md:hover:from-accent-blue/20 active:scale-[0.98]"
             >
               <div className="flex items-center justify-between gap-2">
-                <Dumbbell
+                <TrainingIcon
                   size={24}
                   className="text-accent-blue shrink-0"
                   aria-hidden="true"
@@ -1032,7 +1030,7 @@ export const HomeScreen = memo(function HomeScreen({
               className="group relative overflow-hidden flex flex-col justify-between gap-4 rounded-2xl border border-accent-red/30 bg-surface bg-gradient-to-br from-accent-red/12 via-surface to-surface p-5 text-left shadow-lg transition-all pressable-card focus-ring md:hover:border-accent-red/55 md:hover:from-accent-red/20 active:scale-[0.98]"
             >
               <div className="flex items-center justify-between gap-2">
-                <Heart
+                <CardioIcon
                   size={24}
                   className="text-accent-red shrink-0"
                   aria-hidden="true"

@@ -1,5 +1,5 @@
 import { memo, useCallback } from 'react';
-import { Heart } from 'lucide-react';
+import { CardioIcon } from '../../../constants/appearance/appIcons.ts';
 import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
 import { resolveCardioSessionEpoc } from '../../../utils/calculations/epoc.ts';
@@ -102,7 +102,7 @@ export const CardioHubScreen = memo(function CardioHubScreen({
     <ActivityHubView
       title="Cardio"
       subtitle="Cardio sessions & activity history"
-      icon={Heart}
+      icon={CardioIcon}
       iconClass="text-accent-red"
       infoLabel="Cardio burn info"
       addButtonLabel="Log"

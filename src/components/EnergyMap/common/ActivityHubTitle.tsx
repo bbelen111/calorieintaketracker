@@ -1,4 +1,4 @@
-import { Activity } from 'lucide-react';
+import { ActivityIcon } from '../../../constants/appearance/appIcons.ts';
 import { DrillHeaderTitle } from './DrillHeaderTitle.tsx';
 
 const HUB_TITLES = [
@@ -16,7 +16,7 @@ export const ActivityHubTitle = ({
   onBack?: () => void;
 }) => (
   <DrillHeaderTitle
-    icon={Activity}
+    icon={ActivityIcon}
     title="Activity"
     parts={HUB_TITLES}
     activePart={activeHub}

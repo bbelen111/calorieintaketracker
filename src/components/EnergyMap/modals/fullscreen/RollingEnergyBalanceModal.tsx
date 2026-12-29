@@ -7,7 +7,6 @@ import {
   useState,
 } from 'react';
 import {
-  Activity,
   BarChart3,
   TrendingDown,
   TrendingUp,
@@ -15,6 +14,7 @@ import {
   HelpCircle,
   Info,
   X,
+  Gauge,
 } from 'lucide-react';
 import { shallow } from 'zustand/shallow';
 import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
@@ -1033,7 +1033,7 @@ export const RollingEnergyBalanceModal = ({
             {hasThermogenesisAction && (
               <>
                 <FullscreenHeaderActionButton
-                  icon={Activity}
+                  icon={Gauge}
                   label="AT"
                   showLabelOnMobile
                   position="first"

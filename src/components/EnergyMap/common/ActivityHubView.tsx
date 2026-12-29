@@ -1,13 +1,6 @@
 import { memo, useMemo, useState } from 'react';
-import {
-  Calendar,
-  Edit3,
-  HeartPulse,
-  Info,
-  Plus,
-  Star,
-  Trash2,
-} from 'lucide-react';
+import { Calendar, Edit3, Info, Plus, Star, Trash2 } from 'lucide-react';
+import { HeartRateIcon } from '../../../constants/appearance/appIcons.ts';
 import { useUnits } from '../../../hooks/useUnits.ts';
 import { isHeartRateTrackingEnabled } from '../../../constants/health/heartRate.ts';
 import {
@@ -325,7 +318,7 @@ export const ActivityHubView = memo(function ActivityHubView({
               onClick={onOpenLiveHeartRate}
               className="inline-flex items-center gap-1.5 rounded-lg border border-accent-red/30 bg-accent-red/10 px-3 py-2 text-xs font-semibold text-accent-red transition-colors pressable-inline focus-ring md:hover:bg-accent-red/20"
             >
-              <HeartPulse size={14} aria-hidden="true" />
+              <HeartRateIcon size={14} aria-hidden="true" />
               Live HR
             </button>
           )}

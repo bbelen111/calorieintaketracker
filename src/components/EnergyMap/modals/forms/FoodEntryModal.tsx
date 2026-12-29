@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Utensils, Heart, ChevronsUpDown } from 'lucide-react';
+import { Heart, ChevronsUpDown } from 'lucide-react';
+import { CaloriesIcon } from '../../../../constants/appearance/appIcons.ts';
 import { ModalShell } from '../../common/ModalShell.tsx';
 import { TefBurnCard } from '../../common/TefBurnCard.tsx';
 import {
@@ -203,7 +204,7 @@ export const FoodEntryModal = ({
       contentClassName="w-full md:max-w-2xl p-6"
     >
       <div className="flex items-center gap-3 mb-6">
-        <Utensils className="text-accent-blue" size={28} />
+        <CaloriesIcon className="text-accent-blue" size={28} />
         <h3 className="text-foreground font-bold text-2xl">
           {isEditing ? 'Edit Food Entry' : 'Manual Food Entry'}
         </h3>

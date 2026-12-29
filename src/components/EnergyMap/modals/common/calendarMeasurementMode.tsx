@@ -1,12 +1,10 @@
 import { motion } from 'framer-motion';
+import { CalendarCheck, ChevronRight, TrendingUp } from 'lucide-react';
 import {
-  CalendarCheck,
-  ChevronRight,
-  HeartPulse,
-  Percent,
-  Scale,
-  TrendingUp,
-} from 'lucide-react';
+  BodyFatIcon,
+  HeartRateIcon,
+  WeightIcon,
+} from '../../../../constants/appearance/appIcons.ts';
 import { CalendarSummaryTile } from './CalendarSummaryTile.tsx';
 import {
   formatDateLabel,
@@ -382,10 +380,10 @@ export const MeasurementMonthSummaryContent = ({
 }: MeasurementMonthSummaryContentProps) => {
   const MetricIcon =
     metric === 'bodyFat'
-      ? Percent
+      ? BodyFatIcon
       : metric === 'heartRate'
-        ? HeartPulse
-        : Scale;
+        ? HeartRateIcon
+        : WeightIcon;
   const currentMonthName = monthNames[currentMonth] ?? '';
 
   if (monthStats.count === 0) {

@@ -1,5 +1,5 @@
 import { memo, useCallback } from 'react';
-import { Dumbbell } from 'lucide-react';
+import { TrainingIcon } from '../../../constants/appearance/appIcons.ts';
 import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
 import { calculateTrainingSessionCalories } from '../../../utils/calculations/calculations.ts';
@@ -102,7 +102,7 @@ export const WorkoutHubScreen = memo(function WorkoutHubScreen({
     <ActivityHubView
       title="Workouts"
       subtitle="Strength sessions & training history"
-      icon={Dumbbell}
+      icon={TrainingIcon}
       iconClass="text-accent-blue"
       infoLabel="Training burn info"
       addButtonLabel="Log"

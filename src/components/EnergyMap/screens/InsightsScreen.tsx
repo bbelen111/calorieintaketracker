@@ -1,12 +1,9 @@
 import { memo, useMemo } from 'react';
+import { Info, AlertCircle, AlertTriangle, UserRound } from 'lucide-react';
 import {
-  Info,
-  AlertCircle,
-  AlertTriangle,
-  Scale,
-  Percent,
-  PersonStanding,
-} from 'lucide-react';
+  BodyFatIcon,
+  WeightIcon,
+} from '../../../constants/appearance/appIcons.ts';
 import {
   calculateWeightTrend,
   createSparklinePoints,
@@ -1122,7 +1119,7 @@ export const InsightsScreen = memo(function InsightsScreen({
     <div className="space-y-5 pb-10">
       <div className="bg-surface rounded-2xl border border-border shadow-lg">
         <div className="px-5 md:px-6 py-3.5 border-b border-border/50 flex items-center gap-2">
-          <PersonStanding className="text-accent-blue shrink-0" size={20} />
+          <UserRound className="text-accent-blue shrink-0" size={20} />
           <h2 className="text-base font-bold text-foreground">
             Body &amp; Composition
           </h2>
@@ -1133,7 +1130,7 @@ export const InsightsScreen = memo(function InsightsScreen({
 
         <div className="p-5 md:p-6">
           <MeasurementTrendSection
-            icon={Scale}
+            icon={WeightIcon}
             title="Weight"
             hintKey={CARD_HINT_KEYS.INSIGHTS_WEIGHT}
             emptyTitle="No weigh-ins yet"
@@ -1161,7 +1158,7 @@ export const InsightsScreen = memo(function InsightsScreen({
         {resolvedBodyFatTrackingEnabled && (
           <div className="border-t border-border/50 p-5 md:p-6">
             <MeasurementTrendSection
-              icon={Percent}
+              icon={BodyFatIcon}
               title="Body Fat"
               hintKey={CARD_HINT_KEYS.INSIGHTS_BODY_FAT}
               emptyTitle="No body fat readings yet"

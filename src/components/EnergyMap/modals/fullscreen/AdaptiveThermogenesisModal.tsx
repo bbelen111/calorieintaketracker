@@ -1,18 +1,18 @@
 import { useMemo, useState } from 'react';
 import {
-  Activity,
   AlertTriangle,
   BarChart3,
   CheckCircle2,
   ChevronRight,
-  Flame,
   Gauge,
-  HeartPulse,
   HelpCircle,
   Info,
   TrendingDown,
   TrendingUp,
+  Layers,
+  Scale,
 } from 'lucide-react';
+import { HeartRateIcon } from '../../../../constants/appearance/appIcons.ts';
 import { assessAdaptiveThermogenesisPhysiology } from '../../../../utils/calculations/heartRate.ts';
 import { formatSignedBpm } from '../../../../utils/formatting/heartRate.ts';
 import { isHeartRateTrackingEnabled } from '../../../../constants/health/heartRate.ts';
@@ -112,8 +112,8 @@ interface AdaptiveThermogenesisModalProps
 }
 
 const TABS: { key: AdaptiveTab; label: string; icon: LucideIcon }[] = [
-  { key: 'crude', label: 'Staged', icon: Flame },
-  { key: 'smart', label: 'Smart', icon: Activity },
+  { key: 'crude', label: 'Staged', icon: Layers },
+  { key: 'smart', label: 'Smart', icon: Scale },
 ];
 const REASONS: Record<string, string> = {
   'insufficient-intake-days': 'Keep logging meals to build this signal.',
@@ -499,7 +499,7 @@ function SmartView({
         <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-border">
           <div className="min-w-0">
             <span className="text-base font-semibold text-foreground flex items-center gap-2">
-              <Activity size={17} className="text-accent-blue shrink-0" />
+              <Scale size={17} className="text-accent-blue shrink-0" />
               Balance vs. scale trend
             </span>
           </div>
@@ -619,7 +619,7 @@ function SmartMaintenanceView({ onOpenRollingBalance }: RollingBalanceLink) {
         </div>
         <div className="divide-y divide-border/60">
           <GoalBehaviorRow
-            icon={Activity}
+            icon={Scale}
             iconClass="text-accent-blue"
             title="28-day balance vs. scale"
             range={`up to ±${energy.value(300)} ${energy.unit}/day`}
@@ -669,7 +669,7 @@ function PhysiologyCheck({ physiology }: { physiology: Physiology }) {
     <div className="rounded-xl border border-border bg-surface-highlight/40 overflow-hidden">
       <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-border">
         <span className="text-base font-semibold text-foreground flex items-center gap-2">
-          <HeartPulse size={17} className="text-accent-red" />
+          <HeartRateIcon size={17} className="text-accent-red" />
           Physiology check
         </span>
         <span

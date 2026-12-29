@@ -2,13 +2,13 @@ import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   CircleAlert,
-  Dumbbell,
   HeartOff,
   Loader2,
   RefreshCw,
   Unplug,
   Watch,
 } from 'lucide-react';
+import { TrainingIcon } from '../../../../constants/appearance/appIcons.ts';
 import {
   EMPTY_STATE_ACTION_CLASS,
   MODAL_LIST_MIN_HEIGHT_CLASS,
@@ -324,7 +324,7 @@ export const HealthWorkoutImportModal = ({
                         <div className="flex items-center justify-between gap-3">
                           <span className="flex items-center gap-2 font-semibold text-foreground">
                             {strength ? (
-                              <Dumbbell
+                              <TrainingIcon
                                 size={16}
                                 className="text-accent-blue"
                               />

@@ -190,7 +190,7 @@ $$
 | **Food Catalog** | SQLite (sql.js WASM) | — |
 | **Animations** | Framer Motion | 12.x |
 | **Styling** | Tailwind CSS (CSS-first) | 4.3.x |
-| **Icons** | Lucide React | 0.562.0 |
+| **Icons** | Lucide React + own set (`appIcons.ts`) | 0.562.0 |
 | **Testing** | Node test runner (logic) + Vitest/jsdom (UI) | — |
 | **External APIs** | Supabase food catalog (seeded from USDA FDC), OpenFoodFacts, OpenRouter | — |
 
