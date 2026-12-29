@@ -130,6 +130,7 @@ const buildLastMonthKeys = (todayKey: string, count: number) => {
   return keys;
 };
 
+const MONTH_KEY_LENGTH = 'YYYY-MM'.length;
 const MONTH_SHORT_FORMATTER = new Intl.DateTimeFormat(undefined, {
   month: 'short',
   timeZone: 'UTC',
@@ -1108,7 +1109,8 @@ export const HeartRateTrackerModal = ({
               >
                 <p className="text-muted text-[11px]">
                   {retainedKey
-                    ? isMonthMode
+                    ? // The closing card outlives a switch from days to months.
+                      retainedKey.length === MONTH_KEY_LENGTH
                       ? formatMonthLabel(retainedKey)
                       : formatDateLabel(retainedKey, {
                           weekday: 'short',
