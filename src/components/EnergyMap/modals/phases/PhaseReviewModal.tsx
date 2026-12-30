@@ -23,7 +23,12 @@ import {
 } from '../../../../utils/phases/phaseReview.ts';
 import { PhaseReviewTable } from '../../common/PhaseReviewTable.tsx';
 import { SettingsReveal } from '../fullscreen/SettingsReveal.tsx';
-import { OptionCard, PhaseSheet, SheetActions } from './PhaseSheet.tsx';
+import {
+  DANGER_OUTLINE,
+  OptionCard,
+  PhaseSheet,
+  SheetActions,
+} from './PhaseSheet.tsx';
 import type { PhaseSheetState } from './PhaseSheet.tsx';
 import type { PhasePlan } from '../../../../types/phasePlan.ts';
 import type { GoalKey } from '../../../../types/phases.ts';
@@ -262,7 +267,7 @@ export const PhaseReviewModal = ({
         <button
           type="button"
           onClick={discard}
-          className="w-full rounded-xl py-2 text-sm font-medium text-accent-red press-feedback focus-ring"
+          className={`w-full px-3 py-3 font-medium ${DANGER_OUTLINE}`}
         >
           Discard instead of keeping it
         </button>

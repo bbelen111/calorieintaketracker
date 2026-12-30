@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
-import { ChevronRight, Pencil } from 'lucide-react';
+import { ChevronRight, Info, Pencil } from 'lucide-react';
 import { useReducedMotionPreference } from '../../../hooks/useMotionMode.ts';
 import { usePhaseData } from '../../../hooks/usePhaseData.ts';
 import { useUnits } from '../../../hooks/useUnits.ts';
@@ -55,6 +55,8 @@ interface PhaseDetailScreenProps {
 }
 
 const CARD = 'rounded-2xl border border-border bg-surface p-5 shadow-lg md:p-6';
+const HEADER_BUTTON =
+  'rounded-xl p-2.5 text-muted press-feedback focus-ring md:hover:text-foreground';
 const SECONDARY_BUTTON =
   'flex-1 rounded-xl border border-border bg-surface px-4 py-3 text-sm font-semibold text-foreground press-feedback focus-ring disabled:cursor-not-allowed disabled:text-muted';
 const PRIMARY_BUTTON =
@@ -244,14 +246,24 @@ export const PhaseDetailScreen = ({
               <RefreshText text={describePhaseDay(progress)} />
             </p>
           </div>
-          <button
-            type="button"
-            onClick={open('edit')}
-            aria-label={isClosed ? 'Edit phase' : 'Edit plan'}
-            className="-mr-2 -mt-1 shrink-0 rounded-xl p-2.5 text-muted press-feedback focus-ring md:hover:text-foreground"
-          >
-            <Pencil size={18} aria-hidden="true" />
-          </button>
+          <div className="-mr-2 -mt-1 flex shrink-0">
+            <button
+              type="button"
+              onClick={open('info')}
+              aria-label="About phases"
+              className={HEADER_BUTTON}
+            >
+              <Info size={18} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={open('edit')}
+              aria-label={isClosed ? 'Edit phase' : 'Edit plan'}
+              className={HEADER_BUTTON}
+            >
+              <Pencil size={18} aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         <div className="mt-4 flex items-center justify-between gap-3">

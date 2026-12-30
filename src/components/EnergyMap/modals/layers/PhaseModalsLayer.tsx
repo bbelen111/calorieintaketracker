@@ -47,6 +47,9 @@ const PhaseWeeksModal = lazyModal(() =>
 const PhaseGoalModal = lazyModal(() =>
   import('../phases/PhaseGoalModal.tsx').then((module) => module.PhaseGoalModal)
 );
+const PhaseInfoModal = lazyModal(() =>
+  import('../info/PhaseInfoModal.tsx').then((module) => module.PhaseInfoModal)
+);
 
 /** Every phase sheet. Each one mounts when opened, so it starts fresh. */
 export const PhaseModalsLayer = ({
@@ -77,6 +80,7 @@ export const PhaseModalsLayer = ({
       {isShown('create') && (
         <PhaseCreateModal {...stateOf('create')} onCreated={onCreated} />
       )}
+      {isShown('info') && <PhaseInfoModal {...stateOf('info')} />}
       {phase && (
         <>
           {isShown('goal') && (

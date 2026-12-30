@@ -179,6 +179,16 @@ describe('phases in the Logbook', () => {
     ).toBeDisabled();
   });
 
+  it('explains phases from the phase itself', async () => {
+    seed([makePhase()]);
+    render(<Harness />);
+    click(/^Cut · Nov 2026/);
+    click('About phases');
+    expect(await findDialog('Phases')).toBeInTheDocument();
+    click('Got it');
+    await waitForClose('Phases');
+  });
+
   it('lists every week behind All weeks', async () => {
     seed([makePhase()]);
     render(<Harness />);

@@ -258,16 +258,10 @@ export const PhaseEditModal = ({
       )}
 
       <SheetActions
+        remove={{ label: 'Delete phase', onClick: confirmDelete.open }}
         secondary={{ label: 'Cancel', onClick: onClose }}
         primary={{ label: 'Save changes', onClick: save, disabled: !canSave }}
       />
-      <button
-        type="button"
-        onClick={confirmDelete.open}
-        className="w-full rounded-xl py-2 text-sm font-medium text-accent-red press-feedback focus-ring"
-      >
-        Delete phase
-      </button>
       <ConfirmActionModal
         isOpen={confirmDelete.isOpen}
         isClosing={confirmDelete.isClosing}

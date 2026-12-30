@@ -1,6 +1,6 @@
 /** The parts every phase sheet is built from. */
 import { AnimatePresence } from 'framer-motion';
-import { ChevronRight, Info, Minus, Plus } from 'lucide-react';
+import { ChevronRight, Info, Minus, Plus, Trash2 } from 'lucide-react';
 import { useAnimatedModal } from '../../../../hooks/useAnimatedModal.ts';
 import { useContentRefresh } from '../../../../hooks/useContentRefresh.ts';
 import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
@@ -101,20 +101,38 @@ interface SheetAction {
   tone?: 'primary' | 'danger';
 }
 
-/** Two equal buttons: the way back, then the way on. */
+export const DANGER_OUTLINE =
+  'rounded-xl border border-accent-red/60 bg-accent-red/15 text-accent-red press-feedback focus-ring md:hover:bg-accent-red/20';
+
+/**
+ * Two equal buttons: the way back, then the way on. A delete button goes before
+ * them, as in the tracker entry sheets.
+ */
 export const SheetActions = ({
   secondary,
   primary,
+  remove,
 }: {
   secondary?: SheetAction;
   primary: SheetAction;
+  remove?: { label: string; onClick: () => void };
 }) => (
   <div className="flex gap-3 pt-1">
+    {remove && (
+      <button
+        type="button"
+        aria-label={remove.label}
+        onClick={remove.onClick}
+        className={`inline-flex shrink-0 items-center justify-center px-4 py-2 ${DANGER_OUTLINE}`}
+      >
+        <Trash2 size={18} aria-hidden="true" />
+      </button>
+    )}
     {secondary && (
       <button
         type="button"
         onClick={secondary.onClick}
-        className="flex-1 rounded-xl bg-surface-highlight px-4 py-3 font-medium text-foreground press-feedback focus-ring"
+        className="flex-1 rounded-xl bg-surface-highlight px-3 py-3 font-medium text-foreground press-feedback focus-ring"
       >
         <RefreshText text={secondary.label} />
       </button>
@@ -123,7 +141,7 @@ export const SheetActions = ({
       type="button"
       onClick={primary.onClick}
       disabled={primary.disabled}
-      className={`flex-1 rounded-xl px-4 py-3 font-semibold press-feedback focus-ring disabled:cursor-not-allowed disabled:bg-surface-highlight disabled:text-muted ${
+      className={`flex-1 rounded-xl px-3 py-3 font-semibold press-feedback focus-ring disabled:cursor-not-allowed disabled:bg-surface-highlight disabled:text-muted ${
         primary.tone === 'danger'
           ? 'bg-accent-red text-primary-foreground'
           : 'bg-primary text-primary-foreground'
