@@ -1250,6 +1250,13 @@ export const useEnergyMapStore = createWithEqualityFn<
             : { ...prev, customTdeeModifierPercent: next };
         }
 
+        if (field === 'confirmCalorieTargetSwitch') {
+          const next = Boolean(value);
+          return next === (prev.confirmCalorieTargetSwitch !== false)
+            ? prev
+            : { ...prev, confirmCalorieTargetSwitch: next };
+        }
+
         return { ...prev, [field]: value };
       });
 

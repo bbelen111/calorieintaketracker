@@ -714,6 +714,9 @@ describe('HomeScreen Option A target clarity', () => {
       screen.getByText(/Activity Burn tracks your real/i)
     ).toBeInTheDocument();
     expect(screen.getByTestId('home-calorie-map')).toHaveTextContent(
+      'Choose & compare daily targets'
+    );
+    expect(screen.getByTestId('home-calorie-map')).not.toHaveTextContent(
       'Planned · 10k'
     );
   });
@@ -743,6 +746,9 @@ describe('HomeScreen Option A target clarity', () => {
       )
     ).toBeInTheDocument();
     expect(screen.getByTestId('home-calorie-map')).toHaveTextContent(
+      'Choose & compare daily targets'
+    );
+    expect(screen.getByTestId('home-calorie-map')).not.toHaveTextContent(
       'Est. · 10k'
     );
   });

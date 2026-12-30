@@ -102,6 +102,7 @@ export interface UserData extends HistoryData {
   homeSectionOrder: HomeSectionKey[];
   screenLoopEnabled: boolean;
   homePhasePromptEnabled: boolean;
+  confirmCalorieTargetSwitch: boolean;
   dismissedGoalNudge: string | null;
   hasSeenSwipeHint: boolean;
   hasSeenMacroHint: boolean;

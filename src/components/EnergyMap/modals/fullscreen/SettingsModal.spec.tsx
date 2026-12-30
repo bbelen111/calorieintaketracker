@@ -844,6 +844,36 @@ describe('SettingsModal segmented navigation', () => {
     ).toHaveAttribute('aria-checked', 'false');
   });
 
+  it('toggles the Calorie Map target switch confirmation from Home & Tips', async () => {
+    const user = userEvent.setup();
+    const onFieldChange = vi.fn();
+    const { unmount } = render(
+      <SettingsHarness onFieldChange={onFieldChange} />
+    );
+    await user.click(screen.getByRole('button', { name: 'Open Home & Tips' }));
+    const toggle = screen.getByRole('switch', {
+      name: 'Confirm calorie target switch',
+    });
+    // On by default, including for profiles saved before the setting existed.
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await user.click(toggle);
+    expect(onFieldChange).toHaveBeenCalledWith(
+      'confirmCalorieTargetSwitch',
+      false
+    );
+    unmount();
+
+    render(
+      <SettingsHarness
+        userData={createUserData({ confirmCalorieTargetSwitch: false })}
+      />
+    );
+    await user.click(screen.getByRole('button', { name: 'Open Home & Tips' }));
+    expect(
+      screen.getByRole('switch', { name: 'Confirm calorie target switch' })
+    ).toHaveAttribute('aria-checked', 'false');
+  });
+
   it('reorders Home screen cards via keyboard and resets to default order from Home & Tips', async () => {
     const user = userEvent.setup();
     const onFieldChange = vi.fn();

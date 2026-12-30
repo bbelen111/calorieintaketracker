@@ -164,6 +164,27 @@ test('loadEnergyMapData normalizes the per-card hint map', async () => {
   });
 });
 
+test('loadEnergyMapData defaults confirmCalorieTargetSwitch to true and preserves false', async () => {
+  await withWindowStorage(async () => {
+    await clearDexieHistory();
+
+    assert.equal(getDefaultEnergyMapData().confirmCalorieTargetSwitch, true);
+
+    await Preferences.set({
+      key: PROFILE_KEY,
+      value: JSON.stringify({ confirmCalorieTargetSwitch: false }),
+    });
+    assert.equal((await loadEnergyMapData()).confirmCalorieTargetSwitch, false);
+
+    // A profile saved before the field existed defaults to true.
+    await Preferences.set({
+      key: PROFILE_KEY,
+      value: JSON.stringify({ age: 30 }),
+    });
+    assert.equal((await loadEnergyMapData()).confirmCalorieTargetSwitch, true);
+  });
+});
+
 test('loadEnergyMapData returns defaults when storage is empty', async () => {
   await withWindowStorage(async () => {
     await Preferences.remove({ key: PROFILE_KEY });

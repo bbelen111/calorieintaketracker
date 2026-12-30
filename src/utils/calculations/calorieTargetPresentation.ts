@@ -201,3 +201,73 @@ export const describeActiveTargetCue = ({
       : 'planned target',
   };
 };
+
+export interface TargetSwitchConfirmationCopy {
+  targetName: string;
+  title: string;
+  comparisonText: string;
+  deltaText: string | null;
+  impactMessage: string;
+}
+
+export const describeTargetSwitchConfirmation = ({
+  option,
+  currentTargetCalories = null,
+  healthSyncConnected = null,
+  energy,
+}: {
+  option: Pick<
+    CalorieTargetOption,
+    'type' | 'steps' | 'windowKey' | 'targetCalories'
+  >;
+  currentTargetCalories?: number | null;
+  healthSyncConnected?: boolean | null;
+  energy: UnitFormatter['energy'];
+}): TargetSwitchConfirmationCopy => {
+  const targetName =
+    option.type === 'live_steps'
+      ? 'Live Steps'
+      : option.type === 'step_goal'
+        ? 'Daily Step Goal'
+        : option.type === 'average_steps'
+          ? option.windowKey
+            ? `${option.windowKey} avg`
+            : 'Average Steps'
+          : `${option.steps ?? ''} steps`.trim();
+
+  const nextVal = Math.round(Number(option.targetCalories) || 0);
+  const hasCurrent =
+    currentTargetCalories != null &&
+    Number.isFinite(Number(currentTargetCalories));
+  const prevVal = hasCurrent ? Math.round(Number(currentTargetCalories)) : 0;
+  const delta = hasCurrent ? nextVal - prevVal : 0;
+
+  const comparisonText = hasCurrent
+    ? `${energy.value(prevVal)} → ${energy.value(nextVal)} ${energy.unit}`
+    : energy.format(nextVal);
+  const deltaText =
+    hasCurrent && delta !== 0 ? energy.value(delta, { signed: true }) : null;
+
+  let impactMessage: string;
+  if (healthSyncConnected === false) {
+    impactMessage =
+      "Updates today's calorie and macro targets on Home and Tracker. With Health sync offline, this also estimates today's TDEE and Daily Ledger (Est.). Past days aren't affected.";
+  } else if (option.type === 'live_steps') {
+    impactMessage =
+      "Updates today's calorie and macro targets to follow your actual synced steps in real time, matching your Daily Ledger. Past days aren't affected.";
+  } else {
+    const planRef =
+      option.type === 'step_range' && option.steps
+        ? String(option.steps)
+        : 'your plan';
+    impactMessage = `Updates today's calorie and macro targets on Home and Tracker. Actual TDEE and Daily Ledger stay on live steps, and your target auto-bumps if live steps pass ${planRef}. Past days aren't affected.`;
+  }
+
+  return {
+    targetName,
+    title: `Switch to ${targetName}?`,
+    comparisonText,
+    deltaText,
+    impactMessage,
+  };
+};

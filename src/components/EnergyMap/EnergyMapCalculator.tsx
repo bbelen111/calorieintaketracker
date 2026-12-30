@@ -3154,6 +3154,7 @@ export const EnergyMapCalculator = () => {
             stepGoal={stepGoal}
             calorieTargetOptions={calorieTargetOptions}
             selectedCalorieTargetKey={selectedCalorieTargetData.key}
+            currentTargetCalories={selectedCalorieTargetData.targetCalories}
             activeTargetResolution={activeTargetResolution}
             activeTargetCue={activeTargetCue}
             healthSyncConnected={healthSyncConnected}

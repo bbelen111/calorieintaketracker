@@ -166,7 +166,7 @@ describe('CalorieMapModal (Unified Target Hub)', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('has a single Edit Ranges button in the header and no Target button', async () => {
+  it('has Edit Ranges and Info buttons in the header pill and opens CalorieMapInfoModal', async () => {
     const user = userEvent.setup();
     const onManageStepRanges = vi.fn();
     renderModal({ onManageStepRanges });
@@ -179,6 +179,14 @@ describe('CalorieMapModal (Unified Target Hub)', () => {
     expect(editRangesLabel).not.toHaveClass('hidden');
     await user.click(editRangesBtn);
     expect(onManageStepRanges).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: 'About Calorie Map' }));
+    expect(
+      screen.getByRole('heading', { name: 'Calorie Map', level: 3 })
+    ).toBeInTheDocument();
+    expect(screen.getByText('Target options')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Got it' }));
   });
 
   it('orders sections Step-Based Targets -> Step Ranges -> Step Estimator with no divider above Step Estimator', () => {
@@ -205,20 +213,62 @@ describe('CalorieMapModal (Unified Target Hub)', () => {
     expect(estimator.previousElementSibling === stepRanges).toBe(true);
   });
 
-  it('renders a grouped Average Steps card with selectable window chips', async () => {
+  it('previews Average Steps chips when inactive and confirms switching windows when active', async () => {
     const user = userEvent.setup();
     const onSelectCalorieTarget = vi.fn();
-    renderModal({ onSelectCalorieTarget });
+    const { rerender } = renderModal({
+      selectedCalorieTargetKey: 'live_steps',
+      onSelectCalorieTarget,
+    });
 
-    const chip30d = screen.getByRole('button', { name: /30d/i });
-    await user.click(chip30d);
+    // When Average Steps is not active, tapping 30d previews without prompting or selecting.
+    await user.click(screen.getByRole('button', { name: /30d/i }));
+    expect(screen.getByText('2,379')).toBeInTheDocument();
+    expect(screen.queryByText(/Switch to 30d avg\?/i)).not.toBeInTheDocument();
+    expect(onSelectCalorieTarget).not.toHaveBeenCalled();
 
+    // Tapping the card opens confirmation for the previewed 30d window.
+    await user.click(
+      screen.getByRole('button', { name: 'Select Average Steps' })
+    );
+    expect(screen.getByText('Switch to 30d avg?')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Switch' }));
+    expect(onSelectCalorieTarget).toHaveBeenCalledWith(
+      expect.objectContaining({ key: 'average_steps:30d' })
+    );
+
+    // When Average Steps is already active, tapping a different chip prompts immediately.
+    onSelectCalorieTarget.mockClear();
+    rerender(
+      <CalorieMapModal
+        isOpen
+        isClosing={false}
+        onClose={vi.fn()}
+        selectedGoal="cutting"
+        selectedDay="training"
+        activeStepRange="10k"
+        stepRanges={['8k', '10k', '12k']}
+        calorieTargetOptions={SAMPLE_OPTIONS}
+        selectedCalorieTargetKey="average_steps:7d"
+        healthSyncConnected
+        liveStepData={{ stepCount: 6420 }}
+        onSelectCalorieTarget={onSelectCalorieTarget}
+        onTogglePinnedCalorieTarget={vi.fn()}
+        pinnedCalorieTargets={[]}
+        onManageStepRanges={vi.fn()}
+        onOpenBreakdown={vi.fn()}
+        isSelectedRange={() => false}
+      />
+    );
+    await user.click(screen.getByRole('button', { name: /30d/i }));
+    expect(screen.getByText('Switch to 30d avg?')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Switch' }));
     expect(onSelectCalorieTarget).toHaveBeenCalledWith(
       expect.objectContaining({ key: 'average_steps:30d' })
     );
   });
 
-  it('selects cards immediately, renders Breakdown text on every card, removes Pin buttons, and uses hold-to-pin on step ranges', async () => {
+  it('confirms target switches, renders Breakdown text on every card, removes Pin buttons, and uses hold-to-pin on step ranges', async () => {
     vi.useFakeTimers();
     try {
       const onSelectCalorieTarget = vi.fn();
@@ -236,13 +286,14 @@ describe('CalorieMapModal (Unified Target Hub)', () => {
         screen.queryByRole('button', { name: /Pin /i })
       ).not.toBeInTheDocument();
 
-      // Live Steps direct select
+      // Already-active Live Steps tap is a no-op (no confirm modal).
       fireEvent.click(
         screen.getByRole('button', { name: /Select Live Steps/i })
       );
-      expect(onSelectCalorieTarget).toHaveBeenCalledWith(
-        expect.objectContaining({ key: 'live_steps' })
-      );
+      expect(
+        screen.queryByText(/Switch to Live Steps\?/i)
+      ).not.toBeInTheDocument();
+      expect(onSelectCalorieTarget).not.toHaveBeenCalled();
 
       // Every Breakdown button shows visible "Breakdown" text
       const rangeBreakdownBtn = screen.getByRole('button', {
@@ -256,7 +307,7 @@ describe('CalorieMapModal (Unified Target Hub)', () => {
       );
       expect(onSelectCalorieTarget).not.toHaveBeenCalled();
 
-      // Hold a step range to pin it without triggering selection on release
+      // Hold a step range to pin it without opening confirmation or selecting on release
       const range12kBtn = screen.getByRole('button', {
         name: /Select 12k range/i,
       });
@@ -269,10 +320,16 @@ describe('CalorieMapModal (Unified Target Hub)', () => {
       expect(onTogglePinnedCalorieTarget).toHaveBeenCalledWith(
         'step_range:12k'
       );
+      expect(
+        screen.queryByText(/Switch to 12k steps\?/i)
+      ).not.toBeInTheDocument();
       expect(onSelectCalorieTarget).not.toHaveBeenCalled();
 
-      // Normal tap selects immediately
+      // Normal tap opens confirmation; Switch commits selection.
       fireEvent.click(range12kBtn);
+      expect(screen.getByText('Switch to 12k steps?')).toBeInTheDocument();
+      expect(onSelectCalorieTarget).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Switch' }));
       expect(onSelectCalorieTarget).toHaveBeenCalledWith(
         expect.objectContaining({ key: 'step_range:12k' })
       );
@@ -506,35 +563,120 @@ describe('CalorieMapModal (Unified Target Hub)', () => {
     );
   });
 
-  it('shows a confirmation toast when changing targets and skips redundant toast on active target', async () => {
+  it("shows tailored confirmation copy, respects Cancel, persists Don't show again on Switch, and skips future prompts", async () => {
     resetToastState();
     const user = userEvent.setup();
-    renderModal({ selectedCalorieTargetKey: 'live_steps' });
+    const onSelectCalorieTarget = vi.fn();
 
-    // Tapping already-active Live Steps does not show a toast.
+    const { rerender } = renderModal({
+      selectedCalorieTargetKey: 'live_steps',
+      healthSyncConnected: true,
+      onSelectCalorieTarget,
+    });
+
+    // Tapping already-active Live Steps does not prompt or toast.
     await user.click(screen.getByRole('button', { name: 'Select Live Steps' }));
+    expect(screen.queryByText(/Switch to/i)).not.toBeInTheDocument();
     expect(getToastState()).toBeNull();
 
-    // Switching to Daily Step Goal fires the confirmation toast.
+    // Switching to Daily Step Goal shows delta + planned copy; Cancel leaves preference & target intact.
     await user.click(
       screen.getByRole('button', { name: 'Select Daily Step Goal' })
     );
-    expect(getToastState()).toMatchObject({
-      tone: 'success',
-      title: 'Target set to Daily Step Goal',
-      detail: '2,435 kcal · 10,000 steps',
-    });
+    expect(screen.getByText('Switch to Daily Step Goal?')).toBeInTheDocument();
+    expect(screen.getByText('2,292 → 2,435 kcal')).toBeInTheDocument();
+    expect(screen.getByText('+143')).toBeInTheDocument();
+    expect(
+      screen.getByText(/auto-bumps if live steps pass your plan/i)
+    ).toBeInTheDocument();
 
-    // Switching to Average Steps 30d chip updates the toast.
-    await user.click(screen.getByRole('button', { name: /30d/i }));
-    expect(getToastState()).toMatchObject({
-      tone: 'success',
-      title: 'Target set to 30d avg',
-      detail: '2,379 kcal · 8,600 steps',
+    const dontShowCheckbox = screen.getByRole('checkbox', {
+      name: "Don't show again",
     });
+    await user.click(dontShowCheckbox);
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onSelectCalorieTarget).not.toHaveBeenCalled();
+    expect(
+      useEnergyMapStore.getState().userData.confirmCalorieTargetSwitch
+    ).not.toBe(false);
 
-    // Switching to a Step Range fires the range toast.
+    // Offline copy mentions Est. and TDEE.
+    rerender(
+      <CalorieMapModal
+        isOpen
+        isClosing={false}
+        onClose={vi.fn()}
+        selectedGoal="cutting"
+        selectedDay="training"
+        activeStepRange="10k"
+        stepRanges={['8k', '10k', '12k']}
+        calorieTargetOptions={SAMPLE_OPTIONS}
+        selectedCalorieTargetKey="step_goal"
+        healthSyncConnected={false}
+        liveStepData={null}
+        onSelectCalorieTarget={onSelectCalorieTarget}
+        onTogglePinnedCalorieTarget={vi.fn()}
+        pinnedCalorieTargets={[]}
+        onManageStepRanges={vi.fn()}
+        onOpenBreakdown={vi.fn()}
+        isSelectedRange={() => false}
+      />
+    );
     await user.click(screen.getByRole('button', { name: 'Select 12k range' }));
+    expect(
+      screen.getByText(/estimates today's TDEE and Daily Ledger \(Est\.\)/i)
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    // Switch back online, check live copy, check Don't show again, and confirm.
+    rerender(
+      <CalorieMapModal
+        isOpen
+        isClosing={false}
+        onClose={vi.fn()}
+        selectedGoal="cutting"
+        selectedDay="training"
+        activeStepRange="10k"
+        stepRanges={['8k', '10k', '12k']}
+        calorieTargetOptions={SAMPLE_OPTIONS}
+        selectedCalorieTargetKey="step_goal"
+        healthSyncConnected
+        liveStepData={{ stepCount: 6420 }}
+        onSelectCalorieTarget={onSelectCalorieTarget}
+        onTogglePinnedCalorieTarget={vi.fn()}
+        pinnedCalorieTargets={[]}
+        onManageStepRanges={vi.fn()}
+        onOpenBreakdown={vi.fn()}
+        isSelectedRange={() => false}
+      />
+    );
+    await user.click(screen.getByRole('button', { name: 'Select Live Steps' }));
+    expect(screen.getByText(/matching your Daily Ledger/i)).toBeInTheDocument();
+    await user.click(
+      screen.getByRole('checkbox', { name: "Don't show again" })
+    );
+    await user.click(screen.getByRole('button', { name: 'Switch' }));
+
+    expect(
+      useEnergyMapStore.getState().userData.confirmCalorieTargetSwitch
+    ).toBe(false);
+    expect(onSelectCalorieTarget).toHaveBeenCalledWith(
+      expect.objectContaining({ key: 'live_steps' })
+    );
+    expect(getToastState()).toMatchObject({
+      tone: 'success',
+      title: 'Target set to Live Steps',
+    });
+
+    // Subsequent switches skip confirmation and fire toast immediately.
+    onSelectCalorieTarget.mockClear();
+    await user.click(screen.getByRole('button', { name: 'Select 12k range' }));
+    expect(
+      screen.queryByText(/Switch to 12k steps\?/i)
+    ).not.toBeInTheDocument();
+    expect(onSelectCalorieTarget).toHaveBeenCalledWith(
+      expect.objectContaining({ key: 'step_range:12k' })
+    );
     expect(getToastState()).toMatchObject({
       tone: 'success',
       title: 'Target set to 12k steps',

@@ -8,6 +8,7 @@ import { TrainingInfoModal } from './TrainingInfoModal.tsx';
 import { CardioInfoModal } from './CardioInfoModal.tsx';
 import { GoalInfoModal } from './GoalInfoModal.tsx';
 import { MacroInfoModal } from './MacroInfoModal.tsx';
+import { CalorieMapInfoModal } from './CalorieMapInfoModal.tsx';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 
 const INITIAL_STORE = useEnergyMapStore.getState();
@@ -218,5 +219,37 @@ describe('Energy breakdown info modals', () => {
     expect(screen.getByText('0.73–1.27 g/lb')).toBeInTheDocument();
     expect(screen.getByText('0.27–0.73 g/lb')).toBeInTheDocument();
     expect(screen.getByText('≥ 50g')).toBeInTheDocument();
+  });
+
+  it('CalorieMapInfoModal explains target options, switching effects, and closes', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+
+    const { rerender } = render(
+      <CalorieMapInfoModal isOpen={false} isClosing={false} onClose={onClose} />
+    );
+    expect(screen.queryByText('Target options')).toBeNull();
+
+    rerender(
+      <CalorieMapInfoModal isOpen isClosing={false} onClose={onClose} />
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Calorie Map' })
+    ).toBeInTheDocument();
+    expect(screen.getByText('Target options')).toBeInTheDocument();
+    expect(screen.getByText(/Live Steps:/)).toBeInTheDocument();
+    expect(screen.getByText(/auto-bumps/i)).toBeInTheDocument();
+    expect(screen.getByText(/Offline fallback \(Est\.\):/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Hold any Step Range card to pin it/i)
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Got it' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Close calorie map info' })
+    );
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 });

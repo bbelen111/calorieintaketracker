@@ -26,7 +26,7 @@ export const HOME_SECTION_DEFINITIONS = Object.freeze({
   },
   [HOME_SECTION_KEYS.CALORIE_MAP]: {
     label: 'Calorie Map',
-    description: 'Compare step ranges & goal targets',
+    description: 'Choose & compare daily targets',
   },
 });
 

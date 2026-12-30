@@ -1094,9 +1094,7 @@ export const HomeScreen = memo(function HomeScreen({
                     Calorie Map
                   </h2>
                   <p className="text-muted text-[0.8125rem] mt-0.5 truncate">
-                    {activeTargetCue?.shortText
-                      ? `${activeTargetCue.shortText} · Compare step ranges & targets`
-                      : 'Compare step ranges & goal targets'}
+                    Choose & compare daily targets
                   </p>
                 </div>
               </div>

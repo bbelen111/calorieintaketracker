@@ -1515,7 +1515,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     await findTabBar();
 
     await user.click(
-      screen.getByRole('button', { name: /Compare step ranges/i })
+      screen.getByRole('button', { name: /Choose & compare daily targets/i })
     );
     expect(
       await screen.findByRole('button', { name: 'Edit Ranges' })
@@ -1554,7 +1554,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     );
     expect(get().userData.selectedGoal).toBe('bulking');
 
-    // Open unified Calorie Map on top of Settings, pick Daily Step Target (saves immediately), and close back to Settings.
+    // Open unified Calorie Map on top of Settings, pick Daily Step Target (locks in active fallback), and close back to Settings.
     await user.click(screen.getByRole('button', { name: 'Open Calorie Map' }));
     const editRangesBtn = await screen.findByRole('button', {
       name: 'Edit Ranges',
@@ -1692,7 +1692,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     await findTabBar();
 
     await user.click(
-      screen.getByRole('button', { name: /Compare step ranges/i })
+      screen.getByRole('button', { name: /Choose & compare daily targets/i })
     );
     const editRangesBtn = await screen.findByRole('button', {
       name: 'Edit Ranges',

@@ -1722,6 +1722,7 @@ export const getDefaultEnergyMapData = (): UserData => ({
   homeSectionOrder: [...DEFAULT_HOME_SECTION_ORDER], // Home screen lower card order
   screenLoopEnabled: true, // Swiping past the first / last screen wraps around
   homePhasePromptEnabled: true, // "Start a phase" footer on the Home goal card
+  confirmCalorieTargetSwitch: true, // Confirm dialog before switching target in Calorie Map
   dismissedGoalNudge: null, // hidden goal-state nudge kind ('staleWeighIn' | 'longCut' | 'gainingFast')
   selectedGoal: 'maintenance',
   goalChangedAt: Date.now(),
@@ -2090,6 +2091,8 @@ function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
     ),
     screenLoopEnabled: normalizedInput.screenLoopEnabled !== false,
     homePhasePromptEnabled: normalizedInput.homePhasePromptEnabled !== false,
+    confirmCalorieTargetSwitch:
+      normalizedInput.confirmCalorieTargetSwitch !== false,
     dismissedGoalNudge: normalizeDismissedGoalNudge(
       normalizedInput.dismissedGoalNudge
     ),
