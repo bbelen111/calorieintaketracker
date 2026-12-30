@@ -84,7 +84,7 @@ test('upgrading from version 1 keeps history and adds the table', async () => {
     documents.map(({ id }) => id),
     ['weightEntries:2026-03-01']
   );
-  assert.equal(getDatabase()!.verno, 2);
+  assert.equal(getDatabase()!.verno, 3);
   assert.deepEqual(await loadAllSessionDetails(), []);
 });
 
