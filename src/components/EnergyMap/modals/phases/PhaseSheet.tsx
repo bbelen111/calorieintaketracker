@@ -1,8 +1,15 @@
 /** The parts every phase sheet is built from. */
+import { AnimatePresence } from 'framer-motion';
 import { Check, ChevronRight } from 'lucide-react';
 import { useAnimatedModal } from '../../../../hooks/useAnimatedModal.ts';
+import { useContentRefresh } from '../../../../hooks/useContentRefresh.ts';
+import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
 import { useUnits } from '../../../../hooks/useUnits.ts';
+import { AnimatedNumber } from '../../common/AnimatedNumber.tsx';
 import { ModalShell } from '../../common/ModalShell.tsx';
+import { RefreshText } from '../../common/RefreshText.tsx';
+import { SmoothHeight } from '../../common/SmoothHeight.tsx';
+import { RevealItem } from '../fullscreen/SettingsReveal.tsx';
 import { WeightPickerModal } from '../forms/WeightEntryModal.tsx';
 import { DatePickerModal } from '../pickers/DatePickerModal.tsx';
 import { NumericValuePickerModal } from '../pickers/NumericValuePickerModal.tsx';
@@ -33,10 +40,13 @@ const StepBar = ({ current, total }: { current: number; total: number }) => (
       <span
         key={index}
         data-filled={index < current}
-        className={`h-1 flex-1 rounded-full transition-colors duration-300 ${
-          index < current ? 'bg-accent-blue' : 'bg-surface-highlight'
-        }`}
-      />
+        className="h-1 flex-1 overflow-hidden rounded-full bg-surface-highlight"
+      >
+        <span
+          className="tracker-glide block h-full origin-left rounded-full bg-accent-blue"
+          style={{ transform: `scaleX(${index < current ? 1 : 0})` }}
+        />
+      </span>
     ))}
   </div>
 );
@@ -57,7 +67,11 @@ export const PhaseSheet = ({
     contentClassName="w-full md:max-w-lg p-6"
   >
     <h3 className="text-xl font-bold text-foreground">{title}</h3>
-    {subtitle && <p className="mt-0.5 text-sm text-muted">{subtitle}</p>}
+    {subtitle && (
+      <p className="mt-0.5 text-sm text-muted">
+        <RefreshText text={subtitle} />
+      </p>
+    )}
     {steps && <StepBar {...steps} />}
     <div className="mt-5 space-y-4">{children}</div>
   </ModalShell>
@@ -85,7 +99,7 @@ export const SheetActions = ({
         onClick={secondary.onClick}
         className="flex-1 rounded-xl bg-surface-highlight px-4 py-3 font-medium text-foreground press-feedback focus-ring"
       >
-        {secondary.label}
+        <RefreshText text={secondary.label} />
       </button>
     )}
     <button
@@ -98,7 +112,7 @@ export const SheetActions = ({
           : 'bg-primary text-primary-foreground'
       }`}
     >
-      {primary.label}
+      <RefreshText text={primary.label} />
     </button>
   </div>
 );
@@ -126,7 +140,7 @@ export const OptionCard = ({
     role="radio"
     aria-checked={selected}
     onClick={onSelect}
-    className={`flex w-full items-center gap-3 rounded-xl border-2 px-4 py-3 text-left transition-colors pressable-card focus-ring ${
+    className={`flex w-full items-center gap-3 rounded-xl border-2 px-4 py-3 text-left transition pressable-card focus-ring ${
       selected
         ? 'border-accent-blue bg-accent-blue/10'
         : 'border-border bg-surface-highlight/50'
@@ -141,7 +155,10 @@ export const OptionCard = ({
     <span className="min-w-0 flex-1">
       <span className="block font-semibold text-foreground">{title}</span>
       {description && (
-        <span className="mt-0.5 block text-xs text-muted">{description}</span>
+        <RefreshText
+          text={description}
+          className="mt-0.5 block text-xs text-muted"
+        />
       )}
     </span>
     {aside && (
@@ -157,7 +174,8 @@ export const OptionCard = ({
     <Check
       size={18}
       aria-hidden="true"
-      className={`shrink-0 text-accent-blue ${selected ? '' : 'invisible'}`}
+      data-on={selected}
+      className="option-check shrink-0 text-accent-blue"
     />
   </button>
 );
@@ -174,7 +192,7 @@ export const FieldGroup = ({ children }: { children: ReactNode }) => (
 
 interface FieldRowProps {
   label: string;
-  value: ReactNode;
+  value: string;
   /** Muted text before the value, such as what it was. */
   before?: string | null;
   onClick?: () => void;
@@ -186,11 +204,15 @@ export const FieldRow = ({
   before = null,
   onClick,
 }: FieldRowProps) => {
+  const valueRef = useContentRefresh<HTMLSpanElement>(`${before} ${value}`);
   const content = (
     <>
       <span className="shrink-0 text-sm text-muted">{label}</span>
       <span className="flex min-w-0 items-center gap-1.5">
-        <span className="truncate text-sm font-semibold tabular-nums text-foreground">
+        <span
+          ref={valueRef}
+          className="truncate text-sm font-semibold tabular-nums text-foreground"
+        >
           {before && (
             <span className="font-normal text-muted">{before} to </span>
           )}
@@ -210,7 +232,7 @@ export const FieldRow = ({
     <button
       type="button"
       onClick={onClick}
-      className={`${ROW} active:bg-surface-highlight focus-ring`}
+      className={`${ROW} transition-colors active:bg-surface-highlight focus-ring`}
     >
       {content}
     </button>
@@ -378,9 +400,14 @@ export const NameRow = ({
 
 export interface PlanFigure {
   label: string;
-  value: string;
+  /** A number ticks to its next value; a text fades. */
+  value: string | number;
+  format?: (value: number) => string;
   detail?: string | null;
 }
+
+const textOf = ({ value, format }: PlanFigure): string =>
+  typeof value === 'number' ? (format?.(value) ?? String(value)) : value;
 
 /** The two results a plan has: when it ends and what to eat. */
 export const PlanFigures = ({
@@ -388,21 +415,79 @@ export const PlanFigures = ({
 }: {
   figures: readonly [PlanFigure, PlanFigure];
 }) => (
-  <div aria-live="polite" className="grid grid-cols-2">
-    {figures.map(({ label, value, detail }, index) => (
-      <div
-        key={label}
-        className={`min-w-0 ${index > 0 ? 'border-l border-border/50 pl-4' : 'pr-4'}`}
-      >
-        <p className="text-xs text-muted">{label}</p>
-        <p className="mt-1 truncate text-xl font-extrabold leading-none tabular-nums text-foreground">
-          {value}
-        </p>
-        {detail && <p className="mt-1.5 text-xs text-muted">{detail}</p>}
-      </div>
-    ))}
-  </div>
+  <SmoothHeight>
+    {/* Read out once, not on every frame of a ticking number. */}
+    <p aria-live="polite" className="sr-only">
+      {figures
+        .map((figure) =>
+          [figure.label, textOf(figure), figure.detail]
+            .filter(Boolean)
+            .join(' ')
+        )
+        .join(', ')}
+    </p>
+    <div aria-hidden="true" className="grid grid-cols-2">
+      {figures.map(({ label, value, format, detail }, index) => (
+        <div
+          key={index}
+          className={`min-w-0 ${index > 0 ? 'border-l border-border/50 pl-4' : 'pr-4'}`}
+        >
+          <p className="text-xs text-muted">
+            <RefreshText text={label} />
+          </p>
+          <p className="mt-1 truncate text-xl font-extrabold leading-none tabular-nums text-foreground">
+            {typeof value === 'number' ? (
+              <AnimatedNumber value={value} format={format ?? String} />
+            ) : (
+              <RefreshText text={value} className="block truncate" />
+            )}
+          </p>
+          {detail && (
+            <p className="mt-1.5 text-xs text-muted">
+              <RefreshText text={detail} />
+            </p>
+          )}
+        </div>
+      ))}
+    </div>
+  </SmoothHeight>
 );
+
+export interface PlanNotice {
+  key: string;
+  text: string;
+  isError?: boolean;
+}
+
+/**
+ * The notices above a plan's results, opening and closing as the plan changes.
+ * Keep it mounted right before `children`: closed, it takes no room.
+ */
+export const PlanNotices = ({
+  notices,
+  children,
+}: {
+  notices: readonly PlanNotice[];
+  children: ReactNode;
+}) => {
+  const reduceMotion = useReducedMotionPreference();
+  const Item = reduceMotion ? 'div' : RevealItem;
+  const items = notices.map(({ key, text, isError }) => (
+    <Item key={key} className="pb-4">
+      <Notice isError={isError}>{text}</Notice>
+    </Item>
+  ));
+  return (
+    <div>
+      {reduceMotion ? (
+        items
+      ) : (
+        <AnimatePresence initial={false}>{items}</AnimatePresence>
+      )}
+      {children}
+    </div>
+  );
+};
 
 export const Notice = ({
   children,

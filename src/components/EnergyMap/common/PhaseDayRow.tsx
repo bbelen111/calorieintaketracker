@@ -53,7 +53,7 @@ export const PhaseDayRow = ({ days, canOpen, onOpenDay }: PhaseDayRowProps) => (
           </span>
           <span
             aria-hidden="true"
-            className={`flex h-9 w-full items-center justify-center rounded-lg text-[13px] font-semibold tabular-nums ${cell}`}
+            className={`flex h-9 w-full items-center justify-center rounded-lg text-[13px] font-semibold tabular-nums transition-colors ${cell}`}
           >
             {Number(date.slice(8))}
           </span>

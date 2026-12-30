@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { PHASE_PACES } from '../../../../constants/phases/phasePaces.ts';
+import { useContentRefresh } from '../../../../hooks/useContentRefresh.ts';
 import { usePhaseData } from '../../../../hooks/usePhaseData.ts';
 import { useUnits } from '../../../../hooks/useUnits.ts';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
@@ -35,15 +36,15 @@ import {
   FieldGroup,
   FieldRow,
   NameRow,
-  Notice,
   NumberRow,
   OptionCard,
   PhaseSheet,
   PlanFigures,
+  PlanNotices,
   SheetActions,
   WeightRow,
 } from './PhaseSheet.tsx';
-import type { PhaseSheetState } from './PhaseSheet.tsx';
+import type { PhaseSheetState, PlanFigure } from './PhaseSheet.tsx';
 import type {
   PhaseDirection,
   PhaseFinishBy,
@@ -79,7 +80,7 @@ export const PhaseCreateModal = ({
   const profileWeight = useEnergyMapStore((state) => state.userData.weight);
   const startPhase = useEnergyMapStore((state) => state.startPhase);
 
-  const [step, setStep] = useState(1);
+  const [{ step, motion }, setView] = useState({ step: 1, motion: '' });
   const [direction, setDirection] = useState<PhaseDirection>('cut');
   const [chosenPercent, setChosenPercent] = useState<number | null>(null);
   const [finishBy, setFinishBy] = useState<PhaseFinishBy>('weight');
@@ -88,6 +89,12 @@ export const PhaseCreateModal = ({
   const [lengthDays, setLengthDays] = useState<number>(28);
   const [chosenStart, setChosenStart] = useState<DateKey>(today);
   const [name, setName] = useState('');
+  const finishRowRef = useContentRefresh(finishBy);
+  const goTo = (next: number) =>
+    setView({
+      step: next,
+      motion: next > step ? 'phase-step-forward' : 'phase-step-back',
+    });
 
   // One phase at a time: with one open, the new one queues behind the last.
   const before = useMemo(() => {
@@ -179,29 +186,72 @@ export const PhaseCreateModal = ({
     onCreated(id);
   };
 
-  const averageTarget = {
+  const averageTarget: PlanFigure = {
     label: 'Avg target',
-    value: units.energy.value(shown.averageTarget),
+    value: shown.averageTarget,
+    format: (kcal) => units.energy.value(Math.round(kcal)),
     detail: `${units.energy.unit}/day`,
   };
-  const messages = (
-    <>
-      {shown.problem && (
-        <Notice isError>{describePlanProblem(shown.problem, direction)}</Notice>
-      )}
-      {!shown.problem &&
-        shown.warnings.map((warning) => (
-          <Notice key={warning}>
-            {describePlanWarning(
+  const formatWeight = (kg: number) =>
+    units.bodyWeight.format(kg, { fixed: 1 });
+  const finish: PlanFigure =
+    step === 2 && !isMaintain
+      ? { label: 'Finish', value: '—', detail: 'Set in step 3' }
+      : endsBy === 'date' && planTarget !== null
+        ? {
+            label: 'Expected weight',
+            value: planTarget,
+            format: formatWeight,
+            detail: `${formatPhaseLength(planDays)} at ${formatPace(plan.kgPerWeek, units)}`,
+          }
+        : {
+            label: before && step === 3 ? 'Finish, estimated' : 'Finish',
+            value: formatPhaseDate(plan.endDate, today),
+            detail: formatPhaseLength(planDays),
+          };
+  const figures: [PlanFigure, PlanFigure] =
+    step === 1
+      ? [
+          {
+            label: before ? 'Expected start weight' : 'Current weight',
+            value: weight,
+            format: formatWeight,
+          },
+          {
+            label: 'Avg TDEE',
+            value: tdee,
+            format: averageTarget.format,
+            detail: averageTarget.detail,
+          },
+        ]
+      : [finish, averageTarget];
+  const notices =
+    step === 1
+      ? before
+        ? [
+            {
+              key: 'queue',
+              text: `${before.name} is still open. The new phase starts when it has been reviewed.`,
+            },
+          ]
+        : []
+      : shown.problem
+        ? [
+            {
+              key: 'problem',
+              text: describePlanProblem(shown.problem, direction),
+              isError: true,
+            },
+          ]
+        : shown.warnings.map((warning) => ({
+            key: warning,
+            text: describePlanWarning(
               warning,
               direction,
               { averageTarget: shown.averageTarget, bmr },
               units
-            )}
-          </Notice>
-        ))}
-    </>
-  );
+            ),
+          }));
 
   const renderPace = () => {
     if (isMaintain) {
@@ -306,62 +356,29 @@ export const PhaseCreateModal = ({
       subtitle={subtitle}
       steps={{ current: step, total: STEPS }}
     >
-      <SmoothHeight swapKey={String(step)}>
-        <div className="space-y-4">
+      {/* The results and buttons stay put and change in place. */}
+      <SmoothHeight>
+        <div key={step} className={`space-y-4 ${motion}`}>
           {step === 1 && (
-            <>
-              <div
-                role="radiogroup"
-                aria-label="Direction"
-                className="space-y-2.5"
-              >
-                {keysOf(PHASE_DIRECTION_META).map((key) => (
-                  <OptionCard
-                    key={key}
-                    title={PHASE_DIRECTION_META[key].label}
-                    description={PHASE_DIRECTION_META[key].description}
-                    dotClass={PHASE_DIRECTION_META[key].dot}
-                    selected={direction === key}
-                    onSelect={() => chooseDirection(key)}
-                  />
-                ))}
-              </div>
-              {before && (
-                <Notice>
-                  {before.name} is still open. The new phase starts when it has
-                  been reviewed.
-                </Notice>
-              )}
-              <PlanFigures
-                figures={[
-                  {
-                    label: before ? 'Expected start weight' : 'Current weight',
-                    value: units.bodyWeight.format(weight, { fixed: 1 }),
-                  },
-                  { label: 'Avg TDEE', value: units.energy.format(tdee) },
-                ]}
-              />
-            </>
+            <div
+              role="radiogroup"
+              aria-label="Direction"
+              className="space-y-2.5"
+            >
+              {keysOf(PHASE_DIRECTION_META).map((key) => (
+                <OptionCard
+                  key={key}
+                  title={PHASE_DIRECTION_META[key].label}
+                  description={PHASE_DIRECTION_META[key].description}
+                  dotClass={PHASE_DIRECTION_META[key].dot}
+                  selected={direction === key}
+                  onSelect={() => chooseDirection(key)}
+                />
+              ))}
+            </div>
           )}
 
-          {step === 2 && (
-            <>
-              {renderPace()}
-              {messages}
-              <PlanFigures
-                figures={[
-                  averageTarget,
-                  isMaintain
-                    ? {
-                        label: 'Finish',
-                        value: formatPhaseDate(plan.endDate, today),
-                        detail: formatPhaseLength(planDays),
-                      }
-                    : { label: 'Finish', value: '—', detail: 'Set in step 3' },
-                ]}
-              />
-            </>
-          )}
+          {step === 2 && renderPace()}
 
           {step === 3 && (
             <>
@@ -374,21 +391,24 @@ export const PhaseCreateModal = ({
                 />
               )}
               <FieldGroup>
-                {!isMaintain && finishBy === 'weight' && (
-                  <WeightRow
-                    label="Target weight"
-                    value={target}
-                    onChange={setChosenTarget}
-                  />
-                )}
-                {!isMaintain && finishBy === 'date' && (
-                  <DateRow
-                    label="End date"
-                    value={endDate}
-                    text={formatPhaseDate(endDate, today)}
-                    min={addDays(from, 1)}
-                    onChange={setChosenEnd}
-                  />
+                {!isMaintain && (
+                  <div ref={finishRowRef}>
+                    {finishBy === 'weight' ? (
+                      <WeightRow
+                        label="Target weight"
+                        value={target}
+                        onChange={setChosenTarget}
+                      />
+                    ) : (
+                      <DateRow
+                        label="End date"
+                        value={endDate}
+                        text={formatPhaseDate(endDate, today)}
+                        min={addDays(from, 1)}
+                        onChange={setChosenEnd}
+                      />
+                    )}
+                  </div>
                 )}
                 {before ? (
                   <FieldRow label="Starts" value={`After ${before.name}`} />
@@ -410,41 +430,25 @@ export const PhaseCreateModal = ({
                   onChange={setName}
                 />
               </FieldGroup>
-              {messages}
-              <PlanFigures
-                figures={[
-                  endsBy === 'date' && planTarget !== null
-                    ? {
-                        label: 'Expected weight',
-                        value: units.bodyWeight.format(planTarget, {
-                          fixed: 1,
-                        }),
-                        detail: `${formatPhaseLength(planDays)} at ${formatPace(plan.kgPerWeek, units)}`,
-                      }
-                    : {
-                        label: before ? 'Finish, estimated' : 'Finish',
-                        value: formatPhaseDate(plan.endDate, today),
-                        detail: formatPhaseLength(planDays),
-                      },
-                  averageTarget,
-                ]}
-              />
             </>
           )}
         </div>
       </SmoothHeight>
+      <PlanNotices notices={notices}>
+        <PlanFigures figures={figures} />
+      </PlanNotices>
 
       <SheetActions
         secondary={
           step === 1
             ? { label: 'Cancel', onClick: onClose }
-            : { label: 'Back', onClick: () => setStep(step - 1) }
+            : { label: 'Back', onClick: () => goTo(step - 1) }
         }
         primary={
           step < 3
             ? {
                 label: 'Next',
-                onClick: () => setStep(step + 1),
+                onClick: () => goTo(step + 1),
                 disabled: step === 2 && shown.problem !== null,
               }
             : {

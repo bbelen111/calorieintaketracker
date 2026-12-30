@@ -16,6 +16,7 @@ import {
   buildPhaseProgress,
   buildPhaseWeeks,
 } from '../../../../utils/phases/phaseProgress.ts';
+import { CollapsibleSection } from '../../common/CollapsibleSection.tsx';
 import { describeWeekTotals, PhaseDayRow } from '../../common/PhaseDayRow.tsx';
 import { PhaseSheet } from './PhaseSheet.tsx';
 import type { PhaseSheetState } from './PhaseSheet.tsx';
@@ -46,6 +47,14 @@ export const PhaseWeeksModal = ({
   const [openWeek, setOpenWeek] = useState<number | null>(
     weeks[weeks.length - 1]?.number ?? null
   );
+  // A week's days mount on its first opening and stay, so it can close too.
+  const [seenWeeks, setSeenWeeks] = useState<ReadonlySet<number>>(
+    () => new Set(openWeek === null ? [] : [openWeek])
+  );
+  const toggleWeek = (number: number) => {
+    setOpenWeek(openWeek === number ? null : number);
+    setSeenWeeks((seen) => new Set(seen).add(number));
+  };
 
   const end = expectedEnd(progress);
   const lastWeek = Math.floor(daysBetween(progress.startDate, end) / 7) + 1;
@@ -71,7 +80,7 @@ export const PhaseWeeksModal = ({
               <button
                 type="button"
                 aria-expanded={isExpanded}
-                onClick={() => setOpenWeek(isExpanded ? null : week.number)}
+                onClick={() => toggleWeek(week.number)}
                 className="flex w-full items-center gap-3 rounded-xl py-2.5 text-left press-feedback focus-ring"
               >
                 <span className="min-w-0 flex-1">
@@ -99,22 +108,24 @@ export const PhaseWeeksModal = ({
                 <ChevronDown
                   size={16}
                   aria-hidden="true"
-                  className={`shrink-0 text-muted transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+                  className={`shrink-0 text-muted transition-transform duration-220 ease-[cubic-bezier(0.32,0.72,0,1)] ${isExpanded ? 'rotate-180' : ''}`}
                 />
               </button>
-              {isExpanded && (
-                <div className="pb-3 pt-1">
-                  <PhaseDayRow
-                    days={week.days}
-                    canOpen={(date) =>
-                      date <= today &&
-                      date <= (phase.closing?.lastDay ?? today) &&
-                      data.dailySnapshots[date] !== undefined
-                    }
-                    onOpenDay={onOpenDay}
-                  />
-                </div>
-              )}
+              <CollapsibleSection expanded={isExpanded}>
+                {seenWeeks.has(week.number) && (
+                  <div className="pb-3 pt-1">
+                    <PhaseDayRow
+                      days={week.days}
+                      canOpen={(date) =>
+                        date <= today &&
+                        date <= (phase.closing?.lastDay ?? today) &&
+                        data.dailySnapshots[date] !== undefined
+                      }
+                      onOpenDay={onOpenDay}
+                    />
+                  </div>
+                )}
+              </CollapsibleSection>
             </div>
           );
         })}

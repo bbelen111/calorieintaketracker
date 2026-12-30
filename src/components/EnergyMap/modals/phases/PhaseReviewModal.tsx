@@ -22,7 +22,7 @@ import {
   suggestPacePercent,
 } from '../../../../utils/phases/phaseReview.ts';
 import { PhaseReviewTable } from '../../common/PhaseReviewTable.tsx';
-import { SmoothHeight } from '../../common/SmoothHeight.tsx';
+import { SettingsReveal } from '../fullscreen/SettingsReveal.tsx';
 import { OptionCard, PhaseSheet, SheetActions } from './PhaseSheet.tsx';
 import type { PhaseSheetState } from './PhaseSheet.tsx';
 import type { PhasePlan } from '../../../../types/phasePlan.ts';
@@ -212,32 +212,30 @@ export const PhaseReviewModal = ({
           selected={next === 'none'}
           onSelect={() => setNext('none')}
         />
-        <SmoothHeight swapKey={next === 'none' ? 'goal' : 'rest'}>
-          {next === 'none' && (
-            <div
-              role="radiogroup"
-              aria-label="Goal"
-              className="flex flex-wrap gap-2 pt-1"
-            >
-              {keysOf(goals).map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  role="radio"
-                  aria-checked={goal === key}
-                  onClick={() => setGoal(key)}
-                  className={`rounded-full border px-3 py-1.5 text-xs font-semibold press-feedback focus-ring ${
-                    goal === key
-                      ? 'border-accent-blue bg-accent-blue/15 text-accent-blue'
-                      : 'border-border text-muted'
-                  }`}
-                >
-                  {getGoalMeta(key)?.label ?? key}
-                </button>
-              ))}
-            </div>
-          )}
-        </SmoothHeight>
+        <SettingsReveal open={next === 'none'}>
+          <div
+            role="radiogroup"
+            aria-label="Goal"
+            className="flex flex-wrap gap-2 p-1"
+          >
+            {keysOf(goals).map((key) => (
+              <button
+                key={key}
+                type="button"
+                role="radio"
+                aria-checked={goal === key}
+                onClick={() => setGoal(key)}
+                className={`rounded-full border px-3 py-1.5 text-xs font-semibold press-feedback focus-ring ${
+                  goal === key
+                    ? 'border-accent-blue bg-accent-blue/15 text-accent-blue'
+                    : 'border-border text-muted'
+                }`}
+              >
+                {getGoalMeta(key)?.label ?? key}
+              </button>
+            ))}
+          </div>
+        </SettingsReveal>
       </div>
 
       <SheetActions

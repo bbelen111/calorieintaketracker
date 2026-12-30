@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
+import { useGraphRefresh } from '../../../hooks/useContentRefresh.ts';
 import { useUnits } from '../../../hooks/useUnits.ts';
 import {
   buildPhaseChart,
@@ -45,20 +46,28 @@ const LEGEND_BORDER: Record<PhaseTone, string> = {
   neutral: 'border-muted',
 };
 
-/** Weight so far, the plan, and where the current pace leads. */
-export const PhaseForecastChart = ({
+/**
+ * Weight so far, the plan, and where the current pace leads. The full chart draws
+ * its lines once when it opens; after that a new plan or weight refreshes it.
+ */
+export const PhaseForecastChart = memo(function PhaseForecastChart({
   phase,
   data,
   progress,
   today,
   size = 'full',
-}: PhaseForecastChartProps) => {
+}: PhaseForecastChartProps) {
   const units = useUnits();
   const isFull = size === 'full';
   const chart = useMemo(
     () => buildPhaseChart(phase, data, progress, today, FRAMES[size]),
     [phase, data, progress, today, size]
   );
+  const [plan, trend, forecast] = useMemo(
+    () => [chart.plan, chart.trend, chart.forecast].map(toPolyline),
+    [chart]
+  );
+  const chartRef = useGraphRefresh(`${plan}|${trend}|${forecast}`);
   const { tone } = describeVerdict(phase, progress, today);
   const { width, height, now, nowLabel, range } = chart;
   const weight = units.bodyWeight.format(progress.weight, { fixed: 1 });
@@ -68,110 +77,130 @@ export const PhaseForecastChart = ({
   const showToday =
     todayShare !== null && todayShare > 0.22 && todayShare < 0.78;
 
+  const viewBox = `0 0 ${width} ${height}`;
+
   return (
-    <div data-testid="phase-chart">
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        className="block h-auto w-full"
-        role="img"
-        aria-label={`Weight from ${day(chart.start.date)} to ${day(chart.end.date)}, now ${weight}`}
-      >
-        {range && (
-          <rect
-            x={0}
-            y={range.y}
-            width={width}
-            height={range.height}
-            rx={4}
-            className="fill-accent-green/10"
-          />
-        )}
-        {chart.breaks.map((pause) => (
-          <rect
-            key={pause.x}
-            x={pause.x}
-            y={0}
-            width={pause.width}
-            height={height}
-            className="fill-accent-blue/10"
-          />
-        ))}
-        <line
-          x1={0}
-          x2={width}
-          y1={height - 0.5}
-          y2={height - 0.5}
-          className="stroke-border"
-        />
-        {isFull && now && chart.today && (
-          <line
-            x1={now.x}
-            x2={now.x}
-            y1={0}
-            y2={height}
-            strokeDasharray="2 4"
-            className="stroke-border"
-          />
-        )}
-        <polyline
-          points={toPolyline(chart.plan)}
-          fill="none"
-          strokeWidth={1.5}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="stroke-muted/60"
-        />
-        {isFull &&
-          chart.weighIns.map((point) => (
-            <circle
-              key={point.x}
-              cx={point.x}
-              cy={point.y}
-              r={1.6}
-              className="fill-accent-blue/40"
+    <div ref={chartRef} data-testid="phase-chart">
+      <div className="relative">
+        <svg
+          viewBox={viewBox}
+          className="block h-auto w-full"
+          role="img"
+          aria-label={`Weight from ${day(chart.start.date)} to ${day(chart.end.date)}, now ${weight}`}
+        >
+          {range && (
+            <rect
+              x={0}
+              y={range.y}
+              width={width}
+              height={range.height}
+              rx={4}
+              className="fill-accent-green/10"
+            />
+          )}
+          {chart.breaks.map((pause) => (
+            <rect
+              key={pause.x}
+              x={pause.x}
+              y={0}
+              width={pause.width}
+              height={height}
+              className="fill-accent-blue/10"
             />
           ))}
-        {chart.forecast.length > 0 && (
-          <polyline
-            points={toPolyline(chart.forecast)}
-            fill="none"
-            strokeWidth={2}
-            strokeDasharray="5 5"
-            strokeLinecap="round"
-            className={FORECAST_STROKE[tone]}
+          <line
+            x1={0}
+            x2={width}
+            y1={height - 0.5}
+            y2={height - 0.5}
+            className="stroke-border"
           />
-        )}
-        {chart.trend.length > 1 && (
+          {isFull && now && chart.today && (
+            <line
+              x1={now.x}
+              x2={now.x}
+              y1={0}
+              y2={height}
+              strokeDasharray="2 4"
+              className="stroke-border"
+            />
+          )}
           <polyline
-            points={toPolyline(chart.trend)}
+            points={plan}
             fill="none"
-            strokeWidth={2.5}
+            strokeWidth={1.5}
             strokeLinecap="round"
             strokeLinejoin="round"
-            className="stroke-accent-blue"
+            className="stroke-muted/60"
           />
-        )}
-        {now && (
-          <circle
-            cx={now.x}
-            cy={now.y}
-            r={4}
-            strokeWidth={2}
-            className="fill-accent-blue stroke-surface"
-          />
-        )}
-        {nowLabel && (
-          <text
-            x={nowLabel.x}
-            y={nowLabel.y}
-            textAnchor={nowLabel.anchor}
-            fontSize={12}
-            className="fill-foreground font-bold"
+          {isFull &&
+            chart.weighIns.map((point) => (
+              <circle
+                key={point.x}
+                cx={point.x}
+                cy={point.y}
+                r={1.6}
+                className="fill-accent-blue/40"
+              />
+            ))}
+        </svg>
+        <div
+          className={`pointer-events-none absolute inset-0 overflow-hidden ${isFull ? 'phase-chart-frame' : ''}`}
+        >
+          <svg
+            viewBox={viewBox}
+            aria-hidden="true"
+            className={`block h-full w-full ${isFull ? 'phase-chart-lines' : ''}`}
           >
-            {weight}
-          </text>
-        )}
-      </svg>
+            {chart.forecast.length > 0 && (
+              <polyline
+                points={forecast}
+                fill="none"
+                strokeWidth={2}
+                strokeDasharray="5 5"
+                strokeLinecap="round"
+                className={FORECAST_STROKE[tone]}
+              />
+            )}
+            {chart.trend.length > 1 && (
+              <polyline
+                points={trend}
+                fill="none"
+                strokeWidth={2.5}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="stroke-accent-blue"
+              />
+            )}
+          </svg>
+        </div>
+        <svg
+          viewBox={viewBox}
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 h-full w-full ${isFull ? 'phase-chart-now' : ''}`}
+        >
+          {now && (
+            <circle
+              cx={now.x}
+              cy={now.y}
+              r={4}
+              strokeWidth={2}
+              className="fill-accent-blue stroke-surface"
+            />
+          )}
+          {nowLabel && (
+            <text
+              x={nowLabel.x}
+              y={nowLabel.y}
+              textAnchor={nowLabel.anchor}
+              fontSize={12}
+              className="fill-foreground font-bold"
+            >
+              {weight}
+            </text>
+          )}
+        </svg>
+      </div>
       <div className="relative mt-1.5 flex justify-between text-[10px] text-muted">
         <span>{day(chart.start.date)}</span>
         {showToday && (
@@ -218,4 +247,4 @@ export const PhaseForecastChart = ({
       )}
     </div>
   );
-};
+});

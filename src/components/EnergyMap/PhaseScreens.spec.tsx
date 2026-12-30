@@ -17,6 +17,10 @@ import { useEnergyMapStore } from '../../store/useEnergyMapStore.ts';
 import { getDefaultEnergyMapData } from '../../utils/data/storage.ts';
 import { addDays } from '../../utils/phases/phasePlanning.ts';
 import {
+  resetMotionMode,
+  setMotionMode,
+} from '../../utils/visuals/motionPreference.ts';
+import {
   key,
   makeData,
   makePhase,
@@ -106,6 +110,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  resetMotionMode();
   act(() =>
     useEnergyMapStore.setState({
       phasePlans: [],
@@ -228,6 +233,36 @@ describe('planning a phase', () => {
     expect(screen.getByTestId('phase-verdict')).toHaveTextContent(
       'Too early to judge'
     );
+  });
+
+  it('moves the steps in the direction taken and keeps the results in place', async () => {
+    seed([]);
+    render(<Harness />);
+    click('Plan a phase');
+    const dialog = await findDialog('New phase');
+    const results = dialog.querySelector('[aria-live="polite"]');
+
+    expect(dialog.querySelector('[class*="phase-step-"]')).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+    expect(dialog.querySelector('.phase-step-forward')).not.toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Back' }));
+    expect(dialog.querySelector('.phase-step-back')).not.toBeNull();
+    expect(dialog.querySelector('[aria-live="polite"]')).toBe(results);
+  });
+
+  it('swaps a warning at once under reduced motion', async () => {
+    setMotionMode('reduced');
+    seed([]);
+    // The fast pace lands below it, the slow one does not.
+    act(() => useEnergyMapStore.setState({ bmr: 1950 }));
+    render(<Harness />);
+    click('Plan a phase');
+    const dialog = await findDialog('New phase');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+    fireEvent.click(within(dialog).getByRole('radio', { name: /^Fast/ }));
+    expect(within(dialog).getByText(/below your BMR/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('radio', { name: /^Slow/ }));
+    expect(within(dialog).queryByText(/below your BMR/)).toBeNull();
   });
 
   it('queues a new phase behind the running one', async () => {

@@ -30,10 +30,10 @@ import {
   DateRow,
   FieldGroup,
   NameRow,
-  Notice,
   NumberRow,
   PhaseSheet,
   PlanFigures,
+  PlanNotices,
   SheetActions,
   WeightRow,
 } from './PhaseSheet.tsx';
@@ -193,51 +193,62 @@ export const PhaseEditModal = ({
 
       {!isClosed && (
         <>
-          {problem && (
-            <Notice isError>{describePlanProblem(problem, direction)}</Notice>
-          )}
-          {planChanged &&
-            !problem &&
-            plan.warnings.map((warning) => (
-              <Notice key={warning}>
-                {describePlanWarning(
-                  warning,
-                  direction,
-                  { averageTarget: plan.averageTarget, bmr },
-                  units
-                )}
-              </Notice>
-            ))}
-          <PlanFigures
-            figures={[
-              finishBy === 'date' && plan.revision.targetWeight !== null
-                ? {
-                    label: 'Expected weight',
-                    value: units.bodyWeight.format(
-                      planChanged
-                        ? plan.revision.targetWeight
-                        : revision.targetWeight,
-                      { fixed: 1 }
-                    ),
-                    detail: `on ${formatPhaseDate(newEnd, today)}`,
-                  }
-                : {
-                    label: 'Finish',
-                    value: formatPhaseDate(newEnd, today),
-                    detail:
-                      newEnd === oldEnd
-                        ? formatPhaseLength(
-                            daysBetween(startDate ?? from, newEnd) + 1
-                          )
-                        : `was ${formatPhaseDate(oldEnd, today)}`,
-                  },
-              {
-                label: 'Avg target',
-                value: units.energy.value(averageTarget),
-                detail: `${units.energy.unit}/day`,
-              },
-            ]}
-          />
+          <PlanNotices
+            notices={
+              problem
+                ? [
+                    {
+                      key: 'problem',
+                      text: describePlanProblem(problem, direction),
+                      isError: true,
+                    },
+                  ]
+                : planChanged
+                  ? plan.warnings.map((warning) => ({
+                      key: warning,
+                      text: describePlanWarning(
+                        warning,
+                        direction,
+                        { averageTarget: plan.averageTarget, bmr },
+                        units
+                      ),
+                    }))
+                  : []
+            }
+          >
+            <PlanFigures
+              figures={[
+                finishBy === 'date' && plan.revision.targetWeight !== null
+                  ? {
+                      label: 'Expected weight',
+                      value:
+                        (planChanged
+                          ? plan.revision.targetWeight
+                          : revision.targetWeight) ??
+                        plan.revision.targetWeight,
+                      format: (kg: number) =>
+                        units.bodyWeight.format(kg, { fixed: 1 }),
+                      detail: `on ${formatPhaseDate(newEnd, today)}`,
+                    }
+                  : {
+                      label: 'Finish',
+                      value: formatPhaseDate(newEnd, today),
+                      detail:
+                        newEnd === oldEnd
+                          ? formatPhaseLength(
+                              daysBetween(startDate ?? from, newEnd) + 1
+                            )
+                          : `was ${formatPhaseDate(oldEnd, today)}`,
+                    },
+                {
+                  label: 'Avg target',
+                  value: averageTarget,
+                  format: (kcal) => units.energy.value(Math.round(kcal)),
+                  detail: `${units.energy.unit}/day`,
+                },
+              ]}
+            />
+          </PlanNotices>
           {hasStarted && (
             <p className="text-xs text-muted">
               Past days keep the targets they had.

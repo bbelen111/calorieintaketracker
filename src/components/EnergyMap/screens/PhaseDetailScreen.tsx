@@ -1,5 +1,7 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { AnimatePresence } from 'framer-motion';
 import { ChevronRight, Pencil } from 'lucide-react';
+import { useReducedMotionPreference } from '../../../hooks/useMotionMode.ts';
 import { usePhaseData } from '../../../hooks/usePhaseData.ts';
 import { useUnits } from '../../../hooks/useUnits.ts';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
@@ -31,11 +33,18 @@ import {
 } from '../../../utils/phases/phaseReview.ts';
 import { startingWeightOn } from '../../../utils/phases/phaseTrend.ts';
 import { averageLoggedProtein } from '../../../utils/phases/phaseProtein.ts';
+import { AnimatedNumber } from '../common/AnimatedNumber.tsx';
 import { CardStatMetric, CardStatSplit } from '../common/CardStatSplit.tsx';
 import { describeWeekTotals, PhaseDayRow } from '../common/PhaseDayRow.tsx';
 import { PhaseForecastChart } from '../common/PhaseForecastChart.tsx';
 import { PhaseReviewTable } from '../common/PhaseReviewTable.tsx';
+import { RefreshText } from '../common/RefreshText.tsx';
+import {
+  RevealItem,
+  SettingsReveal,
+} from '../modals/fullscreen/SettingsReveal.tsx';
 import type { PhaseSheetName } from '../../../hooks/usePhaseSheets.ts';
+import type { ReactNode } from 'react';
 import type { PhasePlan } from '../../../types/phasePlan.ts';
 import type { DateKey } from '../../../types/primitives.ts';
 
@@ -63,10 +72,37 @@ const FactRow = ({
   <div className="flex items-baseline justify-between gap-3 py-2.5 text-sm">
     <dt className="text-muted">{label}</dt>
     <dd className="text-right tabular-nums text-muted">
-      <span className="font-semibold text-foreground">{value}</span> {detail}
+      <RefreshText
+        text={value}
+        className="inline-block font-semibold text-foreground"
+      />{' '}
+      {detail}
     </dd>
   </div>
 );
+
+/**
+ * A block that fades in when it joins a screen already on show. The ones there
+ * from the start come in with the Logbook's drill-down.
+ */
+const LateBlock = ({
+  isLate,
+  as: Tag = 'section',
+  className,
+  children,
+}: {
+  isLate: boolean;
+  as?: 'section' | 'div';
+  className?: string;
+  children: ReactNode;
+}) => {
+  const [enters] = useState(isLate);
+  return (
+    <Tag className={`${className} ${enters ? 'tracker-graph-enter' : ''}`}>
+      {children}
+    </Tag>
+  );
+};
 
 /** One phase inside the Logbook: will it finish on time, and why. */
 export const PhaseDetailScreen = ({
@@ -117,6 +153,13 @@ export const PhaseDetailScreen = ({
     [phase, data, startDate, today, nutritionData]
   );
 
+  const reduceMotion = useReducedMotionPreference();
+  const [shown, setShown] = useState({ stage, hasChanged: false });
+  if (shown.stage !== stage) {
+    setShown({ stage, hasChanged: true });
+  }
+  const { hasChanged } = shown;
+
   const { bodyWeight, energy } = units;
   const verdict = describeVerdict(phase, progress, today);
   const headline = describeHeadline(phase, progress, today, units);
@@ -127,16 +170,20 @@ export const PhaseDetailScreen = ({
   const weekText = week ? describeWeekTotals(week) : '';
   const open = (sheet: PhaseSheetName) => () => onOpenSheet(sheet, phase.id);
 
-  const weightStat = (label: string, kg: number) => {
-    const parts = bodyWeight.parts(kg, { fixed: 1 });
-    return (
-      <CardStatMetric
-        label={label}
-        value={parts?.value ?? '—'}
-        unit={parts?.unit}
-      />
-    );
-  };
+  const weightStat = (label: string, kg: number) => (
+    <CardStatMetric
+      label={label}
+      value={
+        <AnimatedNumber
+          value={kg}
+          format={(value) =>
+            bodyWeight.parts(value, { fixed: 1 })?.value ?? '—'
+          }
+        />
+      }
+      unit={bodyWeight.parts(kg, { fixed: 1 })?.unit}
+    />
+  );
 
   const startNow = () =>
     changePhase(phase.id, (current, now) =>
@@ -154,6 +201,37 @@ export const PhaseDetailScreen = ({
       updatedAt: now,
     }));
 
+  const BreakItem = reduceMotion ? 'div' : RevealItem;
+  const plannedBreaks = comingBreaks.map((pause) => (
+    <BreakItem key={pause.startDate}>
+      <div className="flex items-center justify-between gap-3 py-2.5 text-sm">
+        <dt className="text-muted">
+          Break planned, {formatDateRange(pause.startDate, pause.endDate)}
+        </dt>
+        <dd>
+          <button
+            type="button"
+            onClick={() => removeBreak(pause.startDate)}
+            className="rounded-lg px-2 py-1 font-semibold text-accent-blue press-feedback focus-ring"
+          >
+            Remove
+          </button>
+        </dd>
+      </div>
+    </BreakItem>
+  ));
+  const task = isReview
+    ? ({ sheet: 'review', label: 'Review phase' } as const)
+    : checkIn
+      ? ({
+          sheet: 'checkIn',
+          label: `Check in on week ${checkIn.weekNumber}`,
+        } as const)
+      : null;
+  const nextCheckIn = progress.nextCheckIn
+    ? describeNextCheckIn(progress, today)
+    : '';
+
   return (
     <div className="space-y-5">
       <section className={CARD}>
@@ -162,7 +240,9 @@ export const PhaseDetailScreen = ({
             <h2 className="truncate text-lg font-bold text-foreground">
               {phase.name}
             </h2>
-            <p className="text-sm text-muted">{describePhaseDay(progress)}</p>
+            <p className="text-sm text-muted">
+              <RefreshText text={describePhaseDay(progress)} />
+            </p>
           </div>
           <button
             type="button"
@@ -175,19 +255,22 @@ export const PhaseDetailScreen = ({
         </div>
 
         <div className="mt-4 flex items-center justify-between gap-3">
-          <p className="text-sm text-muted">{headline.label}</p>
+          <p className="text-sm text-muted">
+            <RefreshText text={headline.label} />
+          </p>
           <span
             data-testid="phase-verdict"
-            className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${PHASE_TONE_CLASSES[verdict.tone].pill}`}
+            className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${PHASE_TONE_CLASSES[verdict.tone].pill}`}
           >
-            {verdict.label}
+            <RefreshText text={verdict.label} />
           </span>
         </div>
         <p className="mt-1 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-          <span className="text-4xl font-extrabold leading-none tabular-nums text-foreground">
-            {headline.value}
-          </span>
-          <span className="text-sm text-muted">{headline.detail}</span>
+          <RefreshText
+            text={headline.value}
+            className="text-4xl font-extrabold leading-none tabular-nums text-foreground"
+          />
+          <RefreshText text={headline.detail} className="text-sm text-muted" />
         </p>
 
         <div className="mt-5">
@@ -218,7 +301,7 @@ export const PhaseDetailScreen = ({
       </section>
 
       {review ? (
-        <section className={CARD}>
+        <LateBlock key="results" isLate={hasChanged} className={CARD}>
           <h3 className="mb-2 text-lg font-bold text-foreground">Results</h3>
           <PhaseReviewTable review={review} />
           {review.bodyFat && (
@@ -227,13 +310,14 @@ export const PhaseDetailScreen = ({
               {review.bodyFat.end.toFixed(1)}%.
             </p>
           )}
-        </section>
+        </LateBlock>
       ) : (
-        <section className={CARD}>
+        <LateBlock key="assessment" isLate={hasChanged} className={CARD}>
           <h3 className="text-lg font-bold text-foreground">Assessment</h3>
-          <p className="mt-1.5 text-sm leading-relaxed text-muted">
-            {describeAssessment(phase, data, progress, today, units)}
-          </p>
+          <RefreshText
+            text={describeAssessment(phase, data, progress, today, units)}
+            className="mt-1.5 block text-sm leading-relaxed text-muted"
+          />
           <dl className="mt-3 divide-y divide-border/50 border-t border-border/50">
             {isWaiting ? (
               <FactRow
@@ -267,55 +351,33 @@ export const PhaseDetailScreen = ({
                 </>
               )
             )}
-            {comingBreaks.map((pause) => (
-              <div
-                key={pause.startDate}
-                className="flex items-center justify-between gap-3 py-2.5 text-sm"
-              >
-                <dt className="text-muted">
-                  Break planned,{' '}
-                  {formatDateRange(pause.startDate, pause.endDate)}
-                </dt>
-                <dd>
-                  <button
-                    type="button"
-                    onClick={() => removeBreak(pause.startDate)}
-                    className="rounded-lg px-2 py-1 font-semibold text-accent-blue press-feedback focus-ring"
-                  >
-                    Remove
-                  </button>
-                </dd>
-              </div>
-            ))}
+            {reduceMotion ? (
+              plannedBreaks
+            ) : (
+              <AnimatePresence initial={false}>{plannedBreaks}</AnimatePresence>
+            )}
           </dl>
-          {isReview ? (
-            <button
-              type="button"
-              onClick={open('review')}
-              className={`mt-4 ${PRIMARY_BUTTON}`}
-            >
-              Review phase
-            </button>
-          ) : checkIn ? (
-            <button
-              type="button"
-              onClick={open('checkIn')}
-              className={`mt-4 ${PRIMARY_BUTTON}`}
-            >
-              Check in on week {checkIn.weekNumber}
-            </button>
-          ) : (
-            progress.nextCheckIn && (
-              <p className="border-t border-border/50 pt-3 text-xs text-muted">
-                {describeNextCheckIn(progress, today)}
-              </p>
-            )
-          )}
-        </section>
+          <SettingsReveal open={task !== null} className="pt-4">
+            {task && (
+              <button
+                type="button"
+                onClick={open(task.sheet)}
+                className={PRIMARY_BUTTON}
+              >
+                <RefreshText text={task.label} />
+              </button>
+            )}
+          </SettingsReveal>
+          <SettingsReveal open={task === null && nextCheckIn !== ''}>
+            <p className="border-t border-border/50 pt-3 text-xs text-muted">
+              {nextCheckIn}
+            </p>
+          </SettingsReveal>
+        </LateBlock>
       )}
 
       {week && !isWaiting && (
-        <section className={CARD}>
+        <LateBlock isLate={hasChanged} className={CARD}>
           <div className="mb-3 flex items-baseline justify-between gap-3">
             <h3 className="text-lg font-bold text-foreground">
               Week {week.number}
@@ -338,7 +400,7 @@ export const PhaseDetailScreen = ({
             All weeks
             <ChevronRight size={16} aria-hidden="true" className="text-muted" />
           </button>
-        </section>
+        </LateBlock>
       )}
 
       {isWaiting && (
@@ -352,28 +414,23 @@ export const PhaseDetailScreen = ({
         </button>
       )}
       {(stage === 'active' || stage === 'break') && (
-        <div className="flex gap-3">
-          {stage === 'break' ? (
-            <button
-              type="button"
-              onClick={() =>
-                changePhase(phase.id, (current, now) =>
-                  endBreak(current, today, now)
-                )
-              }
-              className={SECONDARY_BUTTON}
-            >
-              Resume today
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={open('break')}
-              className={SECONDARY_BUTTON}
-            >
-              Take a break
-            </button>
-          )}
+        <LateBlock as="div" isLate={hasChanged} className="flex gap-3">
+          <button
+            type="button"
+            onClick={
+              stage === 'break'
+                ? () =>
+                    changePhase(phase.id, (current, now) =>
+                      endBreak(current, today, now)
+                    )
+                : open('break')
+            }
+            className={SECONDARY_BUTTON}
+          >
+            <RefreshText
+              text={stage === 'break' ? 'Resume today' : 'Take a break'}
+            />
+          </button>
           <button
             type="button"
             onClick={open('review')}
@@ -381,7 +438,7 @@ export const PhaseDetailScreen = ({
           >
             End phase
           </button>
-        </div>
+        </LateBlock>
       )}
     </div>
   );

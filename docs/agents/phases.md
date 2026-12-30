@@ -61,6 +61,17 @@ A **goal** is open-ended: a direction with a fixed calorie change, and nothing t
 - **Home** shows the running phase in the goal card; the only addition is the small `Check-in` / `Break` pill left of the chevron. Without a phase the goal card is untouched.
 - Every screen reads a phase through `usePhaseData()` and `buildPhaseProgress`, so Home, the Logbook and the detail screen cannot disagree.
 
+## Motion
+
+Everything reuses the app's shared pieces (`docs/agents/theme-and-units.md`); nothing here animates by re-rendering.
+
+- **Text that changes in place** goes through `common/RefreshText.tsx` (the `useContentRefresh` cue), numbers through `AnimatedNumber`. `PlanFigures` does both and reads the result out once, from one hidden live region.
+- **Blocks that come and go** (`PlanNotices`, planned breaks, the check-in button) open and close with `SettingsReveal` / `RevealItem`. A closing one ignores taps. Weeks use `CollapsibleSection`, and a week's days mount on its first opening.
+- **Creation**: only the step's own fields are swapped (`.phase-step-forward` / `.phase-step-back`, inside `SmoothHeight`). Results and buttons stay mounted below, in the same order on every step, so they change in place. Do not put `PlanNotices` inside that `SmoothHeight`: two heights would chase each other.
+- **Chart**: the full chart draws once on mount by sliding a clipped frame against its content (`.phase-chart-frame` / `.phase-chart-lines`, transforms only). Do not animate `stroke-dashoffset`. Later changes use `useGraphRefresh`. The Logbook card's chart does not draw, since it mounts off screen and on every Back.
+- **Detail screen**: its cards enter with the Logbook drill-down. A block that joins later (results, after a stage change) is a `LateBlock`.
+- New classes belong in the `data-motion` reduced/off list in `index.css`.
+
 ## Pitfalls
 
 - **Wording is clinical**: figures and states, no encouragement and no instructions. It lives in `phasePresentation.ts`.

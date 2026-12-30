@@ -21,10 +21,10 @@ import {
 } from '../../../../utils/phases/phasePresentation.ts';
 import {
   ComparisonTable,
-  Notice,
   OptionCard,
   PhaseSheet,
   PlanFigures,
+  PlanNotices,
   SheetActions,
 } from './PhaseSheet.tsx';
 import type { PhaseSheetState } from './PhaseSheet.tsx';
@@ -155,23 +155,25 @@ export const PhaseCheckInModal = ({
               );
             })}
           </div>
-          {chosen?.warnings.map((warning) => (
-            <Notice key={warning}>
-              {describePlanWarning(
+          <PlanNotices
+            notices={(chosen?.warnings ?? []).map((warning) => ({
+              key: warning,
+              text: describePlanWarning(
                 warning,
                 phase.direction,
-                { averageTarget: chosen.averageTarget, bmr },
+                { averageTarget: chosen?.averageTarget ?? 0, bmr },
                 units
-              )}
-            </Notice>
-          ))}
-          <SheetActions
-            secondary={{
-              label: 'Keep the plan',
-              onClick: () => answer('keep'),
-            }}
-            primary={{ label: 'Apply', onClick: () => answer(choice) }}
-          />
+              ),
+            }))}
+          >
+            <SheetActions
+              secondary={{
+                label: 'Keep the plan',
+                onClick: () => answer('keep'),
+              }}
+              primary={{ label: 'Apply', onClick: () => answer(choice) }}
+            />
+          </PlanNotices>
         </>
       ) : (
         <>

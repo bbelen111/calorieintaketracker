@@ -22,10 +22,10 @@ import {
   DateRow,
   FieldGroup,
   FieldRow,
-  Notice,
   NumberRow,
   OptionCard,
   PhaseSheet,
+  PlanNotices,
   SheetActions,
 } from './PhaseSheet.tsx';
 import type { PhaseSheetState } from './PhaseSheet.tsx';
@@ -152,16 +152,32 @@ export const PhaseBreakModal = ({
           />
         )}
       </FieldGroup>
-      {!fits && (
-        <Notice isError>The break must end before the phase does.</Notice>
-      )}
-      {fits && !isFree && (
-        <Notice isError>Some of these days are already part of a break.</Notice>
-      )}
-      <p className="text-xs leading-relaxed text-muted">
-        You eat at your TDEE during the break. Progress is not judged, and the
-        plan resumes by itself on {resumes}.
-      </p>
+      <PlanNotices
+        notices={
+          !fits
+            ? [
+                {
+                  key: 'end',
+                  text: 'The break must end before the phase does.',
+                  isError: true,
+                },
+              ]
+            : !isFree
+              ? [
+                  {
+                    key: 'overlap',
+                    text: 'Some of these days are already part of a break.',
+                    isError: true,
+                  },
+                ]
+              : []
+        }
+      >
+        <p className="text-xs leading-relaxed text-muted">
+          You eat at your TDEE during the break. Progress is not judged, and the
+          plan resumes by itself on {resumes}.
+        </p>
+      </PlanNotices>
       <SheetActions
         secondary={{ label: 'Cancel', onClick: onClose }}
         primary={{
