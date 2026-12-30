@@ -27,6 +27,8 @@ export interface PhaseSheetState {
 export interface PhaseSheetProps extends PhaseSheetState {
   title: string;
   subtitle?: string | null;
+  /** Short text on the title's line. */
+  aside?: string;
   /** Where a sheet with several steps is; the subtitle says it in words. */
   steps?: { current: number; total: number } | null;
   /** Shows an info button at the top right. */
@@ -61,6 +63,7 @@ export const PhaseSheet = ({
   onClose,
   title,
   subtitle = null,
+  aside,
   steps = null,
   onOpenInfo,
   children,
@@ -73,6 +76,11 @@ export const PhaseSheet = ({
   >
     <div className="flex items-start justify-between gap-3">
       <h3 className="text-xl font-bold text-foreground">{title}</h3>
+      {aside && (
+        <p className="shrink-0 self-center text-sm tabular-nums text-muted">
+          {aside}
+        </p>
+      )}
       {onOpenInfo && (
         <button
           type="button"

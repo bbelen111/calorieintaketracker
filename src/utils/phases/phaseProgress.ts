@@ -556,6 +556,40 @@ export const buildPhaseWeeks = (
   });
 };
 
+export interface PlannedWeek {
+  number: number;
+  startDate: DateKey;
+  /** The last week ends with the phase. */
+  endDate: DateKey;
+  /** Planned weight at the end of the week (kg). */
+  weight: number;
+  plannedChange: number;
+}
+
+/** The weeks of the plan from week `from` (1-based) to the planned end. */
+export const buildPlannedWeeks = (
+  phase: PhasePlan,
+  from: number
+): PlannedWeek[] => {
+  const start = phaseStart(phase);
+  const end = plannedEnd(phase);
+  const last = Math.floor(daysBetween(start, end) / 7) + 1;
+  return Array.from({ length: Math.max(last - from + 1, 0) }, (_, index) => {
+    const number = from + index;
+    const startDate = addDays(start, (number - 1) * 7);
+    const weekEnd = addDays(startDate, 6);
+    const endDate = weekEnd < end ? weekEnd : end;
+    const weight = plannedWeightOn(phase, addDays(endDate, 1));
+    return {
+      number,
+      startDate,
+      endDate,
+      weight,
+      plannedChange: weight - plannedWeightOn(phase, startDate),
+    };
+  });
+};
+
 const TDEE_WINDOW_DAYS = 14;
 
 /**

@@ -201,7 +201,9 @@ describe('phases in the Logbook', () => {
       within(dialog).getByRole('button', { name: /Nov 26, on target/ })
     );
     expect(onOpenDay).toHaveBeenCalledWith('2026-11-26');
-    expect(within(dialog).getByText(/^Weeks 6 to/)).toBeInTheDocument();
+    expect(within(dialog).getByText('Week 5 of 10')).toBeInTheDocument();
+    expect(within(dialog).getByText('Week 6')).toBeInTheDocument();
+    expect(within(dialog).getByText('Week 10')).toBeInTheDocument();
   });
 });
 

@@ -5,6 +5,7 @@ import { addDays, plannedEnd } from '../../src/utils/phases/phasePlanning.ts';
 import {
   buildPhaseProgress,
   buildPhaseWeeks,
+  buildPlannedWeeks,
   findCurrentPhase,
   phaseDeltaToday,
   resolvePhaseStage,
@@ -261,6 +262,21 @@ test('weeks count from the start date and mark every day', () => {
   const total = weeks.reduce((sum, week) => sum + (week.weightChange ?? 0), 0);
   const { weight } = buildPhaseProgress(makePhase(), data, DAY_35);
   assert.ok(Math.abs(total - (weight - 82)) < 1e-9);
+});
+
+test('the weeks to come follow the plan to its last day', () => {
+  const weeks = buildPlannedWeeks(makePhase(), 6);
+  assert.deepEqual(
+    weeks.map(({ number }) => number),
+    [6, 7, 8, 9, 10]
+  );
+  assert.equal(weeks[0].startDate, addDays(START, 35));
+  assert.equal(weeks[0].endDate, addDays(START, 41));
+  assert.ok(Math.abs(weeks[0].plannedChange - ON_PLAN) < 0.02);
+  // Day 69 is the last, so week 10 is shorter and ends at the target.
+  assert.equal(weeks[4].endDate, addDays(START, 68));
+  assert.equal(weeks[4].weight, 76);
+  assert.deepEqual(buildPlannedWeeks(makePhase(), 11), []);
 });
 
 test('no data at all still reads', () => {
