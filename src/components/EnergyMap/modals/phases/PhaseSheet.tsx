@@ -1,10 +1,12 @@
 /** The parts every phase sheet is built from. */
 import { AnimatePresence } from 'framer-motion';
-import { Check, ChevronRight } from 'lucide-react';
+import { ChevronRight, Minus, Plus } from 'lucide-react';
 import { useAnimatedModal } from '../../../../hooks/useAnimatedModal.ts';
 import { useContentRefresh } from '../../../../hooks/useContentRefresh.ts';
 import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
 import { useUnits } from '../../../../hooks/useUnits.ts';
+import { formatDateLabel } from '../../../../utils/measurements/weight.ts';
+import { addDays } from '../../../../utils/phases/phasePlanning.ts';
 import { AnimatedNumber } from '../../common/AnimatedNumber.tsx';
 import { ModalShell } from '../../common/ModalShell.tsx';
 import { RefreshText } from '../../common/RefreshText.tsx';
@@ -171,12 +173,6 @@ export const OptionCard = ({
         </span>
       </span>
     )}
-    <Check
-      size={18}
-      aria-hidden="true"
-      data-on={selected}
-      className="option-check shrink-0 text-accent-blue"
-    />
   </button>
 );
 
@@ -238,6 +234,172 @@ export const FieldRow = ({
     </button>
   ) : (
     <div className={ROW}>{content}</div>
+  );
+};
+
+/** A sheet's own section title, such as the name of a step. */
+export const SheetHeading = ({ children }: { children: ReactNode }) => (
+  <h4 className="text-lg font-bold text-foreground">{children}</h4>
+);
+
+const STEP_BUTTON =
+  'flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-surface-highlight text-foreground press-feedback focus-ring disabled:cursor-not-allowed disabled:opacity-40';
+
+interface StepperProps {
+  /** What a screen reader hears for the value, which opens its picker. */
+  label: string;
+  value: ReactNode;
+  detail: string;
+  onOpen: () => void;
+  lower: { label: string; onClick: () => void; disabled?: boolean };
+  raise: { label: string; onClick: () => void; disabled?: boolean };
+}
+
+/** The one value a step is about: large, with a button on either side. */
+const Stepper = ({
+  label,
+  value,
+  detail,
+  onOpen,
+  lower,
+  raise,
+}: StepperProps) => (
+  <div className="flex items-center justify-between gap-2 py-1">
+    <button
+      type="button"
+      aria-label={lower.label}
+      onClick={lower.onClick}
+      disabled={lower.disabled}
+      className={STEP_BUTTON}
+    >
+      <Minus size={20} aria-hidden="true" />
+    </button>
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onOpen}
+      className="min-w-0 flex-1 rounded-xl py-1 text-center press-feedback focus-ring"
+    >
+      <span className="block whitespace-nowrap text-4xl font-extrabold leading-none tabular-nums text-foreground">
+        {value}
+      </span>
+      <RefreshText
+        text={detail}
+        className="mt-2 block text-sm tabular-nums text-muted"
+      />
+    </button>
+    <button
+      type="button"
+      aria-label={raise.label}
+      onClick={raise.onClick}
+      disabled={raise.disabled}
+      className={STEP_BUTTON}
+    >
+      <Plus size={20} aria-hidden="true" />
+    </button>
+  </div>
+);
+
+export const TargetWeightStepper = ({
+  value,
+  detail,
+  onChange,
+}: {
+  value: number;
+  detail: string;
+  onChange: (kg: number) => void;
+}) => {
+  const { bodyWeight } = useUnits();
+  const picker = useAnimatedModal();
+  const down = bodyWeight.stepTarget(value, -1);
+  const up = bodyWeight.stepTarget(value, 1);
+  return (
+    <>
+      <Stepper
+        label={`Target weight, ${bodyWeight.format(value, { fixed: 1 })}, ${detail}`}
+        value={
+          <>
+            <AnimatedNumber
+              value={value}
+              format={(kg) => bodyWeight.parts(kg, { fixed: 1 })?.value ?? ''}
+            />{' '}
+            <span className="text-sm font-normal text-muted">
+              {bodyWeight.parts(value)?.unit}
+            </span>
+          </>
+        }
+        detail={detail}
+        onOpen={picker.open}
+        lower={{
+          label: 'Lower target',
+          onClick: () => onChange(down),
+          disabled: down >= value,
+        }}
+        raise={{
+          label: 'Raise target',
+          onClick: () => onChange(up),
+          disabled: up <= value,
+        }}
+      />
+      <WeightPickerModal
+        isOpen={picker.isOpen}
+        isClosing={picker.isClosing}
+        value={value}
+        onCancel={picker.requestClose}
+        onSave={(kg) => {
+          if (kg) {
+            onChange(kg);
+          }
+          picker.requestClose();
+        }}
+      />
+    </>
+  );
+};
+
+export const EndDateStepper = ({
+  value,
+  text,
+  min,
+  onChange,
+}: {
+  value: DateKey;
+  text: string;
+  min: DateKey;
+  onChange: (date: DateKey) => void;
+}) => {
+  const picker = useAnimatedModal();
+  const weekEarlier = addDays(value, -7);
+  const weekday = formatDateLabel(value, { weekday: 'long' });
+  return (
+    <>
+      <Stepper
+        label={`End date, ${weekday}, ${text}`}
+        value={<RefreshText text={text} />}
+        detail={weekday}
+        onOpen={picker.open}
+        lower={{
+          label: 'One week earlier',
+          onClick: () => onChange(weekEarlier),
+          disabled: weekEarlier < min,
+        }}
+        raise={{
+          label: 'One week later',
+          onClick: () => onChange(addDays(value, 7)),
+        }}
+      />
+      <DatePickerModal
+        isOpen={picker.isOpen}
+        isClosing={picker.isClosing}
+        onClose={picker.requestClose}
+        selectedDate={value}
+        minDate={min}
+        onSelect={(date) => {
+          onChange(date);
+          picker.requestClose();
+        }}
+      />
+    </>
   );
 };
 
@@ -435,7 +597,7 @@ export const PlanFigures = ({
           <p className="text-xs text-muted">
             <RefreshText text={label} />
           </p>
-          <p className="mt-1 truncate text-xl font-extrabold leading-none tabular-nums text-foreground">
+          <p className="mt-0.5 truncate text-xl font-extrabold leading-tight tabular-nums text-foreground">
             {typeof value === 'number' ? (
               <AnimatedNumber value={value} format={format ?? String} />
             ) : (
@@ -443,7 +605,7 @@ export const PlanFigures = ({
             )}
           </p>
           {detail && (
-            <p className="mt-1.5 text-xs text-muted">
+            <p className="mt-1 text-xs text-muted">
               <RefreshText text={detail} />
             </p>
           )}

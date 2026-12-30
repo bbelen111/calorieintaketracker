@@ -197,6 +197,7 @@ const createBodyWeight = (unit: UnitPreferences['bodyWeight']) => {
   };
 
   const pickerStep = isStone ? 0.5 : 0.1;
+  const targetStep = unit === 'kg' ? 0.5 : 1;
 
   /** The value a picker shows for a canonical weight (lb in stone mode). */
   const toPicker = (kg: unknown): number | null => {
@@ -223,10 +224,21 @@ const createBodyWeight = (unit: UnitPreferences['bodyWeight']) => {
     return Math.min(Math.max(kg, MIN_WEIGHT_KG), MAX_WEIGHT_KG);
   };
 
+  /** The next round target up or down from a weight, in the user's unit. */
+  const stepTarget = (kg: number, direction: 1 | -1): number => {
+    const steps = (toPicker(kg) ?? 0) / targetStep;
+    const next =
+      direction > 0
+        ? Math.floor(steps + 0.001) + 1
+        : Math.ceil(steps - 0.001) - 1;
+    return fromPicker(next * targetStep) ?? kg;
+  };
+
   return {
     unit,
     linearUnit,
     isStone,
+    stepTarget,
     // Decimals the averaging helpers keep: kg keeps today's one decimal, other
     // units need two so the converted figure rounds correctly.
     mathPrecision: unit === 'kg' ? 1 : 2,

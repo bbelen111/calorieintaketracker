@@ -65,6 +65,7 @@ A **goal** is open-ended: a direction with a fixed calorie change, and nothing t
 
 Everything reuses the app's shared pieces (`docs/agents/theme-and-units.md`); nothing here animates by re-rendering.
 
+- **Selection** in an `OptionCard` is its border and tint only; the user did not want a check mark.
 - **Text that changes in place** goes through `common/RefreshText.tsx` (the `useContentRefresh` cue), numbers through `AnimatedNumber`. `PlanFigures` does both and reads the result out once, from one hidden live region.
 - **Blocks that come and go** (`PlanNotices`, planned breaks, the check-in button) open and close with `SettingsReveal` / `RevealItem`. A closing one ignores taps. Weeks use `CollapsibleSection`, and a week's days mount on its first opening.
 - **Creation**: only the step's own fields are swapped (`.phase-step-forward` / `.phase-step-back`, inside `SmoothHeight`). Results and buttons stay mounted below, in the same order on every step, so they change in place. Do not put `PlanNotices` inside that `SmoothHeight`: two heights would chase each other.

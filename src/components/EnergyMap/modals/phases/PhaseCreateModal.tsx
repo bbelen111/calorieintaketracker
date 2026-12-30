@@ -33,6 +33,7 @@ import { SegmentedToggle } from '../../common/SegmentedToggle.tsx';
 import { SmoothHeight } from '../../common/SmoothHeight.tsx';
 import {
   DateRow,
+  EndDateStepper,
   FieldGroup,
   FieldRow,
   NameRow,
@@ -42,7 +43,8 @@ import {
   PlanFigures,
   PlanNotices,
   SheetActions,
-  WeightRow,
+  SheetHeading,
+  TargetWeightStepper,
 } from './PhaseSheet.tsx';
 import type { PhaseSheetState, PlanFigure } from './PhaseSheet.tsx';
 import type {
@@ -336,6 +338,18 @@ export const PhaseCreateModal = ({
     );
   };
 
+  const heading =
+    step === 1
+      ? 'Direction'
+      : step === 2
+        ? isMaintain
+          ? 'Length'
+          : 'Pace'
+        : isMaintain
+          ? 'Start and name'
+          : 'Finish line';
+  const targetChange = units.bodyWeight.formatDelta(target - weight);
+
   const subtitle = [
     `Step ${step} of ${STEPS}`,
     ...(step > 1 ? [label] : []),
@@ -359,6 +373,7 @@ export const PhaseCreateModal = ({
       {/* The results and buttons stay put and change in place. */}
       <SmoothHeight>
         <div key={step} className={`space-y-4 ${motion}`}>
+          <SheetHeading>{heading}</SheetHeading>
           {step === 1 && (
             <div
               role="radiogroup"
@@ -390,26 +405,25 @@ export const PhaseCreateModal = ({
                   onChange={setFinishBy}
                 />
               )}
+              {!isMaintain && (
+                <div ref={finishRowRef}>
+                  {finishBy === 'weight' ? (
+                    <TargetWeightStepper
+                      value={target}
+                      detail={`${targetChange} from ${from === today ? 'today' : 'the start'}`}
+                      onChange={setChosenTarget}
+                    />
+                  ) : (
+                    <EndDateStepper
+                      value={endDate}
+                      text={formatPhaseDate(endDate, today)}
+                      min={addDays(from, 1)}
+                      onChange={setChosenEnd}
+                    />
+                  )}
+                </div>
+              )}
               <FieldGroup>
-                {!isMaintain && (
-                  <div ref={finishRowRef}>
-                    {finishBy === 'weight' ? (
-                      <WeightRow
-                        label="Target weight"
-                        value={target}
-                        onChange={setChosenTarget}
-                      />
-                    ) : (
-                      <DateRow
-                        label="End date"
-                        value={endDate}
-                        text={formatPhaseDate(endDate, today)}
-                        min={addDays(from, 1)}
-                        onChange={setChosenEnd}
-                      />
-                    )}
-                  </div>
-                )}
                 {before ? (
                   <FieldRow label="Starts" value={`After ${before.name}`} />
                 ) : (

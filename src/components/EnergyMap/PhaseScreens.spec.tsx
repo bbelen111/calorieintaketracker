@@ -250,6 +250,48 @@ describe('planning a phase', () => {
     expect(dialog.querySelector('[aria-live="polite"]')).toBe(results);
   });
 
+  it('sets the finish line with the buttons beside it', async () => {
+    seed([]);
+    render(<Harness />);
+    click('Plan a phase');
+    const dialog = await findDialog('New phase');
+    const button = (name: string | RegExp) =>
+      within(dialog).getByRole('button', { name });
+
+    expect(
+      within(dialog).getByRole('heading', { name: 'Direction' })
+    ).toBeInTheDocument();
+    fireEvent.click(button('Next'));
+    expect(
+      within(dialog).getByRole('heading', { name: 'Pace' })
+    ).toBeInTheDocument();
+    fireEvent.click(button('Next'));
+    expect(
+      within(dialog).getByRole('heading', { name: 'Finish line' })
+    ).toBeInTheDocument();
+
+    const targetKg = () =>
+      Number(
+        /Target weight, ([\d.]+)/.exec(
+          button(/^Target weight, /).getAttribute('aria-label') ?? ''
+        )?.[1]
+      );
+    const first = targetKg();
+    fireEvent.click(button('Lower target'));
+    expect(targetKg()).toBe(first - 0.5);
+    fireEvent.click(button('Raise target'));
+    expect(targetKg()).toBe(first);
+
+    fireEvent.click(button('End date'));
+    const endDate = () =>
+      button(/^End date, /).getAttribute('aria-label') ?? '';
+    const before = endDate();
+    fireEvent.click(button('One week later'));
+    expect(endDate()).not.toBe(before);
+    fireEvent.click(button('One week earlier'));
+    expect(endDate()).toBe(before);
+  });
+
   it('swaps a warning at once under reduced motion', async () => {
     setMotionMode('reduced');
     seed([]);
