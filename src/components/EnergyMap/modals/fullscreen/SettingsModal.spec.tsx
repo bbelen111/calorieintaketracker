@@ -1720,7 +1720,7 @@ describe('SettingsModal Notifications page', () => {
     expect(screen.getByText('Weekly body fat check-in')).toBeInTheDocument();
     expect(screen.getByText('Meal logging nudges')).toBeInTheDocument();
     expect(screen.getByText('Evening review')).toBeInTheDocument();
-    expect(screen.getByText('Phase lifecycle milestones')).toBeInTheDocument();
+    expect(screen.getByText('Phase reminders')).toBeInTheDocument();
     expect(
       screen.getByText('App & food-catalog announcements')
     ).toBeInTheDocument();

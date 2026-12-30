@@ -184,6 +184,12 @@ export const addBreak = (
         updatedAt: now,
       };
 
+/** The day the running break ends, or `null`. */
+export const breakEndsOn = (phase: PhasePlan, today: DateKey): DateKey | null =>
+  phase.breaks.find(
+    ({ startDate, endDate }) => startDate <= today && today <= endDate
+  )?.endDate ?? null;
+
 /** Resumes the plan today: the break ends yesterday, or never happened. */
 export const endBreak = (
   phase: PhasePlan,

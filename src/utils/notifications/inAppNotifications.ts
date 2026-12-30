@@ -2,7 +2,7 @@
  * Pure in-app notification evaluator and inbox state reducers.
  *
  * Mirrors Energy Map's local notification rules so due reminders, phase
- * milestones, metabolic unlocks, workouts, and remote push announcements all
+ * check-ins, metabolic unlocks, workouts, and remote push announcements all
  * appear inside the in-app Notification Center (and optionally as foreground
  * live banners) — working identically on iOS, Android, and browser dev, even
  * when OS notification permission is denied or device alerts are turned off.
@@ -25,7 +25,6 @@ import { cardioTypes as baseCardioTypes } from '../../constants/cardio/cardioTyp
 import {
   applyQuietHours,
   buildEveningLedgerTodayBody,
-  buildPhaseMilestonesForPhase,
   buildWeeklyDigestBody,
   combineDateKeyAndTime,
   diffDateKeysInDays,
@@ -33,11 +32,13 @@ import {
   getTodaySteps,
   hasEntriesOnDate,
   parseLocalDateKey,
-  resolvePhasesList,
+  readPhaseInputs,
   resolveSessionEpocForAlert,
   toLocalDateKey,
 } from './notificationPlanner.ts';
 import { normalizeDateKey } from '../data/dateKeys.ts';
+import { findCurrentPhase } from '../phases/phaseProgress.ts';
+import { buildPhaseReminders } from '../phases/phaseReminders.ts';
 import { isRecord } from '../data/typedObject.ts';
 import type { NotificationChannelId } from '../../constants/notifications/notificationConfig.ts';
 import type { DateKey, Untrusted } from '../../types/primitives.ts';
@@ -463,41 +464,39 @@ export const buildDueInAppNotifications = ({
     }
   }
 
-  // 5. Phase Lifecycle Milestones
+  const { phases, data: phaseData } = readPhaseInputs(userData, derivedState);
+
+  // 5. Phase check-ins, breaks and endings
   if (rules.phaseMilestones.enabled) {
-    const phases = resolvePhasesList(userData, derivedState);
-    phases.forEach((phase) => {
-      const milestones = buildPhaseMilestonesForPhase(phase);
-      milestones.forEach((milestone) => {
-        if (milestone.dateKey !== todayKey) {
-          return;
-        }
-        const dueAtMs = resolveDueAtMs(todayKey, milestone.time);
+    buildPhaseReminders(phases, phaseData, todayKey, 1).forEach(
+      ({ type, phaseId, time, title, body }) => {
+        const dueAtMs = resolveDueAtMs(todayKey, time);
         if (dueAtMs == null) {
           return;
         }
-        const key = `${IN_APP_NOTIFICATION_KINDS.PHASE_MILESTONE}:${phase.id}:${milestone.type}:${todayKey}`;
+        const key = `${IN_APP_NOTIFICATION_KINDS.PHASE_MILESTONE}:${phaseId}:${type}:${todayKey}`;
         dueItems.push(
           normalizeInAppNotification({
             id: key,
             dedupeKey: key,
             kind: IN_APP_NOTIFICATION_KINDS.PHASE_MILESTONE,
-            title: milestone.title,
-            body: milestone.body,
+            title,
+            body,
             channelId: NOTIFICATION_CHANNEL_IDS.INSIGHTS,
             createdAt: dueAtMs,
             read: false,
-            autoResolve: false,
+            // An answered check-in and a finished break need no reminder.
+            autoResolve: type !== 'finished',
             dateKey: todayKey,
             preferBanner: true,
             extra: {
               route: NOTIFICATION_ROUTES.OPEN_PHASE_DETAIL,
-              phaseId: phase.id,
+              phaseId,
             },
           })
         );
-      });
-    });
+      }
+    );
   }
 
   // 6. Smart Adaptive Thermogenesis Unlocked (one-shot)
@@ -559,9 +558,7 @@ export const buildDueInAppNotifications = ({
   }
 
   // 8. Stale Weigh-in Warning (active phase OR Smart AT enabled)
-  const hasActivePhase = resolvePhasesList(userData, derivedState).some(
-    (phase) => phase?.status === 'active'
-  );
+  const hasActivePhase = findCurrentPhase(phases, todayKey) !== null;
   const needsFreshWeighIns =
     hasActivePhase || Boolean(userData?.adaptiveThermogenesisSmartMode);
 

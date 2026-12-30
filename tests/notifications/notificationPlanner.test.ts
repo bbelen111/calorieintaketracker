@@ -16,11 +16,11 @@ import {
   findUnimportedHealthWorkouts,
   isWithinQuietHours,
 } from '../../src/utils/notifications/notificationPlanner.ts';
+import { makePhase } from '../helpers/phasePlanFixtures.ts';
 import type { DailyNeatOverride, UserData } from '../../src/types/userData.ts';
 import type { StepEntry, WeightEntry } from '../../src/types/measurements.ts';
 import type { NutritionData } from '../../src/types/food.ts';
 import type { DateKey, DeficitKcal } from '../../src/types/primitives.ts';
-import type { PhaseView } from '../../src/types/phases.ts';
 import type {
   DailySnapshot,
   DailySnapshots,
@@ -263,22 +263,22 @@ test('body fat check-in respects bodyFatTrackingEnabled and daily NEAT respects 
   assert.equal(neatItems[0].extra.dateKey, '2026-05-16');
 });
 
-test('schedules phase lifecycle milestones, weekly digest, stale weigh-in, and step check-in', () => {
+test('schedules the end of a phase, weekly digest, stale weigh-in, and step check-in', () => {
   const now = new Date(2026, 4, 10, 6, 0, 0, 0); // Sun 2026-05-10
   const plan = buildNotificationPlan({
     now,
     horizonDays: 7,
     derivedState: {
       goalDailyBalanceTarget: 500 as DeficitKcal,
-      phases: [
-        {
-          id: 'phase-cut-1',
-          name: 'Summer Cut',
-          status: 'active',
-          startDate: '2026-05-01',
-          endDate: '2026-05-15',
-        },
-      ] as PhaseView[],
+      phasePlans: [
+        makePhase(
+          { startDate: '2026-05-01' as DateKey },
+          {
+            from: '2026-05-01' as DateKey,
+            finish: { by: 'date', endDate: '2026-05-13' as DateKey },
+          }
+        ),
+      ],
     },
     userData: {
       stepGoal: 10000,
@@ -310,10 +310,10 @@ test('schedules phase lifecycle milestones, weekly digest, stale weigh-in, and s
   const phaseItems = plan.scheduled.filter(
     (item) => item.extra.route === NOTIFICATION_ROUTES.OPEN_PHASE_DETAIL
   );
-  // 3 days left (May 12) + completes today (May 15)
-  assert.equal(phaseItems.length, 2);
-  assert.ok(phaseItems.some((item) => /3 days left/.test(item.title)));
-  assert.ok(phaseItems.some((item) => /completes today/.test(item.title)));
+  assert.deepEqual(
+    phaseItems.map(({ title, schedule }) => [title, schedule.at]),
+    [['Cut · Nov 2026 is complete', new Date(2026, 4, 14, 10)]]
+  );
 
   const digest = plan.scheduled.find(
     (item) => item.extra.route === NOTIFICATION_ROUTES.OPEN_ROLLING_BALANCE

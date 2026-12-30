@@ -279,7 +279,7 @@ const EmptyInboxContent = ({
             Notifications are off
           </h4>
           <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted">
-            Turn on notifications to see daily check-ins, phase milestones,
+            Turn on notifications to see daily check-ins, phase reminders,
             metabolic unlocks, and app updates right here.
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
@@ -347,7 +347,7 @@ const EmptyInboxContent = ({
             You&rsquo;re all caught up
           </h4>
           <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted">
-            Reminders, phase milestones, metabolic unlocks, and updates will
+            Reminders, phase reminders, metabolic unlocks, and updates will
             appear here as they arrive.
           </p>
           <button

@@ -831,10 +831,10 @@ export const NotificationsSettingsSection = ({
             <GroupHeading>Metabolic &amp; phase insights</GroupHeading>
 
             <RuleCard
-              title="Phase lifecycle milestones"
-              description="Start eve, midpoint check-in, 3 days left, and phase completion"
+              title="Phase reminders"
+              description="Weekly check-in ready, break ending, and phase finished"
               checked={rules.phaseMilestones.enabled}
-              ariaLabel="Toggle phase milestone alerts"
+              ariaLabel="Toggle phase reminders"
               onToggle={() =>
                 updateRule('phaseMilestones', {
                   enabled: !rules.phaseMilestones.enabled,

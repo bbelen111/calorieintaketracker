@@ -29,7 +29,7 @@ import type { StepEntry, WeightEntry } from '../../src/types/measurements.ts';
 import type { NutritionData } from '../../src/types/food.ts';
 import type { DateKey } from '../../src/types/primitives.ts';
 import type { InAppNotification } from '../../src/utils/notifications/inAppNotifications.ts';
-import type { PhaseLogV2 } from '../../src/types/phases.ts';
+import { makePhase } from '../helpers/phasePlanFixtures.ts';
 import type { Loose } from '../../src/tests/types.ts';
 import type { NotificationSettings } from '../../src/types/userData.ts';
 
@@ -124,7 +124,7 @@ test('buildDueInAppNotifications returns empty when master or inApp is disabled'
 test('buildDueInAppNotifications covers reminders, milestones, digests, stale weigh-in, steps, and unit formatting', () => {
   // Sunday 2026-05-10 at 21:30 — past morning weigh-in, lunch, dinner,
   // step check-in (19:00), weekly digest (Sun 20:00), evening ledger (21:00),
-  // and midpoint check-in (10:00).
+  // and the end of a break (19:00).
   const now = new Date(2026, 4, 10, 21, 30, 0, 0);
   const { dueItems } = buildDueInAppNotifications({
     now,
@@ -140,18 +140,17 @@ test('buildDueInAppNotifications covers reminders, milestones, digests, stale we
           lunch: [{ id: 'l1', name: 'Salad', calories: 500 }],
         },
       } as NutritionData,
-      phaseLogV2: {
-        phaseOrder: ['p1'],
-        phasesById: {
-          p1: {
-            id: 'p1',
-            name: 'Spring Cut',
-            status: 'active',
-            startDate: '2026-05-01',
-            endDate: '2026-05-19', // 18-day span -> midpoint is 2026-05-10
-          },
-        },
-      } as unknown as PhaseLogV2,
+      phasePlans: [
+        makePhase({
+          startDate: '2026-05-01' as DateKey,
+          breaks: [
+            {
+              startDate: '2026-05-04' as DateKey,
+              endDate: '2026-05-10' as DateKey,
+            },
+          ],
+        }),
+      ],
       notifications: buildSettings({
         rules: {
           bodyFatCheckIn: { enabled: true, dayOfWeek: 0, time: '08:00' },
@@ -177,7 +176,7 @@ test('buildDueInAppNotifications covers reminders, milestones, digests, stale we
   assert.ok(byKind.has(IN_APP_NOTIFICATION_KINDS.PHASE_MILESTONE));
   assert.match(
     byKind.get(IN_APP_NOTIFICATION_KINDS.PHASE_MILESTONE)!.title,
-    /Midpoint check-in: Spring Cut/
+    /Break ends today/
   );
   assert.ok(byKind.has(IN_APP_NOTIFICATION_KINDS.WEEKLY_DIGEST));
   assert.ok(byKind.has(IN_APP_NOTIFICATION_KINDS.STALE_WEIGH_IN));

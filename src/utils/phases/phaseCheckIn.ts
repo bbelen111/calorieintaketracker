@@ -28,6 +28,7 @@ import {
   buildPaceWindowDays,
   buildPhaseDays,
   buildPhaseProgress,
+  resolvePhaseStage,
   totalPhaseDays,
 } from './phaseProgress.ts';
 import { paceOn, phaseStart, trendWeightOn } from './phaseTrend.ts';
@@ -291,6 +292,37 @@ export const explainPhase = (
   };
 };
 
+/** The week a due check-in looks at, or `null` when none waits for an answer. */
+const readCheckInWeek = (phase: PhasePlan, data: PhaseData, today: DateKey) => {
+  const date = lastCheckInDate(phase, today);
+  if (
+    resolvePhaseStage(phase, data.weightEntries, today) !== 'active' ||
+    date === null ||
+    phase.checkIns.some((record) => record.date === date)
+  ) {
+    return null;
+  }
+  const weekStart = addDays(date, -DAYS_PER_CHECK_IN);
+  const weekEnd = addDays(date, -1);
+  const week = totalPhaseDays(
+    buildPhaseDays(phase, data, weekStart, weekEnd, today),
+    data.dailySnapshots
+  );
+  const weighIns = data.weightEntries.filter(
+    (entry) => entry.date >= weekStart && entry.date <= weekEnd
+  ).length;
+  return week.loggedDays < CHECK_IN_MIN_LOGGED_DAYS ||
+    weighIns < CHECK_IN_MIN_WEIGH_INS
+    ? null
+    : { date, weekStart, weekEnd, week, weighIns };
+};
+
+export const isCheckInReady = (
+  phase: PhasePlan,
+  data: PhaseData,
+  today: DateKey
+): boolean => readCheckInWeek(phase, data, today) !== null;
+
 /**
  * The check-in waiting for an answer, or `null`: none is due, it was answered,
  * or the week has too little logged to judge. `tdee` and `bmr` are today's.
@@ -301,32 +333,12 @@ export const buildPhaseCheckIn = (
   today: DateKey,
   { tdee, bmr }: { tdee: number; bmr: number }
 ): PhaseCheckIn | null => {
+  const checked = readCheckInWeek(phase, data, today);
+  if (!checked) {
+    return null;
+  }
+  const { date, weekStart, weekEnd, week, weighIns } = checked;
   const progress = buildPhaseProgress(phase, data, today);
-  const date = lastCheckInDate(phase, today);
-  if (
-    progress.stage !== 'active' ||
-    date === null ||
-    phase.checkIns.some((record) => record.date === date)
-  ) {
-    return null;
-  }
-
-  const weekStart = addDays(date, -DAYS_PER_CHECK_IN);
-  const weekEnd = addDays(date, -1);
-  const week = totalPhaseDays(
-    buildPhaseDays(phase, data, weekStart, weekEnd, today),
-    data.dailySnapshots
-  );
-  const weighIns = data.weightEntries.filter(
-    (entry) => entry.date >= weekStart && entry.date <= weekEnd
-  ).length;
-  if (
-    week.loggedDays < CHECK_IN_MIN_LOGGED_DAYS ||
-    weighIns < CHECK_IN_MIN_WEIGH_INS
-  ) {
-    return null;
-  }
-
   const revision = currentRevision(phase);
   const measured = paceOn(phase, data.weightEntries, today);
   const planned = plannedKgPerDay(revision);

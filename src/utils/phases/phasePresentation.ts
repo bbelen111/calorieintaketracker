@@ -10,6 +10,7 @@ import {
 import { formatDateLabel } from '../measurements/weight.ts';
 import { addDays, daysBetween, isBreakDay } from './phasePlanning.ts';
 import { explainPhase } from './phaseCheckIn.ts';
+import { breakEndsOn } from './phaseRecords.ts';
 import type { PlanProblem, PlanWarning } from './phasePlanning.ts';
 import type { PhaseCheckIn, PhaseCheckInOutcome } from './phaseCheckIn.ts';
 import type { PhaseData, PhaseProgress } from './phaseProgress.ts';
@@ -104,12 +105,6 @@ export const describePhaseDay = (progress: PhaseProgress): string => {
   }
   return `Day ${dayNumber} of ${totalDays}`;
 };
-
-/** The day the running break ends, or `null`. */
-export const breakEndsOn = (phase: PhasePlan, today: DateKey): DateKey | null =>
-  phase.breaks.find(
-    ({ startDate, endDate }) => startDate <= today && today <= endDate
-  )?.endDate ?? null;
 
 export const describeVerdict = (
   phase: PhasePlan,

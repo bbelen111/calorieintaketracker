@@ -46,6 +46,11 @@ import {
   shiftDateKey,
 } from '../data/dateKeys.ts';
 import { toDeficitKcal } from '../calculations/energySign.ts';
+import { sortWeightEntries } from '../measurements/weight.ts';
+import { normalizeOnTargetTolerance } from '../../constants/goals/onTarget.ts';
+import { findCurrentPhase } from '../phases/phaseProgress.ts';
+import { normalizePhasePlans } from '../phases/phaseRecords.ts';
+import { buildPhaseReminders } from '../phases/phaseReminders.ts';
 import type {
   NotificationChannelId,
   NotificationRoute,
@@ -53,7 +58,7 @@ import type {
 import type { EnergyMapState } from '../../store/useEnergyMapStore.ts';
 import type { NutritionData } from '../../types/food.ts';
 import type { StepEntry } from '../../types/measurements.ts';
-import type { Phase, PhaseView } from '../../types/phases.ts';
+import type { PhasePlan } from '../../types/phasePlan.ts';
 import type { DateKey, Untrusted } from '../../types/primitives.ts';
 import type {
   CardioSession,
@@ -68,6 +73,7 @@ import type {
 } from '../../types/userData.ts';
 import type { EpocResult } from '../calculations/epoc.ts';
 import type { HealthWorkout } from '../sessions/workoutImport.ts';
+import type { PhaseData } from '../phases/phaseProgress.ts';
 import type { UnitFormatter } from '../units/unitFormatter.ts';
 
 /** What a tap needs to open the right screen. */
@@ -100,7 +106,7 @@ export interface NotificationPlan {
 export type NotificationDerivedState = Partial<
   Pick<
     EnergyMapState,
-    | 'phases'
+    | 'phasePlans'
     | 'weightEntries'
     | 'bodyFatEntries'
     | 'stepEntries'
@@ -120,14 +126,6 @@ type QuietHours = NotificationSettings['quietHours'];
 export type SessionKind = 'cardio' | 'training';
 
 type LoggedSession = Untrusted<SessionBase>;
-
-export interface PhaseMilestone {
-  type: 'start_eve' | 'midpoint' | 'three_days_left' | 'completion';
-  dateKey: DateKey;
-  time: string;
-  title: string;
-  body: string;
-}
 
 const MS_PER_MINUTE = 60_000;
 const MS_PER_DAY = 86_400_000;
@@ -313,21 +311,19 @@ export const getTodaySteps = (
   return Number.isFinite(steps) && steps > 0 ? Math.round(steps) : 0;
 };
 
-export const resolvePhasesList = (
+/** The phases, and what their reminders are worked out from. */
+export const readPhaseInputs = (
   userData: UserDataInput,
   derivedState: NotificationDerivedState | undefined
-): (Phase | PhaseView)[] => {
-  if (Array.isArray(derivedState?.phases) && derivedState.phases.length > 0) {
-    return derivedState.phases;
-  }
-  const byId = userData?.phaseLogV2?.phasesById;
-  const order = userData?.phaseLogV2?.phaseOrder;
-  if (!byId || typeof byId !== 'object') {
-    return [];
-  }
-  const ids = Array.isArray(order) && order.length ? order : Object.keys(byId);
-  return ids.map((id) => byId[id]).filter(Boolean);
-};
+): { phases: PhasePlan[]; data: PhaseData } => ({
+  phases: derivedState?.phasePlans ?? normalizePhasePlans(userData?.phasePlans),
+  data: {
+    weightEntries:
+      derivedState?.weightEntries ?? sortWeightEntries(userData?.weightEntries),
+    dailySnapshots: userData?.dailySnapshots ?? {},
+    tolerance: normalizeOnTargetTolerance(userData?.onTargetToleranceKcal),
+  },
+});
 
 const createScheduledItem = ({
   id,
@@ -407,68 +403,6 @@ export const buildEveningLedgerTodayBody = ({
     return `${loggedMealSlots} ${loggedMealSlots === 1 ? 'meal' : 'meals'} logged (${energy.format(todayIntake)}) · ${gapText}.`;
   }
   return `${loggedMealSlots} ${loggedMealSlots === 1 ? 'meal' : 'meals'} logged today (${energy.format(todayIntake)}). Review your day summary before midnight.`;
-};
-
-export const buildPhaseMilestonesForPhase = (
-  phase: Phase | PhaseView | null | undefined
-): PhaseMilestone[] => {
-  if (!phase || phase.status === 'completed' || phase.status === 'archived') {
-    return [];
-  }
-  const startKey = normalizeDateKey(phase.startDate);
-  const endKey = normalizeDateKey(phase.endDate);
-  const phaseName = String(phase.name || 'Your phase').trim();
-  const milestones: PhaseMilestone[] = [];
-
-  if (startKey) {
-    const eveKey = shiftDateKey(startKey, -1);
-    if (eveKey) {
-      milestones.push({
-        type: 'start_eve',
-        dateKey: eveKey,
-        time: '19:00',
-        title: `${phaseName} starts tomorrow`,
-        body: 'Review your calorie target and macro split before day 1 begins.',
-      });
-    }
-  }
-
-  if (startKey && endKey) {
-    const spanDays = diffDateKeysInDays(startKey, endKey);
-    if (spanDays != null && spanDays >= 8) {
-      const midKey = shiftDateKey(startKey, Math.floor(spanDays / 2));
-      if (midKey) {
-        milestones.push({
-          type: 'midpoint',
-          dateKey: midKey,
-          time: '10:00',
-          title: `Midpoint check-in: ${phaseName}`,
-          body: 'You’re halfway through this phase. Inspect your weight trend and rolling energy balance.',
-        });
-      }
-    }
-    if (spanDays != null && spanDays >= 5) {
-      const threeDaysLeftKey = shiftDateKey(endKey, -3);
-      if (threeDaysLeftKey) {
-        milestones.push({
-          type: 'three_days_left',
-          dateKey: threeDaysLeftKey,
-          time: '10:00',
-          title: `3 days left in ${phaseName}`,
-          body: 'Finish strong and plan your next maintenance or transition target.',
-        });
-      }
-    }
-    milestones.push({
-      type: 'completion',
-      dateKey: endKey,
-      time: '19:00',
-      title: `${phaseName} completes today`,
-      body: 'Review your phase outcome, rolling balance, and next goal.',
-    });
-  }
-
-  return milestones;
 };
 
 export const buildWeeklyDigestBody = ({
@@ -822,37 +756,26 @@ export const buildNotificationPlan = ({
 
   // --- Tier 2: Metabolic & Phase Intelligence ---
 
-  // 5. Phase Lifecycle Milestones
+  const { phases, data: phaseData } = readPhaseInputs(userData, derivedState);
+
+  // 5. Phase check-ins, breaks and endings
   if (rules.phaseMilestones.enabled) {
-    const phases = resolvePhasesList(userData, derivedState);
-    let phaseNotifOffset = 0;
-
-    phases.forEach((phase) => {
-      const milestones = buildPhaseMilestonesForPhase(phase);
-
-      milestones.forEach((milestone) => {
-        const daysAway = diffDateKeysInDays(todayKey, milestone.dateKey);
-        if (daysAway == null || daysAway < 0 || daysAway > safeHorizon) {
-          return;
-        }
-        const at = combineDateKeyAndTime(milestone.dateKey, milestone.time);
-        const item = createScheduledItem({
-          id: NOTIFICATION_ID_RANGES.PHASE_MILESTONES + phaseNotifOffset,
-          title: milestone.title,
-          body: milestone.body,
-          at,
-          channelId: NOTIFICATION_CHANNEL_IDS.INSIGHTS,
-          route: NOTIFICATION_ROUTES.OPEN_PHASE_DETAIL,
-          payload: { phaseId: phase.id },
-          quietHours,
-          nowMs,
-        });
-        if (item) {
-          pushCandidate(item);
-          phaseNotifOffset += 1;
-        }
-      });
-    });
+    buildPhaseReminders(phases, phaseData, todayKey, safeHorizon).forEach(
+      ({ phaseId, date, time, title, body }, index) =>
+        pushCandidate(
+          createScheduledItem({
+            id: NOTIFICATION_ID_RANGES.PHASE_MILESTONES + index,
+            title,
+            body,
+            at: combineDateKeyAndTime(date, time),
+            channelId: NOTIFICATION_CHANNEL_IDS.INSIGHTS,
+            route: NOTIFICATION_ROUTES.OPEN_PHASE_DETAIL,
+            payload: { phaseId },
+            quietHours,
+            nowMs,
+          })
+        )
+    );
   }
 
   // 6. Smart Adaptive Thermogenesis Unlocked (one-shot immediate event)
@@ -905,9 +828,7 @@ export const buildNotificationPlan = ({
   }
 
   // 8. Stale Weigh-in Warning (active phase OR Smart AT enabled)
-  const hasActivePhase = resolvePhasesList(userData, derivedState).some(
-    (phase) => phase?.status === 'active'
-  );
+  const hasActivePhase = findCurrentPhase(phases, todayKey) !== null;
   const needsFreshWeighIns =
     hasActivePhase || Boolean(userData?.adaptiveThermogenesisSmartMode);
 
