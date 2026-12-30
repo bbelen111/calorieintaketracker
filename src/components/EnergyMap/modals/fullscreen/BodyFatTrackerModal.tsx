@@ -14,6 +14,7 @@ import {
   AlertCircle,
   AlertTriangle,
   Plus,
+  Upload,
 } from 'lucide-react';
 import { BodyFatIcon } from '../../../../constants/appearance/appIcons.ts';
 import { resolveScrollBehavior } from '../../../../utils/visuals/motionPreference.ts';
@@ -100,6 +101,8 @@ interface BodyFatTrackerModalProps extends ModalBaseProps {
   onAddEntry?: (prefillDate?: string | null) => void;
   onEditEntry?: (entry: BodyFatEntry) => void;
   onOpenHistory?: () => void;
+  /** Opens the import hub on this kind of entry. */
+  onImport?: () => void;
   canSwitchToWeight?: boolean;
   onSwitchToWeight?: () => void;
   fadeIn?: boolean;
@@ -277,6 +280,7 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
   onAddEntry,
   onEditEntry,
   onOpenHistory,
+  onImport,
   onSwitchToWeight,
   fadeIn = false,
   onEntered,
@@ -1636,6 +1640,16 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
               <p className="mt-3 text-xs text-muted">
                 You can pick a past date from the entry screen.
               </p>
+              {onImport && (
+                <button
+                  type="button"
+                  onClick={onImport}
+                  className="mt-4 inline-flex items-center gap-2 rounded-xl border border-border bg-surface-highlight px-4 py-2.5 text-sm font-semibold text-foreground press-feedback focus-ring md:hover:border-accent-blue/60"
+                >
+                  <Upload size={16} aria-hidden="true" />
+                  Import past readings
+                </button>
+              )}
             </div>
           ) : (
             <>
@@ -1908,6 +1922,18 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
                       <span className="text-muted text-xs tabular-nums">
                         ({sortedEntries.length})
                       </span>
+                    </button>
+                  )}
+                  {onImport && (
+                    <button
+                      type="button"
+                      onClick={onImport}
+                      aria-label="Import past readings"
+                      title="Import past readings"
+                      className="px-3 py-1.5 md:px-4 md:py-2.5 rounded-xl border border-border bg-surface-highlight text-foreground transition-all font-semibold text-sm md:hover:border-accent-blue/60 press-feedback focus-ring inline-flex justify-center items-center gap-1.5 self-stretch"
+                    >
+                      <Upload size={16} aria-hidden="true" />
+                      <span className="hidden md:inline">Import</span>
                     </button>
                   )}
                 </div>

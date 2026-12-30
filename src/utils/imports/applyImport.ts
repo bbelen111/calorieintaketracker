@@ -1,6 +1,6 @@
 /**
  * Writes a confirmed import into the user's data, and takes one back (pure;
- * Node-tested in tests/utils/imports/applyImport.test.ts). The store wraps
+ * Node-tested in tests/store/importBatch.test.ts). The store wraps
  * these with persistence, phase links and snapshots.
  *
  * Undo is by value: a record is only reverted while it still holds what the

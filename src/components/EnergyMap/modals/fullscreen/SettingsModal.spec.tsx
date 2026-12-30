@@ -1558,7 +1558,7 @@ describe('SettingsModal Integrations page', () => {
       await openIntegrations(user);
 
       await user.click(
-        screen.getByRole('button', { name: 'Import data from file' })
+        screen.getByRole('button', { name: 'Restore a backup' })
       );
 
       expect(clickSpy).toHaveBeenCalledTimes(1);

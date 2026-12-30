@@ -105,6 +105,7 @@ docs/agents/               # Topic guides (see below)
 | Recipes, `RecipeIngredientPickerModal`, Recipe tab, derivation rules | `docs/agents/recipes.md` |
 | OpenRouter proxy & modes, RAG pipeline, inline camera & meal photos | `docs/agents/ai-parsing.md` |
 | Heart-rate switch, Health/BLE sync, Keytel/HRR engine, golden regression, HR UI | `docs/agents/heart-rate.md` |
+| Import data hub: sources, clash rules, batch save, undo, history permission | `docs/agents/imports.md` |
 | Preferences + Dexie sharding, identity-diffed saves, schemas, `dateKeys` | `docs/agents/storage-and-schemas.md` |
 | Local notifications, remote push, in-app notification center | `docs/agents/notifications.md` |
 | `SettingsModal` navigation & dev-only Developer cockpit (`pruneDevToolsPlugin`) | `docs/agents/settings-and-dev-tools.md` |

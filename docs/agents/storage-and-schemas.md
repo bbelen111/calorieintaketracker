@@ -55,6 +55,10 @@ Laps, telemetry, pause intervals and the GPS route of an imported session. They 
 - **Pruning is guarded:** orphan rows are removed once, at idle after load, and never when history failed to load. A failed read looks like "no sessions", and pruning against it would delete everything.
 - **Backup format 2** adds `sessionDetails`; a version 1 file still imports and clears the existing rows. Backups therefore contain GPS routes.
 
+### Import batches (`importBatches`)
+
+Dexie version 3 adds the undo records of the import hub: one `ImportBatch` per finished import, the 10 newest (`utils/data/importBatchesDatabase.ts`). They are read only when the hub opens, are not part of an export, and are cleared when a backup is restored. See `docs/agents/imports.md`.
+
 ### Data Integrity Helpers
 
 | Utility | Module | Purpose |
