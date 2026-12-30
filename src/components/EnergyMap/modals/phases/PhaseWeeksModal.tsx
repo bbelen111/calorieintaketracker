@@ -72,16 +72,23 @@ export const PhaseWeeksModal = ({
       title="All weeks"
       subtitle={phase.name}
     >
-      <div className="divide-y divide-border/50">
+      <div className="space-y-2">
         {weeks.map((week) => {
           const isExpanded = openWeek === week.number;
           return (
-            <div key={week.number} className="py-1">
+            <div
+              key={week.number}
+              className={`overflow-hidden rounded-xl ring-1 ring-inset transition ${
+                isExpanded
+                  ? 'bg-surface-highlight/60 ring-accent-blue/40'
+                  : 'bg-surface-highlight/40 ring-transparent'
+              }`}
+            >
               <button
                 type="button"
                 aria-expanded={isExpanded}
                 onClick={() => toggleWeek(week.number)}
-                className="flex w-full items-center gap-3 rounded-xl py-2.5 text-left press-feedback focus-ring"
+                className="flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left transition-colors md:hover:bg-surface-highlight/60 active:bg-surface-highlight/70 focus-ring"
               >
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold text-foreground">
@@ -113,7 +120,7 @@ export const PhaseWeeksModal = ({
               </button>
               <CollapsibleSection expanded={isExpanded}>
                 {seenWeeks.has(week.number) && (
-                  <div className="pb-3 pt-1">
+                  <div className="px-3 pb-3 pt-1">
                     <PhaseDayRow
                       days={week.days}
                       snapshots={data.dailySnapshots}
@@ -131,7 +138,7 @@ export const PhaseWeeksModal = ({
           );
         })}
         {isRunning && lastWeek >= firstToCome && (
-          <div className="flex items-start justify-between gap-3 py-3.5">
+          <div className="flex items-start justify-between gap-3 rounded-xl border border-dashed border-border px-3.5 py-3">
             <div className="min-w-0">
               <p className="text-sm font-semibold text-foreground">
                 {lastWeek === firstToCome
