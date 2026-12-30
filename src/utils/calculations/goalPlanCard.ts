@@ -112,19 +112,21 @@ export const PROJECTION_HOLDING_KG = 0.25;
 // nudge and the verdict cannot disagree.
 export const ALIGNMENT_TEXT_FASTER = 'Faster than goal target';
 
-// Short forms of those verdicts, so the card's trend and projection share one
-// line on a phone.
+// Short forms of the goal and phase verdicts, so one fits beside the pace on a
+// phone.
 const SHORT_VERDICTS: Readonly<Record<string, string>> = Object.freeze({
   'Slower than goal target': 'Slow pace',
   [ALIGNMENT_TEXT_FASTER]: 'Fast pace',
   'Not losing as expected': 'Off track',
   'Not gaining as expected': 'Off track',
   'Deviating from maintenance': 'Drifting',
+  'Too early to judge': 'Too early',
 });
 
-/** The card's wording for a verdict; unknown text passes through. */
+/** The card's wording for a verdict ("5 days ahead" is "5d ahead"); unknown
+ *  text passes through. */
 export const shortenVerdict = (text: string): string =>
-  SHORT_VERDICTS[text] ?? text;
+  SHORT_VERDICTS[text] ?? text.replace(/^(\d+) days? /, '$1d ');
 
 const CUT_GOALS = new Set<string>([
   'cutting',

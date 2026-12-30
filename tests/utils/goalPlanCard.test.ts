@@ -159,6 +159,9 @@ test('verdicts are shortened for the card; other wording passes through', () => 
   assert.equal(shortenVerdict(ALIGNMENT_TEXT_FASTER), 'Fast pace');
   assert.equal(shortenVerdict('Deviating from maintenance'), 'Drifting');
   assert.equal(shortenVerdict('On track'), 'On track');
+  assert.equal(shortenVerdict('Too early to judge'), 'Too early');
+  assert.equal(shortenVerdict('12 days behind'), '12d behind');
+  assert.equal(shortenVerdict('1 day ahead'), '1d ahead');
 });
 
 test('goal tile calorie summary: live steps formats delta and TDEE across goals and phases', () => {

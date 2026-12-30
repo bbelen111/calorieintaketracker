@@ -159,16 +159,20 @@ const SHORT_DATE: Intl.DateTimeFormatOptions = {
 };
 const PHASE_PROMPT_EXIT_MS = 240;
 
-// Shared 4-track vertical rhythm for the paired Goal / Phase split readouts
-// (label -> primary figure -> status/strip -> reference caption), so every
-// horizontal band aligns across the divider at every font-scale and density.
+// Shared 3-track vertical rhythm for the paired Goal / Phase split readouts
+// (label -> primary figure with its verdict or day strip beside it -> reference
+// caption), so every horizontal band aligns across the divider at every
+// font-scale and density.
 const SPLIT_LABEL_ROW_CLASS =
   'flex min-h-[calc(11px*var(--font-scale)+var(--spacing)*1.5)] items-center justify-between gap-1';
-const SPLIT_VALUE_CLASS = 'mt-1 text-lg leading-tight tabular-nums truncate';
-const SPLIT_SIGNAL_ROW_CLASS =
-  'mt-1.5 flex min-h-[calc(1rem*var(--font-scale))] items-center';
+// The verdict wraps below the figure only where large text leaves no room.
+const SPLIT_VALUE_ROW_CLASS =
+  'mt-1 flex flex-wrap items-baseline gap-x-1.5 leading-tight';
+const SPLIT_VALUE_CLASS =
+  'text-lg leading-tight font-extrabold tabular-nums whitespace-nowrap';
+const SPLIT_SIGNAL_CLASS = 'min-w-0 text-xs leading-tight truncate';
 const SPLIT_CAPTION_CLASS =
-  'mt-1.5 text-[11px] leading-snug text-muted truncate tabular-nums';
+  'mt-1 text-[11px] leading-snug text-muted truncate tabular-nums';
 // Negative -m-1.5 expands the interactive hit area on all four sides without
 // indenting the right content edge (plain w-full + -m-1.5 would shrink the
 // inner right edge by 3 spacing units).
@@ -382,6 +386,22 @@ const GoalCapReadout = ({
   );
 };
 
+/** A weekly rate with a small unit, so its verdict fits on the same line. */
+const PaceRate = ({
+  kgPerWeek,
+  units,
+}: {
+  kgPerWeek: number;
+  units: UnitFormatter;
+}) => {
+  const [rate, unit] = units.bodyWeight.formatRate(kgPerWeek).split(' ');
+  return (
+    <>
+      {rate} <span className="text-xs font-semibold text-muted">{unit}</span>
+    </>
+  );
+};
+
 /** Compact right-column adherence readout shared by the split progress cards. */
 const AdherenceSplitCell = ({
   ledger,
@@ -422,17 +442,11 @@ const AdherenceSplitCell = ({
           )}
         </span>
       </div>
-      <p
-        className={`${SPLIT_VALUE_CLASS} font-extrabold ${
-          hasLoggedDays ? 'text-foreground' : 'text-muted'
-        }`}
-      >
-        {hasLoggedDays ? readout : '—'}
-      </p>
       {hasLoggedDays ? (
         <>
-          <div className={SPLIT_SIGNAL_ROW_CLASS}>
-            <div className="w-full">
+          <div className="mt-1 flex items-center gap-2">
+            <p className={`${SPLIT_VALUE_CLASS} text-foreground`}>{readout}</p>
+            <div className="min-w-0 flex-1">
               <DayBalanceStrip
                 days={ledger.days}
                 variant="flat"
@@ -452,10 +466,9 @@ const AdherenceSplitCell = ({
           </p>
         </>
       ) : (
-        <div className={SPLIT_SIGNAL_ROW_CLASS}>
-          <p className="text-xs leading-tight text-muted truncate">
-            {emptyText}
-          </p>
+        <div className={SPLIT_VALUE_ROW_CLASS}>
+          <p className={`${SPLIT_VALUE_CLASS} text-muted`}>—</p>
+          <p className={`${SPLIT_SIGNAL_CLASS} text-muted`}>{emptyText}</p>
         </div>
       )}
     </div>
@@ -642,31 +655,28 @@ const GoalProgressCard = ({
           />
         )}
       </div>
-      {trend ? (
-        <>
-          <p className={`${SPLIT_VALUE_CLASS} font-extrabold text-foreground`}>
-            {units.bodyWeight.formatRate(trend.weeklyRate)}
-          </p>
-          {trend.alignment && (
-            <div className={SPLIT_SIGNAL_ROW_CLASS}>
-              <p
-                className={`text-xs leading-tight truncate ${trend.alignment.color}`}
-              >
-                {shortenVerdict(trend.alignment.text)}
-              </p>
-            </div>
+      <div className={SPLIT_VALUE_ROW_CLASS}>
+        <p
+          className={`${SPLIT_VALUE_CLASS} ${trend ? 'text-foreground' : 'text-muted'}`}
+        >
+          {trend ? (
+            <PaceRate kgPerWeek={trend.weeklyRate} units={units} />
+          ) : (
+            '—'
           )}
-        </>
-      ) : (
-        <>
-          <p className={`${SPLIT_VALUE_CLASS} font-extrabold text-muted`}>—</p>
-          <div className={SPLIT_SIGNAL_ROW_CLASS}>
-            <p className="text-xs leading-tight text-muted truncate">
-              {canOpenWeight ? 'Log weigh-in' : 'Need more data'}
+        </p>
+        {trend ? (
+          trend.alignment && (
+            <p className={`${SPLIT_SIGNAL_CLASS} ${trend.alignment.color}`}>
+              {shortenVerdict(trend.alignment.text)}
             </p>
-          </div>
-        </>
-      )}
+          )
+        ) : (
+          <p className={`${SPLIT_SIGNAL_CLASS} text-muted`}>
+            {canOpenWeight ? 'Log weigh-in' : 'Need more data'}
+          </p>
+        )}
+      </div>
       {goalTargetRate && (
         <p data-testid="goal-plan-target-rate" className={SPLIT_CAPTION_CLASS}>
           {goalTargetRate}
@@ -978,22 +988,22 @@ const PhaseProgressCard = ({
                 Pace
               </p>
             </div>
-            <p
-              className={`${SPLIT_VALUE_CLASS} font-extrabold text-foreground`}
-            >
-              {resumesOn
-                ? 'Paused'
-                : kgPerWeek === null
-                  ? 'Pending'
-                  : units.bodyWeight.formatRate(kgPerWeek)}
-            </p>
-            <div className={SPLIT_SIGNAL_ROW_CLASS}>
+            <div className={SPLIT_VALUE_ROW_CLASS}>
+              <p className={`${SPLIT_VALUE_CLASS} text-foreground`}>
+                {resumesOn ? (
+                  'Paused'
+                ) : kgPerWeek === null ? (
+                  'Pending'
+                ) : (
+                  <PaceRate kgPerWeek={kgPerWeek} units={units} />
+                )}
+              </p>
               <p
-                className={`text-xs leading-tight truncate ${PHASE_TONE_CLASSES[resumesOn ? 'neutral' : verdict.tone].text}`}
+                className={`${SPLIT_SIGNAL_CLASS} ${PHASE_TONE_CLASSES[resumesOn ? 'neutral' : verdict.tone].text}`}
               >
                 {resumesOn
                   ? `Resumes ${formatPhaseDate(resumesOn, today)}`
-                  : verdict.label}
+                  : shortenVerdict(verdict.label)}
               </p>
             </div>
             <p

@@ -514,7 +514,7 @@ describe('GoalPlanCard', () => {
     expect(progressCard).toHaveTextContent('Cut · Nov 2026');
     expect(progressCard).toHaveTextContent('Day 18 of 69 · ends Jan 16');
     expect(screen.getByTestId('goal-plan-phase-pace')).toHaveTextContent(
-      'PendingToo early to judge'
+      'PendingToo early'
     );
     expect(screen.getByTestId('goal-plan-adherence')).toHaveTextContent(
       'No logs yet'
