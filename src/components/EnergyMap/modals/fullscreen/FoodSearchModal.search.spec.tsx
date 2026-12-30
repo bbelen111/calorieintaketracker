@@ -137,8 +137,12 @@ describe('FoodSearchModal - skeletons and infinite scroll', () => {
       />
     );
 
-    expect(await screen.findByText('120 foods found')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /show more/i })).toBeNull();
+    // Longer waits, and text instead of role lookups: a role lookup names every
+    // button of 120 rows, which took most of this test's time.
+    expect(
+      await screen.findByText('120 foods found', {}, { timeout: 3000 })
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/show more/i)).toBeNull();
     expect(searchFoodsLocal).toHaveBeenCalledTimes(1);
 
     await waitFor(() => {
@@ -149,7 +153,9 @@ describe('FoodSearchModal - skeletons and infinite scroll', () => {
       activeObserver!.trigger(true);
     });
 
-    expect(await screen.findByText('240 foods found')).toBeInTheDocument();
+    expect(
+      await screen.findByText('240 foods found', {}, { timeout: 3000 })
+    ).toBeInTheDocument();
     expect(searchFoodsLocal).toHaveBeenCalledTimes(1);
   });
 
@@ -189,7 +195,7 @@ describe('FoodSearchModal - skeletons and infinite scroll', () => {
     expect(
       await screen.findByText('50 results', {}, { timeout: 3000 })
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /show more/i })).toBeNull();
+    expect(screen.queryByText(/show more/i)).toBeNull();
 
     const activeObserver = observers.at(-1);
     act(() => {
