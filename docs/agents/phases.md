@@ -40,7 +40,8 @@ A **goal** is open-ended: a direction with a fixed calorie change, and nothing t
 | `phaseProgress.ts` | Stage, days, weeks, forecast and verdict (`buildPhaseProgress`) |
 | `phaseCheckIn.ts` | When a check-in is ready, what explains the pace, the options it offers |
 | `phaseReview.ts` | End review, suggested next pace, closing, queue |
-| `phaseChart.ts` | Points and scales of the forecast chart |
+| `phaseChart.ts` | Points, scales and line labels of the forecast chart |
+| `phaseComparison.ts` | A phase as the weight tracker and Insights read it: verdict, today's planned pace, planned weight on a day |
 | `phasePresentation.ts` | All wording and tones |
 | `phaseReminders.ts` | The three reminders |
 | `phaseRecords.ts` | Loading (`normalizePhasePlans`), breaks, which phase covers a day |
@@ -48,7 +49,7 @@ A **goal** is open-ended: a direction with a fixed calorie change, and nothing t
 
 - **Pace** is percent of body weight a week. Cut 0.5 / 0.75 / 1.0, bulk 0.15 / 0.25 / 0.5, or a custom one. Above the fastest pace or below BMR warns. Only extremes are refused: over 1.5 % (cut) or 1 % (bulk), or an average target under 70 % of BMR.
 - **Forecast** uses the measured pace of the last `PACE_WINDOW_DAYS` (28) active days once there are enough weigh-ins; before that it is the plan. Break days are not counted.
-- **The measured line takes the verdict's colour** on every phase chart (`PHASE_LINE_CLASSES` in `phasePresentation.ts`: green, yellow, blue; blue while it is not judged). The plan is always grey.
+- **The measured line takes the verdict's colour** on every phase chart (`PHASE_LINE_CLASSES`, or `PHASE_LINE_COLORS` as values, in `phasePresentation.ts`: green, yellow, blue; blue while it is not judged). The plan is always grey.
 - **On track** means the forecast is within 3 days or 10 % of the days left, whichever is more. Maintain: within 1 % of the starting weight.
 - **Check-in**: every 7 days, the first on day 15, and only with 4 logged days and 3 weigh-ins in the week. It is offered, never applied by itself. After a calorie change the next two weeks are not judged.
 - **Break**: days at TDEE. The end of a `weight` phase moves back by the break; a `date` phase keeps its date.
@@ -62,6 +63,8 @@ A **goal** is open-ended: a direction with a fixed calorie change, and nothing t
 - **`PhaseInfoModal`** (`modals/info/`) explains the system from the `(i)` in the create sheet (`PhaseSheet`'s `onOpenInfo`) and on the phase screen (the `info` sheet). Its numbers come from `phasePaces.ts`; its sentences must be changed with the behaviour they describe.
 - **A phase day opens the Daily Balance day sheet** (`DayLedgerModal`). There is no separate phase day modal.
 - **Home** shows the running phase in the goal card; the only addition is the small `Check-in` / `Break` pill left of the chevron. Without a phase the goal card is untouched.
+- **Comparing weight with a phase** has one switch, `userData.phaseCompareOffFor`, read through `usePhaseComparison()` (`compared` is `null` while it is off, `running` never is). It holds the id of the phase it was turned off for, so a new phase is compared by itself. It lives in the panel behind the trend label on Insights and also decides the weight tracker's 7 and 30 day views. The tracker's Phase tab always compares.
+- **The phase chart is a button to the weight tracker** (`onOpenTracker`), which opens on its Phase tab for that phase; the tab's top row leads back through `onOpenPhase`. Not before the phase has started.
 - Every screen reads a phase through `usePhaseData()` and `buildPhaseProgress`, so Home, the Logbook and the detail screen cannot disagree.
 
 ## Motion

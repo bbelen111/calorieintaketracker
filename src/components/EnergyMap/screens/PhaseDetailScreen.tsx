@@ -52,6 +52,7 @@ interface PhaseDetailScreenProps {
   phase: PhasePlan;
   onOpenSheet: (sheet: PhaseSheetName, phaseId: string) => void;
   onOpenDay: (date: DateKey) => void;
+  onOpenTracker?: (phaseId: string) => void;
 }
 
 const CARD = 'rounded-2xl border border-border bg-surface p-5 shadow-lg md:p-6';
@@ -111,6 +112,7 @@ export const PhaseDetailScreen = ({
   phase,
   onOpenSheet,
   onOpenDay,
+  onOpenTracker,
 }: PhaseDetailScreenProps) => {
   const units = useUnits();
   const { data, today, tdee, bmr } = usePhaseData();
@@ -294,6 +296,11 @@ export const PhaseDetailScreen = ({
             data={data}
             progress={progress}
             today={today}
+            onOpenTracker={
+              isWaiting || !onOpenTracker
+                ? undefined
+                : () => onOpenTracker(phase.id)
+            }
           />
         </div>
 

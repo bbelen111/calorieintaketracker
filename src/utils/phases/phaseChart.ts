@@ -16,10 +16,15 @@ export interface ChartPoint {
   y: number;
 }
 
+interface LineLabel extends ChartPoint {
+  text: 'Plan' | 'Forecast';
+  anchor: 'start' | 'end';
+}
+
 export interface PhaseChart {
   width: number;
   height: number;
-  weighIns: ChartPoint[];
+  weighIns: (ChartPoint & { date: DateKey })[];
   trend: ChartPoint[];
   plan: ChartPoint[];
   /** From today to the forecast end; empty without a forecast. */
@@ -34,6 +39,11 @@ export interface PhaseChart {
   start: { x: number; date: DateKey };
   today: { x: number } | null;
   end: { x: number; date: DateKey };
+  /** "Plan" and "Forecast", written clear of each other's line. */
+  labels: LineLabel[];
+  place: (date: DateKey, weight: number) => ChartPoint;
+  /** The weight (kg) at a height of the chart. */
+  weightAt: (y: number) => number;
 }
 
 interface ChartFrame {
@@ -68,6 +78,28 @@ const placeNowLabel = (
     anchor: right ? 'start' : 'end',
   };
 };
+
+/**
+ * Writes a line's name beside it, off the line whatever its slope: a falling
+ * line is free at its upper right and lower left, a rising one the other way.
+ */
+const labelLine = (
+  text: LineLabel['text'],
+  spot: ChartPoint,
+  isAbove: boolean,
+  rises: boolean
+): LineLabel => {
+  const isRight = isAbove !== rises;
+  return {
+    text,
+    x: round1(spot.x + (isRight ? 8 : -8)),
+    y: round1(spot.y + (isAbove ? -6 : 16)),
+    anchor: isRight ? 'start' : 'end',
+  };
+};
+
+/** A stretch of plan shorter than this cannot carry its label. */
+const MIN_LABEL_STRETCH = 64;
 
 export const buildPhaseChart = (
   phase: PhasePlan,
@@ -153,16 +185,54 @@ export const buildPhaseChart = (
     : null;
   const trend = trendWeights.map(point);
 
+  // "Plan" sits on what is still to come, or on the days so far when the plan
+  // is over; on the side of its line that the other line is not on.
+  const isAheadLong = x(plannedEnd) - x(lastDay) >= MIN_LABEL_STRETCH;
+  const [from, to] =
+    isAheadLong && !phase.closing
+      ? [lastDay, plannedEnd]
+      : [startDate, lastDay < plannedEnd ? lastDay : plannedEnd];
+  const planDay = addDays(from, Math.round(daysBetween(from, to) / 2));
+  const planSpot = point({
+    date: planDay,
+    weight: plannedWeightOn(phase, planDay),
+  });
+  const forecastEnd =
+    hasForecast && now
+      ? point({ date: forecast.endDate, weight: forecast.weight })
+      : null;
+  const otherY =
+    planDay > lastDay && forecastEnd && now && forecastEnd.x > now.x
+      ? now.y +
+        ((forecastEnd.y - now.y) * (planSpot.x - now.x)) /
+          (forecastEnd.x - now.x)
+      : y(
+          hasStarted
+            ? trendWeightOn(
+                phase,
+                data.weightEntries,
+                planDay < lastDay ? planDay : lastDay
+              )
+            : progress.startWeight
+        );
+  const isPlanLower = planSpot.y >= otherY;
+  const rises = phase.direction === 'bulk';
+  const labels = [labelLine('Plan', planSpot, !isPlanLower, rises)];
+  if (forecastEnd && now && forecastEnd.x - now.x >= MIN_LABEL_STRETCH) {
+    const spot = {
+      x: now.x + (forecastEnd.x - now.x) * 0.55,
+      y: now.y + (forecastEnd.y - now.y) * 0.55,
+    };
+    labels.push(labelLine('Forecast', spot, isPlanLower, rises));
+  }
+
   return {
     width,
     height,
-    weighIns: entries.map(point),
+    weighIns: entries.map((entry) => ({ ...point(entry), date: entry.date })),
     trend: now ? [...trend, now] : trend,
     plan: planWeights.map(point),
-    forecast:
-      hasForecast && now
-        ? [now, point({ date: forecast.endDate, weight: forecast.weight })]
-        : [],
+    forecast: now && forecastEnd ? [now, forecastEnd] : [],
     now,
     nowLabel: now
       ? placeNowLabel(
@@ -190,6 +260,10 @@ export const buildPhaseChart = (
     start: { x: x(startDate), date: startDate },
     today: hasStarted && !phase.closing ? { x: x(today) } : null,
     end: { x: x(endDate), date: endDate },
+    labels,
+    place: (date, weight) => point({ date, weight }),
+    weightAt: (atY) =>
+      topWeight - ((atY - top) / (height - top - bottom)) * spread,
   };
 };
 

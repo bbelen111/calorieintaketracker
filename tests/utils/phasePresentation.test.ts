@@ -213,6 +213,26 @@ test('the chart runs from the start to the later of plan and forecast', () => {
   assert.ok((chart.nowLabel?.y ?? 0) < (chart.now?.y ?? 0));
 });
 
+test('line names sit off their lines, on opposite sides', () => {
+  const frame = { width: 330, height: 400, top: 34, bottom: 26, side: 12 };
+  const { data, progress } = read({ kgPerWeek: -0.45 }, makePhase());
+  const chart = buildPhaseChart(makePhase(), data, progress, TODAY, frame);
+  const [plan, forecast] = chart.labels;
+  // Behind in a cut: the plan falls below the forecast.
+  assert.deepEqual([plan.text, plan.anchor], ['Plan', 'end']);
+  assert.deepEqual([forecast.text, forecast.anchor], ['Forecast', 'start']);
+  assert.ok(plan.x < forecast.x);
+});
+
+test('a height of the chart reads back as the weight drawn there', () => {
+  const frame = { width: 330, height: 400, top: 34, bottom: 26, side: 12 };
+  const { data, progress } = read({ kgPerWeek: -0.45 }, makePhase());
+  const chart = buildPhaseChart(makePhase(), data, progress, TODAY, frame);
+  const { x, y } = chart.place(START, 80);
+  assert.equal(x, 12);
+  assert.ok(Math.abs(chart.weightAt(y) - 80) < 0.02);
+});
+
 test('the chart of a phase to come has a plan and nothing else', () => {
   const phase = makePhase({ startDate: null });
   const { data, progress } = read({}, phase);

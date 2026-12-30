@@ -280,6 +280,14 @@ export const formatPanelDate = (dateStr: string) => {
   return PANEL_DATE_FORMATTER.format(date);
 };
 
+/** `2/21`: a day under a tracker's chart. */
+export const formatTimelineLabel = (
+  dateStr: string | null | undefined
+): string =>
+  !dateStr || dateStr.length < 10
+    ? ''
+    : `${Number(dateStr.slice(5, 7))}/${Number(dateStr.slice(8, 10))}`;
+
 /**
  * Format a YYYY-MM-DD date string into a compact snapshot label
  * (e.g. "Aug 27"). The year is appended only when the entry is not

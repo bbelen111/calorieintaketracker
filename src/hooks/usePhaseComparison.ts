@@ -4,7 +4,10 @@ import { useEnergyMapStore } from '../store/useEnergyMapStore.ts';
 import { buildPhaseComparison } from '../utils/phases/phaseComparison.ts';
 import { findCurrentPhase } from '../utils/phases/phaseProgress.ts';
 import { usePhaseData } from './usePhaseData.ts';
+import type { PhasePlan } from '../types/phasePlan.ts';
+import type { DateKey } from '../types/primitives.ts';
 import type { PhaseComparison } from '../utils/phases/phaseComparison.ts';
+import type { PhaseData } from '../utils/phases/phaseProgress.ts';
 
 interface PhaseComparisonState {
   /** The running phase, whether or not the user compares with it. */
@@ -12,6 +15,9 @@ interface PhaseComparisonState {
   /** The same while "Compare with phase" is on, else `null`. */
   compared: PhaseComparison | null;
   setCompared: (isOn: boolean) => void;
+  phasePlans: readonly PhasePlan[];
+  data: PhaseData;
+  today: DateKey;
 }
 
 /**
@@ -48,5 +54,8 @@ export const usePhaseComparison = (): PhaseComparisonState => {
     running,
     compared: phaseId !== null && phaseId !== offFor ? running : null,
     setCompared,
+    phasePlans,
+    data,
+    today,
   };
 };

@@ -1,4 +1,5 @@
 import { memo, useMemo } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { useGraphRefresh } from '../../../hooks/useContentRefresh.ts';
 import { useUnits } from '../../../hooks/useUnits.ts';
 import {
@@ -24,6 +25,8 @@ interface PhaseForecastChartProps {
   today: DateKey;
   /** `card` is the short version in the Logbook: no weigh-ins, no legend. */
   size?: 'full' | 'card';
+  /** Makes the full chart a button to the weight tracker. */
+  onOpenTracker?: () => void;
 }
 
 const FRAMES = {
@@ -43,6 +46,7 @@ export const PhaseForecastChart = memo(function PhaseForecastChart({
   progress,
   today,
   size = 'full',
+  onOpenTracker,
 }: PhaseForecastChartProps) {
   const units = useUnits();
   const isFull = size === 'full';
@@ -66,14 +70,15 @@ export const PhaseForecastChart = memo(function PhaseForecastChart({
 
   const viewBox = `0 0 ${width} ${height}`;
 
-  return (
+  const label = `Weight from ${day(chart.start.date)} to ${day(chart.end.date)}, now ${weight}`;
+  const content = (
     <div ref={chartRef} data-testid="phase-chart">
       <div className="relative">
         <svg
           viewBox={viewBox}
           className="block h-auto w-full"
           role="img"
-          aria-label={`Weight from ${day(chart.start.date)} to ${day(chart.end.date)}, now ${weight}`}
+          aria-label={label}
         >
           {range && (
             <rect
@@ -228,8 +233,27 @@ export const PhaseForecastChart = memo(function PhaseForecastChart({
               Break
             </span>
           )}
+          {onOpenTracker && (
+            <span className="ml-auto inline-flex items-center gap-0.5 text-xs font-semibold text-accent-blue">
+              Tracker
+              <ChevronRight size={14} aria-hidden="true" />
+            </span>
+          )}
         </div>
       )}
     </div>
+  );
+
+  return onOpenTracker ? (
+    <button
+      type="button"
+      onClick={onOpenTracker}
+      aria-label={`${label}. Open in the weight tracker`}
+      className="block w-full rounded-xl text-left pressable-card focus-ring"
+    >
+      {content}
+    </button>
+  ) : (
+    content
   );
 });

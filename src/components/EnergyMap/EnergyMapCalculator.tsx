@@ -133,6 +133,7 @@ import {
 } from '../../utils/data/dateKeys.ts';
 import { isAndroid } from '../../utils/platform.ts';
 import { closeTopmostStackedModal } from '../../utils/visuals/modalStack.ts';
+import type { WeightTrackerRequest } from './modals/fullscreen/trackerTypes.ts';
 import type { ComponentProps, JSX } from 'react';
 import type { PluginListenerHandle } from '@capacitor/core';
 import type { ActivityHubTitle } from './common/ActivityHubTitle.tsx';
@@ -1346,12 +1347,21 @@ export const EnergyMapCalculator = () => {
     copy: BODY_FAT_ENTRY_COPY,
   });
 
+  // Which tab, and which phase, the weight tracker opens on.
+  const [weightTrackerRequest, setWeightTrackerRequest] =
+    useState<WeightTrackerRequest | null>(null);
+  const { clearError: clearWeightEntryError } = weightEntry;
+  const handleWeightTrackerOpened = useCallback(() => {
+    clearWeightEntryError();
+    setWeightTrackerRequest(null);
+  }, [clearWeightEntryError]);
+
   const trackerCrossfade = useTrackerCrossfade({
     weightModal: weightTrackerModal,
     bodyFatModal: bodyFatTrackerModal,
     preloadWeight: WeightTrackerModal.preload,
     preloadBodyFat: BodyFatTrackerModal.preload,
-    onOpenWeight: weightEntry.clearError,
+    onOpenWeight: handleWeightTrackerOpened,
     onOpenBodyFat: bodyFatEntry.clearError,
   });
 
@@ -1359,6 +1369,17 @@ export const EnergyMapCalculator = () => {
   // not on `trackerCrossfade`, which changes whenever a tracker opens.
   const { openWeight: openWeightTracker, openBodyFat: openBodyFatTracker } =
     trackerCrossfade;
+  const openWeightTrackerOn = useCallback(
+    (request: WeightTrackerRequest) => {
+      openWeightTracker();
+      setWeightTrackerRequest(request);
+    },
+    [openWeightTracker]
+  );
+  const openPhaseInWeightTracker = useCallback(
+    (phaseId: string) => openWeightTrackerOn({ view: 'phase', phaseId }),
+    [openWeightTrackerOn]
+  );
   const { openAdd: openWeightAdd, openEdit: openWeightEdit } = weightEntry;
   const { openAdd: openBodyFatAdd, openEdit: openBodyFatEdit } = bodyFatEntry;
 
@@ -2253,6 +2274,17 @@ export const EnergyMapCalculator = () => {
     }
   }, [goToScreen, logbookIndex]);
 
+  // From the tracker's Phase tab: the phase is under it, or one screen away.
+  const { closeWeight: closeWeightTracker } = trackerCrossfade;
+  const openPhaseFromWeightTracker = useCallback(
+    (phaseId: string) => {
+      setSelectedPhaseId(phaseId);
+      goToScreen(logbookIndex);
+      closeWeightTracker();
+    },
+    [goToScreen, logbookIndex, closeWeightTracker]
+  );
+
   // Home's "Start a phase": go to the Logbook list (leaving any open phase
   // detail), where phases are created.
   const openLogbookFromHome = useCallback(() => {
@@ -2574,9 +2606,15 @@ export const EnergyMapCalculator = () => {
           phase={selectedPhase}
           onOpenSheet={openPhaseSheet}
           onOpenDay={handleOpenDayLedgerDetail}
+          onOpenTracker={openPhaseInWeightTracker}
         />
       ),
-    [selectedPhase, openPhaseSheet, handleOpenDayLedgerDetail]
+    [
+      selectedPhase,
+      openPhaseSheet,
+      handleOpenDayLedgerDetail,
+      openPhaseInWeightTracker,
+    ]
   );
 
   const selectedDateMealTypeItemCounts = useMemo(() => {
@@ -2713,7 +2751,7 @@ export const EnergyMapCalculator = () => {
         userData={userData}
         selectedGoal={selectedGoal}
         weightEntries={weightEntries}
-        onOpenWeightTracker={trackerCrossfade.openWeight}
+        onOpenWeightTracker={openWeightTrackerOn}
         bodyFatEntries={bodyFatEntries}
         bodyFatTrackingEnabled={userData.bodyFatTrackingEnabled}
         onOpenBodyFatTracker={trackerCrossfade.openBodyFat}
@@ -3043,6 +3081,8 @@ export const EnergyMapCalculator = () => {
             onSwitchToBodyFat={trackerCrossfade.switchToBodyFat}
             fadeIn={trackerCrossfade.fadeIn.weight}
             onEntered={trackerCrossfade.handleWeightEntered}
+            openOn={weightTrackerRequest}
+            onOpenPhase={openPhaseFromWeightTracker}
           />
         </Suspense>
       )}

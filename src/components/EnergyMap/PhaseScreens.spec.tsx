@@ -429,6 +429,29 @@ describe('planning a phase', () => {
 });
 
 describe('during a phase', () => {
+  it('opens the weight tracker from the chart, once the phase has begun', () => {
+    const onOpenTracker = vi.fn();
+    const phase = makePhase();
+    seed([phase]);
+    const props = { onOpenSheet: vi.fn(), onOpenDay, onOpenTracker };
+    const { rerender } = render(<PhaseDetailScreen phase={phase} {...props} />);
+    fireEvent.click(
+      screen.getByRole('button', { name: /Open in the weight tracker/ })
+    );
+    expect(onOpenTracker).toHaveBeenCalledWith(phase.id);
+
+    rerender(
+      <PhaseDetailScreen
+        key="queued"
+        phase={{ ...phase, startDate: null }}
+        {...props}
+      />
+    );
+    expect(
+      screen.queryByRole('button', { name: /Open in the weight tracker/ })
+    ).toBeNull();
+  });
+
   it('takes a break at TDEE and resumes early', async () => {
     seed([makePhase()]);
     render(<Harness />);
