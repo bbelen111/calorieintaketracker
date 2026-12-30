@@ -1965,7 +1965,6 @@ export const EnergyMapCalculator = () => {
     isSelectedRange,
     liveStepData,
     effectiveTrackerStepRange,
-    effectiveCalorieTargetType,
     healthSyncConnected,
     activeTargetResolution,
     activeTargetCue,
@@ -2757,7 +2756,6 @@ export const EnergyMapCalculator = () => {
         activeHub={activeActivityHub}
         onBack={handleBackToActivity}
         hubContent={activityHubContent}
-        isLiveStepsTarget={effectiveCalorieTargetType === 'live_steps'}
         liveStepData={liveStepData}
         healthConnectStatus={healthConnect.status}
         healthConnectLoading={healthConnect.isLoading}

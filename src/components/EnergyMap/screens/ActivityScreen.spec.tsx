@@ -359,7 +359,7 @@ describe('ActivityScreen', () => {
     expect(within(cardioCard!).getByText(/\+\d+ EPOC/)).toBeInTheDocument();
   });
 
-  it('renders connected Health Steps card with live dot, Floors, Active badge, and Step Tracker shortcut', async () => {
+  it('renders connected Health Steps card with live dot, Floors, and Step Tracker shortcut', async () => {
     const user = userEvent.setup();
     const onOpenStepsHub = vi.fn();
     const onOpenStepTracker = vi.fn();
@@ -377,7 +377,6 @@ describe('ActivityScreen', () => {
     renderActivityScreen({
       healthConnectStatus: HealthConnectStatus.CONNECTED,
       liveStepData,
-      isLiveStepsTarget: true,
       onOpenStepsHub,
       onOpenStepTracker,
     });
@@ -385,7 +384,8 @@ describe('ActivityScreen', () => {
     const stepsCard = screen
       .getByRole('heading', { name: "Today's Steps" })
       .closest<HTMLElement>('[role="button"]');
-    expect(within(stepsCard!).getByText('Active')).toBeInTheDocument();
+    expect(stepsCard).toHaveClass('border-border');
+    expect(within(stepsCard!).queryByText('Active')).not.toBeInTheDocument();
     expect(within(stepsCard!).queryByText(/Synced/i)).not.toBeInTheDocument();
     expect(within(stepsCard!).getByLabelText(/Synced/i)).toBeInTheDocument();
     expect(within(stepsCard!).getByText(/4\.7 km/)).toBeInTheDocument();
@@ -901,7 +901,6 @@ describe('ActivityScreen', () => {
         lastSynced: new Date(),
         tefContext: { mode: 'target' },
       },
-      isLiveStepsTarget: true,
       onOpenStepsHub,
     });
 

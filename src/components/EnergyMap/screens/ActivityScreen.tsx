@@ -80,7 +80,6 @@ interface ActivityHeroListProps extends Pick<
   | 'stepGoal'
 > {
   userData?: UserData;
-  isLiveStepsTarget?: boolean;
   onOpenStepsHub?: () => void;
   onOpenWorkoutHub?: () => void;
   onOpenCardioHub?: () => void;
@@ -237,7 +236,6 @@ const ActivitySessionWeeklyStrip = ({
 
 const ActivityHeroList = memo(function ActivityHeroList({
   userData,
-  isLiveStepsTarget = false,
   liveStepData,
   healthConnectStatus,
   healthConnectLoading,
@@ -561,7 +559,6 @@ const ActivityHeroList = memo(function ActivityHeroList({
             healthConnectStatus={healthConnectStatus}
             healthConnectLoading={healthConnectLoading}
             healthConnectError={healthConnectError}
-            isTarget={isLiveStepsTarget}
             onConnectHealth={onConnectHealth}
             onRefreshSteps={onRefreshSteps}
             onOpenBreakdown={onOpenBreakdown}
@@ -879,7 +876,6 @@ export const ActivityScreen = memo(function ActivityScreen({
   activeHub = null,
   hubContent = null,
   onBack,
-  isLiveStepsTarget = false,
   liveStepData,
   healthConnectStatus,
   healthConnectLoading,
@@ -931,7 +927,6 @@ export const ActivityScreen = memo(function ActivityScreen({
         ) : (
           <ActivityHeroList
             userData={userData}
-            isLiveStepsTarget={isLiveStepsTarget}
             liveStepData={liveStepData}
             healthConnectStatus={healthConnectStatus}
             healthConnectLoading={healthConnectLoading}

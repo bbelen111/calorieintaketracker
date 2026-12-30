@@ -41,7 +41,6 @@ interface LiveStepsCardProps {
   healthConnectStatus?: string;
   healthConnectLoading?: boolean;
   healthConnectError?: string | null;
-  isTarget?: boolean;
   onConnectHealth?: () => void;
   onRefreshSteps?: () => void;
   onOpenBreakdown?: (request: BreakdownRequest) => void;
@@ -199,7 +198,6 @@ export const LiveStepsCard = ({
   healthConnectStatus,
   healthConnectLoading,
   healthConnectError,
-  isTarget = false,
   onConnectHealth,
   onRefreshSteps,
   onOpenBreakdown,
@@ -273,9 +271,7 @@ export const LiveStepsCard = ({
           tabIndex={0}
           onClick={handleFallbackActivate}
           onKeyDown={handleFallbackKeyDown}
-          className={`w-full bg-surface rounded-2xl p-5 border text-left md:hover:border-accent-green/40 transition-all focus-ring cursor-pointer active:scale-[0.99] shadow-lg activity-hero-card activity-hero-card-steps ${
-            isTarget ? 'border-accent-blue/40' : 'border-border'
-          } ${className}`}
+          className={`w-full bg-surface rounded-2xl p-5 border border-border text-left md:hover:border-accent-green/40 transition-all focus-ring cursor-pointer active:scale-[0.99] shadow-lg activity-hero-card activity-hero-card-steps ${className}`}
         >
           <div className="flex items-start justify-between gap-3 mb-4">
             <div className="flex items-center gap-3 min-w-0">
@@ -295,11 +291,6 @@ export const LiveStepsCard = ({
                     size={14}
                     gap={0}
                   />
-                  {isTarget && (
-                    <span className="shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full border border-accent-blue/25 bg-accent-blue/10 text-accent-blue leading-none">
-                      Active
-                    </span>
-                  )}
                 </div>
                 <p className="text-muted text-sm truncate mt-0.5 tabular-nums">
                   {subtitle}
@@ -391,9 +382,7 @@ export const LiveStepsCard = ({
         tabIndex={0}
         onClick={() => onOpenStepTracker?.()}
         onKeyDown={handleFallbackKeyDown}
-        className={`w-full bg-surface rounded-2xl p-5 border text-left md:hover:border-accent-blue/40 transition-all focus-ring cursor-pointer active:scale-[0.99] shadow-lg ${
-          isTarget ? 'border-accent-blue/40' : 'border-border'
-        } ${className}`}
+        className={`w-full bg-surface rounded-2xl p-5 border border-border text-left md:hover:border-accent-blue/40 transition-all focus-ring cursor-pointer active:scale-[0.99] shadow-lg ${className}`}
       >
         <div className="flex items-start justify-between gap-2 mb-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -405,11 +394,6 @@ export const LiveStepsCard = ({
                 <h2 className="text-foreground font-bold text-lg">
                   Today&apos;s Steps
                 </h2>
-                {isTarget && (
-                  <span className="shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full border border-accent-blue/25 bg-accent-blue/10 text-accent-blue leading-none">
-                    Active
-                  </span>
-                )}
               </div>
               <p className="text-muted text-sm mt-0.5">
                 {stepBurn > 0
@@ -703,9 +687,7 @@ export const LiveStepsCard = ({
           tabIndex={0}
           onClick={handleCardActivate}
           onKeyDown={handleCardKeyDown}
-          className={`w-full bg-surface rounded-2xl p-5 border text-left md:hover:border-accent-green/40 transition-all focus-ring cursor-pointer active:scale-[0.99] shadow-lg activity-hero-card activity-hero-card-steps ${
-            isTarget ? 'border-accent-blue/40' : 'border-border'
-          } ${className}`}
+          className={`w-full bg-surface rounded-2xl p-5 border border-border text-left md:hover:border-accent-green/40 transition-all focus-ring cursor-pointer active:scale-[0.99] shadow-lg activity-hero-card activity-hero-card-steps ${className}`}
         >
           <div className="flex items-start justify-between gap-3 mb-4">
             <div className="flex items-center gap-3 min-w-0">
@@ -730,11 +712,6 @@ export const LiveStepsCard = ({
                     title={syncStatusLabel}
                     aria-label={syncStatusLabel}
                   />
-                  {isTarget && (
-                    <span className="shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full border border-accent-blue/25 bg-accent-blue/10 text-accent-blue leading-none">
-                      Active
-                    </span>
-                  )}
                 </div>
                 <p className="text-muted text-sm truncate mt-0.5 tabular-nums">
                   {subtitleText}
@@ -826,9 +803,7 @@ export const LiveStepsCard = ({
         tabIndex={0}
         onClick={() => onOpenStepTracker?.()}
         onKeyDown={handleCardKeyDown}
-        className={`w-full bg-surface rounded-2xl p-4 border text-left md:hover:border-accent-blue/40 transition-all focus-ring cursor-pointer active:scale-[0.99] ${
-          isTarget ? 'border-accent-blue/40' : 'border-border'
-        } ${className}`}
+        className={`w-full bg-surface rounded-2xl p-4 border border-border text-left md:hover:border-accent-blue/40 transition-all focus-ring cursor-pointer active:scale-[0.99] ${className}`}
       >
         <div className="flex items-start justify-between gap-2 mb-3">
           <div className="min-w-0">
@@ -836,11 +811,6 @@ export const LiveStepsCard = ({
               <h2 className="text-foreground font-bold text-lg">
                 Today&apos;s Steps
               </h2>
-              {isTarget && (
-                <span className="shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full border border-accent-blue/25 bg-accent-blue/10 text-accent-blue leading-none">
-                  Active
-                </span>
-              )}
             </div>
             <p className="text-muted text-sm flex items-center gap-1.5 mt-0.5">
               <span className="w-1.5 h-1.5 bg-accent-blue rounded-full animate-pulse" />
