@@ -761,7 +761,7 @@ const buildMeasurementModel = ({
  * @param args.steps steps today
  * @param args.stepGoal daily step goal
  * @param args.tdee today's goal-seeded TDEE
- * @param args.goalDailyBalanceTarget phase-lock-aware target, positive = deficit
+ * @param args.goalDailyBalanceTarget the running phase’s gap, else the goal’s; positive = deficit
  * @param args.phase the running phase
  * @param args.restingHr resting HR baseline as of today
  * @param args.exerciseBurn training + cardio kcal today

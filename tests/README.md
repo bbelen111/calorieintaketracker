@@ -54,15 +54,15 @@ Representative surfaces with behaviour specs today (not a per-file percentage sn
 
 | Area | Covered surfaces |
 | --- | --- |
-| Hooks | `useAnimatedModal`, `useNetworkStatus`, `useHardwareBackButton`, `useHealthConnect`, `useKeyboardVisible`, `useSwipeableScreens`, `useElementSize`, `useDaySwapAnimation`, `useFoodBrowser`, `useFoodCatalogWarmUp`, `useContentRefresh`, `useDatedMetricEntry`, `useTrackerCrossfade`, `useCardioSessionController`, `useTrainingSessionController`, `useFoodNutrientPicker`, `useManualFoodEntry`, `useFoodLoggingFlow`, `usePhaseCreationController`, `usePhaseDailyLogController`, `useRestingHeartRateEntry`, `useLiveHeartRateFlow`, `useCalorieTargetAndBreakdown`, `useProfilePickersController` |
+| Hooks | `useAnimatedModal`, `useNetworkStatus`, `useHardwareBackButton`, `useHealthConnect`, `useKeyboardVisible`, `useSwipeableScreens`, `useElementSize`, `useDaySwapAnimation`, `useFoodBrowser`, `useFoodCatalogWarmUp`, `useContentRefresh`, `useDatedMetricEntry`, `useTrackerCrossfade`, `useCardioSessionController`, `useTrainingSessionController`, `useFoodNutrientPicker`, `useManualFoodEntry`, `useFoodLoggingFlow`, `useRestingHeartRateEntry`, `useLiveHeartRateFlow`, `useCalorieTargetAndBreakdown`, `useProfilePickersController` |
 | Shared utilities / bridges | `modalStack`, `barcodeScanner`, `platform`, `theme`, `fileShare` |
 | Shared chrome | `ScreenTabs`, `AppHeader`, `ModalShell`, `TrackerSelectionCard`, `CalendarMonthHeader` + `TrackerQuickDatePopover`, `FullscreenHeaderButtons`, `CardStatSplit`, `SegmentedToggle`, `HeroProgressOutline`, `NotchedCardSurface` |
 | Modals | `ConfirmActionModal`, `GoalModal`, `DailyNeatOverrideModal`, `SettingsModal`, `DayLedgerListModal`, `CalendarPickerModal`, `FoodSearchModal` (incl. camera), `CalorieBreakdownModal`, tracker modals, `RecipeIngredientPickerModal` |
 | Screens / integration | the real orchestrator plus `InsightsScreen`, `TrackerScreen`, `HomeScreen`, `LogbookScreen`, `ActivityScreen`, `StepsHubScreen` and the other carousel screens (mounted through the orchestrator) |
 
 `hooks/useSwipeableScreens.ts` is driven through the tab bar; its DOM drag/settle wiring is still not
-directly asserted, and its pure loop math belongs to `tests/utils/carouselLoop.test.ts`. `PhaseDetailScreen`
-is the remaining screen with only light coverage — extend it with the next Phase-detail change.
+directly asserted, and its pure loop math belongs to `tests/utils/carouselLoop.test.ts`. The phase
+screens and sheets are covered by `EnergyMap/PhaseScreens.spec.tsx`.
 
 **Platform specs live beside their sources, not in the Node tier.** `src/utils/platform.spec.ts`,
 `src/utils/theme.spec.ts` and `src/services/fileShare.spec.ts` are UI-tier specs even though they cover

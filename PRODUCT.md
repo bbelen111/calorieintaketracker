@@ -13,7 +13,7 @@ The UI is one custom design system rendered inside a WebView on both OSes, not p
 ## Users
 
 - **Primary user today: the maintainer.** Daily personal use on a phone. Confirmed: personal for now, planned for a testing circle next, with an eventual public release.
-- **Future audience: not yet defined.** The shipped vocabulary — Lean Bulk / Moderate Cut / Aggressive Cut, gram-anchored macro targets, phase logs, body-fat tracking, training and cardio sessions, EPOC — addresses someone who already understands TDEE, macros and bulk/cut cycles rather than a first-time dieter. Inferred from the shipped feature set, not confirmed by the maintainer. Public-release audience, pricing and launch scope are undecided.
+- **Future audience: not yet defined.** The shipped vocabulary — Lean Bulk / Moderate Cut / Aggressive Cut, gram-anchored macro targets, planned phases, body-fat tracking, training and cardio sessions, EPOC — addresses someone who already understands TDEE, macros and bulk/cut cycles rather than a first-time dieter. Inferred from the shipped feature set, not confirmed by the maintainer. Public-release audience, pricing and launch scope are undecided.
 
 ## Product Purpose
 
@@ -44,7 +44,7 @@ That history is what a neighboring tracker could not truthfully copy: the mechan
 - Five-screen swipeable surface — Logbook, Tracker, Home (default), Activity (with Steps, Workouts, and Cardio hubs), Insights — plus the Phase detail drill-down and fullscreen Calorie Map modal outside the carousel.
 - Food logging by local catalog search, barcode scan, or AI chat; entries may carry fiber, sodium, saturated fat and sugars, each nullable when untracked.
 - Steps synced from the OS health store (never typed in); cardio and training sessions by intensity or heart rate; EPOC with an adjustable carryover window.
-- Five goals and dual-mode phases (`goal` / `target`) with smart daily-delta planning and feasible-date bands; macro targets with gram locks; an optional Calorie-Target step estimate for days with no tracked steps, always labelled as an estimate and frozen into the day's snapshot.
+- Five open-ended goals, and phases: plans with an end (a target weight or a date) that set the daily calories, forecast the finish, offer a weekly check-in and close with a review; macro targets with gram locks; an optional Calorie-Target step estimate for days with no tracked steps, always labelled as an estimate and frozen into the day's snapshot.
 - Derived daily snapshots, a Daily Ledger calendar, and rolling energy-balance windows of 3/7/14/28 days.
 - A Tracker month-pill quick date picker (6-week calendar with intake-progress rims) beside the full Calendar and an inline Active target dropdown; a **Compare Goals** tab in the calorie breakdown that computes every goal from the live target path.
 - Insights split into dedicated Weight, Body Fat, Body Composition, Resting Heart Rate, Adaptive Thermogenesis and Rolling Balance cards, with honest empty states rather than zeros.
