@@ -20,7 +20,7 @@ import type { Untrusted } from '../types/primitives.ts';
 
 export const PUSH_INSTALLATION_ID_KEY = 'energyMapPushInstallationId';
 export const PUSH_REGISTRATION_CACHE_KEY = 'energyMapPushRegistrationCache';
-export const APP_VERSION_LABEL = '0.2.0';
+export const APP_VERSION_LABEL = '0.3.0';
 
 const DEFAULT_PUSH_API_BASE =
   'https://calorieintaketracker.vercel.app/api/push';
