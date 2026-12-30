@@ -1,0 +1,221 @@
+import { useMemo } from 'react';
+import { useUnits } from '../../../hooks/useUnits.ts';
+import {
+  buildPhaseChart,
+  toPolyline,
+} from '../../../utils/phases/phaseChart.ts';
+import {
+  describeVerdict,
+  formatPhaseDate,
+} from '../../../utils/phases/phasePresentation.ts';
+import type { PhaseTone } from '../../../utils/phases/phasePresentation.ts';
+import type {
+  PhaseData,
+  PhaseProgress,
+} from '../../../utils/phases/phaseProgress.ts';
+import type { PhasePlan } from '../../../types/phasePlan.ts';
+import type { DateKey } from '../../../types/primitives.ts';
+
+interface PhaseForecastChartProps {
+  phase: PhasePlan;
+  data: PhaseData;
+  progress: PhaseProgress;
+  today: DateKey;
+  /** `card` is the short version in the Logbook: no weigh-ins, no legend. */
+  size?: 'full' | 'card';
+}
+
+const FRAMES = {
+  full: { width: 320, height: 158, top: 16, bottom: 17, side: 6 },
+  card: { width: 320, height: 94, top: 14, bottom: 17, side: 6 },
+} as const;
+
+const FORECAST_STROKE: Record<PhaseTone, string> = {
+  good: 'stroke-accent-green',
+  warn: 'stroke-accent-yellow',
+  info: 'stroke-accent-blue',
+  neutral: 'stroke-muted',
+};
+
+const LEGEND_LINE = 'inline-block w-4 border-t-2';
+const LEGEND_BORDER: Record<PhaseTone, string> = {
+  good: 'border-accent-green',
+  warn: 'border-accent-yellow',
+  info: 'border-accent-blue',
+  neutral: 'border-muted',
+};
+
+/** Weight so far, the plan, and where the current pace leads. */
+export const PhaseForecastChart = ({
+  phase,
+  data,
+  progress,
+  today,
+  size = 'full',
+}: PhaseForecastChartProps) => {
+  const units = useUnits();
+  const isFull = size === 'full';
+  const chart = useMemo(
+    () => buildPhaseChart(phase, data, progress, today, FRAMES[size]),
+    [phase, data, progress, today, size]
+  );
+  const { tone } = describeVerdict(phase, progress, today);
+  const { width, height, now, nowLabel, range } = chart;
+  const weight = units.bodyWeight.format(progress.weight, { fixed: 1 });
+  const day = (date: DateKey) => formatPhaseDate(date, today);
+  // "Today" gives way to the dates at the ends.
+  const todayShare = chart.today ? chart.today.x / width : null;
+  const showToday =
+    todayShare !== null && todayShare > 0.22 && todayShare < 0.78;
+
+  return (
+    <div data-testid="phase-chart">
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="block h-auto w-full"
+        role="img"
+        aria-label={`Weight from ${day(chart.start.date)} to ${day(chart.end.date)}, now ${weight}`}
+      >
+        {range && (
+          <rect
+            x={0}
+            y={range.y}
+            width={width}
+            height={range.height}
+            rx={4}
+            className="fill-accent-green/10"
+          />
+        )}
+        {chart.breaks.map((pause) => (
+          <rect
+            key={pause.x}
+            x={pause.x}
+            y={0}
+            width={pause.width}
+            height={height}
+            className="fill-accent-blue/10"
+          />
+        ))}
+        <line
+          x1={0}
+          x2={width}
+          y1={height - 0.5}
+          y2={height - 0.5}
+          className="stroke-border"
+        />
+        {isFull && now && chart.today && (
+          <line
+            x1={now.x}
+            x2={now.x}
+            y1={0}
+            y2={height}
+            strokeDasharray="2 4"
+            className="stroke-border"
+          />
+        )}
+        <polyline
+          points={toPolyline(chart.plan)}
+          fill="none"
+          strokeWidth={1.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="stroke-muted/60"
+        />
+        {isFull &&
+          chart.weighIns.map((point) => (
+            <circle
+              key={point.x}
+              cx={point.x}
+              cy={point.y}
+              r={1.6}
+              className="fill-accent-blue/40"
+            />
+          ))}
+        {chart.forecast.length > 0 && (
+          <polyline
+            points={toPolyline(chart.forecast)}
+            fill="none"
+            strokeWidth={2}
+            strokeDasharray="5 5"
+            strokeLinecap="round"
+            className={FORECAST_STROKE[tone]}
+          />
+        )}
+        {chart.trend.length > 1 && (
+          <polyline
+            points={toPolyline(chart.trend)}
+            fill="none"
+            strokeWidth={2.5}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="stroke-accent-blue"
+          />
+        )}
+        {now && (
+          <circle
+            cx={now.x}
+            cy={now.y}
+            r={4}
+            strokeWidth={2}
+            className="fill-accent-blue stroke-surface"
+          />
+        )}
+        {nowLabel && (
+          <text
+            x={nowLabel.x}
+            y={nowLabel.y}
+            textAnchor={nowLabel.anchor}
+            fontSize={12}
+            className="fill-foreground font-bold"
+          >
+            {weight}
+          </text>
+        )}
+      </svg>
+      <div className="relative mt-1.5 flex justify-between text-[10px] text-muted">
+        <span>{day(chart.start.date)}</span>
+        {showToday && (
+          <span
+            className="absolute -translate-x-1/2"
+            style={{ left: `${(todayShare ?? 0) * 100}%` }}
+          >
+            Today
+          </span>
+        )}
+        <span>{day(chart.end.date)}</span>
+      </div>
+      {isFull && (
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted">
+          <span className="inline-flex items-center gap-1.5">
+            <span className={`${LEGEND_LINE} border-accent-blue`} />
+            Trend
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className={`${LEGEND_LINE} border-muted/60`} />
+            Plan
+          </span>
+          {chart.forecast.length > 0 && (
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                className={`${LEGEND_LINE} border-dashed ${LEGEND_BORDER[tone]}`}
+              />
+              Forecast
+            </span>
+          )}
+          {range && (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-4 rounded-xs bg-accent-green/20" />
+              1% range
+            </span>
+          )}
+          {chart.breaks.length > 0 && (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-4 rounded-xs bg-accent-blue/20" />
+              Break
+            </span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};

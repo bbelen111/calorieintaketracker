@@ -178,7 +178,6 @@ export const CalorieMapModal = memo(function CalorieMapModal({
       trainingTypes: state.trainingTypes,
       heartRateProfile: state.heartRateProfile,
       isGoalSetByPhase: state.isGoalSetByPhase,
-      activePhaseId: state.activePhaseId,
       pinnedCalorieTargets: state.pinnedCalorieTargets ?? [],
       hasSeenPinHint: state.userData?.hasSeenCalorieMapPinHint === true,
       confirmCalorieTargetSwitch:
@@ -253,7 +252,6 @@ export const CalorieMapModal = memo(function CalorieMapModal({
       trainingTypes: store.trainingTypes,
       heartRateProfile: store.heartRateProfile,
       isGoalSetByPhase: store.isGoalSetByPhase,
-      activePhaseId: store.activePhaseId,
       selectedDay,
       selectedGoal,
       quickEstimateTefContext,
@@ -266,7 +264,6 @@ export const CalorieMapModal = memo(function CalorieMapModal({
       store.trainingTypes,
       store.heartRateProfile,
       store.isGoalSetByPhase,
-      store.activePhaseId,
       selectedDay,
       selectedGoal,
       quickEstimateTefContext,

@@ -480,7 +480,6 @@ export const HomeScreen = memo(function HomeScreen({
       calculateTargetForGoal: state.calculateTargetForGoal,
       heartRateProfile: state.heartRateProfile,
       isGoalSetByPhase: state.isGoalSetByPhase,
-      activePhaseId: state.activePhaseId,
       activePhase: state.activePhase,
       phases: state.phases,
       goalDurationDays: state.goalDurationDays,
@@ -708,7 +707,6 @@ export const HomeScreen = memo(function HomeScreen({
       trainingTypes: resolvedTrainingTypes,
       heartRateProfile: store.heartRateProfile,
       isGoalSetByPhase: store.isGoalSetByPhase,
-      activePhaseId: store.activePhaseId,
     }),
     [
       resolvedUserData,
@@ -717,7 +715,6 @@ export const HomeScreen = memo(function HomeScreen({
       resolvedTrainingTypes,
       store.heartRateProfile,
       store.isGoalSetByPhase,
-      store.activePhaseId,
     ]
   );
   const todayBreakdown = useMemo(

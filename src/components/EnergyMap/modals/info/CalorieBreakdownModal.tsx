@@ -161,7 +161,6 @@ export const CalorieBreakdownModal = ({
       trainingTypes: state.trainingTypes,
       heartRateProfile: state.heartRateProfile,
       isGoalSetByPhase: state.isGoalSetByPhase,
-      activePhaseId: state.activePhaseId,
       calculateTargetForGoal: state.calculateTargetForGoal,
     }),
     shallow
@@ -203,9 +202,6 @@ export const CalorieBreakdownModal = ({
 
   const hasActivePhaseDelta =
     Boolean(store.isGoalSetByPhase) &&
-    store.userData?.phaseGoalCalorieDeltaSourcePhaseId != null &&
-    store.userData?.phaseGoalCalorieDeltaSourcePhaseId ===
-      store.activePhaseId &&
     Number.isFinite(Number(store.userData?.phaseGoalCalorieDelta));
 
   const resolvedCalculateTargetForGoal =
@@ -219,7 +215,6 @@ export const CalorieBreakdownModal = ({
       trainingTypes: store.trainingTypes,
       heartRateProfile: store.heartRateProfile,
       isGoalSetByPhase: store.isGoalSetByPhase,
-      activePhaseId: store.activePhaseId,
     }),
     [
       store.userData,
@@ -228,7 +223,6 @@ export const CalorieBreakdownModal = ({
       store.trainingTypes,
       store.heartRateProfile,
       store.isGoalSetByPhase,
-      store.activePhaseId,
     ]
   );
 

@@ -90,7 +90,6 @@ interface CalorieTargetAndBreakdownOptions extends Pick<
   nutritionData: NutritionData;
   heartRateProfile: HeartRateProfile | null;
   isGoalSetByPhase: boolean;
-  activePhaseId: UserData['phaseLogV2']['activePhaseId'];
   todayDateKey: DateKey;
   trackerSelectedDate: DateKey;
   selectedDay: DayType;
@@ -116,7 +115,6 @@ export const useCalorieTargetAndBreakdown = ({
   nutritionData,
   heartRateProfile,
   isGoalSetByPhase,
-  activePhaseId,
   todayDateKey,
   trackerSelectedDate,
   selectedDay,
@@ -378,7 +376,6 @@ export const useCalorieTargetAndBreakdown = ({
       trainingTypes,
       heartRateProfile,
       isGoalSetByPhase,
-      activePhaseId,
       todayDateKey,
     }),
     [
@@ -388,7 +385,6 @@ export const useCalorieTargetAndBreakdown = ({
       trainingTypes,
       heartRateProfile,
       isGoalSetByPhase,
-      activePhaseId,
       todayDateKey,
     ]
   );

@@ -66,6 +66,7 @@ import { InsightsScreen } from './screens/InsightsScreen.tsx';
 import { PhaseDetailScreen } from './screens/PhaseDetailScreen.tsx';
 import { GoalModal } from './modals/forms/GoalModal.tsx';
 import { AgePickerModal } from './modals/pickers/AgePickerModal.tsx';
+import { findCurrentPhase } from '../../utils/phases/phaseProgress.ts';
 import { MEAL_TYPE_ORDER } from '../../constants/meal/mealTypes.ts';
 import { HeightPickerModal } from './modals/pickers/HeightPickerModal.tsx';
 import { WeightEntryModal } from './modals/forms/WeightEntryModal.tsx';
@@ -95,8 +96,7 @@ import { useTrainingSessionController } from '../../hooks/useTrainingSessionCont
 import { useManualFoodEntry } from '../../hooks/useManualFoodEntry.ts';
 import { useFoodLoggingFlow } from '../../hooks/useFoodLoggingFlow.ts';
 import { useFoodNutrientPicker } from '../../hooks/useFoodNutrientPicker.ts';
-import { usePhaseCreationController } from '../../hooks/usePhaseCreationController.ts';
-import { usePhaseDailyLogController } from '../../hooks/usePhaseDailyLogController.ts';
+import { usePhaseSheets } from '../../hooks/usePhaseSheets.ts';
 import { useRestingHeartRateEntry } from '../../hooks/useRestingHeartRateEntry.ts';
 import { useLiveHeartRateFlow } from '../../hooks/useLiveHeartRateFlow.ts';
 import { useCalorieTargetAndBreakdown } from '../../hooks/useCalorieTargetAndBreakdown.ts';
@@ -142,7 +142,7 @@ import type { FullExportSummary } from '../../utils/data/fullExport.ts';
 import type { NotificationExtra } from '../../utils/notifications/notificationPlanner.ts';
 import type { ScreenKey } from '../../constants/navigation/screens.ts';
 import type { GoalKey } from '../../types/phases.ts';
-import type { DateKey, DayType, EntityId } from '../../types/primitives.ts';
+import type { DateKey, DayType } from '../../types/primitives.ts';
 import type { EnergyMapActions } from '../../types/store.ts';
 import type {
   ConfirmActionRequest,
@@ -328,8 +328,7 @@ export const EnergyMapCalculator = () => {
     cardioFavourites,
     foodFavourites,
     recipes,
-    phases,
-    activePhaseId,
+    phasePlans,
     isGoalSetByPhase,
     goalDurationDays,
     bmr,
@@ -385,12 +384,6 @@ export const EnergyMapCalculator = () => {
     updateRecipe,
     updateCachedFoods,
     importUserData,
-    createPhase,
-    deletePhase,
-    archivePhase,
-    addDailyLog,
-    updateDailyLog,
-    deleteDailyLog,
     markSwipeHintSeen,
     markMacroHintSeen,
   } = useEnergyMapStore(
@@ -407,8 +400,7 @@ export const EnergyMapCalculator = () => {
       cardioFavourites: state.cardioFavourites,
       foodFavourites: state.foodFavourites,
       recipes: state.recipes,
-      phases: state.phases,
-      activePhaseId: state.activePhaseId,
+      phasePlans: state.phasePlans,
       isGoalSetByPhase: state.isGoalSetByPhase,
       goalDurationDays: state.goalDurationDays,
       bmr: state.bmr,
@@ -466,12 +458,6 @@ export const EnergyMapCalculator = () => {
       updateRecipe: state.updateRecipe,
       updateCachedFoods: state.updateCachedFoods,
       importUserData: state.importUserData,
-      createPhase: state.createPhase,
-      deletePhase: state.deletePhase,
-      archivePhase: state.archivePhase,
-      addDailyLog: state.addDailyLog,
-      updateDailyLog: state.updateDailyLog,
-      deleteDailyLog: state.deleteDailyLog,
     }),
     shallow
   );
@@ -570,16 +556,13 @@ export const EnergyMapCalculator = () => {
   );
 
   // Phase-related state
-  const [selectedPhaseId, setSelectedPhaseId] = useState<EntityId | null>(null);
+  const [selectedPhaseId, setSelectedPhaseId] = useState<string | null>(null);
   const [activeActivityHub, setActiveActivityHub] = useState<ActivityHub>(null);
 
-  const selectedPhase = useMemo(
-    () =>
-      selectedPhaseId == null
-        ? null
-        : (phases.find((phase) => phase.id === selectedPhaseId) ?? null),
-    [phases, selectedPhaseId]
-  );
+  const selectedPhase =
+    phasePlans.find(({ id }) => id === selectedPhaseId) ?? null;
+  const phaseSheets = usePhaseSheets();
+  const openPhaseSheet = phaseSheets.open;
 
   // Calendar picker state
   const [trackerSelectedDate, setTrackerSelectedDate] =
@@ -765,9 +748,6 @@ export const EnergyMapCalculator = () => {
     timePickerModal;
   const epocWindowPickerModal = useAnimatedModal();
   const customTdeeModifierPickerModal = useAnimatedModal();
-  const phaseCreationModal = useAnimatedModal();
-  const templatePickerModal = useAnimatedModal();
-  const dailyLogModal = useAnimatedModal();
   const calendarModal = useAnimatedModal();
   const [calendarModalMode, setCalendarModalMode] =
     useState<NonNullable<CalendarProps['mode']>>('tracker');
@@ -1041,9 +1021,6 @@ export const EnergyMapCalculator = () => {
     calendarModal,
     dayLedgerModal,
     activityDayModal,
-    dailyLogModal,
-    templatePickerModal,
-    phaseCreationModal,
     adaptiveThermogenesisInfoModal,
     adaptiveThermogenesisModal,
     rollingEnergyBalanceInfoModal,
@@ -1131,9 +1108,6 @@ export const EnergyMapCalculator = () => {
       activityDayModal,
       calendarModal,
       heartRateTrackerModal,
-      dailyLogModal,
-      templatePickerModal,
-      phaseCreationModal,
       adaptiveThermogenesisInfoModal,
       adaptiveThermogenesisModal,
       rollingEnergyBalanceInfoModal,
@@ -1231,7 +1205,6 @@ export const EnergyMapCalculator = () => {
     dailyActivityEditorModal,
     dailyNeatOverrideModal,
     dayLedgerModal,
-    dailyLogModal,
     durationPickerModal,
     epocInfoModal,
     epocWindowPickerModal,
@@ -1247,7 +1220,6 @@ export const EnergyMapCalculator = () => {
     importHubModal,
     mealTypePickerModal,
     macroPickerModal,
-    phaseCreationModal,
     notificationsModal,
     screenOrder,
     settingsModal,
@@ -1261,7 +1233,6 @@ export const EnergyMapCalculator = () => {
     trainingInfoModal,
     cardioInfoModal,
     goalInfoModal,
-    templatePickerModal,
     timePickerModal,
     trainingFavouriteEditorModal,
     trainingFavouritesModal,
@@ -1579,16 +1550,6 @@ export const EnergyMapCalculator = () => {
     onOpenManualEditFavourite: manualFoodEntry.openEditFavourite,
   });
 
-  const phaseCreation = usePhaseCreationController({
-    modal: phaseCreationModal,
-    units,
-    bodyFatTrackingEnabled: userData.bodyFatTrackingEnabled,
-    userWeight: userData.weight,
-    latestWeight: latestWeightEntry?.weight,
-    latestBodyFat: latestBodyFatEntry?.bodyFat,
-    onCreatePhase: createPhase,
-  });
-
   const handleNavigateToTrackerDate = useCallback(
     (targetDate: DateKey) => {
       setTrackerSelectedDate(targetDate);
@@ -1596,19 +1557,6 @@ export const EnergyMapCalculator = () => {
     },
     [goToScreen, trackerIndex]
   );
-
-  const phaseDailyLog = usePhaseDailyLogController({
-    modal: dailyLogModal,
-    selectedPhase,
-    nutritionData,
-    weightEntries,
-    bodyFatEntries,
-    onAddDailyLog: addDailyLog,
-    onUpdateDailyLog: updateDailyLog,
-    onDeleteDailyLog: deleteDailyLog,
-    onRequestConfirmAction: requestConfirmAction,
-    onNavigateToTrackerDate: handleNavigateToTrackerDate,
-  });
 
   const handleOpenWeightTrackerFromRollingBalance = useCallback(() => {
     dismissEnergyAnalysisContext();
@@ -1681,6 +1629,13 @@ export const EnergyMapCalculator = () => {
   const openGoalModal = useCallback(
     (initialGoalKey?: unknown) => {
       if (isGoalSetByPhase) {
+        const current = findCurrentPhase(
+          useEnergyMapStore.getState().phasePlans,
+          getTodayDateKey()
+        );
+        if (current) {
+          openPhaseSheet('goal', current.id);
+        }
         return;
       }
       const stagedGoal =
@@ -1690,7 +1645,7 @@ export const EnergyMapCalculator = () => {
       setTempSelectedGoal(stagedGoal);
       openGoalSheet();
     },
-    [openGoalSheet, isGoalSetByPhase, selectedGoal]
+    [openGoalSheet, openPhaseSheet, isGoalSetByPhase, selectedGoal]
   );
 
   const openDailyActivityEditor = useCallback(
@@ -2019,7 +1974,6 @@ export const EnergyMapCalculator = () => {
     nutritionData,
     heartRateProfile,
     isGoalSetByPhase,
-    activePhaseId,
     todayDateKey,
     trackerSelectedDate,
     selectedDay,
@@ -2267,13 +2221,14 @@ export const EnergyMapCalculator = () => {
     [hideDurationPickerModal]
   );
 
-  const handlePhaseClick = useCallback((phase: { id: EntityId } | null) => {
-    setSelectedPhaseId(phase?.id ?? null);
-  }, []);
-
   const handleBackToLogbook = useCallback(() => {
     setSelectedPhaseId(null);
   }, []);
+
+  const openPhaseCreation = useCallback(
+    () => openPhaseSheet('create'),
+    [openPhaseSheet]
+  );
 
   // --- Home hero shortcuts (pill + two tiles) ---
   // Each configurable Home metric opens the screen that owns it. Today's
@@ -2292,8 +2247,10 @@ export const EnergyMapCalculator = () => {
   }, [openDayLedgerCalendar, handleOpenDayLedgerDetail]);
 
   const openActivePhaseFromHome = useCallback(() => {
-    const allPhases = useEnergyMapStore.getState().phases ?? [];
-    const match = allPhases.find((phase) => phase.status === 'active') ?? null;
+    const match = findCurrentPhase(
+      useEnergyMapStore.getState().phasePlans,
+      getTodayDateKey()
+    );
     goToScreen(logbookIndex);
     if (match) {
       setSelectedPhaseId(match.id);
@@ -2390,11 +2347,10 @@ export const EnergyMapCalculator = () => {
           openDailyNeatOverrideModal();
           break;
         case NOTIFICATION_ROUTES.OPEN_PHASE_DETAIL: {
-          const allPhases = useEnergyMapStore.getState().phases ?? [];
+          const plans = useEnergyMapStore.getState().phasePlans;
           const match =
-            allPhases.find((p) => String(p.id) === String(extra.phaseId)) ??
-            allPhases.find((p) => p.status === 'active') ??
-            null;
+            plans.find(({ id }) => id === extra.phaseId) ??
+            findCurrentPhase(plans, getTodayDateKey());
           goToScreen(logbookIndex);
           if (match) {
             setSelectedPhaseId(match.id);
@@ -2455,42 +2411,6 @@ export const EnergyMapCalculator = () => {
     }
     setTrackerSelectedDate(nextDate);
   }, []);
-
-  // Phase insights handlers
-  // Phase insights modal removed
-
-  // Phase archive/delete handlers
-  const handleArchivePhase = useCallback(() => {
-    if (!selectedPhase) return;
-
-    setConfirmActionTitle('Archive Phase');
-    setConfirmActionDescription(
-      `Are you sure you want to archive "${selectedPhase.name}"? You can still view it later, but it will be moved to completed phases.`
-    );
-    setConfirmActionLabel('Archive');
-    setConfirmActionTone('success');
-    setConfirmActionCallback(() => () => {
-      archivePhase(selectedPhase.id);
-      setSelectedPhaseId(null);
-    });
-    showConfirmActionModal();
-  }, [selectedPhase, archivePhase, showConfirmActionModal]);
-
-  const handleDeletePhase = useCallback(() => {
-    if (!selectedPhase) return;
-
-    setConfirmActionTitle('Delete Phase');
-    setConfirmActionDescription(
-      `Are you sure you want to permanently delete "${selectedPhase.name}"? This will remove all daily logs and cannot be undone.`
-    );
-    setConfirmActionLabel('Delete');
-    setConfirmActionTone('danger');
-    setConfirmActionCallback(() => () => {
-      deletePhase(selectedPhase.id);
-      setSelectedPhaseId(null);
-    });
-    showConfirmActionModal();
-  }, [selectedPhase, deletePhase, showConfirmActionModal]);
 
   // Settings -> Food & Macros. Favourites hold full food objects and logged
   // meals carry their own values, so only the online/barcode foods that were
@@ -2650,28 +2570,18 @@ export const EnergyMapCalculator = () => {
     userData,
   ]);
 
-  const phaseDetailContent = useMemo(() => {
-    if (!selectedPhase) return null;
-    return (
-      <PhaseDetailScreen
-        phase={selectedPhase}
-        weightEntries={weightEntries}
-        nutritionData={nutritionData}
-        onAddLog={phaseDailyLog.openAdd}
-        onEditLog={phaseDailyLog.openEdit}
-        onArchive={handleArchivePhase}
-        onDelete={handleDeletePhase}
-      />
-    );
-  }, [
-    handleArchivePhase,
-    handleDeletePhase,
-    nutritionData,
-    phaseDailyLog.openAdd,
-    phaseDailyLog.openEdit,
-    selectedPhase,
-    weightEntries,
-  ]);
+  const phaseDetailContent = useMemo(
+    () =>
+      selectedPhase && (
+        <PhaseDetailScreen
+          key={selectedPhase.id}
+          phase={selectedPhase}
+          onOpenSheet={openPhaseSheet}
+          onOpenDay={handleOpenDayLedgerDetail}
+        />
+      ),
+    [selectedPhase, openPhaseSheet, handleOpenDayLedgerDetail]
+  );
 
   const selectedDateMealTypeItemCounts = useMemo(() => {
     const dateData = nutritionData?.[trackerSelectedDate] || {};
@@ -2707,14 +2617,11 @@ export const EnergyMapCalculator = () => {
   const screenContent: Record<ScreenKey, JSX.Element> = {
     [SCREEN_KEYS.LOGBOOK]: (
       <LogbookScreen
-        phases={phases}
-        weightEntries={weightEntries}
-        nutritionData={nutritionData}
         activePhaseId={selectedPhase?.id ?? null}
         detailContent={phaseDetailContent}
         onBack={handleBackToLogbook}
-        onCreatePhase={phaseCreation.open}
-        onPhaseClick={handlePhaseClick}
+        onCreatePhase={openPhaseCreation}
+        onOpenPhase={setSelectedPhaseId}
         onOpenDayLedger={openDayLedgerCalendar}
         onOpenDayDetail={handleOpenDayLedgerDetail}
       />
@@ -3428,7 +3335,7 @@ export const EnergyMapCalculator = () => {
                       goal: openGoalModal,
                       macroPicker: openMacroPickerModal,
                       heartRateTracker: openHeartRateTracker,
-                      phaseCreation: phaseCreation.open,
+                      phaseCreation: openPhaseCreation,
                       notifications: openNotificationsModal,
                       calendar: openTrackerCalendar,
                       mealEntryFlow: startMealEntryFlow,
@@ -3790,21 +3697,10 @@ export const EnergyMapCalculator = () => {
       )}
 
       <PhaseModalsLayer
-        phaseCreation={phaseCreation}
-        phaseDailyLog={phaseDailyLog}
-        modals={{
-          phaseCreation: phaseCreationModal,
-          templatePicker: templatePickerModal,
-          dailyLog: dailyLogModal,
-        }}
-        userData={userData}
-        latestWeight={latestWeightEntry?.weight}
-        latestBodyFat={latestBodyFatEntry?.bodyFat}
-        weightEntries={weightEntries}
-        bodyFatEntries={bodyFatEntries}
-        nutritionData={nutritionData}
-        onManageWeight={trackerCrossfade.openWeight}
-        onManageBodyFat={trackerCrossfade.openBodyFat}
+        sheets={phaseSheets}
+        onCreated={setSelectedPhaseId}
+        onDeleted={handleBackToLogbook}
+        onOpenDay={handleOpenDayLedgerDetail}
       />
 
       {(calendarModal.isOpen || calendarModal.isClosing) && (

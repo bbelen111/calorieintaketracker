@@ -1,0 +1,409 @@
+import { useState } from 'react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { PhaseDetailScreen } from './screens/PhaseDetailScreen.tsx';
+import { PhaseCards } from './common/PhaseCards.tsx';
+import { PhaseModalsLayer } from './modals/layers/PhaseModalsLayer.tsx';
+import { usePhaseSheets } from '../../hooks/usePhaseSheets.ts';
+import { useEnergyMapStore } from '../../store/useEnergyMapStore.ts';
+import { getDefaultEnergyMapData } from '../../utils/data/storage.ts';
+import { addDays } from '../../utils/phases/phasePlanning.ts';
+import {
+  key,
+  makeData,
+  makePhase,
+  START,
+} from '../../../tests/helpers/phasePlanFixtures.ts';
+import type { PhasePlan } from '../../types/phasePlan.ts';
+
+const TODAY = key('2026-12-30');
+const get = () => useEnergyMapStore.getState();
+const onOpenDay = vi.fn();
+
+/** The Logbook's cards, or one phase, with every sheet a tap can open. */
+const Harness = () => {
+  const [phaseId, setPhaseId] = useState<string | null>(null);
+  const sheets = usePhaseSheets();
+  const phase = useEnergyMapStore(
+    (state) => state.phasePlans.find(({ id }) => id === phaseId) ?? null
+  );
+  return (
+    <>
+      {phase ? (
+        <PhaseDetailScreen
+          phase={phase}
+          onOpenSheet={sheets.open}
+          onOpenDay={onOpenDay}
+        />
+      ) : (
+        <PhaseCards
+          onCreatePhase={() => sheets.open('create')}
+          onOpenPhase={setPhaseId}
+        />
+      )}
+      <PhaseModalsLayer
+        sheets={sheets}
+        onCreated={setPhaseId}
+        onDeleted={() => setPhaseId(null)}
+        onOpenDay={onOpenDay}
+      />
+    </>
+  );
+};
+
+const seed = (
+  phasePlans: PhasePlan[],
+  { days = 34, kgPerWeek = -0.61, gap = 0, start = START } = {}
+) => {
+  const { weightEntries, dailySnapshots } = makeData({
+    days,
+    kgPerWeek,
+    start,
+    day: { gap },
+  });
+  act(() => {
+    get().handleUserDataChange('phasePlans', phasePlans);
+    useEnergyMapStore.setState((state) => ({
+      phasePlans,
+      weightEntries: [...weightEntries],
+      bodyFatEntries: [],
+      userData: {
+        ...state.userData,
+        phasePlans,
+        weightEntries: [...weightEntries],
+        dailySnapshots,
+      },
+    }));
+  });
+};
+
+const click = (name: string | RegExp) =>
+  fireEvent.click(screen.getByRole('button', { name }));
+const findDialog = async (title: string) =>
+  (await screen.findByRole('heading', { name: title })).closest<HTMLElement>(
+    '[role="dialog"]'
+  )!;
+const waitForClose = (title: string) =>
+  waitFor(() =>
+    expect(screen.queryByRole('heading', { name: title })).toBeNull()
+  );
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-30T12:00:00'));
+  onOpenDay.mockClear();
+  act(() =>
+    useEnergyMapStore.setState({ userData: getDefaultEnergyMapData() })
+  );
+});
+afterEach(() => {
+  vi.useRealTimers();
+  act(() =>
+    useEnergyMapStore.setState({
+      phasePlans: [],
+      weightEntries: [],
+      userData: getDefaultEnergyMapData(),
+    })
+  );
+});
+
+describe('phases in the Logbook', () => {
+  it('shows the running phase, the next one and the past ones', () => {
+    const past = makePhase(
+      {
+        id: 'past',
+        name: 'Bulk · Jun 2026',
+        startDate: key('2026-06-01'),
+        closing: {
+          lastDay: key('2026-06-28'),
+          reason: 'endedEarly',
+          nextGoal: 'maintenance',
+        },
+      },
+      {
+        direction: 'bulk',
+        from: key('2026-06-01'),
+        weight: 78,
+        pacePercent: 0.25,
+        finish: { by: 'weight', targetWeight: 80 },
+      }
+    );
+    const next = makePhase(
+      { id: 'next', name: 'Maintain', startDate: null, finishBy: 'date' },
+      {
+        direction: 'maintain',
+        weight: 76,
+        finish: { by: 'date', endDate: addDays(START, 27) },
+      }
+    );
+    seed([past, makePhase(), next], { gap: 160, kgPerWeek: -0.45 });
+    render(<Harness />);
+
+    const card = screen.getByRole('button', {
+      name: /^Cut · Nov 2026, Day 35/,
+    });
+    expect(card).toHaveTextContent(/\d+ days behind/);
+    expect(card).toHaveTextContent('of 6.0 kg');
+    expect(
+      screen.getByRole('button', { name: /^Next: Maintain/ })
+    ).toHaveTextContent('4 weeks');
+    expect(
+      screen.getByRole('button', { name: /Bulk · Jun 2026/ })
+    ).toHaveTextContent('ended early');
+  });
+
+  it('opens a phase, explains it, and opens a day', () => {
+    seed([makePhase()], { gap: 160, kgPerWeek: -0.45 });
+    render(<Harness />);
+    click(/^Cut · Nov 2026/);
+
+    expect(screen.getByTestId('phase-verdict')).toHaveTextContent('behind');
+    expect(screen.getByText(/This accounts for the delay/)).toBeInTheDocument();
+    click('Tuesday, Dec 29, above target');
+    expect(onOpenDay).toHaveBeenCalledWith('2026-12-29');
+    expect(
+      screen.getByRole('button', { name: 'Wednesday, Dec 30, today' })
+    ).toBeDisabled();
+  });
+
+  it('lists every week behind All weeks', async () => {
+    seed([makePhase()]);
+    render(<Harness />);
+    click(/^Cut · Nov 2026/);
+    click('All weeks');
+    const dialog = await findDialog('All weeks');
+
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Week 1/ }));
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: /Nov 26, on target/ })
+    );
+    expect(onOpenDay).toHaveBeenCalledWith('2026-11-26');
+    expect(within(dialog).getByText(/^Weeks 6 to/)).toBeInTheDocument();
+  });
+});
+
+describe('planning a phase', () => {
+  it('creates a cut in three steps', async () => {
+    seed([]);
+    render(<Harness />);
+    click('Plan a phase');
+    const dialog = await findDialog('New phase');
+    const step = (name: string) =>
+      fireEvent.click(within(dialog).getByRole('button', { name }));
+
+    expect(within(dialog).getByText('Step 1 of 3')).toBeInTheDocument();
+    step('Next');
+    fireEvent.click(within(dialog).getByRole('radio', { name: /^Slow/ }));
+    step('Next');
+    expect(
+      within(dialog).getByText('Step 3 of 3 · Cut · slow pace')
+    ).toBeInTheDocument();
+    step('Start phase');
+
+    await waitForClose('New phase');
+    const [phase] = get().phasePlans;
+    expect(phase).toMatchObject({
+      name: 'Cut · Dec 2026',
+      direction: 'cut',
+      finishBy: 'weight',
+      startDate: TODAY,
+    });
+    expect(get().isGoalSetByPhase).toBe(true);
+    expect(screen.getByText(/^Day 1 of \d+$/)).toBeInTheDocument();
+    expect(screen.getByTestId('phase-verdict')).toHaveTextContent(
+      'Too early to judge'
+    );
+  });
+
+  it('queues a new phase behind the running one', async () => {
+    seed([makePhase()]);
+    const Page = () => {
+      const sheets = usePhaseSheets();
+      return (
+        <>
+          <button type="button" onClick={() => sheets.open('create')}>
+            open
+          </button>
+          <PhaseModalsLayer
+            sheets={sheets}
+            onCreated={vi.fn()}
+            onDeleted={vi.fn()}
+            onOpenDay={vi.fn()}
+          />
+        </>
+      );
+    };
+    render(<Page />);
+    click('open');
+    const dialog = await findDialog('New phase');
+    fireEvent.click(within(dialog).getByRole('radio', { name: /^Maintain/ }));
+    for (const name of ['Next', 'Next', 'Add to queue']) {
+      fireEvent.click(within(dialog).getByRole('button', { name }));
+    }
+    expect(get().phasePlans).toHaveLength(2);
+    expect(get().phasePlans[1]).toMatchObject({
+      direction: 'maintain',
+      startDate: null,
+    });
+    expect(get().phasePlans[1].revisions[0].weight).toBe(76);
+  });
+
+  it('renames a phase without touching its plan, and deletes it', async () => {
+    const phase = makePhase();
+    seed([phase]);
+    render(<Harness />);
+    click(/^Cut · Nov 2026/);
+    click('Edit plan');
+    const dialog = await findDialog('Edit plan');
+    const save = within(dialog).getByRole('button', { name: 'Save changes' });
+    expect(save).toBeDisabled();
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Name' }), {
+      target: { value: 'Holiday cut' },
+    });
+    fireEvent.click(save);
+    expect(get().phasePlans[0].name).toBe('Holiday cut');
+    expect(get().phasePlans[0].revisions).toEqual(phase.revisions);
+    await waitForClose('Edit plan');
+
+    click('Edit plan');
+    const again = await findDialog('Edit plan');
+    fireEvent.click(
+      within(again).getByRole('button', { name: 'Delete phase' })
+    );
+    const confirm = await findDialog('Delete phase');
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Delete' }));
+    expect(get().phasePlans).toEqual([]);
+    expect(screen.getByText('No phases yet')).toBeInTheDocument();
+  });
+});
+
+describe('during a phase', () => {
+  it('takes a break at TDEE and resumes early', async () => {
+    seed([makePhase()]);
+    render(<Harness />);
+    click(/^Cut · Nov 2026/);
+    click('Take a break');
+    const dialog = await findDialog('Take a break');
+    fireEvent.click(within(dialog).getByRole('radio', { name: /^3 days/ }));
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Start break' })
+    );
+
+    expect(get().phasePlans[0].breaks).toEqual([
+      { startDate: TODAY, endDate: key('2027-01-01') },
+    ]);
+    expect(get().selectedGoal).toBe('maintenance');
+    expect(screen.getByTestId('phase-verdict')).toHaveTextContent('On a break');
+    await waitForClose('Take a break');
+    click('Resume today');
+    expect(get().phasePlans[0].breaks).toEqual([]);
+  });
+
+  it('offers a change when intake does not explain the delay', async () => {
+    vi.setSystemTime(new Date('2026-12-31T12:00:00'));
+    seed([makePhase()], { days: 35, kgPerWeek: -0.42 });
+    render(<Harness />);
+    expect(screen.getByText('Check-in ready · Week 5')).toBeInTheDocument();
+    click(/^Cut · Nov 2026/);
+    click('Check in on week 5');
+    const dialog = await findDialog('Check-in');
+    expect(within(dialog).getByText('Plan needs a change')).toBeInTheDocument();
+    fireEvent.click(
+      within(dialog).getByRole('radio', { name: /^Move the finish date/ })
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Apply' }));
+
+    const [phase] = get().phasePlans;
+    expect(phase.checkIns).toEqual([{ date: '2026-12-31', choice: 'date' }]);
+    expect(phase.revisions).toHaveLength(2);
+    expect(phase.revisions[1].dailyDelta).toBe(phase.revisions[0].dailyDelta);
+    // The sheet keeps what it showed while it closes.
+    expect(within(dialog).getByText('Plan needs a change')).toBeInTheDocument();
+    await waitForClose('Check-in');
+    expect(screen.queryByRole('button', { name: /^Check in/ })).toBeNull();
+  });
+
+  it('keeps the target when intake explains the delay', async () => {
+    vi.setSystemTime(new Date('2026-12-31T12:00:00'));
+    seed([makePhase()], { days: 35, kgPerWeek: -0.42, gap: 210 });
+    render(<Harness />);
+    click(/^Cut · Nov 2026/);
+    click('Check in on week 5');
+    const dialog = await findDialog('Check-in');
+    expect(within(dialog).getByText('Intake above target')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('radio')).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Keep going' }));
+    expect(get().phasePlans[0].checkIns).toEqual([
+      { date: '2026-12-31', choice: 'keep' },
+    ]);
+  });
+});
+
+describe('ending a phase', () => {
+  it('ends early and goes on with a chosen goal', async () => {
+    seed([makePhase()]);
+    render(<Harness />);
+    click(/^Cut · Nov 2026/);
+    click('End phase');
+    const dialog = await findDialog('End phase');
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Lean Bulk' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'End phase' }));
+
+    expect(get().phasePlans[0].closing).toEqual({
+      lastDay: '2026-12-29',
+      reason: 'endedEarly',
+      nextGoal: 'bulking',
+    });
+    expect(get().selectedGoal).toBe('bulking');
+    expect(screen.getByText('Results')).toBeInTheDocument();
+  });
+
+  it('reviews a finished phase and maintains after it', async () => {
+    seed([
+      makePhase(
+        { finishBy: 'weight' },
+        { finish: { by: 'weight', targetWeight: 79.2 } }
+      ),
+    ]);
+    render(<Harness />);
+    expect(screen.getByText('Phase complete. Review it')).toBeInTheDocument();
+    click(/^Cut · Nov 2026/);
+    click('Review phase');
+    const dialog = await findDialog('Phase complete');
+    expect(within(dialog).getByText(/^Target reached on/)).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('radio', { name: /^Maintain for 4 weeks/ })
+    ).toBeChecked();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Continue' }));
+
+    const [done, next] = get().phasePlans;
+    expect(done.closing?.reason).toBe('finished');
+    expect(next).toMatchObject({ direction: 'maintain', closing: null });
+    expect(next.startDate).not.toBeNull();
+    expect(next.revisions[0].span).toBe(27);
+  });
+
+  it('discards a phase ended on its first day', async () => {
+    seed([makePhase({ startDate: TODAY }, { from: TODAY })], {
+      days: 0,
+      start: TODAY,
+    });
+    render(<Harness />);
+    click(/^Cut · Nov 2026/);
+    click('End phase');
+    const dialog = await findDialog('End phase');
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Discard phase' })
+    );
+    expect(get().phasePlans).toEqual([]);
+    expect(get().isGoalSetByPhase).toBe(false);
+  });
+});

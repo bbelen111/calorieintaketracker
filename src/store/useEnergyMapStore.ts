@@ -85,7 +85,6 @@ import {
 } from '../utils/data/phaseLogV2.ts';
 import { hasNutritionEntriesForDate } from '../utils/phases/phases.ts';
 import { syncPhaseGoal } from '../utils/phases/phaseGoalSync.ts';
-import { findCurrentPhase } from '../utils/phases/phaseProgress.ts';
 import {
   closePhase,
   nextPhaseStart,
@@ -2447,9 +2446,11 @@ export const useEnergyMapStore = createWithEqualityFn<
     startPhase: (draft) => {
       const id = `phase-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       const now = Date.now();
-      writePhases(set, get, (phases, today) => {
+      writePhases(set, get, (phases) => {
         // One phase at a time: the next one waits for this one's review.
-        const waits = findCurrentPhase(phases, today) !== null;
+        const waits = phases.some(
+          ({ closing, startDate }) => closing === null && startDate !== null
+        );
         return [
           ...phases,
           {

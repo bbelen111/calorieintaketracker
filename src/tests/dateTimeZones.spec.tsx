@@ -1,20 +1,17 @@
-import { act, render, renderHook, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { CalendarModal } from '../components/EnergyMap/modals/common/CalendarModal.tsx';
 import { LogbookScreen } from '../components/EnergyMap/screens/LogbookScreen.tsx';
 import { PhaseDetailScreen } from '../components/EnergyMap/screens/PhaseDetailScreen.tsx';
-import { usePhaseCreationController } from '../hooks/usePhaseCreationController.ts';
-import { createUnitFormatter } from '../utils/units/unitFormatter.ts';
+import { useEnergyMapStore } from '../store/useEnergyMapStore.ts';
 import {
   formatPanelDate,
   formatSnapshotDate,
   getOldDataWarning,
 } from '../utils/visuals/trackerHelpers.tsx';
-import type { PhaseTemplate } from '../constants/phases/phaseTemplates.ts';
-import type { PhaseView } from '../types/phases.ts';
 import type { DateKey } from '../types/primitives.ts';
-import type { ModalControl } from '../types/ui.ts';
+import { key, makePhase } from '../../tests/helpers/phasePlanFixtures.ts';
 
 type NodeGlobal = { process: { env: { TZ?: string } } };
 
@@ -28,16 +25,14 @@ const originalTimeZone = vi.hoisted(() => {
   return previous;
 });
 
-const PHASE = {
-  id: 1,
-  name: 'Spring Cut',
-  startDate: '2026-03-06',
-  endDate: '2026-03-20',
-  goalType: 'cutting',
-  status: 'active',
-  startingWeight: 80,
-  dailyLogs: {},
-} as unknown as PhaseView;
+const PHASE = makePhase(
+  { name: 'Spring Cut', startDate: key('2026-03-06') },
+  {
+    from: key('2026-03-06'),
+    weight: 80,
+    finish: { by: 'date', endDate: key('2026-03-20') },
+  }
+);
 
 beforeEach(() => {
   // 9 pm on 10 March in New York, already 11 March in UTC.
@@ -72,38 +67,35 @@ it('counts data age from the local today', () => {
   expect(getOldDataWarning('2026-03-09')?.ageDays).toBe(1);
 });
 
+const seedPhase = () =>
+  useEnergyMapStore.setState({ phasePlans: [PHASE], weightEntries: [] });
+
+afterEach(() => useEnergyMapStore.setState({ phasePlans: [] }));
+
 it('shows the phase dates and day number on the Logbook card', () => {
-  render(
-    <LogbookScreen
-      phases={[PHASE]}
-      weightEntries={[]}
-      nutritionData={{}}
-      onCreatePhase={vi.fn()}
-      onPhaseClick={vi.fn()}
-      onOpenDayLedger={vi.fn()}
-    />
-  );
+  seedPhase();
+  render(<LogbookScreen onOpenPhase={vi.fn()} />);
 
   const card = screen.getByRole('button', { name: /Spring Cut/ });
-  expect(card).toHaveTextContent('Mar 6, 2026');
-  expect(card).toHaveTextContent('Mar 20, 2026');
+  expect(card).toHaveTextContent('Mar 6');
+  expect(card).toHaveTextContent('Mar 20');
   expect(card).toHaveTextContent('Day 5 of 15');
 });
 
 it('shows the phase dates and day number on Phase Detail', () => {
+  seedPhase();
   render(
     <PhaseDetailScreen
       phase={PHASE}
-      weightEntries={[]}
-      nutritionData={{}}
-      onAddLog={vi.fn()}
-      onEditLog={vi.fn()}
+      onOpenSheet={vi.fn()}
+      onOpenDay={vi.fn()}
     />
   );
 
-  expect(screen.getByText('Mar 6 - Mar 20')).toBeInTheDocument();
   expect(screen.getByText('Day 5 of 15')).toBeInTheDocument();
-  expect(screen.getByTitle('Mar 10, 2026 - empty')).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: 'Tuesday, Mar 10, today' })
+  ).toBeInTheDocument();
 });
 
 it.each(['tracker', 'activity'] as const)('labels %s calendar days', (mode) => {
@@ -130,32 +122,4 @@ it.each(['tracker', 'activity'] as const)('labels %s calendar days', (mode) => {
   expect(
     screen.getByRole('button', { name: new RegExp(`^Preview ${label}( |$)`) })
   ).toHaveTextContent(/^5/);
-});
-
-it('ends a template phase the suggested number of days after its start', () => {
-  const { result } = renderHook(() =>
-    usePhaseCreationController({
-      modal: {
-        isOpen: true,
-        isClosing: false,
-        open: vi.fn(),
-      } as unknown as ModalControl,
-      units: createUnitFormatter({}),
-      bodyFatTrackingEnabled: false,
-      onCreatePhase: vi.fn(),
-      latestWeight: 80,
-      userWeight: 80,
-    })
-  );
-  act(() =>
-    result.current.handleTemplateSelect({
-      defaultName: 'Mini Cut',
-      creationMode: 'goal',
-      goalType: 'cutting',
-      suggestedDuration: 28,
-      targetWeightChange: 0,
-    } as PhaseTemplate)
-  );
-  expect(result.current.draft.startDate).toBe('2026-03-10');
-  expect(result.current.draft.endDate).toBe('2026-04-07');
 });

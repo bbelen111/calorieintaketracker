@@ -1,0 +1,462 @@
+/** The parts every phase sheet is built from. */
+import { Check, ChevronRight } from 'lucide-react';
+import { useAnimatedModal } from '../../../../hooks/useAnimatedModal.ts';
+import { useUnits } from '../../../../hooks/useUnits.ts';
+import { ModalShell } from '../../common/ModalShell.tsx';
+import { WeightPickerModal } from '../forms/WeightEntryModal.tsx';
+import { DatePickerModal } from '../pickers/DatePickerModal.tsx';
+import { NumericValuePickerModal } from '../pickers/NumericValuePickerModal.tsx';
+import type { ReactNode } from 'react';
+import type { DateKey } from '../../../../types/primitives.ts';
+
+export interface PhaseSheetState {
+  isOpen: boolean;
+  isClosing: boolean;
+  onClose: () => void;
+}
+
+export interface PhaseSheetProps extends PhaseSheetState {
+  title: string;
+  subtitle?: string | null;
+  children: ReactNode;
+}
+
+export const PhaseSheet = ({
+  isOpen,
+  isClosing,
+  onClose,
+  title,
+  subtitle = null,
+  children,
+}: PhaseSheetProps) => (
+  <ModalShell
+    isOpen={isOpen}
+    isClosing={isClosing}
+    onClose={onClose}
+    contentClassName="w-full md:max-w-lg p-6"
+  >
+    <h3 className="text-xl font-bold text-foreground">{title}</h3>
+    {subtitle && <p className="mt-0.5 text-sm text-muted">{subtitle}</p>}
+    <div className="mt-5 space-y-4">{children}</div>
+  </ModalShell>
+);
+
+interface SheetAction {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  tone?: 'primary' | 'danger';
+}
+
+/** Two equal buttons: the way back, then the way on. */
+export const SheetActions = ({
+  secondary,
+  primary,
+}: {
+  secondary?: SheetAction;
+  primary: SheetAction;
+}) => (
+  <div className="flex gap-3 pt-1">
+    {secondary && (
+      <button
+        type="button"
+        onClick={secondary.onClick}
+        className="flex-1 rounded-xl bg-surface-highlight px-4 py-3 font-medium text-foreground press-feedback focus-ring"
+      >
+        {secondary.label}
+      </button>
+    )}
+    <button
+      type="button"
+      onClick={primary.onClick}
+      disabled={primary.disabled}
+      className={`flex-1 rounded-xl px-4 py-3 font-semibold press-feedback focus-ring disabled:cursor-not-allowed disabled:bg-surface-highlight disabled:text-muted ${
+        primary.tone === 'danger'
+          ? 'bg-accent-red text-primary-foreground'
+          : 'bg-primary text-primary-foreground'
+      }`}
+    >
+      {primary.label}
+    </button>
+  </div>
+);
+
+interface OptionCardProps {
+  selected: boolean;
+  onSelect: () => void;
+  title: string;
+  description?: string | null;
+  /** Two lines on the right: a value and its unit or meaning. */
+  aside?: readonly [string, string] | null;
+  dotClass?: string;
+}
+
+export const OptionCard = ({
+  selected,
+  onSelect,
+  title,
+  description = null,
+  aside = null,
+  dotClass,
+}: OptionCardProps) => (
+  <button
+    type="button"
+    role="radio"
+    aria-checked={selected}
+    onClick={onSelect}
+    className={`flex w-full items-center gap-3 rounded-xl border-2 px-4 py-3 text-left transition-colors pressable-card focus-ring ${
+      selected
+        ? 'border-accent-blue bg-accent-blue/10'
+        : 'border-border bg-surface-highlight/50'
+    }`}
+  >
+    {dotClass && (
+      <span
+        aria-hidden="true"
+        className={`h-2.5 w-2.5 shrink-0 rounded-full ${dotClass}`}
+      />
+    )}
+    <span className="min-w-0 flex-1">
+      <span className="block font-semibold text-foreground">{title}</span>
+      {description && (
+        <span className="mt-0.5 block text-xs text-muted">{description}</span>
+      )}
+    </span>
+    {aside && (
+      <span className="shrink-0 text-right">
+        <span className="block text-sm font-semibold tabular-nums text-foreground">
+          {aside[0]}
+        </span>
+        <span className="mt-0.5 block text-xs tabular-nums text-muted">
+          {aside[1]}
+        </span>
+      </span>
+    )}
+    <Check
+      size={18}
+      aria-hidden="true"
+      className={`shrink-0 text-accent-blue ${selected ? '' : 'invisible'}`}
+    />
+  </button>
+);
+
+const ROW =
+  'flex min-h-12 w-full items-center justify-between gap-3 px-4 py-2.5 text-left';
+
+/** A group of settings rows. */
+export const FieldGroup = ({ children }: { children: ReactNode }) => (
+  <div className="divide-y divide-border/50 overflow-hidden rounded-xl border border-border bg-surface-highlight/50">
+    {children}
+  </div>
+);
+
+interface FieldRowProps {
+  label: string;
+  value: ReactNode;
+  /** Muted text before the value, such as what it was. */
+  before?: string | null;
+  onClick?: () => void;
+}
+
+export const FieldRow = ({
+  label,
+  value,
+  before = null,
+  onClick,
+}: FieldRowProps) => {
+  const content = (
+    <>
+      <span className="shrink-0 text-sm text-muted">{label}</span>
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span className="truncate text-sm font-semibold tabular-nums text-foreground">
+          {before && (
+            <span className="font-normal text-muted">{before} to </span>
+          )}
+          {value}
+        </span>
+        {onClick && (
+          <ChevronRight
+            size={16}
+            aria-hidden="true"
+            className="shrink-0 text-muted"
+          />
+        )}
+      </span>
+    </>
+  );
+  return onClick ? (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`${ROW} active:bg-surface-highlight focus-ring`}
+    >
+      {content}
+    </button>
+  ) : (
+    <div className={ROW}>{content}</div>
+  );
+};
+
+export const WeightRow = ({
+  label,
+  value,
+  before,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  before?: string | null;
+  onChange: (kg: number) => void;
+}) => {
+  const { bodyWeight } = useUnits();
+  const picker = useAnimatedModal();
+  return (
+    <>
+      <FieldRow
+        label={label}
+        before={before}
+        value={bodyWeight.format(value, { fixed: 1 })}
+        onClick={picker.open}
+      />
+      <WeightPickerModal
+        isOpen={picker.isOpen}
+        isClosing={picker.isClosing}
+        value={value}
+        onCancel={picker.requestClose}
+        onSave={(kg) => {
+          if (kg) {
+            onChange(kg);
+          }
+          picker.requestClose();
+        }}
+      />
+    </>
+  );
+};
+
+export const DateRow = ({
+  label,
+  value,
+  text,
+  before,
+  min,
+  max,
+  onChange,
+}: {
+  label: string;
+  value: DateKey;
+  text: string;
+  before?: string | null;
+  min?: DateKey | null;
+  max?: DateKey | null;
+  onChange: (date: DateKey) => void;
+}) => {
+  const picker = useAnimatedModal();
+  return (
+    <>
+      <FieldRow
+        label={label}
+        before={before}
+        value={text}
+        onClick={picker.open}
+      />
+      <DatePickerModal
+        isOpen={picker.isOpen}
+        isClosing={picker.isClosing}
+        onClose={picker.requestClose}
+        selectedDate={value}
+        minDate={min}
+        maxDate={max}
+        onSelect={(date) => {
+          onChange(date);
+          picker.requestClose();
+        }}
+      />
+    </>
+  );
+};
+
+export const NumberRow = ({
+  label,
+  title = label,
+  value,
+  text,
+  before,
+  min,
+  max,
+  step = 1,
+  unitLabel,
+  formatOption,
+  onChange,
+}: {
+  label: string;
+  title?: string;
+  value: number;
+  text: string;
+  before?: string | null;
+  min: number;
+  max: number;
+  step?: number;
+  unitLabel?: string;
+  formatOption?: (value: number) => string;
+  onChange: (value: number) => void;
+}) => {
+  const picker = useAnimatedModal();
+  return (
+    <>
+      <FieldRow
+        label={label}
+        before={before}
+        value={text}
+        onClick={picker.open}
+      />
+      {(picker.isOpen || picker.isClosing) && (
+        <NumericValuePickerModal
+          isOpen={picker.isOpen}
+          isClosing={picker.isClosing}
+          title={title}
+          value={value}
+          min={min}
+          max={max}
+          step={step}
+          unitLabel={unitLabel}
+          formatOption={formatOption}
+          onCancel={picker.requestClose}
+          onSave={(next) => {
+            onChange(next);
+            picker.requestClose();
+          }}
+        />
+      )}
+    </>
+  );
+};
+
+/** g/day, or "Not set": the phase then leaves the macro settings alone. */
+export const ProteinRow = ({
+  value,
+  onChange,
+}: {
+  value: number | null;
+  onChange: (grams: number | null) => void;
+}) => (
+  <NumberRow
+    label="Protein"
+    title="Protein target"
+    value={value ?? 0}
+    text={value === null ? 'Not set' : `${value} g/day`}
+    min={0}
+    max={350}
+    step={5}
+    formatOption={(grams) => (grams === 0 ? 'Not set' : `${grams} g`)}
+    onChange={(grams) => onChange(grams > 0 ? grams : null)}
+  />
+);
+
+export const NameRow = ({
+  value,
+  placeholder,
+  onChange,
+}: {
+  value: string;
+  placeholder: string;
+  onChange: (name: string) => void;
+}) => (
+  <label className={ROW}>
+    <span className="shrink-0 text-sm text-muted">Name</span>
+    <input
+      type="text"
+      value={value}
+      placeholder={placeholder}
+      maxLength={50}
+      onChange={(event) => onChange(event.target.value)}
+      className="min-w-0 flex-1 bg-transparent text-right text-sm font-semibold text-foreground placeholder:text-muted focus:outline-hidden"
+    />
+  </label>
+);
+
+export interface PlanFigure {
+  label: string;
+  value: string;
+  detail?: string | null;
+}
+
+/** The two results a plan has: when it ends and what to eat. */
+export const PlanFigures = ({
+  figures,
+}: {
+  figures: readonly [PlanFigure, PlanFigure];
+}) => (
+  <div aria-live="polite" className="grid grid-cols-2">
+    {figures.map(({ label, value, detail }, index) => (
+      <div
+        key={label}
+        className={`min-w-0 ${index > 0 ? 'border-l border-border/50 pl-4' : 'pr-4'}`}
+      >
+        <p className="text-xs text-muted">{label}</p>
+        <p className="mt-1 truncate text-xl font-extrabold leading-none tabular-nums text-foreground">
+          {value}
+        </p>
+        {detail && <p className="mt-1.5 text-xs text-muted">{detail}</p>}
+      </div>
+    ))}
+  </div>
+);
+
+export const Notice = ({
+  children,
+  isError = false,
+}: {
+  children: ReactNode;
+  isError?: boolean;
+}) => (
+  <p
+    role={isError ? 'alert' : undefined}
+    className={`rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed text-foreground ${
+      isError
+        ? 'border-accent-red/40 bg-accent-red/10'
+        : 'border-accent-yellow/40 bg-accent-yellow/10'
+    }`}
+  >
+    {children}
+  </p>
+);
+
+export interface ComparisonRow {
+  label: string;
+  actual: string;
+  plan: string;
+}
+
+export const ComparisonTable = ({
+  rows,
+}: {
+  rows: readonly ComparisonRow[];
+}) => (
+  <table className="w-full text-sm">
+    <thead>
+      <tr className="text-xs text-muted">
+        <td />
+        <th scope="col" className="pb-1.5 text-right font-medium">
+          Actual
+        </th>
+        <th scope="col" className="w-24 pb-1.5 text-right font-medium">
+          Plan
+        </th>
+      </tr>
+    </thead>
+    <tbody className="divide-y divide-border/50">
+      {rows.map(({ label, actual, plan }) => (
+        <tr key={label}>
+          <th scope="row" className="py-2 text-left font-normal text-muted">
+            {label}
+          </th>
+          <td className="py-2 text-right font-semibold tabular-nums text-foreground">
+            {actual}
+          </td>
+          <td className="py-2 text-right tabular-nums text-muted">{plan}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+);

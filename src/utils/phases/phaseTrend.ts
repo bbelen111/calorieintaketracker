@@ -151,3 +151,29 @@ export const findTargetReachedDate = (
   });
   return hit?.date ?? null;
 };
+
+/**
+ * The weight a new phase starts from: the average of the week up to `date`,
+ * else the nearest weigh-in within two weeks, else `fallback` (the profile).
+ */
+export const startingWeightOn = (
+  entries: readonly WeightEntry[],
+  date: DateKey,
+  fallback: number
+): number => {
+  const near = entries
+    .map((entry) => ({ ...entry, away: daysBetween(entry.date, date) }))
+    .filter(({ away }) => Math.abs(away) <= LEVEL_WINDOW_DAYS);
+  const week = near.filter(
+    ({ away }) => away >= 0 && away < AVERAGE_WINDOW_DAYS
+  );
+  const sample = week.length
+    ? week
+    : near.sort((a, b) => Math.abs(a.away) - Math.abs(b.away)).slice(0, 1);
+  return sample.length
+    ? Math.round(
+        (sample.reduce((sum, { weight }) => sum + weight, 0) / sample.length) *
+          100
+      ) / 100
+    : fallback;
+};

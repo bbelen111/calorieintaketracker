@@ -541,3 +541,24 @@ export const buildPhaseWeeks = (
     };
   });
 };
+
+const TDEE_WINDOW_DAYS = 14;
+
+/**
+ * Average TDEE of the recorded days in the last two weeks, for the targets a
+ * plan shows. `null` when none was recorded.
+ */
+export const averageTdee = (
+  dailySnapshots: Readonly<DailySnapshots>,
+  today: DateKey
+): number | null => {
+  const recorded = Array.from({ length: TDEE_WINDOW_DAYS }, (_, index) =>
+    Number(dailySnapshots[addDays(today, -1 - index)]?.tdee)
+  ).filter((tdee) => tdee > 0);
+  const values = recorded.length
+    ? recorded
+    : [Number(dailySnapshots[today]?.tdee)].filter((tdee) => tdee > 0);
+  return values.length
+    ? Math.round(values.reduce((sum, tdee) => sum + tdee, 0) / values.length)
+    : null;
+};

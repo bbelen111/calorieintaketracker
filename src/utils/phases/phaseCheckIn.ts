@@ -83,6 +83,8 @@ export interface PhaseCheckIn {
   weekStart: DateKey;
   weekEnd: DateKey;
   outcome: PhaseCheckInOutcome;
+  /** Average intake minus target over the days the pace came from (kcal). */
+  avgGap: number;
   progress: PhaseProgress;
   week: PhaseDayTotals;
   weighIns: number;
@@ -240,6 +242,56 @@ const explains = (gap: number, miss: number): boolean =>
   Math.abs(gap) >= Math.abs(miss) * EXPLAINED_SHARE;
 
 /**
+ * Why the phase is where it is: the one judgement behind the check-in and the
+ * detail screen's assessment.
+ */
+export const explainPhase = (
+  phase: PhasePlan,
+  data: PhaseData,
+  progress: PhaseProgress,
+  today: DateKey
+): { outcome: PhaseCheckInOutcome; avgGap: number } => {
+  const revision = currentRevision(phase);
+  const measured = paceOn(phase, data.weightEntries, today);
+  const avgGap =
+    totalPhaseDays(buildPaceWindowDays(phase, data, today), data.dailySnapshots)
+      .avgGap ?? 0;
+  const { verdict } = progress;
+  if (
+    measured === null ||
+    verdict === 'onTrack' ||
+    verdict === 'inRange' ||
+    verdict === 'early'
+  ) {
+    return { outcome: 'onTrack', avgGap };
+  }
+
+  const previous = phase.revisions[phase.revisions.length - 2];
+  if (
+    previous !== undefined &&
+    previous.dailyDelta !== revision.dailyDelta &&
+    daysBetween(revision.from, today) < SETTLING_DAYS
+  ) {
+    return { outcome: 'settling', avgGap };
+  }
+
+  // Positive when the weight ran higher than the plan.
+  const miss = (measured - plannedKgPerDay(revision)) * KCAL_PER_KG_BODYWEIGHT;
+  if (phase.direction !== 'maintain') {
+    const towardTarget = miss * directionSign(phase.direction);
+    const missesPlan =
+      verdict === 'ahead' ? towardTarget > 0 : towardTarget < 0;
+    if (!missesPlan || Math.abs(miss) < PACE_MATCH_KCAL) {
+      return { outcome: 'earlierWeeks', avgGap };
+    }
+  }
+  return {
+    outcome: explains(avgGap, miss) ? 'intakeOff' : 'weightOff',
+    avgGap,
+  };
+};
+
+/**
  * The check-in waiting for an answer, or `null`: none is due, it was answered,
  * or the week has too little logged to judge. `tdee` and `bmr` are today's.
  */
@@ -278,43 +330,12 @@ export const buildPhaseCheckIn = (
   const revision = currentRevision(phase);
   const measured = paceOn(phase, data.weightEntries, today);
   const planned = plannedKgPerDay(revision);
-  const windowDays = buildPaceWindowDays(phase, data, today);
-  const windowSnapshots = windowDays.map(
+  const windowSnapshots = buildPaceWindowDays(phase, data, today).map(
     (day) => data.dailySnapshots[day.date]
   );
   const tdeeError =
     measured === null ? null : measureTdeeError(windowSnapshots, measured);
-
-  const onPlan =
-    progress.verdict === 'onTrack' ||
-    progress.verdict === 'inRange' ||
-    progress.verdict === 'early';
-  const previous = phase.revisions[phase.revisions.length - 2];
-  const changedCalories =
-    previous !== undefined && previous.dailyDelta !== revision.dailyDelta;
-
-  const judge = (): PhaseCheckInOutcome => {
-    if (onPlan || measured === null) {
-      return 'onTrack';
-    }
-    if (changedCalories && daysBetween(revision.from, today) < SETTLING_DAYS) {
-      return 'settling';
-    }
-    // Positive when the weight ran higher than the plan. The plan the days
-    // were eaten under is what their targets add up to, not the newest one.
-    const gap = totalPhaseDays(windowDays, data.dailySnapshots).avgGap ?? 0;
-    const miss = (measured - planned) * KCAL_PER_KG_BODYWEIGHT;
-    if (phase.direction !== 'maintain') {
-      const sign = directionSign(phase.direction);
-      const isBehind = progress.verdict !== 'ahead';
-      const missesPlan = isBehind ? miss * sign < 0 : miss * sign > 0;
-      if (!missesPlan || Math.abs(miss) < PACE_MATCH_KCAL) {
-        return 'earlierWeeks';
-      }
-    }
-    return explains(gap, miss) ? 'intakeOff' : 'weightOff';
-  };
-  const outcome = judge();
+  const { outcome, avgGap } = explainPhase(phase, data, progress, today);
 
   return {
     date,
@@ -322,6 +343,7 @@ export const buildPhaseCheckIn = (
     weekStart,
     weekEnd,
     outcome,
+    avgGap,
     progress,
     week,
     weighIns,

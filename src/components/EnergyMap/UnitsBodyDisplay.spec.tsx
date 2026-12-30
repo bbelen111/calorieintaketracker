@@ -12,7 +12,10 @@ import { getDefaultEnergyMapData } from '../../utils/data/storage.ts';
 import { DEFAULT_UNIT_PREFERENCES } from '../../constants/units/units.ts';
 import { calculateCalorieBreakdown } from '../../utils/calculations/calculations.ts';
 import { buildHeroActionModel } from '../../utils/calculations/heroActionMetrics.ts';
-import type { PhaseView } from '../../types/phases.ts';
+import {
+  makeData,
+  makePhase,
+} from '../../../tests/helpers/phasePlanFixtures.ts';
 import type { WeightEntry } from '../../types/measurements.ts';
 import type {
   UnitPreferences,
@@ -33,54 +36,43 @@ const seed = (unitPreferences: Partial<UnitPreferences>) =>
     });
   });
 
-const PHASE = {
-  id: 1,
-  name: 'Spring Cut',
-  startDate: '2026-01-01',
-  endDate: '2026-03-01',
-  goalType: 'cutting',
-  status: 'active',
-  startingWeight: 80,
-  targetWeight: 75,
-  dailyLogs: {},
-} as unknown as PhaseView;
-
-const WEIGHTS = [
-  { date: '2026-01-01', weight: 80 },
-  { date: '2026-02-01', weight: 78 },
-] as WeightEntry[];
-
 afterEach(() => seed({}));
 
 describe('body units on screen', () => {
   it('writes a phase in pounds on the Logbook card and Phase Detail', () => {
     seed({ bodyWeight: 'lb' });
-    const props = { weightEntries: WEIGHTS, nutritionData: {} };
-    const { unmount } = render(
-      <LogbookScreen
-        {...props}
-        phases={[PHASE]}
-        onCreatePhase={vi.fn()}
-        onPhaseClick={vi.fn()}
-        onOpenDayLedger={vi.fn()}
-      />
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-30T12:00:00'));
+    const phase = makePhase();
+    const { weightEntries, dailySnapshots } = makeData({
+      days: 34,
+      kgPerWeek: -0.6,
+    });
+    act(() =>
+      useEnergyMapStore.setState((state) => ({
+        phasePlans: [phase],
+        weightEntries: [...weightEntries],
+        userData: { ...state.userData, dailySnapshots },
+      }))
     );
-    expect(
-      screen.getByText(/176\.4 lb → -4\.4 lb \(Target: 165\.3 lb\)/)
-    ).toBeInTheDocument();
+
+    const { unmount } = render(<LogbookScreen onOpenPhase={vi.fn()} />);
+    const card = screen.getByRole('button', { name: /^Cut · Nov 2026/ });
+    expect(card).toHaveTextContent('of 13.2 lb');
+    expect(card).not.toHaveTextContent(/\bkg\b/);
     unmount();
 
-    render(
+    const { container } = render(
       <PhaseDetailScreen
-        {...props}
-        phase={PHASE}
-        onAddLog={vi.fn()}
-        onEditLog={vi.fn()}
-        onArchive={vi.fn()}
-        onDelete={vi.fn()}
+        phase={phase}
+        onOpenSheet={vi.fn()}
+        onOpenDay={vi.fn()}
       />
     );
-    expect(screen.getByText('-4.4 lb')).toBeInTheDocument();
+    expect(container).toHaveTextContent('167.6 lb');
+    expect(container).not.toHaveTextContent(/\bkg\b/);
+    vi.useRealTimers();
+    act(() => useEnergyMapStore.setState({ phasePlans: [] }));
   });
 
   it('shows the weight tracker in stone with changes in pounds', async () => {
