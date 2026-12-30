@@ -1,6 +1,8 @@
 import { memo, useMemo } from 'react';
 import { ChevronRight, Plus } from 'lucide-react';
 import { PhaseIcon } from '../../../constants/appearance/appIcons.ts';
+import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints.ts';
+import { useCardHint } from '../../../hooks/useCardHint.ts';
 import { usePhaseData } from '../../../hooks/usePhaseData.ts';
 import { useUnits } from '../../../hooks/useUnits.ts';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
@@ -26,6 +28,7 @@ import {
 import { buildPhaseProgress } from '../../../utils/phases/phaseProgress.ts';
 import { buildPhaseReview } from '../../../utils/phases/phaseReview.ts';
 import { phaseStart } from '../../../utils/phases/phaseTrend.ts';
+import { CardHintAnchor, CardHintFooter } from './CardHint.tsx';
 import { CardStatMetric, CardStatSplit } from './CardStatSplit.tsx';
 import { PhaseForecastChart } from './PhaseForecastChart.tsx';
 import { StackedHeadline } from './StackedHeadline.tsx';
@@ -82,7 +85,14 @@ const CurrentPhaseCard = ({
     headline.detail && stage !== 'scheduled' ? `, ${headline.detail}` : '';
   const change = units.bodyWeight.toNumber(weight - startWeight) ?? 0;
 
+  const { isSeen: hintSeen, markSeen: markHintSeen } = useCardHint(
+    CARD_HINT_KEYS.LOGBOOK_PHASE
+  );
   const open = () => onOpenPhase(phase.id);
+  const handleCardTap = () => {
+    markHintSeen();
+    open();
+  };
   const dayLine = describePhaseDay(progress);
   const paceLine =
     kgPerWeek === null
@@ -93,9 +103,9 @@ const CurrentPhaseCard = ({
     <section className={`${CARD} overflow-hidden`} aria-label="Current phase">
       <button
         type="button"
-        onClick={open}
+        onClick={handleCardTap}
         aria-label={`${phase.name}, ${dayLine}, ${verdict.label}. Open`}
-        className="block w-full p-5 text-left md:p-6 pressable-card focus-ring"
+        className="block w-full p-5 text-left md:p-6 group pressable-card focus-ring"
       >
         <div className="flex items-center gap-3">
           <PhaseIcon className="shrink-0 text-accent-blue" size={30} />
@@ -105,13 +115,19 @@ const CurrentPhaseCard = ({
             </h2>
             <p className="truncate text-sm text-muted">{dayLine}</p>
           </div>
-          {isRunning && (
-            <StackedHeadline
-              testId="phase-days-to-go"
-              value={String(daysToGo)}
-              lines={[daysToGo === 1 ? 'day' : 'days', 'to go']}
+          <div className="flex shrink-0 items-center justify-end">
+            {isRunning && (
+              <StackedHeadline
+                testId="phase-days-to-go"
+                value={String(daysToGo)}
+                lines={[daysToGo === 1 ? 'day' : 'days', 'to go']}
+              />
+            )}
+            <CardHintAnchor
+              show={hintSeen}
+              hintKey={CARD_HINT_KEYS.LOGBOOK_PHASE}
             />
-          )}
+          </div>
         </div>
         <div className="mt-4">
           <PhaseForecastChart
@@ -157,6 +173,14 @@ const CurrentPhaseCard = ({
             )
           }
         />
+        <CardHintFooter
+          show={!hintSeen}
+          hintKey={CARD_HINT_KEYS.LOGBOOK_PHASE}
+          className="flex items-center justify-between pt-3"
+        >
+          <span className="text-xs text-accent-blue/80">Tap to open phase</span>
+          <RowChevron />
+        </CardHintFooter>
       </button>
 
       {(checkIn || isReview) && (

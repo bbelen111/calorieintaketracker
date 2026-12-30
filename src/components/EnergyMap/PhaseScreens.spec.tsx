@@ -121,6 +121,28 @@ afterEach(() => {
 });
 
 describe('phases in the Logbook', () => {
+  it('drops the tap hint for a chevron after the first tap on the card', async () => {
+    seed([makePhase()]);
+    const onOpenPhase = vi.fn();
+    render(<PhaseCards onOpenPhase={onOpenPhase} />);
+    const card = screen.getByRole('button', { name: /, Day .*\. Open$/ });
+    const footer = () =>
+      card.querySelector('[data-card-hint-footer="logbookPhase"]');
+    const anchor = () =>
+      card.querySelector('[data-card-hint-anchor="logbookPhase"]');
+    expect(footer()).toHaveTextContent('Tap to open phase');
+    expect(anchor()).toBeNull();
+
+    fireEvent.click(card);
+
+    expect(onOpenPhase).toHaveBeenCalledTimes(1);
+    expect(get().userData.cardHintsSeen.logbookPhase).toBe(true);
+    expect(anchor()?.parentElement).toContainElement(
+      screen.getByTestId('phase-days-to-go')
+    );
+    await waitFor(() => expect(footer()).toBeNull());
+  });
+
   it('shows the running phase, the next one and the past ones', () => {
     const past = makePhase(
       {
@@ -522,9 +544,13 @@ describe('during a phase', () => {
     seed([makePhase()], { days: 35 });
     // Enough weigh-ins for a check-in, too few days for a pace.
     act(() =>
-      useEnergyMapStore.setState((state) => ({
-        weightEntries: state.weightEntries.slice(-4),
-      }))
+      useEnergyMapStore.setState((state) => {
+        const weightEntries = state.weightEntries.slice(-4);
+        return {
+          weightEntries,
+          userData: { ...state.userData, weightEntries },
+        };
+      })
     );
     render(<Harness />);
     click(/^Cut · Nov 2026/);
