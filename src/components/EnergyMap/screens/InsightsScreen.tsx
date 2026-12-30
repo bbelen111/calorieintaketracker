@@ -52,6 +52,8 @@ import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints.ts';
 import { useCardHint } from '../../../hooks/useCardHint.ts';
 import { InsightHeadline, InsightStatus } from '../common/InsightHeadline.tsx';
 import { CardStatMetric, CardStatSplit } from '../common/CardStatSplit.tsx';
+import { ChartLine, ChartPlanLine, ChartPoint } from '../common/ChartLine.tsx';
+import { CHART_LINE_WIDTH } from '../../../utils/visuals/chartLine.ts';
 import { CardHintAnchor, CardHintFooter } from '../common/CardHint.tsx';
 import { useUnits } from '../../../hooks/useUnits.ts';
 import { usePhaseComparison } from '../../../hooks/usePhaseComparison.ts';
@@ -148,9 +150,11 @@ interface MeasurementTrendSectionProps {
     ReturnType<typeof getGoalAlignedStyle>,
     'color' | 'topOpacity' | 'bottomOpacity'
   >;
-  gradientIdPrefix: string;
   onOpen?: () => void;
 }
+
+/** Drawn at the shape of its box, so the points stay round. */
+const SPARKLINE = { width: 128, height: 56, padding: 6 } as const;
 
 interface BodyCompositionMetricProps {
   value: string;
@@ -617,11 +621,8 @@ function MeasurementTrendSection({
   trendHint,
   sparkline,
   visualStyle,
-  gradientIdPrefix,
   onOpen,
 }: MeasurementTrendSectionProps) {
-  const gradientId = `${gradientIdPrefix}SparklineGradient`;
-  const strokeId = `${gradientIdPrefix}SparklineStroke`;
   const showHeadline = entryCount > 0 && headlineValue != null;
   const { isSeen: hintSeen, markSeen: markHintSeen } = useCardHint(hintKey);
   const trendRef = useContentRefresh<HTMLDivElement>(refreshKey);
@@ -724,80 +725,43 @@ function MeasurementTrendSection({
             </p>
           </div>
           {sparkline.pathData && (
-            <div className="w-32 sm:w-36 h-14 relative shrink-0 mask-[linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]">
+            <div className="w-32 sm:w-36 h-14 shrink-0">
               <svg
-                width="100%"
-                height="100%"
-                viewBox="0 0 160 56"
-                preserveAspectRatio="none"
-                className="overflow-visible"
+                viewBox={`0 0 ${SPARKLINE.width} ${SPARKLINE.height}`}
+                className="h-full w-full overflow-visible"
               >
-                <defs>
-                  <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
-                    <stop
-                      offset="0%"
-                      stopColor={visualStyle.color}
-                      stopOpacity={visualStyle.topOpacity}
-                    />
-                    <stop
-                      offset="100%"
-                      stopColor={visualStyle.color}
-                      stopOpacity={visualStyle.bottomOpacity}
-                    />
-                  </linearGradient>
-                  <linearGradient
-                    id={strokeId}
-                    gradientUnits="userSpaceOnUse"
-                    x1="0"
-                    x2="0"
-                    y1="0"
-                    y2="56"
-                  >
-                    <stop
-                      offset="0%"
-                      stopColor={visualStyle.color}
-                      stopOpacity="1"
-                    />
-                    <stop
-                      offset="100%"
-                      stopColor={visualStyle.color}
-                      stopOpacity="0.8"
-                    />
-                  </linearGradient>
-                </defs>
-                {sparkline.areaPath && (
-                  <path d={sparkline.areaPath} fill={`url(#${gradientId})`} />
-                )}
                 {'guidePoints' in sparkline &&
                   sparkline.guidePoints.length > 1 && (
-                    <polyline
-                      data-testid="sparkline-plan"
+                    <ChartPlanLine
+                      testId="sparkline-plan"
                       points={sparkline.guidePoints
                         .map(({ x, y }) => `${x},${y}`)
                         .join(' ')}
-                      fill="none"
-                      strokeWidth={1.5}
-                      strokeDasharray="5 4"
-                      strokeLinecap="round"
-                      className="stroke-muted/70"
+                      strokeWidth={1.75}
                     />
                   )}
-                <path
-                  d={sparkline.pathData}
-                  fill="none"
-                  stroke={`url(#${strokeId})`}
-                  strokeWidth={2.5}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
+                <ChartLine
+                  runs={[
+                    {
+                      points: sparkline.coordinates,
+                      dashArray: null,
+                      pathData: sparkline.pathData,
+                      areaData: sparkline.areaPath,
+                    },
+                  ]}
+                  color={visualStyle.color}
+                  strokeWidth={CHART_LINE_WIDTH.card}
+                  height={SPARKLINE.height}
+                  topOpacity={visualStyle.topOpacity}
+                  bottomOpacity={visualStyle.bottomOpacity}
                 />
-                {sparkline.coordinates?.map((coord, index) => (
-                  <circle
-                    key={index}
-                    cx={coord.x}
-                    cy={coord.y}
-                    r="2.5"
-                    fill={visualStyle.color}
-                    className="drop-shadow-xs"
+                {sparkline.coordinates.map(({ x, y }) => (
+                  <ChartPoint
+                    key={x}
+                    x={x}
+                    y={y}
+                    radius={2.5}
+                    color={visualStyle.color}
                   />
                 ))}
               </svg>
@@ -984,9 +948,7 @@ export const InsightsScreen = memo(function InsightsScreen({
   const sparkline = useMemo(
     () =>
       createSparklinePoints(sortedEntries, {
-        width: 160,
-        height: 56,
-        padding: 6,
+        ...SPARKLINE,
         limit: trendDays,
         guide: compared
           ? (date) => comparedWeightOn(compared, date)
@@ -1018,9 +980,7 @@ export const InsightsScreen = memo(function InsightsScreen({
   const bodyFatSparkline = useMemo(
     () =>
       createBodyFatSparklinePoints(sortedBodyFatEntries, {
-        width: 160,
-        height: 56,
-        padding: 6,
+        ...SPARKLINE,
         limit: trendDays,
       }),
     [sortedBodyFatEntries, trendDays]
@@ -1276,7 +1236,6 @@ export const InsightsScreen = memo(function InsightsScreen({
             weeklyRateText={formatWeeklyRate(trend.weeklyRate, 'weight', units)}
             trendHint={weightTrendHint}
             sparkline={sparkline}
-            gradientIdPrefix="weight"
             onOpen={() =>
               onOpenWeightTracker?.({ view: trendDays === 14 ? '30d' : '7d' })
             }
@@ -1308,7 +1267,6 @@ export const InsightsScreen = memo(function InsightsScreen({
               )}
               trendHint={bodyFatTrendHint}
               sparkline={bodyFatSparkline}
-              gradientIdPrefix="bodyFat"
               onOpen={onOpenBodyFatTracker}
             />
           </div>

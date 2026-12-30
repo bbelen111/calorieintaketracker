@@ -1,20 +1,12 @@
-/** Geometry of a phase's weight chart: trend, plan and forecast. */
+/** Geometry of a phase's weight chart: weigh-ins, plan and forecast. */
 import { MAINTAIN_RANGE_SHARE } from '../../constants/phases/phasePaces.ts';
-import {
-  addDays,
-  daysBetween,
-  isBreakDay,
-  plannedWeightOn,
-} from './phasePlanning.ts';
+import { addDays, daysBetween, plannedWeightOn } from './phasePlanning.ts';
 import { trendWeightOn } from './phaseTrend.ts';
+import type { WeightEntry } from '../../types/measurements.ts';
+import type { ChartPoint, TaggedPoint } from '../visuals/bezierPath.ts';
 import type { PhaseData, PhaseProgress } from './phaseProgress.ts';
 import type { PhasePlan } from '../../types/phasePlan.ts';
 import type { DateKey } from '../../types/primitives.ts';
-
-export interface ChartPoint {
-  x: number;
-  y: number;
-}
 
 interface LineLabel extends ChartPoint {
   text: 'Plan' | 'Forecast';
@@ -25,13 +17,15 @@ export interface PhaseChart {
   width: number;
   height: number;
   weighIns: (ChartPoint & { date: DateKey })[];
-  trend: ChartPoint[];
+  /** From the starting weight through every weigh-in; long gaps are tagged. */
+  line: TaggedPoint[];
   plan: ChartPoint[];
-  /** From today to the forecast end; empty without a forecast. */
+  /** From the latest weigh-in to the forecast end; empty without a forecast. */
   forecast: ChartPoint[];
-  now: ChartPoint | null;
-  /** Where the current weight is written: clear of the trend and the plan. */
-  nowLabel: { x: number; y: number; anchor: 'start' | 'end' } | null;
+  latest: (ChartPoint & { weight: number }) | null;
+  /** Centre height and near edge of the latest weight's tag: clear of the line
+   *  and the plan. */
+  tag: (ChartPoint & { anchor: 'start' | 'end' }) | null;
   /** Break days, as x ranges. */
   breaks: { x: number; width: number }[];
   /** The 1% range of a maintain phase. */
@@ -56,25 +50,26 @@ interface ChartFrame {
 
 const round1 = (value: number) => Math.round(value * 10) / 10;
 
-/** Room a weight label needs beside the dot. */
-const LABEL_WIDTH = 74;
+/** Room the latest weight's tag needs beside its point. */
+const TAG_WIDTH = 74;
+const TAG_HALF_HEIGHT = 11;
 
-const placeNowLabel = (
-  now: ChartPoint,
+const placeTag = (
+  latest: ChartPoint,
   planY: number,
   isBulk: boolean,
   { width, height }: ChartFrame
-): PhaseChart['nowLabel'] => {
-  // The trend arrives from the upper left in a cut and the lower left in a
-  // bulk, so the label sits on the free diagonal that also avoids the plan.
-  const wantsRight = now.y <= planY !== isBulk;
-  const fitsRight = now.x + LABEL_WIDTH <= width;
-  const fitsLeft = now.x >= LABEL_WIDTH;
+): PhaseChart['tag'] => {
+  // The line arrives from the upper left in a cut and the lower left in a
+  // bulk, so the tag sits on the free diagonal that also avoids the plan.
+  const wantsRight = latest.y <= planY !== isBulk;
+  const fitsRight = latest.x + TAG_WIDTH <= width;
+  const fitsLeft = latest.x >= TAG_WIDTH;
   const right = wantsRight ? fitsRight || !fitsLeft : !fitsLeft;
-  const y = right !== isBulk ? now.y - 9 : now.y + 16;
+  const y = latest.y + (right !== isBulk ? -18 : 20);
   return {
-    x: round1(now.x + (right ? 4 : -4)),
-    y: round1(Math.min(Math.max(y, 11), height - 4)),
+    x: round1(latest.x + (right ? 7 : -7)),
+    y: round1(Math.min(Math.max(y, TAG_HALF_HEIGHT), height - TAG_HALF_HEIGHT)),
     anchor: right ? 'start' : 'end',
   };
 };
@@ -98,6 +93,31 @@ const labelLine = (
   };
 };
 
+/**
+ * What the measured line runs through: the starting weight, then every weigh-in
+ * of the phase. Breaks count here as in the other tabs; only the verdict and
+ * the forecast leave them out.
+ */
+export const phaseReadings = (
+  phase: PhasePlan,
+  data: PhaseData,
+  progress: PhaseProgress,
+  today: DateKey
+): WeightEntry[] => {
+  const { startDate, startWeight, stage } = progress;
+  if (stage === 'queued' || stage === 'scheduled') return [];
+  const lastDay = phase.closing?.lastDay ?? today;
+  const entries = data.weightEntries.filter(
+    ({ date }) => date >= startDate && date <= lastDay
+  );
+  return entries[0]?.date === startDate
+    ? entries
+    : [{ date: startDate, weight: startWeight }, ...entries];
+};
+
+/** The scale spans at least this: a small change must not look like a cliff. */
+const MIN_SPREAD_KG = 2;
+
 /** A stretch of plan shorter than this cannot carry its label. */
 const MIN_LABEL_STRETCH = 64;
 
@@ -120,23 +140,7 @@ export const buildPhaseChart = (
   ].reduce((last, date) => (date > last ? date : last));
   const days = Math.max(daysBetween(startDate, endDate), 1);
 
-  const entries = hasStarted
-    ? data.weightEntries.filter(
-        ({ date }) =>
-          date >= startDate &&
-          date <= lastDay &&
-          !isBreakDay(phase.breaks, date)
-      )
-    : [];
-  const trendWeights = [
-    { date: startDate, weight: progress.startWeight },
-    ...entries
-      .filter(({ date }) => date > startDate)
-      .map(({ date }) => ({
-        date,
-        weight: trendWeightOn(phase, data.weightEntries, date),
-      })),
-  ];
+  const readings = phaseReadings(phase, data, progress, today);
 
   // The plan bends where a break starts or ends and where it was changed.
   const planDates = new Set<DateKey>([startDate, plannedEnd]);
@@ -158,16 +162,15 @@ export const buildPhaseChart = (
       ? progress.startWeight * MAINTAIN_RANGE_SHARE
       : 0;
   const shown = [
-    ...entries.map(({ weight }) => weight),
-    ...trendWeights.map(({ weight }) => weight),
+    ...readings.map(({ weight }) => weight),
+    progress.startWeight,
     ...planWeights.map(({ weight }) => weight),
     ...(hasForecast ? [forecast.weight] : []),
     ...(band ? [progress.startWeight - band, progress.startWeight + band] : []),
   ];
   const low = Math.min(...shown);
   const high = Math.max(...shown);
-  // A phase that has barely moved must not be drawn as a cliff.
-  const spread = Math.max(high - low, 1);
+  const spread = Math.max(high - low, MIN_SPREAD_KG);
   const middle = (high + low) / 2;
   const topWeight = middle + spread / 2;
 
@@ -180,10 +183,25 @@ export const buildPhaseChart = (
     y: y(weight),
   });
 
-  const now = hasStarted
-    ? point({ date: lastDay, weight: progress.weight })
-    : null;
-  const trend = trendWeights.map(point);
+  const line = readings.flatMap((reading, index): TaggedPoint[] => {
+    const next = readings[index + 1];
+    const gapLength = next ? daysBetween(reading.date, next.date) - 1 : 0;
+    if (gapLength < 1) return [point(reading)];
+    const step = (next.weight - reading.weight) / (gapLength + 1);
+    return [
+      point(reading),
+      ...Array.from({ length: gapLength }, (_, gapDay) => ({
+        ...point({
+          date: addDays(reading.date, gapDay + 1),
+          weight: reading.weight + step * (gapDay + 1),
+        }),
+        isInterpolated: true,
+        gapLength,
+      })),
+    ];
+  });
+  const last = readings.at(-1);
+  const latest = last ? { ...point(last), weight: last.weight } : null;
 
   // "Plan" sits on what is still to come, or on the days so far when the plan
   // is over; on the side of its line that the other line is not on.
@@ -198,14 +216,14 @@ export const buildPhaseChart = (
     weight: plannedWeightOn(phase, planDay),
   });
   const forecastEnd =
-    hasForecast && now
+    hasForecast && latest
       ? point({ date: forecast.endDate, weight: forecast.weight })
       : null;
   const otherY =
-    planDay > lastDay && forecastEnd && now && forecastEnd.x > now.x
-      ? now.y +
-        ((forecastEnd.y - now.y) * (planSpot.x - now.x)) /
-          (forecastEnd.x - now.x)
+    planDay > lastDay && forecastEnd && latest && forecastEnd.x > latest.x
+      ? latest.y +
+        ((forecastEnd.y - latest.y) * (planSpot.x - latest.x)) /
+          (forecastEnd.x - latest.x)
       : y(
           hasStarted
             ? trendWeightOn(
@@ -218,10 +236,10 @@ export const buildPhaseChart = (
   const isPlanLower = planSpot.y >= otherY;
   const rises = phase.direction === 'bulk';
   const labels = [labelLine('Plan', planSpot, !isPlanLower, rises)];
-  if (forecastEnd && now && forecastEnd.x - now.x >= MIN_LABEL_STRETCH) {
+  if (forecastEnd && latest && forecastEnd.x - latest.x >= MIN_LABEL_STRETCH) {
     const spot = {
-      x: now.x + (forecastEnd.x - now.x) * 0.55,
-      y: now.y + (forecastEnd.y - now.y) * 0.55,
+      x: latest.x + (forecastEnd.x - latest.x) * 0.55,
+      y: latest.y + (forecastEnd.y - latest.y) * 0.55,
     };
     labels.push(labelLine('Forecast', spot, isPlanLower, rises));
   }
@@ -229,14 +247,17 @@ export const buildPhaseChart = (
   return {
     width,
     height,
-    weighIns: entries.map((entry) => ({ ...point(entry), date: entry.date })),
-    trend: now ? [...trend, now] : trend,
+    // The starting weight of the plan is not a weigh-in.
+    weighIns: readings
+      .filter((reading) => data.weightEntries.includes(reading))
+      .map((entry) => ({ ...point(entry), date: entry.date })),
+    line,
     plan: planWeights.map(point),
-    forecast: now && forecastEnd ? [now, forecastEnd] : [],
-    now,
-    nowLabel: now
-      ? placeNowLabel(
-          now,
+    forecast: latest && forecastEnd ? [latest, forecastEnd] : [],
+    latest,
+    tag: latest
+      ? placeTag(
+          latest,
           y(plannedWeightOn(phase, lastDay)),
           phase.direction === 'bulk',
           frame

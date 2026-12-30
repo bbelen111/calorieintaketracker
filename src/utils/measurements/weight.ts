@@ -269,8 +269,9 @@ export const createSparklinePoints = (
   const recent = sorted.slice(-limit);
   if (!recent.length) {
     return {
-      points: '',
+      pathData: '',
       areaPath: '',
+      coordinates: [],
       min: null,
       max: null,
       range: 0,

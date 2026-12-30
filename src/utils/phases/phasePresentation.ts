@@ -45,46 +45,13 @@ export const PHASE_TONE_CLASSES: Readonly<
   },
 };
 
-/** `PHASE_LINE_CLASSES` for charts that take a colour value. */
+/** The measured line takes the verdict's colour; the plan stays grey. Not
+ *  judged yet is blue: grey would read as a second plan line. */
 export const PHASE_LINE_COLORS: Readonly<Record<PhaseTone, string>> = {
   good: 'rgb(var(--accent-green))',
   warn: 'rgb(var(--accent-yellow))',
   info: 'rgb(var(--accent-blue))',
   neutral: 'rgb(var(--accent-blue))',
-};
-
-/** The measured line takes the verdict's colour; the plan stays grey. */
-export const PHASE_LINE_CLASSES: Readonly<
-  Record<
-    PhaseTone,
-    { stroke: string; fill: string; dot: string; legend: string }
-  >
-> = {
-  good: {
-    stroke: 'stroke-accent-green',
-    fill: 'fill-accent-green',
-    dot: 'fill-accent-green/40',
-    legend: 'border-accent-green',
-  },
-  warn: {
-    stroke: 'stroke-accent-yellow',
-    fill: 'fill-accent-yellow',
-    dot: 'fill-accent-yellow/40',
-    legend: 'border-accent-yellow',
-  },
-  info: {
-    stroke: 'stroke-accent-blue',
-    fill: 'fill-accent-blue',
-    dot: 'fill-accent-blue/40',
-    legend: 'border-accent-blue',
-  },
-  // Not judged yet: grey would read as a second plan line.
-  neutral: {
-    stroke: 'stroke-accent-blue',
-    fill: 'fill-accent-blue',
-    dot: 'fill-accent-blue/40',
-    legend: 'border-accent-blue',
-  },
 };
 
 export const PHASE_DIRECTION_META: Readonly<

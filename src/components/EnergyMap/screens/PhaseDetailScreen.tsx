@@ -307,7 +307,7 @@ export const PhaseDetailScreen = ({
         <CardStatSplit
           className="mt-5"
           left={weightStat('Start', startWeight)}
-          middle={weightStat(isClosed ? 'End' : 'Now', weight)}
+          middle={weightStat(isClosed ? 'End' : 'Trend', weight)}
           right={
             targetWeight === null ? (
               <CardStatMetric

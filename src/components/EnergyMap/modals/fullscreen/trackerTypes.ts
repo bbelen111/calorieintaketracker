@@ -49,11 +49,3 @@ export interface TrackerPointBase {
   isInterpolated?: boolean;
   gapLength?: number;
 }
-
-/** Path strings for one unbroken stretch of the line. */
-export interface RenderedRun {
-  points: { x: number; y: number }[];
-  dashArray: string | null;
-  runPath: string;
-  runArea: string;
-}

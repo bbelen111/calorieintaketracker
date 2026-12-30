@@ -220,7 +220,7 @@ describe('HeartRateTrackerModal', () => {
     // Current y-axis highlight pill includes bpm; regular y-axis ticks do not
     const yAxisColumn = baseElement.querySelector('.rounded-r-lg');
     expect(yAxisColumn).toBeInTheDocument();
-    const pill = yAxisColumn!.querySelector('.bg-accent-red');
+    const pill = yAxisColumn!.querySelector('[data-testid=axis-value-tag]');
     expect(pill).toHaveTextContent('55 bpm');
 
     const regularTicks = [...yAxisColumn!.querySelectorAll('.text-right')];
@@ -231,7 +231,9 @@ describe('HeartRateTrackerModal', () => {
 
     // 12 months view omits the current highlight pill
     await user.click(screen.getByRole('button', { name: '12 months' }));
-    expect(yAxisColumn!.querySelector('.bg-accent-red')).toBeNull();
+    expect(
+      yAxisColumn!.querySelector('[data-testid=axis-value-tag]')
+    ).toBeNull();
   });
 
   it('measures the full viewport and scrolls to latest when adding the first reading from 0 while open', () => {

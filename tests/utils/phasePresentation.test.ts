@@ -203,14 +203,59 @@ test('the chart runs from the start to the later of plan and forecast', () => {
   const chart = buildPhaseChart(phase, data, progress, TODAY, frame);
   assert.equal(chart.start.date, START);
   assert.ok(chart.end.date > progress.plannedEnd);
-  assert.equal(chart.trend[0].x, 6);
+  assert.equal(chart.line[0].x, 6);
   assert.equal(chart.forecast[1].x, 314);
   assert.ok(chart.plan[1].x < 314);
-  const points = [...chart.trend, ...chart.plan, ...chart.forecast];
+  const points = [...chart.line, ...chart.plan, ...chart.forecast];
   assert.ok(points.every(({ y }) => y >= 16 && y <= 133));
   // Behind plan in a cut: the free corner is up and to the right.
-  assert.equal(chart.nowLabel?.anchor, 'start');
-  assert.ok((chart.nowLabel?.y ?? 0) < (chart.now?.y ?? 0));
+  assert.equal(chart.tag?.anchor, 'start');
+  assert.ok((chart.tag?.y ?? 0) < (chart.latest?.y ?? 0));
+});
+
+test('the line runs through the weigh-ins, breaks included', () => {
+  const pause = {
+    startDate: addDays(START, 20),
+    endDate: addDays(START, 24),
+  };
+  const phase = makePhase({ breaks: [pause] });
+  const today = addDays(START, 34);
+  const data = makeData({ days: 34, kgPerWeek: -0.61 });
+  // Ten days without a weigh-in.
+  data.weightEntries = data.weightEntries.filter(
+    ({ date }) => date < addDays(START, 5) || date > addDays(START, 14)
+  );
+  const progress = buildPhaseProgress(phase, data, today);
+  const chart = buildPhaseChart(phase, data, progress, today, {
+    width: 320,
+    height: 176,
+    top: 30,
+    bottom: 17,
+    side: 6,
+  });
+  const last = data.weightEntries[data.weightEntries.length - 1];
+  assert.equal(chart.latest?.weight, last.weight);
+  assert.equal(chart.weighIns.length, data.weightEntries.length);
+  assert.ok(chart.weighIns.some(({ date }) => date === pause.startDate));
+  const bridged = chart.line.filter(({ isInterpolated }) => isInterpolated);
+  assert.equal(bridged.filter(({ gapLength }) => gapLength === 10).length, 10);
+  assert.equal(
+    chart.line.length - bridged.length,
+    chart.weighIns.length + (chart.weighIns[0].date === START ? 0 : 1)
+  );
+});
+
+test('a weight that barely moves stays a flat line', () => {
+  const { data, progress } = read({ kgPerWeek: 0 }, maintain());
+  const chart = buildPhaseChart(maintain(), data, progress, TODAY, {
+    width: 320,
+    height: 120,
+    top: 10,
+    bottom: 10,
+    side: 6,
+  });
+  const ys = chart.line.map(({ y }) => y);
+  assert.ok(Math.max(...ys) - Math.min(...ys) < 50);
 });
 
 test('line names sit off their lines, on opposite sides', () => {
@@ -243,7 +288,8 @@ test('the chart of a phase to come has a plan and nothing else', () => {
     bottom: 17,
     side: 6,
   });
-  assert.equal(chart.now, null);
+  assert.equal(chart.latest, null);
+  assert.deepEqual(chart.line, []);
   assert.equal(chart.today, null);
   assert.deepEqual(chart.weighIns, []);
   assert.deepEqual(chart.forecast, []);

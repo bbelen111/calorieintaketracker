@@ -4,6 +4,8 @@ import {
   mergeDevAdditions,
   normalizeBulkOptions,
 } from './dataGenerator.ts';
+import { KCAL_PER_KG_BODYWEIGHT } from '../constants/goals/goalDefinitions.ts';
+import { roundTo } from '../utils/units/unitFormatter.ts';
 import { toSurplusKcal } from '../utils/calculations/energySign.ts';
 import { addDays } from '../utils/phases/phasePlanning.ts';
 import { startingWeightOn } from '../utils/phases/phaseTrend.ts';
@@ -111,6 +113,13 @@ export const DEV_SCENARIOS: DevScenario[] = [
     },
     phase: (endDateKey, data) => {
       const startDate = addDays(endDateKey, -42);
+      const weight = startingWeightOn(
+        data.weightEntries ?? [],
+        startDate,
+        data.weight ?? 72
+      );
+      const surplus = 300;
+      const span = 55;
       return {
         name: 'Lean Bulk Phase',
         direction: 'bulk',
@@ -119,14 +128,13 @@ export const DEV_SCENARIOS: DevScenario[] = [
         revisions: [
           {
             from: startDate,
-            weight: startingWeightOn(
-              data.weightEntries ?? [],
-              startDate,
-              data.weight ?? 72
+            weight,
+            targetWeight: roundTo(
+              weight + (surplus * span) / KCAL_PER_KG_BODYWEIGHT,
+              2
             ),
-            targetWeight: null,
-            dailyDelta: toSurplusKcal(300),
-            span: 55,
+            dailyDelta: toSurplusKcal(surplus),
+            span,
           },
         ],
       };

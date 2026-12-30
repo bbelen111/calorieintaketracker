@@ -4,6 +4,7 @@ import { useElementSize } from '../../../../hooks/useElementSize.ts';
 import { useUnits } from '../../../../hooks/useUnits.ts';
 import {
   buildPhaseChart,
+  phaseReadings,
   toPolyline,
 } from '../../../../utils/phases/phaseChart.ts';
 import { comparedWeightOn } from '../../../../utils/phases/phaseComparison.ts';
@@ -16,15 +17,31 @@ import {
   describeHeadline,
   describePhaseDay,
   PHASE_DIRECTION_META,
-  PHASE_LINE_CLASSES,
+  PHASE_LINE_COLORS,
   PHASE_TONE_CLASSES,
 } from '../../../../utils/phases/phasePresentation.ts';
 import { trendWeightOn } from '../../../../utils/phases/phaseTrend.ts';
-import { buildBezierPaths } from '../../../../utils/visuals/bezierPath.ts';
+import {
+  buildChartRuns,
+  CHART_LINE_WIDTH,
+  chartPointRadius,
+  isClearOfTags,
+  placePlanTag,
+} from '../../../../utils/visuals/chartLine.ts';
 import {
   formatPanelDate,
   formatTimelineLabel,
 } from '../../../../utils/visuals/trackerHelpers.tsx';
+import {
+  AxisPlanTag,
+  AxisValueTag,
+  ChartEndPoint,
+  ChartForecastLine,
+  ChartGrid,
+  ChartLine,
+  ChartPlanLine,
+  ChartPoint,
+} from '../../common/ChartLine.tsx';
 import { RefreshText } from '../../common/RefreshText.tsx';
 import { TrackerGuideLine } from '../../common/TrackerGuideLine.tsx';
 import {
@@ -41,7 +58,12 @@ const Y_TICK_COUNT = 7;
 const TIMELINE_TRACK_HEIGHT = 36;
 /** Where every tracker's chart layer starts. */
 const PLOT_TOP_PX = 8;
-const PLOT_FRAME = { top: 34, bottom: 26, side: 12 };
+const PLOT_FRAME = { top: 34, side: 12 };
+/** Room under the lowest weight, so the line lies in the plot as in the other
+ *  tabs instead of starting on the baseline. */
+const PLOT_BOTTOM_SHARE = 0.18;
+/** The marker of a selected day where the weigh-ins are too close for rings. */
+const MIN_SELECTED_RADIUS = 4;
 /** A tap this near a weigh-in means that weigh-in; a day can be 4px wide. */
 const SNAP_PX = 10;
 /** A press that moves further than this reads the days under it. */
@@ -49,6 +71,7 @@ const SCRUB_PX = 6;
 
 interface WeightPhaseSummaryProps {
   comparison: PhaseComparison;
+  data: PhaseData;
   today: DateKey;
   onOpenPhase?: (phaseId: string) => void;
 }
@@ -56,20 +79,17 @@ interface WeightPhaseSummaryProps {
 /** What the Phase tab says above its chart: which phase, and how it stands. */
 export const WeightPhaseSummary = ({
   comparison,
+  data,
   today,
   onOpenPhase,
 }: WeightPhaseSummaryProps) => {
   const units = useUnits();
   const { bodyWeight } = units;
   const { phase, progress, verdict } = comparison;
-  const { weight, targetWeight, startWeight, stage } = progress;
   const headline = describeHeadline(phase, progress, today, units);
-  const left =
-    targetWeight === null || stage === 'closed'
-      ? `${bodyWeight.formatDelta(weight - startWeight)} since the start`
-      : (phase.direction === 'bulk') === targetWeight > weight
-        ? `${bodyWeight.formatAmount(targetWeight - weight)} to target`
-        : 'Target reached';
+  const latest =
+    phaseReadings(phase, data, progress, today).at(-1)?.weight ??
+    progress.weight;
 
   return (
     <div className="bg-surface px-4 pb-3 pt-3">
@@ -100,12 +120,14 @@ export const WeightPhaseSummary = ({
       <div className="mt-3 grid grid-cols-2 gap-3">
         <div>
           <p className="mb-1 text-xs uppercase tracking-wide text-muted">
-            Trend Weight
+            {progress.stage === 'closed' ? 'Final Weight' : 'Current Weight'}
           </p>
           <p className="text-2xl font-bold text-foreground">
-            <RefreshText text={bodyWeight.format(weight, { fixed: 1 })} />
+            <RefreshText text={bodyWeight.format(latest, { fixed: 1 })} />
           </p>
-          <p className="mt-1 text-[11px] text-muted">{left}</p>
+          <p className="mt-1 text-[11px] text-muted">
+            Trend {bodyWeight.format(progress.weight, { fixed: 1 })}
+          </p>
         </div>
         <div>
           <p className="mb-1 text-xs uppercase tracking-wide text-muted">
@@ -135,7 +157,7 @@ interface WeightPhaseChartProps {
 
 /**
  * The whole phase in the space the other tabs give their chart: weigh-ins,
- * trend, plan and forecast on one screen, with the trackers' selection card.
+ * plan and forecast on one screen, with the trackers' selection card.
  */
 export const WeightPhaseChart = ({
   comparison,
@@ -162,6 +184,7 @@ export const WeightPhaseChart = ({
         width,
         height,
         ...PLOT_FRAME,
+        bottom: Math.round(height * PLOT_BOTTOM_SHARE),
       }),
     [phase, data, progress, today, width, height]
   );
@@ -169,18 +192,11 @@ export const WeightPhaseChart = ({
     () => [chart.plan, chart.forecast].map(toPolyline),
     [chart]
   );
-  // Curved like the lines of the other tabs. The last weigh-in and "now" can
-  // share a day, which a curve cannot pass through twice.
-  const trend = useMemo(
-    () =>
-      buildBezierPaths(
-        chart.trend.filter(
-          ({ x }, index, points) => points[index + 1]?.x !== x
-        ),
-        { chartWidth: width, chartHeight: height }
-      ).pathData,
+  const runs = useMemo(
+    () => buildChartRuns(chart.line, { width, height, toEdges: false }),
     [chart, width, height]
   );
+  const pointRadius = chartPointRadius(chart.weighIns);
   const entries = useMemo(
     () => new Map(data.weightEntries.map((entry) => [entry.date, entry])),
     [data.weightEntries]
@@ -194,7 +210,7 @@ export const WeightPhaseChart = ({
 
   const lastDay = phase.closing?.lastDay ?? today;
   const { startDate, targetWeight } = progress;
-  const tone = PHASE_LINE_CLASSES[verdict.tone];
+  const color = PHASE_LINE_COLORS[verdict.tone];
 
   const dayAt = (event: PointerEvent<HTMLElement>): DateKey | null => {
     const x = event.clientX - event.currentTarget.getBoundingClientRect().left;
@@ -229,19 +245,20 @@ export const WeightPhaseChart = ({
     ? trendWeightOn(phase, data.weightEntries, shown)
     : null;
   const dayPlan = shown ? comparedWeightOn(comparison, shown) : null;
-  const point = selected
-    ? chart.place(
-        selected,
-        entries.get(selected)?.weight ??
-          trendWeightOn(phase, data.weightEntries, selected)
-      )
-    : null;
+  // Like the other tabs: a guide on every day, a marker on a weigh-in.
+  const guideX = selected ? chart.place(selected, progress.weight).x : null;
+  const selectedPoint = chart.weighIns.find(({ date }) => date === selected);
 
   const ticks = Array.from({ length: Y_TICK_COUNT }, (_, index) => {
     const y = (height / (Y_TICK_COUNT - 1)) * index;
     return { y, weight: chart.weightAt(y) };
   });
-  const { now, today: todayMark, range } = chart;
+  const { latest, today: todayMark, range } = chart;
+  const planWeight = comparedWeightOn(comparison, lastDay);
+  const planTagY =
+    planWeight === null || !latest
+      ? null
+      : placePlanTag(chart.place(lastDay, planWeight).y, latest.y);
   const showsToday =
     todayMark !== null &&
     todayMark.x > width * 0.2 &&
@@ -291,12 +308,12 @@ export const WeightPhaseChart = ({
             className="absolute inset-x-0 isolate"
             style={{ top: PLOT_TOP_PX, height }}
           >
-            <TrackerGuideLine x={point?.x ?? null} height={height} />
+            <TrackerGuideLine x={guideX} height={height} />
             <svg
               width={width}
               height={height}
               role="img"
-              aria-label={`${phase.name}: trend weight ${bodyWeight.format(progress.weight, { fixed: 1 })}, ${verdict.label}`}
+              aria-label={`${phase.name}: ${bodyWeight.format(latest?.weight ?? progress.weight, { fixed: 1 })}, ${verdict.label}`}
               className="block"
             >
               {range && (
@@ -319,28 +336,7 @@ export const WeightPhaseChart = ({
                   className="fill-accent-blue/10"
                 />
               ))}
-              {ticks.map(({ y }, index) => {
-                const isBaseline = index === ticks.length - 1;
-                return (
-                  <line
-                    key={y}
-                    x1={0}
-                    x2={width}
-                    y1={y}
-                    y2={y}
-                    stroke={
-                      isBaseline
-                        ? 'rgb(var(--foreground) / 0.6)'
-                        : 'currentColor'
-                    }
-                    strokeWidth={isBaseline ? 2 : 1}
-                    strokeDasharray={isBaseline ? 'none' : '4 6'}
-                    className={
-                      isBaseline ? 'opacity-80' : 'text-muted opacity-60'
-                    }
-                  />
-                );
-              })}
+              <ChartGrid lines={ticks.map(({ y }) => y)} width={width} />
               {targetY !== null && (
                 <>
                   <line
@@ -360,23 +356,7 @@ export const WeightPhaseChart = ({
                   </text>
                 </>
               )}
-              <polyline
-                points={plan}
-                fill="none"
-                strokeWidth={2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="stroke-muted/70"
-              />
-              {chart.weighIns.map((weighIn) => (
-                <circle
-                  key={weighIn.date}
-                  cx={weighIn.x}
-                  cy={weighIn.y}
-                  r={2.8}
-                  className={`transition-colors duration-300 ${tone.dot}`}
-                />
-              ))}
+              <ChartPlanLine points={plan} />
             </svg>
             <div className="phase-chart-frame pointer-events-none absolute inset-0 overflow-hidden">
               <svg
@@ -385,26 +365,29 @@ export const WeightPhaseChart = ({
                 aria-hidden="true"
                 className="phase-chart-lines block"
               >
+                <ChartLine
+                  runs={runs}
+                  color={color}
+                  strokeWidth={CHART_LINE_WIDTH.screen}
+                  height={height}
+                />
                 {chart.forecast.length > 0 && (
-                  <polyline
+                  <ChartForecastLine
                     points={forecast}
-                    fill="none"
-                    strokeWidth={2.5}
-                    strokeDasharray="6 6"
-                    strokeLinecap="round"
-                    className={`transition-colors duration-300 ${tone.stroke}`}
+                    color={color}
+                    strokeWidth={CHART_LINE_WIDTH.screen}
                   />
                 )}
-                {trend && (
-                  <path
-                    d={trend}
-                    fill="none"
-                    strokeWidth={3}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className={`transition-colors duration-300 ${tone.stroke}`}
-                  />
-                )}
+                {pointRadius > 0 &&
+                  chart.weighIns.map((weighIn) => (
+                    <ChartPoint
+                      key={weighIn.date}
+                      x={weighIn.x}
+                      y={weighIn.y}
+                      radius={pointRadius}
+                      color={color}
+                    />
+                  ))}
               </svg>
             </div>
             <svg
@@ -419,30 +402,35 @@ export const WeightPhaseChart = ({
                   x={label.x}
                   y={label.y}
                   textAnchor={label.anchor}
+                  // A clear edge: the target line can run behind a name.
+                  stroke="rgb(var(--surface))"
+                  strokeWidth={4}
+                  paintOrder="stroke"
                   fontSize={12}
-                  className={`font-semibold ${label.text === 'Plan' ? 'fill-muted' : tone.fill}`}
+                  fill={label.text === 'Plan' ? 'rgb(var(--muted))' : color}
+                  className="font-semibold transition-colors duration-300"
                 >
                   {label.text}
                 </text>
               ))}
-              {now && (
-                <circle
-                  cx={now.x}
-                  cy={now.y}
-                  r={6}
-                  strokeWidth={2}
-                  className={`stroke-surface transition-colors duration-300 ${tone.fill}`}
+              {latest && (
+                <ChartEndPoint
+                  x={latest.x}
+                  y={latest.y}
+                  radius={6}
+                  color={color}
                 />
               )}
-              {point && (
-                <circle
-                  key={selected}
-                  cx={point.x}
-                  cy={point.y}
-                  r={7}
-                  strokeWidth={3}
-                  className="tracker-fade-in fill-accent-blue stroke-surface"
-                />
+              {selectedPoint && (
+                <g key={selectedPoint.date} className="tracker-fade-in">
+                  <ChartPoint
+                    x={selectedPoint.x}
+                    y={selectedPoint.y}
+                    radius={Math.max(pointRadius, MIN_SELECTED_RADIUS)}
+                    color={color}
+                    isSelected
+                  />
+                </g>
               )}
             </svg>
           </div>
@@ -473,19 +461,36 @@ export const WeightPhaseChart = ({
             className="absolute inset-x-0 px-1"
             style={{ top: PLOT_TOP_PX, height }}
           >
-            {ticks.map(({ y, weight }) => (
-              <div
-                key={y}
-                className={`absolute text-right font-semibold tracking-tight text-foreground/70 ${
-                  bodyWeight.isStone
-                    ? 'right-1 whitespace-nowrap text-[11px]'
-                    : 'right-2 text-sm'
-                }`}
-                style={{ top: y, transform: 'translateY(-50%)' }}
-              >
-                {bodyWeight.formatTick(weight)}
-              </div>
-            ))}
+            {ticks
+              .filter(({ y }) => isClearOfTags(y, [latest?.y, planTagY]))
+              .map(({ y, weight }) => (
+                <div
+                  key={y}
+                  className={`absolute text-right font-semibold tracking-tight text-foreground/70 ${
+                    bodyWeight.isStone
+                      ? 'right-1 whitespace-nowrap text-[11px]'
+                      : 'right-2 text-sm'
+                  }`}
+                  style={{ top: y, transform: 'translateY(-50%)' }}
+                >
+                  {bodyWeight.formatTick(weight)}
+                </div>
+              ))}
+            {planTagY !== null && (
+              <AxisPlanTag
+                y={planTagY}
+                value={bodyWeight.formatTick(planWeight)}
+              />
+            )}
+            {latest && (
+              <AxisValueTag
+                y={latest.y}
+                color={color}
+                value={bodyWeight.formatTick(latest.weight)}
+                unit={` ${bodyWeight.linearUnit}`}
+                isCompact={bodyWeight.isStone}
+              />
+            )}
           </div>
         </div>
       </div>

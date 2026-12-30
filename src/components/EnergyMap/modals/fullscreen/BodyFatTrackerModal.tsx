@@ -1,4 +1,4 @@
-import React, {
+import {
   memo,
   useCallback,
   useEffect,
@@ -24,6 +24,12 @@ import {
 } from '../../../../hooks/useContentRefresh.ts';
 import { useChartWindow } from '../../../../hooks/useChartWindow.ts';
 import { useElementSize } from '../../../../hooks/useElementSize.ts';
+import {
+  AxisValueTag,
+  ChartGrid,
+  ChartLine,
+  ChartPoint,
+} from '../../common/ChartLine.tsx';
 import { ModalShell } from '../../common/ModalShell.tsx';
 import {
   FullscreenBackButton,
@@ -71,9 +77,10 @@ import { BodyFatTrendInfoModal } from '../info/BodyFatTrendInfoModal.tsx';
 import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 import {
-  buildBezierPaths,
-  buildGapAwarePathRuns,
-} from '../../../../utils/visuals/bezierPath.ts';
+  buildChartRuns,
+  CHART_LINE_WIDTH,
+  isClearOfTags,
+} from '../../../../utils/visuals/chartLine.ts';
 import { toDateKeyUtc } from '../../../../utils/data/dateKeys.ts';
 import type { MouseEvent, ReactNode } from 'react';
 import type { BodyFatEntry } from '../../../../types/measurements.ts';
@@ -83,7 +90,6 @@ import type {
   DayTimeline,
   MonthSlot,
   MonthTimeline,
-  RenderedRun,
   TimeoutHandle,
   TrackerPointBase,
   TrackerViewMode,
@@ -122,7 +128,6 @@ interface BodyFatTrackerModalProps extends ModalBaseProps {
 const Y_TICK_COUNT = 7;
 const MIN_VISIBLE_BODY_FAT_RANGE = 4;
 const MIN_RANGE_PADDING = 0.5;
-const BASELINE_Y_OFFSET = 0;
 const SCROLL_SETTLE_DELAY_MS = 140;
 
 // Per-mode point sizing
@@ -170,8 +175,6 @@ const TIMELINE_TRACK_HEIGHT = 36;
 // ---------------------------------------------------------------------------
 // Date helpers
 // ---------------------------------------------------------------------------
-
-const getBaselineY = (defaultY: number) => defaultY - BASELINE_Y_OFFSET;
 
 const useIsomorphicLayoutEffect =
   typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -704,60 +707,20 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
     timeline12m,
   ]);
 
-  // Gap-aware run geometry per chart, memoized. `buildGapAwarePathRuns` +
-  // `buildBezierPaths` used to run inside the chart render helper on EVERY
-  // render (each selection tap or store write while the modal is open rebuilt
-  // every path string); the geometry only depends on the point set and the
-  // chart box, so it is computed once per input change here. First/last-run
-  // edge extension is resolved against the FULL runs array inside the
-  // builder (empty runs are skipped only afterward), matching the render
-  // helper's original semantics.
+  // Path strings per chart, memoized: a tap or a store write must not rebuild
+  // every one of them.
   const buildChartRunsGeometry = useCallback(
     (points: BodyFatPoint[], timelineLength: number, windowSize: number) => {
       const STEP = chartWidth / windowSize;
       const totalWidth = timelineLength * STEP;
-
-      // Preserve interpolation tags so gaps tier into solid/dashed/broken runs.
-      const pts = points.map((p) => ({
-        x: p.x,
-        y: p.y,
-        isInterpolated: Boolean(p.isInterpolated),
-        gapLength: p.gapLength,
-      }));
-      const runs = buildGapAwarePathRuns(pts);
-
-      const renderedRuns: RenderedRun[] = [];
-      runs.forEach((run, runIndex) => {
-        if (!run.points.length) return;
-        const isFirstRun = runIndex === 0;
-        const isLastRun = runIndex === runs.length - 1;
-        const extendToEdges =
-          isFirstRun && isLastRun
-            ? true
-            : isFirstRun
-              ? 'left'
-              : isLastRun
-                ? 'right'
-                : false;
-        const { pathData: runPath, areaData: runArea } = buildBezierPaths(
-          run.points,
-          {
-            chartWidth: totalWidth,
-            chartHeight,
-            extendToEdges,
-            singlePointStretch:
-              run.points.length === 1 && isFirstRun && isLastRun,
-          }
-        );
-        renderedRuns.push({
-          points: run.points,
-          dashArray: run.dashArray,
-          runPath,
-          runArea,
-        });
-      });
-
-      return { STEP, totalWidth, renderedRuns };
+      return {
+        STEP,
+        totalWidth,
+        runs: buildChartRuns(points, {
+          width: totalWidth,
+          height: chartHeight,
+        }),
+      };
     },
     [chartHeight, chartWidth]
   );
@@ -1154,14 +1117,9 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
   const renderContinuousChart = (
     points: BodyFatPoint[],
     timeline: ReactNode[],
-    windowSize: number,
-    gradIdSuffix: string,
-    strokeW = '3',
     runsGeometry: ReturnType<typeof buildChartRunsGeometry>
   ) => {
-    const { STEP, totalWidth, renderedRuns } = runsGeometry;
-
-    const gradId = `areaGradient-bf-${gradIdSuffix}`;
+    const { STEP, totalWidth, runs } = runsGeometry;
 
     return (
       <div
@@ -1187,79 +1145,19 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
             viewBox={`0 0 ${totalWidth} ${chartHeight}`}
             preserveAspectRatio="none"
           >
-            <defs>
-              <linearGradient
-                id={gradId}
-                gradientUnits="userSpaceOnUse"
-                x1="0"
-                x2="0"
-                y1="0"
-                y2={chartHeight}
-              >
-                <stop
-                  offset="0%"
-                  stopColor={trendVisual.color}
-                  stopOpacity={trendVisual.topOpacity}
-                />
-                <stop
-                  offset="100%"
-                  stopColor={trendVisual.color}
-                  stopOpacity={trendVisual.bottomOpacity}
-                />
-              </linearGradient>
-            </defs>
+            <ChartGrid
+              lines={yTickPositions.map(({ lineY }) => lineY)}
+              width={totalWidth}
+            />
 
-            {/* Grid lines spanning full width */}
-            {yTickPositions.map(({ index: gi, lineY }) => {
-              const isBaseline = gi === yTickPositions.length - 1;
-              const yVal = isBaseline ? getBaselineY(lineY) : lineY;
-              return (
-                <line
-                  key={`grid-${gi}`}
-                  x1={0}
-                  y1={yVal}
-                  x2={totalWidth}
-                  y2={yVal}
-                  stroke={
-                    isBaseline ? 'rgb(var(--foreground) / 0.6)' : 'currentColor'
-                  }
-                  strokeWidth={isBaseline ? 2 : 1}
-                  strokeDasharray={isBaseline ? 'none' : '4 6'}
-                  className={
-                    isBaseline ? 'opacity-80' : 'text-muted opacity-60'
-                  }
-                />
-              );
-            })}
-
-            {/* Area fill + line, drawn per gap-aware run (precomputed geometry) */}
-            {renderedRuns.map((run, runIndex) => {
-              return (
-                <React.Fragment key={`run-${runIndex}`}>
-                  {run.runArea && (
-                    <path
-                      d={run.runArea}
-                      fill={`url(#${gradId})`}
-                      className="tracker-graph-fill"
-                    />
-                  )}
-
-                  {/* Line (dashed when bridging a medium gap) */}
-                  {run.runPath && (
-                    <path
-                      d={run.runPath}
-                      fill="none"
-                      stroke={trendVisual.color}
-                      strokeWidth={strokeW}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeDasharray={run.dashArray ?? 'none'}
-                      className="tracker-graph-path"
-                    />
-                  )}
-                </React.Fragment>
-              );
-            })}
+            <ChartLine
+              runs={runs}
+              color={trendVisual.color}
+              strokeWidth={CHART_LINE_WIDTH.screen}
+              height={chartHeight}
+              topOpacity={trendVisual.topOpacity}
+              bottomOpacity={trendVisual.bottomOpacity}
+            />
 
             {/* Points — real entries only; interpolated bridge slots get no dot.
                 Only near the viewport (see `useChartWindow`). */}
@@ -1284,20 +1182,12 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
                       r={pointHitRadius}
                       fill="transparent"
                     />
-                    <circle
-                      cx={p.x}
-                      cy={p.y}
-                      r={isSelected ? pointRadius + 2 : pointRadius}
-                      fill={
-                        isSelected
-                          ? 'rgb(var(--accent-blue))'
-                          : 'rgb(var(--surface))'
-                      }
-                      stroke={
-                        isSelected ? 'rgb(var(--surface))' : trendVisual.color
-                      }
-                      strokeWidth={isSelected ? 3 : 2}
-                      className="tracker-graph-point"
+                    <ChartPoint
+                      x={p.x}
+                      y={p.y}
+                      radius={pointRadius}
+                      color={trendVisual.color}
+                      isSelected={isSelected}
                     />
                   </g>
                 );
@@ -1522,9 +1412,6 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
     return renderContinuousChart(
       allPoints7d,
       timelineSlots7d,
-      7,
-      '7d-cont',
-      '3',
       chartRunsGeometry7d
     );
   };
@@ -1542,9 +1429,6 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
     return renderContinuousChart(
       allPoints30d,
       timelineSlots30d,
-      windowSize30d,
-      '30d-cont',
-      '2',
       chartRunsGeometry30d
     );
   };
@@ -1562,9 +1446,6 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
     return renderContinuousChart(
       allPoints12m,
       timelineSlots12m,
-      12,
-      '12m-cont',
-      '3',
       chartRunsGeometry12m
     );
   };
@@ -1985,39 +1866,33 @@ export const BodyFatTrackerModal = memo(function BodyFatTrackerModal({
                       style={{ top: '8px', height: `${chartHeight}px` }}
                     >
                       {effectiveChartData
-                        ? yTickPositions.map(({ value, index, lineY }) => (
-                            <div
-                              key={`tick-${index}`}
-                              className="absolute right-2 text-sm font-semibold text-foreground/70 tracking-tight text-right"
-                              style={{
-                                top: `${lineY}px`,
-                                transform: 'translateY(-50%)',
-                              }}
-                            >
-                              {formatBodyFat(value)}
-                            </div>
-                          ))
+                        ? yTickPositions
+                            .filter(
+                              ({ lineY }) =>
+                                viewMode === '12m' ||
+                                isClearOfTags(lineY, [currentBfTick?.yPx])
+                            )
+                            .map(({ value, index, lineY }) => (
+                              <div
+                                key={`tick-${index}`}
+                                className="absolute right-2 text-sm font-semibold text-foreground/70 tracking-tight text-right"
+                                style={{
+                                  top: `${lineY}px`,
+                                  transform: 'translateY(-50%)',
+                                }}
+                              >
+                                {formatBodyFat(value)}
+                              </div>
+                            ))
                         : null}
-                      {currentBfTick &&
-                        (viewMode === '7d' || viewMode === '30d') && (
-                          <div
-                            className="absolute right-0.5 px-2 py-1 rounded-lg text-[12px] font-bold text-primary-foreground shadow-md flex items-center justify-center leading-none whitespace-nowrap"
-                            style={{
-                              top: `${currentBfTick.yPx}px`,
-                              transform: 'translateY(-50%)',
-                              backgroundColor: trendVisual.color,
-                              borderColor: trendVisual.color,
-                              borderWidth: '1px',
-                            }}
-                          >
-                            <span>
-                              {formatBodyFat(currentBfTick.value)}
-                              <span className="text-[10px] font-semibold opacity-90">
-                                %
-                              </span>
-                            </span>
-                          </div>
-                        )}
+                      {currentBfTick && viewMode !== '12m' && (
+                        <AxisValueTag
+                          y={currentBfTick.yPx}
+                          color={trendVisual.color}
+                          value={formatBodyFat(currentBfTick.value)}
+                          unit="%"
+                        />
+                      )}
                     </div>
                   </div>
                 </div>

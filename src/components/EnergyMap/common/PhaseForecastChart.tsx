@@ -3,14 +3,25 @@ import { ChevronRight } from 'lucide-react';
 import { useGraphRefresh } from '../../../hooks/useContentRefresh.ts';
 import { useUnits } from '../../../hooks/useUnits.ts';
 import {
+  buildChartRuns,
+  CHART_LINE_WIDTH,
+} from '../../../utils/visuals/chartLine.ts';
+import {
   buildPhaseChart,
   toPolyline,
 } from '../../../utils/phases/phaseChart.ts';
 import {
   describeVerdict,
   formatPhaseDate,
-  PHASE_LINE_CLASSES,
+  PHASE_LINE_COLORS,
 } from '../../../utils/phases/phasePresentation.ts';
+import {
+  ChartEndPoint,
+  ChartForecastLine,
+  ChartLine,
+  ChartPlanLine,
+  ChartValueTag,
+} from './ChartLine.tsx';
 import type {
   PhaseData,
   PhaseProgress,
@@ -23,15 +34,15 @@ interface PhaseForecastChartProps {
   data: PhaseData;
   progress: PhaseProgress;
   today: DateKey;
-  /** `card` is the short version in the Logbook: no weigh-ins, no legend. */
+  /** `card` is the short version in the Logbook, without a legend. */
   size?: 'full' | 'card';
   /** Makes the full chart a button to the weight tracker. */
   onOpenTracker?: () => void;
 }
 
 const FRAMES = {
-  full: { width: 320, height: 158, top: 16, bottom: 17, side: 6 },
-  card: { width: 320, height: 94, top: 14, bottom: 17, side: 6 },
+  full: { width: 320, height: 176, top: 30, bottom: 17, side: 6 },
+  card: { width: 320, height: 104, top: 28, bottom: 12, side: 6 },
 } as const;
 
 const LEGEND_LINE = 'inline-block w-4 border-t-2';
@@ -54,14 +65,22 @@ export const PhaseForecastChart = memo(function PhaseForecastChart({
     () => buildPhaseChart(phase, data, progress, today, FRAMES[size]),
     [phase, data, progress, today, size]
   );
-  const [plan, trend, forecast] = useMemo(
-    () => [chart.plan, chart.trend, chart.forecast].map(toPolyline),
+  const { width, height, latest, tag, range } = chart;
+  const [plan, forecast] = useMemo(
+    () => [chart.plan, chart.forecast].map(toPolyline),
     [chart]
   );
-  const chartRef = useGraphRefresh(`${plan}|${trend}|${forecast}`);
-  const tone = PHASE_LINE_CLASSES[describeVerdict(phase, progress, today).tone];
-  const { width, height, now, nowLabel, range } = chart;
-  const weight = units.bodyWeight.format(progress.weight, { fixed: 1 });
+  const runs = useMemo(
+    () => buildChartRuns(chart.line, { width, height, toEdges: false }),
+    [chart, width, height]
+  );
+  const chartRef = useGraphRefresh(
+    `${plan}|${runs.map(({ pathData }) => pathData).join('')}|${forecast}`
+  );
+  const color = PHASE_LINE_COLORS[describeVerdict(phase, progress, today).tone];
+  const weight = units.bodyWeight.format(latest?.weight ?? progress.weight, {
+    fixed: 1,
+  });
   const day = (date: DateKey) => formatPhaseDate(date, today);
   // "Today" gives way to the dates at the ends.
   const todayShare = chart.today ? chart.today.x / width : null;
@@ -107,34 +126,17 @@ export const PhaseForecastChart = memo(function PhaseForecastChart({
             y2={height - 0.5}
             className="stroke-border"
           />
-          {isFull && now && chart.today && (
+          {isFull && chart.today && (
             <line
-              x1={now.x}
-              x2={now.x}
+              x1={chart.today.x}
+              x2={chart.today.x}
               y1={0}
               y2={height}
               strokeDasharray="2 4"
               className="stroke-border"
             />
           )}
-          <polyline
-            points={plan}
-            fill="none"
-            strokeWidth={1.5}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="stroke-muted/60"
-          />
-          {isFull &&
-            chart.weighIns.map((point) => (
-              <circle
-                key={point.x}
-                cx={point.x}
-                cy={point.y}
-                r={1.6}
-                className={`transition-colors duration-300 ${tone.dot}`}
-              />
-            ))}
+          <ChartPlanLine points={plan} strokeWidth={1.75} />
         </svg>
         <div
           className={`pointer-events-none absolute inset-0 overflow-hidden ${isFull ? 'phase-chart-frame' : ''}`}
@@ -144,54 +146,44 @@ export const PhaseForecastChart = memo(function PhaseForecastChart({
             aria-hidden="true"
             className={`block h-full w-full ${isFull ? 'phase-chart-lines' : ''}`}
           >
+            <ChartLine
+              runs={runs}
+              color={color}
+              strokeWidth={CHART_LINE_WIDTH.card}
+              height={height}
+            />
             {chart.forecast.length > 0 && (
-              <polyline
+              <ChartForecastLine
                 points={forecast}
-                fill="none"
-                strokeWidth={2}
-                strokeDasharray="5 5"
-                strokeLinecap="round"
-                className={`transition-colors duration-300 ${tone.stroke}`}
-              />
-            )}
-            {chart.trend.length > 1 && (
-              <polyline
-                points={trend}
-                fill="none"
-                strokeWidth={2.5}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className={`transition-colors duration-300 ${tone.stroke}`}
+                color={color}
+                strokeWidth={CHART_LINE_WIDTH.card}
               />
             )}
           </svg>
         </div>
-        <svg
-          viewBox={viewBox}
-          aria-hidden="true"
-          className={`pointer-events-none absolute inset-0 h-full w-full ${isFull ? 'phase-chart-now' : ''}`}
-        >
-          {now && (
-            <circle
-              cx={now.x}
-              cy={now.y}
-              r={4}
-              strokeWidth={2}
-              className={`transition-colors duration-300 stroke-surface ${tone.fill}`}
-            />
-          )}
-          {nowLabel && (
-            <text
-              x={nowLabel.x}
-              y={nowLabel.y}
-              textAnchor={nowLabel.anchor}
-              fontSize={12}
-              className="fill-foreground font-bold"
+        {latest && tag && (
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute inset-0 ${isFull ? 'phase-chart-now' : ''}`}
+          >
+            <svg viewBox={viewBox} className="block h-full w-full">
+              <ChartEndPoint
+                x={latest.x}
+                y={latest.y}
+                radius={4}
+                color={color}
+              />
+            </svg>
+            <ChartValueTag
+              left={`${(tag.x / width) * 100}%`}
+              top={`${(tag.y / height) * 100}%`}
+              anchor={tag.anchor}
+              color={color}
             >
               {weight}
-            </text>
-          )}
-        </svg>
+            </ChartValueTag>
+          </div>
+        )}
       </div>
       <div className="relative mt-1.5 flex justify-between text-[10px] text-muted">
         <span>{day(chart.start.date)}</span>
@@ -207,17 +199,22 @@ export const PhaseForecastChart = memo(function PhaseForecastChart({
       </div>
       {isFull && (
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted">
+          {latest && (
+            <span className="inline-flex items-center gap-1.5">
+              <span className={LEGEND_LINE} style={{ borderColor: color }} />
+              Weight
+            </span>
+          )}
           <span className="inline-flex items-center gap-1.5">
-            <span className={`${LEGEND_LINE} ${tone.legend}`} />
-            Trend
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className={`${LEGEND_LINE} border-muted/60`} />
+            <span className={`${LEGEND_LINE} border-dashed border-muted`} />
             Plan
           </span>
           {chart.forecast.length > 0 && (
             <span className="inline-flex items-center gap-1.5">
-              <span className={`${LEGEND_LINE} border-dashed ${tone.legend}`} />
+              <span
+                className={`${LEGEND_LINE} border-dotted`}
+                style={{ borderColor: color }}
+              />
               Forecast
             </span>
           )}

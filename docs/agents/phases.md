@@ -49,7 +49,9 @@ A **goal** is open-ended: a direction with a fixed calorie change, and nothing t
 
 - **Pace** is percent of body weight a week. Cut 0.5 / 0.75 / 1.0, bulk 0.15 / 0.25 / 0.5, or a custom one. Above the fastest pace or below BMR warns. Only extremes are refused: over 1.5 % (cut) or 1 % (bulk), or an average target under 70 % of BMR.
 - **Forecast** uses the measured pace of the last `PACE_WINDOW_DAYS` (28) active days once there are enough weigh-ins; before that it is the plan. Break days are not counted.
-- **The measured line takes the verdict's colour** on every phase chart (`PHASE_LINE_CLASSES`, or `PHASE_LINE_COLORS` as values, in `phasePresentation.ts`: green, yellow, blue; blue while it is not judged). The plan is always grey.
+- **Phase charts are drawn like the trackers**, from the same parts (`common/ChartLine.tsx`; see "One Look for Every Line Graph" in `trends-and-charts.md`). The line runs through the weigh-ins (`phaseReadings`), breaks included; the verdict, pace and forecast still come from the trend. So the tag on the chart is the latest weigh-in, and the trend is always labelled "Trend".
+- **The measured line takes the verdict's colour** (`PHASE_LINE_COLORS` in `phasePresentation.ts`: green, yellow, blue; blue while it is not judged). The plan is always grey dashes, the forecast dots in the line's colour.
+- The scale spans at least 2 kg (`MIN_SPREAD_KG`), so a small change does not look like a cliff.
 - **On track** means the forecast is within 3 days or 10 % of the days left, whichever is more. Maintain: within 1 % of the starting weight.
 - **Check-in**: every 7 days, the first on day 15, and only with 4 logged days and 3 weigh-ins in the week. It is offered, never applied by itself. After a calorie change the next two weeks are not judged.
 - **Break**: days at TDEE. The end of a `weight` phase moves back by the break; a `date` phase keeps its date.
