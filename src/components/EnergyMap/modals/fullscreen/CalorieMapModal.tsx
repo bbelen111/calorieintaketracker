@@ -1,7 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUp,
-  Check,
   ChevronRight,
   Pin,
   Plus,
@@ -732,9 +731,8 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                           Live
                         </span>
                         {isLiveSelected && (
-                          <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-accent-blue">
-                            <Check size={13} aria-hidden="true" />
-                            Active
+                          <span className="shrink-0 rounded-full border border-accent-blue/25 bg-accent-blue/10 px-2 py-0.5 text-xs font-semibold leading-none text-accent-blue">
+                            Active target
                           </span>
                         )}
                       </div>
@@ -818,9 +816,8 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                           Daily Step Goal
                         </span>
                         {isGoalSelected && (
-                          <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-accent-blue">
-                            <Check size={13} aria-hidden="true" />
-                            Active
+                          <span className="shrink-0 rounded-full border border-accent-blue/25 bg-accent-blue/10 px-2 py-0.5 text-xs font-semibold leading-none text-accent-blue">
+                            Active target
                           </span>
                         )}
                       </div>
@@ -886,9 +883,8 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                           Average Steps
                         </span>
                         {isAvgSelected && (
-                          <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-accent-blue">
-                            <Check size={13} aria-hidden="true" />
-                            Active
+                          <span className="shrink-0 rounded-full border border-accent-blue/25 bg-accent-blue/10 px-2 py-0.5 text-xs font-semibold leading-none text-accent-blue">
+                            Active target
                           </span>
                         )}
                       </div>
@@ -1076,9 +1072,8 @@ export const CalorieMapModal = memo(function CalorieMapModal({
                                   {steps}
                                 </p>
                                 {isTarget && (
-                                  <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-accent-blue">
-                                    <Check size={12} aria-hidden="true" />
-                                    Active
+                                  <span className="shrink-0 rounded-full border border-accent-blue/25 bg-accent-blue/10 px-2 py-0.5 text-xs font-semibold leading-none text-accent-blue">
+                                    Active target
                                   </span>
                                 )}
                               </div>
