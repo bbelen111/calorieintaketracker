@@ -8,8 +8,8 @@ import {
 import {
   describeVerdict,
   formatPhaseDate,
+  PHASE_LINE_CLASSES,
 } from '../../../utils/phases/phasePresentation.ts';
-import type { PhaseTone } from '../../../utils/phases/phasePresentation.ts';
 import type {
   PhaseData,
   PhaseProgress,
@@ -31,20 +31,7 @@ const FRAMES = {
   card: { width: 320, height: 94, top: 14, bottom: 17, side: 6 },
 } as const;
 
-const FORECAST_STROKE: Record<PhaseTone, string> = {
-  good: 'stroke-accent-green',
-  warn: 'stroke-accent-yellow',
-  info: 'stroke-accent-blue',
-  neutral: 'stroke-muted',
-};
-
 const LEGEND_LINE = 'inline-block w-4 border-t-2';
-const LEGEND_BORDER: Record<PhaseTone, string> = {
-  good: 'border-accent-green',
-  warn: 'border-accent-yellow',
-  info: 'border-accent-blue',
-  neutral: 'border-muted',
-};
 
 /**
  * Weight so far, the plan, and where the current pace leads. The full chart draws
@@ -68,7 +55,7 @@ export const PhaseForecastChart = memo(function PhaseForecastChart({
     [chart]
   );
   const chartRef = useGraphRefresh(`${plan}|${trend}|${forecast}`);
-  const { tone } = describeVerdict(phase, progress, today);
+  const tone = PHASE_LINE_CLASSES[describeVerdict(phase, progress, today).tone];
   const { width, height, now, nowLabel, range } = chart;
   const weight = units.bodyWeight.format(progress.weight, { fixed: 1 });
   const day = (date: DateKey) => formatPhaseDate(date, today);
@@ -140,7 +127,7 @@ export const PhaseForecastChart = memo(function PhaseForecastChart({
                 cx={point.x}
                 cy={point.y}
                 r={1.6}
-                className="fill-accent-blue/40"
+                className={`transition-colors duration-300 ${tone.dot}`}
               />
             ))}
         </svg>
@@ -159,7 +146,7 @@ export const PhaseForecastChart = memo(function PhaseForecastChart({
                 strokeWidth={2}
                 strokeDasharray="5 5"
                 strokeLinecap="round"
-                className={FORECAST_STROKE[tone]}
+                className={`transition-colors duration-300 ${tone.stroke}`}
               />
             )}
             {chart.trend.length > 1 && (
@@ -169,7 +156,7 @@ export const PhaseForecastChart = memo(function PhaseForecastChart({
                 strokeWidth={2.5}
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                className="stroke-accent-blue"
+                className={`transition-colors duration-300 ${tone.stroke}`}
               />
             )}
           </svg>
@@ -185,7 +172,7 @@ export const PhaseForecastChart = memo(function PhaseForecastChart({
               cy={now.y}
               r={4}
               strokeWidth={2}
-              className="fill-accent-blue stroke-surface"
+              className={`transition-colors duration-300 stroke-surface ${tone.fill}`}
             />
           )}
           {nowLabel && (
@@ -216,7 +203,7 @@ export const PhaseForecastChart = memo(function PhaseForecastChart({
       {isFull && (
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted">
           <span className="inline-flex items-center gap-1.5">
-            <span className={`${LEGEND_LINE} border-accent-blue`} />
+            <span className={`${LEGEND_LINE} ${tone.legend}`} />
             Trend
           </span>
           <span className="inline-flex items-center gap-1.5">
@@ -225,9 +212,7 @@ export const PhaseForecastChart = memo(function PhaseForecastChart({
           </span>
           {chart.forecast.length > 0 && (
             <span className="inline-flex items-center gap-1.5">
-              <span
-                className={`${LEGEND_LINE} border-dashed ${LEGEND_BORDER[tone]}`}
-              />
+              <span className={`${LEGEND_LINE} border-dashed ${tone.legend}`} />
               Forecast
             </span>
           )}

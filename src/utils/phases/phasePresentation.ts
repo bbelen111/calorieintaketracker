@@ -41,6 +41,40 @@ export const PHASE_TONE_CLASSES: Readonly<
   },
 };
 
+/** The measured line takes the verdict's colour; the plan stays grey. */
+export const PHASE_LINE_CLASSES: Readonly<
+  Record<
+    PhaseTone,
+    { stroke: string; fill: string; dot: string; legend: string }
+  >
+> = {
+  good: {
+    stroke: 'stroke-accent-green',
+    fill: 'fill-accent-green',
+    dot: 'fill-accent-green/40',
+    legend: 'border-accent-green',
+  },
+  warn: {
+    stroke: 'stroke-accent-yellow',
+    fill: 'fill-accent-yellow',
+    dot: 'fill-accent-yellow/40',
+    legend: 'border-accent-yellow',
+  },
+  info: {
+    stroke: 'stroke-accent-blue',
+    fill: 'fill-accent-blue',
+    dot: 'fill-accent-blue/40',
+    legend: 'border-accent-blue',
+  },
+  // Not judged yet: grey would read as a second plan line.
+  neutral: {
+    stroke: 'stroke-accent-blue',
+    fill: 'fill-accent-blue',
+    dot: 'fill-accent-blue/40',
+    legend: 'border-accent-blue',
+  },
+};
+
 export const PHASE_DIRECTION_META: Readonly<
   Record<PhaseDirection, { label: string; description: string; dot: string }>
 > = {
