@@ -45,7 +45,7 @@ A new source is a new reader. Do not add a second save path.
 
 ## Files (`utils/imports/files/`, pure)
 
-`readImportFile(file)` opens a CSV, `.xlsx` or zip (no dependency: `readZip.ts` uses `DecompressionStream`) and returns `tables`, or `backup` for an Energy Map export, which goes to the existing replace flow with its warning (`onRestoreBackup`).
+`readImportFile(file)` opens a file by its content, not its name (no dependency: `readZip.ts` uses `DecompressionStream` for zip and gz). It returns `tables` (CSV, `.xlsx`), `activities` (FIT, GPX, TCX, also inside a zip), or `backup` for an Energy Map export, which goes to the existing replace flow with its warning (`onRestoreBackup`).
 
 - **Errors for the user are `ImportFileError`**; its message is shown as it is. Limits: 64 MB per unpacked entry (counted while unpacking, the zip's own sizes can lie), 100,000 rows, 50 lists.
 - **Known apps get an adapter only on confirmed headers.** So far that is Cronometer (`cronometer.ts`, headers from the open-source `gocronometer`). MyFitnessPal, Strava and MacroFactor go through column matching until a real export confirms theirs. Never write an adapter on guessed headers.
@@ -54,6 +54,10 @@ A new source is a new reader. Do not add a second save path.
 - Suggestions avoid the harmful mix-ups: weight lifted (a list with reps) is not body weight, a portion's `Weight (g)` neither, and calories in a workout list are not food.
 - Food per meal becomes one entry ("Lunch (imported)", `grams: null`). Nutrients the file lacks are `null`, never 0; a plain "Snacks" goes to `other`.
 - A file workout's key is made of its own line (`fileWorkout.ts`), so importing a file twice adds nothing.
+- **Workout files** (`parseFit.ts`, `parseTrack.ts`) become a `FileActivity`, which `toActivityCandidate` feeds to the same `buildWorkoutImport` a watch workout goes through, so pauses, laps, route, telemetry and heart rate behave alike. `heartRateSource` is `file`. With heart-rate tracking off, none of the heart rate is stored.
+- FIT numbers come from the public FIT profile. A FIT file that ends early still counts when its summary was written (Strava's own app states a wrong length). GPX has no total distance, so it is summed from the points; climb stays unknown there. GPX and TCX pauses are the gaps between tracks.
+- A zip is read newest first (`readActivityFiles`), at most `MAX_FILE_WORKOUTS` new workouts per run; one unreadable file is listed as a problem and does not stop the rest. Lists in the same zip are left out, and the review says so.
+- XML is read as text (`xmlText.ts`): `DOMParser` would build a tree of every GPS point, and the Node tests have none.
 - The file input has no `accept`: Android greys out files whose type it does not know.
 
 ## UI
@@ -65,4 +69,4 @@ A new source is a new reader. Do not add a second save path.
 
 ## Tests
 
-`tests/utils/imports/*.test.ts` (rules, wording), `tests/store/importBatch.test.ts` (save, undo, as-of pricing, on `fake-indexeddb`), `tests/utils/healthHistoryWindows.test.ts` (windows, clock changes), `tests/utils/imports/files/*.test.ts` (zip, CSV, spreadsheet, values, matching, Cronometer; `zipFixture.ts` builds the archives), `services/healthHistory.spec.ts`, `ImportHubModal.spec.tsx` (the flow end to end on `fake-indexeddb`). Fixtures hold no real personal data.
+`tests/utils/imports/*.test.ts` (rules, wording), `tests/store/importBatch.test.ts` (save, undo, as-of pricing, on `fake-indexeddb`), `tests/utils/healthHistoryWindows.test.ts` (windows, clock changes), `tests/utils/imports/files/*.test.ts` (zip, CSV, spreadsheet, values, matching, Cronometer, workouts; `zipFixture.ts` and `fitFixture.ts` build the files), `services/healthHistory.spec.ts`, `ImportHubModal.spec.tsx` (the flow end to end on `fake-indexeddb`). Fixtures hold no real personal data.

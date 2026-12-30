@@ -16,6 +16,7 @@ import type { CardioTypeCatalog } from '../../types/sessions.ts';
 import type {
   HealthWorkout,
   HealthWorkoutDetails,
+  ImportedHeartRateSource,
   WorkoutImport,
 } from '../sessions/workoutImport.ts';
 
@@ -39,13 +40,15 @@ const NO_DETAILS: HealthWorkoutDetails = {
  */
 export const toWorkoutCandidate = (
   imported: WorkoutImport,
-  cardioTypes: CardioTypeCatalog | null | undefined
+  cardioTypes: CardioTypeCatalog | null | undefined,
+  source?: ImportedHeartRateSource
 ): WorkoutCandidate => {
   const { workout } = imported;
   const kind = isStrengthWorkout(workout.workoutType) ? 'training' : 'cardio';
   const { pendingDetails, ...draft } = applyWorkoutImport({}, imported, {
     kind,
     cardioTypes,
+    source,
   });
   return {
     key: workout.id,

@@ -237,7 +237,7 @@ export const ImportHubModal = ({
             <ModalEmptyState
               icon={Loader2}
               iconClassName="animate-spin text-muted"
-              title="Opening the file…"
+              title={hub.progress ? describeProgress(hub) : 'Opening the file…'}
             />
           )}
           {step === 'match' && hub.file && (

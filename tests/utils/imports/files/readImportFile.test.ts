@@ -103,10 +103,18 @@ test('an Energy Map backup is recognised, other JSON is refused', async () => {
 });
 
 test('what cannot be read says why', async () => {
-  await rejects('photo.jpg', new Uint8Array([1, 0, 2, 0]), /no list/);
-  await rejects('empty.csv', '', /no list/);
-  await rejects('header.csv', 'Date,Weight\n', /no list/);
-  await rejects('photos.zip', createZip({ 'a.jpg': 'x' }), /no list/);
+  await rejects(
+    'photo.jpg',
+    new Uint8Array([1, 0, 2, 0]),
+    /nothing the app can read/
+  );
+  await rejects('empty.csv', '', /nothing the app can read/);
+  await rejects('header.csv', 'Date,Weight\n', /nothing the app can read/);
+  await rejects(
+    'photos.zip',
+    createZip({ 'a.jpg': 'x' }),
+    /nothing the app can read/
+  );
   await rejects(
     'cut.zip',
     createZip({ 'a.csv': 'Date,Weight\n2026-06-01,82\n' }).slice(0, 60),

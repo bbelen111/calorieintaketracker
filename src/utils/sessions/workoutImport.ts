@@ -33,6 +33,7 @@ import type {
   CardioMetrics,
   CardioTypeCatalog,
   GeoPoint,
+  HeartRateSource,
   SessionDetails,
   SessionDraft,
   SessionImportMeta,
@@ -114,8 +115,14 @@ export interface WorkoutImport {
   details: SessionDetails;
 }
 
-/** The `heartRateSource` of every health store, HealthKit included. */
-const HEALTH_STORE_SOURCE = 'healthConnect';
+/**
+ * The `heartRateSource` of an import: every health store, HealthKit included,
+ * is `healthConnect`.
+ */
+export type ImportedHeartRateSource = Extract<
+  HeartRateSource,
+  'healthConnect' | 'file'
+>;
 
 /** Cardio type key for a workout, or null when the user should pick. */
 export const mapWorkoutTypeToCardioType = (
@@ -361,14 +368,17 @@ export const applyWorkoutImport = (
   {
     kind,
     cardioTypes,
+    source = 'healthConnect',
   }: {
     kind?: 'cardio' | 'training';
     cardioTypes?: CardioTypeCatalog | null;
+    source?: ImportedHeartRateSource;
   } = {}
 ): SessionDraft => {
   const { workout, timing, heartRate, title, notes, metrics } = imported;
   const next: SessionDraft = {
-    ...(draft.heartRateSource === HEALTH_STORE_SOURCE
+    ...(draft.heartRateSource === 'healthConnect' ||
+    draft.heartRateSource === 'file'
       ? { ...clearHeartRateFields(draft), effortType: 'intensity' }
       : draft),
     date: getDateKeyFromEpochMs(workout.startMs) ?? draft.date,
@@ -396,6 +406,6 @@ export const applyWorkoutImport = (
     next.metrics = metrics;
   }
   return heartRate
-    ? applyHeartRateSummary(next, heartRate.summary, HEALTH_STORE_SOURCE)
+    ? applyHeartRateSummary(next, heartRate.summary, source)
     : next;
 };

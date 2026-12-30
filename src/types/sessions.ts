@@ -2,7 +2,7 @@ import type { DateKey, EntityId } from './primitives.ts';
 
 export type Intensity = 'light' | 'moderate' | 'vigorous';
 export type EffortType = 'intensity' | 'heartRate';
-export type HeartRateSource = 'manual' | 'healthConnect' | 'ble';
+export type HeartRateSource = 'manual' | 'healthConnect' | 'ble' | 'file';
 export type BodyRegionId = 'lower' | 'full_body' | 'upper' | 'arms_core';
 
 export interface CardioType {

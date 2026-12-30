@@ -139,6 +139,11 @@ export const FILE_FIELDS = {
     patterns: [/\bdistance\b/],
     units: ['km', 'mi', 'm'],
   },
+  averageHeartRate: {
+    label: 'Average heart rate',
+    kind: 'workouts',
+    patterns: [/\b(?:average|avg|mean)\b.*\b(?:heart ?rate|hr|pulse)\b/],
+  },
   steps: {
     label: 'Steps',
     kind: 'steps',
@@ -365,7 +370,12 @@ export const readMatchedTable = (
   {
     sourceLabel,
     cardioTypes,
-  }: { sourceLabel: string; cardioTypes: CardioTypeCatalog }
+    isHeartRateTracked,
+  }: {
+    sourceLabel: string;
+    cardioTypes: CardioTypeCatalog;
+    isHeartRateTracked: boolean;
+  }
 ): ImportCandidates => {
   const { kinds, columns, isUtc } = match;
   const active = new Set(getActiveFields(match));
@@ -465,6 +475,9 @@ export const readMatchedTable = (
                 readNumber
               ) ?? 0,
             distanceMeters: scaled('distance', meterFactor),
+            averageHeartRate: isHeartRateTracked
+              ? number('averageHeartRate')
+              : null,
           },
           { sourceLabel, cardioTypes }
         )

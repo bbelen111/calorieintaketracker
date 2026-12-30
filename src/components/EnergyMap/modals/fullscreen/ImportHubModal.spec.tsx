@@ -408,6 +408,36 @@ describe('ImportHubModal', () => {
       expect(rice).toMatchObject({ name: 'Rice', grams: 200, calories: 260 });
     });
 
+    it('imports a recorded workout with its heart rate and route', async () => {
+      const at = (minutes: number) =>
+        new Date(daysAgo(3).getTime() + minutes * 60_000).toISOString();
+      const point = (minutes: number) =>
+        `<trkpt lat="14.${500 + minutes}" lon="121"><time>${at(minutes)}</time><extensions><hr>140</hr></extensions></trkpt>`;
+      const { user } = renderHub();
+      await pickFile(
+        user,
+        'run.gpx',
+        `<gpx><trk><type>running</type><trkseg>${Array.from({ length: 11 }, (_, minutes) => point(minutes)).join('')}</trkseg></trk></gpx>`
+      );
+      await user.click(
+        await screen.findByRole('button', { name: 'Import 1 item' })
+      );
+      expect(
+        await screen.findByText('Added 1 workout from run.gpx.')
+      ).toBeInTheDocument();
+      expect(
+        useEnergyMapStore.getState().userData.cardioSessions
+      ).toMatchObject([
+        {
+          type: 'road_run',
+          activeDurationSeconds: 600,
+          averageHeartRate: 140,
+          heartRateSource: 'file',
+          hasDetails: true,
+        },
+      ]);
+    });
+
     it('hands a backup to the replace flow and says how it went', async () => {
       const { user, onRestoreBackup } = renderHub();
       await pickFile(
@@ -430,7 +460,7 @@ describe('ImportHubModal', () => {
       const { user } = renderHub();
       await pickFile(user, 'photo.jpg', '\0\0');
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        /no list the app can read/
+        /nothing the app can read/
       );
     });
   });

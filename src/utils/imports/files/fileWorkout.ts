@@ -2,6 +2,7 @@
  * A workout that a file lists as one line: day, activity, duration (pure;
  * Node-tested in tests/utils/imports/files/fileWorkout.test.ts).
  */
+import { applyHeartRateSummary } from '../../calculations/sessionHeartRate.ts';
 import { mapWorkoutTypeToCardioType } from '../../sessions/workoutImport.ts';
 import { STRENGTH_WORKOUT_TYPES } from '../../../constants/health/workoutTypeMap.ts';
 import { getTimeOfDayFromEpochMs } from '../../formatting/time.ts';
@@ -16,6 +17,7 @@ const WORKOUT_TYPE_BY_NAME: Record<string, string> = {
   jog: 'running',
   jogging: 'running',
   'trail run': 'running',
+  'trail running': 'running',
   'virtual run': 'runningTreadmill',
   walk: 'walking',
   walking: 'walking',
@@ -34,7 +36,7 @@ const WORKOUT_TYPE_BY_NAME: Record<string, string> = {
 };
 
 /** Only an exact name counts: "Running (treadmill)" is something else. */
-const findWorkoutType = (name: string): string | null =>
+export const findWorkoutType = (name: string): string | null =>
   WORKOUT_TYPE_BY_NAME[
     name.trim().toLowerCase().replace(/[_-]/g, ' ').replace(/\s+/g, ' ')
   ] ?? null;
@@ -47,12 +49,14 @@ export const toFileWorkout = (
     durationSeconds,
     distanceMeters = null,
     calories = null,
+    averageHeartRate = null,
   }: {
     moment: Moment;
     name: string;
     durationSeconds: number;
     distanceMeters?: number | null;
     calories?: number | null;
+    averageHeartRate?: number | null;
   },
   {
     sourceLabel,
@@ -81,20 +85,24 @@ export const toFileWorkout = (
       kind === 'cardio' && workoutType
         ? mapWorkoutTypeToCardioType(workoutType, cardioTypes)
         : null,
-    draft: {
-      date,
-      startTime: getTimeOfDayFromEpochMs(timeMs) ?? undefined,
-      startedAt: timeMs ?? undefined,
-      activeDurationSeconds: durationSeconds,
-      ...(kind === 'cardio' &&
-        distanceMeters !== null &&
-        distanceMeters > 0 && { metrics: { distanceMeters } }),
-      importMeta: {
-        sourceLabel,
-        rawWorkoutType: label,
-        sourceCalories: calories === null ? null : Math.abs(calories),
-        importedAt: nowMs,
+    draft: applyHeartRateSummary(
+      {
+        date,
+        startTime: getTimeOfDayFromEpochMs(timeMs) ?? undefined,
+        startedAt: timeMs ?? undefined,
+        activeDurationSeconds: durationSeconds,
+        ...(kind === 'cardio' &&
+          distanceMeters !== null &&
+          distanceMeters > 0 && { metrics: { distanceMeters } }),
+        importMeta: {
+          sourceLabel,
+          rawWorkoutType: label,
+          sourceCalories: calories === null ? null : Math.abs(calories),
+          importedAt: nowMs,
+        },
       },
-    },
+      { average: averageHeartRate },
+      'file'
+    ),
   };
 };

@@ -5,6 +5,7 @@
  */
 import { MAX_ROWS } from './parseCsv.ts';
 import { ImportFileError } from './importFileError.ts';
+import { decodeXml, getAttribute } from './xmlText.ts';
 import type { ZipEntry } from './readZip.ts';
 
 export interface Sheet {
@@ -15,30 +16,6 @@ export interface Sheet {
 /** Days between the 1900 and the 1904 date system of old Mac files. */
 const DATE_1904_OFFSET = 1462;
 const EXCEL_SERIAL = /^\d{5}(?:\.\d+)?$/;
-
-const ENTITIES: Record<string, string> = {
-  amp: '&',
-  lt: '<',
-  gt: '>',
-  quot: '"',
-  apos: "'",
-};
-
-const decodeXml = (text: string): string =>
-  text.replace(/&(#x?[\da-f]+|\w+);/gi, (match, entity: string) => {
-    if (!entity.startsWith('#')) {
-      return ENTITIES[entity] ?? match;
-    }
-    const code = /^#x/i.test(entity)
-      ? Number.parseInt(entity.slice(2), 16)
-      : Number.parseInt(entity.slice(1), 10);
-    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
-  });
-
-const getAttribute = (tag: string, name: string): string | null => {
-  const match = new RegExp(`(?:^|\\s)${name}="([^"]*)"`).exec(tag);
-  return match?.[1] === undefined ? null : decodeXml(match[1]);
-};
 
 /** The text runs of one string; phonetic hints are not part of it. */
 const readText = (xml: string): string =>

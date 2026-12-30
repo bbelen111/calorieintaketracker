@@ -20,6 +20,11 @@ import {
   getFileLabel,
   readImportFile,
 } from '../utils/imports/files/readImportFile.ts';
+import {
+  MAX_FILE_WORKOUTS,
+  readActivityFiles,
+} from '../utils/imports/files/activityFiles.ts';
+import { MAX_WORKOUTS_PER_IMPORT } from '../services/workoutHistory.ts';
 import { ImportFileError } from '../utils/imports/files/importFileError.ts';
 import {
   isCronometer,
@@ -61,6 +66,8 @@ export interface ImportOutcome extends Pick<
   HealthImportRead,
   'refused' | 'failed' | 'history' | 'hasMoreWorkouts'
 > {
+  /** Workouts one import takes from this source. */
+  workoutLimit: number;
   /** Files only: what it held that is not part of the import. */
   leftOut?: string[];
 }
@@ -85,6 +92,7 @@ const FILE_OUTCOME: ImportOutcome = {
   failed: [],
   history: 'full',
   hasMoreWorkouts: false,
+  workoutLimit: MAX_FILE_WORKOUTS,
   leftOut: [],
 };
 
@@ -247,6 +255,7 @@ export const useImportHub = ({
     const controller = new AbortController();
     readRef.current = controller;
     setFile(null);
+    setProgress(null);
     go('opening');
     try {
       const opened = await readImportFile(picked);
@@ -264,6 +273,38 @@ export const useImportHub = ({
           // The undo records belonged to the old data.
           setBatches([]);
         });
+        return;
+      }
+      if (opened.kind === 'activities') {
+        const sourceLabel = getFileLabel(picked.name);
+        const { workouts, problems, hasMore } = await readActivityFiles(
+          opened.files,
+          {
+            sourceLabel,
+            userData: useEnergyMapStore.getState().userData,
+            cardioTypes,
+            isHeartRateTracked: heartRateTracked,
+            signal: controller.signal,
+            onProgress: (doneCount, total) => {
+              if (!controller.signal.aborted && total > 1) {
+                setProgress({ kind: 'workouts', done: doneCount, total });
+              }
+            },
+          }
+        );
+        if (!controller.signal.aborted) {
+          review(
+            { sourceLabel, workouts, problems },
+            {
+              ...FILE_OUTCOME,
+              hasMoreWorkouts: hasMore,
+              leftOut:
+                opened.listCount > 0
+                  ? ['the lists that are also in this zip']
+                  : [],
+            }
+          );
+        }
         return;
       }
       const { tables } = opened;
@@ -303,6 +344,7 @@ export const useImportHub = ({
         readMatchedTable(file.table, file.match, {
           sourceLabel: file.label,
           cardioTypes,
+          isHeartRateTracked: heartRateTracked,
         }),
         FILE_OUTCOME
       );
@@ -333,7 +375,10 @@ export const useImportHub = ({
       if (signal.aborted) {
         return;
       }
-      review(result.candidates, result);
+      review(result.candidates, {
+        ...result,
+        workoutLimit: MAX_WORKOUTS_PER_IMPORT,
+      });
     } catch (readError) {
       console.warn('[Import] Read failed:', readError);
       if (!signal.aborted) {

@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ChevronDown, Info, SearchX, Settings } from 'lucide-react';
 import { IMPORT_KINDS } from '../../../../../constants/imports/importKinds.ts';
-import { MAX_WORKOUTS_PER_IMPORT } from '../../../../../services/workoutHistory.ts';
 import { useUnits } from '../../../../../hooks/useUnits.ts';
 import {
   describeImportItem,
@@ -43,7 +42,14 @@ const joinLabels = (kinds: ImportOutcome['refused']): string =>
 
 /** What the read left out, and why. */
 const describeOutcome = (
-  { refused, failed, history, hasMoreWorkouts, leftOut = [] }: ImportOutcome,
+  {
+    refused,
+    failed,
+    history,
+    hasMoreWorkouts,
+    workoutLimit,
+    leftOut = [],
+  }: ImportOutcome,
   sourceLabel: string
 ): string[] => [
   ...(refused.length > 0
@@ -70,7 +76,7 @@ const describeOutcome = (
   ...(leftOut.length > 0 ? [`Not imported: ${joinList(leftOut)}.`] : []),
   ...(hasMoreWorkouts
     ? [
-        `These are the newest ${MAX_WORKOUTS_PER_IMPORT} workouts you don't have yet. Import them, then search again for older ones.`,
+        `These are the newest ${workoutLimit} workouts you don't have yet. Import them, then search again for older ones.`,
       ]
     : []),
 ];

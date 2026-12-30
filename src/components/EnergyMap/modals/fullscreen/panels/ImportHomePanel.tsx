@@ -101,7 +101,7 @@ export const ImportHomePanel = ({
           <SourceButton
             icon={FileSpreadsheet}
             title="A file"
-            text="A CSV, spreadsheet or zip from another app"
+            text="CSV, spreadsheet, FIT, GPX, TCX or a zip of them"
             onClick={() => inputRef.current?.click()}
           />
         </div>

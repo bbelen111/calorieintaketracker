@@ -29,6 +29,8 @@ const DEFLATED = 8;
 const ZIP64_VALUE = 0xffffffff;
 
 const DAMAGED = 'This zip file is damaged or incomplete.';
+const CANNOT_OPEN =
+  "This zip file can't be opened here. Unzip it first, then choose the file inside.";
 
 const readView = async (
   file: Blob,
@@ -37,26 +39,18 @@ const readView = async (
 ): Promise<DataView<ArrayBuffer>> =>
   new DataView(await file.slice(start, end).arrayBuffer());
 
-const unpack = async (
+const TOO_LARGE = 'This zip file holds a file that is too large.';
+
+const decompress = async (
   packed: Blob,
-  method: number
+  format: CompressionFormat
 ): Promise<Uint8Array<ArrayBuffer>> => {
-  if (method === STORED) {
-    if (packed.size > MAX_UNPACKED_BYTES) {
-      throw new ImportFileError(
-        'This zip file holds a file that is too large.'
-      );
-    }
-    return new Uint8Array(await packed.arrayBuffer());
-  }
-  if (method !== DEFLATED || typeof DecompressionStream === 'undefined') {
-    throw new ImportFileError(
-      "This zip file can't be opened here. Unzip it first, then choose the file inside."
-    );
+  if (typeof DecompressionStream === 'undefined') {
+    throw new ImportFileError(CANNOT_OPEN);
   }
   const reader = packed
     .stream()
-    .pipeThrough(new DecompressionStream('deflate-raw'))
+    .pipeThrough(new DecompressionStream(format))
     .getReader();
   const chunks: Uint8Array<ArrayBuffer>[] = [];
   let size = 0;
@@ -70,9 +64,7 @@ const unpack = async (
       // Counted while unpacking: the size in the listing can lie.
       if (size > MAX_UNPACKED_BYTES) {
         await reader.cancel();
-        throw new ImportFileError(
-          'This zip file holds a file that is too large.'
-        );
+        throw new ImportFileError(TOO_LARGE);
       }
       chunks.push(value);
     }
@@ -89,6 +81,30 @@ const unpack = async (
   });
   return bytes;
 };
+
+const unpack = async (
+  packed: Blob,
+  method: number
+): Promise<Uint8Array<ArrayBuffer>> => {
+  if (method === DEFLATED) {
+    return decompress(packed, 'deflate-raw');
+  }
+  if (method !== STORED) {
+    throw new ImportFileError(CANNOT_OPEN);
+  }
+  if (packed.size > MAX_UNPACKED_BYTES) {
+    throw new ImportFileError(TOO_LARGE);
+  }
+  return new Uint8Array(await packed.arrayBuffer());
+};
+
+/** Unpacks a .gz; anything else comes back as it is. */
+export const gunzip = async (
+  bytes: Uint8Array<ArrayBuffer>
+): Promise<Uint8Array<ArrayBuffer>> =>
+  bytes[0] === 0x1f && bytes[1] === 0x8b
+    ? decompress(new Blob([bytes]), 'gzip')
+    : bytes;
 
 /** Whether a file starts like a zip (a spreadsheet does too). */
 export const isZip = async (file: Blob): Promise<boolean> => {

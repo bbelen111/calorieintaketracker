@@ -5,7 +5,7 @@
  * Optional session fields (all absent for intensity sessions):
  * - `averageHeartRate` (canonical, priced) — whole bpm, 60-220
  * - `maxHeartRate` — the session's peak (feeds the observed-max estimate)
- * - `heartRateSource` — 'manual' | 'healthConnect' | 'ble'
+ * - `heartRateSource` — 'manual' | 'healthConnect' | 'ble' | 'file'
  * - `heartRateCoverage` — 0..1 share of the session the samples covered
  * - `heartRateZoneSeconds` — [z1..z5] seconds
  * - `healthWorkoutId` — the imported workout's platform id (dedupes imports)

@@ -23,7 +23,7 @@ const read = (list: FileTable, match: Partial<ColumnMatch> = {}) =>
   readMatchedTable(
     list,
     { ...suggestMatch(list), ...match },
-    { sourceLabel: 'test.csv', cardioTypes }
+    { sourceLabel: 'test.csv', cardioTypes, isHeartRateTracked: true }
   );
 
 test('a clear list needs no answers', () => {
@@ -90,7 +90,7 @@ test('energy in kJ is converted', () => {
 
 test('workouts: calories burned are not food, times can be UTC', () => {
   const list = table(
-    'Activity Date,Activity Name,Activity Type,Elapsed Time,Distance,Calories\n"Jun 1, 2026, 5:14:22 AM",Morning,Run,2400,6.5,480\n"Jun 2, 2026, 5:00:00 AM",Club,Padel,3600,,500'
+    'Activity Date,Activity Name,Activity Type,Elapsed Time,Distance,Calories,Average Heart Rate\n"Jun 1, 2026, 5:14:22 AM",Morning,Run,2400,6.5,480,148\n"Jun 2, 2026, 5:00:00 AM",Club,Padel,3600,,500'
   );
   const match = suggestMatch(list);
   assert.deepEqual(match.kinds, ['workouts']);
@@ -107,7 +107,10 @@ test('workouts: calories burned are not food, times can be UTC', () => {
   assert.equal(run?.startMs, Date.UTC(2026, 5, 1, 5, 14, 22));
   assert.equal(run?.type, 'road_run');
   assert.equal(run?.draft.metrics?.distanceMeters, 6500);
+  assert.equal(run?.draft.averageHeartRate, 148);
+  assert.equal(run?.draft.heartRateSource, 'file');
   assert.equal(padel?.type, null);
+  assert.equal(padel?.draft.averageHeartRate, undefined);
   assert.equal(padel?.draft.metrics, undefined);
 });
 
