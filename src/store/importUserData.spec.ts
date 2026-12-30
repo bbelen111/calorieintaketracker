@@ -40,8 +40,11 @@ vi.mock('../utils/data/historyDatabase.ts', () => ({
 }));
 
 import { useEnergyMapStore } from './useEnergyMapStore.ts';
-import { getDefaultEnergyMapData } from '../utils/data/storage.ts';
-import { resetPersistenceTracking } from '../utils/data/storage.ts';
+import {
+  getDefaultEnergyMapData,
+  loadEnergyMapData,
+  resetPersistenceTracking,
+} from '../utils/data/storage.ts';
 import type { HistoryDocument } from '../utils/data/historyDatabase.ts';
 import type { DateKey, SurplusKcal } from '../types/primitives.ts';
 
@@ -161,13 +164,26 @@ describe('importUserData', () => {
       selectedGoal: 'bulking',
       phaseGoalCalorieDelta: 692 as SurplusKcal,
       phaseGoalCalorieDeltaSourcePhaseId: 42,
+      phaseLogV2: { activePhaseId: 42, phasesById: { 42: { id: 42 } } },
     });
 
     const { userData, goalDailyBalanceTarget } = get();
     expect(userData.phasePlans).toEqual([]);
+    expect(userData).not.toHaveProperty('phaseLogV2');
     expect(userData.selectedGoal).toBe('bulking');
     expect(userData.phaseGoalCalorieDeltaSourcePhaseId).toBeNull();
     expect(goalDailyBalanceTarget).toBe(-300);
+  });
+
+  it('deletes the stored phases of the old system on the next load', async () => {
+    table.set('phaseLogV2:meta', { activePhaseId: null });
+    table.set('phaseLogV2:log%3Aphase-1%3A2026-03-21', { notes: 'Good day' });
+    table.set('dayNotes:2026-03-21', { text: 'Long hike', updatedAt: 1 });
+
+    const loaded = await loadEnergyMapData();
+
+    expect(Object.keys(loaded.dayNotes)).toEqual(['2026-03-21']);
+    expect([...table.keys()]).toEqual(['dayNotes:2026-03-21']);
   });
 
   it('seeds today’s snapshot so the header is not empty after an import', async () => {

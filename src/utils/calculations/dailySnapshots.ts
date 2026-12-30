@@ -18,17 +18,17 @@ import {
   resolveMacroTargetGrams,
 } from './macroRecommendations.ts';
 import { resolveStepInputForDate } from './steps.ts';
-import { getNutritionTotalsForDate } from '../phases/phases.ts';
+import { getNutritionTotalsForDate } from '../food/nutritionTotals.ts';
 import { normalizeHeartRateEntry } from '../measurements/heartRate.ts';
 import {
   NUTRIENT_KEYS,
   normalizeNutrientValue,
 } from '../../constants/nutrients/nutrients.ts';
 import { toDeficitKcal, surplusToDeficit } from './energySign.ts';
-import { entriesOf, recordOf } from '../data/typedObject.ts';
+import { recordOf } from '../data/typedObject.ts';
 import type { MicroValues } from '../../types/food.ts';
 import type { HeartRateEntry } from '../../types/measurements.ts';
-import type { GoalKey, Phase } from '../../types/phases.ts';
+import type { GoalKey } from '../../types/phases.ts';
 import type {
   DateKey,
   DeficitKcal,
@@ -42,7 +42,6 @@ import type {
 import type {
   AdaptiveThermogenesisMode,
   DailySnapshot,
-  DailySnapshots,
 } from '../../types/snapshots.ts';
 import type { UserDataInput } from '../../types/userData.ts';
 import type { AdaptiveThermogenesisContext } from './adaptiveThermogenesis.ts';
@@ -156,90 +155,6 @@ export const resolveSnapshotGoalTarget = (
     };
   }
   return null;
-};
-
-/**
- * Repairs history written while a target-mode phase applied its smart delta
- * but `selectedGoal` still held the goal from before the phase, so a bulk day
- * was recorded as "maintenance" with a +692 kcal target (the goal now follows
- * the phase; this fixes the days recorded before it did). A day is relabelled
- * with its phase's goal only on proof: it falls inside the phase's dates, its
- * recorded `goalTarget` is exactly the phase's planned delta, and its recorded
- * goal's own nominal delta does not explain that target. Legacy snapshots
- * without a target, goal-mode phases and coincidental matches keep their
- * record. Only `goalAtSnapshot` changes; the target and every number stay.
- *
- * @param snapshots `dailySnapshots`
- * @param phases normalized phase records
- * @returns the same object when nothing needed repair
- */
-export const reconcileSnapshotGoalsWithPhases = (
-  snapshots: DailySnapshots,
-  phases: readonly Phase[] | null | undefined
-): DailySnapshots => {
-  if (!snapshots || typeof snapshots !== 'object' || !Array.isArray(phases)) {
-    return snapshots;
-  }
-
-  const plans = phases
-    .map((phase) => {
-      const goalType = String(phase?.goalType ?? '').trim();
-      const delta = Number(phase?.smartCaloriePlan?.requiredDailyDeltaCalories);
-      const startDate = normalizeDateKey(phase?.startDate);
-      if (
-        phase?.creationMode !== 'target' ||
-        !isGoalKey(goalType) ||
-        !startDate ||
-        !Number.isFinite(delta) ||
-        Math.round(delta) === 0
-      ) {
-        return null;
-      }
-      return {
-        goalType,
-        target: 0 - Math.round(delta),
-        startDate,
-        endDate: normalizeDateKey(phase?.endDate),
-      };
-    })
-    .filter(Boolean);
-
-  if (plans.length === 0) {
-    return snapshots;
-  }
-
-  let repaired: DailySnapshots | null = null;
-  for (const [dateKey, snapshot] of entriesOf(snapshots)) {
-    if (!snapshot || !isFiniteNumber(snapshot.goalTarget)) {
-      continue;
-    }
-    const target = Math.round(Number(snapshot.goalTarget));
-    const recordedGoal = String(snapshot.goalAtSnapshot ?? '').trim();
-    if (
-      isGoalKey(recordedGoal) &&
-      0 - resolveGoalCalorieDelta(recordedGoal) === target
-    ) {
-      continue;
-    }
-
-    const plan = plans.find(
-      (candidate) =>
-        candidate.target === target &&
-        dateKey >= candidate.startDate &&
-        (!candidate.endDate || dateKey <= candidate.endDate)
-    );
-    if (!plan || plan.goalType === recordedGoal) {
-      continue;
-    }
-
-    repaired ??= { ...snapshots };
-    repaired[dateKey] = {
-      ...snapshot,
-      goalAtSnapshot: plan.goalType,
-    };
-  }
-
-  return repaired ?? snapshots;
 };
 
 export const getPreviousDateKey = (dateKey: unknown): DateKey | null =>

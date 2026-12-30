@@ -14,7 +14,7 @@ import {
   NUTRIENT_META,
 } from '../../constants/nutrients/nutrients.ts';
 import { recordOf } from '../data/typedObject.ts';
-import { getNutritionTotalsForDate } from '../phases/phases.ts';
+import { getNutritionTotalsForDate } from '../food/nutritionTotals.ts';
 import {
   getDateKeyDayDifference,
   getTodayDateKey,

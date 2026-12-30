@@ -2,10 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DualWheel } from '../../components/EnergyMap/common/DualWheel.tsx';
-import {
-  BodyFatPicker,
-  BodyFatPickerModal,
-} from '../../components/EnergyMap/modals/forms/BodyFatEntryModal.tsx';
+import { BodyFatPicker } from '../../components/EnergyMap/modals/forms/BodyFatEntryModal.tsx';
 import { DailyActivityCustomModal } from '../../components/EnergyMap/modals/forms/DailyActivityCustomModal.tsx';
 import { buildTenthsWheel } from '../units/wheelConfigs.ts';
 import { SCROLL_SETTLE_DELAY } from './scroll.ts';
@@ -99,29 +96,6 @@ describe('wheel scroll events', () => {
     expect(scrollTo).toHaveBeenLastCalledWith(
       expect.objectContaining({ behavior: 'smooth' })
     );
-  });
-
-  it('starts from the current value again after a cancelled body fat pick', async () => {
-    const onSave = vi.fn();
-    const sheet = (isOpen: boolean) => (
-      <BodyFatPickerModal
-        isOpen={isOpen}
-        isClosing={false}
-        value={18}
-        onCancel={() => {}}
-        onSave={onSave}
-      />
-    );
-    const { rerender } = render(sheet(true));
-    await settle();
-    fireEvent.click(document.querySelector('[data-value="25"]')!);
-
-    rerender(sheet(false));
-    rerender(sheet(true));
-    await settle();
-    fireEvent.click(screen.getByRole('button', { name: /save/i }));
-
-    expect(onSave).toHaveBeenCalledWith(18);
   });
 
   it('follows a new activity value when its sheet is opened again', async () => {

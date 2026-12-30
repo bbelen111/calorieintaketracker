@@ -17,7 +17,7 @@ import {
   BurnIcon,
   CaloriesIcon,
 } from '../../../constants/appearance/appIcons.ts';
-import { getNutritionTotalsForDate } from '../../../utils/phases/phases.ts';
+import { getNutritionTotalsForDate } from '../../../utils/food/nutritionTotals.ts';
 import { useCarouselDragVarSink } from '../../../hooks/useCarouselDragVarSink.ts';
 import { useUnits } from '../../../hooks/useUnits.ts';
 import { formatDateLabel } from '../../../utils/measurements/weight.ts';

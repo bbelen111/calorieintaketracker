@@ -372,7 +372,6 @@ describe('CalorieBreakdownModal', () => {
         ...initialStoreState,
         bmr: 1740,
         isGoalSetByPhase: false,
-        activePhaseId: null,
         selectedGoal: 'cutting',
         userData: {
           ...initialStoreState.userData,
@@ -491,7 +490,6 @@ describe('CalorieBreakdownModal', () => {
           ({
             ...state,
             isGoalSetByPhase: true,
-            activePhaseId: 'phase-1',
             selectedGoal: 'aggressive_bulk',
             userData: {
               ...state.userData,

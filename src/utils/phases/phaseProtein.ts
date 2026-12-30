@@ -1,4 +1,4 @@
-import { getNutritionTotalsForDate } from './phases.ts';
+import { getNutritionTotalsForDate } from '../food/nutritionTotals.ts';
 import type { NutritionData } from '../../types/food.ts';
 import type { PhaseDay } from './phaseProgress.ts';
 

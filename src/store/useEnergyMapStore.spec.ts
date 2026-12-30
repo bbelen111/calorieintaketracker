@@ -9,7 +9,7 @@ import {
 import { toSurplusKcal } from '../utils/calculations/energySign.ts';
 import { addBreak, endBreak } from '../utils/phases/phaseRecords.ts';
 import type { PhaseDraft } from '../types/store.ts';
-import { getNutritionTotalsForDate } from '../utils/phases/phases.ts';
+import { getNutritionTotalsForDate } from '../utils/food/nutritionTotals.ts';
 import { clampCustomActivityMultiplier } from '../constants/activity/activityPresets.ts';
 import { getDefaultEnergyMapData } from '../utils/data/storage.ts';
 import { PreferencesMock } from '../tests/mocks/capacitor.ts';

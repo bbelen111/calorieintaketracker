@@ -196,7 +196,7 @@ test('primePersistenceBaseline tracks one shard per document, not per entry', ()
   assert.equal(footprint.shardsByField.nutritionData, 2);
   assert.equal(footprint.shardsByField.weightEntries, 1);
   // Every history field, including heartRateEntries.
-  assert.equal(footprint.trackedFields, 13);
+  assert.equal(footprint.trackedFields, 12);
 });
 
 test('resetPersistenceTracking clears every baseline', () => {

@@ -49,7 +49,7 @@ import { GoalCapBackdrop } from '../../common/GoalPlanCard.tsx';
 import { buildHeroActionModel } from '../../../../utils/calculations/heroActionMetrics.ts';
 import { useUnits } from '../../../../hooks/useUnits.ts';
 import { buildDisplayTefContext } from '../../../../utils/calculations/calculations.ts';
-import { getNutritionTotalsForDate } from '../../../../utils/phases/phases.ts';
+import { getNutritionTotalsForDate } from '../../../../utils/food/nutritionTotals.ts';
 import { findCurrentPhase } from '../../../../utils/phases/phaseProgress.ts';
 import {
   getTodayDateKey,

@@ -22,7 +22,7 @@ import {
   STEP_SOURCES,
   resolveStepInputForDate,
 } from '../../../utils/calculations/steps.ts';
-import { getNutritionTotalsForDate } from '../../../utils/phases/phases.ts';
+import { getNutritionTotalsForDate } from '../../../utils/food/nutritionTotals.ts';
 import { findCurrentPhase } from '../../../utils/phases/phaseProgress.ts';
 import {
   resolveCardioSessionEpoc,

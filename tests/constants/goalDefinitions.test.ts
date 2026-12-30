@@ -9,37 +9,23 @@ import {
   getGoalRateBand,
   getTrendLabelThresholds,
   kcalPerDayToKgPerWeek,
-  resolveGoalForDailyDelta,
 } from '../../src/constants/goals/goalDefinitions.ts';
 import { getGoalMeta, goals } from '../../src/constants/goals/goals.ts';
-import { resolveGoalCalorieDelta } from '../../src/utils/calculations/calculations.ts';
 import { calculateGoalAlignment } from '../../src/utils/calculations/goalAlignment.ts';
-import { PHASE_TEMPLATES } from '../../src/constants/phases/phaseTemplates.ts';
+import { resolvePhaseGoalKey } from '../../src/utils/phases/phasePlanning.ts';
 import { calculateBodyFatTrend } from '../../src/utils/measurements/bodyFat.ts';
 import { calculateWeightTrend } from '../../src/utils/measurements/weight.ts';
 
 // The verdict text and band labels (`trackerHelpers.tsx`) are pinned against
 // this table in `src/utils/visuals/trackerHelpers.spec.ts` (UI tier: JSX).
 
-test('a planned daily change is classified into all five goals', () => {
-  assert.equal(resolveGoalForDailyDelta(0), 'maintenance');
-  assert.equal(resolveGoalForDailyDelta(99), 'maintenance');
-  assert.equal(resolveGoalForDailyDelta(-99), 'maintenance');
-  assert.equal(resolveGoalForDailyDelta(100), 'bulking');
-  assert.equal(resolveGoalForDailyDelta(499), 'bulking');
+test('a phase falls under the goal its daily change reaches', () => {
+  assert.equal(resolvePhaseGoalKey('maintain', 0), 'maintenance');
+  assert.equal(resolvePhaseGoalKey('bulk', 499), 'bulking');
   // An aggressive goal starts at its own delta.
-  assert.equal(resolveGoalForDailyDelta(500), 'aggressive_bulk');
-  assert.equal(resolveGoalForDailyDelta(692), 'aggressive_bulk');
-  assert.equal(resolveGoalForDailyDelta(-100), 'cutting');
-  assert.equal(resolveGoalForDailyDelta(-499), 'cutting');
-  assert.equal(resolveGoalForDailyDelta(-500), 'aggressive_cut');
-  assert.equal(resolveGoalForDailyDelta(Number.NaN), 'maintenance');
-});
-
-test('every goal’s own calorie change classifies back to that goal', () => {
-  GOAL_KEYS.forEach((key) => {
-    assert.equal(resolveGoalForDailyDelta(resolveGoalCalorieDelta(key)), key);
-  });
+  assert.equal(resolvePhaseGoalKey('bulk', 500), 'aggressive_bulk');
+  assert.equal(resolvePhaseGoalKey('cut', -499), 'cutting');
+  assert.equal(resolvePhaseGoalKey('cut', -500), 'aggressive_cut');
 });
 
 test('every goal’s own calorie change sits inside its own weight band', () => {
@@ -129,15 +115,6 @@ test('isGoalKey accepts exactly the five goals', () => {
   assert.equal(isGoalKey('bulk'), false);
   assert.equal(isGoalKey('hasOwnProperty'), false);
   assert.equal(isGoalKey(undefined), false);
-});
-
-test('a target-mode template’s goal is the goal its own plan lands in', () => {
-  PHASE_TEMPLATES.filter((t) => t.creationMode === 'target').forEach((t) => {
-    const kcalPerDay = Math.round(
-      (t.targetWeightChange * 7700) / t.suggestedDuration
-    );
-    assert.equal(t.goalType, resolveGoalForDailyDelta(kcalPerDay), t.id);
-  });
 });
 
 test('trend label edges: weight unchanged, body fat sized from its own bands', () => {

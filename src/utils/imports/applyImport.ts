@@ -318,8 +318,6 @@ export interface UndoResult {
   days: SnapshotDays;
   /** Removed sessions that may still own a details record. */
   removedSessionIds: EntityId[];
-  removedWeightDates: Set<DateKey>;
-  removedBodyFatDates: Set<DateKey>;
 }
 
 export const revertImportBatch = (
@@ -328,13 +326,6 @@ export const revertImportBatch = (
 ): UndoResult => {
   const days = createSnapshotDays();
   const next: UserData = { ...userData };
-  const removedDates = (reverts: ReadonlyMap<DateKey, unknown>) =>
-    new Set(
-      Array.from(reverts)
-        .filter(([, entry]) => entry === null)
-        .map(([date]) => date)
-    );
-
   const weights = collectReverts(
     batch.weight,
     byDate(userData.weightEntries),
@@ -420,7 +411,5 @@ export const revertImportBatch = (
     userData: next,
     days,
     removedSessionIds,
-    removedWeightDates: removedDates(weights),
-    removedBodyFatDates: removedDates(bodyFats),
   };
 };

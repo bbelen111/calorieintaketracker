@@ -6,22 +6,17 @@ import {
   buildDailySnapshot,
   getPreviousDateKey,
   hasLoggedFood,
-  reconcileSnapshotGoalsWithPhases,
   resolveSnapshotBreakdownContexts,
   resolveSnapshotGoalTarget,
 } from '../../src/utils/calculations/dailySnapshots.ts';
 import { calculateGoalSeededBreakdown } from '../../src/utils/calculations/calculations.ts';
-import { getNutritionTotalsForDate } from '../../src/utils/phases/phases.ts';
+import { getNutritionTotalsForDate } from '../../src/utils/food/nutritionTotals.ts';
 import { DEFAULT_ACTIVITY_MULTIPLIERS } from '../../src/constants/activity/activityPresets.ts';
-import type {
-  DailySnapshots,
-  DailySnapshot,
-} from '../../src/types/snapshots.ts';
+import type { DailySnapshot } from '../../src/types/snapshots.ts';
 import type {
   CalorieTargetSelection,
   UserData,
 } from '../../src/types/userData.ts';
-import type { Phase } from '../../src/types/phases.ts';
 import type { DateKey } from '../../src/types/primitives.ts';
 
 const dateKey = '2026-03-21';
@@ -492,98 +487,6 @@ test('resolveSnapshotGoalTarget: recorded wins, nominal is the legacy fallback, 
   assert.equal(resolveSnapshotGoalTarget({ goalTarget: null }), null);
   assert.equal(resolveSnapshotGoalTarget({ goalAtSnapshot: 'nonsense' }), null);
   assert.equal(resolveSnapshotGoalTarget(null), null);
-});
-
-// A target bulk phase (+692 kcal/day) started while the goal said maintenance.
-const bulkPhase = {
-  id: 1,
-  goalType: 'bulking',
-  creationMode: 'target',
-  startDate: '2026-11-20',
-  endDate: '2027-02-18',
-  smartCaloriePlan: { requiredDailyDeltaCalories: 692 },
-} as Phase;
-const recorded = (
-  goalAtSnapshot: string,
-  goalTarget: number,
-  extra: Record<string, unknown> = {}
-) => ({
-  goalAtSnapshot,
-  goalTarget,
-  tdee: 2600,
-  intake: 3200,
-  deficit: -600,
-  ...extra,
-});
-
-test('reconcileSnapshotGoalsWithPhases relabels days that recorded the phase delta under the old goal', () => {
-  const snapshots = {
-    '2026-11-21': recorded('maintenance', -692),
-    '2026-11-22': recorded('maintenance', -692, { updatedAt: 5 }),
-  };
-
-  const result = reconcileSnapshotGoalsWithPhases(snapshots, [bulkPhase]);
-
-  assert.notEqual(result, snapshots);
-  assert.equal(result['2026-11-21' as DateKey].goalAtSnapshot, 'bulking');
-  // Only the goal changes: the target and every number stay as recorded.
-  assert.deepEqual(result['2026-11-22' as DateKey], {
-    ...snapshots['2026-11-22'],
-    goalAtSnapshot: 'bulking',
-  });
-  assert.equal(snapshots['2026-11-21'].goalAtSnapshot, 'maintenance');
-});
-
-test('reconcileSnapshotGoalsWithPhases keeps every record it cannot prove wrong', () => {
-  const snapshots = {
-    // Before the phase's dates.
-    '2026-11-19': recorded('maintenance', -692),
-    // After the phase ended.
-    '2027-02-19': recorded('maintenance', -692),
-    // A day under the goal's own nominal target.
-    '2026-11-23': recorded('maintenance', 0),
-    // Legacy snapshot: no recorded target.
-    '2026-11-24': recorded('maintenance', null as unknown as number),
-    // Already right.
-    '2026-11-25': recorded('bulking', -692),
-    // A target nobody planned.
-    '2026-11-26': recorded('maintenance', -250),
-  };
-
-  assert.equal(
-    reconcileSnapshotGoalsWithPhases(snapshots, [bulkPhase]),
-    snapshots
-  );
-});
-
-test('reconcileSnapshotGoalsWithPhases: a nominal target its own goal explains is not proof', () => {
-  // A +500 plan classified as `bulking`; a day under Aggressive Bulk (-500) is
-  // explained by that goal, so it is left alone.
-  const phase = {
-    ...bulkPhase,
-    smartCaloriePlan: { requiredDailyDeltaCalories: 500 },
-  } as Phase;
-  const snapshots = { '2026-11-21': recorded('aggressive_bulk', -500) };
-
-  assert.equal(reconcileSnapshotGoalsWithPhases(snapshots, [phase]), snapshots);
-});
-
-test('reconcileSnapshotGoalsWithPhases ignores goal-mode, zero-delta and unknown-goal phases', () => {
-  const snapshots = { '2026-11-21': recorded('maintenance', -692) };
-  const phases = [
-    { ...bulkPhase, creationMode: 'goal', smartCaloriePlan: null },
-    { ...bulkPhase, smartCaloriePlan: { requiredDailyDeltaCalories: 0 } },
-    { ...bulkPhase, goalType: 'bulk' },
-  ] as readonly Phase[];
-
-  assert.equal(reconcileSnapshotGoalsWithPhases(snapshots, phases), snapshots);
-  assert.equal(reconcileSnapshotGoalsWithPhases(snapshots, []), snapshots);
-  assert.equal(
-    reconcileSnapshotGoalsWithPhases(null as unknown as DailySnapshots, [
-      bulkPhase,
-    ]),
-    null
-  );
 });
 
 test('buildDailySnapshot injects Calorie Target steps for today, applies cardio overlap, and freezes past snapshots', () => {

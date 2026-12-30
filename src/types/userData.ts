@@ -14,7 +14,7 @@ import type {
   WeightEntry,
 } from './measurements.ts';
 import type { PhasePlan, SettingsBeforePhase } from './phasePlan.ts';
-import type { GoalKey, PhaseLogV2 } from './phases.ts';
+import type { GoalKey } from './phases.ts';
 import type {
   DateKey,
   DayType,
@@ -178,7 +178,6 @@ export interface HistoryData {
   bodyFatEntries: BodyFatEntry[];
   stepEntries: StepEntry[];
   nutritionData: NutritionData;
-  phaseLogV2: PhaseLogV2;
   phasePlans: PhasePlan[];
   cardioSessions: CardioSession[];
   trainingSessions: TrainingSession[];

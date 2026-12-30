@@ -21,7 +21,6 @@ import {
 } from './dataGenerator.ts';
 import type { StoredUserData } from '../utils/data/storage.ts';
 import type { SessionDetailsRecord } from '../types/sessions.ts';
-import type { EntityId } from '../types/primitives.ts';
 import type { HistoryData, UserData } from '../types/userData.ts';
 import type { BulkOptionsInput, BulkStats } from './dataGenerator.ts';
 import type { DevScenario } from './scenarios.ts';
@@ -41,7 +40,7 @@ export type DevScenarioResult =
       scenario: DevScenario;
       stats: BulkStats;
       affectedDates: number;
-      phaseId: EntityId | null;
+      phaseId: string | null;
     };
 
 interface ReplaceRequest {
@@ -61,7 +60,6 @@ const HISTORY_FIELDS: (keyof HistoryData)[] = [
   'bodyFatEntries',
   'stepEntries',
   'nutritionData',
-  'phaseLogV2',
   'phasePlans',
   'cardioSessions',
   'trainingSessions',
@@ -171,10 +169,9 @@ export const applyDevScenario = async (
   if (built.affectedDates.length > 0) {
     getStore().upsertDailySnapshots(built.affectedDates);
   }
-  let phaseId: EntityId | null = null;
-  if (built.phaseSpec) {
-    phaseId = getStore().createPhase(built.phaseSpec);
-  }
+  const phaseId = built.phaseSpec
+    ? getStore().startPhase(built.phaseSpec)
+    : null;
   return {
     ok: true,
     scenario,

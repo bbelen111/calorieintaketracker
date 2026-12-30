@@ -1,6 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Save } from 'lucide-react';
-import { ModalShell } from '../../common/ModalShell.tsx';
 import { WheelRow } from '../../common/WheelRow.tsx';
 import { TrackerEntryModal } from '../../common/TrackerEntryModal.tsx';
 import {
@@ -17,16 +15,10 @@ import type {
   ScrollTimer,
 } from '../../../../utils/visuals/scroll.ts';
 import type { TrackerEntryProps } from '../../common/TrackerEntryModal.tsx';
-import type { PickerModalBaseProps } from '../../../../types/ui.ts';
 
 interface BodyFatPickerProps {
   value: number | null | undefined;
   onChange?: (bodyFat: number) => void;
-}
-
-interface BodyFatPickerModalProps extends PickerModalBaseProps {
-  value: number | null | undefined;
-  onSave?: (bodyFat: number | null | undefined) => void;
 }
 
 interface BodyFatEntryModalProps extends TrackerEntryProps {
@@ -361,63 +353,6 @@ export const BodyFatPicker = ({ value, onChange }: BodyFatPickerProps) => {
         </div>
       </div>
     </div>
-  );
-};
-
-export const BodyFatPickerModal = ({
-  isOpen,
-  isClosing,
-  value,
-  onCancel,
-  onSave,
-}: BodyFatPickerModalProps) => {
-  const draftValueRef = useRef(value);
-
-  // The sheet outlives one open, so start each one from the current value.
-  useEffect(() => {
-    if (isOpen) {
-      draftValueRef.current = value;
-    }
-  }, [isOpen, value]);
-
-  return (
-    <ModalShell
-      isOpen={isOpen}
-      isClosing={isClosing}
-      contentClassName="p-6 w-full max-w-md"
-    >
-      <h3 className="text-foreground font-bold text-xl mb-4 text-center">
-        Select Body Fat
-      </h3>
-      <p className="text-muted text-xs text-center mb-2 uppercase tracking-wide">
-        Percentage
-      </p>
-
-      <BodyFatPicker
-        value={value}
-        onChange={(nextValue) => {
-          draftValueRef.current = nextValue;
-        }}
-      />
-
-      <div className="flex gap-3 mt-6">
-        <button
-          onClick={onCancel}
-          type="button"
-          className="flex-1 bg-surface-highlight active:bg-surface-highlight/80 text-foreground px-6 py-3 rounded-xl transition-all active:scale-95 font-medium focus-ring press-feedback"
-        >
-          Cancel
-        </button>
-        <button
-          onClick={() => onSave?.(draftValueRef.current)}
-          type="button"
-          className="flex-1 bg-primary active:brightness-110 text-primary-foreground px-6 py-3 rounded-xl flex items-center justify-center gap-2 transition-all active:scale-95 font-medium focus-ring press-feedback"
-        >
-          <Save size={20} />
-          Save
-        </button>
-      </div>
-    </ModalShell>
   );
 };
 
