@@ -199,8 +199,15 @@ describe('planning a phase', () => {
     const step = (name: string) =>
       fireEvent.click(within(dialog).getByRole('button', { name }));
 
+    const filledSteps = () =>
+      within(dialog)
+        .getByTestId('phase-step-bar')
+        .querySelectorAll('[data-filled="true"]').length;
+
     expect(within(dialog).getByText('Step 1 of 3')).toBeInTheDocument();
+    expect(filledSteps()).toBe(1);
     step('Next');
+    expect(filledSteps()).toBe(2);
     fireEvent.click(within(dialog).getByRole('radio', { name: /^Slow/ }));
     step('Next');
     expect(

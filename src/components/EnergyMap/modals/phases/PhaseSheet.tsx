@@ -18,8 +18,28 @@ export interface PhaseSheetState {
 export interface PhaseSheetProps extends PhaseSheetState {
   title: string;
   subtitle?: string | null;
+  /** Where a sheet with several steps is; the subtitle says it in words. */
+  steps?: { current: number; total: number } | null;
   children: ReactNode;
 }
+
+const StepBar = ({ current, total }: { current: number; total: number }) => (
+  <div
+    aria-hidden="true"
+    data-testid="phase-step-bar"
+    className="mt-3.5 flex gap-1.5"
+  >
+    {Array.from({ length: total }, (_, index) => (
+      <span
+        key={index}
+        data-filled={index < current}
+        className={`h-1 flex-1 rounded-full transition-colors duration-300 ${
+          index < current ? 'bg-accent-blue' : 'bg-surface-highlight'
+        }`}
+      />
+    ))}
+  </div>
+);
 
 export const PhaseSheet = ({
   isOpen,
@@ -27,6 +47,7 @@ export const PhaseSheet = ({
   onClose,
   title,
   subtitle = null,
+  steps = null,
   children,
 }: PhaseSheetProps) => (
   <ModalShell
@@ -37,6 +58,7 @@ export const PhaseSheet = ({
   >
     <h3 className="text-xl font-bold text-foreground">{title}</h3>
     {subtitle && <p className="mt-0.5 text-sm text-muted">{subtitle}</p>}
+    {steps && <StepBar {...steps} />}
     <div className="mt-5 space-y-4">{children}</div>
   </ModalShell>
 );

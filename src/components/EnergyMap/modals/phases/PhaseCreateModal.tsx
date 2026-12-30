@@ -54,6 +54,7 @@ interface PhaseCreateModalProps extends PhaseSheetState {
   onCreated: (phaseId: string) => void;
 }
 
+const STEPS = 3;
 const MAINTAIN_LENGTHS = [14, 28, 56] as const;
 /** The first target suggested is ten weeks away at the chosen pace. */
 const SUGGESTED_WEEKS = 10;
@@ -286,7 +287,7 @@ export const PhaseCreateModal = ({
   };
 
   const subtitle = [
-    `Step ${step} of 3`,
+    `Step ${step} of ${STEPS}`,
     ...(step > 1 ? [label] : []),
     ...(step > 2 && !isMaintain
       ? [
@@ -303,6 +304,7 @@ export const PhaseCreateModal = ({
       onClose={onClose}
       title="New phase"
       subtitle={subtitle}
+      steps={{ current: step, total: STEPS }}
     >
       <SmoothHeight swapKey={String(step)}>
         <div className="space-y-4">
