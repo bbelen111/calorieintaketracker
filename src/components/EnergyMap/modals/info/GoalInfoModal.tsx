@@ -95,17 +95,14 @@ export const GoalInfoModal = ({
         </div>
 
         <div className="bg-accent-blue/10 border border-accent-blue/30 rounded-lg p-4 space-y-2 text-sm">
-          <p className="font-bold text-accent-blue">
-            Phases, lock &amp; adherence
-          </p>
+          <p className="font-bold text-accent-blue">Phases &amp; adherence</p>
           <p>
             <span className="text-foreground font-semibold">
               Active phases:
             </span>{' '}
-            starting a phase in Logbook sets your goal automatically and locks
-            switching until the phase ends. Target-mode phases calculate a
-            custom daily offset to reach your target by the end date and assign
-            the matching goal level.
+            a phase in the Logbook sets the goal while it runs. Its pace gives
+            the daily offset, and the matching goal level is shown. To choose a
+            goal yourself, end the phase.
           </p>
           <p>
             <span className="text-foreground font-semibold">

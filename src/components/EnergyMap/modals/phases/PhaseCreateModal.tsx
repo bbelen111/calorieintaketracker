@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { PHASE_PACES } from '../../../../constants/phases/phasePaces.ts';
+import { useAnimatedModal } from '../../../../hooks/useAnimatedModal.ts';
 import { useContentRefresh } from '../../../../hooks/useContentRefresh.ts';
 import { usePhaseData } from '../../../../hooks/usePhaseData.ts';
 import { useUnits } from '../../../../hooks/useUnits.ts';
@@ -31,6 +32,7 @@ import {
 import { keysOf } from '../../../../utils/data/typedObject.ts';
 import { SegmentedToggle } from '../../common/SegmentedToggle.tsx';
 import { SmoothHeight } from '../../common/SmoothHeight.tsx';
+import { PhaseInfoModal } from '../info/PhaseInfoModal.tsx';
 import {
   DateRow,
   EndDateStepper,
@@ -92,6 +94,7 @@ export const PhaseCreateModal = ({
   const [chosenStart, setChosenStart] = useState<DateKey>(today);
   const [name, setName] = useState('');
   const finishRowRef = useContentRefresh(finishBy);
+  const info = useAnimatedModal();
   const goTo = (next: number) =>
     setView({
       step: next,
@@ -369,6 +372,7 @@ export const PhaseCreateModal = ({
       title="New phase"
       subtitle={subtitle}
       steps={{ current: step, total: STEPS }}
+      onOpenInfo={info.open}
     >
       {/* The results and buttons stay put and change in place. */}
       <SmoothHeight>
@@ -471,6 +475,11 @@ export const PhaseCreateModal = ({
                 disabled: plan.problem !== null,
               }
         }
+      />
+      <PhaseInfoModal
+        isOpen={info.isOpen}
+        isClosing={info.isClosing}
+        onClose={info.requestClose}
       />
     </PhaseSheet>
   );

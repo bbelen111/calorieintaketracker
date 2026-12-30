@@ -250,6 +250,26 @@ describe('planning a phase', () => {
     expect(dialog.querySelector('[aria-live="polite"]')).toBe(results);
   });
 
+  it('explains phases from the info button and returns to the same step', async () => {
+    seed([]);
+    render(<Harness />);
+    click('Plan a phase');
+    const dialog = await findDialog('New phase');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'About phases' })
+    );
+
+    const info = await findDialog('Phases');
+    const row = within(info).getByRole('rowheader', { name: 'Cut' });
+    expect(row.closest('tr')).toHaveTextContent('Cut0.5%0.75%1%');
+    expect(within(info).getByText(/from day 15/)).toBeInTheDocument();
+    fireEvent.click(within(info).getByRole('button', { name: 'Got it' }));
+
+    await waitForClose('Phases');
+    expect(within(dialog).getByText('Step 2 of 3 · Cut')).toBeInTheDocument();
+  });
+
   it('sets the finish line with the buttons beside it', async () => {
     seed([]);
     render(<Harness />);

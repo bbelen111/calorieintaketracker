@@ -1,6 +1,6 @@
 /** The parts every phase sheet is built from. */
 import { AnimatePresence } from 'framer-motion';
-import { ChevronRight, Minus, Plus } from 'lucide-react';
+import { ChevronRight, Info, Minus, Plus } from 'lucide-react';
 import { useAnimatedModal } from '../../../../hooks/useAnimatedModal.ts';
 import { useContentRefresh } from '../../../../hooks/useContentRefresh.ts';
 import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
@@ -29,6 +29,8 @@ export interface PhaseSheetProps extends PhaseSheetState {
   subtitle?: string | null;
   /** Where a sheet with several steps is; the subtitle says it in words. */
   steps?: { current: number; total: number } | null;
+  /** Shows an info button at the top right. */
+  onOpenInfo?: () => void;
   children: ReactNode;
 }
 
@@ -60,6 +62,7 @@ export const PhaseSheet = ({
   title,
   subtitle = null,
   steps = null,
+  onOpenInfo,
   children,
 }: PhaseSheetProps) => (
   <ModalShell
@@ -68,7 +71,19 @@ export const PhaseSheet = ({
     onClose={onClose}
     contentClassName="w-full md:max-w-lg p-6"
   >
-    <h3 className="text-xl font-bold text-foreground">{title}</h3>
+    <div className="flex items-start justify-between gap-3">
+      <h3 className="text-xl font-bold text-foreground">{title}</h3>
+      {onOpenInfo && (
+        <button
+          type="button"
+          onClick={onOpenInfo}
+          aria-label="About phases"
+          className="-m-2 shrink-0 rounded-full p-2 text-muted transition-all pressable-inline focus-ring md:hover:text-foreground"
+        >
+          <Info size={20} aria-hidden="true" />
+        </button>
+      )}
+    </div>
     {subtitle && (
       <p className="mt-0.5 text-sm text-muted">
         <RefreshText text={subtitle} />
