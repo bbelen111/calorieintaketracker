@@ -258,6 +258,15 @@ export function readCommits(
   return commits;
 }
 
+function refExists(rootDir: string, ref: string) {
+  try {
+    runGit(rootDir, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function detectPreviousTag(rootDir: string, toRef: string) {
   try {
     const tag = runGit(rootDir, [
@@ -289,7 +298,10 @@ export function generateReleaseNotesFromGit(
   { tag, from = null, to = null, repoSlug = null }: GenerateReleaseNotesOptions
 ) {
   const normalizedTag = normalizeTag(tag);
-  const toRef = to ?? normalizedTag;
+  // Previewing before the tag exists: read up to HEAD, but keep the future tag
+  // in the install line and compare link.
+  const toRef =
+    to ?? (refExists(rootDir, normalizedTag) ? normalizedTag : 'HEAD');
   const previousTag = from ?? detectPreviousTag(rootDir, toRef);
   const commits = readCommits(rootDir, previousTag, toRef);
   const slug = repoSlug ?? detectRepoSlug(rootDir);

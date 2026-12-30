@@ -143,3 +143,37 @@ test('generateReleaseNotesFromGit uses the previous reachable tag by default', (
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('generateReleaseNotesFromGit previews an untagged version from HEAD', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'energy-map-notes-'));
+  const git = (args: string[]) =>
+    execFileSync('git', args, { cwd: dir, encoding: 'utf8' });
+  const commit = (subject: string) => {
+    git(['commit', '--allow-empty', '-m', subject]);
+  };
+
+  try {
+    git(['init']);
+    git(['config', 'user.email', 'test@example.com']);
+    git(['config', 'user.name', 'Test User']);
+    commit('feat: initial release');
+    git(['tag', 'v0.2.0']);
+    commit('feat(header): redesign app header');
+
+    const notes = generateReleaseNotesFromGit(dir, {
+      tag: 'v0.3.0',
+      from: 'v0.2.0',
+      repoSlug: 'bbelen111/calorieintaketracker',
+    });
+
+    assert.match(
+      notes,
+      /### New Features\n\n- \*\*header:\*\* Redesign app header/
+    );
+    assert.doesNotMatch(notes, /Initial release/);
+    assert.match(notes, /energy-map-v0\.3\.0\.apk/);
+    assert.match(notes, /compare\/v0\.2\.0\.\.\.v0\.3\.0/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
