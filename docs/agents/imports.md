@@ -43,6 +43,19 @@ A new source is a new reader. Do not add a second save path.
 - iOS never reports a refused read: an empty result may mean "no access", which is why the empty state mentions it.
 - Permissions are declared only once a feature uses them, and must match the Play Console Health Connect declaration, `NSHealthShareUsageDescription`, `public/privacypolicy.html` and `SECURITY.md`.
 
+## Files (`utils/imports/files/`, pure)
+
+`readImportFile(file)` opens a CSV, `.xlsx` or zip (no dependency: `readZip.ts` uses `DecompressionStream`) and returns `tables`, or `backup` for an Energy Map export, which goes to the existing replace flow with its warning (`onRestoreBackup`).
+
+- **Errors for the user are `ImportFileError`**; its message is shown as it is. Limits: 64 MB per unpacked entry (counted while unpacking, the zip's own sizes can lie), 100,000 rows, 50 lists.
+- **Known apps get an adapter only on confirmed headers.** So far that is Cronometer (`cronometer.ts`, headers from the open-source `gocronometer`). MyFitnessPal, Strava and MacroFactor go through column matching until a real export confirms theirs. Never write an adapter on guessed headers.
+- **Everything else is matched by the user** (`matchColumns.ts`, `ImportMatchPanel`). `suggestMatch` fills in what the headers make likely; `getMissing` lists what is open and blocks the review.
+- **Never guess a unit or a date order.** A header, a cell or another row must prove it (`Weight (kg)`, `82.4 kg`, `25/04/2026`); otherwise the user answers. Whether a comma is a decimal mark is decided per column. Times without a zone count as the phone's own unless the user says UTC.
+- Suggestions avoid the harmful mix-ups: weight lifted (a list with reps) is not body weight, a portion's `Weight (g)` neither, and calories in a workout list are not food.
+- Food per meal becomes one entry ("Lunch (imported)", `grams: null`). Nutrients the file lacks are `null`, never 0; a plain "Snacks" goes to `other`.
+- A file workout's key is made of its own line (`fileWorkout.ts`), so importing a file twice adds nothing.
+- The file input has no `accept`: Android greys out files whose type it does not know.
+
 ## UI
 
 - `ImportHubModal` (fullscreen, lazy) with one panel per step under `modals/fullscreen/panels/Import*Panel.tsx`. All state is in `hooks/useImportHub.ts` and starts over on every opening.
@@ -52,4 +65,4 @@ A new source is a new reader. Do not add a second save path.
 
 ## Tests
 
-`tests/utils/imports/*.test.ts` (rules, wording), `tests/store/importBatch.test.ts` (save, undo, as-of pricing, on `fake-indexeddb`), `tests/utils/healthHistoryWindows.test.ts` (windows, clock changes), `services/healthHistory.spec.ts`, `ImportHubModal.spec.tsx` (the flow end to end on `fake-indexeddb`). Fixtures hold no real personal data.
+`tests/utils/imports/*.test.ts` (rules, wording), `tests/store/importBatch.test.ts` (save, undo, as-of pricing, on `fake-indexeddb`), `tests/utils/healthHistoryWindows.test.ts` (windows, clock changes), `tests/utils/imports/files/*.test.ts` (zip, CSV, spreadsheet, values, matching, Cronometer; `zipFixture.ts` builds the archives), `services/healthHistory.spec.ts`, `ImportHubModal.spec.tsx` (the flow end to end on `fake-indexeddb`). Fixtures hold no real personal data.

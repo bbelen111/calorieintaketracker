@@ -4,13 +4,20 @@ import { getHealthSourceName } from '../../../../constants/health/healthSources.
 import { IMPORT_KINDS } from '../../../../constants/imports/importKinds.ts';
 import { describeImportCounts } from '../../../../utils/imports/describeImport.ts';
 import { ModalShell } from '../../common/ModalShell.tsx';
-import { ModalEmptyState } from '../../common/ModalEmptyState.tsx';
+import {
+  EMPTY_STATE_ACTION_CLASS,
+  ModalEmptyState,
+} from '../../common/ModalEmptyState.tsx';
 import { FullscreenBackButton } from '../../common/FullscreenHeaderButtons.tsx';
 import { ImportHomePanel } from './panels/ImportHomePanel.tsx';
+import { ImportMatchPanel } from './panels/ImportMatchPanel.tsx';
 import { ImportOptionsPanel } from './panels/ImportOptionsPanel.tsx';
 import { ImportReviewPanel } from './panels/ImportReviewPanel.tsx';
 import type { ReactNode } from 'react';
-import type { ImportHub } from '../../../../hooks/useImportHub.ts';
+import type {
+  ImportHub,
+  RestoreBackup,
+} from '../../../../hooks/useImportHub.ts';
 import type { HealthImportKind } from '../../../../services/healthHistory.ts';
 import type {
   ModalBaseProps,
@@ -21,6 +28,8 @@ export interface ImportHubModalProps extends ModalBaseProps {
   /** Opens on the options with only this kind ticked (the tracker shortcut). */
   initialKind?: HealthImportKind | null;
   onRequestConfirm: RequestConfirmAction;
+  /** An Energy Map backup was picked: ask, then replace everything. */
+  onRestoreBackup: RestoreBackup;
   onManageAccess?: () => void;
 }
 
@@ -28,6 +37,8 @@ const TITLES: Record<ImportHub['step'], string> = {
   home: 'Import data',
   options: 'What to import',
   reading: 'What to import',
+  opening: 'Import data',
+  match: 'Match columns',
   review: 'Review import',
   saving: 'Review import',
   done: 'Import data',
@@ -80,6 +91,18 @@ const ImportFooter = ({ hub }: { hub: ImportHub }): ReactNode => {
           Find data
         </button>
       );
+    case 'match':
+      return (
+        <button
+          type="button"
+          onClick={hub.reviewFile}
+          disabled={hub.missing.length > 0}
+          className={PRIMARY_BUTTON_CLASS}
+        >
+          Review import
+        </button>
+      );
+    case 'opening':
     case 'reading':
       return (
         <button
@@ -105,7 +128,11 @@ const ImportFooter = ({ hub }: { hub: ImportHub }): ReactNode => {
               Saving…
             </>
           ) : hub.selectedCount === 0 ? (
-            'Nothing selected'
+            hub.selectedIds.size > 0 ? (
+              'Choose a type first'
+            ) : (
+              'Nothing selected'
+            )
           ) : (
             `Import ${hub.selectedCount.toLocaleString()} ${hub.selectedCount === 1 ? 'item' : 'items'}`
           )}
@@ -116,7 +143,9 @@ const ImportFooter = ({ hub }: { hub: ImportHub }): ReactNode => {
           onClick={hub.back}
           className={SECONDARY_BUTTON_CLASS}
         >
-          Change what to import
+          {hub.isHealthPlan || hub.file
+            ? 'Change what to import'
+            : 'Choose another file'}
         </button>
       );
     case 'done': {
@@ -149,8 +178,8 @@ const ImportFooter = ({ hub }: { hub: ImportHub }): ReactNode => {
 };
 
 /**
- * Brings in data from the health store: pick a source, pick what and how far
- * back, review every change, save. See docs/agents/imports.md.
+ * Brings in data from the health store or a file: pick a source, say what to
+ * take, review every change, save. See docs/agents/imports.md.
  *
  * Mounted only while open, so each opening starts over. Back (and Escape, and
  * the hardware button) goes one step back before it closes.
@@ -161,9 +190,10 @@ export const ImportHubModal = ({
   onClose,
   initialKind,
   onRequestConfirm,
+  onRestoreBackup,
   onManageAccess,
 }: ImportHubModalProps) => {
-  const hub = useImportHub({ initialKind, onClose });
+  const hub = useImportHub({ initialKind, onRestoreBackup, onClose });
   const { step, plan, outcome } = hub;
   const footer = ImportFooter({ hub });
 
@@ -194,10 +224,25 @@ export const ImportHubModal = ({
               {hub.error}
             </p>
           )}
+          {hub.message && (
+            <p role="status" className="mb-4 text-sm text-accent-green">
+              {hub.message}
+            </p>
+          )}
           {step === 'home' && (
             <ImportHomePanel hub={hub} onRequestConfirm={onRequestConfirm} />
           )}
           {step === 'options' && <ImportOptionsPanel hub={hub} />}
+          {step === 'opening' && (
+            <ModalEmptyState
+              icon={Loader2}
+              iconClassName="animate-spin text-muted"
+              title="Opening the file…"
+            />
+          )}
+          {step === 'match' && hub.file && (
+            <ImportMatchPanel hub={hub} file={hub.file} />
+          )}
           {step === 'reading' && (
             <ModalEmptyState
               icon={Loader2}
@@ -221,7 +266,17 @@ export const ImportHubModal = ({
                 hub.done?.undone ? 'text-muted' : 'text-accent-green'
               }
               {...describeDone(hub)}
-            />
+            >
+              {hub.file && hub.file.tables.length > 1 && !hub.done?.undone && (
+                <button
+                  type="button"
+                  onClick={hub.openMatch}
+                  className={EMPTY_STATE_ACTION_CLASS}
+                >
+                  Import another list from this file
+                </button>
+              )}
+            </ModalEmptyState>
           )}
         </div>
       </div>

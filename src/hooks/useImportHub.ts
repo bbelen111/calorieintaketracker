@@ -16,6 +16,21 @@ import {
   planImport,
   resolveImportWrite,
 } from '../utils/imports/planImport.ts';
+import {
+  getFileLabel,
+  readImportFile,
+} from '../utils/imports/files/readImportFile.ts';
+import { ImportFileError } from '../utils/imports/files/importFileError.ts';
+import {
+  isCronometer,
+  readCronometer,
+} from '../utils/imports/files/cronometer.ts';
+import {
+  FILE_KINDS,
+  getMissing,
+  readMatchedTable,
+  suggestMatch,
+} from '../utils/imports/files/matchColumns.ts';
 import type { HealthStatus } from '../constants/health/healthSources.ts';
 import type { ImportRangeId } from '../constants/imports/importKinds.ts';
 import type {
@@ -23,14 +38,55 @@ import type {
   HealthImportProgress,
   HealthImportRead,
 } from '../services/healthHistory.ts';
-import type { ImportBatch, ImportPlan } from '../types/imports.ts';
+import type {
+  ImportBatch,
+  ImportCandidates,
+  ImportPlan,
+} from '../types/imports.ts';
+import type { FileTable } from '../utils/imports/files/fileTable.ts';
+import type { ColumnMatch } from '../utils/imports/files/matchColumns.ts';
+import type { FullExport } from '../utils/imports/files/readImportFile.ts';
 
-type ImportStep = 'home' | 'options' | 'reading' | 'review' | 'saving' | 'done';
+type ImportStep =
+  | 'home'
+  | 'options'
+  | 'reading'
+  | 'opening'
+  | 'match'
+  | 'review'
+  | 'saving'
+  | 'done';
 
-export type ImportOutcome = Pick<
+export interface ImportOutcome extends Pick<
   HealthImportRead,
   'refused' | 'failed' | 'history' | 'hasMoreWorkouts'
->;
+> {
+  /** Files only: what it held that is not part of the import. */
+  leftOut?: string[];
+}
+
+/** Asks first; reports whether everything was replaced. */
+export type RestoreBackup = (
+  backup: FullExport,
+  onResult: (isApplied: boolean) => void
+) => void;
+
+/** An opened file whose columns the user matches. */
+export interface ImportFileState {
+  label: string;
+  tables: readonly FileTable[];
+  tableIndex: number;
+  table: FileTable;
+  match: ColumnMatch;
+}
+
+const FILE_OUTCOME: ImportOutcome = {
+  refused: [],
+  failed: [],
+  history: 'full',
+  hasMoreWorkouts: false,
+  leftOut: [],
+};
 
 export interface ImportDone {
   batch: ImportBatch;
@@ -44,9 +100,12 @@ export interface ImportDone {
  */
 export const useImportHub = ({
   initialKind = null,
+  onRestoreBackup,
   onClose,
 }: {
   initialKind?: HealthImportKind | null;
+  /** Asks before it replaces everything; the hub only recognises the file. */
+  onRestoreBackup: RestoreBackup;
   onClose: () => void;
 }) => {
   const { bodyFatTracked, heartRateTracked, cardioTypes } = useEnergyMapStore(
@@ -70,6 +129,11 @@ export const useImportHub = ({
     [bodyFatTracked, heartRateTracked]
   );
 
+  const fileKinds = useMemo(
+    () => FILE_KINDS.filter((kind) => kind !== 'bodyFat' || bodyFatTracked),
+    [bodyFatTracked]
+  );
+
   const [step, setStep] = useState<ImportStep>(
     initialKind ? 'options' : 'home'
   );
@@ -82,6 +146,7 @@ export const useImportHub = ({
   );
   const [range, setRange] = useState<ImportRangeId>('90');
   const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
   const [progress, setProgress] = useState<HealthImportProgress | null>(null);
   const [plan, setPlan] = useState<ImportPlan | null>(null);
   const [outcome, setOutcome] = useState<ImportOutcome | null>(null);
@@ -90,6 +155,7 @@ export const useImportHub = ({
   );
   /** Types the user picked for unmatched activities, by `getWorkoutTypeKey`. */
   const [chosenTypes, setChosenTypes] = useState<Record<string, string>>({});
+  const [file, setFile] = useState<ImportFileState | null>(null);
   const [done, setDone] = useState<ImportDone | null>(null);
   const [batches, setBatches] = useState<ImportBatch[]>([]);
   const [undoingId, setUndoingId] = useState<string | null>(null);
@@ -116,6 +182,7 @@ export const useImportHub = ({
 
   const go = (next: ImportStep) => {
     setError(null);
+    setMessage(null);
     setStep(next);
   };
 
@@ -126,11 +193,128 @@ export const useImportHub = ({
         : [...current, kind]
     );
 
+  const review = (candidates: ImportCandidates, nextOutcome: ImportOutcome) => {
+    const nextPlan = planImport(
+      candidates,
+      useEnergyMapStore.getState().userData
+    );
+    setPlan(nextPlan);
+    setOutcome(nextOutcome);
+    setChosenTypes({});
+    setSelectedIds(getDefaultSelection(nextPlan));
+    go('review');
+  };
+
+  const matchTable = (
+    label: string,
+    tables: readonly FileTable[],
+    tableIndex: number
+  ) => {
+    const table = tables[tableIndex];
+    if (!table) {
+      return;
+    }
+    const match = suggestMatch(table);
+    setFile({
+      label,
+      tables,
+      tableIndex,
+      table,
+      match: {
+        ...match,
+        kinds: match.kinds.filter((kind) => fileKinds.includes(kind)),
+      },
+    });
+  };
+
+  const reviewCronometer = (tables: readonly FileTable[]) => {
+    const { bodyFat, ...candidates } = readCronometer(
+      tables.filter(isCronometer),
+      cardioTypes
+    );
+    const unused = tables.filter((table) => !isCronometer(table));
+    const isBodyFatUnused = !bodyFatTracked && (bodyFat?.length ?? 0) > 0;
+    review(bodyFatTracked ? { ...candidates, bodyFat } : candidates, {
+      ...FILE_OUTCOME,
+      leftOut: [
+        ...unused.map(({ name }) => name),
+        ...(isBodyFatUnused ? ['body fat, because its tracking is off'] : []),
+      ],
+    });
+  };
+
+  const openFile = async (picked: File) => {
+    const controller = new AbortController();
+    readRef.current = controller;
+    setFile(null);
+    go('opening');
+    try {
+      const opened = await readImportFile(picked);
+      if (controller.signal.aborted) {
+        return;
+      }
+      if (opened.kind === 'backup') {
+        go('home');
+        onRestoreBackup(opened.backup, (isApplied) => {
+          if (!isApplied) {
+            setError("The backup couldn't be restored. Nothing was changed.");
+            return;
+          }
+          setMessage('Backup restored. Your data has been replaced.');
+          // The undo records belonged to the old data.
+          setBatches([]);
+        });
+        return;
+      }
+      const { tables } = opened;
+      if (tables.some(isCronometer)) {
+        reviewCronometer(tables);
+        return;
+      }
+      // The list the app understands best comes first; the user can change it.
+      const known = tables.findIndex(
+        (table) => suggestMatch(table).kinds.length > 0
+      );
+      matchTable(getFileLabel(picked.name), tables, Math.max(0, known));
+      go('match');
+    } catch (openError) {
+      if (controller.signal.aborted) {
+        return;
+      }
+      console.warn('[Import] File could not be opened:', openError);
+      go('home');
+      setError(
+        openError instanceof ImportFileError
+          ? openError.message
+          : "The file couldn't be read. Try again."
+      );
+    }
+  };
+
+  const changeMatch = (change: Partial<ColumnMatch>) =>
+    setFile(
+      (current) =>
+        current && { ...current, match: { ...current.match, ...change } }
+    );
+
+  const reviewFile = () => {
+    if (file) {
+      review(
+        readMatchedTable(file.table, file.match, {
+          sourceLabel: file.label,
+          cardioTypes,
+        }),
+        FILE_OUTCOME
+      );
+    }
+  };
+
   const read = async () => {
     const { userData } = useEnergyMapStore.getState();
     const controller = new AbortController();
     readRef.current = controller;
     const { signal } = controller;
+    setFile(null);
     setProgress(null);
     go('reading');
     try {
@@ -149,15 +333,7 @@ export const useImportHub = ({
       if (signal.aborted) {
         return;
       }
-      const nextPlan = planImport(
-        result.candidates,
-        useEnergyMapStore.getState().userData
-      );
-      setPlan(nextPlan);
-      setOutcome(result);
-      setChosenTypes({});
-      setSelectedIds(getDefaultSelection(nextPlan));
-      go('review');
+      review(result.candidates, result);
     } catch (readError) {
       console.warn('[Import] Read failed:', readError);
       if (!signal.aborted) {
@@ -220,6 +396,8 @@ export const useImportHub = ({
     setBatches(await loadImportBatches());
   };
 
+  const isHealthPlan = outcome !== null && !outcome.leftOut;
+
   /** One step back; closes from the first step. A save is never interrupted. */
   const back = () => {
     switch (step) {
@@ -239,8 +417,15 @@ export const useImportHub = ({
         readRef.current?.abort();
         go('options');
         break;
+      case 'opening':
+        readRef.current?.abort();
+        go('home');
+        break;
+      case 'match':
+        go('home');
+        break;
       case 'review':
-        go('options');
+        go(file ? 'match' : isHealthPlan ? 'options' : 'home');
         break;
       case 'saving':
         break;
@@ -259,6 +444,7 @@ export const useImportHub = ({
     range,
     setRange,
     error,
+    message,
     progress,
     plan,
     outcome,
@@ -273,6 +459,20 @@ export const useImportHub = ({
     undoingId,
     openOptions: () => go('options'),
     read,
+    isHealthPlan,
+    file,
+    fileKinds,
+    missing: file ? getMissing(file.table, file.match) : [],
+    openFile,
+    chooseTable: (index: number) => {
+      if (file) {
+        matchTable(file.label, file.tables, index);
+      }
+    },
+    changeMatch,
+    reviewFile,
+    /** Back to the matching, for another list of the same file. */
+    openMatch: () => go('match'),
     save,
     undo,
     back,

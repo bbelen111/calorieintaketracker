@@ -1,6 +1,14 @@
-import { ChevronRight, Loader2, Undo2, Watch } from 'lucide-react';
+import { useRef } from 'react';
+import {
+  ChevronRight,
+  FileSpreadsheet,
+  Loader2,
+  Undo2,
+  Watch,
+} from 'lucide-react';
 import { getHealthSourceName } from '../../../../../constants/health/healthSources.ts';
 import { describeImportCounts } from '../../../../../utils/imports/describeImport.ts';
+import type { LucideIcon } from 'lucide-react';
 import type { ImportHub } from '../../../../../hooks/useImportHub.ts';
 import type { ImportBatch } from '../../../../../types/imports.ts';
 import type { RequestConfirmAction } from '../../../../../types/ui.ts';
@@ -13,6 +21,42 @@ const formatImportDate = (createdAt: number): string =>
     minute: '2-digit',
   });
 
+const SourceButton = ({
+  icon: Icon,
+  title,
+  text,
+  isDisabled = false,
+  onClick,
+}: {
+  icon: LucideIcon;
+  title: string;
+  text: string;
+  isDisabled?: boolean;
+  onClick: () => void;
+}) => (
+  <button
+    type="button"
+    onClick={onClick}
+    disabled={isDisabled}
+    className="flex w-full items-center gap-3 rounded-xl border border-border bg-surface-highlight/40 p-4 text-left pressable-card focus-ring disabled:cursor-not-allowed disabled:opacity-60"
+  >
+    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent-blue/10 ring-1 ring-accent-blue/20">
+      <Icon size={20} aria-hidden="true" className="text-accent-blue" />
+    </span>
+    <span className="min-w-0 flex-1">
+      <span className="block font-semibold text-foreground">{title}</span>
+      <span className="mt-0.5 block text-xs text-muted">{text}</span>
+    </span>
+    {!isDisabled && (
+      <ChevronRight
+        size={18}
+        aria-hidden="true"
+        className="shrink-0 text-muted"
+      />
+    )}
+  </button>
+);
+
 /** Step 1: where the data comes from, and the imports made so far. */
 export const ImportHomePanel = ({
   hub,
@@ -21,6 +65,7 @@ export const ImportHomePanel = ({
   hub: ImportHub;
   onRequestConfirm: RequestConfirmAction;
 }) => {
+  const inputRef = useRef<HTMLInputElement>(null);
   const healthName = getHealthSourceName();
   const healthText = hub.isCheckingHealth
     ? 'Checking…'
@@ -45,31 +90,39 @@ export const ImportHomePanel = ({
         <h4 className="mb-2 text-sm font-semibold text-foreground">
           Import from
         </h4>
-        <button
-          type="button"
-          onClick={hub.openOptions}
-          disabled={!hub.isHealthReady}
-          className="flex w-full items-center gap-3 rounded-xl border border-border bg-surface-highlight/40 p-4 text-left pressable-card focus-ring disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent-blue/10 ring-1 ring-accent-blue/20">
-            <Watch size={20} aria-hidden="true" className="text-accent-blue" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block font-semibold text-foreground">
-              {healthName}
-            </span>
-            <span className="mt-0.5 block text-xs text-muted">
-              {healthText}
-            </span>
-          </span>
-          {hub.isHealthReady && (
-            <ChevronRight
-              size={18}
-              aria-hidden="true"
-              className="shrink-0 text-muted"
-            />
-          )}
-        </button>
+        <div className="space-y-3">
+          <SourceButton
+            icon={Watch}
+            title={healthName}
+            text={healthText}
+            isDisabled={!hub.isHealthReady}
+            onClick={hub.openOptions}
+          />
+          <SourceButton
+            icon={FileSpreadsheet}
+            title="A file"
+            text="A CSV, spreadsheet or zip from another app"
+            onClick={() => inputRef.current?.click()}
+          />
+        </div>
+        {/* No `accept`: Android greys out CSV files whose type it doesn't know. */}
+        <input
+          ref={inputRef}
+          type="file"
+          onChange={(event) => {
+            const input = event.currentTarget;
+            const picked = input.files?.[0];
+            // Reset, so choosing the same file again still fires `change`.
+            input.value = '';
+            if (picked) {
+              hub.openFile(picked);
+            }
+          }}
+          className="hidden"
+          data-testid="import-hub-file"
+          tabIndex={-1}
+          aria-hidden="true"
+        />
         <p className="mt-2 text-xs text-muted">
           You review everything before it is saved. Your own entries stay unless
           you switch them.

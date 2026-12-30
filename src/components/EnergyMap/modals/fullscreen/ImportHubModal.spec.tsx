@@ -43,17 +43,31 @@ const getWeights = () =>
 const renderHub = (props: Partial<ImportHubModalProps> = {}) => {
   const onClose = vi.fn();
   const onRequestConfirm = vi.fn<(request: ConfirmActionRequest) => void>();
+  const onRestoreBackup = vi.fn<ImportHubModalProps['onRestoreBackup']>();
   const view = render(
     <ImportHubModal
       isOpen
       isClosing={false}
       onClose={onClose}
       onRequestConfirm={onRequestConfirm}
+      onRestoreBackup={onRestoreBackup}
       {...props}
     />
   );
-  return { ...view, onClose, onRequestConfirm, user: userEvent.setup() };
+  return {
+    ...view,
+    onClose,
+    onRequestConfirm,
+    onRestoreBackup,
+    user: userEvent.setup(),
+  };
 };
+
+const pickFile = (
+  user: ReturnType<typeof userEvent.setup>,
+  name: string,
+  text: string
+) => user.upload(screen.getByTestId('import-hub-file'), new File([text], name));
 
 const openReview = async (user: ReturnType<typeof userEvent.setup>) => {
   const find = await screen.findByRole('button', { name: 'Find data' });
@@ -326,6 +340,99 @@ describe('ImportHubModal', () => {
       screen.getAllByRole('checkbox').map((element) => element.textContent)
     ).toEqual(['Weight', 'Body fat', 'Steps']);
     await screen.findByRole('button', { name: 'Find data' });
+  });
+
+  describe('files', () => {
+    it('asks for what a file leaves unclear, then imports it', async () => {
+      const { user } = renderHub();
+      await pickFile(
+        user,
+        'scale.csv',
+        `Date,Weight\n${keyOf(8)},180\n${keyOf(5)},178\n`
+      );
+
+      const reviewButton = await screen.findByRole('button', {
+        name: 'Review import',
+      });
+      expect(reviewButton).toBeDisabled();
+      expect(
+        screen.getByText('Still to choose: the weight unit.')
+      ).toBeInTheDocument();
+      await user.click(screen.getByRole('radio', { name: 'lb' }));
+      await user.click(reviewButton);
+
+      expect(await screen.findByText('1 new · 1 clash')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Import 1 item' }));
+      expect(
+        await screen.findByText('Added 1 weigh-in from scale.csv.')
+      ).toBeInTheDocument();
+      expect(getWeights()).toEqual({ [keyOf(8)]: 81.65, [keyOf(5)]: 82 });
+    });
+
+    it('lets the user correct a column', async () => {
+      const { user } = renderHub();
+      await pickFile(
+        user,
+        'log.csv',
+        `Date,Weight trend (kg),Scale (kg)\n${keyOf(8)},81,80\n`
+      );
+      await user.click(
+        await screen.findByRole('button', { name: /^Weight ?Weight trend/ })
+      );
+      await user.click(
+        await screen.findByRole('option', { name: /Scale \(kg\)/ })
+      );
+      await user.click(screen.getByRole('button', { name: 'Review import' }));
+      await user.click(
+        await screen.findByRole('button', { name: 'Import 1 item' })
+      );
+      await screen.findByText('Import complete');
+      expect(getWeights()[keyOf(8)]).toBe(80);
+    });
+
+    it('needs no matching for a file it knows', async () => {
+      const { user } = renderHub();
+      await pickFile(
+        user,
+        'servings.csv',
+        `Day,Time,Group,Food Name,Amount,Energy (kcal),Protein (g)\n${keyOf(3)},,Lunch,Rice,200.00 g,260,5\n`
+      );
+      await user.click(
+        await screen.findByRole('button', { name: 'Import 1 item' })
+      );
+      expect(
+        await screen.findByText('Added 1 day of food from Cronometer.')
+      ).toBeInTheDocument();
+      const [rice] =
+        useEnergyMapStore.getState().userData.nutritionData[keyOf(3)]!.lunch!;
+      expect(rice).toMatchObject({ name: 'Rice', grams: 200, calories: 260 });
+    });
+
+    it('hands a backup to the replace flow and says how it went', async () => {
+      const { user, onRestoreBackup } = renderHub();
+      await pickFile(
+        user,
+        'backup.json',
+        JSON.stringify({
+          app: 'Energy Map',
+          formatVersion: 1,
+          data: { weightEntries: [] },
+        })
+      );
+      await waitFor(() => expect(onRestoreBackup).toHaveBeenCalledTimes(1));
+      act(() => onRestoreBackup.mock.calls[0]![1](true));
+      expect(
+        screen.getByText('Backup restored. Your data has been replaced.')
+      ).toBeInTheDocument();
+    });
+
+    it('says why a file cannot be read', async () => {
+      const { user } = renderHub();
+      await pickFile(user, 'photo.jpg', '\0\0');
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        /no list the app can read/
+      );
+    });
   });
 
   it('offers no health source where there is none', async () => {

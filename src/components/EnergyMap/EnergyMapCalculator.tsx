@@ -3489,6 +3489,7 @@ export const EnergyMapCalculator = () => {
             isClosing={importHubModal.isClosing}
             onClose={importHubModal.requestClose}
             initialKind={importHubKind}
+            onRestoreBackup={handleImportData}
             onRequestConfirm={requestConfirmAction}
             onManageAccess={
               isAndroid() ? healthConnect.openSettings : undefined

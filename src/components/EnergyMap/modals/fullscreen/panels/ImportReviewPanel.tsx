@@ -43,7 +43,7 @@ const joinLabels = (kinds: ImportOutcome['refused']): string =>
 
 /** What the read left out, and why. */
 const describeOutcome = (
-  { refused, failed, history, hasMoreWorkouts }: ImportOutcome,
+  { refused, failed, history, hasMoreWorkouts, leftOut = [] }: ImportOutcome,
   sourceLabel: string
 ): string[] => [
   ...(refused.length > 0
@@ -67,6 +67,7 @@ const describeOutcome = (
         `This version of ${sourceLabel} shares only about the last 30 days. Update it to import older data.`,
       ]
     : []),
+  ...(leftOut.length > 0 ? [`Not imported: ${joinList(leftOut)}.`] : []),
   ...(hasMoreWorkouts
     ? [
         `These are the newest ${MAX_WORKOUTS_PER_IMPORT} workouts you don't have yet. Import them, then search again for older ones.`,
@@ -382,7 +383,9 @@ export const ImportReviewPanel = ({
         description={
           notices.length > 0
             ? notices.join(' ')
-            : `${plan.sourceLabel} has no data for this period. If you expected some, check that Energy Map may read it, or go further back.`
+            : hub.isHealthPlan
+              ? `${plan.sourceLabel} has no data for this period. If you expected some, check that Energy Map may read it, or go further back.`
+              : `${plan.sourceLabel} has nothing in it that the app can use.`
         }
       >
         {accessButton}
