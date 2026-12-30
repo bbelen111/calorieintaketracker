@@ -472,6 +472,26 @@ describe('during a phase', () => {
     expect(screen.queryByRole('button', { name: /^Check in/ })).toBeNull();
   });
 
+  it('draws the days of a week like the week strip of the Tracker', () => {
+    seed([makePhase()], { gap: 210 });
+    render(<Harness />);
+    click(/^Cut · Nov 2026/);
+    const day = screen.getByRole('button', {
+      name: 'Tuesday, Dec 29, above target',
+    });
+    expect(day).toHaveTextContent('Tue29');
+    expect(within(day).getByTestId('week-day-target-dot')).toHaveClass(
+      'bg-accent-red'
+    );
+    expect(day.querySelector('[data-part="progress"]')).toHaveAttribute(
+      'stroke-dasharray',
+      '100 100'
+    );
+    const today = screen.getByRole('button', { name: /Dec 30, today$/ });
+    expect(today).toHaveClass('bg-primary');
+    expect(within(today).queryByTestId('week-day-target-dot')).toBeNull();
+  });
+
   it('says once that it is too early to judge', async () => {
     vi.setSystemTime(new Date('2026-12-31T12:00:00'));
     seed([makePhase()], { days: 35 });

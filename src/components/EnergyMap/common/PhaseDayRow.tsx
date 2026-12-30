@@ -1,63 +1,59 @@
 import { formatDateLabel } from '../../../utils/measurements/weight.ts';
 import { countOf } from '../../../utils/phases/phasePresentation.ts';
+import { readIntakeProgress } from '../../../utils/phases/phaseProgress.ts';
+import { WeekDayCell } from './WeekDayCell.tsx';
+import type { WeekDayLook } from './WeekDayCell.tsx';
 import type {
   PhaseDay,
   PhaseDayStatus,
   PhaseWeek,
 } from '../../../utils/phases/phaseProgress.ts';
 import type { DateKey } from '../../../types/primitives.ts';
+import type { DailySnapshots } from '../../../types/snapshots.ts';
 
 interface PhaseDayRowProps {
   days: readonly PhaseDay[];
+  snapshots: Readonly<DailySnapshots>;
   /** Days outside the phase and days without a record cannot be opened. */
   canOpen: (date: DateKey) => boolean;
   onOpenDay: (date: DateKey) => void;
 }
 
-const STATUS_META: Record<PhaseDayStatus, { label: string; cell: string }> = {
-  on: { label: 'on target', cell: 'bg-accent-green/20 text-accent-green' },
-  over: {
-    label: 'above target',
-    cell: 'bg-accent-orange/20 text-accent-orange',
-  },
-  under: {
-    label: 'below target',
-    cell: 'bg-accent-yellow/20 text-accent-yellow',
-  },
-  unlogged: { label: 'not logged', cell: 'bg-surface-highlight text-muted' },
-  today: {
-    label: 'today',
-    cell: 'bg-surface-highlight text-foreground ring-1 ring-inset ring-accent-blue',
-  },
-  break: { label: 'break', cell: 'bg-accent-blue/15 text-accent-blue' },
-  future: { label: 'to come', cell: 'text-muted/60' },
+const STATUS_META: Record<
+  PhaseDayStatus,
+  { label: string; look: WeekDayLook }
+> = {
+  on: { label: 'on target', look: 'default' },
+  over: { label: 'above target', look: 'default' },
+  under: { label: 'below target', look: 'default' },
+  unlogged: { label: 'not logged', look: 'noFood' },
+  today: { label: 'today', look: 'solid' },
+  break: { label: 'break', look: 'break' },
+  future: { label: 'to come', look: 'future' },
 };
 
-/** Seven days of a phase, coloured by whether the target was met. */
-export const PhaseDayRow = ({ days, canOpen, onOpenDay }: PhaseDayRowProps) => (
+/** Seven days of a phase, drawn like the Tracker's week strip. */
+export const PhaseDayRow = ({
+  days,
+  snapshots,
+  canOpen,
+  onOpenDay,
+}: PhaseDayRowProps) => (
   <div className="grid grid-cols-7 gap-1.5">
     {days.map(({ date, status }) => {
-      const { label, cell } = STATUS_META[status];
-      const weekday = formatDateLabel(date, { weekday: 'long' });
+      const { label, look } = STATUS_META[status];
       return (
-        <button
+        <WeekDayCell
           key={date}
-          type="button"
+          weekday={formatDateLabel(date, { weekday: 'short' })}
+          day={Number(date.slice(8))}
+          look={look}
+          progress={readIntakeProgress(snapshots[date])}
+          verdict={status === 'on' || status === 'over' ? status : null}
           disabled={!canOpen(date)}
           onClick={() => onOpenDay(date)}
-          aria-label={`${weekday}, ${formatDateLabel(date, { month: 'short', day: 'numeric' })}, ${label}`}
-          className="group/day flex min-w-0 flex-col items-center gap-1 rounded-lg focus-ring press-feedback"
-        >
-          <span aria-hidden="true" className="text-[10px] text-muted">
-            {weekday.charAt(0)}
-          </span>
-          <span
-            aria-hidden="true"
-            className={`flex h-9 w-full items-center justify-center rounded-lg text-[13px] font-semibold tabular-nums transition-colors ${cell}`}
-          >
-            {Number(date.slice(8))}
-          </span>
-        </button>
+          aria-label={`${formatDateLabel(date, { weekday: 'long' })}, ${formatDateLabel(date, { month: 'short', day: 'numeric' })}, ${label}`}
+        />
       );
     })}
   </div>

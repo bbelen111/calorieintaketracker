@@ -38,7 +38,7 @@ import {
 import type { WeightEntry } from '../../types/measurements.ts';
 import type { PhasePlan } from '../../types/phasePlan.ts';
 import type { DateKey, SurplusKcal } from '../../types/primitives.ts';
-import type { DailySnapshots } from '../../types/snapshots.ts';
+import type { DailySnapshot, DailySnapshots } from '../../types/snapshots.ts';
 
 export interface PhaseData {
   /** Sorted by date, oldest first. */
@@ -237,6 +237,20 @@ export const buildPhaseDays = (
       gap,
     };
   });
+};
+
+/** Intake as a share (0-100) of the target saved with a day, if it has both. */
+export const readIntakeProgress = (
+  snapshot: DailySnapshot | undefined
+): number | null => {
+  const target = resolveSnapshotGoalTarget(snapshot);
+  if (!snapshot || !hasLoggedFood(snapshot) || !target) {
+    return null;
+  }
+  const targetIntake = snapshot.tdee - target.target;
+  return targetIntake > 0
+    ? Math.min((snapshot.intake / targetIntake) * 100, 100)
+    : null;
 };
 
 export const totalPhaseDays = (

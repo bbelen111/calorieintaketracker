@@ -288,9 +288,7 @@ describe('TrackerScreen week strip', () => {
       onSelectedDateChange: vi.fn(),
     };
     const dot = (weekday: string) =>
-      dateButton(weekday)!.querySelector(
-        '[data-testid="tracker-week-target-dot"]'
-      );
+      dateButton(weekday)!.querySelector('[data-testid="week-day-target-dot"]');
     const nutritionData = {
       '2026-11-23': meal(2200),
       '2026-11-24': meal(2800),
@@ -358,7 +356,7 @@ describe('TrackerScreen week strip', () => {
     );
     expect(satBtn).not.toHaveClass('opacity-50');
     expect(
-      satBtn!.querySelector('[data-testid="tracker-week-target-dot"]')
+      satBtn!.querySelector('[data-testid="week-day-target-dot"]')
     ).toBeNull();
 
     fireEvent.click(satBtn!);

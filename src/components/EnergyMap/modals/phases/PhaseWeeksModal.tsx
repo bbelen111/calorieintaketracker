@@ -116,6 +116,7 @@ export const PhaseWeeksModal = ({
                   <div className="pb-3 pt-1">
                     <PhaseDayRow
                       days={week.days}
+                      snapshots={data.dailySnapshots}
                       canOpen={(date) =>
                         date <= today &&
                         date <= (phase.closing?.lastDay ?? today) &&

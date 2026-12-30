@@ -401,6 +401,7 @@ export const PhaseDetailScreen = ({
           </div>
           <PhaseDayRow
             days={week.days}
+            snapshots={data.dailySnapshots}
             canOpen={(date) =>
               date <= (phase.closing?.lastDay ?? today) &&
               data.dailySnapshots[date] !== undefined

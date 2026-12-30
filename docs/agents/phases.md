@@ -79,6 +79,7 @@ Everything reuses the app's shared pieces (`docs/agents/theme-and-units.md`); no
 
 - **Wording is clinical**: figures and states, no encouragement and no instructions. It lives in `phasePresentation.ts`.
 - **Say a state once per view.** `describeVerdict` repeats what a title or headline often already says: the check-in shows its pill only when the phase is off plan, the Logbook card only in its stat row.
+- **A phase's week row looks like the Tracker's week strip.** Both draw `common/WeekDayCell.tsx`: the rim is intake as a share of the day's saved target, a green dot is on target, a red one above it. A day below target has only its rim. Here the solid cell is today (nothing is selected), and break days are tinted blue.
 - **Body fat is a result, never a target.** The review shows it; no plan is built on it.
 - **The old system is gone.** Its Dexie documents (`phaseLogV2:*`) are deleted on the first load and dropped from imported backups (`storage.ts`). Do not add a conversion.
 - **Tests:** `tests/utils/phase*.test.ts` (fixtures in `tests/helpers/phasePlanFixtures.ts`), the store specs in `useEnergyMapStore.spec.ts`, and `EnergyMap/PhaseScreens.spec.tsx` for the screens and sheets.
