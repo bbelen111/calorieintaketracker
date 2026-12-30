@@ -24,6 +24,14 @@ export interface SparklineOptions {
   limit?: number;
 }
 
+interface WeightSparklineOptions extends SparklineOptions {
+  /** A second line under the weights: its weight on a day, or `null`. */
+  guide?: (date: DateKey) => number | null;
+}
+
+/** How far past the weights (kg) the guide may stretch a sparkline. */
+const MAX_GUIDE_STRETCH_KG = 1.5;
+
 const MS_PER_DAY = 86_400_000;
 
 /** Format an epoch-ms timestamp as a UTC `YYYY-MM-DD` key. */
@@ -249,7 +257,13 @@ export const calculateWeightTrend = (
 
 export const createSparklinePoints = (
   entries: unknown,
-  { width = 100, height = 32, padding = 4, limit = 8 }: SparklineOptions = {}
+  {
+    width = 100,
+    height = 32,
+    padding = 4,
+    limit = 8,
+    guide,
+  }: WeightSparklineOptions = {}
 ) => {
   const sorted = sortWeightEntries(entries);
   const recent = sorted.slice(-limit);
@@ -261,12 +275,21 @@ export const createSparklinePoints = (
       max: null,
       range: 0,
       values: [],
+      guidePoints: [],
     };
   }
 
   const weights = recent.map((entry) => entry.weight);
-  const min = Math.min(...weights);
-  const max = Math.max(...weights);
+  const guideWeights = recent.map(({ date }) => guide?.(date) ?? null);
+  const guided = guideWeights.filter((weight) => weight !== null);
+  const min = Math.max(
+    Math.min(...weights, ...guided),
+    Math.min(...weights) - MAX_GUIDE_STRETCH_KG
+  );
+  const max = Math.min(
+    Math.max(...weights, ...guided),
+    Math.max(...weights) + MAX_GUIDE_STRETCH_KG
+  );
   let range = max - min;
 
   // For stable weight (small or zero range), create a visible range
@@ -289,12 +312,14 @@ export const createSparklinePoints = (
   // Calculate baseline Y position (bottom of the chart)
   const baselineY = height - padding;
 
-  const coordinates = recent.map((entry, index) => {
-    const x = padding + step * index;
-    const normalized = (entry.weight - effectiveMin) / range;
-    const y = padding + (1 - normalized) * usableHeight;
-    return { x, y, weight: entry.weight };
+  const place = (weight: number, index: number) => ({
+    x: padding + step * index,
+    y: padding + (1 - (weight - effectiveMin) / range) * usableHeight,
   });
+  const coordinates = weights.map((weight, index) => ({
+    ...place(weight, index),
+    weight,
+  }));
 
   // Build smooth bezier paths for the sparkline
   const { pathData, areaData } = buildBezierPaths(coordinates, {
@@ -312,6 +337,9 @@ export const createSparklinePoints = (
     effectiveMax,
     coordinates,
     values: recent,
+    guidePoints: guideWeights.flatMap((weight, index) =>
+      weight === null ? [] : [place(weight, index)]
+    ),
   };
 };
 

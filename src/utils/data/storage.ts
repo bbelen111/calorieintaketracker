@@ -40,6 +40,10 @@ import {
   DEFAULT_ON_TARGET_TOLERANCE_KCAL,
   normalizeOnTargetTolerance,
 } from '../../constants/goals/onTarget.ts';
+import {
+  DEFAULT_BODY_TREND_DAYS,
+  normalizeBodyTrendDays,
+} from '../../constants/goals/bodyTrend.ts';
 import { isGoalKey } from '../../constants/goals/goalDefinitions.ts';
 import {
   DEFAULT_UNIT_PREFERENCES,
@@ -1564,6 +1568,8 @@ export const getDefaultEnergyMapData = (): UserData => ({
   fontScale: DEFAULT_FONT_SCALE_KEY, // 'small' | 'default' | 'large' | 'xlarge' (text only)
   uiDensity: DEFAULT_UI_DENSITY_KEY, // 'compact' | 'default' | 'comfortable' (spacing/size unit)
   onTargetToleranceKcal: DEFAULT_ON_TARGET_TOLERANCE_KCAL, // 50 | 100 | 150 | 250: Daily Ledger "on target" band
+  bodyTrendDays: DEFAULT_BODY_TREND_DAYS, // 7 | 14: period of the Body & Composition trends
+  phaseCompareOffFor: null, // Id of the phase whose plan is not compared with; a new phase starts compared
   unitPreferences: { ...DEFAULT_UNIT_PREFERENCES }, // Display / input units only; data stays metric
   motionPreference: DEFAULT_MOTION_PREFERENCE_KEY, // 'system' | 'full' | 'reduced' | 'off' (animations)
   heroActionMetric: DEFAULT_HERO_ACTION_METRIC, // Home hero pill readout (a HERO_ACTION_METRICS key)
@@ -1929,6 +1935,11 @@ function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
     onTargetToleranceKcal: normalizeOnTargetTolerance(
       normalizedInput.onTargetToleranceKcal
     ),
+    bodyTrendDays: normalizeBodyTrendDays(normalizedInput.bodyTrendDays),
+    phaseCompareOffFor:
+      typeof normalizedInput.phaseCompareOffFor === 'string'
+        ? normalizedInput.phaseCompareOffFor
+        : null,
     motionPreference: normalizeMotionPreferenceKey(
       normalizedInput.motionPreference
     ),

@@ -42,7 +42,7 @@ export interface PhaseReview {
 const DAYS_NEAR = 14;
 
 /** Body fat near the start and near the end; `null` unless both were taken. */
-const readBodyFat = (
+export const readPhaseBodyFat = (
   entries: readonly BodyFatEntry[],
   start: DateKey,
   lastDay: DateKey
@@ -109,7 +109,7 @@ export const buildPhaseReview = (
       buildPhaseDays(phase, data, start, lastDay, today),
       data.dailySnapshots
     ),
-    bodyFat: readBodyFat(data.bodyFatEntries, start, lastDay),
+    bodyFat: readPhaseBodyFat(data.bodyFatEntries, start, lastDay),
   };
 };
 

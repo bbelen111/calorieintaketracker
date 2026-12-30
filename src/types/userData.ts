@@ -1,3 +1,4 @@
+import type { BodyTrendDays } from '../constants/goals/bodyTrend.ts';
 import type { createDefaultNotificationSettings } from '../constants/notifications/notificationConfig.ts';
 import type {
   FoodFavourite,
@@ -101,6 +102,10 @@ export interface UserData extends HistoryData {
   motionPreference: string;
   unitPreferences: UnitPreferences;
   onTargetToleranceKcal: number;
+  /** Period of the Body & Composition trends. */
+  bodyTrendDays: BodyTrendDays;
+  /** The phase the user stopped comparing weight with; `null` for none. */
+  phaseCompareOffFor: string | null;
   heroActionMetric: string;
   heroTileLeftMetric: string;
   heroTileRightMetric: string;

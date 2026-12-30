@@ -21,24 +21,36 @@ import type { UnitFormatter } from '../units/unitFormatter.ts';
 export type PhaseTone = 'good' | 'warn' | 'info' | 'neutral';
 
 export const PHASE_TONE_CLASSES: Readonly<
-  Record<PhaseTone, { text: string; pill: string }>
+  Record<PhaseTone, { text: string; pill: string; badge: string }>
 > = {
   good: {
     text: 'text-accent-green',
     pill: 'text-accent-green bg-accent-green/15 border-accent-green/40',
+    badge: 'bg-accent-green/15 text-accent-green',
   },
   warn: {
     text: 'text-accent-yellow',
     pill: 'text-accent-yellow bg-accent-yellow/15 border-accent-yellow/40',
+    badge: 'bg-accent-yellow/15 text-accent-yellow',
   },
   info: {
     text: 'text-accent-blue',
     pill: 'text-accent-blue bg-accent-blue/15 border-accent-blue/40',
+    badge: 'bg-accent-blue/15 text-accent-blue',
   },
   neutral: {
     text: 'text-muted',
     pill: 'text-muted bg-surface-highlight border-border',
+    badge: 'bg-surface-highlight text-muted',
   },
+};
+
+/** `PHASE_LINE_CLASSES` for charts that take a colour value. */
+export const PHASE_LINE_COLORS: Readonly<Record<PhaseTone, string>> = {
+  good: 'rgb(var(--accent-green))',
+  warn: 'rgb(var(--accent-yellow))',
+  info: 'rgb(var(--accent-blue))',
+  neutral: 'rgb(var(--accent-blue))',
 };
 
 /** The measured line takes the verdict's colour; the plan stays grey. */
@@ -117,11 +129,25 @@ export const formatPace = (
 export const formatPhaseLength = (days: number): string =>
   days < 14 ? countOf(days, 'day') : countOf(Math.round(days / 7), 'week');
 
+/** The pace a plan asks for: `-0.62 kg/wk`, or `hold weight`. */
+export const describePlannedPace = (
+  kgPerWeek: number,
+  { bodyWeight }: UnitFormatter
+): string =>
+  kgPerWeek === 0 ? 'hold weight' : bodyWeight.formatRate(kgPerWeek);
+
 /** The bare number of a pace, beside one that already names the unit. */
 export const formatPaceNumber = (
   kgPerWeek: number,
   { bodyWeight }: UnitFormatter
 ): string => Math.abs(bodyWeight.toNumber(kgPerWeek) ?? 0).toFixed(2);
+
+/** `-0.62`: a signed pace beside one that already names the unit. */
+export const formatSignedPaceNumber = (
+  kgPerWeek: number,
+  units: UnitFormatter
+): string =>
+  `${kgPerWeek > 0 ? '+' : kgPerWeek < 0 ? '-' : ''}${formatPaceNumber(kgPerWeek, units)}`;
 
 /** Where the phase is in its days: `Day 35 of 70`. */
 export const describePhaseDay = (progress: PhaseProgress): string => {

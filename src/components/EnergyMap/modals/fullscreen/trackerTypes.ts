@@ -3,6 +3,12 @@ import type { DateKey } from '../../../../types/primitives.ts';
 /** Range tabs shared by the weight, body-fat and step trackers. */
 export type TrackerViewMode = '7d' | '30d' | '12m';
 
+/** Where the weight tracker opens; the phase it shows defaults to the running one. */
+export interface WeightTrackerRequest {
+  view: TrackerViewMode | 'phase';
+  phaseId?: string;
+}
+
 export type TimeoutHandle = ReturnType<typeof setTimeout>;
 
 /** One day on a tracker timeline; padding days sit before the first entry. */
