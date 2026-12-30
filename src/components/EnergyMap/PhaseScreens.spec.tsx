@@ -370,7 +370,7 @@ describe('planning a phase', () => {
     expect(get().phasePlans[1].revisions[0].weight).toBe(76);
   });
 
-  it('renames a phase without touching its plan, and deletes it', async () => {
+  it('renames a phase without touching its plan', async () => {
     const phase = makePhase();
     seed([phase]);
     render(<Harness />);
@@ -387,15 +387,42 @@ describe('planning a phase', () => {
     expect(get().phasePlans[0].revisions).toEqual(phase.revisions);
     await waitForClose('Edit plan');
 
+    // A running phase is ended, not deleted.
     click('Edit plan');
     const again = await findDialog('Edit plan');
-    fireEvent.click(
-      within(again).getByRole('button', { name: 'Delete phase' })
-    );
+    expect(
+      within(again).queryByRole('button', { name: 'Delete phase' })
+    ).toBeNull();
+  });
+
+  it.each([
+    ['a past phase, from its edit sheet', 'past'],
+    ['a phase to come, from its screen', 'queued'],
+  ])('deletes %s, after asking', async (_, kind) => {
+    const phase =
+      kind === 'past'
+        ? makePhase({
+            closing: {
+              lastDay: addDays(TODAY, -3),
+              reason: 'endedEarly',
+              nextGoal: 'maintenance',
+            },
+          })
+        : makePhase({ startDate: null });
+    seed([phase]);
+    render(<Harness />);
+    click(/Cut · Nov 2026/);
+    if (kind === 'past') {
+      click('Edit phase');
+      await findDialog('Edit phase');
+    }
+    click('Delete phase');
     const confirm = await findDialog('Delete phase');
+    expect(get().phasePlans).toHaveLength(1);
     fireEvent.click(within(confirm).getByRole('button', { name: 'Delete' }));
     expect(get().phasePlans).toEqual([]);
     expect(screen.getByText('No phases yet')).toBeInTheDocument();
+    await waitForClose('Delete phase');
   });
 });
 
@@ -517,6 +544,9 @@ describe('ending a phase', () => {
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'Discard phase' })
     );
+    expect(get().phasePlans).toHaveLength(1);
+    const confirm = await findDialog('Discard phase');
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Discard' }));
     expect(get().phasePlans).toEqual([]);
     expect(get().isGoalSetByPhase).toBe(false);
   });

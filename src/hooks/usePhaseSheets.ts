@@ -10,7 +10,8 @@ export type PhaseSheetName =
   | 'review'
   | 'weeks'
   | 'goal'
-  | 'info';
+  | 'info'
+  | 'delete';
 
 export interface PhaseSheets {
   modals: Record<PhaseSheetName, AnimatedModal>;
@@ -29,11 +30,22 @@ export const usePhaseSheets = (): PhaseSheets => {
   const weeks = useAnimatedModal();
   const goal = useAnimatedModal();
   const info = useAnimatedModal();
+  const removal = useAnimatedModal();
   const [phaseId, setPhaseId] = useState<string | null>(null);
 
   const modals = useMemo(
-    () => ({ create, edit, break: pause, checkIn, review, weeks, goal, info }),
-    [create, edit, pause, checkIn, review, weeks, goal, info]
+    () => ({
+      create,
+      edit,
+      break: pause,
+      checkIn,
+      review,
+      weeks,
+      goal,
+      info,
+      delete: removal,
+    }),
+    [create, edit, pause, checkIn, review, weeks, goal, info, removal]
   );
   const openers = useMemo(
     () => ({
@@ -45,6 +57,7 @@ export const usePhaseSheets = (): PhaseSheets => {
       weeks: weeks.open,
       goal: goal.open,
       info: info.open,
+      delete: removal.open,
     }),
     [
       create.open,
@@ -55,6 +68,7 @@ export const usePhaseSheets = (): PhaseSheets => {
       weeks.open,
       goal.open,
       info.open,
+      removal.open,
     ]
   );
   const open = useCallback(

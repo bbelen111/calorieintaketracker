@@ -25,7 +25,7 @@ import {
   formatPhaseLength,
 } from '../../../../utils/phases/phasePresentation.ts';
 import { trendWeightOn } from '../../../../utils/phases/phaseTrend.ts';
-import { ConfirmActionModal } from '../common/ConfirmActionModal.tsx';
+import { PhaseRemovalConfirm } from './PhaseRemovalConfirm.tsx';
 import {
   DateRow,
   FieldGroup,
@@ -258,19 +258,20 @@ export const PhaseEditModal = ({
       )}
 
       <SheetActions
-        remove={{ label: 'Delete phase', onClick: confirmDelete.open }}
+        // A running phase is ended, one to come is deleted from its screen.
+        remove={
+          isClosed
+            ? { label: 'Delete phase', onClick: confirmDelete.open }
+            : undefined
+        }
         secondary={{ label: 'Cancel', onClick: onClose }}
         primary={{ label: 'Save changes', onClick: save, disabled: !canSave }}
       />
-      <ConfirmActionModal
-        isOpen={confirmDelete.isOpen}
-        isClosing={confirmDelete.isClosing}
-        title="Delete phase"
-        description={`"${phase.name}" and its check-ins will be removed. Your food, weight and daily records stay.`}
-        confirmLabel="Delete"
-        onCancel={confirmDelete.requestClose}
+      <PhaseRemovalConfirm
+        modal={confirmDelete}
+        phaseName={phase.name}
+        action="Delete"
         onConfirm={() => {
-          confirmDelete.requestClose();
           onClose();
           onDeleted();
           removePhase(phase.id);

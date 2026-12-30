@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
-import { ChevronRight, Info, Pencil } from 'lucide-react';
+import { ChevronRight, Info, Pencil, Trash2 } from 'lucide-react';
 import { useReducedMotionPreference } from '../../../hooks/useMotionMode.ts';
 import { usePhaseData } from '../../../hooks/usePhaseData.ts';
 import { useUnits } from '../../../hooks/useUnits.ts';
@@ -416,14 +416,24 @@ export const PhaseDetailScreen = ({
       )}
 
       {isWaiting && (
-        <button
-          type="button"
-          onClick={startNow}
-          disabled={hasOtherRunning}
-          className={`${PRIMARY_BUTTON} disabled:cursor-not-allowed disabled:bg-surface-highlight disabled:text-muted`}
-        >
-          {hasOtherRunning ? 'Starts after the current phase' : 'Start now'}
-        </button>
+        <div className="flex gap-3">
+          <button
+            type="button"
+            onClick={open('delete')}
+            aria-label="Delete phase"
+            className="inline-flex shrink-0 items-center justify-center rounded-xl border border-accent-red/60 bg-accent-red/15 px-4 text-accent-red press-feedback focus-ring md:hover:bg-accent-red/20"
+          >
+            <Trash2 size={18} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={startNow}
+            disabled={hasOtherRunning}
+            className={`${PRIMARY_BUTTON} disabled:cursor-not-allowed disabled:bg-surface-highlight disabled:text-muted`}
+          >
+            {hasOtherRunning ? 'Starts after the current phase' : 'Start now'}
+          </button>
+        </div>
       )}
       {(stage === 'active' || stage === 'break') && (
         <LateBlock as="div" isLate={hasChanged} className="flex gap-3">

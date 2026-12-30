@@ -1,6 +1,7 @@
-import { Suspense } from 'react';
+import { Suspense, useState } from 'react';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 import { lazyModal } from '../../../../utils/lazyModal.ts';
+import { PhaseRemovalConfirm } from '../phases/PhaseRemovalConfirm.tsx';
 import type {
   PhaseSheetName,
   PhaseSheets,
@@ -58,9 +59,15 @@ export const PhaseModalsLayer = ({
   onDeleted,
   onOpenDay,
 }: PhaseModalsLayerProps) => {
-  const phase = useEnergyMapStore(
+  const storedPhase = useEnergyMapStore(
     (state) => state.phasePlans.find(({ id }) => id === sheets.phaseId) ?? null
   );
+  const removePhase = useEnergyMapStore((state) => state.removePhase);
+  // A sheet that removes its phase still has to close with it on show.
+  const [phase, setPhase] = useState(storedPhase);
+  if (storedPhase && storedPhase !== phase) {
+    setPhase(storedPhase);
+  }
   const { modals, open } = sheets;
   const isShown = (name: PhaseSheetName) =>
     modals[name].isOpen || modals[name].isClosing;
@@ -121,6 +128,17 @@ export const PhaseModalsLayer = ({
               phase={phase}
               onPlanNext={() => open('create')}
               onDeleted={onDeleted}
+            />
+          )}
+          {isShown('delete') && (
+            <PhaseRemovalConfirm
+              modal={modals.delete}
+              phaseName={phase.name}
+              action="Delete"
+              onConfirm={() => {
+                onDeleted();
+                removePhase(phase.id);
+              }}
             />
           )}
         </>

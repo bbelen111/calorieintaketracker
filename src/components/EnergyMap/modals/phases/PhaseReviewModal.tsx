@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { getGoalMeta, goals } from '../../../../constants/goals/goals.ts';
+import { useAnimatedModal } from '../../../../hooks/useAnimatedModal.ts';
 import { usePhaseData } from '../../../../hooks/usePhaseData.ts';
 import { useUnits } from '../../../../hooks/useUnits.ts';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
@@ -29,6 +30,7 @@ import {
   PhaseSheet,
   SheetActions,
 } from './PhaseSheet.tsx';
+import { PhaseRemovalConfirm } from './PhaseRemovalConfirm.tsx';
 import type { PhaseSheetState } from './PhaseSheet.tsx';
 import type { PhasePlan } from '../../../../types/phasePlan.ts';
 import type { GoalKey } from '../../../../types/phases.ts';
@@ -79,6 +81,7 @@ export const PhaseReviewModal = ({
         ? 'maintain'
         : 'none'
   );
+  const confirmDiscard = useAnimatedModal();
   const [goal, setGoal] = useState<GoalKey>('maintenance');
   if (!review) {
     return null;
@@ -253,12 +256,7 @@ export const PhaseReviewModal = ({
             ? { label: 'Continue', onClick: finish }
             : {
                 label: mustDiscard ? 'Discard phase' : 'End phase',
-                onClick: mustDiscard
-                  ? () => {
-                      finish();
-                      discard();
-                    }
-                  : finish,
+                onClick: mustDiscard ? confirmDiscard.open : finish,
                 tone: 'danger',
               }
         }
@@ -266,7 +264,7 @@ export const PhaseReviewModal = ({
       {offersDiscard && !mustDiscard && (
         <button
           type="button"
-          onClick={discard}
+          onClick={confirmDiscard.open}
           className={`w-full px-3 py-3 font-medium ${DANGER_OUTLINE}`}
         >
           Discard instead of keeping it
@@ -279,6 +277,18 @@ export const PhaseReviewModal = ({
           maintenance.
         </p>
       )}
+      <PhaseRemovalConfirm
+        modal={confirmDiscard}
+        phaseName={phase.name}
+        action="Discard"
+        onConfirm={() => {
+          // Without an "ended early" to keep, what comes next still applies.
+          if (mustDiscard) {
+            finish();
+          }
+          discard();
+        }}
+      />
     </PhaseSheet>
   );
 };

@@ -56,7 +56,8 @@ A **goal** is open-ended: a direction with a fixed calorie change, and nothing t
 ## UI
 
 - **Logbook** lists phases as cards (`common/PhaseCards.tsx`); tapping one opens `PhaseDetailScreen` through the existing Logbook drill-down (`TabDrillContainer`).
-- **Sheets** (`modals/phases/`) share `PhaseSheet.tsx` and are opened by name through `usePhaseSheets().open(sheet, phaseId)`; `PhaseModalsLayer` mounts them lazily, each fresh on open. Sheets: create (3 steps), edit, break, check-in, review, all weeks, goal, info.
+- **Sheets** (`modals/phases/`) share `PhaseSheet.tsx` and are opened by name through `usePhaseSheets().open(sheet, phaseId)`; `PhaseModalsLayer` mounts them lazily, each fresh on open. Sheets: create (3 steps), edit, break, check-in, review, all weeks, goal, info, delete.
+- **Removing a phase** always asks first (`PhaseRemovalConfirm`). A running phase is ended, and under a week it can be discarded from the end sheet; its `Edit plan` sheet has no delete, by the user's choice. A phase to come is deleted from its screen, a past one from its edit sheet.
 - **`PhaseInfoModal`** (`modals/info/`) explains the system from the `(i)` in the create sheet (`PhaseSheet`'s `onOpenInfo`) and on the phase screen (the `info` sheet). Its numbers come from `phasePaces.ts`; its sentences must be changed with the behaviour they describe.
 - **A phase day opens the Daily Balance day sheet** (`DayLedgerModal`). There is no separate phase day modal.
 - **Home** shows the running phase in the goal card; the only addition is the small `Check-in` / `Break` pill left of the chevron. Without a phase the goal card is untouched.
