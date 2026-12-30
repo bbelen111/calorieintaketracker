@@ -25,6 +25,10 @@ import {
   useEnergyMapStore,
 } from '../../store/useEnergyMapStore.ts';
 import { useSwipeableScreens } from '../../hooks/useSwipeableScreens.ts';
+import {
+  ScrollJumpContext,
+  useScrollJumpCover,
+} from '../../hooks/useScrollJumpCover.ts';
 import { useAnimatedModal } from '../../hooks/useAnimatedModal.ts';
 import { useHardwareBackButton } from '../../hooks/useHardwareBackButton.ts';
 import { useHealthConnect } from '../../hooks/useHealthConnect.ts';
@@ -504,11 +508,13 @@ export const EnergyMapCalculator = () => {
   }, [hasSeenSwipeHint, markSwipeHintSeen]);
 
   const viewportRef = useRef<HTMLDivElement>(null);
+  const { headerRef, veilRef, coverScrollJump } = useScrollJumpCover();
   const { currentScreen, visibleScreen, getSlideProps, handlers, goToScreen } =
     useSwipeableScreens(screenTabs.length, viewportRef, homeIndex, {
       loop: loopScreens,
       screenKeys: screenOrder,
       onSwipeStart: handleSwipeStart,
+      scrollPageTo: coverScrollJump,
     });
 
   const handleTabSelect = useCallback(
@@ -2806,6 +2812,16 @@ export const EnergyMapCalculator = () => {
         paddingRight: 'calc(var(--spacing) * 4 + var(--sar))',
       }}
     >
+      {/* The backdrop as it was before the page jumped to another scroll
+          position; useScrollJumpCover shows it for the crossfade. */}
+      <div
+        ref={veilRef}
+        aria-hidden="true"
+        className="invisible absolute inset-x-0 top-0 -z-1 h-lvh max-h-full overflow-hidden pointer-events-none"
+      >
+        <div className="app-backdrop" />
+      </div>
+
       {/* Status bar vignette overlay */}
       <div
         className="status-bar-vignette"
@@ -2859,53 +2875,59 @@ export const EnergyMapCalculator = () => {
 
       <div className="max-w-6xl mx-auto space-y-6">
         {/* Top header zone: eyebrow + fused actions + tappable companion pill */}
-        <AppHeader
-          activeScreen={visibleScreen}
-          activeScreenKey={screenOrder[visibleScreen]}
-          screenCount={screenTabs.length}
-          loopScreens={loopScreens}
-          nutritionData={nutritionData}
-          trackerSelectedDate={trackerSelectedDate}
-          calorieTargetCalories={trackerDayCalorieTarget}
-          todayCalorieTargetCalories={selectedCalorieTargetData?.targetCalories}
-          onTargetToleranceKcal={userData.onTargetToleranceKcal}
-          weightEntries={weightEntries}
-          todaySnapshot={todaySnapshot}
-          dailySnapshots={userData.dailySnapshots}
-          selectedGoal={selectedGoal}
-          goalChangedAt={userData.goalChangedAt}
-          adaptiveThermogenesisEnabled={userData.adaptiveThermogenesisEnabled}
-          adaptiveThermogenesisSmartMode={
-            userData.adaptiveThermogenesisSmartMode
-          }
-          adaptiveThermogenesisSmoothingEnabled={
-            userData.adaptiveThermogenesisSmoothingEnabled
-          }
-          adaptiveThermogenesisSmoothingMethod={
-            userData.adaptiveThermogenesisSmoothingMethod
-          }
-          adaptiveThermogenesisSmoothingWindowDays={
-            userData.adaptiveThermogenesisSmoothingWindowDays
-          }
-          showSwipeHint={!hasSeenSwipeHint && !isAnyModalOpen}
-          onDismissSwipeHint={markSwipeHintSeen}
-          onOpenNotifications={openNotificationsModal}
-          onOpenSettings={openSettingsModal}
-          onOpenLiveHeartRate={openLiveHeartRate}
-          onJumpTrackerToToday={handleJumpTrackerToToday}
-          onOpenYesterdayLedger={handleOpenDayLedgerDetail}
-          onOpenDayLedgerCalendar={openDayLedgerCalendar}
-          onOpenTodayBreakdown={openTodayCalorieBreakdown}
-          onOpenCalorieMap={showCalorieMapModal}
-          onOpenRollingEnergyBalance={showRollingEnergyBalanceModal}
-        />
+        <div ref={headerRef}>
+          <AppHeader
+            activeScreen={visibleScreen}
+            activeScreenKey={screenOrder[visibleScreen]}
+            screenCount={screenTabs.length}
+            loopScreens={loopScreens}
+            nutritionData={nutritionData}
+            trackerSelectedDate={trackerSelectedDate}
+            calorieTargetCalories={trackerDayCalorieTarget}
+            todayCalorieTargetCalories={
+              selectedCalorieTargetData?.targetCalories
+            }
+            onTargetToleranceKcal={userData.onTargetToleranceKcal}
+            weightEntries={weightEntries}
+            todaySnapshot={todaySnapshot}
+            dailySnapshots={userData.dailySnapshots}
+            selectedGoal={selectedGoal}
+            goalChangedAt={userData.goalChangedAt}
+            adaptiveThermogenesisEnabled={userData.adaptiveThermogenesisEnabled}
+            adaptiveThermogenesisSmartMode={
+              userData.adaptiveThermogenesisSmartMode
+            }
+            adaptiveThermogenesisSmoothingEnabled={
+              userData.adaptiveThermogenesisSmoothingEnabled
+            }
+            adaptiveThermogenesisSmoothingMethod={
+              userData.adaptiveThermogenesisSmoothingMethod
+            }
+            adaptiveThermogenesisSmoothingWindowDays={
+              userData.adaptiveThermogenesisSmoothingWindowDays
+            }
+            showSwipeHint={!hasSeenSwipeHint && !isAnyModalOpen}
+            onDismissSwipeHint={markSwipeHintSeen}
+            onOpenNotifications={openNotificationsModal}
+            onOpenSettings={openSettingsModal}
+            onOpenLiveHeartRate={openLiveHeartRate}
+            onJumpTrackerToToday={handleJumpTrackerToToday}
+            onOpenYesterdayLedger={handleOpenDayLedgerDetail}
+            onOpenDayLedgerCalendar={openDayLedgerCalendar}
+            onOpenTodayBreakdown={openTodayCalorieBreakdown}
+            onOpenCalorieMap={showCalorieMapModal}
+            onOpenRollingEnergyBalance={showRollingEnergyBalanceModal}
+          />
+        </div>
 
         <div className="relative">
           <div
             ref={viewportRef}
-            className="relative -mx-4 md:-mx-6 overflow-hidden touch-pan-y cursor-grab active:cursor-grabbing"
+            className="relative -mx-4 md:-mx-6 overflow-x-clip touch-pan-y cursor-grab active:cursor-grabbing"
             {...handlers}
           >
+            {/* Clipped sideways only: a slide leaving a scrolled page reaches up
+                over the header's space while it slides out. */}
             {/* Edge tap guards (invisible): the peek slivers belong to the
                 swipe gesture, not to taps on the hidden neighbour screens.
                 They are children of the viewport, so drags still bubble up to
@@ -2924,17 +2946,19 @@ export const EnergyMapCalculator = () => {
                 screen while the carousel loops in both directions. `items-start`
                 keeps each slide at its own height instead of stretching sibling
                 slides (and their peek masks) whenever the active screen grows. */}
-            <div className="flex items-start w-full">
-              {screenOrder.map((screenKey, index) => (
-                <div
-                  key={screenKey}
-                  {...getSlideProps(index)}
-                  className="carousel-slide shrink-0 px-2 sm:px-4 md:px-6"
-                >
-                  {screenContent[screenKey]}
-                </div>
-              ))}
-            </div>
+            <ScrollJumpContext.Provider value={coverScrollJump}>
+              <div className="flex items-start w-full">
+                {screenOrder.map((screenKey, index) => (
+                  <div
+                    key={screenKey}
+                    {...getSlideProps(index)}
+                    className="carousel-slide shrink-0 px-2 sm:px-4 md:px-6"
+                  >
+                    {screenContent[screenKey]}
+                  </div>
+                ))}
+              </div>
+            </ScrollJumpContext.Provider>
           </div>
         </div>
       </div>

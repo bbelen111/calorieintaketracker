@@ -973,11 +973,11 @@
   }
 
   .tab-drill-exit-forward {
-    animation: tabDrillExitForward 120ms ease-out forwards;
+    animation: tabDrillExitForward 180ms ease-out forwards;
   }
 
   .tab-drill-exit-back {
-    animation: tabDrillExitBack 120ms ease-out forwards;
+    animation: tabDrillExitBack 180ms ease-out forwards;
   }
 
   /* Tab header title (common/DrillHeaderTitle.tsx). Transitions, not

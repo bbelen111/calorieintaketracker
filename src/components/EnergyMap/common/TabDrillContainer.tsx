@@ -1,5 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { MOTION_MODES } from '../../../constants/appearance/motion.ts';
+import { ScrollJumpContext } from '../../../hooks/useScrollJumpCover.ts';
 import { getMotionMode } from '../../../utils/visuals/motionPreference.ts';
 import type { ReactNode } from 'react';
 
@@ -56,7 +63,9 @@ const joinClasses = (...classes: string[]) => classes.filter(Boolean).join(' ');
  * Do not slice step 2 (`useDeferredValue`, transitions): it landed ~200ms later
  * on a slow CPU, which left a blank gap.
  *
- * The page opens a detail from the top and returns to where the list was.
+ * The page opens a detail from the top and returns to where the list was. It
+ * jumps there; `ScrollJumpContext` keeps the header and the tab's bar (the
+ * element before this one) from popping in or out with it.
  */
 export const TabDrillContainer = ({
   isDetail,
@@ -80,6 +89,7 @@ export const TabDrillContainer = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const exitingRef = useRef<HTMLDivElement>(null);
   const listScrollRef = useRef<number | null>(null);
+  const scrollPageTo = useContext(ScrollJumpContext);
 
   const [paintedKey, setPaintedKey] = useState(viewKey);
 
@@ -158,12 +168,12 @@ export const TabDrillContainer = ({
     }
     if (to === from) return;
 
-    window.scrollTo({ top: to, behavior: 'instant' });
+    scrollPageTo(to, container.previousElementSibling);
     // Hold the leaving view where it was on screen.
     if (exitingRef.current) {
       exitingRef.current.style.top = `${window.scrollY - from}px`;
     }
-  }, [activeId, activeDirection]);
+  }, [activeId, activeDirection, scrollPageTo]);
 
   useEffect(() => {
     if (settled) return undefined;
