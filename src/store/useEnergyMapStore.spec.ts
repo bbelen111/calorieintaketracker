@@ -334,7 +334,6 @@ describe('store - a running phase sets the goal', () => {
         span: 69,
       },
     ],
-    proteinTarget: 160,
   });
 
   const maintainDraft = (startDate = TODAY, days = 28): PhaseDraft => ({
@@ -351,10 +350,9 @@ describe('store - a running phase sets the goal', () => {
         span: days - 1,
       },
     ],
-    proteinTarget: null,
   });
 
-  it('applies its calories, goal and protein at once', () => {
+  it('applies its calories and goal at once', () => {
     get().setSelectedGoal('maintenance', 1_700_000_000_000);
 
     const id = get().startPhase(cutDraft());
@@ -364,7 +362,6 @@ describe('store - a running phase sets the goal', () => {
     expect(userData.phaseGoalCalorieDelta).toBe(-680);
     expect(userData.selectedGoal).toBe('aggressive_cut');
     expect(userData.goalChangedAt).not.toBe(1_700_000_000_000);
-    expect(userData.macroLocks.protein).toBe(160);
     expect(goalDailyBalanceTarget).toBe(680);
     expect(isGoalSetByPhase).toBe(true);
     expect(userData.dailySnapshots[TODAY]).toMatchObject({
@@ -437,8 +434,21 @@ describe('store - a running phase sets the goal', () => {
     expect(get().goalDailyBalanceTarget).toBe(680);
   });
 
-  it('ending it gives the goal and the macro settings back', () => {
-    const locksBefore = get().userData.macroLocks;
+  it('leaves the macro split and its pins to the user', () => {
+    const before = { protein: null, carbs: 200, fats: 60 };
+    get().handleUserDataChange('macroLocks', before);
+    const id = get().startPhase(cutDraft(day(-20)));
+    expect(get().userData.macroLocks).toEqual(before);
+
+    const during = { protein: 150, carbs: null, fats: null };
+    get().handleUserDataChange('macroLocks', during);
+    expect(get().userData.macroLocks).toEqual(during);
+
+    get().endPhase(id);
+    expect(get().userData.macroLocks).toEqual(during);
+  });
+
+  it('ending it goes on with the chosen goal', () => {
     const id = get().startPhase(cutDraft(day(-20)));
 
     get().endPhase(id, { nextGoal: 'bulking' });
@@ -450,7 +460,6 @@ describe('store - a running phase sets the goal', () => {
       nextGoal: 'bulking',
     });
     expect(userData.selectedGoal).toBe('bulking');
-    expect(userData.macroLocks).toEqual(locksBefore);
     expect(userData.phaseGoalCalorieDelta).toBeNull();
     expect(get().isGoalSetByPhase).toBe(false);
   });

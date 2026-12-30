@@ -73,7 +73,7 @@ const HISTORY_FIELDS: (keyof HistoryData)[] = [
 const PHASE_OWNED_FIELDS: (keyof UserData)[] = [
   'phaseGoalCalorieDelta',
   'phaseGoalCalorieDeltaSourcePhaseId',
-  'settingsBeforePhase',
+  'goalBeforePhase',
 ];
 
 const getStore = () => useEnergyMapStore.getState();

@@ -36,7 +36,6 @@ export const makePhase = (
       ...plan,
     }).revision,
   ],
-  proteinTarget: 160,
   breaks: [],
   checkIns: [],
   closing: null,

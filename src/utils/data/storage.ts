@@ -1588,7 +1588,7 @@ export const getDefaultEnergyMapData = (): UserData => ({
   calendarViewTab: DEFAULT_CALENDAR_VIEW_TAB,
   phaseGoalCalorieDelta: null,
   phaseGoalCalorieDeltaSourcePhaseId: null,
-  settingsBeforePhase: null,
+  goalBeforePhase: null,
   smartTefEnabled: false,
   smartTefFoodTefBurnEnabled: true,
   smartTefQuickEstimatesTargetMode: true,
@@ -1987,16 +1987,8 @@ function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
       const normalized = String(rawValue).trim();
       return normalized.length > 0 ? normalized : null;
     })(),
-    settingsBeforePhase: normalizedInput.settingsBeforePhase
-      ? {
-          goal: normalizeSelectedGoal(
-            normalizedInput.settingsBeforePhase.goal,
-            'maintenance'
-          ),
-          macroLocks: normalizeMacroLocks(
-            normalizedInput.settingsBeforePhase.macroLocks
-          ),
-        }
+    goalBeforePhase: normalizedInput.goalBeforePhase
+      ? normalizeSelectedGoal(normalizedInput.goalBeforePhase, 'maintenance')
       : null,
     nutritionData: normalizeNutritionData(
       normalizedInput.nutritionData ?? defaults.nutritionData

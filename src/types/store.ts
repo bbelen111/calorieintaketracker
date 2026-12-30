@@ -58,12 +58,7 @@ export type BreakdownOverrides = Pick<
 /** A new phase, as the creation steps hand it over. */
 export type PhaseDraft = Pick<
   PhasePlan,
-  | 'name'
-  | 'direction'
-  | 'finishBy'
-  | 'startDate'
-  | 'revisions'
-  | 'proteinTarget'
+  'name' | 'direction' | 'finishBy' | 'startDate' | 'revisions'
 >;
 
 /** Everything the store can do. Each write replaces `userData` immutably. */

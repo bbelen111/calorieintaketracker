@@ -1,4 +1,3 @@
-import type { MacroLocks } from './food.ts';
 import type { GoalKey } from './phases.ts';
 import type { DateKey, SurplusKcal } from './primitives.ts';
 
@@ -64,17 +63,9 @@ export interface PhasePlan {
   startDate: DateKey | null;
   /** Oldest first, never empty; the last one is the plan in force. */
   revisions: PhaseRevision[];
-  /** g/day; `null` leaves the macro settings alone. */
-  proteinTarget: number | null;
   breaks: PhaseBreak[];
   checkIns: PhaseCheckInRecord[];
   closing: PhaseClosing | null;
   createdAt: number;
   updatedAt: number;
-}
-
-/** The user's own settings, put back when no phase sets them any more. */
-export interface SettingsBeforePhase {
-  goal: GoalKey;
-  macroLocks: MacroLocks;
 }

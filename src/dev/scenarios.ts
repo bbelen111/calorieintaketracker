@@ -129,7 +129,6 @@ export const DEV_SCENARIOS: DevScenario[] = [
             span: 55,
           },
         ],
-        proteinTarget: null,
       };
     },
   },

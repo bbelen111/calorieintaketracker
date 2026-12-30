@@ -68,7 +68,6 @@ test('bulk phase scenario carries a phase plan relative to endDateKey', () => {
     direction: 'bulk',
     finishBy: 'date',
     startDate: '2026-02-17',
-    proteinTarget: null,
   });
   assert.equal(revisions.length, 1);
   assert.equal(revisions[0].dailyDelta, 300);

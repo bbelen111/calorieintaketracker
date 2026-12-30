@@ -20,9 +20,10 @@ A **goal** is open-ended: a direction with a fixed calorie change, and nothing t
 
 ## How a phase sets the calories (`phaseGoalSync.ts`)
 
-`syncPhaseGoal` runs on **every** store write, on load and on import. It writes the running phase's gap to `phaseGoalCalorieDelta`, the matching goal to `selectedGoal` (`resolvePhaseGoalKey`) and the protein target to the protein lock. When no phase runs it puts the user's own settings back from `settingsBeforePhase`. That is why a scheduled phase starts, a break ends and an ignored review lapses without a button.
+`syncPhaseGoal` runs on **every** store write, on load and on import. It writes the running phase's gap to `phaseGoalCalorieDelta` and the matching goal to `selectedGoal` (`resolvePhaseGoalKey`). When a phase is deleted it puts the user's own goal back from `goalBeforePhase`. That is why a scheduled phase starts, a break ends and an ignored review lapses without a button.
 
-- Never write `selectedGoal`, `phaseGoalCalorieDelta` or the protein lock for a phase from anywhere else.
+- Never write `selectedGoal` or `phaseGoalCalorieDelta` for a phase from anywhere else.
+- **A phase sets calories, never macros.** The user's macro split and pins divide whatever the phase sets. A phase protein target was tried and removed: it overwrote the user's pins on every write.
 - `isGoalSetByPhase` is true while a phase owns the goal. `setSelectedGoal` refuses then; the UI does not show a lock, it opens `PhaseGoalModal` (edit the plan or end the phase).
 - A phase closed today still covers today. Picking a goal on that day moves `closing.lastDay` to yesterday and takes over.
 

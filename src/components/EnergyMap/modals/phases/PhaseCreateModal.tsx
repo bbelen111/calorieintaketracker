@@ -40,7 +40,6 @@ import {
   OptionCard,
   PhaseSheet,
   PlanFigures,
-  ProteinRow,
   SheetActions,
   WeightRow,
 } from './PhaseSheet.tsx';
@@ -67,9 +66,6 @@ const FINISH_OPTIONS = [
   { id: 'date', label: 'End date' },
 ] as const;
 
-const suggestProtein = (direction: PhaseDirection, weight: number) =>
-  Math.round((weight * (direction === 'cut' ? 2 : 1.8)) / 5) * 5;
-
 export const PhaseCreateModal = ({
   isOpen,
   isClosing,
@@ -90,7 +86,6 @@ export const PhaseCreateModal = ({
   const [chosenEnd, setChosenEnd] = useState<DateKey | null>(null);
   const [lengthDays, setLengthDays] = useState<number>(28);
   const [chosenStart, setChosenStart] = useState<DateKey>(today);
-  const [chosenProtein, setChosenProtein] = useState<number | null>();
   const [name, setName] = useState('');
 
   // One phase at a time: with one open, the new one queues behind the last.
@@ -160,10 +155,6 @@ export const PhaseCreateModal = ({
   // Step 2 has no finish yet, so only its own limits count there.
   const shown = step === 2 && !isMaintain ? pacePlan : plan;
 
-  const protein =
-    chosenProtein === undefined
-      ? suggestProtein(direction, weight)
-      : chosenProtein;
   const defaultName = defaultPhaseName(direction, from);
   const { label } = PHASE_DIRECTION_META[direction];
   const planDays = daysBetween(from, plan.endDate) + 1;
@@ -182,7 +173,6 @@ export const PhaseCreateModal = ({
       finishBy: endsBy,
       startDate: from,
       revisions: [plan.revision],
-      proteinTarget: protein,
     });
     onClose();
     onCreated(id);
@@ -412,7 +402,6 @@ export const PhaseCreateModal = ({
                     onChange={setChosenStart}
                   />
                 )}
-                <ProteinRow value={protein} onChange={setChosenProtein} />
                 <NameRow
                   value={name}
                   placeholder={defaultName}

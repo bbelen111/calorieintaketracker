@@ -124,7 +124,6 @@ export const normalizePhasePlan = (raw: unknown): PhasePlan | null => {
       direction !== 'maintain' && raw.finishBy === 'weight' ? 'weight' : 'date',
     startDate,
     revisions,
-    proteinTarget: positive(raw.proteinTarget),
     breaks: mergeBreaks(readList(raw.breaks, readBreak)),
     checkIns: readList(raw.checkIns, (item) => {
       const date = normalizeDateKey(item.date);

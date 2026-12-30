@@ -256,11 +256,7 @@ export const PhaseDetailScreen = ({
                     <FactRow
                       label="Avg protein"
                       value={String(avgProtein)}
-                      detail={
-                        phase.proteinTarget === null
-                          ? 'g'
-                          : `of ${phase.proteinTarget} g`
-                      }
+                      detail="g a day"
                     />
                   )}
                   <FactRow

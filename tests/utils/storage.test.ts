@@ -329,21 +329,17 @@ test('save/loadEnergyMapData round-trips phases in their order', async () => {
       makePhase({ id: 'phase-b' }),
       makePhase({ id: 'phase-a', startDate: null }),
     ];
-    const settingsBeforePhase = {
-      goal: 'bulking' as const,
-      macroLocks: { protein: 150, carbs: null, fats: null },
-    };
 
     await saveEnergyMapData({
       ...getDefaultEnergyMapData(),
       phasePlans,
-      settingsBeforePhase,
+      goalBeforePhase: 'bulking',
     });
 
     const { available } = await loadAllHistoryDocuments();
     const loaded = await loadEnergyMapData();
     assert.deepEqual(loaded.phasePlans, available ? phasePlans : []);
-    assert.deepEqual(loaded.settingsBeforePhase, settingsBeforePhase);
+    assert.equal(loaded.goalBeforePhase, 'bulking');
   });
 });
 

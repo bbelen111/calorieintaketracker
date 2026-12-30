@@ -332,27 +332,6 @@ export const NumberRow = ({
   );
 };
 
-/** g/day, or "Not set": the phase then leaves the macro settings alone. */
-export const ProteinRow = ({
-  value,
-  onChange,
-}: {
-  value: number | null;
-  onChange: (grams: number | null) => void;
-}) => (
-  <NumberRow
-    label="Protein"
-    title="Protein target"
-    value={value ?? 0}
-    text={value === null ? 'Not set' : `${value} g/day`}
-    min={0}
-    max={350}
-    step={5}
-    formatOption={(grams) => (grams === 0 ? 'Not set' : `${grams} g`)}
-    onChange={(grams) => onChange(grams > 0 ? grams : null)}
-  />
-);
-
 export const NameRow = ({
   value,
   placeholder,

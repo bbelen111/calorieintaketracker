@@ -34,7 +34,6 @@ import {
   NumberRow,
   PhaseSheet,
   PlanFigures,
-  ProteinRow,
   SheetActions,
   WeightRow,
 } from './PhaseSheet.tsx';
@@ -74,7 +73,6 @@ export const PhaseEditModal = ({
   const [endDate, setEndDate] = useState(oldEnd);
   const [percent, setPercent] = useState(oldPercent);
   const [start, setStart] = useState(startDate);
-  const [protein, setProtein] = useState(phase.proteinTarget);
   const [name, setName] = useState(phase.name);
 
   const from = hasStarted ? today : (start ?? revision.from);
@@ -107,9 +105,7 @@ export const PhaseEditModal = ({
   const problem = planChanged ? plan.problem : null;
   const canSave =
     problem === null &&
-    (planChanged ||
-      protein !== phase.proteinTarget ||
-      (name.trim() !== '' && name.trim() !== phase.name));
+    (planChanged || (name.trim() !== '' && name.trim() !== phase.name));
 
   const save = () => {
     changePhase(phase.id, (current, now) => {
@@ -120,7 +116,6 @@ export const PhaseEditModal = ({
       return {
         ...current,
         name: name.trim() || current.name,
-        proteinTarget: protein,
         startDate: start,
         revisions: !planChanged
           ? current.revisions
@@ -193,7 +188,6 @@ export const PhaseEditModal = ({
             onChange={setStart}
           />
         )}
-        {!isClosed && <ProteinRow value={protein} onChange={setProtein} />}
         <NameRow value={name} placeholder={phase.name} onChange={setName} />
       </FieldGroup>
 

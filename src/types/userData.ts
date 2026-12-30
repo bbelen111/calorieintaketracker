@@ -13,7 +13,7 @@ import type {
   StepEntry,
   WeightEntry,
 } from './measurements.ts';
-import type { PhasePlan, SettingsBeforePhase } from './phasePlan.ts';
+import type { PhasePlan } from './phasePlan.ts';
 import type { GoalKey } from './phases.ts';
 import type {
   DateKey,
@@ -128,7 +128,8 @@ export interface UserData extends HistoryData {
    */
   phaseGoalCalorieDelta: SurplusKcal | null;
   phaseGoalCalorieDeltaSourcePhaseId: EntityId | null;
-  settingsBeforePhase: SettingsBeforePhase | null;
+  /** The user's own goal, put back when the phase is deleted. */
+  goalBeforePhase: GoalKey | null;
 
   smartTefEnabled: boolean;
   smartTefFoodTefBurnEnabled: boolean;

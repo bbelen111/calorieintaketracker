@@ -513,8 +513,8 @@ const normalizeSessionDate = (value: unknown): DateKey | null =>
   normalizeDateKey(value);
 
 /**
- * Every write (actions, hydration, import) passes through here, so the goal,
- * the calories and the protein always match the phase that runs today.
+ * Every write (actions, hydration, import) passes through here, so the goal
+ * and the calories always match the phase that runs today.
  */
 const syncUserDataWithPhase = (userData: UserData): UserData =>
   syncPhaseGoal(userData, getTodayDateKey(), Date.now());

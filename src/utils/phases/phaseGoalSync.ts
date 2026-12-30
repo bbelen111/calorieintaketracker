@@ -1,12 +1,12 @@
 /**
- * Hands the running phase's calories and protein to the settings everything
- * else reads (`selectedGoal`, `phaseGoalCalorieDelta`, the protein lock), and
- * gives the user's own back when no phase runs.
+ * Hands the running phase's calories to the settings everything else reads
+ * (`selectedGoal`, `phaseGoalCalorieDelta`), and gives the user's own goal back
+ * when no phase runs. The macro split stays the user's: it divides whatever
+ * calories the phase sets.
  *
  * Runs on every store write, so a scheduled phase starts, a break ends and an
  * ignored review lapses without anyone pressing a button.
  */
-import { normalizeMacroLocks } from '../calculations/macroRecommendations.ts';
 import { resolvePhaseGoalKey } from './phasePlanning.ts';
 import { phaseDeltaToday } from './phaseProgress.ts';
 import type { PhasePlan } from '../../types/phasePlan.ts';
@@ -49,31 +49,17 @@ const releaseGoal = (userData: UserData, now: number): UserData => {
     return userData;
   }
   const owner = userData.phasePlans?.find(({ id }) => id === ownerId);
-  const before = userData.settingsBeforePhase;
   // A deleted phase leaves things as they were before it.
   const goal = owner
     ? (owner.closing?.nextGoal ?? 'maintenance')
-    : (before?.goal ?? userData.selectedGoal);
+    : (userData.goalBeforePhase ?? userData.selectedGoal);
   return {
     ...withGoal(userData, goal, now),
-    macroLocks: before?.macroLocks ?? userData.macroLocks,
-    settingsBeforePhase: null,
+    goalBeforePhase: null,
     phaseGoalCalorieDelta: null,
     phaseGoalCalorieDeltaSourcePhaseId: null,
   };
 };
-
-const applyProtein = (userData: UserData, phase: PhasePlan): UserData =>
-  phase.proteinTarget === null ||
-  userData.macroLocks?.protein === phase.proteinTarget
-    ? userData
-    : {
-        ...userData,
-        macroLocks: normalizeMacroLocks({
-          ...userData.macroLocks,
-          protein: phase.proteinTarget,
-        }),
-      };
 
 /** Returns `userData` itself when nothing changes. */
 export const syncPhaseGoal = (
@@ -90,14 +76,8 @@ export const syncPhaseGoal = (
     delta === 0 ? 'maintenance' : resolvePhaseGoalKey(phase.direction, delta);
 
   let next = userData;
-  if (next.settingsBeforePhase == null) {
-    next = {
-      ...next,
-      settingsBeforePhase: {
-        goal: next.selectedGoal,
-        macroLocks: normalizeMacroLocks(next.macroLocks),
-      },
-    };
+  if (next.goalBeforePhase == null) {
+    next = { ...next, goalBeforePhase: next.selectedGoal };
   }
   if (
     next.phaseGoalCalorieDeltaSourcePhaseId !== phase.id ||
@@ -109,5 +89,5 @@ export const syncPhaseGoal = (
       phaseGoalCalorieDeltaSourcePhaseId: phase.id,
     };
   }
-  return withGoal(applyProtein(next, phase), goal, now);
+  return withGoal(next, goal, now);
 };

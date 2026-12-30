@@ -134,7 +134,6 @@ export const PhaseReviewModal = ({
         direction: 'maintain',
         finishBy: 'date',
         startDate: from,
-        proteinTarget: phase.proteinTarget,
         revisions: [
           buildPlan({
             direction: 'maintain',
