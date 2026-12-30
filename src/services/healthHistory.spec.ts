@@ -5,6 +5,7 @@ import { useEnergyMapStore } from '../store/useEnergyMapStore.ts';
 import {
   CapacitorMock,
   HealthMock,
+  HealthNutritionMock,
   WorkoutDetailsMock,
 } from '../tests/mocks/capacitor.ts';
 import type { UserData } from '../types/userData.ts';
@@ -50,6 +51,9 @@ describe('readHealthHistory', () => {
     HealthMock.queryAggregated.mockReset().mockResolvedValue({ samples: [] });
     HealthMock.queryWorkouts.mockReset().mockResolvedValue({ workouts: [] });
     WorkoutDetailsMock.readWorkout.mockReset().mockResolvedValue({});
+    HealthNutritionMock.readNutrition
+      .mockReset()
+      .mockResolvedValue({ records: [] });
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
 
@@ -129,6 +133,108 @@ describe('readHealthHistory', () => {
       expect(candidates.bodyFat?.[0]?.value).toBeCloseTo(22.5, 6);
     }
   );
+
+  describe('food', () => {
+    const readFood = () =>
+      readHealthHistory({ kinds: ['food'], days: 30, now: NOW });
+
+    beforeEach(() => {
+      HealthMock.requestAuthorization.mockResolvedValue({
+        readAuthorized: ['dietaryEnergyConsumed'],
+      });
+    });
+
+    it('keeps names, meals and nutrients; what is missing stays unknown', async () => {
+      const lunch = new Date(2026, 5, 10, 12, 30);
+      HealthNutritionMock.readNutrition.mockResolvedValue({
+        records: [
+          {
+            source: 'com.food',
+            sourceName: 'Food App',
+            startMs: lunch.getTime(),
+            name: 'Rice',
+            meal: 'lunch',
+            calories: 260.4,
+            protein: 5,
+            carbs: 56,
+            fats: 1,
+            sodium: 0,
+          },
+        ],
+      });
+
+      const { candidates, failed } = await readFood();
+
+      expect(HealthNutritionMock.readNutrition).toHaveBeenCalledWith({
+        startMs: new Date(2026, 5, 1).getTime(),
+        endMs: NOW.getTime(),
+      });
+      expect(failed).toEqual([]);
+      expect(candidates.food).toEqual([
+        {
+          date: '2026-06-10',
+          mealType: 'lunch',
+          app: 'Food App',
+          name: 'Rice',
+          grams: null,
+          calories: 260.4,
+          protein: 5,
+          carbs: 56,
+          fats: 1,
+          fiber: null,
+          sodium: 0,
+          saturatedFats: null,
+          sugars: null,
+        },
+      ]);
+    });
+
+    it('names an unnamed record after its meal, or else its time', async () => {
+      const at = (hour: number, fields = {}) => ({
+        sourceName: 'Food App',
+        startMs: new Date(2026, 5, 10, hour, 5).getTime(),
+        calories: 100,
+        ...fields,
+      });
+      HealthNutritionMock.readNutrition.mockResolvedValue({
+        records: [at(8, { meal: 'Breakfast' }), at(16, { meal: 'snack' })],
+      });
+
+      const { candidates } = await readFood();
+
+      expect(
+        candidates.food?.map(({ name, mealType }) => [name, mealType])
+      ).toEqual([
+        ['Breakfast (Food App)', 'breakfast'],
+        ['Food 16:05 (Food App)', 'other'],
+      ]);
+    });
+
+    it('skips water and vitamins, but keeps food without calories to report it', async () => {
+      const startMs = NOW.getTime() - 1000;
+      HealthNutritionMock.readNutrition.mockResolvedValue({
+        records: [
+          { startMs, name: 'Vitamin C', calories: 0 },
+          { startMs, name: 'Coffee', sodium: 5 },
+          { startMs, name: 'Shake', protein: 20 },
+          'broken',
+        ],
+      });
+
+      const { candidates } = await readFood();
+
+      expect(candidates.food).toHaveLength(1);
+      expect(candidates.food?.[0]).toMatchObject({
+        name: 'Shake',
+        calories: Number.NaN,
+      });
+    });
+
+    it('reports a failed read instead of an empty diary', async () => {
+      HealthNutritionMock.readNutrition.mockRejectedValue(new Error('quota'));
+      expect((await readFood()).failed).toEqual(['food']);
+    });
+  });
 
   it('reads what is allowed and names what was refused', async () => {
     HealthMock.requestAuthorization.mockResolvedValue({

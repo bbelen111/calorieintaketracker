@@ -14,7 +14,7 @@ A new source is a new reader. Do not add a second save path.
 
 - **The user's entries win.** Each item is `new` (ticked), `same` (never written) or `clash` (off until switched).
 - **Weight, body fat:** one reading per day, the first of the day, from the source with the most days. Values are checked against the accepted range **before** clamping; `clampWeight` would turn a 500 kg typo into 210 kg.
-- **Food:** whole days, mine or imported, never both, so intake is not doubled.
+- **Food:** whole days, mine or imported, never both, so intake is not doubled. Two apps that logged the same day mostly hold the same meals twice, so a day takes **one app** (`FoodCandidate.app`): the one with the most days, switchable in the review for all days or a single one (`chooseFoodApp`, `ImportFoodApps`). A day that matches either app is `same`.
 - **Workouts:** a known `healthWorkoutId` is `same`; overlapping at least half of the shorter workout is a `clash`.
 - **Steps:** past days only, today belongs to the live sync. A synced day with fewer steps is a partial count and is replaced without asking; a synced day with more is `same`, because the store's total only leaves out overlapping sources.
 - **Heart rate:** the sync's own field-level merge; a manual resting HR is never replaced.
@@ -34,6 +34,10 @@ A new source is a new reader. Do not add a second save path.
 - **Kinds are read one after another, newest data first,** in windows of up to 30 local days (`buildHistoryWindows`). Steps and heart rate use the store's day aggregates: one read per day, as the live sync does, would use up Health Connect's read quota. Day buckets are a fixed 24 h on Android, so the 23 and 25 hour days get a window of their own.
 - **"All" looks up the first record** of a kind before it builds windows, instead of reading empty years.
 - **A failed read keeps what was read so far** and is reported in `failed`. A workout whose heart rate could not be read is never offered as one without heart rate (`isStrict`): it would be saved at moderate effort for good.
+- **Food** comes from the app's own plugin `HealthNutrition` (`HealthNutritionPlugin.java` / `.swift`, `services/nutritionHealth.ts`), because the health plugin returns only calories. The permission is still asked for through the health plugin (`dietaryEnergyConsumed` is Health Connect's one nutrition permission); on iOS the Swift plugin then asks for the other nutrients.
+- HealthKit keeps each nutrient as its own sample. Foods an app tied together (food correlation) stay one entry; loose samples are grouped by app, start time and food name. **Never request access to the correlation type itself**: HealthKit stops the app. It has no meal field either, so any metadata text under a key containing "meal" is tried.
+- A value another app left out stays out (`null`, calories are reported as missing), never 0. Records without calories and macros (water, caffeine, vitamins) are not food and are skipped. A record without a name is called after its meal, or its time when the meal is unknown.
+- The manifest's `<queries>` only serve to show the food app's name instead of its package name.
 - **Workouts:** at most `MAX_WORKOUTS_PER_IMPORT` new ones per run, because each needs several reads; the review says when there are more, and the next run skips the ones already in the app. Known `healthWorkoutId`s are listed without reading them again. Bulk reads pass `askForRoute: false`, since Health Connect asks for consent once per workout; a route the user already shared is still read.
 - **Workout types:** an activity without an honest match has `type: null` and is left out until the user picks a type, once per activity (`listUntypedWorkouts`, `ImportWorkoutTypes`).
 - Heart rate and workouts are hidden while heart-rate tracking is off, body fat while its tracking is off.

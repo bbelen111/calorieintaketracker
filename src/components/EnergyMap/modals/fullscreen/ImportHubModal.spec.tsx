@@ -10,6 +10,7 @@ import { formatDateLabel } from '../../../../utils/measurements/weight.ts';
 import {
   CapacitorMock,
   HealthMock,
+  HealthNutritionMock,
   WorkoutDetailsMock,
 } from '../../../../tests/mocks/capacitor.ts';
 import type { ImportHubModalProps } from './ImportHubModal.tsx';
@@ -103,6 +104,9 @@ describe('ImportHubModal', () => {
     HealthMock.queryWorkouts.mockReset().mockResolvedValue({ workouts: [] });
     HealthMock.queryAggregated.mockReset().mockResolvedValue({ samples: [] });
     WorkoutDetailsMock.readWorkout.mockReset().mockResolvedValue({});
+    HealthNutritionMock.readNutrition
+      .mockReset()
+      .mockResolvedValue({ records: [] });
     vi.spyOn(console, 'info').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
@@ -154,6 +158,51 @@ describe('ImportHubModal', () => {
 
     await screen.findByText('Import complete');
     expect(getWeights()).toEqual({ [keyOf(5)]: 81, [keyOf(4)]: 80.8 });
+  });
+
+  it('takes one app per day for food that two apps logged', async () => {
+    HealthMock.requestAuthorization.mockResolvedValue({
+      readAuthorized: ['dietaryEnergyConsumed'],
+    });
+    const meal = (days: number, sourceName: string, calories: number) => ({
+      sourceName,
+      startMs: daysAgo(days).getTime(),
+      name: `${sourceName} rice`,
+      meal: 'lunch',
+      calories,
+    });
+    HealthNutritionMock.readNutrition.mockResolvedValue({
+      records: [
+        meal(2, 'Alpha', 500),
+        meal(3, 'Alpha', 510),
+        meal(3, 'Beta', 620),
+        meal(4, 'Alpha', 530),
+        meal(4, 'Beta', 640),
+      ],
+    });
+    const { user } = renderHub({ initialKind: 'food' });
+    await openReview(user);
+
+    expect(await screen.findByText('3 new')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Beta.*2 days/ }));
+    await user.click(
+      within(
+        screen.getByRole('group', {
+          name: `App for ${formatDateLabel(keyOf(4))}`,
+        })
+      ).getByRole('button', { name: 'Alpha' })
+    );
+    await user.click(screen.getByRole('button', { name: 'Import 3 items' }));
+    await screen.findByText('Import complete');
+
+    const { nutritionData } = useEnergyMapStore.getState().userData;
+    const listNames = (days: number) =>
+      nutritionData[keyOf(days)]?.lunch?.map(({ name }) => name);
+    expect([2, 3, 4].map(listNames)).toEqual([
+      ['Alpha rice'],
+      ['Beta rice'],
+      ['Alpha rice'],
+    ]);
   });
 
   it('opens a tracker shortcut on that kind only', async () => {
@@ -338,7 +387,7 @@ describe('ImportHubModal', () => {
     renderHub({ initialKind: 'weight' });
     expect(
       screen.getAllByRole('checkbox').map((element) => element.textContent)
-    ).toEqual(['Weight', 'Body fat', 'Steps']);
+    ).toEqual(['Weight', 'Body fat', 'Food', 'Steps']);
     await screen.findByRole('button', { name: 'Find data' });
   });
 

@@ -11,6 +11,7 @@ import { IMPORT_RANGES } from '../constants/imports/importKinds.ts';
 import { useEnergyMapStore } from '../store/useEnergyMapStore.ts';
 import { loadImportBatches } from '../utils/data/importBatchesDatabase.ts';
 import {
+  chooseFoodApp,
   countImportWrite,
   getDefaultSelection,
   planImport,
@@ -498,6 +499,8 @@ export const useImportHub = ({
     chosenTypes,
     chooseType: (typeKey: string, type: string) =>
       setChosenTypes((current) => ({ ...current, [typeKey]: type })),
+    chooseFoodApp: (app: string, itemId?: string) =>
+      setPlan((current) => current && chooseFoodApp(current, app, itemId)),
     selectedCount: write ? countImportWrite(write) : 0,
     done,
     batches,

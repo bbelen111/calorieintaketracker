@@ -5,6 +5,7 @@ import '../../helpers/capacitorShims.ts';
 import { cardioTypes } from '../../../src/constants/cardio/cardioTypes.ts';
 import { getDefaultEnergyMapData } from '../../../src/utils/data/storage.ts';
 import {
+  chooseFoodApp,
   countImportWrite,
   getDefaultSelection,
   getWorkoutTypeKey,
@@ -159,6 +160,60 @@ test('food is decided a whole day at a time', () => {
     'new',
     'new',
   ]);
+});
+
+test('a day takes the food of one app, and the user can switch it', () => {
+  const result = plan({
+    food: [
+      food({ date: '2026-06-10', name: 'Once', app: 'Rare' }),
+      food({ date: '2026-06-10', app: 'Main' }),
+      food({ date: '2026-06-11', app: 'Main' }),
+      food({ date: '2026-06-12', app: 'Rare' }),
+      food({ date: '2026-06-13', app: 'Main' }),
+    ],
+  });
+  const read = (current: typeof result) =>
+    current.items.map((item) => {
+      assert.ok(item.kind === 'food');
+      return [item.app, item.apps.length, item.incoming.lunch.length];
+    });
+  assert.deepEqual(read(result), [
+    ['Main', 2, 1],
+    ['Main', 0, 1],
+    ['Rare', 0, 1],
+    ['Main', 0, 1],
+  ]);
+  const switched = chooseFoodApp(result, 'Rare');
+  assert.deepEqual(read(switched)[0], ['Rare', 2, 1]);
+  assert.deepEqual(read(switched)[1], ['Main', 0, 1]);
+  assert.deepEqual(chooseFoodApp(result, 'Rare', 'food:2026-06-11'), result);
+
+  const [saved] = resolveImportWrite(
+    switched,
+    getDefaultSelection(switched)
+  ).food;
+  assert.equal(saved.meals.lunch.length, 1);
+  assert.equal(saved.meals.lunch[0].name, 'Once');
+  assert.ok(!('app' in saved.meals.lunch[0]));
+});
+
+test('a day already taken from either app has nothing left to import', () => {
+  const { items } = plan(
+    {
+      food: [
+        food({ name: 'Mine', app: 'A' }),
+        food({ name: 'Other', app: 'B' }),
+      ],
+    },
+    {
+      nutritionData: {
+        [food().date]: {
+          lunch: [{ id: 1, name: 'Other', calories: food().calories }],
+        },
+      },
+    }
+  );
+  assert.equal(items[0].status, 'same');
 });
 
 test('missing nutrients stay unknown and unknown meals go to Other', () => {

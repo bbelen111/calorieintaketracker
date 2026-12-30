@@ -49,6 +49,7 @@ import type {
   ImportProblem,
   ImportStatus,
   ImportWrite,
+  ImportedMeals,
   ReadingCandidate,
   StepCandidate,
   WorkoutCandidate,
@@ -73,8 +74,6 @@ const SAME_DURATION_RATIO = 0.1;
 /** Written by the health sync, so not something the user typed. */
 const SYNCED_STEP_SOURCE = 'healthConnect';
 const FALLBACK_MEAL_TYPE = 'other';
-
-type FoodDay = Record<string, Omit<FoodEntry, 'id'>[]>;
 
 interface Reader {
   todayKey: DateKey;
@@ -124,6 +123,22 @@ const groupBy = <Item, Key>(
   return groups;
 };
 
+/** Position of each source, the one with the most days first. */
+const rankSourcesByDays = (
+  records: readonly { date: DateKey; source?: string | null }[]
+): Map<string, number> =>
+  new Map(
+    Array.from(
+      groupBy(records, ({ source }) => source ?? ''),
+      ([source, group]) => ({
+        source,
+        days: new Set(group.map(({ date }) => date)).size,
+      })
+    )
+      .sort((a, b) => b.days - a.days)
+      .map(({ source }, index) => [source, index])
+  );
+
 /**
  * One reading per day: the first of the day, from the source with the most
  * days. Mixing a scale with an app that copies it, or morning with evening
@@ -132,14 +147,7 @@ const groupBy = <Item, Key>(
 const pickDailyReadings = (
   readings: (ReadingCandidate & { date: DateKey })[]
 ): (ReadingCandidate & { date: DateKey })[] => {
-  const dayCounts = Array.from(
-    groupBy(readings, (reading) => reading.source ?? ''),
-    ([source, group]) => ({
-      source,
-      days: new Set(group.map((reading) => reading.date)).size,
-    })
-  ).sort((a, b) => b.days - a.days);
-  const rank = new Map(dayCounts.map(({ source }, index) => [source, index]));
+  const rank = rankSourcesByDays(readings);
 
   return Array.from(
     groupBy(readings, (reading) => reading.date).values(),
@@ -219,6 +227,7 @@ const readFoodEntry = (
   };
   delete entry.date;
   delete entry.mealType;
+  delete entry.app;
   const name = String(entry.name ?? '').trim();
   const calories = Number(entry.calories);
   if (!(calories >= 0 && calories <= MAX_ENTRY_KCAL)) {
@@ -248,7 +257,9 @@ const readFoodEntry = (
   };
 };
 
-const listFoods = (day: DayMeals | FoodDay | null | undefined): string[] =>
+const listFoods = (
+  day: DayMeals | ImportedMeals | null | undefined
+): string[] =>
   Object.entries(day ?? {})
     .flatMap(([mealType, entries]) =>
       (Array.isArray(entries) ? entries : []).map(
@@ -258,44 +269,60 @@ const listFoods = (day: DayMeals | FoodDay | null | undefined): string[] =>
     )
     .sort();
 
+/**
+ * Whole days. Food from two apps is mostly the same meals twice, so a day takes
+ * one app: the one with the most days, until the user switches it.
+ */
 const planFood = (
   candidates: FoodCandidate[],
   userData: UserData,
   reader: Reader
 ): ImportPlanItem[] => {
-  const days = new Map<DateKey, FoodDay>();
-  candidates.forEach((candidate) => {
+  const foods = candidates.flatMap((candidate) => {
     const date = readDate(candidate.date, 'food', reader);
     const entry = date && readFoodEntry(candidate, date, reader);
     if (!entry) {
-      return;
+      return [];
     }
-    const day = days.get(date) ?? {};
-    days.set(date, day);
     const mealType = MEAL_TYPE_ORDER.includes(candidate.mealType)
       ? candidate.mealType
       : FALLBACK_MEAL_TYPE;
-    (day[mealType] ??= []).push(entry);
+    return [{ date, mealType, entry, source: candidate.app ?? '' }];
   });
+  const rank = rankSourcesByDays(foods);
 
-  return Array.from(days, ([date, incoming]): ImportPlanItem => {
-    const current = userData.nutritionData?.[date] ?? null;
-    const logged = listFoods(current);
-    const status: ImportStatus =
-      logged.length === 0
+  return Array.from(
+    groupBy(foods, ({ date }) => date),
+    ([date, group]): ImportPlanItem => {
+      const apps = Array.from(
+        groupBy(group, ({ source }) => source),
+        ([name, entries]) => {
+          const meals: ImportedMeals = {};
+          entries.forEach(({ mealType, entry }) => {
+            (meals[mealType] ??= []).push(entry);
+          });
+          return { name, meals };
+        }
+      ).sort((a, b) => (rank.get(a.name) ?? 0) - (rank.get(b.name) ?? 0));
+      const current = userData.nutritionData?.[date] ?? null;
+      const logged = listFoods(current).join('\n');
+      const status: ImportStatus = !logged
         ? 'new'
-        : logged.join('\n') === listFoods(incoming).join('\n')
+        : apps.some(({ meals }) => listFoods(meals).join('\n') === logged)
           ? 'same'
           : 'clash';
-    return {
-      id: `food:${date}`,
-      kind: 'food',
-      date,
-      status,
-      incoming,
-      current: logged.length > 0 ? current : null,
-    };
-  });
+      return {
+        id: `food:${date}`,
+        kind: 'food',
+        date,
+        status,
+        incoming: apps[0]?.meals ?? {},
+        current,
+        app: apps[0]?.name || null,
+        apps: apps.length > 1 ? apps : [],
+      };
+    }
+  );
 };
 
 interface KnownWorkout {
@@ -540,6 +567,25 @@ export const getDefaultSelection = (plan: ImportPlan): Set<string> =>
   new Set(
     plan.items.filter(({ status }) => status === 'new').map(({ id }) => id)
   );
+
+/**
+ * Takes the food of another app, for one day or for every day that app logged.
+ * Whether a day is ticked or clashes does not depend on the app.
+ */
+export const chooseFoodApp = (
+  plan: ImportPlan,
+  app: string,
+  itemId?: string
+): ImportPlan => ({
+  ...plan,
+  items: plan.items.map((item) => {
+    if (item.kind !== 'food' || (itemId && item.id !== itemId)) {
+      return item;
+    }
+    const chosen = item.apps.find(({ name }) => name === app);
+    return chosen ? { ...item, app, incoming: chosen.meals } : item;
+  }),
+});
 
 /** Groups workouts the user must give a type, e.g. every "Padel" at once. */
 export const getWorkoutTypeKey = ({ kind, label }: WorkoutCandidate): string =>

@@ -57,6 +57,18 @@
 
     <!-- Permissions -->
 
+    <!-- Lets the app show the name of the app that logged imported food. Every
+         app that uses Health Connect answers one of these. -->
+    <queries>
+        <intent>
+            <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+            <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+        </intent>
+    </queries>
+
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- Notifications: Android 13+ (API 33) runtime permission for local
@@ -88,10 +100,11 @@
     <!-- Asked for one workout at a time, on Health Connect's own screen. -->
     <uses-permission android:name="android.permission.health.READ_EXERCISE_ROUTES" />
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
-    <!-- Import data: past weigh-ins and body fat, and data older than the 30
+    <!-- Import data: past weigh-ins, body fat and food, and data older than the 30
          days Health Connect shares by default. Asked for only from there. -->
     <uses-permission android:name="android.permission.health.READ_WEIGHT" />
     <uses-permission android:name="android.permission.health.READ_BODY_FAT" />
+    <uses-permission android:name="android.permission.health.READ_NUTRITION" />
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
 
@@ -133,7 +146,6 @@
     <uses-permission android:name="android.permission.health.WRITE_MINDFULNESS" tools:node="remove" />
     <uses-permission android:name="android.permission.health.READ_HYDRATION" tools:node="remove" />
     <uses-permission android:name="android.permission.health.WRITE_HYDRATION" tools:node="remove" />
-    <uses-permission android:name="android.permission.health.READ_NUTRITION" tools:node="remove" />
     <uses-permission android:name="android.permission.health.WRITE_NUTRITION" tools:node="remove" />
 
     <!-- Bluetooth heart-rate sensors (@capacitor-community/bluetooth-le).

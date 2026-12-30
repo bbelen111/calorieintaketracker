@@ -18,6 +18,7 @@ import {
 } from '../../../common/ModalEmptyState.tsx';
 import { SegmentedToggle } from '../../../common/SegmentedToggle.tsx';
 import { SmoothHeight } from '../../../common/SmoothHeight.tsx';
+import { ImportFoodApps, ImportFoodAppToggle } from './ImportFoodApps.tsx';
 import { ImportWorkoutTypes } from './ImportWorkoutTypes.tsx';
 import type { ReactNode } from 'react';
 import type {
@@ -31,6 +32,7 @@ import type {
 import type { ImportGroup } from '../../../../../utils/imports/describeImport.ts';
 
 type Select = ImportHub['select'];
+type ChooseFoodApp = ImportHub['chooseFoodApp'];
 
 /** Rows a list adds at a time: years of history would freeze the sheet. */
 const ROWS_PER_PAGE = 30;
@@ -117,10 +119,12 @@ const ClashRow = ({
   item,
   isImported,
   onSelect,
+  onChooseFoodApp,
 }: {
   item: ImportPlanItem;
   isImported: boolean;
   onSelect: Select;
+  onChooseFoodApp: ChooseFoodApp;
 }) => {
   const units = useUnits();
   const { title, incoming, current } = describeImportItem(item, units);
@@ -138,6 +142,11 @@ const ClashRow = ({
           {title} · {incoming}, overlaps {current}
         </p>
       )}
+      <ImportFoodAppToggle
+        item={item}
+        dateLabel={dateLabel}
+        onChoose={onChooseFoodApp}
+      />
       <SegmentedToggle
         options={CLASH_OPTIONS.map((id) => ({ id, label: labels[id] }))}
         value={isImported ? 'imported' : 'mine'}
@@ -153,6 +162,7 @@ const GroupCard = ({
   sourceLabel,
   selectedIds,
   onSelect,
+  onChooseFoodApp,
   startsOpen,
   children,
 }: {
@@ -160,6 +170,7 @@ const GroupCard = ({
   sourceLabel: string;
   selectedIds: ReadonlySet<string>;
   onSelect: Select;
+  onChooseFoodApp: ChooseFoodApp;
   startsOpen: boolean;
   /** Always visible, between the header and the items. */
   children?: ReactNode;
@@ -274,6 +285,7 @@ const GroupCard = ({
                       item={item}
                       isImported={selectedIds.has(item.id)}
                       onSelect={onSelect}
+                      onChooseFoodApp={onChooseFoodApp}
                     />
                   )}
                 </PagedList>
@@ -315,6 +327,11 @@ const GroupCard = ({
                             {incoming}
                           </span>
                         </button>
+                        <ImportFoodAppToggle
+                          item={item}
+                          dateLabel={dateLabel}
+                          onChoose={onChooseFoodApp}
+                        />
                       </li>
                     );
                   }}
@@ -422,10 +439,14 @@ export const ImportReviewPanel = ({
           sourceLabel={plan.sourceLabel}
           selectedIds={hub.selectedIds}
           onSelect={hub.select}
+          onChooseFoodApp={hub.chooseFoodApp}
           startsOpen={groups.length === 1}
         >
           {group.kind === 'workouts' && (
             <ImportWorkoutTypes hub={hub} group={group} />
+          )}
+          {group.kind === 'food' && (
+            <ImportFoodApps group={group} onChoose={hub.chooseFoodApp} />
           )}
         </GroupCard>
       ))}

@@ -11,6 +11,7 @@ import {
 import { readBodyMetric } from './bodyMetricsHealth.ts';
 import { readHeartRateDays, readVo2MaxReadings } from './heartRateHealth.ts';
 import { buildSessionIntervalsByDate } from './heartRateSync.ts';
+import { readHealthFood } from './nutritionHealth.ts';
 import { readStepDays } from './stepHistory.ts';
 import { readWorkoutHistory } from './workoutHistory.ts';
 import { getHealthSourceName } from '../constants/health/healthSources.ts';
@@ -29,6 +30,7 @@ import type { ReadWindow } from '../utils/healthConnectWindow.ts';
 export const HEALTH_IMPORT_KINDS = [
   'weight',
   'bodyFat',
+  'food',
   'steps',
   'heartRate',
   'workouts',
@@ -45,6 +47,9 @@ const READ_TYPES: Record<
 > = {
   weight: ['weight'],
   bodyFat: ['bodyFat'],
+  // Health Connect has one permission for all nutrition; on iOS the reader asks
+  // for the other nutrients itself.
+  food: ['dietaryEnergyConsumed'],
   steps: ['steps', 'distance', 'flightsClimbed'],
   heartRate: ['heartRate', 'restingHeartRate', 'vo2Max'],
   workouts: ['workouts', 'heartRate'],
@@ -152,6 +157,10 @@ export const readHealthHistory = async ({
   const canRead = (type: HealthDataType) => authorized.includes(type);
 
   const candidates: ImportCandidates = { sourceLabel: getHealthSourceName() };
+  const wholeRange = {
+    startMs: getFirstDay(days, now).getTime(),
+    endMs: now.getTime(),
+  };
   let hasMoreWorkouts = false;
 
   /** Adds what it finds to `candidates`; returns whether that is all of it. */
@@ -159,12 +168,14 @@ export const readHealthHistory = async ({
     switch (kind) {
       case 'weight':
       case 'bodyFat': {
-        const readings = await readBodyMetric(kind, {
-          startMs: getFirstDay(days, now).getTime(),
-          endMs: now.getTime(),
-        });
+        const readings = await readBodyMetric(kind, wholeRange);
         candidates[kind] = readings ?? [];
         return readings !== null;
+      }
+      case 'food': {
+        const food = await readHealthFood(wholeRange);
+        candidates.food = food ?? [];
+        return food !== null;
       }
       case 'steps': {
         const { items, isComplete } = await readWindows(

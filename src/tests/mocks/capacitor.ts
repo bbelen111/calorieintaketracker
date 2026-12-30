@@ -78,6 +78,14 @@ export const WorkoutDetailsMock = {
   >(async () => ({})),
 };
 
+export const HealthNutritionMock = {
+  readNutrition: vi.fn<
+    (options: { startMs: number; endMs: number }) => Promise<{
+      records?: unknown;
+    }>
+  >(async () => ({ records: [] })),
+};
+
 export const AppMock = {
   addListener: vi.fn<AddListener>(async () => ({
     remove: vi.fn(async () => {}),

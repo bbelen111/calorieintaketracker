@@ -28,10 +28,15 @@ export interface ReadingCandidate {
   source?: string | null;
 }
 
+/** One day's imported entries per meal type; ids come with the save. */
+export type ImportedMeals = Record<string, Omit<FoodEntry, 'id'>[]>;
+
 export interface FoodCandidate extends Omit<FoodEntry, 'id'> {
   date: string;
   /** A key of `MEAL_TYPES`. */
   mealType: string;
+  /** The app that logged it, where one source holds food from several. */
+  app?: string;
 }
 
 export interface WorkoutCandidate {
@@ -95,8 +100,12 @@ export type ImportPlanItem = PlanItemBase &
     | { kind: 'weight' | 'bodyFat'; incoming: number; current: number | null }
     | {
         kind: 'food';
-        incoming: Record<string, Omit<FoodEntry, 'id'>[]>;
+        incoming: ImportedMeals;
         current: DayMeals | null;
+        /** The app `incoming` comes from. */
+        app: string | null;
+        /** Every app that logged this day, when there are several. */
+        apps: { name: string; meals: ImportedMeals }[];
       }
     | {
         kind: 'workouts';
@@ -129,7 +138,7 @@ export interface ImportWrite {
   sourceLabel: string;
   weight: WeightEntry[];
   bodyFat: BodyFatEntry[];
-  food: { date: DateKey; meals: Record<string, Omit<FoodEntry, 'id'>[]> }[];
+  food: { date: DateKey; meals: ImportedMeals }[];
   cardio: ImportedSession<CardioSession>[];
   training: ImportedSession<TrainingSession>[];
   steps: StepEntry[];

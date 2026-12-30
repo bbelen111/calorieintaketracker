@@ -38,6 +38,7 @@ test('MainActivity registers every app plugin the JavaScript side asks for', () 
     .join('\n');
 
   assert.deepEqual(registeredNames.toSorted(), [
+    'HealthNutrition',
     'NotificationReliability',
     'WorkoutDetails',
   ]);

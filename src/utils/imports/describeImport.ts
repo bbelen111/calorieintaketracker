@@ -112,6 +112,7 @@ export const describeImportItem = (
       };
     case 'food':
       return {
+        note: item.app ?? undefined,
         incoming: describeFood(item.incoming, units),
         current: item.current && describeFood(item.current, units),
       };
@@ -150,6 +151,30 @@ export interface ImportGroup {
   sameCount: number;
   problems: ImportProblem[];
 }
+
+/** Apps that logged the same days as another one, and on how many of them. */
+export const listFoodApps = (
+  items: readonly ImportPlanItem[]
+): { name: string; days: number; isUsed: boolean }[] => {
+  const byName = new Map<string, { days: number; usedDays: number }>();
+  items.forEach((item) => {
+    if (item.kind !== 'food') {
+      return;
+    }
+    item.apps.forEach(({ name }) => {
+      const { days, usedDays } = byName.get(name) ?? { days: 0, usedDays: 0 };
+      byName.set(name, {
+        days: days + 1,
+        usedDays: usedDays + (item.app === name ? 1 : 0),
+      });
+    });
+  });
+  return Array.from(byName, ([name, { days, usedDays }]) => ({
+    name,
+    days,
+    isUsed: days === usedDays,
+  })).sort((a, b) => b.days - a.days);
+};
 
 export interface UntypedWorkouts {
   /** `getWorkoutTypeKey` */

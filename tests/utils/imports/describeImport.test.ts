@@ -4,6 +4,7 @@ import {
   describeImportCounts,
   describeImportItem,
   groupImportPlan,
+  listFoodApps,
   listUntypedWorkouts,
 } from '../../../src/utils/imports/describeImport.ts';
 import { createUnitFormatter } from '../../../src/utils/units/unitFormatter.ts';
@@ -28,6 +29,32 @@ test('describeImportCounts names one record and several, in a fixed order', () =
     '41 weigh-ins, 1 body fat reading and 2 workouts'
   );
   assert.equal(describeImportCounts({}), '');
+});
+
+test('listFoodApps lists the apps of shared days and which one they all use', () => {
+  const day = (date: string, app: string, names: string[]): ImportPlanItem => ({
+    id: `food:${date}`,
+    kind: 'food',
+    date: date as DateKey,
+    status: 'new',
+    incoming: {},
+    current: null,
+    app,
+    apps: names.map((name) => ({ name, meals: {} })),
+  });
+  assert.deepEqual(
+    listFoodApps([
+      day('2026-01-01', 'A', ['A', 'B']),
+      day('2026-01-02', 'A', ['A', 'B', 'C']),
+      day('2026-01-03', 'D', []),
+      weighIn('2026-01-04', 'new'),
+    ]),
+    [
+      { name: 'A', days: 2, isUsed: true },
+      { name: 'B', days: 2, isUsed: false },
+      { name: 'C', days: 1, isUsed: false },
+    ]
+  );
 });
 
 test('describeImportItem uses the chosen units', () => {

@@ -75,9 +75,10 @@
 	     deliberately absent to keep the permission prompt minimal). Steps,
 	     walking distance, floors climbed, heart rate, resting heart rate,
 	     VO2 max and workouts. WorkoutDetailsPlugin.swift adds distance, speed,
-	     power, elevation and the route of a workout the user imports. -->
+	     power, elevation and the route of a workout the user imports;
+	     HealthNutritionPlugin.swift the food the user imports. -->
 	<key>NSHealthShareUsageDescription</key>
-	<string>Energy Map reads your steps, walking distance, floors climbed, heart rate, resting heart rate, VO2 max and workouts from Apple Health to estimate your daily calorie burn and your training zones. When you import a workout it also reads that workout's distance, speed, power, elevation and route. When you import past data it also reads your weight and body fat. The data stays on your device.</string>
+	<string>Energy Map reads your steps, walking distance, floors climbed, heart rate, resting heart rate, VO2 max and workouts from Apple Health to estimate your daily calorie burn and your training zones. When you import a workout it also reads that workout's distance, speed, power, elevation and route. When you import past data it also reads your weight, body fat and the food other apps logged (calories, protein, carbohydrates, fat, saturated fat, fiber, sugar and sodium). The data stays on your device.</string>
 	<!-- @capacitor-community/bluetooth-le: live heart-rate sensors
 	     (Heart Rate Service 0x180D). Foreground only, no background mode. -->
 	<key>NSBluetoothAlwaysUsageDescription</key>
