@@ -13,8 +13,8 @@
  * - Routine syncs re-read YESTERDAY + TODAY (Apple finalizes a day's resting
  *   HR after the day ends).
  * - The first sync back-fills 30 days on Android (Health Connect's read cap
- *   without the extra history permission, which the app does not request) and
- *   90 days on iOS.
+ *   without the extra history permission, which only the import hub asks for)
+ *   and 90 days on iOS.
  * - Readings are merged field-by-field by `saveHeartRateEntries` (a manual
  *   resting HR is never overwritten) and only EXISTING snapshots are refreshed.
  */

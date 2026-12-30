@@ -48,6 +48,21 @@ import {
   saveSessionDetails,
 } from '../utils/data/sessionDetailsDatabase.ts';
 import {
+  clearImportBatches,
+  deleteImportBatch,
+  loadImportBatch,
+  saveImportBatch,
+} from '../utils/data/importBatchesDatabase.ts';
+import {
+  applyImportWrite,
+  prepareSessions,
+  revertImportBatch,
+} from '../utils/imports/applyImport.ts';
+import {
+  rebuildPastSnapshots,
+  restoreSnapshots,
+} from '../utils/imports/importSnapshots.ts';
+import {
   clampWeight,
   sortWeightEntries,
 } from '../utils/measurements/weight.ts';
@@ -902,6 +917,65 @@ const deriveState = (userData: UserData) => {
   };
 };
 
+/** The phase-log links of many days at once, after an import or its undo. */
+const syncImportedPhaseLinks = (
+  userData: UserData,
+  {
+    foodDates,
+    removedWeightDates = new Set(),
+    removedBodyFatDates = new Set(),
+  }: {
+    foodDates: ReadonlySet<DateKey>;
+    removedWeightDates?: ReadonlySet<string>;
+    removedBodyFatDates?: ReadonlySet<string>;
+  }
+): UserData => {
+  const phaseLogV2 = mapPhaseLogs(userData.phaseLogV2, (log) => {
+    const links = { ...log.links };
+    if (foodDates.has(log.date)) {
+      links.nutritionDayKey = hasNutritionEntriesForDate(
+        userData.nutritionData,
+        log.date
+      )
+        ? log.date
+        : null;
+    }
+    if (links.weightEntryId && removedWeightDates.has(links.weightEntryId)) {
+      links.weightEntryId = null;
+    }
+    if (links.bodyFatEntryId && removedBodyFatDates.has(links.bodyFatEntryId)) {
+      links.bodyFatEntryId = null;
+    }
+    const changed = entriesOf(links).some(
+      ([key, value]) => (value ?? null) !== (log.links?.[key] ?? null)
+    );
+    return changed ? { ...log, links, updatedAt: Date.now() } : log;
+  });
+  return { ...userData, phaseLogV2 };
+};
+
+/**
+ * Saves the result of `change` first and shows it only once it is stored, so a
+ * failed write leaves the app as it was. `change` runs again on whatever the
+ * data became meanwhile (a step sync, a logged meal).
+ */
+const commitWhenSaved = async <Result extends { userData: UserData }>(
+  set: SetState,
+  get: GetState,
+  change: (state: EnergyMapState) => Result
+): Promise<Result | null> => {
+  const before = get();
+  const first = change(before);
+  if (!(await saveEnergyMapData(first.userData))) {
+    // Part of it may be on disk.
+    await saveEnergyMapData(get().userData);
+    return null;
+  }
+  const result = get().userData === before.userData ? first : change(get());
+  updateUserData(set, get, result.userData);
+  return result;
+};
+
 const updateUserData = (
   set: SetState,
   get: GetState,
@@ -1118,6 +1192,7 @@ export const useEnergyMapStore = createWithEqualityFn<
           keepDetailsOfSessions(sessionDetails, persisted)
         );
       }
+      await clearImportBatches();
 
       const nextUserData = normalizeLoadedUserData(persisted);
       set({ userData: nextUserData, ...deriveState(nextUserData) });
@@ -1125,6 +1200,88 @@ export const useEnergyMapStore = createWithEqualityFn<
       seedSnapshotsAfterLoad(get, {
         goalChanged: nextUserData.selectedGoal !== persisted?.selectedGoal,
       });
+      return true;
+    },
+
+    applyImportBatch: async (write) => {
+      const now = Date.now();
+      const id = createSessionId('imp', now);
+      const sessions = prepareSessions(write, now);
+      const withDetails = [...sessions.cardio, ...sessions.training].filter(
+        ({ details }) => details
+      );
+      for (const { record, details } of withDetails) {
+        if (details && (await saveSessionDetails(record.id, details))) {
+          record.hasDetails = true;
+        }
+      }
+
+      const result = await commitWhenSaved(set, get, (state) => {
+        const applied = applyImportWrite(state.userData, write, sessions, {
+          id,
+          now,
+        });
+        const linked = syncImportedPhaseLinks(applied.userData, {
+          foodDates: new Set(write.food.map(({ date }) => date)),
+        });
+        const { dailySnapshots, previous } = rebuildPastSnapshots(
+          linked,
+          applied.days,
+          {
+            cardioTypes: state.cardioTypes,
+            trainingTypes: state.trainingTypes,
+            todayKey: getTodayDateKey(),
+            now,
+          }
+        );
+        return {
+          userData: { ...linked, dailySnapshots },
+          batch: { ...applied.batch, previousSnapshots: previous },
+        };
+      });
+      if (!result) {
+        withDetails.forEach(({ record }) => deleteSessionDetails(record.id));
+        return null;
+      }
+
+      get().upsertDailySnapshot(getTodayDateKey());
+      return {
+        batch: result.batch,
+        canUndo: await saveImportBatch(result.batch),
+      };
+    },
+
+    undoImportBatch: async (batchId) => {
+      const batch = await loadImportBatch(batchId);
+      if (!batch) {
+        return false;
+      }
+      const result = await commitWhenSaved(set, get, (state) => {
+        const reverted = revertImportBatch(state.userData, batch);
+        const linked = syncImportedPhaseLinks(reverted.userData, {
+          foodDates: new Set(batch.food.map(({ date }) => date)),
+          removedWeightDates: reverted.removedWeightDates,
+          removedBodyFatDates: reverted.removedBodyFatDates,
+        });
+        return {
+          ...reverted,
+          userData: {
+            ...linked,
+            dailySnapshots: restoreSnapshots(linked, batch, reverted.days, {
+              cardioTypes: state.cardioTypes,
+              trainingTypes: state.trainingTypes,
+              todayKey: getTodayDateKey(),
+              now: Date.now(),
+            }),
+          },
+        };
+      });
+      if (!result) {
+        return false;
+      }
+      result.removedSessionIds.forEach(deleteSessionDetails);
+      await deleteImportBatch(batchId);
+      get().upsertDailySnapshot(getTodayDateKey());
       return true;
     },
 

@@ -246,4 +246,4 @@ export const HEART_RATE_ZONE_CLASSES: Readonly<
 
 /** Where a session's heart rate came from. */
 export const SESSION_HEART_RATE_SOURCES: readonly HeartRateSource[] =
-  Object.freeze(['manual', 'healthConnect', 'ble']);
+  Object.freeze(['manual', 'healthConnect', 'ble', 'file']);

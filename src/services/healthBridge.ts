@@ -79,3 +79,31 @@ export const requestHealthReadTypes = async (
   const result = await Health.requestAuthorization({ read: types });
   return Array.isArray(result?.readAuthorized) ? result.readAuthorized : [];
 };
+
+/**
+ * How far back the store lets the app read. Health Connect shares only about
+ * the last 30 days until the user also allows past data; `unsupported` means
+ * the installed Health Connect is too old to offer that. HealthKit has no cap.
+ */
+export type HistoryAccess = 'full' | 'refused' | 'unsupported';
+
+/** Like `requestHealthReadTypes`, plus access to data older than 30 days. */
+export const requestHealthHistory = async (
+  types: HealthDataType[]
+): Promise<{ authorized: HealthDataType[]; history: HistoryAccess }> => {
+  const result = await Health.requestAuthorization({
+    read: types,
+    requestHistoryAccess: true,
+  });
+  return {
+    authorized: Array.isArray(result?.readAuthorized)
+      ? result.readAuthorized
+      : [],
+    history:
+      isIOS() || result?.historyAccessAuthorized
+        ? 'full'
+        : result?.historyAccessAvailable === false
+          ? 'unsupported'
+          : 'refused',
+  };
+};

@@ -205,6 +205,7 @@ interface SettingsOpeners {
   calorieMap?: Opener;
   macroPicker?: Opener;
   clearCachedFoods?: Opener;
+  importHub?: Opener;
   importData?: (
     parsed: Extract<FullExportResult, { ok: true }>,
     onApplied: (applied: boolean) => void
@@ -2274,7 +2275,27 @@ const IntegrationsSection = ({
           <div className="flex items-center justify-between gap-3 px-3 py-2.5">
             <div className="min-w-0">
               <p className="text-foreground text-sm font-medium leading-tight">
-                Import from file
+                Import data
+              </p>
+              <p className="mt-0.5 text-xs text-muted">
+                Add past data from {healthSourceName} or another app&apos;s file
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => openers?.importHub?.()}
+              aria-label="Import data"
+              className={INTEGRATION_SECONDARY_ACTION_CLASS}
+            >
+              <Upload size={15} aria-hidden="true" />
+              Import
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 px-3 py-2.5">
+            <div className="min-w-0">
+              <p className="text-foreground text-sm font-medium leading-tight">
+                Restore a backup
               </p>
               <p className="mt-0.5 text-xs text-muted">
                 Replace the data on this device with an export file
@@ -2284,11 +2305,11 @@ const IntegrationsSection = ({
               type="button"
               onClick={() => importInputRef.current?.click()}
               disabled={busy !== null}
-              aria-label="Import data from file"
+              aria-label="Restore a backup"
               className={INTEGRATION_SECONDARY_ACTION_CLASS}
             >
               <Upload size={15} aria-hidden="true" />
-              {busy === 'import' ? 'Reading…' : 'Import'}
+              {busy === 'import' ? 'Reading…' : 'Restore'}
             </button>
             <input
               ref={importInputRef}

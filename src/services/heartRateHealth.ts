@@ -42,6 +42,7 @@ import type {
 } from '@capgo/capacitor-health';
 import type { HeartRateEntry } from '../types/measurements.ts';
 import type { DateKey } from '../types/primitives.ts';
+import type { ReadWindow } from '../utils/healthConnectWindow.ts';
 import type { TimeWindow } from '../types/sessions.ts';
 import type {
   HeartRateSampleSource,
@@ -102,6 +103,98 @@ const bucketValue = (bucket: AggregatedSample, key: AggregationType): number =>
   Number(bucket?.values?.[key] ?? (key === 'average' ? bucket?.value : NaN));
 
 /**
+ * Combines one local day's reads into its entry. `null` reads are failed ones;
+ * the live sync and the history import share this, so both agree on a day.
+ */
+const summarizeDay = (
+  dateKey: DateKey,
+  {
+    dayBuckets,
+    hourly,
+    restingSamples,
+    sessionIntervals,
+  }: {
+    dayBuckets: AggregatedSample[] | null;
+    hourly: AggregatedSample[] | null;
+    restingSamples: HealthSample[] | null;
+    sessionIntervals: TimeWindow[];
+  }
+): DailyHeartRate => {
+  // One local-day window normally yields one bucket; if a platform splits
+  // it, combine: extremes across buckets, mean of the bucket averages.
+  const pick = (key: AggregationType) =>
+    (dayBuckets ?? [])
+      .map((bucket) => bucketValue(bucket, key))
+      .filter(Number.isFinite);
+  const averages = pick('average');
+  const mins = pick('min');
+  const maxes = pick('max');
+
+  const latest = (restingSamples ?? [])
+    .filter((sample) => normalizeRestingHeartRate(sample?.value) != null)
+    .sort((a, b) =>
+      String(a?.endDate ?? a?.startDate).localeCompare(
+        String(b?.endDate ?? b?.startDate)
+      )
+    )
+    .pop();
+  let restingHr = latest ? normalizeRestingHeartRate(latest.value) : null;
+  let restingHrMethod: DailyHeartRate['restingHrMethod'] = latest
+    ? 'device'
+    : null;
+
+  // Hourly averages feed the waking-hours HR (advisory NEAT suggestion) and,
+  // when the device wrote no resting record, the estimated resting HR.
+  let wakingAvgHr = null;
+  if (dayBuckets?.length) {
+    wakingAvgHr = normalizeDailyHeartRate(
+      computeWakingHeartRate(hourly ?? [], {
+        excludeIntervals: sessionIntervals,
+      })
+    );
+    if (restingHr == null) {
+      restingHr = normalizeRestingHeartRate(
+        estimateRestingHrFromHourly(hourly ?? [])
+      );
+      restingHrMethod = restingHr == null ? null : 'estimated';
+    }
+  }
+
+  return {
+    date: dateKey,
+    avgHr: averages.length
+      ? normalizeDailyHeartRate(
+          averages.reduce((sum, value) => sum + value, 0) / averages.length
+        )
+      : null,
+    minHr: mins.length ? normalizeDailyHeartRate(Math.min(...mins)) : null,
+    maxHr: maxes.length ? normalizeDailyHeartRate(Math.max(...maxes)) : null,
+    wakingAvgHr,
+    restingHr,
+    restingHrMethod,
+  };
+};
+
+const readDayBuckets = (window: ReadWindow) =>
+  readAggregated({
+    dataType: 'heartRate',
+    ...window,
+    bucket: 'day',
+    aggregation: ['average', 'min', 'max'],
+  });
+
+const readHourlyBuckets = (window: ReadWindow) =>
+  readAggregated({
+    dataType: 'heartRate',
+    ...window,
+    bucket: 'hour',
+    aggregation: 'average',
+  });
+
+const readRestingSamples = (window: ReadWindow) =>
+  readSamples({ dataType: 'restingHeartRate', ...window, limit: 0 });
+
+/**
  * One local day's heart-rate summary, or `null` when the day has not started or
  * every read failed. `sessionIntervals` are the day's logged sessions, left out
  * of the waking HR.
@@ -120,98 +213,69 @@ export const readDailyHeartRate = async (
     return null;
   }
 
-  const dayBuckets = await readAggregated({
-    dataType: 'heartRate',
-    ...window,
-    bucket: 'day',
-    aggregation: ['average', 'min', 'max'],
+  const dayBuckets = await readDayBuckets(window);
+  const restingSamples = canReadResting
+    ? await readRestingSamples(window)
+    : null;
+  const hourly = dayBuckets?.length ? await readHourlyBuckets(window) : null;
+  const entry = summarizeDay(dateKey, {
+    dayBuckets,
+    hourly,
+    restingSamples,
+    sessionIntervals: options.sessionIntervals ?? [],
   });
+  return dayBuckets == null && entry.restingHr == null ? null : entry;
+};
 
-  let avgHr = null;
-  let minHr = null;
-  let maxHr = null;
-  if (dayBuckets?.length) {
-    // One local-day window normally yields one bucket; if a platform splits
-    // it, combine: extremes across buckets, mean of the bucket averages.
-    const averages = dayBuckets
-      .map((bucket) => bucketValue(bucket, 'average'))
-      .filter(Number.isFinite);
-    const mins = dayBuckets
-      .map((bucket) => bucketValue(bucket, 'min'))
-      .filter(Number.isFinite);
-    const maxes = dayBuckets
-      .map((bucket) => bucketValue(bucket, 'max'))
-      .filter(Number.isFinite);
-    avgHr = averages.length
-      ? normalizeDailyHeartRate(
-          averages.reduce((sum, value) => sum + value, 0) / averages.length
-        )
-      : null;
-    minHr = mins.length ? normalizeDailyHeartRate(Math.min(...mins)) : null;
-    maxHr = maxes.length ? normalizeDailyHeartRate(Math.max(...maxes)) : null;
-  }
-
-  let restingHr = null;
-  let restingHrMethod: DailyHeartRate['restingHrMethod'] = null;
-  if (canReadResting) {
-    const restingSamples = await readSamples({
-      dataType: 'restingHeartRate',
-      ...window,
-      limit: 0,
-    });
-    const latest = (restingSamples ?? [])
-      .filter((sample) => normalizeRestingHeartRate(sample?.value) != null)
-      .sort((a, b) =>
-        String(a?.endDate ?? a?.startDate).localeCompare(
-          String(b?.endDate ?? b?.startDate)
-        )
-      )
-      .pop();
-    if (latest) {
-      restingHr = normalizeRestingHeartRate(latest.value);
-      restingHrMethod = 'device';
+const groupByLocalDay = <Sample extends { startDate: string }>(
+  samples: Sample[] | null
+): Map<DateKey, Sample[]> => {
+  const byDay = new Map<DateKey, Sample[]>();
+  (samples ?? []).forEach((sample) => {
+    const dateKey = toLocalDateKey(sample.startDate);
+    if (dateKey) {
+      byDay.set(dateKey, [...(byDay.get(dateKey) ?? []), sample]);
     }
-  }
+  });
+  return byDay;
+};
 
-  // Hourly averages feed the waking-hours HR (advisory NEAT suggestion) and,
-  // when the device wrote no resting record, the estimated resting HR.
-  let wakingAvgHr = null;
-  if (dayBuckets?.length) {
-    const hourly = await readAggregated({
-      dataType: 'heartRate',
-      ...window,
-      bucket: 'hour',
-      aggregation: 'average',
-    });
-    wakingAvgHr = normalizeDailyHeartRate(
-      computeWakingHeartRate(hourly ?? [], {
-        excludeIntervals: options.sessionIntervals ?? [],
-      })
-    );
-    if (restingHr == null) {
-      const estimate = normalizeRestingHeartRate(
-        estimateRestingHrFromHourly(hourly ?? [])
-      );
-      if (estimate != null) {
-        restingHr = estimate;
-        restingHrMethod = 'estimated';
-      }
-    }
+/**
+ * Every day with heart-rate data in one window of `buildHistoryWindows`, or
+ * `null` when the window could not be read.
+ */
+export const readHeartRateDays = async (
+  window: ReadWindow,
+  {
+    canReadResting,
+    sessionIntervalsByDate,
+  }: {
+    canReadResting: boolean;
+    sessionIntervalsByDate: ReadonlyMap<DateKey, TimeWindow[]>;
   }
-
-  if (dayBuckets == null && restingHr == null) {
+): Promise<DailyHeartRate[] | null> => {
+  const noSamples: HealthSample[] = [];
+  const [dayBuckets, hourly, restingSamples] = await Promise.all([
+    readDayBuckets(window),
+    readHourlyBuckets(window),
+    canReadResting ? readRestingSamples(window) : noSamples,
+  ]);
+  if (!dayBuckets || !hourly || !restingSamples) {
     return null;
   }
-
-  return {
-    date: dateKey,
-    avgHr,
-    minHr,
-    maxHr,
-    wakingAvgHr,
-    restingHr,
-    restingHrMethod,
-  };
+  const bucketsByDay = groupByLocalDay(dayBuckets);
+  const hourlyByDay = groupByLocalDay(hourly);
+  const restingByDay = groupByLocalDay(restingSamples);
+  return Array.from(
+    new Set([...bucketsByDay.keys(), ...restingByDay.keys()]),
+    (dateKey) =>
+      summarizeDay(dateKey, {
+        dayBuckets: bucketsByDay.get(dateKey) ?? [],
+        hourly: hourlyByDay.get(dateKey) ?? [],
+        restingSamples: restingByDay.get(dateKey) ?? [],
+        sessionIntervals: sessionIntervalsByDate.get(dateKey) ?? [],
+      })
+  );
 };
 
 /**
@@ -220,14 +284,16 @@ export const readDailyHeartRate = async (
 export const readVo2MaxReadings = async ({
   startDate,
   endDate,
-}: Record<'startDate' | 'endDate', Date | string | number>): Promise<
-  { date: DateKey; vo2Max: number }[]
-> => {
+  limit = 60,
+}: Record<'startDate' | 'endDate', Date | string | number> & {
+  /** Readings to look at; 0 is all of them. */
+  limit?: number;
+}): Promise<{ date: DateKey; vo2Max: number }[]> => {
   const samples = await readSamples({
     dataType: 'vo2Max',
     startDate: new Date(startDate).toISOString(),
     endDate: new Date(endDate).toISOString(),
-    limit: 60,
+    limit,
     ascending: false,
   });
   const byDate = new Map<DateKey, number>();
@@ -244,7 +310,9 @@ export const readVo2MaxReadings = async ({
 /**
  * HR summary for a session window from raw wearable samples (one source,
  * time-weighted; see computeTimeWeightedHeartRate).
- * `excludeIntervals` are pauses to leave out.
+ * `excludeIntervals` are pauses to leave out. A read that fails is `null` like a
+ * workout without heart rate; `isStrict` throws instead, for a bulk import that
+ * must not save the difference.
  */
 export const readSessionHeartRate = async ({
   start,
@@ -252,12 +320,14 @@ export const readSessionHeartRate = async ({
   preferredSourceId,
   zoneModel,
   excludeIntervals,
+  isStrict = false,
 }: {
   start: Date | string | number;
   end: Date | string | number;
   preferredSourceId?: string | null;
   zoneModel?: HeartRateZoneModel | null;
   excludeIntervals?: TimeWindow[] | null;
+  isStrict?: boolean;
 }): Promise<SessionHeartRateRead | null> => {
   const startDate = new Date(start);
   const endDate = new Date(end);
@@ -276,6 +346,9 @@ export const readSessionHeartRate = async ({
     limit: 0,
     ascending: true,
   });
+  if (isStrict && !samples) {
+    throw new Error('Heart rate could not be read');
+  }
   const primary = selectPrimaryHeartRateSource(
     samples ?? [],
     preferredSourceId
@@ -318,22 +391,18 @@ const toLaps = (
   });
 
 /**
- * Workouts recorded on a local day, oldest first.
+ * Workouts recorded in a window, oldest first, or `null` when it could not be
+ * read.
  * `durationSeconds` is the platform's own figure (HealthKit leaves pauses out,
  * Health Connect does not). `title`, `isIndoor` and `laps` only come from iOS.
  */
-export const readWorkoutsForDate = async (
-  dateKey: DateKey,
-  now = new Date()
+export const readWorkouts = async (
+  window: ReadWindow
 ): Promise<HealthWorkout[] | null> => {
-  const window = buildLocalDayReadWindow(dateKey, now);
-  if (!window) {
-    return [];
-  }
   try {
     const result = await Health.queryWorkouts({
       ...window,
-      limit: 50,
+      limit: 0,
       ascending: true,
     });
     const workouts = Array.isArray(result?.workouts) ? result.workouts : [];
@@ -378,4 +447,13 @@ export const readWorkoutsForDate = async (
     warn('Workout read failed', error);
     return null;
   }
+};
+
+/** Workouts recorded on a local day, oldest first. */
+export const readWorkoutsForDate = async (
+  dateKey: DateKey,
+  now = new Date()
+): Promise<HealthWorkout[] | null> => {
+  const window = buildLocalDayReadWindow(dateKey, now);
+  return window ? readWorkouts(window) : [];
 };

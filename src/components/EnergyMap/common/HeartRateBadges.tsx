@@ -1,4 +1,4 @@
-import { Bluetooth, Watch } from 'lucide-react';
+import { Bluetooth, Watch, FileText } from 'lucide-react';
 import {
   HEART_RATE_ZONE_CLASSES,
   HEART_RATE_ZONE_KEYS,
@@ -77,6 +77,15 @@ export const HeartRateSourceGlyph = ({
       <Bluetooth
         size={size}
         aria-label="Heart rate from sensor"
+        className={`text-muted ${className}`}
+      />
+    );
+  }
+  if (source === 'file') {
+    return (
+      <FileText
+        size={size}
+        aria-label="Heart rate from a file"
         className={`text-muted ${className}`}
       />
     );

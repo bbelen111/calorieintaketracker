@@ -14,6 +14,7 @@ public class MainActivity extends BridgeActivity {
         // registered so far and ignores later ones.
         registerPlugin(NotificationReliabilityPlugin.class);
         registerPlugin(WorkoutDetailsPlugin.class);
+        registerPlugin(HealthNutritionPlugin.class);
 
         super.onCreate(savedInstanceState);
 

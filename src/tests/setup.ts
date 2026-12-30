@@ -30,8 +30,12 @@ afterEach(() => {
 // ---------------------------------------------------------------------------
 
 vi.mock('@capacitor/core', async () => {
-  const { CapacitorMock, NotificationReliabilityMock, WorkoutDetailsMock } =
-    await import('./mocks/capacitor.ts');
+  const {
+    CapacitorMock,
+    HealthNutritionMock,
+    NotificationReliabilityMock,
+    WorkoutDetailsMock,
+  } = await import('./mocks/capacitor.ts');
   return {
     Capacitor: CapacitorMock,
     registerPlugin: (name: string) => {
@@ -40,6 +44,9 @@ vi.mock('@capacitor/core', async () => {
       }
       if (name === 'WorkoutDetails') {
         return WorkoutDetailsMock;
+      }
+      if (name === 'HealthNutrition') {
+        return HealthNutritionMock;
       }
       return {};
     },

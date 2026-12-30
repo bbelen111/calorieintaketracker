@@ -131,6 +131,7 @@ import {
   getTodayDateKey,
   normalizeDateKey,
 } from '../../utils/data/dateKeys.ts';
+import { isAndroid } from '../../utils/platform.ts';
 import { closeTopmostStackedModal } from '../../utils/visuals/modalStack.ts';
 import type { ComponentProps, JSX } from 'react';
 import type { PluginListenerHandle } from '@capacitor/core';
@@ -155,6 +156,7 @@ type AnalysisContext = ComponentProps<
   typeof RollingEnergyBalanceModal
 >['analysisContext'];
 type MetricEntryCopy = Parameters<typeof useDatedMetricEntry>[0]['copy'];
+type ImportHubProps = ComponentProps<typeof ImportHubModal>;
 type ImportArgs = Parameters<EnergyMapActions['importUserData']>;
 
 const WeightTrackerModal = lazyModal(() =>
@@ -190,6 +192,11 @@ const SettingsModal = lazyModal(() =>
 const NotificationsModal = lazyModal(() =>
   import('./modals/fullscreen/NotificationsModal.tsx').then(
     (module) => module.NotificationsModal
+  )
+);
+const ImportHubModal = lazyModal(() =>
+  import('./modals/fullscreen/ImportHubModal.tsx').then(
+    (module) => module.ImportHubModal
   )
 );
 const FoodSearchModal = lazyModal(() =>
@@ -658,6 +665,22 @@ export const EnergyMapCalculator = () => {
   const { requestClose: hideSettingsModal, open: showSettingsModal } =
     settingsModal;
   const notificationsModal = useAnimatedModal();
+  const importHubModal = useAnimatedModal();
+  const { open: showImportHubModal } = importHubModal;
+  const [importHubKind, setImportHubKind] =
+    useState<ImportHubProps['initialKind']>(null);
+  const openImportHub = useCallback(() => {
+    setImportHubKind(null);
+    showImportHubModal();
+  }, [showImportHubModal]);
+  const openWeightImport = useCallback(() => {
+    setImportHubKind('weight');
+    showImportHubModal();
+  }, [showImportHubModal]);
+  const openBodyFatImport = useCallback(() => {
+    setImportHubKind('bodyFat');
+    showImportHubModal();
+  }, [showImportHubModal]);
   const [settingsPage, setSettingsPage] = useState('home');
   const { open: openSettingsSheet } = settingsModal;
   const {
@@ -1049,6 +1072,7 @@ export const EnergyMapCalculator = () => {
     dailyNeatOverrideModal,
     calorieMapModal,
     notificationsModal,
+    importHubModal,
     settingsModal,
     bodyFatEntryModal,
     bodyFatTrackerModal,
@@ -1079,6 +1103,7 @@ export const EnergyMapCalculator = () => {
     // Fallback for anything that is open but has no stacked dismissal.
     const modalStack = [
       confirmActionModal,
+      importHubModal,
       // Heart-rate children sit above their parents (pairing over the live
       // view, pickers/info/entry over Settings or the HR tracker, the live
       // view over the cardio/training form).
@@ -1219,6 +1244,7 @@ export const EnergyMapCalculator = () => {
     foodSearchModal,
     goalModal,
     heightModal,
+    importHubModal,
     mealTypePickerModal,
     macroPickerModal,
     phaseCreationModal,
@@ -3110,6 +3136,7 @@ export const EnergyMapCalculator = () => {
             onAddEntry={weightEntry.openAdd}
             onEditEntry={weightEntry.openEdit}
             onOpenHistory={openWeightHistory}
+            onImport={openWeightImport}
             canSwitchToBodyFat={userData.bodyFatTrackingEnabled}
             onSwitchToBodyFat={trackerCrossfade.switchToBodyFat}
             fadeIn={trackerCrossfade.fadeIn.weight}
@@ -3131,6 +3158,7 @@ export const EnergyMapCalculator = () => {
               onAddEntry={bodyFatEntry.openAdd}
               onEditEntry={bodyFatEntry.openEdit}
               onOpenHistory={openBodyFatHistory}
+              onImport={openBodyFatImport}
               onSwitchToWeight={trackerCrossfade.switchToWeight}
               fadeIn={trackerCrossfade.fadeIn.bodyFat}
               onEntered={trackerCrossfade.handleBodyFatEntered}
@@ -3427,6 +3455,7 @@ export const EnergyMapCalculator = () => {
                 calorieMap: showCalorieMapModal,
                 macroPicker: openMacroPickerModal,
                 clearCachedFoods: handleClearCachedFoods,
+                importHub: openImportHub,
                 importData: handleImportData,
                 notificationTimePicker: openNotificationTimePicker,
                 ...heartRateSettingsOpeners,
@@ -3449,6 +3478,22 @@ export const EnergyMapCalculator = () => {
                 back: handleSettingsBack,
               },
             }}
+          />
+        </Suspense>
+      )}
+
+      {(importHubModal.isOpen || importHubModal.isClosing) && (
+        <Suspense fallback={null}>
+          <ImportHubModal
+            isOpen={importHubModal.isOpen}
+            isClosing={importHubModal.isClosing}
+            onClose={importHubModal.requestClose}
+            initialKind={importHubKind}
+            onRestoreBackup={handleImportData}
+            onRequestConfirm={requestConfirmAction}
+            onManageAccess={
+              isAndroid() ? healthConnect.openSettings : undefined
+            }
           />
         </Suspense>
       )}

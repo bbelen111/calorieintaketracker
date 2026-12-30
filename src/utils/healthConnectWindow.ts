@@ -109,6 +109,56 @@ export const buildLocalDayReadWindow = (
   return { startDate: start.toISOString(), endDate: end.toISOString() };
 };
 
+/** Days one aggregate read of past data covers. */
+export const HISTORY_WINDOW_DAYS = 30;
+
+/**
+ * Covers the local days from `firstDay` to `now` with read windows, newest
+ * first. Past data is aggregated in day buckets, which are a fixed 24 h on
+ * Android, so a window never spans a clock change: the 23 or 25 hour day gets a
+ * window of its own. (One read per day, as the live sync does, would exhaust
+ * Health Connect's read quota within a year of history.)
+ */
+export const buildHistoryWindows = (
+  firstDay: Date | number,
+  now: Date | number = new Date()
+): ReadWindow[] => {
+  const end = new Date(now);
+  const first = getStartOfLocalDay(new Date(firstDay));
+  const windows: { start: Date; end: Date; days: number; isPlain: boolean }[] =
+    [];
+  for (
+    let day = getStartOfLocalDay(end);
+    day >= first;
+    day = new Date(day.getFullYear(), day.getMonth(), day.getDate() - 1)
+  ) {
+    const nextDay = new Date(
+      day.getFullYear(),
+      day.getMonth(),
+      day.getDate() + 1
+    );
+    const isPlain = day.getTimezoneOffset() === nextDay.getTimezoneOffset();
+    const current = windows.at(-1);
+    if (current?.isPlain && isPlain && current.days < HISTORY_WINDOW_DAYS) {
+      current.start = day;
+      current.days += 1;
+    } else {
+      windows.push({
+        start: day,
+        end: nextDay < end ? nextDay : end,
+        days: 1,
+        isPlain,
+      });
+    }
+  }
+  return windows
+    .filter((window) => window.end > window.start)
+    .map((window) => ({
+      startDate: window.start.toISOString(),
+      endDate: window.end.toISOString(),
+    }));
+};
+
 /** Local `YYYY-MM-DD` of an ISO timestamp / Date / epoch ms (null if invalid). */
 export const toLocalDateKey = (
   value: Date | string | number | null | undefined

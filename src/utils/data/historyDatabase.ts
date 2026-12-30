@@ -18,6 +18,7 @@ interface HistoryDocuments {
 const DB_NAME = 'energyMapHistory';
 const HISTORY_TABLE = 'historyDocuments';
 export const SESSION_DETAILS_TABLE = 'sessionDetails';
+export const IMPORT_BATCHES_TABLE = 'importBatches';
 
 let dbInstance: Dexie | null = null;
 
@@ -41,6 +42,11 @@ export const getDatabase = (): Dexie | null => {
   db.version(2).stores({
     [HISTORY_TABLE]: '&id, updatedAt',
     [SESSION_DETAILS_TABLE]: '&id, updatedAt',
+  });
+  db.version(3).stores({
+    [HISTORY_TABLE]: '&id, updatedAt',
+    [SESSION_DETAILS_TABLE]: '&id, updatedAt',
+    [IMPORT_BATCHES_TABLE]: '&id, createdAt',
   });
 
   dbInstance = db;

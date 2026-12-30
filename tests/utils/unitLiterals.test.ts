@@ -40,6 +40,16 @@ const ALLOWED = {
   'src/components/EnergyMap/modals/pickers/FoodPortionModal.tsx': ['oz'],
   // The kcal field and its label; kJ users get their own picker.
   'src/utils/food/nutrientPicker.ts': ['kcal', 'kcal'],
+  // The units an imported file is in, whatever the user's preference.
+  'src/utils/imports/files/cronometer.ts': ['Energy (kcal)', 'Energy (kJ)'],
+  'src/utils/imports/files/matchColumns.ts': [
+    'kg',
+    'lb',
+    'kcal',
+    'kJ',
+    'km',
+    'mi',
+  ],
 };
 
 const listSourceFiles = (folder: string): string[] =>

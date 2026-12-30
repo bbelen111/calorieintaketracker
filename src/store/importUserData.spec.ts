@@ -10,6 +10,7 @@ const { table, failures } = vi.hoisted(() => ({
 // surface is all `saveEnergyMapData` ever touches.
 vi.mock('../utils/data/historyDatabase.ts', () => ({
   SESSION_DETAILS_TABLE: 'sessionDetails',
+  IMPORT_BATCHES_TABLE: 'importBatches',
   getDatabase: () => null,
   loadAllHistoryDocuments: vi.fn(async () => ({
     available: true,

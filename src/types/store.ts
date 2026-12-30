@@ -4,6 +4,7 @@ import type {
 } from '../utils/calculations/calculations.ts';
 import type { StoredUserData } from '../utils/data/storage.ts';
 import type { FoodEntry, FoodFavourite, FoodItem, Recipe } from './food.ts';
+import type { ImportBatch, ImportWrite } from './imports.ts';
 import type { HeartRateEntry, StepEntry } from './measurements.ts';
 import type {
   GoalKey,
@@ -78,6 +79,15 @@ export interface EnergyMapActions
     importedData: StoredUserData,
     sessionDetails?: SessionDetailsRecord[] | null
   ) => Promise<boolean>;
+  /**
+   * Adds a confirmed import (`resolveImportWrite`) to the user's data, or
+   * returns `null` and changes nothing when it could not be saved.
+   */
+  applyImportBatch: (
+    write: ImportWrite
+  ) => Promise<{ batch: ImportBatch; canUndo: boolean } | null>;
+  /** Takes one import back; returns whether it was. */
+  undoImportBatch: (batchId: string) => Promise<boolean>;
   handleUserDataChange: <Field extends keyof UserData>(
     field: Field,
     value: UserData[Field]

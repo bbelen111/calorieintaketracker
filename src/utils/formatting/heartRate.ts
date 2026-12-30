@@ -17,6 +17,7 @@ export const describeRestingHrMethod = (
 const SESSION_SOURCE_LABELS: Record<string, string> = {
   healthConnect: 'From watch',
   ble: 'From sensor',
+  file: 'From a file',
   manual: 'Entered',
 };
 
