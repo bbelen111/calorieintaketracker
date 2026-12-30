@@ -1,5 +1,8 @@
 import { buildBezierPaths } from '../visuals/bezierPath.ts';
-import { calculateTrapezoidalWindowAverage, getRecentPair } from './weight.ts';
+import {
+  calculateMetricTrend,
+  calculateTrapezoidalWindowAverage,
+} from './weight.ts';
 import { getTodayDateKey, normalizeDateKey } from '../data/dateKeys.ts';
 import { getTrendLabelThresholds } from '../../constants/goals/goalDefinitions.ts';
 import type { SparklineOptions } from './weight.ts';
@@ -9,8 +12,6 @@ import type {
   MonthGroup,
 } from '../../types/measurements.ts';
 import type { Untrusted } from '../../types/primitives.ts';
-
-const MS_PER_DAY = 86_400_000;
 
 export const MIN_BODY_FAT_PERCENT = 2;
 export const MAX_BODY_FAT_PERCENT = 60;
@@ -60,19 +61,6 @@ export const sortBodyFatEntries = (entries: unknown): BodyFatEntry[] => {
     .sort((a, b) => a.date.localeCompare(b.date));
 };
 
-const getDateFromKey = (dateKey: unknown): Date | null => {
-  const normalized = normalizeDateKey(dateKey);
-  if (!normalized) {
-    return null;
-  }
-
-  const date = new Date(`${normalized}T00:00:00Z`);
-  if (Number.isNaN(date.getTime())) {
-    return null;
-  }
-  return date;
-};
-
 // Label edges are sized from the goal table's body-fat bands (Lean Bulk is
 // 0.08-0.15 %/wk), not the weight numbers this used to reuse.
 const TREND_LABEL_THRESHOLDS = getTrendLabelThresholds('bodyFat');
@@ -101,88 +89,13 @@ const resolveTrendLabel = (weeklyRate: number): string => {
 export const calculateBodyFatTrend = (
   entries: unknown,
   windowDays = 30
-): MetricTrend<BodyFatEntry> => {
-  const sorted = sortBodyFatEntries(entries);
-  if (sorted.length < 2) {
-    return {
-      label: sorted.length ? 'Need more data' : 'No data yet',
-      delta: 0,
-      weeklyRate: 0,
-      direction: 'flat',
-      sampleRange: sorted,
-      isStaleFallback: false,
-    };
-  }
-
-  const latest = sorted[sorted.length - 1];
-  const latestDate = getDateFromKey(latest.date);
-  if (!latestDate) {
-    return {
-      label: 'No data yet',
-      delta: 0,
-      weeklyRate: 0,
-      direction: 'flat',
-      sampleRange: sorted.slice(-2),
-      isStaleFallback: false,
-    };
-  }
-
-  const windowStartTime = latestDate.getTime() - windowDays * MS_PER_DAY;
-  const windowEntries = sorted.filter((entry) => {
-    const date = getDateFromKey(entry.date);
-    if (!date) {
-      return false;
-    }
-    return date.getTime() >= windowStartTime;
-  });
-
-  const sample =
-    windowEntries.length >= 2 ? windowEntries : getRecentPair(sorted);
-  if (!sample) {
-    return {
-      label: 'Need more data',
-      delta: 0,
-      weeklyRate: 0,
-      direction: 'flat',
-      sampleRange: sorted,
-      isStaleFallback: true,
-    };
-  }
-
-  const first = sample[0];
-  const firstDate = getDateFromKey(first.date);
-  const final = sample[sample.length - 1];
-  const finalDate = getDateFromKey(final.date);
-
-  if (!firstDate || !finalDate) {
-    return {
-      label: 'No data yet',
-      delta: 0,
-      weeklyRate: 0,
-      direction: 'flat',
-      sampleRange: sample,
-      isStaleFallback: false,
-    };
-  }
-
-  const dayCount = Math.max(
-    Math.round((finalDate.getTime() - firstDate.getTime()) / MS_PER_DAY),
-    1
+): MetricTrend<BodyFatEntry> =>
+  calculateMetricTrend(
+    sortBodyFatEntries(entries),
+    windowDays,
+    ({ bodyFat }) => bodyFat,
+    resolveTrendLabel
   );
-  const delta = final.bodyFat - first.bodyFat;
-  const weeklyRate = (delta / dayCount) * 7;
-  const direction = delta === 0 ? 'flat' : delta > 0 ? 'up' : 'down';
-  const label = resolveTrendLabel(weeklyRate);
-
-  return {
-    label,
-    delta,
-    weeklyRate,
-    direction,
-    sampleRange: sample,
-    isStaleFallback: false,
-  };
-};
 
 export const createBodyFatSparklinePoints = (
   entries: unknown,

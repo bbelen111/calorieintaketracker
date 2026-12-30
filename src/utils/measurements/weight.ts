@@ -158,90 +158,94 @@ export const getRecentPair = <Entry extends { date: DateKey }>(
   return spanDays <= MAX_TREND_FALLBACK_SPAN_DAYS ? [first, last] : null;
 };
 
-export const calculateWeightTrend = (
-  entries: unknown,
-  windowDays = 30
-): MetricTrend<WeightEntry> => {
-  const sorted = sortWeightEntries(entries);
-  if (sorted.length < 2) {
-    return {
-      label: sorted.length ? 'Need more data' : 'No data yet',
-      delta: 0,
-      weeklyRate: 0,
-      direction: 'flat',
-      sampleRange: sorted,
-      isStaleFallback: false,
-    };
+/** Least-squares line through `points`; flat through their mean if x is constant. */
+export const fitLine = (
+  points: readonly { x: number; y: number }[]
+): { slope: number; at: (x: number) => number } => {
+  const meanX = points.reduce((sum, { x }) => sum + x, 0) / points.length;
+  const meanY = points.reduce((sum, { y }) => sum + y, 0) / points.length;
+  let covariance = 0;
+  let variance = 0;
+  for (const { x, y } of points) {
+    covariance += (x - meanX) * (y - meanY);
+    variance += (x - meanX) ** 2;
   }
+  const slope = variance > 0 ? covariance / variance : 0;
+  return { slope, at: (x) => meanY + slope * (x - meanX) };
+};
 
-  const latest = sorted[sorted.length - 1];
-  const latestDate = getDateFromKey(latest.date);
-  if (!latestDate) {
-    return {
-      label: 'No data yet',
-      delta: 0,
-      weeklyRate: 0,
-      direction: 'flat',
-      sampleRange: sorted.slice(-2),
-      isStaleFallback: false,
-    };
-  }
+/** A weekly rate that reads "0.00" has no direction. */
+const FLAT_WEEKLY_RATE = 0.005;
 
-  const windowStartTime = latestDate.getTime() - windowDays * MS_PER_DAY;
-  const windowEntries = sorted.filter((entry) => {
-    const date = getDateFromKey(entry.date);
-    if (!date) {
-      return false;
-    }
-    return date.getTime() >= windowStartTime;
+/**
+ * Pace of any tracked metric over the `windowDays` before its latest entry:
+ * the line fitted through every reading, so one odd reading at either end
+ * cannot decide it. `sorted` is oldest first.
+ */
+export const calculateMetricTrend = <Entry extends { date: DateKey }>(
+  sorted: Entry[],
+  windowDays: number,
+  readValue: (entry: Entry) => number,
+  resolveLabel: (weeklyRate: number) => string
+): MetricTrend<Entry> => {
+  const withoutTrend = (
+    label: string,
+    isStaleFallback: boolean
+  ): MetricTrend<Entry> => ({
+    label,
+    delta: 0,
+    weeklyRate: 0,
+    direction: 'flat',
+    sampleRange: sorted,
+    isStaleFallback,
   });
+  if (sorted.length < 2) {
+    return withoutTrend(
+      sorted.length ? 'Need more data' : 'No data yet',
+      false
+    );
+  }
 
+  const dayOf = (entry: Entry) =>
+    Date.parse(`${entry.date}T00:00:00Z`) / MS_PER_DAY;
+  const windowStart = dayOf(sorted[sorted.length - 1]) - windowDays;
+  const windowEntries = sorted.filter((entry) => dayOf(entry) >= windowStart);
   const sample =
     windowEntries.length >= 2 ? windowEntries : getRecentPair(sorted);
   if (!sample) {
-    return {
-      label: 'Need more data',
-      delta: 0,
-      weeklyRate: 0,
-      direction: 'flat',
-      sampleRange: sorted,
-      isStaleFallback: true,
-    };
+    return withoutTrend('Need more data', true);
   }
 
-  const first = sample[0];
-  const firstDate = getDateFromKey(first.date);
-  const final = sample[sample.length - 1];
-  const finalDate = getDateFromKey(final.date);
-
-  if (!firstDate || !finalDate) {
-    return {
-      label: 'No data yet',
-      delta: 0,
-      weeklyRate: 0,
-      direction: 'flat',
-      sampleRange: sample,
-    };
-  }
-
-  const dayCount = Math.max(
-    Math.round((finalDate.getTime() - firstDate.getTime()) / MS_PER_DAY),
-    1
+  const { slope } = fitLine(
+    sample.map((entry) => ({ x: dayOf(entry), y: readValue(entry) }))
   );
-  const delta = final.weight - first.weight;
-  const weeklyRate = (delta / dayCount) * 7;
-  const direction = delta === 0 ? 'flat' : delta > 0 ? 'up' : 'down';
-  const label = resolveTrendLabel(weeklyRate);
+  const weeklyRate = slope * 7;
 
   return {
-    label,
-    delta,
+    label: resolveLabel(weeklyRate),
+    delta: slope * (dayOf(sample[sample.length - 1]) - dayOf(sample[0])),
     weeklyRate,
-    direction,
+    direction:
+      Math.abs(weeklyRate) < FLAT_WEEKLY_RATE
+        ? 'flat'
+        : weeklyRate > 0
+          ? 'up'
+          : 'down',
     sampleRange: sample,
     isStaleFallback: false,
   };
 };
+
+export const calculateWeightTrend = (
+  entries: unknown,
+  windowDays = 30
+): MetricTrend<WeightEntry> =>
+  calculateMetricTrend(
+    sortWeightEntries(entries),
+    windowDays,
+    ({ weight }) => weight,
+    resolveTrendLabel
+  );
 
 export const createSparklinePoints = (
   entries: unknown,

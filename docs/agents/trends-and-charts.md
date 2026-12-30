@@ -14,8 +14,9 @@
 
 - `getWindowDateKeys(endDateKey, n)` in `utils/data/dateKeys.ts` builds exactly `n` consecutive UTC date keys `[E−(n−1) … E]`. It validates format **and** canonical round-trip (rejects non-canonical keys like `'2026-02-31'` that JS date coercion would silently accept) and returns `[]` on invalid input. Use it for any day-window iteration instead of hand-rolled date arithmetic.
 
-### Capped Trend Fallback (data honesty)
+### Trend Rate and Capped Fallback (data honesty)
 
+- `calculateMetricTrend` (`weight.ts`) is the one pace calculation, shared by `calculateWeightTrend` and `calculateBodyFatTrend`: the least-squares slope (`fitLine`) through **every** reading in the window, times 7. Never compare the first entry with the last: one salty dinner at either end used to flip the verdict. `delta` is the fitted change over the sample. `fitLine` also serves `utils/phases/phaseTrend.ts`.
 - `calculateWeightTrend` / `calculateBodyFatTrend` fall back to the last two entries **only when their span ≤ `MAX_TREND_FALLBACK_SPAN_DAYS` (14 days)**. Otherwise they return `'Need more data'` with `isStaleFallback: true` instead of presenting a stale rate as current behaviour.
 
 ### Trend Availability Gate (goal alignment)

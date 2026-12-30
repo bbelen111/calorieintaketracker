@@ -105,3 +105,43 @@ test('calculateBodyFatTrend mirrors the capped fallback behaviour', () => {
   assert.equal(staleTrend.label, 'Need more data');
   assert.equal(staleTrend.isStaleFallback, true);
 });
+
+test('one odd last reading does not decide the pace', () => {
+  // Losing 0.1 kg a day for two weeks, then a salty dinner.
+  const entries = Array.from({ length: 14 }, (_, day) => ({
+    date: addDays('2026-03-01', day),
+    weight: 80 - day * 0.1,
+  }));
+  const steady = calculateWeightTrend(entries, 14);
+  assert.ok(Math.abs(steady.weeklyRate + 0.7) < 0.01);
+
+  const spiked = calculateWeightTrend(
+    [...entries, { date: '2026-03-15', weight: 80.2 }],
+    14
+  );
+  assert.equal(spiked.direction, 'down');
+  assert.ok(spiked.weeklyRate < -0.35);
+});
+
+test('two readings give the change between them, and equal ones are flat', () => {
+  const pair = calculateWeightTrend(
+    [
+      { date: '2026-03-01', weight: 80 },
+      { date: '2026-03-08', weight: 79.5 },
+    ],
+    7
+  );
+  assert.ok(Math.abs(pair.weeklyRate + 0.5) < 1e-9);
+  assert.ok(Math.abs(pair.delta + 0.5) < 1e-9);
+
+  const level = calculateBodyFatTrend(
+    [
+      { date: '2026-03-01', bodyFat: 20 },
+      { date: '2026-03-05', bodyFat: 20 },
+      { date: '2026-03-08', bodyFat: 20 },
+    ],
+    7
+  );
+  assert.equal(level.direction, 'flat');
+  assert.equal(level.label, 'Stable');
+});

@@ -4,6 +4,7 @@
  * Time runs in ACTIVE days: a break takes no time and its weigh-ins are left
  * out, so the water weight of a holiday is not read as a change of pace.
  */
+import { fitLine } from '../measurements/weight.ts';
 import {
   countBreakDays,
   currentRevision,
@@ -61,21 +62,8 @@ const collectWeighIns = (
     : [{ day: 0, weight: phase.revisions[0].weight }, ...points];
 };
 
-const fitLine = (
-  points: readonly WeighIn[]
-): { slope: number; at: (day: number) => number } => {
-  const meanDay = points.reduce((sum, { day }) => sum + day, 0) / points.length;
-  const meanWeight =
-    points.reduce((sum, { weight }) => sum + weight, 0) / points.length;
-  let covariance = 0;
-  let variance = 0;
-  for (const { day, weight } of points) {
-    covariance += (day - meanDay) * (weight - meanWeight);
-    variance += (day - meanDay) ** 2;
-  }
-  const slope = variance > 0 ? covariance / variance : 0;
-  return { slope, at: (day) => meanWeight + slope * (day - meanDay) };
-};
+const fitWeighIns = (points: readonly WeighIn[]) =>
+  fitLine(points.map(({ day, weight }) => ({ x: day, y: weight })));
 
 const levelOf = (points: readonly WeighIn[], today: number): number => {
   const last = points[points.length - 1];
@@ -84,7 +72,7 @@ const levelOf = (points: readonly WeighIn[], today: number): number => {
     recent.length >= LEVEL_MIN_POINTS &&
     last.day - recent[0].day >= LEVEL_MIN_SPAN_DAYS
   ) {
-    return fitLine(recent).at(last.day);
+    return fitWeighIns(recent).at(last.day);
   }
   const week = points.filter(({ day }) => day > last.day - AVERAGE_WINDOW_DAYS);
   // In the first days the starting weight would hold the average back.
@@ -117,7 +105,7 @@ export const paceOn = (
     ? points[points.length - 1].day - points[0].day
     : 0;
   return points.length >= PACE_MIN_POINTS && span >= PACE_MIN_SPAN_DAYS
-    ? fitLine(points).slope
+    ? fitWeighIns(points).slope
     : null;
 };
 

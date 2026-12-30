@@ -192,18 +192,17 @@ export const WeightTrendInfoModal = ({
               <span className="text-accent-blue font-semibold">
                 selectable time window
               </span>{' '}
-              (30 days, 90 days, 6 months, or all available data).
+              (7, 14 or 30 days).
             </p>
             <p>
-              The trend compares the earliest and latest entries in the chosen
-              window (anchored to your latest weigh-in) and converts that change
-              into a{' '}
+              A line is fitted through every reading in the window (anchored to
+              your latest weigh-in), and its slope is your{' '}
               <span className="text-accent-blue font-semibold">
                 weekly rate of change
               </span>
-              . If a window has fewer than two points, the app falls back to
-              your latest two entries so a trend can still be shown. Longer
-              windows are smoother; shorter windows emphasize recent changes.
+              . One unusually high or low reading therefore moves it only a
+              little. If a window has fewer than two readings, your latest two
+              are used instead.
             </p>
             <p>
               This is a trend estimate, not a day-to-day verdict—normal scale
