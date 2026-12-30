@@ -29,9 +29,9 @@ interface PhaseWeeksModalProps extends PhaseSheetState {
   onOpenDay: (date: DateKey) => void;
 }
 
-/** A week to come cannot be opened, so it has no fill. */
+/** A week to come cannot be opened, so it is fainter and has no arrow. */
 const TO_COME_CARD =
-  'flex items-center gap-3 rounded-xl border border-dashed border-border px-3.5 py-3';
+  'flex items-center gap-3 rounded-xl bg-surface-highlight/20 px-3.5 py-3';
 
 export const PhaseWeeksModal = ({
   isOpen,
@@ -120,7 +120,7 @@ export const PhaseWeeksModal = ({
                 className="flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left transition-colors md:hover:bg-surface-highlight/60 active:bg-surface-highlight/70 focus-ring"
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold text-foreground">
+                  <span className="block text-base font-semibold leading-snug text-foreground">
                     Week {week.number}
                     {week.isCurrent ? ', this week' : ''}
                   </span>
@@ -130,7 +130,7 @@ export const PhaseWeeksModal = ({
                   </span>
                 </span>
                 <span className="shrink-0 text-right">
-                  <span className="block text-sm font-semibold tabular-nums text-foreground">
+                  <span className="block text-base font-semibold leading-snug tabular-nums text-foreground">
                     {week.weightChange === null
                       ? '—'
                       : bodyWeight.formatDelta(week.weightChange)}
@@ -170,7 +170,7 @@ export const PhaseWeeksModal = ({
           plannedWeeks.map((week) => (
             <div key={week.number} className={TO_COME_CARD}>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-foreground">
+                <p className="text-base font-semibold leading-snug text-foreground/80">
                   Week {week.number}
                 </p>
                 <p className="mt-0.5 text-xs text-muted">
@@ -179,7 +179,7 @@ export const PhaseWeeksModal = ({
               </div>
               {targetWeight !== null && (
                 <p className="shrink-0 text-right text-xs tabular-nums text-muted">
-                  <span className="block text-sm">
+                  <span className="block text-base leading-snug">
                     {bodyWeight.format(week.weight, { fixed: 1 })}
                   </span>
                   <span className="mt-0.5 block">
@@ -187,13 +187,12 @@ export const PhaseWeeksModal = ({
                   </span>
                 </p>
               )}
-              <span aria-hidden="true" className="w-4 shrink-0" />
             </div>
           ))}
         {isRunning && lastWeek >= firstExtra && (
           <div className={TO_COME_CARD}>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-foreground">
+              <p className="text-base font-semibold leading-snug text-foreground/80">
                 {lastWeek === firstExtra
                   ? `Week ${lastWeek}`
                   : `Weeks ${firstExtra} to ${lastWeek}`}
@@ -204,7 +203,7 @@ export const PhaseWeeksModal = ({
             </div>
             <p className="shrink-0 text-right text-xs tabular-nums text-muted">
               {targetWeight !== null && (
-                <span className="block text-sm">
+                <span className="block text-base leading-snug">
                   {bodyWeight.format(targetWeight, { fixed: 1 })}
                 </span>
               )}
@@ -212,7 +211,6 @@ export const PhaseWeeksModal = ({
                 {formatPhaseDate(end, today)}
               </span>
             </p>
-            <span aria-hidden="true" className="w-4 shrink-0" />
           </div>
         )}
       </div>
