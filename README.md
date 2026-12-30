@@ -76,8 +76,8 @@ It ships as a single **React + Vite** bundle wrapped by **Capacitor** into nativ
 
 - **Comprehensive Calorie Tracking** — Foods, steps, cardio, and training sessions
 - **Smart TDEE Calculations** — BMR (Mifflin-St Jeor / Katch-McArdle), activity multipliers, EPOC, adaptive thermogenesis, Smart TEF
-- **Phase Management** — Dual-mode phase creation (`goal` / `target`) with smart planning, always-visible goal prediction card, and daily logs/metrics
-- **Phase-Based Analytics** — Weight trends, nutrition rollups, daily snapshots
+- **Phases** — Plans with an end: pick a pace and a target weight or a date, and the phase sets each day's calories, forecasts the finish, offers a weekly check-in and closes with a review
+- **Trends & Analytics** — Weight trends, nutrition rollups, daily snapshots
 - **Barcode Scanning** — Native barcode lookup via Capacitor
 - **Step Sync** — Health Connect on Android, read-only HealthKit on iOS, through one hook (no step double-counting)
 - **Calorie-Target Step Estimates** — Optionally use the active Calorie Target's estimated steps in today's TDEE when tracked steps are unavailable, always labelled `Est.` and frozen into that day's snapshot
@@ -85,7 +85,7 @@ It ships as a single **React + Vite** bundle wrapped by **Capacitor** into nativ
 - **One-Time Card Hints** — Card footer prompts collapse after the card's first tap and the chevron moves beside the count, title or value; reset from Settings → Home & Tips → Tips
 - **Tracker Quick Date Picker** — Tap the month pill for an inline 6-week calendar with intake-progress rims, year jump and swipe month navigation; the full Calendar remains one tap away
 - **Goal Comparison** — A **Compare Goals** tab in the calorie breakdown computes every goal's target and weekly rate from the same live calculator
-- **Smart Local & Push Notifications** — On-device reminders that skip once logged (weigh-in, meals, steps, evening ledger, NEAT check-in), phase milestones, Smart AT unlock alert, weekly rolling-balance digest, EPOC refuel, unimported health workouts, live HR recording guard, quiet hours, plus optional anonymous remote announcements
+- **Smart Local & Push Notifications** — On-device reminders that skip once logged (weigh-in, meals, steps, evening ledger, NEAT check-in), phase reminders, Smart AT unlock alert, weekly rolling-balance digest, EPOC refuel, unimported health workouts, live HR recording guard, quiet hours, plus optional anonymous remote announcements
 - **Offline-First** — SQLite local food catalog (13k+ foods) queried in-browser via `sql.js`, IndexedDB history
 - **AI-Powered Food Parsing** — OpenRouter-backed food entry assistance with Fast / Balanced / Precision quality modes
 - **Bundle-Split Performance** — Heavy modals, the store and data/AI services are lazy-loaded/split to reduce startup cost
@@ -218,7 +218,7 @@ App.tsx (theme + backdrop management, store hydration gate)
 
 Performance loading strategy:
   - Fullscreen heavy modals (`CalorieMapModal`, trackers, `SettingsModal`, `FoodSearchModal`, etc.) are lazy-loaded (`React.lazy` + `Suspense`); the month calendar popover and Insights cards stay lazy/shared
-  - Additional high-traffic modals (`CalorieBreakdown`, `Training`, `Cardio`, `PhaseCreation`, `DailyLog`) are also lazy-loaded
+  - Additional high-traffic modals (`CalorieBreakdown`, `Training`, `Cardio`, phase sheets) are also lazy-loaded
   - Lazy modal mounts are guarded by `isOpen || isClosing` to preserve exit animations
   - `foodCatalog` and `openrouter` services are loaded dynamically in heavy flows
 
@@ -229,7 +229,7 @@ Persistence:
     ├─ bodyFatEntries
     ├─ stepEntries
     ├─ nutritionData
-    ├─ phaseLogV2
+    ├─ phasePlans
     ├─ cardioSessions
     ├─ trainingSessions
     ├─ cachedFoods
@@ -256,7 +256,7 @@ User Action
 
 The store's canonical fields (computed via `deriveState`) are:
 - `bmr`, `trainingCalories`, `totalCardioBurn`, `tdee`
-- Sorted entry arrays, resolved type catalogs, phase projections
+- Sorted entry arrays, resolved type catalogs
 - Daily snapshots cache
 
 **Never duplicate these calculations.** Always consume from the store.
@@ -274,7 +274,7 @@ src/
 │   │   │                          #   filter controls, entry card)
 │   │   ├─ pickers/                # Value selectors (Age, Duration, Macro, Numeric, etc.)
 │   │   ├─ info/                   # Info/reference modals (BmiInfo, BmrInfo, TefInfo, DayLedger, CalorieBreakdown, ...)
-│   │   ├─ forms/                  # Data entry (QuickCardioModal, GoalModal, PhaseCreationModal,
+│   │   ├─ forms/                  # Data entry (QuickCardioModal, GoalModal,
 │   │   │                          #   DailyNeatOverrideModal, RestingHeartRateEntryModal, etc.)
 │   │   ├─ lists/                  # Browseable lists (CalorieTarget, CardioFavourites, ...)
 │   │   └─ common/                 # ConfirmActionModal, CalendarModal (shared Tracker + Ledger calendar)
@@ -294,15 +294,13 @@ src/
 │   │   ├─ dayLedgerPresentation.ts # Daily Ledger display models (read-only snapshot projections)
 │   │   ├─ epoc.ts
 │   │   ├─ goalAlignment.ts
-│   │   ├─ phaseTargetPlanning.ts  # Target-mode planning + goal-mode projection helpers
 │   │   ├─ macroRecommendations.ts
 │   │   ├─ rollingEnergyBalance.ts # 3/7/14/28-day rolling energy-balance rollup
 │   │   ├─ sessionCarryover.ts
 │   │   └─ steps.ts
-│   ├─ data/                       # Persistence, date keys, phase-log normalization
+│   ├─ data/                       # Persistence, date keys
 │   │   ├─ dateKeys.ts
 │   │   ├─ historyDatabase.ts
-│   │   ├─ phaseLogV2.ts
 │   │   └─ storage.ts
 │   ├─ measurements/               # Weight, body fat, and profile sanitization helpers
 │   │   ├─ bodyFat.ts
@@ -318,8 +316,7 @@ src/
 │   ├─ formatting/                 # Number/time formatting helpers
 │   │   ├─ format.ts
 │   │   └─ time.ts
-│   ├─ phases/                     # Phase metrics helpers
-│   │   └─ phases.ts
+│   ├─ phases/                     # Phase plans, forecast, check-ins, review
 │   ├─ visuals/                    # Path, carousel, scroll, and tracker helpers
 │   │   ├─ bezierPath.ts           # Bézier paths + gap-aware chart path runs
 │   │   ├─ carouselLoop.ts         # Canonical swipe-shell loop math (offsets, settles, fades)
@@ -361,7 +358,7 @@ src/
 │   ├─ health/                     # Health-store vocabulary (status + source names)
 │   ├─ meal/                       # Meal type ordering/helpers
 │   ├─ nutrients/                  # Micro nutrient defs, clamps, source-scoped invariants
-│   └─ phases/                     # Phase templates
+│   └─ phases/                     # Phase paces and limits
 └─ tests/                          # UI-tier harness only (Capacitor doubles + jsdom setup)
 ```
 
@@ -625,20 +622,7 @@ const breakdown = calculateCalorieBreakdown({ userData, steps, isTrainingDay, te
 const tdee = breakdown.total;
 ```
 
-Phase creation planning/projection helpers live in `utils/calculations/phaseTargetPlanning.ts`:
-
-```javascript
-const targetPlan = estimateRequiredDailyEnergyDelta({...});
-const dateBands = buildFeasibleDateBands({...});
-const targetPayload = deriveTargetCreationModePayload({...});
-const goalProjection = estimateGoalModeProjection({...});
-```
-
-Important contract notes:
-- Canonical combined metric key is `weight_and_body_fat` (legacy `weight_and_bodyFat` is normalized for compatibility).
-- `estimateGoalModeProjection(...)` exposes `predictedWeightDeltaPercent` (weight-relative % change, **not** body-fat-% change).
-- `buildFeasibleDateBands(...)` is summary-first (`strictCount`, `lenientCount`, `feasibleMinDateKey`, `feasibleMaxDateKey`, day-span ranges). Per-day arrays are opt-in via `includeDateKeys` / `includeEvaluations`.
-- Planning helpers support optional diagnostics sink: pass `diagnostics` object and read `diagnostics.errorCode` (`MISSING_DATE`, `INVALID_DATE_RANGE`, `NO_METRIC_INPUT`, `INVALID_DATE_WINDOW`).
+The phase maths live in `utils/phases/` (see `docs/agents/phases.md`).
 
 ### Theme System
 
@@ -691,7 +675,7 @@ The app ships native-only, so cold-start JS and per-frame render cost are the tw
 ### Dexie History Fields
 
 - `weightEntries`, `bodyFatEntries`, `stepEntries`
-- `nutritionData`, `phaseLogV2`, `cardioSessions`, `trainingSessions`
+- `nutritionData`, `phasePlans`, `cardioSessions`, `trainingSessions`
 - `cachedFoods`, `heartRateEntries` (sharded by date: `heartRateEntries:YYYY-MM-DD`)
 - `dailySnapshots` and `dailyNeatOverrides` (sharded by date: `dailySnapshots:YYYY-MM-DD`, `dailyNeatOverrides:YYYY-MM-DD`)
 
@@ -780,7 +764,7 @@ An anchor `download` click is a **silent no-op inside a native WebView** (neithe
 
 ### Notifications (Layer 1 Local + Layer 2 Remote Push)
 
-- **Layer 1 (`@capacitor/local-notifications`):** All personal reminders, phase milestones, weekly rolling-balance digests, Smart AT unlock alerts, EPOC refuel prompts, unimported health-workout alerts, and live BLE HR recording guards are planned and scheduled **on-device** (`utils/notifications/notificationPlanner.ts` + `services/notifications.ts` + `hooks/useNotifications.ts`). Works 100% offline with quiet hours, smart suppression when already logged, and a 60-item cap under iOS's 64-notification limit. Android starts with inexact alarms and upgrades to exact scheduling only after the user grants **Alarms & reminders** (`SCHEDULE_EXACT_ALARM` is merged from the plugin, never requested by the app). Configured in **Settings → Notifications**.
+- **Layer 1 (`@capacitor/local-notifications`):** All personal reminders, phase reminders, weekly rolling-balance digests, Smart AT unlock alerts, EPOC refuel prompts, unimported health-workout alerts, and live BLE HR recording guards are planned and scheduled **on-device** (`utils/notifications/notificationPlanner.ts` + `services/notifications.ts` + `hooks/useNotifications.ts`). Works 100% offline with quiet hours, smart suppression when already logged, and a 60-item cap under iOS's 64-notification limit. Android starts with inexact alarms and upgrades to exact scheduling only after the user grants **Alarms & reminders** (`SCHEDULE_EXACT_ALARM` is merged from the plugin, never requested by the app). Configured in **Settings → Notifications**.
 - **Layer 2 (`@capacitor/push-notifications`):** Optional opt-in for anonymous app & food-catalog announcements. Registers only a random device `installation_id` UUID, platform (`ios`/`android`), push token, and topic list via Upstash-rate-limited `api/push/register.ts` / `api/push/unregister.ts`, which invoke narrow `SECURITY DEFINER` RPCs (`register_push_device` / `unregister_push_device`) using `SUPABASE_ANON_KEY` + server-only `PUSH_RPC_SECRET` (`scripts/push/push_devices.sql`). `SUPABASE_SERVICE_ROLE_KEY` stays off Vercel and is used only locally by `scripts/push/send-announcement.ts`.
   - **Android (FCM):** place `google-services.json` in `android/app/` (applied conditionally by `android/app/build.gradle`).
   - **iOS (APNs):** enable **+ Capability → Push Notifications** in Xcode on signed release builds (`AppDelegate.swift` forwards token callbacks to Capacitor).
@@ -803,11 +787,7 @@ An anchor `download` click is a **silent no-op inside a native WebView** (neithe
 
 All formulas are **centralized** in `utils/calculations/calculations.ts`. Never duplicate or inline calculations.
 
-Target/goal phase planning helpers are centralized in `utils/calculations/phaseTargetPlanning.ts`, including:
-- `estimateRequiredDailyEnergyDelta(...)`
-- `buildFeasibleDateBands(...)`
-- `deriveTargetCreationModePayload(...)`
-- `estimateGoalModeProjection(...)`
+The phase maths live in `utils/phases/` (see `docs/agents/phases.md`).
 
 ## 🎨 Theme System
 

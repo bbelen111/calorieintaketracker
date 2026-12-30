@@ -22,7 +22,8 @@ import {
   STEP_SOURCES,
   resolveStepInputForDate,
 } from '../../../utils/calculations/steps.ts';
-import { getNutritionTotalsForDate } from '../../../utils/phases/phases.ts';
+import { getNutritionTotalsForDate } from '../../../utils/food/nutritionTotals.ts';
+import { findCurrentPhase } from '../../../utils/phases/phaseProgress.ts';
 import {
   resolveCardioSessionEpoc,
   resolveTrainingSessionEpoc,
@@ -124,7 +125,6 @@ interface HomeScreenProps
     Pick<
       GoalCardProps,
       | 'selectedGoal'
-      | 'isGoalLocked'
       | 'onGoalClick'
       | 'onOpenGoalInfo'
       | 'onOpenActivePhase'
@@ -434,7 +434,6 @@ export const HomeScreen = memo(function HomeScreen({
   userData,
   goals,
   selectedGoal,
-  isGoalLocked,
   onGoalClick,
   onOpenGoalInfo,
   onOpenActivePhase,
@@ -479,10 +478,8 @@ export const HomeScreen = memo(function HomeScreen({
       bmr: state.bmr,
       calculateTargetForGoal: state.calculateTargetForGoal,
       heartRateProfile: state.heartRateProfile,
-      isGoalLockedByActivePhase: state.isGoalLockedByActivePhase,
-      activePhaseId: state.activePhaseId,
-      activePhase: state.activePhase,
-      phases: state.phases,
+      isGoalSetByPhase: state.isGoalSetByPhase,
+      phasePlans: state.phasePlans,
       goalDurationDays: state.goalDurationDays,
       goalDailyBalanceTarget: state.goalDailyBalanceTarget,
       handleUserDataChange: state.handleUserDataChange,
@@ -531,13 +528,8 @@ export const HomeScreen = memo(function HomeScreen({
     },
     [clearGoalNudgeDismissal, dismissGoalNudge]
   );
-  // The goal card looks the active phase up the same way its tap target
-  // (`openActivePhaseFromHome`) does, so the two always agree.
-  const activePhaseView = useMemo(
-    () =>
-      (store.phases ?? []).find((phase) => phase?.status === 'active') ?? null,
-    [store.phases]
-  );
+  // The same phase the card's tap target (`openActivePhaseFromHome`) opens.
+  const phase = findCurrentPhase(store.phasePlans, todayDateKey);
   const resolvedBodyFatEntries = bodyFatEntries ?? store.bodyFatEntries;
   const resolvedBodyFatTrackingEnabled =
     typeof bodyFatTrackingEnabled === 'boolean'
@@ -707,8 +699,7 @@ export const HomeScreen = memo(function HomeScreen({
       cardioTypes: resolvedCardioTypes,
       trainingTypes: resolvedTrainingTypes,
       heartRateProfile: store.heartRateProfile,
-      isGoalLockedByActivePhase: store.isGoalLockedByActivePhase,
-      activePhaseId: store.activePhaseId,
+      isGoalSetByPhase: store.isGoalSetByPhase,
     }),
     [
       resolvedUserData,
@@ -716,8 +707,7 @@ export const HomeScreen = memo(function HomeScreen({
       resolvedCardioTypes,
       resolvedTrainingTypes,
       store.heartRateProfile,
-      store.isGoalLockedByActivePhase,
-      store.activePhaseId,
+      store.isGoalSetByPhase,
     ]
   );
   const todayBreakdown = useMemo(
@@ -784,7 +774,6 @@ export const HomeScreen = memo(function HomeScreen({
     (Number(resolvedTrainingCalories) || 0) +
     (Number(resolvedTotalCardioBurn) || 0);
   const heroRestingHr = store.heartRateProfile?.restingHr ?? null;
-  const heroActivePhase = store.activePhase;
   const heroBalanceTarget = store.goalDailyBalanceTarget;
   const heroWeightReading = useMemo(
     () => ({
@@ -815,7 +804,7 @@ export const HomeScreen = memo(function HomeScreen({
       stepGoal: resolvedUserData?.stepGoal,
       tdee: todayTdee,
       goalDailyBalanceTarget: heroBalanceTarget,
-      activePhase: heroActivePhase,
+      phase,
       restingHr: heroRestingHr,
       exerciseBurn: heroExerciseBurn,
       weight: heroWeightReading,
@@ -827,7 +816,7 @@ export const HomeScreen = memo(function HomeScreen({
       right: buildHeroActionModel({ metric: heroSlots.right, ...inputs }),
     };
   }, [
-    heroActivePhase,
+    phase,
     heroBalanceTarget,
     heroBodyFatReading,
     heroExerciseBurn,
@@ -949,7 +938,7 @@ export const HomeScreen = memo(function HomeScreen({
     selectedGoal,
     goalConfig,
     goalDurationDays: store.goalDurationDays,
-    activePhase: activePhaseView,
+    phase,
     balanceTarget: store.goalDailyBalanceTarget,
     calorieTarget,
     todayCalorieTarget,
@@ -974,7 +963,6 @@ export const HomeScreen = memo(function HomeScreen({
             key={sectionKey}
             selectedGoal={selectedGoal}
             goalConfig={goalConfig}
-            activePhase={activePhaseView}
             model={goalPlanState.model}
             ledger={goalPlanState.ledger}
             units={goalPlanState.units}
@@ -1121,7 +1109,6 @@ export const HomeScreen = memo(function HomeScreen({
         isGoalState={goalPlanState.isGoalState}
         description={goalPlanState.description}
         calorieSummary={goalPlanState.calorieSummary}
-        isGoalLocked={isGoalLocked}
         onGoalClick={onGoalClick}
         onOpenBreakdown={onOpenGoalBreakdown ?? onOpenTodayBreakdown}
         onOpenGoalInfo={onOpenGoalInfo}

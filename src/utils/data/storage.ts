@@ -40,6 +40,10 @@ import {
   DEFAULT_ON_TARGET_TOLERANCE_KCAL,
   normalizeOnTargetTolerance,
 } from '../../constants/goals/onTarget.ts';
+import {
+  DEFAULT_BODY_TREND_DAYS,
+  normalizeBodyTrendDays,
+} from '../../constants/goals/bodyTrend.ts';
 import { isGoalKey } from '../../constants/goals/goalDefinitions.ts';
 import {
   DEFAULT_UNIT_PREFERENCES,
@@ -89,10 +93,8 @@ import {
   getTimeOfDayFromEpochMs,
   normalizeTimeOfDay,
 } from '../formatting/time.ts';
-import {
-  createDefaultPhaseLogV2State,
-  normalizePhaseLogV2State,
-} from './phaseLogV2.ts';
+import { normalizePhasePlans } from '../phases/phaseRecords.ts';
+import type { PhasePlan } from '../../types/phasePlan.ts';
 import {
   DEFAULT_MACRO_RECOMMENDATION_SPLIT,
   EMPTY_MACRO_LOCKS,
@@ -130,12 +132,7 @@ import type {
   StepEntry,
   WeightEntry,
 } from '../../types/measurements.ts';
-import type {
-  GoalKey,
-  Phase,
-  PhaseLog,
-  PhaseLogV2,
-} from '../../types/phases.ts';
+import type { GoalKey } from '../../types/phases.ts';
 import type {
   DateKey,
   DayType,
@@ -154,6 +151,7 @@ import type {
 import type { DailySnapshot, DailySnapshots } from '../../types/snapshots.ts';
 import type {
   DailyNeatOverride,
+  DayNote,
   HeartRateSensor,
   HistoryData,
   SmoothingMethod,
@@ -169,6 +167,8 @@ export type StoredUserData = Partial<UserData> & {
   aiChatRagRolloutOverride?: unknown;
   aiChatRagRolloutPercentage?: unknown;
   aiChatRolloutUserId?: unknown;
+  /** The phases of the old system, dropped wherever they turn up. */
+  phaseLogV2?: unknown;
 };
 
 /** Keeps the list order of records that are stored one per document. */
@@ -183,13 +183,10 @@ interface ShardTypes {
   cardioSessions: [CardioSession, Ordered<CardioSession>, string];
   trainingSessions: [TrainingSession, Ordered<TrainingSession>, string];
   cachedFoods: [FoodItem, Ordered<{ entry: FoodItem }>, string];
-  phaseLogV2: [
-    PhaseLogV2 | Phase | PhaseLog,
-    Partial<PhaseLogV2> | Phase | PhaseLog,
-    string,
-  ];
+  phasePlans: [PhasePlan, Ordered<PhasePlan>, string];
   dailySnapshots: [DailySnapshot, DailySnapshot, DateKey];
   dailyNeatOverrides: [DailyNeatOverride, DailyNeatOverride, DateKey];
+  dayNotes: [DayNote, DayNote, DateKey];
   heartRateEntries: [HeartRateEntry, HeartRateEntry | null, DateKey];
 }
 
@@ -207,7 +204,6 @@ interface ShardDocument<Payload> {
 
 interface ShardConfig<Field, Source, Payload, Key extends string = string> {
   prefix: string;
-  needsStructuralCompare?: boolean;
   shardEntries(value: Field | null | undefined): ShardEntry<Source, Key>[];
   toPayload(entry: ShardEntry<Source, Key>): Payload;
   fromDocuments(documents: ShardDocument<Payload>[]): Field;
@@ -218,7 +214,6 @@ type AnyShardConfig = ShardConfig<unknown, unknown, unknown>;
 interface ShardIdentity {
   sourceRef: unknown;
   order: number;
-  payload: unknown;
 }
 type ShardIdentityMap = Map<string, ShardIdentity>;
 
@@ -238,63 +233,31 @@ const HISTORY_FIELDS: string[] = [
   'bodyFatEntries',
   'stepEntries',
   'nutritionData',
-  'phaseLogV2',
+  'phasePlans',
   'cardioSessions',
   'trainingSessions',
   'cachedFoods',
   'dailySnapshots',
   'dailyNeatOverrides',
+  'dayNotes',
   'heartRateEntries',
 ];
 
-const buildPhaseLogV2Indexes = (
-  phaseLogV2State: Pick<PhaseLogV2, 'phasesById' | 'phaseOrder' | 'logsById'>
-): Pick<PhaseLogV2, 'logIdsByPhaseId' | 'logIdByPhaseDate'> => {
-  const logIdsByPhaseId: PhaseLogV2['logIdsByPhaseId'] = {};
-  const logIdByPhaseDate: PhaseLogV2['logIdByPhaseDate'] = {};
-
-  phaseLogV2State.phaseOrder.forEach((phaseId) => {
-    logIdsByPhaseId[phaseId] = [];
-    logIdByPhaseDate[phaseId] = {};
-  });
-
-  Object.values(phaseLogV2State.logsById ?? {}).forEach((log) => {
-    if (!log || typeof log !== 'object') {
-      return;
-    }
-
-    const phaseId = log.phaseId;
-    if (phaseId == null || !phaseLogV2State.phasesById?.[phaseId]) {
-      return;
-    }
-
-    if (!logIdsByPhaseId[phaseId]) {
-      logIdsByPhaseId[phaseId] = [];
-    }
-    if (!logIdByPhaseDate[phaseId]) {
-      logIdByPhaseDate[phaseId] = {};
-    }
-
-    logIdsByPhaseId[phaseId].push(log.id);
-    if (typeof log.date === 'string' && log.date.trim().length > 0) {
-      logIdByPhaseDate[phaseId][log.date] = log.id;
+/** Keeps the note objects themselves: saving compares references. */
+const normalizeDayNotes = (value: unknown): HistoryData['dayNotes'] => {
+  const notes: HistoryData['dayNotes'] = {};
+  Object.entries(isRecord(value) ? value : {}).forEach(([key, note]) => {
+    const date = normalizeDateKey(key);
+    if (
+      date &&
+      isRecord(note) &&
+      typeof note.text === 'string' &&
+      note.text.trim()
+    ) {
+      notes[date] = note as unknown as DayNote;
     }
   });
-
-  Object.entries(logIdsByPhaseId).forEach(([, logIds]) => {
-    logIds.sort((a, b) => {
-      const logA = phaseLogV2State.logsById?.[a];
-      const logB = phaseLogV2State.logsById?.[b];
-      const dateA = typeof logA?.date === 'string' ? logA.date : '';
-      const dateB = typeof logB?.date === 'string' ? logB.date : '';
-      return dateA.localeCompare(dateB);
-    });
-  });
-
-  return {
-    logIdsByPhaseId,
-    logIdByPhaseDate,
-  };
+  return notes;
 };
 
 const SHARDED_HISTORY_FIELD_CONFIG: {
@@ -541,104 +504,23 @@ const SHARDED_HISTORY_FIELD_CONFIG: {
         .map((payload) => payload?.entry)
         .filter(Boolean),
   },
-  phaseLogV2: {
-    prefix: 'phaseLogV2:',
-    // `normalizePhaseLogV2State` rebuilds fresh phase/log objects on every call,
-    // so a moved reference does not prove the content changed — this is the one
-    // field that keeps the previous payload to compare against. Every other field
-    // relies on reference equality alone (see buildShardedFieldDiff), which is
-    // what keeps the persistence layer from retaining a second copy of history.
-    needsStructuralCompare: true,
-    shardEntries: (value) => {
-      const normalized = normalizePhaseLogV2State(value);
-      const entries: ShardEntry<ShardTypes['phaseLogV2'][0]>[] = [
-        { key: 'meta', source: normalized, sourceRef: normalized, order: 0 },
-      ];
-
-      Object.entries(normalized.phasesById).forEach(([phaseId, phase]) => {
-        entries.push({
-          key: `phase:${phaseId}`,
-          source: phase,
-          sourceRef: phase,
-          order: 0,
-        });
-      });
-
-      Object.entries(normalized.logsById).forEach(([logId, log]) => {
-        entries.push({
-          key: `log:${logId}`,
-          source: log,
-          sourceRef: log,
-          order: 0,
-        });
-      });
-
-      return entries;
-    },
-    toPayload: ({ source }) =>
-      'phaseOrder' in source
-        ? {
-            version: source.version,
-            phaseOrder: source.phaseOrder,
-            activePhaseId: source.activePhaseId,
-          }
-        : source,
-    fromDocuments: (documents) => {
-      const phasesById: PhaseLogV2['phasesById'] = {};
-      const logsById: PhaseLogV2['logsById'] = {};
-      let meta: Partial<PhaseLogV2> | null = null;
-
-      // The key says which record a payload is; `normalizePhaseLogV2State`
-      // checks what is in it.
-      for (const { key, payload } of documents) {
-        if (key === 'meta') {
-          meta = payload as Partial<PhaseLogV2>;
-          continue;
-        }
-
-        if (typeof key !== 'string') {
-          continue;
-        }
-
-        if (key.startsWith('phase:')) {
-          const phaseId = key.slice('phase:'.length);
-          if (!phaseId) {
-            continue;
-          }
-          phasesById[phaseId] = payload as Phase;
-          continue;
-        }
-
-        if (key.startsWith('log:')) {
-          const logId = key.slice('log:'.length);
-          if (!logId) {
-            continue;
-          }
-          logsById[logId] = payload as PhaseLog;
-        }
-      }
-
-      const fallbackPhaseOrder = Object.keys(phasesById);
-      const phaseOrder = Array.isArray(meta?.phaseOrder)
-        ? meta.phaseOrder
-        : fallbackPhaseOrder;
-
-      const indexed = buildPhaseLogV2Indexes({
-        phasesById,
-        phaseOrder,
-        logsById,
-      });
-
-      return normalizePhaseLogV2State({
-        version: Number(meta?.version) || undefined,
-        phasesById,
-        phaseOrder,
-        activePhaseId: meta?.activePhaseId ?? null,
-        logsById,
-        logIdsByPhaseId: indexed.logIdsByPhaseId,
-        logIdByPhaseDate: indexed.logIdByPhaseDate,
-      });
-    },
+  phasePlans: {
+    prefix: 'phasePlans:',
+    shardEntries: (value) =>
+      (Array.isArray(value) ? value : []).map((phase, index) => ({
+        key: phase.id,
+        source: phase,
+        sourceRef: phase,
+        order: index,
+      })),
+    toPayload: ({ source, order }) => ({ ...source, __order: order }),
+    fromDocuments: (documents) =>
+      normalizePhasePlans(
+        documents
+          .map(({ payload }) => payload)
+          .filter(Boolean)
+          .sort((a, b) => (a.__order ?? 0) - (b.__order ?? 0))
+      ),
   },
   dailySnapshots: {
     prefix: 'dailySnapshots:',
@@ -730,6 +612,21 @@ const SHARDED_HISTORY_FIELD_CONFIG: {
 
       return next;
     },
+  },
+  dayNotes: {
+    prefix: 'dayNotes:',
+    shardEntries: (value) =>
+      entriesOf(normalizeDayNotes(value)).map(([key, note]) => ({
+        key,
+        source: note,
+        sourceRef: note,
+        order: 0,
+      })),
+    toPayload: ({ source }) => source,
+    fromDocuments: (documents) =>
+      normalizeDayNotes(
+        Object.fromEntries(documents.map(({ key, payload }) => [key, payload]))
+      ),
   },
   heartRateEntries: {
     prefix: 'heartRateEntries:',
@@ -1040,44 +937,6 @@ export const reconstructHistoryFromDexieDocuments = (
 };
 
 /**
- * Structural fallback for the rare case where a shard's source reference moved
- * but its payload is byte-identical (e.g. `normalizePhaseLogV2State` rebuilds
- * fresh objects on every call). Reference equality is checked first, so this
- * only ever runs for shards whose reference actually changed.
- */
-const areShardPayloadsEqual = (
-  previousPayload: unknown,
-  nextPayload: unknown
-): boolean => {
-  if (previousPayload === nextPayload) {
-    return true;
-  }
-  if (previousPayload == null || nextPayload == null) {
-    return false;
-  }
-  try {
-    return JSON.stringify(previousPayload) === JSON.stringify(nextPayload);
-  } catch {
-    return false;
-  }
-};
-
-/**
- * Build the identity record for one shard. Only fields flagged
- * `needsStructuralCompare` retain the payload (for a later structural compare).
- * Everything else keeps just its source reference + order, so the persistence
- * layer never holds a second in-memory copy of the history.
- */
-const buildIdentityEntry = (
-  config: AnyShardConfig,
-  entry: ShardEntry<unknown>
-): ShardIdentity => ({
-  sourceRef: entry.sourceRef,
-  order: entry.order,
-  payload: config.needsStructuralCompare ? config.toPayload(entry) : undefined,
-});
-
-/**
  * Diff one sharded field against its last-persisted identity map, returning
  * only the documents that must be written or deleted. Unchanged shards are
  * skipped by reference equality (no payload build, no serialization), which is
@@ -1107,31 +966,11 @@ const buildShardedFieldDiff = (
       return;
     }
 
-    const payload = config.toPayload(entry);
-
-    if (config.needsStructuralCompare) {
-      // A structural rebuild can re-create identical content, so keep the
-      // payload to compare against next time (bounded: phases + daily logs).
-      nextIdentityMap.set(id, {
-        sourceRef: entry.sourceRef,
-        order: entry.order,
-        payload,
-      });
-      if (!previous || !areShardPayloadsEqual(previous.payload, payload)) {
-        documents.push({ id, payload });
-      }
-      return;
-    }
-
     // Reference/order equality is authoritative for the immutable store fields,
     // so a moved reference IS a content change. Retain only the reference so the
     // identity map stays O(shards) rather than a second copy of the history.
-    nextIdentityMap.set(id, {
-      sourceRef: entry.sourceRef,
-      order: entry.order,
-      payload: undefined,
-    });
-    documents.push({ id, payload });
+    nextIdentityMap.set(id, { sourceRef: entry.sourceRef, order: entry.order });
+    documents.push({ id, payload: config.toPayload(entry) });
   });
 
   const deletes: string[] = [];
@@ -1186,9 +1025,8 @@ const saveHistoryToDexieWithSharding = async (
   }
 
   if (writeOperations.length === 0) {
-    // Field references moved but nothing actually changed on disk (e.g. a
-    // structural rebuild produced identical payloads). Advance the baselines so
-    // the next save skips them too.
+    // The field's reference moved but none of its shards did. Advance the
+    // baselines so the next save skips them too.
     nextShardIdentityByField.forEach((identityMap, fieldName) => {
       lastSavedShardIdentityByField.set(fieldName, identityMap);
     });
@@ -1393,10 +1231,10 @@ export const primePersistenceBaseline = (
 
       const identityMap: ShardIdentityMap = new Map();
       config.shardEntries(fieldValue).forEach((entry) => {
-        identityMap.set(
-          buildShardedDocumentId(config.prefix, entry.key),
-          buildIdentityEntry(config, entry)
-        );
+        identityMap.set(buildShardedDocumentId(config.prefix, entry.key), {
+          sourceRef: entry.sourceRef,
+          order: entry.order,
+        });
       });
       lastSavedShardIdentityByField.set(fieldName, identityMap);
     }
@@ -1420,10 +1258,10 @@ export const diffShardedHistoryField = (
 
   const previousIdentityMap: ShardIdentityMap = new Map();
   config.shardEntries(previousFieldValue).forEach((entry) => {
-    previousIdentityMap.set(
-      buildShardedDocumentId(config.prefix, entry.key),
-      buildIdentityEntry(config, entry)
-    );
+    previousIdentityMap.set(buildShardedDocumentId(config.prefix, entry.key), {
+      sourceRef: entry.sourceRef,
+      order: entry.order,
+    });
   });
 
   const { documents, deletes } = buildShardedFieldDiff(
@@ -1489,6 +1327,23 @@ const collectChangedHistoryFields = (
   return changedHistoryData;
 };
 
+/**
+ * The phase system before `phasePlans` kept its own documents. Nothing reads
+ * them any more, so the first load after the update deletes them.
+ */
+const OLD_PHASE_DOCUMENT_PREFIX = 'phaseLogV2:';
+
+const deleteOldPhaseDocuments = async (
+  documents: HistoryDocument[]
+): Promise<void> => {
+  const ids = documents
+    .map(({ id }) => id)
+    .filter((id) => String(id).startsWith(OLD_PHASE_DOCUMENT_PREFIX));
+  if (ids.length > 0) {
+    await deleteHistoryDocumentsFromDexie(ids);
+  }
+};
+
 // Whether the last load really read the history table: a read error comes back
 // as an empty result, which must never be mistaken for "no sessions".
 let historyLoadSucceeded = false;
@@ -1518,6 +1373,7 @@ export const loadEnergyMapData = async (): Promise<UserData> => {
     const dexieResult = reconstructHistoryFromDexieDocuments(
       dexieDocumentsResult.documents
     );
+    await deleteOldPhaseDocuments(dexieDocumentsResult.documents);
     let historyData = { ...(dexieResult.historyData ?? {}) };
 
     historyData = sanitizeHistoryForPersistence(historyData);
@@ -1712,6 +1568,8 @@ export const getDefaultEnergyMapData = (): UserData => ({
   fontScale: DEFAULT_FONT_SCALE_KEY, // 'small' | 'default' | 'large' | 'xlarge' (text only)
   uiDensity: DEFAULT_UI_DENSITY_KEY, // 'compact' | 'default' | 'comfortable' (spacing/size unit)
   onTargetToleranceKcal: DEFAULT_ON_TARGET_TOLERANCE_KCAL, // 50 | 100 | 150 | 250: Daily Ledger "on target" band
+  bodyTrendDays: DEFAULT_BODY_TREND_DAYS, // 7 | 14: period of the Body & Composition trends
+  phaseCompareOffFor: null, // Id of the phase whose plan is not compared with; a new phase starts compared
   unitPreferences: { ...DEFAULT_UNIT_PREFERENCES }, // Display / input units only; data stays metric
   motionPreference: DEFAULT_MOTION_PREFERENCE_KEY, // 'system' | 'full' | 'reduced' | 'off' (animations)
   heroActionMetric: DEFAULT_HERO_ACTION_METRIC, // Home hero pill readout (a HERO_ACTION_METRICS key)
@@ -1736,6 +1594,7 @@ export const getDefaultEnergyMapData = (): UserData => ({
   calendarViewTab: DEFAULT_CALENDAR_VIEW_TAB,
   phaseGoalCalorieDelta: null,
   phaseGoalCalorieDeltaSourcePhaseId: null,
+  goalBeforePhase: null,
   smartTefEnabled: false,
   smartTefFoodTefBurnEnabled: true,
   smartTefQuickEstimatesTargetMode: true,
@@ -1778,6 +1637,7 @@ export const getDefaultEnergyMapData = (): UserData => ({
   pinnedTrainingTypes: [],
   cachedFoods: [], // Foods fetched from the online catalog (food cloud, OpenFoodFacts barcode, etc.)
   dailySnapshots: {}, // { 'YYYY-MM-DD': { date, tdee, intake, deficit, stepCount, ... } }
+  dayNotes: {},
   dailyNeatOverrides: {}, // { 'YYYY-MM-DD': { multiplier, presetKey, label, updatedAt } }
   // [{ date, restingHr, restingHrMethod: 'device'|'manual'|'estimated'|null, avgHr, minHr, maxHr, vo2Max, updatedAt }]
   heartRateEntries: [],
@@ -1824,7 +1684,7 @@ export const getDefaultEnergyMapData = (): UserData => ({
   customActivityMultipliers: {
     ...DEFAULT_ACTIVITY_MULTIPLIERS,
   },
-  phaseLogV2: createDefaultPhaseLogV2State(),
+  phasePlans: [],
 });
 
 function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
@@ -1833,6 +1693,7 @@ function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
   delete normalizedInput.aiChatRagRolloutOverride;
   delete normalizedInput.aiChatRagRolloutPercentage;
   delete normalizedInput.aiChatRolloutUserId;
+  delete normalizedInput.phaseLogV2;
   const rawSelectedTrainingType = normalizedInput.selectedTrainingType;
   const rawTrainingTypeCatalog =
     normalizedInput.trainingType &&
@@ -1840,10 +1701,6 @@ function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
     !Array.isArray(normalizedInput.trainingType)
       ? normalizedInput.trainingType
       : null;
-
-  const normalizedPhaseLogV2 = normalizePhaseLogV2State(
-    normalizedInput.phaseLogV2 ?? defaults.phaseLogV2
-  );
 
   const activityPresets = {
     ...defaults.activityPresets,
@@ -2078,6 +1935,11 @@ function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
     onTargetToleranceKcal: normalizeOnTargetTolerance(
       normalizedInput.onTargetToleranceKcal
     ),
+    bodyTrendDays: normalizeBodyTrendDays(normalizedInput.bodyTrendDays),
+    phaseCompareOffFor:
+      typeof normalizedInput.phaseCompareOffFor === 'string'
+        ? normalizedInput.phaseCompareOffFor
+        : null,
     motionPreference: normalizeMotionPreferenceKey(
       normalizedInput.motionPreference
     ),
@@ -2136,6 +1998,9 @@ function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
       const normalized = String(rawValue).trim();
       return normalized.length > 0 ? normalized : null;
     })(),
+    goalBeforePhase: normalizedInput.goalBeforePhase
+      ? normalizeSelectedGoal(normalizedInput.goalBeforePhase, 'maintenance')
+      : null,
     nutritionData: normalizeNutritionData(
       normalizedInput.nutritionData ?? defaults.nutritionData
     ),
@@ -2288,7 +2153,7 @@ function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
       normalizedInput.customTdeeModifierPercent,
       defaults.customTdeeModifierPercent
     ),
-    phaseLogV2: normalizedPhaseLogV2,
+    phasePlans: normalizePhasePlans(normalizedInput.phasePlans),
     pinnedFoods: normalizeStringArray(
       normalizedInput.pinnedFoods,
       defaults.pinnedFoods
@@ -2315,6 +2180,7 @@ function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
     dailySnapshots: normalizeDailySnapshots(
       normalizedInput.dailySnapshots ?? defaults.dailySnapshots
     ),
+    dayNotes: normalizeDayNotes(normalizedInput.dayNotes),
     dailyNeatOverrides: normalizeDailyNeatOverrides(
       normalizedInput.dailyNeatOverrides ?? defaults.dailyNeatOverrides
     ),

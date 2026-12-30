@@ -23,6 +23,7 @@ import {
   isValidDaySnapshot,
   summarizeMonthSnapshots,
 } from '../../src/utils/calculations/dayLedgerPresentation.ts';
+import { makePhase } from '../helpers/phasePlanFixtures.ts';
 import type { DateKey, DeficitKcal } from '../../src/types/primitives.ts';
 import type { DatedEntry } from '../../src/utils/measurements/weight.ts';
 import type {
@@ -883,7 +884,7 @@ const detailInput = (overrides = {}) => ({
   bodyFatEntries: [{ date: '2026-03-10', bodyFat: 15.2 }],
   stepEntries: [{ date: '2026-03-10', steps: 8000, source: 'healthConnect' }],
   neatOverride: null,
-  phaseLogV2: null,
+  phases: [],
   bodyFatTrackingEnabled: true,
   ...overrides,
 });
@@ -970,45 +971,28 @@ test('buildDayLedgerDetailModel honors BF-off, NEAT override and phase context',
         label: 'Highly Active',
         updatedAt: 1,
       },
-      phaseLogV2: {
-        version: 2,
-        phasesById: {
-          p1: {
-            id: 'p1',
-            name: 'Summer cut',
-            goalType: 'cutting',
-            startDate: '2026-03-01',
-            status: 'active',
-          },
-        },
-        phaseOrder: ['p1'],
-        activePhaseId: 'p1',
-        logsById: {
-          'p1:2026-03-10': {
-            id: 'p1:2026-03-10',
-            phaseId: 'p1',
-            date: '2026-03-10',
-            links: {},
-            notes: 'Felt strong today.',
-            createdAt: 1,
-            updatedAt: 1,
-          },
-        },
-        logIdsByPhaseId: { p1: ['p1:2026-03-10'] },
-        logIdByPhaseDate: { p1: { '2026-03-10': 'p1:2026-03-10' } },
-      },
+      phases: [
+        makePhase({
+          startDate: '2026-03-01' as DateKey,
+          breaks: [
+            {
+              startDate: '2026-03-09' as DateKey,
+              endDate: '2026-03-15' as DateKey,
+            },
+          ],
+        }),
+      ],
     }) as unknown as DayLedgerDetailInput
   );
 
   assert.equal(model!.measurements.bodyFat.value, null);
   assert.equal(model!.neatOverride!.label, 'Highly Active');
   assert.equal(model!.neatOverride!.multiplier, 0.3);
-  assert.ok(model!.phaseContext);
-  assert.equal(model!.phaseContext.name, 'Summer cut');
-  assert.equal(model!.phaseContext.notes, 'Felt strong today.');
-  // links empty + notes -> PARTIAL (never COMPLETE)
-  assert.equal(model!.phaseContext.complete, false);
-  assert.equal(model!.phaseContext.partial, true);
+  assert.deepEqual(model!.phaseContext, {
+    name: 'Cut · Nov 2026',
+    dayNumber: 10,
+    isBreak: true,
+  });
 });
 
 // Card fixtures: "today" is 2026-03-20, so the 14-day window is 03-06..03-19.

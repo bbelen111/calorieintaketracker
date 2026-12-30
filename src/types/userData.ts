@@ -1,3 +1,4 @@
+import type { BodyTrendDays } from '../constants/goals/bodyTrend.ts';
 import type { createDefaultNotificationSettings } from '../constants/notifications/notificationConfig.ts';
 import type {
   FoodFavourite,
@@ -13,7 +14,8 @@ import type {
   StepEntry,
   WeightEntry,
 } from './measurements.ts';
-import type { GoalKey, PhaseLogV2 } from './phases.ts';
+import type { PhasePlan } from './phasePlan.ts';
+import type { GoalKey } from './phases.ts';
 import type {
   DateKey,
   DayType,
@@ -65,6 +67,12 @@ export interface DailyNeatOverride {
   updatedAt?: number;
 }
 
+/** What the user wrote about a day. */
+export interface DayNote {
+  text: string;
+  updatedAt: number;
+}
+
 export interface HeartRateSensor {
   deviceId: string;
   name: string;
@@ -94,6 +102,10 @@ export interface UserData extends HistoryData {
   motionPreference: string;
   unitPreferences: UnitPreferences;
   onTargetToleranceKcal: number;
+  /** Period of the Body & Composition trends. */
+  bodyTrendDays: BodyTrendDays;
+  /** The phase the user stopped comparing weight with; `null` for none. */
+  phaseCompareOffFor: string | null;
   heroActionMetric: string;
   heroTileLeftMetric: string;
   heroTileRightMetric: string;
@@ -115,9 +127,14 @@ export interface UserData extends HistoryData {
 
   selectedGoal: GoalKey;
   goalChangedAt: number;
-  /** An active target phase's own daily change, and the phase it belongs to. */
+  /**
+   * The running phase's own daily change, and that phase. Written only by
+   * `syncPhaseGoal`; both `null` while no phase sets the goal.
+   */
   phaseGoalCalorieDelta: SurplusKcal | null;
   phaseGoalCalorieDeltaSourcePhaseId: EntityId | null;
+  /** The user's own goal, put back when the phase is deleted. */
+  goalBeforePhase: GoalKey | null;
 
   smartTefEnabled: boolean;
   smartTefFoodTefBurnEnabled: boolean;
@@ -167,12 +184,13 @@ export interface HistoryData {
   bodyFatEntries: BodyFatEntry[];
   stepEntries: StepEntry[];
   nutritionData: NutritionData;
-  phaseLogV2: PhaseLogV2;
+  phasePlans: PhasePlan[];
   cardioSessions: CardioSession[];
   trainingSessions: TrainingSession[];
   cachedFoods: FoodItem[];
   dailySnapshots: DailySnapshots;
   dailyNeatOverrides: Record<DateKey, DailyNeatOverride>;
+  dayNotes: Record<DateKey, DayNote>;
   heartRateEntries: HeartRateEntry[];
 }
 

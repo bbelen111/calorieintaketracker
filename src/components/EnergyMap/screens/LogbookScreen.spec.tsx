@@ -53,11 +53,8 @@ const seed = (dailySnapshots: object, userDataOverrides = {}) =>
 const renderScreen = (props = {}) =>
   render(
     <LogbookScreen
-      phases={[]}
-      weightEntries={[]}
-      nutritionData={{}}
       onCreatePhase={vi.fn()}
-      onPhaseClick={vi.fn()}
+      onOpenPhase={vi.fn()}
       onOpenDayLedger={vi.fn()}
       onOpenDayDetail={vi.fn()}
       {...props}
@@ -357,12 +354,9 @@ describe('LogbookScreen Daily Ledger card', () => {
     const onBack = vi.fn();
     const { container, rerender } = render(
       <LogbookScreen
-        phases={[]}
-        weightEntries={[]}
-        nutritionData={{}}
         onBack={onBack}
         onCreatePhase={vi.fn()}
-        onPhaseClick={vi.fn()}
+        onOpenPhase={vi.fn()}
         onOpenDayLedger={vi.fn()}
       />
     );
@@ -388,14 +382,11 @@ describe('LogbookScreen Daily Ledger card', () => {
 
     rerender(
       <LogbookScreen
-        phases={[]}
-        weightEntries={[]}
-        nutritionData={{}}
         activePhaseId="phase-1"
         detailContent={<div>Mock Phase Detail</div>}
         onBack={onBack}
         onCreatePhase={vi.fn()}
-        onPhaseClick={vi.fn()}
+        onOpenPhase={vi.fn()}
         onOpenDayLedger={vi.fn()}
       />
     );
@@ -422,14 +413,11 @@ describe('LogbookScreen Daily Ledger card', () => {
 
     rerender(
       <LogbookScreen
-        phases={[]}
-        weightEntries={[]}
-        nutritionData={{}}
         activePhaseId={null}
         detailContent={null}
         onBack={onBack}
         onCreatePhase={vi.fn()}
-        onPhaseClick={vi.fn()}
+        onOpenPhase={vi.fn()}
         onOpenDayLedger={vi.fn()}
       />
     );
@@ -463,11 +451,8 @@ describe('LogbookScreen Daily Ledger card', () => {
 
     render(
       <LogbookScreen
-        phases={[]}
-        weightEntries={[]}
-        nutritionData={{}}
         onCreatePhase={vi.fn()}
-        onPhaseClick={vi.fn()}
+        onOpenPhase={vi.fn()}
         onOpenDayLedger={vi.fn()}
         onOpenDayDetail={vi.fn()}
       />

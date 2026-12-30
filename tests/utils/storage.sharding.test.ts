@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { makePhase } from '../helpers/phasePlanFixtures.ts';
 import test from 'node:test';
 
 import { reconstructHistoryFromDexieDocuments } from '../../src/utils/data/storage.ts';
@@ -183,66 +184,37 @@ test('reconstructHistoryFromDexieDocuments ignores deprecated phases payload', (
   const { historyData } = reconstructHistoryFromDexieDocuments(documents);
 
   assert.equal('deprecatedPhases' in historyData, false);
-  assert.equal('phaseLogV2' in historyData, false);
 });
 
-test('reconstructHistoryFromDexieDocuments rebuilds phaseLogV2 from sharded docs', () => {
-  const documents = [
-    {
-      id: 'phaseLogV2:meta',
-      payload: {
-        version: 2,
-        phaseOrder: ['phase-1'],
-        activePhaseId: 'phase-1',
-      },
-    },
-    {
-      id: 'phaseLogV2:phase%3Aphase-1',
-      payload: {
-        id: 'phase-1',
-        name: 'Lean Bulk',
-        startDate: '2026-03-01',
-        goalType: 'bulking',
-        status: 'active',
-        createdAt: 1700000000000,
-      },
-    },
-    {
-      id: 'phaseLogV2:log%3Aphase-1%3A2026-03-21',
-      payload: {
-        id: 'phase-1:2026-03-21',
-        phaseId: 'phase-1',
-        date: '2026-03-21',
-        links: {
-          weightEntryId: '2026-03-21',
-          bodyFatEntryId: null,
-          nutritionDayKey: '2026-03-21',
-          stepEntryId: null,
-          trainingSessionIds: [],
-        },
-        notes: 'Good day',
-        metadata: {},
-        createdAt: 1700000000000,
-        updatedAt: 1700000000000,
-      },
-    },
-  ];
-
-  const { historyData } = reconstructHistoryFromDexieDocuments(documents);
-
-  assert.equal(historyData.phaseLogV2!.activePhaseId, 'phase-1');
-  assert.equal(historyData.phaseLogV2!.phaseOrder[0], 'phase-1');
-  assert.equal(
-    historyData.phaseLogV2!.logsById['phase-1:2026-03-21'].notes,
-    'Good day'
-  );
-  assert.equal(
-    historyData.phaseLogV2!.logIdByPhaseDate['phase-1'][
-      '2026-03-21' as DateKey
-    ],
-    'phase-1:2026-03-21'
-  );
+test('reconstructHistoryFromDexieDocuments rebuilds phases in their order', () => {
+  const second = makePhase({ id: 'phase-a' });
+  const first = makePhase({ id: 'phase-b' });
+  const { historyData } = reconstructHistoryFromDexieDocuments([
+    { id: 'phasePlans:phase-a', payload: { ...second, __order: 1 } },
+    { id: 'phasePlans:phase-b', payload: { ...first, __order: 0 } },
+    { id: 'phasePlans:broken', payload: { id: 'broken' } },
+  ]);
+  assert.deepEqual(historyData.phasePlans, [first, second]);
 });
+
+test('documents of the old phase system are left out', () => {
+  const { historyData } = reconstructHistoryFromDexieDocuments([
+    { id: 'phaseLogV2:meta', payload: { activePhaseId: 'phase-1' } },
+    { id: 'phaseLogV2:phase%3Aphase-1', payload: { id: 'phase-1' } },
+  ]);
+  assert.deepEqual(historyData, {});
+});
+
+test('day notes are rebuilt per day; empty and undated ones are dropped', () => {
+  const note = { text: 'Long hike', updatedAt: 1 };
+  const { historyData } = reconstructHistoryFromDexieDocuments([
+    { id: 'dayNotes:2026-03-21', payload: note },
+    { id: 'dayNotes:2026-03-22', payload: { text: ' ', updatedAt: 1 } },
+    { id: 'dayNotes:someday', payload: note },
+  ]);
+  assert.deepEqual(historyData.dayNotes, { '2026-03-21': note });
+});
+
 test('reconstructHistoryFromDexieDocuments rebuilds dailyNeatOverrides from sharded docs', () => {
   const documents = [
     {

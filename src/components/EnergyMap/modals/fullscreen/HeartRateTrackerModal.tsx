@@ -1,10 +1,4 @@
-import React, {
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
   History,
@@ -17,6 +11,13 @@ import { HeartRateIcon } from '../../../../constants/appearance/appIcons.ts';
 import { shallow } from 'zustand/shallow';
 import { useGraphRefresh } from '../../../../hooks/useContentRefresh.ts';
 import { useElementSize } from '../../../../hooks/useElementSize.ts';
+import { useSelectionCardRoom } from '../../../../hooks/useSelectionCardRoom.ts';
+import {
+  AxisValueTag,
+  ChartGrid,
+  ChartLine,
+  ChartPoint,
+} from '../../common/ChartLine.tsx';
 import { ModalShell } from '../../common/ModalShell.tsx';
 import {
   FullscreenBackButton,
@@ -49,9 +50,11 @@ import {
 } from '../../../../utils/calculations/heartRate.ts';
 import { buildTaggedChartSlots } from '../../../../utils/visuals/trackerHelpers.tsx';
 import {
-  buildBezierPaths,
-  buildGapAwarePathRuns,
-} from '../../../../utils/visuals/bezierPath.ts';
+  buildChartRuns,
+  CHART_LINE_WIDTH,
+  isClearOfTags,
+  raiseScaleTop,
+} from '../../../../utils/visuals/chartLine.ts';
 import {
   describeMaxHrSource,
   describeRestingHrMethod,
@@ -71,7 +74,6 @@ import type { MouseEvent, ReactNode } from 'react';
 import type { RestingHrFamily } from '../../../../types/measurements.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 import type { ChartSlot } from '../../../../utils/visuals/trackerHelpers.tsx';
-import type { PathRun } from '../../../../utils/visuals/bezierPath.ts';
 
 type HeartRateViewMode = '30d' | '90d' | '12m';
 type RestingHrSeries = ReturnType<typeof getRestingHrSeries>;
@@ -102,6 +104,7 @@ const PLOT_TOP_PX = 8;
 const Y_TICK_COUNT = 6;
 // Label track under the plot + breathing room, mirroring the Weight tracker.
 const TIMELINE_TRACK_HEIGHT = 36;
+const LINE_COLOR = 'rgb(var(--accent-red))';
 const DEFAULT_CHART_HEIGHT = 200;
 const MODE_POINT: Record<HeartRateViewMode, number> = {
   '30d': 4,
@@ -203,6 +206,7 @@ export const HeartRateTrackerModal = ({
     viewportHeight > 0
       ? Math.max(viewportHeight - TIMELINE_TRACK_HEIGHT - 24, 100)
       : DEFAULT_CHART_HEIGHT;
+  const cardRoom = useSelectionCardRoom(chartHeight);
 
   const mode =
     VIEW_MODES.find((item) => item.key === viewMode) ?? VIEW_MODES[0];
@@ -296,14 +300,19 @@ export const HeartRateTrackerModal = ({
     // Whole-bpm ticks: pick an integer step so every grid line is a real
     // number and the labels never drift off their lines.
     const segments = Y_TICK_COUNT - 1;
-    const tickStep = Math.max(
-      1,
-      Math.ceil((rawMax - rawMin + pad * 2) / segments)
+    const freeShare = cardRoom / chartHeight;
+    const lowest = rawMin - pad;
+    const highest = raiseScaleTop(
+      { min: lowest, max: rawMax + pad, peak: rawMax },
+      freeShare
     );
-    const slack = tickStep * segments - (rawMax - rawMin);
-    const minValue = Math.floor(rawMin - slack / 2);
-    const maxValue = minValue + tickStep * segments;
+    const tickStep = Math.max(1, Math.ceil((highest - lowest) / segments));
     const range = tickStep * segments;
+    // What the whole steps add goes on both sides, once the card has its room.
+    const slack = range - (rawMax - rawMin);
+    const above = Math.max(slack / 2, range * freeShare);
+    const minValue = Math.ceil(rawMin - (slack - above));
+    const maxValue = minValue + range;
     const tagged = buildTaggedChartSlots({
       days: slots,
       getValue: (entry) => entry.restingHr,
@@ -313,31 +322,9 @@ export const HeartRateTrackerModal = ({
       windowSize: slots.length,
       chartHeight,
     });
-    // Edge extension is decided against the FULL runs array (like the Weight /
-    // Body Fat trackers): the first run reaches the left edge, the last the
-    // right edge, and a lone reading stretches into a flat line end to end.
-    const gapRuns = buildGapAwarePathRuns(tagged);
-    const runs: (PathRun & { pathData: string; areaData: string })[] = [];
-    gapRuns.forEach((run, runIndex) => {
-      if (!run.points.length) {
-        return;
-      }
-      const isFirstRun = runIndex === 0;
-      const isLastRun = runIndex === gapRuns.length - 1;
-      const { pathData, areaData } = buildBezierPaths(run.points, {
-        chartWidth: plotWidth,
-        chartHeight,
-        extendToEdges:
-          isFirstRun && isLastRun
-            ? true
-            : isFirstRun
-              ? 'left'
-              : isLastRun
-                ? 'right'
-                : false,
-        singlePointStretch: run.points.length === 1 && isFirstRun && isLastRun,
-      });
-      runs.push({ ...run, pathData, areaData });
+    const runs = buildChartRuns(tagged, {
+      width: plotWidth,
+      height: chartHeight,
     });
     const ticks = Array.from({ length: Y_TICK_COUNT }, (_, index) => ({
       value: maxValue - tickStep * index,
@@ -350,7 +337,7 @@ export const HeartRateTrackerModal = ({
       }
     }
     return { tagged, runs, ticks, latestReal };
-  }, [chartHeight, plotWidth, slots]);
+  }, [cardRoom, chartHeight, plotWidth, slots]);
 
   // Latest data lives on the right: open (and re-open on a window change or
   // first layout measurement) scrolled to the end. Layout effect so the first
@@ -876,102 +863,25 @@ export const HeartRateTrackerModal = ({
                             role="img"
                             aria-label="Resting heart rate chart"
                           >
-                            <defs>
-                              <linearGradient
-                                id="heart-rate-area-gradient"
-                                gradientUnits="userSpaceOnUse"
-                                x1="0"
-                                x2="0"
-                                y1="0"
-                                y2={chartHeight}
-                              >
-                                <stop
-                                  offset="0%"
-                                  stopColor="rgb(var(--accent-red) / 1)"
-                                  stopOpacity={0.3}
-                                />
-                                <stop
-                                  offset="100%"
-                                  stopColor="rgb(var(--accent-red) / 1)"
-                                  stopOpacity={0.02}
-                                />
-                              </linearGradient>
-                            </defs>
-                            {chart.ticks.map((tick, index) => {
-                              const isBaseline =
-                                index === chart.ticks.length - 1;
-                              return (
-                                <line
-                                  key={tick.y}
-                                  x1={0}
-                                  x2={plotWidth}
-                                  y1={tick.y}
-                                  y2={tick.y}
-                                  stroke={
-                                    isBaseline
-                                      ? 'rgb(var(--foreground) / 0.6)'
-                                      : 'currentColor'
-                                  }
-                                  strokeWidth={isBaseline ? 2 : 1}
-                                  strokeDasharray={isBaseline ? 'none' : '4 6'}
-                                  className={
-                                    isBaseline
-                                      ? 'opacity-80'
-                                      : 'text-muted opacity-60'
-                                  }
-                                />
-                              );
-                            })}
-                            {chart.runs.map((run, index) => (
-                              <React.Fragment
-                                key={`${index}-${run.dashArray ?? 'solid'}`}
-                              >
-                                {run.areaData && (
-                                  <path
-                                    d={run.areaData}
-                                    fill="url(#heart-rate-area-gradient)"
-                                    className="tracker-graph-fill"
-                                  />
-                                )}
-                                {run.pathData && (
-                                  <path
-                                    d={run.pathData}
-                                    fill="none"
-                                    stroke="rgb(var(--accent-red) / 1)"
-                                    strokeWidth={isMonthMode ? 3 : 2}
-                                    strokeDasharray={run.dashArray ?? 'none'}
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    className="tracker-graph-path"
-                                  />
-                                )}
-                              </React.Fragment>
-                            ))}
+                            <ChartGrid
+                              lines={chart.ticks.map(({ y }) => y)}
+                              width={plotWidth}
+                            />
+                            <ChartLine
+                              runs={chart.runs}
+                              color={LINE_COLOR}
+                              strokeWidth={CHART_LINE_WIDTH.screen}
+                              height={chartHeight}
+                            />
                             {chart.tagged.map((slot) =>
                               slot && !slot.isInterpolated ? (
-                                <circle
+                                <ChartPoint
                                   key={slot.date}
-                                  cx={slot.x}
-                                  cy={slot.y}
-                                  r={
-                                    selectedKey === slot.date
-                                      ? pointRadius + 2
-                                      : pointRadius
-                                  }
-                                  fill={
-                                    selectedKey === slot.date
-                                      ? 'rgb(var(--accent-blue) / 1)'
-                                      : 'rgb(var(--surface) / 1)'
-                                  }
-                                  stroke={
-                                    selectedKey === slot.date
-                                      ? 'rgb(var(--surface) / 1)'
-                                      : 'rgb(var(--accent-red) / 1)'
-                                  }
-                                  strokeWidth={
-                                    selectedKey === slot.date ? 3 : 2
-                                  }
-                                  className="tracker-graph-point"
+                                  x={slot.x}
+                                  y={slot.y}
+                                  radius={pointRadius}
+                                  color={LINE_COLOR}
+                                  isSelected={selectedKey === slot.date}
                                 />
                               ) : null
                             )}
@@ -1015,34 +925,27 @@ export const HeartRateTrackerModal = ({
                         height: `${chartHeight}px`,
                       }}
                     >
-                      {chart.ticks.map((tick) => (
-                        <div
-                          key={tick.y}
-                          className="absolute right-2 text-sm font-semibold text-foreground/70 tracking-tight text-right"
-                          style={{
-                            top: `${tick.y}px`,
-                            transform: 'translateY(-50%)',
-                          }}
-                        >
-                          {tick.value}
-                        </div>
-                      ))}
+                      {chart.ticks
+                        .filter(({ y }) => isClearOfTags(y, [currentPoint?.y]))
+                        .map((tick) => (
+                          <div
+                            key={tick.y}
+                            className="absolute right-2 text-sm font-semibold text-foreground/70 tracking-tight text-right"
+                            style={{
+                              top: `${tick.y}px`,
+                              transform: 'translateY(-50%)',
+                            }}
+                          >
+                            {tick.value}
+                          </div>
+                        ))}
                       {currentPoint && (
-                        <div
-                          className="absolute right-0.5 px-2 py-1 rounded-lg text-[12px] font-bold text-primary-foreground bg-accent-red shadow-md flex items-center justify-center leading-none whitespace-nowrap"
-                          style={{
-                            top: `${currentPoint.y}px`,
-                            transform: 'translateY(-50%)',
-                          }}
-                        >
-                          <span>
-                            {currentPoint.value}
-                            <span className="text-[10px] font-semibold opacity-90">
-                              {' '}
-                              bpm
-                            </span>
-                          </span>
-                        </div>
+                        <AxisValueTag
+                          y={currentPoint.y}
+                          color={LINE_COLOR}
+                          value={currentPoint.value}
+                          unit=" bpm"
+                        />
                       )}
                     </div>
                   </div>

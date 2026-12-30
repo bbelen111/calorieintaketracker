@@ -14,6 +14,7 @@ import {
   DEV_INPUT_CLASS,
   copyTextToClipboard,
 } from '../ui.tsx';
+import { findCurrentPhase } from '../../utils/phases/phaseProgress.ts';
 import { getErrorMessage } from '../../utils/formatting/errorMessage.ts';
 import { matchOption } from '../options.ts';
 import type { NutritionData } from '../../types/food.ts';
@@ -45,12 +46,13 @@ const PROFILE_HISTORY_FIELDS: (keyof HistoryData)[] = [
   'bodyFatEntries',
   'stepEntries',
   'nutritionData',
-  'phaseLogV2',
+  'phasePlans',
   'cardioSessions',
   'trainingSessions',
   'cachedFoods',
   'dailySnapshots',
   'dailyNeatOverrides',
+  'dayNotes',
   'heartRateEntries',
 ];
 
@@ -84,6 +86,7 @@ export const StatePanel = () => {
   const state = useEnergyMapStore((store) => store);
   const { userData } = state;
   const todayKey = getTodayDateKey();
+  const currentPhase = findCurrentPhase(state.phasePlans, todayKey);
 
   const [profileDraft, setProfileDraft] = useState<ProfileDraft>({
     age: userData.age,
@@ -142,8 +145,8 @@ export const StatePanel = () => {
         selectedGoal: state.selectedGoal,
         goalDailyBalanceTarget: state.goalDailyBalanceTarget,
         goalDurationDays: state.goalDurationDays,
-        isGoalLockedByActivePhase: state.isGoalLockedByActivePhase,
-        activePhaseId: state.activePhaseId,
+        isGoalSetByPhase: state.isGoalSetByPhase,
+        currentPhaseId: currentPhase?.id ?? null,
       },
       counts: {
         weightEntries: userData.weightEntries?.length ?? 0,
@@ -155,7 +158,7 @@ export const StatePanel = () => {
         nutritionDays: foodCounts.days,
         foodEntries: foodCounts.entries,
         dailySnapshots: Object.keys(userData.dailySnapshots ?? {}).length,
-        phases: state.phases?.length ?? 0,
+        phases: state.phasePlans.length,
         recipes: userData.recipes?.length ?? 0,
         cachedFoods: userData.cachedFoods?.length ?? 0,
       },
@@ -171,9 +174,9 @@ export const StatePanel = () => {
       state.selectedGoal,
       state.goalDailyBalanceTarget,
       state.goalDurationDays,
-      state.isGoalLockedByActivePhase,
-      state.activePhaseId,
-      state.phases,
+      state.isGoalSetByPhase,
+      state.phasePlans,
+      currentPhase,
       userData,
       foodCounts,
       todaySnapshot,
@@ -276,23 +279,16 @@ export const StatePanel = () => {
           />
           <DevStat label="Goal duration days" value={state.goalDurationDays} />
           <DevStat
-            label="Goal locked by phase"
-            value={String(Boolean(state.isGoalLockedByActivePhase))}
+            label="Goal set by phase"
+            value={String(Boolean(state.isGoalSetByPhase))}
           />
-          <DevStat
-            label="Active phase"
-            value={
-              state.activePhase
-                ? `${state.activePhase.name ?? state.activePhaseId}`
-                : 'none'
-            }
-          />
+          <DevStat label="Current phase" value={currentPhase?.name ?? 'none'} />
         </div>
       </DevCard>
 
       <DevCard
         title="Profile & goal quick controls"
-        description="Writes go through handleUserDataChange / setSelectedGoal so goal lock and phase sync still apply."
+        description="Writes go through handleUserDataChange / setSelectedGoal so a running phase still sets the goal."
       >
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <DevField label="Age">
@@ -357,14 +353,12 @@ export const StatePanel = () => {
             <DevField
               label="Selected goal"
               hint={
-                state.isGoalLockedByActivePhase
-                  ? `Locked while active phase runs (${state.activePhase?.goalType ?? state.selectedGoal}).`
-                  : undefined
+                state.isGoalSetByPhase ? 'Set by the running phase.' : undefined
               }
             >
               <select
                 value={state.selectedGoal}
-                disabled={Boolean(state.isGoalLockedByActivePhase)}
+                disabled={Boolean(state.isGoalSetByPhase)}
                 onChange={(event) => {
                   const goalKey = matchOption(GOAL_KEYS, event.target.value);
                   if (goalKey) handleGoalChange(goalKey);
@@ -439,7 +433,7 @@ export const StatePanel = () => {
             label="Daily snapshots"
             value={Object.keys(userData.dailySnapshots ?? {}).length}
           />
-          <DevStat label="Phases" value={state.phases?.length ?? 0} />
+          <DevStat label="Phases" value={state.phasePlans.length} />
           <DevStat label="Recipes" value={userData.recipes?.length ?? 0} />
           <DevStat
             label="Cached foods"

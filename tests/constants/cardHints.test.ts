@@ -14,7 +14,7 @@ import {
 test('registry keys are unique and match the ordered definitions', () => {
   const keys = Object.values(CARD_HINT_KEYS);
   assert.equal(new Set(keys).size, keys.length);
-  assert.equal(keys.length, 11);
+  assert.equal(keys.length, 12);
   assert.deepEqual(CARD_HINT_KEY_LIST, keys);
   assert.deepEqual(
     CARD_HINT_DEFINITIONS.map((definition) => definition.key),

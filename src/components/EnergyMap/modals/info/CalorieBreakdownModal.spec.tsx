@@ -371,8 +371,7 @@ describe('CalorieBreakdownModal', () => {
       useEnergyMapStore.setState({
         ...initialStoreState,
         bmr: 1740,
-        isGoalLockedByActivePhase: false,
-        activePhaseId: null,
+        isGoalSetByPhase: false,
         selectedGoal: 'cutting',
         userData: {
           ...initialStoreState.userData,
@@ -490,8 +489,7 @@ describe('CalorieBreakdownModal', () => {
         (state) =>
           ({
             ...state,
-            isGoalLockedByActivePhase: true,
-            activePhaseId: 'phase-1',
+            isGoalSetByPhase: true,
             selectedGoal: 'aggressive_bulk',
             userData: {
               ...state.userData,
@@ -724,13 +722,13 @@ describe('CalorieBreakdownModal', () => {
       ).toBeInTheDocument();
     });
 
-    it('replaces Change Goal with a phase-lock notice when an active phase owns the goal', async () => {
+    it('offers to edit or end the phase while one sets the goal', async () => {
       const user = userEvent.setup();
       const onOpenGoalModal = vi.fn();
 
       useEnergyMapStore.setState((state) => ({
         ...state,
-        isGoalLockedByActivePhase: true,
+        isGoalSetByPhase: true,
       }));
 
       renderModal({
@@ -743,9 +741,10 @@ describe('CalorieBreakdownModal', () => {
 
       await user.click(screen.getByRole('button', { name: 'Compare Goals' }));
 
-      expect(
-        screen.getByText('Goal is managed by your active phase')
-      ).toBeInTheDocument();
+      await user.click(
+        screen.getByRole('button', { name: 'Edit or end phase' })
+      );
+      expect(onOpenGoalModal).toHaveBeenCalledWith(undefined);
       expect(screen.queryByRole('button', { name: /Change Goal/ })).toBeNull();
       expect(screen.queryByRole('button', { name: /Switch to/ })).toBeNull();
     });
@@ -803,13 +802,13 @@ describe('CalorieBreakdownModal', () => {
     ).toBeNull();
   });
 
-  it('renders Change Target button on both tabs, stays enabled when goal is phase-locked, and hides for historical days', async () => {
+  it('renders Change Target button on both tabs, stays enabled during a phase, and hides for historical days', async () => {
     const user = userEvent.setup();
     const onOpenCalorieMap = vi.fn();
 
     useEnergyMapStore.setState((state) => ({
       ...state,
-      isGoalLockedByActivePhase: true,
+      isGoalSetByPhase: true,
     }));
 
     const { rerender } = renderModal({
@@ -824,18 +823,15 @@ describe('CalorieBreakdownModal', () => {
 
     expect(screen.getByText(/Estimate/)).toBeInTheDocument();
 
-    // Visible and clickable on Breakdown tab even when phase-locked.
+    // Visible and clickable on Breakdown tab even during a phase.
     const changeTargetBtn = screen.getByRole('button', {
       name: /Change Target/i,
     });
     await user.click(changeTargetBtn);
     expect(onOpenCalorieMap).toHaveBeenCalledTimes(1);
 
-    // Still visible and clickable on Compare Goals tab while Change Goal is locked.
+    // Still visible and clickable on Compare Goals tab during a phase.
     await user.click(screen.getByRole('button', { name: 'Compare Goals' }));
-    expect(
-      screen.getByText('Goal is managed by your active phase')
-    ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Change Target/i }));
     expect(onOpenCalorieMap).toHaveBeenCalledTimes(2);
 

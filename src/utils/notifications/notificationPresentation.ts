@@ -89,7 +89,7 @@ const KIND_PRESENTATION: Record<string, NotificationPresentation> = {
     icon: PhaseIcon,
     badgeClass:
       'bg-accent-purple/15 text-accent-purple ring-1 ring-accent-purple/25',
-    categoryLabel: 'Phase milestone',
+    categoryLabel: 'Phase',
     actionLabel: 'Open phase',
   },
   [IN_APP_NOTIFICATION_KINDS.AT_SMART_UNLOCK]: {

@@ -174,6 +174,22 @@ test('opening a weight and saving it unchanged keeps the stored value', () => {
   }
 });
 
+test('a target steps between round values of the unit', () => {
+  const metric = units().bodyWeight;
+  assert.equal(metric.stepTarget(73.6, 1), 74);
+  assert.equal(metric.stepTarget(73.6, -1), 73.5);
+  assert.equal(metric.stepTarget(73.5, -1), 73);
+
+  for (const unit of ['lb', 'st'] as const) {
+    const { bodyWeight } = units({ bodyWeight: unit });
+    // 162.3 lb
+    const up = bodyWeight.stepTarget(73.6, 1);
+    const down = bodyWeight.stepTarget(up, -1);
+    assert.equal(bodyWeight.toPicker(up), 163, unit);
+    assert.equal(bodyWeight.toPicker(down), 162, unit);
+  }
+});
+
 test('whole inches round-trip through integer centimetres', () => {
   const { height } = units({ height: 'ft' });
   const { min, max } = height.inchRange;

@@ -9,7 +9,7 @@ interface CardStatSplitProps {
 }
 
 interface CardStatMetricProps {
-  value: string | number;
+  value: ReactNode;
   unit?: string | null;
   label: string;
   valueClass?: string;

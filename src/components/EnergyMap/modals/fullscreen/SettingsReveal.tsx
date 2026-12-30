@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useIsPresent } from 'framer-motion';
 import { useReducedMotionPreference } from '../../../../hooks/useMotionMode.ts';
 import type { ReactNode } from 'react';
 
@@ -7,6 +7,36 @@ interface SettingsRevealProps {
   className?: string;
   children: ReactNode;
 }
+
+/**
+ * One item that opens and closes with height and fade. Put it straight under an
+ * `AnimatePresence`, with a key, for a list whose items come and go. While it
+ * closes it is already gone for taps and assistive tech.
+ */
+export const RevealItem = ({
+  className = '',
+  children,
+}: Omit<SettingsRevealProps, 'open'>) => {
+  const isPresent = useIsPresent();
+  return (
+    <motion.div
+      initial={{ height: 0, opacity: 0 }}
+      animate={{ height: 'auto', opacity: 1 }}
+      exit={{ height: 0, opacity: 0 }}
+      transition={{
+        height: { duration: 0.24, ease: [0.32, 0.72, 0, 1] },
+        opacity: { duration: 0.18, ease: 'easeOut' },
+      }}
+      aria-hidden={!isPresent || undefined}
+      style={{
+        overflow: 'hidden',
+        pointerEvents: isPresent ? undefined : 'none',
+      }}
+    >
+      <div className={className}>{children}</div>
+    </motion.div>
+  );
+};
 
 // An option that only exists while its parent switch is on. The old
 // `.settings-reveal` fade-only mount still let the sections below jump by the
@@ -31,19 +61,9 @@ export const SettingsReveal = ({
   return (
     <AnimatePresence initial={false}>
       {open ? (
-        <motion.div
-          key="settings-reveal"
-          initial={{ height: 0, opacity: 0 }}
-          animate={{ height: 'auto', opacity: 1 }}
-          exit={{ height: 0, opacity: 0 }}
-          transition={{
-            height: { duration: 0.24, ease: [0.32, 0.72, 0, 1] },
-            opacity: { duration: 0.18, ease: 'easeOut' },
-          }}
-          style={{ overflow: 'hidden' }}
-        >
-          <div className={className}>{children}</div>
-        </motion.div>
+        <RevealItem key="settings-reveal" className={className}>
+          {children}
+        </RevealItem>
       ) : null}
     </AnimatePresence>
   );

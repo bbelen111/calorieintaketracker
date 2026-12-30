@@ -41,7 +41,7 @@ export const NOTIFICATION_CHANNELS: readonly Channel[] = Object.freeze([
     id: NOTIFICATION_CHANNEL_IDS.INSIGHTS,
     name: 'Metabolic & Phase Insights',
     description:
-      'Phase milestones, weekly rolling balance digests, and adaptive thermogenesis unlocks.',
+      'Phase reminders, weekly rolling balance digests, and adaptive thermogenesis unlocks.',
     importance: 4,
     visibility: 1,
     vibration: true,

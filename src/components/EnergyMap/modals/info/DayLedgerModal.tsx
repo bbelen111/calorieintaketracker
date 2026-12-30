@@ -9,6 +9,7 @@ import {
   ProteinIcon,
   WeightIcon,
 } from '../../../../constants/appearance/appIcons.ts';
+import { DayNoteField } from '../../common/DayNoteField.tsx';
 import { CalendarPill, GoalPill } from '../common/CalendarPanelParts.tsx';
 import {
   DAY_SHEET_CARD_CLASS,
@@ -154,7 +155,7 @@ export const DayLedgerModal = ({
   cardioSessions = [],
   trainingSessions = [],
   neatOverride = null,
-  phaseLogV2 = null,
+  phases,
   onSelectDate,
   onOpenBreakdown,
   onOpenActivityDay,
@@ -178,7 +179,7 @@ export const DayLedgerModal = ({
         bodyFatEntries,
         stepEntries,
         neatOverride,
-        phaseLogV2,
+        phases,
         bodyFatTrackingEnabled,
         heartRateEntries: userData?.heartRateEntries ?? [],
       }),
@@ -193,7 +194,7 @@ export const DayLedgerModal = ({
       bodyFatEntries,
       stepEntries,
       neatOverride,
-      phaseLogV2,
+      phases,
       bodyFatTrackingEnabled,
     ]
   );
@@ -518,33 +519,23 @@ export const DayLedgerModal = ({
       {phaseContext && (
         <div>
           <DaySheetHeading>Phase</DaySheetHeading>
-          <div className={`p-4 ${DAY_SHEET_CARD_CLASS}`}>
-            <div className="flex items-center justify-between gap-3">
-              <p className="min-w-0 text-foreground font-bold text-sm truncate">
-                {phaseContext.name}
-              </p>
-              <CalendarPill
-                tone={
-                  phaseContext.complete
-                    ? 'green'
-                    : phaseContext.partial
-                      ? 'amber'
-                      : 'muted'
-                }
-              >
-                {phaseContext.empty
-                  ? 'Empty log'
-                  : phaseContext.complete
-                    ? 'Complete'
-                    : 'Partial'}
-              </CalendarPill>
-            </div>
-            {phaseContext.notes !== '' && (
-              <p className="text-muted text-xs italic mt-2 leading-relaxed whitespace-pre-line">
-                “{phaseContext.notes}”
-              </p>
-            )}
+          <div
+            className={`flex items-center justify-between gap-3 p-4 ${DAY_SHEET_CARD_CLASS}`}
+          >
+            <p className="min-w-0 truncate text-sm font-bold text-foreground">
+              {phaseContext.name}
+            </p>
+            <CalendarPill tone="muted">
+              {`${phaseContext.isBreak ? 'Break · ' : ''}Day ${phaseContext.dayNumber}`}
+            </CalendarPill>
           </div>
+        </div>
+      )}
+
+      {dateKey && (
+        <div>
+          <DaySheetHeading>Notes</DaySheetHeading>
+          <DayNoteField key={dateKey} dateKey={dateKey} />
         </div>
       )}
     </DaySheet>

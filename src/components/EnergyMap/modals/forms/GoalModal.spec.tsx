@@ -60,7 +60,7 @@ describe('GoalModal', () => {
 
   it('falls back to the canonical goals when none are supplied', () => {
     // The orchestrator normally passes resolved goals, but the modal must stay
-    // usable standalone (e.g. nested inside PhaseCreationModal).
+    // usable standalone.
     renderModal({ goals: undefined });
 
     expect(screen.getByText('Maintenance')).toBeInTheDocument();

@@ -18,6 +18,11 @@ import { getGoalMeta } from '../../../../constants/goals/goals.ts';
 import { useUnits } from '../../../../hooks/useUnits.ts';
 import { getGoalRateRangeText } from '../../../../utils/visuals/trackerHelpers.tsx';
 import { getTrendLabelThresholds } from '../../../../constants/goals/goalDefinitions.ts';
+import {
+  describePlannedPace,
+  PHASE_TONE_CLASSES,
+} from '../../../../utils/phases/phasePresentation.ts';
+import type { PhaseComparison } from '../../../../utils/phases/phaseComparison.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 import type {
   WeightEntry,
@@ -29,6 +34,8 @@ import type { GoalAlignment } from '../../../../utils/calculations/goalAlignment
 interface WeightTrendInfoModalProps extends ModalBaseProps {
   trend: MetricTrend<WeightEntry>;
   selectedGoal?: string;
+  /** The phase the tracker compares with, in place of the goal. */
+  comparison?: PhaseComparison | null;
 }
 
 // The edges `calculateWeightTrend` labels by (kg/wk).
@@ -113,6 +120,7 @@ export const WeightTrendInfoModal = ({
   isClosing,
   trend,
   selectedGoal = 'maintenance',
+  comparison = null,
   onClose,
 }: WeightTrendInfoModalProps) => {
   const units = useUnits();
@@ -132,7 +140,7 @@ export const WeightTrendInfoModal = ({
   const hasData = hasTrendData(safeTrend);
 
   const getTrendColor = () => {
-    if (!hasData) {
+    if (!hasData || comparison) {
       return 'text-foreground';
     }
     return getGoalAlignedTextClass(safeTrend, selectedGoal, 'weight');
@@ -192,18 +200,17 @@ export const WeightTrendInfoModal = ({
               <span className="text-accent-blue font-semibold">
                 selectable time window
               </span>{' '}
-              (30 days, 90 days, 6 months, or all available data).
+              (7, 14 or 30 days).
             </p>
             <p>
-              The trend compares the earliest and latest entries in the chosen
-              window (anchored to your latest weigh-in) and converts that change
-              into a{' '}
+              A line is fitted through every reading in the window (anchored to
+              your latest weigh-in), and its slope is your{' '}
               <span className="text-accent-blue font-semibold">
                 weekly rate of change
               </span>
-              . If a window has fewer than two points, the app falls back to
-              your latest two entries so a trend can still be shown. Longer
-              windows are smoother; shorter windows emphasize recent changes.
+              . One unusually high or low reading therefore moves it only a
+              little. If a window has fewer than two readings, your latest two
+              are used instead.
             </p>
             <p>
               This is a trend estimate, not a day-to-day verdict—normal scale
@@ -255,53 +262,85 @@ export const WeightTrendInfoModal = ({
           </div>
         </div>
 
-        <div className="bg-accent-emerald/15 border border-accent-emerald/50 rounded-lg p-4">
-          <p className="font-bold text-accent-emerald mb-3">Goal Alignment:</p>
-          <div className="text-sm space-y-2">
-            <p>
-              Your selected goal is{' '}
-              <span className="text-foreground font-semibold">
-                {getGoalMeta(selectedGoal)?.label || 'Maintenance'}
-              </span>
-              .
+        {comparison ? (
+          <div className="bg-accent-emerald/15 border border-accent-emerald/50 rounded-lg p-4">
+            <p className="font-bold text-accent-emerald mb-3">
+              Compared With Your Phase:
             </p>
-            <p>
-              Target rate:{' '}
-              <span className="text-foreground font-semibold">
-                {targetRate}
-              </span>
-            </p>
-            {hasData && (
+            <div className="text-sm space-y-2">
               <p>
-                Your current rate:{' '}
-                <span className={`${getTrendColor()} font-semibold`}>
-                  {currentRate}
+                {comparison.phase.name}:{' '}
+                <span
+                  className={`font-semibold ${PHASE_TONE_CLASSES[comparison.verdict.tone].text}`}
+                >
+                  {comparison.verdict.label}
                 </span>
               </p>
-            )}
-            <div className="mt-3 pt-3 border-t border-accent-emerald/30">
-              {hasData ? (
-                <div className="flex items-center gap-3">
-                  <span className="shrink-0">{statusVisual.icon}</span>
-                  <p className={statusVisual.textClass}>
-                    {toPrettyDescription(alignment.description)}
-                  </p>
-                </div>
-              ) : (
-                <div className="flex items-center gap-3">
-                  <span className="shrink-0">
-                    <Info size={16} className="text-accent-blue" />
-                  </span>
-                  <p className="text-muted">
-                    {isStaleFallback
-                      ? 'Your last two weigh-ins are too far apart to describe a current trend. Log a new weigh-in to refresh it.'
-                      : 'Log two weigh-ins at least a day apart to compare your rate with this goal.'}
-                  </p>
-                </div>
-              )}
+              <p>
+                Your plan:{' '}
+                <span className="text-foreground font-semibold">
+                  {describePlannedPace(comparison.plannedKgPerWeek, units)}
+                </span>
+              </p>
+              <p>
+                The verdict is the one your phase shows. It holds the trend
+                weight of the last four weeks against the plan, so it can differ
+                from the rate above. To compare with the range of your goal
+                instead, turn off Compare with phase on the Insights screen.
+              </p>
             </div>
           </div>
-        </div>
+        ) : (
+          <div className="bg-accent-emerald/15 border border-accent-emerald/50 rounded-lg p-4">
+            <p className="font-bold text-accent-emerald mb-3">
+              Goal Alignment:
+            </p>
+            <div className="text-sm space-y-2">
+              <p>
+                Your selected goal is{' '}
+                <span className="text-foreground font-semibold">
+                  {getGoalMeta(selectedGoal)?.label || 'Maintenance'}
+                </span>
+                .
+              </p>
+              <p>
+                Target rate:{' '}
+                <span className="text-foreground font-semibold">
+                  {targetRate}
+                </span>
+              </p>
+              {hasData && (
+                <p>
+                  Your current rate:{' '}
+                  <span className={`${getTrendColor()} font-semibold`}>
+                    {currentRate}
+                  </span>
+                </p>
+              )}
+              <div className="mt-3 pt-3 border-t border-accent-emerald/30">
+                {hasData ? (
+                  <div className="flex items-center gap-3">
+                    <span className="shrink-0">{statusVisual.icon}</span>
+                    <p className={statusVisual.textClass}>
+                      {toPrettyDescription(alignment.description)}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-3">
+                    <span className="shrink-0">
+                      <Info size={16} className="text-accent-blue" />
+                    </span>
+                    <p className="text-muted">
+                      {isStaleFallback
+                        ? 'Your last two weigh-ins are too far apart to describe a current trend. Log a new weigh-in to refresh it.'
+                        : 'Log two weigh-ins at least a day apart to compare your rate with this goal.'}
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="bg-surface-highlight/80 border border-border rounded-lg p-4 space-y-2">
           <p className="text-foreground font-semibold text-sm uppercase tracking-wide">

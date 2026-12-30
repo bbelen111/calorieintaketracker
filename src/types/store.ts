@@ -6,12 +6,8 @@ import type { StoredUserData } from '../utils/data/storage.ts';
 import type { FoodEntry, FoodFavourite, FoodItem, Recipe } from './food.ts';
 import type { ImportBatch, ImportWrite } from './imports.ts';
 import type { HeartRateEntry, StepEntry } from './measurements.ts';
-import type {
-  GoalKey,
-  Phase,
-  PhaseCreationMode,
-  PhaseLogInput,
-} from './phases.ts';
+import type { PhasePlan } from './phasePlan.ts';
+import type { GoalKey } from './phases.ts';
 import type { DateKey, EntityId, Untrusted } from './primitives.ts';
 import type {
   CardioSession,
@@ -59,17 +55,11 @@ export type BreakdownOverrides = Pick<
   | 'dateKey'
 >;
 
-/** The phase form; targets may still be text. */
-export interface NewPhase {
-  name?: string;
-  startDate: DateKey;
-  endDate?: DateKey | null;
-  goalType?: string;
-  creationMode?: PhaseCreationMode;
-  targetWeight?: number | string | null;
-  targetBodyFat?: number | string | null;
-  color?: string;
-}
+/** A new phase, as the creation steps hand it over. */
+export type PhaseDraft = Pick<
+  PhasePlan,
+  'name' | 'direction' | 'finishBy' | 'startDate' | 'revisions'
+>;
 
 /** Everything the store can do. Each write replaces `userData` immutably. */
 export interface EnergyMapActions
@@ -181,6 +171,8 @@ export interface EnergyMapActions
     dateKey: string,
     bpmOrNull: number | null
   ) => void;
+  /** An empty note removes the day's note. */
+  setDayNote: (dateKey: DateKey, text: string) => void;
   setDailyNeatOverride: (
     dateKey: string,
     overrideOrNull: Partial<DailyNeatOverride> | null
@@ -193,23 +185,25 @@ export interface EnergyMapActions
   markCalorieMapPinHintSeen: () => void;
   markCardHintSeen: (hintKey: string) => void;
 
-  /** Returns the new id, or `null` when a target phase has no usable plan. */
-  createPhase: (phaseData: NewPhase) => EntityId | null;
-  updatePhase: (phaseId: EntityId, updates: Partial<Phase>) => void;
-  deletePhase: (phaseId: EntityId) => void;
-  archivePhase: (phaseId: EntityId) => void;
-  setActivePhase: (phaseId: EntityId | null) => void;
-  addDailyLog: (
-    phaseId: EntityId,
-    date: DateKey,
-    logData?: PhaseLogInput
+  /**
+   * Adds a phase and returns its id. While another one runs it is queued, and
+   * starts when that one has been reviewed.
+   */
+  startPhase: (draft: PhaseDraft) => string;
+  /** One edit (`phaseRecords`, `phaseCheckIn`); the same phase = no change. */
+  changePhase: (
+    phaseId: string,
+    change: (phase: PhasePlan, now: number) => PhasePlan
   ) => void;
-  updateDailyLog: (
-    phaseId: EntityId,
-    date: DateKey,
-    updates?: PhaseLogInput
+  /**
+   * Closes the running phase, as finished or ended early. `startNext` starts
+   * the queued one; otherwise the goal becomes `nextGoal` (maintenance).
+   */
+  endPhase: (
+    phaseId: string,
+    options?: { nextGoal?: GoalKey; startNext?: boolean }
   ) => void;
-  deleteDailyLog: (phaseId: EntityId, date: DateKey) => void;
+  removePhase: (phaseId: string) => void;
 
   addFoodEntry: (date: DateKey, mealType: string, entry: FoodEntry) => void;
   updateFoodEntry: (

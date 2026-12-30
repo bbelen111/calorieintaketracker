@@ -1,6 +1,6 @@
 import { MEAL_TYPE_ORDER } from '../../constants/meal/mealTypes.ts';
 import { getTodayDateKey, isDateKey } from '../data/dateKeys.ts';
-import { getNutritionTotalsForDate } from '../phases/phases.ts';
+import { getNutritionTotalsForDate } from '../food/nutritionTotals.ts';
 import {
   INTAKE_TARGET_STATUS,
   getDayIntakeAgainstTarget,

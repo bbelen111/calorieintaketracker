@@ -4,7 +4,7 @@
 
 ## Storage Architecture (`utils/data/storage.ts`, `utils/data/historyDatabase.ts`)
 
-Record shapes are typed in `src/types/` (`UserData`, `DailySnapshot`, `CardioSession`, `PhaseLogV2`, …). When a schema below changes, update its type in the same change; `npm run typecheck` then lists the TypeScript code that still expects the old shape.
+Record shapes are typed in `src/types/` (`UserData`, `DailySnapshot`, `CardioSession`, `PhasePlan`, …). When a schema below changes, update its type in the same change; `npm run typecheck` then lists the TypeScript code that still expects the old shape.
 
 ### Split Storage Keys
 
@@ -14,7 +14,7 @@ Record shapes are typed in `src/types/` (`UserData`, `DailySnapshot`, `CardioSes
 
 Primary history store is now Dexie (`energyMapHistory` DB), with document rows keyed by history field name.
 
-Split is determined by `HISTORY_FIELDS` array: `weightEntries`, `bodyFatEntries`, `stepEntries`, `nutritionData`, `phaseLogV2`, `cardioSessions`, `trainingSessions`, `cachedFoods`, `dailySnapshots`, `dailyNeatOverrides`, `heartRateEntries` (sharded `heartRateEntries:YYYY-MM-DD`; see `docs/agents/heart-rate.md`).
+Split is determined by `HISTORY_FIELDS` array: `weightEntries`, `bodyFatEntries`, `stepEntries`, `nutritionData`, `phasePlans`, `cardioSessions`, `trainingSessions`, `cachedFoods`, `dailySnapshots`, `dailyNeatOverrides`, `dayNotes`, `heartRateEntries` (sharded `heartRateEntries:YYYY-MM-DD`; see `docs/agents/heart-rate.md`).
 
 `dailySnapshots` is also history-scoped and sharded by date document key (`dailySnapshots:YYYY-MM-DD`).
 
@@ -40,7 +40,7 @@ Return semantics are intentionally boolean-oriented for save helpers (`true`/`fa
 The save path is **O(changed), never O(entire history)** — this is what keeps the app responsive as the log grows. The old path `JSON.stringify`-ed every history field and rebuilt every shard on each debounced save, so a single logged food re-serialized the whole nutrition log and every snapshot.
 
 - History fields are replaced **immutably** by the store, so `storage.ts` tracks a per-field value **reference** (`lastSavedHistoryRefByField`). An unchanged field is skipped entirely (no normalization, no shard build, no serialization).
-- Sharded fields diff **per shard** via `SHARDED_HISTORY_FIELD_CONFIG[field].shardEntries(value)` → `{ key, source, sourceRef, order }`; a shard is rewritten only when `sourceRef`/`order` moved, then compared structurally (`areShardPayloadsEqual`) so a rebuilt-but-identical payload is not rewritten. Deletes are the previously-tracked shards that are now absent.
+- Sharded fields diff **per shard** via `SHARDED_HISTORY_FIELD_CONFIG[field].shardEntries(value)` → `{ key, source, sourceRef, order }`; a shard is rewritten only when `sourceRef`/`order` moved, so normalizers must keep unchanged records as the same objects. Deletes are the previously-tracked shards that are now absent.
 - **Profile change detection is reference-based too** (`collectChangedProfileFields`): the debounced save used to `JSON.stringify` the whole profile (favourites/pins lists included) on EVERY save just to compare against the last serialized payload; now an unchanged profile short-circuits to O(fields) reference comparisons (`lastSavedProfileFieldRefByField`) and the stringify only runs when a non-history top-level field's reference actually moved. Key removals are detected (baseline keys absent from the payload count as changes), and the baseline is rebuilt **wholesale** after a successful write so removed keys leave it. Same immutability contract as the history diff.
 - `primePersistenceBaseline(userData)` (called by `loadEnergyMapData` after `mergeWithDefaults`) records the loaded state as already-persisted, so the first save after launch writes only user changes. This primes BOTH scopes (history field refs + shard identities, and the profile field refs — previously the profile always wrote once on the first save because its baseline started empty). `sanitizeHistoryForPersistence` is now **load-only**; `cachedFoods` normalization lives in its shard config. `resetPersistenceTracking()` clears the baselines between tests; an import goes through `replaceEnergyMapData`, which saves the current data first and lets the diff do the rest. `diffShardedHistoryField(...)` is the pure test seam and `getPersistenceFootprint()` reports tracked shard counts.
 - **Never** reintroduce whole-field/per-shard `JSON.stringify` diffing (or whole-profile stringify-per-save) or mutate history/profile fields in place — the identity diffs depend on immutable replacement.
@@ -80,14 +80,14 @@ Dexie version 3 adds the undo records of the import hub: one `ImportBatch` per f
 
 Migration behavior is now intentionally minimal:
 1. No `localStorage` or Preferences history backfill path is used.
-2. Legacy Dexie `phases` documents are ignored (no compatibility import path).
-3. Saves persist only `phaseLogV2` for phase history.
+2. Documents of the old phase system (`phaseLogV2:*`) are deleted on the first load (`deleteOldPhaseDocuments`), and `phaseLogV2` is dropped from imported backups. There is no conversion.
+3. Phases are saved as one `phasePlans:<id>` document each, in list order (`__order`).
 4. Sessions and favourites that still store `duration` (minutes) become `activeDurationSeconds` on load (`upgradeLegacySession`). Nothing else reads `duration`, and a source scan keeps it that way.
 
 ### Default Data
 
 `getDefaultEnergyMapData()` in `utils/data/storage.ts` defines the full schema with defaults. Key defaults:
-- `age: 21`, `weight: 74`, `height: 168`, `gender: 'male'`, `theme: 'auto'`, `backdropStyle: 'spotlight'` (normalized by `constants/appearance/backdrop.ts`), `fontScale: 'default'`, `uiDensity: 'default'`, `motionPreference: 'system'`, `onTargetToleranceKcal: 100`, `unitPreferences` all metric (`kg`, `cm`, `km`, `g`, `kcal`), `screenOrder` = `DEFAULT_SCREEN_ORDER`, `screenLoopEnabled: true`, `homePhasePromptEnabled: true`, `calorieTargetSelection: { type: 'live_steps', ... }`, `cardHintsSeen: {}` (normalized by `constants/onboarding/cardHints.ts`)
+- `age: 21`, `weight: 74`, `height: 168`, `gender: 'male'`, `theme: 'auto'`, `backdropStyle: 'spotlight'` (normalized by `constants/appearance/backdrop.ts`), `bodyTrendDays: 7` (or 14), `phaseCompareOffFor: null` (id of the phase weight is not compared with), `fontScale: 'default'`, `uiDensity: 'default'`, `motionPreference: 'system'`, `onTargetToleranceKcal: 100`, `unitPreferences` all metric (`kg`, `cm`, `km`, `g`, `kcal`), `screenOrder` = `DEFAULT_SCREEN_ORDER`, `screenLoopEnabled: true`, `homePhasePromptEnabled: true`, `calorieTargetSelection: { type: 'live_steps', ... }`, `cardHintsSeen: {}` (normalized by `constants/onboarding/cardHints.ts`)
 - `selectedGoal: 'maintenance'`, `goalChangedAt: Date.now()`
 - `stepGoal: 10000`, `selectedTrainingType: 'trainingtype_1'`, `trainingDuration: 2`
 - 6 preset training types in `trainingType` with calories/hour values (`trainingtype_1..6` → bodybuilding 220, powerlifting 180, strongman 280, crossfit 300, calisthenics 240, custom 220)
@@ -129,8 +129,8 @@ Migration behavior is now intentionally minimal:
   unitPreferences: { bodyWeight, height, distance, foodWeight, energy }, // display/input units only (see docs/agents/theme-and-units.md)
   selectedGoal: 'maintenance',      // Canonical current goal key
   goalChangedAt: 1700000000000,     // Epoch ms when selectedGoal last changed (persisted)
-  phaseGoalCalorieDelta: null,      // Active phase smart delta override (kcal/day), if any
-  phaseGoalCalorieDeltaSourcePhaseId: null, // Active phase id that owns the delta override
+  phaseGoalCalorieDelta: null,      // The running phase's gap to TDEE (kcal/day), if any
+  phaseGoalCalorieDeltaSourcePhaseId: null, // Id of that phase
   selectedTrainingType, trainingDuration,
   stepRanges: ['<10k', '10k', ...],
   activityMultipliers: { training: 0.2, rest: 0.22 },
@@ -188,7 +188,7 @@ Migration behavior is now intentionally minimal:
       intake,
       deficit,                      // positive = deficit, negative = surplus
       goalAtSnapshot,               // Denormalized copy of selectedGoal for history/analytics
-      goalTarget,                   // Daily balance target this day was judged against (kcal, positive = deficit; includes an active phase's smart delta); null on legacy snapshots
+      goalTarget,                   // Daily balance target this day was judged against (kcal, positive = deficit; a running phase's own gap); null on legacy snapshots
       macroSplit, macroLocks,       // Macro settings the day was eaten under; null on days saved before these existed
       macroTargets,                 // Grams those settings give for `tdee - goalTarget`; null as above
       stepCount,
@@ -216,11 +216,10 @@ Migration behavior is now intentionally minimal:
       updatedAt,
     }
   },
-  phaseLogV2: { version, phasesById, phaseOrder, activePhaseId, logsById, logIdsByPhaseId, logIdByPhaseDate },
+  phasePlans: [PhasePlan],          // src/types/phasePlan.ts, docs/agents/phases.md
+  dayNotes: { 'YYYY-MM-DD': { text, updatedAt } },
 }
 ```
-
-`phases` and `activePhaseId` still exist as derived store fields for UI compatibility, but they are projections from `phaseLogV2` (not persisted source-of-truth).
 
 ### Food Entry Shape
 
@@ -244,61 +243,6 @@ OpenFoodFacts/EU net-carb entries never clamp fiber against carbs.
 
 Meal types are ordered by `MEAL_TYPE_ORDER`: `breakfast`, `morning_snack`, `lunch`, `afternoon_snack`, `dinner`, `evening_snack`, `other`.
 
-### Phase Structure (Reference-Based)
-
-Daily logs store reference keys (`weightRef`, `bodyFatRef`, `nutritionRef`) pointing to existing datasets — **not** embedded copies. This keeps single-source-of-truth behavior for trackers and phase analytics.
-
-```javascript
-{
-  id: Date.now(),
-  name: 'Bulking Phase',
-  creationMode: 'goal' | 'target',
-  startDate: 'YYYY-MM-DD',
-  endDate: 'YYYY-MM-DD',       // required for `target` mode, nullable for `goal` mode
-  goalType: 'bulk',
-  targetMetric: 'weight' | 'bodyFat' | 'weight_and_body_fat' | null,
-  targetBodyFat: 14.5,
-  targetDateRequired: false,
-  targetAggressivenessBand: 'strict' | 'lenient' | 'blocked' | null,
-  smartCaloriePlan: {
-    requiredDailyDeltaCalories,
-    totalDeltaCalories,
-    daySpan,
-    aggressivenessBand,
-    startDate,
-    endDate,
-    components: { weightDeltaKcal, bodyFatDeltaKcal },
-  },
-  startingWeight: 74,
-  status: 'active',             // 'active' | 'completed'
-  dailyLogs: {
-    'YYYY-MM-DD': {
-      weightRef: 'YYYY-MM-DD',
-      bodyFatRef: 'YYYY-MM-DD',
-      nutritionRef: 'YYYY-MM-DD',
-      notes: 'Optional',
-      completed: false // derived from the links, never set by hand
-    }
-  }
-}
-```
-
-Use `calculatePhaseMetrics()` from `utils/phases.ts` for weight change, weekly rate, completion stats, and nutrition rollups (`avgCalories`, `avgProtein`, `avgCarbs`, `avgFats`, `nutritionDays`).
-
-### Phase/Logbook v2 Model (`utils/phaseLogV2.ts`)
-
-The app now uses a **v2-native model**:
-
-- Store actions mutate `phaseLogV2` directly.
-- UI compatibility views (`phases`, `activePhaseId`) are derived via `convertPhaseLogV2ToLegacyPhases(...)`.
-- Single-active-phase constraints are enforced in normalization (`active` uniqueness).
-
-When editing phase logic:
-
-1. Treat `phaseLogV2` as the only source-of-truth.
-2. Keep `convertPhaseLogV2ToLegacyPhases(...)` stable for UI compatibility until screens are fully v2-native.
-3. Ensure deletions clear dangling references (weight/body-fat/nutrition refs).
-
 ---
 
 ## Invariants & Pitfalls
@@ -307,7 +251,7 @@ When editing phase logic:
 - **Dexie is the only history persistence path:** Do not reintroduce Preferences history fallback/backfill logic.
 - **Save failure semantics:** If Dexie history write fails, persistence risk warning is expected and should remain explicit.
 - **Warnings should indicate real risk only:** Avoid noisy warnings unless a write was rejected or explicitly failed.
-- **Legacy phase migration path is removed:** Do not add runtime conversion/import logic for legacy `phases` payloads.
+- **Old phases are not converted:** Do not add conversion or import logic for `phases` or `phaseLogV2` payloads.
 - **Avoid full rewrite assumptions:** `saveEnergyMapData` writes changed profile/history segments only; avoid changes that force unconditional large writes.
 - **Food cache retention is intentional:** `cachedFoods` is history-scoped and persisted with dedupe + max cap (currently 500). Keep retention logic if changing cache schema.
 - **No dual-write toggle exists anymore:** Do not add `VITE_ENABLE_HISTORY_DUAL_WRITE`-style rollback flags back into normal save flow.

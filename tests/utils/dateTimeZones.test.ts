@@ -3,11 +3,12 @@ import process from 'node:process';
 import test, { afterEach, mock } from 'node:test';
 
 import {
-  calculatePhaseMetrics,
-  getPhaseCalendarData,
-  getPhaseDayNumber,
-} from '../../src/utils/phases/phases.ts';
-import type { PhaseView } from '../../src/types/phases.ts';
+  getDateKeyDayDifference,
+  getTodayDateKey,
+  shiftDateKey,
+} from '../../src/utils/data/dateKeys.ts';
+import { buildPhaseDays } from '../../src/utils/phases/phaseProgress.ts';
+import { key, makePhase } from '../helpers/phasePlanFixtures.ts';
 
 const originalTimeZone = process.env.TZ;
 
@@ -25,16 +26,6 @@ afterEach(() => {
   }
 });
 
-const phaseFrom = (startDate: string, endDate: string | null = null) =>
-  ({
-    startDate,
-    endDate,
-    dailyLogs: {},
-  }) as PhaseView;
-
-const calendarKeys = (phase: PhaseView) =>
-  getPhaseCalendarData(phase).map((day) => day.date);
-
 // Each clock reads 10 March 2026 locally; the UTC date is 9, 10 or 11 March.
 const TENTH_OF_MARCH = [
   ['UTC', '2026-03-10T12:00:00Z'],
@@ -46,20 +37,13 @@ const TENTH_OF_MARCH = [
 ];
 
 TENTH_OF_MARCH.forEach(([timeZone, now]) => {
-  test(`an open-ended phase runs to the local today (${timeZone}, ${now})`, () => {
+  test(`a phase counts its days to the local today (${timeZone}, ${now})`, () => {
     useClock(timeZone, now);
-    const phase = phaseFrom('2026-03-06');
+    const today = getTodayDateKey();
 
-    assert.deepEqual(calendarKeys(phase), [
-      '2026-03-06',
-      '2026-03-07',
-      '2026-03-08',
-      '2026-03-09',
-      '2026-03-10',
-    ]);
-    assert.equal(calculatePhaseMetrics(phase).totalDays, 5);
-    assert.equal(getPhaseDayNumber('2026-03-06'), 5);
-    assert.equal(getPhaseDayNumber('2026-03-10'), 1);
+    assert.equal(today, '2026-03-10');
+    assert.equal(getDateKeyDayDifference('2026-03-06', today), 4);
+    assert.equal(shiftDateKey(today, -4), '2026-03-06');
   });
 });
 
@@ -69,28 +53,18 @@ TENTH_OF_MARCH.forEach(([timeZone, now]) => {
   ['Europe/London', '2026-03-27', '2026-03-31'],
   ['Asia/Manila', '2026-03-27', '2026-03-31'],
 ].forEach(([timeZone, startDate, endDate]) => {
-  test(`the phase calendar names every day once (${timeZone}, ${startDate})`, () => {
+  test(`a phase names every day once (${timeZone}, ${startDate})`, () => {
     useClock(timeZone, '2026-12-01T12:00:00Z');
-    const phase = phaseFrom(startDate, endDate);
-    const days = getPhaseCalendarData(phase);
+    const days = buildPhaseDays(
+      makePhase({ startDate: key(startDate) }),
+      { weightEntries: [], dailySnapshots: {}, tolerance: 100 },
+      key(startDate),
+      key(endDate),
+      getTodayDateKey()
+    );
 
     assert.equal(days.length, 5);
     assert.equal(new Set(days.map((day) => day.date)).size, 5);
     assert.equal(days.at(-1)!.date, endDate);
-    days.forEach((day) => {
-      assert.equal(day.dayOfMonth, Number(day.date.slice(8)), day.date);
-      assert.equal(
-        day.dayOfWeek,
-        new Date(`${day.date}T00:00:00Z`).getUTCDay(),
-        day.date
-      );
-    });
-    assert.equal(calculatePhaseMetrics(phase).totalDays, 5);
   });
-});
-
-test('a phase that has not started yet is on day 1', () => {
-  useClock('UTC', '2026-03-10T12:00:00Z');
-  assert.equal(getPhaseDayNumber('2026-03-12'), 1);
-  assert.equal(getPhaseDayNumber(''), 1);
 });

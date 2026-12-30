@@ -4,9 +4,13 @@ import {
   mergeDevAdditions,
   normalizeBulkOptions,
 } from './dataGenerator.ts';
-import { shiftDateKey } from './dateUtils.ts';
+import { KCAL_PER_KG_BODYWEIGHT } from '../constants/goals/goalDefinitions.ts';
+import { roundTo } from '../utils/units/unitFormatter.ts';
+import { toSurplusKcal } from '../utils/calculations/energySign.ts';
+import { addDays } from '../utils/phases/phasePlanning.ts';
+import { startingWeightOn } from '../utils/phases/phaseTrend.ts';
 import { getTodayDateKey, normalizeDateKey } from '../utils/data/dateKeys.ts';
-import type { NewPhase } from '../types/store.ts';
+import type { PhaseDraft } from '../types/store.ts';
 import type { UserData } from '../types/userData.ts';
 import type { BulkOptionsInput } from './dataGenerator.ts';
 import type { DateKey } from '../types/primitives.ts';
@@ -18,7 +22,8 @@ export interface DevScenario {
   profile: Partial<UserData>;
   goalAgeDays: number;
   options: BulkOptionsInput;
-  phase?: (endDateKey: DateKey) => NewPhase;
+  /** Built from the generated data, so the plan starts at its weight. */
+  phase?: (endDateKey: DateKey, data: Partial<UserData>) => PhaseDraft;
 }
 
 interface ScenarioRequest {
@@ -53,7 +58,7 @@ const baseCutOptions = {
 /**
  * Named, deterministic scenarios. Each produces a full fresh dataset (via the
  * normal export-shaped userData) and optionally a phase applied afterwards
- * through the store's canonical `createPhase` action.
+ * through the store's canonical `startPhase` action.
  */
 export const DEV_SCENARIOS: DevScenario[] = [
   {
@@ -76,7 +81,7 @@ export const DEV_SCENARIOS: DevScenario[] = [
     id: 'bulk_phase',
     name: 'Lean bulk · 8 weeks + active phase',
     description:
-      'Active goal-mode phase (Lean Bulk Phase, day 43 of 56), surplus eating, training 4×/wk, weight trending up.',
+      'Running phase with an end date (Lean Bulk Phase, week 7 of 8), surplus eating, training 4×/wk, weight trending up.',
     profile: {
       age: 27,
       weight: 72,
@@ -106,13 +111,34 @@ export const DEV_SCENARIOS: DevScenario[] = [
         noisePercent: 0.1,
       },
     },
-    phase: (endDateKey) => ({
-      name: 'Lean Bulk Phase',
-      creationMode: 'goal',
-      goalType: 'bulking',
-      startDate: shiftDateKey(endDateKey, -42) ?? endDateKey,
-      endDate: shiftDateKey(endDateKey, 14),
-    }),
+    phase: (endDateKey, data) => {
+      const startDate = addDays(endDateKey, -42);
+      const weight = startingWeightOn(
+        data.weightEntries ?? [],
+        startDate,
+        data.weight ?? 72
+      );
+      const surplus = 300;
+      const span = 55;
+      return {
+        name: 'Lean Bulk Phase',
+        direction: 'bulk',
+        finishBy: 'date',
+        startDate,
+        revisions: [
+          {
+            from: startDate,
+            weight,
+            targetWeight: roundTo(
+              weight + (surplus * span) / KCAL_PER_KG_BODYWEIGHT,
+              2
+            ),
+            dailyDelta: toSurplusKcal(surplus),
+            span,
+          },
+        ],
+      };
+    },
   },
   {
     id: 'maintenance_plateau',
@@ -370,7 +396,8 @@ export const buildScenarioData = ({
   });
   const data = mergeDevAdditions(baseData, additions);
   const phaseSpec =
-    scenario.phase?.(normalizeDateKey(endDateKey) ?? getTodayDateKey()) ?? null;
+    scenario.phase?.(normalizeDateKey(endDateKey) ?? getTodayDateKey(), data) ??
+    null;
 
   return {
     scenario,

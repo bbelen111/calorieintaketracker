@@ -54,7 +54,7 @@ test('cut scenario generates 28 days of history and no active phase', () => {
   assert.equal(data.selectedGoal, 'cutting');
 });
 
-test('bulk phase scenario carries a goal-mode phase spec relative to endDateKey', () => {
+test('bulk phase scenario carries a phase plan relative to endDateKey', () => {
   const built = buildScenarioData({
     scenarioId: 'bulk_phase',
     endDateKey: END,
@@ -62,13 +62,17 @@ test('bulk phase scenario carries a goal-mode phase spec relative to endDateKey'
   });
   assert.equal(built.data.selectedGoal, 'bulking');
   assert.equal(Object.keys(built.data.nutritionData!).length, 56);
-  assert.deepEqual(built.phaseSpec, {
+  const { revisions, ...phase } = built.phaseSpec!;
+  assert.deepEqual(phase, {
     name: 'Lean Bulk Phase',
-    creationMode: 'goal',
-    goalType: 'bulking',
+    direction: 'bulk',
+    finishBy: 'date',
     startDate: '2026-02-17',
-    endDate: '2026-04-14',
   });
+  assert.equal(revisions.length, 1);
+  assert.equal(revisions[0].dailyDelta, 300);
+  // The plan starts at the generated weight of its first day.
+  assert.ok(Math.abs(revisions[0].weight - 70.3) < 0.6);
 });
 
 test('fresh defaults scenario produces empty default data', () => {

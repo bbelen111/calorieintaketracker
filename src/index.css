@@ -2400,6 +2400,69 @@
     transition: transform 350ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
+  /* Steps of a phase sheet: the next one arrives from the right, the previous
+     one from the left, block after block. 16px stays inside the sheet's
+     padding, so it never scrolls sideways. */
+  @keyframes phaseStepIn {
+    from {
+      opacity: 0;
+      transform: translate3d(var(--phase-step-from), 0, 0);
+    }
+  }
+
+  .phase-step-forward {
+    --phase-step-from: 16px;
+  }
+
+  .phase-step-back {
+    --phase-step-from: -16px;
+  }
+
+  :is(.phase-step-forward, .phase-step-back) > * {
+    animation: phaseStepIn 260ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  }
+
+  :is(.phase-step-forward, .phase-step-back) > :nth-child(n + 2) {
+    animation-delay: 40ms;
+  }
+
+  /* The phase chart draws itself once, left to right. The lines never change:
+     a clipped frame slides in while its content slides back by as much, so the
+     lines stand still and only the edge moves. Transforms only, no repaint. */
+  @keyframes phaseChartFrame {
+    from {
+      transform: translate3d(-100%, 0, 0);
+    }
+  }
+
+  @keyframes phaseChartLines {
+    from {
+      transform: translate3d(100%, 0, 0);
+    }
+  }
+
+  .phase-chart-frame {
+    animation: phaseChartFrame 700ms cubic-bezier(0.4, 0, 0.2, 1) 160ms
+      backwards;
+  }
+
+  .phase-chart-lines {
+    animation: phaseChartLines 700ms cubic-bezier(0.4, 0, 0.2, 1) 160ms
+      backwards;
+  }
+
+  @keyframes phaseChartNow {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 4px, 0);
+    }
+  }
+
+  .phase-chart-now {
+    animation: phaseChartNow 240ms cubic-bezier(0.22, 1, 0.36, 1) 480ms
+      backwards;
+  }
+
   .tracker-graph-point {
     transition:
       r 150ms ease-out,
@@ -2510,7 +2573,12 @@
       .notif-banner-icon,
       .food-browse-enter-right,
       .food-browse-enter-left,
-      .food-state-fade
+      .food-state-fade,
+      .phase-step-forward > *,
+      .phase-step-back > *,
+      .phase-chart-frame,
+      .phase-chart-lines,
+      .phase-chart-now
     ) {
     animation: none !important;
     transform: none !important;

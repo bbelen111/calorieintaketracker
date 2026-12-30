@@ -19,7 +19,7 @@ import {
 import { resolveSnapshotBreakdownContexts } from '../utils/calculations/dailySnapshots.ts';
 import { resolveDayCalorieTarget } from '../utils/calculations/dayLedgerPresentation.ts';
 import { getTodayDateKey, normalizeDateKey } from '../utils/data/dateKeys.ts';
-import { getNutritionTotalsForDate } from '../utils/phases/phases.ts';
+import { getNutritionTotalsForDate } from '../utils/food/nutritionTotals.ts';
 import type { DateKey, DayType } from '../types/primitives.ts';
 import type {
   CardioTypeCatalog,
@@ -89,8 +89,7 @@ interface CalorieTargetAndBreakdownOptions extends Pick<
   stepGoal: number;
   nutritionData: NutritionData;
   heartRateProfile: HeartRateProfile | null;
-  isGoalLockedByActivePhase: boolean;
-  activePhaseId: UserData['phaseLogV2']['activePhaseId'];
+  isGoalSetByPhase: boolean;
   todayDateKey: DateKey;
   trackerSelectedDate: DateKey;
   selectedDay: DayType;
@@ -115,8 +114,7 @@ export const useCalorieTargetAndBreakdown = ({
   stepGoal,
   nutritionData,
   heartRateProfile,
-  isGoalLockedByActivePhase,
-  activePhaseId,
+  isGoalSetByPhase,
   todayDateKey,
   trackerSelectedDate,
   selectedDay,
@@ -377,8 +375,7 @@ export const useCalorieTargetAndBreakdown = ({
       cardioTypes,
       trainingTypes,
       heartRateProfile,
-      isGoalLockedByActivePhase,
-      activePhaseId,
+      isGoalSetByPhase,
       todayDateKey,
     }),
     [
@@ -387,8 +384,7 @@ export const useCalorieTargetAndBreakdown = ({
       cardioTypes,
       trainingTypes,
       heartRateProfile,
-      isGoalLockedByActivePhase,
-      activePhaseId,
+      isGoalSetByPhase,
       todayDateKey,
     ]
   );
@@ -861,9 +857,6 @@ export const useCalorieTargetAndBreakdown = ({
 
   const handleOpenGoalModalFromBreakdown = useCallback(
     (initialGoalKey?: unknown) => {
-      if (isGoalLockedByActivePhase) {
-        return;
-      }
       if (isGoalOpen && !isGoalClosing) {
         if (typeof initialGoalKey === 'string' && isGoalKey(initialGoalKey)) {
           setTempSelectedGoal(initialGoalKey);
@@ -876,7 +869,6 @@ export const useCalorieTargetAndBreakdown = ({
     [
       closeCalorieBreakdown,
       isGoalClosing,
-      isGoalLockedByActivePhase,
       isGoalOpen,
       openGoalModal,
       setTempSelectedGoal,

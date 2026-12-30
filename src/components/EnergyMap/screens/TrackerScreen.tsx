@@ -50,7 +50,7 @@ import {
 } from '../../../constants/nutrients/nutrients.ts';
 import { formatFoodDisplayName } from '../../../utils/food/foodPresentation.ts';
 import { MicroStat } from '../common/MicroStat.tsx';
-import { HeroProgressOutline } from '../common/HeroProgressOutline.tsx';
+import { WeekDayCell } from '../common/WeekDayCell.tsx';
 import { NotchedCardSurface } from '../common/NotchedCardSurface.tsx';
 import {
   ScreenHeaderActionButton,
@@ -62,7 +62,6 @@ import { useReducedMotionPreference } from '../../../hooks/useMotionMode.ts';
 import { normalizeOnTargetTolerance } from '../../../constants/goals/onTarget.ts';
 import {
   INTAKE_TARGET_STATUS,
-  NO_FOOD_CELL_CLASS,
   describeIntakeRemaining,
   formatIntakeRange,
   judgeIntakeAgainstTarget,
@@ -135,9 +134,6 @@ interface TrackerScreenProps {
 const getTodayDate = () => getTodayDateKey();
 
 const MACRO_HINT_DURATION_MS = 5000;
-
-const DATE_RIM_STROKE_PX = 2;
-const DATE_RIM_RADIUS_PX = 8.125; // concentric inside `rounded-xl` (10.125px at 13.5px root) and its 1px border
 
 // Colour of the calorie bar, % and amount by where intake sits against the
 // target range. A day with nothing logged has no verdict and reads as "under".
@@ -1037,13 +1033,24 @@ export const TrackerScreen = memo(function TrackerScreen({
                   const isSelected = weekDate.key === selectedDate;
                   const isToday = weekDate.key === todayKey;
                   const isFuture = weekDate.key > todayKey;
-                  const isSunday = weekDate.weekday === 'Sun';
                   const { progress, isOnTarget, isOverTarget, isNoFood } =
                     weekFoodDays[weekDate.key];
                   return (
-                    <button
+                    <WeekDayCell
                       key={`week-${weekDate.key}`}
-                      type="button"
+                      weekday={weekDate.weekday}
+                      day={weekDate.day}
+                      look={
+                        isFuture
+                          ? 'future'
+                          : isSelected
+                            ? 'solid'
+                            : isNoFood
+                              ? 'noFood'
+                              : 'default'
+                      }
+                      progress={progress}
+                      verdict={isOverTarget ? 'over' : isOnTarget ? 'on' : null}
                       disabled={isFuture}
                       aria-disabled={isFuture}
                       onClick={() => {
@@ -1054,43 +1061,12 @@ export const TrackerScreen = memo(function TrackerScreen({
                           setInternalSelectedDate(weekDate.key);
                         }
                       }}
-                      className={`relative flex flex-col items-center justify-center rounded-xl border py-2 text-[15px] font-semibold transition-all focus-ring ${
-                        isFuture
-                          ? 'bg-surface-highlight/20 border-border/30 text-muted/70 cursor-default'
-                          : isSelected
-                            ? 'bg-primary border-accent-blue text-primary-foreground active:scale-95 shadow-xs'
-                            : isNoFood
-                              ? `${NO_FOOD_CELL_CLASS} text-muted md:hover:bg-surface-highlight/70 active:scale-95`
-                              : 'bg-surface-highlight/60 border-border/50 text-foreground/80 md:hover:bg-surface-highlight/70 active:scale-95 shadow-xs'
-                      } ${isToday && !isSelected ? 'ring-1 ring-accent-blue/70' : ''}`}
+                      className={
+                        isToday && !isSelected
+                          ? 'ring-1 ring-accent-blue/70'
+                          : ''
+                      }
                     >
-                      {!isFuture && progress != null && (
-                        <HeroProgressOutline
-                          progress={progress}
-                          radius={DATE_RIM_RADIUS_PX}
-                          strokeWidth={DATE_RIM_STROKE_PX}
-                          colorVar={
-                            isSelected ? '--accent-blue-light' : '--accent-blue'
-                          }
-                        />
-                      )}
-                      {(isOnTarget || isOverTarget) && (
-                        <span
-                          aria-hidden="true"
-                          data-testid="tracker-week-target-dot"
-                          className={`absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full ${
-                            isOverTarget ? 'bg-accent-red' : 'bg-accent-green'
-                          } ${isSelected ? 'ring-1 ring-primary-foreground' : ''}`}
-                        />
-                      )}
-                      <span
-                        className={`text-[10px] ${isSunday && !isSelected && !isFuture ? 'text-accent-red' : ''}`}
-                      >
-                        {weekDate.weekday}
-                      </span>
-                      <span className="text-[13px] font-semibold">
-                        {weekDate.day}
-                      </span>
                       {(isOnTarget || isOverTarget || isNoFood) && (
                         <span className="sr-only">
                           {isNoFood
@@ -1100,7 +1076,7 @@ export const TrackerScreen = memo(function TrackerScreen({
                               : ', on target'}
                         </span>
                       )}
-                    </button>
+                    </WeekDayCell>
                   );
                 })}
               </motion.div>

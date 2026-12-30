@@ -1,574 +1,478 @@
-import { memo, useCallback, useMemo } from 'react';
-import {
-  Plus,
-  TrendingUp,
-  Calendar,
-  Archive,
-  Trash2,
-  CalendarDays,
-} from 'lucide-react';
-import {
-  BodyFatIcon,
-  CaloriesIcon,
-  WeightIcon,
-} from '../../../constants/appearance/appIcons.ts';
-import { goals, getGoalMeta } from '../../../constants/goals/goals.ts';
+import { useMemo, useState } from 'react';
+import { AnimatePresence } from 'framer-motion';
+import { ChevronRight, Info, Pencil, Trash2 } from 'lucide-react';
+import { useReducedMotionPreference } from '../../../hooks/useMotionMode.ts';
+import { usePhaseData } from '../../../hooks/usePhaseData.ts';
 import { useUnits } from '../../../hooks/useUnits.ts';
-import {
-  calculatePhaseMetrics,
-  getNutritionTotalsForDate,
-  getPhaseCalendarData,
-  getPhaseDayNumber,
-  getRecentDailyLogs,
-} from '../../../utils/phases/phases.ts';
-import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
-import { isHeartRateTrackingEnabled } from '../../../constants/health/heartRate.ts';
-import type { NutritionTotals } from '../../../utils/phases/phases.ts';
-import type { WeightEntry } from '../../../types/measurements.ts';
-import type { NutritionData } from '../../../types/food.ts';
-import type { PhaseDailyLog, PhaseView } from '../../../types/phases.ts';
+import { MAINTAIN_RANGE_SHARE } from '../../../constants/phases/phasePaces.ts';
+import { buildPhaseCheckIn } from '../../../utils/phases/phaseCheckIn.ts';
+import {
+  addDays,
+  currentRevision,
+} from '../../../utils/phases/phasePlanning.ts';
+import {
+  countOf,
+  describeAssessment,
+  describeHeadline,
+  describeNextCheckIn,
+  describePhaseDay,
+  describeVerdict,
+  formatDateRange,
+  PHASE_TONE_CLASSES,
+} from '../../../utils/phases/phasePresentation.ts';
+import {
+  buildPhaseDays,
+  buildPhaseProgress,
+  buildPhaseWeeks,
+} from '../../../utils/phases/phaseProgress.ts';
+import { endBreak } from '../../../utils/phases/phaseRecords.ts';
+import {
+  buildPhaseReview,
+  startQueuedPhase,
+} from '../../../utils/phases/phaseReview.ts';
+import { startingWeightOn } from '../../../utils/phases/phaseTrend.ts';
+import { averageLoggedProtein } from '../../../utils/phases/phaseProtein.ts';
+import { AnimatedNumber } from '../common/AnimatedNumber.tsx';
+import { CardStatMetric, CardStatSplit } from '../common/CardStatSplit.tsx';
+import { describeWeekTotals, PhaseDayRow } from '../common/PhaseDayRow.tsx';
+import { PhaseForecastChart } from '../common/PhaseForecastChart.tsx';
+import { PhaseReviewTable } from '../common/PhaseReviewTable.tsx';
+import { RefreshText } from '../common/RefreshText.tsx';
+import {
+  RevealItem,
+  SettingsReveal,
+} from '../modals/fullscreen/SettingsReveal.tsx';
+import type { PhaseSheetName } from '../../../hooks/usePhaseSheets.ts';
+import type { ReactNode } from 'react';
+import type { PhasePlan } from '../../../types/phasePlan.ts';
 import type { DateKey } from '../../../types/primitives.ts';
 
-type CalendarData = ReturnType<typeof getPhaseCalendarData>;
-
-interface CalendarHeatmapProps {
-  calendarData: CalendarData;
-  onDateClick: (date: DateKey, log: CalendarData[number]['log']) => void;
-}
-
-interface DailyLogCardProps {
-  log: PhaseDailyLog;
-  nutritionTotals: NutritionTotals;
-  onEdit: (log: PhaseDailyLog) => void;
-}
-
 interface PhaseDetailScreenProps {
-  phase: PhaseView;
-  weightEntries?: WeightEntry[];
-  nutritionData?: NutritionData;
-  onAddLog: (date?: DateKey) => void;
-  onEditLog: (log: PhaseDailyLog) => void;
-  onArchive?: () => void;
-  onDelete?: () => void;
+  phase: PhasePlan;
+  onOpenSheet: (sheet: PhaseSheetName, phaseId: string) => void;
+  onOpenDay: (date: DateKey) => void;
+  onOpenTracker?: (phaseId: string) => void;
 }
 
-const LONG_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
+const CARD = 'rounded-2xl border border-border bg-surface p-5 shadow-lg md:p-6';
+const HEADER_BUTTON =
+  'rounded-xl p-2.5 text-muted press-feedback focus-ring md:hover:text-foreground';
+const SECONDARY_BUTTON =
+  'flex-1 rounded-xl border border-border bg-surface px-4 py-3 text-sm font-semibold text-foreground press-feedback focus-ring disabled:cursor-not-allowed disabled:text-muted';
+const PRIMARY_BUTTON =
+  'w-full rounded-xl bg-primary px-4 py-3 font-semibold text-primary-foreground press-feedback focus-ring';
 
-const SHORT_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-  timeZone: 'UTC',
-});
+const FactRow = ({
+  label,
+  value,
+  detail,
+}: {
+  label: string;
+  value: string;
+  detail: string;
+}) => (
+  <div className="flex items-baseline justify-between gap-3 py-2.5 text-sm">
+    <dt className="text-muted">{label}</dt>
+    <dd className="text-right tabular-nums text-muted">
+      <RefreshText
+        text={value}
+        className="inline-block font-semibold text-foreground"
+      />{' '}
+      {detail}
+    </dd>
+  </div>
+);
 
-const formatDate = (dateStr: string | null) => {
-  if (!dateStr) return '';
-  const date = new Date(dateStr + 'T00:00:00Z');
-  return LONG_DATE_FORMATTER.format(date);
+/**
+ * A block that fades in when it joins a screen already on show. The ones there
+ * from the start come in with the Logbook's drill-down.
+ */
+const LateBlock = ({
+  isLate,
+  as: Tag = 'section',
+  className,
+  children,
+}: {
+  isLate: boolean;
+  as?: 'section' | 'div';
+  className?: string;
+  children: ReactNode;
+}) => {
+  const [enters] = useState(isLate);
+  return (
+    <Tag className={`${className} ${enters ? 'tracker-graph-enter' : ''}`}>
+      {children}
+    </Tag>
+  );
 };
 
-const formatDateShort = (dateStr: string | null) => {
-  if (!dateStr) return '';
-  const date = new Date(dateStr + 'T00:00:00Z');
-  return SHORT_DATE_FORMATTER.format(date);
-};
-
-const CalendarHeatmap = memo(function CalendarHeatmap({
-  calendarData,
-  onDateClick,
-}: CalendarHeatmapProps) {
-  // Group by weeks
-  const weeks = useMemo(() => {
-    const weekArray: CalendarData[] = [];
-    let currentWeek: CalendarData = [];
-
-    calendarData.forEach((day) => {
-      // Start new week on Sunday (dayOfWeek === 0)
-      if (day.dayOfWeek === 0 && currentWeek.length > 0) {
-        weekArray.push(currentWeek);
-        currentWeek = [];
-      }
-      currentWeek.push(day);
-    });
-
-    // Push last week if it has days
-    if (currentWeek.length > 0) {
-      weekArray.push(currentWeek);
-    }
-
-    return weekArray;
-  }, [calendarData]);
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'completed':
-        return 'bg-accent-green border-accent-green md:hover:brightness-110';
-      case 'partial':
-        return 'bg-accent-yellow border-accent-yellow md:hover:brightness-110';
-      case 'empty':
-      default:
-        return 'bg-surface-highlight border-border md:hover:border-border';
-    }
-  };
-
-  const getStatusSymbol = (status: string) => {
-    switch (status) {
-      case 'completed':
-        return '✓';
-      case 'partial':
-        return '○';
-      case 'empty':
-      default:
-        return '—';
-    }
-  };
-
-  if (weeks.length === 0) {
-    return (
-      <div className="text-muted text-sm text-center py-4">
-        No calendar data available
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-2">
-      {/* Day labels */}
-      <div className="grid grid-cols-7 gap-2 mb-1">
-        {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, i) => (
-          <div key={i} className="text-muted text-xs text-center font-semibold">
-            {day}
-          </div>
-        ))}
-      </div>
-
-      {/* Weeks */}
-      {weeks.map((week, weekIndex) => (
-        <div key={weekIndex} className="grid grid-cols-7 gap-2">
-          {/* Pad start of first week if doesn't start on Sunday */}
-          {weekIndex === 0 &&
-            week[0].dayOfWeek !== 0 &&
-            Array.from({ length: week[0].dayOfWeek }).map((_, i) => (
-              <div key={`pad-${i}`} />
-            ))}
-
-          {week.map((day) => (
-            <button
-              key={day.date}
-              type="button"
-              onClick={() => onDateClick(day.date, day.log)}
-              className={`aspect-square rounded-md border-2 flex items-center justify-center text-xs font-bold transition-all active:scale-95 pressable-card focus-ring ${getStatusColor(day.status)}`}
-              title={`${formatDate(day.date)} - ${day.status}`}
-            >
-              <span className="text-foreground">
-                {getStatusSymbol(day.status)}
-              </span>
-            </button>
-          ))}
-        </div>
-      ))}
-
-      {/* Legend */}
-      <div className="flex items-center justify-center gap-4 pt-2 text-xs text-muted">
-        <div className="flex items-center gap-1">
-          <div className="w-4 h-4 rounded-sm bg-accent-green border border-accent-green" />
-          <span>Completed</span>
-        </div>
-        <div className="flex items-center gap-1">
-          <div className="w-4 h-4 rounded-sm bg-accent-yellow border border-accent-yellow" />
-          <span>Partial</span>
-        </div>
-        <div className="flex items-center gap-1">
-          <div className="w-4 h-4 rounded-sm bg-surface-highlight border border-border" />
-          <span>Empty</span>
-        </div>
-      </div>
-    </div>
-  );
-});
-
-const DailyLogCard = memo(function DailyLogCard({
-  log,
-  nutritionTotals,
-  onEdit,
-}: DailyLogCardProps) {
-  const { energy } = useUnits();
-  const hasWeightRef = Boolean(log.weightRef?.trim());
-  const hasBodyFatRef = Boolean(log.bodyFatRef?.trim());
-  const hasNutritionRef = Boolean(log.nutritionRef?.trim());
-  const hasNutritionTotals =
-    Number(nutritionTotals?.calories || 0) > 0 ||
-    Number(nutritionTotals?.protein || 0) > 0 ||
-    Number(nutritionTotals?.carbs || 0) > 0 ||
-    Number(nutritionTotals?.fats || 0) > 0;
-
-  return (
-    <button
-      type="button"
-      onClick={() => onEdit(log)}
-      className="w-full text-left bg-surface border border-border rounded-lg p-4 md:hover:border-border transition-all pressable-card focus-ring"
-    >
-      <div className="flex items-start justify-between gap-3 mb-2">
-        <div className="flex-1">
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-foreground font-semibold">
-              {formatDate(log.date)}
-            </span>
-            {log.completed && (
-              <span className="px-2 py-0.5 bg-accent-green/15 border border-accent-green/50 rounded-sm text-accent-green text-xs font-semibold">
-                ✓ Complete
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-4 text-sm text-muted flex-wrap">
-            <span className="inline-flex items-center gap-1">
-              <WeightIcon size={14} className="text-accent-blue" />
-              <span>Weight {hasWeightRef ? '✓' : '—'}</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <BodyFatIcon size={14} className="text-accent-amber" />
-              <span>Body Fat {hasBodyFatRef ? '✓' : '—'}</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <CaloriesIcon size={14} className="text-accent-yellow" />
-              <span>Nutrition {hasNutritionRef ? '✓' : '—'}</span>
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {log.notes && (
-        <div className="mt-2 text-xs text-muted line-clamp-2">{log.notes}</div>
-      )}
-
-      {hasNutritionRef && hasNutritionTotals && (
-        <div className="mt-2 text-xs text-muted">
-          {energy.value(nutritionTotals.calories, { grouping: false })}{' '}
-          {energy.unit} · P {Math.round(nutritionTotals.protein)}g · C{' '}
-          {Math.round(nutritionTotals.carbs)}g · F{' '}
-          {Math.round(nutritionTotals.fats)}g
-        </div>
-      )}
-      {hasNutritionRef &&
-        hasNutritionTotals &&
-        (nutritionTotals.fiber != null ||
-          nutritionTotals.sodium != null ||
-          nutritionTotals.saturatedFats != null ||
-          nutritionTotals.sugars != null) && (
-          <div className="mt-1 text-xs text-muted">
-            {nutritionTotals.fiber != null && (
-              <span className="text-accent-green">
-                Fiber {Math.round(nutritionTotals.fiber)}g
-              </span>
-            )}
-            {nutritionTotals.fiber != null &&
-              (nutritionTotals.sodium != null ||
-                nutritionTotals.saturatedFats != null ||
-                nutritionTotals.sugars != null) && <span>{' · '}</span>}
-            {nutritionTotals.sodium != null && (
-              <span className="text-accent-indigo">
-                Na {Math.round(nutritionTotals.sodium)}mg
-              </span>
-            )}
-            {nutritionTotals.sodium != null &&
-              (nutritionTotals.saturatedFats != null ||
-                nutritionTotals.sugars != null) && <span>{' · '}</span>}
-            {nutritionTotals.saturatedFats != null && (
-              <span className="text-accent-yellow">
-                Sat {Math.round(nutritionTotals.saturatedFats)}g
-              </span>
-            )}
-            {nutritionTotals.saturatedFats != null &&
-              nutritionTotals.sugars != null && <span>{' · '}</span>}
-            {nutritionTotals.sugars != null && (
-              <span className="text-accent-pink">
-                Sugar {Math.round(nutritionTotals.sugars)}g
-              </span>
-            )}
-          </div>
-        )}
-    </button>
-  );
-});
-
-export const PhaseDetailScreen = memo(function PhaseDetailScreen({
+/** One phase inside the Logbook: will it finish on time, and why. */
+export const PhaseDetailScreen = ({
   phase,
-  weightEntries,
-  nutritionData,
-  onAddLog,
-  onEditLog,
-  onArchive,
-  onDelete,
-}: PhaseDetailScreenProps) {
-  const store = useEnergyMapStore(
-    (state) => ({
-      weightEntries: state.weightEntries ?? [],
-      nutritionData: state.nutritionData ?? {},
-      heartRateEntries: state.heartRateEntries ?? [],
-      showHeartRate: isHeartRateTrackingEnabled(state.userData),
-    }),
-    shallow
-  );
-
+  onOpenSheet,
+  onOpenDay,
+  onOpenTracker,
+}: PhaseDetailScreenProps) => {
   const units = useUnits();
+  const { data, today, tdee, bmr } = usePhaseData();
+  const nutritionData = useEnergyMapStore((state) => state.nutritionData);
+  const bodyFatEntries = useEnergyMapStore((state) => state.bodyFatEntries);
+  const profileWeight = useEnergyMapStore((state) => state.userData.weight);
+  const changePhase = useEnergyMapStore((state) => state.changePhase);
+  const hasOtherRunning = useEnergyMapStore((state) =>
+    state.phasePlans.some(
+      ({ id, closing, startDate }) =>
+        id !== phase.id && closing === null && startDate !== null
+    )
+  );
 
-  const resolvedWeightEntries = weightEntries ?? store.weightEntries;
-  const resolvedNutritionData = nutritionData ?? store.nutritionData;
-
-  const metrics = useMemo(
+  const progress = useMemo(
+    () => buildPhaseProgress(phase, data, today),
+    [phase, data, today]
+  );
+  const checkIn = useMemo(
+    () => buildPhaseCheckIn(phase, data, today, { tdee, bmr }),
+    [phase, data, today, tdee, bmr]
+  );
+  const week = useMemo(
+    () => buildPhaseWeeks(phase, data, today).pop() ?? null,
+    [phase, data, today]
+  );
+  const review = useMemo(
     () =>
-      calculatePhaseMetrics(
-        phase,
-        resolvedWeightEntries,
-        resolvedNutritionData,
-        store.heartRateEntries
+      phase.closing
+        ? buildPhaseReview(phase, { ...data, bodyFatEntries }, today)
+        : null,
+    [phase, data, bodyFatEntries, today]
+  );
+  const { startDate, stage, days, startWeight, weight, targetWeight } =
+    progress;
+  const avgProtein = useMemo(
+    () =>
+      averageLoggedProtein(
+        buildPhaseDays(phase, data, startDate, addDays(today, -1), today),
+        nutritionData
       ),
-    [
-      phase,
-      resolvedNutritionData,
-      resolvedWeightEntries,
-      store.heartRateEntries,
-    ]
+    [phase, data, startDate, today, nutritionData]
   );
 
-  const calendarData = useMemo(
-    () => getPhaseCalendarData(phase, resolvedNutritionData),
-    [phase, resolvedNutritionData]
-  );
+  const reduceMotion = useReducedMotionPreference();
+  const [shown, setShown] = useState({ stage, hasChanged: false });
+  if (shown.stage !== stage) {
+    setShown({ stage, hasChanged: true });
+  }
+  const { hasChanged } = shown;
 
-  const recentLogs = useMemo(
-    () =>
-      getRecentDailyLogs(phase, 7).map((log) => ({
-        ...log,
-        nutritionTotals: getNutritionTotalsForDate(
-          resolvedNutritionData,
-          log.nutritionRef
-        ),
-      })),
-    [phase, resolvedNutritionData]
-  );
+  const { bodyWeight, energy } = units;
+  const verdict = describeVerdict(phase, progress, today);
+  const headline = describeHeadline(phase, progress, today, units);
+  const isWaiting = stage === 'queued' || stage === 'scheduled';
+  const isClosed = stage === 'closed';
+  const isReview = stage === 'review' || stage === 'lapsed';
+  const comingBreaks = phase.breaks.filter((pause) => pause.startDate > today);
+  const weekText = week ? describeWeekTotals(week) : '';
+  const open = (sheet: PhaseSheetName) => () => onOpenSheet(sheet, phase.id);
 
-  const goal = getGoalMeta(phase.goalType) ?? goals.maintenance;
-  // Helper for goal badge color classes
-  const getGoalBadgeClass = () => {
-    if (!goal || !goal.color)
-      return 'bg-surface-highlight text-muted border-border';
-    return `${goal.color} text-primary-foreground border-2 ${goal.color.replace('bg-', 'border-')}`;
-  };
-  const isActive = phase.status === 'active';
-
-  const handleCalendarDateClick = useCallback(
-    (date: DateKey, existingLog: CalendarData[number]['log']) => {
-      if (existingLog) {
-        onEditLog(existingLog);
-      } else {
-        onAddLog(date);
+  const weightStat = (label: string, kg: number) => (
+    <CardStatMetric
+      label={label}
+      value={
+        <AnimatedNumber
+          value={kg}
+          format={(value) =>
+            bodyWeight.parts(value, { fixed: 1 })?.value ?? '—'
+          }
+        />
       }
-    },
-    [onAddLog, onEditLog]
+      unit={bodyWeight.parts(kg, { fixed: 1 })?.unit}
+    />
   );
 
-  const currentDay = getPhaseDayNumber(phase.startDate);
+  const startNow = () =>
+    changePhase(phase.id, (current, now) =>
+      startQueuedPhase(
+        current,
+        today,
+        startingWeightOn(data.weightEntries, today, Number(profileWeight)),
+        now
+      )
+    );
+  const removeBreak = (from: DateKey) =>
+    changePhase(phase.id, (current, now) => ({
+      ...current,
+      breaks: current.breaks.filter((pause) => pause.startDate !== from),
+      updatedAt: now,
+    }));
 
-  const weightChangeDisplay =
-    metrics.weightChange === 0
-      ? '—'
-      : units.bodyWeight.formatDelta(metrics.weightChange);
-
-  const weeklyRateDisplay = units.bodyWeight.formatRate(metrics.avgWeeklyRate);
+  const BreakItem = reduceMotion ? 'div' : RevealItem;
+  const plannedBreaks = comingBreaks.map((pause) => (
+    <BreakItem key={pause.startDate}>
+      <div className="flex items-center justify-between gap-3 py-2.5 text-sm">
+        <dt className="text-muted">
+          Break planned, {formatDateRange(pause.startDate, pause.endDate)}
+        </dt>
+        <dd>
+          <button
+            type="button"
+            onClick={() => removeBreak(pause.startDate)}
+            className="rounded-lg px-2 py-1 font-semibold text-accent-blue press-feedback focus-ring"
+          >
+            Remove
+          </button>
+        </dd>
+      </div>
+    </BreakItem>
+  ));
+  const task = isReview
+    ? ({ sheet: 'review', label: 'Review phase' } as const)
+    : checkIn
+      ? ({
+          sheet: 'checkIn',
+          label: `Check in on week ${checkIn.weekNumber}`,
+        } as const)
+      : null;
+  const nextCheckIn = progress.nextCheckIn
+    ? describeNextCheckIn(progress, today)
+    : '';
 
   return (
     <div className="space-y-5">
-      {/* Header */}
-      <div className="bg-surface rounded-2xl p-6 border border-border shadow-lg">
-        <div className="flex items-start justify-between gap-4 mb-4">
-          <div className="flex-1">
-            <h2 className="text-xl md:text-2xl font-bold text-foreground mb-2">
+      <section className={CARD}>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="truncate text-lg font-bold text-foreground">
               {phase.name}
             </h2>
-            <div className="flex items-center gap-2 flex-wrap">
-              {isActive && (
-                <span className="inline-flex items-center gap-1 px-2 py-1 bg-accent-green/15 border border-accent-green/50 rounded-md text-accent-green text-xs font-semibold">
-                  <span className="w-2 h-2 bg-accent-green rounded-full animate-pulse" />
-                  ACTIVE
-                </span>
-              )}
-              <span
-                className={`px-2 py-1 rounded-md text-xs font-semibold ${getGoalBadgeClass()}`}
-              >
-                {goal.label}
-              </span>
-            </div>
+            {/* Before the start the headline has the length. */}
+            {!isWaiting && (
+              <p className="text-sm text-muted">
+                <RefreshText text={describePhaseDay(progress)} />
+              </p>
+            )}
           </div>
-
-          {/* Phase Actions */}
-          <div className="flex items-center gap-2">
+          <div className="-mr-2 -mt-1 flex shrink-0">
             <button
               type="button"
-              onClick={onArchive}
-              className="p-2 text-muted rounded-lg transition-all pressable-inline focus-ring md:hover:text-accent-green md:hover:bg-surface-highlight"
-              title="Archive Phase"
+              onClick={open('info')}
+              aria-label="About phases"
+              className={HEADER_BUTTON}
             >
-              <Archive size={20} />
+              <Info size={18} aria-hidden="true" />
             </button>
             <button
               type="button"
-              onClick={onDelete}
-              className="p-2 text-muted rounded-lg transition-all pressable-inline focus-ring md:hover:text-accent-red md:hover:bg-surface-highlight"
-              title="Delete Phase"
+              onClick={open('edit')}
+              aria-label={isClosed ? 'Edit phase' : 'Edit plan'}
+              className={HEADER_BUTTON}
             >
-              <Trash2 size={20} />
+              <Pencil size={18} aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-          <div>
-            <div className="flex items-center gap-1 text-muted mb-1">
-              <Calendar size={14} />
-              <span>Period</span>
-            </div>
-            <div className="text-foreground font-semibold">
-              {formatDateShort(phase.startDate)}
-              {phase.endDate
-                ? ` - ${formatDateShort(phase.endDate)}`
-                : ' - Ongoing'}
-            </div>
-            {isActive && metrics.totalDays > 0 && (
-              <div className="text-muted text-xs mt-1">
-                Day {currentDay} of {metrics.totalDays}
-              </div>
-            )}
-          </div>
-
-          <div>
-            <div className="flex items-center gap-1 text-muted mb-1">
-              <TrendingUp size={14} />
-              <span>Weight</span>
-            </div>
-            <div className="text-foreground font-semibold">
-              {weightChangeDisplay}
-            </div>
-            <div className="text-muted text-xs mt-1">{weeklyRateDisplay}</div>
-            {store.showHeartRate && metrics.restingHrStart != null && (
-              <div className="text-muted text-xs mt-1">
-                Resting HR {metrics.restingHrStart} → {metrics.restingHrEnd} bpm
-              </div>
-            )}
-          </div>
-
-          <div>
-            <div className="flex items-center gap-1 text-muted mb-1">
-              <CalendarDays size={14} />
-              <span>Progress</span>
-            </div>
-            <div className="text-foreground font-semibold">
-              {metrics.activeDays} / {metrics.totalDays} days
-            </div>
-            <div className="text-muted text-xs mt-1">
-              {metrics.completionRate}% logged
-            </div>
-          </div>
-
-          <div>
-            <div className="flex items-center gap-1 text-muted mb-1">
-              <CaloriesIcon size={14} />
-              <span>Avg {units.energy.noun}</span>
-            </div>
-            <div className="text-foreground font-semibold">
-              {metrics.avgCalories > 0
-                ? units.energy.value(metrics.avgCalories)
-                : '—'}
-            </div>
-            {metrics.nutritionDays > 0 && (
-              <div className="text-muted text-xs mt-1">
-                P {Math.round(metrics.avgProtein)}g · C{' '}
-                {Math.round(metrics.avgCarbs)}g · F{' '}
-                {Math.round(metrics.avgFats)}g
-              </div>
-            )}
-            {metrics.avgSteps > 0 && (
-              <div className="text-muted text-xs mt-1">
-                {metrics.avgSteps.toLocaleString()} steps
-              </div>
-            )}
-          </div>
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <p className="text-sm text-muted">
+            <RefreshText text={headline.label} />
+          </p>
+          <span
+            data-testid="phase-verdict"
+            className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${PHASE_TONE_CLASSES[verdict.tone].pill}`}
+          >
+            <RefreshText text={verdict.label} />
+          </span>
         </div>
-      </div>
+        <p className="mt-1 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+          <RefreshText
+            text={headline.value}
+            className="text-4xl font-extrabold leading-none tabular-nums text-foreground"
+          />
+          <RefreshText text={headline.detail} className="text-sm text-muted" />
+        </p>
 
-      {/* Quick Actions */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <button
-          type="button"
-          onClick={() => onAddLog()}
-          className="px-6 py-4 bg-primary text-primary-foreground rounded-xl font-semibold transition-all flex items-center justify-center gap-2 press-feedback focus-ring md:hover:brightness-110"
-        >
-          <Plus size={20} />
-          Log Today
-        </button>
-      </div>
+        <div className="mt-5">
+          <PhaseForecastChart
+            phase={phase}
+            data={data}
+            progress={progress}
+            today={today}
+            onOpenTracker={
+              isWaiting || !onOpenTracker
+                ? undefined
+                : () => onOpenTracker(phase.id)
+            }
+          />
+        </div>
 
-      {/* Calendar */}
-      <div className="bg-surface rounded-2xl p-6 border border-border shadow-lg">
-        <h2 className="text-foreground font-bold text-lg mb-4 flex items-center gap-2">
-          <Calendar size={20} className="text-accent-blue" />
-          Daily Log Calendar
-        </h2>
-        <CalendarHeatmap
-          calendarData={calendarData}
-          onDateClick={handleCalendarDateClick}
-        />
-      </div>
-
-      {/* Recent Logs */}
-      {recentLogs.length > 0 && (
-        <div className="bg-surface rounded-2xl p-6 border border-border shadow-lg">
-          <h2 className="text-foreground font-bold text-lg mb-4">
-            Recent Logs
-          </h2>
-          <div className="space-y-3">
-            {recentLogs.map((log) => (
-              <DailyLogCard
-                key={log.date}
-                log={log}
-                nutritionTotals={log.nutritionTotals}
-                onEdit={onEditLog}
+        <CardStatSplit
+          className="mt-5"
+          left={weightStat('Start', startWeight)}
+          middle={weightStat(isClosed ? 'End' : 'Trend', weight)}
+          right={
+            targetWeight === null ? (
+              <CardStatMetric
+                label="Range"
+                value={`±${(bodyWeight.toNumber(startWeight * MAINTAIN_RANGE_SHARE) ?? 0).toFixed(1)}`}
+                unit={bodyWeight.linearUnit}
               />
-            ))}
-          </div>
-        </div>
+            ) : (
+              weightStat('Target', targetWeight)
+            )
+          }
+        />
+      </section>
+
+      {review ? (
+        <LateBlock key="results" isLate={hasChanged} className={CARD}>
+          <h3 className="mb-2 text-lg font-bold text-foreground">Results</h3>
+          <PhaseReviewTable review={review} />
+          {review.bodyFat && (
+            <p className="mt-3 text-sm text-muted">
+              Body fat went from {review.bodyFat.start.toFixed(1)}% to{' '}
+              {review.bodyFat.end.toFixed(1)}%.
+            </p>
+          )}
+        </LateBlock>
+      ) : (
+        <LateBlock key="assessment" isLate={hasChanged} className={CARD}>
+          <h3 className="text-lg font-bold text-foreground">Assessment</h3>
+          <RefreshText
+            text={describeAssessment(phase, data, progress, today, units)}
+            className="mt-1.5 block text-sm leading-relaxed text-muted"
+          />
+          <dl className="mt-3 divide-y divide-border/50 border-t border-border/50">
+            {isWaiting ? (
+              <FactRow
+                label="Avg target"
+                value={energy.format(
+                  Math.round((tdee + currentRevision(phase).dailyDelta) / 10) *
+                    10
+                )}
+                detail="a day"
+              />
+            ) : (
+              days.loggedDays > 0 && (
+                <>
+                  <FactRow
+                    label="Avg intake"
+                    value={energy.value(days.avgIntake)}
+                    detail={`of ${energy.format(days.avgTarget)}`}
+                  />
+                  {avgProtein !== null && (
+                    <FactRow
+                      label="Avg protein"
+                      value={String(avgProtein)}
+                      detail="g a day"
+                    />
+                  )}
+                  <FactRow
+                    label="On target"
+                    value={String(days.onTargetDays)}
+                    detail={`of ${countOf(days.loggedDays, 'logged day')}`}
+                  />
+                </>
+              )
+            )}
+            {reduceMotion ? (
+              plannedBreaks
+            ) : (
+              <AnimatePresence initial={false}>{plannedBreaks}</AnimatePresence>
+            )}
+          </dl>
+          <SettingsReveal open={task !== null} className="pt-4">
+            {task && (
+              <button
+                type="button"
+                onClick={open(task.sheet)}
+                className={PRIMARY_BUTTON}
+              >
+                <RefreshText text={task.label} />
+              </button>
+            )}
+          </SettingsReveal>
+          <SettingsReveal open={task === null && nextCheckIn !== ''}>
+            <p className="border-t border-border/50 pt-3 text-xs text-muted">
+              {nextCheckIn}
+            </p>
+          </SettingsReveal>
+        </LateBlock>
       )}
 
-      {/* Empty State for Logs */}
-      {recentLogs.length === 0 && (
-        <div className="bg-surface rounded-2xl p-8 border border-border text-center">
-          <div className="max-w-md mx-auto">
-            <div className="w-16 h-16 bg-surface-highlight rounded-full flex items-center justify-center mx-auto mb-4">
-              <Calendar className="text-muted" size={32} />
-            </div>
-            <h3 className="text-foreground font-bold text-xl mb-2">
-              No Logs Yet
+      {week && !isWaiting && (
+        <LateBlock isLate={hasChanged} className={CARD}>
+          <div className="mb-3 flex items-baseline justify-between gap-3">
+            <h3 className="text-lg font-bold text-foreground">
+              Week {week.number}
             </h3>
-            <p className="text-muted text-sm mb-6">
-              Start tracking your progress by adding your first daily log.
-            </p>
-            <button
-              type="button"
-              onClick={() => onAddLog()}
-              className="px-6 py-3 bg-primary text-primary-foreground rounded-lg font-semibold transition-all inline-flex items-center gap-2 press-feedback focus-ring md:hover:brightness-110"
-            >
-              <Plus size={20} />
-              Add First Log
-            </button>
+            <p className="text-xs text-muted">{weekText}</p>
           </div>
+          <PhaseDayRow
+            days={week.days}
+            snapshots={data.dailySnapshots}
+            canOpen={(date) =>
+              date <= (phase.closing?.lastDay ?? today) &&
+              data.dailySnapshots[date] !== undefined
+            }
+            onOpenDay={onOpenDay}
+          />
+          <button
+            type="button"
+            onClick={open('weeks')}
+            className="mt-4 flex w-full items-center justify-between rounded-xl border-t border-border/50 pt-4 text-sm font-semibold text-foreground press-feedback focus-ring"
+          >
+            All weeks
+            <ChevronRight size={16} aria-hidden="true" className="text-muted" />
+          </button>
+        </LateBlock>
+      )}
+
+      {isWaiting && (
+        <div className="flex gap-3">
+          <button
+            type="button"
+            onClick={open('delete')}
+            aria-label="Delete phase"
+            className="inline-flex shrink-0 items-center justify-center rounded-xl border border-accent-red/60 bg-accent-red/15 px-4 text-accent-red press-feedback focus-ring md:hover:bg-accent-red/20"
+          >
+            <Trash2 size={18} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={startNow}
+            disabled={hasOtherRunning}
+            className={`${PRIMARY_BUTTON} disabled:cursor-not-allowed disabled:bg-surface-highlight disabled:text-muted`}
+          >
+            {hasOtherRunning ? 'Starts after the current phase' : 'Start now'}
+          </button>
         </div>
+      )}
+      {(stage === 'active' || stage === 'break') && (
+        <LateBlock as="div" isLate={hasChanged} className="flex gap-3">
+          <button
+            type="button"
+            onClick={
+              stage === 'break'
+                ? () =>
+                    changePhase(phase.id, (current, now) =>
+                      endBreak(current, today, now)
+                    )
+                : open('break')
+            }
+            className={SECONDARY_BUTTON}
+          >
+            <RefreshText
+              text={stage === 'break' ? 'Resume today' : 'Take a break'}
+            />
+          </button>
+          <button
+            type="button"
+            onClick={open('review')}
+            className={SECONDARY_BUTTON}
+          >
+            End phase
+          </button>
+        </LateBlock>
       )}
     </div>
   );
-});
+};

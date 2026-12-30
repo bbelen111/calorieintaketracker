@@ -228,10 +228,10 @@ describe('Developer data tools', () => {
     );
 
     await screen.findByText(/Applied "Lean bulk/);
-    const { userData, phases, selectedGoal } = get();
+    const { userData, phasePlans, selectedGoal } = get();
     expect(selectedGoal).toBe('bulking');
-    expect(phases).toHaveLength(1);
-    expect(phases[0].name).toBe('Lean Bulk Phase');
+    expect(phasePlans).toHaveLength(1);
+    expect(phasePlans[0].name).toBe('Lean Bulk Phase');
     expect(Object.keys(userData.nutritionData).length).toBe(56);
     expect(Object.keys(userData.dailySnapshots).length).toBeGreaterThan(0);
     expect(getDevBackup()?.label).toMatch(/Scenario · Lean bulk/);

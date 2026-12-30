@@ -19,6 +19,8 @@ import {
   useGraphRefresh,
 } from '../../../../hooks/useContentRefresh.ts';
 import { useElementSize } from '../../../../hooks/useElementSize.ts';
+import { useSelectionCardRoom } from '../../../../hooks/useSelectionCardRoom.ts';
+import { raiseScaleTop } from '../../../../utils/visuals/chartLine.ts';
 import { ModalShell } from '../../common/ModalShell.tsx';
 import {
   FullscreenBackButton,
@@ -228,9 +230,15 @@ const getBarColor = (steps: number, goal: number) => {
 // Chart data helpers
 // ---------------------------------------------------------------------------
 
-const computeChartData = (values: number[], goalValue = 0) => {
+const computeChartData = (
+  values: number[],
+  goalValue: number,
+  /** The share of the plot kept free at the top for the selection card. */
+  freeShare: number
+) => {
   if (!values.length) return null;
-  let maxVal = Math.max(...values, goalValue);
+  const peak = Math.max(...values, goalValue);
+  let maxVal = peak;
   let range = maxVal;
   const minVal = 0;
   if (range === 0) {
@@ -245,7 +253,8 @@ const computeChartData = (values: number[], goalValue = 0) => {
       range = MIN_VISIBLE_STEP_RANGE;
     }
   }
-  return { minSteps: minVal, maxSteps: maxVal, range };
+  maxVal = raiseScaleTop({ min: minVal, max: maxVal, peak }, freeShare);
+  return { minSteps: minVal, maxSteps: maxVal, range: maxVal };
 };
 
 // ---------------------------------------------------------------------------
@@ -651,21 +660,33 @@ export const StepTrackerModal = ({
         : 200,
     [graphViewportHeight, weekBracketAreaHeight]
   );
+  const cardRoom = useSelectionCardRoom(chartHeight);
 
   // --- Global chart data (used for Y-axis in all modes) ---
   const globalChartData = useMemo(() => {
+    const freeShare = cardRoom / chartHeight;
     if (viewMode === '12m') {
       const values = filledMonthGroups.flatMap((m) =>
         m.isEmpty || m.avg == null ? [] : [m.avg]
       );
-      return values.length ? computeChartData(values, resolvedStepGoal) : null;
+      return values.length
+        ? computeChartData(values, resolvedStepGoal, freeShare)
+        : null;
     }
     if (!sortedEntries.length) return null;
     return computeChartData(
       sortedEntries.map((e) => e.steps || 0),
-      resolvedStepGoal
+      resolvedStepGoal,
+      freeShare
     );
-  }, [viewMode, sortedEntries, filledMonthGroups, resolvedStepGoal]);
+  }, [
+    viewMode,
+    sortedEntries,
+    filledMonthGroups,
+    resolvedStepGoal,
+    cardRoom,
+    chartHeight,
+  ]);
 
   // Chart data used for Y-axis display — always global for smooth continuous scrolling
   const effectiveChartData = globalChartData;

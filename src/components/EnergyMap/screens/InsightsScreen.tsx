@@ -29,6 +29,7 @@ import {
   TrendIcon,
   getTrendToneClass,
   getGoalAlignmentText,
+  getGoalWeeklyTarget,
   formatWeeklyRate,
   formatSnapshotDate,
   getOldDataWarning,
@@ -51,12 +52,26 @@ import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints.ts';
 import { useCardHint } from '../../../hooks/useCardHint.ts';
 import { InsightHeadline, InsightStatus } from '../common/InsightHeadline.tsx';
 import { CardStatMetric, CardStatSplit } from '../common/CardStatSplit.tsx';
+import { ChartLine, ChartPlanLine, ChartPoint } from '../common/ChartLine.tsx';
+import { CHART_LINE_WIDTH } from '../../../utils/visuals/chartLine.ts';
 import { CardHintAnchor, CardHintFooter } from '../common/CardHint.tsx';
 import { useUnits } from '../../../hooks/useUnits.ts';
+import { usePhaseComparison } from '../../../hooks/usePhaseComparison.ts';
+import { comparedWeightOn } from '../../../utils/phases/phaseComparison.ts';
+import {
+  describePlannedPace,
+  formatSignedPaceNumber,
+  PHASE_LINE_COLORS,
+  PHASE_TONE_CLASSES,
+} from '../../../utils/phases/phasePresentation.ts';
+import { readPhaseBodyFat } from '../../../utils/phases/phaseReview.ts';
+import { useContentRefresh } from '../../../hooks/useContentRefresh.ts';
+import { TrendPeriodPopover } from '../common/TrendPeriodPopover.tsx';
 import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { RollingEnergyBalance } from '../../../utils/calculations/rollingEnergyBalance.ts';
 import type { UnitFormatter } from '../../../utils/units/unitFormatter.ts';
+import type { WeightTrackerRequest } from '../modals/fullscreen/trackerTypes.ts';
 import type { OldDataWarning } from '../../../utils/visuals/trackerHelpers.tsx';
 import type { BodyFatEntry, WeightEntry } from '../../../types/measurements.ts';
 import type { UserData } from '../../../types/userData.ts';
@@ -121,16 +136,25 @@ interface MeasurementTrendSectionProps {
   hasTrend: boolean;
   trend: ReturnType<typeof calculateWeightTrend | typeof calculateBodyFatTrend>;
   trendToneClass: string;
-  goalAlignment: ReturnType<typeof getGoalAlignmentText>;
+  badge: { text: string; className: string } | null;
   weeklyRateText: string;
+  /** What follows the rate: the period, or what the phase asks for. */
+  rateContext: string;
+  /** Replays the "content refreshed" cue on the trend row. */
+  refreshKey: string;
   trendHint: string;
   sparkline: ReturnType<
     typeof createSparklinePoints | typeof createBodyFatSparklinePoints
   >;
-  visualStyle: ReturnType<typeof getGoalAlignedStyle>;
-  gradientIdPrefix: string;
+  visualStyle: Pick<
+    ReturnType<typeof getGoalAlignedStyle>,
+    'color' | 'topOpacity' | 'bottomOpacity'
+  >;
   onOpen?: () => void;
 }
+
+/** Drawn at the shape of its box, so the points stay round. */
+const SPARKLINE = { width: 128, height: 56, padding: 6 } as const;
 
 interface BodyCompositionMetricProps {
   value: string;
@@ -157,7 +181,7 @@ interface InsightsScreenProps extends Pick<
   userData?: UserData;
   selectedGoal: string;
   weightEntries?: WeightEntry[];
-  onOpenWeightTracker?: () => void;
+  onOpenWeightTracker?: (request: WeightTrackerRequest) => void;
   bodyFatEntries?: BodyFatEntry[];
   bodyFatTrackingEnabled?: boolean;
   onOpenBodyFatTracker?: () => void;
@@ -565,6 +589,15 @@ const ALIGNMENT_BADGE_MAP: Record<string, string> = {
   'text-accent-blue': 'bg-accent-blue/15 text-accent-blue',
 };
 
+const toGoalBadge = (alignment: ReturnType<typeof getGoalAlignmentText>) =>
+  alignment && {
+    text: alignment.text,
+    className: ALIGNMENT_BADGE_MAP[alignment.color] || alignment.color,
+  };
+
+const formatPercentChange = (change: number) =>
+  `${change > 0 ? '+' : change < 0 ? '-' : ''}${Math.abs(change).toFixed(1)}%`;
+
 function MeasurementTrendSection({
   icon: Icon,
   title,
@@ -581,18 +614,18 @@ function MeasurementTrendSection({
   hasTrend,
   trend,
   trendToneClass,
-  goalAlignment,
+  badge,
   weeklyRateText,
+  rateContext,
+  refreshKey,
   trendHint,
   sparkline,
   visualStyle,
-  gradientIdPrefix,
   onOpen,
 }: MeasurementTrendSectionProps) {
-  const gradientId = `${gradientIdPrefix}SparklineGradient`;
-  const strokeId = `${gradientIdPrefix}SparklineStroke`;
   const showHeadline = entryCount > 0 && headlineValue != null;
   const { isSeen: hintSeen, markSeen: markHintSeen } = useCardHint(hintKey);
+  const trendRef = useContentRefresh<HTMLDivElement>(refreshKey);
 
   const handleOpen = () => {
     markHintSeen();
@@ -664,7 +697,10 @@ function MeasurementTrendSection({
       </div>
 
       {hasTrend ? (
-        <div className="mt-3 flex items-center justify-between gap-3">
+        <div
+          ref={trendRef}
+          className="mt-3 flex items-center justify-between gap-3"
+        >
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
               <span
@@ -673,85 +709,59 @@ function MeasurementTrendSection({
                 <TrendIcon direction={trend.direction} size={20} />
                 {trend.label}
               </span>
-              {goalAlignment && (
+              {badge && (
                 <span
-                  className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-semibold ${
-                    ALIGNMENT_BADGE_MAP[goalAlignment.color] ||
-                    goalAlignment.color
-                  }`}
+                  className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-semibold ${badge.className}`}
                 >
-                  {goalAlignment.text}
+                  {badge.text}
                 </span>
               )}
             </div>
             <p className="text-muted text-sm mt-1.5">
               <span className="font-bold text-foreground">
                 {weeklyRateText}
-              </span>{' '}
-              over last 7 days
+              </span>
+              {rateContext}
             </p>
           </div>
           {sparkline.pathData && (
-            <div className="w-32 sm:w-36 h-14 relative shrink-0 mask-[linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]">
+            <div className="w-32 sm:w-36 h-14 shrink-0">
               <svg
-                width="100%"
-                height="100%"
-                viewBox="0 0 160 56"
-                preserveAspectRatio="none"
-                className="overflow-visible"
+                viewBox={`0 0 ${SPARKLINE.width} ${SPARKLINE.height}`}
+                className="h-full w-full overflow-visible"
               >
-                <defs>
-                  <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
-                    <stop
-                      offset="0%"
-                      stopColor={visualStyle.color}
-                      stopOpacity={visualStyle.topOpacity}
+                {'guidePoints' in sparkline &&
+                  sparkline.guidePoints.length > 1 && (
+                    <ChartPlanLine
+                      testId="sparkline-plan"
+                      points={sparkline.guidePoints
+                        .map(({ x, y }) => `${x},${y}`)
+                        .join(' ')}
+                      strokeWidth={1.75}
                     />
-                    <stop
-                      offset="100%"
-                      stopColor={visualStyle.color}
-                      stopOpacity={visualStyle.bottomOpacity}
-                    />
-                  </linearGradient>
-                  <linearGradient
-                    id={strokeId}
-                    gradientUnits="userSpaceOnUse"
-                    x1="0"
-                    x2="0"
-                    y1="0"
-                    y2="56"
-                  >
-                    <stop
-                      offset="0%"
-                      stopColor={visualStyle.color}
-                      stopOpacity="1"
-                    />
-                    <stop
-                      offset="100%"
-                      stopColor={visualStyle.color}
-                      stopOpacity="0.8"
-                    />
-                  </linearGradient>
-                </defs>
-                {sparkline.areaPath && (
-                  <path d={sparkline.areaPath} fill={`url(#${gradientId})`} />
-                )}
-                <path
-                  d={sparkline.pathData}
-                  fill="none"
-                  stroke={`url(#${strokeId})`}
-                  strokeWidth={2.5}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
+                  )}
+                <ChartLine
+                  runs={[
+                    {
+                      points: sparkline.coordinates,
+                      dashArray: null,
+                      pathData: sparkline.pathData,
+                      areaData: sparkline.areaPath,
+                    },
+                  ]}
+                  color={visualStyle.color}
+                  strokeWidth={CHART_LINE_WIDTH.card}
+                  height={SPARKLINE.height}
+                  topOpacity={visualStyle.topOpacity}
+                  bottomOpacity={visualStyle.bottomOpacity}
                 />
-                {sparkline.coordinates?.map((coord, index) => (
-                  <circle
-                    key={index}
-                    cx={coord.x}
-                    cy={coord.y}
-                    r="2.5"
-                    fill={visualStyle.color}
-                    className="drop-shadow-xs"
+                {sparkline.coordinates.map(({ x, y }) => (
+                  <ChartPoint
+                    key={x}
+                    x={x}
+                    y={y}
+                    radius={2.5}
+                    color={visualStyle.color}
                   />
                 ))}
               </svg>
@@ -901,6 +911,7 @@ export const InsightsScreen = memo(function InsightsScreen({
       weightEntries: state.weightEntries ?? [],
       bodyFatEntries: state.bodyFatEntries ?? [],
       goalDurationDays: state.goalDurationDays ?? 0,
+      handleUserDataChange: state.handleUserDataChange,
       goalDailyBalanceTarget: state.goalDailyBalanceTarget,
     }),
     shallow
@@ -920,10 +931,15 @@ export const InsightsScreen = memo(function InsightsScreen({
     [resolvedWeightEntries]
   );
 
-  // Use a proper 7-day calendar window (matches the modal's 7d mode exactly)
+  const units = useUnits();
+  const { running, compared, setCompared } = usePhaseComparison();
+  const trendDays = store.userData.bodyTrendDays;
+  const { handleUserDataChange } = store;
+
+  // A calendar window, the same as the tracker's.
   const trend = useMemo(
-    () => calculateWeightTrend(sortedEntries, 7),
-    [sortedEntries]
+    () => calculateWeightTrend(sortedEntries, trendDays),
+    [sortedEntries, trendDays]
   );
   const weightGoalAlignment = useMemo(
     () => getGoalAlignmentText(trend, selectedGoal, 'weight'),
@@ -932,12 +948,13 @@ export const InsightsScreen = memo(function InsightsScreen({
   const sparkline = useMemo(
     () =>
       createSparklinePoints(sortedEntries, {
-        width: 160,
-        height: 56,
-        padding: 6,
-        limit: 7,
+        ...SPARKLINE,
+        limit: trendDays,
+        guide: compared
+          ? (date) => comparedWeightOn(compared, date)
+          : undefined,
       }),
-    [sortedEntries]
+    [sortedEntries, trendDays, compared]
   );
 
   const latestEntry = useMemo(
@@ -952,8 +969,8 @@ export const InsightsScreen = memo(function InsightsScreen({
   );
 
   const bodyFatTrend = useMemo(
-    () => calculateBodyFatTrend(sortedBodyFatEntries, 7),
-    [sortedBodyFatEntries]
+    () => calculateBodyFatTrend(sortedBodyFatEntries, trendDays),
+    [sortedBodyFatEntries, trendDays]
   );
   const bodyFatGoalAlignment = useMemo(
     () => getGoalAlignmentText(bodyFatTrend, selectedGoal, 'bodyFat'),
@@ -963,12 +980,10 @@ export const InsightsScreen = memo(function InsightsScreen({
   const bodyFatSparkline = useMemo(
     () =>
       createBodyFatSparklinePoints(sortedBodyFatEntries, {
-        width: 160,
-        height: 56,
-        padding: 6,
-        limit: 7,
+        ...SPARKLINE,
+        limit: trendDays,
       }),
-    [sortedBodyFatEntries]
+    [sortedBodyFatEntries, trendDays]
   );
 
   const latestBodyFatEntry = useMemo(
@@ -1010,7 +1025,6 @@ export const InsightsScreen = memo(function InsightsScreen({
     [ffmiData, resolvedUserData.gender]
   );
 
-  const units = useUnits();
   const currentWeight = units.bodyWeight.parts(latestEntry?.weight);
   const weightOldDataWarning = useMemo(
     () => getOldDataWarning(latestEntry?.date),
@@ -1030,13 +1044,13 @@ export const InsightsScreen = memo(function InsightsScreen({
   const hasWeightTrend = hasTrendData(trend);
   const weightTrendHint = trend?.isStaleFallback
     ? 'Your last two weigh-ins are too far apart — log a new one to refresh your trend.'
-    : 'Add one more weigh-in to see your 7-day trend.';
+    : `Add one more weigh-in to see your ${trendDays}-day trend.`;
 
   const bodyFatEntryCount = sortedBodyFatEntries.length;
   const hasBodyFatTrend = hasTrendData(bodyFatTrend);
   const bodyFatTrendHint = bodyFatTrend?.isStaleFallback
     ? 'Your last two readings are too far apart — log a new one to refresh your trend.'
-    : 'Add one more reading to see your 7-day trend.';
+    : `Add one more reading to see your ${trendDays}-day trend.`;
 
   // Calculate goal-aligned visual styles for sparklines
   const weightVisualStyle = useMemo(
@@ -1048,6 +1062,69 @@ export const InsightsScreen = memo(function InsightsScreen({
     () => getGoalAlignedStyle(bodyFatTrend, selectedGoal, 'bodyFat'),
     [bodyFatTrend, selectedGoal]
   );
+
+  // Compared with the phase, both rows drop the goal's verdict: weight takes the
+  // phase's own, body fat has none because phases do not plan it.
+  const period = ` over last ${trendDays} days`;
+  const refreshKey = `${trendDays}|${compared?.phase.id ?? ''}`;
+  const weightRow = compared
+    ? {
+        trendToneClass:
+          compared.verdict.tone === 'neutral'
+            ? 'text-foreground'
+            : PHASE_TONE_CLASSES[compared.verdict.tone].text,
+        badge: {
+          text: compared.verdict.label,
+          className: PHASE_TONE_CLASSES[compared.verdict.tone].badge,
+        },
+        rateContext:
+          compared.plannedKgPerWeek === 0
+            ? ', plan: hold weight'
+            : `, plan ${formatSignedPaceNumber(compared.plannedKgPerWeek, units)}`,
+        visualStyle: {
+          ...weightVisualStyle,
+          color: PHASE_LINE_COLORS[compared.verdict.tone],
+        },
+      }
+    : {
+        trendToneClass: getTrendToneClass(trend, selectedGoal, 'weight'),
+        badge: toGoalBadge(weightGoalAlignment),
+        rateContext: period,
+        visualStyle: weightVisualStyle,
+      };
+  const phaseBodyFat = useMemo(
+    () =>
+      compared &&
+      readPhaseBodyFat(
+        sortedBodyFatEntries,
+        compared.progress.startDate,
+        getTodayDateKey()
+      ),
+    [compared, sortedBodyFatEntries]
+  );
+  const bodyFatRow = compared
+    ? {
+        trendToneClass: 'text-foreground',
+        badge: null,
+        rateContext: phaseBodyFat
+          ? `, ${formatPercentChange(phaseBodyFat.end - phaseBodyFat.start)} since the phase began`
+          : period,
+        visualStyle: {
+          ...bodyFatVisualStyle,
+          color: PHASE_LINE_COLORS.neutral,
+        },
+      }
+    : {
+        trendToneClass: getTrendToneClass(
+          bodyFatTrend,
+          selectedGoal,
+          'bodyFat'
+        ),
+        badge: toGoalBadge(bodyFatGoalAlignment),
+        rateContext: period,
+        visualStyle: bodyFatVisualStyle,
+      };
+  const goalTarget = getGoalWeeklyTarget(selectedGoal, 'weight', units);
 
   // Adaptive Thermogenesis preview (matches what the store applies today).
   // Deps are narrowed to the fields this computation actually reads: the
@@ -1123,9 +1200,19 @@ export const InsightsScreen = memo(function InsightsScreen({
           <h2 className="text-base font-bold text-foreground">
             Body &amp; Composition
           </h2>
-          <span className="ml-auto shrink-0 text-xs text-muted">
-            7-day trends
-          </span>
+          <TrendPeriodPopover
+            days={trendDays}
+            onDaysChange={(days) => handleUserDataChange('bodyTrendDays', days)}
+            phase={
+              running && {
+                isOn: compared !== null,
+                detail: compared
+                  ? `Your plan: ${describePlannedPace(compared.plannedKgPerWeek, units)}`
+                  : `Goal range: ${goalTarget.charAt(0).toLowerCase()}${goalTarget.slice(1)}`,
+                onToggle: setCompared,
+              }
+            }
+          />
         </div>
 
         <div className="p-5 md:p-6">
@@ -1134,7 +1221,7 @@ export const InsightsScreen = memo(function InsightsScreen({
             title="Weight"
             hintKey={CARD_HINT_KEYS.INSIGHTS_WEIGHT}
             emptyTitle="No weigh-ins yet"
-            emptyDescription="Log your weight to track a 7-day trend and see how it compares with your goal."
+            emptyDescription={`Log your weight to track a ${trendDays}-day trend and see how it compares with your goal.`}
             footerLabel="Tap to open weight tracker"
             headlineValue={currentWeight ? currentWeight.value : null}
             headlineUnit={currentWeight ? currentWeight.unit : null}
@@ -1144,14 +1231,14 @@ export const InsightsScreen = memo(function InsightsScreen({
             entryCount={weightEntryCount}
             hasTrend={hasWeightTrend}
             trend={trend}
-            trendToneClass={getTrendToneClass(trend, selectedGoal, 'weight')}
-            goalAlignment={weightGoalAlignment}
+            {...weightRow}
+            refreshKey={refreshKey}
             weeklyRateText={formatWeeklyRate(trend.weeklyRate, 'weight', units)}
             trendHint={weightTrendHint}
             sparkline={sparkline}
-            visualStyle={weightVisualStyle}
-            gradientIdPrefix="weight"
-            onOpen={onOpenWeightTracker}
+            onOpen={() =>
+              onOpenWeightTracker?.({ view: trendDays === 14 ? '30d' : '7d' })
+            }
           />
         </div>
 
@@ -1162,7 +1249,7 @@ export const InsightsScreen = memo(function InsightsScreen({
               title="Body Fat"
               hintKey={CARD_HINT_KEYS.INSIGHTS_BODY_FAT}
               emptyTitle="No body fat readings yet"
-              emptyDescription="Log your body fat percentage to track a 7-day trend and see how it compares with your goal."
+              emptyDescription={`Log your body fat percentage to track a ${trendDays}-day trend and see how it compares with your goal.`}
               footerLabel="Tap to open body fat tracker"
               headlineValue={currentBodyFat || null}
               headlineUnit={currentBodyFat ? '%' : null}
@@ -1172,20 +1259,14 @@ export const InsightsScreen = memo(function InsightsScreen({
               entryCount={bodyFatEntryCount}
               hasTrend={hasBodyFatTrend}
               trend={bodyFatTrend}
-              trendToneClass={getTrendToneClass(
-                bodyFatTrend,
-                selectedGoal,
-                'bodyFat'
-              )}
-              goalAlignment={bodyFatGoalAlignment}
+              {...bodyFatRow}
+              refreshKey={refreshKey}
               weeklyRateText={formatWeeklyRate(
                 bodyFatTrend.weeklyRate,
                 'bodyFat'
               )}
               trendHint={bodyFatTrendHint}
               sparkline={bodyFatSparkline}
-              visualStyle={bodyFatVisualStyle}
-              gradientIdPrefix="bodyFat"
               onOpen={onOpenBodyFatTracker}
             />
           </div>

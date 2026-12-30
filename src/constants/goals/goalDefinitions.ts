@@ -6,8 +6,8 @@
  * - the weekly weight and body-fat rate bands its verdicts judge against
  *   (`getGoalAlignmentText`, `calculateGoalAlignment`, `getGoalWeeklyTarget`,
  *   the Weight / Body Fat trend info sheets),
- * - which goal a planned daily change belongs to (`resolveGoalForDailyDelta`:
- *   target-mode phases, phase templates).
+ * - which goal's rules a phase falls under (`resolvePhaseGoalKey` in
+ *   `utils/phases/phasePlanning.ts`).
  *
  * The bands are tied to the calorie changes so the three can never disagree:
  * an aggressive goal starts at its own delta (500 kcal/day, about 0.45 kg/wk
@@ -42,9 +42,6 @@ export interface GoalDefinition {
 
 /** Energy in a kilogram of mixed body-weight change. */
 export const KCAL_PER_KG_BODYWEIGHT = 7700;
-
-/** A planned daily change smaller than this (kcal, either way) is maintenance. */
-export const MAINTENANCE_DELTA_TOLERANCE_KCAL = 100;
 
 /** A daily energy change (kcal/day) as a weekly weight change (kg/wk). */
 export const kcalPerDayToKgPerWeek = (kcalPerDay: unknown): number =>
@@ -180,26 +177,4 @@ export const getGoalDirectionThreshold = (
       goal.direction === 'flat' ? goal[field].max : goal[field].min
     )
   );
-};
-
-/**
- * The goal a planned daily energy change belongs to (kcal/day, positive =
- * surplus): within the maintenance tolerance it is maintenance; otherwise the
- * moderate goal of that direction, or the aggressive one from the aggressive
- * goal's own delta up (+500 is an Aggressive Bulk, +499 a Lean Bulk).
- */
-export const resolveGoalForDailyDelta = (kcalPerDay: unknown): GoalKey => {
-  const delta = Number(kcalPerDay);
-  if (
-    !Number.isFinite(delta) ||
-    Math.abs(delta) < MAINTENANCE_DELTA_TOLERANCE_KCAL
-  ) {
-    return 'maintenance';
-  }
-
-  const [moderate, aggressive]: readonly [GoalKey, GoalKey] =
-    delta > 0 ? ['bulking', 'aggressive_bulk'] : ['cutting', 'aggressive_cut'];
-  return Math.abs(delta) >= Math.abs(GOAL_DEFINITIONS[aggressive].calorieDelta)
-    ? aggressive
-    : moderate;
 };

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { makePhase } from '../helpers/phasePlanFixtures.ts';
 import test from 'node:test';
 
 import { Preferences } from '@capacitor/preferences';
@@ -320,85 +321,25 @@ test('saveEnergyMapData trims and deduplicates cached foods before Dexie persist
   });
 });
 
-test('save/loadEnergyMapData round-trips phaseLogV2 via sharded history documents', async () => {
+test('save/loadEnergyMapData round-trips phases in their order', async () => {
   await withWindowStorage(async () => {
     await Preferences.remove({ key: PROFILE_KEY });
     await clearDexieHistory();
+    const phasePlans = [
+      makePhase({ id: 'phase-b' }),
+      makePhase({ id: 'phase-a', startDate: null }),
+    ];
 
-    const payload = {
+    await saveEnergyMapData({
       ...getDefaultEnergyMapData(),
-      phaseLogV2: {
-        version: 2,
-        phasesById: {
-          'phase-1': {
-            id: 'phase-1',
-            name: 'Mini Cut',
-            startDate: '2026-03-01',
-            goalType: 'cutting',
-            status: 'active',
-            createdAt: 1700000000000,
-            updatedAt: 1700000000000,
-          },
-        },
-        phaseOrder: ['phase-1'],
-        activePhaseId: 'phase-1',
-        logsById: {
-          'phase-1:2026-03-21': {
-            id: 'phase-1:2026-03-21',
-            phaseId: 'phase-1',
-            date: '2026-03-21',
-            links: {
-              weightEntryId: '2026-03-21',
-              bodyFatEntryId: null,
-              nutritionDayKey: '2026-03-21',
-              stepEntryId: null,
-              trainingSessionIds: [],
-            },
-            notes: 'Log note',
-            metadata: {},
-            createdAt: 1700000000000,
-            updatedAt: 1700000000000,
-          },
-        },
-        logIdsByPhaseId: {
-          'phase-1': ['phase-1:2026-03-21'],
-        },
-        logIdByPhaseDate: {
-          'phase-1': {
-            '2026-03-21': 'phase-1:2026-03-21',
-          },
-        },
-      },
-    } as unknown as UserData;
+      phasePlans,
+      goalBeforePhase: 'bulking',
+    });
 
-    await saveEnergyMapData(payload);
-
-    const historySnapshot = await loadAllHistoryDocuments();
-    if (historySnapshot.available) {
-      const phaseDocs = historySnapshot.documents.filter((document) =>
-        String(document?.id).startsWith('phaseLogV2:')
-      );
-      assert.ok(
-        phaseDocs.length >= 3,
-        'Expected phaseLogV2 to be persisted as sharded documents'
-      );
-    }
-
+    const { available } = await loadAllHistoryDocuments();
     const loaded = await loadEnergyMapData();
-    if (historySnapshot.available) {
-      assert.equal(loaded.phaseLogV2.activePhaseId, 'phase-1');
-      assert.equal(loaded.phaseLogV2.phaseOrder[0], 'phase-1');
-      assert.equal(
-        loaded.phaseLogV2.logsById['phase-1:2026-03-21'].notes,
-        'Log note'
-      );
-    } else {
-      assert.equal(
-        loaded.phaseLogV2.activePhaseId,
-        null,
-        'Expected default phase state when Dexie is unavailable'
-      );
-    }
+    assert.deepEqual(loaded.phasePlans, available ? phasePlans : []);
+    assert.equal(loaded.goalBeforePhase, 'bulking');
   });
 });
 

@@ -36,6 +36,7 @@ import type {
   HeroSlot,
   HeroSlots,
 } from '../../src/constants/appearance/heroAction.ts';
+import { makePhase } from '../helpers/phasePlanFixtures.ts';
 import type { GoalKey } from '../../src/types/phases.ts';
 import type { UserData } from '../../src/types/userData.ts';
 
@@ -650,32 +651,28 @@ test('7-day balance totals the window; no data reads a dash', () => {
   assert.equal(empty.caption, 'No data yet');
 });
 
-test('phase: day x of y, open-ended, not started, none', () => {
-  const ranged = build('phase', {
-    activePhase: { startDate: '2026-11-07', endDate: '2026-12-18' },
+test('phase: day x of y, past its end, none', () => {
+  const phaseOf = (from: string, endDate: string) =>
+    makePhase(
+      { startDate: from as DateKey },
+      {
+        from: from as DateKey,
+        finish: { by: 'date', endDate: endDate as DateKey },
+      }
+    );
+  const running = build('phase', {
+    phase: phaseOf('2026-11-07', '2026-12-18'),
   });
-  assert.equal(ranged.primary, 'Day 18');
-  assert.equal(ranged.value, 'Day 18 / 42');
-  assert.equal(ranged.caption, 'of 42 days');
-  assert.equal(ranged.progress, (18 / 42) * 100);
-
-  const open = build('phase', {
-    activePhase: { startDate: '2026-11-07', endDate: null },
-  });
-  assert.equal(open.value, 'Day 18');
-  assert.equal(open.caption, 'No end date');
-  assert.equal(open.progress, null);
+  assert.equal(running.primary, 'Day 18');
+  assert.equal(running.value, 'Day 18 / 42');
+  assert.equal(running.caption, 'of 42 days');
+  assert.equal(running.progress, (18 / 42) * 100);
 
   const finished = build('phase', {
-    activePhase: { startDate: '2026-10-01', endDate: '2026-10-10' },
+    phase: phaseOf('2026-10-01', '2026-10-10'),
   });
   assert.equal(finished.value, 'Day 10 / 10');
   assert.equal(finished.progress, 100);
-
-  const future = build('phase', {
-    activePhase: { startDate: '2026-12-01', endDate: null },
-  });
-  assert.equal(future.primary, 'Not started');
 
   assert.equal(build('phase').primary, 'No phase');
 });

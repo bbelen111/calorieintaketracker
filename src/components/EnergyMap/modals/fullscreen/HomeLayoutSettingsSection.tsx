@@ -49,7 +49,8 @@ import { GoalCapBackdrop } from '../../common/GoalPlanCard.tsx';
 import { buildHeroActionModel } from '../../../../utils/calculations/heroActionMetrics.ts';
 import { useUnits } from '../../../../hooks/useUnits.ts';
 import { buildDisplayTefContext } from '../../../../utils/calculations/calculations.ts';
-import { getNutritionTotalsForDate } from '../../../../utils/phases/phases.ts';
+import { getNutritionTotalsForDate } from '../../../../utils/food/nutritionTotals.ts';
+import { findCurrentPhase } from '../../../../utils/phases/phaseProgress.ts';
 import {
   getTodayDateKey,
   normalizeDateKey,
@@ -382,9 +383,8 @@ const useLiveHeroModels = ({
       cardioTypes: state.cardioTypes,
       trainingTypes: state.trainingTypes,
       heartRateProfile: state.heartRateProfile,
-      isGoalLockedByActivePhase: state.isGoalLockedByActivePhase,
-      activePhaseId: state.activePhaseId,
-      activePhase: state.activePhase,
+      isGoalSetByPhase: state.isGoalSetByPhase,
+      phasePlans: state.phasePlans,
       goalDailyBalanceTarget: state.goalDailyBalanceTarget,
       calculateTargetForGoal: state.calculateTargetForGoal,
       selectedGoal: state.userData?.selectedGoal,
@@ -393,6 +393,7 @@ const useLiveHeroModels = ({
   );
 
   const todayDateKey = getTodayDateKey();
+  const phase = findCurrentPhase(store.phasePlans, todayDateKey);
   const units = useUnits();
 
   const sortedWeightEntries = useMemo(
@@ -478,8 +479,7 @@ const useLiveHeroModels = ({
       cardioTypes: store.cardioTypes,
       trainingTypes: store.trainingTypes,
       heartRateProfile: store.heartRateProfile,
-      isGoalLockedByActivePhase: store.isGoalLockedByActivePhase,
-      activePhaseId: store.activePhaseId,
+      isGoalSetByPhase: store.isGoalSetByPhase,
     }),
     [
       userData,
@@ -487,8 +487,7 @@ const useLiveHeroModels = ({
       store.cardioTypes,
       store.trainingTypes,
       store.heartRateProfile,
-      store.isGoalLockedByActivePhase,
-      store.activePhaseId,
+      store.isGoalSetByPhase,
     ]
   );
 
@@ -546,7 +545,7 @@ const useLiveHeroModels = ({
       stepGoal: userData?.stepGoal,
       tdee: todayTdee,
       goalDailyBalanceTarget: store.goalDailyBalanceTarget,
-      activePhase: store.activePhase,
+      phase,
       restingHr: store.heartRateProfile?.restingHr ?? null,
       exerciseBurn: heroExerciseBurn,
       weight: weightReading,
@@ -565,7 +564,7 @@ const useLiveHeroModels = ({
     heroSlots.pill,
     heroSlots.right,
     resolvedCalorieTarget,
-    store.activePhase,
+    phase,
     store.goalDailyBalanceTarget,
     store.heartRateProfile?.restingHr,
     todayDateKey,

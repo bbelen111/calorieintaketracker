@@ -1,24 +1,7 @@
 import { memo, useMemo } from 'react';
-import {
-  Plus,
-  Calendar,
-  CalendarRange,
-  ChevronRight,
-  TrendingUp,
-  Play,
-  Archive,
-  CalendarDays,
-} from 'lucide-react';
-import {
-  LogbookIcon,
-  PhaseIcon,
-} from '../../../constants/appearance/appIcons.ts';
-import { goals, getGoalMeta } from '../../../constants/goals/goals.ts';
+import { CalendarRange, ChevronRight, Plus } from 'lucide-react';
+import { LogbookIcon } from '../../../constants/appearance/appIcons.ts';
 import { useUnits } from '../../../hooks/useUnits.ts';
-import {
-  calculatePhaseMetrics,
-  getPhaseDayNumber,
-} from '../../../utils/phases/phases.ts';
 import {
   buildDayLedgerCardSummary,
   DAY_LEDGER_BALANCE_META,
@@ -32,6 +15,8 @@ import { InsightStatus } from '../common/InsightHeadline.tsx';
 import { DayBalanceStrip } from '../common/DayBalanceStrip.tsx';
 import { CardStatMetric, CardStatSplit } from '../common/CardStatSplit.tsx';
 import { DrillHeaderTitle } from '../common/DrillHeaderTitle.tsx';
+import { PhaseCards } from '../common/PhaseCards.tsx';
+import { StackedHeadline } from '../common/StackedHeadline.tsx';
 import { HeaderMorphPill } from '../common/HeaderMorphPill.tsx';
 import { TabDrillContainer } from '../common/TabDrillContainer.tsx';
 import { normalizeOnTargetTolerance } from '../../../constants/goals/onTarget.ts';
@@ -41,23 +26,12 @@ import { CardHintAnchor, CardHintFooter } from '../common/CardHint.tsx';
 import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
 import type { ReactNode } from 'react';
-import type { PhaseMetrics } from '../../../utils/phases/phases.ts';
 import type {
   BalanceKind,
   DaySnapshotPreview,
 } from '../../../utils/calculations/dayLedgerPresentation.ts';
-import type { WeightEntry } from '../../../types/measurements.ts';
-import type { NutritionData } from '../../../types/food.ts';
-import type { PhaseView } from '../../../types/phases.ts';
-import type { DateKey, EntityId } from '../../../types/primitives.ts';
+import type { DateKey } from '../../../types/primitives.ts';
 import type { UserData } from '../../../types/userData.ts';
-
-type PhaseWithMetrics = Omit<PhaseView, 'metrics'> & { metrics: PhaseMetrics };
-
-interface PhaseCardProps {
-  phase: PhaseWithMetrics;
-  onPhaseClick: (phase: Pick<PhaseView, 'id'>) => void;
-}
 
 interface DayLedgerCardProps {
   dailySnapshots: UserData['dailySnapshots'];
@@ -67,48 +41,18 @@ interface DayLedgerCardProps {
 }
 
 interface LogbookBodyProps {
-  phases?: PhaseView[];
-  weightEntries?: WeightEntry[];
-  nutritionData?: NutritionData;
   onCreatePhase?: () => void;
-  onPhaseClick: (phase: Pick<PhaseView, 'id'>) => void;
+  onOpenPhase: (phaseId: string) => void;
   onOpenDayLedger?: () => void;
   onOpenDayDetail?: (dateKey: DateKey) => void;
 }
 
 interface LogbookScreenProps extends LogbookBodyProps {
   /** The phase open inside the tab, and what it shows. */
-  activePhaseId?: EntityId | null;
+  activePhaseId?: string | null;
   detailContent?: ReactNode;
   onBack?: () => void;
 }
-
-const getPhaseStatusBadge = (status: string) => {
-  switch (status) {
-    case 'active':
-      return (
-        <span className="inline-flex items-center gap-1 px-2 py-1 bg-accent-green/15 border border-accent-green/50 rounded-md text-accent-green text-xs font-semibold">
-          <span className="w-2 h-2 bg-accent-green rounded-full animate-pulse" />
-          ACTIVE
-        </span>
-      );
-    case 'completed':
-      return (
-        <span className="inline-flex items-center gap-1 px-2 py-1 bg-surface-highlight border border-border rounded-md text-muted text-xs font-semibold">
-          <Archive size={12} />
-          COMPLETED
-        </span>
-      );
-    case 'paused':
-      return (
-        <span className="inline-flex items-center gap-1 px-2 py-1 bg-accent-yellow/15 border border-accent-yellow/50 rounded-md text-accent-yellow text-xs font-semibold">
-          PAUSED
-        </span>
-      );
-    default:
-      return null;
-  }
-};
 
 const LONG_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
   month: 'short',
@@ -123,111 +67,6 @@ const formatDate = (dateStr: string | null) => {
   return LONG_DATE_FORMATTER.format(date);
 };
 
-const PhaseCard = memo(function PhaseCard({
-  phase,
-  onPhaseClick,
-}: PhaseCardProps) {
-  const { bodyWeight, energy } = useUnits();
-  const goal = getGoalMeta(phase.goalType) ?? goals.maintenance;
-  // Helper for goal badge color classes
-  const getGoalBadgeClass = () => {
-    if (!goal || !goal.color)
-      return 'bg-surface-highlight text-muted border-border';
-    return `${goal.color} text-primary-foreground border-2 ${goal.color.replace('bg-', 'border-')}`;
-  };
-  const isActive = phase.status === 'active';
-  const totalDays = phase.endDate ? phase.metrics?.totalDays : null;
-  const currentDay = getPhaseDayNumber(phase.startDate);
-
-  const weightChange = phase.metrics?.weightChange || 0;
-  const weightChangeDisplay =
-    weightChange === 0 ? '—' : bodyWeight.formatDelta(weightChange);
-
-  return (
-    <button
-      type="button"
-      onClick={() => onPhaseClick(phase)}
-      className={`w-full text-left p-5 rounded-xl border-2 transition-all md:hover:scale-[1.02] pressable-card focus-ring ${
-        isActive
-          ? 'bg-linear-to-br from-surface to-background border-accent-blue shadow-lg'
-          : 'bg-surface-highlight/50 border border-border/50 md:hover:border-border'
-      }`}
-    >
-      <div className="flex items-start justify-between gap-3 mb-3">
-        <div className="flex-1">
-          <h3 className="text-foreground font-bold text-lg mb-1">
-            {phase.name}
-          </h3>
-          <div className="flex items-center gap-2 flex-wrap">
-            {getPhaseStatusBadge(phase.status)}
-            <span
-              className={`px-2 py-1 rounded-md text-xs font-semibold ${getGoalBadgeClass()}`}
-            >
-              {goal.label}
-            </span>
-          </div>
-        </div>
-        <PhaseIcon
-          className={isActive ? 'text-accent-blue' : 'text-muted'}
-          size={24}
-        />
-      </div>
-
-      <div className="space-y-2">
-        <div className="flex items-center gap-2 text-sm text-muted">
-          <Calendar size={14} className="text-muted" />
-          <span>
-            {formatDate(phase.startDate)}
-            {phase.endDate && ` - ${formatDate(phase.endDate)}`}
-            {!phase.endDate && ' - Ongoing'}
-          </span>
-        </div>
-
-        {isActive && totalDays && (
-          <div className="flex items-center gap-2 text-sm text-muted">
-            <CalendarDays size={14} className="text-muted" />
-            <span>
-              Day {currentDay} of {totalDays}
-            </span>
-          </div>
-        )}
-
-        <div className="flex items-center gap-2 text-sm text-muted">
-          <TrendingUp size={14} className="text-muted" />
-          <span>
-            {bodyWeight.format(phase.startingWeight)} → {weightChangeDisplay}
-            {(phase.targetWeight ?? 0) > 0 &&
-              ` (Target: ${bodyWeight.format(phase.targetWeight)})`}
-          </span>
-        </div>
-
-        {phase.metrics?.activeDays > 0 && (
-          <div className="mt-3 pt-3 border-t border-border">
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <div>
-                <span className="text-muted">Logged Days:</span>
-                <span className="ml-1 text-foreground font-semibold">
-                  {phase.metrics.activeDays}
-                </span>
-              </div>
-              {phase.metrics.avgCalories > 0 && (
-                <div>
-                  <span className="text-muted">Avg {energy.noun}:</span>
-                  <span className="ml-1 text-foreground font-semibold">
-                    {energy.value(phase.metrics.avgCalories, {
-                      grouping: false,
-                    })}
-                  </span>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
-    </button>
-  );
-});
-
 const formatStripDay = (dateKey: string) =>
   formatDate(dateKey).replace(/,\s*\d{4}$/, '');
 
@@ -238,36 +77,6 @@ const formatSinceDate = (dateKey: string) => {
     ? full.replace(/,\s*\d{4}$/, '')
     : full;
 };
-
-/**
- * The card's big number: the count beside a two-line unit ("days / logged").
- * The unit column is centred against the number's height and keeps its two
- * lines tight (a small gap, not spread across the full block), so it reads as
- * one compact block at any text size (both scale with Text size).
- */
-const LedgerHeadline = ({
-  value,
-  singular,
-}: {
-  value: string;
-  singular: boolean;
-}) => (
-  <span
-    data-testid="day-ledger-headline"
-    className="flex items-stretch justify-end gap-1.5"
-  >
-    <span className="text-4xl font-bold leading-none text-foreground">
-      {value}
-    </span>
-    <span
-      aria-hidden="true"
-      className="flex flex-col justify-center gap-1 text-left text-[11px] font-medium leading-none text-muted"
-    >
-      <span>{singular ? 'day' : 'days'}</span>
-      <span>logged</span>
-    </span>
-  </span>
-);
 
 const BALANCE_BREAKDOWN_ORDER: {
   kind: BalanceKind;
@@ -424,9 +233,10 @@ const DayLedgerCard = memo(function DayLedgerCard({
             </div>
             <div className="flex shrink-0 items-center justify-end">
               {hasData ? (
-                <LedgerHeadline
+                <StackedHeadline
+                  testId="day-ledger-headline"
                   value={trackedDays.toLocaleString()}
-                  singular={trackedDays === 1}
+                  lines={[trackedDays === 1 ? 'day' : 'days', 'logged']}
                 />
               ) : (
                 <InsightStatus label="No days yet" />
@@ -660,125 +470,25 @@ const DayLedgerCard = memo(function DayLedgerCard({
 });
 
 const LogbookBody = memo(function LogbookBody({
-  phases,
-  weightEntries,
-  nutritionData,
   onCreatePhase,
-  onPhaseClick,
+  onOpenPhase,
   onOpenDayLedger,
   onOpenDayDetail,
 }: LogbookBodyProps) {
-  const store = useEnergyMapStore(
+  const { dailySnapshots, onTargetToleranceKcal } = useEnergyMapStore(
     (state) => ({
-      phases: state.phases ?? [],
-      weightEntries: state.weightEntries ?? [],
-      nutritionData: state.nutritionData ?? {},
       dailySnapshots: state.userData?.dailySnapshots ?? {},
       onTargetToleranceKcal: state.userData?.onTargetToleranceKcal,
     }),
     shallow
   );
 
-  const resolvedPhases = phases ?? store.phases;
-  const resolvedWeightEntries = weightEntries ?? store.weightEntries;
-  const resolvedNutritionData = nutritionData ?? store.nutritionData;
-
-  const phasesWithMetrics = useMemo(
-    () =>
-      resolvedPhases.map((phase) => ({
-        ...phase,
-        metrics: calculatePhaseMetrics(
-          phase,
-          resolvedWeightEntries,
-          resolvedNutritionData
-        ),
-      })),
-    [resolvedNutritionData, resolvedPhases, resolvedWeightEntries]
-  );
-
-  const activePhases = useMemo(
-    () => phasesWithMetrics.filter((phase) => phase.status === 'active'),
-    [phasesWithMetrics]
-  );
-
-  const completedPhases = useMemo(
-    () => phasesWithMetrics.filter((phase) => phase.status === 'completed'),
-    [phasesWithMetrics]
-  );
-
-  const hasPhases = phasesWithMetrics.length > 0;
-
   return (
     <div className="space-y-5">
-      {/* Empty State */}
-      {!hasPhases && (
-        <div className="bg-surface rounded-2xl p-8 md:p-12 border border-border text-center">
-          <div className="max-w-md mx-auto">
-            <div className="w-16 h-16 bg-surface-highlight rounded-full flex items-center justify-center mx-auto mb-4">
-              <PhaseIcon className="text-muted" size={32} />
-            </div>
-            <h3 className="text-foreground font-bold text-xl mb-2">
-              No Phases Yet
-            </h3>
-            <p className="text-muted text-sm mb-6">
-              Create your first phase to start organizing your fitness journey.
-              Phases help you track specific goals like bulking, cutting, or
-              maintaining over time.
-            </p>
-            <button
-              type="button"
-              onClick={onCreatePhase}
-              className="px-6 py-3 bg-primary text-primary-foreground rounded-xl font-semibold transition-all inline-flex items-center gap-2 press-feedback focus-ring md:hover:brightness-110"
-            >
-              <Plus size={20} />
-              Create Your First Phase
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Active Phases */}
-      {activePhases.length > 0 && (
-        <div className="bg-surface rounded-2xl p-5 border border-border shadow-lg">
-          <h2 className="text-foreground font-bold text-lg mb-3 flex items-center gap-2">
-            <Play className="text-accent-blue" size={18} />
-            Active Phases
-          </h2>
-          <div className="space-y-3">
-            {activePhases.map((phase) => (
-              <PhaseCard
-                key={phase.id}
-                phase={phase}
-                onPhaseClick={onPhaseClick}
-              />
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Completed Phases */}
-      {completedPhases.length > 0 && (
-        <div className="bg-surface rounded-2xl p-5 border border-border shadow-lg">
-          <h2 className="text-foreground font-bold text-lg mb-3 flex items-center gap-2">
-            <Archive size={18} />
-            Completed Phases
-          </h2>
-          <div className="space-y-3">
-            {completedPhases.map((phase) => (
-              <PhaseCard
-                key={phase.id}
-                phase={phase}
-                onPhaseClick={onPhaseClick}
-              />
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Daily Ledger entry card */}
+      <PhaseCards onCreatePhase={onCreatePhase} onOpenPhase={onOpenPhase} />
       <DayLedgerCard
-        dailySnapshots={store.dailySnapshots}
-        tolerance={normalizeOnTargetTolerance(store.onTargetToleranceKcal)}
+        dailySnapshots={dailySnapshots}
+        tolerance={normalizeOnTargetTolerance(onTargetToleranceKcal)}
         onOpen={onOpenDayLedger}
         onOpenDayDetail={onOpenDayDetail}
       />
@@ -793,14 +503,11 @@ const LOGBOOK_PARTS = [['phase', 'Phase']] as const;
 // pickers) re-renders its whole tree; the carousel screens receive stable
 // props, so React.memo keeps unrelated screens from reconciling each time.
 export const LogbookScreen = memo(function LogbookScreen({
-  phases,
-  weightEntries,
-  nutritionData,
   activePhaseId = null,
   detailContent = null,
   onBack,
   onCreatePhase,
-  onPhaseClick,
+  onOpenPhase,
   onOpenDayLedger,
   onOpenDayDetail,
 }: LogbookScreenProps) {
@@ -856,11 +563,8 @@ export const LogbookScreen = memo(function LogbookScreen({
           detailContent
         ) : (
           <LogbookBody
-            phases={phases}
-            weightEntries={weightEntries}
-            nutritionData={nutritionData}
             onCreatePhase={onCreatePhase}
-            onPhaseClick={onPhaseClick}
+            onOpenPhase={onOpenPhase}
             onOpenDayLedger={onOpenDayLedger}
             onOpenDayDetail={onOpenDayDetail}
           />

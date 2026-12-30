@@ -1,5 +1,6 @@
-import React, {
+import {
   memo,
+  startTransition,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -26,6 +27,15 @@ import {
 } from '../../../../hooks/useContentRefresh.ts';
 import { useChartWindow } from '../../../../hooks/useChartWindow.ts';
 import { useElementSize } from '../../../../hooks/useElementSize.ts';
+import { useSelectionCardRoom } from '../../../../hooks/useSelectionCardRoom.ts';
+import {
+  AxisPlanTag,
+  AxisValueTag,
+  ChartGrid,
+  ChartLine,
+  ChartPlanLine,
+  ChartPoint,
+} from '../../common/ChartLine.tsx';
 import { ModalShell } from '../../common/ModalShell.tsx';
 import {
   FullscreenBackButton,
@@ -58,6 +68,7 @@ import {
   getGoalWeeklyTarget,
   formatWeeklyRate,
   formatPanelDate,
+  formatTimelineLabel,
   getOldDataWarning,
   buildTaggedChartSlots,
 } from '../../../../utils/visuals/trackerHelpers.tsx';
@@ -66,22 +77,46 @@ import { WeightTrendInfoModal } from '../info/WeightTrendInfoModal.tsx';
 import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 import {
-  buildBezierPaths,
-  buildGapAwarePathRuns,
-} from '../../../../utils/visuals/bezierPath.ts';
+  buildChartRuns,
+  CHART_LINE_WIDTH,
+  isClearOfTags,
+  placePlanTag,
+  raiseScaleTop,
+} from '../../../../utils/visuals/chartLine.ts';
 import { toDateKeyUtc } from '../../../../utils/data/dateKeys.ts';
+import { usePhaseComparison } from '../../../../hooks/usePhaseComparison.ts';
+import {
+  buildPhaseComparison,
+  comparedWeightOn,
+  isComparedBreak,
+} from '../../../../utils/phases/phaseComparison.ts';
+import {
+  describePlannedPace,
+  PHASE_DIRECTION_META,
+  PHASE_LINE_COLORS,
+  PHASE_TONE_CLASSES,
+} from '../../../../utils/phases/phasePresentation.ts';
+import {
+  WeightPhaseChart,
+  WeightPhaseSummary,
+} from './WeightTrackerPhaseTab.tsx';
 import type { MouseEvent, ReactNode } from 'react';
-import type { WeightEntry } from '../../../../types/measurements.ts';
+import type {
+  MetricTrend,
+  WeightEntry,
+} from '../../../../types/measurements.ts';
+import type { PhaseDirection } from '../../../../types/phasePlan.ts';
+import type { DateKey } from '../../../../types/primitives.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
 import type {
   DaySlot,
   DayTimeline,
   MonthSlot,
   MonthTimeline,
-  RenderedRun,
   TimeoutHandle,
   TrackerPointBase,
   TrackerViewMode,
+  WeightTrackerRequest,
 } from './trackerTypes.ts';
 
 interface WeightPoint extends TrackerPointBase {
@@ -101,6 +136,9 @@ interface WeightTrackerModalProps extends ModalBaseProps {
   canSwitchToBodyFat?: boolean;
   onSwitchToBodyFat?: () => void;
   fadeIn?: boolean;
+  /** The tab to open on; read once, when the tracker opens. */
+  openOn?: WeightTrackerRequest | null;
+  onOpenPhase?: (phaseId: string) => void;
   /** Called when the entrance has finished and the tracker covers the screen. */
   onEntered?: () => void;
 }
@@ -117,7 +155,6 @@ interface WeightTrackerModalProps extends ModalBaseProps {
 const Y_TICK_COUNT = 7;
 const MIN_VISIBLE_WEIGHT_RANGE = 6;
 const MIN_RANGE_PADDING = 0.5;
-const BASELINE_Y_OFFSET = 0;
 const SCROLL_SETTLE_DELAY_MS = 140;
 
 // Per-mode point sizing
@@ -159,14 +196,25 @@ const VIEW_MODES: { key: TrackerViewMode; label: string }[] = [
   { key: '30d', label: '30 Days' },
   { key: '12m', label: '12 Months' },
 ];
+type TrackerTab = WeightTrackerRequest['view'];
+const VIEW_MODES_WITH_PHASE: { key: TrackerTab; label: string }[] = [
+  ...VIEW_MODES,
+  { key: 'phase', label: 'Phase' },
+];
+
+const BAND_CLASSES: Readonly<Record<PhaseDirection, string>> = {
+  cut: 'bg-accent-orange/15 text-accent-orange',
+  bulk: 'bg-accent-green/15 text-accent-green',
+  maintain: 'bg-accent-blue/15 text-accent-blue',
+};
+/** A narrower band has no room for its name. */
+const MIN_BAND_LABEL_PX = 24;
 
 const TIMELINE_TRACK_HEIGHT = 36;
 
 // ---------------------------------------------------------------------------
 // Date helpers
 // ---------------------------------------------------------------------------
-
-const getBaselineY = (defaultY: number) => defaultY - BASELINE_Y_OFFSET;
 
 const useIsomorphicLayoutEffect =
   typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -188,11 +236,6 @@ const MONTH_SHORT_FORMATTER = new Intl.DateTimeFormat('en-US', {
   month: 'short',
   timeZone: 'UTC',
 });
-
-const formatTimelineLabel = (dateStr: string | null | undefined) => {
-  if (!dateStr || dateStr.length < 10) return '';
-  return `${Number(dateStr.slice(5, 7))}/${Number(dateStr.slice(8, 10))}`;
-};
 
 const formatShortDate = (dateStr: string | null | undefined) => {
   if (!dateStr) return '';
@@ -236,12 +279,15 @@ const getTrackedDaysCount = (entries: WeightEntry[] = []) => {
 
 const computeChartData = (
   values: number[],
+  /** The share of the plot kept free at the top for the selection card. */
+  freeShare: number,
   minRange = MIN_VISIBLE_WEIGHT_RANGE
 ) => {
   if (!values.length) return null;
 
   let minVal = Math.min(...values);
-  let maxVal = Math.max(...values);
+  const peak = Math.max(...values);
+  let maxVal = peak;
   let range = maxVal - minVal;
 
   if (range === 0) {
@@ -262,7 +308,8 @@ const computeChartData = (
     }
   }
 
-  return { minWeight: minVal, maxWeight: maxVal, range };
+  maxVal = raiseScaleTop({ min: minVal, max: maxVal, peak }, freeShare);
+  return { minWeight: minVal, maxWeight: maxVal, range: maxVal - minVal };
 };
 
 // ---------------------------------------------------------------------------
@@ -284,6 +331,8 @@ export const WeightTrackerModal = memo(function WeightTrackerModal({
   canSwitchToBodyFat = false,
   onSwitchToBodyFat,
   fadeIn = false,
+  openOn = null,
+  onOpenPhase,
   onEntered,
 }: WeightTrackerModalProps) {
   // Store fallback
@@ -301,7 +350,12 @@ export const WeightTrackerModal = memo(function WeightTrackerModal({
   const precision = bodyWeight.mathPrecision;
 
   // --- State ---
-  const [viewMode, setViewMode] = useState<TrackerViewMode>('7d'); // '7d' | '30d' | '12m'
+  // The Phase tab lies over the last of the three charts, which keeps its place.
+  const [viewMode, setViewMode] = useState<TrackerViewMode>(
+    openOn && openOn.view !== 'phase' ? openOn.view : '7d'
+  );
+  const [wantsPhase, setWantsPhase] = useState(openOn?.view === 'phase');
+  const [phaseId, setPhaseId] = useState(openOn?.phaseId ?? null);
   const [settledPageIndex, setSettledPageIndex] = useState(-1);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
@@ -351,6 +405,26 @@ export const WeightTrackerModal = memo(function WeightTrackerModal({
     requestClose: closeTrendInfo,
   } = useAnimatedModal();
 
+  // --- Phases ---
+  const { running, compared, phasePlans, data, today } = usePhaseComparison();
+  const pastPhases = useMemo(
+    () =>
+      phasePlans.filter(
+        ({ startDate }) => startDate !== null && startDate <= today
+      ),
+    [phasePlans, today]
+  );
+  const chosenPhase = pastPhases.find(({ id }) => id === phaseId) ?? null;
+  const shownPhase = useMemo(
+    () =>
+      chosenPhase && chosenPhase !== running?.phase
+        ? buildPhaseComparison(chosenPhase, data, today)
+        : running,
+    [chosenPhase, running, data, today]
+  );
+  const isPhaseTab = wantsPhase && shownPhase !== null;
+  const tab: TrackerTab = isPhaseTab ? 'phase' : viewMode;
+
   // --- Derived data ---
   const sortedEntries = useMemo(
     () => sortWeightEntries(resolvedEntries ?? []),
@@ -374,7 +448,10 @@ export const WeightTrackerModal = memo(function WeightTrackerModal({
     () => getGoalAlignedStyle(trend7d, selectedGoal, 'weight'),
     [trend7d, selectedGoal]
   );
-  const trendVisual = viewMode === '7d' ? trendVisual7d : trendVisual30d;
+  const goalVisual = viewMode === '7d' ? trendVisual7d : trendVisual30d;
+  const trendVisual = compared
+    ? { ...goalVisual, color: PHASE_LINE_COLORS[compared.verdict.tone] }
+    : goalVisual;
   const goalAlignment = useMemo(
     () => getGoalAlignmentText(trend, selectedGoal, 'weight'),
     [trend, selectedGoal]
@@ -439,6 +516,7 @@ export const WeightTrackerModal = memo(function WeightTrackerModal({
         : 200,
     [graphViewportHeight]
   );
+  const cardRoom = useSelectionCardRoom(chartHeight);
 
   // --- Scroll to latest data on open, mount, mode switch, or viewport measure ---
   // Runs synchronously in layout effect before first paint so the user never
@@ -623,15 +701,33 @@ export const WeightTrackerModal = memo(function WeightTrackerModal({
 
   // --- Global chart data (used for Y-axis in all modes) ---
   const globalChartData = useMemo(() => {
+    const freeShare = cardRoom / chartHeight;
     if (viewMode === '12m') {
       const values = filledMonthGroups.flatMap((m) =>
         m.isEmpty || m.avg == null ? [] : [m.avg]
       );
-      return values.length ? computeChartData(values) : null;
+      return values.length ? computeChartData(values, freeShare) : null;
     }
     if (!sortedEntries.length) return null;
-    return computeChartData(sortedEntries.map((e) => e.weight));
-  }, [viewMode, sortedEntries, filledMonthGroups]);
+    return computeChartData(
+      [
+        ...sortedEntries.map((e) => e.weight),
+        ...(compared
+          ? sortedEntries.flatMap(
+              ({ date }) => comparedWeightOn(compared, date) ?? []
+            )
+          : []),
+      ],
+      freeShare
+    );
+  }, [
+    viewMode,
+    sortedEntries,
+    filledMonthGroups,
+    compared,
+    cardRoom,
+    chartHeight,
+  ]);
 
   // Chart data used for Y-axis display — always global for smooth continuous scrolling
   const effectiveChartData = globalChartData;
@@ -714,60 +810,20 @@ export const WeightTrackerModal = memo(function WeightTrackerModal({
     timeline12m,
   ]);
 
-  // Gap-aware run geometry per chart, memoized. `buildGapAwarePathRuns` +
-  // `buildBezierPaths` used to run inside the chart render helper on EVERY
-  // render (each selection tap or store write while the modal is open rebuilt
-  // every path string); the geometry only depends on the point set and the
-  // chart box, so it is computed once per input change here. First/last-run
-  // edge extension is resolved against the FULL runs array inside the
-  // builder (empty runs are skipped only afterward), matching the render
-  // helper's original semantics.
+  // Path strings per chart, memoized: a tap or a store write must not rebuild
+  // every one of them.
   const buildChartRunsGeometry = useCallback(
     (points: WeightPoint[], timelineLength: number, windowSize: number) => {
       const STEP = chartWidth / windowSize;
       const totalWidth = timelineLength * STEP;
-
-      // Preserve interpolation tags so gaps tier into solid/dashed/broken runs.
-      const pts = points.map((p) => ({
-        x: p.x,
-        y: p.y,
-        isInterpolated: Boolean(p.isInterpolated),
-        gapLength: p.gapLength,
-      }));
-      const runs = buildGapAwarePathRuns(pts);
-
-      const renderedRuns: RenderedRun[] = [];
-      runs.forEach((run, runIndex) => {
-        if (!run.points.length) return;
-        const isFirstRun = runIndex === 0;
-        const isLastRun = runIndex === runs.length - 1;
-        const extendToEdges =
-          isFirstRun && isLastRun
-            ? true
-            : isFirstRun
-              ? 'left'
-              : isLastRun
-                ? 'right'
-                : false;
-        const { pathData: runPath, areaData: runArea } = buildBezierPaths(
-          run.points,
-          {
-            chartWidth: totalWidth,
-            chartHeight,
-            extendToEdges,
-            singlePointStretch:
-              run.points.length === 1 && isFirstRun && isLastRun,
-          }
-        );
-        renderedRuns.push({
-          points: run.points,
-          dashArray: run.dashArray,
-          runPath,
-          runArea,
-        });
-      });
-
-      return { STEP, totalWidth, renderedRuns };
+      return {
+        STEP,
+        totalWidth,
+        runs: buildChartRuns(points, {
+          width: totalWidth,
+          height: chartHeight,
+        }),
+      };
     },
     [chartHeight, chartWidth]
   );
@@ -789,6 +845,74 @@ export const WeightTrackerModal = memo(function WeightTrackerModal({
     () => buildChartRunsGeometry(allPoints12m, timeline12m.months.length, 12),
     [allPoints12m, buildChartRunsGeometry, timeline12m]
   );
+
+  // The phase's plan and its breaks, behind the 7 and 30 day lines.
+  const planLayer = useMemo(() => {
+    if (!compared || !globalChartData || viewMode === '12m') return null;
+    const { days } = viewMode === '7d' ? timeline7d : timeline30d;
+    const step = chartWidth / (viewMode === '7d' ? 7 : windowSize30d);
+    const points: string[] = [];
+    const breaks: { x: number; width: number }[] = [];
+    let lastY: number | null = null;
+    days.forEach(({ date }, index) => {
+      const weight = comparedWeightOn(compared, date);
+      if (weight === null) {
+        lastY = null;
+        return;
+      }
+      const share =
+        (weight - globalChartData.minWeight) / globalChartData.range;
+      const y = (1 - Math.min(Math.max(share, 0), 1)) * chartHeight;
+      points.push(`${step * (index + 0.5)},${y}`);
+      lastY = y;
+      if (isComparedBreak(compared, date)) {
+        const previous = breaks[breaks.length - 1];
+        const x = index * step;
+        if (previous && Math.abs(previous.x + previous.width - x) < 1) {
+          previous.width += step;
+        } else {
+          breaks.push({ x, width: step });
+        }
+      }
+    });
+    if (!points.length) return null;
+    // Like the weights, it runs on to the edge of the plot.
+    if (lastY !== null) points.push(`${days.length * step},${lastY}`);
+    return { points: points.join(' '), breaks };
+  }, [
+    compared,
+    globalChartData,
+    viewMode,
+    timeline7d,
+    timeline30d,
+    chartWidth,
+    chartHeight,
+    windowSize30d,
+  ]);
+
+  // Every started phase as a band behind the months.
+  const phaseBands = useMemo(() => {
+    const { months } = timeline12m;
+    if (viewMode !== '12m' || !months.length) return [];
+    const step = chartWidth / 12;
+    const indexOf = new Map(months.map(({ key }, index) => [key, index]));
+    // `part` is 0 for the start of the day and 1 for its end.
+    const xOf = (date: DateKey, part: 0 | 1) => {
+      const index = indexOf.get(date.slice(0, 7));
+      if (index === undefined) {
+        return date < months[0].key ? 0 : months.length * step;
+      }
+      const { year, month } = months[index];
+      const day = Number(date.slice(8, 10)) - 1 + part;
+      return (index + day / getDaysInMonthUtc(year, month)) * step;
+    };
+    return pastPhases.flatMap(({ id, name, direction, startDate, closing }) => {
+      if (startDate === null) return [];
+      const x = xOf(startDate, 0);
+      const width = xOf(closing?.lastDay ?? today, 1) - x;
+      return width > 0 ? [{ id, name, direction, x, width }] : [];
+    });
+  }, [viewMode, timeline12m, chartWidth, pastPhases, today]);
 
   // Y ticks (use effectiveChartData — global for all modes)
   const yTicks = useMemo(() => {
@@ -828,6 +952,25 @@ export const WeightTrackerModal = memo(function WeightTrackerModal({
     const y = (1 - bounded) * chartHeight;
     return { yPx: y, weight: latestWeight_ };
   }, [effectiveChartData, chartHeight, latestWeight_]);
+
+  // The plan's weight on the latest day, beside the current weight.
+  const planTick = useMemo(() => {
+    const date = sortedEntries[sortedEntries.length - 1]?.date;
+    const weight = compared && date ? comparedWeightOn(compared, date) : null;
+    if (weight === null || !effectiveChartData || !currentWeightTick) {
+      return null;
+    }
+    const share =
+      (weight - effectiveChartData.minWeight) / effectiveChartData.range;
+    const y = (1 - Math.min(Math.max(share, 0), 1)) * chartHeight;
+    return { weight, yPx: placePlanTag(y, currentWeightTick.yPx) };
+  }, [
+    compared,
+    sortedEntries,
+    effectiveChartData,
+    currentWeightTick,
+    chartHeight,
+  ]);
 
   // Entries map for the selection card (and tap targets)
   const entriesMap = useMemo(() => {
@@ -1015,17 +1158,31 @@ export const WeightTrackerModal = memo(function WeightTrackerModal({
   }, []);
 
   const handleViewModeChange = useCallback(
-    (nextMode: TrackerViewMode) => {
-      if (nextMode === viewMode) {
+    (nextTab: TrackerTab) => {
+      if (nextTab === tab) {
         return;
       }
 
       dismissSelection();
+      setWantsPhase(nextTab === 'phase');
       setSettledPageIndex(-1);
-      setViewMode(nextMode);
+      if (nextTab !== 'phase') {
+        setViewMode(nextTab);
+      }
     },
-    [dismissSelection, viewMode]
+    [dismissSelection, tab]
   );
+
+  const handleBandClick = (event: MouseEvent, id: string) => {
+    event.stopPropagation();
+    // With a month selected, a tap on the plot closes its card first.
+    if (selectedDate) {
+      dismissSelection();
+      return;
+    }
+    setPhaseId(id);
+    startTransition(() => setWantsPhase(true));
+  };
 
   useEffect(
     () => () => {
@@ -1155,8 +1312,34 @@ export const WeightTrackerModal = memo(function WeightTrackerModal({
   // x of the selected slot in chart coordinates (real points and empty slots
   // both resolve), used for the guide line that ties the plot to the card.
   const selectedGuideX = selectedSlot ? selectedSlot.x : null;
-  const graphRef = useGraphRefresh(viewMode);
-  const statsRef = useContentRefresh(`${viewMode}|${pageTimeframeRange}`);
+  const graphRef = useGraphRefresh(`${tab}|${shownPhase?.phase.id ?? ''}`);
+  const statsRef = useContentRefresh(
+    isPhaseTab ? 'phase' : `${viewMode}|${pageTimeframeRange}`
+  );
+  const readVerdict = (
+    metricTrend: MetricTrend<WeightEntry>,
+    alignment: typeof goalAlignment
+  ) =>
+    compared
+      ? {
+          toneClass:
+            compared.verdict.tone === 'neutral'
+              ? 'text-foreground'
+              : PHASE_TONE_CLASSES[compared.verdict.tone].text,
+          line: {
+            text: compared.verdict.label,
+            color: PHASE_TONE_CLASSES[compared.verdict.tone].text,
+          },
+        }
+      : {
+          toneClass: getTrendToneClass(metricTrend, selectedGoal, 'weight'),
+          line: alignment,
+        };
+  const verdict7d = readVerdict(trend7d, goalAlignment7d);
+  const verdict30d = readVerdict(trend, goalAlignment);
+  const paceTarget = compared
+    ? `Plan: ${describePlannedPace(compared.plannedKgPerWeek, units)}`
+    : `Goal: ${getGoalWeeklyTarget(selectedGoal, 'weight', units)}`;
 
   // --- Render continuous chart (shared helper) ---
   // `runsGeometry` comes precomputed from the memoized builders above
@@ -1165,14 +1348,9 @@ export const WeightTrackerModal = memo(function WeightTrackerModal({
   const renderContinuousChart = (
     points: WeightPoint[],
     timeline: ReactNode[],
-    windowSize: number,
-    gradIdSuffix: string,
-    strokeW = '3',
     runsGeometry: ReturnType<typeof buildChartRunsGeometry>
   ) => {
-    const { STEP, totalWidth, renderedRuns } = runsGeometry;
-
-    const gradId = `areaGradient-w-${gradIdSuffix}`;
+    const { STEP, totalWidth, runs } = runsGeometry;
 
     return (
       <div
@@ -1191,86 +1369,67 @@ export const WeightTrackerModal = memo(function WeightTrackerModal({
             height: `${chartHeight}px`,
           }}
         >
+          {phaseBands.map(({ id, name, direction, x, width }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={(event) => handleBandClick(event, id)}
+              aria-label={`Open ${name} in the Phase tab`}
+              className={`absolute inset-y-0 -z-10 overflow-hidden focus-ring ${BAND_CLASSES[direction]}`}
+              style={{ left: x, width }}
+            >
+              {width >= MIN_BAND_LABEL_PX && (
+                <span className="absolute inset-x-0 top-2 truncate px-0.5 text-[11px] font-semibold">
+                  {PHASE_DIRECTION_META[direction].label}
+                </span>
+              )}
+              <span
+                aria-hidden="true"
+                className={`absolute inset-x-0 bottom-0 h-1 ${PHASE_DIRECTION_META[direction].dot}`}
+              />
+            </button>
+          ))}
           <TrackerGuideLine x={selectedGuideX} height={chartHeight} />
           <svg
             width={totalWidth}
             height={chartHeight}
             viewBox={`0 0 ${totalWidth} ${chartHeight}`}
             preserveAspectRatio="none"
+            // The bands under the months take the taps between the points.
+            className={phaseBands.length ? 'pointer-events-none' : undefined}
           >
-            <defs>
-              <linearGradient
-                id={gradId}
-                gradientUnits="userSpaceOnUse"
-                x1="0"
-                x2="0"
-                y1="0"
-                y2={chartHeight}
-              >
-                <stop
-                  offset="0%"
-                  stopColor={trendVisual.color}
-                  stopOpacity={trendVisual.topOpacity}
-                />
-                <stop
-                  offset="100%"
-                  stopColor={trendVisual.color}
-                  stopOpacity={trendVisual.bottomOpacity}
-                />
-              </linearGradient>
-            </defs>
+            <ChartGrid
+              lines={yTickPositions.map(({ lineY }) => lineY)}
+              width={totalWidth}
+            />
 
-            {/* Grid lines spanning full width */}
-            {yTickPositions.map(({ index: gi, lineY }) => {
-              const isBaseline = gi === yTickPositions.length - 1;
-              const yVal = isBaseline ? getBaselineY(lineY) : lineY;
-              return (
-                <line
-                  key={`grid-${gi}`}
-                  x1={0}
-                  y1={yVal}
-                  x2={totalWidth}
-                  y2={yVal}
-                  stroke={
-                    isBaseline ? 'rgb(var(--foreground) / 0.6)' : 'currentColor'
-                  }
-                  strokeWidth={isBaseline ? 2 : 1}
-                  strokeDasharray={isBaseline ? 'none' : '4 6'}
-                  className={
-                    isBaseline ? 'opacity-80' : 'text-muted opacity-60'
-                  }
+            {planLayer && (
+              <g className="tracker-fade-in">
+                {planLayer.breaks.map(({ x, width }) => (
+                  <rect
+                    key={x}
+                    x={x}
+                    y={0}
+                    width={width}
+                    height={chartHeight}
+                    className="fill-accent-blue/10"
+                  />
+                ))}
+                <ChartPlanLine
+                  points={planLayer.points}
+                  testId="tracker-plan-line"
                 />
-              );
-            })}
+              </g>
+            )}
 
-            {/* Area fill + line, drawn per gap-aware run (precomputed geometry) */}
-            {renderedRuns.map((run, runIndex) => {
-              return (
-                <React.Fragment key={`run-${runIndex}`}>
-                  {run.runArea && (
-                    <path
-                      d={run.runArea}
-                      fill={`url(#${gradId})`}
-                      className="tracker-graph-fill"
-                    />
-                  )}
-
-                  {/* Line (dashed when bridging a medium gap) */}
-                  {run.runPath && (
-                    <path
-                      d={run.runPath}
-                      fill="none"
-                      stroke={trendVisual.color}
-                      strokeWidth={strokeW}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeDasharray={run.dashArray ?? 'none'}
-                      className="tracker-graph-path"
-                    />
-                  )}
-                </React.Fragment>
-              );
-            })}
+            <ChartLine
+              runs={runs}
+              color={trendVisual.color}
+              strokeWidth={CHART_LINE_WIDTH.screen}
+              height={chartHeight}
+              topOpacity={trendVisual.topOpacity}
+              bottomOpacity={trendVisual.bottomOpacity}
+            />
 
             {/* Points — real entries only; interpolated bridge slots get no dot.
                 Only near the viewport (see `useChartWindow`). */}
@@ -1287,7 +1446,7 @@ export const WeightTrackerModal = memo(function WeightTrackerModal({
                   <g
                     key={p.date}
                     onClick={(e) => handleDateClick(p.date, e)}
-                    className="cursor-pointer"
+                    className="cursor-pointer pointer-events-auto"
                   >
                     <circle
                       cx={p.x}
@@ -1295,20 +1454,12 @@ export const WeightTrackerModal = memo(function WeightTrackerModal({
                       r={pointHitRadius}
                       fill="transparent"
                     />
-                    <circle
-                      cx={p.x}
-                      cy={p.y}
-                      r={isSelected ? pointRadius + 2 : pointRadius}
-                      fill={
-                        isSelected
-                          ? 'rgb(var(--accent-blue))'
-                          : 'rgb(var(--surface))'
-                      }
-                      stroke={
-                        isSelected ? 'rgb(var(--surface))' : trendVisual.color
-                      }
-                      strokeWidth={isSelected ? 3 : 2}
-                      className="tracker-graph-point"
+                    <ChartPoint
+                      x={p.x}
+                      y={p.y}
+                      radius={pointRadius}
+                      color={trendVisual.color}
+                      isSelected={isSelected}
                     />
                   </g>
                 );
@@ -1533,9 +1684,6 @@ export const WeightTrackerModal = memo(function WeightTrackerModal({
     return renderContinuousChart(
       allPoints7d,
       timelineSlots7d,
-      7,
-      '7d-cont',
-      '3',
       chartRunsGeometry7d
     );
   };
@@ -1553,9 +1701,6 @@ export const WeightTrackerModal = memo(function WeightTrackerModal({
     return renderContinuousChart(
       allPoints30d,
       timelineSlots30d,
-      windowSize30d,
-      '30d-cont',
-      '2',
       chartRunsGeometry30d
     );
   };
@@ -1573,9 +1718,6 @@ export const WeightTrackerModal = memo(function WeightTrackerModal({
     return renderContinuousChart(
       allPoints12m,
       timelineSlots12m,
-      12,
-      '12m-cont',
-      '3',
       chartRunsGeometry12m
     );
   };
@@ -1670,122 +1812,31 @@ export const WeightTrackerModal = memo(function WeightTrackerModal({
             <>
               {/* View mode toggle */}
               <div className="px-4 pt-3 pb-1 shrink-0 bg-surface">
-                <TrackerRangeSwitch
-                  options={VIEW_MODES}
-                  value={viewMode}
+                <TrackerRangeSwitch<TrackerTab>
+                  options={shownPhase ? VIEW_MODES_WITH_PHASE : VIEW_MODES}
+                  value={tab}
                   onChange={handleViewModeChange}
                 />
               </div>
 
               {/* Dynamic stat cards */}
-              <div
-                ref={statsRef}
-                className={`px-4 pt-3 pb-3 grid gap-3 shrink-0 bg-surface ${
-                  viewMode === '12m'
-                    ? 'grid-cols-2'
-                    : 'grid-cols-2 md:grid-cols-4'
-                }`}
-              >
-                {viewMode === '7d' ? (
-                  <>
-                    {/* Current Weight */}
-                    <div>
-                      <p className="text-muted text-xs uppercase tracking-wide mb-1">
-                        Current Weight
-                      </p>
-                      <p className="text-foreground text-2xl font-bold">
-                        {currentWeightDisplay}
-                      </p>
-                      <p className="text-muted text-[11px] mt-1">
-                        {latestDate ? (
-                          <span className="inline-flex items-center gap-2">
-                            <span>{formatPanelDate(latestDate)}</span>
-                            {oldDataWarning && (
-                              <span
-                                className={`inline-flex items-center gap-1 ${
-                                  oldDataWarning.severity === 'critical'
-                                    ? 'text-accent-red font-medium'
-                                    : 'text-accent-yellow'
-                                }`}
-                              >
-                                {oldDataWarning.severity === 'critical' ? (
-                                  <AlertTriangle
-                                    size={10}
-                                    aria-hidden="true"
-                                    className="shrink-0"
-                                  />
-                                ) : (
-                                  <AlertCircle
-                                    size={10}
-                                    aria-hidden="true"
-                                    className="shrink-0"
-                                  />
-                                )}
-                                {oldDataWarning.text}
-                              </span>
-                            )}
-                          </span>
-                        ) : (
-                          ''
-                        )}
-                      </p>
-                    </div>
-                    {/* 7-Day / 14-Day Averages */}
-                    <div>
-                      <p className="text-muted text-xs uppercase tracking-wide mb-1">
-                        Averages
-                      </p>
-                      <div className="space-y-1">
-                        <div className="flex items-baseline gap-2">
-                          <span className="text-muted text-[11px]">7d</span>
-                          <span className="text-foreground text-lg font-semibold">
-                            {avg7 != null ? bodyWeight.format(avg7) : '—'}
-                          </span>
-                        </div>
-                        <div className="flex items-baseline gap-2">
-                          <span className="text-muted text-[11px]">14d</span>
-                          <span className="text-foreground text-sm font-semibold">
-                            {avg14 != null ? bodyWeight.format(avg14) : '—'}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                    {/* 7-Day Trend */}
-                    <div>
-                      <p className="text-muted text-xs uppercase tracking-wide mb-1">
-                        7-Day Trend
-                      </p>
-                      <p
-                        className={`${getTrendToneClass(trend7d, selectedGoal, 'weight')} font-semibold text-lg flex items-center gap-2`}
-                      >
-                        <TrendIcon direction={trend7d.direction} />
-                        {trend7d.label}
-                      </p>
-                      {goalAlignment7d && (
-                        <p
-                          className={`${goalAlignment7d.color} text-xs mt-1 font-medium`}
-                        >
-                          {goalAlignment7d.text}
-                        </p>
-                      )}
-                    </div>
-                    {/* 7-Day Rate */}
-                    <div>
-                      <p className="text-muted text-xs uppercase tracking-wide mb-1">
-                        7-Day Rate
-                      </p>
-                      <p className="text-foreground text-lg font-semibold">
-                        {weeklyRate7dDisplay}
-                      </p>
-                      <p className="text-muted text-xs mt-1">
-                        Goal:{' '}
-                        {getGoalWeeklyTarget(selectedGoal, 'weight', units)}
-                      </p>
-                    </div>
-                  </>
+              <div ref={statsRef} className="shrink-0">
+                {isPhaseTab ? (
+                  <WeightPhaseSummary
+                    comparison={shownPhase}
+                    data={data}
+                    today={today}
+                    onOpenPhase={onOpenPhase}
+                  />
                 ) : (
-                  <>
-                    {viewMode === '30d' ? (
+                  <div
+                    className={`px-4 pt-3 pb-3 grid gap-3 bg-surface ${
+                      viewMode === '12m'
+                        ? 'grid-cols-2'
+                        : 'grid-cols-2 md:grid-cols-4'
+                    }`}
+                  >
+                    {viewMode === '7d' ? (
                       <>
                         {/* Current Weight */}
                         <div>
@@ -1829,95 +1880,199 @@ export const WeightTrackerModal = memo(function WeightTrackerModal({
                             )}
                           </p>
                         </div>
-                        {/* 30 Day Avg */}
+                        {/* 7-Day / 14-Day Averages */}
                         <div>
                           <p className="text-muted text-xs uppercase tracking-wide mb-1">
-                            30-Day Avg
+                            Averages
                           </p>
-                          <p className="text-foreground text-2xl font-bold">
-                            {pageAverage != null
-                              ? bodyWeight.format(pageAverage)
-                              : '—'}
+                          <div className="space-y-1">
+                            <div className="flex items-baseline gap-2">
+                              <span className="text-muted text-[11px]">7d</span>
+                              <span className="text-foreground text-lg font-semibold">
+                                {avg7 != null ? bodyWeight.format(avg7) : '—'}
+                              </span>
+                            </div>
+                            <div className="flex items-baseline gap-2">
+                              <span className="text-muted text-[11px]">
+                                14d
+                              </span>
+                              <span className="text-foreground text-sm font-semibold">
+                                {avg14 != null ? bodyWeight.format(avg14) : '—'}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        {/* 7-Day Trend */}
+                        <div>
+                          <p className="text-muted text-xs uppercase tracking-wide mb-1">
+                            7-Day Trend
                           </p>
-                          <p className="text-muted text-[11px] mt-1">
-                            {pageTimeframeRange}
+                          <p
+                            className={`${verdict7d.toneClass} font-semibold text-lg flex items-center gap-2`}
+                          >
+                            <TrendIcon direction={trend7d.direction} />
+                            {trend7d.label}
+                          </p>
+                          {verdict7d.line && (
+                            <p
+                              className={`${verdict7d.line.color} text-xs mt-1 font-medium`}
+                            >
+                              {verdict7d.line.text}
+                            </p>
+                          )}
+                        </div>
+                        {/* 7-Day Rate */}
+                        <div>
+                          <p className="text-muted text-xs uppercase tracking-wide mb-1">
+                            7-Day Rate
+                          </p>
+                          <p className="text-foreground text-lg font-semibold">
+                            {weeklyRate7dDisplay}
+                          </p>
+                          <p className="text-muted text-xs mt-1">
+                            {paceTarget}
                           </p>
                         </div>
                       </>
                     ) : (
                       <>
-                        {/* 12 Month Avg */}
-                        <div>
-                          <p className="text-muted text-xs uppercase tracking-wide mb-1">
-                            12-Month Avg
-                          </p>
-                          <p className="text-foreground text-2xl font-bold">
-                            {pageAverage != null
-                              ? bodyWeight.format(pageAverage)
-                              : '—'}
-                          </p>
-                          <p className="text-muted text-[11px] mt-1">
-                            Current: {currentWeightDisplay}
-                          </p>
-                        </div>
-                        {/* Timeframe */}
-                        <div>
-                          <p className="text-muted text-xs uppercase tracking-wide mb-1">
-                            Timeframe
-                          </p>
-                          <p className="text-foreground text-sm font-semibold">
-                            {pageTimeframeRange}
-                          </p>
-                          <p className="text-muted text-[11px] mt-1">
-                            {`${visibleWindowTrackedDays} days tracked`}
-                          </p>
-                        </div>
+                        {viewMode === '30d' ? (
+                          <>
+                            {/* Current Weight */}
+                            <div>
+                              <p className="text-muted text-xs uppercase tracking-wide mb-1">
+                                Current Weight
+                              </p>
+                              <p className="text-foreground text-2xl font-bold">
+                                {currentWeightDisplay}
+                              </p>
+                              <p className="text-muted text-[11px] mt-1">
+                                {latestDate ? (
+                                  <span className="inline-flex items-center gap-2">
+                                    <span>{formatPanelDate(latestDate)}</span>
+                                    {oldDataWarning && (
+                                      <span
+                                        className={`inline-flex items-center gap-1 ${
+                                          oldDataWarning.severity === 'critical'
+                                            ? 'text-accent-red font-medium'
+                                            : 'text-accent-yellow'
+                                        }`}
+                                      >
+                                        {oldDataWarning.severity ===
+                                        'critical' ? (
+                                          <AlertTriangle
+                                            size={10}
+                                            aria-hidden="true"
+                                            className="shrink-0"
+                                          />
+                                        ) : (
+                                          <AlertCircle
+                                            size={10}
+                                            aria-hidden="true"
+                                            className="shrink-0"
+                                          />
+                                        )}
+                                        {oldDataWarning.text}
+                                      </span>
+                                    )}
+                                  </span>
+                                ) : (
+                                  ''
+                                )}
+                              </p>
+                            </div>
+                            {/* 30 Day Avg */}
+                            <div>
+                              <p className="text-muted text-xs uppercase tracking-wide mb-1">
+                                30-Day Avg
+                              </p>
+                              <p className="text-foreground text-2xl font-bold">
+                                {pageAverage != null
+                                  ? bodyWeight.format(pageAverage)
+                                  : '—'}
+                              </p>
+                              <p className="text-muted text-[11px] mt-1">
+                                {pageTimeframeRange}
+                              </p>
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            {/* 12 Month Avg */}
+                            <div>
+                              <p className="text-muted text-xs uppercase tracking-wide mb-1">
+                                12-Month Avg
+                              </p>
+                              <p className="text-foreground text-2xl font-bold">
+                                {pageAverage != null
+                                  ? bodyWeight.format(pageAverage)
+                                  : '—'}
+                              </p>
+                              <p className="text-muted text-[11px] mt-1">
+                                Current: {currentWeightDisplay}
+                              </p>
+                            </div>
+                            {/* Timeframe */}
+                            <div>
+                              <p className="text-muted text-xs uppercase tracking-wide mb-1">
+                                Timeframe
+                              </p>
+                              <p className="text-foreground text-sm font-semibold">
+                                {pageTimeframeRange}
+                              </p>
+                              <p className="text-muted text-[11px] mt-1">
+                                {`${visibleWindowTrackedDays} days tracked`}
+                              </p>
+                            </div>
+                          </>
+                        )}
+                        {viewMode === '30d' && (
+                          <>
+                            {/* 30-Day Trend */}
+                            <div>
+                              <p className="text-muted text-xs uppercase tracking-wide mb-1">
+                                30-Day Trend
+                              </p>
+                              <p
+                                className={`${verdict30d.toneClass} font-semibold text-lg flex items-center gap-2`}
+                              >
+                                <TrendIcon direction={trend.direction} />
+                                {trend.label}
+                              </p>
+                              {verdict30d.line && (
+                                <p
+                                  className={`${verdict30d.line.color} text-xs mt-1 font-medium`}
+                                >
+                                  {verdict30d.line.text}
+                                </p>
+                              )}
+                            </div>
+                            {/* 30-Day Rate */}
+                            <div>
+                              <p className="text-muted text-xs uppercase tracking-wide mb-1">
+                                30-Day Rate
+                              </p>
+                              <p className="text-foreground text-lg font-semibold">
+                                {weeklyRateDisplay}
+                              </p>
+                              <p className="text-muted text-xs mt-1">
+                                {paceTarget}
+                              </p>
+                            </div>
+                          </>
+                        )}
                       </>
                     )}
-                    {viewMode === '30d' && (
-                      <>
-                        {/* 30-Day Trend */}
-                        <div>
-                          <p className="text-muted text-xs uppercase tracking-wide mb-1">
-                            30-Day Trend
-                          </p>
-                          <p
-                            className={`${getTrendToneClass(trend, selectedGoal, 'weight')} font-semibold text-lg flex items-center gap-2`}
-                          >
-                            <TrendIcon direction={trend.direction} />
-                            {trend.label}
-                          </p>
-                          {goalAlignment && (
-                            <p
-                              className={`${goalAlignment.color} text-xs mt-1 font-medium`}
-                            >
-                              {goalAlignment.text}
-                            </p>
-                          )}
-                        </div>
-                        {/* 30-Day Rate */}
-                        <div>
-                          <p className="text-muted text-xs uppercase tracking-wide mb-1">
-                            30-Day Rate
-                          </p>
-                          <p className="text-foreground text-lg font-semibold">
-                            {weeklyRateDisplay}
-                          </p>
-                          <p className="text-muted text-xs mt-1">
-                            Goal:{' '}
-                            {getGoalWeeklyTarget(selectedGoal, 'weight', units)}
-                          </p>
-                        </div>
-                      </>
-                    )}
-                  </>
+                  </div>
                 )}
               </div>
 
               {/* Add Entry + History action bar */}
-              {viewMode !== '12m' || typeof onOpenHistory === 'function' ? (
+              {isPhaseTab ||
+              viewMode !== '12m' ||
+              typeof onOpenHistory === 'function' ? (
                 <div className="sticky top-0 z-10 px-4 py-2 bg-surface border-b border-border shrink-0 flex items-center gap-2 flex-wrap">
-                  {viewMode !== '12m' && (
+                  {(isPhaseTab || viewMode !== '12m') && (
                     <button
                       type="button"
                       onClick={() => onAddEntry?.()}
@@ -1958,173 +2113,181 @@ export const WeightTrackerModal = memo(function WeightTrackerModal({
                 <div className="border-b border-border shrink-0" />
               )}
 
-              {/* Graph carousel + Y-axis */}
-              <div
-                className="relative flex-1 flex flex-col min-h-0"
-                onClick={dismissSelection}
-              >
+              {isPhaseTab ? (
+                <div ref={graphRef} className="flex min-h-0 flex-1 flex-col">
+                  <WeightPhaseChart
+                    key={shownPhase.phase.id}
+                    comparison={shownPhase}
+                    data={data}
+                    today={today}
+                    onAddEntry={onAddEntry}
+                    onEditEntry={onEditEntry}
+                  />
+                </div>
+              ) : (
+                /* Graph carousel + Y-axis */
                 <div
-                  ref={graphRef}
-                  className="flex-1 pr-2 pb-1 overflow-hidden flex"
+                  className="relative flex-1 flex flex-col min-h-0"
+                  onClick={dismissSelection}
                 >
-                  {/* Carousel */}
-                  <div className="relative rounded-l-lg flex-1 overflow-hidden">
-                    <div
-                      ref={setCarouselRef}
-                      className="overflow-x-auto overflow-y-hidden h-full flex"
-                      style={{
-                        scrollSnapType: 'x proximity',
-                        WebkitOverflowScrolling: 'touch',
-                      }}
-                      onScroll={handleCarouselScroll}
-                    >
-                      {viewMode === '7d' ? (
-                        render7dContinuous()
-                      ) : viewMode === '30d' ? (
-                        render30dContinuous()
-                      ) : viewMode === '12m' ? (
-                        render12mContinuous()
-                      ) : (
-                        <div className="flex-1 flex items-center justify-center">
-                          <p className="text-muted text-lg">
-                            No weight data yet.
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                    <div className="pointer-events-none absolute right-0 -mr-1 top-0 h-full w-3 bg-linear-to-l from-surface/90 to-transparent" />
-                  </div>
-
-                  {/* Y-axis — uses effective chart data with smooth transitions */}
                   <div
-                    className={`rounded-r-lg shrink-0 relative ${
-                      bodyWeight.isStone ? 'w-18' : 'w-16'
-                    }`}
+                    ref={graphRef}
+                    className="flex-1 pr-2 pb-1 overflow-hidden flex"
                   >
-                    <div
-                      className="absolute inset-x-0 px-1"
-                      style={{ top: '8px', height: `${chartHeight}px` }}
-                    >
-                      {effectiveChartData
-                        ? yTickPositions.map(({ weight, index, lineY }) => (
-                            <div
-                              key={`tick-${index}`}
-                              className={`absolute font-semibold text-foreground/70 tracking-tight text-right ${
-                                bodyWeight.isStone
-                                  ? 'right-1 text-[11px] whitespace-nowrap'
-                                  : 'right-2 text-sm'
-                              }`}
-                              style={{
-                                top: `${lineY}px`,
-                                transform: 'translateY(-50%)',
-                              }}
-                            >
-                              {bodyWeight.formatTick(weight)}
-                            </div>
-                          ))
-                        : null}
-                      {currentWeightTick &&
-                        (viewMode === '7d' || viewMode === '30d') && (
-                          <div
-                            className={`absolute right-0.5 py-1 rounded-lg font-bold text-primary-foreground shadow-md flex items-center justify-center leading-none whitespace-nowrap ${
-                              bodyWeight.isStone
-                                ? 'px-1.5 text-[11px]'
-                                : 'px-2 text-[12px]'
-                            }`}
-                            style={{
-                              top: `${currentWeightTick.yPx}px`,
-                              transform: 'translateY(-50%)',
-                              backgroundColor: trendVisual.color,
-                              borderColor: trendVisual.color,
-                              borderWidth: '1px',
-                            }}
-                          >
-                            <span>
-                              {bodyWeight.formatTick(currentWeightTick.weight)}
-                              <span
-                                className={`font-semibold opacity-90 ${
-                                  bodyWeight.isStone
-                                    ? 'text-[9px]'
-                                    : 'text-[10px]'
-                                }`}
-                              >
-                                {' '}
-                                {bodyWeight.linearUnit}
-                              </span>
-                            </span>
+                    {/* Carousel */}
+                    <div className="relative rounded-l-lg flex-1 overflow-hidden">
+                      <div
+                        ref={setCarouselRef}
+                        className="overflow-x-auto overflow-y-hidden h-full flex"
+                        style={{
+                          scrollSnapType: 'x proximity',
+                          WebkitOverflowScrolling: 'touch',
+                        }}
+                        onScroll={handleCarouselScroll}
+                      >
+                        {viewMode === '7d' ? (
+                          render7dContinuous()
+                        ) : viewMode === '30d' ? (
+                          render30dContinuous()
+                        ) : viewMode === '12m' ? (
+                          render12mContinuous()
+                        ) : (
+                          <div className="flex-1 flex items-center justify-center">
+                            <p className="text-muted text-lg">
+                              No weight data yet.
+                            </p>
                           </div>
                         )}
+                      </div>
+                      <div className="pointer-events-none absolute right-0 -mr-1 top-0 h-full w-3 bg-linear-to-l from-surface/90 to-transparent" />
+                    </div>
+
+                    {/* Y-axis — uses effective chart data with smooth transitions */}
+                    <div
+                      className={`rounded-r-lg shrink-0 relative ${
+                        bodyWeight.isStone ? 'w-18' : 'w-16'
+                      }`}
+                    >
+                      <div
+                        className="absolute inset-x-0 px-1"
+                        style={{ top: '8px', height: `${chartHeight}px` }}
+                      >
+                        {effectiveChartData
+                          ? yTickPositions
+                              .filter(
+                                ({ lineY }) =>
+                                  viewMode === '12m' ||
+                                  isClearOfTags(lineY, [
+                                    currentWeightTick?.yPx,
+                                    planTick?.yPx,
+                                  ])
+                              )
+                              .map(({ weight, index, lineY }) => (
+                                <div
+                                  key={`tick-${index}`}
+                                  className={`absolute font-semibold text-foreground/70 tracking-tight text-right ${
+                                    bodyWeight.isStone
+                                      ? 'right-1 text-[11px] whitespace-nowrap'
+                                      : 'right-2 text-sm'
+                                  }`}
+                                  style={{
+                                    top: `${lineY}px`,
+                                    transform: 'translateY(-50%)',
+                                  }}
+                                >
+                                  {bodyWeight.formatTick(weight)}
+                                </div>
+                              ))
+                          : null}
+                        {planTick && viewMode !== '12m' && (
+                          <AxisPlanTag
+                            y={planTick.yPx}
+                            value={bodyWeight.formatTick(planTick.weight)}
+                          />
+                        )}
+                        {currentWeightTick && viewMode !== '12m' && (
+                          <AxisValueTag
+                            y={currentWeightTick.yPx}
+                            color={trendVisual.color}
+                            value={bodyWeight.formatTick(
+                              currentWeightTick.weight
+                            )}
+                            unit={` ${bodyWeight.linearUnit}`}
+                            isCompact={bodyWeight.isStone}
+                          />
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                {/* Selection card — one fixed slot inset 8px from the screen edges (so
+                  {/* Selection card — one fixed slot inset 8px from the screen edges (so
                 the strip never touches them) while still covering the y-axis column,
                 whose own right gutter is that same 8px. The guide line drawn inside
                 the chart is what ties the tapped slot to this card, and panning the
                 plot dismisses it. */}
-                <TrackerSelectionCard
-                  isOpen={isCardOpen}
-                  contentKey={panelDate}
-                  actionLabel={cardActionLabel}
-                  onAction={isMonthSelection ? undefined : handleCardAction}
-                  ariaLabel={cardAriaLabel}
-                >
-                  <p className="text-muted text-[11px] truncate">
-                    {isMonthSelection
-                      ? formatMonthLabel(panelMonth)
-                      : panelDate
-                        ? formatPanelDate(panelDate)
-                        : ''}
-                  </p>
-                  <div className="flex items-end justify-between gap-2 flex-wrap mt-0.5">
-                    <p className="text-foreground text-xl font-bold leading-tight">
+                  <TrackerSelectionCard
+                    isOpen={isCardOpen}
+                    contentKey={panelDate}
+                    actionLabel={cardActionLabel}
+                    onAction={isMonthSelection ? undefined : handleCardAction}
+                    ariaLabel={cardAriaLabel}
+                  >
+                    <p className="text-muted text-[11px] truncate">
                       {isMonthSelection
-                        ? panelMonth?.avg != null
-                          ? bodyWeight.format(panelMonth.avg)
-                          : 'No entries'
-                        : panelEntry
-                          ? bodyWeight.format(panelEntry.weight)
-                          : 'No entry'}
+                        ? formatMonthLabel(panelMonth)
+                        : panelDate
+                          ? formatPanelDate(panelDate)
+                          : ''}
                     </p>
-                    <span className="flex items-center gap-2 flex-wrap pb-0.5">
-                      {monthOverMonthDelta != null && (
-                        <TrackerCardMetric
-                          label="vs prev month"
-                          value={bodyWeight.formatDelta(monthOverMonthDelta)}
-                        />
-                      )}
-                      {previousEntryDelta && (
-                        <TrackerCardMetric
-                          label={
-                            previousEntryDelta.spanDays > 1
-                              ? `vs prev (${previousEntryDelta.spanDays}d)`
-                              : 'vs prev'
-                          }
-                          value={bodyWeight.formatDelta(
-                            previousEntryDelta.delta
-                          )}
-                        />
-                      )}
-                      {trendDeviation != null && (
-                        <TrackerCardMetric
-                          label="vs 7d avg"
-                          value={bodyWeight.formatDelta(trendDeviation)}
-                        />
-                      )}
-                      {isMonthSelection && panelMonth?.avg != null && (
-                        <TrackerCardMetric
-                          label="Tracked"
-                          value={`${getTrackedDaysCount(panelMonth.entries)}/${getDaysInMonthUtc(
-                            panelMonth.year,
-                            panelMonth.month
-                          )} d`}
-                        />
-                      )}
-                    </span>
-                  </div>
-                </TrackerSelectionCard>
-              </div>
+                    <div className="flex items-end justify-between gap-2 flex-wrap mt-0.5">
+                      <p className="text-foreground text-xl font-bold leading-tight">
+                        {isMonthSelection
+                          ? panelMonth?.avg != null
+                            ? bodyWeight.format(panelMonth.avg)
+                            : 'No entries'
+                          : panelEntry
+                            ? bodyWeight.format(panelEntry.weight)
+                            : 'No entry'}
+                      </p>
+                      <span className="flex items-center gap-2 flex-wrap pb-0.5">
+                        {monthOverMonthDelta != null && (
+                          <TrackerCardMetric
+                            label="vs prev month"
+                            value={bodyWeight.formatDelta(monthOverMonthDelta)}
+                          />
+                        )}
+                        {previousEntryDelta && (
+                          <TrackerCardMetric
+                            label={
+                              previousEntryDelta.spanDays > 1
+                                ? `vs prev (${previousEntryDelta.spanDays}d)`
+                                : 'vs prev'
+                            }
+                            value={bodyWeight.formatDelta(
+                              previousEntryDelta.delta
+                            )}
+                          />
+                        )}
+                        {trendDeviation != null && (
+                          <TrackerCardMetric
+                            label="vs 7d avg"
+                            value={bodyWeight.formatDelta(trendDeviation)}
+                          />
+                        )}
+                        {isMonthSelection && panelMonth?.avg != null && (
+                          <TrackerCardMetric
+                            label="Tracked"
+                            value={`${getTrackedDaysCount(panelMonth.entries)}/${getDaysInMonthUtc(
+                              panelMonth.year,
+                              panelMonth.month
+                            )} d`}
+                          />
+                        )}
+                      </span>
+                    </div>
+                  </TrackerSelectionCard>
+                </div>
+              )}
             </>
           )}
         </div>
@@ -2136,6 +2299,7 @@ export const WeightTrackerModal = memo(function WeightTrackerModal({
         isClosing={isTrendInfoClosing}
         trend={viewMode === '7d' ? trend7d : trend}
         selectedGoal={selectedGoal}
+        comparison={isPhaseTab ? shownPhase : compared}
         onClose={closeTrendInfo}
       />
     </>

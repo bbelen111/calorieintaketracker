@@ -12,7 +12,6 @@ import {
   assessNeatFromHeartRate,
   computeWakingHeartRate,
 } from '../../src/utils/calculations/heartRate.ts';
-import { calculatePhaseRestingHeartRate } from '../../src/utils/phases/phases.ts';
 import {
   addRecordingSample,
   createRecording,
@@ -22,8 +21,6 @@ import type {
   HeartRateSource,
   SessionDraft,
 } from '../../src/types/sessions.ts';
-import type { PhaseView } from '../../src/types/phases.ts';
-import type { HeartRateEntry } from '../../src/types/measurements.ts';
 
 const D = '2026-03-10';
 const shift = (dateKey: string, days: number) => {
@@ -251,53 +248,6 @@ test('AT physiology check is display-only corroboration over measured readings',
       heartRateEntries: estimated,
       dateKey: D,
     }),
-    null
-  );
-});
-
-test('phase resting HR: first/last reading in the phase, one family only', () => {
-  const phase = { startDate: shift(D, -10), endDate: D } as Pick<
-    PhaseView,
-    'startDate' | 'endDate'
-  >;
-  assert.deepEqual(
-    calculatePhaseRestingHeartRate(phase, [
-      {
-        date: shift(D, -12),
-        restingHr: 70,
-        restingHrMethod: 'manual',
-      },
-      {
-        date: shift(D, -9),
-        restingHr: 62,
-        restingHrMethod: 'manual',
-      },
-      {
-        date: shift(D, -5),
-        restingHr: 60,
-        restingHrMethod: 'device',
-      },
-      {
-        date: shift(D, -1),
-        restingHr: 58,
-        restingHrMethod: 'manual',
-      },
-    ] as HeartRateEntry[]),
-    {
-      restingHrStart: 62,
-      restingHrEnd: 58,
-      restingHrChange: -4,
-      restingHrReadings: 3,
-    }
-  );
-  assert.equal(
-    calculatePhaseRestingHeartRate(phase, [
-      {
-        date: shift(D, -9),
-        restingHr: 62,
-        restingHrMethod: 'manual',
-      },
-    ] as HeartRateEntry[]).restingHrStart,
     null
   );
 });

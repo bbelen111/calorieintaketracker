@@ -40,13 +40,13 @@ vi.mock('../utils/data/historyDatabase.ts', () => ({
 }));
 
 import { useEnergyMapStore } from './useEnergyMapStore.ts';
-import { getDefaultEnergyMapData } from '../utils/data/storage.ts';
-import { resetPersistenceTracking } from '../utils/data/storage.ts';
-import { formatDateKeyLocal, getTodayDateKey } from '../utils/data/dateKeys.ts';
+import {
+  getDefaultEnergyMapData,
+  loadEnergyMapData,
+  resetPersistenceTracking,
+} from '../utils/data/storage.ts';
 import type { HistoryDocument } from '../utils/data/historyDatabase.ts';
-import type { GoalKey, Phase, PhaseLogV2 } from '../types/phases.ts';
 import type { DateKey, SurplusKcal } from '../types/primitives.ts';
-import type { DailySnapshots } from '../types/snapshots.ts';
 
 const INITIAL_STORE = useEnergyMapStore.getInitialState();
 const get = () => useEnergyMapStore.getState();
@@ -156,69 +156,34 @@ describe('importUserData', () => {
     expect(get().userData.age).toBe(29);
   });
 
-  it('repairs a file whose active phase never set (or mislabelled) the goal', async () => {
-    const shiftDays = (days: number) => {
-      const date = new Date();
-      date.setDate(date.getDate() + days);
-      return formatDateKeyLocal(date)!;
-    };
-    const today = getTodayDateKey();
-    const yesterday = shiftDays(-1);
-    const before = shiftDays(-10);
-    const phase = {
-      id: 42,
-      name: 'Bulk',
-      startDate: shiftDays(-3),
-      endDate: shiftDays(87),
-      goalType: 'bulking',
-      creationMode: 'target',
-      targetWeight: 82,
-      smartCaloriePlan: { requiredDailyDeltaCalories: 692 },
-      startingWeight: 74,
-      status: 'active',
-    };
-    const snapshot = (goalAtSnapshot: GoalKey, goalTarget: number) => ({
-      goalAtSnapshot,
-      goalTarget,
-      tdee: 2600,
-      intake: 3200,
-      deficit: -600,
-    });
+  it('drops the phases of the old system without touching the goal', async () => {
     seedCurrent();
 
-    // An export from a build where the goal stayed Maintenance under the phase
-    // and the +692 kcal/day plan was saved as a Lean Bulk.
     await get().importUserData({
       ...getDefaultEnergyMapData(),
-      selectedGoal: 'maintenance',
+      selectedGoal: 'bulking',
       phaseGoalCalorieDelta: 692 as SurplusKcal,
       phaseGoalCalorieDeltaSourcePhaseId: 42,
-      phaseLogV2: {
-        version: 2,
-        phasesById: { 42: phase as unknown as Phase },
-        phaseOrder: [42],
-        activePhaseId: 42,
-      } as unknown as PhaseLogV2,
-      dailySnapshots: {
-        [before]: snapshot('maintenance', 0),
-        [yesterday]: snapshot('maintenance', -692),
-        [today]: snapshot('maintenance', -692),
-      } as unknown as DailySnapshots,
+      phaseLogV2: { activePhaseId: 42, phasesById: { 42: { id: 42 } } },
     });
 
-    const { userData, goalDailyBalanceTarget, phases } = get();
-    expect(phases[0].goalType).toBe('aggressive_bulk');
-    expect(userData.selectedGoal).toBe('aggressive_bulk');
-    expect(goalDailyBalanceTarget).toBe(-692);
-    // The phase's days get its goal; the day before the phase keeps its own.
-    expect(userData.dailySnapshots[yesterday!].goalAtSnapshot).toBe(
-      'aggressive_bulk'
-    );
-    expect(userData.dailySnapshots[today]).toMatchObject({
-      goalAtSnapshot: 'aggressive_bulk',
-      goalTarget: -692,
-    });
-    expect(userData.dailySnapshots[before!].goalAtSnapshot).toBe('maintenance');
+    const { userData, goalDailyBalanceTarget } = get();
+    expect(userData.phasePlans).toEqual([]);
+    expect(userData).not.toHaveProperty('phaseLogV2');
+    expect(userData.selectedGoal).toBe('bulking');
+    expect(userData.phaseGoalCalorieDeltaSourcePhaseId).toBeNull();
+    expect(goalDailyBalanceTarget).toBe(-300);
+  });
+
+  it('deletes the stored phases of the old system on the next load', async () => {
+    table.set('phaseLogV2:meta', { activePhaseId: null });
+    table.set('phaseLogV2:log%3Aphase-1%3A2026-03-21', { notes: 'Good day' });
+    table.set('dayNotes:2026-03-21', { text: 'Long hike', updatedAt: 1 });
+
+    const loaded = await loadEnergyMapData();
+
+    expect(Object.keys(loaded.dayNotes)).toEqual(['2026-03-21']);
+    expect([...table.keys()]).toEqual(['dayNotes:2026-03-21']);
   });
 
   it('seeds today’s snapshot so the header is not empty after an import', async () => {

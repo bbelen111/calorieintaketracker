@@ -21,6 +21,7 @@ export const CARD_HINT_KEYS = Object.freeze({
   INSIGHTS_RESTING_HR: 'insightsRestingHr',
   INSIGHTS_ADAPTIVE_THERMOGENESIS: 'insightsAdaptiveThermogenesis',
   INSIGHTS_ROLLING_BALANCE: 'insightsRollingBalance',
+  LOGBOOK_PHASE: 'logbookPhase',
   LOGBOOK_DAILY_LEDGER: 'logbookDailyLedger',
 });
 
@@ -75,6 +76,11 @@ export const CARD_HINT_DEFINITIONS = Object.freeze([
     key: CARD_HINT_KEYS.INSIGHTS_ROLLING_BALANCE,
     surface: 'Insights',
     label: 'Rolling Energy Balance',
+  },
+  {
+    key: CARD_HINT_KEYS.LOGBOOK_PHASE,
+    surface: 'Logbook',
+    label: 'Current phase',
   },
   {
     key: CARD_HINT_KEYS.LOGBOOK_DAILY_LEDGER,

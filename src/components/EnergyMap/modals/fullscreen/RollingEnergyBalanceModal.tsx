@@ -23,6 +23,7 @@ import {
   useGraphRefresh,
 } from '../../../../hooks/useContentRefresh.ts';
 import { useElementSize } from '../../../../hooks/useElementSize.ts';
+import { useSelectionCardRoom } from '../../../../hooks/useSelectionCardRoom.ts';
 import { ModalShell } from '../../common/ModalShell.tsx';
 import {
   FullscreenBackButton,
@@ -157,7 +158,9 @@ const KIND_META: Record<
 };
 
 const TIMELINE_TRACK_HEIGHT = 36;
-const Y_TICK_COUNT = 5;
+/** Grid lines as shares of the largest balance, from the top down. */
+const Y_TICK_SHARES = [2, 1.5, 1, 0.5, 0, -0.5, -1];
+const PLOT_BOTTOM_SHARE = 0.06;
 const SCROLL_SETTLE_DELAY_MS = 140;
 /**
  * Max span (inclusive calendar days) for a pinned cross-navigation analysis
@@ -611,6 +614,7 @@ export const RollingEnergyBalanceModal = ({
         : 200,
     [graphViewportHeight]
   );
+  const cardRoom = useSelectionCardRoom(chartHeight, { isReadOnly: true });
 
   const totalSlots = timelineSlots.length;
   const STEP = chartWidth / windowDays;
@@ -646,25 +650,23 @@ export const RollingEnergyBalanceModal = ({
     return max;
   }, [dayMap]);
 
-  const midlineY = chartHeight / 2;
-  const halfExtent = chartHeight * 0.44;
+  // Surplus bars go up and deficit bars down on one scale, between the room for
+  // the selection card and a little space at the bottom.
+  const halfExtent = (chartHeight * (1 - PLOT_BOTTOM_SHARE) - cardRoom) / 2;
+  const midlineY = cardRoom + halfExtent;
 
-  // Y ticks (signed) + positions, like the tracker modals.
-  const yTicks = useMemo(() => {
-    const steps = Math.max(Y_TICK_COUNT - 1, 1);
-    return Array.from(
-      { length: Y_TICK_COUNT },
-      (_, i) => maxAbs - (2 * maxAbs * i) / steps
-    );
-  }, [maxAbs]);
-
-  const yTickPositions = useMemo(() => {
-    if (chartHeight <= 0) return [];
-    return yTicks.map((value, index) => {
-      const y = (1 - (value + maxAbs) / (2 * maxAbs)) * chartHeight;
-      return { value, index, y, isBaseline: Math.abs(value) < 1 };
-    });
-  }, [yTicks, chartHeight, maxAbs]);
+  // Signed grid lines: the largest balance either way, its half, and zero. They
+  // go on upwards through the free room while they fit.
+  const yTickPositions = useMemo(
+    () =>
+      Y_TICK_SHARES.map((share, index) => ({
+        value: share * maxAbs,
+        index,
+        y: midlineY - share * halfExtent,
+        isBaseline: share === 0,
+      })).filter(({ y }) => y >= 0),
+    [maxAbs, midlineY, halfExtent]
+  );
 
   // Average-of-visible-window pill on the Y axis (replaces the avg line).
   const avgValue = -Number(data.averageDailyBalance);
@@ -673,7 +675,7 @@ export const RollingEnergyBalanceModal = ({
   const avgY = showAvgPill
     ? Math.min(
         chartHeight,
-        Math.max(0, (1 - (avgValue + maxAbs) / (2 * maxAbs)) * chartHeight)
+        Math.max(0, midlineY - (avgValue / maxAbs) * halfExtent)
       )
     : null;
 

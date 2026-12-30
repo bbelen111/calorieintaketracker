@@ -1,139 +1,148 @@
-import { Suspense } from 'react';
+import { Suspense, useState } from 'react';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 import { lazyModal } from '../../../../utils/lazyModal.ts';
-import { TemplatePickerModal } from '../pickers/TemplatePickerModal.tsx';
-import type { usePhaseCreationController } from '../../../../hooks/usePhaseCreationController.ts';
-import type { usePhaseDailyLogController } from '../../../../hooks/usePhaseDailyLogController.ts';
-import type { NutritionData } from '../../../../types/food.ts';
+import { PhaseRemovalConfirm } from '../phases/PhaseRemovalConfirm.tsx';
 import type {
-  BodyFatEntry,
-  WeightEntry,
-} from '../../../../types/measurements.ts';
-import type { ModalControl } from '../../../../types/ui.ts';
-import type { UserData } from '../../../../types/userData.ts';
+  PhaseSheetName,
+  PhaseSheets,
+} from '../../../../hooks/usePhaseSheets.ts';
+import type { DateKey } from '../../../../types/primitives.ts';
 
 interface PhaseModalsLayerProps {
-  phaseCreation: ReturnType<typeof usePhaseCreationController>;
-  phaseDailyLog: ReturnType<typeof usePhaseDailyLogController>;
-  modals: Record<'phaseCreation' | 'templatePicker' | 'dailyLog', ModalControl>;
-  userData: UserData;
-  latestWeight?: number;
-  latestBodyFat?: number;
-  weightEntries: WeightEntry[];
-  bodyFatEntries: BodyFatEntry[];
-  nutritionData: NutritionData;
-  onManageWeight: () => void;
-  onManageBodyFat: () => void;
+  sheets: PhaseSheets;
+  /** A phase was created; show it. */
+  onCreated: (phaseId: string) => void;
+  /** The phase on show is gone. */
+  onDeleted: () => void;
+  onOpenDay: (date: DateKey) => void;
 }
 
-const PhaseCreationModal = lazyModal(() =>
-  import('../forms/PhaseCreationModal.tsx').then(
-    (module) => module.PhaseCreationModal
+const PhaseCreateModal = lazyModal(() =>
+  import('../phases/PhaseCreateModal.tsx').then(
+    (module) => module.PhaseCreateModal
   )
 );
-const DailyLogModal = lazyModal(() =>
-  import('../forms/DailyLogModal.tsx').then((module) => module.DailyLogModal)
+const PhaseEditModal = lazyModal(() =>
+  import('../phases/PhaseEditModal.tsx').then((module) => module.PhaseEditModal)
+);
+const PhaseBreakModal = lazyModal(() =>
+  import('../phases/PhaseBreakModal.tsx').then(
+    (module) => module.PhaseBreakModal
+  )
+);
+const PhaseCheckInModal = lazyModal(() =>
+  import('../phases/PhaseCheckInModal.tsx').then(
+    (module) => module.PhaseCheckInModal
+  )
+);
+const PhaseReviewModal = lazyModal(() =>
+  import('../phases/PhaseReviewModal.tsx').then(
+    (module) => module.PhaseReviewModal
+  )
+);
+const PhaseWeeksModal = lazyModal(() =>
+  import('../phases/PhaseWeeksModal.tsx').then(
+    (module) => module.PhaseWeeksModal
+  )
+);
+const PhaseGoalModal = lazyModal(() =>
+  import('../phases/PhaseGoalModal.tsx').then((module) => module.PhaseGoalModal)
+);
+const PhaseInfoModal = lazyModal(() =>
+  import('../info/PhaseInfoModal.tsx').then((module) => module.PhaseInfoModal)
 );
 
+/** Every phase sheet. Each one mounts when opened, so it starts fresh. */
 export const PhaseModalsLayer = ({
-  phaseCreation,
-  phaseDailyLog,
-  modals,
-  userData,
-  latestWeight,
-  latestBodyFat,
-  weightEntries,
-  bodyFatEntries,
-  nutritionData,
-  onManageWeight,
-  onManageBodyFat,
-}: PhaseModalsLayerProps) => (
-  <>
-    {(modals.phaseCreation.isOpen || modals.phaseCreation.isClosing) && (
-      <Suspense fallback={null}>
-        <PhaseCreationModal
-          isOpen={modals.phaseCreation.isOpen}
-          isClosing={modals.phaseCreation.isClosing}
-          phaseName={phaseCreation.draft.name}
-          creationMode={phaseCreation.draft.creationMode}
-          startDate={phaseCreation.draft.startDate}
-          endDate={phaseCreation.draft.endDate}
-          goalType={phaseCreation.draft.goalType}
-          targetWeight={phaseCreation.draft.targetWeight}
-          targetBodyFat={phaseCreation.draft.targetBodyFat}
-          currentWeight={latestWeight || userData.weight}
-          currentBodyFat={latestBodyFat ?? null}
-          bodyFatTrackingEnabled={userData.bodyFatTrackingEnabled}
-          onNameChange={(value) => phaseCreation.setField('name', value)}
-          onCreationModeChange={phaseCreation.setCreationMode}
-          onStartDateChange={(value) =>
-            phaseCreation.setField('startDate', value)
-          }
-          onEndDateChange={(value) => phaseCreation.setField('endDate', value)}
-          onGoalTypeChange={(value) =>
-            phaseCreation.setField('goalType', value)
-          }
-          onTargetWeightChange={(value) =>
-            phaseCreation.setField('targetWeight', value)
-          }
-          onTargetBodyFatChange={(value) =>
-            phaseCreation.setField('targetBodyFat', value)
-          }
-          onTemplatesClick={() => {
-            modals.templatePicker.open();
-          }}
-          onCancel={modals.phaseCreation.requestClose}
-          onSave={phaseCreation.handleSave}
-          error={phaseCreation.error}
-        />
-      </Suspense>
-    )}
+  sheets,
+  onCreated,
+  onDeleted,
+  onOpenDay,
+}: PhaseModalsLayerProps) => {
+  const storedPhase = useEnergyMapStore(
+    (state) => state.phasePlans.find(({ id }) => id === sheets.phaseId) ?? null
+  );
+  const removePhase = useEnergyMapStore((state) => state.removePhase);
+  // A sheet that removes its phase still has to close with it on show.
+  const [phase, setPhase] = useState(storedPhase);
+  if (storedPhase && storedPhase !== phase) {
+    setPhase(storedPhase);
+  }
+  const { modals, open } = sheets;
+  const isShown = (name: PhaseSheetName) =>
+    modals[name].isOpen || modals[name].isClosing;
+  const stateOf = (name: PhaseSheetName) => ({
+    isOpen: modals[name].isOpen,
+    isClosing: modals[name].isClosing,
+    onClose: modals[name].requestClose,
+  });
+  /** One sheet gives way to another. */
+  const switchTo = (from: PhaseSheetName, to: PhaseSheetName) => () => {
+    modals[from].requestClose();
+    open(to);
+  };
 
-    <TemplatePickerModal
-      isOpen={modals.templatePicker.isOpen}
-      isClosing={modals.templatePicker.isClosing}
-      onSelectTemplate={(template) => {
-        phaseCreation.handleTemplateSelect(template);
-        modals.templatePicker.requestClose();
-      }}
-      onClose={modals.templatePicker.requestClose}
-    />
-
-    {(modals.dailyLog.isOpen || modals.dailyLog.isClosing) && (
-      <Suspense fallback={null}>
-        <DailyLogModal
-          isOpen={modals.dailyLog.isOpen}
-          isClosing={modals.dailyLog.isClosing}
-          mode={phaseDailyLog.mode}
-          date={phaseDailyLog.date}
-          weightRef={phaseDailyLog.weightRef}
-          bodyFatRef={phaseDailyLog.bodyFatRef}
-          nutritionRef={phaseDailyLog.nutritionRef}
-          notes={phaseDailyLog.notes}
-          availableWeightEntries={weightEntries}
-          availableBodyFatEntries={bodyFatEntries}
-          availableNutritionData={nutritionData}
-          onDateChange={phaseDailyLog.setDate}
-          onWeightRefChange={phaseDailyLog.setWeightRef}
-          onBodyFatRefChange={phaseDailyLog.setBodyFatRef}
-          onNutritionRefChange={phaseDailyLog.setNutritionRef}
-          onNotesChange={phaseDailyLog.setNotes}
-          onManageWeightClick={onManageWeight}
-          onManageBodyFatClick={
-            userData.bodyFatTrackingEnabled ? onManageBodyFat : undefined
-          }
-          onManageNutritionClick={phaseDailyLog.handleManageNutrition}
-          bodyFatTrackingEnabled={userData.bodyFatTrackingEnabled}
-          onCancel={modals.dailyLog.requestClose}
-          onSave={phaseDailyLog.handleSave}
-          onDelete={
-            phaseDailyLog.mode === 'edit'
-              ? phaseDailyLog.handleDelete
-              : undefined
-          }
-          error={phaseDailyLog.error}
-          isDateLocked={phaseDailyLog.isDateLocked}
-        />
-      </Suspense>
-    )}
-  </>
-);
+  return (
+    <Suspense fallback={null}>
+      {isShown('create') && (
+        <PhaseCreateModal {...stateOf('create')} onCreated={onCreated} />
+      )}
+      {isShown('info') && <PhaseInfoModal {...stateOf('info')} />}
+      {phase && (
+        <>
+          {isShown('goal') && (
+            <PhaseGoalModal
+              {...stateOf('goal')}
+              phase={phase}
+              onEditPlan={switchTo('goal', 'edit')}
+              onEndPhase={switchTo('goal', 'review')}
+            />
+          )}
+          {isShown('weeks') && (
+            <PhaseWeeksModal
+              {...stateOf('weeks')}
+              phase={phase}
+              onOpenDay={onOpenDay}
+            />
+          )}
+          {isShown('checkIn') && (
+            <PhaseCheckInModal
+              {...stateOf('checkIn')}
+              phase={phase}
+              onEditPlan={switchTo('checkIn', 'edit')}
+            />
+          )}
+          {isShown('edit') && (
+            <PhaseEditModal
+              {...stateOf('edit')}
+              phase={phase}
+              onDeleted={onDeleted}
+            />
+          )}
+          {isShown('break') && (
+            <PhaseBreakModal {...stateOf('break')} phase={phase} />
+          )}
+          {isShown('review') && (
+            <PhaseReviewModal
+              {...stateOf('review')}
+              phase={phase}
+              onPlanNext={() => open('create')}
+              onDeleted={onDeleted}
+            />
+          )}
+          {isShown('delete') && (
+            <PhaseRemovalConfirm
+              modal={modals.delete}
+              phaseName={phase.name}
+              action="Delete"
+              onConfirm={() => {
+                onDeleted();
+                removePhase(phase.id);
+              }}
+            />
+          )}
+        </>
+      )}
+    </Suspense>
+  );
+};

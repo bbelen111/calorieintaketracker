@@ -33,6 +33,7 @@ import {
   resetNotificationState,
 } from '../../services/notifications.ts';
 import { resetToastState } from '../../services/toast.ts';
+import { makePhase } from '../../../tests/helpers/phasePlanFixtures.ts';
 import type { ByRoleOptions, Matcher } from '@testing-library/react';
 import type { FoodEntry, FoodFavourite } from '../../types/food.ts';
 import type { EntityId } from '../../types/primitives.ts';
@@ -372,9 +373,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
         'true'
       )
     );
-    expect(
-      screen.queryByRole('heading', { name: 'Create New Phase' })
-    ).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'New phase' })).toBeNull();
   });
 
   it('propagates a logged food into the Tracker’s rendered totals', async () => {
@@ -1951,12 +1950,9 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     await findTabBar();
 
     act(() => {
-      get().createPhase({
-        name: 'Spring Cut',
-        startDate: TODAY,
-        goalType: 'cutting',
-        creationMode: 'goal',
-      });
+      get().startPhase(
+        makePhase({ name: 'Spring Cut', startDate: TODAY }, { from: TODAY })
+      );
     });
 
     await tapTab(user, 'Logbook');
@@ -1974,13 +1970,11 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     expect(
       await screen.findByRole('heading', { name: 'Spring Cut', level: 2 })
     ).toBeInTheDocument();
-    expect(await screen.findByText('Daily Log Calendar')).toBeInTheDocument();
+    expect(await screen.findByText('Assessment')).toBeInTheDocument();
 
     // Persistent Back button returns to Logbook list
     await user.click(screen.getByRole('button', { name: 'Back to Logbook' }));
-    await waitFor(() =>
-      expect(screen.queryByText('Daily Log Calendar')).toBeNull()
-    );
+    await waitFor(() => expect(screen.queryByText('Assessment')).toBeNull());
     expect(
       screen.getByRole('button', { name: 'New Phase' })
     ).toBeInTheDocument();
@@ -1989,7 +1983,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     await user.click(
       await within(logbookSlide!).findByRole('button', { name: /Spring Cut/ })
     );
-    expect(await screen.findByText('Daily Log Calendar')).toBeInTheDocument();
+    expect(await screen.findByText('Assessment')).toBeInTheDocument();
 
     let handler: PluginCallback | undefined;
     await waitFor(() => {
@@ -2000,9 +1994,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     });
 
     act(() => handler!());
-    await waitFor(() =>
-      expect(screen.queryByText('Daily Log Calendar')).toBeNull()
-    );
+    await waitFor(() => expect(screen.queryByText('Assessment')).toBeNull());
     expect(
       screen.getByRole('button', { name: 'New Phase' })
     ).toBeInTheDocument();
@@ -2374,87 +2366,6 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     expect(
       within(screen.getByTestId('food-log-toast')).getByText('2 foods')
     ).toBeInTheDocument();
-  });
-
-  it('requires confirmation before deleting a phase daily log from DailyLogModal', async () => {
-    const user = userEvent.setup();
-    renderApp();
-    await hydrateStore();
-    await findTabBar();
-
-    act(() => {
-      const phaseId = get().createPhase({
-        name: 'Winter Cut',
-        startDate: TODAY,
-        goalType: 'cutting',
-        creationMode: 'goal',
-      });
-      get().addDailyLog(phaseId!, TODAY, { notes: 'Check-in note' });
-    });
-
-    await tapTab(user, 'Logbook');
-    const logbookSlide = screen
-      .getByRole('heading', { name: 'Logbook', level: 1 })
-      .closest<HTMLElement>('.carousel-slide');
-    await user.click(
-      await within(logbookSlide!).findByRole('button', { name: /Winter Cut/ })
-    );
-    expect(await screen.findByText('Recent Logs')).toBeInTheDocument();
-
-    // Open the daily log in edit mode via Recent Logs card
-    await user.click(screen.getByRole('button', { name: /Check-in note/ }));
-    const editDialog = (
-      await screen.findByRole('heading', { name: 'Edit Daily Log' })
-    ).closest<HTMLElement>('[role="dialog"]');
-
-    // Footer buttons in edit mode: [Delete icon button, Cancel, Save Changes]
-    const cancelBtn = within(editDialog!).getByRole('button', {
-      name: 'Cancel',
-    });
-    const footerButtons = within(cancelBtn.parentElement!).getAllByRole(
-      'button'
-    );
-    await user.click(footerButtons[0]);
-
-    const confirmDialog = (
-      await screen.findByRole('heading', { name: 'Delete Daily Log' })
-    ).closest<HTMLElement>('[role="dialog"]');
-    expect(
-      within(confirmDialog!).getByText(
-        `Are you sure you want to delete the daily log for ${TODAY}? This action cannot be undone.`
-      )
-    ).toBeInTheDocument();
-
-    // Canceling preserves the daily log and keeps Edit Daily Log open
-    await user.click(
-      within(confirmDialog!).getByRole('button', { name: 'Cancel' })
-    );
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('heading', { name: 'Delete Daily Log' })
-      ).toBeNull()
-    );
-    expect(
-      get().phases.find((p) => p.name === 'Winter Cut')?.dailyLogs?.[TODAY]
-    ).toBeTruthy();
-
-    // Confirming deletes the daily log and closes Edit Daily Log
-    await user.click(footerButtons[0]);
-    const secondConfirmDialog = (
-      await screen.findByRole('heading', { name: 'Delete Daily Log' })
-    ).closest<HTMLElement>('[role="dialog"]');
-    await user.click(
-      within(secondConfirmDialog!).getByRole('button', { name: 'Delete' })
-    );
-
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('heading', { name: 'Edit Daily Log' })
-      ).toBeNull()
-    );
-    expect(
-      get().phases.find((p) => p.name === 'Winter Cut')?.dailyLogs?.[TODAY]
-    ).toBeUndefined();
   });
 
   it('immediately updates Home hero, Calorie Map, and AppHeader when cardio, NEAT override, weight, training edit, EPOC, or Smart TEF change', async () => {

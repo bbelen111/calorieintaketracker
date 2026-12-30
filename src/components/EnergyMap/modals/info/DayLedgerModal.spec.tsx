@@ -3,7 +3,11 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
 import { DayLedgerModal } from './DayLedgerModal.tsx';
+import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
+import { addDays } from '../../../../utils/phases/phasePlanning.ts';
+import { makePhase } from '../../../../../tests/helpers/phasePlanFixtures.ts';
 import type { ComponentProps } from 'react';
+import type { DateKey } from '../../../../types/primitives.ts';
 
 /**
  * `DayLedgerModal` is the read-only detail sheet behind the Daily Ledger
@@ -109,7 +113,7 @@ const RENDER_PROPS = {
     },
   ],
   neatOverride: null,
-  phaseLogV2: null,
+  phases: [],
   onSelectDate: vi.fn(),
   onOpenBreakdown: vi.fn(),
   onOpenActivityDay: vi.fn(),
@@ -265,11 +269,39 @@ describe('DayLedgerModal', () => {
     expect(screen.queryByText(/Highly Active/)).not.toBeInTheDocument();
   });
 
-  it('hides the phase card when the date has no phase log', () => {
-    renderModal();
-
-    // The fundraising "Phase" section header only renders with a phase log.
+  it('names the phase of the day and its day number', () => {
+    const { rerender } = renderModal();
     expect(screen.queryByText('Phase')).not.toBeInTheDocument();
+
+    const start = addDays(SNAP_DATE as DateKey, -9);
+    const phase = makePhase({ startDate: start }, { from: start });
+    rerender(<DayLedgerModal {...RENDER_PROPS} phases={[phase]} />);
+    expect(screen.getByText('Cut · Nov 2026')).toBeInTheDocument();
+    expect(screen.getByText('Day 10')).toBeInTheDocument();
+  });
+
+  it('keeps a note with the day, also when the sheet closes mid-edit', async () => {
+    const user = userEvent.setup();
+    const date = SNAP_DATE as DateKey;
+    const noteOf = () =>
+      useEnergyMapStore.getState().userData.dayNotes[date]?.text;
+    const { unmount } = renderModal();
+
+    const field = screen.getByLabelText('Note for this day');
+    await user.type(field, 'Long hike');
+    await user.tab();
+    expect(noteOf()).toBe('Long hike');
+
+    await user.type(field, ', slept badly');
+    unmount();
+    expect(noteOf()).toBe('Long hike, slept badly');
+
+    renderModal();
+    const reopened = screen.getByLabelText('Note for this day');
+    expect(reopened).toHaveValue('Long hike, slept badly');
+    await user.clear(reopened);
+    await user.tab();
+    expect(noteOf()).toBeUndefined();
   });
 
   it('hides the change chip when the reading is unchanged', () => {
