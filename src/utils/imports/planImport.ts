@@ -442,9 +442,10 @@ const planSteps = (
     }
     const current = currentByDate.get(date) ?? null;
     // A synced day the app was closed for is a partial count, not the user's
-    // own entry, so the full day replaces it without asking.
-    const isPartialSync =
-      current?.source === SYNCED_STEP_SOURCE && current.steps < steps;
+    // own entry, so the full day replaces it without asking. A synced day with
+    // more steps is complete: the store only removed overlapping sources.
+    const isSynced = current?.source === SYNCED_STEP_SOURCE;
+    const isPartialSync = isSynced && current.steps < steps;
     return [
       {
         id: `steps:${date}`,
@@ -453,7 +454,7 @@ const planSteps = (
         status:
           !current || isPartialSync
             ? 'new'
-            : current.steps === steps
+            : isSynced || current.steps === steps
               ? 'same'
               : 'clash',
         incoming,

@@ -277,6 +277,7 @@ describe('ImportWorkoutButton', () => {
     await waitFor(() => expect(onChange).toHaveBeenCalled());
     expect(WorkoutDetailsMock.readWorkout).toHaveBeenCalledWith({
       workoutId: 'w1',
+      askForRoute: true,
     });
     expect(onChange.mock.calls[0][0]).toMatchObject({
       activeDurationSeconds: 1200,

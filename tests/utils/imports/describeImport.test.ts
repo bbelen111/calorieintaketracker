@@ -4,6 +4,7 @@ import {
   describeImportCounts,
   describeImportItem,
   groupImportPlan,
+  listUntypedWorkouts,
 } from '../../../src/utils/imports/describeImport.ts';
 import { createUnitFormatter } from '../../../src/utils/units/unitFormatter.ts';
 import type { ImportPlan, ImportPlanItem } from '../../../src/types/imports.ts';
@@ -63,4 +64,41 @@ test('groupImportPlan splits a kind by status, newest first', () => {
   assert.equal(weight?.sameCount, 1);
   assert.equal(bodyFat?.kind, 'bodyFat');
   assert.equal(bodyFat?.problems.length, 1);
+});
+
+test('listUntypedWorkouts asks once per activity, the most frequent first', () => {
+  const workout = (
+    key: string,
+    label: string,
+    type: string | null = null
+  ): ImportPlanItem => ({
+    id: `workouts:${key}`,
+    kind: 'workouts',
+    date: '2026-06-01' as DateKey,
+    status: 'new',
+    incoming: {
+      key,
+      kind: 'cardio',
+      date: '2026-06-01',
+      startMs: null,
+      label,
+      type,
+      draft: {},
+    },
+    current: null,
+  });
+  const untyped = listUntypedWorkouts([
+    workout('a', 'Running', 'road_run'),
+    workout('b', 'Golf'),
+    workout('c', 'Padel'),
+    workout('d', 'Padel'),
+    weighIn('2026-06-01', 'new'),
+  ]);
+  assert.deepEqual(
+    untyped.map(({ label, count }) => [label, count]),
+    [
+      ['Padel', 2],
+      ['Golf', 1],
+    ]
+  );
 });

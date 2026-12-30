@@ -16,7 +16,7 @@ A new source is a new reader. Do not add a second save path.
 - **Weight, body fat:** one reading per day, the first of the day, from the source with the most days. Values are checked against the accepted range **before** clamping; `clampWeight` would turn a 500 kg typo into 210 kg.
 - **Food:** whole days, mine or imported, never both, so intake is not doubled.
 - **Workouts:** a known `healthWorkoutId` is `same`; overlapping at least half of the shorter workout is a `clash`.
-- **Steps:** past days only, today belongs to the live sync. A synced day with fewer steps is a partial count and is replaced without asking.
+- **Steps:** past days only, today belongs to the live sync. A synced day with fewer steps is a partial count and is replaced without asking; a synced day with more is `same`, because the store's total only leaves out overlapping sources.
 - **Heart rate:** the sync's own field-level merge; a manual resting HR is never replaced.
 - Anything unreadable becomes an `ImportProblem` the review lists. Never drop a record silently.
 
@@ -30,7 +30,14 @@ A new source is a new reader. Do not add a second save path.
 
 ## Health store reader (`services/healthHistory.ts`)
 
-- Kinds and range are chosen first; `readHealthHistory` then asks only for the ticked kinds. It never touches the step or heart-rate sync, so a refusal here changes nothing there.
+- Kinds and range are chosen first; `readHealthHistory` then asks only for the ticked kinds. A refusal here changes nothing in the step or heart-rate sync.
+- **Kinds are read one after another, newest data first,** in windows of up to 30 local days (`buildHistoryWindows`). Steps and heart rate use the store's day aggregates: one read per day, as the live sync does, would use up Health Connect's read quota. Day buckets are a fixed 24 h on Android, so the 23 and 25 hour days get a window of their own.
+- **"All" looks up the first record** of a kind before it builds windows, instead of reading empty years.
+- **A failed read keeps what was read so far** and is reported in `failed`. A workout whose heart rate could not be read is never offered as one without heart rate (`isStrict`): it would be saved at moderate effort for good.
+- **Workouts:** at most `MAX_WORKOUTS_PER_IMPORT` new ones per run, because each needs several reads; the review says when there are more, and the next run skips the ones already in the app. Known `healthWorkoutId`s are listed without reading them again. Bulk reads pass `askForRoute: false`, since Health Connect asks for consent once per workout; a route the user already shared is still read.
+- **Workout types:** an activity without an honest match has `type: null` and is left out until the user picks a type, once per activity (`listUntypedWorkouts`, `ImportWorkoutTypes`).
+- Heart rate and workouts are hidden while heart-rate tracking is off, body fat while its tracking is off.
+- Access granted here is the app's access: the step or heart-rate sync finds it on its next check and may connect.
 - **Health Connect shares about 30 days** without `READ_HEALTH_DATA_HISTORY`. Longer ranges ask for it (`requestHealthHistory`); the result says `full`, `refused` or `unsupported` (Health Connect too old), and the review tells the user which.
 - **iOS sends body fat as a 0-1 fraction** labelled "percent" (`HKUnit.percent()`), Android sends 0-100. `services/bodyMetricsHealth.ts` converts it.
 - iOS never reports a refused read: an empty result may mean "no access", which is why the empty state mentions it.
@@ -39,10 +46,10 @@ A new source is a new reader. Do not add a second save path.
 ## UI
 
 - `ImportHubModal` (fullscreen, lazy) with one panel per step under `modals/fullscreen/panels/Import*Panel.tsx`. All state is in `hooks/useImportHub.ts` and starts over on every opening.
-- Back, Escape and the hardware button go one step back before closing. A running read is cancelled by ignoring its result; a save is never interrupted.
+- Back, Escape and the hardware button go one step back before closing. A running read is stopped with an `AbortController`; a save is never interrupted.
 - `initialKind` is the tracker shortcut: it opens on the options with that kind ticked, and back closes.
 - Names, icons and nouns of the kinds are in `constants/imports/importKinds.ts`, item wording in `utils/imports/describeImport.ts`. Lists add 30 rows at a time.
 
 ## Tests
 
-`tests/utils/imports/*.test.ts` (rules, wording), `tests/store/importBatch.test.ts` (save, undo, as-of pricing, on `fake-indexeddb`), `services/healthHistory.spec.ts`, `ImportHubModal.spec.tsx` (the flow end to end on `fake-indexeddb`). Fixtures hold no real personal data.
+`tests/utils/imports/*.test.ts` (rules, wording), `tests/store/importBatch.test.ts` (save, undo, as-of pricing, on `fake-indexeddb`), `tests/utils/healthHistoryWindows.test.ts` (windows, clock changes), `services/healthHistory.spec.ts`, `ImportHubModal.spec.tsx` (the flow end to end on `fake-indexeddb`). Fixtures hold no real personal data.

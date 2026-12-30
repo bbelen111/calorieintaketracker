@@ -1,6 +1,7 @@
 import { CheckCircle2, Loader2, Undo2 } from 'lucide-react';
 import { useImportHub } from '../../../../hooks/useImportHub.ts';
 import { getHealthSourceName } from '../../../../constants/health/healthSources.ts';
+import { IMPORT_KINDS } from '../../../../constants/imports/importKinds.ts';
 import { describeImportCounts } from '../../../../utils/imports/describeImport.ts';
 import { ModalShell } from '../../common/ModalShell.tsx';
 import { ModalEmptyState } from '../../common/ModalEmptyState.tsx';
@@ -52,6 +53,16 @@ const describeDone = ({ done }: ImportHub) => {
         }`
       : undefined,
   };
+};
+
+const describeProgress = ({ progress }: ImportHub): string => {
+  if (!progress) {
+    return 'Looking for data…';
+  }
+  const { kind, done = 0, total } = progress;
+  return total
+    ? `Reading workout ${done + 1} of ${total}…`
+    : `Reading ${IMPORT_KINDS[kind].label.toLowerCase()}…`;
 };
 
 const ImportFooter = ({ hub }: { hub: ImportHub }): ReactNode => {
@@ -191,7 +202,7 @@ export const ImportHubModal = ({
             <ModalEmptyState
               icon={Loader2}
               iconClassName="animate-spin text-muted"
-              title="Looking for data…"
+              title={describeProgress(hub)}
               description={`Allow access if ${getHealthSourceName()} asks for it.`}
             />
           )}

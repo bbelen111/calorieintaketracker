@@ -2278,7 +2278,7 @@ const IntegrationsSection = ({
                 Import data
               </p>
               <p className="mt-0.5 text-xs text-muted">
-                Add past weigh-ins and body fat from {healthSourceName}
+                Add past weight, workouts and steps from {healthSourceName}
               </p>
             </div>
             <button

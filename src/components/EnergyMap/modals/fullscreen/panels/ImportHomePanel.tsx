@@ -25,7 +25,7 @@ export const ImportHomePanel = ({
   const healthText = hub.isCheckingHealth
     ? 'Checking…'
     : hub.isHealthReady
-      ? 'Weigh-ins and body fat from your scale or other apps'
+      ? 'Past weight, workouts, steps and heart rate'
       : hub.isHealthInstallable
         ? "It isn't installed. Get it from Google Play, then come back."
         : "It isn't available on this device.";

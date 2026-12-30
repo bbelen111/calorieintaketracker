@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { shallow } from 'zustand/shallow';
 import {
   HEALTH_IMPORT_KINDS,
   readHealthHistory,
 } from '../services/healthHistory.ts';
 import { resolveHealthAvailability } from '../services/healthBridge.ts';
+import { isHeartRateTrackingEnabled } from '../constants/health/heartRate.ts';
 import { HealthConnectStatus } from '../constants/health/healthSources.ts';
 import { IMPORT_RANGES } from '../constants/imports/importKinds.ts';
 import { useEnergyMapStore } from '../store/useEnergyMapStore.ts';
@@ -18,6 +20,7 @@ import type { HealthStatus } from '../constants/health/healthSources.ts';
 import type { ImportRangeId } from '../constants/imports/importKinds.ts';
 import type {
   HealthImportKind,
+  HealthImportProgress,
   HealthImportRead,
 } from '../services/healthHistory.ts';
 import type { ImportBatch, ImportPlan } from '../types/imports.ts';
@@ -26,7 +29,7 @@ type ImportStep = 'home' | 'options' | 'reading' | 'review' | 'saving' | 'done';
 
 export type ImportOutcome = Pick<
   HealthImportRead,
-  'refused' | 'failed' | 'history'
+  'refused' | 'failed' | 'history' | 'hasMoreWorkouts'
 >;
 
 export interface ImportDone {
@@ -46,15 +49,25 @@ export const useImportHub = ({
   initialKind?: HealthImportKind | null;
   onClose: () => void;
 }) => {
-  const bodyFatTracked = useEnergyMapStore(
-    (state) => state.userData.bodyFatTrackingEnabled
+  const { bodyFatTracked, heartRateTracked, cardioTypes } = useEnergyMapStore(
+    (state) => ({
+      bodyFatTracked: state.userData.bodyFatTrackingEnabled,
+      heartRateTracked: isHeartRateTrackingEnabled(state.userData),
+      cardioTypes: state.cardioTypes,
+    }),
+    shallow
   );
+  // Workouts bring heart rate along, so that switch turns off both.
   const availableKinds = useMemo(
     () =>
-      HEALTH_IMPORT_KINDS.filter(
-        (kind) => kind !== 'bodyFat' || bodyFatTracked
+      HEALTH_IMPORT_KINDS.filter((kind) =>
+        kind === 'bodyFat'
+          ? bodyFatTracked
+          : kind === 'heartRate' || kind === 'workouts'
+            ? heartRateTracked
+            : true
       ),
-    [bodyFatTracked]
+    [bodyFatTracked, heartRateTracked]
   );
 
   const [step, setStep] = useState<ImportStep>(
@@ -69,16 +82,19 @@ export const useImportHub = ({
   );
   const [range, setRange] = useState<ImportRangeId>('90');
   const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<HealthImportProgress | null>(null);
   const [plan, setPlan] = useState<ImportPlan | null>(null);
   const [outcome, setOutcome] = useState<ImportOutcome | null>(null);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(
     new Set()
   );
+  /** Types the user picked for unmatched activities, by `getWorkoutTypeKey`. */
+  const [chosenTypes, setChosenTypes] = useState<Record<string, string>>({});
   const [done, setDone] = useState<ImportDone | null>(null);
   const [batches, setBatches] = useState<ImportBatch[]>([]);
   const [undoingId, setUndoingId] = useState<string | null>(null);
-  // A cancelled read still finishes in the background; only the latest counts.
-  const readIdRef = useRef(0);
+  // A cancelled read finishes its last call in the background and is ignored.
+  const readRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     let isCurrent = true;
@@ -94,7 +110,7 @@ export const useImportHub = ({
     });
     return () => {
       isCurrent = false;
-      readIdRef.current = -1;
+      readRef.current?.abort();
     };
   }, []);
 
@@ -111,15 +127,26 @@ export const useImportHub = ({
     );
 
   const read = async () => {
-    readIdRef.current += 1;
-    const readId = readIdRef.current;
+    const { userData } = useEnergyMapStore.getState();
+    const controller = new AbortController();
+    readRef.current = controller;
+    const { signal } = controller;
+    setProgress(null);
     go('reading');
     try {
       const result = await readHealthHistory({
         kinds,
         days: IMPORT_RANGES.find(({ id }) => id === range)?.days ?? null,
+        userData,
+        cardioTypes,
+        signal,
+        onProgress: (next) => {
+          if (!signal.aborted) {
+            setProgress(next);
+          }
+        },
       });
-      if (readIdRef.current !== readId) {
+      if (signal.aborted) {
         return;
       }
       const nextPlan = planImport(
@@ -128,11 +155,12 @@ export const useImportHub = ({
       );
       setPlan(nextPlan);
       setOutcome(result);
+      setChosenTypes({});
       setSelectedIds(getDefaultSelection(nextPlan));
       go('review');
     } catch (readError) {
       console.warn('[Import] Read failed:', readError);
-      if (readIdRef.current === readId) {
+      if (!signal.aborted) {
         go('options');
         setError("The data couldn't be read. Try again.");
       }
@@ -148,8 +176,11 @@ export const useImportHub = ({
     });
 
   const write = useMemo(
-    () => (plan ? resolveImportWrite(plan, selectedIds) : null),
-    [plan, selectedIds]
+    () =>
+      plan
+        ? resolveImportWrite(plan, selectedIds, { chosenTypes, cardioTypes })
+        : null,
+    [plan, selectedIds, chosenTypes, cardioTypes]
   );
 
   const save = async () => {
@@ -205,7 +236,7 @@ export const useImportHub = ({
         }
         break;
       case 'reading':
-        readIdRef.current += 1;
+        readRef.current?.abort();
         go('options');
         break;
       case 'review':
@@ -228,10 +259,14 @@ export const useImportHub = ({
     range,
     setRange,
     error,
+    progress,
     plan,
     outcome,
     selectedIds,
     select,
+    chosenTypes,
+    chooseType: (typeKey: string, type: string) =>
+      setChosenTypes((current) => ({ ...current, [typeKey]: type })),
     selectedCount: write ? countImportWrite(write) : 0,
     done,
     batches,

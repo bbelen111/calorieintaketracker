@@ -150,7 +150,11 @@ public class WorkoutDetailsPlugin extends Plugin {
             ExerciseRouteResult route = session.getExerciseRouteResult();
             if (route instanceof ExerciseRouteResult.Data) {
                 details.put("route", toRoute(((ExerciseRouteResult.Data) route).getExerciseRoute()));
-            } else if (route instanceof ExerciseRouteResult.ConsentRequired) {
+            } else if (
+                route instanceof ExerciseRouteResult.ConsentRequired &&
+                // Off for a bulk import: the consent screen opens for each workout.
+                Boolean.TRUE.equals(call.getBoolean("askForRoute", true))
+            ) {
                 requestRoute(call, workoutId, details);
                 return;
             }

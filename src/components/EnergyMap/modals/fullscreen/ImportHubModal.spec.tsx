@@ -10,6 +10,7 @@ import { formatDateLabel } from '../../../../utils/measurements/weight.ts';
 import {
   CapacitorMock,
   HealthMock,
+  WorkoutDetailsMock,
 } from '../../../../tests/mocks/capacitor.ts';
 import type { ImportHubModalProps } from './ImportHubModal.tsx';
 import type { ConfirmActionRequest } from '../../../../types/ui.ts';
@@ -85,6 +86,10 @@ describe('ImportHubModal', () => {
           ? [weighIn(5, 81), weighIn(4, 80.8), weighIn(3, 80.6)]
           : [],
     }));
+    HealthMock.queryWorkouts.mockReset().mockResolvedValue({ workouts: [] });
+    HealthMock.queryAggregated.mockReset().mockResolvedValue({ samples: [] });
+    WorkoutDetailsMock.readWorkout.mockReset().mockResolvedValue({});
+    vi.spyOn(console, 'info').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
 
@@ -156,7 +161,7 @@ describe('ImportHubModal', () => {
 
     expect(await screen.findByText('Nothing to import')).toBeInTheDocument();
     expect(
-      screen.getByText(/Weight wasn't read because access is off/)
+      screen.getByText(/access is off in Health Connect: weight/)
     ).toBeInTheDocument();
     expect(HealthMock.readSamples).not.toHaveBeenCalled();
     await user.click(
@@ -203,7 +208,7 @@ describe('ImportHubModal', () => {
     );
     const { user } = renderHub({ initialKind: 'weight' });
     await openReview(user);
-    expect(await screen.findByText('Looking for data…')).toBeInTheDocument();
+    expect(await screen.findByText('Reading weight…')).toBeInTheDocument();
     await waitFor(() => expect(HealthMock.readSamples).toHaveBeenCalled());
 
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -249,6 +254,78 @@ describe('ImportHubModal', () => {
     await waitFor(() =>
       expect(screen.queryByText('Recent imports')).toBeNull()
     );
+  });
+
+  it('imports workouts once an unmatched activity has a type', async () => {
+    const workout = (id: string, workoutType: string, days: number) => ({
+      platformId: id,
+      workoutType,
+      duration: 1800,
+      startDate: daysAgo(days).toISOString(),
+      endDate: new Date(daysAgo(days).getTime() + 1_800_000).toISOString(),
+    });
+    HealthMock.requestAuthorization.mockResolvedValue({
+      readAuthorized: ['workouts', 'heartRate'],
+    });
+    HealthMock.queryWorkouts.mockImplementation(async (options) => ({
+      workouts: [
+        workout('run', 'running', 4),
+        workout('golf-1', 'golf', 3),
+        workout('golf-2', 'golf', 2),
+      ].filter(
+        ({ startDate }) =>
+          startDate >= options!.startDate! && startDate < options!.endDate!
+      ),
+    }));
+    const { user } = renderHub({ initialKind: 'workouts' });
+    await openReview(user);
+
+    expect(await screen.findByText('3 new')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Import 1 item' })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Workouts without a type are left out.')
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Golf.*Choose type/ }));
+    await user.click(
+      await screen.findByText(
+        useEnergyMapStore.getState().cardioTypes.rowing_outdoor!.label
+      )
+    );
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Import 3 items' })
+    );
+
+    await screen.findByText('Import complete');
+    const sessions = useEnergyMapStore.getState().userData.cardioSessions;
+    expect(
+      sessions
+        .map(({ healthWorkoutId, type, effortType, intensity }) => [
+          healthWorkoutId,
+          type,
+          effortType,
+          intensity,
+        ])
+        .sort()
+    ).toEqual([
+      ['golf-1', 'rowing_outdoor', 'intensity', 'moderate'],
+      ['golf-2', 'rowing_outdoor', 'intensity', 'moderate'],
+      ['run', 'road_run', 'intensity', 'moderate'],
+    ]);
+  });
+
+  it('leaves out workouts and heart rate while tracking is off', async () => {
+    useEnergyMapStore.setState((state) => ({
+      userData: { ...state.userData, heartRateTrackingEnabled: false },
+    }));
+    renderHub({ initialKind: 'weight' });
+    expect(
+      screen.getAllByRole('checkbox').map((element) => element.textContent)
+    ).toEqual(['Weight', 'Body fat', 'Steps']);
+    await screen.findByRole('button', { name: 'Find data' });
   });
 
   it('offers no health source where there is none', async () => {

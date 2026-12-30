@@ -215,20 +215,30 @@ test('without a clock time, day and length decide', () => {
 test('steps: today is left alone, a partial sync is completed', () => {
   const result = plan(
     {
-      steps: ['2026-06-12', '2026-06-13', '2026-06-14', TODAY].map((date) => ({
-        date,
-        steps: 9000,
-      })),
+      steps: [
+        '2026-06-11',
+        '2026-06-12',
+        '2026-06-13',
+        '2026-06-14',
+        TODAY,
+      ].map((date) => ({ date, steps: 9000 })),
     },
     {
       stepEntries: [
+        // More than the store's total, which leaves overlaps out.
+        { date: '2026-06-11', steps: 9400, source: 'healthConnect' },
         { date: '2026-06-12', steps: 4000, source: 'healthConnect' },
         { date: '2026-06-13', steps: 4000, source: 'manual' },
         { date: '2026-06-14', steps: 9000, source: 'healthConnect' },
       ],
     }
   );
-  assert.deepEqual(Object.values(statuses(result)), ['new', 'clash', 'same']);
+  assert.deepEqual(Object.values(statuses(result)), [
+    'same',
+    'new',
+    'clash',
+    'same',
+  ]);
 });
 
 test('a manual resting heart rate is not up for replacement', () => {

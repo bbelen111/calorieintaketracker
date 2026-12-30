@@ -71,7 +71,10 @@ export const PreferencesMock = createMemoryPreferences();
 
 export const WorkoutDetailsMock = {
   readWorkout: vi.fn<
-    (options: { workoutId: string }) => Promise<Record<string, unknown>>
+    (options: {
+      workoutId: string;
+      askForRoute?: boolean;
+    }) => Promise<Record<string, unknown>>
   >(async () => ({})),
 };
 

@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
 import { ChevronDown, Info, SearchX, Settings } from 'lucide-react';
 import { IMPORT_KINDS } from '../../../../../constants/imports/importKinds.ts';
+import { MAX_WORKOUTS_PER_IMPORT } from '../../../../../services/workoutHistory.ts';
 import { useUnits } from '../../../../../hooks/useUnits.ts';
 import {
   describeImportItem,
   groupImportPlan,
+  joinList,
 } from '../../../../../utils/imports/describeImport.ts';
 import { formatDateLabel } from '../../../../../utils/measurements/weight.ts';
 import {
@@ -17,6 +19,7 @@ import {
 } from '../../../common/ModalEmptyState.tsx';
 import { SegmentedToggle } from '../../../common/SegmentedToggle.tsx';
 import { SmoothHeight } from '../../../common/SmoothHeight.tsx';
+import { ImportWorkoutTypes } from './ImportWorkoutTypes.tsx';
 import type { ReactNode } from 'react';
 import type {
   ImportHub,
@@ -36,26 +39,22 @@ const ROWS_PER_PAGE = 30;
 const CLASH_OPTIONS = ['mine', 'imported'] as const;
 
 const joinLabels = (kinds: ImportOutcome['refused']): string =>
-  kinds
-    .map((kind, index) =>
-      index === 0
-        ? IMPORT_KINDS[kind].label
-        : IMPORT_KINDS[kind].label.toLowerCase()
-    )
-    .join(' and ');
+  joinList(kinds.map((kind) => IMPORT_KINDS[kind].label.toLowerCase()));
 
 /** What the read left out, and why. */
 const describeOutcome = (
-  { refused, failed, history }: ImportOutcome,
+  { refused, failed, history, hasMoreWorkouts }: ImportOutcome,
   sourceLabel: string
 ): string[] => [
   ...(refused.length > 0
     ? [
-        `${joinLabels(refused)} ${refused.length === 1 ? "wasn't" : "weren't"} read because access is off in ${sourceLabel}.`,
+        `Not read, because access is off in ${sourceLabel}: ${joinLabels(refused)}.`,
       ]
     : []),
   ...(failed.length > 0
-    ? [`${joinLabels(failed)} couldn't be read. Go back and try again.`]
+    ? [
+        `Only partly read: ${joinLabels(failed)}. Import what is here, then search again later for the rest.`,
+      ]
     : []),
   // With nothing allowed at all, the first line already says it.
   ...(history === 'refused' && refused.length === 0
@@ -66,6 +65,11 @@ const describeOutcome = (
   ...(history === 'unsupported'
     ? [
         `This version of ${sourceLabel} shares only about the last 30 days. Update it to import older data.`,
+      ]
+    : []),
+  ...(hasMoreWorkouts
+    ? [
+        `These are the newest ${MAX_WORKOUTS_PER_IMPORT} workouts you don't have yet. Import them, then search again for older ones.`,
       ]
     : []),
 ];
@@ -112,17 +116,23 @@ const ClashRow = ({
   onSelect: Select;
 }) => {
   const units = useUnits();
-  const { incoming, current } = describeImportItem(item, units);
+  const { title, incoming, current } = describeImportItem(item, units);
   const dateLabel = formatDateLabel(item.date);
+  // A workout is added next to the session it overlaps; it replaces nothing.
+  const isWorkout = item.kind === 'workouts';
+  const labels = isWorkout
+    ? { mine: 'Skip', imported: 'Import too' }
+    : { mine: `Keep ${current ?? 'mine'}`, imported: `Use ${incoming}` };
   return (
     <li className="py-3">
       <p className="mb-1.5 text-sm font-medium text-foreground">{dateLabel}</p>
+      {isWorkout && (
+        <p className="mb-2 text-xs text-muted">
+          {title} · {incoming}, overlaps {current}
+        </p>
+      )}
       <SegmentedToggle
-        options={CLASH_OPTIONS.map((id) => ({
-          id,
-          label:
-            id === 'mine' ? `Keep ${current ?? 'mine'}` : `Use ${incoming}`,
-        }))}
+        options={CLASH_OPTIONS.map((id) => ({ id, label: labels[id] }))}
         value={isImported ? 'imported' : 'mine'}
         onChange={(id) => onSelect([item.id], id === 'imported')}
         ariaLabel={`Value for ${dateLabel}`}
@@ -137,17 +147,21 @@ const GroupCard = ({
   selectedIds,
   onSelect,
   startsOpen,
+  children,
 }: {
   group: ImportGroup;
   sourceLabel: string;
   selectedIds: ReadonlySet<string>;
   onSelect: Select;
   startsOpen: boolean;
+  /** Always visible, between the header and the items. */
+  children?: ReactNode;
 }) => {
   const units = useUnits();
   const [isOpen, setIsOpen] = useState(startsOpen);
   const { kind, fresh, clashes, sameCount, problems } = group;
   const { label, icon: Icon } = IMPORT_KINDS[kind];
+  const isWorkouts = kind === 'workouts';
   const freshOn = fresh.filter(({ id }) => selectedIds.has(id)).length;
   const clashesOn = clashes.filter(({ id }) => selectedIds.has(id)).length;
   const counts = [
@@ -212,6 +226,8 @@ const GroupCard = ({
         </button>
       </div>
 
+      {children}
+
       <SmoothHeight>
         {isOpen && hasDetails && (
           <div className="space-y-5 border-t border-border/60 px-4 py-3">
@@ -219,7 +235,9 @@ const GroupCard = ({
               <div>
                 <div className="flex items-center justify-between gap-3">
                   <SectionTitle>
-                    You already have a different value
+                    {isWorkouts
+                      ? 'You already have a workout at that time'
+                      : 'You already have a different value'}
                   </SectionTitle>
                   {clashes.length > 1 && (
                     <button
@@ -233,8 +251,12 @@ const GroupCard = ({
                       className="shrink-0 rounded-lg px-2 py-1.5 text-xs font-semibold text-accent-blue pressable-inline focus-ring"
                     >
                       {clashesOn < clashes.length
-                        ? 'Use all imported'
-                        : 'Keep all mine'}
+                        ? isWorkouts
+                          ? 'Import all'
+                          : 'Use all imported'
+                        : isWorkouts
+                          ? 'Skip all'
+                          : 'Keep all mine'}
                     </button>
                   )}
                 </div>
@@ -257,6 +279,11 @@ const GroupCard = ({
                 <PagedList items={fresh}>
                   {(item) => {
                     const isOn = selectedIds.has(item.id);
+                    const { title, note, incoming } = describeImportItem(
+                      item,
+                      units
+                    );
+                    const dateLabel = formatDateLabel(item.date);
                     return (
                       <li key={item.id}>
                         <button
@@ -264,14 +291,21 @@ const GroupCard = ({
                           role="checkbox"
                           aria-checked={isOn}
                           onClick={() => onSelect([item.id], !isOn)}
-                          className="flex min-h-11 w-full items-center gap-3 rounded-lg text-left text-sm focus-ring"
+                          className="flex min-h-11 w-full items-center gap-3 rounded-lg py-1.5 text-left text-sm focus-ring"
                         >
                           <ImportCheckmark checked={isOn} />
-                          <span className="flex-1 text-muted">
-                            {formatDateLabel(item.date)}
+                          <span className="min-w-0 flex-1 text-muted">
+                            {title && (
+                              <span className="block font-medium text-foreground">
+                                {title}
+                              </span>
+                            )}
+                            <span className={title ? 'block text-xs' : ''}>
+                              {note ? `${dateLabel} · ${note}` : dateLabel}
+                            </span>
                           </span>
-                          <span className="font-semibold tabular-nums text-foreground">
-                            {describeImportItem(item, units).incoming}
+                          <span className="shrink-0 font-semibold tabular-nums text-foreground">
+                            {incoming}
                           </span>
                         </button>
                       </li>
@@ -297,7 +331,7 @@ const GroupCard = ({
               </div>
             )}
 
-            {clashes.length > 0 && (
+            {clashes.length > 0 && !isWorkouts && (
               <p className="text-xs text-muted">
                 Yours are kept unless you switch them to the value from{' '}
                 {sourceLabel}.
@@ -325,9 +359,10 @@ export const ImportReviewPanel = ({
 }) => {
   const groups = useMemo(() => groupImportPlan(plan), [plan]);
   const notices = describeOutcome(outcome, plan.sourceLabel);
-  const hasRefused = outcome.refused.length > 0;
+  const canAllowMore =
+    outcome.refused.length > 0 || outcome.history === 'refused';
 
-  const accessButton = hasRefused && onManageAccess && (
+  const accessButton = canAllowMore && onManageAccess && (
     <button
       type="button"
       onClick={onManageAccess}
@@ -379,7 +414,11 @@ export const ImportReviewPanel = ({
           selectedIds={hub.selectedIds}
           onSelect={hub.select}
           startsOpen={groups.length === 1}
-        />
+        >
+          {group.kind === 'workouts' && (
+            <ImportWorkoutTypes hub={hub} group={group} />
+          )}
+        </GroupCard>
       ))}
       <p className="text-xs text-muted">
         New history can change your adaptive and rolling figures.

@@ -25,6 +25,9 @@ import type {
   WorkoutImport,
 } from '../utils/sessions/workoutImport.ts';
 
+/** More than a day can hold, even with several sources writing each minute. */
+const MAX_DAY_SAMPLES = 10_000;
+
 const readDaySamples = async (
   dataType: HealthDataType,
   window: ReadWindow | null
@@ -36,8 +39,9 @@ const readDaySamples = async (
     const result = await Health.readSamples({
       dataType,
       ...window,
-      // Every record: the day's busiest source decides which one counts.
-      limit: 0,
+      // Every record: the day's busiest source decides which one counts. With
+      // `limit: 0` Android would page through them 100 at a time.
+      limit: MAX_DAY_SAMPLES,
       ascending: true,
     });
     return result?.samples ?? null;
@@ -50,24 +54,42 @@ const readDaySamples = async (
   }
 };
 
-/** `workout` is one entry of `readWorkoutsForDate`. */
+/**
+ * `workout` is one entry of `readWorkouts`. The bulk options: `askForRoute:
+ * false` skips Android's consent screen, which opens once per workout;
+ * `isStrict` throws when the heart rate can't be read, instead of importing the
+ * workout as if it had none.
+ */
 export const readWorkoutImport = async (
   workout: HealthWorkout,
-  { zoneModel }: { zoneModel?: HeartRateZoneModel | null } = {}
+  {
+    zoneModel,
+    askForRoute = true,
+    canReadHeartRate = true,
+    isStrict = false,
+  }: {
+    zoneModel?: HeartRateZoneModel | null;
+    askForRoute?: boolean;
+    canReadHeartRate?: boolean;
+    isStrict?: boolean;
+  } = {}
 ): Promise<WorkoutImport> => {
   // Pauses first: the average heart rate must leave them out, because it is
   // priced over active time.
-  const native = await readWorkoutDetails(workout.id);
+  const native = await readWorkoutDetails(workout.id, { askForRoute });
   const timing = resolveWorkoutTiming(workout, native.pauses);
   const dayWindow = buildLocalDayReadWindow(toLocalDateKey(workout.startMs));
   const [heartRate, stepSamples, floorSamples] = await Promise.all([
-    readSessionHeartRate({
-      start: workout.startMs,
-      end: workout.endMs,
-      preferredSourceId: workout.sourceId,
-      zoneModel,
-      excludeIntervals: timing.pauses,
-    }),
+    canReadHeartRate
+      ? readSessionHeartRate({
+          start: workout.startMs,
+          end: workout.endMs,
+          preferredSourceId: workout.sourceId,
+          zoneModel,
+          excludeIntervals: timing.pauses,
+          isStrict,
+        })
+      : null,
     readDaySamples('steps', dayWindow),
     readDaySamples('flightsClimbed', dayWindow),
   ]);

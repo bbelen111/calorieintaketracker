@@ -21,6 +21,7 @@ type NativeWorkoutDetails = {
 interface WorkoutDetailsPlugin {
   readWorkout: (options: {
     workoutId: string;
+    askForRoute: boolean;
   }) => Promise<NativeWorkoutDetails>;
 }
 
@@ -75,15 +76,17 @@ const toRoute = (value: unknown): HealthWorkoutDetails['route'] =>
 
 /**
  * May show the permission sheet (once) and, on Android, Health Connect's own
- * route consent for this workout.
+ * route consent for this workout, unless `askForRoute` is off (a route that
+ * needs no consent is still read).
  * `workoutId` is the platform id from `readWorkoutsForDate`.
  */
 export const readWorkoutDetails = async (
-  workoutId: string
+  workoutId: string,
+  { askForRoute = true }: { askForRoute?: boolean } = {}
 ): Promise<HealthWorkoutDetails> => {
   let result: NativeWorkoutDetails | null | undefined = null;
   try {
-    result = await getPlugin()?.readWorkout({ workoutId });
+    result = await getPlugin()?.readWorkout({ workoutId, askForRoute });
   } catch (error) {
     console.warn(
       '[WorkoutDetails] Read failed; importing without details:',
