@@ -16,8 +16,11 @@ import {
   resetMotionMode,
   setMotionMode,
 } from '../../../utils/visuals/motionPreference.ts';
+import {
+  makeData,
+  makePhase,
+} from '../../../../tests/helpers/phasePlanFixtures.ts';
 import type { DateKey } from '../../../types/primitives.ts';
-import type { PhaseView } from '../../../types/phases.ts';
 
 const TODAY = '2026-11-26';
 
@@ -29,6 +32,15 @@ const snapshot = (date: string, deficit: number, goalTarget = 300) => ({
   goalAtSnapshot: 'cutting',
   goalTarget,
 });
+
+const phaseFrom = (
+  startDate: string,
+  plan: Parameters<typeof makePhase>[1] = {}
+) =>
+  makePhase(
+    { startDate: startDate as DateKey },
+    { from: startDate as DateKey, ...plan }
+  );
 
 const renderCard = (props = {}) => {
   const handlers = {
@@ -44,8 +56,6 @@ const renderCard = (props = {}) => {
       selectedGoal="cutting"
       goalConfig={goals.cutting}
       goalDurationDays={22}
-      isGoalLocked={false}
-      activePhase={null}
       weightEntries={[]}
       dailySnapshots={{}}
       onTargetTolerance={100}
@@ -453,19 +463,18 @@ describe('GoalPlanCard', () => {
     expect(handlers.onDismissGoalNudge).toHaveBeenCalledWith(null);
   });
 
-  it('phase state: phase warnings stay non-dismissable and clear a goal-nudge dismissal', () => {
+  it('phase state: a goal-nudge dismissal is cleared and a finished phase asks for its review', () => {
     const handlers = renderCard({
-      isGoalLocked: true,
       dismissedGoalNudge: 'longCut',
-      activePhase: {
-        name: 'Autumn Cut',
-        startDate: '2026-10-01',
-        endDate: '2026-11-20',
-        startingWeight: 80,
-      },
+      phase: phaseFrom('2026-10-01', {
+        finish: { by: 'date', endDate: '2026-11-20' as DateKey },
+      }),
     });
-    expect(screen.getByTestId('goal-plan-nudge')).toHaveTextContent(
-      'mark it complete'
+    const nudge = screen.getByTestId('goal-plan-nudge');
+    expect(nudge).toHaveTextContent('The end review is ready');
+    expect(nudge.parentElement).toBe(screen.getByTestId('goal-plan-phase'));
+    expect(screen.getByTestId('goal-plan-phase')).toHaveTextContent(
+      '51 days, planned 51'
     );
     expect(
       screen.queryByRole('button', { name: 'Dismiss warning' })
@@ -473,54 +482,47 @@ describe('GoalPlanCard', () => {
     expect(handlers.onDismissGoalNudge).toHaveBeenCalledWith(null);
   });
 
+  it('phase state: a review left unanswered says maintenance took over', () => {
+    renderCard({
+      phase: phaseFrom('2026-10-01', {
+        finish: { by: 'date', endDate: '2026-11-10' as DateKey },
+      }),
+    });
+    expect(screen.getByTestId('goal-plan-nudge')).toHaveTextContent(
+      'At maintenance until the end review is done.'
+    );
+  });
+
   it('phase state: the tile opens the breakdown and the header and phase card open the phase', async () => {
     const user = userEvent.setup();
     const handlers = renderCard({
-      isGoalLocked: true,
       balanceTarget: 550,
-      activePhase: {
-        name: 'Summer Cut',
-        startDate: '2026-11-09',
-        endDate: '2027-01-03',
-        targetWeight: null,
-        startingWeight: 80,
-      },
+      phase: phaseFrom('2026-11-09'),
     });
 
     const card = screen.getByTestId('goal-plan-card');
     const progressCard = screen.getByTestId('goal-plan-progress-card');
     expect(card).toHaveAttribute('data-state', 'phase');
     expect(card).toHaveTextContent('Moderate Cut');
-    // The phase's own smart delta, not the goal's nominal -300.
+    // The phase's own daily change, not the goal's nominal -300.
     expect(card).toHaveTextContent('-550 kcal deficit');
-    expect(card).not.toHaveTextContent('Tap to change');
     expect(card).toHaveTextContent('Tap for breakdown');
     expect(screen.queryByTestId('goal-plan-day-badge')).not.toBeInTheDocument();
     // Phase details sit in Card 2, outside the Today hero card.
     expect(card.contains(progressCard)).toBe(false);
-    expect(card).not.toHaveTextContent('Summer Cut');
-    expect(progressCard).toHaveAttribute('data-state', 'phase');
-    expect(progressCard).toHaveTextContent('Summer Cut');
-    expect(progressCard).toHaveTextContent('Day 18 of 56 · ends Jan 3');
-    expect(screen.getByTestId('goal-plan-progress')).toHaveAttribute(
-      'aria-valuenow',
-      '32'
-    );
-    // No weigh-in or logged day in the phase yet: only the stored start.
-    const startRow = screen.getByTestId('goal-plan-phase-start');
-    expect(startRow).toHaveTextContent(/Start 80(\.0)? ?kg/);
-    expect(startRow).not.toHaveTextContent('Now');
-    expect(screen.getByTestId('goal-plan-phase-target')).toHaveTextContent(
-      'Since Nov 9'
-    );
+    expect(card).not.toHaveTextContent('Cut · Nov 2026');
+    expect(progressCard).toHaveTextContent('Cut · Nov 2026');
+    expect(progressCard).toHaveTextContent('Day 18 of 69 · ends Jan 16');
     expect(screen.getByTestId('goal-plan-phase-pace')).toHaveTextContent(
-      'No weigh-in yet'
+      'PendingToo early to judge'
     );
     expect(screen.getByTestId('goal-plan-adherence')).toHaveTextContent(
       'No logs yet'
     );
     expect(screen.queryByTestId('goal-plan-strip')).not.toBeInTheDocument();
-    expect(screen.getByTestId('goal-plan-lock-badge')).toBeInTheDocument();
+    expect(
+      screen.queryByTestId('goal-plan-phase-badge')
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Change goal' })
     ).not.toBeInTheDocument();
@@ -530,40 +532,27 @@ describe('GoalPlanCard', () => {
 
     // Header Open phase + big breakdown tile + standalone phase card.
     expect(screen.getAllByRole('button')).toHaveLength(3);
-    const phaseButton = screen.getByRole('button', {
-      name: 'Set by your phase. Open phase',
-    });
-    expect(phaseButton).toBeEnabled();
-    await user.click(phaseButton);
+    await user.click(
+      screen.getByRole('button', { name: 'Set by your phase. Open phase' })
+    );
     expect(handlers.onOpenActivePhase).toHaveBeenCalledTimes(1);
-    expect(handlers.onGoalClick).not.toHaveBeenCalled();
-    expect(handlers.onOpenBreakdown).not.toHaveBeenCalled();
-
     await user.click(progressCard);
     expect(handlers.onOpenActivePhase).toHaveBeenCalledTimes(2);
-    expect(handlers.onGoalClick).not.toHaveBeenCalled();
     expect(handlers.onOpenBreakdown).not.toHaveBeenCalled();
 
-    const tile = screen.getByRole('button', {
-      name: /Goal: Moderate Cut.*Tap for breakdown/,
-    });
-    expect(tile).toBeEnabled();
-    await user.click(tile);
+    await user.click(
+      screen.getByRole('button', {
+        name: /Goal: Moderate Cut.*Tap for breakdown/,
+      })
+    );
     expect(handlers.onOpenBreakdown).toHaveBeenCalledTimes(1);
     expect(handlers.onGoalClick).not.toHaveBeenCalled();
   });
 
   it('phase state: weight against the target, and only the phase days', () => {
     renderCard({
-      isGoalLocked: true,
-      activePhase: {
-        name: 'Summer Cut',
-        startDate: '2026-11-24',
-        endDate: '2027-01-03',
-        targetWeight: 76,
-        startingWeight: 80,
-      },
-      weightEntries: [{ date: '2026-11-25', weight: 79 }],
+      phase: phaseFrom('2026-11-24'),
+      weightEntries: [{ date: '2026-11-25', weight: 81 }],
       dailySnapshots: {
         // Before the phase: not part of its adherence.
         '2026-11-23': snapshot('2026-11-23', 300),
@@ -571,279 +560,97 @@ describe('GoalPlanCard', () => {
         '2026-11-25': snapshot('2026-11-25', 900),
       },
     });
-    const startRow = screen.getByTestId('goal-plan-phase-start');
-    expect(startRow).toHaveTextContent(/Start 80(\.0)? ?kg/);
-    expect(startRow).toHaveTextContent(/Now 79(\.0)? ?kg \(-1\.0 ?kg\)/);
-    const targetRow = screen.getByTestId('goal-plan-phase-target');
-    expect(targetRow).toHaveTextContent(/^Target 76(\.0)? ?kg$/);
-    // One day of weigh-ins is a change, not yet a rate.
-    const paceCell = screen.getByTestId('goal-plan-phase-pace');
-    expect(paceCell).toHaveTextContent('Pending');
-    expect(paceCell).toHaveTextContent('Rate after 7 days');
-    expect(paceCell).toContainElement(
-      screen.getByTestId('goal-plan-phase-target-rate')
+    expect(screen.getByTestId('goal-plan-phase-start')).toHaveTextContent(
+      /^Start 82 ?kg · Now 81 ?kg \(-1\.0 ?kg\)$/
+    );
+    expect(screen.getByTestId('goal-plan-phase-target')).toHaveTextContent(
+      /^Target 76 ?kg$/
     );
     expect(screen.getByTestId('goal-plan-phase-target-rate')).toHaveTextContent(
-      'Target -0.70 kg/wk'
+      /^Target -0\.6\d kg\/wk$/
     );
     expect(screen.getByTestId('goal-plan-adherence')).toHaveTextContent('1/2');
     expect(screen.getByTestId('goal-plan-strip')).toBeInTheDocument();
+    const progress = screen.getByTestId('goal-plan-progress');
+    expect(progress).toHaveTextContent(/82 ?kg → 76 ?kg/);
+    expect(progress.querySelectorAll('[data-progress-segment]')).toHaveLength(
+      8
+    );
   });
 
-  it('phase state: the current rate is judged against the phase plan', () => {
+  it('phase state: a waiting check-in shows beside the chevron, and the verdict is the phase’s own', () => {
+    const start = '2026-11-12' as DateKey;
     renderCard({
       // The selected goal does not decide a phase's verdict.
       selectedGoal: 'maintenance',
       goalConfig: goals.maintenance,
-      isGoalLocked: true,
-      activePhase: {
-        name: 'Summer Cut',
-        goalType: 'cutting',
-        startDate: '2026-11-09',
-        endDate: '2027-01-03',
-        targetWeight: 76,
-        startingWeight: 80,
-      },
-      weightEntries: [
-        { date: '2026-11-12', weight: 80 },
-        { date: '2026-11-19', weight: 79.5 },
-        { date: '2026-11-26', weight: 79 },
-      ],
+      phase: phaseFrom(start),
+      ...makeData({ days: 14, kgPerWeek: -0.62, start }),
     });
+    expect(screen.getByTestId('goal-plan-phase-badge')).toHaveTextContent(
+      /^Check-in$/
+    );
+    expect(screen.getByTestId('goal-plan-progress-card')).toHaveAccessibleName(
+      'Cut · Nov 2026. Check-in. Open phase'
+    );
     expect(screen.getByTestId('goal-plan-phase-pace')).toHaveTextContent(
-      '-0.50 kg/wkOn track'
+      /-0\.\d\d kg\/wkOn track/
     );
   });
 
-  it('phase state: without a target weight the goal band is the target', () => {
+  it('phase state: a break pauses the pace and says when the plan resumes', () => {
     renderCard({
-      isGoalLocked: true,
-      activePhase: {
-        name: 'Lean Bulk',
-        goalType: 'bulking',
-        startDate: '2026-11-05',
-        endDate: null,
-        targetBodyFat: 14.5,
-        startingWeight: 74,
+      phase: {
+        ...phaseFrom('2026-11-02'),
+        breaks: [
+          {
+            startDate: '2026-11-25' as DateKey,
+            endDate: '2026-12-01' as DateKey,
+          },
+        ],
       },
-      weightEntries: [
-        { date: '2026-11-12', weight: 74 },
-        { date: '2026-11-26', weight: 74.1 },
-      ],
     });
-    const targetRow = screen.getByTestId('goal-plan-phase-target');
-    expect(targetRow).toHaveTextContent(/^Target 14\.5% BF$/);
-    expect(screen.getByTestId('goal-plan-phase-target-rate')).toHaveTextContent(
-      'Gain 0.25–0.45 kg/wk'
+    expect(screen.getByTestId('goal-plan-phase-badge')).toHaveTextContent(
+      /^Break$/
     );
     expect(screen.getByTestId('goal-plan-phase-pace')).toHaveTextContent(
-      '+0.05 kg/wkOff track'
+      'PausedResumes Dec 2'
     );
   });
 
-  describe('phase split card states', () => {
-    it('shows planned target weight and rate in the footer with no start date noise', () => {
+  it('phase state: without an opener the card is not a button', () => {
+    renderCard({
+      onOpenActivePhase: undefined,
+      phase: phaseFrom('2026-11-09'),
+    });
+    expect(screen.getByTestId('goal-plan-progress-card').tagName).toBe('DIV');
+  });
+
+  it.each([
+    ['2027-01-03', 'Week 3 of 8', 8],
+    ['2027-02-06', 'Week 3 of 13', 10],
+  ])(
+    'phase state: a maintain phase until %s is counted in weeks',
+    (endDate, label, blocks) => {
       renderCard({
-        isGoalLocked: true,
-        activePhase: {
-          name: 'Summer Cut',
-          goalType: 'cutting',
-          startDate: '2026-11-09',
-          endDate: '2027-01-03',
-          targetWeight: 76,
-          startingWeight: 80,
-        },
-        weightEntries: [
-          { date: '2026-11-12', weight: 80 },
-          { date: '2026-11-26', weight: 79 },
-        ],
+        phase: phaseFrom('2026-11-09', {
+          direction: 'maintain',
+          finish: { by: 'date', endDate: endDate as DateKey },
+        }),
       });
-      expect(screen.getByTestId('goal-plan-phase-split')).toBeInTheDocument();
-      expect(screen.getByTestId('goal-plan-phase-split')).not.toHaveClass(
-        'border-t'
-      );
-      expect(screen.getByTestId('goal-plan-phase-facts')).toBeInTheDocument();
-      expect(screen.getByTestId('goal-plan-phase-facts')).toHaveClass(
-        'border-t',
-        'border-border/50',
-        'pt-3'
-      );
-      expect(screen.getByTestId('goal-plan-phase-start')).toHaveTextContent(
-        /Start 80(\.0)? ?kg · Now 79(\.0)? ?kg \(-1\.0 ?kg\)/
-      );
-      expect(screen.getByTestId('goal-plan-phase-target')).toHaveTextContent(
-        /^Target 76(\.0)? ?kg$/
-      );
-      expect(screen.getByTestId('goal-plan-phase-pace')).toHaveTextContent(
-        '-0.50 kg/wk'
+      const progress = screen.getByTestId('goal-plan-progress');
+      expect(progress).toHaveTextContent(label);
+      expect(progress.querySelectorAll('[data-progress-segment]')).toHaveLength(
+        blocks
       );
       expect(
         screen.getByTestId('goal-plan-phase-target-rate')
-      ).toHaveTextContent('Target -0.51 kg/wk');
-    });
-
-    it('shows Upcoming with the start date before a phase begins', () => {
-      renderCard({
-        isGoalLocked: true,
-        activePhase: {
-          name: 'Winter Bulk',
-          goalType: 'bulking',
-          startDate: '2026-11-30',
-          endDate: '2027-02-01',
-          targetWeight: 82,
-          startingWeight: 76,
-        },
-      });
-      const paceCell = screen.getByTestId('goal-plan-phase-pace');
-      expect(paceCell).toHaveTextContent('Upcoming');
-      expect(paceCell).toHaveTextContent('Starts Nov 30');
-      expect(screen.getByTestId('goal-plan-progress-card')).toHaveTextContent(
-        'Starts in 4 days'
-      );
+      ).toHaveTextContent('Hold steady');
       expect(
-        screen.queryByTestId('goal-plan-progress')
+        screen.queryByTestId('goal-plan-phase-target')
       ).not.toBeInTheDocument();
-    });
-
-    it('falls back to a static card container when onOpenActivePhase is omitted', () => {
-      renderCard({
-        isGoalLocked: true,
-        onOpenActivePhase: undefined,
-        activePhase: {
-          name: 'Summer Cut',
-          startDate: '2026-11-09',
-          endDate: '2027-01-03',
-          startingWeight: 80,
-        },
-      });
-      expect(screen.getByTestId('goal-plan-progress-card').tagName).toBe('DIV');
-    });
-
-    it('renders segmented week blocks for <= 12 week time-based phases and 10 blocks beyond 12 weeks', () => {
-      const { rerender } = render(
-        <GoalPlanCard
-          selectedGoal="cutting"
-          goalConfig={goals.cutting}
-          goalDurationDays={10}
-          isGoalLocked={true}
-          activePhase={
-            {
-              name: '8 Week Cut',
-              startDate: '2026-11-09' as DateKey,
-              endDate: '2027-01-03' as DateKey,
-              startingWeight: 80,
-            } as PhaseView
-          }
-          weightEntries={[]}
-          dailySnapshots={{}}
-        />
-      );
-      const shortProgress = screen.getByTestId('goal-plan-progress');
-      expect(shortProgress).toHaveTextContent('Week 3 of 8');
-      expect(shortProgress).toHaveTextContent('32%');
-      expect(
-        shortProgress.querySelectorAll('[data-progress-segment]')
-      ).toHaveLength(8);
-
-      rerender(
-        <GoalPlanCard
-          selectedGoal="bulking"
-          goalConfig={goals.bulking}
-          goalDurationDays={1}
-          isGoalLocked={true}
-          activePhase={
-            {
-              name: '90 Day Bulk',
-              startDate: '2026-11-26' as DateKey,
-              endDate: '2027-02-23' as DateKey,
-              startingWeight: 72,
-            } as PhaseView
-          }
-          weightEntries={[]}
-          dailySnapshots={{}}
-        />
-      );
-      const longProgress = screen.getByTestId('goal-plan-progress');
-      expect(longProgress).toHaveTextContent('Week 1 of 13');
-      expect(
-        longProgress.querySelectorAll('[data-progress-segment]')
-      ).toHaveLength(10);
-    });
-
-    it('renders 8 labeled blocks for weight-based phases', () => {
-      renderCard({
-        isGoalLocked: true,
-        activePhase: {
-          name: 'Winter Mass',
-          goalType: 'bulking',
-          startDate: '2026-11-01',
-          endDate: '2027-01-30',
-          startingWeight: 74,
-          targetWeight: 82,
-        },
-        weightEntries: [
-          { date: '2026-11-05', weight: 74 },
-          { date: '2026-11-26', weight: 76 },
-        ],
-      });
-      const progress = screen.getByTestId('goal-plan-progress');
-      expect(progress).toHaveTextContent(/74(\.0)? ?kg → 82(\.0)? ?kg/);
-      expect(progress).toHaveTextContent('25%');
-      expect(progress.querySelectorAll('[data-progress-segment]')).toHaveLength(
-        8
-      );
-    });
-  });
-
-  it('goal locked with no phase to open: the header says so and the tile still opens breakdown', async () => {
-    const user = userEvent.setup();
-    const handlers = renderCard({ isGoalLocked: true });
-    expect(
-      screen.getByRole('button', { name: /Set by your phase/ })
-    ).toBeDisabled();
-
-    const tile = screen.getByRole('button', { name: /Tap for breakdown/ });
-    expect(tile).toBeEnabled();
-    await user.click(tile);
-    expect(handlers.onOpenBreakdown).toHaveBeenCalledTimes(1);
-    expect(handlers.onGoalClick).not.toHaveBeenCalled();
-  });
-
-  it('phase state: an open-ended phase shows the day and no bar', () => {
-    renderCard({
-      isGoalLocked: true,
-      activePhase: {
-        name: 'Lean Bulk',
-        startDate: '2026-11-20',
-        endDate: null,
-        startingWeight: 74,
-      },
-    });
-    const progressCard = screen.getByTestId('goal-plan-progress-card');
-    expect(progressCard).toHaveTextContent('Lean Bulk');
-    expect(progressCard).toHaveTextContent('Day 7');
-    expect(progressCard).not.toHaveTextContent('ends');
-    expect(screen.queryByTestId('goal-plan-progress')).not.toBeInTheDocument();
-  });
-
-  it('phase overdue: asks to mark the phase complete', () => {
-    renderCard({
-      isGoalLocked: true,
-      activePhase: {
-        name: 'Autumn Cut',
-        startDate: '2026-10-01',
-        endDate: '2026-11-20',
-        startingWeight: 80,
-      },
-    });
-    expect(screen.getByTestId('goal-plan-card')).toHaveAttribute(
-      'data-state',
-      'phaseOverdue'
-    );
-    expect(screen.getByTestId('goal-plan-nudge')).toHaveTextContent(
-      'mark it complete'
-    );
-  });
+    }
+  );
 
   it('opens GoalInfoModal from the top-right info icon on the Your Goal card', async () => {
     const user = userEvent.setup();
@@ -887,8 +694,6 @@ describe('GoalPlanCard', () => {
         selectedGoal="aggressive_cut"
         goalConfig={goals.aggressive_cut}
         goalDurationDays={5}
-        isGoalLocked={false}
-        activePhase={null}
         calorieTarget={{
           type: 'step_goal',
           steps: 10000,
@@ -913,8 +718,6 @@ describe('GoalPlanCard', () => {
         selectedGoal="aggressive_cut"
         goalConfig={goals.aggressive_cut}
         goalDurationDays={5}
-        isGoalLocked={false}
-        activePhase={null}
         calorieTarget={{
           type: 'average_steps',
           windowKey: '7d',
@@ -936,8 +739,6 @@ describe('GoalPlanCard', () => {
         selectedGoal="aggressive_cut"
         goalConfig={goals.aggressive_cut}
         goalDurationDays={5}
-        isGoalLocked={false}
-        activePhase={null}
         calorieTarget={{
           type: 'step_range',
           steps: '10k',
@@ -958,8 +759,6 @@ describe('GoalPlanCard', () => {
         selectedGoal="maintenance"
         goalConfig={goals.maintenance}
         goalDurationDays={11}
-        isGoalLocked={false}
-        activePhase={null}
         calorieTarget={{
           type: 'step_range',
           steps: '12k',
@@ -992,16 +791,9 @@ describe('GoalPlanCard', () => {
   it('phase state: shows hero daily calories with smart delta, omits day badge, opens breakdown from tile and phase from header', async () => {
     const user = userEvent.setup();
     const handlers = renderCard({
-      isGoalLocked: true,
       balanceTarget: 550,
       calorieTarget: { type: 'live_steps', targetCalories: 2030, tdee: 2580 },
-      activePhase: {
-        name: 'Summer Cut',
-        startDate: '2026-11-09',
-        endDate: '2027-01-03',
-        targetWeight: null,
-        startingWeight: 80,
-      },
+      phase: phaseFrom('2026-11-09'),
     });
 
     expect(screen.getByTestId('goal-plan-calories')).toHaveTextContent(
@@ -1011,9 +803,6 @@ describe('GoalPlanCard', () => {
       '-550 from 2,580 TDEE'
     );
     expect(screen.queryByTestId('goal-plan-day-badge')).not.toBeInTheDocument();
-    expect(screen.getByTestId('goal-plan-lock-badge')).toHaveTextContent(
-      'Open phase'
-    );
 
     await user.click(
       screen.getByRole('button', { name: 'Set by your phase. Open phase' })
@@ -1230,8 +1019,6 @@ describe('GoalPlanCard', () => {
         selectedGoal="cutting"
         goalConfig={goals.cutting}
         goalDurationDays={22}
-        isGoalLocked={false}
-        activePhase={null}
         weightEntries={[]}
         dailySnapshots={{}}
         onTargetTolerance={100}
@@ -1381,32 +1168,12 @@ describe('GoalPlanCard', () => {
     }
   });
 
-  it('phase overdue: keeps the phase nudge inside the standalone phase card stack', () => {
-    renderCard({
-      isGoalLocked: true,
-      activePhase: {
-        name: 'Autumn Cut',
-        startDate: '2026-10-01',
-        endDate: '2026-11-20',
-        startingWeight: 80,
-      },
-    });
-
-    const phase = screen.getByTestId('goal-plan-phase');
-    const nudge = screen.getByTestId('goal-plan-nudge');
-    expect(phase).toHaveClass('flex', 'flex-col', 'gap-4');
-    expect(nudge.parentElement).toBe(phase);
-    expect(nudge).not.toHaveClass('mt-3');
-  });
-
   it('supports all three hero cap appearance styles and full-bleed activity burn divider', () => {
     const { container, rerender } = render(
       <GoalPlanCard
         selectedGoal="cutting"
         goalConfig={goals.cutting}
         goalDurationDays={10}
-        isGoalLocked={false}
-        activePhase={null}
         weightEntries={[]}
         dailySnapshots={{}}
         heroStyle="dissolve"
@@ -1429,8 +1196,6 @@ describe('GoalPlanCard', () => {
         selectedGoal="cutting"
         goalConfig={goals.cutting}
         goalDurationDays={10}
-        isGoalLocked={false}
-        activePhase={null}
         weightEntries={[]}
         dailySnapshots={{}}
         heroStyle="arch"
@@ -1446,8 +1211,6 @@ describe('GoalPlanCard', () => {
         selectedGoal="cutting"
         goalConfig={goals.cutting}
         goalDurationDays={10}
-        isGoalLocked={false}
-        activePhase={null}
         weightEntries={[]}
         dailySnapshots={{}}
         heroStyle="wash"
@@ -1471,8 +1234,6 @@ describe('GoalPlanCard', () => {
         selectedGoal="cutting"
         goalConfig={goals.cutting}
         goalDurationDays={10}
-        isGoalLocked={false}
-        activePhase={null}
         weightEntries={[]}
         dailySnapshots={{}}
         heroStyle="invalid-style"
@@ -1487,8 +1248,6 @@ describe('GoalPlanCard', () => {
         selectedGoal="cutting"
         goalConfig={goals.cutting}
         goalDurationDays={10}
-        isGoalLocked={false}
-        activePhase={null}
         weightEntries={[]}
         dailySnapshots={{}}
         showPhasePrompt={false}
@@ -1510,8 +1269,6 @@ describe('GoalPlanCard', () => {
         selectedGoal="cutting"
         goalConfig={goals.cutting}
         goalDurationDays={10}
-        isGoalLocked={false}
-        activePhase={null}
         weightEntries={[]}
         dailySnapshots={{}}
         showPhasePrompt={true}
@@ -1538,8 +1295,6 @@ describe('GoalPlanCard', () => {
         selectedGoal="cutting"
         goalConfig={goals.cutting}
         goalDurationDays={10}
-        isGoalLocked={false}
-        activePhase={null}
         weightEntries={[]}
         dailySnapshots={{}}
         heroActionPill={<div>Top tile</div>}
@@ -1558,8 +1313,6 @@ describe('GoalPlanCard', () => {
         selectedGoal="cutting"
         goalConfig={goals.cutting}
         goalDurationDays={10}
-        isGoalLocked={false}
-        activePhase={null}
         weightEntries={[]}
         dailySnapshots={{}}
       />
@@ -1577,8 +1330,6 @@ describe('GoalPlanCard', () => {
         selectedGoal="cutting"
         goalConfig={goals.cutting}
         goalDurationDays={10}
-        isGoalLocked={false}
-        activePhase={null}
         calorieTarget={{
           type: 'step_goal',
           steps: 10000,

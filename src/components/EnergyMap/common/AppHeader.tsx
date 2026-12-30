@@ -53,7 +53,6 @@ import {
 import type { ScreenKey } from '../../../constants/navigation/screens.ts';
 import type { NutritionData } from '../../../types/food.ts';
 import type { WeightEntry } from '../../../types/measurements.ts';
-import type { PhaseView } from '../../../types/phases.ts';
 import type { DateKey } from '../../../types/primitives.ts';
 import type {
   DailySnapshot,
@@ -87,7 +86,6 @@ interface AppHeaderProps {
   calorieTargetCalories?: number;
   todayCalorieTargetCalories?: number | null;
   onTargetToleranceKcal?: number;
-  phases?: PhaseView[] | null;
   weightEntries?: WeightEntry[] | null;
   todaySnapshot?: DailySnapshot | null;
   todayTrackedSteps?: number | null;

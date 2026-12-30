@@ -66,6 +66,12 @@ export interface DailyNeatOverride {
   updatedAt?: number;
 }
 
+/** What the user wrote about a day. */
+export interface DayNote {
+  text: string;
+  updatedAt: number;
+}
+
 export interface HeartRateSensor {
   deviceId: string;
   name: string;
@@ -179,6 +185,7 @@ export interface HistoryData {
   cachedFoods: FoodItem[];
   dailySnapshots: DailySnapshots;
   dailyNeatOverrides: Record<DateKey, DailyNeatOverride>;
+  dayNotes: Record<DateKey, DayNote>;
   heartRateEntries: HeartRateEntry[];
 }
 

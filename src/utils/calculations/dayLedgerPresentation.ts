@@ -20,10 +20,8 @@ import {
   isDateKey,
 } from '../data/dateKeys.ts';
 import { MEAL_TYPE_ORDER, MEAL_TYPES } from '../../constants/meal/mealTypes.ts';
-import {
-  deriveDailyLogStatus,
-  LOG_COMPLETION_STATUS,
-} from '../data/phaseLogV2.ts';
+import { daysBetween, isBreakDay } from '../phases/phasePlanning.ts';
+import { findPhaseOn } from '../phases/phaseRecords.ts';
 import {
   getRestingHrMethodFamily,
   getRestingHrSeries,
@@ -43,7 +41,7 @@ import type {
   StepEntry,
   WeightEntry,
 } from '../../types/measurements.ts';
-import type { PhaseLogV2 } from '../../types/phases.ts';
+import type { PhasePlan } from '../../types/phasePlan.ts';
 import type { DateKey, Untrusted } from '../../types/primitives.ts';
 import type { CardioSession, TrainingSession } from '../../types/sessions.ts';
 import type { DailySnapshot } from '../../types/snapshots.ts';
@@ -192,7 +190,7 @@ export interface DayLedgerDetailInput {
   bodyFatEntries?: BodyFatEntry[];
   stepEntries?: StepEntry[];
   neatOverride?: Partial<DailyNeatOverride> | null;
-  phaseLogV2?: PhaseLogV2 | null;
+  phases?: readonly PhasePlan[];
   bodyFatTrackingEnabled?: boolean;
   heartRateEntries?: HeartRateEntry[];
 }
@@ -1501,47 +1499,23 @@ const summarizeDaySessions = (
   };
 };
 
-/**
- * Phase-membership context for one date (read-only). Scans the normalized
- * v2 logs for the day's log record; missing phases degrade to `null`.
- */
-const buildPhaseContext = (
-  phaseLogV2: PhaseLogV2 | null | undefined,
-  dateKey: DateKey
-) => {
-  if (!phaseLogV2 || typeof phaseLogV2 !== 'object') {
-    return null;
-  }
-  const logsById =
-    phaseLogV2.logsById && typeof phaseLogV2.logsById === 'object'
-      ? phaseLogV2.logsById
-      : {};
-  const log = Object.values(logsById).find((entry) => entry?.date === dateKey);
-  if (!log) {
-    return null;
-  }
-  const phase = phaseLogV2.phasesById?.[log?.phaseId];
-  if (!phase) {
-    return null;
-  }
-  const status = deriveDailyLogStatus(log);
-  return {
-    id: phase.id,
-    name: phase?.name ?? 'Phase',
-    goalType: phase?.goalType ?? null,
-    status,
-    complete: status === LOG_COMPLETION_STATUS.COMPLETE,
-    partial: status === LOG_COMPLETION_STATUS.PARTIAL,
-    empty: status === LOG_COMPLETION_STATUS.EMPTY,
-    notes: typeof log?.notes === 'string' ? log.notes.trim() : '',
-  };
+/** The phase a day belonged to, by date. */
+const buildPhaseContext = (phases: readonly PhasePlan[], dateKey: DateKey) => {
+  const phase = findPhaseOn(phases, dateKey);
+  return phase?.startDate
+    ? {
+        name: phase.name,
+        dayNumber: daysBetween(phase.startDate, dateKey) + 1,
+        isBreak: isBreakDay(phase.breaks, dateKey),
+      }
+    : null;
 };
 
 /**
  * Full read-only display model for the DayLedger detail modal.
  *
  * Consumes canonical datasets only (snapshot cache + nutrition + sessions +
- * trackers + phase log v2). Never mutates anything; missing days and
+ * trackers + phases). Never mutates anything; missing days and
  * malformed records degrade to `null` / dash, never zeros.
  *
  * @param params.snapshot `dailySnapshots[dateKey]` record
@@ -1565,7 +1539,7 @@ export const buildDayLedgerDetailModel = (
     bodyFatEntries = [],
     stepEntries = [],
     neatOverride = null,
-    phaseLogV2 = null,
+    phases = [],
     bodyFatTrackingEnabled = true,
     heartRateEntries = [],
   } = params ?? {};
@@ -1697,7 +1671,7 @@ export const buildDayLedgerDetailModel = (
     },
     stepProvenance: resolveStepProvenance(stepEntries, dayDate),
     neatOverride: buildNeatOverrideDisplay(neatOverride),
-    phaseContext: buildPhaseContext(phaseLogV2, dayDate),
+    phaseContext: buildPhaseContext(phases, dayDate),
     dayShape,
   };
 };

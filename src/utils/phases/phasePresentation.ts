@@ -106,6 +106,15 @@ export const describePhaseDay = (progress: PhaseProgress): string => {
   return `Day ${dayNumber} of ${totalDays}`;
 };
 
+/** The day the plan goes on after the running break, or `null`. */
+export const breakResumesOn = (
+  phase: PhasePlan,
+  today: DateKey
+): DateKey | null => {
+  const last = breakEndsOn(phase, today);
+  return last && addDays(last, 1);
+};
+
 export const describeVerdict = (
   phase: PhasePlan,
   progress: PhaseProgress,

@@ -84,7 +84,12 @@ import {
   upsertPhaseLogV2DailyLog,
 } from '../utils/data/phaseLogV2.ts';
 import { hasNutritionEntriesForDate } from '../utils/phases/phases.ts';
-import { syncPhaseGoal } from '../utils/phases/phaseGoalSync.ts';
+import { MAX_NOTES_LENGTH } from '../utils/sessions/sessionFields.ts';
+import {
+  findPhaseInForce,
+  syncPhaseGoal,
+} from '../utils/phases/phaseGoalSync.ts';
+import { addDays } from '../utils/phases/phasePlanning.ts';
 import {
   closePhase,
   nextPhaseStart,
@@ -1387,8 +1392,23 @@ export const useEnergyMapStore = createWithEqualityFn<
     },
 
     setSelectedGoal: (goalKey, changedAt = Date.now()) => {
-      // The running phase would set its own goal again on this very write.
-      if (get().isGoalSetByPhase) {
+      const today = getTodayDateKey();
+      const inForce = findPhaseInForce(get().userData, today);
+      if (inForce) {
+        const { id, closing } = inForce.phase;
+        // A running phase would set its own goal again on this very write. One
+        // that closed today hands the rest of the day over.
+        if (closing) {
+          get().changePhase(id, (phase, now) => ({
+            ...phase,
+            closing: {
+              ...closing,
+              lastDay: addDays(today, -1),
+              nextGoal: goalKey,
+            },
+            updatedAt: now,
+          }));
+        }
         return;
       }
 
@@ -2237,6 +2257,22 @@ export const useEnergyMapStore = createWithEqualityFn<
           return prev;
         }
         return { ...prev, dismissedGoalNudge: null };
+      });
+    },
+
+    setDayNote: (dateKey, text) => {
+      const note = text.trim().slice(0, MAX_NOTES_LENGTH);
+      updateUserData(set, get, (prev) => {
+        if (note === (prev.dayNotes?.[dateKey]?.text ?? '')) {
+          return prev;
+        }
+        const dayNotes = { ...prev.dayNotes };
+        if (note) {
+          dayNotes[dateKey] = { text: note, updatedAt: Date.now() };
+        } else {
+          delete dayNotes[dateKey];
+        }
+        return { ...prev, dayNotes };
       });
     },
 

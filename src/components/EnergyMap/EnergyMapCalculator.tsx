@@ -1633,10 +1633,11 @@ export const EnergyMapCalculator = () => {
           useEnergyMapStore.getState().phasePlans,
           getTodayDateKey()
         );
+        // A phase closed today sets the calories until a new goal is picked.
         if (current) {
           openPhaseSheet('goal', current.id);
+          return;
         }
-        return;
       }
       const stagedGoal =
         typeof initialGoalKey === 'string' && isGoalKey(initialGoalKey)
@@ -2096,10 +2097,6 @@ export const EnergyMapCalculator = () => {
     calorieMapModal;
 
   const handleGoalSave = useCallback(() => {
-    if (isGoalSetByPhase) {
-      hideGoalModal();
-      return;
-    }
     if (tempSelectedGoal && tempSelectedGoal !== selectedGoal) {
       const undoPayload = {
         id: `goal-undo-${++goalSwitchUndoSeqRef.current}`,
@@ -2115,7 +2112,6 @@ export const EnergyMapCalculator = () => {
   }, [
     goalDurationDays,
     hideGoalModal,
-    isGoalSetByPhase,
     selectedGoal,
     setSelectedGoal,
     tempSelectedGoal,
@@ -2656,7 +2652,6 @@ export const EnergyMapCalculator = () => {
         userData={userData}
         goals={goals}
         selectedGoal={selectedGoal}
-        isGoalLocked={isGoalSetByPhase}
         onGoalClick={openGoalModal}
         onOpenGoalInfo={goalInfoModal.open}
         onOpenActivePhase={openActivePhaseFromHome}
@@ -3306,7 +3301,7 @@ export const EnergyMapCalculator = () => {
             bodyFatTrackingEnabled={userData.bodyFatTrackingEnabled}
             calorieTargetCalories={selectedCalorieTargetData?.targetCalories}
             calorieTargetLabel={selectedCalorieTargetData?.label}
-            isGoalLocked={isGoalSetByPhase}
+            isGoalSetByPhase={isGoalSetByPhase}
             bmr={bmr}
             stepSync={healthConnect}
             devToolsEnabled={DEV_TOOLS_ENABLED}
@@ -3843,7 +3838,7 @@ export const EnergyMapCalculator = () => {
                 ? (userData.dailyNeatOverrides?.[dayLedgerSelectedDate] ?? null)
                 : null
             }
-            phaseLogV2={userData.phaseLogV2 ?? null}
+            phases={phasePlans}
             onSelectDate={setDayLedgerSelectedDate}
             onOpenBreakdown={handleOpenDayLedgerBreakdown}
             onOpenActivityDay={handleSwitchToActivityDay}

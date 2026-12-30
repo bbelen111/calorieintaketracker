@@ -193,6 +193,8 @@ export interface EnergyMapActions
     dateKey: string,
     bpmOrNull: number | null
   ) => void;
+  /** An empty note removes the day's note. */
+  setDayNote: (dateKey: DateKey, text: string) => void;
   setDailyNeatOverride: (
     dateKey: string,
     overrideOrNull: Partial<DailyNeatOverride> | null

@@ -315,17 +315,6 @@ describe('store - setSelectedGoal', () => {
       'cutting'
     );
   });
-
-  it('is refused while an active phase owns the goal delta', () => {
-    // The derived lock flag is what HomeScreen consumes; the action must respect
-    // it so a locked goal cannot be switched behind the phase's back.
-    useEnergyMapStore.setState({ isGoalSetByPhase: true });
-    const before = get().userData;
-
-    get().setSelectedGoal('aggressive_bulk');
-
-    expect(get().userData).toBe(before);
-  });
 });
 
 describe('store - a running phase sets the goal', () => {
@@ -395,6 +384,24 @@ describe('store - a running phase sets the goal', () => {
     });
     get().markSwipeHintSeen();
     expect(get().userData.selectedGoal).toBe('aggressive_cut');
+  });
+
+  it('hands today to a goal picked on the day it was closed', () => {
+    const id = get().startPhase({
+      ...cutDraft(day(-20)),
+      finishBy: 'weight',
+    });
+    get().changePhase(id, (phase) => ({
+      ...phase,
+      closing: { lastDay: TODAY, reason: 'finished', nextGoal: 'maintenance' },
+    }));
+    expect(get().isGoalSetByPhase).toBe(true);
+
+    get().setSelectedGoal('bulking');
+    expect(get().isGoalSetByPhase).toBe(false);
+    expect(get().userData.selectedGoal).toBe('bulking');
+    expect(get().userData.phasePlans[0].closing?.lastDay).toBe(day(-1));
+    expect(get().userData.dailySnapshots[TODAY].goalAtSnapshot).toBe('bulking');
   });
 
   it('a phase that starts later leaves today alone', () => {

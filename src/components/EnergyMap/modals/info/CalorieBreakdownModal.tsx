@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, ChevronDown, Lock, X } from 'lucide-react';
+import { ArrowRight, ChevronDown, X } from 'lucide-react';
 import {
   GoalTargetIcon,
   StepsIcon,
@@ -687,16 +687,15 @@ export const CalorieBreakdownModal = ({
                   })}
                 </ul>
 
-                {store.isGoalSetByPhase ? (
-                  <p className="mt-3 flex items-center justify-center gap-1.5 rounded-xl border border-border/60 bg-surface-highlight/40 px-3.5 py-2.5 text-xs text-muted">
-                    <Lock size={13} className="shrink-0" aria-hidden="true" />
-                    <span>Goal is managed by your active phase</span>
-                  </p>
-                ) : typeof onOpenGoalModal === 'function' ? (
+                {typeof onOpenGoalModal === 'function' ? (
                   <button
                     type="button"
                     onClick={() =>
-                      onOpenGoalModal(expandedOtherGoalKey ?? undefined)
+                      onOpenGoalModal(
+                        store.isGoalSetByPhase
+                          ? undefined
+                          : (expandedOtherGoalKey ?? undefined)
+                      )
                     }
                     className={`mt-3 w-full flex items-center justify-center gap-2 rounded-xl bg-primary/15 border border-primary/30 px-4 py-2.5 text-sm font-semibold text-primary focus-ring press-feedback ${
                       reduceMotion
@@ -713,9 +712,11 @@ export const CalorieBreakdownModal = ({
                       key={expandedOtherGoalKey ?? 'default'}
                       className={reduceMotion ? undefined : 'header-stat-in'}
                     >
-                      {expandedOtherGoalLabel
-                        ? `Switch to ${expandedOtherGoalLabel}`
-                        : 'Change Goal'}
+                      {store.isGoalSetByPhase
+                        ? 'Edit or end phase'
+                        : expandedOtherGoalLabel
+                          ? `Switch to ${expandedOtherGoalLabel}`
+                          : 'Change Goal'}
                     </span>
                     <ArrowRight
                       size={15}

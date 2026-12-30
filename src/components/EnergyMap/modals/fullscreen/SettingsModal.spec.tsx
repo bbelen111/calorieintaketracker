@@ -53,7 +53,7 @@ const SettingsHarness = ({
   stepSync = null,
   calorieTargetCalories = 2500,
   calorieTargetLabel = '12k steps',
-  isGoalLocked = false,
+  isGoalSetByPhase = false,
   userData = createUserData(),
 }: {
   onCancel?: Mock;
@@ -64,7 +64,7 @@ const SettingsHarness = ({
   stepSync?: object | null;
   calorieTargetCalories?: number;
   calorieTargetLabel?: string;
-  isGoalLocked?: boolean;
+  isGoalSetByPhase?: boolean;
   userData?: Loose<UserData>;
 }) => {
   const [activePage, setActivePage] = useState('home');
@@ -90,7 +90,7 @@ const SettingsHarness = ({
       bodyFatEntries={[]}
       calorieTargetCalories={calorieTargetCalories}
       calorieTargetLabel={calorieTargetLabel}
-      isGoalLocked={isGoalLocked}
+      isGoalSetByPhase={isGoalSetByPhase}
       stepSync={stepSync as ComponentProps<typeof SettingsModal>['stepSync']}
       actions={{
         onFieldChange,
@@ -1078,7 +1078,7 @@ describe('SettingsModal segmented navigation', () => {
     ).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('opens Goal and Calorie Map from Food & Macros and respects active phase lock', async () => {
+  it('opens Goal and Calorie Map from Food & Macros and names the phase that sets the goal', async () => {
     const user = userEvent.setup();
     const goalPicker = vi.fn();
     const calorieMap = vi.fn();
@@ -1114,11 +1114,11 @@ describe('SettingsModal segmented navigation', () => {
     expect(calorieMap).toHaveBeenCalledTimes(1);
     unmount();
 
-    // When locked by an active phase, the mini goal tile is disabled with a Phase lock badge.
+    // During a phase the same tap leads to editing or ending it.
     render(
       <SettingsHarness
         openers={{ goalPicker }}
-        isGoalLocked
+        isGoalSetByPhase
         userData={createUserData({ selectedGoal: 'cutting' })}
       />
     );
@@ -1126,18 +1126,12 @@ describe('SettingsModal segmented navigation', () => {
       screen.getByRole('button', { name: 'Open Food & Macros' })
     );
 
-    const lockedGoalButton = screen.getByRole('button', {
+    const phaseGoalButton = screen.getByRole('button', {
       name: 'Open goal picker',
     });
-    expect(lockedGoalButton).toBeDisabled();
-    expect(lockedGoalButton).toHaveClass(
-      'bg-accent-yellow',
-      'border-accent-yellow'
-    );
-    expect(lockedGoalButton).toHaveTextContent('Phase');
-    expect(
-      screen.getByText(/Locked by your active phase/i)
-    ).toBeInTheDocument();
+    expect(phaseGoalButton).toHaveTextContent('Set by phase');
+    await user.click(phaseGoalButton);
+    expect(goalPicker).toHaveBeenCalledTimes(2);
   });
 
   it('returns to the hub on Escape from a subpage and closes from the hub', async () => {

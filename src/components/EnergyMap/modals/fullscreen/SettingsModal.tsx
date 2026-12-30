@@ -40,7 +40,6 @@ import {
   Ruler,
   PanelBottom,
   Settings2,
-  Lock,
   Wrench,
 } from 'lucide-react';
 import {
@@ -266,7 +265,7 @@ interface SettingsModalProps extends Partial<SettingsDataProps> {
   onManageBodyFatClick?: Opener;
   calorieTargetCalories?: number | null;
   calorieTargetLabel?: string | null;
-  isGoalLocked?: boolean;
+  isGoalSetByPhase?: boolean;
   onOpenBmrInfo?: Opener;
   onOpenGoalInfo?: Opener;
   onOpenNeatInfo?: Opener;
@@ -321,7 +320,7 @@ interface CustomTdeeModifierSettings {
 interface GoalSettings {
   calorieTargetCalories?: number | null;
   calorieTargetLabel?: string | null;
-  isGoalLocked?: boolean;
+  isGoalSetByPhase?: boolean;
   goalDailyBalanceTarget?: DeficitKcal | null;
   goalDurationDays?: number | null;
 }
@@ -772,7 +771,7 @@ export const SettingsModal = ({
   bodyFatTrackingEnabled,
   calorieTargetCalories,
   calorieTargetLabel,
-  isGoalLocked,
+  isGoalSetByPhase,
   onOpenBmrInfo,
   onOpenGoalInfo,
   onOpenNeatInfo,
@@ -817,11 +816,11 @@ export const SettingsModal = ({
   const resolvedBodyFatEntriesSource = bodyFatEntries ?? store.bodyFatEntries;
   const resolvedDailySnapshotsSource =
     resolvedUserDataSource?.dailySnapshots ?? store.dailySnapshots;
-  const resolvedIsGoalLocked =
-    typeof isGoalLocked === 'boolean'
-      ? isGoalLocked
+  const resolvedIsGoalSetByPhase =
+    typeof isGoalSetByPhase === 'boolean'
+      ? isGoalSetByPhase
       : Boolean(store.isGoalSetByPhase);
-  const resolvedGoalDailyBalanceTarget = resolvedIsGoalLocked
+  const resolvedGoalDailyBalanceTarget = resolvedIsGoalSetByPhase
     ? Number.isFinite(Number(resolvedUserDataSource?.phaseGoalCalorieDelta))
       ? toDeficitKcal(
           -Math.round(Number(resolvedUserDataSource.phaseGoalCalorieDelta))
@@ -1084,7 +1083,7 @@ export const SettingsModal = ({
           bodyFatEntries={resolvedBodyFatEntries}
           calorieTargetCalories={calorieTargetCalories}
           calorieTargetLabel={calorieTargetLabel}
-          isGoalLocked={resolvedIsGoalLocked}
+          isGoalSetByPhase={resolvedIsGoalSetByPhase}
           goalDailyBalanceTarget={resolvedGoalDailyBalanceTarget}
           goalDurationDays={store.goalDurationDays}
           displayedWeight={displayedWeight}
@@ -1202,7 +1201,7 @@ const SettingsPageContent = ({
   bodyFatEntries,
   calorieTargetCalories,
   calorieTargetLabel,
-  isGoalLocked,
+  isGoalSetByPhase,
   goalDailyBalanceTarget,
   goalDurationDays,
   displayedWeight,
@@ -1358,7 +1357,7 @@ const SettingsPageContent = ({
           userData={userData}
           calorieTargetCalories={calorieTargetCalories}
           calorieTargetLabel={calorieTargetLabel}
-          isGoalLocked={isGoalLocked}
+          isGoalSetByPhase={isGoalSetByPhase}
           goalDailyBalanceTarget={goalDailyBalanceTarget}
           goalDurationDays={goalDurationDays}
           onFieldChange={onFieldChange}
@@ -3353,7 +3352,7 @@ const FoodNutritionSection = ({
   userData,
   calorieTargetCalories,
   calorieTargetLabel,
-  isGoalLocked = false,
+  isGoalSetByPhase = false,
   goalDailyBalanceTarget = null,
   goalDurationDays = null,
   onFieldChange,
@@ -3382,7 +3381,7 @@ const FoodNutritionSection = ({
     goalDailyBalanceTarget
   );
   const dayInGoal =
-    !isGoalLocked &&
+    !isGoalSetByPhase &&
     goalDurationDays != null &&
     Number.isFinite(Number(goalDurationDays)) &&
     Number(goalDurationDays) >= 0
@@ -3449,14 +3448,9 @@ const FoodNutritionSection = ({
         </div>
         <button
           type="button"
-          onClick={isGoalLocked ? undefined : () => onOpenGoalPicker?.()}
-          disabled={isGoalLocked}
+          onClick={() => onOpenGoalPicker?.()}
           aria-label="Open goal picker"
-          className={`w-full rounded-xl border-2 px-4 py-3 text-left text-primary-foreground shadow-md transition-all flex items-center justify-between gap-3 ${selectedGoalMeta.color} ${goalBorderClass} ${
-            isGoalLocked
-              ? 'cursor-default opacity-90'
-              : 'pressable-card focus-ring md:hover:brightness-105 active:scale-[0.99]'
-          }`}
+          className={`w-full rounded-xl border-2 px-4 py-3 text-left text-primary-foreground shadow-md transition-all flex items-center justify-between gap-3 pressable-card focus-ring md:hover:brightness-105 active:scale-[0.99] ${selectedGoalMeta.color} ${goalBorderClass}`}
         >
           <div className="flex items-center gap-3 min-w-0">
             <GoalIcon size={26} className="shrink-0" aria-hidden="true" />
@@ -3478,24 +3472,11 @@ const FoodNutritionSection = ({
               )}
             </div>
           </div>
-          {isGoalLocked ? (
-            <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-background/25 px-2.5 py-1 text-[11px] font-semibold">
-              <Lock size={12} aria-hidden="true" />
-              Phase
-            </span>
-          ) : (
-            <span className="shrink-0 inline-flex items-center gap-0.5 text-xs font-medium opacity-85">
-              <span>Tap to change</span>
-              <ChevronRight size={14} aria-hidden="true" />
-            </span>
-          )}
+          <span className="shrink-0 inline-flex items-center gap-0.5 text-xs font-medium opacity-85">
+            <span>{isGoalSetByPhase ? 'Set by phase' : 'Tap to change'}</span>
+            <ChevronRight size={14} aria-hidden="true" />
+          </span>
         </button>
-        {isGoalLocked && (
-          <p className="mt-1.5 text-xs text-muted">
-            Locked by your active phase. End or edit the phase in Logbook to
-            change your goal.
-          </p>
-        )}
       </div>
 
       <div>

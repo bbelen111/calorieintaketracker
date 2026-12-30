@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, ChevronRight, Flame, Info, Lock, X } from 'lucide-react';
+import { AlertCircle, ChevronRight, Flame, Info, X } from 'lucide-react';
 import {
   GoalTargetIcon,
   PhaseIcon,
@@ -20,20 +20,28 @@ import {
   formatSignedBalance,
 } from '../../../utils/calculations/dayLedgerPresentation.ts';
 import {
-  buildGoalPlanCardModel,
+  buildGoalPlanGoalModel,
+  buildGoalPlanPhaseModel,
   buildGoalTileCalorieSummary,
   GOAL_PLAN_NUDGE,
   GOAL_PLAN_STATE,
   GOAL_PLAN_STRIP_DAYS,
-  PHASE_RATE_MIN_SPAN_DAYS,
-  selectPhaseLedgerInput,
   shortenVerdict,
 } from '../../../utils/calculations/goalPlanCard.ts';
 import {
   calculateWeightTrend,
   formatDateLabel,
+  sortWeightEntries,
 } from '../../../utils/measurements/weight.ts';
-import { formatBodyFat } from '../../../utils/measurements/bodyFat.ts';
+import { normalizeOnTargetTolerance } from '../../../constants/goals/onTarget.ts';
+import {
+  breakResumesOn,
+  describePhaseDay,
+  describeVerdict,
+  expectedEnd,
+  formatPhaseDate,
+  PHASE_TONE_CLASSES,
+} from '../../../utils/phases/phasePresentation.ts';
 import {
   getGoalAlignmentText,
   getGoalWeeklyTarget,
@@ -56,7 +64,9 @@ import type {
 } from '../../../utils/calculations/goalPlanCard.ts';
 import type { UnitFormatter } from '../../../utils/units/unitFormatter.ts';
 import type { WeightEntry } from '../../../types/measurements.ts';
-import type { GoalKey, PhaseView } from '../../../types/phases.ts';
+import type { PhasePlan } from '../../../types/phasePlan.ts';
+import type { PhaseProgress } from '../../../utils/phases/phaseProgress.ts';
+import type { GoalKey } from '../../../types/phases.ts';
 import type { DeficitKcal } from '../../../types/primitives.ts';
 import type { DailySnapshots } from '../../../types/snapshots.ts';
 
@@ -105,7 +115,6 @@ interface GoalProgressCardProps {
 interface PhaseProgressCardProps {
   model: GoalPlanPhaseModel;
   ledger: DayLedgerCardSummary;
-  goalType: string;
   units: UnitFormatter;
   onOpenActivePhase?: () => void;
   standalone?: boolean;
@@ -123,8 +132,7 @@ export interface GoalPlanCardProps extends Pick<
 > {
   goalConfig?: GoalConfig | null;
   goalDurationDays?: number;
-  isGoalLocked?: boolean;
-  activePhase?: PhaseView | null;
+  phase?: PhasePlan | null;
   balanceTarget?: DeficitKcal | null;
   calorieTarget?: GoalTileInput['calorieTarget'];
   todayCalorieTarget?: number | null;
@@ -261,35 +269,6 @@ const describeNudge = (nudge: GoalPlanGoalModel['nudge']) => {
     default:
       return null;
   }
-};
-
-/** "Day 18 of 56", "Day 18" (open-ended) or "Starts in 4 days". */
-const describePhaseTiming = (model: GoalPlanPhaseModel) => {
-  if (model.startsInDays > 0) {
-    return model.startsInDays === 1
-      ? 'Starts tomorrow'
-      : `Starts in ${model.startsInDays} days`;
-  }
-  if (model.totalDays !== null) {
-    return `Day ${Math.min(model.dayNumber ?? 1, model.totalDays)} of ${model.totalDays}`;
-  }
-  return `Day ${model.dayNumber}`;
-};
-
-const describePhaseEnd = (model: GoalPlanPhaseModel) => {
-  if (model.state === GOAL_PLAN_STATE.PHASE_OVERDUE) {
-    return `Ended ${formatShortDate(model.endDate)}. Open it to mark it complete.`;
-  }
-  if (model.state === GOAL_PLAN_STATE.PHASE_ENDING) {
-    const when =
-      model.daysLeft === 0
-        ? 'today'
-        : model.daysLeft === 1
-          ? 'tomorrow'
-          : `in ${model.daysLeft} days`;
-    return `Ends ${when}. Time to review how it went.`;
-  }
-  return null;
 };
 
 /**
@@ -484,42 +463,32 @@ const AdherenceSplitCell = ({
 };
 
 /**
- * Pure helper computing segmented milestone blocks for an active phase (P2):
- * weight-based phases use 8 blocks labeled `start → target`; time-based phases
- * use 1 block per week up to 12 weeks, or 10 grouped blocks beyond 12 weeks.
+ * The segmented progress bar: 8 blocks from start to target weight, or for a
+ * maintain phase one block per week (10 blocks beyond 12 weeks).
  */
 const buildPhaseProgressBlocks = (
-  model: GoalPlanPhaseModel,
-  units: UnitFormatter
+  { startWeight, targetWeight, dayNumber, totalDays, share }: PhaseProgress,
+  { bodyWeight }: UnitFormatter
 ) => {
-  const { progress } = model;
-  if (!progress || model.startsInDays !== 0) {
-    return null;
-  }
-
-  let label = '';
-  let segmentCount = 10;
-
-  if (progress.kind === 'weight') {
-    label = `${units.bodyWeight.format(model.weight.startKg)} → ${units.bodyWeight.format(model.weight.targetKg)}`;
-    segmentCount = 8;
-  } else if (model.totalDays) {
-    const weeksTotal = Math.max(1, Math.round(model.totalDays / 7));
-    const currentWeek = Math.min(
-      weeksTotal,
-      Math.max(1, Math.ceil((model.dayNumber ?? 1) / 7))
-    );
-    label = `Week ${currentWeek} of ${weeksTotal}`;
-    segmentCount = weeksTotal <= 12 ? weeksTotal : 10;
-  }
-
-  const filledExact = (progress.percent / 100) * segmentCount;
-  const segments = Array.from({ length: segmentCount }, (_, index) => {
-    const rawPct = Math.max(0, Math.min(1, filledExact - index)) * 100;
-    return index === 0 && progress.percent > 0 ? Math.max(rawPct, 24) : rawPct;
-  });
-
-  return { label, segments };
+  const weeks = Math.max(1, Math.round(totalDays / 7));
+  const [label, count] =
+    targetWeight === null
+      ? [
+          `Week ${Math.min(weeks, Math.ceil(dayNumber / 7))} of ${weeks}`,
+          weeks <= 12 ? weeks : 10,
+        ]
+      : [
+          `${bodyWeight.format(startWeight)} → ${bodyWeight.format(targetWeight)}`,
+          8,
+        ];
+  return {
+    label,
+    percent: Math.round(share * 100),
+    segments: Array.from({ length: count }, (_, index) => {
+      const fill = Math.max(0, Math.min(1, share * count - index)) * 100;
+      return index === 0 && share > 0 ? Math.max(fill, 24) : fill;
+    }),
+  };
 };
 
 /**
@@ -909,80 +878,23 @@ const Value = ({ children }: { children: ReactNode }) => (
 const PhaseProgressCard = ({
   model,
   ledger,
-  goalType,
   units,
   onOpenActivePhase,
   standalone = false,
 }: PhaseProgressCardProps) => {
-  const { progress } = model;
-  const { startKg, currentKg, changeKg, targetKg } = model.weight;
-  const { plannedWeeklyRateKg, trend } = model.pace;
-  const timing = describePhaseTiming(model);
-  const endText = describePhaseEnd(model);
-  // The ending / overdue nudge and "Starts in ..." already speak about dates.
-  const showEndDate =
-    model.state === GOAL_PLAN_STATE.PHASE &&
-    model.endDate &&
-    model.startsInDays === 0;
-
-  const target =
-    targetKg !== null
-      ? units.bodyWeight.format(targetKg)
-      : model.targetBodyFat !== null
-        ? `${formatBodyFat(model.targetBodyFat)}% BF`
-        : null;
-  // Without a planned rate, the phase's goal band is both target and judge.
-  const hasPlan = plannedWeeklyRateKg !== null;
-  const targetRate = hasPlan
-    ? units.bodyWeight.formatRate(plannedWeeklyRateKg)
-    : Object.hasOwn(goals, goalType)
-      ? getGoalWeeklyTarget(goalType, 'weight', units)
+  const { phase, progress, today } = model;
+  const { stage, startWeight, targetWeight, weight, kgPerWeek } = progress;
+  const verdict = describeVerdict(phase, progress, today);
+  const resumesOn = breakResumesOn(phase, today);
+  const isFinished = stage === 'review' || stage === 'lapsed';
+  const change = weight - startWeight;
+  const hasChanged = Math.abs(units.bodyWeight.toNumber(change) ?? 0) >= 0.05;
+  const blocks = buildPhaseProgressBlocks(progress, units);
+  const badge = resumesOn
+    ? { label: 'Break', tone: PHASE_TONE_CLASSES.neutral }
+    : model.isCheckInReady
+      ? { label: 'Check-in', tone: PHASE_TONE_CLASSES.info }
       : null;
-  const phaseTargetRateLabel = targetRate
-    ? hasPlan
-      ? `Target ${targetRate}`
-      : targetRate
-    : null;
-  const verdict = hasPlan
-    ? model.pace.verdict
-    : trend && getGoalAlignmentText(trend, goalType);
-
-  const hasWeights = startKg !== null || currentKg !== null;
-  let footerLeft: ReactNode = null;
-  if (hasWeights) {
-    footerLeft = (
-      <>
-        {startKg !== null && (
-          <>
-            Start <Value>{units.bodyWeight.format(startKg)}</Value>
-          </>
-        )}
-        {currentKg !== null && (
-          <>
-            {startKg !== null && ' · '}
-            Now <Value>{units.bodyWeight.format(currentKg)}</Value>
-            {changeKg !== null &&
-              ` (${units.bodyWeight.formatDelta(changeKg)})`}
-          </>
-        )}
-      </>
-    );
-  } else if (model.startDate) {
-    footerLeft = `Since ${formatDateLabel(model.startDate)}`;
-  }
-
-  let footerRight: ReactNode = null;
-  if (target) {
-    footerRight = (
-      <>
-        Target <Value>{target}</Value>
-      </>
-    );
-  } else if (model.startDate && hasWeights) {
-    footerRight = `Since ${formatShortDate(model.startDate)}`;
-  }
-
-  const progressBlocks = buildPhaseProgressBlocks(model, units);
   const isInteractive = typeof onOpenActivePhase === 'function';
   const cardContent = (
     <div data-testid="goal-plan-phase" className="flex flex-col gap-4">
@@ -995,60 +907,65 @@ const PhaseProgressCard = ({
           />
           <div className="min-w-0">
             <h3 className="text-base font-bold text-foreground truncate leading-tight">
-              {model.phaseName}
+              {phase.name}
             </h3>
             <p className="text-xs text-muted tabular-nums mt-0.5 truncate">
-              {timing}
-              {showEndDate && ` · ends ${formatShortDate(model.endDate)}`}
+              {describePhaseDay(progress)}
+              {!isFinished &&
+                ` · ends ${formatPhaseDate(expectedEnd(progress), today)}`}
             </p>
           </div>
         </div>
-        {isInteractive && (
-          <ChevronRight
-            size={18}
-            className="text-muted shrink-0"
-            aria-hidden="true"
-          />
-        )}
+        <div className="flex shrink-0 items-center gap-1.5">
+          {badge && (
+            <span
+              data-testid="goal-plan-phase-badge"
+              className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${badge.tone.pill}`}
+            >
+              {badge.label}
+            </span>
+          )}
+          {isInteractive && (
+            <ChevronRight size={18} className="text-muted" aria-hidden="true" />
+          )}
+        </div>
       </div>
 
-      {progress && progressBlocks && (
-        <div
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={progress.percent}
-          aria-label={
-            progress.kind === 'weight'
-              ? 'Progress toward target weight'
-              : 'Phase time elapsed'
-          }
-          data-testid="goal-plan-progress"
-        >
-          <div className="flex items-baseline justify-between gap-2 text-[11px] tabular-nums mb-1.5">
-            <span className="text-muted truncate">{progressBlocks.label}</span>
-            <span className="font-semibold text-foreground shrink-0">
-              {progress.percent}%
-            </span>
-          </div>
-          <div className="flex items-center gap-1">
-            {progressBlocks.segments.map((fillPct, index) => (
-              <div
-                key={index}
-                data-progress-segment={index}
-                className="flex-1 h-2 rounded-full overflow-hidden bg-surface-highlight"
-              >
-                {fillPct > 0 && (
-                  <div
-                    className="h-full rounded-full bg-accent-blue"
-                    style={{ width: `${fillPct}%` }}
-                  />
-                )}
-              </div>
-            ))}
-          </div>
+      <div
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={blocks.percent}
+        aria-label={
+          targetWeight === null
+            ? 'Phase time elapsed'
+            : 'Progress toward target weight'
+        }
+        data-testid="goal-plan-progress"
+      >
+        <div className="flex items-baseline justify-between gap-2 text-[11px] tabular-nums mb-1.5">
+          <span className="text-muted truncate">{blocks.label}</span>
+          <span className="font-semibold text-foreground shrink-0">
+            {blocks.percent}%
+          </span>
         </div>
-      )}
+        <div className="flex items-center gap-1">
+          {blocks.segments.map((fillPct, index) => (
+            <div
+              key={index}
+              data-progress-segment={index}
+              className="flex-1 h-2 rounded-full overflow-hidden bg-surface-highlight"
+            >
+              {fillPct > 0 && (
+                <div
+                  className="h-full rounded-full bg-accent-blue"
+                  style={{ width: `${fillPct}%` }}
+                />
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
 
       <CardStatSplit
         testId="goal-plan-phase-split"
@@ -1060,93 +977,59 @@ const PhaseProgressCard = ({
                 Pace
               </p>
             </div>
-            {model.startsInDays > 0 ? (
-              <>
-                <p className={`${SPLIT_VALUE_CLASS} font-bold text-foreground`}>
-                  Upcoming
-                </p>
-                <div className={SPLIT_SIGNAL_ROW_CLASS}>
-                  <p className="text-xs leading-tight text-muted truncate">
-                    Starts {formatShortDate(model.startDate)}
-                  </p>
-                </div>
-              </>
-            ) : trend ? (
-              <>
-                <p
-                  className={`${SPLIT_VALUE_CLASS} font-extrabold text-foreground`}
-                >
-                  {units.bodyWeight.formatRate(trend.weeklyRate)}
-                </p>
-                {verdict && (
-                  <div className={SPLIT_SIGNAL_ROW_CLASS}>
-                    <p
-                      className={`text-xs leading-tight truncate ${verdict.color}`}
-                    >
-                      {shortenVerdict(verdict.text)}
-                    </p>
-                  </div>
-                )}
-              </>
-            ) : currentKg !== null ? (
-              <>
-                <p className={`${SPLIT_VALUE_CLASS} font-bold text-foreground`}>
-                  Pending
-                </p>
-                <div className={SPLIT_SIGNAL_ROW_CLASS}>
-                  <p className="text-xs leading-tight text-muted truncate">
-                    Rate after {PHASE_RATE_MIN_SPAN_DAYS} days
-                  </p>
-                </div>
-              </>
-            ) : (
-              <>
-                <p className={`${SPLIT_VALUE_CLASS} font-extrabold text-muted`}>
-                  —
-                </p>
-                <div className={SPLIT_SIGNAL_ROW_CLASS}>
-                  <p className="text-xs leading-tight text-muted truncate">
-                    No weigh-in yet
-                  </p>
-                </div>
-              </>
-            )}
-            {phaseTargetRateLabel && (
+            <p
+              className={`${SPLIT_VALUE_CLASS} font-extrabold text-foreground`}
+            >
+              {resumesOn
+                ? 'Paused'
+                : kgPerWeek === null
+                  ? 'Pending'
+                  : units.bodyWeight.formatRate(kgPerWeek)}
+            </p>
+            <div className={SPLIT_SIGNAL_ROW_CLASS}>
               <p
-                data-testid="goal-plan-phase-target-rate"
-                className={SPLIT_CAPTION_CLASS}
+                className={`text-xs leading-tight truncate ${PHASE_TONE_CLASSES[resumesOn ? 'neutral' : verdict.tone].text}`}
               >
-                {phaseTargetRateLabel}
+                {resumesOn
+                  ? `Resumes ${formatPhaseDate(resumesOn, today)}`
+                  : verdict.label}
               </p>
-            )}
+            </div>
+            <p
+              data-testid="goal-plan-phase-target-rate"
+              className={SPLIT_CAPTION_CLASS}
+            >
+              {targetWeight === null
+                ? 'Hold steady'
+                : `Target ${units.bodyWeight.formatRate(progress.plannedKgPerWeek)}`}
+            </p>
           </div>
         }
         right={<AdherenceSplitCell ledger={ledger} />}
       />
 
-      {(footerLeft || footerRight) && (
-        <div
-          data-testid="goal-plan-phase-facts"
-          className="border-t border-border/50 pt-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs text-muted tabular-nums"
-        >
-          {footerLeft && (
-            <p data-testid="goal-plan-phase-start">{footerLeft}</p>
-          )}
-          {footerRight && (
-            <p data-testid="goal-plan-phase-target" className="ml-auto">
-              {footerRight}
-            </p>
-          )}
-        </div>
-      )}
+      <div
+        data-testid="goal-plan-phase-facts"
+        className="border-t border-border/50 pt-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs text-muted tabular-nums"
+      >
+        <p data-testid="goal-plan-phase-start">
+          Start <Value>{units.bodyWeight.format(startWeight)}</Value>
+          {' · '}
+          Now <Value>{units.bodyWeight.format(weight)}</Value>
+          {hasChanged && ` (${units.bodyWeight.formatDelta(change)})`}
+        </p>
+        {targetWeight !== null && (
+          <p data-testid="goal-plan-phase-target" className="ml-auto">
+            Target <Value>{units.bodyWeight.format(targetWeight)}</Value>
+          </p>
+        )}
+      </div>
 
-      {endText && (
-        <Nudge
-          tone={
-            model.state === GOAL_PLAN_STATE.PHASE_OVERDUE ? 'orange' : 'amber'
-          }
-        >
-          {endText}
+      {isFinished && (
+        <Nudge tone={stage === 'lapsed' ? 'orange' : 'amber'}>
+          {stage === 'lapsed'
+            ? 'At maintenance until the end review is done.'
+            : 'Phase complete. The end review is ready.'}
         </Nudge>
       )}
     </div>
@@ -1164,7 +1047,7 @@ const PhaseProgressCard = ({
           onClick={onOpenActivePhase}
           data-testid="goal-plan-progress-card"
           data-state={model.state}
-          aria-label={`${model.phaseName}. Open phase`}
+          aria-label={`${phase.name}. ${badge ? `${badge.label}. ` : ''}Open phase`}
           className="w-full text-left bg-surface rounded-2xl border border-border shadow-lg p-5 md:p-6 transition-all pressable-card focus-ring md:hover:border-accent-blue/40"
         >
           {cardContent}
@@ -1186,7 +1069,7 @@ export interface UseGoalPlanCardStateParams {
   selectedGoal: string;
   goalConfig?: GoalConfig | null;
   goalDurationDays?: number;
-  activePhase?: PhaseView | null;
+  phase?: PhasePlan | null;
   balanceTarget?: DeficitKcal | null;
   calorieTarget?: GoalTileInput['calorieTarget'];
   todayCalorieTarget?: number | null;
@@ -1203,7 +1086,7 @@ export const useGoalPlanCardState = ({
   selectedGoal,
   goalConfig,
   goalDurationDays,
-  activePhase,
+  phase = null,
   balanceTarget,
   calorieTarget = null,
   todayCalorieTarget = null,
@@ -1228,48 +1111,53 @@ export const useGoalPlanCardState = ({
   );
   const model = useMemo(
     () =>
-      buildGoalPlanCardModel({
-        selectedGoal,
-        goalDurationDays,
-        phase: activePhase,
-        weightEntries,
-        weightTrend,
-        alignment,
-        todayKey,
-      }),
+      phase
+        ? buildGoalPlanPhaseModel(
+            phase,
+            {
+              weightEntries: sortWeightEntries(weightEntries),
+              dailySnapshots: dailySnapshots ?? {},
+              tolerance: normalizeOnTargetTolerance(onTargetTolerance),
+            },
+            todayKey
+          )
+        : buildGoalPlanGoalModel({
+            selectedGoal,
+            goalDurationDays,
+            weightEntries,
+            weightTrend,
+            alignment,
+            todayKey,
+          }),
     [
       selectedGoal,
       goalDurationDays,
-      activePhase,
+      phase,
       weightEntries,
+      dailySnapshots,
+      onTargetTolerance,
       weightTrend,
       alignment,
       todayKey,
     ]
   );
   const isGoalState = model.state === GOAL_PLAN_STATE.GOAL;
+  const phaseStart = phase?.startDate ?? null;
   const ledger = useMemo(
     () =>
       buildDayLedgerCardSummary({
-        ...(isGoalState || !activePhase
-          ? { snapshots: dailySnapshots, todayKey }
-          : selectPhaseLedgerInput({
-              phase: activePhase,
-              snapshots: dailySnapshots,
-              todayKey,
-            })),
+        // Only the phase's own days count for it.
+        snapshots: phaseStart
+          ? Object.values(dailySnapshots ?? {}).filter(
+              ({ date }) => date >= phaseStart
+            )
+          : (dailySnapshots ?? undefined),
+        todayKey,
         currentGoal: selectedGoal,
         tolerance: onTargetTolerance,
         windowDays: GOAL_PLAN_STRIP_DAYS,
       }),
-    [
-      isGoalState,
-      activePhase,
-      dailySnapshots,
-      selectedGoal,
-      onTargetTolerance,
-      todayKey,
-    ]
+    [phaseStart, dailySnapshots, selectedGoal, onTargetTolerance, todayKey]
   );
 
   // A phase can own a smart delta that differs from the goal's nominal one.
@@ -1335,7 +1223,6 @@ export interface GoalTodayCardProps {
   isGoalState: boolean;
   description?: string;
   calorieSummary: GoalPlanDerivedState['calorieSummary'];
-  isGoalLocked?: boolean;
   onGoalClick?: () => void;
   onOpenBreakdown?: GoalCapReadoutProps['onClick'];
   onOpenGoalInfo?: () => void;
@@ -1354,7 +1241,6 @@ export const GoalTodayCard = ({
   isGoalState,
   description,
   calorieSummary,
-  isGoalLocked,
   onGoalClick,
   onOpenBreakdown,
   onOpenGoalInfo,
@@ -1444,24 +1330,11 @@ export const GoalTodayCard = ({
                 <button
                   type="button"
                   onClick={onOpenActivePhase}
-                  data-testid="goal-plan-lock-badge"
                   aria-label="Set by your phase. Open phase"
                   className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-semibold transition-colors pressable-inline focus-ring ${capActionClass}`}
                 >
-                  <Lock size={14} aria-hidden="true" />
                   <span>Open phase</span>
                   <ChevronRight size={15} aria-hidden="true" />
-                </button>
-              ) : isGoalLocked ? (
-                <button
-                  type="button"
-                  disabled
-                  data-testid="goal-plan-lock-badge"
-                  aria-label="Set by your phase"
-                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-semibold cursor-default opacity-75 ${capActionClass}`}
-                >
-                  <Lock size={14} aria-hidden="true" />
-                  <span>Phase</span>
                 </button>
               ) : (
                 typeof onGoalClick === 'function' && (
@@ -1538,7 +1411,6 @@ export const GoalTodayCard = ({
 export interface GoalPlanProgressSectionProps {
   selectedGoal: string;
   goalConfig?: GoalConfig | null;
-  activePhase?: PhaseView | null;
   model: GoalPlanDerivedState['model'];
   ledger: GoalPlanDerivedState['ledger'];
   units: GoalPlanDerivedState['units'];
@@ -1557,7 +1429,6 @@ export interface GoalPlanProgressSectionProps {
 export const GoalPlanProgressSection = ({
   selectedGoal,
   goalConfig,
-  activePhase,
   model,
   ledger,
   units,
@@ -1597,7 +1468,6 @@ export const GoalPlanProgressSection = ({
       key={model.state}
       model={model}
       ledger={ledger}
-      goalType={activePhase?.goalType ?? ''}
       units={units}
       onOpenActivePhase={onOpenActivePhase}
       standalone={standalone}
@@ -1619,8 +1489,7 @@ export const GoalPlanCard = ({
   selectedGoal,
   goalConfig,
   goalDurationDays,
-  isGoalLocked,
-  activePhase,
+  phase,
   balanceTarget,
   calorieTarget = null,
   todayCalorieTarget = null,
@@ -1651,7 +1520,7 @@ export const GoalPlanCard = ({
       selectedGoal,
       goalConfig,
       goalDurationDays,
-      activePhase,
+      phase,
       balanceTarget,
       calorieTarget,
       todayCalorieTarget,
@@ -1676,7 +1545,6 @@ export const GoalPlanCard = ({
         isGoalState={isGoalState}
         description={description}
         calorieSummary={calorieSummary}
-        isGoalLocked={isGoalLocked}
         onGoalClick={onGoalClick}
         onOpenBreakdown={onOpenBreakdown}
         onOpenGoalInfo={onOpenGoalInfo}
@@ -1690,7 +1558,6 @@ export const GoalPlanCard = ({
       <GoalPlanProgressSection
         selectedGoal={selectedGoal}
         goalConfig={goalConfig}
-        activePhase={activePhase}
         model={model}
         ledger={ledger}
         units={units}

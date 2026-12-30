@@ -68,6 +68,7 @@ const HISTORY_FIELDS: (keyof HistoryData)[] = [
   'cachedFoods',
   'dailySnapshots',
   'dailyNeatOverrides',
+  'dayNotes',
   'heartRateEntries',
 ];
 

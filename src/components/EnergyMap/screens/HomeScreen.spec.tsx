@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HomeScreen } from './HomeScreen.tsx';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
 import { getTodayDateKey } from '../../../utils/data/dateKeys.ts';
+import { makePhase } from '../../../../tests/helpers/phasePlanFixtures.ts';
 import type { DateKey } from '../../../types/primitives.ts';
 import type { StepEntry } from '../../../types/measurements.ts';
 import type {
@@ -63,7 +64,6 @@ const renderHomeScreen = (props = {}) => {
         stepEntries: [{ date: today, steps: 6000 }] as StepEntry[],
       }}
       selectedGoal="maintenance"
-      isGoalLocked={false}
       trainingSessions={[]}
       trainingCalories={440}
       cardioSessions={[]}
@@ -238,7 +238,6 @@ describe("HomeScreen Today's Activity Burn", () => {
         stepEntries: [{ date: today, steps: 6000 }] as StepEntry[],
       },
       selectedGoal: 'maintenance' as const,
-      isGoalLocked: false,
       trainingSessions: [],
       cardioSessions: [],
       calculateCardioCalories: () => 0,
@@ -444,7 +443,6 @@ describe("HomeScreen Today's Activity Burn", () => {
           customTdeeModifierPercent: 10,
         }}
         selectedGoal="maintenance"
-        isGoalLocked={false}
         calculateCardioCalories={() => 0}
         onOpenTodayBreakdown={vi.fn()}
       />
@@ -466,7 +464,6 @@ describe("HomeScreen Today's Activity Burn", () => {
           customTdeeModifierPercent: 10,
         }}
         selectedGoal="maintenance"
-        isGoalLocked={false}
         calculateCardioCalories={() => 0}
         onOpenTodayBreakdown={vi.fn()}
       />
@@ -522,7 +519,6 @@ describe("HomeScreen Today's Activity Burn", () => {
         calculateCardioCalories={calcCardio}
         totalCardioBurn={508}
         selectedGoal="maintenance"
-        isGoalLocked={false}
         onOpenTodayBreakdown={vi.fn()}
       />
     );
@@ -614,22 +610,11 @@ describe('HomeScreen card order', () => {
 
   it('reorders the Active Phase card when a phase is active', () => {
     useEnergyMapStore.setState({
-      phases: [
-        {
-          id: 1,
-          name: 'Spring Cut',
-          startDate: '2026-10-01' as DateKey,
-          endDate: null,
-          goalType: 'cutting',
-          targetWeight: null,
-          targetBodyFat: null,
-          startingWeight: 80,
-          status: 'active',
-          color: 'bg-accent-blue',
-          createdAt: 1700000000000,
-          dailyLogs: {},
-          metrics: {},
-        },
+      phasePlans: [
+        makePhase(
+          { name: 'Spring Cut', startDate: '2026-10-01' as DateKey },
+          { from: '2026-10-01' as DateKey }
+        ),
       ],
     });
 

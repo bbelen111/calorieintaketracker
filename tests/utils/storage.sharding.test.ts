@@ -255,6 +255,15 @@ test('reconstructHistoryFromDexieDocuments rebuilds phaseLogV2 from sharded docs
     'phase-1:2026-03-21'
   );
 });
+test('day notes are rebuilt per day; empty and undated ones are dropped', () => {
+  const note = { text: 'Long hike', updatedAt: 1 };
+  const { historyData } = reconstructHistoryFromDexieDocuments([
+    { id: 'dayNotes:2026-03-21', payload: note },
+    { id: 'dayNotes:2026-03-22', payload: { text: ' ', updatedAt: 1 } },
+    { id: 'dayNotes:someday', payload: note },
+  ]);
+  assert.deepEqual(historyData.dayNotes, { '2026-03-21': note });
+});
 test('reconstructHistoryFromDexieDocuments rebuilds dailyNeatOverrides from sharded docs', () => {
   const documents = [
     {

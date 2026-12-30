@@ -503,7 +503,7 @@ describe('useCalorieTargetAndBreakdown', () => {
     ]);
   });
 
-  it('guards bidirectional Goal <-> Breakdown modal links and respects goal lock', () => {
+  it('guards bidirectional Goal <-> Breakdown modal links ', () => {
     const { result, openGoalModal, setTempSelectedGoal } = renderController();
 
     // Opening breakdown from goal modal opens breakdown when closed
@@ -541,14 +541,14 @@ describe('useCalorieTargetAndBreakdown', () => {
     });
     expect(openGoalModal).toHaveBeenCalledWith('bulking');
 
-    // Locked by active phase: no-op
-    const locked = renderController({ isGoalSetByPhase: true });
+    // During a phase it leads to editing or ending that phase.
+    const phased = renderController({ isGoalSetByPhase: true });
     act(() => {
-      locked.result.current.controller.handleOpenGoalModalFromBreakdown(
+      phased.result.current.controller.handleOpenGoalModalFromBreakdown(
         'cutting'
       );
     });
-    expect(locked.openGoalModal).not.toHaveBeenCalled();
+    expect(phased.openGoalModal).toHaveBeenCalledTimes(1);
   });
 
   it('prices auto-bumped eating targets with quickEstimateTefContext so crossing the plan never drops the target', () => {

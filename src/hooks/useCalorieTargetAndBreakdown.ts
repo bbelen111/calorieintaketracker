@@ -857,9 +857,6 @@ export const useCalorieTargetAndBreakdown = ({
 
   const handleOpenGoalModalFromBreakdown = useCallback(
     (initialGoalKey?: unknown) => {
-      if (isGoalSetByPhase) {
-        return;
-      }
       if (isGoalOpen && !isGoalClosing) {
         if (typeof initialGoalKey === 'string' && isGoalKey(initialGoalKey)) {
           setTempSelectedGoal(initialGoalKey);
@@ -872,7 +869,6 @@ export const useCalorieTargetAndBreakdown = ({
     [
       closeCalorieBreakdown,
       isGoalClosing,
-      isGoalSetByPhase,
       isGoalOpen,
       openGoalModal,
       setTempSelectedGoal,

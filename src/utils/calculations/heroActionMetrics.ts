@@ -34,7 +34,9 @@ import {
 } from './macroRecommendations.ts';
 import { getTodayDateKey } from '../data/dateKeys.ts';
 import { toDeficitKcal } from './energySign.ts';
+import { plannedEnd } from '../phases/phasePlanning.ts';
 import type { HeroMetric } from '../../constants/appearance/heroAction.ts';
+import type { PhasePlan } from '../../types/phasePlan.ts';
 import type { UserDataInput } from '../../types/userData.ts';
 import type { UnitFormatter } from '../units/unitFormatter.ts';
 import type { SnapshotsInput } from './dayLedgerPresentation.ts';
@@ -45,7 +47,6 @@ export type HeroActionTone =
 type ToneTarget = 'caption' | 'label' | 'warning';
 type WarningSeverity = 'warning' | 'critical';
 type Energy = UnitFormatter['energy'];
-type HeroPhase = { startDate?: string; endDate?: string | null };
 
 /** A latest reading the caller has already formatted. */
 export interface HeroReading {
@@ -106,7 +107,7 @@ interface HeroActionInput {
   tdee?: number;
   /** Positive = deficit. */
   goalDailyBalanceTarget?: DeficitKcal;
-  activePhase?: HeroPhase | null;
+  phase?: PhasePlan | null;
   restingHr?: number | null;
   exerciseBurn?: number;
   weight?: HeroReading | null;
@@ -607,10 +608,10 @@ const buildRollingBalanceModel = ({
 };
 
 const buildPhaseModel = ({
-  activePhase,
+  phase,
   todayKey,
 }: {
-  activePhase: HeroPhase | null;
+  phase: PhasePlan | null;
   todayKey: string;
 }) => {
   const base: ModelBase = {
@@ -621,43 +622,15 @@ const buildPhaseModel = ({
     action: 'Open active phase',
     progress: null,
   };
-  const noPhase = () =>
-    makeModel({
-      ...base,
-      current: 'No phase',
-      unit: '',
-    });
-
-  if (!activePhase || !activePhase.startDate) {
-    return noPhase();
-  }
-  const elapsed = diffDays(activePhase.startDate, todayKey);
-  if (elapsed == null) {
-    return noPhase();
-  }
-  if (elapsed < 0) {
-    return makeModel({
-      ...base,
-      current: 'Not started',
-      unit: '',
-    });
-  }
-
-  const span = activePhase.endDate
-    ? diffDays(activePhase.startDate, activePhase.endDate)
+  const elapsed = phase?.startDate ? diffDays(phase.startDate, todayKey) : null;
+  const span = phase?.startDate
+    ? diffDays(phase.startDate, plannedEnd(phase))
     : null;
-  const total = span != null && span >= 0 ? span + 1 : null;
-  const day = elapsed + 1;
-
-  if (total == null) {
-    return makeModel({
-      ...base,
-      current: `Day ${formatInt(day)}`,
-      unit: '',
-      tileUnit: 'No end date',
-    });
+  if (elapsed == null || elapsed < 0 || span == null) {
+    return makeModel({ ...base, current: 'No phase', unit: '' });
   }
-
+  const day = elapsed + 1;
+  const total = span + 1;
   const clampedDay = Math.min(day, total);
   return makeModel({
     ...base,
@@ -789,7 +762,7 @@ const buildMeasurementModel = ({
  * @param args.stepGoal daily step goal
  * @param args.tdee today's goal-seeded TDEE
  * @param args.goalDailyBalanceTarget phase-lock-aware target, positive = deficit
- * @param args.activePhase the active phase (`startDate` / `endDate`)
+ * @param args.phase the running phase
  * @param args.restingHr resting HR baseline as of today
  * @param args.exerciseBurn training + cardio kcal today
  * @param args.weight latest weigh-in, pre-formatted
@@ -806,7 +779,7 @@ export const buildHeroActionModel = ({
   stepGoal = null,
   tdee = 0,
   goalDailyBalanceTarget = toDeficitKcal(0),
-  activePhase = null,
+  phase = null,
   restingHr = null,
   exerciseBurn = 0,
   weight = null,
@@ -865,7 +838,7 @@ export const buildHeroActionModel = ({
         energy: units.energy,
       });
     case HERO_ACTION_METRICS.PHASE:
-      return buildPhaseModel({ activePhase, todayKey });
+      return buildPhaseModel({ phase, todayKey });
     case HERO_ACTION_METRICS.STREAK:
       return buildStreakModel({
         snapshots: userData?.dailySnapshots,

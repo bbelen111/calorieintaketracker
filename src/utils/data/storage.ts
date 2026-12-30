@@ -156,6 +156,7 @@ import type {
 import type { DailySnapshot, DailySnapshots } from '../../types/snapshots.ts';
 import type {
   DailyNeatOverride,
+  DayNote,
   HeartRateSensor,
   HistoryData,
   SmoothingMethod,
@@ -193,6 +194,7 @@ interface ShardTypes {
   phasePlans: [PhasePlan, Ordered<PhasePlan>, string];
   dailySnapshots: [DailySnapshot, DailySnapshot, DateKey];
   dailyNeatOverrides: [DailyNeatOverride, DailyNeatOverride, DateKey];
+  dayNotes: [DayNote, DayNote, DateKey];
   heartRateEntries: [HeartRateEntry, HeartRateEntry | null, DateKey];
 }
 
@@ -248,6 +250,7 @@ const HISTORY_FIELDS: string[] = [
   'cachedFoods',
   'dailySnapshots',
   'dailyNeatOverrides',
+  'dayNotes',
   'heartRateEntries',
 ];
 
@@ -299,6 +302,23 @@ const buildPhaseLogV2Indexes = (
     logIdsByPhaseId,
     logIdByPhaseDate,
   };
+};
+
+/** Keeps the note objects themselves: saving compares references. */
+const normalizeDayNotes = (value: unknown): HistoryData['dayNotes'] => {
+  const notes: HistoryData['dayNotes'] = {};
+  Object.entries(isRecord(value) ? value : {}).forEach(([key, note]) => {
+    const date = normalizeDateKey(key);
+    if (
+      date &&
+      isRecord(note) &&
+      typeof note.text === 'string' &&
+      note.text.trim()
+    ) {
+      notes[date] = note as unknown as DayNote;
+    }
+  });
+  return notes;
 };
 
 const SHARDED_HISTORY_FIELD_CONFIG: {
@@ -752,6 +772,21 @@ const SHARDED_HISTORY_FIELD_CONFIG: {
 
       return next;
     },
+  },
+  dayNotes: {
+    prefix: 'dayNotes:',
+    shardEntries: (value) =>
+      entriesOf(normalizeDayNotes(value)).map(([key, note]) => ({
+        key,
+        source: note,
+        sourceRef: note,
+        order: 0,
+      })),
+    toPayload: ({ source }) => source,
+    fromDocuments: (documents) =>
+      normalizeDayNotes(
+        Object.fromEntries(documents.map(({ key, payload }) => [key, payload]))
+      ),
   },
   heartRateEntries: {
     prefix: 'heartRateEntries:',
@@ -1801,6 +1836,7 @@ export const getDefaultEnergyMapData = (): UserData => ({
   pinnedTrainingTypes: [],
   cachedFoods: [], // Foods fetched from the online catalog (food cloud, OpenFoodFacts barcode, etc.)
   dailySnapshots: {}, // { 'YYYY-MM-DD': { date, tdee, intake, deficit, stepCount, ... } }
+  dayNotes: {},
   dailyNeatOverrides: {}, // { 'YYYY-MM-DD': { multiplier, presetKey, label, updatedAt } }
   // [{ date, restingHr, restingHrMethod: 'device'|'manual'|'estimated'|null, avgHr, minHr, maxHr, vo2Max, updatedAt }]
   heartRateEntries: [],
@@ -2351,6 +2387,7 @@ function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
     dailySnapshots: normalizeDailySnapshots(
       normalizedInput.dailySnapshots ?? defaults.dailySnapshots
     ),
+    dayNotes: normalizeDayNotes(normalizedInput.dayNotes),
     dailyNeatOverrides: normalizeDailyNeatOverrides(
       normalizedInput.dailyNeatOverrides ?? defaults.dailyNeatOverrides
     ),
