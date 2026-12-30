@@ -479,7 +479,7 @@ export const HomeScreen = memo(function HomeScreen({
       bmr: state.bmr,
       calculateTargetForGoal: state.calculateTargetForGoal,
       heartRateProfile: state.heartRateProfile,
-      isGoalLockedByActivePhase: state.isGoalLockedByActivePhase,
+      isGoalSetByPhase: state.isGoalSetByPhase,
       activePhaseId: state.activePhaseId,
       activePhase: state.activePhase,
       phases: state.phases,
@@ -707,7 +707,7 @@ export const HomeScreen = memo(function HomeScreen({
       cardioTypes: resolvedCardioTypes,
       trainingTypes: resolvedTrainingTypes,
       heartRateProfile: store.heartRateProfile,
-      isGoalLockedByActivePhase: store.isGoalLockedByActivePhase,
+      isGoalSetByPhase: store.isGoalSetByPhase,
       activePhaseId: store.activePhaseId,
     }),
     [
@@ -716,7 +716,7 @@ export const HomeScreen = memo(function HomeScreen({
       resolvedCardioTypes,
       resolvedTrainingTypes,
       store.heartRateProfile,
-      store.isGoalLockedByActivePhase,
+      store.isGoalSetByPhase,
       store.activePhaseId,
     ]
   );

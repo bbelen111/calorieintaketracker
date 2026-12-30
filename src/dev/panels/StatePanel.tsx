@@ -46,6 +46,7 @@ const PROFILE_HISTORY_FIELDS: (keyof HistoryData)[] = [
   'stepEntries',
   'nutritionData',
   'phaseLogV2',
+  'phasePlans',
   'cardioSessions',
   'trainingSessions',
   'cachedFoods',
@@ -142,7 +143,7 @@ export const StatePanel = () => {
         selectedGoal: state.selectedGoal,
         goalDailyBalanceTarget: state.goalDailyBalanceTarget,
         goalDurationDays: state.goalDurationDays,
-        isGoalLockedByActivePhase: state.isGoalLockedByActivePhase,
+        isGoalSetByPhase: state.isGoalSetByPhase,
         activePhaseId: state.activePhaseId,
       },
       counts: {
@@ -171,7 +172,7 @@ export const StatePanel = () => {
       state.selectedGoal,
       state.goalDailyBalanceTarget,
       state.goalDurationDays,
-      state.isGoalLockedByActivePhase,
+      state.isGoalSetByPhase,
       state.activePhaseId,
       state.phases,
       userData,
@@ -277,7 +278,7 @@ export const StatePanel = () => {
           <DevStat label="Goal duration days" value={state.goalDurationDays} />
           <DevStat
             label="Goal locked by phase"
-            value={String(Boolean(state.isGoalLockedByActivePhase))}
+            value={String(Boolean(state.isGoalSetByPhase))}
           />
           <DevStat
             label="Active phase"
@@ -357,14 +358,14 @@ export const StatePanel = () => {
             <DevField
               label="Selected goal"
               hint={
-                state.isGoalLockedByActivePhase
+                state.isGoalSetByPhase
                   ? `Locked while active phase runs (${state.activePhase?.goalType ?? state.selectedGoal}).`
                   : undefined
               }
             >
               <select
                 value={state.selectedGoal}
-                disabled={Boolean(state.isGoalLockedByActivePhase)}
+                disabled={Boolean(state.isGoalSetByPhase)}
                 onChange={(event) => {
                   const goalKey = matchOption(GOAL_KEYS, event.target.value);
                   if (goalKey) handleGoalChange(goalKey);

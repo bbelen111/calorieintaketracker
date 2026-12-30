@@ -71,7 +71,7 @@ const renderController = (overrides: Overrides<Options> = {}) => {
     stepGoal: overrides.stepGoal ?? 10000,
     nutritionData: overrides.nutritionData ?? {},
     heartRateProfile: overrides.heartRateProfile ?? null,
-    isGoalLockedByActivePhase: overrides.isGoalLockedByActivePhase ?? false,
+    isGoalSetByPhase: overrides.isGoalSetByPhase ?? false,
     activePhaseId: overrides.activePhaseId ?? null,
     todayDateKey: overrides.todayDateKey ?? TODAY,
     trackerSelectedDate: overrides.trackerSelectedDate ?? TODAY,
@@ -182,7 +182,7 @@ describe('useCalorieTargetAndBreakdown', () => {
       stepGoal: 10000,
       nutritionData,
       heartRateProfile: null,
-      isGoalLockedByActivePhase: false,
+      isGoalSetByPhase: false,
       activePhaseId: null,
       todayDateKey: TODAY,
       trackerSelectedDate: TODAY,
@@ -544,7 +544,7 @@ describe('useCalorieTargetAndBreakdown', () => {
     expect(openGoalModal).toHaveBeenCalledWith('bulking');
 
     // Locked by active phase: no-op
-    const locked = renderController({ isGoalLockedByActivePhase: true });
+    const locked = renderController({ isGoalSetByPhase: true });
     act(() => {
       locked.result.current.controller.handleOpenGoalModalFromBreakdown(
         'cutting'

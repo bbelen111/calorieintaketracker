@@ -382,7 +382,7 @@ const useLiveHeroModels = ({
       cardioTypes: state.cardioTypes,
       trainingTypes: state.trainingTypes,
       heartRateProfile: state.heartRateProfile,
-      isGoalLockedByActivePhase: state.isGoalLockedByActivePhase,
+      isGoalSetByPhase: state.isGoalSetByPhase,
       activePhaseId: state.activePhaseId,
       activePhase: state.activePhase,
       goalDailyBalanceTarget: state.goalDailyBalanceTarget,
@@ -478,7 +478,7 @@ const useLiveHeroModels = ({
       cardioTypes: store.cardioTypes,
       trainingTypes: store.trainingTypes,
       heartRateProfile: store.heartRateProfile,
-      isGoalLockedByActivePhase: store.isGoalLockedByActivePhase,
+      isGoalSetByPhase: store.isGoalSetByPhase,
       activePhaseId: store.activePhaseId,
     }),
     [
@@ -487,7 +487,7 @@ const useLiveHeroModels = ({
       store.cardioTypes,
       store.trainingTypes,
       store.heartRateProfile,
-      store.isGoalLockedByActivePhase,
+      store.isGoalSetByPhase,
       store.activePhaseId,
     ]
   );

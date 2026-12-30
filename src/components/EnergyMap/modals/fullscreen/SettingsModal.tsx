@@ -804,7 +804,7 @@ export const SettingsModal = ({
       weightEntries: state.weightEntries ?? [],
       bodyFatEntries: state.bodyFatEntries ?? [],
       dailySnapshots: state.dailySnapshots ?? {},
-      isGoalLockedByActivePhase: state.isGoalLockedByActivePhase,
+      isGoalSetByPhase: state.isGoalSetByPhase,
       goalDailyBalanceTarget: state.goalDailyBalanceTarget,
       goalDurationDays: state.goalDurationDays,
     }),
@@ -820,7 +820,7 @@ export const SettingsModal = ({
   const resolvedIsGoalLocked =
     typeof isGoalLocked === 'boolean'
       ? isGoalLocked
-      : Boolean(store.isGoalLockedByActivePhase);
+      : Boolean(store.isGoalSetByPhase);
   const resolvedGoalDailyBalanceTarget = resolvedIsGoalLocked
     ? Number.isFinite(Number(resolvedUserDataSource?.phaseGoalCalorieDelta))
       ? toDeficitKcal(

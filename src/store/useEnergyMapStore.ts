@@ -10,7 +10,6 @@ import {
   calculateTrainingSessionCalories,
   getTotalCardioBurnForDate,
   getTotalTrainingBurnForDate,
-  isGoalKey,
   resolveGoalCalorieDelta,
 } from '../utils/calculations/calculations.ts';
 import { clampCustomTdeeModifierPercent } from '../utils/calculations/customTdeeModifier.ts';
@@ -75,7 +74,6 @@ import {
   areDailySnapshotsEquivalent,
   buildDailySnapshot,
   getPreviousDateKey,
-  reconcileSnapshotGoalsWithPhases,
 } from '../utils/calculations/dailySnapshots.ts';
 import {
   PHASE_STATUS,
@@ -86,6 +84,15 @@ import {
   upsertPhaseLogV2DailyLog,
 } from '../utils/data/phaseLogV2.ts';
 import { hasNutritionEntriesForDate } from '../utils/phases/phases.ts';
+import { syncPhaseGoal } from '../utils/phases/phaseGoalSync.ts';
+import { findCurrentPhase } from '../utils/phases/phaseProgress.ts';
+import {
+  closePhase,
+  nextPhaseStart,
+  startQueuedPhase,
+} from '../utils/phases/phaseReview.ts';
+import { trendWeightOn } from '../utils/phases/phaseTrend.ts';
+import type { PhasePlan } from '../types/phasePlan.ts';
 import {
   getTodayDateKey,
   normalizeDateKey,
@@ -262,25 +269,15 @@ const DEFAULT_TRAINING_TYPE_CATALOG: TrainingTypeCatalog =
 /**
  * Resolve the active-phase calorie-delta override for a goal, mirroring the
  * rule `deriveState` uses for `goalDailyBalanceTarget`. Shared by
- * `calculateTargetForGoal` and the daily-snapshot builder so a locked phase
+ * `calculateTargetForGoal` and the daily-snapshot builder so a phase's
  * delta seeds the snapshot's target-mode TEF exactly like the live display.
  */
 const resolveGoalDeltaOverride = (
   storeState: EnergyMapState,
   goalKey: string | undefined
 ): SurplusKcal | null => {
-  const phaseGoalDelta = Number(storeState.userData?.phaseGoalCalorieDelta);
-  const phaseGoalDeltaSourcePhaseId =
-    storeState.userData?.phaseGoalCalorieDeltaSourcePhaseId;
-  const shouldApplyPhaseDelta =
-    storeState.isGoalLockedByActivePhase &&
-    goalKey === storeState.selectedGoal &&
-    phaseGoalDeltaSourcePhaseId != null &&
-    phaseGoalDeltaSourcePhaseId === storeState.activePhaseId &&
-    Number.isFinite(phaseGoalDelta);
-
-  return shouldApplyPhaseDelta
-    ? toSurplusKcal(Math.round(phaseGoalDelta))
+  return goalKey === storeState.selectedGoal
+    ? (storeState.userData?.phaseGoalCalorieDelta ?? null)
     : null;
 };
 
@@ -557,35 +554,9 @@ const getCachedNormalizedPhaseLogV2 = (
 };
 
 /**
- * While a phase is active it sets the goal ("Set by your phase"), so its goal
- * type IS `selectedGoal`. Every reader of the goal - the Home tile's label,
- * today's snapshot (`goalAtSnapshot`), Staged AT, goal verdicts, ledger
- * streaks - then agrees with the phase and with the delta it applies. Without
- * this a bulk phase started from Maintenance read "Maintenance, +692 kcal
- * surplus", and a goal-mode phase never applied its goal at all (the lock then
- * kept the user from fixing it). Enforced here because every write (actions,
- * hydration, import) passes through it; an unknown goal type is left alone.
- * When the phase ends, its goal stays selected and the lock lifts.
+ * Every write (actions, hydration, import) passes through here, so the goal,
+ * the calories and the protein always match the phase that runs today.
  */
-const syncSelectedGoalToActivePhase = (
-  userData: UserData,
-  phaseLogV2: PhaseLogV2
-): UserData => {
-  const activePhaseId = phaseLogV2?.activePhaseId;
-  const activePhase =
-    activePhaseId != null ? phaseLogV2.phasesById?.[activePhaseId] : null;
-  if (activePhase?.status !== PHASE_STATUS.ACTIVE) {
-    return userData;
-  }
-
-  const goalKey = activePhase.goalType;
-  if (!isGoalKey(goalKey) || goalKey === userData?.selectedGoal) {
-    return userData;
-  }
-
-  return { ...userData, selectedGoal: goalKey, goalChangedAt: Date.now() };
-};
-
 const normalizePhaseStateForUserData = (userData: UserData): UserData => {
   const normalizedPhaseLogV2 = getCachedNormalizedPhaseLogV2(
     userData?.phaseLogV2
@@ -596,25 +567,7 @@ const normalizePhaseStateForUserData = (userData: UserData): UserData => {
       ? userData
       : { ...userData, phaseLogV2: normalizedPhaseLogV2 };
 
-  return syncSelectedGoalToActivePhase(withPhaseLog, normalizedPhaseLogV2);
-};
-
-/**
- * Hydration / import: the per-write phase normalization, plus the history
- * repair for days recorded before the goal followed the phase (see
- * `reconcileSnapshotGoalsWithPhases`). Load-time only: it scans every
- * snapshot, which the per-write path must never do.
- */
-const normalizeLoadedUserData = (data: UserData): UserData => {
-  const userData = normalizePhaseStateForUserData(data);
-  const dailySnapshots = reconcileSnapshotGoalsWithPhases(
-    userData.dailySnapshots,
-    Object.values(userData.phaseLogV2?.phasesById ?? {})
-  );
-
-  return dailySnapshots === userData.dailySnapshots
-    ? userData
-    : { ...userData, dailySnapshots };
+  return syncPhaseGoal(withPhaseLog, getTodayDateKey(), Date.now());
 };
 
 /**
@@ -860,22 +813,9 @@ const deriveState = (userData: UserData) => {
   const goalChangedAt = Number(userData.goalChangedAt) || Date.now();
 
   // Canonical daily goal balance target (positive = deficit) for analytics like
-  // Rolling Energy Balance. Mirrors the phase-lock rule used by
-  // `calculateTargetForGoal` so the UI never duplicates business logic.
-  const activePhaseId = phaseView.activePhaseId;
-  const phaseGoalDeltaSourcePhaseId =
-    userData?.phaseGoalCalorieDeltaSourcePhaseId;
-  const phaseGoalDelta = Number(userData?.phaseGoalCalorieDelta);
-  const isPhaseDeltaOwned =
-    phaseGoalDeltaSourcePhaseId != null &&
-    phaseGoalDeltaSourcePhaseId === activePhaseId &&
-    Number.isFinite(phaseGoalDelta);
+  // Rolling Energy Balance: the running phase's own change, else the goal's.
   const goalDailyBalanceTarget = surplusToDeficit(
-    activePhase?.status === PHASE_STATUS.ACTIVE &&
-      activePhase?.id != null &&
-      isPhaseDeltaOwned
-      ? toSurplusKcal(Math.round(phaseGoalDelta))
-      : resolveGoalCalorieDelta(selectedGoal)
+    userData.phaseGoalCalorieDelta ?? resolveGoalCalorieDelta(selectedGoal)
   );
 
   return {
@@ -911,8 +851,8 @@ const deriveState = (userData: UserData) => {
     phaseLogV2,
     activePhaseId: phaseView.activePhaseId,
     activePhase,
-    isGoalLockedByActivePhase:
-      activePhase?.status === PHASE_STATUS.ACTIVE && activePhase?.id != null,
+    phasePlans: userData.phasePlans ?? [],
+    isGoalSetByPhase: userData.phaseGoalCalorieDeltaSourcePhaseId != null,
     theme: userData.theme ?? 'dark',
   };
 };
@@ -1000,6 +940,24 @@ const updateUserData = (
       ...deriveState(nextUserData),
     };
   });
+};
+
+/** One change to the phases; today's record follows the plan at once. */
+const writePhases = (
+  set: SetState,
+  get: GetState,
+  change: (phases: PhasePlan[], today: DateKey) => PhasePlan[]
+): void => {
+  const today = getTodayDateKey();
+  const before = get().userData;
+  updateUserData(set, get, (prev) => {
+    const phases = prev.phasePlans ?? [];
+    const next = change(phases, today);
+    return next === phases ? prev : { ...prev, phasePlans: next };
+  });
+  if (get().userData !== before) {
+    get().upsertDailySnapshot(today);
+  }
 };
 
 /**
@@ -1146,7 +1104,7 @@ export const useEnergyMapStore = createWithEqualityFn<
         return;
       }
       const data = await loadEnergyMapData();
-      const nextUserData = normalizeLoadedUserData(data);
+      const nextUserData = normalizePhaseStateForUserData(data);
       set({
         userData: nextUserData,
         ...deriveState(nextUserData),
@@ -1194,7 +1152,7 @@ export const useEnergyMapStore = createWithEqualityFn<
       }
       await clearImportBatches();
 
-      const nextUserData = normalizeLoadedUserData(persisted);
+      const nextUserData = normalizePhaseStateForUserData(persisted);
       set({ userData: nextUserData, ...deriveState(nextUserData) });
 
       seedSnapshotsAfterLoad(get, {
@@ -1430,7 +1388,8 @@ export const useEnergyMapStore = createWithEqualityFn<
     },
 
     setSelectedGoal: (goalKey, changedAt = Date.now()) => {
-      if (get().isGoalLockedByActivePhase) {
+      // The running phase would set its own goal again on this very write.
+      if (get().isGoalSetByPhase) {
         return;
       }
 
@@ -2485,6 +2444,85 @@ export const useEnergyMapStore = createWithEqualityFn<
       }
     },
 
+    startPhase: (draft) => {
+      const id = `phase-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const now = Date.now();
+      writePhases(set, get, (phases, today) => {
+        // One phase at a time: the next one waits for this one's review.
+        const waits = findCurrentPhase(phases, today) !== null;
+        return [
+          ...phases,
+          {
+            ...draft,
+            id,
+            startDate: waits ? null : draft.startDate,
+            breaks: [],
+            checkIns: [],
+            closing: null,
+            createdAt: now,
+            updatedAt: now,
+          },
+        ];
+      });
+      return id;
+    },
+
+    changePhase: (phaseId, change) => {
+      writePhases(set, get, (phases) => {
+        const next = phases.map((phase) =>
+          phase.id === phaseId ? change(phase, Date.now()) : phase
+        );
+        return next.some((phase, index) => phase !== phases[index])
+          ? next
+          : phases;
+      });
+    },
+
+    endPhase: (phaseId, { nextGoal, startNext = false } = {}) => {
+      const now = Date.now();
+      const { onTargetToleranceKcal } = get().userData;
+      writePhases(set, get, (phases, today) => {
+        const { weightEntries, dailySnapshots } = get();
+        const phase = phases.find(({ id }) => id === phaseId);
+        if (!phase || phase.closing || phase.startDate === null) {
+          return phases;
+        }
+        const closed = closePhase(
+          phase,
+          { weightEntries, dailySnapshots, tolerance: onTargetToleranceKcal },
+          today,
+          now,
+          nextGoal
+        );
+        const waiting = startNext
+          ? phases.find(
+              (entry) => entry.startDate === null && entry.closing === null
+            )
+          : undefined;
+        const weight = trendWeightOn(phase, weightEntries, today);
+        return phases.map((entry) => {
+          if (entry === phase) {
+            return closed;
+          }
+          return entry === waiting
+            ? startQueuedPhase(
+                entry,
+                nextPhaseStart(closed, today),
+                weight,
+                now
+              )
+            : entry;
+        });
+      });
+    },
+
+    removePhase: (phaseId) => {
+      writePhases(set, get, (phases) => {
+        const next = phases.filter(({ id }) => id !== phaseId);
+        return next.length === phases.length ? phases : next;
+      });
+    },
+
     createPhase: (phaseData) => {
       const { weightEntries, bodyFatEntries, userData } = get();
       const latestEntry = weightEntries.length
@@ -3132,6 +3170,12 @@ export const runDayTurnoverSnapshots = (
     if (previousDateKey) {
       storeState.upsertDailySnapshot(previousDateKey);
     }
+    // The new day may start, pause or end a phase; seed it under that goal.
+    updateUserData(
+      useEnergyMapStore.setState,
+      useEnergyMapStore.getState,
+      (prev) => syncPhaseGoal(prev, getTodayDateKey(), Date.now())
+    );
     storeState.upsertDailySnapshot(todayDateKey, { onlyIfMissing: true });
   } catch (error) {
     console.error('Failed day-turnover snapshot update', error);

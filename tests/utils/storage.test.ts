@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { makePhase } from '../helpers/phasePlanFixtures.ts';
 import test from 'node:test';
 
 import { Preferences } from '@capacitor/preferences';
@@ -399,6 +400,32 @@ test('save/loadEnergyMapData round-trips phaseLogV2 via sharded history document
         'Expected default phase state when Dexie is unavailable'
       );
     }
+  });
+});
+
+test('save/loadEnergyMapData round-trips phases in their order', async () => {
+  await withWindowStorage(async () => {
+    await Preferences.remove({ key: PROFILE_KEY });
+    await clearDexieHistory();
+    const phasePlans = [
+      makePhase({ id: 'phase-b' }),
+      makePhase({ id: 'phase-a', startDate: null }),
+    ];
+    const settingsBeforePhase = {
+      goal: 'bulking' as const,
+      macroLocks: { protein: 150, carbs: null, fats: null },
+    };
+
+    await saveEnergyMapData({
+      ...getDefaultEnergyMapData(),
+      phasePlans,
+      settingsBeforePhase,
+    });
+
+    const { available } = await loadAllHistoryDocuments();
+    const loaded = await loadEnergyMapData();
+    assert.deepEqual(loaded.phasePlans, available ? phasePlans : []);
+    assert.deepEqual(loaded.settingsBeforePhase, settingsBeforePhase);
   });
 });
 

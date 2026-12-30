@@ -89,7 +89,7 @@ interface CalorieTargetAndBreakdownOptions extends Pick<
   stepGoal: number;
   nutritionData: NutritionData;
   heartRateProfile: HeartRateProfile | null;
-  isGoalLockedByActivePhase: boolean;
+  isGoalSetByPhase: boolean;
   activePhaseId: UserData['phaseLogV2']['activePhaseId'];
   todayDateKey: DateKey;
   trackerSelectedDate: DateKey;
@@ -115,7 +115,7 @@ export const useCalorieTargetAndBreakdown = ({
   stepGoal,
   nutritionData,
   heartRateProfile,
-  isGoalLockedByActivePhase,
+  isGoalSetByPhase,
   activePhaseId,
   todayDateKey,
   trackerSelectedDate,
@@ -377,7 +377,7 @@ export const useCalorieTargetAndBreakdown = ({
       cardioTypes,
       trainingTypes,
       heartRateProfile,
-      isGoalLockedByActivePhase,
+      isGoalSetByPhase,
       activePhaseId,
       todayDateKey,
     }),
@@ -387,7 +387,7 @@ export const useCalorieTargetAndBreakdown = ({
       cardioTypes,
       trainingTypes,
       heartRateProfile,
-      isGoalLockedByActivePhase,
+      isGoalSetByPhase,
       activePhaseId,
       todayDateKey,
     ]
@@ -861,7 +861,7 @@ export const useCalorieTargetAndBreakdown = ({
 
   const handleOpenGoalModalFromBreakdown = useCallback(
     (initialGoalKey?: unknown) => {
-      if (isGoalLockedByActivePhase) {
+      if (isGoalSetByPhase) {
         return;
       }
       if (isGoalOpen && !isGoalClosing) {
@@ -876,7 +876,7 @@ export const useCalorieTargetAndBreakdown = ({
     [
       closeCalorieBreakdown,
       isGoalClosing,
-      isGoalLockedByActivePhase,
+      isGoalSetByPhase,
       isGoalOpen,
       openGoalModal,
       setTempSelectedGoal,

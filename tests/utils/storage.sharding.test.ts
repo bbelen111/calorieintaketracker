@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { makePhase } from '../helpers/phasePlanFixtures.ts';
 import test from 'node:test';
 
 import { reconstructHistoryFromDexieDocuments } from '../../src/utils/data/storage.ts';
@@ -184,6 +185,17 @@ test('reconstructHistoryFromDexieDocuments ignores deprecated phases payload', (
 
   assert.equal('deprecatedPhases' in historyData, false);
   assert.equal('phaseLogV2' in historyData, false);
+});
+
+test('reconstructHistoryFromDexieDocuments rebuilds phases in their order', () => {
+  const second = makePhase({ id: 'phase-a' });
+  const first = makePhase({ id: 'phase-b' });
+  const { historyData } = reconstructHistoryFromDexieDocuments([
+    { id: 'phasePlans:phase-a', payload: { ...second, __order: 1 } },
+    { id: 'phasePlans:phase-b', payload: { ...first, __order: 0 } },
+    { id: 'phasePlans:broken', payload: { id: 'broken' } },
+  ]);
+  assert.deepEqual(historyData.phasePlans, [first, second]);
 });
 
 test('reconstructHistoryFromDexieDocuments rebuilds phaseLogV2 from sharded docs', () => {

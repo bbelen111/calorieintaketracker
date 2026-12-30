@@ -93,6 +93,8 @@ import {
   createDefaultPhaseLogV2State,
   normalizePhaseLogV2State,
 } from './phaseLogV2.ts';
+import { normalizePhasePlans } from '../phases/phaseRecords.ts';
+import type { PhasePlan } from '../../types/phasePlan.ts';
 import {
   DEFAULT_MACRO_RECOMMENDATION_SPLIT,
   EMPTY_MACRO_LOCKS,
@@ -188,6 +190,7 @@ interface ShardTypes {
     Partial<PhaseLogV2> | Phase | PhaseLog,
     string,
   ];
+  phasePlans: [PhasePlan, Ordered<PhasePlan>, string];
   dailySnapshots: [DailySnapshot, DailySnapshot, DateKey];
   dailyNeatOverrides: [DailyNeatOverride, DailyNeatOverride, DateKey];
   heartRateEntries: [HeartRateEntry, HeartRateEntry | null, DateKey];
@@ -239,6 +242,7 @@ const HISTORY_FIELDS: string[] = [
   'stepEntries',
   'nutritionData',
   'phaseLogV2',
+  'phasePlans',
   'cardioSessions',
   'trainingSessions',
   'cachedFoods',
@@ -639,6 +643,24 @@ const SHARDED_HISTORY_FIELD_CONFIG: {
         logIdByPhaseDate: indexed.logIdByPhaseDate,
       });
     },
+  },
+  phasePlans: {
+    prefix: 'phasePlans:',
+    shardEntries: (value) =>
+      (Array.isArray(value) ? value : []).map((phase, index) => ({
+        key: phase.id,
+        source: phase,
+        sourceRef: phase,
+        order: index,
+      })),
+    toPayload: ({ source, order }) => ({ ...source, __order: order }),
+    fromDocuments: (documents) =>
+      normalizePhasePlans(
+        documents
+          .map(({ payload }) => payload)
+          .filter(Boolean)
+          .sort((a, b) => (a.__order ?? 0) - (b.__order ?? 0))
+      ),
   },
   dailySnapshots: {
     prefix: 'dailySnapshots:',
@@ -1736,6 +1758,7 @@ export const getDefaultEnergyMapData = (): UserData => ({
   calendarViewTab: DEFAULT_CALENDAR_VIEW_TAB,
   phaseGoalCalorieDelta: null,
   phaseGoalCalorieDeltaSourcePhaseId: null,
+  settingsBeforePhase: null,
   smartTefEnabled: false,
   smartTefFoodTefBurnEnabled: true,
   smartTefQuickEstimatesTargetMode: true,
@@ -1825,6 +1848,7 @@ export const getDefaultEnergyMapData = (): UserData => ({
     ...DEFAULT_ACTIVITY_MULTIPLIERS,
   },
   phaseLogV2: createDefaultPhaseLogV2State(),
+  phasePlans: [],
 });
 
 function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
@@ -2136,6 +2160,17 @@ function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
       const normalized = String(rawValue).trim();
       return normalized.length > 0 ? normalized : null;
     })(),
+    settingsBeforePhase: normalizedInput.settingsBeforePhase
+      ? {
+          goal: normalizeSelectedGoal(
+            normalizedInput.settingsBeforePhase.goal,
+            'maintenance'
+          ),
+          macroLocks: normalizeMacroLocks(
+            normalizedInput.settingsBeforePhase.macroLocks
+          ),
+        }
+      : null,
     nutritionData: normalizeNutritionData(
       normalizedInput.nutritionData ?? defaults.nutritionData
     ),
@@ -2289,6 +2324,7 @@ function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
       defaults.customTdeeModifierPercent
     ),
     phaseLogV2: normalizedPhaseLogV2,
+    phasePlans: normalizePhasePlans(normalizedInput.phasePlans),
     pinnedFoods: normalizeStringArray(
       normalizedInput.pinnedFoods,
       defaults.pinnedFoods

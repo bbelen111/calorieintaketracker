@@ -1,12 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useEnergyMapStore } from './useEnergyMapStore.ts';
-import { formatDateKeyLocal, getTodayDateKey } from '../utils/data/dateKeys.ts';
+import {
+  formatDateKeyLocal,
+  getTodayDateKey,
+  shiftDateKey,
+} from '../utils/data/dateKeys.ts';
+import { toSurplusKcal } from '../utils/calculations/energySign.ts';
+import { addBreak, endBreak } from '../utils/phases/phaseRecords.ts';
+import type { PhaseDraft } from '../types/store.ts';
 import { getNutritionTotalsForDate } from '../utils/phases/phases.ts';
 import { clampCustomActivityMultiplier } from '../constants/activity/activityPresets.ts';
 import { getDefaultEnergyMapData } from '../utils/data/storage.ts';
 import { PreferencesMock } from '../tests/mocks/capacitor.ts';
-import type { BodyFatEntry, WeightEntry } from '../types/measurements.ts';
 import type { DateKey } from '../types/primitives.ts';
 import type { CalorieTargetSelection } from '../types/userData.ts';
 import type { DailySnapshot } from '../types/snapshots.ts';
@@ -313,7 +319,7 @@ describe('store - setSelectedGoal', () => {
   it('is refused while an active phase owns the goal delta', () => {
     // The derived lock flag is what HomeScreen consumes; the action must respect
     // it so a locked goal cannot be switched behind the phase's back.
-    useEnergyMapStore.setState({ isGoalLockedByActivePhase: true });
+    useEnergyMapStore.setState({ isGoalSetByPhase: true });
     const before = get().userData;
 
     get().setSelectedGoal('aggressive_bulk');
@@ -322,165 +328,179 @@ describe('store - setSelectedGoal', () => {
   });
 });
 
-describe('store - createPhase', () => {
-  it('creates a target phase that has only a body fat target', () => {
-    const weightEntries = [{ date: '2026-01-01', weight: 80 }] as WeightEntry[];
-    const bodyFatEntries = [
-      { date: '2026-01-01', bodyFat: 20 },
-    ] as BodyFatEntry[];
-    useEnergyMapStore.setState({
-      weightEntries,
-      bodyFatEntries,
-      userData: { ...get().userData, weightEntries, bodyFatEntries },
-    });
+describe('store - a running phase sets the goal', () => {
+  const day = (days: number) => shiftDateKey(TODAY, days)!;
 
-    get().createPhase({
-      name: 'Lean out',
-      startDate: '2026-01-01' as DateKey,
-      endDate: '2026-04-01' as DateKey,
-      creationMode: 'target',
-      targetWeight: null,
-      targetBodyFat: 17,
-    });
-
-    const { phaseLogV2, phaseGoalCalorieDelta } = get().userData;
-    expect(phaseLogV2.phasesById[phaseLogV2.activePhaseId!]).toMatchObject({
-      targetMetric: 'bodyFat',
-      targetWeight: null,
-      targetBodyFat: 17,
-    });
-    expect(phaseGoalCalorieDelta).toBe(-205);
-    // The Home goal card reads the target from the phase view.
-    expect(get().phases.at(-1)!.targetBodyFat).toBe(17);
+  const cutDraft = (startDate = TODAY, dailyDelta = -680): PhaseDraft => ({
+    name: 'Cut',
+    direction: 'cut',
+    finishBy: 'weight',
+    startDate,
+    revisions: [
+      {
+        from: startDate,
+        weight: 82,
+        targetWeight: 76,
+        dailyDelta: toSurplusKcal(dailyDelta),
+        span: 69,
+      },
+    ],
+    proteinTarget: 160,
   });
-});
 
-describe('store - the active phase sets the goal', () => {
-  const shiftDays = (days: number) => {
-    const date = new Date();
-    date.setDate(date.getDate() + days);
-    return formatDateKeyLocal(date);
-  };
+  const maintainDraft = (startDate = TODAY, days = 28): PhaseDraft => ({
+    name: 'Maintain',
+    direction: 'maintain',
+    finishBy: 'date',
+    startDate,
+    revisions: [
+      {
+        from: startDate,
+        weight: 76,
+        targetWeight: null,
+        dailyDelta: toSurplusKcal(0),
+        span: days - 1,
+      },
+    ],
+    proteinTarget: null,
+  });
 
-  const seedWeight = (weight: number) => {
-    const weightEntries = [{ date: TODAY, weight }];
-    useEnergyMapStore.setState({
-      weightEntries,
-      userData: { ...get().userData, weightEntries },
-    });
-  };
-
-  it('a +684 kcal/day bulk phase started from Maintenance selects Aggressive Bulk', () => {
+  it('applies its calories, goal and protein at once', () => {
     get().setSelectedGoal('maintenance', 1_700_000_000_000);
-    seedWeight(74);
 
-    get().createPhase({
-      name: 'Bulk',
-      startDate: TODAY,
-      endDate: shiftDays(90),
-      creationMode: 'target',
-      targetWeight: 82,
-      targetBodyFat: null,
-    });
+    const id = get().startPhase(cutDraft());
 
-    const { userData, goalDailyBalanceTarget, isGoalLockedByActivePhase } =
-      get();
-    const delta = userData.phaseGoalCalorieDelta;
-    // +8 kg in 90 days.
-    expect(delta).toBe(684);
-    // The goal and the delta in force agree: not "Maintenance, +692 surplus",
-    // and not "Lean Bulk" either (that is +300; Aggressive starts at +500).
-    expect(userData.selectedGoal).toBe('aggressive_bulk');
+    const { userData, goalDailyBalanceTarget, isGoalSetByPhase } = get();
+    expect(userData.phaseGoalCalorieDeltaSourcePhaseId).toBe(id);
+    expect(userData.phaseGoalCalorieDelta).toBe(-680);
+    expect(userData.selectedGoal).toBe('aggressive_cut');
     expect(userData.goalChangedAt).not.toBe(1_700_000_000_000);
-    expect(goalDailyBalanceTarget).toBe(-delta!);
-    expect(isGoalLockedByActivePhase).toBe(true);
-    // Today's record carries the same goal as its target.
+    expect(userData.macroLocks.protein).toBe(160);
+    expect(goalDailyBalanceTarget).toBe(680);
+    expect(isGoalSetByPhase).toBe(true);
     expect(userData.dailySnapshots[TODAY]).toMatchObject({
-      goalAtSnapshot: 'aggressive_bulk',
-      goalTarget: -delta!,
+      goalAtSnapshot: 'aggressive_cut',
+      goalTarget: 680,
     });
   });
 
-  it('a target phase takes its goal from the delta it stores, not the caller', () => {
-    seedWeight(74);
+  it('keeps its goal when the goal is set behind its back', () => {
+    get().startPhase(cutDraft());
 
-    get().createPhase({
-      name: 'Cut',
-      startDate: TODAY,
-      endDate: shiftDays(60),
-      creationMode: 'target',
-      // A stale draft value must not contradict the planned deficit.
-      goalType: 'bulking',
-      // -2 kg in 60 days = -257 kcal/day: a Moderate Cut.
-      targetWeight: 72,
-    });
-
-    expect(get().userData.phaseGoalCalorieDelta).toBeLessThan(0);
-    expect(get().userData.selectedGoal).toBe('cutting');
-    expect(get().phases.at(-1)!.goalType).toBe('cutting');
-  });
-
-  it('a goal-mode phase applies its goal (it used to leave the old one locked in)', () => {
-    get().setSelectedGoal('maintenance');
-
-    get().createPhase({
-      name: 'Cut',
-      startDate: TODAY,
-      creationMode: 'goal',
-      goalType: 'cutting',
-    });
-
-    expect(get().userData.selectedGoal).toBe('cutting');
-    expect(get().goalDailyBalanceTarget).toBe(300);
-    expect(get().userData.dailySnapshots[TODAY]?.goalAtSnapshot).toBe(
-      'cutting'
-    );
-  });
-
-  it('switching phases follows the new phase; ending one keeps its goal and unlocks', () => {
-    const cutId = get().createPhase({
-      name: 'Cut',
-      startDate: TODAY,
-      creationMode: 'goal',
-      goalType: 'aggressive_cut',
-    });
-    // Distinct ids (they are Date.now()-based).
-    const bulkId = (cutId as number) + 1;
-    vi.spyOn(Date, 'now').mockReturnValueOnce(bulkId);
-    get().createPhase({
-      name: 'Bulk',
-      startDate: TODAY,
-      creationMode: 'goal',
-      goalType: 'aggressive_bulk',
-    });
-    expect(get().userData.selectedGoal).toBe('aggressive_bulk');
-
-    get().setActivePhase(cutId);
+    get().setSelectedGoal('aggressive_bulk');
     expect(get().userData.selectedGoal).toBe('aggressive_cut');
 
-    get().setActivePhase(null);
-    expect(get().userData.selectedGoal).toBe('aggressive_cut');
-    expect(get().isGoalLockedByActivePhase).toBe(false);
-    get().setSelectedGoal('maintenance');
-    expect(get().userData.selectedGoal).toBe('maintenance');
-  });
-
-  it('a goal that drifted from the active phase is put back on the next write', () => {
-    get().createPhase({
-      name: 'Bulk',
-      startDate: TODAY,
-      creationMode: 'goal',
-      goalType: 'bulking',
-    });
-    // State saved by an older build: phase active, goal never followed it.
     useEnergyMapStore.setState({
       userData: { ...get().userData, selectedGoal: 'maintenance' },
     });
-
     get().markSwipeHintSeen();
+    expect(get().userData.selectedGoal).toBe('aggressive_cut');
+  });
+
+  it('a phase that starts later leaves today alone', () => {
+    get().setSelectedGoal('bulking');
+    get().startPhase(cutDraft(day(3)));
 
     expect(get().userData.selectedGoal).toBe('bulking');
-    expect(get().selectedGoal).toBe('bulking');
+    expect(get().isGoalSetByPhase).toBe(false);
+    expect(get().goalDailyBalanceTarget).toBe(-300);
+  });
+
+  it('a second phase is queued and changes nothing yet', () => {
+    const cutId = get().startPhase(cutDraft(day(-20)));
+    get().startPhase(maintainDraft());
+
+    const [, queued] = get().userData.phasePlans;
+    expect(queued.startDate).toBeNull();
+    expect(get().userData.phaseGoalCalorieDeltaSourcePhaseId).toBe(cutId);
+    expect(get().goalDailyBalanceTarget).toBe(680);
+  });
+
+  it('a break eats at maintenance and the plan resumes after it', () => {
+    const id = get().startPhase(cutDraft(day(-20)));
+    get().changePhase(id, (phase, now) => addBreak(phase, TODAY, 7, now));
+
+    expect(get().userData.selectedGoal).toBe('maintenance');
+    expect(get().goalDailyBalanceTarget).toBe(0);
+    expect(get().isGoalSetByPhase).toBe(true);
+    expect(get().userData.dailySnapshots[TODAY].goalTarget).toBe(0);
+
+    get().changePhase(id, (phase, now) => endBreak(phase, TODAY, now));
+    expect(get().userData.selectedGoal).toBe('aggressive_cut');
+    expect(get().goalDailyBalanceTarget).toBe(680);
+  });
+
+  it('ending it gives the goal and the macro settings back', () => {
+    const locksBefore = get().userData.macroLocks;
+    const id = get().startPhase(cutDraft(day(-20)));
+
+    get().endPhase(id, { nextGoal: 'bulking' });
+
+    const { userData } = get();
+    expect(userData.phasePlans[0].closing).toEqual({
+      lastDay: day(-1),
+      reason: 'endedEarly',
+      nextGoal: 'bulking',
+    });
+    expect(userData.selectedGoal).toBe('bulking');
+    expect(userData.macroLocks).toEqual(locksBefore);
+    expect(userData.phaseGoalCalorieDelta).toBeNull();
+    expect(get().isGoalSetByPhase).toBe(false);
+  });
+
+  it('ending it can start the queued one the same day', () => {
+    const id = get().startPhase(cutDraft(day(-20)));
+    const nextId = get().startPhase(maintainDraft());
+
+    get().endPhase(id, { startNext: true });
+
+    const next = get().userData.phasePlans[1];
+    expect(next.startDate).toBe(TODAY);
+    // Planned again from the weight the first phase ended at.
+    expect(next.revisions[0]).toMatchObject({ from: TODAY, weight: 82 });
+    expect(get().userData.phaseGoalCalorieDeltaSourcePhaseId).toBe(nextId);
+    expect(get().userData.selectedGoal).toBe('maintenance');
+  });
+
+  it('removing it puts back the goal from before it', () => {
+    get().setSelectedGoal('cutting');
+    const id = get().startPhase(cutDraft());
+
+    get().removePhase(id);
+
+    expect(get().userData.phasePlans).toEqual([]);
+    expect(get().userData.selectedGoal).toBe('cutting');
+    expect(get().goalDailyBalanceTarget).toBe(300);
+  });
+
+  it('an ignored review runs 7 more days, then goes to maintenance', () => {
+    get().startPhase({
+      ...cutDraft(day(-34)),
+      finishBy: 'date',
+      revisions: [{ ...cutDraft(day(-34)).revisions[0], span: 27 }],
+    });
+    // Ended 7 days ago: the last day of grace.
+    expect(get().goalDailyBalanceTarget).toBe(680);
+
+    const later = get().userData.phasePlans.map((phase) => ({
+      ...phase,
+      startDate: day(-35),
+      revisions: [{ ...phase.revisions[0], from: day(-35) }],
+    }));
+    useEnergyMapStore.setState({
+      userData: { ...get().userData, phasePlans: later },
+    });
+    get().markSwipeHintSeen();
+    expect(get().goalDailyBalanceTarget).toBe(0);
+    expect(get().userData.selectedGoal).toBe('maintenance');
+  });
+
+  it('a change that returns the same phase writes nothing', () => {
+    const id = get().startPhase(cutDraft());
+    const before = get().userData;
+    get().changePhase(id, (phase) => phase);
+    get().removePhase('unknown');
+    expect(get().userData).toBe(before);
   });
 });
 

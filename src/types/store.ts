@@ -6,6 +6,7 @@ import type { StoredUserData } from '../utils/data/storage.ts';
 import type { FoodEntry, FoodFavourite, FoodItem, Recipe } from './food.ts';
 import type { ImportBatch, ImportWrite } from './imports.ts';
 import type { HeartRateEntry, StepEntry } from './measurements.ts';
+import type { PhasePlan } from './phasePlan.ts';
 import type {
   GoalKey,
   Phase,
@@ -57,6 +58,17 @@ export type BreakdownOverrides = Pick<
   | 'adaptiveThermogenesisContext'
   | 'customTdeeModifierContext'
   | 'dateKey'
+>;
+
+/** A new phase, as the creation steps hand it over. */
+export type PhaseDraft = Pick<
+  PhasePlan,
+  | 'name'
+  | 'direction'
+  | 'finishBy'
+  | 'startDate'
+  | 'revisions'
+  | 'proteinTarget'
 >;
 
 /** The phase form; targets may still be text. */
@@ -192,6 +204,26 @@ export interface EnergyMapActions
   markTypePinHintSeen: () => void;
   markCalorieMapPinHintSeen: () => void;
   markCardHintSeen: (hintKey: string) => void;
+
+  /**
+   * Adds a phase and returns its id. While another one runs it is queued, and
+   * starts when that one has been reviewed.
+   */
+  startPhase: (draft: PhaseDraft) => string;
+  /** One edit (`phaseRecords`, `phaseCheckIn`); the same phase = no change. */
+  changePhase: (
+    phaseId: string,
+    change: (phase: PhasePlan, now: number) => PhasePlan
+  ) => void;
+  /**
+   * Closes the running phase, as finished or ended early. `startNext` starts
+   * the queued one; otherwise the goal becomes `nextGoal` (maintenance).
+   */
+  endPhase: (
+    phaseId: string,
+    options?: { nextGoal?: GoalKey; startNext?: boolean }
+  ) => void;
+  removePhase: (phaseId: string) => void;
 
   /** Returns the new id, or `null` when a target phase has no usable plan. */
   createPhase: (phaseData: NewPhase) => EntityId | null;

@@ -15,6 +15,7 @@ import {
 } from '../../constants/phases/phasePaces.ts';
 import type { BodyFatEntry } from '../../types/measurements.ts';
 import type { PhaseClosing, PhasePlan } from '../../types/phasePlan.ts';
+import type { GoalKey } from '../../types/phases.ts';
 import type { DateKey } from '../../types/primitives.ts';
 import type { PhaseData, PhaseDayTotals } from './phaseProgress.ts';
 
@@ -161,12 +162,14 @@ export const closePhase = (
   phase: PhasePlan,
   data: PhaseData,
   today: DateKey,
-  now: number
+  now: number,
+  nextGoal: GoalKey = 'maintenance'
 ): PhasePlan => {
   const finished = finishedOn(phase, data.weightEntries, today);
   const closing: PhaseClosing = {
     lastDay: finished === today ? today : addDays(today, -1),
     reason: finished ? 'finished' : 'endedEarly',
+    nextGoal,
   };
   return { ...phase, closing, updatedAt: now };
 };

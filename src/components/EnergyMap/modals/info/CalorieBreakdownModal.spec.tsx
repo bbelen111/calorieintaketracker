@@ -371,7 +371,7 @@ describe('CalorieBreakdownModal', () => {
       useEnergyMapStore.setState({
         ...initialStoreState,
         bmr: 1740,
-        isGoalLockedByActivePhase: false,
+        isGoalSetByPhase: false,
         activePhaseId: null,
         selectedGoal: 'cutting',
         userData: {
@@ -490,7 +490,7 @@ describe('CalorieBreakdownModal', () => {
         (state) =>
           ({
             ...state,
-            isGoalLockedByActivePhase: true,
+            isGoalSetByPhase: true,
             activePhaseId: 'phase-1',
             selectedGoal: 'aggressive_bulk',
             userData: {
@@ -730,7 +730,7 @@ describe('CalorieBreakdownModal', () => {
 
       useEnergyMapStore.setState((state) => ({
         ...state,
-        isGoalLockedByActivePhase: true,
+        isGoalSetByPhase: true,
       }));
 
       renderModal({
@@ -809,7 +809,7 @@ describe('CalorieBreakdownModal', () => {
 
     useEnergyMapStore.setState((state) => ({
       ...state,
-      isGoalLockedByActivePhase: true,
+      isGoalSetByPhase: true,
     }));
 
     const { rerender } = renderModal({

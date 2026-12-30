@@ -13,6 +13,7 @@ import type {
   StepEntry,
   WeightEntry,
 } from './measurements.ts';
+import type { PhasePlan, SettingsBeforePhase } from './phasePlan.ts';
 import type { GoalKey, PhaseLogV2 } from './phases.ts';
 import type {
   DateKey,
@@ -115,9 +116,13 @@ export interface UserData extends HistoryData {
 
   selectedGoal: GoalKey;
   goalChangedAt: number;
-  /** An active target phase's own daily change, and the phase it belongs to. */
+  /**
+   * The running phase's own daily change, and that phase. Written only by
+   * `syncPhaseGoal`; both `null` while no phase sets the goal.
+   */
   phaseGoalCalorieDelta: SurplusKcal | null;
   phaseGoalCalorieDeltaSourcePhaseId: EntityId | null;
+  settingsBeforePhase: SettingsBeforePhase | null;
 
   smartTefEnabled: boolean;
   smartTefFoodTefBurnEnabled: boolean;
@@ -168,6 +173,7 @@ export interface HistoryData {
   stepEntries: StepEntry[];
   nutritionData: NutritionData;
   phaseLogV2: PhaseLogV2;
+  phasePlans: PhasePlan[];
   cardioSessions: CardioSession[];
   trainingSessions: TrainingSession[];
   cachedFoods: FoodItem[];

@@ -253,6 +253,7 @@ test('closing never gives one day to two phases', () => {
   assert.deepEqual(early.closing, {
     lastDay: addDays(today, -1),
     reason: 'endedEarly',
+    nextGoal: 'maintenance',
   });
   assert.equal(nextPhaseStart(early, today), today);
 

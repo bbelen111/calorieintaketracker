@@ -1,3 +1,5 @@
+import type { MacroLocks } from './food.ts';
+import type { GoalKey } from './phases.ts';
 import type { DateKey, SurplusKcal } from './primitives.ts';
 
 export type PhaseDirection = 'cut' | 'bulk' | 'maintain';
@@ -46,6 +48,8 @@ export interface PhaseClosing {
   /** The phase's last day. */
   lastDay: DateKey;
   reason: 'finished' | 'endedEarly';
+  /** The goal to go on with when no phase follows. */
+  nextGoal: GoalKey;
 }
 
 export interface PhasePlan {
@@ -67,4 +71,10 @@ export interface PhasePlan {
   closing: PhaseClosing | null;
   createdAt: number;
   updatedAt: number;
+}
+
+/** The user's own settings, put back when no phase sets them any more. */
+export interface SettingsBeforePhase {
+  goal: GoalKey;
+  macroLocks: MacroLocks;
 }

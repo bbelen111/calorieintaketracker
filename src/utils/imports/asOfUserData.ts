@@ -3,9 +3,8 @@
  * must not use today's weight, goal or TDEE modifier: a year of food imported
  * during a cut would be priced at the wrong weight and read as a year-long cut.
  */
-import { isGoalKey } from '../calculations/calculations.ts';
-import { toSurplusKcal } from '../calculations/energySign.ts';
-import type { GoalKey, Phase } from '../../types/phases.ts';
+import { readPhaseGoalOn } from '../phases/phaseRecords.ts';
+import type { GoalKey } from '../../types/phases.ts';
 import type { DateKey, SurplusKcal } from '../../types/primitives.ts';
 import type { UserData } from '../../types/userData.ts';
 
@@ -18,38 +17,15 @@ const pickAsOf = <Entry extends { date: DateKey }>(
   sortedEntries[0] ??
   null;
 
-const coversDay = (phase: Phase, dateKey: DateKey): boolean => {
-  if (phase.status === 'draft' || !(phase.startDate <= dateKey)) {
-    return false;
-  }
-  // Without an end date only a phase that is still running covers the day.
-  return phase.endDate ? dateKey <= phase.endDate : phase.status === 'active';
-};
-
 /** The goal a phase set for that day, else maintenance (no invented verdict). */
 export const resolveGoalAsOf = (
   userData: UserData,
   dateKey: DateKey
 ): { goalKey: GoalKey; goalDeltaOverride: SurplusKcal | null } => {
-  const phase = Object.values(userData.phaseLogV2?.phasesById ?? {})
-    .filter(
-      (candidate) =>
-        isGoalKey(candidate?.goalType) && coversDay(candidate, dateKey)
-    )
-    .sort((a, b) => a.startDate.localeCompare(b.startDate))
-    .at(-1);
-  if (!phase || !isGoalKey(phase.goalType)) {
-    return { goalKey: 'maintenance', goalDeltaOverride: null };
-  }
-  const delta =
-    phase.creationMode === 'target'
-      ? phase.smartCaloriePlan?.requiredDailyDeltaCalories
-      : null;
+  const phaseGoal = readPhaseGoalOn(userData.phasePlans ?? [], dateKey);
   return {
-    goalKey: phase.goalType,
-    goalDeltaOverride: Number.isFinite(delta)
-      ? toSurplusKcal(Math.round(delta))
-      : null,
+    goalKey: phaseGoal?.goalKey ?? 'maintenance',
+    goalDeltaOverride: phaseGoal?.delta ?? null,
   };
 };
 

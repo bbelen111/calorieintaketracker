@@ -160,7 +160,7 @@ export const CalorieBreakdownModal = ({
       cardioTypes: state.cardioTypes,
       trainingTypes: state.trainingTypes,
       heartRateProfile: state.heartRateProfile,
-      isGoalLockedByActivePhase: state.isGoalLockedByActivePhase,
+      isGoalSetByPhase: state.isGoalSetByPhase,
       activePhaseId: state.activePhaseId,
       calculateTargetForGoal: state.calculateTargetForGoal,
     }),
@@ -202,7 +202,7 @@ export const CalorieBreakdownModal = ({
   }, [isOpen, breakdown, canCompareGoals, effectiveTab, expandedItem]);
 
   const hasActivePhaseDelta =
-    Boolean(store.isGoalLockedByActivePhase) &&
+    Boolean(store.isGoalSetByPhase) &&
     store.userData?.phaseGoalCalorieDeltaSourcePhaseId != null &&
     store.userData?.phaseGoalCalorieDeltaSourcePhaseId ===
       store.activePhaseId &&
@@ -218,7 +218,7 @@ export const CalorieBreakdownModal = ({
       cardioTypes: store.cardioTypes,
       trainingTypes: store.trainingTypes,
       heartRateProfile: store.heartRateProfile,
-      isGoalLockedByActivePhase: store.isGoalLockedByActivePhase,
+      isGoalSetByPhase: store.isGoalSetByPhase,
       activePhaseId: store.activePhaseId,
     }),
     [
@@ -227,7 +227,7 @@ export const CalorieBreakdownModal = ({
       store.cardioTypes,
       store.trainingTypes,
       store.heartRateProfile,
-      store.isGoalLockedByActivePhase,
+      store.isGoalSetByPhase,
       store.activePhaseId,
     ]
   );
@@ -693,7 +693,7 @@ export const CalorieBreakdownModal = ({
                   })}
                 </ul>
 
-                {store.isGoalLockedByActivePhase ? (
+                {store.isGoalSetByPhase ? (
                   <p className="mt-3 flex items-center justify-center gap-1.5 rounded-xl border border-border/60 bg-surface-highlight/40 px-3.5 py-2.5 text-xs text-muted">
                     <Lock size={13} className="shrink-0" aria-hidden="true" />
                     <span>Goal is managed by your active phase</span>

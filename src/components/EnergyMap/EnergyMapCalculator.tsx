@@ -330,7 +330,7 @@ export const EnergyMapCalculator = () => {
     recipes,
     phases,
     activePhaseId,
-    isGoalLockedByActivePhase,
+    isGoalSetByPhase,
     goalDurationDays,
     bmr,
     trainingCalories,
@@ -409,7 +409,7 @@ export const EnergyMapCalculator = () => {
       recipes: state.recipes,
       phases: state.phases,
       activePhaseId: state.activePhaseId,
-      isGoalLockedByActivePhase: state.isGoalLockedByActivePhase,
+      isGoalSetByPhase: state.isGoalSetByPhase,
       goalDurationDays: state.goalDurationDays,
       bmr: state.bmr,
       trainingCalories: state.trainingCalories,
@@ -1680,7 +1680,7 @@ export const EnergyMapCalculator = () => {
   const openGoalSheet = goalModal.open;
   const openGoalModal = useCallback(
     (initialGoalKey?: unknown) => {
-      if (isGoalLockedByActivePhase) {
+      if (isGoalSetByPhase) {
         return;
       }
       const stagedGoal =
@@ -1690,7 +1690,7 @@ export const EnergyMapCalculator = () => {
       setTempSelectedGoal(stagedGoal);
       openGoalSheet();
     },
-    [openGoalSheet, isGoalLockedByActivePhase, selectedGoal]
+    [openGoalSheet, isGoalSetByPhase, selectedGoal]
   );
 
   const openDailyActivityEditor = useCallback(
@@ -2018,7 +2018,7 @@ export const EnergyMapCalculator = () => {
     stepGoal,
     nutritionData,
     heartRateProfile,
-    isGoalLockedByActivePhase,
+    isGoalSetByPhase,
     activePhaseId,
     todayDateKey,
     trackerSelectedDate,
@@ -2142,7 +2142,7 @@ export const EnergyMapCalculator = () => {
     calorieMapModal;
 
   const handleGoalSave = useCallback(() => {
-    if (isGoalLockedByActivePhase) {
+    if (isGoalSetByPhase) {
       hideGoalModal();
       return;
     }
@@ -2161,7 +2161,7 @@ export const EnergyMapCalculator = () => {
   }, [
     goalDurationDays,
     hideGoalModal,
-    isGoalLockedByActivePhase,
+    isGoalSetByPhase,
     selectedGoal,
     setSelectedGoal,
     tempSelectedGoal,
@@ -2173,7 +2173,7 @@ export const EnergyMapCalculator = () => {
   }, []);
 
   const handleUndoGoalSwitch = useCallback(() => {
-    if (!goalSwitchUndo || isGoalLockedByActivePhase) {
+    if (!goalSwitchUndo || isGoalSetByPhase) {
       setGoalSwitchUndo(null);
       return;
     }
@@ -2182,18 +2182,18 @@ export const EnergyMapCalculator = () => {
       goalSwitchUndo.previousGoalChangedAt ?? undefined
     );
     setGoalSwitchUndo(null);
-  }, [goalSwitchUndo, isGoalLockedByActivePhase, setSelectedGoal]);
+  }, [goalSwitchUndo, isGoalSetByPhase, setSelectedGoal]);
 
   if (
     goalSwitchUndo &&
-    (isGoalLockedByActivePhase || selectedGoal !== goalSwitchUndo.nextGoal)
+    (isGoalSetByPhase || selectedGoal !== goalSwitchUndo.nextGoal)
   ) {
     setGoalSwitchUndo(null);
   }
 
   const activeGoalSwitchUndo =
     goalSwitchUndo &&
-    !isGoalLockedByActivePhase &&
+    !isGoalSetByPhase &&
     selectedGoal === goalSwitchUndo.nextGoal
       ? goalSwitchUndo
       : null;
@@ -2749,7 +2749,7 @@ export const EnergyMapCalculator = () => {
         userData={userData}
         goals={goals}
         selectedGoal={selectedGoal}
-        isGoalLocked={isGoalLockedByActivePhase}
+        isGoalLocked={isGoalSetByPhase}
         onGoalClick={openGoalModal}
         onOpenGoalInfo={goalInfoModal.open}
         onOpenActivePhase={openActivePhaseFromHome}
@@ -3399,7 +3399,7 @@ export const EnergyMapCalculator = () => {
             bodyFatTrackingEnabled={userData.bodyFatTrackingEnabled}
             calorieTargetCalories={selectedCalorieTargetData?.targetCalories}
             calorieTargetLabel={selectedCalorieTargetData?.label}
-            isGoalLocked={isGoalLockedByActivePhase}
+            isGoalLocked={isGoalSetByPhase}
             bmr={bmr}
             stepSync={healthConnect}
             devToolsEnabled={DEV_TOOLS_ENABLED}
