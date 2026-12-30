@@ -540,7 +540,7 @@ describe('ending a phase', () => {
     click(/^Cut · Nov 2026/);
     click('End phase');
     const dialog = await findDialog('End phase');
-    fireEvent.click(within(dialog).getByRole('radio', { name: 'Lean Bulk' }));
+    fireEvent.click(within(dialog).getByRole('radio', { name: /^Lean Bulk/ }));
     fireEvent.click(within(dialog).getByRole('button', { name: 'End phase' }));
 
     expect(get().phasePlans[0].closing).toEqual({

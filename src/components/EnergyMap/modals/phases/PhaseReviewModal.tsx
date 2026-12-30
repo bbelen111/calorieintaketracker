@@ -1,10 +1,8 @@
 import { useMemo, useState } from 'react';
-import { getGoalMeta, goals } from '../../../../constants/goals/goals.ts';
 import { useAnimatedModal } from '../../../../hooks/useAnimatedModal.ts';
 import { usePhaseData } from '../../../../hooks/usePhaseData.ts';
 import { useUnits } from '../../../../hooks/useUnits.ts';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
-import { keysOf } from '../../../../utils/data/typedObject.ts';
 import {
   addDays,
   buildPlan,
@@ -30,6 +28,7 @@ import {
   PhaseSheet,
   SheetActions,
 } from './PhaseSheet.tsx';
+import { PhaseGoalList } from './PhaseGoalList.tsx';
 import { PhaseRemovalConfirm } from './PhaseRemovalConfirm.tsx';
 import type { PhaseSheetState } from './PhaseSheet.tsx';
 import type { PhasePlan } from '../../../../types/phasePlan.ts';
@@ -221,28 +220,7 @@ export const PhaseReviewModal = ({
           onSelect={() => setNext('none')}
         />
         <SettingsReveal open={next === 'none'}>
-          <div
-            role="radiogroup"
-            aria-label="Goal"
-            className="flex flex-wrap gap-2 p-1"
-          >
-            {keysOf(goals).map((key) => (
-              <button
-                key={key}
-                type="button"
-                role="radio"
-                aria-checked={goal === key}
-                onClick={() => setGoal(key)}
-                className={`rounded-full border px-3 py-1.5 text-xs font-semibold press-feedback focus-ring ${
-                  goal === key
-                    ? 'border-accent-blue bg-accent-blue/15 text-accent-blue'
-                    : 'border-border text-muted'
-                }`}
-              >
-                {getGoalMeta(key)?.label ?? key}
-              </button>
-            ))}
-          </div>
+          <PhaseGoalList value={goal} onChange={setGoal} />
         </SettingsReveal>
       </div>
 
