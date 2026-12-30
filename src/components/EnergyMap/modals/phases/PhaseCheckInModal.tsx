@@ -65,6 +65,8 @@ export const PhaseCheckInModal = ({
   const { progress, week, options } = checkIn;
   const { title, text } = describeCheckIn(phase, checkIn, units);
   const verdict = describeVerdict(phase, progress, today);
+  // On plan or too early to judge, the title already says it.
+  const isOffPlan = verdict.tone === 'warn' || verdict.tone === 'info';
   const change = (kg: number) => {
     const value = bodyWeight.toNumber(kg) ?? 0;
     return `${value > 0 ? '+' : ''}${value.toFixed(1)}`;
@@ -91,11 +93,13 @@ export const PhaseCheckInModal = ({
           <h4 className="text-lg font-bold leading-tight text-foreground">
             {title}
           </h4>
-          <span
-            className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${PHASE_TONE_CLASSES[verdict.tone].pill}`}
-          >
-            {verdict.label}
-          </span>
+          {isOffPlan && (
+            <span
+              className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${PHASE_TONE_CLASSES[verdict.tone].pill}`}
+            >
+              {verdict.label}
+            </span>
+          )}
         </div>
         <p className="mt-1.5 text-sm leading-relaxed text-muted">{text}</p>
       </div>

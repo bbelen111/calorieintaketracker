@@ -472,6 +472,22 @@ describe('during a phase', () => {
     expect(screen.queryByRole('button', { name: /^Check in/ })).toBeNull();
   });
 
+  it('says once that it is too early to judge', async () => {
+    vi.setSystemTime(new Date('2026-12-31T12:00:00'));
+    seed([makePhase()], { days: 35 });
+    // Enough weigh-ins for a check-in, too few days for a pace.
+    act(() =>
+      useEnergyMapStore.setState((state) => ({
+        weightEntries: state.weightEntries.slice(-4),
+      }))
+    );
+    render(<Harness />);
+    click(/^Cut · Nov 2026/);
+    click('Check in on week 5');
+    const dialog = await findDialog('Check-in');
+    expect(within(dialog).getAllByText(/too early to judge/i)).toHaveLength(1);
+  });
+
   it('keeps the target when intake explains the delay', async () => {
     vi.setSystemTime(new Date('2026-12-31T12:00:00'));
     seed([makePhase()], { days: 35, kgPerWeek: -0.42, gap: 210 });
@@ -489,6 +505,13 @@ describe('during a phase', () => {
 });
 
 describe('ending a phase', () => {
+  it('names the length of a queued phase once', () => {
+    seed([makePhase({ startDate: null })]);
+    render(<Harness />);
+    click(/Cut · Nov 2026/);
+    expect(screen.getAllByText('10 weeks')).toHaveLength(1);
+  });
+
   it('ends early and goes on with a chosen goal', async () => {
     seed([makePhase()]);
     render(<Harness />);
@@ -515,7 +538,7 @@ describe('ending a phase', () => {
       ),
     ]);
     render(<Harness />);
-    expect(screen.getByText('Phase complete. Review it')).toBeInTheDocument();
+    expect(screen.getByText('Review ready')).toBeInTheDocument();
     click(/^Cut · Nov 2026/);
     click('Review phase');
     const dialog = await findDialog('Phase complete');

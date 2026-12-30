@@ -242,9 +242,12 @@ export const PhaseDetailScreen = ({
             <h2 className="truncate text-lg font-bold text-foreground">
               {phase.name}
             </h2>
-            <p className="text-sm text-muted">
-              <RefreshText text={describePhaseDay(progress)} />
-            </p>
+            {/* Before the start the headline has the length. */}
+            {!isWaiting && (
+              <p className="text-sm text-muted">
+                <RefreshText text={describePhaseDay(progress)} />
+              </p>
+            )}
           </div>
           <div className="-mr-2 -mt-1 flex shrink-0">
             <button

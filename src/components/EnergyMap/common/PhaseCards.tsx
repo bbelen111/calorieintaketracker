@@ -27,7 +27,6 @@ import { buildPhaseProgress } from '../../../utils/phases/phaseProgress.ts';
 import { buildPhaseReview } from '../../../utils/phases/phaseReview.ts';
 import { phaseStart } from '../../../utils/phases/phaseTrend.ts';
 import { CardStatMetric, CardStatSplit } from './CardStatSplit.tsx';
-import { InsightStatus } from './InsightHeadline.tsx';
 import { PhaseForecastChart } from './PhaseForecastChart.tsx';
 import { StackedHeadline } from './StackedHeadline.tsx';
 import type { PhaseContext } from '../../../hooks/usePhaseData.ts';
@@ -78,6 +77,9 @@ const CurrentPhaseCard = ({
   const end = expectedEnd(progress);
   const daysToGo = Math.max(daysBetween(today, end), 0);
   const isReview = stage === 'review' || stage === 'lapsed';
+  // Before the start the detail is the length, which the day line shows.
+  const finishDetail =
+    headline.detail && stage !== 'scheduled' ? `, ${headline.detail}` : '';
   const change = units.bodyWeight.toNumber(weight - startWeight) ?? 0;
 
   const open = () => onOpenPhase(phase.id);
@@ -103,14 +105,12 @@ const CurrentPhaseCard = ({
             </h2>
             <p className="truncate text-sm text-muted">{dayLine}</p>
           </div>
-          {isRunning ? (
+          {isRunning && (
             <StackedHeadline
               testId="phase-days-to-go"
               value={String(daysToGo)}
               lines={[daysToGo === 1 ? 'day' : 'days', 'to go']}
             />
-          ) : (
-            <InsightStatus label={verdict.label} />
           )}
         </div>
         <div className="mt-4">
@@ -131,7 +131,7 @@ const CurrentPhaseCard = ({
               label={
                 phase.direction === 'maintain'
                   ? `Ends ${formatPhaseDate(end, today)}`
-                  : `${headline.label.replace('Forecast finish', 'Finish')} ${headline.value}${headline.detail ? `, ${headline.detail}` : ''}`
+                  : `${headline.label.replace('Forecast finish', 'Finish')} ${headline.value}${finishDetail}`
               }
               valueClass={
                 verdict.tone === 'neutral'
@@ -164,7 +164,7 @@ const CurrentPhaseCard = ({
           <button type="button" onClick={open} className={DOCKED_ROW}>
             <span className="text-xs font-semibold text-accent-blue">
               {isReview
-                ? 'Phase complete. Review it'
+                ? 'Review ready'
                 : `Check-in ready · Week ${checkIn?.weekNumber}`}
             </span>
             <RowChevron />
