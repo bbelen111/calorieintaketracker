@@ -73,3 +73,31 @@ export const isClearOfTags = (
   tags: readonly (number | null | undefined)[]
 ): boolean =>
   tags.every((tag) => tag == null || Math.abs(y - tag) > AXIS_TICK_CLEAR_PX);
+
+/** `TrackerSelectionCard` at the default display scale: with its footer (or a
+ *  second row of values), and as one read-only row. */
+const SELECTION_CARD_PX = { full: 84, readOnly: 58 } as const;
+/** Keeps a selected ring clear of the card. */
+const SELECTION_CARD_GAP_PX = 12;
+/** A short plot keeps the rest of its height for the data. */
+const MAX_CARD_ROOM_SHARE = 0.6;
+
+/** The px to keep free at the top of a plot for the selection card. */
+export const selectionCardRoom = (
+  chartHeight: number,
+  { scale = 1, isReadOnly = false }: { scale?: number; isReadOnly?: boolean }
+): number => {
+  const card = isReadOnly ? SELECTION_CARD_PX.readOnly : SELECTION_CARD_PX.full;
+  return Math.round(
+    Math.min(
+      card * scale + SELECTION_CARD_GAP_PX,
+      chartHeight * MAX_CARD_ROOM_SHARE
+    )
+  );
+};
+
+/** The top of a scale that keeps `peak` below the free share of the plot. */
+export const raiseScaleTop = (
+  { min, max, peak }: { min: number; max: number; peak: number },
+  freeShare: number
+): number => Math.max(max, min + (peak - min) / (1 - freeShare));

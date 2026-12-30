@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useElementSize } from '../../../../hooks/useElementSize.ts';
+import { useSelectionCardRoom } from '../../../../hooks/useSelectionCardRoom.ts';
 import { useUnits } from '../../../../hooks/useUnits.ts';
 import {
   buildPhaseChart,
@@ -58,7 +59,7 @@ const Y_TICK_COUNT = 7;
 const TIMELINE_TRACK_HEIGHT = 36;
 /** Where every tracker's chart layer starts. */
 const PLOT_TOP_PX = 8;
-const PLOT_FRAME = { top: 34, side: 12 };
+const PLOT_SIDE_PX = 12;
 /** Room under the lowest weight, so the line lies in the plot as in the other
  *  tabs instead of starting on the baseline. */
 const PLOT_BOTTOM_SHARE = 0.18;
@@ -178,15 +179,17 @@ export const WeightPhaseChart = ({
     measuredHeight > 0
       ? Math.max(measuredHeight - TIMELINE_TRACK_HEIGHT - 24, 100)
       : 200;
+  const top = useSelectionCardRoom(height);
   const chart = useMemo(
     () =>
       buildPhaseChart(phase, data, progress, today, {
         width,
         height,
-        ...PLOT_FRAME,
+        top,
+        side: PLOT_SIDE_PX,
         bottom: Math.round(height * PLOT_BOTTOM_SHARE),
       }),
-    [phase, data, progress, today, width, height]
+    [phase, data, progress, today, width, height, top]
   );
   const [plan, forecast] = useMemo(
     () => [chart.plan, chart.forecast].map(toPolyline),

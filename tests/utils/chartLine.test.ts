@@ -6,6 +6,8 @@ import {
   chartPointRadius,
   isClearOfTags,
   placePlanTag,
+  raiseScaleTop,
+  selectionCardRoom,
 } from '../../src/utils/visuals/chartLine.ts';
 
 const BOX = { width: 100, height: 50 };
@@ -50,4 +52,19 @@ test('axis tags keep apart and hide the numbers under them', () => {
   assert.equal(placePlanTag(95, 100), 68);
   assert.equal(isClearOfTags(110, [100, null]), false);
   assert.equal(isClearOfTags(130, [100, undefined]), true);
+});
+
+test('the selection card gets its height, but never most of a short plot', () => {
+  assert.equal(selectionCardRoom(480, {}), 96);
+  assert.equal(selectionCardRoom(480, { isReadOnly: true }), 70);
+  assert.equal(selectionCardRoom(480, { scale: 1.25 }), 117);
+  assert.equal(selectionCardRoom(150, {}), 90);
+});
+
+test('a raised scale puts the peak below the free share and keeps its base', () => {
+  const top = raiseScaleTop({ min: 70, max: 74.4, peak: 74 }, 0.2);
+  assert.equal(top, 75);
+  assert.equal((top - 74) / (top - 70), 0.2);
+  // A scale that already has the room stays as it is.
+  assert.equal(raiseScaleTop({ min: 70, max: 80, peak: 72 }, 0.2), 80);
 });

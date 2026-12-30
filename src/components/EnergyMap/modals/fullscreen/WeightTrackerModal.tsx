@@ -27,6 +27,7 @@ import {
 } from '../../../../hooks/useContentRefresh.ts';
 import { useChartWindow } from '../../../../hooks/useChartWindow.ts';
 import { useElementSize } from '../../../../hooks/useElementSize.ts';
+import { useSelectionCardRoom } from '../../../../hooks/useSelectionCardRoom.ts';
 import {
   AxisPlanTag,
   AxisValueTag,
@@ -80,6 +81,7 @@ import {
   CHART_LINE_WIDTH,
   isClearOfTags,
   placePlanTag,
+  raiseScaleTop,
 } from '../../../../utils/visuals/chartLine.ts';
 import { toDateKeyUtc } from '../../../../utils/data/dateKeys.ts';
 import { usePhaseComparison } from '../../../../hooks/usePhaseComparison.ts';
@@ -277,12 +279,15 @@ const getTrackedDaysCount = (entries: WeightEntry[] = []) => {
 
 const computeChartData = (
   values: number[],
+  /** The share of the plot kept free at the top for the selection card. */
+  freeShare: number,
   minRange = MIN_VISIBLE_WEIGHT_RANGE
 ) => {
   if (!values.length) return null;
 
   let minVal = Math.min(...values);
-  let maxVal = Math.max(...values);
+  const peak = Math.max(...values);
+  let maxVal = peak;
   let range = maxVal - minVal;
 
   if (range === 0) {
@@ -303,7 +308,8 @@ const computeChartData = (
     }
   }
 
-  return { minWeight: minVal, maxWeight: maxVal, range };
+  maxVal = raiseScaleTop({ min: minVal, max: maxVal, peak }, freeShare);
+  return { minWeight: minVal, maxWeight: maxVal, range: maxVal - minVal };
 };
 
 // ---------------------------------------------------------------------------
@@ -510,6 +516,7 @@ export const WeightTrackerModal = memo(function WeightTrackerModal({
         : 200,
     [graphViewportHeight]
   );
+  const cardRoom = useSelectionCardRoom(chartHeight);
 
   // --- Scroll to latest data on open, mount, mode switch, or viewport measure ---
   // Runs synchronously in layout effect before first paint so the user never
@@ -694,22 +701,33 @@ export const WeightTrackerModal = memo(function WeightTrackerModal({
 
   // --- Global chart data (used for Y-axis in all modes) ---
   const globalChartData = useMemo(() => {
+    const freeShare = cardRoom / chartHeight;
     if (viewMode === '12m') {
       const values = filledMonthGroups.flatMap((m) =>
         m.isEmpty || m.avg == null ? [] : [m.avg]
       );
-      return values.length ? computeChartData(values) : null;
+      return values.length ? computeChartData(values, freeShare) : null;
     }
     if (!sortedEntries.length) return null;
-    return computeChartData([
-      ...sortedEntries.map((e) => e.weight),
-      ...(compared
-        ? sortedEntries.flatMap(
-            ({ date }) => comparedWeightOn(compared, date) ?? []
-          )
-        : []),
-    ]);
-  }, [viewMode, sortedEntries, filledMonthGroups, compared]);
+    return computeChartData(
+      [
+        ...sortedEntries.map((e) => e.weight),
+        ...(compared
+          ? sortedEntries.flatMap(
+              ({ date }) => comparedWeightOn(compared, date) ?? []
+            )
+          : []),
+      ],
+      freeShare
+    );
+  }, [
+    viewMode,
+    sortedEntries,
+    filledMonthGroups,
+    compared,
+    cardRoom,
+    chartHeight,
+  ]);
 
   // Chart data used for Y-axis display — always global for smooth continuous scrolling
   const effectiveChartData = globalChartData;

@@ -11,6 +11,7 @@ import { HeartRateIcon } from '../../../../constants/appearance/appIcons.ts';
 import { shallow } from 'zustand/shallow';
 import { useGraphRefresh } from '../../../../hooks/useContentRefresh.ts';
 import { useElementSize } from '../../../../hooks/useElementSize.ts';
+import { useSelectionCardRoom } from '../../../../hooks/useSelectionCardRoom.ts';
 import {
   AxisValueTag,
   ChartGrid,
@@ -52,6 +53,7 @@ import {
   buildChartRuns,
   CHART_LINE_WIDTH,
   isClearOfTags,
+  raiseScaleTop,
 } from '../../../../utils/visuals/chartLine.ts';
 import {
   describeMaxHrSource,
@@ -204,6 +206,7 @@ export const HeartRateTrackerModal = ({
     viewportHeight > 0
       ? Math.max(viewportHeight - TIMELINE_TRACK_HEIGHT - 24, 100)
       : DEFAULT_CHART_HEIGHT;
+  const cardRoom = useSelectionCardRoom(chartHeight);
 
   const mode =
     VIEW_MODES.find((item) => item.key === viewMode) ?? VIEW_MODES[0];
@@ -297,14 +300,19 @@ export const HeartRateTrackerModal = ({
     // Whole-bpm ticks: pick an integer step so every grid line is a real
     // number and the labels never drift off their lines.
     const segments = Y_TICK_COUNT - 1;
-    const tickStep = Math.max(
-      1,
-      Math.ceil((rawMax - rawMin + pad * 2) / segments)
+    const freeShare = cardRoom / chartHeight;
+    const lowest = rawMin - pad;
+    const highest = raiseScaleTop(
+      { min: lowest, max: rawMax + pad, peak: rawMax },
+      freeShare
     );
-    const slack = tickStep * segments - (rawMax - rawMin);
-    const minValue = Math.floor(rawMin - slack / 2);
-    const maxValue = minValue + tickStep * segments;
+    const tickStep = Math.max(1, Math.ceil((highest - lowest) / segments));
     const range = tickStep * segments;
+    // What the whole steps add goes on both sides, once the card has its room.
+    const slack = range - (rawMax - rawMin);
+    const above = Math.max(slack / 2, range * freeShare);
+    const minValue = Math.ceil(rawMin - (slack - above));
+    const maxValue = minValue + range;
     const tagged = buildTaggedChartSlots({
       days: slots,
       getValue: (entry) => entry.restingHr,
@@ -329,7 +337,7 @@ export const HeartRateTrackerModal = ({
       }
     }
     return { tagged, runs, ticks, latestReal };
-  }, [chartHeight, plotWidth, slots]);
+  }, [cardRoom, chartHeight, plotWidth, slots]);
 
   // Latest data lives on the right: open (and re-open on a window change or
   // first layout measurement) scrolled to the end. Layout effect so the first
