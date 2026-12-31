@@ -2692,6 +2692,44 @@
     }
   }
 
+  /* The Tracker's calorie bar and macro rings fill up, one after the other, when
+     first on screen (useRevealOnce). Animations and not transitions: those stay
+     free for the change when food is logged, which must not wait its turn. */
+  @keyframes trackerFillBar {
+    from {
+      transform: translate3d(-100%, 0, 0);
+    }
+  }
+
+  @keyframes trackerFillRing {
+    from {
+      stroke-dashoffset: var(--ring-length);
+    }
+  }
+
+  .tracker-fill-bar {
+    animation: trackerFillBar 600ms cubic-bezier(0.33, 0, 0.2, 1) 120ms
+      backwards;
+  }
+
+  .tracker-fill-ring {
+    animation: trackerFillRing 650ms cubic-bezier(0.33, 0, 0.2, 1) 420ms
+      backwards;
+  }
+
+  .tracker-fill-rings > :nth-last-child(2) .tracker-fill-ring {
+    animation-delay: 540ms;
+  }
+
+  .tracker-fill-rings > :last-child .tracker-fill-ring {
+    animation-delay: 660ms;
+  }
+
+  [data-revealed='false'] :is(.tracker-fill-bar, .tracker-fill-ring) {
+    visibility: hidden;
+    animation: none;
+  }
+
   .tracker-graph-point {
     transition:
       r 150ms ease-out,
@@ -2807,7 +2845,9 @@
       .phase-step-back > *,
       .phase-chart-frame,
       .phase-chart-lines,
-      .phase-chart-now
+      .phase-chart-now,
+      .tracker-fill-bar,
+      .tracker-fill-ring
     ) {
     animation: none !important;
     transform: none !important;

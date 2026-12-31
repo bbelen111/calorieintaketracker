@@ -59,6 +59,7 @@ import {
 } from '../common/ScreenHeaderActions.tsx';
 import { TrackerQuickDatePopover } from '../common/TrackerQuickDatePopover.tsx';
 import { useReducedMotionPreference } from '../../../hooks/useMotionMode.ts';
+import { useRevealOnce } from '../../../hooks/useRevealOnce.ts';
 import { normalizeOnTargetTolerance } from '../../../constants/goals/onTarget.ts';
 import {
   INTAKE_TARGET_STATUS,
@@ -68,7 +69,7 @@ import {
   resolveDayCalorieTarget,
 } from '../../../utils/calculations/dayLedgerPresentation.ts';
 import { getFoodDay } from '../../../utils/calculations/foodCalendar.ts';
-import type { KeyboardEvent } from 'react';
+import type { CSSProperties, KeyboardEvent } from 'react';
 import type { ActiveTargetCue } from '../../../utils/calculations/calorieTargetPresentation.ts';
 import type {
   DayMeals,
@@ -191,11 +192,14 @@ const CircularProgress = ({
         fill="none"
         strokeDasharray={circumference}
         strokeDashoffset={offset}
-        className={color}
+        className={`tracker-fill-ring ${color}`}
         strokeLinecap="round"
-        style={{
-          transition: 'stroke-dashoffset 0.5s ease',
-        }}
+        style={
+          {
+            '--ring-length': circumference,
+            transition: 'stroke-dashoffset 0.5s ease',
+          } as CSSProperties
+        }
       />
     </svg>
   );
@@ -313,6 +317,7 @@ export const TrackerScreen = memo(function TrackerScreen({
     (isControlled ? selectedDateProp : null) ?? internalSelectedDate;
   const reducedMotion = useReducedMotionPreference();
   const monthBarRef = useRef<HTMLDivElement>(null);
+  const { ref: intakeCardRef, isRevealed } = useRevealOnce();
   const [isQuickDateOpen, setIsQuickDateOpen] = useState(false);
   const [wasScreenActive, setWasScreenActive] = useState(isScreenActive);
   if (wasScreenActive !== isScreenActive) {
@@ -1087,8 +1092,14 @@ export const TrackerScreen = memo(function TrackerScreen({
 
       {/* Total Calories. On a day change the blocks marked `data-day-swap` fade
           out and back in together; each figure's own fade is keyed on the day,
-          so it only plays when the same day's numbers change. */}
-      <div className="bg-surface rounded-2xl p-6 border border-border shadow-lg">
+          so it only plays when the same day's numbers change. When the card is
+          first on screen the bar fills, then the rings (`.tracker-fill-*`). */}
+      <div
+        ref={intakeCardRef}
+        data-testid="tracker-intake-card"
+        data-revealed={isRevealed}
+        className="bg-surface rounded-2xl p-6 border border-border shadow-lg"
+      >
         {/* The intake block drops to its own line when it cannot sit beside
             the title (large text, narrow screens). */}
         <div
@@ -1179,7 +1190,7 @@ export const TrackerScreen = memo(function TrackerScreen({
           <div className="w-full bg-surface-highlight rounded-full h-5 overflow-hidden">
             <div
               data-testid="tracker-calorie-bar"
-              className={`h-full rounded-full ${intakeTone.bar}`}
+              className={`tracker-fill-bar h-full rounded-full ${intakeTone.bar}`}
               style={{
                 width: `${Math.min(100, caloriesPercent)}%`,
                 transition: 'width 220ms ease',
@@ -1267,7 +1278,7 @@ export const TrackerScreen = memo(function TrackerScreen({
                   }
                 },
               })}
-          className={`relative grid grid-cols-3 gap-6 rounded-xl ${
+          className={`tracker-fill-rings relative grid grid-cols-3 gap-6 rounded-xl ${
             savedMacroTargets ? '' : 'transition-all pressable-card focus-ring'
           }`}
           data-day-swap=""

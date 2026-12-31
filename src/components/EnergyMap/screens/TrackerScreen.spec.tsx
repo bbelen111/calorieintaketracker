@@ -66,6 +66,31 @@ describe('TrackerScreen target range', () => {
     seedStore();
   });
 
+  it('waits to be seen before the bar and rings fill, with the figures up', () => {
+    let show: (entries: { isIntersecting: boolean }[]) => void = () => {};
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: typeof show) {
+          show = callback;
+        }
+        observe() {}
+        disconnect() {}
+      }
+    );
+    try {
+      renderScreen({ nutritionData: eatenToday(1950) });
+      const card = screen.getByTestId('tracker-intake-card');
+      expect(card).toHaveAttribute('data-revealed', 'false');
+      expect(totalLine()).toHaveTextContent('1,950 kcal');
+      expect(calorieBar()).toHaveStyle({ width: '78%' });
+      act(() => show([{ isIntersecting: true }]));
+      expect(card).toHaveAttribute('data-revealed', 'true');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('writes the target as the on-target range with inline cue', () => {
     renderScreen({ nutritionData: eatenToday(1950) });
 
