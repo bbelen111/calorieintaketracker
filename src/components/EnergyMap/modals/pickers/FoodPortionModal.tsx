@@ -49,6 +49,11 @@ interface Wheel {
   values: number[];
 }
 
+interface WheelSet {
+  quantity: Wheel;
+  ounce: Wheel;
+}
+
 interface FoodPortionModalProps extends ModalBaseProps {
   onAddFood?: (foodEntry: FoodEntry, options: ClosePortionOptions) => void;
   onSaveAsFavourite?: (
@@ -71,6 +76,9 @@ interface FoodPortionModalProps extends ModalBaseProps {
 
 const MIN_GRAMS = 1;
 const MAX_GRAMS = 1000;
+// Ceiling matching RECIPE_MAX_INGREDIENT_GRAMS so reopened >1000g entries stay
+// editable without expanding the default 1000g wheel for normal logs.
+const MAX_EXTENDED_GRAMS = 10000;
 const DEFAULT_GRAMS = 100;
 const DEFAULT_OUNCES = 4;
 
@@ -82,22 +90,28 @@ const OUNCE = createFoodUnit('oz');
 const countFrom = (first: number, last: number) =>
   Array.from({ length: last - first + 1 }, (_, index) => first + index);
 
-// What the two wheels span: grams and custom-portion quantities share one, the
-// ounce wheel stops at the same 1000 g.
-const QUANTITY_WHEEL = {
-  min: MIN_GRAMS,
-  max: MAX_GRAMS,
-  values: countFrom(MIN_GRAMS, MAX_GRAMS),
-};
-const MAX_OUNCES = OUNCE.toPicker(MAX_GRAMS) ?? MAX_GRAMS;
-const OUNCE_WHEEL = {
-  min: 0.1,
-  max: MAX_OUNCES,
-  values: countFrom(0, Math.floor(MAX_OUNCES)),
+const buildWheels = (maxGrams: number): WheelSet => {
+  const maxOunces = OUNCE.toPicker(maxGrams) ?? maxGrams;
+  return {
+    quantity: {
+      min: MIN_GRAMS,
+      max: maxGrams,
+      values: countFrom(MIN_GRAMS, maxGrams),
+    },
+    ounce: {
+      min: 0.1,
+      max: maxOunces,
+      values: countFrom(0, Math.floor(maxOunces)),
+    },
+  };
 };
 
-const wheelFor = (unitId: string): Wheel =>
-  unitId === OUNCES_UNIT_ID ? OUNCE_WHEEL : QUANTITY_WHEEL;
+// What the two wheels span: grams and custom-portion quantities share one, the
+// ounce wheel stops at the same ceiling.
+const DEFAULT_WHEELS: WheelSet = buildWheels(MAX_GRAMS);
+
+const wheelFor = (unitId: string, wheels: WheelSet = DEFAULT_WHEELS): Wheel =>
+  unitId === OUNCES_UNIT_ID ? wheels.ounce : wheels.quantity;
 
 const DECIMAL_VALUES = Array.from({ length: 10 }, (_, index) => index);
 
@@ -108,11 +122,19 @@ const clampDecimal = (value: number) => {
   return Math.min(Math.max(Math.round(value), 0), 9);
 };
 
-const normalizeGrams = (grams: number) => {
+const getEffectiveMaxGrams = (initialGrams: number | null | undefined) => {
+  const numeric = Number(initialGrams);
+  if (!Number.isFinite(numeric) || numeric <= MAX_GRAMS) {
+    return MAX_GRAMS;
+  }
+  return Math.min(Math.ceil(numeric), MAX_EXTENDED_GRAMS);
+};
+
+const normalizeGrams = (grams: number, maxGrams = MAX_GRAMS) => {
   if (!Number.isFinite(grams)) {
     return MIN_GRAMS;
   }
-  return Math.min(Math.max(grams, MIN_GRAMS), MAX_GRAMS);
+  return Math.min(Math.max(grams, MIN_GRAMS), maxGrams);
 };
 
 /** A quantity inside the wheel's range, as its whole and decimal rows. */
@@ -138,10 +160,14 @@ const clampParts = (whole: number, decimal: number, wheel: Wheel) =>
   quantityToParts(buildQuantity(whole, decimal, wheel), wheel);
 
 /** The weight-wheel rows for `grams` in one of the two weight units. */
-const gramsToParts = (grams: number, unitId: string) =>
+const gramsToParts = (
+  grams: number,
+  unitId: string,
+  wheels: WheelSet = DEFAULT_WHEELS
+) =>
   quantityToParts(
     unitId === OUNCES_UNIT_ID ? (OUNCE.toPicker(grams) ?? grams) : grams,
-    wheelFor(unitId)
+    wheelFor(unitId, wheels)
   );
 
 export const FoodPortionModal = ({
@@ -166,6 +192,26 @@ export const FoodPortionModal = ({
   const { food: foodUnit, energy } = useUnits();
   const preferredUnitId = foodUnit.isOunce ? OUNCES_UNIT_ID : GRAMS_UNIT_ID;
 
+  const effectiveMaxGrams = useMemo(
+    () => getEffectiveMaxGrams(initialGrams),
+    [initialGrams]
+  );
+
+  // Reuse the module-level 1000g wheels for normal logs; only allocate an
+  // extended wheel set when reopening an entry above MAX_GRAMS.
+  const wheels = useMemo(
+    () =>
+      effectiveMaxGrams <= MAX_GRAMS
+        ? DEFAULT_WHEELS
+        : buildWheels(effectiveMaxGrams),
+    [effectiveMaxGrams]
+  );
+
+  const getWheel = useCallback(
+    (unitId: string): Wheel => wheelFor(unitId, wheels),
+    [wheels]
+  );
+
   const initialGramsValue = useMemo(() => {
     const numeric = Number(initialGrams);
     if (!Number.isFinite(numeric) || numeric <= 0) {
@@ -173,8 +219,8 @@ export const FoodPortionModal = ({
         ? (OUNCE.fromPicker(DEFAULT_OUNCES) ?? DEFAULT_GRAMS)
         : DEFAULT_GRAMS;
     }
-    return normalizeGrams(numeric);
-  }, [initialGrams, preferredUnitId]);
+    return normalizeGrams(numeric, effectiveMaxGrams);
+  }, [effectiveMaxGrams, initialGrams, preferredUnitId]);
 
   const wholeRef = useRef<HTMLDivElement>(null);
   const decimalRef = useRef<HTMLDivElement>(null);
@@ -183,7 +229,9 @@ export const FoodPortionModal = ({
   const idCounterRef = useRef(0);
   const hasAlignedRef = useRef(false);
   const { alignNextFrame, alignNow } = usePickerAlignment();
-  const selectionRef = useRef(gramsToParts(initialGramsValue, preferredUnitId));
+  const selectionRef = useRef(
+    gramsToParts(initialGramsValue, preferredUnitId, wheels)
+  );
   // The modal's top item card (the element that flies) and a flag that skips the
   // return flight when the whole search modal is closing too (Log & exit).
   const cardRef = useRef<HTMLDivElement>(null);
@@ -208,10 +256,10 @@ export const FoodPortionModal = ({
   // 'grams', 'ounces' or a portion id.
   const [selectedUnit, setSelectedUnit] = useState<string>(preferredUnitId);
   const [selectedWhole, setSelectedWhole] = useState(
-    () => gramsToParts(initialGramsValue, preferredUnitId).whole
+    () => gramsToParts(initialGramsValue, preferredUnitId, wheels).whole
   );
   const [selectedDecimal, setSelectedDecimal] = useState(
-    () => gramsToParts(initialGramsValue, preferredUnitId).decimal
+    () => gramsToParts(initialGramsValue, preferredUnitId, wheels).decimal
   );
 
   const [handleWholeScroll, setHandleWholeScroll] =
@@ -241,7 +289,7 @@ export const FoodPortionModal = ({
 
   const computeGramsFromParts = useCallback(
     (whole: number, decimal: number) => {
-      const quantity = buildQuantity(whole, decimal, wheelFor(selectedUnit));
+      const quantity = buildQuantity(whole, decimal, getWheel(selectedUnit));
 
       if (currentPortion) {
         return Math.round(quantity * currentPortion.grams * 10) / 10;
@@ -257,10 +305,19 @@ export const FoodPortionModal = ({
       }
 
       return isOunces
-        ? Math.min(OUNCE.fromPicker(quantity) ?? initialGramsValue, MAX_GRAMS)
+        ? Math.min(
+            OUNCE.fromPicker(quantity) ?? initialGramsValue,
+            effectiveMaxGrams
+          )
         : quantity;
     },
-    [selectedUnit, currentPortion, initialGramsValue]
+    [
+      selectedUnit,
+      currentPortion,
+      initialGramsValue,
+      getWheel,
+      effectiveMaxGrams,
+    ]
   );
 
   const alignWheels = useCallback((behavior: ScrollBehavior) => {
@@ -284,14 +341,14 @@ export const FoodPortionModal = ({
       behavior: ScrollBehavior = 'instant',
       unitId = GRAMS_UNIT_ID
     ) => {
-      const parts = clampParts(whole, decimal, wheelFor(unitId));
+      const parts = clampParts(whole, decimal, getWheel(unitId));
 
       selectionRef.current = parts;
       setSelectedWhole(parts.whole);
       setSelectedDecimal(parts.decimal);
       alignWheels(behavior);
     },
-    [alignWheels]
+    [alignWheels, getWheel]
   );
 
   // Switching between the gram and ounce wheels swaps the rows, so re-align
@@ -314,7 +371,7 @@ export const FoodPortionModal = ({
     const behavior = hasAlignedRef.current ? 'smooth' : 'instant';
     hasAlignedRef.current = true;
 
-    const parts = gramsToParts(initialGramsValue, preferredUnitId);
+    const parts = gramsToParts(initialGramsValue, preferredUnitId, wheels);
 
     return alignNextFrame(() => {
       setSelectedUnit(preferredUnitId);
@@ -327,12 +384,13 @@ export const FoodPortionModal = ({
     isOpen,
     preferredUnitId,
     selectedFood,
+    wheels,
   ]);
 
   const handleWholeChange = useCallback(
     (nextWhole: number) => {
       const requested = selectionRef.current.decimal;
-      const parts = clampParts(nextWhole, requested, wheelFor(selectedUnit));
+      const parts = clampParts(nextWhole, requested, getWheel(selectedUnit));
 
       selectionRef.current = parts;
       setSelectedWhole(parts.whole);
@@ -346,7 +404,7 @@ export const FoodPortionModal = ({
         );
       }
     },
-    [selectedUnit]
+    [getWheel, selectedUnit]
   );
 
   const handleDecimalChange = useCallback(
@@ -354,13 +412,13 @@ export const FoodPortionModal = ({
       const parts = clampParts(
         selectionRef.current.whole,
         nextDecimal,
-        wheelFor(selectedUnit)
+        getWheel(selectedUnit)
       );
 
       selectionRef.current = parts;
       setSelectedDecimal(parts.decimal);
     },
-    [selectedUnit]
+    [getWheel, selectedUnit]
   );
 
   const unitOptions = useMemo(
@@ -515,7 +573,7 @@ export const FoodPortionModal = ({
     const quantity = buildQuantity(
       selectedWhole,
       selectedDecimal,
-      wheelFor(selectedUnit)
+      getWheel(selectedUnit)
     );
     onConfirmIngredient({
       food: selectedFood,
@@ -540,7 +598,7 @@ export const FoodPortionModal = ({
           portionMultiplier: buildQuantity(
             selectedWhole,
             selectedDecimal,
-            wheelFor(selectedUnit)
+            getWheel(selectedUnit)
           ),
           portionGrams: currentPortion.grams,
         }
@@ -580,6 +638,7 @@ export const FoodPortionModal = ({
 
   // The item card shows nutrition per 100 g or per ounce.
   const perBasis = (value: number) => formatOne(foodUnit.perBasis(value));
+  const activeWheel = getWheel(selectedUnit);
 
   return (
     <ModalShell
@@ -674,7 +733,7 @@ export const FoodPortionModal = ({
                 onScroll={handleWholeScroll}
               >
                 <div className="h-16" />
-                {wheelFor(selectedUnit).values.map((value) => (
+                {activeWheel.values.map((value) => (
                   <div
                     key={value}
                     data-value={value}
@@ -717,10 +776,9 @@ export const FoodPortionModal = ({
               >
                 <div className="h-16" />
                 {DECIMAL_VALUES.map((decimal) => {
-                  const wheel = wheelFor(selectedUnit);
                   const quantity = (selectedWhole * 10 + decimal) / 10;
                   const isDisabled =
-                    quantity < wheel.min || quantity > wheel.max;
+                    quantity < activeWheel.min || quantity > activeWheel.max;
                   return (
                     <div
                       key={decimal}
