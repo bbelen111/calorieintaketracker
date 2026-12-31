@@ -1,6 +1,6 @@
 /**
- * The pictures behind the Workouts and Cardio cards: the trained muscles, the
- * recorded route, or the running track. They run off the card's right side and
+ * The pictures behind the Activity cards: the week's steps, the trained
+ * muscles, the recorded route, or the running track. They run off the card's right side and
  * fade out towards the text. Design: docs/agents/activity-cards.md.
  */
 import { memo, useEffect, useMemo, useState } from 'react';
@@ -65,6 +65,76 @@ const SceneWindow = ({
     </div>
   );
 };
+
+/* ---- Steps ---- */
+
+export interface StepsWeekDay {
+  dateKey: string;
+  steps: number;
+  isToday: boolean;
+  goalMet: boolean;
+}
+
+/** Room above the goal line, so a day past the goal rises over it. */
+const GOAL_HEADROOM = 1.2;
+const LOWEST_BAR = 8;
+
+/**
+ * The last seven days as columns that run off the bottom of the card, with the
+ * goal as a dashed line. The columns stand on the hint footer while it is there
+ * and move down with the card's edge when it closes.
+ */
+export const StepsScene = memo(function StepsScene({
+  days,
+  stepGoal,
+  hasFooter,
+}: {
+  days: readonly StepsWeekDay[];
+  stepGoal: number;
+  hasFooter: boolean;
+}) {
+  const { ref, isRevealed } = useRevealOnce();
+  const top = Math.max(
+    stepGoal > 0 ? stepGoal * GOAL_HEADROOM : 0,
+    ...days.map((day) => day.steps),
+    1
+  );
+  return (
+    <div
+      ref={ref}
+      data-testid="activity-steps-week"
+      data-revealed={isRevealed}
+      data-footer={hasFooter}
+      className="activity-scene activity-steps-week absolute right-0 bottom-0 flex items-end"
+    >
+      {stepGoal > 0 && (
+        <div
+          className="absolute inset-x-0 border-t border-dashed border-muted/60"
+          style={{ bottom: `${(stepGoal / top) * 100}%` }}
+        />
+      )}
+      {days.map((day, index) => (
+        <div
+          key={day.dateKey}
+          data-day={day.dateKey}
+          className={`activity-steps-day ${
+            day.steps <= 0
+              ? 'bg-surface-highlight'
+              : `${day.goalMet ? 'bg-accent-green' : 'bg-accent-blue'} ${
+                  day.isToday ? '' : 'opacity-40'
+                }`
+          }`}
+          style={
+            {
+              '--share': `${day.steps > 0 ? Math.max(LOWEST_BAR, (day.steps / top) * 100) : LOWEST_BAR}%`,
+              transitionDelay: `${index * 35}ms`,
+            } as CSSProperties
+          }
+        />
+      ))}
+    </div>
+  );
+});
 
 /* ---- Workouts ---- */
 

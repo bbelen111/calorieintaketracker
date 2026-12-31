@@ -24,13 +24,18 @@ export interface SessionFact {
 }
 
 export interface SessionCardContent {
+  /** What it burned and when, under the card's title. */
   subtitle: string;
-  value: string;
-  unit: string;
+  /** What was done: the session's own name, or its type. */
+  headline: string;
+  minutes: string;
   facts: SessionFact[];
 }
 
 interface ContentOptions {
+  units: UnitFormatter;
+  /** Without EPOC, as in the hubs. */
+  calories: number;
   typeLabel: string;
   dateKey: DateKey;
   todayKey: DateKey;
@@ -62,11 +67,17 @@ export const formatSessionDay = (
     : MONTH_DAY.format(date);
 };
 
-const buildSubtitle = (
-  session: SessionBase,
-  { typeLabel, dateKey, todayKey }: ContentOptions
-): string =>
-  `${session.title?.trim() || typeLabel} · ${formatSessionDay(dateKey, todayKey)}`;
+const buildSubtitle = ({
+  units: { energy },
+  calories,
+  dateKey,
+  todayKey,
+}: ContentOptions): string => {
+  const day = formatSessionDay(dateKey, todayKey);
+  return calories > 0
+    ? `≈ ${energy.value(calories, { grouping: false })} ${energy.unit} · ${day}`
+    : day;
+};
 
 const buildEffortFact = (
   session: TrainingSession,
@@ -87,8 +98,11 @@ const buildEffortFact = (
 const buildOthersFact = (count: number): SessionFact[] =>
   count > 0 ? [{ strong: `+${count}`, text: 'that day' }] : [];
 
-const formatMinutes = (session: SessionBase): string =>
-  Math.round(getSessionActiveMinutes(session)).toLocaleString();
+const buildLead = (session: SessionBase, options: ContentOptions) => ({
+  subtitle: buildSubtitle(options),
+  headline: session.title?.trim() || options.typeLabel,
+  minutes: Math.round(getSessionActiveMinutes(session)).toLocaleString(),
+});
 
 export const buildWorkoutContent = (
   session: TrainingSession,
@@ -96,9 +110,7 @@ export const buildWorkoutContent = (
 ): SessionCardContent => {
   const region = session.bodyRegion && REGION_SCENES[session.bodyRegion];
   return {
-    subtitle: buildSubtitle(session, options),
-    value: formatMinutes(session),
-    unit: 'min',
+    ...buildLead(session, options),
     facts: [
       ...(region ? [{ strong: region.label }] : []),
       buildEffortFact(session, options.showHeartRate),
@@ -108,58 +120,36 @@ export const buildWorkoutContent = (
 };
 
 /** Pace for a walk or a run, speed for everything else. */
-const buildSpeedFact = (
-  distanceKm: number,
-  hours: number,
+const buildDistanceFacts = (
+  session: CardioSession,
   gait: CardioType['gait'],
   { distance }: UnitFormatter
 ): SessionFact[] => {
-  if (hours <= 0) return [];
+  const distanceKm = Number(session.metrics?.distanceMeters) / 1000;
+  const covered = distanceKm > 0 ? distance.toNumber(distanceKm) : null;
+  if (covered == null || covered < 0.05) return [];
+  const facts = [{ strong: covered.toFixed(1), text: distance.unit }];
+  const hours = getSessionActiveHours(session);
+  if (hours <= 0) return facts;
   const kmh = distanceKm / hours;
   if (gait) {
     const pace = distance.pace(kmh);
-    return pace ? [{ strong: pace, text: distance.paceUnit }] : [];
+    return pace ? [...facts, { strong: pace, text: distance.paceUnit }] : facts;
   }
   const speed = distance.toNumber(kmh);
-  return speed ? [{ strong: speed.toFixed(1), text: distance.speedUnit }] : [];
+  return speed
+    ? [...facts, { strong: speed.toFixed(1), text: distance.speedUnit }]
+    : facts;
 };
 
 export const buildCardioContent = (
   session: CardioSession,
-  {
-    units,
-    gait,
-    ...options
-  }: ContentOptions & { units: UnitFormatter; gait?: CardioType['gait'] }
-): SessionCardContent => {
-  const minutes = formatMinutes(session);
-  const effort = buildEffortFact(session, options.showHeartRate);
-  const others = buildOthersFact(options.othersThatDay);
-  const subtitle = buildSubtitle(session, options);
-  const distanceKm = Number(session.metrics?.distanceMeters) / 1000;
-  const distance = distanceKm > 0 ? units.distance.toNumber(distanceKm) : null;
-  if (distance == null || distance < 0.05) {
-    return {
-      subtitle,
-      value: minutes,
-      unit: 'min',
-      facts: [effort, ...others],
-    };
-  }
-  return {
-    subtitle,
-    value: distance.toFixed(1),
-    unit: units.distance.unit,
-    facts: [
-      { strong: minutes, text: 'min' },
-      ...buildSpeedFact(
-        distanceKm,
-        getSessionActiveHours(session),
-        gait,
-        units
-      ),
-      effort,
-      ...others,
-    ],
-  };
-};
+  { gait, ...options }: ContentOptions & { gait?: CardioType['gait'] }
+): SessionCardContent => ({
+  ...buildLead(session, options),
+  facts: [
+    ...buildDistanceFacts(session, gait, options.units),
+    buildEffortFact(session, options.showHeartRate),
+    ...buildOthersFact(options.othersThatDay),
+  ],
+});

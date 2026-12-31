@@ -81,7 +81,7 @@ describe('ActivityScreen', () => {
       'Workouts',
       'Cardio',
     ]);
-    expect(screen.getByText('6,420')).toBeInTheDocument();
+    expect(screen.getByText('6,420', { selector: 'p' })).toBeInTheDocument();
   });
 
   it('matches Activity header button sizing on all three card quick-action buttons', () => {
@@ -227,7 +227,7 @@ describe('ActivityScreen', () => {
       'activity-hero-card',
       'activity-hero-card-steps'
     );
-    expect(within(stepsCard!).getByText('/ 10,000 steps')).toBeInTheDocument();
+    expect(within(stepsCard!).getByText('/ 10,000')).toBeInTheDocument();
     const zeroPercent = within(stepsCard!).getByText('0%');
     expect(zeroPercent).toHaveClass('text-muted');
     expect(
@@ -338,23 +338,26 @@ describe('ActivityScreen', () => {
     const workoutCard = screen
       .getByRole('heading', { name: 'Workouts' })
       .closest<HTMLElement>('[role="button"]');
-    expect(
-      within(workoutCard!).getByText('Bodybuilding · Today')
-    ).toBeInTheDocument();
+    // What, how long, details; the session's own burn is under the title.
+    expect(within(workoutCard!).getByText('Bodybuilding')).toHaveClass(
+      'text-3xl'
+    );
     expect(within(workoutCard!).getByText('120')).toHaveTextContent('120min');
-    expect(within(workoutCard!).queryByText('440')).not.toBeInTheDocument();
+    expect(
+      within(workoutCard!).getByText(/^≈ \d+ kcal · Today$/)
+    ).toBeInTheDocument();
 
     const cardioCard = screen
       .getByRole('heading', { name: 'Cardio' })
       .closest<HTMLElement>('[role="button"]');
+    expect(within(cardioCard!).getByText('Running')).toHaveClass('text-3xl');
     expect(
-      within(cardioCard!).getByText('Running · Today')
+      within(cardioCard!).getByText(/^≈ \d+ kcal · Today$/)
     ).toBeInTheDocument();
     expect(within(cardioCard!).getByText('45')).toHaveTextContent('45min');
     expect(within(cardioCard!).getByText('Vigorous')).toBeInTheDocument();
-    expect(within(cardioCard!).queryByText('508')).not.toBeInTheDocument();
 
-    // The bar above carries the burn and the EPOC for both.
+    // The bar above carries the day's burn and the EPOC for both.
     const band = screen.getByTestId('activity-burn-band');
     expect(band).toHaveTextContent('440');
     expect(band).toHaveTextContent('508');
@@ -392,7 +395,9 @@ describe('ActivityScreen', () => {
     expect(within(stepsCard!).getByLabelText(/Synced/i)).toBeInTheDocument();
     expect(within(stepsCard!).getByText(/4\.7 km/)).toBeInTheDocument();
     expect(within(stepsCard!).getByText(/8 floors/i)).toBeInTheDocument();
-    expect(within(stepsCard!).getByText('6,482')).toBeInTheDocument();
+    expect(
+      within(stepsCard!).getByText('6,482', { selector: 'p' })
+    ).toBeInTheDocument();
     expect(within(stepsCard!).getByText('65%')).toHaveClass('text-accent-blue');
     expect(stepsCard!.querySelector('[style*="width: 64.82%"]')).toHaveClass(
       'bg-accent-blue'
@@ -486,7 +491,7 @@ describe('ActivityScreen', () => {
     );
   });
 
-  it('renders the steps week row, and the latest session on the other two cards', () => {
+  it('renders the week of steps, and the latest session on the other two cards', () => {
     const today = getTodayDateKey();
     const weekKeys = getWindowDateKeys(today, 7);
     const twoDaysAgo = weekKeys[4];
@@ -554,16 +559,15 @@ describe('ActivityScreen', () => {
     const stepsCard = screen
       .getByRole('heading', { name: "Today's Steps" })
       .closest<HTMLElement>('[role="button"]');
-    expect(within(stepsCard!).getByText('Last 7d')).toBeInTheDocument();
     expect(
-      within(stepsCard!).getByText('Avg 8,827/d · 1/7 goal')
-    ).toBeInTheDocument();
-    const goalMetBar = stepsCard!.querySelector(
-      `[title="${twoDaysAgo}: 11,200 steps"] > div`
+      within(stepsCard!).getByText('8,827').closest('li')
+    ).toHaveTextContent('8,827 avg');
+    expect(within(stepsCard!).getByText('1/7').closest('li')).toHaveTextContent(
+      '1/7 goals'
     );
-    const belowGoalBar = stepsCard!.querySelector(
-      `[title="${yesterday}: 8,800 steps"] > div`
-    );
+    expect(stepsCard!.querySelectorAll('[data-day]')).toHaveLength(7);
+    const goalMetBar = stepsCard!.querySelector(`[data-day="${twoDaysAgo}"]`);
+    const belowGoalBar = stepsCard!.querySelector(`[data-day="${yesterday}"]`);
     expect(goalMetBar).toHaveClass('bg-accent-green');
     expect(belowGoalBar).toHaveClass('bg-accent-blue');
 
@@ -571,7 +575,7 @@ describe('ActivityScreen', () => {
       .getByRole('heading', { name: 'Workouts' })
       .closest<HTMLElement>('[role="button"]');
     expect(
-      within(workoutCard!).getByText('Bodybuilding · Today')
+      within(workoutCard!).getByText(/ kcal · Today$/)
     ).toBeInTheDocument();
     expect(within(workoutCard!).getByText('120')).toBeInTheDocument();
 
@@ -579,7 +583,7 @@ describe('ActivityScreen', () => {
       .getByRole('heading', { name: 'Cardio' })
       .closest<HTMLElement>('[role="button"]');
     expect(
-      within(cardioCard!).getByText('Running · Yesterday')
+      within(cardioCard!).getByText(/ kcal · Yesterday$/)
     ).toBeInTheDocument();
     expect(cardioCard!.querySelectorAll('[data-lane]')).toHaveLength(1);
 
@@ -613,7 +617,7 @@ describe('ActivityScreen', () => {
         screen
           .getByRole('heading', { name: "Today's Steps" })
           .closest('[role="button"]')!
-      ).getByText('No steps this week')
+      ).getByText('this week', { exact: false })
     ).toBeInTheDocument();
     expect(
       within(
@@ -627,7 +631,7 @@ describe('ActivityScreen', () => {
         screen
           .getByRole('heading', { name: 'Cardio' })
           .closest('[role="button"]')!
-      ).getByText(/^Running · [A-Z][a-z]{2} \d+$/)
+      ).getByText(/ kcal · [A-Z][a-z]{2} \d+$/)
     ).toBeInTheDocument();
   });
 

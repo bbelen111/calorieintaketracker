@@ -23,6 +23,8 @@ const options = {
   todayKey: TODAY,
   othersThatDay: 0,
   showHeartRate: true,
+  units,
+  calories: 320.4,
 };
 const base = {
   id: 'a',
@@ -51,13 +53,14 @@ test('days read as people say them', () => {
   assert.equal(formatSessionDay(key('2026-12-24'), TODAY), 'Dec 24');
 });
 
-test('a workout shows its minutes, region and effort', () => {
+test('a workout leads with its name, then minutes, region and effort', () => {
   const content = buildWorkoutContent(
     training({ title: 'Push Day', bodyRegion: 'upper', rpe: 8 }),
     options
   );
-  assert.equal(content.subtitle, 'Push Day · Today');
-  assert.equal(`${content.value} ${content.unit}`, '31 min');
+  assert.equal(content.headline, 'Push Day');
+  assert.equal(content.minutes, '31');
+  assert.equal(content.subtitle, '≈ 320 kcal · Today');
   assert.deepEqual(say(content.facts), ['Upper body', '8 RPE']);
 });
 
@@ -66,23 +69,22 @@ test('a plain workout falls back to its type and intensity', () => {
     ...options,
     othersThatDay: 1,
   });
-  assert.equal(content.subtitle, 'Bodybuilding · Today');
+  assert.equal(content.headline, 'Bodybuilding');
   assert.deepEqual(say(content.facts), ['Moderate effort', '+1 that day']);
 });
 
-test('a run shows distance, time, pace and heart rate', () => {
+test('a run shows time, distance, pace and heart rate', () => {
   const run = cardio({
     metrics: { distanceMeters: 5200 },
     effortType: 'heartRate',
     averageHeartRate: 142,
   });
-  const content = buildCardioContent(run, { ...options, units, gait: 'run' });
-  assert.equal(`${content.value} ${content.unit}`, '5.2 km');
-  assert.deepEqual(say(content.facts), ['31 min', '5:58 /km', '142 bpm']);
+  const content = buildCardioContent(run, { ...options, gait: 'run' });
+  assert.equal(content.minutes, '31');
+  assert.deepEqual(say(content.facts), ['5.2 km', '5:58 /km', '142 bpm']);
 
   const hidden = buildCardioContent(run, {
     ...options,
-    units,
     gait: 'run',
     showHeartRate: false,
   });
@@ -95,14 +97,23 @@ test('a ride shows speed, in the chosen unit', () => {
     ...options,
     units: createUnitFormatter({ distance: 'mi' }),
   });
-  assert.equal(`${content.value} ${content.unit}`, '10.0 mi');
-  assert.deepEqual(say(content.facts).slice(0, 2), ['31 min', '19.4 mph']);
+  assert.deepEqual(say(content.facts).slice(0, 2), ['10.0 mi', '19.4 mph']);
 });
 
-test('cardio without a distance leads with minutes', () => {
-  const content = buildCardioContent(cardio(), { ...options, units });
-  assert.equal(`${content.value} ${content.unit}`, '31 min');
+test('cardio without a distance has only its effort', () => {
+  const content = buildCardioContent(cardio(), options);
+  assert.equal(content.minutes, '31');
   assert.deepEqual(say(content.facts), ['Moderate effort']);
+});
+
+test('the subtitle has calories in the chosen unit, or only the day', () => {
+  const subtitle = (extra: Partial<typeof options>) =>
+    buildCardioContent(cardio(), { ...options, ...extra }).subtitle;
+  assert.match(
+    subtitle({ units: createUnitFormatter({ energy: 'kJ' }) }),
+    /^≈ 134\d kJ · Today$/
+  );
+  assert.equal(subtitle({ calories: 0 }), 'Today');
 });
 
 test('pace rounds to whole seconds and never shows :60', () => {

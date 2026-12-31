@@ -6,6 +6,10 @@ import {
 import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
 import {
+  calculateCardioCalories,
+  calculateTrainingSessionCalories,
+} from '../../../utils/calculations/calculations.ts';
+import {
   STEP_SOURCES,
   resolveStepDetailsForDay,
   resolveStepInputForDate,
@@ -199,17 +203,10 @@ const ActivityHeroList = memo(function ActivityHeroList({
         ? Math.round(totalLoggedSteps / loggedDays.length)
         : 0;
     const goalHitDays = days.filter((day) => day.goalMet).length;
-    const maxSteps = Math.max(
-      resolvedStepGoal > 0 ? resolvedStepGoal : 0,
-      ...days.map((day) => day.steps),
-      1
-    );
-
     return {
       days,
       averageSteps,
       goalHitDays,
-      maxSteps,
     };
   }, [
     healthConnectStatus,
@@ -312,13 +309,21 @@ const ActivityHeroList = memo(function ActivityHeroList({
       todayKey: todayDateKey,
       othersThatDay: countOthersThatDay(resolvedTrainingSessions, dateKey),
       showHeartRate,
+      units,
+      calories: calculateTrainingSessionCalories(
+        session,
+        resolvedUserData,
+        resolvedTrainingTypes
+      ),
     });
     return { session, content };
   }, [
     resolvedTrainingSessions,
     resolvedTrainingTypes,
+    resolvedUserData,
     showHeartRate,
     todayDateKey,
+    units,
   ]);
 
   const cardio = useMemo(() => {
@@ -333,6 +338,11 @@ const ActivityHeroList = memo(function ActivityHeroList({
       othersThatDay: countOthersThatDay(resolvedCardioSessionsList, dateKey),
       showHeartRate,
       units,
+      calories: calculateCardioCalories(
+        session,
+        resolvedUserData,
+        resolvedCardioTypes
+      ),
       gait: type?.gait,
     });
     return {
@@ -343,6 +353,7 @@ const ActivityHeroList = memo(function ActivityHeroList({
   }, [
     resolvedCardioSessionsList,
     resolvedCardioTypes,
+    resolvedUserData,
     showHeartRate,
     todayDateKey,
     units,

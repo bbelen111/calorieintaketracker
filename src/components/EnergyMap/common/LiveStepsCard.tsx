@@ -13,26 +13,14 @@ import {
   HealthConnectStatus,
   getHealthSourceName,
 } from '../../../constants/health/healthSources.ts';
-import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints.ts';
 import { useUnits } from '../../../hooks/useUnits.ts';
-import { CardHintAnchor, CardHintFooter } from './CardHint.tsx';
+import { ActivityStepsCard } from './ActivityStepsCard.tsx';
 import type { KeyboardEvent } from 'react';
+import type { WeeklySteps } from './ActivityStepsCard.tsx';
 import type {
   BreakdownRequest,
   useCalorieTargetAndBreakdown,
 } from '../../../hooks/useCalorieTargetAndBreakdown.ts';
-
-interface WeeklySteps {
-  days: {
-    dateKey: string;
-    steps: number;
-    isToday: boolean;
-    goalMet: boolean;
-  }[];
-  averageSteps: number;
-  goalHitDays: number;
-  maxSteps: number;
-}
 
 interface LiveStepsCardProps {
   liveStepData?: ReturnType<
@@ -122,74 +110,6 @@ const StepTrackerShortcutButton = ({
   );
 };
 
-const ActivityStepsWeeklyStrip = ({
-  weeklySteps,
-  stepGoal,
-}: {
-  weeklySteps: WeeklySteps | null;
-  stepGoal: number;
-}) => {
-  if (!Array.isArray(weeklySteps?.days) || weeklySteps.days.length !== 7) {
-    return null;
-  }
-
-  let rightCaption = 'No steps this week';
-  if (weeklySteps.averageSteps > 0) {
-    rightCaption =
-      stepGoal > 0
-        ? `Avg ${weeklySteps.averageSteps.toLocaleString()}/d · ${weeklySteps.goalHitDays}/7 goal`
-        : `Avg ${weeklySteps.averageSteps.toLocaleString()}/d`;
-  }
-
-  return (
-    <div className="mt-4 flex items-center justify-between gap-3">
-      <div className="flex items-center gap-2 shrink-0">
-        <span className="text-xs font-medium text-muted/80 leading-none">
-          Last 7d
-        </span>
-        <div className="flex items-center gap-1.5">
-          {weeklySteps.days.map((day) => {
-            const heightPct =
-              day.steps > 0
-                ? Math.min(
-                    100,
-                    Math.max(
-                      25,
-                      Math.round((day.steps / weeklySteps.maxSteps) * 100)
-                    )
-                  )
-                : 0;
-
-            return (
-              <div
-                key={day.dateKey}
-                className={`w-2.5 h-4 rounded-[3px] overflow-hidden flex items-end ${
-                  day.isToday
-                    ? 'bg-surface-highlight'
-                    : 'bg-surface-highlight/55'
-                }`}
-                title={`${day.dateKey}: ${day.steps.toLocaleString()} steps`}
-              >
-                {day.steps > 0 && (
-                  <div
-                    className={`w-full rounded-[2px] transition-all duration-300 ${
-                      day.goalMet ? 'bg-accent-green' : 'bg-accent-blue'
-                    }`}
-                    style={{ height: `${heightPct}%` }}
-                  />
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-      <span className="text-sm text-muted tabular-nums truncate">
-        {rightCaption}
-      </span>
-    </div>
-  );
-};
-
 /**
  * Live Steps Hero Card — shows current step data from Health Connect / Apple
  * Health, and returns null when no platform step tracker is available (unless
@@ -263,8 +183,6 @@ export const LiveStepsCard = ({
     };
 
     if (isActivityVariant) {
-      const percent = stepGoal > 0 ? Math.round((steps / stepGoal) * 100) : 0;
-      const isGoalMet = stepGoal > 0 && steps >= stepGoal;
       const subtitle =
         steps > 0
           ? stepDistanceKm > 0
@@ -273,115 +191,16 @@ export const LiveStepsCard = ({
           : (plannedStepsNote ?? 'No steps recorded today');
 
       return (
-        <div
-          role="button"
-          tabIndex={0}
-          onClick={handleFallbackActivate}
-          onKeyDown={handleFallbackKeyDown}
-          className={`w-full bg-surface rounded-2xl p-5 border border-border text-left md:hover:border-accent-green/40 transition-all focus-ring cursor-pointer active:scale-[0.99] shadow-lg activity-hero-card activity-hero-card-steps ${className}`}
-        >
-          <div className="flex items-start justify-between gap-3 mb-4">
-            <div className="flex items-center gap-3 min-w-0">
-              <StepsIcon
-                className="text-accent-green shrink-0"
-                size={24}
-                aria-hidden="true"
-              />
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-foreground font-bold text-lg leading-tight">
-                    Today&apos;s Steps
-                  </h2>
-                  <CardHintAnchor
-                    show={hintSeen}
-                    hintKey={CARD_HINT_KEYS.ACTIVITY_STEPS}
-                    size={14}
-                    gap={0}
-                  />
-                </div>
-                <p className="text-muted text-sm truncate mt-0.5 tabular-nums">
-                  {subtitle}
-                </p>
-              </div>
-            </div>
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="flex items-center gap-2 shrink-0"
-            >
-              <StepTrackerShortcutButton
-                onOpenStepTracker={onOpenStepTrackerShortcut}
-              />
-            </div>
-          </div>
-
-          <div className="activity-hero-body">
-            <div className="flex items-baseline justify-between gap-3">
-              <p
-                className={`font-extrabold text-3xl tabular-nums leading-none ${
-                  steps > 0 ? 'text-foreground' : 'text-muted/70'
-                }`}
-              >
-                {steps.toLocaleString()}
-                {stepGoal > 0 ? (
-                  <span className="text-sm font-normal text-muted ml-1.5">
-                    / {stepGoal.toLocaleString()} steps
-                  </span>
-                ) : (
-                  <span className="text-sm font-normal text-muted ml-1.5">
-                    steps
-                  </span>
-                )}
-              </p>
-              {stepGoal > 0 && (
-                <p
-                  className={`text-sm font-semibold tabular-nums leading-none shrink-0 ${
-                    steps > 0
-                      ? isGoalMet
-                        ? 'text-accent-green'
-                        : 'text-accent-blue'
-                      : 'text-muted'
-                  }`}
-                >
-                  {percent}%
-                </p>
-              )}
-            </div>
-
-            {stepGoal > 0 ? (
-              <div className="mt-1.5 min-h-[calc(1rem*var(--font-scale))] flex items-center">
-                <div className="w-full bg-surface-highlight/80 rounded-full h-2 overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all duration-300 ${
-                      isGoalMet ? 'bg-accent-green' : 'bg-accent-blue'
-                    }`}
-                    style={{
-                      width: `${Math.min(100, (steps / stepGoal) * 100)}%`,
-                    }}
-                  />
-                </div>
-              </div>
-            ) : (
-              <p className="text-muted text-xs mt-1.5">Steps today</p>
-            )}
-
-            <ActivityStepsWeeklyStrip
-              weeklySteps={weeklySteps}
-              stepGoal={stepGoal}
-            />
-          </div>
-
-          <CardHintFooter
-            show={!hintSeen}
-            hintKey={CARD_HINT_KEYS.ACTIVITY_STEPS}
-            className="flex items-center justify-between pt-3 gap-2"
-          >
-            <span className="text-muted text-xs">View step history</span>
-            <span className="inline-flex items-center gap-0.5 text-accent-blue text-xs font-medium shrink-0">
-              <span>{footerActionLabel ?? 'Steps hub'}</span>
-              <ChevronRight size={14} aria-hidden="true" />
-            </span>
-          </CardHintFooter>
-        </div>
+        <ActivityStepsCard
+          steps={steps}
+          stepGoal={stepGoal}
+          weeklySteps={weeklySteps}
+          subtitle={subtitle}
+          hubLabel={footerActionLabel ?? 'Steps hub'}
+          isHintSeen={hintSeen}
+          onOpen={handleFallbackActivate}
+          onOpenTracker={onOpenStepTrackerShortcut}
+        />
       );
     }
 
@@ -481,7 +300,7 @@ export const LiveStepsCard = ({
             {isActivityVariant ? (
               <AlertCircle
                 className="text-accent-amber shrink-0"
-                size={24}
+                size={28}
                 aria-hidden="true"
               />
             ) : (
@@ -539,7 +358,7 @@ export const LiveStepsCard = ({
             {isActivityVariant ? (
               <StepsIcon
                 className="text-accent-green shrink-0"
-                size={24}
+                size={28}
                 aria-hidden="true"
               />
             ) : (
@@ -665,8 +484,6 @@ export const LiveStepsCard = ({
       const liveDistKm = Math.max(0, Number(liveDistanceKm) || 0);
       const liveBurn = Math.max(0, Math.round(Number(liveStepCalories) || 0));
       const hasSyncedDistance = Number(liveStepData.distanceMeters) > 0;
-      const percent = stepGoal > 0 ? Math.round((steps / stepGoal) * 100) : 0;
-      const isGoalMet = stepGoal > 0 && steps >= stepGoal;
       const syncStatusLabel = lastSynced
         ? `Synced ${formatLastSynced(lastSynced)}`
         : 'Live synced';
@@ -692,120 +509,23 @@ export const LiveStepsCard = ({
           : 'No steps synced yet';
 
       return (
-        <div
-          role="button"
-          tabIndex={0}
-          onClick={handleCardActivate}
-          onKeyDown={handleCardKeyDown}
-          className={`w-full bg-surface rounded-2xl p-5 border border-border text-left md:hover:border-accent-green/40 transition-all focus-ring cursor-pointer active:scale-[0.99] shadow-lg activity-hero-card activity-hero-card-steps ${className}`}
-        >
-          <div className="flex items-start justify-between gap-3 mb-4">
-            <div className="flex items-center gap-3 min-w-0">
-              <StepsIcon
-                className="text-accent-green shrink-0"
-                size={24}
-                aria-hidden="true"
-              />
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-foreground font-bold text-lg leading-tight">
-                    Today&apos;s Steps
-                  </h2>
-                  <CardHintAnchor
-                    show={hintSeen}
-                    hintKey={CARD_HINT_KEYS.ACTIVITY_STEPS}
-                    size={14}
-                    gap={0}
-                  />
-                  <span
-                    className="w-2 h-2 bg-accent-green rounded-full animate-pulse shrink-0"
-                    title={syncStatusLabel}
-                    aria-label={syncStatusLabel}
-                  />
-                </div>
-                <p className="text-muted text-sm truncate mt-0.5 tabular-nums">
-                  {subtitleText}
-                </p>
-              </div>
-            </div>
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="flex items-center gap-2 shrink-0"
-            >
-              <StepTrackerShortcutButton
-                onOpenStepTracker={onOpenStepTrackerShortcut}
-              />
-            </div>
-          </div>
-
-          <div className="activity-hero-body">
-            <div className="flex items-baseline justify-between gap-3">
-              <p
-                className={`font-extrabold text-3xl tabular-nums leading-none ${
-                  steps > 0 ? 'text-foreground' : 'text-muted/70'
-                }`}
-              >
-                {steps.toLocaleString()}
-                {stepGoal > 0 ? (
-                  <span className="text-sm font-normal text-muted ml-1.5">
-                    / {stepGoal.toLocaleString()} steps
-                  </span>
-                ) : (
-                  <span className="text-sm font-normal text-muted ml-1.5">
-                    steps
-                  </span>
-                )}
-              </p>
-              {stepGoal > 0 && (
-                <p
-                  className={`text-sm font-semibold tabular-nums leading-none shrink-0 ${
-                    steps > 0
-                      ? isGoalMet
-                        ? 'text-accent-green'
-                        : 'text-accent-blue'
-                      : 'text-muted'
-                  }`}
-                >
-                  {percent}%
-                </p>
-              )}
-            </div>
-
-            {stepGoal > 0 ? (
-              <div className="mt-1.5 min-h-[calc(1rem*var(--font-scale))] flex items-center">
-                <div className="w-full bg-surface-highlight/80 rounded-full h-2 overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all duration-300 ${
-                      isGoalMet ? 'bg-accent-green' : 'bg-accent-blue'
-                    }`}
-                    style={{
-                      width: `${Math.min(100, (steps / stepGoal) * 100)}%`,
-                    }}
-                  />
-                </div>
-              </div>
-            ) : (
-              <p className="text-muted text-xs mt-1.5">Steps today</p>
-            )}
-
-            <ActivityStepsWeeklyStrip
-              weeklySteps={weeklySteps}
-              stepGoal={stepGoal}
+        <ActivityStepsCard
+          steps={steps}
+          stepGoal={stepGoal}
+          weeklySteps={weeklySteps}
+          subtitle={subtitleText}
+          titleMark={
+            <span
+              className="ml-2 w-2 h-2 bg-accent-green rounded-full animate-pulse shrink-0"
+              title={syncStatusLabel}
+              aria-label={syncStatusLabel}
             />
-          </div>
-
-          <CardHintFooter
-            show={!hintSeen}
-            hintKey={CARD_HINT_KEYS.ACTIVITY_STEPS}
-            className="flex items-center justify-between pt-3 gap-2"
-          >
-            <span className="text-muted text-xs">View step history</span>
-            <span className="inline-flex items-center gap-0.5 text-accent-blue text-xs font-medium shrink-0">
-              <span>{footerActionLabel ?? 'Steps hub'}</span>
-              <ChevronRight size={14} aria-hidden="true" />
-            </span>
-          </CardHintFooter>
-        </div>
+          }
+          hubLabel={footerActionLabel ?? 'Steps hub'}
+          isHintSeen={hintSeen}
+          onOpen={handleCardActivate}
+          onOpenTracker={onOpenStepTrackerShortcut}
+        />
       );
     }
 
