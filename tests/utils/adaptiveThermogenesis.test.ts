@@ -635,3 +635,118 @@ test('smart mode excludes intake <= 0 snapshots from the 28-day regression windo
   assert.equal(result.details!.reason, 'insufficient-intake-days');
   assert.equal(result.details!.validDays, 13);
 });
+
+const buildSmartWindowRange = ({
+  startDay,
+  endDay,
+  baselineTdee = 2500,
+  intake = 2000,
+}: {
+  startDay: number;
+  endDay: number;
+  baselineTdee?: number;
+  intake?: number;
+}): StoredSnapshots => {
+  const dailySnapshots: StoredSnapshots = {};
+  for (let day = startDay; day <= endDay; day += 1) {
+    const dateKey = makeDateKey(day);
+    dailySnapshots[dateKey] = {
+      date: dateKey,
+      baselineTdee,
+      tdee: baselineTdee,
+      intake,
+    };
+  }
+  return dailySnapshots;
+};
+
+const buildLinearWeightEntries = ({
+  days,
+  startDay,
+  startWeightKg,
+  slopeKgPerDay,
+}: {
+  days: number[];
+  startDay: number;
+  startWeightKg: number;
+  slopeKgPerDay: number;
+}) =>
+  days.map((day) => ({
+    date: makeDateKey(day),
+    weight: startWeightKg + (day - startDay) * slopeKgPerDay,
+  }));
+
+test('smart mode projects mean energy balance across 28 days when only 14 valid days are logged', () => {
+  const slopeKgPerDay = -500 / 7700;
+  const result = computeAdaptiveThermogenesis({
+    mode: 'smart',
+    selectedGoal: 'cutting',
+    dateKey: '2026-03-28',
+    dailySnapshots: buildSmartWindowRange({ startDay: 15, endDay: 28 }),
+    weightEntries: buildLinearWeightEntries({
+      days: [15, 19, 24, 28],
+      startDay: 15,
+      startWeightKg: 80,
+      slopeKgPerDay,
+    }),
+  });
+
+  assert.equal(result.mode, 'smart');
+  assert.equal(result.insufficientData, false);
+  assert.ok(result.signal);
+  assert.equal(result.signal.validDays, 14);
+  assert.ok(
+    Math.abs(result.signal.divergenceKg) < 0.01,
+    `expected divergenceKg near 0, got ${result.signal.divergenceKg}`
+  );
+  assert.equal(result.correction === 0, true);
+  assert.equal(result.signal.rawKcalPerDay === 0, true);
+  assert.equal(result.signal.appliedKcalPerDay === 0, true);
+  assert.equal(result.signal.noiseSuppressed, true);
+  assert.equal(result.active, false);
+
+  const details = result.details as {
+    cumulativeEnergyBalance: number;
+    expectedRateKgPerWeek: number;
+    observedRateKgPerWeek: number;
+  };
+  assert.equal(details.cumulativeEnergyBalance, -7000);
+  assert.equal(details.expectedRateKgPerWeek, -0.45);
+  assert.equal(details.observedRateKgPerWeek, -0.45);
+});
+
+test('smart mode matches expected and observed deltas across a full 28-day window', () => {
+  const slopeKgPerDay = -500 / 7700;
+  const result = computeAdaptiveThermogenesis({
+    mode: 'smart',
+    selectedGoal: 'cutting',
+    dateKey: '2026-03-28',
+    dailySnapshots: buildFullSmartWindow(),
+    weightEntries: buildLinearWeightEntries({
+      days: [1, 10, 19, 28],
+      startDay: 1,
+      startWeightKg: 80,
+      slopeKgPerDay,
+    }),
+  });
+
+  assert.equal(result.mode, 'smart');
+  assert.equal(result.insufficientData, false);
+  assert.ok(result.signal);
+  assert.equal(result.signal.validDays, 28);
+  assert.equal(result.signal.expectedWeightDeltaKg, -1.82);
+  assert.equal(result.signal.observedWeightDeltaKg, -1.82);
+  assert.ok(Math.abs(result.signal.divergenceKg) < 0.01);
+  assert.equal(result.correction === 0, true);
+  assert.equal(result.signal.rawKcalPerDay === 0, true);
+  assert.equal(result.active, false);
+
+  const details = result.details as {
+    cumulativeEnergyBalance: number;
+    expectedRateKgPerWeek: number;
+    observedRateKgPerWeek: number;
+  };
+  assert.equal(details.cumulativeEnergyBalance, -14000);
+  assert.equal(details.expectedRateKgPerWeek, -0.45);
+  assert.equal(details.observedRateKgPerWeek, -0.45);
+});

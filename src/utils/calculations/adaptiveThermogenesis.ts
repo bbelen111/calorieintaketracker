@@ -737,7 +737,10 @@ const computeSmartCorrection = ({
     (sum, record) => sum + record.energyBalance,
     0
   );
-  const expectedWeightDeltaKg = cumulativeEnergyBalance / KCAL_PER_KG;
+  const meanEnergyBalance =
+    records.length > 0 ? cumulativeEnergyBalance / records.length : 0;
+  const expectedWeightDeltaKg =
+    (meanEnergyBalance * SMART_WINDOW_DAYS) / KCAL_PER_KG;
   const observedSlopeKgPerDay = computeWeightSlopeKgPerDay(
     windowWeightEntries,
     smoothing
@@ -793,7 +796,7 @@ const computeSmartCorrection = ({
       windowEnd,
       cumulativeEnergyBalance: Math.round(cumulativeEnergyBalance),
       expectedRateKgPerWeek:
-        Math.round((expectedWeightDeltaKg / 4) * 100) / 100,
+        Math.round(((meanEnergyBalance * 7) / KCAL_PER_KG) * 100) / 100,
       observedRateKgPerWeek: Math.round(observedSlopeKgPerDay * 700) / 100,
       goalType: GOAL_CUT_KEYS.has(selectedGoal)
         ? 'cut'
