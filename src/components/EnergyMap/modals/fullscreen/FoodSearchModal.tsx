@@ -115,6 +115,7 @@ import {
   canUseNativeBarcodeScanner,
   scanNativeBarcode,
 } from '../../../../services/barcodeScanner.ts';
+import { compressImageFileToBudget } from '../../../../services/cameraCapture.ts';
 import {
   recordRagExtractionOutcome,
   recordRagImplicitFeedback,
@@ -2514,36 +2515,61 @@ export const FoodSearchModal = ({
         return;
       }
 
-      setChatAttachments((prev) => {
-        const remainingSlots = Math.max(maxImageCount - prev.length, 0);
-        const acceptedFiles = files.slice(0, remainingSlots);
-        const nextAttachments = [...prev];
+      const remainingSlots = Math.max(
+        maxImageCount - latestChatAttachmentsRef.current.length,
+        0
+      );
+      const acceptedFiles = files.slice(0, remainingSlots);
+      const overflowFiles = files.slice(remainingSlots);
 
-        acceptedFiles.forEach((file) => {
-          try {
-            validateAttachment(file);
-            nextAttachments.push(createChatAttachment(file));
-          } catch (error) {
-            nextErrors.push({
-              id: `attachment-error-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-              name: file?.name || 'Attachment',
-              message: getErrorMessage(error, 'Invalid image attachment'),
-            });
-          }
-        });
-
-        if (files.length > acceptedFiles.length) {
-          files.slice(remainingSlots).forEach((file) => {
-            nextErrors.push({
-              id: `attachment-error-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-              name: file?.name || 'Attachment',
-              message: `You can attach up to ${maxImageCount} images per message.`,
-            });
+      const compressedFiles: File[] = [];
+      for (const file of acceptedFiles) {
+        try {
+          validateAttachment(file);
+        } catch (error) {
+          nextErrors.push({
+            id: `attachment-error-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            name: file?.name || 'Attachment',
+            message: getErrorMessage(error, 'Invalid image attachment'),
           });
+          continue;
         }
 
-        return nextAttachments;
+        try {
+          compressedFiles.push(await compressImageFileToBudget(file));
+        } catch (error) {
+          nextErrors.push({
+            id: `attachment-error-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            name: file?.name || 'Attachment',
+            message: getErrorMessage(
+              error,
+              'Could not optimize image for upload. Please try another photo.'
+            ),
+          });
+        }
+      }
+
+      overflowFiles.forEach((file) => {
+        nextErrors.push({
+          id: `attachment-error-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          name: file?.name || 'Attachment',
+          message: `You can attach up to ${maxImageCount} images per message.`,
+        });
       });
+
+      if (compressedFiles.length > 0) {
+        setChatAttachments((prev) => {
+          const availableSlots = Math.max(maxImageCount - prev.length, 0);
+          if (availableSlots === 0) {
+            return prev;
+          }
+          const toAttach = compressedFiles.slice(0, availableSlots);
+          return [
+            ...prev,
+            ...toAttach.map((file) => createChatAttachment(file)),
+          ];
+        });
+      }
 
       if (nextErrors.length > 0) {
         setChatAttachmentErrors((prev) => [...nextErrors, ...prev].slice(0, 8));
