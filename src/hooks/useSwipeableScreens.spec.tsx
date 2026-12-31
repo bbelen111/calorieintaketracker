@@ -390,13 +390,16 @@ describe('useSwipeableScreens', () => {
         drag(viewport, 300, 160);
         release(viewport);
 
-        // Only the screen that was left changes: to its top, in one step.
+        // Only the screen that was left changes. It goes back to its top while it
+        // is past the edge, and then comes back into the peek sideways.
         expect(animate.mock.calls.map(([frames]) => frames)).toEqual([
           [
-            { translate: '0 0', easing: 'step-end', offset: 0 },
-            { translate: '0 500px', offset: 0.4 },
-            { translate: '0 500px', offset: 1 },
+            { translate: '0px 0px', easing: 'ease-out', offset: 0 },
+            { translate: '-20px 0px', offset: 0.7 },
+            { translate: '-20px 500px', offset: 0.7 },
+            { translate: '-20px 500px', offset: 1 },
           ],
+          [{ translate: '-20px 0px' }, { translate: '0px 0px' }],
         ]);
       } finally {
         Element.prototype.animate = original;

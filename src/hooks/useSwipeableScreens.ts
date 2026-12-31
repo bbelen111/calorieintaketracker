@@ -91,9 +91,13 @@ const measureElementWidth = (element: HTMLElement | null): number => {
 // How long the carousel rests before its slides give up their GPU layers.
 const SLIDE_DEMOTE_DELAY_MS = 250;
 
-// When the screen that was left goes back to its top, as a share of the settle: it
-// is nearly out of view by then and still moving, so the change does not show.
-const RESET_POINT = 0.4;
+// The screen that was left goes back to its top out of sight: it settles this much
+// further out than its place in the edge peek, is reset once there, and its edge
+// comes back in after the landing. By `RESET_POINT` of the settle even a slide that
+// had the whole way to go has arrived.
+const HIDE_PX = SCREEN_EDGE_PEEK_PX + 4;
+const RESET_POINT = 0.7;
+const PEEK_IN_MS = 180;
 
 const NO_COVER: ScreenChangeCover = {
   start: () => {},
@@ -151,10 +155,11 @@ const createIdleGesture = (): Gesture => ({
  * A release only starts animations. The page jumps to the top and takes the new
  * screen's height at the landing (`landScroll`), or as soon as a finger is back:
  * that work in the release frame holds up the settle on a phone. Until then the new
- * screen is still pinned, and the one that was left is put back at its top
- * part-way through the settle (`RESET_POINT`). Never fade a slide here: only the
- * backdrop is behind it, so it reads as a black flash. `screenChangeCover` is told
- * the same position, for the header and the backdrop.
+ * screen is still pinned, and the one that was left is put back at its top where
+ * nobody sees it (`HIDE_PX`): any vertical change in view looks like a glitch.
+ * Never fade a slide here either: only the backdrop is behind it, so it reads as a
+ * black flash. `screenChangeCover` is told the same position, for the header and
+ * the backdrop.
  *
  * Only the screen that owns the scroll gives the page its height. The others are
  * held at `max-height: 0` and paint past it, so a long screen never leaves a
@@ -219,7 +224,11 @@ export const useSwipeableScreens = (
   const scrollOwnerRef = useRef(clampedInitialScreen);
   // The screen it goes to when the settle in flight lands.
   const nextOwnerRef = useRef<number | null>(null);
-  const resetRef = useRef<Animation | null>(null);
+  const resetRef = useRef<{
+    slide: HTMLElement;
+    animation: Animation;
+    hiddenX: number;
+  } | null>(null);
   // The slides' top on an unscrolled page.
   const slidesTopRef = useRef(0);
   // The scrolled screen a swipe is moving away from.
@@ -408,18 +417,25 @@ export const useSwipeableScreens = (
       startLeaving(scrolledBy);
       const slide = slideElementsRef.current[owner];
       if (slide && typeof slide.animate === 'function') {
-        const atTop = { translate: `0 ${scrolledBy}px` };
-        resetRef.current = slide.animate(
+        const delta = targetScreen - owner;
+        const side = Math.sign(
+          loop ? wrapSlideOffset(delta, screenCount) : delta
+        );
+        const hiddenX = -side * HIDE_PX;
+        const reset = { translate: `${hiddenX}px ${scrolledBy}px` };
+        const animation = slide.animate(
           [
-            { translate: '0 0', easing: 'step-end', offset: 0 },
-            { ...atTop, offset: RESET_POINT },
-            { ...atTop, offset: 1 },
+            { translate: '0px 0px', easing: 'ease-out', offset: 0 },
+            { translate: `${hiddenX}px 0px`, offset: RESET_POINT },
+            { ...reset, offset: RESET_POINT },
+            { ...reset, offset: 1 },
           ],
           { duration: CAROUSEL_SETTLE_MS, fill: 'forwards' }
         );
+        resetRef.current = { slide, animation, hiddenX };
       }
     },
-    [startLeaving]
+    [loop, screenCount, startLeaving]
   );
 
   // The page itself catches up with what is on screen, so nothing moves: it jumps
@@ -436,8 +452,15 @@ export const useSwipeableScreens = (
 
     coverRef.current.land();
     setScrollOwner(nextOwner);
-    resetRef.current?.cancel();
+    const reset = resetRef.current;
     resetRef.current = null;
+    if (reset) {
+      reset.animation.cancel();
+      reset.slide.animate(
+        [{ translate: `${reset.hiddenX}px 0px` }, { translate: '0px 0px' }],
+        { duration: PEEK_IN_MS, easing: 'ease-out' }
+      );
+    }
   }, [setScrollOwner]);
 
   const commitPosition = useCallback(
