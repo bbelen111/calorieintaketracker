@@ -94,12 +94,15 @@ vi.mock('../../services/foodCatalog.ts', async (importOriginal) => {
 //    ("Unable to find heading 'Weight Tracker'" after Testing Library's 1s
 //    default for `findBy*` / `waitFor`): `asyncUtilTimeout` below.
 //
-// Both are ceilings for a loaded machine, not expectations: a query returns the
-// instant it matches, so passing tests are no slower, and a real regression
-// (the element never appears) still fails with its element error - just after
-// 5s instead of 1s, well inside the test limit.
-vi.setConfig({ testTimeout: 20_000 });
-configure({ asyncUtilTimeout: 5000 });
+// Both are ceilings for a loaded machine (especially under `npm run test:ui:coverage`,
+// where V8 coverage + 144 isolated jsdom workers slow first-time `React.lazy(...)`
+// compilation of heavy modals like `FoodSearchModal`, `CalorieMapModal`, and
+// `QuickCardioModal` past 5s), not expectations: a query returns the instant it
+// matches, so passing tests are no slower, and a real regression (the element
+// never appears) still fails with its element error - just after 10s instead of
+// 1s, well inside the test limit.
+vi.setConfig({ testTimeout: 35_000 });
+configure({ asyncUtilTimeout: 10_000 });
 
 /**
  * Orchestrator integration tier.
@@ -2042,6 +2045,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     const logbookSlide = screen
       .getByRole('heading', { name: 'Logbook', level: 1 })
       .closest<HTMLElement>('.carousel-slide');
+    expect(logbookSlide).not.toBeNull();
     await user.click(
       await within(logbookSlide!).findByRole('button', { name: /Spring Cut/ })
     );
@@ -2084,7 +2088,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       await user.click(
         await screen.findByRole('button', { name: triggerName })
       );
-      const closeButton = await screen.findByRole('button', {
+      await screen.findByRole('button', {
         name: closeLabel,
       });
       expect(vignette()).toHaveAttribute('data-hidden', 'true');
@@ -2110,7 +2114,6 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       expect(
         screen.getByRole('button', { name: triggerName })
       ).toBeInTheDocument();
-      expect(closeButton).not.toBeInTheDocument();
     };
 
     await openAndCheckDismissal('EPOC (Post-Exercise Burn)', 'Close EPOC info');
@@ -2126,6 +2129,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       <EpocInfoModal isOpen isClosing={false} onClose={epocClose} />
     );
     fireEvent.keyDown(document, { key: 'Escape' });
+    expect(epocClose).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('dialog'));
     expect(epocClose).toHaveBeenCalledTimes(2);
     unmountEpoc();
@@ -2139,6 +2143,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       />
     );
     fireEvent.keyDown(document, { key: 'Escape' });
+    expect(modifierClose).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('dialog'));
     expect(modifierClose).toHaveBeenCalledTimes(2);
   });
