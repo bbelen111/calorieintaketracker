@@ -501,13 +501,14 @@ export const EnergyMapCalculator = () => {
   }, [hasSeenSwipeHint, markSwipeHintSeen]);
 
   const viewportRef = useRef<HTMLDivElement>(null);
-  const { headerRef, veilRef, coverScrollJump } = useScrollJumpCover();
+  const { headerRef, veilRef, coverScrollJump, screenChangeCover } =
+    useScrollJumpCover();
   const { currentScreen, visibleScreen, getSlideProps, handlers, goToScreen } =
     useSwipeableScreens(screenTabs.length, viewportRef, homeIndex, {
       loop: loopScreens,
       screenKeys: screenOrder,
       onSwipeStart: handleSwipeStart,
-      scrollPageTo: coverScrollJump,
+      screenChangeCover,
     });
 
   const handleTabSelect = useCallback(
@@ -2760,7 +2761,8 @@ export const EnergyMapCalculator = () => {
 
   return (
     <div
-      className="app-backdrop flex min-h-screen flex-col p-4 md:p-6"
+      // Clipped sideways for the header, which rides in with a screen.
+      className="app-backdrop flex min-h-screen flex-col overflow-x-clip p-4 md:p-6"
       style={{
         paddingTop: 'calc(var(--spacing) * 4 + var(--sat))',
         // The carousel viewport carries the bottom space, so it can be swiped
@@ -2770,8 +2772,8 @@ export const EnergyMapCalculator = () => {
         paddingRight: 'calc(var(--spacing) * 4 + var(--sar))',
       }}
     >
-      {/* The backdrop as it was before the page jumped to another scroll
-          position; useScrollJumpCover shows it for the crossfade. */}
+      {/* The backdrop of the scroll position the page is not at;
+          useScrollJumpCover blends it in and out around a jump. */}
       <div
         ref={veilRef}
         aria-hidden="true"

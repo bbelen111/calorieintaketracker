@@ -1,7 +1,9 @@
+import { useEffect } from 'react';
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useScrollJumpCover } from './useScrollJumpCover.ts';
+import type { ScreenChangeCover } from './useScrollJumpCover.ts';
 import { MOTION_MODES } from '../constants/appearance/motion.ts';
 import {
   resetMotionMode,
@@ -11,8 +13,14 @@ import {
 const HEADER = { top: 10, height: 100 };
 const BAR = { top: 120, height: 80 };
 
+let cover: ScreenChangeCover;
+
 const Harness = ({ to, from }: { to: number; from?: number }) => {
-  const { headerRef, veilRef, coverScrollJump } = useScrollJumpCover();
+  const { headerRef, veilRef, coverScrollJump, screenChangeCover } =
+    useScrollJumpCover();
+  useEffect(() => {
+    cover = screenChangeCover;
+  }, [screenChangeCover]);
   return (
     <div>
       <div ref={veilRef} data-testid="veil">
@@ -139,5 +147,75 @@ describe('useScrollJumpCover', () => {
     act(() => screen.getByRole('button').click());
     expect(scrollY).toBe(0);
     expect(animate).not.toHaveBeenCalled();
+  });
+
+  describe('screen changes', () => {
+    const leaveFrom = (scrolledBy: number) => {
+      scrollY = scrolledBy;
+      render(<Harness to={0} />);
+      act(() => cover.start(scrolledBy));
+    };
+    const headerStyle = () => screen.getByTestId('header').style;
+    const veilStyle = () => screen.getByTestId('veil').style;
+
+    it('brings a header that is out of view in with the next screen', () => {
+      leaveFrom(150);
+
+      cover.follow(0.25, false);
+      expect(headerStyle().translate).toBe('0 150px');
+      expect(headerStyle().transform).toBe('translateX(calc(75% + 24px))');
+      cover.follow(-0.25, false);
+      expect(headerStyle().transform).toBe('translateX(calc(-75% + -24px))');
+
+      // The jump takes the page's offset away and leaves the motion alone.
+      cover.jumpToTop();
+      expect(scrollY).toBe(0);
+      expect(headerStyle().translate).toBe('');
+      expect(headerStyle().transform).toBe('translateX(calc(-75% + -24px))');
+
+      cover.follow(-1, true);
+      expect(framesOf('header')).toEqual([
+        { transform: 'translateX(calc(-75% + -24px))' },
+        { transform: 'translateX(calc(0% + 0px))' },
+      ]);
+    });
+
+    it('comes from the side of a tapped tab', () => {
+      leaveFrom(150);
+      cover.jumpToTop();
+      cover.follow(-1, true);
+      expect(framesOf('header')![0]).toEqual({
+        transform: 'translateX(calc(-100% + -32px))',
+      });
+    });
+
+    it('glides a header down that is still partly in view', () => {
+      leaveFrom(40);
+
+      cover.follow(0.5, false);
+      expect(headerStyle().transform).toBe('translateY(20px)');
+      cover.jumpToTop();
+      expect(headerStyle().translate).toBe('0 -40px');
+      expect(headerStyle().transform).toBe('translateY(20px)');
+    });
+
+    it('blends the backdrop by the same position across the jump', () => {
+      leaveFrom(150);
+
+      cover.follow(0.25, false);
+      expect(veilStyle()).toMatchObject({ top: '150px', opacity: '0.25' });
+      cover.jumpToTop();
+      expect(veilStyle()).toMatchObject({ top: '0px', opacity: '0.75' });
+    });
+
+    it('leaves nothing behind after the landing', () => {
+      leaveFrom(150);
+      cover.follow(0.25, false);
+      cover.finish();
+
+      expect(headerStyle().transform).toBe('');
+      expect(headerStyle().translate).toBe('');
+      expect(veilStyle()).toMatchObject({ visibility: 'hidden', opacity: '' });
+    });
   });
 });

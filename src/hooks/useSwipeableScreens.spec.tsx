@@ -12,6 +12,7 @@ import {
 } from 'vitest';
 
 import { useSwipeableScreens } from './useSwipeableScreens.ts';
+import type { ScreenChangeCover } from './useScrollJumpCover.ts';
 import {
   CAROUSEL_SETTLE_MS,
   SCREEN_DRAG_DURATION_ANIMATED,
@@ -31,13 +32,20 @@ import {
   setMotionMode,
 } from '../utils/visuals/motionPreference.ts';
 
+const createCover = () => ({
+  start: vi.fn(),
+  jumpToTop: vi.fn(),
+  follow: vi.fn(),
+  finish: vi.fn(),
+});
+
 type CarouselApi = ReturnType<typeof useSwipeableScreens>;
 interface HarnessProps {
   onApi: (api: CarouselApi) => void;
   initialScreen?: number;
   loop?: boolean;
   screenKeys?: readonly string[];
-  scrollPageTo?: (top: number) => void;
+  screenChangeCover?: ScreenChangeCover;
 }
 
 const SCREEN_COUNT = 5;
@@ -49,13 +57,13 @@ const CarouselHarness = ({
   initialScreen = 2,
   loop,
   screenKeys,
-  scrollPageTo,
+  screenChangeCover,
 }: HarnessProps) => {
   const viewportRef = useRef(null);
   const api = useSwipeableScreens(SCREEN_COUNT, viewportRef, initialScreen, {
     loop,
     screenKeys,
-    scrollPageTo,
+    screenChangeCover,
   } as Parameters<typeof useSwipeableScreens>[3]);
 
   onApi(api);
@@ -294,11 +302,13 @@ describe('useSwipeableScreens', () => {
       const { state, view } = mountCarousel();
       const viewport = view.getByTestId('viewport');
 
-      // While dragging, the neighbours are laid where they will land and the page
-      // has not moved.
+      // The neighbours are pinned where they will land: a drag moves neither them
+      // nor the page.
+      expect(view.getByTestId('slide-2').style.position).toBe('');
+      expect(view.getByTestId('slide-3').style.position).toBe('sticky');
       drag(viewport, 300, 160);
       expect(shiftOf(view, 2)).toBe('');
-      expect(shiftOf(view, 3)).toBe('0 500px');
+      expect(shiftOf(view, 3)).toBe('');
       expect(scrollTo).not.toHaveBeenCalled();
 
       act(() => {
@@ -316,17 +326,69 @@ describe('useSwipeableScreens', () => {
       expect(shiftOf(view, 2)).toBe('');
     });
 
-    it('does the same for a tab tap, through the caller scroll', () => {
-      const scrollPageTo = vi.fn();
-      const { state, view } = mountCarousel({ scrollPageTo });
+    it('does the same for a tab tap, through the cover', () => {
+      const cover = createCover();
+      const { state, view } = mountCarousel({ screenChangeCover: cover });
 
       act(() => {
         state.api!.goToScreen(4);
       });
-      expect(scrollPageTo).toHaveBeenCalledExactlyOnceWith(0);
+      expect(cover.start).toHaveBeenCalledExactlyOnceWith(500);
+      expect(cover.jumpToTop).toHaveBeenCalledOnce();
+      expect(cover.follow).toHaveBeenLastCalledWith(1, true);
       expect(scrollTo).not.toHaveBeenCalled();
       expect(shiftOf(view, 2)).toBe('0 -500px');
       expect(shiftOf(view, 4)).toBe('');
+    });
+
+    it('moves the cover with the finger, both ways, and turns it back', () => {
+      const cover = createCover();
+      const { view } = mountCarousel({ screenChangeCover: cover });
+      const viewport = view.getByTestId('viewport');
+
+      drag(viewport, 300, 263.2);
+      expect(cover.follow.mock.lastCall![0]).toBeCloseTo(0.1);
+      expect(cover.follow.mock.lastCall![1]).toBe(false);
+      act(() => {
+        fireEvent.mouseMove(viewport, { clientX: 336.8, clientY: 101 });
+        vi.advanceTimersByTime(20);
+      });
+      expect(cover.follow.mock.lastCall![0]).toBeCloseTo(-0.1);
+
+      act(() => {
+        fireEvent.mouseUp(viewport);
+      });
+      expect(cover.follow).toHaveBeenLastCalledWith(0, true);
+      expect(cover.jumpToTop).not.toHaveBeenCalled();
+      cover.finish.mockClear();
+      act(() => {
+        vi.advanceTimersByTime(CAROUSEL_SETTLE_MS + 50);
+      });
+      expect(cover.finish).toHaveBeenCalledOnce();
+    });
+
+    it('never fades a slide, which would show the bare backdrop', () => {
+      const original = Element.prototype.animate;
+      const animate = vi.fn<(frames: Keyframe[]) => { cancel: () => void }>(
+        () => ({
+          cancel: () => {},
+        })
+      );
+      Element.prototype.animate =
+        animate as unknown as typeof Element.prototype.animate;
+      try {
+        const { view } = mountCarousel();
+        const viewport = view.getByTestId('viewport');
+        drag(viewport, 300, 160);
+        release(viewport);
+
+        // Only the screen that was left moves, back to its top.
+        expect(animate.mock.calls.map(([frames]) => frames)).toEqual([
+          [{ translate: '0 -500px' }, { translate: '0 0px' }],
+        ]);
+      } finally {
+        Element.prototype.animate = original;
+      }
     });
 
     it('returns to the top when a swipe away is turned back mid-settle', () => {
@@ -392,8 +454,11 @@ describe('useSwipeableScreens', () => {
     it('changes only after the page has jumped to the top', () => {
       let sizingAtJump: number[] = [];
       const { state, view } = mountCarousel({
-        scrollPageTo: () => {
-          sizingAtJump = sizing(view);
+        screenChangeCover: {
+          ...createCover(),
+          jumpToTop: () => {
+            sizingAtJump = sizing(view);
+          },
         },
       });
 

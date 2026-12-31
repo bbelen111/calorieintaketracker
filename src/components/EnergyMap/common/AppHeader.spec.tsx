@@ -89,6 +89,10 @@ const makeSnapshot = (
  * Bell|Settings capsule above the tappable Cross-Screen Companion glass pill
  * and px-only gliding swipe bar.
  */
+// While the line changes, the old one is still there, fading out before the new.
+const currentPill = () =>
+  screen.getAllByTestId('header-companion-pill').at(-1)!;
+
 describe('AppHeader', () => {
   afterEach(() => {
     resetCarouselDragVars();
@@ -143,7 +147,7 @@ describe('AppHeader', () => {
         onJumpTrackerToToday,
       });
 
-      const pill = screen.getByTestId('header-companion-pill');
+      const pill = currentPill();
       expect(pill).toHaveTextContent(/Sep 10 · Jump to Today/);
 
       await user.click(pill);
@@ -167,7 +171,7 @@ describe('AppHeader', () => {
         onOpenTodayBreakdown,
       });
 
-      const pill = screen.getByTestId('header-companion-pill');
+      const pill = currentPill();
       expect(pill).toHaveTextContent('Burned · ≈2,400 kcal (-1,200 net)');
 
       await user.click(pill);
@@ -186,7 +190,7 @@ describe('AppHeader', () => {
         trackerSelectedDate: TODAY,
         todaySnapshot: snapshot,
       });
-      expect(screen.getByTestId('header-companion-pill')).toHaveTextContent(
+      expect(currentPill()).toHaveTextContent(
         'Burned · ≈2,640 kcal (+10%) today'
       );
 
@@ -197,9 +201,7 @@ describe('AppHeader', () => {
           todaySnapshot={snapshot}
         />
       );
-      expect(screen.getByTestId('header-companion-pill')).toHaveTextContent(
-        'Daily Ledger · Browse history'
-      );
+      expect(currentPill()).toHaveTextContent('Daily Ledger · Browse history');
 
       rerender(
         <AppHeader
@@ -208,9 +210,7 @@ describe('AppHeader', () => {
           todaySnapshot={snapshot}
         />
       );
-      expect(screen.getByTestId('header-companion-pill')).toHaveTextContent(
-        'Target · 2,000 kcal today'
-      );
+      expect(currentPill()).toHaveTextContent('Target · 2,000 kcal today');
     });
 
     it('shows yesterday’s on-target verdict on Home and opens yesterday’s ledger', async () => {
@@ -226,7 +226,7 @@ describe('AppHeader', () => {
         onOpenYesterdayLedger,
       });
 
-      const pill = screen.getByTestId('header-companion-pill');
+      const pill = currentPill();
       expect(pill).toHaveTextContent('Yesterday · On target -300 kcal');
 
       await user.click(pill);
@@ -246,7 +246,7 @@ describe('AppHeader', () => {
         onOpenDayLedgerCalendar,
       });
 
-      const pill = screen.getByTestId('header-companion-pill');
+      const pill = currentPill();
       expect(pill).toHaveTextContent('Daily Ledger · Browse history');
 
       await user.click(pill);
@@ -269,10 +269,8 @@ describe('AppHeader', () => {
         onOpenCalorieMap,
       });
 
-      expect(screen.getByTestId('header-companion-pill')).toHaveTextContent(
-        'Budget · 800 kcal left today'
-      );
-      await user.click(screen.getByTestId('header-companion-pill'));
+      expect(currentPill()).toHaveTextContent('Budget · 800 kcal left today');
+      await user.click(currentPill());
       expect(onOpenCalorieMap).toHaveBeenCalledTimes(1);
 
       rerender(
@@ -284,9 +282,7 @@ describe('AppHeader', () => {
           onOpenCalorieMap={onOpenCalorieMap}
         />
       );
-      expect(screen.getByTestId('header-companion-pill')).toHaveTextContent(
-        'Budget · On target today'
-      );
+      expect(currentPill()).toHaveTextContent('Budget · On target today');
 
       rerender(
         <AppHeader
@@ -297,9 +293,7 @@ describe('AppHeader', () => {
           onOpenCalorieMap={onOpenCalorieMap}
         />
       );
-      expect(screen.getByTestId('header-companion-pill')).toHaveTextContent(
-        'Budget · 150 kcal over today'
-      );
+      expect(currentPill()).toHaveTextContent('Budget · 150 kcal over today');
     });
 
     it('shows 7d average balance on Logbook and opens Daily Ledger calendar', async () => {
@@ -316,7 +310,7 @@ describe('AppHeader', () => {
         onOpenDayLedgerCalendar,
       });
 
-      const pill = screen.getByTestId('header-companion-pill');
+      const pill = currentPill();
       expect(pill).toHaveTextContent('7d avg · -300 kcal/d · Ledger');
 
       await user.click(pill);
@@ -333,7 +327,7 @@ describe('AppHeader', () => {
         dailySnapshots: {},
         onOpenRollingEnergyBalance,
       });
-      expect(screen.getByTestId('header-companion-pill')).toHaveTextContent(
+      expect(currentPill()).toHaveTextContent(
         'Rolling balance · View 7d history'
       );
 
@@ -348,11 +342,9 @@ describe('AppHeader', () => {
           onOpenRollingEnergyBalance={onOpenRollingEnergyBalance}
         />
       );
-      expect(screen.getByTestId('header-companion-pill')).toHaveTextContent(
-        '7d balance · -700 kcal'
-      );
+      expect(currentPill()).toHaveTextContent('7d balance · -700 kcal');
 
-      await user.click(screen.getByTestId('header-companion-pill'));
+      await user.click(currentPill());
       expect(onOpenRollingEnergyBalance).toHaveBeenCalledTimes(1);
     });
   });

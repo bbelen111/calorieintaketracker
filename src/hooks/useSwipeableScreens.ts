@@ -25,15 +25,17 @@ import {
   resolveSettleTarget,
   resolveShortestScreenDelta,
   resolveSlideOffsets,
+  wrapSlideOffset,
 } from '../utils/visuals/carouselLoop.ts';
 import { publishCarouselDragVars } from '../utils/visuals/carouselDragVars.ts';
-import { isMotionOff } from '../utils/visuals/motionPreference.ts';
+import { prefersReducedMotion } from '../utils/visuals/motionPreference.ts';
 import { jumpPageTo } from './useScrollJumpCover.ts';
 import type {
   MouseEvent as ReactMouseEvent,
   RefObject,
   TouchEvent as ReactTouchEvent,
 } from 'react';
+import type { ScreenChangeCover } from './useScrollJumpCover.ts';
 import type { ScreenKey } from '../constants/navigation/screens.ts';
 
 interface SwipeOptions {
@@ -42,11 +44,8 @@ interface SwipeOptions {
   screenKeys?: readonly ScreenKey[];
   /** A finger has started moving the carousel. Runs mid-gesture: keep it cheap. */
   onSwipeStart?: () => void;
-  /**
-   * Scrolls the page to `top` in one step, for a caller that wants to cover the
-   * jump. Runs in the task that starts the settle.
-   */
-  scrollPageTo?: (top: number) => void;
+  /** Moves what the screens share when a scrolled one is left for another. */
+  screenChangeCover?: ScreenChangeCover;
 }
 
 interface MoveOptions {
@@ -93,11 +92,29 @@ const measureElementWidth = (element: HTMLElement | null): number => {
 // How long the carousel rests before its slides give up their GPU layers.
 const SLIDE_DEMOTE_DELAY_MS = 250;
 
-// A screen that is re-laid at its top while it shows in the edge peek fades in,
-// so the sliver never swaps its content in one frame.
-const PEEK_FADE_MS = 180;
+// How long the screen that was left takes to roll back to its top, in the peek.
+const ROLL_BACK_MS = 320;
+const ROLL_BACK_EASING = 'cubic-bezier(0.4, 0, 0.2, 1)';
+
+const NO_COVER: ScreenChangeCover = {
+  start: () => {},
+  jumpToTop: () => jumpPageTo(0),
+  follow: () => {},
+  finish: () => {},
+};
 
 const readPageScroll = (): number => Math.max(window.scrollY, 0);
+
+const styleSlideForOwner = (
+  element: HTMLElement,
+  isOwner: boolean,
+  slidesTop: number
+) => {
+  // Not `height: 0`, which would collapse a screen root sized in percent.
+  element.style.maxHeight = isOwner ? '' : '0px';
+  element.style.position = isOwner ? '' : 'sticky';
+  element.style.top = isOwner ? '' : `${slidesTop}px`;
+};
 
 const createIdleGesture = (): Gesture => ({
   startX: null,
@@ -139,11 +156,15 @@ const createIdleGesture = (): Gesture => ({
  * gesture that never became a swipe, e.g. a vertical scroll) was what made
  * the next programmatic navigation snap instead of slide.
  *
- * All screens share the page scroll, but every screen opens at its top. The page
- * jumps to the top once, as the settle starts, and `translate` hides the jump: the
- * leaving slide is held where it was, and a neighbour dragged in while the page is
- * scrolled is laid at the height it will land on. `translate` is separate from
- * `transform`, so these shifts are never animated by the settle transition.
+ * All screens share the page scroll, but every screen opens at its top. The ones
+ * out of view are `position: sticky` at the height they open at, so they stay at
+ * their top while the page scrolls and a swipe finds them in place. The page jumps
+ * to the top once, as the settle starts, and `translate` holds the leaving slide
+ * where it was. It rolls back to its top in the edge peek after the landing. Never
+ * fade a slide here: there is only the backdrop behind it, so it reads as a black
+ * flash. `translate` is separate from `transform`, so the settle transition never
+ * animates it. `screenChangeCover` is told the same position, for the header and
+ * the backdrop.
  *
  * Only the screen that owns the scroll gives the page its height. The others are
  * held at `max-height: 0` and paint past it, so a long screen never leaves a
@@ -157,7 +178,7 @@ export const useSwipeableScreens = (
     loop = true,
     screenKeys,
     onSwipeStart,
-    scrollPageTo = jumpPageTo,
+    screenChangeCover = NO_COVER,
   }: SwipeOptions = {}
 ) => {
   const screenCount = Math.max(Math.floor(Number(totalScreens)) || 0, 1);
@@ -199,14 +220,22 @@ export const useSwipeableScreens = (
   const slideOffsetsRef = useRef<number[]>([]);
   const demoteTimerIdRef = useRef<number | null>(null);
   const onSwipeStartRef = useRef(onSwipeStart);
-  const scrollPageToRef = useRef(scrollPageTo);
+  const coverRef = useRef(screenChangeCover);
   useLayoutEffect(() => {
     onSwipeStartRef.current = onSwipeStart;
-    scrollPageToRef.current = scrollPageTo;
+    coverRef.current = screenChangeCover;
   });
   // The screen the page scroll belongs to, and each slide's vertical shift in px.
   const scrollOwnerRef = useRef(clampedInitialScreen);
   const scrollShiftsRef = useRef<number[]>([]);
+  const rollBacksRef = useRef<(Animation | undefined)[]>([]);
+  // The slides' top on an unscrolled page.
+  const slidesTopRef = useRef(0);
+  // The scrolled screen being left. `turnedBack`: it was chosen again after the
+  // page had already jumped, so it opens at its top like any other.
+  const leavingRef = useRef<{ screen: number; turnedBack: boolean } | null>(
+    null
+  );
   const positionRef = useRef(clampedInitialScreen + 1);
   const pendingPositionRef = useRef(clampedInitialScreen + 1);
   const dragStartPositionRef = useRef(clampedInitialScreen + 1);
@@ -342,51 +371,58 @@ export const useSwipeableScreens = (
   );
 
   const setScrollShift = useCallback(
-    (index: number, shift: number, { fade = false } = {}) => {
+    (index: number, shift: number, { roll = false } = {}) => {
       const element = slideElementsRef.current[index];
-      if (!element || (scrollShiftsRef.current[index] ?? 0) === shift) {
+      const previous = scrollShiftsRef.current[index] ?? 0;
+      if (!element || previous === shift) {
         return;
       }
 
+      rollBacksRef.current[index]?.cancel();
       scrollShiftsRef.current[index] = shift;
       element.style.translate = shift === 0 ? '' : `0 ${shift}px`;
 
       const isNearby = Math.abs(slideOffsetsRef.current[index] ?? 0) < 1.5;
       if (
-        fade &&
+        roll &&
         isNearby &&
-        !isMotionOff() &&
+        !prefersReducedMotion() &&
         typeof element.animate === 'function'
       ) {
-        element.animate([{ opacity: 0 }, { opacity: 1 }], {
-          duration: PEEK_FADE_MS,
-          easing: 'ease-out',
-        });
+        rollBacksRef.current[index] = element.animate(
+          [{ translate: `0 ${previous}px` }, { translate: `0 ${shift}px` }],
+          { duration: ROLL_BACK_MS, easing: ROLL_BACK_EASING }
+        );
       }
     },
     []
   );
 
-  // Gives the page the height of `owner` alone. Not `height: 0`, which would
-  // collapse a screen root sized in percent.
+  // Gives the page the height of `owner` alone, and pins the others.
   const setScrollOwner = useCallback((owner: number) => {
     scrollOwnerRef.current = owner;
     slideElementsRef.current.forEach((element, index) => {
       if (element) {
-        element.style.maxHeight = index === owner ? '' : '0px';
+        styleSlideForOwner(element, index === owner, slidesTopRef.current);
       }
     });
   }, []);
 
-  // A swipe is starting: lay every other screen at the height it will land on.
-  const layOtherScreensAtTop = useCallback(() => {
-    const scrolledBy = readPageScroll();
-    for (let index = 0; index < screenCount; index += 1) {
-      if (index !== scrollOwnerRef.current) {
-        setScrollShift(index, scrolledBy, { fade: true });
-      }
-    }
-  }, [screenCount, setScrollShift]);
+  const startLeaving = useCallback((scrolledBy: number) => {
+    leavingRef.current = { screen: scrollOwnerRef.current, turnedBack: false };
+    coverRef.current.start(scrolledBy);
+  }, []);
+
+  // The header above the slides can change height, so this is read again as a
+  // finger lands and whenever the viewport resizes.
+  const syncSlidesTop = useCallback(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const top = viewport.getBoundingClientRect().top + window.scrollY;
+    if (Math.abs(top - slidesTopRef.current) < 0.5) return;
+    slidesTopRef.current = top;
+    setScrollOwner(scrollOwnerRef.current);
+  }, [setScrollOwner, viewportRef]);
 
   // Another screen was chosen: jump the page to the top while the leaving slide
   // is held in place. It happens once per navigation, in the task that starts
@@ -400,25 +436,31 @@ export const useSwipeableScreens = (
       }
 
       const scrolledBy = readPageScroll();
+      if (scrolledBy > 0) {
+        startLeaving(scrolledBy);
+      } else if (leavingRef.current) {
+        leavingRef.current.turnedBack =
+          leavingRef.current.screen === targetScreen;
+      }
       // Also at the top: the page is about to change height, and the caller may
       // have to cover that.
-      scrollPageToRef.current(0);
+      coverRef.current.jumpToTop();
       setScrollOwner(targetScreen);
       if (scrolledBy > 0) {
-        for (let index = 0; index < screenCount; index += 1) {
-          setScrollShift(index, index === owner ? -scrolledBy : 0);
-        }
+        setScrollShift(owner, -scrolledBy);
       }
       // Only still shifted when a settle away from this screen was turned back.
-      setScrollShift(targetScreen, 0, { fade: true });
+      setScrollShift(targetScreen, 0, { roll: true });
     },
-    [screenCount, setScrollOwner, setScrollShift]
+    [setScrollOwner, setScrollShift, startLeaving]
   );
 
   const clearScrollShifts = useCallback(
-    ({ fade = false } = {}) => {
+    ({ roll = false } = {}) => {
+      leavingRef.current = null;
+      coverRef.current.finish();
       for (let index = 0; index < screenCount; index += 1) {
-        setScrollShift(index, 0, { fade });
+        setScrollShift(index, 0, { roll });
       }
     },
     [screenCount, setScrollShift]
@@ -432,11 +474,23 @@ export const useSwipeableScreens = (
       positionRef.current = position;
       writeSlideTransforms(position, { animate });
 
+      const leaving = leavingRef.current;
+      if (leaving) {
+        // Without the loop, a drag past an end leads to no other screen.
+        const travel = loop
+          ? wrapSlideOffset(position - (leaving.screen + 1), screenCount)
+          : clampPosition(position, screenCount) - (leaving.screen + 1);
+        coverRef.current.follow(
+          leaving.turnedBack ? 1 : Math.min(Math.max(travel, -1), 1),
+          animate
+        );
+      }
+
       if (publish) {
         publishProgress(position, { animate });
       }
     },
-    [publishProgress, writeSlideTransforms]
+    [loop, publishProgress, screenCount, writeSlideTransforms]
   );
 
   const slideRefCallbacks = useMemo(
@@ -462,7 +516,11 @@ export const useSwipeableScreens = (
           node.style.willChange = '';
           node.style.transition = 'none';
           node.style.transform = buildSlideTransform(offsets[index], index);
-          node.style.maxHeight = index === scrollOwnerRef.current ? '' : '0px';
+          styleSlideForOwner(
+            node,
+            index === scrollOwnerRef.current,
+            slidesTopRef.current
+          );
           slideOffsetsRef.current[index] = offsets[index];
         }
       ),
@@ -497,7 +555,7 @@ export const useSwipeableScreens = (
       // animating backwards across every tab.
       commitPosition(normalized.position, { animate: false, publish: false });
       publishProgress(normalized.position, { animate: false });
-      clearScrollShifts({ fade: true });
+      clearScrollShifts({ roll: true });
       // Bookkeeping only (the slides and the chrome have already landed), so it
       // may be interrupted by a finger that is back on the screen.
       startTransition(() => setCurrentScreen(normalized.screenIndex));
@@ -677,6 +735,7 @@ export const useSwipeableScreens = (
     if (!element) return undefined;
 
     const syncViewportWidth = () => {
+      syncSlidesTop();
       const measured = measureElementWidth(element);
       if (measured === 0) {
         // Not laid out yet: learn nothing rather than caching a bogus width.
@@ -736,7 +795,7 @@ export const useSwipeableScreens = (
         resizeFrameIdRef.current = null;
       }
     };
-  }, [publishProgress, viewportRef]);
+  }, [publishProgress, syncSlidesTop, viewportRef]);
 
   // Fast path out of a settle: every animated slide shares one duration and start
   // frame, so the first transform `transitionend` means the animation is done.
@@ -788,6 +847,7 @@ export const useSwipeableScreens = (
       cancelPendingDragFrame();
       cancelSettleAnimation();
 
+      syncSlidesTop();
       const width = resolveViewportWidth();
       if (width > 0 && width !== viewportWidth) {
         setViewportWidth(width);
@@ -828,6 +888,7 @@ export const useSwipeableScreens = (
       resolveInterruptedPosition,
       resolveViewportWidth,
       screenCount,
+      syncSlidesTop,
       viewportWidth,
     ]
   );
@@ -879,7 +940,10 @@ export const useSwipeableScreens = (
       if (!gesture.hasDirection) {
         if (absDeltaX > MIN_SWIPE_DIRECTION_PX) {
           gesture.hasDirection = true;
-          layOtherScreensAtTop();
+          const scrolledBy = readPageScroll();
+          if (scrolledBy > 0) {
+            startLeaving(scrolledBy);
+          }
           onSwipeStartRef.current?.();
         } else {
           return;
@@ -902,12 +966,12 @@ export const useSwipeableScreens = (
     },
     [
       cancelPendingDragFrame,
-      layOtherScreensAtTop,
       loop,
       queueDragPosition,
       resolveViewportWidth,
       screenCount,
       settleTo,
+      startLeaving,
     ]
   );
 
