@@ -740,6 +740,41 @@ test('error redaction: upstream 4xx sanitizes sensitive details and truncates lo
       },
     },
     {
+      status: 400,
+      upstreamMessage: 'OPENROUTER_API_KEY is invalid',
+      check: (actual) => {
+        assert.equal(actual, 'OpenRouter request failed (400)');
+      },
+    },
+    {
+      status: 401,
+      upstreamMessage: 'Missing APP_SECRET',
+      check: (actual) => {
+        assert.equal(actual, 'OpenRouter request failed (401)');
+      },
+    },
+    {
+      status: 403,
+      upstreamMessage: 'proxy_authorization failed',
+      check: (actual) => {
+        assert.equal(actual, 'OpenRouter request failed (403)');
+      },
+    },
+    {
+      status: 400,
+      upstreamMessage: 'stack_trace exposed in response',
+      check: (actual) => {
+        assert.equal(actual, 'OpenRouter request failed (400)');
+      },
+    },
+    {
+      status: 401,
+      upstreamMessage: 'Bearer eyJhbGciOiJIUzI1NiJ9.payload==',
+      check: (actual) => {
+        assert.equal(actual, 'OpenRouter request failed (401)');
+      },
+    },
+    {
       status: 429,
       upstreamMessage: 'x'.repeat(300),
       check: (actual) => {

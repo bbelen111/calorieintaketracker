@@ -526,7 +526,7 @@ const GENERIC_UPSTREAM_ERROR_BY_STATUS: Readonly<Record<number, string>> = {
 };
 
 const SENSITIVE_ERROR_PATTERN =
-  /\b(?:stack(?:\s+trace)?|traceback|bearer\s+\S+|api[_ -]?key|sk-[a-z0-9_-]+|authorization|secret|openrouter\.ai\/api|process\.env)\b|(?:^|[\s:'"])\/(?:var|usr|home|opt|app|etc)\/|^\s*at\s+[\w$.<>]+\s*\(/im;
+  /(?<![a-z0-9])(?:stack(?:[_ -]?trace)?|traceback|api[_ -]?key|sk-[a-z0-9_-]+|authorization|secret|openrouter\.ai\/api|process\.env)(?![a-z0-9])|(?<![a-z0-9])bearer\s+\S+|(?:^|[\s:'"])\/(?:var|usr|home|opt|app|etc)\/|^\s*at\s+[\w$.<>]+\s*\(/im;
 
 const resolveUpstreamErrorMessage = (
   status: number,
