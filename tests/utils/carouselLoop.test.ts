@@ -23,6 +23,7 @@ import {
   normalizePosition,
   removeEdgeResistance,
   resolveCarouselStride,
+  resolveRestingClip,
   resolveSettlePositionAt,
   resolveSettleTarget,
   resolveShortestScreenDelta,
@@ -640,4 +641,14 @@ test('only a looping affordance needs ring copies', () => {
   assert.deepEqual(getRingCopyOffsets(true), RING_COPY_OFFSETS);
   assert.deepEqual(getRingCopyOffsets(), RING_COPY_OFFSETS);
   assert.deepEqual(getRingCopyOffsets(false), [0]);
+});
+
+test('a resting slide keeps only the edge that shows', () => {
+  const edge = `calc(100% - ${SCREEN_EDGE_PEEK_PX + 8}px)`;
+  assert.equal(resolveRestingClip(0), '');
+  // The next screen peeks in with its left edge, the previous with its right.
+  assert.equal(resolveRestingClip(1), `inset(-40px ${edge} -9999px -40px)`);
+  assert.equal(resolveRestingClip(-1), `inset(-40px -40px -9999px ${edge})`);
+  assert.equal(resolveRestingClip(2), 'inset(100%)');
+  assert.equal(resolveRestingClip(-4), 'inset(100%)');
 });

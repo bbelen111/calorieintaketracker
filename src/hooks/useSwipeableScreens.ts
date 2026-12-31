@@ -21,6 +21,7 @@ import {
   normalizePosition,
   removeEdgeResistance,
   resolveCarouselStride,
+  resolveRestingClip,
   resolveSettlePositionAt,
   resolveSettleTarget,
   resolveShortestScreenDelta,
@@ -88,7 +89,8 @@ const measureElementWidth = (element: HTMLElement | null): number => {
   return Number.isFinite(width) && width > 0 ? width : 0;
 };
 
-// How long the carousel rests before its slides give up their GPU layers.
+// How long the carousel rests before its slides give up their GPU layers. Longer
+// than `PEEK_IN_MS`, which still moves a slide after the landing.
 const SLIDE_DEMOTE_DELAY_MS = 250;
 
 // The screen that was left goes back to its top out of sight: it settles this much
@@ -296,7 +298,10 @@ export const useSwipeableScreens = (
     }
   }, []);
 
-  // Dropping `will-change` repaints the slides into their parent layer. Wait
+  // Dropping `will-change` repaints the slides into their parent layer. A sticky
+  // slide keeps a layer of its own even then, so it is trimmed to the sliver that
+  // shows: whole, the four of them tripled the app's layer memory, and past its
+  // limit an Android WebView draws holes (any modal or hub flickered). Wait
   // until the carousel has been still for a moment, so that repaint never shares
   // a frame with the landing, and back-to-back swipes keep their layers.
   const scheduleSlideDemotion = useCallback(() => {
@@ -305,9 +310,12 @@ export const useSwipeableScreens = (
     }
     demoteTimerIdRef.current = window.setTimeout(() => {
       demoteTimerIdRef.current = null;
-      slideElementsRef.current.forEach((element) => {
+      slideElementsRef.current.forEach((element, index) => {
         if (element) {
           element.style.willChange = '';
+          element.style.clipPath = resolveRestingClip(
+            slideOffsetsRef.current[index]
+          );
         }
       });
     }, SLIDE_DEMOTE_DELAY_MS);
@@ -357,6 +365,10 @@ export const useSwipeableScreens = (
         // every frame of in-screen height animations (accordions, presets).
         if (isCarouselMoving) {
           element.style.willChange = 'transform';
+          element.style.clipPath = '';
+        } else if (!element.style.willChange) {
+          // Moved while trimmed, as by a new screen order.
+          element.style.clipPath = resolveRestingClip(offset);
         }
         element.style.transition = teleport ? 'none' : transition;
         element.style.transform = buildSlideTransform(offset, index);
@@ -508,6 +520,7 @@ export const useSwipeableScreens = (
             }
           );
           node.style.willChange = '';
+          node.style.clipPath = resolveRestingClip(offsets[index]);
           node.style.transition = 'none';
           node.style.transform = buildSlideTransform(offsets[index], index);
           node.style.maxHeight = index === scrollOwnerRef.current ? '' : '0px';

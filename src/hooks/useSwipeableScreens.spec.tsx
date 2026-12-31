@@ -608,4 +608,34 @@ describe('useSwipeableScreens', () => {
     expect(activeSlide.style.willChange).toBe('');
     expect(neighbourSlide.style.willChange).toBe('');
   });
+
+  it('trims the screens out of view at rest, and never while they move', () => {
+    const { view } = mountCarousel({ initialScreen: 2 });
+    const viewport = view.getByTestId('viewport');
+    const clips = () =>
+      [0, 1, 2, 3, 4].map(
+        (index) => view.getByTestId(`slide-${index}`).style.clipPath
+      );
+    const isTrimmed = () => clips().map((clip) => clip !== '');
+
+    expect(isTrimmed()).toEqual([true, true, false, true, true]);
+    expect(clips()[0]).toBe('inset(100%)');
+
+    drag(viewport, 300, 160);
+    expect(isTrimmed()).toEqual([false, false, false, false, false]);
+
+    act(() => {
+      fireEvent.mouseUp(viewport);
+    });
+    act(() => {
+      vi.advanceTimersByTime(CAROUSEL_SETTLE_MS + 50);
+    });
+    // The screen that was left still slides its edge back in.
+    expect(isTrimmed()).toEqual([false, false, false, false, false]);
+
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(isTrimmed()).toEqual([true, true, true, false, true]);
+  });
 });
