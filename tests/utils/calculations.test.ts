@@ -19,7 +19,11 @@ import type { TefContext } from '../../src/utils/calculations/calculations.ts';
 import type { DailySnapshots } from '../../src/types/snapshots.ts';
 import type { UserData } from '../../src/types/userData.ts';
 import type { Loose } from '../../src/tests/types.ts';
-import type { Gender, SurplusKcal } from '../../src/types/primitives.ts';
+import type {
+  DateKey,
+  Gender,
+  SurplusKcal,
+} from '../../src/types/primitives.ts';
 import type { AdaptiveThermogenesisContext } from '../../src/utils/calculations/adaptiveThermogenesis.ts';
 
 const getTodayDateKey = () => {
@@ -889,4 +893,83 @@ test('calculateGoalSeededBreakdown converges target-mode TEF with active custom 
     seeded.baselineTotal,
     seeded.unmodifiedBaselineTotal + seeded.customTdeeModifierCalories
   );
+});
+
+test('target smart TEF reflects userData.macroLocks at identical target calories', () => {
+  const sharedUser = {
+    ...baseUserData,
+    weight: 80,
+    macroRecommendationSplit: {
+      protein: 0.25,
+      carbs: 0.5,
+      fats: 0.25,
+    },
+  } as Partial<UserData>;
+  const lockedUser = {
+    ...sharedUser,
+    macroLocks: {
+      protein: 220,
+      carbs: null,
+      fats: null,
+    },
+  } as Partial<UserData>;
+  const bmr = calculateBMR(sharedUser);
+  const tefContext: TefContext = {
+    mode: 'target',
+    enabled: true,
+    targetCalories: 2500,
+  };
+
+  const unlocked = calculateCalorieBreakdown({
+    steps: 0,
+    isTrainingDay: false,
+    userData: sharedUser,
+    bmr,
+    cardioTypes: {},
+    trainingTypes,
+    tefContext,
+  });
+  const locked = calculateCalorieBreakdown({
+    steps: 0,
+    isTrainingDay: false,
+    userData: lockedUser,
+    bmr,
+    cardioTypes: {},
+    trainingTypes,
+    tefContext,
+  });
+
+  assert.equal(locked.tefMode, 'target');
+  assert.equal(locked.smartTefDetails?.proteinGrams, 220);
+  assert.ok(locked.smartTefCalories > unlocked.smartTefCalories);
+});
+
+test('resolveBmrDetails falls back to mifflin-st-jeor when latest bodyFat entry is negative', () => {
+  const userWithNegativeBodyFat = {
+    ...baseUserData,
+    bodyFatTrackingEnabled: true,
+    bodyFatEntries: [{ date: '2026-01-01' as DateKey, bodyFat: -5 }],
+  } as Partial<UserData>;
+  const userWithoutBodyFat = {
+    ...baseUserData,
+    bodyFatTrackingEnabled: false,
+    bodyFatEntries: [],
+  } as Partial<UserData>;
+
+  const negativeBmr = calculateBMR(userWithNegativeBodyFat);
+  const mifflinBmr = calculateBMR(userWithoutBodyFat);
+  const breakdown = calculateCalorieBreakdown({
+    steps: 0,
+    isTrainingDay: false,
+    userData: userWithNegativeBodyFat,
+    bmr: negativeBmr,
+    cardioTypes: {},
+    trainingTypes,
+    tefContext: { mode: 'off', enabled: false },
+  });
+
+  assert.equal(breakdown.bmrDetails.method, 'mifflin-st-jeor');
+  assert.equal(breakdown.bmrDetails.bodyFat, null);
+  assert.equal(breakdown.bmrDetails.leanMass, null);
+  assert.equal(negativeBmr, mifflinBmr);
 });
