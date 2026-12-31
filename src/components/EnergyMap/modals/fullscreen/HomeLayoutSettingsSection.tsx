@@ -17,11 +17,7 @@ import {
 import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
 import { goals as GOAL_DEFINITIONS } from '../../../../constants/goals/goals.ts';
-import {
-  isSurfaceNativeHomeHeroStyle,
-  normalizeHomeHeroStyleKey,
-  resolveGoalCapTokenVars,
-} from '../../../../constants/appearance/homeHeroStyle.ts';
+import { resolveGoalColorVar } from '../../../../constants/appearance/goalColorVar.ts';
 import {
   HERO_ACTION_METRICS,
   HERO_ACTION_OPTIONS,
@@ -45,7 +41,7 @@ import {
   HERO_ACTION_ICON_KEY_BY_METRIC,
 } from '../../common/heroActionIcons.ts';
 import { HeroActionTile } from '../../common/HeroActionTile.tsx';
-import { GoalCapBackdrop } from '../../common/GoalPlanCard.tsx';
+import { HeroGlow } from '../../common/GoalPlanCard.tsx';
 import { buildHeroActionModel } from '../../../../utils/calculations/heroActionMetrics.ts';
 import { useUnits } from '../../../../hooks/useUnits.ts';
 import { buildDisplayTefContext } from '../../../../utils/calculations/calculations.ts';
@@ -610,15 +606,11 @@ export const HomeLayoutSettingsSection = ({
   );
   const anyTipSeen = seenHintFields.length > 0;
   const anyCardHintSeen = getSeenCardHintCount(userData?.cardHintsSeen) > 0;
-  const heroStyleKey = normalizeHomeHeroStyleKey(userData?.homeHeroStyle);
-  const isSurfaceNative = isSurfaceNativeHomeHeroStyle(heroStyleKey);
   const selectedGoal = userData?.selectedGoal;
   const previewGoal =
     GOAL_DEFINITIONS[isGoalKey(selectedGoal) ? selectedGoal : 'maintenance'];
-  const { colorVar, inkVar } = resolveGoalCapTokenVars(previewGoal.color);
-  const previewCapVars = {
-    '--hero-goal-rgb': `var(${colorVar})`,
-    '--hero-goal-ink': `var(${inkVar})`,
+  const previewGlowVars = {
+    '--hero-goal-rgb': `var(${resolveGoalColorVar(previewGoal.color)})`,
   };
   const previewCalories =
     calorieTargetCalories != null &&
@@ -645,18 +637,11 @@ export const HomeLayoutSettingsSection = ({
         <SettingLabel>Live preview</SettingLabel>
         <div
           className="relative overflow-hidden rounded-2xl border border-border bg-surface shadow-lg"
-          style={previewCapVars}
+          style={previewGlowVars}
         >
-          <GoalCapBackdrop heroStyle={heroStyleKey} />
+          <HeroGlow />
 
-          <div
-            className="relative z-10 grid grid-cols-2 items-center gap-3 px-4 pt-4 pb-3"
-            style={
-              isSurfaceNative
-                ? undefined
-                : { color: 'rgb(var(--hero-goal-ink))' }
-            }
-          >
+          <div className="relative z-10 grid grid-cols-2 items-center gap-3 px-4 pt-4 pb-3 text-foreground">
             <div className="min-w-0">
               <p className="text-[10px] font-bold uppercase tracking-wider opacity-80">
                 Today&apos;s goal

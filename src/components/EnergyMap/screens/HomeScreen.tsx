@@ -532,7 +532,6 @@ export const HomeScreen = memo(function HomeScreen({
         onOpenBreakdown={onOpenGoalBreakdown ?? onOpenTodayBreakdown}
         onOpenGoalInfo={onOpenGoalInfo}
         onOpenActivePhase={onOpenActivePhase}
-        heroStyle={resolvedUserData?.homeHeroStyle}
         heroActionPill={
           <HeroActionTile
             variant="straddle"
