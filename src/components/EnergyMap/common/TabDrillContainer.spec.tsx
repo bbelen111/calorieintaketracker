@@ -149,6 +149,34 @@ describe('TabDrillContainer', () => {
     expect(scrollTo).toHaveBeenCalledTimes(2);
   });
 
+  it('remembers the scroll when a shorter detail makes the browser pull it up', () => {
+    vi.useFakeTimers();
+    let scrollY = 300;
+    // The detail fits the screen, so the page cannot stay scrolled under it.
+    vi.spyOn(window, 'scrollY', 'get').mockImplementation(() =>
+      screen.queryByText('root view')?.closest('[data-drill-direction]')
+        ? scrollY
+        : 0
+    );
+    vi.spyOn(window, 'scrollTo').mockImplementation(((
+      options: ScrollToOptions
+    ) => {
+      scrollY = options.top ?? 0;
+    }) as typeof window.scrollTo);
+
+    const { container, rerender } = render(view('root'));
+    rerender(view('steps'));
+    drawFrame();
+    expect(container.querySelector('[data-drill-exiting]')).toHaveStyle({
+      top: '-300px',
+    });
+
+    settle();
+    rerender(view('root'));
+    drawFrame();
+    expect(scrollY).toBe(300);
+  });
+
   it('leaves the scroll alone when its tab is off screen', () => {
     vi.useFakeTimers();
     vi.spyOn(window, 'scrollY', 'get').mockReturnValue(300);

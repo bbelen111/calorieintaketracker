@@ -29,6 +29,8 @@ interface DrillTransition {
     | (DrillView & { exitDirection: DrillDirection; isExitCrossing: boolean })
     | null;
   settled: boolean;
+  /** The page scroll just before `active` mounted. */
+  scrolledFrom: number;
 }
 
 interface TabDrillContainerProps {
@@ -69,7 +71,9 @@ const joinClasses = (...classes: string[]) => classes.filter(Boolean).join(' ');
  *
  * The page opens a detail from the top and returns to where the list was. It
  * jumps there; `ScrollJumpContext` keeps the header and the tab's bar (the
- * element before this one) from popping in or out with it.
+ * element before this one) from popping in or out with it. The scroll is read
+ * before the new view mounts: this tab alone sets the page's height, so a shorter
+ * view makes the browser pull the scroll up at once.
  *
  * `flow-root` keeps a detail's negative margin (`.tab-drill-detail`) on that
  * view, so the leaving list does not move with it.
@@ -92,8 +96,9 @@ export const TabDrillContainer = ({
     },
     exiting: null,
     settled: true,
+    scrolledFrom: 0,
   }));
-  const { active, exiting, settled } = transition;
+  const { active, exiting, settled, scrolledFrom } = transition;
   const containerRef = useRef<HTMLDivElement>(null);
   const exitingRef = useRef<HTMLDivElement>(null);
   const listScrollRef = useRef<number | null>(null);
@@ -133,6 +138,7 @@ export const TabDrillContainer = ({
           }
         : null,
       settled: direction === 'none',
+      scrolledFrom: window.scrollY,
     });
   } else if (!isSwitching && active.children !== children) {
     setTransition((prev) => ({
@@ -169,7 +175,7 @@ export const TabDrillContainer = ({
       return;
     }
 
-    const from = window.scrollY;
+    const from = scrolledFrom;
     let to = 0;
     if (activeDirection === 'forward') {
       listScrollRef.current ??= from;
@@ -179,12 +185,12 @@ export const TabDrillContainer = ({
     }
     if (to === from) return;
 
-    scrollPageTo(to, container.previousElementSibling);
+    scrollPageTo(to, container.previousElementSibling, from);
     // Hold the leaving view where it was on screen.
     if (exitingRef.current) {
       exitingRef.current.style.top = `${window.scrollY - from}px`;
     }
-  }, [activeId, activeDirection, scrollPageTo]);
+  }, [activeId, activeDirection, scrollPageTo, scrolledFrom]);
 
   useEffect(() => {
     if (settled) return undefined;

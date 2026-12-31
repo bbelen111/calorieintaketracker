@@ -695,7 +695,9 @@
 */
   .carousel-slide {
     width: calc(100% - 32px);
-    /* A change inside one screen never lays out or restyles the other four. */
+    /* A change inside one screen never lays out or restyles the other four.
+       Layout containment also keeps the content of the slides that
+       useSwipeableScreens holds at `max-height: 0` out of the page's scroll. */
     contain: layout style;
   }
 
