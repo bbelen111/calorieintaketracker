@@ -54,6 +54,7 @@ import { goals } from '../../../constants/goals/goals.ts';
 import { DayBalanceStrip } from './DayBalanceStrip.tsx';
 import { CardHintAnchor, CardHintFooter } from './CardHint.tsx';
 import { CardStatSplit } from './CardStatSplit.tsx';
+import { StackedHeadline } from './StackedHeadline.tsx';
 import type { MouseEvent, ReactNode, TransitionEvent } from 'react';
 import type { DayLedgerCardSummary } from '../../../utils/calculations/dayLedgerPresentation.ts';
 import type {
@@ -524,6 +525,11 @@ const GoalProgressCard = ({
   standalone = false,
 }: GoalProgressCardProps) => {
   const { trend, projection } = model;
+  const projectionWeight = projection
+    ? units.bodyWeight.parts(projection.weightKg)
+    : null;
+  const projectionValue = projectionWeight ? `~${projectionWeight.value}` : '';
+  const projectionTimeLine = projection ? `in ${projection.weeks} wk` : '';
   const hasLoggedDays = ledger.loggedDays > 0;
   const nudgeText = describeNudge(model.nudge);
   const nudgeKind = model.nudge?.kind ?? null;
@@ -707,30 +713,38 @@ const GoalProgressCard = ({
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <GoalTargetIcon
-              size={20}
+              size={24}
               className="text-accent-blue shrink-0"
               aria-hidden="true"
             />
             <div className="min-w-0">
-              <h3 className="text-base font-bold text-foreground truncate leading-tight">
+              <h3 className="text-lg font-bold text-foreground truncate leading-tight">
                 Goal Progress
               </h3>
-              <p className="text-xs text-muted tabular-nums mt-0.5 truncate">
+              <p className="text-sm text-muted tabular-nums mt-0.5 truncate">
                 Day {model.dayInGoal} · {goalConfig.label}
               </p>
             </div>
           </div>
-          {projection && (
-            <p
+          {projection && projectionWeight && (
+            <span
               data-testid="goal-plan-projection"
-              className="text-xs text-muted tabular-nums shrink-0"
+              role="img"
+              aria-label={
+                projection.isHolding
+                  ? `Holding ${projectionValue} ${projectionWeight.unit}`
+                  : `${projectionValue} ${projectionWeight.unit} ${projectionTimeLine}`
+              }
+              className="shrink-0"
             >
-              {projection.isHolding && 'Holding '}
-              <span className="font-semibold text-foreground">
-                ~{units.bodyWeight.format(projection.weightKg)}
-              </span>
-              {!projection.isHolding && ` in ${projection.weeks} wk`}
-            </p>
+              <StackedHeadline
+                value={projectionValue}
+                lines={[
+                  projectionWeight.unit,
+                  projection.isHolding ? 'holding' : projectionTimeLine,
+                ]}
+              />
+            </span>
           )}
         </div>
 
@@ -910,15 +924,15 @@ const PhaseProgressCard = ({
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <PhaseIcon
-            size={20}
+            size={24}
             className="text-accent-blue shrink-0"
             aria-hidden="true"
           />
           <div className="min-w-0">
-            <h3 className="text-base font-bold text-foreground truncate leading-tight">
+            <h3 className="text-lg font-bold text-foreground truncate leading-tight">
               {phase.name}
             </h3>
-            <p className="text-xs text-muted tabular-nums mt-0.5 truncate">
+            <p className="text-sm text-muted tabular-nums mt-0.5 truncate">
               {describePhaseDay(progress)}
               {!isFinished &&
                 ` · ends ${formatPhaseDate(expectedEnd(progress), today)}`}
@@ -930,7 +944,7 @@ const PhaseProgressCard = ({
             <span
               key={badge.label}
               data-testid="goal-plan-phase-badge"
-              className={`tracker-fade-in rounded-full border px-2 py-0.5 text-[11px] font-semibold ${badge.tone.pill}`}
+              className={`tracker-fade-in rounded-full border px-2.5 py-1 text-base font-semibold ${badge.tone.pill}`}
             >
               {badge.label}
             </span>

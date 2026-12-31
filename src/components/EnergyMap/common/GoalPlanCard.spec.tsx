@@ -203,7 +203,7 @@ describe('GoalPlanCard', () => {
       '7d avg -300 kcal/d'
     );
     expect(screen.getByTestId('goal-plan-projection')).toHaveTextContent(
-      /^~.+ in 4 wk$/
+      /^~.+\s*kg\s*in 4 wk$/
     );
     // Goal Progress lives in its own sibling card outside the Today hero card.
     const progressCard = screen.getByTestId('goal-plan-progress-card');
