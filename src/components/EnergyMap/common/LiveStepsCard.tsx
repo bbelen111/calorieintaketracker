@@ -299,13 +299,7 @@ export const LiveStepsCard = ({
                     gap={0}
                   />
                 </div>
-                <p
-                  className={`text-muted text-sm mt-0.5 tabular-nums ${
-                    steps === 0 && plannedStepsNote
-                      ? 'leading-snug'
-                      : 'truncate'
-                  }`}
-                >
+                <p className="text-muted text-sm truncate mt-0.5 tabular-nums">
                   {subtitle}
                 </p>
               </div>
@@ -320,59 +314,61 @@ export const LiveStepsCard = ({
             </div>
           </div>
 
-          <div className="flex items-baseline justify-between gap-3">
-            <p
-              className={`font-extrabold text-3xl tabular-nums leading-none ${
-                steps > 0 ? 'text-foreground' : 'text-muted/70'
-              }`}
-            >
-              {steps.toLocaleString()}
-              {stepGoal > 0 ? (
-                <span className="text-sm font-normal text-muted ml-1.5">
-                  / {stepGoal.toLocaleString()} steps
-                </span>
-              ) : (
-                <span className="text-sm font-normal text-muted ml-1.5">
-                  steps
-                </span>
-              )}
-            </p>
-            {stepGoal > 0 && (
+          <div className="activity-hero-body">
+            <div className="flex items-baseline justify-between gap-3">
               <p
-                className={`text-sm font-semibold tabular-nums leading-none shrink-0 ${
-                  steps > 0
-                    ? isGoalMet
-                      ? 'text-accent-green'
-                      : 'text-accent-blue'
-                    : 'text-muted'
+                className={`font-extrabold text-3xl tabular-nums leading-none ${
+                  steps > 0 ? 'text-foreground' : 'text-muted/70'
                 }`}
               >
-                {percent}%
+                {steps.toLocaleString()}
+                {stepGoal > 0 ? (
+                  <span className="text-sm font-normal text-muted ml-1.5">
+                    / {stepGoal.toLocaleString()} steps
+                  </span>
+                ) : (
+                  <span className="text-sm font-normal text-muted ml-1.5">
+                    steps
+                  </span>
+                )}
               </p>
-            )}
-          </div>
-
-          {stepGoal > 0 ? (
-            <div className="mt-1.5 min-h-[calc(1rem*var(--font-scale))] flex items-center">
-              <div className="w-full bg-surface-highlight/80 rounded-full h-2 overflow-hidden">
-                <div
-                  className={`h-full rounded-full transition-all duration-300 ${
-                    isGoalMet ? 'bg-accent-green' : 'bg-accent-blue'
+              {stepGoal > 0 && (
+                <p
+                  className={`text-sm font-semibold tabular-nums leading-none shrink-0 ${
+                    steps > 0
+                      ? isGoalMet
+                        ? 'text-accent-green'
+                        : 'text-accent-blue'
+                      : 'text-muted'
                   }`}
-                  style={{
-                    width: `${Math.min(100, (steps / stepGoal) * 100)}%`,
-                  }}
-                />
-              </div>
+                >
+                  {percent}%
+                </p>
+              )}
             </div>
-          ) : (
-            <p className="text-muted text-xs mt-1.5">Steps today</p>
-          )}
 
-          <ActivityStepsWeeklyStrip
-            weeklySteps={weeklySteps}
-            stepGoal={stepGoal}
-          />
+            {stepGoal > 0 ? (
+              <div className="mt-1.5 min-h-[calc(1rem*var(--font-scale))] flex items-center">
+                <div className="w-full bg-surface-highlight/80 rounded-full h-2 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${
+                      isGoalMet ? 'bg-accent-green' : 'bg-accent-blue'
+                    }`}
+                    style={{
+                      width: `${Math.min(100, (steps / stepGoal) * 100)}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            ) : (
+              <p className="text-muted text-xs mt-1.5">Steps today</p>
+            )}
+
+            <ActivityStepsWeeklyStrip
+              weeklySteps={weeklySteps}
+              stepGoal={stepGoal}
+            />
+          </div>
 
           <CardHintFooter
             show={!hintSeen}
@@ -742,59 +738,61 @@ export const LiveStepsCard = ({
             </div>
           </div>
 
-          <div className="flex items-baseline justify-between gap-3">
-            <p
-              className={`font-extrabold text-3xl tabular-nums leading-none ${
-                steps > 0 ? 'text-foreground' : 'text-muted/70'
-              }`}
-            >
-              {steps.toLocaleString()}
-              {stepGoal > 0 ? (
-                <span className="text-sm font-normal text-muted ml-1.5">
-                  / {stepGoal.toLocaleString()} steps
-                </span>
-              ) : (
-                <span className="text-sm font-normal text-muted ml-1.5">
-                  steps
-                </span>
-              )}
-            </p>
-            {stepGoal > 0 && (
+          <div className="activity-hero-body">
+            <div className="flex items-baseline justify-between gap-3">
               <p
-                className={`text-sm font-semibold tabular-nums leading-none shrink-0 ${
-                  steps > 0
-                    ? isGoalMet
-                      ? 'text-accent-green'
-                      : 'text-accent-blue'
-                    : 'text-muted'
+                className={`font-extrabold text-3xl tabular-nums leading-none ${
+                  steps > 0 ? 'text-foreground' : 'text-muted/70'
                 }`}
               >
-                {percent}%
+                {steps.toLocaleString()}
+                {stepGoal > 0 ? (
+                  <span className="text-sm font-normal text-muted ml-1.5">
+                    / {stepGoal.toLocaleString()} steps
+                  </span>
+                ) : (
+                  <span className="text-sm font-normal text-muted ml-1.5">
+                    steps
+                  </span>
+                )}
               </p>
-            )}
-          </div>
-
-          {stepGoal > 0 ? (
-            <div className="mt-1.5 min-h-[calc(1rem*var(--font-scale))] flex items-center">
-              <div className="w-full bg-surface-highlight/80 rounded-full h-2 overflow-hidden">
-                <div
-                  className={`h-full rounded-full transition-all duration-300 ${
-                    isGoalMet ? 'bg-accent-green' : 'bg-accent-blue'
+              {stepGoal > 0 && (
+                <p
+                  className={`text-sm font-semibold tabular-nums leading-none shrink-0 ${
+                    steps > 0
+                      ? isGoalMet
+                        ? 'text-accent-green'
+                        : 'text-accent-blue'
+                      : 'text-muted'
                   }`}
-                  style={{
-                    width: `${Math.min(100, (steps / stepGoal) * 100)}%`,
-                  }}
-                />
-              </div>
+                >
+                  {percent}%
+                </p>
+              )}
             </div>
-          ) : (
-            <p className="text-muted text-xs mt-1.5">Steps today</p>
-          )}
 
-          <ActivityStepsWeeklyStrip
-            weeklySteps={weeklySteps}
-            stepGoal={stepGoal}
-          />
+            {stepGoal > 0 ? (
+              <div className="mt-1.5 min-h-[calc(1rem*var(--font-scale))] flex items-center">
+                <div className="w-full bg-surface-highlight/80 rounded-full h-2 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${
+                      isGoalMet ? 'bg-accent-green' : 'bg-accent-blue'
+                    }`}
+                    style={{
+                      width: `${Math.min(100, (steps / stepGoal) * 100)}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            ) : (
+              <p className="text-muted text-xs mt-1.5">Steps today</p>
+            )}
+
+            <ActivityStepsWeeklyStrip
+              weeklySteps={weeklySteps}
+              stepGoal={stepGoal}
+            />
+          </div>
 
           <CardHintFooter
             show={!hintSeen}

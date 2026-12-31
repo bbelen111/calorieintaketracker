@@ -1,36 +1,21 @@
 import { useState } from 'react';
 import { ChevronRight, Plus } from 'lucide-react';
 import { CardHintAnchor, CardHintFooter } from './CardHint.tsx';
-import type { KeyboardEvent } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { useCardHint } from '../../../hooks/useCardHint.ts';
-import type { DateKey } from '../../../types/primitives.ts';
-
-export interface WeekSummary {
-  days: {
-    dateKey: DateKey;
-    isToday: boolean;
-    count: number;
-    minutes: number;
-  }[];
-  sessionCount: number;
-  totalMinutes: number;
-}
-
-export interface LatestSession {
-  label: string;
-  dateKey: DateKey | null;
-  relativeDate: string;
-}
+import type { SessionCardContent } from '../../../utils/sessions/sessionCardContent.ts';
 
 interface ActivitySessionCardProps {
   kind: 'workout' | 'cardio';
   icon: LucideIcon;
   title: string;
-  /** Today's sessions; `label` is the latest one's type. */
-  today: { count: number; minutes: number; label: string | null };
-  week: WeekSummary;
-  latest: LatestSession | null;
+  /** The latest session in words; `null` before the first one. */
+  content: SessionCardContent | null;
+  /** Changes with the session, so new words fade in. */
+  contentKey: string;
+  /** The picture behind the words (common/ActivityScenes.tsx). */
+  scene: ReactNode;
   totalLogged: number;
   hintKey: string;
   hint: ReturnType<typeof useCardHint>;
@@ -41,63 +26,35 @@ interface ActivitySessionCardProps {
 const KINDS = {
   workout: {
     noun: 'workout',
-    emptyText: 'No workouts logged today',
     hubLabel: 'Workout hub',
+    emptyTitle: 'Log your first workout',
+    emptyText: 'What you train lights up.',
     cardClass: 'activity-hero-card-workout md:hover:border-accent-blue/40',
     iconClass: 'text-accent-blue',
-    pillClass: 'bg-accent-blue',
   },
   cardio: {
     noun: 'cardio',
-    emptyText: 'No cardio logged today',
     hubLabel: 'Cardio hub',
+    emptyTitle: 'Log your first cardio',
+    emptyText: 'Each session runs a lane.',
     cardClass: 'activity-hero-card-cardio md:hover:border-accent-red/40',
     iconClass: 'text-accent-red',
-    pillClass: 'bg-accent-red',
   },
 };
 
-const WeekPills = ({
-  days,
-  pillClass,
-}: {
-  days: WeekSummary['days'];
-  pillClass: string;
-}) => (
-  <div className="flex items-center gap-1.5">
-    {days.map((day) => (
-      <div
-        key={day.dateKey}
-        className={`h-2.5 w-3.5 rounded-[3px] transition-colors ${
-          day.count > 0
-            ? pillClass
-            : day.isToday
-              ? 'bg-surface-highlight'
-              : 'bg-surface-highlight/55'
-        }`}
-        title={
-          day.count > 0
-            ? `${day.dateKey}: ${day.minutes} min`
-            : `${day.dateKey}: Rest`
-        }
-      />
-    ))}
-  </div>
-);
-
 /**
- * The Workouts and Cardio cards on the Activity screen. A rest day is a header
- * and one row for the week. Once something is logged, today's minutes come in
- * with the week beside them. Today's burn is not repeated here: the Activity
- * bar above shows it for both.
+ * The Workouts and Cardio cards on the Activity screen: the latest session's
+ * main number over a picture of it. Always as tall as the Steps card
+ * (`.activity-hero-body`). Today's burn is not repeated here: the Activity bar
+ * above shows it for both. Design: docs/agents/activity-cards.md.
  */
 export const ActivitySessionCard = ({
   kind,
   icon: Icon,
   title,
-  today,
-  week,
-  latest,
+  content,
+  contentKey,
+  scene,
   totalLogged,
   hintKey,
   hint,
@@ -105,20 +62,12 @@ export const ActivitySessionCard = ({
   onLog,
 }: ActivitySessionCardProps) => {
   const look = KINDS[kind];
-  const isActive = today.count > 0;
-  // Only a change fades in, never the first body: the card has its own entrance.
-  const [body, setBody] = useState({ isActive, hasChanged: false });
-  if (body.isActive !== isActive) {
-    setBody({ isActive, hasChanged: true });
+  // Only a change fades in, never the first words: the card has its own entrance.
+  const [shown, setShown] = useState({ contentKey, hasChanged: false });
+  if (shown.contentKey !== contentKey) {
+    setShown({ contentKey, hasChanged: true });
   }
-  const swapClass = body.hasChanged ? 'activity-session-swap' : '';
-
-  let weekCaption = '0 this week';
-  if (week.sessionCount > 0) {
-    weekCaption = `${week.sessionCount} this week · ${week.totalMinutes} min`;
-  } else if (latest) {
-    weekCaption = `Last: ${latest.label} · ${latest.relativeDate}`;
-  }
+  const swapClass = shown.hasChanged ? 'activity-session-swap' : '';
 
   const handleOpen = () => {
     hint.markSeen();
@@ -138,9 +87,22 @@ export const ActivitySessionCard = ({
       tabIndex={0}
       onClick={handleOpen}
       onKeyDown={handleKeyDown}
-      className={`w-full bg-surface rounded-2xl p-5 border border-border shadow-lg text-left transition-all focus-ring cursor-pointer active:scale-[0.99] activity-hero-card ${look.cardClass}`}
+      className={`relative w-full bg-surface rounded-2xl p-5 border border-border shadow-lg text-left transition-all focus-ring cursor-pointer active:scale-[0.99] activity-hero-card ${look.cardClass}`}
     >
-      <div className="flex items-start justify-between gap-3">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
+      >
+        {scene}
+        {/* Keeps the hint readable over the picture. */}
+        <div
+          className={`absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-surface from-40% to-surface/0 transition-opacity duration-200 ${
+            hint.isSeen ? 'opacity-0' : ''
+          }`}
+        />
+      </div>
+
+      <div className="activity-over-scene relative flex items-start justify-between gap-3 mb-4">
         <div className="flex items-center gap-3 min-w-0">
           <Icon
             className={`${look.iconClass} shrink-0`}
@@ -148,16 +110,14 @@ export const ActivitySessionCard = ({
             aria-hidden="true"
           />
           <div className="min-w-0">
-            <span className="inline-flex items-center">
+            <div className="flex items-center">
               <h2 className="text-foreground font-bold text-lg leading-tight">
                 {title}
               </h2>
               <CardHintAnchor show={hint.isSeen} hintKey={hintKey} size={14} />
-            </span>
+            </div>
             <p className="text-muted text-sm truncate mt-0.5">
-              {isActive
-                ? `${today.count} session${today.count === 1 ? '' : 's'} · ${today.label}`
-                : look.emptyText}
+              {content?.subtitle ?? 'Nothing logged yet'}
             </p>
           </div>
         </div>
@@ -171,58 +131,51 @@ export const ActivitySessionCard = ({
           className="shrink-0 px-3.5 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold transition-all inline-flex items-center justify-center gap-2 press-feedback focus-ring md:hover:brightness-110"
         >
           <Plus size={20} aria-hidden="true" />
-          <span className="leading-none md:leading-normal">Log</span>
         </button>
       </div>
 
-      {isActive ? (
-        <div
-          key="active"
-          data-testid={`activity-${kind}-today`}
-          className={`mt-4 grid grid-cols-2 items-start ${swapClass}`}
-        >
-          <div className="pr-4">
-            <p
-              className={`font-extrabold text-3xl tabular-nums leading-none ${
-                today.minutes > 0 ? 'text-foreground' : 'text-muted/70'
-              }`}
-            >
-              {today.minutes}
-              <span className="text-sm font-normal text-muted ml-1">min</span>
+      <div
+        key={contentKey}
+        data-testid={`activity-${kind}-body`}
+        className={`activity-hero-body activity-over-scene relative flex flex-col justify-end ${swapClass}`}
+      >
+        {content ? (
+          <>
+            <p className="font-extrabold text-[2.5rem] tabular-nums leading-none text-foreground">
+              {content.value}
+              <span className="text-base font-normal text-muted ml-1.5">
+                {content.unit}
+              </span>
             </p>
-            <p className="text-muted text-xs mt-1.5">Duration today</p>
-          </div>
-          <div className="min-w-0 pl-4 border-l border-border/50">
-            {/* As tall as the number beside it, so the two labels line up. */}
-            <div className="flex h-[1em] items-center text-3xl leading-none">
-              <WeekPills days={week.days} pillClass={look.pillClass} />
-            </div>
-            <p className="text-muted text-xs mt-1.5 truncate tabular-nums">
-              {weekCaption}
+            {/* One line: a fact without room wraps out of sight as a whole. */}
+            <ul className="mt-2 flex flex-wrap gap-x-3 activity-hero-facts overflow-hidden text-sm text-muted tabular-nums">
+              {content.facts.map(({ strong, text }) => (
+                <li
+                  key={`${strong} ${text ?? ''}`}
+                  className="whitespace-nowrap"
+                >
+                  <span className="font-semibold text-foreground">
+                    {strong}
+                  </span>
+                  {text && ` ${text}`}
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <div className="max-w-[60%]">
+            <p className="text-lg font-bold leading-tight text-foreground">
+              {look.emptyTitle}
             </p>
+            <p className="mt-1 text-sm text-muted">{look.emptyText}</p>
           </div>
-        </div>
-      ) : (
-        <div
-          key="rest"
-          className={`mt-4 flex items-center justify-between gap-3 min-h-4 ${swapClass}`}
-        >
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="text-xs font-medium text-muted/80 leading-none">
-              Last 7d
-            </span>
-            <WeekPills days={week.days} pillClass={look.pillClass} />
-          </div>
-          <span className="text-sm text-muted tabular-nums truncate">
-            {weekCaption}
-          </span>
-        </div>
-      )}
+        )}
+      </div>
 
       <CardHintFooter
         show={!hint.isSeen}
         hintKey={hintKey}
-        className="flex items-center justify-between pt-3 gap-2"
+        className="relative flex items-center justify-between pt-3 gap-2"
       >
         <span className="text-muted text-xs">
           {totalLogged > 0

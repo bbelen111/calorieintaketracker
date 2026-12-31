@@ -11,7 +11,6 @@ import {
   resolveStepInputForDate,
 } from '../../../utils/calculations/steps.ts';
 import {
-  getDateKeyDayDifference,
   getTodayDateKey,
   getWindowDateKeys,
   normalizeDateKey,
@@ -23,16 +22,24 @@ import {
 import { HealthConnectStatus } from '../../../constants/health/healthSources.ts';
 import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints.ts';
 import { useCardHint } from '../../../hooks/useCardHint.ts';
-import { useStackGlide } from '../../../hooks/useStackGlide.ts';
+import { useUnits } from '../../../hooks/useUnits.ts';
 import { LiveStepsCard } from '../common/LiveStepsCard.tsx';
 import { ActivityCalendarCard } from '../common/ActivityCalendarCard.tsx';
 import { ActivityBurnBand } from '../common/ActivityBurnBand.tsx';
 import { ActivitySessionCard } from '../common/ActivitySessionCard.tsx';
+import { CardioScene, WorkoutScene } from '../common/ActivityScenes.tsx';
 import { DrillBar } from '../common/DrillBar.tsx';
 import { ActivityHeaderActions } from '../common/ActivityHeaderActions.tsx';
 import { ActivityHubTitle } from '../common/ActivityHubTitle.tsx';
 import { TabDrillContainer } from '../common/TabDrillContainer.tsx';
+import { isHeartRateTrackingEnabled } from '../../../constants/health/heartRate.ts';
+import { getRecentSessions } from '../../../utils/sessions/recentSessions.ts';
+import {
+  buildCardioContent,
+  buildWorkoutContent,
+} from '../../../utils/sessions/sessionCardContent.ts';
 import { getSessionActiveMinutes } from '../../../utils/sessions/sessionTiming.ts';
+import { TRACK_LANES } from '../../../utils/visuals/cardioScene.ts';
 import type { ComponentProps, ReactNode } from 'react';
 import type {
   ActivityBurnBandProps,
@@ -93,104 +100,12 @@ interface ActivityScreenProps
   onOpenActivitySettings?: () => void;
 }
 
-const RELATIVE_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-  timeZone: 'UTC',
-});
+/** Shared, so a card without sessions keeps its memoised picture. */
+const NO_MINUTES: readonly number[] = [];
 
-const formatRelativeSessionDate = (
-  dateKey: DateKey | null,
-  todayDateKey: DateKey
-) => {
-  const diff = getDateKeyDayDifference(dateKey, todayDateKey);
-  if (diff === 0) return 'Today';
-  if (diff === 1) return 'Yesterday';
-  if (diff != null && diff >= 2 && diff <= 13) return `${diff}d ago`;
-  const date = new Date(`${dateKey}T00:00:00Z`);
-  if (Number.isNaN(date.getTime())) return dateKey ?? '';
-  return RELATIVE_DATE_FORMATTER.format(date);
-};
-
-const buildSessionWeeklyContext = <Item extends Session>({
-  sessions,
-  windowDateKeys,
-  todayDateKey,
-  getLabel,
-}: {
-  sessions: Item[];
-  windowDateKeys: DateKey[];
-  todayDateKey: DateKey;
-  getLabel: (session: Item) => string;
-}) => {
-  const byDate = new Map(
-    windowDateKeys.map((dateKey) => [dateKey, { count: 0, minutes: 0 }])
-  );
-  let sessionCount = 0;
-  let totalMinutes = 0;
-  let latestSession: Item | null = null;
-  let latestDateKey: DateKey | null = null;
-
-  for (const session of sessions) {
-    const dateKey = normalizeDateKey(session?.date);
-    if (dateKey != null && (!latestDateKey || dateKey >= latestDateKey)) {
-      latestDateKey = dateKey;
-      latestSession = session;
-    }
-    const bucket = dateKey ? byDate.get(dateKey) : undefined;
-    if (!bucket) continue;
-    const minutes = getSessionActiveMinutes(session);
-    bucket.count += 1;
-    bucket.minutes += minutes;
-    sessionCount += 1;
-    totalMinutes += minutes;
-  }
-
-  const days = windowDateKeys.map((dateKey) => {
-    const bucket = byDate.get(dateKey) ?? { count: 0, minutes: 0 };
-    return {
-      dateKey,
-      isToday: dateKey === todayDateKey,
-      count: bucket.count,
-      minutes: Math.round(bucket.minutes),
-    };
-  });
-
-  const latestContext = latestSession
-    ? {
-        label: getLabel(latestSession),
-        dateKey: latestDateKey,
-        relativeDate: formatRelativeSessionDate(latestDateKey, todayDateKey),
-      }
-    : null;
-
-  return {
-    weekSummary: {
-      days,
-      sessionCount,
-      totalMinutes: Math.round(totalMinutes),
-    },
-    latestContext,
-  };
-};
-
-const summarizeToday = <Item extends Session>(
-  sessions: Item[],
-  getLabel: (type: Item['type']) => string | undefined,
-  fallbackLabel: string
-) => {
-  const latest = sessions[sessions.length - 1];
-  return {
-    count: sessions.length,
-    minutes: Math.round(
-      sessions.reduce(
-        (sum, session) => sum + getSessionActiveMinutes(session),
-        0
-      )
-    ),
-    label: latest ? (getLabel(latest.type) ?? fallbackLabel) : null,
-  };
-};
+const countOthersThatDay = (sessions: Session[], dateKey: DateKey): number =>
+  sessions.filter((session) => normalizeDateKey(session?.date) === dateKey)
+    .length - 1;
 
 const ActivityHeroList = memo(function ActivityHeroList({
   userData,
@@ -372,14 +287,6 @@ const ActivityHeroList = memo(function ActivityHeroList({
     todayDateKey,
   ]);
 
-  const todayTrainingSessions = useMemo(
-    () =>
-      resolvedTrainingSessions.filter(
-        (session) => normalizeDateKey(session?.date) === todayDateKey
-      ),
-    [resolvedTrainingSessions, todayDateKey]
-  );
-
   // Not synced: the burn above stands on these planned steps, so the card says so.
   const plannedSteps = useMemo(() => {
     const input = resolveStepInputForDate({
@@ -391,47 +298,55 @@ const ActivityHeroList = memo(function ActivityHeroList({
     return input.stepSource === STEP_SOURCES.CALORIE_TARGET ? input.steps : 0;
   }, [healthSyncConnected, resolvedUserData, todayDateKey]);
 
-  const stackRef = useStackGlide(
-    `${todayTrainingSessions.length > 0}|${todayCardioSessions.length > 0}`
-  );
+  const units = useUnits();
+  const showHeartRate = isHeartRateTrackingEnabled(resolvedUserData);
 
-  const {
-    weekSummary: workoutWeekSummary,
-    latestContext: latestWorkoutContext,
-  } = useMemo(
-    () =>
-      buildSessionWeeklyContext({
-        sessions: resolvedTrainingSessions,
-        windowDateKeys,
-        todayDateKey,
-        getLabel: (session) =>
-          resolvedTrainingTypes?.[session?.type]?.label ?? 'Strength session',
-      }),
-    [
-      resolvedTrainingSessions,
-      resolvedTrainingTypes,
-      todayDateKey,
-      windowDateKeys,
-    ]
-  );
+  const workout = useMemo(() => {
+    const [latest] = getRecentSessions(resolvedTrainingSessions, 1);
+    if (!latest) return null;
+    const { session, dateKey } = latest;
+    const content = buildWorkoutContent(session, {
+      typeLabel:
+        resolvedTrainingTypes?.[session.type]?.label ?? 'Strength session',
+      dateKey,
+      todayKey: todayDateKey,
+      othersThatDay: countOthersThatDay(resolvedTrainingSessions, dateKey),
+      showHeartRate,
+    });
+    return { session, content };
+  }, [
+    resolvedTrainingSessions,
+    resolvedTrainingTypes,
+    showHeartRate,
+    todayDateKey,
+  ]);
 
-  const { weekSummary: cardioWeekSummary, latestContext: latestCardioContext } =
-    useMemo(
-      () =>
-        buildSessionWeeklyContext({
-          sessions: resolvedCardioSessionsList,
-          windowDateKeys,
-          todayDateKey,
-          getLabel: (session) =>
-            resolvedCardioTypes?.[session?.type]?.label ?? 'Cardio session',
-        }),
-      [
-        resolvedCardioSessionsList,
-        resolvedCardioTypes,
-        todayDateKey,
-        windowDateKeys,
-      ]
-    );
+  const cardio = useMemo(() => {
+    const recent = getRecentSessions(resolvedCardioSessionsList, TRACK_LANES);
+    if (recent.length === 0) return null;
+    const { session, dateKey } = recent[0];
+    const type = resolvedCardioTypes?.[session.type];
+    const content = buildCardioContent(session, {
+      typeLabel: type?.label ?? 'Cardio session',
+      dateKey,
+      todayKey: todayDateKey,
+      othersThatDay: countOthersThatDay(resolvedCardioSessionsList, dateKey),
+      showHeartRate,
+      units,
+      gait: type?.gait,
+    });
+    return {
+      session,
+      content,
+      minutes: recent.map((item) => getSessionActiveMinutes(item.session)),
+    };
+  }, [
+    resolvedCardioSessionsList,
+    resolvedCardioTypes,
+    showHeartRate,
+    todayDateKey,
+    units,
+  ]);
 
   const heroOrder = useMemo(
     () => normalizeActivityHeroOrder(resolvedUserData?.activityHeroOrder),
@@ -479,13 +394,16 @@ const ActivityHeroList = memo(function ActivityHeroList({
             kind="workout"
             icon={TrainingIcon}
             title="Workouts"
-            today={summarizeToday(
-              todayTrainingSessions,
-              (type) => resolvedTrainingTypes?.[type]?.label,
-              'Strength session'
-            )}
-            week={workoutWeekSummary}
-            latest={latestWorkoutContext}
+            content={workout?.content ?? null}
+            contentKey={String(workout?.session.id ?? 'none')}
+            scene={
+              <WorkoutScene
+                key={`${workout?.session.id}|${workout?.session.bodyRegion}`}
+                gender={resolvedUserData?.gender}
+                region={workout?.session.bodyRegion}
+                intensity={workout?.session.intensity}
+              />
+            }
             totalLogged={resolvedTrainingSessions.length}
             hintKey={CARD_HINT_KEYS.ACTIVITY_WORKOUT}
             hint={workoutHint}
@@ -501,13 +419,15 @@ const ActivityHeroList = memo(function ActivityHeroList({
             kind="cardio"
             icon={CardioIcon}
             title="Cardio"
-            today={summarizeToday(
-              todayCardioSessions,
-              (type) => resolvedCardioTypes?.[type]?.label,
-              'Cardio session'
-            )}
-            week={cardioWeekSummary}
-            latest={latestCardioContext}
+            content={cardio?.content ?? null}
+            contentKey={String(cardio?.session.id ?? 'none')}
+            scene={
+              <CardioScene
+                key={`${cardio?.session.id}|${cardio?.session.updatedAt}`}
+                session={cardio?.session}
+                minutes={cardio?.minutes ?? NO_MINUTES}
+              />
+            }
             totalLogged={resolvedCardioSessionsList.length}
             hintKey={CARD_HINT_KEYS.ACTIVITY_CARDIO}
             hint={cardioHint}
@@ -522,7 +442,7 @@ const ActivityHeroList = memo(function ActivityHeroList({
   };
 
   return (
-    <div ref={stackRef} className="flex flex-col gap-5">
+    <div className="flex flex-col gap-5">
       {heroOrder.map(renderHero)}
       {onOpenActivityCalendar && (
         <ActivityCalendarCard

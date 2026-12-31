@@ -1065,8 +1065,79 @@
     transition: flex-grow 420ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  /* A Workouts / Cardio card changing between its rest-day and logged-day body
-     (common/ActivitySessionCard.tsx). */
+  /* The three Activity cards are one height: below the header each has this much
+     room, which is what the Steps card's number, bar and week row need. */
+  .activity-hero-body {
+    min-height: calc(
+      3rem * var(--font-scale) +
+        max(1.25rem * var(--font-scale), var(--spacing) * 4) + var(--spacing) *
+        5.5
+    );
+  }
+
+  /* A halo of the card's own colour, for words that run on to the picture. */
+  .activity-over-scene :is(p, ul) {
+    text-shadow:
+      0 0 3px rgb(var(--surface)),
+      0 0 6px rgb(var(--surface)),
+      0 0 10px rgb(var(--surface));
+  }
+
+  .activity-hero-facts {
+    height: calc(1.25rem * var(--font-scale));
+  }
+
+  /* The pictures on those cards (common/ActivityScenes.tsx) come in once, when
+     first on screen (hooks/useRevealOnce.ts). */
+  .activity-scene-rise,
+  .activity-scene-ground,
+  .activity-scene-lit,
+  .activity-scene-end {
+    transition:
+      opacity 350ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 350ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .activity-scene-lit {
+    transition-duration: 500ms;
+    transition-delay: 180ms;
+  }
+
+  .activity-scene-end {
+    transition-delay: 560ms;
+  }
+
+  .activity-scene-ground {
+    transform-origin: bottom;
+  }
+
+  .activity-scene-draw {
+    transition: stroke-dashoffset 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .activity-scene[data-revealed='false'] {
+    .activity-scene-rise {
+      opacity: 0;
+      transform: translate3d(0, 10px, 0);
+    }
+
+    .activity-scene-lit,
+    .activity-scene-end {
+      opacity: 0;
+    }
+
+    .activity-scene-ground {
+      opacity: 0;
+      transform: scaleY(0);
+    }
+
+    /* Just past the start, or the round cap would show as a dot. */
+    .activity-scene-draw {
+      stroke-dashoffset: calc(var(--draw) + 0.05);
+    }
+  }
+
+  /* New words on a Workouts / Cardio card (common/ActivitySessionCard.tsx). */
   @keyframes activitySessionSwap {
     from {
       opacity: 0;
@@ -2683,7 +2754,15 @@
 
   /* Their transform is their place, so only the glide goes. */
   :root:is([data-motion='reduced'], [data-motion='off'])
-    :is(.tracker-glide, .tracker-graph-point) {
+    :is(
+      .tracker-glide,
+      .tracker-graph-point,
+      .activity-scene-rise,
+      .activity-scene-lit,
+      .activity-scene-end,
+      .activity-scene-ground,
+      .activity-scene-draw
+    ) {
     transition: none;
   }
 
@@ -3065,6 +3144,10 @@
      a plain `font-size: 0.8125rem` for it, which would ignore the setting. */
   .text-\[0\.8125rem\] {
     font-size: calc(0.8125rem * var(--font-scale));
+  }
+  /* The Workouts and Cardio cards' main number. */
+  .text-\[2\.5rem\] {
+    font-size: calc(2.5rem * var(--font-scale));
   }
   /* Icons sized through the `size` prop render width/height attributes, so a
      spacing-derived utility can never reach them. Let those attribute-sized

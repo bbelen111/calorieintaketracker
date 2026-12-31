@@ -106,11 +106,6 @@ describe('ActivityScreen', () => {
       expect(icon).toHaveAttribute('width', '20');
       expect(icon).toHaveAttribute('height', '20');
     }
-
-    for (const button of [logWorkoutBtn, logCardioBtn]) {
-      const label = within(button).getByText('Log');
-      expect(label).toHaveClass('leading-none', 'md:leading-normal');
-    }
   });
 
   it('respects user-configured activityHeroOrder', () => {
@@ -212,7 +207,7 @@ describe('ActivityScreen', () => {
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
-  it('renders fresh days as a header and one week row, with concise hub links', () => {
+  it('invites to log a first session, with concise hub links', () => {
     renderActivityScreen({
       userData: {
         ...initialStoreState.userData,
@@ -252,14 +247,12 @@ describe('ActivityScreen', () => {
       'activity-hero-card-workout'
     );
     expect(
-      within(workoutCard!).getByText('No workouts logged today')
+      within(workoutCard!).getByText('Nothing logged yet')
+    ).toBeInTheDocument();
+    expect(
+      within(workoutCard!).getByText('Log your first workout')
     ).toBeInTheDocument();
     expect(within(workoutCard!).getByText('Workout hub')).toBeInTheDocument();
-    // A rest day is one row for the week: no zeros for today.
-    expect(
-      within(workoutCard!).queryByText('Duration today')
-    ).not.toBeInTheDocument();
-    expect(within(workoutCard!).getByText('Last 7d')).toBeInTheDocument();
 
     const cardioCard = screen
       .getByRole('heading', { name: 'Cardio' })
@@ -269,14 +262,14 @@ describe('ActivityScreen', () => {
       'activity-hero-card-cardio'
     );
     expect(
-      within(cardioCard!).getByText('No cardio logged today')
+      within(cardioCard!).getByText('Nothing logged yet')
+    ).toBeInTheDocument();
+    expect(
+      within(cardioCard!).getByText('Log your first cardio')
     ).toBeInTheDocument();
     expect(within(cardioCard!).getByText('Cardio hub')).toBeInTheDocument();
-    // A rest day is one row for the week: no zeros for today.
-    expect(
-      within(cardioCard!).queryByText('Duration today')
-    ).not.toBeInTheDocument();
-    expect(within(cardioCard!).getByText('Last 7d')).toBeInTheDocument();
+    // The track is there, with nothing run on it yet.
+    expect(cardioCard!.querySelectorAll('[data-lane]')).toHaveLength(0);
   });
 
   it('renders logged day metrics, step distance/burn, goal-based progress tone, and keeps burn and EPOC in the bar', () => {
@@ -346,29 +339,20 @@ describe('ActivityScreen', () => {
       .getByRole('heading', { name: 'Workouts' })
       .closest<HTMLElement>('[role="button"]');
     expect(
-      within(workoutCard!).getByText('1 session · Bodybuilding')
+      within(workoutCard!).getByText('Bodybuilding · Today')
     ).toBeInTheDocument();
-    expect(within(workoutCard!).getByText('120').closest('p')).toHaveClass(
-      'text-foreground'
-    );
+    expect(within(workoutCard!).getByText('120')).toHaveTextContent('120min');
     expect(within(workoutCard!).queryByText('440')).not.toBeInTheDocument();
-    expect(
-      within(workoutCard!).getByText('1 this week · 120 min')
-    ).toBeInTheDocument();
 
     const cardioCard = screen
       .getByRole('heading', { name: 'Cardio' })
       .closest<HTMLElement>('[role="button"]');
     expect(
-      within(cardioCard!).getByText('1 session · Running')
+      within(cardioCard!).getByText('Running · Today')
     ).toBeInTheDocument();
-    expect(within(cardioCard!).getByText('45').closest('p')).toHaveClass(
-      'text-foreground'
-    );
+    expect(within(cardioCard!).getByText('45')).toHaveTextContent('45min');
+    expect(within(cardioCard!).getByText('Vigorous')).toBeInTheDocument();
     expect(within(cardioCard!).queryByText('508')).not.toBeInTheDocument();
-    expect(
-      within(cardioCard!).getByText('1 this week · 45 min')
-    ).toBeInTheDocument();
 
     // The bar above carries the burn and the EPOC for both.
     const band = screen.getByTestId('activity-burn-band');
@@ -502,7 +486,7 @@ describe('ActivityScreen', () => {
     );
   });
 
-  it('renders minimal 7d telemetry rows for steps, workouts, and cardio', () => {
+  it('renders the steps week row, and the latest session on the other two cards', () => {
     const today = getTodayDateKey();
     const weekKeys = getWindowDateKeys(today, 7);
     const twoDaysAgo = weekKeys[4];
@@ -586,19 +570,18 @@ describe('ActivityScreen', () => {
     const workoutCard = screen
       .getByRole('heading', { name: 'Workouts' })
       .closest<HTMLElement>('[role="button"]');
-    // Logged today, so the week sits beside today's minutes without its label.
-    expect(within(workoutCard!).queryByText('Last 7d')).not.toBeInTheDocument();
     expect(
-      within(workoutCard!).getByText('2 this week · 210 min')
+      within(workoutCard!).getByText('Bodybuilding · Today')
     ).toBeInTheDocument();
+    expect(within(workoutCard!).getByText('120')).toBeInTheDocument();
 
     const cardioCard = screen
       .getByRole('heading', { name: 'Cardio' })
       .closest<HTMLElement>('[role="button"]');
-    expect(within(cardioCard!).getByText('Last 7d')).toBeInTheDocument();
     expect(
-      within(cardioCard!).getByText('1 this week · 45 min')
+      within(cardioCard!).getByText('Running · Yesterday')
     ).toBeInTheDocument();
+    expect(cardioCard!.querySelectorAll('[data-lane]')).toHaveLength(1);
 
     rerender(
       <ActivityScreen
@@ -637,14 +620,14 @@ describe('ActivityScreen', () => {
         screen
           .getByRole('heading', { name: 'Workouts' })
           .closest('[role="button"]')!
-      ).getByText('0 this week')
+      ).getByText('Nothing logged yet')
     ).toBeInTheDocument();
     expect(
       within(
         screen
           .getByRole('heading', { name: 'Cardio' })
           .closest('[role="button"]')!
-      ).getByText('Last: Running · 10d ago')
+      ).getByText(/^Running · [A-Z][a-z]{2} \d+$/)
     ).toBeInTheDocument();
   });
 
@@ -1052,77 +1035,61 @@ describe('ActivityScreen', () => {
     );
   });
 
-  it('aligns Steps hero vertical rhythm with Workouts and Cardio across goal and zero-goal states', () => {
+  // Layout is not computed here, so this holds what makes the heights equal: the
+  // same padding, header and hint, and one shared body height.
+  it('builds all three hero cards to the same height, logged or not', () => {
     const today = getTodayDateKey();
-    const { rerender } = renderActivityScreen({
-      userData: {
-        ...initialStoreState.userData,
-        stepEntries: [{ date: today, steps: 7588 }],
-        stepGoal: 10000,
-      },
+    const readParts = (name: string) => {
+      const card = screen
+        .getByRole('heading', { name })
+        .closest<HTMLElement>('[role="button"]')!;
+      const button = within(card).getByRole('button');
+      return {
+        padding: card.classList.contains('p-5'),
+        bodies: card.querySelectorAll(':scope > .activity-hero-body').length,
+        header: button.closest('.mb-4')?.parentElement === card,
+        button: button.className,
+        hint: card.querySelectorAll('[data-card-hint-footer]').length,
+      };
+    };
+    const expectEqualCards = () => {
+      const steps = readParts("Today's Steps");
+      expect(steps).toMatchObject({ padding: true, bodies: 1, header: true });
+      expect(readParts('Workouts')).toEqual(steps);
+      expect(readParts('Cardio')).toEqual(steps);
+    };
+
+    const { unmount } = renderActivityScreen({
+      userData: { ...initialStoreState.userData, stepEntries: [] },
+      stepGoal: 0,
       trainingSessions: [],
       cardioSessions: [],
     });
+    expectEqualCards();
+    unmount();
 
-    const stepsCard = screen
-      .getByRole('heading', { name: "Today's Steps" })
-      .closest<HTMLElement>('[role="button"]')!;
-    const workoutCard = screen
-      .getByRole('heading', { name: 'Workouts' })
-      .closest<HTMLElement>('[role="button"]')!;
-    const cardioCard = screen
-      .getByRole('heading', { name: 'Cardio' })
-      .closest<HTMLElement>('[role="button"]')!;
-
-    expect(within(stepsCard).getByText('76%')).toHaveClass('leading-none');
-    const progressTrack = stepsCard.querySelector(
-      '.min-h-\\[calc\\(1rem\\*var\\(--font-scale\\)\\)\\]'
-    );
-    expect(progressTrack).not.toBeNull();
-    expect(progressTrack).toHaveClass('mt-1.5', 'flex', 'items-center');
-
-    for (const card of [stepsCard, workoutCard, cardioCard]) {
-      const stripRow = within(card)
-        .getByText('Last 7d')
-        .closest('.flex.items-center.justify-between');
-      expect(stripRow).toHaveClass('mt-4');
-    }
-
-    for (const card of [workoutCard, cardioCard]) {
-      const stripRow = within(card)
-        .getByText('Last 7d')
-        .closest('.flex.items-center.justify-between');
-      expect(stripRow).toHaveClass('min-h-4');
-    }
-
-    rerender(
-      <ActivityScreen
-        healthConnectStatus={HealthConnectStatus.UNAVAILABLE}
-        userData={{
-          ...initialStoreState.userData,
-          stepEntries: [{ date: today, steps: 7588, source: 'health_connect' }],
-          stepGoal: 0,
-        }}
-        stepGoal={0}
-        trainingSessions={[]}
-        cardioSessions={[]}
-        onOpenStepTracker={vi.fn()}
-        onOpenStepsHub={vi.fn()}
-        onOpenWorkoutHub={vi.fn()}
-        onOpenCardioHub={vi.fn()}
-        onAddTrainingSession={vi.fn()}
-        onAddCardioSession={vi.fn()}
-        onOpenActivitySettings={vi.fn()}
-        calculateCardioCalories={() => 180}
-      />
-    );
-
-    const zeroGoalStepsCard = screen
-      .getByRole('heading', { name: "Today's Steps" })
-      .closest<HTMLElement>('[role="button"]')!;
-    expect(within(zeroGoalStepsCard).getByText('Steps today')).toHaveClass(
-      'text-xs',
-      'mt-1.5'
-    );
+    renderActivityScreen({
+      healthConnectStatus: HealthConnectStatus.CONNECTED,
+      liveStepData: { stepCount: 7588, lastSynced: new Date() },
+      trainingSessions: [
+        {
+          id: 'train',
+          date: today,
+          type: 'bodybuilding',
+          activeDurationSeconds: 3600,
+          bodyRegion: 'upper',
+        },
+      ],
+      cardioSessions: [
+        {
+          id: 'run',
+          date: today,
+          type: 'running',
+          activeDurationSeconds: 1800,
+          metrics: { distanceMeters: 5000 },
+        },
+      ],
+    });
+    expectEqualCards();
   });
 });
