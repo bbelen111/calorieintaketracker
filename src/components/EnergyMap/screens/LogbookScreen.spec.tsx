@@ -102,9 +102,16 @@ describe('LogbookScreen Daily Ledger card', () => {
     });
     renderScreen();
 
+    // Early in January the first day is in the year before, which is then named.
+    const isThisYear = first.slice(0, 4) === String(new Date().getFullYear());
     const expected = new Date(`${first}T00:00:00Z`).toLocaleDateString(
       'en-US',
-      { month: 'short', day: 'numeric', timeZone: 'UTC' }
+      {
+        month: 'short',
+        day: 'numeric',
+        ...(isThisYear ? {} : { year: 'numeric' }),
+        timeZone: 'UTC',
+      }
     );
     expect(screen.getByText(`Tracking since ${expected}`)).toBeInTheDocument();
   });
