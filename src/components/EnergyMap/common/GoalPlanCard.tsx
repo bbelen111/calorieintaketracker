@@ -54,6 +54,7 @@ import { goals } from '../../../constants/goals/goals.ts';
 import { DayBalanceStrip } from './DayBalanceStrip.tsx';
 import { CardHintAnchor, CardHintFooter } from './CardHint.tsx';
 import { CardStatSplit } from './CardStatSplit.tsx';
+import { StackedHeadline } from './StackedHeadline.tsx';
 import type { MouseEvent, ReactNode, TransitionEvent } from 'react';
 import type { DayLedgerCardSummary } from '../../../utils/calculations/dayLedgerPresentation.ts';
 import type {
@@ -150,7 +151,6 @@ export interface GoalPlanCardProps extends Pick<
   heroTopTile?: ReactNode;
   heroActionPill?: ReactNode;
   straddlingTiles?: ReactNode;
-  activityBurnSection?: ReactNode;
 }
 
 const SHORT_DATE: Intl.DateTimeFormatOptions = {
@@ -525,6 +525,11 @@ const GoalProgressCard = ({
   standalone = false,
 }: GoalProgressCardProps) => {
   const { trend, projection } = model;
+  const projectionWeight = projection
+    ? units.bodyWeight.parts(projection.weightKg)
+    : null;
+  const projectionValue = projectionWeight ? `~${projectionWeight.value}` : '';
+  const projectionTimeLine = projection ? `in ${projection.weeks} wk` : '';
   const hasLoggedDays = ledger.loggedDays > 0;
   const nudgeText = describeNudge(model.nudge);
   const nudgeKind = model.nudge?.kind ?? null;
@@ -708,30 +713,38 @@ const GoalProgressCard = ({
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <GoalTargetIcon
-              size={20}
+              size={24}
               className="text-accent-blue shrink-0"
               aria-hidden="true"
             />
             <div className="min-w-0">
-              <h3 className="text-base font-bold text-foreground truncate leading-tight">
+              <h3 className="text-lg font-bold text-foreground truncate leading-tight">
                 Goal Progress
               </h3>
-              <p className="text-xs text-muted tabular-nums mt-0.5 truncate">
+              <p className="text-sm text-muted tabular-nums mt-0.5 truncate">
                 Day {model.dayInGoal} · {goalConfig.label}
               </p>
             </div>
           </div>
-          {projection && (
-            <p
+          {projection && projectionWeight && (
+            <span
               data-testid="goal-plan-projection"
-              className="text-xs text-muted tabular-nums shrink-0"
+              role="img"
+              aria-label={
+                projection.isHolding
+                  ? `Holding ${projectionValue} ${projectionWeight.unit}`
+                  : `${projectionValue} ${projectionWeight.unit} ${projectionTimeLine}`
+              }
+              className="shrink-0"
             >
-              {projection.isHolding && 'Holding '}
-              <span className="font-semibold text-foreground">
-                ~{units.bodyWeight.format(projection.weightKg)}
-              </span>
-              {!projection.isHolding && ` in ${projection.weeks} wk`}
-            </p>
+              <StackedHeadline
+                value={projectionValue}
+                lines={[
+                  projectionWeight.unit,
+                  projection.isHolding ? 'holding' : projectionTimeLine,
+                ]}
+              />
+            </span>
           )}
         </div>
 
@@ -911,15 +924,15 @@ const PhaseProgressCard = ({
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <PhaseIcon
-            size={20}
+            size={24}
             className="text-accent-blue shrink-0"
             aria-hidden="true"
           />
           <div className="min-w-0">
-            <h3 className="text-base font-bold text-foreground truncate leading-tight">
+            <h3 className="text-lg font-bold text-foreground truncate leading-tight">
               {phase.name}
             </h3>
-            <p className="text-xs text-muted tabular-nums mt-0.5 truncate">
+            <p className="text-sm text-muted tabular-nums mt-0.5 truncate">
               {describePhaseDay(progress)}
               {!isFinished &&
                 ` · ends ${formatPhaseDate(expectedEnd(progress), today)}`}
@@ -931,7 +944,7 @@ const PhaseProgressCard = ({
             <span
               key={badge.label}
               data-testid="goal-plan-phase-badge"
-              className={`tracker-fade-in rounded-full border px-2 py-0.5 text-[11px] font-semibold ${badge.tone.pill}`}
+              className={`tracker-fade-in rounded-full border px-2.5 py-1 text-base font-semibold ${badge.tone.pill}`}
             >
               {badge.label}
             </span>
@@ -1242,10 +1255,9 @@ export interface GoalTodayCardProps {
   heroTopTile?: ReactNode;
   heroActionPill?: ReactNode;
   straddlingTiles?: ReactNode;
-  activityBurnSection?: ReactNode;
 }
 
-/** Card 1: Strictly "Today" — colored goal cap, configurable tiles, and Activity Burn. */
+/** Card 1: Strictly "Today" — colored goal cap, and configurable tiles. */
 export const GoalTodayCard = ({
   goalConfig,
   model,
@@ -1260,7 +1272,6 @@ export const GoalTodayCard = ({
   heroTopTile = null,
   heroActionPill = null,
   straddlingTiles = null,
-  activityBurnSection = null,
 }: GoalTodayCardProps) => {
   if (!goalConfig) {
     return null;
@@ -1282,16 +1293,18 @@ export const GoalTodayCard = ({
     ? 'border border-foreground/20 bg-surface/75 text-foreground shadow-sm md:hover:bg-surface'
     : 'border border-current/20 bg-current/12 text-current md:hover:bg-current/20';
 
-  const burnBandClass = straddlingTiles
-    ? 'border-t border-border/50 px-5 pt-2.5 pb-4 md:px-6 md:pt-3 md:pb-5'
-    : 'border-t border-border/50 px-5 pt-3 pb-4 md:px-6 md:pt-3.5 md:pb-5';
+  // The wash tints the whole card. The other caps end behind the tiles, so the
+  // space under the tiles stays outside the box their height is measured from.
+  const fillsCard = resolvedHeroStyle === 'wash';
 
   return (
     <div
       data-testid="goal-plan-card"
       data-state={model.state}
       data-hero-style={resolvedHeroStyle}
-      className="bg-surface rounded-2xl border border-border shadow-lg overflow-hidden"
+      className={`bg-surface rounded-2xl border border-border shadow-lg overflow-hidden ${
+        straddlingTiles && !fillsCard ? 'pb-2 md:pb-3' : ''
+      }`}
     >
       {/* Upper Goal Cap + Straddling Configurable Tiles */}
       <div className="relative" style={capVars}>
@@ -1401,20 +1414,13 @@ export const GoalTodayCard = ({
         {straddlingTiles && (
           <div
             className={`relative z-10 px-5 md:px-6 ${
-              activityBurnSection ? 'pb-3' : 'pb-1'
+              fillsCard ? 'pb-5 md:pb-6' : 'pb-3'
             }`}
           >
             {straddlingTiles}
           </div>
         )}
       </div>
-
-      {/* Today's Activity Burn sits directly under the Today tiles */}
-      {activityBurnSection && (
-        <div data-testid="goal-plan-burn-band" className={burnBandClass}>
-          {activityBurnSection}
-        </div>
-      )}
     </div>
   );
 };
@@ -1488,8 +1494,8 @@ export const GoalPlanProgressSection = ({
 
 /**
  * Split Home Hero & Progress cards.
- * Card 1 stays strictly "Today" (colored goal cap, configurable hero action
- * tiles, and Today's Activity Burn). Card 2 renders the multi-week horizon
+ * Card 1 stays strictly "Today" (colored goal cap and configurable hero
+ * action tiles). Card 2 renders the multi-week horizon
  * directly below: either a tappable Active Phase card with segmented progress
  * blocks (P2) or an always-present Goal Progress card (G2 + G3).
  *
@@ -1524,7 +1530,6 @@ export const GoalPlanCard = ({
   heroTopTile = null,
   heroActionPill = null,
   straddlingTiles = null,
-  activityBurnSection = null,
 }: GoalPlanCardProps) => {
   const { units, model, isGoalState, ledger, description, calorieSummary } =
     useGoalPlanCardState({
@@ -1564,7 +1569,6 @@ export const GoalPlanCard = ({
         heroTopTile={heroTopTile}
         heroActionPill={heroActionPill}
         straddlingTiles={straddlingTiles}
-        activityBurnSection={activityBurnSection}
       />
       <GoalPlanProgressSection
         selectedGoal={selectedGoal}

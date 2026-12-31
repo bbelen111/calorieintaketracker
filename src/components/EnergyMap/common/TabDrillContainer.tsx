@@ -17,13 +17,17 @@ interface DrillView {
   viewKey: string;
   isDetail: boolean;
   direction: DrillDirection;
+  /** Between the list and a detail, not from one detail to another. */
+  isCrossing: boolean;
   children: ReactNode;
 }
 
 interface DrillTransition {
   nextId: number;
   active: DrillView;
-  exiting: (DrillView & { exitDirection: DrillDirection }) | null;
+  exiting:
+    | (DrillView & { exitDirection: DrillDirection; isExitCrossing: boolean })
+    | null;
   settled: boolean;
 }
 
@@ -66,6 +70,9 @@ const joinClasses = (...classes: string[]) => classes.filter(Boolean).join(' ');
  * The page opens a detail from the top and returns to where the list was. It
  * jumps there; `ScrollJumpContext` keeps the header and the tab's bar (the
  * element before this one) from popping in or out with it.
+ *
+ * `flow-root` keeps a detail's negative margin (`.tab-drill-detail`) on that
+ * view, so the leaving list does not move with it.
  */
 export const TabDrillContainer = ({
   isDetail,
@@ -80,6 +87,7 @@ export const TabDrillContainer = ({
       viewKey,
       isDetail,
       direction: 'none',
+      isCrossing: false,
       children,
     },
     exiting: null,
@@ -101,6 +109,7 @@ export const TabDrillContainer = ({
       : 'none';
   const shouldAnimateExit =
     direction !== 'none' && getMotionMode() !== MOTION_MODES.OFF;
+  const isCrossing = active.isDetail !== isDetail;
   const isLeaving = isSwitching && shouldAnimateExit && paintedKey !== viewKey;
 
   if (isSwitching && !isLeaving) {
@@ -111,6 +120,7 @@ export const TabDrillContainer = ({
         viewKey,
         isDetail,
         direction,
+        isCrossing,
         children,
       },
       exiting: shouldAnimateExit
@@ -119,6 +129,7 @@ export const TabDrillContainer = ({
             // Settled views must not replay their entrance on the way out.
             direction: settled ? 'none' : active.direction,
             exitDirection: direction,
+            isExitCrossing: isCrossing,
           }
         : null,
       settled: direction === 'none',
@@ -190,7 +201,7 @@ export const TabDrillContainer = ({
   }, [activeId, settled]);
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className="relative flow-root">
       {exiting && (
         <div
           key={exiting.id}
@@ -202,7 +213,9 @@ export const TabDrillContainer = ({
             'absolute inset-x-0 top-0 z-0 pointer-events-none select-none',
             // Left part-way in, its cards finish arriving under the fade.
             ENTER_CLASSES[exiting.direction],
-            EXIT_CLASSES[exiting.exitDirection]
+            EXIT_CLASSES[exiting.exitDirection],
+            exiting.isExitCrossing ? 'tab-drill-crossing' : '',
+            exiting.isDetail ? 'tab-drill-detail' : ''
           )}
         >
           {exiting.children}
@@ -216,6 +229,10 @@ export const TabDrillContainer = ({
           'relative z-[1]',
           settled ? '' : ENTER_CLASSES[active.direction],
           isLeaving ? EXIT_CLASSES[direction] : '',
+          (isLeaving ? isCrossing : !settled && active.isCrossing)
+            ? 'tab-drill-crossing'
+            : '',
+          active.isDetail ? 'tab-drill-detail' : '',
           className
         )}
       >

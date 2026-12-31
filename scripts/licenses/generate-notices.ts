@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Generates THIRD_PARTY_NOTICES.md — a consolidated attribution file for every
- * PRODUCTION dependency that ships in a built app binary.
+ * PRODUCTION dependency that ships in a built app binary, and for third-party
+ * work copied into `src/` (`VENDORED`).
  *
  * Usage:  npm run licenses:generate
  *
@@ -9,7 +10,8 @@
  *   1. Ask npm for the resolved production tree: `npm ls --omit=dev --all --json`.
  *   2. Walk node_modules to locate each package on disk (handles hoisting and
  *      nested duplicates) so the correct license file is read per version.
- *   3. Emit a summary table plus deduplicated license texts.
+ *   3. Add the copied-in work, whose license sits beside it in the source.
+ *   4. Emit a summary table plus deduplicated license texts.
  *
  * The output is generated — do not edit it by hand; re-run the script instead.
  */
@@ -35,6 +37,17 @@ const LICENSE_FILE_CANDIDATES = [
   'COPYING',
   'COPYING.md',
   'COPYING.txt',
+];
+
+/** Work copied into the source instead of installed; npm does not know it. */
+const VENDORED = [
+  {
+    name: 'react-native-body-highlighter (body drawings)',
+    version: '3.2.0',
+    license: 'MIT',
+    repository: 'https://www.npmjs.com/package/react-native-body-highlighter',
+    licenseFile: 'src/constants/activity/bodyFigure/LICENSE',
+  },
 ];
 
 /** `npm ls --json` output, down to what is read here. */
@@ -206,6 +219,12 @@ function main() {
       repository: normalizeRepo(pkg) || '',
       text: findLicenseText(dir),
     });
+  }
+
+  for (const { licenseFile, ...vendored } of VENDORED) {
+    // A missing license file must stop the run, not drop the notice.
+    const text = readFileSync(join(ROOT, licenseFile), 'utf8').trim();
+    records.push({ ...vendored, text });
   }
 
   records.sort(

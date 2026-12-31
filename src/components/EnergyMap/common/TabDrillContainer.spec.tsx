@@ -185,4 +185,34 @@ describe('TabDrillContainer', () => {
     expect(screen.queryByText('Root view')).toBeNull();
     expect(screen.getByText('Detail view 1')).toBeInTheDocument();
   });
+
+  it('travels with a closing header band between list and detail only', () => {
+    vi.useFakeTimers();
+    const { container, rerender } = render(view('root'));
+    const active = () => container.querySelector('[data-drill-direction]');
+    expect(active()).not.toHaveClass('tab-drill-detail');
+
+    rerender(view('detail-1'));
+    expect(active()).toHaveClass('tab-drill-crossing');
+    drawFrame();
+    expect(active()).toHaveClass('tab-drill-crossing', 'tab-drill-detail');
+    settle();
+    expect(active()).not.toHaveClass('tab-drill-crossing');
+    expect(active()).toHaveClass('tab-drill-detail');
+
+    // One detail to another: the band is shut already, so nothing extra moves.
+    rerender(view('detail-2'));
+    drawFrame();
+    expect(active()).not.toHaveClass('tab-drill-crossing');
+    settle();
+
+    rerender(view('root'));
+    drawFrame();
+    expect(active()).toHaveClass('tab-drill-crossing');
+    expect(active()).not.toHaveClass('tab-drill-detail');
+    expect(container.querySelector('[data-drill-exiting]')).toHaveClass(
+      'tab-drill-crossing',
+      'tab-drill-detail'
+    );
+  });
 });

@@ -136,7 +136,8 @@ interface WeightTrackerModalProps extends ModalBaseProps {
   canSwitchToBodyFat?: boolean;
   onSwitchToBodyFat?: () => void;
   fadeIn?: boolean;
-  /** The tab to open on; read once, when the tracker opens. */
+  /** The tab to open on; read once, when the tracker opens. Without one it opens
+   *  on the running phase, or on 7 Days when there is none. */
   openOn?: WeightTrackerRequest | null;
   onOpenPhase?: (phaseId: string) => void;
   /** Called when the entrance has finished and the tracker covers the screen. */
@@ -198,8 +199,8 @@ const VIEW_MODES: { key: TrackerViewMode; label: string }[] = [
 ];
 type TrackerTab = WeightTrackerRequest['view'];
 const VIEW_MODES_WITH_PHASE: { key: TrackerTab; label: string }[] = [
-  ...VIEW_MODES,
   { key: 'phase', label: 'Phase' },
+  ...VIEW_MODES,
 ];
 
 const BAND_CLASSES: Readonly<Record<PhaseDirection, string>> = {
@@ -354,7 +355,10 @@ export const WeightTrackerModal = memo(function WeightTrackerModal({
   const [viewMode, setViewMode] = useState<TrackerViewMode>(
     openOn && openOn.view !== 'phase' ? openOn.view : '7d'
   );
-  const [wantsPhase, setWantsPhase] = useState(openOn?.view === 'phase');
+  // On by itself: the tab only exists while there is a phase to show.
+  const [wantsPhase, setWantsPhase] = useState(
+    !openOn || openOn.view === 'phase'
+  );
   const [phaseId, setPhaseId] = useState(openOn?.phaseId ?? null);
   const [settledPageIndex, setSettledPageIndex] = useState(-1);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);

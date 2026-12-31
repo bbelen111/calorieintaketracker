@@ -75,8 +75,13 @@ describe('ActivityScreen', () => {
     const headings = screen
       .getAllByRole('heading', { level: 2 })
       .map((heading) => heading.textContent);
-    expect(headings).toEqual(["Today's Steps", 'Workouts', 'Cardio']);
-    expect(screen.getByText('6,420')).toBeInTheDocument();
+    expect(headings).toEqual([
+      'Activity Burn',
+      "Today's Steps",
+      'Workouts',
+      'Cardio',
+    ]);
+    expect(screen.getByText('6,420', { selector: 'p' })).toBeInTheDocument();
   });
 
   it('matches Activity header button sizing on all three card quick-action buttons', () => {
@@ -101,11 +106,6 @@ describe('ActivityScreen', () => {
       expect(icon).toHaveAttribute('width', '20');
       expect(icon).toHaveAttribute('height', '20');
     }
-
-    for (const button of [logWorkoutBtn, logCardioBtn]) {
-      const label = within(button).getByText('Log');
-      expect(label).toHaveClass('leading-none', 'md:leading-normal');
-    }
   });
 
   it('respects user-configured activityHeroOrder', () => {
@@ -119,7 +119,12 @@ describe('ActivityScreen', () => {
     const headings = screen
       .getAllByRole('heading', { level: 2 })
       .map((heading) => heading.textContent);
-    expect(headings).toEqual(['Cardio', 'Workouts', "Today's Steps"]);
+    expect(headings).toEqual([
+      'Activity Burn',
+      'Cardio',
+      'Workouts',
+      "Today's Steps",
+    ]);
   });
 
   it('opens Steps hub from the Steps hero and Step Tracker from its shortcut without opening the hub', async () => {
@@ -202,7 +207,7 @@ describe('ActivityScreen', () => {
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
-  it('renders fresh day zero states with muted numerals and concise hub links', () => {
+  it('invites to log a first session, with concise hub links', () => {
     renderActivityScreen({
       userData: {
         ...initialStoreState.userData,
@@ -222,7 +227,7 @@ describe('ActivityScreen', () => {
       'activity-hero-card',
       'activity-hero-card-steps'
     );
-    expect(within(stepsCard!).getByText('/ 10,000 steps')).toBeInTheDocument();
+    expect(within(stepsCard!).getByText('/ 10,000')).toBeInTheDocument();
     const zeroPercent = within(stepsCard!).getByText('0%');
     expect(zeroPercent).toHaveClass('text-muted');
     expect(
@@ -242,13 +247,12 @@ describe('ActivityScreen', () => {
       'activity-hero-card-workout'
     );
     expect(
-      within(workoutCard!).getByText('No workouts logged today')
+      within(workoutCard!).getByText('Nothing logged yet')
+    ).toBeInTheDocument();
+    expect(
+      within(workoutCard!).getByText('Log your first workout')
     ).toBeInTheDocument();
     expect(within(workoutCard!).getByText('Workout hub')).toBeInTheDocument();
-    const workoutZeros = within(workoutCard!).getAllByText('0');
-    workoutZeros.forEach((el) => {
-      expect(el.closest('p')).toHaveClass('text-muted/70');
-    });
 
     const cardioCard = screen
       .getByRole('heading', { name: 'Cardio' })
@@ -258,16 +262,17 @@ describe('ActivityScreen', () => {
       'activity-hero-card-cardio'
     );
     expect(
-      within(cardioCard!).getByText('No cardio logged today')
+      within(cardioCard!).getByText('Nothing logged yet')
+    ).toBeInTheDocument();
+    expect(
+      within(cardioCard!).getByText('Log your first cardio')
     ).toBeInTheDocument();
     expect(within(cardioCard!).getByText('Cardio hub')).toBeInTheDocument();
-    const cardioZeros = within(cardioCard!).getAllByText('0');
-    cardioZeros.forEach((el) => {
-      expect(el.closest('p')).toHaveClass('text-muted/70');
-    });
+    // The track is there, with nothing run on it yet.
+    expect(cardioCard!.querySelectorAll('[data-lane]')).toHaveLength(0);
   });
 
-  it('renders logged day metrics, step distance/burn, goal-based progress tone, and EPOC', () => {
+  it('renders logged day metrics, step distance/burn, goal-based progress tone, and keeps burn and EPOC in the bar', () => {
     const today = getTodayDateKey();
     renderActivityScreen({
       userData: {
@@ -333,30 +338,30 @@ describe('ActivityScreen', () => {
     const workoutCard = screen
       .getByRole('heading', { name: 'Workouts' })
       .closest<HTMLElement>('[role="button"]');
+    // What, how long, details; the session's own burn is under the title.
+    expect(within(workoutCard!).getByText('Bodybuilding')).toHaveClass(
+      'text-3xl'
+    );
+    expect(within(workoutCard!).getByText('120')).toHaveTextContent('120min');
     expect(
-      within(workoutCard!).getByText('1 session · Bodybuilding')
+      within(workoutCard!).getByText(/^≈ \d+ kcal · Today$/)
     ).toBeInTheDocument();
-    expect(within(workoutCard!).getByText('120').closest('p')).toHaveClass(
-      'text-foreground'
-    );
-    expect(within(workoutCard!).getByText('440').closest('p')).toHaveClass(
-      'text-accent-blue'
-    );
-    expect(within(workoutCard!).getByText(/\+\d+ EPOC/)).toBeInTheDocument();
 
     const cardioCard = screen
       .getByRole('heading', { name: 'Cardio' })
       .closest<HTMLElement>('[role="button"]');
+    expect(within(cardioCard!).getByText('Running')).toHaveClass('text-3xl');
     expect(
-      within(cardioCard!).getByText('1 session · Running')
+      within(cardioCard!).getByText(/^≈ \d+ kcal · Today$/)
     ).toBeInTheDocument();
-    expect(within(cardioCard!).getByText('45').closest('p')).toHaveClass(
-      'text-foreground'
-    );
-    expect(within(cardioCard!).getByText('508').closest('p')).toHaveClass(
-      'text-accent-red'
-    );
-    expect(within(cardioCard!).getByText(/\+\d+ EPOC/)).toBeInTheDocument();
+    expect(within(cardioCard!).getByText('45')).toHaveTextContent('45min');
+    expect(within(cardioCard!).getByText('Vigorous')).toBeInTheDocument();
+
+    // The bar above carries the day's burn and the EPOC for both.
+    const band = screen.getByTestId('activity-burn-band');
+    expect(band).toHaveTextContent('440');
+    expect(band).toHaveTextContent('508');
+    expect(within(band).getByTestId('activity-burn-epoc')).toBeInTheDocument();
   });
 
   it('renders connected Health Steps card with live dot, Floors, and Step Tracker shortcut', async () => {
@@ -390,7 +395,9 @@ describe('ActivityScreen', () => {
     expect(within(stepsCard!).getByLabelText(/Synced/i)).toBeInTheDocument();
     expect(within(stepsCard!).getByText(/4\.7 km/)).toBeInTheDocument();
     expect(within(stepsCard!).getByText(/8 floors/i)).toBeInTheDocument();
-    expect(within(stepsCard!).getByText('6,482')).toBeInTheDocument();
+    expect(
+      within(stepsCard!).getByText('6,482', { selector: 'p' })
+    ).toBeInTheDocument();
     expect(within(stepsCard!).getByText('65%')).toHaveClass('text-accent-blue');
     expect(stepsCard!.querySelector('[style*="width: 64.82%"]')).toHaveClass(
       'bg-accent-blue'
@@ -484,7 +491,7 @@ describe('ActivityScreen', () => {
     );
   });
 
-  it('renders minimal 7d telemetry rows for steps, workouts, and cardio', () => {
+  it('renders the week of steps, and the latest session on the other two cards', () => {
     const today = getTodayDateKey();
     const weekKeys = getWindowDateKeys(today, 7);
     const twoDaysAgo = weekKeys[4];
@@ -552,34 +559,33 @@ describe('ActivityScreen', () => {
     const stepsCard = screen
       .getByRole('heading', { name: "Today's Steps" })
       .closest<HTMLElement>('[role="button"]');
-    expect(within(stepsCard!).getByText('Last 7d')).toBeInTheDocument();
     expect(
-      within(stepsCard!).getByText('Avg 8,827/d · 1/7 goal')
-    ).toBeInTheDocument();
-    const goalMetBar = stepsCard!.querySelector(
-      `[title="${twoDaysAgo}: 11,200 steps"] > div`
+      within(stepsCard!).getByText('8,827').closest('li')
+    ).toHaveTextContent('8,827 avg');
+    expect(within(stepsCard!).getByText('1/7').closest('li')).toHaveTextContent(
+      '1/7 goals'
     );
-    const belowGoalBar = stepsCard!.querySelector(
-      `[title="${yesterday}: 8,800 steps"] > div`
-    );
+    expect(stepsCard!.querySelectorAll('[data-day]')).toHaveLength(7);
+    const goalMetBar = stepsCard!.querySelector(`[data-day="${twoDaysAgo}"]`);
+    const belowGoalBar = stepsCard!.querySelector(`[data-day="${yesterday}"]`);
     expect(goalMetBar).toHaveClass('bg-accent-green');
     expect(belowGoalBar).toHaveClass('bg-accent-blue');
 
     const workoutCard = screen
       .getByRole('heading', { name: 'Workouts' })
       .closest<HTMLElement>('[role="button"]');
-    expect(within(workoutCard!).getByText('Last 7d')).toBeInTheDocument();
     expect(
-      within(workoutCard!).getByText('2 this week · 210 min')
+      within(workoutCard!).getByText(/ kcal · Today$/)
     ).toBeInTheDocument();
+    expect(within(workoutCard!).getByText('120')).toBeInTheDocument();
 
     const cardioCard = screen
       .getByRole('heading', { name: 'Cardio' })
       .closest<HTMLElement>('[role="button"]');
-    expect(within(cardioCard!).getByText('Last 7d')).toBeInTheDocument();
     expect(
-      within(cardioCard!).getByText('1 this week · 45 min')
+      within(cardioCard!).getByText(/ kcal · Yesterday$/)
     ).toBeInTheDocument();
+    expect(cardioCard!.querySelectorAll('[data-lane]')).toHaveLength(1);
 
     rerender(
       <ActivityScreen
@@ -611,22 +617,82 @@ describe('ActivityScreen', () => {
         screen
           .getByRole('heading', { name: "Today's Steps" })
           .closest('[role="button"]')!
-      ).getByText('No steps this week')
+      ).getByText('this week', { exact: false })
     ).toBeInTheDocument();
     expect(
       within(
         screen
           .getByRole('heading', { name: 'Workouts' })
           .closest('[role="button"]')!
-      ).getByText('0 this week')
+      ).getByText('Nothing logged yet')
     ).toBeInTheDocument();
     expect(
       within(
         screen
           .getByRole('heading', { name: 'Cardio' })
           .closest('[role="button"]')!
-      ).getByText('Last: Running · 10d ago')
+      ).getByText(/ kcal · [A-Z][a-z]{2} \d+$/)
     ).toBeInTheDocument();
+  });
+
+  it('opens each hub from the burn legend, and shuts the band away inside one', async () => {
+    const user = userEvent.setup();
+    const onOpenWorkoutHub = vi.fn();
+    const props = {
+      trainingCalories: 440,
+      onOpenWorkoutHub,
+      onOpenDailyActivityOverride: vi.fn(),
+    };
+    const { container, rerender } = renderActivityScreen(props);
+    const bar = container.querySelector('.drill-bar');
+    const band = screen.getByTestId('activity-burn-band');
+    expect(bar).toHaveAttribute('data-collapsed', 'false');
+
+    await user.click(screen.getByRole('button', { name: 'Open Workout hub' }));
+    expect(onOpenWorkoutHub).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <ActivityScreen
+        healthConnectStatus={HealthConnectStatus.UNAVAILABLE}
+        {...props}
+        activeHub="workout"
+        hubContent={<div>Workout Hub</div>}
+      />
+    );
+    expect(bar).toHaveAttribute('data-collapsed', 'true');
+    expect(band).toBeInTheDocument();
+    expect(band.closest('[inert]')).not.toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Open Workout hub' })
+    ).not.toBeInTheDocument();
+  });
+
+  it('says the steps are planned until a sync, and never once some are real', () => {
+    const userData = {
+      ...initialStoreState.userData,
+      stepGoal: 12000,
+      stepEntries: [],
+      calorieTargetSelection: { type: 'step_goal' },
+    };
+    const note = 'Using 12,000 planned steps until you sync';
+    const { unmount } = renderActivityScreen({
+      userData,
+      healthSyncConnected: false,
+    });
+    expect(screen.getByText(note)).toBeInTheDocument();
+    expect(screen.getByTestId('activity-burn-band')).toHaveTextContent(
+      'Steps (Est.)'
+    );
+    unmount();
+
+    renderActivityScreen({
+      userData: {
+        ...userData,
+        stepEntries: [{ date: getTodayDateKey(), steps: 500 }],
+      },
+      healthSyncConnected: false,
+    });
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
   });
 
   it('uses directional drill animations when entering and exiting an Activity hub', async () => {
@@ -711,6 +777,7 @@ describe('ActivityScreen', () => {
       .getAllByRole('heading', { level: 2 })
       .map((heading) => heading.textContent);
     expect(headings).toEqual([
+      'Activity Burn',
       'Cardio',
       'Workouts',
       "Today's Steps",
@@ -972,77 +1039,61 @@ describe('ActivityScreen', () => {
     );
   });
 
-  it('aligns Steps hero vertical rhythm with Workouts and Cardio across goal and zero-goal states', () => {
+  // Layout is not computed here, so this holds what makes the heights equal: the
+  // same padding, header and hint, and one shared body height.
+  it('builds all three hero cards to the same height, logged or not', () => {
     const today = getTodayDateKey();
-    const { rerender } = renderActivityScreen({
-      userData: {
-        ...initialStoreState.userData,
-        stepEntries: [{ date: today, steps: 7588 }],
-        stepGoal: 10000,
-      },
+    const readParts = (name: string) => {
+      const card = screen
+        .getByRole('heading', { name })
+        .closest<HTMLElement>('[role="button"]')!;
+      const button = within(card).getByRole('button');
+      return {
+        padding: card.classList.contains('p-5'),
+        bodies: card.querySelectorAll(':scope > .activity-hero-body').length,
+        header: button.closest('.mb-4')?.parentElement === card,
+        button: button.className,
+        hint: card.querySelectorAll('[data-card-hint-footer]').length,
+      };
+    };
+    const expectEqualCards = () => {
+      const steps = readParts("Today's Steps");
+      expect(steps).toMatchObject({ padding: true, bodies: 1, header: true });
+      expect(readParts('Workouts')).toEqual(steps);
+      expect(readParts('Cardio')).toEqual(steps);
+    };
+
+    const { unmount } = renderActivityScreen({
+      userData: { ...initialStoreState.userData, stepEntries: [] },
+      stepGoal: 0,
       trainingSessions: [],
       cardioSessions: [],
     });
+    expectEqualCards();
+    unmount();
 
-    const stepsCard = screen
-      .getByRole('heading', { name: "Today's Steps" })
-      .closest<HTMLElement>('[role="button"]')!;
-    const workoutCard = screen
-      .getByRole('heading', { name: 'Workouts' })
-      .closest<HTMLElement>('[role="button"]')!;
-    const cardioCard = screen
-      .getByRole('heading', { name: 'Cardio' })
-      .closest<HTMLElement>('[role="button"]')!;
-
-    expect(within(stepsCard).getByText('76%')).toHaveClass('leading-none');
-    const progressTrack = stepsCard.querySelector(
-      '.min-h-\\[calc\\(1rem\\*var\\(--font-scale\\)\\)\\]'
-    );
-    expect(progressTrack).not.toBeNull();
-    expect(progressTrack).toHaveClass('mt-1.5', 'flex', 'items-center');
-
-    for (const card of [stepsCard, workoutCard, cardioCard]) {
-      const stripRow = within(card)
-        .getByText('Last 7d')
-        .closest('.flex.items-center.justify-between');
-      expect(stripRow).toHaveClass('mt-4');
-    }
-
-    for (const card of [workoutCard, cardioCard]) {
-      const stripRow = within(card)
-        .getByText('Last 7d')
-        .closest('.flex.items-center.justify-between');
-      expect(stripRow).toHaveClass('min-h-4');
-    }
-
-    rerender(
-      <ActivityScreen
-        healthConnectStatus={HealthConnectStatus.UNAVAILABLE}
-        userData={{
-          ...initialStoreState.userData,
-          stepEntries: [{ date: today, steps: 7588, source: 'health_connect' }],
-          stepGoal: 0,
-        }}
-        stepGoal={0}
-        trainingSessions={[]}
-        cardioSessions={[]}
-        onOpenStepTracker={vi.fn()}
-        onOpenStepsHub={vi.fn()}
-        onOpenWorkoutHub={vi.fn()}
-        onOpenCardioHub={vi.fn()}
-        onAddTrainingSession={vi.fn()}
-        onAddCardioSession={vi.fn()}
-        onOpenActivitySettings={vi.fn()}
-        calculateCardioCalories={() => 180}
-      />
-    );
-
-    const zeroGoalStepsCard = screen
-      .getByRole('heading', { name: "Today's Steps" })
-      .closest<HTMLElement>('[role="button"]')!;
-    expect(within(zeroGoalStepsCard).getByText('Steps today')).toHaveClass(
-      'text-xs',
-      'mt-1.5'
-    );
+    renderActivityScreen({
+      healthConnectStatus: HealthConnectStatus.CONNECTED,
+      liveStepData: { stepCount: 7588, lastSynced: new Date() },
+      trainingSessions: [
+        {
+          id: 'train',
+          date: today,
+          type: 'bodybuilding',
+          activeDurationSeconds: 3600,
+          bodyRegion: 'upper',
+        },
+      ],
+      cardioSessions: [
+        {
+          id: 'run',
+          date: today,
+          type: 'running',
+          activeDurationSeconds: 1800,
+          metrics: { distanceMeters: 5000 },
+        },
+      ],
+    });
+    expectEqualCards();
   });
 });

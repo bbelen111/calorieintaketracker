@@ -350,6 +350,16 @@ const createDistance = (unit: UnitPreferences['distance']) => {
         ? fallback
         : `${converted.toFixed(digits)} ${speedUnit}`;
     },
+    paceUnit: `/${unit}`,
+    /** Minutes and seconds for one unit of distance; `null` when standing. */
+    pace: (kmh: unknown): string | null => {
+      const converted = toNumber(kmh);
+      if (converted == null || converted <= 0) {
+        return null;
+      }
+      const seconds = Math.round(3600 / converted);
+      return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+    },
   };
 };
 

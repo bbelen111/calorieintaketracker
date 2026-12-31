@@ -111,10 +111,10 @@ export const NeatInfoModal = ({
             <span className="text-foreground font-semibold">
               Today-only override:
             </span>{' '}
-            tap NEAT in Today&apos;s Activity Burn on Home to adjust today
-            without changing your global presets. If heart-rate tracking sees an
-            unusual day outside workouts, it may suggest a preset — it never
-            changes NEAT automatically.
+            tap NEAT at the top of the Activity tab to adjust today without
+            changing your global presets. If heart-rate tracking sees an unusual
+            day outside workouts, it may suggest a preset — it never changes
+            NEAT automatically.
           </p>
           <p>
             <span className="text-foreground font-semibold">Smart TEF:</span>{' '}

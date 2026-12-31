@@ -175,6 +175,51 @@ export const ChartForecastLine = ({
   />
 );
 
+/** A clear edge, since a grid or target line can run behind a name. */
+const NAME_HALO = [
+  '1px 1px',
+  '1px -1px',
+  '-1px 1px',
+  '-1px -1px',
+  '0 0 3px',
+  '0 0 3px',
+]
+  .map((offset) => `${offset} rgb(var(--surface))`)
+  .join(', ');
+
+/**
+ * The name of a line, written over the plot with its baseline at `y`. Text of
+ * the page and not of the SVG: SVG text at a fixed size ignores Text size.
+ */
+export const ChartName = ({
+  x,
+  y,
+  anchor = 'start',
+  color,
+  children,
+}: {
+  x: number;
+  y: number;
+  anchor?: 'start' | 'end';
+  color?: string;
+  children: ReactNode;
+}) => (
+  <span
+    aria-hidden="true"
+    data-testid="chart-name"
+    className="pointer-events-none absolute whitespace-nowrap text-[12px] font-semibold leading-none text-muted transition-colors duration-300"
+    style={{
+      left: x,
+      top: y,
+      color,
+      textShadow: NAME_HALO,
+      transform: `translate(${anchor === 'end' ? '-100%' : '0'}, -82%)`,
+    }}
+  >
+    {children}
+  </span>
+);
+
 /** The latest value beside its point, where a graph has no axis. */
 export const ChartValueTag = ({
   left,

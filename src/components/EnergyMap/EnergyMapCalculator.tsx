@@ -491,7 +491,6 @@ export const EnergyMapCalculator = () => {
   const homeIndex = screenOrder.indexOf(SCREEN_KEYS.HOME);
   const logbookIndex = screenOrder.indexOf(SCREEN_KEYS.LOGBOOK);
   const trackerIndex = screenOrder.indexOf(SCREEN_KEYS.TRACKER);
-  const activityIndex = screenOrder.indexOf(SCREEN_KEYS.ACTIVITY);
 
   // Swipe-affordance coach mark: shown until the user swipes or taps a tab
   const hasSeenSwipeHint = userData.hasSeenSwipeHint === true;
@@ -2297,16 +2296,6 @@ export const EnergyMapCalculator = () => {
     goToScreen(logbookIndex);
   }, [goToScreen, logbookIndex]);
 
-  const openActivityHubFromHome = useCallback(
-    (hub: string) => {
-      setActiveActivityHub(
-        hub === 'steps' || hub === 'workout' || hub === 'cardio' ? hub : null
-      );
-      goToScreen(activityIndex);
-    },
-    [activityIndex, goToScreen]
-  );
-
   const openActivitySettingsFromActivity = useCallback(() => {
     setSettingsPage('activity');
     showSettingsModal();
@@ -2702,7 +2691,6 @@ export const EnergyMapCalculator = () => {
         calorieTarget={selectedCalorieTargetData}
         calorieTargetCalories={selectedCalorieTargetData?.targetCalories}
         healthSyncConnected={healthSyncConnected}
-        activeTargetResolution={activeTargetResolution}
         activeTargetCue={activeTargetCue}
         onTrainingDayClick={handleTrainingDayClick}
         trainingCalories={trainingCalories}
@@ -2711,13 +2699,10 @@ export const EnergyMapCalculator = () => {
         cardioTypes={cardioTypes}
         onAddCardioClick={openCardioModal}
         cardioSessions={userData.cardioSessions}
-        calculateCardioCalories={calculateCardioSessionCalories}
         totalCardioBurn={totalCardioBurn}
-        onOpenDailyActivityOverride={openDailyNeatOverrideModal}
         onOpenTodayBreakdown={openTodayCalorieBreakdown}
         onOpenGoalBreakdown={openGoalCalorieBreakdown}
         onOpenCalorieMap={calorieMapModal.open}
-        onOpenActivityHub={openActivityHubFromHome}
         heroActionOpeners={heroActionOpeners}
       />
     ),
@@ -2742,6 +2727,10 @@ export const EnergyMapCalculator = () => {
         onAddCardioSession={openCardioModal}
         onOpenActivitySettings={openActivitySettingsFromActivity}
         onOpenActivityCalendar={openActivityCalendar}
+        onOpenTodayBreakdown={openTodayCalorieBreakdown}
+        onOpenDailyActivityOverride={openDailyNeatOverrideModal}
+        selectedGoal={selectedGoal}
+        healthSyncConnected={healthSyncConnected}
         trainingCalories={trainingCalories}
         trainingSessions={trainingSessions}
         trainingTypes={trainingTypes}
