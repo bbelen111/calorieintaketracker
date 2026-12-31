@@ -109,6 +109,13 @@ describe('TabDrillContainer', () => {
     expect(container.querySelector('[data-drill-exiting]')).toBeNull();
   });
 
+  it('leaves the cards their own rise when the page stays where it is', () => {
+    vi.useFakeTimers();
+    const { container, rerender } = render(view('root'));
+    rerender(view('steps'));
+    expect(container).not.toHaveAttribute('data-drill-rolls');
+  });
+
   it('does not replay the entrance of a settled view when it leaves', () => {
     vi.useFakeTimers();
     const { container, rerender } = render(view('root'));
@@ -135,6 +142,8 @@ describe('TabDrillContainer', () => {
 
     const { container, rerender } = render(view('root'));
     rerender(view('steps'));
+    // The page rolls, so the cards must not rise by themselves.
+    expect(container).toHaveAttribute('data-drill-rolls');
     drawFrame();
     expect(scrollY).toBe(0);
     // The leaving list is held where it was on screen.

@@ -960,6 +960,68 @@
     animation: tabDrillExitBack 180ms ease-out forwards;
   }
 
+  /* A switch that also moves the page's scroll: hooks/useScrollJumpCover.ts rolls
+     the header, bar and body there as one sheet, so the cards do not move by
+     themselves. They only keep to the bar's edge, on the roll's own curve. The new
+     view fades in over the old one, which stays solid until it is covered: fading
+     both at once lets the dark backdrop through. Hard sync point with ROLL_MS and
+     ROLL_EASING there. */
+  [data-drill-rolls] {
+    --drill-roll: 450ms cubic-bezier(0.3, 0.2, 0.1, 1);
+  }
+
+  @keyframes tabDrillFromBelow {
+    from {
+      transform: translate3d(0, var(--drill-shift, 0px), 0);
+    }
+  }
+
+  @keyframes tabDrillFromAbove {
+    from {
+      transform: translate3d(0, calc(-1 * var(--drill-shift, 0px)), 0);
+    }
+  }
+
+  @keyframes tabDrillToAbove {
+    to {
+      transform: translate3d(0, calc(-1 * var(--drill-shift, 0px)), 0);
+    }
+  }
+
+  @keyframes tabDrillToBelow {
+    to {
+      transform: translate3d(0, var(--drill-shift, 0px), 0);
+    }
+  }
+
+  [data-drill-rolls] .tab-drill-forward > * > :nth-child(n) {
+    animation:
+      tabCrossfadeIn 120ms ease-out backwards,
+      tabDrillFromBelow var(--drill-roll) backwards;
+  }
+
+  [data-drill-rolls] .tab-drill-back > * > :nth-child(n) {
+    animation:
+      tabCrossfadeIn 120ms ease-out backwards,
+      tabDrillFromAbove var(--drill-roll) backwards;
+  }
+
+  [data-drill-rolls] .tab-drill-exit-forward {
+    animation:
+      tabCrossfadeOut 120ms linear 70ms forwards,
+      tabDrillToAbove var(--drill-roll) forwards;
+  }
+
+  [data-drill-rolls] .tab-drill-exit-back {
+    animation:
+      tabCrossfadeOut 120ms linear 70ms forwards,
+      tabDrillToBelow var(--drill-roll) forwards;
+  }
+
+  [data-drill-rolls] .drill-bar {
+    --drill-bar-move: var(--drill-roll);
+  }
+
   /* Tab header card with a closing band (common/DrillBar.tsx). The cap stays,
      the walls scale shut from the top and the foot slides up by the band's own
      height (100% of its box). The clip slides with the foot while the band

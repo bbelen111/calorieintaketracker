@@ -10,16 +10,24 @@ import {
 } from '../utils/visuals/motionPreference.ts';
 import { BACKDROP_STYLE_ATTRIBUTE } from '../constants/appearance/backdrop.ts';
 
+interface JumpingTab {
+  /** The tab's own header card. */
+  bar?: Element | null;
+  /** What is under it: the view that leaves and the one that arrives. */
+  body?: Element | null;
+}
+
 /**
  * Scroll the page to `top` in one step, with the jump covered. `from` is where the
  * page was, for a caller whose new content is so short that the browser has
- * already pulled the scroll up.
+ * already pulled the scroll up. Returns how far (px) `body` is, as the roll starts,
+ * from where the leaving view was: it has to make up for that itself.
  */
 export type CoverScrollJump = (
   top: number,
-  tabBar?: Element | null,
+  tab?: JumpingTab,
   from?: number
-) => void;
+) => number;
 
 // The gradient spans the whole page, so it shifts when only the height changes.
 const isBackdropPageSized = () =>
@@ -29,8 +37,13 @@ const isBackdropPageSized = () =>
 export const jumpPageTo = (top: number) =>
   window.scrollTo({ top, behavior: 'instant' });
 
+const jumpUncovered: CoverScrollJump = (top, _tab, from = window.scrollY) => {
+  jumpPageTo(top);
+  return window.scrollY - from;
+};
+
 /** For the drill-downs, which sit deep inside the memoized screens. */
-export const ScrollJumpContext = createContext<CoverScrollJump>(jumpPageTo);
+export const ScrollJumpContext = createContext<CoverScrollJump>(jumpUncovered);
 
 /**
  * Carries what the five screens share, the app header and the backdrop, through a
@@ -100,21 +113,26 @@ const placeVeil = (
   }
 };
 
-// How far something travels while it fades in or out of the page's top.
-const FADE_TRAVEL_PX = 24;
-// Leaves with the old view (`.tab-drill-exit-*` in index.css).
-const LEAVE_MS = 180;
+// Hard sync point with `--drill-roll` in index.css.
+const ROLL_MS = 450;
+const ROLL_EASING = 'cubic-bezier(0.3, 0.2, 0.1, 1)';
+// A longer jump rolls only its last stretch, so it never turns into a blur.
+const MAX_ROLL_PX = 480;
+const REDUCED_FADE_MS = 180;
+
+const limitRoll = (offset: number) =>
+  Math.min(Math.max(offset, -MAX_ROLL_PX), MAX_ROLL_PX);
 
 /**
  * Hides the page's instant jumps: to the top when the carousel changes screens or
  * a drill-down opens, and back to the list's place on Back. The screens animate
  * their own content; this covers what stays on the page.
  *
- * `coverScrollJump` is for a drill-down: it covers the app header, the tab's own
- * bar, the backdrop (a veil shows it as it was before the jump and fades
- * out). Each bar glides from where it was, or fades if it comes from or
- * goes out of view. A jump in the middle of another picks the bars up from where
- * they are showing.
+ * `coverScrollJump` is for a drill-down. The header, the tab's bar and the body
+ * under it roll to the new position as one sheet, like a real scroll, and the
+ * backdrop blends over (a veil shows the old one and fades out). Keep them on one
+ * curve: anything that moves or fades on its own gives the jump away. A jump in the
+ * middle of another picks everything up from where it is showing.
  *
  * `screenChangeCover` is for the carousel. A header that is out of view rides in
  * above the next screen, one that is still partly in view glides down, and the
@@ -155,7 +173,7 @@ export const useScrollJumpCover = () => {
   }, [cancelRunning]);
 
   const coverScrollJump = useCallback<CoverScrollJump>(
-    (top, tabBar, prev) => {
+    (top, tab, prev) => {
       const header = headerRef.current;
       const veil = veilRef.current;
       if (
@@ -164,13 +182,12 @@ export const useScrollJumpCover = () => {
         !veil?.parentElement ||
         typeof header.animate !== 'function'
       ) {
-        jumpPageTo(top);
-        return;
+        return jumpUncovered(top, tab, prev);
       }
 
       const scrolledNow = window.scrollY;
       const from = prev ?? scrolledNow;
-      if (from === top && !isBackdropPageSized()) return;
+      if (from === top && !isBackdropPageSized()) return 0;
 
       finishScreenChange();
       const running = runningRef.current;
@@ -179,81 +196,83 @@ export const useScrollJumpCover = () => {
         veil.parentElement.offsetHeight,
         from + window.innerHeight
       );
-      const bars = (tabBar ? [header, tabBar] : [header]).map((element) => ({
-        element,
-        shownTop: element.getBoundingClientRect().top + scrolledNow - from,
-        shownOpacity: running.has(element)
-          ? Number(getComputedStyle(element).opacity)
-          : 1,
-      }));
+      const body = tab?.body;
+      const sheet = [header, tab?.bar, body]
+        .filter((element) => element instanceof Element)
+        .map((element) => ({
+          element,
+          shownTop: element.getBoundingClientRect().top + scrolledNow - from,
+        }));
 
       cancelRunning();
       jumpPageTo(top);
       // The browser may stop short of `top` on a shorter page.
       const to = window.scrollY;
-
-      const isReduced = prefersReducedMotion();
-      const plans = bars.map(({ element, shownTop, shownOpacity }) => {
+      const plans = sheet.map(({ element, shownTop }) => {
         const rect = element.getBoundingClientRect();
-        const offset = shownTop - rect.top;
-        const wasVisible = shownTop + rect.height > 0 && shownOpacity > 0;
         return {
           element,
-          offset,
-          shownOpacity,
-          wasVisible,
+          offset: shownTop - rect.top,
+          wasVisible: shownTop + rect.height > 0,
           isVisible: rect.bottom > 0,
         };
       });
 
       // Everything is measured: only writes from here on.
-      plans.forEach(
-        ({ element, offset, shownOpacity, wasVisible, isVisible }) => {
-          if (!wasVisible && !isVisible) return;
-          if (isVisible && offset === 0 && shownOpacity === 1) return;
+      const animate = (
+        element: Element,
+        frames: Keyframe[],
+        timing: KeyframeAnimationOptions,
+        onfinish?: () => void
+      ) => {
+        const animation = element.animate(frames, timing);
+        animation.onfinish = () => {
+          running.delete(element);
+          onfinish?.();
+        };
+        running.set(element, animation);
+      };
+      const roll = { duration: ROLL_MS, easing: ROLL_EASING };
+      const isReduced = prefersReducedMotion();
+      let bodyGap = to - from;
 
-          const travel = isReduced ? 0 : FADE_TRAVEL_PX;
-          let frames: Keyframe[];
-          if (!wasVisible) {
-            frames = [
-              { opacity: 0, transform: `translateY(${-travel}px)` },
-              { opacity: 1, transform: 'translateY(0px)' },
-            ];
-          } else if (!isVisible) {
-            frames = [
-              { opacity: shownOpacity, transform: `translateY(${offset}px)` },
-              { opacity: 0, transform: `translateY(${offset - travel}px)` },
-            ];
-          } else if (isReduced) {
-            frames = [{ opacity: 0 }, { opacity: 1 }];
-          } else {
-            frames = [
-              { opacity: shownOpacity, transform: `translateY(${offset}px)` },
-              { opacity: 1, transform: 'translateY(0px)' },
-            ];
+      plans.forEach(({ element, offset, wasVisible, isVisible }) => {
+        if (offset === 0) return;
+
+        if (isReduced) {
+          // The views in the body fade by themselves.
+          if (element !== body && isVisible) {
+            animate(element, [{ opacity: 0 }, { opacity: 1 }], {
+              duration: REDUCED_FADE_MS,
+              easing: 'ease-out',
+            });
           }
-
-          const animation = element.animate(frames, {
-            duration: isVisible ? CAROUSEL_SETTLE_MS : LEAVE_MS,
-            easing: isVisible ? SLIDE_SETTLE_EASING : 'ease-out',
-          });
-          animation.onfinish = () => running.delete(element);
-          running.set(element, animation);
+          return;
         }
-      );
+
+        const rolled = limitRoll(offset);
+        // A bar on its way out starts where it was, and everything else ends where
+        // it belongs. That only differs when the roll is shorter than the jump.
+        const end =
+          element !== body && wasVisible && !isVisible ? offset - rolled : 0;
+        if (element === body) bodyGap = offset - rolled;
+        animate(
+          element,
+          [
+            { transform: `translateY(${end + rolled}px)` },
+            { transform: `translateY(${end}px)` },
+          ],
+          roll
+        );
+      });
 
       placeVeil(veil, to, from, pageHeight);
-      const veilFade = veil.animate([{ opacity: 1 }, { opacity: 0 }], {
-        duration: CAROUSEL_SETTLE_MS,
-        easing: SLIDE_SETTLE_EASING,
-      });
-      veilFade.onfinish = () => {
-        running.delete(veil);
+      animate(veil, [{ opacity: 1 }, { opacity: 0 }], roll, () => {
         veil.style.visibility = 'hidden';
         // Left lower down, it could hold a shorter page open.
         veil.style.top = '0px';
-      };
-      running.set(veil, veilFade);
+      });
+      return bodyGap;
     },
     [cancelRunning, finishScreenChange]
   );

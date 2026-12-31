@@ -12,8 +12,10 @@ import {
 
 const HEADER = { top: 10, height: 100 };
 const BAR = { top: 120, height: 80 };
+const BODY = { top: 220, height: 900 };
 
 let cover: ScreenChangeCover;
+let bodyGap = 0;
 
 const Harness = ({ to, from }: { to: number; from?: number }) => {
   const { headerRef, veilRef, coverScrollJump, screenChangeCover } =
@@ -28,9 +30,19 @@ const Harness = ({ to, from }: { to: number; from?: number }) => {
       </div>
       <div ref={headerRef} data-testid="header" />
       <div data-testid="bar" />
+      <div data-testid="body" />
       <button
         type="button"
-        onClick={() => coverScrollJump(to, screen.getByTestId('bar'), from)}
+        onClick={() => {
+          bodyGap = coverScrollJump(
+            to,
+            {
+              bar: screen.getByTestId('bar'),
+              body: screen.getByTestId('body'),
+            },
+            from
+          );
+        }}
       >
         jump
       </button>
@@ -55,7 +67,9 @@ describe('useScrollJumpCover', () => {
     }) as typeof window.scrollTo);
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
       function (this: Element) {
-        const box = this.getAttribute('data-testid') === 'bar' ? BAR : HEADER;
+        const box =
+          { bar: BAR, body: BODY }[this.getAttribute('data-testid') ?? ''] ??
+          HEADER;
         return new DOMRect(0, box.top - scrollY, 300, box.height);
       }
     );
@@ -79,25 +93,37 @@ describe('useScrollJumpCover', () => {
     return animate.mock.calls[index]?.[0];
   };
 
-  it('fades in a bar from out of view and glides one that was in view', () => {
+  const rollOf = (testId: string) =>
+    framesOf(testId)?.map(({ transform }) => transform);
+
+  it('rolls the header, the bar and the body to the top as one sheet', () => {
     jump(150, 0);
 
     expect(scrollY).toBe(0);
-    expect(framesOf('header')![0]).toMatchObject({ opacity: 0 });
-    expect(framesOf('bar')).toEqual([
-      { opacity: 1, transform: 'translateY(-150px)' },
-      { opacity: 1, transform: 'translateY(0px)' },
-    ]);
+    ['header', 'bar', 'body'].forEach((part) => {
+      expect(framesOf(part)).toEqual([
+        { transform: 'translateY(-150px)' },
+        { transform: 'translateY(0px)' },
+      ]);
+    });
+    expect(bodyGap).toBe(0);
+    const timings = animate.mock.calls.map(([, timing]) => timing);
+    expect(new Set(timings.map((timing) => JSON.stringify(timing))).size).toBe(
+      1
+    );
   });
 
-  it('fades the bars out where they were on the way back down', () => {
-    jump(0, 600);
+  it('rolls only the last stretch of a long jump back down', () => {
+    jump(0, 2000);
 
-    expect(framesOf('header')).toEqual([
-      { opacity: 1, transform: 'translateY(600px)' },
-      { opacity: 0, transform: 'translateY(576px)' },
+    // The bars leave from where they were; the body arrives where it belongs, and
+    // its caller holds the leaving view back by the rest.
+    expect(rollOf('header')).toEqual([
+      'translateY(2000px)',
+      'translateY(1520px)',
     ]);
-    expect(framesOf('bar')![1]).toMatchObject({ opacity: 0 });
+    expect(rollOf('body')).toEqual(['translateY(480px)', 'translateY(0px)']);
+    expect(bodyGap).toBe(1520);
   });
 
   it('shows the old backdrop at the new position only while it fades', () => {
@@ -117,10 +143,7 @@ describe('useScrollJumpCover', () => {
   it('starts from where the page was when the browser has pulled it up', () => {
     jump(0, 0, 150);
 
-    expect(framesOf('bar')![0]).toEqual({
-      opacity: 1,
-      transform: 'translateY(-150px)',
-    });
+    expect(rollOf('bar')![0]).toBe('translateY(-150px)');
     expect(screen.getByTestId('old-backdrop').style.transform).toBe(
       'translateY(-150px)'
     );
@@ -140,6 +163,8 @@ describe('useScrollJumpCover', () => {
     setMotionMode(MOTION_MODES.REDUCED);
     jump(150, 0);
     expect(framesOf('bar')).toEqual([{ opacity: 0 }, { opacity: 1 }]);
+    expect(framesOf('body')).toBeUndefined();
+    expect(bodyGap).toBe(-150);
 
     animate.mockClear();
     setMotionMode(MOTION_MODES.OFF);
