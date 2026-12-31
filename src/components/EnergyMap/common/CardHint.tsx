@@ -23,16 +23,19 @@ interface CardHintAnchorProps {
 
 const HINT_EASE: Easing = [0.32, 0.72, 0, 1];
 const HINT_COLLAPSE_MS = 240;
+// The tap that retires a hint also opens something (200ms entrance). Collapsing
+// lays the page out on every frame, so it waits until that entrance is over.
+const HINT_SWAP_DELAY_MS = 260;
 // Hard unmount ceiling: even if a browser stalls the exit animation, the
 // footer leaves the DOM shortly after its collapse would have finished.
-const HINT_EXIT_FALLBACK_MS = HINT_COLLAPSE_MS + 60;
+const HINT_EXIT_FALLBACK_MS = HINT_SWAP_DELAY_MS + HINT_COLLAPSE_MS + 60;
 
 /**
  * One-time card hint footer.
  *
  * Renders the hint row while `show` is true. On the card's first activation
- * `show` flips to false and the row collapses smoothly (height + opacity),
- * then unmounts. Keep the row's top spacing as padding on the inner element
+ * `show` flips to false and, once whatever it opened has finished its entrance,
+ * the row collapses smoothly (height + opacity) and unmounts. Keep the row's top spacing as padding on the inner element
  * so collapsing the wrapper leaves no leftover gap. Reduced / off motion
  * swaps instantly. The exit is driven by local state + a fallback timer
  * (not AnimatePresence) so a stalled animation can never strand the footer
@@ -95,8 +98,16 @@ export const CardHintFooter = ({
         isExiting ? { height: 0, opacity: 0 } : { height: 'auto', opacity: 1 }
       }
       transition={{
-        height: { duration: HINT_COLLAPSE_MS / 1000, ease: HINT_EASE },
-        opacity: { duration: 0.18, ease: 'easeOut' },
+        height: {
+          delay: isExiting ? HINT_SWAP_DELAY_MS / 1000 : 0,
+          duration: HINT_COLLAPSE_MS / 1000,
+          ease: HINT_EASE,
+        },
+        opacity: {
+          delay: isExiting ? HINT_SWAP_DELAY_MS / 1000 : 0,
+          duration: 0.18,
+          ease: 'easeOut',
+        },
       }}
       onAnimationComplete={() => {
         if (isExiting) {
@@ -158,7 +169,11 @@ export const CardHintAnchor = ({
           initial={{ opacity: 0, width: 0, marginLeft: 0 }}
           animate={{ opacity: 1, width: size, marginLeft: gap }}
           exit={{ opacity: 0, width: 0, marginLeft: 0 }}
-          transition={{ duration: 0.2, ease: HINT_EASE }}
+          transition={{
+            delay: show ? HINT_SWAP_DELAY_MS / 1000 : 0,
+            duration: 0.2,
+            ease: HINT_EASE,
+          }}
           style={{ overflow: 'hidden' }}
           className={`inline-flex shrink-0 items-center justify-center ${className}`}
         >

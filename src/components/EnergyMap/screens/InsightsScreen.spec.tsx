@@ -386,9 +386,9 @@ describe('InsightsScreen card hints', () => {
 
     expect(onOpenWeightTracker).toHaveBeenCalledTimes(1);
     expect(onOpenBodyFatTracker).not.toHaveBeenCalled();
-    expect(
-      useEnergyMapStore.getState().userData.cardHintsSeen.insightsWeight
-    ).toBe(true);
+    expect(useEnergyMapStore.getState().cardHintsSeen.insightsWeight).toBe(
+      true
+    );
     const weightAnchor = weightCard!.querySelector(
       '[data-card-hint-anchor="insightsWeight"]'
     );
@@ -433,12 +433,7 @@ describe('InsightsScreen card hints', () => {
 
   it('reopens an already-seen card with no footer and its chevron beside the value', () => {
     const today = getTodayDateKey();
-    useEnergyMapStore.setState((state) => ({
-      userData: {
-        ...state.userData,
-        cardHintsSeen: { insightsWeight: true },
-      },
-    }));
+    useEnergyMapStore.setState({ cardHintsSeen: { insightsWeight: true } });
 
     renderScreen({
       weightEntries: [{ date: today, weight: 74 }],

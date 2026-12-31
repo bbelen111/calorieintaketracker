@@ -126,9 +126,9 @@ describe('RestingHeartRateCard', () => {
     await user.click(screen.getByRole('button'));
 
     expect(onOpen).toHaveBeenCalledTimes(1);
-    expect(
-      useEnergyMapStore.getState().userData.cardHintsSeen.insightsRestingHr
-    ).toBe(true);
+    expect(useEnergyMapStore.getState().cardHintsSeen.insightsRestingHr).toBe(
+      true
+    );
     const anchor = container.querySelector(
       '[data-card-hint-anchor="insightsRestingHr"]'
     );

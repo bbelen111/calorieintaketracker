@@ -4,7 +4,10 @@
  * explicit and only called from the Developer settings page.
  */
 import { Preferences } from '@capacitor/preferences';
-import { useEnergyMapStore } from '../store/useEnergyMapStore.ts';
+import {
+  useEnergyMapStore,
+  withLiveCardHints,
+} from '../store/useEnergyMapStore.ts';
 import {
   getPersistenceFootprint,
   saveEnergyMapData,
@@ -132,7 +135,7 @@ export const forceDevSave = async () => {
   let ok = false;
   let error: string | null = null;
   try {
-    ok = await saveEnergyMapData(state.userData);
+    ok = await saveEnergyMapData(withLiveCardHints(state));
   } catch (caught) {
     error = getErrorMessage(caught, String(caught));
   }

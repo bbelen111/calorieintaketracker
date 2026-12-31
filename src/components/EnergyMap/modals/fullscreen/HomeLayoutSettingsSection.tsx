@@ -605,7 +605,10 @@ export const HomeLayoutSettingsSection = ({
     (field) => userData?.[field] === true
   );
   const anyTipSeen = seenHintFields.length > 0;
-  const anyCardHintSeen = getSeenCardHintCount(userData?.cardHintsSeen) > 0;
+  const liveCardHintsSeen = useEnergyMapStore((state) => state.cardHintsSeen);
+  const anyCardHintSeen =
+    getSeenCardHintCount(userData?.cardHintsSeen) > 0 ||
+    getSeenCardHintCount(liveCardHintsSeen) > 0;
   const selectedGoal = userData?.selectedGoal;
   const previewGoal =
     GOAL_DEFINITIONS[isGoalKey(selectedGoal) ? selectedGoal : 'maintenance'];

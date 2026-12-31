@@ -165,7 +165,7 @@ describe('phases in the Logbook', () => {
     fireEvent.click(card);
 
     expect(onOpenPhase).toHaveBeenCalledTimes(1);
-    expect(get().userData.cardHintsSeen.logbookPhase).toBe(true);
+    expect(get().cardHintsSeen.logbookPhase).toBe(true);
     expect(anchor()?.parentElement).toContainElement(
       screen.getByTestId('phase-days-to-go')
     );

@@ -94,7 +94,10 @@ import { FullscreenBackButton } from '../../common/FullscreenHeaderButtons.tsx';
 import { formatDateLabel } from '../../../../utils/measurements/weight.ts';
 import { formatBodyFat } from '../../../../utils/measurements/bodyFat.ts';
 import { shallow } from 'zustand/shallow';
-import { useEnergyMapStore } from '../../../../store/useEnergyMapStore.ts';
+import {
+  useEnergyMapStore,
+  withLiveCardHints,
+} from '../../../../store/useEnergyMapStore.ts';
 import {
   sanitizeAge,
   sanitizeHeight,
@@ -1969,9 +1972,11 @@ const IntegrationsSection = ({
   const handleExport = async ({ share = false }: { share?: boolean } = {}) => {
     setBusy(share ? 'share' : 'export');
     setDataMessage(null);
+    const { cardHintsSeen } = useEnergyMapStore.getState();
+    const data = withLiveCardHints({ userData, cardHintsSeen });
     const result = await (share
-      ? exportAllDataAsJSON(userData, { share: true })
-      : exportAllDataAsJSON(userData));
+      ? exportAllDataAsJSON(data, { share: true })
+      : exportAllDataAsJSON(data));
     setBusy(null);
     const detailsNote = result.detailsMissing
       ? ' (Imported workout details could not be read and were left out.)'

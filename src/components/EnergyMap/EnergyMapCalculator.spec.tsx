@@ -1840,7 +1840,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
 
     await user.click(cardioHero!);
     expect(await screen.findByText("Today's Sessions")).toBeInTheDocument();
-    expect(get().userData.cardHintsSeen.activityCardio).toBe(true);
+    expect(get().cardHintsSeen.activityCardio).toBe(true);
 
     await user.click(screen.getByRole('button', { name: 'Back to Activity' }));
     await waitFor(() =>
