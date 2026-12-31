@@ -2,7 +2,7 @@
 //
 // This file is the refinement dial: edit the arrays below, re-run
 //   node scripts/food-db/build.ts --dry-run
-// and inspect scripts/food-db/reports/curation.tson to see every decision.
+// and inspect scripts/food-db/reports/curation.json to see every decision.
 
 export const CURATION = {
   // Include the Survey/FNDDS 2024-10-31 dataset by default. The lean baseline

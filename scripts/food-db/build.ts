@@ -13,6 +13,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Buffer } from 'node:buffer';
+import { fileURLToPath } from 'node:url';
 import initSqlJs from 'sql.js';
 import type { SqlJsStatic } from 'sql.js';
 import {
@@ -742,11 +743,12 @@ const resolveTaxonomy = (
 
 // ---- Curation ---------------------------------------------------------------
 
-const COOKED_METHOD_RE =
-  /,\s*cooked,\s*(roasted|braised|broiled|grilled|pan[- ]fried|fried|microwaved|baked|boiled|stewed|sauteed)/i;
+export const COOKED_METHOD_RE =
+  /,\s*cooked,\s*(roasted|braised|broiled|grilled|pan[- ]fried|fried|microwaved|baked|boiled|stewed|saut[eé]ed)/i;
+const COOKED_METHOD_STRIP_RE = new RegExp(COOKED_METHOD_RE.source, 'gi');
 const COOKED_GENERIC_RE = /,\s*cooked\b/i;
 
-const describeState = (name: string): FoodState => {
+export const describeState = (name: string): FoodState => {
   const lower = String(name ?? '').toLowerCase();
   const methodMatch = COOKED_METHOD_RE.exec(lower);
   if (methodMatch) {
@@ -759,7 +761,7 @@ const describeState = (name: string): FoodState => {
   return { state: 'cooked', method: 'cooked' };
 };
 
-const buildGroupKey = (
+export const buildGroupKey = (
   name: string,
   category: string,
   subcategory: string | null
@@ -773,7 +775,7 @@ const buildGroupKey = (
   let key = String(name).toLowerCase();
   for (const pattern of CURATION.purgeTokens) key = key.replace(pattern, ' ');
   key = key
-    .replace(COOKED_METHOD_RE, ' ')
+    .replace(COOKED_METHOD_STRIP_RE, ' ')
     .replace(COOKED_GENERIC_RE, ' ')
     .replace(/,?\s*\braw\b/gi, ' ')
     .replace(/,?\s*\bfresh\b/gi, ' ');
@@ -1304,7 +1306,13 @@ const main = async () => {
   }
 };
 
-main().catch((error) => {
-  console.error('Food DB build failed:', error);
-  globalThis.process.exitCode = 1;
-});
+const isMainModule =
+  Boolean(globalThis.process.argv[1]) &&
+  path.resolve(globalThis.process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isMainModule) {
+  main().catch((error) => {
+    console.error('Food DB build failed:', error);
+    globalThis.process.exitCode = 1;
+  });
+}
