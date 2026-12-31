@@ -9,6 +9,10 @@ import {
   KJ_PER_KCAL,
   KM_PER_MILE,
 } from '../../units/unitFormatter.ts';
+import {
+  normalizeRestingHeartRate,
+  normalizeVo2Max,
+} from '../../../constants/health/heartRate.ts';
 import { keysOf } from '../../data/typedObject.ts';
 import { toMealType } from './fileFood.ts';
 import { getColumn } from './fileTable.ts';
@@ -21,7 +25,11 @@ import {
   parseMoment,
 } from './fileValues.ts';
 import { toFileWorkout } from './fileWorkout.ts';
-import type { ImportCandidates, ImportKind } from '../../../types/imports.ts';
+import type {
+  ImportCandidates,
+  ImportKind,
+  ImportProblem,
+} from '../../../types/imports.ts';
 import type { CardioTypeCatalog } from '../../../types/sessions.ts';
 import type { FileTable } from './fileTable.ts';
 import type { DateOrder, DurationFormat } from './fileValues.ts';
@@ -32,6 +40,7 @@ export const FILE_KINDS = [
   'food',
   'workouts',
   'steps',
+  'heartRate',
 ] as const satisfies readonly ImportKind[];
 export type FileKind = (typeof FILE_KINDS)[number];
 
@@ -142,13 +151,30 @@ export const FILE_FIELDS = {
   averageHeartRate: {
     label: 'Average heart rate',
     kind: 'workouts',
-    patterns: [/\b(?:average|avg|mean)\b.*\b(?:heart ?rate|hr|pulse)\b/],
+    patterns: [
+      /^(?!.*\bresting).*\b(?:average|avg|mean)\b.*\b(?:heart ?rate|hr|pulse)\b/,
+    ],
   },
   steps: {
     label: 'Steps',
     kind: 'steps',
     isRequired: true,
     patterns: [/^(?:total |daily )?steps\b/, /\bstep count\b/],
+  },
+  // A day's resting value only: a plain "Heart rate" is a reading of a moment.
+  restingHr: {
+    label: 'Resting heart rate',
+    kind: 'heartRate',
+    patterns: [
+      /\bresting ?(?:heart ?rate|hr|pulse|bpm)\b/,
+      /\b(?:heart ?rate|hr|pulse)\b.*\bresting\b/,
+      /^rhr\b/,
+    ],
+  },
+  vo2Max: {
+    label: 'VO2 max',
+    kind: 'heartRate',
+    patterns: [/\bvo ?[2₂] ?max\b/],
   },
 } as const satisfies Record<string, FieldInfo>;
 
@@ -210,6 +236,22 @@ const FOOD_ONLY_FIELDS: readonly FileField[] = [
   'fats',
 ];
 
+/** All required columns are chosen, and at least one where none is required. */
+const hasColumnsFor = (
+  kind: FileKind,
+  columns: ColumnMatch['columns']
+): boolean => {
+  const fields = FILE_FIELD_ORDER.filter(
+    (field) => getField(field).kind === kind
+  );
+  return (
+    fields.some((field) => columns[field] !== undefined) &&
+    fields.every(
+      (field) => !getField(field).isRequired || columns[field] !== undefined
+    )
+  );
+};
+
 export const suggestMatch = (table: FileTable): ColumnMatch => {
   const headers = table.headers.map(cleanText);
   const columns: Partial<Record<FileField, number>> = {};
@@ -222,12 +264,7 @@ export const suggestMatch = (table: FileTable): ColumnMatch => {
       taken.add(column);
     }
   });
-  const kinds = FILE_KINDS.filter((kind) =>
-    FILE_FIELD_ORDER.every((field) => {
-      const { kind: fieldKind, isRequired } = getField(field);
-      return fieldKind !== kind || !isRequired || columns[field] !== undefined;
-    })
-  );
+  const kinds = FILE_KINDS.filter((kind) => hasColumnsFor(kind, columns));
   const has = (field: FileField) => columns[field] !== undefined;
   const isLiftingLog = headers.some((header) =>
     /\b(?:reps?|sets?)\b/.test(header)
@@ -339,6 +376,10 @@ export const getMissing = (table: FileTable, match: ColumnMatch): string[] => {
         (field) => isRequiredField(field) && match.columns[field] === undefined
       )
       .map((field) => `the ${getField(field).label.toLowerCase()} column`),
+    ...(match.kinds.includes('heartRate') &&
+    !hasColumnsFor('heartRate', match.columns)
+      ? ['the resting heart rate or VO2 max column']
+      : []),
     ...(getDateOrder(table, match) === 'unclear' && !match.dateOrder
       ? ['the date order']
       : []),
@@ -363,6 +404,72 @@ const TO_METERS: Record<string, number> = {
 
 const FALLBACK_FOOD_NAME = 'Daily total (imported)';
 
+/** More than this on one day is a log of the pulse, not of its resting value. */
+const MAX_RESTING_PER_DAY = 3;
+
+interface HeartRateLine {
+  date: string;
+  timeMs: number | null;
+  /** `null` where the line has no value, `NaN` where it can't be read. */
+  restingHr: number | null;
+  vo2Max: number | null;
+}
+
+/** One entry per day, from its first line with a value. */
+const readHeartRateDays = (
+  lines: readonly HeartRateLine[]
+): Required<Pick<ImportCandidates, 'heartRate' | 'problems'>> => {
+  const days = new Map<string, HeartRateLine[]>();
+  lines.forEach((line) => {
+    const day = days.get(line.date);
+    if (day) {
+      day.push(line);
+    } else {
+      days.set(line.date, [line]);
+    }
+  });
+
+  const problems: ImportProblem[] = [];
+  const heartRate = Array.from(days, ([date, day]) => {
+    const report = (reason: string) =>
+      problems.push({ kind: 'heartRate', label: date || 'No date', reason });
+    const pick = (
+      field: 'restingHr' | 'vo2Max',
+      normalize: (value: unknown) => number | null
+    ): number | null => {
+      const values = [...day]
+        .sort((a, b) => (a.timeMs ?? 0) - (b.timeMs ?? 0))
+        .flatMap((line) => line[field] ?? []);
+      if (values.length === 0) {
+        return null;
+      }
+      if (field === 'restingHr' && values.length > MAX_RESTING_PER_DAY) {
+        report('Too many readings that day to tell which one is resting');
+        return null;
+      }
+      const value = values.map(normalize).find((found) => found !== null);
+      if (value === undefined) {
+        report(
+          `The ${getField(field).label.replace(/^R/, 'r')} is outside the range the app accepts`
+        );
+        return null;
+      }
+      return value ?? null;
+    };
+    return {
+      date,
+      restingHr: pick('restingHr', normalizeRestingHeartRate),
+      vo2Max: pick('vo2Max', normalizeVo2Max),
+    };
+  });
+  return {
+    heartRate: heartRate.filter(
+      ({ restingHr, vo2Max }) => restingHr !== null || vo2Max !== null
+    ),
+    problems,
+  };
+};
+
 /** Reads the whole list. Lines without a value for a kind are left out. */
 export const readMatchedTable = (
   table: FileTable,
@@ -384,7 +491,8 @@ export const readMatchedTable = (
     order: order === 'unclear' ? match.dateOrder : order,
     isUtc: isUtc && needsTimeZone(table, match),
   };
-  const candidates: ImportCandidates = { sourceLabel };
+  const candidates: ImportCandidates = { sourceLabel, isFromFile: true };
+  const heartRateLines: HeartRateLine[] = [];
   const numberReaders = new Map(
     FILE_FIELD_ORDER.map((field) => [
       field,
@@ -435,6 +543,16 @@ export const readMatchedTable = (
       const steps = number('steps') ?? Number.NaN;
       (candidates.steps ??= []).push({ date, steps });
     }
+    if (text('restingHr') || text('vo2Max')) {
+      const read = (field: 'restingHr' | 'vo2Max') =>
+        text(field) ? (number(field) ?? Number.NaN) : null;
+      heartRateLines.push({
+        date,
+        timeMs,
+        restingHr: read('restingHr'),
+        vo2Max: read('vo2Max'),
+      });
+    }
     if (kinds.includes('food') && text('calories')) {
       const meal = text('meal');
       (candidates.food ??= []).push({
@@ -484,6 +602,11 @@ export const readMatchedTable = (
       );
     }
   });
+  if (heartRateLines.length > 0) {
+    const { heartRate, problems } = readHeartRateDays(heartRateLines);
+    candidates.heartRate = heartRate;
+    candidates.problems = [...(candidates.problems ?? []), ...problems];
+  }
   return candidates;
 };
 

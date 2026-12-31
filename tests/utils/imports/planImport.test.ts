@@ -335,3 +335,25 @@ test('only ticked items are written, and a workout needs a type', () => {
   assert.equal(write.cardio[0].session.healthWorkoutId, 'padel');
   assert.equal(write.cardio[0].session.endedAt, START + HOUR);
 });
+
+test('a file asks before it replaces a synced resting heart rate or VO2 max', () => {
+  const status = (
+    current: Record<string, unknown>,
+    incoming: Record<string, unknown>,
+    isFromFile = true
+  ) =>
+    plan(
+      { isFromFile, heartRate: [{ date: '2026-06-10', ...incoming }] },
+      { heartRateEntries: [{ date: '2026-06-10', ...current }] }
+    ).items[0].status;
+  const synced = { restingHr: 52, restingHrMethod: 'device' };
+  assert.equal(status(synced, { restingHr: 55 }), 'clash');
+  assert.equal(status(synced, { restingHr: 55 }, false), 'new');
+  assert.equal(status(synced, { restingHr: 52 }), 'same');
+  assert.equal(status(synced, { vo2Max: 48 }), 'new');
+  assert.equal(status({ vo2Max: 47 }, { vo2Max: 48 }), 'clash');
+  assert.equal(
+    status({ ...synced, restingHrMethod: 'manual' }, { restingHr: 55 }),
+    'same'
+  );
+});

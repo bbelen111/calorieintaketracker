@@ -139,8 +139,15 @@ export const useImportHub = ({
   );
 
   const fileKinds = useMemo(
-    () => FILE_KINDS.filter((kind) => kind !== 'bodyFat' || bodyFatTracked),
-    [bodyFatTracked]
+    () =>
+      FILE_KINDS.filter((kind) =>
+        kind === 'bodyFat'
+          ? bodyFatTracked
+          : kind === 'heartRate'
+            ? heartRateTracked
+            : true
+      ),
+    [bodyFatTracked, heartRateTracked]
   );
 
   const [step, setStep] = useState<ImportStep>(

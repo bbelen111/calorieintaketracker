@@ -73,6 +73,11 @@ export interface ImportProblem {
 export interface ImportCandidates {
   /** Shown to the user, e.g. "Health Connect" or "Cronometer". */
   sourceLabel: string;
+  /**
+   * A file fills gaps only: unlike the health store's own sync, it may not
+   * replace a synced heart rate without asking.
+   */
+  isFromFile?: boolean;
   weight?: ReadingCandidate[];
   bodyFat?: ReadingCandidate[];
   food?: FoodCandidate[];

@@ -17,7 +17,7 @@ A new source is a new reader. Do not add a second save path.
 - **Food:** whole days, mine or imported, never both, so intake is not doubled. Two apps that logged the same day mostly hold the same meals twice, so a day takes **one app** (`FoodCandidate.app`): the one with the most days, switchable in the review for all days or a single one (`chooseFoodApp`, `ImportFoodApps`). A day that matches either app is `same`.
 - **Workouts:** a known `healthWorkoutId` is `same`; overlapping at least half of the shorter workout is a `clash`.
 - **Steps:** past days only, today belongs to the live sync. A synced day with fewer steps is a partial count and is replaced without asking; a synced day with more is `same`, because the store's total only leaves out overlapping sources.
-- **Heart rate:** the sync's own field-level merge; a manual resting HR is never replaced.
+- **Heart rate:** the sync's own field-level merge; a manual resting HR is never replaced. From a file (`isFromFile`), a different synced resting HR or VO2 max is a `clash` instead of being replaced.
 - Anything unreadable becomes an `ImportProblem` the review lists. Never drop a record silently.
 
 ## Saving and undo
@@ -56,6 +56,7 @@ A new source is a new reader. Do not add a second save path.
 - **Everything else is matched by the user** (`matchColumns.ts`, `ImportMatchPanel`). `suggestMatch` fills in what the headers make likely; `getMissing` lists what is open and blocks the review.
 - **Never guess a unit or a date order.** A header, a cell or another row must prove it (`Weight (kg)`, `82.4 kg`, `25/04/2026`); otherwise the user answers. Whether a comma is a decimal mark is decided per column. Times without a zone count as the phone's own unless the user says UTC.
 - Suggestions avoid the harmful mix-ups: weight lifted (a list with reps) is not body weight, a portion's `Weight (g)` neither, and calories in a workout list are not food.
+- **Heart rate from a list is resting HR and VO2 max, one value per day** (either column is enough, hidden while tracking is off). A plain "Heart rate" column is never suggested, and a day with more than `MAX_RESTING_PER_DAY` readings is reported instead of guessing which one is resting.
 - Food per meal becomes one entry ("Lunch (imported)", `grams: null`). Nutrients the file lacks are `null`, never 0; a plain "Snacks" goes to `other`.
 - A file workout's key is made of its own line (`fileWorkout.ts`), so importing a file twice adds nothing.
 - **Workout files** (`parseFit.ts`, `parseTrack.ts`) become a `FileActivity`, which `toActivityCandidate` feeds to the same `buildWorkoutImport` a watch workout goes through, so pauses, laps, route, telemetry and heart rate behave alike. `heartRateSource` is `file`. With heart-rate tracking off, none of the heart rate is stored.

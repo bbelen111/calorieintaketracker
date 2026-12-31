@@ -133,6 +133,62 @@ test('unreadable values stay visible to the plan', () => {
   assert.ok(Number.isNaN(weight[1]?.value));
 });
 
+test('resting heart rate and VO2 max: either column is enough', () => {
+  const list = table(
+    'Date,Resting Heart Rate (bpm),VO2Max\n2026-06-01,52,48.5\n2026-06-02,,49\n2026-06-03,53,'
+  );
+  const match = suggestMatch(list);
+  assert.deepEqual(match.kinds, ['heartRate']);
+  assert.deepEqual(getMissing(list, match), []);
+  const { heartRate, problems } = read(list);
+  assert.deepEqual(heartRate, [
+    { date: '2026-06-01', restingHr: 52, vo2Max: 48.5 },
+    { date: '2026-06-02', restingHr: null, vo2Max: 49 },
+    { date: '2026-06-03', restingHr: 53, vo2Max: null },
+  ]);
+  assert.deepEqual(problems, []);
+  assert.deepEqual(suggestMatch(table('Day,RHR\n2026-06-01,52')).kinds, [
+    'heartRate',
+  ]);
+});
+
+test('a plain heart rate column is not taken for the resting one', () => {
+  const list = table('Date,Heart rate\n2026-06-01,71');
+  const match = suggestMatch(list);
+  assert.deepEqual(match.kinds, []);
+  assert.deepEqual(getMissing(list, { ...match, kinds: ['heartRate'] }), [
+    'the resting heart rate or VO2 max column',
+  ]);
+});
+
+test('an average resting heart rate is not a workout average', () => {
+  const list = table('Date,Average Resting Heart Rate\n2026-06-01,52');
+  assert.deepEqual(suggestMatch(list).columns, { date: 0, restingHr: 1 });
+});
+
+test('one resting value per day: the first; a pulse log is reported', () => {
+  const list = table(
+    `Date,Time,Resting HR
+2026-06-01,21:00,60
+2026-06-01,07:00,52
+2026-06-02,07:00,190
+2026-06-03,07:00,oops
+${[1, 2, 3, 4].map((hour) => `2026-06-04,0${hour}:00,5${hour}`).join('\n')}`
+  );
+  const { heartRate, problems = [] } = read(list);
+  assert.deepEqual(heartRate, [
+    { date: '2026-06-01', restingHr: 52, vo2Max: null },
+  ]);
+  assert.deepEqual(
+    problems.map(({ kind, label }) => [kind, label]),
+    [
+      ['heartRate', '2026-06-02'],
+      ['heartRate', '2026-06-03'],
+      ['heartRate', '2026-06-04'],
+    ]
+  );
+});
+
 test('nothing recognised asks what is in the file', () => {
   const list = table('A,B\n1,2');
   assert.deepEqual(getMissing(list, suggestMatch(list)), [

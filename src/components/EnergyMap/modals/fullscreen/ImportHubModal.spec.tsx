@@ -418,6 +418,43 @@ describe('ImportHubModal', () => {
       expect(getWeights()).toEqual({ [keyOf(8)]: 81.65, [keyOf(5)]: 82 });
     });
 
+    it('imports resting heart rate, and offers it only while it is tracked', async () => {
+      const csv = `Date,Resting heart rate\n${keyOf(8)},52\n${keyOf(7)},53\n`;
+      const { user, unmount } = renderHub();
+      await pickFile(user, 'pulse.csv', csv);
+      expect(
+        await screen.findByRole('checkbox', { name: 'Heart rate' })
+      ).toBeChecked();
+      await user.click(screen.getByRole('button', { name: 'Review import' }));
+      await user.click(
+        await screen.findByRole('button', { name: 'Import 2 items' })
+      );
+      await screen.findByText('Import complete');
+      expect(
+        useEnergyMapStore
+          .getState()
+          .userData.heartRateEntries.map(({ date, restingHr }) => [
+            date,
+            restingHr,
+          ])
+          .toSorted()
+      ).toEqual([
+        [keyOf(8), 52],
+        [keyOf(7), 53],
+      ]);
+      unmount();
+
+      useEnergyMapStore.setState((state) => ({
+        userData: { ...state.userData, heartRateTrackingEnabled: false },
+      }));
+      const off = renderHub();
+      await pickFile(off.user, 'pulse.csv', csv);
+      await screen.findByRole('checkbox', { name: 'Steps' });
+      expect(
+        screen.queryByRole('checkbox', { name: 'Heart rate' })
+      ).not.toBeInTheDocument();
+    });
+
     it('lets the user correct a column', async () => {
       const { user } = renderHub();
       await pickFile(

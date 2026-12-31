@@ -494,7 +494,8 @@ const planSteps = (
 const planHeartRate = (
   candidates: Untrusted<HeartRateEntry>[],
   userData: UserData,
-  reader: Reader
+  reader: Reader,
+  isFromFile: boolean
 ): ImportPlanItem[] => {
   const currentByDate = new Map(
     (userData.heartRateEntries ?? []).map((entry) => [entry.date, entry])
@@ -506,14 +507,20 @@ const planHeartRate = (
       return [];
     }
     const current = currentByDate.get(date) ?? null;
-    // The merge keeps a resting heart rate the user typed, so there is no clash.
+    // The merge keeps a resting heart rate the user typed. Synced values follow
+    // their own store, but another source only replaces them when asked.
     const merged = mergeSyncedHeartRateEntry(current, incoming);
+    const isReplacing =
+      isFromFile &&
+      ((current?.restingHrMethod === 'device' &&
+        merged?.restingHr !== current.restingHr) ||
+        (current?.vo2Max != null && merged?.vo2Max !== current.vo2Max));
     return [
       {
         id: `heartRate:${date}`,
         kind: 'heartRate',
         date,
-        status: merged === current ? 'same' : 'new',
+        status: merged === current ? 'same' : isReplacing ? 'clash' : 'new',
         incoming,
         current,
       },
@@ -553,7 +560,12 @@ export const planImport = (
     ...planFood(candidates.food ?? [], userData, reader),
     ...planWorkouts(candidates.workouts ?? [], userData, reader),
     ...planSteps(candidates.steps ?? [], userData, reader),
-    ...planHeartRate(candidates.heartRate ?? [], userData, reader),
+    ...planHeartRate(
+      candidates.heartRate ?? [],
+      userData,
+      reader,
+      candidates.isFromFile ?? false
+    ),
   ];
   return {
     sourceLabel: candidates.sourceLabel,

@@ -57,10 +57,16 @@ const describeFood = (
   }`;
 };
 
-const describeHeartRate = ({ restingHr, avgHr }: HeartRateEntry): string =>
+const describeHeartRate = ({
+  restingHr,
+  avgHr,
+  vo2Max,
+}: HeartRateEntry): string =>
   [
     restingHr != null && `Resting ${restingHr} bpm`,
     avgHr != null && `average ${avgHr} bpm`,
+    // Three values don't fit in a row; a file has no average.
+    vo2Max != null && avgHr == null && `VO2 max ${vo2Max}`,
   ]
     .filter(Boolean)
     .join(', ') || 'Heart rate';
