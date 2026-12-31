@@ -214,7 +214,7 @@ App.tsx (theme + backdrop management, store hydration gate)
       │   └─ InsightsScreen
       ├─ PhaseDetailScreen (drill-down, not in the carousel)
       ├─ AppHeader + ScreenTabs (header zone + floating glass tab bar)
-      └─ 62 top-level modals + 38 child-level modal instances (75 modal components + 6 sections + 3 calendar helper modules + 8 panels)
+      └─ 88 modal components + supporting panels, sections, helpers, and layer wrappers across 8 subfolders
 
 Performance loading strategy:
   - Fullscreen heavy modals (`CalorieMapModal`, trackers, `SettingsModal`, `FoodSearchModal`, etc.) are lazy-loaded (`React.lazy` + `Suspense`); the month calendar popover and Insights cards stay lazy/shared
@@ -269,15 +269,20 @@ src/
 │   ├─ EnergyMapCalculator.tsx    # Main orchestrator
 │   ├─ modals/                     # 131 non-spec .tsx files across 8 subfolders (88 *Modal.tsx, 17 fullscreen/panels/, 13 common/ helpers, 6 fullscreen/ sections/helpers, 3 phases/ helpers, 2 layers/, 1 forms/ section, 1 pickers/ helper) + 5 .ts type/helper modules
 │   │   ├─ fullscreen/             # WeightTracker, BodyFatTracker, StepTracker, CalorieMap, CalorieStats, Settings,
-│   │   │                          #   FoodSearch, Notifications, AdaptiveThermogenesis, RollingEnergyBalance, ...
-│   │   │   └─ panels/             # FoodSearch sub-panels (chat, results, favourites, meal preview,
-│   │   │                          #   filter controls, entry card)
-│   │   ├─ pickers/                # Value selectors (Age, Duration, Macro, Numeric, etc.)
+│   │   │                          #   FoodSearch, Notifications, AdaptiveThermogenesis, RollingEnergyBalance, ImportHub, ...
+│   │   │   └─ panels/             # FoodSearch, ImportHub, and CalorieStats sub-panels (chat, results, favourites,
+│   │   │                          #   meal preview, filter controls, entry card, import steps, charts)
+│   │   ├─ pickers/                # Value selectors (Age, Duration, Macro, Numeric, FoodPortion, etc.)
 │   │   ├─ info/                   # Info/reference modals (BmiInfo, BmrInfo, TefInfo, DayLedger, CalorieBreakdown, ...)
 │   │   ├─ forms/                  # Data entry (QuickCardioModal, GoalModal,
 │   │   │                          #   DailyNeatOverrideModal, RestingHeartRateEntryModal, etc.)
 │   │   ├─ lists/                  # Browseable lists (CardioTypeList, CardioFavourites, ...)
-│   │   └─ common/                 # ConfirmActionModal, CalendarModal (shared Tracker + Ledger calendar)
+│   │   ├─ phases/                 # Phase modals & helpers (PhaseCreateModal, PhaseEditModal, PhaseBreakModal,
+│   │   │                          #   PhaseCheckInModal, PhaseReviewModal, PhaseWeeksModal, PhaseGoalModal,
+│   │   │                          #   PhaseSheet, PhaseGoalList, PhaseRemovalConfirm)
+│   │   ├─ layers/                 # Layer wrappers (InfoModalsLayer, PhaseModalsLayer)
+│   │   └─ common/                 # ConfirmActionModal, CalorieTargetConfirmModal, CalendarModal, DaySheet,
+│   │                              #   and shared calendar panels/modes
 │   ├─ common/                     # Shared chrome (ModalShell, AppHeader, ScreenTabs, LiveStepsCard,
 │   │                              #   ActivityHubView, TrackerSelectionCard, CalendarMonthHeader,
 │   │                              #   TrackerQuickDatePopover, NotchedCardSurface, CardStatSplit,
