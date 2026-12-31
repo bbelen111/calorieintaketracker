@@ -167,6 +167,57 @@ test('an attribute-sized lucide icon follows Density (utility-sized icons are ex
   assert.match(css, /svg\.lucide:not\(\[class\*='w-'\]\)/);
 });
 
+test('iOS 16px input-focus zoom guard sits at top-level CSS depth (outside @layer)', () => {
+  const css = readFileSync(path.join(SRC_DIR, 'index.css'), 'utf8');
+  const guardPattern =
+    /@media\s*\(\s*max-width:\s*767px\s*\)\s*\{\s*input\s*,\s*textarea\s*,\s*select\s*\{\s*font-size:\s*16px\s*;?\s*\}\s*\}/;
+  const match = guardPattern.exec(css);
+  assert.ok(match, 'expected @media (max-width: 767px) input zoom guard rule');
+
+  let depth = 0;
+  let inComment = false;
+  let quote: string | null = null;
+  for (let i = 0; i < match.index; i++) {
+    const ch = css[i];
+    const next = css[i + 1];
+    if (inComment) {
+      if (ch === '*' && next === '/') {
+        inComment = false;
+        i++;
+      }
+      continue;
+    }
+    if (quote) {
+      if (ch === '\\') {
+        i++;
+      } else if (ch === quote) {
+        quote = null;
+      }
+      continue;
+    }
+    if (ch === '/' && next === '*') {
+      inComment = true;
+      i++;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === '{') {
+      depth++;
+    } else if (ch === '}') {
+      depth--;
+    }
+  }
+
+  assert.ok(
+    !inComment && !quote,
+    'expected input zoom guard outside comments and strings'
+  );
+  assert.equal(
+    depth,
+    0,
+    `expected input zoom guard at brace depth 0 (outside @layer), found depth ${depth}`
+  );
+});
+
 const clearDexieHistory = async () => {
   const snapshot = await loadAllHistoryDocuments();
   if (!snapshot.available || snapshot.documents.length === 0) {
