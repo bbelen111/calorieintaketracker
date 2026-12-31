@@ -7,7 +7,7 @@ licenses and, where the package provides one, the full license text.
 > This file is generated. Do not edit it by hand — regenerate with
 > `npm run licenses:generate`.
 
-Total: **128 packages**, 72 unique license texts.
+Total: **129 packages**, 73 unique license texts.
 
 ## Dependencies
 
@@ -106,6 +106,7 @@ Total: **128 packages**, 72 unique license texts.
 | prompts | 2.4.2 | MIT | [link](terkelg/prompts) |
 | react | 18.3.1 | MIT | [link](https://github.com/facebook/react) |
 | react-dom | 18.3.1 | MIT | [link](https://github.com/facebook/react) |
+| react-native-body-highlighter (body drawings) | 3.2.0 | MIT | [link](https://www.npmjs.com/package/react-native-body-highlighter) |
 | readable-stream | 3.6.2 | MIT | [link](https://github.com/nodejs/readable-stream) |
 | rimraf | 6.1.4 | BlueOak-1.0.0 | [link](git@github.com:isaacs/rimraf) |
 | safe-buffer | 5.2.1 | MIT | [link](https://github.com/feross/safe-buffer) |
@@ -2191,6 +2192,34 @@ Applies to: `react-dom@18.3.1`, `react@18.3.1`, `scheduler@0.23.2`
 MIT License
 
 Copyright (c) Facebook, Inc. and its affiliates.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### MIT
+
+Applies to: `react-native-body-highlighter (body drawings)@3.2.0`
+
+```
+MIT License
+
+Copyright (c) 2022 ELABBASSI Hicham
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
