@@ -12,6 +12,8 @@ import type { UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { EnergyMapCalculator } from './EnergyMapCalculator.tsx';
+import { EpocInfoModal } from './modals/info/EpocInfoModal.tsx';
+import { CustomTdeeModifierInfoModal } from './modals/info/CustomTdeeModifierInfoModal.tsx';
 import { useEnergyMapStore } from '../../store/useEnergyMapStore.ts';
 import {
   getTodayDateKey,
@@ -2019,6 +2021,126 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     await user.click(dayDetails);
     expect(await screen.findByText('Activity log')).toBeInTheDocument();
     expect(vignette()).toHaveAttribute('data-hidden', 'true');
+  });
+
+  it('hides the status bar vignette behind a phase sheet opened from Phase Detail', async () => {
+    CapacitorMock.isNativePlatform.mockReturnValue(true);
+    CapacitorMock.getPlatform.mockReturnValue('android');
+    const user = userEvent.setup();
+    const { container } = renderApp();
+    await hydrateStore();
+    await findTabBar();
+    const vignette = () => container.querySelector('.status-bar-vignette');
+
+    act(() => {
+      get().startPhase(
+        makePhase({ name: 'Spring Cut', startDate: TODAY }, { from: TODAY })
+      );
+    });
+
+    await tapTab(user, 'Logbook');
+    const logbookSlide = screen
+      .getByRole('heading', { name: 'Logbook', level: 1 })
+      .closest<HTMLElement>('.carousel-slide');
+    await user.click(
+      await within(logbookSlide!).findByRole('button', { name: /Spring Cut/ })
+    );
+    const aboutPhases = await screen.findByRole('button', {
+      name: 'About phases',
+    });
+    expect(vignette()).toHaveAttribute('data-hidden', 'false');
+
+    await user.click(aboutPhases);
+    expect(
+      await screen.findByRole('heading', { name: 'Phases', level: 3 })
+    ).toBeInTheDocument();
+    expect(vignette()).toHaveAttribute('data-hidden', 'true');
+  });
+
+  it('keeps the status bar vignette hidden and dismisses EPOC and Custom TDEE Modifier info modals on Escape and backdrop click', async () => {
+    CapacitorMock.isNativePlatform.mockReturnValue(true);
+    CapacitorMock.getPlatform.mockReturnValue('android');
+    const user = userEvent.setup();
+    const { container } = renderApp();
+    await hydrateStore();
+    await findTabBar();
+    await setSwipeHintSeen(false);
+    const vignette = () => container.querySelector('.status-bar-vignette');
+
+    await user.click(
+      await screen.findByRole('button', { name: /Swipe between screens/ })
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'Open settings' })
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'Open Metabolic Adjustments' })
+    );
+
+    const openAndCheckDismissal = async (
+      triggerName: string,
+      closeLabel: string
+    ) => {
+      await user.click(
+        await screen.findByRole('button', { name: triggerName })
+      );
+      const closeButton = await screen.findByRole('button', {
+        name: closeLabel,
+      });
+      expect(vignette()).toHaveAttribute('data-hidden', 'true');
+
+      fireEvent.keyDown(document, { key: 'Escape' });
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: closeLabel })).toBeNull()
+      );
+
+      await user.click(
+        await screen.findByRole('button', { name: triggerName })
+      );
+      const reopenedClose = await screen.findByRole('button', {
+        name: closeLabel,
+      });
+      const dialog = reopenedClose.closest<HTMLElement>('[role="dialog"]');
+      expect(dialog).not.toBeNull();
+      fireEvent.click(dialog!);
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: closeLabel })).toBeNull()
+      );
+      // Confirm parent Settings modal stays open behind it.
+      expect(
+        screen.getByRole('button', { name: triggerName })
+      ).toBeInTheDocument();
+      expect(closeButton).not.toBeInTheDocument();
+    };
+
+    await openAndCheckDismissal('EPOC (Post-Exercise Burn)', 'Close EPOC info');
+    await openAndCheckDismissal(
+      'Custom TDEE Modifier',
+      'Close custom TDEE modifier info'
+    );
+  });
+
+  it('invokes onClose on Escape and backdrop click for EpocInfoModal and CustomTdeeModifierInfoModal', () => {
+    const epocClose = vi.fn();
+    const { unmount: unmountEpoc } = render(
+      <EpocInfoModal isOpen isClosing={false} onClose={epocClose} />
+    );
+    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.click(screen.getByRole('dialog'));
+    expect(epocClose).toHaveBeenCalledTimes(2);
+    unmountEpoc();
+
+    const modifierClose = vi.fn();
+    render(
+      <CustomTdeeModifierInfoModal
+        isOpen
+        isClosing={false}
+        onClose={modifierClose}
+      />
+    );
+    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.click(screen.getByRole('dialog'));
+    expect(modifierClose).toHaveBeenCalledTimes(2);
   });
 
   it('clears yesterday selection when opening Ledger Calendar after standalone DayLedgerModal', async () => {
