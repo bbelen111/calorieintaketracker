@@ -500,11 +500,13 @@ const resolveAllowedModels = ({
   defaultModel,
   defaultGroundingModel,
   defaultFallbackModelsRaw,
+  groundingFallbackModelsRaw,
   allowedModelsRaw,
 }: {
   defaultModel: string;
   defaultGroundingModel: string;
   defaultFallbackModelsRaw: string;
+  groundingFallbackModelsRaw: string;
   allowedModelsRaw: string;
 }): ReadonlySet<string> =>
   new Set(
@@ -512,6 +514,7 @@ const resolveAllowedModels = ({
       defaultModel.trim().toLowerCase(),
       defaultGroundingModel.trim().toLowerCase(),
       ...splitModelList(defaultFallbackModelsRaw),
+      ...splitModelList(groundingFallbackModelsRaw),
       ...splitModelList(allowedModelsRaw),
     ].filter(Boolean)
   );
@@ -647,6 +650,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     defaultModel,
     defaultGroundingModel,
     defaultFallbackModelsRaw,
+    groundingFallbackModelsRaw:
+      process.env.OPENROUTER_GROUNDING_FALLBACK_MODELS || '',
     allowedModelsRaw,
   });
   if (requestedModel && !allowedModels.has(requestedModel.toLowerCase())) {

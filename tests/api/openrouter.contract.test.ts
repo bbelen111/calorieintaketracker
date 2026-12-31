@@ -548,6 +548,7 @@ const MODEL_AND_ENV_KEYS = [
   'OPENROUTER_MODEL',
   'OPENROUTER_GROUNDING_MODEL',
   'OPENROUTER_FALLBACK_MODELS',
+  'OPENROUTER_GROUNDING_FALLBACK_MODELS',
   'OPENROUTER_ALLOWED_MODELS',
   'NODE_ENV',
 ];
@@ -559,6 +560,7 @@ test('model allowlist: rejects disallowed body.model with 400 and skips upstream
   process.env.OPENROUTER_MODEL = 'google/gemma-4-31b-it:free';
   delete process.env.OPENROUTER_GROUNDING_MODEL;
   delete process.env.OPENROUTER_FALLBACK_MODELS;
+  delete process.env.OPENROUTER_GROUNDING_FALLBACK_MODELS;
   delete process.env.OPENROUTER_ALLOWED_MODELS;
 
   let fetchCalled = false;
@@ -650,6 +652,48 @@ test('model allowlist: accepts body.model matching configured grounding, fallbac
     );
     assert.equal(rejected.statusCode, 400);
     assert.equal(rejected.jsonPayload.error, 'Requested model is not allowed');
+  } finally {
+    globalThis.fetch = originalFetch;
+    restoreEnv(envSnapshot);
+  }
+});
+
+test('model allowlist: accepts body.model listed only in OPENROUTER_GROUNDING_FALLBACK_MODELS', async () => {
+  const originalFetch = globalThis.fetch;
+  const envSnapshot = snapshotEnv(MODEL_AND_ENV_KEYS);
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  process.env.OPENROUTER_MODEL = 'google/gemma-4-31b-it:free';
+  delete process.env.OPENROUTER_GROUNDING_MODEL;
+  process.env.OPENROUTER_FALLBACK_MODELS = 'meta/llama-fallback:free';
+  process.env.OPENROUTER_GROUNDING_FALLBACK_MODELS =
+    'openai/grounding-fallback';
+  delete process.env.OPENROUTER_ALLOWED_MODELS;
+
+  const sentModels: string[] = [];
+  globalThis.fetch = async (_url, options) => {
+    sentModels.push(
+      parseJson<{ model: string }>(options!.body as string).model
+    );
+    return new Response(JSON.stringify({ choices: [] }), { status: 200 });
+  };
+
+  try {
+    const response = createResponse();
+    await handler(
+      {
+        method: 'POST',
+        body: {
+          mode: 'grounding_lookup',
+          model: 'openai/grounding-fallback',
+          messages,
+        },
+        headers: {},
+      },
+      response
+    );
+
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(sentModels, ['openai/grounding-fallback']);
   } finally {
     globalThis.fetch = originalFetch;
     restoreEnv(envSnapshot);
