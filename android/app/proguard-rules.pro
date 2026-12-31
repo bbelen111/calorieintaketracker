@@ -12,9 +12,17 @@
 #   public *;
 #}
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Preserve line numbers for readable crash stack traces when R8 is enabled.
+-keepattributes SourceFile,LineNumberTable
+
+# Energy Map native entry point, custom Capacitor plugins, and WorkManager worker.
+-keep public class com.energymap.tracker.MainActivity { *; }
+-keep public class com.energymap.tracker.HealthNutritionPlugin { *; }
+-keep public class com.energymap.tracker.NotificationReliabilityPlugin { *; }
+-keep public class com.energymap.tracker.WorkoutDetailsPlugin { *; }
+-keep public class com.energymap.tracker.UnimportedWorkoutWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}
 
 # If you keep the line number information, uncomment this to
 # hide the original source file name.

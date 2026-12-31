@@ -47,10 +47,74 @@ test('MainActivity registers every app plugin the JavaScript side asks for', () 
   }
 });
 
-test('AndroidManifest disables cloud backup for local health data', () => {
-  const manifest = readFileSync(
-    new URL('../../android/app/src/main/AndroidManifest.xml', import.meta.url),
+const stripXmlComments = (xml: string) => xml.replace(/<!--[\s\S]*?-->/g, '');
+
+test('AndroidManifest disables cloud backup and API 31+ D2D transfer for local health data', () => {
+  const manifest = stripXmlComments(
+    readFileSync(
+      new URL(
+        '../../android/app/src/main/AndroidManifest.xml',
+        import.meta.url
+      ),
+      'utf8'
+    )
+  );
+  assert.match(manifest, /<application\b[^>]*\sandroid:allowBackup="false"/);
+  assert.match(
+    manifest,
+    /<application\b[^>]*\sandroid:dataExtractionRules="@xml\/data_extraction_rules"/
+  );
+  assert.match(manifest, /<application\b[^>]*\stools:targetApi="31"/);
+});
+
+test('data_extraction_rules.xml excludes local data from both cloud backup and device transfer', () => {
+  const rules = stripXmlComments(
+    readFileSync(
+      new URL(
+        '../../android/app/src/main/res/xml/data_extraction_rules.xml',
+        import.meta.url
+      ),
+      'utf8'
+    )
+  );
+  for (const section of ['cloud-backup', 'device-transfer']) {
+    const match = rules.match(
+      new RegExp(`<${section}\\b[^>]*>([\\s\\S]*?)</${section}>`)
+    );
+    assert.ok(match, `missing <${section}> section`);
+    for (const domain of [
+      'root',
+      'file',
+      'database',
+      'sharedpref',
+      'external',
+    ]) {
+      assert.match(
+        match[1],
+        new RegExp(`<exclude\\s+domain="${domain}"\\s+path="\\."\\s*/>`),
+        `missing exclude for ${domain} in <${section}>`
+      );
+    }
+  }
+});
+
+test('proguard-rules.pro keeps app activity, plugins, and background workout worker', () => {
+  const rules = readFileSync(
+    new URL('../../android/app/proguard-rules.pro', import.meta.url),
     'utf8'
   );
-  assert.match(manifest, /<application\b[^>]*\bandroid:allowBackup="false"/);
+  for (const className of [
+    'com.energymap.tracker.MainActivity',
+    'com.energymap.tracker.HealthNutritionPlugin',
+    'com.energymap.tracker.NotificationReliabilityPlugin',
+    'com.energymap.tracker.WorkoutDetailsPlugin',
+    'com.energymap.tracker.UnimportedWorkoutWorker',
+  ]) {
+    assert.ok(
+      rules.includes(`-keep class ${className}`) ||
+        rules.includes(`-keep public class ${className}`),
+      `missing ProGuard keep rule for ${className}`
+    );
+  }
+  assert.match(rules, /^-keepattributes\s+SourceFile,LineNumberTable/m);
 });

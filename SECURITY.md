@@ -292,7 +292,8 @@ risk instead of rediscovering it. They are not unreported vulnerabilities.
    nutrition and step history sit in IndexedDB and Capacitor Preferences. There is no additional
    at-rest encryption layer beyond what the platform provides (device encryption, app sandboxing).
    Anyone with an unlocked device (or an unencrypted non-Android device backup; Android disables
-   cloud backup via `android:allowBackup="false"` in `android/app/src/main/AndroidManifest.xml`)
+   cloud backup via `android:allowBackup="false"` and API 31+ cloud backup / device-to-device
+   transfer via `android/app/src/main/res/xml/data_extraction_rules.xml`)
    can read it.
 7. **Query text leaves the device when online features are used.** Online catalog search, barcode
    lookup and AI chat necessarily forward the query, barcode or prompt (and any attached image) to
@@ -458,7 +459,8 @@ consumer if one is ever added.
 - No SBOM beyond `THIRD_PARTY_NOTICES.md`.
 - No reproducible-build or artifact-provenance attestation for the native binaries.
 - Android release builds currently keep `minifyEnabled false` in `android/app/build.gradle`
-  pending release QA of ProGuard/R8 shrinking rules.
+  (keep rules are prepared in `android/app/proguard-rules.pro`) pending device/emulator release
+  QA of R8 shrinking.
 
 **Note on Swift coverage:** Swift analysis is deliberately best-effort. Its workflow is path-gated to
 iOS-relevant changes and its job is `continue-on-error`, because CodeQL supports only `autobuild` and
