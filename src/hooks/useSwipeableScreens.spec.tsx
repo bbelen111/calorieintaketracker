@@ -364,6 +364,54 @@ describe('useSwipeableScreens', () => {
     });
   });
 
+  describe('page height', () => {
+    const SCREENS = KEYS.map((_, index) => index);
+    /** The screens that give the page its height. */
+    const sizing = (view: ReturnType<typeof render>) =>
+      SCREENS.filter(
+        (index) => view.getByTestId(`slide-${index}`).style.maxHeight !== '0px'
+      );
+
+    it('comes from the screen in view alone', () => {
+      const { state, view } = mountCarousel();
+      const viewport = view.getByTestId('viewport');
+      expect(sizing(view)).toEqual([2]);
+
+      // A drag keeps it, and a rejected one too.
+      drag(viewport, 300, 270);
+      expect(sizing(view)).toEqual([2]);
+      release(viewport);
+      expect(sizing(view)).toEqual([2]);
+
+      act(() => {
+        state.api!.goToScreen(4);
+      });
+      expect(sizing(view)).toEqual([4]);
+    });
+
+    it('changes only after the page has jumped to the top', () => {
+      let sizingAtJump: number[] = [];
+      const { state, view } = mountCarousel({
+        scrollPageTo: () => {
+          sizingAtJump = sizing(view);
+        },
+      });
+
+      act(() => {
+        state.api!.goToScreen(3);
+      });
+      expect(sizingAtJump).toEqual([2]);
+      expect(sizing(view)).toEqual([3]);
+    });
+
+    it('follows the screen in view to its new slot', () => {
+      const { rerender, view } = mountCarousel({ screenKeys: KEYS });
+
+      rerender({ screenKeys: ['c', 'a', 'b', 'd', 'e'] });
+      expect(sizing(view)).toEqual([0]);
+    });
+  });
+
   it('keeps the screen in view when the order changes', () => {
     const { state, rerender, transformOf, progress } = mountCarousel({
       initialScreen: 2,

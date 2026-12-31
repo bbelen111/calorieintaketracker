@@ -144,6 +144,10 @@ const createIdleGesture = (): Gesture => ({
  * leaving slide is held where it was, and a neighbour dragged in while the page is
  * scrolled is laid at the height it will land on. `translate` is separate from
  * `transform`, so these shifts are never animated by the settle transition.
+ *
+ * Only the screen that owns the scroll gives the page its height. The others are
+ * held at `max-height: 0` and paint past it, so a long screen never leaves a
+ * shorter one with empty space to scroll through.
  */
 export const useSwipeableScreens = (
   totalScreens: number,
@@ -363,6 +367,17 @@ export const useSwipeableScreens = (
     []
   );
 
+  // Gives the page the height of `owner` alone. Not `height: 0`, which would
+  // collapse a screen root sized in percent.
+  const setScrollOwner = useCallback((owner: number) => {
+    scrollOwnerRef.current = owner;
+    slideElementsRef.current.forEach((element, index) => {
+      if (element) {
+        element.style.maxHeight = index === owner ? '' : '0px';
+      }
+    });
+  }, []);
+
   // A swipe is starting: lay every other screen at the height it will land on.
   const layOtherScreensAtTop = useCallback(() => {
     const scrolledBy = readPageScroll();
@@ -375,18 +390,21 @@ export const useSwipeableScreens = (
 
   // Another screen was chosen: jump the page to the top while the leaving slide
   // is held in place. It happens once per navigation, in the task that starts
-  // the settle.
+  // the settle. The page takes the new screen's height only after the jump, so
+  // the browser never clamps the old scroll first.
   const handOffScroll = useCallback(
     (targetScreen: number) => {
       const owner = scrollOwnerRef.current;
       if (targetScreen === owner) {
         return;
       }
-      scrollOwnerRef.current = targetScreen;
 
       const scrolledBy = readPageScroll();
+      // Also at the top: the page is about to change height, and the caller may
+      // have to cover that.
+      scrollPageToRef.current(0);
+      setScrollOwner(targetScreen);
       if (scrolledBy > 0) {
-        scrollPageToRef.current(0);
         for (let index = 0; index < screenCount; index += 1) {
           setScrollShift(index, index === owner ? -scrolledBy : 0);
         }
@@ -394,7 +412,7 @@ export const useSwipeableScreens = (
       // Only still shifted when a settle away from this screen was turned back.
       setScrollShift(targetScreen, 0, { fade: true });
     },
-    [screenCount, setScrollShift]
+    [screenCount, setScrollOwner, setScrollShift]
   );
 
   const clearScrollShifts = useCallback(
@@ -444,6 +462,7 @@ export const useSwipeableScreens = (
           node.style.willChange = '';
           node.style.transition = 'none';
           node.style.transform = buildSlideTransform(offsets[index], index);
+          node.style.maxHeight = index === scrollOwnerRef.current ? '' : '0px';
           slideOffsetsRef.current[index] = offsets[index];
         }
       ),
@@ -627,7 +646,7 @@ export const useSwipeableScreens = (
     dragStartPositionRef.current = position;
     pendingPositionRef.current = position;
     commitPosition(position, { animate: false });
-    scrollOwnerRef.current = currentScreen;
+    setScrollOwner(currentScreen);
     clearScrollShifts();
   }, [
     cancelPendingDragFrame,
@@ -636,6 +655,7 @@ export const useSwipeableScreens = (
     commitPosition,
     currentScreen,
     layoutKey,
+    setScrollOwner,
   ]);
 
   // Keep the swipe-affordance custom property in sync after screen changes,

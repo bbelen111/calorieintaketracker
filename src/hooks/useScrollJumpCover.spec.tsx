@@ -11,7 +11,7 @@ import {
 const HEADER = { top: 10, height: 100 };
 const BAR = { top: 120, height: 80 };
 
-const Harness = ({ to }: { to: number }) => {
+const Harness = ({ to, from }: { to: number; from?: number }) => {
   const { headerRef, veilRef, coverScrollJump } = useScrollJumpCover();
   return (
     <div>
@@ -22,7 +22,7 @@ const Harness = ({ to }: { to: number }) => {
       <div data-testid="bar" />
       <button
         type="button"
-        onClick={() => coverScrollJump(to, screen.getByTestId('bar'))}
+        onClick={() => coverScrollJump(to, screen.getByTestId('bar'), from)}
       >
         jump
       </button>
@@ -57,11 +57,12 @@ describe('useScrollJumpCover', () => {
     Element.prototype.animate = originalAnimate;
     vi.restoreAllMocks();
     resetMotionMode();
+    document.documentElement.removeAttribute('data-backdrop');
   });
 
-  const jump = (from: number, to: number) => {
+  const jump = (from: number, to: number, pulledUpFrom?: number) => {
     scrollY = from;
-    render(<Harness to={to} />);
+    render(<Harness to={to} from={pulledUpFrom} />);
     act(() => screen.getByRole('button').click());
   };
 
@@ -103,6 +104,28 @@ describe('useScrollJumpCover', () => {
     const index = animate.mock.contexts.indexOf(veil);
     animate.mock.results[index].value.onfinish();
     expect(veil).toHaveStyle({ visibility: 'hidden', top: '0px' });
+  });
+
+  it('starts from where the page was when the browser has pulled it up', () => {
+    jump(0, 0, 150);
+
+    expect(framesOf('bar')![0]).toEqual({
+      opacity: 1,
+      transform: 'translateY(-150px)',
+    });
+    expect(screen.getByTestId('old-backdrop').style.transform).toBe(
+      'translateY(-150px)'
+    );
+  });
+
+  it('covers a page that only changes height when the backdrop spans it', () => {
+    jump(0, 0);
+    expect(animate).not.toHaveBeenCalled();
+
+    document.documentElement.setAttribute('data-backdrop', 'gradient');
+    act(() => screen.getByRole('button').click());
+    expect(framesOf('veil')).toEqual([{ opacity: 1 }, { opacity: 0 }]);
+    expect(framesOf('header')).toBeUndefined();
   });
 
   it('only fades with reduced motion, and only jumps with motion off', () => {

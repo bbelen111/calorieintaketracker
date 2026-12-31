@@ -7,9 +7,23 @@ import {
   isMotionOff,
   prefersReducedMotion,
 } from '../utils/visuals/motionPreference.ts';
+import { BACKDROP_STYLE_ATTRIBUTE } from '../constants/appearance/backdrop.ts';
 
-/** Scroll the page to `top` in one step, with the jump covered. */
-export type CoverScrollJump = (top: number, tabBar?: Element | null) => void;
+/**
+ * Scroll the page to `top` in one step, with the jump covered. `from` is where the
+ * page was, for a caller whose new content is so short that the browser has
+ * already pulled the scroll up.
+ */
+export type CoverScrollJump = (
+  top: number,
+  tabBar?: Element | null,
+  from?: number
+) => void;
+
+// The gradient spans the whole page, so it shifts when only the height changes.
+const isBackdropPageSized = () =>
+  document.documentElement.getAttribute(BACKDROP_STYLE_ATTRIBUTE) ===
+  'gradient';
 
 export const jumpPageTo = (top: number) =>
   window.scrollTo({ top, behavior: 'instant' });
@@ -40,7 +54,7 @@ export const useScrollJumpCover = () => {
   const veilRef = useRef<HTMLDivElement>(null);
   const runningRef = useRef(new Map<Element, Animation>());
 
-  const coverScrollJump = useCallback<CoverScrollJump>((top, tabBar) => {
+  const coverScrollJump = useCallback<CoverScrollJump>((top, tabBar, prev) => {
     const header = headerRef.current;
     const veil = veilRef.current;
     const oldBackdrop = veil?.firstElementChild;
@@ -55,12 +69,19 @@ export const useScrollJumpCover = () => {
       return;
     }
 
+    const scrolledNow = window.scrollY;
+    const from = prev ?? scrolledNow;
+    if (from === top && !isBackdropPageSized()) return;
+
     const running = runningRef.current;
-    const from = window.scrollY;
-    const pageHeight = veil.parentElement.offsetHeight;
+    // Never shorter than what was on screen.
+    const pageHeight = Math.max(
+      veil.parentElement.offsetHeight,
+      from + window.innerHeight
+    );
     const bars = (tabBar ? [header, tabBar] : [header]).map((element) => ({
       element,
-      shownTop: element.getBoundingClientRect().top,
+      shownTop: element.getBoundingClientRect().top + scrolledNow - from,
       shownOpacity: running.has(element)
         ? Number(getComputedStyle(element).opacity)
         : 1,
@@ -98,6 +119,7 @@ export const useScrollJumpCover = () => {
     plans.forEach(
       ({ element, offset, shownOpacity, wasVisible, isVisible }) => {
         if (!wasVisible && !isVisible) return;
+        if (isVisible && offset === 0 && shownOpacity === 1) return;
 
         const travel = isReduced ? 0 : FADE_TRAVEL_PX;
         let frames: Keyframe[];

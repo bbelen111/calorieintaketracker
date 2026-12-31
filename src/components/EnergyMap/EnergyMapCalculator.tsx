@@ -2760,12 +2760,12 @@ export const EnergyMapCalculator = () => {
 
   return (
     <div
-      className="app-backdrop min-h-screen p-4 md:p-6"
+      className="app-backdrop flex min-h-screen flex-col p-4 md:p-6"
       style={{
         paddingTop: 'calc(var(--spacing) * 4 + var(--sat))',
-        // Extra bottom space clears the floating glass tab bar. The value is
-        // derived from ScreenTabs' own geometry so the two cannot drift apart.
-        paddingBottom: `calc(${SCREEN_TABS_BOTTOM_CLEARANCE_PX}px + var(--sab))`,
+        // The carousel viewport carries the bottom space, so it can be swiped
+        // all the way down.
+        paddingBottom: 0,
         paddingLeft: 'calc(var(--spacing) * 4 + var(--sal))',
         paddingRight: 'calc(var(--spacing) * 4 + var(--sar))',
       }}
@@ -2831,7 +2831,7 @@ export const EnergyMapCalculator = () => {
         loop={loopScreens}
       />
 
-      <div className="max-w-6xl mx-auto space-y-6">
+      <div className="flex w-full max-w-6xl flex-1 flex-col mx-auto space-y-6">
         {/* Top header zone: eyebrow + fused actions + tappable companion pill */}
         <div ref={headerRef}>
           <AppHeader
@@ -2878,10 +2878,18 @@ export const EnergyMapCalculator = () => {
           />
         </div>
 
-        <div className="relative">
+        <div className="relative flex flex-1 flex-col">
+          {/* Reaches the bottom of the page, so a short screen can be swiped
+              from the space below it and the edge guards cover a longer
+              neighbour's whole peek. */}
           <div
             ref={viewportRef}
-            className="relative -mx-4 md:-mx-6 overflow-x-clip touch-pan-y cursor-grab active:cursor-grabbing"
+            className="relative -mx-4 md:-mx-6 flex-1 overflow-x-clip touch-pan-y cursor-grab active:cursor-grabbing"
+            style={{
+              // Clears the floating glass tab bar. The value is derived from
+              // ScreenTabs' own geometry so the two cannot drift apart.
+              paddingBottom: `calc(${SCREEN_TABS_BOTTOM_CLEARANCE_PX}px + var(--sab))`,
+            }}
             {...handlers}
           >
             {/* Clipped sideways only: a slide leaving a scrolled page reaches up
@@ -2900,10 +2908,9 @@ export const EnergyMapCalculator = () => {
             />
             {/* Pure layout row: each slide positions itself with its own wrapped
                 transform (written imperatively by useSwipeableScreens), so the
-                row is never transformed and its height still tracks the tallest
-                screen while the carousel loops in both directions. `items-start`
-                keeps each slide at its own height instead of stretching sibling
-                slides (and their peek masks) whenever the active screen grows. */}
+                row is never transformed. Its height is that of the screen in view:
+                the hook holds the other slides at `max-height: 0` and they paint
+                past it, so a long screen adds no empty scroll to a short one. */}
             <ScrollJumpContext.Provider value={coverScrollJump}>
               <div className="flex items-start w-full">
                 {screenOrder.map((screenKey, index) => (
