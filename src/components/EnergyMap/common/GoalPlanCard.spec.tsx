@@ -88,7 +88,6 @@ describe('GoalPlanCard', () => {
 
     const card = screen.getByTestId('goal-plan-card');
     expect(card).toHaveAttribute('data-state', 'goal');
-    expect(card).toHaveAttribute('data-hero-style', 'wash');
     expect(card).toHaveTextContent('Moderate Cut');
     expect(screen.getByTestId('goal-plan-day-badge')).toHaveTextContent(
       'Day 23'
@@ -1165,96 +1164,43 @@ describe('GoalPlanCard', () => {
     }
   });
 
-  it('supports all three hero cap appearance styles', () => {
-    const { container, rerender } = render(
-      <GoalPlanCard
-        selectedGoal="cutting"
-        goalConfig={goals.cutting}
-        goalDurationDays={10}
-        weightEntries={[]}
-        dailySnapshots={{}}
-        heroStyle="dissolve"
-      />
+  it('turns the glow on once the hero is seen', () => {
+    let show: (entries: { isIntersecting: boolean }[]) => void = () => {};
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: typeof show) {
+          show = callback;
+        }
+        observe() {}
+        disconnect() {}
+      }
     );
+    try {
+      const card = (
+        <GoalPlanCard
+          selectedGoal="cutting"
+          goalConfig={goals.cutting}
+          goalDurationDays={10}
+          weightEntries={[]}
+          dailySnapshots={{}}
+        />
+      );
+      const { unmount } = render(card);
+      const glow = () => screen.getByTestId('hero-glow');
+      // The page's own text colour is white in the light themes too.
+      expect(glow().nextElementSibling).toHaveClass('text-foreground');
+      expect(glow()).toHaveAttribute('data-revealed', 'false');
+      act(() => show([{ isIntersecting: true }]));
+      expect(glow()).toHaveAttribute('data-revealed', 'true');
 
-    const card = screen.getByTestId('goal-plan-card');
-    expect(card).toHaveAttribute('data-hero-style', 'dissolve');
-    expect(
-      container.querySelector('[data-hero-backdrop="dissolve"]')
-    ).toBeInTheDocument();
-
-    rerender(
-      <GoalPlanCard
-        selectedGoal="cutting"
-        goalConfig={goals.cutting}
-        goalDurationDays={10}
-        weightEntries={[]}
-        dailySnapshots={{}}
-        heroStyle="arch"
-      />
-    );
-    expect(card).toHaveAttribute('data-hero-style', 'arch');
-    expect(
-      container.querySelector('[data-hero-backdrop="arch"] svg')
-    ).toBeInTheDocument();
-
-    rerender(
-      <GoalPlanCard
-        selectedGoal="cutting"
-        goalConfig={goals.cutting}
-        goalDurationDays={10}
-        weightEntries={[]}
-        dailySnapshots={{}}
-        heroStyle="wash"
-        onGoalClick={vi.fn()}
-      />
-    );
-    expect(card).toHaveAttribute('data-hero-style', 'wash');
-    expect(
-      container.querySelector('[data-hero-backdrop="wash"]')
-    ).toBeInTheDocument();
-    const changeGoalBtn = screen.getByRole('button', { name: 'Change goal' });
-    expect(changeGoalBtn).toHaveClass(
-      'border-foreground/20',
-      'bg-surface/75',
-      'text-foreground'
-    );
-    expect(changeGoalBtn).not.toHaveClass('text-accent-blue');
-
-    rerender(
-      <GoalPlanCard
-        selectedGoal="cutting"
-        goalConfig={goals.cutting}
-        goalDurationDays={10}
-        weightEntries={[]}
-        dailySnapshots={{}}
-        heroStyle="invalid-style"
-      />
-    );
-    expect(card).toHaveAttribute('data-hero-style', 'wash');
-  });
-
-  it('ends the card right under the tiles, inside the tint only for the wash', () => {
-    const tiles = (heroStyle: string) => (
-      <GoalPlanCard
-        selectedGoal="cutting"
-        goalConfig={goals.cutting}
-        goalDurationDays={10}
-        weightEntries={[]}
-        dailySnapshots={{}}
-        heroStyle={heroStyle}
-        straddlingTiles={<div>Tiles</div>}
-      />
-    );
-    const { rerender } = render(tiles('dissolve'));
-    const card = screen.getByTestId('goal-plan-card');
-    const wrapper = screen.getByText('Tiles').parentElement;
-    expect(card).toHaveClass('pb-2');
-    expect(wrapper).toHaveClass('pb-3');
-
-    rerender(tiles('wash'));
-    expect(card).not.toHaveClass('pb-2');
-    expect(wrapper).toHaveClass('pb-5');
+      // It stays on when the card is mounted anew.
+      unmount();
+      render(card);
+      expect(glow()).toHaveAttribute('data-revealed', 'true');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('uses a 2-column grid for the top readout row when a top tile is rendered', () => {

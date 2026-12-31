@@ -318,18 +318,13 @@
     --accent-coral: 255 111 97; /* Coral 500 */
 
     /* Home hero straddling cap tokens — Dark */
-    --on-goal-yellow: 15 23 42;
-    --on-goal-green: 255 255 255;
-    --on-goal-blue: 255 255 255;
-    --on-goal-purple: 255 255 255;
-    --on-goal-orange: 255 255 255;
     --hero-tile-opaque: color-mix(
       in srgb,
       rgb(var(--surface)) 76%,
       rgb(var(--surface-highlight))
     );
-    --hero-wash-alpha-strong: 0.54;
-    --hero-wash-alpha-mid: 0.24;
+    --hero-glow-alpha-strong: 0.54;
+    --hero-glow-alpha-mid: 0.24;
   }
 
   /* Light Theme */
@@ -378,14 +373,9 @@
     --accent-coral: 222 80 62; /* Coral 600 */
 
     /* Home hero straddling cap tokens — Light */
-    --on-goal-yellow: 255 255 255;
-    --on-goal-green: 255 255 255;
-    --on-goal-blue: 255 255 255;
-    --on-goal-purple: 255 255 255;
-    --on-goal-orange: 255 255 255;
     --hero-tile-opaque: rgb(var(--surface));
-    --hero-wash-alpha-strong: 0.44;
-    --hero-wash-alpha-mid: 0.2;
+    --hero-glow-alpha-strong: 0.44;
+    --hero-glow-alpha-mid: 0.2;
   }
 
   /* AMOLED Dark Theme (True Black) */
@@ -425,18 +415,13 @@
     --accent-coral: 255 111 97; /* Coral 500 */
 
     /* Home hero straddling cap tokens — AMOLED Dark */
-    --on-goal-yellow: 15 23 42;
-    --on-goal-green: 255 255 255;
-    --on-goal-blue: 255 255 255;
-    --on-goal-purple: 255 255 255;
-    --on-goal-orange: 255 255 255;
     --hero-tile-opaque: color-mix(
       in srgb,
       rgb(var(--surface)) 76%,
       rgb(var(--surface-highlight))
     );
-    --hero-wash-alpha-strong: 0.54;
-    --hero-wash-alpha-mid: 0.24;
+    --hero-glow-alpha-strong: 0.54;
+    --hero-glow-alpha-mid: 0.24;
   }
 
   /* Forest Theme — deep evergreen surfaces with crisp botanical accents */
@@ -475,18 +460,13 @@
     --accent-coral: 251 146 120; /* Coral */
 
     /* Home hero straddling cap tokens — Forest */
-    --on-goal-yellow: 15 23 42;
-    --on-goal-green: 15 23 42;
-    --on-goal-blue: 255 255 255;
-    --on-goal-purple: 15 23 42;
-    --on-goal-orange: 255 255 255;
     --hero-tile-opaque: color-mix(
       in srgb,
       rgb(var(--surface)) 76%,
       rgb(var(--surface-highlight))
     );
-    --hero-wash-alpha-strong: 0.54;
-    --hero-wash-alpha-mid: 0.24;
+    --hero-glow-alpha-strong: 0.54;
+    --hero-glow-alpha-mid: 0.24;
   }
 
   /* Dawn Theme — warm paper surfaces with earthy, high-contrast accents */
@@ -534,14 +514,9 @@
     --accent-coral: 194 65 12; /* Burnt orange */
 
     /* Home hero straddling cap tokens — Dawn */
-    --on-goal-yellow: 255 255 255;
-    --on-goal-green: 255 255 255;
-    --on-goal-blue: 255 255 255;
-    --on-goal-purple: 255 255 255;
-    --on-goal-orange: 255 255 255;
     --hero-tile-opaque: rgb(var(--surface));
-    --hero-wash-alpha-strong: 0.44;
-    --hero-wash-alpha-mid: 0.2;
+    --hero-glow-alpha-strong: 0.44;
+    --hero-glow-alpha-mid: 0.2;
   }
 
   /* Dusk Theme — plum shadows with ember highlights for a softer night mode */
@@ -580,18 +555,13 @@
     --accent-coral: 253 186 116; /* Coral */
 
     /* Home hero straddling cap tokens — Dusk */
-    --on-goal-yellow: 30 20 42;
-    --on-goal-green: 30 20 42;
-    --on-goal-blue: 30 20 42;
-    --on-goal-purple: 30 20 42;
-    --on-goal-orange: 30 20 42;
     --hero-tile-opaque: color-mix(
       in srgb,
       rgb(var(--surface)) 76%,
       rgb(var(--surface-highlight))
     );
-    --hero-wash-alpha-strong: 0.54;
-    --hero-wash-alpha-mid: 0.24;
+    --hero-glow-alpha-strong: 0.54;
+    --hero-glow-alpha-mid: 0.24;
   }
 
   /* Midnight Theme — near-black navy with clear arctic-blue instrumentation */
@@ -630,18 +600,13 @@
     --accent-coral: 251 146 120; /* Coral */
 
     /* Home hero straddling cap tokens — Midnight */
-    --on-goal-yellow: 15 23 42;
-    --on-goal-green: 15 23 42;
-    --on-goal-blue: 255 255 255;
-    --on-goal-purple: 15 23 42;
-    --on-goal-orange: 255 255 255;
     --hero-tile-opaque: color-mix(
       in srgb,
       rgb(var(--surface)) 76%,
       rgb(var(--surface-highlight))
     );
-    --hero-wash-alpha-strong: 0.54;
-    --hero-wash-alpha-mid: 0.24;
+    --hero-glow-alpha-strong: 0.54;
+    --hero-glow-alpha-mid: 0.24;
   }
 
   /* Status bar vignette - gradient overlay at top of screen */
@@ -1656,44 +1621,32 @@
   }
 
   /*
-    Home hero straddling cap treatments (Settings -> Appearance -> Home card).
-    Keyed off `--hero-goal-rgb` (set inline by GoalPlanCard / Settings preview)
-    so every goal hue and all 7 themes resolve cleanly with zero hardcoded RGBs.
+    The light over the Home hero, in the goal's colour (`--hero-goal-rgb`, set
+    inline by GoalPlanCard and the Settings preview). It comes on once, when Home
+    is first on screen (useRevealOnce): it grows from its source, so the layer
+    reaches past the card on both sides, to where the light has faded out.
   */
-  .home-hero-cap-dissolve {
-    height: calc(100% - 28px);
-    background-image:
-      linear-gradient(
-        to bottom,
-        rgb(255 255 255 / 0.12),
-        rgb(255 255 255 / 0) 48%
-      ),
-      linear-gradient(
-        to bottom,
-        rgb(var(--hero-goal-rgb)) 0%,
-        rgb(var(--hero-goal-rgb)) 74%,
-        rgb(var(--hero-goal-rgb) / 0.36) 88%,
-        rgb(var(--hero-goal-rgb) / 0) 100%
-      );
-  }
-
-  .home-hero-cap-arch-fill {
-    background-color: rgb(var(--hero-goal-rgb));
-    background-image: linear-gradient(
-      to bottom,
-      rgb(255 255 255 / 0.12),
-      rgb(255 255 255 / 0) 58%,
-      rgb(0 0 0 / 0.05)
-    );
-  }
-
-  .home-hero-cap-wash {
+  .home-hero-glow {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -85%;
+    width: 210%;
     background-image: radial-gradient(
-      125% 115% at 20% 0%,
-      rgb(var(--hero-goal-rgb) / var(--hero-wash-alpha-strong)) 0%,
-      rgb(var(--hero-goal-rgb) / var(--hero-wash-alpha-mid)) 52%,
+      59.5% 115% at 50% 0%,
+      rgb(var(--hero-goal-rgb) / var(--hero-glow-alpha-strong)) 0%,
+      rgb(var(--hero-goal-rgb) / var(--hero-glow-alpha-mid)) 52%,
       transparent 84%
     );
+    transform-origin: 50% 0;
+    transition:
+      opacity 900ms cubic-bezier(0.33, 0, 0.2, 1) 250ms,
+      transform 1200ms cubic-bezier(0.22, 1, 0.36, 1) 250ms;
+  }
+
+  [data-revealed='false'] .home-hero-glow {
+    opacity: 0;
+    transform: scale(0.45);
   }
 
   .home-hero-straddle-tile {
@@ -2870,6 +2823,7 @@
       .activity-scene-draw,
       .activity-steps-week,
       .activity-steps-day,
+      .home-hero-glow,
       .chart-reveal-frame,
       .chart-reveal-lines,
       .chart-reveal-now

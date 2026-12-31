@@ -26,10 +26,6 @@ import {
   normalizeBackdropStyleKey,
 } from '../../constants/appearance/backdrop.ts';
 import {
-  DEFAULT_HOME_HERO_STYLE_KEY,
-  normalizeHomeHeroStyleKey,
-} from '../../constants/appearance/homeHeroStyle.ts';
-import {
   DEFAULT_HERO_ACTION_METRIC,
   DEFAULT_HERO_TILE_LEFT_METRIC,
   DEFAULT_HERO_TILE_RIGHT_METRIC,
@@ -1564,7 +1560,6 @@ export const getDefaultEnergyMapData = (): UserData => ({
   gender: 'male',
   theme: 'auto', // 'auto' | 'dark' | 'light' | 'amoled_dark' | 'forest' | 'dawn' | 'dusk' | 'midnight'
   backdropStyle: DEFAULT_BACKDROP_STYLE_KEY, // 'spotlight' | 'gradient' | 'plain' (screen backdrop)
-  homeHeroStyle: DEFAULT_HOME_HERO_STYLE_KEY, // 'dissolve' | 'arch' | 'wash' (Home card cap style)
   fontScale: DEFAULT_FONT_SCALE_KEY, // 'small' | 'default' | 'large' | 'xlarge' (text only)
   uiDensity: DEFAULT_UI_DENSITY_KEY, // 'compact' | 'default' | 'comfortable' (spacing/size unit)
   onTargetToleranceKcal: DEFAULT_ON_TARGET_TOLERANCE_KCAL, // 50 | 100 | 150 | 250: Daily Ledger "on target" band
@@ -1915,11 +1910,17 @@ function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
     fallback: defaults.selectedTrainingType,
   });
 
-  const { injectCalorieTargetStepsToTdee: _legacyInjectSteps, ...restInput } =
-    normalizedInput as typeof normalizedInput & {
-      injectCalorieTargetStepsToTdee?: unknown;
-    };
+  // Settings that no longer exist, left out so the next save drops them.
+  const {
+    injectCalorieTargetStepsToTdee: _legacyInjectSteps,
+    homeHeroStyle: _legacyHomeHeroStyle,
+    ...restInput
+  } = normalizedInput as typeof normalizedInput & {
+    injectCalorieTargetStepsToTdee?: unknown;
+    homeHeroStyle?: unknown;
+  };
   void _legacyInjectSteps;
+  void _legacyHomeHeroStyle;
 
   return {
     ...defaults,
@@ -1931,7 +1932,6 @@ function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
     fontScale: normalizeFontScaleKey(normalizedInput.fontScale),
     uiDensity: normalizeUiDensityKey(normalizedInput.uiDensity),
     backdropStyle: normalizeBackdropStyleKey(normalizedInput.backdropStyle),
-    homeHeroStyle: normalizeHomeHeroStyleKey(normalizedInput.homeHeroStyle),
     onTargetToleranceKcal: normalizeOnTargetTolerance(
       normalizedInput.onTargetToleranceKcal
     ),

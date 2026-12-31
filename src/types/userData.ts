@@ -96,7 +96,6 @@ export interface UserData extends HistoryData {
 
   theme: string;
   backdropStyle: string;
-  homeHeroStyle: string;
   fontScale: string;
   uiDensity: string;
   motionPreference: string;

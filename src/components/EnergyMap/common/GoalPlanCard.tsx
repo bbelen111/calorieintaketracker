@@ -5,12 +5,8 @@ import {
   PhaseIcon,
 } from '../../../constants/appearance/appIcons.ts';
 import { useUnits } from '../../../hooks/useUnits.ts';
-import {
-  DEFAULT_HOME_HERO_STYLE_KEY,
-  isSurfaceNativeHomeHeroStyle,
-  normalizeHomeHeroStyleKey,
-  resolveGoalCapTokenVars,
-} from '../../../constants/appearance/homeHeroStyle.ts';
+import { useRevealOnce } from '../../../hooks/useRevealOnce.ts';
+import { resolveGoalColorVar } from '../../../constants/appearance/goalColorVar.ts';
 import {
   describeActiveGoalTarget,
   describeGoal,
@@ -88,7 +84,6 @@ interface GoalCapReadoutProps {
   description?: string;
   calorieSummary: ReturnType<typeof BuildGoalTileCalorieSummary>;
   onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
-  isSurfaceNative?: boolean;
 }
 
 interface AdherenceSplitCellProps {
@@ -147,7 +142,6 @@ export interface GoalPlanCardProps extends Pick<
   onOpenGoalInfo?: () => void;
   onOpenActivePhase?: () => void;
   showPhasePrompt?: boolean;
-  heroStyle?: string;
   heroTopTile?: ReactNode;
   heroActionPill?: ReactNode;
   straddlingTiles?: ReactNode;
@@ -180,49 +174,21 @@ const SPLIT_CELL_BUTTON_CLASS =
   'flex flex-1 flex-col w-[calc(100%+var(--spacing)*3)] text-left rounded-xl -m-1.5 p-1.5 transition-colors pressable-inline focus-ring md:hover:bg-surface-highlight/50';
 
 /**
- * Shared cap backdrop layer for the 3 locked-in Appearance -> Home card styles.
- * Reused by `HomeLayoutSettingsSection` so its live preview always stays 1:1.
+ * The light in the goal's colour behind the hero. With `comesOn` it lights up
+ * once, when first on screen; the Settings preview shows it already lit.
  */
-export const GoalCapBackdrop = ({ heroStyle }: { heroStyle?: string }) => {
-  const styleKey = normalizeHomeHeroStyleKey(heroStyle);
-
-  if (styleKey === 'arch') {
-    return (
-      <div
-        aria-hidden="true"
-        data-hero-backdrop="arch"
-        className="pointer-events-none absolute inset-x-0 top-0 flex flex-col"
-        style={{ height: 'calc(100% - 26px)' }}
-      >
-        <div className="home-hero-cap-arch-fill flex-1" />
-        <svg
-          viewBox="0 0 360 22"
-          preserveAspectRatio="none"
-          className="-mt-px block h-[22px] w-full shrink-0"
-          style={{ fill: 'rgb(var(--hero-goal-rgb))' }}
-        >
-          <path d="M0,0 L360,0 L360,2 Q180,22 0,2 Z" />
-        </svg>
-      </div>
-    );
-  }
-
-  if (styleKey === 'wash') {
-    return (
-      <div
-        aria-hidden="true"
-        data-hero-backdrop="wash"
-        className="home-hero-cap-wash pointer-events-none absolute inset-0"
-      />
-    );
-  }
-
+export const HeroGlow = ({ comesOn = false }: { comesOn?: boolean }) => {
+  const { ref, isRevealed } = useRevealOnce('home-hero-glow');
   return (
     <div
+      ref={comesOn ? ref : undefined}
       aria-hidden="true"
-      data-hero-backdrop="dissolve"
-      className="home-hero-cap-dissolve pointer-events-none absolute inset-x-0 top-0"
-    />
+      data-testid="hero-glow"
+      data-revealed={!comesOn || isRevealed}
+      className="pointer-events-none absolute inset-0 overflow-hidden"
+    >
+      <div className="home-hero-glow" />
+    </div>
   );
 };
 
@@ -284,7 +250,6 @@ const GoalCapReadout = ({
   description,
   calorieSummary,
   onClick,
-  isSurfaceNative = false,
 }: GoalCapReadoutProps) => {
   const { isSeen: hintSeen, markSeen: markHintSeen } = useCardHint(
     CARD_HINT_KEYS.HOME_GOAL
@@ -373,11 +338,7 @@ const GoalCapReadout = ({
         hintKey={CARD_HINT_KEYS.HOME_GOAL}
         className="pt-1.5"
       >
-        <span
-          className={`inline-flex items-center gap-0.5 text-xs font-semibold ${
-            isSurfaceNative ? 'text-foreground/85' : 'opacity-90'
-          }`}
-        >
+        <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-foreground/85">
           <span>Tap for breakdown</span>
           <ChevronRight size={13} aria-hidden="true" />
         </span>
@@ -1251,7 +1212,6 @@ export interface GoalTodayCardProps {
   onOpenBreakdown?: GoalCapReadoutProps['onClick'];
   onOpenGoalInfo?: () => void;
   onOpenActivePhase?: () => void;
-  heroStyle?: string;
   heroTopTile?: ReactNode;
   heroActionPill?: ReactNode;
   straddlingTiles?: ReactNode;
@@ -1268,7 +1228,6 @@ export const GoalTodayCard = ({
   onOpenBreakdown,
   onOpenGoalInfo,
   onOpenActivePhase,
-  heroStyle = DEFAULT_HOME_HERO_STYLE_KEY,
   heroTopTile = null,
   heroActionPill = null,
   straddlingTiles = null,
@@ -1278,43 +1237,27 @@ export const GoalTodayCard = ({
   }
 
   const topTile = heroTopTile ?? heroActionPill;
-  const resolvedHeroStyle = normalizeHomeHeroStyleKey(heroStyle);
-  const isSurfaceNative = isSurfaceNativeHomeHeroStyle(resolvedHeroStyle);
-  const { colorVar, inkVar } = resolveGoalCapTokenVars(goalConfig.color);
   const GoalIcon = goalConfig.icon;
-  const capVars = {
-    '--hero-goal-rgb': `var(${colorVar})`,
-    '--hero-goal-ink': `var(${inkVar})`,
+  const glowVars = {
+    '--hero-goal-rgb': `var(${resolveGoalColorVar(goalConfig.color)})`,
   };
-  const capInkStyle = isSurfaceNative
-    ? undefined
-    : { color: 'rgb(var(--hero-goal-ink))' };
-  const capActionClass = isSurfaceNative
-    ? 'border border-foreground/20 bg-surface/75 text-foreground shadow-sm md:hover:bg-surface'
-    : 'border border-current/20 bg-current/12 text-current md:hover:bg-current/20';
-
-  // The wash tints the whole card. The other caps end behind the tiles, so the
-  // space under the tiles stays outside the box their height is measured from.
-  const fillsCard = resolvedHeroStyle === 'wash';
+  const capActionClass =
+    'border border-foreground/20 bg-surface/75 text-foreground shadow-sm md:hover:bg-surface';
 
   return (
     <div
       data-testid="goal-plan-card"
       data-state={model.state}
-      data-hero-style={resolvedHeroStyle}
-      className={`bg-surface rounded-2xl border border-border shadow-lg overflow-hidden ${
-        straddlingTiles && !fillsCard ? 'pb-2 md:pb-3' : ''
-      }`}
+      className="bg-surface rounded-2xl border border-border shadow-lg overflow-hidden"
     >
       {/* Upper Goal Cap + Straddling Configurable Tiles */}
-      <div className="relative" style={capVars}>
-        <GoalCapBackdrop heroStyle={resolvedHeroStyle} />
+      <div className="relative" style={glowVars}>
+        <HeroGlow comesOn />
 
         <div
-          className={`relative z-10 px-5 pt-5 md:px-6 md:pt-6 ${
+          className={`relative z-10 px-5 pt-5 text-foreground md:px-6 md:pt-6 ${
             straddlingTiles ? 'pb-3' : 'pb-4'
           }`}
-          style={capInkStyle}
         >
           {/* Single-line de-cluttered header: goal type only (phase name lives in Card 2) */}
           <div className="flex items-center justify-between gap-2">
@@ -1322,11 +1265,7 @@ export const GoalTodayCard = ({
               {GoalIcon && (
                 <GoalIcon
                   size={19}
-                  className={`shrink-0 ${
-                    isSurfaceNative
-                      ? goalConfig.color.replace('bg-', 'text-')
-                      : ''
-                  }`}
+                  className={`shrink-0 ${goalConfig.color.replace('bg-', 'text-')}`}
                   aria-hidden="true"
                 />
               )}
@@ -1378,11 +1317,7 @@ export const GoalTodayCard = ({
                   type="button"
                   onClick={onOpenGoalInfo}
                   aria-label="About goals"
-                  className={`-m-1.5 p-2 rounded-full transition-opacity pressable-inline focus-ring ${
-                    isSurfaceNative
-                      ? 'text-muted md:hover:text-foreground'
-                      : 'text-current opacity-75 md:hover:opacity-100'
-                  }`}
+                  className="-m-1.5 p-2 rounded-full text-muted transition-opacity pressable-inline focus-ring md:hover:text-foreground"
                 >
                   <Info size={20} />
                 </button>
@@ -1404,7 +1339,6 @@ export const GoalTodayCard = ({
               description={description}
               calorieSummary={calorieSummary}
               onClick={onOpenBreakdown}
-              isSurfaceNative={isSurfaceNative}
             />
             {topTile}
           </div>
@@ -1412,11 +1346,7 @@ export const GoalTodayCard = ({
 
         {/* Opaque straddling HeroActionTiles */}
         {straddlingTiles && (
-          <div
-            className={`relative z-10 px-5 md:px-6 ${
-              fillsCard ? 'pb-5 md:pb-6' : 'pb-3'
-            }`}
-          >
+          <div className="relative z-10 px-5 pb-5 md:px-6 md:pb-6">
             {straddlingTiles}
           </div>
         )}
@@ -1526,7 +1456,6 @@ export const GoalPlanCard = ({
   showPhasePrompt = true,
   dismissedGoalNudge = null,
   onDismissGoalNudge,
-  heroStyle = DEFAULT_HOME_HERO_STYLE_KEY,
   heroTopTile = null,
   heroActionPill = null,
   straddlingTiles = null,
@@ -1565,7 +1494,6 @@ export const GoalPlanCard = ({
         onOpenBreakdown={onOpenBreakdown}
         onOpenGoalInfo={onOpenGoalInfo}
         onOpenActivePhase={onOpenActivePhase}
-        heroStyle={heroStyle}
         heroTopTile={heroTopTile}
         heroActionPill={heroActionPill}
         straddlingTiles={straddlingTiles}
