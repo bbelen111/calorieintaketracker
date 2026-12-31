@@ -2170,6 +2170,10 @@ function mergeWithDefaults(data: StoredUserData | null | undefined): UserData {
       normalizedInput.pinnedCardioTypes,
       defaults.pinnedCardioTypes
     ),
+    pinnedTrainingTypes: normalizeStringArray(
+      normalizedInput.pinnedTrainingTypes,
+      defaults.pinnedTrainingTypes
+    ),
     foodFavourites: Array.isArray(normalizedInput.foodFavourites)
       ? normalizedInput.foodFavourites
       : defaults.foodFavourites,
