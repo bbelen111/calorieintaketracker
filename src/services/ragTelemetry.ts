@@ -780,6 +780,85 @@ const persistTelemetry = async () => {
   ]);
 };
 
+const UNSAFE_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+const isSafeKey = (key: string) => !UNSAFE_OBJECT_KEYS.has(key);
+
+const clonePlainValue = (value: unknown): unknown => {
+  if (Array.isArray(value)) {
+    return value.map((item) => clonePlainValue(item));
+  }
+  if (isRecord(value)) {
+    const copy: Record<string, unknown> = {};
+    for (const key of Object.keys(value)) {
+      if (isSafeKey(key)) {
+        copy[key] = clonePlainValue(value[key]);
+      }
+    }
+    return copy;
+  }
+  return value;
+};
+
+const mergeSnapshotDefaults = (
+  defaults: Record<string, unknown>,
+  incoming: unknown
+): Record<string, unknown> => {
+  const result: Record<string, unknown> = {};
+  const source = isRecord(incoming) ? incoming : null;
+
+  for (const key of Object.keys(defaults)) {
+    if (!isSafeKey(key)) {
+      continue;
+    }
+
+    const defaultValue = defaults[key];
+    const hasIncoming =
+      source !== null && Object.prototype.hasOwnProperty.call(source, key);
+    const incomingValue = hasIncoming ? source[key] : undefined;
+
+    if (isRecord(defaultValue)) {
+      result[key] = mergeSnapshotDefaults(defaultValue, incomingValue);
+    } else if (Array.isArray(defaultValue)) {
+      result[key] = Array.isArray(incomingValue)
+        ? clonePlainValue(incomingValue)
+        : clonePlainValue(defaultValue);
+    } else if (incomingValue === undefined || incomingValue === null) {
+      result[key] = defaultValue;
+    } else if (defaultValue === null) {
+      // Every null default in createEmptySnapshot() is `number | null` (minMs/maxMs).
+      result[key] =
+        typeof incomingValue === 'number' && Number.isFinite(incomingValue)
+          ? incomingValue
+          : defaultValue;
+    } else if (typeof incomingValue === typeof defaultValue) {
+      result[key] =
+        typeof incomingValue === 'number' && !Number.isFinite(incomingValue)
+          ? defaultValue
+          : incomingValue;
+    } else {
+      result[key] = defaultValue;
+    }
+  }
+
+  if (source !== null) {
+    for (const key of Object.keys(source)) {
+      if (
+        !isSafeKey(key) ||
+        Object.prototype.hasOwnProperty.call(defaults, key)
+      ) {
+        continue;
+      }
+      const incomingValue = source[key];
+      if (incomingValue !== undefined) {
+        result[key] = clonePlainValue(incomingValue);
+      }
+    }
+  }
+
+  return result;
+};
+
 const ensureHydrated = async () => {
   if (initialized) {
     return;
@@ -807,14 +886,11 @@ const ensureHydrated = async () => {
     );
 
     const aggregatePayload = docsById.get(RAG_TELEMETRY_AGGREGATE_DOC_ID);
-    if (
-      aggregatePayload?.metrics &&
-      typeof aggregatePayload.metrics === 'object'
-    ) {
-      aggregateState = {
-        ...createEmptySnapshot(),
-        ...aggregatePayload.metrics,
-      };
+    if (isRecord(aggregatePayload?.metrics)) {
+      aggregateState = mergeSnapshotDefaults(
+        createEmptySnapshot() as unknown as Record<string, unknown>,
+        aggregatePayload.metrics
+      ) as unknown as RagTelemetryMetrics;
     }
 
     const sessionsPayload = docsById.get(RAG_TELEMETRY_SESSIONS_DOC_ID);

@@ -1223,21 +1223,6 @@
     -webkit-touch-callout: none;
   }
 
-  /*
-  iOS input-focus zoom guard. WKWebView scales the whole page when a focused
-  form control resolves below 16px, and the app's root font is 13.5px on phones
-  — so every input focus would zoom the layout and leave it scaled. Deliberately
-  unlayered so it also beats a `text-sm` utility on an individual field; the
-  768px+ branch keeps the design's own larger scale.
-*/
-  @media (max-width: 767px) {
-    input,
-    textarea,
-    select {
-      font-size: 16px;
-    }
-  }
-
   @media (min-width: 768px) {
     html {
       font-size: 17px;
@@ -1271,6 +1256,21 @@
     -moz-osx-font-smoothing: grayscale;
     -webkit-user-select: none;
     user-select: none;
+  }
+}
+
+/*
+  iOS input-focus zoom guard. WKWebView scales the whole page when a focused
+  form control resolves below 16px, and the app's root font is 13.5px on phones
+  — so every input focus would zoom the layout and leave it scaled. Deliberately
+  unlayered so it also beats a `text-sm` utility on an individual field; the
+  768px+ branch keeps the design's own larger scale.
+*/
+@media (max-width: 767px) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
   }
 }
 

@@ -1076,3 +1076,112 @@ describe('store - today snapshot refreshes on calculation mutations', () => {
     expect(get().userData.dailySnapshots[TODAY].stepCount).toBe(10000);
   });
 });
+
+describe('store - favourite ids', () => {
+  const CONSTANT_NOW = 1_700_000_000_000;
+
+  it('assigns distinct ids to synchronous addFoodFavourite calls and removes only the chosen entry', () => {
+    vi.spyOn(Date, 'now').mockReturnValue(CONSTANT_NOW);
+
+    get().addFoodFavourite({
+      name: 'Chicken breast',
+      grams: 170,
+      calories: 287,
+      protein: 52,
+      carbs: 0,
+      fats: 6,
+    });
+    get().addFoodFavourite({
+      name: 'Jasmine rice',
+      grams: 150,
+      calories: 195,
+      protein: 4,
+      carbs: 42,
+      fats: 0,
+    });
+
+    const [first, second] = get().userData.foodFavourites;
+    expect(first.id).not.toBe(second.id);
+
+    get().removeFoodFavourite(first.id);
+    expect(get().userData.foodFavourites).toEqual([second]);
+  });
+
+  it('assigns distinct ids to synchronous addCardioFavourite calls and removes only the chosen entry', () => {
+    vi.spyOn(Date, 'now').mockReturnValue(CONSTANT_NOW);
+
+    get().addCardioFavourite({
+      type: 'road_run',
+      activeDurationSeconds: 1800,
+    });
+    get().addCardioFavourite({
+      type: 'treadmill_run',
+      activeDurationSeconds: 1200,
+    });
+
+    const [first, second] = get().userData.cardioFavourites;
+    expect(first.id).not.toBe(second.id);
+
+    get().removeCardioFavourite(first.id);
+    expect(get().userData.cardioFavourites).toEqual([second]);
+  });
+
+  it('assigns distinct ids to synchronous addTrainingFavourite calls and removes only the chosen entry', () => {
+    vi.spyOn(Date, 'now').mockReturnValue(CONSTANT_NOW);
+
+    get().addTrainingFavourite({
+      type: 'trainingtype_1',
+      activeDurationSeconds: 3600,
+    });
+    get().addTrainingFavourite({
+      type: 'trainingtype_2',
+      activeDurationSeconds: 2700,
+    });
+
+    const [first, second] = get().userData.trainingFavourites;
+    expect(first.id).not.toBe(second.id);
+
+    get().removeTrainingFavourite(first.id);
+    expect(get().userData.trainingFavourites).toEqual([second]);
+  });
+
+  it('avoids colliding with existing numeric ids greater than Date.now() and ignores non-numeric ids', () => {
+    vi.spyOn(Date, 'now').mockReturnValue(CONSTANT_NOW);
+    useEnergyMapStore.setState({
+      userData: {
+        ...get().userData,
+        foodFavourites: [
+          {
+            id: 'legacy-str-id',
+            name: 'Legacy item',
+            grams: 100,
+            calories: 100,
+            protein: 5,
+            carbs: 10,
+            fats: 2,
+          },
+          {
+            id: CONSTANT_NOW + 5,
+            name: 'Future numeric id',
+            grams: 100,
+            calories: 120,
+            protein: 6,
+            carbs: 12,
+            fats: 3,
+          },
+        ],
+      },
+    });
+
+    get().addFoodFavourite({
+      name: 'New item',
+      grams: 100,
+      calories: 150,
+      protein: 10,
+      carbs: 15,
+      fats: 4,
+    });
+
+    expect(get().userData.foodFavourites[2].id).toBe(CONSTANT_NOW + 6);
+  });
+});

@@ -356,6 +356,7 @@ const resolveTargetMacroDetails = ({
   const recommendation = calculateMacroRecommendations({
     targetCalories: safeTargetCalories,
     macroSplit: userData?.macroRecommendationSplit,
+    macroLocks: userData?.macroLocks,
     userData: {
       ...userData,
       weight: safeWeightKg,
@@ -580,12 +581,13 @@ const resolveBmrDetails = ({
     normalizedProfile.bodyFatTrackingEnabled &&
     normalizedProfile.bodyFatEntries.length
   ) {
+    // Only inspects the latest entry (no backward scan over earlier entries).
     const latestEntry =
       normalizedProfile.bodyFatEntries[
         normalizedProfile.bodyFatEntries.length - 1
       ];
     const bodyFat = Number(latestEntry?.bodyFat);
-    if (Number.isFinite(bodyFat)) {
+    if (Number.isFinite(bodyFat) && bodyFat >= 0) {
       const leanMass = normalizedProfile.weight * (1 - bodyFat / 100);
       if (Number.isFinite(leanMass) && leanMass > 0) {
         details.method = 'katch-mcardle';

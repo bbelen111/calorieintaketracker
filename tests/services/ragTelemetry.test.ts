@@ -1,7 +1,15 @@
+import 'fake-indexeddb/auto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import {
+import { installWindowStorage } from '../helpers/capacitorShims.ts';
+
+// historyDatabase checks for `window` and `indexedDB` when first imported.
+installWindowStorage();
+
+const { deleteHistoryDocumentsFromDexie, saveHistoryDocumentsToDexie } =
+  await import('../../src/utils/data/historyDatabase.ts');
+const {
   __resetRagTelemetryForTests,
   getRagSourcePreferenceWeightsForCategory,
   getRagTelemetryAggregateSnapshot,
@@ -9,13 +17,18 @@ import {
   recordRagExtractionOutcome,
   recordRagImplicitFeedback,
   recordRagLookupStats,
+  recordRagPresentationIssues,
   recordRagPresentationNameDrift,
   recordRagStageLatency,
   recordRagTokenUsage,
-} from '../../src/services/ragTelemetry.ts';
+} = await import('../../src/services/ragTelemetry.ts');
 
-test.beforeEach(() => {
+test.beforeEach(async () => {
   __resetRagTelemetryForTests();
+  await deleteHistoryDocumentsFromDexie([
+    'ragTelemetryAggregate',
+    'ragTelemetrySessions',
+  ]);
 });
 
 // Session ids are correlation keys for persisted telemetry rows, so they must
@@ -248,4 +261,216 @@ test('source weights reflect implicit feedback trends', async () => {
 
   const weights = await getRagSourcePreferenceWeightsForCategory('dessert');
   assert.ok(weights.local > weights.estimate);
+});
+
+test('hydrates legacy partial aggregate payloads without NaN or TypeError', async () => {
+  await saveHistoryDocumentsToDexie([
+    {
+      id: 'ragTelemetryAggregate',
+      payload: {
+        updatedAt: 1,
+        metrics: {
+          presentationIssues: {
+            lengthMismatch: 2,
+          },
+          implicitFeedback: {
+            events: {
+              log_accept: 3,
+            },
+          },
+        },
+      },
+    },
+  ]);
+
+  await recordRagPresentationIssues({
+    sparseEntryCount: 1,
+    suppressedRewriteCount: 2,
+    integrityIssueCount: 3,
+    presentationFailed: true,
+    presentationSkipped: true,
+  });
+
+  await recordRagImplicitFeedback({
+    eventType: 'log_accept',
+    messageId: 'legacy-msg',
+    entryKey: 'legacy-msg-0',
+    source: 'local',
+    confidence: 'high',
+    category: 'rice meals',
+  });
+
+  const aggregate = await getRagTelemetryAggregateSnapshot();
+  assert.deepEqual(aggregate.metrics.presentationIssues, {
+    lengthMismatch: 2,
+    sparseEntries: 1,
+    suppressedRewrites: 2,
+    integrityIssues: 3,
+    presentationFailures: 1,
+    presentationSkipped: 1,
+  });
+  assert.equal(aggregate.metrics.implicitFeedback.events.log_accept, 4);
+  assert.equal(aggregate.metrics.implicitFeedback.events.query_again_reject, 0);
+  assert.equal(
+    aggregate.metrics.implicitFeedback.confidenceCorrections.high.accepted,
+    1
+  );
+  assert.equal(
+    aggregate.metrics.implicitFeedback.sourceValidationByCategory['rice meals']
+      .local.accepted,
+    1
+  );
+  assert.equal(
+    aggregate.metrics.implicitFeedback.feedbackByMessageId['legacy-msg'].events,
+    1
+  );
+
+  const weights = await getRagSourcePreferenceWeightsForCategory('rice meals');
+  assert.ok(weights.local > weights.cloud);
+});
+
+test('deep-merge preserves valid values, falls back on mismatched/nullish types, and blocks unsafe keys', async () => {
+  const maliciousMetrics = JSON.parse(
+    JSON.stringify({
+      groundedFallbackCount: 'not-a-number',
+      stageLatency: {
+        extraction: {
+          count: 2,
+          totalMs: 300,
+          minMs: 100,
+          maxMs: 200,
+        },
+        retrieval: {
+          count: 1,
+          totalMs: 50,
+          minMs: 'bad',
+          maxMs: null,
+        },
+      },
+      shortCircuitCounts: null,
+      lookupDecisionCounts: [],
+      presentationIssues: {
+        lengthMismatch: null,
+        sparseEntries: 'corrupt',
+        suppressedRewrites: 4,
+      },
+      schemaVersionCounts: {
+        '0.9.0': 7,
+      },
+      implicitFeedback: {
+        sourceValidationByCategory: {
+          breakfast: {
+            local: { accepted: 5, rejected: 1 },
+            cloud: { accepted: 0, rejected: 0 },
+            ai_web_search: { accepted: 0, rejected: 0 },
+            estimate: { accepted: 0, rejected: 0 },
+          },
+        },
+      },
+    })
+  ) as Record<string, unknown>;
+  Object.defineProperty(maliciousMetrics, '__proto__', {
+    value: { polluted: true },
+    enumerable: true,
+    configurable: true,
+  });
+  Object.defineProperty(maliciousMetrics, 'constructor', {
+    value: { polluted: true },
+    enumerable: true,
+    configurable: true,
+  });
+  Object.defineProperty(maliciousMetrics, 'prototype', {
+    value: { polluted: true },
+    enumerable: true,
+    configurable: true,
+  });
+
+  await saveHistoryDocumentsToDexie([
+    {
+      id: 'ragTelemetryAggregate',
+      payload: {
+        updatedAt: 1,
+        metrics: maliciousMetrics,
+      },
+    },
+  ]);
+
+  const aggregate = await getRagTelemetryAggregateSnapshot();
+  assert.equal(aggregate.metrics.groundedFallbackCount, 0);
+  assert.deepEqual(aggregate.metrics.stageLatency.extraction, {
+    count: 2,
+    totalMs: 300,
+    minMs: 100,
+    maxMs: 200,
+  });
+  assert.deepEqual(aggregate.metrics.stageLatency.retrieval, {
+    count: 1,
+    totalMs: 50,
+    minMs: null,
+    maxMs: null,
+  });
+  assert.deepEqual(aggregate.metrics.shortCircuitCounts, {
+    acceptedLocal: 0,
+    acceptedHistoryReuse: 0,
+    ambiguityTriggeredCloud: 0,
+    avoidedOnlineStrongLocal: 0,
+  });
+  assert.deepEqual(aggregate.metrics.lookupDecisionCounts, {
+    accept_local: 0,
+    try_cloud: 0,
+    try_grounding: 0,
+    no_match: 0,
+  });
+  assert.deepEqual(aggregate.metrics.presentationIssues, {
+    lengthMismatch: 0,
+    sparseEntries: 0,
+    suppressedRewrites: 4,
+    integrityIssues: 0,
+    presentationFailures: 0,
+    presentationSkipped: 0,
+  });
+  assert.equal(aggregate.metrics.schemaVersionCounts['0.9.0'], 7);
+  assert.equal(
+    aggregate.metrics.implicitFeedback.sourceValidationByCategory.breakfast
+      .local.accepted,
+    5
+  );
+  assert.equal(({} as Record<string, unknown>).polluted, undefined);
+  assert.equal(
+    (aggregate.metrics as unknown as Record<string, unknown>).polluted,
+    undefined
+  );
+  assert.equal(Object.getPrototypeOf(aggregate.metrics), Object.prototype);
+  assert.equal(
+    Object.prototype.hasOwnProperty.call(aggregate.metrics, '__proto__'),
+    false
+  );
+  assert.equal(
+    Object.prototype.hasOwnProperty.call(aggregate.metrics, 'constructor'),
+    false
+  );
+  assert.equal(
+    Object.prototype.hasOwnProperty.call(aggregate.metrics, 'prototype'),
+    false
+  );
+});
+
+test('ignores non-object aggregate metrics payload', async () => {
+  await saveHistoryDocumentsToDexie([
+    {
+      id: 'ragTelemetryAggregate',
+      payload: {
+        updatedAt: 1,
+        metrics: ['invalid'],
+      },
+    },
+  ]);
+
+  await recordRagPresentationIssues({ sparseEntryCount: 2 });
+  const aggregate = await getRagTelemetryAggregateSnapshot();
+  assert.equal(aggregate.metrics.presentationIssues.sparseEntries, 2);
+  assert.equal(
+    Object.prototype.hasOwnProperty.call(aggregate.metrics, '0'),
+    false
+  );
 });

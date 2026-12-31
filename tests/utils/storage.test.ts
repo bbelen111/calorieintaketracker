@@ -672,6 +672,55 @@ test('save/loadEnergyMapData persists pinnedCalorieTargets and pinnedCardioTypes
   });
 });
 
+test('loadEnergyMapData normalizes pinnedTrainingTypes via normalizeStringArray matching pinnedCardioTypes', async () => {
+  await withWindowStorage(async () => {
+    await Preferences.remove({ key: PROFILE_KEY });
+    await clearDexieHistory();
+
+    await Preferences.set({
+      key: PROFILE_KEY,
+      value: JSON.stringify({
+        pinnedCardioTypes: null,
+        pinnedTrainingTypes: null,
+      }),
+    });
+    const fromNull = await loadEnergyMapData();
+    assert.deepEqual(fromNull.pinnedTrainingTypes, []);
+    assert.deepEqual(fromNull.pinnedTrainingTypes, fromNull.pinnedCardioTypes);
+
+    await Preferences.set({
+      key: PROFILE_KEY,
+      value: JSON.stringify({
+        pinnedCardioTypes: 123,
+        pinnedTrainingTypes: 123,
+      }),
+    });
+    const fromNumber = await loadEnergyMapData();
+    assert.deepEqual(fromNumber.pinnedTrainingTypes, []);
+    assert.deepEqual(
+      fromNumber.pinnedTrainingTypes,
+      fromNumber.pinnedCardioTypes
+    );
+
+    const mixed = ['  push  ', 42, '', 'push'];
+    await Preferences.set({
+      key: PROFILE_KEY,
+      value: JSON.stringify({
+        pinnedCardioTypes: mixed,
+        pinnedTrainingTypes: mixed,
+      }),
+    });
+    const fromMixed = await loadEnergyMapData();
+    // normalizeStringArray trims, drops empties, and coerces non-strings via
+    // String(...) without deduplicating; pinnedTrainingTypes mirrors pinnedCardioTypes.
+    assert.deepEqual(fromMixed.pinnedTrainingTypes, ['push', '42', 'push']);
+    assert.deepEqual(
+      fromMixed.pinnedTrainingTypes,
+      fromMixed.pinnedCardioTypes
+    );
+  });
+});
+
 test('save/loadEnergyMapData persists calorieTargetSelection in profile scope and repairs invalid payloads', async () => {
   await withWindowStorage(async () => {
     await Preferences.remove({ key: PROFILE_KEY });

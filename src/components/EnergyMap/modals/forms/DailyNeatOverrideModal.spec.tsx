@@ -119,34 +119,52 @@ describe('DailyNeatOverrideModal', () => {
     expect(onApply).not.toHaveBeenCalled();
   });
 
-  it.fails(
-    'clears the override when the "Use my settings (default)" card is applied (KNOWN DEFECT)',
-    async () => {
-      // The clear card is staged under the key 'default', which collides with the
-      // 'default' entry inside ACTIVITY_PRESET_OPTIONS, so `handleApply` finds a
-      // preset instead of falling through to `onClear`. For a user whose global
-      // NEAT multiplier is customised (e.g. 0.25), tapping "Use my settings
-      // (default)" therefore writes a 0.22 override instead of clearing — the
-      // override is silently wrong for the day.
-      //
-      // Marked `fails` on purpose: this test asserts the DESIRED behaviour, so it
-      // currently fails (suite stays green) and will be reported as an unexpected
-      // pass as soon as the defect is fixed, prompting it to become a normal test.
-      const user = userEvent.setup();
-      const onApply = vi.fn();
-      const onClear = vi.fn();
+  it('clears the override when the "Use my settings (default)" card is applied', async () => {
+    // Regression guard: the clear card must use a sentinel key that cannot
+    // collide with the 'default' preset inside ACTIVITY_PRESET_OPTIONS, so
+    // `handleApply` calls `onClear` instead of writing a preset override.
+    const user = userEvent.setup();
+    const onApply = vi.fn();
+    const onClear = vi.fn();
 
-      renderModal({ onApply, onClear, globalMultiplier: 0.25 });
+    renderModal({ onApply, onClear, globalMultiplier: 0.25 });
 
-      await user.click(
-        screen.getByRole('button', { name: /Use my settings \(default\)/ })
-      );
-      await user.click(screen.getByRole('button', { name: 'Apply to today' }));
+    await user.click(
+      screen.getByRole('button', { name: /Use my settings \(default\)/ })
+    );
+    await user.click(screen.getByRole('button', { name: 'Use default' }));
 
-      expect(onClear).toHaveBeenCalledTimes(1);
-      expect(onApply).not.toHaveBeenCalled();
-    }
-  );
+    expect(onClear).toHaveBeenCalledTimes(1);
+    expect(onApply).not.toHaveBeenCalled();
+  });
+
+  it('does not collide with the "default" preset when pre-selected', async () => {
+    const user = userEvent.setup();
+
+    renderModal({ currentPresetKey: 'default', globalMultiplier: 0.25 });
+
+    const moderatelyActiveCard = findPresetButton('Moderately Active');
+    const clearCard = screen.getByRole('button', {
+      name: /Use my settings \(default\)/,
+    });
+
+    expect(moderatelyActiveCard).toHaveClass('bg-primary');
+    expect(clearCard).not.toHaveClass('bg-primary');
+    expect(
+      screen.getByRole('button', { name: 'Apply to today' })
+    ).toBeInTheDocument();
+
+    await user.click(clearCard);
+
+    expect(clearCard).toHaveClass('bg-primary');
+    expect(moderatelyActiveCard).not.toHaveClass('bg-primary');
+    expect(
+      screen.getByRole('button', { name: 'Use default' })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Apply to today' })
+    ).not.toBeInTheDocument();
+  });
 
   it('seeds the staged selection from the active override', async () => {
     const user = userEvent.setup();

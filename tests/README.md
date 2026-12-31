@@ -18,7 +18,7 @@ picked up by the Node runner (and vice versa). Do not add `*.test.ts` under `src
 
 ## Coverage Baseline
 
-Measured on 2026-12-12 (`npm run test:coverage`, 910 tests):
+Measured on 2026-12-12 (`npm run test:coverage`, 910 tests at the time; repo currently holds **140** `tests/**/*.test.ts` logic files and **144** `src/**/*.spec.{ts,tsx}` UI spec files):
 
 | Metric | Value |
 | --- | --- |
@@ -28,10 +28,10 @@ Measured on 2026-12-12 (`npm run test:coverage`, 910 tests):
 
 **Read this number carefully.** Node's coverage is V8-based and only reports modules that were actually
 loaded during the run. Files no test imports do **not** appear in the report — they are silently omitted
-rather than shown at 0%. The repo now contains 272 non-spec `src/**/*.{js,jsx,ts}` modules, and the report
+rather than shown at 0%. The repo now contains **274** non-spec `src/**/*.{js,jsx,ts}` modules, and the report
 still omits all of:
 
-- `src/components/**` (screens, 76 modal components + 6 sections + 8 panels, `common/` chrome)
+- `src/components/**` (screens, **131** non-spec `.tsx` files under `modals/` across 8 subfolders incl. sections/panels/layers/phase sheets, `common/` chrome)
 - most of `src/hooks/**`
 - `src/App.tsx`, `src/main.tsx`
 - the UI-tier specs and harness themselves (`src/**/*.spec.{ts,tsx}`, `src/tests/**`) — this tier does not run them
@@ -98,7 +98,7 @@ spec can and is the reason the orchestrator/screens are no longer at 0%:
    a persisted flag now pin it explicitly (`setSwipeHintSeen(...)`), and `beforeEach` clears the double.
 
 **Deliberately deferred: full-browser E2E (Playwright).** Not run today, because it would require adding
-selectors across the orchestrator and the 90 component files under `modals/` (newer surfaces carry
+selectors across the orchestrator and the 131 non-spec `.tsx` files under `modals/` (newer surfaces carry
 `data-testid`/`aria-label`, but older screens and modals still lack stable test hooks), a ~150 MB Chromium
 download, and it fights the swipe shell's rAF/compositor settles. Entry
 criteria — reach for it when a defect escapes that only a real browser would catch. What this tier
@@ -122,17 +122,13 @@ than silently returning `undefined`.
 but its DOM drag/settle wiring is still not directly asserted — its pure loop math remains the Node
 tier's job (`tests/utils/carouselLoop.test.ts`).
 
-## Known Defect Documented By A Test
+## Resolved Defect Guarded By A Regression Test
 
-`DailyNeatOverrideModal.spec.tsx` contains an `it.fails` case (**"clears the override when the 'Use my
-settings (default)' card is applied"**). The clear card is staged under the key `'default'`, which
-collides with the `'default'` preset inside `ACTIVITY_PRESET_OPTIONS`, so `handleApply` finds a preset
-and calls `onApply` instead of `onClear`. For a user whose global NEAT multiplier is customised (e.g.
-0.25), tapping "Use my settings (default)" therefore writes a `0.22` override instead of clearing it.
-
-The test asserts the **desired** behaviour and is marked `it.fails`, so the suite stays green and it will
-be reported as an unexpected pass the moment the defect is fixed — then delete `.fails` and keep it as a
-normal regression test.
+Previously, `DailyNeatOverrideModal.spec.tsx` carried an `it.fails` tripwire for a `'default'` key
+collision between the **"Use my settings (default)"** clear card and the `'default'` preset in
+`ACTIVITY_PRESET_OPTIONS`. That defect is now fixed (the clear card uses a separate sentinel key),
+and `DailyNeatOverrideModal.spec.tsx` runs it as a normal passing regression test (0 `it.fails`
+cases remain in the suite).
 
 ## Continuous Integration
 
@@ -146,7 +142,7 @@ Two jobs.
 | Install | `npm ci` | Also proves `package-lock.json` is in sync with `package.json` (npm errors if not) |
 | Lint | `npm run lint:ci` | Blocking — see the profile note below |
 | Typecheck | `npm run typecheck` | Blocking — `tsc` over `src`, `tests`, `api` and `scripts`, each with its own `tsconfig.json`; no test runner checks types |
-| Logic tier | `npm run test:coverage` | The 910 tests **and** the coverage floors |
+| Logic tier | `npm run test:coverage` | The logic tests (140 files) **and** the coverage floors |
 | UI tier | `npm run test:ui` | Vitest + jsdom (`test:ui` runs the specs; the UI floors apply to `test:ui:coverage`) |
 | Build | `npm run build` | Must emit `dist/index.html` |
 | Build assertion | inline bash | Guards the Rolldown `manualChunks` regression and the expected `chunk-*` bundles |
@@ -199,7 +195,7 @@ the repo.
 
 ## Conventions
 
-- ESM with explicit `.js` file extensions on relative imports (test-executed modules are resolved by Node directly).
+- ESM with explicit `.ts` or `.tsx` file extensions on relative imports (test-executed modules are resolved by Node directly).
 - Node-environment shims for Capacitor plugins live in `tests/helpers/capacitorShims.ts` — import them,
   do not re-declare `window.localStorage` shims per file.
 - Tests must not call external services (Supabase catalog, OpenFoodFacts, OpenRouter). Stub at the module

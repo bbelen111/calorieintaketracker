@@ -542,3 +542,361 @@ test('OpenRouter system prompts keep the payload in kcal and grams for other uni
   assert.match(prompts.presentation, /\[SYSTEM_DATA\]\.displayValues/);
   assert.match(prompts.grounding_lookup, /always return kcal and grams/);
 });
+
+const MODEL_AND_ENV_KEYS = [
+  'OPENROUTER_API_KEY',
+  'OPENROUTER_MODEL',
+  'OPENROUTER_GROUNDING_MODEL',
+  'OPENROUTER_FALLBACK_MODELS',
+  'OPENROUTER_GROUNDING_FALLBACK_MODELS',
+  'OPENROUTER_ALLOWED_MODELS',
+  'NODE_ENV',
+];
+
+test('model allowlist: rejects disallowed body.model with 400 and skips upstream fetch', async () => {
+  const originalFetch = globalThis.fetch;
+  const envSnapshot = snapshotEnv(MODEL_AND_ENV_KEYS);
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  process.env.OPENROUTER_MODEL = 'google/gemma-4-31b-it:free';
+  delete process.env.OPENROUTER_GROUNDING_MODEL;
+  delete process.env.OPENROUTER_FALLBACK_MODELS;
+  delete process.env.OPENROUTER_GROUNDING_FALLBACK_MODELS;
+  delete process.env.OPENROUTER_ALLOWED_MODELS;
+
+  let fetchCalled = false;
+  globalThis.fetch = async () => {
+    fetchCalled = true;
+    return new Response(JSON.stringify({ choices: [] }), { status: 200 });
+  };
+
+  try {
+    const response = createResponse();
+    await handler(
+      {
+        method: 'POST',
+        body: {
+          mode: 'extraction',
+          model: 'expensive/unlisted-model',
+          messages,
+        },
+        headers: {},
+      },
+      response
+    );
+
+    assert.equal(fetchCalled, false);
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.jsonPayload.error, 'Requested model is not allowed');
+  } finally {
+    globalThis.fetch = originalFetch;
+    restoreEnv(envSnapshot);
+  }
+});
+
+test('model allowlist: accepts body.model matching configured grounding, fallback, or allowed models', async () => {
+  const originalFetch = globalThis.fetch;
+  const envSnapshot = snapshotEnv(MODEL_AND_ENV_KEYS);
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  process.env.OPENROUTER_MODEL = 'google/gemma-4-31b-it:free';
+  process.env.OPENROUTER_GROUNDING_MODEL = 'perplexity/sonar-small';
+  process.env.OPENROUTER_FALLBACK_MODELS = 'meta/llama-fallback:free';
+  process.env.OPENROUTER_ALLOWED_MODELS =
+    'anthropic/claude-haiku, openai/gpt-4o-mini';
+
+  const sentModels: string[] = [];
+  globalThis.fetch = (async (_url, options) => {
+    sentModels.push(
+      parseJson<{ model: string }>(options!.body as string).model
+    );
+    return { ok: true, status: 200, json: async () => ({ choices: [] }) };
+  }) as typeof fetch;
+
+  try {
+    const accepted = [
+      'google/gemma-4-31b-it:free',
+      'perplexity/sonar-small',
+      'meta/llama-fallback:free',
+      'openai/gpt-4o-mini',
+      'ANTHROPIC/CLAUDE-HAIKU',
+    ];
+    for (const model of accepted) {
+      const response = createResponse();
+      await handler(
+        {
+          method: 'POST',
+          body: { mode: 'extraction', model, messages },
+          headers: {},
+        },
+        response
+      );
+      assert.equal(
+        response.statusCode,
+        200,
+        `expected ${model} to be accepted`
+      );
+    }
+    assert.deepEqual(sentModels, accepted);
+
+    const rejected = createResponse();
+    await handler(
+      {
+        method: 'POST',
+        body: {
+          mode: 'grounding_lookup',
+          model: 'expensive/unlisted-model',
+          messages,
+        },
+        headers: {},
+      },
+      rejected
+    );
+    assert.equal(rejected.statusCode, 400);
+    assert.equal(rejected.jsonPayload.error, 'Requested model is not allowed');
+  } finally {
+    globalThis.fetch = originalFetch;
+    restoreEnv(envSnapshot);
+  }
+});
+
+test('model allowlist: accepts body.model listed only in OPENROUTER_GROUNDING_FALLBACK_MODELS', async () => {
+  const originalFetch = globalThis.fetch;
+  const envSnapshot = snapshotEnv(MODEL_AND_ENV_KEYS);
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  process.env.OPENROUTER_MODEL = 'google/gemma-4-31b-it:free';
+  delete process.env.OPENROUTER_GROUNDING_MODEL;
+  process.env.OPENROUTER_FALLBACK_MODELS = 'meta/llama-fallback:free';
+  process.env.OPENROUTER_GROUNDING_FALLBACK_MODELS =
+    'openai/grounding-fallback';
+  delete process.env.OPENROUTER_ALLOWED_MODELS;
+
+  const sentModels: string[] = [];
+  globalThis.fetch = async (_url, options) => {
+    sentModels.push(
+      parseJson<{ model: string }>(options!.body as string).model
+    );
+    return new Response(JSON.stringify({ choices: [] }), { status: 200 });
+  };
+
+  try {
+    const response = createResponse();
+    await handler(
+      {
+        method: 'POST',
+        body: {
+          mode: 'grounding_lookup',
+          model: 'openai/grounding-fallback',
+          messages,
+        },
+        headers: {},
+      },
+      response
+    );
+
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(sentModels, ['openai/grounding-fallback']);
+  } finally {
+    globalThis.fetch = originalFetch;
+    restoreEnv(envSnapshot);
+  }
+});
+
+test('error redaction: upstream 5xx does not echo provider error details outside development', async () => {
+  const originalFetch = globalThis.fetch;
+  const envSnapshot = snapshotEnv(MODEL_AND_ENV_KEYS);
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  process.env.OPENROUTER_MODEL = 'google/gemma-4-31b-it:free';
+  process.env.NODE_ENV = 'production';
+
+  try {
+    for (const [status, expectedError] of [
+      [500, 'Upstream AI service error. Please try again.'],
+      [
+        502,
+        'Upstream AI service is temporarily unavailable. Please try again.',
+      ],
+      [504, 'Upstream model request timed out.'],
+    ] as const) {
+      globalThis.fetch = async () =>
+        new Response(
+          JSON.stringify({ error: { message: 'secret provider trace' } }),
+          { status }
+        );
+
+      const response = createResponse();
+      await handler(
+        { method: 'POST', body: { mode: 'extraction', messages }, headers: {} },
+        response
+      );
+
+      assert.equal(response.statusCode, status);
+      assert.equal(response.jsonPayload.error, expectedError);
+      assert.equal(
+        response.jsonPayload.error.includes('secret provider trace'),
+        false
+      );
+    }
+
+    process.env.NODE_ENV = 'development';
+    globalThis.fetch = async () =>
+      new Response(
+        JSON.stringify({ error: { message: 'secret provider trace' } }),
+        { status: 500 }
+      );
+
+    const devResponse = createResponse();
+    await handler(
+      { method: 'POST', body: { mode: 'extraction', messages }, headers: {} },
+      devResponse
+    );
+    assert.equal(devResponse.statusCode, 500);
+    assert.equal(devResponse.jsonPayload.error, 'secret provider trace');
+  } finally {
+    globalThis.fetch = originalFetch;
+    restoreEnv(envSnapshot);
+  }
+});
+
+test('error redaction: upstream 4xx sanitizes sensitive details and truncates long messages outside development', async () => {
+  const originalFetch = globalThis.fetch;
+  const envSnapshot = snapshotEnv(MODEL_AND_ENV_KEYS);
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  process.env.OPENROUTER_MODEL = 'google/gemma-4-31b-it:free';
+  process.env.NODE_ENV = 'production';
+
+  const cases: {
+    status: number;
+    upstreamMessage: string;
+    check: (actual: string) => void;
+  }[] = [
+    {
+      status: 401,
+      upstreamMessage: 'Invalid API key sk-or-v1-secret123',
+      check: (actual) => {
+        assert.equal(actual, 'OpenRouter request failed (401)');
+      },
+    },
+    {
+      status: 400,
+      upstreamMessage:
+        'Error: bad\n    at handler (/app/api/openrouter.ts:10:5)',
+      check: (actual) => {
+        assert.equal(actual, 'OpenRouter request failed (400)');
+      },
+    },
+    {
+      status: 400,
+      upstreamMessage: 'OPENROUTER_API_KEY is invalid',
+      check: (actual) => {
+        assert.equal(actual, 'OpenRouter request failed (400)');
+      },
+    },
+    {
+      status: 401,
+      upstreamMessage: 'Missing APP_SECRET',
+      check: (actual) => {
+        assert.equal(actual, 'OpenRouter request failed (401)');
+      },
+    },
+    {
+      status: 403,
+      upstreamMessage: 'proxy_authorization failed',
+      check: (actual) => {
+        assert.equal(actual, 'OpenRouter request failed (403)');
+      },
+    },
+    {
+      status: 400,
+      upstreamMessage: 'stack_trace exposed in response',
+      check: (actual) => {
+        assert.equal(actual, 'OpenRouter request failed (400)');
+      },
+    },
+    {
+      status: 401,
+      upstreamMessage: 'Bearer eyJhbGciOiJIUzI1NiJ9.payload==',
+      check: (actual) => {
+        assert.equal(actual, 'OpenRouter request failed (401)');
+      },
+    },
+    {
+      status: 429,
+      upstreamMessage: 'x'.repeat(300),
+      check: (actual) => {
+        assert.ok(actual.length <= 200);
+        assert.ok(actual.endsWith('…'));
+      },
+    },
+    {
+      status: 429,
+      upstreamMessage: 'Quota exceeded for today',
+      check: (actual) => {
+        assert.equal(actual, 'Quota exceeded for today');
+      },
+    },
+  ];
+
+  try {
+    for (const testCase of cases) {
+      globalThis.fetch = async () =>
+        new Response(
+          JSON.stringify({ error: { message: testCase.upstreamMessage } }),
+          { status: testCase.status }
+        );
+
+      const response = createResponse();
+      await handler(
+        { method: 'POST', body: { mode: 'extraction', messages }, headers: {} },
+        response
+      );
+
+      assert.equal(response.statusCode, testCase.status);
+      testCase.check(response.jsonPayload.error);
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+    restoreEnv(envSnapshot);
+  }
+});
+
+test('OpenRouter system prompts align terminology, web search wording, and per-portion totals', async () => {
+  const originalFetch = globalThis.fetch;
+  const envSnapshot = snapshotEnv(MODEL_AND_ENV_KEYS);
+  process.env.OPENROUTER_API_KEY = 'test-key';
+  process.env.OPENROUTER_MODEL = 'google/gemma-4-31b-it:free';
+  const prompts: Record<string, string> = {};
+
+  try {
+    for (const mode of ['extraction', 'presentation', 'grounding_lookup']) {
+      globalThis.fetch = (async (_url, options) => {
+        prompts[mode] = parseJson<{ messages: { content: string }[] }>(
+          options!.body as string
+        ).messages[0].content;
+        return { ok: true, status: 200, json: async () => ({ choices: [] }) };
+      }) as typeof fetch;
+      await handler(
+        { method: 'POST', body: { mode, messages }, headers: {} },
+        createResponse()
+      );
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+    restoreEnv(envSnapshot);
+  }
+
+  assert.match(prompts.extraction, /local\/cloud/);
+  assert.doesNotMatch(prompts.extraction, /USDA/i);
+  assert.match(prompts.presentation, /"cloud"/);
+  assert.doesNotMatch(prompts.presentation, /"usda"/i);
+  assert.doesNotMatch(prompts.grounding_lookup, /Google Search grounding/i);
+  assert.match(prompts.grounding_lookup, /openrouter:web_search/);
+  assert.doesNotMatch(prompts.grounding_lookup, /100g baseline estimate/i);
+  assert.doesNotMatch(prompts.grounding_lookup, /per-100g BASELINE values/i);
+  assert.match(
+    prompts.grounding_lookup,
+    /totals for the estimated "grams" portion/i
+  );
+  assert.match(
+    prompts.grounding_lookup,
+    /rescales your per-portion totals to per-100g/i
+  );
+});

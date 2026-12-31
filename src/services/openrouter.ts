@@ -557,7 +557,7 @@ function getFormatCorrectionHint(mode: string) {
   }
 
   if (mode === OPENROUTER_REQUEST_MODE.GROUNDING_LOOKUP) {
-    return 'FORMAT CORRECTION: Return strict grounded lookup parser JSON in <food_parser_json> tags with one 100g entry per requested food.';
+    return 'FORMAT CORRECTION: Return strict grounded lookup parser JSON in <food_parser_json> tags with one entry per requested food reporting totals for the estimated "grams" portion (use 100 g only when no portion is evident).';
   }
 
   return 'FORMAT CORRECTION: Respond with concise text plus valid <food_parser_json> matching the extraction schema exactly.';

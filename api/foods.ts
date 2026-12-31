@@ -184,11 +184,17 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   const supabaseUrl = resolveSupabaseUrl();
   const apiKey = resolveAnonKey();
 
+  const isDev = process.env.NODE_ENV === 'development';
+
   if (!supabaseUrl || !apiKey) {
     return res.status(500).json({
       error: 'Supabase catalog not configured',
-      details:
-        'Set SUPABASE_URL and SUPABASE_ANON_KEY (or SUPABASE_PUBLISHABLE_KEY) in your deployment environment.',
+      ...(isDev
+        ? {
+            details:
+              'Set SUPABASE_URL and SUPABASE_ANON_KEY (or SUPABASE_PUBLISHABLE_KEY) in your deployment environment.',
+          }
+        : {}),
     });
   }
 
@@ -259,10 +265,17 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   } catch (error) {
     console.error('food search proxy error:', error);
     const upstream = error instanceof UpstreamError ? error : null;
-    return res.status(upstream?.status || 500).json({
-      error:
-        (error instanceof Error && error.message) || 'Internal server error',
-      details: upstream?.details,
+    const status = upstream?.status || 500;
+    let errorMessage =
+      (error instanceof Error && error.message) || 'Internal server error';
+    if (!isDev && (!upstream || status >= 500)) {
+      errorMessage = upstream
+        ? 'Upstream service error'
+        : 'Internal server error';
+    }
+    return res.status(status).json({
+      error: errorMessage,
+      ...(isDev && upstream ? { details: upstream.details } : {}),
     });
   }
 }

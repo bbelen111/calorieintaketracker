@@ -141,6 +141,44 @@ test('parser payload validation and correction retry use OpenRouter messages', a
   }
 });
 
+test('grounding lookup format correction retry aligns with per-portion totals', async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  let retryPrompt = '';
+  globalThis.fetch = (async (_url, options = {}) => {
+    calls += 1;
+    const body = parseJson<SentBody>(options.body as string);
+    if (calls === 2) {
+      retryPrompt = body.messages.at(-1)!.content[0].text;
+    }
+    const content =
+      calls === 1
+        ? 'Malformed <food_parser_json>{'
+        : `<food_parser_json>{"version":"${FOOD_PARSER_SCHEMA_VERSION}","messageType":"food_entries","assistantMessage":"ok","entries":[{"name":"White Rice","grams":320,"calories":416,"protein":8.6,"carbs":89,"fats":1,"confidence":"medium","source":"ai_web_search"}]}</food_parser_json>`;
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ choices: [{ message: { content } }] }),
+    };
+  }) as typeof fetch;
+
+  try {
+    const result = await sendOpenRouterMessage({
+      message: '2 cups of white rice',
+      mode: OPENROUTER_REQUEST_MODE.GROUNDING_LOOKUP,
+      expectFoodParser: true,
+    });
+    assert.equal(calls, 2);
+    assert.ok(retryPrompt.includes('FORMAT CORRECTION'));
+    assert.ok(retryPrompt.includes('estimated "grams" portion'));
+    assert.ok(retryPrompt.includes('100 g only when no portion is evident'));
+    assert.equal(retryPrompt.includes('100g entry'), false);
+    assert.equal(result.foodParser!.entries[0].grams, 320);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test('parser v1.1 extracts optional micro nutrients and clamps them', () => {
   const { payload } = parseFoodParserPayloadFromText(
     `<food_parser_json>{"version":"1.1.0","messageType":"food_entries","assistantMessage":"ok","entries":[{"name":"Overnight Oats","grams":100,"calories":180,"protein":6,"carbs":30,"fats":4,"fiber":5.25,"sodium":42.8,"saturatedFats":0.75,"sugars":6,"confidence":"high"}]}</food_parser_json>`

@@ -1064,7 +1064,10 @@ export const EnergyMapCalculator = () => {
     goalModal,
     timePickerModal,
     epocWindowPickerModal,
+    epocInfoModal,
     customTdeeModifierPickerModal,
+    customTdeeModifierInfoModal,
+    ...Object.values(phaseSheets.modals),
   ].some((modal) => modal?.isOpen || modal?.isClosing);
 
   const closeTopmostModal = useCallback(() => {
@@ -1111,8 +1114,6 @@ export const EnergyMapCalculator = () => {
       heartRateTrackerModal,
       adaptiveThermogenesisInfoModal,
       adaptiveThermogenesisModal,
-      rollingEnergyBalanceInfoModal,
-      rollingEnergyBalanceModal,
       tefInfoModal,
       neatInfoModal,
       stepsInfoModal,

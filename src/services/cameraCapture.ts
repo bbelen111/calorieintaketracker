@@ -14,7 +14,7 @@ import {
 import { isRecord } from '../utils/data/typedObject.ts';
 import type { CropRect } from '../utils/visuals/cameraFrame.ts';
 
-type CanvasSource = HTMLVideoElement | HTMLCanvasElement;
+type CanvasSource = HTMLVideoElement | HTMLCanvasElement | HTMLImageElement;
 
 /**
  * Size budget for one captured photo. The AI proxy rejects a `messages` payload
@@ -104,7 +104,8 @@ export const setTorch = async (track: MediaStreamTrack, enabled: boolean) => {
 const drawToCanvas = (
   source: CanvasSource,
   crop: CropRect,
-  size: { width: number; height: number }
+  size: { width: number; height: number },
+  backgroundColor?: string
 ) => {
   const canvas = document.createElement('canvas');
   canvas.width = size.width;
@@ -112,6 +113,10 @@ const drawToCanvas = (
   const context = canvas.getContext('2d');
   if (!context) {
     throw new Error('Canvas is unavailable');
+  }
+  if (backgroundColor) {
+    context.fillStyle = backgroundColor;
+    context.fillRect(0, 0, size.width, size.height);
   }
   context.drawImage(
     source,
@@ -139,6 +144,122 @@ const encodeJpeg = (
       quality
     );
   });
+
+const encodeCanvasToBudget = async (
+  frame: HTMLCanvasElement,
+  maxBytes: number
+): Promise<Blob> => {
+  const wholeFrame = { x: 0, y: 0, width: frame.width, height: frame.height };
+
+  let blob: Blob | null = null;
+  for (const { maxEdge, quality } of ENCODE_STEPS) {
+    const size = fitWithinMaxEdge(frame.width, frame.height, maxEdge);
+    const canvas =
+      size.width === frame.width && size.height === frame.height
+        ? frame
+        : drawToCanvas(frame, wholeFrame, size);
+    blob = await encodeJpeg(canvas, quality);
+    if (blob.size <= maxBytes) break;
+  }
+
+  if (!blob) {
+    throw new Error('Could not encode the photo');
+  }
+
+  return blob;
+};
+
+const loadImageFromFile = async (
+  file: File
+): Promise<{
+  source: HTMLImageElement;
+  width: number;
+  height: number;
+  cleanup: () => void;
+}> => {
+  if (
+    typeof Image === 'undefined' ||
+    typeof URL === 'undefined' ||
+    typeof URL.createObjectURL !== 'function'
+  ) {
+    throw new Error('Could not decode the image');
+  }
+
+  const objectUrl = URL.createObjectURL(file);
+  const cleanup = () => {
+    if (typeof URL.revokeObjectURL === 'function') {
+      URL.revokeObjectURL(objectUrl);
+    }
+  };
+
+  const image = new Image();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error('Could not decode the image'));
+      image.src = objectUrl;
+    });
+  } catch (error) {
+    cleanup();
+    throw error;
+  }
+
+  const width = image.naturalWidth || image.width;
+  const height = image.naturalHeight || image.height;
+  if (
+    !Number.isFinite(width) ||
+    !Number.isFinite(height) ||
+    width <= 0 ||
+    height <= 0
+  ) {
+    cleanup();
+    throw new Error('Could not decode the image');
+  }
+
+  return { source: image, width, height, cleanup };
+};
+
+/**
+ * Downscales and re-encodes an image attachment to JPEG until it fits within
+ * `maxBytes`, leaving files already within budget untouched.
+ */
+export const compressImageFileToBudget = async (
+  file: File,
+  maxBytes: number = CAMERA_CAPTURE_MAX_BYTES
+): Promise<File> => {
+  if (file.size <= maxBytes) {
+    return file;
+  }
+
+  const decoded = await loadImageFromFile(file);
+  let frame: HTMLCanvasElement;
+  try {
+    const crop: CropRect = {
+      x: 0,
+      y: 0,
+      width: decoded.width,
+      height: decoded.height,
+    };
+    frame = drawToCanvas(
+      decoded.source,
+      crop,
+      fitWithinMaxEdge(decoded.width, decoded.height, ENCODE_STEPS[0].maxEdge),
+      '#ffffff'
+    );
+  } finally {
+    decoded.cleanup();
+  }
+
+  const blob = await encodeCanvasToBudget(frame, maxBytes);
+  if (blob.size > maxBytes) {
+    throw new Error('Could not compress the image to fit the upload limit');
+  }
+
+  const baseName = file.name.replace(/\.[^/.]+$/, '') || 'meal-photo';
+  return new File([blob], `${baseName}.jpg`, {
+    type: 'image/jpeg',
+  });
+};
 
 /**
  * Turns the video's current frame into a JPEG attachment, cropped to what the
@@ -169,22 +290,7 @@ export const captureMealPhoto = async (
     crop,
     fitWithinMaxEdge(crop.width, crop.height, ENCODE_STEPS[0].maxEdge)
   );
-  const wholeFrame = { x: 0, y: 0, width: frame.width, height: frame.height };
-
-  let blob: Blob | null = null;
-  for (const { maxEdge, quality } of ENCODE_STEPS) {
-    const size = fitWithinMaxEdge(frame.width, frame.height, maxEdge);
-    const canvas =
-      size.width === frame.width && size.height === frame.height
-        ? frame
-        : drawToCanvas(frame, wholeFrame, size);
-    blob = await encodeJpeg(canvas, quality);
-    if (blob.size <= CAMERA_CAPTURE_MAX_BYTES) break;
-  }
-
-  if (!blob) {
-    throw new Error('Could not encode the photo');
-  }
+  const blob = await encodeCanvasToBudget(frame, CAMERA_CAPTURE_MAX_BYTES);
 
   return new File([blob], `meal-photo-${Date.now()}.jpg`, {
     type: 'image/jpeg',

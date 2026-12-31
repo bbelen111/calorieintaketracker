@@ -199,4 +199,21 @@ describe('useAnimatedModal', () => {
     expect(result.current.isOpen).toBe(false);
     expect(result.current.isClosing).toBe(false);
   });
+
+  it('cancels a pending close timeout on unmount', () => {
+    const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout');
+    const { result, unmount } = renderHook(() => useAnimatedModal(true));
+
+    act(() => {
+      result.current.requestClose();
+    });
+    expect(vi.getTimerCount()).toBe(1);
+
+    clearTimeoutSpy.mockClear();
+    unmount();
+
+    expect(clearTimeoutSpy).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+    clearTimeoutSpy.mockRestore();
+  });
 });

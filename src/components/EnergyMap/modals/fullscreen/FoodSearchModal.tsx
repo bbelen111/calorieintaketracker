@@ -115,6 +115,7 @@ import {
   canUseNativeBarcodeScanner,
   scanNativeBarcode,
 } from '../../../../services/barcodeScanner.ts';
+import { compressImageFileToBudget } from '../../../../services/cameraCapture.ts';
 import {
   recordRagExtractionOutcome,
   recordRagImplicitFeedback,
@@ -818,11 +819,18 @@ export const FoodSearchModal = ({
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const chatTextareaRef = useRef<HTMLTextAreaElement>(null);
   const latestChatAttachmentsRef = useRef<ChatAttachment[]>([]);
+  const attachmentUploadQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const chatAttachmentEpochRef = useRef(0);
   const latestChatMessagesRef = useRef<ChatMessage[]>([]);
   const localSearchRequestIdRef = useRef(0);
   const recordedFeedbackEventsRef = useRef(new Set<string>());
   const queuedReplayInFlightRef = useRef(false);
   const previousViewModeRef = useRef(viewMode);
+
+  const updateChatAttachments = useCallback((next: ChatAttachment[]) => {
+    latestChatAttachmentsRef.current = next;
+    setChatAttachments(next);
+  }, []);
 
   // The AI chat's inline camera viewfinder. It lives only on an open, idle chat
   // view with a free photo slot.
@@ -983,11 +991,12 @@ export const FoodSearchModal = ({
         clearTimeout(barcodeToastTimerRef.current);
         barcodeToastTimerRef.current = null;
       }
+      chatAttachmentEpochRef.current += 1;
       revokeChatAttachments(latestChatAttachmentsRef.current);
       latestChatMessagesRef.current.forEach((message) => {
         revokeChatAttachments(message.attachments);
       });
-      setChatAttachments([]);
+      updateChatAttachments([]);
       forceDeleteConfirmClose();
       forceManualAddConfirmClose();
       forceAddCustomFoodClose();
@@ -1010,6 +1019,7 @@ export const FoodSearchModal = ({
     forceAddCustomFoodClose,
     forceBarcodeEntryClose,
     isClosing,
+    updateChatAttachments,
   ]);
 
   // Keep the request cursor reset if searchMode changes outside button clicks
@@ -2134,6 +2144,7 @@ export const FoodSearchModal = ({
       }
       resetAiLookupSessionCache();
       recordedFeedbackEvents.clear();
+      chatAttachmentEpochRef.current += 1;
       revokeChatAttachments(latestChatAttachmentsRef.current);
       latestChatMessagesRef.current.forEach((message) => {
         revokeChatAttachments(message.attachments);
@@ -2501,55 +2512,100 @@ export const FoodSearchModal = ({
       const files = Array.from(fileList || []);
       if (files.length === 0) return;
 
-      setChatError(null);
-      const nextErrors: ChatAttachmentError[] = [];
+      const epoch = chatAttachmentEpochRef.current;
 
-      let validateAttachment:
-        OpenRouterModule['validateAttachmentFile'] | null = null;
-      try {
-        const { validateAttachmentFile } = await loadOpenRouterModule();
-        validateAttachment = validateAttachmentFile;
-      } catch {
-        setChatError('AI tools are unavailable right now. Please try again.');
-        return;
-      }
+      const task = attachmentUploadQueueRef.current
+        .catch(() => undefined)
+        .then(async () => {
+          if (chatAttachmentEpochRef.current !== epoch) return;
 
-      setChatAttachments((prev) => {
-        const remainingSlots = Math.max(maxImageCount - prev.length, 0);
-        const acceptedFiles = files.slice(0, remainingSlots);
-        const nextAttachments = [...prev];
+          setChatError(null);
+          const nextErrors: ChatAttachmentError[] = [];
 
-        acceptedFiles.forEach((file) => {
+          let validateAttachment:
+            OpenRouterModule['validateAttachmentFile'] | null = null;
           try {
-            validateAttachment(file);
-            nextAttachments.push(createChatAttachment(file));
-          } catch (error) {
-            nextErrors.push({
-              id: `attachment-error-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-              name: file?.name || 'Attachment',
-              message: getErrorMessage(error, 'Invalid image attachment'),
-            });
+            const { validateAttachmentFile } = await loadOpenRouterModule();
+            validateAttachment = validateAttachmentFile;
+          } catch {
+            if (chatAttachmentEpochRef.current === epoch) {
+              setChatError(
+                'AI tools are unavailable right now. Please try again.'
+              );
+            }
+            return;
           }
-        });
 
-        if (files.length > acceptedFiles.length) {
-          files.slice(remainingSlots).forEach((file) => {
+          if (chatAttachmentEpochRef.current !== epoch) return;
+
+          const remainingSlots = Math.max(
+            maxImageCount - latestChatAttachmentsRef.current.length,
+            0
+          );
+          const acceptedFiles = files.slice(0, remainingSlots);
+          const overflowFiles = files.slice(remainingSlots);
+
+          const compressedFiles: File[] = [];
+          for (const file of acceptedFiles) {
+            try {
+              validateAttachment(file);
+            } catch (error) {
+              nextErrors.push({
+                id: `attachment-error-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                name: file?.name || 'Attachment',
+                message: getErrorMessage(error, 'Invalid image attachment'),
+              });
+              continue;
+            }
+
+            try {
+              const optimized = await compressImageFileToBudget(file);
+              if (chatAttachmentEpochRef.current !== epoch) return;
+              compressedFiles.push(optimized);
+            } catch (error) {
+              if (chatAttachmentEpochRef.current !== epoch) return;
+              nextErrors.push({
+                id: `attachment-error-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                name: file?.name || 'Attachment',
+                message: getErrorMessage(
+                  error,
+                  'Could not optimize image for upload. Please try another photo.'
+                ),
+              });
+            }
+          }
+
+          if (chatAttachmentEpochRef.current !== epoch) return;
+
+          const current = latestChatAttachmentsRef.current;
+          const availableSlots = Math.max(maxImageCount - current.length, 0);
+          const toAttach = compressedFiles.slice(0, availableSlots);
+          const droppedByRace = compressedFiles.slice(availableSlots);
+
+          [...droppedByRace, ...overflowFiles].forEach((file) => {
             nextErrors.push({
               id: `attachment-error-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
               name: file?.name || 'Attachment',
               message: `You can attach up to ${maxImageCount} images per message.`,
             });
           });
-        }
 
-        return nextAttachments;
-      });
+          if (toAttach.length > 0) {
+            const created = toAttach.map((file) => createChatAttachment(file));
+            updateChatAttachments([...current, ...created]);
+          }
 
-      if (nextErrors.length > 0) {
-        setChatAttachmentErrors((prev) => [...nextErrors, ...prev].slice(0, 8));
-      }
+          if (nextErrors.length > 0) {
+            setChatAttachmentErrors((prev) =>
+              [...nextErrors, ...prev].slice(0, 8)
+            );
+          }
+        });
+
+      attachmentUploadQueueRef.current = task;
+      return task;
     },
-    [maxImageCount]
+    [maxImageCount, updateChatAttachments]
   );
 
   const removeAttachmentError = useCallback((errorId: string) => {
@@ -2591,13 +2647,15 @@ export const FoodSearchModal = ({
     [updateMessageById]
   );
 
-  const removeAttachment = useCallback((attachmentId: string) => {
-    setChatAttachments((prev) => {
-      const attachment = prev.find((item) => item.id === attachmentId);
+  const removeAttachment = useCallback(
+    (attachmentId: string) => {
+      const current = latestChatAttachmentsRef.current;
+      const attachment = current.find((item) => item.id === attachmentId);
       revokeChatAttachment(attachment);
-      return prev.filter((item) => item.id !== attachmentId);
-    });
-  }, []);
+      updateChatAttachments(current.filter((item) => item.id !== attachmentId));
+    },
+    [updateChatAttachments]
+  );
 
   const focusChatComposer = useCallback(() => {
     requestAnimationFrame(() => {
@@ -2716,15 +2774,13 @@ export const FoodSearchModal = ({
     }: Partial<Pick<ChatMessage, 'text' | 'attachments'>>) => {
       setChatInput(text);
       setChatError(null);
-      setChatAttachments((prev) => {
-        revokeChatAttachments(prev);
-        return attachments.map((attachment) =>
-          cloneChatAttachmentForDraft(attachment)
-        );
-      });
+      revokeChatAttachments(latestChatAttachmentsRef.current);
+      updateChatAttachments(
+        attachments.map((attachment) => cloneChatAttachmentForDraft(attachment))
+      );
       focusChatComposer();
     },
-    [focusChatComposer]
+    [focusChatComposer, updateChatAttachments]
   );
 
   const handleEditUserMessage = useCallback(
@@ -2746,23 +2802,22 @@ export const FoodSearchModal = ({
         return;
 
       setChatError(null);
-      setChatAttachments((prev) => {
-        const remainingSlots = Math.max(maxImageCount - prev.length, 0);
-        const cloned = message.attachments
-          .slice(0, remainingSlots)
-          .map((attachment) => cloneChatAttachmentForDraft(attachment));
+      const current = latestChatAttachmentsRef.current;
+      const remainingSlots = Math.max(maxImageCount - current.length, 0);
+      const cloned = message.attachments
+        .slice(0, remainingSlots)
+        .map((attachment) => cloneChatAttachmentForDraft(attachment));
 
-        if (message.attachments.length > cloned.length) {
-          setChatError(
-            `You can attach up to ${maxImageCount} images per message.`
-          );
-        }
+      if (message.attachments.length > cloned.length) {
+        setChatError(
+          `You can attach up to ${maxImageCount} images per message.`
+        );
+      }
 
-        return [...prev, ...cloned];
-      });
+      updateChatAttachments([...current, ...cloned]);
       focusChatComposer();
     },
-    [focusChatComposer, maxImageCount]
+    [focusChatComposer, maxImageCount, updateChatAttachments]
   );
 
   const submitChatRequest = useCallback(
@@ -3085,7 +3140,8 @@ export const FoodSearchModal = ({
     ]);
     setChatInput('');
     setChatPlaceholder(DEFAULT_CHAT_PLACEHOLDER);
-    setChatAttachments([]);
+    chatAttachmentEpochRef.current += 1;
+    updateChatAttachments([]);
     setChatAttachmentErrors([]);
     setChatError(null);
 
@@ -3112,6 +3168,7 @@ export const FoodSearchModal = ({
     loggedAiEntryKeys,
     recordImplicitFeedbackForEntry,
     submitChatRequest,
+    updateChatAttachments,
   ]);
 
   const retryUserMessage = useCallback(

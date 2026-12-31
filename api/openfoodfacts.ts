@@ -79,19 +79,24 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       await fetchProductByBarcode(normalizedBarcode);
     const reply = isRecord(payload) ? payload : {};
 
+    const isDev = process.env.NODE_ENV === 'development';
+
     if (!response.ok) {
+      const errorMessage =
+        !isDev && response.status >= 500
+          ? 'Upstream service error'
+          : (firstText(reply.status_verbose) ??
+            `OpenFoodFacts error: ${response.status}`);
       return res.status(response.status).json({
-        error:
-          firstText(reply.status_verbose) ??
-          `OpenFoodFacts error: ${response.status}`,
-        details: payload,
+        error: errorMessage,
+        ...(isDev ? { details: payload } : {}),
       });
     }
 
     if (reply.status !== 1 || !reply.product) {
       return res.status(404).json({
         error: 'Barcode not found in OpenFoodFacts database',
-        details: payload,
+        ...(isDev ? { details: payload } : {}),
       });
     }
 
