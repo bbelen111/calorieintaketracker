@@ -121,6 +121,8 @@ export const StepGoalPickerModal = ({
     onSave?.(selectedGoal);
   }, [onSave, selectedGoal]);
 
+  if (!isOpen) return null;
+
   return (
     <ModalShell
       isOpen={isOpen}

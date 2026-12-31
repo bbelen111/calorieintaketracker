@@ -195,6 +195,18 @@
   transform-origin: center center;
 }
 
+/* Set on the exact elements that read them (`.tab-drill-*`, `.drill-bar-*`), so a
+   drill-down does not restyle everything inside those. */
+@property --drill-shift {
+  syntax: '*';
+  inherits: false;
+}
+
+@property --drill-bar-move {
+  syntax: '*';
+  inherits: false;
+}
+
 @layer utilities {
   /* Local numeric font override (digits + numeric punctuation only) */
   @font-face {
@@ -888,12 +900,18 @@
      `--drill-band` is the height of a header band that closes on the way in
      (common/DrillBar.tsx; none by default). A detail sits that much higher, and
      a switch between list and detail travels that much further, so the cards
-     keep pace with the header's edge instead of sliding over it. */
+     keep pace with the header's edge instead of sliding over it.
+
+     A switch must not restyle the views' whole contents, which froze the tap on
+     a phone. So nothing it toggles may reach past the view and its cards: no
+     selector ends in `*` or a bare `:nth-child()` (the container marks the cards
+     with `data-drill-card`), and the variables it sets do not inherit. */
   .tab-drill-detail {
     margin-top: calc(-1 * var(--drill-band, 0px));
   }
 
-  .tab-drill-crossing {
+  .tab-drill-crossing,
+  .tab-drill-crossing > * > [data-drill-card] {
     --drill-shift: var(--drill-band, 0px);
   }
 
@@ -925,33 +943,33 @@
     }
   }
 
-  .tab-drill-forward > * > * {
+  .tab-drill-forward > * > [data-drill-card] {
     animation: tabDrillCardForward 350ms cubic-bezier(0.22, 1, 0.36, 1)
       backwards;
   }
 
-  .tab-drill-back > * > * {
+  .tab-drill-back > * > [data-drill-card] {
     animation: tabDrillCardBack 290ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
 
   /* Later cards share the last delay: they are usually below the fold. */
-  .tab-drill-forward > * > :nth-child(2) {
+  .tab-drill-forward > * > [data-drill-card]:nth-child(2) {
     animation-delay: 35ms;
   }
 
-  .tab-drill-forward > * > :nth-child(3) {
+  .tab-drill-forward > * > [data-drill-card]:nth-child(3) {
     animation-delay: 70ms;
   }
 
-  .tab-drill-forward > * > :nth-child(n + 4) {
+  .tab-drill-forward > * > [data-drill-card]:nth-child(n + 4) {
     animation-delay: 105ms;
   }
 
-  .tab-drill-back > * > :nth-child(2) {
+  .tab-drill-back > * > [data-drill-card]:nth-child(2) {
     animation-delay: 25ms;
   }
 
-  .tab-drill-back > * > :nth-child(n + 3) {
+  .tab-drill-back > * > [data-drill-card]:nth-child(n + 3) {
     animation-delay: 50ms;
   }
 
@@ -963,13 +981,22 @@
     animation: tabDrillExitBack 180ms ease-out forwards;
   }
 
+  /* Takes the taps meant for a leaving view. `inert` and `pointer-events` would
+     too, but both inherit, so they restyle everything in it. */
+  :is(.tab-drill-exit-forward, .tab-drill-exit-back)::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 50;
+  }
+
   /* A switch that also moves the page's scroll: hooks/useScrollJumpCover.ts rolls
      the header, bar and body there as one sheet, so the cards do not move by
      themselves. They only keep to the bar's edge, on the roll's own curve. The new
      view fades in over the old one, which stays solid until it is covered: fading
      both at once lets the dark backdrop through. Hard sync point with ROLL_MS and
      ROLL_EASING there. */
-  [data-drill-rolls] {
+  :root {
     --drill-roll: 450ms cubic-bezier(0.3, 0.2, 0.1, 1);
   }
 
@@ -997,13 +1024,13 @@
     }
   }
 
-  [data-drill-rolls] .tab-drill-forward > * > :nth-child(n) {
+  [data-drill-rolls] .tab-drill-forward > * > [data-drill-card] {
     animation:
       tabCrossfadeIn 120ms ease-out backwards,
       tabDrillFromBelow var(--drill-roll) backwards;
   }
 
-  [data-drill-rolls] .tab-drill-back > * > :nth-child(n) {
+  [data-drill-rolls] .tab-drill-back > * > [data-drill-card] {
     animation:
       tabCrossfadeIn 120ms ease-out backwards,
       tabDrillFromAbove var(--drill-roll) backwards;
@@ -1021,7 +1048,8 @@
       tabDrillToBelow var(--drill-roll) forwards;
   }
 
-  [data-drill-rolls] .drill-bar {
+  [data-drill-rolls]
+    :is(.drill-bar-wall, .drill-bar-foot, .drill-bar-clip, .drill-bar-band) {
     --drill-bar-move: var(--drill-roll);
   }
 
@@ -1030,7 +1058,10 @@
      height (100% of its box). The clip slides with the foot while the band
      inside slides back by nearly as much, so the edge wipes it in place. One
      curve and duration for all four, the same as the cards arriving below. */
-  .drill-bar {
+  .drill-bar-wall,
+  .drill-bar-foot,
+  .drill-bar-clip,
+  .drill-bar-band {
     --drill-bar-move: 350ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
@@ -2999,7 +3030,7 @@
   :root[data-motion='reduced']
     :is(.tab-drill-forward, .tab-drill-back)
     > *
-    > * {
+    > [data-drill-card] {
     animation-name: tabCrossfadeIn;
     animation-delay: 0ms;
   }
@@ -3037,7 +3068,10 @@
     transition-delay: 0ms !important;
   }
 
-  :root[data-motion='off'] :is(.tab-drill-forward, .tab-drill-back) > * > *,
+  :root[data-motion='off']
+    :is(.tab-drill-forward, .tab-drill-back)
+    > *
+    > [data-drill-card],
   :root[data-motion='off'] :is(.tab-drill-exit-forward, .tab-drill-exit-back) {
     animation: none !important;
   }

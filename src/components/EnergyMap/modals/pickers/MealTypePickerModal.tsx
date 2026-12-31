@@ -197,6 +197,8 @@ export const MealTypePickerModal = ({
         transition: { duration: 0.16, ease: [0.22, 1, 0.36, 1] as const },
       };
 
+  if (!isOpen) return null;
+
   return (
     <ModalShell
       isOpen={isOpen}

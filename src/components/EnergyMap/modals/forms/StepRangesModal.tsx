@@ -636,6 +636,8 @@ export const StepRangesModal = ({
         ? 'step-ranges-view-back'
         : '';
 
+  if (!isOpen) return null;
+
   return (
     <ModalShell
       isOpen={isOpen}

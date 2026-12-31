@@ -38,6 +38,8 @@ export const ConfirmActionModal = ({
 }: ConfirmActionModalProps) => {
   const confirmClasses = getConfirmStyles(tone);
 
+  if (!isOpen) return null;
+
   return (
     <ModalShell
       isOpen={isOpen}

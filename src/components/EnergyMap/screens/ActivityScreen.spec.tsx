@@ -661,7 +661,7 @@ describe('ActivityScreen', () => {
     );
     expect(bar).toHaveAttribute('data-collapsed', 'true');
     expect(band).toBeInTheDocument();
-    expect(band.closest('[inert]')).not.toBeNull();
+    await waitFor(() => expect(band.closest('[inert]')).not.toBeNull());
     expect(
       screen.queryByRole('button', { name: 'Open Workout hub' })
     ).not.toBeInTheDocument();

@@ -357,6 +357,8 @@ export const TimePickerModal = ({
     onSave?.(timeStr);
   }, [onSave, selectedAmPm, selectedHours, selectedMinutes]);
 
+  if (!isOpen) return null;
+
   return (
     <ModalShell
       isOpen={isOpen}

@@ -239,6 +239,8 @@ export const HeartRatePickerModal = ({
     );
   }, [onSave, value, defaultValue, min, max]);
 
+  if (!isOpen) return null;
+
   return (
     <ModalShell
       isOpen={isOpen}

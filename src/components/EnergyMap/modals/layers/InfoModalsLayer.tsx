@@ -37,98 +37,127 @@ interface InfoModalsLayerProps {
   bmr: number;
 }
 
+/** This layer is always mounted, so a closed modal must not build its contents. */
 export const InfoModalsLayer = ({
   modals,
   userData,
   bmr,
 }: InfoModalsLayerProps) => (
   <>
-    <BmrInfoModal
-      isOpen={modals.bmr.isOpen}
-      isClosing={modals.bmr.isClosing}
-      userData={userData}
-      bmr={bmr}
-      onClose={modals.bmr.requestClose}
-    />
+    {modals.bmr.isOpen && (
+      <BmrInfoModal
+        isOpen={modals.bmr.isOpen}
+        isClosing={modals.bmr.isClosing}
+        userData={userData}
+        bmr={bmr}
+        onClose={modals.bmr.requestClose}
+      />
+    )}
 
-    <TefInfoModal
-      isOpen={modals.tef.isOpen}
-      isClosing={modals.tef.isClosing}
-      onClose={modals.tef.requestClose}
-    />
+    {modals.tef.isOpen && (
+      <TefInfoModal
+        isOpen={modals.tef.isOpen}
+        isClosing={modals.tef.isClosing}
+        onClose={modals.tef.requestClose}
+      />
+    )}
 
-    <AdaptiveThermogenesisInfoModal
-      isOpen={modals.adaptiveThermogenesis.isOpen}
-      isClosing={modals.adaptiveThermogenesis.isClosing}
-      onClose={modals.adaptiveThermogenesis.requestClose}
-    />
+    {modals.adaptiveThermogenesis.isOpen && (
+      <AdaptiveThermogenesisInfoModal
+        isOpen={modals.adaptiveThermogenesis.isOpen}
+        isClosing={modals.adaptiveThermogenesis.isClosing}
+        onClose={modals.adaptiveThermogenesis.requestClose}
+      />
+    )}
 
-    <RollingEnergyBalanceInfoModal
-      isOpen={modals.rollingEnergyBalance.isOpen}
-      isClosing={modals.rollingEnergyBalance.isClosing}
-      onClose={modals.rollingEnergyBalance.requestClose}
-    />
+    {modals.rollingEnergyBalance.isOpen && (
+      <RollingEnergyBalanceInfoModal
+        isOpen={modals.rollingEnergyBalance.isOpen}
+        isClosing={modals.rollingEnergyBalance.isClosing}
+        onClose={modals.rollingEnergyBalance.requestClose}
+      />
+    )}
 
-    <EpocInfoModal
-      isOpen={modals.epoc.isOpen}
-      isClosing={modals.epoc.isClosing}
-      onClose={modals.epoc.requestClose}
-    />
+    {modals.epoc.isOpen && (
+      <EpocInfoModal
+        isOpen={modals.epoc.isOpen}
+        isClosing={modals.epoc.isClosing}
+        onClose={modals.epoc.requestClose}
+      />
+    )}
 
-    <CustomTdeeModifierInfoModal
-      isOpen={modals.customTdeeModifier.isOpen}
-      isClosing={modals.customTdeeModifier.isClosing}
-      onClose={modals.customTdeeModifier.requestClose}
-    />
+    {modals.customTdeeModifier.isOpen && (
+      <CustomTdeeModifierInfoModal
+        isOpen={modals.customTdeeModifier.isOpen}
+        isClosing={modals.customTdeeModifier.isClosing}
+        onClose={modals.customTdeeModifier.requestClose}
+      />
+    )}
 
-    <NeatInfoModal
-      isOpen={modals.neat.isOpen}
-      isClosing={modals.neat.isClosing}
-      onClose={modals.neat.requestClose}
-    />
+    {modals.neat.isOpen && (
+      <NeatInfoModal
+        isOpen={modals.neat.isOpen}
+        isClosing={modals.neat.isClosing}
+        onClose={modals.neat.requestClose}
+      />
+    )}
 
-    <StepsInfoModal
-      isOpen={modals.steps.isOpen}
-      isClosing={modals.steps.isClosing}
-      onClose={modals.steps.requestClose}
-    />
+    {modals.steps.isOpen && (
+      <StepsInfoModal
+        isOpen={modals.steps.isOpen}
+        isClosing={modals.steps.isClosing}
+        onClose={modals.steps.requestClose}
+      />
+    )}
 
-    <TrainingInfoModal
-      isOpen={modals.training.isOpen}
-      isClosing={modals.training.isClosing}
-      onClose={modals.training.requestClose}
-    />
+    {modals.training.isOpen && (
+      <TrainingInfoModal
+        isOpen={modals.training.isOpen}
+        isClosing={modals.training.isClosing}
+        onClose={modals.training.requestClose}
+      />
+    )}
 
-    <CardioInfoModal
-      isOpen={modals.cardio.isOpen}
-      isClosing={modals.cardio.isClosing}
-      onClose={modals.cardio.requestClose}
-    />
+    {modals.cardio.isOpen && (
+      <CardioInfoModal
+        isOpen={modals.cardio.isOpen}
+        isClosing={modals.cardio.isClosing}
+        onClose={modals.cardio.requestClose}
+      />
+    )}
 
-    <GoalInfoModal
-      isOpen={modals.goal.isOpen}
-      isClosing={modals.goal.isClosing}
-      onClose={modals.goal.requestClose}
-    />
+    {modals.goal.isOpen && (
+      <GoalInfoModal
+        isOpen={modals.goal.isOpen}
+        isClosing={modals.goal.isClosing}
+        onClose={modals.goal.requestClose}
+      />
+    )}
 
-    <BmiInfoModal
-      isOpen={modals.bmi.isOpen}
-      isClosing={modals.bmi.isClosing}
-      userData={userData}
-      onClose={modals.bmi.requestClose}
-    />
+    {modals.bmi.isOpen && (
+      <BmiInfoModal
+        isOpen={modals.bmi.isOpen}
+        isClosing={modals.bmi.isClosing}
+        userData={userData}
+        onClose={modals.bmi.requestClose}
+      />
+    )}
 
-    <FfmiInfoModal
-      isOpen={modals.ffmi.isOpen}
-      isClosing={modals.ffmi.isClosing}
-      userData={userData}
-      onClose={modals.ffmi.requestClose}
-    />
+    {modals.ffmi.isOpen && (
+      <FfmiInfoModal
+        isOpen={modals.ffmi.isOpen}
+        isClosing={modals.ffmi.isClosing}
+        userData={userData}
+        onClose={modals.ffmi.requestClose}
+      />
+    )}
 
-    <HeartRateZonesInfoModal
-      isOpen={modals.heartRateZones.isOpen}
-      isClosing={modals.heartRateZones.isClosing}
-      onClose={modals.heartRateZones.requestClose}
-    />
+    {modals.heartRateZones.isOpen && (
+      <HeartRateZonesInfoModal
+        isOpen={modals.heartRateZones.isOpen}
+        isClosing={modals.heartRateZones.isClosing}
+        onClose={modals.heartRateZones.requestClose}
+      />
+    )}
   </>
 );
