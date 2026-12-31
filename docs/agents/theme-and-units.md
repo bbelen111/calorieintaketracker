@@ -46,7 +46,7 @@ className="bg-accent-red/20 text-accent-red"
 
 **Semantic tokens:** `bg-background`, `bg-surface`, `bg-surface-highlight`, `bg-primary`, `text-foreground`, `text-muted`, `text-primary-foreground`, `border-border`
 
-**14 accent tokens:** `accent-blue`, `accent-green`, `accent-lime`, `accent-emerald`, `accent-yellow`, `accent-amber`, `accent-orange`, `accent-red`, `accent-purple`, `accent-slate`, `accent-indigo`, `accent-pink`, `accent-teal`, `accent-coral`
+**14 accent tokens:** `accent-blue`, `accent-green`, `accent-lime`, `accent-emerald`, `accent-yellow`, `accent-amber`, `accent-orange`, `accent-red`, `accent-purple`, `accent-slate`, `accent-indigo`, `accent-pink`, `accent-teal`, `accent-coral` *(plus the CSS variable `--accent-blue-light`, defined in all 7 theme blocks of `src/index.css` for contrast rims over solid primary fills such as `HeroProgressOutline`)*
 
 Accent semantic use:
 | Token | Semantic Use |
@@ -196,7 +196,7 @@ Users choose a unit per quantity under **Settings -> Units**. It changes display
 | `energy` | `kcal`, `kJ` | 2,100 kcal / 8,786 kJ |
 
 - Options, presets (Metric, US, UK: they set the first four, **never energy**) and the per-key normalizer live in `constants/units/units.ts`; the preference is normalized by `mergeWithDefaults` and `handleUserDataChange`.
-- **`utils/units/unitFormatter.ts` is the only converter and the only place unit text is written.** `createUnitFormatter(preferences)` returns a frozen `{ bodyWeight, height, distance, food, energy }`, WeakMap-cached on the preference object, so replace that object immutably. Components use `useUnits()`; pure builders take a `units` argument (default `METRIC_UNITS`) or read `userData.unitPreferences`. A `useMemo` / `useCallback` that formats lists `units` in its dependencies.
+- **`utils/units/unitFormatter.ts` is the only converter and the only place unit text is written.** `createUnitFormatter(preferences)` returns a frozen `{ bodyWeight, height, distance, stepLength, food, energy }`, WeakMap-cached on the preference object, so replace that object immutably. Components use `useUnits()`; pure builders take a `units` argument (default `METRIC_UNITS`) or read `userData.unitPreferences`. A `useMemo` / `useCallback` that formats lists `units` in its dependencies.
 - **Rules:** convert from the unrounded stored value and round last; formatters never clamp; metric output is byte-identical to the pre-units text (including no-space forms like `74.5kg`); **opening a picker and saving changes nothing** (every `fromPicker(picked, original)` returns the original when the picker still shows it); each value converts on its own, so kJ breakdown rows can differ from the total by a few kJ.
 - **Never converted:** macros and micros, `g/kg`, `mL/kg/min`, bpm. Generic prose saying "calories" stays; field titles and sort labels read "Energy" in kJ mode (`units.energy.noun`).
 - **Formulas:** linear lines (NEAT, steps, sessions, TEF, AT) convert whole; Mifflin, Katch, MET, BMI and FFMI stay in SI and append the converted result. Step math follows the **distance** unit. Charts keep kg geometry and convert labels only.

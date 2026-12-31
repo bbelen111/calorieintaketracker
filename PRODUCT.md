@@ -27,7 +27,7 @@ A date-keyed expenditure ledger, not a static BMR × activity multiplier.
 
 TDEE is recomposed per day from BMR (Mifflin-St Jeor, upgrading to Katch-McArdle when body fat is tracked), NEAT, net steps with ambulatory-cardio overlap deduction, logged exercise, EPOC with midnight carryover, TEF, and a bounded adaptive-thermogenesis correction. Each day is persisted as a derived snapshot, so any past day can be reopened and recomputed exactly as it was recorded.
 
-That history is what a neighboring tracker could not truthfully copy: the mechanism is the ledger underneath the number, plus local-first data — no account, no server-side user record, and a bundled 13,000-food catalog that works with the network off.
+That history is what a neighboring tracker could not truthfully copy: the mechanism is the ledger underneath the number, plus local-first data — no account, no server-side user record, and a bundled 9,644-food catalog that works with the network off.
 
 ## Operating Context
 
@@ -70,8 +70,8 @@ That history is what a neighboring tracker could not truthfully copy: the mechan
 ## Evidence on Hand
 
 - **Eight real device screenshots** in `.github/assets/` (Home, breakdown, step tracker, Daily Ledger, local food search, AI logger, macro split, phase creation) — the only visual evidence of the product in use.
-- **A bundled SQLite catalog** of 13,000+ curated foods, built and audited by scripts in this repo, with per-food sourcing recorded.
-- **A current test baseline** (Dec 2026): 978 logic tests across 92 files, 112 UI spec files (1,193 passing + 1 expected failure documenting a known defect), CI-gated logic coverage floors, and a separate UI coverage floor.
+- **A bundled SQLite catalog** of 9,644 curated foods (no `brand` column), built and audited by scripts in this repo, with per-food sourcing recorded.
+- **A current test baseline** (Dec 2026): 978 logic tests across 92 files, 112 UI spec files (1,193 passing + 1 expected failure documenting a known defect — subsequently fixed; see `tests/README.md` for live file counts), CI-gated logic coverage floors, and a separate UI coverage floor.
 - **Two automated test tiers** (logic + UI) with CI gates, including an Xcode build of the real project, so "it builds and the formulas hold" is evidence rather than a claim.
 - **Documented math** in `README.md` for every expenditure term, including the step model and the estimate-vs-tracked provenance rule.
 

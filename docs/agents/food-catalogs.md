@@ -4,7 +4,7 @@
 
 ## Local Food Catalog (SQLite)
 
-Food search now reads from `src/constants/food/foodDatabase.sqlite` through `src/services/foodCatalog.ts` using `sql.js`.
+Food search now reads from `src/constants/food/foodDatabase.sqlite` (9,644 rows, no `brand` column; `foodCatalog.ts` detects optional columns via `PRAGMA table_info` and projects `NULL AS brand`) through `src/services/foodCatalog.ts` using `sql.js`.
 
 **Runtime service surface (`services/foodCatalog.ts`):**
 - `searchFoods({ query, category, subcategory, sortBy, sortOrder, limit, offset })`
@@ -48,7 +48,7 @@ Online text search and barcode lookup are split across two proxied services for 
 - `api/openfoodfacts.ts` — Vercel proxy supporting `action=barcode` (product lookup).
 
 **Configuration:**
-- Native builds: set `VITE_FOODS_API_BASE` for the online catalog search and `VITE_OPENFOODFACTS_API_BASE` for barcode lookup. Legacy `VITE_USDA_API_BASE` is still honored and `/api/usda` remains served as an alias.
+- Native builds: set `VITE_FOODS_API_BASE` for the online catalog search and `VITE_OPENFOODFACTS_API_BASE` for barcode lookup. `services/foodCloud.ts` reads `VITE_FOODS_API_BASE` only; legacy `VITE_USDA_API_BASE` is only referenced by `src/dev/network.ts`, while `/api/usda` remains served as a server-side alias.
 - Defaults:
   - Online catalog: `https://calorieintaketracker.vercel.app/api/foods`
   - OpenFoodFacts barcode: `https://calorieintaketracker.vercel.app/api/openfoodfacts`

@@ -163,8 +163,9 @@ repository.
 | iOS | `UNUserNotificationCenter` (runtime prompt) | Local reminders and optional remote announcements (APNs on signed builds) |
 
 Health sync is **read-only on iOS by design**: `NSHealthUpdateUsageDescription` is deliberately
-absent and `ios/App/App/App.entitlements` carries only `com.apple.developer.healthkit` (no
-clinical-records array), because the app never writes health data there. The data export is
+absent and `ios/App/App/App.entitlements` carries only `com.apple.developer.healthkit` and
+`com.apple.developer.healthkit.background-delivery` (no clinical-records array), because the app
+never writes health data there. The data export is
 written to the Android public Documents folder with an explicit action, or to the app cache and handed to
 the OS share sheet (`@capacitor/filesystem` + `@capacitor/share`). The app never uploads it.
 
@@ -290,7 +291,9 @@ risk instead of rediscovering it. They are not unreported vulnerabilities.
 6. **Local data is protected by the OS app sandbox, not app-level encryption.** Weight, body fat,
    nutrition and step history sit in IndexedDB and Capacitor Preferences. There is no additional
    at-rest encryption layer beyond what the platform provides (device encryption, app sandboxing).
-   Anyone with an unlocked device or a device backup can read it.
+   Anyone with an unlocked device (or an unencrypted non-Android device backup; Android disables
+   cloud backup via `android:allowBackup="false"` in `android/app/src/main/AndroidManifest.xml`)
+   can read it.
 7. **Query text leaves the device when online features are used.** Online catalog search, barcode
    lookup and AI chat necessarily forward the query, barcode or prompt (and any attached image) to
    Supabase, OpenFoodFacts and OpenRouter respectively. Offline catalog search and all tracking
@@ -373,7 +376,8 @@ Before exposing the API deployment to users, confirm every item:
 - **Dependabot security alerts are enabled**, so GitHub surfaces dependency advisories on the
   default branch.
 - **CodeQL code scanning is enabled** (advanced setup — `.github/workflows/codeql.yml` and
-  `codeql-swift.yml`). JavaScript/TypeScript — ~67k lines and effectively the whole product — is
+  `codeql-swift.yml`). JavaScript/TypeScript — ~168k+ non-spec lines across `src/` and `api/` and
+  the vast majority of the product — is
   analysed on every push and pull request to `main`, weekly, and on demand, and needs no build.
   The workflows are analysed as well (`analyze-actions` job, category `/language:actions`), which is
   what makes `GITHUB_TOKEN` scope an enforced property rather than a one-off review finding: without
@@ -432,9 +436,11 @@ Earlier resolutions, still in force:
 - `uuid` (GHSA-w5hq-g745-h8pq, `<11.1.1`) is forced to `^11.1.1` for `xcode` through a **scoped**
   `overrides` entry in `package.json`. `xcode@3.0.1` is the latest release and still pins
   `uuid: ^7.0.3`, so no upstream fix exists and `npm audit fix` cannot reach it without `--force`
-  (which would also risk downgrading `@capacitor/cli`).
+  (which would also risk downgrading `@capacitor/cli`). `package.json` currently carries four
+  `overrides` entries in total: `"xcode": { "uuid": "^11.1.1" }`, `"tar": "^8.2.3"`,
+  `"cross-spawn": "^7.1.1"`, and `"plist": "^5.2.2"`.
 
-The override is safe here because `xcode` has exactly **one** `uuid` call site — `uuid.v4()` with no
+The `xcode` override is safe here because `xcode` has exactly **one** `uuid` call site — `uuid.v4()` with no
 arguments, in `generateUuid()` — while the advisory only affects `v3`/`v5`/`v6` **when a `buf`
 argument is passed**. The vulnerable path is unreachable. Verified before committing: `xcode` still
 parses the real `ios/App/App.xcodeproj/project.pbxproj`, `generateUuid()` still returns unique
@@ -451,12 +457,16 @@ consumer if one is ever added.
   workflow files themselves).
 - No SBOM beyond `THIRD_PARTY_NOTICES.md`.
 - No reproducible-build or artifact-provenance attestation for the native binaries.
+- Android release builds currently keep `minifyEnabled false` in `android/app/build.gradle`
+  pending release QA of ProGuard/R8 shrinking rules.
 
 **Note on Swift coverage:** Swift analysis is deliberately best-effort. Its workflow is path-gated to
 iOS-relevant changes and its job is `continue-on-error`, because CodeQL supports only `autobuild` and
 `manual` for Swift (`build-mode: none` exists for C/C++, C#, Java and Rust only) and can therefore
 only analyse Swift by compiling it — which requires `npm ci` first, since
-`ios/App/CapApp-SPM/Package.swift` declares ten local path dependencies into `node_modules`.
+`ios/App/CapApp-SPM/Package.swift` declares 14 local path dependencies into `node_modules`.
+(App Swift totals ~846 lines across `ios/App/App/*` plus `CapApp-SPM.swift`, including custom
+plugins; Android main Java totals 1,207 lines.)
 
 If you are reviewing this project, treat the dependency graph and the native build toolchain as
 part of the attack surface.

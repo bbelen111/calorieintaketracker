@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/license-All%20Rights%20Reserved-red" alt="License: All Rights Reserved">
 </p>
 
-**Energy Map Calorie Tracker** is a local-first calorie and energy-balance tracker for iOS and Android that refuses to hand you a static number. Every day it rebuilds your true Total Daily Energy Expenditure — BMR, activity (NEAT), net steps, exercise, EPOC, TEF and adaptive thermogenesis — and applies your goal or phase on top, so the target you eat against reflects what your body actually burned. Log meals by search, barcode or AI chat against a bundled 13,000-food offline catalog, sync steps from Health Connect or Apple Health, and follow weight, body fat, macros and phases through date-keyed Daily Ledger and rolling energy-balance analytics.
+**Energy Map Calorie Tracker** is a local-first calorie and energy-balance tracker for iOS and Android that refuses to hand you a static number. Every day it rebuilds your true Total Daily Energy Expenditure — BMR, activity (NEAT), net steps, exercise, EPOC, TEF and adaptive thermogenesis — and applies your goal or phase on top, so the target you eat against reflects what your body actually burned. Log meals by search, barcode or AI chat against a bundled 9,644-food offline catalog, sync steps from Health Connect or Apple Health, and follow weight, body fat, macros and phases through date-keyed Daily Ledger and rolling energy-balance analytics.
 
 It ships as a single **React + Vite** bundle wrapped by **Capacitor** into native apps, with on-device persistence (Dexie/IndexedDB + Capacitor Preferences), a `sql.js`-queried SQLite food catalog, and Supabase / OpenFoodFacts / OpenRouter behind the online features.
 
@@ -86,7 +86,7 @@ It ships as a single **React + Vite** bundle wrapped by **Capacitor** into nativ
 - **Tracker Quick Date Picker** — Tap the month pill for an inline 6-week calendar with intake-progress rims, year jump and swipe month navigation; the full Calendar remains one tap away
 - **Goal Comparison** — A **Compare Goals** tab in the calorie breakdown computes every goal's target and weekly rate from the same live calculator
 - **Smart Local & Push Notifications** — On-device reminders that skip once logged (weigh-in, meals, steps, evening ledger, NEAT check-in), phase reminders, Smart AT unlock alert, weekly rolling-balance digest, EPOC refuel, unimported health workouts, live HR recording guard, quiet hours, plus optional anonymous remote announcements
-- **Offline-First** — SQLite local food catalog (13k+ foods) queried in-browser via `sql.js`, IndexedDB history
+- **Offline-First** — SQLite local food catalog (9,644 foods) queried in-browser via `sql.js`, IndexedDB history
 - **AI-Powered Food Parsing** — OpenRouter-backed food entry assistance with Fast / Balanced / Precision quality modes
 - **Bundle-Split Performance** — Heavy modals, the store and data/AI services are lazy-loaded/split to reduce startup cost
 - **8 Theme Modes** — Auto, Dark, Light, Darker (AMOLED), Forest, Dawn, Dusk, Midnight
@@ -276,11 +276,11 @@ src/
 │   │   ├─ info/                   # Info/reference modals (BmiInfo, BmrInfo, TefInfo, DayLedger, CalorieBreakdown, ...)
 │   │   ├─ forms/                  # Data entry (QuickCardioModal, GoalModal,
 │   │   │                          #   DailyNeatOverrideModal, RestingHeartRateEntryModal, etc.)
-│   │   ├─ lists/                  # Browseable lists (CalorieTarget, CardioFavourites, ...)
+│   │   ├─ lists/                  # Browseable lists (CardioTypeList, CardioFavourites, ...)
 │   │   └─ common/                 # ConfirmActionModal, CalendarModal (shared Tracker + Ledger calendar)
 │   ├─ common/                     # Shared chrome (ModalShell, AppHeader, ScreenTabs, LiveStepsCard,
 │   │                              #   ActivityHubView, TrackerSelectionCard, CalendarMonthHeader,
-│   │                              #   TrackerQuickDatePopover, TrackerCalorieTargetDropdown, NotchedCardSurface, CardStatSplit,
+│   │                              #   TrackerQuickDatePopover, NotchedCardSurface, CardStatSplit,
 │   │                              #   FullscreenHeaderButtons, FoodTagBadges, DateInput)
 │   └─ screens/                    # 5 carousel screens + PhaseDetailScreen + 3 Activity hubs (Steps/Workout/Cardio)
 ├─ store/
@@ -707,7 +707,7 @@ const food = await searchBarcode('012345678901');
 ```
 
 **Configuration:**
-- `VITE_FOODS_API_BASE` (default: `https://calorieintaketracker.vercel.app/api/foods`); the legacy `VITE_USDA_API_BASE` is still honored, and `/api/usda` remains served as an alias for already-shipped builds
+- `VITE_FOODS_API_BASE` (default: `https://calorieintaketracker.vercel.app/api/foods`); `services/foodCloud.ts` reads `VITE_FOODS_API_BASE` only (legacy `VITE_USDA_API_BASE` is only referenced by `src/dev/network.ts`), while `/api/usda` remains served as an alias for already-shipped builds
 - `VITE_OPENFOODFACTS_API_BASE` (default: `https://calorieintaketracker.vercel.app/api/openfoodfacts`)
 - Server-side (Vercel): `SUPABASE_URL` + `SUPABASE_ANON_KEY` (or `SUPABASE_PUBLISHABLE_KEY`) — required, **read-only**: RLS grants public SELECT on `public.foods` and the search RPCs are EXECUTE-granted to anon. The `SUPABASE_SERVICE_ROLE_KEY` is never used in this deploy — it belongs to the pipeline seeder only. Optional `OPENFOODFACTS_USER_AGENT` / `OPENFOODFACTS_API_BASE`. The `USDA_API_KEY` / `USDA_USER_AGENT` vars are obsolete.
 
@@ -725,7 +725,7 @@ const parsed = await sendOpenRouterExtraction({
 
 ### Local Food Catalog (SQLite)
 
-13k+ foods indexed in SQLite, queried at runtime via `sql.js` WASM.
+9,644 foods indexed in SQLite (no `brand` column), queried at runtime via `sql.js` WASM.
 
 ```javascript
 import { searchFoods, getFoodById } from './services/foodCatalog';
