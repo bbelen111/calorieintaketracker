@@ -63,11 +63,16 @@ describe('InsightsScreen compared with a phase', () => {
     expect(screen.getByText(verdict.label)).toBeInTheDocument();
     expect(screen.getByText(/, plan -0\.6/)).toBeInTheDocument();
     expect(screen.getByTestId('sparkline-plan')).toBeInTheDocument();
-    // Phases do not plan body fat, so its row has a change and no verdict.
-    expect(
-      screen.getByText(/-1\.6% since the phase began/)
-    ).toBeInTheDocument();
-    expect(screen.queryByText('On track')).toBeNull();
+    // Phases do not plan body fat, so its row keeps the goal's verdict.
+    expect(screen.getByText(/, phase -1\.6%/)).toBeInTheDocument();
+    expect(screen.getByText('Faster than goal target')).toBeInTheDocument();
+  });
+
+  it('judges neither row while it is too early in the phase', () => {
+    const start = addDays(TODAY, -3);
+    renderScreen([makePhase({ startDate: start }, { from: start })]);
+    expect(screen.getAllByText('Too early to judge')).toHaveLength(2);
+    expect(screen.queryByText('Faster than goal target')).toBeNull();
   });
 
   it('turns the comparison off for this phase only', async () => {

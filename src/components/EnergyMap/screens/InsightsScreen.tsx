@@ -67,6 +67,7 @@ import {
 import { readPhaseBodyFat } from '../../../utils/phases/phaseReview.ts';
 import { useContentRefresh } from '../../../hooks/useContentRefresh.ts';
 import { TrendPeriodPopover } from '../common/TrendPeriodPopover.tsx';
+import type { PhaseVerdict } from '../../../utils/phases/phaseProgress.ts';
 import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { RollingEnergyBalance } from '../../../utils/calculations/rollingEnergyBalance.ts';
@@ -589,6 +590,15 @@ const toGoalBadge = (alignment: ReturnType<typeof getGoalAlignmentText>) =>
     className: ALIGNMENT_BADGE_MAP[alignment.color] || alignment.color,
   };
 
+const UNJUDGED_VERDICTS = new Set<PhaseVerdict>([
+  'early',
+  'paused',
+  'finished',
+  'waiting',
+]);
+const isPhaseJudged = (verdict: PhaseVerdict) =>
+  !UNJUDGED_VERDICTS.has(verdict);
+
 const formatPercentChange = (change: number) =>
   `${change > 0 ? '+' : change < 0 ? '-' : ''}${Math.abs(change).toFixed(1)}%`;
 
@@ -1013,8 +1023,9 @@ export const InsightsScreen = memo(function InsightsScreen({
     [bodyFatTrend, selectedGoal]
   );
 
-  // Compared with the phase, both rows drop the goal's verdict: weight takes the
-  // phase's own, body fat has none because phases do not plan it.
+  // Compared with the phase, weight takes the phase's verdict. Phases do not plan
+  // body fat, so it keeps the verdict of the goal the phase sets, except while
+  // the phase itself cannot be judged (too early, a break).
   const period = ` over last ${trendDays} days`;
   const refreshKey = `${trendDays}|${compared?.phase.id ?? ''}`;
   const weightRow = compared
@@ -1049,25 +1060,28 @@ export const InsightsScreen = memo(function InsightsScreen({
       ),
     [compared, sortedBodyFatEntries]
   );
-  const bodyFatRow = compared
-    ? {
-        trendToneClass: 'text-foreground',
-        badge: null,
-        rateContext: phaseBodyFat
-          ? `, ${formatPercentChange(phaseBodyFat.end - phaseBodyFat.start)} since the phase began`
-          : period,
-        lineColor: PHASE_LINE_COLORS.neutral,
-      }
-    : {
-        trendToneClass: getTrendToneClass(
-          bodyFatTrend,
-          selectedGoal,
-          'bodyFat'
-        ),
-        badge: toGoalBadge(bodyFatGoalAlignment),
-        rateContext: period,
-        lineColor: bodyFatVisualStyle.color,
-      };
+  const bodyFatVerdict =
+    compared && !isPhaseJudged(compared.progress.verdict)
+      ? {
+          trendToneClass: weightRow.trendToneClass,
+          badge: weightRow.badge,
+          lineColor: weightRow.lineColor,
+        }
+      : {
+          trendToneClass: getTrendToneClass(
+            bodyFatTrend,
+            selectedGoal,
+            'bodyFat'
+          ),
+          badge: toGoalBadge(bodyFatGoalAlignment),
+          lineColor: bodyFatVisualStyle.color,
+        };
+  const bodyFatRow = {
+    ...bodyFatVerdict,
+    rateContext: phaseBodyFat
+      ? `, phase ${formatPercentChange(phaseBodyFat.end - phaseBodyFat.start)}`
+      : period,
+  };
   const goalTarget = getGoalWeeklyTarget(selectedGoal, 'weight', units);
 
   // Adaptive Thermogenesis preview (matches what the store applies today).
