@@ -112,6 +112,7 @@ export const useImportHub = ({
   onRestoreBackup,
   onClose,
 }: {
+  /** Ticks only this kind, from the health store and in a matched file. */
   initialKind?: HealthImportKind | null;
   /** Asks before it replaces everything; the hub only recognises the file. */
   onRestoreBackup: RestoreBackup;
@@ -150,9 +151,7 @@ export const useImportHub = ({
     [bodyFatTracked, heartRateTracked]
   );
 
-  const [step, setStep] = useState<ImportStep>(
-    initialKind ? 'options' : 'home'
-  );
+  const [step, setStep] = useState<ImportStep>('home');
   // `undefined` while checking, `null` once the health store is usable.
   const [healthProblem, setHealthProblem] = useState<
     HealthStatus | null | undefined
@@ -231,6 +230,7 @@ export const useImportHub = ({
       return;
     }
     const match = suggestMatch(table);
+    const kinds = match.kinds.filter((kind) => fileKinds.includes(kind));
     setFile({
       label,
       tables,
@@ -238,7 +238,8 @@ export const useImportHub = ({
       table,
       match: {
         ...match,
-        kinds: match.kinds.filter((kind) => fileKinds.includes(kind)),
+        kinds:
+          initialKind && kinds.includes(initialKind) ? [initialKind] : kinds,
       },
     });
   };
@@ -459,12 +460,7 @@ export const useImportHub = ({
         onClose();
         break;
       case 'options':
-        // The tracker shortcut opened here, so there is no step before it.
-        if (initialKind) {
-          onClose();
-        } else {
-          go('home');
-        }
+        go('home');
         break;
       case 'reading':
         readRef.current?.abort();
@@ -488,7 +484,7 @@ export const useImportHub = ({
   return {
     step,
     isCheckingHealth: healthProblem === undefined,
-    healthProblem: healthProblem ?? null,
+    initialKind,
     isHealthReady: healthProblem === null,
     isHealthInstallable: healthProblem === HealthConnectStatus.NOT_INSTALLED,
     availableKinds,

@@ -25,7 +25,7 @@ import type {
 } from '../../../../types/ui.ts';
 
 export interface ImportHubModalProps extends ModalBaseProps {
-  /** Opens on the options with only this kind ticked (the tracker shortcut). */
+  /** Starts with only this kind ticked (the tracker shortcut). */
   initialKind?: HealthImportKind | null;
   onRequestConfirm: RequestConfirmAction;
   /** An Energy Map backup was picked: ask, then replace everything. */
@@ -81,11 +81,11 @@ const ImportFooter = ({ hub }: { hub: ImportHub }): ReactNode => {
     case 'home':
       return null;
     case 'options':
-      return hub.healthProblem ? null : (
+      return (
         <button
           type="button"
           onClick={hub.read}
-          disabled={hub.kinds.length === 0 || !hub.isHealthReady}
+          disabled={hub.kinds.length === 0}
           className={PRIMARY_BUTTON_CLASS}
         >
           Find data

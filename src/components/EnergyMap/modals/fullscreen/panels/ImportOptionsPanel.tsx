@@ -1,7 +1,5 @@
-import { Unplug } from 'lucide-react';
 import { IMPORT_RANGES } from '../../../../../constants/imports/importKinds.ts';
 import { getHealthSourceName } from '../../../../../constants/health/healthSources.ts';
-import { ModalEmptyState } from '../../../common/ModalEmptyState.tsx';
 import { SegmentedToggle } from '../../../common/SegmentedToggle.tsx';
 import { ImportKindList } from './ImportKindList.tsx';
 import type { ImportHub } from '../../../../../hooks/useImportHub.ts';
@@ -9,25 +7,6 @@ import type { ImportHub } from '../../../../../hooks/useImportHub.ts';
 /** Step 2: which kinds of data to read, and how far back. */
 export const ImportOptionsPanel = ({ hub }: { hub: ImportHub }) => {
   const healthName = getHealthSourceName();
-  if (hub.healthProblem) {
-    return (
-      <ModalEmptyState
-        icon={Unplug}
-        iconClassName="text-muted"
-        title={
-          hub.isHealthInstallable
-            ? `${healthName} isn't installed`
-            : "Can't import here"
-        }
-        description={
-          hub.isHealthInstallable
-            ? 'Install it from Google Play, then come back.'
-            : `${healthName} isn't available on this device.`
-        }
-      />
-    );
-  }
-
   return (
     <div className="space-y-7">
       <section>

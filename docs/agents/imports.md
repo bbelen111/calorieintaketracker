@@ -69,7 +69,7 @@ A new source is a new reader. Do not add a second save path.
 
 - `ImportHubModal` (fullscreen, lazy) with one panel per step under `modals/fullscreen/panels/Import*Panel.tsx`. All state is in `hooks/useImportHub.ts` and starts over on every opening.
 - Back, Escape and the hardware button go one step back before closing. A running read is stopped with an `AbortController`; a save is never interrupted.
-- `initialKind` is the tracker shortcut (weight, body fat, resting heart rate; `onImport`): it opens on the options with that kind ticked, and back closes.
+- `initialKind` is the tracker shortcut (weight, body fat, resting heart rate; `onImport`): the user still picks the source first, so a file works there too, and then only that kind is ticked, also in a matched file that has it.
 - Names, icons and nouns of the kinds are in `constants/imports/importKinds.ts`, item wording in `utils/imports/describeImport.ts`. Lists add 30 rows at a time.
 
 ## Tests

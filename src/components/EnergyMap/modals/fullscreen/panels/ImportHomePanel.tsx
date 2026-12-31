@@ -7,6 +7,7 @@ import {
   Watch,
 } from 'lucide-react';
 import { getHealthSourceName } from '../../../../../constants/health/healthSources.ts';
+import { IMPORT_KINDS } from '../../../../../constants/imports/importKinds.ts';
 import { describeImportCounts } from '../../../../../utils/imports/describeImport.ts';
 import type { LucideIcon } from 'lucide-react';
 import type { ImportHub } from '../../../../../hooks/useImportHub.ts';
@@ -70,7 +71,9 @@ export const ImportHomePanel = ({
   const healthText = hub.isCheckingHealth
     ? 'Checking…'
     : hub.isHealthReady
-      ? 'Past weight, food, workouts, steps and heart rate'
+      ? hub.initialKind
+        ? `Past ${IMPORT_KINDS[hub.initialKind].label.toLowerCase()}`
+        : 'Past weight, food, workouts, steps and heart rate'
       : hub.isHealthInstallable
         ? "It isn't installed. Get it from Google Play, then come back."
         : "It isn't available on this device.";

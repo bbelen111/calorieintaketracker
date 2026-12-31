@@ -70,10 +70,15 @@ const pickFile = (
   text: string
 ) => user.upload(screen.getByTestId('import-hub-file'), new File([text], name));
 
+const openOptions = async (user: ReturnType<typeof userEvent.setup>) => {
+  const source = await screen.findByRole('button', { name: /Health Connect/ });
+  await waitFor(() => expect(source).toBeEnabled());
+  await user.click(source);
+};
+
 const openReview = async (user: ReturnType<typeof userEvent.setup>) => {
-  const find = await screen.findByRole('button', { name: 'Find data' });
-  await waitFor(() => expect(find).toBeEnabled());
-  await user.click(find);
+  await openOptions(user);
+  await user.click(screen.getByRole('button', { name: 'Find data' }));
 };
 
 describe('ImportHubModal', () => {
@@ -117,9 +122,6 @@ describe('ImportHubModal', () => {
 
   it('reviews first, keeps your own entry, saves the rest and undoes it', async () => {
     const { user } = renderHub();
-    await user.click(
-      await screen.findByRole('button', { name: /Health Connect/ })
-    );
     await openReview(user);
 
     expect(await screen.findByText('2 new · 1 clash')).toBeInTheDocument();
@@ -207,13 +209,37 @@ describe('ImportHubModal', () => {
 
   it('opens a tracker shortcut on that kind only', async () => {
     const { user, onClose } = renderHub({ initialKind: 'weight' });
+    await openOptions(user);
 
     expect(screen.getByRole('checkbox', { name: 'Weight' })).toBeChecked();
     expect(
       screen.getByRole('checkbox', { name: 'Body fat' })
     ).not.toBeChecked();
     await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(onClose).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Back' }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes a file from a tracker shortcut, without a health store too', async () => {
+    HealthMock.isAvailable.mockResolvedValue({ available: false });
+    const { user } = renderHub({ initialKind: 'weight' });
+    await pickFile(
+      user,
+      'body.csv',
+      `Date,Weight (kg),Body fat %,Steps\n${keyOf(8)},81,20,9000\n`
+    );
+
+    expect(
+      await screen.findByRole('checkbox', { name: 'Weight' })
+    ).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Steps' })).not.toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Review import' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Import 1 item' })
+    );
+    await screen.findByText('Import complete');
+    expect(getWeights()[keyOf(8)]).toBe(81);
   });
 
   it('says why nothing was read when access is refused', async () => {
@@ -384,11 +410,11 @@ describe('ImportHubModal', () => {
     useEnergyMapStore.setState((state) => ({
       userData: { ...state.userData, heartRateTrackingEnabled: false },
     }));
-    renderHub({ initialKind: 'weight' });
+    const { user } = renderHub({ initialKind: 'weight' });
+    await openOptions(user);
     expect(
       screen.getAllByRole('checkbox').map((element) => element.textContent)
     ).toEqual(['Weight', 'Body fat', 'Food', 'Steps']);
-    await screen.findByRole('button', { name: 'Find data' });
   });
 
   describe('files', () => {
