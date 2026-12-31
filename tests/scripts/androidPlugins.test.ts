@@ -47,7 +47,24 @@ test('MainActivity registers every app plugin the JavaScript side asks for', () 
   }
 });
 
-const stripXmlComments = (xml: string) => xml.replace(/<!--[\s\S]*?-->/g, '');
+const stripXmlComments = (xml: string) => {
+  let result = '';
+  let cursor = 0;
+  while (cursor < xml.length) {
+    const start = xml.indexOf('<!--', cursor);
+    if (start === -1) {
+      result += xml.slice(cursor);
+      break;
+    }
+    result += xml.slice(cursor, start);
+    const end = xml.indexOf('-->', start + 4);
+    if (end === -1) {
+      break;
+    }
+    cursor = end + 3;
+  }
+  return result;
+};
 
 test('AndroidManifest disables cloud backup and API 31+ D2D transfer for local health data', () => {
   const manifest = stripXmlComments(
