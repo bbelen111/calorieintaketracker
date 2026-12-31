@@ -247,6 +247,16 @@ const refreshSessionDateSnapshots = (
   }
 };
 
+const nextNumericEntityId = (
+  items: ReadonlyArray<{ id?: string | number }>
+): number => {
+  const maxId = items.reduce((max, item) => {
+    const numeric = Number(item?.id);
+    return Number.isFinite(numeric) ? Math.max(max, numeric) : max;
+  }, 0);
+  return Math.max(Date.now(), maxId + 1);
+};
+
 const DEFAULT_TRAINING_TYPE_CATALOG: TrainingTypeCatalog =
   getDefaultEnergyMapData().trainingType ?? {};
 
@@ -1335,29 +1345,35 @@ export const useEnergyMapStore = createWithEqualityFn<
     }),
 
     addCardioFavourite: (session) => {
-      updateUserData(set, get, (prev) => ({
-        ...prev,
-        cardioFavourites: [
-          ...(prev.cardioFavourites ?? []),
-          {
-            ...session,
-            id: Date.now(),
-          },
-        ],
-      }));
+      updateUserData(set, get, (prev) => {
+        const existing = prev.cardioFavourites ?? [];
+        return {
+          ...prev,
+          cardioFavourites: [
+            ...existing,
+            {
+              ...session,
+              id: nextNumericEntityId(existing),
+            },
+          ],
+        };
+      });
     },
 
     addTrainingFavourite: (session) => {
-      updateUserData(set, get, (prev) => ({
-        ...prev,
-        trainingFavourites: [
-          ...(prev.trainingFavourites ?? []),
-          {
-            ...session,
-            id: Date.now(),
-          },
-        ],
-      }));
+      updateUserData(set, get, (prev) => {
+        const existing = prev.trainingFavourites ?? [];
+        return {
+          ...prev,
+          trainingFavourites: [
+            ...existing,
+            {
+              ...session,
+              id: nextNumericEntityId(existing),
+            },
+          ],
+        };
+      });
     },
 
     removeCardioFavourite: (id) => {
@@ -2450,16 +2466,19 @@ export const useEnergyMapStore = createWithEqualityFn<
     addFoodFavourite: (foodFavourite) => {
       if (!foodFavourite) return;
 
-      updateUserData(set, get, (prev) => ({
-        ...prev,
-        foodFavourites: [
-          ...(prev.foodFavourites ?? []),
-          {
-            ...foodFavourite,
-            id: Date.now(),
-          },
-        ],
-      }));
+      updateUserData(set, get, (prev) => {
+        const existing = prev.foodFavourites ?? [];
+        return {
+          ...prev,
+          foodFavourites: [
+            ...existing,
+            {
+              ...foodFavourite,
+              id: nextNumericEntityId(existing),
+            },
+          ],
+        };
+      });
     },
 
     removeFoodFavourite: (id) => {
