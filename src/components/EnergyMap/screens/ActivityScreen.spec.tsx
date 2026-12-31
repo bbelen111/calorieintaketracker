@@ -75,7 +75,12 @@ describe('ActivityScreen', () => {
     const headings = screen
       .getAllByRole('heading', { level: 2 })
       .map((heading) => heading.textContent);
-    expect(headings).toEqual(["Today's Steps", 'Workouts', 'Cardio']);
+    expect(headings).toEqual([
+      'Activity Burn',
+      "Today's Steps",
+      'Workouts',
+      'Cardio',
+    ]);
     expect(screen.getByText('6,420')).toBeInTheDocument();
   });
 
@@ -119,7 +124,12 @@ describe('ActivityScreen', () => {
     const headings = screen
       .getAllByRole('heading', { level: 2 })
       .map((heading) => heading.textContent);
-    expect(headings).toEqual(['Cardio', 'Workouts', "Today's Steps"]);
+    expect(headings).toEqual([
+      'Activity Burn',
+      'Cardio',
+      'Workouts',
+      "Today's Steps",
+    ]);
   });
 
   it('opens Steps hub from the Steps hero and Step Tracker from its shortcut without opening the hub', async () => {
@@ -202,7 +212,7 @@ describe('ActivityScreen', () => {
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
-  it('renders fresh day zero states with muted numerals and concise hub links', () => {
+  it('renders fresh days as a header and one week row, with concise hub links', () => {
     renderActivityScreen({
       userData: {
         ...initialStoreState.userData,
@@ -245,10 +255,11 @@ describe('ActivityScreen', () => {
       within(workoutCard!).getByText('No workouts logged today')
     ).toBeInTheDocument();
     expect(within(workoutCard!).getByText('Workout hub')).toBeInTheDocument();
-    const workoutZeros = within(workoutCard!).getAllByText('0');
-    workoutZeros.forEach((el) => {
-      expect(el.closest('p')).toHaveClass('text-muted/70');
-    });
+    // A rest day is one row for the week: no zeros for today.
+    expect(
+      within(workoutCard!).queryByText('Duration today')
+    ).not.toBeInTheDocument();
+    expect(within(workoutCard!).getByText('Last 7d')).toBeInTheDocument();
 
     const cardioCard = screen
       .getByRole('heading', { name: 'Cardio' })
@@ -261,13 +272,14 @@ describe('ActivityScreen', () => {
       within(cardioCard!).getByText('No cardio logged today')
     ).toBeInTheDocument();
     expect(within(cardioCard!).getByText('Cardio hub')).toBeInTheDocument();
-    const cardioZeros = within(cardioCard!).getAllByText('0');
-    cardioZeros.forEach((el) => {
-      expect(el.closest('p')).toHaveClass('text-muted/70');
-    });
+    // A rest day is one row for the week: no zeros for today.
+    expect(
+      within(cardioCard!).queryByText('Duration today')
+    ).not.toBeInTheDocument();
+    expect(within(cardioCard!).getByText('Last 7d')).toBeInTheDocument();
   });
 
-  it('renders logged day metrics, step distance/burn, goal-based progress tone, and EPOC', () => {
+  it('renders logged day metrics, step distance/burn, goal-based progress tone, and keeps burn and EPOC in the bar', () => {
     const today = getTodayDateKey();
     renderActivityScreen({
       userData: {
@@ -339,10 +351,10 @@ describe('ActivityScreen', () => {
     expect(within(workoutCard!).getByText('120').closest('p')).toHaveClass(
       'text-foreground'
     );
-    expect(within(workoutCard!).getByText('440').closest('p')).toHaveClass(
-      'text-accent-blue'
-    );
-    expect(within(workoutCard!).getByText(/\+\d+ EPOC/)).toBeInTheDocument();
+    expect(within(workoutCard!).queryByText('440')).not.toBeInTheDocument();
+    expect(
+      within(workoutCard!).getByText('1 this week · 120 min')
+    ).toBeInTheDocument();
 
     const cardioCard = screen
       .getByRole('heading', { name: 'Cardio' })
@@ -353,10 +365,16 @@ describe('ActivityScreen', () => {
     expect(within(cardioCard!).getByText('45').closest('p')).toHaveClass(
       'text-foreground'
     );
-    expect(within(cardioCard!).getByText('508').closest('p')).toHaveClass(
-      'text-accent-red'
-    );
-    expect(within(cardioCard!).getByText(/\+\d+ EPOC/)).toBeInTheDocument();
+    expect(within(cardioCard!).queryByText('508')).not.toBeInTheDocument();
+    expect(
+      within(cardioCard!).getByText('1 this week · 45 min')
+    ).toBeInTheDocument();
+
+    // The bar above carries the burn and the EPOC for both.
+    const band = screen.getByTestId('activity-burn-band');
+    expect(band).toHaveTextContent('440');
+    expect(band).toHaveTextContent('508');
+    expect(within(band).getByTestId('activity-burn-epoc')).toBeInTheDocument();
   });
 
   it('renders connected Health Steps card with live dot, Floors, and Step Tracker shortcut', async () => {
@@ -568,7 +586,8 @@ describe('ActivityScreen', () => {
     const workoutCard = screen
       .getByRole('heading', { name: 'Workouts' })
       .closest<HTMLElement>('[role="button"]');
-    expect(within(workoutCard!).getByText('Last 7d')).toBeInTheDocument();
+    // Logged today, so the week sits beside today's minutes without its label.
+    expect(within(workoutCard!).queryByText('Last 7d')).not.toBeInTheDocument();
     expect(
       within(workoutCard!).getByText('2 this week · 210 min')
     ).toBeInTheDocument();
@@ -627,6 +646,66 @@ describe('ActivityScreen', () => {
           .closest('[role="button"]')!
       ).getByText('Last: Running · 10d ago')
     ).toBeInTheDocument();
+  });
+
+  it('opens each hub from the burn legend, and shuts the band away inside one', async () => {
+    const user = userEvent.setup();
+    const onOpenWorkoutHub = vi.fn();
+    const props = {
+      trainingCalories: 440,
+      onOpenWorkoutHub,
+      onOpenDailyActivityOverride: vi.fn(),
+    };
+    const { container, rerender } = renderActivityScreen(props);
+    const bar = container.querySelector('.drill-bar');
+    const band = screen.getByTestId('activity-burn-band');
+    expect(bar).toHaveAttribute('data-collapsed', 'false');
+
+    await user.click(screen.getByRole('button', { name: 'Open Workout hub' }));
+    expect(onOpenWorkoutHub).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <ActivityScreen
+        healthConnectStatus={HealthConnectStatus.UNAVAILABLE}
+        {...props}
+        activeHub="workout"
+        hubContent={<div>Workout Hub</div>}
+      />
+    );
+    expect(bar).toHaveAttribute('data-collapsed', 'true');
+    expect(band).toBeInTheDocument();
+    expect(band.closest('[inert]')).not.toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Open Workout hub' })
+    ).not.toBeInTheDocument();
+  });
+
+  it('says the steps are planned until a sync, and never once some are real', () => {
+    const userData = {
+      ...initialStoreState.userData,
+      stepGoal: 12000,
+      stepEntries: [],
+      calorieTargetSelection: { type: 'step_goal' },
+    };
+    const note = 'Using 12,000 planned steps until you sync';
+    const { unmount } = renderActivityScreen({
+      userData,
+      healthSyncConnected: false,
+    });
+    expect(screen.getByText(note)).toBeInTheDocument();
+    expect(screen.getByTestId('activity-burn-band')).toHaveTextContent(
+      'Steps (Est.)'
+    );
+    unmount();
+
+    renderActivityScreen({
+      userData: {
+        ...userData,
+        stepEntries: [{ date: getTodayDateKey(), steps: 500 }],
+      },
+      healthSyncConnected: false,
+    });
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
   });
 
   it('uses directional drill animations when entering and exiting an Activity hub', async () => {
@@ -711,6 +790,7 @@ describe('ActivityScreen', () => {
       .getAllByRole('heading', { level: 2 })
       .map((heading) => heading.textContent);
     expect(headings).toEqual([
+      'Activity Burn',
       'Cardio',
       'Workouts',
       "Today's Steps",

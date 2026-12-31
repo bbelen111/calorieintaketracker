@@ -1890,7 +1890,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
     ).toBeInTheDocument();
   });
 
-  it("navigates from Today's Activity Burn segments on Home to their Activity hubs", async () => {
+  it("navigates from Today's Activity Burn segments on the Activity bar to their hubs", async () => {
     const user = userEvent.setup();
     renderApp();
     await hydrateStore();
@@ -1913,6 +1913,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       });
     });
 
+    await tapTab(user, 'Activity');
     await user.click(
       await screen.findByRole('button', { name: 'Open Steps hub' })
     );
@@ -1923,7 +1924,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       screen.getByRole('button', { name: 'Back to Activity' })
     ).toBeInTheDocument();
 
-    await tapTab(user, 'Home');
+    await user.click(screen.getByRole('button', { name: 'Back to Activity' }));
     await user.click(
       await screen.findByRole('button', { name: 'Open Workout hub' })
     );
@@ -1934,7 +1935,7 @@ describe('EnergyMapCalculator (orchestrator integration)', () => {
       screen.getByRole('button', { name: 'Back to Activity' })
     ).toBeInTheDocument();
 
-    await tapTab(user, 'Home');
+    await user.click(screen.getByRole('button', { name: 'Back to Activity' }));
     await user.click(
       await screen.findByRole('button', { name: 'Open Cardio hub' })
     );

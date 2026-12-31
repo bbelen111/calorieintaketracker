@@ -5,11 +5,9 @@ import {
   buildActivityDayIndex,
 } from '../../../utils/calculations/activityCalendar.ts';
 import { getTodayDateKey } from '../../../utils/data/dateKeys.ts';
-import { formatDurationLabel } from '../../../utils/formatting/time.ts';
 import { formatDateLabel } from '../../../utils/measurements/weight.ts';
 import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints.ts';
 import { useCardHint } from '../../../hooks/useCardHint.ts';
-import { CardStatMetric, CardStatSplit } from './CardStatSplit.tsx';
 import { InsightStatus } from './InsightHeadline.tsx';
 import { CardHintAnchor, CardHintFooter } from './CardHint.tsx';
 import type { buildActivityDayIndex as BuildActivityDayIndex } from '../../../utils/calculations/activityCalendar.ts';
@@ -128,16 +126,8 @@ export const ActivityCalendarCard = memo(function ActivityCalendarCard({
     userData,
   ]);
 
-  const {
-    totalActiveDays,
-    firstActiveDate,
-    days,
-    activeDays14,
-    sessions7,
-    minutes7,
-    avgSteps7,
-    streak,
-  } = summary;
+  const { totalActiveDays, firstActiveDate, days, activeDays14, streak } =
+    summary;
 
   const hasData = totalActiveDays > 0;
   const subtitle = firstActiveDate
@@ -246,36 +236,6 @@ export const ActivityCalendarCard = memo(function ActivityCalendarCard({
                   <span>Today</span>
                 </div>
               </div>
-
-              <CardStatSplit
-                className="mt-3"
-                left={
-                  <CardStatMetric
-                    value={sessions7}
-                    unit={
-                      minutes7 > 0
-                        ? `· ${formatDurationLabel(minutes7 / 60)}`
-                        : sessions7 === 1
-                          ? 'session'
-                          : 'sessions'
-                    }
-                    label="7-day sessions"
-                    valueClass={
-                      sessions7 > 0 ? 'text-accent-blue' : 'text-muted/70'
-                    }
-                  />
-                }
-                right={
-                  <CardStatMetric
-                    value={avgSteps7 > 0 ? avgSteps7.toLocaleString() : '—'}
-                    unit={avgSteps7 > 0 ? 'steps' : null}
-                    label="7-day avg steps"
-                    valueClass={
-                      avgSteps7 > 0 ? 'text-accent-green' : 'text-muted/70'
-                    }
-                  />
-                }
-              />
             </>
           ) : (
             <p className="mt-3 text-muted text-sm">

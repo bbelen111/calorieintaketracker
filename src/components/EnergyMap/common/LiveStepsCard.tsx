@@ -55,6 +55,8 @@ interface LiveStepsCardProps {
   liveStepCalories?: number;
   weeklySteps?: WeeklySteps | null;
   stepGoal?: number;
+  /** Steps today's burn assumes while nothing is synced; 0 when it is real. */
+  plannedSteps?: number;
   variant?: 'default' | 'activity';
   className?: string;
   footerActionLabel?: string | null;
@@ -212,6 +214,7 @@ export const LiveStepsCard = ({
   liveStepCalories = 0,
   weeklySteps = null,
   stepGoal = 10000,
+  plannedSteps = 0,
   variant = 'default',
   className = 'mb-4',
   footerActionLabel = null,
@@ -233,6 +236,10 @@ export const LiveStepsCard = ({
   // "Health Connect" on Android, "Apple Health" on iOS. Single source of the
   // brand name (constants/health/healthSources.ts), so the copy cannot drift.
   const healthSourceName = getHealthSourceName();
+  const plannedStepsNote =
+    plannedSteps > 0
+      ? `Using ${plannedSteps.toLocaleString()} planned steps until you sync`
+      : null;
 
   // On ActivityScreen, fall back to a recorded-steps hero when no
   // platform step tracker is available so all three Activity pillars stay visible.
@@ -263,7 +270,7 @@ export const LiveStepsCard = ({
           ? stepDistanceKm > 0
             ? `≈ ${distance.format(stepDistanceKm, { digits: 1 })} · ${energy.value(stepBurn, { grouping: false })} ${energy.unit}`
             : `≈ ${energy.value(stepBurn, { grouping: false })} ${energy.unit}`
-          : 'No steps recorded today';
+          : (plannedStepsNote ?? 'No steps recorded today');
 
       return (
         <div
@@ -292,7 +299,13 @@ export const LiveStepsCard = ({
                     gap={0}
                   />
                 </div>
-                <p className="text-muted text-sm truncate mt-0.5 tabular-nums">
+                <p
+                  className={`text-muted text-sm mt-0.5 tabular-nums ${
+                    steps === 0 && plannedStepsNote
+                      ? 'leading-snug'
+                      : 'truncate'
+                  }`}
+                >
                   {subtitle}
                 </p>
               </div>
@@ -485,7 +498,8 @@ export const LiveStepsCard = ({
                 Health Connect Required
               </h2>
               <p className="text-muted text-sm">
-                Install Health Connect to track your steps
+                {plannedStepsNote ??
+                  'Install Health Connect to track your steps'}
               </p>
             </div>
           </div>
@@ -542,7 +556,7 @@ export const LiveStepsCard = ({
                 Track Your Steps
               </h2>
               <p className="text-muted text-sm">
-                Connect to see your real step count
+                {plannedStepsNote ?? 'Connect to see your real step count'}
               </p>
             </div>
           </div>

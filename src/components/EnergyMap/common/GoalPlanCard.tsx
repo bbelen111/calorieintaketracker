@@ -150,7 +150,6 @@ export interface GoalPlanCardProps extends Pick<
   heroTopTile?: ReactNode;
   heroActionPill?: ReactNode;
   straddlingTiles?: ReactNode;
-  activityBurnSection?: ReactNode;
 }
 
 const SHORT_DATE: Intl.DateTimeFormatOptions = {
@@ -1242,10 +1241,9 @@ export interface GoalTodayCardProps {
   heroTopTile?: ReactNode;
   heroActionPill?: ReactNode;
   straddlingTiles?: ReactNode;
-  activityBurnSection?: ReactNode;
 }
 
-/** Card 1: Strictly "Today" — colored goal cap, configurable tiles, and Activity Burn. */
+/** Card 1: Strictly "Today" — colored goal cap, and configurable tiles. */
 export const GoalTodayCard = ({
   goalConfig,
   model,
@@ -1260,7 +1258,6 @@ export const GoalTodayCard = ({
   heroTopTile = null,
   heroActionPill = null,
   straddlingTiles = null,
-  activityBurnSection = null,
 }: GoalTodayCardProps) => {
   if (!goalConfig) {
     return null;
@@ -1282,16 +1279,18 @@ export const GoalTodayCard = ({
     ? 'border border-foreground/20 bg-surface/75 text-foreground shadow-sm md:hover:bg-surface'
     : 'border border-current/20 bg-current/12 text-current md:hover:bg-current/20';
 
-  const burnBandClass = straddlingTiles
-    ? 'border-t border-border/50 px-5 pt-2.5 pb-4 md:px-6 md:pt-3 md:pb-5'
-    : 'border-t border-border/50 px-5 pt-3 pb-4 md:px-6 md:pt-3.5 md:pb-5';
+  // The wash tints the whole card. The other caps end behind the tiles, so the
+  // space under the tiles stays outside the box their height is measured from.
+  const fillsCard = resolvedHeroStyle === 'wash';
 
   return (
     <div
       data-testid="goal-plan-card"
       data-state={model.state}
       data-hero-style={resolvedHeroStyle}
-      className="bg-surface rounded-2xl border border-border shadow-lg overflow-hidden"
+      className={`bg-surface rounded-2xl border border-border shadow-lg overflow-hidden ${
+        straddlingTiles && !fillsCard ? 'pb-2 md:pb-3' : ''
+      }`}
     >
       {/* Upper Goal Cap + Straddling Configurable Tiles */}
       <div className="relative" style={capVars}>
@@ -1401,20 +1400,13 @@ export const GoalTodayCard = ({
         {straddlingTiles && (
           <div
             className={`relative z-10 px-5 md:px-6 ${
-              activityBurnSection ? 'pb-3' : 'pb-1'
+              fillsCard ? 'pb-5 md:pb-6' : 'pb-3'
             }`}
           >
             {straddlingTiles}
           </div>
         )}
       </div>
-
-      {/* Today's Activity Burn sits directly under the Today tiles */}
-      {activityBurnSection && (
-        <div data-testid="goal-plan-burn-band" className={burnBandClass}>
-          {activityBurnSection}
-        </div>
-      )}
     </div>
   );
 };
@@ -1488,8 +1480,8 @@ export const GoalPlanProgressSection = ({
 
 /**
  * Split Home Hero & Progress cards.
- * Card 1 stays strictly "Today" (colored goal cap, configurable hero action
- * tiles, and Today's Activity Burn). Card 2 renders the multi-week horizon
+ * Card 1 stays strictly "Today" (colored goal cap and configurable hero
+ * action tiles). Card 2 renders the multi-week horizon
  * directly below: either a tappable Active Phase card with segmented progress
  * blocks (P2) or an always-present Goal Progress card (G2 + G3).
  *
@@ -1524,7 +1516,6 @@ export const GoalPlanCard = ({
   heroTopTile = null,
   heroActionPill = null,
   straddlingTiles = null,
-  activityBurnSection = null,
 }: GoalPlanCardProps) => {
   const { units, model, isGoalState, ledger, description, calorieSummary } =
     useGoalPlanCardState({
@@ -1564,7 +1555,6 @@ export const GoalPlanCard = ({
         heroTopTile={heroTopTile}
         heroActionPill={heroActionPill}
         straddlingTiles={straddlingTiles}
-        activityBurnSection={activityBurnSection}
       />
       <GoalPlanProgressSection
         selectedGoal={selectedGoal}

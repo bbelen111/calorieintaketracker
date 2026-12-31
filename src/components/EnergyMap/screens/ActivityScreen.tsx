@@ -1,18 +1,15 @@
-import { memo, useMemo } from 'react';
-import { ChevronRight, Plus } from 'lucide-react';
+import { memo, useCallback, useMemo } from 'react';
 import {
   CardioIcon,
   TrainingIcon,
 } from '../../../constants/appearance/appIcons.ts';
 import { shallow } from 'zustand/shallow';
 import { useEnergyMapStore } from '../../../store/useEnergyMapStore.ts';
-import { useUnits } from '../../../hooks/useUnits.ts';
-import { calculateTrainingSessionCalories } from '../../../utils/calculations/calculations.ts';
-import { resolveStepDetailsForDay } from '../../../utils/calculations/steps.ts';
 import {
-  resolveCardioSessionEpoc,
-  resolveTrainingSessionEpoc,
-} from '../../../utils/calculations/epoc.ts';
+  STEP_SOURCES,
+  resolveStepDetailsForDay,
+  resolveStepInputForDate,
+} from '../../../utils/calculations/steps.ts';
 import {
   getDateKeyDayDifference,
   getTodayDateKey,
@@ -26,14 +23,21 @@ import {
 import { HealthConnectStatus } from '../../../constants/health/healthSources.ts';
 import { CARD_HINT_KEYS } from '../../../constants/onboarding/cardHints.ts';
 import { useCardHint } from '../../../hooks/useCardHint.ts';
+import { useStackGlide } from '../../../hooks/useStackGlide.ts';
 import { LiveStepsCard } from '../common/LiveStepsCard.tsx';
 import { ActivityCalendarCard } from '../common/ActivityCalendarCard.tsx';
-import { CardHintAnchor, CardHintFooter } from '../common/CardHint.tsx';
+import { ActivityBurnBand } from '../common/ActivityBurnBand.tsx';
+import { ActivitySessionCard } from '../common/ActivitySessionCard.tsx';
+import { DrillBar } from '../common/DrillBar.tsx';
 import { ActivityHeaderActions } from '../common/ActivityHeaderActions.tsx';
 import { ActivityHubTitle } from '../common/ActivityHubTitle.tsx';
 import { TabDrillContainer } from '../common/TabDrillContainer.tsx';
 import { getSessionActiveMinutes } from '../../../utils/sessions/sessionTiming.ts';
-import type { ComponentProps, KeyboardEvent, ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
+import type {
+  ActivityBurnBandProps,
+  ActivityBurnHub,
+} from '../common/ActivityBurnBand.tsx';
 import type {
   CardioSession,
   CardioTypeCatalog,
@@ -43,29 +47,6 @@ import type {
 } from '../../../types/sessions.ts';
 import type { DateKey } from '../../../types/primitives.ts';
 import type { ActivityHeroKey, UserData } from '../../../types/userData.ts';
-
-interface WeekSummary {
-  days: {
-    dateKey: DateKey;
-    isToday: boolean;
-    count: number;
-    minutes: number;
-  }[];
-  sessionCount: number;
-  totalMinutes: number;
-}
-
-interface LatestSession {
-  label: string;
-  dateKey: DateKey | null;
-  relativeDate: string;
-}
-
-interface WeeklyStripProps {
-  weekSummary: WeekSummary;
-  latestContext: LatestSession | null;
-  accent: 'red' | 'blue';
-}
 
 interface ActivityHeroListProps extends Pick<
   ComponentProps<typeof LiveStepsCard>,
@@ -86,16 +67,25 @@ interface ActivityHeroListProps extends Pick<
   onAddTrainingSession?: () => void;
   onAddCardioSession?: () => void;
   onOpenActivityCalendar?: () => void;
-  trainingCalories?: number;
   trainingSessions?: TrainingSession[];
   trainingTypes?: TrainingTypeCatalog;
   cardioTypes?: CardioTypeCatalog;
   cardioSessions?: CardioSession[];
-  calculateCardioCalories?: (session: CardioSession) => number;
-  totalCardioBurn?: number;
+  healthSyncConnected?: boolean | null;
 }
 
-interface ActivityScreenProps extends ActivityHeroListProps {
+interface ActivityScreenProps
+  extends
+    ActivityHeroListProps,
+    Pick<
+      ActivityBurnBandProps,
+      | 'selectedGoal'
+      | 'trainingCalories'
+      | 'calculateCardioCalories'
+      | 'totalCardioBurn'
+      | 'onOpenTodayBreakdown'
+      | 'onOpenDailyActivityOverride'
+    > {
   /** The hub open inside the tab, and what it shows. */
   activeHub?: ComponentProps<typeof ActivityHubTitle>['activeHub'];
   hubContent?: ReactNode;
@@ -184,54 +174,22 @@ const buildSessionWeeklyContext = <Item extends Session>({
   };
 };
 
-const ActivitySessionWeeklyStrip = ({
-  weekSummary,
-  latestContext,
-  accent,
-}: WeeklyStripProps) => {
-  const activePillClass = accent === 'red' ? 'bg-accent-red' : 'bg-accent-blue';
-
-  let rightCaption = '0 this week';
-  if (weekSummary.sessionCount > 0) {
-    rightCaption = `${weekSummary.sessionCount} this week · ${weekSummary.totalMinutes} min`;
-  } else if (latestContext) {
-    rightCaption = `Last: ${latestContext.label} · ${latestContext.relativeDate}`;
-  }
-
-  return (
-    <div className="mt-4 flex items-center justify-between gap-3 min-h-4">
-      <div className="flex items-center gap-2 shrink-0">
-        <span className="text-xs font-medium text-muted/80 leading-none">
-          Last 7d
-        </span>
-        <div className="flex items-center gap-1.5">
-          {weekSummary.days.map((day) => {
-            const isActive = day.count > 0;
-            const pillClass = isActive
-              ? activePillClass
-              : day.isToday
-                ? 'bg-surface-highlight'
-                : 'bg-surface-highlight/55';
-
-            return (
-              <div
-                key={day.dateKey}
-                className={`h-2.5 w-3.5 rounded-[3px] transition-colors ${pillClass}`}
-                title={
-                  isActive
-                    ? `${day.dateKey}: ${day.minutes} min`
-                    : `${day.dateKey}: Rest`
-                }
-              />
-            );
-          })}
-        </div>
-      </div>
-      <span className="text-sm text-muted tabular-nums truncate">
-        {rightCaption}
-      </span>
-    </div>
-  );
+const summarizeToday = <Item extends Session>(
+  sessions: Item[],
+  getLabel: (type: Item['type']) => string | undefined,
+  fallbackLabel: string
+) => {
+  const latest = sessions[sessions.length - 1];
+  return {
+    count: sessions.length,
+    minutes: Math.round(
+      sessions.reduce(
+        (sum, session) => sum + getSessionActiveMinutes(session),
+        0
+      )
+    ),
+    label: latest ? (getLabel(latest.type) ?? fallbackLabel) : null,
+  };
 };
 
 const ActivityHeroList = memo(function ActivityHeroList({
@@ -250,24 +208,19 @@ const ActivityHeroList = memo(function ActivityHeroList({
   onAddTrainingSession,
   onAddCardioSession,
   onOpenActivityCalendar,
-  trainingCalories,
   trainingSessions,
   trainingTypes,
   cardioTypes,
   cardioSessions,
-  calculateCardioCalories,
-  totalCardioBurn,
+  healthSyncConnected = null,
   stepGoal,
 }: ActivityHeroListProps) {
-  const units = useUnits();
   const store = useEnergyMapStore(
     (state) => ({
       userData: state.userData,
-      trainingCalories: state.trainingCalories,
       trainingSessions: state.trainingSessions ?? [],
       trainingTypes: state.trainingTypes ?? {},
       cardioTypes: state.cardioTypes ?? {},
-      totalCardioBurn: state.totalCardioBurn,
       cardioSessions: state.userData?.cardioSessions ?? [],
       stepGoal: state.stepGoal ?? 10000,
     }),
@@ -275,18 +228,15 @@ const ActivityHeroList = memo(function ActivityHeroList({
   );
 
   const resolvedUserData = userData ?? store.userData;
-  const resolvedTrainingCalories = trainingCalories ?? store.trainingCalories;
   const resolvedTrainingSessions = trainingSessions ?? store.trainingSessions;
   const resolvedTrainingTypes = trainingTypes ?? store.trainingTypes;
   const resolvedCardioTypes = cardioTypes ?? store.cardioTypes;
   const resolvedCardioSessionsList = cardioSessions ?? store.cardioSessions;
-  const resolvedTotalCardioBurn = totalCardioBurn ?? store.totalCardioBurn;
   const resolvedStepGoal = stepGoal ?? store.stepGoal;
   const stepsHint = useCardHint(CARD_HINT_KEYS.ACTIVITY_STEPS);
   const workoutHint = useCardHint(CARD_HINT_KEYS.ACTIVITY_WORKOUT);
   const cardioHint = useCardHint(CARD_HINT_KEYS.ACTIVITY_CARDIO);
   const todayDateKey = getTodayDateKey();
-  const epocEnabled = resolvedUserData?.epocEnabled ?? true;
   const windowDateKeys = useMemo(
     () => getWindowDateKeys(todayDateKey, 7),
     [todayDateKey]
@@ -430,70 +380,20 @@ const ActivityHeroList = memo(function ActivityHeroList({
     [resolvedTrainingSessions, todayDateKey]
   );
 
-  const todayTrainingSummary = useMemo(() => {
-    let totalMinutes = 0;
-    let totalEpoc = 0;
-    for (const session of todayTrainingSessions) {
-      totalMinutes += getSessionActiveMinutes(session);
-      if (epocEnabled) {
-        const calories = calculateTrainingSessionCalories(
-          session,
-          resolvedUserData,
-          resolvedTrainingTypes
-        );
-        const epoc = resolveTrainingSessionEpoc({
-          session,
-          exerciseCalories: calories,
-          trainingType: resolvedTrainingTypes?.[session?.type],
-          userData: resolvedUserData,
-        });
-        totalEpoc += Number(epoc?.totalCalories) || 0;
-      }
-    }
-    return {
-      count: todayTrainingSessions.length,
-      minutes: Math.round(totalMinutes),
-      calories: Math.round(Number(resolvedTrainingCalories) || 0),
-      epoc: Math.round(totalEpoc),
-    };
-  }, [
-    epocEnabled,
-    resolvedTrainingCalories,
-    resolvedTrainingTypes,
-    resolvedUserData,
-    todayTrainingSessions,
-  ]);
+  // Not synced: the burn above stands on these planned steps, so the card says so.
+  const plannedSteps = useMemo(() => {
+    const input = resolveStepInputForDate({
+      dateKey: todayDateKey,
+      todayKey: todayDateKey,
+      userData: resolvedUserData,
+      healthSyncConnected,
+    });
+    return input.stepSource === STEP_SOURCES.CALORIE_TARGET ? input.steps : 0;
+  }, [healthSyncConnected, resolvedUserData, todayDateKey]);
 
-  const todayCardioSummary = useMemo(() => {
-    let totalMinutes = 0;
-    let totalEpoc = 0;
-    for (const session of todayCardioSessions) {
-      totalMinutes += getSessionActiveMinutes(session);
-      if (epocEnabled && typeof calculateCardioCalories === 'function') {
-        const calories = calculateCardioCalories(session);
-        const epoc = resolveCardioSessionEpoc({
-          session,
-          exerciseCalories: calories,
-          cardioType: resolvedCardioTypes?.[session?.type],
-          userData: resolvedUserData,
-        });
-        totalEpoc += Number(epoc?.totalCalories) || 0;
-      }
-    }
-    return {
-      count: todayCardioSessions.length,
-      minutes: Math.round(totalMinutes),
-      calories: Math.round(Number(resolvedTotalCardioBurn) || 0),
-      epoc: Math.round(totalEpoc),
-    };
-  }, [
-    calculateCardioCalories,
-    epocEnabled,
-    resolvedCardioTypes,
-    resolvedTotalCardioBurn,
-    resolvedUserData,
-    todayCardioSessions,
-  ]);
+  const stackRef = useStackGlide(
+    `${todayTrainingSessions.length > 0}|${todayCardioSessions.length > 0}`
+  );
 
   const {
     weekSummary: workoutWeekSummary,
@@ -538,16 +438,6 @@ const ActivityHeroList = memo(function ActivityHeroList({
     [resolvedUserData?.activityHeroOrder]
   );
 
-  const handleCardKeyDown = (event: KeyboardEvent, action: () => void) => {
-    if (event.target !== event.currentTarget) {
-      return;
-    }
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      action?.();
-    }
-  };
-
   const renderHero = (heroKey: ActivityHeroKey) => {
     switch (heroKey) {
       case ACTIVITY_HERO_KEYS.STEPS:
@@ -574,6 +464,7 @@ const ActivityHeroList = memo(function ActivityHeroList({
             }
             weeklySteps={stepsWeekSummary}
             stepGoal={resolvedStepGoal}
+            plannedSteps={plannedSteps}
             className="shadow-lg"
             footerActionLabel="Steps hub"
             hintSeen={stepsHint.isSeen}
@@ -581,265 +472,49 @@ const ActivityHeroList = memo(function ActivityHeroList({
           />
         );
 
-      case ACTIVITY_HERO_KEYS.WORKOUT: {
-        const hasSessions = todayTrainingSummary.count > 0;
-        const latestSession = hasSessions
-          ? todayTrainingSessions[todayTrainingSessions.length - 1]
-          : null;
-        const latestLabel = latestSession
-          ? (resolvedTrainingTypes?.[latestSession.type]?.label ??
-            'Strength session')
-          : null;
-
+      case ACTIVITY_HERO_KEYS.WORKOUT:
         return (
-          <div
+          <ActivitySessionCard
             key={heroKey}
-            role="button"
-            tabIndex={0}
-            onClick={() => {
-              workoutHint.markSeen();
-              onOpenWorkoutHub?.();
-            }}
-            onKeyDown={(event) =>
-              handleCardKeyDown(event, () => {
-                workoutHint.markSeen();
-                onOpenWorkoutHub?.();
-              })
-            }
-            className="w-full bg-surface rounded-2xl p-5 border border-border shadow-lg text-left md:hover:border-accent-blue/40 transition-all focus-ring cursor-pointer active:scale-[0.99] activity-hero-card activity-hero-card-workout"
-          >
-            <div className="flex items-start justify-between gap-3 mb-4">
-              <div className="flex items-center gap-3 min-w-0">
-                <TrainingIcon
-                  className="text-accent-blue shrink-0"
-                  size={24}
-                  aria-hidden="true"
-                />
-                <div className="min-w-0">
-                  <span className="inline-flex items-center">
-                    <h2 className="text-foreground font-bold text-lg leading-tight">
-                      Workouts
-                    </h2>
-                    <CardHintAnchor
-                      show={workoutHint.isSeen}
-                      hintKey={CARD_HINT_KEYS.ACTIVITY_WORKOUT}
-                      size={14}
-                    />
-                  </span>
-                  <p className="text-muted text-sm truncate mt-0.5">
-                    {hasSessions
-                      ? `${todayTrainingSummary.count} session${todayTrainingSummary.count === 1 ? '' : 's'} · ${latestLabel}`
-                      : 'No workouts logged today'}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onAddTrainingSession?.();
-                }}
-                aria-label="Log workout"
-                className="shrink-0 px-3.5 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold transition-all inline-flex items-center justify-center gap-2 press-feedback focus-ring md:hover:brightness-110"
-              >
-                <Plus size={20} aria-hidden="true" />
-                <span className="leading-none md:leading-normal">Log</span>
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 items-start">
-              <div className="pr-4">
-                <p
-                  className={`font-extrabold text-3xl tabular-nums leading-none ${
-                    hasSessions && todayTrainingSummary.minutes > 0
-                      ? 'text-foreground'
-                      : 'text-muted/70'
-                  }`}
-                >
-                  {hasSessions ? todayTrainingSummary.minutes : 0}
-                  <span className="text-sm font-normal text-muted ml-1">
-                    min
-                  </span>
-                </p>
-                <p className="text-muted text-xs mt-1.5">Duration today</p>
-              </div>
-              <div className="pl-4 border-l border-border/50">
-                <p
-                  className={`font-extrabold text-3xl tabular-nums leading-none ${
-                    hasSessions && todayTrainingSummary.calories > 0
-                      ? 'text-accent-blue'
-                      : 'text-muted/70'
-                  }`}
-                >
-                  {units.energy.value(todayTrainingSummary.calories, {
-                    grouping: false,
-                  })}
-                  <span className="text-sm font-normal text-muted ml-1">
-                    {units.energy.unit}
-                  </span>
-                </p>
-                <p className="text-muted text-xs mt-1.5">
-                  {epocEnabled && todayTrainingSummary.epoc > 0
-                    ? `+${units.energy.value(todayTrainingSummary.epoc, { grouping: false })} EPOC`
-                    : 'Burn today'}
-                </p>
-              </div>
-            </div>
-
-            <ActivitySessionWeeklyStrip
-              weekSummary={workoutWeekSummary}
-              latestContext={latestWorkoutContext}
-              accent="blue"
-            />
-
-            <CardHintFooter
-              show={!workoutHint.isSeen}
-              hintKey={CARD_HINT_KEYS.ACTIVITY_WORKOUT}
-              className="flex items-center justify-between pt-3 gap-2"
-            >
-              <span className="text-muted text-xs">
-                {resolvedTrainingSessions.length > 0
-                  ? `${resolvedTrainingSessions.length} total logged`
-                  : 'View sessions & history'}
-              </span>
-              <span className="inline-flex items-center gap-0.5 text-accent-blue text-xs font-medium shrink-0">
-                <span>Workout hub</span>
-                <ChevronRight size={14} aria-hidden="true" />
-              </span>
-            </CardHintFooter>
-          </div>
+            kind="workout"
+            icon={TrainingIcon}
+            title="Workouts"
+            today={summarizeToday(
+              todayTrainingSessions,
+              (type) => resolvedTrainingTypes?.[type]?.label,
+              'Strength session'
+            )}
+            week={workoutWeekSummary}
+            latest={latestWorkoutContext}
+            totalLogged={resolvedTrainingSessions.length}
+            hintKey={CARD_HINT_KEYS.ACTIVITY_WORKOUT}
+            hint={workoutHint}
+            onOpenHub={onOpenWorkoutHub}
+            onLog={onAddTrainingSession}
+          />
         );
-      }
 
-      case ACTIVITY_HERO_KEYS.CARDIO: {
-        const hasSessions = todayCardioSummary.count > 0;
-        const latestSession = hasSessions
-          ? todayCardioSessions[todayCardioSessions.length - 1]
-          : null;
-        const latestLabel = latestSession
-          ? (resolvedCardioTypes?.[latestSession.type]?.label ??
-            'Cardio session')
-          : null;
-
+      case ACTIVITY_HERO_KEYS.CARDIO:
         return (
-          <div
+          <ActivitySessionCard
             key={heroKey}
-            role="button"
-            tabIndex={0}
-            onClick={() => {
-              cardioHint.markSeen();
-              onOpenCardioHub?.();
-            }}
-            onKeyDown={(event) =>
-              handleCardKeyDown(event, () => {
-                cardioHint.markSeen();
-                onOpenCardioHub?.();
-              })
-            }
-            className="w-full bg-surface rounded-2xl p-5 border border-border shadow-lg text-left md:hover:border-accent-red/40 transition-all focus-ring cursor-pointer active:scale-[0.99] activity-hero-card activity-hero-card-cardio"
-          >
-            <div className="flex items-start justify-between gap-3 mb-4">
-              <div className="flex items-center gap-3 min-w-0">
-                <CardioIcon
-                  className="text-accent-red shrink-0"
-                  size={24}
-                  aria-hidden="true"
-                />
-                <div className="min-w-0">
-                  <span className="inline-flex items-center">
-                    <h2 className="text-foreground font-bold text-lg leading-tight">
-                      Cardio
-                    </h2>
-                    <CardHintAnchor
-                      show={cardioHint.isSeen}
-                      hintKey={CARD_HINT_KEYS.ACTIVITY_CARDIO}
-                      size={14}
-                    />
-                  </span>
-                  <p className="text-muted text-sm truncate mt-0.5">
-                    {hasSessions
-                      ? `${todayCardioSummary.count} session${todayCardioSummary.count === 1 ? '' : 's'} · ${latestLabel}`
-                      : 'No cardio logged today'}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onAddCardioSession?.();
-                }}
-                aria-label="Log cardio"
-                className="shrink-0 px-3.5 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold transition-all inline-flex items-center justify-center gap-2 press-feedback focus-ring md:hover:brightness-110"
-              >
-                <Plus size={20} aria-hidden="true" />
-                <span className="leading-none md:leading-normal">Log</span>
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 items-start">
-              <div className="pr-4">
-                <p
-                  className={`font-extrabold text-3xl tabular-nums leading-none ${
-                    hasSessions && todayCardioSummary.minutes > 0
-                      ? 'text-foreground'
-                      : 'text-muted/70'
-                  }`}
-                >
-                  {hasSessions ? todayCardioSummary.minutes : 0}
-                  <span className="text-sm font-normal text-muted ml-1">
-                    min
-                  </span>
-                </p>
-                <p className="text-muted text-xs mt-1.5">Duration today</p>
-              </div>
-              <div className="pl-4 border-l border-border/50">
-                <p
-                  className={`font-extrabold text-3xl tabular-nums leading-none ${
-                    hasSessions && todayCardioSummary.calories > 0
-                      ? 'text-accent-red'
-                      : 'text-muted/70'
-                  }`}
-                >
-                  {units.energy.value(todayCardioSummary.calories, {
-                    grouping: false,
-                  })}
-                  <span className="text-sm font-normal text-muted ml-1">
-                    {units.energy.unit}
-                  </span>
-                </p>
-                <p className="text-muted text-xs mt-1.5">
-                  {epocEnabled && todayCardioSummary.epoc > 0
-                    ? `+${units.energy.value(todayCardioSummary.epoc, { grouping: false })} EPOC`
-                    : 'Burn today'}
-                </p>
-              </div>
-            </div>
-
-            <ActivitySessionWeeklyStrip
-              weekSummary={cardioWeekSummary}
-              latestContext={latestCardioContext}
-              accent="red"
-            />
-
-            <CardHintFooter
-              show={!cardioHint.isSeen}
-              hintKey={CARD_HINT_KEYS.ACTIVITY_CARDIO}
-              className="flex items-center justify-between pt-3 gap-2"
-            >
-              <span className="text-muted text-xs">
-                {resolvedCardioSessionsList.length > 0
-                  ? `${resolvedCardioSessionsList.length} total logged`
-                  : 'View sessions & history'}
-              </span>
-              <span className="inline-flex items-center gap-0.5 text-accent-blue text-xs font-medium shrink-0">
-                <span>Cardio hub</span>
-                <ChevronRight size={14} aria-hidden="true" />
-              </span>
-            </CardHintFooter>
-          </div>
+            kind="cardio"
+            icon={CardioIcon}
+            title="Cardio"
+            today={summarizeToday(
+              todayCardioSessions,
+              (type) => resolvedCardioTypes?.[type]?.label,
+              'Cardio session'
+            )}
+            week={cardioWeekSummary}
+            latest={latestCardioContext}
+            totalLogged={resolvedCardioSessionsList.length}
+            hintKey={CARD_HINT_KEYS.ACTIVITY_CARDIO}
+            hint={cardioHint}
+            onOpenHub={onOpenCardioHub}
+            onLog={onAddCardioSession}
+          />
         );
-      }
 
       default:
         return null;
@@ -847,7 +522,7 @@ const ActivityHeroList = memo(function ActivityHeroList({
   };
 
   return (
-    <div className="flex flex-col gap-5">
+    <div ref={stackRef} className="flex flex-col gap-5">
       {heroOrder.map(renderHero)}
       {onOpenActivityCalendar && (
         <ActivityCalendarCard
@@ -868,8 +543,8 @@ const ActivityHeroList = memo(function ActivityHeroList({
 });
 
 /**
- * Main Activity tab screen: three user-reorderable hero cards
- * (Live Steps, Workouts, Cardio) plus quick-log actions and drill-downs.
+ * Main Activity tab screen: a bar with today's burn, three user-reorderable hero
+ * cards (Live Steps, Workouts, Cardio) with quick-log actions, and drill-downs.
  */
 export const ActivityScreen = memo(function ActivityScreen({
   userData,
@@ -898,14 +573,46 @@ export const ActivityScreen = memo(function ActivityScreen({
   cardioSessions,
   calculateCardioCalories,
   totalCardioBurn,
+  selectedGoal,
+  healthSyncConnected = null,
+  onOpenTodayBreakdown,
+  onOpenDailyActivityOverride,
   stepGoal,
 }: ActivityScreenProps) {
   const showHub = Boolean(activeHub && hubContent);
 
+  const handleOpenHub = useCallback(
+    (hub: ActivityBurnHub) => {
+      if (hub === 'steps') onOpenStepsHub?.();
+      else if (hub === 'workout') onOpenWorkoutHub?.();
+      else onOpenCardioHub?.();
+    },
+    [onOpenCardioHub, onOpenStepsHub, onOpenWorkoutHub]
+  );
+
   return (
-    <div className="space-y-5 pb-10">
-      {/* Persistent Top Activity Header */}
-      <div className="bg-surface rounded-2xl p-6 border border-border shadow-lg">
+    <div data-drill-scope className="space-y-5 pb-10">
+      {/* Persistent top bar; today's burn closes away inside a hub */}
+      <DrillBar
+        isCollapsed={showHub}
+        band={
+          <ActivityBurnBand
+            userData={userData}
+            selectedGoal={selectedGoal}
+            healthSyncConnected={healthSyncConnected}
+            trainingCalories={trainingCalories}
+            trainingSessions={trainingSessions}
+            trainingTypes={trainingTypes}
+            cardioTypes={cardioTypes}
+            cardioSessions={cardioSessions}
+            calculateCardioCalories={calculateCardioCalories}
+            totalCardioBurn={totalCardioBurn}
+            onOpenTodayBreakdown={onOpenTodayBreakdown}
+            onOpenDailyActivityOverride={onOpenDailyActivityOverride}
+            onOpenActivityHub={handleOpenHub}
+          />
+        }
+      >
         <div className="flex items-center justify-between gap-2 md:gap-3">
           <ActivityHubTitle activeHub={activeHub} onBack={onBack} />
           <ActivityHeaderActions
@@ -915,7 +622,7 @@ export const ActivityScreen = memo(function ActivityScreen({
             onOpenCalendar={onOpenActivityCalendar}
           />
         </div>
-      </div>
+      </DrillBar>
 
       {/* Swapping Body Below Header */}
       <TabDrillContainer
@@ -941,13 +648,11 @@ export const ActivityScreen = memo(function ActivityScreen({
             onAddTrainingSession={onAddTrainingSession}
             onAddCardioSession={onAddCardioSession}
             onOpenActivityCalendar={onOpenActivityCalendar}
-            trainingCalories={trainingCalories}
             trainingSessions={trainingSessions}
             trainingTypes={trainingTypes}
             cardioTypes={cardioTypes}
             cardioSessions={cardioSessions}
-            calculateCardioCalories={calculateCardioCalories}
-            totalCardioBurn={totalCardioBurn}
+            healthSyncConnected={healthSyncConnected}
             stepGoal={stepGoal}
           />
         )}

@@ -915,23 +915,20 @@ describe('GoalPlanCard', () => {
       ],
       onOpenWeightTracker,
       onOpenDayLedger,
-      activityBurnSection: <div>Burn body</div>,
     });
 
     const todayCard = screen.getByTestId('goal-plan-card');
     const band = screen.getByTestId('goal-plan-band');
     const progressCard = screen.getByTestId('goal-plan-progress-card');
     const details = screen.getByTestId('goal-plan-details');
-    const burnBand = screen.getByTestId('goal-plan-burn-band');
 
-    expect(todayCard).toContainElement(burnBand);
     expect(todayCard.contains(band)).toBe(false);
     expect(todayCard.contains(progressCard)).toBe(false);
     expect(progressCard).toHaveAttribute('data-state', 'goal');
     expect(progressCard).toHaveTextContent('Goal Progress');
     expect(progressCard).toHaveTextContent('Day 23 · Moderate Cut');
     expect(
-      burnBand.compareDocumentPosition(band) &
+      todayCard.compareDocumentPosition(band) &
         window.Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
 
@@ -1168,7 +1165,7 @@ describe('GoalPlanCard', () => {
     }
   });
 
-  it('supports all three hero cap appearance styles and full-bleed activity burn divider', () => {
+  it('supports all three hero cap appearance styles', () => {
     const { container, rerender } = render(
       <GoalPlanCard
         selectedGoal="cutting"
@@ -1177,7 +1174,6 @@ describe('GoalPlanCard', () => {
         weightEntries={[]}
         dailySnapshots={{}}
         heroStyle="dissolve"
-        activityBurnSection={<div>Burn body</div>}
       />
     );
 
@@ -1186,10 +1182,6 @@ describe('GoalPlanCard', () => {
     expect(
       container.querySelector('[data-hero-backdrop="dissolve"]')
     ).toBeInTheDocument();
-    expect(screen.getByTestId('goal-plan-burn-band')).toHaveClass(
-      'border-t',
-      'border-border/50'
-    );
 
     rerender(
       <GoalPlanCard
@@ -1242,51 +1234,27 @@ describe('GoalPlanCard', () => {
     expect(card).toHaveAttribute('data-hero-style', 'wash');
   });
 
-  it('omits the top divider on Today’s Activity Burn directly under straddling tiles regardless of Card 2', () => {
-    const { rerender } = render(
+  it('ends the card right under the tiles, inside the tint only for the wash', () => {
+    const tiles = (heroStyle: string) => (
       <GoalPlanCard
         selectedGoal="cutting"
         goalConfig={goals.cutting}
         goalDurationDays={10}
         weightEntries={[]}
         dailySnapshots={{}}
-        showPhasePrompt={false}
+        heroStyle={heroStyle}
         straddlingTiles={<div>Tiles</div>}
-        activityBurnSection={<div>Burn body</div>}
       />
     );
+    const { rerender } = render(tiles('dissolve'));
+    const card = screen.getByTestId('goal-plan-card');
+    const wrapper = screen.getByText('Tiles').parentElement;
+    expect(card).toHaveClass('pb-2');
+    expect(wrapper).toHaveClass('pb-3');
 
-    const burnBand = screen.getByTestId('goal-plan-burn-band');
-    expect(burnBand).toHaveClass(
-      'border-t',
-      'border-border/50',
-      'pt-2.5',
-      'pb-4'
-    );
-
-    rerender(
-      <GoalPlanCard
-        selectedGoal="cutting"
-        goalConfig={goals.cutting}
-        goalDurationDays={10}
-        weightEntries={[]}
-        dailySnapshots={{}}
-        showPhasePrompt={true}
-        straddlingTiles={<div>Tiles</div>}
-        activityBurnSection={<div>Burn body</div>}
-      />
-    );
-
-    const todayCard = screen.getByTestId('goal-plan-card');
-    const band = screen.getByTestId('goal-plan-band');
-    const updatedBurnBand = screen.getByTestId('goal-plan-burn-band');
-    expect(todayCard).toContainElement(updatedBurnBand);
-    expect(todayCard.contains(band)).toBe(false);
-    expect(
-      updatedBurnBand.compareDocumentPosition(band) &
-        window.Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy();
-    expect(updatedBurnBand).toHaveClass('border-t', 'border-border/50');
+    rerender(tiles('wash'));
+    expect(card).not.toHaveClass('pb-2');
+    expect(wrapper).toHaveClass('pb-5');
   });
 
   it('uses a 2-column grid for the top readout row when a top tile is rendered', () => {
