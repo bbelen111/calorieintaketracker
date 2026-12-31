@@ -300,8 +300,8 @@ export const useSwipeableScreens = (
 
   // Dropping `will-change` repaints the slides into their parent layer. A sticky
   // slide keeps a layer of its own even then, so it is trimmed to the sliver that
-  // shows: whole, the four of them tripled the app's layer memory, and past its
-  // limit an Android WebView draws holes (any modal or hub flickered). Wait
+  // shows: whole, the four of them filled the memory an Android WebView has for
+  // drawing ahead, and any modal or hub came in with holes. Wait
   // until the carousel has been still for a moment, so that repaint never shares
   // a frame with the landing, and back-to-back swipes keep their layers.
   const scheduleSlideDemotion = useCallback(() => {

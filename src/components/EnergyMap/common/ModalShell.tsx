@@ -20,6 +20,11 @@ import {
   modalStackManager,
   queueTask,
 } from '../../../utils/visuals/modalStack.ts';
+import {
+  addModalLayer,
+  removeModalLayer,
+  setModalCovers,
+} from '../../../utils/visuals/modalCover.ts';
 import type { AnimationEvent, MouseEvent, ReactNode } from 'react';
 import type { ModalId } from '../../../utils/visuals/modalStack.ts';
 
@@ -121,6 +126,9 @@ const scrollLockManager = new BodyScrollLockManager();
 // frame of a heavy sheet hundreds of milliseconds later. A short timer removes
 // the animation before it has played, so the sheet just appears.
 const MODAL_ENTER_SETTLE_FALLBACK_MS = 1000;
+
+// The class every fullscreen sheet has, always with an opaque background.
+const FULLSCREEN_CLASS = /(^|\s)w-screen h-screen(\s|$)/;
 
 // ============================================================================
 // MODAL SHELL COMPONENT
@@ -279,6 +287,7 @@ export const ModalShell = ({
     const overlayNode = overlayRef.current;
     if (overlayNode) {
       overlayNode.style.zIndex = String(zIndex);
+      addModalLayer(id, overlayNode, zIndex);
     }
 
     // Lock scroll
@@ -287,6 +296,7 @@ export const ModalShell = ({
     return () => {
       if (modalIdRef.current !== null) {
         modalStackManager.unregister(modalIdRef.current);
+        removeModalLayer(modalIdRef.current);
         modalIdRef.current = null;
         hasRegisteredRef.current = false;
       }
@@ -301,6 +311,15 @@ export const ModalShell = ({
       modalStackManager.setClosing(modalIdRef.current, isClosing);
     }
   }, [isClosing]);
+
+  // A fullscreen sheet at rest hides all below it, so that is not drawn. This ends
+  // in the commit that starts the exit, before it can show.
+  const coversScreen = hasEntered && FULLSCREEN_CLASS.test(contentClassName);
+  useLayoutEffect(() => {
+    if (modalIdRef.current !== null) {
+      setModalCovers(modalIdRef.current, coversScreen);
+    }
+  }, [coversScreen]);
 
   // Subscribe to stack changes for topmost calculation
   useEffect(() => {
