@@ -1,6 +1,7 @@
 import { memo, useMemo } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useGraphRefresh } from '../../../hooks/useContentRefresh.ts';
+import { useRevealOnce } from '../../../hooks/useRevealOnce.ts';
 import { useUnits } from '../../../hooks/useUnits.ts';
 import {
   buildChartRuns,
@@ -45,11 +46,26 @@ const FRAMES = {
   card: { width: 320, height: 104, top: 28, bottom: 12, side: 6 },
 } as const;
 
+/** The full chart draws on mount, the card when it is first on screen. */
+const DRAW_CLASSES = {
+  full: {
+    frame: 'phase-chart-frame',
+    lines: 'phase-chart-lines',
+    now: 'phase-chart-now',
+  },
+  card: {
+    frame: 'chart-reveal-frame',
+    lines: 'chart-reveal-lines',
+    now: 'chart-reveal-now',
+  },
+} as const;
+
 const LEGEND_LINE = 'inline-block w-4 border-t-2';
 
 /**
- * Weight so far, the plan, and where the current pace leads. The full chart draws
- * its lines once when it opens; after that a new plan or weight refreshes it.
+ * Weight so far, the plan, and where the current pace leads. Its lines draw once:
+ * on the full chart when it opens, on the card once per phase while the app is
+ * open. After that a new plan or weight refreshes it.
  */
 export const PhaseForecastChart = memo(function PhaseForecastChart({
   phase,
@@ -77,6 +93,10 @@ export const PhaseForecastChart = memo(function PhaseForecastChart({
   const chartRef = useGraphRefresh(
     `${plan}|${runs.map(({ pathData }) => pathData).join('')}|${forecast}`
   );
+  const { ref: revealRef, isRevealed } = useRevealOnce(
+    `phase-card:${phase.id}`
+  );
+  const draw = DRAW_CLASSES[size];
   const color = PHASE_LINE_COLORS[describeVerdict(phase, progress, today).tone];
   const weight = units.bodyWeight.format(latest?.weight ?? progress.weight, {
     fixed: 1,
@@ -92,7 +112,11 @@ export const PhaseForecastChart = memo(function PhaseForecastChart({
   const label = `Weight from ${day(chart.start.date)} to ${day(chart.end.date)}, now ${weight}`;
   const content = (
     <div ref={chartRef} data-testid="phase-chart">
-      <div className="relative">
+      <div
+        ref={isFull ? undefined : revealRef}
+        data-revealed={isFull || isRevealed}
+        className="relative"
+      >
         <svg
           viewBox={viewBox}
           className="block h-auto w-full"
@@ -139,12 +163,12 @@ export const PhaseForecastChart = memo(function PhaseForecastChart({
           <ChartPlanLine points={plan} strokeWidth={1.75} />
         </svg>
         <div
-          className={`pointer-events-none absolute inset-0 overflow-hidden ${isFull ? 'phase-chart-frame' : ''}`}
+          className={`pointer-events-none absolute inset-0 overflow-hidden ${draw.frame}`}
         >
           <svg
             viewBox={viewBox}
             aria-hidden="true"
-            className={`block h-full w-full ${isFull ? 'phase-chart-lines' : ''}`}
+            className={`block h-full w-full ${draw.lines}`}
           >
             <ChartLine
               runs={runs}
@@ -164,7 +188,7 @@ export const PhaseForecastChart = memo(function PhaseForecastChart({
         {latest && tag && (
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-0 ${isFull ? 'phase-chart-now' : ''}`}
+            className={`pointer-events-none absolute inset-0 ${draw.now}`}
           >
             <svg viewBox={viewBox} className="block h-full w-full">
               <ChartEndPoint

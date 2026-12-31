@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   describeAssessment,
+  describeCardFinish,
   describeCheckIn,
   describeHeadline,
   describeNextCheckIn,
@@ -51,6 +52,7 @@ const read = (
     progress,
     verdict: describeVerdict(phase, progress, today),
     headline: describeHeadline(phase, progress, today, units),
+    cardFinish: describeCardFinish(phase, progress, today, units),
     assessment: describeAssessment(phase, data, progress, today, units),
   };
 };
@@ -74,6 +76,25 @@ test('a phase that follows its plan needs no change', () => {
     assessment,
     'Intake and weight both match the plan. No change needed.'
   );
+});
+
+test("the card's line leaves out what the card already shows", () => {
+  assert.match(read().cardFinish, /^Finish \w+ \d+, planned \w+ \d+$/);
+  // Too early: the verdict above it says why there is no forecast.
+  assert.match(read({ days: 9 }).cardFinish, /^Planned finish \w+ \d+$/);
+  const byDate = makePhase(
+    {},
+    { finish: { by: 'date', endDate: addDays(START, 55) } }
+  );
+  assert.match(
+    read({}, byDate).cardFinish,
+    /^Forecast \d+\.\d kg, planned \d+\.\d$/
+  );
+  const onBreak = makePhase({
+    breaks: [{ startDate: TODAY, endDate: addDays(TODAY, 6) }],
+  });
+  assert.equal(read({}, onBreak).cardFinish, 'Break ends Jan 5');
+  assert.match(read({}, maintain()).cardFinish, /^Ends \w+ \d+$/);
 });
 
 test('the delay is put down to intake only when intake covers it', () => {

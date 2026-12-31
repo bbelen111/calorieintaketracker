@@ -271,6 +271,39 @@ export const describeHeadline = (
   };
 };
 
+/**
+ * The headline as one short line under the card's verdict. The chart above it
+ * shows the last day, and the verdict why there is no forecast.
+ */
+export const describeCardFinish = (
+  phase: PhasePlan,
+  progress: PhaseProgress,
+  today: DateKey,
+  units: UnitFormatter
+): string => {
+  const { forecast, stage, targetWeight } = progress;
+  if (phase.direction === 'maintain') {
+    return `Ends ${formatPhaseDate(expectedEnd(progress), today)}`;
+  }
+  const { label, value, detail } = describeHeadline(
+    phase,
+    progress,
+    today,
+    units
+  );
+  if (stage === 'review' || stage === 'lapsed') {
+    return `${label} ${value}, ${detail}`;
+  }
+  if (forecast.kind !== 'finish' || stage === 'break') {
+    return `${label} ${value}`;
+  }
+  if (phase.finishBy === 'date') {
+    const planned = units.bodyWeight.parts(targetWeight, { fixed: 1 });
+    return `Forecast ${value}${planned ? `, planned ${planned.value}` : ''}`;
+  }
+  return `Finish ${value}, ${detail}`;
+};
+
 const describeOutcome = (
   phase: PhasePlan,
   progress: PhaseProgress,

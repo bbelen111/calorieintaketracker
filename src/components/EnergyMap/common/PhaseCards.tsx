@@ -10,7 +10,7 @@ import { formatDateLabel } from '../../../utils/measurements/weight.ts';
 import { buildPhaseCheckIn } from '../../../utils/phases/phaseCheckIn.ts';
 import {
   countOf,
-  describeHeadline,
+  describeCardFinish,
   describePhaseDay,
   describeVerdict,
   expectedEnd,
@@ -75,14 +75,10 @@ const CurrentPhaseCard = ({
   );
   const { stage, targetWeight, startWeight, weight, kgPerWeek } = progress;
   const verdict = describeVerdict(phase, progress, today);
-  const headline = describeHeadline(phase, progress, today, units);
   const isRunning = stage === 'active' || stage === 'break';
   const end = expectedEnd(progress);
   const daysToGo = Math.max(daysBetween(today, end), 0);
   const isReview = stage === 'review' || stage === 'lapsed';
-  // Before the start the detail is the length, which the day line shows.
-  const finishDetail =
-    headline.detail && stage !== 'scheduled' ? `, ${headline.detail}` : '';
   const change = units.bodyWeight.toNumber(weight - startWeight) ?? 0;
 
   const { isSeen: hintSeen, markSeen: markHintSeen } = useCardHint(
@@ -144,11 +140,7 @@ const CurrentPhaseCard = ({
             <CardStatMetric
               isText
               value={verdict.label}
-              label={
-                phase.direction === 'maintain'
-                  ? `Ends ${formatPhaseDate(end, today)}`
-                  : `${headline.label.replace('Forecast finish', 'Finish')} ${headline.value}${finishDetail}`
-              }
+              label={describeCardFinish(phase, progress, today, units)}
               valueClass={
                 verdict.tone === 'neutral'
                   ? 'text-foreground'

@@ -2704,30 +2704,35 @@
     vector-effect: non-scaling-stroke;
   }
 
-  .insight-sparkline-frame,
-  .insight-sparkline-lines {
-    transition: transform 700ms cubic-bezier(0.4, 0, 0.2, 1) 120ms;
-  }
-
   .insight-sparkline-now {
     translate: -50% -50%;
     background-color: currentColor;
     box-shadow:
       0 0 0 2px rgb(var(--surface)),
       0 0 0 5px color-mix(in srgb, currentColor 30%, transparent);
+  }
+
+  /* A graph that draws itself in when first on screen (useRevealOnce): the same
+     sliding frame as the phase chart's, held back until then. */
+  .chart-reveal-frame,
+  .chart-reveal-lines {
+    transition: transform 700ms cubic-bezier(0.4, 0, 0.2, 1) 120ms;
+  }
+
+  .chart-reveal-now {
     transition: opacity 260ms ease-out 640ms;
   }
 
-  .insight-sparkline[data-revealed='false'] {
-    .insight-sparkline-frame {
+  [data-revealed='false'] {
+    .chart-reveal-frame {
       transform: translate3d(-100%, 0, 0);
     }
 
-    .insight-sparkline-lines {
+    .chart-reveal-lines {
       transform: translate3d(100%, 0, 0);
     }
 
-    .insight-sparkline-now {
+    .chart-reveal-now {
       opacity: 0;
     }
   }
@@ -2865,9 +2870,9 @@
       .activity-scene-draw,
       .activity-steps-week,
       .activity-steps-day,
-      .insight-sparkline-frame,
-      .insight-sparkline-lines,
-      .insight-sparkline-now
+      .chart-reveal-frame,
+      .chart-reveal-lines,
+      .chart-reveal-now
     ) {
     transition: none;
   }

@@ -43,11 +43,11 @@ export const InsightSparkline = ({
       className={`insight-sparkline relative min-w-0 ${className}`}
     >
       {/* The frame slides open while the lines slide back, so they stand still. */}
-      <div className="insight-sparkline-frame absolute inset-0 overflow-hidden">
+      <div className="insight-sparkline-frame chart-reveal-frame absolute inset-0 overflow-hidden">
         <svg
           viewBox={`0 0 ${width} ${height}`}
           preserveAspectRatio="none"
-          className="insight-sparkline-lines h-full w-full"
+          className="insight-sparkline-lines chart-reveal-lines h-full w-full"
         >
           <ChartLine
             runs={[
@@ -76,7 +76,7 @@ export const InsightSparkline = ({
       </div>
       {/* Outside the stretched drawing, so it stays round at any width. */}
       <span
-        className="insight-sparkline-now absolute size-2.5 rounded-full"
+        className="insight-sparkline-now chart-reveal-now absolute size-2.5 rounded-full"
         style={{
           left: `${(latest.x / width) * 100}%`,
           top: `${(latest.y / height) * 100}%`,

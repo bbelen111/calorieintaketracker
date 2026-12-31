@@ -121,6 +121,35 @@ afterEach(() => {
 });
 
 describe('phases in the Logbook', () => {
+  it('draws the chart once it is seen, and not again after Back', () => {
+    let show: (entries: { isIntersecting: boolean }[]) => void = () => {};
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: typeof show) {
+          show = callback;
+        }
+        observe() {}
+        disconnect() {}
+      }
+    );
+    try {
+      seed([makePhase({ id: 'drawn-once' })]);
+      const drawing = () =>
+        screen.getByTestId('phase-chart').querySelector('[data-revealed]');
+      const { unmount } = render(<PhaseCards onOpenPhase={vi.fn()} />);
+      expect(drawing()).toHaveAttribute('data-revealed', 'false');
+      act(() => show([{ isIntersecting: true }]));
+      expect(drawing()).toHaveAttribute('data-revealed', 'true');
+
+      unmount();
+      render(<PhaseCards onOpenPhase={vi.fn()} />);
+      expect(drawing()).toHaveAttribute('data-revealed', 'true');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('drops the tap hint for a chevron after the first tap on the card', async () => {
     seed([makePhase()]);
     const onOpenPhase = vi.fn();
