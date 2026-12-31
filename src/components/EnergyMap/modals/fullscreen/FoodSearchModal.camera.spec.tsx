@@ -95,7 +95,11 @@ const installImageCompressionStubs = (compressedSize: number | null) => {
     .mockImplementation(() =>
       compressedSize === null
         ? null
-        : ({ drawImage: vi.fn() } as unknown as RenderingContext)
+        : ({
+            drawImage: vi.fn(),
+            fillRect: vi.fn(),
+            fillStyle: '',
+          } as unknown as RenderingContext)
     );
   const toBlobSpy = vi
     .spyOn(window.HTMLCanvasElement.prototype, 'toBlob')
