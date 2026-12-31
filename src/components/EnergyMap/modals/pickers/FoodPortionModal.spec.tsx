@@ -270,5 +270,72 @@ describe('FoodPortionModal', () => {
       expect(onAddFood).toHaveBeenCalledTimes(1);
       expect(onAddFood.mock.calls[0][0].grams).toBe(10000);
     });
+
+    it('renders a bounded virtual window when initialGrams is 10000g', async () => {
+      const user = userEvent.setup();
+      const onAddFood = vi.fn();
+      renderModal({
+        isEditing: true,
+        initialGrams: 10000,
+        onAddFood,
+      });
+      await settle();
+
+      const wheelRows = document.querySelectorAll('[data-value]');
+      // Whole wheel should be virtualized (<< 10000 rows), plus 10 decimal rows.
+      const wholeRows = Array.from(wheelRows).filter((el) =>
+        el.closest('.w-\\[220px\\]')
+      );
+      expect(wholeRows.length).toBeLessThanOrEqual(150);
+      expect(
+        document.querySelector('.w-\\[220px\\] [data-value="10000"]')
+      ).not.toBeNull();
+
+      await user.click(screen.getByRole('button', { name: /^save entry$/i }));
+      expect(onAddFood.mock.calls[0][0].grams).toBe(10000);
+    });
+
+    it('slides the virtualized whole wheel window on scroll and confirms 5000g', async () => {
+      const user = userEvent.setup();
+      const onAddFood = vi.fn();
+      renderModal({
+        isEditing: true,
+        initialGrams: 10000,
+        onAddFood,
+      });
+      await settle();
+
+      const wholeContainer = document.querySelector(
+        '.w-\\[220px\\] .overflow-y-auto'
+      ) as HTMLDivElement;
+      expect(wholeContainer).not.toBeNull();
+      const topSpacer = wholeContainer.firstElementChild as HTMLDivElement;
+      Object.defineProperty(wholeContainer, 'clientHeight', {
+        configurable: true,
+        value: 192,
+      });
+      Object.defineProperty(topSpacer, 'offsetHeight', {
+        configurable: true,
+        value: 64,
+      });
+      Object.defineProperty(wholeContainer, 'scrollTop', {
+        configurable: true,
+        writable: true,
+        value: 4999 * 64,
+      });
+
+      fireEvent.scroll(wholeContainer);
+      await settle();
+
+      expect(
+        document.querySelector('.w-\\[220px\\] [data-value="5000"]')
+      ).not.toBeNull();
+      expect(
+        document.querySelector('.w-\\[220px\\] [data-value="10000"]')
+      ).toBeNull();
+
+      await user.click(screen.getByRole('button', { name: /^save entry$/i }));
+      expect(onAddFood.mock.calls[0][0].grams).toBe(5000);
+    });
   });
 });

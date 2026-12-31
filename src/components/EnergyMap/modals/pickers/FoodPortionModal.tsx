@@ -24,7 +24,9 @@ import {
 import {
   alignScrollContainerToValue,
   createPickerScrollHandler,
+  SCROLL_SETTLE_DELAY,
 } from '../../../../utils/visuals/scroll.ts';
+import { resolveScrollBehavior } from '../../../../utils/visuals/motionPreference.ts';
 import { usePickerAlignment } from '../../../../hooks/usePickerAlignment.ts';
 import { scaleMacrosFromPer100g } from '../../../../utils/food/portionNormalization.ts';
 import { useUnits } from '../../../../hooks/useUnits.ts';
@@ -36,6 +38,7 @@ import type {
 import type { ClosePortionOptions } from '../../../../hooks/useFoodLoggingFlow.ts';
 import type { FoodEntry, FavouritePortion } from '../../../../types/food.ts';
 import type { ModalBaseProps } from '../../../../types/ui.ts';
+import type { UIEvent } from 'react';
 import type { RelogFood } from '../../../../utils/food/loggedEntry.ts';
 
 /** What `onSaveAsFavourite` gets: an entry that was never logged. */
@@ -79,6 +82,9 @@ const MAX_GRAMS = 1000;
 // Ceiling matching RECIPE_MAX_INGREDIENT_GRAMS so reopened >1000g entries stay
 // editable without expanding the default 1000g wheel for normal logs.
 const MAX_EXTENDED_GRAMS = 10000;
+const VIRTUAL_WHEEL_THRESHOLD = MAX_GRAMS;
+const VIRTUAL_WHEEL_OVERSCAN = 60;
+const VIRTUAL_WHEEL_RECENTER_THRESHOLD = 20;
 const DEFAULT_GRAMS = 100;
 const DEFAULT_OUNCES = 4;
 
@@ -223,15 +229,24 @@ export const FoodPortionModal = ({
   }, [effectiveMaxGrams, initialGrams, preferredUnitId]);
 
   const wholeRef = useRef<HTMLDivElement>(null);
+  const wholeSpacerRef = useRef<HTMLDivElement>(null);
+  const ownWholeScrollTopRef = useRef<number | null>(null);
   const decimalRef = useRef<HTMLDivElement>(null);
   const wholeTimeoutRef = useRef<ScrollTimer | null>(null);
   const decimalTimeoutRef = useRef<ScrollTimer | null>(null);
   const idCounterRef = useRef(0);
   const hasAlignedRef = useRef(false);
   const { alignNextFrame, alignNow } = usePickerAlignment();
-  const selectionRef = useRef(
-    gramsToParts(initialGramsValue, preferredUnitId, wheels)
+  const initialParts = gramsToParts(initialGramsValue, preferredUnitId, wheels);
+  const selectionRef = useRef(initialParts);
+  const initialWheel = wheelFor(preferredUnitId, wheels);
+  const initialCenterIndex = Math.min(
+    Math.max(initialParts.whole - initialWheel.values[0], 0),
+    initialWheel.values.length - 1
   );
+  const [windowCenterIndex, setWindowCenterIndex] =
+    useState(initialCenterIndex);
+  const windowCenterIndexRef = useRef(initialCenterIndex);
   // The modal's top item card (the element that flies) and a flag that skips the
   // return flight when the whole search modal is closing too (Log & exit).
   const cardRef = useRef<HTMLDivElement>(null);
@@ -320,19 +335,58 @@ export const FoodPortionModal = ({
     ]
   );
 
-  const alignWheels = useCallback((behavior: ScrollBehavior) => {
-    const { whole, decimal } = selectionRef.current;
-    if (wholeRef.current) {
-      alignScrollContainerToValue(wholeRef.current, whole.toString(), behavior);
-    }
-    if (decimalRef.current) {
-      alignScrollContainerToValue(
-        decimalRef.current,
-        decimal.toString(),
-        behavior
-      );
-    }
+  const getWholeRowHeight = useCallback((container: HTMLElement): number => {
+    const spacerHeight = wholeSpacerRef.current?.offsetHeight ?? 0;
+    if (spacerHeight > 0) return spacerHeight;
+    return container.clientHeight > 0 ? container.clientHeight / 3 : 0;
   }, []);
+
+  const alignWheels = useCallback(
+    (behavior: ScrollBehavior, unitId = GRAMS_UNIT_ID) => {
+      const { whole, decimal } = selectionRef.current;
+      const wheel = getWheel(unitId);
+      if (wholeRef.current) {
+        if (wheel.values.length > VIRTUAL_WHEEL_THRESHOLD) {
+          const container = wholeRef.current;
+          const rowHeight = getWholeRowHeight(container);
+          if (rowHeight > 0) {
+            const targetIndex = Math.min(
+              Math.max(whole - wheel.values[0], 0),
+              wheel.values.length - 1
+            );
+            const resolvedBehavior = resolveScrollBehavior(behavior);
+            const previousScrollTop = container.scrollTop;
+            container.scrollTo({
+              top: targetIndex * rowHeight,
+              behavior: resolvedBehavior,
+            });
+            if (
+              resolvedBehavior === 'instant' &&
+              container.scrollTop !== previousScrollTop
+            ) {
+              ownWholeScrollTopRef.current = container.scrollTop;
+            }
+          } else {
+            alignScrollContainerToValue(container, whole.toString(), behavior);
+          }
+        } else {
+          alignScrollContainerToValue(
+            wholeRef.current,
+            whole.toString(),
+            behavior
+          );
+        }
+      }
+      if (decimalRef.current) {
+        alignScrollContainerToValue(
+          decimalRef.current,
+          decimal.toString(),
+          behavior
+        );
+      }
+    },
+    [getWheel, getWholeRowHeight]
+  );
 
   const applySelection = useCallback(
     (
@@ -341,12 +395,21 @@ export const FoodPortionModal = ({
       behavior: ScrollBehavior = 'instant',
       unitId = GRAMS_UNIT_ID
     ) => {
-      const parts = clampParts(whole, decimal, getWheel(unitId));
+      const wheel = getWheel(unitId);
+      const parts = clampParts(whole, decimal, wheel);
 
       selectionRef.current = parts;
+      if (wheel.values.length > VIRTUAL_WHEEL_THRESHOLD) {
+        const targetIndex = Math.min(
+          Math.max(parts.whole - wheel.values[0], 0),
+          wheel.values.length - 1
+        );
+        windowCenterIndexRef.current = targetIndex;
+        setWindowCenterIndex(targetIndex);
+      }
       setSelectedWhole(parts.whole);
       setSelectedDecimal(parts.decimal);
-      alignWheels(behavior);
+      alignWheels(behavior, unitId);
     },
     [alignWheels, getWheel]
   );
@@ -354,7 +417,7 @@ export const FoodPortionModal = ({
   // Switching between the gram and ounce wheels swaps the rows, so re-align
   // once the new list is in the document.
   useLayoutEffect(() => {
-    alignWheels('instant');
+    alignWheels('instant', selectedUnit);
   }, [alignWheels, selectedUnit]);
 
   const grams = useMemo(() => {
@@ -405,6 +468,59 @@ export const FoodPortionModal = ({
       }
     },
     [getWheel, selectedUnit]
+  );
+
+  const handleVirtualWholeScroll = useCallback(
+    (event: UIEvent<HTMLDivElement>) => {
+      const container = event.currentTarget;
+      const ownTop = ownWholeScrollTopRef.current;
+      ownWholeScrollTopRef.current = null;
+      if (ownTop !== null && container.scrollTop === ownTop) {
+        return;
+      }
+
+      const rowHeight = getWholeRowHeight(container);
+      if (rowHeight <= 0) {
+        return;
+      }
+
+      const wheel = getWheel(selectedUnit);
+      const maxIndex = wheel.values.length - 1;
+      const index = Math.min(
+        Math.max(Math.round(container.scrollTop / rowHeight), 0),
+        maxIndex
+      );
+
+      if (
+        Math.abs(index - windowCenterIndexRef.current) >=
+        VIRTUAL_WHEEL_RECENTER_THRESHOLD
+      ) {
+        windowCenterIndexRef.current = index;
+        setWindowCenterIndex(index);
+      }
+
+      handleWholeChange(wheel.values[index]);
+
+      if (wholeTimeoutRef.current) {
+        clearTimeout(wholeTimeoutRef.current);
+      }
+
+      wholeTimeoutRef.current = setTimeout(() => {
+        const containerEl = wholeRef.current || container;
+        if (!containerEl) return;
+        const settledRowHeight = getWholeRowHeight(containerEl);
+        if (settledRowHeight <= 0) return;
+        const settledIndex = Math.min(
+          Math.max(Math.round(containerEl.scrollTop / settledRowHeight), 0),
+          maxIndex
+        );
+        containerEl.scrollTo({
+          top: settledIndex * settledRowHeight,
+          behavior: resolveScrollBehavior('smooth'),
+        });
+      }, SCROLL_SETTLE_DELAY);
+    },
+    [getWheel, getWholeRowHeight, handleWholeChange, selectedUnit]
   );
 
   const handleDecimalChange = useCallback(
@@ -639,6 +755,26 @@ export const FoodPortionModal = ({
   // The item card shows nutrition per 100 g or per ounce.
   const perBasis = (value: number) => formatOne(foodUnit.perBasis(value));
   const activeWheel = getWheel(selectedUnit);
+  const isWholeVirtualized =
+    activeWheel.values.length > VIRTUAL_WHEEL_THRESHOLD;
+  const safeCenterIndex = isWholeVirtualized
+    ? Math.min(Math.max(windowCenterIndex, 0), activeWheel.values.length - 1)
+    : 0;
+  const windowStart = isWholeVirtualized
+    ? Math.max(0, safeCenterIndex - VIRTUAL_WHEEL_OVERSCAN)
+    : 0;
+  const windowEnd = isWholeVirtualized
+    ? Math.min(
+        activeWheel.values.length - 1,
+        safeCenterIndex + VIRTUAL_WHEEL_OVERSCAN
+      )
+    : activeWheel.values.length - 1;
+  const visibleWholeValues = isWholeVirtualized
+    ? activeWheel.values.slice(windowStart, windowEnd + 1)
+    : activeWheel.values;
+  const trailingSpacerCount = isWholeVirtualized
+    ? activeWheel.values.length - 1 - windowEnd
+    : 0;
 
   return (
     <ModalShell
@@ -730,10 +866,22 @@ export const FoodPortionModal = ({
               <div
                 ref={wholeRef}
                 className="h-full overflow-y-auto overflow-x-hidden scrollbar-hide touch-action-pan-y"
-                onScroll={handleWholeScroll}
+                onScroll={
+                  isWholeVirtualized
+                    ? handleVirtualWholeScroll
+                    : handleWholeScroll
+                }
               >
-                <div className="h-16" />
-                {activeWheel.values.map((value) => (
+                <div ref={wholeSpacerRef} className="h-16" />
+                {windowStart > 0 && (
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      height: `calc(var(--spacing) * 16 * ${windowStart})`,
+                    }}
+                  />
+                )}
+                {visibleWholeValues.map((value) => (
                   <div
                     key={value}
                     data-value={value}
@@ -755,6 +903,14 @@ export const FoodPortionModal = ({
                     {value}
                   </div>
                 ))}
+                {trailingSpacerCount > 0 && (
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      height: `calc(var(--spacing) * 16 * ${trailingSpacerCount})`,
+                    }}
+                  />
+                )}
                 <div className="h-16" />
               </div>
             </div>
